@@ -10,13 +10,8 @@
   "ui.student": "I'm a pupil",
   "lvd.gr": "Buses, cakes, films and practice",
   "sl.movie": "Watching a film",
-  "est.movie": "Watching a film",
-  "h.est.movie": "A film is longer than one school lesson.",
-  "h.est.walk": "A walk to school is longer than a song, shorter than a film.",
   "st.movieEnd": "The film starts at {a} and lasts {n}. When does it end? Set the clock.",
   "st.movieStart": "The film ends at {b}. It lasted {n}. When did it start? Set the clock.",
-  "pl.tv": "Telly",
-  "fb.prio.deadline": "Homework has a deadline, so do it first. The telly can wait.",
   "w.am": "am",
   "w.pm": "pm",
   "fb.wantAm": "The clock is right, but it should be am, in the morning.",
@@ -27,5 +22,6 @@
   "pa.soccer": "Football practice starts at {t}.",
   "pa.movie": "The film starts at {t}.",
   "tv.fromCar": "Then walking in from the car park takes {m} minutes.",
-  "w.leg.fromCar": "the walk from the car park"
+  "w.leg.fromCar": "the walk from the car park",
+  "ev.show": "Your favourite programme starts at {t}."
 }

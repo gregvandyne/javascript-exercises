@@ -75,9 +75,9 @@ export function checkWords(T = tables()) {
   for (const a of Object.keys(C.ACTS)) use('act.' + a);
   for (const d of C.DAY_PARTS) { use('dp.' + d); use('dpi.' + d); use('fb.answerWord.' + d); }
   for (const s of Object.keys(C.SHORT_LONG)) use('sl.' + s);
-  for (const e of C.ESTIMATES) { use('est.' + e.thing); use('h.est.' + e.thing); }
-  for (const k of Object.keys(C.PLAN)) use('pl.' + k);
-  for (const p of C.PRIO) { use('pl.' + p[0]); use('pl.' + p[1]); use('fb.prio.' + p[2]); }
+  // Plan Your Day's things to do (a tile's label and a sentence) and what to be done by
+  for (const k of Object.keys(C.TASKS)) { use('pl.' + k); use('tk.' + k, { m: 1 }); }
+  for (const k of Object.keys(C.EVENTS)) use('ev.' + k, { t: 1 });
   // Plan Ahead's places, steps and ways to get there: their story lines and the words that stand in a line's places
   for (const k of Object.keys(C.PLACES)) use('pa.' + k, { t: 1 });
   for (const k of Object.keys(C.STEPS)) { use('ps.' + k, { m: 1 }); use('w.sp.' + k); }
@@ -100,6 +100,7 @@ export function checkWords(T = tables()) {
         if (p.type === 'fix') wrongs.push({ t: C.mod(want, 720), pm: false, off: 1 });
       }
       if (p.type === 'order') wrongs.push(p.ans.slice().reverse());
+      if (p.type === 'sched' || p.type === 'bud') wrongs.push('yes', 'no');
       if (p.type === 'plan') {
         if (p.ask === 'ontime') wrongs.push('yes', 'no');
         if (p.ask === 'start' || p.ask === 'leave') {
