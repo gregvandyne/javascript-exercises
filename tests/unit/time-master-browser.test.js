@@ -358,7 +358,11 @@ test('free play: the last answer saves the level at once (stars, badge, unlocks)
   try {
     await g.frame.evaluate(() => window.__brbTest.tmMap('35'));
     await g.frame.click('#tm-part-l1'); await g.screenIs('intro'); await g.frame.click('#tm-go');
-    for (let i = 0; i < 3; i++) { await g.frame.evaluate(() => window.__brbTest.tmRight()); await g.frame.click('#tm-next'); }
+    for (let i = 0; i < 3; i++) {
+      await g.frame.evaluate(() => window.__brbTest.tmRight()); await g.frame.click('#tm-next');
+      // a new problem starts clean: no old feedback on screen or waiting to be read out
+      assert.equal((await g.state()).feed, ''); assert.equal(await g.frame.textContent('#tm-say'), '');
+    }
     // leave part way: the run is kept, problem by problem
     await g.frame.click('#tm-homebtn'); await g.screenIs('map');
     assert.match(await g.frame.textContent('#tm-part-l1'), /Go on from problem 4 of 8/);
