@@ -40,7 +40,7 @@ test('clock on a phone: the first touch registers, the hands are coupled, the lo
     await g.frame.evaluate(() => window.__brbTest.tmStart('k2', 'k1', 0));
     await g.frame.evaluate(() => window.__brbTest.tmRight());
     await settledNext(g);
-    let s = await g.state(); assert.equal(s.problem.type, 'set'); assert.equal(s.clock, 0);
+    let s = await g.state(); assert.equal(s.problem.type, 'set'); assert.equal(s.clock, 180, 'a clock to set starts at 3:00, never with both hands on the 12'); await g.frame.evaluate(() => window.__brbTest.tmClockAt(0)); s = await g.state(); assert.equal(s.clock, 0);
     // one tap on the 3, out on the long hand's path: the very first touch moves it (to the minute)
     await touchDrag(g, '.tm-clock.tm-live', [[90, 0.8]]);
     s = await g.state(); assert.equal(s.clock, 15, 'the first touch registered: quarter past'); assert.equal(s.step, 1, 'free minutes in K-2');
@@ -63,7 +63,7 @@ test('clock on a phone: the first touch registers, the hands are coupled, the lo
     await g.frame.evaluate(() => window.__brbTest.tmStart('35', 'l1', 0));
     await g.frame.evaluate(() => window.__brbTest.tmRight());
     await settledNext(g);
-    s = await g.state(); assert.equal(s.problem.type, 'set'); assert.equal(s.clock, 0, 'starts at 12:00');
+    s = await g.state(); assert.equal(s.problem.type, 'set'); assert.equal(s.clock, 180, 'starts at 3:00'); await g.frame.evaluate(() => window.__brbTest.tmClockAt(0)); s = await g.state(); assert.equal(s.clock, 0);
     await touchDrag(g, '.tm-clock.tm-live', [[2, 0.85], [60, 0.85], [120, 0.85], [180, 0.85], [240, 0.85], [300, 0.85], [350, 0.85], [100, 0.85]]);
     s = await g.state();
     assert.ok(Math.abs(s.clock - 77) <= 1, `once around: 12:00 became 1:17, the hour hand moved with it (${s.clock})`); assert.equal(s.step, 1, '3-5 level 1: free minutes');
@@ -256,7 +256,7 @@ test('real pointer: near-miss drags land exactly, the hour hand keeps the minute
     // 3-5, O'clock and half past, problem 2: set half past six, from 12:00
     await g.frame.evaluate(() => window.__brbTest.tmStart('35', 'l1', 0));
     await g.frame.evaluate(() => window.__brbTest.tmRight()); await g.frame.click('#tm-next');
-    let s = await g.state(); assert.equal(s.problem.type, 'set'); assert.equal(s.clock, 0); assert.equal(s.step, 1);
+    let s = await g.state(); assert.equal(s.problem.type, 'set'); assert.equal(s.clock, 180, 'a clock to set starts at 3:00, never with both hands on the 12'); await g.frame.evaluate(() => window.__brbTest.tmClockAt(0)); s = await g.state(); assert.equal(s.clock, 0); assert.equal(s.step, 1);
     assert.equal(s.yours, '12:00', 'what the clock says, apart from the target');
     assert.match(await g.frame.textContent('.tm-readout.tm-yours'), /Your clock says\s*12:00/);
     assert.equal(await aria(), 'Minute hand, 0 minutes. The clock says 12:00.');
@@ -317,7 +317,7 @@ test('hands: a press chooses and lights a hand (no buttons), arrowheads, a smoot
     const live = '.tm-clock.tm-live';
     await g.frame.evaluate(() => window.__brbTest.tmStart('35', 'l1', 0));
     await g.frame.evaluate(() => window.__brbTest.tmRight()); await g.frame.click('#tm-next');
-    let s = await g.state(); assert.equal(s.problem.type, 'set'); assert.equal(s.clock, 0);
+    let s = await g.state(); assert.equal(s.problem.type, 'set'); assert.equal(s.clock, 180, 'a clock to set starts at 3:00, never with both hands on the 12'); await g.frame.evaluate(() => window.__brbTest.tmClockAt(0)); s = await g.state(); assert.equal(s.clock, 0);
     let h = await handsOf(g);
     assert.equal(h.heads, 2, 'an arrowhead on each hand'); assert.equal(h.knobs, 2, 'only the face and the center cap: no balls');
     assert.equal(await g.frame.locator('.tm-handchips, .tm-chip, button[id*="-hand-"]').count(), 0, 'no hand buttons');
@@ -405,7 +405,7 @@ test('real touch, K-2 at 12:00: the short hand is grabbed and set alone, the che
   try {
     await g.frame.evaluate(() => window.__brbTest.tmStart('k2', 'k1', 0));
     await g.frame.evaluate(() => window.__brbTest.tmRight()); await settledNext(g);
-    let s = await g.state(); assert.equal(s.problem.type, 'set'); assert.equal(d12(s.problem.t), '7:00'); assert.equal(s.clock, 0);
+    let s = await g.state(); assert.equal(s.problem.type, 'set'); assert.equal(d12(s.problem.t), '7:00'); assert.equal(s.clock, 180, 'a clock to set starts at 3:00, never with both hands on the 12'); await g.frame.evaluate(() => window.__brbTest.tmClockAt(0)); s = await g.state(); assert.equal(s.clock, 0);
     // a touch on the short hand, both on 12, swept round to the 7
     await touchDrag(g, '.tm-clock.tm-live', [[0, 0.3], [60, 0.3], [140, 0.3], [205, 0.3], [212, 0.3]]);
     s = await g.state(); assert.equal(s.clock, 420, 'only the short hand moved: 7:00'); assert.equal(s.yours, '7:00');

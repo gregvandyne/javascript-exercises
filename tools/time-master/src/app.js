@@ -598,13 +598,21 @@
     focusTop();
   }
 
+  // A clock the student sets never starts with both hands at 12 (or lying on each other), so the hand they press is
+  // never in doubt, and never starts at, or within an hour of, the answer.
+  function startApart(want) {
+    var tries = [180, 540, 360, 120, 600, 240, 480], w = C.mod(want, 720);
+    for (var i = 0; i < tries.length; i++) { var d = Math.abs(tries[i] - w); if (Math.min(d, 720 - d) >= 60 && C.handsApart(tries[i])) return tries[i]; }
+    return 180;
+  }
+
   // ---------------------------------------------------------------- the free clock
   function showFree() {
     var c = screen('free');
     var top = el('div', 'tm-top'); top.appendChild(el('h2', '', t('ui.free'))); top.appendChild(btn('tm-btn', t('ui.back'), function () { sfx('tap'); if (S.band) showMap(S.band); else showTitle(); }, 'tm-back'));
     c.appendChild(top);
     botSays(c, [{ k: 'tb.free' }], 'idle');
-    var clock = makeClock({ t: S.band === 'k2' ? 180 : C.at(15, 15), live: true, ap: S.band !== 'k2', words: true, readout: 'live', step: C.stepFor(S.band, null), idp: 'tm-free' });
+    var clock = makeClock({ t: S.band === 'k2' ? 180 : C.at(15, 0), live: true, ap: S.band !== 'k2', words: true, readout: 'live', step: C.stepFor(S.band, null), idp: 'tm-free' });
     c.appendChild(clock.el);
     S.free = clock;
     if (S.band !== 'k2') {
@@ -846,7 +854,7 @@
       tg.appendChild(el('span', 'tm-target-l', t('ui.setTo')));
       tg.appendChild(p.show === 'face' ? digiFace(p.t) : el('div', 'tm-target', timeLabel(p.t, words)));
       stage.appendChild(tg);
-      var start = S.band === 'k2' ? (C.mod(p.t, 720) === 0 ? 360 : 0) : (C.mod(p.t, 720) === 0 ? 300 : 0);
+      var start = startApart(p.t);
       var clock = makeClock({ t: start, live: true, readout: 'yours', step: P.step });
       stage.appendChild(clock.el);
       P.getAns = function () { return clock.touched() ? clock.ans() : null; };
@@ -1468,6 +1476,8 @@
       answer(a.len !== undefined ? a.len : a.word !== undefined ? a.word : a.order || a.act);
     },
     tmStart: function (band, part, seed) { startPart(band, part, { seed: seed || 0 }); showProblem(); },
+    // tests only: put the live clock at a time without counting it as moved (the drag tests start from 12:00)
+    tmClockAt: function (x) { if (P && P.clock) P.clock.set(x); },
     tmMap: function (band) { S.band = band; showMap(band); },
     tmVoice: function (on) { VOICE.ok = !!on; paintHear(); },
   });

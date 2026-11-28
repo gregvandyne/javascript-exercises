@@ -69,7 +69,7 @@ test('generators: seed 0 is the build prompt\'s own lists', () => {
   assert.deepEqual(gr, [['early', '8:05', '8:30', 'd', 25], ['lunch', '11:40', '12:15', 'd', 35], ['busTo', '7:45', '8:20', 'e', 35], ['busFrom', '7:45', '8:20', 's', 35],
     ['practice', '4:00', '5:15', 'e', 75], ['game', '2:30', '4:05', 'd', 95], ['cake', '3:20', '4:05', 'e', 45], ['dinner', '5:10', '6:00', 's', 50], ['movieEnd', '7:10', '9:00', 'e', 110], ['movieStart', '7:10', '9:00', 's', 110]]);
   const fix = C.gen('35', 'gf', { seed: 0 }).problems;
-  assert.equal(d(fix[0].t), '4:50'); assert.equal(d(fix[0].show), '4:20'); assert.equal(C.fixWhat(fix[0].show, fix[0].t, fix[0].off), 'minute');
+  assert.equal(d(fix[0].t), '4:50'); assert.equal(d(fix[0].show), '4:35'); assert.equal(C.fixWhat(fix[0].show, fix[0].t, fix[0].off), 'minute');
   assert.equal(d(fix[1].t), '7:45'); assert.ok(fix[1].off < 0); assert.equal(C.fixWhat(fix[1].show, fix[1].t, fix[1].off), 'hour', 'the hour hand still on the 7');
   const l5 = C.gen('35', 'l5', { seed: 0 }).problems;
   assert.deepEqual(plain(l5.map(p => p.type)), ['sched', 'est', 'bud', 'leave', 'prio', 'est', 'sched', 'bud', 'leave', 'est']);
@@ -479,4 +479,13 @@ test('Fix the Clock: a short hand still left off its hour is wrong, whatever the
   assert.equal(r.ok, false); assert.equal(r.last, 'hour');
   assert.equal(C.fill(EN, r.why.k, r.why.v), 'The short hand is not where it belongs yet. Drag the short hand to where it goes for 7:45.');
   assert.equal(C.check(p, { t: p.t, pm: false }, '35').ok, true, 'once the short hand is moved');
+});
+
+test('a clock the student moves never starts with the hands on top of each other', () => {
+  const apart = (t, off) => { const a = C.handAngles(t, off), d = Math.abs(a.minute - a.hour) % 360; return Math.min(d, 360 - d) >= 45; };
+  assert.equal(C.handsApart(0), false, '12:00 has both hands on the 12');
+  for (const band of ['k2', '35']) for (let seed = 0; seed <= 150; seed++) {
+    for (const p of C.gen(band, 'gf', { seed }).problems) if (p.type === 'fix') assert.ok(apart(p.show, p.off), `${band} seed ${seed}: fix starts at ${p.show}`);
+    for (const p of C.gen(band, 'l5', { seed }).problems) if (p.type === 'leave') assert.ok(apart(p.school, 0), `${band} seed ${seed}: leave starts at ${p.school}`);
+  }
 });

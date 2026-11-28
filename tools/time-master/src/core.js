@@ -121,6 +121,7 @@
   /** The angle of each hand (degrees clockwise from 12) for a time on the face; hourOff turns the hour hand away from
    *  where it belongs (Fix the Clock's "the hour hand is still on the 7"). */
   const handAngles = (t, hourOff) => ({ minute: minute(t) * 6, hour: mod((mod(t, 720) / 720) * 360 + (hourOff || 0), 360) });
+  const handsApart = t => { const a = handAngles(t), d = Math.abs(a.minute - a.hour) % 360; return Math.min(d, 360 - d) >= 45; };
   /** A hand's angle turned on to deg by the shortest way (degrees, not wrapped: a turn past 12 keeps counting, so the
    *  minute hand carries the hour on and back, and the hour hand carries AM into PM). */
   const turn = (raw, deg) => { let d = mod(deg - raw, 360); if (d > 180) d -= 360; return raw + d; };
@@ -451,9 +452,9 @@
   ];
   // Fix the Clock (3-5): a story's time, and the clock as it was set wrong (off: the hour hand left behind, in degrees).
   const FIX_FIXED = [
-    { t: R(4, 50), show: R(4, 20), story: 'fixSnack' }, { t: R(7, 45), show: R(7, 45), off: -22.5, story: 'fixRead' },
-    { t: R(2, 30), show: R(6, 10), story: 'fixPark' }, { t: R(9, 15), show: R(9, 45), story: 'fixBus' },
-    { t: R(11, 0), show: R(12, 55), story: 'fixLunch' }, { t: R(3, 45), show: R(4, 45), story: 'fixBath' },
+    { t: R(4, 50), show: R(4, 35), story: 'fixSnack' }, { t: R(7, 45), show: R(7, 45), off: -22.5, story: 'fixRead' },
+    { t: R(2, 30), show: R(6, 10), story: 'fixPark' }, { t: R(9, 45), show: R(9, 15), story: 'fixBus' },
+    { t: R(11, 0), show: R(10, 0), story: 'fixLunch' }, { t: R(3, 45), show: R(4, 45), story: 'fixBath' },
   ];
   const FIX_STORIES = ['fixSnack', 'fixRead', 'fixPark', 'fixBus', 'fixLunch', 'fixBath'];
 
@@ -597,7 +598,7 @@
           bi++;
           ps.push({ type: 'bud', free, items: items.map(x => x.slice()), ans: items[0][1] + items[1][1] <= free ? 'yes' : 'no' });
         } else if (type === 'leave') {
-          const school = fixed && li < 2 ? at(8, 30) : at(8, r.pick([0, 15, 30, 45]));
+          const school = fixed && li < 2 ? at(8, 30) : at(8, r.pick([0, 15, 30, 10]));
           const walk = fixed && li < 2 ? 20 : r.pick([10, 15, 20, 25]), ready = fixed && li < 2 ? 10 : r.pick([10, 15, 20]);
           const ask = li % 2 === 0 ? 'leave' : 'ready';
           li++;
@@ -620,18 +621,22 @@
     } else if (part === 'gf') {
       for (let i = 0; i < n; i++) {
         let t, show, off = 0;
-        if (fixed && band === '35' && i < FIX_FIXED.length) ({ t, show, off = 0 } = FIX_FIXED[i]);
-        else if (band === 'k2') {
-          const h = r.int(1, 12), half = r.next() < 0.5;
-          t = at(h, half ? 30 : 0);
-          show = i % 2 === 0 ? at(h, half ? 0 : 30) : at(h + r.pick([2, 3, 4, 5]), half ? 30 : 0);
-        } else {
-          t = at(r.int(1, 12), r.int(0, 11) * 5);
-          const kind = i % 3;
-          if (kind === 0) show = at(h12(t), (minute(t) + r.pick([10, 20, 30])) % 60);
-          else if (kind === 1) show = t + r.pick([60, 120, -60]);
-          else show = t + r.pick([95, 130, -85]);
-        }
+        let tries = 0;
+        // the clock to fix never starts with its hands lying on each other, so the hand pressed is never in doubt
+        do {
+          if (fixed && band === '35' && i < FIX_FIXED.length) ({ t, show, off = 0 } = FIX_FIXED[i]);
+          else if (band === 'k2') {
+            const h = r.int(1, 12), half = r.next() < 0.5;
+            t = at(h, half ? 30 : 0);
+            show = i % 2 === 0 ? at(h, half ? 0 : 30) : at(h + r.pick([2, 3, 4, 5]), half ? 30 : 0);
+          } else {
+            t = at(r.int(1, 12), r.int(0, 11) * 5);
+            const kind = i % 3;
+            if (kind === 0) show = at(h12(t), (minute(t) + r.pick([10, 20, 30])) % 60);
+            else if (kind === 1) show = t + r.pick([60, 120, -60]);
+            else show = t + r.pick([95, 130, -85]);
+          }
+        } while (!(fixed && band === '35' && i < FIX_FIXED.length) && !handsApart(show) && ++tries < 20);
         ps.push({ type: 'fix', t: mod(t, 720), show: mod(show, 720), off, story: FIX_STORIES[i % FIX_STORIES.length] });
       }
     } else if (part === 'gb') {
@@ -917,7 +922,7 @@
 
   root.TimeCore = {
     rng, at, h12, minute, isPm, digital, elapsed, crossesHour, hourMarks, split, withAp, kindOf, phrase, sayTime, dayPartOf,
-    durOf, fill, minuteNumber, handAngles, turn, rawOf, handDrag, dragTo, stepFor, tolFor, lineStep, wantOf, handFor, nearMiss, dreadWhy, hintLines, saidLine,
+    durOf, fill, minuteNumber, handAngles, handsApart, turn, rawOf, handDrag, dragTo, stepFor, tolFor, lineStep, wantOf, handFor, nearMiss, dreadWhy, hintLines, saidLine,
     taskOf, praiseOf, PRAISE, STAR_AT, starRating, PARTS, BANDS, partOf, assignable, levels, unlockedBy, ACTS,
     ROUTINE, DAY_PARTS, SHORT_LONG, ESTIMATES, PLAN, PRIO, STORIES, skillOk, fixWhat, readChoices, readWhy, setWhy,
     clockHints, lengthChoices, lengthWhy, timeWhy, elapsedHints, windowFor, gen, check, hints, answerOf, askLines,
