@@ -410,20 +410,20 @@ test('hints follow the last mistake with its own numbers, for every kind of prob
   // before any mistake the hint is the hint alone
   assert.equal(C.hintLines(read, null, '35', undefined, 0).length, 1);
 });
-test('praise by task: reading, setting, ordering, budgeting, schedule, estimate, elapsed time and fixing, in all 13 languages', () => {
+test('praise by task: reading, setting, ordering, budgeting, schedule, estimate, elapsed time, fixing and planning ahead, in all 13 languages', () => {
   const seen = new Map();
   for (const b of C.BANDS) for (const part of C.PARTS[b]) for (const p of C.gen(b, part.id, { seed: 3 }).problems) {
     const k = C.praiseOf(p, 0).k;
     seen.set(C.taskOf(p), k);
     if (p.type !== 'read' && p.type !== 'pair' && p.type !== 'dread') assert.notEqual(EN[k], 'Great clock reading!', `${p.type} is not praised for reading`);
   }
-  assert.deepEqual([...seen.keys()].sort(), ['bud', 'el', 'est', 'fix', 'order', 'read', 'sched', 'set']);
+  assert.deepEqual([...seen.keys()].sort(), ['bud', 'el', 'est', 'fix', 'order', 'plan', 'read', 'sched', 'set']);
   const texts = new Set();
   for (const k of C.PRAISE) for (let i = 1; i <= 3; i++) {
     for (const l of LANGS) assert.ok(I18N[l][`tb.pr.${k}${i}`] || I18N.en[`tb.pr.${k}${i}`], `${l} tb.pr.${k}${i}`);
     texts.add(EN[`tb.pr.${k}${i}`]);
   }
-  assert.equal(texts.size, 24, 'every line its own');
+  assert.equal(texts.size, 27, 'every line its own');
   assert.equal(EN[C.praiseOf({ type: 'bud' }, 0).k], 'Good budgeting!');
   assert.equal(EN[C.praiseOf({ type: 'set' }, 0).k], 'You set the clock just right!');
 });
@@ -517,4 +517,172 @@ test('Day Parts: no owl, and every picture asked belongs to one part of a child\
     for (const a of acts) assert.ok(C.PART_ACTS.includes(a), `seed ${seed}: ${a}`);
     if (p.type === 'part') assert.deepEqual(plain(C.askLines(p)), [{ k: `q.when.${p.act}` }]);
   }
+});
+
+// ---------------------------------------------------------------- Plan Ahead (3-5): getting there on time
+const PM = (h, m) => ({ t: C.mod(at(h, m), 720), pm: at(h, m) >= 720 });
+const sayWhy = r => C.fill(EN, r.why.k, r.why.v);
+const ap = t => C.fill(EN, '{x}', { x: { time: t, ap: true } });
+test('Plan Ahead: a 3-5 level after Day Planner, its own badge, 10 a round, unlocked by Day Planner, assignable', async () => {
+  const G = await import('../../server/services/game-sets.js');
+  assert.deepEqual(plain(C.levels('35')), ['l1', 'l2', 'l3', 'l4', 'l5', 'l6']);
+  assert.deepEqual(plain(C.partOf('35', 'l6')), { id: 'l6', kind: 'level', n: 10, badge: 'planAhead' });
+  assert.equal(C.unlockedBy('35', 'l6'), 'l5'); assert.equal(C.unlockedBy('35', 'l5'), 'l4', 'Day Planner unchanged');
+  assert.ok(C.assignable('35').includes('l6')); assert.equal(G.TIME_PARTS['35'].l6, 10);
+  assert.deepEqual(G.cleanTimeItems([{ b: '35', p: ['l6', 'l5'], n: 0, s: 0 }]), [{ b: '35', p: ['l5', 'l6'], n: 0, s: 0 }]);
+  assert.deepEqual(plain(C.cleanItem({ b: '35', p: ['l6', 'l5'] })), { b: '35', p: ['l5', 'l6'], n: 0, s: 0 });
+  assert.equal(G.labelOf('time-master', [{ b: '35', p: ['l6'], n: 0, s: 0 }]), 'Time Master, grades 3-5: Plan ahead (10 problems)');
+  assert.equal(EN['lv.l6'], 'Plan Ahead'); assert.ok(EN['bd.planAhead']); assert.ok(EN['tb.intro.l6']);
+  assert.equal(C.tolFor('35', { type: 'plan', part: 'l6', ask: 'start', t: at(15, 35) }), 0, 'exact, though the answer is on a five');
+  // the old level is as it was
+  assert.deepEqual(plain(C.gen('35', 'l5', { seed: 0 }).problems.map(p => p.type)), ['sched', 'est', 'bud', 'leave', 'prio', 'est', 'sched', 'bud', 'leave', 'est']);
+});
+
+test('Plan Ahead invariants, 300 seeds: answer = event - steps - trip (- early); under 150 minutes; 7 AM to 7 PM; the start\'s hands apart; the ramp', () => {
+  for (let seed = 0; seed < 300; seed++) {
+    const g = C.gen('35', 'l6', { seed });
+    assert.equal(g.dropped.length, 0, `seed ${seed}`); assert.equal(g.problems.length, 10, `seed ${seed}`);
+    assert.deepEqual([...new Set(g.problems.map(p => p.ask))].sort(), ['arrive', 'leave', 'ontime', 'start'], `seed ${seed}: the four questions mixed`);
+    assert.equal(new Set(g.problems.map(p => p.place)).size, 10, `seed ${seed}: ten places`);
+    g.problems.forEach((p, i) => {
+      const w = `seed ${seed} #${i} ${p.ask} ${p.place}`;
+      const steps = p.steps.reduce((s, x) => s + x[1], 0), trip = p.legs.reduce((s, x) => s + x[1], 0), early = p.early || 0;
+      assert.ok(p.steps.length >= 2 && p.steps.length <= 4, w);
+      for (const [id, m] of p.steps) { assert.ok(m >= 5 && m <= 25 && m % 5 === 0, `${w}: ${id} ${m}`); assert.ok(EN[`ps.${id}`] && EN[`w.sp.${id}`], id); }
+      assert.ok(p.legs.length >= 1 && p.legs.length <= 2, w);
+      assert.ok([0, 10].includes(early), w);
+      assert.ok(steps + trip + early < 150, `${w}: ${steps + trip + early} minutes`);
+      const ready = p.ask === 'start' ? p.ev - early - trip - steps : p.ask === 'leave' ? p.ev - early - trip - steps : p.s;
+      if (p.ask === 'start') assert.equal(p.t, p.ev - steps - trip - early, w);
+      if (p.ask === 'leave') assert.equal(p.t, p.ev - trip - early, w);
+      if (p.ask === 'ontime') assert.equal(p.ans, p.s + steps + trip <= p.ev - early ? 'yes' : 'no', w);
+      if (p.ask === 'arrive') { assert.equal(p.t, p.s + steps + trip, w); assert.ok(p.t <= p.ev, `${w}: there before it starts`); assert.equal(early, 0); }
+      // between 7 AM and 7 PM
+      assert.ok(ready >= at(7, 0) && p.ev <= at(19, 0), `${w}: ${d(ready)} to ${d(p.ev)}`);
+      if (p.t !== undefined) assert.ok(p.t >= at(7, 0) && p.t <= at(19, 0), w);
+      // the start never lies with the clock's hands on each other (nor a clock answer)
+      assert.ok(C.handsApart(ready), `${w}: start ${d(ready)}`);
+      if (p.ask === 'start' || p.ask === 'leave') assert.ok(C.handsApart(p.t), `${w}: ${d(p.t)}`);
+      if (p.steps.some(x => x[0] === 'breakfast')) assert.ok(ready < at(10, 0), `${w}: breakfast in the morning`);
+      // the ramp: the first four count within the hour, the rest cross one hour or more
+      const span = p.ask === 'start' ? [p.t, p.ev - early] : p.ask === 'leave' ? [p.t, p.ev - early] : [p.s, p.s + steps + trip];
+      assert.equal(C.crossesHour(span[0], span[1]), i >= 4, `${w}: ${d(span[0])} to ${d(span[1])}`);
+      if (p.ask === 'arrive') {
+        assert.equal(p.choices.length, 4); assert.equal(new Set(p.choices).size, 4); assert.ok(p.choices.includes(p.t));
+        // the wrong times are the common mistakes: a step or the trip left out, the hour not carried
+        const named = p.choices.filter(c => c !== p.t).filter(c => C.check(p, c, '35').why.k !== 'fb.planPickOff');
+        assert.ok(named.length >= 2, `${w}: ${p.choices.map(d)}`);
+        if (i >= 4 && p.t - 60 >= at(6, 0)) assert.ok(p.choices.includes(p.t - 60), `${w}: the hour-crossing mistake`);
+      }
+    });
+  }
+});
+
+test('Plan Ahead seed 0: ten hand-written stories, the answers worked out by hand', () => {
+  const ps = C.gen('35', 'l6', { seed: 0 }).problems;
+  const ans = p => (p.ask === 'ontime' ? p.ans : ap(p.t));
+  // soccer 4:00 PM: dressed 10 + shoes 5 + bike 10 = 25, back from 4:00 is 3:35 PM
+  // dentist 10:45 AM: the car 15, leave at 10:30 AM
+  // party 2:00 PM: start 1:15, 15 + 10 + walk 15 = 40, there at 1:55: yes
+  // library: start 3:05, pack 15 + snack 10 + walk 5 = 30: 3:35 PM
+  // movie 10:30 AM, 10 early (10:20), car 25 (9:55), breakfast 25 + dressed 15 + teeth 10 = 50: 9:05 AM
+  // swim: start 9:40, pack 10 + snack 10 + shoes 5 + car 20 = 45: 10:25 AM
+  // Grandma 5:10 PM: walk to the bus 5 + bus 20 = 25: leave at 4:45 PM
+  // piano 4:30 PM: start 3:40, snack 15 + shoes 5 + pack 10 + bike 25 = 55: 4:35, late: no
+  // zoo trip 8:30 AM, 10 early (8:20), car 15 (8:05), 20 + 10 + 10 + 5 = 45: 7:20 AM
+  // bus 8:10 AM: walk to the stop 10 (8:00), dressed 10 + breakfast 15 + dog 10 = 35: 7:25 AM
+  assert.deepEqual(plain(ps.map(p => [p.ask, p.place, ans(p)])), [
+    ['start', 'soccer', '3:35 PM'], ['leave', 'dentist', '10:30 AM'], ['ontime', 'party', 'yes'], ['arrive', 'library', '3:35 PM'],
+    ['start', 'movie', '9:05 AM'], ['arrive', 'swim', '10:25 AM'], ['leave', 'grandma', '4:45 PM'], ['ontime', 'piano', 'no'],
+    ['start', 'zoo', '7:20 AM'], ['start', 'bus', '7:25 AM'],
+  ]);
+  assert.deepEqual(plain(ps[3].choices.slice().sort((a, b) => a - b).map(ap)), ['3:20 PM', '3:25 PM', '3:30 PM', '3:35 PM'], 'pack, snack or the walk left out');
+  assert.deepEqual(plain(ps[5].choices.slice().sort((a, b) => a - b).map(ap)), ['9:25 AM', '10:05 AM', '10:15 AM', '10:25 AM'], 'the hour not carried, the car left out, a step left out');
+  assert.equal(ps[4].early, 10); assert.equal(ps[8].early, 10);
+  assert.deepEqual(plain(C.askLines(ps[4]).map(x => C.fill(EN, x.k, x.v))), ['The movie starts at 10:30 AM.', 'You want to be there 10 minutes early.',
+    'Eating breakfast takes 25 minutes.', 'Getting dressed takes 15 minutes.', 'Brushing your teeth takes 10 minutes.', 'The car ride takes 25 minutes.',
+    'What time do you need to start getting ready? Set the clock.']);
+  assert.equal(C.fill(EN, C.askLines(ps[6]).at(-2).k, C.askLines(ps[6]).at(-2).v), 'The bus ride takes 20 minutes.', 'two legs: the walk to the stop, then the bus');
+  assert.equal(C.fill(EN, C.askLines(ps[2]).at(-1).k, C.askLines(ps[2]).at(-1).v), 'You start getting ready at 1:15 PM. Will you be there on time?');
+  assert.deepEqual(plain(C.gen('35', 'l6', { seed: 0 }).problems), plain(ps), 'the same every time');
+});
+
+test('Plan Ahead checking: the clock exact (one off is "So close!"), each mistake named with its own numbers', () => {
+  const ps = C.gen('35', 'l6', { seed: 0 }).problems, [soccer, dentist, party, library, movie, swim, grandma, piano, , bus] = ps;
+  const chk = (p, a) => C.check(p, a, '35');
+  // (a) start getting ready: soccer 4:00 PM, 3:35 PM
+  assert.equal(chk(soccer, PM(15, 35)).ok, true);
+  let r = chk(soccer, PM(15, 36)); assert.equal(r.ok, false); assert.equal(r.last, 'close'); assert.match(sayWhy(r), /^So close! Your clock says 3:36 PM\./);
+  assert.equal(chk(soccer, { t: at(3, 35), pm: false }).why.k, 'fb.wantPm');
+  assert.equal(sayWhy(chk(soccer, PM(15, 50))), 'That is when you leave. You still need 15 minutes to get ready first.');
+  assert.equal(sayWhy(chk(soccer, PM(15, 40))), 'You forgot the 5 minutes to find your shoes.');
+  assert.equal(sayWhy(chk(soccer, PM(15, 45))), 'You forgot the 10 minutes to get dressed.');
+  assert.equal(chk(soccer, PM(16, 0)).why.k, 'fb.planAtEvent');
+  // with 10 minutes early: movie 10:30 AM, 9:05 AM
+  assert.equal(sayWhy(chk(movie, PM(9, 15))), 'You forgot to be there 10 minutes early.');
+  assert.equal(sayWhy(chk(movie, PM(9, 20))), 'You forgot the 15 minutes to get dressed.');
+  assert.equal(chk(movie, PM(8, 5)).why.k, 'fb.planHourEarly');
+  assert.equal(sayWhy(chk(movie, PM(10, 25))), 'Your clock says 10:25 AM. That is not before 10:20 AM. Count back to an earlier time.');
+  assert.equal(sayWhy(chk(movie, PM(8, 50))), 'Your clock says 8:50 AM. From there to 10:20 AM is 1 hour 30 minutes, but you need 1 hour 15 minutes.');
+  // crossing the hour: the owner's 10:05 movie with 85 minutes is 8:40; 9:40 kept the hour
+  const own = { type: 'plan', part: 'l6', ask: 'start', place: 'movie', ev: at(10, 5), steps: [['breakfast', 25], ['dress', 15], ['teeth', 10], ['pack', 15]], legs: [['car', 20]], ap: true, t: at(8, 40) };
+  assert.equal(own.ev - 85, own.t);
+  r = chk(own, PM(9, 40)); assert.equal(r.last, 'cross');
+  assert.equal(sayWhy(r), 'Crossing the hour: count back past 9:00 AM. From 9:00 AM, it is 20 more minutes back.');
+  assert.equal(chk(bus, PM(8, 25)).why.k, 'fb.planCross');
+  // (b) leave home: dentist 10:45 AM, the car 15: 10:30 AM
+  assert.equal(chk(dentist, PM(10, 30)).ok, true);
+  assert.equal(sayWhy(chk(dentist, PM(10, 15))), 'That is when you start getting ready. You leave once you are ready, 15 minutes later.');
+  assert.equal(chk(dentist, PM(10, 45)).why.k, 'fb.planAtEventTrip');
+  assert.equal(chk(dentist, PM(10, 31)).why.k, 'fb.closeBack');
+  // two legs: Grandma 5:10 PM, the walk to the bus 5 and the bus 20: 4:45 PM
+  assert.equal(sayWhy(chk(grandma, PM(16, 50))), 'You forgot the 5 minutes for the walk to the bus stop.');
+  assert.equal(sayWhy(chk(grandma, PM(17, 5))), 'You forgot the 20 minutes for the bus ride.');
+  // (c) on time? party: there at 1:55 PM for 2:00 PM (yes); piano: 4:35 PM for 4:30 PM (no)
+  assert.equal(chk(party, 'yes').ok, true); assert.equal(chk(piano, 'no').ok, true);
+  assert.equal(sayWhy(chk(party, 'no')), 'You would get there at 1:55 PM. You need to be there by 2:00 PM, so you are on time.');
+  assert.equal(sayWhy(chk(piano, 'yes')), 'You would get there at 4:35 PM. That is after 4:30 PM, so you would be late.');
+  // (d) when will you get there? library from 3:05 PM: 3:35 PM; swim from 9:40 AM: 10:25 AM
+  assert.equal(chk(library, at(15, 35)).ok, true);
+  assert.equal(sayWhy(chk(library, at(15, 20))), 'You forgot the 15 minutes to pack your bag.');
+  assert.equal(sayWhy(chk(library, at(15, 30))), 'You forgot the 5 minutes for the walk there.');
+  r = chk(swim, at(9, 25)); assert.equal(r.last, 'cross');
+  assert.equal(sayWhy(r), 'Crossing the hour: from 9:40 AM on to 10:00 AM is 20 minutes. Keep counting on past 10:00 AM.');
+  assert.equal(sayWhy(chk(swim, at(10, 5))), 'You forgot the 20 minutes for the car ride.');
+  // answers as the end card and the key show them
+  assert.deepEqual(plain(C.answerOf(soccer)), { time: at(15, 35), ap: true }); assert.deepEqual(plain(C.answerOf(party)), { word: 'yes' });
+  assert.deepEqual(plain(C.showLines(piano).map(x => C.fill(EN, x.k, x.v))), ['The answer is no.']);
+});
+
+test('Plan Ahead hints: add up the minutes, count back the hours then the minutes, the total and the first hop; planning praise', () => {
+  const ps = C.gen('35', 'l6', { seed: 0 }).problems, [soccer, dentist, party, , movie, swim] = ps;
+  const say = (p, last) => plain(C.hints(p, last, '35').map(x => C.fill(EN, x.k, x.v)));
+  assert.deepEqual(say(soccer, null), ['First add up all the minutes: every step and the trip there.', 'Start at 4:00 PM and count back the minutes.', 'That is 25 minutes in all. Count back 25 minutes from 4:00 PM.']);
+  assert.deepEqual(say(movie, null), ['First add up all the minutes: every step, the trip there and the 10 minutes early.', 'Start at 10:30 AM. Count back the hours first, then the minutes.', 'That is 1 hour 25 minutes in all. From 10:30 AM back to 10:00 AM is 30 minutes.']);
+  assert.equal(say(dentist, null)[0], 'Add up only the minutes for the trip there. You leave once you are ready.');
+  assert.deepEqual(plain(say(swim, null).slice(1)), ['Start at 9:40 AM and count on the minutes.', 'That is 45 minutes in all. From 9:40 AM on to 10:00 AM is 20 minutes.']);
+  assert.equal(say(party, null)[2], 'That is 40 minutes in all. Count on 40 minutes from 1:15 PM.');
+  assert.equal(C.hints(soccer, 'ap', '35')[0].k, 'h.ap', 'after an AM/PM slip its hint first');
+  // a hint after a mistake says back what was given
+  assert.deepEqual(plain(C.hintLines(soccer, 'sum', '35', PM(15, 50), 0).map(x => C.fill(EN, x.k, x.v))), ['Your clock says 3:50 PM.', 'First add up all the minutes: every step and the trip there.']);
+  assert.equal(C.fill(EN, C.saidLine(party, 'no').k), 'You said you will be late.');
+  // praise is for planning, never for reading a clock
+  for (const p of ps) for (let i = 0; i < 3; i++) assert.match(C.praiseOf(p, i).k, /^tb\.pr\.plan[123]$/);
+  assert.deepEqual([1, 2, 3].map(i => EN[`tb.pr.plan${i}`]), ['Right on time!', 'Great planning ahead!', 'You planned it just right!']);
+});
+
+test('Plan Ahead words: every place, step and leg is a word-table key in all 13 languages, no English in the code', () => {
+  const src = fs.readFileSync(path.join(ROOT, 'tools/time-master/src/core.js'), 'utf8');
+  const app = fs.readFileSync(path.join(ROOT, 'tools/time-master/src/app.js'), 'utf8');
+  // (no English words in a string the code shows: only keys)
+  for (const w of ['soccer practice', 'the dentist', 'birthday party', 'pack your bag', 'bus ride', 'get dressed', 'brush your teeth']) for (const f of [src, app]) assert.doesNotMatch(f, new RegExp(`'[^'\\n]*${w}[^'\\n]*'`, 'i'), w);
+  const keys = [...Object.keys(C.PLACES).map(k => `pa.${k}`), ...Object.keys(C.STEPS).flatMap(k => [`ps.${k}`, `w.sp.${k}`]), ...Object.keys(C.LEGS).flatMap(k => [`tv.${k}`, `w.leg.${k}`]),
+    'q.planStart', 'q.planLeave', 'q.planOnTime', 'q.planArrive', 'q.planEarly', 'fb.planForgot', 'fb.planCross', 'h.planHop', 'ui.planBy'];
+  for (const l of LANGS) for (const k of keys) {
+    const v = (l === 'en-GB' ? { ...EN, ...I18N[l] } : I18N[l])[k];
+    assert.ok(v, `${l} ${k}`);
+    assert.deepEqual((v.match(/\{\w+\}/g) || []).sort(), (EN[k].match(/\{\w+\}/g) || []).sort(), `${l} ${k}: its places`);
+  }
+  assert.equal(I18N['en-GB']['pa.soccer'], 'Football practice starts at {t}.');
+  assert.ok(Object.values(C.PLACES).every(x => ['practice', 'tooth', 'party', 'movie', 'book', 'bus', 'pool', 'house', 'piano', 'zoo'].includes(x.pic)));
 });
