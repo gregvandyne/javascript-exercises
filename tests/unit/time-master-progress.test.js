@@ -34,7 +34,7 @@ test('assigned: started at the first settled problem, done with its score at the
   assert.equal(gb.status, 200);
   assert.match(gb.text, /Clocks, week 3/);
   const lp = await call(`/class/${cls.id}/progress/${cl.id}`, { user: teacher });
-  assert.match(lp.text, /st-score[^>]*>3</, 'done with its score at the last problem, no end screen');
+  assert.match(lp.text, /st-score[^>]*>3\/4</, 'done with its score out of the set at the last problem, no end screen');
   // the lesson's play is the lesson's: it is not "Also played"
   assert.equal(alsoPlayed(cls.id).get(mia.id), undefined);
 });
