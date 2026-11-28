@@ -741,7 +741,7 @@
     if (r.empty) { feed([r.why], 'bad'); speak([r.why]); return; }
     // a clock within the problem's tolerance (C.tolFor: 6:29 for 6:30): right, and its hands move to the exact answer
     if (r.ok && r.near && P.clock && P.clock.glide) { P.clock.glide(r.at); P.near = r.at; }
-    if (r.ok && P.p.type === 'fix' && P.stage === 1) { P.stage = 2; sfx('right'); feed([{ k: 'tb.yay2' }].concat(exactLine()), 'good'); P.near = undefined; P.stage2(); return; }
+    if (r.ok && P.p.type === 'fix' && P.stage === 1) { P.stage = 2; sfx('right'); feed([P.near === undefined ? { k: 'tb.yay2' } : nearPraise()].concat(exactLine()), 'good'); P.near = undefined; P.stage2(); return; }
     if (r.ok) return settle(true);
     P.tries++; P.last = r.last; P.lastAns = ans;
     sfx('wrong');
@@ -753,6 +753,8 @@
     P.hint.classList.add('tm-lit');
     if (P.onWrong) P.onWrong(ans, r);
   }
+  /** The praise for a near answer taken (C.tolFor): its own lines, never one that says the clock was exact. */
+  function nearPraise() { return { k: 'tb.near' + (1 + C.mod(S.run ? S.run.i : 0, 3)) }; }
   /** After a near answer was taken: the praise says the exact time the hands went to. [] otherwise. */
   function exactLine() { return P.near === undefined ? [] : [{ k: 'fb.exactAt', v: { x: { time: P.near, ap: P.p.type === 'el' || !!P.p.ap } } }]; }
   function shake(x) { if (still() || !x) return; x.classList.remove('tm-shake'); void x.offsetWidth; x.classList.add('tm-shake'); }
@@ -764,7 +766,7 @@
     paintTry();
     var lines;
     if (right) {
-      sfx('right'); lines = [C.praiseOf(p, R.i)].concat(exactLine());
+      sfx('right'); lines = [P.near === undefined ? C.praiseOf(p, R.i) : nearPraise()].concat(exactLine());
       if (P.p.type !== 'fix') feed(lines, 'good');
       pose('cheer');
       if (P.pickedBtn) P.pickedBtn.classList.add('tm-right');

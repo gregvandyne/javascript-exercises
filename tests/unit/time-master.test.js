@@ -324,6 +324,12 @@ test('the 2-minute tolerance: only for answers on an hour, half, quarter or five
   assert.equal(C.check(lv, { t: at(8, 13), pm: false }, '35').ok, false);
   // the praise line for a near answer says the exact time
   assert.equal(C.fill(T, 'fb.exactAt', { x: { time: at(6, 30) } }), 'It is 6:30. Look where the hands are now.');
+  // a near answer has its own praise (never one that says the clock was exact), in every language
+  for (const k of ['tb.near1', 'tb.near2', 'tb.near3']) {
+    assert.doesNotMatch(T[k], /exact/i, k);
+    for (const l of Object.keys(I18N)) { assert.ok(I18N[l][k], `${k} in ${l}`); if (l !== 'en' && l !== 'en-GB') assert.notEqual(I18N[l][k], EN[k], `${k} translated in ${l}`); }
+    assert.equal(Object.keys(I18N).length, 13);
+  }
 });
 test('smooth drag: the hands are drawn exactly under the pointer (never rounded); only the time snaps', () => {
   // the long hand, sampled all the way round from 6:00 at uneven angles: drawn at the pointer, the short hand in proportion

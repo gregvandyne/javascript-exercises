@@ -17481,8 +17481,9 @@ built into seed-games/time-master.html):
 - **A fair check (`C.tolFor`).** Free minutes would bring back the playthrough's "29 for 30". So a clock within 2
   minutes of the answer is right when the answer is on an hour, half hour, quarter or five and the skill is not to the
   minute: all of K-2, 3-5's O'clock and half past and Quarter past and to, Fix the Clock, Match, Real Life, Elapsed time
-  and Plan your day. The hands then ease to the exact answer (350 ms) and the praise adds "It is 6:30. Look where the
-  hands are now." (`fb.exactAt`, 13 languages). Exact only: 3-5's Minutes past and to (its skill is the minute, even
+  and Plan your day. The hands then ease to the exact answer (350 ms), and the praise is its own (`tb.near1` to 3:
+  "Close enough!", "Nearly spot on!", "Very close, well done!"), never one that says the clock was exact, then "It is
+  6:30. Look where the hands are now." (`fb.exactAt`); 13 languages, spoken by Time Bot (tb.* and fb.* lines). Exact only: 3-5's Minutes past and to (its skill is the minute, even
   for an answer on a five) and any answer not on a five (3:07, an elapsed end at 3:07). There, one or two minutes off
   is "So close! Your clock says 6:29." 3 or more minutes off is wrong everywhere, with the usual line (K-2's own, so a
   quarter in K-2 is still wrong). Fix the Clock's short hand left off its hour is still wrong first. With AM and PM the

@@ -56,7 +56,7 @@ test('clock on a phone: the first touch registers, the hands are coupled, the lo
     await g.frame.click('#tm-check');
     s = await g.state();
     assert.equal(s.settled, true); assert.equal(s.res[1].right, true); assert.equal(s.clock, 420, 'the hands went to 7:00');
-    assert.match(s.feed, /It is 7:00\. Look where the hands are now\./);
+    assert.match(s.feed, /^(Close enough!|Nearly spot on!|Very close, well done!)\s*It is 7:00\. Look where the hands are now\.$/); assert.doesNotMatch(s.feed, /exact/i);
     await g.shot('k2-set-right-390');
 
     // 3-5: the long hand carries the short hand on past 12
@@ -282,7 +282,10 @@ test('real pointer: near-miss drags land exactly, the hour hand keeps the minute
     await g.frame.click('#tm-check');
     s = await g.state(); assert.equal(s.settled, true); assert.equal(s.res[1].right, true); assert.equal(s.res[1].stars, 3);
     assert.equal(s.clock, 390, 'the hands went to the exact answer');
-    assert.match(s.feed, /^The hands are exactly right!\s*It is 6:30\. Look where the hands are now\.$/, 'praise for setting, then the exact time');
+    // a near answer never hears praise that says it was exact: its own line, then the exact time
+    assert.doesNotMatch(s.feed, /exact/i, '6:29 taken for 6:30 is never called exactly right');
+    assert.match(s.feed, /^(Close enough!|Nearly spot on!|Very close, well done!)\s*It is 6:30\. Look where the hands are now\.$/, 'the near line, then the exact time');
+    assert.doesNotMatch((await g.state()).spoken.map(x => x.text).join(' '), /exactly right/i, 'nor is it said');
     await g.p.waitForTimeout(600);
     assert.equal(await g.frame.getAttribute('.tm-clock', 'data-minute'), '180', 'the long hand drawn on the 6');
     // no hand buttons: the hand pressed is the one that moves (along the short hand: the short hand, minutes kept)
