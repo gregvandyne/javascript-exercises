@@ -17495,3 +17495,55 @@ answers only, exact to-the-minute answers), time-master-browser.test.js (real po
 hand, no buttons, arrowheads, the hand under the pointer mid-drag, the ease onto the minute, 6:29 taken for 6:30 with
 the hands moved to it and the exact line, "So close!" on to-the-minute answers, still motion, the hour hand keeps the
 minutes, the keys).
+
+## Time Master: Plan Ahead, a new 3-5 level (28 Nov 2026)
+
+The owner asked for planning stories: "you live x minutes away from y, you need to get ready, which takes x minutes...
+what time do you need to begin getting ready to get there on time?" What was built (tools/time-master/src, built into
+seed-games/time-master.html):
+- **A sixth 3-5 level, Plan Ahead (`l6`),** after Day Planner (`l5`, unchanged), with its own badge (`planAhead`, "On-Time
+  Planner": a plan strip counted back from a flag to a clock) and 10 problems a round. It unlocks after Day Planner like
+  every level (`C.unlockedBy`), and it is everywhere a level is listed: the map with its stars and the tower's sixth
+  window, the badges, the save and progress (`BRB.setProgress`, the game's own save), the teacher's set maker (the
+  game's `C.assignable` and the server's `TIME_PARTS`, label "Plan ahead"), the worksheet with its answer key
+  (services/time-master-print.js), and the game's description. "Also played" lists games, not levels, so it needed
+  nothing. The Time Master title still needs every 3-5 level, so it now needs Plan Ahead too.
+- **The stories.** Ten places, each with its picture: soccer practice, the dentist, a birthday party, a movie, the
+  library's story time, catching the bus, a swim lesson, Grandma's house, a piano lesson and the class zoo trip
+  (art.js reuses practice, movie, book and bus, and adds tooth, party, pool, house, piano and zoo in the same style).
+  Two to four steps from a pool of seven (get dressed, eat breakfast, pack your bag, brush your teeth, feed the dog,
+  find your shoes, make a snack), each 5 to 25 minutes in fives, breakfast only before 10 AM. One or two legs to get
+  there (walk, bike, car, bus; the walk to the bus stop and then the bus; the car and then the walk from the parking
+  lot), sometimes "be there 10 minutes early". Every time is between 7 AM and 7 PM and every plan is under two and a
+  half hours. Each place, step and leg is a word-table key (`pa.*` the event and its time, `ps.*` a step and its
+  minutes, `tv.*` a leg; `w.sp.*` and `w.leg.*` name a step or a leg inside a line), never English in the code.
+- **Four questions, mixed** (`C.PLAN_ASKS`): when to start getting ready and when to leave home (set the clock, with
+  AM/PM); "you start at 1:15 PM, will you be on time?" (Yes or No); "you start at 3:05 PM, what time will you get
+  there?" (four times: the answer, and the times a step left out, the trip left out and the hour not carried give).
+  The first four count within the hour; from the fifth on every one crosses one hour or more. The clock is exact (the
+  answers land on fives, but `C.tolFor` is 0 here because the skill is the counting), and one or two minutes off is
+  "So close!" as on every to-the-minute clock. Seed 0 is ten hand-written stories, checked by hand in the tests.
+- **The plan strip.** Under the story, the steps, the trip and any early minutes as colored blocks in time order, each
+  with its picture and minutes, wider for longer, never narrower than its words. For start and leave only the event's
+  time shows, and a "?" stands where the answer goes (for leave, getting ready is dimmed: it comes first). For on time
+  and get there, the start shows and "?" is at the end. Once the answer is right, or shown after the second try, the
+  strip counts it through block by block (back from the event, or on from the start), every edge's time appearing
+  as its block is counted, landing on the answer in green; at once with reduced motion. The time labels take two rows
+  in turn, so they never touch, down to 320 px.
+- **Feedback names the exact mistake** with the problem's numbers: "That is when you leave. You still need 15 minutes
+  to get ready first."; "You forgot the 15 minutes to pack your bag."; "You forgot the 5 minutes for the walk to the
+  bus stop."; "You forgot to be there 10 minutes early."; "Crossing the hour: count back past 9:00 AM. From 9:00 AM, it
+  is 20 more minutes back." (the hour kept: 9:40 for 8:40); for on time, the arrival time against the start time
+  ("You would get there at 4:35 PM. That is after 4:30 PM, so you would be late."). The hints are three steps: add up
+  all the minutes (only the trip for "leave"), count back (or on) the hours first and then the minutes, then the total
+  and the first hop to the hour. The praise is for planning ("Right on time!", "Great planning ahead!", "You planned it
+  just right!"), never for reading a clock.
+- **Time Bot reads the story** (on the speaker button, as in every 3-5 level): the new spoken lines are registered in
+  server/services/tts-lines.js (the pa, ps and tv prefixes; a step or a leg in a line's place is one of the game's own
+  w.* fill-in words, so nothing else can be read). Every new line is in 13 languages, with its places as in English.
+Tests: tests/unit/time-master.test.js (the level's place; 300 seeds: the answer is the event less the steps, the trip
+and the early minutes, under 150 minutes, 7 AM to 7 PM, the start's hands apart, the ramp, the four times to pick;
+seed 0's answers by hand; each question's check and its lines; hints and praise; every word a key in 13 languages),
+time-master-voice.test.js (every new line registered, in every language), time-master-assign.test.js (assigned,
+labeled, printed with its key), time-master-progress.test.js (credit at 10 of 10), time-master-browser.test.js (one
+problem of each kind played, the strip's "?" and its count-through, the map unlocking it, 390 and 320 px, dark).

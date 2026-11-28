@@ -163,6 +163,8 @@
     const want = wantOf(p);
     if (want === undefined || want === null) return 0;
     if (band !== 'k2' && p.part === 'l3') return 0;
+    // Plan Ahead's answers land on fives, but the skill is the counting: exact, and one or two off is "So close!"
+    if (p.part === 'l6') return 0;
     return minute(want) % 5 === 0 ? 2 : 0;
   }
   /** The time line's step for a problem: five minutes, one only when the answer is not on a five. */
@@ -204,6 +206,7 @@
       { id: 'l3', kind: 'level', n: 8, badge: 'minuteMaster' },
       { id: 'l4', kind: 'level', n: 10, badge: 'elapsedExpert' },
       { id: 'l5', kind: 'level', n: 10, badge: 'dayPlanner' },
+      { id: 'l6', kind: 'level', n: 10, badge: 'planAhead' },
       { id: 'gm', kind: 'game', n: 8 },
       { id: 'gf', kind: 'game', n: 6 },
       { id: 'gr', kind: 'game', n: 10 },
@@ -251,6 +254,61 @@
   // Which comes first, and why (it has a deadline, it can't wait, it is needed soon).
   const PRIO = [['homework', 'tv', 'deadline'], ['packBag', 'game', 'bus'], ['feedPet', 'drawing', 'hungry'], ['practice', 'cartoon', 'coach']];
 
+  // ---------------------------------------------------------------- Plan Ahead (3-5): getting there on time
+  // Where you are going: its story picture (art.js), the hours it can start in (7 AM to 7 PM in all), and the ways to
+  // get there (one leg, or two: a walk to the bus stop and then the bus). Its words: pa.<place> (the event and its time).
+  const PLACES = {
+    soccer: { pic: 'practice', h: [9, 18], go: [['walk'], ['bike'], ['car']] },
+    dentist: { pic: 'tooth', h: [8, 17], go: [['car'], ['bus'], ['toBus', 'bus']] },
+    party: { pic: 'party', h: [10, 18], go: [['walk'], ['bike'], ['car']] },
+    movie: { pic: 'movie', h: [10, 18], go: [['car'], ['bus'], ['car', 'fromCar']] },
+    library: { pic: 'book', h: [9, 17], go: [['walk'], ['bike'], ['toBus', 'bus']] },
+    bus: { pic: 'bus', h: [8, 18], go: [['toBus']] },
+    swim: { pic: 'pool', h: [8, 18], go: [['car'], ['bike'], ['car', 'fromCar']] },
+    grandma: { pic: 'house', h: [9, 18], go: [['car'], ['toBus', 'bus']] },
+    piano: { pic: 'piano', h: [14, 18], go: [['walk'], ['bike'], ['car']] },
+    zoo: { pic: 'zoo', h: [8, 11], go: [['car'], ['bus'], ['toBus', 'bus']] },
+  };
+  // The steps before you leave, and how long each can take (minutes, in fives; all 5 to 25). Words: ps.<step> (a
+  // sentence: "Packing your bag takes 15 minutes.") and w.sp.<step> (the step in a line: "to pack your bag").
+  const STEPS = { dress: [5, 15], breakfast: [10, 25], pack: [5, 15], teeth: [5, 10], dog: [5, 10], shoes: [5, 10], snack: [5, 15] };
+  // Ways to get there, and how long each takes. Words: tv.<leg> (a sentence) and w.leg.<leg> ("the bus ride").
+  const LEGS = { walk: [5, 20], bike: [5, 20], car: [10, 30], bus: [10, 30], toBus: [5, 10], fromCar: [5, 5] };
+  const PLAN_ASKS = ['start', 'leave', 'ontime', 'arrive'];
+  /** A plan's numbers: { steps, trip (the travel), by (when you want to be there: the event, less any early), leave,
+   *  start (when you start getting ready), total, arrive (from the given start s) }. */
+  function planOf(p) {
+    const steps = p.steps.reduce((s, x) => s + x[1], 0), trip = p.legs.reduce((s, x) => s + x[1], 0);
+    const by = p.ev - (p.early || 0), leave = by - trip;
+    const out = { steps, trip, by, leave, start: leave - steps, total: steps + trip + (p.early || 0) };
+    if (p.s !== undefined) out.arrive = p.s + steps + trip;
+    return out;
+  }
+  /** The part of a plan problem that is counted: back from when you want to be there (start, leave), or on from the
+   *  given start (ontime, arrive). -> [from, to] in minutes. */
+  function planSpan(p) {
+    const x = planOf(p);
+    if (p.ask === 'start') return [x.start, x.by];
+    if (p.ask === 'leave') return [x.leave, x.by];
+    return [p.s, x.arrive];
+  }
+  /** When the child starts getting ready in this problem (worked out, or given). */
+  const planReady = p => (p.ask === 'ontime' || p.ask === 'arrive' ? p.s : planOf(p).start);
+  // Seed 0's ten (hand-written; the answers are checked by hand in tests/unit/time-master.test.js).
+  const PLAN_FIXED = [
+    { ask: 'start', place: 'soccer', ev: R0(16, 0), steps: [['dress', 10], ['shoes', 5]], legs: [['bike', 10]] },
+    { ask: 'leave', place: 'dentist', ev: R0(10, 45), steps: [['teeth', 5], ['dress', 10]], legs: [['car', 15]] },
+    { ask: 'ontime', place: 'party', ev: R0(14, 0), steps: [['dress', 15], ['snack', 10]], legs: [['walk', 15]], s: R0(13, 15) },
+    { ask: 'arrive', place: 'library', ev: R0(15, 45), steps: [['pack', 15], ['snack', 10]], legs: [['walk', 5]], s: R0(15, 5) },
+    { ask: 'start', place: 'movie', ev: R0(10, 30), early: 10, steps: [['breakfast', 25], ['dress', 15], ['teeth', 10]], legs: [['car', 25]] },
+    { ask: 'arrive', place: 'swim', ev: R0(10, 30), steps: [['pack', 10], ['snack', 10], ['shoes', 5]], legs: [['car', 20]], s: R0(9, 40) },
+    { ask: 'leave', place: 'grandma', ev: R0(17, 10), steps: [['dress', 10], ['pack', 15], ['dog', 10]], legs: [['toBus', 5], ['bus', 20]] },
+    { ask: 'ontime', place: 'piano', ev: R0(16, 30), steps: [['snack', 15], ['shoes', 5], ['pack', 10]], legs: [['bike', 25]], s: R0(15, 40) },
+    { ask: 'start', place: 'zoo', ev: R0(8, 30), early: 10, steps: [['breakfast', 20], ['dress', 10], ['pack', 10], ['teeth', 5]], legs: [['car', 15]] },
+    { ask: 'start', place: 'bus', ev: R0(8, 10), steps: [['dress', 10], ['breakfast', 15], ['dog', 10]], legs: [['toBus', 10]] },
+  ];
+  function R0(h, m) { return at(h, m); }
+
   // ---------------------------------------------------------------- the skills
   /** Does this problem need its part's skill? (The generator's own check, and the tests'.) */
   function skillOk(part, p) {
@@ -280,6 +338,19 @@
         if (p.type === 'leave') return p.t === p.school - p.walk - (p.ask === 'ready' ? p.ready : 0);
         if (p.type === 'prio') return p.choices.includes(p.ans);
         return false;
+      }
+      case 'l6': {
+        if (p.type !== 'plan' || !PLAN_ASKS.includes(p.ask) || !PLACES[p.place] || p.steps.length < 2 || p.steps.length > 4 || !p.legs.length || p.legs.length > 2) return false;
+        if (p.steps.some(x => !STEPS[x[0]] || x[1] < 5 || x[1] > 25 || x[1] % 5) || new Set(p.steps.map(x => x[0])).size !== p.steps.length) return false;
+        if (p.legs.some(x => !LEGS[x[0]] || x[1] < 5 || x[1] % 5) || (p.early && p.early !== 10)) return false;
+        const x = planOf(p), ready = planReady(p), end = Math.max(p.ev, x.arrive || 0);
+        // the times between 7 AM and 7 PM, under two and a half hours in all, the start's hands apart on a clock
+        if (x.total >= 150 || ready < at(7, 0) || end > at(19, 0) || !handsApart(ready)) return false;
+        if (p.steps.some(y => y[0] === 'breakfast') && ready >= at(10, 0)) return false;
+        if (p.ask === 'start') return p.t === x.start && handsApart(p.t);
+        if (p.ask === 'leave') return p.t === x.leave && handsApart(p.t);
+        if (p.ask === 'ontime') return p.ans === (x.arrive <= x.by ? 'yes' : 'no');
+        return p.t === x.arrive && x.arrive <= p.ev && p.choices.length === 4 && p.choices.includes(p.t) && new Set(p.choices).size === 4;
       }
       case 'gm': return p.type === 'pair' && (p.with === 'digital' || p.with === 'words' || p.with === 'face');
       case 'gf': return p.type === 'fix' && fixWhat(p.show, p.t, p.off) !== null;
@@ -612,6 +683,8 @@
           ps.push({ type: 'prio', choices: r.next() < 0.5 ? [pr[1], pr[0]] : [pr[0], pr[1]], ans: pr[0], why: pr[2] });
         }
       }
+    } else if (part === 'l6') {
+      ps = planProblems(n, r, fixed);
     } else if (part === 'gm') {
       const times = [], seen = new Set();
       let guard = 0;
@@ -658,6 +731,60 @@
     const kept = [], dropped = [];
     for (const p of ps) { p.part = part; (skillOk(part, p) ? kept : dropped).push(p); }
     return { problems: kept, dropped };
+  }
+  /**
+   * Plan Ahead's round: the four questions mixed (start getting ready, leave home, on time, get there). The first four
+   * count within the hour; from the fifth on every one crosses one hour or more. Seed 0: PLAN_FIXED.
+   */
+  const PLAN_ORDER = ['start', 'leave', 'ontime', 'arrive', 'start', 'arrive', 'leave', 'ontime', 'start', 'start', 'leave', 'arrive'];
+  function planProblems(n, r, fixed) {
+    const out = [], places = r.shuffle(Object.keys(PLACES)), ids = Object.keys(STEPS);
+    if (fixed) PLAN_FIXED.slice(0, n).forEach(x => out.push(planProblem(JSON.parse(JSON.stringify(x)), r)));
+    const five = (lo, hi) => 5 * r.int(lo / 5, hi / 5);
+    let guard = 0;
+    while (out.length < n && guard++ < 5000) {
+      const i = out.length, ask = PLAN_ORDER[i % PLAN_ORDER.length], cross = i >= 4;
+      const place = places[(i + Math.floor(guard / 40)) % places.length], P = PLACES[place];
+      const steps = r.shuffle(ids).slice(0, cross ? r.int(2, 4) : 2).map(id => [id, five(STEPS[id][0], STEPS[id][1])]);
+      const legs = r.pick(P.go).map(g => [g, five(LEGS[g][0], LEGS[g][1])]);
+      const x = { ask, place, ev: at(r.int(P.h[0], P.h[1]), five(0, 55)), steps, legs };
+      if (ask !== 'arrive' && r.next() < 0.3) x.early = 10;
+      const y = planOf(x);
+      if (ask === 'ontime') x.s = y.start + r.pick([-10, -5, 0, 5, 10, 15]);
+      if (ask === 'arrive') x.s = y.start - r.pick([0, 5, 10]);
+      const p = planProblem(x, r), sp = planSpan(p);
+      if (crossesHour(sp[0], sp[1]) !== cross || !skillOk('l6', { ...p })) continue;
+      if (out.length < places.length && out.some(q => q.place === p.place)) continue;
+      // "when will you get there?": at least two of the wrong times are mistakes a child makes (not a step the same length as the trip)
+      if (ask === 'arrive' && p.choices.filter(c => c !== p.t && planPickWhy(p, c).why.k !== 'fb.planPickOff').length < 2) continue;
+      out.push(p);
+    }
+    return out;
+  }
+  /** A plan problem from its story: the answer (t, or ans for "on time?") and, for "get there", the four times to pick. */
+  function planProblem(x, r) {
+    const p = { type: 'plan', ask: x.ask, place: x.place, pic: PLACES[x.place].pic, ev: x.ev, steps: x.steps, legs: x.legs, ap: true };
+    if (x.early) p.early = x.early;
+    if (x.s !== undefined) p.s = x.s;
+    const y = planOf(p);
+    if (p.ask === 'start') p.t = y.start;
+    else if (p.ask === 'leave') p.t = y.leave;
+    else if (p.ask === 'ontime') p.ans = y.arrive <= y.by ? 'yes' : 'no';
+    else { p.t = y.arrive; p.choices = planChoices(p, r); }
+    return p;
+  }
+  /** The four times to pick from for "what time will you get there?": the time, and the times the common mistakes give
+   *  (the hour not carried when the minutes cross it, the trip left out, a step left out: the longest first). */
+  function planChoices(p, r) {
+    const y = planOf(p), want = p.t, out = [want];
+    // every choice after the start, but the hour mistake, which can land before it (3:45 and 40 minutes as 3:25)
+    const add = (v, any) => { if ((any ? v >= at(6, 0) : v > p.s) && v < at(20, 0) && !out.includes(v) && out.length < 4) out.push(v); };
+    if (crossesHour(p.s, want)) add(want - 60, true);
+    add(want - y.trip);
+    p.steps.slice().sort((a, b) => b[1] - a[1]).forEach(s2 => add(want - s2[1]));
+    if (p.legs.length > 1) p.legs.forEach(l => add(want - l[1]));
+    [10, 5, 15, 20].forEach(d2 => add(want + d2));
+    return r.shuffle(out);
   }
   function elProblem(x, r) {
     const a = mod(x.a, DAY), b = mod(x.b, DAY);
@@ -728,6 +855,19 @@
         return ans === p.ans ? { ok: true } : { ok: false, why: { k: p.ans === 'yes' ? 'fb.budFits' : 'fb.budOver', v: { a: p.items[0][1], b: p.items[1][1], n: total, f: p.free } }, last: 'sum' };
       }
       case 'prio': return ans === p.ans ? { ok: true } : { ok: false, why: { k: 'fb.prio.' + p.why, v: {} }, last: 'prio' };
+      case 'plan': {
+        if (p.ask === 'ontime') {
+          const x = planOf(p);
+          return ans === p.ans ? { ok: true } : { ok: false, why: { k: p.ans === 'yes' ? 'fb.planFits' : 'fb.planLate', v: { a: { time: x.arrive, ap: true }, by: { time: x.by, ap: true } } }, last: 'sum' };
+        }
+        if (p.ask === 'arrive') return ans === p.t ? { ok: true } : { ok: false, ...planPickWhy(p, ans) };
+        // a clock: exact (C.tolFor is 0 here), one or two minutes off is "So close!"
+        const got = withAp(ans.t, ans.pm);
+        if (got === p.t) return { ok: true };
+        const close = nearMiss(p, p.t, got, band);
+        if (close) return { ok: false, ...close };
+        return { ok: false, ...planWhy(p, got) };
+      }
       default: return { ok: false, why: null };
     }
   }
@@ -767,6 +907,60 @@
     const back = elapsed(got, p.school);
     return { why: { k: 'fb.leaveOff', v: { got: { time: got, ap: true }, x: back, n: p.walk + (p.ask === 'ready' ? p.ready : 0) } }, last: 'walk' };
   }
+  /** A step or a leg of the trip, as a line names it ("to pack your bag", "the bus ride"). */
+  const stepKey = id => ({ key: 'w.sp.' + id }), legKey = id => ({ key: 'w.leg.' + id });
+  /** The hour mark a time just passes going back from it (8:40 -> 9:00), or on (3:45 -> 4:00). */
+  const hourAfter = t => Math.floor(t / 60) * 60 + 60;
+  /**
+   * Why a clock set for "start getting ready" or "leave home" is not the time: the exact mistake, with the problem's own
+   * numbers. Each kind is tried in turn: AM or PM; the event's own time (nothing counted back); the leave time for the
+   * start (the steps left out) and the start for the leave; the early minutes, a step or the trip left out; an hour
+   * not crossed back (9:05 back 25 minutes as 9:40); an hour too far back; else what the clock says and how far it is.
+   */
+  function planWhy(p, got) {
+    const x = planOf(p), want = p.t, ap = t2 => ({ time: t2, ap: true });
+    if (mod(got, 720) === mod(want, 720)) return { why: { k: isPm(want) ? 'fb.wantPm' : 'fb.wantAm', v: {} }, last: 'ap' };
+    if (got === p.ev) return { why: { k: p.ask === 'start' ? 'fb.planAtEvent' : 'fb.planAtEventTrip', v: {} }, last: 'sum' };
+    if (p.ask === 'start' && got === x.leave) return { why: { k: 'fb.planIsLeave', v: { m: x.steps } }, last: 'sum' };
+    if (p.ask === 'leave' && got === x.start) return { why: { k: 'fb.planIsStart', v: { m: x.steps } }, last: 'sum' };
+    if (p.early && got === want + p.early) return { why: { k: 'fb.planNoEarly', v: { m: p.early } }, last: 'sum' };
+    if (p.ask === 'start') { const s2 = p.steps.find(y => got === want + y[1]); if (s2) return { why: { k: 'fb.planForgot', v: { m: s2[1], step: stepKey(s2[0]) } }, last: 'sum' }; }
+    const l = p.legs.find(y => got === want + y[1]);
+    if (l) return { why: { k: 'fb.planForgotLeg', v: { m: l[1], leg: legKey(l[0]) } }, last: 'sum' };
+    if (got === want + x.trip) return { why: { k: 'fb.planNoTrip', v: { m: x.trip } }, last: 'sum' };
+    if (got === want + 60 && crossesHour(want, x.by)) { const h = hourAfter(want); return { why: { k: 'fb.planCross', v: { h: ap(h), m: h - want } }, last: 'cross' }; }
+    if (got === want - 60) return { why: { k: 'fb.planHourEarly', v: {} }, last: 'hours' };
+    if (got >= x.by) return { why: { k: 'fb.planAfter', v: { got: ap(got), by: ap(x.by) } }, last: 'sum' };
+    return { why: { k: 'fb.planOff', v: { got: ap(got), by: ap(x.by), x: { len: x.by - got }, n: { len: x.by - want } } }, last: 'sum' };
+  }
+  /** Why a picked time is not when you get there: the hour not carried, the trip or a step left out, or the total. */
+  function planPickWhy(p, pick) {
+    const x = planOf(p), want = p.t;
+    if (pick === want - 60 && crossesHour(p.s, want)) { const h = hourAfter(p.s); return { why: { k: 'fb.planCrossOn', v: { s: { time: p.s, ap: true }, h: { time: h, ap: true }, x: h - p.s } }, last: 'cross' }; }
+    const s2 = p.steps.find(y => pick === want - y[1]);
+    if (s2) return { why: { k: 'fb.planForgot', v: { m: s2[1], step: stepKey(s2[0]) } }, last: 'sum' };
+    const l = p.legs.find(y => pick === want - y[1]);
+    if (l) return { why: { k: 'fb.planForgotLeg', v: { m: l[1], leg: legKey(l[0]) } }, last: 'sum' };
+    if (pick === want - x.trip) return { why: { k: 'fb.planNoTrip', v: { m: x.trip } }, last: 'sum' };
+    return { why: { k: 'fb.planPickOff', v: { s: { time: p.s, ap: true }, n: { len: x.steps + x.trip } } }, last: 'sum' };
+  }
+  /**
+   * Plan Ahead's hints, in three steps: (1) add up all the minutes (what to add: every step and the trip, or only the
+   * trip for "leave", and the early minutes); (2) count back (or on) the hours first, then the minutes; (3) the total
+   * and the first hop to the hour. After an AM/PM slip its hint comes first.
+   */
+  function planHints(p, last) {
+    const x = planOf(p), on = p.ask === 'ontime' || p.ask === 'arrive', ap = t2 => ({ time: t2, ap: true });
+    const n = on ? x.steps + x.trip : p.ask === 'leave' ? x.trip + (p.early || 0) : x.total;
+    const add = { k: p.ask === 'leave' ? (p.early ? 'h.planAddTripEarly' : 'h.planAddTrip') : on || !p.early ? 'h.planAdd' : 'h.planAddEarly', v: { m: p.early || 0 } };
+    const from = on ? p.s : p.ev;
+    const count = { k: on ? (n >= 60 ? 'h.planOn' : 'h.planOnMin') : (n >= 60 ? 'h.planBack' : 'h.planBackMin'), v: { t: ap(from) } };
+    let hop;
+    if (on) { const h = hourAfter(from); hop = from + n > h ? { k: 'h.planHopOn', v: { n: { len: n }, t: ap(from), h: ap(h), x: h - from } } : { k: 'h.planTotalOn', v: { n: { len: n }, t: ap(from) } }; }
+    else { const h = Math.floor(from / 60) * 60, mm = from - h; hop = mm > 0 && n > mm ? { k: 'h.planHop', v: { n: { len: n }, t: ap(from), h: ap(h), x: mm } } : { k: 'h.planTotal', v: { n: { len: n }, t: ap(from) } }; }
+    const out = [add, count, hop];
+    return last === 'ap' ? [{ k: 'h.ap', v: {} }].concat(out).slice(0, 3) : out;
+  }
   /** The hints for a problem, from its own numbers, the first about the last mistake: [{ k, v }] (at most 3). */
   function hints(p, last, band) {
     switch (p.type) {
@@ -787,6 +981,7 @@
       case 'sched': { const total = p.items.reduce((s, x) => s + x[1], 0); return [{ k: 'h.schedAdd', v: { n: { len: total } } }, { k: 'h.schedEnd', v: { s: { time: p.start, ap: true }, n: { len: total } } }]; }
       case 'bud': return [{ k: 'h.budAdd', v: { a: p.items[0][1], b: p.items[1][1] } }, { k: 'h.budCompare', v: { f: p.free } }];
       case 'prio': return [{ k: 'h.prio', v: {} }];
+      case 'plan': return planHints(p, last);
       case 'part': return [{ k: 'h.k.part', v: {} }];
       case 'len': return [{ k: 'h.k.len', v: {} }];
       case 'next': return [{ k: p.ask === 'after' ? 'h.k.after' : 'h.k.before', v: {} }];
@@ -817,6 +1012,10 @@
       case 'bud': return { k: ans === 'yes' ? 'h.saidBudYes' : 'h.saidBudNo', v: { a: p.items[0][1], b: p.items[1][1] } };
       case 'sched': return { k: ans === 'yes' ? 'h.saidSchedYes' : 'h.saidSchedNo', v: { by: { time: p.by, ap: true } } };
       case 'order': { const j = ans.findIndex((a, k) => a !== p.ans[k]); return j < 0 ? null : { k: 'h.saidOrder', v: { n: j + 1 } }; }
+      case 'plan':
+        if (p.ask === 'ontime') return { k: ans === 'yes' ? 'h.saidPlanYes' : 'h.saidPlanNo', v: {} };
+        if (p.ask === 'arrive') return { k: 'h.saidPick', v: { x: { time: ans, ap: true } } };
+        return { k: 'h.saidClock', v: { x: { time: withAp(ans.t, ans.pm), ap: true } } };
       default: return null;
     }
   }
@@ -832,12 +1031,13 @@
       case 'sched': case 'prio': case 'leave': return 'sched';
       case 'est': case 'len': return 'est';
       case 'el': return 'el';
+      case 'plan': return 'plan';
       default: return 'read';
     }
   }
   /** Time Bot's praise for a right answer, in the words of its task (three of each, taking turns): { k }. */
   const praiseOf = (p, i) => ({ k: `tb.pr.${taskOf(p)}${1 + (mod(i || 0, 3))}` });
-  const PRAISE = ['read', 'set', 'fix', 'order', 'bud', 'sched', 'est', 'el'];
+  const PRAISE = ['read', 'set', 'fix', 'order', 'bud', 'sched', 'est', 'el', 'plan'];
   /**
    * A part's stars on the map and the end card, from one rule: the share of the stars it could earn. 3 stars at 90 %
    * or more, 2 at 70 %, 1 for finishing it at all; 0 only when it was never finished. -> 0 to 3.
@@ -849,6 +1049,7 @@
   function answerOf(p) {
     if (p.type === 'read' || p.type === 'set' || p.type === 'pair' || p.type === 'fix' || p.type === 'dread') return { time: p.t, ap: false };
     if (p.type === 'leave') return { time: p.t, ap: true };
+    if (p.type === 'plan') return p.ask === 'ontime' ? { word: p.ans } : { time: p.t, ap: true };
     if (p.type === 'el') return p.ask === 'd' ? { len: elapsed(p.a, p.b) } : { time: p.ask === 'e' ? p.b : p.a, ap: true };
     if (p.type === 'est') return { len: p.ans };
     if (p.type === 'part' || p.type === 'len' || p.type === 'sched' || p.type === 'bud') return { word: p.ans };
@@ -874,9 +1075,17 @@
       case 'leave': return [{ k: p.ask === 'ready' ? 'q.ready' : 'q.leave', v: { s: { time: p.school, ap: true }, w: p.walk, r: p.ready } }];
       case 'prio': return [{ k: 'q.prio' }];
       case 'sched': return [{ k: 'q.sched', v: { s: { time: p.start, ap: true }, by: { time: p.by, ap: true } } }];
+      case 'plan': return planStory(p).concat(planAsk(p));
       default: return [];
     }
   }
+  /** A plan's story, line by line: the event and its time, being early, each step and each leg of the trip. */
+  function planStory(p) {
+    return [{ k: 'pa.' + p.place, v: { t: { time: p.ev, ap: true } } }].concat(p.early ? [{ k: 'q.planEarly', v: { m: p.early } }] : [],
+      p.steps.map(x => ({ k: 'ps.' + x[0], v: { m: x[1] } })), p.legs.map(x => ({ k: 'tv.' + x[0], v: { m: x[1] } })));
+  }
+  /** A plan's question. */
+  const planAsk = p => ({ k: { start: 'q.planStart', leave: 'q.planLeave', ontime: 'q.planOnTime', arrive: 'q.planArrive' }[p.ask], v: p.s !== undefined ? { s: { time: p.s, ap: true } } : {} });
   /** A Real Life story's places: the start, the end and the length (each story uses the ones it tells). */
   const storyVars = p => ({ a: { time: p.a, ap: true }, b: { time: p.b, ap: true }, n: { len: elapsed(p.a, p.b) } });
   /** The line that shows a right answer after the second try ("It is half past 3."), as { k, v }. */
@@ -931,5 +1140,6 @@
     ROUTINE, DAY_PARTS, SHORT_LONG, ESTIMATES, PLAN, PRIO, STORIES, skillOk, fixWhat, readChoices, readWhy, setWhy,
     clockHints, lengthChoices, lengthWhy, timeWhy, elapsedHints, windowFor, gen, check, hints, answerOf, askLines,
     showLines, storyVars, starsFor, cleanItem, setProblems, setTotal, mod, pad,
+    PLACES, STEPS, LEGS, PLAN_ASKS, PLAN_FIXED, planOf, planSpan, planReady, planWhy, planPickWhy, planHints, planStory, planAsk, planChoices,
   };
 })(typeof window !== 'undefined' ? window : globalThis);

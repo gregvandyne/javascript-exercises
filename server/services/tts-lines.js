@@ -168,9 +168,11 @@ export const GAMES = {
   // question, piece of feedback and hint by itself; 3-5 on a tap of the speaker button. at.<h>.<mm> are the five-minute
   // times in words ("quarter past three"), written whole by its build so they can be warmed; to-the-minute times read
   // from the tw.*s templates with digits. Times and lengths in a line's places read as digits with the game's own w.*
-  // words ("8 30 AM", "1 hour 15 minutes"); never anything else. Button labels, screens and the teacher's side are shown,
-  // never read.
-  'time-master': { title: 'Time Master', role: 'friendly', spoken: /^(?:(?:q|fb|h|tb|at|st|act|sl|est|pl|dp|fx|lv|bd|ti)\.|tw\.(?:pastMs|toMs|past1s|to1s)$)/, fills: /^w\./ },
+  // words ("8 30 AM", "1 hour 15 minutes"); Plan Ahead's steps and legs of a trip in a line's places are its w.sp.*
+  // and w.leg.* words ("pack your bag", "the bus ride"), and its story lines are pa.* (the event and its time), ps.*
+  // (a step and its minutes) and tv.* (the trip); never anything else. Button labels, screens and the teacher's side are
+  // shown, never read.
+  'time-master': { title: 'Time Master', role: 'friendly', spoken: /^(?:(?:q|fb|h|tb|at|st|act|sl|est|pl|pa|ps|tv|dp|fx|lv|bd|ti)\.|tw\.(?:pastMs|toMs|past1s|to1s)$)/, fills: /^w\./ },
   // Crossword reads nothing aloud: its clues are the teacher's own words, shown on the screen.
   'crossword': { title: 'Crossword', role: 'friendly', spoken: /(?!)/ },
   // Flashcards: the cards are the teacher's own words (read on the device's voice from the card's 🔊); the AI voice reads

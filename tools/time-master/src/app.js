@@ -28,9 +28,12 @@
     dp: { morning: '🌅', afternoon: '☀️', evening: '🌆', night: '🌙' },
     sl: { song: '🎵', teeth: '🪥', sneeze: '🤧', shoes: '👟', handwash: '🧼', schoolday: '🏫', sleep: '😴', movie: '🎬', trip: '🚗', garden: '🌻' },
     est: { teeth: '🪥', movie: '🎬', walk: '🎒', lunch: '🥪', shoes: '👟', sleep: '😴', song: '🎵' },
+    ps: { dress: '👕', breakfast: '🥣', pack: '🎒', teeth: '🪥', dog: '🐶', shoes: '👟', snack: '🍎' },
+    tv: { walk: '🚶', bike: '🚲', car: '🚗', bus: '🚌', toBus: '🚶', fromCar: '🚶' },
+    pa: { soccer: '⚽', dentist: '🦷', party: '🎂', movie: '🎬', library: '📚', bus: '🚏', swim: '🏊', grandma: '🏡', piano: '🎹', zoo: '🦒' },
     pl: { breakfast: '🥣', school: '🏫', practice: '⚽', homework: '📚', free: '🪁', snack: '🍎', reading: '📖', game: '🎲', chores: '🧹', tv: '📺', packBag: '🎒', feedPet: '🐶', drawing: '🖍️', cartoon: '🎞️' },
   };
-  var PART_EMO = { k1: '🕒', k2: '🕞', k3: '🌗', k4: '🧩', l1: '🕒', l2: '🕘', l3: '⏱️', l4: '⏳', l5: '🗓️', gm: '🔗', gf: '🔧', gr: '🚌', gb: '⏰' };
+  var PART_EMO = { k1: '🕒', k2: '🕞', k3: '🌗', k4: '🧩', l1: '🕒', l2: '🕘', l3: '⏱️', l4: '⏳', l5: '🗓️', l6: '🧭', gm: '🔗', gf: '🔧', gr: '🚌', gb: '⏰' };
 
   // ---------------------------------------------------------------- sound and Time Bot's voice
   var SOUND = { tap: 'click', right: 'coin', wrong: 'hit', win: 'win', badge: 'powerup' };
@@ -767,7 +770,8 @@
     paintTry();
     var lines = C.askLines(p);
     // shown: the question; the time a K-2 child hears is on the screen as a picture (the clock or the chip)
-    var shown = lines.map(function (x) { return { k: x.k, v: x.v, show: !(/^at\.|^tw\./.test(x.k)) && !(/^(act|sl|est|pl)\./.test(x.k)) && x.k.indexOf('st.fix') !== 0 }; });
+    // (Plan Ahead's steps and trip are listed with their pictures on the stage, by the plan strip)
+    var shown = lines.map(function (x) { return { k: x.k, v: x.v, show: !(/^at\.|^tw\./.test(x.k)) && !(/^(act|sl|est|pl|ps|tv)\./.test(x.k)) && x.k.indexOf('st.fix') !== 0 }; });
     P.bot = botSays(c, shown, 'talk');
     var stage = el('div', 'tm-stage'); c.appendChild(stage);
     P.feed = el('p', 'tm-feed'); P.feed.setAttribute('role', 'status'); c.appendChild(P.feed);
@@ -914,7 +918,7 @@
     P.reveal = function () { bs.forEach(function (b) { if (b.dataset.v === String(answerValue(P.p))) b.classList.add('tm-right'); b.disabled = true; }); };
     return bs;
   }
-  function answerValue(p) { var a = C.answerOf(p); return a.time !== undefined ? C.mod(a.time, 720) : a.len !== undefined ? a.len : a.word !== undefined ? a.word : a.act; }
+  function answerValue(p) { var a = C.answerOf(p); if (p.type === 'plan') return a.time !== undefined ? a.time : a.word; return a.time !== undefined ? C.mod(a.time, 720) : a.len !== undefined ? a.len : a.word !== undefined ? a.word : a.act; }
   var RENDER = {
     read: function (stage, p) {
       stage.appendChild(makeClock({ t: p.t, readout: 'none' }).el);
@@ -1066,6 +1070,35 @@
       P.reveal = function () { clock.set(p.t); tl.set(p.t, p.school); };
       P.clock = clock;
     },
+    // Plan Ahead: the place's picture, the steps and the trip, the plan strip, then the clock (start getting ready,
+    // leave home), Yes or No (on time?) or four times (when will you get there?)
+    plan: function (stage, p) {
+      var top = el('div', 'tm-plan-top');
+      var pc = el('div', 'tm-pic-card tm-plan-pic'); pc.innerHTML = A.vignette(p.pic); top.appendChild(pc);
+      var ul = el('ul', 'tm-plan-list');
+      C.planStory(p).slice(1).forEach(function (x) {
+        if (x.k === 'q.planEarly') return;
+        var kind = x.k.split('.')[0], id = x.k.slice(kind.length + 1), li = el('li');
+        li.appendChild(el('span', 'tm-plan-emo', EMO[kind][id])); li.appendChild(el('span', '', t(x.k, x.v))); ul.appendChild(li);
+      });
+      top.appendChild(ul); stage.appendChild(top);
+      var strip = planStrip(p); stage.appendChild(strip.el);
+      if (p.ask === 'start' || p.ask === 'leave') {
+        // the clock starts in the event's half of the day, apart from the answer (AM or PM is the child's to set)
+        var clock = makeClock({ t: startApart(p.t) + (C.isPm(p.ev) ? 720 : 0), ap: true, live: true, readout: 'live', step: P.step, idp: 'tm-pc' });
+        stage.appendChild(clock.el);
+        P.getAns = function () { return clock.touched() ? clock.ans() : null; };
+        P.emptyKey = 'fb.moveFirst';
+        P.reveal = function () { clock.set(p.t); };
+        P.clock = clock;
+      } else {
+        stage.appendChild(el('p', 'tm-plan-by', '🏁 ' + t('ui.planBy', { t: { time: C.planOf(p).by, ap: true } })));
+        if (p.ask === 'ontime') choices(stage, ['yes', 'no'], function (x) { return [el('span', 'tm-emoji', x === 'yes' ? '👍' : '👎'), el('small', '', t('ui.' + x))]; });
+        else choices(stage, p.choices, function (x) { return timeLabel(x, false, true); }, 'tm-words');
+      }
+      P.revealMore = function () { strip.play(); };
+      P.strip = strip;
+    },
     sched: function (stage, p) {
       var total = p.items.reduce(function (s2, x) { return s2 + x[1]; }, 0);
       var w0 = Math.floor(p.start / 60) * 60, w1 = Math.max(Math.ceil((p.start + total) / 60) * 60, Math.ceil(p.by / 60) * 60 + 60);
@@ -1085,6 +1118,68 @@
       P.reveal = (function (r0) { return function () { r0(); placed = p.items.slice(); tl.blocks(placed); yesNo.hidden = false; }; })(P.reveal);
     },
   };
+  /**
+   * Plan Ahead's plan strip: the steps, the trip and any early minutes as colored blocks in time order (each with its
+   * picture and minutes; the width grows with the minutes, never narrower than a block's words), and under them the
+   * time at each edge. Start getting ready and leave home are laid out back from the event: only the event's time is
+   * shown, and a "?" stands where the answer goes (for leave, the getting ready is dimmed: it comes before). On time and
+   * get there are laid out on from the start: the start is shown, "?" at the end. play() counts it through, block by
+   * block (back from the event, or on from the start), each edge's time appearing as its block is counted, and lands
+   * on the answer; at once with reduced motion. el.dataset.state: ready, playing, done.
+   */
+  function planStrip(p) {
+    var y = C.planOf(p), back = p.ask === 'start' || p.ask === 'leave', colors = ['#66C792', '#5AA9D6', '#FFD23F', '#F28C6B'];
+    var blocks = p.steps.map(function (x, i) { return { emo: EMO.ps[x[0]], m: x[1], c: colors[i % 4], k: 'ps.' + x[0], step: true }; })
+      .concat(p.legs.map(function (x, i) { return { emo: EMO.tv[x[0]], m: x[1], c: i ? '#4FB6A8' : '#9B8CE0', k: 'tv.' + x[0] }; }));
+    if (back && p.early) blocks.push({ emo: '⏳', m: p.early, c: '#D8C9A8', k: 'q.planEarly', early: true });
+    var from = back ? y.start : p.s, total = blocks.reduce(function (s2, b) { return s2 + b.m; }, 0), MIN = 12, rest = 100 - MIN * blocks.length;
+    var edges = [from], acc = from;
+    blocks.forEach(function (b) { b.w = MIN + rest * b.m / total; acc += b.m; edges.push(acc); });
+    // the answer's edge, and the edges known before it is counted
+    var ans = p.ask === 'start' ? 0 : p.ask === 'leave' ? p.steps.length : blocks.length;
+    var box = el('div', 'tm-ps'); box.dir = 'ltr'; box.dataset.state = 'ready'; box.id = 'tm-ps';
+    box.setAttribute('role', 'img'); box.setAttribute('aria-label', t('ui.planStrip'));
+    var row = el('div', 'tm-ps-row'), times = el('div', 'tm-ps-times'), bEls = [], tEls = [];
+    blocks.forEach(function (b) {
+      var d = el('div', 'tm-ps-b' + (p.ask === 'leave' && b.step ? ' tm-ps-dim' : '') + (b.early ? ' tm-ps-early' : ''));
+      d.style.width = b.w.toFixed(2) + '%'; d.style.background = b.c; d.title = t(b.k, { m: b.m });
+      d.appendChild(el('span', 'tm-ps-emo', b.emo)); d.appendChild(el('small', '', t('ui.planMin', { m: b.m })));
+      row.appendChild(d); bEls.push(d);
+    });
+    var left = 0;
+    edges.forEach(function (x, i) {
+      var lab = el('span', 'tm-ps-t tm-ps-r' + (i % 2) + (i === ans ? ' tm-ps-ans' : '') + (i === 0 ? ' tm-ps-first' : i === edges.length - 1 ? ' tm-ps-last' : ''));
+      lab.style.left = left.toFixed(2) + '%'; if (i < blocks.length) left += blocks[i].w;
+      lab.dataset.t = C.digital(x); lab.id = 'tm-ps-t' + i;
+      var known = back ? i === edges.length - 1 : i === 0;
+      lab.textContent = known ? C.digital(x) : i === ans ? '?' : '';
+      if (i === ans && !known) lab.classList.add('tm-ps-q');
+      times.appendChild(lab); tEls.push(lab);
+    });
+    box.appendChild(row); box.appendChild(times);
+    var timer = 0;
+    function show(i) { tEls[i].textContent = tEls[i].dataset.t; tEls[i].classList.remove('tm-ps-q'); tEls[i].classList.add('tm-ps-shown'); }
+    function play() {
+      if (box.dataset.state !== 'ready') return;
+      box.dataset.state = 'playing';
+      // the order the blocks are counted in: back from the end, or on from the start
+      var order = blocks.map(function (b, i) { return back ? blocks.length - 1 - i : i; });
+      if (still()) { tEls.forEach(function (x, i) { show(i); }); bEls.forEach(function (b) { b.classList.add('tm-ps-on'); }); box.dataset.state = 'done'; return; }
+      var j = 0;
+      (function tick() {
+        if (!box.isConnected) return;
+        bEls.forEach(function (b) { b.classList.remove('tm-ps-now'); });
+        if (j >= order.length) { box.dataset.state = 'done'; return; }
+        var i = order[j++];
+        bEls[i].classList.add('tm-ps-on'); bEls[i].classList.add('tm-ps-now');
+        show(back ? i : i + 1);
+        if (back && i === blocks.length - 1) show(i + 1);
+        if (!back && i === 0) show(0);
+        timer = setTimeout(tick, 480);
+      })();
+    }
+    return { el: box, play: play, edges: edges, stop: function () { clearTimeout(timer); } };
+  }
   function durText(n) { var d = C.durOf(n); return t(d.k, d.v); }
   /** A little clock face with one hand (or both) lit: what was wrong in Fix the Clock. */
   function handPic(w) {
@@ -1555,6 +1650,7 @@
         return;
       }
       if (p.type === 'el' && p.ask === 'd') return answer(a.len);
+      if (p.type === 'plan' && p.ask === 'arrive') return answer(p.t);
       if (a.time !== undefined) return answer(p.type === 'read' || p.type === 'pair' || p.type === 'dread' ? C.mod(a.time, 720) : { t: C.mod(a.time, 720), pm: C.isPm(a.time) });
       answer(a.len !== undefined ? a.len : a.word !== undefined ? a.word : a.order || a.act);
     },

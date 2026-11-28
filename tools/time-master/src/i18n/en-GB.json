@@ -23,5 +23,9 @@
   "fb.wantPm": "The clock is right, but it should be pm, after noon.",
   "h.ap": "am is from midnight to noon. pm is from noon to midnight.",
   "ui.apTap": "Tap to switch am and pm",
-  "ed.namePh": "Telling the time, week 3"
+  "ed.namePh": "Telling the time, week 3",
+  "pa.soccer": "Football practice starts at {t}.",
+  "pa.movie": "The film starts at {t}.",
+  "tv.fromCar": "Then walking in from the car park takes {m} minutes.",
+  "w.leg.fromCar": "the walk from the car park"
 }

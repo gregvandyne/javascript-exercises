@@ -30,9 +30,18 @@ function linesFor(p, band) {
   if (p.type === 'order') wrongs.push([...p.ans].reverse());
   if (p.type === 'sched' || p.type === 'bud') wrongs.push('yes', 'no');
   if (p.type === 'leave') for (const d of [0, 10, 20, 25, -5]) wrongs.push({ t: C.mod(p.school - d, 720), pm: false }, { t: C.mod(p.t, 720), pm: !C.isPm(p.t) });
+  // Plan Ahead: Yes and No; a clock at each mistake the lines name (the leave time, a step or a leg left out, the early
+  // minutes, an hour off, the event itself, AM or PM, one minute off); the four times to pick come with p.choices
+  if (p.type === 'plan' && p.ask === 'ontime') wrongs.push('yes', 'no');
+  if (p.type === 'plan' && (p.ask === 'start' || p.ask === 'leave')) {
+    const x = C.planOf(p), ds = [1, -2, 60, -60, 35, x.trip, x.steps, ...p.steps.map(y => y[1]), ...p.legs.map(y => y[1])].concat(p.early ? [p.early] : []);
+    for (const d of ds) wrongs.push({ t: C.mod(p.t + d, 720), pm: C.isPm(p.t + d) });
+    wrongs.push({ t: C.mod(p.ev, 720), pm: C.isPm(p.ev) }, { t: C.mod(x.by + 10, 720), pm: C.isPm(x.by + 10) }, { t: C.mod(p.t, 720), pm: !C.isPm(p.t) });
+  }
   if (p.type === 'el' && p.ask !== 'd') { const want = p.ask === 'e' ? p.b : p.a; for (const d of [5, 60, -15, 120]) wrongs.push({ t: C.mod(want + d, 720), pm: C.isPm(want + d) }); wrongs.push({ t: C.mod(want, 720), pm: !C.isPm(want) }); }
   for (const w of wrongs) { const r = C.check(p, w, band); if (!r.ok && r.why) out.push(r.why); }
-  for (const last of [null, 'minute', 'hour', 'ap', 'cross', 'hours', 'count']) out.push(...C.hints(p, last, band));
+  for (const last of [null, 'minute', 'hour', 'ap', 'cross', 'hours', 'count', 'sum']) out.push(...C.hints(p, last, band));
+  for (const w of wrongs) out.push(C.saidLine(p, w));
   if (p.type === 'fix') for (const w of ['minute', 'hour', 'both']) out.push({ k: `fb.fixWas.${w}` }, { k: `fb.fixNot.${w}` });
   out.push({ k: 'q.fixWhat' });
   return out.filter(x => x && x.k);
@@ -50,8 +59,13 @@ function check(lang, lines, where) {
 test('registered: Time Master speaks in the friendly voice, its fill words are w.*, and its five-minute times are warmed', () => {
   const g = L.GAMES['time-master'];
   assert.ok(g); assert.equal(g.role, 'friendly'); assert.ok(g.fills.test('w.am'));
-  for (const k of ['q.read', 'fb.k.short', 'h.k.long12', 'tb.intro.k1', 'at.3.15', 'act.wake', 'tw.pastMs']) assert.ok(g.spoken.test(k), k);
-  for (const k of ['ui.check', 'ed.title', 'title', 'tw.past', 'hr.3', 'w.am', 'pt.write']) assert.equal(g.spoken.test(k), false, k);
+  for (const k of ['q.read', 'fb.k.short', 'h.k.long12', 'tb.intro.k1', 'at.3.15', 'act.wake', 'tw.pastMs', 'pa.soccer', 'ps.pack', 'tv.bus', 'q.planStart', 'fb.planForgot', 'h.planHop', 'tb.pr.plan1']) assert.ok(g.spoken.test(k), k);
+  for (const k of ['ui.check', 'ed.title', 'title', 'tw.past', 'hr.3', 'w.am', 'pt.write', 'w.sp.pack', 'w.leg.bus', 'ui.planBy', 'ui.planMin']) assert.equal(g.spoken.test(k), false, k);
+  // Plan Ahead's steps and legs stand in a line's places as the game's own fill-in words, never anything else
+  assert.ok(g.fills.test('w.sp.pack') && g.fills.test('w.leg.toBus'));
+  assert.ok(L.allowedLine('time-master', 'en', 'You forgot the 15 minutes to pack your bag.'));
+  assert.ok(L.allowedLine('time-master', 'en', 'Soccer practice starts at 4 PM.'));
+  assert.equal(L.allowedLine('time-master', 'en', 'You forgot the 15 minutes to call Maya.'), null);
   const warm = L.gameLines('time-master', 'en');
   assert.ok(warm.some(x => x.key === 'at.3.15' && x.text === 'quarter past three'));
   assert.ok(warm.some(x => x.key === 'at.12.30' && x.text === 'half past twelve'));
