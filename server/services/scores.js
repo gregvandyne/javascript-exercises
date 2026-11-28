@@ -10,9 +10,11 @@
 //            a level; a score from a swapped-out rubric is left out, as everywhere: rubrics.scoreCounts)
 //   marks    a step's own 0-3 rubric lines (CS Quest): each marked line is worth 3
 //   typing   a Typing Zoo step assigned with a pass mark: its best run's grade (services/typing.js), out of 10
+//   game     a game step whose score says what it is out of (BRB.setProgress's total: Oomba Canvas 1.6.1 activities,
+//            Arithmetic Lab): 1 point a problem, the best run, once done
 // Everything is weighted by its points possible: Score = 100 x sum(earned) / sum(possible). Work not done or not scored
 // yet is not in it (Work done shows that), so nothing scored reads "–", never 0 %. A game played outside a live run
-// reports a bare number with no maximum, so it has no place in a percentage and is left out.
+// that reports a bare number with no maximum has no place in a percentage and is left out.
 // Live runs that are not a lesson's step are shown in the gradebook's Live games table and stay out of the Score.
 // Work in a lesson assigned to some students counts only for those students (lessons.assignedSql).
 // Students only ever appear here as account ids: no name leaves this file, and nothing is sent anywhere.
@@ -53,8 +55,8 @@ export function liveResults(rows) {
  */
 export function classItems(classId, { userId = null } = {}) {
   const who = userId ? [userId] : [];
-  const out = new Map();
-  const add = (u, cl, it) => { const k = `${u}:${cl}`; let a = out.get(k); if (!a) out.set(k, a = []); a.push(it); };
+  const out = new Map(), keys = new Map();
+  const add = (u, cl, it) => { const k = `${u}:${cl}`; let a = out.get(k); if (!a) out.set(k, a = []); a.push(it); keys.set(it, `${k}:${it.stepId}`); };
   // Library rubrics first: a step scored with one never also counts its own 0-3 lines.
   const lib = new Set();
   for (const r of q.all(`SELECT r.user_id u, r.class_lesson_id cl, r.step_id sid, r.points, r.max_points, s.title, s.kind, s.position pos FROM rubric_scores r
@@ -114,6 +116,18 @@ export function classItems(classId, { userId = null } = {}) {
       : r.slug === 'flashcards' ? (r.score === null ? null : Math.round((Math.min(r.score, 100) * r.n) / 100))
         : r.label === 'won' || r.score !== null ? r.n : null;
     if (earned !== null) add(r.u, r.cl, { kind: 'lesson', stepId: r.sid, title: r.title || '', stepKind: 'game', pos: r.pos, earned, possible: r.n });
+  }
+  // A game step whose kept score says how many problems it is out of (step_progress.outof, from BRB.setProgress's total:
+  // a classroom activity on Oomba Canvas 1.6.1, Arithmetic Lab): 1 point a problem, the best run, once the step is done
+  // (a set left part way is not scored yet). A step a Homeroom lesson already scores (above) counts once; a hosted-live
+  // step is the live runs'; a Typing Zoo pass mark is its grade.
+  const has = new Set([...out.values()].flat().filter(it => it.kind === 'lesson' || it.kind === 'live' || it.kind === 'typing').map(it => keys.get(it)));
+  for (const r of q.all(`SELECT p.user_id u, p.class_lesson_id cl, p.step_id sid, p.score, p.outof, s.title, s.position pos FROM step_progress p
+      JOIN class_lessons c ON c.id=p.class_lesson_id AND c.removed_at IS NULL
+      JOIN lesson_steps s ON s.id=p.step_id AND s.lesson_id=c.lesson_id AND s.kind='game'
+      WHERE c.class_id=? AND p.status='done' AND p.score IS NOT NULL AND p.outof>0 AND ${L.assignedSql('c.id', 'p.user_id')} ${userId ? 'AND p.user_id=?' : ''}`, classId, ...who)) {
+    if (has.has(`${r.u}:${r.cl}:${r.sid}`)) continue;
+    add(r.u, r.cl, { kind: 'game', stepId: r.sid, title: r.title || '', stepKind: 'game', pos: r.pos, earned: Math.min(r.score, r.outof), possible: r.outof });
   }
   for (const a of out.values()) a.sort((x, y) => x.pos - y.pos);
   return out;

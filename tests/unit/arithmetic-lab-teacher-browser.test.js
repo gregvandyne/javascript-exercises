@@ -185,6 +185,10 @@ test('a student who answers every problem and leaves before See the score is don
   await t.page.goto(`${BASE}/class/${cls.id}/progress/${cl.id}`);
   const row = t.page.locator('tr', { hasText: 'Kim Pupil' }).first();
   assert.match(await row.innerHTML(), /st-done/);
-  assert.match(await row.locator('.st-score').innerText(), /^2/);
+  // audit 6: the score is out of the set's problems (setProgress's total), so the step reads 2/2 and the Score column
+  // counts it (100%, 2/2), never "–" / "Nothing scored yet"
+  assert.equal(r.outof, 2, 'the score is kept with what it is out of');
+  assert.equal(await row.locator('.st-score').innerText(), '2/2');
+  assert.match(await row.locator('.gb-scorecell').innerText(), /100%\s*2\/2/);
   await t.ctx.close();
 });

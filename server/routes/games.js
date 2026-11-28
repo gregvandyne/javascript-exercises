@@ -41,6 +41,7 @@ import { cleanText } from '../services/textfilter.js';
 import { PRINTERS } from '../services/game-print.js';
 import { canvasPrintable, cleanCanvasPrintDoc, canvasPrintHtml } from '../services/canvas-print.js';
 import { canvasVersion, activityData } from '../services/canvaskit.js';
+import { upgradeCanvas } from '../builder/activity-data.js';
 import { hasModel } from '../builder/anthropic.js';
 import { onlineGame } from './match.js';
 import fs from 'node:fs';
@@ -543,8 +544,25 @@ router.get('/frame/:token', (req, res) => {
       lostTitle: tFor(lang)('play.device.lostTitle'), lostText: tFor(lang)('play.device.lostText'), retry: tFor(lang)('play.device.retry'),
     },
   };
-  sendFrame(res, frameDocument(v.html, init), frameOrigins(req));
+  sendFrame(res, frameDocument(playedHtml(v), init), frameOrigins(req));
 });
+
+/** The page a version plays: a classroom activity on an older Oomba Canvas plays on the newest kit when that kit's
+ *  self-test takes its data (activity-data.js upgradeCanvas: only the pinned kit tag changes; the data, task, steps and
+ *  hints are the version's own, byte for byte), so an assigned activity built before a kit fix gets it without being
+ *  saved again. The stored version is never changed (Restore, the Studio's history and the Activity panel see it as it
+ *  is); a version the newest kit does not take plays on its own kit. Worked out once per version (versions never
+ *  change). docs/decisions.md "Canvas games on Progress: audit 6". */
+const played = new Map();
+export function playedHtml(v) {
+  if (!canvasVersion(v.html)) return v.html;
+  if (!played.has(v.id)) {
+    if (played.size >= 500) played.delete(played.keys().next().value);
+    let up = null; try { up = upgradeCanvas(v.html); } catch { up = null; }
+    played.set(v.id, up);
+  }
+  return played.get(v.id) || v.html;
+}
 
 // ---- APIs used by game.js / play.js ----
 function apiGame(req, res) {

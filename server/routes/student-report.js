@@ -23,7 +23,7 @@ export const router = Router();
 const CSS = raw(`<link rel="stylesheet" href="/css/community.css?v=${VERSION}"><link rel="stylesheet" href="/css/schools.css?v=${VERSION}">`);
 export const studentHref = (c, p) => `/class/${c.id}/student/${p.id}`;
 const SHORT = { month: 'short', day: 'numeric' };
-const KIND_ICON = { quiz: '🧩', live: '📡', rubric: '📏', marks: '📏', typing: '⌨️' };
+const KIND_ICON = { quiz: '🧩', live: '📡', rubric: '📏', marks: '📏', typing: '⌨️', game: '🎮' };
 
 router.get('/class/:id/student/:uid', requireUser, (req, res) => {
   const t = req.t, f = req.fmt;
@@ -70,7 +70,7 @@ router.get('/class/:id/student/:uid', requireUser, (req, res) => {
           <td data-label="${t('gradebook.student.due')}">${cl.due_at ? html`<span class="nw">${f.day(cl.due_at, SHORT)}</span> ` : html`<span class="muted">–</span>`}${lateChip(x)}</td></tr>`)}</tbody></table></div>`
         : html`<p class="muted">${t('progress.gradebook.noLessons')}</p>`}</section>
     <section class="panel" id="score" aria-labelledby="sp-score-h"><h2 id="sp-score-h">${ico('🎯', { size: 28 })} ${t('gradebook.student.scoreH')}</h2>
-      <p class="small muted">${t('gradebook.help.score')}</p>
+      <p class="small muted">${t('gradebook.help.score')} ${t('gradebook.help.scoreGames')}</p>
       ${scored.length ? html`<div class="gbwrap" tabindex="0" role="region" aria-labelledby="sp-score-h"><table class="tbl sp-table sp-items">
         <thead><tr><th scope="col">${t('gradebook.student.work')}</th><th scope="col">${t('gradebook.student.type')}</th><th scope="col">${t('gradebook.student.points')}</th></tr></thead>
         ${scored.map(({ cl, cell }) => html`<tbody><tr class="sp-lessonrow"><th scope="colgroup" colspan="2" dir="auto">${cl.title}</th><td>${pts(cell.score)}</td></tr>

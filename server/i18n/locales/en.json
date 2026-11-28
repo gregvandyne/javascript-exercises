@@ -14163,7 +14163,8 @@
       "workDone": "The share of steps a student has finished in the lesson plans that are open. It does not look at right answers.",
       "score": "Points earned out of points possible: quizzes (1 point a question), live lessons you host for a lesson plan step (1 point a question, the best round) and work you score with a rubric (its points). Bigger pieces of work count for more. Work that is not done or not scored yet is left out, so a student with nothing scored shows –. Tap a score to see what makes it up.",
       "late": "Work still missing after the due date. \"Done late\" means it was finished after the due date.",
-      "names": "The grey name under a student's name is the one they have in lessons and on the class screen."
+      "names": "The grey name under a student's name is the one they have in lessons and on the class screen.",
+      "scoreGames": "Games that say how many problems a set has (classroom activities, Arithmetic Lab) count 1 point a problem, from the student's best finished set."
     },
     "live": {
       "title": "Live lesson results",
@@ -14188,7 +14189,8 @@
       "typing": "Typing pass mark",
       "live": "Live lesson",
       "rubric": "Rubric",
-      "marks": "Rubric marks"
+      "marks": "Rubric marks",
+      "game": "Game"
     },
     "student": {
       "back": "Progress",

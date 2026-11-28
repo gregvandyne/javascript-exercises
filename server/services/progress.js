@@ -15,7 +15,8 @@
 // Teachers (and school admins) see everything for their class, can write feedback on answers and mark them reviewed.
 // Students see only their own progress. Removing a lesson from a class keeps its progress (it comes back if the
 // lesson is assigned again); deleting a step or a lesson deletes the progress on it.
-import { q, now, audit } from '../db.js';
+import { q, now, audit, setting } from '../db.js';
+import { canvasVersion, activityData, canvasKit, CANVAS_LATEST } from './canvaskit.js';
 import * as S from './schools.js';
 import * as TY from './typing.js';
 import * as L from './lessons.js';
@@ -65,13 +66,13 @@ export function context(u, clId, stepId) {
 function upsert(clId, stepId, userId, fields, { byStaff = false } = {}) {
   const old = get(clId, stepId, userId); const t = byStaff ? (old ? old.updated_at : 0) : now();
   if (!old) {
-    const row = { status: 'started', score: null, label: '', plays: 0, seconds: 0, answer: '', game_id: null, feedback: '', reviewed_at: null, reviewed_by: null, done_at: null, helped: 0, ...fields };
-    q.run(`INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, score, label, plays, seconds, answer, game_id, feedback, reviewed_at, reviewed_by, started_at, done_at, updated_at, helped)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, clId, stepId, userId, row.status, row.score, row.label, row.plays, row.seconds, row.answer, row.game_id, row.feedback, row.reviewed_at, row.reviewed_by, now(), row.done_at, t, row.helped);
+    const row = { status: 'started', score: null, label: '', plays: 0, seconds: 0, answer: '', game_id: null, feedback: '', reviewed_at: null, reviewed_by: null, done_at: null, helped: 0, outof: null, ...fields };
+    q.run(`INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, score, label, plays, seconds, answer, game_id, feedback, reviewed_at, reviewed_by, started_at, done_at, updated_at, helped, outof)
+      VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, clId, stepId, userId, row.status, row.score, row.label, row.plays, row.seconds, row.answer, row.game_id, row.feedback, row.reviewed_at, row.reviewed_by, now(), row.done_at, t, row.helped, row.outof);
   } else {
     const row = { ...old, ...fields };
-    q.run(`UPDATE step_progress SET status=?, score=?, label=?, plays=?, seconds=?, answer=?, game_id=?, feedback=?, reviewed_at=?, reviewed_by=?, done_at=?, updated_at=?, helped=?
-      WHERE class_lesson_id=? AND step_id=? AND user_id=?`, row.status, row.score, row.label, row.plays, row.seconds, row.answer, row.game_id, row.feedback, row.reviewed_at, row.reviewed_by, row.done_at, t, row.helped, clId, stepId, userId);
+    q.run(`UPDATE step_progress SET status=?, score=?, label=?, plays=?, seconds=?, answer=?, game_id=?, feedback=?, reviewed_at=?, reviewed_by=?, done_at=?, updated_at=?, helped=?, outof=?
+      WHERE class_lesson_id=? AND step_id=? AND user_id=?`, row.status, row.score, row.label, row.plays, row.seconds, row.answer, row.game_id, row.feedback, row.reviewed_at, row.reviewed_by, row.done_at, t, row.helped, row.outof ?? null, clId, stepId, userId);
   }
   return get(clId, stepId, userId);
 }
@@ -241,8 +242,12 @@ export function gameTime(u, clId, stepId, seconds) {
  *  live run writes a hosted-live step's cell (classlive-results.js, label 'live'); the student-facing route refuses such
  *  steps before it gets here (routes/progress.js). */
 /** helped: the set's result came after the teacher showed an answer (BRB.gameOver({ helped: true })). It goes with the
- *  best score; an equal score without help clears it. */
-export function gameScore(u, clId, stepId, score, label = '', helped = false) {
+ *  best score; an equal score without help clears it.
+ *  total: how many problems the score is out of, when the game said so (gameProgress: BRB.setProgress's total), kept as
+ *  outof with the best score, so the Score can count it (services/scores.js 'game'). A better score with no total (a
+ *  bare number: BRB.gameOver, BRB.submitScore) drops it; an equal one keeps it (the end card's gameOver after the last
+ *  setProgress). */
+export function gameScore(u, clId, stepId, score, label = '', helped = false, total = null) {
   const c = context(u, clId, stepId); if (!c.ok) return c;
   if (c.step.kind !== 'game') return fail('notFound');
   const old = get(clId, stepId, u.id);
@@ -257,6 +262,8 @@ export function gameScore(u, clId, stepId, score, label = '', helped = false) {
     return ok({ row: upsert(clId, stepId, u.id, { ...(best ? { score: s, label: String(label || '').slice(0, 40) } : {}), ...(fin ? done(old) : {}) }) });
   }
   const better = s !== null && (!old || old.score === null || s > old.score);
+  const of = s !== null && Number.isInteger(total) && total >= 1 && total <= 500 && s <= total ? total : null;
+  const out = better ? { outof: of } : of !== null && old && s === old.score && !old.outof ? { outof: of } : {};
   const h = better ? { helped: helped ? 1 : 0 } : s !== null && old && s === old.score && old.helped && !helped ? { helped: 0 } : {};
   // A game that ended won without a number (Crossword, Algebra Builder: they finish only when everything is right) keeps
   // label 'won', so a Homeroom lesson can count it (services/scores.js); a score that comes later replaces it.
@@ -266,7 +273,7 @@ export function gameScore(u, clId, stepId, score, label = '', helped = false) {
   // A run's end after its progress part way (gameProgress's "part:4/5") with the same score: the end's own words (or
   // none) replace the part-way label.
   const words = !better && s !== null && old && s === old.score && label !== 'won' && (isPart(old.label) || (label && (!old.label || old.label === 'won'))) ? { label: String(label || '').slice(0, 40) } : {};
-  return ok({ row: upsert(clId, stepId, u.id, { ...(better ? { score: s, label: String(label || '').slice(0, 40) } : {}), ...words, ...h, ...won, ...done(old) }) });
+  return ok({ row: upsert(clId, stepId, u.id, { ...(better ? { score: s, label: String(label || '').slice(0, 40) } : {}), ...out, ...words, ...h, ...won, ...done(old) }) });
 }
 /** A set game's progress (BRB.setProgress, after each question: Arithmetic Lab's problems): done of total answered, and
  *  the score so far. The first one starts the step (a student who answers and leaves is never "not started"); the score
@@ -280,13 +287,44 @@ export function gameProgress(u, clId, stepId, { done: n, total, score, label = '
   const d = Math.floor(+n), all = Math.floor(+total), s = Math.floor(+score);
   if (!(all >= 1 && all <= 500 && d >= 0 && d <= all && s >= 0 && s <= 1e9)) return fail('badRequest');
   const words = String(label || '').slice(0, 40);
-  if (d >= all) return gameScore(u, clId, stepId, s, words);
+  if (d >= all) return gameScore(u, clId, stepId, s, words, false, all);
   const old = get(clId, stepId, u.id);
   if (d === 0 || TY.passOfStep(c.step)) return ok({ row: old || upsert(clId, stepId, u.id, {}) });
   const part = `part:${d}/${all}${words && /^fixes:\d{1,4}$/.test(words) ? ` ${words}` : ''}`.slice(0, 40);
   const better = !old || old.score === null || s > old.score || (s === old.score && isPart(old.label) && partDone(old.label) <= d);
-  return ok({ row: upsert(clId, stepId, u.id, better ? { score: s, label: part, ...(old && old.helped ? { helped: 0 } : {}) } : {}) });
+  return ok({ row: upsert(clId, stepId, u.id, better ? { score: s, label: part, outof: s <= all ? all : null, ...(old && old.helped ? { helped: 0 } : {}) } : {}) });
 }
+/** Once (audit 6): a classroom activity's game steps finished before step_progress.outof existed get what their score is
+ *  out of from the activity the step plays now (its published version: the set its kit deals, the fixed problems or the
+ *  generator's count), only where the score fits in it, so sets played before the fix show on the Score too. Other
+ *  games (Arithmetic Lab's sets vary) are left as they were. -> rows filled. */
+export function backfillOutof() {
+  if (setting('progress.outof.backfill') === '1') return 0;
+  let n = 0;
+  const sets = new Map();
+  const setOf = gameId => {
+    if (sets.has(gameId)) return sets.get(gameId);
+    let total = null;
+    try {
+      const g = games.getGame(gameId), v = g && g.source !== 'seed' && g.published_version_id ? games.getVersion(g.published_version_id) : null;
+      const kv = v && canvasVersion(v.html), d = kv && activityData(v.html);
+      const kit = d && d.data ? canvasKit(kv) : null, logic = kit && kit.logic && typeof kit.logic.deal === 'function' ? kit.logic : d && d.data ? canvasKit(CANVAS_LATEST).logic : null;
+      const len = logic ? logic.deal(d.data, { seed: 1 }).length : 0;
+      total = Number.isInteger(len) && len >= 1 && len <= 500 ? len : null;
+    } catch { total = null; }
+    sets.set(gameId, total);
+    return total;
+  };
+  for (const r of q.all(`SELECT p.class_lesson_id cl, p.step_id sid, p.user_id u, p.score, s.game_id FROM step_progress p JOIN lesson_steps s ON s.id=p.step_id
+      WHERE s.kind='game' AND s.game_id IS NOT NULL AND p.status='done' AND p.score IS NOT NULL AND p.outof IS NULL`)) {
+    const total = setOf(r.game_id);
+    if (total && r.score <= total) { q.run('UPDATE step_progress SET outof=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', total, r.cl, r.sid, r.u); n++; }
+  }
+  setting('progress.outof.backfill', '1');
+  return n;
+}
+// After every module has loaded (this one is in import cycles); a failure leaves the setting unset, so the next start tries again.
+setTimeout(() => { try { backfillOutof(); } catch { /* the next start fills them */ } }, 0).unref();
 const PART = /^part:(\d{1,3})\/(\d{1,3})(?: fixes:(\d{1,4}))?$/;
 const isPart = label => PART.test(String(label || ''));
 const partDone = label => +(PART.exec(String(label || '')) || [0, 0])[1];

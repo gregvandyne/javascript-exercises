@@ -12686,7 +12686,8 @@
       "workDone": "Der Anteil der Schritte, die ein Kind in den geöffneten Unterrichtsplänen erledigt hat. Richtige Antworten zählen hier nicht.",
       "score": "Erreichte von möglichen Punkten: Quiz (1 Punkt pro Frage), Live-Lektionen, die Sie für einen Schritt eines Unterrichtsplans leiten (1 Punkt pro Frage, die beste Runde), und Arbeiten, die Sie mit einem Bewertungsraster bewerten (dessen Punkte). Größere Arbeiten zählen mehr. Was nicht erledigt oder noch nicht bewertet ist, bleibt außen vor; ohne Bewertung steht dort –. Tippen Sie auf eine Punktzahl, um zu sehen, woraus sie sich ergibt.",
       "late": "Arbeit, die nach dem Fälligkeitsdatum noch fehlt. „Verspätet erledigt“ heißt: nach dem Fälligkeitsdatum fertig geworden.",
-      "names": "Der graue Name unter dem Namen eines Kindes ist der Name, den es in Lektionen und auf dem Klassenbildschirm hat."
+      "names": "Der graue Name unter dem Namen eines Kindes ist der Name, den es in Lektionen und auf dem Klassenbildschirm hat.",
+      "scoreGames": "Spiele, die sagen, wie viele Aufgaben eine Runde hat (Unterrichtsaktivitäten, Arithmetic Lab), zählen 1 Punkt pro Aufgabe, aus der besten beendeten Runde des Kindes."
     },
     "live": {
       "title": "Ergebnisse der Live-Lektionen",
@@ -12711,7 +12712,8 @@
       "typing": "Tipp-Bestehensgrenze",
       "live": "Live-Lektion",
       "rubric": "Bewertungsraster",
-      "marks": "Rasterpunkte"
+      "marks": "Rasterpunkte",
+      "game": "Spiel"
     },
     "student": {
       "back": "Fortschritt",
