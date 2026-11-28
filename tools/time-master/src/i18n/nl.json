@@ -27,6 +27,8 @@
   "ui.next": "Volgende",
   "ui.start": "Beginnen",
   "ui.again": "Nieuwe proberen",
+  "ui.nextLesson": "Volgende les",
+  "ui.backCourse": "Terug naar de cursus",
   "ui.free": "Vrije klok",
   "ui.freeSub": "Beweeg de wijzers en kijk hoe de tijd verandert",
   "ui.levels": "Niveaus",

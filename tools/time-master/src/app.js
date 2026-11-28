@@ -1329,8 +1329,13 @@
     } else {
       if (inSet) finished(R);
       if (!inSet) {
-        act.appendChild(btn('tm-btn tm-go', t('ui.again'), function () { sfx('tap'); startPart(R.band, R.part, { seed: 1 + Math.floor(Math.random() * 999998) }); }, 'tm-again'));
-        act.appendChild(btn('tm-btn', t('ui.back'), function () { sfx('tap'); showMap(R.band); }, 'tm-back'));
+        // three ways on: the next lesson on the map (when there is one and it is open), new problems here, or the course map
+        var parts = C.PARTS[R.band], at = parts.findIndex(function (p) { return p.id === R.part; }), nx = at >= 0 ? parts[at + 1] : null;
+        if (nx && canEnter(R.band, nx.id)) {
+          act.appendChild(btn('tm-btn tm-go', t('ui.nextLesson') + ' ▶', function () { sfx('tap'); if (nx.kind === 'beat') showBeat(); else startPart(R.band, nx.id, {}); }, 'tm-nextlesson'));
+        }
+        act.appendChild(btn('tm-btn' + (nx && canEnter(R.band, nx.id) ? '' : ' tm-go'), t('ui.again'), function () { sfx('tap'); startPart(R.band, R.part, { seed: 1 + Math.floor(Math.random() * 999998) }); }, 'tm-again'));
+        act.appendChild(btn('tm-btn', t('ui.backCourse'), function () { sfx('tap'); showMap(R.band); }, 'tm-back'));
       } else if (S.preview) {
         act.appendChild(btn('tm-btn tm-go', t('ed.backEdit'), function () { sfx('tap'); S.set = null; S.preview = false; ED.keep = true; showEditor(null); }, 'tm-backedit'));
       } else {

@@ -27,6 +27,8 @@
   "ui.next": "つぎへ",
   "ui.start": "はじめる",
   "ui.again": "新しい問題でやる",
+  "ui.nextLesson": "つぎのレッスン",
+  "ui.backCourse": "コースにもどる",
   "ui.free": "じゆう時計",
   "ui.freeSub": "針を動かして、時こくがかわるのを見よう",
   "ui.levels": "レベル",

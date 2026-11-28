@@ -27,6 +27,8 @@
   "ui.next": "下一題",
   "ui.start": "開始",
   "ui.again": "換新題目",
+  "ui.nextLesson": "下一課",
+  "ui.backCourse": "回到課程",
   "ui.free": "自由時鐘",
   "ui.freeSub": "轉動指針，看看時間怎麼變",
   "ui.levels": "關卡",
