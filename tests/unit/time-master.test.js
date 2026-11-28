@@ -119,13 +119,15 @@ test('clock: the hands are coupled, snapping follows the band, a press takes the
   // the minute hand carries the hour: 3:50 turned on to the 2 (10 minutes) is 4:10, back again is 3:50
   assert.equal(d(C.dragTo(at(3, 50), 'minute', 60, 1)), '4:10');
   assert.equal(d(C.dragTo(at(4, 10), 'minute', 300, 1)), '3:50');
-  // the hour hand moves the minutes: a quarter of the way from 3 to 4 is 3:15
-  assert.equal(d(C.dragTo(at(3, 0), 'hour', 97.5, 1)), '3:15');
-  // 3-5 snaps to the minute; K-2 to the hour and the half hour
+  // the hour hand never moves the minutes: dragged anywhere, only the hour changes
+  assert.equal(d(C.dragTo(at(3, 0), 'hour', 97.5, 1)), '3:00');
+  assert.equal(d(C.dragTo(at(6, 30), 'hour', 200, 5)), '6:30', '6:30 dragged near the 7 stays 6:30 (its hand is half way)');
+  assert.equal(d(C.dragTo(at(6, 30), 'hour', 228, 5)), '7:30');
+  // 3-5's free clock snaps to the minute; K-2 to the hour and the half hour
   assert.equal(d(C.dragTo(at(3, 0), 'minute', 43, 1)), '3:07');
   assert.equal(d(C.dragTo(at(3, 0), 'minute', 43, 30)), '3:00');
   assert.equal(d(C.dragTo(at(3, 0), 'minute', 170, 30)), '3:30');
-  assert.equal(d(C.dragTo(at(3, 0), 'hour', 100, 30)), '3:30');
+  assert.equal(d(C.dragTo(at(3, 0), 'hour', 100, 30)), '3:00', 'K-2: the hour hand keeps the minutes too');
   for (let deg = 0; deg < 360; deg += 7) assert.equal(C.dragTo(at(5, 30), 'minute', deg, 30) % 30, 0);
   // the hands' angles: the hour hand moves through its hour
   assert.deepEqual(plain(C.handAngles(at(7, 45))), { minute: 270, hour: 232.5 });
@@ -266,4 +268,169 @@ test('the page is the build of tools/time-master/src (no drift), under 2 MB, and
   assert.equal(r.status, 'pass'); assert.deepEqual(r.issues, []);
   assert.doesNotMatch(HTML, /speechSynthesis|confirm\(|alert\(|leaderboard/i, 'no device voice, no confirm or alert, no leaderboard');
   assert.doesNotMatch(HTML.replace(/\/\* time-qr:begin \*\/[\s\S]*?\/\* time-qr:end \*\//, ''), /<img\b|\.jpe?g|\.png/i, 'no photos: every picture is drawn');
+});
+
+// ---------------------------------------------------------------- the owner's playthrough (28 Nov): setting the clock
+test('snapping: each problem snaps to the step it teaches (K-2 the half hour, 3-5 five minutes, one minute only for to-the-minute times)', () => {
+  const steps = (band, part) => [...new Set(C.gen(band, part, { seed: 0 }).problems.filter(p => ['set', 'fix', 'leave', 'el'].includes(p.type) && !(p.type === 'el' && p.ask === 'd')).map(p => C.stepFor(band, p)))];
+  assert.deepEqual(steps('k2', 'k1'), [30]); assert.deepEqual(steps('k2', 'k2'), [30]); assert.deepEqual(steps('k2', 'gf'), [30]);
+  assert.deepEqual(steps('35', 'l1'), [5]); assert.deepEqual(steps('35', 'l2'), [5]);
+  const l3 = C.gen('35', 'l3', { seed: 0 }).problems.filter(p => p.type === 'set');
+  for (const p of l3) assert.equal(C.stepFor('35', p), C.minute(p.t) % 5 ? 1 : 5, `${d(p.t)}`);
+  assert.ok(l3.some(p => C.stepFor('35', p) === 1) && l3.some(p => C.stepFor('35', p) === 5), 'both kinds in Minutes past and to');
+  for (const part of ['l4', 'gr', 'l5', 'gf']) assert.deepEqual(steps('35', part), [5], part);
+  assert.equal(C.stepFor('35', { type: 'el', a: at(3, 0), b: at(3, 7), ask: 'e' }), 1, 'an answer on single minutes snaps to the minute');
+  assert.equal(C.stepFor('35', null), 1, 'the free clock keeps one minute'); assert.equal(C.stepFor('k2', null), 30);
+  // a drag lands exactly on the step, wherever the finger stops
+  for (const step of [1, 5, 30]) for (let deg = 0; deg < 360; deg += 1.7) {
+    const t = C.handDrag(at(6, 0), 'minute', C.rawOf(at(6, 0), 'minute'), deg, step, 720).t;
+    assert.equal(C.minute(t) % step, 0, `step ${step}, ${deg} degrees`);
+  }
+  // the owner's misses: 29, 31, 44 and 14 minutes' worth of angle land on 30, 30, 45 and 15 with five-minute steps
+  for (const [m, want] of [[29, 30], [31, 30], [44, 45], [14, 15], [9.4, 10], [32.4, 30]]) assert.equal(C.minute(C.dragTo(at(7, 0), 'minute', m * 6, 5)), want);
+});
+test('exact check after snapping: no hidden tolerance; a clock one step off gets a kind "so close" with what it says', () => {
+  const T = EN, say = r => C.fill(T, r.why.k, r.why.v);
+  const six30 = { type: 'set', t: at(6, 30) };
+  assert.equal(C.check(six30, { t: at(6, 30), pm: false }, '35').ok, true);
+  let r = C.check(six30, { t: at(6, 29), pm: false }, '35');
+  assert.equal(r.ok, false, 'a wrong minute is never accepted');
+  assert.equal(say(r), 'So close! Your clock says 6:29. Turn the long hand one small step on.');
+  r = C.check(six30, { t: at(6, 35), pm: false }, '35'); assert.equal(r.why.k, 'fb.closeBack'); assert.equal(r.last, 'close');
+  r = C.check(six30, { t: at(6, 20), pm: false }, '35'); assert.equal(r.why.k, 'fb.setMin', 'two steps off: the usual line');
+  // to the minute: 3:07 set at 3:06 is one step (a minute) off; 3:12 is not close
+  const p37 = { type: 'set', t: at(3, 7) };
+  assert.equal(C.check(p37, { t: at(3, 6), pm: false }, '35').why.k, 'fb.closeOn');
+  assert.notEqual(C.check(p37, { t: at(3, 12), pm: false }, '35').why.k, 'fb.closeOn');
+  // the end of an elapsed time, with AM and PM: one step off is close; the wrong half of the day is not
+  const pe = { type: 'el', a: at(8, 30), b: at(9, 10), ask: 'e', ap: true };
+  assert.equal(C.check(pe, { t: at(9, 5), pm: false }, '35').why.k, 'fb.closeOn');
+  assert.equal(C.check(pe, { t: at(9, 10), pm: true }, '35').why.k, 'fb.wantAm');
+  // K-2 keeps its own words (a half hour off is the lesson itself)
+  assert.equal(C.check({ type: 'set', t: at(7, 30) }, { t: at(7, 0), pm: false }, 'k2').why.k, 'fb.k.setLong6');
+});
+test('the hour hand never moves the minutes; the minute hand carries the hour (and AM into PM)', () => {
+  for (let m = 0; m < 60; m += 1) for (let deg = 0; deg < 360; deg += 11) {
+    const t0 = at(6, m), r = C.handDrag(t0, 'hour', C.rawOf(t0, 'hour'), deg, 5, 720);
+    assert.equal(C.minute(r.t), m, `6:${m} with the hour hand at ${deg}`);
+  }
+  // a drag in small steps from 6:30 to the 9: 9:30, minutes untouched all the way
+  let t = at(6, 30), raw = C.rawOf(t, 'hour');
+  for (let deg = 195; deg <= 285; deg += 3) { ({ t, raw } = C.handDrag(t, 'hour', raw, deg, 5, 720)); assert.equal(C.minute(t), 30); }
+  assert.equal(d(t), '9:30');
+  // with AM and PM the hour hand goes on past 12 into PM
+  t = at(11, 15); raw = C.rawOf(t, 'hour');
+  for (const deg of [340, 350, 0, 10, 20, 37]) ({ t, raw } = C.handDrag(t, 'hour', raw, deg, 5, 1440));
+  assert.equal(t, at(13, 15), '11:15 AM on to 1:15 PM');
+  // the minute hand: once round from 11:50 PM is 12:50 AM (the day goes on), back again is 11:50 PM
+  t = at(23, 50); raw = C.rawOf(t, 'minute');
+  for (const deg of [330, 0, 60, 120, 180, 240, 300]) ({ t, raw } = C.handDrag(t, 'minute', raw, deg, 5, 1440));
+  assert.equal(t, at(0, 50));
+  for (const deg of [240, 180, 120, 60, 0, 300]) ({ t, raw } = C.handDrag(t, 'minute', raw, deg, 5, 1440));
+  assert.equal(t, at(23, 50));
+});
+test('overlapping hands: each has its own place to grab (the short hand within its length, the long hand towards the rim)', () => {
+  // 12:00, both hands up: near the middle or along the short hand takes the short hand, out towards the rim the long one
+  assert.equal(C.handFor(at(12, 0), 0, 0.1), 'hour');
+  assert.equal(C.handFor(at(12, 0), 0, 0.3), 'hour');
+  assert.equal(C.handFor(at(12, 0), 5, 0.5), 'hour');
+  assert.equal(C.handFor(at(12, 0), 0, 0.7), 'minute');
+  assert.equal(C.handFor(at(12, 0), 355, 0.9), 'minute');
+  // 3:15: both near the 3
+  assert.equal(C.handFor(at(3, 15), 95, 0.35), 'hour');
+  assert.equal(C.handFor(at(3, 15), 90, 0.8), 'minute');
+  // apart, a press near one hand takes it wherever along it
+  assert.equal(C.handFor(at(3, 0), 0, 0.45), 'minute', 'on the long hand, inside the short hand\'s reach');
+  assert.equal(C.handFor(at(3, 0), 90, 0.45), 'hour');
+});
+
+// ---------------------------------------------------------------- hints, praise, stars
+test('hints follow the last mistake with its own numbers, for every kind of problem', () => {
+  const T = EN, txt = ls => ls.map(h => C.fill(T, h.k, h.v)).join(' ');
+  const teeth = { type: 'est', thing: 'teeth', ans: 2, choices: [2, 120, 20] };
+  assert.equal(txt(C.hintLines(teeth, 'est', '35', 20, 0)), 'You said 20 minutes. That is much too long. Brushing your teeth takes about as long as a short song.');
+  assert.equal(txt(C.hintLines({ type: 'est', thing: 'movie', ans: 120, choices: [120, 2, 12] }, 'est', '35', 2, 0)).split('.')[0], 'You said 2 minutes');
+  const bud = { type: 'bud', free: 60, items: [['homework', 30], ['practice', 45]], ans: 'no' };
+  assert.match(txt(C.hintLines(bud, 'sum', '35', 'yes', 0)), /^You said 30 and 45 minutes both fit\. .*30.*45/);
+  const ord = { type: 'order', by: 'routine', acts: ['bath', 'wake', 'brush'], ans: ['wake', 'brush', 'bath'] };
+  assert.match(txt(C.hintLines(ord, 'order', 'k2', ['wake', 'bath', 'brush'], 0)), /^Picture number 2 is not in the right place yet\./);
+  const set = { type: 'set', t: at(4, 50) };
+  const r = C.check(set, { t: at(4, 20), pm: false }, '35');
+  assert.match(txt(C.hintLines(set, r.last, '35', { t: at(4, 20), pm: false }, 0)), /^Your clock says 4:20\. The long hand/);
+  const read = { type: 'read', t: at(3, 45) };
+  assert.match(txt(C.hintLines(read, 'minute', '35', at(3, 15), 0)), /^You picked 3:15\. The long hand is on the 9/);
+  assert.match(txt(C.hintLines({ type: 'el', a: at(9, 45), b: at(10, 20), ask: 'd', ap: true }, 'cross', '35', 25, 0)), /^You picked 25 minutes\. Hop from 9:45 to 10:00/);
+  assert.match(txt(C.hintLines({ type: 'sched', start: at(15, 30), items: [['homework', 40], ['practice', 60], ['free', 60]], by: at(18, 0), ans: 'yes' }, 'sum', '35', 'no', 0)), /^You said the plan does not fit before 6:00 PM\./);
+  // before any mistake the hint is the hint alone
+  assert.equal(C.hintLines(read, null, '35', undefined, 0).length, 1);
+});
+test('praise by task: reading, setting, ordering, budgeting, schedule, estimate, elapsed time and fixing, in all 13 languages', () => {
+  const seen = new Map();
+  for (const b of C.BANDS) for (const part of C.PARTS[b]) for (const p of C.gen(b, part.id, { seed: 3 }).problems) {
+    const k = C.praiseOf(p, 0).k;
+    seen.set(C.taskOf(p), k);
+    if (p.type !== 'read' && p.type !== 'pair' && p.type !== 'dread') assert.notEqual(EN[k], 'Great clock reading!', `${p.type} is not praised for reading`);
+  }
+  assert.deepEqual([...seen.keys()].sort(), ['bud', 'el', 'est', 'fix', 'order', 'read', 'sched', 'set']);
+  const texts = new Set();
+  for (const k of C.PRAISE) for (let i = 1; i <= 3; i++) {
+    for (const l of LANGS) assert.ok(I18N[l][`tb.pr.${k}${i}`] || I18N.en[`tb.pr.${k}${i}`], `${l} tb.pr.${k}${i}`);
+    texts.add(EN[`tb.pr.${k}${i}`]);
+  }
+  assert.equal(texts.size, 24, 'every line its own');
+  assert.equal(EN[C.praiseOf({ type: 'bud' }, 0).k], 'Good budgeting!');
+  assert.equal(EN[C.praiseOf({ type: 'set' }, 0).k], 'You set the clock just right!');
+});
+test('hub stars: one rule, the share of a part\'s stars (3 at 90%, 2 at 70%, 1 for finishing)', () => {
+  assert.equal(C.starRating(15, 18), 2, '83%: 2 stars'); assert.equal(C.starRating(24, 30), 2, '80%: 2 stars, the same rule');
+  assert.equal(C.starRating(27, 30), 3); assert.equal(C.starRating(17, 18), 3); assert.equal(C.starRating(21, 30), 2); assert.equal(C.starRating(20, 30), 1);
+  assert.equal(C.starRating(0, 24), 1, 'finished, even with no stars'); assert.equal(C.starRating(0, 0), 0, 'never finished');
+  assert.equal(EN['ui.starsOf'], '{n} of {m} stars');
+});
+
+// ---------------------------------------------------------------- reading a digital clock
+test('digital reading: a digital clock face to set the analog clock from, to match, and to pick the analog clock or the words for', () => {
+  for (const [b, part] of [['k2', 'k1'], ['k2', 'k2'], ['35', 'l1'], ['35', 'l2'], ['35', 'l3']]) {
+    const ps = C.gen(b, part, { seed: 0 }).problems;
+    assert.ok(ps.some(p => p.type === 'dread'), `${part}: pick the analog clock for a digital face`);
+    assert.ok(ps.some(p => p.type === 'set' && p.show === 'face'), `${part}: set the analog clock from a digital face`);
+    for (const p of ps.filter(x => x.type === 'dread')) {
+      assert.ok(C.skillOk(part, p)); assert.equal(p.choices.length, 4); assert.ok(p.choices.includes(p.t));
+      if (b === 'k2') { assert.notEqual(p.show, 'words', 'K-2 picks a clock, never words'); assert.ok(p.choices.every(x => x % 30 === 0)); }
+    }
+  }
+  assert.ok(C.gen('35', 'l2', { seed: 0 }).problems.some(p => p.type === 'dread' && p.show === 'words'), '3-5 also picks the words');
+  assert.ok(C.gen('35', 'gm', { seed: 0 }).problems.some(p => p.with === 'face'), 'Match the Time has digital faces');
+  assert.ok(C.gen('k2', 'gm', { seed: 0 }).problems.some(p => p.with === 'face'));
+  const T = EN, say = r => C.fill(T, r.why.k, r.why.v);
+  const p = { type: 'dread', t: at(8, 15), show: 'clocks', choices: [at(8, 15), at(8, 3), at(3, 40), at(9, 15)] };
+  assert.equal(C.check(p, at(8, 15), '35').ok, true);
+  assert.equal(say(C.check(p, at(8, 3), '35')), 'That clock shows 8:03. Its long hand shows 3 minutes, and we need 15 minutes.');
+  assert.equal(say(C.check(p, at(9, 15), '35')), 'That clock shows 9:15. Its long hand is right, but the short hand should be between the 8 and the 9.');
+  assert.equal(say(C.check({ ...p, show: 'words' }, at(8, 45), '35')), 'Those words mean 8:45, but the clock says 8:15.');
+  assert.equal(C.fill(T, C.hints(p, null, '35')[0].k, C.hints(p, null, '35')[0].v), 'For 8:15, find the clock with the long hand on the 3 and the short hand between the 8 and the 9.');
+  assert.equal(EN['q.dread'], 'Which clock shows the same time as the digital clock?');
+});
+
+// ---------------------------------------------------------------- the word check (the build's)
+test('the word check: every key in every language and no place left unfilled, and it fails on a missing key or a bad place', async () => {
+  const { checkWords, tables } = await import('../../tools/time-master/build.mjs');
+  assert.deepEqual(checkWords(), []);
+  const T = tables();
+  delete T.de['fb.closeOn'];
+  T.fr['ui.try'] = 'Essai {n} sur {zz}';
+  delete T.en['tb.pr.bud2'];
+  const bad = checkWords(T).join('\n');
+  assert.match(bad, /de is missing fb\.closeOn/);
+  assert.match(bad, /fr ui\.try: \{zz\} is not filled/);
+  assert.match(bad, /en is missing tb\.pr\.bud2/);
+  assert.doesNotMatch(HTML, /ui\.free2/, 'the raw key the owner saw is gone');
+});
+test('Fix the Clock: a short hand still left off its hour is wrong, whatever the minutes say', () => {
+  const p = C.gen('35', 'gf', { seed: 0 }).problems[1];
+  assert.equal(d(p.t), '7:45'); assert.ok(p.off);
+  const r = C.check(p, { t: p.t, pm: false, off: 1 }, '35');
+  assert.equal(r.ok, false); assert.equal(r.last, 'hour');
+  assert.equal(C.fill(EN, r.why.k, r.why.v), 'The short hand is not where it belongs yet. Drag the short hand to where it goes for 7:45.');
+  assert.equal(C.check(p, { t: p.t, pm: false }, '35').ok, true, 'once the short hand is moved');
 });

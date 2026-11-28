@@ -56,6 +56,8 @@ import * as PI from '../services/proof-insights.js';
 import { plansOn } from '../services/teacher-tools.js';
 import * as FP from '../services/flash-progress.js';
 import { flashResultsHtml } from '../views/flash-step.js';
+import { alsoPlayed } from '../services/also-played.js';
+import { alsoPlayedPanel } from '../views/also-played.js';
 /** The class teams editor's script (Oomba Live part 3; the page shows the saved state without it). */
 const CLASS_TEAMS_JS = fs.existsSync(fileURLToPath(new URL('../../public/js/live-class-teams.js', import.meta.url)));
 const liveHostOk = u => liveOn() && liveCanHost(u);
@@ -336,11 +338,14 @@ router.get('/class/:id/progress', requireUser, (req, res) => {
     ${sup.length ? html`<section class="lv-class-support" id="lv-class-support"><h3>${t('live.dash.support')}</h3><p class="small">${t('live.support.count', { count: sup.length })}</p>
       <form class="lv-inline" data-api="/api/live/classes/${c.id}/support" data-method="DELETE" data-reload data-confirm="${t('live.support.clearConfirm')}"><button class="btn btn-sm" type="submit">${t('live.support.clear')}</button><p class="err form-err" aria-live="polite"></p></form></section>` : ''}
   </section>` : '';
+  // Also played (services/also-played.js): the Learn games each student played on their own while in this class (this
+  // page is the class's staff's only: loadClass).
+  const alsoPanel = gb.students.length ? alsoPlayedPanel({ t, f, students: gb.students, played: alsoPlayed(c.id), hrefOf: p => studentHref(c, p) }) : '';
   // Jump chips to the sections below the gradebook (only the ones on this page).
-  const nav = gb.students.length ? jumpNav(t, [gb.lessons.length ? ['gb', `🎮 ${t('school.classTabs.games')}`] : null, ...shownCourses.map(course => [`course-${course.slug}`, `${course.emoji} ${t(`${course.key}.title`)}`]), typingPanel ? ['typing', `⌨️ ${t('progress.typing.title')}`] : null, livePanel ? ['live-games', `📡 ${t('folders.liveHistory')}`] : null]) : '';
+  const nav = gb.students.length ? jumpNav(t, [gb.lessons.length ? ['gb', `🎮 ${t('school.classTabs.games')}`] : null, ...shownCourses.map(course => [`course-${course.slug}`, `${course.emoji} ${t(`${course.key}.title`)}`]), typingPanel ? ['typing', `⌨️ ${t('progress.typing.title')}`] : null, alsoPanel ? ['also-played', `🎮 ${t('progress.alsoPlayed.title')}`] : null, livePanel ? ['live-games', `📡 ${t('folders.liveHistory')}`] : null]) : '';
   // Homeroom teachers (step 2c): the Classroom tab's calm overview of the last weeks, above everything that was here.
   const overview = classroomOverview(req, c);
-  page(req, res, { title: `${t('progress.gradebook.title')} · ${c.name}`, active: 'classes', body: html`${classHeader(req, c, 'progress')}${overview}${nav}${body}${coursePanels}${glPanel}${typingPanel}${livePanel}`,
+  page(req, res, { title: `${t('progress.gradebook.title')} · ${c.name}`, active: 'classes', body: html`${classHeader(req, c, 'progress')}${overview}${nav}${body}${coursePanels}${glPanel}${typingPanel}${alsoPanel}${livePanel}`,
     head: overview ? raw(`${CSS}<link rel="stylesheet" href="/css/homeroom-overview.css?v=${VERSION}">`) : CSS, ...classBack(req, c), scripts: ['/js/schools.js', ...(overview ? ['/js/homeroom-overview.js'] : [])] });
 });
 
