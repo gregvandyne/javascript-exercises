@@ -1663,10 +1663,14 @@ export const MIGRATIONS = [
     CREATE INDEX IF NOT EXISTS idx_oomba_jobs_chat ON oomba_jobs(chat_id);`],
   // Time Master (seed-games/time-master.json) is a Learn game: its own shelf step, as each new Learn game gets.
   ['0148_time_master_shelf', "UPDATE games SET shelf='learn' WHERE source='seed' AND slug='time-master';"],
+  // How a play was opened (services/also-played.js; docs/decisions.md "Also played"): '' on one's own, 'lesson' from a
+  // class lesson's step, 'course' from a course step (public/js/play.js says which). The class Progress page's "Also
+  // played" counts only the plays on one's own; plays from before this were not told apart and count as on one's own.
+  ['0149_plays_via', "ALTER TABLE plays ADD COLUMN via TEXT NOT NULL DEFAULT '';"],
   // step_progress.outof: how many problems the kept score of a game step is out of, when the game said so (BRB.setProgress's
   // total: Oomba Canvas 1.6.1, Arithmetic Lab), so the Score can count it (services/scores.js 'game'); null for a bare
   // number with no maximum (docs/decisions.md "Canvas games on Progress: audit 6").
-  ['0149_step_progress_outof', 'ALTER TABLE step_progress ADD COLUMN outof INTEGER;'],
+  ['0150_step_progress_outof', 'ALTER TABLE step_progress ADD COLUMN outof INTEGER;'],
 ];
 
 /** 0121 (exported for its test): an official game's slug from `from` to `to`. Nothing happens when no official game has

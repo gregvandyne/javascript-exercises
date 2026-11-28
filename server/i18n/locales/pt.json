@@ -7423,6 +7423,20 @@
     "csv": {
       "quiz": "{title} (% do quiz)",
       "quizAll": "% dos quizzes"
+    },
+    "alsoPlayed": {
+      "title": "Também jogou",
+      "intro": "Jogos de Aprender que cada estudante jogou por conta própria enquanto estava nesta turma, fora do trabalho atribuído: quantas vezes, quando foi a última e o seu próprio melhor resultado. Só contagens, nunca uma classificação.",
+      "started": "{started} de {total} estudantes",
+      "game": "Jogo",
+      "games": "Jogos que jogou por conta própria",
+      "times": "{n} vezes",
+      "once": "Uma vez",
+      "last": "Última vez: {date}",
+      "best": "Melhor resultado: {score}",
+      "noScore": "Jogado, sem pontuação",
+      "none": "Nada ainda",
+      "noneStudent": "Ainda não jogou jogos de Aprender por conta própria nesta turma."
     }
   },
   "google": {

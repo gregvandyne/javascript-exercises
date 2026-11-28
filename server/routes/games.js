@@ -1056,7 +1056,9 @@ router.post('/api/games/:id/play', requireUser, rateLimit('play', 60, 60e3), (re
   const g = apiGame(req, res); if (!g) return;
   const key = req.sessionId || `anon:${ipOf(req)}`;
   presence.touch(g.id, key, req.user ? req.user.id : null);
-  const playId = games.recordPlay(g.id, req.user && req.user.id);
+  // how it was opened (public/js/play.js): from a lesson or course step, or on the player's own
+  const via = String((req.body || {}).via || '');
+  const playId = games.recordPlay(g.id, req.user && req.user.id, via);
   res.json({ ok: true, playId, playing: presence.count(g.id) });
 });
 router.post('/api/games/:id/heartbeat', requireUser, rateLimit('hb', 30, 60e3), (req, res) => {

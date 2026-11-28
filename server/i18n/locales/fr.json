@@ -7421,6 +7421,20 @@
     "csv": {
       "quiz": "{title} (% du quiz)",
       "quizAll": "% des quiz"
+    },
+    "alsoPlayed": {
+      "title": "A aussi joué",
+      "intro": "Les jeux Apprendre que chaque élève a joués de lui-même pendant qu'il est dans cette classe, en dehors du travail donné : combien de fois, la dernière fois et son propre meilleur score. Des comptes seulement, jamais un classement.",
+      "started": "{started} élèves sur {total}",
+      "game": "Jeu",
+      "games": "Jeux joués de lui-même",
+      "times": "{n} fois",
+      "once": "Une fois",
+      "last": "Dernière fois : {date}",
+      "best": "Son meilleur score : {score}",
+      "noScore": "Joué, sans score",
+      "none": "Rien pour l'instant",
+      "noneStudent": "Aucun jeu Apprendre joué de lui-même dans cette classe pour l'instant."
     }
   },
   "google": {

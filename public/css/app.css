@@ -2328,6 +2328,8 @@ body.is-sorting,body.is-sorting *{user-select:none;-webkit-user-select:none;curs
 .tmp-item p{margin:3pt 0 0}
 .tmp-pics{display:flex;flex-wrap:wrap;gap:6pt;align-items:center}
 .tmp-clock{width:1.25in;height:1.25in;flex:none}
+.tmp-digi{width:1.1in;height:auto;flex:none}
+.tmp-digi~.tmp-clock{width:.85in;height:.85in}
 .tmp-line{width:2.8in;height:auto;flex:none}
 .tmp-circle{display:inline-flex;flex-wrap:wrap;gap:4pt 12pt;margin-inline-start:4pt}
 .tmp-box{display:inline-block;width:.3in;height:.3in;border:1pt solid #000;border-radius:3pt;vertical-align:middle;margin:0 3pt 0 8pt}

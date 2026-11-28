@@ -100,7 +100,8 @@ function showCourseBar(kind) {
 
 // ---- presence + play counting ----
 async function start() {
-  try { const r = await api(`/api/games/${d.gameId}/play`, { method: 'POST', body: {} }); playId = r.playId; refreshLive(); } catch { /* ignore */ }
+  // via: opened from a lesson step or a course step, or on the player's own (a class's "Also played" counts only those)
+  try { const r = await api(`/api/games/${d.gameId}/play`, { method: 'POST', body: { via: d.lesson ? 'lesson' : d.cstep ? 'course' : '' } }); playId = r.playId; refreshLive(); } catch { /* ignore */ }
 }
 start();
 // Opened from a lesson: play time and scores also count for that lesson step (see server/services/progress.js).

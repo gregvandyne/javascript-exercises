@@ -53,6 +53,15 @@
   }
   var SPOKEN = [];   // every line spoken (the tests read it)
   var botEls = [];
+  // One voice at a time, and never a backlog: every new line (or set of lines) stops what was being said and what was
+  // waiting, through the shared path (BRB.stopSpeaking); lines waiting for a screen to settle (BRB.afterSpeech) are
+  // cancelled when the screen changes. SPEECH.gen tells a line's late onend that it is stale.
+  var SPEECH = { gen: 0, wait: null };
+  function hush() {
+    SPEECH.gen++;
+    if (SPEECH.wait) { try { SPEECH.wait(); } catch (e) { /* gone */ } SPEECH.wait = null; }
+    try { if (B.stopSpeaking) B.stopSpeaking(); } catch (e) { /* no speech */ }
+  }
   /** Time Bot says these lines (each { k, v }), one after the other. */
   function speak(lines, force) {
     lines = (lines || []).filter(function (x) { return x && x.k; });
@@ -60,13 +69,22 @@
     lines.forEach(function (x) { SPOKEN.push({ k: x.k, text: said(x.k, x.v) }); });
     if (!VOICE.ok || !B.speak || (B.sfx && B.sfx.muted)) return;
     if (!force && S.band !== 'k2') return;
+    hush();
+    var gen = SPEECH.gen, idle = function () { if (gen === SPEECH.gen) pose('idle'); };
     try {
-      if (B.stopSpeaking) B.stopSpeaking();
       pose('talk');
       lines.forEach(function (x, i) {
-        B.speak(said(x.k, x.v), { lang: LANG, voice: 'friendly', ai: 'only', queue: i > 0, onend: i === lines.length - 1 ? function () { pose('idle'); } : undefined, onfail: function () { pose('idle'); } });
+        B.speak(said(x.k, x.v), { lang: LANG, voice: 'friendly', ai: 'only', queue: i > 0, onend: i === lines.length - 1 ? idle : undefined, onfail: idle });
       });
     } catch (e) { pose('idle'); }
+  }
+  /** Say these now, or once the line still being said is over (the last problem's praise: BRB.afterSpeech), unless
+   *  the screen changes or the student acts first (then they are dropped, never queued up behind). */
+  function speakSoon(lines) {
+    var busy = false; try { busy = !!(B.speaking && B.speaking()); } catch (e) { /* no speech */ }
+    if (!busy || !B.afterSpeech) { speak(lines); return; }
+    var gen = SPEECH.gen;
+    SPEECH.wait = B.afterSpeech(function () { SPEECH.wait = null; if (gen === SPEECH.gen) speak(lines); }, { max: 4000 });
   }
   function pose(p) { botEls.forEach(function (b) { if (b.isConnected) b.innerHTML = A.bot(p); }); }
   function paintHear() { document.querySelectorAll('.tm-hear').forEach(function (b) { b.hidden = !VOICE.ok; }); }
@@ -84,7 +102,12 @@
   function announce(s) { sayBox.textContent = ''; setTimeout(function () { sayBox.textContent = s; }, 30); }
   function toast(s) { toastBox.textContent = s; toastBox.hidden = false; clearTimeout(toastTimer); toastTimer = setTimeout(function () { toastBox.hidden = true; }, 2800); }
   var MAIN = document.getElementById('tm');
-  function screen(name, wide) {
+  function screen(name, wide, keepVoice) {
+    // a new screen starts clean: no voice still talking or waiting (the next problem lets the last praise finish, then
+    // speaks: speakSoon), no old feedback read out, no toast, no problem
+    if (keepVoice) { SPEECH.gen++; if (SPEECH.wait) { try { SPEECH.wait(); } catch (e) { /* gone */ } SPEECH.wait = null; } } else hush();
+    clearInterval(S.idleTimer); P = null;
+    sayBox.textContent = ''; toastBox.hidden = true; clearTimeout(toastTimer);
     MAIN.innerHTML = ''; MAIN.dataset.screen = name; S.screen = name; botEls = [];
     window.scrollTo(0, 0);
     var c = el('div', 'tm-card' + (wide ? ' tm-wide' : '') + (S.band === 'k2' ? ' k2' : ''));
@@ -107,7 +130,7 @@
   // ---------------------------------------------------------------- the save (the player's own, BRB.storage)
   function load() { try { var s = B.storage && B.storage.get(SAVE_KEY); return s && typeof s === 'object' ? s : {}; } catch (e) { return {}; } }
   var SAVE = load();
-  ['prog', 'badges', 'titles', 'open', 'seeds', 'runs'].forEach(function (k) { if (!SAVE[k] || typeof SAVE[k] !== 'object') SAVE[k] = {}; });
+  ['prog', 'badges', 'titles', 'open', 'seeds', 'runs', 'cur'].forEach(function (k) { if (!SAVE[k] || typeof SAVE[k] !== 'object') SAVE[k] = {}; });
   if (!SAVE.beat || typeof SAVE.beat !== 'object') SAVE.beat = {};
   function persist() { try { if (B.storage) B.storage.set(SAVE_KEY, SAVE); } catch (e) { /* the save is full or off */ } }
   var key = function (band, part) { return band + '.' + part; };
@@ -125,13 +148,17 @@
   var NS = 'http://www.w3.org/2000/svg';
   function svgEl(tag, attrs) { var e = document.createElementNS(NS, tag); for (var k in attrs) e.setAttribute(k, attrs[k]); return e; }
   /**
-   * An analogue clock. o: { t (0 to 719, or 0 to 1439 with ap), live (draggable), step (1, or 30 for K-2), small,
-   * off (the hour hand turned away: Fix the Clock), ap (an AM/PM chip; the time is then 0 to 1439), readout ('live',
-   * 'none', 'after'), words, onChange(t) }. -> { el, get(), set(t), touched(), reveal() }
+   * An analogue clock. o: { t (0 to 719, or 0 to 1439 with ap), live (draggable), step (what the minute hand snaps
+   * to: C.stepFor, the step the problem teaches; 30 in K-2, 1 on 3-5's free clock), small, off (the hour hand turned
+   * away: Fix the Clock), ap (an AM/PM chip; the time is then 0 to 1439), readout ('live': the digital time and the
+   * words; 'yours': "Your clock says 6:30", live as the hands move, apart from the target; 'after': hidden until the
+   * answer is settled; 'none'), words, onChange(t) }. -> { el, get(), set(t), touched(), reveal(), ans() }
+   * The clock's state (st) lives here, outside paint(): paint only draws it, so a redraw never moves a hand.
    */
   function makeClock(o) {
     o = o || {};
-    var k2 = S.band === 'k2', step = o.step || (k2 ? 30 : 1), time = C.mod(o.t || 0, o.ap ? 1440 : 720), off = o.off || 0, touched = false;
+    var k2 = S.band === 'k2', step = o.step || (k2 ? 30 : 1), PER = o.ap ? 1440 : 720;
+    var st = { t: C.mod(o.t || 0, PER), off: o.off || 0, touched: false, pick: null, focus: 'minute', drag: null, raw: 0 };
     var box = el('div', 'tm-clockbox');
     var svg = svgEl('svg', { viewBox: '0 0 200 200', class: 'tm-clock' + (o.live ? ' tm-live' : '') + (o.small ? ' tm-small' : '') });
     svg.appendChild(svgEl('circle', { cx: 100, cy: 100, r: 94, class: 'tm-face', 'stroke-width': 6 }));
@@ -145,156 +172,253 @@
       var tx = svgEl('text', { x: 100 + rn * Math.cos(an), y: 100 + rn * Math.sin(an), 'text-anchor': 'middle', 'dominant-baseline': 'central', 'font-size': k2 ? 24 : 18 });
       tx.textContent = String(n); svg.appendChild(tx);
     }
+    // the hands, and a wide invisible grab area along each (the short hand's ends where the long one's begins)
     var hh = svgEl('line', { x1: 100, y1: 100, x2: 100, y2: 52, class: 'tm-hand-h', 'stroke-width': k2 ? 11 : 9, 'stroke-linecap': 'round' });
     var mh = svgEl('line', { x1: 100, y1: 100, x2: 100, y2: 24, class: 'tm-hand-m', 'stroke-width': k2 ? 8 : 6, 'stroke-linecap': 'round' });
-    var hhit = svgEl('line', { x1: 100, y1: 100, x2: 100, y2: 50, class: 'tm-hit', 'stroke-width': 44 });
-    var mhit = svgEl('line', { x1: 100, y1: 100, x2: 100, y2: 20, class: 'tm-hit', 'stroke-width': 40 });
-    [hhit, mhit, hh, mh].forEach(function (x) { svg.appendChild(x); });
+    var hknob = svgEl('circle', { cx: 100, cy: 52, r: k2 ? 9 : 7, class: 'tm-knob-h' });
+    var mknob = svgEl('circle', { cx: 100, cy: 24, r: k2 ? 8 : 6, class: 'tm-knob-m' });
+    var hhit = svgEl('line', { x1: 100, y1: 100, x2: 100, y2: 46, class: 'tm-hit', 'stroke-width': 44 });
+    var mhit = svgEl('line', { x1: 100, y1: 58, x2: 100, y2: 16, class: 'tm-hit', 'stroke-width': 40 });
+    [hhit, mhit, mh, mknob, hh, hknob].forEach(function (x) { svg.appendChild(x); });
     svg.appendChild(svgEl('circle', { cx: 100, cy: 100, r: 7, fill: '#FFD23F', stroke: '#141414', 'stroke-width': 2.5 }));
     box.appendChild(svg);
     var read = el('div', 'tm-readout'), dig = el('span', 'tm-digital'), apBtn = null, words = el('p', 'tm-words-out');
+    var showRead = o.readout || 'live';
+    if (showRead === 'yours') { read.classList.add('tm-yours'); read.appendChild(el('span', 'tm-yours-l', t('ui.yourClock'))); dig.id = 'tm-yours'; dig.setAttribute('aria-live', 'polite'); }
     read.appendChild(dig);
     if (o.ap) {
-      apBtn = btn('tm-ap', '', function () { sfx('tap'); time = C.mod(time + 720, 1440); touched = true; paint(); if (o.onChange) o.onChange(time); });
+      apBtn = btn('tm-ap', '', function () { sfx('tap'); st.t = C.mod(st.t + 720, 1440); st.touched = true; paint(); if (o.onChange) o.onChange(st.t); });
       apBtn.setAttribute('aria-label', t('ui.apTap')); apBtn.title = t('ui.apTap');
       read.appendChild(apBtn);
     }
-    var showRead = o.readout || 'live';
     if (showRead !== 'none') { box.appendChild(read); if (o.words) box.appendChild(words); }
     if (showRead === 'after') { read.style.visibility = 'hidden'; words.style.visibility = 'hidden'; }
+    // "Move the short hand" / "Move the long hand": a press then takes that hand wherever it lands (the extra way for
+    // small fingers, and when the hands lie on top of each other); a second tap lets the face choose again.
+    var chips = null, chipBtns = {};
+    if (o.live) {
+      chips = el('div', 'tm-handchips'); chips.setAttribute('role', 'group'); chips.setAttribute('aria-label', t('ui.whichHand'));
+      ['hour', 'minute'].forEach(function (h) {
+        var b = btn('tm-chip tm-chip-' + h, null, function () { sfx('tap'); st.pick = st.pick === h ? null : h; st.focus = h; paintChips(); paintAria(); try { svg.focus({ preventScroll: true }); } catch (e) { /* gone */ } });
+        b.id = (o.idp || 'tm') + '-hand-' + h;
+        var sw = svgEl('svg', { viewBox: '0 0 24 24', 'aria-hidden': 'true' });
+        sw.appendChild(svgEl('line', { x1: 12, y1: 20, x2: 12, y2: h === 'hour' ? 10 : 4, stroke: h === 'hour' ? '#141414' : '#1F9D63', 'stroke-width': h === 'hour' ? 4 : 3, 'stroke-linecap': 'round' }));
+        b.appendChild(sw); b.appendChild(el('span', '', t(h === 'hour' ? 'ui.moveShort' : 'ui.moveLong')));
+        chipBtns[h] = b; chips.appendChild(b);
+      });
+      box.insertBefore(chips, svg.nextSibling);
+    }
+    function paintChips() { if (!chips) return; ['hour', 'minute'].forEach(function (h) { chipBtns[h].setAttribute('aria-pressed', String(st.pick === h)); chipBtns[h].classList.toggle('tm-on', st.pick === h); }); }
+    function paintAria() {
+      if (!o.live) return;
+      var m = C.minute(st.t), h = C.h12(st.t);
+      if (st.focus === 'hour') {
+        svg.setAttribute('aria-label', t('ui.hourHand')); svg.setAttribute('aria-valuemin', '1'); svg.setAttribute('aria-valuemax', '12'); svg.setAttribute('aria-valuenow', String(h));
+        svg.setAttribute('aria-valuetext', t('ui.ariaHour', { h: h, time: timeLabel(st.t, false, o.ap) }));
+      } else {
+        svg.setAttribute('aria-label', t('ui.minuteHand')); svg.setAttribute('aria-valuemin', '0'); svg.setAttribute('aria-valuemax', '59'); svg.setAttribute('aria-valuenow', String(m));
+        svg.setAttribute('aria-valuetext', t(m === 1 ? 'ui.ariaMin1' : 'ui.ariaMin', { m: m, time: timeLabel(st.t, false, o.ap) }));
+      }
+    }
     function paint() {
-      var ang = C.handAngles(time, off);
-      hh.setAttribute('transform', 'rotate(' + ang.hour + ' 100 100)'); hhit.setAttribute('transform', 'rotate(' + ang.hour + ' 100 100)');
-      mh.setAttribute('transform', 'rotate(' + ang.minute + ' 100 100)'); mhit.setAttribute('transform', 'rotate(' + ang.minute + ' 100 100)');
-      dig.textContent = C.digital(time);
-      if (apBtn) apBtn.textContent = T[C.isPm(time) ? 'w.pm' : 'w.am'];
-      words.textContent = C.phrase(time, T) + (o.ap ? ' ' + T['dpi.' + C.dayPartOf(time)] : '');
-      svg.setAttribute('aria-valuetext', C.digital(time) + (o.ap ? ' ' + T[C.isPm(time) ? 'w.pm' : 'w.am'] : ''));
+      var ang = C.handAngles(st.t, st.off);
+      [hh, hhit, hknob].forEach(function (x) { x.setAttribute('transform', 'rotate(' + ang.hour + ' 100 100)'); });
+      [mh, mhit, mknob].forEach(function (x) { x.setAttribute('transform', 'rotate(' + ang.minute + ' 100 100)'); });
+      // a short hand that is off its hour shows no hour (the clock is wrong, and a readout can't say which hour it means)
+      dig.textContent = st.off ? '?:' + C.pad(C.minute(st.t)) : C.digital(st.t);
+      if (apBtn) apBtn.textContent = T[C.isPm(st.t) ? 'w.pm' : 'w.am'];
+      words.textContent = C.phrase(st.t, T) + (o.ap ? ' ' + T['dpi.' + C.dayPartOf(st.t)] : '');
+      if (!o.live) svg.setAttribute('aria-label', t('ui.clock', { time: C.digital(st.t) }));
+      paintAria();
     }
     if (o.live) {
-      svg.setAttribute('tabindex', '0'); svg.setAttribute('role', 'slider'); svg.setAttribute('aria-label', t('ui.minuteHand'));
-      svg.setAttribute('aria-valuemin', '0'); svg.setAttribute('aria-valuemax', o.ap ? '1439' : '719');
-      var drag = null;
+      svg.setAttribute('tabindex', '0'); svg.setAttribute('role', 'slider');
       var at = function (e) {
         var b = svg.getBoundingClientRect(), x = (e.clientX - b.left) / b.width * 200 - 100, y = (e.clientY - b.top) / b.height * 200 - 100;
         return { deg: C.mod(Math.atan2(y, x) * 180 / Math.PI + 90, 360), r: Math.sqrt(x * x + y * y) / 94 };
       };
       var move = function (deg) {
-        var before = time, pm = o.ap && C.isPm(time);
-        var next = C.dragTo(before, drag, deg, step);
-        if (off) { off = 0; }
-        if (o.ap) {
-          // crossing 12 with the minute hand turns AM into PM and back, as a real day does
-          var b12 = C.mod(before, 720), wrapF = drag === 'minute' && b12 >= 660 && next < 60, wrapB = drag === 'minute' && b12 < 60 && next >= 660;
-          if (wrapF || wrapB) pm = !pm;
-          next = C.withAp(next, pm);
-        }
-        time = next; touched = true; paint();
-        if (o.onChange && before !== time) o.onChange(time);
+        var before = st.t, r = C.handDrag(st.t, st.drag, st.raw, deg, st.drag === 'minute' ? step : 1, PER);
+        // the short hand left off its hour (Fix the Clock) stays where it is until the short hand itself is moved
+        st.raw = r.raw; st.t = r.t; if (st.drag === 'hour') st.off = 0; st.touched = true; paint();
+        if (o.onChange && before !== st.t) o.onChange(st.t);
       };
       svg.addEventListener('pointerdown', function (e) {
         if (e.button !== undefined && e.button > 0) return;
         e.preventDefault();
         var p = at(e);
-        drag = C.handFor(time, p.deg, p.r, off);
-        svg.classList.add('tm-grab-' + drag);
+        st.drag = st.pick || C.handFor(st.t, p.deg, p.r, st.off); st.focus = st.drag;
+        // the drag starts from where the hand is drawn (Fix the Clock's hour hand may stand off its hour)
+        st.raw = st.drag === 'hour' ? st.t * 0.5 + st.off : st.t * 6;
+        svg.classList.add('tm-grab-' + st.drag);
         try { svg.setPointerCapture(e.pointerId); } catch (x) { /* an old browser */ }
         move(p.deg);
       });
-      svg.addEventListener('pointermove', function (e) { if (!drag) return; e.preventDefault(); move(at(e).deg); });
-      var end = function () { if (drag) svg.classList.remove('tm-grab-' + drag); drag = null; };
+      svg.addEventListener('pointermove', function (e) { if (!st.drag) return; e.preventDefault(); move(at(e).deg); });
+      var end = function () { if (st.drag) svg.classList.remove('tm-grab-' + st.drag); st.drag = null; };
       svg.addEventListener('pointerup', end); svg.addEventListener('pointercancel', end); svg.addEventListener('lostpointercapture', end);
+      // the keys: the arrows move the hand that has the focus (the long hand a step, the short hand an hour, its minutes
+      // kept); Page Up and Down an hour; H and M choose the hand
       svg.addEventListener('keydown', function (e) {
-        var d = { ArrowRight: step === 1 ? 5 : step, ArrowUp: step === 1 ? 5 : step, ArrowLeft: -(step === 1 ? 5 : step), ArrowDown: -(step === 1 ? 5 : step), PageUp: 60, PageDown: -60 }[e.key];
-        if (!d) return;
-        e.preventDefault(); off = 0; touched = true;
-        time = C.mod(time + d, o.ap ? 1440 : 720); paint(); if (o.onChange) o.onChange(time);
+        if (e.key === 'h' || e.key === 'H' || e.key === 'm' || e.key === 'M') { st.focus = /h/i.test(e.key) ? 'hour' : 'minute'; paintAria(); e.preventDefault(); return; }
+        var dir = { ArrowRight: 1, ArrowUp: 1, ArrowLeft: -1, ArrowDown: -1, PageUp: 60, PageDown: -60 }[e.key];
+        if (!dir) return;
+        e.preventDefault();
+        var d = Math.abs(dir) === 60 || st.focus === 'hour' ? 60 * Math.sign(dir) : dir * step;
+        var before = st.t;
+        st.t = C.mod(Math.abs(d) === 60 ? st.t + d : Math.round((st.t + d) / step) * step, PER); if (Math.abs(d) === 60) st.off = 0; st.touched = true;
+        paint(); if (o.onChange && before !== st.t) o.onChange(st.t);
       });
+      paintChips();
     } else {
       svg.setAttribute('role', 'img');
-      svg.setAttribute('aria-label', t('ui.clock', { time: C.digital(time) }));
     }
     paint();
     return {
       el: box, svg: svg,
-      get: function () { return time; },
-      set: function (x, keepOff) { time = C.mod(x, o.ap ? 1440 : 720); if (!keepOff) off = 0; paint(); },
-      touched: function () { return touched; },
+      get: function () { return st.t; },
+      set: function (x, keepOff, touch) { st.t = C.mod(x, PER); if (!keepOff) st.off = 0; if (touch) st.touched = true; paint(); },
+      touched: function () { return st.touched; },
       reveal: function () { read.style.visibility = ''; words.style.visibility = ''; },
-      ans: function () { return { t: C.mod(time, 720), pm: o.ap ? C.isPm(time) : false }; },
+      ans: function () { var a = { t: C.mod(st.t, 720), pm: o.ap ? C.isPm(st.t) : false }; if (st.off) a.off = 1; return a; },
+      lock: function () { svg.classList.remove('tm-live'); svg.removeAttribute('tabindex'); svg.style.pointerEvents = 'none'; if (chips) chips.hidden = true; },
     };
+  }
+  /** A digital clock face, drawn (not a readout): the time a digital-reading problem shows. */
+  function digiFace(x, small, ap) {
+    var f = el('div', 'tm-digi' + (small ? ' tm-digi-s' : ''));
+    f.setAttribute('role', 'img'); f.setAttribute('aria-label', t('ui.digiClock', { time: timeLabel(x, false, ap) }));
+    var s = el('span', 'tm-digi-t', C.digital(x)); s.setAttribute('aria-hidden', 'true'); f.appendChild(s);
+    if (ap) { var a = el('span', 'tm-digi-ap', T[C.isPm(x) ? 'w.pm' : 'w.am']); a.setAttribute('aria-hidden', 'true'); f.appendChild(a); }
+    return f;
   }
 
   // ---------------------------------------------------------------- the timeline (elapsed time, schedules, leaving on time)
   /**
-   * A time line over a window [w0, w1] (minutes after midnight), hour marks labeled. o: { marks: { a, b } (the start
-   * and end markers; null to hide one), drag: 'a' | 'b' | 'ab' | '', step (5), blocks: [[label, minutes]] laid from
-   * a, by (a deadline mark), onChange(a, b) }. -> { el, set(a, b), blocks(list) }
+   * A time line over a window [w0, w1] (minutes after midnight), hour marks labeled. o: { a, b (the start and end
+   * markers; null to hide one), drag: the markers that move ('a', 'b', 'ab' or ''), step (5), blocks: [[label,
+   * minutes]] laid from a, by (a deadline mark), showLen (the length in words; false hides it until showLen()),
+   * onChange(a, b), idp }. -> { el, set(a, b), showLen(), blocks(list), get() }
+   * Every marker drags by pointer, touch and keys (each is a slider). The shaded band is clipped to the track, an end
+   * before the start says so (never a length from round the clock), and labels that would touch are stacked.
    */
   function makeTimeline(o) {
-    var w0 = o.w0, w1 = o.w1, step = o.step || 5, W = 420, x0 = 26, x1 = 394, showLen = o.showLen !== false;
-    var box = el('div', 'tm-tl'), svg = svgEl('svg', { viewBox: '0 0 420 118' });
+    var w0 = o.w0, w1 = o.w1, step = o.step || 5, W = 420, x0 = 26, x1 = 394, showLen = o.showLen !== false, idp = o.idp || 'tm-tl';
+    var LINE = 76, ROWS = [14, 35];
+    var box = el('div', 'tm-tl'), svg = svgEl('svg', { viewBox: '0 0 420 128' });
     box.appendChild(svg);
     var len = el('p', 'tm-tl-len'), cross = el('p', 'tm-tl-cross-note');
+    len.setAttribute('aria-live', 'polite');
     box.appendChild(len); box.appendChild(cross);
-    var a = o.a, b = o.b, list = o.blocks || [];
-    var X = function (tt) { return x0 + (tt - w0) / (w1 - w0) * (x1 - x0); };
+    var a = o.a, b = o.b, list = o.blocks || [], drags = o.drag || '', blocksMode = !!o.blocks;
+    var clampX = function (x) { return Math.max(x0, Math.min(x1, x)); };
+    var X = function (tt) { return clampX(x0 + (tt - w0) / (w1 - w0) * (x1 - x0)); };
+    // a time as the line places it: one that is earlier than the window by a day (a window past midnight) moves on
+    var onLine = function (tt) { return tt < w0 && tt + 1440 <= w1 ? tt + 1440 : tt; };
+    var marks = {};
+    function labelRows(items) {
+      // items: [{ x, text }] -> each with its row (0 the lower, nearer the line; 1 above), so no two in a row touch
+      var placed = [[], []];
+      items.slice().sort(function (p, q) { return p.x - q.x; }).forEach(function (it) {
+        var w = it.text.length * 8.4 + 8;
+        it.x = Math.max(x0 - 18 + w / 2, Math.min(W - w / 2, it.x));
+        for (var r = 0; r < placed.length; r++) {
+          if (placed[r].every(function (q) { return Math.abs(q.x - it.x) >= (q.w + w) / 2; })) { it.row = r; placed[r].push({ x: it.x, w: w }); return; }
+        }
+        it.row = 1; placed[1].push({ x: it.x, w: w });
+      });
+      return items;
+    }
     function paint() {
       svg.innerHTML = '';
-      svg.appendChild(svgEl('line', { x1: x0, y1: 64, x2: x1, y2: 64, class: 'tm-tl-line', 'stroke-width': 4, 'stroke-linecap': 'round' }));
+      var clip = svgEl('clipPath', { id: idp + '-clip' }); clip.appendChild(svgEl('rect', { x: x0, y: 0, width: x1 - x0, height: 128 }));
+      var defs = svgEl('defs', {}); defs.appendChild(clip); svg.appendChild(defs);
+      var track = svgEl('g', { 'clip-path': 'url(#' + idp + '-clip)' });
+      svg.appendChild(svgEl('line', { x1: x0, y1: LINE, x2: x1, y2: LINE, class: 'tm-tl-line', 'stroke-width': 4, 'stroke-linecap': 'round' }));
+      svg.appendChild(track);
+      var every = Math.max(1, Math.ceil((w1 - w0) / 60 / 5));
       for (var m = Math.ceil(w0 / 5) * 5; m <= w1; m += 5) {
         var big = m % 60 === 0, mid = m % 30 === 0, x = X(m);
         if (!big && !mid && w1 - w0 > 240) continue;
-        svg.appendChild(svgEl('line', { x1: x, y1: big ? 50 : mid ? 56 : 60, x2: x, y2: big ? 78 : mid ? 72 : 68, class: 'tm-tl-line', 'stroke-width': big ? 3 : 1.5 }));
-        var every = Math.max(1, Math.ceil((w1 - w0) / 60 / 5));
-        if (big && ((m - w0) / 60) % every === 0) { var tx = svgEl('text', { x: x, y: 98, 'text-anchor': 'middle', 'font-size': 14 }); tx.textContent = C.digital(m) + (m === w0 ? ' ' + T[C.isPm(m) ? 'w.pm' : 'w.am'] : ''); svg.appendChild(tx); }
+        svg.appendChild(svgEl('line', { x1: x, y1: big ? LINE - 14 : mid ? LINE - 8 : LINE - 4, x2: x, y2: big ? LINE + 14 : mid ? LINE + 8 : LINE + 4, class: 'tm-tl-line', 'stroke-width': big ? 3 : 1.5 }));
+        if (big && ((m - w0) / 60) % every === 0) {
+          // the hour's label, kept inside the picture (the first one carries AM or PM, so it is the widest)
+          var lab = C.digital(m) + (m === w0 ? ' ' + T[C.isPm(m) ? 'w.pm' : 'w.am'] : ''), half = lab.length * 3.9 + 2;
+          var tx = svgEl('text', { x: Math.max(half, Math.min(W - half, x)), y: LINE + 34, 'text-anchor': 'middle', 'font-size': 14 }); tx.textContent = lab; svg.appendChild(tx);
+        }
       }
+      var A = a == null ? null : onLine(a), Bt = b == null ? null : onLine(b), n = null;
       if (list.length) {
-        var at0 = a, colors = ['#66C792', '#5AA9D6', '#FFD23F', '#F28C6B', '#9B8CE0'];
+        var at0 = A, colors = ['#66C792', '#5AA9D6', '#FFD23F', '#F28C6B', '#9B8CE0'];
         list.forEach(function (it, i) {
-          var xa = X(at0), xb = X(Math.min(w1, at0 + it[1]));
-          svg.appendChild(svgEl('rect', { x: xa, y: 30, width: Math.max(2, xb - xa), height: 26, rx: 5, fill: colors[i % colors.length], stroke: '#141414', 'stroke-width': 1.5 }));
-          var lt = svgEl('text', { x: (xa + xb) / 2, y: 48, 'text-anchor': 'middle', 'font-size': 12 }); lt.textContent = EMO.pl[it[0]] || ''; svg.appendChild(lt);
+          var xa = X(at0), xb = X(at0 + it[1]);
+          track.appendChild(svgEl('rect', { x: xa, y: 44, width: Math.max(2, xb - xa), height: 26, rx: 5, fill: colors[i % colors.length], stroke: '#141414', 'stroke-width': 1.5 }));
+          var lt = svgEl('text', { x: (xa + xb) / 2, y: 62, 'text-anchor': 'middle', 'font-size': 12 }); lt.textContent = EMO.pl[it[0]] || ''; track.appendChild(lt);
           at0 += it[1];
         });
-        b = a + list.reduce(function (s2, x) { return s2 + x[1]; }, 0);
-      } else if (a != null && b != null) {
-        svg.appendChild(svgEl('rect', { x: X(a), y: 52, width: Math.max(0, X(a + C.elapsed(a, b)) - X(a)), height: 24, class: 'tm-tl-span', rx: 4 }));
+        Bt = A + list.reduce(function (s2, x) { return s2 + x[1]; }, 0); b = Bt;
+      } else if (A != null && Bt != null) {
+        n = Bt - A;
+        if (n > 0) track.appendChild(svgEl('rect', { x: X(A), y: LINE - 12, width: Math.max(0, X(Bt) - X(A)), height: 24, class: 'tm-tl-span', rx: 4 }));
       }
-      var marks = a != null && b != null && !list.length ? C.hourMarks(a, b) : [];
-      marks.forEach(function (hm) { var x = X(hm < a ? hm + 1440 : hm); svg.appendChild(svgEl('line', { x1: x, y1: 36, x2: x, y2: 84, class: 'tm-tl-cross', 'stroke-width': 3, 'stroke-dasharray': '5 3' })); });
+      var hm = A != null && Bt != null && !list.length && n > 0 ? C.hourMarks(A, Bt) : [];
+      hm.forEach(function (h) { var x = X(onLine(h) < A ? onLine(h) + 1440 : onLine(h)); track.appendChild(svgEl('line', { x1: x, y1: LINE - 26, x2: x, y2: LINE + 20, class: 'tm-tl-cross', 'stroke-width': 3, 'stroke-dasharray': '5 3' })); });
+      var labels = [];
       if (o.by != null) {
         var xb2 = X(o.by);
-        svg.appendChild(svgEl('line', { x1: xb2, y1: 20, x2: xb2, y2: 84, stroke: '#C8432F', 'stroke-width': 4 }));
-        var bt = svgEl('text', { x: xb2, y: 16, 'text-anchor': 'middle', 'font-size': 14 }); bt.textContent = '🏁 ' + C.digital(o.by); svg.appendChild(bt);
+        svg.appendChild(svgEl('line', { x1: xb2, y1: 40, x2: xb2, y2: LINE + 20, stroke: '#C8432F', 'stroke-width': 4 }));
+        labels.push({ x: xb2, text: '🏁 ' + C.digital(o.by), cls: 'tm-tl-by' });
       }
-      [['a', a], ['b', b]].forEach(function (pair) {
-        if (pair[1] == null || (list.length && pair[0] === 'b')) return;
-        var x = X(pair[1] < w0 ? pair[1] + 1440 : pair[1]), live = (o.drag || '').indexOf(pair[0]) >= 0;
-        var g = svgEl('g', { class: 'tm-tl-mark' });
-        g.appendChild(svgEl('circle', { cx: x, cy: 64, r: live ? 13 : 10, fill: pair[0] === 'a' ? '#1F9D63' : '#FFD23F', stroke: '#141414', 'stroke-width': 3 }));
-        var lt2 = svgEl('text', { x: x, y: 30, 'text-anchor': 'middle', 'font-size': 15 }); lt2.textContent = C.digital(pair[1]); g.appendChild(lt2);
-        svg.appendChild(g);
+      [['a', A], ['b', Bt]].forEach(function (pair) {
+        if (pair[1] == null || (blocksMode && pair[0] === 'b')) return;
+        var x = X(pair[1]), live = drags.indexOf(pair[0]) >= 0;
+        var g = svgEl('g', { class: 'tm-tl-mark' + (live ? ' tm-tl-live' : ''), id: idp + '-' + pair[0] });
+        g.appendChild(svgEl('circle', { cx: x, cy: LINE, r: live ? 13 : 10, fill: pair[0] === 'a' ? '#1F9D63' : '#FFD23F', stroke: '#141414', 'stroke-width': 3 }));
+        if (live) {
+          g.setAttribute('tabindex', '0'); g.setAttribute('role', 'slider');
+          g.setAttribute('aria-label', t(pair[0] === 'a' ? 'ui.tlStart' : 'ui.tlEnd'));
+          g.setAttribute('aria-valuemin', String(w0)); g.setAttribute('aria-valuemax', String(w1)); g.setAttribute('aria-valuenow', String(pair[1]));
+          g.setAttribute('aria-valuetext', timeLabel(C.mod(pair[1], 1440), false, true));
+        }
+        svg.appendChild(g); marks[pair[0]] = g;
+        labels.push({ x: x, text: C.digital(pair[1]), mark: pair[0] });
       });
-      if (a != null && b != null && showLen) {
-        len.textContent = t('ui.length', { len: { len: C.elapsed(a, b) } });
-        cross.textContent = marks.length ? t('ui.crosses', { time: { time: marks[0] } }) : '';
+      labelRows(labels).forEach(function (it) {
+        var lt2 = svgEl('text', { x: it.x, y: ROWS[1 - it.row], 'text-anchor': 'middle', 'font-size': 15, class: 'tm-tl-lab' + (it.mark ? ' tm-tl-lab-' + it.mark : '') });
+        lt2.textContent = it.text; svg.appendChild(lt2);
+        if (it.mark) svg.appendChild(svgEl('line', { x1: it.x, y1: ROWS[1 - it.row] + 4, x2: X(it.mark === 'a' ? A : Bt), y2: LINE - 14, class: 'tm-tl-tie', 'stroke-width': 1.2 }));
+      });
+      if (A != null && Bt != null && !list.length && n !== null && n <= 0 && showLen) {
+        len.textContent = n === 0 ? t('ui.tlSame') : t('ui.tlBefore'); cross.textContent = '';
+      } else if (A != null && Bt != null && showLen) {
+        len.textContent = t('ui.length', { len: { len: Bt - A } });
+        cross.textContent = hm.length ? t('ui.crosses', { time: { time: hm[0] } }) : '';
       } else { len.textContent = ''; cross.textContent = ''; }
+      if (focusMark && marks[focusMark]) { try { marks[focusMark].focus({ preventScroll: true }); } catch (e) { /* gone */ } }
     }
-    if (o.drag) {
-      var which = null;
+    var which = null, focusMark = null;
+    var moveTo = function (k, tt) { if (k === 'a') a = tt; else b = tt; paint(); if (o.onChange) o.onChange(a, b); };
+    if (drags) {
       var tAt = function (e) { var r = svg.getBoundingClientRect(), x = (e.clientX - r.left) / r.width * W; return Math.max(w0, Math.min(w1, Math.round((w0 + (x - x0) / (x1 - x0) * (w1 - w0)) / step) * step)); };
       svg.addEventListener('pointerdown', function (e) {
+        if (e.button !== undefined && e.button > 0) return;
         e.preventDefault();
         var tt = tAt(e);
-        which = o.drag.length === 1 ? o.drag : Math.abs(tt - a) <= Math.abs(tt - b) ? 'a' : 'b';
+        which = drags.length === 1 ? drags : Math.abs(tt - onLine(a)) <= Math.abs(tt - onLine(b)) ? 'a' : 'b';
+        focusMark = null;
         try { svg.setPointerCapture(e.pointerId); } catch (x) { /* old browser */ }
-        moveTo(tt);
+        moveTo(which, tt);
       });
-      svg.addEventListener('pointermove', function (e) { if (which) { e.preventDefault(); moveTo(tAt(e)); } });
+      svg.addEventListener('pointermove', function (e) { if (which) { e.preventDefault(); moveTo(which, tAt(e)); } });
       var stop = function () { which = null; };
-      svg.addEventListener('pointerup', stop); svg.addEventListener('pointercancel', stop);
-      var moveTo = function (tt) { if (which === 'a') a = tt; else b = tt; paint(); if (o.onChange) o.onChange(a, b); };
+      svg.addEventListener('pointerup', stop); svg.addEventListener('pointercancel', stop); svg.addEventListener('lostpointercapture', stop);
+      svg.addEventListener('keydown', function (e) {
+        var g = e.target && e.target.closest && e.target.closest('.tm-tl-mark'); if (!g) return;
+        var k = g.id.slice(-1), d = { ArrowRight: step, ArrowUp: step, ArrowLeft: -step, ArrowDown: -step, PageUp: 60, PageDown: -60 }[e.key];
+        if (!d) return;
+        e.preventDefault(); focusMark = k;
+        moveTo(k, Math.max(w0, Math.min(w1, onLine(k === 'a' ? a : b) + d)));
+      });
     }
     paint();
     return { el: box, set: function (na, nb) { a = na; b = nb; paint(); }, showLen: function () { showLen = true; paint(); }, blocks: function (l) { list = l; paint(); }, get: function () { return { a: a, b: b }; } };
@@ -405,9 +529,16 @@
       tx.appendChild(el('small', '', open ? t('lvd.' + p.id) : t('ui.locked', { name: { key: 'lv.' + C.unlockedBy(band, p.id) } })));
       b.appendChild(tx);
       if (p.kind === 'beat') { if (SAVE.beat.best) b.appendChild(el('small', '', t('ui.best', { s: Math.round(SAVE.beat.best / 100) / 10 }))); }
-      else if (d) b.appendChild(stars(Math.round(d.best / Math.max(1, d.max) * 3), 3));
+      else {
+        var sw = el('span', 'tm-lv-score');
+        if (d) { sw.appendChild(stars(C.starRating(d.best, d.max), 3)); sw.appendChild(el('small', 'tm-lv-n', t('ui.starsOf', { n: d.best, m: d.max }))); }
+        var cur = SAVE.cur[key(band, p.id)];
+        if (cur && open) sw.appendChild(el('small', 'tm-lv-n tm-lv-cur', t('ui.goOn', { n: cur.res.length + 1, m: cur.n })));
+        if (sw.childNodes.length) b.appendChild(sw);
+      }
       list.appendChild(b);
     });
+    list.appendChild(el('p', 'tm-note tm-star-rule', '⭐ ' + t('ui.starRule')));
     var earned = Object.keys(SAVE.badges).filter(function (k) { return k.indexOf(band + '.') === 0; });
     var tkey = band === 'k2' ? 'explorer' : 'master';
     if (earned.length || SAVE.titles[tkey]) {
@@ -429,9 +560,17 @@
     var top = el('div', 'tm-top'); top.appendChild(el('h2', '', t('ui.free'))); top.appendChild(btn('tm-btn', t('ui.back'), function () { sfx('tap'); if (S.band) showMap(S.band); else showTitle(); }, 'tm-back'));
     c.appendChild(top);
     botSays(c, [{ k: 'tb.free' }], 'idle');
-    var clock = makeClock({ t: S.band === 'k2' ? 180 : C.at(15, 15), live: true, ap: S.band !== 'k2', words: true, readout: 'live' });
+    var clock = makeClock({ t: S.band === 'k2' ? 180 : C.at(15, 15), live: true, ap: S.band !== 'k2', words: true, readout: 'live', step: C.stepFor(S.band, null), idp: 'tm-free' });
     c.appendChild(clock.el);
     S.free = clock;
+    if (S.band !== 'k2') {
+      // Explore a time line: drag either marker (or use its arrow keys) and see how long it is, and the hours it crosses
+      c.appendChild(el('h3', '', t('ui.tlExplore')));
+      c.appendChild(el('p', 'tm-note', t('ui.tlExploreSub')));
+      var tl = makeTimeline({ w0: C.at(8, 0), w1: C.at(12, 0), a: C.at(9, 45), b: C.at(10, 20), drag: 'ab', step: 5, idp: 'tm-ftl' });
+      c.appendChild(tl.el);
+      S.freeLine = tl;
+    }
     speak([{ k: 'tb.free' }]);
     focusTop();
   }
@@ -443,12 +582,19 @@
    */
   function startPart(band, part, opts) {
     S.band = band;
-    var def = C.partOf(band, part);
-    var runs = SAVE.runs[key(band, part)] || 0;
+    var def = C.partOf(band, part), k = key(band, part);
+    var runs = SAVE.runs[k] || 0;
     var seed = opts.seed !== undefined ? opts.seed : runs === 0 ? 0 : 1 + Math.floor(Math.random() * 999998);
+    // free play left part way (the game's own save, after every problem): the same problems, from the next one
+    var cur = !opts.set && opts.seed === undefined && !opts.fresh ? SAVE.cur[k] : null;
+    if (cur) seed = cur.s;
     var n = opts.n || undefined;
     var g = C.gen(band, part, { seed: seed, n: n, pool: C.levels(band).filter(function (id) { return doneOf(band, id); }) });
     var R = { band: band, part: part, def: def, seed: seed, problems: g.problems, i: 0, res: [], set: opts.set || null };
+    if (cur && cur.n === g.problems.length && cur.res.length < cur.n) {
+      var upto = part === 'gm' ? Math.floor(cur.res.length / 4) * 4 : cur.res.length;
+      R.res = cur.res.slice(0, upto).map(function (x) { return { stars: x.stars, right: x.right }; }); R.i = upto; R.resumed = upto > 0;
+    } else if (cur) { delete SAVE.cur[k]; persist(); }
     R.total = R.set ? R.set.total : R.problems.length;
     S.run = R; S.reported = false;
     showIntro(R);
@@ -462,30 +608,38 @@
     var p0 = R.problems[0], tm = p0 && p0.t !== undefined ? p0.t : p0 && p0.a !== undefined ? p0.a : 0;
     A.mountIntro(sc, { t: C.mod(tm, 720), lit: C.levels(R.band).map(function (id) { return !!doneOf(R.band, id); }), still: still() });
     botSays(c, [{ k: 'tb.intro.' + R.part }], 'talk');
-    var go = btn('tm-btn tm-go', t('ui.start'), function () { sfx('tap'); showProblem(); }, 'tm-go');
-    var act = el('div', 'tm-actions'); act.appendChild(go); c.appendChild(act);
+    var act = el('div', 'tm-actions');
+    if (R.resumed) {
+      act.appendChild(btn('tm-btn tm-go', t('ui.goOn', { n: R.i + 1, m: R.problems.length }) + ' ▶', function () { sfx('tap'); showProblem(); }, 'tm-go'));
+      act.appendChild(btn('tm-btn', t('ui.startOver'), function () { sfx('tap'); delete SAVE.cur[key(R.band, R.part)]; persist(); startPart(R.band, R.part, { fresh: true, seed: R.seed }); }, 'tm-over'));
+    } else act.appendChild(btn('tm-btn tm-go', t('ui.start'), function () { sfx('tap'); showProblem(); }, 'tm-go'));
+    c.appendChild(act);
     speak([{ k: 'tb.intro.' + R.part }]);
     focusTop();
   }
   /** The problem on screen: its parts (P) and how it's going. */
   var P = null;
+  var TRIES = 2;   // two tries, then the answer is shown
   function showProblem() {
     var R = S.run, p = R.problems[R.i];
     if (!p) return endPart();
     if (p.type === 'pair') return showMatch();
-    var c = screen('play');
-    P = { p: p, tries: 0, hintsUsed: 0, last: null, settled: false, stage: 1, idle: 0 };
+    var c = screen('play', false, R.i > 0);
+    P = { p: p, tries: 0, hintsUsed: 0, last: null, lastAns: undefined, settled: false, stage: 1, idle: 0, step: C.stepFor(R.band, p) };
     var top = el('div', 'tm-top'); top.appendChild(el('h2', '', t('lv.' + R.part)));
     top.appendChild(el('span', 'tm-note', t('ui.problem', { n: R.i + 1, m: R.problems.length })));
     c.appendChild(top);
-    c.appendChild(strip(R));
+    var row = el('div', 'tm-striprow'); row.appendChild(strip(R));
+    P.try = el('span', 'tm-try'); P.try.id = 'tm-try'; row.appendChild(P.try); c.appendChild(row);
+    paintTry();
     var lines = C.askLines(p);
     // shown: the question; the time a K-2 child hears is on the screen as a picture (the clock or the chip)
     var shown = lines.map(function (x) { return { k: x.k, v: x.v, show: !(/^at\.|^tw\./.test(x.k)) && !(/^(act|sl|est|pl)\./.test(x.k)) && x.k.indexOf('st.fix') !== 0 }; });
     P.bot = botSays(c, shown, 'talk');
     var stage = el('div', 'tm-stage'); c.appendChild(stage);
     P.feed = el('p', 'tm-feed'); P.feed.setAttribute('role', 'status'); c.appendChild(P.feed);
-    var act = el('div', 'tm-actions'); c.appendChild(act);
+    // the buttons stay in sight (a sticky bar), however tall the problem is (Order Your Day's 8 slots on a laptop)
+    var act = el('div', 'tm-actions tm-sticky'); c.appendChild(act);
     P.hint = btn('tm-btn', '💡 ' + t('ui.hint'), function () { sfx('tap'); giveHint(); }, 'tm-hint');
     P.check = btn('tm-btn tm-go', '✔ ' + t('ui.check'), function () { sfx('tap'); if (P.getAns) answer(P.getAns()); }, 'tm-check');
     P.next = btn('tm-btn tm-go', t('ui.next') + ' ▶', function () { sfx('tap'); nextProblem(); }, 'tm-next');
@@ -494,10 +648,17 @@
     P.getAns = null;
     RENDER[p.type](stage, p);
     if (!P.getAns) P.check.hidden = true;
-    speak(lines);
-    clearInterval(S.idleTimer);
+    speakSoon(lines);
     S.idleTimer = setInterval(function () { if (!P || P.settled) return; P.idle++; if (P.idle >= 45) P.hint.classList.add('tm-lit'); }, 1000);
     focusTop();
+  }
+  /** "Try 1 of 2": the try the student is on, so a miss never costs a star silently. */
+  function paintTry() {
+    if (!P || !P.try) return;
+    if (P.settled) { P.try.textContent = ''; P.try.hidden = true; return; }
+    P.try.hidden = false;
+    P.try.textContent = t('ui.try', { n: Math.min(P.tries + 1, TRIES), m: TRIES });
+    P.try.classList.toggle('tm-last', P.tries + 1 >= TRIES);
   }
   function strip(R) {
     var s = el('div', 'tm-strip'); s.setAttribute('aria-hidden', 'true');
@@ -516,18 +677,18 @@
     if (kind === 'bad' && P.settled && a.time !== undefined && !a.ap) P.feed.textContent += ' ' + timeLabel(a.time, false, false);
     announce(P.feed.textContent);
   }
+  /** A hint: after a mistake it says back what the student gave, with its numbers, then the hint for that mistake. */
   function giveHint() {
     if (P.settled) return;
-    var hs = C.hints(P.p, P.last, S.band);
+    var hs = C.hintLines(P.p, P.last, S.band, P.lastAns, P.hintsUsed);
     if (!hs.length) return;
-    var h = hs[Math.min(P.hintsUsed, hs.length - 1)];
     if (P.hintsUsed < 3) P.hintsUsed++;
-    feed([h], 'hintbox');
-    speak([h]);
+    feed(hs, 'hintbox');
+    speak(hs);
     P.hint.classList.remove('tm-lit'); P.idle = 0;
   }
   /** Check an answer: an empty one is no try; a wrong one is counted, gets its own line, and lights Hint; the second
-   *  wrong one shows the answer. */
+   *  wrong one shows the answer. What is checked is what the student set, read from the clock at the moment of Check. */
   function answer(ans) {
     if (!P || P.settled) return;
     P.idle = 0;
@@ -536,12 +697,13 @@
     if (r.empty) { feed([r.why], 'bad'); speak([r.why]); return; }
     if (r.ok && P.p.type === 'fix' && P.stage === 1) { P.stage = 2; sfx('right'); feed([{ k: 'tb.yay2' }], 'good'); P.stage2(); return; }
     if (r.ok) return settle(true);
-    P.tries++; P.last = r.last;
+    P.tries++; P.last = r.last; P.lastAns = ans;
     sfx('wrong');
     shake(P.feed);
-    if (P.tries >= 2) { settle(false, r.why); return; }
+    if (P.tries >= TRIES) { settle(false, r.why); return; }
     var lines = [r.why || { k: 'fb.notYet' }];
     feed(lines, 'bad'); speak(lines);
+    paintTry();
     P.hint.classList.add('tm-lit');
     if (P.onWrong) P.onWrong(ans, r);
   }
@@ -551,9 +713,10 @@
     P.settled = true; clearInterval(S.idleTimer);
     var s = C.starsFor(right, P.tries, P.hintsUsed);
     R.res[R.i] = { stars: s, right: right };
+    paintTry();
     var lines;
     if (right) {
-      sfx('right'); lines = [{ k: 'tb.yay' + (1 + (R.i % 4)) }];
+      sfx('right'); lines = [C.praiseOf(p, R.i)];
       if (P.p.type !== 'fix') feed(lines, 'good');
       pose('cheer');
       if (P.pickedBtn) P.pickedBtn.classList.add('tm-right');
@@ -567,11 +730,21 @@
       if (P.reveal) P.reveal();
       if (P.revealMore) P.revealMore();
     }
+    if (P.clock && P.clock.lock) P.clock.lock();
     speak(lines);
     P.check.hidden = true; P.hint.hidden = true; P.next.hidden = false;
     var sp = MAIN.querySelector('.tm-strip'); if (sp) sp.replaceWith(strip(R));
-    report();
+    afterSettled(R);
     try { P.next.focus({ preventScroll: true }); } catch (e) { /* gone */ }
+  }
+  /** After each settled problem: the game's own save keeps where the run is (so it can go on later), the platform hears
+   *  done of total (BRB.setProgress), and at the last problem the part's result is saved at once (stars, badge,
+   *  unlocks, best), before any end card: leaving through Home, or closing the tab, keeps it. */
+  function afterSettled(R) {
+    var done = R.res.filter(Boolean).length;
+    if (done >= R.problems.length) saveDone(R);
+    else if (!R.set) { SAVE.cur[key(R.band, R.part)] = { s: R.seed, n: R.problems.length, res: R.res.map(function (x) { return x ? { stars: x.stars, right: x.right } : null; }).filter(Boolean) }; persist(); }
+    report();
   }
   /** After each settled problem: done of total and the score so far (BRB.setProgress). Opened from a lesson step, the
    *  step is started at the first and done, with its score, at the last, with no end screen needed. */
@@ -580,7 +753,7 @@
     if (R.set) { done += R.set.done; score += R.set.score; }
     try { if (B.setProgress) B.setProgress({ done: done, total: R.total, score: score }); } catch (e) { /* no SDK */ }
   }
-  function nextProblem() { S.run.i++; if (B.stopSpeaking) try { B.stopSpeaking(); } catch (e) { /* no speech */ } showProblem(); }
+  function nextProblem() { S.run.i++; showProblem(); }
 
   // ---------------------------------------------------------------- the problem types
   function choiceBtn(content, cls, fn) {
@@ -609,11 +782,22 @@
       var words = p.show === 'words' && S.band !== 'k2';
       choices(stage, p.choices, function (x) { return timeLabel(x, words); }, words ? 'tm-words' : '');
     },
+    // a digital clock face: pick the analog clock that shows it (or, in 3-5, the words)
+    dread: function (stage, p) {
+      stage.appendChild(digiFace(p.t));
+      var words = p.show === 'words' && S.band !== 'k2';
+      if (words) { choices(stage, p.choices, function (x) { return timeLabel(x, true); }, 'tm-words'); return; }
+      choices(stage, p.choices, function (x) { return [makeClock({ t: x, small: true, readout: 'none' }).el]; }, 'tm-clockpick');
+    },
     set: function (stage, p) {
       var words = p.show === 'words' && S.band !== 'k2';
-      var chip = el('div', 'tm-target', timeLabel(p.t, words)); stage.appendChild(chip);
+      // the target: a digital clock face, a digital time, or words; apart from it, what the student's clock says
+      var tg = el('div', 'tm-targetbox');
+      tg.appendChild(el('span', 'tm-target-l', t('ui.setTo')));
+      tg.appendChild(p.show === 'face' ? digiFace(p.t) : el('div', 'tm-target', timeLabel(p.t, words)));
+      stage.appendChild(tg);
       var start = S.band === 'k2' ? (C.mod(p.t, 720) === 0 ? 360 : 0) : (C.mod(p.t, 720) === 0 ? 300 : 0);
-      var clock = makeClock({ t: start, live: true, readout: 'after' });
+      var clock = makeClock({ t: start, live: true, readout: 'yours', step: P.step });
       stage.appendChild(clock.el);
       P.getAns = function () { return clock.touched() ? clock.ans() : null; };
       P.emptyKey = 'fb.moveFirst';
@@ -623,7 +807,7 @@
     fix: function (stage, p) {
       stage.appendChild(el('p', 'tm-story', t('st.' + p.story) + ' ' + timeLabel(p.t, false)));
       var picBox = el('div', 'tm-pic-card'); picBox.style.maxWidth = '200px'; picBox.innerHTML = A.vignette(A.STORY_PIC[p.story]); stage.appendChild(picBox);
-      var clock = makeClock({ t: p.show, off: p.off, live: true, readout: 'after' });
+      var clock = makeClock({ t: p.show, off: p.off, live: true, readout: 'yours', step: P.step });
       stage.appendChild(clock.el);
       P.getAns = function () { return clock.touched() ? clock.ans() : null; };
       P.emptyKey = 'fb.moveFirst';
@@ -676,7 +860,7 @@
       p.items.forEach(function (it) { var x = el('span', 'tm-tile'); x.appendChild(el('span', '', EMO.pl[it[0]] + ' ' + t('pl.' + it[0]))); x.appendChild(el('small', '', t('dur.m', { m: it[1] }))); tiles.appendChild(x); });
       stage.appendChild(tiles);
       var bar = el('div', 'tm-bar'), fill2 = el('i'); fill2.style.width = '100%'; bar.appendChild(fill2); stage.appendChild(bar);
-      stage.appendChild(el('p', 'tm-note', '🪁 ' + t('ui.free2') + ': ' + t('dur.m', { m: p.free })));
+      stage.appendChild(el('p', 'tm-note', '🪁 ' + t('ui.freeTime', { len: { len: p.free } })));
       choices(stage, ['yes', 'no'], function (x) { return [el('span', 'tm-emoji', x === 'yes' ? '👍' : '👎'), el('small', '', t('ui.' + x))]; });
     },
     order: function (stage, p) {
@@ -710,16 +894,19 @@
       var fa = el('figure'), fb2 = el('figure');
       fa.appendChild(el('figcaption', '', t('ui.start2'))); fb2.appendChild(el('figcaption', '', t('ui.end')));
       var askE = p.ask === 'e', askS = p.ask === 's';
-      var ca = makeClock({ t: p.a, ap: true, small: true, live: askS, readout: 'live', onChange: function (x) { tl.set(x, p.b); } });
-      var cb = makeClock({ t: askE ? p.a : p.b, ap: true, small: true, live: askE, readout: 'live', onChange: function (x) { tl.set(p.a, x); } });
+      var ca = makeClock({ t: p.a, ap: true, small: true, live: askS, readout: 'live', step: P.step, idp: 'tm-ca', onChange: function (x) { tl.set(x, p.b); } });
+      var cb = makeClock({ t: askE ? p.a : p.b, ap: true, small: true, live: askE, readout: 'live', step: P.step, idp: 'tm-cb', onChange: function (x) { tl.set(p.a, x); } });
       if (askS) ca.set(p.b);
       fa.appendChild(ca.el); fb2.appendChild(cb.el);
       two.appendChild(fa); two.appendChild(fb2); stage.appendChild(two);
-      var w = p.win, tl = makeTimeline({ w0: w[0] - (askS ? 60 : 0), w1: w[1] + (askE ? 60 : 0), a: askS ? p.b : p.a, b: askE ? p.a : p.b, drag: askE ? 'b' : askS ? 'a' : '', showLen: p.ask !== 'd', onChange: function (a, b) { if (askE) cb.set(b); if (askS) ca.set(a); } });
+      // the time line: on "when does it end / start?" the marker the student sets drags (its clock follows); on "how
+      // long?" both drag, to explore, with the length kept hidden until the answer is checked
+      var w = p.win, tl = makeTimeline({ w0: w[0] - (askS ? 60 : 0), w1: w[1] + (askE ? 60 : 0), a: askS ? p.b : p.a, b: askE ? p.a : p.b, drag: askE ? 'b' : askS ? 'a' : 'ab', step: P.step, showLen: p.ask !== 'd', idp: 'tm-tl',
+        onChange: function (a, b) { if (askE) cb.set(b, false, true); if (askS) ca.set(a, false, true); } });
       stage.appendChild(tl.el);
       if (p.ask === 'd') {
         choices(stage, p.choices, durText, 'tm-words');
-        P.revealMore = function () { tl.showLen(); };
+        P.revealMore = function () { tl.set(p.a, p.b); tl.showLen(); };
       } else {
         var live = askE ? cb : ca;
         P.getAns = function () { return live.touched() ? live.ans() : null; };
@@ -732,8 +919,8 @@
       var pc = el('div', 'tm-pic-card'); pc.style.maxWidth = '200px'; pc.innerHTML = A.vignette('bell'); stage.appendChild(pc);
       var start = p.school;
       var w0 = Math.floor((p.school - 60) / 60) * 60;
-      var tl = makeTimeline({ w0: w0, w1: Math.max(Math.ceil((p.school + 1) / 60) * 60, w0 + 120), a: start, b: p.school, drag: 'a', onChange: function (a) { clock.set(a); } });
-      var clock = makeClock({ t: start, ap: true, live: true, readout: 'live', onChange: function (x) { tl.set(x, p.school); } });
+      var tl = makeTimeline({ w0: w0, w1: Math.max(Math.ceil((p.school + 1) / 60) * 60, w0 + 120), a: start, b: p.school, drag: 'a', step: P.step, idp: 'tm-tl', onChange: function (a) { clock.set(a, false, true); } });
+      var clock = makeClock({ t: start, ap: true, live: true, readout: 'live', step: P.step, onChange: function (x) { tl.set(x, p.school); } });
       stage.appendChild(clock.el); stage.appendChild(tl.el);
       P.getAns = function () { return clock.touched() ? clock.ans() : null; };
       P.emptyKey = 'fb.moveFirst';
@@ -772,15 +959,17 @@
     var rest = R.problems.slice(R.i), round = rest.slice(0, 4);
     var top = el('div', 'tm-top'); top.appendChild(el('h2', '', t('lv.gm')));
     top.appendChild(el('span', 'tm-note', t('ui.round', { n: Math.floor(R.i / 4) + 1, m: Math.ceil(R.problems.length / 4) })));
-    c.appendChild(top); c.appendChild(strip(R));
-    P = { p: round[0], tries: 0, hintsUsed: 0, last: null, settled: false };
+    var srow = el('div', 'tm-striprow'); srow.appendChild(strip(R));
+    c.appendChild(top); c.appendChild(srow);
+    P = { p: round[0], tries: 0, hintsUsed: 0, last: null, lastAns: undefined, settled: false };
+    P.try = el('span', 'tm-try'); P.try.id = 'tm-try'; P.try.hidden = true; srow.appendChild(P.try);
     var bot = botSays(c, [{ k: 'q.pair' }], 'talk');
     void bot;
     var grid = el('div', 'tm-clocks'), cards = el('div', 'tm-choices');
     var sel = null, state = round.map(function () { return { tries: 0, hints: 0, done: false }; });
     P.feed = el('p', 'tm-feed'); P.feed.setAttribute('role', 'status');
     var clockBtns = round.map(function (p, i) {
-      var b = btn('tm-choice', null, function () { if (state[i].done) return; sfx('tap'); sel = i; P.p = p; P.tries = state[i].tries; clockBtns.forEach(function (x, j) { x.style.borderColor = j === i ? 'var(--accent-press)' : ''; x.setAttribute('aria-pressed', String(j === i)); }); });
+      var b = btn('tm-choice', null, function () { if (state[i].done) return; sfx('tap'); sel = i; P.p = p; P.tries = state[i].tries; P.last = state[i].last; P.lastAns = state[i].lastAns; paintTry(); clockBtns.forEach(function (x, j) { x.style.borderColor = j === i ? 'var(--accent-press)' : ''; x.setAttribute('aria-pressed', String(j === i)); }); });
       b.appendChild(makeClock({ t: p.t, small: true, readout: 'none' }).el);
       b.id = 'tm-mc' + i; b.dataset.t = String(p.t);
       var f = el('figure'); f.appendChild(b); grid.appendChild(f);
@@ -789,7 +978,8 @@
     var order = C.rng(R.seed * 7 + R.i + 3).shuffle(round.map(function (p, i) { return i; }));
     var cardBtns = order.map(function (i, k) {
       var p = round[i];
-      var b = btn('tm-choice' + (p.with === 'words' ? ' tm-words' : ''), timeLabel(p.t, p.with === 'words' && S.band !== 'k2'), function () {
+      var face = p.with === 'face';
+      var b = btn('tm-choice' + (p.with === 'words' ? ' tm-words' : face ? ' tm-faces' : ''), face ? null : timeLabel(p.t, p.with === 'words' && S.band !== 'k2'), function () {
         if (sel === null) { var w = { k: 'q.pair' }; feed([w], 'hintbox'); speak([w]); return; }
         if (state[i].done && i !== sel) return;
         var s0 = state[sel], target = round[sel];
@@ -797,21 +987,23 @@
         if (i === sel) {
           s0.done = true; R.res[R.i + sel] = { stars: C.starsFor(true, s0.tries, s0.hints), right: true };
           clockBtns[sel].classList.add('tm-right'); clockBtns[sel].disabled = true; b.classList.add('tm-right'); b.disabled = true;
-          sfx('right'); var y = { k: 'tb.yay' + (1 + sel % 4) }; feed([y], 'good'); speak([y]);
-          sel = null; afterPair();
+          sfx('right'); var y = C.praiseOf(target, R.i + sel); feed([y], 'good'); speak([y]);
+          sel = null; P.try.hidden = true; afterPair();
         } else {
-          s0.tries++;
+          s0.tries++; s0.last = null; s0.lastAns = p.t;
           var why = C.readWhy(target.t, p.t, S.band);
+          s0.last = why.last; P.tries = s0.tries; P.lastAns = p.t;
           sfx('wrong'); shake(b);
           if (s0.tries >= 2) {
             s0.done = true; R.res[R.i + sel] = { stars: 0, right: false };
             clockBtns[sel].classList.add('tm-right'); clockBtns[sel].disabled = true;
             cardBtns.forEach(function (x) { if (x.dataset.i === String(sel)) { x.classList.add('tm-right'); x.disabled = true; } });
             var lines = [{ k: why.k, v: why.v }, { k: 'fb.shown' }]; feed(lines, 'bad'); speak(lines);
-            sel = null; afterPair();
-          } else { var l2 = [{ k: why.k, v: why.v }]; P.last = why.last; feed(l2, 'bad'); speak(l2); hint.classList.add('tm-lit'); }
+            sel = null; P.try.hidden = true; afterPair();
+          } else { var l2 = [{ k: why.k, v: why.v }]; P.last = why.last; feed(l2, 'bad'); speak(l2); paintTry(); hint.classList.add('tm-lit'); }
         }
       });
+      if (face) b.appendChild(digiFace(p.t, true));
       b.dataset.i = String(i); b.id = 'tm-mt' + k;
       cards.appendChild(b);
       return b;
@@ -820,34 +1012,61 @@
     var act = el('div', 'tm-actions');
     var hint = btn('tm-btn', '💡 ' + t('ui.hint'), function () {
       if (sel === null) { var w = { k: 'q.pair' }; feed([w], 'hintbox'); speak([w]); return; }
-      var s0 = state[sel], hs = C.clockHints(round[sel].t, P.last, S.band), h = hs[Math.min(s0.hints, hs.length - 1)];
-      if (s0.hints < 3) s0.hints++; feed([h], 'hintbox'); speak([h]); hint.classList.remove('tm-lit');
+      var s0 = state[sel], hs = C.hintLines(round[sel], s0.last, S.band, s0.lastAns, s0.hints);
+      if (s0.hints < 3) s0.hints++; feed(hs, 'hintbox'); speak(hs); hint.classList.remove('tm-lit');
     }, 'tm-hint');
     var next = btn('tm-btn tm-go', t('ui.next') + ' ▶', function () { sfx('tap'); R.i += round.length; showProblem(); }, 'tm-next');
     next.hidden = true;
     act.appendChild(hint); act.appendChild(next); c.appendChild(act);
     function afterPair() {
       var sp = MAIN.querySelector('.tm-strip'); if (sp) sp.replaceWith(strip(R));
-      report();
+      afterSettled(R);
       if (state.every(function (x) { return x.done; })) { next.hidden = false; hint.hidden = true; try { next.focus({ preventScroll: true }); } catch (e) { /* gone */ } }
     }
-    speak([{ k: 'q.pair' }]);
+    speakSoon([{ k: 'q.pair' }]);
     focusTop();
   }
 
   // ---------------------------------------------------------------- the end of a part
-  function endPart() {
-    var R = S.run, max = R.problems.length * 3;
+  /**
+   * The part's result into the game's own save, once a run, the moment its last problem is settled: the best stars,
+   * the badge, the title, what it unlocks, and the run counted. In free play the platform hears the score then too
+   * (BRB.gameOver: the player's own best), so nothing waits for the end card. -> R.done { got, max, right, newBadge,
+   * newTitle }.
+   */
+  function saveDone(R) {
+    if (R.done) return R.done;
+    var max = R.problems.length * 3;
     var got = R.res.reduce(function (s2, x) { return s2 + (x ? x.stars : 0); }, 0), right = R.res.filter(function (x) { return x && x.right; }).length;
-    clearInterval(S.idleTimer);
     var k = key(R.band, R.part), was = SAVE.prog[k];
-    SAVE.prog[k] = { best: Math.max(was ? was.best : 0, got), max: max, right: right };
+    SAVE.prog[k] = { best: Math.max(was ? was.best : 0, got), max: max, right: Math.max(was && was.max === max ? was.right || 0 : 0, right) };
     SAVE.runs[k] = (SAVE.runs[k] || 0) + 1;
+    delete SAVE.cur[k];
     var newBadge = null, newTitle = null;
     if (R.def && R.def.badge && right * 2 >= R.problems.length && !SAVE.badges[R.band + '.' + R.def.badge]) { SAVE.badges[R.band + '.' + R.def.badge] = Date.now(); newBadge = R.def.badge; }
     var tkey = R.band === 'k2' ? 'explorer' : 'master';
     if (!SAVE.titles[tkey] && C.levels(R.band).every(function (id) { return doneOf(R.band, id); })) { SAVE.titles[tkey] = Date.now(); SAVE.open[R.band] = 1; newTitle = tkey; }
     persist();
+    R.done = { got: got, max: max, right: right, newBadge: newBadge, newTitle: newTitle };
+    if (!R.set) finished(R);
+    return R.done;
+  }
+  /** Confetti behind the end card's words, never over them (the card's own layer, under its text). */
+  function confettiBehind(card) {
+    if (still()) return;
+    var layer = el('div', 'tm-confetti'); layer.setAttribute('aria-hidden', 'true');
+    var colors = ['#66C792', '#FFD23F', '#5AA9D6', '#F28C6B', '#9B8CE0'];
+    for (var i = 0; i < 36; i++) {
+      var bit = el('i');
+      bit.style.left = (2 + (i * 37) % 96) + '%'; bit.style.background = colors[i % colors.length];
+      bit.style.animationDelay = ((i % 9) * 0.12).toFixed(2) + 's'; bit.style.animationDuration = (2.2 + (i % 5) * 0.3).toFixed(1) + 's';
+      layer.appendChild(bit);
+    }
+    card.insertBefore(layer, card.firstChild);
+    setTimeout(function () { layer.remove(); }, 4200);
+  }
+  function endPart() {
+    var R = S.run, d = saveDone(R), max = d.max, got = d.got, right = d.right, newBadge = d.newBadge, newTitle = d.newTitle;
     var inSet = R.set, last = !inSet || R.set.i >= R.set.item.p.length - 1;
     var c = screen('end');
     c.classList.add('tm-end');
@@ -856,7 +1075,7 @@
     if (newTitle) A.mountTitle(sc, { title: newTitle, still: still(), label: t('ti.' + newTitle) });
     else A.mountMastery(sc, { badge: newBadge || (R.def && R.def.badge && SAVE.badges[R.band + '.' + R.def.badge] ? R.def.badge : null), lit: C.levels(R.band).map(function (id) { return !!doneOf(R.band, id); }), still: still() });
     var st = el('div', 'tm-stars'); st.setAttribute('aria-hidden', 'true');
-    var three = Math.round(got / Math.max(1, max) * 3);
+    var three = C.starRating(got, max);
     for (var i = 0; i < 3; i++) { var x = el('span'); x.innerHTML = A.star(i < three); st.appendChild(x); }
     c.appendChild(st);
     c.appendChild(el('p', 'tm-msg', t('ui.right', { n: right, m: R.problems.length }) + ' · ' + t('ui.stars', { n: got, m: max })));
@@ -866,7 +1085,7 @@
     botSays(c, lines, 'cheer');
     if (USER.isGuest && (newBadge || newTitle)) c.appendChild(el('p', 'tm-note', '🔒 ' + t('ui.guestKeep')));
     sfx(newBadge || newTitle ? 'badge' : 'win');
-    try { if (!still() && B.fx && B.fx.confetti) B.fx.confetti(); } catch (e) { /* no confetti */ }
+    confettiBehind(c);
     var act = el('div', 'tm-actions');
     if (inSet && !last) {
       var s = R.set;
@@ -884,15 +1103,15 @@
     }
     c.appendChild(act);
     speak(lines);
-    if (!inSet) finished(R);
     focusTop();
   }
   /** The end card: BRB.gameOver once a run (a lesson step's end; the credit already came with setProgress). */
   function finished(R) {
     if (S.reported) return;
     S.reported = true;
-    var score = R.res.filter(function (x) { return x && x.right; }).length + (R.set ? R.set.score : 0);
-    try { if (B.gameOver) B.gameOver({ won: true, score: score }); } catch (e) { /* no SDK */ }
+    var right = R.res.filter(function (x) { return x && x.right; }).length, score = right + (R.set ? R.set.score : 0);
+    // free play: the score with "right of all" as its words (digits only, the same in every language)
+    try { if (B.gameOver) B.gameOver(R.set ? { won: true, score: score } : { won: true, score: score, label: right + '/' + R.problems.length }); } catch (e) { /* no SDK */ }
   }
 
   // ---------------------------------------------------------------- a teacher's set
@@ -982,7 +1201,7 @@
     if (best) c.appendChild(el('p', 'tm-msg', '⭐ ' + t('ui.newBest')));
     if (SAVE.beat.best) c.appendChild(el('p', 'tm-msg', t('ui.best', { s: (SAVE.beat.best / 1000).toFixed(1) })));
     c.appendChild(el('p', 'tm-note', t('ui.ownBest')));
-    if (all) { sfx('win'); try { if (!still() && B.fx && B.fx.confetti) B.fx.confetti(); } catch (e) { /* none */ } }
+    if (all) { sfx('win'); confettiBehind(c); }
     var act = el('div', 'tm-actions');
     act.appendChild(btn('tm-btn tm-go', t('ui.again'), function () { sfx('tap'); runBeat(!!SAVE.beat.more); }, 'tm-again'));
     act.appendChild(btn('tm-btn', t('ui.back'), function () { sfx('tap'); showMap('35'); }, 'tm-back'));
@@ -1182,6 +1401,8 @@
         problem: P && P.p ? JSON.parse(JSON.stringify(P.p)) : null, res: R ? JSON.parse(JSON.stringify(R.res)) : [], feed: P && P.feed ? P.feed.textContent : '',
         clock: P && P.clock ? P.clock.get() : S.free ? S.free.get() : null, spoken: SPOKEN.slice(), save: JSON.parse(JSON.stringify(SAVE)), voice: VOICE.ok,
         set: S.set ? { i: S.set.i, total: S.set.total, done: S.set.done } : null, beat: S.beat ? { i: S.beat.i, over: S.beat.over } : null,
+        step: P && P.step, tryText: P && P.try && !P.try.hidden ? P.try.textContent : '', yours: (document.getElementById('tm-yours') || {}).textContent || '',
+        line: S.freeLine ? S.freeLine.get() : null,
       };
     },
     tmAnswer: function (a) { answer(a); },
@@ -1193,7 +1414,7 @@
         return;
       }
       if (p.type === 'el' && p.ask === 'd') return answer(a.len);
-      if (a.time !== undefined) return answer(p.type === 'read' || p.type === 'pair' ? C.mod(a.time, 720) : { t: C.mod(a.time, 720), pm: C.isPm(a.time) });
+      if (a.time !== undefined) return answer(p.type === 'read' || p.type === 'pair' || p.type === 'dread' ? C.mod(a.time, 720) : { t: C.mod(a.time, 720), pm: C.isPm(a.time) });
       answer(a.len !== undefined ? a.len : a.word !== undefined ? a.word : a.order || a.act);
     },
     tmStart: function (band, part, seed) { startPart(band, part, { seed: seed || 0 }); showProblem(); },

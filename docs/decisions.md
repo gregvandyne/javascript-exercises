@@ -17461,3 +17461,44 @@ Progress and the student's page; a 1.6.0 page plays on the newest kit with a car
 credit part way, its stored page unchanged), `tests/unit/progress-canvas-score.test.js` (keeping and dropping the total,
 the Score item, the tag-only upgrade, the backfill), and Arithmetic Lab's Job 4 test (`arithmetic-lab-teacher-browser`:
 2/2 and 100% on the teacher's page).
+## Time Master: the owner's playthrough fixes (28 Nov 2026)
+
+The owner played Time Master (PR #720) as a teacher and as a student. What changed (tools/time-master/src, built into
+seed-games/time-master.html):
+- **Setting the clock.** A drag snaps to the step the problem teaches (`stepFor`): K-2 the hour and the half hour; 3-5
+  five minutes, and one minute only when the answer is not on a five (Minutes past and to's to-the-minute times, an
+  elapsed time ending on 3:07); the 3-5 free clock keeps one minute. The check stays exact: the snap is what forgives a
+  finger a minute or two off, there is no hidden tolerance. A clock one step from the answer gets "So close! Your clock
+  says 6:25. Turn the long hand one small step on." The two tries, then the answer shown, are kept.
+- **The hour hand never moves the minutes** (`handDrag`): only the hour changes, nothing is rounded again; the minute
+  hand carries the hour on and back past 12 and AM into PM. The hands' state lives outside the drawing, so a redraw
+  never moves them. In Fix the Clock a short hand left off its hour stays where it is (and the clock stays wrong, its
+  readout "?:45") until the short hand itself is moved.
+- **Grabbing.** The short hand is taken near the middle and along its own length, even under the long hand (12:00); the
+  long hand towards the rim. Two chips, "Move the short hand" and "Move the long hand", force a hand.
+- **"Your clock says".** Set and Fix problems show the digital time the clock is set to, live, labeled and apart from
+  the target. This reverses the build's decision 1, at the owner's request. The slider reads "Minute hand, 30 minutes.
+  The clock says 6:30." (or the hour hand's), never degrees; the arrows move the hand with the focus, H and M pick it.
+- **The time line.** Markers drag by pointer, touch and keys (sliders): the one the student sets, and both on the free
+  clock's "Explore a time line" and on "how long?" problems (there the length stays hidden until the answer). An end
+  before the start says so; the band is clipped to the track; labels that would touch are stacked.
+- **Progress.** The part's result is saved in the game's own save the moment its last problem is settled (stars,
+  badge, unlocks, best), and in free play the score goes to the platform then too (`BRB.gameOver`, label "8/8"), so
+  leaving through Home or closing the tab keeps it. Each settled problem is saved too: a run left part way offers "Go
+  on from problem 4 of 8" or "Start over" (free play; a teacher's set keeps its progress on the server).
+- **Also played** (services/also-played.js, views/also-played.js): the class Progress page and a student's page list the
+  Learn games each student played on their own while in the class: times played, last played, own best. Staff only (the
+  pages' own checks), the class's active students only, plays from their own account since they joined, counts only in
+  roster order, never ranked. Plays now record how they were opened (`plays.via`, migration 0149: '' on one's own,
+  'lesson', 'course'; public/js/play.js sends it), so assigned work stays in the gradebook and out of this list.
+- **Smaller.** Hints say back the last mistake with its numbers ("You said 20 minutes. That is much too long." then the
+  hint) for every kind of problem; "Try 1 of 2" on every problem; praise in the words of its task (reading, setting,
+  ordering, budgeting, schedule, estimate, elapsed time, fixing; 24 lines in 13 languages); the raw key `ui.free2` is
+  gone and the build now fails on a key missing in any language or a place left unfilled (build.mjs `checkWords`); a
+  new screen stops the voice and clears old feedback, and the next question waits for the last praise
+  (`BRB.afterSpeech`), never a backlog; the end card's confetti is its own layer behind its words; hub stars follow one
+  rule (3 at 90 % of a part's stars, 2 at 70 %, 1 for finishing) with "n of N stars"; the action bar is sticky, so Check
+  stays in sight on Order Your Day's 8 slots.
+- **Reading a digital clock.** Read and set levels (both bands) and Match the Time now show a drawn digital clock face:
+  set the analog clock from it, pick the analog clock that shows it, or (3-5) pick the words. The worksheet prints them.
+Tests: tests/unit/time-master.test.js, time-master-browser.test.js (real pointer and touch drags), time-master-progress.test.js.

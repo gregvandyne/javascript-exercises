@@ -7422,6 +7422,20 @@
     "csv": {
       "quiz": "{title} (Quiz-%)",
       "quizAll": "Quiz-%"
+    },
+    "alsoPlayed": {
+      "title": "Auch gespielt",
+      "intro": "Lernspiele, die jede Schülerin und jeder Schüler in dieser Klasse von sich aus gespielt hat, außerhalb der zugewiesenen Arbeit: wie oft, wann zuletzt und die eigene Bestleistung. Nur Zahlen, nie eine Rangliste.",
+      "started": "{started} von {total} Lernenden",
+      "game": "Spiel",
+      "games": "Von sich aus gespielte Spiele",
+      "times": "{n}-mal",
+      "once": "Einmal",
+      "last": "Zuletzt am {date}",
+      "best": "Eigene Bestleistung: {score}",
+      "noScore": "Gespielt, ohne Punkte",
+      "none": "Noch nichts",
+      "noneStudent": "In dieser Klasse noch keine Lernspiele von sich aus gespielt."
     }
   },
   "google": {

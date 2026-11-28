@@ -7422,6 +7422,20 @@
     "csv": {
       "quiz": "{title} (% quiz)",
       "quizAll": "% quiz"
+    },
+    "alsoPlayed": {
+      "title": "Ha giocato anche",
+      "intro": "I giochi di Impara che ogni studente ha giocato da solo mentre era in questa classe, fuori dal lavoro assegnato: quante volte, quando l’ultima volta e il suo miglior risultato. Solo conteggi, mai una classifica.",
+      "started": "{started} studenti su {total}",
+      "game": "Gioco",
+      "games": "Giochi giocati da solo",
+      "times": "{n} volte",
+      "once": "Una volta",
+      "last": "Ultima volta: {date}",
+      "best": "Miglior risultato: {score}",
+      "noScore": "Giocato, senza punteggio",
+      "none": "Ancora niente",
+      "noneStudent": "Nessun gioco di Impara giocato da solo in questa classe, per ora."
     }
   },
   "google": {
