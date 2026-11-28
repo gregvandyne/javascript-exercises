@@ -489,3 +489,32 @@ test('a clock the student moves never starts with the hands on top of each other
     for (const p of C.gen(band, 'l5', { seed }).problems) if (p.type === 'leave') assert.ok(apart(p.school, 0), `${band} seed ${seed}: leave starts at ${p.school}`);
   }
 });
+
+test('Match the Time: every card in one grid (a round of 4) is the same kind; K-2 matches digital clock faces only', () => {
+  for (const band of ['k2', '35']) for (let seed = 0; seed < 60; seed++) {
+    const ps = C.gen(band, 'gm', { seed, n: 12 }).problems;
+    for (let i = 0; i < ps.length; i += 4) {
+      const kinds = new Set(ps.slice(i, i + 4).map(p => p.with));
+      assert.equal(kinds.size, 1, `${band} seed ${seed} round ${i / 4 + 1}: ${[...kinds]}`);
+    }
+    if (band === 'k2') assert.ok(ps.every(p => p.with === 'face'), 'K-2: the LCD face, never plain text');
+    else assert.ok(ps.every(p => p.with === 'face' || p.with === 'words'));
+  }
+  assert.ok(C.gen('35', 'gm', { seed: 3, n: 8 }).problems.some(p => p.with === 'words'), '3-5 still has a words grid');
+});
+
+test('Day Parts: no owl, and every picture asked belongs to one part of a child\'s day, asked plainly', () => {
+  assert.equal(C.ACTS.owl, undefined, 'no nocturnal animal'); assert.equal(EN['act.owl'], undefined);
+  for (const l of LANGS) for (const k of ['act.owl', 'act.rooster', 'act.sunrise', 'act.lunch', 'act.story', 'q.part']) assert.equal((I18N[l] || {})[k], undefined, `${l}: ${k} is no longer used`);
+  for (const a of C.PART_ACTS) {
+    assert.ok(C.DAY_PARTS.includes(C.ACTS[a].part), a);
+    assert.match(EN[`q.when.${a}`], /^When do you .+\?$/, `${a}: "When do you ...?"`);
+  }
+  for (const a of ['brush', 'school', 'play', 'bath']) assert.equal(C.PART_ACTS.includes(a), false, `${a} fits more than one part of the day`);
+  for (const pt of C.DAY_PARTS) assert.ok(C.PART_ACTS.filter(a => C.ACTS[a].part === pt).length >= 2, `${pt} has two pictures`);
+  for (let seed = 0; seed < 40; seed++) for (const p of C.gen('k2', 'k3', { seed }).problems) {
+    const acts = p.type === 'part' ? [p.act] : p.acts;
+    for (const a of acts) assert.ok(C.PART_ACTS.includes(a), `seed ${seed}: ${a}`);
+    if (p.type === 'part') assert.deepEqual(plain(C.askLines(p)), [{ k: `q.when.${p.act}` }]);
+  }
+});

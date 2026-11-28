@@ -24,7 +24,7 @@
 
   var SAVE_KEY = 'time-master-v1';
   var EMO = {
-    act: { wake: '⏰', brush: '🪥', breakfast: '🥣', school: '🏫', play: '🧸', dinner: '🍝', bath: '🛁', bed: '🛏️', sunrise: '🌅', lunch: '🥪', park: '🛝', sunset: '🌇', story: '📖', stars: '✨', owl: '🦉', rooster: '🐓' },
+    act: { wake: '⏰', brush: '🪥', breakfast: '🥣', school: '🏫', play: '🧸', dinner: '🍝', bath: '🛁', bed: '🛏️', home: '🏠', park: '🛝', sunset: '🌇', stars: '🌟' },
     dp: { morning: '🌅', afternoon: '☀️', evening: '🌆', night: '🌙' },
     sl: { song: '🎵', teeth: '🪥', sneeze: '🤧', shoes: '👟', handwash: '🧼', schoolday: '🏫', sleep: '😴', movie: '🎬', trip: '🚗', garden: '🌻' },
     est: { teeth: '🪥', movie: '🎬', walk: '🎒', lunch: '🥪', shoes: '👟', sleep: '😴', song: '🎵' },
@@ -151,7 +151,8 @@
    * An analogue clock. o: { t (0 to 719, or 0 to 1439 with ap), live (draggable), step (what the minute hand snaps
    * to on release: C.stepFor, one minute everywhere), small, off (the hour
    * hand turned away: Fix the Clock), ap (an AM/PM chip; the time is then 0 to 1439), readout ('live': the digital time
-   * and the words; 'yours': "Your clock says 6:30", live as the hands move, apart from the target; 'after': hidden
+   * and the words; 'yours': "Your clock says 6:30", live as the hands move, apart from the target, hidden behind a
+   * "Show my time" button (it would give the answer away) until pressed or the answer is settled; 'after': hidden
    * until the answer is settled; 'none'), words, onChange(t) }. -> { el, get(), set(t), touched(), reveal(), ans() }
    * The clock's state (st) lives here, outside paint(): paint only draws it, so a redraw never moves a hand.
    *   - st.t is the time (always on the step); st.disp is where the hands are drawn while a finger turns one (exactly
@@ -201,14 +202,29 @@
     box.appendChild(svg);
     var read = el('div', 'tm-readout'), dig = el('span', 'tm-digital'), apBtn = null, words = el('p', 'tm-words-out');
     var showRead = o.readout || 'live';
-    if (showRead === 'yours') { read.classList.add('tm-yours'); read.appendChild(el('span', 'tm-yours-l', t('ui.yourClock'))); dig.id = 'tm-yours'; dig.setAttribute('aria-live', 'polite'); }
+    // 'yours': hidden (st.shown false) until "Show my time"; "Hide" hides it again; the slider then says where the
+    // hands are, never the time
+    var showBtn = null;
+    st.shown = showRead !== 'yours';
+    if (showRead === 'yours') {
+      read.classList.add('tm-yours'); read.appendChild(el('span', 'tm-yours-l', t('ui.yourClock'))); dig.id = 'tm-yours'; dig.setAttribute('aria-live', 'polite');
+      read.id = (o.idp || 'tm') + '-yoursbox'; read.hidden = true;
+      showBtn = btn('tm-btn tm-showtime', '', function () { sfx('tap'); showMine(!st.shown); }, (o.idp || 'tm') + '-showtime');
+      showBtn.setAttribute('aria-controls', read.id);
+    }
     read.appendChild(dig);
+    function showMine(on) {
+      st.shown = on; read.hidden = !on;
+      if (showBtn) { showBtn.textContent = on ? '🙈 ' + t('ui.hideTime') : '👀 ' + t('ui.showTime'); showBtn.setAttribute('aria-expanded', String(on)); }
+      paintAria();
+    }
+    if (showBtn) showMine(false);
     if (o.ap) {
       apBtn = btn('tm-ap', '', function () { sfx('tap'); st.t = C.mod(st.t + 720, 1440); st.touched = true; paint(); if (o.onChange) o.onChange(st.t); });
       apBtn.setAttribute('aria-label', t('ui.apTap')); apBtn.title = t('ui.apTap');
       read.appendChild(apBtn);
     }
-    if (showRead !== 'none') { box.appendChild(read); if (o.words) box.appendChild(words); }
+    if (showRead !== 'none') { if (showBtn) box.appendChild(showBtn); box.appendChild(read); if (o.words) box.appendChild(words); }
     if (showRead === 'after') { read.style.visibility = 'hidden'; words.style.visibility = 'hidden'; }
     /** The chosen hand: lit, a thicker stroke, and drawn over the other one (so it is the one seen where they cross). */
     function paintSel() {
@@ -220,15 +236,21 @@
       });
       svg.insertBefore(st.sel === 'hour' ? hh : mh, cap);
     }
+    /** Where the hands point, in numbers: the short hand near the hour it has passed, the long hand on (or near) a
+     *  number. What a hidden readout's slider says, so it never says the time. */
+    function handsText() {
+      var hn = Math.floor(C.mod(C.handAngles(st.t, st.off).hour, 360) / 30) || 12, m = C.minute(st.t), mn = Math.round(m / 5) % 12 || 12;
+      return t(m % 5 ? 'ui.ariaHandsNear' : 'ui.ariaHandsOn', { h: hn, n: mn });
+    }
     function paintAria() {
       if (!o.live) return;
       var m = C.minute(st.t), h = C.h12(st.t);
       if (st.sel === 'hour') {
         svg.setAttribute('aria-label', t('ui.hourHand')); svg.setAttribute('aria-valuemin', '1'); svg.setAttribute('aria-valuemax', '12'); svg.setAttribute('aria-valuenow', String(h));
-        svg.setAttribute('aria-valuetext', t('ui.ariaHour', { h: h, time: timeLabel(st.t, false, o.ap) }));
+        svg.setAttribute('aria-valuetext', st.shown ? t('ui.ariaHour', { h: h, time: timeLabel(st.t, false, o.ap) }) : handsText());
       } else {
         svg.setAttribute('aria-label', t('ui.minuteHand')); svg.setAttribute('aria-valuemin', '0'); svg.setAttribute('aria-valuemax', '59'); svg.setAttribute('aria-valuenow', String(m));
-        svg.setAttribute('aria-valuetext', t(m === 1 ? 'ui.ariaMin1' : 'ui.ariaMin', { m: m, time: timeLabel(st.t, false, o.ap) }));
+        svg.setAttribute('aria-valuetext', st.shown ? t(m === 1 ? 'ui.ariaMin1' : 'ui.ariaMin', { m: m, time: timeLabel(st.t, false, o.ap) }) : handsText());
       }
     }
     function paint() {
@@ -323,7 +345,7 @@
       glide: function (x) { var from = st.disp || C.handAngles(st.t, st.off); stopAnim(); st.disp = from; var before = st.t; st.t = C.mod(x, PER); st.off = 0; settle(350); if (o.onChange && before !== st.t) o.onChange(st.t); },
       touched: function () { return st.touched; },
       sel: function () { return st.sel; },
-      reveal: function () { read.style.visibility = ''; words.style.visibility = ''; },
+      reveal: function () { read.style.visibility = ''; words.style.visibility = ''; if (showBtn) { showMine(true); showBtn.hidden = true; } },
       ans: function () { var a = { t: C.mod(st.t, 720), pm: o.ap ? C.isPm(st.t) : false }; if (st.off) a.off = 1; return a; },
       lock: function () { st.locked = true; paint(); svg.classList.remove('tm-live'); svg.classList.remove('tm-picked'); svg.removeAttribute('tabindex'); svg.style.pointerEvents = 'none'; },
     };
@@ -342,7 +364,9 @@
    * A time line over a window [w0, w1] (minutes after midnight), hour marks labeled. o: { a, b (the start and end
    * markers; null to hide one), drag: the markers that move ('a', 'b', 'ab' or ''), step (5), blocks: [[label,
    * minutes]] laid from a, by (a deadline mark), showLen (the length in words; false hides it until showLen()),
-   * onChange(a, b), idp }. -> { el, set(a, b), showLen(), blocks(list), get() }
+   * onChange(a, b), idp, apEnds (AM or PM on both end labels and on 12:00: free play, whose window moves) }.
+   * -> { el, set(a, b), showLen(), blocks(list), get(), win(w0, w1) (a new window; markers that no longer fit are
+   * centered in it, their length kept), getWin() }
    * Every marker drags by pointer, touch and keys (each is a slider). The shaded band is clipped to the track, an end
    * before the start says so (never a length from round the clock), and labels that would touch are stacked.
    */
@@ -360,11 +384,25 @@
     // a time as the line places it: one that is earlier than the window by a day (a window past midnight) moves on
     var onLine = function (tt) { return tt < w0 && tt + 1440 <= w1 ? tt + 1440 : tt; };
     var marks = {};
+    // a label's width: measured once the line is on the page, else a generous guess (a phone's font may be wider)
+    var widths = {};
+    function textW(s2, size) {
+      var k = size + '|' + s2;
+      if (widths[k]) return widths[k];
+      if (svg.isConnected && svg.getBoundingClientRect().width) {
+        try {
+          var probe = svgEl('text', { x: 0, y: -50, 'font-size': size }); probe.textContent = s2; svg.appendChild(probe);
+          var wd = probe.getComputedTextLength(); svg.removeChild(probe);
+          if (wd > 0) return (widths[k] = wd + 2);
+        } catch (e) { /* guess */ }
+      }
+      return s2.length * size * 0.62 + 2;
+    }
     function labelRows(items) {
       // items: [{ x, text }] -> each with its row (0 the lower, nearer the line; 1 above), so no two in a row touch
       var placed = [[], []];
       items.slice().sort(function (p, q) { return p.x - q.x; }).forEach(function (it) {
-        var w = it.text.length * 8.4 + 8;
+        var w = textW(it.text, 15) + 10;
         it.x = Math.max(x0 - 18 + w / 2, Math.min(W - w / 2, it.x));
         for (var r = 0; r < placed.length; r++) {
           if (placed[r].every(function (q) { return Math.abs(q.x - it.x) >= (q.w + w) / 2; })) { it.row = r; placed[r].push({ x: it.x, w: w }); return; }
@@ -380,17 +418,26 @@
       var track = svgEl('g', { 'clip-path': 'url(#' + idp + '-clip)' });
       svg.appendChild(svgEl('line', { x1: x0, y1: LINE, x2: x1, y2: LINE, class: 'tm-tl-line', 'stroke-width': 4, 'stroke-linecap': 'round' }));
       svg.appendChild(track);
-      var every = Math.max(1, Math.ceil((w1 - w0) / 60 / 5));
+      var every = Math.max(1, Math.ceil((w1 - w0) / 60 / 5)), axis = [];
       for (var m = Math.ceil(w0 / 5) * 5; m <= w1; m += 5) {
         var big = m % 60 === 0, mid = m % 30 === 0, x = X(m);
         if (!big && !mid && w1 - w0 > 240) continue;
         svg.appendChild(svgEl('line', { x1: x, y1: big ? LINE - 14 : mid ? LINE - 8 : LINE - 4, x2: x, y2: big ? LINE + 14 : mid ? LINE + 8 : LINE + 4, class: 'tm-tl-line', 'stroke-width': big ? 3 : 1.5 }));
         if (big && ((m - w0) / 60) % every === 0) {
           // the hour's label, kept inside the picture (the first one carries AM or PM, so it is the widest)
-          var lab = C.digital(m) + (m === w0 ? ' ' + T[C.isPm(m) ? 'w.pm' : 'w.am'] : ''), half = lab.length * 3.9 + 2;
-          var tx = svgEl('text', { x: Math.max(half, Math.min(W - half, x)), y: LINE + 34, 'text-anchor': 'middle', 'font-size': 14 }); tx.textContent = lab; svg.appendChild(tx);
+          var apHere = m === w0 || (o.apEnds && (m === w1 || C.mod(m, 720) === 0));
+          axis.push({ m: m, lab: C.digital(C.mod(m, 1440)) + (apHere ? ' ' + T[C.isPm(m) ? 'w.pm' : 'w.am'] : ''), x: x, keep: m === w0 || m === w1 });
         }
       }
+      // the hour labels: inside the picture, and one that would touch the one before it is left out (never an end)
+      var shown = [];
+      axis.forEach(function (it) {
+        var half = textW(it.lab, 14) / 2 + 3; it.x = Math.max(half, Math.min(W - half, it.x)); it.half = half;
+        var prev = shown[shown.length - 1];
+        if (prev && prev.x + prev.half > it.x - it.half) { if (!it.keep) return; if (!prev.keep) shown.pop(); }
+        shown.push(it);
+      });
+      shown.forEach(function (it) { var tx = svgEl('text', { x: it.x, y: LINE + 34, 'text-anchor': 'middle', 'font-size': 14, class: 'tm-tl-hr' }); tx.textContent = it.lab; svg.appendChild(tx); });
       var A = a == null ? null : onLine(a), Bt = b == null ? null : onLine(b), n = null;
       if (list.length) {
         var at0 = A, colors = ['#66C792', '#5AA9D6', '#FFD23F', '#F28C6B', '#9B8CE0'];
@@ -425,7 +472,7 @@
           g.setAttribute('aria-valuetext', timeLabel(C.mod(pair[1], 1440), false, true));
         }
         svg.appendChild(g); marks[pair[0]] = g;
-        labels.push({ x: x, text: C.digital(pair[1]), mark: pair[0] });
+        labels.push({ x: x, text: C.digital(C.mod(pair[1], 1440)), mark: pair[0] });
       });
       labelRows(labels).forEach(function (it) {
         var lt2 = svgEl('text', { x: it.x, y: ROWS[1 - it.row], 'text-anchor': 'middle', 'font-size': 15, class: 'tm-tl-lab' + (it.mark ? ' tm-tl-lab-' + it.mark : '') });
@@ -436,7 +483,8 @@
         len.textContent = n === 0 ? t('ui.tlSame') : t('ui.tlBefore'); cross.textContent = '';
       } else if (A != null && Bt != null && showLen) {
         len.textContent = t('ui.length', { len: { len: Bt - A } });
-        cross.textContent = hm.length ? t('ui.crosses', { time: { time: hm[0] } }) : '';
+        // every hour mark it passes, named (9:45 to 11:20 crosses 10:00, 11:00), never only the first
+        cross.textContent = hm.length ? t('ui.crosses', { time: hm.map(function (h) { return C.digital(h); }).join(t('ui.listSep')) }) : '';
       } else { len.textContent = ''; cross.textContent = ''; }
       if (focusMark && marks[focusMark]) { try { marks[focusMark].focus({ preventScroll: true }); } catch (e) { /* gone */ } }
     }
@@ -447,13 +495,21 @@
       svg.addEventListener('pointerdown', function (e) {
         if (e.button !== undefined && e.button > 0) return;
         e.preventDefault();
-        var tt = tAt(e);
-        which = drags.length === 1 ? drags : Math.abs(tt - onLine(a)) <= Math.abs(tt - onLine(b)) ? 'a' : 'b';
+        var tt = tAt(e), da = Math.abs(tt - onLine(a)), db = Math.abs(tt - onLine(b));
+        // the nearer marker; markers on top of each other: the first move decides (later: the end, earlier: the start)
+        which = drags.length === 1 ? drags : da === db && onLine(a) === onLine(b) ? '?' : da <= db ? 'a' : 'b';
         focusMark = null;
         try { svg.setPointerCapture(e.pointerId); } catch (x) { /* old browser */ }
-        moveTo(which, tt);
+        if (which !== '?') moveTo(which, tt); else which0 = tt;
       });
-      svg.addEventListener('pointermove', function (e) { if (which) { e.preventDefault(); moveTo(which, tAt(e)); } });
+      var which0 = 0;
+      svg.addEventListener('pointermove', function (e) {
+        if (!which) return;
+        e.preventDefault();
+        var tt = tAt(e);
+        if (which === '?') { if (tt === which0) return; which = tt > which0 ? 'b' : 'a'; }
+        if (onLine(which === 'a' ? a : b) !== tt) moveTo(which, tt);
+      });
       var stop = function () { which = null; };
       svg.addEventListener('pointerup', stop); svg.addEventListener('pointercancel', stop); svg.addEventListener('lostpointercapture', stop);
       svg.addEventListener('keydown', function (e) {
@@ -465,7 +521,18 @@
       });
     }
     paint();
-    return { el: box, set: function (na, nb) { a = na; b = nb; paint(); }, showLen: function () { showLen = true; paint(); }, blocks: function (l) { list = l; paint(); }, get: function () { return { a: a, b: b }; } };
+    // once on the page, again: the labels' real widths are known then
+    if (window.requestAnimationFrame) requestAnimationFrame(function () { if (!which && svg.isConnected) paint(); });
+    function win(n0, n1) {
+      w0 = n0; w1 = n1;
+      var L = function (x) { x = C.mod(x, 1440); return x < w0 ? x + 1440 : x; }, na = L(a), nb = L(b);
+      if (na > w1 || nb > w1 || nb < na) {
+        var span = w1 - w0, ln = Math.min(C.mod(b - a, 1440) || 30, span - 2 * step);
+        na = w0 + Math.round((span - ln) / 2 / step) * step; nb = na + ln;
+      }
+      a = na; b = nb; paint(); if (o.onChange) o.onChange(a, b);
+    }
+    return { el: box, set: function (na, nb) { a = na; b = nb; paint(); }, showLen: function () { showLen = true; paint(); }, blocks: function (l) { list = l; paint(); }, get: function () { return { a: a, b: b }; }, win: win, getWin: function () { return [w0, w1]; } };
   }
   /** A time as it shows on a button or a chip: digital, or in words. */
   function timeLabel(x, words, ap) { return words ? C.phrase(x, T) : C.digital(x) + (ap ? ' ' + T[C.isPm(x) ? 'w.pm' : 'w.am'] : ''); }
@@ -619,8 +686,22 @@
       // Explore a time line: drag either marker (or use its arrow keys) and see how long it is, and the hours it crosses
       c.appendChild(el('h3', '', t('ui.tlExplore')));
       c.appendChild(el('p', 'tm-note', t('ui.tlExploreSub')));
-      var tl = makeTimeline({ w0: C.at(8, 0), w1: C.at(12, 0), a: C.at(9, 45), b: C.at(10, 20), drag: 'ab', step: 5, idp: 'tm-ftl' });
-      c.appendChild(tl.el);
+      var tl = makeTimeline({ w0: C.at(8, 0), w1: C.at(12, 0), a: C.at(9, 45), b: C.at(10, 20), drag: 'ab', step: 5, idp: 'tm-ftl', apEnds: true });
+      // its window: an hour earlier or later (round noon and midnight too), and 2, 4 or 6 hours wide
+      var ctl = el('div', 'tm-tl-ctl'), move = el('div', 'tm-tl-move'), spans = el('div', 'tm-tl-spans');
+      spans.setAttribute('role', 'group'); spans.setAttribute('aria-label', t('ui.tlShow'));
+      var shift = function (d) { sfx('tap'); var w = tl.getWin(), n0 = C.mod(w[0] + d, 1440); tl.win(n0, n0 + w[1] - w[0]); };
+      move.appendChild(btn('tm-btn', '◀ ' + t('ui.tlEarlier'), function () { shift(-60); }, 'tm-ftl-earlier'));
+      move.appendChild(btn('tm-btn', t('ui.tlLater') + ' ▶', function () { shift(60); }, 'tm-ftl-later'));
+      spans.appendChild(el('span', 'tm-tl-show', t('ui.tlShow')));
+      var spanBtns = [2, 4, 6].map(function (h) {
+        var sb = btn('tm-btn tm-tl-span-btn', t('ui.tlH' + h), function () { sfx('tap'); var w = tl.getWin(); tl.win(w[0], w[0] + h * 60); paintSpans(); }, 'tm-ftl-h' + h);
+        sb.dataset.h = String(h); spans.appendChild(sb); return sb;
+      });
+      var paintSpans = function () { var w = tl.getWin(); spanBtns.forEach(function (sb) { sb.setAttribute('aria-pressed', String(+sb.dataset.h * 60 === w[1] - w[0])); }); };
+      paintSpans();
+      ctl.appendChild(move); ctl.appendChild(spans);
+      c.appendChild(tl.el); c.appendChild(ctl);
       S.freeLine = tl;
     }
     speak([{ k: 'tb.free' }]);
@@ -1014,7 +1095,9 @@
   // ---------------------------------------------------------------- Match the Time: pairs, four at a time
   function showMatch() {
     var R = S.run, c = screen('match');
-    var rest = R.problems.slice(R.i), round = rest.slice(0, 4);
+    // a round: up to 4 pairs in a row, every card the same kind (a digital face, or words), so a grid never mixes them
+    var rest = R.problems.slice(R.i), round = [];
+    for (var ri = 0; ri < rest.length && round.length < 4 && rest[ri].type === 'pair' && (!round.length || rest[ri].with === round[0].with); ri++) round.push(rest[ri]);
     var top = el('div', 'tm-top'); top.appendChild(el('h2', '', t('lv.gm')));
     top.appendChild(el('span', 'tm-note', t('ui.round', { n: Math.floor(R.i / 4) + 1, m: Math.ceil(R.problems.length / 4) })));
     var srow = el('div', 'tm-striprow'); srow.appendChild(strip(R));
@@ -1459,8 +1542,8 @@
         problem: P && P.p ? JSON.parse(JSON.stringify(P.p)) : null, res: R ? JSON.parse(JSON.stringify(R.res)) : [], feed: P && P.feed ? P.feed.textContent : '',
         clock: P && P.clock ? P.clock.get() : S.free ? S.free.get() : null, spoken: SPOKEN.slice(), save: JSON.parse(JSON.stringify(SAVE)), voice: VOICE.ok,
         set: S.set ? { i: S.set.i, total: S.set.total, done: S.set.done } : null, beat: S.beat ? { i: S.beat.i, over: S.beat.over } : null,
-        step: P && P.step, tryText: P && P.try && !P.try.hidden ? P.try.textContent : '', yours: (document.getElementById('tm-yours') || {}).textContent || '',
-        line: S.freeLine ? S.freeLine.get() : null,
+        step: P && P.step, tryText: P && P.try && !P.try.hidden ? P.try.textContent : '', yours: (document.getElementById('tm-yours') || {}).textContent || '', yoursShown: !!(document.getElementById('tm-yours') && document.getElementById('tm-yours').getClientRects().length),
+        line: S.freeLine ? S.freeLine.get() : null, lineWin: S.freeLine ? S.freeLine.getWin() : null,
       };
     },
     tmAnswer: function (a) { answer(a); },

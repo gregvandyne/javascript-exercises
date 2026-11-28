@@ -258,8 +258,22 @@ test('real pointer: near-miss drags land exactly, the hour hand keeps the minute
     await g.frame.evaluate(() => window.__brbTest.tmRight()); await g.frame.click('#tm-next');
     let s = await g.state(); assert.equal(s.problem.type, 'set'); assert.equal(s.clock, 180, 'a clock to set starts at 3:00, never with both hands on the 12'); await g.frame.evaluate(() => window.__brbTest.tmClockAt(0)); s = await g.state(); assert.equal(s.clock, 0); assert.equal(s.step, 1);
     assert.equal(s.yours, '12:00', 'what the clock says, apart from the target');
+    // "Your clock says" is hidden at first (it would give the answer away), and so is the time in the slider's words:
+    // they say where the hands point; "Show my time" shows both for the rest of the problem, "Hide" hides them again
+    assert.equal(s.yoursShown, false, 'the readout is hidden by default');
+    assert.equal(await g.frame.isVisible('.tm-readout.tm-yours'), false);
+    assert.equal(await aria(), 'Short hand near 12, long hand on 12.', 'the slider says where the hands are, not the time');
+    const showBtn = g.frame.locator('.tm-showtime');
+    assert.equal(await showBtn.textContent(), '👀 Show my time'); assert.equal(await showBtn.getAttribute('aria-expanded'), 'false');
+    assert.ok((await showBtn.boundingBox()).height >= 44, 'a touch-sized button');
+    await showBtn.click();
+    s = await g.state(); assert.equal(s.yoursShown, true, 'shown once pressed');
+    assert.equal(await showBtn.textContent(), '🙈 Hide'); assert.equal(await showBtn.getAttribute('aria-expanded'), 'true');
     assert.match(await g.frame.textContent('.tm-readout.tm-yours'), /Your clock says\s*12:00/);
     assert.equal(await aria(), 'Minute hand, 0 minutes. The clock says 12:00.');
+    await showBtn.click(); s = await g.state(); assert.equal(s.yoursShown, false, 'Hide hides it again');
+    assert.equal(await aria(), 'Short hand near 12, long hand on 12.');
+    await showBtn.click();
     // 12:00, the hands on top of each other: a press along the short hand takes the short hand (to the 6)
     await g.dragClock(live, 0, 185, { r: 0.3 });
     s = await g.state(); assert.equal(s.clock, 360, 'the short hand moved to 6; the long hand stayed on 12'); assert.equal(s.yours, '6:00');
@@ -523,6 +537,55 @@ test('Fix the Clock with real input: the short hand left off its hour shows no h
     s = await g.state(); assert.equal(s.yours, '7:45'); assert.equal(s.clock, 465);
     await g.frame.click('#tm-check');
     assert.ok(await g.frame.isVisible('#tm-w0'), 'right: now "What was wrong?"');
+    assert.equal(g.errors.length, 0, g.errors.join('\n'));
+  } finally { await g.ctx.close(); }
+});
+
+test('free play time line: Earlier, Later and 2, 4 or 6 hours, round noon and midnight; the end drags by touch; every hour crossed named; no label touches another', { skip, timeout: 200_000 }, async () => {
+  const g = await open({ width: 390, height: 844 });
+  try {
+    await g.frame.evaluate(() => window.__brbTest.tmMap('35')); await g.frame.click('#tm-free');
+    let s = await g.state(); assert.deepEqual(s.lineWin, [480, 720]);
+    const labelsApart = async () => {
+      const labs = await g.frame.$$eval('.tm-tl text', xs => xs.map(x => { const r = x.getBoundingClientRect(); return { t: x.textContent, l: r.left, r: r.right, top: r.top, b: r.bottom }; }));
+      for (let i = 0; i < labs.length; i++) for (let j = i + 1; j < labs.length; j++) {
+        const p = labs[i], q = labs[j];
+        assert.ok(p.r <= q.l || q.r <= p.l || p.b <= q.top || q.b <= p.top, `"${p.t}" and "${q.t}" touch`);
+      }
+      return labs.map(x => x.t);
+    };
+    // across noon: two hours later, then 6 hours wide: 10:00 AM to 4:00 PM, AM and PM on the ends
+    await g.frame.click('#tm-ftl-later'); await g.frame.click('#tm-ftl-later'); await g.frame.click('#tm-ftl-h6');
+    s = await g.state(); assert.deepEqual(s.lineWin, [600, 960]); assert.ok(s.line.a >= 600 && s.line.b <= 960, 'the markers inside the window');
+    assert.equal(await g.frame.getAttribute('#tm-ftl-h6', 'aria-pressed'), 'true');
+    let labs = await labelsApart();
+    assert.ok(labs.includes('10:00 AM') && labs.includes('4:00 PM'), labs.join(' | '));
+    // the end handle dragged by a real touch, 5 minutes a step
+    const box = await g.frame.locator('.tm-tl svg').boundingBox(), [w0, w1] = s.lineWin;
+    const xAt = m => box.x + (26 + (m - w0) / (w1 - w0) * 368) / 420 * box.width, y = box.y + 76 / 128 * box.height;
+    const cdp = await g.ctx.newCDPSession(g.p);
+    const touch = (type, x) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y }] });
+    const startB = s.line.b;
+    await touch('touchStart', xAt(startB));
+    for (const d of [12, 30, 47, 66, 81, 96]) await touch('touchMove', xAt(startB + d));
+    await touch('touchEnd');
+    s = await g.state(); assert.equal(s.line.b, startB + 95, 'the yellow end followed the finger, on a five'); assert.equal(s.line.b % 5, 0);
+    // every hour mark it passes, named
+    const a0 = s.line.a, marks = []; for (let h = Math.floor(a0 / 60) * 60 + 60; h < s.line.b; h += 60) marks.push(d12(h % 1440));
+    assert.equal(await g.frame.textContent('.tm-tl-cross-note'), 'Crosses ' + marks.join(', '));
+    // the handles close together: their labels and the hour labels never touch
+    await g.frame.focus('#tm-ftl-b'); for (let i = 0; i < 40 && (await g.state()).line.b > a0 + 5; i++) await g.p.keyboard.press('ArrowLeft');
+    await labelsApart();
+    // across midnight: 10:00 PM to 2:00 AM, the markers carried into the new window
+    await g.frame.click('#tm-ftl-h4');
+    for (let i = 0; i < 12; i++) await g.frame.click('#tm-ftl-later');
+    s = await g.state(); assert.deepEqual(s.lineWin, [1320, 1560]);
+    assert.ok(s.line.a >= 1320 && s.line.b <= 1560 && s.line.a <= s.line.b, JSON.stringify(s.line));
+    labs = await labelsApart();
+    assert.ok(labs.includes('10:00 PM') && labs.includes('12:00 AM') && labs.includes('2:00 AM'), labs.join(' | '));
+    await g.frame.click('#tm-ftl-earlier'); s = await g.state(); assert.deepEqual(s.lineWin, [1260, 1500]);
+    if (shotDir) await g.shot('real-timeline-window-390');
+    assert.deepEqual(await g.noSideScroll().then(x => x.ok), true);
     assert.equal(g.errors.length, 0, g.errors.join('\n'));
   } finally { await g.ctx.close(); }
 });

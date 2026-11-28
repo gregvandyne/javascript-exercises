@@ -225,14 +225,17 @@
   }
 
   // ---------------------------------------------------------------- the day (K-2 pictures, 3-5 planning)
+  // part: the one part of the day a K-2 child does it in (Day Parts asks only these); null: it fits more than one (you
+  // brush your teeth in the morning and at night), so only the routine (order) uses it
   const ACTS = {
-    wake: { part: 'morning', order: 1 }, brush: { part: 'morning', order: 2 }, breakfast: { part: 'morning', order: 3 },
-    school: { part: 'morning', order: 4 }, play: { part: 'afternoon', order: 5 }, dinner: { part: 'evening', order: 6 },
-    bath: { part: 'evening', order: 7 }, bed: { part: 'night', order: 8 },
-    sunrise: { part: 'morning', order: 0 }, lunch: { part: 'afternoon', order: 0 }, park: { part: 'afternoon', order: 0 },
-    sunset: { part: 'evening', order: 0 }, story: { part: 'evening', order: 0 }, stars: { part: 'night', order: 0 },
-    owl: { part: 'night', order: 0 }, rooster: { part: 'morning', order: 0 },
+    wake: { part: 'morning', order: 1 }, brush: { part: null, order: 2 }, breakfast: { part: 'morning', order: 3 },
+    school: { part: null, order: 4 }, play: { part: null, order: 5 }, dinner: { part: 'evening', order: 6 },
+    bath: { part: null, order: 7 }, bed: { part: 'night', order: 8 },
+    home: { part: 'afternoon', order: 0 }, park: { part: 'afternoon', order: 0 },
+    sunset: { part: 'evening', order: 0 }, stars: { part: 'night', order: 0 },
   };
+  /** The pictures Day Parts asks about: each in exactly one part of the day. */
+  const PART_ACTS = Object.keys(ACTS).filter(a => ACTS[a].part);
   const ROUTINE = ['wake', 'brush', 'breakfast', 'school', 'play', 'dinner', 'bath', 'bed'];
   const DAY_PARTS = ['morning', 'afternoon', 'evening', 'night'];
   // Things that take a short or a long time (K-2), and how long things take (3-5 estimates, in minutes).
@@ -514,12 +517,12 @@
       const half = Math.ceil(n / 2);
       ps = readOrSet(fixed ? FIXED.l3five.slice(0, half).concat(FIXED.l3one.slice(0, n - half)) : someTimes('l3', n, r), r, band);
     } else if (part === 'k3') {
-      const acts = r.shuffle(Object.keys(ACTS));
+      const acts = r.shuffle(PART_ACTS);
       for (let i = 0; i < n; i++) {
         if (i % 4 === 3) {
           // order pictures of a day, one from each part of the day
           const k = i % 8 === 7 ? 4 : 3, parts = r.shuffle(DAY_PARTS).slice(0, k).sort((x, y) => DAY_PARTS.indexOf(x) - DAY_PARTS.indexOf(y));
-          const pics = parts.map(pt => r.pick(Object.keys(ACTS).filter(a => ACTS[a].part === pt)));
+          const pics = parts.map(pt => r.pick(PART_ACTS.filter(a => ACTS[a].part === pt)));
           let acts2 = r.shuffle(pics); if (acts2.join() === pics.join()) acts2 = acts2.slice(1).concat(acts2[0]);
           ps.push({ type: 'order', acts: acts2, ans: pics, by: 'part' });
         } else {
@@ -616,8 +619,9 @@
         const t = mod(band === 'k2' ? at(r.int(1, 12), r.pick([0, 30])) : at(r.int(1, 12), r.int(0, 11) * 5), 720);
         if (!seen.has(t)) { seen.add(t); times.push(t); }
       }
-      // each clock is matched to a digital time, a digital clock face, or (3-5) the time in words
-      ps = times.map((t, i) => ({ type: 'pair', t, with: band === 'k2' ? (i % 2 ? 'face' : 'digital') : ['digital', 'words', 'face'][i % 3] }));
+      // each clock is matched to a digital clock face or (3-5) the time in words: one kind for every card in a grid
+      // (a round of 4), so a grid never mixes them; 3-5 takes turns, round by round
+      ps = times.map((t, i) => ({ type: 'pair', t, with: band === 'k2' || Math.floor(i / 4) % 2 === 0 ? 'face' : 'words' }));
     } else if (part === 'gf') {
       for (let i = 0; i < n; i++) {
         let t, show, off = 0;
@@ -860,7 +864,7 @@
       case 'set': return [{ k: 'q.set' }, sayTime(p.t)];
       case 'pair': return [{ k: 'q.pair' }];
       case 'fix': return [{ k: 'q.fix' }, { k: 'st.' + p.story }, sayTime(p.t)];
-      case 'part': return [{ k: 'q.part' }, { k: 'act.' + p.act }];
+      case 'part': return [{ k: 'q.when.' + p.act }];
       case 'order': return [{ k: p.by === 'part' ? 'q.orderPart' : 'q.order' }];
       case 'next': return [{ k: p.ask === 'after' ? 'q.after' : 'q.before' }, { k: 'act.' + p.act }];
       case 'len': return [{ k: 'q.len' }, { k: 'sl.' + p.thing }];
@@ -923,7 +927,7 @@
   root.TimeCore = {
     rng, at, h12, minute, isPm, digital, elapsed, crossesHour, hourMarks, split, withAp, kindOf, phrase, sayTime, dayPartOf,
     durOf, fill, minuteNumber, handAngles, handsApart, turn, rawOf, handDrag, dragTo, stepFor, tolFor, lineStep, wantOf, handFor, nearMiss, dreadWhy, hintLines, saidLine,
-    taskOf, praiseOf, PRAISE, STAR_AT, starRating, PARTS, BANDS, partOf, assignable, levels, unlockedBy, ACTS,
+    taskOf, praiseOf, PRAISE, STAR_AT, starRating, PARTS, BANDS, partOf, assignable, levels, unlockedBy, ACTS, PART_ACTS,
     ROUTINE, DAY_PARTS, SHORT_LONG, ESTIMATES, PLAN, PRIO, STORIES, skillOk, fixWhat, readChoices, readWhy, setWhy,
     clockHints, lengthChoices, lengthWhy, timeWhy, elapsedHints, windowFor, gen, check, hints, answerOf, askLines,
     showLines, storyVars, starsFor, cleanItem, setProblems, setTotal, mod, pad,

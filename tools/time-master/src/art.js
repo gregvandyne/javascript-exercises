@@ -28,10 +28,11 @@
       var a = pt(cx, cy, r * 0.84, i * 30), b = pt(cx, cy, r * (i % 3 ? 0.74 : 0.66), i * 30);
       out += '<line x1="' + a[0] + '" y1="' + a[1] + '" x2="' + b[0] + '" y2="' + b[1] + '" stroke="' + c('ink') + '" stroke-width="' + Math.max(1.2, r / (i % 3 ? 22 : 13)) + '" stroke-linecap="round"/>';
     }
+    // the hands a little see-through, as on the game's own clocks, so the marks under them still show
     var mA = (t % 60) * 6, hA = ((t % 720) / 720) * 360;
     var hp = pt(cx, cy, r * 0.48, hA), mp = pt(cx, cy, r * 0.74, mA);
-    out += '<line class="' + (o.hcls || '') + '" x1="' + cx + '" y1="' + cy + '" x2="' + hp[0] + '" y2="' + hp[1] + '" stroke="' + c('ink') + '" stroke-width="' + Math.max(2.4, r / 7) + '" stroke-linecap="round" style="transform-origin:' + cx + 'px ' + cy + 'px"/>';
-    out += '<line class="' + (o.mcls || '') + '" x1="' + cx + '" y1="' + cy + '" x2="' + mp[0] + '" y2="' + mp[1] + '" stroke="' + BRAND.leaf + '" stroke-width="' + Math.max(1.8, r / 11) + '" stroke-linecap="round" style="transform-origin:' + cx + 'px ' + cy + 'px"/>';
+    out += '<line class="' + (o.hcls || '') + '" x1="' + cx + '" y1="' + cy + '" x2="' + hp[0] + '" y2="' + hp[1] + '" stroke="' + c('ink') + '" stroke-width="' + Math.max(2.4, r / 7) + '" stroke-linecap="round" opacity=".8" style="transform-origin:' + cx + 'px ' + cy + 'px"/>';
+    out += '<line class="' + (o.mcls || '') + '" x1="' + cx + '" y1="' + cy + '" x2="' + mp[0] + '" y2="' + mp[1] + '" stroke="' + BRAND.leaf + '" stroke-width="' + Math.max(1.8, r / 11) + '" stroke-linecap="round" opacity=".8" style="transform-origin:' + cx + 'px ' + cy + 'px"/>';
     out += '<circle cx="' + cx + '" cy="' + cy + '" r="' + Math.max(2, r / 10) + '" fill="' + BRAND.spark + '" stroke="' + c('ink') + '" stroke-width="' + Math.max(1, r / 30) + '"/>';
     return out;
   }

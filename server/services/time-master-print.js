@@ -103,7 +103,7 @@ function onPaper(p, C, T, it = {}) {
     }
     case 'set': return { pic: clockSvg(0, { hands: false, label: C.fill(T, 'pt.draw', { x: { time: p.t } }) }) + (p.show === 'face' ? digiSvg(p.t, C) : ''), text: f('pt.draw', { x: { time: p.t } }), ans };
     case 'fix': return { pic: clockSvg(p.show, { off: p.off }), text: `${f(`st.${p.story}`)} ${time(p.t, false)}. ${f('pt.fixDraw', { x: { time: p.t } })} ${circle([T['fx.minute'], T['fx.hour'], T['fx.both']])}`, ans: `${ans}; ${esc(T[`fx.${C.fixWhat(p.show, p.t, p.off)}`])}` };
-    case 'part': return { pic: '', text: `${f('q.part')} <b>${f(`act.${p.act}`)}</b> ${circle(p.choices.map(x => T[`dp.${x}`]))}`, ans };
+    case 'part': return { pic: '', text: `${f(`q.when.${p.act}`)} ${circle(p.choices.map(x => T[`dp.${x}`]))}`, ans };
     case 'next': return { pic: '', text: `${f(p.ask === 'after' ? 'q.after' : 'q.before')} <b>${f(`act.${p.act}`)}</b> ${circle(p.choices.map(x => T[`act.${x}`]))}`, ans };
     case 'len': return { pic: '', text: `${f('q.len')} <b>${f(`sl.${p.thing}`)}</b> ${circle([T['ui.short'], T['ui.long']])}`, ans };
     case 'order': return { pic: '', text: `${f('pt.number')} ${p.acts.map(x => `<span class="tmp-box"></span>${f(`act.${x}`)}`).join(' ')}`, ans };

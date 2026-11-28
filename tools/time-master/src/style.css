@@ -154,6 +154,9 @@
   .tm-clock.tm-live.tm-picked .tm-hand.tm-sel .tm-ho, .tm-clock.tm-live.tm-picked .tm-hand.tm-sel .tm-hg,
   .tm-clock.tm-live:focus-visible .tm-hand.tm-sel .tm-ho, .tm-clock.tm-live:focus-visible .tm-hand.tm-sel .tm-hg { display: inline; }
   .tm-clock.tm-live.tm-picked .tm-hand.tm-sel, .tm-clock.tm-live:focus-visible .tm-hand.tm-sel { filter: drop-shadow(0 0 5px rgba(255, 210, 63, .9)); }
+  /* the hands are a little see-through (the whole hand at once, outline and glow too), so a number under one still reads */
+  .tm-clock .tm-hand { opacity: .78; }
+  .tm-clock.tm-live.tm-picked .tm-hand.tm-sel, .tm-clock.tm-live:focus-visible .tm-hand.tm-sel { opacity: .86; }
   .tm-clock .tm-hit { stroke: transparent; fill: none; }
   .tm-clock.tm-live:focus { outline: none; }
   /* the focus ring on the face is for the keys; a press also gives the clock the focus (so the keys follow), without it */
@@ -162,13 +165,19 @@
   .tm-yours-l { font-weight: 700; color: var(--muted); }
   .tm-targetbox { display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .tm-target-l { font-weight: 700; color: var(--muted); }
-  .tm-digi { display: inline-flex; align-items: baseline; gap: 8px; padding: 10px 22px; border-radius: 16px; background: #141414; color: #7CF0A8; border: 4px solid #3A3A35; box-shadow: inset 0 0 12px rgba(124,240,168,.25); font-variant-numeric: tabular-nums; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
+  .tm-digi { white-space: nowrap; overflow-wrap: normal; word-break: keep-all; max-width: 100%; direction: ltr; display: inline-flex; align-items: baseline; gap: 8px; padding: 10px 22px; border-radius: 16px; background: #141414; color: #7CF0A8; border: 4px solid #3A3A35; box-shadow: inset 0 0 12px rgba(124,240,168,.25); font-variant-numeric: tabular-nums; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
   .tm-digi-t { font-size: 2.4em; font-weight: 800; letter-spacing: .04em; }
   .tm-digi-ap { font-size: 1em; font-weight: 800; }
   .k2 .tm-digi-t { font-size: 3em; }
   .tm-digi.tm-digi-s { padding: 4px 12px; border-width: 3px; border-radius: 12px; }
   .tm-digi.tm-digi-s .tm-digi-t { font-size: 1.3em; }
   .k2 .tm-digi.tm-digi-s .tm-digi-t { font-size: 1.5em; }
+  /* a small face on a card: sized to the card, never wider (and never wrapped: "12:00" stays one line) */
+  .tm-choice.tm-faces { overflow-wrap: normal; padding: 8px 6px; }
+  .tm-choice .tm-digi.tm-digi-s { padding: 4px 8px; }
+  .tm-choice .tm-digi.tm-digi-s .tm-digi-t { font-size: min(1.3em, 6.4vw); letter-spacing: 0; }
+  .k2 .tm-choice .tm-digi.tm-digi-s .tm-digi-t { font-size: min(1.5em, 7.6vw); }
+  .tm-btn.tm-showtime { min-height: 44px; padding: 8px 16px; font-size: .95em; }
   .tm-choice.tm-clockpick .tm-clock.tm-small { width: min(100%, 140px); }
   .tm-striprow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
   .tm-try { padding: 4px 12px; border-radius: 999px; background: var(--sky-t); font-weight: 800; font-size: .92em; white-space: nowrap; }
@@ -201,6 +210,16 @@
   .tm-tl .tm-tl-line { stroke: var(--ink); }
   .tm-tl .tm-tl-span { fill: #66C792; opacity: .55; }
   .tm-tl .tm-tl-cross { stroke: #C8432F; }
+  /* nothing inside the line takes the pointer: a press and its drag stay on the line itself, which a redraw keeps */
+  .tm-tl svg * { pointer-events: none; }
+  .tm-tl-ctl { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; max-width: 640px; }
+  .tm-tl-move, .tm-tl-spans { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; width: 100%; }
+  .tm-tl-move .tm-btn { flex: 1 1 120px; max-width: 220px; }
+  .tm-tl-ctl .tm-btn { min-height: 44px; padding: 6px 14px; }
+  .tm-tl-show { font-weight: 700; color: var(--muted); }
+  .tm-tl-spans { flex-wrap: nowrap; }
+  .tm-tl-spans .tm-btn { flex: 1 1 0; min-width: 0; max-width: 140px; padding: 6px 8px; }
+  .tm-tl-span-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent-press); color: var(--on-accent); }
   .tm-tl .tm-tl-mark { cursor: default; }
   .tm-tl .tm-tl-live { cursor: grab; }
   .tm-tl .tm-tl-mark:focus { outline: none; }
