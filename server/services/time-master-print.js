@@ -66,6 +66,10 @@ export function clockSvg(t, { hands = true, off = 0, label = '' } = {}) {
   s += '<circle cx="50" cy="50" r="2.6" fill="#000"/>';
   return `<svg class="tmp-clock" viewBox="0 0 100 100" role="img" aria-label="${esc(label)}" xmlns="http://www.w3.org/2000/svg">${s}</svg>`;
 }
+/** A digital clock face on paper: the time in a rounded box. */
+function digiSvg(t, C) {
+  return `<svg class="tmp-digi" viewBox="0 0 100 56" role="img" aria-label="${esc(C.digital(t))}" xmlns="http://www.w3.org/2000/svg"><rect x="3" y="3" width="94" height="50" rx="10" fill="#fff" stroke="#000" stroke-width="2.6"/><text x="50" y="30" text-anchor="middle" dominant-baseline="central" font-size="26" font-weight="700" font-family="Arial,sans-serif">${esc(C.digital(t))}</text></svg>`;
+}
 /** A plain time line over whole hours, for working out elapsed time on paper. */
 function lineSvg(w0, w1, C) {
   const W = 300, x0 = 12, x1 = 288, X = m => x0 + (m - w0) / (w1 - w0) * (x1 - x0);
@@ -80,7 +84,7 @@ function lineSvg(w0, w1, C) {
 
 // ---------------------------------------------------------------- the page
 /** One problem on paper: { pic, text, ans } (HTML strings, escaped). T: the game's word table in the viewer's language. */
-function onPaper(p, C, T) {
+function onPaper(p, C, T, it = {}) {
   const f = (k, v) => esc(C.fill(T, k, v));
   const time = (x, ap) => esc(C.fill(T, '{x}', { x: { time: x, ap } }));
   const len = n => esc(C.fill(T, '{x}', { x: { len: n } }));
@@ -92,7 +96,12 @@ function onPaper(p, C, T) {
       : a.order ? a.order.map(x => esc(T[`act.${x}`])).join(', ') : a.act !== undefined ? esc(T[`${p.type === 'prio' ? 'pl' : 'act'}.${a.act}`]) : '';
   switch (p.type) {
     case 'read': case 'pair': return { pic: clockSvg(p.t, { label: T['pt.write'] }), text: `${f('q.read')} ${f('pt.write')} ${blank}`, ans };
-    case 'set': return { pic: clockSvg(0, { hands: false, label: C.fill(T, 'pt.draw', { x: { time: p.t } }) }), text: f('pt.draw', { x: { time: p.t } }), ans };
+    // a digital clock face: circle the clock (or the words) that shows it
+    case 'dread': {
+      const words = p.show === 'words' && it.b !== 'k2';
+      return { pic: digiSvg(p.t, C) + (words ? '' : p.choices.map(x => clockSvg(x)).join('')), text: `${f(words ? 'q.dreadWords' : 'q.dread')} ${f('pt.circle')}${words ? ` ${circle(p.choices.map(x => C.phrase(x, T)))}` : ''}`, ans };
+    }
+    case 'set': return { pic: clockSvg(0, { hands: false, label: C.fill(T, 'pt.draw', { x: { time: p.t } }) }) + (p.show === 'face' ? digiSvg(p.t, C) : ''), text: f('pt.draw', { x: { time: p.t } }), ans };
     case 'fix': return { pic: clockSvg(p.show, { off: p.off }), text: `${f(`st.${p.story}`)} ${time(p.t, false)}. ${f('pt.fixDraw', { x: { time: p.t } })} ${circle([T['fx.minute'], T['fx.hour'], T['fx.both']])}`, ans: `${ans}; ${esc(T[`fx.${C.fixWhat(p.show, p.t, p.off)}`])}` };
     case 'part': return { pic: '', text: `${f('q.part')} <b>${f(`act.${p.act}`)}</b> ${circle(p.choices.map(x => T[`dp.${x}`]))}`, ans };
     case 'next': return { pic: '', text: `${f(p.ask === 'after' ? 'q.after' : 'q.before')} <b>${f(`act.${p.act}`)}</b> ${circle(p.choices.map(x => T[`act.${x}`]))}`, ans };
@@ -122,7 +131,7 @@ export function timePrintHtml(doc, { t, dir = 'ltr', lang = 'en', code = '', lin
   const title = `${T.title}: ${T[`ui.band.${it.b}`]}`;
   const foot = `<footer class="cwp-foot"><span>${esc(t('play.print.made'))}</span>${code ? `<span>${esc(t('play.print.code', { code }))}</span>` : ''}${link ? `<span dir="ltr" class="cwp-link">${esc(link)}</span>` : ''}</footer>`;
   let n = 0;
-  const all = parts.map(x => ({ part: x.part, items: x.problems.map(p => ({ n: ++n, ...onPaper(p, C, T) })) }));
+  const all = parts.map(x => ({ part: x.part, items: x.problems.map(p => ({ n: ++n, ...onPaper(p, C, T, it) })) }));
   const sheet = `<section class="cwp-page tmp-sheet">
 <header class="cwp-head"><h1>${esc(title)}</h1><p class="cwp-lines"><span class="cwp-line">${esc(t('play.print.name'))}<i class="cwp-blank cwp-blank-name"></i></span><span class="cwp-line">${esc(t('play.print.date'))}<i class="cwp-blank"></i></span></p></header>
 ${doc.note ? `<p class="bbp-mine" dir="auto">${esc(doc.note)}</p>` : ''}${all.map(x => `<section class="tmp-part"><h2>${esc(T[`lv.${x.part}`])}</h2><ol class="tmp-list">${x.items.map(i => `<li class="tmp-item" value="${i.n}">${i.pic ? `<div class="tmp-pics" dir="ltr">${i.pic}</div>` : ''}<p>${i.text}</p></li>`).join('')}</ol></section>`).join('')}

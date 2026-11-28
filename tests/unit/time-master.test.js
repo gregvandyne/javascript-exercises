@@ -119,13 +119,15 @@ test('clock: the hands are coupled, snapping follows the band, a press takes the
   // the minute hand carries the hour: 3:50 turned on to the 2 (10 minutes) is 4:10, back again is 3:50
   assert.equal(d(C.dragTo(at(3, 50), 'minute', 60, 1)), '4:10');
   assert.equal(d(C.dragTo(at(4, 10), 'minute', 300, 1)), '3:50');
-  // the hour hand moves the minutes: a quarter of the way from 3 to 4 is 3:15
-  assert.equal(d(C.dragTo(at(3, 0), 'hour', 97.5, 1)), '3:15');
-  // 3-5 snaps to the minute; K-2 to the hour and the half hour
+  // the hour hand never moves the minutes: dragged anywhere, only the hour changes
+  assert.equal(d(C.dragTo(at(3, 0), 'hour', 97.5, 1)), '3:00');
+  assert.equal(d(C.dragTo(at(6, 30), 'hour', 200, 5)), '6:30', '6:30 dragged near the 7 stays 6:30 (its hand is half way)');
+  assert.equal(d(C.dragTo(at(6, 30), 'hour', 228, 5)), '7:30');
+  // 3-5's free clock snaps to the minute; K-2 to the hour and the half hour
   assert.equal(d(C.dragTo(at(3, 0), 'minute', 43, 1)), '3:07');
   assert.equal(d(C.dragTo(at(3, 0), 'minute', 43, 30)), '3:00');
   assert.equal(d(C.dragTo(at(3, 0), 'minute', 170, 30)), '3:30');
-  assert.equal(d(C.dragTo(at(3, 0), 'hour', 100, 30)), '3:30');
+  assert.equal(d(C.dragTo(at(3, 0), 'hour', 100, 30)), '3:00', 'K-2: the hour hand keeps the minutes too');
   for (let deg = 0; deg < 360; deg += 7) assert.equal(C.dragTo(at(5, 30), 'minute', deg, 30) % 30, 0);
   // the hands' angles: the hour hand moves through its hour
   assert.deepEqual(plain(C.handAngles(at(7, 45))), { minute: 270, hour: 232.5 });

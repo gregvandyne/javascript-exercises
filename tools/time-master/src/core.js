@@ -121,30 +121,53 @@
   /** The angle of each hand (degrees clockwise from 12) for a time on the face; hourOff turns the hour hand away from
    *  where it belongs (Fix the Clock's "the hour hand is still on the 7"). */
   const handAngles = (t, hourOff) => ({ minute: minute(t) * 6, hour: mod((mod(t, 720) / 720) * 360 + (hourOff || 0), 360) });
+  /** A hand's angle turned on to deg by the shortest way (degrees, not wrapped: a turn past 12 keeps counting, so the
+   *  minute hand carries the hour on and back, and the hour hand carries AM into PM). */
+  const turn = (raw, deg) => { let d = mod(deg - raw, 360); if (d > 180) d -= 360; return raw + d; };
+  /** Where a hand stands for a time, unwrapped: the minute hand 6 degrees a minute, the hour hand half a degree. */
+  const rawOf = (t, hand) => (hand === 'minute' ? t * 6 : t * 0.5);
   /**
-   * A drag of one hand to an angle, from the time before: the new time on the 12-hour face (0 to 719). The hands are
-   * coupled: the minute hand carries the hour with it (on past 12 moves the hour on, back past 12 moves it back), and
-   * the hour hand sets the time directly, so the minute hand follows it. step: what the time snaps to (1 minute in
-   * 3-5, 30 minutes in K-2: the hour and the half hour).
+   * One step of a drag: the hand is at raw (rawOf when the drag began, then what this returned) and the pointer is at
+   * deg. -> { raw, t }: the new time, 0 to period - 1 (720 for a face, 1440 with AM and PM).
+   *   - The minute hand: the time snaps to step minutes (stepFor: the step the problem teaches), and the hour hand
+   *     follows it (it is drawn from the time, so it moves on through its hour as the minutes pass).
+   *   - The hour hand: only the hour changes. The minutes stay exactly as they were; nothing is rounded again.
    */
-  function dragTo(before, hand, deg, step) {
-    const s = step || 1, t0 = mod(before, 720);
-    if (hand === 'minute') {
-      const want = mod(Math.round(mod(deg, 360) / 6), 60);
-      let d = want - minute(t0);
-      if (d > 30) d -= 60;
-      if (d < -30) d += 60;
-      return mod(Math.round((t0 + d) / s) * s, 720);
-    }
-    return mod(Math.round(((mod(deg, 360) / 360) * 720) / s) * s, 720);
+  function handDrag(t, hand, raw, deg, step, period) {
+    const P = period || 720, s = step || 1, r = turn(raw, deg);
+    if (hand === 'minute') return { raw: r, t: mod(Math.round(r / 6 / s) * s, P) };
+    const m = minute(t);
+    return { raw: r, t: mod(Math.round((r - m * 0.5) / 30) * 60 + m, P) };
+  }
+  /** A whole drag from the time before to an angle, on a 12-hour face (the tests' and the keyboard's shortcut). */
+  const dragTo = (before, hand, deg, step) => handDrag(mod(before, 720), hand, rawOf(mod(before, 720), hand), deg, step, 720).t;
+  /**
+   * The step a clock snaps to for a problem, so a near drag lands exactly where the problem needs it and the check
+   * can stay exact: K-2 the hour and the half hour (30); 3-5 five minutes, and one minute only when the answer is not
+   * on a five (Minutes past and to's to-the-minute times, an elapsed time that ends on 3:07). The free clock (no
+   * problem) keeps one minute in 3-5.
+   */
+  function stepFor(band, p) {
+    if (band === 'k2') return 30;
+    if (!p) return 1;
+    const want = p.type === 'el' ? (p.ask === 'e' ? p.b : p.ask === 's' ? p.a : null) : p.t;
+    if (want === undefined || want === null) return 5;
+    return minute(want) % 5 === 0 ? 5 : 1;
   }
   const angleGap = (a, b) => { const y = Math.abs(mod(a - b, 360)); return Math.min(y, 360 - y); };
-  /** Which hand a press takes, at this angle and this distance from the middle (0 the middle, 1 the rim): the nearer
-   *  hand by angle, the minute hand on a tie or beyond the hour hand's tip, so a press anywhere on the face drags. */
+  /**
+   * Which hand a press takes, at this angle and this distance from the middle (0 the middle, 1 the rim). Each hand has
+   * its own place: the short hand reaches 0.51 of the way out, the long one 0.81.
+   *   - near the middle: the short hand (the long one is easy to take further out);
+   *   - within the short hand's length and near it: the short hand, even when the long hand lies on top of it (12:00);
+   *   - out past the short hand's tip, towards the rim: the long hand;
+   *   - anywhere else: the nearer hand by angle, the long hand on a tie, so a press anywhere on the face drags.
+   */
   function handFor(t, deg, r, hourOff) {
     const a = handAngles(t, hourOff), dm = angleGap(deg, a.minute), dh = angleGap(deg, a.hour);
-    if (r !== undefined && r > 0.62) return 'minute';   // beyond the hour hand's tip: only the long hand reaches here
-    if (r !== undefined && r <= 0.45 && dh <= 20) return 'hour';   // close in, on the short hand (even over the long one)
+    if (r !== undefined && r < 0.2) return 'hour';
+    if (r !== undefined && r > 0.6) return 'minute';
+    if (r !== undefined && dh <= 30) return 'hour';
     return dh + 8 < dm ? 'hour' : 'minute';
   }
 
@@ -213,7 +236,7 @@
   /** Does this problem need its part's skill? (The generator's own check, and the tests'.) */
   function skillOk(part, p) {
     const m = p.t === undefined ? null : minute(p.t);
-    const rs = p.type === 'read' || p.type === 'set';
+    const rs = p.type === 'read' || p.type === 'set' || p.type === 'dread';
     switch (part) {
       case 'k1': return rs && m === 0;
       case 'k2': return rs && m === 30;
@@ -239,7 +262,7 @@
         if (p.type === 'prio') return p.choices.includes(p.ans);
         return false;
       }
-      case 'gm': return p.type === 'pair' && (p.with === 'digital' || p.with === 'words');
+      case 'gm': return p.type === 'pair' && (p.with === 'digital' || p.with === 'words' || p.with === 'face');
       case 'gf': return p.type === 'fix' && fixWhat(p.show, p.t, p.off) !== null;
       case 'gb': return p.type === 'read';
       default: return false;
@@ -419,12 +442,20 @@
   ];
   const FIX_STORIES = ['fixSnack', 'fixRead', 'fixPark', 'fixBus', 'fixLunch', 'fixBath'];
 
-  /** Read or set problems, taking turns, for a list of times. */
+  /**
+   * Read and set problems for a list of times, in a round of four that goes both ways between the two clocks:
+   *   read   an analog clock; pick its time (digital, or in words in 3-5's second half);
+   *   set    the analog clock from a time (a digital chip, or words in 3-5);
+   *   dread  a digital clock face; pick the analog clock that shows it (or, in 3-5's second half, the words);
+   *   set    the analog clock from a digital clock face (show: 'face').
+   */
   function readOrSet(list, r, band) {
-    const step = band === 'k2' ? 30 : 5;
+    const step = band === 'k2' ? 30 : 5, k2 = band === 'k2';
     return list.map((t, i) => {
-      const p = { type: i % 2 === 0 ? 'read' : 'set', t: mod(t, 720), show: band === 'k2' || i % 4 < 2 ? 'digital' : 'words' };
-      if (p.type === 'read') p.choices = readChoices(p.t, r, step);
+      const j = i % 4, late = !k2 && i % 8 >= 4;
+      const p = { type: j === 0 ? 'read' : j === 2 ? 'dread' : 'set', t: mod(t, 720) };
+      p.show = j === 3 ? 'face' : j === 2 ? (late ? 'words' : 'clocks') : !k2 && (late ? j === 0 : j === 1) ? 'words' : 'digital';
+      if (p.type !== 'set') p.choices = readChoices(p.t, r, step);
       return p;
     });
   }
@@ -569,7 +600,8 @@
         const t = mod(band === 'k2' ? at(r.int(1, 12), r.pick([0, 30])) : at(r.int(1, 12), r.int(0, 11) * 5), 720);
         if (!seen.has(t)) { seen.add(t); times.push(t); }
       }
-      ps = times.map((t, i) => ({ type: 'pair', t, with: band === 'k2' || i % 2 === 0 ? 'digital' : 'words' }));
+      // each clock is matched to a digital time, a digital clock face, or (3-5) the time in words
+      ps = times.map((t, i) => ({ type: 'pair', t, with: band === 'k2' ? (i % 2 ? 'face' : 'digital') : ['digital', 'words', 'face'][i % 3] }));
     } else if (part === 'gf') {
       for (let i = 0; i < n; i++) {
         let t, show, off = 0;
@@ -620,15 +652,20 @@
   function check(p, ans, band) {
     if (ans === null || ans === undefined || (Array.isArray(ans) && !ans.length)) return { ok: false, empty: true, why: { k: 'fb.nothing', v: {} } };
     switch (p.type) {
-      case 'read': case 'pair': {
+      case 'read': case 'pair': case 'dread': {
         const ok = mod(ans, 720) === mod(p.t, 720);
-        return ok ? { ok } : { ok, ...pickWhy(readWhy(p.t, ans, band)) };
+        if (ok) return { ok };
+        return { ok, ...pickWhy(p.type === 'dread' ? dreadWhy(p, ans, band) : readWhy(p.t, ans, band)) };
       }
+      // A clock the student set: compared exactly with the answer (the drag snapped to the problem's step, which is
+      // what makes it forgiving; there is no hidden tolerance). A clock one step away gets its own kind line.
       case 'set': case 'fix': case 'leave': {
         const want = p.type === 'leave' ? p.t : mod(p.t, 720);
         const got = p.ap ? withAp(ans.t, ans.pm) : mod(ans.t, 720);
         const ok = p.ap ? got === mod(want, DAY) : got === mod(want, 720);
         if (ok) return { ok };
+        const close = nearMiss(p, want, got, band);
+        if (close) return { ok, ...close };
         if (p.type === 'leave') return { ok, ...leaveWhy(p, got) };
         return { ok, ...pickWhy(setWhy(want, got, band, p.ap)) };
       }
@@ -636,7 +673,8 @@
         if (p.ask === 'd') { const ok = ans === elapsed(p.a, p.b); return ok ? { ok } : { ok, ...pickWhy(lengthWhy(p.a, p.b, ans)) }; }
         const got = withAp(ans.t, ans.pm), want = p.ask === 'e' ? p.b : p.a;
         const ok = got === want;
-        return ok ? { ok } : { ok, ...pickWhy(timeWhy(p, got)) };
+        if (ok) return { ok };
+        return { ok, ...(nearMiss(p, want, got, band) || pickWhy(timeWhy(p, got))) };
       }
       case 'est': {
         const ok = ans === p.ans;
@@ -664,6 +702,24 @@
     }
   }
   const pickWhy = w => (w ? { why: { k: w.k, v: w.v }, last: w.last } : { why: null, last: null });
+  /** A clock set one snap step from the answer (3-5: 6:25 or 6:35 for 6:30; 3:06 for 3:07), with the AM/PM right:
+   *  "So close!", what the clock says, and which way the long hand goes. null for any other mistake. */
+  function nearMiss(p, want, got, band) {
+    if (band === 'k2') return null;
+    const s = stepFor(band, p), P = p.ap ? DAY : 720;
+    let d = mod(mod(want, P) - mod(got, P), P);
+    if (d > P / 2) d -= P;
+    if (!d || Math.abs(d) > s) return null;
+    return { why: { k: d > 0 ? 'fb.closeOn' : 'fb.closeBack', v: { got: { time: got, ap: !!p.ap } } }, last: 'close' };
+  }
+  /** Why a picked analog clock (or words) is not the digital face's time: what the pick shows, then the hand to look at. */
+  function dreadWhy(p, pick, band) {
+    const t = p.t;
+    if (band === 'k2') return readWhy(t, pick, band);
+    if (p.show === 'words') return { k: 'fb.dWords', v: { y: { time: pick }, x: { time: t } }, last: minute(pick) === minute(t) ? 'hour' : 'minute' };
+    if (minute(pick) === minute(t)) return { k: minute(t) ? 'fb.dHour' : 'fb.dHour0', v: { y: { time: pick }, h: h12(t), n: h12(t + 60) }, last: 'hour' };
+    return { k: 'fb.dMin', v: { y: { time: pick }, g: minute(pick), m: minute(t) }, last: 'minute' };
+  }
   function leaveWhy(p, got) {
     if (mod(got, 720) === mod(p.t, 720)) return { why: { k: isPm(p.t) ? 'fb.wantPm' : 'fb.wantAm', v: {} }, last: 'ap' };
     if (got === p.school - p.walk && p.ask === 'ready') return { why: { k: 'fb.leaveReady', v: { r: p.ready } }, last: 'ready' };
@@ -675,6 +731,12 @@
   function hints(p, last, band) {
     switch (p.type) {
       case 'read': case 'set': case 'pair': return clockHints(p.t, last, band);
+      case 'dread': {
+        if (band === 'k2') return clockHints(p.t, last, band);
+        const m = minute(p.t), x = { time: p.t }, hv = { x, h: h12(p.t), g: h12(p.t + 60), n: minuteNumber(m), m };
+        const look = p.show === 'words' ? { k: 'h.dWords', v: { x, h: h12(p.t), m } } : { k: m === 0 ? 'h.dLook0' : m % 5 === 0 ? 'h.dLook5' : 'h.dLook1', v: hv };
+        return [look].concat(clockHints(p.t, last, band).slice(0, 2));
+      }
       case 'fix': return [{ k: 'h.fixLook', v: { m: minute(p.t), n: minuteNumber(minute(p.t)) || 12 } }].concat(clockHints(p.t, last, band).slice(0, 2));
       case 'el': return elapsedHints(p, last);
       case 'leave': {
@@ -692,9 +754,60 @@
       default: return [];
     }
   }
+  /**
+   * A hint as Time Bot gives it: [lines]. After a mistake the first line says back what the student gave, with its own
+   * numbers ("You said 20 minutes. That is much too long."; "Your clock says 6:25."), then the hint itself (the i-th
+   * of hints(), whose first already follows the kind of mistake). ans: the last answer checked (undefined: none yet).
+   */
+  function hintLines(p, last, band, ans, i) {
+    const hs = hints(p, last, band);
+    if (!hs.length) return [];
+    const h = hs[Math.min(i || 0, hs.length - 1)], said = saidLine(p, ans);
+    return said ? [said, h] : [h];
+  }
+  /** What the student gave, said back: { k, v } or null (nothing given, or a type with no numbers to say). */
+  function saidLine(p, ans) {
+    if (ans === null || ans === undefined || ans === 'part') return null;
+    switch (p.type) {
+      case 'read': case 'pair': case 'dread': return { k: 'h.saidPick', v: { x: { time: ans } } };
+      case 'set': case 'fix': return { k: 'h.saidClock', v: { x: { time: p.ap ? withAp(ans.t, ans.pm) : ans.t, ap: !!p.ap } } };
+      case 'leave': return { k: 'h.saidClock', v: { x: { time: withAp(ans.t, ans.pm), ap: true } } };
+      case 'el': return p.ask === 'd' ? { k: 'h.saidPick', v: { x: { len: ans } } } : { k: 'h.saidClock', v: { x: { time: withAp(ans.t, ans.pm), ap: true } } };
+      case 'est': return { k: ans < p.ans ? 'h.saidShort' : 'h.saidLong', v: { x: { len: ans } } };
+      case 'bud': return { k: ans === 'yes' ? 'h.saidBudYes' : 'h.saidBudNo', v: { a: p.items[0][1], b: p.items[1][1] } };
+      case 'sched': return { k: ans === 'yes' ? 'h.saidSchedYes' : 'h.saidSchedNo', v: { by: { time: p.by, ap: true } } };
+      case 'order': { const j = ans.findIndex((a, k) => a !== p.ans[k]); return j < 0 ? null : { k: 'h.saidOrder', v: { n: j + 1 } }; }
+      default: return null;
+    }
+  }
+  /** What kind of task a problem is, for its praise: reading, setting, ordering, budgeting, schedule, estimate, elapsed
+   *  time, fixing. */
+  function taskOf(p) {
+    switch (p.type) {
+      case 'read': case 'pair': case 'dread': return 'read';
+      case 'set': return 'set';
+      case 'fix': return 'fix';
+      case 'order': case 'next': case 'part': return 'order';
+      case 'bud': return 'bud';
+      case 'sched': case 'prio': case 'leave': return 'sched';
+      case 'est': case 'len': return 'est';
+      case 'el': return 'el';
+      default: return 'read';
+    }
+  }
+  /** Time Bot's praise for a right answer, in the words of its task (three of each, taking turns): { k }. */
+  const praiseOf = (p, i) => ({ k: `tb.pr.${taskOf(p)}${1 + (mod(i || 0, 3))}` });
+  const PRAISE = ['read', 'set', 'fix', 'order', 'bud', 'sched', 'est', 'el'];
+  /**
+   * A part's stars on the map and the end card, from one rule: the share of the stars it could earn. 3 stars at 90 %
+   * or more, 2 at 70 %, 1 for finishing it at all; 0 only when it was never finished. -> 0 to 3.
+   */
+  const STAR_AT = [0.9, 0.7];
+  const starRating = (got, max) => (!max ? 0 : got / max >= STAR_AT[0] ? 3 : got / max >= STAR_AT[1] ? 2 : 1);
+
   /** The answer a problem wants, as the end card, the editor and the answer key show it. */
   function answerOf(p) {
-    if (p.type === 'read' || p.type === 'set' || p.type === 'pair' || p.type === 'fix') return { time: p.t, ap: false };
+    if (p.type === 'read' || p.type === 'set' || p.type === 'pair' || p.type === 'fix' || p.type === 'dread') return { time: p.t, ap: false };
     if (p.type === 'leave') return { time: p.t, ap: true };
     if (p.type === 'el') return p.ask === 'd' ? { len: elapsed(p.a, p.b) } : { time: p.ask === 'e' ? p.b : p.a, ap: true };
     if (p.type === 'est') return { len: p.ans };
@@ -707,6 +820,7 @@
   function askLines(p) {
     switch (p.type) {
       case 'read': return [{ k: 'q.read' }];
+      case 'dread': return [{ k: p.show === 'words' ? 'q.dreadWords' : 'q.dread' }];
       case 'set': return [{ k: 'q.set' }, sayTime(p.t)];
       case 'pair': return [{ k: 'q.pair' }];
       case 'fix': return [{ k: 'q.fix' }, { k: 'st.' + p.story }, sayTime(p.t)];
@@ -772,7 +886,8 @@
 
   root.TimeCore = {
     rng, at, h12, minute, isPm, digital, elapsed, crossesHour, hourMarks, split, withAp, kindOf, phrase, sayTime, dayPartOf,
-    durOf, fill, minuteNumber, handAngles, dragTo, handFor, PARTS, BANDS, partOf, assignable, levels, unlockedBy, ACTS,
+    durOf, fill, minuteNumber, handAngles, turn, rawOf, handDrag, dragTo, stepFor, handFor, nearMiss, dreadWhy, hintLines, saidLine,
+    taskOf, praiseOf, PRAISE, STAR_AT, starRating, PARTS, BANDS, partOf, assignable, levels, unlockedBy, ACTS,
     ROUTINE, DAY_PARTS, SHORT_LONG, ESTIMATES, PLAN, PRIO, STORIES, skillOk, fixWhat, readChoices, readWhy, setWhy,
     clockHints, lengthChoices, lengthWhy, timeWhy, elapsedHints, windowFor, gen, check, hints, answerOf, askLines,
     showLines, storyVars, starsFor, cleanItem, setProblems, setTotal, mod, pad,

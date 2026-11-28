@@ -64,9 +64,11 @@ test('clock on a phone: the first touch registers, the hands are coupled, K-2 sn
     // back past 12 takes the hour back
     await touchDrag(g, '.tm-clock.tm-live', [[30, 0.85], [350, 0.85], [330, 0.85]]);
     s = await g.state(); assert.equal(s.clock, 55, 'back past 12: 12:55, the hour went back');
-    // 3-5 snaps to the minute: a small turn moves one or two minutes
-    await touchDrag(g, '.tm-clock.tm-live', [[330, 0.85], [342, 0.85]]);
-    s = await g.state(); assert.equal(s.clock, 57);
+    // O'clock and half past snaps to five minutes: a turn that ends between two fives lands exactly on the nearer one
+    await touchDrag(g, '.tm-clock.tm-live', [[330, 0.85], [344, 0.85]]);
+    s = await g.state(); assert.equal(s.clock, 55, '12:57 and a bit lands on 12:55');
+    await touchDrag(g, '.tm-clock.tm-live', [[330, 0.85], [350, 0.85]]);
+    s = await g.state(); assert.equal(s.clock, 60, '12:58 lands on 1:00, the hour carried on');
     assert.equal(g.errors.length, 0, g.errors.join('\n'));
   } finally { await g.ctx.close(); }
 });
@@ -85,7 +87,7 @@ test('a teacher\'s set: progress after every problem, done at the last one with 
     assert.equal(s.tries, 1, 'the wrong answer is counted');
     assert.equal(s.feed, 'The long hand is on the 3. That is 15 minutes past, so it is quarter past 2, not quarter to.');
     await g.frame.click('#tm-hint');
-    s = await g.state(); assert.equal(s.feed, 'The long hand is on the 3. Count by fives from 12: 15 minutes past, quarter past.');
+    s = await g.state(); assert.equal(s.feed, 'You picked 2:45. The long hand is on the 3. Count by fives from 12: 15 minutes past, quarter past.', 'the hint says back the mistake');
     await g.shot('wrong-and-hint-desktop');
     await g.frame.evaluate(() => window.__brbTest.tmRight());
     s = await g.state(); assert.equal(s.res[0].stars, 1, 'one slip and one hint: 1 star');
@@ -190,6 +192,8 @@ test('K-2 with the AI voice on: Time Bot says the question and the time, every l
     await g.frame.evaluate(() => window.__brbTest.tmStart('k2', 'k2', 0));
     await g.frame.evaluate(() => window.__brbTest.tmRight());
     await settledNext(g);
+    // the next question waits for the last praise to finish (BRB.afterSpeech), then is said
+    await g.until(() => window.__brbTest.tmState().spoken.some(x => x.k === 'q.set'));
     await g.frame.click('#tm-check');   // nothing moved: said, not a try
     let s = await g.state(); assert.equal(s.tries, 0);
     await touchDrag(g, '.tm-clock.tm-live', [[0, 0.8], [5, 0.8]]);
