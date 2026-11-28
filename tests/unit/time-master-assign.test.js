@@ -97,3 +97,19 @@ test('time master: Plan Ahead is assigned, labeled and printed like any level, i
   const key = html.slice(html.indexOf('cwp-key'));
   for (const a of ['3:35 PM', '10:30 AM', 'Yes', '9:05 AM', '10:25 AM', '4:45 PM', 'No', '7:20 AM', '7:25 AM']) assert.ok(key.includes(`>${a}</li>`), a);
 });
+
+test('time master: Plan Your Day prints as stories with every duration given, its answer key worked out', async () => {
+  reset();
+  const g = game();
+  const DAY = { b: '35', p: ['l5'], n: 0, s: 0 };
+  const p = await call(`/api/games/${g.id}/print`, { method: 'POST', body: { doc: { ...DAY, key: true, set: '' } }, user: teacher });
+  assert.equal(p.status, 200, p.text);
+  const html = p.json.html;
+  assert.equal((html.match(/class="tmp-item"/g) || []).length, 10);
+  assert.match(html, /Your favorite show starts at 4:45 PM\. Your chores take 15 minutes\. It is 4:10 PM now, and you start right away\. How many minutes will you have left over\?/);
+  assert.match(html, /You have 45 free minutes\. Homework takes 25 minutes\. Playing a game takes 20 minutes\. Can you fit both into your free time\?/);
+  assert.match(html, /Dinner is at 5:50 PM\. Homework takes 20 minutes\. Reading takes 15 minutes\. Which start time gets everything done in time\?/);
+  assert.doesNotMatch(html, /About how long|Which do you do first/);
+  const key = html.slice(html.indexOf('cwp-key'));
+  for (const a of ['Yes', '20 minutes', '5:15 PM', '8:15 AM', 'No', '25 minutes', '3:35 PM', '7:35 AM']) assert.ok(key.includes(`>${a}</li>`), a);
+});

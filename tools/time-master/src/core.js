@@ -241,18 +241,48 @@
   const PART_ACTS = Object.keys(ACTS).filter(a => ACTS[a].part);
   const ROUTINE = ['wake', 'brush', 'breakfast', 'school', 'play', 'dinner', 'bath', 'bed'];
   const DAY_PARTS = ['morning', 'afternoon', 'evening', 'night'];
-  // Things that take a short or a long time (K-2), and how long things take (3-5 estimates, in minutes).
+  // Things that take a short or a long time (K-2's Short or long).
   const SHORT_LONG = { song: 'short', teeth: 'short', sneeze: 'short', shoes: 'short', handwash: 'short', schoolday: 'long', sleep: 'long', movie: 'long', trip: 'long', garden: 'long' };
-  const ESTIMATES = [
-    { thing: 'teeth', ans: 2, wrong: [120, 20] }, { thing: 'movie', ans: 120, wrong: [2, 12] },
-    { thing: 'walk', ans: 15, wrong: [150, 1] }, { thing: 'lunch', ans: 30, wrong: [3, 300] },
-    { thing: 'shoes', ans: 1, wrong: [60, 30] }, { thing: 'sleep', ans: 600, wrong: [10, 60] },
-    { thing: 'song', ans: 3, wrong: [30, 180] },
+
+  // ---------------------------------------------------------------- Plan Your Day (3-5): getting things done on time
+  // Every problem is a story with its own numbers and one exact answer: no guessing how long something takes. The
+  // things to do, and how long each can take in a story (minutes, in fives). Words: pl.<task> (a tile's label) and
+  // tk.<task> (a sentence: "Homework takes 20 minutes.").
+  const TASKS = { homework: [15, 30], reading: [10, 25], chores: [10, 20], game: [10, 25], snack: [10, 15] };
+  // What you need to be done by: its story picture (art.js) and the hours it can be at (all in the afternoon). Words:
+  // ev.<event> (the event and its time: "Dinner is at 5:50 PM.").
+  const EVENTS = { dinner: { pic: 'oven', h: [17, 18] }, show: { pic: 'movie', h: [15, 18] }, friend: { pic: 'house', h: [14, 18] } };
+  // The five kinds of story: sched (does it all fit before a time?), spare (how many minutes are left over?), bud (do
+  // both fit in your free minutes?), when (which start time gets it all done in time?), leave (when must you leave, or
+  // start getting ready, for school?). The first seven count within the hour; from the eighth on, the ones on a clock
+  // cross one hour (never more: every plan is an hour or less).
+  const DAY_TYPES = ['sched', 'spare', 'bud', 'when', 'leave'];
+  const DAY_ORDER = ['sched', 'spare', 'bud', 'when', 'leave', 'bud', 'sched', 'spare', 'when', 'leave', 'sched', 'spare'];
+  const DAY_CROSS = 7;
+  // Seed 0's ten (hand-written; the answers are checked by hand in tests/unit/time-master.test.js).
+  const DAY_FIXED = [
+    { type: 'sched', start: R0(15, 0), items: [['homework', 20], ['snack', 15], ['reading', 15]], by: R0(16, 0) },
+    { type: 'spare', event: 'show', ev: R0(16, 45), a: R0(16, 10), items: [['chores', 15]] },
+    { type: 'bud', free: 45, items: [['homework', 25], ['game', 20]] },
+    { type: 'when', event: 'dinner', ev: R0(17, 50), items: [['homework', 20], ['reading', 15]] },
+    { type: 'leave', school: R0(8, 30), walk: 15, ready: 10, ask: 'leave' },
+    { type: 'bud', free: 30, items: [['reading', 20], ['chores', 15]] },
+    { type: 'sched', start: R0(16, 10), items: [['game', 20], ['chores', 15]], by: R0(16, 40) },
+    { type: 'spare', event: 'friend', ev: R0(16, 15), a: R0(15, 40), items: [['snack', 10]] },
+    { type: 'when', event: 'show', ev: R0(16, 10), items: [['homework', 25], ['chores', 10]] },
+    { type: 'leave', school: R0(8, 10), walk: 15, ready: 20, ask: 'ready' },
   ];
-  // Plan Your Day's activities and how long each takes there (minutes).
-  const PLAN = { breakfast: 20, school: 360, practice: 60, homework: 30, free: 60, snack: 15, reading: 25, game: 20, chores: 15 };
-  // Which comes first, and why (it has a deadline, it can't wait, it is needed soon).
-  const PRIO = [['homework', 'tv', 'deadline'], ['packBag', 'game', 'bus'], ['feedPet', 'drawing', 'hungry'], ['practice', 'cartoon', 'coach']];
+  const minutesOf = xs => xs.reduce((s, x) => s + x[1], 0);
+  /** The part of a Plan Your Day story that is counted on a clock: [from, to] (null for the free minutes, bud). */
+  function daySpan(p) {
+    if (p.type === 'sched') return [p.start, Math.max(p.start + minutesOf(p.items), p.by)];
+    if (p.type === 'leave') return [p.t, p.school];
+    if (p.type === 'when') return [p.t, p.ev];
+    if (p.type === 'spare') return [p.a, p.ev];
+    return null;
+  }
+  /** Clock times read as plain numbers (3:40 to 4:15 as 415 - 340 = 75): the mistake of not crossing the hour. */
+  const asNumbers = (a, b) => (Math.floor(b / 60) * 100 + minute(b)) - (Math.floor(a / 60) * 100 + minute(a));
 
   // ---------------------------------------------------------------- Plan Ahead (3-5): getting there on time
   // Where you are going: its story picture (art.js), the hours it can start in (7 AM to 7 PM in all), and the ways to
@@ -332,12 +362,19 @@
         return n >= 5 && n <= 180 && ['d', 'e', 's'].includes(p.ask) && (part !== 'gr' || !!p.story);
       }
       case 'l5': {
-        if (p.type === 'sched') return p.items.length >= 3 && p.ans === (p.start + p.items.reduce((s, x) => s + x[1], 0) <= p.by ? 'yes' : 'no');
-        if (p.type === 'est') return p.choices.includes(p.ans) && p.choices.length === 3;
-        if (p.type === 'bud') return p.ans === (p.items[0][1] + p.items[1][1] <= p.free ? 'yes' : 'no');
-        if (p.type === 'leave') return p.t === p.school - p.walk - (p.ask === 'ready' ? p.ready : 0);
-        if (p.type === 'prio') return p.choices.includes(p.ans);
-        return false;
+        // a story with its own numbers and one exact answer; every time from 7 AM to 7 PM, every plan an hour or less
+        const inDay = ts => ts.every(x => x >= at(7, 0) && x <= at(19, 0));
+        const tasksOk = xs => xs.every(x => TASKS[x[0]] && x[1] >= TASKS[x[0]][0] && x[1] <= TASKS[x[0]][1] && x[1] % 5 === 0) && new Set(xs.map(x => x[0])).size === xs.length;
+        const n = p.items ? minutesOf(p.items) : 0, sp = daySpan(p);
+        if (!DAY_TYPES.includes(p.type) || (p.type !== 'leave' && !tasksOk(p.items)) || (sp && (!inDay(sp) || sp[1] - sp[0] > 60))) return false;
+        const picks = (want, ok) => p.choices.length === 4 && new Set(p.choices).size === 4 && p.choices.includes(want) && p.choices.every(ok);
+        if (p.type === 'sched') return p.items.length >= 2 && p.items.length <= 3 && p.start + n !== p.by && p.ans === (p.start + n <= p.by ? 'yes' : 'no');
+        if (p.type === 'bud') return p.items.length === 2 && p.free >= 20 && p.free % 5 === 0 && p.ans === (n <= p.free ? 'yes' : 'no');
+        if (p.type === 'leave') return p.t === p.school - p.walk - (p.ask === 'ready' ? p.ready : 0) && handsApart(p.school);
+        if (!EVENTS[p.event]) return false;
+        // which start time: the latest that gets it all done, and every other choice too late (so only one works)
+        if (p.type === 'when') return p.items.length === 2 && p.t === p.ev - n && picks(p.t, c => c >= p.t && c <= at(19, 0));
+        return p.items.length >= 1 && p.items.length <= 2 && p.ans === p.ev - p.a - n && p.ans >= 5 && picks(p.ans, c => c > 0);
       }
       case 'l6': {
         if (p.type !== 'plan' || !PLAN_ASKS.includes(p.ask) || !PLACES[p.place] || p.steps.length < 2 || p.steps.length > 4 || !p.legs.length || p.legs.length > 2) return false;
@@ -645,44 +682,7 @@
       }
       ps = list.map(x => elProblem(x, r));
     } else if (part === 'l5') {
-      const order = ['sched', 'est', 'bud', 'leave', 'prio', 'est', 'sched', 'bud', 'leave', 'est', 'prio', 'bud'];
-      const ests = fixed ? ESTIMATES.slice() : r.shuffle(ESTIMATES);
-      let e = 0, bi = 0, si = 0, li = 0, pi = 0;
-      for (let i = 0; i < n; i++) {
-        const type = order[i];
-        if (type === 'sched') {
-          let start, items, by;
-          if (fixed && si === 0) { start = at(7, 40); items = [['breakfast', 20], ['school', 360], ['practice', 60], ['homework', 30], ['free', 60]]; by = at(18, 0); }
-          else if (fixed && si === 1) { start = at(15, 30); items = [['homework', 40], ['practice', 60], ['free', 60]]; by = at(18, 0); }
-          else {
-            start = at(15, r.pick([0, 15, 30]));
-            items = r.shuffle([['homework', r.pick([20, 30, 40])], ['practice', r.pick([45, 60])], ['free', r.pick([30, 60])], ['snack', 15], ['reading', 25]]).slice(0, 3);
-            by = at(r.pick([17, 18]), r.pick([0, 30]));
-          }
-          si++;
-          const total = items.reduce((s2, x) => s2 + x[1], 0);
-          ps.push({ type: 'sched', start, items, by, ap: true, ans: start + total <= by ? 'yes' : 'no' });
-        } else if (type === 'est') {
-          const x = ests[e++ % ests.length];
-          ps.push({ type: 'est', thing: x.thing, ans: x.ans, choices: r.shuffle([x.ans, ...x.wrong]) });
-        } else if (type === 'bud') {
-          const pairs = [[['homework', 30], ['game', 20]], [['homework', 30], ['practice', 45]], [['reading', 25], ['game', 30]], [['chores', 15], ['homework', 40]], [['practice', 60], ['game', 20]]];
-          const items = fixed && bi === 0 ? pairs[0] : fixed && bi === 1 ? pairs[1] : r.pick(pairs);
-          const free = fixed && bi < 2 ? 60 : r.pick([45, 60, 90]);
-          bi++;
-          ps.push({ type: 'bud', free, items: items.map(x => x.slice()), ans: items[0][1] + items[1][1] <= free ? 'yes' : 'no' });
-        } else if (type === 'leave') {
-          const school = fixed && li < 2 ? at(8, 30) : at(8, r.pick([0, 15, 30, 10]));
-          const walk = fixed && li < 2 ? 20 : r.pick([10, 15, 20, 25]), ready = fixed && li < 2 ? 10 : r.pick([10, 15, 20]);
-          const ask = li % 2 === 0 ? 'leave' : 'ready';
-          li++;
-          ps.push({ type: 'leave', school, walk, ready, ask, t: school - walk - (ask === 'ready' ? ready : 0), ap: true });
-        } else {
-          const pr = PRIO[fixed && pi === 0 ? 0 : r.int(0, PRIO.length - 1)];
-          pi++;
-          ps.push({ type: 'prio', choices: r.next() < 0.5 ? [pr[1], pr[0]] : [pr[0], pr[1]], ans: pr[0], why: pr[2] });
-        }
-      }
+      ps = dayProblems(n, r, fixed);
     } else if (part === 'l6') {
       ps = planProblems(n, r, fixed);
     } else if (part === 'gm') {
@@ -731,6 +731,78 @@
     const kept = [], dropped = [];
     for (const p of ps) { p.part = part; (skillOk(part, p) ? kept : dropped).push(p); }
     return { problems: kept, dropped };
+  }
+  /**
+   * Plan Your Day's round: the five kinds of story in turn (DAY_ORDER). The first seven count within the hour; from the
+   * eighth on, the ones on a clock cross one hour. Seed 0: DAY_FIXED.
+   */
+  function dayProblems(n, r, fixed) {
+    const out = [], ids = Object.keys(TASKS), evs = Object.keys(EVENTS);
+    const five = (lo, hi) => 5 * r.int(Math.ceil(lo / 5), Math.floor(hi / 5));
+    const tasks = k => r.shuffle(ids).slice(0, k).map(id => [id, five(TASKS[id][0], TASKS[id][1])]);
+    const evAt = e => at(r.int(EVENTS[e].h[0], EVENTS[e].h[1]), five(0, 55));
+    let guard = 0;
+    while (out.length < n && guard++ < 5000) {
+      const i = out.length, type = DAY_ORDER[i % DAY_ORDER.length], cross = i >= DAY_CROSS;
+      const fix = fixed && i < DAY_FIXED.length;
+      let x;
+      if (fix) x = JSON.parse(JSON.stringify(DAY_FIXED[i]));
+      else if (type === 'sched') {
+        const items = tasks(r.int(2, 3)), start = at(r.int(15, 17), five(0, 55));
+        x = { type, start, items, by: start + minutesOf(items) + r.pick([-15, -10, -5, 5, 10, 15]) };
+      } else if (type === 'bud') {
+        const items = tasks(2);
+        x = { type, free: minutesOf(items) + r.pick([-10, -5, 0, 5, 10]), items };
+      } else if (type === 'leave') {
+        // the first of a round asks when to leave, the next when to start getting ready, and so on
+        const ask = out.filter(q => q.type === 'leave').length % 2 ? 'ready' : 'leave';
+        x = { type, school: at(8, r.pick([0, 10, 15, 20, 30])), walk: five(5, 20), ready: five(10, 20), ask };
+      } else if (type === 'when') {
+        const event = r.pick(evs), items = tasks(2);
+        if (items[0][1] === items[1][1]) continue;
+        x = { type, event, ev: evAt(event), items };
+      } else {
+        const event = r.pick(evs), items = tasks(i >= 5 ? r.int(1, 2) : 1), ev = evAt(event);
+        x = { type, event, ev, a: ev - five(20, 55), items };
+      }
+      const p = dayProblem(x, r), sp = daySpan(p);
+      if (!skillOk('l5', { ...p })) { if (fix) throw new Error('DAY_FIXED ' + i); continue; }
+      if (!fix && sp && crossesHour(sp[0], sp[1]) !== cross) continue;
+      out.push(p);
+    }
+    return out;
+  }
+  /** A Plan Your Day problem from its story: the answer (ans: yes or no, or the minutes left; t: a time) and the choices. */
+  function dayProblem(x, r) {
+    const p = x, n = p.items ? minutesOf(p.items) : 0;
+    if (p.type === 'sched') { p.ap = true; p.ans = p.start + n <= p.by ? 'yes' : 'no'; }
+    else if (p.type === 'bud') p.ans = n <= p.free ? 'yes' : 'no';
+    else if (p.type === 'leave') { p.t = p.school - p.walk - (p.ask === 'ready' ? p.ready : 0); p.ap = true; }
+    else if (p.type === 'when') { p.pic = EVENTS[p.event].pic; p.ap = true; p.t = p.ev - n; p.choices = whenChoices(p, r); }
+    else { p.pic = EVENTS[p.event].pic; p.ap = true; p.ans = p.ev - p.a - n; p.choices = spareChoices(p, r); }
+    return p;
+  }
+  /** The four start times for "which start time gets it all done?": the latest that works, and the times the common
+   *  mistakes give, every one too late (the hour not crossed back, one task left out, counted on instead of back). */
+  function whenChoices(p, r) {
+    const n = minutesOf(p.items), out = [p.t];
+    const add = v => { if (v > p.t && v <= at(19, 0) && !out.includes(v) && out.length < 4) out.push(v); };
+    if (crossesHour(p.t, p.ev)) add(p.t + 60);
+    p.items.slice().sort((a, b) => b[1] - a[1]).forEach(y => add(p.ev - y[1]));
+    add(p.ev + n);
+    [5, 10, 15, 20].forEach(d2 => add(p.t + d2));
+    return r.shuffle(out);
+  }
+  /** The four lengths for "how many minutes are left over?": the answer, and the mistakes (the task not taken away, the
+   *  task added, the clock read as plain numbers across the hour), then near ones. */
+  function spareChoices(p, r) {
+    const n = minutesOf(p.items), g = p.ev - p.a, out = [p.ans];
+    const add = v => { if (v > 0 && v < 120 && !out.includes(v) && out.length < 4) out.push(v); };
+    add(g);
+    if (crossesHour(p.a, p.ev)) add(asNumbers(p.a, p.ev) - n);
+    add(g + n);
+    [5, -5, 10, -10, 15].forEach(d2 => add(p.ans + d2));
+    return r.shuffle(out);
   }
   /**
    * Plan Ahead's round: the four questions mixed (start getting ready, leave home, on time, get there). The first four
@@ -797,8 +869,8 @@
   // ---------------------------------------------------------------- checking an answer
   /**
    * Check a student's answer: -> { ok, why: { k, v } | null, last }. ans by type: read and pair a time (the face's, 0 to
-   * 719); set, fix, leave and el (find the end or start) { t, pm } from the clock; el (how long) and est a length;
-   * part, len, sched, bud a word; order a list; next and prio an activity. null is nothing entered.
+   * 719); set, fix, leave and el (find the end or start) { t, pm } from the clock; when a time of day (0 to 1439); el
+   * (how long) and spare a length; part, len, sched, bud a word; order a list; next an activity. null is nothing entered.
    */
   function check(p, ans, band) {
     if (ans === null || ans === undefined || (Array.isArray(ans) && !ans.length)) return { ok: false, empty: true, why: { k: 'fb.nothing', v: {} } };
@@ -833,10 +905,6 @@
         if (near) return near;
         return { ok, ...(nearMiss(p, want, got, band) || pickWhy(timeWhy(p, got))) };
       }
-      case 'est': {
-        const ok = ans === p.ans;
-        return ok ? { ok } : { ok, why: { k: ans < p.ans ? 'fb.estShort' : 'fb.estLong', v: { x: { len: ans } } }, last: 'est' };
-      }
       case 'part': return ans === p.ans ? { ok: true } : { ok: false, why: { k: 'fb.k.part', v: {} }, last: 'part' };
       case 'len': return ans === p.ans ? { ok: true } : { ok: false, why: { k: p.ans === 'short' ? 'fb.k.short2' : 'fb.k.long2', v: {} }, last: 'len' };
       case 'next': return ans === p.ans ? { ok: true } : { ok: false, why: { k: p.ask === 'after' ? 'fb.k.after' : 'fb.k.before', v: {} }, last: 'next' };
@@ -854,7 +922,8 @@
         const total = p.items[0][1] + p.items[1][1];
         return ans === p.ans ? { ok: true } : { ok: false, why: { k: p.ans === 'yes' ? 'fb.budFits' : 'fb.budOver', v: { a: p.items[0][1], b: p.items[1][1], n: total, f: p.free } }, last: 'sum' };
       }
-      case 'prio': return ans === p.ans ? { ok: true } : { ok: false, why: { k: 'fb.prio.' + p.why, v: {} }, last: 'prio' };
+      case 'when': return ans === p.t ? { ok: true } : { ok: false, ...whenWhy(p, ans) };
+      case 'spare': return ans === p.ans ? { ok: true } : { ok: false, ...spareWhy(p, ans) };
       case 'plan': {
         if (p.ask === 'ontime') {
           const x = planOf(p);
@@ -906,6 +975,24 @@
     if (got === p.school) return { why: { k: 'fb.leaveSchool', v: { w: p.walk } }, last: 'walk' };
     const back = elapsed(got, p.school);
     return { why: { k: 'fb.leaveOff', v: { got: { time: got, ap: true }, x: back, n: p.walk + (p.ask === 'ready' ? p.ready : 0) } }, last: 'walk' };
+  }
+  /** Why a picked start time does not get it all done in time (every wrong choice is too late): the hour not crossed
+   *  back, a task left out, counted on instead of back, or when it would all end. */
+  function whenWhy(p, pick) {
+    const n = minutesOf(p.items), ap = t2 => ({ time: t2, ap: true });
+    if (pick === p.t + 60 && crossesHour(p.t, p.ev)) { const h = Math.floor(p.ev / 60) * 60; return { why: { k: 'fb.whenCross', v: { h: ap(h), by: ap(p.ev), x: p.ev - h } }, last: 'cross' }; }
+    const y = p.items.find(z => pick === p.ev - z[1]);
+    if (y) return { why: { k: 'fb.whenForgot', v: { got: ap(pick), m: n - y[1], n: { len: n }, by: ap(p.ev) } }, last: 'sum' };
+    if (pick === p.ev + n) return { why: { k: 'fb.whenOn', v: { by: ap(p.ev), n: { len: n } } }, last: 'sum' };
+    return { why: { k: 'fb.whenLate', v: { got: ap(pick), end: ap(pick + n), by: ap(p.ev) } }, last: 'sum' };
+  }
+  /** Why a picked length is not the minutes left over: added instead of taken away, the clock read as plain numbers
+   *  across the hour, or (the task not taken away, and any other) the minutes until then less the minutes busy. */
+  function spareWhy(p, pick) {
+    const n = minutesOf(p.items), g = p.ev - p.a, ap = t2 => ({ time: t2, ap: true });
+    if (pick === g + n) return { why: { k: 'fb.spareAdd', v: { m: n, a: ap(p.a), b: ap(p.ev), g } }, last: 'sum' };
+    if (crossesHour(p.a, p.ev) && pick === asNumbers(p.a, p.ev) - n) { const h = hourAfter(p.a); return { why: { k: 'fb.spareCross', v: { a: ap(p.a), h: ap(h), b: ap(p.ev), x: h - p.a, y: p.ev - h } }, last: 'cross' }; }
+    return { why: { k: 'fb.spareTake', v: { a: ap(p.a), b: ap(p.ev), g, m: n } }, last: 'sum' };
   }
   /** A step or a leg of the trip, as a line names it ("to pack your bag", "the bus ride"). */
   const stepKey = id => ({ key: 'w.sp.' + id }), legKey = id => ({ key: 'w.leg.' + id });
@@ -977,10 +1064,19 @@
         const n = p.walk + (p.ask === 'ready' ? p.ready : 0);
         return [{ k: p.ask === 'ready' ? 'h.leaveBoth' : 'h.leaveWalk', v: { w: p.walk, r: p.ready, n } }, { k: 'h.leaveBack', v: { s: { time: p.school, ap: true }, n } }, { k: 'h.ap', v: {} }];
       }
-      case 'est': return [{ k: 'h.est.' + p.thing, v: {} }, { k: 'h.estUnits', v: {} }];
       case 'sched': { const total = p.items.reduce((s, x) => s + x[1], 0); return [{ k: 'h.schedAdd', v: { n: { len: total } } }, { k: 'h.schedEnd', v: { s: { time: p.start, ap: true }, n: { len: total } } }]; }
       case 'bud': return [{ k: 'h.budAdd', v: { a: p.items[0][1], b: p.items[1][1] } }, { k: 'h.budCompare', v: { f: p.free } }];
-      case 'prio': return [{ k: 'h.prio', v: {} }];
+      case 'when': {
+        const n = minutesOf(p.items), ap = t2 => ({ time: t2, ap: true }), h = Math.floor(p.ev / 60) * 60;
+        const third = crossesHour(p.t, p.ev) ? { k: 'h.planHop', v: { n: { len: n }, t: ap(p.ev), h: ap(h), x: p.ev - h } } : { k: 'h.whenCheck', v: { n: { len: n }, by: ap(p.ev) } };
+        return [{ k: 'h.schedAdd', v: { n: { len: n } } }, { k: 'h.whenBack', v: { by: ap(p.ev), n: { len: n } } }, third];
+      }
+      case 'spare': {
+        const ap = t2 => ({ time: t2, ap: true }), gap = { k: 'h.spareGap', v: { a: ap(p.a), b: ap(p.ev) } }, take = { k: 'h.spareTake', v: { m: minutesOf(p.items) } };
+        if (!crossesHour(p.a, p.ev)) return [gap, take];
+        const h = hourAfter(p.a), hop = { k: 'h.spareHop', v: { a: ap(p.a), h: ap(h), x: h - p.a } };
+        return last === 'cross' ? [hop, gap, take] : [gap, hop, take];
+      }
       case 'plan': return planHints(p, last);
       case 'part': return [{ k: 'h.k.part', v: {} }];
       case 'len': return [{ k: 'h.k.len', v: {} }];
@@ -1008,7 +1104,8 @@
       case 'set': case 'fix': return ans.off ? null : { k: 'h.saidClock', v: { x: { time: p.ap ? withAp(ans.t, ans.pm) : ans.t, ap: !!p.ap } } };
       case 'leave': return { k: 'h.saidClock', v: { x: { time: withAp(ans.t, ans.pm), ap: true } } };
       case 'el': return p.ask === 'd' ? { k: 'h.saidPick', v: { x: { len: ans } } } : { k: 'h.saidClock', v: { x: { time: withAp(ans.t, ans.pm), ap: true } } };
-      case 'est': return { k: ans < p.ans ? 'h.saidShort' : 'h.saidLong', v: { x: { len: ans } } };
+      case 'when': return { k: 'h.saidPick', v: { x: { time: ans, ap: true } } };
+      case 'spare': return { k: 'h.saidPick', v: { x: { len: ans } } };
       case 'bud': return { k: ans === 'yes' ? 'h.saidBudYes' : 'h.saidBudNo', v: { a: p.items[0][1], b: p.items[1][1] } };
       case 'sched': return { k: ans === 'yes' ? 'h.saidSchedYes' : 'h.saidSchedNo', v: { by: { time: p.by, ap: true } } };
       case 'order': { const j = ans.findIndex((a, k) => a !== p.ans[k]); return j < 0 ? null : { k: 'h.saidOrder', v: { n: j + 1 } }; }
@@ -1019,8 +1116,8 @@
       default: return null;
     }
   }
-  /** What kind of task a problem is, for its praise: reading, setting, ordering, budgeting, schedule, estimate, elapsed
-   *  time, fixing. */
+  /** What kind of task a problem is, for its praise: reading, setting, ordering, budgeting, schedule, short or long
+   *  (K-2's estimate), elapsed time, fixing, planning ahead. */
   function taskOf(p) {
     switch (p.type) {
       case 'read': case 'pair': case 'dread': return 'read';
@@ -1028,8 +1125,8 @@
       case 'fix': return 'fix';
       case 'order': case 'next': case 'part': return 'order';
       case 'bud': return 'bud';
-      case 'sched': case 'prio': case 'leave': return 'sched';
-      case 'est': case 'len': return 'est';
+      case 'sched': case 'when': case 'spare': case 'leave': return 'sched';
+      case 'len': return 'est';
       case 'el': return 'el';
       case 'plan': return 'plan';
       default: return 'read';
@@ -1048,13 +1145,13 @@
   /** The answer a problem wants, as the end card, the editor and the answer key show it. */
   function answerOf(p) {
     if (p.type === 'read' || p.type === 'set' || p.type === 'pair' || p.type === 'fix' || p.type === 'dread') return { time: p.t, ap: false };
-    if (p.type === 'leave') return { time: p.t, ap: true };
+    if (p.type === 'leave' || p.type === 'when') return { time: p.t, ap: true };
     if (p.type === 'plan') return p.ask === 'ontime' ? { word: p.ans } : { time: p.t, ap: true };
     if (p.type === 'el') return p.ask === 'd' ? { len: elapsed(p.a, p.b) } : { time: p.ask === 'e' ? p.b : p.a, ap: true };
-    if (p.type === 'est') return { len: p.ans };
+    if (p.type === 'spare') return { len: p.ans };
     if (p.type === 'part' || p.type === 'len' || p.type === 'sched' || p.type === 'bud') return { word: p.ans };
     if (p.type === 'order') return { order: p.ans };
-    if (p.type === 'next' || p.type === 'prio') return { act: p.ans };
+    if (p.type === 'next') return { act: p.ans };
     return {};
   }
   /** What Time Bot says to ask a problem: [{ k, v }], each a line of the word table (the K-2 band hears all of it). */
@@ -1070,15 +1167,17 @@
       case 'next': return [{ k: p.ask === 'after' ? 'q.after' : 'q.before' }, { k: 'act.' + p.act }];
       case 'len': return [{ k: 'q.len' }, { k: 'sl.' + p.thing }];
       case 'el': return p.story ? [{ k: 'st.' + p.story, v: storyVars(p) }] : [{ k: 'q.el' + p.ask.toUpperCase(), v: { a: { time: p.a, ap: true }, b: { time: p.b, ap: true }, n: { len: elapsed(p.a, p.b) } } }];
-      case 'est': return [{ k: 'q.est' }, { k: 'est.' + p.thing }];
-      case 'bud': return [{ k: 'q.bud', v: { f: p.free, a: p.items[0][1], b: p.items[1][1] } }, { k: 'pl.' + p.items[0][0] }, { k: 'pl.' + p.items[1][0] }];
+      case 'bud': return [{ k: 'q.bud', v: { f: p.free } }].concat(taskLines(p), { k: 'q.budBoth' });
       case 'leave': return [{ k: p.ask === 'ready' ? 'q.ready' : 'q.leave', v: { s: { time: p.school, ap: true }, w: p.walk, r: p.ready } }];
-      case 'prio': return [{ k: 'q.prio' }];
+      case 'when': return [{ k: 'ev.' + p.event, v: { t: { time: p.ev, ap: true } } }].concat(taskLines(p), { k: 'q.when' });
+      case 'spare': return [{ k: 'ev.' + p.event, v: { t: { time: p.ev, ap: true } } }].concat(taskLines(p), { k: 'q.spare', v: { a: { time: p.a, ap: true } } });
       case 'sched': return [{ k: 'q.sched', v: { s: { time: p.start, ap: true }, by: { time: p.by, ap: true } } }];
       case 'plan': return planStory(p).concat(planAsk(p));
       default: return [];
     }
   }
+  /** Plan Your Day's things to do, a line each ("Homework takes 20 minutes."). */
+  const taskLines = p => p.items.map(x => ({ k: 'tk.' + x[0], v: { m: x[1] } }));
   /** A plan's story, line by line: the event and its time, being early, each step and each leg of the trip. */
   function planStory(p) {
     return [{ k: 'pa.' + p.place, v: { t: { time: p.ev, ap: true } } }].concat(p.early ? [{ k: 'q.planEarly', v: { m: p.early } }] : [],
@@ -1095,7 +1194,7 @@
     if (a.time !== undefined) return [{ k: 'fb.answerTime', v: { x: { time: a.time, ap: true } } }];
     if (a.len !== undefined) return [{ k: 'fb.answerLen', v: { x: { len: a.len } } }];
     if (a.word !== undefined) return [{ k: 'fb.answerWord.' + a.word }];
-    if (a.act !== undefined) return [{ k: 'fb.answerAct' }, { k: (p.type === 'prio' ? 'pl.' : 'act.') + a.act }];
+    if (a.act !== undefined) return [{ k: 'fb.answerAct' }, { k: 'act.' + a.act }];
     if (a.order) return [{ k: 'fb.answerOrder' }];
     return [];
   }
@@ -1137,7 +1236,7 @@
     rng, at, h12, minute, isPm, digital, elapsed, crossesHour, hourMarks, split, withAp, kindOf, phrase, sayTime, dayPartOf,
     durOf, fill, minuteNumber, handAngles, handsApart, turn, rawOf, handDrag, dragTo, stepFor, tolFor, lineStep, wantOf, handFor, nearMiss, dreadWhy, hintLines, saidLine,
     taskOf, praiseOf, PRAISE, STAR_AT, starRating, PARTS, BANDS, partOf, assignable, levels, unlockedBy, ACTS, PART_ACTS,
-    ROUTINE, DAY_PARTS, SHORT_LONG, ESTIMATES, PLAN, PRIO, STORIES, skillOk, fixWhat, readChoices, readWhy, setWhy,
+    ROUTINE, DAY_PARTS, SHORT_LONG, TASKS, EVENTS, DAY_TYPES, DAY_ORDER, DAY_CROSS, DAY_FIXED, daySpan, asNumbers, whenWhy, spareWhy, taskLines, STORIES, skillOk, fixWhat, readChoices, readWhy, setWhy,
     clockHints, lengthChoices, lengthWhy, timeWhy, elapsedHints, windowFor, gen, check, hints, answerOf, askLines,
     showLines, storyVars, starsFor, cleanItem, setProblems, setTotal, mod, pad,
     PLACES, STEPS, LEGS, PLAN_ASKS, PLAN_FIXED, planOf, planSpan, planReady, planWhy, planPickWhy, planHints, planStory, planAsk, planChoices,

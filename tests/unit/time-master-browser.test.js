@@ -677,3 +677,78 @@ test('Plan Ahead: one problem of each kind, the plan strip counted through after
     assert.equal(n.errors.length, 0, n.errors.join('\n'));
   } finally { await n.ctx.close(); }
 });
+
+test('Plan Your Day: one story of each kind played at 390 px (every duration on the screen, each mistake named), then all ten at 320 px dark', { skip, timeout: 200_000 }, async () => {
+  const g = await open({ width: 390, height: 844 });
+  const feedIs = async want => { const s = await g.state(); assert.equal(s.feed, want); };
+  const pick = v => g.frame.click(`.tm-choice[data-v="${v}"]`);
+  const labels = () => g.frame.$$eval('.tm-choice', xs => xs.map(x => x.textContent.trim()));
+  const side = async () => assert.equal((await g.noSideScroll()).ok, true);
+  try {
+    await g.frame.evaluate(() => window.__brbTest.tmStart('35', 'l5', 0));
+    // (1) does it all fit? place the three tiles on the time line, then Yes or No
+    let s = await g.state(); assert.equal(s.problem.type, 'sched');
+    assert.deepEqual(await g.frame.$$eval('.tm-tile', xs => xs.map(x => x.textContent)), ['📚 Homework20 minutes', '🍎 Snack15 minutes', '📖 Reading15 minutes']);
+    await side(); await g.shot('day-sched-before-390');
+    for (let i = 0; i < 3; i++) await g.frame.click(`#tm-tile${i}`);
+    assert.match(await g.frame.textContent('.tm-msg'), /It ends at 3:50 PM\./);
+    await pick('no'); await feedIs('Look again. It all ends at 3:50 PM, before 4:00 PM, so it fits.');
+    await pick('yes'); s = await g.state(); assert.equal(s.settled, true); assert.equal(s.res[0].right, true);
+    await side(); await g.shot('day-sched-after-390');
+    await g.frame.click('#tm-next');
+    // (2) minutes left over: the show, the chores, the clock now; four lengths
+    s = await g.state(); assert.equal(s.problem.type, 'spare');
+    assert.match(await g.frame.textContent('.tm-plan-list'), /Your favorite show starts at 4:45 PM\..*Your chores take 15 minutes\./s);
+    assert.match(await g.frame.textContent('.tm-day-now'), /Now: 4:10 PM/);
+    assert.deepEqual((await labels()).sort(), ['20 minutes', '25 minutes', '35 minutes', '50 minutes']);
+    await side(); await g.shot('day-spare-before-390');
+    await pick(35); await feedIs('From 4:10 PM to 4:45 PM is 35 minutes. Take away the 15 minutes you are busy.');
+    await g.shot('day-spare-wrong-390');
+    await pick(20); s = await g.state(); assert.equal(s.settled, true); assert.equal(s.res[1].right, true);
+    await side(); await g.shot('day-spare-after-390');
+    await g.frame.click('#tm-next');
+    // (3) both in the free minutes: exactly 45 of 45 fits
+    s = await g.state(); assert.equal(s.problem.type, 'bud');
+    assert.match(await g.frame.textContent('.tm-bubble'), /You have 45 free minutes\..*Homework takes 25 minutes\..*Playing a game takes 20 minutes\..*Can you fit both into your free time\?/s);
+    await side(); await g.shot('day-bud-before-390');
+    await pick('yes'); s = await g.state(); assert.equal(s.res[2].right, true);
+    await side(); await g.shot('day-bud-after-390');
+    await g.frame.click('#tm-next');
+    // (4) which start time: four times, only one gets it all done by dinner
+    s = await g.state(); assert.equal(s.problem.type, 'when');
+    assert.match(await g.frame.textContent('.tm-plan-list'), /Dinner is at 5:50 PM\..*Homework takes 20 minutes\..*Reading takes 15 minutes\./s);
+    assert.deepEqual((await labels()).sort(), ['5:15 PM', '5:30 PM', '5:35 PM', '6:25 PM']);
+    await side(); await g.shot('day-when-before-390');
+    await pick(18 * 60 + 25); await feedIs('That is after 5:50 PM. Count back 35 minutes from 5:50 PM, not on.');
+    await g.shot('day-when-wrong-390');
+    await pick(17 * 60 + 15); s = await g.state(); assert.equal(s.settled, true); assert.equal(s.res[3].right, true);
+    assert.ok(await g.frame.$eval(`.tm-choice[data-v="${17 * 60 + 15}"]`, b => b.classList.contains('tm-right')));
+    await side(); await g.shot('day-when-after-390');
+    await g.frame.click('#tm-next');
+    // (5) leave for school: set the clock
+    s = await g.state(); assert.equal(s.problem.type, 'leave');
+    await side(); await g.shot('day-leave-before-390');
+    await g.frame.evaluate(() => window.__brbTest.tmAnswer({ t: 8 * 60 + 30, pm: false }));
+    await feedIs('That is when school starts. Take away the 15 minutes of walking.');
+    await g.frame.evaluate(() => window.__brbTest.tmClockAt(8 * 60 + 10));
+    await g.frame.focus('.tm-clock.tm-live'); await g.p.keyboard.press('m');
+    for (let i = 0; i < 5; i++) await g.p.keyboard.press('ArrowRight');
+    await g.frame.click('#tm-check'); s = await g.state(); assert.equal(s.settled, true); assert.equal(s.clock, 8 * 60 + 15);
+    await side(); await g.shot('day-leave-after-390');
+    assert.equal(g.errors.length, 0, g.errors.join('\n'));
+  } finally { await g.ctx.close(); }
+  // 320 px, dark: all ten fit with no sideways scroll, answered and not
+  const n = await open({ width: 320, height: 640, theme: 'dark' });
+  try {
+    await n.frame.evaluate(() => window.__brbTest.tmStart('35', 'l5', 0));
+    for (let i = 0; i < 10; i++) {
+      let r = await n.noSideScroll(); assert.equal(r.ok, true, `#${i} ${JSON.stringify(r)}`);
+      if (i === 7 || i === 8) await n.shot(`day-${i === 7 ? 'spare' : 'when'}-before-320-dark`);
+      await n.frame.evaluate(() => window.__brbTest.tmRight());
+      r = await n.noSideScroll(); assert.equal(r.ok, true, `#${i} answered ${JSON.stringify(r)}`);
+      if (i === 7 || i === 8) await n.shot(`day-${i === 7 ? 'spare' : 'when'}-after-320-dark`);
+      if (i < 9) await n.frame.click('#tm-next');
+    }
+    assert.equal(n.errors.length, 0, n.errors.join('\n'));
+  } finally { await n.ctx.close(); }
+});

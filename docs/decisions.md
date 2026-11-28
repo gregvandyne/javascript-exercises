@@ -17547,3 +17547,46 @@ seed 0's answers by hand; each question's check and its lines; hints and praise;
 time-master-voice.test.js (every new line registered, in every language), time-master-assign.test.js (assigned,
 labeled, printed with its key), time-master-progress.test.js (credit at 10 of 10), time-master-browser.test.js (one
 problem of each kind played, the strip's "?" and its count-through, the map unlocking it, 390 and 320 px, dark).
+
+## Time Master: Plan Your Day is only on-time stories (28 Nov 2026)
+
+The owner: "The plan ahead one should be completely scenario based about getting things done on time. Don't ask the
+questions like, how long does this take? I don't feel like those are truly accurate and are pretty subjective." So the
+3-5 level Plan Your Day (`l5`) no longer asks "About how long does this take?" (`est`: brushing teeth 2, 20 or 120
+minutes) or "Which do you do first?" (`prio`: homework or TV), both guesses or judgment calls. What changed
+(tools/time-master/src, built into seed-games/time-master.html):
+- **Five kinds of story, each with one exact answer from its own numbers** (`C.DAY_TYPES`), and every duration is told
+  in the story ("Homework takes 20 minutes."), so nothing asks a child to guess how long something takes:
+  - `sched` (kept): place the tiles on the time line; does it all fit before a time? The finish time is shown and is in
+    the feedback. It never ends right on the time, so Yes or No is never in doubt.
+  - `bud` (kept, told as a story): "You have 45 free minutes. Homework takes 25 minutes. Playing a game takes 20
+    minutes. Can you fit both into your free time?" The total is always within 10 minutes of the free time, and equal
+    counts as fitting ("not more than").
+  - `leave` (kept): when must you leave for school, or start getting ready.
+  - `spare` (new): "Your favorite show starts at 4:45 PM. Your chores take 15 minutes. It is 4:10 PM now, and you start
+    right away. How many minutes will you have left over?" Four lengths: the answer, the busy minutes not taken away,
+    added instead, and (across the hour) the clock read as plain numbers (415 - 340).
+  - `when` (new): "Dinner is at 5:50 PM. Homework takes 20 minutes. Reading takes 15 minutes. Which start time gets
+    everything done in time?" Four start times: the latest that works, and the times a task left out, counting on
+    instead of back, or (across the hour) the hour not crossed back give. Every wrong choice is later, so exactly one
+    works.
+- **Easier than Plan Ahead:** no trips, every plan an hour or less, the first seven count within the hour and from the
+  eighth on the ones on a clock cross one hour. Every time is between 7 AM and 7 PM. Plan Ahead's question lines are
+  never used here.
+- **Feedback names the mistake** with the story's numbers ("Starting at 5:30 PM leaves out 15 minutes. Count back all
+  35 minutes from 5:50 PM."; "Crossing the hour: from 3:40 PM to 4:00 PM is 20 minutes, and from 4:00 PM to 4:15 PM is
+  15 more."), and the hints add up, count back or find the minutes in between, then take the busy minutes away. The
+  praise is for planning.
+- **Seed 0** is ten hand-written stories, checked by hand in the tests.
+- **Removed** in all 13 languages: `q.est`, `est.*`, `h.est.*`, `h.estUnits`, `fb.estShort`, `fb.estLong`,
+  `h.saidShort`, `h.saidLong`, `q.prio`, `h.prio`, `fb.prio.*` and the `pl.*` labels only they or the old schedules
+  used; the core's `ESTIMATES`, `PRIO` and `PLAN`. K-2's Short or long (`k4`, `SHORT_LONG`, `sl.*`) is a different
+  question and stays, with its "Good estimate!" praise.
+- **New words** in 13 languages: `ev.*` (what to be done by), `tk.*` (a thing to do and its minutes), `q.budBoth`,
+  `q.when`, `q.spare`, their `fb.*` and `h.*` lines, and `ui.nowIs`. Time Bot reads them: `ev` and `tk` are registered
+  in server/services/tts-lines.js, and `est` and `pl` (no longer spoken) are not.
+Tests: tests/unit/time-master.test.js (300 seeds: only the five kinds, each answer from its numbers, every duration
+told, 7 AM to 7 PM, an hour or less, the ramp, only one start time works; seed 0 by hand; each new kind's check, lines
+and hints; the old words gone and the new in 13 languages), time-master-assign.test.js (printed as stories, the answer
+key), time-master-browser.test.js (one story of each kind played at 390 px, all ten at 320 px dark), and the voice
+test (every new line registered).

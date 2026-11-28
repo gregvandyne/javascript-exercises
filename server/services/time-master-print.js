@@ -93,7 +93,7 @@ function onPaper(p, C, T, it = {}) {
   const a = C.answerOf(p);
   const ans = a.time !== undefined ? time(a.time, a.ap) : a.len !== undefined ? len(a.len)
     : a.word !== undefined ? esc(T[['yes', 'no', 'short', 'long'].includes(a.word) ? `ui.${a.word}` : `dp.${a.word}`])
-      : a.order ? a.order.map(x => esc(T[`act.${x}`])).join(', ') : a.act !== undefined ? esc(T[`${p.type === 'prio' ? 'pl' : 'act'}.${a.act}`]) : '';
+      : a.order ? a.order.map(x => esc(T[`act.${x}`])).join(', ') : a.act !== undefined ? esc(T[`act.${a.act}`]) : '';
   switch (p.type) {
     case 'read': case 'pair': return { pic: clockSvg(p.t, { label: T['pt.write'] }), text: `${f('q.read')} ${f('pt.write')} ${blank}`, ans };
     // a digital clock face: circle the clock (or the words) that shows it
@@ -113,10 +113,12 @@ function onPaper(p, C, T, it = {}) {
       const pics = known.map(x => clockSvg(x)).join('') + (p.ask === 'd' ? '' : clockSvg(0, { hands: false }));
       return { pic: pics + lineSvg(p.win[0], p.win[1], C), text: `${esc(ask)} ${f(p.ask === 'd' ? 'pt.howLong' : p.ask === 'e' ? 'pt.endAt' : 'pt.startAt')} ${blank}`, ans };
     }
-    case 'est': return { pic: '', text: `${f('q.est')} <b>${f(`est.${p.thing}`)}</b> ${circle(p.choices.map(x => C.fill(T, '{x}', { x: { len: x } })))}`, ans };
-    case 'bud': return { pic: '', text: `${f('q.bud', { f: p.free, a: p.items[0][1], b: p.items[1][1] })} (${f(`pl.${p.items[0][0]}`)}, ${f(`pl.${p.items[1][0]}`)}) ${circle([T['ui.yes'], T['ui.no']])}`, ans };
+    // Plan Your Day: the story (the free minutes, or the event and its time, and each thing to do), then Yes or No, four
+    // start times or four lengths to circle
+    case 'bud': return { pic: '', text: `${C.askLines(p).map(x => f(x.k, x.v)).join(' ')} ${circle([T['ui.yes'], T['ui.no']])}`, ans };
+    case 'when': return { pic: '', text: `${C.askLines(p).map(x => f(x.k, x.v)).join(' ')} ${circle(p.choices.map(x => C.fill(T, '{x}', { x: { time: x, ap: true } })))}`, ans };
+    case 'spare': return { pic: clockSvg(p.a), text: `${C.askLines(p).map(x => f(x.k, x.v)).join(' ')} ${circle(p.choices.map(x => C.fill(T, '{x}', { x: { len: x } })))}`, ans };
     case 'leave': return { pic: clockSvg(0, { hands: false }), text: `${f(p.ask === 'ready' ? 'q.ready' : 'q.leave', { s: { time: p.school, ap: true }, w: p.walk, r: p.ready })} ${blank}`, ans };
-    case 'prio': return { pic: '', text: `${f('q.prio')} ${circle(p.choices.map(x => T[`pl.${x}`]))}`, ans };
     // Plan Ahead: the story (the event, the steps, the trip), then a clock to draw, Yes or No, or four times to circle
     case 'plan': {
       const story = C.askLines(p).map(x => f(x.k, x.v)).join(' ');

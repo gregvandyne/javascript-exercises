@@ -27,11 +27,11 @@
     act: { wake: '⏰', brush: '🪥', breakfast: '🥣', school: '🏫', play: '🧸', dinner: '🍝', bath: '🛁', bed: '🛏️', home: '🏠', park: '🛝', sunset: '🌇', stars: '🌟' },
     dp: { morning: '🌅', afternoon: '☀️', evening: '🌆', night: '🌙' },
     sl: { song: '🎵', teeth: '🪥', sneeze: '🤧', shoes: '👟', handwash: '🧼', schoolday: '🏫', sleep: '😴', movie: '🎬', trip: '🚗', garden: '🌻' },
-    est: { teeth: '🪥', movie: '🎬', walk: '🎒', lunch: '🥪', shoes: '👟', sleep: '😴', song: '🎵' },
     ps: { dress: '👕', breakfast: '🥣', pack: '🎒', teeth: '🪥', dog: '🐶', shoes: '👟', snack: '🍎' },
     tv: { walk: '🚶', bike: '🚲', car: '🚗', bus: '🚌', toBus: '🚶', fromCar: '🚶' },
     pa: { soccer: '⚽', dentist: '🦷', party: '🎂', movie: '🎬', library: '📚', bus: '🚏', swim: '🏊', grandma: '🏡', piano: '🎹', zoo: '🦒' },
-    pl: { breakfast: '🥣', school: '🏫', practice: '⚽', homework: '📚', free: '🪁', snack: '🍎', reading: '📖', game: '🎲', chores: '🧹', tv: '📺', packBag: '🎒', feedPet: '🐶', drawing: '🖍️', cartoon: '🎞️' },
+    pl: { homework: '📚', snack: '🍎', reading: '📖', game: '🎲', chores: '🧹' },
+    ev: { dinner: '🍽️', show: '📺', friend: '👋' },
   };
   var PART_EMO = { k1: '🕒', k2: '🕞', k3: '🌗', k4: '🧩', l1: '🕒', l2: '🕘', l3: '⏱️', l4: '⏳', l5: '🗓️', l6: '🧭', gm: '🔗', gf: '🔧', gr: '🚌', gb: '⏰' };
 
@@ -918,7 +918,7 @@
     P.reveal = function () { bs.forEach(function (b) { if (b.dataset.v === String(answerValue(P.p))) b.classList.add('tm-right'); b.disabled = true; }); };
     return bs;
   }
-  function answerValue(p) { var a = C.answerOf(p); if (p.type === 'plan') return a.time !== undefined ? a.time : a.word; return a.time !== undefined ? C.mod(a.time, 720) : a.len !== undefined ? a.len : a.word !== undefined ? a.word : a.act; }
+  function answerValue(p) { var a = C.answerOf(p); if (p.type === 'plan' || p.type === 'when') return a.time !== undefined ? a.time : a.word; return a.time !== undefined ? C.mod(a.time, 720) : a.len !== undefined ? a.len : a.word !== undefined ? a.word : a.act; }
   var RENDER = {
     read: function (stage, p) {
       stage.appendChild(makeClock({ t: p.t, readout: 'none' }).el);
@@ -991,12 +991,19 @@
       stage.appendChild(pic(EMO.sl[p.thing], t('sl.' + p.thing)));
       choices(stage, ['short', 'long'], function (x) { return [el('span', 'tm-emoji', x === 'short' ? '🐇' : '🐢'), el('small', '', t('ui.' + x))]; });
     },
-    est: function (stage, p) {
-      stage.appendChild(pic(EMO.est[p.thing], t('est.' + p.thing)));
-      choices(stage, p.choices, durText, 'tm-words');
+    // Plan Your Day: which start time gets it all done in time (the event, the things to do, four start times)
+    when: function (stage, p) {
+      dayStory(stage, p);
+      choices(stage, p.choices, function (x) { return timeLabel(x, false, true); }, 'tm-words');
     },
-    prio: function (stage, p) {
-      choices(stage, p.choices, function (x) { return [el('span', 'tm-emoji', EMO.pl[x]), el('small', '', t('pl.' + x))]; });
+    // Plan Your Day: how many minutes are left over (the event, the things to do, the clock now, four lengths)
+    spare: function (stage, p) {
+      dayStory(stage, p);
+      var now = el('figure', 'tm-day-now');
+      now.appendChild(makeClock({ t: p.a, small: true, readout: 'none' }).el);
+      now.appendChild(el('figcaption', '', t('ui.nowIs', { t: { time: p.a, ap: true } })));
+      stage.appendChild(now);
+      choices(stage, p.choices, durText, 'tm-words');
     },
     bud: function (stage, p) {
       var tiles = el('div', 'tm-tiles');
@@ -1118,6 +1125,17 @@
       P.reveal = (function (r0) { return function () { r0(); placed = p.items.slice(); tl.blocks(placed); yesNo.hidden = false; }; })(P.reveal);
     },
   };
+  /** Plan Your Day's story on the screen: the event's picture, then the event and each thing to do, a line each. */
+  function dayStory(stage, p) {
+    var top = el('div', 'tm-plan-top');
+    var pc = el('div', 'tm-pic-card tm-plan-pic'); pc.innerHTML = A.vignette(p.pic); top.appendChild(pc);
+    var ul = el('ul', 'tm-plan-list');
+    C.askLines(p).slice(0, -1).forEach(function (x) {
+      var kind = x.k.split('.')[0], id = x.k.slice(kind.length + 1), li = el('li');
+      li.appendChild(el('span', 'tm-plan-emo', kind === 'tk' ? EMO.pl[id] : EMO.ev[id])); li.appendChild(el('span', '', t(x.k, x.v))); ul.appendChild(li);
+    });
+    top.appendChild(ul); stage.appendChild(top);
+  }
   /**
    * Plan Ahead's plan strip: the steps, the trip and any early minutes as colored blocks in time order (each with its
    * picture and minutes; the width grows with the minutes, never narrower than a block's words), and under them the
@@ -1536,7 +1554,6 @@
     if (p.type === 'set') s += ' ' + C.digital(p.t);
     if (p.type === 'fix') s = t('q.fix') + ' ' + t('st.' + p.story) + ' ' + C.digital(p.t) + ' (' + C.digital(p.show) + ')';
     if (p.type === 'order') s += ' ' + p.acts.map(function (a) { return t('act.' + a); }).join(', ');
-    if (p.type === 'prio') s += ' ' + p.choices.map(function (a) { return t('pl.' + a); }).join(' / ');
     if (p.type === 'sched') s += ' ' + p.items.map(function (a) { return t('pl.' + a[0]) + ' ' + durText(a[1]); }).join(', ');
     return s;
   }
@@ -1546,7 +1563,7 @@
     if (a.len !== undefined) return durText(a.len);
     if (a.word !== undefined) return a.word === 'yes' || a.word === 'no' || a.word === 'short' || a.word === 'long' ? t('ui.' + a.word) : t('dp.' + a.word);
     if (a.order) return a.order.map(function (x) { return t('act.' + x); }).join(', ');
-    if (a.act !== undefined) return t((p.type === 'prio' ? 'pl.' : 'act.') + a.act);
+    if (a.act !== undefined) return t('act.' + a.act);
     return '';
   }
   function saveSet(msg, share) {
@@ -1655,7 +1672,7 @@
         return;
       }
       if (p.type === 'el' && p.ask === 'd') return answer(a.len);
-      if (p.type === 'plan' && p.ask === 'arrive') return answer(p.t);
+      if ((p.type === 'plan' && p.ask === 'arrive') || p.type === 'when') return answer(p.t);
       if (a.time !== undefined) return answer(p.type === 'read' || p.type === 'pair' || p.type === 'dread' ? C.mod(a.time, 720) : { t: C.mod(a.time, 720), pm: C.isPm(a.time) });
       answer(a.len !== undefined ? a.len : a.word !== undefined ? a.word : a.order || a.act);
     },

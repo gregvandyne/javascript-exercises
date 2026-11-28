@@ -331,6 +331,9 @@
   .tm-plan-list li { display: flex; gap: 8px; align-items: flex-start; overflow-wrap: anywhere; }
   .tm-plan-emo { flex: none; width: 1.5em; text-align: center; }
   .tm-plan-by { margin: 0; font-weight: 800; text-align: center; }
+  /* Plan Your Day: the clock now, beside its time */
+  .tm-day-now { margin: 0; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 6px 12px; border-radius: var(--r); background: var(--card2); font-weight: 800; }
+  .tm-day-now .tm-clock.tm-small { width: 84px; }
   .tm-ps { width: 100%; max-width: 560px; padding: 0 2px; }
   .tm-ps-row { display: flex; width: 100%; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; }
   .tm-ps-b { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 4px 1px; color: #141414; border-inline-end: 2px solid #141414; text-align: center; transition: filter .25s, opacity .25s; }
