@@ -128,31 +128,46 @@
   const rawOf = (t, hand) => (hand === 'minute' ? t * 6 : t * 0.5);
   /**
    * One step of a drag: the hand is at raw (rawOf when the drag began, then what this returned) and the pointer is at
-   * deg. -> { raw, t }: the new time, 0 to period - 1 (720 for a face, 1440 with AM and PM).
+   * deg. -> { raw, t, ang }: t is the time the hand will snap to, 0 to period - 1 (720 for a face, 1440 with AM and
+   * PM); ang is where the hands are drawn while the finger is down ({ minute, hour } in degrees): exactly under the
+   * pointer, never rounded, so the hand turns smoothly round the face and only settles on t when it is let go.
    *   - The minute hand: the time snaps to step minutes (stepFor: the step the problem teaches), and the hour hand
-   *     follows it (it is drawn from the time, so it moves on through its hour as the minutes pass).
+   *     follows it smoothly (drawn from the unrounded minutes, so it moves on through its hour as the minutes pass).
    *   - The hour hand: only the hour changes. The minutes stay exactly as they were; nothing is rounded again.
    */
   function handDrag(t, hand, raw, deg, step, period) {
     const P = period || 720, s = step || 1, r = turn(raw, deg);
-    if (hand === 'minute') return { raw: r, t: mod(Math.round(r / 6 / s) * s, P) };
+    if (hand === 'minute') { const tc = r / 6; return { raw: r, t: mod(Math.round(tc / s) * s, P), ang: { minute: mod(r, 360), hour: mod(tc * 0.5, 360) } }; }
     const m = minute(t);
-    return { raw: r, t: mod(Math.round((r - m * 0.5) / 30) * 60 + m, P) };
+    return { raw: r, t: mod(Math.round((r - m * 0.5) / 30) * 60 + m, P), ang: { minute: m * 6, hour: mod(r, 360) } };
   }
   /** A whole drag from the time before to an angle, on a 12-hour face (the tests' and the keyboard's shortcut). */
   const dragTo = (before, hand, deg, step) => handDrag(mod(before, 720), hand, rawOf(mod(before, 720), hand), deg, step, 720).t;
+  /** The time a clock problem is set to: a set, fix or leave problem's time, or the end or start of an elapsed time. */
+  const wantOf = p => (p.type === 'el' ? (p.ask === 'e' ? p.b : p.ask === 's' ? p.a : null) : p.t);
   /**
-   * The step a clock snaps to for a problem, so a near drag lands exactly where the problem needs it and the check
-   * can stay exact: K-2 the hour and the half hour (30); 3-5 five minutes, and one minute only when the answer is not
-   * on a five (Minutes past and to's to-the-minute times, an elapsed time that ends on 3:07). The free clock (no
-   * problem) keeps one minute in 3-5.
+   * The step the long hand settles on when it is let go: always one minute, in every band and level (the owner: "make
+   * it always free moving by the minute"). While dragged it is not rounded at all (handDrag's ang). What makes a near
+   * drag fair is the check's tolerance (tolFor), not a coarser step. (docs/decisions.md: free minutes.)
    */
-  function stepFor(band, p) {
-    if (band === 'k2') return 30;
-    if (!p) return 1;
-    const want = p.type === 'el' ? (p.ask === 'e' ? p.b : p.ask === 's' ? p.a : null) : p.t;
-    if (want === undefined || want === null) return 5;
-    return minute(want) % 5 === 0 ? 5 : 1;
+  function stepFor() { return 1; }
+  /**
+   * How far off (in minutes, either way) a clock the student set may be and still be right: 2 when the answer is on an
+   * hour, half hour, quarter or five and the problem's skill is not to the minute, so 6:29 for 6:30 is accepted (the
+   * hands then move to the exact answer, and the praise says it). 0 for 3-5's Minutes past and to (the skill is the
+   * exact minute) and any answer not on a five (3:07): those are exact, and one or two minutes off is "So close!".
+   */
+  function tolFor(band, p) {
+    if (!p) return 0;
+    const want = wantOf(p);
+    if (want === undefined || want === null) return 0;
+    if (band !== 'k2' && p.part === 'l3') return 0;
+    return minute(want) % 5 === 0 ? 2 : 0;
+  }
+  /** The time line's step for a problem: five minutes, one only when the answer is not on a five. */
+  function lineStep(band, p) {
+    const want = p ? wantOf(p) : null;
+    return want === undefined || want === null || minute(want) % 5 === 0 ? 5 : 1;
   }
   const angleGap = (a, b) => { const y = Math.abs(mod(a - b, 360)); return Math.min(y, 360 - y); };
   /**
@@ -666,6 +681,8 @@
         const got = p.ap ? withAp(ans.t, ans.pm) : mod(ans.t, 720);
         const ok = p.ap ? got === mod(want, DAY) : got === mod(want, 720);
         if (ok) return { ok };
+        const near = within(p, want, got, band);
+        if (near) return near;
         const close = nearMiss(p, want, got, band);
         if (close) return { ok, ...close };
         if (p.type === 'leave') return { ok, ...leaveWhy(p, got) };
@@ -676,6 +693,8 @@
         const got = withAp(ans.t, ans.pm), want = p.ask === 'e' ? p.b : p.a;
         const ok = got === want;
         if (ok) return { ok };
+        const near = within({ ...p, ap: true }, want, got, band);
+        if (near) return near;
         return { ok, ...(nearMiss(p, want, got, band) || pickWhy(timeWhy(p, got))) };
       }
       case 'est': {
@@ -704,14 +723,24 @@
     }
   }
   const pickWhy = w => (w ? { why: { k: w.k, v: w.v }, last: w.last } : { why: null, last: null });
-  /** A clock set one snap step from the answer (3-5: 6:25 or 6:35 for 6:30; 3:06 for 3:07), with the AM/PM right:
-   *  "So close!", what the clock says, and which way the long hand goes. null for any other mistake. */
-  function nearMiss(p, want, got, band) {
-    if (band === 'k2') return null;
-    const s = stepFor(band, p), P = p.ap ? DAY : 720;
+  /** The signed gap from a clock the student set to the answer, in minutes (on a 12-hour face, or a day with AM/PM). */
+  function gapOf(p, want, got) {
+    const P = p.ap ? DAY : 720;
     let d = mod(mod(want, P) - mod(got, P), P);
     if (d > P / 2) d -= P;
-    if (!d || Math.abs(d) > s) return null;
+    return d;
+  }
+  /** A clock within the problem's tolerance (tolFor) of the answer: right, and at is the exact time its hands go to. */
+  function within(p, want, got, band) {
+    const tol = tolFor(band, p), d = gapOf(p, want, got);
+    return d && Math.abs(d) <= tol ? { ok: true, near: true, at: mod(want, p.ap ? DAY : 720) } : null;
+  }
+  /** A clock one or two minutes from an exact answer (3-5's to-the-minute problems: 3:06 or 3:09 for 3:07), with the
+   *  AM/PM right: "So close!", what the clock says, and which way the long hand goes. null for any other mistake. */
+  function nearMiss(p, want, got, band) {
+    if (band === 'k2' || tolFor(band, p) > 0) return null;
+    const d = gapOf(p, want, got);
+    if (!d || Math.abs(d) > 2) return null;
     return { why: { k: d > 0 ? 'fb.closeOn' : 'fb.closeBack', v: { got: { time: got, ap: !!p.ap } } }, last: 'close' };
   }
   /** Why a picked analog clock (or words) is not the digital face's time: what the pick shows, then the hand to look at. */
@@ -888,7 +917,7 @@
 
   root.TimeCore = {
     rng, at, h12, minute, isPm, digital, elapsed, crossesHour, hourMarks, split, withAp, kindOf, phrase, sayTime, dayPartOf,
-    durOf, fill, minuteNumber, handAngles, turn, rawOf, handDrag, dragTo, stepFor, handFor, nearMiss, dreadWhy, hintLines, saidLine,
+    durOf, fill, minuteNumber, handAngles, turn, rawOf, handDrag, dragTo, stepFor, tolFor, lineStep, wantOf, handFor, nearMiss, dreadWhy, hintLines, saidLine,
     taskOf, praiseOf, PRAISE, STAR_AT, starRating, PARTS, BANDS, partOf, assignable, levels, unlockedBy, ACTS,
     ROUTINE, DAY_PARTS, SHORT_LONG, ESTIMATES, PLAN, PRIO, STORIES, skillOk, fixWhat, readChoices, readWhy, setWhy,
     clockHints, lengthChoices, lengthWhy, timeWhy, elapsedHints, windowFor, gen, check, hints, answerOf, askLines,

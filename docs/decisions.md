@@ -17457,3 +17457,40 @@ seed-games/time-master.html):
 - **Reading a digital clock.** Read and set levels (both bands) and Match the Time now show a drawn digital clock face:
   set the analog clock from it, pick the analog clock that shows it, or (3-5) pick the words. The worksheet prints them.
 Tests: tests/unit/time-master.test.js, time-master-browser.test.js (real pointer and touch drags), time-master-progress.test.js.
+
+## Time Master: pressing a hand, arrowheads, smooth turns, free minutes (28 Nov 2026)
+
+The owner, after the playthrough fixes: "I still don't like how the hands move." What changed (tools/time-master/src,
+built into seed-games/time-master.html):
+- **No hand buttons.** "Move the short hand" and "Move the long hand" are gone (their three strings with them). The hand
+  pressed is the hand that moves, by the same grab rule as before (near the middle or along the short hand: the short
+  hand, even under the long one; towards the rim: the long hand). The chosen hand is lit (an ink outline and a gold
+  glow, a thicker stroke, drawn on top) from the press on, while dragging and after, until the other hand is pressed.
+  Keys: Tab onto the clock, then Tab goes from the long hand to the short one (Shift+Tab back) before leaving the clock;
+  H and M choose a hand; the arrows move the chosen one (the long hand a minute, five with Shift; the short hand an
+  hour). A hidden note (`ui.handKeys`, 13 languages) says so.
+- **Arrowheads.** Each hand ends in an arrowhead instead of a ball: the long hand long and thin, the short hand short
+  and thick. The center cap and the wide invisible grab areas stay.
+- **Smooth turns.** While the finger is down the hand is drawn exactly under it (the short hand following the long one
+  in proportion), never rounded. On release the hands ease (150 ms; at once with reduced motion) onto the time. Past 12
+  still carries the hour, and AM into PM.
+- **Free minutes.** The owner first asked for a 15-minute finest step, then changed it: "Actually maybe we can just
+  make it always free moving by the minute." So in every band and level, and on the free clocks, the long hand settles
+  on the nearest whole minute (`C.stepFor` is 1 everywhere) and "Your clock says" shows that minute live. The time
+  line's markers keep five minutes (one when the answer is not on a five).
+- **A fair check (`C.tolFor`).** Free minutes would bring back the playthrough's "29 for 30". So a clock within 2
+  minutes of the answer is right when the answer is on an hour, half hour, quarter or five and the skill is not to the
+  minute: all of K-2, 3-5's O'clock and half past and Quarter past and to, Fix the Clock, Match, Real Life, Elapsed time
+  and Plan your day. The hands then ease to the exact answer (350 ms) and the praise adds "It is 6:30. Look where the
+  hands are now." (`fb.exactAt`, 13 languages). Exact only: 3-5's Minutes past and to (its skill is the minute, even
+  for an answer on a five) and any answer not on a five (3:07, an elapsed end at 3:07). There, one or two minutes off
+  is "So close! Your clock says 6:29." 3 or more minutes off is wrong everywhere, with the usual line (K-2's own, so a
+  quarter in K-2 is still wrong). Fix the Clock's short hand left off its hour is still wrong first. With AM and PM the
+  half of the day must match.
+- **The short hand alone** still moves in whole hours, the minutes kept: smooth while dragged, settled on the hour plus
+  the minutes' share on release.
+Tests: tests/unit/time-master.test.js (minutes everywhere, the unrounded drag angles, past 12, the tolerance on coarse
+answers only, exact to-the-minute answers), time-master-browser.test.js (real pointer and touch: the press lights a
+hand, no buttons, arrowheads, the hand under the pointer mid-drag, the ease onto the minute, 6:29 taken for 6:30 with
+the hands moved to it and the exact line, "So close!" on to-the-minute answers, still motion, the hour hand keeps the
+minutes, the keys).

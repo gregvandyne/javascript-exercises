@@ -271,43 +271,83 @@ test('the page is the build of tools/time-master/src (no drift), under 2 MB, and
 });
 
 // ---------------------------------------------------------------- the owner's playthrough (28 Nov): setting the clock
-test('snapping: each problem snaps to the step it teaches (K-2 the half hour, 3-5 five minutes, one minute only for to-the-minute times)', () => {
+test('free minutes: the long hand settles on the whole minute in every band and level; the time line keeps fives where the answer is on one', () => {
   const steps = (band, part) => [...new Set(C.gen(band, part, { seed: 0 }).problems.filter(p => ['set', 'fix', 'leave', 'el'].includes(p.type) && !(p.type === 'el' && p.ask === 'd')).map(p => C.stepFor(band, p)))];
-  assert.deepEqual(steps('k2', 'k1'), [30]); assert.deepEqual(steps('k2', 'k2'), [30]); assert.deepEqual(steps('k2', 'gf'), [30]);
-  assert.deepEqual(steps('35', 'l1'), [5]); assert.deepEqual(steps('35', 'l2'), [5]);
-  const l3 = C.gen('35', 'l3', { seed: 0 }).problems.filter(p => p.type === 'set');
-  for (const p of l3) assert.equal(C.stepFor('35', p), C.minute(p.t) % 5 ? 1 : 5, `${d(p.t)}`);
-  assert.ok(l3.some(p => C.stepFor('35', p) === 1) && l3.some(p => C.stepFor('35', p) === 5), 'both kinds in Minutes past and to');
-  for (const part of ['l4', 'gr', 'l5', 'gf']) assert.deepEqual(steps('35', part), [5], part);
-  assert.equal(C.stepFor('35', { type: 'el', a: at(3, 0), b: at(3, 7), ask: 'e' }), 1, 'an answer on single minutes snaps to the minute');
-  assert.equal(C.stepFor('35', null), 1, 'the free clock keeps one minute'); assert.equal(C.stepFor('k2', null), 30);
-  // a drag lands exactly on the step, wherever the finger stops
-  for (const step of [1, 5, 30]) for (let deg = 0; deg < 360; deg += 1.7) {
-    const t = C.handDrag(at(6, 0), 'minute', C.rawOf(at(6, 0), 'minute'), deg, step, 720).t;
-    assert.equal(C.minute(t) % step, 0, `step ${step}, ${deg} degrees`);
+  for (const part of ['k1', 'k2', 'gf']) assert.deepEqual(steps('k2', part), [1], `K-2 ${part}`);
+  for (const part of ['l1', 'l2', 'l3', 'l4', 'gr', 'l5', 'gf']) assert.deepEqual(steps('35', part), [1], `3-5 ${part}`);
+  assert.equal(C.stepFor('35', null), 1); assert.equal(C.stepFor('k2', null), 1, 'the free clocks too');
+  // a release lands on a whole minute wherever the finger stops; 29 minutes' worth is 29 (the check is what is fair)
+  for (let deg = 0.4; deg < 360; deg += 1.7) {
+    const t = C.handDrag(at(6, 0), 'minute', C.rawOf(at(6, 0), 'minute'), deg, 1, 720).t;
+    assert.equal(C.minute(t), Math.round(deg / 6) % 60, `${deg} degrees: ${t}`);
   }
-  // the owner's misses: 29, 31, 44 and 14 minutes' worth of angle land on 30, 30, 45 and 15 with five-minute steps
-  for (const [m, want] of [[29, 30], [31, 30], [44, 45], [14, 15], [9.4, 10], [32.4, 30]]) assert.equal(C.minute(C.dragTo(at(7, 0), 'minute', m * 6, 5)), want);
+  for (const [m, want] of [[29, 29], [31.4, 31], [44.6, 45], [3, 3]]) assert.equal(C.minute(C.dragTo(at(7, 0), 'minute', m * 6, 1)), want);
+  // the time line: five minutes, one when the answer is not on a five
+  assert.equal(C.lineStep('35', { type: 'el', a: at(3, 0), b: at(3, 7), ask: 'e' }), 1);
+  assert.equal(C.lineStep('35', { type: 'el', a: at(3, 0), b: at(3, 40), ask: 'e' }), 5);
 });
-test('exact check after snapping: no hidden tolerance; a clock one step off gets a kind "so close" with what it says', () => {
+test('the 2-minute tolerance: only for answers on an hour, half, quarter or five whose skill is not to the minute', () => {
   const T = EN, say = r => C.fill(T, r.why.k, r.why.v);
-  const six30 = { type: 'set', t: at(6, 30) };
-  assert.equal(C.check(six30, { t: at(6, 30), pm: false }, '35').ok, true);
-  let r = C.check(six30, { t: at(6, 29), pm: false }, '35');
-  assert.equal(r.ok, false, 'a wrong minute is never accepted');
-  assert.equal(say(r), 'So close! Your clock says 6:29. Turn the long hand one small step on.');
-  r = C.check(six30, { t: at(6, 35), pm: false }, '35'); assert.equal(r.why.k, 'fb.closeBack'); assert.equal(r.last, 'close');
-  r = C.check(six30, { t: at(6, 20), pm: false }, '35'); assert.equal(r.why.k, 'fb.setMin', 'two steps off: the usual line');
-  // to the minute: 3:07 set at 3:06 is one step (a minute) off; 3:12 is not close
-  const p37 = { type: 'set', t: at(3, 7) };
-  assert.equal(C.check(p37, { t: at(3, 6), pm: false }, '35').why.k, 'fb.closeOn');
-  assert.notEqual(C.check(p37, { t: at(3, 12), pm: false }, '35').why.k, 'fb.closeOn');
-  // the end of an elapsed time, with AM and PM: one step off is close; the wrong half of the day is not
-  const pe = { type: 'el', a: at(8, 30), b: at(9, 10), ask: 'e', ap: true };
-  assert.equal(C.check(pe, { t: at(9, 5), pm: false }, '35').why.k, 'fb.closeOn');
+  // coarse answers (K-2, 3-5 levels 1 and 2, any answer on a five outside Minutes past and to): within 2 minutes is right
+  for (const [band, p] of [['k2', { type: 'set', t: at(6, 30), part: 'k2' }], ['k2', { type: 'set', t: at(7, 0), part: 'k1' }], ['35', { type: 'set', t: at(6, 30), part: 'l1' }], ['35', { type: 'set', t: at(4, 45), part: 'l2' }], ['35', { type: 'set', t: at(4, 50), part: 'gm' }]]) {
+    assert.equal(C.tolFor(band, p), 2, `${band} ${p.part}`);
+    for (const dm of [-2, -1, 1, 2]) {
+      const r = C.check(p, { t: C.mod(p.t + dm, 720), pm: false }, band);
+      assert.deepEqual([r.ok, r.near, r.at], [true, true, C.mod(p.t, 720)], `${band} ${p.part} ${dm}: right, the hands go to ${d(p.t)}`);
+    }
+    assert.deepEqual({ ...C.check(p, { t: p.t, pm: false }, band) }, { ok: true }, 'exact is plain right');
+    for (const dm of [-3, 3, 15]) assert.equal(C.check(p, { t: C.mod(p.t + dm, 720), pm: false }, band).ok, false, `${dm} off is wrong`);
+  }
+  // K-2: a quarter is still wrong, with K-2's own line
+  assert.equal(C.check({ type: 'set', t: at(7, 30), part: 'k2' }, { t: at(7, 15), pm: false }, 'k2').why.k, 'fb.k.setLong6');
+  // to the minute: Minutes past and to (even on a five), and any answer not on a five: exact; 1 or 2 off is "So close!"
+  const p37 = { type: 'set', t: at(3, 7), part: 'l3' }, p35 = { type: 'set', t: at(3, 35), part: 'l3' }, g37 = { type: 'set', t: at(3, 7), part: 'gm' };
+  for (const p of [p37, p35, g37]) {
+    assert.equal(C.tolFor('35', p), 0);
+    for (const dm of [-2, -1, 1, 2]) { const r = C.check(p, { t: p.t + dm, pm: false }, '35'); assert.equal(r.ok, false); assert.equal(r.why.k, dm < 0 ? 'fb.closeOn' : 'fb.closeBack'); }
+    assert.notEqual(C.check(p, { t: p.t + 3, pm: false }, '35').why.k, 'fb.closeBack', 'three off is not close');
+  }
+  assert.equal(say(C.check(p37, { t: at(3, 6), pm: false }, '35')), 'So close! Your clock says 3:06. Turn the long hand one small step on.');
+  // Fix the Clock: the same rule, and a short hand left off its hour is still wrong
+  const fx = { type: 'fix', t: at(4, 50), show: at(4, 20), part: 'gf' };
+  assert.equal(C.check(fx, { t: at(4, 49), pm: false }, '35').ok, true);
+  assert.equal(C.check(fx, { t: at(4, 50), pm: false, off: 1 }, '35').why.k, 'fb.fixOff');
+  // elapsed time and leaving (AM and PM): on a five, 2 off is right; the wrong half of the day is not; 3:07 is exact
+  const pe = { type: 'el', a: at(8, 30), b: at(9, 10), ask: 'e', ap: true, part: 'l4' };
+  assert.deepEqual({ ...C.check(pe, { t: at(9, 9), pm: false }, '35') }, { ok: true, near: true, at: at(9, 10) });
   assert.equal(C.check(pe, { t: at(9, 10), pm: true }, '35').why.k, 'fb.wantAm');
-  // K-2 keeps its own words (a half hour off is the lesson itself)
-  assert.equal(C.check({ type: 'set', t: at(7, 30) }, { t: at(7, 0), pm: false }, 'k2').why.k, 'fb.k.setLong6');
+  assert.equal(C.check(pe, { t: at(9, 5), pm: false }, '35').ok, false);
+  const p7 = { type: 'el', a: at(15, 0), b: at(15, 7), ask: 'e', ap: true, part: 'l4' };
+  assert.equal(C.check(p7, { t: at(3, 8), pm: true }, '35').why.k, 'fb.closeBack', 'an elapsed end not on a five is exact');
+  const lv = { type: 'leave', school: at(8, 30), walk: 20, ready: 10, ask: 'leave', t: at(8, 10), ap: true, part: 'l5' };
+  assert.equal(C.check(lv, { t: at(8, 12), pm: false }, '35').ok, true);
+  assert.equal(C.check(lv, { t: at(8, 13), pm: false }, '35').ok, false);
+  // the praise line for a near answer says the exact time
+  assert.equal(C.fill(T, 'fb.exactAt', { x: { time: at(6, 30) } }), 'It is 6:30. Look where the hands are now.');
+});
+test('smooth drag: the hands are drawn exactly under the pointer (never rounded); only the time snaps', () => {
+  // the long hand, sampled all the way round from 6:00 at uneven angles: drawn at the pointer, the short hand in proportion
+  for (const step of [1]) {
+    let t = at(6, 0), raw = C.rawOf(t, 'minute');
+    for (let deg = 3.3; deg < 360; deg += 7.9) {
+      const r = C.handDrag(t, 'minute', raw, deg, step, 720); ({ t, raw } = r);
+      assert.ok(Math.abs(r.ang.minute - deg) < 1e-9, `long hand at ${deg}, drawn at ${r.ang.minute}`);
+      assert.ok(Math.abs(r.ang.hour - (180 + deg / 12)) < 1e-9, `short hand in proportion at ${deg}: ${r.ang.hour}`);
+      assert.equal(C.minute(t) % step, 0, 'the time is on the step');
+    }
+  }
+  // the short hand: drawn at the pointer, the long hand still; the minutes kept
+  let t = at(6, 20), raw = C.rawOf(t, 'hour');
+  for (const deg of [191.3, 197.7, 204.1, 222.9, 241.4]) {
+    const r = C.handDrag(t, 'hour', raw, deg, 1, 720); ({ t, raw } = r);
+    assert.ok(Math.abs(r.ang.hour - deg) < 1e-9); assert.equal(r.ang.minute, 120); assert.equal(C.minute(t), 20);
+  }
+  // past 12: the long hand carries the hour on (and AM into PM), and back
+  t = at(11, 45); raw = C.rawOf(t, 'minute');
+  for (const deg of [280, 320, 355, 5, 40, 90]) ({ t, raw } = C.handDrag(t, 'minute', raw, deg, 1, 1440));
+  assert.equal(t, at(12, 15), '11:45 AM on past 12 to 12:15 PM');
+  for (const deg of [40, 5, 355, 300, 270]) ({ t, raw } = C.handDrag(t, 'minute', raw, deg, 1, 1440));
+  assert.equal(t, at(11, 45), 'back past 12 to 11:45 AM');
 });
 test('the hour hand never moves the minutes; the minute hand carries the hour (and AM into PM)', () => {
   for (let m = 0; m < 60; m += 1) for (let deg = 0; deg < 360; deg += 11) {
