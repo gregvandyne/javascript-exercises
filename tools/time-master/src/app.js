@@ -1144,7 +1144,7 @@
       return cv;
     } catch (e) { return null; }
   }
-  /** My worksheets: the teacher's saved sets (BRB.mySets), to open, play or delete (asked on the page, never confirm()). */
+  /** My worksheets: the teacher's saved sets (BRB.mySets), to open, play or delete (asked on the page itself, never in a browser dialog). */
   function showSheets() {
     var c = screen('sheets', true);
     var top = el('div', 'tm-top'); top.appendChild(el('h2', '', t('ed.mine'))); top.appendChild(btn('tm-btn', t('ui.back'), function () { sfx('tap'); showTitle(); }, 'tm-back'));

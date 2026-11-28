@@ -255,3 +255,15 @@ test('words: 13 languages, every key\'s placeholders as in English, no em or en 
   }
   assert.doesNotMatch(HTML, /[–—]/);
 });
+
+// ---------------------------------------------------------------- the file
+test('the page is the build of tools/time-master/src (no drift), under 2 MB, and the scanner passes it with nothing to note', async () => {
+  const { build } = await import('../../tools/time-master/build.mjs');
+  assert.equal(build(), HTML, 'run node tools/time-master/build.mjs');
+  assert.ok(Buffer.byteLength(HTML) < 1024 * 1024, 'well under the 2 MB limit');
+  const { scanVersion } = await import('../../server/services/scanner.js');
+  const r = scanVersion(HTML);
+  assert.equal(r.status, 'pass'); assert.deepEqual(r.issues, []);
+  assert.doesNotMatch(HTML, /speechSynthesis|confirm\(|alert\(|leaderboard/i, 'no device voice, no confirm or alert, no leaderboard');
+  assert.doesNotMatch(HTML.replace(/\/\* time-qr:begin \*\/[\s\S]*?\/\* time-qr:end \*\//, ''), /<img\b|\.jpe?g|\.png/i, 'no photos: every picture is drawn');
+});
