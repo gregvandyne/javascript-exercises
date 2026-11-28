@@ -436,7 +436,7 @@
   "ed.mineNone": "No saved sets yet.",
   "ed.open": "Open",
   "ed.delete": "Delete",
-  "ed.deleteAsk": "Delete this set? Its link and class code will stop working.",
+  "ed.deleteAsk": "Delete this set? Students won't be able to open it any more.",
   "ed.deleteYes": "Yes, delete it",
   "ed.keep": "Keep it",
   "ed.new": "New set",
@@ -444,5 +444,12 @@
   "ed.backEdit": "Back to the set",
   "ed.preview2": "Preview: nothing is saved while you try it.",
   "ed.problems": "{n} problems",
-  "ui.start2": "Start"
+  "ui.start2": "Start",
+  "pt.write": "Write the time.",
+  "pt.draw": "Draw the hands to show {x}.",
+  "pt.fixDraw": "Draw the right hands to show {x}. What was wrong? Circle it.",
+  "pt.number": "Number the pictures in order.",
+  "pt.howLong": "How long?",
+  "pt.endAt": "It ends at:",
+  "pt.startAt": "It started at:"
 }

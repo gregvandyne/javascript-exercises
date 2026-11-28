@@ -1661,6 +1661,8 @@ export const MIGRATIONS = [
     CREATE INDEX IF NOT EXISTS idx_oomba_jobs_state ON oomba_jobs(state, created_at);
     CREATE INDEX IF NOT EXISTS idx_oomba_jobs_owner ON oomba_jobs(owner_id, state);
     CREATE INDEX IF NOT EXISTS idx_oomba_jobs_chat ON oomba_jobs(chat_id);`],
+  // Time Master (seed-games/time-master.json) is a Learn game: its own shelf step, as each new Learn game gets.
+  ['0148_time_master_shelf', "UPDATE games SET shelf='learn' WHERE source='seed' AND slug='time-master';"],
 ];
 
 /** 0121 (exported for its test): an official game's slug from `from` to `to`. Nothing happens when no official game has

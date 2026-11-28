@@ -164,6 +164,13 @@ export const GAMES = {
   // {placeholders} hold the numbers of the problem, and may also hold the game's own fill-in words (its w.* keys:
   // place names, "or", "and … tenths", "over"), so a decimal or a list reads naturally; never anything else.
   'arithmetic-lab': { title: 'Arithmetic Lab', role: 'friendly', spoken: /^say\./, fills: /^w\./ },
+  // Time Master (grades K-5): everything Time Bot says, in one friendly voice (its VOICES block). The K-2 band hears every
+  // question, piece of feedback and hint by itself; 3-5 on a tap of the speaker button. at.<h>.<mm> are the five-minute
+  // times in words ("quarter past three"), written whole by its build so they can be warmed; to-the-minute times read
+  // from the tw.*s templates with digits. Times and lengths in a line's places read as digits with the game's own w.*
+  // words ("8 30 AM", "1 hour 15 minutes"); never anything else. Button labels, screens and the teacher's side are shown,
+  // never read.
+  'time-master': { title: 'Time Master', role: 'friendly', spoken: /^(?:(?:q|fb|h|tb|at|st|act|sl|est|pl|dp|fx|lv|bd|ti)\.|tw\.(?:pastMs|toMs|past1s|to1s)$)/, fills: /^w\./ },
   // Crossword reads nothing aloud: its clues are the teacher's own words, shown on the screen.
   'crossword': { title: 'Crossword', role: 'friendly', spoken: /(?!)/ },
   // Flashcards: the cards are the teacher's own words (read on the device's voice from the card's 🔊); the AI voice reads

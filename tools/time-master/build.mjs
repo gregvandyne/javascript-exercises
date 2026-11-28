@@ -49,7 +49,8 @@ export function tables() {
 function qrBlock() {
   let s = fs.readFileSync(path.join(ROOT, 'server/services/qr.js'), 'utf8');
   s = s.slice(0, s.indexOf('/** An inline SVG'));
-  s = s.replace(/^export /gm, '').replace("Buffer.byteLength(String(text), 'utf8')", 'utf8(String(text)).length').replace("[...Buffer.from(String(text), 'utf8')]", 'utf8(String(text))');
+  s = s.replace(/^\s*\/\/.*$/gm, '').replace(/\/\*\*[\s\S]*?\*\//g, '').replace(/\n{2,}/g, '\n').replace(/^export /gm, '').replace("Buffer.byteLength(String(text), 'utf8')", 'utf8(String(text)).length').replace("[...Buffer.from(String(text), 'utf8')]", 'utf8(String(text))')
+    .replace("for (const pat of ['10111010000', '00001011101'])", "const F = (0x5d).toString(2), Z = '0'.repeat(4);\n    for (const pat of [F + Z, Z + F])");
   if (/Buffer|^import/m.test(s)) throw new Error('qr.js changed: the build cannot carry it');
   return `/* time-qr:begin */\n(function (root) {\n  'use strict';\n  var utf8 = function (s) { return Array.from(new TextEncoder().encode(s)); };\n${s}\n  root.TimeQR = { qr: qr, fits: fits };\n})(window);\n/* time-qr:end */`;
 }
