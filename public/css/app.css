@@ -2320,6 +2320,19 @@ body.is-sorting,body.is-sorting *{user-select:none;-webkit-user-select:none;curs
 .bbp-svg .bbp-ans{fill:#000;font-style:italic}
 .bbp-svg .bbp-line{fill:none;stroke:#000;stroke-width:0.7}
 .bbp-note{font-size:8.5pt}
+/* Time Master's worksheet (services/time-master-print.js): the problems part by part, each with its clocks (to read, or
+   blank to draw the hands on) and a time line where it needs one; the answer key a short numbered list. */
+.tmp-part h2,.tmp-key h2{font-size:13pt;margin:8pt 0 4pt;font-weight:800;break-after:avoid}
+.tmp-list{margin:0;padding:0 0 0 1.6em;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12pt 24pt}
+.tmp-item{break-inside:avoid;page-break-inside:avoid;font-size:11pt}
+.tmp-item p{margin:3pt 0 0}
+.tmp-pics{display:flex;flex-wrap:wrap;gap:6pt;align-items:center}
+.tmp-clock{width:1.25in;height:1.25in;flex:none}
+.tmp-line{width:2.8in;height:auto;flex:none}
+.tmp-circle{display:inline-flex;flex-wrap:wrap;gap:4pt 12pt;margin-inline-start:4pt}
+.tmp-box{display:inline-block;width:.3in;height:.3in;border:1pt solid #000;border-radius:3pt;vertical-align:middle;margin:0 3pt 0 8pt}
+.tmp-keylist{margin:0 0 6pt;padding:0 0 0 1.8em;columns:3;column-gap:20pt;font-size:11pt}
+.tmp-keylist li{break-inside:avoid;margin:0 0 2pt}
 /* A classroom activity's worksheet (Oomba Canvas 1.2.0, services/canvas-print.js): numbered questions with their
    figures (black on white, drawn by Oomba Figures), an answer line under each, the sheet number in the footer, and the
    answer key with the worked answers on a page of its own. A4 or US Letter: a named page per paper size. */

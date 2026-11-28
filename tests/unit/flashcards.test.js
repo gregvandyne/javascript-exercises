@@ -227,7 +227,7 @@ test('the page: its own page outside the Oomba Kit, Crossword\'s look in light a
 });
 
 test('registration: seeded last, Learn shelf words K-8, the word games hub, a cover, voices for its cheers only, every new key in every language', () => {
-  assert.equal(SEED_GAMES.at(-1), 'flashcards'); assert.equal(META.slug, 'flashcards'); assert.equal(META.shelf, 'learn'); assert.ok(META.notes.length > 800);
+  assert.equal(SEED_GAMES[SEED_GAMES.indexOf('time-master') - 1], 'flashcards'); assert.equal(META.slug, 'flashcards'); assert.equal(META.shelf, 'learn'); assert.ok(META.notes.length > 800);
   assert.deepEqual(SHELF_INFO.flashcards, { subject: 'words', from: 0, to: 8 }); assert.equal(LEARNING.flashcards.key, 'flashcards');
   assert.ok(HUBS.find(h => h.slug === 'word-games').games.includes('flashcards'));
   assert.ok(lines.GAMES.flashcards); assert.ok(lines.gameLines('flashcards', 'en', lines.readGame('flashcards')).length >= 3);

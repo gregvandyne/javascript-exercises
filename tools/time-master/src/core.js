@@ -1,0 +1,780 @@
+/* Time Master's core: pure functions only (no DOM, no SDK), so the tests and the server's printer run it in node:vm
+   exactly as the page does. Times are whole minutes after midnight (0 to 1439). A clock face shows them on 12 hours;
+   AM and PM go with them only where a problem says so (p.ap). Every problem set is made here from a seed, so the same
+   seed always gives the same set, and every problem is checked against its part's skill (skillOk) before it is kept:
+   a problem that does not need the skill is dropped and listed (gen().dropped). */
+(function (root) {
+  'use strict';
+
+  // ---------------------------------------------------------------- numbers and times
+  /** A small seeded random number generator (mulberry32): the same seed, the same numbers. */
+  function rng(seed) {
+    let a = (seed >>> 0) || 1;
+    const next = () => {
+      a = (a + 0x6D2B79F5) >>> 0;
+      let t = a;
+      t = Math.imul(t ^ (t >>> 15), t | 1);
+      t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+    const int = (lo, hi) => lo + Math.floor(next() * (hi - lo + 1));
+    const pick = xs => xs[Math.floor(next() * xs.length)];
+    const shuffle = xs => { const b = xs.slice(); for (let i = b.length - 1; i > 0; i--) { const j = Math.floor(next() * (i + 1)); const x = b[i]; b[i] = b[j]; b[j] = x; } return b; };
+    return { next, int, pick, shuffle };
+  }
+  const DAY = 1440;
+  const mod = (n, m) => ((n % m) + m) % m;
+  /** Minutes after midnight from an hour (0 to 23) and minutes. */
+  const at = (h, m) => mod(h * 60 + m, DAY);
+  /** The hour as a 12-hour clock shows it (1 to 12). */
+  const h12 = t => { const h = Math.floor(mod(t, DAY) / 60) % 12; return h === 0 ? 12 : h; };
+  const minute = t => mod(t, 60);
+  const isPm = t => mod(t, DAY) >= 720;
+  const pad = n => String(n).padStart(2, '0');
+  /** "3:05": the digital clock. */
+  const digital = t => `${h12(t)}:${pad(minute(t))}`;
+  /** Minutes from a to b, forward (past midnight counts on). */
+  const elapsed = (a, b) => mod(b - a, DAY);
+  /** The hour marks strictly inside the interval from a to b: 9:45 to 10:20 -> [600] (10:00); 9:00 to 10:00 -> []. */
+  function hourMarks(a, b) {
+    const out = [], n = elapsed(a, b);
+    for (let x = Math.floor(a / 60) * 60 + 60; x < a + n; x += 60) out.push(mod(x, DAY));
+    return out;
+  }
+  /** Does the interval from a to b pass an hour mark (9:45 to 10:20 passes 10:00)? */
+  const crossesHour = (a, b) => hourMarks(a, b).length > 0;
+  /** Hours and minutes of a length: 75 -> { h: 1, m: 15 }. */
+  const split = n => ({ h: Math.floor(n / 60), m: n % 60 });
+  /** A time with AM/PM from a 12-hour face time and the PM flag. */
+  const withAp = (t12, pm) => mod(mod(t12, 720) + (pm ? 720 : 0), DAY);
+
+  // ---------------------------------------------------------------- time in words (keys of the game's word table)
+  /** How a time is said: 'oclock' | 'half' | 'qpast' | 'qto' | 'past' | 'to'. */
+  function kindOf(t) {
+    const m = minute(t);
+    return m === 0 ? 'oclock' : m === 30 ? 'half' : m === 15 ? 'qpast' : m === 45 ? 'qto' : m < 30 ? 'past' : 'to';
+  }
+  /** The time in words, from a word table T (the game's I18N row): "quarter past three". Five-minute times use the
+   *  table's minute words, other minutes digits ("7 minutes past three"). The build writes the same phrase for every
+   *  five-minute time as a fixed spoken line (at.<h>.<mm>), so this is the one place the words are made. */
+  function phrase(t, T) {
+    const k = kindOf(t), m = minute(t), h = T['hr.' + h12(t)], n = T['hr.' + h12(t + 60)];
+    // digits too, for the languages that say times with them (hd, nd: the hour and the next; d: the minutes, "05")
+    const base = { h, n, hd: h12(t), nd: h12(t + 60), d: pad(m) };
+    const f = (key, v) => String(T[key] || '').replace(/\{(\w+)\}/g, (x, y) => (v[y] != null ? v[y] : x));
+    if (k !== 'past' && k !== 'to') return f('tw.' + k, base);
+    // m, t: the minute words; tg: "to" minutes in the form a language needs after its "to" word (mng.*, else mn.*)
+    if (m % 5 === 0) return f('tw.' + k, { ...base, m: T['mn.' + m], t: T['mn.' + (60 - m)], tg: T['mng.' + (60 - m)] || T['mn.' + (60 - m)] });
+    const one = k === 'past' ? m === 1 : m === 59;
+    return f('tw.' + k + (one ? '1' : 'M'), { ...base, m, t: 60 - m, tg: 60 - m });
+  }
+  /** The spoken line for a time: a five-minute time's fixed line (at.3.15), or the minute template with digits. */
+  function sayTime(t) {
+    const m = minute(t), k = kindOf(t);
+    if (m % 5 === 0) return { k: `at.${h12(t)}.${pad(m)}` };
+    const one = k === 'past' ? m === 1 : m === 59;
+    return { k: 'tw.' + k + (one ? '1' : 'M') + 's', v: { h: h12(t), n: h12(t + 60), hd: h12(t), nd: h12(t + 60), d: pad(m), m, t: 60 - m, tg: 60 - m } };
+  }
+  /** The part of the day a time is in, for "in the afternoon": morning (5 AM to noon), afternoon (to 6 PM), evening (to
+   *  9 PM), night. */
+  const dayPartOf = t => { const x = mod(t, DAY); return x < 720 ? (x < 300 ? 'night' : 'morning') : x < 1080 ? 'afternoon' : x < 1260 ? 'evening' : 'night'; };
+  /** A length's key in the word table: dur.hm, dur.h1, dur.h, dur.m1, dur.m. */
+  function durOf(n) {
+    const { h, m } = split(n);
+    if (h && m) return { k: h === 1 ? 'dur.h1m' : 'dur.hm', v: { h, m } };
+    if (h) return { k: h === 1 ? 'dur.h1' : 'dur.h', v: { h } };
+    return { k: m === 1 ? 'dur.m1' : 'dur.m', v: { m } };
+  }
+
+  /**
+   * A line from the word table with its places filled. v's values: a number, a string, { time, ap } (a time: "8:30 AM",
+   * spoken "8 30 AM"), { len } (a length: "1 hour 15 minutes", spoken with the table's w.* words) or { key } (another
+   * line, shown only). spoken: the form the AI voice reads (no colon: the voice's allowlist takes numbers and the
+   * table's w.* words in a line's places, server/services/tts-lines.js).
+   */
+  function fill(T, k, v, spoken) {
+    const s = T[k] != null ? T[k] : k;
+    if (!v) return s;
+    return String(s).replace(/\{(\w+)\}/g, (x, y) => (v[y] == null ? x : val(T, v[y], spoken)));
+  }
+  function val(T, x, spoken) {
+    if (typeof x === 'number' || typeof x === 'string') return String(x);
+    if (x.time !== undefined) {
+      const t = x.time, ap = x.ap ? ' ' + T[isPm(t) ? 'w.pm' : 'w.am'] : '';
+      if (!spoken) return digital(t) + ap;
+      return minute(t) === 0 ? `${h12(t)}${ap || ' ' + T['w.oclock']}` : `${h12(t)} ${pad(minute(t))}${ap}`;
+    }
+    if (x.len !== undefined) {
+      if (!spoken) { const d = durOf(x.len); return fill(T, d.k, d.v); }
+      const { h, m } = split(x.len), out = [];
+      if (h) out.push(`${h} ${T[h === 1 ? 'w.hour' : 'w.hours']}`);
+      if (m || !h) out.push(`${m} ${T[m === 1 ? 'w.minute' : 'w.minutes']}`);
+      return out.join(' ');
+    }
+    if (x.key !== undefined) return T[x.key] != null ? T[x.key] : x.key;
+    return '';
+  }
+
+  // ---------------------------------------------------------------- the clock face
+  /** The number on the face a minute hand points at (15 -> 3), or null between numbers. */
+  const minuteNumber = m => (m % 5 === 0 ? (m === 0 ? 12 : m / 5) : null);
+  /** The angle of each hand (degrees clockwise from 12) for a time on the face; hourOff turns the hour hand away from
+   *  where it belongs (Fix the Clock's "the hour hand is still on the 7"). */
+  const handAngles = (t, hourOff) => ({ minute: minute(t) * 6, hour: mod((mod(t, 720) / 720) * 360 + (hourOff || 0), 360) });
+  /**
+   * A drag of one hand to an angle, from the time before: the new time on the 12-hour face (0 to 719). The hands are
+   * coupled: the minute hand carries the hour with it (on past 12 moves the hour on, back past 12 moves it back), and
+   * the hour hand sets the time directly, so the minute hand follows it. step: what the time snaps to (1 minute in
+   * 3-5, 30 minutes in K-2: the hour and the half hour).
+   */
+  function dragTo(before, hand, deg, step) {
+    const s = step || 1, t0 = mod(before, 720);
+    if (hand === 'minute') {
+      const want = mod(Math.round(mod(deg, 360) / 6), 60);
+      let d = want - minute(t0);
+      if (d > 30) d -= 60;
+      if (d < -30) d += 60;
+      return mod(Math.round((t0 + d) / s) * s, 720);
+    }
+    return mod(Math.round(((mod(deg, 360) / 360) * 720) / s) * s, 720);
+  }
+  const angleGap = (a, b) => { const y = Math.abs(mod(a - b, 360)); return Math.min(y, 360 - y); };
+  /** Which hand a press takes, at this angle and this distance from the middle (0 the middle, 1 the rim): the nearer
+   *  hand by angle, the minute hand on a tie or beyond the hour hand's tip, so a press anywhere on the face drags. */
+  function handFor(t, deg, r, hourOff) {
+    const a = handAngles(t, hourOff), dm = angleGap(deg, a.minute), dh = angleGap(deg, a.hour);
+    if (r !== undefined && r > 0.62) return 'minute';   // beyond the hour hand's tip: only the long hand reaches here
+    if (r !== undefined && r <= 0.45 && dh <= 20) return 'hour';   // close in, on the short hand (even over the long one)
+    return dh + 8 < dm ? 'hour' : 'minute';
+  }
+
+  // ---------------------------------------------------------------- the parts of the game
+  // kind: level (the lessons), game (Match, Fix, Real Life), beat (Beat the Clock: never in a set). n: problems a run.
+  const PARTS = {
+    k2: [
+      { id: 'k1', kind: 'level', n: 8, badge: 'oclockStar' },
+      { id: 'k2', kind: 'level', n: 8, badge: 'halfHero' },
+      { id: 'k3', kind: 'level', n: 8, badge: 'dayParts' },
+      { id: 'k4', kind: 'level', n: 8, badge: 'dayOrder' },
+      { id: 'gm', kind: 'game', n: 8 },
+      { id: 'gf', kind: 'game', n: 6 },
+    ],
+    '35': [
+      { id: 'l1', kind: 'level', n: 8, badge: 'oclockStar' },
+      { id: 'l2', kind: 'level', n: 8, badge: 'quarterMaster' },
+      { id: 'l3', kind: 'level', n: 8, badge: 'minuteMaster' },
+      { id: 'l4', kind: 'level', n: 10, badge: 'elapsedExpert' },
+      { id: 'l5', kind: 'level', n: 10, badge: 'dayPlanner' },
+      { id: 'gm', kind: 'game', n: 8 },
+      { id: 'gf', kind: 'game', n: 6 },
+      { id: 'gr', kind: 'game', n: 10 },
+      { id: 'gb', kind: 'beat', n: 10 },
+    ],
+  };
+  const BANDS = ['k2', '35'];
+  const partOf = (band, id) => (PARTS[band] || []).find(p => p.id === id) || null;
+  /** The parts a teacher can put in a set (Beat the Clock never: it is timed, and only the student's own). */
+  const assignable = band => (PARTS[band] || []).filter(p => p.kind !== 'beat').map(p => p.id);
+  const levels = band => (PARTS[band] || []).filter(p => p.kind === 'level').map(p => p.id);
+  /** What a part unlocks after, the first time through (then any part can be entered). */
+  function unlockedBy(band, id) {
+    const ls = levels(band), i = ls.indexOf(id);
+    if (i > 0) return ls[i - 1];
+    if (i === 0) return null;
+    if (id === 'gr') return 'l4';
+    return ls[0];   // Match, Fix and Beat the Clock open after the first level
+  }
+
+  // ---------------------------------------------------------------- the day (K-2 pictures, 3-5 planning)
+  const ACTS = {
+    wake: { part: 'morning', order: 1 }, brush: { part: 'morning', order: 2 }, breakfast: { part: 'morning', order: 3 },
+    school: { part: 'morning', order: 4 }, play: { part: 'afternoon', order: 5 }, dinner: { part: 'evening', order: 6 },
+    bath: { part: 'evening', order: 7 }, bed: { part: 'night', order: 8 },
+    sunrise: { part: 'morning', order: 0 }, lunch: { part: 'afternoon', order: 0 }, park: { part: 'afternoon', order: 0 },
+    sunset: { part: 'evening', order: 0 }, story: { part: 'evening', order: 0 }, stars: { part: 'night', order: 0 },
+    owl: { part: 'night', order: 0 }, rooster: { part: 'morning', order: 0 },
+  };
+  const ROUTINE = ['wake', 'brush', 'breakfast', 'school', 'play', 'dinner', 'bath', 'bed'];
+  const DAY_PARTS = ['morning', 'afternoon', 'evening', 'night'];
+  // Things that take a short or a long time (K-2), and how long things take (3-5 estimates, in minutes).
+  const SHORT_LONG = { song: 'short', teeth: 'short', sneeze: 'short', shoes: 'short', handwash: 'short', schoolday: 'long', sleep: 'long', movie: 'long', trip: 'long', garden: 'long' };
+  const ESTIMATES = [
+    { thing: 'teeth', ans: 2, wrong: [120, 20] }, { thing: 'movie', ans: 120, wrong: [2, 12] },
+    { thing: 'walk', ans: 15, wrong: [150, 1] }, { thing: 'lunch', ans: 30, wrong: [3, 300] },
+    { thing: 'shoes', ans: 1, wrong: [60, 30] }, { thing: 'sleep', ans: 600, wrong: [10, 60] },
+    { thing: 'song', ans: 3, wrong: [30, 180] },
+  ];
+  // Plan Your Day's activities and how long each takes there (minutes).
+  const PLAN = { breakfast: 20, school: 360, practice: 60, homework: 30, free: 60, snack: 15, reading: 25, game: 20, chores: 15 };
+  // Which comes first, and why (it has a deadline, it can't wait, it is needed soon).
+  const PRIO = [['homework', 'tv', 'deadline'], ['packBag', 'game', 'bus'], ['feedPet', 'drawing', 'hungry'], ['practice', 'cartoon', 'coach']];
+
+  // ---------------------------------------------------------------- the skills
+  /** Does this problem need its part's skill? (The generator's own check, and the tests'.) */
+  function skillOk(part, p) {
+    const m = p.t === undefined ? null : minute(p.t);
+    const rs = p.type === 'read' || p.type === 'set';
+    switch (part) {
+      case 'k1': return rs && m === 0;
+      case 'k2': return rs && m === 30;
+      case 'k3': return (p.type === 'part' && DAY_PARTS.includes(p.ans) && ACTS[p.act] && ACTS[p.act].part === p.ans)
+        || (p.type === 'order' && p.by === 'part' && p.acts.length >= 3 && new Set(p.ans.map(a => ACTS[a].part)).size === p.ans.length);
+      case 'k4': return (p.type === 'order' && p.by === 'routine' && p.acts.length >= 3 && p.ans.every((a, i) => i === 0 || ACTS[a].order > ACTS[p.ans[i - 1]].order))
+        || (p.type === 'next' && ACTS[p.act].order > 0 && ACTS[p.ans].order === ACTS[p.act].order + (p.ask === 'after' ? 1 : -1))
+        || (p.type === 'len' && SHORT_LONG[p.thing] === p.ans);
+      case 'l1': return rs && (m === 0 || m === 30);
+      case 'l2': return rs && (m === 15 || m === 45);
+      case 'l3': return rs && m % 15 !== 0;
+      case 'l4': case 'gr': {
+        if (p.type !== 'el') return false;
+        const n = elapsed(p.a, p.b);
+        // a real interval (5 minutes to 3 hours) asked one of the three ways; Real Life tells it as a story
+        return n >= 5 && n <= 180 && ['d', 'e', 's'].includes(p.ask) && (part !== 'gr' || !!p.story);
+      }
+      case 'l5': {
+        if (p.type === 'sched') return p.items.length >= 3 && p.ans === (p.start + p.items.reduce((s, x) => s + x[1], 0) <= p.by ? 'yes' : 'no');
+        if (p.type === 'est') return p.choices.includes(p.ans) && p.choices.length === 3;
+        if (p.type === 'bud') return p.ans === (p.items[0][1] + p.items[1][1] <= p.free ? 'yes' : 'no');
+        if (p.type === 'leave') return p.t === p.school - p.walk - (p.ask === 'ready' ? p.ready : 0);
+        if (p.type === 'prio') return p.choices.includes(p.ans);
+        return false;
+      }
+      case 'gm': return p.type === 'pair' && (p.with === 'digital' || p.with === 'words');
+      case 'gf': return p.type === 'fix' && fixWhat(p.show, p.t, p.off) !== null;
+      case 'gb': return p.type === 'read';
+      default: return false;
+    }
+  }
+  /** What is wrong on a clock that shows `show` (its hour hand turned by off) for the time `want`: 'minute' (the
+   *  minute hand points wrong, the hour is right), 'hour' (the minute hand is right), 'both', or null when it is right. */
+  function fixWhat(show, want, off) {
+    if (mod(show, 720) === mod(want, 720) && !off) return null;
+    if (minute(show) === minute(want)) return 'hour';
+    return h12(show) === h12(want) ? 'minute' : 'both';
+  }
+
+  // ---------------------------------------------------------------- reading a clock: choices and mistakes
+  /** Four times to pick from for a clock: the time, and the mistakes children make reading it (the hands swapped, the
+   *  hour hand read as the next hour or the one before, the number the minute hand is on read as minutes, quarter past
+   *  and quarter to mixed up). */
+  function readChoices(t, r, step) {
+    const m = minute(t), h = h12(t), out = [mod(t, 720)];
+    // K-2 (step 30) reads only the hour and the half hour, so every choice is one of those
+    const add = x => { x = mod(x, 720); if (step === 30 && minute(x) % 30) return; if (!out.includes(x) && out.length < 4) out.push(x); };
+    if (m === 15 || m === 45) add(at(h, 60 - m));                            // quarter past and quarter to mixed up
+    if (m > 30) add(at(h + 1, m));                                           // the hour hand read as the next hour
+    if (m >= 10 && m % 5 === 0) add(at(h, m / 5));                           // the minute number read as minutes
+    if (m % 5 === 0) add(at(m === 0 ? 12 : m / 5, h === 12 ? 0 : h * 5));    // the hands swapped
+    if (m === 0 || m === 30) add(at(h, 30 - m));                             // o'clock and half past mixed up
+    add(t + 60); add(t - 60);
+    let guard = 0;
+    while (out.length < 4 && guard++ < 80) add(t + r.int(1, 10) * (step || 5));
+    return r.shuffle(out);
+  }
+  /** Why a picked time is not the clock's: a line with the problem's own numbers, and the mistake (for the hints). */
+  function readWhy(t, pick, band) {
+    const m = minute(t), pm = minute(pick), num = minuteNumber(m) || 12, h = h12(t);
+    if (band === 'k2') {
+      if (m === pm) return { k: 'fb.k.short', v: { h }, last: 'hour' };
+      return { k: m === 0 ? 'fb.k.long12' : 'fb.k.long6', v: {}, last: 'minute' };
+    }
+    if (m === pm && h12(pick) !== h) {
+      if (m > 30) return { k: 'fb.hourNext', v: { h, n: h12(t + 60) }, last: 'hour' };
+      return { k: 'fb.hourIs', v: { h }, last: 'hour' };
+    }
+    if (m === 0 && h12(pick) === (pm / 5 || 12)) return { k: 'fb.swap', v: { h }, last: 'minute' };
+    if ((m === 15 && pm === 45) || (m === 45 && pm === 15)) return { k: m === 45 ? 'fb.qto' : 'fb.qpast', v: { n: num, m, h: m === 45 ? h12(t + 60) : h }, last: 'minute' };
+    if (minuteNumber(m) !== null && pm === num) return { k: 'fb.minNumber', v: { n: num, m }, last: 'minute' };
+    if (minuteNumber(m) !== null) return { k: 'fb.minIs', v: { n: num, m, w: pm }, last: 'minute' };
+    return { k: 'fb.minCount', v: { b: Math.floor(m / 5) || 12, x: Math.floor(m / 5) * 5, m }, last: 'minute' };
+  }
+  /** Why a clock the student set is not the time (set the clock, Fix the Clock, find the end or start). */
+  function setWhy(want, got, band, ap) {
+    const wm = minute(want), gm = minute(got), gn = minuteNumber(gm), wn = minuteNumber(wm);
+    if (band === 'k2') {
+      if (wm !== gm) return { k: wm === 0 ? 'fb.k.setLong12' : 'fb.k.setLong6', v: {}, last: 'minute' };
+      return { k: 'fb.k.setShort', v: { h: h12(want) }, last: 'hour' };
+    }
+    if (wm !== gm) {
+      if (gn !== null && wn !== null) return { k: 'fb.setMin', v: { n: gn, m: gm, w: wn, x: wm }, last: 'minute' };
+      return { k: 'fb.setMinAny', v: { m: gm, x: wm }, last: 'minute' };
+    }
+    if (h12(want) !== h12(got)) return wm > 30 ? { k: 'fb.setHourTo', v: { h: h12(want), n: h12(want + 60) }, last: 'hour' } : { k: 'fb.setHour', v: { h: h12(got), w: h12(want) }, last: 'hour' };
+    if (ap && isPm(want) !== isPm(got)) return { k: isPm(want) ? 'fb.wantPm' : 'fb.wantAm', v: {}, last: 'ap' };
+    return null;
+  }
+  /** Hints for reading or setting a time, from the problem's numbers: the first about the last mistake. */
+  function clockHints(t, last, band) {
+    const m = minute(t), num = minuteNumber(m) || 12, k = kindOf(t), h = h12(t), n = h12(t + 60);
+    if (band === 'k2') {
+      const long = { k: m === 0 ? 'h.k.long12' : 'h.k.long6', v: {} };
+      const short = { k: m === 0 ? 'h.k.shortOn' : 'h.k.shortPast', v: { h } };
+      return last === 'hour' ? [short, long, { k: 'h.k.both', v: {} }] : [long, short, { k: 'h.k.both', v: {} }];
+    }
+    const minuteHint = k === 'oclock' ? { k: 'h.oclock', v: {} } : k === 'half' ? { k: 'h.half', v: {} }
+      : k === 'qpast' ? { k: 'h.qpast', v: {} } : k === 'qto' ? { k: 'h.qto', v: { n } }
+        : m % 5 === 0 ? { k: m < 30 ? 'h.count5' : 'h.countTo', v: { n: num, m, t: 60 - m } } : { k: 'h.countOne', v: { b: Math.floor(m / 5) || 12, x: Math.floor(m / 5) * 5, m } };
+    const hourHint = m > 30 ? { k: 'h.hourBefore', v: { h, n } } : m === 0 ? { k: 'h.hourOn', v: { h } } : { k: 'h.hourAfter', v: { h, n } };
+    const first = last === 'hour' ? hourHint : last === 'ap' ? { k: 'h.ap', v: {} } : minuteHint;
+    const rest = [minuteHint, hourHint].filter(x => x !== first);
+    return [first, ...rest, { k: 'h.say', v: {} }].slice(0, 3);
+  }
+
+  // ---------------------------------------------------------------- elapsed time
+  /** The lengths to pick from for "how long?": the length, and the mistakes (taking the minutes away without crossing
+   *  the hour, counting an hour as 100 minutes, an hour too many or too few). */
+  function lengthChoices(a, b, r) {
+    const n = elapsed(a, b), out = [n];
+    const add = x => { if (x > 0 && x < 600 && !out.includes(x) && out.length < 4) out.push(x); };
+    const ma = minute(a), mb = minute(b);
+    if (mb < ma) add(ma - mb);                                              // 9:45 to 10:20 as 45 - 20 = 25
+    const asNumbers = (Math.floor(b / 60) * 100 + mb) - (Math.floor(a / 60) * 100 + ma);
+    if (asNumbers !== n) add(asNumbers);                                    // 10:20 - 9:45 as 1020 - 945 = 75
+    add(n + 60); add(n - 60); add(n + 10); add(n - 5);
+    let guard = 0;
+    while (out.length < 4 && guard++ < 50) add(n + r.int(1, 6) * 5);
+    return r.shuffle(out);
+  }
+  /** Why a length is not the one asked for (find the elapsed time). */
+  function lengthWhy(a, b, pick) {
+    const n = elapsed(a, b), marks = hourMarks(a, b), ma = minute(a), mb = minute(b);
+    if (marks.length && mb < ma && pick === ma - mb) return { k: 'fb.crossHour', v: { a: { time: a }, b: { time: b }, h: { time: marks[0] }, x: 60 - ma, y: mb }, last: 'cross' };
+    const asNumbers = (Math.floor(b / 60) * 100 + mb) - (Math.floor(a / 60) * 100 + ma);
+    if (pick === asNumbers && marks.length) return { k: 'fb.hundred', v: { h: { time: marks[0] } }, last: 'cross' };
+    if (pick - n === 60) return { k: 'fb.hourTooMany', v: {}, last: 'hours' };
+    if (n - pick === 60) return { k: 'fb.hourTooFew', v: {}, last: 'hours' };
+    if (marks.length) return { k: 'fb.hopTo', v: { h: { time: marks[0] }, x: 60 - ma }, last: 'cross' };
+    return { k: 'fb.countOn', v: { a: ma, b: mb, n }, last: 'count' };
+  }
+  /** Why an end or start time is not the one asked for (find the end, find the start). */
+  function timeWhy(p, got) {
+    const n = elapsed(p.a, p.b), want = p.ask === 'e' ? p.b : p.a;
+    if (mod(got, 720) === mod(want, 720) && p.ap && isPm(got) !== isPm(want)) return { k: isPm(want) ? 'fb.wantPm' : 'fb.wantAm', v: {}, last: 'ap' };
+    const off = p.ask === 'e' ? elapsed(p.a, got) : elapsed(got, p.b);
+    if (minute(got) === minute(want)) return { k: 'fb.elHour', v: { got: { time: got, ap: !!p.ap }, x: { len: off }, n: { len: n } }, last: 'hours' };
+    return { k: p.ask === 'e' ? 'fb.elEnd' : 'fb.elStart', v: { got: { time: got, ap: !!p.ap }, x: { len: off }, n: { len: n } }, last: 'count' };
+  }
+  /** Hints for elapsed time, as Number Quest teaches it: hop to the next hour, then the hours, then the minutes left. */
+  function elapsedHints(p, last) {
+    const n = elapsed(p.a, p.b), marks = hourMarks(p.a, p.b), ma = minute(p.a), { h, m } = split(n);
+    if (p.ask === 'd') {
+      if (!marks.length) return [{ k: 'h.elSame', v: { a: ma, b: minute(p.b) } }, { k: 'h.elCount', v: { a: ma, b: minute(p.b), n } }, { k: 'h.timeline', v: {} }];
+      const first = 60 - ma, rest = n - first;
+      const hop = { k: 'h.elHop', v: { a: { time: p.a }, h: { time: marks[0] }, x: first } };
+      const left = { k: 'h.elRest', v: { h: { time: marks[0] }, b: { time: p.b }, y: { len: rest }, x: first, n: { len: n } } };
+      return last === 'hours' ? [left, hop, { k: 'h.timeline', v: {} }] : [hop, left, { k: 'h.timeline', v: {} }];
+    }
+    const hours = { k: p.ask === 'e' ? 'h.elAddHours' : 'h.elBackHours', v: { a: { time: p.a }, b: { time: p.b }, h, m } };
+    const mins = { k: p.ask === 'e' ? 'h.elAddMin' : 'h.elBackMin', v: { m, x: 60 - minute(p.ask === 'e' ? p.a : p.b) } };
+    const ap = { k: 'h.ap', v: {} };
+    const out = last === 'ap' ? [ap, hours, mins] : last === 'count' && h ? [mins, hours] : [hours, mins];
+    return out.concat({ k: 'h.timeline', v: {} }).slice(0, 3);
+  }
+  /** The timeline's window for an interval: whole hours around it, at least two hours wide. */
+  function windowFor(a, b) {
+    const n = elapsed(a, b);
+    const w0 = Math.floor(a / 60) * 60;
+    let w1 = Math.ceil((a + n) / 60) * 60;
+    if (w1 === a + n) w1 += 60;
+    if (w1 - w0 < 120) w1 = w0 + 120;
+    return [w0, w1];
+  }
+
+  // ---------------------------------------------------------------- the generators
+  const R = (h, m) => at(h, m);
+  // The given lists (the build prompt's), used for seed 0: a teacher's default set, and the first time through.
+  const FIXED = {
+    k1: [R(3, 0), R(7, 0), R(12, 0), R(9, 0), R(5, 0), R(1, 0), R(10, 0), R(6, 0), R(2, 0), R(8, 0), R(11, 0), R(4, 0)],
+    k2: [R(3, 30), R(7, 30), R(12, 30), R(9, 30), R(6, 30), R(11, 30), R(4, 30), R(8, 30), R(1, 30), R(10, 30), R(2, 30), R(5, 30)],
+    l1: [R(3, 0), R(6, 30), R(9, 0), R(1, 30), R(12, 0), R(4, 30), R(8, 0), R(11, 30), R(2, 0), R(7, 30), R(10, 0), R(5, 30)],
+    l2: [R(2, 15), R(5, 45), R(8, 15), R(11, 45), R(3, 15), R(6, 45), R(9, 15), R(10, 45), R(1, 15), R(12, 45), R(4, 15), R(7, 45)],
+    l3five: [R(4, 5), R(4, 10), R(4, 20), R(4, 25), R(4, 35), R(4, 40), R(4, 50), R(4, 55)],
+    l3one: [R(3, 7), R(3, 23), R(3, 41), R(3, 58), R(5, 12), R(6, 33)],
+    l4: [
+      { a: R(9, 0), b: R(9, 45), ask: 'd' }, { a: R(9, 45), b: R(10, 20), ask: 'd' }, { a: R(14, 15), b: R(15, 5), ask: 'd' },
+      { a: R(8, 30), b: R(9, 10), ask: 'e' }, { a: R(10, 35), b: R(11, 0), ask: 's' }, { a: R(13, 20), b: R(14, 5), ask: 'd' },
+      { a: R(15, 45), b: R(17, 5), ask: 'e' }, { a: R(15, 20), b: R(16, 30), ask: 's' }, { a: R(18, 50), b: R(19, 35), ask: 'd' },
+      { a: R(10, 15), b: R(11, 10), ask: 'e' },
+    ],
+  };
+  // Real Life: ten story shapes (the times change with the seed; the shape of each story stays). ask: d (how long),
+  // e (when does it end), s (when did it start). Each makes { a, b } from the random numbers.
+  const STORIES = [
+    { story: 'early', pic: 'bell', ask: 'd', fix: [R(8, 5), R(8, 30)], make: r => { const b = R(8, r.pick([15, 30, 45])); return { a: b - r.pick([15, 20, 25, 35]), b }; } },
+    { story: 'lunch', pic: 'lunch', ask: 'd', fix: [R(11, 40), R(12, 15)], make: r => { const b = R(12, r.pick([0, 10, 15, 20])); return { a: b - r.pick([25, 35, 40, 45]), b }; } },
+    { story: 'busTo', pic: 'bus', ask: 'e', fix: [R(7, 45), R(8, 20)], make: r => { const a = R(7, r.pick([35, 40, 45, 50])); return { a, b: a + r.pick([25, 30, 35, 40]) }; } },
+    { story: 'busFrom', pic: 'bus', ask: 's', fix: [R(7, 45), R(8, 20)], make: r => { const b = R(8, r.pick([10, 15, 20, 25])); return { a: b - r.pick([25, 30, 35, 40]), b }; } },
+    { story: 'practice', pic: 'practice', ask: 'e', fix: [R(16, 0), R(17, 15)], make: r => { const a = R(r.pick([15, 16]), r.pick([0, 15, 30])); return { a, b: a + r.pick([60, 75, 90]) }; } },
+    { story: 'game', pic: 'practice', ask: 'd', fix: [R(14, 30), R(16, 5)], make: r => { const a = R(14, r.pick([15, 30, 40])); return { a, b: a + r.pick([65, 80, 95]) }; } },
+    { story: 'cake', pic: 'oven', ask: 'e', fix: [R(15, 20), R(16, 5)], make: r => { const a = R(15, r.pick([20, 25, 35])); return { a, b: a + r.pick([40, 45, 50]) }; } },
+    { story: 'dinner', pic: 'oven', ask: 's', fix: [R(17, 10), R(18, 0)], make: r => { const b = R(18, r.pick([0, 15, 30])); return { a: b - r.pick([40, 45, 50, 55]), b }; } },
+    { story: 'movieEnd', pic: 'movie', ask: 'e', fix: [R(19, 10), R(21, 0)], make: r => { const a = R(19, r.pick([5, 10, 20])); return { a, b: a + r.pick([95, 100, 110]) }; } },
+    { story: 'movieStart', pic: 'movie', ask: 's', fix: [R(19, 10), R(21, 0)], make: r => { const b = R(21, r.pick([0, 10, 15])); return { a: b - r.pick([95, 100, 110]), b }; } },
+  ];
+  // Fix the Clock (3-5): a story's time, and the clock as it was set wrong (off: the hour hand left behind, in degrees).
+  const FIX_FIXED = [
+    { t: R(4, 50), show: R(4, 20), story: 'fixSnack' }, { t: R(7, 45), show: R(7, 45), off: -22.5, story: 'fixRead' },
+    { t: R(2, 30), show: R(6, 10), story: 'fixPark' }, { t: R(9, 15), show: R(9, 45), story: 'fixBus' },
+    { t: R(11, 0), show: R(12, 55), story: 'fixLunch' }, { t: R(3, 45), show: R(4, 45), story: 'fixBath' },
+  ];
+  const FIX_STORIES = ['fixSnack', 'fixRead', 'fixPark', 'fixBus', 'fixLunch', 'fixBath'];
+
+  /** Read or set problems, taking turns, for a list of times. */
+  function readOrSet(list, r, band) {
+    const step = band === 'k2' ? 30 : 5;
+    return list.map((t, i) => {
+      const p = { type: i % 2 === 0 ? 'read' : 'set', t: mod(t, 720), show: band === 'k2' || i % 4 < 2 ? 'digital' : 'words' };
+      if (p.type === 'read') p.choices = readChoices(p.t, r, step);
+      return p;
+    });
+  }
+  const FIVES = [5, 10, 20, 25, 35, 40, 50, 55];
+  const ONES = Array.from({ length: 60 }, (_, i) => i).filter(m => m % 5 !== 0);
+  /** New times on a level's grain. */
+  function someTimes(part, n, r) {
+    const out = [], seen = new Set();
+    const one = i => {
+      const h = r.int(1, 12);
+      if (part === 'k1') return at(h, 0);
+      if (part === 'k2') return at(h, 30);
+      if (part === 'l1') return at(h, i % 2 ? 30 : 0);
+      if (part === 'l2') return at(h, i % 2 ? 45 : 15);
+      if (part === 'l3') return at(h, i < Math.ceil(n / 2) ? r.pick(FIVES) : r.pick(ONES));
+      return at(h, r.int(0, 59));
+    };
+    let guard = 0;
+    while (out.length < n && guard++ < 500) { const t = mod(one(out.length), 720); if (seen.has(t)) continue; seen.add(t); out.push(t); }
+    return out;
+  }
+
+  /**
+   * The problems of one part: gen(band, part, { seed, n, pool }) -> { problems, dropped }. seed 0 is the given set (the
+   * build prompt's lists where there are any); any other seed makes new numbers in the same shapes. pool: for Beat the
+   * Clock, the levels the student has finished (their times are mixed). Every problem passes skillOk(part) or is
+   * dropped (and listed in dropped, so a test can see none ever is).
+   */
+  function gen(band, part, o) {
+    o = o || {};
+    const def = partOf(band, part);
+    const n = Math.max(1, Math.min(12, o.n || (def ? def.n : 8)));
+    const seed = (o.seed || 0) >>> 0;
+    const r = rng(seed * 31 + part.charCodeAt(0) * 7 + part.charCodeAt(1) * 3 + (band === 'k2' ? 1000 : 2000));
+    const fixed = seed === 0;
+    let ps = [];
+    if (part === 'k1' || part === 'k2' || part === 'l1' || part === 'l2') {
+      ps = readOrSet(fixed ? FIXED[part].slice(0, n) : someTimes(part, n, r), r, band);
+    } else if (part === 'l3') {
+      const half = Math.ceil(n / 2);
+      ps = readOrSet(fixed ? FIXED.l3five.slice(0, half).concat(FIXED.l3one.slice(0, n - half)) : someTimes('l3', n, r), r, band);
+    } else if (part === 'k3') {
+      const acts = r.shuffle(Object.keys(ACTS));
+      for (let i = 0; i < n; i++) {
+        if (i % 4 === 3) {
+          // order pictures of a day, one from each part of the day
+          const k = i % 8 === 7 ? 4 : 3, parts = r.shuffle(DAY_PARTS).slice(0, k).sort((x, y) => DAY_PARTS.indexOf(x) - DAY_PARTS.indexOf(y));
+          const pics = parts.map(pt => r.pick(Object.keys(ACTS).filter(a => ACTS[a].part === pt)));
+          let acts2 = r.shuffle(pics); if (acts2.join() === pics.join()) acts2 = acts2.slice(1).concat(acts2[0]);
+          ps.push({ type: 'order', acts: acts2, ans: pics, by: 'part' });
+        } else {
+          const act = acts[i % acts.length];
+          ps.push({ type: 'part', act, ans: ACTS[act].part, choices: DAY_PARTS.slice() });
+        }
+      }
+    } else if (part === 'k4') {
+      const things = r.shuffle(Object.keys(SHORT_LONG));
+      for (let i = 0; i < n; i++) {
+        const kind = i % 3;
+        if (kind === 0) {
+          const k = i === 0 && fixed ? 8 : i % 2 ? 4 : 3;
+          let pics;
+          if (k === 8) pics = ROUTINE.slice();
+          else { const start = r.int(0, ROUTINE.length - k); pics = ROUTINE.slice(start, start + k); }
+          let acts2 = r.shuffle(pics); if (acts2.join() === pics.join()) acts2 = acts2.slice(1).concat(acts2[0]);
+          ps.push({ type: 'order', acts: acts2, ans: pics, by: 'routine' });
+        } else if (kind === 1) {
+          const ask = fixed && i === 1 ? 'after' : fixed && i === 4 ? 'before' : r.next() < 0.5 ? 'after' : 'before';
+          const idx = fixed && i === 1 ? 2 : fixed && i === 4 ? 7 : ask === 'after' ? r.int(0, ROUTINE.length - 2) : r.int(1, ROUTINE.length - 1);
+          const act = ROUTINE[idx], ans = ROUTINE[ask === 'after' ? idx + 1 : idx - 1];
+          const others = r.shuffle(ROUTINE.filter(a => a !== act && a !== ans)).slice(0, 2);
+          ps.push({ type: 'next', ask, act, ans, choices: r.shuffle([ans, ...others]) });
+        } else {
+          const thing = fixed && i === 2 ? 'song' : fixed && i === 5 ? 'schoolday' : things[i % things.length];
+          ps.push({ type: 'len', thing, ans: SHORT_LONG[thing] });
+        }
+      }
+    } else if (part === 'l4') {
+      const list = fixed ? FIXED.l4.slice(0, n).map(x => ({ ...x })) : [];
+      let guard = 0;
+      while (list.length < n && guard++ < 200) {
+        const ask = ['d', 'e', 's'][list.length % 3];
+        // most cross the hour (the core skill): a start late in its hour and a length that carries it past
+        const cross = list.length % 4 !== 0;
+        const ma = cross ? r.pick([30, 35, 40, 45, 50, 55]) : r.pick([0, 5, 10, 15]);
+        const len = cross ? r.pick([20, 25, 35, 40, 45, 50, 65, 70, 80, 95]) : r.pick([20, 25, 30, 35, 40]);
+        const a = at(r.int(7, 17), ma);
+        if (cross !== crossesHour(a, a + len)) continue;
+        list.push({ a, b: a + len, ask });
+      }
+      ps = list.map(x => elProblem(x, r));
+    } else if (part === 'gr') {
+      const list = [];
+      for (let i = 0; i < n; i++) {
+        const s = STORIES[i % STORIES.length], ab = fixed && i < STORIES.length ? { a: s.fix[0], b: s.fix[1] } : s.make(r);
+        list.push({ a: ab.a, b: ab.b, ask: s.ask, story: s.story, pic: s.pic });
+      }
+      ps = list.map(x => elProblem(x, r));
+    } else if (part === 'l5') {
+      const order = ['sched', 'est', 'bud', 'leave', 'prio', 'est', 'sched', 'bud', 'leave', 'est', 'prio', 'bud'];
+      const ests = fixed ? ESTIMATES.slice() : r.shuffle(ESTIMATES);
+      let e = 0, bi = 0, si = 0, li = 0, pi = 0;
+      for (let i = 0; i < n; i++) {
+        const type = order[i];
+        if (type === 'sched') {
+          let start, items, by;
+          if (fixed && si === 0) { start = at(7, 40); items = [['breakfast', 20], ['school', 360], ['practice', 60], ['homework', 30], ['free', 60]]; by = at(18, 0); }
+          else if (fixed && si === 1) { start = at(15, 30); items = [['homework', 40], ['practice', 60], ['free', 60]]; by = at(18, 0); }
+          else {
+            start = at(15, r.pick([0, 15, 30]));
+            items = r.shuffle([['homework', r.pick([20, 30, 40])], ['practice', r.pick([45, 60])], ['free', r.pick([30, 60])], ['snack', 15], ['reading', 25]]).slice(0, 3);
+            by = at(r.pick([17, 18]), r.pick([0, 30]));
+          }
+          si++;
+          const total = items.reduce((s2, x) => s2 + x[1], 0);
+          ps.push({ type: 'sched', start, items, by, ap: true, ans: start + total <= by ? 'yes' : 'no' });
+        } else if (type === 'est') {
+          const x = ests[e++ % ests.length];
+          ps.push({ type: 'est', thing: x.thing, ans: x.ans, choices: r.shuffle([x.ans, ...x.wrong]) });
+        } else if (type === 'bud') {
+          const pairs = [[['homework', 30], ['game', 20]], [['homework', 30], ['practice', 45]], [['reading', 25], ['game', 30]], [['chores', 15], ['homework', 40]], [['practice', 60], ['game', 20]]];
+          const items = fixed && bi === 0 ? pairs[0] : fixed && bi === 1 ? pairs[1] : r.pick(pairs);
+          const free = fixed && bi < 2 ? 60 : r.pick([45, 60, 90]);
+          bi++;
+          ps.push({ type: 'bud', free, items: items.map(x => x.slice()), ans: items[0][1] + items[1][1] <= free ? 'yes' : 'no' });
+        } else if (type === 'leave') {
+          const school = fixed && li < 2 ? at(8, 30) : at(8, r.pick([0, 15, 30, 45]));
+          const walk = fixed && li < 2 ? 20 : r.pick([10, 15, 20, 25]), ready = fixed && li < 2 ? 10 : r.pick([10, 15, 20]);
+          const ask = li % 2 === 0 ? 'leave' : 'ready';
+          li++;
+          ps.push({ type: 'leave', school, walk, ready, ask, t: school - walk - (ask === 'ready' ? ready : 0), ap: true });
+        } else {
+          const pr = PRIO[fixed && pi === 0 ? 0 : r.int(0, PRIO.length - 1)];
+          pi++;
+          ps.push({ type: 'prio', choices: r.next() < 0.5 ? [pr[1], pr[0]] : [pr[0], pr[1]], ans: pr[0], why: pr[2] });
+        }
+      }
+    } else if (part === 'gm') {
+      const times = [], seen = new Set();
+      let guard = 0;
+      while (times.length < n && guard++ < 400) {
+        const t = mod(band === 'k2' ? at(r.int(1, 12), r.pick([0, 30])) : at(r.int(1, 12), r.int(0, 11) * 5), 720);
+        if (!seen.has(t)) { seen.add(t); times.push(t); }
+      }
+      ps = times.map((t, i) => ({ type: 'pair', t, with: band === 'k2' || i % 2 === 0 ? 'digital' : 'words' }));
+    } else if (part === 'gf') {
+      for (let i = 0; i < n; i++) {
+        let t, show, off = 0;
+        if (fixed && band === '35' && i < FIX_FIXED.length) ({ t, show, off = 0 } = FIX_FIXED[i]);
+        else if (band === 'k2') {
+          const h = r.int(1, 12), half = r.next() < 0.5;
+          t = at(h, half ? 30 : 0);
+          show = i % 2 === 0 ? at(h, half ? 0 : 30) : at(h + r.pick([2, 3, 4, 5]), half ? 30 : 0);
+        } else {
+          t = at(r.int(1, 12), r.int(0, 11) * 5);
+          const kind = i % 3;
+          if (kind === 0) show = at(h12(t), (minute(t) + r.pick([10, 20, 30])) % 60);
+          else if (kind === 1) show = t + r.pick([60, 120, -60]);
+          else show = t + r.pick([95, 130, -85]);
+        }
+        ps.push({ type: 'fix', t: mod(t, 720), show: mod(show, 720), off, story: FIX_STORIES[i % FIX_STORIES.length] });
+      }
+    } else if (part === 'gb') {
+      const pool = o.pool && o.pool.length ? o.pool : ['l1'];
+      const grain = pool.includes('l3') ? 'l3' : pool.includes('l2') ? 'mix2' : 'l1';
+      const times = [], seen = new Set();
+      let guard = 0;
+      while (times.length < n && guard++ < 400) {
+        const h = r.int(1, 12), i = times.length;
+        const m = grain === 'l1' ? r.pick([0, 30]) : grain === 'mix2' ? r.pick([0, 15, 30, 45]) : i % 3 === 0 ? r.pick([0, 15, 30, 45]) : r.pick(FIVES.concat(ONES.slice(0, 6)));
+        const t = at(h, m); if (seen.has(t)) continue; seen.add(t); times.push(t);
+      }
+      ps = times.map(t => ({ type: 'read', t, show: 'digital', choices: readChoices(t, r, 5) }));
+    }
+    const kept = [], dropped = [];
+    for (const p of ps) { p.part = part; (skillOk(part, p) ? kept : dropped).push(p); }
+    return { problems: kept, dropped };
+  }
+  function elProblem(x, r) {
+    const a = mod(x.a, DAY), b = mod(x.b, DAY);
+    const p = { type: 'el', a, b, ask: x.ask, ap: true, win: windowFor(a, b) };
+    if (x.story) { p.story = x.story; p.pic = x.pic; }
+    if (x.ask === 'd') p.choices = lengthChoices(a, b, r);
+    return p;
+  }
+
+  // ---------------------------------------------------------------- checking an answer
+  /**
+   * Check a student's answer: -> { ok, why: { k, v } | null, last }. ans by type: read and pair a time (the face's, 0 to
+   * 719); set, fix, leave and el (find the end or start) { t, pm } from the clock; el (how long) and est a length;
+   * part, len, sched, bud a word; order a list; next and prio an activity. null is nothing entered.
+   */
+  function check(p, ans, band) {
+    if (ans === null || ans === undefined || (Array.isArray(ans) && !ans.length)) return { ok: false, empty: true, why: { k: 'fb.nothing', v: {} } };
+    switch (p.type) {
+      case 'read': case 'pair': {
+        const ok = mod(ans, 720) === mod(p.t, 720);
+        return ok ? { ok } : { ok, ...pickWhy(readWhy(p.t, ans, band)) };
+      }
+      case 'set': case 'fix': case 'leave': {
+        const want = p.type === 'leave' ? p.t : mod(p.t, 720);
+        const got = p.ap ? withAp(ans.t, ans.pm) : mod(ans.t, 720);
+        const ok = p.ap ? got === mod(want, DAY) : got === mod(want, 720);
+        if (ok) return { ok };
+        if (p.type === 'leave') return { ok, ...leaveWhy(p, got) };
+        return { ok, ...pickWhy(setWhy(want, got, band, p.ap)) };
+      }
+      case 'el': {
+        if (p.ask === 'd') { const ok = ans === elapsed(p.a, p.b); return ok ? { ok } : { ok, ...pickWhy(lengthWhy(p.a, p.b, ans)) }; }
+        const got = withAp(ans.t, ans.pm), want = p.ask === 'e' ? p.b : p.a;
+        const ok = got === want;
+        return ok ? { ok } : { ok, ...pickWhy(timeWhy(p, got)) };
+      }
+      case 'est': {
+        const ok = ans === p.ans;
+        return ok ? { ok } : { ok, why: { k: ans < p.ans ? 'fb.estShort' : 'fb.estLong', v: { x: { len: ans } } }, last: 'est' };
+      }
+      case 'part': return ans === p.ans ? { ok: true } : { ok: false, why: { k: 'fb.k.part', v: {} }, last: 'part' };
+      case 'len': return ans === p.ans ? { ok: true } : { ok: false, why: { k: p.ans === 'short' ? 'fb.k.short2' : 'fb.k.long2', v: {} }, last: 'len' };
+      case 'next': return ans === p.ans ? { ok: true } : { ok: false, why: { k: p.ask === 'after' ? 'fb.k.after' : 'fb.k.before', v: {} }, last: 'next' };
+      case 'order': {
+        const ok = ans.length === p.ans.length && ans.every((a, i) => a === p.ans[i]);
+        if (ok) return { ok };
+        const i = ans.findIndex((a, j) => a !== p.ans[j]);
+        return { ok, why: { k: p.by === 'part' ? 'fb.k.orderPart' : i === 0 ? 'fb.k.orderFirst' : 'fb.k.orderNext', v: { n: i + 1 } }, last: 'order', at: i };
+      }
+      case 'sched': {
+        const total = p.items.reduce((s, x) => s + x[1], 0), end = p.start + total;
+        return ans === p.ans ? { ok: true } : { ok: false, why: { k: p.ans === 'yes' ? 'fb.schedFits' : 'fb.schedLate', v: { end: { time: end, ap: true }, by: { time: p.by, ap: true }, n: { len: total } } }, last: 'sum' };
+      }
+      case 'bud': {
+        const total = p.items[0][1] + p.items[1][1];
+        return ans === p.ans ? { ok: true } : { ok: false, why: { k: p.ans === 'yes' ? 'fb.budFits' : 'fb.budOver', v: { a: p.items[0][1], b: p.items[1][1], n: total, f: p.free } }, last: 'sum' };
+      }
+      case 'prio': return ans === p.ans ? { ok: true } : { ok: false, why: { k: 'fb.prio.' + p.why, v: {} }, last: 'prio' };
+      default: return { ok: false, why: null };
+    }
+  }
+  const pickWhy = w => (w ? { why: { k: w.k, v: w.v }, last: w.last } : { why: null, last: null });
+  function leaveWhy(p, got) {
+    if (mod(got, 720) === mod(p.t, 720)) return { why: { k: isPm(p.t) ? 'fb.wantPm' : 'fb.wantAm', v: {} }, last: 'ap' };
+    if (got === p.school - p.walk && p.ask === 'ready') return { why: { k: 'fb.leaveReady', v: { r: p.ready } }, last: 'ready' };
+    if (got === p.school) return { why: { k: 'fb.leaveSchool', v: { w: p.walk } }, last: 'walk' };
+    const back = elapsed(got, p.school);
+    return { why: { k: 'fb.leaveOff', v: { got: { time: got, ap: true }, x: back, n: p.walk + (p.ask === 'ready' ? p.ready : 0) } }, last: 'walk' };
+  }
+  /** The hints for a problem, from its own numbers, the first about the last mistake: [{ k, v }] (at most 3). */
+  function hints(p, last, band) {
+    switch (p.type) {
+      case 'read': case 'set': case 'pair': return clockHints(p.t, last, band);
+      case 'fix': return [{ k: 'h.fixLook', v: { m: minute(p.t), n: minuteNumber(minute(p.t)) || 12 } }].concat(clockHints(p.t, last, band).slice(0, 2));
+      case 'el': return elapsedHints(p, last);
+      case 'leave': {
+        const n = p.walk + (p.ask === 'ready' ? p.ready : 0);
+        return [{ k: p.ask === 'ready' ? 'h.leaveBoth' : 'h.leaveWalk', v: { w: p.walk, r: p.ready, n } }, { k: 'h.leaveBack', v: { s: { time: p.school, ap: true }, n } }, { k: 'h.ap', v: {} }];
+      }
+      case 'est': return [{ k: 'h.est.' + p.thing, v: {} }, { k: 'h.estUnits', v: {} }];
+      case 'sched': { const total = p.items.reduce((s, x) => s + x[1], 0); return [{ k: 'h.schedAdd', v: { n: { len: total } } }, { k: 'h.schedEnd', v: { s: { time: p.start, ap: true }, n: { len: total } } }]; }
+      case 'bud': return [{ k: 'h.budAdd', v: { a: p.items[0][1], b: p.items[1][1] } }, { k: 'h.budCompare', v: { f: p.free } }];
+      case 'prio': return [{ k: 'h.prio', v: {} }];
+      case 'part': return [{ k: 'h.k.part', v: {} }];
+      case 'len': return [{ k: 'h.k.len', v: {} }];
+      case 'next': return [{ k: p.ask === 'after' ? 'h.k.after' : 'h.k.before', v: {} }];
+      case 'order': return [{ k: p.by === 'part' ? 'h.k.orderPart' : 'h.k.orderFirst', v: {} }, { k: 'h.k.orderNext', v: {} }];
+      default: return [];
+    }
+  }
+  /** The answer a problem wants, as the end card, the editor and the answer key show it. */
+  function answerOf(p) {
+    if (p.type === 'read' || p.type === 'set' || p.type === 'pair' || p.type === 'fix') return { time: p.t, ap: false };
+    if (p.type === 'leave') return { time: p.t, ap: true };
+    if (p.type === 'el') return p.ask === 'd' ? { len: elapsed(p.a, p.b) } : { time: p.ask === 'e' ? p.b : p.a, ap: true };
+    if (p.type === 'est') return { len: p.ans };
+    if (p.type === 'part' || p.type === 'len' || p.type === 'sched' || p.type === 'bud') return { word: p.ans };
+    if (p.type === 'order') return { order: p.ans };
+    if (p.type === 'next' || p.type === 'prio') return { act: p.ans };
+    return {};
+  }
+  /** What Time Bot says to ask a problem: [{ k, v }], each a line of the word table (the K-2 band hears all of it). */
+  function askLines(p) {
+    switch (p.type) {
+      case 'read': return [{ k: 'q.read' }];
+      case 'set': return [{ k: 'q.set' }, sayTime(p.t)];
+      case 'pair': return [{ k: 'q.pair' }];
+      case 'fix': return [{ k: 'q.fix' }, { k: 'st.' + p.story }, sayTime(p.t)];
+      case 'part': return [{ k: 'q.part' }, { k: 'act.' + p.act }];
+      case 'order': return [{ k: p.by === 'part' ? 'q.orderPart' : 'q.order' }];
+      case 'next': return [{ k: p.ask === 'after' ? 'q.after' : 'q.before' }, { k: 'act.' + p.act }];
+      case 'len': return [{ k: 'q.len' }, { k: 'sl.' + p.thing }];
+      case 'el': return p.story ? [{ k: 'st.' + p.story, v: storyVars(p) }] : [{ k: 'q.el' + p.ask.toUpperCase(), v: { a: { time: p.a, ap: true }, b: { time: p.b, ap: true }, n: { len: elapsed(p.a, p.b) } } }];
+      case 'est': return [{ k: 'q.est' }, { k: 'est.' + p.thing }];
+      case 'bud': return [{ k: 'q.bud', v: { f: p.free, a: p.items[0][1], b: p.items[1][1] } }, { k: 'pl.' + p.items[0][0] }, { k: 'pl.' + p.items[1][0] }];
+      case 'leave': return [{ k: p.ask === 'ready' ? 'q.ready' : 'q.leave', v: { s: { time: p.school, ap: true }, w: p.walk, r: p.ready } }];
+      case 'prio': return [{ k: 'q.prio' }];
+      case 'sched': return [{ k: 'q.sched', v: { s: { time: p.start, ap: true }, by: { time: p.by, ap: true } } }];
+      default: return [];
+    }
+  }
+  /** A Real Life story's places: the start, the end and the length (each story uses the ones it tells). */
+  const storyVars = p => ({ a: { time: p.a, ap: true }, b: { time: p.b, ap: true }, n: { len: elapsed(p.a, p.b) } });
+  /** The line that shows a right answer after the second try ("It is half past 3."), as { k, v }. */
+  function showLines(p) {
+    const a = answerOf(p);
+    if (a.time !== undefined && !a.ap) return [{ k: 'fb.itIs' }, sayTime(a.time)];
+    if (a.time !== undefined) return [{ k: 'fb.answerTime', v: { x: { time: a.time, ap: true } } }];
+    if (a.len !== undefined) return [{ k: 'fb.answerLen', v: { x: { len: a.len } } }];
+    if (a.word !== undefined) return [{ k: 'fb.answerWord.' + a.word }];
+    if (a.act !== undefined) return [{ k: 'fb.answerAct' }, { k: (p.type === 'prio' ? 'pl.' : 'act.') + a.act }];
+    if (a.order) return [{ k: 'fb.answerOrder' }];
+    return [];
+  }
+
+  // ---------------------------------------------------------------- stars and a set
+  /** Stars for a problem: 3 right first time with no hint, 2 after one Not yet or a hint, 1 after more, 0 for an answer
+   *  shown (as Oomba Canvas 1.6.0). */
+  const starsFor = (right, misses, hintsUsed) => (!right ? 0 : misses + hintsUsed === 0 ? 3 : misses + hintsUsed === 1 ? 2 : 1);
+
+  /** A teacher's set as the game saves it: { b band, p parts, n problems a part (0: each part's own), s seed, d a new
+   *  set for each student } -> the clean item, or null. The server's cleaner (game-sets.js cleanTimeItems) keeps the
+   *  same rules. */
+  function cleanItem(raw) {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    if (Object.keys(raw).some(k => !['b', 'p', 'n', 's', 'd'].includes(k))) return null;
+    if (!BANDS.includes(raw.b)) return null;
+    const can = assignable(raw.b);
+    if (!Array.isArray(raw.p) || !raw.p.length || raw.p.length > can.length) return null;
+    const p = [];
+    for (const x of raw.p) { if (!can.includes(x) || p.includes(x)) return null; p.push(x); }
+    p.sort((x, y) => can.indexOf(x) - can.indexOf(y));
+    const n = raw.n === undefined ? 0 : raw.n;
+    if (!Number.isInteger(n) || n < 0 || n > 12 || (n > 0 && n < 4)) return null;
+    const s = raw.s === undefined ? 0 : raw.s;
+    if (!Number.isInteger(s) || s < 0 || s > 999999) return null;
+    const out = { b: raw.b, p, n, s };
+    if (raw.d !== undefined && raw.d !== 1) return null;
+    if (raw.d === 1) out.d = 1;
+    return out;
+  }
+  /** Every problem of a set, part after part: [{ part, problems }]. seed: the set's own, or the student's (d: 1). */
+  function setProblems(item, seed) {
+    const s = seed === undefined ? item.s : seed;
+    return item.p.map(part => ({ part, problems: gen(item.b, part, { seed: s, n: item.n || undefined }).problems }));
+  }
+  const setTotal = (item, seed) => setProblems(item, seed).reduce((t, x) => t + x.problems.length, 0);
+
+  root.TimeCore = {
+    rng, at, h12, minute, isPm, digital, elapsed, crossesHour, hourMarks, split, withAp, kindOf, phrase, sayTime, dayPartOf,
+    durOf, fill, minuteNumber, handAngles, dragTo, handFor, PARTS, BANDS, partOf, assignable, levels, unlockedBy, ACTS,
+    ROUTINE, DAY_PARTS, SHORT_LONG, ESTIMATES, PLAN, PRIO, STORIES, skillOk, fixWhat, readChoices, readWhy, setWhy,
+    clockHints, lengthChoices, lengthWhy, timeWhy, elapsedHints, windowFor, gen, check, hints, answerOf, askLines,
+    showLines, storyVars, starsFor, cleanItem, setProblems, setTotal, mod, pad,
+  };
+})(typeof window !== 'undefined' ? window : globalThis);

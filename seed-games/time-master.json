@@ -1,0 +1,77 @@
+{
+  "slug": "time-master",
+  "title": "Time Master",
+  "icon": "🕰️",
+  "cover": "mint",
+  "category": "puzzle",
+  "shelf": "learn",
+  "tags": "telling time,clock,analog clock,digital clock,o'clock,half past,quarter past,quarter to,minutes past,minutes to,elapsed time,time intervals,timeline,am and pm,schedule,time management,plan your day,estimate time,word problems,math,kindergarten,grade 1,grade 2,grade 3,grade 4,grade 5,1.MD.B.3,2.MD.C.7,3.MD.A.1,4.MD.A.2,teacher",
+  "description": "Learn to tell time with Time Bot: drag the hands of a real clock, read analog and digital times from o'clock and half past to the minute, and work out elapsed time with clocks and a timeline. Play Match the Time, Fix the Clock, Beat the Clock and Real Life problems about buses, cakes and movies, plan a day that fits, and earn stars, badges and the Time Master title. Two bands, K to 2 and 3 to 5. Teachers make a set, share or assign it, and print a worksheet with an answer key.",
+  "orientation": "any",
+  "players_max": 1,
+  "age_rating": "everyone",
+  "featured": true,
+  "notes": "Hand-written as its own page, outside the Oomba Kit (seed-games/time-master.html), put together by tools/time-master/build.mjs from tools/time-master/src: the pure core between time-core:begin and time-core:end (time math, time in words, seeded generators with the skill check that drops any problem that doesn't need its level's skill, answers, wrong-answer lines with the problem's own numbers, hints that follow the last mistake), drawn SVG art (art.js: Time Bot in four poses, the clock tower, band covers, the level intro and mastery scenes, badges, story pictures and the two title scenes, after Grammar Lab's art module, with reduced motion and dark mode), the site's own QR encoder, the words in 13 languages and the game. Two bands, picked by the student or by the teacher's set: K-2 (O'clock, Half past, Parts of the day, Order your day; Match the Time and Fix the Clock at the hour and half hour; the clock snaps to the hour and the half hour; Time Bot speaks every line through the shared speak path, BRB.speak with ai: 'only', and is silent where the AI voice is off) and 3-5 (O'clock and half past, Quarter past and quarter to, Minutes past and to, Elapsed time, Plan your day; Match the Time, Fix the Clock, Real Life and Beat the Clock, the only timed part: a countdown with a More time option, the student's own best time only, never reported and never in a set). One draggable clock (pointer capture, the hands coupled, a press anywhere on the face takes a hand) and one timeline (draggable markers, the interval shaded, the hours it crosses marked) serve every part. Each settled problem calls BRB.setProgress (started at the first, done with its score at the last, no end screen needed); the end card calls BRB.gameOver once. Stars, badges and the Time Explorer and Time Master titles are kept in the game's own save (BRB.storage 'time-master-v1'); a guest is asked to sign in to keep them. Teachers make a set (server/services/game-sets.js cleanTimeItems: a band, part ids and numbers only: problems a part, a seed, a different set for each student), see every problem with its answer, try it as a student, save and share it (class code, link, QR code, Assign to a class) and print a worksheet with an answer key (server/services/time-master-print.js, which runs the game's own core and words).",
+  "l10n_note": "For translators: \"Time Master\" is the name of a game where children learn to tell time on a clock and to plan their day, guided by Time Bot, a friendly clock character. Give each language a short, natural name (\"Maestro del tiempo\", \"Uhrzeit-Meister\"), not a word-for-word translation. Keep the description and tags plain, so they still say telling time, clock and elapsed time and search finds the game.",
+  "l10n": {
+    "en-GB": {
+      "description": "Learn to tell the time with Time Bot: drag the hands of a real clock, read analogue and digital times from o'clock and half past to the minute, and work out elapsed time with clocks and a timeline. Play Match the Time, Fix the Clock, Beat the Clock and Real Life problems about buses, cakes and films, plan a day that fits, and earn stars, badges and the Time Master title. Two bands, Reception to Year 3 and Years 4 to 6. Teachers make a set, share or assign it, and print a worksheet with an answer key.",
+      "tags": "telling the time,clock,analogue clock,digital clock,o'clock,half past,quarter past,quarter to,minutes past,minutes to,elapsed time,timeline,am and pm,timetable,time management,maths,year 1,year 2,year 3,year 4,year 5,year 6"
+    },
+    "es": {
+      "title": "Maestro del tiempo",
+      "description": "Aprende a leer la hora con Time Bot: mueve las agujas de un reloj de verdad, lee la hora en relojes analógicos y digitales, desde las en punto y las y media hasta el minuto exacto, y calcula el tiempo transcurrido con relojes y una línea de tiempo. Juega a Empareja la hora, Arregla el reloj, Gánale al reloj y problemas de la vida real con autobuses, pasteles y películas, planifica un día que encaje y gana estrellas, insignias y el título de Maestro del tiempo. Dos niveles: de infantil a 2.º y de 3.º a 5.º. El docente crea un conjunto, lo comparte o lo asigna e imprime una hoja de trabajo con solucionario.",
+      "tags": "leer la hora,reloj,reloj analógico,reloj digital,en punto,y media,y cuarto,menos cuarto,tiempo transcurrido,línea de tiempo,am y pm,horario,gestión del tiempo,matemáticas,primaria"
+    },
+    "fr": {
+      "title": "Maître du temps",
+      "description": "Apprends à lire l'heure avec Time Bot : fais tourner les aiguilles d'une vraie horloge, lis l'heure sur une horloge à aiguilles et une horloge numérique, de l'heure pile et de la demie jusqu'à la minute, et calcule une durée avec des horloges et une frise du temps. Joue à Associe l'heure, Répare l'horloge, Bats la montre et à des problèmes de la vie réelle avec des bus, des gâteaux et des films, organise une journée qui tient dans le temps, et gagne des étoiles, des badges et le titre de Maître du temps. Deux niveaux : de la maternelle au CE1 et du CE2 au CM2. L'enseignant crée une série, la partage ou l'assigne, et imprime une fiche avec son corrigé.",
+      "tags": "lire l'heure,horloge,horloge à aiguilles,horloge numérique,heure pile,et demie,et quart,moins le quart,durée,frise du temps,matin et après-midi,emploi du temps,gestion du temps,mathématiques,primaire"
+    },
+    "de": {
+      "title": "Uhrzeit-Meister",
+      "description": "Lerne mit Time Bot die Uhr lesen: Bewege die Zeiger einer echten Uhr, lies analoge und digitale Uhrzeiten von voller und halber Stunde bis auf die Minute genau und berechne Zeitspannen mit Uhren und einem Zeitstrahl. Spiele Uhrzeit-Paare, Repariere die Uhr, Schlag die Uhr und Aufgaben aus dem Alltag mit Bussen, Kuchen und Filmen, plane einen Tag, der passt, und sammle Sterne, Abzeichen und den Titel Uhrzeit-Meister. Zwei Stufen: Vorschule bis Klasse 2 und Klasse 3 bis 5. Lehrkräfte erstellen eine Aufgabenreihe, teilen oder vergeben sie und drucken ein Arbeitsblatt mit Lösungen.",
+      "tags": "uhr lesen,uhrzeit,analoge uhr,digitaluhr,volle stunde,halb,viertel nach,viertel vor,zeitspanne,zeitstrahl,vormittag und nachmittag,tagesplan,zeitmanagement,mathe,grundschule"
+    },
+    "it": {
+      "title": "Maestro del tempo",
+      "description": "Impara a leggere l'ora con Time Bot: muovi le lancette di un vero orologio, leggi l'ora su orologi analogici e digitali, dalle ore in punto e mezza fino al minuto, e calcola quanto tempo passa con gli orologi e una linea del tempo. Gioca ad Abbina l'ora, Aggiusta l'orologio, Batti il tempo e a problemi di vita reale con autobus, torte e film, pianifica una giornata che funzioni e guadagna stelle, distintivi e il titolo di Maestro del tempo. Due livelli: dalla scuola dell'infanzia alla seconda e dalla terza alla quinta. L'insegnante crea una serie, la condivide o la assegna e stampa una scheda con le soluzioni.",
+      "tags": "leggere l'ora,orologio,orologio analogico,orologio digitale,in punto,e mezza,e un quarto,meno un quarto,tempo trascorso,linea del tempo,mattina e pomeriggio,orario,gestione del tempo,matematica,primaria"
+    },
+    "pt": {
+      "title": "Mestre do Tempo",
+      "description": "Aprenda a ver as horas com o Time Bot: arraste os ponteiros de um relógio de verdade, leia horas em relógios analógicos e digitais, das horas em ponto e meia até o minuto exato, e calcule o tempo decorrido com relógios e uma linha do tempo. Jogue Combine as horas, Conserte o relógio, Vença o relógio e problemas do dia a dia com ônibus, bolos e filmes, planeje um dia que caiba no tempo e ganhe estrelas, medalhas e o título de Mestre do Tempo. Dois níveis: da educação infantil ao 2º ano e do 3º ao 5º ano. O professor cria um conjunto, compartilha ou atribui e imprime uma folha de atividades com gabarito.",
+      "tags": "ver as horas,relógio,relógio analógico,relógio digital,hora em ponto,e meia,e quinze,quinze para,tempo decorrido,linha do tempo,manhã e tarde,rotina,gestão do tempo,matemática,ensino fundamental"
+    },
+    "nl": {
+      "title": "Tijdmeester",
+      "description": "Leer klokkijken met Time Bot: sleep de wijzers van een echte klok, lees analoge en digitale tijden van hele en halve uren tot op de minuut, en reken met klokken en een tijdlijn uit hoeveel tijd er voorbij is. Speel Tijden koppelen, Repareer de klok, Versla de klok en echte-leven-sommen over bussen, taarten en films, plan een dag die past en verdien sterren, badges en de titel Tijdmeester. Twee niveaus: groep 1 tot 4 en groep 5 tot 7. Leraren maken een reeks, delen hem of geven hem op en printen een werkblad met antwoorden.",
+      "tags": "klokkijken,klok,analoge klok,digitale klok,heel uur,half,kwart over,kwart voor,verstreken tijd,tijdlijn,ochtend en middag,dagplanning,tijdmanagement,rekenen,basisschool"
+    },
+    "ru": {
+      "title": "Повелитель времени",
+      "description": "Учись определять время вместе с Time Bot: двигай стрелки настоящих часов, читай время на стрелочных и электронных часах, от ровного часа и половины до точной минуты, и считай, сколько прошло времени, с помощью часов и линии времени. Играй в «Найди пару», «Почини часы», «Обгони часы» и решай жизненные задачи про автобусы, пироги и фильмы, планируй день так, чтобы всё успеть, и получай звёзды, значки и звание Повелителя времени. Два уровня: от подготовительного до 2 класса и с 3 по 5 класс. Учитель составляет набор, делится им или задаёт его классу и печатает рабочий лист с ответами.",
+      "tags": "определять время,часы,стрелочные часы,электронные часы,ровно,половина,четверть,без четверти,промежуток времени,линия времени,до полудня и после полудня,распорядок дня,планирование времени,математика,начальная школа"
+    },
+    "ja": {
+      "title": "とけいマスター",
+      "description": "Time Bot といっしょに時計の読み方を学ぼう。本物の時計の針を動かして、アナログとデジタルの時刻を「ちょうど」「半」から1分単位まで読み、時計と時間の線で「何分たったか」を考えます。時刻あわせ、時計をなおそう、時計にかて、バスやケーキや映画の生活の問題で遊び、1日の予定を立てて、星やバッジ、とけいマスターの称号を集めよう。年長〜2年生と3〜5年生の2つのコース。先生はセットを作って共有・課題に出し、解答つきのプリントを印刷できます。",
+      "tags": "時計の読み方,時計,アナログ時計,デジタル時計,ちょうど,半,何分,時間,時こく,経過時間,午前と午後,1日の予定,時間の使い方,算数,小学校"
+    },
+    "zh-Hant": {
+      "title": "時間小達人",
+      "description": "跟著 Time Bot 學看時鐘：拖動真正時鐘的指針，從整點、半點一直讀到每一分鐘，讀懂指針鐘和電子鐘，再用時鐘和時間線算出經過了多少時間。玩「配對時間」、「修好時鐘」、「挑戰時鐘」和公車、蛋糕、電影的生活應用題，安排剛剛好的一天，收集星星、徽章和「時間小達人」稱號。分成幼兒園到二年級、三年級到五年級兩個程度。老師可以建立題組、分享或指派給全班，並列印附解答的學習單。",
+      "tags": "看時鐘,時鐘,指針鐘,電子鐘,整點,半點,刻,經過時間,時間線,上午和下午,作息表,時間管理,數學,國小"
+    },
+    "ar": {
+      "title": "سيد الوقت",
+      "description": "تعلّم قراءة الساعة مع Time Bot: حرّك عقارب ساعة حقيقية، واقرأ الوقت على الساعة ذات العقارب والساعة الرقمية من الساعة تمامًا والنصف حتى الدقيقة، واحسب الوقت المنقضي بالساعات وخط الزمن. العب «طابق الوقت» و«أصلح الساعة» و«سابق الساعة» ومسائل من الحياة عن الحافلات والكعك والأفلام، وخطّط ليوم يتّسع لكل شيء، واجمع النجوم والشارات ولقب سيد الوقت. مستويان: من الروضة إلى الصف الثاني ومن الصف الثالث إلى الخامس. ينشئ المعلم مجموعة ويشاركها أو يكلّف بها صفًا ويطبع ورقة عمل مع الإجابات.",
+      "tags": "قراءة الساعة,ساعة,ساعة بعقارب,ساعة رقمية,تمامًا,النصف,الربع,إلا ربعًا,الوقت المنقضي,خط الزمن,صباحًا ومساءً,جدول اليوم,إدارة الوقت,رياضيات,ابتدائي"
+    },
+    "he": {
+      "title": "אלוף הזמן",
+      "description": "לומדים לקרוא שעון עם Time Bot: מזיזים את המחוגים של שעון אמיתי, קוראים שעה בשעון מחוגים ובשעון דיגיטלי, משעה עגולה וחצי ועד הדקה, ומחשבים כמה זמן עבר בעזרת שעונים וציר זמן. משחקים בהתאם את השעה, תקנו את השעון, נצחו את השעון ובבעיות מהחיים על אוטובוסים, עוגות וסרטים, מתכננים יום שמתאים בזמן ואוספים כוכבים, תגים ואת התואר אלוף הזמן. שתי רמות: מגן חובה עד כיתה ב' ומכיתה ג' עד ה'. המורה יוצר סדרה, משתף או מטיל אותה על כיתה ומדפיס דף עבודה עם פתרונות.",
+      "tags": "קריאת שעון,שעון,שעון מחוגים,שעון דיגיטלי,שעה עגולה,וחצי,ורבע,רבע ל,זמן שעבר,ציר זמן,בוקר ואחר הצהריים,סדר יום,ניהול זמן,חשבון,יסודי"
+    }
+  }
+}

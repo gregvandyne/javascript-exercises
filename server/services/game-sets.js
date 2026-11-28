@@ -156,6 +156,35 @@ export function cleanBoxItems(raw) {
   return [out];
 }
 
+// ---------------------------------------------------------------- Time Master: a band and its parts (docs/sdk.md "Question sets")
+// One item { b: 'k2' | '35', p: [part ids], n: problems a part (0: each part's own; 4 to 12), s: the seed (0 to 999999),
+// d?: 1 a new set for each student }. Numbers and fixed ids only, never free text. The parts a set may hold are the band's
+// levels, Match the Time, Fix the Clock and (3-5) Real Life; never Beat the Clock, which is timed and only the
+// student's own. The game's own cleaner (tools/time-master/src/core.js cleanItem) keeps the same rules.
+export const TIME_PARTS = {
+  k2: { k1: 8, k2: 8, k3: 8, k4: 8, gm: 8, gf: 6 },
+  '35': { l1: 8, l2: 8, l3: 8, l4: 10, l5: 10, gm: 8, gf: 6, gr: 10 },
+};
+const TIME_NAME = { k1: "O'clock", k2: 'Half past', k3: 'Parts of the day', k4: 'Order your day', l1: "O'clock and half past", l2: 'Quarter past and quarter to',
+  l3: 'Minutes past and to', l4: 'Elapsed time', l5: 'Plan your day', gm: 'Match the Time', gf: 'Fix the Clock', gr: 'Real Life' };
+export function cleanTimeItems(raw) {
+  if (!Array.isArray(raw) || raw.length !== 1) return null;
+  const it = raw[0];
+  if (!it || typeof it !== 'object' || Array.isArray(it) || Object.keys(it).some(k => !['b', 'p', 'n', 's', 'd'].includes(k))) return null;
+  const can = TIME_PARTS[it.b] && Object.keys(TIME_PARTS[it.b]);
+  if (!can || !Array.isArray(it.p) || !it.p.length || it.p.length > can.length) return null;
+  const p = [];
+  for (const x of it.p) { if (typeof x !== 'string' || !can.includes(x) || p.includes(x)) return null; p.push(x); }
+  p.sort((x, y) => can.indexOf(x) - can.indexOf(y));
+  const n = it.n === undefined ? 0 : it.n, s = it.s === undefined ? 0 : it.s;
+  if (!Number.isInteger(n) || n < 0 || n > 12 || (n > 0 && n < 4)) return null;
+  if (!Number.isInteger(s) || s < 0 || s > 999999) return null;
+  if (it.d !== undefined && it.d !== 1) return null;
+  return [{ b: it.b, p, n, s, ...(it.d === 1 ? { d: 1 } : {}) }];
+}
+/** How many problems a Time Master set plays (each part's own number, or the set's). */
+export const timeTotal = it => it.p.reduce((t, x) => t + (it.n || TIME_PARTS[it.b][x]), 0);
+
 // ---------------------------------------------------------------- Crossword: one puzzle per set
 // [{ t: title ('' allowed), w: [[word, clue], ...] (3-30), r: the layout's seed, b: word bank shown, h: hints allowed }].
 // Unlike the math games, a crossword is the teacher's own words, so it holds free text: every word, clue and the title
@@ -536,7 +565,7 @@ export function cleanCanvasItems(raw, html) {
  *  library): a teacher may still assign them as they are, from the class page or a folder, as before they kept sets. */
 export const OPEN_SET_GAMES = new Set(['word-hunt', 'typing-zoo', 'flashcards']);
 /** Official games that may keep question sets (slug -> the cleaner of their sets). */
-export const SET_GAMES = new Map([['algebra-builder', cleanItems], ['arithmetic-lab', cleanBoxItems], ['crossword', cleanCrossItems], ['mistake-hunt', cleanProofItems], ['word-hunt', cleanHuntItems], ['atlas-quest', cleanAtlasItems], ['typing-zoo', cleanTypingItems], ['flashcards', cleanFlashItems]]);
+export const SET_GAMES = new Map([['algebra-builder', cleanItems], ['arithmetic-lab', cleanBoxItems], ['crossword', cleanCrossItems], ['mistake-hunt', cleanProofItems], ['word-hunt', cleanHuntItems], ['atlas-quest', cleanAtlasItems], ['typing-zoo', cleanTypingItems], ['flashcards', cleanFlashItems], ['time-master', cleanTimeItems]]);
 
 // New codes leave out letters and digits that read alike (i l 1, o 0), since a student may type one as a class code.
 // (Codes made before keep working: SET_ID still takes any letter or digit.)
@@ -635,6 +664,7 @@ export function sizeOf(slug, items) {
   if (slug === 'flashcards') return Array.isArray(a.c) ? a.c.length : 0;
   if (slug === 'typing-zoo') return typeof a.x === 'string' ? a.x.length : 0;
   if (slug === 'arithmetic-lab') return a.d ? (a.p.length || (a.k === 'divide' ? 16 : 12)) : a.p.length;
+  if (slug === 'time-master') return timeTotal(a);
   if (slug === 'mistake-hunt') return items.reduce((n, it) => n + (Array.isArray(it.m) ? it.m.length : 0), 0);
   return items.length;   // Algebra Builder's questions, a classroom activity's problems
 }
@@ -731,6 +761,10 @@ export function labelOf(slug, items) {
     const n = sizeOf(slug, items);
     return `${BB_KIND[a.k]}, ${n} problem${n === 1 ? '' : 's'}${a.d ? ' (different for each student)' : ''}, ${a.dec ? 'decimals, ' : ''}${BB_FORM[a.r] ? `${BB_FORM[a.r]}, ` : ''}${BB_METHOD[a.m] ? `${BB_METHOD[a.m]}, ` : ''}${BB_LEVEL[a.l]}`;
   }
+  if (slug === 'time-master') {
+    const n = timeTotal(a);
+    return `Time Master, grades ${a.b === 'k2' ? 'K-2' : '3-5'}: ${a.p.map(x => TIME_NAME[x]).join(', ')} (${n} problem${n === 1 ? '' : 's'}${a.d ? ', different for each student' : ''})`;
+  }
   if (slug === CANVAS_KIND) return `${items.length} question${items.length === 1 ? '' : 's'}`;
   if (slug === 'mistake-hunt') {
     const n = sizeOf(slug, items);
@@ -749,8 +783,8 @@ export function describe(gameId, params, slug = 'algebra-builder') {
     if (!s) return null;
     // Arithmetic Lab keeps the teacher's own name for an activity beside its items (the set's title): it is what the
     // lesson is called, and the label ("Long division, 16 problems, Guided") goes under it.
-    if (slug === 'arithmetic-lab' && s.title) return { kind: 'one', label: labelOf(slug, s.items), title: s.title };
-    if (slug === 'crossword' || slug === 'word-hunt' || slug === 'arithmetic-lab' || slug === 'mistake-hunt' || slug === 'atlas-quest' || slug === 'typing-zoo' || slug === 'flashcards') return { kind: 'one', label: labelOf(slug, s.items) };
+    if ((slug === 'arithmetic-lab' || slug === 'time-master') && s.title) return { kind: 'one', label: labelOf(slug, s.items), title: s.title };
+    if (slug === 'crossword' || slug === 'word-hunt' || slug === 'arithmetic-lab' || slug === 'mistake-hunt' || slug === 'atlas-quest' || slug === 'typing-zoo' || slug === 'flashcards' || slug === 'time-master') return { kind: 'one', label: labelOf(slug, s.items) };
     return { kind: 'set', n: s.items.length };
   }
   if (slug !== 'algebra-builder') return null;

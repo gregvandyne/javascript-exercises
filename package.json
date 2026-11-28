@@ -37,6 +37,7 @@
     "focus:sheet": "node scripts/focus-sheet.js",
     "build:jungle": "node tools/jungle-cup/build.mjs",
     "build:algebra-builder": "cd tools/algebra-builder && node build.mjs",
+    "build:time-master": "node tools/time-master/build.mjs",
     "build:box-by-box": "cd tools/box-by-box && node build.mjs"
   },
   "dependencies": {
