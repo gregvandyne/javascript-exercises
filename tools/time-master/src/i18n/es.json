@@ -27,6 +27,8 @@
   "ui.next": "Siguiente",
   "ui.start": "Empezar",
   "ui.again": "Probar otros nuevos",
+  "ui.nextLesson": "Siguiente lección",
+  "ui.backCourse": "Volver al curso",
   "ui.free": "Reloj libre",
   "ui.freeSub": "Mueve las agujas y mira cómo cambia la hora",
   "ui.levels": "Niveles",

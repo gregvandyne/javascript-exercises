@@ -238,6 +238,9 @@ for (const width of [390, 320]) for (const theme of ['light', 'dark']) {
       for (let i = 0; i < 8; i++) { await g.frame.evaluate(() => window.__brbTest.tmRight()); await g.frame.click('#tm-next'); }
       await g.screenIs('end'); await look('end-k2');
       if (width === 320) assert.match(await g.frame.textContent('.tm-card'), /Sign in to keep your stars and badges/);
+      // three ways on from a finished level: the next lesson, new problems, the course map
+      assert.deepEqual(await g.frame.$$eval('.tm-end .tm-actions button', bs => bs.map(b => b.textContent.trim())), ['Next lesson ▶', 'Try new ones', 'Back to course']);
+      await g.frame.click('#tm-nextlesson'); assert.equal((await g.state()).part, 'k2', 'the next lesson on the map opens');
       await g.frame.evaluate(() => window.__brbTest.tmMap('35')); await g.frame.click('#tm-homebtn');
       await g.screenIs('title'); await g.frame.click('#tm-teacher'); await look('editor');
       assert.deepEqual(bad, []);
