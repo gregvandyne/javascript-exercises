@@ -49,7 +49,7 @@ function lessonStepOf(u, gameId) {
 }
 import { upsellFor, askTarget } from '../builder/upsell.js';
 import * as sparks from '../services/sparks.js';
-import { loadChat } from '../builder/chat.js';
+import { loadChat, saveChat } from '../builder/chat.js';
 import { previewUrl } from '../builder/tools.js';
 import { KIT2_WORLDS, KIT2_CHARACTERS, WORLD_IDS, kit2Of, worldById, heroFor, worldLook } from '../builder/kit2.js';
 import { ART2D_WORLDS, ART2D_ANIMALS } from '../builder/art2d.js';
@@ -59,8 +59,7 @@ import { tEn } from '../i18n/index.js';
 import { familiesOn, isChildAccount, liveRowOf } from '../services/family.js';
 import { sharingOptions, shareDefault, shareableClasses, gameClassIds, removedClassIds } from '../services/schools.js';
 import { canHost as liveCanHost } from '../services/classlive-access.js';
-import { LIVE_NOT, LIVE_NOT_ENGINE, LIVE_NOT_PLAIN } from '../builder/plan.js';
-import { kitVersion } from '../services/kit.js';
+import { liveNotOfPage } from '../builder/plan.js';
 import { liveOn } from '../services/classlive-sessions.js';
 import { gameReady as gameLiveReady, checkHtml as checkLiveHtml } from '../services/classlive-check.js';
 import * as CB from '../services/companion-build.js';
@@ -223,7 +222,7 @@ export function liveClassState(user, g, cur, t, state = {}) {
   const play = (state && state.play) || null;
   // (the arcade side off: a plain classroom game has no live play; a game made on the Oomba Kit before still can)
   // (a class game on the canvas, plan.js columnGame, says what any classroom game says, not "Classroom activities...")
-  const not = kit2Of(cur.html) ? LIVE_NOT_ENGINE.kit2 : canvasVersion(cur.html) ? (state && state.classGame ? LIVE_NOT_PLAIN : LIVE_NOT_ENGINE.canvas) : (play && play.type && LIVE_NOT[play.type]) || (!config.arcade && !kitVersion(cur.html) ? LIVE_NOT_PLAIN : '');
+  const not = liveNotOfPage(cur.html, state);
   const line = chk.ready ? (published ? 'host' : 'publish') : loads ? 'fix' : 'off';
   return {
     line, ready: chk.ready, started: loads, issue: loads && first ? t(`live.check.${first.code}`) : '', published, canHost,
@@ -266,8 +265,11 @@ const buildChip = (st, t) => (st ? html`<span class="stchip ${BUILD_TONE[st]}">$
 
 router.get('/build', requireBuilder, (req, res) => {
   const t = req.t;
-  const mine = games.myGames(req.user.id, 100);
   const news = turns.buildStatus(req.user.id);
+  // A game nothing was built in yet (no version and nothing ever sent to its Builder: "I'll just describe it" left before
+  // the first message) is not a draft to list; it shows once a build has started (docs/decisions.md "Builder in the chat
+  // and Studio: audit 6").
+  const mine = games.myGames(req.user.id, 100, { started: true });
   const staff = S.isSchoolStaff(req.user);
   const status = g => { const s = studioStatus(g, t); return html`<div class="mg-status"><span class="stchip ${s.tone}">${s.label}</span>${buildChip(news.get(g.id), t)}${g.pending_version_id ? html`<span class="stchip warn">${ico('⏳', { size: 18 })} ${t('build.updateWaiting')}</span>` : ''}</div>
         ${g.review_note ? html`<p class="mg-note">${ico('💬', { size: 18 })} ${t('game.reviewer', { note: g.review_note })}</p>` : ''}
@@ -383,6 +385,18 @@ router.post('/api/studio/new', requireBuilder, rateLimit('studio-new', 30, 3600e
   // The arcade side off: no new game on a kit template or in a 3D world (an empty game or a classroom lesson only).
   if (!config.arcade && key && !CANVAS_TEMPLATE_KEYS.includes(key)) return res.status(400).json({ error: t('studio.api.pickStarter') });
   if (!req.user.builder_enabled) return res.status(403).json({ error: t('studio.api.buildingOff') });
+  // /build/new's "I'll just describe it" with Classroom activity picked (describe: 'activity'): an empty game named as
+  // every new game is ("My new game", in the builder's language), no saved starter, and the Builder state keeps the
+  // plan its first message builds with (runner.submit state.start: the activity kind, chat: true, so the canvas starter
+  // is a draft and the first save is Version 1). Until then it is not listed on /build. It saved the canvas starter as
+  // version 1 of a "Classroom activity" (Equivalent fractions) draft before (docs/decisions.md "Builder in the chat and
+  // Studio: audit 6").
+  if (String((req.body || {}).describe || '') === 'activity' && !key) {
+    const g = games.createGame(req.user.id, { title: t('studio.newGameTitle'), icon: '🎮', cover: games.COVERS[Math.floor(Math.random() * games.COVERS.length)] });
+    saveChat(g.id, req.user.id, { messages: [], state: { start: { kind: 'activity', chat: true } } });
+    audit(req.user.id, 'game.create', g.id, { describe: 'activity' });
+    return res.json({ ok: true, id: g.id, url: `/studio/${g.id}` });
+  }
   if (!key) {
     const g = games.createGame(req.user.id, { title: t('studio.newGameTitle'), icon: '🎮', cover: games.COVERS[Math.floor(Math.random() * games.COVERS.length)] });
     audit(req.user.id, 'game.create', g.id, {});

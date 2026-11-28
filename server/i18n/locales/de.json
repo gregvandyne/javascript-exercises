@@ -5347,6 +5347,8 @@
         "plan": "Hier ist der Plan. Noch ist nichts gebaut: Tippe auf Bauen, wenn er passt.",
         "building": "Ich baue es jetzt. Die Karte unten zeigt jeden Schritt, sobald er passiert.",
         "change": "Ich habe deine Worte genau so an den Builder geschickt, wie du sie geschrieben hast. Version {n} entsteht auf der Karte unten, und Version {prev} funktioniert weiter, solange du wartest.",
+        "noLive": "Live-Spiel gibt es für Spiele aus dem Builder noch nicht. Deshalb habe ich das nicht an den Builder geschickt, und „{title}“ bleibt, wie es ist.",
+        "noLiveBoard": "Live-Spiel gibt es für Spiele aus dem Builder noch nicht. Deshalb habe ich das nicht an den Builder geschickt, und „{title}“ bleibt, wie es ist. Damit die ganze Klasse zusammen spielt, nimm Oomba Live: Denkbrett mit Fragen zum selben Thema, jedes Kind antwortet auf seinem eigenen Gerät. Sag Bescheid, dann öffne ich eins für deine Klasse.",
         "lesson": "Ich erstelle jetzt den Unterrichtsplan. Die Karte unten füllt sich, sobald er fertig ist.",
         "noSchool": "Ein Unterrichtsplan wird bei den Stunden einer Schule gespeichert, und dieses Konto hat noch keine Schule auf Oomba. Deshalb wurde nichts erstellt."
       },
@@ -5437,6 +5439,7 @@
         "devices": "Ich habe es auf {devices} gespielt, jede Runde hat funktioniert, und die Sicherheitsprüfung ist bestanden.",
         "played": "Ich habe es bis zum Ende gespielt, jede Runde hat funktioniert, und die Sicherheitsprüfung ist bestanden.",
         "students": "Deine Schülerinnen und Schüler sehen es erst, wenn du es zuweist oder live startest.",
+        "studentsAssign": "Deine Schülerinnen und Schüler sehen es erst, wenn du es zuweist.",
         "playFail": "Ich habe es gespielt, aber {why}. Deshalb ist es noch nicht bereit für die Klasse. Sag mir, was ich ändern soll, oder tippe auf Ändern.",
         "noEnd": "es kam nicht bis zum Ende",
         "scanFail": "Die Sicherheitsprüfung hat etwas zum Beheben gefunden, deshalb ist es noch nicht bereit für die Klasse. Sag mir, was ich ändern soll, oder tippe auf Ändern.",

@@ -386,6 +386,11 @@ function setPreview(url, vid = null) {
   stopLoud(); frame.src = url;
   if (DOCK) dockShown();
 }
+/** A version this page just saved (Save version, Bring back): the preview and the version picker show it. */
+function showSaved(st) {
+  if (!st || !st.current || !st.preview) return;
+  asStudent(false); setPreview(st.preview, st.current.id); renderLive(); renderSafety();
+}
 const reloadPreview = () => { const url = DOCK && S.shownUrl && S.current && shownVersion !== S.current.id ? S.shownUrl : S.preview; stopLoud(); frame.src = 'about:blank'; setTimeout(() => (frame.src = url), 30); };
 $('#st-reload').addEventListener('click', () => { if (!S.preview) return toast(t('js.studio.buildFirst')); reloadPreview(); });
 // "Try again" in a game (brb:retry): reload the preview from here, with a fresh link (a reload the frame starts itself
@@ -1941,7 +1946,9 @@ $('#st-save').addEventListener('click', () => {
   const s = sheet({ title: `💾 ${t('js.studio.save.title')}`, content: `<form id="saveform"><div class="field"><label for="save-note">${E('js.studio.save.label')}</label><input class="input" id="save-note" maxlength="80" dir="auto" placeholder="${E('js.studio.save.placeholder')}"></div><p class="small muted">${E('js.studio.save.hint')}</p><div class="sheet-actions"><button class="btn btn-primary" type="submit">${E('js.studio.save.button')}</button></div></form>` });
   $('#saveform', s.el).addEventListener('submit', async e => {
     e.preventDefault();
-    try { const r = await api(`/api/studio/${ID}/save`, { method: 'POST', body: { note: $('#save-note', s.el).value } }); applyState(r.state); toast(r.message); s.close(); }
+    // The preview shows the version just saved (it stayed on the one before until a reload: a re-saved older activity is
+    // a new page on the newest kit; docs/decisions.md "Builder in the chat and Studio: audit 6").
+    try { const r = await api(`/api/studio/${ID}/save`, { method: 'POST', body: { note: $('#save-note', s.el).value } }); applyState(r.state); showSaved(r.state); toast(r.message); s.close(); }
     catch (err) { failed(err); }
   });
 });
@@ -1953,7 +1960,7 @@ $('#st-history').addEventListener('click', () => {
   const s = sheet({ title: `🕘 ${t('js.studio.versions.title')}`, content: `<p class="small muted">${E('js.studio.versions.hint')}</p><ul class="vlist">${S.versions.map(row).join('')}</ul>` });
   s.el.addEventListener('click', async e => {
     const b = e.target.closest('[data-restore]'); if (!b) return; b.disabled = true;
-    try { const r = await api(`/api/studio/${ID}/restore`, { method: 'POST', body: { versionId: b.dataset.restore } }); applyState(r.state); setPreview(r.state.preview, r.state.current && r.state.current.id); toast(r.message); s.close(); }
+    try { const r = await api(`/api/studio/${ID}/restore`, { method: 'POST', body: { versionId: b.dataset.restore } }); applyState(r.state); showSaved(r.state); toast(r.message); s.close(); }
     catch (err) { failed(err); b.disabled = false; }
   });
 });

@@ -16919,6 +16919,60 @@ companion-build-audit5-browser.test.js.
 - Strings: `layout.build.readyForTeachers`, `manyForTeachers` (changed), `teach.assign.shareFirst`,
   `studio.canvasLine.game`, `gameBoard`, `js.studio.activityEditGame`, in the 12 full locales (no en-GB override needed).
 
+## Builder in the chat and Studio: audit 6 (28 Nov 2026)
+
+The owner's live audit (16:33 to 16:51 CET; production logs 15:33 to 15:51 UTC, read only) found four things. The owner
+decided the same day that live play for classroom games made in the Builder stays hidden for now. Traced on the real
+path (builder/claude.js against a fake Messages API whose screening classifier answers per test, the arcade side off as
+on the live site). Tests: tests/unit/companion-build-audit6.test.js (each item fails on the code before) and
+companion-build-audit6-browser.test.js (Chromium, laptop light and phone dark).
+
+- **"Make it a live game" went to the Builder and its safety check stopped it.** Where it came from: typed in the chat
+  docked in Studio (the log has `POST /api/companion/chat` at 15:42:48, "companion started jobs" 1, then "companion
+  build ended" `mode: change, ok: false` 2.7 s later: a screening refusal, no model round). Oomba's changeGame sends the
+  teacher's words to the game's Builder verbatim, and nothing knew live play is hidden for these games. What still
+  offered it: the chat's done card had "Host live" (and said "Students only see it when you assign it or host it
+  live."); Studio's own button was already hidden by audit 5 (`liveClass.offer`). Why the safety check refused it: the
+  word rules do not match "Make it a live game" (screen.js prefilter and mockClassify both return null), so it was the
+  model classifier, whose instructions named "chat between players (chat)" with nothing to tell playing together apart
+  from chatting. Fixes: (a) plan.js `liveNotOfPage(html, state)` (the reason a saved page cannot be live; Studio's live
+  line now reads it too) and companion-build.js `liveHidden(gameId)`; changeGame (and Studio's docked fixed messages)
+  never sends a live request for such a game: `asksLive` is the AI's own reading (changeGame's new `live` field, any
+  language), Studio's live words in every locale, or English live phrasings ("make it a live game", "host it live",
+  "multiplayer"; never "where penguins live" or "3 lives"). The app answers `js.companion-build.reply.noLiveBoard`
+  ("Live play isn't available yet for games made in the Builder, so I didn't send that to the Builder and "X" stays as it
+  is. To play together as a whole class, use Oomba Live: Brain Board with questions on the same topic... Ask me and I'll
+  open one for your class.", hostLive opens it) or `reply.noLive` without Oomba Live for this teacher. (b) The done card
+  carries `live` and draws Host live only when it is true; its line is `say.studentsAssign` then. (c) Oomba's prompt:
+  never offer live play for these games, suggest Brain Board. (d) Screening, narrowed safely: the classifier's
+  instructions say chat is players sending each other words, messages, voice or free text, and allow live, multiplayer
+  and class games played together; a model "chat" verdict on exactly one of the site's own live messages (Studio's button
+  and its fixed message, every locale: `isAppLiveText`) is not a refusal (any other category still is). The real
+  no-chat rule is stronger, not weaker: "chat between players" and "players can chat with each other" are now refused
+  by the word rules too.
+- **"Version 2, the live one, is still building" after the build was stopped.** The card did end (done, why refused,
+  the refusal's words). The AI reads only earlier turns' words, and the turn that sent the change still said "Version 2
+  is building on the card below". Now each Oomba turn with a game card carries, for the AI only, how that build stands
+  (companion-build.js `jobsNote`: over and what it made, stopped by the safety check with nothing built, failed, or still
+  building), and the system prompt says "Building right now: nothing..." or which versions are. Tested with the real
+  Builder path: the fake classifier refuses a change, and the next answer's messages and prompt say nothing is building.
+- **After Save in Studio the preview stayed on the version before.** Save (`POST /api/studio/:id/save`) answered the new
+  state and the page drew the header and the picker from it, but never pointed the preview at the saved version (a
+  re-saved older activity is a new page on the newest kit since audit 5). Now Save, like Bring back, shows the version
+  just saved (public/js/studio.js `showSaved`): the preview, the picker and the safety line agree.
+- **"I'll just describe it" made a "Classroom activity" draft with Equivalent fractions.** With Classroom activity picked
+  it called `POST /api/studio/new { template: 'canvas' }`, which saves the canvas starter (its sample fractions) as
+  version 1 under the starter's title, so the list had a draft the teacher never built. #713's starter-draft rule only
+  covered builds with a chat plan. Now it sends `describe: 'activity'`: an empty game named as every new game is
+  (`studio.newGameTitle`, "My new game", in the teacher's language; the Builder names it from the topic), no version, and
+  the Builder state keeps the plan it starts with (`state.start: { kind: 'activity', chat: true }`); runner.submit uses
+  it for the game's first build when no plan came, with the teacher's words as they are (told), so the canvas starter is
+  a draft and the first save is Version 1, in Studio and in the docked chat. /build (and the class page's phone library)
+  lists only games something was built in or sent to the Builder (`games.myGames(..., { started: true })`), so it shows
+  once a build starts (builder-http.test.js now gives its empty draft a version before it looks for it on /build). The
+  canvas template door itself is unchanged.
+- Strings: `js.companion-build.reply.noLive`, `reply.noLiveBoard`, `say.studentsAssign`, in the 12 full locales.
+
 ## Grammar Lab listed everywhere (27 Nov 2026)
 
 Grammar Lab is open to every visitor in production (GRAMMAR_LAB=1, GRAMMAR_LAB_USERS=*), so it is listed like a course.

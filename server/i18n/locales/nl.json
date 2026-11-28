@@ -5347,6 +5347,8 @@
         "plan": "Hier is het plan. Het is nog niet gebouwd: tik op Bouw het als het klopt.",
         "building": "Ik bouw het nu. De kaart hieronder laat elke stap zien zodra die gebeurt.",
         "change": "Ik heb je woorden precies zo naar de Builder gestuurd als je ze schreef. Versie {n} wordt gebouwd op de kaart hieronder, en versie {prev} werkt nog terwijl je wacht.",
+        "noLive": "Live spelen kan nog niet met games die in de Builder gemaakt zijn. Daarom heb ik dit niet naar de Builder gestuurd en blijft ‘{title}’ zoals het is.",
+        "noLiveBoard": "Live spelen kan nog niet met games die in de Builder gemaakt zijn. Daarom heb ik dit niet naar de Builder gestuurd en blijft ‘{title}’ zoals het is. Wil je met de hele klas samen spelen, gebruik dan Oomba Live: Breinbord met vragen over hetzelfde onderwerp, en elke leerling antwoordt op een eigen apparaat. Vraag het me en ik open er een voor je klas.",
         "lesson": "Ik maak nu het lesplan. De kaart hieronder vult zich zodra het klaar is.",
         "noSchool": "Een lesplan wordt bewaard bij de lessen van een school, en dit account heeft nog geen school op Oomba, dus er is niets gemaakt."
       },
@@ -5437,6 +5439,7 @@
         "devices": "Ik heb het gespeeld op {devices}, elke ronde werkte en de veiligheidscontrole is geslaagd.",
         "played": "Ik heb het tot het einde gespeeld, elke ronde werkte en de veiligheidscontrole is geslaagd.",
         "students": "Leerlingen zien het pas als je het toewijst of live start.",
+        "studentsAssign": "Leerlingen zien het pas als je het toewijst.",
         "playFail": "Ik heb het gespeeld en {why}, dus het is nog niet klaar voor je leerlingen. Vertel me wat ik moet veranderen, of tik op Wijzigen.",
         "noEnd": "het kwam niet tot het einde",
         "scanFail": "De veiligheidscontrole vond iets om te verbeteren, dus het is nog niet klaar voor je leerlingen. Vertel me wat ik moet veranderen, of tik op Wijzigen.",

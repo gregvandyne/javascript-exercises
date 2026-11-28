@@ -449,9 +449,11 @@ async function newGame(body = {}) { if (!S.gameId) S.gameId = (await api('/api/s
 async function direct(btn) {
   if (S.busy) return; S.busy = true;
   const old = btn.textContent; if (btn.id === 'su-skipall') btn.textContent = t('js.buildsetup.gettingReady'); btn.setAttribute('aria-busy', 'true');
-  // "I’ll just describe it" with Classroom activity picked: the activity starter, so the Builder works on an activity from
-  // its first message (an arcade game starts empty, as it always did)
-  try { location.href = `/studio/${await newGame(S.kind === 'activity' && btn.id === 'su-direct' ? { template: 'canvas' } : {})}`; }
+  // "I’ll just describe it" with Classroom activity picked: an empty game that remembers it is an activity, so the
+  // Builder's first message builds one on the canvas starter (a draft until its first save, Version 1); nothing is
+  // saved before (it was a "Classroom activity" draft with the starter's fractions; docs/decisions.md "Builder in the
+  // chat and Studio: audit 6"). An arcade game starts empty, as it always did.
+  try { location.href = `/studio/${await newGame(S.kind === 'activity' && btn.id === 'su-direct' ? { describe: 'activity' } : {})}`; }
   catch (e) { S.busy = false; btn.textContent = old; btn.removeAttribute('aria-busy'); if (e.signedOut) location.href = `/login?next=${encodeURIComponent('/build/new')}`; else toast(e.message, { bad: true }); }
 }
 const newCid = () => (crypto.randomUUID ? crypto.randomUUID() : Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join(''));

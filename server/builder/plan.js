@@ -32,6 +32,8 @@ import { config } from '../config.js';
 import { tEn, lookup, CODES } from '../i18n/index.js';
 import { figureWords, planText } from './figures.js';
 import { statedSkill } from './skill.js';
+import { canvasVersion } from '../services/canvaskit.js';
+import { kitVersion } from '../services/kit.js';
 
 export const PLAN_VERSION = 1;
 // characters: as many as they like ("Select all" on every group picks everyone there is), with room to grow.
@@ -139,6 +141,18 @@ export const LIVE_NOT_ENGINE = { kit2: 'kit2', canvas: 'canvas' };
 export const LIVE_NOT_PLAIN = 'plain';
 /** Why a kind of game (a GAME_TYPES id) cannot be live, or '' (LIVE_NOT, and with the arcade side off LIVE_NOT_PLAIN). */
 export const liveNotFor = t => (LIVE_NOT[t] || (!arcadeOn() ? LIVE_NOT_PLAIN : ''));
+/** Why this saved page cannot be played live, or '' when it can (Studio's live line and the Oomba chat read the same
+ *  answer): a ready-made 3D world (Kit 2), a classroom activity on Oomba Canvas (a class game on it, state.classGame,
+ *  says what any classroom game says), a type that is never live (state.play.type: LIVE_NOT), and, while the arcade
+ *  side is off, every plain classroom game that is not on the Oomba Kit (LIVE_NOT_PLAIN: no live pack). state: the
+ *  Builder's saved state. (docs/decisions.md "Builder in the chat and Studio: audit 6": live play for games made in the
+ *  Builder stays hidden there, so the chat never sends a live request to the Builder.) */
+export function liveNotOfPage(html, state = {}) {
+  const page = String(html || ''), play = (state && state.play) || null;
+  if (kit2Of(page)) return LIVE_NOT_ENGINE.kit2;
+  if (canvasVersion(page)) return state && state.classGame ? LIVE_NOT_PLAIN : LIVE_NOT_ENGINE.canvas;
+  return (play && play.type && LIVE_NOT[play.type]) || (!config.arcade && !kitVersion(page) ? LIVE_NOT_PLAIN : '');
+}
 /** The default answer by type for a teacher (staff) and for everyone else. A teacher's classroom types that work live
  *  start on Live; the tools for the board start on one screen; everyone else starts on their own, except the types that
  *  are one screen by nature (the board tools, two players on one keyboard). */
