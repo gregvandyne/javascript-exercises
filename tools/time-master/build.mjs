@@ -54,8 +54,92 @@ function qrBlock() {
   if (/Buffer|^import/m.test(s)) throw new Error('qr.js changed: the build cannot carry it');
   return `/* time-qr:begin */\n(function (root) {\n  'use strict';\n  var utf8 = function (s) { return Array.from(new TextEncoder().encode(s)); };\n${s}\n  root.TimeQR = { qr: qr, fits: fits };\n})(window);\n/* time-qr:end */`;
 }
+/**
+ * The word check: every key the game uses is in every language, and every line, filled with a problem's own numbers,
+ * leaves no {place} unfilled. -> a list of problems (empty: all good). It looks at:
+ *   - every key written whole in app.js and core.js (t('ui.check'), { k: 'fb.nothing' }, ...);
+ *   - every key the core makes for a problem (its question, hints after each kind of mistake, the line for each wrong
+ *     answer, the answer shown, its praise), for many seeds of every part in both bands, and the families the screens
+ *     build from the parts (lv.*, lvd.*, tb.intro.*, bd.*, act.*, pl.*, ...);
+ * and fills each one in each language as the game does (C.fill, shown and spoken).
+ */
+export function checkWords(T = tables()) {
+  const C = loadCore(), bad = new Set(), langs = LOCALES.filter(l => l !== 'en' && l !== 'en-GB');
+  const uses = new Map();   // key -> a sample of its places, or null (no places)
+  const use = (k, v) => { if (!k || /^at\.\d/.test(k) || (/^tw\./.test(k) && v)) return; if (!uses.has(k) || (v && !uses.get(k))) uses.set(k, v || null); };
+  for (const b of C.BANDS) for (const p of C.PARTS[b]) {
+    ['lv.', 'lvd.', 'tb.intro.'].forEach(x => use(x + p.id));
+    if (p.badge) use('bd.' + p.badge);
+  }
+  for (const x of ['explorer', 'master']) { use('ti.' + x); use('tb.' + x); }
+  for (const a of Object.keys(C.ACTS)) use('act.' + a);
+  for (const d of C.DAY_PARTS) { use('dp.' + d); use('dpi.' + d); use('fb.answerWord.' + d); }
+  for (const s of Object.keys(C.SHORT_LONG)) use('sl.' + s);
+  for (const e of C.ESTIMATES) { use('est.' + e.thing); use('h.est.' + e.thing); }
+  for (const k of Object.keys(C.PLAN)) use('pl.' + k);
+  for (const p of C.PRIO) { use('pl.' + p[0]); use('pl.' + p[1]); use('fb.prio.' + p[2]); }
+  for (const w of ['minute', 'hour', 'both']) { use('fx.' + w); use('fb.fixWas.' + w); use('fb.fixNot.' + w); }
+  for (const w of ['yes', 'no', 'short', 'long']) { use('ui.' + w); use('fb.answerWord.' + w); }
+  for (const b of C.BANDS) { use('ui.band.' + b); use('ui.band.' + b + 'Sub'); }
+  for (let h = 1; h <= 12; h++) use('hr.' + h);
+  for (const k of C.PRAISE) for (let i = 1; i <= 3; i++) use(`tb.pr.${k}${i}`);
+  // every line the core makes for the problems of every part, with their own numbers
+  const lines = xs => xs.forEach(x => { if (Array.isArray(x)) lines(x); else if (x) use(x.k, x.v); });
+  for (const b of C.BANDS) for (const part of C.PARTS[b]) for (let seed = 0; seed < 25; seed++) {
+    for (const p of C.gen(b, part.id, { seed, pool: ['l1', 'l2', 'l3'] }).problems) {
+      lines(C.askLines(p)); lines(C.showLines(p)); lines([C.praiseOf(p, seed)]);
+      const wrongs = [];
+      if (p.choices) wrongs.push(...p.choices.filter(x => String(x) !== String(C.answerOf(p).time !== undefined ? C.mod(C.answerOf(p).time, 720) : C.answerOf(p).len !== undefined ? C.answerOf(p).len : p.ans)));
+      if (p.type === 'set' || p.type === 'fix' || p.type === 'leave' || (p.type === 'el' && p.ask !== 'd')) {
+        const want = p.type === 'el' ? (p.ask === 'e' ? p.b : p.a) : p.t;
+        for (const d of [-60, -30, -5, -1, 1, 5, 10, 30, 60, 720]) wrongs.push({ t: C.mod(want + d, 720), pm: C.isPm(C.mod(want + d, 1440)) });
+        if (p.type === 'fix') wrongs.push({ t: C.mod(want, 720), pm: false, off: 1 });
+      }
+      if (p.type === 'order') wrongs.push(p.ans.slice().reverse());
+      if (p.type === 'pair') wrongs.push(C.mod(p.t + 60, 720), C.mod(p.t + 15, 720));
+      for (const ans of wrongs) {
+        const r = C.check(p, ans, b);
+        if (r.ok) continue;
+        lines([r.why]);
+        for (let i = 0; i < 3; i++) lines(C.hintLines(p, r.last, b, ans, i));
+      }
+      for (const last of [null, 'hour', 'minute', 'ap', 'close', 'cross', 'hours', 'count']) lines(C.hints(p, last, b));
+    }
+  }
+  // then the whole keys in the code (dynamic ones end in a dot or a +, and are covered below)
+  for (const f of ['app.js', 'core.js']) {
+    const src = read(f);
+    // with the names of the places the code fills (t('ui.problem', { n: ..., m: ... })): each gets a sample value
+    for (const m of src.matchAll(/(?:\bt|\bsaid|\bk:\s*)\(?\s*'([a-z][\w]*\.[\w.]*[\w])'(?!\s*\+)(?:\s*,\s*(?:v:\s*)?\{([^}]*)\})?/g)) {
+      if (uses.has(m[1])) continue;
+      // a sample with a value in it ({ h: { time: x } }) is the core's to make: seen above, or not checked here
+      if (m[2] && m[2].includes('{')) { uses.set(m[1], 'skip'); continue; }
+      const names = m[2] ? [...m[2].matchAll(/(?:^|,)\s*(\w+)\s*(?=[:,]|$)/g)].map(x => x[1]) : [];
+      use(m[1], names.length ? Object.fromEntries(names.map(n => [n, 1])) : null);
+    }
+  }
+  for (const [k, v] of uses) {
+    if (T.en[k] === undefined) { bad.add(`en is missing ${k}`); continue; }
+    for (const l of [...langs, 'en', 'en-GB']) {
+      const own = l === 'en-GB' ? { ...T.en, ...T['en-GB'] } : T[l];
+      if (!langs.includes(l) || own[k] !== undefined) {
+        const row = { ...T.en, ...own };
+        for (const spoken of [false, true]) {
+          if (v === null && /\{\w+\}/.test(row[k]) && !/^(tw|mn|mng|hr)\./.test(k)) { bad.add(`${l} ${k}: its places are never filled by the code`); break; }
+          if (v === null || v === 'skip') break;
+          const out = C.fill(row, k, v || {}, spoken);
+          const left = /\{(\w+)\}/.exec(out);
+          if (left) bad.add(`${l} ${k}: {${left[1]}} is not filled ("${out}")`);
+        }
+      } else bad.add(`${l} is missing ${k}`);
+    }
+  }
+  return [...bad];
+}
 export function build() {
   const T = tables();
+  const words = checkWords(T);
+  if (words.length) throw new Error(`the word check found ${words.length} problem(s):\n  ${words.slice(0, 40).join('\n  ')}`);
   const i18n = `// ==== I18N START ====\n// Time Master's words in the 13 site languages (en is the fallback for a missing key); at.<h>.<mm> are written by the\n// build (tools/time-master/build.mjs) from each language's own time words.\nvar I18N = {\n${LOCALES.map(l => `  ${JSON.stringify(l)}: ${JSON.stringify(T[l])}`).join(',\n')}\n};\n// ==== I18N END ====`;
   const voices = "// ==== VOICES START ====\n// Every line is Time Bot's: one friendly voice.\nconst VOICE_ROLES = { story: 'friendly' };\n// ==== VOICES END ====";
   const scripts = [

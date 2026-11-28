@@ -8501,6 +8501,20 @@
     "csv": {
       "quiz": "{title} (quiz %)",
       "quizAll": "Quiz %"
+    },
+    "alsoPlayed": {
+      "title": "Also played",
+      "intro": "Learn games each student played on their own while in this class, outside assigned work: how often, when last, and their own best. Counts only, never a ranking.",
+      "started": "{started} of {total} students",
+      "game": "Game",
+      "games": "Games played on their own",
+      "times": "{n} times",
+      "once": "Once",
+      "last": "Last played {date}",
+      "best": "Own best: {score}",
+      "noScore": "Played, no score",
+      "none": "Nothing yet",
+      "noneStudent": "No Learn games played on their own in this class yet."
     }
   },
   "google": {

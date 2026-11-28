@@ -7422,6 +7422,20 @@
     "csv": {
       "quiz": "{title} (quiz %)",
       "quizAll": "Quiz %"
+    },
+    "alsoPlayed": {
+      "title": "Ook gespeeld",
+      "intro": "Leerspellen die elke leerling uit zichzelf speelde terwijl hij in deze klas zat, buiten het opgegeven werk: hoe vaak, wanneer het laatst en de eigen beste score. Alleen aantallen, nooit een ranglijst.",
+      "started": "{started} van {total} leerlingen",
+      "game": "Spel",
+      "games": "Uit zichzelf gespeelde spellen",
+      "times": "{n} keer",
+      "once": "Eén keer",
+      "last": "Laatst gespeeld: {date}",
+      "best": "Eigen beste score: {score}",
+      "noScore": "Gespeeld, geen score",
+      "none": "Nog niets",
+      "noneStudent": "Nog geen leerspellen uit zichzelf gespeeld in deze klas."
     }
   },
   "google": {

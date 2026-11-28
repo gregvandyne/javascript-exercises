@@ -616,6 +616,8 @@ main.wrap>.namefilter{margin-bottom:var(--s3)}
 details.coursepanel>summary{flex-wrap:wrap;column-gap:var(--s3)}
 details.coursepanel>summary>h2{margin:0;font-size:inherit;font-size:1.15rem}
 details.coursepanel>summary>.small{flex:1 1 auto}
+.ap-list{display:flex;flex-direction:column;gap:4px;margin:0}
+.ap-game{overflow-wrap:anywhere}
 .gb-sort{justify-content:flex-end}
 .gb-sort>.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .panel>.gb-sort+.gbwrap{margin-top:var(--s3)}
