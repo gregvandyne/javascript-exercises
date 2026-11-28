@@ -506,5 +506,6 @@
   "tb.pr.el1": "You worked out the time just right!",
   "tb.pr.el2": "Great counting on the time line!",
   "tb.pr.el3": "Right on time! Nice work with elapsed time.",
-  "pt.circle": "Circle it."
+  "pt.circle": "Circle it.",
+  "fb.fixOff": "The short hand is not where it belongs yet. Drag the short hand to where it goes for {x}."
 }

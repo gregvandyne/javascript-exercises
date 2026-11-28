@@ -506,5 +506,6 @@
   "tb.pr.el1": "Tu as trouvé la durée parfaitement !",
   "tb.pr.el2": "Bravo, bien compté sur la ligne du temps !",
   "tb.pr.el3": "Pile à l'heure ! Beau travail sur la durée.",
-  "pt.circle": "Entoure-la."
+  "pt.circle": "Entoure-la.",
+  "fb.fixOff": "La petite aiguille n'est pas encore à sa place. Fais-la glisser là où elle va pour {x}."
 }

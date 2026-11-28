@@ -93,6 +93,7 @@ export function checkWords(T = tables()) {
       if (p.type === 'set' || p.type === 'fix' || p.type === 'leave' || (p.type === 'el' && p.ask !== 'd')) {
         const want = p.type === 'el' ? (p.ask === 'e' ? p.b : p.a) : p.t;
         for (const d of [-60, -30, -5, -1, 1, 5, 10, 30, 60, 720]) wrongs.push({ t: C.mod(want + d, 720), pm: C.isPm(C.mod(want + d, 1440)) });
+        if (p.type === 'fix') wrongs.push({ t: C.mod(want, 720), pm: false, off: 1 });
       }
       if (p.type === 'order') wrongs.push(p.ans.slice().reverse());
       if (p.type === 'pair') wrongs.push(C.mod(p.t + 60, 720), C.mod(p.t + 15, 720));

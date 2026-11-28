@@ -208,7 +208,7 @@ test('K-2 with the AI voice on: Time Bot says the question and the time, every l
 
 for (const width of [390, 320]) for (const theme of ['light', 'dark']) {
   test(`no sideways scrolling at ${width} px, ${theme}: every screen in both bands`, { skip, timeout: 280_000 }, async () => {
-    const g = await open({ width, height: 800, theme, canAssign: true, print: true, guest: width === 320 });
+    const g = await open({ width, height: width === 320 ? 568 : 844, theme, canAssign: true, print: true, guest: width === 320 });
     const bad = [];
     const look = async name => { const r = await g.noSideScroll(); if (!r.ok) bad.push(`${name}: ${JSON.stringify(r)}`); await g.shot(`${name}-${width}-${theme}`); };
     try {
@@ -221,9 +221,11 @@ for (const width of [390, 320]) for (const theme of ['light', 'dark']) {
         for (const part of parts) {
           await g.frame.evaluate(([b, p]) => window.__brbTest.tmStart(b, p, 0), [band, part]);
           await look(`${band}-${part}-1`);
-          if (part !== 'gm') {
+          // the first four problems of each part (read, set, the digital clock face both ways), answered and not
+          if (part !== 'gm') for (let i = 2; i <= 4; i++) {
             await g.frame.evaluate(() => window.__brbTest.tmRight()); await g.frame.click('#tm-next');
-            await g.frame.evaluate(() => window.__brbTest.tmRight()); await look(`${band}-${part}-2`);
+            await look(`${band}-${part}-${i}`);
+            if (i === 4) { await g.frame.evaluate(() => window.__brbTest.tmRight()); await look(`${band}-${part}-${i}-done`); }
           }
         }
       }
@@ -239,3 +241,174 @@ for (const width of [390, 320]) for (const theme of ['light', 'dark']) {
     } finally { await g.ctx.close(); }
   });
 }
+
+// ---------------------------------------------------------------- the owner's playthrough (28 Nov), with real input
+const shotDir = process.env.TM_SHOTS;
+test('real pointer: near-miss drags land exactly, the hour hand keeps the minutes, both hands grab at 12:00, "Your clock says" and the slider in words', { skip, timeout: 200_000 }, async () => {
+  const g = await open({ width: 1280, height: 900 });
+  try {
+    const live = '.tm-clock.tm-live';
+    const aria = () => g.frame.getAttribute(live, 'aria-valuetext');
+    // 3-5, O'clock and half past, problem 2: set half past six, from 12:00
+    await g.frame.evaluate(() => window.__brbTest.tmStart('35', 'l1', 0));
+    await g.frame.evaluate(() => window.__brbTest.tmRight()); await g.frame.click('#tm-next');
+    let s = await g.state(); assert.equal(s.problem.type, 'set'); assert.equal(s.clock, 0); assert.equal(s.step, 5);
+    assert.equal(s.yours, '12:00', 'what the clock says, apart from the target');
+    assert.match(await g.frame.textContent('.tm-readout.tm-yours'), /Your clock says\s*12:00/);
+    assert.equal(await aria(), 'Minute hand, 0 minutes. The clock says 12:00.');
+    // 12:00, the hands on top of each other: a press along the short hand takes the short hand (to the 6)
+    await g.dragClock(live, 0, 185, { r: 0.3 });
+    s = await g.state(); assert.equal(s.clock, 360, 'the short hand moved to 6; the long hand stayed on 12'); assert.equal(s.yours, '6:00');
+    // the long hand dragged to just short of the 6 (29 minutes' worth): it lands exactly on the half hour
+    await g.dragClock(live, 0, 174, { r: 0.8 });
+    s = await g.state(); assert.equal(s.clock, 390, '29 lands on 30'); assert.equal(s.yours, '6:30');
+    assert.match(await aria(), /^Minute hand, 30 minutes\. The clock says 6:30\.$/);
+    // the short hand nudged on: only the hour may change, the minutes stay 30
+    for (const to of [200, 206, 190]) { await g.dragClock(live, 195, to, { r: 0.35, steps: 4 }); s = await g.state(); assert.equal(s.clock % 60, 30, `minutes kept (hour hand to ${to})`); }
+    assert.equal(s.clock, 390);
+    assert.match(await aria(), /^Hour hand, 6\. The clock says 6:30\.$/);
+    // the keys: arrows move the hand with the focus; M and H choose it
+    await g.frame.focus(live); await g.p.keyboard.press('m'); await g.p.keyboard.press('ArrowRight');
+    s = await g.state(); assert.equal(s.clock, 395); await g.p.keyboard.press('ArrowLeft');
+    await g.p.keyboard.press('h'); await g.p.keyboard.press('ArrowRight'); s = await g.state(); assert.equal(s.clock, 450); await g.p.keyboard.press('ArrowLeft');
+    s = await g.state(); assert.equal(s.clock, 390);
+    if (shotDir) await g.shot('real-set-630-desktop');
+    await g.frame.click('#tm-check');
+    s = await g.state(); assert.equal(s.settled, true); assert.equal(s.res[1].right, true); assert.equal(s.res[1].stars, 3);
+    assert.equal(s.feed, 'The hands are exactly right!', 'praise for setting (the second of its three)');
+    // the hand chips: "Move the short hand", then a press at the rim still takes the short hand
+    await g.frame.click('#tm-next'); await g.frame.evaluate(() => window.__brbTest.tmRight()); await g.frame.click('#tm-next');
+    s = await g.state(); assert.equal(s.problem.type, 'set');
+    const before = s.clock;
+    await g.frame.click('#tm-hand-hour');
+    assert.equal(await g.frame.getAttribute('#tm-hand-hour', 'aria-pressed'), 'true');
+    await g.dragClock(live, 0, 95, { r: 0.85 });
+    s = await g.state(); assert.equal(s.clock % 60, before % 60, 'the chip took the short hand: minutes kept'); assert.equal(Math.floor(s.clock / 60) % 12, 3);
+    assert.match(s.tryText, /^Try 1 of 2$/);
+    if (s.clock !== s.problem.t) { await g.frame.click('#tm-check'); s = await g.state(); assert.equal(s.tries, 1); assert.equal(s.tryText, 'Try 2 of 2', 'the try counted, on screen'); }
+    assert.equal(g.errors.length, 0, g.errors.join('\n'));
+  } finally { await g.ctx.close(); }
+});
+
+test('real touch, K-2 at 12:00: the short hand is grabbed and set alone, the check is exact', { skip, timeout: 200_000 }, async () => {
+  const g = await open({ width: 390, height: 844 });
+  try {
+    await g.frame.evaluate(() => window.__brbTest.tmStart('k2', 'k1', 0));
+    await g.frame.evaluate(() => window.__brbTest.tmRight()); await settledNext(g);
+    let s = await g.state(); assert.equal(s.problem.type, 'set'); assert.equal(d12(s.problem.t), '7:00'); assert.equal(s.clock, 0);
+    // a touch on the short hand, both on 12, swept round to the 7
+    await touchDrag(g, '.tm-clock.tm-live', [[0, 0.3], [60, 0.3], [140, 0.3], [205, 0.3], [212, 0.3]]);
+    s = await g.state(); assert.equal(s.clock, 420, 'only the short hand moved: 7:00'); assert.equal(s.yours, '7:00');
+    await g.frame.click('#tm-check');
+    s = await g.state(); assert.equal(s.res[1].right, true);
+    if (shotDir) await g.shot('real-k2-1200-390');
+  } finally { await g.ctx.close(); }
+});
+const d12 = t => `${Math.floor(t / 60) % 12 || 12}:${String(t % 60).padStart(2, '0')}`;
+
+test('the time line: markers drag by pointer and keys, an end before the start says so, the band stays on the track, labels never touch', { skip, timeout: 200_000 }, async () => {
+  const g = await open({ width: 390, height: 844 });
+  try {
+    await g.frame.evaluate(() => window.__brbTest.tmMap('35')); await g.frame.click('#tm-free');
+    let s = await g.state(); assert.deepEqual(s.line, { a: 585, b: 620 });
+    await g.frame.locator('.tm-tl svg').scrollIntoViewIfNeeded();
+    const box = await g.frame.locator('.tm-tl svg').boundingBox();
+    const xAt = m => box.x + (26 + (m - 480) / 240 * 368) / 420 * box.width, y = box.y + 76 / 128 * box.height;
+    // drag the end marker (10:20) back before the start (9:45), to 9:00
+    await g.p.mouse.move(xAt(620), y); await g.p.mouse.down();
+    for (const m of [610, 590, 560, 540]) await g.p.mouse.move(xAt(m), y);
+    await g.p.mouse.up();
+    s = await g.state(); assert.deepEqual(s.line, { a: 585, b: 540 });
+    const len = await g.frame.textContent('.tm-tl-len');
+    assert.equal(len, 'The end is before the start. Move the end later.');
+    assert.doesNotMatch(await g.frame.textContent('.tm-tl'), /23 hours|23 h/);
+    assert.equal(await g.frame.$$eval('.tm-tl .tm-tl-span', xs => xs.length), 0, 'no band from round the clock');
+    // the keys: the end marker on, five minutes a press, to 9:50 (just after the start: two labels close together)
+    await g.frame.focus('#tm-ftl-b');
+    for (let i = 0; i < 10; i++) await g.p.keyboard.press('ArrowRight');
+    s = await g.state(); assert.deepEqual(s.line, { a: 585, b: 590 });
+    assert.equal(await g.frame.textContent('.tm-tl-len'), 'Length: 5 minutes');
+    const labs = await g.frame.$$eval('.tm-tl text.tm-tl-lab', xs => xs.map(x => { const r = x.getBoundingClientRect(); return { t: x.textContent, l: r.left, r: r.right, top: r.top, b: r.bottom }; }));
+    assert.equal(labs.length, 2);
+    const [p, q] = labs, apart = p.r <= q.l || q.r <= p.l || p.b <= q.top || q.b <= p.top;
+    assert.ok(apart, `the labels do not touch: ${JSON.stringify(labs)}`);
+    assert.deepEqual(labs.map(x => x.t).sort(), ['9:45', '9:50'], 'each label whole, never run together');
+    // the band is clipped to the track
+    const span = await g.frame.$eval('.tm-tl .tm-tl-span', x => { const r = x.getBoundingClientRect(); return { l: r.left, r: r.right }; });
+    const line = await g.frame.$eval('.tm-tl svg', x => { const r = x.getBoundingClientRect(); return { l: r.left, r: r.right }; });
+    assert.ok(span.l >= line.l && span.r <= line.r);
+    // a touch drag of the start marker
+    await g.frame.focus('#tm-ftl-a'); await g.p.keyboard.press('ArrowLeft');
+    s = await g.state(); assert.equal(s.line.a, 580);
+    if (shotDir) await g.shot('real-timeline-390');
+    // "how long?": both markers drag to explore, the length stays hidden until the answer
+    await g.frame.evaluate(() => window.__brbTest.tmStart('35', 'l4', 0));
+    s = await g.state(); assert.equal(s.problem.ask, 'd');
+    assert.equal(await g.frame.textContent('.tm-tl-len'), '');
+    await g.frame.focus('#tm-tl-b'); await g.p.keyboard.press('ArrowRight');
+    assert.equal(await g.frame.textContent('.tm-tl-len'), '', 'still hidden while exploring');
+    await g.frame.evaluate(() => window.__brbTest.tmRight());
+    assert.equal(await g.frame.textContent('.tm-tl-len'), 'Length: 45 minutes', 'shown once answered, from the real times');
+    assert.equal(g.errors.length, 0, g.errors.join('\n'));
+  } finally { await g.ctx.close(); }
+});
+
+test('free play: the last answer saves the level at once (stars, badge, unlocks), leaving through Home keeps it; a run left part way goes on', { skip, timeout: 200_000 }, async () => {
+  const g = await open({ width: 390, height: 844 });
+  try {
+    await g.frame.evaluate(() => window.__brbTest.tmMap('35'));
+    await g.frame.click('#tm-part-l1'); await g.screenIs('intro'); await g.frame.click('#tm-go');
+    for (let i = 0; i < 3; i++) { await g.frame.evaluate(() => window.__brbTest.tmRight()); await g.frame.click('#tm-next'); }
+    // leave part way: the run is kept, problem by problem
+    await g.frame.click('#tm-homebtn'); await g.screenIs('map');
+    assert.match(await g.frame.textContent('#tm-part-l1'), /Go on from problem 4 of 8/);
+    let s = await g.state(); assert.equal(s.save.cur['35.l1'].res.length, 3);
+    await g.frame.click('#tm-part-l1'); await g.screenIs('intro');
+    assert.match(await g.frame.textContent('#tm-go'), /Go on from problem 4 of 8/);
+    await g.frame.click('#tm-go');
+    s = await g.state(); assert.equal(s.i, 3); assert.equal(s.res.length, 3);
+    for (let i = 3; i < 8; i++) { await g.frame.evaluate(() => window.__brbTest.tmRight()); if (i < 7) await g.frame.click('#tm-next'); }
+    // the last answer: "Right on time" and no Next pressed. The save has the level already
+    s = await g.state(); assert.equal(s.screen, 'play'); assert.equal(s.settled, true);
+    assert.equal(s.save.prog['35.l1'].best, 24); assert.ok(s.save.badges['35.oclockStar']); assert.equal(s.save.cur['35.l1'], undefined);
+    // and the platform: the game's own save sent, and the score with its words (the player's own best)
+    await g.until(() => true);
+    await g.p.waitForTimeout(700);
+    const saves = await g.msgs('brb:save');
+    assert.ok(saves.length && JSON.parse(saves.at(-1).data['time-master-v1']).prog['35.l1'], 'sent to the platform without the end card');
+    const over = await g.msgs('brb:gameover'); assert.equal(over.length, 1); assert.equal(over[0].score, 8);
+    assert.equal((await g.msgs('brb:score')).at(-1).label, '8/8');
+    // leave through Home: the map has the stars, the badge and the next level open
+    await g.frame.click('#tm-homebtn'); await g.screenIs('map');
+    assert.match(await g.frame.textContent('#tm-part-l1'), /24 of 24 stars/);
+    assert.equal(await g.frame.getAttribute('#tm-part-l2', 'aria-disabled'), null, 'Quarter past and quarter to is open');
+    assert.equal(await g.frame.$$eval('#tm-part-l1 .tm-lv-stars svg', xs => xs.length), 3);
+    assert.match(await g.frame.textContent('.tm-star-rule'), /3 for 90%/);
+    if (shotDir) await g.shot('real-saved-map-390');
+    // the end card's confetti is behind its words
+    await g.frame.evaluate(() => window.__brbTest.tmStart('k2', 'k1', 0));
+    for (let i = 0; i < 8; i++) { await g.frame.evaluate(() => window.__brbTest.tmRight()); await g.frame.click('#tm-next'); }
+    await g.screenIs('end');
+    const z = await g.frame.evaluate(() => { const c = document.querySelector('.tm-confetti'), h = document.querySelector('.tm-end h2'); return c ? [getComputedStyle(c).zIndex, getComputedStyle(h).zIndex] : null; });
+    assert.deepEqual(z, ['0', '1'], 'the confetti layer sits under the text');
+    assert.equal(g.errors.length, 0, g.errors.join('\n'));
+  } finally { await g.ctx.close(); }
+});
+
+test('Fix the Clock with real input: the short hand left off its hour shows no hour, stays wrong until it is moved', { skip, timeout: 200_000 }, async () => {
+  const g = await open({ width: 1280, height: 900 });
+  try {
+    await g.frame.evaluate(() => window.__brbTest.tmStart('35', 'gf', 0));
+    await g.frame.evaluate(() => window.__brbTest.tmRight()); await g.frame.click('#tm-next');
+    let s = await g.state(); assert.equal(s.problem.t, 465); assert.equal(s.yours, '?:45', 'the clock is wrong: its hour is not shown');
+    await g.dragClock('.tm-clock.tm-live', 270, 271, { r: 0.85, steps: 2 });   // the long hand, left on the 9
+    s = await g.state(); assert.equal(s.yours, '?:45');
+    await g.frame.click('#tm-check');
+    s = await g.state(); assert.equal(s.tries, 1); assert.match(s.feed, /^The short hand is not where it belongs yet/);
+    await g.dragClock('.tm-clock.tm-live', 210, 228, { r: 0.35, steps: 4 });   // the short hand, on towards the 8
+    s = await g.state(); assert.equal(s.yours, '7:45'); assert.equal(s.clock, 465);
+    await g.frame.click('#tm-check');
+    assert.ok(await g.frame.isVisible('#tm-w0'), 'right: now "What was wrong?"');
+    assert.equal(g.errors.length, 0, g.errors.join('\n'));
+  } finally { await g.ctx.close(); }
+});

@@ -506,5 +506,6 @@
   "tb.pr.el1": "Je rekende de tijd precies goed uit!",
   "tb.pr.el2": "Goed geteld op de tijdlijn!",
   "tb.pr.el3": "Precies op tijd! Goed werk met verstreken tijd.",
-  "pt.circle": "Omcirkel het."
+  "pt.circle": "Omcirkel het.",
+  "fb.fixOff": "De kleine wijzer staat nog niet op zijn plek. Sleep hem naar waar hij hoort voor {x}."
 }

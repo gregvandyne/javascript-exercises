@@ -506,5 +506,6 @@
   "tb.pr.el1": "Du hast die Zeit genau richtig ausgerechnet!",
   "tb.pr.el2": "Toll am Zeitstrahl gezählt!",
   "tb.pr.el3": "Auf die Minute! Gute Arbeit mit der Zeitdauer.",
-  "pt.circle": "Kreise sie ein."
+  "pt.circle": "Kreise sie ein.",
+  "fb.fixOff": "Der kleine Zeiger ist noch nicht an seinem Platz. Zieh ihn dorthin, wo er für {x} hingehört."
 }

@@ -506,5 +506,6 @@
   "tb.pr.el1": "Hai calcolato il tempo alla perfezione!",
   "tb.pr.el2": "Ottimo conteggio sulla linea del tempo!",
   "tb.pr.el3": "Puntualissimo! Bel lavoro con il tempo trascorso.",
-  "pt.circle": "Cerchialo."
+  "pt.circle": "Cerchialo.",
+  "fb.fixOff": "La lancetta corta non è ancora al suo posto. Trascinala dove va per le {x}."
 }

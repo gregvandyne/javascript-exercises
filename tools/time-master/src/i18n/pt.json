@@ -506,5 +506,6 @@
   "tb.pr.el1": "Você calculou o tempo certinho!",
   "tb.pr.el2": "Ótima contagem na linha do tempo!",
   "tb.pr.el3": "Na hora certa! Bom trabalho com o tempo decorrido.",
-  "pt.circle": "Circule."
+  "pt.circle": "Circule.",
+  "fb.fixOff": "O ponteiro pequeno ainda não está no lugar. Arraste-o para onde ele fica às {x}."
 }

@@ -661,6 +661,8 @@
       // what makes it forgiving; there is no hidden tolerance). A clock one step away gets its own kind line.
       case 'set': case 'fix': case 'leave': {
         const want = p.type === 'leave' ? p.t : mod(p.t, 720);
+        // Fix the Clock: a short hand still left off its hour is still wrong, whatever the minutes say
+        if (p.type === 'fix' && ans.off) return { ok: false, why: { k: 'fb.fixOff', v: { x: { time: want } } }, last: 'hour' };
         const got = p.ap ? withAp(ans.t, ans.pm) : mod(ans.t, 720);
         const ok = p.ap ? got === mod(want, DAY) : got === mod(want, 720);
         if (ok) return { ok };
@@ -770,7 +772,7 @@
     if (ans === null || ans === undefined || ans === 'part') return null;
     switch (p.type) {
       case 'read': case 'pair': case 'dread': return { k: 'h.saidPick', v: { x: { time: ans } } };
-      case 'set': case 'fix': return { k: 'h.saidClock', v: { x: { time: p.ap ? withAp(ans.t, ans.pm) : ans.t, ap: !!p.ap } } };
+      case 'set': case 'fix': return ans.off ? null : { k: 'h.saidClock', v: { x: { time: p.ap ? withAp(ans.t, ans.pm) : ans.t, ap: !!p.ap } } };
       case 'leave': return { k: 'h.saidClock', v: { x: { time: withAp(ans.t, ans.pm), ap: true } } };
       case 'el': return p.ask === 'd' ? { k: 'h.saidPick', v: { x: { len: ans } } } : { k: 'h.saidClock', v: { x: { time: withAp(ans.t, ans.pm), ap: true } } };
       case 'est': return { k: ans < p.ans ? 'h.saidShort' : 'h.saidLong', v: { x: { len: ans } } };

@@ -506,5 +506,6 @@
   "tb.pr.el1": "¡Calculaste el tiempo perfecto!",
   "tb.pr.el2": "¡Muy bien contado en la línea del tiempo!",
   "tb.pr.el3": "¡Justo a tiempo! Buen trabajo con el tiempo transcurrido.",
-  "pt.circle": "Rodéalo con un círculo."
+  "pt.circle": "Rodéalo con un círculo.",
+  "fb.fixOff": "La aguja corta todavía no está en su sitio. Arrástrala adonde va para las {x}."
 }

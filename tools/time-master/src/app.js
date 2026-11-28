@@ -224,7 +224,8 @@
       var ang = C.handAngles(st.t, st.off);
       [hh, hhit, hknob].forEach(function (x) { x.setAttribute('transform', 'rotate(' + ang.hour + ' 100 100)'); });
       [mh, mhit, mknob].forEach(function (x) { x.setAttribute('transform', 'rotate(' + ang.minute + ' 100 100)'); });
-      dig.textContent = C.digital(st.t);
+      // a short hand that is off its hour shows no hour (the clock is wrong, and a readout can't say which hour it means)
+      dig.textContent = st.off ? '?:' + C.pad(C.minute(st.t)) : C.digital(st.t);
       if (apBtn) apBtn.textContent = T[C.isPm(st.t) ? 'w.pm' : 'w.am'];
       words.textContent = C.phrase(st.t, T) + (o.ap ? ' ' + T['dpi.' + C.dayPartOf(st.t)] : '');
       if (!o.live) svg.setAttribute('aria-label', t('ui.clock', { time: C.digital(st.t) }));
@@ -238,7 +239,8 @@
       };
       var move = function (deg) {
         var before = st.t, r = C.handDrag(st.t, st.drag, st.raw, deg, st.drag === 'minute' ? step : 1, PER);
-        st.raw = r.raw; st.t = r.t; st.off = 0; st.touched = true; paint();
+        // the short hand left off its hour (Fix the Clock) stays where it is until the short hand itself is moved
+        st.raw = r.raw; st.t = r.t; if (st.drag === 'hour') st.off = 0; st.touched = true; paint();
         if (o.onChange && before !== st.t) o.onChange(st.t);
       };
       svg.addEventListener('pointerdown', function (e) {
@@ -264,7 +266,7 @@
         e.preventDefault();
         var d = Math.abs(dir) === 60 || st.focus === 'hour' ? 60 * Math.sign(dir) : dir * step;
         var before = st.t;
-        st.t = C.mod(Math.abs(d) === 60 ? st.t + d : Math.round((st.t + d) / step) * step, PER); st.off = 0; st.touched = true;
+        st.t = C.mod(Math.abs(d) === 60 ? st.t + d : Math.round((st.t + d) / step) * step, PER); if (Math.abs(d) === 60) st.off = 0; st.touched = true;
         paint(); if (o.onChange && before !== st.t) o.onChange(st.t);
       });
       paintChips();
@@ -278,7 +280,7 @@
       set: function (x, keepOff, touch) { st.t = C.mod(x, PER); if (!keepOff) st.off = 0; if (touch) st.touched = true; paint(); },
       touched: function () { return st.touched; },
       reveal: function () { read.style.visibility = ''; words.style.visibility = ''; },
-      ans: function () { return { t: C.mod(st.t, 720), pm: o.ap ? C.isPm(st.t) : false }; },
+      ans: function () { var a = { t: C.mod(st.t, 720), pm: o.ap ? C.isPm(st.t) : false }; if (st.off) a.off = 1; return a; },
       lock: function () { svg.classList.remove('tm-live'); svg.removeAttribute('tabindex'); svg.style.pointerEvents = 'none'; if (chips) chips.hidden = true; },
     };
   }
@@ -302,13 +304,13 @@
    */
   function makeTimeline(o) {
     var w0 = o.w0, w1 = o.w1, step = o.step || 5, W = 420, x0 = 26, x1 = 394, showLen = o.showLen !== false, idp = o.idp || 'tm-tl';
-    var LINE = 76, ROWS = [16, 33];
+    var LINE = 76, ROWS = [14, 35];
     var box = el('div', 'tm-tl'), svg = svgEl('svg', { viewBox: '0 0 420 128' });
     box.appendChild(svg);
     var len = el('p', 'tm-tl-len'), cross = el('p', 'tm-tl-cross-note');
     len.setAttribute('aria-live', 'polite');
     box.appendChild(len); box.appendChild(cross);
-    var a = o.a, b = o.b, list = o.blocks || [], drags = o.drag || '';
+    var a = o.a, b = o.b, list = o.blocks || [], drags = o.drag || '', blocksMode = !!o.blocks;
     var clampX = function (x) { return Math.max(x0, Math.min(x1, x)); };
     var X = function (tt) { return clampX(x0 + (tt - w0) / (w1 - w0) * (x1 - x0)); };
     // a time as the line places it: one that is earlier than the window by a day (a window past midnight) moves on
@@ -368,7 +370,7 @@
         labels.push({ x: xb2, text: '🏁 ' + C.digital(o.by), cls: 'tm-tl-by' });
       }
       [['a', A], ['b', Bt]].forEach(function (pair) {
-        if (pair[1] == null || (list.length && pair[0] === 'b')) return;
+        if (pair[1] == null || (blocksMode && pair[0] === 'b')) return;
         var x = X(pair[1]), live = drags.indexOf(pair[0]) >= 0;
         var g = svgEl('g', { class: 'tm-tl-mark' + (live ? ' tm-tl-live' : ''), id: idp + '-' + pair[0] });
         g.appendChild(svgEl('circle', { cx: x, cy: LINE, r: live ? 13 : 10, fill: pair[0] === 'a' ? '#1F9D63' : '#FFD23F', stroke: '#141414', 'stroke-width': 3 }));
