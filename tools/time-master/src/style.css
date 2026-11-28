@@ -88,7 +88,7 @@
   .tm-ring, .tm-bell.tm-ringing { animation: tm-ring 1.2s ease-in-out infinite; }
   @media (prefers-reduced-motion: reduce) { .tm-bot-eye, .tm-bot-mouth, .tm-bot-spark, .tm-bot-cheer, .tm-bot-arm-r, .tm-ring, .tm-bell, .tm-pop, .tm-shake { animation: none !important; } }
   :root[data-motion="still"] .tm-bot-eye, :root[data-motion="still"] .tm-bot-mouth, :root[data-motion="still"] .tm-bot-spark, :root[data-motion="still"] .tm-bot-cheer, :root[data-motion="still"] .tm-bot-arm-r, :root[data-motion="still"] .tm-ring { animation: none !important; }
-  .tm-scene { pointer-events: none; width: 100%; max-width: 420px; margin: 0 auto; }
+  .tm-scene { pointer-events: none; width: 100%; max-width: 420px; margin: 0 auto; overflow: hidden; border-radius: 24px; }
   .tm-scene svg { width: 100%; height: auto; }
 
   /* the play screen */

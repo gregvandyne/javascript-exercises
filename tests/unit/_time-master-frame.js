@@ -73,7 +73,8 @@ export async function open(o = {}) {
   };
   const noSideScroll = () => frame.evaluate(() => {
     const w = document.documentElement.clientWidth;
-    const wide = [...document.querySelectorAll('body *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.right > w + 1 || r.left < -1) && getComputedStyle(e).position !== 'fixed'; }).map(e => e.className || e.tagName).slice(0, 5);
+    // a scene's pictures fly in from outside its box while they play; the box clips them (overflow: hidden)
+    const wide = [...document.querySelectorAll('body *')].filter(e => { const r = e.getBoundingClientRect(); return r.width && (r.right > w + 1 || r.left < -1) && getComputedStyle(e).position !== 'fixed' && !e.closest('.tm-scene'); }).map(e => String(e.className && e.className.baseVal !== undefined ? e.className.baseVal : e.className) || e.tagName).slice(0, 5);
     return { ok: document.documentElement.scrollWidth <= w + 1 && !wide.length, wide, sw: document.documentElement.scrollWidth, w };
   });
   /** A real pointer drag on the clock: from the middle-ish start to an angle (degrees from 12) at radius r (0 to 1). */
