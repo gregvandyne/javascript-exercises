@@ -868,7 +868,7 @@
       if (P.pickedBtn) { var g0 = P.pickedBtn.parentNode; g0.querySelectorAll('.tm-choice').forEach(function (b) { b.disabled = true; }); }
     }
     else {
-      lines = (why ? [why] : []).concat(C.showLines(p)).concat({ k: 'fb.shown' });
+      lines = (why ? [why] : []).concat(C.showLines(p)).concat({ k: 'fb.goOn' });
       feed(lines, 'bad');
       if (P.reveal) P.reveal();
       if (P.revealMore) P.revealMore();
