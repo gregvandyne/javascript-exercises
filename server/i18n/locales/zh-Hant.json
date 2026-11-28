@@ -7421,6 +7421,20 @@
     "csv": {
       "quiz": "{title}（測驗 %）",
       "quizAll": "測驗 %"
+    },
+    "alsoPlayed": {
+      "title": "也玩過",
+      "intro": "每位學生在這個班級期間、指派作業以外自己玩過的學習遊戲：次數、最近一次和自己的最佳成績。只有次數，從不排名。",
+      "started": "{total} 位學生中有 {started} 位",
+      "game": "遊戲",
+      "games": "自己玩過的遊戲",
+      "times": "{n} 次",
+      "once": "1 次",
+      "last": "最近一次：{date}",
+      "best": "個人最佳：{score}",
+      "noScore": "玩過，沒有分數",
+      "none": "還沒有",
+      "noneStudent": "在這個班級還沒有自己玩過學習遊戲。"
     }
   },
   "google": {
