@@ -1,0 +1,254 @@
+// Time Master (seed-games/time-master.html, built from tools/time-master/): the core the page runs (between
+// time-core:begin and time-core:end), read from the built page so what is tested is what ships.
+//   - the generators: every problem of every part needs its part's skill (none is ever dropped), the same seed makes
+//     the same set, seed 0 is the build prompt's own lists;
+//   - elapsed time: crossing the hour, find the elapsed time, find the end, find the start;
+//   - the clock: the hands are coupled, snapping follows the band, a press anywhere takes a hand;
+//   - the timeline's window and hour marks;
+//   - wrong answers named with the problem's own numbers, hints that follow the last mistake;
+//   - stars, the set's cleaner (the game's and the server's agree), the word table in 13 languages.
+import './_setup.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import vm from 'node:vm';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+const HTML = fs.readFileSync(path.join(ROOT, 'seed-games/time-master.html'), 'utf8');
+const C = (() => { const box = {}; vm.runInNewContext(/\/\* time-core:begin \*\/([\s\S]*?)\/\* time-core:end \*\//.exec(HTML)[1], box); return box.TimeCore; })();
+const I18N = (() => { const b = {}; vm.runInNewContext(HTML.slice(HTML.indexOf('// ==== I18N START ===='), HTML.indexOf('// ==== I18N END ====')) + '\nthis.I18N = I18N;', b); return JSON.parse(JSON.stringify(b.I18N)); })();
+const EN = I18N.en;
+const plain = x => JSON.parse(JSON.stringify(x));
+const at = C.at, d = C.digital;
+const LANGS = ['en', 'en-GB', 'es', 'fr', 'de', 'it', 'pt', 'nl', 'ru', 'ja', 'zh-Hant', 'ar', 'he'];
+
+// ---------------------------------------------------------------- the generators
+test('generators: every problem needs its part\'s skill, for 400 seeds of every part in both bands (none dropped)', () => {
+  for (const band of C.BANDS) for (const part of C.PARTS[band]) for (let seed = 0; seed < 400; seed++) {
+    const g = C.gen(band, part.id, { seed, pool: ['l1', 'l2', 'l3'] });
+    assert.equal(g.dropped.length, 0, `${band} ${part.id} seed ${seed}: ${JSON.stringify(g.dropped[0])}`);
+    assert.equal(g.problems.length, part.n, `${band} ${part.id} seed ${seed} count`);
+    for (const p of g.problems) {
+      assert.ok(C.skillOk(part.id, p));
+      if (p.choices) assert.equal(new Set(p.choices.map(String)).size, p.choices.length, 'choices differ');
+      if (p.type === 'read') { assert.equal(p.choices.length, 4); assert.ok(p.choices.includes(C.mod(p.t, 720))); }
+      if (band === 'k2' && (p.type === 'read' || p.type === 'set')) { assert.equal(p.t % 30, 0); if (p.choices) assert.ok(p.choices.every(x => x % 30 === 0), 'K-2 picks only the hour and half hour'); }
+    }
+  }
+});
+test('generators: the skill check flags a problem that does not need the skill', () => {
+  assert.equal(C.skillOk('l2', { type: 'read', t: at(3, 30) }), false, 'half past is not quarter past or to');
+  assert.equal(C.skillOk('l3', { type: 'set', t: at(3, 45) }), false, 'a quarter is not minutes past and to');
+  assert.equal(C.skillOk('k1', { type: 'read', t: at(3, 30) }), false);
+  assert.equal(C.skillOk('l4', { type: 'el', a: at(9, 0), b: at(9, 0), ask: 'd' }), false, 'no time passes');
+  assert.equal(C.skillOk('gr', { type: 'el', a: at(9, 0), b: at(9, 40), ask: 'd' }), false, 'Real Life tells a story');
+  assert.equal(C.skillOk('k3', { type: 'part', act: 'bed', ans: 'morning' }), false, 'bed is at night');
+  assert.equal(C.skillOk('k4', { type: 'order', by: 'routine', acts: ['bed', 'wake', 'brush'], ans: ['bed', 'wake', 'brush'] }), false);
+  assert.equal(C.skillOk('l5', { type: 'bud', free: 60, items: [['homework', 30], ['practice', 45]], ans: 'yes' }), false, '75 minutes do not fit in 60');
+  assert.equal(C.skillOk('gf', { type: 'fix', t: at(4, 50), show: at(4, 50), off: 0 }), false, 'a right clock needs no fixing');
+});
+test('generators: the same seed makes the same set; another seed new numbers in the same shapes', () => {
+  for (const band of C.BANDS) for (const part of C.PARTS[band]) {
+    assert.deepEqual(plain(C.gen(band, part.id, { seed: 4242 })), plain(C.gen(band, part.id, { seed: 4242 })));
+    if (part.id !== 'k3' && part.id !== 'k4') assert.notDeepEqual(plain(C.gen(band, part.id, { seed: 1 }).problems), plain(C.gen(band, part.id, { seed: 2 }).problems), `${band} ${part.id}`);
+  }
+  const s1 = C.setProblems({ b: '35', p: ['l2', 'l4'], n: 0, s: 77 }), s2 = C.setProblems({ b: '35', p: ['l2', 'l4'], n: 0, s: 77 });
+  assert.deepEqual(plain(s1), plain(s2));
+});
+test('generators: seed 0 is the build prompt\'s own lists', () => {
+  const times = part => plain(C.gen(part[0] === 'k' ? 'k2' : '35', part, { seed: 0 }).problems.map(p => d(p.t)));
+  assert.deepEqual(times('k2'), ['3:30', '7:30', '12:30', '9:30', '6:30', '11:30', '4:30', '8:30']);
+  assert.deepEqual(times('l2'), ['2:15', '5:45', '8:15', '11:45', '3:15', '6:45', '9:15', '10:45']);
+  assert.deepEqual(times('l3'), ['4:05', '4:10', '4:20', '4:25', '3:07', '3:23', '3:41', '3:58']);
+  const l4 = plain(C.gen('35', 'l4', { seed: 0 }).problems.map(p => [d(p.a), d(p.b), p.ask, C.elapsed(p.a, p.b)]));
+  assert.deepEqual(l4, [['9:00', '9:45', 'd', 45], ['9:45', '10:20', 'd', 35], ['2:15', '3:05', 'd', 50], ['8:30', '9:10', 'e', 40], ['10:35', '11:00', 's', 25],
+    ['1:20', '2:05', 'd', 45], ['3:45', '5:05', 'e', 80], ['3:20', '4:30', 's', 70], ['6:50', '7:35', 'd', 45], ['10:15', '11:10', 'e', 55]]);
+  const gr = plain(C.gen('35', 'gr', { seed: 0 }).problems.map(p => [p.story, d(p.a), d(p.b), p.ask, C.elapsed(p.a, p.b)]));
+  assert.deepEqual(gr, [['early', '8:05', '8:30', 'd', 25], ['lunch', '11:40', '12:15', 'd', 35], ['busTo', '7:45', '8:20', 'e', 35], ['busFrom', '7:45', '8:20', 's', 35],
+    ['practice', '4:00', '5:15', 'e', 75], ['game', '2:30', '4:05', 'd', 95], ['cake', '3:20', '4:05', 'e', 45], ['dinner', '5:10', '6:00', 's', 50], ['movieEnd', '7:10', '9:00', 'e', 110], ['movieStart', '7:10', '9:00', 's', 110]]);
+  const fix = C.gen('35', 'gf', { seed: 0 }).problems;
+  assert.equal(d(fix[0].t), '4:50'); assert.equal(d(fix[0].show), '4:20'); assert.equal(C.fixWhat(fix[0].show, fix[0].t, fix[0].off), 'minute');
+  assert.equal(d(fix[1].t), '7:45'); assert.ok(fix[1].off < 0); assert.equal(C.fixWhat(fix[1].show, fix[1].t, fix[1].off), 'hour', 'the hour hand still on the 7');
+  const l5 = C.gen('35', 'l5', { seed: 0 }).problems;
+  assert.deepEqual(plain(l5.map(p => p.type)), ['sched', 'est', 'bud', 'leave', 'prio', 'est', 'sched', 'bud', 'leave', 'est']);
+  assert.deepEqual(plain(l5[0].items), [['breakfast', 20], ['school', 360], ['practice', 60], ['homework', 30], ['free', 60]]);
+  assert.equal(l5[0].ans, 'yes');
+  assert.equal(l5[2].ans, 'yes', 'homework 30 and a game 20 fit in 60'); assert.equal(l5[7].ans, 'no', 'homework 30 and practice 45 do not');
+  assert.equal(d(l5[3].t), '8:10', 'school 8:30, a 20 minute walk: leave at 8:10'); assert.equal(d(l5[8].t), '8:00', '10 minutes to get ready: start at 8:00');
+  assert.equal(l5[4].ans, 'homework');
+  const est = l5.filter(p => p.type === 'est');
+  assert.equal(est[0].thing, 'teeth'); assert.equal(est[0].ans, 2); assert.ok(est[0].choices.includes(120));
+  assert.equal(est[1].thing, 'movie'); assert.equal(est[1].ans, 120); assert.ok(est[1].choices.includes(2));
+  assert.equal(est[2].thing, 'walk'); assert.equal(est[2].ans, 15);
+  const k4 = C.gen('k2', 'k4', { seed: 0 }).problems;
+  assert.deepEqual(plain(k4[0].ans), ['wake', 'brush', 'breakfast', 'school', 'play', 'dinner', 'bath', 'bed']);
+  assert.deepEqual([k4[1].ask, k4[1].act, k4[1].ans], ['after', 'breakfast', 'school']);
+  assert.deepEqual([k4[4].ask, k4[4].act, k4[4].ans], ['before', 'bed', 'bath']);
+  assert.deepEqual([k4[2].thing, k4[2].ans, k4[5].thing, k4[5].ans], ['song', 'short', 'schoolday', 'long']);
+});
+
+// ---------------------------------------------------------------- elapsed time
+test('elapsed time: crossing the hour, and the three directions', () => {
+  assert.equal(C.elapsed(at(9, 45), at(10, 20)), 35);
+  assert.equal(C.elapsed(at(2, 15), at(3, 5)), 50);
+  assert.equal(C.elapsed(at(23, 50), at(0, 20)), 30, 'past midnight');
+  assert.deepEqual(plain(C.hourMarks(at(9, 45), at(10, 20))), [600]);
+  assert.deepEqual(plain(C.hourMarks(at(15, 45), at(17, 5))), [960, 1020]);
+  assert.deepEqual(plain(C.hourMarks(at(9, 0), at(9, 45))), []);
+  assert.equal(C.crossesHour(at(9, 30), at(10, 0)), false, 'ending on the hour does not cross it');
+  assert.equal(C.crossesHour(at(6, 50), at(7, 35)), true);
+  // find the elapsed time, the end, the start
+  const pd = { type: 'el', a: at(9, 45), b: at(10, 20), ask: 'd', ap: true };
+  assert.equal(C.check(pd, 35).ok, true); assert.equal(C.check(pd, 25).ok, false);
+  const pe = { type: 'el', a: at(8, 30), b: at(9, 10), ask: 'e', ap: true };
+  assert.equal(C.check(pe, { t: at(9, 10), pm: false }).ok, true);
+  assert.equal(C.check(pe, { t: at(9, 10), pm: true }).ok, false, 'AM, not PM');
+  assert.equal(C.check(pe, { t: at(9, 10), pm: true }).last, 'ap');
+  const ps = { type: 'el', a: at(15, 20), b: at(16, 30), ask: 's', ap: true };
+  assert.equal(C.check(ps, { t: at(3, 20), pm: true }).ok, true);
+  const w = C.check(ps, { t: at(2, 20), pm: true });
+  assert.equal(w.ok, false); assert.equal(w.why.k, 'fb.elHour', 'the minutes are right, the hour is not');
+  const start = { type: 'el', a: at(15, 45), b: at(17, 5), ask: 'e', ap: true };   // 3:45 plus 1 h 20 min
+  assert.equal(C.check(start, { t: at(5, 5), pm: true }).ok, true);
+});
+
+// ---------------------------------------------------------------- the clock
+test('clock: the hands are coupled, snapping follows the band, a press takes the nearer hand', () => {
+  // the minute hand carries the hour: 3:50 turned on to the 2 (10 minutes) is 4:10, back again is 3:50
+  assert.equal(d(C.dragTo(at(3, 50), 'minute', 60, 1)), '4:10');
+  assert.equal(d(C.dragTo(at(4, 10), 'minute', 300, 1)), '3:50');
+  // the hour hand moves the minutes: a quarter of the way from 3 to 4 is 3:15
+  assert.equal(d(C.dragTo(at(3, 0), 'hour', 97.5, 1)), '3:15');
+  // 3-5 snaps to the minute; K-2 to the hour and the half hour
+  assert.equal(d(C.dragTo(at(3, 0), 'minute', 43, 1)), '3:07');
+  assert.equal(d(C.dragTo(at(3, 0), 'minute', 43, 30)), '3:00');
+  assert.equal(d(C.dragTo(at(3, 0), 'minute', 170, 30)), '3:30');
+  assert.equal(d(C.dragTo(at(3, 0), 'hour', 100, 30)), '3:30');
+  for (let deg = 0; deg < 360; deg += 7) assert.equal(C.dragTo(at(5, 30), 'minute', deg, 30) % 30, 0);
+  // the hands' angles: the hour hand moves through its hour
+  assert.deepEqual(plain(C.handAngles(at(7, 45))), { minute: 270, hour: 232.5 });
+  // a press near the hour hand takes it; beyond its tip, or nearer the minute hand, the minute hand
+  assert.equal(C.handFor(at(3, 0), 92, 0.4), 'hour');
+  assert.equal(C.handFor(at(3, 0), 5, 0.4), 'minute');
+  assert.equal(C.handFor(at(3, 0), 120, 0.9), 'minute', 'out at the rim the long hand');
+  assert.equal(C.handFor(at(12, 0), 2, 0.4), 'minute', 'both on 12: the long hand');
+});
+test('timeline: the window is whole hours around the interval, at least two hours', () => {
+  assert.deepEqual(plain(C.windowFor(at(9, 45), at(10, 20))), [540, 660]);
+  assert.deepEqual(plain(C.windowFor(at(15, 45), at(17, 5))), [900, 1080]);
+  assert.deepEqual(plain(C.windowFor(at(10, 35), at(11, 0))), [600, 720], 'an end on the hour still has room after it');
+  for (const p of C.gen('35', 'l4', { seed: 9 }).problems.concat(C.gen('35', 'gr', { seed: 9 }).problems)) {
+    assert.ok(p.win[0] <= p.a && p.a + C.elapsed(p.a, p.b) < p.win[1], `${d(p.a)} to ${d(p.b)} fits its window`);
+    for (const m of C.hourMarks(p.a, p.b)) assert.equal(m % 60, 0);
+  }
+});
+
+// ---------------------------------------------------------------- feedback and hints
+test('wrong answers: the line names the mistake with the problem\'s own numbers', () => {
+  const T = EN, say = (r) => C.fill(T, r.why.k, r.why.v);
+  // 3:45 read as 3:15: quarter to, not quarter past
+  let r = C.check({ type: 'read', t: at(3, 45) }, at(3, 15), '35');
+  assert.equal(say(r), 'The long hand is on the 9. That is 45 minutes past, so it is quarter to 4, not quarter past.');
+  // 3:15 picked as 3:03 (the number read as minutes)
+  r = C.check({ type: 'read', t: at(3, 15) }, at(3, 3), '35');
+  assert.match(say(r), /on the 3, but that means 15 minutes, not 3/);
+  // 7:45 read as 8:45: the hour hand is almost at the 8
+  r = C.check({ type: 'read', t: at(7, 45) }, at(8, 45), '35');
+  assert.match(say(r), /almost at the 8, so it is still 7 o'clock/); assert.equal(r.last, 'hour');
+  // set the clock: 4:20 for 4:50
+  r = C.check({ type: 'set', t: at(4, 50) }, { t: at(4, 20), pm: false }, '35');
+  assert.equal(say(r), 'The long hand is on the 4. That is 20 minutes. It should be on the 10 for 50 minutes.');
+  // elapsed time taken away without crossing the hour: 9:45 to 10:20 as 25
+  r = C.check({ type: 'el', a: at(9, 45), b: at(10, 20), ask: 'd', ap: true }, 25);
+  assert.equal(say(r), 'Taking the minutes away misses the hour. From 9:45 to 10:00 is 15 minutes, and 10:00 to 10:20 is 20 more.');
+  // find the end, 40 minutes after 8:30, set at 9:20
+  r = C.check({ type: 'el', a: at(8, 30), b: at(9, 10), ask: 'e', ap: true }, { t: at(9, 20), pm: false });
+  assert.equal(say(r), 'You set 9:20 AM. That is 50 minutes after the start, but it should be 40 minutes.');
+  // K-2: the short hand
+  r = C.check({ type: 'read', t: at(3, 0) }, at(4, 0), 'k2');
+  assert.equal(say(r), 'Look at the short hand. It points to the 3.');
+  // a budget: 30 + 45 = 75 > 60
+  r = C.check({ type: 'bud', free: 60, items: [['homework', 30], ['practice', 45]], ans: 'no' }, 'yes');
+  assert.equal(say(r), "Add them: 30 plus 45 is 75 minutes. That is more than 60, so both don't fit.");
+  // leaving on time: 8:30 school, 20 minute walk, set at 8:30
+  r = C.check({ type: 'leave', school: at(8, 30), walk: 20, ready: 10, ask: 'leave', t: at(8, 10), ap: true }, { t: at(8, 30), pm: false });
+  assert.equal(say(r), 'That is when school starts. Take away the 20 minutes of walking.');
+  // nothing entered is not a try
+  r = C.check({ type: 'set', t: at(4, 50) }, null, '35');
+  assert.equal(r.empty, true); assert.equal(r.why.k, 'fb.nothing');
+});
+test('hints: the problem\'s numbers, and the first one follows the last mistake', () => {
+  const T = EN, txt = h => C.fill(T, h.k, h.v);
+  const p = { type: 'read', t: at(3, 45) };
+  assert.equal(txt(C.hints(p, 'minute', '35')[0]), 'The long hand is on the 9. Count back from 12: 15 minutes to the hour, quarter to 4.');
+  assert.equal(txt(C.hints(p, 'hour', '35')[0]), 'After the half hour, the short hand is near the 4, but the hour is still 3.');
+  assert.equal(C.hints(p, null, '35').length, 3);
+  const el = { type: 'el', a: at(9, 45), b: at(10, 20), ask: 'd', ap: true };
+  assert.equal(txt(C.hints(el, 'cross')[0]), 'Hop from 9:45 to 10:00. That is 15 minutes.');
+  assert.equal(txt(C.hints(el, 'hours')[0]), 'Then from 10:00 to 10:20 is 20 minutes. Add 15 minutes to that.');
+  const e = { type: 'el', a: at(15, 45), b: at(17, 5), ask: 'e', ap: true };
+  assert.equal(txt(C.hints(e, 'hours')[0]), 'Start at 3:45. Hop on 1 hours first, then add 20 minutes.');
+  assert.equal(C.hints(e, 'ap')[0].k, 'h.ap', 'an AM/PM slip gets the AM/PM hint first');
+  const k = { type: 'read', t: at(6, 30) };
+  assert.equal(txt(C.hints(k, 'hour', 'k2')[0]), 'The short hand is halfway between the 6 and the next number.');
+  assert.equal(txt(C.hints(k, 'minute', 'k2')[0]), 'The long hand points down to the 6 for half past.');
+});
+test('words: times said in English, and every five-minute time is a fixed line', () => {
+  const T = EN;
+  assert.equal(C.phrase(at(3, 15), T), 'quarter past three');
+  assert.equal(C.phrase(at(7, 45), T), 'quarter to eight');
+  assert.equal(C.phrase(at(12, 30), T), 'half past twelve');
+  assert.equal(C.phrase(at(4, 25), T), 'twenty-five past four');
+  assert.equal(C.phrase(at(4, 50), T), 'ten to five');
+  assert.equal(C.phrase(at(3, 7), T), '7 minutes past three');
+  assert.equal(C.phrase(at(3, 58), T), '2 minutes to four');
+  assert.equal(C.phrase(at(11, 0), T), "eleven o'clock");
+  for (const l of LANGS) for (let h = 1; h <= 12; h++) for (let m = 0; m < 60; m += 5) assert.ok(I18N[l][`at.${h}.${String(m).padStart(2, '0')}`], `${l} at.${h}.${m}`);
+  assert.equal(C.fill(T, 'q.elE', { a: { time: at(8, 30), ap: true }, n: { len: 75 } }), 'It starts at 8:30 AM and lasts 1 hour 15 minutes. When does it end? Set the end clock.');
+  assert.equal(C.fill(T, 'q.elE', { a: { time: at(8, 30), ap: true }, n: { len: 75 } }, true), 'It starts at 8 30 AM and lasts 1 hour 15 minutes. When does it end? Set the end clock.');
+  assert.equal(C.fill(T, 'q.elE', { a: { time: at(15, 0), ap: true }, n: { len: 40 } }, true), 'It starts at 3 PM and lasts 40 minutes. When does it end? Set the end clock.');
+});
+
+// ---------------------------------------------------------------- stars and sets
+test('stars: 3 first time, 2 after one slip or hint, 1 after more, 0 for an answer shown', () => {
+  assert.equal(C.starsFor(true, 0, 0), 3); assert.equal(C.starsFor(true, 1, 0), 2); assert.equal(C.starsFor(true, 0, 1), 2);
+  assert.equal(C.starsFor(true, 1, 2), 1); assert.equal(C.starsFor(false, 2, 0), 0);
+});
+test('a set: band and parts, counts, a seed; never Beat the Clock; the server\'s cleaner agrees', async () => {
+  const G = await import('../../server/services/game-sets.js');
+  const ok = [{ b: 'k2', p: ['k1', 'k2', 'gm', 'gf'], n: 0, s: 0 }, { b: '35', p: ['l4', 'gr'], n: 6, s: 123, d: 1 }, { b: '35', p: ['l1', 'l2', 'l3', 'l4', 'l5', 'gm', 'gf', 'gr'], n: 12, s: 999999 }];
+  for (const it of ok) { assert.deepEqual(plain(C.cleanItem(it)), it); assert.deepEqual(G.cleanTimeItems([it]), [it]); }
+  assert.deepEqual(plain(C.cleanItem({ b: '35', p: ['gr', 'l1'] })), { b: '35', p: ['l1', 'gr'], n: 0, s: 0 }, 'parts in the game\'s order');
+  const bad = [{ b: '35', p: ['gb'] }, { b: 'k2', p: ['l1'] }, { b: '35', p: [] }, { b: '68', p: ['l1'] }, { b: '35', p: ['l1', 'l1'] }, { b: '35', p: ['l1'], n: 2 }, { b: '35', p: ['l1'], n: 13 },
+    { b: '35', p: ['l1'], s: -1 }, { b: '35', p: ['l1'], s: 1.5 }, { b: '35', p: ['l1'], d: 2 }, { b: '35', p: ['l1'], t: 'free text' }, null, 'x', [{ b: '35', p: ['l1'] }]];
+  for (const it of bad) { assert.equal(C.cleanItem(it), null, JSON.stringify(it)); assert.equal(G.cleanTimeItems([it]), null, JSON.stringify(it)); }
+  assert.equal(G.cleanTimeItems([ok[0], ok[1]]), null, 'one item a set');
+  assert.equal(C.setTotal({ b: '35', p: ['l1', 'l4'], n: 0, s: 0 }), 18);
+  assert.equal(C.setTotal({ b: 'k2', p: ['k1', 'gf'], n: 5, s: 3 }), 10);
+  assert.equal(G.sizeOf('time-master', [{ b: '35', p: ['l1', 'l4'], n: 0, s: 0 }]), 18);
+  assert.equal(G.labelOf('time-master', [{ b: '35', p: ['l2', 'l4'], n: 0, s: 0 }]), 'Time Master, grades 3-5: Quarter past and quarter to, Elapsed time (18 problems)');
+  assert.equal(G.labelOf('time-master', [{ b: 'k2', p: ['k1'], n: 4, s: 0, d: 1 }]), "Time Master, grades K-2: O'clock (4 problems, different for each student)");
+});
+
+// ---------------------------------------------------------------- the word table
+test('words: 13 languages, every key\'s placeholders as in English, no em or en dashes', () => {
+  const keys = Object.keys(EN);
+  for (const l of LANGS) {
+    assert.ok(I18N[l], l);
+    for (const [k, v] of Object.entries(I18N[l])) {
+      if (k.startsWith('at.')) continue;
+      assert.ok(k in EN, `${l} has an extra key ${k}`);
+      const want = new Set((EN[k].match(/\{\w+\}/g) || [])), got = new Set((v.match(/\{\w+\}/g) || []));
+      for (const x of got) assert.ok(want.has(x), `${l} ${k}: ${x} is not in English`);
+      if (!/^(hr|mn|tw)\./.test(k)) for (const x of want) assert.ok(got.has(x), `${l} ${k}: ${x} missing`);
+      assert.doesNotMatch(v, /[–—]/, `${l} ${k} has a dash`);
+    }
+    if (l !== 'en' && l !== 'en-GB') {
+      const missing = keys.filter(k => !(k in I18N[l]));
+      assert.deepEqual(missing, [], `${l} is missing keys`);
+    }
+  }
+  assert.doesNotMatch(HTML, /[–—]/);
+});
