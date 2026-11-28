@@ -143,20 +143,21 @@
   .tm-clock .tm-face { fill: var(--tm-face); stroke: var(--tm-ink); }
   :root[data-theme="dark"] .tm-clock .tm-face { stroke: #66C792; }
   .tm-clock text { font-family: var(--font); font-weight: 800; fill: #141414; }
-  .tm-clock .tm-hand-h { stroke: #141414; }
-  .tm-clock .tm-hand-m { stroke: #1F9D63; }
+  /* the hands: a shaft and an arrowhead; the chosen hand (tm-sel) gets an ink outline and a gold glow under it */
+  .tm-clock .tm-hand-h .tm-hb line { stroke: #141414; }
+  .tm-clock .tm-hand-h .tm-hb polygon { stroke: #141414; fill: #141414; }
+  .tm-clock .tm-hand-m .tm-hb line { stroke: #1F9D63; }
+  .tm-clock .tm-hand-m .tm-hb polygon { stroke: #1F9D63; fill: #1F9D63; }
+  .tm-clock .tm-ho line, .tm-clock .tm-ho polygon { stroke: #141414; fill: #141414; }
+  .tm-clock .tm-hg line, .tm-clock .tm-hg polygon { stroke: #FFD23F; fill: #FFD23F; }
+  .tm-clock .tm-ho, .tm-clock .tm-hg { display: none; }
+  .tm-clock.tm-live.tm-picked .tm-hand.tm-sel .tm-ho, .tm-clock.tm-live.tm-picked .tm-hand.tm-sel .tm-hg,
+  .tm-clock.tm-live:focus-visible .tm-hand.tm-sel .tm-ho, .tm-clock.tm-live:focus-visible .tm-hand.tm-sel .tm-hg { display: inline; }
+  .tm-clock.tm-live.tm-picked .tm-hand.tm-sel, .tm-clock.tm-live:focus-visible .tm-hand.tm-sel { filter: drop-shadow(0 0 5px rgba(255, 210, 63, .9)); }
   .tm-clock .tm-hit { stroke: transparent; fill: none; }
-  .tm-clock .tm-knob-h { fill: #141414; }
-  .tm-clock .tm-knob-m { fill: #1F9D63; }
-  .tm-clock:not(.tm-live) .tm-knob-h, .tm-clock:not(.tm-live) .tm-knob-m { display: none; }
   .tm-clock.tm-live:focus { outline: none; }
-  .tm-clock.tm-live:focus-visible .tm-face { stroke: var(--focus); }
-  .tm-handchips { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-  .tm-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--line); background: var(--card2); font-weight: 800; font-size: .92em; }
-  .tm-chip svg { width: 20px; height: 20px; flex: none; background: #FFFDF2; border-radius: 50%; }
-  .tm-chip.tm-on { border-color: var(--accent-press); background: var(--mint-t); }
-  .k2 .tm-chip { min-height: 54px; font-size: 1em; }
-  .tm-clocks .tm-chip { min-height: 40px; padding: 4px 10px; font-size: .78em; }
+  /* the focus ring on the face is for the keys; a press also gives the clock the focus (so the keys follow), without it */
+  .tm-clock.tm-live:focus-visible:not(.tm-by-ptr) .tm-face { stroke: var(--focus); }
   .tm-readout.tm-yours { padding: 6px 14px; border-radius: var(--r-sm); border: 2px dashed var(--line); background: var(--card2); }
   .tm-yours-l { font-weight: 700; color: var(--muted); }
   .tm-targetbox { display: flex; flex-direction: column; align-items: center; gap: 4px; }
@@ -184,7 +185,6 @@
   .tm-confetti i { position: absolute; top: -14px; width: 9px; height: 14px; border-radius: 2px; opacity: .85; animation: tm-fall 2.6s ease-in forwards; }
   @keyframes tm-fall { 0% { transform: translateY(0) rotate(0); opacity: .95; } 100% { transform: translateY(560px) rotate(540deg); opacity: 0; } }
   :root[data-motion="still"] .tm-confetti { display: none; }
-  .tm-clock.tm-grab-hour .tm-hand-h, .tm-clock.tm-grab-minute .tm-hand-m { filter: drop-shadow(0 0 4px #FFD23F); }
   .tm-readout { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
   .tm-digital { font-size: 2em; font-weight: 800; font-variant-numeric: tabular-nums; padding: 4px 14px; border-radius: var(--r-sm); background: #141414; color: #8FDDB0; letter-spacing: .04em; direction: ltr; }
   .tm-words-out { font-weight: 700; color: var(--muted); text-align: center; }
