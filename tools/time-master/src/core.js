@@ -59,18 +59,21 @@
    *  five-minute time as a fixed spoken line (at.<h>.<mm>), so this is the one place the words are made. */
   function phrase(t, T) {
     const k = kindOf(t), m = minute(t), h = T['hr.' + h12(t)], n = T['hr.' + h12(t + 60)];
+    // digits too, for the languages that say times with them (hd, nd: the hour and the next; d: the minutes, "05")
+    const base = { h, n, hd: h12(t), nd: h12(t + 60), d: pad(m) };
     const f = (key, v) => String(T[key] || '').replace(/\{(\w+)\}/g, (x, y) => (v[y] != null ? v[y] : x));
-    if (k !== 'past' && k !== 'to') return f('tw.' + k, { h, n });
-    if (m % 5 === 0) return f('tw.' + k, { h, n, m: T['mn.' + m], t: T['mn.' + (60 - m)] });
+    if (k !== 'past' && k !== 'to') return f('tw.' + k, base);
+    // m, t: the minute words; tg: "to" minutes in the form a language needs after its "to" word (mng.*, else mn.*)
+    if (m % 5 === 0) return f('tw.' + k, { ...base, m: T['mn.' + m], t: T['mn.' + (60 - m)], tg: T['mng.' + (60 - m)] || T['mn.' + (60 - m)] });
     const one = k === 'past' ? m === 1 : m === 59;
-    return f('tw.' + k + (one ? '1' : 'M'), { h, n, m, t: 60 - m });
+    return f('tw.' + k + (one ? '1' : 'M'), { ...base, m, t: 60 - m, tg: 60 - m });
   }
   /** The spoken line for a time: a five-minute time's fixed line (at.3.15), or the minute template with digits. */
   function sayTime(t) {
     const m = minute(t), k = kindOf(t);
     if (m % 5 === 0) return { k: `at.${h12(t)}.${pad(m)}` };
     const one = k === 'past' ? m === 1 : m === 59;
-    return { k: 'tw.' + k + (one ? '1' : 'M') + 's', v: { h: h12(t), n: h12(t + 60), m, t: 60 - m } };
+    return { k: 'tw.' + k + (one ? '1' : 'M') + 's', v: { h: h12(t), n: h12(t + 60), hd: h12(t), nd: h12(t + 60), d: pad(m), m, t: 60 - m, tg: 60 - m } };
   }
   /** The part of the day a time is in, for "in the afternoon": morning (5 AM to noon), afternoon (to 6 PM), evening (to
    *  9 PM), night. */
@@ -141,6 +144,7 @@
   function handFor(t, deg, r, hourOff) {
     const a = handAngles(t, hourOff), dm = angleGap(deg, a.minute), dh = angleGap(deg, a.hour);
     if (r !== undefined && r > 0.62) return 'minute';   // beyond the hour hand's tip: only the long hand reaches here
+    if (r !== undefined && r <= 0.45 && dh <= 20) return 'hour';   // close in, on the short hand (even over the long one)
     return dh + 8 < dm ? 'hour' : 'minute';
   }
 

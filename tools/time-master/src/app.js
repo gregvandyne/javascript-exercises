@@ -41,7 +41,7 @@
   showSound();
   var homeBtn = document.getElementById('tm-homebtn');
   homeBtn.setAttribute('aria-label', t('ui.home')); homeBtn.title = t('ui.home');
-  homeBtn.addEventListener('click', function () { sfx('tap'); stopTimer(); if (S.band && !S.set) showMap(S.band); else showTitle(); });
+  homeBtn.addEventListener('click', function () { sfx('tap'); stopTimer(); if (S.band && !S.set && S.screen !== 'map') showMap(S.band); else showTitle(); });
 
   // VOICE.ok: the AI voice reads this game's lines in this language (BRB.aiVoiceCheck). Until then, and when it never
   // does, nothing is spoken and no speaker button shows: the pictures, icons and big targets carry K-2.
@@ -261,7 +261,7 @@
       } else if (a != null && b != null) {
         svg.appendChild(svgEl('rect', { x: X(a), y: 52, width: Math.max(0, X(a + C.elapsed(a, b)) - X(a)), height: 24, class: 'tm-tl-span', rx: 4 }));
       }
-      var marks = a != null && b != null ? C.hourMarks(a, b) : [];
+      var marks = a != null && b != null && !list.length ? C.hourMarks(a, b) : [];
       marks.forEach(function (hm) { var x = X(hm < a ? hm + 1440 : hm); svg.appendChild(svgEl('line', { x1: x, y1: 36, x2: x, y2: 84, class: 'tm-tl-cross', 'stroke-width': 3, 'stroke-dasharray': '5 3' })); });
       if (o.by != null) {
         var xb2 = X(o.by);
@@ -1185,7 +1185,17 @@
       };
     },
     tmAnswer: function (a) { answer(a); },
-    tmRight: function () { var p = P.p, a = C.answerOf(p); if (p.type === 'el' && p.ask === 'd') return answer(a.len); if (a.time !== undefined) return answer(p.type === 'read' || p.type === 'pair' ? C.mod(a.time, 720) : { t: C.mod(a.time, 720), pm: C.isPm(a.time) }); answer(a.len !== undefined ? a.len : a.word !== undefined ? a.word : a.order || a.act); },
+    tmRight: function () {
+      var p = P.p, a = C.answerOf(p);
+      if (p.type === 'fix') {
+        if (P.stage === 1) answer({ t: C.mod(p.t, 720), pm: false });
+        var w = ['minute', 'hour', 'both'].indexOf(C.fixWhat(p.show, p.t, p.off)), b = document.getElementById('tm-w' + w); if (b) b.click();
+        return;
+      }
+      if (p.type === 'el' && p.ask === 'd') return answer(a.len);
+      if (a.time !== undefined) return answer(p.type === 'read' || p.type === 'pair' ? C.mod(a.time, 720) : { t: C.mod(a.time, 720), pm: C.isPm(a.time) });
+      answer(a.len !== undefined ? a.len : a.word !== undefined ? a.word : a.order || a.act);
+    },
     tmStart: function (band, part, seed) { startPart(band, part, { seed: seed || 0 }); showProblem(); },
     tmMap: function (band) { S.band = band; showMap(band); },
     tmVoice: function (on) { VOICE.ok = !!on; paintHear(); },

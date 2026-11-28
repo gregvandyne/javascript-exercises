@@ -133,7 +133,8 @@ test('clock: the hands are coupled, snapping follows the band, a press takes the
   assert.equal(C.handFor(at(3, 0), 92, 0.4), 'hour');
   assert.equal(C.handFor(at(3, 0), 5, 0.4), 'minute');
   assert.equal(C.handFor(at(3, 0), 120, 0.9), 'minute', 'out at the rim the long hand');
-  assert.equal(C.handFor(at(12, 0), 2, 0.4), 'minute', 'both on 12: the long hand');
+  assert.equal(C.handFor(at(12, 0), 2, 0.75), 'minute', 'both on 12, out along them: the long hand');
+  assert.equal(C.handFor(at(12, 0), 2, 0.3), 'hour', 'both on 12, close in: the short hand');
 });
 test('timeline: the window is whole hours around the interval, at least two hours', () => {
   assert.deepEqual(plain(C.windowFor(at(9, 45), at(10, 20))), [540, 660]);
@@ -239,9 +240,11 @@ test('words: 13 languages, every key\'s placeholders as in English, no em or en 
     assert.ok(I18N[l], l);
     for (const [k, v] of Object.entries(I18N[l])) {
       if (k.startsWith('at.')) continue;
-      assert.ok(k in EN, `${l} has an extra key ${k}`);
+      assert.ok(k in EN || /^mng\.\d+$/.test(k), `${l} has an extra key ${k}`);
+      if (!(k in EN)) continue;
       const want = new Set((EN[k].match(/\{\w+\}/g) || [])), got = new Set((v.match(/\{\w+\}/g) || []));
-      for (const x of got) assert.ok(want.has(x), `${l} ${k}: ${x} is not in English`);
+      const extra = k.startsWith('tw.') ? ['{h}', '{n}', '{m}', '{t}', '{hd}', '{nd}', '{d}', '{tg}'] : [];
+      for (const x of got) assert.ok(want.has(x) || extra.includes(x), `${l} ${k}: ${x} is not in English`);
       if (!/^(hr|mn|tw)\./.test(k)) for (const x of want) assert.ok(got.has(x), `${l} ${k}: ${x} missing`);
       assert.doesNotMatch(v, /[–—]/, `${l} ${k} has a dash`);
     }
