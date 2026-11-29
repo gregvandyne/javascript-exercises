@@ -98,6 +98,15 @@ test('the gate: flag on + allowlist + Teacher plan; the class\'s own teachers on
   q.run('UPDATE classrooms SET archived_at=1 WHERE id=?', otherCls.id);
   try { assert.equal(H.canUseClass(other, S.getClass(otherCls.id)), false); } finally { q.run('UPDATE classrooms SET archived_at=NULL WHERE id=?', otherCls.id); }
   // The plan ends: Homeroom goes with it.
+  // A tester (MANIPULATIVES_USERS) on the list needs no Teacher plan; off the list, or not staff, still no.
+  const was = config.manipulativesUsers;
+  try {
+    config.manipulativesUsers = [...was, noPlan.username.toLowerCase(), kids[0].username.toLowerCase()];
+    assert.equal(H.canUse(noPlan), true, 'a tester without a plan');
+    assert.equal(H.canUse(kids[0]), false, 'never a student, tester list or not');
+    config.homeroomUsers = config.homeroomUsers.filter(n => n !== noPlan.username.toLowerCase());
+    assert.equal(H.canUse(noPlan), false, 'a tester still needs the Homeroom list');
+  } finally { config.manipulativesUsers = was; gateOn(); }
   const ending = staff('Ms Ending'); const sub = TOOLS.givePlan(ending.id); config.homeroomUsers.push(ending.username.toLowerCase());
   assert.equal(H.canUse(ending), true); TOOLS.endPlan(sub); assert.equal(H.canUse(ending), false);
 });

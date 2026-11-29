@@ -17940,6 +17940,15 @@ Found and left alone, on purpose:
 Tests: tests/unit/i18n-cache.test.js, tests/unit/hot-indexes.test.js, tests/unit/textfilter-index.test.js; the
 existing scanner, safety, i18n, seo, teach-loop, friends, studio, live, family and social tests.
 
+## Testers can open the Hub without a plan (29 Nov)
+
+The owner's choice, so the Hub can be audited on staging, which has no billing (no teacher there has a Teacher plan).
+`services/homeroom.js canUse`: school staff on the tester list (`MANIPULATIVES_USERS`, the same list that already gives
+testers the Oomba chat) need no Teacher plan. Everything else stays: HOMEROOM on, the Homeroom list (`HOMEROOM_USERS`),
+school staff only, never a student, and `canUseClass` still needs the class's own teacher. Ordinary teachers are not
+affected anywhere; on production the tester list is the admin and the smoke teacher. Covered in
+`tests/unit/homeroom.test.js`.
+
 ## Audit 7 fixes (29 Nov)
 
 Audit 7 ran on staging at 37c962fc (29 Nov, 11:35 to 12:46 UTC, headless Chromium at 1280x800 and 390x844). Each item
