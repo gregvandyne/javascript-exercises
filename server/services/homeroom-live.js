@@ -22,7 +22,7 @@
 //      Moving forward is the card turning done, a new score, or the game itself saving or scoring (a step); time spent
 //      alone is not progress, nor is drawing on the pad.
 //   4. Typing ('typing'): any input (a key, a tap, a pen stroke) in the last TYPING_MS (10 s).
-//   5. Working ('working'), or At desk ('here') when nothing is on their desk.
+//   5. Working ('working'), or At desk ('here') when nothing is on their desk or no input came yet since they arrived.
 import * as OP from './homeroom-opened.js';
 import { q, now, audit } from '../db.js';
 import * as S from './schools.js';
@@ -106,7 +106,9 @@ export function pulse(u, c, body = {}, at = now()) {
   // never shows a board or a picture of something that is no longer open (docs/decisions.md "Homeroom: QA fixes for
   // Manipulatives in Homeroom")
   if (old && (old.where !== where || old.on !== on)) { if (old.where === 'tool') MT.forgetLive(c.id, u.id); if (old.where === 'game') HW.forgetSnap(c.id, u.id); }
-  const idle = Math.min(3600, Math.max(0, Number(body.idle) || 0));
+  // idle: seconds since the page's last input, or null when there was none on it yet (a desk just opened): then the
+  // input this live class already knew stays, and none (0) on a fresh start, never "an hour ago" (audit 7c)
+  const noInput = body.idle === null, idle = Math.min(3600, Math.max(0, Number(body.idle) || 0));
   const step = Math.max(0, Math.min(1e6, Math.floor(Number(body.step) || 0)));
   // Back after being away (or the first pulse of this live class): a fresh start, so nobody is "stuck" from before.
   const fresh = !old || at - old.at > HERE_MS || old.since < live.since;
@@ -114,7 +116,7 @@ export function pulse(u, c, body = {}, at = now()) {
   if (!fresh && (b.on !== on || b.where !== where)) { b.onSince = at; b.progAt = at; }
   // the game's own steps forward (it saved or scored) on this page
   if (!fresh && where === 'game' && b.where === 'game' && b.on === on && step > (b.step || 0)) b.progAt = at;
-  Object.assign(b, { at, where, on, step, inputAt: at - idle * 1000 });
+  Object.assign(b, { at, where, on, step, inputAt: noInput ? (fresh ? 0 : b.inputAt || 0) : at - idle * 1000 });
   if (where === 'tool' && on) OP.mark(c.id, u.id, on);
   const bk = where === 'reading' && body.book ? LIB.getBook(String(body.book)) : null;
   b.book = bk ? { id: bk.id, page: Math.max(0, Math.min(bk.pages.length, Math.floor(Number(body.page) || 0))) } : null;
@@ -145,7 +147,8 @@ export function statusOf(beat, cards = [], at = now()) {
   if (cards.length && !open.length) return { st: 'done', on: '' };
   if (cur && at - Math.max(beat.progAt || 0, beat.onSince || 0, beat.since || 0) >= STUCK_MS) return { st: 'stuck', on };
   if (at - (beat.inputAt || 0) <= TYPING_MS) return { st: 'typing', on };
-  return { st: cards.length ? 'working' : 'here', on };
+  // (no input at all since they came, inputAt 0: At desk, not Working: they have only just signed in)
+  return { st: cards.length && beat.inputAt ? 'working' : 'here', on };
 }
 /** Needs a look (services/homeroom-look.js): since when a student has gone without a step forward on what they are on
  *  (the same moment statusOf counts Stuck from), or null with no pulse in this live class. */
@@ -349,7 +352,7 @@ export function lookAt(u, c, studentId, locale = 'en') {
   const b = rooms.get(c.id)?.get(sid);
   // Manipulatives tools on their desk (open practice: never counted in done / total), and the one open now
   const tools = (board.tools || []).filter(x => !x.ids || x.ids.includes(sid)).map(x => ({ id: x.id, title: x.title, icon: x.icon, open: x.open, session: x.session, now: !!(d.tool && d.tool.id === x.id) }));
-  return ok({ id: sid, name: s.name, st: d.st, where: d.where || '', at: d.at || 0, inputAt: b && b.inputAt > 0 ? Math.round(b.inputAt) : 0, flags: { locked: !!d.locked, hidden: !!d.hidden, coming: !!d.coming },
+  return ok({ id: sid, name: s.name, st: d.st, where: d.where || '', at: d.at || 0, inputAt: b && b.inputAt > 0 ? Math.round(b.inputAt) : 0, since: b && b.since ? Math.round(b.since) : 0, flags: { locked: !!d.locked, hidden: !!d.hidden, coming: !!d.coming },
     hand: d.hand || '', pass: d.pass || '', on: card ? { id: card.id, title: h ? h.title : '', icon: h ? h.icon : '🎮', pct: card.pct, done: card.done, locked: !!card.locked } : null,
     tools, done: cards.filter(x => x.done).length, total: cards.length, team: !!H.teamOf(c.id, sid), see: d.see || HW.seeOf(c, sid), strokes: HW.mayWatch(c, sid) ? H.doodleOf(c.id, sid) : [] });
 }

@@ -59,7 +59,21 @@ function showNames() {
     ${big('btn hs-back', 'data-hs="code"', `${iconHtml('🔢', { size: 18 })} ${esc(ts('otherCode'))}`)}
   </section>`;
   focus('.hs-name');
+  requestAnimationFrame(fitNames);
 }
+/** Keep each name whole: a word too wide for its button is drawn smaller, down to 70 % of the size; still too wide, it
+ *  ends in an ellipsis and the button's title (and its own text, for screen readers) has the whole name. */
+function fitNames() {
+  for (const b of main.querySelectorAll('.hs-name')) {
+    const n = b.querySelector('bdi'); if (!n) continue;
+    n.style.fontSize = '';
+    const base = parseFloat(getComputedStyle(n).fontSize) || 20;
+    for (let k = 0.95; n.scrollWidth > n.clientWidth + 1 && k >= 0.7; k -= 0.05) n.style.fontSize = `${Math.round(base * k * 10) / 10}px`;
+    if (n.scrollWidth > n.clientWidth + 1) b.title = n.textContent; else b.removeAttribute('title');
+  }
+}
+let fitT = 0;
+addEventListener('resize', () => { clearTimeout(fitT); fitT = setTimeout(() => { if (main.querySelector('.hs-name')) fitNames(); }, 120); });
 
 // ---------------------------------------------------------------- step 3: it's me
 const hello = s => `<p class="hs-class" dir="auto">${iconHtml('🏫', { size: 22 })} ${esc(S.className)}</p><h1 class="hs-h hs-hello"><bdi>${esc(ts('hi', { name: s.name }))}</bdi></h1>`;

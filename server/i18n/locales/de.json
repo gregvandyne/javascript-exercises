@@ -2464,7 +2464,22 @@
         "countHint": "1 bis 10 Fragen für jedes Kind.",
         "preview": "Ausprobieren"
       },
-      "endConfirmTools": "Unterricht für alle beenden? Tische und der Bereich der Lehrkraft bleiben, wie sie sind. Manipulative auf den Tischen ({tools}) werden entfernt und ihr Raum endet."
+      "endConfirmTools": "Unterricht für alle beenden? Tische und der Bereich der Lehrkraft bleiben, wie sie sind. Manipulative auf den Tischen ({tools}) werden entfernt und ihr Raum endet.",
+      "att": {
+        "absent": "Heute abwesend",
+        "home": "Zu Hause"
+      },
+      "helpers": {
+        "aides": "Helfer",
+        "subMenu": "Vertretungslink für heute",
+        "simpler": "Einfachere Worte",
+        "supports": "Hilfen",
+        "deskMenu": "{name}: Hilfen und Platz"
+      },
+      "k2": {
+        "on": "An",
+        "off": "Aus"
+      }
     },
     "stories": {
       "needIdea": "Schreib zuerst deine Idee (ein paar Wörter reichen).",
@@ -4015,7 +4030,9 @@
       "endTitle": "Diese Sitzung beenden?",
       "endConfirm": "Danach können die Schüler ihre Felder nicht mehr ändern. Du kannst den Raum später mit demselben Code wieder öffnen.",
       "endConfirmHr": "Damit wird das Werkzeug von allen Tischen genommen. Die Schüler behalten ihre Arbeit.",
-      "pushNoKey": "Trage zuerst die Antworten in deine Antwortfelder ein, damit die Schüler ihre Arbeit prüfen können."
+      "pushNoKey": "Trage zuerst die Antworten in deine Antwortfelder ein, damit die Schüler ihre Arbeit prüfen können.",
+      "teacherArea": "Bereich der Lehrkraft",
+      "teacherAreaNote": "alle sehen das"
     },
     "figures-editor": {
       "undo": "Rückgängig",
@@ -6129,7 +6146,8 @@
         "stuck": "Steckt fest",
         "typing": "Tippt",
         "working": "Arbeitet",
-        "here": "Am Tisch"
+        "here": "Am Tisch",
+        "absent": "Heute abwesend"
       },
       "hand": {
         "question": "Frage",
@@ -6234,10 +6252,22 @@
           "comingOff": "Hinweis von {name}s Tisch entfernt"
         },
         "toolNow": "Gerade offen · freies Üben",
-        "toolOn": "Auf dem Tisch · freies Üben"
+        "toolOn": "Auf dem Tisch · freies Üben",
+        "justIn": "Gerade angemeldet",
+        "noInput": "da seit {when}, noch keine Aktivität"
       },
       "att": {
-        "lead": "Markiere, wer heute im Raum da, abwesend oder zu Hause ist. Du siehst die Bildschirme der Kinder mit Da oder mit der Klassenanmeldung. Abwesende Plätze zählen nicht mit."
+        "lead": "Markiere, wer heute im Raum da, abwesend oder zu Hause ist. Du siehst die Bildschirme der Kinder mit Da oder mit der Klassenanmeldung. Abwesende Plätze zählen nicht mit.",
+        "title": "Anwesenheit",
+        "counts": "{here} da · {absent} abwesend · {home} zu Hause",
+        "of": "{name}: da, abwesend oder zu Hause",
+        "here": "Da",
+        "absent": "Heute abwesend",
+        "home": "Zu Hause",
+        "hereShort": "Da",
+        "absentShort": "Abwesend",
+        "homeShort": "Zu Hause",
+        "nAbsent": "{count} abwesend"
       },
       "see": {
         "room": "{name} ist im Raum (Klassenanmeldung oder als Da markiert), daher siehst du den Bildschirm. Der Platz zeigt, dass du ihn sehen kannst.",
@@ -6351,7 +6381,7 @@
         "oombaTitle": "Oomba nach dem Plan für heute fragen",
         "oombaText": "Sagen Sie Oomba, was Sie unterrichten. Oomba entwirft den Plan, und nichts kommt auf die Plätze, bevor Sie auf Diesen Plan nutzen tippen.",
         "goliveTitle": "Alle in den Hub",
-        "goliveText": "Starten Sie hier den Unterricht. Auf geteilten Geräten gehen die Kinder auf /hr und tippen den Anmeldecode ein, unter Anmeldung für Schüler im Menü ⋯."
+        "goliveText": "Starten Sie hier den Unterricht. Auf geteilten Geräten gehen die Kinder auf /hr und tippen den Anmeldecode ein. Sie finden ihn unter Anmeldung für Schüler im Menü ⋯."
       }
     },
     "homeroom-intro": {
@@ -6504,8 +6534,44 @@
       "aidesLead": "Eine Hilfskraft hilft im Hub dieser Klasse. Sie muss zum Personal deiner Schule gehören und braucht den Lehrkraft-Tarif nicht. Ihr Zugang endet nach einem Jahr, wenn du ihn nicht verlängerst.",
       "inviteMade": "Schick diesen Link an deine Hilfskraft. Sie öffnet ihn angemeldet mit ihrem eigenen Mitarbeiterkonto deiner Schule.",
       "att": {
-        "hint": "Da heißt im Raum: Du siehst den Bildschirm im Live-Unterricht. Abwesende Plätze zählen nicht mit; ihre Aufgaben warten auf sie."
-      }
+        "hint": "Da heißt im Raum: Du siehst den Bildschirm im Live-Unterricht. Abwesende Plätze zählen nicht mit; ihre Aufgaben warten auf sie.",
+        "today": "Heute",
+        "here": "Da",
+        "absent": "Heute abwesend",
+        "home": "Heute zu Hause"
+      },
+      "k2": {
+        "desk": "Platz für Klasse 1-2",
+        "hint": "Ein größerer, einfacherer Platz für junge Kinder.",
+        "on": "An",
+        "off": "Aus",
+        "classOn": "Wie die Klasse (an)",
+        "classOff": "Wie die Klasse (aus)"
+      },
+      "supports": "Hilfen",
+      "supLead": "Sie gelten für jede Aufgabe auf dem Platz von {name}. {name} sieht sie als hilfreiche Werkzeuge, nie als Etikett.",
+      "supLeadAide": "Die Hilfen von {name}, eingestellt von der Lehrkraft der Klasse. Nur die Lehrkraft ändert sie.",
+      "supPrivate": "Mitschüler sehen Hilfen nie. Eine Vertretung sieht nur, was sie braucht, etwa „Liest vor“.",
+      "saveSupports": "Hilfen speichern",
+      "sup": {
+        "time": "Mehr Zeit",
+        "timeHint": "Bei zeitgebundenen Teilen einer Aufgabe und bei der Uhr des Plans auf diesem Platz",
+        "off": "Aus",
+        "x150": "1,5x",
+        "x200": "2x",
+        "time150": "Mehr Zeit 1,5x",
+        "time200": "Mehr Zeit 2x",
+        "read": "Vorlesen",
+        "readHint": "Ein Lautsprecher-Knopf liest die Anweisungen vor",
+        "simple": "Einfachere Worte",
+        "simpleHint": "Zeigt die einfacheren Worte, die Sie für eine Aufgabe schreiben",
+        "big": "Größere Schrift",
+        "bigHint": "Größere Schrift auf dem Platz und in Lektionen"
+      },
+      "handouts": "Aufgaben auf diesem Platz",
+      "notebook": "Heft",
+      "lookAt": "Diesen Platz ansehen",
+      "hasSupports": "{name} hat Hilfen: {what}"
     },
     "notebook": {
       "teacherReads": "Die Lehrkraft jeder Klasse kann die Notizen im Tab dieser Klasse lesen. Deine eigenen Tabs bleiben privat."
@@ -16740,7 +16806,8 @@
       "notThisSchool": "Diese Einladung gilt nur für Mitarbeitende der Schule dieser Klasse.",
       "aideSuspended": "Diese Hilfskraft gehört nicht zum Personal dieser Schule, daher kann der Zugang nicht verlängert werden. Du kannst sie entfernen.",
       "watchAway": "Schülerinnen und Schüler mit Abwesend oder Zu Hause werden nie angesehen.",
-      "noAsk": "Deine Lehrkraft fragt gerade nicht, ob sie deinen Bildschirm sehen darf."
+      "noAsk": "Deine Lehrkraft fragt gerade nicht, ob sie deinen Bildschirm sehen darf.",
+      "aideNotYet": "Die Einladung wurde noch nicht angenommen, also gibt es nichts zu verlängern. Sie können die Einladung entfernen oder einen neuen Link erstellen."
     },
     "live": "Live",
     "desk": {
@@ -16969,7 +17036,18 @@
       "seeAll": "Alle {count} zeigen",
       "fewer": "Weniger zeigen",
       "buildLesson": "Lektion erstellen",
-      "buildLessonText": "Im Builder selbst gestalten"
+      "buildLessonText": "Im Builder selbst gestalten",
+      "open": "Lektionen finden",
+      "search": "Lektionen und Werkzeuge suchen",
+      "tools": "Unterrichtswerkzeuge",
+      "none": "Keine Lektion passt. Versuchen Sie ein anderes Wort, Fach oder eine andere Klassenstufe.",
+      "found": "{count, plural, one {# Lektion oder Werkzeug gefunden} other {# Lektionen und Werkzeuge gefunden}}",
+      "allMine": "Alle meine Lektionen",
+      "shared": "Mit mir geteilt",
+      "favorites": "Favoriten",
+      "hostLive": "Live leiten",
+      "myDeskOnly": "Mein Platz",
+      "toolLessons": "{tool}: Übungslektionen"
     },
     "multi": {
       "select": "Auswählen"
@@ -16984,7 +17062,9 @@
       "inviteText": "Du siehst die Plätze der Klasse und ihren Live-Status, beantwortest Meldungen und den Flurpass, schaust dir den Platz eines Kindes an und hinterlässt Kommentare und Sticker. Dein Zugang endet nach einem Jahr, wenn die Lehrkraft ihn nicht verlängert, und die Lehrkraft kann dich jederzeit entfernen."
     },
     "see": {
-      "asked": "Anfrage gesendet. Der Bildschirm erscheint, sobald es erlaubt wird."
+      "asked": "Anfrage gesendet. Der Bildschirm erscheint, sobald es erlaubt wird.",
+      "inRoom": "Das Kind ist im Raum, der Bildschirm ist also schon zu sehen.",
+      "allowed": "Das Kind hat schon zugestimmt, der Bildschirm ist also schon zu sehen."
     }
   },
   "flash": {

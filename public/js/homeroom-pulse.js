@@ -61,13 +61,14 @@ export function startPulse(opts) {
     if (P.busy || P.stopped) return;
     P.busy = true;
     const rebase = list => { const t0 = list.length ? list[0][0] : 0; return list.map(([at, x, y]) => [at - t0, x, y]); };
-    const idle = P.lastInput ? Math.round((Date.now() - P.lastInput) / 1000) : 3600;
+    // (no input on this page yet: null, never a made-up hour ago; the server keeps what it knew, or none yet)
+    const idle = P.lastInput ? Math.round((Date.now() - P.lastInput) / 1000) : null;
     // (the desk's reading layer: where 'reading', the handout or '', the book and page: opts.extra)
     const more = (opts.extra && opts.extra()) || null;
     const body = { where: opts.where, on: (opts.on && opts.on()) || '', idle, step: P.step, ...(P.cur.length ? { cur: rebase(P.cur) } : {}), ...(P.pad.length ? { pad: rebase(P.pad) } : {}), ...(more || {}) };
     P.cur = []; P.pad = []; P.lastSent = Date.now();
     try {
-      const r = await api(`/api/desk/${encodeURIComponent(opts.classId)}/pulse`, { method: 'POST', body, background: true, active: idle < 60 });
+      const r = await api(`/api/desk/${encodeURIComponent(opts.classId)}/pulse`, { method: 'POST', body, background: true, active: idle !== null && idle < 60 });
       P.live = r.live || null; P.me = r.me || null;
       if (opts.onAnswer) opts.onAnswer(r);
     } catch (e) { if (opts.onError) opts.onError(e); } finally { P.busy = false; }

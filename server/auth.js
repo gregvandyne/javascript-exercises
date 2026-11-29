@@ -310,7 +310,7 @@ export function sessionMiddleware(req, res, next) {
   const t = now();
   // Ended sessions are kept a day (as long as their cookie), then swept.
   if (t - lastSweep > 3600e3) { lastSweep = t; q.run('DELETE FROM sessions WHERE expires_at<?', t - COOKIE_GRACE * 1000); }
-  req.user = null; req.sessionId = null; req.sessionEnded = false; req.sessionVia = null; req.madeCardOk = false;
+  req.user = null; req.sessionId = null; req.sessionEnded = false; req.endedDevice = null; req.sessionVia = null; req.madeCardOk = false;
   const { id, s, u } = userFromRequest(req, t);
   if (id) {
     if (u) {
@@ -325,6 +325,8 @@ export function sessionMiddleware(req, res, next) {
       if (s) q.run('DELETE FROM sessions WHERE id=?', id);
       setCookie(res, COOKIE, '', 0);
       req.sessionEnded = true; req.endedUser = s ? s.user_id : '-';
+      // (a class's shared-device sign-in, services/homeroom-signin.js: which class, so its desk can go back to /hr)
+      req.endedDevice = (s && s.class_device) || null;
       setCookie(res, ENDED, pack(req.endedUser), 86400);
     }
   }

@@ -17948,3 +17948,51 @@ testers the Oomba chat) need no Teacher plan. Everything else stays: HOMEROOM on
 school staff only, never a student, and `canUseClass` still needs the class's own teacher. Ordinary teachers are not
 affected anywhere; on production the tester list is the admin and the smoke teacher. Covered in
 `tests/unit/homeroom.test.js`.
+
+## Audit 7c: Hub fixes (29 Nov)
+
+Audit 7c ran the Hub on staging at 301bdfb0 (29 Nov, 15:13 to 15:44 UTC). Privacy (watching, the notebook, cross-school
+aides) passed and is unchanged. Each fix has a test that fails on that commit (`tests/unit/homeroom-audit7c.test.js`,
+`tests/unit/homeroom-audit7c-browser.test.js`).
+
+1. Comments and stickers on Classroom-assigned work. `setFeedback` looked the card up with `handoutOf`, which only finds
+   Hub handouts, so a finished card assigned from the class page got 404 ("This Hub isn't available"). We chose to
+   support it rather than hide the button: `homeroom_feedback` is keyed by the class lesson (not by `homeroom_handouts`),
+   and the desk, the board and the Progress overview already read it by class lesson for every card. `feedbackTarget`
+   accepts a Hub handout or a Classroom lesson whose desk card is its own (one game, Manipulatives set, Grammar Lab or
+   Reading step: `classRows`, not a lesson page). Same rules: the class's teachers and aides, that student's desk,
+   finished work, the comment rules. The lesson page's note no longer needs a `homeroom_handouts` row (it shows only
+   the student's own note, which exists only where `setFeedback` allowed it). A Classroom lesson of several steps opens
+   the lesson page, has no card feedback, and the board never offered the button on it.
+2. Renew on an invite nobody has taken yet: `renew` only looked at active rows, so it said notFound. It now answers
+   `aideNotYet` (409, "They haven't accepted the invite yet... remove the invite or make a new link").
+3. A shared-device desk reloaded after End class: End class ends the class's device sessions, so the reload was a
+   signed-out request for the desk, which falls through to the site's 404 with the layout's "You were signed out".
+   `auth.js` now keeps which class an ended session was a device session of (`req.endedDevice`), and the desk's gate
+   sends exactly that case to `/hr?ended=1` (as the open desk already does from its poll). Any other signed-out visit
+   keeps the 404 (it never says whether a class exists).
+4. "Working" and "last activity 60 minutes ago" for a student who had just signed in: `homeroom-pulse.js` sent
+   `idle: 3600` when the page had no input yet (a "never" written as an hour), and the server stored
+   `inputAt = at - 3,600,000`. The pulse now sends `idle: null`; the server keeps the input it already knew in this live
+   class, or 0 on a fresh start. `statusOf` says At desk (not Working) until the first input, and Look says "Just signed
+   in" (first 2 minutes) or "arrived ..., no activity yet" instead of a made-up last activity. A number still means
+   seconds since the last input.
+5. French (and every locale) desk panel: the strings were not hard-coded; the keys were missing from the locales, so they
+   fell back to English. Translated in all 11 locales: the desk panel (`js.homeroom-helpers` att, k2, supports, sup,
+   handouts, notebook, look), the catalog (`homeroom.catalog`: the search box and its filters), the teacher's area label
+   (`js.manip-room.teacherArea`, `teacherAreaNote`), and the board's attendance words and desk-menu labels
+   (`js.homeroom-live.att`, `js.homeroom.att`, `js.homeroom.helpers`, `js.homeroom.k2.on/off`); en-GB: Favourites. No
+   other hard-coded English was found in the Hub's scripts. Still untranslated (fallback to English, as before): about
+   570 other Hub keys per locale (the aides and sub-link sheets, "While you were out", reading, parents' view, the K-2
+   and ask-from-home parts of the desk, the selection toolbar's words). They need a translation pass of their own.
+6. "Your teacher can see your screen" sat at a fixed 16 px from the bottom, centred, over the dock (Library at 1024).
+   `homeroom-desk.js placeSee` puts it 10 px above the dock's measured top (any width, K-2, longer words) and back to
+   the bottom where the dock steps aside (a game on a phone).
+7. `/see` for a student already in view toasted "Asked to see their screen". The route now words the toast from the
+   result: in the room, or already allowed, "their screen is already in view".
+8. The selection toolbar (z-index 58) could sit under "While you were out" (65) at 1280. `place()` now moves it beside
+   the card (away from its side, so Hebrew and Arabic too), or below it when there is no room.
+9. `/hr` name buttons used `overflow-wrap: anywhere`, which broke "CosmicBeaver17" mid-word. Names now wrap only
+   between words; a word too wide shrinks to 70 %, then ends in an ellipsis with the full name as the button's title.
+10. Tour step 6 read "from Students sign in in the ⋯ menu". Reworded in every locale: "...type the quick sign-in code.
+    You'll find it under Students sign in, in the ⋯ menu."
