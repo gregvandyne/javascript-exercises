@@ -18082,6 +18082,14 @@ stays the Teacher plan's (`companionFor` and the tools' `canDraft`, #743). Built
   progress, its "finished while you were away" notice and its fallback note are gone (`js.manip.draft.*` but `close`,
   removed from every locale), and so is companion.js `startSheet`. Old links (`/figures/worksheets/:id?ai=1`) still open
   the worksheet with Oomba. COMPANION_TOOLS=0 brings back Oomba's own makeBoard / makeWorksheet.
+- **Nothing is made without Make it** (audit 7b on staging: a free question, "what could I assign K-2 for telling
+  time?", made and saved a "Clock on the hour" board, Undo only after). With COMPANION_TOOLS on (the default) every path
+  that makes a board or a worksheet in the chat goes through the plan card: `makeBoard` and `makeWorksheet` always start
+  the card (also for a teacher who may not draft: then they refuse, and are not offered at all), the tools the AI sees
+  take no items (`figuresKinds` is not offered), two makes in one answer give one card and no job, and the old
+  immediate save (companion.js `saveMade`, the `board` and `sheet` job kinds) is reached only with COMPANION_TOOLS=0.
+  Copying a board (`duplicateBoard`) stays an action card with Do it. Tested: no `manip_boards`, `question_sets` or
+  `oomba_jobs` row exists until Make it.
 - **Who.** Plan holders, testers and the platform admin get the flow; teachers without the plan keep making boards,
   worksheets and tests by hand, and their AI buttons stay the "Teacher plan" link (a plain tag while plans are off);
   students and kids never see any of it (the routes are 404).

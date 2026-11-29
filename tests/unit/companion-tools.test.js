@@ -293,3 +293,38 @@ test('the old endpoints are retired: plain 410 answers, nothing drafted; an old 
   // An old link to a worksheet with Oomba open still opens the worksheet.
   assert.equal((await get(`/figures/worksheets/${w.id}?ai=1`, x.tc)).status, 200);
 });
+
+test('no board or worksheet row exists until Make it: a free question, an old-style make with items, two makes in one answer', async () => {
+  const x = world(); aiCalls = []; drafts = [];
+  const rows = () => ({ boards: q.get('SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?', x.teacher.id).n, sheets: q.get('SELECT COUNT(*) n FROM question_sets WHERE owner_id=?', x.teacher.id).n, jobs: jobsOf(x.teacher).length });
+  const none = { boards: 0, sheets: 0, jobs: 0 };
+  // A free question (audit 7b: "what could I assign K-2 for telling time?" made and saved a board): the AI calls the
+  // make tool, as the old one did with its items; only a card comes back.
+  const clocks = { tool: 'clock', title: 'Clock on the hour', items: [{ time: '3:00', box: 'answer' }, { time: '7:00', box: 'answer' }] };
+  standIn((p, i) => (i === 0 ? uses('makeBoard', clocks) : 'I made a clock board for you!'));
+  await say(x, 'what could I assign K-2 for telling time?');
+  assert.deepEqual(rows(), none, 'nothing saved from a question');
+  let bot = await lastBot(x.tc);
+  assert.equal(bot.note.make.kind, 'board'); assert.ok(['ask', 'plan'].includes(bot.note.make.state));
+  assert.doesNotMatch(bot.text, /I made/i, 'never "made" before Make it');
+  // The tools the AI is offered take no items any more (so it cannot hand over a finished board or worksheet).
+  const tools = aiCalls[0].tools.map(t => t.name);
+  assert.ok(!tools.includes('figuresKinds'));
+  for (const t of aiCalls[0].tools.filter(y => ['makeBoard', 'makeWorksheet'].includes(y.name))) assert.equal(t.input_schema.properties.items, undefined, t.name);
+  // Two makes in one answer (once the "several jobs" path): one card, nothing made, no job.
+  standIn((p, i) => (i === 0 ? { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: `tu_${++tuN}`, name: 'makeBoard', input: clocks }, { type: 'tool_use', id: `tu_${++tuN}`, name: 'makeWorksheet', input: { title: 'Areas', items: [{ gen: 'rectArea' }] } }] } : 'Both are ready!'));
+  await say(x, 'A clock board and an area worksheet please');
+  assert.deepEqual(rows(), none, 'nothing saved, nothing queued');
+  // Only Make it makes it: one board.
+  bot = await lastBot(x.tc);
+  standIn(() => 'ok');
+  if (bot.note.make.state === 'ask') { await tap(x, bot.id, 'mkPlan', JSON.stringify({ tool: 'clock', grade: '1', topic: 'telling time', count: 4 })); bot = await lastBot(x.tc); }
+  assert.deepEqual(rows(), none, 'not on the plan card either');
+  const was = board;
+  board = n0 => ({ title: 'Clocks on the hour', steps: ['Write the time.'], items: Array.from({ length: n0 }, (_, i) => ({ box: 'answer', time: `${i + 2}:00` })) });
+  try {
+    assert.equal((await tap(x, bot.id, 'mkGo', bot.note.make.words)).status, 200);
+    await J.idle();
+  } finally { board = was; }
+  assert.equal(rows().boards, 1); assert.equal(rows().sheets, 0);
+});

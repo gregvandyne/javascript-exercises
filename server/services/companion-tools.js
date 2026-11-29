@@ -630,10 +630,14 @@ export const CHANGE_TOOL = Object.freeze({
 export const TOOL_NAMES = Object.freeze(['changeItem']);
 /** The tools for this teacher: makeBoard and makeWorksheet start the cards, and changeItem changes their own items. */
 export function toolsFor(u, list) {
+  // COMPANION_TOOLS=0: Oomba's own makes as before. Otherwise a board or a worksheet is only ever made through the plan
+  // card and Make it: the old tools that saved one with the answer are never offered (audit 7b: a board was made and
+  // saved from a free question, Undo only after).
+  if (config.companionTools === false) return list;
   const b = on(u, 'board'), s = on(u, 'sheet');
-  if (!b && !s) return list;
-  const out = list.map(x => (x.name === 'makeBoard' && b ? BOARD_TOOL : x.name === 'makeWorksheet' && s ? SHEET_TOOL : x)).filter(x => x.name !== 'figuresKinds' || !s);
-  return [...out, CHANGE_TOOL];
+  const out = list.filter(x => !(x.name === 'makeBoard' && !b) && !(x.name === 'makeWorksheet' && !s) && x.name !== 'figuresKinds')
+    .map(x => (x.name === 'makeBoard' ? BOARD_TOOL : x.name === 'makeWorksheet' ? SHEET_TOOL : x));
+  return b || s ? [...out, CHANGE_TOOL] : out;
 }
 /** Lines for Oomba's system prompt (after the companion's own). */
 export function systemExtra(u) {

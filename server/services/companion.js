@@ -1431,7 +1431,9 @@ export function runTool(name, input, ctx) {
       return { result: { kinds: cat.map(F.catalogLine), generators: gens.map(x => `- ${x.id} (figure ${x.kind}; grades ${x.grades.join(', ')}; ${x.type} answer): ${x.question}`), otherKinds: F.figureCatalog().map(k => k.id).filter(id => !cat.some(k => k.id === id)).slice(0, 60), note: 'A question where students plot a point on a number line: {"plot": {"from", "to", "step", "at", "label"}, "question"} (printed: the student draws the point; the answer key shows it; not checked online).' }, step: { k: 'kinds', n: cat.length } };
     }
     case 'makeBoard': {
-      if (CT.on(u, 'board')) return CT.startTool('board', i, ctx);
+      // Every board made in the chat goes through the plan card and Make it (companion-tools.js); Oomba's own make,
+      // saved with the answer, is only behind COMPANION_TOOLS=0 (the old behaviour, off by default).
+      if (config.companionTools !== false) return CT.startTool('board', i, ctx);
       const asJob = jobMode(ctx);
       if (ctx.out.made && !asJob) return { result: { error: 'One thing made per answer: ask the teacher to send the next one in a new message.' }, step: { k: 'boardNo' } };
       const r = CM.boardPlan(u, i);
@@ -1448,7 +1450,7 @@ export function runTool(name, input, ctx) {
       return { result: { made: true, title: r.plan.title, landed: { board: r.back, items: r.plan.n }, notLanded: r.plan.dropped ? [{ items: r.plan.dropped, why: 'they failed this tool\'s checks (a setting it does not have, a number out of range, or a repeat)' }] : [], note: `${VC.NOTE} The board is saved in the teacher's My boards with your answer, and the card under it opens it. Say in one or two sentences what is on it, from landed.` }, step: { k: 'boardMade', n: r.plan.n } };
     }
     case 'makeWorksheet': {
-      if (CT.on(u, 'sheet')) return CT.startTool('sheet', i, ctx);
+      if (config.companionTools !== false) return CT.startTool('sheet', i, ctx);
       const asJob = jobMode(ctx);
       if (ctx.out.made && !asJob) return { result: { error: 'One thing made per answer: ask the teacher to send the next one in a new message.' }, step: { k: 'sheetNo' } };
       const gate = formatGate(ctx);
