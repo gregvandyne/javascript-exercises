@@ -280,6 +280,7 @@ function removeBook(row) {
     q.run('DELETE FROM made_book_pics WHERE book_id=?', row.id);
     Draw.forgetBook(row.id);
     q.run('DELETE FROM made_books WHERE id=?', row.id);
+    q.run("DELETE FROM game_folder_items WHERE kind='book' AND game_id=?", row.id);   // out of every collection (game-folders.js)
   })();
   C.forgetKey(SURFACE, row.id);
 }

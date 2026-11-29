@@ -693,6 +693,7 @@ export function remove(gameId, ownerId, id) {
   const s = own(gameId, ownerId, id);
   if (!s) return false;
   q.run('DELETE FROM game_sets WHERE id=? AND owner_id=?', id, ownerId);
+  q.run("DELETE FROM game_folder_items WHERE kind='activity' AND game_id=?", id);   // out of every collection (game-folders.js)
   // A flashcard set's pictures go with it (unless another of the owner's sets uses them too).
   dropFlashPics(ownerId, flashRefs(s.items));
   // Oomba's chat on a Mistake Hunt set goes with the set (services/proof-chat.js).

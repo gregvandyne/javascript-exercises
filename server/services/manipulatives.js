@@ -272,6 +272,7 @@ export function openBoard(u, id) {
 export function deleteBoard(u, id) {
   const b = ownBoard(u, id); if (!b) return fail('notFound');
   q.run('DELETE FROM manip_boards WHERE id=? AND owner_id=?', b.id, u.id);
+  q.run("DELETE FROM game_folder_items WHERE kind='board' AND game_id=?", b.id);   // out of every collection (game-folders.js)
   q.run('DELETE FROM manip_chats WHERE owner_id=? AND board_key=?', u.id, b.id);   // its Oomba chat (services/manip-chat.js)
   return ok();
 }

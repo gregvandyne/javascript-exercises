@@ -191,5 +191,5 @@ test('what My classes no longer lists is still a tap away: Learn has the courses
   assert.match(menu, /<a href="\/read" ><span class="acct-tile-e" aria-hidden="true">📚<\/span>Read<\/a>/, 'Read (the Story Library) too');
   // The lesson library is now Build (games in folders); the ready-made courses are on each class page.
   const lib = await get('/teach/lessons', teacher);
-  assert.equal(lib.status, 302); assert.equal(lib.location, '/build');
+  assert.equal(lib.status, 302); assert.equal(lib.location, '/build?view=library&type=plans');
 });

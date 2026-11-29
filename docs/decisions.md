@@ -17939,3 +17939,46 @@ Found and left alone, on purpose:
 
 Tests: tests/unit/i18n-cache.test.js, tests/unit/hot-indexes.test.js, tests/unit/textfilter-index.test.js; the
 existing scanner, safety, i18n, seo, teach-loop, friends, studio, live, family and social tests.
+
+## One My library (29 Nov)
+
+The owner, on a phone: a class's Lessons tab showed "Assigned 1: Smoke test addition" (an Arithmetic Lab activity),
+but "My library" was empty. Each kind of thing a teacher makes lived in its own place: Builder games on Build, an
+activity only on its game's Assign page, boards in Manipulatives, worksheets in Figures, lesson plans nowhere since
+/teach/lessons became Build, books in the Story Library. Approved: one My library holding everything the teacher made.
+
+- **services/my-library.js** `libraryOf(user, { type, q, classId, limit, cursor, shared, t, locale })`: the teacher's own
+  things of every kind in one shape (kind, id, title, icon, cover, subtitle, updatedAt, openHref, editHref, readOnly,
+  owner, assignable, assigned, assignment, actions), newest change first, with a cursor. Kinds: Builder games,
+  activities (game_sets of the set games, without the sets Homeroom lessons keep for themselves), Manipulatives
+  boards, Figures worksheets and tests, lesson plans (lessons of kind 'lesson'), books, live quiz sets, rubrics.
+  What the school already shares (lesson plans, quiz sets, rubrics) comes too, read only, with whose it is. One query
+  per kind on an owner index, one per class for "assigned here" (assignedIn); never one per row. Titles are the
+  teacher's words; nothing here goes to an AI. Students, kids and guests have none (hasLibrary). Also collectionOf,
+  itemsByRef, itemOf, for Oomba's chat to adopt later.
+- **The UI** (routes/game-shelf.js): on the class page's phone segment the library list comes first (search, type
+  chips, one row per thing), then Collections (All my lessons, collections, New collection) and From others as
+  before. Wider screens and Build get a "My library" item in the sidebar with the same pane. Each row: cover or icon,
+  title, what it is, when it changed; on a class page + Assign / ✓ Assigned with each kind's own flow (a game as
+  before; an activity on its Assign page with the activity picked; a worksheet, lesson plan and, with LIVE_HOMEWORK, a
+  quiz set assigned in place; a book shared with the class; a board's Start live opens a room as the Manipulatives page
+  does; ✓ Assigned unassigns with the Assigned list's own question). ⋯ has Open, Edit, Print, Duplicate, Delete or
+  Archive only where that kind has them, on its own endpoints, asking its own question. Build keeps All my games as
+  its first view (kids and students only have that).
+- **Collections hold any kind.** Migration 0153 rebuilds game_folder_items with a `kind` column and the key (folder,
+  kind, id), every existing row kept as a game at its position. Reordering sends "kind:id" (a game's bare id as
+  before). Deleting a thing takes it out of every collection; shared collections show colleagues only what they can
+  open, read only. 0153 also adds owner/updated indexes (games, game_sets, lessons, rubrics, live_sets) and
+  class_lessons(lesson_id), which several existing queries scanned for.
+- **No dead ends.** /teach/lessons opens My library's Lesson plans. Manipulatives, Figures (and the Teaching tools
+  strip) and the Story Library's book list link to My library filtered to their kind; none of them was removed.
+- Access is unchanged: boards and worksheets follow M.canHost and Figures canMake (and so PR #743's free tools once it
+  lands); lesson plans and rubrics need school staff; quiz sets the live host rule.
+
+Left out: Homeroom lessons (they live on Homeroom's board, per class), class dashboard layouts (per class, not
+portable), Story Builder videos (a kids' tool) and Grammar Lab (Oomba's own content). Boards have no "assigned" state:
+a live room does not record which board it started from.
+
+Tests: tests/unit/my-library.test.js (every kind, filters and search, assigned per kind, other teachers, shared read
+only, mixed collections, the migration on an old database, EXPLAIN QUERY PLAN), tests/unit/my-library-browser.test.js
+(the owner's case on the real page, boards and worksheets, Assign a worksheet, desktop dark, Hebrew).
