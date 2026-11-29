@@ -87,6 +87,10 @@ export type Step = {
 	 *  `start` (words: add counts on `times`; sub counts up from the bottom digit to the top one, and the count is it). */
 	skipCount?: { by: number; times: number; carry: number; row: number; onesCol: number; start?: number; words?: 'add' | 'sub' };
 	liftCarry?: { ones: string; tens: string };
+	/** The box on the left a last column's sum spills into (addition: 9 + 6 + 1 = 16, its 1 in the box on the left):
+	 *  a second digit typed straight after the first in this step's box moves the first into it, so 16 can be typed
+	 *  as written (1 then 6) as well as 6 here and then 1 in the box on the left. */
+	spill?: string;
 	slide?: { row: number; col: number };
 	/** The step's own hints, easiest first (else hints.ts works them out from its kind). */
 	hints?: (v: Values) => string[];
@@ -560,7 +564,7 @@ function fractionRight(sheet: Sheet, v: Values, id: string): boolean | null {
 export const isRight = (sheet: Sheet, v: Values, id: string) => fractionRight(sheet, v, id) ?? v[id] === String(boxOf(sheet, id).digit);
 export const isWrong = (sheet: Sheet, v: Values, id: string) => !!v[id] && !isRight(sheet, v, id);
 /** A fraction's boxes count as filled once each part's last box is (a simplified part may leave a box in front empty). */
-const filled = (sheet: Sheet, v: Values, id: string) => {
+export const filled = (sheet: Sheet, v: Values, id: string) => {
 	const f = sheet.fraction;
 	if (f && f.num.includes(id)) return !!v[f.num.at(-1)!];
 	if (f && f.den.includes(id)) return !!v[f.den.at(-1)!];

@@ -15,6 +15,7 @@
 		cellStep,
 		correctValues,
 		countNudgeMsg,
+		filled,
 		countState,
 		isRight,
 		isWrong,
@@ -75,9 +76,17 @@
 	/** Steps got wrong and put right on the way, this run (they don't change the score; the teacher sees them). */
 	let fixes = $state(0);
 	let firstTry = $state(true);
-	/** Guided (wrong digits marked as they're typed, so Check never fails): a wrong digit on this problem was its wrong
-	 *  try. It counts once in Wrong (and the problem isn't counted Right), as a failed Check does in the other modes. */
+	/** This problem had a Check that found something wrong (a step's Check in Guided, or the whole problem's): it
+	 *  counts once in Wrong, and the problem isn't counted Right. Typing never counts (owner, 29 Nov: wrong only on
+	 *  Check). */
 	let missed = $state(false);
+	/** Guided: the boxes a step's Check found wrong, with what was in them then (marked until changed). */
+	let marked = $state<Values>({});
+	/** Guided: the boxes a step's Check found right, with what was in them then. */
+	let judged = $state<Values>({});
+	/** A last column's sum box just given its first digit: a second digit typed straight after it moves the first
+	 *  into the box on the left (Step.spill: 16 typed as written). */
+	let spillAt = $state<string | null>(null);
 	let leaveDialog = $state<ConfirmDialog>();
 	/** Long division, typing with the page bringing down: after a subtraction, the bring-down step waiting for the
 	 *  student to press Bring down (or Enter), so they see it happen and know what's next. */
@@ -119,7 +128,7 @@
 	let hintShown = $state(0);
 	let hintOpen = $state(false);
 	let fails = $state(0);
-	/** Wrong digits typed on this step (Guided marks them as they're typed). */
+	/** Checks of this step that found a wrong digit (Guided). */
 	let misses = $state(0);
 	let slow = $state(false);
 	let hintTimer: ReturnType<typeof setTimeout> | undefined;
@@ -155,6 +164,9 @@
 	const flags = $derived(level === 'custom' ? activity.settings.custom : info!.flags);
 	const scored = $derived(level === 'custom' || !!info?.scored);
 	const isReveal = $derived(phase === 'feedback' && fb === 'reveal');
+	/** Guided (the markNow flag): each step waits for Check (or Enter), which judges it; a wrong digit is marked then,
+	 *  never as it is typed. */
+	const stepwise = $derived(way === 'type' && flags.markNow);
 	const settled = $derived(phase === 'feedback' && fb !== 'again');
 
 	function isAuto(id: string): boolean {
@@ -226,7 +238,19 @@
 		hintTimer = setTimeout(() => (slow = true), 45000);
 	}
 
-	const canCheck = $derived(phase === 'working' && way !== 'watch' && !busy && !!sheet && allFilled(sheet, values));
+	/** A step's boxes the student types, all filled (a fraction's part may leave a box in front empty). */
+	const own = (i: number) => (steps[i]?.boxes ?? []).filter((b) => !isAuto(b) && !isCountBox(b));
+	const stepFilled = (i: number) => !!sheet && i >= 0 && own(i).length > 0 && own(i).every((b) => filled(sheet!, values, b));
+	const markedNow = (id: string) => marked[id] !== undefined && !!values[id] && marked[id] === values[id];
+	/** A step with something in it its Check hasn't judged (Guided). */
+	const unjudged = (i: number) => (steps[i]?.boxes ?? []).some((b) => !!values[b] && judged[b] !== values[b]);
+	const canCheck = $derived(
+		phase === 'working' &&
+			way !== 'watch' &&
+			!busy &&
+			!!sheet &&
+			(allFilled(sheet, values) || (stepwise && !pendingTens && !!current && stepFilled(stepOfBox(sheet, current))))
+	);
 	const stepperAt = $derived.by(() => {
 		if (counted) return { row: counted.row, col: counted.onesCol };
 		const id = counting ? steps[at]?.boxes[0] : undefined;
@@ -322,13 +346,16 @@
 			const st = steps[si];
 			const sc = st?.skipCount;
 			const p = sc && carryStep === si ? [m('q.skip.addCarried', { a: sc.by, b: sc.times, p: sc.by * sc.times, c: sc.carry })] : askOf(st);
-			return current && flags.markNow && isWrong(sheet, values, current) ? [m('q.notQuite'), ...p] : p;
+			return p;
 		}
 		if (downAt !== null) return [m('q.div.bringDownPress', { d: String(boxOf(sheet, steps[downAt].boxes[0]).digit) })];
 		if (!flags.prompt) return [];
 		if (!current || (values[current] && !nextBox(current) && allFilled(sheet, values))) return [m('q.pressCheck')];
-		const p = askOf(steps[stepOfBox(sheet, current)]);
-		if (flags.markNow && isWrong(sheet, values, current)) return [m('q.notQuite'), ...p];
+		const si = stepOfBox(sheet, current);
+		const sp = steps[si]?.spill;
+		const p = [...askOf(steps[si]), ...(sp && !values[sp] ? [m('q.add.spill')] : [])];
+		if (stepwise && markedNow(current)) return [m('q.notQuite'), ...p];
+		if (stepwise && values[current] && stepFilled(si) && unjudged(si)) return [...p, m('q.pressCheck')];
 		return current === upTop ? [m('q.div.onTop'), ...p] : p;
 	});
 	const prompt = $derived(way === 'watch' ? shownPrefixed(promptLines) : tx(promptLines));
@@ -420,6 +447,9 @@
 				/* fine */
 			}
 	}
+	async function whenIdle() {
+		for (let i = 0; i < 100 && busy; i++) await new Promise((r) => setTimeout(r, 20));
+	}
 	async function busyDo(f: () => Promise<void>) {
 		busy = true;
 		try {
@@ -507,9 +537,15 @@
 		} else for (const id of st.boxes) fill(id);
 	}
 	async function focusBox(id: string | null) {
+		if (id !== spillAt) spillAt = null;
 		current = id;
 		if (id === null) return;
-		if (sheet) furthest = Math.max(furthest, stepOfBox(sheet, id));
+		if (sheet) {
+			const si = stepOfBox(sheet, id);
+			// (a last column's box on the left is there with it, to type its tens in either way)
+			const sp = steps[si]?.spill;
+			furthest = Math.max(furthest, sp ? stepOfBox(sheet, sp) : si);
+		}
 		await tick();
 		inputs[id]?.focus();
 	}
@@ -522,6 +558,9 @@
 		before = {};
 		firstTry = true;
 		missed = false;
+		marked = {};
+		judged = {};
+		spillAt = null;
 		sticky = false;
 		setNudge(null);
 		count = null;
@@ -567,7 +606,9 @@
 		downAt = null;
 		if (id !== upTop) upTop = null;
 		const el = inputs[id];
-		const l = steps[stepOfBox(sh, id)]?.liftCarry;
+		const si = stepOfBox(sh, id);
+		const l = steps[si]?.liftCarry;
+		// (typing, deleting and typing again judge nothing: only Check does, owner 29 Nov)
 		if (l && l.ones === id) {
 			if (!d) {
 				pendingTens = '';
@@ -590,27 +631,34 @@
 			pendingTens = '';
 			values[id] = d;
 			if (el) el.value = d;
-			const si = stepOfBox(sh, id);
 			await busyDo(() => lift(si, tens));
-			if (flags.markNow && (isWrong(sh, values, id) || isWrong(sh, values, l.tens))) {
-				misses += 1;
-				fixes += 1;
-				wrongTry();
-				inputs[id]?.select();
-				return;
-			}
 		} else {
+			const sp = steps[si]?.spill;
+			if (d && sp && spillAt === id && values[id] && !values[sp]) {
+				// a second digit straight after the first: the first goes on into the box on the left (16 as written)
+				values[sp] = values[id];
+				values[id] = d;
+				if (el) el.value = d;
+				spillAt = null;
+				if (stepwise) return;
+				return onFrom(sp);
+			}
+			const was = values[id];
 			values[id] = d;
 			if (el) el.value = d;
+			spillAt = d && sp && !was && !values[sp] ? id : null;
+			// (it waits here for a second digit; the box on the left can be filled itself too: 6 here, then 1 there)
+			if (spillAt) return;
 		}
 		if (!d) return;
-		if (flags.markNow && isWrong(sh, values, id)) {
-			misses += 1;
-			fixes += 1;
-			wrongTry();
-			el?.select();
-			return;
-		}
+		// Guided: the step's last box waits for Check (or Enter), right or wrong, so moving on never gives it away
+		if (stepwise && id === own(si).at(-1)) return;
+		return onFrom(id);
+	}
+	/** On from a box just typed in: the bring-down (waiting for the student, or by itself), the next box, or Check. */
+	async function onFrom(id: string) {
+		if (!sheet) return;
+		const sh = sheet;
 		const si = stepOfBox(sh, id);
 		const next = steps[si + 1];
 		const lastOfStep = id === steps[si].boxes.filter((b) => !isAuto(b)).at(-1);
@@ -673,7 +721,12 @@
 			e.preventDefault();
 			// this Enter checks; it must not also go on to the feedback (a second Enter does)
 			enterHandled = e;
-			if (downAt !== null) bringDown();
+			if (busy) {
+				// (a carry still moving: it lands at once, then this Enter checks)
+				hurry = true;
+				finishAll();
+				whenIdle().then(() => (downAt !== null ? bringDown() : check()));
+			} else if (downAt !== null) bringDown();
 			else check();
 		} else if (e.key === ' ') {
 			e.preventDefault();
@@ -854,11 +907,52 @@
 
 	// --- Check, and on ---
 
-	/** A wrong digit Guided marked: this problem's wrong try (counted once), the feedback as friendly as ever. */
+	/** A Check that found something wrong: this problem's wrong try, counted once however many Checks it takes. */
 	function wrongTry() {
-		if (way !== 'type' || !scored || missed) return;
+		if (!scored || missed) return;
 		missed = true;
 		wrongCount++;
+	}
+	/** Guided's Check: the steps typed in and not judged yet are judged now. Right, on to the next step; wrong, its
+	 *  wrong digits are marked (never the answer), the problem's wrong try is counted (once), and the student fixes
+	 *  them and presses Check again. */
+	async function checkSteps() {
+		if (!sheet) return;
+		const sh = sheet;
+		const open = steps.map((_, i) => i).filter((i) => stepFilled(i) && unjudged(i));
+		if (!open.length) {
+			// nothing new to judge: on from this step (already right), else to a box still empty
+			const si = current ? stepOfBox(sh, current) : -1;
+			if (si >= 0 && stepFilled(si)) return onFrom(own(si).at(-1)!);
+			const empty = typeable.find((b) => !filled(sh, values, b));
+			if (empty) focusBox(empty);
+			return;
+		}
+		const wrong = open.flatMap((i) => steps[i].boxes.filter((b) => isWrong(sh, values, b)));
+		if (wrong.length) {
+			marked = Object.fromEntries(wrong.map((b) => [b, values[b]]));
+			misses += 1;
+			fixes += 1;
+			wrongTry();
+			// the first wrong box to type in (a lifted tens digit is typed in its ones box)
+			const at = wrong.map((b) => (isAuto(b) ? (steps[stepOfBox(sh, b)]?.liftCarry?.ones ?? b) : b)).find((b) => !isAuto(b));
+			if (at) {
+				await focusBox(at);
+				inputs[at]?.select();
+			}
+			return;
+		}
+		marked = {};
+		const ok = { ...judged };
+		for (const i of open) for (const b of steps[i].boxes) if (values[b]) ok[b] = values[b];
+		judged = ok;
+		if (allFilled(sh, values)) {
+			current = null;
+			await tick();
+			return check();
+		}
+		const last = own(Math.max(...open)).at(-1);
+		if (last) return onFrom(last);
 	}
 	/** A problem settled (right, or its answer shown): the lesson step hears how far the student is, so leaving before
 	 *  See the score still counts (the last one finishes the step). */
@@ -867,6 +961,7 @@
 	}
 	async function check() {
 		if (!sheet || !canCheck) return;
+		if (stepwise && !(allFilled(sheet, values) && allRight(sheet, values))) return checkSteps();
 		if (allRight(sheet, values)) {
 			fb = 'right';
 			if (scored && !missed) rightCount++;
@@ -875,6 +970,8 @@
 			fails += 1;
 			firstTry = false;
 			sticky = true;
+			// the problem's wrong try: counted once, now (a second Check, or Show the answer, adds no more)
+			wrongTry();
 		} else {
 			fb = 'reveal';
 			fails += 1;
@@ -1017,7 +1114,7 @@
 		!!sheet &&
 		!isReveal &&
 		isWrong(sheet, values, id) &&
-		((phase === 'working' && (canType || liftTens) && flags.markNow) || (sticky && sheet.answerBoxes.includes(id)))}
+		((phase === 'working' && (canType || liftTens) && stepwise && markedNow(id)) || (sticky && sheet.answerBoxes.includes(id)))}
 	<input
 		bind:this={inputs[id]}
 		type="text"
@@ -1043,6 +1140,7 @@
 		tabindex={canType ? undefined : -1}
 		onfocus={(e) => {
 			if (canType) {
+				if (id !== spillAt) spillAt = null;
 				current = id;
 				e.currentTarget.select();
 			}

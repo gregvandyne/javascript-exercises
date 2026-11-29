@@ -120,6 +120,9 @@ export function addSheet({ top, bottom }: { top: number; bottom: number }): Shee
 				? ln('q.add.bringDown', { d: parts[0] })
 				: ln(c ? 'q.add.sumCarry' : 'q.add.sum', { xs: parts.join(' + '), c });
 		const counts = parts.length > 0;
+		// the last column's sum of 10 or more: its tens go in the answer's box on the left (the next step's), which a
+		// second digit typed straight after the first fills (16 typed as written)
+		const spills = sum >= 10 && p + 1 < zDigits && !has(L.x, L.X, p + 1) && !has(L.y, L.Y, p + 1);
 		b.add([{ id, digit: sum % 10, row: 3, col: L.colOf(p) }], {
 			kind: 'add',
 			...Ask(() => asked),
@@ -134,6 +137,7 @@ export function addSheet({ top, bottom }: { top: number; bottom: number }): Shee
 			],
 			lit: [...(xs.length ? [`t${p}`] : []), ...(ys.length ? [`m${p}`] : []), ...(c ? [`c${p}`] : []), 'sign', 'rule', id],
 			view,
+			...(spills ? { spill: `a${p + 1}` } : {}),
 			...(counts
 				? { skipCount: { by: 1, times: ys.length ? ys[0] : c, start: xs.length ? xs[0] + (ys.length ? c : 0) : c, carry: 0, row: 3, onesCol: L.colOf(p), words: 'add' as const } }
 				: {})
