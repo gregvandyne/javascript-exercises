@@ -13,25 +13,38 @@ import * as BUS from '/js/oomba-bus.js';
 let A = null;   // the attached board: { ctx, waiting, undo: Map, undone: Set }
 // The board before each of Oomba's changes, kept for this tab (sessionStorage) so Undo is still there after a reload or
 // a slow answer (chat audit 4: no Undo for that step). Only on this device, only for this tab; never sent anywhere.
-const SNAP_KEY = slug => `oomba-manip-undo:${slug}`;
+// Kept per user and tool, each change with the board it was made on (audit 6: only that board offers its Undo; a
+// change on a board not saved yet is that board's once its first save gives it an id, saved() below).
+const SNAP_KEY = ctx => `oomba-manip-undo:${ctx.uid || ''}:${ctx.slug}`;
 const SNAP_MAX = 5;
-function loadSnaps(slug) {
-  try { const v = JSON.parse(sessionStorage.getItem(SNAP_KEY(slug)) || '[]'); return Array.isArray(v) ? v.filter(x => x && typeof x.id === 'string' && x.snap) : []; } catch { return []; }
+function loadSnaps(ctx) {
+  try { const v = JSON.parse(sessionStorage.getItem(SNAP_KEY(ctx)) || '[]'); return Array.isArray(v) ? v.filter(x => x && typeof x.id === 'string' && x.snap) : []; } catch { return []; }
 }
+const boardOf = ctx => String(ctx.get().boardId || '');
 /** Keep (or with snap null, drop) one change's board-before for this tab. */
 function keepSnap(id, snap, undone = false) {
   if (!A) return;
   try {
-    const list = loadSnaps(A.ctx.slug).filter(x => x.id !== id);
-    if (snap) list.push({ id, snap, undone });
-    sessionStorage.setItem(SNAP_KEY(A.ctx.slug), JSON.stringify(list.slice(-SNAP_MAX)));
+    const list = loadSnaps(A.ctx).filter(x => x.id !== id);
+    if (snap) list.push({ id, snap, undone, board: boardOf(A.ctx) });
+    sessionStorage.setItem(SNAP_KEY(A.ctx), JSON.stringify(list.slice(-SNAP_MAX)));
   } catch { /* storage full or off: Undo works until the page reloads */ }
+}
+/** The open board's first save: its changes made before it had an id are this board's. */
+export function saved(boardId) {
+  if (!A) return;
+  try {
+    const list = loadSnaps(A.ctx).map(x => (x.board ? x : (A.undo.has(x.id) ? { ...x, board: String(boardId) } : x)));
+    sessionStorage.setItem(SNAP_KEY(A.ctx), JSON.stringify(list));
+  } catch { /* as it is */ }
 }
 
 /** ctx: { slug, name, get() -> { boardId, title, state, empty }, snapshot(), apply(state, title), restore(snapshot), layout() } */
 export function attach(ctx) {
   A = { ctx, waiting: false, undo: new Map(), undone: new Set(), failed: new Set() };
-  for (const x of loadSnaps(ctx.slug)) { A.undo.set(x.id, x.snap); if (x.undone) A.undone.add(x.id); }
+  // Only this board's (a board not saved yet takes none from the tab: they belong to boards it never was).
+  const mine = boardOf(ctx);
+  if (mine) for (const x of loadSnaps(ctx)) if (x.board === mine) { A.undo.set(x.id, x.snap); if (x.undone) A.undone.add(x.id); }
   const here = m => !!(m && m.tool === ctx.slug);
   BUS.setPage({
     kind: 'manip',

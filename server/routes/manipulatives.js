@@ -95,7 +95,7 @@ router.get('/manipulatives', (req, res) => {
   const tools = embed ? '' : teachingTools(req, 'manip');
   page(req, res, {
     title: t('manip.title'), active: null, head: tools ? raw(`${CSS}<link rel="stylesheet" href="/css/figures.css?v=${VERSION}">`) : CSS, scripts: ['/js/manip.js'], i18n: ['js.manip-room', 'js.manip-chat', 'js.board-ann', 'js.manip-task-play', 'js.manip-task-list'], bodyClass: embed ? 'manip-page mp-inhr' : 'manip-page', ...(embed ? { bare: true } : {}),
-    body: html`${tools}${jsonData('page-data', { role: req.manipRole, ...(embed ? { embed: 'hr' } : {}) })}
+    body: html`${tools}${jsonData('page-data', { role: req.manipRole, uid: req.user.id, ...(embed ? { embed: 'hr' } : {}) })}
       <div id="manip" class="manip" data-role="${req.manipRole}"><p class="muted">${t('manip.loading')}</p></div>`,
   });
 });

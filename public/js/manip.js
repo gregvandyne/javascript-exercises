@@ -879,7 +879,45 @@ function loadState(obj) {
   if (V.impl.pieces) settleCharts(V.tool.slug, V.st, { trade: false, space: WORLD });   // blocks fit their chart's columns
   V.sel = null; V.osel = null; V.editing = null; V.hist = []; V.annHist = []; V.textEdit = null;
 }
-function pushHistory(snapshot) { V.hist.push(snapshot); if (V.hist.length > 40) V.hist.shift(); }
+function pushHistory(snapshot) { V.hist.push(snapshot); if (V.hist.length > HIST_MAX) V.hist.shift(); keepHist(); }
+// The board's Undo after a reload (docs/decisions.md "Manipulatives Undo after reload: audit 6"). One history covers
+// the teacher's own changes and Oomba's (a change Oomba puts on goes through restoreInto, one step). A saved board's
+// steps are kept in this tab's sessionStorage under this user and this board only, with the board as it was when they
+// were kept; a reload gives them back only when the board it opens is exactly that board (changed elsewhere since: no
+// Undo, never an Undo onto a different board). Never sent anywhere. At most HIST_MAX steps, HIST_BOARDS boards a tab.
+const HIST_MAX = 40, HIST_BOARDS = 5, HIST_CHARS = 1500000, HIST_PREFIX = 'oomba-manip-hist:';
+const UID = String(pageData().uid || '');
+const histKey = id => `${HIST_PREFIX}${UID}:${id}`;
+const histOn = () => HOST && UID && V && V.boardId && !V.practice;
+/** The open board as one string that reads the same after a save and a reload (keys in order; false and empty fields,
+ *  which the save leaves out, left out). */
+function boardKey() {
+  const canon = x => (Array.isArray(x) ? x.map(canon) : x && typeof x === 'object'
+    ? Object.fromEntries(Object.keys(x).sort().filter(k => x[k] !== false && x[k] !== null && x[k] !== undefined).map(k => [k, canon(x[k])])) : x);
+  return JSON.stringify(canon(boardState()));
+}
+/** Keep the open board's undo steps for this tab (nothing for a board not saved yet, or a task to practice). */
+function keepHist() {
+  if (!histOn()) return;
+  try {
+    const at = boardKey();
+    let hist = V.hist.slice(-HIST_MAX);
+    while (hist.length && JSON.stringify(hist).length + at.length > HIST_CHARS) hist = hist.slice(1);   // the oldest go first
+    sessionStorage.setItem(histKey(V.boardId), JSON.stringify({ at, hist, t: Date.now() }));
+    // This tab keeps the last few boards only.
+    const mine = [];
+    for (let i = 0; i < sessionStorage.length; i++) { const k = sessionStorage.key(i); if (k && k.startsWith(HIST_PREFIX)) { let t0 = 0; try { t0 = +JSON.parse(sessionStorage.getItem(k)).t || 0; } catch { /* unreadable: goes first */ } mine.push({ k, t0 }); } }
+    mine.sort((a, b) => b.t0 - a.t0).slice(HIST_BOARDS).forEach(x => sessionStorage.removeItem(x.k));
+  } catch { /* storage full or off: Undo works until the page reloads */ }
+}
+/** After a board opens: its undo steps from this tab, when they were kept with exactly this board. */
+function takeHist() {
+  if (!histOn()) return;
+  try {
+    const v = JSON.parse(sessionStorage.getItem(histKey(V.boardId)) || 'null');
+    if (v && Array.isArray(v.hist) && v.at === boardKey()) V.hist = v.hist.filter(x => typeof x === 'string' || (x && typeof x.texts === 'string')).slice(-HIST_MAX);
+  } catch { /* none */ }
+}
 /** Every change to the tool's state: undo history, the board drawn again. */
 function change(fn) {
   const before = JSON.stringify(V.st);
@@ -899,6 +937,7 @@ function openTool(slug, { restore = null, boardId = null, title = '', practice =
   // practice: a task to practice (public/js/manip-task-play.js): { mode: 'solo', id } or { mode: 'set', cl, step, data }
   V = { tool, boardId, title, practice, impl: IMPL[slug], st: null, ann: { notes: [], strokes: [], texts: [] }, hist: [], annHist: [], sel: null, osel: null, annotate: false, annMode: 'pen', pen: PEN_COLORS[0], editing: null, draftOpen: false, tasksOpen: false, view: { x: 0, y: 0, z: 1 } };
   loadState(restore || newBoard(slug));
+  takeHist();
   ROOT.innerHTML = `<div class="mp-tool${practice ? ' mp-practicing' : ''}">
     <div class="mp-head"><a class="btn btn-sm" href="#">${esc(t('js.manip.nav.allTools'))}</a>
       <div class="mp-title"><h1>${toolIconHtml(tool.slug, { size: 40 })} ${esc(tool.name)}</h1><p class="small muted">${esc(CATS[tool.cat])} · ${esc(t('js.manip.grades', { grades: tool.grades }))}</p></div>
@@ -967,7 +1006,7 @@ document.addEventListener('click', e => { const b = e.target.closest && e.target
 
 /** What Oomba (the companion, with this board's workflow: public/js/manip-chat.js) reads and changes: the open board, one change at a time (Undo too). */
 const chatCtx = () => ({
-  slug: V.tool.slug, name: V.tool.name, layout: () => V && fit(),
+  slug: V.tool.slug, uid: UID, name: V.tool.name, layout: () => V && fit(),
   get: () => ({ boardId: V.boardId, title: V.title, state: boardState(), empty: !(V.steps || []).length && !(V.st.pieces || []).length && V.st.objects.length <= 1 }),
   snapshot: () => ({ state: boardState(), title: V.title }),
   apply: (state, title) => { restoreInto(state); if (title) V.title = title; renderShare(); fit(); },
@@ -1614,7 +1653,7 @@ function toolButton(k) {
   if (k === 'undo') {
     const prev = V.hist.pop(); if (!prev) return;
     if (typeof prev === 'object') V.ann.texts = JSON.parse(prev.texts); else { V.st = JSON.parse(prev); V.sel = null; V.many = null; }
-    V.textEdit = null; renderBoard(); renderChrome(); return;
+    V.textEdit = null; keepHist(); renderBoard(); renderChrome(); return;
   }
   if (k === 'text') { V.textMode = !V.textMode; if (V.textMode) { V.annotate = false; } renderChrome(); renderBoard(); return; }
   if (k === 'annotate') { V.annotate = !V.annotate; V.annMode = 'pen'; renderChrome(); renderBoard(); return; }
@@ -2081,8 +2120,9 @@ async function autosave({ keepalive = false } = {}) {
   v.saving = true;
   try {
     const r = await api('/api/manipulatives/boards/autosave', { method: 'POST', body, background: true });
+    const first = !v.boardId;
     v.boardId = r.board.id; v.savedJson = s; v.savedAt = r.board.at; v.saveBad = false;
-    if (V === v) { savedLine(); if (location.hash !== `#board/${r.board.id}`) history.replaceState(null, '', `#board/${r.board.id}`); }
+    if (V === v) { if (first) CHAT.saved(r.board.id); keepHist(); savedLine(); if (location.hash !== `#board/${r.board.id}`) history.replaceState(null, '', `#board/${r.board.id}`); }
   } catch (e) {
     if (e.status === 404 && v.boardId) v.boardId = null;   // gone (deleted elsewhere): the next save makes a new one
     v.saveBad = true; if (V === v) savedLine();
@@ -2640,7 +2680,7 @@ if (!ROOT) { /* imported, not the Manipulatives page */ } else if (ALL_PAGE) loa
 else {
   TL.bindAssign(STATE_REF);
   window.addEventListener('hashchange', route);
-  window.addEventListener('pagehide', () => { if (V) autosave({ keepalive: true }); });
+  window.addEventListener('pagehide', () => { if (V) { keepHist(); autosave({ keepalive: true }); } });
   loadState2().then(route);
 }
 

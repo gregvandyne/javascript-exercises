@@ -52,7 +52,7 @@ test('assigned Plan Ahead: progress after each of its 10 problems, done with its
   assert.match(lp.text, /1 of 10/, 'started at the first problem');
   for (let d = 2; d <= 10; d++) await send({ event: 'progress', done: d, total: 10, score: d - 1 });
   lp = await call(`/class/${cls.id}/progress/${cl.id}`, { user: teacher });
-  assert.match(lp.text, /st-score[^>]*>9</, 'done with its score at the last problem');
+  assert.match(lp.text, /st-score[^>]*>9\/10</, 'done with its score out of the set at the last problem');
 });
 
 test('Also played: a Learn game played on the student\'s own shows on the class Progress page and the student\'s page, staff only', async () => {

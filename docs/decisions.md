@@ -17470,6 +17470,30 @@ Tests: `tests/unit/arithmetic-lab-audit5-browser.test.js` (the game answering th
 players; on the real play page the Back link, the full screen Back, the browser's Back and closing the tab; Homeroom's
 layer's bar, Escape and Back; the sample row light and dark at 390 and 1280).
 
+## Manipulatives Undo after reload: audit 6 (28 Nov 2026)
+
+The owner's live audit (28 Nov) of #715 (audit 4, item 5): on a board, a Unit added by hand, Undo took it away and went
+off; but after a reload Undo was off and the history gone, though the board came back.
+- **Why.** The board's own Undo (the history in `public/js/manip.js`, up to 40 steps) was only ever in the page:
+  `loadState` starts it empty every time a board opens, so a reload always lost it. #715 kept something else in the
+  tab: the board before each of Oomba's changes, for the Undo under Oomba's answer (`public/js/manip-chat.js`). The
+  audit's change was the teacher's own, so nothing kept it. That store was also keyed by the tool only, so another
+  board of the same tool in the tab could offer the last one's Undo.
+- **What Undo covers.** The board's Undo covers every change on the board, the teacher's and Oomba's (a change Oomba
+  puts on is one step of it, as in the page before), and it now survives a reload in the same tab. The Undo under
+  Oomba's answer still undoes that one change. Pen marks keep their own Undo in the pen bar, for this page only.
+- **How.** A saved board's undo steps are kept in this tab's sessionStorage (`oomba-manip-hist:<user>:<board>`, the
+  user id from the page's data) with the board as it was when they were kept, written on every step, every Undo,
+  every autosave and when the page goes. A board opened in the tab takes them back only when it is exactly that board
+  (compared with keys in order and false or empty fields left out, as the save leaves them out); a board changed
+  elsewhere since, another board or another user gets none. Capped: 40 steps, about 1.5 MB, the last 5 boards a tab.
+  A board not saved yet keeps nothing until its first save gives it an id (the address becomes `#board/<id>` then). A
+  task to practice keeps nothing. Oomba's per-change store is now per user and per board too (a change made before the
+  board's first save is that board's once it has an id). Never sent anywhere; no new strings.
+- Tests: `tests/unit/manip-undo-reload-browser.test.js` (a Unit by hand, reload, Undo on and takes it away, then off
+  again after another reload; another board has none; a board changed elsewhere has none; another user in the same tab
+  has none; Oomba's change with the stand-in AI, reload, both Undos on and bring back the board as it was; another Clock
+  board has neither).
 ## Canvas games on Progress: audit 6 (28 Nov 2026)
 
 The owner's sixth live audit (16:33 to 16:51 CET, after #716 to #719 went live), three items, traced on the real path (a
