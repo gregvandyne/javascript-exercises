@@ -92,13 +92,17 @@ function listHit(s, { names = false } = {}) {
   const runs = (text.match(/(?:(?:^|\s)\p{L}(?=\s|$)){3,}/gu) || []).map(r => r.replace(/\s/g, ''));
   for (const e of LISTS.words) {
     if (e.anywhere) { if (squashed.includes(e.w)) return e.w; continue; }
-    if (e.re.test(text) || e.re.test(leet)) return e.w;
+    // The pattern holds the entry as plain text, so a cheap substring check first skips the regex for nearly every
+    // entry (same result: the regex can only match where the entry appears).
+    if ((text.includes(e.w) && e.re.test(text)) || (leet.includes(e.w) && e.re.test(leet))) return e.w;
     if (names && e.w.length >= 3 && squashed.includes(e.w)) return e.w;
     if (runs.some(r => r.includes(e.w))) return e.w;
   }
   return null;
 }
 
+// Compiled once: (^|\s)word for each BLOCK and NAME_ONLY word.
+const WORD_START = new Map([...BLOCK, ...NAME_ONLY].map(b => [b, new RegExp(`(^|\\s)${b}`)]));
 function stripSafe(t) { for (const w of SAFE) t = t.split(w).join(' '); return t; }
 // ---------------------------------------------------------------- family link codes
 /** The alphabet of family link codes (services/family.js): no look-alikes (0 O 1 I L). */
@@ -136,7 +140,7 @@ export function profanityMatch(s, { names = false } = {}) {
   for (const b of list) {
     if (names && squashed.includes(b)) return b;
     // whole words or word starts in normal text, and anywhere in letters that were spaced out ("s h i t")
-    if (new RegExp(`(^|\\s)${b}`).test(words)) return b;
+    if (words.includes(b) && WORD_START.get(b).test(words)) return b;
   }
   // spaced-out letters: "f u c k" -> look for runs of single letters
   const runs = words.match(/(?:\b[a-z]\b\s?){3,}/g) || [];
