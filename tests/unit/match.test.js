@@ -25,7 +25,7 @@ let server, base, cc;
 before(async () => {
   seed({ quiet: true });
   cc = games.getGameBySlug('castle-clash');
-  server = createApp().listen(0); await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`;
+  server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`;
 });
 after(() => { M._reset(); server.close(); });
 const call = (u, path, body) => fetch(base + path, { method: body ? 'POST' : 'GET', headers: { cookie: cookieFor(u.id), 'Content-Type': 'application/json', 'sec-fetch-site': 'same-origin' }, body: body ? JSON.stringify(body) : undefined, redirect: 'manual' });

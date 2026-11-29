@@ -56,7 +56,7 @@ let server, BASE;
 test.before(async () => {
   if (skip) return;
   try { browser = exe ? await pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }) : await pw.chromium.launch(); } catch { skip = 'needs Chromium'; return; }
-  server = createApp().listen(0); await new Promise(r => server.once('listening', r));
+  server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   const { attachUpgrades } = await import('../../server/services/upgrade.js');
   attachUpgrades(server, [(await import('../../server/services/classlive-socket.js')).route, (await import('../../server/services/manip-socket.js')).route]);
   BASE = `http://127.0.0.1:${server.address().port}`;

@@ -41,7 +41,7 @@ const old = { on: config.storyBuilder, books: config.storyPictureBooks };
 test.before(async () => {
   if (skip) return;
   config.storyBuilder = true; config.storyPictureBooks = ['teacher'];
-  server = createApp().listen(0); await new Promise(r => server.once('listening', r));
+  server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   BASE = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] });
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });

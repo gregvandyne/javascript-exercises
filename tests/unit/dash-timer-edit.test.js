@@ -129,7 +129,7 @@ const skip = haveBrowser ? false : 'no Chromium installed';
 let env = null;
 async function setup() {
   if (env) return env;
-  const server = createApp().listen(0); await new Promise(r => server.once('listening', r));
+  const server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
   const browser = await chromium.launch(exe ? { executablePath: exe } : {});

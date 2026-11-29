@@ -36,7 +36,7 @@ const client = anthropic('free');
 const record = params => { sent.push(params); throw new Error('stand-in client: request recorded'); };
 client.messages.stream = record; client.beta.messages.stream = record;
 
-const server = createApp().listen(0);
+const server = createApp().listen(0); server.keepAliveTimeout = 0;
 await new Promise(r => server.once('listening', r));
 const BASE = `http://127.0.0.1:${server.address().port}`;
 test.after(() => { server.closeAllConnections(); server.close(); fs.rmSync(config.dataDir, { recursive: true, force: true }); });

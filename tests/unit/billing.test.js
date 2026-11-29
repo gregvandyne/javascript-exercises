@@ -46,7 +46,7 @@ async function logsOf(fn) {
 
 let server, base;
 test.before(async () => {
-  server = createApp().listen(0, '127.0.0.1'); await new Promise(r => server.once('listening', r));
+  server = createApp().listen(0, '127.0.0.1'); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   base = `http://127.0.0.1:${server.address().port}`;
   fake.webhookUrl = base + B.WEBHOOK_PATH;
 });
@@ -519,14 +519,14 @@ test('tax readiness: STRIPE_TAX=1 with pending settings or no registration is a 
 test('the webhook works while the site is in maintenance or moved to a new address', async () => {
   const { sub } = familySub();
   config.maintenance = true;
-  const app2 = createApp().listen(0, '127.0.0.1'); await new Promise(r => app2.once('listening', r));
+  const app2 = createApp().listen(0, '127.0.0.1'); app2.keepAliveTimeout = 0; await new Promise(r => app2.once('listening', r));
   const url = `http://127.0.0.1:${app2.address().port}${B.WEBHOOK_PATH}`;
   try {
     assert.equal((await fetch(url.replace(B.WEBHOOK_PATH, '/'))).status, 503, 'pages are "back soon"');
     assert.equal((await fake.deliver(fake.event('customer.subscription.created', sub.id), { url })).status, 200);
   } finally { app2.close(); config.maintenance = false; }
   config.movedTo = 'https://new.example.com';
-  const app3 = createApp().listen(0, '127.0.0.1'); await new Promise(r => app3.once('listening', r));
+  const app3 = createApp().listen(0, '127.0.0.1'); app3.keepAliveTimeout = 0; await new Promise(r => app3.once('listening', r));
   const url3 = `http://127.0.0.1:${app3.address().port}${B.WEBHOOK_PATH}`;
   try { assert.equal((await fake.deliver(fake.event('customer.subscription.updated', sub.id), { url: url3 })).status, 200); } finally { app3.close(); config.movedTo = ''; }
 });

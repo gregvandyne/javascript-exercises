@@ -37,7 +37,7 @@ test('Steps: every shown step keeps its words; Back a step and Clear the steps t
   D.updateLayout(T, C, first.id, { name: 'Steps', widgets: [{ id: 'wfrac', type: 'fractions', x: 0, y: 0, w: 6, h: 5,
     s: { state: { tab: 'ops', mode: 'add', a: { n: 3, d: 2 }, b: { n: 4, d: 2 } } } }] });
   D.useLayout(T, C, first.id);
-  const server = createApp().listen(0); await new Promise(r => server.once('listening', r));
+  const server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   let cookie = ''; startSession({ append: (k, v) => { cookie = v.split(';')[0]; } }, T.id);
   const browser = await chromium.launch(exe ? { executablePath: exe } : {});

@@ -43,7 +43,7 @@ let server, BASE;
 test.before(async () => {
   if (skip) return;
   try { browser = await launch(); } catch { skip = 'needs Chromium'; return; }
-  server = createApp().listen(0); await new Promise(r => server.once('listening', r));
+  server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   BASE = `http://127.0.0.1:${server.address().port}`;
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 });

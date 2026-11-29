@@ -16,7 +16,7 @@ function cookieFor(id) { let c = ''; auth.startSession({ append: (k, v) => { c =
 before(async () => {
   seed({ quiet: true });
   wyr = games.getGameBySlug('would-you-rather'); other = games.getGameBySlug('castle-clash');
-  server = createApp().listen(0); await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`;
+  server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`;
 });
 after(() => server.close());
 const post = (u, g, body) => fetch(`${base}/api/games/${g.id}/poll`, { method: 'POST', headers: { cookie: cookieFor(u.id), 'Content-Type': 'application/json', 'sec-fetch-site': 'same-origin' }, body: JSON.stringify(body) });

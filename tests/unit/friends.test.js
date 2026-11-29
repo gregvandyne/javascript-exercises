@@ -12,7 +12,7 @@ const rows = (a, b) => q.all('SELECT user_id, friend_id, status FROM friends WHE
 function cookieFor(userId) { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, userId); return c; }
 
 let server, base;
-before(async () => { server = createApp().listen(0); await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
+before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 after(() => server.close());
 
 test('add by code (case-insensitive, spaces ignored), then accept makes two accepted rows', () => {

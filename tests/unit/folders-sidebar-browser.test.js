@@ -45,7 +45,7 @@ assert.ok(F.assignGame(ana, cls.id, g4.id, { dueAt: new Date(Date.now() + 5 * 86
 let server, BASE, browser;
 test.before(async () => {
   if (skip) return;
-  server = createApp().listen(0); await new Promise(r => server.once('listening', r));
+  server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   BASE = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] });
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });

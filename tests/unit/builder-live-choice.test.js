@@ -168,7 +168,7 @@ test('the live-or-closed question is never asked again once the plan answered it
 });
 
 // ---------------------------------------------------------------- the page and the Studio's line (server)
-const server = createApp().listen(0);
+const server = createApp().listen(0); server.keepAliveTimeout = 0;
 await new Promise(r => server.once('listening', r));
 const BASE = `http://127.0.0.1:${server.address().port}`;
 function client() {

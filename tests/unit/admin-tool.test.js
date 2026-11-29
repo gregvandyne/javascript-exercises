@@ -17,7 +17,7 @@ before(async () => {
   g = games.createGame(kid.id, { title: 'Would You Rather' });
   const v = games.addVersion(g.id, '<!doctype html><html><head><title>WYR</title></head><body><h1>Would you rather</h1><p>Old version of the game.</p></body></html>');
   q.run("UPDATE games SET status='published', visibility='private', published_version_id=? WHERE id=?", v.id, g.id);
-  server = createApp().listen(0); await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`;
+  server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`;
 });
 after(() => { delete process.env.ADMIN_API_TOKEN; server.close(); });
 const call = (path, { token, body } = {}) => fetch(base + path, { method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) }, body: body ? JSON.stringify(body) : undefined });

@@ -28,7 +28,7 @@ const PT = await import('../../server/services/playthrough.js');
 
 seed({ quiet: true });
 let server, base;
-test.before(async () => { server = createApp().listen(0, '127.0.0.1'); await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
+test.before(async () => { server = createApp().listen(0, '127.0.0.1'); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(async () => { CO.hooks.create = null; CB.hooks.provider = null; PT.hooks.run = null; await J.idle(); server.close(); });
 test.beforeEach(() => { RL._reset(); PT.hooks.run = PASS; });
 

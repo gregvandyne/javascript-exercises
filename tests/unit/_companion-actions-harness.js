@@ -29,7 +29,7 @@ let server, base;
 /** Seeds the catalog, starts the app, resets rate limits before each test. Call once at the top of a test file. */
 export function boot() {
   seed({ quiet: true });
-  test.before(async () => { server = createApp().listen(0, '127.0.0.1'); await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
+  test.before(async () => { server = createApp().listen(0, '127.0.0.1'); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
   test.after(async () => { CO.hooks.create = null; server.close(); });
   test.beforeEach(() => RL._reset());
 }

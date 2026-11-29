@@ -333,7 +333,7 @@ test('shipped: Bloom books in the manifest pass the rule, were picked by a perso
 // ------------------------------------------------------------------ over HTTP: the source and license per book
 test('pages: a Bloom book shows Bloom Library, its own license and deed, and the share-alike note when it is CC BY-SA', async () => {
   const { createApp } = await import('../../server/app.js');
-  const server = createApp().listen(0); await new Promise(r => server.once('listening', r));
+  const server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   const BASE = `http://127.0.0.1:${server.address().port}`;
   const get = async p => { const r = await fetch(BASE + p); return { status: r.status, text: await r.text() }; };
   try {
