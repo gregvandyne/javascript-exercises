@@ -18519,3 +18519,11 @@ aides) passed and is unchanged. Each fix has a test that fails on that commit (`
    between words; a word too wide shrinks to 70 %, then ends in an ellipsis with the full name as the button's title.
 10. Tour step 6 read "from Students sign in in the ⋯ menu". Reworded in every locale: "...type the quick sign-in code.
     You'll find it under Students sign in, in the ⋯ menu."
+
+## Smoke: new cards by id, not by count (29 Nov)
+
+The chat shows only its latest turns, so once the smoke teacher's history was full (a day of staging runs), a new card
+pushed an old one out and counting cards stopped working: J2 waited for a question count that never rose and failed
+although Oomba had answered in 2 s; J7 waited the same way for the worksheet's done card. The smoke tests now note the
+ids already on screen and wait for a card with a new id (`helpers.js idsIn/newId/byId`, J5 build, J6/J7
+`make-in-chat.js`), and J2's question carries its own mark for the run. Tests only; the chat is unchanged.

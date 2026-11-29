@@ -3,7 +3,7 @@
 // Hints when stuck), sees the plan and presses Build it; within 8 minutes the done card says "Version 1", shows the
 // game's preview and offers Assign. Then it plays the new game through, one wrong try first, to a full end card.
 import { test, expect } from '@playwright/test';
-import { SMOKE, needAccounts, signIn, openClass, step } from './helpers.js';
+import { SMOKE, needAccounts, signIn, openClass, step, idsIn, newId, byId } from './helpers.js';
 
 const ASK = 'Make a grade 4 game about regrouping in two-digit addition';
 const BUILD_MS = 8 * 60_000;
@@ -27,17 +27,20 @@ test.describe('J5 build', () => {
     await bubble.click();
     await expect(page.locator('#oc')).toBeVisible();
     await page.waitForLoadState('networkidle').catch(() => {});
-    // Earlier runs leave their choice, plan and done cards in the chat history: count them first and use only the new ones.
+    // Earlier runs leave their choice, plan and done cards in the chat history (and a full history drops old ones as new
+    // ones come): note their ids first and use only cards with a new id.
     const log = page.locator('#oc-log');
-    const count = sel => log.locator(sel).count();
-    const before = { ask: await count('.ocb-ask[data-ocb]'), plan: await count('.ocb-plan [data-act="buildGo"]'), done: await count('.ocb-done[data-ocb-done]') };
+    const C = { ask: ['.ocb-ask[data-ocb]', 'data-ocb'], plan: ['.ocb-plan [data-act="buildGo"]', 'data-turn'], done: ['.ocb-done[data-ocb-done]', 'data-ocb-done'] };
+    const seen = {}; for (const [k, [sel, attr]] of Object.entries(C)) seen[k] = await idsIn(log, sel, attr);
+    const fresh = k => newId(log, C[k][0], C[k][1], seen[k]);
+    const card = async k => byId(log, C[k][0], C[k][1], await fresh(k));
     await page.fill('#oc-in', ASK);
     await page.click('#oc-send');
     await step(page, testInfo, 'asked');
 
     // The choice cards: one pick per question (the newest card), then Show me the plan
-    await expect.poll(() => count('.ocb-ask[data-ocb]'), { timeout: 120_000, message: 'Oomba asks with choice cards' }).toBeGreaterThan(before.ask);
-    const ask = log.locator('.ocb-ask[data-ocb]').last();
+    await expect.poll(() => fresh('ask'), { timeout: 120_000, message: 'Oomba asks with choice cards' }).not.toBeNull();
+    const ask = await card('ask');
     await expect(ask).toBeVisible();
     for (const v of ['kind:game', 'use:devices', 'help:hints']) {
       const opt = ask.locator(`.ocb-opt[data-v="${v}"]`);
@@ -50,16 +53,16 @@ test.describe('J5 build', () => {
     await ask.locator('[data-act="buildPlan"]').click();
 
     // The plan card: Build it
-    await expect.poll(() => count('.ocb-plan [data-act="buildGo"]'), { timeout: 120_000, message: 'the plan card offers Build it' }).toBeGreaterThan(before.plan);
-    const go = log.locator('.ocb-plan [data-act="buildGo"]').last();
+    await expect.poll(() => fresh('plan'), { timeout: 120_000, message: 'the plan card offers Build it' }).not.toBeNull();
+    const go = await card('plan');
     await expect(go).toBeVisible();
     await expect(go).toBeEnabled();
     await step(page, testInfo, 'plan');
     await go.click();
 
     // The done card: Version 1, the preview frame, Assign
-    await expect.poll(() => count('.ocb-done[data-ocb-done]'), { timeout: BUILD_MS, intervals: [5_000], message: 'the build finishes within 8 minutes' }).toBeGreaterThan(before.done);
-    const done = log.locator('.ocb-done[data-ocb-done]').last();
+    await expect.poll(() => fresh('done'), { timeout: BUILD_MS, intervals: [5_000], message: 'the build finishes within 8 minutes' }).not.toBeNull();
+    const done = await card('done');
     await expect(done).toBeVisible();
     await expect(done.locator('.ocb-line')).toContainText('Version 1');
     await expect(page.locator('.ocb-pvl iframe').first(), 'the game\'s preview frame').toBeAttached();
