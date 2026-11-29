@@ -146,7 +146,7 @@ test('/live in steps like the Builder setup: play, questions, who, open; one for
   for (const k of ['game', 'questions', 'who', 'teams']) assert.match(page, new RegExp(`data-row="${k}"`), k);
   // without the script, every step shows and the step buttons hide (a plain form that posts)
   assert.match(page, /<noscript><style>\.lv-wiz \.lv-wstep\{display:flex!important\}/);
-  assert.match(page, /href="\/css\/build-setup\.css"/, 'the Builder setup\'s look');
+  assert.match(page, /href="\/css\/build-setup\.css(\?v=[\w]+)?"/, 'the Builder setup\'s look');
   // opened with a game chosen: a quiz goes to its questions, a game that asks none to who is playing
   assert.match((await call('/live?mode=battle', { user: teacher })).text, /data-first="questions"/);
   const plain = publish(teacher, liveHtml(), { visibility: 'unlisted', title: 'Plain Live' });

@@ -3,7 +3,7 @@
 // and nobody's friend list is ever shown to anyone else.
 import { Router } from 'express';
 import { html, raw, jsonData } from '../views/html.js';
-import { page, notFound } from '../views/layout.js';
+import { page, notFound, VERSION } from '../views/layout.js';
 import { avatar, cardGrid, emptyState } from '../views/components.js';
 import { requireAccount, requireBuilder, getUserByName, getUser, isOfficialOldName, OFFICIAL, isGrownup } from '../auth.js';
 import { rateLimit } from '../services/ratelimit.js';
@@ -17,7 +17,7 @@ import { tEn, tHtml } from '../i18n/index.js';
 import { ico } from '../views/icon.js';
 
 export const router = Router();
-export const COMMUNITY_CSS = raw('<link rel="stylesheet" href="/css/community.css">');
+export const COMMUNITY_CSS = raw(`<link rel="stylesheet" href="/css/community.css?v=${VERSION}">`);
 
 /** What each friend is playing right now, only if the viewer may see that game. */
 export function playingFor(viewer, ids) {

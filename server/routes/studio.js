@@ -6,7 +6,7 @@
 import express, { Router } from 'express';
 import { html, raw, jsonData } from '../views/html.js';
 import { ico } from '../views/icon.js';
-import { page, notFound } from '../views/layout.js';
+import { page, notFound, VERSION } from '../views/layout.js';
 import { visLabel, categoryLabel } from '../views/components.js';
 import * as games from '../services/games.js';
 import { publish, setVisibility } from '../services/publish.js';
@@ -274,7 +274,7 @@ router.get('/build', requireBuilder, (req, res) => {
   const status = g => { const s = studioStatus(g, t); return html`<div class="mg-status"><span class="stchip ${s.tone}">${s.label}</span>${buildChip(news.get(g.id), t)}${g.pending_version_id ? html`<span class="stchip warn">${ico('⏳', { size: 18 })} ${t('build.updateWaiting')}</span>` : ''}</div>
         ${g.review_note ? html`<p class="mg-note">${ico('💬', { size: 18 })} ${t('game.reviewer', { note: g.review_note })}</p>` : ''}
         <p class="small muted">${t('build.changed', { when: req.fmt.ago(g.updated_at) })}</p>`; };
-  const opts = { title: t('nav.build'), active: 'build', head: raw('<link rel="stylesheet" href="/css/studio.css">'), scripts: ['/js/build.js'] };
+  const opts = { title: t('nav.build'), active: 'build', head: raw(`<link rel="stylesheet" href="/css/studio.css?v=${VERSION}">`), scripts: ['/js/build.js'] };
   // The folder shelf (docs/decisions.md "Folders in a sidebar, on Build and the class page"), for every builder, kids and
   // students too (their own folders, as before); Assign is for school staff, sharing and colleagues' folders only come
   // with a school one is staff of. The picked folder is in the address (?folder=); public/js/shelf.js swaps the right
@@ -362,7 +362,7 @@ router.get('/studio/:id', requireBuilder, (req, res) => {
     </div>
   </div>
   ${jsonData('page-data', { ...state, icons: ICONS, categories: games.CATEGORIES.map(([k, i]) => [k, i, categoryLabel(k, t)]), covers: games.COVERS })}`;
-  page(req, res, { title: t('studio.title', { title: g.title }), active: 'build', back: '/build', backLabel: t('home.rails.mine'), body, bodyClass: dock ? 'studio-page studio-docked' : 'studio-page', ...(dock ? { companion: 'studio' } : {}), head: raw('<link rel="stylesheet" href="/css/studio.css"><link rel="stylesheet" href="/css/activity-panel.css">'), scripts: ['/js/studio.js'], i18n: ['js.activityPanel', ...(state.loud ? ['js.loudness'] : [])] });
+  page(req, res, { title: t('studio.title', { title: g.title }), active: 'build', back: '/build', backLabel: t('home.rails.mine'), body, bodyClass: dock ? 'studio-page studio-docked' : 'studio-page', ...(dock ? { companion: 'studio' } : {}), head: raw(`<link rel="stylesheet" href="/css/studio.css?v=${VERSION}"><link rel="stylesheet" href="/css/activity-panel.css?v=${VERSION}">`), scripts: ['/js/studio.js'], i18n: ['js.activityPanel', ...(state.loud ? ['js.loudness'] : [])] });
 });
 
 // ---------------------------------------------------------------- APIs
