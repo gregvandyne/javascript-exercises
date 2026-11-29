@@ -85,7 +85,10 @@ test('laptop: Draft with AI opens Oomba docked on the right; a change lands on t
     const p = await rect(page, '#oc'), b = await rect(page, '#mp-board');
     assert.equal(Math.round(p.right), 1440, 'docked on the right'); assert.ok(p.w >= 320 && p.w <= 440);
     assert.ok(b.right <= p.x + 1, 'the board is beside the panel, not under it'); assert.ok(b.w < boardW, 'the board narrowed');
-    assert.match(await page.textContent('#oc'), /Tell me the lesson you’d like on this Clock board/);
+    // Draft with AI starts the chat's board card for this tool (services/companion-tools.js): the tool is known, so it
+    // is not asked; a message about this board still changes it right here (changeBoard).
+    await page.waitForSelector('.mk-ask select[data-mk-q="grade"]', { timeout: 15000 });
+    assert.doesNotMatch(await page.locator('.mk-ask').last().textContent(), /Which tool/);
     await send(page, 'Four clocks at half past for grade 2');
     await page.waitForSelector('.oc-change [data-act="mundo"]', { timeout: 15000 });
     assert.ok(await clocks(page) > before, 'the new board is on the screen');

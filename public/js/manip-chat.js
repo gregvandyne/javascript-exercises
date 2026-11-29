@@ -70,6 +70,13 @@ export function attach(ctx) {
 export function detach() { if (A) { BUS.setPage(null); A = null; } }
 /** Draft with AI: opens Oomba (the panel's first message on an empty board is the brief). */
 export function open() { BUS.whenChat(c => c.setMode('open')); }
+/** Draft with AI on a board (services/companion-tools.js): the chat opens with the board's ask card for this tool. */
+export function startDraft(tool) {
+  BUS.whenChat(async c => {
+    c.setMode('open');
+    try { const r = await api('/api/companion/tools/start', { method: 'POST', body: { kind: 'board', tool } }); if (r && r.chat) c.took(r.chat); } catch (e) { c.showErr(e.message); }
+  });
+}
 /** A brief from the board's old drafter (Try again after a draft that failed): Oomba opens with the words in its box. */
 export function ask(text) {
   BUS.whenChat(c => { c.setMode('open'); const box = document.getElementById('oc-in'); if (box && text) { box.value = text; box.dispatchEvent(new Event('input')); } });

@@ -16,6 +16,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const H = await import('./_companion-actions-harness.js');
 const { config } = await import('../../server/config.js');
+config.companionTools = false;   // Oomba's own makeBoard (COMPANION_TOOLS=0): the chat's draft flow is tests/unit/companion-tools.test.js
 const { q } = await import('../../server/db.js');
 const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');

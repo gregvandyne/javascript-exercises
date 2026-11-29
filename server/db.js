@@ -1707,6 +1707,15 @@ export const MIGRATIONS = [
     CREATE INDEX IF NOT EXISTS rubrics_owner_updated ON rubrics(owner_id, updated_at);
     CREATE INDEX IF NOT EXISTS live_sets_owner_updated ON live_sets(owner_id, updated_at);
     CREATE INDEX IF NOT EXISTS class_lessons_lesson ON class_lessons(lesson_id);`],
+  // Versions of a board or a worksheet made or changed in the Oomba chat (services/companion-tools.js; docs/decisions.md
+  // "Manipulatives and Figures AI in the chat (29 Nov)"): one row per version (n from 1). A change to a board or a
+  // worksheet that has none yet keeps the item as it was as version 1 first. job_id: the oomba_jobs row that made it
+  // (null for that first "as it was"). Goes with the account; a board or worksheet deleted takes its rows with it
+  // (forgetItem). Never a student's work.
+  ['0154_chat_item_versions', `
+    CREATE TABLE IF NOT EXISTS chat_item_versions (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      kind TEXT NOT NULL, item_id TEXT NOT NULL, n INTEGER NOT NULL, job_id TEXT, title TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);
+    CREATE UNIQUE INDEX IF NOT EXISTS chat_item_versions_n ON chat_item_versions(kind, item_id, n);`],
 ];
 
 /** 0151 (also services/homeroom-aides.js): the end of an aide's term that starts at `at`, the same day one year later

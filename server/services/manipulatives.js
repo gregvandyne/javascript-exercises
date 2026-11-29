@@ -2,9 +2,9 @@
 // share codes, live class sessions and an AI lesson drafter. Hidden while it is tested (config.manipulatives).
 //
 // Who may use it:
-//   - hosts (services/teacher-tools.js toolAccess, the same rule as Figures; docs/decisions.md "Figures and the
-//     Manipulatives: Teacher plan only"): the platform admin, school staff whose username is in MANIPULATIVES_USERS,
-//     and, while paid plans are on, school staff with the Teacher plan (other staff see the plan page). Only hosts save boards
+//   - hosts (services/teacher-tools.js freeToolAccess, the same rule as Figures; docs/decisions.md "Manipulatives and
+//     Figures free for every teacher (29 Nov)"): the platform admin and every school staff member, with no Teacher
+//     plan or trial (a teacher account with no school yet is sent to the sign-up's school step). Only hosts save boards
 //     (each saved board gets a share code), run live sessions, push boards, export and draft with AI.
 //   - students: a signed-in student of a class whose teacher (a host) is running a session for it. A join code finds
 //     the session, but only that class's own students get in; for anyone else the code is the same 404 as a wrong one.
@@ -23,7 +23,7 @@ import { q, uid, now, audit } from '../db.js';
 import { config } from '../config.js';
 import { getUser } from '../auth.js';
 import * as S from './schools.js';
-import { toolAccess } from './teacher-tools.js';
+import { freeToolAccess, toolAccess } from './teacher-tools.js';
 import { anthropic } from '../builder/anthropic.js';
 import * as aiBudget from './ai-budget.js';
 import { callAi, logAiFail, fallbackReason } from './ai-call.js';
@@ -56,11 +56,16 @@ const json = (s, d) => { try { return JSON.parse(s); } catch { return d; } };
 
 // ---------------------------------------------------------------- who may use it
 export const on = () => !!config.manipulatives;
-/** May this account host (save boards with share codes, run sessions, draft with AI)? (services/teacher-tools.js) */
-export const canHost = u => toolAccess(u, on()) === 'yes';
-/** A session's host, for its students: still staff the tools know (a host whose Teacher plan lapsed keeps the session
- *  they started for their class; they cannot start a new one). */
-const hostStill = u => toolAccess(u, on()) !== null;
+/** May this account host (save boards with share codes, run sessions, draft with AI)? (services/teacher-tools.js
+ *  freeToolAccess: every school staff member and the platform admin.) */
+export const canHost = u => freeToolAccess(u, on()) === 'yes';
+/** May this host have the AI draft a board ("Draft with AI", services/manip-drafts.js)? The tool is free for every
+ *  teacher, but its AI drafting stays a Teacher plan feature (services/teacher-tools.js toolAccess, the Oomba chat's rule;
+ *  docs/decisions.md "Manipulatives and Figures free for every teacher (29 Nov)"). */
+export const canDraft = u => canHost(u) && toolAccess(u, on()) === 'yes';
+/** A session's host, for its students: still staff the tools know (a host who left every school, or was banned, no
+ *  longer keeps their students in a session). */
+const hostStill = u => freeToolAccess(u, on()) !== null;
 const isStudentOf = (u, classId) => {
   const c = S.getClass(classId);
   const m = u && c && !c.archived_at ? S.classMember(c.id, u.id) : null;
@@ -91,21 +96,20 @@ export function studentSessions(u) {
   return rows.filter(s => (s.status === 'active' || s.joined) && isStudentOf(u, s.class_id) && hostStill(getUser(s.host_id)));
 }
 /** A student who may practice Manipulatives tasks on their own (docs/decisions.md "Manipulatives: tasks you can
- *  practice and assign"): an active student of a class (not archived) that has a teacher who may use Manipulatives (the
- *  teacher's Teacher plan covers their students' practice, as it covers the live rooms they host). */
+ *  practice and assign"): an active student of a class (not archived) that has a teacher who may use Manipulatives (free for
+ *  every teacher, as the live rooms they host are). */
 export function canPractice(u) {
   if (!on() || !u || u.is_guest || u.banned) return false;
   const rows = q.all(`SELECT DISTINCT t.user_id FROM class_members m JOIN classrooms c ON c.id=m.class_id AND c.archived_at IS NULL
     JOIN class_members t ON t.class_id=m.class_id AND t.role='teacher' AND t.status='active'
     WHERE m.user_id=? AND m.role='student' AND m.status='active'`, u.id);
-  return rows.some(r => toolAccess(getUser(r.user_id), on()) === 'yes');
+  return rows.some(r => freeToolAccess(getUser(r.user_id), on()) === 'yes');
 }
-/** 'host' | 'student' | 'plan' (school staff without the Teacher plan: the plan page) | null (null: the normal 404). */
+/** 'host' | 'student' | null (null: the normal 404). */
 export function roleOf(u) {
-  const a = toolAccess(u, on());
-  if (a === 'yes') return 'host';
+  if (canHost(u)) return 'host';
   if (studentSessions(u).length || canPractice(u)) return 'student';
-  return a === 'plan' ? 'plan' : null;
+  return null;
 }
 
 // ---------------------------------------------------------------- boards (the JSON a tool saves)
@@ -274,6 +278,7 @@ export function deleteBoard(u, id) {
   q.run('DELETE FROM manip_boards WHERE id=? AND owner_id=?', b.id, u.id);
   q.run("DELETE FROM game_folder_items WHERE kind='board' AND game_id=?", b.id);   // out of every collection (game-folders.js)
   q.run('DELETE FROM manip_chats WHERE owner_id=? AND board_key=?', u.id, b.id);   // its Oomba chat (services/manip-chat.js)
+  q.run("DELETE FROM chat_item_versions WHERE kind='board' AND item_id=?", b.id);   // its versions from the Oomba chat (companion-tools.js)
   return ok();
 }
 /** Only the owner renames a board (the same word rules as any title). */
@@ -954,7 +959,7 @@ export function namesIn(u, brief) {
   return false;
 }
 const PT_HINT = ', points and pegs as {"x": 1, "y": 2}, pieces as {"kind": "...", "count": 3}';
-function prompt(tl, { grade, brief, task }) {
+function prompt(tl, { grade, brief, task, current }) {
   return [
     'You are preparing a practice board for a teacher, on a virtual math manipulatives tool. You decide WHAT goes on it; the app decides where.',
     `Tool: ${tl.name} (grades ${grade || tl.grades}).`,
@@ -968,6 +973,9 @@ function prompt(tl, { grade, brief, task }) {
     'title: a short title for the board (under 60 characters).',
     `Answer with one JSON object and nothing else, shaped like {"title": "...", "steps": ["..."], "items": [{"box": "answer", ...the settings above...}]}. Use only the settings listed for this tool; numbers as numbers, lists as arrays${PT_HINT}.`,
     `<lesson>\n${brief}${task ? `\nBased on this library task: ${task}` : ''}\n</lesson>`,
+    // A change asked in the Oomba chat (services/companion-tools.js): the board as it is now, in the same form (never
+    // sticky notes, pen marks or typed answers: manip-chat.js boardContext), and the whole new board comes back.
+    ...(current ? [`The board is like this now (the same form as your answer):\n<board>\n${String(current).slice(0, 8000)}\n</board>\nChange it as the lesson asks and send the WHOLE new board: keep the title, steps and items the teacher did not ask to change as they are.`] : []),
   ].join('\n');
 }
 /** Without the AI (no key, the AI budget is resting, or the AI failed or didn't answer in time): the tool's usual
@@ -981,6 +989,7 @@ const templateDraft = (tl, { brief, task }) => ({ title: (task ? task.split(':')
  */
 export function draftRequest(u, { tool, brief, grade = '', task = '' } = {}) {
   if (!canHost(u)) return fail('notFound');
+  if (!canDraft(u)) return fail('teacherPlan');
   const tl = toolOf(tool); if (!tl) return fail('badTool');
   const b = clipStr(brief, LIMITS.briefChars).replace(/\s+/g, ' ').trim();
   if (b.length < 3) return fail('brief');
@@ -1019,7 +1028,7 @@ export async function runDraft(u, r, at = {}) {
       // past the budget in production (22 Nov 2026, two drafts timed out with no answer). The model writes plain JSON
       // to the shape in the prompt; sanitizeDraft checks every field anyway.
       output_config: { effort: 'low' },
-      messages: [{ role: 'user', content: prompt(tl, { grade: r.grade, brief: r.brief, task: r.task }) }],
+      messages: [{ role: 'user', content: prompt(tl, { grade: r.grade, brief: r.brief, task: r.task, current: r.current }) }],
     });
     if (res && res.usage) aiBudget.recordUsage(res.model || config.builderModel, res.usage);
     const block = ((res && res.content) || []).find(c => c.type === 'text');

@@ -4039,7 +4039,8 @@
         "text": "Text",
         "addCap": "Add",
         "forObj": "{name}",
-        "showAnswers": "Show answers"
+        "showAnswers": "Show answers",
+        "draftPlan": "Teacher plan"
       },
       "board": {
         "label": "{tool} board",
@@ -4074,80 +4075,7 @@
         "eraseHint": "Rub over a drawing to erase it."
       },
       "draft": {
-        "title": "Draft a lesson with AI",
-        "close": "Close",
-        "text": "Describe a practice set and the AI builds it: the objects for each problem in a tidy grid, an answer box under each one, and the steps for students. It replaces what is on the board; Undo brings it back.",
-        "task": "Start from a task",
-        "ownLesson": "My own lesson",
-        "grade": "Grade",
-        "any": "Any",
-        "brief": "What should the lesson do?",
-        "briefPh": "For example: 8 clocks with different times for my students to read. Or: 6 fraction additions with unlike denominators, grade 5.",
-        "private": "Only your description goes to the AI: never students' names or work.",
-        "go": "Draft my board",
-        "needBrief": "Describe the lesson first.",
-        "working": "Drafting your board…",
-        "doneSet": "\"{title}\" is on the board: {n} problems and {steps} steps.",
-        "capped": "At most {max} problems fit on one board, so it has {max}.",
-        "hint": "You choose what and how many (up to 12). The app checks every problem and lays the board out.",
-        "progress": "Drafting your board",
-        "drafting": "Drafting…",
-        "quote": "“{brief}”",
-        "leave": "You can close this page or refresh. The draft keeps going on our server and will be in My boards when it’s done.",
-        "eta": {
-          "under": "Usually less than a minute",
-          "about": "{n, plural, one {Usually about a minute} other {Usually about # minutes}}",
-          "guessUnder": "Often less than a minute",
-          "guess": "{n, plural, one {About a minute} other {About # minutes}}",
-          "longer": "Taking a bit longer than usual",
-          "soFar": "{time} so far",
-          "longerMax": "{n, plural, one {Taking longer than usual. You’ll have a board within a minute either way.} other {Taking longer than usual. You’ll have a board within # minutes either way.}}"
-        },
-        "step": {
-          "check": {
-            "now": "Checking your words for students’ names",
-            "done": "Checked your words for students’ names"
-          },
-          "ai": {
-            "now": "The AI is choosing the problems",
-            "done": "The AI chose the problems"
-          },
-          "build": {
-            "now": "Laying out the board and the steps",
-            "done": "Laid out the board and the steps"
-          },
-          "save": {
-            "now": "Saving it to My boards",
-            "done": "Saved to My boards"
-          }
-        },
-        "away": "Your AI draft “{title}” finished while you were away.",
-        "awayN": "{n, plural, one {# problem} other {# problems}} and {steps, plural, one {# step} other {# steps}}.",
-        "inBoards": "It’s saved in My boards.",
-        "use": "Put it on my board",
-        "dismiss": "Dismiss",
-        "failedAway": "Your AI draft for {tool} couldn’t be finished.",
-        "failed": "The draft couldn’t be finished.",
-        "retry": "Try again",
-        "err": {
-          "aiFailed": "The AI couldn’t draft it just now. Your words are still here: try again in a moment.",
-          "restart": "Our server restarted while it was drafting. Your words are still here: try again.",
-          "names": "Leave students’ names out of the description: names never go to the AI.",
-          "words": "Some words in the description aren’t allowed. Change them and try again.",
-          "personal": "Leave out phone numbers, emails, links and codes, then try again.",
-          "other": "Something went wrong. Try again in a moment.",
-          "notFound": "This account can’t draft boards with AI right now. Ask the person who set up Manipulatives for you to check your access.",
-          "badTool": "This tool can’t be drafted with AI. Open another tool and try there.",
-          "brief": "The description was too short. Write a few words about the lesson, then try again.",
-          "badState": "The drafted board couldn’t be saved. Try again, or ask for fewer problems.",
-          "tooBig": "The drafted board was too big to save. Ask for fewer problems and try again."
-        },
-        "fallback": {
-          "resting": "The AI is resting right now, so here’s a starting board. You can try Draft with AI again later.",
-          "timeout": "The AI didn’t answer in time, so here’s a starting board. You can try Draft with AI again.",
-          "busy": "The AI is very busy right now, so here’s a starting board. You can try Draft with AI again in a few minutes.",
-          "error": "The AI couldn’t draft this one, so here’s a starting board. You can try Draft with AI again."
-        }
+        "close": "Close"
       },
       "tasks": {
         "boxTitle": "Try this: ready-made tasks",
@@ -4812,7 +4740,8 @@
       "greetLine": "Tell me what this worksheet needs: the topic, the grade, how many questions.",
       "greetLineTest": "Tell me what this test should cover: the topic, the grade, how many questions.",
       "greetLineHas": "Ask me to change some questions, add more, or change the units or the grade.",
-      "loading": "Loading the worksheet…"
+      "loading": "Loading the worksheet…",
+      "oombaPlan": "Teacher plan"
     },
     "manip-chat": {
       "title": "Oomba",
@@ -7593,6 +7522,190 @@
       "doneAdded": "That is {base} questions, plus {count, plural, one {# for a miss} other {# for misses}}.",
       "doneAddedRow": "That is {base} questions, plus {count, plural, one {# for a miss} other {# for misses}} and {extra, plural, one {# to end a level on two right in a row} other {# to end levels on two right in a row}}.",
       "firstTry": "{n} of {total} right on the first try"
+    },
+    "companion-tools": {
+      "reply": {
+        "ask": "A few quick picks and I'll show you a plan. Nothing is made until you say so.",
+        "plan": "Here's the plan. Change the words if you like, then press Make it. Nothing is made until then.",
+        "which": "Which one should I change? Pick it below. Nothing changes until you say so.",
+        "change": "Here's the change for “{title}”. Press Make it to make a new version. Nothing changes until then.",
+        "making": "It's being made on the card below. You can keep chatting meanwhile.",
+        "changing": "Version {n} is being made on the card below. You can keep chatting meanwhile.",
+        "undone": "Undone: version {n} is back.",
+        "undoneNew": "Undone: it's gone again.",
+        "undoKept": "I left it as it is: it was changed after that version, so Undo would lose those changes."
+      },
+      "gradeK": "Kindergarten",
+      "grade": "Grade {g}",
+      "kind": {
+        "board": "Board",
+        "sheet": "Worksheet",
+        "test": "Test"
+      },
+      "does": {
+        "board": {
+          "tool": "Students use {tool}.",
+          "topic": "They practice: {topic}.",
+          "tasks": "{count, plural, one {# practice task, laid out by the app.} other {# practice tasks, each different, laid out by the app.}}",
+          "keys": "Where a task has an answer box, the app works out its answer key.",
+          "steps": "Short steps on the board say what to do."
+        },
+        "sheet": {
+          "sheet": "{count, plural, one {A worksheet with # question on {topic}.} other {A worksheet with # questions on {topic}.}}",
+          "test": "{count, plural, one {A test with # question on {topic}.} other {A test with # questions on {topic}.}}",
+          "figures": "Each question has a figure drawn to scale.",
+          "keys": "The app works out every answer key and replaces any question it can't draw.",
+          "units": "Measures in {units}.",
+          "after": "Print it with its answer key, or assign it to a class."
+        },
+        "change": {
+          "what": "Oomba changes “{title}” the way you wrote below.",
+          "keep": "Everything you didn't ask to change stays as it is, and every check runs again.",
+          "version": "It becomes version {n}. Undo brings back version {prev}."
+        }
+      },
+      "say": {
+        "refused": "The safety check stopped this request, so nothing was made. {why}",
+        "refusedOut": "The safety check stopped what the drafter wrote, so nothing was saved. Try other words.",
+        "boardMade": "{count, plural, one {I made # practice task on {tool} (version {n}), and the app built it with the tool's own checks.} other {I made # practice tasks on {tool} (version {n}), and the app built each one with the tool's own checks.}}",
+        "boardChanged": "{count, plural, one {Version {n} has # practice task on {tool}, built with the tool's own checks.} other {Version {n} has # practice tasks on {tool}, built with the tool's own checks.}}",
+        "boardKeys": "{count, plural, =0 {No task has an answer box.} one {# of {total} has an answer key the app worked out.} other {# of {total} have answer keys the app worked out.}}",
+        "boardDropped": "{count, plural, one {# task the tool can't show was left out.} other {# tasks the tool can't show were left out.}}",
+        "sheetMade": "{count, plural, one {The worksheet has # question (version {n}), its figure drawn to scale.} other {The worksheet has # questions (version {n}), each figure drawn to scale.}}",
+        "testMade": "{count, plural, one {The test has # question (version {n}), its figure drawn to scale.} other {The test has # questions (version {n}), each figure drawn to scale.}}",
+        "sheetChanged": "{count, plural, one {Version {n} has # question, its figure drawn to scale.} other {Version {n} has # questions, each figure drawn to scale.}}",
+        "sheetKeys": "{count, plural, =0 {No answer key could be worked out.} one {# of {total} has an answer key the app worked out.} other {# of {total} have answer keys the app worked out.}}",
+        "sheetReplaced": "{count, plural, one {Question {list} couldn't be drawn as written, so the app put in one of the same kind.} other {Questions {list} couldn't be drawn as written, so the app put in ones of the same kind.}}",
+        "sheetUnits": "The measures are in {units}.",
+        "safe": "Your request and the words on it passed the safety check.",
+        "students": "Students only see it when you assign it."
+      },
+      "asg": {
+        "noTasks": "{tool} has no practice tasks to assign yet. You can still open the board in a live room.",
+        "noClass": "You don't have a class to assign it to yet.",
+        "which": "Which class?",
+        "pick": "Assign “{title}” to which class?",
+        "cannot": "That can't be assigned right now: {why}",
+        "confirm": "Check it, then press Do it. Nothing is assigned until then."
+      },
+      "start": {
+        "board": "Draft a board with AI",
+        "boardTool": "Draft a {tool} board with AI",
+        "sheet": "Draft a worksheet with AI",
+        "test": "Draft a test with AI"
+      },
+      "err": {
+        "chatBusy": "Oomba is still answering. Try again in a moment.",
+        "cap": "A lot is being made already. Try again when some cards are done.",
+        "needPick": "Answer each question on the card first.",
+        "off": "Drafting with AI is part of the Teacher plan.",
+        "gone": "That isn't there any more.",
+        "changedSince": "It was changed after that version, so it stays as it is.",
+        "notFound": "That card isn't open any more.",
+        "words": "Some of those words aren't allowed. Change them and try again.",
+        "other": "That didn't work. Try again."
+      },
+      "opt": {
+        "purpose": {
+          "worksheet": "Worksheet",
+          "test": "Test"
+        },
+        "units": {
+          "none": "No units",
+          "cm": "cm",
+          "m": "m",
+          "in": "in",
+          "ft": "ft"
+        }
+      },
+      "answered": "Picked: {list}",
+      "q": {
+        "tool": "Which tool?",
+        "grade": "Which grade?",
+        "topic": "What should students practice?",
+        "count": {
+          "board": "How many practice tasks?",
+          "sheet": "How many questions?"
+        },
+        "purpose": "A worksheet or a test?",
+        "units": "Which units?"
+      },
+      "hint": {
+        "board": "Like: place value to 100",
+        "sheet": "Like: area of rectangles"
+      },
+      "choose": "Choose",
+      "askTitle": {
+        "board": "A new board",
+        "sheet": "A new worksheet or test"
+      },
+      "showPlan": "Show me the plan",
+      "pick": {
+        "board": "Which board?",
+        "sheet": "Which worksheet or test?"
+      },
+      "tell": "What I'll tell the drafter",
+      "tellChange": "The change, in your words",
+      "sent": "Sent to the drafter.",
+      "redone": "Changed below.",
+      "make": "Make it",
+      "change": "Change",
+      "privacy": "Only these words go to the AI. Students' names never do.",
+      "steps": {
+        "safe": "Checking for safety",
+        "draft": "Drafting",
+        "check": "Checking every item",
+        "save": "Saving"
+      },
+      "making": {
+        "board": "Making the board",
+        "sheet": "Making it"
+      },
+      "changingV": "Making version {n}",
+      "eta": {
+        "waiting": "Waiting to start",
+        "longer": "Taking a little longer than usual",
+        "secs": "Usually about {n} seconds",
+        "secsGuess": "About {n} seconds",
+        "mins": "{n, plural, one {Usually about # minute} other {Usually about # minutes}}",
+        "minsGuess": "{n, plural, one {About # minute} other {About # minutes}}",
+        "soFar": "{time} so far"
+      },
+      "leave": "You can leave this page: it carries on, and the card fills in when it's ready.",
+      "retry": "Try again",
+      "fail": {
+        "budgetDay": "Oomba's AI has used up today's budget. Try again tomorrow.",
+        "budgetMonth": "Oomba's AI has used up this month's budget.",
+        "ai": "The AI couldn't draft it just now. Try again in a moment.",
+        "empty": "None of what the drafter sent could be built, so nothing was made.",
+        "names": "Leave students' names out: names never go to the AI.",
+        "words": "Some of those words aren't allowed, so nothing was made.",
+        "brief": "Say a few more words about what you need.",
+        "gone": "It isn't there any more, so nothing was changed.",
+        "notAllowed": "Drafting with AI is part of the Teacher plan.",
+        "restart": "Oomba restarted while making this.",
+        "tooMany": "You have as many worksheets as Figures keeps. Delete some first.",
+        "error": "Something went wrong, so nothing was made."
+      },
+      "pv": {
+        "key": "Key: {key}",
+        "box": "Answer box",
+        "build": "Students build it",
+        "keyed": "Answer key",
+        "more": "{count, plural, one {and # more question} other {and # more questions}}"
+      },
+      "btn": {
+        "change": "Change",
+        "open": {
+          "board": "Open the board",
+          "sheet": "Open it"
+        },
+        "assign": "Assign",
+        "undo": "Undo"
+      },
+      "undoneLine": "Version {n} was taken back with Undo.",
+      "line": "{count, plural, one {Version {n} · # item · {keyed} with answer keys} other {Version {n} · # items · {keyed} with answer keys}}",
+      "changeText": "In “{title}”, "
     }
   },
   "favorites": {
@@ -9172,7 +9285,7 @@
     "title": "Plans and prices",
     "description": "Oomba Academy plans: Free, Basic, Family, Teacher and School. Playing every game is always free.",
     "heading": "Plans",
-    "intro": "Playing every game is free, and so is building with the free daily Builder messages. A family plan adds extra Builder messages every month, and the Teacher plan adds the Hub, Ask Oomba, the Manipulatives and Figures.",
+    "intro": "Playing every game is free, and so is building with the free daily Builder messages. The Manipulatives and Figures are free for every teacher. A family plan adds extra Builder messages every month, and the Teacher plan adds the Hub, Ask Oomba and AI drafting in the Manipulatives and Figures.",
     "interval": {
       "label": "Billing period",
       "month": "Monthly",
@@ -9249,7 +9362,7 @@
       "title": "School plans",
       "description": "Oomba Academy for schools: the Teacher plan for each of your teachers, at one price per teacher a year, paid by card or invoice.",
       "heading": "Oomba Academy for schools",
-      "intro": "Schools buy the Teacher plan for their teachers: the Hub, Ask Oomba, the Manipulatives and Figures, at one price per teacher a year, with unlimited students and no per-student charge.",
+      "intro": "Schools buy the Teacher plan for their teachers: the Hub, Ask Oomba and AI drafting in the Manipulatives and Figures, at one price per teacher a year, with unlimited students and no per-student charge. The Manipulatives and Figures are free for every teacher.",
       "what": {
         "h": "What a school gets",
         "p1": "School admins see the plan and give the seats to teachers on the school's Billing tab. Families never see anything from class."
@@ -9306,7 +9419,7 @@
       "li4": "Cancel anytime",
       "start": "Start free trial",
       "manage": "My Teacher plan",
-      "li5": "The Hub, Ask Oomba, the Manipulatives and Figures"
+      "li5": "The Hub, Ask Oomba and AI drafting in the Manipulatives and Figures"
     },
     "trial": {
       "title": "Teacher plan",
@@ -9999,7 +10112,7 @@
         "title": "The Hub in 2 minutes",
         "p": "Hand out work, watch every desk live, answer raised hands and run the day plan, all from one board."
       },
-      "plan": "The Classroom Dashboard is free for every class. The Manipulatives, their live rooms and Figures are part of the Teacher plan."
+      "plan": "The Classroom Dashboard is free for every class. The Manipulatives, their live rooms and Figures are free for every teacher. Drafting with AI is part of the Teacher plan."
     },
     "tools": {
       "h": "New for your classroom",
@@ -10023,7 +10136,7 @@
         "open": "Open My classes"
       },
       "watch": "Watch the one-minute video",
-      "plan": "The Classroom Dashboard comes with every class. The Hub, the Manipulatives and their live rooms, Figures and Ask Oomba are available with the Teacher plan.",
+      "plan": "The Classroom Dashboard comes with every class. The Manipulatives, their live rooms and Figures are free for every teacher. The Hub, Ask Oomba and AI drafting in the Manipulatives and Figures are available with the Teacher plan.",
       "try": "Try it",
       "more": "Show all {count} tools",
       "less": "Show fewer",
@@ -10966,8 +11079,8 @@
       },
       "free": {
         "need": "A free option",
-        "oomba": "Every game, your classes, lessons, the gradebook and the Classroom Dashboard are free.",
-        "oombaPlans": "Every game, your classes, lessons, the gradebook and the Classroom Dashboard are free. The Teacher plan adds the teaching tools: <a href=\"{plans}\">see the plans</a>."
+        "oomba": "Every game, your classes, lessons, the gradebook and the Classroom Dashboard are free. The Manipulatives and Figures are free for every teacher. Drafting with AI is part of the Teacher plan.",
+        "oombaPlans": "Every game, your classes, lessons, the gradebook and the Classroom Dashboard are free. The Manipulatives and Figures are free for every teacher. The Teacher plan adds the Hub, Ask Oomba and AI drafting in the Manipulatives and Figures: <a href=\"{plans}\">see the plans</a>."
       }
     },
     "why": {
@@ -12367,7 +12480,7 @@
     "faq": {
       "h": "Questions teachers ask about Oomba Live",
       "q1": "Is Oomba Live free?",
-      "a1": "Yes. Hosting live lessons, the starter question sets, your own sets and the results cost nothing, and so do the ready-made courses you can teach and give your students: {courses}. The optional <a href=\"{plans}\">Teacher plan</a> adds the paid tools: the Hub, Ask Oomba, the Manipulatives and their live rooms, Figures, and a shared daily pool of AI builds.",
+      "a1": "Yes. Hosting live lessons, the starter question sets, your own sets and the results cost nothing, and so do the ready-made courses you can teach and give your students: {courses}. The optional <a href=\"{plans}\">Teacher plan</a> adds the paid tools: the Hub, Ask Oomba, AI drafting in the Manipulatives and Figures, and a shared daily pool of AI builds. The Manipulatives, their live rooms and Figures are free for every teacher.",
       "q2": "Do my students need accounts?",
       "a2": "Not for an open room: students type the code and get a made-up nickname. In a class room, they use the school accounts you made for them, and their scores go into your gradebook.",
       "q3": "How many students can play?",
@@ -12376,7 +12489,7 @@
       "a4": "Yes, on any subject and at any level. Write a set of up to {items} questions with 2 to 4 answers each, paste one from a spreadsheet, let AI draft one for you to edit, or turn the questions from one of your lesson plans into a live quiz.",
       "q5": "What do students need?",
       "a5": "Any device with an up-to-date browser: Chromebooks, tablets, laptops or phones. Nothing to install. You show the lesson on the board from your own computer.",
-      "a1NoCourses": "Yes. Hosting live lessons, the starter question sets, your own sets and the results cost nothing. The optional <a href=\"{plans}\">Teacher plan</a> adds the paid tools: the Hub, Ask Oomba, the Manipulatives and their live rooms, Figures, and a shared daily pool of AI builds."
+      "a1NoCourses": "Yes. Hosting live lessons, the starter question sets, your own sets and the results cost nothing. The optional <a href=\"{plans}\">Teacher plan</a> adds the paid tools: the Hub, Ask Oomba, AI drafting in the Manipulatives and Figures, and a shared daily pool of AI builds. The Manipulatives, their live rooms and Figures are free for every teacher."
     },
     "own": {
       "h": "Your questions, your way",
@@ -13515,7 +13628,8 @@
       "compare": "See how we compare"
     },
     "plan": {
-      "on": "Available with the <a href=\"{plans}\">Teacher plan</a>"
+      "on": "Available with the <a href=\"{plans}\">Teacher plan</a>",
+      "free": "Free for every teacher. Drafting with AI is part of the Teacher plan."
     },
     "hub": {
       "kicker": "The Hub",
@@ -14446,7 +14560,7 @@
       "step3": "Add your students: paste their names, one per line. Each one gets a printable login card.",
       "step4": "Check your school's rules on the Settings tab. Chat between students is off unless you turn it on.",
       "teachersH": "How your teachers start",
-      "teachersText": "Teachers sign in and land on their Classroom page. Good first steps: open a class's Hub, hand out a lesson, a live game or a math tool to every desk, try a manipulative on the board, and ask Oomba to plan the day. The Hub, Ask Oomba, the Manipulatives and Figures are available with the Teacher plan. The Classroom Dashboard is free for every class.",
+      "teachersText": "Teachers sign in and land on their Classroom page. Good first steps: open a class's Hub, hand out a lesson, a live game or a math tool to every desk, try a manipulative on the board, and ask Oomba to plan the day. The Hub, Ask Oomba and AI drafting in the Manipulatives and Figures are available with the Teacher plan. The Manipulatives and Figures are free for every teacher. The Classroom Dashboard is free for every class.",
       "google": "If your school uses Google Classroom, teachers can connect it from their class page to bring in their rosters and send grades back.",
       "help": "Questions? Just reply to this email. A real person answers, usually within one school day.",
       "bye": "Welcome aboard,",
@@ -17288,7 +17402,9 @@
       "answered": "That question is already finished.",
       "notYet": "Try the hints first.",
       "badRequest": "Something was missing. Try again.",
-      "homeroomTool": "{tool} is on your students’ Hub desks. Starting this room takes it off their desks."
+      "homeroomTool": "{tool} is on your students’ Hub desks. Starting this room takes it off their desks.",
+      "teacherPlan": "Drafting with AI is part of the Teacher plan.",
+      "moved": "Drafting with AI is in the Oomba chat now. Open Oomba and ask for a board."
     },
     "assigned": "{title} is assigned to {klass}: {count, plural, one {# question} other {# questions}} for each student.",
     "set": {
@@ -17342,7 +17458,7 @@
       "nothing": "No figures match. Try another word or grade.",
       "isTest": "Test",
       "describeTitle": "Build a worksheet or a test",
-      "describeText": "Say what you need. Oomba drafts the questions, Figures draws every figure and works out every answer, and you can keep adjusting in the chat.",
+      "describeText": "Say what you need. Oomba asks only what you left out, shows you a plan, then drafts it in the chat. Figures draws every figure and works out every answer.",
       "describeLabel": "Describe what you need",
       "describeHint": "Describe what you need, like: grade 4 area and perimeter of rectangles, 8 questions, two word problems",
       "makeA": "Make a",
@@ -17358,7 +17474,8 @@
       "readyText": "Oomba finished it while you were away: {count, plural, one {# question.} other {# questions.}}",
       "readyFailed": "Oomba couldn’t finish “{title}”. Open it to try again.",
       "readyOpen": "Open it",
-      "readyDismiss": "Dismiss"
+      "readyDismiss": "Dismiss",
+      "planNote": "Drafting with AI is part of the Teacher plan. Building worksheets and tests yourself is free."
     },
     "sheet": {
       "newTitle": "New worksheet",
@@ -17403,7 +17520,9 @@
       "brief": "Describe the worksheet in a few words first.",
       "names": "Leave students' names out of the description: names never go to the AI.",
       "sameChoices": "Two options are the same. Make each one different.",
-      "topic": "Type what the test is about first."
+      "topic": "Type what the test is about first.",
+      "teacherPlan": "Drafting with AI is part of the Teacher plan.",
+      "moved": "Drafting with AI is in the Oomba chat now. Open Oomba and ask for a worksheet or a test."
     },
     "kinds": {
       "numberLine": {
@@ -17844,21 +17963,6 @@
       "care3": "These terms are about the figures you export. The rest of Oomba Academy follows the site's own terms.",
       "siteTerms": "Read the site's terms",
       "back": "Back to Figures"
-    },
-    "plan": {
-      "titleFigures": "Figures",
-      "titleManip": "Manipulatives",
-      "headingFigures": "Figures is part of the Teacher plan",
-      "headingManip": "The Manipulatives are part of the Teacher plan",
-      "leadFigures": "Make exact figures for math, data, science and economics, build worksheets and tests from them, and add Figure questions to your lesson plans.",
-      "leadManip": "Use virtual manipulatives on the board, save boards to share, and run live sessions with your classes.",
-      "trial": "Try the Teacher plan free for {days} days. No card needed to start.",
-      "kept": "Anything you already assigned keeps working for your students.",
-      "trialUsed": "Your free trial has ended. Get the Teacher plan to keep using it.",
-      "get": "Get the Teacher plan",
-      "start": "Start my free trial",
-      "plans": "See the plans",
-      "api": "This is part of the Teacher plan."
     }
   },
   "proof": {
@@ -18311,7 +18415,7 @@
       "atHome": "You're at home today. Ask your teacher a question instead.",
       "snap": "That picture could not be sent.",
       "oneTool": "{tool} is running in this class’s Manipulatives room. Take it off every desk first: one Manipulatives tool runs in a class at a time.",
-      "noTools": "Manipulatives needs the Teacher plan.",
+      "noTools": "The Manipulatives aren’t available right now.",
       "badTool": "Pick a Manipulatives tool.",
       "drawOff": "Your teacher hasn't turned on drawing on the room.",
       "deskLocked": "Drawing is paused right now.",

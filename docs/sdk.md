@@ -444,6 +444,17 @@ screen, New set; docs/canvas-api.md) only when `BRB.canTeach` is true: from `INI
 same rule as `INIT.printKey` (the activity's maker, school staff) and never for a student or the Studio's "As a student"
 preview. Nothing in those controls reaches the server.
 
+## Boards, worksheets and tests drafted in the Oomba chat (platform, not the SDK)
+Games never draft Manipulatives boards or Figures worksheets: the teacher's Oomba chat does (services/companion-tools.js;
+docs/decisions.md "Manipulatives and Figures AI in the chat (29 Nov)"). For platform developers, the routes are
+`POST /api/companion/tools/start` (a tool page's AI button: `{ kind: 'board' | 'sheet', tool?, grade?, purpose?, words? }`
+-> `{ chat }` with the ask or plan card), `POST /api/companion/tools/act` (`{ turnId, act, value }`: `mkPlan`, `mkRedo`,
+`mkGo`, `mkItem`, `mkAssign`, `mkClass`, `mkUndo`), `GET /api/companion/tools/job/:id` (a job's step rows, its time so
+far and the estimate) and `GET /api/companion/tools/item/:kind/:id` (the done card's preview). Teacher plan holders,
+testers and the platform admin only (404 for anyone else); their own items only. The old routes are retired: `POST
+/api/manipulatives/draft`, `POST /api/figures/worksheets/:id/draft` and `/draft-test` answer 410 `{ code: 'moved' }`;
+`GET /api/manipulatives/draft` stays readable for a draft that was already running.
+
 ## Printing (`BRB.print`)
 Crossword, Arithmetic Lab and Mistake Hunt (frames where `INIT.print` is set: those official games, not in a preview; each game's
 printer is in `server/services/game-print.js`), and Builder classroom activities on Oomba Canvas 1.2.0 whose purpose is a
