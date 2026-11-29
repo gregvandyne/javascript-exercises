@@ -103,6 +103,7 @@ import * as GLA from '../services/grammar-lab-assign.js';
 import * as GLAB from '../services/grammar-lab.js';
 import * as HO from '../services/homeroom-handouts.js';
 import * as HL from '../services/homeroom-lessons.js';
+import * as HLIB from '../services/homeroom-library.js';
 import * as HV from '../services/homeroom-live.js';
 import * as HS from '../services/homeroom-staged.js';
 import * as HP from '../services/homeroom-plan.js';
@@ -282,7 +283,10 @@ function deskLists(req) {
   // hands out like a Manipulatives task, a graded class assignment that is done when every topic in it is mastered.
   const grammar = GLA.canAssignTo(u, req.homeroomClass) ? GLAB.bands().flatMap(b => GLAB.pathwaysOf(b.id).map(p => ({ id: `T:gl:${b.id}/${p.id}`, icon: '🔤', title: p.title, lang: 'en', band: b.id,
     grades: { from: b.id === 'k-2' ? 0 : Number(b.id.split('-')[0]), to: Number(b.id.split('-')[1]) }, sub: `grammar ${t('grammarLab.title')} ${t('grammarLab.band', { grades: b.grades })}`, n: p.topics.length }))) : [];
-  return { mine, folders, shared, favorites, oomba, live, subjects, more, tools, tasks, figures, grammar };
+  // My library (services/homeroom-library.js): what the teacher made that the Hub hands out, newest first
+  const library = HLIB.hubLibrary(u, req.homeroomClass, { t, locale: req.locale });
+  for (const x of library) if (x.subject && !subjects.some(y => y.key === x.subject)) delete x.subject;
+  return { mine, folders, shared, favorites, oomba, live, subjects, more, tools, tasks, figures, grammar, library };
 }
 const gradeLabel = (t, g) => (!g ? '' : g.from === g.to ? (g.from ? t('learn.tab.gradeN', { n: g.from }) : t('learn.tab.gradeK')) : t('learn.grades', { from: g.from ? String(g.from) : 'K', to: g.to ? String(g.to) : 'K' }));
 const searchText = (...parts) => parts.filter(Boolean).join(' ').toLowerCase();
@@ -294,7 +298,7 @@ const searchText = (...parts) => parts.filter(Boolean).join(' ').toLowerCase();
  * in a layer over the board (public/js/homeroom-livegame.js).
  */
 const row = (t, x, k, kindLine = '') => {
-  const g = x.grades || null, data = raw(` class="hr-cc" data-k="${k}" data-q="${esc(searchText(x.title, x.sub))}"${x.subject ? ` data-subject="${esc(x.subject)}"` : ''}${g ? ` data-gf="${g.from}" data-gt="${g.to}"` : ''}`);
+  const g = x.grades || null, data = raw(` class="hr-cc" data-k="${k}"${x.lk ? ` data-lk="${esc(x.lk)}"` : ''} data-q="${esc(searchText(x.title, x.sub))}"${x.subject ? ` data-subject="${esc(x.subject)}"` : ''}${g ? ` data-gf="${g.from}" data-gt="${g.to}"` : ''}`);
   const line = [kindLine, g ? gradeLabel(t, g) : ''].filter(Boolean).join(' · ');
   const inner = html`<span class="hr-ico" aria-hidden="true">${ico(x.icon, { size: 28 })}</span><span class="hr-ctext"><span class="hr-itemt"${x.lang ? raw(` lang="${x.lang}"`) : ''} dir="auto">${x.title}</span>${line ? html`<span class="hr-ckind">${line}</span>` : ''}</span>`;
   if (x.door) return html`<li${data}><button type="button" class="hr-item hr-ccard hr-livecard" data-hrdoor="${x.door}" data-icon="${x.icon}">${inner}<span class="hr-ctag">${ico('📡', { size: 14 })} ${t('homeroom.catalog.hostLive')}</span></button></li>`;
@@ -328,8 +332,9 @@ function catalogHtml(req, lists) {
   const lessonKind = t('homeroom.catalog.kind.lesson');
   const glBands = [...new Set((L.grammar || []).map(x => x.band))];
   const glGroups = glBands.map(bid => group(`gl-${bid}`, html`🔤 ${t('grammarLab.band', { grades: (GLAB.band(bid) || {}).grades || bid })}`, L.grammar.filter(x => x.band === bid), 'grammar', x => t('homeroom.catalog.kind.grammar', { count: x.n }), { head: true }));
-  const total = (L.grammar || []).length + L.mine.length + L.oomba.length + L.tools.length + L.tasks.length + L.figures.length + L.favorites.length + L.folders.reduce((n, f) => n + f.items.length, 0) + L.shared.reduce((n, f) => n + f.items.length, 0);
-  const hasMine = L.mine.length || L.folders.length || L.shared.length || L.favorites.length;
+  const lib = (L.library || []).map(x => ({ ...x, lk: x.kind }));
+  const total = lib.length + (L.grammar || []).length + L.mine.length + L.oomba.length + L.tools.length + L.tasks.length + L.figures.length + L.favorites.length + L.folders.reduce((n, f) => n + f.items.length, 0) + L.shared.reduce((n, f) => n + f.items.length, 0);
+  const hasMine = lib.length || L.mine.length || L.folders.length || L.shared.length || L.favorites.length;
   const chips = [{ key: '', label: t('learn.tab.subjects.all') }, { key: 'recent', label: t('homeroom.catalog.recent'), emoji: '🕘', hidden: true },
     ...(L.oomba.length ? [{ key: 'games', label: t('homeroom.catalog.games'), emoji: '🎮' }] : []),
     ...L.subjects.map(x => ({ key: x.key, label: t(`learn.tab.subjects.${x.key}`), emoji: x.emoji })),
@@ -353,6 +358,7 @@ function catalogHtml(req, lists) {
     ${L.live.length ? html`<section class="hr-csec" data-csec="live"><h2 class="hr-cap">${t('homeroom.catalog.live')}</h2>${group('live', html`📡 ${t('homeroom.catalog.liveLead')}`, L.live, 'live', liveKind)}${seeAll}</section>` : ''}
     ${L.tools.length || L.figures.length ? html`<section class="hr-csec" data-csec="tools"><h2 class="hr-cap" data-ctools>${t('homeroom.catalog.tools')}</h2>${byCat}${taskGroups}${L.figures.length ? group('figures', html`📐 ${t('homeroom.panel.figures')}`, L.figures, 'figures') : ''}${seeAll}</section>` : ''}
     ${(L.grammar || []).length ? html`<section class="hr-csec" data-csec="grammar"><h2 class="hr-cap">${t('grammarLab.title')}</h2>${glGroups}${seeAll}</section>` : ''}
+    ${lib.length ? html`<section class="hr-csec" data-csec="library"><h2 class="hr-cap">${t('myLibrary.title')}</h2>${group('library', html`📚 ${t('myLibrary.title')}`, lib, 'lib', x => x.kindLine)}${seeAll}</section>` : ''}
     <section class="hr-csec" data-csec="lessons"><h2 class="hr-cap">${t('homeroom.catalog.lessons')}</h2>
       ${L.mine.length ? group('mine', html`🧑‍🏫 ${t('homeroom.catalog.allMine')}`, L.mine, 'mine', lessonKind) : ''}
       ${L.folders.map((f, i) => group(`f-${i}`, html`📁 ${f.name}`, f.items, 'mine', lessonKind))}
@@ -651,10 +657,19 @@ router.post('/api/homeroom/:id/handouts', rateLimit('lesson-new', 120, 3600e3), 
       : req.t(r.versions > 1 ? 'homeroom.lessons.handedOutVersions' : 'homeroom.lessons.handedOut', { title: r.lesson.title, count: r.students, versions: r.versions });
     return res.json({ ok: true, toast: also ? `${toast} · ${also}` : toast, ...HO.boardView(c, req.locale) });
   }
-  const r = HO.handOut(req.user, c, { gameId: String(x.gameId || ''), to, instructions: typeof x.instructions === 'string' ? x.instructions : '', order: String(x.order || 'in'), grade: String(x.grade || 'completion'), dueAt: x.dueAt ? String(x.dueAt) : null, dueTime: x.dueTime ? String(x.dueTime) : null, tz: typeof x.tz === 'string' ? x.tz.slice(0, 64) : '' });
+  // One of the teacher's own Classroom lesson plans (the catalog's My library): assigned as the class page assigns it.
+  if (x.planId) {
+    const r = HO.handOutPlan(req.user, c, { lessonId: String(x.planId), to, dueAt: x.dueAt ? String(x.dueAt) : null });
+    if (!r.ok) return hoFail(req, res, r);
+    const also = await alsoPost(req, [r.classLesson]);
+    const toast = r.students ? req.t('homeroom.handout.done', { title: r.title, count: r.students }) : req.t('homeroom.handout.forLater', { title: r.title });
+    return res.json({ ok: true, toast: also ? `${toast} · ${also}` : toast, ...HO.boardView(c, req.locale) });
+  }
+  // (setId: one of the teacher's own activities, the game opening at that set: the catalog's My library)
+  const r = HO.handOut(req.user, c, { gameId: String(x.gameId || ''), setId: x.setId ? String(x.setId) : '', t: req.t, to, instructions: typeof x.instructions === 'string' ? x.instructions : '', order: String(x.order || 'in'), grade: String(x.grade || 'completion'), dueAt: x.dueAt ? String(x.dueAt) : null, dueTime: x.dueTime ? String(x.dueTime) : null, tz: typeof x.tz === 'string' ? x.tz.slice(0, 64) : '' });
   if (!r.ok) return hoFail(req, res, r);
   const also = await alsoPost(req, [r.classLesson]);
-  const title = games.localizeGame(r.game, req.locale).title;
+  const title = r.title || games.localizeGame(r.game, req.locale).title;
   // Whole class with no students yet: it waits for them (whoever joins gets it).
   const toast = r.students ? req.t('homeroom.handout.done', { title, count: r.students }) : req.t('homeroom.handout.forLater', { title });
   res.json({ ok: true, toast: also ? `${toast} · ${also}` : toast, ...HO.boardView(c, req.locale) });

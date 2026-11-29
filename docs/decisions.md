@@ -18527,3 +18527,40 @@ pushed an old one out and counting cards stopped working: J2 waited for a questi
 although Oomba had answered in 2 s; J7 waited the same way for the worksheet's done card. The smoke tests now note the
 ids already on screen and wait for a card with a new id (`helpers.js idsIn/newId/byId`, J5 build, J6/J7
 `make-in-chat.js`), and J2's question carries its own mark for the run. Tests only; the chat is unchanged.
+
+## Hub catalog: My library section (29 Nov)
+
+The owner, on the Hub's catalog sheet: "Activities you've built should show here. Or maybe a My Library section here
+above the Lessons and Lesson plans." The catalog now has a **My library** section directly above "Lessons and lesson
+plans": the teacher's own things that the Hub can hand out, newest change first. It is drawn from the one My library
+(`services/my-library.js libraryOf`, PR #749), not a second list: `services/homeroom-library.js hubLibrary` narrows it to
+what a Hub handout supports, and `routes/homeroom.js catalogHtml` draws it with the same cards, the first four and
+"See all N" as every section.
+
+- **Included:** the teacher's own Builder games that can go on a desk (handed out as any game); their activities of the
+  set games (Arithmetic Lab, Time Master, Algebra Builder, Crossword, Mistake Hunt...), pick `A:<set>`, handed out as
+  that game opening at the activity (`homeroom-handouts.js handOut` with `setId`: the options the game's Assign page
+  sends, `chapter=<set>&lock=1`, the activity's own name on the desks; once per desk, beside the game's free play); their
+  Classroom lesson plans of the class's school, pick `P:<lesson>`, handed out as the class page assigns a lesson plan
+  (`handOutPlan`: `lessons.js assign` to exactly those students, a due day; desks show it as a lesson plan from
+  Classroom, every step in its order, and Classroom changes or removes it).
+- **Left out** (the Hub can't hand them out): Manipulatives boards (the Hub hands out a tool's live room, not a saved
+  board), Figures worksheets and tests (Figures is My desk only in the Hub), books the teacher made (Reading hands out
+  Story Library books), live quiz sets (hosted live, already under Live games), rubrics, and what colleagues share read
+  only (a colleague's lesson plan is copied first, then assigned). Hub lessons (the Hub's own lesson plans) stay where
+  they were, under Lessons and lesson plans.
+- **Tapping** a card does what the same kind does elsewhere in the catalog: the yellow bar asks where (a desk, a group,
+  a team or Whole class), then the hand-out sheet (a lesson plan's has only the due day, since the plan has its own steps
+  and grading). An activity or a lesson plan never goes on My desk (a toast says so). Select picks them like any card.
+- **Filters:** the search reads the title and what it is ("Arithmetic Lab activity · 10 problems"); the grade select
+  reads the game's grades where the shelf has them (none: every grade keeps it, as other cards without grades); the
+  chips: Games (games and activities), Lesson plans (lesson plans), My lessons (all of it), a subject chip (an
+  activity's game's subject). Nothing matching hides the section; a game in My library is not shown again under All my
+  lessons (the catalog shows each card once).
+- **Empty library:** the section is not there at all, like every empty section (no "make something" line: Lessons and
+  lesson plans right under it already has Build a lesson and Build a lesson plan).
+- The teacher's own things only; students never get the catalog; titles are the teacher's own words and nothing here
+  is sent to an AI. Strings: `js.homeroom.lib`, `js.homeroom-multi.kind.activity/plan`, `planNote`,
+  `homeroom.errors.noPlanHere/planInClass`, in all 12 locales; the section's title is `myLibrary.title`.
+- Tests: `tests/unit/hub-library.test.js`, `tests/unit/hub-library-browser.test.js` (iPhone 13 sheet, desktop dark,
+  tablet RTL).

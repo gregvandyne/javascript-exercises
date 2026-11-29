@@ -2479,6 +2479,11 @@
       "k2": {
         "on": "An",
         "off": "Aus"
+      },
+      "lib": {
+        "notMine": "Aktivitäten und Unterrichtspläne aus Meiner Bibliothek kommen auf die Tische der Kinder. Tippe auf einen Tisch, eine Gruppe oder Ganze Klasse.",
+        "planEyebrow": "Unterrichtsplan · aus Classroom",
+        "planLead": "Er kommt so auf ihre Tische, wie er in Classroom ist: jeder Schritt in seiner Reihenfolge, bewertet, wie der Plan es sagt."
       }
     },
     "stories": {
@@ -6464,7 +6469,9 @@
         "task": "Übung",
         "tool": "Anschauungsmaterial",
         "reading": "Lesen",
-        "mine": "Mein Tisch"
+        "mine": "Mein Tisch",
+        "activity": "Aktivität",
+        "plan": "Unterrichtsplan"
       },
       "addNote": "Notiz hinzufügen",
       "noteFor": "Eine Notiz zu {title}",
@@ -6474,7 +6481,8 @@
       "anyOrder": "Beliebige Reihenfolge",
       "orderHint": "Der Reihe nach: eins nach dem anderen, wie oben.",
       "cancel": "Abbrechen",
-      "put": "{count} auf die Tische legen"
+      "put": "{count} auf die Tische legen",
+      "planNote": "Bewertet, wie der Plan es sagt"
     },
     "homeroom-livedesk": {
       "label": "Live-Spiel",
@@ -16994,7 +17002,9 @@
       "watchAway": "Schülerinnen und Schüler mit Abwesend oder Zu Hause werden nie angesehen.",
       "noAsk": "Deine Lehrkraft fragt gerade nicht, ob sie deinen Bildschirm sehen darf.",
       "aideNotYet": "Die Einladung wurde noch nicht angenommen, also gibt es nichts zu verlängern. Sie können die Einladung entfernen oder einen neuen Link erstellen.",
-      "noTools": "Die Arbeitsmittel sind gerade nicht verfügbar."
+      "noTools": "Die Arbeitsmittel sind gerade nicht verfügbar.",
+      "noPlanHere": "Dieser Unterrichtsplan kann in dieser Klasse nicht ausgeteilt werden.",
+      "planInClass": "Dieser Unterrichtsplan ist schon in dieser Klasse. Ändere ihn auf der Klassenseite."
     },
     "live": "Live",
     "desk": {

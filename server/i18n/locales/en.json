@@ -2538,7 +2538,12 @@
         "countHint": "1 to 10 questions for each student.",
         "preview": "Preview it"
       },
-      "endConfirmTools": "End class for everyone? Desks and the teacher’s area stay as they are. Manipulatives on desks ({tools}) come off and their room ends."
+      "endConfirmTools": "End class for everyone? Desks and the teacher’s area stay as they are. Manipulatives on desks ({tools}) come off and their room ends.",
+      "lib": {
+        "notMine": "Activities and lesson plans from My library go on students' desks. Tap a desk, a group or Whole class.",
+        "planEyebrow": "Lesson plan · from Classroom",
+        "planLead": "It goes on their desks as it is in Classroom: every step in its order, graded as the plan says."
+      }
     },
     "stories": {
       "needIdea": "Write your idea first (a few words is enough).",
@@ -7472,7 +7477,9 @@
         "task": "Practice",
         "tool": "Manipulatives",
         "reading": "Reading",
-        "mine": "My desk"
+        "mine": "My desk",
+        "activity": "Activity",
+        "plan": "Lesson plan"
       },
       "addNote": "Add a note",
       "noteFor": "A note for {title}",
@@ -7482,7 +7489,8 @@
       "anyOrder": "Any order",
       "orderHint": "In order: one after another, as listed above.",
       "cancel": "Cancel",
-      "put": "Put {count} on desks"
+      "put": "Put {count} on desks",
+      "planNote": "Graded as the plan says"
     },
     "homeroom-livedesk": {
       "label": "Live game",
@@ -18456,7 +18464,9 @@
       "aideSuspended": "This aide isn't staff of this school, so their access can't be renewed. You can remove them.",
       "watchAway": "Students marked Absent or At home are never watched.",
       "noAsk": "Your teacher isn't asking to see your screen right now.",
-      "aideNotYet": "They haven't accepted the invite yet, so there's nothing to renew. You can remove the invite or make a new link."
+      "aideNotYet": "They haven't accepted the invite yet, so there's nothing to renew. You can remove the invite or make a new link.",
+      "noPlanHere": "That lesson plan can't be handed out in this class.",
+      "planInClass": "This lesson plan is already in this class. Change it on the class page."
     },
     "live": "Live",
     "desk": {

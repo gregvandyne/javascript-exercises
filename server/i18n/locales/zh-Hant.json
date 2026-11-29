@@ -2478,6 +2478,11 @@
       "k2": {
         "on": "開",
         "off": "關"
+      },
+      "lib": {
+        "notMine": "我的圖書館裡的活動和教案會發到學生的桌上。請點一張桌子、一個小組或全班。",
+        "planEyebrow": "教案 · 來自 Classroom",
+        "planLead": "它會照 Classroom 裡的樣子到他們桌上：每個步驟依序進行，按教案的方式評分。"
       }
     },
     "stories": {
@@ -6463,7 +6468,9 @@
         "task": "練習",
         "tool": "操作教具",
         "reading": "閱讀",
-        "mine": "我的桌子"
+        "mine": "我的桌子",
+        "activity": "活動",
+        "plan": "教案"
       },
       "addNote": "加上說明",
       "noteFor": "給 {title} 的說明",
@@ -6473,7 +6480,8 @@
       "anyOrder": "任意順序",
       "orderHint": "依序：照上面的順序一個接一個。",
       "cancel": "取消",
-      "put": "把 {count} 個放到座位"
+      "put": "把 {count} 個放到座位",
+      "planNote": "按教案的方式評分"
     },
     "homeroom-livedesk": {
       "label": "即時遊戲",
@@ -16993,7 +17001,9 @@
       "watchAway": "標記為缺席或在家的學生永遠不會被觀看。",
       "noAsk": "老師現在沒有要求看你的螢幕。",
       "aideNotYet": "對方還沒接受邀請,所以沒有可以續期的。你可以移除邀請,或建立新的連結。",
-      "noTools": "操作教具目前無法使用。"
+      "noTools": "操作教具目前無法使用。",
+      "noPlanHere": "這份教案無法在這個班級發放。",
+      "planInClass": "這份教案已經在這個班級裡。請到班級頁面修改。"
     },
     "live": "直播中",
     "desk": {
