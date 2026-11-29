@@ -3,7 +3,7 @@
 /terms, /refunds and /privacy (server/routes/info.js, text in `info.terms.*`, `info.refunds.*`, `info.privacy.*` and the
 reused `info.parents.*` sections) are on the site for everyone, also before `BILLING_PUBLIC`. They were made from the
 drafts terms.md, refunds.md and privacy-payments.md. The public text has no drafting markers; every marker from the
-drafts is listed here with what the page says today. **Last updated: 2026-11-27** (`LEGAL_UPDATED` in
+drafts is listed here with what the page says today. **Last updated: 2026-11-29** (`LEGAL_UPDATED` in
 server/routes/info.js; change it with every change to the text).
 
 ## Sign-off (2026-11-09)
@@ -760,6 +760,67 @@ Questions for the lawyer:
 2. A teacher can attach a document or a picture of their choosing (a worksheet photo, for example); names on our
    rosters are taken out, but the content is the teacher's choice. Is the in-app guidance enough, or does the item need
    to say that attachments are sent as the teacher chooses them?
+
+### Hub privacy section (29 Nov 2026), published on the owner's word before lawyer review
+
+- **Owner: yes, 2026-11-29 · Lawyer: not yet.** A new /privacy section, `info.privacy.hub` ("The Hub", after "Oomba,
+  the teaching companion", for every reader, always shown), in all 13 languages: what the Hub keeps, live class and
+  students' screens, who sees what, supports, the notebook, Needs a look and follow-ups, what our AI sees, how long we
+  keep it, the parents' view (`paid14` once paid plans are public; before that `p14` says linked grown-ups don't see
+  class work yet) and the choices. `LEGAL_UPDATED` moved to 2026-11-29 (also the notice version for parent-made
+  accounts), `TRUST_UPDATED` to 2026-11-29 (/compliance changed).
+- The owner's decisions written into the text: platform administrators can open any class's Hub for support or safety
+  and cannot read notebooks (services/notebook.js `sharedClass` needs a class_members teacher row); Hub records are kept
+  until the class is deleted, the student leaves or the account is deleted, screen pictures are held in memory for
+  about 30 seconds, Needs a look marks are cleared after 30 days; the action record is described without a deletion
+  promise ("a short internal record of some actions ... never by name ... never records what a notebook says"); subs
+  see first names only, have no account, the link ends with the school day (24 hours at most) or when the teacher
+  closes it, with an optional PIN.
+- Written as the Hub will be after the Hub fixes being built at the same time (re-verify against the merged code before
+  shipping): aide invites accepted only by staff of the class's own school, aide access ending after a year unless the
+  teacher renews it; a teacher or aide reads only their own class's notebook tab; screens are shared without asking only
+  for students who signed in in the classroom (the class code or picture passwords) or were marked present, and anyone
+  else gets an Allow / Not now request first.
+- Other published lines corrected with it: `compliance.glance.li4`, `compliance.ferpa.li2` and `info.parents.stored.p2`
+  (real names are seen by the school's staff, including the class's aides, and our team; a sub with the teacher's
+  one-day link sees first names only), `info.parents.stored.paid3` (the parents' view shows the child's class work and
+  the notebook pages in that class's tab), `info.privacy.companion.p2` (in the Hub the AI may see the teacher's own
+  request with placeholders, such as "extra time for [student 1]").
+- Known gap: Needs a look marks older than 30 days are deleted when a teacher next marks something in that class
+  (services/homeroom-look.js `mark`), not on a timer, so an unused class can keep old marks longer than the text says.
+
+Questions for the lawyer:
+
+1. COPPA, school authorization: the Hub adds the notebook, screen pictures, attendance and supports to what a school
+   account holds. Is the school's education-use authorization enough for each, especially screen viewing of children
+   under 13?
+2. COPPA, own accounts: own (non-school) child accounts can join a Hub class with a class code. Who authorizes these
+   data uses for them?
+3. COPPA, retention: the 2025 amendments require a written retention policy with deletion timeframes. The notebook,
+   attendance and questions from home have none (kept as long as the class or account exists). What should the periods
+   be?
+4. FERPA: are supports (which can reflect an IEP or Section 504 plan), attendance and notebook pages education records
+   we hold as a school official? Do they need special handling or a mention in the DPA?
+5. Needs a look sends pseudonymous, per-student progress signals to Anthropic (minutes stuck, a quiz score, at home).
+   Is "never names" an accurate and enough description, or must /privacy list these signals? (It now names the
+   reason, its numbers and whether the student works from home.)
+6. The action record (audit log) keeps support and attendance changes and notebook openings by student id with no end
+   date, even after account or school deletion. Is that allowed under state laws that require deletion at the end of
+   the contract (for example NY Ed Law 2-d, Illinois SOPPA, California AB 1584)? The text makes no deletion promise.
+7. Screen viewing: is the student notice ("Your teacher can see your screen") enough? Should parents or the school be
+   told directly? (Students outside the classroom now get an Allow / Not now request first.)
+8. Should the policy say that a teacher could screenshot what they see, even though we don't store it? (It says
+   nothing about it today.)
+9. Aides: they are now limited to staff of the class's own school, with access for a year unless renewed. Is that
+   enough for FERPA's "legitimate educational interest"?
+10. Subs: no account, a one-day link, an optional PIN, real first names, questions from home and support labels. Is a
+    PIN-optional link an acceptable control, or should a PIN be required?
+11. Parents' view: the family link checks that the child agrees, not that the grown-up is the parent. Is that enough to
+    show class work and notebook pages? Does the teacher's on/off switch make the school responsible?
+12. Should the school be able to set a retention period for Hub data, as it can for Oomba chats (7 to 365 days)?
+    Should class data be deleted at the end of a school year?
+13. When the Teacher plan ends, the parents' view and desks follow the Hub's access rules, but nothing is deleted. Is
+    that fine to state as is?
 
 ### Comparison page naming Kahoot!, Classroomscreen, Brainingcamp: lawyer review pending (2026-11-22)
 

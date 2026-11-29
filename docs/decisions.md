@@ -17802,3 +17802,18 @@ older version and "As a student", the printed sheet and the live frame; data the
 companion-build-audit6-browser.test.js (the exact sequence: Version 3 of 4, Save, version 5 everywhere, Reload, laptop
 light and phone dark), manip-undo-reload-browser.test.js (the 245 board, reload after and before the autosave; the
 script and module cache headers).
+
+## The Hub on /privacy (29 Nov 2026)
+
+The owner approved putting the Hub's privacy section live before the lawyer's review. /privacy gets `info.privacy.hub`
+("The Hub", after the teaching companion, for every reader, always shown since the Hub is open), in all 13 languages,
+from the draft read against the code. The text has no open questions: each one became an owner decision (platform
+administrators open any Hub for support or safety but never read notebooks; retention stated as it is, with no timer
+promised for Hub records; the action record described without a deletion promise; subs see first names only) or a
+question for the lawyer (docs/legal-review.md "Hub privacy section", 13 questions). It describes the Hub as it is after
+the three Hub fixes built alongside it (aides from the class's own school for a year at a time, a class's notebook tab
+only, no watching without a yes for students outside the classroom), so those three points are re-verified against the
+merged code before shipping. Published lines the Hub had made untrue were corrected in the same change: real names
+(aides and subs), the parents' view (class work and class notebook pages, not only extra messages) and what the AI sees
+in the Hub (the teacher's request with placeholders). `LEGAL_UPDATED` and `TRUST_UPDATED` moved to 2026-11-29. Tests:
+privacy-hub.test.js; legal.test.js and tests/e2e/legal.spec.js for the date.
