@@ -5530,190 +5530,6 @@
         "pick": "哪一個遊戲？"
       }
     },
-    "companion-tools": {
-      "reply": {
-        "ask": "選幾個選項，我就給你看計畫。你說好之前什麼都不會製作。",
-        "plan": "這是計畫。想改字就改，然後按「製作」。在那之前什麼都不會製作。",
-        "which": "要改哪一個？請在下面選。在那之前什麼都不會改。",
-        "change": "這是「{title}」的修改。按「製作」做出新版本。在那之前什麼都不會改。",
-        "making": "正在下方的卡片中製作。同時你可以繼續聊天。",
-        "changing": "正在下方的卡片中製作第 {n} 版。同時你可以繼續聊天。",
-        "undone": "已復原：第 {n} 版回來了。",
-        "undoneNew": "已復原：它已經不在了。",
-        "undoKept": "我沒有動它：那個版本之後有過修改，復原會把那些修改清掉。"
-      },
-      "gradeK": "幼兒園",
-      "grade": "{g} 年級",
-      "kind": {
-        "board": "白板",
-        "sheet": "學習單",
-        "test": "測驗"
-      },
-      "does": {
-        "board": {
-          "tool": "學生使用 {tool}。",
-          "topic": "練習：{topic}。",
-          "tasks": "{count, plural, other {# 題各不相同的練習題，由應用程式排好。}}",
-          "keys": "有答案格的題目，由應用程式算出答案。",
-          "steps": "白板上的簡短步驟說明要做什麼。"
-        },
-        "sheet": {
-          "sheet": "{count, plural, other {一份關於{topic}的學習單，共 # 題。}}",
-          "test": "{count, plural, other {一份關於{topic}的測驗，共 # 題。}}",
-          "figures": "每題都有按比例繪製的圖形。",
-          "keys": "應用程式算出每個答案，畫不出的題目會被替換。",
-          "units": "單位：{units}。",
-          "after": "可連同解答列印，或指派給班級。"
-        },
-        "change": {
-          "what": "Oomba 會照你下面寫的修改「{title}」。",
-          "keep": "你沒要求改的部分保持不變，所有檢查會再跑一次。",
-          "version": "它會變成第 {n} 版。復原可以回到第 {prev} 版。"
-        }
-      },
-      "say": {
-        "refused": "安全檢查擋下了這個要求，所以什麼都沒做。{why}",
-        "refusedOut": "安全檢查擋下了 AI 寫的內容，所以什麼都沒存。請換個說法。",
-        "boardMade": "{count, plural, other {我用 {tool} 做了 # 題練習題（第 {n} 版），應用程式用工具本身的檢查逐題建好。}}",
-        "boardChanged": "{count, plural, other {第 {n} 版有 # 題 {tool} 練習題，用工具的檢查建好。}}",
-        "boardKeys": "{count, plural, =0 {沒有題目有答案格。} other {{total} 題中有 # 題有應用程式算出的答案。}}",
-        "boardDropped": "{count, plural, other {有 # 題工具無法顯示，已省略。}}",
-        "sheetMade": "{count, plural, other {學習單有 # 題（第 {n} 版），每個圖形都按比例繪製。}}",
-        "testMade": "{count, plural, other {測驗有 # 題（第 {n} 版），每個圖形都按比例繪製。}}",
-        "sheetChanged": "{count, plural, other {第 {n} 版有 # 題，每個圖形都按比例繪製。}}",
-        "sheetKeys": "{count, plural, =0 {沒有算出任何答案。} other {{total} 題中有 # 題有應用程式算出的答案。}}",
-        "sheetReplaced": "{count, plural, other {第 {list} 題照原樣畫不出來，所以應用程式換成了同類的題目。}}",
-        "sheetUnits": "單位是 {units}。",
-        "safe": "你的要求和其中的文字都通過了安全檢查。",
-        "students": "只有你指派後學生才看得到。"
-      },
-      "asg": {
-        "noTasks": "{tool} 還沒有可以指派的練習題。你仍然可以在直播教室裡打開這個白板。",
-        "noClass": "你還沒有可以指派的班級。",
-        "which": "哪個班級？",
-        "pick": "要把「{title}」指派給哪個班級？",
-        "cannot": "現在無法指派：{why}",
-        "confirm": "確認後按「執行」。在那之前不會指派任何東西。"
-      },
-      "start": {
-        "board": "用 AI 做一個白板",
-        "boardTool": "用 AI 做一個 {tool} 白板",
-        "sheet": "用 AI 做一份學習單",
-        "test": "用 AI 做一份測驗"
-      },
-      "err": {
-        "chatBusy": "Oomba 還在回答。請稍後再試。",
-        "cap": "已經有很多東西在製作中。等幾張卡片完成後再試。",
-        "needPick": "請先回答卡片上的每個問題。",
-        "off": "AI 草稿包含在教師方案中。",
-        "gone": "它已經不在了。",
-        "changedSince": "那個版本之後有過修改，所以保持原樣。",
-        "notFound": "那張卡片已經關閉了。",
-        "words": "其中有些字不允許使用。請修改後再試。",
-        "other": "沒有成功。請再試一次。"
-      },
-      "opt": {
-        "purpose": {
-          "worksheet": "學習單",
-          "test": "測驗"
-        },
-        "units": {
-          "none": "不用單位",
-          "cm": "公分",
-          "m": "公尺",
-          "in": "英寸",
-          "ft": "英尺"
-        }
-      },
-      "answered": "已選：{list}",
-      "q": {
-        "tool": "哪個工具？",
-        "grade": "哪個年級？",
-        "topic": "學生要練習什麼？",
-        "count": {
-          "board": "幾題練習題？",
-          "sheet": "幾道題目？"
-        },
-        "purpose": "學習單還是測驗？",
-        "units": "哪種單位？"
-      },
-      "hint": {
-        "board": "例如：100 以內的位值",
-        "sheet": "例如：長方形的面積"
-      },
-      "choose": "選擇",
-      "askTitle": {
-        "board": "新白板",
-        "sheet": "新的學習單或測驗"
-      },
-      "showPlan": "給我看計畫",
-      "pick": {
-        "board": "哪個白板？",
-        "sheet": "哪份學習單或測驗？"
-      },
-      "tell": "我會告訴 AI 的話",
-      "tellChange": "修改內容（用你的話）",
-      "sent": "已送給 AI。",
-      "redone": "已在下方修改。",
-      "make": "製作",
-      "change": "修改",
-      "privacy": "只有這些文字會送給 AI，學生的名字絕不會。",
-      "steps": {
-        "safe": "安全檢查",
-        "draft": "撰寫草稿",
-        "check": "逐項檢查",
-        "save": "儲存"
-      },
-      "making": {
-        "board": "正在製作白板",
-        "sheet": "正在製作"
-      },
-      "changingV": "正在製作第 {n} 版",
-      "eta": {
-        "waiting": "等待開始",
-        "longer": "比平常久一點",
-        "secs": "通常約 {n} 秒",
-        "secsGuess": "約 {n} 秒",
-        "mins": "{n, plural, other {通常約 # 分鐘}}",
-        "minsGuess": "{n, plural, other {約 # 分鐘}}",
-        "soFar": "已過 {time}"
-      },
-      "leave": "你可以離開這個頁面：它會繼續做，完成時卡片會填好。",
-      "retry": "再試一次",
-      "fail": {
-        "budgetDay": "Oomba 的 AI 已用完今天的額度。明天再試。",
-        "budgetMonth": "Oomba 的 AI 已用完本月的額度。",
-        "ai": "AI 現在無法撰寫。請稍後再試。",
-        "empty": "AI 送來的內容都無法建立，所以什麼都沒做。",
-        "names": "請不要寫學生的名字：名字絕不會送給 AI。",
-        "words": "其中有些字不允許使用，所以什麼都沒做。",
-        "brief": "請多寫幾個字說明你需要什麼。",
-        "gone": "它已經不在了，所以什麼都沒改。",
-        "notAllowed": "AI 草稿包含在教師方案中。",
-        "restart": "製作途中 Oomba 重新啟動了。",
-        "tooMany": "你的學習單已達 Figures 可保存的數量。請先刪除一些。",
-        "error": "出了點問題，所以什麼都沒做。"
-      },
-      "pv": {
-        "key": "答案：{key}",
-        "box": "答案格",
-        "build": "學生自己建立",
-        "keyed": "有解答",
-        "more": "{count, plural, other {還有 # 題}}"
-      },
-      "btn": {
-        "change": "修改",
-        "open": {
-          "board": "打開白板",
-          "sheet": "打開"
-        },
-        "assign": "指派",
-        "undo": "復原"
-      },
-      "undoneLine": "第 {n} 版已復原。",
-      "line": "{count, plural, other {第 {n} 版 · # 項 · {keyed} 項有解答}}",
-      "changeText": "在「{title}」中，"
-    },
     "storybook-setup": {
       "words": "{count} 個字",
       "remove": "移除",
@@ -6673,6 +6489,190 @@
     },
     "notebook": {
       "teacherReads": "每個班級的老師可以讀那個班級分頁裡的筆記。你自己的分頁維持私人。"
+    },
+    "companion-tools": {
+      "reply": {
+        "ask": "選幾個選項，我就給你看計畫。你說好之前什麼都不會製作。",
+        "plan": "這是計畫。想改字就改，然後按「製作」。在那之前什麼都不會製作。",
+        "which": "要改哪一個？請在下面選。在那之前什麼都不會改。",
+        "change": "這是「{title}」的修改。按「製作」做出新版本。在那之前什麼都不會改。",
+        "making": "正在下方的卡片中製作。同時你可以繼續聊天。",
+        "changing": "正在下方的卡片中製作第 {n} 版。同時你可以繼續聊天。",
+        "undone": "已復原：第 {n} 版回來了。",
+        "undoneNew": "已復原：它已經不在了。",
+        "undoKept": "我沒有動它：那個版本之後有過修改，復原會把那些修改清掉。"
+      },
+      "gradeK": "幼兒園",
+      "grade": "{g} 年級",
+      "kind": {
+        "board": "白板",
+        "sheet": "學習單",
+        "test": "測驗"
+      },
+      "does": {
+        "board": {
+          "tool": "學生使用 {tool}。",
+          "topic": "練習：{topic}。",
+          "tasks": "{count, plural, other {# 題各不相同的練習題，由應用程式排好。}}",
+          "keys": "有答案格的題目，由應用程式算出答案。",
+          "steps": "白板上的簡短步驟說明要做什麼。"
+        },
+        "sheet": {
+          "sheet": "{count, plural, other {一份關於{topic}的學習單，共 # 題。}}",
+          "test": "{count, plural, other {一份關於{topic}的測驗，共 # 題。}}",
+          "figures": "每題都有按比例繪製的圖形。",
+          "keys": "應用程式算出每個答案，畫不出的題目會被替換。",
+          "units": "單位：{units}。",
+          "after": "可連同解答列印，或指派給班級。"
+        },
+        "change": {
+          "what": "Oomba 會照你下面寫的修改「{title}」。",
+          "keep": "你沒要求改的部分保持不變，所有檢查會再跑一次。",
+          "version": "它會變成第 {n} 版。復原可以回到第 {prev} 版。"
+        }
+      },
+      "say": {
+        "refused": "安全檢查擋下了這個要求，所以什麼都沒做。{why}",
+        "refusedOut": "安全檢查擋下了 AI 寫的內容，所以什麼都沒存。請換個說法。",
+        "boardMade": "{count, plural, other {我用 {tool} 做了 # 題練習題（第 {n} 版），應用程式用工具本身的檢查逐題建好。}}",
+        "boardChanged": "{count, plural, other {第 {n} 版有 # 題 {tool} 練習題，用工具的檢查建好。}}",
+        "boardKeys": "{count, plural, =0 {沒有題目有答案格。} other {{total} 題中有 # 題有應用程式算出的答案。}}",
+        "boardDropped": "{count, plural, other {有 # 題工具無法顯示，已省略。}}",
+        "sheetMade": "{count, plural, other {學習單有 # 題（第 {n} 版），每個圖形都按比例繪製。}}",
+        "testMade": "{count, plural, other {測驗有 # 題（第 {n} 版），每個圖形都按比例繪製。}}",
+        "sheetChanged": "{count, plural, other {第 {n} 版有 # 題，每個圖形都按比例繪製。}}",
+        "sheetKeys": "{count, plural, =0 {沒有算出任何答案。} other {{total} 題中有 # 題有應用程式算出的答案。}}",
+        "sheetReplaced": "{count, plural, other {第 {list} 題照原樣畫不出來，所以應用程式換成了同類的題目。}}",
+        "sheetUnits": "單位是 {units}。",
+        "safe": "你的要求和其中的文字都通過了安全檢查。",
+        "students": "只有你指派後學生才看得到。"
+      },
+      "asg": {
+        "noTasks": "{tool} 還沒有可以指派的練習題。你仍然可以在直播教室裡打開這個白板。",
+        "noClass": "你還沒有可以指派的班級。",
+        "which": "哪個班級？",
+        "pick": "要把「{title}」指派給哪個班級？",
+        "cannot": "現在無法指派：{why}",
+        "confirm": "確認後按「執行」。在那之前不會指派任何東西。"
+      },
+      "start": {
+        "board": "用 AI 做一個白板",
+        "boardTool": "用 AI 做一個 {tool} 白板",
+        "sheet": "用 AI 做一份學習單",
+        "test": "用 AI 做一份測驗"
+      },
+      "err": {
+        "chatBusy": "Oomba 還在回答。請稍後再試。",
+        "cap": "已經有很多東西在製作中。等幾張卡片完成後再試。",
+        "needPick": "請先回答卡片上的每個問題。",
+        "off": "AI 草稿包含在教師方案中。",
+        "gone": "它已經不在了。",
+        "changedSince": "那個版本之後有過修改，所以保持原樣。",
+        "notFound": "那張卡片已經關閉了。",
+        "words": "其中有些字不允許使用。請修改後再試。",
+        "other": "沒有成功。請再試一次。"
+      },
+      "opt": {
+        "purpose": {
+          "worksheet": "學習單",
+          "test": "測驗"
+        },
+        "units": {
+          "none": "不用單位",
+          "cm": "公分",
+          "m": "公尺",
+          "in": "英寸",
+          "ft": "英尺"
+        }
+      },
+      "answered": "已選：{list}",
+      "q": {
+        "tool": "哪個工具？",
+        "grade": "哪個年級？",
+        "topic": "學生要練習什麼？",
+        "count": {
+          "board": "幾題練習題？",
+          "sheet": "幾道題目？"
+        },
+        "purpose": "學習單還是測驗？",
+        "units": "哪種單位？"
+      },
+      "hint": {
+        "board": "例如：100 以內的位值",
+        "sheet": "例如：長方形的面積"
+      },
+      "choose": "選擇",
+      "askTitle": {
+        "board": "新白板",
+        "sheet": "新的學習單或測驗"
+      },
+      "showPlan": "給我看計畫",
+      "pick": {
+        "board": "哪個白板？",
+        "sheet": "哪份學習單或測驗？"
+      },
+      "tell": "我會告訴 AI 的話",
+      "tellChange": "修改內容（用你的話）",
+      "sent": "已送給 AI。",
+      "redone": "已在下方修改。",
+      "make": "製作",
+      "change": "修改",
+      "privacy": "只有這些文字會送給 AI，學生的名字絕不會。",
+      "steps": {
+        "safe": "安全檢查",
+        "draft": "撰寫草稿",
+        "check": "逐項檢查",
+        "save": "儲存"
+      },
+      "making": {
+        "board": "正在製作白板",
+        "sheet": "正在製作"
+      },
+      "changingV": "正在製作第 {n} 版",
+      "eta": {
+        "waiting": "等待開始",
+        "longer": "比平常久一點",
+        "secs": "通常約 {n} 秒",
+        "secsGuess": "約 {n} 秒",
+        "mins": "{n, plural, other {通常約 # 分鐘}}",
+        "minsGuess": "{n, plural, other {約 # 分鐘}}",
+        "soFar": "已過 {time}"
+      },
+      "leave": "你可以離開這個頁面：它會繼續做，完成時卡片會填好。",
+      "retry": "再試一次",
+      "fail": {
+        "budgetDay": "Oomba 的 AI 已用完今天的額度。明天再試。",
+        "budgetMonth": "Oomba 的 AI 已用完本月的額度。",
+        "ai": "AI 現在無法撰寫。請稍後再試。",
+        "empty": "AI 送來的內容都無法建立，所以什麼都沒做。",
+        "names": "請不要寫學生的名字：名字絕不會送給 AI。",
+        "words": "其中有些字不允許使用，所以什麼都沒做。",
+        "brief": "請多寫幾個字說明你需要什麼。",
+        "gone": "它已經不在了，所以什麼都沒改。",
+        "notAllowed": "AI 草稿包含在教師方案中。",
+        "restart": "製作途中 Oomba 重新啟動了。",
+        "tooMany": "你的學習單已達 Figures 可保存的數量。請先刪除一些。",
+        "error": "出了點問題，所以什麼都沒做。"
+      },
+      "pv": {
+        "key": "答案：{key}",
+        "box": "答案格",
+        "build": "學生自己建立",
+        "keyed": "有解答",
+        "more": "{count, plural, other {還有 # 題}}"
+      },
+      "btn": {
+        "change": "修改",
+        "open": {
+          "board": "打開白板",
+          "sheet": "打開"
+        },
+        "assign": "指派",
+        "undo": "復原"
+      },
+      "undoneLine": "第 {n} 版已復原。",
+      "line": "{count, plural, other {第 {n} 版 · # 項 · {keyed} 項有解答}}",
+      "changeText": "在「{title}」中，"
     }
   },
   "favorites": {
@@ -17418,6 +17418,105 @@
   "notebook": {
     "errors": {
       "forbidden": "只有這位學生在這個班級的老師可以讀班級的筆記。"
+    }
+  },
+  "myLibrary": {
+    "title": "我的資料庫",
+    "lead": "你做過的一切，最新的在前面。可以從這裡指派，或分類到合集裡。",
+    "search": "搜尋我的資料庫",
+    "searchGo": "搜尋",
+    "filters": "顯示",
+    "types": {
+      "all": "全部",
+      "games": "遊戲",
+      "activities": "活動",
+      "boards": "白板",
+      "worksheets": "學習單和測驗",
+      "plans": "教案",
+      "books": "書",
+      "quizzes": "題組",
+      "rubrics": "評分規準"
+    },
+    "changed": "{when}修改",
+    "more": "顯示更多",
+    "collections": "合集",
+    "untitledBook": "未命名的書",
+    "seeAll": "在我的資料庫查看全部",
+    "sub": {
+      "game": "遊戲",
+      "gameDraft": "遊戲 · 草稿",
+      "oomba": "Oomba 遊戲",
+      "activity": "{game} 活動 · {size}",
+      "board": "白板 · {tool}",
+      "boardRecent": "最近的白板 · {tool}",
+      "worksheet": "學習單 · {count, plural, other {# 題}}",
+      "test": "測驗 · {count, plural, other {# 題}}",
+      "plan": "教案 · {count, plural, other {# 個步驟}}",
+      "book": "書",
+      "bookCyoa": "書 · 選擇你的路",
+      "quiz": "題組 · {count, plural, other {# 題}}",
+      "rubric": "評分規準 · {count, plural, other {# 項準則}}"
+    },
+    "size": {
+      "problems": "{count, plural, other {# 題}}",
+      "questions": "{count, plural, other {# 題}}",
+      "words": "{count, plural, other {# 個詞}}",
+      "cards": "{count, plural, other {# 張卡片}}",
+      "characters": "{count, plural, other {# 個字元}}",
+      "mistakes": "{count, plural, other {# 個錯誤}}"
+    },
+    "act": {
+      "open": "開啟",
+      "edit": "編輯",
+      "print": "列印",
+      "duplicate": "複製",
+      "copyMine": "複製到我的資料庫",
+      "delete": "刪除",
+      "archive": "封存",
+      "startLive": "開始即時",
+      "saveTo": "存到合集",
+      "saveGo": "儲存",
+      "removeFrom": "從合集移除"
+    },
+    "confirm": {
+      "deleteActivity": "要刪除「{title}」嗎？它的連結和班級代碼會失效。這無法復原。",
+      "unshareBook": "要把「{title}」從 {class} 移除嗎？學生在自己的資料庫裡就看不到它了。"
+    },
+    "saved": "已存到合集",
+    "duplicated": "已複製「{title}」",
+    "deleted": "已刪除「{title}」",
+    "archived": "已封存「{title}」",
+    "empty": {
+      "all": "這裡還沒有東西",
+      "allText": "你做的東西會出現在這裡：遊戲、活動、白板、學習單、教案和書。",
+      "allGo": "做一個遊戲",
+      "allGoForTeachers": "做一堂課",
+      "games": "還沒有遊戲",
+      "gamesText": "你用 Builder 做的遊戲會出現在這裡。",
+      "gamesGo": "做一個遊戲",
+      "activities": "還沒有活動",
+      "activitiesText": "你在 Oomba 遊戲（Arithmetic Lab、Algebra Builder、Time Master、字卡……）裡做的活動會出現在這裡。",
+      "activitiesGo": "做一個 Arithmetic Lab 活動",
+      "boards": "還沒有白板",
+      "boardsText": "你儲存的操作教具白板會出現在這裡。",
+      "boardsGo": "開啟操作教具",
+      "worksheets": "還沒有學習單或測驗",
+      "worksheetsText": "你在 Figures 做的學習單和測驗會出現在這裡。",
+      "worksheetsGo": "開啟 Figures",
+      "plans": "還沒有教案",
+      "plansText": "教案裡有步驟：閱讀、問題、遊戲。取個名字就能開始。",
+      "plansLabel": "新教案",
+      "books": "還沒有書",
+      "booksText": "你為 Story Library 做的繪本會出現在這裡。",
+      "booksGo": "做一本書",
+      "quizzes": "還沒有題組",
+      "quizzesText": "你即時主持的題組會出現在這裡。",
+      "quizzesGo": "做一個題組",
+      "rubrics": "還沒有評分規準",
+      "rubricsText": "你用來評量作品的評分規準會出現在這裡。",
+      "rubricsGo": "做一個評分規準",
+      "search": "沒有符合「{q}」的東西",
+      "searchText": "試試其他字詞，或顯示全部。"
     }
   }
 }

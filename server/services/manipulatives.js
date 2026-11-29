@@ -276,7 +276,9 @@ export function openBoard(u, id) {
 export function deleteBoard(u, id) {
   const b = ownBoard(u, id); if (!b) return fail('notFound');
   q.run('DELETE FROM manip_boards WHERE id=? AND owner_id=?', b.id, u.id);
+  q.run("DELETE FROM game_folder_items WHERE kind='board' AND game_id=?", b.id);   // out of every collection (game-folders.js)
   q.run('DELETE FROM manip_chats WHERE owner_id=? AND board_key=?', u.id, b.id);   // its Oomba chat (services/manip-chat.js)
+  q.run("DELETE FROM chat_item_versions WHERE kind='board' AND item_id=?", b.id);   // its versions from the Oomba chat (companion-tools.js)
   return ok();
 }
 /** Only the owner renames a board (the same word rules as any title). */

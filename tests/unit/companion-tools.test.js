@@ -328,3 +328,36 @@ test('no board or worksheet row exists until Make it: a free question, an old-st
   } finally { board = was; }
   assert.equal(rows().boards, 1); assert.equal(rows().sheets, 0);
 });
+
+test('My library (#749) lists what the chat makes; its Duplicate and Delete work with the chat\'s versions', async () => {
+  const ML = await import('../../server/services/my-library.js');
+  const x = world(); drafts = [];
+  standIn((p, i) => (i === 0 ? uses('makeBoard', { tool: 'base-ten-blocks', grade: '2', topic: 'place value', count: 4 }) : 'ok'));
+  await say(x, 'Make a base ten board for grade 2 about place value with 4 practice tasks');
+  let bot = await lastBot(x.tc);
+  await tap(x, bot.id, 'mkGo', bot.note.make.words);
+  const b = (await doneJob(x)).item;
+  standIn((p, i) => (i === 0 ? uses('makeWorksheet', { purpose: 'worksheet', grade: '4', topic: 'area of rectangles', count: 3, units: 'none' }) : 'ok'));
+  await say(x, 'a worksheet on area of rectangles, grade 4, 3 questions');
+  bot = await lastBot(x.tc);
+  if (bot.note.make.state === 'ask') { await tap(x, bot.id, 'mkPlan', JSON.stringify({ units: 'none' })); bot = await lastBot(x.tc); }
+  await tap(x, bot.id, 'mkGo', bot.note.make.words);
+  const w = (await doneJob(x)).item;
+  assert.ok(w.ok, JSON.stringify(w));
+  const lib = ML.libraryOf(x.teacher, { type: 'all' });
+  const keys = (lib.items || lib).map(it => `${it.kind}:${it.id}`);
+  assert.ok(keys.includes(`board:${b.id}`), 'the chat\'s board is in My library');
+  assert.ok(keys.includes(`worksheet:${w.id}`), 'the chat\'s worksheet is in My library');
+  const bItem = ML.itemOf(x.teacher, 'board', b.id);
+  assert.equal(bItem.assignable, 'live', 'a board goes live from the library');
+  assert.equal(ML.itemOf(x.teacher, 'worksheet', w.id).assignable, 'toggle', 'a worksheet assigns from the library');
+  // Duplicate (the library's own action): a new board, with no versions of its own; the original keeps its version.
+  const dup = await post(bItem.actions.duplicate.api, {}, x.tc);
+  assert.equal(dup.status, 200, await dup.clone().text());
+  assert.equal(CT.versionOf('board', b.id), 1);
+  // Delete (the library's own actions): the board and the worksheet go, and their versions with them.
+  assert.equal((await post(bItem.actions.delete.api, {}, x.tc)).status, 200);
+  assert.equal((await post(`/api/figures/worksheets/${w.id}/delete`, {}, x.tc)).status, 200);
+  assert.equal(CT.versionOf('board', b.id), 0); assert.equal(CT.versionOf('sheet', w.id), 0);
+  assert.equal(q.get('SELECT COUNT(*) n FROM chat_item_versions WHERE item_id IN (?, ?)', b.id, w.id).n, 0);
+});

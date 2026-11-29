@@ -18137,6 +18137,49 @@ own AI drafting (the owner's follow-up the same day: "the tools' own AI drafts s
   manipulatives and manip-tasks (every teacher hosts; a student of any teacher practises, a student in no class does
   not).
 
+## One My library (29 Nov)
+
+The owner, on a phone: a class's Lessons tab showed "Assigned 1: Smoke test addition" (an Arithmetic Lab activity),
+but "My library" was empty. Each kind of thing a teacher makes lived in its own place: Builder games on Build, an
+activity only on its game's Assign page, boards in Manipulatives, worksheets in Figures, lesson plans nowhere since
+/teach/lessons became Build, books in the Story Library. Approved: one My library holding everything the teacher made.
+
+- **services/my-library.js** `libraryOf(user, { type, q, classId, limit, cursor, shared, t, locale })`: the teacher's own
+  things of every kind in one shape (kind, id, title, icon, cover, subtitle, updatedAt, openHref, editHref, readOnly,
+  owner, assignable, assigned, assignment, actions), newest change first, with a cursor. Kinds: Builder games,
+  activities (game_sets of the set games, without the sets Homeroom lessons keep for themselves), Manipulatives
+  boards, Figures worksheets and tests, lesson plans (lessons of kind 'lesson'), books, live quiz sets, rubrics.
+  What the school already shares (lesson plans, quiz sets, rubrics) comes too, read only, with whose it is. One query
+  per kind on an owner index, one per class for "assigned here" (assignedIn); never one per row. Titles are the
+  teacher's words; nothing here goes to an AI. Students, kids and guests have none (hasLibrary). Also collectionOf,
+  itemsByRef, itemOf, for Oomba's chat to adopt later.
+- **The UI** (routes/game-shelf.js): on the class page's phone segment the library list comes first (search, type
+  chips, one row per thing), then Collections (All my lessons, collections, New collection) and From others as
+  before. Wider screens and Build get a "My library" item in the sidebar with the same pane. Each row: cover or icon,
+  title, what it is, when it changed; on a class page + Assign / ✓ Assigned with each kind's own flow (a game as
+  before; an activity on its Assign page with the activity picked; a worksheet, lesson plan and, with LIVE_HOMEWORK, a
+  quiz set assigned in place; a book shared with the class; a board's Start live opens a room as the Manipulatives page
+  does; ✓ Assigned unassigns with the Assigned list's own question). ⋯ has Open, Edit, Print, Duplicate, Delete or
+  Archive only where that kind has them, on its own endpoints, asking its own question. Build keeps All my games as
+  its first view (kids and students only have that).
+- **Collections hold any kind.** Migration 0153 rebuilds game_folder_items with a `kind` column and the key (folder,
+  kind, id), every existing row kept as a game at its position. Reordering sends "kind:id" (a game's bare id as
+  before). Deleting a thing takes it out of every collection; shared collections show colleagues only what they can
+  open, read only. 0153 also adds owner/updated indexes (games, game_sets, lessons, rubrics, live_sets) and
+  class_lessons(lesson_id), which several existing queries scanned for.
+- **No dead ends.** /teach/lessons opens My library's Lesson plans. Manipulatives, Figures (and the Teaching tools
+  strip) and the Story Library's book list link to My library filtered to their kind; none of them was removed.
+- Access is unchanged: boards and worksheets follow M.canHost and Figures canMake (and so PR #743's free tools once it
+  lands); lesson plans and rubrics need school staff; quiz sets the live host rule.
+
+Left out: Homeroom lessons (they live on Homeroom's board, per class), class dashboard layouts (per class, not
+portable), Story Builder videos (a kids' tool) and Grammar Lab (Oomba's own content). Boards have no "assigned" state:
+a live room does not record which board it started from.
+
+Tests: tests/unit/my-library.test.js (every kind, filters and search, assigned per kind, other teachers, shared read
+only, mixed collections, the migration on an old database, EXPLAIN QUERY PLAN), tests/unit/my-library-browser.test.js
+(the owner's case on the real page, boards and worksheets, Assign a worksheet, desktop dark, Hebrew).
+
 ## Manipulatives and Figures AI in the chat (29 Nov)
 
 The owner: "We need the manipulatives and figures AI tooling to be connected to the chat just like the builder is now.
@@ -18182,7 +18225,7 @@ stays the Teacher plan's (`companionFor` and the tools' `canDraft`, #743). Built
   students see it only when it is assigned. The card shows the board read back (its steps and tasks, each with its key)
   or the sheet's first questions with their figures (`GET /api/companion/tools/item/:kind/:id`), the version, and Open,
   Assign, Change and Undo.
-- **One item per request; Change is a new version.** A version table (migration `0156_chat_item_versions`) numbers
+- **One item per request; Change is a new version.** A version table (migration `0154_chat_item_versions`) numbers
   each item's versions; a change to an item with none keeps it as it was as version 1 first. Change on a done card puts
   "In “title”, " in the box; the AI's `changeItem` (any page, below) makes a change card, and its job changes the same
   board (its state) or the same worksheet (all its questions replaced through `applyPlan`, so `undoPlan` can put them
@@ -18222,6 +18265,10 @@ stays the Teacher plan's (`companionFor` and the tools' `canDraft`, #743). Built
 - **Who.** Plan holders, testers and the platform admin get the flow; teachers without the plan keep making boards,
   worksheets and tests by hand, and their AI buttons stay the "Teacher plan" link (a plain tag while plans are off);
   students and kids never see any of it (the routes are 404).
+- **My library (#749).** It reads `manip_boards` and `question_sets` directly, so what the chat makes is listed there
+  with its Open, Start live (boards) and Assign (worksheets). Deleting a board or a worksheet (`deleteBoard`,
+  `deleteWorksheet`, which the library's Delete calls) takes its chat versions with it; a library Duplicate starts with
+  none. The migration is `0154_chat_item_versions`, after main's `0153_one_library`.
 - Shared code touched: companion.js (`toolsFor`, the `makeBoard` / `makeWorksheet` cases, the `changeItem` case, the
   note's `make` card, the system prompt and the history note), oomba-jobs.test.js's list of job kinds. Nothing in
   companion-actions changed.

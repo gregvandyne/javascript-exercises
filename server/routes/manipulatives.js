@@ -86,6 +86,9 @@ router.use(['/manipulatives', '/api/manipulatives'], (req, res, next) => {
 const hostOnly = (req, res, next) => (req.manipRole === 'host' ? next() : fail(req, res, 'notFound'));
 
 const CSS = raw(`<link rel="stylesheet" href="/css/manipulatives.css?v=${VERSION}">`);
+/** A host's boards are also in My library (docs/decisions.md "One My library (29 Nov)"), filtered to boards. A host who
+ *  also has Figures gets the link in the Teaching tools strip (routes/figures.js teachingTools) instead. */
+const libLink = req => (req.manipRole === 'host' ? html`<p class="small mp-mylib"><a href="/build?view=library&amp;type=boards">${req.t('myLibrary.seeAll')}</a></p>` : '');
 router.get('/manipulatives', (req, res) => {
   const t = req.t;
   // Opened inside Homeroom (?in=hr in a frame of this site: a student's tool handout on their desk, a teacher's tool on
@@ -97,7 +100,7 @@ router.get('/manipulatives', (req, res) => {
   const tools = embed ? '' : teachingTools(req, 'manip');
   page(req, res, {
     title: t('manip.title'), active: null, head: tools ? raw(`${CSS}<link rel="stylesheet" href="/css/figures.css?v=${VERSION}">`) : CSS, scripts: ['/js/manip.js'], i18n: ['js.manip-room', 'js.manip-chat', 'js.board-ann', 'js.manip-task-play', 'js.manip-task-list'], bodyClass: embed ? 'manip-page mp-inhr' : 'manip-page', ...(embed ? { bare: true } : {}),
-    body: html`${tools}${jsonData('page-data', { role: req.manipRole, uid: req.user.id, ...(embed ? { embed: 'hr' } : {}), ...(req.manipRole === 'host' && !M.canDraft(req.user) ? { draftPlan: { href: planLink(req.user, M.on()) || '' } } : {}) })}
+    body: html`${tools || (embed ? '' : libLink(req))}${jsonData('page-data', { role: req.manipRole, uid: req.user.id, ...(embed ? { embed: 'hr' } : {}), ...(req.manipRole === 'host' && !M.canDraft(req.user) ? { draftPlan: { href: planLink(req.user, M.on()) || '' } } : {}) })}
       <div id="manip" class="manip" data-role="${req.manipRole}"><p class="muted">${t('manip.loading')}</p></div>`,
   });
 });
@@ -109,7 +112,7 @@ router.get('/manipulatives/boards', (req, res, next) => {
   const t = req.t, tools = teachingTools(req, 'manip');
   page(req, res, {
     title: t('manip.boardsTitle'), active: null, head: tools ? raw(`${CSS}<link rel="stylesheet" href="/css/figures.css?v=${VERSION}">`) : CSS, scripts: ['/js/manip.js'], i18n: ['js.manip-room', 'js.manip-chat', 'js.board-ann', 'js.manip-task-play', 'js.manip-task-list'], bodyClass: 'manip-page',
-    body: html`${tools}${jsonData('page-data', { role: req.manipRole, view: 'boards' })}
+    body: html`${tools || libLink(req)}${jsonData('page-data', { role: req.manipRole, view: 'boards' })}
       <div id="manip" class="manip" data-role="${req.manipRole}"><p class="muted">${t('manip.loading')}</p></div>`,
   });
 });

@@ -24,6 +24,10 @@ import { SUBJECTS, SHELF_INFO, shelfGrades } from '../learn.js';
 import { liveOn } from '../services/classlive-sessions.js';
 import { slugHidden, openSubjects } from '../services/game-focus.js';
 import * as GLL from '../services/grammar-lab-listing.js';
+import * as ML from '../services/my-library.js';
+import * as M from '../services/manipulatives.js';
+import * as SB from '../services/storybook.js';
+import { toolIco } from '../views/icon.js';
 
 /** A grown-up's or teacher's account (school staff, or signed up as a teacher): "All my games" offers Find Oomba games.
  *  Kids and students keep their own folders on Build as before, without it. */
@@ -37,6 +41,7 @@ const ICON = {
   book: '<path d="M4 5a2 2 0 0 1 2-2h5v17H6a2 2 0 0 0-2 2z"/><path d="M20 5a2 2 0 0 0-2-2h-5v17h5a2 2 0 0 1 2 2z"/>',
   students: '<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M14 20c0-2.5 1.5-4.5 3.5-5"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
+  library: '<path d="M4 4h4v16H4zM10 4h4v16h-4z"/><path d="M16.5 5.5l3.8-1 3 15.5-3.8 1z"/>',
 };
 const icon = (k, size = 20) => raw(`<svg class="shelf-ico" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${k === 'plus' ? 2.5 : 2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${ICON[k]}</svg>`);
 const DOTS = raw('<svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" focusable="false"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg>');
@@ -63,15 +68,178 @@ function picked(req, ctx, mine, shared) {
     const f = mine.find(x => x.id === fid) || shared.find(x => x.id === fid);
     if (f) return { key: `f-${f.id}`, folder: f, own: f.owner_id === req.user.id };
   }
-  const views = [...(ctx.kind === 'build' ? ['all'] : ['assigned', 'students']), ...(oombaOn(ctx) ? ['oomba'] : [])];
-  if (views.includes(view)) return { key: view, view };
+  const views = [...(ctx.kind === 'build' ? ['all'] : ['assigned', 'students']), ...(libOn(ctx) ? ['library'] : []), ...(oombaOn(ctx) ? ['oomba'] : [])];
+  // My library's key is mylib: 'library' is the Story Library's item on the class page.
+  if (views.includes(view)) return { key: view === 'library' ? 'mylib' : view, view };
   if (ctx.kind === 'build') return { key: 'all', view: 'all' };
   // The class page: its assigned games when it has some, else the first folder, else the (empty) assigned games.
   if (!ctx.assigned.count && ctx.folders && mine.length) return { key: `f-${mine[0].id}`, folder: mine[0], own: true };
   return { key: 'assigned', view: 'assigned' };
 }
 const hrefOf = (ctx, sel, req = null) => (sel.folder ? `${ctx.base}?folder=${encodeURIComponent(sel.folder.id)}` : ctx.kind === 'build' && sel.view === 'all' ? ctx.base
-  : sel.view === 'oomba' && req ? oombaHref(ctx, oombaFilters(req)) : `${ctx.base}?view=${sel.view}`);
+  : sel.view === 'oomba' && req ? oombaHref(ctx, oombaFilters(req)) : sel.view === 'library' && req ? libHref(ctx, libFilters(req)) : `${ctx.base}?view=${sel.view}`);
+
+// ---------------------------------------------------------------- My library (services/my-library.js)
+// docs/decisions.md "One My library (29 Nov)": everything the teacher made, every kind, in one list with type chips and
+// a search, newest change first. On the class page each row has + Assign / ✓ Assigned (each kind's own assign flow) and
+// ⋯ (Open, Edit, Duplicate, Delete where that kind has them, Save to collection). The filters are in the address
+// (?view=library&type=boards&q=fractions&n=120), so a reload, Back and a shared link keep them.
+/** The class page's staff, and Build for a grown-up or a teacher (kids and students keep All my games only). */
+const libOn = ctx => (ctx.kind === 'class' ? !!(ctx.staff && ctx.folders) : !!ctx.adult);
+const LIB_PAGE = 60;
+function libFilters(req) {
+  const type = ML.FILTERS.some(f => f.key === req.query.type) ? String(req.query.type) : 'all';
+  const n = Math.max(LIB_PAGE, Math.min(ML.MAX_LIMIT, Math.floor(+req.query.n) || LIB_PAGE));
+  return { type, q: String(req.query.q || '').trim().slice(0, 60), n };
+}
+function libHref(ctx, f, over = {}) {
+  const p = { view: 'library', type: f.type === 'all' ? '' : f.type, q: f.q, n: f.n > LIB_PAGE ? String(f.n) : '', ...over };
+  return `${ctx.base}?${new URLSearchParams(Object.entries(p).filter(([, v]) => v)).toString()}`;
+}
+/** Where each kind is made, for an empty filter (a lesson plan is made right there: a title and Create). */
+const MAKE_AT = { all: '/build/new', games: '/build/new', activities: '/play/arithmetic-lab?mode=assign', boards: '/manipulatives', worksheets: '/figures', books: '/library/make', quizzes: '/live/sets', rubrics: '/teach/rubrics' };
+const cleanKey = k => String(k).replace(/[^\w-]/g, '_');
+
+/** The + Assign / ✓ Assigned toggle (the class page). Each kind's own flow: a game as today (libToggle), an activity on
+ *  its Assign page, a worksheet, lesson plan or quiz set assigned right here, a book shared with the class, a board
+ *  started live; ✓ Assigned takes it off (the Assigned list's Unassign, or the book's share). */
+function mlToggle(req, ctx, it, lib) {
+  const t = req.t, c = ctx.c, u = req.user;
+  if (ctx.kind !== 'class' || !ctx.staff || !it.assignable) return '';
+  const plus = html`<span aria-hidden="true">+</span> ${t('folders.assign')}<span class="sr-only">: ${it.title}</span>`;
+  const done = html`<span aria-hidden="true">✓</span> ${t('folders.assignedChip')}<span class="sr-only">: ${it.title}. ${t('lessons.class.unassign')}</span>`;
+  const off = () => html`<form class="ml-tform" data-api="/api/class-lessons/${it.assignment.classLessonId}/delete" data-reload data-confirm="${t('lessons.class.unassignConfirm', { name: it.title })}">
+    <button class="btn ml-toggle is-on" type="submit" title="${t('lessons.class.unassign')}">${done}</button></form>`;
+  const on = (api, body = '') => html`<form class="ml-tform" data-api="${api}" data-reload data-toast="${t('lessons.assign.done', { class: c.name })}" novalidate><input type="hidden" name="classId" value="${c.id}">${body}
+    <button class="btn ml-toggle" type="submit">${plus}</button></form>`;
+  // A game: as libToggle does (a set game, a live-only game and one to publish first open the Assign page), with the
+  // assigned state the library read for every row at once.
+  if (it.kind === 'game') {
+    const g = it.row;
+    if (setGame(g) || liveOnly(g) || !F.assignable(u, g, c).ok) return html`<a class="btn ml-toggle" href="/teach/assign?id=${g.id}&amp;class=${c.id}">${plus}</a>`;
+    if (it.assignment) return off();
+    return html`<form class="ml-tform" data-api="/api/teach/assign-game" novalidate><input type="hidden" name="gameId" value="${g.id}"><input type="hidden" name="classId" value="${c.id}"><input type="hidden" name="view" value="library">
+      <button class="btn ml-toggle" type="submit">${plus}</button></form>`;
+  }
+  if (it.kind === 'board') {
+    if (!M.canHostClass(u, c)) return '';
+    return html`<button class="btn ml-toggle" type="button" data-ml-live data-board="${it.id}" data-class="${c.id}">${ico('📡', { size: 16 })} ${t('myLibrary.act.startLive')}<span class="sr-only">: ${it.title}</span></button>`;
+  }
+  if (it.kind === 'activity') return it.assignment ? off() : html`<a class="btn ml-toggle" href="${it.assignHref}&amp;class=${c.id}">${plus}</a>`;
+  if (it.kind === 'book') {
+    if (!lib.bookShare().has(c.id)) return '';
+    const now = lib.bookClasses(it.id), keep = it.assigned ? now.filter(x => x !== c.id) : [...now, c.id];
+    const ids = keep.map(x => html`<input type="hidden" name="classIds" value="${x}">`);
+    if (it.assigned) return html`<form class="ml-tform" data-api="/api/library/make/${it.id}/share" data-reload data-confirm="${t('myLibrary.confirm.unshareBook', { title: it.title, class: c.name })}">${ids}${keep.length ? '' : html`<input type="hidden" name="none" value="1">`}
+      <button class="btn ml-toggle is-on" type="submit">${done}</button></form>`;
+    return html`<form class="ml-tform" data-api="/api/library/make/${it.id}/share" data-reload>${ids}<button class="btn ml-toggle" type="submit">${plus}</button></form>`;
+  }
+  if (it.assignment) return off();
+  if (it.kind === 'worksheet') return on(`/api/figures/worksheets/${it.id}/assign`);
+  if (it.kind === 'plan') return it.row.school_id === c.school_id ? on(`/api/lessons/${it.id}/assign`) : '';
+  if (it.kind === 'quiz') return on(`/api/live/sets/${it.id}/homework`);
+  return '';
+}
+
+/** What a Delete asks first: each kind's own question. */
+function deleteAsk(t, it, lib) {
+  const title = it.title;
+  if (it.kind === 'game') return t('js.build.deleteText', { title });
+  if (it.kind === 'activity') return t('myLibrary.confirm.deleteActivity', { title });
+  if (it.kind === 'board') return t('js.manip.boards.deleteConfirm', { title });
+  if (it.kind === 'worksheet') return t(it.test ? 'js.figures-sheet.removeTestQ' : 'js.figures-sheet.removeQ');
+  if (it.kind === 'plan') { const count = lib.planClasses(it.id); return count ? t('lessons.lesson.deleteAssignedConfirm', { name: title, count }) : t('lessons.lesson.deleteConfirm', { name: title }); }
+  if (it.kind === 'book') return `${t('js.storybook-books.deleteQ', { title })} ${t('js.storybook-books.deleteText')}`;
+  if (it.kind === 'quiz') return t('js.live-sets.archiveConfirm');
+  return t('rubrics.deleteConfirm', { title });
+}
+/** The ⋯ menu of a library row: Open, Edit, Print, Duplicate, Save to collection, Remove from collection, Delete. */
+function mlMenu(req, ctx, it, lib, { folder = null, own = false } = {}) {
+  const t = req.t, idp = `ml-${cleanKey(it.key)}`;
+  const act = (k, label, extra = '', danger = false) => html`<button class="btn${danger ? ' btn-danger' : ''}" type="button" data-ml-act="${k}" data-api="${it.actions[k].api}" data-method="${it.actions[k].method}" data-title="${it.title}"${extra}>${label}</button>`;
+  const mine = lib.folders();
+  const save = it.kind === 'game' ? html`<a class="btn" href="/build/save?id=${it.id}">${ico('📁', { size: 18 })} ${t('folders.save')}</a>`
+    : mine.length ? html`<form class="ml-save" data-api="/api/game-folders/items" data-reload data-toast="${t('myLibrary.saved')}"><input type="hidden" name="kind" value="${it.kind}"><input type="hidden" name="id" value="${it.id}">
+      <label for="${idp}-f">${ico('📁', { size: 18 })} ${t('myLibrary.act.saveTo')}</label><div class="row"><select class="input grow" id="${idp}-f" name="folderId">${mine.map(f => html`<option value="${f.id}">${f.name}</option>`)}</select>
+      <button class="btn btn-primary" type="submit">${t('myLibrary.act.saveGo')}</button></div></form>` : '';
+  return menu(t('folders.more', { name: it.title }), [
+    html`<a class="btn" href="${it.openHref}">${PLAY} ${t('myLibrary.act.open')}</a>`,
+    it.editHref && it.editHref !== it.openHref ? html`<a class="btn" href="${it.editHref}">${ico('✏️', { size: 18 })} ${t('myLibrary.act.edit')}</a>` : '',
+    it.printHref ? html`<a class="btn" href="${it.printHref}">${ico('🖨️', { size: 18 })} ${t('myLibrary.act.print')}</a>` : '',
+    it.actions.duplicate ? act('duplicate', html`${ico('📋', { size: 18 })} ${it.readOnly ? t('myLibrary.act.copyMine') : t('myLibrary.act.duplicate')}`, html` data-done="${t('myLibrary.duplicated', { title: it.title })}"`) : '',
+    save,
+    folder && own ? html`<form data-api="/api/game-folders/${folder.id}/items/delete" data-reload><input type="hidden" name="kind" value="${it.kind}"><input type="hidden" name="id" value="${it.id}"><button class="btn" type="submit">${t('myLibrary.act.removeFrom')}</button></form>` : '',
+    it.actions.delete ? act('delete', html`${ico('🗑️', { size: 18 })} ${t('myLibrary.act.delete')}`, html` data-confirm="${deleteAsk(t, it, lib)}" data-done="${t('myLibrary.deleted', { title: it.title })}"`, true) : '',
+    it.actions.archive ? act('archive', html`${ico('🗑️', { size: 18 })} ${t('myLibrary.act.archive')}`, html` data-confirm="${deleteAsk(t, it, lib)}" data-done="${t('myLibrary.archived', { title: it.title })}"`, true) : '',
+  ]);
+}
+/** One row: cover or icon, title, what it is, when it changed (or whose it is), the toggle, ⋯. In reorder mode (a
+ *  collection on a phone), ↑/↓ in place of ⋯. */
+function mlRow(req, ctx, it, lib, { folder = null, own = false, grip = false, moves = '' } = {}) {
+  const t = req.t;
+  const cover = it.kind === 'game' ? coverArt(it.row, 'ml-thumb', { draft: !it.readOnly && !it.row.published_version_id })
+    : it.kind === 'activity' ? coverArt({ source: 'seed', slug: it.row.slug, icon: it.row.icon, cover: it.row.cover }, 'ml-thumb')
+      : html`<span class="ml-ico ml-k-${it.kind}">${it.kind === 'board' ? toolIco(it.tool, { size: 30 }) : ico(it.icon, { size: 30 })}</span>`;
+  const meta = it.readOnly && it.owner !== null ? t('folders.phone.byReadOnly', { name: it.owner }) : t('myLibrary.changed', { when: req.fmt.ago(it.updatedAt) });
+  const toggle = moves ? '' : mlToggle(req, ctx, it, lib);
+  return html`<li class="ml-row" data-id="${F.keyOf(it.kind, it.id)}" data-kind="${it.kind}">
+    ${grip ? html`<button class="gfo-grip" type="button" data-grip aria-label="${t('folders.move', { name: it.title })}" aria-describedby="shelf-gorder"><span aria-hidden="true">⠿</span></button>` : ''}
+    <a class="ml-cover" href="${it.openHref}" tabindex="-1" aria-hidden="true">${cover}</a>
+    <div class="ml-body"><a class="ml-name" href="${it.openHref}" dir="auto">${it.title}</a>
+      <span class="ml-sub" dir="auto">${it.subtitle}</span>
+      <div class="ml-line"><span class="ml-meta" dir="auto">${meta}</span>${toggle}</div></div>
+    <div class="ml-acts">${moves || mlMenu(req, ctx, it, lib, { folder, own })}</div></li>`;
+}
+/** What the rows need once per list (one query each, never one per row): the teacher's collections, the classes each
+ *  book is shared with, the classes each lesson plan is in, the classes a book may be shared with. */
+function libCtx(req, ctx, items) {
+  const u = req.user, memo = {};
+  const once = (k, fn) => (k in memo ? memo[k] : (memo[k] = fn()));
+  return {
+    folders: () => once('folders', () => (ctx.folders ? F.foldersOf(u.id) : [])),
+    bookClasses: id => once('books', () => ML.bookClassesOf(items.filter(x => x.kind === 'book').map(x => x.id))).get(id) || [],
+    planClasses: id => once('plans', () => ML.planClassCounts(items.filter(x => x.kind === 'plan').map(x => x.id))).get(id) || 0,
+    bookShare: () => once('share', () => new Set(SB.shareClasses(u).map(c => c.id))),
+  };
+}
+/** An empty filter: what goes here, and where to make one (a lesson plan: a title and Create, right here). */
+function libEmpty(req, ctx, f) {
+  const t = req.t;
+  if (f.q) return html`<div class="ml-none">${emptyState({ emoji: '🔍', title: t('myLibrary.empty.search', { q: f.q }), text: t('myLibrary.empty.searchText') })}</div>`;
+  const key = f.type, school = key === 'plans' ? F.staffSchools(req.user)[0] : null;
+  const make = key === 'plans' ? (school ? html`<form class="ml-newplan" data-api="/api/lessons" novalidate><input type="hidden" name="schoolId" value="${school.id}">${ctx.c ? html`<input type="hidden" name="classId" value="${ctx.c.id}">` : ''}
+      <label for="ml-np-${ctx.kind}">${t('myLibrary.empty.plansLabel')}</label><div class="row"><input class="input grow" id="ml-np-${ctx.kind}" name="title" maxlength="100" placeholder="${t('lessons.library.newLessonPlaceholder')}" required>
+      <button class="btn btn-primary" type="submit">${t('folders.create')}</button></div><p class="form-err err" role="alert"></p></form>` : '')
+    : html`<p><a class="btn btn-primary" href="${MAKE_AT[key] || '/build/new'}">${t(`myLibrary.empty.${key}Go`)}</a></p>`;
+  return html`<div class="ml-none">${emptyState({ emoji: key === 'all' ? '🌱' : ML.ICONS[(ML.filterOf(key).kinds[0])] || '🌱', title: t(`myLibrary.empty.${key}`), text: t(`myLibrary.empty.${key}Text`) })}${make}</div>`;
+}
+/** The library's search, chips and list (both screens). go: links swap the shelf's right side in place (wider screens). */
+function libBody(req, ctx, { idp = 'ml', go = true } = {}) {
+  const t = req.t, f = libFilters(req);
+  const r = ML.libraryOf(req.user, { type: f.type, q: f.q, limit: f.n, classId: ctx.kind === 'class' && ctx.staff ? ctx.c.id : null, t, locale: req.locale });
+  const lib = libCtx(req, ctx, r.items), sg = go ? raw(' data-shelf-go') : '';
+  const chip = x => { const on = x.key === f.type; return html`<a class="chip${on ? ' on' : ''}" href="${libHref(ctx, { ...f, n: LIB_PAGE }, { type: x.key === 'all' ? '' : x.key })}"${sg}${on ? raw(' aria-current="true"') : ''}>${t(`myLibrary.types.${x.key}`)}</a>`; };
+  return html`<form class="ml-bar" method="get" action="${ctx.base}" role="search" data-ml-form><input type="hidden" name="view" value="library">${f.type !== 'all' ? html`<input type="hidden" name="type" value="${f.type}">` : ''}
+      <label class="sr-only" for="${idp}-q">${t('myLibrary.search')}</label>
+      <input class="input ml-q" id="${idp}-q" type="search" name="q" value="${f.q}" placeholder="${t('myLibrary.search')}" autocomplete="off" enterkeyhint="search">
+      <button class="btn ml-go" type="submit">${ico('🔍', { size: 18 })}<span class="sr-only">${t('myLibrary.searchGo')}</span></button></form>
+    <div class="chips ml-types" role="group" aria-label="${t('myLibrary.filters')}">${r.filters.map(chip)}</div>
+    ${r.items.length ? html`<ul class="ml-list" data-ml>${r.items.map(it => mlRow(req, ctx, it, lib))}</ul>` : libEmpty(req, ctx, f)}
+    ${r.next ? html`<p class="ml-foot"><a class="btn" href="${libHref(ctx, { ...f, n: Math.min(ML.MAX_LIMIT, f.n + LIB_PAGE) })}"${sg}>${t('myLibrary.more')}</a></p>` : ''}`;
+}
+/** The right side for My library (wider screens). */
+function libraryPane(req, ctx) {
+  const t = req.t;
+  return html`${head(html`${ico('📚', { size: 28 })} ${t('myLibrary.title')}`, t('myLibrary.lead'), ctx.kind === 'build' ? html`<a class="btn btn-primary" href="/build/new">${icon('plus', 18)} ${t('build.newGame')}</a>` : '')}
+    <div class="ml-pane">${libBody(req, ctx, { idp: 'ml' })}</div>`;
+}
+/** A folder's items in its order: games (drawn as today) and every other kind (drawn as library rows). */
+function folderEntries(req, ctx, f) {
+  const refs = F.itemsIn(req.user, f.id), gameRows = new Map(F.gamesIn(req.user, f.id).map(g => [g.id, g]));
+  const others = new Map(ML.itemsByRef(req.user, refs.filter(r => r.kind !== 'game'), { classId: ctx.kind === 'class' && ctx.staff ? ctx.c.id : null, t: req.t, locale: req.locale }).map(it => [it.key, it]));
+  return refs.map(r => (r.kind === 'game' ? (gameRows.has(r.id) ? { key: r.id, game: gameRows.get(r.id) } : null)
+    : others.has(`${r.kind}:${r.id}`) ? { key: F.keyOf(r.kind, r.id), item: others.get(`${r.kind}:${r.id}`) } : null)).filter(Boolean);
+}
 
 // ---------------------------------------------------------------- Oomba's games, in the right side
 // docs/decisions.md "Find Oomba games in the shelf": "Find Oomba games" opens Oomba's Learn games on the right instead of
@@ -114,9 +282,10 @@ function side(req, ctx, sel, mine, shared) {
   const top = ctx.kind === 'build'
     ? html`<a class="btn btn-primary shelf-go" href="/build/new" id="newgame">${icon('plus', 18)} ${t('build.newGame')}</a>`
     : ctx.staff ? html`<a class="btn btn-primary shelf-go" href="/build/new?for=class&amp;class=${ctx.c.id}" id="cl-newgame">${icon('plus', 18)} ${t('folders.buildNew')}</a>` : '';
+  const lib = libOn(ctx) ? [{ key: 'mylib', href: `${ctx.base}?view=library`, icon: 'library', name: t('myLibrary.title') }] : [];
   const first = ctx.kind === 'build'
-    ? [{ key: 'all', href: ctx.base, icon: 'all', name: t('folders.allGames'), count: ctx.allCount }]
-    : [{ key: 'assigned', href: `${ctx.base}?view=assigned`, icon: 'assigned', name: t('folders.assignedTo', { class: c.name }), count: ctx.assigned.count }];
+    ? [...lib, { key: 'all', href: ctx.base, icon: 'all', name: t('folders.allGames'), count: ctx.allCount }]
+    : [{ key: 'assigned', href: `${ctx.base}?view=assigned`, icon: 'assigned', name: t('folders.assignedTo', { class: c.name }), count: ctx.assigned.count }, ...lib];
   return html`<div class="shelf-side">
     ${top}
     <nav class="shelf-nav" aria-label="${ctx.kind === 'build' ? t('folders.myGamesFolders') : t('folders.sideClass')}">
@@ -295,18 +464,19 @@ function folderMenu(req, ctx, f, mine, idp = 'shelf') {
   ]);
 }
 
-/** The right side for a folder: its games (one's own can be dragged into order), or why it is empty. */
+/** The right side for a folder: its games and other things (one's own can be dragged into order), or why it is empty. */
 function folderPane(req, ctx, sel, mine) {
-  const t = req.t, f = sel.folder, own = sel.own, list = F.gamesIn(req.user, f.id);
+  const t = req.t, f = sel.folder, own = sel.own, entries = folderEntries(req, ctx, f), list = entries.filter(e => e.game).map(e => e.game);
+  const lib = libCtx(req, ctx, entries.filter(e => e.item).map(e => e.item));
   const school = f.school_id ? (S.getSchool(f.school_id) || {}).name || '' : '';
-  const meta = [t('folders.gamesN', { count: list.length }), own ? '' : t('folders.by', { name: f.owner_name || '' }), school ? t('folders.sharedWithSchool', { school }) : ''].filter(Boolean).join(' · ');
+  const meta = [t('folders.gamesN', { count: entries.length }), own ? '' : t('folders.by', { name: f.owner_name || '' }), school ? t('folders.sharedWithSchool', { school }) : ''].filter(Boolean).join(' · ');
   const tools = [
     ctx.kind === 'class' ? assignAll(req, ctx, f, list) : findBtn(t, ctx),
     own ? folderMenu(req, ctx, f, mine) : html`<form data-api="/api/game-folders/${f.id}/copy">${ctx.c ? html`<input type="hidden" name="classId" value="${ctx.c.id}">` : ''}<button class="btn btn-primary" type="submit">${ico('📁', { size: 18 })} ${t('folders.copy')}</button></form>`,
   ];
-  const drag = own && list.length > 1;
+  const drag = own && entries.length > 1;
   return html`${head(f.name, meta, tools)}
-    ${list.length ? html`<ul class="mygames shelf-games"${drag ? html` data-reorder="/api/game-folders/${f.id}/order" data-moved="${movedTpl(t)}"` : ''}>${list.map(g => gameRow(req, ctx, g, { folder: f, own, grip: drag }))}</ul>
+    ${entries.length ? html`<ul class="mygames shelf-games"${drag ? html` data-reorder="/api/game-folders/${f.id}/order" data-moved="${movedTpl(t)}"` : ''}>${entries.map(e => (e.game ? gameRow(req, ctx, e.game, { folder: f, own, grip: drag }) : mlRow(req, ctx, e.item, lib, { folder: f, own, grip: drag })))}</ul>
       ${drag || ctx.kind === 'class' ? html`<div class="small muted shelf-note">${drag ? html`<p id="shelf-gorder">↕️ ${t('folders.reorderHint')}</p>` : ''}${ctx.kind === 'class' ? html`<p>${t('folders.assignedWhere', { class: ctx.c.name })}</p>` : ''}</div>` : ''}`
       : html`<div class="shelf-empty">${emptyState({ emoji: '📁', title: t('folders.emptyTitle'), text: own ? t('folders.emptyText') : t('folders.sharedEmpty') })}${ctx.kind === 'class' ? html`<p>${findBtn(t, ctx)}</p>` : ''}</div>`}`;
 }
@@ -351,8 +521,10 @@ const libItem = (req, { href, emo, name, sub, count, countKey = 'folders.gamesN'
 function libList(req, ctx, mine, shared, myGames) {
   const t = req.t, c = ctx.c, base = ctx.base;
   const fHref = f => `${base}?folder=${encodeURIComponent(f.id)}`;
-  return html`<div class="lib-head"><div class="lib-title"><h2 id="lib-h">${t('folders.phone.library')}</h2><p>${t('folders.phone.libraryNote')}</p></div></div>
-    <ul class="lib-items" aria-labelledby="lib-h">
+  return html`<div class="lib-head"><div class="lib-title"><h2 id="lib-h">${t('folders.phone.library')}</h2><p>${t('myLibrary.lead')}</p></div></div>
+    <div class="ml-pane ml-inlib">${libBody(req, ctx, { idp: 'lib-ml', go: false })}</div>
+    <h3 class="lib-group" id="lib-cols">${t('myLibrary.collections')}</h3>
+    <ul class="lib-items" aria-labelledby="lib-cols">
       ${libItem(req, { href: `${base}?view=all`, emo: '🛠️', name: t('folders.allGames'), sub: t('folders.phone.allSub'), count: myGames.length })}
       ${mine.map(f => libItem(req, { href: fHref(f), emo: '📁', name: f.name, sub: f.school_id ? `🤝 ${t('folders.phone.sharedSub')}` : '', count: f.games }))}
       <li><details class="lib-newf"><summary class="lib-item lib-add"><span class="lib-ico" aria-hidden="true">+</span><span class="lib-text"><span class="lib-name">${t('folders.phone.newCollection')}</span></span></summary>
@@ -387,6 +559,13 @@ function libToggle(req, ctx, g, folderId) {
     <button class="btn lib-toggle" type="submit">${plus}</button></form>`;
 }
 
+/** ↑/↓ for the item at i of a collection's ids (its keys), each posting the order with it moved one place. */
+function libMoves(req, folder, i, ids, name) {
+  const t = req.t;
+  const order = d => { const o = [...ids]; [o[i], o[i + d]] = [o[i + d], o[i]]; return o.map(id => html`<input type="hidden" name="ids" value="${id}">`); };
+  const up = t('folders.phone.up', { name }), down = t('folders.phone.down', { name });
+  return html`<span class="lib-moves">${i ? html`<form data-api="/api/game-folders/${folder.id}/order" data-reload>${order(-1)}<button class="btn lib-mv" type="submit" aria-label="${up}" title="${up}"><span class="lib-arrow" aria-hidden="true">↑</span></button></form>` : html`<span class="lib-mv-gap"></span>`}${i < ids.length - 1 ? html`<form data-api="/api/game-folders/${folder.id}/order" data-reload>${order(1)}<button class="btn lib-mv" type="submit" aria-label="${down}" title="${down}"><span class="lib-arrow" aria-hidden="true">↓</span></button></form>` : html`<span class="lib-mv-gap"></span>`}</span>`;
+}
 /** One game in a collection (or All my games): cover, title, what it is, the Assign toggle and ⋯; in reorder mode, ↑/↓. */
 function libGame(req, ctx, g0, i, ids, { folder = null, own = false, reorder = false } = {}) {
   const t = req.t, u = req.user, g = g0.source === 'seed' ? games.localizeGame(g0) : g0;
@@ -394,9 +573,7 @@ function libGame(req, ctx, g0, i, ids, { folder = null, own = false, reorder = f
   const kind = g.source === 'seed' ? html`🦉 <span class="lib-kindt">${t('folders.oombaGame')}</span>` : mineGame ? html`🛠️ <span class="lib-kindt">${t('folders.myGame')}</span>` : '';
   let acts, toggle = '';
   if (reorder) {
-    const order = d => { const o = [...ids]; [o[i], o[i + d]] = [o[i + d], o[i]]; return o.map(id => html`<input type="hidden" name="ids" value="${id}">`); };
-    const up = t('folders.phone.up', { name: g.title }), down = t('folders.phone.down', { name: g.title });
-    acts = html`<span class="lib-moves">${i ? html`<form data-api="/api/game-folders/${folder.id}/order" data-reload>${order(-1)}<button class="btn lib-mv" type="submit" aria-label="${up}" title="${up}"><span class="lib-arrow" aria-hidden="true">↑</span></button></form>` : html`<span class="lib-mv-gap"></span>`}${i < ids.length - 1 ? html`<form data-api="/api/game-folders/${folder.id}/order" data-reload>${order(1)}<button class="btn lib-mv" type="submit" aria-label="${down}" title="${down}"><span class="lib-arrow" aria-hidden="true">↓</span></button></form>` : html`<span class="lib-mv-gap"></span>`}</span>`;
+    acts = libMoves(req, folder, i, ids, g.title);
   } else {
     toggle = libToggle(req, ctx, g0, folder && folder.id);
     acts = html`${menu(t('folders.more', { name: g.title }), [
@@ -421,17 +598,19 @@ function libFolder(req, ctx, sel, mine, myGames) {
       ${myGames.length ? html`<ul class="lib-list">${myGames.map((g, i) => libGame(req, ctx, g, i, []))}</ul>`
         : html`<div class="cl-none lib-none"><span class="emo" aria-hidden="true">${ico('🌱', { size: 32 })}</span><div><b>${t('folders.phone.allEmpty')}</b><p class="small"><a href="/build/new">${t('folders.buildNew')}</a></p></div></div>`}`;
   }
-  const f = sel.folder, own = sel.own, list = F.gamesIn(req.user, f.id), ids = list.map(g => g.id);
-  const canMove = own && list.length > 1, moving = canMove && reorder;
+  const f = sel.folder, own = sel.own, entries = folderEntries(req, ctx, f), list = entries.filter(e => e.game).map(e => e.game), ids = entries.map(e => e.key);
+  const lib = libCtx(req, ctx, entries.filter(e => e.item).map(e => e.item));
+  const canMove = own && entries.length > 1, moving = canMove && reorder;
   const school = f.school_id ? (S.getSchool(f.school_id) || {}).name || '' : '';
-  const meta = [t('folders.gamesN', { count: list.length }), own ? (school ? `🤝 ${t('folders.sharedWithSchool', { school })}` : '') : t('folders.phone.byReadOnly', { name: f.owner_name || '' })].filter(Boolean).join(' · ');
+  const meta = [t('folders.gamesN', { count: entries.length }), own ? (school ? `🤝 ${t('folders.sharedWithSchool', { school })}` : '') : t('folders.phone.byReadOnly', { name: f.owner_name || '' })].filter(Boolean).join(' · ');
   const more = own ? folderMenu(req, ctx, f, mine, 'lib')
     : menu(t('folders.more', { name: f.name }), [html`<form data-api="/api/game-folders/${f.id}/copy"><input type="hidden" name="classId" value="${ctx.c.id}"><button class="btn" type="submit">${ico('📁', { size: 18 })} ${t('folders.copy')}</button></form>`]);
   const tools = moving ? html`<a class="btn btn-primary lib-tool" href="${base}?folder=${encodeURIComponent(f.id)}">${ico('✓', { size: 18 })} ${t('folders.phone.done')}</a>`
     : html`${ctx.kind === 'class' ? assignAll(req, ctx, f, list, 'lib-all-d') : ''}${canMove ? html`<a class="btn lib-tool" href="${base}?folder=${encodeURIComponent(f.id)}&amp;reorder=1">↕ ${t('folders.phone.reorder')}</a>` : ''}`;
   return html`${back}<div class="lib-head"><div class="lib-title lib-ftitle"><h2 id="lib-h" dir="auto"><span aria-hidden="true">${own ? '📁' : '🤝'}</span> ${f.name}</h2><p dir="auto">${meta}</p></div><div class="lib-fmore">${more}</div>
     ${String(tools).trim() ? html`<div class="lib-tools">${tools}</div>` : ''}</div>
-    ${list.length ? html`<ul class="lib-list">${list.map((g, i) => libGame(req, ctx, g, i, ids, { folder: f, own, reorder: moving }))}</ul>`
+    ${entries.length ? html`<ul class="lib-list">${entries.map((e, i) => (e.game ? libGame(req, ctx, e.game, i, ids, { folder: f, own, reorder: moving })
+      : mlRow(req, ctx, e.item, lib, { folder: f, own, moves: moving ? libMoves(req, f, i, ids, e.item.title) : '' })))}</ul>`
       : html`<div class="cl-none lib-none"><span class="emo" aria-hidden="true">${ico('📁', { size: 32 })}</span><div><b>${t('folders.phone.collectionEmpty')}</b><p class="small muted">${own ? t('folders.emptyText') : t('folders.sharedEmpty')}</p></div></div>`}`;
 }
 
@@ -463,6 +642,7 @@ function pane(req, ctx, sel, mine) {
   if (sel.view === 'all') return allPane(req, ctx);
   if (sel.view === 'students') return ctx.students.pane();
   if (sel.view === 'oomba') return oombaPane(req, ctx);
+  if (sel.view === 'library') return libraryPane(req, ctx);
   return ctx.assigned.pane();
 }
 

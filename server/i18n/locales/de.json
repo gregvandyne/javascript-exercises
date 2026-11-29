@@ -5531,190 +5531,6 @@
         "pick": "Welches Spiel?"
       }
     },
-    "companion-tools": {
-      "reply": {
-        "ask": "Ein paar kurze Antworten, dann zeige ich dir einen Plan. Erstellt wird erst, wenn du es sagst.",
-        "plan": "Hier ist der Plan. Ändere die Worte, wenn du möchtest, und tippe dann auf Erstellen. Bis dahin wird nichts erstellt.",
-        "which": "Was soll ich ändern? Wähle es unten aus. Bis dahin ändert sich nichts.",
-        "change": "Hier ist die Änderung für „{title}“. Tippe auf Erstellen für eine neue Version. Bis dahin ändert sich nichts.",
-        "making": "Es wird auf der Karte unten erstellt. Du kannst inzwischen weiterschreiben.",
-        "changing": "Version {n} wird auf der Karte unten erstellt. Du kannst inzwischen weiterschreiben.",
-        "undone": "Rückgängig gemacht: Version {n} ist wieder da.",
-        "undoneNew": "Rückgängig gemacht: Es ist wieder weg.",
-        "undoKept": "Ich habe es so gelassen: Es wurde nach dieser Version geändert, und Rückgängig würde diese Änderungen löschen."
-      },
-      "gradeK": "Kindergarten",
-      "grade": "Klasse {g}",
-      "kind": {
-        "board": "Board",
-        "sheet": "Arbeitsblatt",
-        "test": "Test"
-      },
-      "does": {
-        "board": {
-          "tool": "Die Kinder arbeiten mit {tool}.",
-          "topic": "Sie üben: {topic}.",
-          "tasks": "{count, plural, one {# Übungsaufgabe, von der App angeordnet.} other {# verschiedene Übungsaufgaben, von der App angeordnet.}}",
-          "keys": "Hat eine Aufgabe ein Antwortfeld, berechnet die App die Lösung dazu.",
-          "steps": "Kurze Schritte auf dem Board sagen, was zu tun ist."
-        },
-        "sheet": {
-          "sheet": "{count, plural, one {Ein Arbeitsblatt mit # Frage zu {topic}.} other {Ein Arbeitsblatt mit # Fragen zu {topic}.}}",
-          "test": "{count, plural, one {Ein Test mit # Frage zu {topic}.} other {Ein Test mit # Fragen zu {topic}.}}",
-          "figures": "Jede Frage hat eine maßstabsgetreue Figur.",
-          "keys": "Die App berechnet jede Lösung und ersetzt Fragen, die sie nicht zeichnen kann.",
-          "units": "Maße in {units}.",
-          "after": "Drucke es mit Lösungsblatt oder weise es einer Klasse zu."
-        },
-        "change": {
-          "what": "Oomba ändert „{title}“ so, wie du es unten schreibst.",
-          "keep": "Alles, was du nicht ändern wolltest, bleibt, und alle Prüfungen laufen erneut.",
-          "version": "Daraus wird Version {n}. Rückgängig holt Version {prev} zurück."
-        }
-      },
-      "say": {
-        "refused": "Die Sicherheitsprüfung hat diese Anfrage gestoppt, daher wurde nichts erstellt. {why}",
-        "refusedOut": "Die Sicherheitsprüfung hat gestoppt, was die KI geschrieben hat, daher wurde nichts gespeichert. Versuch es mit anderen Worten.",
-        "boardMade": "{count, plural, one {Ich habe # Übungsaufgabe mit {tool} erstellt (Version {n}), und die App hat sie mit den eigenen Prüfungen des Werkzeugs gebaut.} other {Ich habe # Übungsaufgaben mit {tool} erstellt (Version {n}), und die App hat jede mit den eigenen Prüfungen des Werkzeugs gebaut.}}",
-        "boardChanged": "{count, plural, one {Version {n} hat # Übungsaufgabe mit {tool}, gebaut mit den Prüfungen des Werkzeugs.} other {Version {n} hat # Übungsaufgaben mit {tool}, gebaut mit den Prüfungen des Werkzeugs.}}",
-        "boardKeys": "{count, plural, =0 {Keine Aufgabe hat ein Antwortfeld.} one {# von {total} hat eine von der App berechnete Lösung.} other {# von {total} haben von der App berechnete Lösungen.}}",
-        "boardDropped": "{count, plural, one {# Aufgabe, die das Werkzeug nicht zeigen kann, wurde weggelassen.} other {# Aufgaben, die das Werkzeug nicht zeigen kann, wurden weggelassen.}}",
-        "sheetMade": "{count, plural, one {Das Arbeitsblatt hat # Frage (Version {n}), die Figur maßstabsgetreu.} other {Das Arbeitsblatt hat # Fragen (Version {n}), jede Figur maßstabsgetreu.}}",
-        "testMade": "{count, plural, one {Der Test hat # Frage (Version {n}), die Figur maßstabsgetreu.} other {Der Test hat # Fragen (Version {n}), jede Figur maßstabsgetreu.}}",
-        "sheetChanged": "{count, plural, one {Version {n} hat # Frage, die Figur maßstabsgetreu.} other {Version {n} hat # Fragen, jede Figur maßstabsgetreu.}}",
-        "sheetKeys": "{count, plural, =0 {Keine Lösung konnte berechnet werden.} one {# von {total} hat eine von der App berechnete Lösung.} other {# von {total} haben von der App berechnete Lösungen.}}",
-        "sheetReplaced": "{count, plural, one {Frage {list} ließ sich so nicht zeichnen, daher hat die App eine der gleichen Art eingesetzt.} other {Die Fragen {list} ließen sich so nicht zeichnen, daher hat die App welche der gleichen Art eingesetzt.}}",
-        "sheetUnits": "Die Maße sind in {units}.",
-        "safe": "Deine Anfrage und die Worte darauf haben die Sicherheitsprüfung bestanden.",
-        "students": "Die Kinder sehen es erst, wenn du es zuweist."
-      },
-      "asg": {
-        "noTasks": "{tool} hat noch keine Übungsaufgaben zum Zuweisen. Du kannst das Board aber in einem Live-Raum öffnen.",
-        "noClass": "Du hast noch keine Klasse, der du es zuweisen kannst.",
-        "which": "Welche Klasse?",
-        "pick": "„{title}“ welcher Klasse zuweisen?",
-        "cannot": "Das lässt sich gerade nicht zuweisen: {why}",
-        "confirm": "Prüfe es und tippe dann auf Ausführen. Bis dahin wird nichts zugewiesen."
-      },
-      "start": {
-        "board": "Ein Board mit KI entwerfen",
-        "boardTool": "Ein {tool}-Board mit KI entwerfen",
-        "sheet": "Ein Arbeitsblatt mit KI entwerfen",
-        "test": "Einen Test mit KI entwerfen"
-      },
-      "err": {
-        "chatBusy": "Oomba antwortet noch. Versuch es gleich noch einmal.",
-        "cap": "Es wird schon viel erstellt. Versuch es, wenn einige Karten fertig sind.",
-        "needPick": "Beantworte zuerst jede Frage auf der Karte.",
-        "off": "KI-Entwürfe gehören zum Lehrkräfte-Plan.",
-        "gone": "Das gibt es nicht mehr.",
-        "changedSince": "Es wurde nach dieser Version geändert und bleibt deshalb, wie es ist.",
-        "notFound": "Diese Karte ist nicht mehr offen.",
-        "words": "Einige dieser Wörter sind nicht erlaubt. Ändere sie und versuch es erneut.",
-        "other": "Das hat nicht geklappt. Versuch es noch einmal."
-      },
-      "opt": {
-        "purpose": {
-          "worksheet": "Arbeitsblatt",
-          "test": "Test"
-        },
-        "units": {
-          "none": "Ohne Einheiten",
-          "cm": "cm",
-          "m": "m",
-          "in": "Zoll",
-          "ft": "Fuß"
-        }
-      },
-      "answered": "Gewählt: {list}",
-      "q": {
-        "tool": "Welches Werkzeug?",
-        "grade": "Welche Klassenstufe?",
-        "topic": "Was sollen die Kinder üben?",
-        "count": {
-          "board": "Wie viele Übungsaufgaben?",
-          "sheet": "Wie viele Fragen?"
-        },
-        "purpose": "Arbeitsblatt oder Test?",
-        "units": "Welche Einheiten?"
-      },
-      "hint": {
-        "board": "Zum Beispiel: Stellenwerte bis 100",
-        "sheet": "Zum Beispiel: Flächeninhalt von Rechtecken"
-      },
-      "choose": "Auswählen",
-      "askTitle": {
-        "board": "Ein neues Board",
-        "sheet": "Ein neues Arbeitsblatt oder ein neuer Test"
-      },
-      "showPlan": "Zeig mir den Plan",
-      "pick": {
-        "board": "Welches Board?",
-        "sheet": "Welches Arbeitsblatt oder welcher Test?"
-      },
-      "tell": "Was ich der KI sage",
-      "tellChange": "Die Änderung in deinen Worten",
-      "sent": "An die KI geschickt.",
-      "redone": "Unten geändert.",
-      "make": "Erstellen",
-      "change": "Ändern",
-      "privacy": "Nur diese Worte gehen an die KI. Namen von Kindern nie.",
-      "steps": {
-        "safe": "Sicherheitsprüfung",
-        "draft": "Entwurf",
-        "check": "Jede Aufgabe wird geprüft",
-        "save": "Speichern"
-      },
-      "making": {
-        "board": "Das Board wird erstellt",
-        "sheet": "Wird erstellt"
-      },
-      "changingV": "Version {n} wird erstellt",
-      "eta": {
-        "waiting": "Wartet auf den Start",
-        "longer": "Dauert etwas länger als sonst",
-        "secs": "Meist etwa {n} Sekunden",
-        "secsGuess": "Etwa {n} Sekunden",
-        "mins": "{n, plural, one {Meist etwa # Minute} other {Meist etwa # Minuten}}",
-        "minsGuess": "{n, plural, one {Etwa # Minute} other {Etwa # Minuten}}",
-        "soFar": "{time} bisher"
-      },
-      "leave": "Du kannst diese Seite verlassen: Es läuft weiter, und die Karte füllt sich, wenn es fertig ist.",
-      "retry": "Noch einmal versuchen",
-      "fail": {
-        "budgetDay": "Oombas KI hat das heutige Budget aufgebraucht. Versuch es morgen wieder.",
-        "budgetMonth": "Oombas KI hat das Budget dieses Monats aufgebraucht.",
-        "ai": "Die KI konnte es gerade nicht entwerfen. Versuch es gleich noch einmal.",
-        "empty": "Nichts von dem, was die KI geschickt hat, ließ sich bauen, daher wurde nichts erstellt.",
-        "names": "Lass Namen von Kindern weg: Namen gehen nie an die KI.",
-        "words": "Einige dieser Wörter sind nicht erlaubt, daher wurde nichts erstellt.",
-        "brief": "Beschreibe in ein paar Worten mehr, was du brauchst.",
-        "gone": "Das gibt es nicht mehr, daher wurde nichts geändert.",
-        "notAllowed": "KI-Entwürfe gehören zum Lehrkräfte-Plan.",
-        "restart": "Oomba wurde neu gestartet, während es dies erstellt hat.",
-        "tooMany": "Du hast so viele Arbeitsblätter, wie Figures speichert. Lösche zuerst einige.",
-        "error": "Etwas ist schiefgegangen, daher wurde nichts erstellt."
-      },
-      "pv": {
-        "key": "Lösung: {key}",
-        "box": "Antwortfeld",
-        "build": "Die Kinder bauen es",
-        "keyed": "Lösung",
-        "more": "{count, plural, one {und # weitere Frage} other {und # weitere Fragen}}"
-      },
-      "btn": {
-        "change": "Ändern",
-        "open": {
-          "board": "Board öffnen",
-          "sheet": "Öffnen"
-        },
-        "assign": "Zuweisen",
-        "undo": "Rückgängig"
-      },
-      "undoneLine": "Version {n} wurde mit Rückgängig zurückgenommen.",
-      "line": "{count, plural, one {Version {n} · # Aufgabe · {keyed} mit Lösung} other {Version {n} · # Aufgaben · {keyed} mit Lösung}}",
-      "changeText": "In „{title}“ "
-    },
     "storybook-setup": {
       "words": "{count, plural, one {# Wort} other {# Wörter}}",
       "remove": "Entfernen",
@@ -6674,6 +6490,190 @@
     },
     "notebook": {
       "teacherReads": "Die Lehrkraft jeder Klasse kann die Notizen im Tab dieser Klasse lesen. Deine eigenen Tabs bleiben privat."
+    },
+    "companion-tools": {
+      "reply": {
+        "ask": "Ein paar kurze Antworten, dann zeige ich dir einen Plan. Erstellt wird erst, wenn du es sagst.",
+        "plan": "Hier ist der Plan. Ändere die Worte, wenn du möchtest, und tippe dann auf Erstellen. Bis dahin wird nichts erstellt.",
+        "which": "Was soll ich ändern? Wähle es unten aus. Bis dahin ändert sich nichts.",
+        "change": "Hier ist die Änderung für „{title}“. Tippe auf Erstellen für eine neue Version. Bis dahin ändert sich nichts.",
+        "making": "Es wird auf der Karte unten erstellt. Du kannst inzwischen weiterschreiben.",
+        "changing": "Version {n} wird auf der Karte unten erstellt. Du kannst inzwischen weiterschreiben.",
+        "undone": "Rückgängig gemacht: Version {n} ist wieder da.",
+        "undoneNew": "Rückgängig gemacht: Es ist wieder weg.",
+        "undoKept": "Ich habe es so gelassen: Es wurde nach dieser Version geändert, und Rückgängig würde diese Änderungen löschen."
+      },
+      "gradeK": "Kindergarten",
+      "grade": "Klasse {g}",
+      "kind": {
+        "board": "Board",
+        "sheet": "Arbeitsblatt",
+        "test": "Test"
+      },
+      "does": {
+        "board": {
+          "tool": "Die Kinder arbeiten mit {tool}.",
+          "topic": "Sie üben: {topic}.",
+          "tasks": "{count, plural, one {# Übungsaufgabe, von der App angeordnet.} other {# verschiedene Übungsaufgaben, von der App angeordnet.}}",
+          "keys": "Hat eine Aufgabe ein Antwortfeld, berechnet die App die Lösung dazu.",
+          "steps": "Kurze Schritte auf dem Board sagen, was zu tun ist."
+        },
+        "sheet": {
+          "sheet": "{count, plural, one {Ein Arbeitsblatt mit # Frage zu {topic}.} other {Ein Arbeitsblatt mit # Fragen zu {topic}.}}",
+          "test": "{count, plural, one {Ein Test mit # Frage zu {topic}.} other {Ein Test mit # Fragen zu {topic}.}}",
+          "figures": "Jede Frage hat eine maßstabsgetreue Figur.",
+          "keys": "Die App berechnet jede Lösung und ersetzt Fragen, die sie nicht zeichnen kann.",
+          "units": "Maße in {units}.",
+          "after": "Drucke es mit Lösungsblatt oder weise es einer Klasse zu."
+        },
+        "change": {
+          "what": "Oomba ändert „{title}“ so, wie du es unten schreibst.",
+          "keep": "Alles, was du nicht ändern wolltest, bleibt, und alle Prüfungen laufen erneut.",
+          "version": "Daraus wird Version {n}. Rückgängig holt Version {prev} zurück."
+        }
+      },
+      "say": {
+        "refused": "Die Sicherheitsprüfung hat diese Anfrage gestoppt, daher wurde nichts erstellt. {why}",
+        "refusedOut": "Die Sicherheitsprüfung hat gestoppt, was die KI geschrieben hat, daher wurde nichts gespeichert. Versuch es mit anderen Worten.",
+        "boardMade": "{count, plural, one {Ich habe # Übungsaufgabe mit {tool} erstellt (Version {n}), und die App hat sie mit den eigenen Prüfungen des Werkzeugs gebaut.} other {Ich habe # Übungsaufgaben mit {tool} erstellt (Version {n}), und die App hat jede mit den eigenen Prüfungen des Werkzeugs gebaut.}}",
+        "boardChanged": "{count, plural, one {Version {n} hat # Übungsaufgabe mit {tool}, gebaut mit den Prüfungen des Werkzeugs.} other {Version {n} hat # Übungsaufgaben mit {tool}, gebaut mit den Prüfungen des Werkzeugs.}}",
+        "boardKeys": "{count, plural, =0 {Keine Aufgabe hat ein Antwortfeld.} one {# von {total} hat eine von der App berechnete Lösung.} other {# von {total} haben von der App berechnete Lösungen.}}",
+        "boardDropped": "{count, plural, one {# Aufgabe, die das Werkzeug nicht zeigen kann, wurde weggelassen.} other {# Aufgaben, die das Werkzeug nicht zeigen kann, wurden weggelassen.}}",
+        "sheetMade": "{count, plural, one {Das Arbeitsblatt hat # Frage (Version {n}), die Figur maßstabsgetreu.} other {Das Arbeitsblatt hat # Fragen (Version {n}), jede Figur maßstabsgetreu.}}",
+        "testMade": "{count, plural, one {Der Test hat # Frage (Version {n}), die Figur maßstabsgetreu.} other {Der Test hat # Fragen (Version {n}), jede Figur maßstabsgetreu.}}",
+        "sheetChanged": "{count, plural, one {Version {n} hat # Frage, die Figur maßstabsgetreu.} other {Version {n} hat # Fragen, jede Figur maßstabsgetreu.}}",
+        "sheetKeys": "{count, plural, =0 {Keine Lösung konnte berechnet werden.} one {# von {total} hat eine von der App berechnete Lösung.} other {# von {total} haben von der App berechnete Lösungen.}}",
+        "sheetReplaced": "{count, plural, one {Frage {list} ließ sich so nicht zeichnen, daher hat die App eine der gleichen Art eingesetzt.} other {Die Fragen {list} ließen sich so nicht zeichnen, daher hat die App welche der gleichen Art eingesetzt.}}",
+        "sheetUnits": "Die Maße sind in {units}.",
+        "safe": "Deine Anfrage und die Worte darauf haben die Sicherheitsprüfung bestanden.",
+        "students": "Die Kinder sehen es erst, wenn du es zuweist."
+      },
+      "asg": {
+        "noTasks": "{tool} hat noch keine Übungsaufgaben zum Zuweisen. Du kannst das Board aber in einem Live-Raum öffnen.",
+        "noClass": "Du hast noch keine Klasse, der du es zuweisen kannst.",
+        "which": "Welche Klasse?",
+        "pick": "„{title}“ welcher Klasse zuweisen?",
+        "cannot": "Das lässt sich gerade nicht zuweisen: {why}",
+        "confirm": "Prüfe es und tippe dann auf Ausführen. Bis dahin wird nichts zugewiesen."
+      },
+      "start": {
+        "board": "Ein Board mit KI entwerfen",
+        "boardTool": "Ein {tool}-Board mit KI entwerfen",
+        "sheet": "Ein Arbeitsblatt mit KI entwerfen",
+        "test": "Einen Test mit KI entwerfen"
+      },
+      "err": {
+        "chatBusy": "Oomba antwortet noch. Versuch es gleich noch einmal.",
+        "cap": "Es wird schon viel erstellt. Versuch es, wenn einige Karten fertig sind.",
+        "needPick": "Beantworte zuerst jede Frage auf der Karte.",
+        "off": "KI-Entwürfe gehören zum Lehrkräfte-Plan.",
+        "gone": "Das gibt es nicht mehr.",
+        "changedSince": "Es wurde nach dieser Version geändert und bleibt deshalb, wie es ist.",
+        "notFound": "Diese Karte ist nicht mehr offen.",
+        "words": "Einige dieser Wörter sind nicht erlaubt. Ändere sie und versuch es erneut.",
+        "other": "Das hat nicht geklappt. Versuch es noch einmal."
+      },
+      "opt": {
+        "purpose": {
+          "worksheet": "Arbeitsblatt",
+          "test": "Test"
+        },
+        "units": {
+          "none": "Ohne Einheiten",
+          "cm": "cm",
+          "m": "m",
+          "in": "Zoll",
+          "ft": "Fuß"
+        }
+      },
+      "answered": "Gewählt: {list}",
+      "q": {
+        "tool": "Welches Werkzeug?",
+        "grade": "Welche Klassenstufe?",
+        "topic": "Was sollen die Kinder üben?",
+        "count": {
+          "board": "Wie viele Übungsaufgaben?",
+          "sheet": "Wie viele Fragen?"
+        },
+        "purpose": "Arbeitsblatt oder Test?",
+        "units": "Welche Einheiten?"
+      },
+      "hint": {
+        "board": "Zum Beispiel: Stellenwerte bis 100",
+        "sheet": "Zum Beispiel: Flächeninhalt von Rechtecken"
+      },
+      "choose": "Auswählen",
+      "askTitle": {
+        "board": "Ein neues Board",
+        "sheet": "Ein neues Arbeitsblatt oder ein neuer Test"
+      },
+      "showPlan": "Zeig mir den Plan",
+      "pick": {
+        "board": "Welches Board?",
+        "sheet": "Welches Arbeitsblatt oder welcher Test?"
+      },
+      "tell": "Was ich der KI sage",
+      "tellChange": "Die Änderung in deinen Worten",
+      "sent": "An die KI geschickt.",
+      "redone": "Unten geändert.",
+      "make": "Erstellen",
+      "change": "Ändern",
+      "privacy": "Nur diese Worte gehen an die KI. Namen von Kindern nie.",
+      "steps": {
+        "safe": "Sicherheitsprüfung",
+        "draft": "Entwurf",
+        "check": "Jede Aufgabe wird geprüft",
+        "save": "Speichern"
+      },
+      "making": {
+        "board": "Das Board wird erstellt",
+        "sheet": "Wird erstellt"
+      },
+      "changingV": "Version {n} wird erstellt",
+      "eta": {
+        "waiting": "Wartet auf den Start",
+        "longer": "Dauert etwas länger als sonst",
+        "secs": "Meist etwa {n} Sekunden",
+        "secsGuess": "Etwa {n} Sekunden",
+        "mins": "{n, plural, one {Meist etwa # Minute} other {Meist etwa # Minuten}}",
+        "minsGuess": "{n, plural, one {Etwa # Minute} other {Etwa # Minuten}}",
+        "soFar": "{time} bisher"
+      },
+      "leave": "Du kannst diese Seite verlassen: Es läuft weiter, und die Karte füllt sich, wenn es fertig ist.",
+      "retry": "Noch einmal versuchen",
+      "fail": {
+        "budgetDay": "Oombas KI hat das heutige Budget aufgebraucht. Versuch es morgen wieder.",
+        "budgetMonth": "Oombas KI hat das Budget dieses Monats aufgebraucht.",
+        "ai": "Die KI konnte es gerade nicht entwerfen. Versuch es gleich noch einmal.",
+        "empty": "Nichts von dem, was die KI geschickt hat, ließ sich bauen, daher wurde nichts erstellt.",
+        "names": "Lass Namen von Kindern weg: Namen gehen nie an die KI.",
+        "words": "Einige dieser Wörter sind nicht erlaubt, daher wurde nichts erstellt.",
+        "brief": "Beschreibe in ein paar Worten mehr, was du brauchst.",
+        "gone": "Das gibt es nicht mehr, daher wurde nichts geändert.",
+        "notAllowed": "KI-Entwürfe gehören zum Lehrkräfte-Plan.",
+        "restart": "Oomba wurde neu gestartet, während es dies erstellt hat.",
+        "tooMany": "Du hast so viele Arbeitsblätter, wie Figures speichert. Lösche zuerst einige.",
+        "error": "Etwas ist schiefgegangen, daher wurde nichts erstellt."
+      },
+      "pv": {
+        "key": "Lösung: {key}",
+        "box": "Antwortfeld",
+        "build": "Die Kinder bauen es",
+        "keyed": "Lösung",
+        "more": "{count, plural, one {und # weitere Frage} other {und # weitere Fragen}}"
+      },
+      "btn": {
+        "change": "Ändern",
+        "open": {
+          "board": "Board öffnen",
+          "sheet": "Öffnen"
+        },
+        "assign": "Zuweisen",
+        "undo": "Rückgängig"
+      },
+      "undoneLine": "Version {n} wurde mit Rückgängig zurückgenommen.",
+      "line": "{count, plural, one {Version {n} · # Aufgabe · {keyed} mit Lösung} other {Version {n} · # Aufgaben · {keyed} mit Lösung}}",
+      "changeText": "In „{title}“ "
     }
   },
   "favorites": {
@@ -17419,6 +17419,105 @@
   "notebook": {
     "errors": {
       "forbidden": "Nur die Lehrkraft dieses Kindes in dieser Klasse kann die Notizen der Klasse lesen."
+    }
+  },
+  "myLibrary": {
+    "title": "Meine Bibliothek",
+    "lead": "Alles, was du gemacht hast, das Neueste zuerst. Weise es von hier aus zu oder sortiere es in Sammlungen.",
+    "search": "Meine Bibliothek durchsuchen",
+    "searchGo": "Suchen",
+    "filters": "Zeigen",
+    "types": {
+      "all": "Alle",
+      "games": "Spiele",
+      "activities": "Aktivitäten",
+      "boards": "Tafeln",
+      "worksheets": "Arbeitsblätter und Tests",
+      "plans": "Unterrichtspläne",
+      "books": "Bücher",
+      "quizzes": "Quizsets",
+      "rubrics": "Bewertungsraster"
+    },
+    "changed": "Geändert {when}",
+    "more": "Mehr zeigen",
+    "collections": "Sammlungen",
+    "untitledBook": "Buch ohne Titel",
+    "seeAll": "Alles in Meine Bibliothek ansehen",
+    "sub": {
+      "game": "Spiel",
+      "gameDraft": "Spiel · Entwurf",
+      "oomba": "Oomba-Spiel",
+      "activity": "{game}-Aktivität · {size}",
+      "board": "Tafel · {tool}",
+      "boardRecent": "Letzte Tafel · {tool}",
+      "worksheet": "Arbeitsblatt · {count, plural, one {# Frage} other {# Fragen}}",
+      "test": "Test · {count, plural, one {# Frage} other {# Fragen}}",
+      "plan": "Unterrichtsplan · {count, plural, one {# Schritt} other {# Schritte}}",
+      "book": "Buch",
+      "bookCyoa": "Buch · Wähle deinen Weg",
+      "quiz": "Quizset · {count, plural, one {# Frage} other {# Fragen}}",
+      "rubric": "Bewertungsraster · {count, plural, one {# Kriterium} other {# Kriterien}}"
+    },
+    "size": {
+      "problems": "{count, plural, one {# Aufgabe} other {# Aufgaben}}",
+      "questions": "{count, plural, one {# Frage} other {# Fragen}}",
+      "words": "{count, plural, one {# Wort} other {# Wörter}}",
+      "cards": "{count, plural, one {# Karte} other {# Karten}}",
+      "characters": "{count, plural, one {# Zeichen} other {# Zeichen}}",
+      "mistakes": "{count, plural, one {# Fehler} other {# Fehler}}"
+    },
+    "act": {
+      "open": "Öffnen",
+      "edit": "Bearbeiten",
+      "print": "Drucken",
+      "duplicate": "Duplizieren",
+      "copyMine": "In meine Bibliothek kopieren",
+      "delete": "Löschen",
+      "archive": "Archivieren",
+      "startLive": "Live starten",
+      "saveTo": "In Sammlung speichern",
+      "saveGo": "Speichern",
+      "removeFrom": "Aus der Sammlung entfernen"
+    },
+    "confirm": {
+      "deleteActivity": "„{title}“ löschen? Der Link und der Klassencode funktionieren dann nicht mehr. Das kann nicht rückgängig gemacht werden.",
+      "unshareBook": "„{title}“ aus {class} entfernen? Die Schülerinnen und Schüler sehen es dann nicht mehr in ihrer Bibliothek."
+    },
+    "saved": "In der Sammlung gespeichert",
+    "duplicated": "Kopie von „{title}“ erstellt",
+    "deleted": "„{title}“ gelöscht",
+    "archived": "„{title}“ archiviert",
+    "empty": {
+      "all": "Hier ist noch nichts",
+      "allText": "Was du machst, erscheint hier: Spiele, Aktivitäten, Tafeln, Arbeitsblätter, Unterrichtspläne und Bücher.",
+      "allGo": "Ein Spiel bauen",
+      "allGoForTeachers": "Eine Lektion bauen",
+      "games": "Noch keine Spiele",
+      "gamesText": "Spiele, die du mit dem Builder baust, erscheinen hier.",
+      "gamesGo": "Ein Spiel bauen",
+      "activities": "Noch keine Aktivitäten",
+      "activitiesText": "Aktivitäten, die du in Oombas Spielen machst (Arithmetic Lab, Algebra Builder, Time Master, Lernkarten...), erscheinen hier.",
+      "activitiesGo": "Eine Arithmetic-Lab-Aktivität machen",
+      "boards": "Noch keine Tafeln",
+      "boardsText": "Gespeicherte Tafeln aus den Arbeitsmitteln erscheinen hier.",
+      "boardsGo": "Arbeitsmittel öffnen",
+      "worksheets": "Noch keine Arbeitsblätter oder Tests",
+      "worksheetsText": "Arbeitsblätter und Tests, die du in Figures machst, erscheinen hier.",
+      "worksheetsGo": "Figures öffnen",
+      "plans": "Noch keine Unterrichtspläne",
+      "plansText": "Ein Unterrichtsplan hat Schritte: Lesen, Fragen, Spiele. Gib ihm einen Namen, um anzufangen.",
+      "plansLabel": "Neuer Unterrichtsplan",
+      "books": "Noch keine Bücher",
+      "booksText": "Bilderbücher, die du für die Story Library machst, erscheinen hier.",
+      "booksGo": "Ein Buch machen",
+      "quizzes": "Noch keine Quizsets",
+      "quizzesText": "Fragensets, die du live spielst, erscheinen hier.",
+      "quizzesGo": "Ein Quizset machen",
+      "rubrics": "Noch keine Bewertungsraster",
+      "rubricsText": "Bewertungsraster, mit denen du Arbeiten bewertest, erscheinen hier.",
+      "rubricsGo": "Ein Bewertungsraster machen",
+      "search": "Nichts passt zu „{q}“",
+      "searchText": "Probiere andere Wörter oder zeige Alle."
     }
   }
 }

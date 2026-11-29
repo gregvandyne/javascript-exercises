@@ -1982,7 +1982,7 @@ a.cmap-row:hover .cmap-k{text-decoration:underline}
 .shelf-title h2:focus{outline:none}
 .shelf-title p{margin:4px 0 0}
 .shelf-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-.shelf-main>:not(.shelf-head):not(.shelf-games):not(.shelf-note){margin:16px 24px 0}
+.shelf-main>:not(.shelf-head):not(.shelf-games):not(.shelf-note):not(.ml-pane){margin:16px 24px 0}
 .shelf-main>.shelf-empty{margin:0;padding:8px 24px 16px}
 .shelf-empty>p{display:flex;justify-content:center;margin:0}
 .shelf-note{display:grid;gap:6px;margin:0;padding:14px 24px 8px}
@@ -2059,7 +2059,7 @@ a.cmap-row:hover .cmap-k{text-decoration:underline}
   .shelf-foot{margin:0;padding:0}
   .shelf-head{padding:14px 16px}
   .shelf-title h2{font-size:1.3rem}
-  .shelf-main>:not(.shelf-head):not(.shelf-games):not(.shelf-note){margin:12px 16px 0}
+  .shelf-main>:not(.shelf-head):not(.shelf-games):not(.shelf-note):not(.ml-pane){margin:12px 16px 0}
   .shelf-main>.shelf-empty{padding:4px 16px 12px}
   .shelf-note{padding:12px 16px 4px}
   .mygame.shelf-game,.mygame.shelf-game:has(> .gfo-grip){grid-template-columns:56px minmax(0,1fr);padding:12px 16px;gap:10px 12px}
@@ -2210,6 +2210,68 @@ a.cmap-row:hover .cmap-k{text-decoration:underline}
   .lib-none{margin:16px}
   .lib-students>.shelf-head{padding:4px 16px 14px}
   .lib-students>:not(.shelf-head){margin:12px 16px}
+}
+
+/* ---- My library (routes/game-shelf.js libBody, mlRow; docs/decisions.md "One My library (29 Nov)"): a search, the type
+   chips (one row that scrolls sideways on its own, never the page) and one row per thing the teacher made, every kind,
+   on Build, the class page's sidebar and the phone's My library. 44px targets throughout. */
+.ml-pane{display:flex;flex-direction:column;min-width:0}
+.ml-bar{display:flex;gap:8px;margin:0;padding:14px 24px 0}
+.ml-q{flex:1 1 0;min-width:0;min-height:44px}
+.ml-go{flex:none;width:48px;min-width:48px;min-height:44px;padding:0;display:inline-flex;align-items:center;justify-content:center}
+.ml-types{flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;margin:0;padding:10px 24px 12px;border-bottom:1px solid var(--line)}
+.ml-types::-webkit-scrollbar{display:none}
+.ml-types .chip{flex:none;text-decoration:none}
+.ml-types .chip:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.ml-list{list-style:none;margin:0;padding:0}
+.ml-list>li,.shelf-games>.ml-row{margin:0}
+.ml-row{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:12px;align-items:center;padding:12px 24px;border-bottom:1px solid var(--line)}
+.ml-row:has(>.gfo-grip){grid-template-columns:32px 56px minmax(0,1fr) auto;padding-inline-start:12px}
+.ml-cover{display:block;border-radius:12px;overflow:hidden}
+.ml-thumb.coverart{width:56px;height:56px;border-radius:12px;--art:1.6rem}
+.ml-thumb .shot-icon{display:none}
+.ml-ico{display:grid;place-items:center;width:56px;height:56px;border-radius:12px;background:var(--card-2);box-shadow:inset 0 0 0 1px var(--line);color:var(--text)}
+.ml-k-board{background:var(--warn-bg)}
+.ml-k-worksheet,.ml-k-rubric{background:var(--accent-soft)}
+.ml-k-plan,.ml-k-quiz{background:var(--ok-bg)}
+.ml-k-book{background:var(--bad-bg)}
+.ml-body{position:relative;min-width:0;display:flex;flex-direction:column;gap:2px}
+.ml-name{display:block;min-width:0;font-weight:800;font-size:1.05rem;line-height:1.3;color:var(--text);text-decoration:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+a.ml-name:hover{text-decoration:underline}
+.ml-name:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:4px}
+.ml-sub,.ml-meta{min-width:0;color:var(--muted);font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ml-sub{color:var(--text-2,var(--muted))}
+.ml-line{display:flex;align-items:center;justify-content:space-between;gap:4px 8px;flex-wrap:wrap;min-width:0}
+.ml-line>.ml-meta{flex:1 1 8em}
+.ml-tform{margin:0}
+.ml-toggle{min-height:44px;padding:0 14px;border-radius:999px;font-size:.95rem;white-space:nowrap}
+.ml-toggle.is-on{background:var(--ok-bg);color:var(--accent-ink,var(--text));box-shadow:none}
+.ml-acts{display:flex;align-items:center;gap:8px}
+.ml-row .shelf-more{width:44px;min-width:44px;height:44px;min-height:44px;padding:0;border-radius:50%;box-shadow:inset 0 0 0 2px var(--line);font-size:1.2rem}
+.ml-none{padding:8px 24px 18px}
+.ml-none>.row,.ml-none>p{justify-content:center;text-align:center}
+.ml-foot{margin:0;padding:12px 24px}
+.ml-foot .btn{min-height:44px}
+.ml-save{display:grid;gap:6px}
+.ml-save label{display:flex;align-items:center;gap:6px;font-weight:700}
+.ml-save .row{flex-wrap:nowrap;gap:8px}
+.ml-save .input{min-width:0}
+.ml-newplan{display:grid;gap:8px;max-width:520px;margin:0 auto}
+.ml-newplan label{font-weight:700}
+.ml-newplan .row{flex-wrap:nowrap;gap:8px}
+.ml-newplan .input{min-width:0}
+.ml-newplan .form-err:empty{display:none}
+.ml-inlib{border-bottom:1px solid var(--line)}
+.ml-inlib .ml-list>li:last-child{border-bottom:0}
+@media (max-width:639px){
+  .ml-bar{padding:12px 16px 0}
+  .ml-types{padding:10px 16px 12px}
+  .ml-row{grid-template-columns:48px minmax(0,1fr) auto;gap:10px;padding:12px 16px}
+  .ml-row:has(>.gfo-grip){grid-template-columns:28px 48px minmax(0,1fr) auto;padding-inline-start:8px}
+  .ml-thumb.coverart,.ml-ico{width:48px;height:48px}
+  .ml-thumb.coverart{--art:1.35rem}
+  .ml-none{padding:8px 16px 16px}
+  .ml-foot{padding:12px 16px}
 }
 
 /* ---- Folders: drag to reorder (public/js/reorder.js) and Save to folder in a pop-up (public/js/folder-save.js). */

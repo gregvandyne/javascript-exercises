@@ -134,7 +134,7 @@ test('pages: Build shows folders, a folder in its sidebar, Save to folder, the c
   assert.match(klass.text, /href="\/build\/new"/); assert.match(klass.text, /Build new game/); assert.match(klass.text, /New folder/); assert.match(klass.text, /Find Oomba games/);
   assert.doesNotMatch(klass.text, /Ready-made courses/); assert.match(klass.text, new RegExp(`href="/class/${cls.id}\\?folder=${f.id}"`), 'the teacher\'s folders, in the class page\'s sidebar');
   assert.match(klass.text, /Fraction Fun/);
-  const lib = await as(ana)('/teach/lessons?school=x'); assert.equal(lib.status, 302); assert.equal(lib.location, '/build');
+  const lib = await as(ana)('/teach/lessons?school=x'); assert.equal(lib.status, 302); assert.equal(lib.location, '/build?view=library&type=plans');
   const assign = await as(ana)(`/teach/assign?id=${draft.id}&class=${cls.id}`);
   assert.match(assign.text, /Publish this game first/);
   const moon = made(boss, { title: 'Moon Maze' });

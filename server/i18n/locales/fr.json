@@ -5530,190 +5530,6 @@
         "pick": "Quel jeu ?"
       }
     },
-    "companion-tools": {
-      "reply": {
-        "ask": "Quelques choix rapides et je te montre un plan. Rien n’est fait tant que tu ne le dis pas.",
-        "plan": "Voici le plan. Change les mots si tu veux, puis appuie sur Le faire. Rien n’est fait avant.",
-        "which": "Lequel dois-je changer ? Choisis-le ci-dessous. Rien ne change avant.",
-        "change": "Voici le changement pour « {title} ». Appuie sur Le faire pour une nouvelle version. Rien ne change avant.",
-        "making": "C’est en cours sur la carte ci-dessous. Tu peux continuer à écrire en attendant.",
-        "changing": "La version {n} est en cours sur la carte ci-dessous. Tu peux continuer à écrire en attendant.",
-        "undone": "Annulé : la version {n} est revenue.",
-        "undoneNew": "Annulé : il n’est plus là.",
-        "undoKept": "Je l’ai laissé tel quel : il a été changé après cette version, et Annuler effacerait ces changements."
-      },
-      "gradeK": "Maternelle",
-      "grade": "Niveau {g}",
-      "kind": {
-        "board": "Tableau",
-        "sheet": "Fiche",
-        "test": "Test"
-      },
-      "does": {
-        "board": {
-          "tool": "Les élèves utilisent {tool}.",
-          "topic": "Ils s’entraînent à : {topic}.",
-          "tasks": "{count, plural, one {# exercice, disposé par l’appli.} other {# exercices différents, disposés par l’appli.}}",
-          "keys": "Quand un exercice a une case réponse, l’appli calcule sa réponse.",
-          "steps": "De courtes étapes sur le tableau disent quoi faire."
-        },
-        "sheet": {
-          "sheet": "{count, plural, one {Une fiche de # question sur {topic}.} other {Une fiche de # questions sur {topic}.}}",
-          "test": "{count, plural, one {Un test de # question sur {topic}.} other {Un test de # questions sur {topic}.}}",
-          "figures": "Chaque question a une figure dessinée à l’échelle.",
-          "keys": "L’appli calcule chaque réponse et remplace toute question qu’elle ne peut pas dessiner.",
-          "units": "Mesures en {units}.",
-          "after": "Imprime-la avec son corrigé, ou donne-la à une classe."
-        },
-        "change": {
-          "what": "Oomba change « {title} » comme tu l’as écrit ci-dessous.",
-          "keep": "Tout ce que tu n’as pas demandé de changer reste pareil, et toutes les vérifications refont leur travail.",
-          "version": "Ce sera la version {n}. Annuler ramène la version {prev}."
-        }
-      },
-      "say": {
-        "refused": "La vérification de sécurité a arrêté cette demande, donc rien n’a été fait. {why}",
-        "refusedOut": "La vérification de sécurité a arrêté ce que l’IA a écrit, donc rien n’a été enregistré. Essaie d’autres mots.",
-        "boardMade": "{count, plural, one {J’ai fait # exercice avec {tool} (version {n}), et l’appli l’a construit avec les vérifications de l’outil.} other {J’ai fait # exercices avec {tool} (version {n}), et l’appli a construit chacun avec les vérifications de l’outil.}}",
-        "boardChanged": "{count, plural, one {La version {n} a # exercice avec {tool}, construit avec les vérifications de l’outil.} other {La version {n} a # exercices avec {tool}, construits avec les vérifications de l’outil.}}",
-        "boardKeys": "{count, plural, =0 {Aucun exercice n’a de case réponse.} one {# sur {total} a une réponse calculée par l’appli.} other {# sur {total} ont des réponses calculées par l’appli.}}",
-        "boardDropped": "{count, plural, one {# exercice que l’outil ne peut pas montrer a été laissé de côté.} other {# exercices que l’outil ne peut pas montrer ont été laissés de côté.}}",
-        "sheetMade": "{count, plural, one {La fiche a # question (version {n}), sa figure à l’échelle.} other {La fiche a # questions (version {n}), chaque figure à l’échelle.}}",
-        "testMade": "{count, plural, one {Le test a # question (version {n}), sa figure à l’échelle.} other {Le test a # questions (version {n}), chaque figure à l’échelle.}}",
-        "sheetChanged": "{count, plural, one {La version {n} a # question, sa figure à l’échelle.} other {La version {n} a # questions, chaque figure à l’échelle.}}",
-        "sheetKeys": "{count, plural, =0 {Aucune réponse n’a pu être calculée.} one {# sur {total} a une réponse calculée par l’appli.} other {# sur {total} ont des réponses calculées par l’appli.}}",
-        "sheetReplaced": "{count, plural, one {La question {list} ne pouvait pas être dessinée ainsi, donc l’appli en a mis une du même type.} other {Les questions {list} ne pouvaient pas être dessinées ainsi, donc l’appli en a mis du même type.}}",
-        "sheetUnits": "Les mesures sont en {units}.",
-        "safe": "Ta demande et ses mots ont passé la vérification de sécurité.",
-        "students": "Les élèves ne le voient que quand tu le leur donnes."
-      },
-      "asg": {
-        "noTasks": "{tool} n’a pas encore d’exercices à donner. Tu peux quand même ouvrir le tableau dans une salle en direct.",
-        "noClass": "Tu n’as pas encore de classe à qui le donner.",
-        "which": "Quelle classe ?",
-        "pick": "Donner « {title} » à quelle classe ?",
-        "cannot": "Ça ne peut pas être donné pour le moment : {why}",
-        "confirm": "Vérifie, puis appuie sur Le faire. Rien n’est donné avant."
-      },
-      "start": {
-        "board": "Préparer un tableau avec l’IA",
-        "boardTool": "Préparer un tableau {tool} avec l’IA",
-        "sheet": "Préparer une fiche avec l’IA",
-        "test": "Préparer un test avec l’IA"
-      },
-      "err": {
-        "chatBusy": "Oomba répond encore. Réessaie dans un instant.",
-        "cap": "Beaucoup de choses sont déjà en cours. Réessaie quand certaines cartes sont finies.",
-        "needPick": "Réponds d’abord à chaque question de la carte.",
-        "off": "Les brouillons par IA font partie du forfait Enseignant.",
-        "gone": "Ce n’est plus là.",
-        "changedSince": "Il a été changé après cette version, donc il reste tel quel.",
-        "notFound": "Cette carte n’est plus ouverte.",
-        "words": "Certains de ces mots ne sont pas autorisés. Change-les et réessaie.",
-        "other": "Ça n’a pas marché. Réessaie."
-      },
-      "opt": {
-        "purpose": {
-          "worksheet": "Fiche",
-          "test": "Test"
-        },
-        "units": {
-          "none": "Sans unités",
-          "cm": "cm",
-          "m": "m",
-          "in": "po",
-          "ft": "pi"
-        }
-      },
-      "answered": "Choisi : {list}",
-      "q": {
-        "tool": "Quel outil ?",
-        "grade": "Quel niveau ?",
-        "topic": "Sur quoi les élèves doivent-ils s’entraîner ?",
-        "count": {
-          "board": "Combien d’exercices ?",
-          "sheet": "Combien de questions ?"
-        },
-        "purpose": "Une fiche ou un test ?",
-        "units": "Quelles unités ?"
-      },
-      "hint": {
-        "board": "Par exemple : la valeur de position jusqu’à 100",
-        "sheet": "Par exemple : l’aire des rectangles"
-      },
-      "choose": "Choisir",
-      "askTitle": {
-        "board": "Un nouveau tableau",
-        "sheet": "Une nouvelle fiche ou un nouveau test"
-      },
-      "showPlan": "Montre-moi le plan",
-      "pick": {
-        "board": "Quel tableau ?",
-        "sheet": "Quelle fiche ou quel test ?"
-      },
-      "tell": "Ce que je dirai à l’IA",
-      "tellChange": "Le changement, avec tes mots",
-      "sent": "Envoyé à l’IA.",
-      "redone": "Changé ci-dessous.",
-      "make": "Le faire",
-      "change": "Changer",
-      "privacy": "Seuls ces mots vont à l’IA. Jamais les noms des élèves.",
-      "steps": {
-        "safe": "Vérification de sécurité",
-        "draft": "Rédaction",
-        "check": "Vérification de chaque élément",
-        "save": "Enregistrement"
-      },
-      "making": {
-        "board": "Le tableau est en cours",
-        "sheet": "En cours"
-      },
-      "changingV": "La version {n} est en cours",
-      "eta": {
-        "waiting": "En attente de démarrage",
-        "longer": "Un peu plus long que d’habitude",
-        "secs": "D’habitude environ {n} secondes",
-        "secsGuess": "Environ {n} secondes",
-        "mins": "{n, plural, one {D’habitude environ # minute} other {D’habitude environ # minutes}}",
-        "minsGuess": "{n, plural, one {Environ # minute} other {Environ # minutes}}",
-        "soFar": "{time} jusqu’ici"
-      },
-      "leave": "Tu peux quitter cette page : ça continue, et la carte se remplit quand c’est prêt.",
-      "retry": "Réessayer",
-      "fail": {
-        "budgetDay": "L’IA d’Oomba a utilisé le budget du jour. Réessaie demain.",
-        "budgetMonth": "L’IA d’Oomba a utilisé le budget du mois.",
-        "ai": "L’IA n’a pas pu le rédiger pour le moment. Réessaie dans un instant.",
-        "empty": "Rien de ce que l’IA a envoyé ne pouvait être construit, donc rien n’a été fait.",
-        "names": "Laisse de côté les noms des élèves : les noms ne vont jamais à l’IA.",
-        "words": "Certains de ces mots ne sont pas autorisés, donc rien n’a été fait.",
-        "brief": "Dis en quelques mots de plus ce dont tu as besoin.",
-        "gone": "Ce n’est plus là, donc rien n’a été changé.",
-        "notAllowed": "Les brouillons par IA font partie du forfait Enseignant.",
-        "restart": "Oomba a redémarré pendant ce travail.",
-        "tooMany": "Tu as autant de fiches que Figures en garde. Supprimes-en d’abord.",
-        "error": "Quelque chose s’est mal passé, donc rien n’a été fait."
-      },
-      "pv": {
-        "key": "Réponse : {key}",
-        "box": "Case réponse",
-        "build": "Les élèves le construisent",
-        "keyed": "Corrigé",
-        "more": "{count, plural, one {et # autre question} other {et # autres questions}}"
-      },
-      "btn": {
-        "change": "Changer",
-        "open": {
-          "board": "Ouvrir le tableau",
-          "sheet": "L’ouvrir"
-        },
-        "assign": "Donner à la classe",
-        "undo": "Annuler"
-      },
-      "undoneLine": "La version {n} a été retirée avec Annuler.",
-      "line": "{count, plural, one {Version {n} · # élément · {keyed} avec réponse} other {Version {n} · # éléments · {keyed} avec réponse}}",
-      "changeText": "Dans « {title} », "
-    },
     "storybook-setup": {
       "words": "{count, plural, one {# mot} other {# mots}}",
       "remove": "Retirer",
@@ -6673,6 +6489,190 @@
     },
     "notebook": {
       "teacherReads": "L'enseignant de chaque classe peut lire les notes de l'onglet de sa classe. Tes propres onglets restent privés."
+    },
+    "companion-tools": {
+      "reply": {
+        "ask": "Quelques choix rapides et je te montre un plan. Rien n’est fait tant que tu ne le dis pas.",
+        "plan": "Voici le plan. Change les mots si tu veux, puis appuie sur Le faire. Rien n’est fait avant.",
+        "which": "Lequel dois-je changer ? Choisis-le ci-dessous. Rien ne change avant.",
+        "change": "Voici le changement pour « {title} ». Appuie sur Le faire pour une nouvelle version. Rien ne change avant.",
+        "making": "C’est en cours sur la carte ci-dessous. Tu peux continuer à écrire en attendant.",
+        "changing": "La version {n} est en cours sur la carte ci-dessous. Tu peux continuer à écrire en attendant.",
+        "undone": "Annulé : la version {n} est revenue.",
+        "undoneNew": "Annulé : il n’est plus là.",
+        "undoKept": "Je l’ai laissé tel quel : il a été changé après cette version, et Annuler effacerait ces changements."
+      },
+      "gradeK": "Maternelle",
+      "grade": "Niveau {g}",
+      "kind": {
+        "board": "Tableau",
+        "sheet": "Fiche",
+        "test": "Test"
+      },
+      "does": {
+        "board": {
+          "tool": "Les élèves utilisent {tool}.",
+          "topic": "Ils s’entraînent à : {topic}.",
+          "tasks": "{count, plural, one {# exercice, disposé par l’appli.} other {# exercices différents, disposés par l’appli.}}",
+          "keys": "Quand un exercice a une case réponse, l’appli calcule sa réponse.",
+          "steps": "De courtes étapes sur le tableau disent quoi faire."
+        },
+        "sheet": {
+          "sheet": "{count, plural, one {Une fiche de # question sur {topic}.} other {Une fiche de # questions sur {topic}.}}",
+          "test": "{count, plural, one {Un test de # question sur {topic}.} other {Un test de # questions sur {topic}.}}",
+          "figures": "Chaque question a une figure dessinée à l’échelle.",
+          "keys": "L’appli calcule chaque réponse et remplace toute question qu’elle ne peut pas dessiner.",
+          "units": "Mesures en {units}.",
+          "after": "Imprime-la avec son corrigé, ou donne-la à une classe."
+        },
+        "change": {
+          "what": "Oomba change « {title} » comme tu l’as écrit ci-dessous.",
+          "keep": "Tout ce que tu n’as pas demandé de changer reste pareil, et toutes les vérifications refont leur travail.",
+          "version": "Ce sera la version {n}. Annuler ramène la version {prev}."
+        }
+      },
+      "say": {
+        "refused": "La vérification de sécurité a arrêté cette demande, donc rien n’a été fait. {why}",
+        "refusedOut": "La vérification de sécurité a arrêté ce que l’IA a écrit, donc rien n’a été enregistré. Essaie d’autres mots.",
+        "boardMade": "{count, plural, one {J’ai fait # exercice avec {tool} (version {n}), et l’appli l’a construit avec les vérifications de l’outil.} other {J’ai fait # exercices avec {tool} (version {n}), et l’appli a construit chacun avec les vérifications de l’outil.}}",
+        "boardChanged": "{count, plural, one {La version {n} a # exercice avec {tool}, construit avec les vérifications de l’outil.} other {La version {n} a # exercices avec {tool}, construits avec les vérifications de l’outil.}}",
+        "boardKeys": "{count, plural, =0 {Aucun exercice n’a de case réponse.} one {# sur {total} a une réponse calculée par l’appli.} other {# sur {total} ont des réponses calculées par l’appli.}}",
+        "boardDropped": "{count, plural, one {# exercice que l’outil ne peut pas montrer a été laissé de côté.} other {# exercices que l’outil ne peut pas montrer ont été laissés de côté.}}",
+        "sheetMade": "{count, plural, one {La fiche a # question (version {n}), sa figure à l’échelle.} other {La fiche a # questions (version {n}), chaque figure à l’échelle.}}",
+        "testMade": "{count, plural, one {Le test a # question (version {n}), sa figure à l’échelle.} other {Le test a # questions (version {n}), chaque figure à l’échelle.}}",
+        "sheetChanged": "{count, plural, one {La version {n} a # question, sa figure à l’échelle.} other {La version {n} a # questions, chaque figure à l’échelle.}}",
+        "sheetKeys": "{count, plural, =0 {Aucune réponse n’a pu être calculée.} one {# sur {total} a une réponse calculée par l’appli.} other {# sur {total} ont des réponses calculées par l’appli.}}",
+        "sheetReplaced": "{count, plural, one {La question {list} ne pouvait pas être dessinée ainsi, donc l’appli en a mis une du même type.} other {Les questions {list} ne pouvaient pas être dessinées ainsi, donc l’appli en a mis du même type.}}",
+        "sheetUnits": "Les mesures sont en {units}.",
+        "safe": "Ta demande et ses mots ont passé la vérification de sécurité.",
+        "students": "Les élèves ne le voient que quand tu le leur donnes."
+      },
+      "asg": {
+        "noTasks": "{tool} n’a pas encore d’exercices à donner. Tu peux quand même ouvrir le tableau dans une salle en direct.",
+        "noClass": "Tu n’as pas encore de classe à qui le donner.",
+        "which": "Quelle classe ?",
+        "pick": "Donner « {title} » à quelle classe ?",
+        "cannot": "Ça ne peut pas être donné pour le moment : {why}",
+        "confirm": "Vérifie, puis appuie sur Le faire. Rien n’est donné avant."
+      },
+      "start": {
+        "board": "Préparer un tableau avec l’IA",
+        "boardTool": "Préparer un tableau {tool} avec l’IA",
+        "sheet": "Préparer une fiche avec l’IA",
+        "test": "Préparer un test avec l’IA"
+      },
+      "err": {
+        "chatBusy": "Oomba répond encore. Réessaie dans un instant.",
+        "cap": "Beaucoup de choses sont déjà en cours. Réessaie quand certaines cartes sont finies.",
+        "needPick": "Réponds d’abord à chaque question de la carte.",
+        "off": "Les brouillons par IA font partie du forfait Enseignant.",
+        "gone": "Ce n’est plus là.",
+        "changedSince": "Il a été changé après cette version, donc il reste tel quel.",
+        "notFound": "Cette carte n’est plus ouverte.",
+        "words": "Certains de ces mots ne sont pas autorisés. Change-les et réessaie.",
+        "other": "Ça n’a pas marché. Réessaie."
+      },
+      "opt": {
+        "purpose": {
+          "worksheet": "Fiche",
+          "test": "Test"
+        },
+        "units": {
+          "none": "Sans unités",
+          "cm": "cm",
+          "m": "m",
+          "in": "po",
+          "ft": "pi"
+        }
+      },
+      "answered": "Choisi : {list}",
+      "q": {
+        "tool": "Quel outil ?",
+        "grade": "Quel niveau ?",
+        "topic": "Sur quoi les élèves doivent-ils s’entraîner ?",
+        "count": {
+          "board": "Combien d’exercices ?",
+          "sheet": "Combien de questions ?"
+        },
+        "purpose": "Une fiche ou un test ?",
+        "units": "Quelles unités ?"
+      },
+      "hint": {
+        "board": "Par exemple : la valeur de position jusqu’à 100",
+        "sheet": "Par exemple : l’aire des rectangles"
+      },
+      "choose": "Choisir",
+      "askTitle": {
+        "board": "Un nouveau tableau",
+        "sheet": "Une nouvelle fiche ou un nouveau test"
+      },
+      "showPlan": "Montre-moi le plan",
+      "pick": {
+        "board": "Quel tableau ?",
+        "sheet": "Quelle fiche ou quel test ?"
+      },
+      "tell": "Ce que je dirai à l’IA",
+      "tellChange": "Le changement, avec tes mots",
+      "sent": "Envoyé à l’IA.",
+      "redone": "Changé ci-dessous.",
+      "make": "Le faire",
+      "change": "Changer",
+      "privacy": "Seuls ces mots vont à l’IA. Jamais les noms des élèves.",
+      "steps": {
+        "safe": "Vérification de sécurité",
+        "draft": "Rédaction",
+        "check": "Vérification de chaque élément",
+        "save": "Enregistrement"
+      },
+      "making": {
+        "board": "Le tableau est en cours",
+        "sheet": "En cours"
+      },
+      "changingV": "La version {n} est en cours",
+      "eta": {
+        "waiting": "En attente de démarrage",
+        "longer": "Un peu plus long que d’habitude",
+        "secs": "D’habitude environ {n} secondes",
+        "secsGuess": "Environ {n} secondes",
+        "mins": "{n, plural, one {D’habitude environ # minute} other {D’habitude environ # minutes}}",
+        "minsGuess": "{n, plural, one {Environ # minute} other {Environ # minutes}}",
+        "soFar": "{time} jusqu’ici"
+      },
+      "leave": "Tu peux quitter cette page : ça continue, et la carte se remplit quand c’est prêt.",
+      "retry": "Réessayer",
+      "fail": {
+        "budgetDay": "L’IA d’Oomba a utilisé le budget du jour. Réessaie demain.",
+        "budgetMonth": "L’IA d’Oomba a utilisé le budget du mois.",
+        "ai": "L’IA n’a pas pu le rédiger pour le moment. Réessaie dans un instant.",
+        "empty": "Rien de ce que l’IA a envoyé ne pouvait être construit, donc rien n’a été fait.",
+        "names": "Laisse de côté les noms des élèves : les noms ne vont jamais à l’IA.",
+        "words": "Certains de ces mots ne sont pas autorisés, donc rien n’a été fait.",
+        "brief": "Dis en quelques mots de plus ce dont tu as besoin.",
+        "gone": "Ce n’est plus là, donc rien n’a été changé.",
+        "notAllowed": "Les brouillons par IA font partie du forfait Enseignant.",
+        "restart": "Oomba a redémarré pendant ce travail.",
+        "tooMany": "Tu as autant de fiches que Figures en garde. Supprimes-en d’abord.",
+        "error": "Quelque chose s’est mal passé, donc rien n’a été fait."
+      },
+      "pv": {
+        "key": "Réponse : {key}",
+        "box": "Case réponse",
+        "build": "Les élèves le construisent",
+        "keyed": "Corrigé",
+        "more": "{count, plural, one {et # autre question} other {et # autres questions}}"
+      },
+      "btn": {
+        "change": "Changer",
+        "open": {
+          "board": "Ouvrir le tableau",
+          "sheet": "L’ouvrir"
+        },
+        "assign": "Donner à la classe",
+        "undo": "Annuler"
+      },
+      "undoneLine": "La version {n} a été retirée avec Annuler.",
+      "line": "{count, plural, one {Version {n} · # élément · {keyed} avec réponse} other {Version {n} · # éléments · {keyed} avec réponse}}",
+      "changeText": "Dans « {title} », "
     }
   },
   "favorites": {
@@ -17418,6 +17418,105 @@
   "notebook": {
     "errors": {
       "forbidden": "Seul l'enseignant de cet élève dans cette classe peut lire les notes de la classe."
+    }
+  },
+  "myLibrary": {
+    "title": "Ma bibliothèque",
+    "lead": "Tout ce que vous avez créé, le plus récent d’abord. Attribuez-le d’ici ou rangez-le dans des collections.",
+    "search": "Chercher dans ma bibliothèque",
+    "searchGo": "Chercher",
+    "filters": "Afficher",
+    "types": {
+      "all": "Tout",
+      "games": "Jeux",
+      "activities": "Activités",
+      "boards": "Tableaux",
+      "worksheets": "Fiches et tests",
+      "plans": "Plans de cours",
+      "books": "Livres",
+      "quizzes": "Quiz",
+      "rubrics": "Grilles d'évaluation"
+    },
+    "changed": "Modifié {when}",
+    "more": "Afficher plus",
+    "collections": "Collections",
+    "untitledBook": "Livre sans titre",
+    "seeAll": "Tout voir dans Ma bibliothèque",
+    "sub": {
+      "game": "Jeu",
+      "gameDraft": "Jeu · Brouillon",
+      "oomba": "Jeu Oomba",
+      "activity": "Activité {game} · {size}",
+      "board": "Tableau · {tool}",
+      "boardRecent": "Tableau récent · {tool}",
+      "worksheet": "Fiche · {count, plural, one {# question} other {# questions}}",
+      "test": "Test · {count, plural, one {# question} other {# questions}}",
+      "plan": "Plan de cours · {count, plural, one {# étape} other {# étapes}}",
+      "book": "Livre",
+      "bookCyoa": "Livre · Choisis ton chemin",
+      "quiz": "Quiz · {count, plural, one {# question} other {# questions}}",
+      "rubric": "Grille · {count, plural, one {# critère} other {# critères}}"
+    },
+    "size": {
+      "problems": "{count, plural, one {# problème} other {# problèmes}}",
+      "questions": "{count, plural, one {# question} other {# questions}}",
+      "words": "{count, plural, one {# mot} other {# mots}}",
+      "cards": "{count, plural, one {# carte} other {# cartes}}",
+      "characters": "{count, plural, one {# caractère} other {# caractères}}",
+      "mistakes": "{count, plural, one {# erreur} other {# erreurs}}"
+    },
+    "act": {
+      "open": "Ouvrir",
+      "edit": "Modifier",
+      "print": "Imprimer",
+      "duplicate": "Dupliquer",
+      "copyMine": "Copier dans ma bibliothèque",
+      "delete": "Supprimer",
+      "archive": "Archiver",
+      "startLive": "Lancer en direct",
+      "saveTo": "Enregistrer dans une collection",
+      "saveGo": "Enregistrer",
+      "removeFrom": "Retirer de la collection"
+    },
+    "confirm": {
+      "deleteActivity": "Supprimer « {title} » ? Son lien et son code de classe ne marcheront plus. C’est définitif.",
+      "unshareBook": "Retirer « {title} » de {class} ? Les élèves ne le verront plus dans leur bibliothèque."
+    },
+    "saved": "Enregistré dans la collection",
+    "duplicated": "Copie de « {title} » créée",
+    "deleted": "« {title} » supprimé",
+    "archived": "« {title} » archivé",
+    "empty": {
+      "all": "Rien ici pour l’instant",
+      "allText": "Ce que vous créez apparaît ici : jeux, activités, tableaux, fiches, plans de cours et livres.",
+      "allGo": "Créer un jeu",
+      "allGoForTeachers": "Créer une leçon",
+      "games": "Pas encore de jeux",
+      "gamesText": "Les jeux que vous créez avec le Builder apparaissent ici.",
+      "gamesGo": "Créer un jeu",
+      "activities": "Pas encore d’activités",
+      "activitiesText": "Les activités que vous créez dans les jeux d’Oomba (Arithmetic Lab, Algebra Builder, Time Master, cartes mémoire...) apparaissent ici.",
+      "activitiesGo": "Créer une activité Arithmetic Lab",
+      "boards": "Pas encore de tableaux",
+      "boardsText": "Les tableaux de manipulables que vous enregistrez apparaissent ici.",
+      "boardsGo": "Ouvrir les Manipulables",
+      "worksheets": "Pas encore de fiches ni de tests",
+      "worksheetsText": "Les fiches et tests que vous créez dans Figures apparaissent ici.",
+      "worksheetsGo": "Ouvrir Figures",
+      "plans": "Pas encore de plans de cours",
+      "plansText": "Un plan de cours contient des étapes : lecture, questions, jeux. Donnez-lui un nom pour commencer.",
+      "plansLabel": "Nouveau plan de cours",
+      "books": "Pas encore de livres",
+      "booksText": "Les livres illustrés que vous créez pour la Story Library apparaissent ici.",
+      "booksGo": "Créer un livre",
+      "quizzes": "Pas encore de quiz",
+      "quizzesText": "Les séries de questions que vous lancez en direct apparaissent ici.",
+      "quizzesGo": "Créer un quiz",
+      "rubrics": "Pas encore de grilles",
+      "rubricsText": "Les grilles d’évaluation que vous créez pour noter les travaux apparaissent ici.",
+      "rubricsGo": "Créer une grille",
+      "search": "Rien ne correspond à « {q} »",
+      "searchText": "Essayez d’autres mots, ou affichez Tout."
     }
   }
 }

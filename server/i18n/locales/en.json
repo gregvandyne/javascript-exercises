@@ -5974,190 +5974,6 @@
         "pick": "Which game?"
       }
     },
-    "companion-tools": {
-      "reply": {
-        "ask": "A few quick picks and I'll show you a plan. Nothing is made until you say so.",
-        "plan": "Here's the plan. Change the words if you like, then press Make it. Nothing is made until then.",
-        "which": "Which one should I change? Pick it below. Nothing changes until you say so.",
-        "change": "Here's the change for “{title}”. Press Make it to make a new version. Nothing changes until then.",
-        "making": "It's being made on the card below. You can keep chatting meanwhile.",
-        "changing": "Version {n} is being made on the card below. You can keep chatting meanwhile.",
-        "undone": "Undone: version {n} is back.",
-        "undoneNew": "Undone: it's gone again.",
-        "undoKept": "I left it as it is: it was changed after that version, so Undo would lose those changes."
-      },
-      "gradeK": "Kindergarten",
-      "grade": "Grade {g}",
-      "kind": {
-        "board": "Board",
-        "sheet": "Worksheet",
-        "test": "Test"
-      },
-      "does": {
-        "board": {
-          "tool": "Students use {tool}.",
-          "topic": "They practice: {topic}.",
-          "tasks": "{count, plural, one {# practice task, laid out by the app.} other {# practice tasks, each different, laid out by the app.}}",
-          "keys": "Where a task has an answer box, the app works out its answer key.",
-          "steps": "Short steps on the board say what to do."
-        },
-        "sheet": {
-          "sheet": "{count, plural, one {A worksheet with # question on {topic}.} other {A worksheet with # questions on {topic}.}}",
-          "test": "{count, plural, one {A test with # question on {topic}.} other {A test with # questions on {topic}.}}",
-          "figures": "Each question has a figure drawn to scale.",
-          "keys": "The app works out every answer key and replaces any question it can't draw.",
-          "units": "Measures in {units}.",
-          "after": "Print it with its answer key, or assign it to a class."
-        },
-        "change": {
-          "what": "Oomba changes “{title}” the way you wrote below.",
-          "keep": "Everything you didn't ask to change stays as it is, and every check runs again.",
-          "version": "It becomes version {n}. Undo brings back version {prev}."
-        }
-      },
-      "say": {
-        "refused": "The safety check stopped this request, so nothing was made. {why}",
-        "refusedOut": "The safety check stopped what the drafter wrote, so nothing was saved. Try other words.",
-        "boardMade": "{count, plural, one {I made # practice task on {tool} (version {n}), and the app built it with the tool's own checks.} other {I made # practice tasks on {tool} (version {n}), and the app built each one with the tool's own checks.}}",
-        "boardChanged": "{count, plural, one {Version {n} has # practice task on {tool}, built with the tool's own checks.} other {Version {n} has # practice tasks on {tool}, built with the tool's own checks.}}",
-        "boardKeys": "{count, plural, =0 {No task has an answer box.} one {# of {total} has an answer key the app worked out.} other {# of {total} have answer keys the app worked out.}}",
-        "boardDropped": "{count, plural, one {# task the tool can't show was left out.} other {# tasks the tool can't show were left out.}}",
-        "sheetMade": "{count, plural, one {The worksheet has # question (version {n}), its figure drawn to scale.} other {The worksheet has # questions (version {n}), each figure drawn to scale.}}",
-        "testMade": "{count, plural, one {The test has # question (version {n}), its figure drawn to scale.} other {The test has # questions (version {n}), each figure drawn to scale.}}",
-        "sheetChanged": "{count, plural, one {Version {n} has # question, its figure drawn to scale.} other {Version {n} has # questions, each figure drawn to scale.}}",
-        "sheetKeys": "{count, plural, =0 {No answer key could be worked out.} one {# of {total} has an answer key the app worked out.} other {# of {total} have answer keys the app worked out.}}",
-        "sheetReplaced": "{count, plural, one {Question {list} couldn't be drawn as written, so the app put in one of the same kind.} other {Questions {list} couldn't be drawn as written, so the app put in ones of the same kind.}}",
-        "sheetUnits": "The measures are in {units}.",
-        "safe": "Your request and the words on it passed the safety check.",
-        "students": "Students only see it when you assign it."
-      },
-      "asg": {
-        "noTasks": "{tool} has no practice tasks to assign yet. You can still open the board in a live room.",
-        "noClass": "You don't have a class to assign it to yet.",
-        "which": "Which class?",
-        "pick": "Assign “{title}” to which class?",
-        "cannot": "That can't be assigned right now: {why}",
-        "confirm": "Check it, then press Do it. Nothing is assigned until then."
-      },
-      "start": {
-        "board": "Draft a board with AI",
-        "boardTool": "Draft a {tool} board with AI",
-        "sheet": "Draft a worksheet with AI",
-        "test": "Draft a test with AI"
-      },
-      "err": {
-        "chatBusy": "Oomba is still answering. Try again in a moment.",
-        "cap": "A lot is being made already. Try again when some cards are done.",
-        "needPick": "Answer each question on the card first.",
-        "off": "Drafting with AI is part of the Teacher plan.",
-        "gone": "That isn't there any more.",
-        "changedSince": "It was changed after that version, so it stays as it is.",
-        "notFound": "That card isn't open any more.",
-        "words": "Some of those words aren't allowed. Change them and try again.",
-        "other": "That didn't work. Try again."
-      },
-      "opt": {
-        "purpose": {
-          "worksheet": "Worksheet",
-          "test": "Test"
-        },
-        "units": {
-          "none": "No units",
-          "cm": "cm",
-          "m": "m",
-          "in": "in",
-          "ft": "ft"
-        }
-      },
-      "answered": "Picked: {list}",
-      "q": {
-        "tool": "Which tool?",
-        "grade": "Which grade?",
-        "topic": "What should students practice?",
-        "count": {
-          "board": "How many practice tasks?",
-          "sheet": "How many questions?"
-        },
-        "purpose": "A worksheet or a test?",
-        "units": "Which units?"
-      },
-      "hint": {
-        "board": "Like: place value to 100",
-        "sheet": "Like: area of rectangles"
-      },
-      "choose": "Choose",
-      "askTitle": {
-        "board": "A new board",
-        "sheet": "A new worksheet or test"
-      },
-      "showPlan": "Show me the plan",
-      "pick": {
-        "board": "Which board?",
-        "sheet": "Which worksheet or test?"
-      },
-      "tell": "What I'll tell the drafter",
-      "tellChange": "The change, in your words",
-      "sent": "Sent to the drafter.",
-      "redone": "Changed below.",
-      "make": "Make it",
-      "change": "Change",
-      "privacy": "Only these words go to the AI. Students' names never do.",
-      "steps": {
-        "safe": "Checking for safety",
-        "draft": "Drafting",
-        "check": "Checking every item",
-        "save": "Saving"
-      },
-      "making": {
-        "board": "Making the board",
-        "sheet": "Making it"
-      },
-      "changingV": "Making version {n}",
-      "eta": {
-        "waiting": "Waiting to start",
-        "longer": "Taking a little longer than usual",
-        "secs": "Usually about {n} seconds",
-        "secsGuess": "About {n} seconds",
-        "mins": "{n, plural, one {Usually about # minute} other {Usually about # minutes}}",
-        "minsGuess": "{n, plural, one {About # minute} other {About # minutes}}",
-        "soFar": "{time} so far"
-      },
-      "leave": "You can leave this page: it carries on, and the card fills in when it's ready.",
-      "retry": "Try again",
-      "fail": {
-        "budgetDay": "Oomba's AI has used up today's budget. Try again tomorrow.",
-        "budgetMonth": "Oomba's AI has used up this month's budget.",
-        "ai": "The AI couldn't draft it just now. Try again in a moment.",
-        "empty": "None of what the drafter sent could be built, so nothing was made.",
-        "names": "Leave students' names out: names never go to the AI.",
-        "words": "Some of those words aren't allowed, so nothing was made.",
-        "brief": "Say a few more words about what you need.",
-        "gone": "It isn't there any more, so nothing was changed.",
-        "notAllowed": "Drafting with AI is part of the Teacher plan.",
-        "restart": "Oomba restarted while making this.",
-        "tooMany": "You have as many worksheets as Figures keeps. Delete some first.",
-        "error": "Something went wrong, so nothing was made."
-      },
-      "pv": {
-        "key": "Key: {key}",
-        "box": "Answer box",
-        "build": "Students build it",
-        "keyed": "Answer key",
-        "more": "{count, plural, one {and # more question} other {and # more questions}}"
-      },
-      "btn": {
-        "change": "Change",
-        "open": {
-          "board": "Open the board",
-          "sheet": "Open it"
-        },
-        "assign": "Assign",
-        "undo": "Undo"
-      },
-      "undoneLine": "Version {n} was taken back with Undo.",
-      "line": "{count, plural, one {Version {n} · # item · {keyed} with answer keys} other {Version {n} · # items · {keyed} with answer keys}}",
-      "changeText": "In “{title}”, "
-    },
     "storybook-setup": {
       "words": "{count, plural, one {# word} other {# words}}",
       "remove": "Remove",
@@ -7706,6 +7522,190 @@
       "doneAdded": "That is {base} questions, plus {count, plural, one {# for a miss} other {# for misses}}.",
       "doneAddedRow": "That is {base} questions, plus {count, plural, one {# for a miss} other {# for misses}} and {extra, plural, one {# to end a level on two right in a row} other {# to end levels on two right in a row}}.",
       "firstTry": "{n} of {total} right on the first try"
+    },
+    "companion-tools": {
+      "reply": {
+        "ask": "A few quick picks and I'll show you a plan. Nothing is made until you say so.",
+        "plan": "Here's the plan. Change the words if you like, then press Make it. Nothing is made until then.",
+        "which": "Which one should I change? Pick it below. Nothing changes until you say so.",
+        "change": "Here's the change for “{title}”. Press Make it to make a new version. Nothing changes until then.",
+        "making": "It's being made on the card below. You can keep chatting meanwhile.",
+        "changing": "Version {n} is being made on the card below. You can keep chatting meanwhile.",
+        "undone": "Undone: version {n} is back.",
+        "undoneNew": "Undone: it's gone again.",
+        "undoKept": "I left it as it is: it was changed after that version, so Undo would lose those changes."
+      },
+      "gradeK": "Kindergarten",
+      "grade": "Grade {g}",
+      "kind": {
+        "board": "Board",
+        "sheet": "Worksheet",
+        "test": "Test"
+      },
+      "does": {
+        "board": {
+          "tool": "Students use {tool}.",
+          "topic": "They practice: {topic}.",
+          "tasks": "{count, plural, one {# practice task, laid out by the app.} other {# practice tasks, each different, laid out by the app.}}",
+          "keys": "Where a task has an answer box, the app works out its answer key.",
+          "steps": "Short steps on the board say what to do."
+        },
+        "sheet": {
+          "sheet": "{count, plural, one {A worksheet with # question on {topic}.} other {A worksheet with # questions on {topic}.}}",
+          "test": "{count, plural, one {A test with # question on {topic}.} other {A test with # questions on {topic}.}}",
+          "figures": "Each question has a figure drawn to scale.",
+          "keys": "The app works out every answer key and replaces any question it can't draw.",
+          "units": "Measures in {units}.",
+          "after": "Print it with its answer key, or assign it to a class."
+        },
+        "change": {
+          "what": "Oomba changes “{title}” the way you wrote below.",
+          "keep": "Everything you didn't ask to change stays as it is, and every check runs again.",
+          "version": "It becomes version {n}. Undo brings back version {prev}."
+        }
+      },
+      "say": {
+        "refused": "The safety check stopped this request, so nothing was made. {why}",
+        "refusedOut": "The safety check stopped what the drafter wrote, so nothing was saved. Try other words.",
+        "boardMade": "{count, plural, one {I made # practice task on {tool} (version {n}), and the app built it with the tool's own checks.} other {I made # practice tasks on {tool} (version {n}), and the app built each one with the tool's own checks.}}",
+        "boardChanged": "{count, plural, one {Version {n} has # practice task on {tool}, built with the tool's own checks.} other {Version {n} has # practice tasks on {tool}, built with the tool's own checks.}}",
+        "boardKeys": "{count, plural, =0 {No task has an answer box.} one {# of {total} has an answer key the app worked out.} other {# of {total} have answer keys the app worked out.}}",
+        "boardDropped": "{count, plural, one {# task the tool can't show was left out.} other {# tasks the tool can't show were left out.}}",
+        "sheetMade": "{count, plural, one {The worksheet has # question (version {n}), its figure drawn to scale.} other {The worksheet has # questions (version {n}), each figure drawn to scale.}}",
+        "testMade": "{count, plural, one {The test has # question (version {n}), its figure drawn to scale.} other {The test has # questions (version {n}), each figure drawn to scale.}}",
+        "sheetChanged": "{count, plural, one {Version {n} has # question, its figure drawn to scale.} other {Version {n} has # questions, each figure drawn to scale.}}",
+        "sheetKeys": "{count, plural, =0 {No answer key could be worked out.} one {# of {total} has an answer key the app worked out.} other {# of {total} have answer keys the app worked out.}}",
+        "sheetReplaced": "{count, plural, one {Question {list} couldn't be drawn as written, so the app put in one of the same kind.} other {Questions {list} couldn't be drawn as written, so the app put in ones of the same kind.}}",
+        "sheetUnits": "The measures are in {units}.",
+        "safe": "Your request and the words on it passed the safety check.",
+        "students": "Students only see it when you assign it."
+      },
+      "asg": {
+        "noTasks": "{tool} has no practice tasks to assign yet. You can still open the board in a live room.",
+        "noClass": "You don't have a class to assign it to yet.",
+        "which": "Which class?",
+        "pick": "Assign “{title}” to which class?",
+        "cannot": "That can't be assigned right now: {why}",
+        "confirm": "Check it, then press Do it. Nothing is assigned until then."
+      },
+      "start": {
+        "board": "Draft a board with AI",
+        "boardTool": "Draft a {tool} board with AI",
+        "sheet": "Draft a worksheet with AI",
+        "test": "Draft a test with AI"
+      },
+      "err": {
+        "chatBusy": "Oomba is still answering. Try again in a moment.",
+        "cap": "A lot is being made already. Try again when some cards are done.",
+        "needPick": "Answer each question on the card first.",
+        "off": "Drafting with AI is part of the Teacher plan.",
+        "gone": "That isn't there any more.",
+        "changedSince": "It was changed after that version, so it stays as it is.",
+        "notFound": "That card isn't open any more.",
+        "words": "Some of those words aren't allowed. Change them and try again.",
+        "other": "That didn't work. Try again."
+      },
+      "opt": {
+        "purpose": {
+          "worksheet": "Worksheet",
+          "test": "Test"
+        },
+        "units": {
+          "none": "No units",
+          "cm": "cm",
+          "m": "m",
+          "in": "in",
+          "ft": "ft"
+        }
+      },
+      "answered": "Picked: {list}",
+      "q": {
+        "tool": "Which tool?",
+        "grade": "Which grade?",
+        "topic": "What should students practice?",
+        "count": {
+          "board": "How many practice tasks?",
+          "sheet": "How many questions?"
+        },
+        "purpose": "A worksheet or a test?",
+        "units": "Which units?"
+      },
+      "hint": {
+        "board": "Like: place value to 100",
+        "sheet": "Like: area of rectangles"
+      },
+      "choose": "Choose",
+      "askTitle": {
+        "board": "A new board",
+        "sheet": "A new worksheet or test"
+      },
+      "showPlan": "Show me the plan",
+      "pick": {
+        "board": "Which board?",
+        "sheet": "Which worksheet or test?"
+      },
+      "tell": "What I'll tell the drafter",
+      "tellChange": "The change, in your words",
+      "sent": "Sent to the drafter.",
+      "redone": "Changed below.",
+      "make": "Make it",
+      "change": "Change",
+      "privacy": "Only these words go to the AI. Students' names never do.",
+      "steps": {
+        "safe": "Checking for safety",
+        "draft": "Drafting",
+        "check": "Checking every item",
+        "save": "Saving"
+      },
+      "making": {
+        "board": "Making the board",
+        "sheet": "Making it"
+      },
+      "changingV": "Making version {n}",
+      "eta": {
+        "waiting": "Waiting to start",
+        "longer": "Taking a little longer than usual",
+        "secs": "Usually about {n} seconds",
+        "secsGuess": "About {n} seconds",
+        "mins": "{n, plural, one {Usually about # minute} other {Usually about # minutes}}",
+        "minsGuess": "{n, plural, one {About # minute} other {About # minutes}}",
+        "soFar": "{time} so far"
+      },
+      "leave": "You can leave this page: it carries on, and the card fills in when it's ready.",
+      "retry": "Try again",
+      "fail": {
+        "budgetDay": "Oomba's AI has used up today's budget. Try again tomorrow.",
+        "budgetMonth": "Oomba's AI has used up this month's budget.",
+        "ai": "The AI couldn't draft it just now. Try again in a moment.",
+        "empty": "None of what the drafter sent could be built, so nothing was made.",
+        "names": "Leave students' names out: names never go to the AI.",
+        "words": "Some of those words aren't allowed, so nothing was made.",
+        "brief": "Say a few more words about what you need.",
+        "gone": "It isn't there any more, so nothing was changed.",
+        "notAllowed": "Drafting with AI is part of the Teacher plan.",
+        "restart": "Oomba restarted while making this.",
+        "tooMany": "You have as many worksheets as Figures keeps. Delete some first.",
+        "error": "Something went wrong, so nothing was made."
+      },
+      "pv": {
+        "key": "Key: {key}",
+        "box": "Answer box",
+        "build": "Students build it",
+        "keyed": "Answer key",
+        "more": "{count, plural, one {and # more question} other {and # more questions}}"
+      },
+      "btn": {
+        "change": "Change",
+        "open": {
+          "board": "Open the board",
+          "sheet": "Open it"
+        },
+        "assign": "Assign",
+        "undo": "Undo"
+      },
+      "undoneLine": "Version {n} was taken back with Undo.",
+      "line": "{count, plural, one {Version {n} · # item · {keyed} with answer keys} other {Version {n} · # items · {keyed} with answer keys}}",
+      "changeText": "In “{title}”, "
     }
   },
   "favorites": {
@@ -19123,6 +19123,105 @@
       "tags": "English, grammar, writing",
       "terms": "grammar, punctuation, commas, capital letters, nouns, verbs, writing, English",
       "units": "Units for “{text}”"
+    }
+  },
+  "myLibrary": {
+    "title": "My library",
+    "lead": "Everything you made, newest first. Assign from here, or sort things into collections.",
+    "search": "Search my library",
+    "searchGo": "Search",
+    "filters": "Show",
+    "types": {
+      "all": "All",
+      "games": "Games",
+      "activities": "Activities",
+      "boards": "Boards",
+      "worksheets": "Worksheets and tests",
+      "plans": "Lesson plans",
+      "books": "Books",
+      "quizzes": "Quiz sets",
+      "rubrics": "Rubrics"
+    },
+    "changed": "Changed {when}",
+    "more": "Show more",
+    "collections": "Collections",
+    "untitledBook": "Untitled book",
+    "seeAll": "See all in My library",
+    "sub": {
+      "game": "Game",
+      "gameDraft": "Game · Draft",
+      "oomba": "Oomba game",
+      "activity": "{game} activity · {size}",
+      "board": "Board · {tool}",
+      "boardRecent": "Recent board · {tool}",
+      "worksheet": "Worksheet · {count, plural, one {# question} other {# questions}}",
+      "test": "Test · {count, plural, one {# question} other {# questions}}",
+      "plan": "Lesson plan · {count, plural, one {# step} other {# steps}}",
+      "book": "Book",
+      "bookCyoa": "Book · Choose your path",
+      "quiz": "Quiz set · {count, plural, one {# question} other {# questions}}",
+      "rubric": "Rubric · {count, plural, one {# criterion} other {# criteria}}"
+    },
+    "size": {
+      "problems": "{count, plural, one {# problem} other {# problems}}",
+      "questions": "{count, plural, one {# question} other {# questions}}",
+      "words": "{count, plural, one {# word} other {# words}}",
+      "cards": "{count, plural, one {# card} other {# cards}}",
+      "characters": "{count, plural, one {# character} other {# characters}}",
+      "mistakes": "{count, plural, one {# mistake} other {# mistakes}}"
+    },
+    "act": {
+      "open": "Open",
+      "edit": "Edit",
+      "print": "Print",
+      "duplicate": "Duplicate",
+      "copyMine": "Copy to my library",
+      "delete": "Delete",
+      "archive": "Archive",
+      "startLive": "Start live",
+      "saveTo": "Save to collection",
+      "saveGo": "Save",
+      "removeFrom": "Remove from collection"
+    },
+    "confirm": {
+      "deleteActivity": "Delete “{title}”? Its link and class code stop working. This can’t be undone.",
+      "unshareBook": "Take “{title}” off {class}? Its students won’t see it in their library any more."
+    },
+    "saved": "Saved to the collection",
+    "duplicated": "Made a copy of “{title}”",
+    "deleted": "Deleted “{title}”",
+    "archived": "Archived “{title}”",
+    "empty": {
+      "all": "Nothing here yet",
+      "allText": "What you make shows up here: games, activities, boards, worksheets, lesson plans and books.",
+      "allGo": "Build a game",
+      "allGoForTeachers": "Build a lesson",
+      "games": "No games yet",
+      "gamesText": "Games you build with the Builder show up here.",
+      "gamesGo": "Build a game",
+      "activities": "No activities yet",
+      "activitiesText": "Activities you make in Oomba's games (Arithmetic Lab, Algebra Builder, Time Master, flashcards...) show up here.",
+      "activitiesGo": "Make an Arithmetic Lab activity",
+      "boards": "No boards yet",
+      "boardsText": "Manipulatives boards you save show up here.",
+      "boardsGo": "Open Manipulatives",
+      "worksheets": "No worksheets or tests yet",
+      "worksheetsText": "Worksheets and tests you make in Figures show up here.",
+      "worksheetsGo": "Open Figures",
+      "plans": "No lesson plans yet",
+      "plansText": "A lesson plan holds steps: reading, questions, games. Give it a name to start one.",
+      "plansLabel": "New lesson plan",
+      "books": "No books yet",
+      "booksText": "Picture books you make for the Story Library show up here.",
+      "booksGo": "Make a book",
+      "quizzes": "No quiz sets yet",
+      "quizzesText": "Question sets you host live show up here.",
+      "quizzesGo": "Make a quiz set",
+      "rubrics": "No rubrics yet",
+      "rubricsText": "Rubrics you make for marking work show up here.",
+      "rubricsGo": "Make a rubric",
+      "search": "Nothing matches “{q}”",
+      "searchText": "Try other words, or show All."
     }
   }
 }

@@ -1689,12 +1689,30 @@ export const MIGRATIONS = [
     CREATE INDEX IF NOT EXISTS step_progress_reviewer ON step_progress(reviewed_by) WHERE reviewed_by IS NOT NULL;
     CREATE INDEX IF NOT EXISTS class_lessons_assigner ON class_lessons(assigned_by);
     CREATE INDEX IF NOT EXISTS friends_incoming ON friends(friend_id, status);`],
+  // One My library (docs/decisions.md "One My library (29 Nov)"; services/my-library.js). A collection (game_folders)
+  // holds any kind of thing its owner made, not only games: game_folder_items gets a kind ('game', 'activity', 'board',
+  // 'worksheet', 'plan', 'book', 'quiz', 'rubric'), and game_id holds that item's id. The table is rebuilt so the key is
+  // (folder, kind, id); every row it had is kept as a 'game' with its position, so existing folders and their order stay.
+  // The indexes are for the library's newest-first lists of one owner's things.
+  ['0153_one_library', `
+    CREATE TABLE game_folder_items_new (folder_id TEXT NOT NULL, kind TEXT NOT NULL DEFAULT 'game', game_id TEXT NOT NULL,
+      position INTEGER NOT NULL DEFAULT 0, added_at INTEGER NOT NULL, PRIMARY KEY (folder_id, kind, game_id));
+    INSERT INTO game_folder_items_new(folder_id, kind, game_id, position, added_at) SELECT folder_id, 'game', game_id, position, added_at FROM game_folder_items;
+    DROP TABLE game_folder_items;
+    ALTER TABLE game_folder_items_new RENAME TO game_folder_items;
+    CREATE INDEX IF NOT EXISTS game_folder_items_game ON game_folder_items(game_id);
+    CREATE INDEX IF NOT EXISTS games_owner_updated ON games(owner_id, updated_at);
+    CREATE INDEX IF NOT EXISTS game_sets_owner_updated ON game_sets(owner_id, updated_at);
+    CREATE INDEX IF NOT EXISTS lessons_owner_kind ON lessons(owner_id, kind, updated_at);
+    CREATE INDEX IF NOT EXISTS rubrics_owner_updated ON rubrics(owner_id, updated_at);
+    CREATE INDEX IF NOT EXISTS live_sets_owner_updated ON live_sets(owner_id, updated_at);
+    CREATE INDEX IF NOT EXISTS class_lessons_lesson ON class_lessons(lesson_id);`],
   // Versions of a board or a worksheet made or changed in the Oomba chat (services/companion-tools.js; docs/decisions.md
   // "Manipulatives and Figures AI in the chat (29 Nov)"): one row per version (n from 1). A change to a board or a
   // worksheet that has none yet keeps the item as it was as version 1 first. job_id: the oomba_jobs row that made it
   // (null for that first "as it was"). Goes with the account; a board or worksheet deleted takes its rows with it
   // (forgetItem). Never a student's work.
-  ['0156_chat_item_versions', `
+  ['0154_chat_item_versions', `
     CREATE TABLE IF NOT EXISTS chat_item_versions (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       kind TEXT NOT NULL, item_id TEXT NOT NULL, n INTEGER NOT NULL, job_id TEXT, title TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);
     CREATE UNIQUE INDEX IF NOT EXISTS chat_item_versions_n ON chat_item_versions(kind, item_id, n);`],

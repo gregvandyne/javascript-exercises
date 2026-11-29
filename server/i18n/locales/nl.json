@@ -5531,190 +5531,6 @@
         "pick": "Welk spel?"
       }
     },
-    "companion-tools": {
-      "reply": {
-        "ask": "Een paar snelle keuzes en ik laat je een plan zien. Er wordt niets gemaakt tot jij het zegt.",
-        "plan": "Hier is het plan. Pas de woorden aan als je wilt en tik dan op Doen. Tot dan wordt er niets gemaakt.",
-        "which": "Welke moet ik veranderen? Kies hieronder. Tot dan verandert er niets.",
-        "change": "Hier is de wijziging voor ‘{title}’. Tik op Doen voor een nieuwe versie. Tot dan verandert er niets.",
-        "making": "Het wordt gemaakt op de kaart hieronder. Je kunt intussen verder typen.",
-        "changing": "Versie {n} wordt gemaakt op de kaart hieronder. Je kunt intussen verder typen.",
-        "undone": "Ongedaan gemaakt: versie {n} is terug.",
-        "undoneNew": "Ongedaan gemaakt: het is weer weg.",
-        "undoKept": "Ik heb het zo gelaten: het is na die versie veranderd, en Ongedaan maken zou die wijzigingen wissen."
-      },
-      "gradeK": "Kleuterklas",
-      "grade": "Groep {g}",
-      "kind": {
-        "board": "Bord",
-        "sheet": "Werkblad",
-        "test": "Toets"
-      },
-      "does": {
-        "board": {
-          "tool": "Leerlingen werken met {tool}.",
-          "topic": "Ze oefenen: {topic}.",
-          "tasks": "{count, plural, one {# oefenopdracht, neergezet door de app.} other {# verschillende oefenopdrachten, neergezet door de app.}}",
-          "keys": "Heeft een opdracht een antwoordvak, dan rekent de app het antwoord uit.",
-          "steps": "Korte stappen op het bord zeggen wat je moet doen."
-        },
-        "sheet": {
-          "sheet": "{count, plural, one {Een werkblad met # vraag over {topic}.} other {Een werkblad met # vragen over {topic}.}}",
-          "test": "{count, plural, one {Een toets met # vraag over {topic}.} other {Een toets met # vragen over {topic}.}}",
-          "figures": "Elke vraag heeft een figuur op schaal.",
-          "keys": "De app rekent elk antwoord uit en vervangt elke vraag die hij niet kan tekenen.",
-          "units": "Maten in {units}.",
-          "after": "Print het met de antwoorden of geef het aan een klas."
-        },
-        "change": {
-          "what": "Oomba verandert ‘{title}’ zoals je hieronder schrijft.",
-          "keep": "Alles wat je niet wilde veranderen blijft hetzelfde, en alle controles lopen opnieuw.",
-          "version": "Het wordt versie {n}. Ongedaan maken haalt versie {prev} terug."
-        }
-      },
-      "say": {
-        "refused": "De veiligheidscontrole heeft deze vraag gestopt, dus er is niets gemaakt. {why}",
-        "refusedOut": "De veiligheidscontrole heeft gestopt wat de AI schreef, dus er is niets bewaard. Probeer andere woorden.",
-        "boardMade": "{count, plural, one {Ik heb # oefenopdracht met {tool} gemaakt (versie {n}), en de app heeft hem gebouwd met de eigen controles van het hulpmiddel.} other {Ik heb # oefenopdrachten met {tool} gemaakt (versie {n}), en de app heeft elke opdracht gebouwd met de eigen controles van het hulpmiddel.}}",
-        "boardChanged": "{count, plural, one {Versie {n} heeft # oefenopdracht met {tool}, gebouwd met de controles van het hulpmiddel.} other {Versie {n} heeft # oefenopdrachten met {tool}, gebouwd met de controles van het hulpmiddel.}}",
-        "boardKeys": "{count, plural, =0 {Geen opdracht heeft een antwoordvak.} one {# van {total} heeft een antwoord dat de app uitrekende.} other {# van {total} hebben antwoorden die de app uitrekende.}}",
-        "boardDropped": "{count, plural, one {# opdracht die het hulpmiddel niet kan tonen is weggelaten.} other {# opdrachten die het hulpmiddel niet kan tonen zijn weggelaten.}}",
-        "sheetMade": "{count, plural, one {Het werkblad heeft # vraag (versie {n}), met de figuur op schaal.} other {Het werkblad heeft # vragen (versie {n}), elke figuur op schaal.}}",
-        "testMade": "{count, plural, one {De toets heeft # vraag (versie {n}), met de figuur op schaal.} other {De toets heeft # vragen (versie {n}), elke figuur op schaal.}}",
-        "sheetChanged": "{count, plural, one {Versie {n} heeft # vraag, met de figuur op schaal.} other {Versie {n} heeft # vragen, elke figuur op schaal.}}",
-        "sheetKeys": "{count, plural, =0 {Er kon geen antwoord worden uitgerekend.} one {# van {total} heeft een antwoord dat de app uitrekende.} other {# van {total} hebben antwoorden die de app uitrekende.}}",
-        "sheetReplaced": "{count, plural, one {Vraag {list} kon zo niet getekend worden, dus de app zette er een van dezelfde soort in.} other {De vragen {list} konden zo niet getekend worden, dus de app zette er van dezelfde soort in.}}",
-        "sheetUnits": "De maten zijn in {units}.",
-        "safe": "Je vraag en de woorden erop zijn door de veiligheidscontrole gekomen.",
-        "students": "Leerlingen zien het pas als je het opgeeft."
-      },
-      "asg": {
-        "noTasks": "{tool} heeft nog geen oefenopdrachten om op te geven. Je kunt het bord wel in een live ruimte openen.",
-        "noClass": "Je hebt nog geen klas om het aan op te geven.",
-        "which": "Welke klas?",
-        "pick": "‘{title}’ opgeven aan welke klas?",
-        "cannot": "Dat kan nu niet worden opgegeven: {why}",
-        "confirm": "Controleer het en tik dan op Doen. Tot dan wordt er niets opgegeven."
-      },
-      "start": {
-        "board": "Een bord maken met AI",
-        "boardTool": "Een {tool}-bord maken met AI",
-        "sheet": "Een werkblad maken met AI",
-        "test": "Een toets maken met AI"
-      },
-      "err": {
-        "chatBusy": "Oomba is nog aan het antwoorden. Probeer het zo opnieuw.",
-        "cap": "Er wordt al veel gemaakt. Probeer het als een paar kaarten klaar zijn.",
-        "needPick": "Beantwoord eerst elke vraag op de kaart.",
-        "off": "AI-ontwerpen horen bij het Leerkrachtabonnement.",
-        "gone": "Dat is er niet meer.",
-        "changedSince": "Het is na die versie veranderd, dus het blijft zoals het is.",
-        "notFound": "Die kaart is niet meer open.",
-        "words": "Sommige van die woorden mogen niet. Verander ze en probeer het opnieuw.",
-        "other": "Dat lukte niet. Probeer het opnieuw."
-      },
-      "opt": {
-        "purpose": {
-          "worksheet": "Werkblad",
-          "test": "Toets"
-        },
-        "units": {
-          "none": "Geen eenheden",
-          "cm": "cm",
-          "m": "m",
-          "in": "inch",
-          "ft": "voet"
-        }
-      },
-      "answered": "Gekozen: {list}",
-      "q": {
-        "tool": "Welk hulpmiddel?",
-        "grade": "Welke groep?",
-        "topic": "Wat moeten leerlingen oefenen?",
-        "count": {
-          "board": "Hoeveel oefenopdrachten?",
-          "sheet": "Hoeveel vragen?"
-        },
-        "purpose": "Een werkblad of een toets?",
-        "units": "Welke eenheden?"
-      },
-      "hint": {
-        "board": "Bijvoorbeeld: plaatswaarde tot 100",
-        "sheet": "Bijvoorbeeld: oppervlakte van rechthoeken"
-      },
-      "choose": "Kiezen",
-      "askTitle": {
-        "board": "Een nieuw bord",
-        "sheet": "Een nieuw werkblad of een nieuwe toets"
-      },
-      "showPlan": "Laat het plan zien",
-      "pick": {
-        "board": "Welk bord?",
-        "sheet": "Welk werkblad of welke toets?"
-      },
-      "tell": "Wat ik de AI vertel",
-      "tellChange": "De wijziging, in je eigen woorden",
-      "sent": "Naar de AI gestuurd.",
-      "redone": "Hieronder veranderd.",
-      "make": "Doen",
-      "change": "Veranderen",
-      "privacy": "Alleen deze woorden gaan naar de AI. Namen van leerlingen nooit.",
-      "steps": {
-        "safe": "Veiligheid controleren",
-        "draft": "Ontwerpen",
-        "check": "Alles controleren",
-        "save": "Bewaren"
-      },
-      "making": {
-        "board": "Het bord wordt gemaakt",
-        "sheet": "Wordt gemaakt"
-      },
-      "changingV": "Versie {n} wordt gemaakt",
-      "eta": {
-        "waiting": "Wacht op de start",
-        "longer": "Duurt wat langer dan normaal",
-        "secs": "Meestal ongeveer {n} seconden",
-        "secsGuess": "Ongeveer {n} seconden",
-        "mins": "{n, plural, one {Meestal ongeveer # minuut} other {Meestal ongeveer # minuten}}",
-        "minsGuess": "{n, plural, one {Ongeveer # minuut} other {Ongeveer # minuten}}",
-        "soFar": "{time} tot nu toe"
-      },
-      "leave": "Je kunt deze pagina verlaten: het gaat door, en de kaart vult zich als het klaar is.",
-      "retry": "Opnieuw proberen",
-      "fail": {
-        "budgetDay": "Oomba’s AI heeft het budget van vandaag op. Probeer het morgen opnieuw.",
-        "budgetMonth": "Oomba’s AI heeft het budget van deze maand op.",
-        "ai": "De AI kon het nu niet ontwerpen. Probeer het zo opnieuw.",
-        "empty": "Niets van wat de AI stuurde kon worden gebouwd, dus er is niets gemaakt.",
-        "names": "Laat namen van leerlingen weg: namen gaan nooit naar de AI.",
-        "words": "Sommige van die woorden mogen niet, dus er is niets gemaakt.",
-        "brief": "Zeg in een paar woorden meer wat je nodig hebt.",
-        "gone": "Het is er niet meer, dus er is niets veranderd.",
-        "notAllowed": "AI-ontwerpen horen bij het Leerkrachtabonnement.",
-        "restart": "Oomba is opnieuw opgestart terwijl het dit maakte.",
-        "tooMany": "Je hebt zoveel werkbladen als Figures bewaart. Verwijder er eerst een paar.",
-        "error": "Er ging iets mis, dus er is niets gemaakt."
-      },
-      "pv": {
-        "key": "Antwoord: {key}",
-        "box": "Antwoordvak",
-        "build": "Leerlingen bouwen het",
-        "keyed": "Met antwoord",
-        "more": "{count, plural, one {en nog # vraag} other {en nog # vragen}}"
-      },
-      "btn": {
-        "change": "Veranderen",
-        "open": {
-          "board": "Bord openen",
-          "sheet": "Openen"
-        },
-        "assign": "Opgeven",
-        "undo": "Ongedaan maken"
-      },
-      "undoneLine": "Versie {n} is teruggedraaid met Ongedaan maken.",
-      "line": "{count, plural, one {Versie {n} · # onderdeel · {keyed} met antwoord} other {Versie {n} · # onderdelen · {keyed} met antwoord}}",
-      "changeText": "In ‘{title}’, "
-    },
     "storybook-setup": {
       "words": "{count, plural, one {# woord} other {# woorden}}",
       "remove": "Weghalen",
@@ -6674,6 +6490,190 @@
     },
     "notebook": {
       "teacherReads": "De leerkracht van elke klas kan de notities in het tabblad van die klas lezen. Je eigen tabbladen blijven privé."
+    },
+    "companion-tools": {
+      "reply": {
+        "ask": "Een paar snelle keuzes en ik laat je een plan zien. Er wordt niets gemaakt tot jij het zegt.",
+        "plan": "Hier is het plan. Pas de woorden aan als je wilt en tik dan op Doen. Tot dan wordt er niets gemaakt.",
+        "which": "Welke moet ik veranderen? Kies hieronder. Tot dan verandert er niets.",
+        "change": "Hier is de wijziging voor ‘{title}’. Tik op Doen voor een nieuwe versie. Tot dan verandert er niets.",
+        "making": "Het wordt gemaakt op de kaart hieronder. Je kunt intussen verder typen.",
+        "changing": "Versie {n} wordt gemaakt op de kaart hieronder. Je kunt intussen verder typen.",
+        "undone": "Ongedaan gemaakt: versie {n} is terug.",
+        "undoneNew": "Ongedaan gemaakt: het is weer weg.",
+        "undoKept": "Ik heb het zo gelaten: het is na die versie veranderd, en Ongedaan maken zou die wijzigingen wissen."
+      },
+      "gradeK": "Kleuterklas",
+      "grade": "Groep {g}",
+      "kind": {
+        "board": "Bord",
+        "sheet": "Werkblad",
+        "test": "Toets"
+      },
+      "does": {
+        "board": {
+          "tool": "Leerlingen werken met {tool}.",
+          "topic": "Ze oefenen: {topic}.",
+          "tasks": "{count, plural, one {# oefenopdracht, neergezet door de app.} other {# verschillende oefenopdrachten, neergezet door de app.}}",
+          "keys": "Heeft een opdracht een antwoordvak, dan rekent de app het antwoord uit.",
+          "steps": "Korte stappen op het bord zeggen wat je moet doen."
+        },
+        "sheet": {
+          "sheet": "{count, plural, one {Een werkblad met # vraag over {topic}.} other {Een werkblad met # vragen over {topic}.}}",
+          "test": "{count, plural, one {Een toets met # vraag over {topic}.} other {Een toets met # vragen over {topic}.}}",
+          "figures": "Elke vraag heeft een figuur op schaal.",
+          "keys": "De app rekent elk antwoord uit en vervangt elke vraag die hij niet kan tekenen.",
+          "units": "Maten in {units}.",
+          "after": "Print het met de antwoorden of geef het aan een klas."
+        },
+        "change": {
+          "what": "Oomba verandert ‘{title}’ zoals je hieronder schrijft.",
+          "keep": "Alles wat je niet wilde veranderen blijft hetzelfde, en alle controles lopen opnieuw.",
+          "version": "Het wordt versie {n}. Ongedaan maken haalt versie {prev} terug."
+        }
+      },
+      "say": {
+        "refused": "De veiligheidscontrole heeft deze vraag gestopt, dus er is niets gemaakt. {why}",
+        "refusedOut": "De veiligheidscontrole heeft gestopt wat de AI schreef, dus er is niets bewaard. Probeer andere woorden.",
+        "boardMade": "{count, plural, one {Ik heb # oefenopdracht met {tool} gemaakt (versie {n}), en de app heeft hem gebouwd met de eigen controles van het hulpmiddel.} other {Ik heb # oefenopdrachten met {tool} gemaakt (versie {n}), en de app heeft elke opdracht gebouwd met de eigen controles van het hulpmiddel.}}",
+        "boardChanged": "{count, plural, one {Versie {n} heeft # oefenopdracht met {tool}, gebouwd met de controles van het hulpmiddel.} other {Versie {n} heeft # oefenopdrachten met {tool}, gebouwd met de controles van het hulpmiddel.}}",
+        "boardKeys": "{count, plural, =0 {Geen opdracht heeft een antwoordvak.} one {# van {total} heeft een antwoord dat de app uitrekende.} other {# van {total} hebben antwoorden die de app uitrekende.}}",
+        "boardDropped": "{count, plural, one {# opdracht die het hulpmiddel niet kan tonen is weggelaten.} other {# opdrachten die het hulpmiddel niet kan tonen zijn weggelaten.}}",
+        "sheetMade": "{count, plural, one {Het werkblad heeft # vraag (versie {n}), met de figuur op schaal.} other {Het werkblad heeft # vragen (versie {n}), elke figuur op schaal.}}",
+        "testMade": "{count, plural, one {De toets heeft # vraag (versie {n}), met de figuur op schaal.} other {De toets heeft # vragen (versie {n}), elke figuur op schaal.}}",
+        "sheetChanged": "{count, plural, one {Versie {n} heeft # vraag, met de figuur op schaal.} other {Versie {n} heeft # vragen, elke figuur op schaal.}}",
+        "sheetKeys": "{count, plural, =0 {Er kon geen antwoord worden uitgerekend.} one {# van {total} heeft een antwoord dat de app uitrekende.} other {# van {total} hebben antwoorden die de app uitrekende.}}",
+        "sheetReplaced": "{count, plural, one {Vraag {list} kon zo niet getekend worden, dus de app zette er een van dezelfde soort in.} other {De vragen {list} konden zo niet getekend worden, dus de app zette er van dezelfde soort in.}}",
+        "sheetUnits": "De maten zijn in {units}.",
+        "safe": "Je vraag en de woorden erop zijn door de veiligheidscontrole gekomen.",
+        "students": "Leerlingen zien het pas als je het opgeeft."
+      },
+      "asg": {
+        "noTasks": "{tool} heeft nog geen oefenopdrachten om op te geven. Je kunt het bord wel in een live ruimte openen.",
+        "noClass": "Je hebt nog geen klas om het aan op te geven.",
+        "which": "Welke klas?",
+        "pick": "‘{title}’ opgeven aan welke klas?",
+        "cannot": "Dat kan nu niet worden opgegeven: {why}",
+        "confirm": "Controleer het en tik dan op Doen. Tot dan wordt er niets opgegeven."
+      },
+      "start": {
+        "board": "Een bord maken met AI",
+        "boardTool": "Een {tool}-bord maken met AI",
+        "sheet": "Een werkblad maken met AI",
+        "test": "Een toets maken met AI"
+      },
+      "err": {
+        "chatBusy": "Oomba is nog aan het antwoorden. Probeer het zo opnieuw.",
+        "cap": "Er wordt al veel gemaakt. Probeer het als een paar kaarten klaar zijn.",
+        "needPick": "Beantwoord eerst elke vraag op de kaart.",
+        "off": "AI-ontwerpen horen bij het Leerkrachtabonnement.",
+        "gone": "Dat is er niet meer.",
+        "changedSince": "Het is na die versie veranderd, dus het blijft zoals het is.",
+        "notFound": "Die kaart is niet meer open.",
+        "words": "Sommige van die woorden mogen niet. Verander ze en probeer het opnieuw.",
+        "other": "Dat lukte niet. Probeer het opnieuw."
+      },
+      "opt": {
+        "purpose": {
+          "worksheet": "Werkblad",
+          "test": "Toets"
+        },
+        "units": {
+          "none": "Geen eenheden",
+          "cm": "cm",
+          "m": "m",
+          "in": "inch",
+          "ft": "voet"
+        }
+      },
+      "answered": "Gekozen: {list}",
+      "q": {
+        "tool": "Welk hulpmiddel?",
+        "grade": "Welke groep?",
+        "topic": "Wat moeten leerlingen oefenen?",
+        "count": {
+          "board": "Hoeveel oefenopdrachten?",
+          "sheet": "Hoeveel vragen?"
+        },
+        "purpose": "Een werkblad of een toets?",
+        "units": "Welke eenheden?"
+      },
+      "hint": {
+        "board": "Bijvoorbeeld: plaatswaarde tot 100",
+        "sheet": "Bijvoorbeeld: oppervlakte van rechthoeken"
+      },
+      "choose": "Kiezen",
+      "askTitle": {
+        "board": "Een nieuw bord",
+        "sheet": "Een nieuw werkblad of een nieuwe toets"
+      },
+      "showPlan": "Laat het plan zien",
+      "pick": {
+        "board": "Welk bord?",
+        "sheet": "Welk werkblad of welke toets?"
+      },
+      "tell": "Wat ik de AI vertel",
+      "tellChange": "De wijziging, in je eigen woorden",
+      "sent": "Naar de AI gestuurd.",
+      "redone": "Hieronder veranderd.",
+      "make": "Doen",
+      "change": "Veranderen",
+      "privacy": "Alleen deze woorden gaan naar de AI. Namen van leerlingen nooit.",
+      "steps": {
+        "safe": "Veiligheid controleren",
+        "draft": "Ontwerpen",
+        "check": "Alles controleren",
+        "save": "Bewaren"
+      },
+      "making": {
+        "board": "Het bord wordt gemaakt",
+        "sheet": "Wordt gemaakt"
+      },
+      "changingV": "Versie {n} wordt gemaakt",
+      "eta": {
+        "waiting": "Wacht op de start",
+        "longer": "Duurt wat langer dan normaal",
+        "secs": "Meestal ongeveer {n} seconden",
+        "secsGuess": "Ongeveer {n} seconden",
+        "mins": "{n, plural, one {Meestal ongeveer # minuut} other {Meestal ongeveer # minuten}}",
+        "minsGuess": "{n, plural, one {Ongeveer # minuut} other {Ongeveer # minuten}}",
+        "soFar": "{time} tot nu toe"
+      },
+      "leave": "Je kunt deze pagina verlaten: het gaat door, en de kaart vult zich als het klaar is.",
+      "retry": "Opnieuw proberen",
+      "fail": {
+        "budgetDay": "Oomba’s AI heeft het budget van vandaag op. Probeer het morgen opnieuw.",
+        "budgetMonth": "Oomba’s AI heeft het budget van deze maand op.",
+        "ai": "De AI kon het nu niet ontwerpen. Probeer het zo opnieuw.",
+        "empty": "Niets van wat de AI stuurde kon worden gebouwd, dus er is niets gemaakt.",
+        "names": "Laat namen van leerlingen weg: namen gaan nooit naar de AI.",
+        "words": "Sommige van die woorden mogen niet, dus er is niets gemaakt.",
+        "brief": "Zeg in een paar woorden meer wat je nodig hebt.",
+        "gone": "Het is er niet meer, dus er is niets veranderd.",
+        "notAllowed": "AI-ontwerpen horen bij het Leerkrachtabonnement.",
+        "restart": "Oomba is opnieuw opgestart terwijl het dit maakte.",
+        "tooMany": "Je hebt zoveel werkbladen als Figures bewaart. Verwijder er eerst een paar.",
+        "error": "Er ging iets mis, dus er is niets gemaakt."
+      },
+      "pv": {
+        "key": "Antwoord: {key}",
+        "box": "Antwoordvak",
+        "build": "Leerlingen bouwen het",
+        "keyed": "Met antwoord",
+        "more": "{count, plural, one {en nog # vraag} other {en nog # vragen}}"
+      },
+      "btn": {
+        "change": "Veranderen",
+        "open": {
+          "board": "Bord openen",
+          "sheet": "Openen"
+        },
+        "assign": "Opgeven",
+        "undo": "Ongedaan maken"
+      },
+      "undoneLine": "Versie {n} is teruggedraaid met Ongedaan maken.",
+      "line": "{count, plural, one {Versie {n} · # onderdeel · {keyed} met antwoord} other {Versie {n} · # onderdelen · {keyed} met antwoord}}",
+      "changeText": "In ‘{title}’, "
     }
   },
   "favorites": {
@@ -17419,6 +17419,105 @@
   "notebook": {
     "errors": {
       "forbidden": "Alleen de leerkracht van deze leerling in deze klas kan de notities van de klas lezen."
+    }
+  },
+  "myLibrary": {
+    "title": "Mijn bibliotheek",
+    "lead": "Alles wat je hebt gemaakt, het nieuwste eerst. Wijs het hier toe of sorteer het in collecties.",
+    "search": "Zoeken in mijn bibliotheek",
+    "searchGo": "Zoeken",
+    "filters": "Toon",
+    "types": {
+      "all": "Alles",
+      "games": "Games",
+      "activities": "Activiteiten",
+      "boards": "Borden",
+      "worksheets": "Werkbladen en toetsen",
+      "plans": "Lesplannen",
+      "books": "Boeken",
+      "quizzes": "Quizsets",
+      "rubrics": "Rubrics"
+    },
+    "changed": "Gewijzigd {when}",
+    "more": "Meer tonen",
+    "collections": "Collecties",
+    "untitledBook": "Boek zonder titel",
+    "seeAll": "Alles zien in Mijn bibliotheek",
+    "sub": {
+      "game": "Game",
+      "gameDraft": "Game · Concept",
+      "oomba": "Oomba-game",
+      "activity": "{game}-activiteit · {size}",
+      "board": "Bord · {tool}",
+      "boardRecent": "Recent bord · {tool}",
+      "worksheet": "Werkblad · {count, plural, one {# vraag} other {# vragen}}",
+      "test": "Toets · {count, plural, one {# vraag} other {# vragen}}",
+      "plan": "Lesplan · {count, plural, one {# stap} other {# stappen}}",
+      "book": "Boek",
+      "bookCyoa": "Boek · Kies je eigen weg",
+      "quiz": "Quizset · {count, plural, one {# vraag} other {# vragen}}",
+      "rubric": "Rubric · {count, plural, one {# criterium} other {# criteria}}"
+    },
+    "size": {
+      "problems": "{count, plural, one {# som} other {# sommen}}",
+      "questions": "{count, plural, one {# vraag} other {# vragen}}",
+      "words": "{count, plural, one {# woord} other {# woorden}}",
+      "cards": "{count, plural, one {# kaart} other {# kaarten}}",
+      "characters": "{count, plural, one {# teken} other {# tekens}}",
+      "mistakes": "{count, plural, one {# fout} other {# fouten}}"
+    },
+    "act": {
+      "open": "Openen",
+      "edit": "Bewerken",
+      "print": "Afdrukken",
+      "duplicate": "Dupliceren",
+      "copyMine": "Kopiëren naar mijn bibliotheek",
+      "delete": "Verwijderen",
+      "archive": "Archiveren",
+      "startLive": "Live starten",
+      "saveTo": "Opslaan in een collectie",
+      "saveGo": "Opslaan",
+      "removeFrom": "Uit de collectie halen"
+    },
+    "confirm": {
+      "deleteActivity": "‘{title}’ verwijderen? De link en de klascode werken dan niet meer. Dit kan niet ongedaan worden gemaakt.",
+      "unshareBook": "‘{title}’ weghalen bij {class}? De leerlingen zien het dan niet meer in hun bibliotheek."
+    },
+    "saved": "Opgeslagen in de collectie",
+    "duplicated": "Kopie van ‘{title}’ gemaakt",
+    "deleted": "‘{title}’ verwijderd",
+    "archived": "‘{title}’ gearchiveerd",
+    "empty": {
+      "all": "Hier staat nog niets",
+      "allText": "Wat je maakt, verschijnt hier: games, activiteiten, borden, werkbladen, lesplannen en boeken.",
+      "allGo": "Een game bouwen",
+      "allGoForTeachers": "Een les bouwen",
+      "games": "Nog geen games",
+      "gamesText": "Games die je met de Builder bouwt, verschijnen hier.",
+      "gamesGo": "Een game bouwen",
+      "activities": "Nog geen activiteiten",
+      "activitiesText": "Activiteiten die je in de games van Oomba maakt (Arithmetic Lab, Algebra Builder, Time Master, flitskaarten...) verschijnen hier.",
+      "activitiesGo": "Een Arithmetic Lab-activiteit maken",
+      "boards": "Nog geen borden",
+      "boardsText": "Borden met manipulatieven die je opslaat, verschijnen hier.",
+      "boardsGo": "Manipulatieven openen",
+      "worksheets": "Nog geen werkbladen of toetsen",
+      "worksheetsText": "Werkbladen en toetsen die je in Figures maakt, verschijnen hier.",
+      "worksheetsGo": "Figures openen",
+      "plans": "Nog geen lesplannen",
+      "plansText": "Een lesplan heeft stappen: lezen, vragen, games. Geef het een naam om te beginnen.",
+      "plansLabel": "Nieuw lesplan",
+      "books": "Nog geen boeken",
+      "booksText": "Prentenboeken die je voor de Story Library maakt, verschijnen hier.",
+      "booksGo": "Een boek maken",
+      "quizzes": "Nog geen quizsets",
+      "quizzesText": "Vragensets die je live speelt, verschijnen hier.",
+      "quizzesGo": "Een quizset maken",
+      "rubrics": "Nog geen rubrics",
+      "rubricsText": "Rubrics die je maakt om werk te beoordelen, verschijnen hier.",
+      "rubricsGo": "Een rubric maken",
+      "search": "Niets past bij ‘{q}’",
+      "searchText": "Probeer andere woorden, of toon Alles."
     }
   }
 }

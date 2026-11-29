@@ -104,7 +104,11 @@ test('Reorder mode: 48px ↑/↓ buttons labelled for screen readers on each row
 
 test('My library: All my games, own collections (shared marked), New collection, From others with read-only colleagues, students, Oomba games, the Story Library', async () => {
   const p = lib((await as(ana)(`/class/${cls.id}?view=library`)).text).html;
-  assert.match(p, /<p>Collections only sort your lessons\. Assign from inside one\.<\/p>/);
+  // One My library (docs/decisions.md "One My library (29 Nov)"): everything the teacher made comes first, with its
+  // search and type chips; the collections and From others follow.
+  assert.match(p, /<p>Everything you made, newest first\. Assign from here, or sort things into collections\.<\/p>/);
+  assert.match(p, /<form class="ml-bar" method="get" action="\/class\/[^"]+" role="search" data-ml-form>/);
+  assert.match(p, /<h3 class="lib-group" id="lib-cols">Collections<\/h3>/);
   const items = [...p.matchAll(/<a class="lib-item" href="([^"]+)">[\s\S]*?<span class="lib-name" dir="auto">([^<]*)<\/span>(?:<span class="lib-sub">([^<]*)<\/span>)?/g)].map(m => [m[1].replace(/&amp;/g, '&'), m[2], m[3] || '']);
   assert.deepEqual(items, [
     [`/class/${cls.id}?view=all`, 'All my lessons', 'Lessons you built'],

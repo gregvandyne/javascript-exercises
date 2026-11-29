@@ -5531,190 +5531,6 @@
         "pick": "Quale gioco?"
       }
     },
-    "companion-tools": {
-      "reply": {
-        "ask": "Qualche scelta veloce e ti mostro un piano. Non si fa niente finché non lo dici tu.",
-        "plan": "Ecco il piano. Cambia le parole se vuoi, poi tocca Fallo. Fino ad allora non si fa niente.",
-        "which": "Quale cambio? Sceglilo qui sotto. Fino ad allora non cambia niente.",
-        "change": "Ecco la modifica per «{title}». Tocca Fallo per una nuova versione. Fino ad allora non cambia niente.",
-        "making": "Lo sto facendo nella scheda qui sotto. Intanto puoi continuare a scrivere.",
-        "changing": "Sto facendo la versione {n} nella scheda qui sotto. Intanto puoi continuare a scrivere.",
-        "undone": "Annullato: la versione {n} è tornata.",
-        "undoneNew": "Annullato: non c’è più.",
-        "undoKept": "L’ho lasciato com’è: è stato cambiato dopo quella versione, e Annulla cancellerebbe quelle modifiche."
-      },
-      "gradeK": "Scuola dell’infanzia",
-      "grade": "Classe {g}",
-      "kind": {
-        "board": "Lavagna",
-        "sheet": "Scheda",
-        "test": "Verifica"
-      },
-      "does": {
-        "board": {
-          "tool": "Gli alunni usano {tool}.",
-          "topic": "Si esercitano su: {topic}.",
-          "tasks": "{count, plural, one {# esercizio, disposto dall’app.} other {# esercizi diversi, disposti dall’app.}}",
-          "keys": "Se un esercizio ha uno spazio per la risposta, l’app ne calcola la soluzione.",
-          "steps": "Brevi passaggi sulla lavagna dicono cosa fare."
-        },
-        "sheet": {
-          "sheet": "{count, plural, one {Una scheda con # domanda su {topic}.} other {Una scheda con # domande su {topic}.}}",
-          "test": "{count, plural, one {Una verifica con # domanda su {topic}.} other {Una verifica con # domande su {topic}.}}",
-          "figures": "Ogni domanda ha una figura disegnata in scala.",
-          "keys": "L’app calcola ogni soluzione e sostituisce le domande che non può disegnare.",
-          "units": "Misure in {units}.",
-          "after": "Stampala con le soluzioni o assegnala a una classe."
-        },
-        "change": {
-          "what": "Oomba cambia «{title}» come hai scritto qui sotto.",
-          "keep": "Tutto ciò che non hai chiesto di cambiare resta com’è, e tutti i controlli vengono rifatti.",
-          "version": "Diventa la versione {n}. Annulla riporta la versione {prev}."
-        }
-      },
-      "say": {
-        "refused": "Il controllo di sicurezza ha fermato questa richiesta, quindi non è stato fatto niente. {why}",
-        "refusedOut": "Il controllo di sicurezza ha fermato ciò che ha scritto l’IA, quindi non è stato salvato niente. Prova con altre parole.",
-        "boardMade": "{count, plural, one {Ho fatto # esercizio con {tool} (versione {n}) e l’app l’ha costruito con i controlli dello strumento.} other {Ho fatto # esercizi con {tool} (versione {n}) e l’app li ha costruiti con i controlli dello strumento.}}",
-        "boardChanged": "{count, plural, one {La versione {n} ha # esercizio con {tool}, costruito con i controlli dello strumento.} other {La versione {n} ha # esercizi con {tool}, costruiti con i controlli dello strumento.}}",
-        "boardKeys": "{count, plural, =0 {Nessun esercizio ha uno spazio per la risposta.} one {# su {total} ha una soluzione calcolata dall’app.} other {# su {total} hanno soluzioni calcolate dall’app.}}",
-        "boardDropped": "{count, plural, one {È stato tolto # esercizio che lo strumento non può mostrare.} other {Sono stati tolti # esercizi che lo strumento non può mostrare.}}",
-        "sheetMade": "{count, plural, one {La scheda ha # domanda (versione {n}), con la figura in scala.} other {La scheda ha # domande (versione {n}), ogni figura in scala.}}",
-        "testMade": "{count, plural, one {La verifica ha # domanda (versione {n}), con la figura in scala.} other {La verifica ha # domande (versione {n}), ogni figura in scala.}}",
-        "sheetChanged": "{count, plural, one {La versione {n} ha # domanda, con la figura in scala.} other {La versione {n} ha # domande, ogni figura in scala.}}",
-        "sheetKeys": "{count, plural, =0 {Non è stato possibile calcolare nessuna soluzione.} one {# su {total} ha una soluzione calcolata dall’app.} other {# su {total} hanno soluzioni calcolate dall’app.}}",
-        "sheetReplaced": "{count, plural, one {La domanda {list} non si poteva disegnare così, quindi l’app ne ha messa una dello stesso tipo.} other {Le domande {list} non si potevano disegnare così, quindi l’app ne ha messe dello stesso tipo.}}",
-        "sheetUnits": "Le misure sono in {units}.",
-        "safe": "La tua richiesta e le sue parole hanno superato il controllo di sicurezza.",
-        "students": "Gli alunni lo vedono solo quando lo assegni."
-      },
-      "asg": {
-        "noTasks": "{tool} non ha ancora esercizi da assegnare. Puoi comunque aprire la lavagna in una stanza dal vivo.",
-        "noClass": "Non hai ancora una classe a cui assegnarlo.",
-        "which": "Quale classe?",
-        "pick": "A quale classe assegnare «{title}»?",
-        "cannot": "Non si può assegnare adesso: {why}",
-        "confirm": "Controlla, poi tocca Fallo. Fino ad allora non si assegna niente."
-      },
-      "start": {
-        "board": "Prepara una lavagna con l’IA",
-        "boardTool": "Prepara una lavagna {tool} con l’IA",
-        "sheet": "Prepara una scheda con l’IA",
-        "test": "Prepara una verifica con l’IA"
-      },
-      "err": {
-        "chatBusy": "Oomba sta ancora rispondendo. Riprova tra un momento.",
-        "cap": "Si stanno già facendo molte cose. Riprova quando alcune schede sono pronte.",
-        "needPick": "Prima rispondi a ogni domanda della scheda.",
-        "off": "Le bozze con l’IA fanno parte del piano Insegnante.",
-        "gone": "Non c’è più.",
-        "changedSince": "È stato cambiato dopo quella versione, quindi resta com’è.",
-        "notFound": "Questa scheda non è più aperta.",
-        "words": "Alcune di queste parole non sono permesse. Cambiale e riprova.",
-        "other": "Non ha funzionato. Riprova."
-      },
-      "opt": {
-        "purpose": {
-          "worksheet": "Scheda",
-          "test": "Verifica"
-        },
-        "units": {
-          "none": "Senza unità",
-          "cm": "cm",
-          "m": "m",
-          "in": "pollici",
-          "ft": "piedi"
-        }
-      },
-      "answered": "Scelto: {list}",
-      "q": {
-        "tool": "Quale strumento?",
-        "grade": "Quale classe?",
-        "topic": "Su cosa devono esercitarsi gli alunni?",
-        "count": {
-          "board": "Quanti esercizi?",
-          "sheet": "Quante domande?"
-        },
-        "purpose": "Una scheda o una verifica?",
-        "units": "Quali unità?"
-      },
-      "hint": {
-        "board": "Per esempio: valore posizionale fino a 100",
-        "sheet": "Per esempio: area dei rettangoli"
-      },
-      "choose": "Scegli",
-      "askTitle": {
-        "board": "Una nuova lavagna",
-        "sheet": "Una nuova scheda o verifica"
-      },
-      "showPlan": "Mostrami il piano",
-      "pick": {
-        "board": "Quale lavagna?",
-        "sheet": "Quale scheda o verifica?"
-      },
-      "tell": "Cosa dirò all’IA",
-      "tellChange": "La modifica, con parole tue",
-      "sent": "Inviato all’IA.",
-      "redone": "Cambiato qui sotto.",
-      "make": "Fallo",
-      "change": "Cambia",
-      "privacy": "Solo queste parole vanno all’IA. I nomi degli alunni mai.",
-      "steps": {
-        "safe": "Controllo di sicurezza",
-        "draft": "Stesura",
-        "check": "Controllo di ogni elemento",
-        "save": "Salvataggio"
-      },
-      "making": {
-        "board": "Sto facendo la lavagna",
-        "sheet": "Lo sto facendo"
-      },
-      "changingV": "Sto facendo la versione {n}",
-      "eta": {
-        "waiting": "In attesa di iniziare",
-        "longer": "Ci vuole un po’ più del solito",
-        "secs": "Di solito circa {n} secondi",
-        "secsGuess": "Circa {n} secondi",
-        "mins": "{n, plural, one {Di solito circa # minuto} other {Di solito circa # minuti}}",
-        "minsGuess": "{n, plural, one {Circa # minuto} other {Circa # minuti}}",
-        "soFar": "{time} finora"
-      },
-      "leave": "Puoi lasciare questa pagina: va avanti, e la scheda si riempie quando è pronta.",
-      "retry": "Riprova",
-      "fail": {
-        "budgetDay": "L’IA di Oomba ha esaurito il budget di oggi. Riprova domani.",
-        "budgetMonth": "L’IA di Oomba ha esaurito il budget del mese.",
-        "ai": "L’IA non è riuscita a prepararlo adesso. Riprova tra un momento.",
-        "empty": "Niente di ciò che ha mandato l’IA si poteva costruire, quindi non è stato fatto niente.",
-        "names": "Lascia fuori i nomi degli alunni: i nomi non vanno mai all’IA.",
-        "words": "Alcune di queste parole non sono permesse, quindi non è stato fatto niente.",
-        "brief": "Di’ con qualche parola in più cosa ti serve.",
-        "gone": "Non c’è più, quindi non è stato cambiato niente.",
-        "notAllowed": "Le bozze con l’IA fanno parte del piano Insegnante.",
-        "restart": "Oomba si è riavviato mentre lo faceva.",
-        "tooMany": "Hai tante schede quante ne tiene Figures. Prima cancellane qualcuna.",
-        "error": "Qualcosa è andato storto, quindi non è stato fatto niente."
-      },
-      "pv": {
-        "key": "Soluzione: {key}",
-        "box": "Spazio risposta",
-        "build": "Gli alunni lo costruiscono",
-        "keyed": "Con soluzione",
-        "more": "{count, plural, one {e # altra domanda} other {e altre # domande}}"
-      },
-      "btn": {
-        "change": "Cambia",
-        "open": {
-          "board": "Apri la lavagna",
-          "sheet": "Aprila"
-        },
-        "assign": "Assegna",
-        "undo": "Annulla"
-      },
-      "undoneLine": "La versione {n} è stata ritirata con Annulla.",
-      "line": "{count, plural, one {Versione {n} · # elemento · {keyed} con soluzione} other {Versione {n} · # elementi · {keyed} con soluzione}}",
-      "changeText": "In «{title}», "
-    },
     "storybook-setup": {
       "words": "{count, plural, one {# parola} other {# parole}}",
       "remove": "Togli",
@@ -6674,6 +6490,190 @@
     },
     "notebook": {
       "teacherReads": "L'insegnante di ogni classe può leggere gli appunti della scheda di quella classe. Le tue schede restano private."
+    },
+    "companion-tools": {
+      "reply": {
+        "ask": "Qualche scelta veloce e ti mostro un piano. Non si fa niente finché non lo dici tu.",
+        "plan": "Ecco il piano. Cambia le parole se vuoi, poi tocca Fallo. Fino ad allora non si fa niente.",
+        "which": "Quale cambio? Sceglilo qui sotto. Fino ad allora non cambia niente.",
+        "change": "Ecco la modifica per «{title}». Tocca Fallo per una nuova versione. Fino ad allora non cambia niente.",
+        "making": "Lo sto facendo nella scheda qui sotto. Intanto puoi continuare a scrivere.",
+        "changing": "Sto facendo la versione {n} nella scheda qui sotto. Intanto puoi continuare a scrivere.",
+        "undone": "Annullato: la versione {n} è tornata.",
+        "undoneNew": "Annullato: non c’è più.",
+        "undoKept": "L’ho lasciato com’è: è stato cambiato dopo quella versione, e Annulla cancellerebbe quelle modifiche."
+      },
+      "gradeK": "Scuola dell’infanzia",
+      "grade": "Classe {g}",
+      "kind": {
+        "board": "Lavagna",
+        "sheet": "Scheda",
+        "test": "Verifica"
+      },
+      "does": {
+        "board": {
+          "tool": "Gli alunni usano {tool}.",
+          "topic": "Si esercitano su: {topic}.",
+          "tasks": "{count, plural, one {# esercizio, disposto dall’app.} other {# esercizi diversi, disposti dall’app.}}",
+          "keys": "Se un esercizio ha uno spazio per la risposta, l’app ne calcola la soluzione.",
+          "steps": "Brevi passaggi sulla lavagna dicono cosa fare."
+        },
+        "sheet": {
+          "sheet": "{count, plural, one {Una scheda con # domanda su {topic}.} other {Una scheda con # domande su {topic}.}}",
+          "test": "{count, plural, one {Una verifica con # domanda su {topic}.} other {Una verifica con # domande su {topic}.}}",
+          "figures": "Ogni domanda ha una figura disegnata in scala.",
+          "keys": "L’app calcola ogni soluzione e sostituisce le domande che non può disegnare.",
+          "units": "Misure in {units}.",
+          "after": "Stampala con le soluzioni o assegnala a una classe."
+        },
+        "change": {
+          "what": "Oomba cambia «{title}» come hai scritto qui sotto.",
+          "keep": "Tutto ciò che non hai chiesto di cambiare resta com’è, e tutti i controlli vengono rifatti.",
+          "version": "Diventa la versione {n}. Annulla riporta la versione {prev}."
+        }
+      },
+      "say": {
+        "refused": "Il controllo di sicurezza ha fermato questa richiesta, quindi non è stato fatto niente. {why}",
+        "refusedOut": "Il controllo di sicurezza ha fermato ciò che ha scritto l’IA, quindi non è stato salvato niente. Prova con altre parole.",
+        "boardMade": "{count, plural, one {Ho fatto # esercizio con {tool} (versione {n}) e l’app l’ha costruito con i controlli dello strumento.} other {Ho fatto # esercizi con {tool} (versione {n}) e l’app li ha costruiti con i controlli dello strumento.}}",
+        "boardChanged": "{count, plural, one {La versione {n} ha # esercizio con {tool}, costruito con i controlli dello strumento.} other {La versione {n} ha # esercizi con {tool}, costruiti con i controlli dello strumento.}}",
+        "boardKeys": "{count, plural, =0 {Nessun esercizio ha uno spazio per la risposta.} one {# su {total} ha una soluzione calcolata dall’app.} other {# su {total} hanno soluzioni calcolate dall’app.}}",
+        "boardDropped": "{count, plural, one {È stato tolto # esercizio che lo strumento non può mostrare.} other {Sono stati tolti # esercizi che lo strumento non può mostrare.}}",
+        "sheetMade": "{count, plural, one {La scheda ha # domanda (versione {n}), con la figura in scala.} other {La scheda ha # domande (versione {n}), ogni figura in scala.}}",
+        "testMade": "{count, plural, one {La verifica ha # domanda (versione {n}), con la figura in scala.} other {La verifica ha # domande (versione {n}), ogni figura in scala.}}",
+        "sheetChanged": "{count, plural, one {La versione {n} ha # domanda, con la figura in scala.} other {La versione {n} ha # domande, ogni figura in scala.}}",
+        "sheetKeys": "{count, plural, =0 {Non è stato possibile calcolare nessuna soluzione.} one {# su {total} ha una soluzione calcolata dall’app.} other {# su {total} hanno soluzioni calcolate dall’app.}}",
+        "sheetReplaced": "{count, plural, one {La domanda {list} non si poteva disegnare così, quindi l’app ne ha messa una dello stesso tipo.} other {Le domande {list} non si potevano disegnare così, quindi l’app ne ha messe dello stesso tipo.}}",
+        "sheetUnits": "Le misure sono in {units}.",
+        "safe": "La tua richiesta e le sue parole hanno superato il controllo di sicurezza.",
+        "students": "Gli alunni lo vedono solo quando lo assegni."
+      },
+      "asg": {
+        "noTasks": "{tool} non ha ancora esercizi da assegnare. Puoi comunque aprire la lavagna in una stanza dal vivo.",
+        "noClass": "Non hai ancora una classe a cui assegnarlo.",
+        "which": "Quale classe?",
+        "pick": "A quale classe assegnare «{title}»?",
+        "cannot": "Non si può assegnare adesso: {why}",
+        "confirm": "Controlla, poi tocca Fallo. Fino ad allora non si assegna niente."
+      },
+      "start": {
+        "board": "Prepara una lavagna con l’IA",
+        "boardTool": "Prepara una lavagna {tool} con l’IA",
+        "sheet": "Prepara una scheda con l’IA",
+        "test": "Prepara una verifica con l’IA"
+      },
+      "err": {
+        "chatBusy": "Oomba sta ancora rispondendo. Riprova tra un momento.",
+        "cap": "Si stanno già facendo molte cose. Riprova quando alcune schede sono pronte.",
+        "needPick": "Prima rispondi a ogni domanda della scheda.",
+        "off": "Le bozze con l’IA fanno parte del piano Insegnante.",
+        "gone": "Non c’è più.",
+        "changedSince": "È stato cambiato dopo quella versione, quindi resta com’è.",
+        "notFound": "Questa scheda non è più aperta.",
+        "words": "Alcune di queste parole non sono permesse. Cambiale e riprova.",
+        "other": "Non ha funzionato. Riprova."
+      },
+      "opt": {
+        "purpose": {
+          "worksheet": "Scheda",
+          "test": "Verifica"
+        },
+        "units": {
+          "none": "Senza unità",
+          "cm": "cm",
+          "m": "m",
+          "in": "pollici",
+          "ft": "piedi"
+        }
+      },
+      "answered": "Scelto: {list}",
+      "q": {
+        "tool": "Quale strumento?",
+        "grade": "Quale classe?",
+        "topic": "Su cosa devono esercitarsi gli alunni?",
+        "count": {
+          "board": "Quanti esercizi?",
+          "sheet": "Quante domande?"
+        },
+        "purpose": "Una scheda o una verifica?",
+        "units": "Quali unità?"
+      },
+      "hint": {
+        "board": "Per esempio: valore posizionale fino a 100",
+        "sheet": "Per esempio: area dei rettangoli"
+      },
+      "choose": "Scegli",
+      "askTitle": {
+        "board": "Una nuova lavagna",
+        "sheet": "Una nuova scheda o verifica"
+      },
+      "showPlan": "Mostrami il piano",
+      "pick": {
+        "board": "Quale lavagna?",
+        "sheet": "Quale scheda o verifica?"
+      },
+      "tell": "Cosa dirò all’IA",
+      "tellChange": "La modifica, con parole tue",
+      "sent": "Inviato all’IA.",
+      "redone": "Cambiato qui sotto.",
+      "make": "Fallo",
+      "change": "Cambia",
+      "privacy": "Solo queste parole vanno all’IA. I nomi degli alunni mai.",
+      "steps": {
+        "safe": "Controllo di sicurezza",
+        "draft": "Stesura",
+        "check": "Controllo di ogni elemento",
+        "save": "Salvataggio"
+      },
+      "making": {
+        "board": "Sto facendo la lavagna",
+        "sheet": "Lo sto facendo"
+      },
+      "changingV": "Sto facendo la versione {n}",
+      "eta": {
+        "waiting": "In attesa di iniziare",
+        "longer": "Ci vuole un po’ più del solito",
+        "secs": "Di solito circa {n} secondi",
+        "secsGuess": "Circa {n} secondi",
+        "mins": "{n, plural, one {Di solito circa # minuto} other {Di solito circa # minuti}}",
+        "minsGuess": "{n, plural, one {Circa # minuto} other {Circa # minuti}}",
+        "soFar": "{time} finora"
+      },
+      "leave": "Puoi lasciare questa pagina: va avanti, e la scheda si riempie quando è pronta.",
+      "retry": "Riprova",
+      "fail": {
+        "budgetDay": "L’IA di Oomba ha esaurito il budget di oggi. Riprova domani.",
+        "budgetMonth": "L’IA di Oomba ha esaurito il budget del mese.",
+        "ai": "L’IA non è riuscita a prepararlo adesso. Riprova tra un momento.",
+        "empty": "Niente di ciò che ha mandato l’IA si poteva costruire, quindi non è stato fatto niente.",
+        "names": "Lascia fuori i nomi degli alunni: i nomi non vanno mai all’IA.",
+        "words": "Alcune di queste parole non sono permesse, quindi non è stato fatto niente.",
+        "brief": "Di’ con qualche parola in più cosa ti serve.",
+        "gone": "Non c’è più, quindi non è stato cambiato niente.",
+        "notAllowed": "Le bozze con l’IA fanno parte del piano Insegnante.",
+        "restart": "Oomba si è riavviato mentre lo faceva.",
+        "tooMany": "Hai tante schede quante ne tiene Figures. Prima cancellane qualcuna.",
+        "error": "Qualcosa è andato storto, quindi non è stato fatto niente."
+      },
+      "pv": {
+        "key": "Soluzione: {key}",
+        "box": "Spazio risposta",
+        "build": "Gli alunni lo costruiscono",
+        "keyed": "Con soluzione",
+        "more": "{count, plural, one {e # altra domanda} other {e altre # domande}}"
+      },
+      "btn": {
+        "change": "Cambia",
+        "open": {
+          "board": "Apri la lavagna",
+          "sheet": "Aprila"
+        },
+        "assign": "Assegna",
+        "undo": "Annulla"
+      },
+      "undoneLine": "La versione {n} è stata ritirata con Annulla.",
+      "line": "{count, plural, one {Versione {n} · # elemento · {keyed} con soluzione} other {Versione {n} · # elementi · {keyed} con soluzione}}",
+      "changeText": "In «{title}», "
     }
   },
   "favorites": {
@@ -17419,6 +17419,105 @@
   "notebook": {
     "errors": {
       "forbidden": "Solo l'insegnante di questo studente in questa classe può leggere gli appunti della classe."
+    }
+  },
+  "myLibrary": {
+    "title": "La mia libreria",
+    "lead": "Tutto quello che hai creato, dal più recente. Assegnalo da qui o ordinalo in raccolte.",
+    "search": "Cerca nella mia libreria",
+    "searchGo": "Cerca",
+    "filters": "Mostra",
+    "types": {
+      "all": "Tutto",
+      "games": "Giochi",
+      "activities": "Attività",
+      "boards": "Lavagne",
+      "worksheets": "Schede e verifiche",
+      "plans": "Piani di lezione",
+      "books": "Libri",
+      "quizzes": "Quiz",
+      "rubrics": "Rubriche"
+    },
+    "changed": "Modificato {when}",
+    "more": "Mostra altro",
+    "collections": "Raccolte",
+    "untitledBook": "Libro senza titolo",
+    "seeAll": "Vedi tutto nella mia libreria",
+    "sub": {
+      "game": "Gioco",
+      "gameDraft": "Gioco · Bozza",
+      "oomba": "Gioco di Oomba",
+      "activity": "Attività di {game} · {size}",
+      "board": "Lavagna · {tool}",
+      "boardRecent": "Lavagna recente · {tool}",
+      "worksheet": "Scheda · {count, plural, one {# domanda} other {# domande}}",
+      "test": "Verifica · {count, plural, one {# domanda} other {# domande}}",
+      "plan": "Piano di lezione · {count, plural, one {# passo} other {# passi}}",
+      "book": "Libro",
+      "bookCyoa": "Libro · Scegli la tua strada",
+      "quiz": "Quiz · {count, plural, one {# domanda} other {# domande}}",
+      "rubric": "Rubrica · {count, plural, one {# criterio} other {# criteri}}"
+    },
+    "size": {
+      "problems": "{count, plural, one {# problema} other {# problemi}}",
+      "questions": "{count, plural, one {# domanda} other {# domande}}",
+      "words": "{count, plural, one {# parola} other {# parole}}",
+      "cards": "{count, plural, one {# carta} other {# carte}}",
+      "characters": "{count, plural, one {# carattere} other {# caratteri}}",
+      "mistakes": "{count, plural, one {# errore} other {# errori}}"
+    },
+    "act": {
+      "open": "Apri",
+      "edit": "Modifica",
+      "print": "Stampa",
+      "duplicate": "Duplica",
+      "copyMine": "Copia nella mia libreria",
+      "delete": "Elimina",
+      "archive": "Archivia",
+      "startLive": "Avvia dal vivo",
+      "saveTo": "Salva in una raccolta",
+      "saveGo": "Salva",
+      "removeFrom": "Togli dalla raccolta"
+    },
+    "confirm": {
+      "deleteActivity": "Eliminare «{title}»? Il suo link e il codice classe smetteranno di funzionare. Non si può annullare.",
+      "unshareBook": "Togliere «{title}» da {class}? I suoi studenti non lo vedranno più nella loro libreria."
+    },
+    "saved": "Salvato nella raccolta",
+    "duplicated": "Creata una copia di «{title}»",
+    "deleted": "«{title}» eliminato",
+    "archived": "«{title}» archiviato",
+    "empty": {
+      "all": "Ancora niente qui",
+      "allText": "Quello che crei compare qui: giochi, attività, lavagne, schede, piani di lezione e libri.",
+      "allGo": "Crea un gioco",
+      "allGoForTeachers": "Crea una lezione",
+      "games": "Ancora nessun gioco",
+      "gamesText": "I giochi che crei con il Builder compaiono qui.",
+      "gamesGo": "Crea un gioco",
+      "activities": "Ancora nessuna attività",
+      "activitiesText": "Le attività che crei nei giochi di Oomba (Arithmetic Lab, Algebra Builder, Time Master, flashcard...) compaiono qui.",
+      "activitiesGo": "Crea un'attività di Arithmetic Lab",
+      "boards": "Ancora nessuna lavagna",
+      "boardsText": "Le lavagne dei materiali manipolativi che salvi compaiono qui.",
+      "boardsGo": "Apri i materiali manipolativi",
+      "worksheets": "Ancora nessuna scheda o verifica",
+      "worksheetsText": "Le schede e le verifiche che crei in Figures compaiono qui.",
+      "worksheetsGo": "Apri Figures",
+      "plans": "Ancora nessun piano di lezione",
+      "plansText": "Un piano di lezione ha dei passi: lettura, domande, giochi. Dagli un nome per iniziare.",
+      "plansLabel": "Nuovo piano di lezione",
+      "books": "Ancora nessun libro",
+      "booksText": "I libri illustrati che crei per la Story Library compaiono qui.",
+      "booksGo": "Crea un libro",
+      "quizzes": "Ancora nessun quiz",
+      "quizzesText": "Le serie di domande che usi dal vivo compaiono qui.",
+      "quizzesGo": "Crea un quiz",
+      "rubrics": "Ancora nessuna rubrica",
+      "rubricsText": "Le rubriche che crei per valutare i lavori compaiono qui.",
+      "rubricsGo": "Crea una rubrica",
+      "search": "Niente corrisponde a «{q}»",
+      "searchText": "Prova con altre parole o mostra Tutto."
     }
   }
 }

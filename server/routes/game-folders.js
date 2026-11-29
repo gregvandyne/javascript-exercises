@@ -93,6 +93,12 @@ router.get('/api/game-folders/save', requireUser, (req, res) => {
       savedTo: t('folders.savedTo', { folder: '{folder}' }), already: t('folders.already', { folder: '{folder}' }), needName: t('folders.errors.name') },
   });
 });
+// Any kind of item into a collection (docs/decisions.md "One My library (29 Nov)"; services/game-folders.js addItem): one
+// of one's own things, or one a colleague shared with one's school. { folderId, kind, id }. (Before /:id, which it would match.)
+router.post('/api/game-folders/items', requireUser, rateLimit('game-folder', 120, 3600e3), (req, res) => {
+  const x = b(req), r = F.addItem(req.user, String(x.folderId || ''), String(x.kind || ''), String(x.id || ''));
+  r.ok ? res.json({ ok: true, already: !!r.already }) : fail(req, res, r);
+});
 router.post('/api/game-folders/order', requireUser, rateLimit('game-folder-order', 600, 3600e3), (req, res) => { const r = F.orderFolders(req.user, b(req).ids); r.ok ? res.json({ ok: true }) : fail(req, res, r); });
 router.post('/api/game-folders', requireUser, rateLimit('game-folder', 120, 3600e3), (req, res) => {
   const r = F.createFolder(req.user, b(req).name);
@@ -112,6 +118,7 @@ router.post('/api/game-folders/:id/order', requireUser, rateLimit('game-folder-o
 router.post('/api/game-folders/:id/share', requireUser, (req, res) => { const r = F.shareFolder(req.user, req.params.id, b(req).schoolId); r.ok ? res.json({ ok: true, toast: req.t(r.folder.school_id ? 'folders.sharedToast' : 'folders.unsharedToast') }) : fail(req, res, r); });
 router.post('/api/game-folders/:id/copy', requireUser, rateLimit('game-folder', 120, 3600e3), (req, res) => { const r = F.copyFolder(req.user, req.params.id); r.ok ? res.json({ ok: true, toast: req.t('folders.copied'), redirect: backTo(req, r.folder.id) }) : fail(req, res, r); });
 router.post('/api/game-folders/:id/games/:gid/delete', requireUser, (req, res) => { const r = F.removeGame(req.user, req.params.id, req.params.gid); r.ok ? res.json({ ok: true }) : fail(req, res, r); });
+router.post('/api/game-folders/:id/items/delete', requireUser, (req, res) => { const x = b(req), r = F.removeItem(req.user, req.params.id, String(x.kind || ''), String(x.id || '')); r.ok ? res.json({ ok: true }) : fail(req, res, r); });
 
 // ---------------------------------------------------------------- Assign a game to a class
 router.get('/teach/assign', requireUser, (req, res) => {
@@ -217,7 +224,7 @@ router.post('/api/teach/assign-game', requireUser, rateLimit('lesson-new', 120, 
   const toast = req.t('lessons.assign.done', { class: r.class.name });
   // From a folder on the class page's sidebar: back to that folder, to assign the next one.
   // From the phone's "All my games" (view=all): back there.
-  const fid = String(b(req).folder || ''), back = /^[\w-]{1,40}$/.test(fid) ? `?folder=${encodeURIComponent(fid)}` : b(req).view === 'all' ? '?view=all' : '';
+  const fid = String(b(req).folder || ''), back = /^[\w-]{1,40}$/.test(fid) ? `?folder=${encodeURIComponent(fid)}` : ['all', 'library'].includes(b(req).view) ? `?view=${b(req).view}` : '';
   res.json({ ok: true, toast: also ? `${toast} · ${also}` : toast, redirect: `/class/${r.class.id}${back}` });
 });
 /** Mistake Hunt "Hand in for a grade" (services/proof-steps.js assignSet): { setId, classId, opensAt, dueAt, showAnswers,

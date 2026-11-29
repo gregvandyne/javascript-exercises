@@ -19,11 +19,40 @@ const clean = name => String(name || '').replace(/[\u0000-\u001f\u007f‪-‮⁦
 
 export const getFolder = id => (id ? q.get('SELECT * FROM game_folders WHERE id=?', String(id)) : null) || null;
 const owns = (u, f) => !!u && !!f && f.owner_id === u.id;
-/** A person's folders, in order, each with how many games it holds (deleted games are not counted). */
-export const foldersOf = userId => (userId ? q.all(`SELECT f.*, (SELECT COUNT(*) FROM game_folder_items i JOIN games g ON g.id=i.game_id
-  WHERE i.folder_id=f.id AND g.status!='deleted') games FROM game_folders f WHERE f.owner_id=? ORDER BY f.position, f.created_at`, userId) : []);
-/** The folders of this person that hold this game (ids). */
-export const foldersWith = (userId, gameId) => new Set(q.all('SELECT i.folder_id FROM game_folder_items i JOIN game_folders f ON f.id=i.folder_id WHERE f.owner_id=? AND i.game_id=?', userId, gameId).map(r => r.folder_id));
+// ---------------------------------------------------------------- what a folder (a collection) can hold
+// docs/decisions.md "One My library (29 Nov)": a collection holds any kind of thing its owner made (services/my-library.js
+// says what each kind is). game_folder_items.kind names the kind and game_id the item's id ('game' for every row made
+// before, so a folder of games is unchanged). An item that is gone (deleted, archived) is simply not shown or counted.
+export const ITEM_KINDS = ['game', 'activity', 'board', 'worksheet', 'plan', 'book', 'quiz', 'rubric'];
+/** SQL true when the folder item i still names something that exists (one primary-key lookup per row). */
+export const ITEM_EXISTS = `CASE i.kind
+  WHEN 'game' THEN EXISTS (SELECT 1 FROM games g WHERE g.id=i.game_id AND g.status!='deleted')
+  WHEN 'activity' THEN EXISTS (SELECT 1 FROM game_sets x WHERE x.id=i.game_id)
+  WHEN 'board' THEN EXISTS (SELECT 1 FROM manip_boards x WHERE x.id=i.game_id)
+  WHEN 'worksheet' THEN EXISTS (SELECT 1 FROM question_sets x WHERE x.id=i.game_id)
+  WHEN 'plan' THEN EXISTS (SELECT 1 FROM lessons x WHERE x.id=i.game_id AND x.archived_at IS NULL)
+  WHEN 'book' THEN EXISTS (SELECT 1 FROM made_books x WHERE x.id=i.game_id)
+  WHEN 'quiz' THEN EXISTS (SELECT 1 FROM live_sets x WHERE x.id=i.game_id AND x.archived_at IS NULL)
+  WHEN 'rubric' THEN EXISTS (SELECT 1 FROM rubrics x WHERE x.id=i.game_id)
+  ELSE 0 END`;
+/** "kind:id" for an item, or a bare game id (the form a folder's games have always been sent in). -> { kind, id } */
+export function refOf(key) {
+  const s = String(key || ''), at = s.indexOf(':');
+  if (at < 0) return { kind: 'game', id: s };
+  const kind = s.slice(0, at);
+  return { kind: ITEM_KINDS.includes(kind) ? kind : '', id: s.slice(at + 1) };
+}
+/** A folder item's key as the page sends it back: the bare id for a game, else "kind:id". */
+export const keyOf = (kind, id) => (kind === 'game' ? id : `${kind}:${id}`);
+/** Forget an item that was deleted, in every folder that held it (the services that delete things call this). */
+export const forgetItem = (kind, id) => q.run('DELETE FROM game_folder_items WHERE kind=? AND game_id=?', kind, String(id || ''));
+
+/** A person's folders, in order, each with how many items it holds (`games`, the name it always had; deleted games and
+ *  items that are gone are not counted). */
+export const foldersOf = userId => (userId ? q.all(`SELECT f.*, (SELECT COUNT(*) FROM game_folder_items i
+  WHERE i.folder_id=f.id AND ${ITEM_EXISTS}) games FROM game_folders f WHERE f.owner_id=? ORDER BY f.position, f.created_at`, userId) : []);
+/** The folders of this person that hold this game (ids), or this item (kind given). */
+export const foldersWith = (userId, gameId, kind = 'game') => new Set(q.all('SELECT i.folder_id FROM game_folder_items i JOIN game_folders f ON f.id=i.folder_id WHERE f.owner_id=? AND i.kind=? AND i.game_id=?', userId, kind, gameId).map(r => r.folder_id));
 
 export function createFolder(u, name) {
   if (!u) return fail('notFound');
@@ -67,13 +96,14 @@ export function orderFolders(u, ids) {
   tx(() => order.forEach((id, k) => q.run('UPDATE game_folders SET position=? WHERE id=?', k, id)));
   return ok();
 }
-/** A new order for the games in one of the person's folders, as dragged (game ids first to last); the same rules. */
+/** A new order for the items in one of the person's folders, as dragged (first to last: a game's id, or "kind:id" for
+ *  anything else); the same rules. */
 export function orderGames(u, folderId, ids) {
   const f = getFolder(folderId); if (!owns(u, f) || !Array.isArray(ids)) return fail('notFound');
-  const have = q.all('SELECT game_id FROM game_folder_items WHERE folder_id=? ORDER BY position, added_at', f.id).map(r => r.game_id);
+  const have = q.all('SELECT kind, game_id FROM game_folder_items WHERE folder_id=? ORDER BY position, added_at', f.id).map(r => keyOf(r.kind, r.game_id));
   const set = new Set(have), given = [...new Set(ids.map(String))].filter(id => set.has(id));
   const order = [...given, ...have.filter(id => !given.includes(id))];
-  tx(() => order.forEach((id, k) => q.run('UPDATE game_folder_items SET position=? WHERE folder_id=? AND game_id=?', k, f.id, id)));
+  tx(() => order.forEach((key, k) => { const r = refOf(key); q.run('UPDATE game_folder_items SET position=? WHERE folder_id=? AND kind=? AND game_id=?', k, f.id, r.kind, r.id); }));
   return ok({ folder: f });
 }
 
@@ -99,7 +129,7 @@ export function sharedWith(u) {
   const rows = q.all(`SELECT f.*, s.name school_name, COALESCE(NULLIF(m.roster_name,''), us.display_name, us.username) owner_name FROM game_folders f
     JOIN schools s ON s.id=f.school_id JOIN users us ON us.id=f.owner_id LEFT JOIN school_members m ON m.school_id=f.school_id AND m.user_id=f.owner_id
     WHERE f.school_id IN (${ids.map(() => '?').join(',')}) AND f.owner_id!=? AND f.shared_at IS NOT NULL ORDER BY f.shared_at DESC LIMIT 200`, ...ids, u.id);
-  return rows.map(f => ({ ...f, games: gamesIn(u, f.id).length }));
+  return rows.map(f => ({ ...f, games: gamesIn(u, f.id).length + othersIn(u, f.id).length }));
 }
 /** Copy a folder this person can see into their own folders: the same name, the games they can open. */
 export function copyFolder(u, id) {
@@ -107,8 +137,11 @@ export function copyFolder(u, id) {
   const list = gamesIn(u, f.id);
   const made = createFolder(u, f.name); if (!made.ok) return made;
   for (const g of list.slice(0, MAX_IN_FOLDER)) addGame(u, made.folder.id, g.id);
+  // Its other items this person can open too (a colleague's shared lesson plan, quiz set or rubric), in their order.
+  const more = othersIn(u, f.id).slice(0, Math.max(0, MAX_IN_FOLDER - list.length));
+  for (const r of more) addItem(u, made.folder.id, r.kind, r.id);
   audit(u.id, 'gameFolder.copy', made.folder.id, { from: f.id });
-  return ok({ folder: made.folder, count: Math.min(list.length, MAX_IN_FOLDER) });
+  return ok({ folder: made.folder, count: Math.min(list.length + more.length, MAX_IN_FOLDER) });
 }
 
 /** A game a person may put in a folder: one they can see that is not deleted (their own drafts included). */
@@ -116,23 +149,74 @@ const saveable = (u, g) => !!g && g.status !== 'deleted' && games.canView(u, g);
 export function addGame(u, folderId, gameId) {
   const f = getFolder(folderId); if (!owns(u, f)) return fail('notFound');
   const g = games.getGame(String(gameId || '')); if (!saveable(u, g)) return fail('pickGame');
-  if (q.get('SELECT 1 FROM game_folder_items WHERE folder_id=? AND game_id=?', f.id, g.id)) return ok({ already: true, folder: f, game: g });
+  if (q.get("SELECT 1 FROM game_folder_items WHERE folder_id=? AND kind='game' AND game_id=?", f.id, g.id)) return ok({ already: true, folder: f, game: g });
   const n = q.get('SELECT COUNT(*) n FROM game_folder_items WHERE folder_id=?', f.id).n;
   if (n >= MAX_IN_FOLDER) return fail('folderFull');
-  q.run('INSERT INTO game_folder_items(folder_id, game_id, position, added_at) VALUES (?,?,?,?)', f.id, g.id, n, now());
+  const p = (q.get('SELECT COALESCE(MAX(position), -1) m FROM game_folder_items WHERE folder_id=?', f.id).m) + 1;
+  q.run("INSERT INTO game_folder_items(folder_id, kind, game_id, position, added_at) VALUES (?,'game',?,?,?)", f.id, g.id, Math.max(n, p), now());
   q.run('UPDATE game_folders SET updated_at=? WHERE id=?', now(), f.id);
   return ok({ folder: f, game: g });
 }
 export function removeGame(u, folderId, gameId) {
   const f = getFolder(folderId); if (!owns(u, f)) return fail('notFound');
-  q.run('DELETE FROM game_folder_items WHERE folder_id=? AND game_id=?', f.id, String(gameId || ''));
+  q.run("DELETE FROM game_folder_items WHERE folder_id=? AND kind='game' AND game_id=?", f.id, String(gameId || ''));
   return ok({ folder: f });
 }
 /** The games in a folder (its owner's, or one shared with them), in the order they were added, that this person can open. */
 export function gamesIn(u, folderId) {
   const f = getFolder(folderId); if (!canSee(u, f)) return [];
-  return q.all(`SELECT g.* FROM game_folder_items i JOIN games g ON g.id=i.game_id WHERE i.folder_id=? AND g.status!='deleted' ORDER BY i.position, i.added_at`, f.id)
+  return q.all(`SELECT g.* FROM game_folder_items i JOIN games g ON g.id=i.game_id WHERE i.folder_id=? AND i.kind='game' AND g.status!='deleted' ORDER BY i.position, i.added_at`, f.id)
     .filter(g => games.canView(u, g));
+}
+
+// ---------------------------------------------------------------- other kinds of items in a folder
+/** May this person put this item in a folder, or open it in someone's shared folder? Their own (the item's owner), or,
+ *  for the kinds a school shares (lesson plans, quiz sets, rubrics), one shared with a school they are staff of: the
+ *  rules those pages already have. Never a game (games.canView decides those). */
+export function canOpenItem(u, kind, id) {
+  if (!u || !ITEM_KINDS.includes(kind) || kind === 'game') return false;
+  const sid = String(id || '');
+  if (kind === 'activity') return !!q.get('SELECT 1 FROM game_sets WHERE id=? AND owner_id=?', sid, u.id);
+  if (kind === 'board') return !!q.get('SELECT 1 FROM manip_boards WHERE id=? AND owner_id=?', sid, u.id);
+  if (kind === 'worksheet') return !!q.get("SELECT 1 FROM question_sets WHERE id=? AND owner_id=? AND purpose IN ('worksheet','test')", sid, u.id);
+  if (kind === 'book') return !!q.get('SELECT 1 FROM made_books WHERE id=? AND owner_id=?', sid, u.id);
+  const r = kind === 'plan' ? q.get("SELECT owner_id, school_id, shared FROM lessons WHERE id=? AND kind='lesson' AND archived_at IS NULL", sid)
+    : kind === 'quiz' ? q.get('SELECT owner_id, school_id, shared FROM live_sets WHERE id=? AND archived_at IS NULL', sid)
+      : q.get('SELECT owner_id, school_id, shared FROM rubrics WHERE id=?', sid);
+  return !!r && (r.owner_id === u.id || (!!r.shared && !!r.school_id && staffSchools(u).some(s => s.id === r.school_id)));
+}
+/** The items in a folder that are not games, in its order, that this person can open: [{ kind, id, position }]. */
+export function othersIn(u, folderId) {
+  const f = getFolder(folderId); if (!canSee(u, f)) return [];
+  return q.all(`SELECT i.kind, i.game_id id, i.position FROM game_folder_items i WHERE i.folder_id=? AND i.kind!='game' AND ${ITEM_EXISTS} ORDER BY i.position, i.added_at`, f.id)
+    .filter(r => canOpenItem(u, r.kind, r.id));
+}
+/** Every item in a folder, in its order (games and the rest), that this person can open: [{ kind, id }]. */
+export function itemsIn(u, folderId) {
+  const f = getFolder(folderId); if (!canSee(u, f)) return [];
+  const gameIds = new Set(gamesIn(u, f.id).map(g => g.id)), others = new Set(othersIn(u, f.id).map(r => `${r.kind}:${r.id}`));
+  return q.all('SELECT kind, game_id id FROM game_folder_items WHERE folder_id=? ORDER BY position, added_at', f.id)
+    .filter(r => (r.kind === 'game' ? gameIds.has(r.id) : others.has(`${r.kind}:${r.id}`)));
+}
+/** Put one of one's things (any kind; a game goes through addGame) in one of one's folders, at the end. */
+export function addItem(u, folderId, kind, id) {
+  if (kind === 'game') return addGame(u, folderId, id);
+  const f = getFolder(folderId); if (!owns(u, f)) return fail('notFound');
+  if (!canOpenItem(u, kind, id)) return fail('pickGame');
+  const sid = String(id);
+  if (q.get('SELECT 1 FROM game_folder_items WHERE folder_id=? AND kind=? AND game_id=?', f.id, kind, sid)) return ok({ already: true, folder: f });
+  if (q.get('SELECT COUNT(*) n FROM game_folder_items WHERE folder_id=?', f.id).n >= MAX_IN_FOLDER) return fail('folderFull');
+  const p = (q.get('SELECT COALESCE(MAX(position), -1) m FROM game_folder_items WHERE folder_id=?', f.id).m) + 1;
+  q.run('INSERT INTO game_folder_items(folder_id, kind, game_id, position, added_at) VALUES (?,?,?,?,?)', f.id, kind, sid, p, now());
+  q.run('UPDATE game_folders SET updated_at=? WHERE id=?', now(), f.id);
+  return ok({ folder: f });
+}
+/** Take an item out of one of one's folders (the item itself stays). */
+export function removeItem(u, folderId, kind, id) {
+  if (kind === 'game') return removeGame(u, folderId, id);
+  const f = getFolder(folderId); if (!owns(u, f) || !ITEM_KINDS.includes(kind)) return fail('notFound');
+  q.run('DELETE FROM game_folder_items WHERE folder_id=? AND kind=? AND game_id=?', f.id, kind, String(id || ''));
+  return ok({ folder: f });
 }
 
 // ---------------------------------------------------------------- assigning a game to a class
