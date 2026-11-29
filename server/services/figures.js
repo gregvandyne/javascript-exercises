@@ -3,11 +3,11 @@
 // teacher's own presets, and the AI drafters Oomba's chat uses (services/figures-chat.js). FIGURES=0 (config.figures) hides it
 // from everyone, the platform admin included.
 //
-// Who may use it (services/teacher-tools.js toolAccess, the same rule as the Manipulatives; docs/decisions.md "Figures
-// and the Manipulatives: Teacher plan only"): the platform admin, school staff on the tester list, and, while paid plans
-// are on, school staff with the Teacher plan (a trial and a school seat count). Other school staff see the "part of the
-// Teacher plan" page; never a guest, a banned account, a student or kid account, or a grown-up (family) account (the
-// normal 404, on the pages and on every API). Signed out, a page asks to sign in (like the /teach pages). Students never open /figures: a worksheet reaches a class through Assign to class
+// Who may use it (services/teacher-tools.js freeToolAccess, the same rule as the Manipulatives; docs/decisions.md
+// "Manipulatives and Figures free for every teacher (29 Nov)"): the platform admin and every school staff member, with
+// no Teacher plan or trial; never a guest, a banned account, a student or kid account, or a grown-up (family) account
+// (the normal 404, on the pages and on every API; a teacher account with no school yet is sent to the sign-up's school
+// step, routes/figures.js). Signed out, a page asks to sign in (like the /teach pages). Students never open /figures: a worksheet reaches a class through Assign to class
 // (services/figures-steps.js), as a lesson step on the class's own lesson page.
 // What each person sees: a worksheet is its owner's. Only the owner lists, opens, edits, prints (the student sheet and
 // the answer key) or deletes it; for anyone else it is the same 404 as a wrong id. A preset is its owner's too.
@@ -18,7 +18,7 @@
 import { q, uid, now, audit } from '../db.js';
 import { config } from '../config.js';
 import * as S from './schools.js';
-import { toolAccess } from './teacher-tools.js';
+import { freeToolAccess, toolAccess } from './teacher-tools.js';
 import { anthropic } from '../builder/anthropic.js';
 import * as aiBudget from './ai-budget.js';
 import { hasProfanity, personalInfo } from './textfilter.js';
@@ -44,13 +44,14 @@ const clipStr = (s, n) => String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u0
 
 // ---------------------------------------------------------------- who may use it
 export const on = () => !!config.figures;
-/** May this account make figures and worksheets? (services/teacher-tools.js toolAccess, shared with the Manipulatives.) */
-export const canMake = u => toolAccess(u, on()) === 'yes';
-/** 'teacher' | 'plan' (school staff without the Teacher plan: the plan page) | null (the normal 404). */
-export function roleOf(u) {
-  const a = toolAccess(u, on());
-  return a === 'yes' ? 'teacher' : a === 'plan' ? 'plan' : null;
-}
+/** May this account make figures and worksheets? (services/teacher-tools.js freeToolAccess, shared with the
+ *  Manipulatives: every school staff member and the platform admin.) */
+export const canMake = u => freeToolAccess(u, on()) === 'yes';
+/** May this teacher have the AI draft a worksheet or test (the one-shot drafts)? Figures is free for every teacher, but
+ *  its AI drafting stays a Teacher plan feature (services/teacher-tools.js toolAccess, the Oomba chat's rule). */
+export const canDraft = u => canMake(u) && toolAccess(u, on()) === 'yes';
+/** 'teacher' | null (the normal 404). */
+export const roleOf = u => (canMake(u) ? 'teacher' : null);
 
 // ---------------------------------------------------------------- Oomba Figures on the server
 export const OF_VERSION = FIG_LATEST['oomba-figures'];
@@ -349,7 +350,9 @@ export function deleteWorksheet(u, id) {
   const w = ownWorksheet(u, id); if (!w) return fail('notFound');
   q.run('DELETE FROM question_set_items WHERE set_id=?', w.id);
   q.run('DELETE FROM question_sets WHERE id=?', w.id);
+  q.run("DELETE FROM game_folder_items WHERE kind='worksheet' AND game_id=?", w.id);   // out of every collection (game-folders.js)
   forgetChat('figures', w.id);
+  q.run("DELETE FROM chat_item_versions WHERE kind='sheet' AND item_id=?", w.id);   // its versions from the Oomba chat (companion-tools.js)
   audit(u.id, 'figures.worksheet.delete', w.id, {});
   return ok();
 }
@@ -730,6 +733,7 @@ export function repairDraft(raw, { max = LIMITS.draftMax, lang = 'en' } = {}) {
  */
 export async function draftWorksheet(u, id, { brief, grade = '', count = 6 } = {}) {
   const w = ownWorksheet(u, id); if (!w) return fail('notFound');
+  if (!canDraft(u)) return fail('teacherPlan');
   const b = clipStr(brief, LIMITS.briefChars).replace(/\s+/g, ' ').trim();
   if (b.length < 3) return fail('brief');
   const p = textProblem(b); if (p) return fail(p);
@@ -848,6 +852,7 @@ export function templateTest({ topic = '', subject = '', grade = '', count = 6, 
  */
 export async function draftTest(u, id, { topic, grade = '', subject = '', count = 8 } = {}) {
   const w = ownWorksheet(u, id); if (!w || w.purpose !== 'test') return fail('notFound');
+  if (!canDraft(u)) return fail('teacherPlan');
   const b = clipStr(topic, LIMITS.briefChars).replace(/\s+/g, ' ').trim();
   if (b.length < 3) return fail('topic');
   const p = textProblem(b); if (p) return fail(p);
@@ -881,6 +886,54 @@ export async function draftTest(u, id, { topic, grade = '', subject = '', count 
   resubject(w.id); touch(w.id);
   audit(u.id, 'figures.test.draft', w.id, { ai, added: items.length, repaired, dropped });
   return ok({ ai, added: items.length, repaired, dropped, ...(ai ? {} : { reason }) });
+}
+
+// ---------------------------------------------------------------- drafting in the Oomba chat (no write)
+// The Oomba chat's worksheet and test jobs (services/companion-tools.js; docs/decisions.md "Manipulatives and Figures AI
+// in the chat (29 Nov)"): the same AI call and the same checks as the one-shot drafts above (repairDraft /
+// repairTestDraft: OF.check, OF.solve answer keys, options, word rules; a bad question replaced by its kind's generator
+// and logged), but nothing is written here: the job writes the checked questions itself, as one version.
+/** The questions there now, as the drafter may see them (kinds and words only; the caller scrubs names). */
+export const currentLines = (items = []) => items.slice(0, LIMITS.items).map((it, i) => `${i + 1}. [${it.kind}${it.answerType === 'choice' ? ', choice' : ''}] ${clipStr(it.question, 200)}`).join('\n');
+/**
+ * A worksheet's or a test's questions drafted by the AI and checked, nothing stored.
+ * opts: { purpose: 'worksheet' | 'test', brief (the teacher's words, names already out), grade, count, lang, subject,
+ *   current: the questions there now (a change: the whole new set comes back) }.
+ * -> { ok, items, notes, repaired, dropped, fixed, title } | { ok: false, code: 'teacherPlan' | 'brief' | 'words' |
+ *   'personal' | 'names' | 'resting' | 'ai' | 'empty' }
+ */
+export async function draftItems(u, { purpose = 'worksheet', brief, grade = '', count = 6, lang = 'en', subject = '', current = '' } = {}) {
+  if (!canDraft(u)) return fail('teacherPlan');
+  const b = clipStr(brief, LIMITS.briefChars).replace(/\s+/g, ' ').trim();
+  if (b.length < 3) return fail('brief');
+  const p = textProblem(b); if (p) return fail(p);
+  if (namesIn(u, b)) return fail('names');
+  const test = purpose === 'test', subj = SUBJECTS.includes(subject) ? subject : '';
+  const n = Math.max(1, Math.min(LIMITS.draftMax, Number.isInteger(+count) && +count > 0 ? +count : test ? 8 : 6));
+  const g = cleanGrade(grade);
+  const client = aiClient();
+  if (!client) return fail('resting');
+  const now0 = String(current || '').trim();
+  const change = now0 ? `\n\nThe ${test ? 'test' : 'worksheet'} has these questions now:\n<now>\n${clipStr(now0, 6000)}\n</now>\nChange it as the brief asks and send the WHOLE new set (${n} questions): keep the questions the brief does not ask to change as close to these as you can.` : '';
+  const t0 = Date.now();
+  try {
+    const res = await callAi(client, {
+      model: config.builderModel, max_tokens: 6000,
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: test ? TEST_SCHEMA() : DRAFT_SCHEMA() } },
+      messages: [{ role: 'user', content: (test ? testPrompt({ topic: b, grade: g, subject: subj, count: n, lang }) : draftPrompt({ brief: b, grade: g, count: n, lang })) + change }],
+    });
+    if (res && res.usage) aiBudget.recordUsage(res.model || config.builderModel, res.usage);
+    const block = ((res && res.content) || []).find(c => c.type === 'text');
+    const d = JSON.parse(block ? block.text : '');
+    const r = test ? repairTestDraft(d && d.items, { max: n, subject: subj, grade: g, lang }) : repairDraft(d && d.items, { max: n, lang });
+    if (!r.items.length) return fail('empty');
+    const title = d && typeof d.title === 'string' ? cleanTitle(d.title, '') : '';
+    audit(u.id, test ? 'figures.test.draft' : 'figures.draft', '', { ai: true, added: r.items.length, repaired: r.repaired, dropped: r.dropped, chat: true });
+    return ok({ ...r, title });
+  } catch (e) {
+    logAiFail('figures chat draft ai failed', { purpose }, e, t0);
+    return fail('ai');
+  }
 }
 
 // ---------------------------------------------------------------- a lesson step's snapshot, back into a set

@@ -15,7 +15,7 @@
 import { Router } from 'express';
 import { config } from '../config.js';
 import { readToken, requireAnyAccount } from '../auth.js';
-import { page, notFound } from '../views/layout.js';
+import { page, notFound, VERSION } from '../views/layout.js';
 import { rateLimit, allow } from '../services/ratelimit.js';
 import { googleEnabled } from '../oidc.js';
 import { requestOrigin, frameDocument, sendFrame, sendFrameText, frameOrigins } from '../services/frame.js';
@@ -89,7 +89,7 @@ router.get('/join', (req, res, next) => {
 });
 function joinPage(req, res, { bad = false } = {}) {
   noStore(res);
-  page(req, res, { title: req.t('live.join.title'), bare: true, bodyClass: 'lv-body', head: '<link rel="stylesheet" href="/css/live.css">',
+  page(req, res, { title: req.t('live.join.title'), bare: true, bodyClass: 'lv-body', head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`,
     body: V.joinBody(req, { googleOn: googleEnabled(), bad, nicks: nicksFor(req.locale) }), scripts: ['/js/live-join.js'] });
 }
 
@@ -194,7 +194,7 @@ router.get('/live', on, requireAnyAccount, hostOnly, (req, res) => {
   // Opened from a class (its "Host a live game" or a lesson): a way back to it, and its name under the heading.
   const forClass = pre.classId ? teaching.find(c => c.id === pre.classId) : null;
   // In steps like the Builder's setup (/build/new): its stylesheet for the shared look (progress, cards, Back / Next).
-  page(req, res, { title: t('live.landing.title'), active: 'live', mid: true, head: '<link rel="stylesheet" href="/css/build-setup.css"><link rel="stylesheet" href="/css/live.css">', scripts: ['/js/live-sets.js'],
+  page(req, res, { title: t('live.landing.title'), active: 'live', mid: true, head: `<link rel="stylesheet" href="/css/build-setup.css?v=${VERSION}"><link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, scripts: ['/js/live-sets.js'],
     ...(forClass ? { back: `/class/${forClass.id}`, backLabel: forClass.name } : {}),
     body: V.landingBody(req, { forClass, modes, groups, sets: SETS.listFor(u), starters, classes: teaching, family, pre, recent: R.hostRuns(u.id, 8), maxPlayers: A.maxPlayersFor(u, 'open', null) === 30 ? 30 : config.liveMaxPlayers, origin: requestOrigin(req),
       prefs: ST.loadPrefs(u.id), teamsOn: LS.teamsOn(), bank: pickerFor(req.locale), wyr: wyrPicker(req), atlas: atlasPicker(req), tug: LS.teamsOn() && modeOpen(u, 'tug') ? tugPicker(req) : null, doodle: doodlePicker(req),
@@ -403,7 +403,7 @@ router.get('/live/host/:sid', on, requireAnyAccount, (req, res) => {
   if (!role) return notFound(req, res);
   if (role === 'host') s.host.lang = req.locale; else s.cohosts.get(req.user.id).lang = req.locale;
   noStore(res);
-  page(req, res, { title: req.t('live.host.title'), bare: true, companion: 'live', bodyClass: 'lv-body lv-projector', head: '<link rel="stylesheet" href="/css/live.css">',
+  page(req, res, { title: req.t('live.host.title'), bare: true, companion: 'live', bodyClass: 'lv-body lv-projector', head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`,
     body: V.hostBody(req, { s, origin: requestOrigin(req), token: LS.ctlToken(s, req.user.id), nicks: nicksFor(req.locale), classSignIn: s.audience !== 'open',
       teamsOn: LS.teamsOn(), hasLast: LS.teamsOn() && s.audience === 'class' && !!T.loadClassTeams(s.classId), ctl: ctlInfo(s, req.user),
       // Google Classroom (routes/gclassroom.js): the host of a class game can announce it in the linked Classroom stream.
@@ -428,7 +428,7 @@ router.get('/live/host/:sid/dash', on, requireAnyAccount, (req, res) => {
     return notFound(req, res);
   }
   noStore(res);
-  page(req, res, { title: req.t('live.dash.title'), bare: true, bodyClass: 'lv-body lv-dashboard', head: '<link rel="stylesheet" href="/css/live.css">',
+  page(req, res, { title: req.t('live.dash.title'), bare: true, bodyClass: 'lv-body lv-dashboard', head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`,
     body: V.dashBody(req, { s, token: LS.ctlToken(s, req.user.id), nicks: nicksFor(req.locale), presets: T.presetsFor(req.t), saveSupport: LS.supportSaveOn(s), ctl: ctlInfo(s, req.user), origin: requestOrigin(req),
       rosterNames: s.audience === 'class' && rosterNames(req.user, s.classId).size > 0 }), scripts: ['/js/live-dash.js'] });
 });
@@ -495,7 +495,7 @@ router.get('/live/cohost/:sid', on, requireAnyAccount, (req, res) => {
   const inv = s.invites.get(req.user.id);
   if (!inv) return notFound(req, res);
   noStore(res);
-  page(req, res, { title: req.t('live.cohost.inviteTitle'), bare: true, mid: true, bodyClass: 'lv-body', head: '<link rel="stylesheet" href="/css/live.css">',
+  page(req, res, { title: req.t('live.cohost.inviteTitle'), bare: true, mid: true, bodyClass: 'lv-body', head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`,
     body: V.cohostInviteBody(req, { s, from: s.names.get(inv.by) || '', tier: inv.tier }) });
 });
 
@@ -570,7 +570,7 @@ router.get('/live/play/:sid', on, (req, res) => {
   const open = !!s && s.phase !== 'ended';
   noStore(res);
   // (keyboard: Doodle Hoot Live's guess box; an on-screen keyboard shrinks the page, so the box and the drawing stay in view)
-  page(req, res, { title: s ? s.title : req.t('live.play.title'), bare: true, keyboard: !!(s && s.doodle), bodyClass: 'lv-body lv-player-page', head: '<link rel="stylesheet" href="/css/live.css">',
+  page(req, res, { title: s ? s.title : req.t('live.play.title'), bare: true, keyboard: !!(s && s.doodle), bodyClass: 'lv-body lv-player-page', head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`,
     body: V.playBody(req, { sid: s ? s.id : String(req.params.sid).slice(0, 40), title: s ? s.title : req.t('live.play.title'), nicks: nicksFor(req.locale), open }), scripts: ['/js/live-play.js'] }, open ? 200 : 404);
 });
 
@@ -644,7 +644,7 @@ router.get('/live/results/:id', on, requireAnyAccount, (req, res) => {
     const sum = s.summary, limited = tier !== 'full';
     const rn = limited ? new Map() : rosterNames(u, s.classId), withRoster = p => ({ ...p, roster: (sum.userOf && rn.get(sum.userOf.get(p.seat))) || '' });
     // part 4: a limited controller (not a teacher of the class) gets the class-safe part only (no student details, no CSV)
-    return page(req, res, { title: t('live.results.title'), head: '<link rel="stylesheet" href="/css/live.css">', scripts: ['/js/live-results.js'],
+    return page(req, res, { title: t('live.results.title'), head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, scripts: ['/js/live-results.js'],
       body: V.resultsBody(req, { ...common, id, title: sum.title, mode: sum.mode, players: limited ? [] : sum.players.map(withRoster), playerCount: sum.players.length, items: sum.items, teams: sum.teams, scoring: sum.scoring, guests: sum.guests, nicks: nicksFor(req.locale), nameMode: sum.nameMode,
         csv: s.startedAt && !limited ? `/live/results/${id}.csv` : null, gradebook: !!(s.clId && s.stepId && s.audience === 'class'), still: LS.lingering(s), quiz: !!s.quiz, setId: s.setId,
         againRun: s.audience === 'class' && sum.teams.length > 0, limited, guestRun: s.audience === 'open', hostActs: s.host.userId === u.id, runLog: tier === 'full' && s.cohostEver ? memLog(req, s) : [], logZone: zoneOfClass(s.classId) }) });
@@ -654,7 +654,7 @@ router.get('/live/results/:id', on, requireAnyAccount, (req, res) => {
   const rn = rosterNames(u, p.run.class_id);
   const players = p.scores.map(r => ({ name: r.display_name || r.username, roster: rn.get(r.user_id) || '', score: r.score, bonus: r.bonus, team: r.team, marks: r.marks, correct: r.correct, answered: r.answered, help: r.answered >= 3 && r.correct / r.answered < 0.5 ? 'lowScore' : '' }));
   const teams = p.teams ? p.teams.list.map(x => ({ ...x, score: p.teams.scoring === 'sum' ? x.sum : x.avg })) : [];
-  page(req, res, { title: t('live.results.title'), head: '<link rel="stylesheet" href="/css/live.css">', scripts: ['/js/live-results.js'],
+  page(req, res, { title: t('live.results.title'), head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, scripts: ['/js/live-results.js'],
     body: V.resultsBody(req, { ...common, id, title: p.run.title, mode: p.run.mode, players, items: p.items, teams, scoring: p.teams ? p.teams.scoring : null, guests: p.run.guests, saved: true, csv: `/live/results/${id}.csv`, nameMode: 'accounts', guestRun: p.run.audience === 'open',
       quiz: p.run.scored_by === 'server' || p.items.some(it => R.asItem(it)), setId: p.run.set_id, againRun: !!(p.run.class_id && teams.length),
       runLog: R.runLog(p.run).map(x => ({ at: x.at, text: logText(req, x, presets, p.teams ? p.teams.list : []) })), logZone: zoneOfClass(p.run.class_id) }) });
@@ -721,7 +721,7 @@ function resultsCsv(req, res, id) {
 const setErr = (req, res, r) => res.status(r.code === 'notFound' ? 404 : 400).json({ error: req.t(`live.api.set.${r.code}`, { n: (r.at || 0) + 1 }), code: r.code, ...(r.at !== undefined ? { at: r.at } : {}) });
 router.get('/live/sets', on, requireAnyAccount, hostOnly, (req, res) => {
   noStore(res);
-  page(req, res, { title: req.t('live.sets.title'), active: 'live', back: '/live', head: '<link rel="stylesheet" href="/css/live.css">', body: V.setsBody(req, { sets: SETS.listFor(req.user) }), scripts: ['/js/live-sets.js'] });
+  page(req, res, { title: req.t('live.sets.title'), active: 'live', back: '/live', head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, body: V.setsBody(req, { sets: SETS.listFor(req.user) }), scripts: ['/js/live-sets.js'] });
 });
 router.get('/api/live/sets', on, requireAnyAccount, hostOnly, (req, res) => res.json(SETS.listFor(req.user)));
 router.get('/api/live/sets/:id', on, requireAnyAccount, hostOnly, (req, res) => {
@@ -790,7 +790,7 @@ const makeClasses = u => (config.quizSteps && S.isStaff(u) ? S.classesOf(u.id, '
 router.get('/teach/make', on, requireAnyAccount, hostOnly, (req, res) => {
   noStore(res);
   page(req, res, { title: req.t('live.make.title'), active: S.isSchoolStaff(req.user) ? 'classes' : 'live', back: S.isSchoolStaff(req.user) ? '/teach' : '/live',
-    head: '<link rel="stylesheet" href="/css/live.css">', body: V.makeBody(req, { classes: makeClasses(req.user), limits: LESSON }), scripts: ['/js/live-sets.js', '/js/teach-make.js'] });
+    head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, body: V.makeBody(req, { classes: makeClasses(req.user), limits: LESSON }), scripts: ['/js/live-sets.js', '/js/teach-make.js'] });
 });
 router.post('/api/teach/make/draft', on, requireAnyAccount, hostOnly, rateLimit('lv-make-ai', 20, 3600e3), async (req, res) => {
   const b = req.body || {};

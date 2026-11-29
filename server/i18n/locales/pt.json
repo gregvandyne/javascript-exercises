@@ -3902,66 +3902,6 @@
       "share": {
         "save": "Salvar como modelo"
       },
-      "draft": {
-        "progress": "Preparando seu quadro",
-        "drafting": "Preparando…",
-        "quote": "“{brief}”",
-        "leave": "Você pode fechar esta página ou recarregar. O rascunho continua no nosso servidor e vai estar em Meus quadros quando terminar.",
-        "eta": {
-          "under": "Normalmente menos de um minuto",
-          "about": "{n, plural, one {Normalmente cerca de um minuto} other {Normalmente cerca de # minutos}}",
-          "guessUnder": "Muitas vezes menos de um minuto",
-          "guess": "{n, plural, one {Cerca de um minuto} other {Cerca de # minutos}}",
-          "longer": "Está demorando um pouco mais que o normal",
-          "soFar": "{time} até agora",
-          "longerMax": "{n, plural, one {Está demorando mais que o normal. Em até um minuto você terá um quadro de qualquer forma.} other {Está demorando mais que o normal. Em até # minutos você terá um quadro de qualquer forma.}}"
-        },
-        "step": {
-          "check": {
-            "now": "Conferindo se suas palavras não têm nomes de estudantes",
-            "done": "Conferido: sem nomes de estudantes"
-          },
-          "ai": {
-            "now": "A IA está escolhendo os problemas",
-            "done": "A IA escolheu os problemas"
-          },
-          "build": {
-            "now": "Organizando o quadro e os passos",
-            "done": "Quadro e passos organizados"
-          },
-          "save": {
-            "now": "Salvando em Meus quadros",
-            "done": "Salvo em Meus quadros"
-          }
-        },
-        "away": "Seu rascunho de IA “{title}” ficou pronto enquanto você estava fora.",
-        "awayN": "{n, plural, one {# problema} other {# problemas}} e {steps, plural, one {# passo} other {# passos}}.",
-        "inBoards": "Está salvo em Meus quadros.",
-        "use": "Colocar no meu quadro",
-        "dismiss": "Fechar",
-        "failedAway": "Seu rascunho de IA para {tool} não pôde ser terminado.",
-        "failed": "O rascunho não pôde ser terminado.",
-        "retry": "Tentar de novo",
-        "err": {
-          "aiFailed": "A IA não conseguiu preparar agora. Suas palavras continuam aqui: tente de novo em instantes.",
-          "restart": "Nosso servidor reiniciou durante o rascunho. Suas palavras continuam aqui: tente de novo.",
-          "names": "Tire os nomes de estudantes da descrição: nomes nunca vão para a IA.",
-          "words": "Algumas palavras da descrição não são permitidas. Troque e tente de novo.",
-          "personal": "Tire números de telefone, e-mails, links e códigos e tente de novo.",
-          "other": "Algo deu errado. Tente de novo em instantes.",
-          "notFound": "Esta conta não pode preparar quadros com IA agora. Peça a quem liberou os manipuláveis para você que verifique seu acesso.",
-          "badTool": "Esta ferramenta não pode ser preparada com IA. Abra outra ferramenta e tente lá.",
-          "brief": "A descrição ficou curta demais. Escreva algumas palavras sobre a aula e tente de novo.",
-          "badState": "Não foi possível salvar o quadro preparado. Tente de novo ou peça menos problemas.",
-          "tooBig": "O quadro preparado ficou grande demais para salvar. Peça menos problemas e tente de novo."
-        },
-        "fallback": {
-          "resting": "A IA está descansando agora, então aqui está um quadro inicial. Você pode tentar com a IA de novo mais tarde.",
-          "timeout": "A IA não respondeu a tempo, então aqui está um quadro inicial. Você pode tentar com a IA de novo.",
-          "busy": "A IA está muito ocupada agora, então aqui está um quadro inicial. Tente com a IA de novo em alguns minutos.",
-          "error": "A IA não conseguiu preparar este, então aqui está um quadro inicial. Você pode tentar com a IA de novo."
-        }
-      },
       "save": {
         "name": "Nome do modelo",
         "what": "Um modelo é um ponto de partida limpo: ao abrir, ou ao abrir uma sala com ele, você sempre recebe uma cópia nova. Este quadro continua sendo salvo enquanto você trabalha.",
@@ -3981,6 +3921,9 @@
       "host": {
         "homeroomTool": "{tool} está nas mesas do Hub dos seus alunos. Iniciar esta sala tira-o das mesas deles. O trabalho deles é guardado.",
         "startRoom": "Iniciar sala"
+      },
+      "side": {
+        "draftPlan": "Plano Professor"
       }
     },
     "manip-room": {
@@ -4439,7 +4382,8 @@
       "greetLine": "Me diga o que esta folha precisa: o tema, o ano, quantas perguntas.",
       "greetLineTest": "Me diga o que esta prova deve cobrir: o tema, o ano, quantas perguntas.",
       "greetLineHas": "Peça para mudar perguntas, adicionar mais ou mudar as unidades ou o ano.",
-      "loading": "Carregando a folha de atividades…"
+      "loading": "Carregando a folha de atividades…",
+      "oombaPlan": "Plano Professor"
     },
     "manip-chat": {
       "title": "Oomba",
@@ -5333,6 +5277,30 @@
             "endAsk": "Tirar “{title}” das telas de {class}?",
             "ended": "“{title}” saiu das telas de {class}."
           }
+        },
+        "edits": {
+          "which": "Qual você quer dizer?",
+          "activity": "Mudar “{title}” ({game})?",
+          "lessonPlan": "Mudar o plano de aula “{title}”?",
+          "line": {
+            "problems": "Problemas: {from} → {to}",
+            "level": "Modo: {from} → {to}",
+            "perStudentOn": "Problemas novos para cada estudante",
+            "perStudentOff": "Os mesmos problemas para todos",
+            "title": "Nome: “{from}” → “{to}”",
+            "grade": "Ano: {from} → {to}",
+            "subject": "Matéria: {from} → {to}",
+            "minutes": "Etapa {n}: {from} → {to} minutos",
+            "stepTitle": "Etapa {n}: “{from}” → “{to}”"
+          },
+          "keepsAdds": "Mantém os problemas que tem e adiciona {more, plural, one {# novo} other {# novos}} do mesmo tipo.",
+          "assigned": "{count, plural, one {Está atribuída a # turma: os estudantes veem a mudança na próxima vez que a abrirem.} other {Está atribuída a # turmas: os estudantes veem a mudança na próxima vez que a abrirem.}}",
+          "changed": "“{title}” foi mudada.",
+          "changedLesson": "O plano de aula “{title}” foi mudado.",
+          "openActivity": "Abrir a atividade",
+          "assign": "Atribuir",
+          "gradeShort": "Ano {g}",
+          "cannot": "Isso não pode ser mudado agora, então nada foi mudado."
         }
       },
       "job": {
@@ -5397,7 +5365,9 @@
         "noLive": "O jogo ao vivo ainda não está disponível para jogos feitos no Builder, então não enviei isso ao Builder e “{title}” continua como está.",
         "noLiveBoard": "O jogo ao vivo ainda não está disponível para jogos feitos no Builder, então não enviei isso ao Builder e “{title}” continua como está. Para jogar junto com a turma toda, use o Oomba Live: Tabuleiro Cérebro com perguntas sobre o mesmo tema, e cada aluno responde no próprio dispositivo. Peça e eu abro um para a sua turma.",
         "lesson": "Estou preparando o plano de aula. O cartão abaixo se completa quando estiver pronto.",
-        "noSchool": "Um plano de aula é salvo nas aulas de uma escola, e esta conta ainda não tem escola no Oomba, então nada foi criado."
+        "noSchool": "Um plano de aula é salvo nas aulas de uma escola, e esta conta ainda não tem escola no Oomba, então nada foi criado.",
+        "confirm": "Este é o seu jogo “{title}”. Confira suas palavras no cartão e toque em Enviar ao Builder. Nada muda até lá.",
+        "pickGame": "Mais de um dos seus jogos combina. Qual você quer dizer?"
       },
       "q": {
         "kind": "O que devo criar?",
@@ -5549,7 +5519,17 @@
       "olderShown": "Mostrando a versão {n}. A versão {newest} é a mais nova, e as mudanças vão para ela.",
       "etaRange": "Geralmente {time}. Você pode continuar conversando ou fechar esta página.",
       "etaGuess": "Cerca de {time}. Você pode continuar conversando ou fechar esta página.",
-      "etaUnder": "Geralmente menos de um minuto. Você pode continuar conversando ou fechar esta página."
+      "etaUnder": "Geralmente menos de um minuto. Você pode continuar conversando ou fechar esta página.",
+      "edit": {
+        "title": "Mudar “{title}”",
+        "versions": "A versão {n} fica em Versões. A mudança será a versão {next}.",
+        "first": "A mudança será a versão 1.",
+        "send": "Enviar ao Builder",
+        "notNow": "Agora não",
+        "sent": "Enviado ao Builder.",
+        "declined": "Não enviado. O jogo continua como está.",
+        "pick": "Qual jogo?"
+      }
     },
     "storybook-setup": {
       "words": "{count, plural, one {# palavra} other {# palavras}}",
@@ -6493,6 +6473,7 @@
       "levelLonger": "Este nível teve {n} perguntas em vez de {base}: cada erro soma uma, e um nível termina com duas certas seguidas.",
       "doneElsewhere": "Você já terminou este tema.",
       "doneAdded": "São {base} perguntas, mais {count, plural, one {# por um erro} other {# por erros}}.",
+      "doneAddedRow": "São {base} perguntas, mais {count, plural, one {# por um erro} other {# por erros}} e {extra, plural, one {# para terminar um nível com duas certas seguidas} other {# para terminar níveis com duas certas seguidas}}.",
       "firstTry": "{n} de {total} certas de primeira"
     },
     "homeroom-helpers": {
@@ -6509,6 +6490,190 @@
     },
     "notebook": {
       "teacherReads": "O professor de cada turma pode ler as anotações da aba dessa turma. Suas próprias abas continuam privadas."
+    },
+    "companion-tools": {
+      "reply": {
+        "ask": "Algumas escolhas rápidas e eu te mostro um plano. Nada é feito até você dizer.",
+        "plan": "Aqui está o plano. Mude as palavras se quiser e toque em Fazer. Até lá nada é feito.",
+        "which": "Qual devo mudar? Escolha abaixo. Até lá nada muda.",
+        "change": "Aqui está a mudança para “{title}”. Toque em Fazer para criar uma nova versão. Até lá nada muda.",
+        "making": "Está sendo feito no cartão abaixo. Enquanto isso, você pode continuar escrevendo.",
+        "changing": "A versão {n} está sendo feita no cartão abaixo. Enquanto isso, você pode continuar escrevendo.",
+        "undone": "Desfeito: a versão {n} voltou.",
+        "undoneNew": "Desfeito: não está mais lá.",
+        "undoKept": "Deixei como está: foi mudado depois dessa versão, e Desfazer apagaria essas mudanças."
+      },
+      "gradeK": "Educação infantil",
+      "grade": "Ano {g}",
+      "kind": {
+        "board": "Quadro",
+        "sheet": "Ficha",
+        "test": "Prova"
+      },
+      "does": {
+        "board": {
+          "tool": "Os alunos usam {tool}.",
+          "topic": "Eles praticam: {topic}.",
+          "tasks": "{count, plural, one {# tarefa de prática, organizada pelo app.} other {# tarefas de prática diferentes, organizadas pelo app.}}",
+          "keys": "Quando uma tarefa tem um campo de resposta, o app calcula a resposta.",
+          "steps": "Passos curtos no quadro dizem o que fazer."
+        },
+        "sheet": {
+          "sheet": "{count, plural, one {Uma ficha com # questão sobre {topic}.} other {Uma ficha com # questões sobre {topic}.}}",
+          "test": "{count, plural, one {Uma prova com # questão sobre {topic}.} other {Uma prova com # questões sobre {topic}.}}",
+          "figures": "Cada questão tem uma figura desenhada em escala.",
+          "keys": "O app calcula cada resposta e troca qualquer questão que não consiga desenhar.",
+          "units": "Medidas em {units}.",
+          "after": "Imprima com o gabarito ou atribua a uma turma."
+        },
+        "change": {
+          "what": "Oomba muda “{title}” do jeito que você escreveu abaixo.",
+          "keep": "Tudo o que você não pediu para mudar continua igual, e todas as verificações rodam de novo.",
+          "version": "Vira a versão {n}. Desfazer traz de volta a versão {prev}."
+        }
+      },
+      "say": {
+        "refused": "A verificação de segurança parou este pedido, então nada foi feito. {why}",
+        "refusedOut": "A verificação de segurança parou o que a IA escreveu, então nada foi salvo. Tente outras palavras.",
+        "boardMade": "{count, plural, one {Fiz # tarefa de prática com {tool} (versão {n}), e o app a montou com as verificações da própria ferramenta.} other {Fiz # tarefas de prática com {tool} (versão {n}), e o app montou cada uma com as verificações da própria ferramenta.}}",
+        "boardChanged": "{count, plural, one {A versão {n} tem # tarefa de prática com {tool}, montada com as verificações da ferramenta.} other {A versão {n} tem # tarefas de prática com {tool}, montadas com as verificações da ferramenta.}}",
+        "boardKeys": "{count, plural, =0 {Nenhuma tarefa tem campo de resposta.} one {# de {total} tem resposta calculada pelo app.} other {# de {total} têm respostas calculadas pelo app.}}",
+        "boardDropped": "{count, plural, one {# tarefa que a ferramenta não consegue mostrar ficou de fora.} other {# tarefas que a ferramenta não consegue mostrar ficaram de fora.}}",
+        "sheetMade": "{count, plural, one {A ficha tem # questão (versão {n}), com a figura em escala.} other {A ficha tem # questões (versão {n}), cada figura em escala.}}",
+        "testMade": "{count, plural, one {A prova tem # questão (versão {n}), com a figura em escala.} other {A prova tem # questões (versão {n}), cada figura em escala.}}",
+        "sheetChanged": "{count, plural, one {A versão {n} tem # questão, com a figura em escala.} other {A versão {n} tem # questões, cada figura em escala.}}",
+        "sheetKeys": "{count, plural, =0 {Nenhuma resposta pôde ser calculada.} one {# de {total} tem resposta calculada pelo app.} other {# de {total} têm respostas calculadas pelo app.}}",
+        "sheetReplaced": "{count, plural, one {A questão {list} não podia ser desenhada assim, então o app colocou uma do mesmo tipo.} other {As questões {list} não podiam ser desenhadas assim, então o app colocou outras do mesmo tipo.}}",
+        "sheetUnits": "As medidas estão em {units}.",
+        "safe": "Seu pedido e as palavras nele passaram pela verificação de segurança.",
+        "students": "Os alunos só veem quando você atribui."
+      },
+      "asg": {
+        "noTasks": "{tool} ainda não tem tarefas de prática para atribuir. Você ainda pode abrir o quadro em uma sala ao vivo.",
+        "noClass": "Você ainda não tem uma turma para atribuir.",
+        "which": "Qual turma?",
+        "pick": "Atribuir “{title}” a qual turma?",
+        "cannot": "Isso não pode ser atribuído agora: {why}",
+        "confirm": "Confira e toque em Fazer. Até lá nada é atribuído."
+      },
+      "start": {
+        "board": "Fazer um quadro com IA",
+        "boardTool": "Fazer um quadro de {tool} com IA",
+        "sheet": "Fazer uma ficha com IA",
+        "test": "Fazer uma prova com IA"
+      },
+      "err": {
+        "chatBusy": "Oomba ainda está respondendo. Tente de novo em um momento.",
+        "cap": "Muita coisa já está sendo feita. Tente quando alguns cartões terminarem.",
+        "needPick": "Responda primeiro cada pergunta do cartão.",
+        "off": "Os rascunhos com IA fazem parte do plano Professor.",
+        "gone": "Isso não está mais lá.",
+        "changedSince": "Foi mudado depois dessa versão, então fica como está.",
+        "notFound": "Esse cartão não está mais aberto.",
+        "words": "Algumas dessas palavras não são permitidas. Mude-as e tente de novo.",
+        "other": "Não deu certo. Tente de novo."
+      },
+      "opt": {
+        "purpose": {
+          "worksheet": "Ficha",
+          "test": "Prova"
+        },
+        "units": {
+          "none": "Sem unidades",
+          "cm": "cm",
+          "m": "m",
+          "in": "pol.",
+          "ft": "pés"
+        }
+      },
+      "answered": "Escolhido: {list}",
+      "q": {
+        "tool": "Qual ferramenta?",
+        "grade": "Qual ano?",
+        "topic": "O que os alunos devem praticar?",
+        "count": {
+          "board": "Quantas tarefas de prática?",
+          "sheet": "Quantas questões?"
+        },
+        "purpose": "Uma ficha ou uma prova?",
+        "units": "Quais unidades?"
+      },
+      "hint": {
+        "board": "Por exemplo: valor posicional até 100",
+        "sheet": "Por exemplo: área de retângulos"
+      },
+      "choose": "Escolher",
+      "askTitle": {
+        "board": "Um novo quadro",
+        "sheet": "Uma nova ficha ou prova"
+      },
+      "showPlan": "Mostre o plano",
+      "pick": {
+        "board": "Qual quadro?",
+        "sheet": "Qual ficha ou prova?"
+      },
+      "tell": "O que vou dizer à IA",
+      "tellChange": "A mudança, com suas palavras",
+      "sent": "Enviado à IA.",
+      "redone": "Mudado abaixo.",
+      "make": "Fazer",
+      "change": "Mudar",
+      "privacy": "Só estas palavras vão para a IA. Os nomes dos alunos nunca vão.",
+      "steps": {
+        "safe": "Verificando a segurança",
+        "draft": "Redigindo",
+        "check": "Verificando cada item",
+        "save": "Salvando"
+      },
+      "making": {
+        "board": "Fazendo o quadro",
+        "sheet": "Fazendo"
+      },
+      "changingV": "Fazendo a versão {n}",
+      "eta": {
+        "waiting": "Esperando para começar",
+        "longer": "Está levando um pouco mais que o normal",
+        "secs": "Normalmente cerca de {n} segundos",
+        "secsGuess": "Cerca de {n} segundos",
+        "mins": "{n, plural, one {Normalmente cerca de # minuto} other {Normalmente cerca de # minutos}}",
+        "minsGuess": "{n, plural, one {Cerca de # minuto} other {Cerca de # minutos}}",
+        "soFar": "{time} até agora"
+      },
+      "leave": "Você pode sair desta página: continua, e o cartão se completa quando estiver pronto.",
+      "retry": "Tentar de novo",
+      "fail": {
+        "budgetDay": "A IA do Oomba usou o orçamento de hoje. Tente amanhã.",
+        "budgetMonth": "A IA do Oomba usou o orçamento deste mês.",
+        "ai": "A IA não conseguiu redigir agora. Tente de novo em um momento.",
+        "empty": "Nada do que a IA enviou podia ser montado, então nada foi feito.",
+        "names": "Deixe de fora os nomes dos alunos: nomes nunca vão para a IA.",
+        "words": "Algumas dessas palavras não são permitidas, então nada foi feito.",
+        "brief": "Diga com mais algumas palavras do que você precisa.",
+        "gone": "Não está mais lá, então nada foi mudado.",
+        "notAllowed": "Os rascunhos com IA fazem parte do plano Professor.",
+        "restart": "O Oomba reiniciou enquanto fazia isto.",
+        "tooMany": "Você tem tantas fichas quanto o Figures guarda. Apague algumas primeiro.",
+        "error": "Algo deu errado, então nada foi feito."
+      },
+      "pv": {
+        "key": "Resposta: {key}",
+        "box": "Campo de resposta",
+        "build": "Os alunos montam",
+        "keyed": "Com gabarito",
+        "more": "{count, plural, one {e mais # questão} other {e mais # questões}}"
+      },
+      "btn": {
+        "change": "Mudar",
+        "open": {
+          "board": "Abrir o quadro",
+          "sheet": "Abrir"
+        },
+        "assign": "Atribuir",
+        "undo": "Desfazer"
+      },
+      "undoneLine": "A versão {n} foi retirada com Desfazer.",
+      "line": "{count, plural, one {Versão {n} · # item · {keyed} com resposta} other {Versão {n} · # itens · {keyed} com resposta}}",
+      "changeText": "Em “{title}”, "
     }
   },
   "favorites": {
@@ -8071,7 +8236,7 @@
     "title": "Planos e preços",
     "description": "Planos da Oomba Academy: Grátis, Basic, Família, Professor e Escola. Jogar todos os jogos é sempre grátis.",
     "heading": "Planos",
-    "intro": "Jogar todos os jogos é grátis, e criar com as mensagens grátis diárias para o Construtor também. Um plano de família adiciona mensagens extras para o Construtor todo mês, e o plano Professor adiciona o Hub, Pergunte ao Oomba, os materiais manipuláveis e Figures.",
+    "intro": "Jogar todos os jogos é grátis, e criar com as mensagens grátis diárias para o Construtor também. Os materiais manipuláveis e Figures são grátis para todo professor. Um plano de família adiciona mensagens extras para o Construtor todo mês, e o plano Professor adiciona o Hub, Pergunte ao Oomba e os rascunhos com IA nos materiais manipuláveis e em Figures.",
     "interval": {
       "label": "Período de cobrança",
       "month": "Mensal",
@@ -8148,7 +8313,7 @@
       "title": "Planos escolares",
       "description": "Oomba Academy para escolas: o plano Professor para cada um dos seus professores, um preço por professor ao ano, no cartão ou por fatura.",
       "heading": "Oomba Academy para escolas",
-      "intro": "As escolas compram o plano Professor para os seus professores: o Hub, Pergunte ao Oomba, os materiais manipuláveis e Figures, por um preço por professor ao ano, com alunos ilimitados e sem cobrança por aluno.",
+      "intro": "As escolas compram o plano Professor para os seus professores: o Hub, Pergunte ao Oomba e os rascunhos com IA nos materiais manipuláveis e em Figures, por um preço por professor ao ano, com alunos ilimitados e sem cobrança por aluno. Os materiais manipuláveis e Figures são grátis para todo professor.",
       "what": {
         "h": "O que a escola recebe",
         "p1": "Os administradores da escola veem o plano e dão as vagas aos professores na aba Cobrança da escola. As famílias nunca veem nada da turma."
@@ -8205,7 +8370,7 @@
       "li4": "Cancele quando quiser",
       "start": "Começar o teste grátis",
       "manage": "Meu plano Professor",
-      "li5": "O Hub, Pergunte ao Oomba, os materiais manipuláveis e Figures"
+      "li5": "O Hub, Pergunte ao Oomba e os rascunhos com IA nos materiais manipuláveis e em Figures"
     },
     "trial": {
       "title": "Plano Professor",
@@ -8584,7 +8749,7 @@
         "title": "O Hub em 2 minutos",
         "p": "Distribua tarefas, veja cada carteira ao vivo, responda às mãos levantadas e conduza o plano do dia, tudo num só quadro."
       },
-      "plan": "O painel da turma é grátis para toda turma. Os materiais manipuláveis, suas salas ao vivo e Figuras fazem parte do plano Professor."
+      "plan": "O painel da turma é grátis para toda turma. Os materiais manipuláveis, suas salas ao vivo e Figures são grátis para todo professor. Os rascunhos com IA fazem parte do plano Professor."
     },
     "tools": {
       "h": "Novidades para a sua turma",
@@ -8608,7 +8773,7 @@
         "open": "Abrir Minhas turmas"
       },
       "watch": "Ver o vídeo de um minuto",
-      "plan": "O painel da turma vem com toda turma. O Hub, os materiais manipuláveis e suas salas ao vivo, Figures e Pergunte ao Oomba estão disponíveis com o plano Professor.",
+      "plan": "O painel da turma vem com toda turma. Os materiais manipuláveis, suas salas ao vivo e Figures são grátis para todo professor. O Hub, Pergunte ao Oomba e os rascunhos com IA nos materiais manipuláveis e em Figures estão disponíveis com o plano Professor.",
       "try": "Experimente",
       "more": "Ver todas as {count} ferramentas",
       "less": "Ver menos",
@@ -8724,12 +8889,12 @@
       },
       "strategy": {
         "name": "Jogos de xadrez e estratégia",
-        "short": "Lições e desafios de xadrez, quatro em linha, quebra-cabeças de blocos",
+        "short": "Lições e desafios de xadrez, quatro em linha, quebra-cabeças de blocos, sudoku",
         "title": "Jogos de xadrez e estratégia grátis para crianças",
-        "description": "Aprenda xadrez com lições curtas e desafios, depois jogue contra um amigo ou um robô. E ainda quatro em linha e blocos que caem, grátis para 5 a 14 anos.",
+        "description": "Aprenda xadrez com lições curtas e desafios, depois jogue contra um amigo ou um robô. E ainda quatro em linha, blocos que caem e sudoku, grátis para 5 a 14 anos.",
         "h1": "Jogos de xadrez e estratégia que desenvolvem o raciocínio",
-        "lead": "Jogos de estratégia pedem para planejar, perceber padrões e pensar no que o outro jogador vai fazer. O Castle Clash ensina xadrez desde o primeiro lance, com aulas, problemas e um robô para enfrentar.",
-        "tips": "Monte um clube de xadrez com as aulas e os problemas do Castle Clash, ou coloque dois alunos para jogar um contra o outro no mesmo aparelho.",
+        "lead": "Jogos de estratégia pedem para planejar, perceber padrões e pensar no que o outro jogador vai fazer. O Castle Clash ensina xadrez desde o primeiro lance, com aulas, problemas e um robô para enfrentar. O sudoku treina a lógica um número de cada vez, de um pequeno 4×4 com figuras até o clássico 9×9.",
+        "tips": "Monte um clube de xadrez com as aulas e os problemas do Castle Clash, ou coloque dois alunos para jogar um contra o outro no mesmo aparelho. Para um aquecimento de lógica tranquilo, dê aos menores um sudoku 4×4 com figuras e aos maiores um nível 6×6 ou 9×9.",
         "faq": {
           "q1": "As crianças conseguem aprender xadrez do zero?",
           "a1": "Sim. O Castle Clash tem uma lição curta para cada peça e 24 desafios de xeque-mate, e depois um robô para jogar em quatro níveis.",
@@ -8738,9 +8903,11 @@
           "q3": "O robô é muito difícil?",
           "a3": "O robô do Castle Clash tem quatro níveis, de um começo tranquilo a um desafio de verdade.",
           "q4": "Posso aprender xadrez junto com meu filho?",
-          "a4": "Pode. As lições do Castle Clash começam pelo movimento de cada peça, então um adulto que nunca jogou também aprende e depois pode jogar contra a criança na mesma tela."
+          "a4": "Pode. As lições do Castle Clash começam pelo movimento de cada peça, então um adulto que nunca jogou também aprende e depois pode jogar contra a criança na mesma tela.",
+          "q5": "Tem sudoku para crianças pequenas?",
+          "a5": "Sim. O sudoku começa com um tabuleiro pequeno de 4×4, com um modo de figuras (uma maçã, uma banana, uvas e uma cenoura no lugar de 1 a 4) para crianças que ainda não leem números, e depois passa para 6×6 e o clássico 9×9. Cada desafio tem exatamente uma resposta, e as dicas e a verificação de erros ajudam quando um aluno trava."
         },
-        "home": "Aprendam xadrez juntos: uma aula do Castle Clash por dia e depois uma partida um contra o outro na mesma tela."
+        "home": "Aprendam xadrez juntos: uma aula do Castle Clash por dia e depois uma partida um contra o outro na mesma tela. Ou resolvam um sudoku lado a lado: os de 4×4 com figuras usam uma maçã, uma banana, uvas e uma cenoura no lugar dos números, então quem ainda não lê números também pode jogar."
       },
       "music": {
         "name": "Jogos de música",
@@ -9530,8 +9697,8 @@
       },
       "free": {
         "need": "Uma opção grátis",
-        "oomba": "Todos os jogos, suas turmas, as lições, o diário de notas e o painel da turma são grátis.",
-        "oombaPlans": "Todos os jogos, suas turmas, as lições, o diário de notas e o painel da turma são grátis. O plano Professor acrescenta as ferramentas de ensino: <a href=\"{plans}\">veja os planos</a>."
+        "oomba": "Todos os jogos, suas turmas, as lições, o diário de notas e o painel da turma são grátis. Os materiais manipuláveis e Figures são grátis para todo professor. Os rascunhos com IA fazem parte do plano Professor.",
+        "oombaPlans": "Todos os jogos, suas turmas, as lições, o diário de notas e o painel da turma são grátis. Os materiais manipuláveis e Figures são grátis para todo professor. O plano Professor acrescenta o Hub, Pergunte ao Oomba e os rascunhos com IA nos materiais manipuláveis e em Figures: <a href=\"{plans}\">veja os planos</a>."
       }
     },
     "why": {
@@ -10931,7 +11098,7 @@
     "faq": {
       "h": "Perguntas dos professores sobre o Oomba Live",
       "q1": "O Oomba Live é grátis?",
-      "a1": "Sim. Conduzir aulas ao vivo, os conjuntos iniciais, os seus próprios conjuntos e os resultados não custam nada, e os cursos prontos que você pode ensinar e passar aos seus alunos também não: {courses}. O <a href=\"{plans}\">plano Professor</a> opcional acrescenta as ferramentas pagas: o Hub, Pergunte ao Oomba, os Manipuláveis e as suas salas ao vivo, Figures e uma cota diária compartilhada de criações com IA.",
+      "a1": "Sim. Conduzir aulas ao vivo, os conjuntos iniciais, os seus próprios conjuntos e os resultados não custam nada, e os cursos prontos que você pode ensinar e passar aos seus alunos também não: {courses}. O <a href=\"{plans}\">plano Professor</a> opcional acrescenta as ferramentas pagas: o Hub, Pergunte ao Oomba, os rascunhos com IA nos Manipuláveis e em Figures e uma cota diária compartilhada de criações com IA. Os Manipuláveis, as suas salas ao vivo e Figures são grátis para todo professor.",
       "q2": "Meus alunos precisam de conta?",
       "a2": "Não em uma sala aberta: os alunos digitam o código e recebem um apelido inventado. Em uma sala de turma, eles usam as contas da escola que você criou para eles, e a pontuação deles vai para o seu diário de notas.",
       "q3": "Quantos alunos podem jogar?",
@@ -10940,7 +11107,7 @@
       "a4": "Sim, de qualquer matéria e nível. Escreva um conjunto de até {items} perguntas com 2 a 4 respostas cada, cole um de uma planilha, deixe a IA fazer um rascunho para você editar ou transforme as perguntas de um dos seus planos de aula num quiz ao vivo.",
       "q5": "Do que os alunos precisam?",
       "a5": "Qualquer aparelho com navegador atualizado: Chromebooks, tablets, notebooks ou celulares. Nada para instalar. Você mostra a aula no quadro pelo seu computador.",
-      "a1NoCourses": "Sim. Conduzir aulas ao vivo, os conjuntos iniciais, os seus próprios conjuntos e os resultados não custam nada. O <a href=\"{plans}\">plano Professor</a> opcional acrescenta as ferramentas pagas: o Hub, Pergunte ao Oomba, os Manipuláveis e as suas salas ao vivo, Figures e uma cota diária compartilhada de criações com IA."
+      "a1NoCourses": "Sim. Conduzir aulas ao vivo, os conjuntos iniciais, os seus próprios conjuntos e os resultados não custam nada. O <a href=\"{plans}\">plano Professor</a> opcional acrescenta as ferramentas pagas: o Hub, Pergunte ao Oomba, os rascunhos com IA nos Manipuláveis e em Figures e uma cota diária compartilhada de criações com IA. Os Manipuláveis, as suas salas ao vivo e Figures são grátis para todo professor."
     },
     "own": {
       "h": "Suas perguntas, do seu jeito",
@@ -11918,7 +12085,8 @@
       "compare": "Veja a comparação"
     },
     "plan": {
-      "on": "Disponível com o <a href=\"{plans}\">plano Professor</a>"
+      "on": "Disponível com o <a href=\"{plans}\">plano Professor</a>",
+      "free": "Grátis para todo professor. Os rascunhos com IA fazem parte do plano Professor."
     },
     "hub": {
       "kicker": "O Hub",
@@ -12945,7 +13113,7 @@
       "step3": "Adicione seus alunos: cole os nomes, um por linha. Cada um recebe um cartão de acesso para imprimir.",
       "step4": "Confira as regras da sua escola na aba Configurações. O chat entre alunos fica desligado, a menos que você o ligue.",
       "teachersH": "Como seus professores começam",
-      "teachersText": "Os professores entram e chegam à página Minha sala. Bons primeiros passos: abrir o Hub de uma turma, distribuir uma aula, um jogo ao vivo ou uma ferramenta de matemática para cada carteira, testar um manipulável no quadro e pedir ao Oomba que planeje o dia. O Hub, Pergunte ao Oomba, os manipuláveis e Figures estão disponíveis com o plano Professor. O painel da turma é gratuito para toda turma.",
+      "teachersText": "Os professores entram e chegam à página Minha sala. Bons primeiros passos: abrir o Hub de uma turma, distribuir uma aula, um jogo ao vivo ou uma ferramenta de matemática para cada carteira, testar um manipulável no quadro e pedir ao Oomba que planeje o dia. O Hub, Pergunte ao Oomba e os rascunhos com IA nos materiais manipuláveis e em Figures estão disponíveis com o plano Professor. Os manipuláveis e Figures são grátis para todo professor. O painel da turma é gratuito para toda turma.",
       "google": "Se sua escola usa o Google Classroom, os professores podem conectá-lo na página da turma para trazer as listas de alunos e devolver as notas.",
       "help": "Dúvidas? É só responder a este e-mail. Uma pessoa de verdade responde, normalmente em até um dia letivo.",
       "bye": "Boas-vindas!",
@@ -15788,7 +15956,7 @@
       "nothing": "Nenhuma figura corresponde. Tente outra palavra ou outro ano.",
       "isTest": "Teste",
       "describeTitle": "Crie uma folha de exercícios ou uma prova",
-      "describeText": "Diga do que você precisa. O Oomba escreve as questões, o Figures desenha cada figura e calcula cada resposta, e você pode continuar ajustando no chat.",
+      "describeText": "Diga do que você precisa. O Oomba pergunta só o que falta, mostra um plano e depois faz no chat. O Figures desenha cada figura e calcula cada resposta.",
       "describeLabel": "Descreva do que você precisa",
       "describeHint": "Descreva do que você precisa, por exemplo: 4º ano, área e perímetro de retângulos, 8 questões, dois problemas",
       "makeA": "Criar",
@@ -15804,7 +15972,8 @@
       "readyText": "O Oomba terminou enquanto você estava fora: {count, plural, one {# questão.} other {# questões.}}",
       "readyFailed": "O Oomba não conseguiu terminar “{title}”. Abra para tentar de novo.",
       "readyOpen": "Abrir",
-      "readyDismiss": "Dispensar"
+      "readyDismiss": "Dispensar",
+      "planNote": "Os rascunhos com IA fazem parte do plano Professor. Criar fichas e provas você mesmo é grátis."
     },
     "sheet": {
       "newTitle": "Nova atividade",
@@ -15849,7 +16018,9 @@
       "brief": "Descreva a atividade em poucas palavras primeiro.",
       "names": "Não coloque nomes de alunos na descrição: nomes nunca vão para a IA.",
       "sameChoices": "Duas opções são iguais. Deixe cada uma diferente.",
-      "topic": "Primeiro escreva o tema do teste."
+      "topic": "Primeiro escreva o tema do teste.",
+      "teacherPlan": "Os rascunhos com IA fazem parte do plano Professor.",
+      "moved": "Os rascunhos com IA agora ficam no chat do Oomba. Abra o Oomba e peça uma ficha ou uma prova."
     },
     "kinds": {
       "numberLine": {
@@ -16290,28 +16461,15 @@
       "care3": "Estes termos tratam das figuras que você exporta. O resto da Oomba Academy segue os termos do site.",
       "siteTerms": "Ler os termos do site",
       "back": "Voltar para Figuras"
-    },
-    "plan": {
-      "titleFigures": "Figuras",
-      "titleManip": "Materiais manipuláveis",
-      "headingFigures": "Figuras faz parte do plano Professor",
-      "headingManip": "Os materiais manipuláveis fazem parte do plano Professor",
-      "leadFigures": "Crie figuras exatas de matemática, dados, ciências e economia, monte com elas fichas e provas, e adicione perguntas com figuras aos seus planos de aula.",
-      "leadManip": "Use materiais manipuláveis virtuais na lousa, salve quadros para compartilhar e faça sessões ao vivo com suas turmas.",
-      "trial": "Experimente o plano Professor grátis por {days} dias. Não precisa de cartão para começar.",
-      "kept": "Tudo o que você já atribuiu continua funcionando para seus alunos.",
-      "trialUsed": "O seu teste gratuito terminou. Assine o plano Professor para continuar a usar.",
-      "get": "Assinar o plano Professor",
-      "start": "Começar meu teste grátis",
-      "plans": "Ver os planos",
-      "api": "Isto faz parte do plano Professor."
     }
   },
   "manip": {
     "errors": {
       "chatBusy": "O Oomba ainda está respondendo à sua última mensagem. Espere um momento.",
       "emptyArea": "A sua área está vazia. Coloque algo nela e depois envie.",
-      "homeroomTool": "{tool} está nas mesas do Hub dos seus alunos. Iniciar esta sala tira-o das mesas deles."
+      "homeroomTool": "{tool} está nas mesas do Hub dos seus alunos. Iniciar esta sala tira-o das mesas deles.",
+      "teacherPlan": "Os rascunhos com IA fazem parte do plano Professor.",
+      "moved": "Os rascunhos com IA agora ficam no chat do Oomba. Abra o Oomba e peça um quadro."
     }
   },
   "proof": {
@@ -16741,7 +16899,8 @@
       "notThisSchool": "Este convite é para a equipe da escola da turma.",
       "aideSuspended": "Este auxiliar não é da equipe desta escola, então o acesso não pode ser renovado. Você pode removê-lo.",
       "watchAway": "Alunos marcados como Ausente ou Em casa nunca são observados.",
-      "noAsk": "Seu professor não está pedindo para ver sua tela agora."
+      "noAsk": "Seu professor não está pedindo para ver sua tela agora.",
+      "noTools": "Os materiais manipuláveis não estão disponíveis agora."
     },
     "live": "Ao vivo",
     "desk": {
@@ -17106,6 +17265,8 @@
       "colLast": "Última atividade",
       "never": "Ainda sem atividade",
       "unitsGiven": "{count, plural, one {# unidade atribuída} other {# unidades atribuídas}}",
+      "topicsGiven": "{count, plural, one {# tema atribuído} other {# temas atribuídos}}",
+      "roomsGiven": "{count, plural, one {# sala de revisão atribuída} other {# salas de revisão atribuídas}}",
       "progressLink": "Ver o progresso no Grammar Lab"
     },
     "title": "Grammar Lab",
@@ -17207,6 +17368,7 @@
       "heading": "Reveja suas perguntas",
       "firstTry": "Certo de primeira",
       "fixed": "Corrigida depois de uma dica",
+      "fixedRetry": "Corrigida em outra tentativa",
       "none": "Domine este tema para rever as perguntas."
     },
     "roles": {
@@ -17258,6 +17420,105 @@
   "notebook": {
     "errors": {
       "forbidden": "Só o professor deste aluno nesta turma pode ler as anotações da turma."
+    }
+  },
+  "myLibrary": {
+    "title": "Minha biblioteca",
+    "lead": "Tudo o que você fez, do mais recente ao mais antigo. Atribua daqui ou organize em coleções.",
+    "search": "Pesquisar na minha biblioteca",
+    "searchGo": "Pesquisar",
+    "filters": "Mostrar",
+    "types": {
+      "all": "Tudo",
+      "games": "Jogos",
+      "activities": "Atividades",
+      "boards": "Quadros",
+      "worksheets": "Fichas e provas",
+      "plans": "Planos de aula",
+      "books": "Livros",
+      "quizzes": "Quizzes",
+      "rubrics": "Rubricas"
+    },
+    "changed": "Alterado {when}",
+    "more": "Mostrar mais",
+    "collections": "Coleções",
+    "untitledBook": "Livro sem título",
+    "seeAll": "Ver tudo em Minha biblioteca",
+    "sub": {
+      "game": "Jogo",
+      "gameDraft": "Jogo · Rascunho",
+      "oomba": "Jogo da Oomba",
+      "activity": "Atividade de {game} · {size}",
+      "board": "Quadro · {tool}",
+      "boardRecent": "Quadro recente · {tool}",
+      "worksheet": "Ficha · {count, plural, one {# pergunta} other {# perguntas}}",
+      "test": "Prova · {count, plural, one {# pergunta} other {# perguntas}}",
+      "plan": "Plano de aula · {count, plural, one {# etapa} other {# etapas}}",
+      "book": "Livro",
+      "bookCyoa": "Livro · Escolha seu caminho",
+      "quiz": "Quiz · {count, plural, one {# pergunta} other {# perguntas}}",
+      "rubric": "Rubrica · {count, plural, one {# critério} other {# critérios}}"
+    },
+    "size": {
+      "problems": "{count, plural, one {# problema} other {# problemas}}",
+      "questions": "{count, plural, one {# pergunta} other {# perguntas}}",
+      "words": "{count, plural, one {# palavra} other {# palavras}}",
+      "cards": "{count, plural, one {# cartão} other {# cartões}}",
+      "characters": "{count, plural, one {# caractere} other {# caracteres}}",
+      "mistakes": "{count, plural, one {# erro} other {# erros}}"
+    },
+    "act": {
+      "open": "Abrir",
+      "edit": "Editar",
+      "print": "Imprimir",
+      "duplicate": "Duplicar",
+      "copyMine": "Copiar para minha biblioteca",
+      "delete": "Excluir",
+      "archive": "Arquivar",
+      "startLive": "Começar ao vivo",
+      "saveTo": "Salvar em uma coleção",
+      "saveGo": "Salvar",
+      "removeFrom": "Tirar da coleção"
+    },
+    "confirm": {
+      "deleteActivity": "Excluir “{title}”? O link e o código da turma vão parar de funcionar. Isso não pode ser desfeito.",
+      "unshareBook": "Tirar “{title}” de {class}? Os alunos não vão mais vê-lo na biblioteca deles."
+    },
+    "saved": "Salvo na coleção",
+    "duplicated": "Cópia de “{title}” criada",
+    "deleted": "“{title}” excluído",
+    "archived": "“{title}” arquivado",
+    "empty": {
+      "all": "Nada aqui ainda",
+      "allText": "O que você faz aparece aqui: jogos, atividades, quadros, fichas, planos de aula e livros.",
+      "allGo": "Criar um jogo",
+      "allGoForTeachers": "Criar uma lição",
+      "games": "Nenhum jogo ainda",
+      "gamesText": "Os jogos que você cria com o Builder aparecem aqui.",
+      "gamesGo": "Criar um jogo",
+      "activities": "Nenhuma atividade ainda",
+      "activitiesText": "As atividades que você faz nos jogos da Oomba (Arithmetic Lab, Algebra Builder, Time Master, flashcards...) aparecem aqui.",
+      "activitiesGo": "Fazer uma atividade do Arithmetic Lab",
+      "boards": "Nenhum quadro ainda",
+      "boardsText": "Os quadros de materiais manipuláveis que você salva aparecem aqui.",
+      "boardsGo": "Abrir Materiais manipuláveis",
+      "worksheets": "Nenhuma ficha ou prova ainda",
+      "worksheetsText": "As fichas e provas que você faz no Figures aparecem aqui.",
+      "worksheetsGo": "Abrir Figures",
+      "plans": "Nenhum plano de aula ainda",
+      "plansText": "Um plano de aula tem etapas: leitura, perguntas, jogos. Dê um nome para começar.",
+      "plansLabel": "Novo plano de aula",
+      "books": "Nenhum livro ainda",
+      "booksText": "Os livros ilustrados que você faz para a Story Library aparecem aqui.",
+      "booksGo": "Fazer um livro",
+      "quizzes": "Nenhum quiz ainda",
+      "quizzesText": "Os conjuntos de perguntas que você usa ao vivo aparecem aqui.",
+      "quizzesGo": "Fazer um quiz",
+      "rubrics": "Nenhuma rubrica ainda",
+      "rubricsText": "As rubricas que você faz para avaliar trabalhos aparecem aqui.",
+      "rubricsGo": "Fazer uma rubrica",
+      "search": "Nada corresponde a “{q}”",
+      "searchText": "Tente outras palavras ou mostre Tudo."
     }
   }
 }

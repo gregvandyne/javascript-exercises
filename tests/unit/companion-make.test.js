@@ -24,6 +24,8 @@ import assert from 'node:assert/strict';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
+// Oomba's own makeBoard / makeWorksheet (COMPANION_TOOLS=0): the chat's ask, plan and draft job is tests/unit/companion-tools.test.js.
+config.companionTools = false;
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');

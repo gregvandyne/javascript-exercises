@@ -12,6 +12,7 @@ import path from 'node:path';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
+config.companionTools = false;   // Oomba's own makeBoard / makeWorksheet (COMPANION_TOOLS=0); the chat's draft flow: companion-tools tests
 config.liveClassroom = true;
 const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');

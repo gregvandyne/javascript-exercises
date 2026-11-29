@@ -228,7 +228,8 @@ export async function runCheck(u, d) {
 export async function start(u, d) {
   const t = tFor(d.lang || 'en');
   const ids = [];
-  for (const p of d.pics) {
+  // "No pictures": the book takes none of the attached pictures either
+  for (const p of d.setup.pictures === 'none' ? [] : d.pics) {
     const f = fileRow(u, p.id);
     if (!f || !f.bytes) return { error: t('storybook.chat.picGone') };
     const r = await SB.addPic(u, null, Buffer.from(f.bytes), p.name);
@@ -289,7 +290,7 @@ export function viewOf(d, t) {
     out.canSkip = s.source === 'ai';   // Have AI make one may go on with nothing typed; Upload your own book needs its story
     out.hint = t(s.source === 'upload' ? 'storybook.chat.contextUpload' : 'storybook.chat.contextAi');
     const w = words(s.source === 'upload' ? s.story : s.about);
-    out.have = [w ? t('js.storybook-setup.words', { count: w }) : '', ...d.files.map(f => f.name), d.pics.length ? t('storybook.chat.picsN', { count: d.pics.length }) : ''].filter(Boolean);
+    out.have = [w ? t('js.storybook-setup.words', { count: w }) : '', ...d.files.map(f => f.name), d.pics.length && s.pictures !== 'none' ? t('storybook.chat.picsN', { count: d.pics.length }) : ''].filter(Boolean);
   }
   if (st === 'check') {
     out.title = t('storybook.check.title'); out.lead = t('storybook.check.lead');
@@ -305,7 +306,7 @@ export function viewOf(d, t) {
         ...(x.source === 'upload' ? [{ part: 'words', label: t('js.storybook-setup.sum.story'), text: x.story || '', none }] : []),
         { part: 'words', label: t(x.source === 'upload' ? 'js.storybook-setup.sum.notes' : 'js.storybook-setup.sum.about'), text: x.about || '', none },
         ...(x.files.length ? [{ part: 'words', label: t('js.storybook-setup.sum.files'), value: x.files.join(', ') }] : []),
-        { part: 'words', label: t('js.storybook-setup.sum.pics'), value: d.pics.length ? t('js.storybook-setup.sum.picsN', { count: d.pics.length }) : none },
+        { part: 'words', label: t('js.storybook-setup.sum.pics'), value: x.pictures === 'none' ? t('storybook.pictures.none') : d.pics.length ? t('js.storybook-setup.sum.picsN', { count: d.pics.length }) : none },
       ];
       out.ok = !!(c.ok && c.left);
       out.notes = [c.removed ? { kind: 'good', text: t('js.storybook-setup.removed', { count: c.removed }) } : null, c.need ? { kind: 'warn', text: c.need } : null,

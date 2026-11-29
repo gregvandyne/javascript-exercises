@@ -30,9 +30,11 @@
 // /plans and /compare and names no amount, ours or anyone's; LANDING_SHOW_PRICE (off) is the one switch that would add
 // the amount to the structured data.
 //
-// The Teacher plan: the Hub (services/homeroom.js canUse), the Manipulatives, Figures and Oomba (services/teacher-tools.js
-// toolAccess) are Teacher plan tools, so their sections always carry "Available with the Teacher plan" (a link to /plans),
-// whether or not paid plans are on for everyone yet (the owner's call).
+// The Teacher plan: the Hub (services/homeroom.js canUse) and Oomba (services/teacher-tools.js toolAccess) are Teacher
+// plan tools, so their sections always carry "Available with the Teacher plan" (a link to /plans), whether or not paid
+// plans are on for everyone yet (the owner's call). The Manipulatives and Figures are free for every teacher
+// (teacher-tools.js freeToolAccess; docs/decisions.md "Manipulatives and Figures free for every teacher (29 Nov)"), so
+// their cards say "Free for every teacher" (landing.plan.free) instead.
 import fs from 'node:fs';
 import { Router } from 'express';
 import { html, raw, esc } from '../views/html.js';
@@ -154,8 +156,10 @@ export function renderLanding(req, res) {
   // (views/lp-shell.js teacherCta), the same words as the top bar's.
   const trial = (_label, { big = false, cls = 'lp-btn-primary' } = {}) => ctaButton(req, { big, cls });
   const cta = teacherCta(req);
-  /** The Teacher plan line on the Hub, Ask Oomba, the Manipulatives and Figures. */
+  /** The Teacher plan line on the Hub and Ask Oomba. */
   const planTag = () => TH('p', 'landing.plan.on', ' class="lp-plan"', { plans: '/plans' });
+  /** The line on the free teaching tools (the Manipulatives, Figures). */
+  const freeTag = () => T('p', 'landing.plan.free', ' class="lp-plan"');
   const videos = readyVideos();
   const heroVideo = videos.find(v => v.id === HERO_VIDEO) || videos[0];
   const vidTitle = id => t(`teachers.videos.${id}.title`);
@@ -259,10 +263,10 @@ export function renderLanding(req, res) {
   </div></section>`;
 
   // ---- 6. the tools
-  const toolCard = ({ key, shot, emoji, span, edge, meta = '', extra = '', gated = false, vars = {} }) => html`<article class="lp-card lp-tool ${span}" style="--edge:${edge}">
+  const toolCard = ({ key, shot, emoji, span, edge, meta = '', extra = '', free = false, vars = {} }) => html`<article class="lp-card lp-tool ${span}" style="--edge:${edge}">
       <div class="lp-pic">${pic(shot, { alt: t(`landing.tools.${key}.alt`), sizes: span === 'lp-s3' ? '(min-width: 1100px) 560px, 92vw' : '(min-width: 1100px) 370px, 92vw' })}</div>
       ${extra}
-      <div class="lp-tx"><h3${fb(`landing.tools.${key}.h`)}>${ico(emoji, { size: 28, lazy: true })} ${t(`landing.tools.${key}.h`, vars)}</h3>${T('p', `landing.tools.${key}.p`, '', vars)}${meta}${gated ? planTag() : ''}</div>
+      <div class="lp-tx"><h3${fb(`landing.tools.${key}.h`)}>${ico(emoji, { size: 28, lazy: true })} ${t(`landing.tools.${key}.h`, vars)}</h3>${T('p', `landing.tools.${key}.p`, '', vars)}${meta}${free ? freeTag() : ''}</div>
     </article>`;
   const chips = keys => html`<p class="lp-meta">${keys.map(([k, v]) => T('span', k, ' class="lp-chip"', v))}</p>`;
   const tutorials = manipVideos();
@@ -271,9 +275,9 @@ export function renderLanding(req, res) {
   const tools = html`<section class="lp-sec" id="tools" aria-labelledby="tools-h"><div class="lp-wrap">
     <header class="lp-head">${T('p', 'landing.nav.tools', ' class="lp-eyebrow"')}${T('h2', 'landing.tools.h', ' id="tools-h"')}${T('p', 'landing.tools.lead', ' class="lp-sub"')}</header>
     <div class="lp-tools">
-      ${toolCard({ key: 'manip', shot: 'tool-manip', emoji: '🧮', span: 'lp-s3', edge: 'var(--mint)', extra: manipRow, gated: true, vars: { count: MANIP_TOOLS.length, tasks: TASK_COUNT },
+      ${toolCard({ key: 'manip', shot: 'tool-manip', emoji: '🧮', span: 'lp-s3', edge: 'var(--mint)', extra: manipRow, free: true, vars: { count: MANIP_TOOLS.length, tasks: TASK_COUNT },
         meta: chips([['landing.tools.manip.c1', {}], ['landing.tools.manip.c2', { count: TASK_COUNT }], ...(tutorials.length ? [['landing.tools.manip.c3', { count: tutorials.length }]] : [])]) })}
-      ${toolCard({ key: 'figures', shot: 'tool-figures', emoji: '📐', span: 'lp-s3', edge: 'var(--spark)', gated: true, vars: { count: FIGURE_KINDS.length },
+      ${toolCard({ key: 'figures', shot: 'tool-figures', emoji: '📐', span: 'lp-s3', edge: 'var(--spark)', free: true, vars: { count: FIGURE_KINDS.length },
         meta: chips([['landing.tools.figures.c1', {}], ['landing.tools.figures.c2', {}]]) })}
       ${toolCard({ key: 'games', shot: 'tool-crossword', emoji: '🎮', span: 'lp-s2', edge: '#3F8FCF' })}
       ${toolCard({ key: 'grammar', shot: 'tool-mistake-hunt', emoji: '📝', span: 'lp-s2', edge: '#C2185B' })}

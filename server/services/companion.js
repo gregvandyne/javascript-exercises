@@ -77,6 +77,7 @@ import * as LD from './lesson-draft.js';
 import * as AC from './companion-actions/index.js';
 import * as J from './oomba-jobs.js';
 import * as CB from './companion-build.js';
+import * as CT from './companion-tools.js';
 import * as SA from './set-assign.js';
 import { ownPlans, fitsWords, madeIn, termsOf as namingWords } from './companion-actions/shared.js';
 
@@ -355,7 +356,7 @@ export function pageContext(u, page, { lang = 'en', names = studentNames(u) } = 
   const out = { page: page.type };
   if (page.type === 'game' && page.gameId) {
     const g = CB.pageGame(u, page.gameId);
-    if (g) out.game = { id: g.gameId, title: cleanText(u, g.title, names), version: g.version, versions: g.versions, note: 'Studio: the game\'s big preview is beside this chat. A change to this game goes to changeGame.' };
+    if (g) out.game = { id: g.gameId, title: titleText(u, g.title, names), version: g.version, versions: g.versions, note: 'Studio: the game\'s big preview is beside this chat. A change to this game goes to changeGame.' };
   }
   if (page.classId) {
     const c = S.getClass(page.classId);
@@ -1059,7 +1060,8 @@ export function toolsFor(page, u = null) {
   // The book maker's tools: teachers only (storybook.canMake), checked again when each one runs.
   const all = u && SB.canMake(u) ? [...base, ...BOOK_TOOLS()] : base;
   // The Builder in the chat (companion-build.js): startBuild builds here, and changeGame changes a game made here.
-  return u ? CB.toolsFor(u, all) : all;
+  // Boards, worksheets and tests in the chat (companion-tools.js): makeBoard and makeWorksheet start their cards, changeItem.
+  return u ? CT.toolsFor(u, CB.toolsFor(u, all)) : all;
 }
 /** The book tools (companion-book.js), built when asked for. */
 export const BOOK_TOOL_NAMES = Object.freeze(['makeBook', 'findMyBooks', 'changeBook', 'redrawPicture', 'renameBook', 'duplicateBook', 'deleteBook', 'repaintBook']);
@@ -1230,7 +1232,7 @@ export function runTool(name, input, ctx) {
       if (ctx.out.action || ctx.out.ask) return { result: { error: 'One action per answer: ask the teacher to send the next one in a new message. Nothing was changed.' }, step: { k: 'actionNo' } };
       const r = AC.planAction(u, ctx, i.action, i.params);
       if (r.error) return { result: { error: r.error }, step: { k: 'actionNo' } };
-      if (r.ask) { ctx.out.ask = r.ask; return { result: { askedWhich: true, note: 'The teacher picks the class on the card. Ask in one short sentence; nothing is done yet.' }, step: { k: 'which' } }; }
+      if (r.ask) { ctx.out.ask = r.ask; return { result: { askedWhich: true, note: r.ask.edit ? `More than one fits: ${r.ask.options.map(o => `"${o.label}"`).join(', ')}. The teacher picks which one on the card, then sees what will change. Ask in one short sentence; nothing is done yet.` : 'The teacher picks the class on the card. Ask in one short sentence; nothing is done yet.' }, step: { k: 'which' } }; }
       ctx.out.action = r.plan;
       return { result: { waitingForTeacher: true, checked: true, action: r.plan.action, what: r.ai, note: 'Checked: this can be done. Nothing is done yet: the teacher taps Do it on the card. Say so in one short sentence, never that it is done.' }, step: { k: 'action', q: r.plan.action } };
     }
@@ -1429,6 +1431,9 @@ export function runTool(name, input, ctx) {
       return { result: { kinds: cat.map(F.catalogLine), generators: gens.map(x => `- ${x.id} (figure ${x.kind}; grades ${x.grades.join(', ')}; ${x.type} answer): ${x.question}`), otherKinds: F.figureCatalog().map(k => k.id).filter(id => !cat.some(k => k.id === id)).slice(0, 60), note: 'A question where students plot a point on a number line: {"plot": {"from", "to", "step", "at", "label"}, "question"} (printed: the student draws the point; the answer key shows it; not checked online).' }, step: { k: 'kinds', n: cat.length } };
     }
     case 'makeBoard': {
+      // Every board made in the chat goes through the plan card and Make it (companion-tools.js); Oomba's own make,
+      // saved with the answer, is only behind COMPANION_TOOLS=0 (the old behaviour, off by default).
+      if (config.companionTools !== false) return CT.startTool('board', i, ctx);
       const asJob = jobMode(ctx);
       if (ctx.out.made && !asJob) return { result: { error: 'One thing made per answer: ask the teacher to send the next one in a new message.' }, step: { k: 'boardNo' } };
       const r = CM.boardPlan(u, i);
@@ -1445,6 +1450,7 @@ export function runTool(name, input, ctx) {
       return { result: { made: true, title: r.plan.title, landed: { board: r.back, items: r.plan.n }, notLanded: r.plan.dropped ? [{ items: r.plan.dropped, why: 'they failed this tool\'s checks (a setting it does not have, a number out of range, or a repeat)' }] : [], note: `${VC.NOTE} The board is saved in the teacher's My boards with your answer, and the card under it opens it. Say in one or two sentences what is on it, from landed.` }, step: { k: 'boardMade', n: r.plan.n } };
     }
     case 'makeWorksheet': {
+      if (config.companionTools !== false) return CT.startTool('sheet', i, ctx);
       const asJob = jobMode(ctx);
       if (ctx.out.made && !asJob) return { result: { error: 'One thing made per answer: ask the teacher to send the next one in a new message.' }, step: { k: 'sheetNo' } };
       const gate = formatGate(ctx);
@@ -1464,6 +1470,7 @@ export function runTool(name, input, ctx) {
     }
     case 'makeLesson': return lessonTool(i, ctx);
     case 'changeGame': return CB.changeTool(i, ctx);
+    case 'changeItem': return CT.changeTool(i, ctx);
     default: return { result: { error: 'Unknown tool.' }, step: { k: 'unknown' } };
   }
 }
@@ -1519,7 +1526,10 @@ function sayAll(ctx, v) {
  *  the closest open lesson of the same topic), Grammar Lab for a teacher it lets in. */
 function findLessonTool(i, ctx) {
   const u = ctx.user, t = tFor(ctx.lang);
-  const name0 = clip(cleanText(u, String(i.name || ''), ctx.names), 120).replace(/\s+/g, ' ').trim();
+  // The name of one of the teacher's own things: only a student's whole name comes out of it (titleText), never a part
+  // of one ("Smoke test addition" came back as "[student] test addition" while a student's username is smoke_teacher:
+  // docs/decisions.md "Chat edits from anywhere (29 Nov)").
+  const name0 = clip(titleText(u, String(i.name || ''), ctx.names), 120).replace(/\s+/g, ' ').trim();
   if (name0.length < 3) return { result: { error: 'Give the lesson\'s name.' }, step: { k: 'findNo' } };
   const cls = CM.classOf(u, ctx.page, String(i.classRef || ''));
   const f = CM.findByName(u, name0, { classId: cls.c ? cls.c.id : ctx.page.classId || null, names: ctx.names });
@@ -1543,7 +1553,7 @@ function findLessonTool(i, ctx) {
   // Asked for a lesson plan by name: only a lesson plan is one (never a game offered as "the closest match").
   const askedPlan = /\b(lesson|plan|lessons|plans)\b/i.test(name0) || /\blesson plan/i.test(String(ctx.text || ''));
   const vocab = askedPlan && !plans.length ? ' The teacher has no lesson plan of their own with that name: say so plainly. Never offer a game as a lesson plan or as the closest match to one; a game here may be offered only called a game.' : ' Each result has its type: never offer a game as a lesson plan, or a lesson plan as a game.';
-  const how = [plans.length ? 'To assign one of their lesson plans, call doAction assignLesson with its title.' : '', acts.length ? 'To assign one of their saved activities, call assign with kind "game", the game\'s id and set.' : '', f.grammarLab.length ? 'To assign a Grammar Lab unit or topic, call assign with kind "grammar" and its id.' : ''].filter(Boolean).join(' ');
+  const how = [plans.length ? 'To assign one of their lesson plans, call doAction assignLesson with its title; to change one, doAction editLessonPlan.' : '', acts.length ? 'To assign one of their saved activities, call assign with kind "game", the game\'s id and set; to change one (its number of problems, mode, a new set for each student, its name), doAction editActivity with its title.' : '', f.grammarLab.length ? 'To assign a Grammar Lab unit or topic, call assign with kind "grammar" and its id.' : ''].filter(Boolean).join(' ');
   const note = (off.length
     ? `${off.map(x => x.title).join(', ')}: turned off on Oomba right now, so students cannot play it (the app says so first, in its own words; never say it does not exist). ${closest.length ? 'Offer the closest open game of the same topic as a card ([[game:<id>]]).' : 'No open game on Oomba shares its topic: say so, and offer to make a Figures worksheet or a Manipulatives board for it.'}`
     : found ? `Show what fits. ${how}`.trim() : 'Not found anywhere the teacher can reach. Say so plainly and offer to look for the topic instead, or to build a lesson plan if they want one (build only when they ask).') + vocab;
@@ -1579,7 +1589,7 @@ function activitiesFor(u, words, ctx) {
  *  the grade asked for), each kept for assign. */
 function glFound(u, words, ctx, grade = null) {
   const g = GL.gradeNumber(grade), band = g === null ? null : GL.bandOfGrade(g);
-  let list = CM.findByName(u, clip(cleanText(u, words, ctx.names), 120), { classId: ctx.page.classId || null, names: ctx.names }).grammarLab;
+  let list = CM.findByName(u, clip(titleText(u, words, ctx.names), 120), { classId: ctx.page.classId || null, names: ctx.names }).grammarLab;
   if (band) list = [...list.filter(x => x.band === band), ...list.filter(x => x.band !== band)];
   list = list.slice(0, 4);
   for (const x of list) ctx.seen.set(`gl:${glId(x)}`, x);
@@ -1640,7 +1650,7 @@ async function lessonTool(i, ctx) {
   const dry = VC.dryRun(() => LD.save(u, school.id, d, { ...args, lang: ctx.lang }));
   if (!dry || !dry.ok) return { result: { error: 'The lesson could not be saved. Nothing was made.' }, step: { k: 'lessonNo' } };
   ctx.out.made = { kind: 'lesson', schoolId: school.id, d, args };
-  return { result: { made: true, title: cleanText(u, d.draft.title || topic, ctx.names), grade: args.grade || null, steps: (d.draft.steps || []).map(s => ({ kind: s.kind, title: cleanText(u, s.title || '', ctx.names), minutes: s.minutes || null })), saved: dry.saved, planned: dry.planned, note: `Checked: this lesson plan is saved in the teacher's lessons with your answer; the card opens it. Say what it covers in one or two sentences.${gradeNote} To assign it later, doAction assignLesson finds it by its title.` }, step: { k: 'lessonMade', n: dry.saved } };
+  return { result: { made: true, title: titleText(u, d.draft.title || topic, ctx.names), grade: args.grade || null, steps: (d.draft.steps || []).map(s => ({ kind: s.kind, title: cleanText(u, s.title || '', ctx.names), minutes: s.minutes || null })), saved: dry.saved, planned: dry.planned, note: `Checked: this lesson plan is saved in the teacher's lessons with your answer; the card opens it. Say what it covers in one or two sentences.${gradeNote} To assign it later, doAction assignLesson finds it by its title.` }, step: { k: 'lessonMade', n: dry.saved } };
 }
 /** Which of the teacher's own books a rename, duplicate, delete or paint-again means: bookId (checked: their own), the
  *  book of the page they are on, or their words (findMyBooks' matching). Several that fit: a choice card of their titles
@@ -1711,6 +1721,7 @@ function system(u, lang, page, settings) {
     'Formats: Figures draws one figure per question and checks a number or a multiple-choice answer. It cannot check a point students plot online, and has no column addition or regrouping box. The app asks the teacher first when a request needs one (makeWorksheet says askedFirst); say the limit in one short sentence before anything is built. A figure that cannot be drawn (sides that make no triangle, a point past the end of the line) is never swapped for another question: say its one-line reason (tellTeacher) and offer one that can be drawn.',
     'Finding and building are separate: when the teacher names a game or a lesson plan ("assign Sum Racer"), call findLesson before anything else; never say it is not on Oomba before it. A game that is turned off right now is named as turned off, with the closest open game of the same topic, and never goes in a lesson plan. Build only when the teacher asks to build; never make a lesson plan with the name of one you could not find.',
     'Missing details: "build a lesson plan" with no topic, "assign it" with nothing clear: ask in one short question in plain words (topic and grade; which game, lesson plan or worksheet). Never guess from earlier messages, and offer only what a tool of this answer returned.',
+    'Changing what the teacher made, from any page (never "I can\'t change it from here"): a saved activity of a game like Arithmetic Lab or Time Master (doAction editActivity), one of their lesson plans (doAction editLessonPlan), a game they built in the Builder (changeGame). Pass the title words they used and only what they asked to change; the app finds it (a pick card when several fit) and shows a card before anything changes. When the tool says the item cannot do that change, say exactly that and offer the closest option it gives.',
     'Offers: offer to assign only what the assign tools can take: a game or book from a search, a lesson plan of the teacher\'s own (findLesson lessonPlans, doAction assignLesson; one makeLesson just made is one of them), a saved activity of a game like Arithmetic Lab (assign with set) or a Grammar Lab unit or topic. Never offer something and then take it back: check with findLesson first when unsure.',
     ...(CM.mayGrammar(u) ? [`${GRAMMAR_LAB_LINE} Recommend it for grammar, punctuation, capitalization and sentence work ("practice for commas" is its Commas unit): findLesson and searchGames list its units and topics (pick the class's grade band), assign takes kind "grammar" with that id, and classProgress counts what students mastered. Only offer units and topics a tool returned.`] : []),
     'Progress: for how a class is doing or a progress report, call classProgress (counts only; students are placeholders like "Student A" the page names). It reads the class now: only when it says students: 0, say the class has no students and how to add them; otherwise never.',
@@ -1749,7 +1760,7 @@ function messagesFor(history, text, meta, image, quote = null) {
   for (const x of history) {
     if (x.role === 'me') add('user', `${quoted(x.quote, x.text)}${x.meta && x.meta.file ? `\n[Attached earlier: ${x.meta.file.kind === 'image' ? 'a picture' : `"${x.meta.file.name}", file id ${x.meta.file.id}`}]` : ''}`);
     // a game card's build as it stands now (companion-build.js jobsNote: done, stopped, or still building)
-    else if (x.text) add('assistant', `${x.text}${CB.jobsNote(x.note)}`);
+    else if (x.text) add('assistant', `${x.text}${CB.jobsNote(x.note)}${CT.jobsNote(x.note)}`);
   }
   const file = meta && meta.file;
   const note = file ? (file.kind === 'image' ? (image ? '[The teacher attached this picture.]' : '[The teacher attached a picture that is no longer kept.]') : `[The teacher attached "${file.name}" (${file.pages || 1} pages), file id ${file.id}: read it with readUpload.]`) : '';
@@ -1961,7 +1972,7 @@ async function answer({ user, text, meta, quote, history, step, turnId }) {
   const t0 = Date.now();
   // Where the time goes (the owner's audit: 5 to 60 seconds): model calls and their time, tool time, prompt sizes.
   const perf = { calls: 0, modelMs: 0, toolMs: 0, sys: 0, tools: 0 };
-  const sys = system(user, lang, page, settings) + CB.systemExtra(user, page);
+  const sys = system(user, lang, page, settings) + CB.systemExtra(user, page) + CT.systemExtra(user);
   perf.sys = sys.length; perf.tools = JSON.stringify(tools()).length;
   let res = null, cutOff = false, cutShort = false;
   try {
@@ -1998,7 +2009,7 @@ async function answer({ user, text, meta, quote, history, step, turnId }) {
       const runOne = async tu => {
         try {
           if (hooks.tool) await hooks.tool(tu.name, tu.input);
-          return TOOL_NAMES.includes(tu.name) || CB.TOOL_NAMES.includes(tu.name) || BOOK_TOOL_NAMES.includes(tu.name) || (page.type === 'homeroom' && PLAN_TOOL_NAMES.includes(tu.name)) || Object.values(PAGE_TOOLS).some(x => x.name === tu.name) ? await runTool(tu.name, tu.input, ctx) : { result: { error: 'Unknown tool.' }, step: { k: 'unknown' } };
+          return TOOL_NAMES.includes(tu.name) || CB.TOOL_NAMES.includes(tu.name) || CT.TOOL_NAMES.includes(tu.name) || BOOK_TOOL_NAMES.includes(tu.name) || (page.type === 'homeroom' && PLAN_TOOL_NAMES.includes(tu.name)) || Object.values(PAGE_TOOLS).some(x => x.name === tu.name) ? await runTool(tu.name, tu.input, ctx) : { result: { error: 'Unknown tool.' }, step: { k: 'unknown' } };
         } catch (e) { log('warn', 'companion tool failed', { tool: tu.name, error: e.message }); return { result: { error: 'That did not work.' }, step: { k: 'toolNo' } }; }
       };
       // Read-only calls next to each other run side by side; a tool that writes or makes a card runs alone, in order.
@@ -2038,11 +2049,11 @@ async function answer({ user, text, meta, quote, history, step, turnId }) {
   // A reply cut off twice may stop mid-sentence while earlier steps did land: the app's own words say where the truth is.
   if (cutShort) reply = `${reply.trim()}${reply.trim() ? '\n\n' : ''}My answer was cut short. The cards below show exactly what was done; anything not on them was not done.`;
   const points = ctx.out.points || [];
-  if (!reply && !fin.cards.length && !ctx.out.proposal && !ctx.out.handoff && !ctx.out.figures && !ctx.out.manip && !ctx.out.manipMiss && !points.length && !ctx.out.pick && !ctx.out.assign && !ctx.out.action && !ctx.out.nav && !ctx.out.ask && !ctx.out.classNew && !ctx.out.book && !ctx.out.bookNone && !ctx.out.bookRef && !ctx.out.bookDelete && !ctx.out.plan && !ctx.out.week && !ctx.out.made && !ctx.out.build && !(ctx.out.jobs || []).length) return { failed: 'error' };
+  if (!reply && !fin.cards.length && !ctx.out.proposal && !ctx.out.handoff && !ctx.out.figures && !ctx.out.manip && !ctx.out.manipMiss && !points.length && !ctx.out.pick && !ctx.out.assign && !ctx.out.action && !ctx.out.nav && !ctx.out.ask && !ctx.out.classNew && !ctx.out.book && !ctx.out.bookNone && !ctx.out.bookRef && !ctx.out.bookDelete && !ctx.out.plan && !ctx.out.week && !ctx.out.made && !ctx.out.build && !ctx.out.make && !(ctx.out.jobs || []).length) return { failed: 'error' };
   if (!SR.textOk(reply.replace(MD_LINK, '$1'))) { log('warn', 'companion reply held back', { turn: turnId }); return { failed: 'error' }; }
   const note = { steps: steps.slice(0, 16), ms: Date.now() - t0, perf, cards: fin.cards, ...(fin.sources.length ? { sources: fin.sources } : {}), ...(ctx.out.proposal ? { proposal: ctx.out.proposal } : {}), ...(ctx.out.handoff ? { handoff: ctx.out.handoff } : {}),
     ...(ctx.out.manip ? { manip: ctx.out.manip } : {}), ...(ctx.out.pick ? { pick: ctx.out.pick, lang } : {}), ...(ctx.out.nav ? { nav: ctx.out.nav } : {}), ...(ctx.out.ask ? { ask: ctx.out.ask } : {}), ...(ctx.out.assign ? { assign: ctx.out.assign } : {}), ...(ctx.out.action ? { action: ctx.out.action } : {}), ...(ctx.out.classNew ? { classNew: ctx.out.classNew } : {}),
-    ...(ctx.out.book ? { book: ctx.out.book } : {}), ...(ctx.out.bookNone ? { bookNone: true } : {}), ...(ctx.out.bookRef ? { bookRef: ctx.out.bookRef } : {}), ...(ctx.out.bookDelete ? { bookDelete: ctx.out.bookDelete } : {}), ...(ctx.out.plan ? { plan: ctx.out.plan } : {}), ...(ctx.out.week ? { week: ctx.out.week } : {}), ...(ctx.out.who ? { who: ctx.out.who } : {}), ...(ctx.out.build ? { build: ctx.out.build } : {}) };
+    ...(ctx.out.book ? { book: ctx.out.book } : {}), ...(ctx.out.bookNone ? { bookNone: true } : {}), ...(ctx.out.bookRef ? { bookRef: ctx.out.bookRef } : {}), ...(ctx.out.bookDelete ? { bookDelete: ctx.out.bookDelete } : {}), ...(ctx.out.plan ? { plan: ctx.out.plan } : {}), ...(ctx.out.week ? { week: ctx.out.week } : {}), ...(ctx.out.who ? { who: ctx.out.who } : {}), ...(ctx.out.build ? { build: ctx.out.build } : {}), ...(ctx.out.make ? { make: ctx.out.make } : {}) };
   log('info', 'companion answered', { turn: turnId, ms: note.ms, steps: steps.length, web: web.searches, page: page.type, calls: perf.calls, modelMs: perf.modelMs, toolMs: perf.toolMs, sys: perf.sys, tools: perf.tools });
   if (ctx.out.manip) audit(user.id, 'manip.chat', ctx.out.manip.tool, { changed: true });
   const fig = ctx.out.figures;
@@ -2549,6 +2560,16 @@ function askPick(u, row, turn, value) {
     if (!r.ok) SB.refund(u);
     return r;
   }
+  // One of several of the teacher's things picked for a change (companion-actions/edits.js pickCard): the same change
+  // planned and checked again for that one, and its card (Do it / Not now) at once, without another answer.
+  if (o.edit && k.edit && AC.ACTIONS[k.edit.action]) {
+    const lang = k.lang || 'en', mark = { id: turn.id, fields: { note: { ...turn.note, ask: { ...k, state: 'answered', chosen: i } } } };
+    const ctx = { user: u, page: k.page || { type: 'other' }, lang, names: studentNames(u), seen: new Map(), out: {}, meta: {}, who: chatWho(u, row), text: '', links: new Set(), history: parse(row.turns, []) };
+    const r = AC.planAction(u, ctx, k.edit.action, { ...(k.edit.params || {}), [k.edit.key]: String(o.edit) });
+    if (!r.plan) return C.addTurn(u, SURFACE, KEY, { mark, text: tFor(lang)('js.companion.act.edits.cannot'), apply: () => ({}) });
+    audit(u.id, 'companion.edit.pick', '', { action: k.edit.action });
+    return C.addTurn(u, SURFACE, KEY, { mark, text: '', apply: () => ({ note: { action: r.plan } }) });
+  }
   if (o.nav) {
     const t = navTarget(u, o.nav.pageType, o.nav.id);
     if (!t) return { ok: false, code: 'notFound' };
@@ -2606,21 +2627,8 @@ export function dismissSheet(u, sheetId) {
 }
 /** Unseen endings (the bubble's dot when the teacher comes back). */
 export const unseen = u => q.get("SELECT COUNT(*) n FROM oomba_turns WHERE owner_id=? AND surface=? AND status IN ('done','failed') AND seen_at IS NULL AND ended_at>?", u.id, SURFACE, now() - 7 * DAY).n;
-/** The Figures menu's "Describe what you need": checked first (nothing is made when the words fail), then a new
- *  worksheet or test and the companion's first turn on it. -> { ok, id } | fail */
-export function startSheet(u, { text, purpose = 'worksheet', grade = '', lang = 'en' } = {}) {
-  if (!companionFor(u) || !F.canMake(u)) return { ok: false, code: 'notFound' };
-  const v = cleanText(u, clip(text, 1000)).replace(/\s+/g, ' ').trim();
-  if (v.length < 2) return { ok: false, code: 'brief' };
-  if (wordsProblem(v)) return { ok: false, code: 'words' };
-  const live = q.get("SELECT 1 FROM oomba_turns WHERE live_key=? AND status IN ('queued','running','interrupted')", `${SURFACE}:${u.id}`);
-  if (live) return { ok: false, code: 'otherBusy' };
-  const made = F.createWorksheet(u, { purpose: purpose === 'test' ? 'test' : 'worksheet', grade, lang });
-  if (!made.ok) return made;
-  const r = send(u, { text: v, page: { type: 'figures-sheet', sheetId: made.id }, lang });
-  if (!r.ok) { F.deleteWorksheet(u, made.id); return r; }
-  return { ok: true, id: made.id };
-}
+// (The Figures menu's "Describe what you need" used to start a worksheet here with the chat's first turn on it; it puts the
+// request in the chat with the draft card now: services/companion-tools.js startFromPage.)
 // ---------------------------------------------------------------- the book maker's card (companion-book.js)
 /** The card's buttons: a pick, Edit, Clear my words, Check, Stop, a file attached, Make my book. Teachers only, only
  *  the open draft. -> the conversation (| { href } after Make my book) | fail */

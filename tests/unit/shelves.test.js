@@ -262,7 +262,7 @@ test('Learn filters: plain links (no script needed), exactly the games that fit,
   const SUBJ = { math: 'math', reading: 'words', geography: 'maps', strategy: 'thinking' };
   const subjOf = x => SUBJ[topicOf(G.getGameBySlug(x))] || (L.SHELF_INFO[x] || {}).subject;
   assert.deepEqual(listed.sort(), [...openLearn, ...PLAY].filter(x => subjOf(x) === 'math').sort());
-  assert.ok(listed.includes('sudoku') || !G.getGameBySlug('sudoku'), 'Sudoku is Math, as on its topic');
+  assert.ok(!listed.includes('sudoku'), 'Sudoku is Strategy, not Math (the owner, 29 Nov)');
   assert.match(math, /<details class="learn-filterbox" open>/, 'a filter chosen: the filters stay open');
   assert.match(math, /<p class="learn-clear"><a href="\/learn">[\s\S]*?Show all games<\/a>/, 'and a way back to the topics');
   assert.doesNotMatch(math, /topic-chips|id="sec-/, 'the filtered grid, not the topics (one navigation at a time)');

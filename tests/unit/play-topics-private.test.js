@@ -43,11 +43,11 @@ const cardSlugs = s => [...s.matchAll(/class="gcard[^"]*" href="\/g\/([a-z0-9-]+
 const section = (s, id) => { const i = s.indexOf(`id="${id}-h"`); if (i < 0) return ''; const j = s.indexOf('<section', i); return s.slice(i, j < 0 ? undefined : j); };
 
 const TOPICS = {
-  'sec-math': ['algebra-builder', 'arithmetic-lab', 'sudoku', 'time-master'],      // Time Master since #720
+  'sec-math': ['algebra-builder', 'arithmetic-lab', 'time-master'],      // Time Master since #720; Sudoku is Strategy since #741
   'sec-reading': ['crossword', 'mistake-hunt', 'word-hunt', 'word-peek', 'flashcards'],  // Flashcards since #652
   'sec-geography': ['atlas-quest'],
   'sec-live': ['brain-board', 'question-battle', 'tug-of-math', 'doodle-hoot', 'would-you-rather-live', 'atlas-quest-live'],
-  'sec-strategy': ['castle-clash'],
+  'sec-strategy': ['castle-clash', 'sudoku'],
   'sec-tools': ['popcorn-hush', 'quiet-bounce', 'remis-quiet-meadow'],
 };
 const KEPT = Object.values(TOPICS).flat();

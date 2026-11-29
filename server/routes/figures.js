@@ -1,7 +1,8 @@
 // Figures, the standalone product (services/figures.js; docs/decisions.md "Figures, the standalone product" and "Figures
 // opens to all teachers"). Every address here answers only someone services/figures.js roleOf lets in (the platform
 // admin and every school staff member); signed out, a page goes to the sign-in page and an API answers 401 (as the /teach
-// pages do); everyone else signed in falls through to the site's normal 404. FIGURES=0 is the normal 404 for everyone.
+// pages do); a teacher account with no school yet goes to the sign-up's school step (toSchoolStep); everyone else signed
+// in falls through to the site's normal 404. FIGURES=0 is the normal 404 for everyone.
 // The "Teaching tools" menu entry (views/layout.js) links here; never in the sitemap or search, and never indexed
 // (X-Robots-Tag and the layout's noindex).
 //   GET  /figures                                  the menu: every kind as a card, the teacher's worksheets
@@ -21,13 +22,13 @@
 //   POST /api/figures/worksheets/:id               title and grade;  POST .../delete
 //   POST /api/figures/worksheets/:id/items         add a question ({ item } or { kind } for a starter)
 //   POST /api/figures/worksheets/:id/items/:item   change a question; .../delete, .../move ({ dir }), .../regen
-//   POST /api/figures/start                        "Describe what you need" on the menu ({ text, purpose, grade }): a new
-//                                                  worksheet or test with the companion's first turn on it running
-//                                                  (services/companion.js startSheet; Oomba is one chat everywhere)
+//   POST /api/figures/start                        "Describe what you need" on the menu ({ text, purpose, grade }): the
+//                                                  request in the Oomba chat with its ask (or plan) card; nothing is made
+//                                                  until Make it (services/companion-tools.js) -> { ok, chat }
 //   POST /api/figures/worksheets/:id/ready/dismiss the menu's "finished while you were away" notice, dismissed
 //   POST /api/figures/worksheets/:id/chat/dismiss  the menu's "finished while you were away" notice, dismissed
-//   POST /api/figures/worksheets/:id/draft         the old one-shot draft ({ brief, grade, count }), kept for one release
-//   POST /api/figures/worksheets/:id/draft-test    the old one-shot test draft ({ topic, grade, subject, count }), kept for one release
+//   POST /api/figures/worksheets/:id/draft         retired (410 moved): drafting with AI is in the Oomba chat now
+//   POST /api/figures/worksheets/:id/draft-test    retired (410 moved), as /draft
 //   POST /api/figures/worksheets/:id/items/:item/swap   "Swap figure" ({ kind })
 //   POST /api/figures/worksheets/:id/save-to-lesson     a lesson set's questions become its lesson's Figure step
 //   POST /api/figures/worksheets/:id/assign        Assign to class ({ classId, opensAt, dueAt, showAnswers }): a lesson with
@@ -41,15 +42,16 @@ import { figTag } from '../services/figlibs.js';
 import * as F from '../services/figures.js';
 import * as FS from '../services/figures-steps.js';
 import * as CO from '../services/companion.js';
+import * as CT from '../services/companion-tools.js';
 import { canHost as manipHost } from '../services/manipulatives.js';
-import { trialUsed } from '../services/teacher-plan.js';
+import * as S from '../services/schools.js';
+import { planLink } from '../services/teacher-tools.js';
 import { requireUser } from '../auth.js';
-import { config } from '../config.js';
 import { ico } from '../views/icon.js';
 import { decodeData, SOON } from '../../public/js/figures-catalog.js';
 
 export const router = Router();
-const STATUS = { notFound: 404, tooMany: 409, fullSheet: 409, tooBig: 413 };
+const STATUS = { teacherPlan: 403, notFound: 404, tooMany: 409, fullSheet: 409, tooBig: 413 };
 /** Assign's own refusals (figures.assign.errors.*): which question has no answer, a class that isn't theirs, dates. */
 const ASSIGN_ERRORS = ['empty', 'noAnswer', 'noClass', 'badDate', 'dueBeforeOpen', 'needsDue', 'started'];
 const fail = (req, res, r) => res.status(STATUS[r.code] || 400).json({ error: req.t(`figures.errors.${r.code}`), code: r.code, ...(r.problems ? { problems: r.problems } : {}) });
@@ -60,35 +62,24 @@ const body = req => (req.body && typeof req.body === 'object' ? req.body : {});
 router.use(['/figures', '/api/figures'], (req, res, next) => {
   const role = F.roleOf(req.user);
   if (!role && !req.user && F.on()) { res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' }); return requireUser(req, res, next); }
+  if (!role && F.on() && toSchoolStep(req, res)) return;
   if (!role) return next('router');
   res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' });
-  // School staff without the Teacher plan (while paid plans are on): every page is the calm plan page, every API says so.
-  if (role === 'plan') return planReply(req, res, 'figures');
   req.figRole = role;
   next();
 });
 
-/** A teaching tool for school staff without the Teacher plan (services/teacher-tools.js 'plan'): a page that says it is
- *  part of the Teacher plan, with the free trial (/trial) and the plans (/plans); no price here (prices are on /plans
- *  only). An API answers 403 with the same words. Only school staff ever get here: never a student, kid or grown-up. */
-export function planReply(req, res, tool) {
-  const t = req.t;
-  if (req.originalUrl.startsWith('/api/')) return res.status(403).json({ error: t('figures.plan.api'), code: 'teacherPlan' });
-  if (req.method !== 'GET' && req.method !== 'HEAD') return next404(req, res);
-  // A teacher whose free trial is used gets the plan itself (/trial sends them to Checkout), not a trial offer.
-  let used = false; try { used = !!(req.user && trialUsed({ userId: req.user.id })); } catch { used = false; }
-  return page(req, res, {
-    title: t(tool === 'manip' ? 'figures.plan.titleManip' : 'figures.plan.titleFigures'), active: 'tools', head: CSS, bodyClass: 'fg-page',
-    body: html`<section class="panel fg-plan" aria-labelledby="fg-plan-h">
-      <h1 id="fg-plan-h">${ico(tool === 'manip' ? '🧮' : '📐', { size: 32 })} ${t(tool === 'manip' ? 'figures.plan.headingManip' : 'figures.plan.headingFigures')}</h1>
-      <p class="lead">${t(tool === 'manip' ? 'figures.plan.leadManip' : 'figures.plan.leadFigures')}</p>
-      <p>${used ? t('figures.plan.trialUsed') : t('figures.plan.trial', { days: config.teacherTrialDays })}</p>
-      <p class="muted">${t('figures.plan.kept')}</p>
-      <div class="row"><a class="btn btn-primary" href="/trial">${t(used ? 'figures.plan.get' : 'figures.plan.start')}</a><a class="btn" href="/plans">${t('figures.plan.plans')}</a></div>
-    </section>`,
-  });
+/** Figures and the Manipulatives are free for every school staff member (services/teacher-tools.js freeToolAccess;
+ *  docs/decisions.md "Manipulatives and Figures free for every teacher (29 Nov)"). A teacher account that has not made or
+ *  joined a school yet (services/schools.js teacherToBe) is not staff: opening a page of either tool takes it to the
+ *  sign-up's school step (make your school, join one with an invite, or your own classroom), after which the tools open.
+ *  An API, or anyone else, is not sent anywhere (false: the caller goes on to the normal 404). */
+export function toSchoolStep(req, res) {
+  if (!S.teacherToBe(req.user) || req.originalUrl.startsWith('/api/') || (req.method !== 'GET' && req.method !== 'HEAD')) return false;
+  res.set('Cache-Control', 'no-store');
+  res.redirect(302, '/signup/teacher/school');
+  return true;
 }
-const next404 = (req, res) => res.status(404).json({ error: req.t('errors.api.notFound') });
 
 const CSS = raw(`<link rel="stylesheet" href="/css/figures.css?v=${VERSION}">`);
 const CHAT_CSS = raw(`<link rel="stylesheet" href="/css/figures.css?v=${VERSION}">`);
@@ -99,7 +90,13 @@ export function teachingTools(req, current) {
   const u = req.user;
   if (!(manipHost(u) && F.canMake(u))) return '';
   const t = req.t, a = (href, k, label) => html`<a class="fg-tool${current === k ? ' on' : ''}" href="${href}"${current === k ? raw(' aria-current="page"') : ''}>${label}</a>`;
-  return html`<nav class="fg-tools" aria-label="${t('figures.tools.label')}"><span class="fg-tools-l">${t('figures.tools.label')}</span>${a('/manipulatives', 'manip', t('figures.tools.manipulatives'))}${a('/figures', 'figures', t('figures.tools.figures'))}</nav>`;
+  return html`<nav class="fg-tools" aria-label="${t('figures.tools.label')}"><span class="fg-tools-l">${t('figures.tools.label')}</span>${a('/manipulatives', 'manip', t('figures.tools.manipulatives'))}${a('/figures', 'figures', t('figures.tools.figures'))}${a(`/build?view=library&type=${current === 'figures' ? 'worksheets' : 'boards'}`, 'library', t('myLibrary.title'))}</nav>`;
+}
+/** "Describe what you need" for a teacher without the Teacher plan: drafting with AI is the plan's (services/figures.js
+ *  canDraft); building by hand (the links under it) stays free. The button goes to /plans while that page is there. */
+function planBox(req, u) {
+  const t = req.t, href = planLink(u, F.on());
+  return html`<p class="fgd-plan" id="fgd-plan">${ico('✨', { size: 18 })} ${t('figures.menu.planNote')}</p>${href ? html`<p><a class="btn btn-primary btn-sm" href="${href}">${t('plans.staff.toSchool')}</a></p>` : ''}`;
 }
 const dateOf = (req, ms) => new Intl.DateTimeFormat(localeInfo(req.locale).intl || 'en-US', { month: 'short', day: 'numeric' }).format(new Date(ms));
 const crumbs = (t, list) => html`<nav class="fg-crumbs" aria-label="${t('figures.crumbs')}">${list.map(([href, label], i) => (href ? html`<a href="${href}">${label}</a>` : html`<b>${label}</b>`)).map((x, i) => (i ? html` <span aria-hidden="true">/</span> ${x}` : x))}</nav>`;
@@ -135,7 +132,7 @@ router.get('/figures', (req, res) => {
         <h1>${t('figures.title')}</h1></header>
       <p class="fg-lead">${t('figures.menu.pitch')}</p>
       <div class="fg-top">
-        <section class="fg-build" aria-labelledby="fgd-h"><h2 id="fgd-h">${t('figures.menu.describeTitle')}</h2><p>${t('figures.menu.describeText')}</p>
+        <section class="fg-build" aria-labelledby="fgd-h"><h2 id="fgd-h">${t('figures.menu.describeTitle')}</h2>${F.canDraft(u) ? html`<p>${t('figures.menu.describeText')}</p>
           <form id="fgd-form" class="fgd-form" novalidate>
             <label class="sr-only" for="fgd-in">${t('figures.menu.describeLabel')}</label>
             <textarea class="fgd-in" id="fgd-in" name="text" rows="3" maxlength="1000" dir="auto" placeholder="${t('figures.menu.describeHint')}"></textarea>
@@ -146,9 +143,9 @@ router.get('/figures', (req, res) => {
               <button class="btn btn-hot fgd-go" type="submit" id="fgd-go">${ico('✨', { size: 18 })} ${t('figures.menu.draftIt')}</button></div>
             <p class="fgd-err" id="fgd-err" role="alert" hidden></p>
             <p class="fgd-priv">${ico('🔒', { size: 16 })} ${t('figures.menu.privacy')}</p>
-          </form>
+          </form>` : planBox(req, u)}
           <p class="fgd-scratch"><a href="/figures/worksheets/new">${t('figures.menu.scratch')}</a> · <a href="/figures/tests/new">${t('figures.menu.blankTest')}</a></p></section>
-        <section class="panel fg-minebox"><h2>${t('figures.menu.mine')}</h2>${readyNotes}${mine}</section>
+        <section class="panel fg-minebox"><h2>${t('figures.menu.mine')}</h2>${readyNotes}${mine}<p class="small fg-seeall"><a href="/build?view=library&amp;type=worksheets">${t('myLibrary.seeAll')}</a></p></section>
       </div>
       <div class="fg-filters">
         <div class="chips fg-tabs" role="group" aria-label="${t('figures.menu.subjects')}">${tab('all', t('figures.menu.all'))}${F.SUBJECTS.map(s => tab(s, subjName(t, s)))}${SOON.map(s => tab(s, subjName(t, s), true))}</div>
@@ -208,7 +205,10 @@ function builder(req, res, w, { purpose = w ? w.purpose : 'worksheet' } = {}) {
       ${jsonData('fg-sheet', { id: w ? w.id : null, purpose,
         // The worksheet itself, so the first paint shows its real title and questions (chat audit 3: a blank "Untitled
         // worksheet / No questions yet" showed while it loaded).
-        worksheet: w ? view(req, w.id) : null, lesson, ai: F.aiPref(u), startAi: req.query.ai === '1', kinds, subjects: Object.fromEntries(F.SUBJECTS.map(s => [s, subjName(t, s)])), untitled: t(test ? 'figures.sheet.untitledTest' : 'figures.sheet.untitled'),
+        worksheet: w ? view(req, w.id) : null, lesson, ai: F.aiPref(u), startAi: req.query.ai === '1', kinds,
+        // Oomba drafting here is the Teacher plan's (services/teacher-tools.js toolAccess): without it, the Oomba button
+        // says so and links to /plans, and "Ask Oomba about this" is left out (no dead buttons).
+        ...(F.canDraft(u) ? {} : { aiPlan: { href: planLink(u, F.on()) || '' } }), subjects: Object.fromEntries(F.SUBJECTS.map(s => [s, subjName(t, s)])), untitled: t(test ? 'figures.sheet.untitledTest' : 'figures.sheet.untitled'),
         classes: lesson ? [] : FS.classesFor(u).map(c => ({ id: c.id, name: c.name, school: c.school_name || '' })) })}
       <div id="fg-sheet-app" class="fg-sheet"><p class="muted">${t('figures.loading')}</p></div>`,
   });
@@ -297,11 +297,6 @@ router.post('/api/figures/worksheets/:id/save-to-lesson', rateLimit('figures-ass
   }
   res.json({ ok: true, lessonId: r.lesson.id, stepId: r.step.id, redirect: `/teach/lessons/${r.lesson.id}?figures=saved#steps` });
 });
-router.post('/api/figures/worksheets/:id/draft-test', rateLimit('figures-ai', 30, 3600e3), async (req, res) => {
-  const { topic, grade, subject, count } = body(req);
-  const r = await F.draftTest(req.user, req.params.id, { topic, grade, subject, count });
-  return r.ok ? res.json({ ...r, worksheet: view(req, req.params.id) }) : fail(req, res, r);
-});
 router.post('/api/figures/worksheets/:id/items/:item/regen', rateLimit('figures-gen', 900, 3600e3), (req, res) => sendSheet(req, res, F.regenItem(req.user, req.params.id, req.params.item)));
 router.post('/api/figures/worksheets/:id/assign', rateLimit('figures-assign', 60, 3600e3), (req, res) => {
   const b = body(req);
@@ -319,14 +314,11 @@ const CHAT_CODES = ['words', 'personal', 'brief', 'chatBusy', 'otherBusy', 'notF
 const chatFail = (req, res, r) => res.status(CHAT_STATUS[r.code] || 400).json({ error: req.t(`js.companion.err.${CHAT_CODES.includes(r.code) ? r.code : 'other'}`), code: r.code });
 router.post('/api/figures/start', rateLimit('figures-ai', 30, 3600e3), (req, res) => {
   const b = body(req);
-  const r = CO.startSheet(req.user, { text: b.text, purpose: b.purpose === 'test' ? 'test' : 'worksheet', grade: b.grade, lang: req.locale || 'en' });
-  return r.ok ? res.json({ ok: true, id: r.id, redirect: `/figures/worksheets/${r.id}` }) : chatFail(req, res, r);
+  const r = CT.startFromPage(req.user, { kind: 'sheet', words: b.text, purpose: b.purpose === 'test' ? 'test' : b.purpose === 'worksheet' ? 'worksheet' : '', grade: b.grade, lang: req.locale || 'en', t: req.t });
+  return r.ok ? res.json({ ok: true, chat: CO.dress(req.user, r.chat, req.t) }) : chatFail(req, res, r);
 });
 router.post('/api/figures/worksheets/:id/ready/dismiss', (req, res) => res.json(CO.dismissSheet(req.user, req.params.id)));
-// The old one-shot drafts (before Oomba's chat), kept for one release for pages still open; the page no longer calls them.
-router.post('/api/figures/worksheets/:id/draft', rateLimit('figures-ai', 30, 3600e3), async (req, res) => {
-  const { brief, grade, count } = body(req);
-  const r = await F.draftWorksheet(req.user, req.params.id, { brief, grade, count });
-  return r.ok ? res.json({ ...r, worksheet: view(req, req.params.id) }) : fail(req, res, r);
-});
+// The old one-shot drafts (before Oomba's chat), retired: drafting with AI is in the Oomba chat now
+// (services/companion-tools.js). A page still open from before gets a plain answer that says so; nothing is drafted.
+router.post(['/api/figures/worksheets/:id/draft', '/api/figures/worksheets/:id/draft-test'], (req, res) => res.status(410).json({ error: req.t('figures.errors.moved'), code: 'moved' }));
 

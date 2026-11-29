@@ -38,10 +38,11 @@
 //                                               (never the answers; the teacher's switch; 5 a minute; memory only)
 //   POST /api/manipulatives/live/:id/cursor     a cursor without a socket (memory only); the socket is
 //                                               /api/manipulatives/ws?s=<id> (services/manip-socket.js)
-//   POST /api/manipulatives/draft               a host asks the AI to draft a lesson board: a server job
-//                                               (services/manip-drafts.js), one at a time; -> the job
-//   GET  /api/manipulatives/draft               the host's draft now (running, or ended and not seen yet) and the estimate
-//   POST /api/manipulatives/draft/:id/seen      the host saw how it ended
+//   POST /api/manipulatives/draft               retired (410 moved): drafting a board with AI is in the Oomba chat now
+//                                               (services/companion-tools.js; docs/decisions.md "Manipulatives and Figures
+//                                               AI in the chat (29 Nov)")
+//   GET  /api/manipulatives/draft               an old draft job, readable until it ends (services/manip-drafts.js)
+//   POST /api/manipulatives/draft/:id/seen      the host saw how an old draft ended
 //   Tasks you can practice and assign (services/manip-tasks.js; docs/decisions.md "Manipulatives: tasks you can practice
 //   and assign"):
 //   POST /api/manipulatives/practice/check      solo practice: { task, seed, work, first } checked here, the counts kept
@@ -63,10 +64,11 @@ import * as P from '../services/progress.js';
 import * as L from '../services/lessons.js';
 import * as S from '../services/schools.js';
 import * as HT from '../services/homeroom-tools.js';
-import { teachingTools, planReply } from './figures.js';
+import { teachingTools, toSchoolStep } from './figures.js';
+import { planLink } from '../services/teacher-tools.js';
 
 export const router = Router();
-const STATUS = { notFound: 404, chatBusy: 409, ended: 409, notEnded: 409, aiFailed: 503, tooBig: 413, slow: 429, checkSlow: 429, noAnswers: 404, answered: 409, notYet: 409 };
+const STATUS = { teacherPlan: 403, notFound: 404, chatBusy: 409, ended: 409, notEnded: 409, aiFailed: 503, tooBig: 413, slow: 429, checkSlow: 429, noAnswers: 404, answered: 409, notYet: 409 };
 const fail = (req, res, code) => res.status(STATUS[code] || 400).json({ error: req.t(`manip.errors.${code}`), code });
 const send = (req, res, r) => (r.ok ? res.json(r) : fail(req, res, r.code));
 const body = req => (req.body && typeof req.body === 'object' ? req.body : {});
@@ -74,16 +76,19 @@ const body = req => (req.body && typeof req.body === 'object' ? req.body : {});
 // The gate: anyone else goes on to the next router, and so to the site's 404 (the page's, or the API's JSON one).
 router.use(['/manipulatives', '/api/manipulatives'], (req, res, next) => {
   const role = M.roleOf(req.user);
+  // A teacher account with no school yet: the sign-up's school step (routes/figures.js toSchoolStep), as for Figures.
+  if (!role && M.on() && toSchoolStep(req, res)) return;
   if (!role) return next('router');
   res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' });
-  // School staff without the Teacher plan: the plan page (routes/figures.js planReply), the same as for Figures.
-  if (role === 'plan') return planReply(req, res, 'manip');
   req.manipRole = role;
   next();
 });
 const hostOnly = (req, res, next) => (req.manipRole === 'host' ? next() : fail(req, res, 'notFound'));
 
 const CSS = raw(`<link rel="stylesheet" href="/css/manipulatives.css?v=${VERSION}">`);
+/** A host's boards are also in My library (docs/decisions.md "One My library (29 Nov)"), filtered to boards. A host who
+ *  also has Figures gets the link in the Teaching tools strip (routes/figures.js teachingTools) instead. */
+const libLink = req => (req.manipRole === 'host' ? html`<p class="small mp-mylib"><a href="/build?view=library&amp;type=boards">${req.t('myLibrary.seeAll')}</a></p>` : '');
 router.get('/manipulatives', (req, res) => {
   const t = req.t;
   // Opened inside Homeroom (?in=hr in a frame of this site: a student's tool handout on their desk, a teacher's tool on
@@ -95,7 +100,7 @@ router.get('/manipulatives', (req, res) => {
   const tools = embed ? '' : teachingTools(req, 'manip');
   page(req, res, {
     title: t('manip.title'), active: null, head: tools ? raw(`${CSS}<link rel="stylesheet" href="/css/figures.css?v=${VERSION}">`) : CSS, scripts: ['/js/manip.js'], i18n: ['js.manip-room', 'js.manip-chat', 'js.board-ann', 'js.manip-task-play', 'js.manip-task-list'], bodyClass: embed ? 'manip-page mp-inhr' : 'manip-page', ...(embed ? { bare: true } : {}),
-    body: html`${tools}${jsonData('page-data', { role: req.manipRole, uid: req.user.id, ...(embed ? { embed: 'hr' } : {}) })}
+    body: html`${tools || (embed ? '' : libLink(req))}${jsonData('page-data', { role: req.manipRole, uid: req.user.id, ...(embed ? { embed: 'hr' } : {}), ...(req.manipRole === 'host' && !M.canDraft(req.user) ? { draftPlan: { href: planLink(req.user, M.on()) || '' } } : {}) })}
       <div id="manip" class="manip" data-role="${req.manipRole}"><p class="muted">${t('manip.loading')}</p></div>`,
   });
 });
@@ -107,7 +112,7 @@ router.get('/manipulatives/boards', (req, res, next) => {
   const t = req.t, tools = teachingTools(req, 'manip');
   page(req, res, {
     title: t('manip.boardsTitle'), active: null, head: tools ? raw(`${CSS}<link rel="stylesheet" href="/css/figures.css?v=${VERSION}">`) : CSS, scripts: ['/js/manip.js'], i18n: ['js.manip-room', 'js.manip-chat', 'js.board-ann', 'js.manip-task-play', 'js.manip-task-list'], bodyClass: 'manip-page',
-    body: html`${tools}${jsonData('page-data', { role: req.manipRole, view: 'boards' })}
+    body: html`${tools || libLink(req)}${jsonData('page-data', { role: req.manipRole, view: 'boards' })}
       <div id="manip" class="manip" data-role="${req.manipRole}"><p class="muted">${t('manip.loading')}</p></div>`,
   });
 });
@@ -116,7 +121,7 @@ router.get('/api/manipulatives/state', (req, res) => {
   const u = req.user;
   // ?all=1: every template (the All boards page); the home gets the newest 100 and the count.
   // practice: the person's own counts per task (solo practice); assignTo: the classes a host can assign tasks to
-  if (req.manipRole === 'host') return res.json({ role: 'host', boards: M.listBoards(u, { all: req.query.all === '1' }), templateCount: M.countBoards(u), recent: M.listRecent(u), classes: M.hostClasses(u), sessions: M.hostSessions(u), draft: D.current(u), eta: D.eta(),
+  if (req.manipRole === 'host') return res.json({ role: 'host', boards: M.listBoards(u, { all: req.query.all === '1' }), templateCount: M.countBoards(u), recent: M.listRecent(u), classes: M.hostClasses(u), sessions: M.hostSessions(u),
     practice: MT.progressOf(u), assignTo: MT.assignClasses(u).map(c => ({ id: c.id, name: c.name })) });
   res.json({ role: 'student', sessions: M.studentSessions(u).map(s => ({ id: s.id, tool: s.tool, title: s.title, status: s.status, className: s.class_name, joined: !!s.joined })), practice: MT.progressOf(u) });
 });
@@ -208,13 +213,10 @@ router.post('/api/manipulatives/set/:clid/:sid/live', rateLimit('manip-set-live'
   send(req, res, MT.putLive(req.user, req.params.clid, { state: x.state, space: x.space, i: x.i, box: x.box }));
 });
 
-// ---- the AI lesson drafter
-// A draft runs on the server (services/manip-drafts.js): the answer is the job, and the page asks how it is going.
-router.post('/api/manipulatives/draft', hostOnly, rateLimit('manip-ai', 30, 3600e3), (req, res) => {
-  const { tool, brief, grade, task } = body(req);
-  const r = D.start(req.user, { tool, brief, grade, task });
-  return r.ok ? res.json({ ...r, eta: D.eta() }) : fail(req, res, r.code);
-});
+// ---- the old AI lesson drafter, retired
+// Drafting a board with AI is in the Oomba chat now (services/companion-tools.js): a page still open from before gets a
+// plain answer that says so; a draft that was already running stays readable until it ends (GET below).
+router.post('/api/manipulatives/draft', hostOnly, (req, res) => res.status(410).json({ error: req.t('manip.errors.moved'), code: 'moved' }));
 router.get('/api/manipulatives/draft', hostOnly, (req, res) => res.json({ ok: true, job: D.current(req.user), eta: D.eta() }));
 router.post('/api/manipulatives/draft/:id/seen', hostOnly, (req, res) => send(req, res, D.seen(req.user, req.params.id)));
 

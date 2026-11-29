@@ -167,7 +167,11 @@ export function classGrid(c, { unit = '', band = '' } = {}) {
     return { id: p.id, name: nameOf(p), user: p, cells: Object.fromEntries(ids.map(id => [id, cellOf(p, id, mastered, passed)])) };
   });
   const counts = Object.fromEntries(ids.map(id => [id, { mastered: students.filter(s => s.cells[id].state === 'mastered').length, started: students.filter(s => s.cells[id].state === 'started').length }]));
-  return { units, bands, students, counts, filters: { unit: fu, band: fb }, all: all.map(p => ({ id: p.id, band: p.band, title: p.title })), assignments: list.length };
+  // what was given, by kind (a topic is a topic, never "1 unit"): distinct units, topics and proofread rooms
+  const given = { unit: new Set(), topic: new Set(), room: new Set() };
+  for (const a of list) given[a.snap.what].add(a.snap.what === 'unit' ? `${a.snap.band}/${a.snap.unit}` : a.snap.topic);
+  return { units, bands, students, counts, filters: { unit: fu, band: fb }, all: all.map(p => ({ id: p.id, band: p.band, title: p.title })), assignments: list.length,
+    given: { units: given.unit.size, topics: given.topic.size, rooms: given.room.size } };
 }
 /** The last time this student did anything on these topics (a quiz answer, a room, a mastery), or null. */
 function lastActive(user, ids) {

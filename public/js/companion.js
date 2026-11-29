@@ -29,6 +29,7 @@ import * as BUS from '/js/oomba-bus.js';
 import { greeting } from '/js/companion-greet.js';
 import { formatText, copyText } from '/js/oomba-text.js';
 import * as CBD from '/js/companion-build.js';
+import * as CTD from '/js/companion-tools.js';
 
 const raw = document.body.dataset.oc;
 const PAGE = raw ? (() => { try { return JSON.parse(raw); } catch { return null; } })() : null;
@@ -127,6 +128,7 @@ function start() {
   });
   ref.chat = chat;
   CBD.setChat(chat);   // the Builder in the chat (public/js/companion-build.js)
+  CTD.setChat(chat);   // boards, worksheets and tests made in the chat (public/js/companion-tools.js)
   BUS.setChat(chat);
   // The header: "Sees: <the page>", and a page's own title (Studio: "Oomba · <game title>").
   const titleEl = document.getElementById('oc-title'), titleAs = titleEl ? titleEl.textContent : '';
@@ -416,6 +418,7 @@ function start() {
     if (n.made) parts.push(madeHtml(n.made, x.change && x.change.kind === 'made' && x.change.undone));
     if (n.jobs && n.jobs.length) parts.push(jobsHtml(x, n.jobs));
     if (n.build) parts.push(CBD.cardHtml(x, n.build));
+    if (n.make) parts.push(CTD.cardHtml(x, n.make));
     if (n.pick) parts.push(pickHtml(x, n.pick));
     if (n.ask) parts.push(askHtml(x, n.ask));
     if (n.classNew) parts.push(classHtml(x, n.classNew));
@@ -468,6 +471,7 @@ function start() {
   function jobsHtml(x, list) {
     return `<div class="oc-jobs">${list.map(j => {
       if (j.kind === 'game') return CBD.jobHtml(x, j);
+      if (CTD.isKind(j.kind)) return CTD.jobHtml(x, j);
       if (j.state === 'done' && j.made) return madeHtml(j.made);
       const ico = { board: '🧮', sheet: '📐', lesson: '📝' }[j.kind] || '✨';
       const head = `<h4>${ic(ico, 18)} <span dir="auto">${esc(j.title || L(`job.kind.${j.kind}`))}</span></h4>`;
@@ -531,7 +535,7 @@ function start() {
   // accounts, deletes, students' screens or posts outside the site, and Do it / Not now. Add students has a box for the
   // names (sent with the tap only, never to Oomba's AI); a join request a box for the name on the class list.
   // An action's icon (add one here with a new action; ✨ otherwise).
-  const ACT_ICON = { addStudents: '🧒', changeDue: '📅', unassign: '➖', renameClass: '✏️', newJoinCode: '🔑', archiveClass: '🗄️', restoreClass: '♻️', resetPassword: '🔒', removeStudent: '🚪', moveStudent: '🔀', addCoTeacher: '🧑‍🏫', approveJoin: '✅', declineJoin: '🚫', takeAttendance: '📋', setSupport: '🤝', makeGroups: '👥', handOut: '📤', takeBack: '↩️', needsSeen: '👀', needsSnooze: '⏰', startClass: '▶️', endClass: '⏹️', parentsView: '🏠', hostLive: '📡', endLive: '🏁', startTimer: '⏳', pauseTimer: '✋', resetTimer: '🔄', eyesUp: '👀', quickCheck: '👍', endCheck: '✅', pickName: '🙋', pushToScreens: '📤', endPush: '📥', assignLesson: '📚', assignWorksheet: '📐', assignBoard: '🧮', createUnit: '🗂️', renameUnit: '✏️', reorderAssignment: '⬆️', postToClassroom: '📤', renameWorksheet: '✏️', deleteWorksheet: '🗑️', renameBoard: '✏️', duplicateBoard: '📋', deleteBoard: '🗑️', duplicateLesson: '📋', deleteLesson: '🗑️' };
+  const ACT_ICON = { addStudents: '🧒', changeDue: '📅', unassign: '➖', renameClass: '✏️', newJoinCode: '🔑', archiveClass: '🗄️', restoreClass: '♻️', resetPassword: '🔒', removeStudent: '🚪', moveStudent: '🔀', addCoTeacher: '🧑‍🏫', approveJoin: '✅', declineJoin: '🚫', takeAttendance: '📋', setSupport: '🤝', makeGroups: '👥', handOut: '📤', takeBack: '↩️', needsSeen: '👀', needsSnooze: '⏰', startClass: '▶️', endClass: '⏹️', parentsView: '🏠', hostLive: '📡', endLive: '🏁', startTimer: '⏳', pauseTimer: '✋', resetTimer: '🔄', eyesUp: '👀', quickCheck: '👍', endCheck: '✅', pickName: '🙋', pushToScreens: '📤', endPush: '📥', assignLesson: '📚', assignWorksheet: '📐', assignBoard: '🧮', createUnit: '🗂️', renameUnit: '✏️', reorderAssignment: '⬆️', postToClassroom: '📤', renameWorksheet: '✏️', deleteWorksheet: '🗑️', renameBoard: '✏️', duplicateBoard: '📋', deleteBoard: '🗑️', duplicateLesson: '📋', deleteLesson: '🗑️', editActivity: '✏️', editLessonPlan: '📝' };
   function actionHtml(x, p) {
     if (!p) return '';
     if (p.state !== 'open') {
@@ -684,6 +688,7 @@ function start() {
   });
   async function onAct(act, turn, btn) {
     if (/^build[A-Z]/.test(act)) return CBD.onAct(act, turn, btn);
+    if (/^mk[A-Z]/.test(act)) return CTD.onAct(act, turn, btn);
     if (!turn) return null;
     if (act === 'askOther') { const box = $('oc-in'); box.focus(); return null; }
     if (act === 'bookOther') {

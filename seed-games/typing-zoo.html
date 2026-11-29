@@ -192,6 +192,7 @@ const CONFIG = {
   linesPerLesson: 3,      // drills in one lesson
   lineLength: 34,         // characters a drill line aims for
   crackTaps: 4,           // presses to hatch the egg
+  eggsKept: 20,           // eggs earned and not cracked yet that wait in the save for next time
   starsAt: [95, 85],      // accuracy for 3 and 2 stars
 };
 const SAVE_KEY = 'typing-pets-v1';
@@ -473,7 +474,7 @@ function useLayout(id) { if (!KB || KB.id !== id) { KB = buildKB(id); layLessons
 const petName = p => { const i = PETS.indexOf(p), names = PET_NAMES[lang] || PET_NAMES.en; return (names && names[i]) || p[2]; };
 
 // ---------------------------------------------------------------- the save
-function blankSave() { return { v: 1, done: {}, pets: {}, keys: {}, tests: {}, practice: { n: 0, t: 0 }, custom: {}, days: {}, secs: 0, last: 0, pack: '', out: '', walkOff: 0 }; }
+function blankSave() { return { v: 1, done: {}, pets: {}, keys: {}, tests: {}, practice: { n: 0, t: 0 }, custom: {}, days: {}, secs: 0, last: 0, pack: '', out: '', walkOff: 0, eggs: [] }; }
 function loadSave() {
   let s = null;
   try { s = BRBx && BRBx.storage ? BRBx.storage.get(SAVE_KEY) : JSON.parse(localStorage.getItem(SAVE_KEY) || 'null'); } catch (e) { s = null; }
@@ -490,6 +491,8 @@ function loadSave() {
   b.secs = +s.secs || 0; b.last = +s.last || 0; b.pack = PACKS[s.pack] ? s.pack : '';
   // The walking pet (added later; an older save has neither): the pet picked to walk, and the setting that hides it.
   b.out = typeof s.out === 'string' && PETS.some(p => p[0] === s.out) ? s.out : ''; b.walkOff = s.walkOff ? 1 : 0;
+  // Eggs earned and not cracked yet (added in audit 7; an older save has none): the stars of each, kept until hatched.
+  b.eggs = Array.isArray(s.eggs) ? s.eggs.filter(x => x === 1 || x === 2 || x === 3).slice(-CONFIG.eggsKept) : [];
   return b;
 }
 let save = loadSave();
@@ -644,6 +647,7 @@ const unlocked = i => i === 0 || meetsRule(save.done[LESSONS[i - 1].id]) || !!sa
 
 function showMap() {
   cur = null; stopKeys(); useLayout(PK.layout);
+  if (save.eggs.length) return showEgg();   // an egg earned and not cracked yet comes first
   if (locked && isSetCode(P.chapter)) return customL ? showIntro(customL) : showMissing();
   if (locked) return showIntro(lessonById(P.chapter) || trickyLesson() || LESSONS[0]);
   if (customL && !shownCustom) { shownCustom = true; return showIntro(customL); }   // a link to a teacher's lesson
@@ -679,6 +683,17 @@ function showMap() {
   drawTop();
 }
 
+/** An egg kept from an earlier lesson (left or reloaded before it was cracked): crack it now, as after the lesson. */
+function showEgg() {
+  const stars = save.eggs[save.eggs.length - 1];
+  screen.innerHTML = `<div class="card center"><div class="eggbox">
+      <p><b>${esc(stars === 3 ? t('goldEgg') + ' ' : '')}${esc(t('eggReady'))}</b></p>
+      <button type="button" class="egg${stars === 3 ? ' gold' : ''}" id="egg" aria-label="${esc(t('eggReady'))}"><span class="spots"></span><svg viewBox="0 0 150 190" id="cracks" aria-hidden="true"></svg></button>
+    </div></div>`;
+  egg = { taps: 0, stars };
+  drawTop(); $('egg').focus();
+  listen(e => { if (e.key.length === 1 || e.key === 'Enter') { e.preventDefault(); crack(); } });
+}
 let shownCustom = false;
 function showMissing() {
   stopKeys(); cur = null;
@@ -695,7 +710,7 @@ function ownCard() {
     if (BRBx.canListSets) setTimeout(loadOwn, 0);
   }
   if (BRBx && BRBx.findQuestionSet && BRBx.canFindSet !== false && !(BRBx.canMake)) {
-    h += `<div class="card own"><h3>🔑 ${esc(t('codeH'))}</h3><form class="codebox" id="codeForm"><input id="codeIn" autocomplete="off" maxlength="14" placeholder="${esc(t('codePh'))}" aria-label="${esc(t('codePh'))}"><button type="submit" class="btn">${esc(t('openBtn'))}</button></form><p class="err" id="codeErr" aria-live="polite"></p></div>`;
+    h += `<div class="card own"><h3>🔑 ${esc(t('codeH'))}</h3><div class="codebox" id="codeForm"><input id="codeIn" autocomplete="off" maxlength="14" placeholder="${esc(t('codePh'))}" aria-label="${esc(t('codePh'))}"><button type="button" class="btn" id="codeGo">${esc(t('openBtn'))}</button></div><p class="err" id="codeErr" aria-live="polite"></p></div>`;
   }
   return h;
 }
@@ -722,7 +737,7 @@ function showWriter(id) {
   const old = id ? ownSets.find(x => x.id === id) : null, it = old ? old.items[0] : { t: '', x: '', k: 'lesson', n: 1, l: PK.layout };
   const layouts = [...new Set(Object.values(PACKS).map(x => x.layout))];
   screen.innerHTML = `<div class="card editor"><div class="lesson-h"><h2>✏️ ${esc(t(old ? 'editH' : 'writeH'))}</h2><button type="button" class="pill" data-go="map">${BACK} ${esc(t('map'))}</button></div>
-    <form id="writer" novalidate>
+    <div id="writer">
       <label for="wName">${esc(t('nameL'))}</label><input type="text" id="wName" maxlength="60" value="${esc(it.t || '')}">
       <label for="wText">${esc(t('textL'))}</label><textarea id="wText" maxlength="1600" spellcheck="true">${esc(it.x || '')}</textarea>
       <p class="muted small" style="margin:4px 0 0">${esc(t('textHint'))}</p>
@@ -730,14 +745,18 @@ function showWriter(id) {
         <div><label for="wKind">${esc(t('kindL'))}</label><select id="wKind"><option value="lesson"${it.k !== 'test' ? ' selected' : ''}>${esc(t('kindLesson'))}</option><option value="test"${it.k === 'test' ? ' selected' : ''}>${esc(t('kindTest'))}</option></select></div>
         <div id="wMinsBox"${it.k === 'test' ? '' : ' class="hidden"'}><label for="wMins">${esc(t('minsL'))}</label><select id="wMins">${[1, 2, 3, 5].map(m => `<option value="${m}"${(it.n || 1) === m ? ' selected' : ''}>${m}</option>`).join('')}</select></div></div>
       <p class="err" id="wErr" aria-live="polite"></p>
-      <div class="actions" style="justify-content:flex-start"><button type="submit" class="btn" id="wSave">${esc(t('saveBtn'))}</button><button type="button" class="btn ghost" data-go="map">${esc(t('cancel'))}</button></div>
-    </form><div id="wDone"></div></div>`;
+      <div class="actions" style="justify-content:flex-start"><button type="button" class="btn" id="wSave">${esc(t('saveBtn'))}</button><button type="button" class="btn ghost" data-go="map">${esc(t('cancel'))}</button></div>
+    </div><div id="wDone"></div></div>`;
   $('wKind').addEventListener('change', () => $('wMinsBox').classList.toggle('hidden', $('wKind').value !== 'test'));
   const check = () => { const bad = untypable(plainText($('wText').value), $('wLay').value).join(' '); $('wErr').textContent = bad ? t('badChars', { chars: bad }) : ''; };
   $('wText').addEventListener('input', check); $('wLay').addEventListener('change', check);
   $('wText').dir = 'auto';
-  $('writer').addEventListener('submit', e => {
-    e.preventDefault();
+  // No <form> here: the game frame is sandboxed without allow-forms, so the browser blocks a submit before any submit
+  // event runs (Save did nothing, audit 7). Save is a plain button; Enter in the name box saves too.
+  $('wName').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); saveLesson(); } });
+  $('wSave').addEventListener('click', saveLesson);
+  function saveLesson() {
+    if ($('wSave').disabled) return;
     const x = plainText($('wText').value).replace(/[ \t]+/g, ' ').trim();
     const bad = untypable(x, $('wLay').value).join(' ');
     if (bad) { $('wErr').textContent = t('badChars', { chars: bad }); return; }
@@ -760,7 +779,7 @@ function showWriter(id) {
           ${BRBx.canAssign ? `<button type="button" class="btn ghost" data-own="assign" data-id="${esc(r.id)}">📌 ${esc(t('assignBtn'))}</button>` : ''}
           ${link && BRBx.copy ? `<button type="button" class="btn ghost" data-own="copy" data-link="${esc(link)}">🔗 ${esc(t('copyBtn'))}</button>` : ''}</div></div>`;
     });
-  });
+  }
   drawTop();
 }
 function showIntro(L) {
@@ -935,6 +954,8 @@ function lessonDone() {
   for (const k of Object.keys(save.days).sort().slice(0, -14)) delete save.days[k];
   store();
   const passed = !PASS || ((PASS.acc === null || acc >= PASS.acc) && (PASS.wpm === null || wpm >= PASS.wpm));
+  // The egg is saved the moment it's earned: leave or reload before cracking it and it waits on the next screen.
+  if (passed) { save.eggs = save.eggs.concat([stars]).slice(-CONFIG.eggsKept); store(); }
   // For a class lesson step: the speed as the score, with accuracy and stars beside it (the teacher's gradebook).
   try {
     // Every finished run is reported. With a pass mark the server marks the step done only for a run that reaches it
@@ -977,6 +998,7 @@ function crack() {
 function hatch() {
   egg.done = true; stopKeys();
   const shiny = egg.stars === 3;
+  const at = save.eggs.lastIndexOf(egg.stars); if (at >= 0) save.eggs.splice(at, 1);   // this egg no longer waits
   const free = PETS.filter(p => !save.pets[p[0]]);
   let pet, msg;
   if (free.length) { pet = pick(free); save.pets[pet[0]] = { s: shiny ? 1 : 0, n: 1, t: Date.now() }; msg = t(shiny ? 'shinyPet' : 'hatched', { pet: petName(pet) }); }
@@ -990,13 +1012,16 @@ function hatch() {
   store();
   try { if (BRBx && BRBx.fx) BRBx.fx.confetti(); } catch (e) { /* reduced motion */ }
   sfx('powerup');
-  const L = cur.L, nextL = cur.i >= 0 && meetsRule(save.done[L.id]) ? LESSONS[cur.i + 1] : null;
-  const ruleNote = !locked && cur.i >= 0 && RULES && LESSONS[cur.i + 1] && !meetsRule(save.done[L.id]);
+  const L = cur && cur.L, nextL = L && cur.i >= 0 && meetsRule(save.done[L.id]) ? LESSONS[cur.i + 1] : null;
+  const ruleNote = L && !locked && cur.i >= 0 && RULES && LESSONS[cur.i + 1] && !meetsRule(save.done[L.id]);
   $('egg').parentElement.innerHTML = `<div class="pet pet-svg">${PetArt.html(pet[0], { shiny, anim: true })}</div><p style="font-size:1.3rem"><b>${esc(msg)}</b></p>${ruleNote ? `<p class="note passnote"><b>${esc(t('ruleNot', { what: ruleText() }))}</b></p>` : ''}`;
   say(msg + ' ' + pick([t('praise1'), t('praise2'), t('praise3')]));
   const acts = document.createElement('div');
   acts.className = 'actions';
-  acts.innerHTML = `${!locked && nextL ? `<button type="button" class="btn" data-lesson="${nextL.id}">${esc(t('next'))} ${FWD}</button>` : ''}
+  // An egg kept from an earlier lesson (no lesson on screen): carry on to the next waiting egg, the lessons or the lesson.
+  acts.innerHTML = !L ? `<button type="button" class="btn" data-go="map">${esc(t(locked ? 'startBtn' : 'map'))} ${FWD}</button>
+    <button type="button" class="btn ghost" data-go="pets">🐾 ${esc(t('petsH'))}</button>`
+    : `${!locked && nextL ? `<button type="button" class="btn" data-lesson="${nextL.id}">${esc(t('next'))} ${FWD}</button>` : ''}
     <button type="button" class="btn ghost" data-lesson="${L.id}">${esc(t('again'))}</button>
     ${locked ? '' : `<button type="button" class="btn ghost" data-go="map">${esc(t('map'))}</button>`}
     <button type="button" class="btn ghost" data-go="pets">🐾 ${esc(t('petsH'))}</button>`;
@@ -1148,9 +1173,10 @@ document.addEventListener('change', e => {
   if (!e.target || e.target.id !== 'packSel') return;
   save.pack = e.target.value; store(); usePack(save.pack); showMap();
 });
-document.addEventListener('submit', e => {
-  if (!e.target || e.target.id !== 'codeForm') return;
-  e.preventDefault();
+// A class code: the Open button or Enter (no <form>: the sandboxed frame blocks a form's submit, see showWriter).
+document.addEventListener('keydown', e => { if (e.target && e.target.id === 'codeIn' && e.key === 'Enter' && !e.isComposing) { e.preventDefault(); openCode(); } });
+document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#codeGo')) openCode(); });
+function openCode() {
   const code = $('codeIn').value.trim(); if (!code) return;
   const p = BRBx.findQuestionSet(code); if (!p) return;
   p.then(r => {
@@ -1158,7 +1184,7 @@ document.addEventListener('submit', e => {
     if (!L) { $('codeErr').textContent = t('codeBad'); return; }
     customL = L; showIntro(L);
   });
-});
+}
 
 // For cover pictures and tests (scripts/covers/typing-zoo.recipe.js).
 window.__brbTest = {

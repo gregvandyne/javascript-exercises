@@ -61,6 +61,7 @@ import { stepGameCodes, stepGameCover, lessonGrade } from '../standards/official
 import { codeChips, fwName } from '../views/standards.js';
 import { CCSS_IDS } from '../standards/frameworks.js';
 import { gcAssignField, gcAfterAssign } from './gclassroom.js';
+import { hasLibrary } from '../services/my-library.js';
 
 export const router = Router();
 const CSS = raw(`<link rel="stylesheet" href="/css/community.css?v=${VERSION}"><link rel="stylesheet" href="/css/schools.css?v=${VERSION}"><link rel="stylesheet" href="/css/standards.css?v=${VERSION}">`);
@@ -165,7 +166,9 @@ function draftCheck(t, chk) {
   if (games) lines.push(t('lessons.ai.check.games', { count: games }));
   return lines.length ? html`<div class="notice warn" role="note" id="lesson-ai-check"><p><b>${t('lessons.ai.check.title')}</b></p><ul>${lines.map(l => html`<li>${l}</li>`)}</ul></div>` : '';
 }
-router.get('/teach/lessons', requireUser, (req, res) => res.redirect(302, '/build'));
+// The lesson plan library is My library's Lesson plans (docs/decisions.md "One My library (29 Nov)"): its old address, and
+// the lesson editor's way back, open it there.
+router.get('/teach/lessons', requireUser, (req, res) => res.redirect(302, hasLibrary(req.user) ? '/build?view=library&type=plans' : '/build'));
 
 // ---- library APIs
 /** ?class=<id> for the new lesson's editor, when it was started from that class (the class is preselected in Assign). */

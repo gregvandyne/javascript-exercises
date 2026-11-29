@@ -134,7 +134,7 @@ test('pages: Build shows folders, a folder in its sidebar, Save to folder, the c
   assert.match(klass.text, new RegExp(`href="/build/new\\?for=class&amp;class=${cls.id}"`), 'Build opens the Builder for this class (#431)'); assert.match(klass.text, /Build new lesson/, "a teacher sees lesson (Teachers say lessons, #621)"); assert.match(klass.text, /New folder/); assert.match(klass.text, /Find Oomba lessons/);
   assert.doesNotMatch(klass.text, /Ready-made courses/); assert.match(klass.text, new RegExp(`href="/class/${cls.id}\\?folder=${f.id}"`), 'the teacher\'s folders, in the class page\'s sidebar');
   assert.match(klass.text, /Fraction Fun/);
-  const lib = await as(ana)('/teach/lessons?school=x'); assert.equal(lib.status, 302); assert.equal(lib.location, '/build');
+  const lib = await as(ana)('/teach/lessons?school=x'); assert.equal(lib.status, 302); assert.equal(lib.location, '/build?view=library&type=plans');
   const assign = await as(ana)(`/teach/assign?id=${draft.id}&class=${cls.id}`);
   assert.match(assign.text, /It isn&#39;t shared with a class yet\. Assign shares it only with the class you pick/, 'a draft is shared with the class on Assign (#718)');
   const moon = made(boss, { title: 'Moon Maze' });

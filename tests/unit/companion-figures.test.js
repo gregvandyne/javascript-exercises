@@ -267,8 +267,12 @@ test('who: students, guests, teachers without the plan and other teachers get no
     try {
       const oak = S.createSchool(boss, { name: `CoFig Free Oak ${n}` }).school;
       const free = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Fran Free', role: 'teacher' }).user.id);
+      // Figures is free for every teacher (29 Nov), but Oomba's chat is the Teacher plan's: "Describe what you need"
+      // (the chat's first turn) is still refused, and the AI is not called.
+      assert.equal((await as(free)('/figures')).status, 200);
       const r = await as(free)('/api/figures/start', { body: { text: 'Area please' } });
-      assert.equal(r.status, 403); assert.equal(r.json.code, 'teacherPlan');
+      assert.equal(r.status, 404); assert.equal(r.json.code, 'notFound');
+      assert.equal(calls.length, 0);
       assert.equal((await as(free)('/api/companion/chat', { body: { text: 'Make it easier', page: page(id) } })).status, 404);
     } finally { TOOLS.plansOn(false); }
     // Another teacher (with Oomba) naming this worksheet: the page is dropped, so nothing on it can change.
@@ -292,7 +296,7 @@ test('one live turn per teacher: while one answer runs, another message waits; t
     assert.equal(busy.status, 409); assert.equal(busy.json.code, 'chatBusy');
     const sheets = F.listWorksheets(boss).length;
     const st = await as(boss)('/api/figures/start', { body: { text: 'Angles in triangles' } });
-    assert.equal(st.status, 409); assert.equal(st.json.code, 'otherBusy');
+    assert.equal(st.status, 409); assert.equal(st.json.code, 'chatBusy');
     assert.equal(F.listWorksheets(boss).length, sheets, 'no worksheet was made');
     const { boss: b2 } = world();
     assert.equal((await say(b2, F.createWorksheet(b2, {}).id, { text: 'Area of rectangles' })).status, 200, 'another teacher is not held up');
@@ -381,37 +385,35 @@ test('a restart: a recent turn runs again once at boot (the worksheet changed on
   } finally { await reset(boss); }
 });
 
-test('the menu: "Describe what you need" makes a worksheet or test with the companion running on it; "finished while you were away"', async () => {
+test('the menu: "Describe what you need" puts the request in the chat with its card (nothing made yet); "finished while you were away"', async () => {
   const { boss } = world();
   const calls = standIn(firstDraft);
   try {
+    // The words go to the Oomba chat (services/companion-tools.js startFromPage): the card asks only what is missing, and
+    // nothing is made until Make it there (docs/decisions.md "Manipulatives and Figures AI in the chat (29 Nov)").
+    const sheets = F.listWorksheets(boss).length;
     const r = await as(boss)('/api/figures/start', { body: { text: 'Area and perimeter of rectangles, 8 questions', purpose: 'worksheet', grade: '4' } });
-    assert.equal(r.status, 200); assert.match(r.json.redirect, new RegExp(`/figures/worksheets/${r.json.id}$`));
-    assert.equal(F.ownWorksheet(boss, r.json.id).grade, '4');
+    assert.equal(r.status, 200, r.text);
+    const card = r.json.chat.turns.at(-1).note.make;
+    assert.equal(card.kind, 'sheet'); assert.equal(card.pick.purpose, 'worksheet'); assert.equal(card.pick.grade, '4'); assert.equal(card.pick.count, 8);
+    assert.deepEqual(card.asked, ['units'], 'a measuring topic: only the units are asked');
+    assert.equal(r.json.chat.turns.at(-2).text, 'Area and perimeter of rectangles, 8 questions', 'the teacher\'s words in the chat');
+    assert.equal(F.listWorksheets(boss).length, sheets, 'nothing made'); assert.equal(calls.length, 0, 'no AI call');
+    const t = await as(boss)('/api/figures/start', { body: { text: 'Forces on ramps', purpose: 'test' } });
+    assert.equal(t.json.chat.turns.at(-1).note.make.pick.purpose, 'test');
+    // Words that fail make nothing.
+    const bad = await as(boss)('/api/figures/start', { body: { text: 'shit' } });
+    assert.equal(bad.status, 400); assert.equal(bad.json.code, 'words');
+    // "Finished while you were away": an answer on a worksheet's page that ended while the teacher was elsewhere.
+    const id = F.createWorksheet(boss, { grade: '4' }).id;
+    assert.equal((await say(boss, id, { text: 'Area and perimeter of rectangles, 8 questions' })).status, 200);
     await C.allSettled();
-    assert.equal(F.itemsOf(r.json.id).length, 8);
-    const ready = CO.readySheets(boss);
-    assert.deepEqual(ready.map(x => [x.id, x.title, x.n, x.status]), [[r.json.id, 'Area and perimeter of rectangles', 8, 'done']]);
+    assert.equal(F.itemsOf(id).length, 8);
+    assert.deepEqual(CO.readySheets(boss).map(x => [x.id, x.title, x.n, x.status]), [[id, 'Area and perimeter of rectangles', 8, 'done']]);
     const menu = await fetch(`${base}/figures`, { headers: { cookie: cookieFor(boss.id) } }).then(x => x.text());
     assert.match(menu, /“Area and perimeter of rectangles” is ready\.[\s\S]*Oomba finished it while you were away: 8 questions\./);
-    assert.match(menu, new RegExp(`data-dismiss="${r.json.id}"`));
-    // A peek (the bubble closed) keeps it; opening the chat counts as seen.
-    assert.equal((await as(boss)('/api/companion/chat?peek=1')).json.unseen, 1);
-    assert.equal(CO.readySheets(boss).length, 1);
-    await chatOf(boss);
-    assert.deepEqual(CO.readySheets(boss), [], 'seen');
-    const t = await as(boss)('/api/figures/start', { body: { text: 'Forces on ramps', purpose: 'test' } });
-    assert.equal(F.ownWorksheet(boss, t.json.id).purpose, 'test');
-    await C.allSettled();
-    assert.match(calls.at(-1).system, /printable test/);
-    assert.equal(CO.readySheets(boss).length, 1);
-    assert.equal((await as(boss)(`/api/figures/worksheets/${t.json.id}/ready/dismiss`, { body: {} })).status, 200);
+    assert.equal((await as(boss)(`/api/figures/worksheets/${id}/ready/dismiss`, { body: {} })).status, 200);
     assert.deepEqual(CO.readySheets(boss), []);
-    // Words that fail make nothing; names never go anywhere.
-    const sheets = F.listWorksheets(boss).length;
-    const bad = await as(boss)('/api/figures/start', { body: { text: 'x' } });
-    assert.equal(bad.status, 400); assert.equal(bad.json.code, 'brief');
-    assert.equal(F.listWorksheets(boss).length, sheets);
   } finally { await reset(boss); }
 });
 

@@ -69,7 +69,7 @@ router.get('/library/make', teacher, (req, res) => {
   if (companionFor(u)) {
     if (req.query.new) return res.redirect('/read?make=1');
     const body = html`<div class="sb sb-setup">
-      <div class="pagehead"><div><h1>${ico('📚', { size: 36 })} ${t('storybook.mine')}</h1><p class="muted">${t('storybook.lead')}</p></div>
+      <div class="pagehead"><div><h1>${ico('📚', { size: 36 })} ${t('storybook.mine')}</h1><p class="muted">${t('storybook.lead')}</p>${SB.canShare(u) ? html`<p class="small"><a href="/build?view=library&amp;type=books">${t('myLibrary.seeAll')}</a></p>` : ''}</div>
         <a class="btn btn-primary" href="/library/make?new=1" data-oc-book>${ico('✨', { size: 18 })} ${t('storybook.makeBook')}</a></div>
       <section class="sb-mine sb-mybooks" aria-label="${t('storybook.mine')}">
         ${mine.length ? madeGrid(req, mine) : html`<p class="muted">${t('storybook.mineNone')}</p>`}</section></div>`;
@@ -114,7 +114,7 @@ router.get('/library/make', teacher, (req, res) => {
       <div class="sb-adds">
         <div><button type="button" class="btn btn-sm" id="sb-file-btn">${ico('📎', { size: 18 })} ${t('storybook.context.addFile')}</button>
           <input type="file" id="sb-file" accept="${FILE_ACCEPT}" hidden><p class="small muted">${t('storybook.context.fileHint')}</p><ul class="sb-files" id="sb-files"></ul></div>
-        <div><button type="button" class="btn btn-sm" id="sb-pic-btn">${ico('🖼️', { size: 18 })} ${t('storybook.context.addPic')}</button>
+        <div id="sb-pic-box"><button type="button" class="btn btn-sm" id="sb-pic-btn">${ico('🖼️', { size: 18 })} ${t('storybook.context.addPic')}</button>
           <input type="file" id="sb-pic" accept="image/*" multiple hidden><p class="small muted">${t('storybook.context.picHint')}</p><ul class="sb-pics" id="sb-pics"></ul></div>
       </div>
       <p class="notice sb-privacy">${ico('🔒', { size: 18 })} ${t('storybook.privacy')}</p>
@@ -286,7 +286,7 @@ router.post('/api/library/make/:id/repaint', teacher, rateLimit('storybook-draw'
   res.json({ ok: true, queued: r.queued, more: r.more, draws: Draw.stateOf(req.user, row), toast: req.t(r.more ? 'storybook.books.repaintSome' : 'storybook.books.repainting', { count: r.queued, more: r.more }) });
 });
 router.post('/api/library/make/:id/share', teacher, (req, res) => {
-  const r = SB.setShared(req.user, req.params.id, b(req).classIds);
+  const r = SB.setShared(req.user, req.params.id, b(req).classIds === undefined ? [] : [].concat(b(req).classIds));   // one class from a form comes as a string
   if (!r.ok) return r.code === 'notFound' ? nope(req, res) : err(req, res, 400, r.code);
   res.json({ ok: true, shared: r.classes.map(c => c.id), toast: r.classes.length ? req.t('storybook.shareDone', { count: r.classes.length }) : req.t('storybook.shareNone') });
 });

@@ -61,7 +61,7 @@ export const BOARD_TOOL_LIST = MANIP_TOOLS.map(x => x.slug);
 export const boardCatalog = () => MANIP_TOOLS.filter(x => PRACTICE_TABLE[x.slug]).map(x => `${x.slug} (${x.name}, grades ${x.grades}): ${PRACTICE_TABLE[x.slug]}`).join('\n');
 /** makeBoard's input checked and built (no write). -> { plan, back, dropped } | { error, help? } */
 export function boardPlan(u, i) {
-  if (!M.canHost(u)) return { error: 'This account cannot make Manipulatives boards (they come with the Teacher plan). Nothing was made.' };
+  if (!M.canHost(u)) return { error: 'This account cannot make Manipulatives boards. Nothing was made.' };
   const tl = toolOf(String(i.tool || ''));
   if (!tl) return { error: `Unknown tool. Tools: ${BOARD_TOOL_LIST.join(', ')}. Nothing was made.` };
   const help = { item: PRACTICE_TABLE[tl.slug] || '', settings: PRACTICE_HELP[tl.slug] || '' };
