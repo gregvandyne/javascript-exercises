@@ -17943,6 +17943,66 @@ Found and left alone, on purpose:
 Tests: tests/unit/i18n-cache.test.js, tests/unit/hot-indexes.test.js, tests/unit/textfilter-index.test.js; the
 existing scanner, safety, i18n, seo, teach-loop, friends, studio, live, family and social tests.
 
+## Testers can open the Hub without a plan (29 Nov)
+
+The owner's choice, so the Hub can be audited on staging, which has no billing (no teacher there has a Teacher plan).
+`services/homeroom.js canUse`: school staff on the tester list (`MANIPULATIVES_USERS`, the same list that already gives
+testers the Oomba chat) need no Teacher plan. Everything else stays: HOMEROOM on, the Homeroom list (`HOMEROOM_USERS`),
+school staff only, never a student, and `canUseClass` still needs the class's own teacher. Ordinary teachers are not
+affected anywhere; on production the tester list is the admin and the smoke teacher. Covered in
+`tests/unit/homeroom.test.js`.
+
+## Audit 7 fixes (29 Nov)
+
+Audit 7 ran on staging at 37c962fc (29 Nov, 11:35 to 12:46 UTC, headless Chromium at 1280x800 and 390x844). Each item
+was reproduced on main first (its new test fails there), then fixed at the cause. Time Master's items are another
+change. Seed games are edited in place, as before (the seed imports a changed file as the game's new version); no kit
+version or vendored data folder changed.
+
+- **No `<form>` inside a sandboxed game (TZ-2).** The game frame's sandbox has no `allow-forms` (frame.js `SANDBOX`, and
+  `form-action 'none'` in its CSP), so Chromium blocks a form's submission before any submit event runs: a submit
+  button does nothing and no request goes out. Typing Zoo's "Write a lesson" Save and its class code box were forms;
+  so were My worksheets' Rename in Arithmetic Lab and Algebra Builder (their tests ran the built page with BRB stubbed,
+  outside the frame, so they never saw it). All four are plain buttons now, with Enter handled in the box. The rule
+  stays: no form in a game, and the sandbox is not loosened. `sandbox-forms-browser.test.js` fails any seed game (or
+  Svelte game source) with a `<form>`. AI-made Builder games can still write one; telling the Builder is a separate
+  change.
+- **Typing Zoo keeps an earned egg (TZ-1).** The egg is saved (`save.eggs`, the stars of each, at most 20) the moment
+  the lesson ends; one not cracked (left or reloaded) is the first screen next time and hatches as before. The teacher's
+  summary (services/typing.js) does not read it.
+- **Grammar Lab counts real misses (GL-1).** `added` (total - base) also counted the question a level takes to end on
+  two right in a row, so one miss on a level's last question read "plus 2 for misses". `summary()` now gives `misses`
+  (questions missed) and `extra` (the rest); the counter shows misses, the mastery screen "plus 1 for a miss and 1 to
+  end a level on two right in a row" (`doneAddedRow`), so the sum adds up. `added` stays for the bar.
+- **Look back says "after a hint" only when the hint was opened (GL-2).** The page sends `hinted` with a try once the
+  hint was opened for that question; the missed question's history keeps `hint`, and look back says "Fixed after a
+  hint" only then, else "Fixed on another try" (`grammarLab.review.fixedRetry`). Runs before this have no `hint`, so
+  they read "Fixed on another try".
+- **The end of a live game is not a wrong answer (LIVE-1).** At the end the server sends each player their own result
+  as a `you` message with no question and no `ok` (classlive-sessions.js endSession). Brain Board and Quest Race took it
+  as one more answer: the hidden live text said "Not this time! Answer: 11" under "You got 1 of 1 right!". Both ignore
+  it now (as Question Battle and Atlas Quest Live did), and Brain Board's live text reads the end card. The kit pack is
+  unchanged.
+- **"No pictures" books (SB-1, SB-2).** The setup page hides Add pictures while "No pictures" is picked (pictures added
+  before are kept for switching back, never sent) and Check says "No pictures" (the chip's own words in each language).
+  The server takes no pictures for such a setup. The writer of a "No pictures" book was still given the art packs (each
+  cast member's "art", "an animal character the closest animal id"), which is how a book with no pictures got "the
+  ducks are shown as Goldfish since there is no duck art": its prompt now says `PICTURES: none`, the cast is names only,
+  a change sends the book without pictures or art, the kept book has none, and a reply sentence about art is left out
+  (`picFree`, a backstop). A book drawn from the art packs asks the writer to say a stand-in plainly ("There's no duck
+  picture yet, so I used a goldfish"); painted books still never mention the kit (`kitFree`).
+- **The strategy page tells of Sudoku (LP-1).** Intro, In the classroom, At home, a fifth question (also in the FAQPage
+  data), the description and the card line, in all 12 languages, as the game is (a 4×4 with a picture mode, 6×6, the
+  classic 9×9, one answer per puzzle, hints and a mistake check). `CONTENT_UPDATED` moved to 2026-11-29.
+- **Progress names what was assigned (PR-1).** The Grammar Lab panel counted the units the work came from, so one topic
+  read "1 unit assigned". `classGrid` gives `given` (distinct units, topics and proofread rooms) and the panel says each
+  that is there: "1 topic assigned", "1 unit assigned · 2 topics assigned · 1 proofread room assigned".
+
+Tests: typing-zoo-audit7-browser.test.js and sandbox-forms-browser.test.js (the real /play pages in the real frame),
+grammar-lab-audit7-browser.test.js, brain-board-end-sr-browser.test.js (a student joins by code on a real live server),
+storybook-no-pictures-browser.test.js, learn-strategy-sudoku.test.js, grammar-lab-progress-given.test.js; the Grammar
+Lab review test now expects the real misses.
+
 ## Chat edits from anywhere (29 Nov)
 
 The owner, on a phone on the Lessons page: "Let's change the smoke test addition game to include 8 questions." Oomba

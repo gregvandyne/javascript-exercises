@@ -6657,6 +6657,7 @@
       "levelLonger": "Este nível teve {n} perguntas em vez de {base}: cada erro soma uma, e um nível termina com duas certas seguidas.",
       "doneElsewhere": "Você já terminou este tema.",
       "doneAdded": "São {base} perguntas, mais {count, plural, one {# por um erro} other {# por erros}}.",
+      "doneAddedRow": "São {base} perguntas, mais {count, plural, one {# por um erro} other {# por erros}} e {extra, plural, one {# para terminar um nível com duas certas seguidas} other {# para terminar níveis com duas certas seguidas}}.",
       "firstTry": "{n} de {total} certas de primeira"
     },
     "homeroom-helpers": {
@@ -8888,12 +8889,12 @@
       },
       "strategy": {
         "name": "Jogos de xadrez e estratégia",
-        "short": "Lições e desafios de xadrez, quatro em linha, quebra-cabeças de blocos",
+        "short": "Lições e desafios de xadrez, quatro em linha, quebra-cabeças de blocos, sudoku",
         "title": "Jogos de xadrez e estratégia grátis para crianças",
-        "description": "Aprenda xadrez com lições curtas e desafios, depois jogue contra um amigo ou um robô. E ainda quatro em linha e blocos que caem, grátis para 5 a 14 anos.",
+        "description": "Aprenda xadrez com lições curtas e desafios, depois jogue contra um amigo ou um robô. E ainda quatro em linha, blocos que caem e sudoku, grátis para 5 a 14 anos.",
         "h1": "Jogos de xadrez e estratégia que desenvolvem o raciocínio",
-        "lead": "Jogos de estratégia pedem para planejar, perceber padrões e pensar no que o outro jogador vai fazer. O Castle Clash ensina xadrez desde o primeiro lance, com aulas, problemas e um robô para enfrentar.",
-        "tips": "Monte um clube de xadrez com as aulas e os problemas do Castle Clash, ou coloque dois alunos para jogar um contra o outro no mesmo aparelho.",
+        "lead": "Jogos de estratégia pedem para planejar, perceber padrões e pensar no que o outro jogador vai fazer. O Castle Clash ensina xadrez desde o primeiro lance, com aulas, problemas e um robô para enfrentar. O sudoku treina a lógica um número de cada vez, de um pequeno 4×4 com figuras até o clássico 9×9.",
+        "tips": "Monte um clube de xadrez com as aulas e os problemas do Castle Clash, ou coloque dois alunos para jogar um contra o outro no mesmo aparelho. Para um aquecimento de lógica tranquilo, dê aos menores um sudoku 4×4 com figuras e aos maiores um nível 6×6 ou 9×9.",
         "faq": {
           "q1": "As crianças conseguem aprender xadrez do zero?",
           "a1": "Sim. O Castle Clash tem uma lição curta para cada peça e 24 desafios de xeque-mate, e depois um robô para jogar em quatro níveis.",
@@ -8902,9 +8903,11 @@
           "q3": "O robô é muito difícil?",
           "a3": "O robô do Castle Clash tem quatro níveis, de um começo tranquilo a um desafio de verdade.",
           "q4": "Posso aprender xadrez junto com meu filho?",
-          "a4": "Pode. As lições do Castle Clash começam pelo movimento de cada peça, então um adulto que nunca jogou também aprende e depois pode jogar contra a criança na mesma tela."
+          "a4": "Pode. As lições do Castle Clash começam pelo movimento de cada peça, então um adulto que nunca jogou também aprende e depois pode jogar contra a criança na mesma tela.",
+          "q5": "Tem sudoku para crianças pequenas?",
+          "a5": "Sim. O sudoku começa com um tabuleiro pequeno de 4×4, com um modo de figuras (uma maçã, uma banana, uvas e uma cenoura no lugar de 1 a 4) para crianças que ainda não leem números, e depois passa para 6×6 e o clássico 9×9. Cada desafio tem exatamente uma resposta, e as dicas e a verificação de erros ajudam quando um aluno trava."
         },
-        "home": "Aprendam xadrez juntos: uma aula do Castle Clash por dia e depois uma partida um contra o outro na mesma tela."
+        "home": "Aprendam xadrez juntos: uma aula do Castle Clash por dia e depois uma partida um contra o outro na mesma tela. Ou resolvam um sudoku lado a lado: os de 4×4 com figuras usam uma maçã, uma banana, uvas e uma cenoura no lugar dos números, então quem ainda não lê números também pode jogar."
       },
       "music": {
         "name": "Jogos de música",
@@ -17262,6 +17265,8 @@
       "colLast": "Última atividade",
       "never": "Ainda sem atividade",
       "unitsGiven": "{count, plural, one {# unidade atribuída} other {# unidades atribuídas}}",
+      "topicsGiven": "{count, plural, one {# tema atribuído} other {# temas atribuídos}}",
+      "roomsGiven": "{count, plural, one {# sala de revisão atribuída} other {# salas de revisão atribuídas}}",
       "progressLink": "Ver o progresso no Grammar Lab"
     },
     "title": "Grammar Lab",
@@ -17363,6 +17368,7 @@
       "heading": "Reveja suas perguntas",
       "firstTry": "Certo de primeira",
       "fixed": "Corrigida depois de uma dica",
+      "fixedRetry": "Corrigida em outra tentativa",
       "none": "Domine este tema para rever as perguntas."
     },
     "roles": {

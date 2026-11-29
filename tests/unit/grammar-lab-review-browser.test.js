@@ -178,7 +178,9 @@ test('the intro, single pick, a phrase\'s toggle, picks cleared after a miss, "T
     await page.waitForSelector('#gl-done:not([hidden])', { timeout: 8000 });
     const sm = GL.summaryOf(GL.currentRun(kid, T));
     assert.equal(await page.textContent('#gl-done-acc'), `${sm.firstTry} of ${sm.answered} right on the first try`);
-    assert.match(await page.textContent('#gl-done-n'), new RegExp(`^You answered ${sm.counter} questions\\. That is 12 questions, plus ${sm.added} for (a miss|misses)\\.$`));
+    // (audit 7: the real misses, and apart from them the questions that let a level end on two right in a row)
+    const row = sm.extra ? ` and ${sm.extra} to end ${sm.extra === 1 ? 'a level' : 'levels'} on two right in a row` : '';
+    assert.match(await page.textContent('#gl-done-n'), new RegExp(`^You answered ${sm.counter} questions\\. That is 12 questions, plus ${sm.misses} for (a miss|misses)${row}\\.$`));
     assert.equal(await page.textContent('#gl-done-also'), 'Also counts in: Kinds of Words');
     await page.waitForTimeout(2600);
     await shot(page, '07-mastery-first-try', dark);

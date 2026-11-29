@@ -114,7 +114,7 @@ router.get('/library/make', teacher, (req, res) => {
       <div class="sb-adds">
         <div><button type="button" class="btn btn-sm" id="sb-file-btn">${ico('📎', { size: 18 })} ${t('storybook.context.addFile')}</button>
           <input type="file" id="sb-file" accept="${FILE_ACCEPT}" hidden><p class="small muted">${t('storybook.context.fileHint')}</p><ul class="sb-files" id="sb-files"></ul></div>
-        <div><button type="button" class="btn btn-sm" id="sb-pic-btn">${ico('🖼️', { size: 18 })} ${t('storybook.context.addPic')}</button>
+        <div id="sb-pic-box"><button type="button" class="btn btn-sm" id="sb-pic-btn">${ico('🖼️', { size: 18 })} ${t('storybook.context.addPic')}</button>
           <input type="file" id="sb-pic" accept="image/*" multiple hidden><p class="small muted">${t('storybook.context.picHint')}</p><ul class="sb-pics" id="sb-pics"></ul></div>
       </div>
       <p class="notice sb-privacy">${ico('🔒', { size: 18 })} ${t('storybook.privacy')}</p>
