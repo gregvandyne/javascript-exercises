@@ -505,7 +505,7 @@
     if (pick - n === 60) return { k: 'fb.hourTooMany', v: {}, last: 'hours' };
     if (n - pick === 60) return { k: 'fb.hourTooFew', v: {}, last: 'hours' };
     if (marks.length) return { k: 'fb.hopTo', v: { h: { time: marks[0] }, x: 60 - ma }, last: 'cross' };
-    return { k: 'fb.countOn', v: { a: ma, b: mb, n }, last: 'count' };
+    return { k: 'fb.countOn', v: { a: ma, b: mb, n, s: { time: a, ap: true }, e: { time: b, ap: true } }, last: 'count' };
   }
   /** Why an end or start time is not the one asked for (find the end, find the start). */
   function timeWhy(p, got) {
@@ -886,7 +886,27 @@
    * 719); set, fix, leave and el (find the end or start) { t, pm } from the clock; when a time of day (0 to 1439); el
    * (how long) and spare a length; part, len, sched, bud a word; order a list; next an activity. null is nothing entered.
    */
+  /**
+   * The first miss's line: a line that would say the answer itself (the clock's time, the length asked for, AM or PM
+   * with the hands right) has a "try" form that points the way without it. The full line is kept for the answer shown
+   * (check()'s full). A line with no try form is already a hint.
+   */
+  const FIRST_TRY = {
+    'fb.countOn': 'fb.countOnTry', 'fb.hourIs': 'fb.hourTry', 'fb.hourNext': 'fb.hourTry', 'fb.swap': 'fb.swapTry',
+    'fb.qto': 'fb.qTry', 'fb.qpast': 'fb.qTry', 'fb.minIs': 'fb.minTry', 'fb.minNumber': 'fb.minTry', 'fb.minCount': 'fb.minCountTry',
+    'fb.k.short': 'fb.k.shortTry', 'fb.k.long12': 'fb.k.longTry', 'fb.k.long6': 'fb.k.longTry', 'fb.dWords': 'fb.dWordsTry',
+    'fb.wantAm': 'fb.apTry', 'fb.wantPm': 'fb.apTry',
+  };
+  const firstWhy = w => (w && FIRST_TRY[w.k] ? { k: FIRST_TRY[w.k], v: w.v } : w);
+  /** Questions with only two answers (yes or no, short or long): a wrong pick shows the answer at once, with why. */
+  const twoWay = p => p.type === 'sched' || p.type === 'bud' || p.type === 'len' || (p.type === 'plan' && p.ask === 'ontime');
+  /** Check an answer: { ok, why (the first miss's line), full (the line for the answer shown), last, ... }. */
   function check(p, ans, band) {
+    const r = checkOne(p, ans, band);
+    if (r.ok || r.empty || !r.why) return r;
+    return { ...r, why: firstWhy(r.why), full: r.why };
+  }
+  function checkOne(p, ans, band) {
     if (ans === null || ans === undefined || (Array.isArray(ans) && !ans.length)) return { ok: false, empty: true, why: { k: 'fb.nothing', v: {} } };
     switch (p.type) {
       case 'read': case 'pair': case 'dread': {
@@ -1183,6 +1203,31 @@
   const STAR_AT = [0.9, 0.7];
   const starRating = (got, max) => (!max ? 0 : got / max >= STAR_AT[0] ? 3 : got / max >= STAR_AT[1] ? 2 : 1);
 
+  /**
+   * The game's save of each part's own record ({ 'band.part': { best, max, right } }), made sound for the map: a
+   * record whose best is more than its max (a teacher's shorter set once wrote its max over a free play's best: "23 of
+   * 12") gets the max of the part's own run (its problems times 3) when that holds the best, and its best and right
+   * are never more than the max allows. Records it cannot read are dropped; unknown parts are kept as they are.
+   * -> a new object.
+   */
+  function repairProg(prog) {
+    const out = {};
+    if (!prog || typeof prog !== 'object' || Array.isArray(prog)) return out;
+    for (const k of Object.keys(prog)) {
+      const [band, id] = k.split('.'), def = partOf(band, id), r = prog[k];
+      if (!def || def.kind === 'beat') { out[k] = r; continue; }
+      if (!r || typeof r !== 'object') continue;
+      let best = Math.max(0, Math.floor(Number(r.best)) || 0), max = Math.max(0, Math.floor(Number(r.max)) || 0);
+      const own = def.n * 3;
+      if (best > max && best <= own) max = own;
+      if (!max) continue;
+      best = Math.min(best, max);
+      const right = Math.min(Math.max(0, Math.floor(Number(r.right)) || 0), Math.ceil(max / 3));
+      out[k] = { best, max, right };
+    }
+    return out;
+  }
+
   /** The answer a problem wants, as the end card, the editor and the answer key show it. */
   function answerOf(p) {
     if (p.type === 'read' || p.type === 'set' || p.type === 'pair' || p.type === 'fix' || p.type === 'dread') return { time: p.t, ap: false };
@@ -1275,8 +1320,8 @@
 
   root.TimeCore = {
     rng, at, h12, minute, isPm, digital, elapsed, crossesHour, hourMarks, split, withAp, kindOf, phrase, sayTime, dayPartOf,
-    durOf, fill, minuteNumber, handAngles, handsApart, turn, rawOf, handDrag, dragTo, stepFor, tolFor, lineStep, wantOf, handFor, nearMiss, dreadWhy, hintLines, saidLine,
-    taskOf, praiseOf, PRAISE, STAR_AT, starRating, PARTS, BANDS, partOf, assignable, levels, unlockedBy, ACTS, PART_ACTS,
+    durOf, fill, minuteNumber, handAngles, handsApart, turn, rawOf, handDrag, dragTo, stepFor, tolFor, lineStep, wantOf, handFor, nearMiss, dreadWhy, firstWhy, twoWay, hintLines, saidLine,
+    taskOf, praiseOf, PRAISE, STAR_AT, starRating, repairProg, PARTS, BANDS, partOf, assignable, levels, unlockedBy, ACTS, PART_ACTS,
     ROUTINE, DAY_PARTS, SHORT_LONG, TASKS, EVENTS, DAY_TYPES, DAY_ORDER, DAY_CROSS, DAY_FIXED, daySpan, asNumbers, whenWhy, spareWhy, taskLines, STORIES, skillOk, fixWhat, readChoices, readWhy, setWhy,
     clockHints, lengthChoices, lengthWhy, timeWhy, elapsedHints, windowFor, gen, check, hints, answerOf, askLines,
     showLines, storyVars, starsFor, cleanItem, setProblems, setTotal, mod, pad,
