@@ -17952,3 +17952,11 @@ path, a folder), (d) a removed feature, (e) a timing flake. No assertion was wea
   (#534, #621). Pictures under a data folder inside a hidden folder (a checkout under `.claude/`) were refused by
   sendFile as dotfiles and thrown as a 500; the routes that send our own files pass `dotfiles: 'allow'`, as
   stories.js already did.
+- **"fetch failed" in the companion, Studio and course tests under load** (e): a test server with Node's default 5 s
+  keep-alive can close an idle socket in the moment the test's fetch reuses it, when a synchronous step (bcrypt in a
+  test's setup on a busy machine) holds the event loop; the failures came every other test. 149 test files already
+  set `server.keepAliveTimeout = 0`; the other 167 now do too.
+- **Not failures of the code**: tests/safety/stylelint.test.js "linear time" is a speed budget (400 ms a scan) and
+  missed it once on a machine with a load of 20 on 4 cores; balance-bridge.test.js "lesson mode" failed once in the
+  same conditions and passes alone. Both are left as they are: they guard real behaviour. billing-setup.test.js "key
+  scan" needs a git checkout (it lists files with `git ls-files`).
