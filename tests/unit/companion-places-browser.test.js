@@ -140,12 +140,13 @@ test('"Assign it" sends with the Send button (never greyed out, no false warning
         if (after) return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'I made a base-ten blocks board showing 245.' }] };
         return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu_board', name: 'makeBoard', input: { tool: 'base-ten-blocks', title: 'Showing 245', steps: ['Count the hundreds, tens and ones.'], items: [{ value: 245, box: 'none' }] } }] };
       };
+      const boards = () => q.get('SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?', teacher.id).n, had = boards();
       await page.fill('#oc-in', 'Set up a base-ten blocks board showing 245');
       await page.keyboard.press('Enter');
       // Chat audit 7b: nothing is made until the teacher taps Make it on the card.
       await page.waitForSelector('[data-act="makeDo"]', { timeout: 20000 });
       await shot(page, `make-board-ask-${tag}-${scheme}`);
-      assert.equal(q.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND title='Showing 245'", teacher.id).n, 0, 'no board before the tap');
+      assert.equal(boards(), had, 'no board before the tap');
       await page.click('[data-act="makeDo"]');
       await page.waitForSelector('[data-oc-made]', { timeout: 20000 });
       await shot(page, `made-board-card-${tag}-${scheme}`);
