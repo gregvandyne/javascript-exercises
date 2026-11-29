@@ -106,7 +106,10 @@ test('5. the closed bubble covers no button on the class Lessons tab (Reorder in
   }
 });
 
-test('6b. "Sees: <page>" is never cut at 390, with the whole name as its title and label; 1b. the Make it card', { skip }, async () => {
+test('6b. "Sees: <page>" is never cut at 390, with the whole name as its title and label; 1b. the Make it card', { skip }, async t => {
+  // (the audit 7b board card: behind COMPANION_TOOLS=0; on by default a board goes through #750's plan card)
+  const toolsWas = config.companionTools; config.companionTools = false;
+  t.after(() => { config.companionTools = toolsWas; });
   for (const [vp, tag] of VIEWS) {
     for (const [scheme, locale] of [['light', 'en'], ['dark', 'en'], ['light', 'he']]) {
       CO.reset(teacher);

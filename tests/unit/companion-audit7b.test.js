@@ -26,6 +26,7 @@ const HELP = await import('../../server/services/companion-help.js');
 const { SHELF_INFO } = await import('../../server/learn.js');
 const { GAMES_META } = await import('../../server/services/companion-games.js');
 const F = await import('../../server/services/figures.js');
+const { config } = await import('../../server/config.js');
 const C = await import('../../server/services/oomba-chat.js');
 const L = await import('../../server/services/lessons.js');
 H.boot();
@@ -65,7 +66,19 @@ const K2 = x => S.createClass({ id: x.teacher.id }, x.s.id, { name: 'Room K2', g
 const BOARD = { title: 'Add 15', steps: ['Add 15 to each number.'], items: [10, 20, 30].map(v => ({ value: v, box: 'answer', label: '+ 15' })) };
 
 // ---------------------------------------------------------------- 1b. a board waits for the teacher's tap
-test('1b. makeBoard makes and saves nothing: a Make it card; Make it saves the board (with Undo); Not now saves nothing', async () => {
+// Boards in the chat now go through #750's plan card (companion-tools.js, COMPANION_TOOLS on by default), which also saves
+// nothing before Make it; the audit 7b card is the path behind COMPANION_TOOLS=0, so neither path saves without a tap.
+const toolsOff = async fn => { const was = config.companionTools; config.companionTools = false; try { await fn(); } finally { config.companionTools = was; } };
+test('1b. the default board path (the plan card) saves nothing with the answer', async () => {
+  const x = H.world();
+  const before = boardsOf(x);
+  H.standIn((p, i) => (i === 0 ? H.toolUse('makeBoard', { tool: 'base-ten-blocks', ...BOARD }) : 'Check the plan card.'));
+  await H.say(x, 'Make a board with add 15 problems', { type: 'teach' });
+  const bot = await H.lastBot(x);
+  assert.equal(boardsOf(x), before, 'no board saved before the tap');
+  assert.equal(bot.note.made, undefined);
+});
+test('1b. makeBoard (COMPANION_TOOLS=0) makes and saves nothing: a Make it card; Make it saves the board (with Undo); Not now saves nothing', () => toolsOff(async () => {
   const x = H.world();
   const before = boardsOf(x);
   let calls = H.standIn((p, i) => (i === 0 ? H.toolUse('makeBoard', { tool: 'base-ten-blocks', ...BOARD }) : 'Tap Make it to save it.'));
@@ -98,9 +111,9 @@ test('1b. makeBoard makes and saves nothing: a Make it card; Make it saves the b
   res = await H.act(x, bot.id, 'makeNo'); assert.equal(res.status, 200);
   assert.equal(boardsOf(x), before);
   assert.equal((await H.lastBot(x)).note.makeAsk.state, 'declined');
-});
+}));
 
-test('1b. two makeBoard calls in one answer: no background job, nothing saved, one card', async () => {
+test('1b. two makeBoard calls in one answer (COMPANION_TOOLS=0): no background job, nothing saved, one card', () => toolsOff(async () => {
   const x = H.world();
   const before = boardsOf(x);
   H.standIn((p, i) => (i === 0 ? { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tb1', name: 'makeBoard', input: { tool: 'base-ten-blocks', ...BOARD } }, { type: 'tool_use', id: 'tb2', name: 'makeBoard', input: { tool: 'base-ten-blocks', ...BOARD, title: 'Second' } }] } : 'One card.'));
@@ -110,7 +123,7 @@ test('1b. two makeBoard calls in one answer: no background job, nothing saved, o
   assert.equal(bot.note.makeAsk.title, 'Add 15');
   assert.equal(boardsOf(x), before);
   assert.equal(q.get('SELECT COUNT(*) n FROM oomba_jobs WHERE owner_id=?', x.teacher.id).n, 0);
-});
+}));
 
 // ---------------------------------------------------------------- 1. the K-2 request, end to end
 test('1. "What could I assign my K2 kids for telling time?": Time Master is found, nothing is made; "assign the first one you suggested" goes to Time Master', async () => {

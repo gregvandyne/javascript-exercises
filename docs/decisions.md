@@ -18035,6 +18035,9 @@ on main (its chip row).
   save), reads it back and gives Undo, which deletes it while it is unchanged and assigned to no class (the teacher's
   own change keeps it). A lesson plan is never a background job any more (a job would save it without a tap); one board
   or lesson plan card per answer. Worksheets in an answer with several makes are still jobs.
+- **With #750 (Manipulatives and Figures in the chat).** A board made in the chat goes through #750's plan card and Make
+  it (companion-tools.js, COMPANION_TOOLS, on by default); the audit 7b board card above is the path behind
+  COMPANION_TOOLS=0, so neither saves a board without the teacher's tap. The lesson plan card stays as above.
 
 Tests: tests/unit/companion-audit7b.test.js (a surname alone in titles never reaches the AI stand-in across search,
 pickers, edits, a build and the history, while the teacher sees the titles and finds and edits the things; a lesson

@@ -122,7 +122,10 @@ test('the class Lessons tab has the bubble; Studio has none (its own Chat with t
   await ctx.close();
 });
 
-test('"Assign it" sends with the Send button (never greyed out, no false warning); a made board opens from its card', { skip }, async () => {
+test('"Assign it" sends with the Send button (never greyed out, no false warning); a made board opens from its card', { skip }, async t => {
+  // (the audit 7b board card: behind COMPANION_TOOLS=0; on by default a board goes through #750's plan card)
+  const toolsWas = config.companionTools; config.companionTools = false;
+  t.after(() => { config.companionTools = toolsWas; });
   for (const [vp, tag] of [[{ width: 1366, height: 860 }, 'desktop'], [{ width: 390, height: 844 }, 'phone']]) {
     for (const scheme of ['light', 'dark']) {
       CO.reset(teacher);
