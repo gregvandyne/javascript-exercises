@@ -78,6 +78,7 @@ import * as LD from './lesson-draft.js';
 import * as AC from './companion-actions/index.js';
 import * as J from './oomba-jobs.js';
 import * as CB from './companion-build.js';
+import * as CT from './companion-tools.js';
 import * as SA from './set-assign.js';
 import { ownPlans, fitsWords, madeIn, termsOf as namingWords, aiTitle as AC_aiTitle, sameTitle, titleHas, titleFits, wordsHave } from './companion-actions/shared.js';
 
@@ -1085,7 +1086,8 @@ export function toolsFor(page, u = null) {
   // The book maker's tools: teachers only (storybook.canMake), checked again when each one runs.
   const all = u && SB.canMake(u) ? [...base, ...BOOK_TOOLS()] : base;
   // The Builder in the chat (companion-build.js): startBuild builds here, and changeGame changes a game made here.
-  return u ? CB.toolsFor(u, all) : all;
+  // Boards, worksheets and tests in the chat (companion-tools.js): makeBoard and makeWorksheet start their cards, changeItem.
+  return u ? CT.toolsFor(u, CB.toolsFor(u, all)) : all;
 }
 /** The book tools (companion-book.js), built when asked for. */
 export const BOOK_TOOL_NAMES = Object.freeze(['makeBook', 'findMyBooks', 'changeBook', 'redrawPicture', 'renameBook', 'duplicateBook', 'deleteBook', 'repaintBook']);
@@ -1468,6 +1470,9 @@ export function runTool(name, input, ctx) {
     // A board (chat audit 7b, "Undo isn't consent"): checked now, made only when the teacher taps Make it on its card
     // (makeAct). Never a background job: a job would save it without a tap.
     case 'makeBoard': {
+      // Every board made in the chat goes through the plan card and Make it (companion-tools.js); behind COMPANION_TOOLS=0
+      // the old make, which also waits for Make it on its own card (audit 7b: nothing is saved without the teacher's tap).
+      if (config.companionTools !== false) return CT.startTool('board', i, ctx);
       if (ctx.out.makeAsk) return { result: { error: 'One board per answer: ask the teacher to send the next one in a new message. Nothing was made.' }, step: { k: 'boardNo' } };
       const r = CM.boardPlan(u, i);
       if (r.error) { ctx.out.manipMiss = true; return { result: { made: false, error: r.error, ...(r.help ? { thisTool: r.help } : {}) }, step: { k: 'boardNo' } }; }
@@ -1478,6 +1483,7 @@ export function runTool(name, input, ctx) {
       return { result: { made: false, waitingForTeacher: true, checked: true, title: titleText(u, r.plan.title, ctx.names), willHave: { board: r.back, items: r.plan.n }, notLanded: r.plan.dropped ? [{ items: r.plan.dropped, why: 'they failed this tool\'s checks (a setting it does not have, a number out of range, or a repeat)' }] : [], note: 'Checked: this board can be made. Nothing is made or saved yet: the teacher sees Make it and Not now on a card, and the board goes in their My boards only when they tap Make it. Say in one or two sentences what it will show, from willHave, and that they tap Make it; never that it is made or saved.' }, step: { k: 'boardReady', n: r.plan.n } };
     }
     case 'makeWorksheet': {
+      if (config.companionTools !== false) return CT.startTool('sheet', i, ctx);
       const asJob = jobMode(ctx);
       if (ctx.out.made && !asJob) return { result: { error: 'One thing made per answer: ask the teacher to send the next one in a new message.' }, step: { k: 'sheetNo' } };
       const gate = formatGate(ctx);
@@ -1497,6 +1503,7 @@ export function runTool(name, input, ctx) {
     }
     case 'makeLesson': return lessonTool(i, ctx);
     case 'changeGame': return CB.changeTool(i, ctx);
+    case 'changeItem': return CT.changeTool(i, ctx);
     default: return { result: { error: 'Unknown tool.' }, step: { k: 'unknown' } };
   }
 }
@@ -1796,9 +1803,9 @@ function messagesFor(history, text, meta, image, quote = null, names = []) {
   for (const x of history) {
     if (x.role === 'me') add('user', `${quoted(x.quote, x.text)}${x.meta && x.meta.file ? `\n[Attached earlier: ${x.meta.file.kind === 'image' ? 'a picture' : `"${x.meta.file.name}", file id ${x.meta.file.id}`}]` : ''}`);
     // a game card's build as it stands now (companion-build.js jobsNote: done, stopped, or still building)
-    // (with what it showed, in order: chat audit 7b, "assign the first one you suggested")
-    // (the app's notes name the teacher's own games and things: their titles filtered like a message, AC_aiTitle)
-    else if (x.text) add('assistant', `${x.text}${AC_aiTitle(names, `${CB.jobsNote(x.note)}${shownNote(x.note)}`)}`);
+    // (with what it showed, in order: chat audit 7b, "assign the first one you suggested"; the app's notes name the
+    // teacher's own games and things: their titles filtered like a message, AC_aiTitle)
+    else if (x.text) add('assistant', `${x.text}${AC_aiTitle(names, `${CB.jobsNote(x.note)}${CT.jobsNote(x.note)}${shownNote(x.note)}`)}`);
   }
   const file = meta && meta.file;
   const note = file ? (file.kind === 'image' ? (image ? '[The teacher attached this picture.]' : '[The teacher attached a picture that is no longer kept.]') : `[The teacher attached "${file.name}" (${file.pages || 1} pages), file id ${file.id}: read it with readUpload.]`) : '';
@@ -2014,7 +2021,7 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
   const t0 = Date.now();
   // Where the time goes (the owner's audit: 5 to 60 seconds): model calls and their time, tool time, prompt sizes.
   const perf = { calls: 0, modelMs: 0, toolMs: 0, sys: 0, tools: 0 };
-  const sys = system(user, lang, page, settings) + CB.systemExtra(user, page);
+  const sys = system(user, lang, page, settings) + CB.systemExtra(user, page) + CT.systemExtra(user);
   perf.sys = sys.length; perf.tools = JSON.stringify(tools()).length;
   let res = null, cutOff = false, cutShort = false;
   try {
@@ -2051,7 +2058,7 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
       const runOne = async tu => {
         try {
           if (hooks.tool) await hooks.tool(tu.name, tu.input);
-          return TOOL_NAMES.includes(tu.name) || CB.TOOL_NAMES.includes(tu.name) || BOOK_TOOL_NAMES.includes(tu.name) || (page.type === 'homeroom' && PLAN_TOOL_NAMES.includes(tu.name)) || Object.values(PAGE_TOOLS).some(x => x.name === tu.name) ? await runTool(tu.name, tu.input, ctx) : { result: { error: 'Unknown tool.' }, step: { k: 'unknown' } };
+          return TOOL_NAMES.includes(tu.name) || CB.TOOL_NAMES.includes(tu.name) || CT.TOOL_NAMES.includes(tu.name) || BOOK_TOOL_NAMES.includes(tu.name) || (page.type === 'homeroom' && PLAN_TOOL_NAMES.includes(tu.name)) || Object.values(PAGE_TOOLS).some(x => x.name === tu.name) ? await runTool(tu.name, tu.input, ctx) : { result: { error: 'Unknown tool.' }, step: { k: 'unknown' } };
         } catch (e) { log('warn', 'companion tool failed', { tool: tu.name, error: e.message }); return { result: { error: 'That did not work.' }, step: { k: 'toolNo' } }; }
       };
       // Read-only calls next to each other run side by side; a tool that writes or makes a card runs alone, in order.
@@ -2091,11 +2098,11 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
   // A reply cut off twice may stop mid-sentence while earlier steps did land: the app's own words say where the truth is.
   if (cutShort) reply = `${reply.trim()}${reply.trim() ? '\n\n' : ''}My answer was cut short. The cards below show exactly what was done; anything not on them was not done.`;
   const points = ctx.out.points || [];
-  if (!reply && !fin.cards.length && !ctx.out.proposal && !ctx.out.handoff && !ctx.out.figures && !ctx.out.manip && !ctx.out.manipMiss && !points.length && !ctx.out.pick && !ctx.out.assign && !ctx.out.action && !ctx.out.nav && !ctx.out.ask && !ctx.out.classNew && !ctx.out.book && !ctx.out.bookNone && !ctx.out.bookRef && !ctx.out.bookDelete && !ctx.out.plan && !ctx.out.week && !ctx.out.made && !ctx.out.makeAsk && !ctx.out.build && !(ctx.out.jobs || []).length) return { failed: 'error' };
+  if (!reply && !fin.cards.length && !ctx.out.proposal && !ctx.out.handoff && !ctx.out.figures && !ctx.out.manip && !ctx.out.manipMiss && !points.length && !ctx.out.pick && !ctx.out.assign && !ctx.out.action && !ctx.out.nav && !ctx.out.ask && !ctx.out.classNew && !ctx.out.book && !ctx.out.bookNone && !ctx.out.bookRef && !ctx.out.bookDelete && !ctx.out.plan && !ctx.out.week && !ctx.out.made && !ctx.out.makeAsk && !ctx.out.build && !ctx.out.make && !(ctx.out.jobs || []).length) return { failed: 'error' };
   if (!SR.textOk(reply.replace(MD_LINK, '$1'))) { log('warn', 'companion reply held back', { turn: turnId }); return { failed: 'error' }; }
   const note = { steps: steps.slice(0, 16), ms: Date.now() - t0, perf, cards: fin.cards, ...(fin.sources.length ? { sources: fin.sources } : {}), ...(ctx.out.proposal ? { proposal: ctx.out.proposal } : {}), ...(ctx.out.handoff ? { handoff: ctx.out.handoff } : {}),
     ...(ctx.out.manip ? { manip: ctx.out.manip } : {}), ...(ctx.out.pick ? { pick: ctx.out.pick, lang } : {}), ...(ctx.out.nav ? { nav: ctx.out.nav } : {}), ...(ctx.out.ask ? { ask: ctx.out.ask.request || ctx.out.ask.intent ? ctx.out.ask : { ...ctx.out.ask, request: clip(ctx.text || '', 1000), page: ctx.page, lang } } : {}), ...(ctx.out.assign ? { assign: ctx.out.assign } : {}), ...(ctx.out.action ? { action: ctx.out.action } : {}), ...(ctx.out.classNew ? { classNew: ctx.out.classNew } : {}),
-    ...(ctx.out.book ? { book: ctx.out.book } : {}), ...(ctx.out.bookNone ? { bookNone: true } : {}), ...(ctx.out.bookRef ? { bookRef: ctx.out.bookRef } : {}), ...(ctx.out.bookDelete ? { bookDelete: ctx.out.bookDelete } : {}), ...(ctx.out.plan ? { plan: ctx.out.plan } : {}), ...(ctx.out.week ? { week: ctx.out.week } : {}), ...(ctx.out.who ? { who: ctx.out.who } : {}), ...(ctx.out.build ? { build: ctx.out.build } : {}), ...(ctx.out.makeAsk ? { makeAsk: ctx.out.makeAsk } : {}) };
+    ...(ctx.out.book ? { book: ctx.out.book } : {}), ...(ctx.out.bookNone ? { bookNone: true } : {}), ...(ctx.out.bookRef ? { bookRef: ctx.out.bookRef } : {}), ...(ctx.out.bookDelete ? { bookDelete: ctx.out.bookDelete } : {}), ...(ctx.out.plan ? { plan: ctx.out.plan } : {}), ...(ctx.out.week ? { week: ctx.out.week } : {}), ...(ctx.out.who ? { who: ctx.out.who } : {}), ...(ctx.out.build ? { build: ctx.out.build } : {}), ...(ctx.out.makeAsk ? { makeAsk: ctx.out.makeAsk } : {}), ...(ctx.out.make ? { make: ctx.out.make } : {}) };
   log('info', 'companion answered', { turn: turnId, ms: note.ms, steps: steps.length, web: web.searches, page: page.type, calls: perf.calls, modelMs: perf.modelMs, toolMs: perf.toolMs, sys: perf.sys, tools: perf.tools });
   if (ctx.out.manip) audit(user.id, 'manip.chat', ctx.out.manip.tool, { changed: true });
   const fig = ctx.out.figures;
@@ -2755,21 +2762,8 @@ export function dismissSheet(u, sheetId) {
 }
 /** Unseen endings (the bubble's dot when the teacher comes back). */
 export const unseen = u => q.get("SELECT COUNT(*) n FROM oomba_turns WHERE owner_id=? AND surface=? AND status IN ('done','failed') AND seen_at IS NULL AND ended_at>?", u.id, SURFACE, now() - 7 * DAY).n;
-/** The Figures menu's "Describe what you need": checked first (nothing is made when the words fail), then a new
- *  worksheet or test and the companion's first turn on it. -> { ok, id } | fail */
-export function startSheet(u, { text, purpose = 'worksheet', grade = '', lang = 'en' } = {}) {
-  if (!companionFor(u) || !F.canMake(u)) return { ok: false, code: 'notFound' };
-  const v = cleanText(u, clip(text, 1000)).replace(/\s+/g, ' ').trim();
-  if (v.length < 2) return { ok: false, code: 'brief' };
-  if (wordsProblem(v)) return { ok: false, code: 'words' };
-  const live = q.get("SELECT 1 FROM oomba_turns WHERE live_key=? AND status IN ('queued','running','interrupted')", `${SURFACE}:${u.id}`);
-  if (live) return { ok: false, code: 'otherBusy' };
-  const made = F.createWorksheet(u, { purpose: purpose === 'test' ? 'test' : 'worksheet', grade, lang });
-  if (!made.ok) return made;
-  const r = send(u, { text: v, page: { type: 'figures-sheet', sheetId: made.id }, lang });
-  if (!r.ok) { F.deleteWorksheet(u, made.id); return r; }
-  return { ok: true, id: made.id };
-}
+// (The Figures menu's "Describe what you need" used to start a worksheet here with the chat's first turn on it; it puts the
+// request in the chat with the draft card now: services/companion-tools.js startFromPage.)
 // ---------------------------------------------------------------- the book maker's card (companion-book.js)
 /** The card's buttons: a pick, Edit, Clear my words, Check, Stop, a file attached, Make my book. Teachers only, only
  *  the open draft. -> the conversation (| { href } after Make my book) | fail */

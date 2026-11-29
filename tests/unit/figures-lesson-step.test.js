@@ -364,7 +364,7 @@ test('Build a test: the menu entry, AI on (generators, so each question re-deals
   }, logs);
   let r;
   try {
-    r = await as(boss)(`/api/figures/worksheets/${id}/draft-test`, { body: { topic: 'Quokka forces on ramps', grade: '9', subject: 'physics', count: 5 } });
+    r = await F.draftTest(boss, id, { topic: 'Quokka forces on ramps', grade: '9', subject: 'physics', count: 5 }); r = { status: r.ok ? 200 : 400, json: r, text: JSON.stringify(r) };   // the service (its route is retired: the Oomba chat drafts now)
   } finally { unhook(); }
   assert.equal(r.status, 200, r.text);
   assert.equal(r.json.ai, true); assert.equal(r.json.added, 3); assert.equal(r.json.dropped, 2); assert.equal(r.json.repaired, 1);

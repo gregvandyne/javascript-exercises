@@ -59,12 +59,15 @@ async function as(u, p, body) {
   return { status: r.status, json, text };
 }
 
-test('who gets in: a student whose teacher may use Manipulatives practices; another student does not', async () => {
+test('who gets in: a student of any teacher practices (the Manipulatives are free for every teacher); a student in no class does not', async () => {
   assert.equal(M.roleOf(amy), 'student');
-  assert.equal(M.canPractice(cy), false);
-  assert.equal(M.roleOf(cy), null);
+  // Cy's teacher has no Teacher plan and is not a tester: since 29 Nov Cy practices too.
+  assert.equal(M.canPractice(cy), true); assert.equal(M.roleOf(cy), 'student');
+  const dee = kid('Dee');   // in no class
+  assert.equal(M.canPractice(dee), false); assert.equal(M.roleOf(dee), null);
   assert.equal((await as(amy, '/manipulatives')).status, 200);
-  assert.equal((await as(cy, '/manipulatives')).status, 404);
+  assert.equal((await as(cy, '/manipulatives')).status, 200);
+  assert.equal((await as(dee, '/manipulatives')).status, 404);
   const st = (await as(amy, '/api/manipulatives/state')).json;
   assert.equal(st.role, 'student'); assert.deepEqual(st.practice, {});
 });

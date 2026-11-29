@@ -136,6 +136,7 @@ export function deleteRubric(u, id, { detach = false } = {}) {
     q.run('UPDATE lessons SET rubric_id=NULL WHERE rubric_id=?', r.id);
     q.run('UPDATE lesson_steps SET rubric_id=NULL WHERE rubric_id=?', r.id);
     q.run('DELETE FROM rubrics WHERE id=?', r.id);
+    q.run("DELETE FROM game_folder_items WHERE kind='rubric' AND game_id=?", r.id);   // out of every collection (game-folders.js)
   });
   audit(u.id, 'rubric.delete', r.id, { title: r.title, detached: uses.length });
   return ok({ detached: uses.length });

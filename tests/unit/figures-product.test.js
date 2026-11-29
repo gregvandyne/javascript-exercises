@@ -26,8 +26,8 @@ const CAT = await import('../../public/js/figures-catalog.js');
 const { pngWithNotice, pngText, crc32 } = await import('../../public/js/figures-export.js');
 const OF = figuresKit(FIG_LATEST['oomba-figures']);
 const TOOLS = await import('./_tools-plan.js');
-// Paid plans on for everyone (docs/decisions.md "Figures and the Manipulatives: Teacher plan only"); T and T2 have the
-// Teacher plan, so they make figures as any teacher with the plan does.
+// Paid plans on for everyone, as in production; T and T2 have the Teacher plan, though since 29 Nov (docs/decisions.md
+// "Manipulatives and Figures free for every teacher (29 Nov)") every staff member makes figures with or without it.
 TOOLS.plansOn();
 
 let server, base;
@@ -62,7 +62,7 @@ test('migration 0095: once, after the manipulatives, its tables exist', () => {
   assert.ok(q.all('PRAGMA table_info(question_sets)').some(c => c.name === 'purpose'), 'one question-set model: purpose');
 });
 
-test('who can open it (docs/decisions.md "Figures and the Manipulatives: Teacher plan only"): staff with the Teacher plan (paid, trial, school seat), testers and the platform admin; staff without it see the plan page; guests, grown-ups, students and banned accounts the normal 404; FIGURES=0 hides it from everyone', async () => {
+test('who can open it (docs/decisions.md "Manipulatives and Figures free for every teacher (29 Nov)"): every school staff member and the platform admin, with or without the Teacher plan, paid plans on or off; guests, grown-ups, students and banned accounts the normal 404; FIGURES=0 hides it from everyone', async () => {
   const grown = createUser({ username: 'FigParent', password: 'secret123', accountType: 'grownup' });
   const guest = createUser({ username: 'FigGuest', isGuest: true });
   const head = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Hana Head', role: 'admin' }).user.id);
@@ -89,9 +89,10 @@ test('who can open it (docs/decisions.md "Figures and the Manipulatives: Teacher
     assert.match(r.headers.get('x-robots-tag'), /noindex/);
   }
   assert.equal((await as(null)('/api/figures/state')).status, 401);
-  // The Teacher plan (paid, a trial, a school seat), a school admin with it, the platform admin and a tester: every page.
+  // Every staff member (the plan, a trial, a seat, a school admin, a tester, a teacher without any plan) and the
+  // platform admin: every page, never a plan page.
   await withFlags({ manipulativesUsers: [tester.username.toLowerCase()] }, async () => {
-    for (const who of [T, head, trial, seat, tester, boss]) {
+    for (const who of [T, head, trial, seat, tester, free, boss]) {
       assert.equal(F.canMake(who), true, who.username);
       for (const p of PAGES) assert.equal((await as(who)(p)).status, 200, `${p} for ${who.username}`);
       const ok = await as(who)('/figures');
@@ -99,37 +100,23 @@ test('who can open it (docs/decisions.md "Figures and the Manipulatives: Teacher
       assert.match(ok.headers.get('cache-control'), /no-store/);
       assert.match(ok.text, /<meta name="robots" content="noindex/);
       assert.match(ok.text, /\/js\/figures\.js/);
-      assert.doesNotMatch(ok.text, /fg-testing|only you can see this|part of the Teacher plan/, 'no tester banner, no plan page');
+      assert.doesNotMatch(ok.text, /fg-testing|only you can see this|Figures is part of the Teacher plan/, 'no tester banner, no plan page');
       assert.equal((await as(who)('/api/figures/state')).status, 200);
     }
   });
-  // A teacher without the plan: the calm plan page (200, not a 404) on every page, the trial and /plans, never a price.
-  assert.equal(F.canMake(free), false); assert.equal(F.roleOf(free), 'plan');
-  for (const p of PAGES.filter(x => !x.endsWith('.svg'))) {
-    const r = await as(free)(p);
-    assert.equal(r.status, 200, p);
-    assert.match(r.text, /Figures is part of the Teacher plan/); assert.match(r.text, /href="\/trial"/); assert.match(r.text, /href="\/plans"/);
-    assert.doesNotMatch(r.text, /\$\d|figures-editor\.js|Build a worksheet/, 'no price, nothing of the product');
-    assert.doesNotMatch(r.text, /\u2014/);
-  }
-  const api = await as(free)('/api/figures/state');
-  assert.equal(api.status, 403); assert.equal(api.json.code, 'teacherPlan');
-  assert.equal((await as(free)('/api/figures/worksheets', { body: { title: 'x' } })).status, 403);
-  assert.equal(F.createWorksheet(free, { title: 'x' }).ok, false, 'the services refuse too');
-  // A lapsed plan: the plan page again.
+  // A teacher without the plan makes worksheets like anyone else.
+  assert.equal(F.roleOf(free), 'teacher');
+  assert.equal((await as(free)('/api/figures/worksheets', { body: { title: 'Mine' } })).status, 200);
+  // A lapsed plan changes nothing.
   const lapse = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Lee Lapse', role: 'teacher' }).user.id);
   const sid = TOOLS.givePlan(lapse.id);
-  assert.equal(F.canMake(lapse), true);
   TOOLS.endPlan(sid);
-  assert.equal(F.canMake(lapse), false); assert.equal(F.roleOf(lapse), 'plan');
-  // Paid plans off (no billing, or not yet public): the tester list alone, as before billing; a free teacher gets the 404.
+  assert.equal(F.canMake(lapse), true); assert.equal(F.roleOf(lapse), 'teacher');
+  // Paid plans off (no billing, or not yet public): the same, every staff member.
   for (const off of [() => TOOLS.plansOn(false), () => { config.billingPublic = false; }]) {
     off();
     try {
-      assert.equal((await as(free)('/figures')).status, 404);
-      assert.equal((await as(T)('/figures')).status, 404, 'the plan counts only while plans are on for everyone');
-      assert.equal((await as(boss)('/figures')).status, 200);
-      await withFlags({ manipulativesUsers: [T.username.toLowerCase()] }, async () => assert.equal((await as(T)('/figures')).status, 200, 'a tester'));
+      for (const who of [free, T, boss]) assert.equal((await as(who)('/figures')).status, 200, who.username);
     } finally { TOOLS.plansOn(); }
   }
   await withFlags({ figures: false }, async () => {
@@ -344,6 +331,9 @@ test('presets are the teacher\'s own; the "Power with AI" switch is remembered',
   await B('/api/figures/prefs', { body: { ai: true } }); assert.equal(F.aiPref(boss), true);
 });
 
+// The one-shot draft's service (services/figures.js draftWorksheet); its route is retired (410: drafting with AI is in the
+// Oomba chat now, services/companion-tools.js, which runs the same prompt and repairDraft through draftItems).
+const draftVia = async (u, id, b) => { const r = await F.draftWorksheet(u, id, b); return { status: r.ok ? 200 : 400, json: r.ok ? { ...r, worksheet: F.worksheetView(u, id) } : { code: r.code } }; };
 test('Power with AI (mocked): catalog kinds only, every item checked with OF.check, repairs logged, answers from OF.solve', async () => {
   const B = as(boss), logs = [];
   const id = (await B('/api/figures/worksheets', { body: { title: '' } })).json.worksheet.id;
@@ -361,7 +351,7 @@ test('Power with AI (mocked): catalog kinds only, every item checked with OF.che
     return { model: config.builderModel, usage: { input_tokens: 10, output_tokens: 10 }, content: [{ type: 'text', text: JSON.stringify({ title: 'Area and volume', items }) }] };
   };
   try {
-    const r = await B(`/api/figures/worksheets/${id}/draft`, { body: { brief: 'Grade 7 area and volume, 5 questions', count: 5 } });
+    const r = await draftVia(boss, id, { brief: 'Grade 7 area and volume, 5 questions', count: 5 });
     assert.equal(r.status, 200);
     assert.equal(r.json.ai, true); assert.equal(r.json.added, 4); assert.equal(r.json.repaired, 3); assert.equal(r.json.dropped, 1);
     // what Claude was asked: the repo's model setting, a JSON schema whose kinds are the catalog's
@@ -384,7 +374,7 @@ test('Power with AI (mocked): catalog kinds only, every item checked with OF.che
     assert.deepEqual(JSON.parse(a.details), { ai: true, added: 4, repaired: 3, dropped: 1 });
     // a failing call falls back to the starter set
     F.hooks.create = async () => { const e = new Error('529 overloaded_error'); e.status = 529; throw e; };
-    const f = await B(`/api/figures/worksheets/${id}/draft`, { body: { brief: 'box plots and histograms', count: 2 } });
+    const f = await draftVia(boss, id, { brief: 'box plots and histograms', count: 2 });
     assert.equal(f.json.ai, false); assert.equal(f.json.added, 2); assert.equal(f.json.reason, 'busy');
   } finally { F.hooks.create = null; F.hooks.log = null; }
 });
@@ -392,14 +382,14 @@ test('Power with AI (mocked): catalog kinds only, every item checked with OF.che
 test('Power with AI without a key: a template starter set from the generators; names and bad words are refused', async () => {
   config.anthropicKey = '';
   const B = as(boss), id = (await B('/api/figures/worksheets', { body: { title: 'Fallback' } })).json.worksheet.id;
-  const r = await B(`/api/figures/worksheets/${id}/draft`, { body: { brief: 'Grade 8 Pythagorean theorem and volume of cylinders', count: 4 } });
+  const r = await draftVia(boss, id, { brief: 'Grade 8 Pythagorean theorem and volume of cylinders', count: 4 });
   assert.equal(r.status, 200); assert.equal(r.json.ai, false); assert.equal(r.json.added, 4);
   const kinds = new Set(r.json.worksheet.items.map(x => x.kind));
   assert.ok([...kinds].every(k => ['triangle', 'prism', 'cylinder', 'cone', 'pyramid', 'sphere'].includes(k)), [...kinds].join());
   for (const it of r.json.worksheet.items) { assert.equal(OF.check(it.kind, it.data).length, 0); assert.ok(it.answer, 'answered'); }
-  assert.equal((await B(`/api/figures/worksheets/${id}/draft`, { body: { brief: 'a worksheet for Zelda about angles' } })).json.code, 'names');
-  assert.equal((await B(`/api/figures/worksheets/${id}/draft`, { body: { brief: 'ab' } })).json.code, 'brief');
-  assert.equal((await B(`/api/figures/worksheets/${id}/draft`, { body: { brief: 'email me at a@b.co about area' } })).json.code, 'personal');
+  assert.equal((await draftVia(boss, id, { brief: 'a worksheet for Zelda about angles' })).json.code, 'names');
+  assert.equal((await draftVia(boss, id, { brief: 'ab' })).json.code, 'brief');
+  assert.equal((await draftVia(boss, id, { brief: 'email me at a@b.co about area' })).json.code, 'personal');
   // the template picks from the subject the brief names, in its grade band
   const items = F.templateItems({ brief: 'physics for grade 9', count: 3 });
   assert.equal(items.length, 3); assert.ok(items.every(it => CAT.kindOf(it.kind).subject === 'physics'));

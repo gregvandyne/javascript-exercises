@@ -9,6 +9,8 @@ import { wire as wireDrop } from '/js/folder-drop.js';
 const shelf = $('[data-shelf]');
 const V = new URL(import.meta.url).search;
 let ctrl = null;
+// My library's ⋯ actions and a board's Start live (public/js/my-library.js), in the shelf and in the phone's library.
+import(`/js/my-library.js${V}`).catch(() => {});
 
 const mainOf = () => $('#shelf-main', shelf);
 function mark(key) {
@@ -68,7 +70,7 @@ if (shelf) {
   // Find Oomba games: a new grade, or the search sent with Enter, loads that list in place (the form's own GET address).
   const formHref = form => { const u = new URL(form.action, location.href); u.search = new URLSearchParams(new FormData(form)).toString(); return u.pathname + u.search; };
   shelf.addEventListener('change', e => { const sel = e.target instanceof Element && e.target.closest('#shelf-main [data-oomba-grade]'); if (sel) show(formHref(sel.form)); });
-  shelf.addEventListener('submit', e => { const f = e.target instanceof Element && e.target.closest('#shelf-main form[data-oomba-form]'); if (!f) return; e.preventDefault(); show(formHref(f)); });
+  shelf.addEventListener('submit', e => { const f = e.target instanceof Element && e.target.closest('#shelf-main form[data-oomba-form], #shelf-main form[data-ml-form]'); if (!f) return; e.preventDefault(); show(formHref(f)); });
 
   // The ⋯ menus and the Assign folds: one open at a time; a tap outside or Escape closes them.
   const folds = () => $$('details.shelf-menu[open],details.shelf-pop[open],details.shelf-newf[open]', shelf);
