@@ -84,16 +84,17 @@ test('a teacher\'s set: progress after every problem, done at the last one with 
     await g.screenIs('intro');
     await g.shot('set-intro-desktop');
     await g.frame.click('#tm-go');
-    // problem 1, 2:15: picked as quarter to: the line says so with its numbers; counted; the hint follows it
+    // problem 1, 2:15: picked as quarter to: the line points at the long hand without saying the answer; counted; the
+    // hint follows it
     let s = await g.state(); assert.equal(s.problem.t, 135);
     await g.frame.click(`#tm-c${s.problem.choices.indexOf(165)}`);
     s = await g.state();
     assert.equal(s.tries, 1, 'the wrong answer is counted');
-    assert.equal(s.feed, 'The long hand is on the 3. That is 15 minutes past, so it is quarter past 2, not quarter to.');
+    assert.equal(s.feed, 'Look at the long hand again. On the 3 it is quarter past. On the 9 it is quarter to.');
     await g.frame.click('#tm-hint');
     s = await g.state();
-    assert.equal(s.feed, 'The long hand is on the 3. That is 15 minutes past, so it is quarter past 2, not quarter to.', 'the mistake\'s feedback stays');
-    assert.equal(s.hint, 'You picked 2:45. The short hand has just gone past the 2, so the hour is 2.', 'beside it, the next step: what the feedback has not said yet');
+    assert.equal(s.feed, 'Look at the long hand again. On the 3 it is quarter past. On the 9 it is quarter to.', 'the mistake\'s feedback stays');
+    assert.equal(s.hint, 'You picked 2:45. The long hand is on the 3. Count by fives from 12: 15 minutes past, quarter past.', 'beside it, the next step');
     await g.shot('wrong-and-hint-desktop');
     await g.frame.evaluate(() => window.__brbTest.tmRight());
     s = await g.state(); assert.equal(s.res[0].stars, 1, 'one slip and one hint: 1 star');
@@ -669,10 +670,11 @@ test('Plan Ahead: one problem of each kind, the plan strip counted through after
     s = await g.state(); assert.equal(s.problem.ask, 'ontime');
     ps = await strip(); assert.deepEqual(ps.times, ['1:15', '', '', '?']);
     assert.match(await g.frame.textContent('.tm-plan-by'), /Be there by 2:00 PM/);
+    // a question with two answers: a wrong pick shows the answer at once, with why (never a retry with one button)
     await g.frame.click('.tm-choice[data-v="no"]');
-    s = await g.state(); assert.equal(s.feed, 'You would get there at 1:55 PM. You need to be there by 2:00 PM, so you are on time.');
-    await g.frame.click('.tm-choice[data-v="yes"]');
-    s = await g.state(); assert.equal(s.settled, true); assert.equal(s.res[2].right, true);
+    s = await g.state(); assert.equal(s.feed, "You would get there at 1:55 PM. You need to be there by 2:00 PM, so you are on time. The answer is yes. Let's go on.");
+    assert.equal(s.settled, true); assert.equal(s.res[2].right, false); assert.equal(s.res[2].stars, 0);
+    assert.ok(await g.frame.$eval('.tm-choice[data-v="yes"]', b => b.classList.contains('tm-right') && b.disabled));
     await done(); ps = await strip(); assert.deepEqual(ps.times, ['1:15', '1:30', '1:40', '1:55']); assert.equal(ps.ans, '1:55'); assert.deepEqual(ps.on, [0, 1, 2], 'on time: counted on from the start');
     await g.frame.click('#tm-next');
     // (d) when will you get there? the library from 3:05 PM: pick from four times, the mistakes named
@@ -782,8 +784,11 @@ test('Plan Your Day: one story of each kind played at 390 px (every duration on 
     await side(); await g.shot('day-sched-before-390');
     for (let i = 0; i < 3; i++) await g.frame.click(`#tm-tile${i}`);
     assert.match(await g.frame.textContent('.tm-msg'), /It ends at 3:50 PM\./);
-    await pick('no'); await feedIs('Look again. It all ends at 3:50 PM, before 4:00 PM, so it fits.');
-    await pick('yes'); s = await g.state(); assert.equal(s.settled, true); assert.equal(s.res[0].right, true);
+    // Yes or No: a wrong pick shows the answer at once with why, and Next (no retry with one button left)
+    await pick('no'); await feedIs("It all ends at 3:50 PM, before 4:00 PM, so it fits. The answer is yes. Let's go on.");
+    s = await g.state(); assert.equal(s.settled, true); assert.equal(s.res[0].right, false); assert.equal(s.tries, 1);
+    assert.deepEqual(await g.frame.$$eval('.tm-choice', xs => xs.map(x => [x.dataset.v, x.disabled, x.classList.contains('tm-right')])), [['yes', true, true], ['no', true, false]]);
+    assert.ok(await g.frame.isVisible('#tm-next')); assert.equal(await g.frame.isVisible('#tm-check'), false);
     await side(); await g.shot('day-sched-after-390');
     await g.frame.click('#tm-next');
     // (2) minutes left over: the show, the chores, the clock now; four lengths
@@ -855,15 +860,15 @@ test('Hint after a mistake: the feedback stays and the next step shows under it,
     // a long hand slip: its feedback, then Hint gives the next step beside it, not the level's hint again
     await g.frame.click(`#tm-c${s.problem.choices.indexOf(wrong)}`);
     s = await g.state();
-    assert.equal(s.feed, "Look at the long hand. It points to the 12, so it is o'clock."); assert.equal(s.hint, '', 'the earlier hint is gone with the new feedback');
+    assert.equal(s.feed, 'Look at the long hand again. Is it on the 12 or on the 6?'); assert.equal(s.hint, '', 'the earlier hint is gone with the new feedback');
     await g.frame.click('#tm-hint');
     s = await g.state();
     const h = Math.floor(t / 60) || 12, picked = `${Math.floor(wrong / 60) || 12}:30`;
-    assert.equal(s.feed, "Look at the long hand. It points to the 12, so it is o'clock.", 'the mistake\'s feedback is still there');
+    assert.equal(s.feed, 'Look at the long hand again. Is it on the 12 or on the 6?', 'the mistake\'s feedback is still there');
     assert.equal(s.hint, `You picked ${picked}. The long hand shows the minutes. On the 12 it is o'clock. On the 6 it is half past.`);
     assert.ok(await g.frame.isVisible('#tm-hintline') && await g.frame.isVisible('.tm-feed.tm-bad'), 'both on the screen');
     // the voice says the same: the feedback, then the hint
-    assert.deepEqual(s.spoken.slice(-3).map(x => x.k), ['fb.k.long12', 'h.saidPick', 'h.k.longWhich']);
+    assert.deepEqual(s.spoken.slice(-3).map(x => x.k), ['fb.k.longTry', 'h.saidPick', 'h.k.longWhich']);
     await g.frame.click('#tm-hint');
     s = await g.state(); assert.equal(s.hint, `You picked ${picked}. The short hand points right at the ${h}.`, 'the next press, the next step');
     await g.frame.evaluate(() => window.__brbTest.tmRight());
@@ -939,4 +944,63 @@ test('the action bar: Hint and Check stay in sight at the foot of the screen on 
       assert.equal(g.errors.length, 0, g.errors.join('\n'));
     } finally { await g.ctx.close(); }
   }
+});
+
+test('a teacher\'s set never writes over the level\'s own record: kept beside it, the map\'s best never more than its max, an old broken save mended', { skip, timeout: 200_000 }, async () => {
+  const own = { best: 23, max: 24, right: 8 };
+  // played normally first (8 problems, 24 stars), then a 4-problem set of the same level from the lesson player
+  const g = await open({ width: 390, height: 844, save: { 'time-master-v1': JSON.stringify({ band: '35', prog: { '35.l1': own }, runs: { '35.l1': 1 } }) }, set: { id: SETID, items: [{ b: '35', p: ['l1'], n: 4, s: 0 }], mine: false } });
+  try {
+    await g.screenIs('intro');
+    await g.frame.click('#tm-go');
+    for (let i = 0; i < 4; i++) { await g.frame.evaluate(() => window.__brbTest.tmRight()); if (i < 3) await g.frame.click('#tm-next'); }
+    let s = await g.state();
+    assert.equal(s.n, 4); assert.equal(s.settled, true);
+    assert.deepEqual(s.save.prog['35.l1'], own, 'the level\'s own record is untouched');
+    assert.deepEqual(s.save.sets['35.l1'], { best: 12, max: 12, right: 4 }, 'the set\'s result is kept beside it');
+    await g.p.waitForTimeout(700);
+    const sent = JSON.parse((await g.msgs('brb:save')).at(-1).data['time-master-v1']);
+    assert.deepEqual(sent.prog['35.l1'], own, 'and so is the save the platform gets');
+    await g.frame.evaluate(() => window.__brbTest.tmMap('35'));
+    assert.match(await g.frame.textContent('#tm-part-l1'), /23 of 24 stars/);
+    // level 2 is open: its line is a description, not its title again
+    const l2 = await g.frame.textContent('#tm-part-l2 .tm-lv-text small');
+    assert.equal(l2, 'Read and set the hands at 15 and 45 minutes');
+    assert.notEqual(l2, await g.frame.textContent('#tm-part-l2 .tm-lv-text b'));
+    await g.shot('map-l2-subtitle-390');
+    assert.equal(g.errors.length, 0, g.errors.join('\n'));
+  } finally { await g.ctx.close(); }
+  // a save an earlier set already broke ("23 of 12 stars"): the max comes back from the level's own run
+  const b = await open({ width: 390, height: 844, save: { 'time-master-v1': JSON.stringify({ band: '35', prog: { '35.l1': { best: 23, max: 12, right: 4 }, '35.l2': { best: 99, max: 24, right: 30 } } }) } });
+  try {
+    await b.frame.evaluate(() => window.__brbTest.tmMap('35'));
+    assert.match(await b.frame.textContent('#tm-part-l1'), /23 of 24 stars/);
+    assert.match(await b.frame.textContent('#tm-part-l2'), /24 of 24 stars/, 'never more than the max');
+    const s = await b.state();
+    assert.deepEqual(s.save.prog['35.l1'], { best: 23, max: 24, right: 4 });
+    assert.equal(b.errors.length, 0, b.errors.join('\n'));
+  } finally { await b.ctx.close(); }
+});
+
+test('the first miss never says the answer: elapsed time counts on from the start, a Yes or No miss shows the answer at once', { skip, timeout: 120_000 }, async () => {
+  const g = await open({ width: 390, height: 844 });
+  try {
+    // Elapsed Time, problem 1: 9:00 AM to 9:45 AM, how long? 30 minutes is a miss
+    await g.frame.evaluate(() => window.__brbTest.tmStart('35', 'l4', 0));
+    let s = await g.state(); assert.equal(s.problem.ask, 'd');
+    await g.frame.evaluate(() => window.__brbTest.tmAnswer(30));
+    s = await g.state();
+    assert.equal(s.feed, 'Start at 9:00 AM and count on to 9:45 AM. How many minutes go by?');
+    assert.doesNotMatch(s.feed, /45 minutes/); assert.equal(s.settled, false); assert.equal(s.tries, 1);
+    await g.shot('elapsed-first-miss-390');
+    // the second miss: now the answer is shown
+    await g.frame.evaluate(() => window.__brbTest.tmAnswer(50));
+    s = await g.state(); assert.equal(s.settled, true); assert.match(s.feed, /The answer is 45 minutes\. Let's go on\.$/);
+    // K-2 Order your day's short or long: two answers, so a miss shows the answer at once
+    await g.frame.evaluate(() => window.__brbTest.tmProblem({ type: 'len', thing: 'song', ans: 'short' }));
+    await g.frame.click('.tm-choice[data-v="long"]');
+    s = await g.state(); assert.equal(s.settled, true);
+    assert.equal(s.feed, "You could do it while a song plays. It takes a short time. Let's go on.");
+    assert.equal(g.errors.length, 0, g.errors.join('\n'));
+  } finally { await g.ctx.close(); }
 });

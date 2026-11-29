@@ -49,6 +49,9 @@ export function canUse(u) {
   if (!on() || !u || u.is_guest || u.banned || isGrownup(u)) return false;
   if (S.isPlatformAdmin(u)) return true;
   if (!S.isSchoolStaff(u) || !onList(u)) return false;
+  // Testers (MANIPULATIVES_USERS, the same list that gives them the Oomba chat: teacher-tools.js isTester) need no plan,
+  // so the Hub can be checked on a site without billing, like staging (the owner, 29 Nov).
+  if (config.manipulativesUsers.includes(String(u.username || '').toLowerCase())) return true;
   return !!teacherPlan(u.id).entitled;
 }
 /** May this account open this class's Homeroom? Its own teachers (and the platform admin); never an archived class. */

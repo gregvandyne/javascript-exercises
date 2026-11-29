@@ -144,7 +144,7 @@ test('timeline: the window is whole hours around the interval, at least two hour
 
 // ---------------------------------------------------------------- feedback and hints
 test('wrong answers: the line names the mistake with the problem\'s own numbers', () => {
-  const T = EN, say = (r) => C.fill(T, r.why.k, r.why.v);
+  const T = EN, say = (r) => C.fill(T, (r.full || r.why).k, (r.full || r.why).v);   // the line with the answer shown
   // 3:45 read as 3:15: quarter to, not quarter past
   let r = C.check({ type: 'read', t: at(3, 45) }, at(3, 15), '35');
   assert.equal(say(r), 'The long hand is on the 9. That is 45 minutes past, so it is quarter to 4, not quarter past.');
@@ -197,7 +197,7 @@ test('Hint after a mistake: the next step of that mistake\'s ladder, beside its 
   const txt = ls => ls.map(h => C.fill(EN, h.k, h.v)).join(' ');
   // K-2 O'clock: 3:00 read as 3:30 (the long hand). The feedback says the long hand is on the 12 for o'clock.
   const p = { type: 'read', t: at(3, 0) }, pick = at(3, 30), why = C.check(p, pick, 'k2');
-  assert.equal(why.ok, false); assert.equal(why.why.k, 'fb.k.long12');
+  assert.equal(why.ok, false); assert.equal(why.why.k, 'fb.k.longTry'); assert.equal(why.full.k, 'fb.k.long12');
   const ladder = [0, 1, 2, 3].map(i => C.hintLines(p, why.last, 'k2', pick, i, why.why));
   assert.equal(txt(ladder[0]), "You picked 3:30. The long hand shows the minutes. On the 12 it is o'clock. On the 6 it is half past.");
   assert.equal(txt(ladder[1]), 'You picked 3:30. The short hand points right at the 3.');
@@ -206,17 +206,22 @@ test('Hint after a mistake: the next step of that mistake\'s ladder, beside its 
   for (const l of ladder) assert.ok(!l.some(h => h.k === 'h.k.long12'), 'never "The long hand points to the 12 for o\'clock." after that very mistake');
   // the short hand: 3:00 read as 4:00
   const why2 = C.check(p, at(4, 0), 'k2');
-  assert.equal(why2.why.k, 'fb.k.short');
+  assert.equal(why2.why.k, 'fb.k.shortTry'); assert.equal(why2.full.k, 'fb.k.short');
   assert.equal(txt(C.hintLines(p, why2.last, 'k2', at(4, 0), 0, why2.why)), 'You picked 4:00. The short hand shows the hour. The hour is 3.');
   // before any answer: the general ladder, the level's hint first
   assert.equal(txt(C.hintLines(p, null, 'k2', undefined, 0)), "The long hand points to the 12 for o'clock.");
   assert.equal(txt(C.hintLines(p, null, 'k2', undefined, 1)), 'The short hand points right at the 3.');
-  // 3-5: a step the feedback already says is left out ("the short hand is just past the 3, so the hour is 3")
+  // 3-5: the first miss's line never says the hour ("Which number has it just passed?"), so the first Hint is the
+  // step it held back ("the short hand has just gone past the 3, so the hour is 3"); the full line restates that step,
+  // so after it the step is left out
   const r = { type: 'read', t: at(3, 20) }, w3 = C.check(r, at(4, 20), '35');
-  assert.equal(w3.why.k, 'fb.hourIs');
+  assert.equal(w3.why.k, 'fb.hourTry'); assert.equal(w3.full.k, 'fb.hourIs');
+  assert.doesNotMatch(C.fill(EN, w3.why.k, w3.why.v), /\b3\b/, 'the first miss does not say the hour');
   const after = [0, 1, 2].map(i => C.hintLines(r, w3.last, '35', at(4, 20), i, w3.why).map(h => h.k));
-  assert.ok(after.every(ks => !ks.includes('h.hourAfter')), 'not said twice');
-  assert.deepEqual(after.map(ks => ks[1]), ['h.count5', 'h.say', 'h.say']);
+  assert.deepEqual(after.map(ks => ks[1]), ['h.hourAfter', 'h.count5', 'h.say']);
+  const afterFull = [0, 1, 2].map(i => C.hintLines(r, w3.last, '35', at(4, 20), i, w3.full).map(h => h.k));
+  assert.ok(afterFull.every(ks => !ks.includes('h.hourAfter')), 'not said twice');
+  assert.deepEqual(afterFull.map(ks => ks[1]), ['h.count5', 'h.say', 'h.say']);
   // Order your day: the feedback already names the picture, so it is not said back again; the next step is the day
   const o = { type: 'order', by: 'routine', acts: ['dinner', 'school', 'breakfast'], ans: ['breakfast', 'school', 'dinner'] }, wo = C.check(o, ['breakfast', 'dinner', 'school'], 'k2');
   assert.equal(wo.why.k, 'fb.k.orderNext');
@@ -315,7 +320,7 @@ test('free minutes: the long hand settles on the whole minute in every band and 
   assert.equal(C.lineStep('35', { type: 'el', a: at(3, 0), b: at(3, 40), ask: 'e' }), 5);
 });
 test('the 2-minute tolerance: only for answers on an hour, half, quarter or five whose skill is not to the minute', () => {
-  const T = EN, say = r => C.fill(T, r.why.k, r.why.v);
+  const T = EN, say = r => C.fill(T, (r.full || r.why).k, (r.full || r.why).v);
   // coarse answers (K-2, 3-5 levels 1 and 2, any answer on a five outside Minutes past and to): within 2 minutes is right
   for (const [band, p] of [['k2', { type: 'set', t: at(6, 30), part: 'k2' }], ['k2', { type: 'set', t: at(7, 0), part: 'k1' }], ['35', { type: 'set', t: at(6, 30), part: 'l1' }], ['35', { type: 'set', t: at(4, 45), part: 'l2' }], ['35', { type: 'set', t: at(4, 50), part: 'gm' }]]) {
     assert.equal(C.tolFor(band, p), 2, `${band} ${p.part}`);
@@ -343,7 +348,7 @@ test('the 2-minute tolerance: only for answers on an hour, half, quarter or five
   // elapsed time and leaving (AM and PM): on a five, 2 off is right; the wrong half of the day is not; 3:07 is exact
   const pe = { type: 'el', a: at(8, 30), b: at(9, 10), ask: 'e', ap: true, part: 'l4' };
   assert.deepEqual({ ...C.check(pe, { t: at(9, 9), pm: false }, '35') }, { ok: true, near: true, at: at(9, 10) });
-  assert.equal(C.check(pe, { t: at(9, 10), pm: true }, '35').why.k, 'fb.wantAm');
+  assert.equal(C.check(pe, { t: at(9, 10), pm: true }, '35').full.k, 'fb.wantAm');
   assert.equal(C.check(pe, { t: at(9, 5), pm: false }, '35').ok, false);
   const p7 = { type: 'el', a: at(15, 0), b: at(15, 7), ask: 'e', ap: true, part: 'l4' };
   assert.equal(C.check(p7, { t: at(3, 8), pm: true }, '35').why.k, 'fb.closeBack', 'an elapsed end not on a five is exact');
@@ -475,7 +480,7 @@ test('digital reading: a digital clock face to set the analog clock from, to mat
   assert.ok(C.gen('35', 'l2', { seed: 0 }).problems.some(p => p.type === 'dread' && p.show === 'words'), '3-5 also picks the words');
   assert.ok(C.gen('35', 'gm', { seed: 0 }).problems.some(p => p.with === 'face'), 'Match the Time has digital faces');
   assert.ok(C.gen('k2', 'gm', { seed: 0 }).problems.some(p => p.with === 'face'));
-  const T = EN, say = r => C.fill(T, r.why.k, r.why.v);
+  const T = EN, say = r => C.fill(T, (r.full || r.why).k, (r.full || r.why).v);
   const p = { type: 'dread', t: at(8, 15), show: 'clocks', choices: [at(8, 15), at(8, 3), at(3, 40), at(9, 15)] };
   assert.equal(C.check(p, at(8, 15), '35').ok, true);
   assert.equal(say(C.check(p, at(8, 3), '35')), 'That clock shows 8:03. Its long hand shows 3 minutes, and we need 15 minutes.');
@@ -603,7 +608,7 @@ test('Day Parts: no owl, and every picture asked belongs to one part of a child\
 
 // ---------------------------------------------------------------- Plan Ahead (3-5): getting there on time
 const PM = (h, m) => ({ t: C.mod(at(h, m), 720), pm: at(h, m) >= 720 });
-const sayWhy = r => C.fill(EN, r.why.k, r.why.v);
+const sayWhy = r => C.fill(EN, (r.full || r.why).k, (r.full || r.why).v);
 const ap = t => C.fill(EN, '{x}', { x: { time: t, ap: true } });
 test('Plan Ahead: a 3-5 level after Day Planner, its own badge, 10 a round, unlocked by Day Planner, assignable', async () => {
   const G = await import('../../server/services/game-sets.js');
@@ -695,7 +700,7 @@ test('Plan Ahead checking: the clock exact (one off is "So close!"), each mistak
   // (a) start getting ready: soccer 4:00 PM, 3:35 PM
   assert.equal(chk(soccer, PM(15, 35)).ok, true);
   let r = chk(soccer, PM(15, 36)); assert.equal(r.ok, false); assert.equal(r.last, 'close'); assert.match(sayWhy(r), /^So close! Your clock says 3:36 PM\./);
-  assert.equal(chk(soccer, { t: at(3, 35), pm: false }).why.k, 'fb.wantPm');
+  assert.equal(chk(soccer, { t: at(3, 35), pm: false }).full.k, 'fb.wantPm'); assert.equal(chk(soccer, { t: at(3, 35), pm: false }).why.k, 'fb.apTry');
   assert.equal(sayWhy(chk(soccer, PM(15, 50))), 'That is when you leave. You still need 15 minutes to get ready first.');
   assert.equal(sayWhy(chk(soccer, PM(15, 40))), 'You forgot the 5 minutes to find your shoes.');
   assert.equal(sayWhy(chk(soccer, PM(15, 45))), 'You forgot the 10 minutes to get dressed.');
@@ -860,8 +865,8 @@ test('Plan Your Day checking: each story\'s mistakes named with its own numbers,
   const chk = (p, a) => C.check(p, a, '35');
   // does it all fit? the finish time against the time
   assert.equal(chk(sched, 'yes').ok, true);
-  assert.equal(sayWhy(chk(sched, 'no')), 'Look again. It all ends at 3:50 PM, before 4:00 PM, so it fits.');
-  assert.equal(sayWhy(chk(sched2, 'yes')), "Look again. It all takes 35 minutes and ends at 4:45 PM, after 4:40 PM, so it doesn't fit.");
+  assert.equal(sayWhy(chk(sched, 'no')), 'It all ends at 3:50 PM, before 4:00 PM, so it fits.');
+  assert.equal(sayWhy(chk(sched2, 'yes')), "It all takes 35 minutes and ends at 4:45 PM, after 4:40 PM, so it doesn't fit.");
   // both in the free minutes: exactly 45 of 45 fits
   assert.equal(sayWhy(chk(bud, 'no')), 'Add them: 25 plus 20 is 45 minutes. That is not more than 45, so both fit.');
   assert.equal(sayWhy(chk(bud2, 'yes')), "Add them: 20 plus 15 is 35 minutes. That is more than 30, so both don't fit.");
@@ -908,4 +913,58 @@ test('Plan Your Day hints: from the story\'s numbers, the hop to the hour after 
     assert.doesNotMatch(v, /[–—]/, `${l} ${k}: no dashes`);
   }
   assert.equal(I18N['en-GB']['ev.show'], 'Your favourite programme starts at {t}.');
+});
+
+// ---------------------------------------------------------------- staging audit: set records, level lines, first misses
+test('the save: a record whose best is more than its max is mended from the level\'s own run, never shown as more', () => {
+  const r = plain(C.repairProg({
+    '35.l1': { best: 23, max: 12, right: 4 },     // a 4-problem set wrote its max over the 8-problem level's best
+    '35.l2': { best: 99, max: 24, right: 30 },    // more than any run holds: clamped
+    '35.l3': { best: 10, max: 12, right: 4 },     // a sound record (an old set's) is kept as it is
+    '35.l4': '<b>', 'k2.k1': { best: 'x' },       // unreadable: dropped
+    '35.gb': { best: 9, max: 30 }, 'zz.q': 1,     // Beat the Clock and unknown parts: as they were
+  }));
+  assert.deepEqual(r, { '35.l1': { best: 23, max: 24, right: 4 }, '35.l2': { best: 24, max: 24, right: 8 }, '35.l3': { best: 10, max: 12, right: 4 }, '35.gb': { best: 9, max: 30 }, 'zz.q': 1 });
+  assert.deepEqual(plain(C.repairProg(null)), {}); assert.deepEqual(plain(C.repairProg([])), {});
+});
+
+test('the level map: every level\'s line is a description, never its title again, in both bands and all 13 languages', () => {
+  for (const [l, T] of Object.entries(I18N)) for (const band of C.BANDS) for (const p of C.PARTS[band]) {
+    const name = T['lv.' + p.id] ?? EN['lv.' + p.id], line = T['lvd.' + p.id] ?? EN['lvd.' + p.id];
+    assert.ok(line && line !== name, `${l} ${band} ${p.id}: "${line}"`);
+  }
+  assert.equal(EN['lvd.l2'], 'Read and set the hands at 15 and 45 minutes');
+});
+
+test('the first miss never says the answer; the full line waits for the answer shown; two-answer questions show it at once', () => {
+  const say = w => C.fill(EN, w.k, w.v);
+  // elapsed time, 9:00 AM to 9:45 AM, 30 picked: count on from the start, no 45
+  let r = C.check({ type: 'el', a: at(9, 0), b: at(9, 45), ask: 'd', ap: true }, 30, '35');
+  assert.equal(say(r.why), 'Start at 9:00 AM and count on to 9:45 AM. How many minutes go by?');
+  assert.equal(say(r.full), 'Count on from 0 minutes to 45 minutes. That is 45 minutes.');
+  // reading: never the time on the clock
+  const reads = [[at(3, 45), at(3, 15)], [at(3, 15), at(3, 3)], [at(7, 45), at(8, 45)], [at(3, 20), at(4, 20)], [at(3, 0), at(12, 15)], [at(3, 25), at(3, 35)], [at(3, 23), at(3, 40)]];
+  for (const [t, pick] of reads) {
+    const w = C.check({ type: 'read', t }, pick, '35'), txt = say(w.why);
+    assert.ok(!txt.includes(C.digital(t)) && !txt.includes(`${C.minute(t)} minutes`) && !/quarter (to|past) \d/.test(txt) && !/hour is \d/.test(txt) && !/\d o'clock/.test(txt), `${C.digital(t)} read as ${C.digital(pick)}: ${txt}`);
+    assert.ok(w.full, 'the full line is kept for the answer shown');
+  }
+  for (const pick of [at(3, 30), at(4, 0)]) { const w = C.check({ type: 'read', t: at(3, 0) }, pick, 'k2'); assert.doesNotMatch(say(w.why), /\b3\b|o'clock/); }
+  assert.equal(say(C.check({ type: 'dread', t: at(8, 15), show: 'words', choices: [] }, at(8, 45), '35').why), 'Those words mean 8:45. Look at the clock again.');
+  // AM or PM with the hands right: which one is not said
+  r = C.check({ type: 'set', t: at(9, 10), ap: true }, { t: at(9, 10), pm: true }, '35');
+  assert.equal(r.why.k, 'fb.apTry'); assert.equal(r.full.k, 'fb.wantAm');
+  // two answers: Yes or No and short or long, every one of them, and nothing else
+  for (const p of [{ type: 'sched' }, { type: 'bud' }, { type: 'len' }, { type: 'plan', ask: 'ontime' }]) assert.equal(C.twoWay(p), true, JSON.stringify(p));
+  for (const p of [{ type: 'plan', ask: 'leave' }, { type: 'part' }, { type: 'read' }, { type: 'el', ask: 'd' }, { type: 'when' }, { type: 'spare' }]) assert.equal(C.twoWay(p), false, JSON.stringify(p));
+  for (const band of C.BANDS) for (const part of C.PARTS[band]) if (part.kind !== 'beat') for (const p of C.gen(band, part.id, { seed: 3 }).problems) {
+    if (p.choices) assert.ok(C.twoWay(p) === (p.choices.length === 2), `${part.id} ${p.type}`);
+  }
+  // their lines are explanations for the answer shown, never "Look again" or "Not yet"
+  for (const k of ['fb.schedFits', 'fb.schedLate', 'fb.budFits', 'fb.budOver', 'fb.planFits', 'fb.planLate', 'fb.k.short2', 'fb.k.long2']) assert.doesNotMatch(EN[k], /Look again|Not yet|Try again/, k);
+  // every try line in every language, with the same places as English
+  const places = s => (s.match(/\{\w+\}/g) || []).sort().join();
+  for (const [l, T] of Object.entries(I18N)) for (const k of ['fb.countOnTry', 'fb.hourTry', 'fb.swapTry', 'fb.qTry', 'fb.minTry', 'fb.minCountTry', 'fb.k.shortTry', 'fb.k.longTry', 'fb.dWordsTry', 'fb.apTry']) {
+    const v = T[k] ?? EN[k]; assert.ok(v, `${l} ${k}`); assert.equal(places(v), places(EN[k]), `${l} ${k}`);
+  }
 });

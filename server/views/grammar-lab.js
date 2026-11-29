@@ -367,7 +367,7 @@ export function reviewPage({ t, p, tp, list }) {
         // a question about a faulty sentence: that sentence struck through with its label, then the sentence fixed
         ? html`<p class="gl-ex gl-ex-fix gl-review-fix"${en}><span class="gl-ba gl-ba-before"><span class="gl-ba-sign" aria-hidden="true">✗</span><span class="sr-only">${t('grammarLab.card.before')}</span> <span class="gl-ba-text">${r.before}</span></span>${r.note ? html` <span class="gl-badge">${r.note}</span>` : ''}<span class="gl-ba gl-ba-after"><span class="gl-ba-sign" aria-hidden="true">✓</span><span class="sr-only">${t('grammarLab.card.after')}</span> <span class="gl-ex-text">${r.text}</span></span></p>`
         : html`<p class="gl-ex-text"${en}>${r.italic ? italicIn(r.text, r.italic) : marked(r.text, r.marks, t)}${r.note ? html` <span class="gl-badge"${en}>${r.note}</span>` : ''}</p>`}
-      <p class="gl-review-s">${t(r.ok ? 'grammarLab.review.firstTry' : 'grammarLab.review.fixed')}</p></li>`)}</ol>`
+      <p class="gl-review-s">${t(r.ok ? 'grammarLab.review.firstTry' : r.hint ? 'grammarLab.review.fixed' : 'grammarLab.review.fixedRetry')}</p></li>`)}</ol>`
       : html`<p>${t('grammarLab.review.none')}</p>`}
   </div>`;
 }

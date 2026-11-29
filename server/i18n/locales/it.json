@@ -5337,6 +5337,30 @@
             "endAsk": "Togliere “{title}” dagli schermi di {class}?",
             "ended": "“{title}” tolto dagli schermi di {class}."
           }
+        },
+        "edits": {
+          "which": "Quale intende?",
+          "activity": "Modificare «{title}» ({game})?",
+          "lessonPlan": "Modificare il piano di lezione «{title}»?",
+          "line": {
+            "problems": "Problemi: {from} → {to}",
+            "level": "Modalità: {from} → {to}",
+            "perStudentOn": "Problemi nuovi per ogni studente",
+            "perStudentOff": "Gli stessi problemi per tutti",
+            "title": "Nome: «{from}» → «{to}»",
+            "grade": "Classe: {from} → {to}",
+            "subject": "Materia: {from} → {to}",
+            "minutes": "Passo {n}: {from} → {to} minuti",
+            "stepTitle": "Passo {n}: «{from}» → «{to}»"
+          },
+          "keepsAdds": "Tiene i problemi che ha e ne aggiunge {more, plural, one {# nuovo} other {# nuovi}} dello stesso tipo.",
+          "assigned": "{count, plural, one {È assegnata a # classe: gli studenti vedranno la modifica la prossima volta che la aprono.} other {È assegnata a # classi: gli studenti vedranno la modifica la prossima volta che la aprono.}}",
+          "changed": "«{title}» modificata.",
+          "changedLesson": "Piano di lezione «{title}» modificato.",
+          "openActivity": "Apri l’attività",
+          "assign": "Assegna",
+          "gradeShort": "Classe {g}",
+          "cannot": "Non si può modificare ora, quindi non è stato cambiato nulla."
         }
       },
       "job": {
@@ -5401,7 +5425,9 @@
         "noLive": "Il gioco dal vivo non è ancora disponibile per i giochi creati nel Builder, quindi non l’ho inviato al Builder e “{title}” resta com’è.",
         "noLiveBoard": "Il gioco dal vivo non è ancora disponibile per i giochi creati nel Builder, quindi non l’ho inviato al Builder e “{title}” resta com’è. Per giocare insieme con tutta la classe, usa Oomba Live: Tabellone Cervello con domande sullo stesso argomento, e ogni studente risponde dal proprio dispositivo. Chiedimelo e ne apro uno per la tua classe.",
         "lesson": "Sto preparando il piano di lezione. La sua scheda qui sotto si completa quando è pronto.",
-        "noSchool": "Un piano di lezione si salva nelle lezioni di una scuola, e questo account non ha ancora una scuola su Oomba, quindi non è stato creato niente."
+        "noSchool": "Un piano di lezione si salva nelle lezioni di una scuola, e questo account non ha ancora una scuola su Oomba, quindi non è stato creato niente.",
+        "confirm": "Questo è il suo gioco «{title}». Controlli le sue parole sulla scheda, poi tocchi Invia al Builder. Fino ad allora non cambia nulla.",
+        "pickGame": "Più di uno dei suoi giochi corrisponde. Quale intende?"
       },
       "q": {
         "kind": "Cosa devo preparare?",
@@ -5553,7 +5579,17 @@
       "olderShown": "È mostrata la versione {n}. La versione {newest} è la più recente, e le modifiche vanno su quella.",
       "etaRange": "Di solito {time}. Puoi continuare a chattare o chiudere questa pagina.",
       "etaGuess": "Circa {time}. Puoi continuare a chattare o chiudere questa pagina.",
-      "etaUnder": "Di solito meno di un minuto. Puoi continuare a chattare o chiudere questa pagina."
+      "etaUnder": "Di solito meno di un minuto. Puoi continuare a chattare o chiudere questa pagina.",
+      "edit": {
+        "title": "Modifica «{title}»",
+        "versions": "La versione {n} resta in Versioni. La modifica sarà la versione {next}.",
+        "first": "La modifica sarà la versione 1.",
+        "send": "Invia al Builder",
+        "notNow": "Non ora",
+        "sent": "Inviato al Builder.",
+        "declined": "Non inviato. Il gioco resta com’è.",
+        "pick": "Quale gioco?"
+      }
     },
     "storybook-setup": {
       "words": "{count, plural, one {# parola} other {# parole}}",
@@ -6497,6 +6533,7 @@
       "levelLonger": "Questo livello ha avuto {n} domande invece di {base}: ogni errore ne aggiunge una, e un livello finisce con due giuste di fila.",
       "doneElsewhere": "Hai già finito questo argomento.",
       "doneAdded": "Sono {base} domande, più {count, plural, one {# per un errore} other {# per gli errori}}.",
+      "doneAddedRow": "Sono {base} domande, più {count, plural, one {# per un errore} other {# per gli errori}} e {extra, plural, one {# per finire un livello con due giuste di fila} other {# per finire i livelli con due giuste di fila}}.",
       "firstTry": "{n} su {total} giuste al primo tentativo"
     },
     "homeroom-helpers": {
@@ -8727,12 +8764,12 @@
       },
       "strategy": {
         "name": "Scacchi e giochi di strategia",
-        "short": "Lezioni ed enigmi di scacchi, forza quattro, rompicapi a blocchi",
+        "short": "Lezioni ed enigmi di scacchi, forza quattro, rompicapi a blocchi, sudoku",
         "title": "Scacchi e giochi di strategia gratis per bambini",
-        "description": "Imparare gli scacchi con brevi lezioni ed enigmi, poi giocare contro un amico o un robot. Più forza quattro e rompicapi a blocchi, gratis per 5-14 anni.",
+        "description": "Imparare gli scacchi con brevi lezioni ed enigmi, poi giocare contro un amico o un robot. Più forza quattro, rompicapi a blocchi e sudoku, gratis per 5-14 anni.",
         "h1": "Scacchi e giochi di strategia per allenare il ragionamento",
-        "lead": "I giochi di strategia chiedono di pianificare, riconoscere schemi e pensare a cosa farà l’altro giocatore. Castle Clash insegna gli scacchi dalla prima mossa, con lezioni, problemi e un robot contro cui giocare.",
-        "tips": "Organizza un club di scacchi con le lezioni e i problemi di Castle Clash, oppure fai giocare due studenti uno contro l’altro su un solo dispositivo.",
+        "lead": "I giochi di strategia chiedono di pianificare, riconoscere schemi e pensare a cosa farà l’altro giocatore. Castle Clash insegna gli scacchi dalla prima mossa, con lezioni, problemi e un robot contro cui giocare. Il sudoku allena la logica un numero alla volta, da un piccolo 4×4 con le figure al classico 9×9.",
+        "tips": "Organizza un club di scacchi con le lezioni e i problemi di Castle Clash, oppure fai giocare due studenti uno contro l’altro su un solo dispositivo. Per un riscaldamento di logica tranquillo, dai ai più piccoli un sudoku 4×4 con le figure e ai più grandi un livello 6×6 o 9×9.",
         "faq": {
           "q1": "I bambini possono imparare gli scacchi da zero?",
           "a1": "Sì. Castle Clash ha una breve lezione per ogni pezzo e 24 enigmi di scacco matto, e poi un robot contro cui giocare su quattro livelli.",
@@ -8741,9 +8778,11 @@
           "q3": "Quanto è forte il robot?",
           "a3": "Il robot di Castle Clash ha quattro livelli, da un inizio tranquillo a una vera sfida.",
           "q4": "Posso imparare gli scacchi insieme a mio figlio?",
-          "a4": "Sì. Le lezioni di Castle Clash partono da come si muove ogni pezzo, quindi anche un adulto che non ha mai giocato può imparare, e poi sfidare il proprio figlio o figlia sullo stesso schermo."
+          "a4": "Sì. Le lezioni di Castle Clash partono da come si muove ogni pezzo, quindi anche un adulto che non ha mai giocato può imparare, e poi sfidare il proprio figlio o figlia sullo stesso schermo.",
+          "q5": "C’è un sudoku per i bambini piccoli?",
+          "a5": "Sì. Il sudoku parte da una piccola griglia 4×4, con una modalità a figure (una mela, una banana, l’uva e una carota al posto dei numeri da 1 a 4) per chi non legge ancora i numeri, poi passa al 6×6 e al classico 9×9. Ogni sudoku ha una sola soluzione, e gli aiuti e il controllo degli errori danno una mano quando uno studente si blocca."
         },
-        "home": "Imparate gli scacchi insieme: una lezione di Castle Clash al giorno, poi una partita uno contro l’altro su un solo schermo."
+        "home": "Imparate gli scacchi insieme: una lezione di Castle Clash al giorno, poi una partita uno contro l’altro su un solo schermo. Oppure risolvete un sudoku fianco a fianco: i 4×4 con le figure usano una mela, una banana, l’uva e una carota al posto dei numeri, così può giocare anche chi non legge ancora i numeri."
       },
       "music": {
         "name": "Giochi musicali",
@@ -17099,6 +17138,8 @@
       "colLast": "Ultima attività",
       "never": "Ancora nessuna attività",
       "unitsGiven": "{count, plural, one {# unità assegnata} other {# unità assegnate}}",
+      "topicsGiven": "{count, plural, one {# argomento assegnato} other {# argomenti assegnati}}",
+      "roomsGiven": "{count, plural, one {# stanza di correzione assegnata} other {# stanze di correzione assegnate}}",
       "progressLink": "Vedi i progressi in Grammar Lab"
     },
     "title": "Grammar Lab",
@@ -17200,6 +17241,7 @@
       "heading": "Rivedi le tue domande",
       "firstTry": "Giusta al primo colpo",
       "fixed": "Corretta dopo un suggerimento",
+      "fixedRetry": "Corretta a un altro tentativo",
       "none": "Padroneggia questo argomento per rivederne le domande."
     },
     "roles": {
