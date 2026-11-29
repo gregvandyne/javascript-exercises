@@ -6493,6 +6493,7 @@
       "levelLonger": "Dieses Level hatte {n} statt {base} Fragen: Jeder Fehler bringt eine dazu, und ein Level endet mit zwei richtigen hintereinander.",
       "doneElsewhere": "Du hast dieses Thema schon geschafft.",
       "doneAdded": "Das sind {base} Fragen, plus {count, plural, one {# für einen Fehler} other {# für Fehler}}.",
+      "doneAddedRow": "Das sind {base} Fragen, plus {count, plural, one {# für einen Fehler} other {# für Fehler}} und {extra, plural, one {# dafür, dass ein Level mit zwei richtigen hintereinander endet} other {# dafür, dass Levels mit zwei richtigen hintereinander enden}}.",
       "firstTry": "{n} von {total} beim ersten Versuch richtig"
     },
     "homeroom-helpers": {
@@ -8723,12 +8724,12 @@
       },
       "strategy": {
         "name": "Schach- und Strategiespiele",
-        "short": "Schachlektionen und -rätsel, Vier in einer Reihe, Blockpuzzles",
+        "short": "Schachlektionen und -rätsel, Vier in einer Reihe, Blockpuzzles, Sudoku",
         "title": "Kostenlose Schach- und Strategiespiele für Kinder",
-        "description": "Schach lernen mit kurzen Lektionen und Rätseln, dann gegen Freunde oder einen Roboter spielen. Dazu Vier in einer Reihe und Blockpuzzles, gratis für 5–14.",
+        "description": "Schach lernen mit kurzen Lektionen und Rätseln, dann gegen Freunde oder einen Roboter spielen. Dazu Vier in einer Reihe, Blockpuzzles und Sudoku, gratis für 5–14.",
         "h1": "Schach- und Strategiespiele, die das Denken fördern",
-        "lead": "Strategiespiele verlangen, vorauszuplanen, Muster zu erkennen und zu überlegen, was der andere tun wird. Castle Clash bringt Schach vom ersten Zug an bei, mit Lektionen, Rätseln und einem Roboter als Gegner.",
-        "tips": "Gründen Sie eine Schach-AG mit den Lektionen und Rätseln von Castle Clash, oder lassen Sie zwei Kinder an einem Gerät gegeneinander spielen.",
+        "lead": "Strategiespiele verlangen, vorauszuplanen, Muster zu erkennen und zu überlegen, was der andere tun wird. Castle Clash bringt Schach vom ersten Zug an bei, mit Lektionen, Rätseln und einem Roboter als Gegner. Sudoku trainiert logisches Denken Zahl für Zahl, vom kleinen 4×4 mit Bildern bis zum klassischen 9×9.",
+        "tips": "Gründen Sie eine Schach-AG mit den Lektionen und Rätseln von Castle Clash, oder lassen Sie zwei Kinder an einem Gerät gegeneinander spielen. Als ruhiges Logik-Warm-up lösen Jüngere ein 4×4-Sudoku mit Bildern, Ältere ein 6×6 oder 9×9.",
         "faq": {
           "q1": "Können Kinder Schach von Grund auf lernen?",
           "a1": "Ja. Castle Clash hat eine kurze Lektion zu jeder Figur und 24 Mattaufgaben, danach einen Roboter als Gegner in vier Stufen.",
@@ -8737,9 +8738,11 @@
           "q3": "Wie stark ist der Roboter?",
           "a3": "Der Roboter von Castle Clash hat vier Stufen, von einem sanften Einstieg bis zu einer echten Herausforderung.",
           "q4": "Kann ich zusammen mit meinem Kind Schach lernen?",
-          "a4": "Ja. Die Lektionen von Castle Clash beginnen damit, wie jede Figur zieht. So können auch Erwachsene, die noch nie gespielt haben, mitlernen und dann am selben Bildschirm gegen ihr Kind spielen."
+          "a4": "Ja. Die Lektionen von Castle Clash beginnen damit, wie jede Figur zieht. So können auch Erwachsene, die noch nie gespielt haben, mitlernen und dann am selben Bildschirm gegen ihr Kind spielen.",
+          "q5": "Gibt es Sudoku für kleine Kinder?",
+          "a5": "Ja. Sudoku beginnt mit einem kleinen 4×4-Feld und einem Bildermodus (Apfel, Banane, Trauben und Karotte statt 1 bis 4) für Kinder, die noch keine Zahlen lesen, und geht dann weiter mit 6×6 und dem klassischen 9×9. Jedes Rätsel hat genau eine Lösung, und Tipps und eine Fehlerprüfung helfen, wenn ein Kind nicht weiterkommt."
         },
-        "home": "Gemeinsam Schach lernen: jeden Tag eine Lektion in Castle Clash, dann an einem Bildschirm gegeneinander spielen."
+        "home": "Gemeinsam Schach lernen: jeden Tag eine Lektion in Castle Clash, dann an einem Bildschirm gegeneinander spielen. Oder löst gemeinsam ein Sudoku: Die 4×4-Bilderrätsel zeigen Apfel, Banane, Trauben und Karotte statt Zahlen, so können auch Kinder mitspielen, die noch keine Zahlen lesen."
       },
       "music": {
         "name": "Musikspiele",
@@ -17105,6 +17108,8 @@
       "colLast": "Zuletzt aktiv",
       "never": "Noch keine Aktivität",
       "unitsGiven": "{count, plural, one {# Einheit zugewiesen} other {# Einheiten zugewiesen}}",
+      "topicsGiven": "{count, plural, one {# Thema zugewiesen} other {# Themen zugewiesen}}",
+      "roomsGiven": "{count, plural, one {# Korrekturraum zugewiesen} other {# Korrekturräume zugewiesen}}",
       "progressLink": "Grammar-Lab-Fortschritt ansehen"
     },
     "title": "Grammar Lab",
@@ -17206,6 +17211,7 @@
       "heading": "Sieh dir deine Fragen an",
       "firstTry": "Beim ersten Mal richtig",
       "fixed": "Nach einem Tipp verbessert",
+      "fixedRetry": "Beim nächsten Versuch verbessert",
       "none": "Meistere dieses Thema, um seine Fragen anzusehen."
     },
     "roles": {

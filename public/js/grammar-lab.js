@@ -84,8 +84,9 @@ function renderHeader() {
   $('#gl-counter').textContent = t('js.grammar-lab.counter', { n: Math.min(summary.counter, summary.total), total: summary.total });
   // what misses added to the topic's questions, said next to the count (the bar's added segments are dashed)
   const added = $('#gl-added');
-  added.hidden = !summary.added;
-  added.textContent = summary.added ? t('js.grammar-lab.counterAdded', { count: summary.added }) : '';
+  // (only real misses: a question that lets a level end on two right in a row is not a miss)
+  added.hidden = !summary.misses;
+  added.textContent = summary.misses ? t('js.grammar-lab.counterAdded', { count: summary.misses }) : '';
   const bar = $('#gl-bar');
   bar.textContent = '';
   for (const b of summary.bar) { const li = document.createElement('li'); li.className = `gl-seg gl-seg-${b}`; bar.appendChild(li); }
@@ -328,6 +329,8 @@ function notice(kind, text = '') {
   const n = $('#gl-notice');
   n.hidden = !kind; n.className = `gl-notice${kind ? ` gl-notice-${kind}` : ''}`; n.textContent = text;
 }
+/** The question whose hint was opened (sent with its tries, so "look back" says "after a hint" only then). */
+let hintFor = null;
 /** The hint control: shown after a wrong answer only, closed until asked for. */
 function hint(text) {
   const btn = $('#gl-hint-btn'), box = $('#gl-hint');
@@ -338,6 +341,7 @@ function hint(text) {
 $('#gl-hint-btn').addEventListener('click', () => {
   const box = $('#gl-hint'), btn = $('#gl-hint-btn');
   box.hidden = !box.hidden;
+  if (!box.hidden && question) hintFor = `${question.id}|${question.n}`;
   btn.setAttribute('aria-expanded', String(!box.hidden));
   btn.textContent = box.hidden ? t('js.grammar-lab.hint') : t('js.grammar-lab.hideHint');
   // (a hint being read stops when it is hidden)
@@ -403,7 +407,7 @@ $('#gl-submit').addEventListener('click', async () => {
   let r;
   const sent = asIs ? AS_IS : question.kind === 'marks' ? [...gapMarks] : typing() ? fixBox().value : question.kind === 'choice' || question.kind === 'fix' ? [picked] : [...marked].sort((a, b) => a - b);
   try {
-    r = await api(`${base}/answer`, { method: 'POST', body: { unit: d.unit, band: d.band, id: question.id, marked: sent } });
+    r = await api(`${base}/answer`, { method: 'POST', body: { unit: d.unit, band: d.band, id: question.id, marked: sent, ...(hintFor === `${question.id}|${question.n}` ? { hinted: true } : {}) } });
   } catch (e) {
     busy = false;
     // Never a dead end: the page picks up from where the run is on the server (another tab or device moved it on or
@@ -508,7 +512,8 @@ function done(closing, { elsewhere = false } = {}) {
   scene('mastery', $('#gl-mastery'), mountMastery);
   // the same counts as the intro and the header: N questions, plus what misses added
   $('#gl-done-n').textContent = [elsewhere ? t('js.grammar-lab.doneElsewhere') : '', t('js.grammar-lab.answered', { count: closing.answered }),
-    closing.added ? t('js.grammar-lab.doneAdded', { base: closing.base, count: closing.added }) : ''].filter(Boolean).join(' ');
+    closing.misses && closing.extra ? t('js.grammar-lab.doneAddedRow', { base: closing.base, count: closing.misses, extra: closing.extra })
+      : closing.misses ? t('js.grammar-lab.doneAdded', { base: closing.base, count: closing.misses }) : ''].filter(Boolean).join(' ');
   // personal, never a ranking: how many were right on the first try
   const acc = $('#gl-done-acc');
   acc.hidden = !closing.of;

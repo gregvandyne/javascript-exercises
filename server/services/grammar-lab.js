@@ -333,13 +333,13 @@ const marksAsWritten = it => {
 const sameMarks = (a, b) => { const A = new Map(a), Bm = new Map(b); return A.size === Bm.size && [...A].every(([g, m]) => Bm.get(g) === m); };
 /** One try on the question on screen. -> { result, kind, levelDone, mastered, summary, question, hint, win } or null
  *  when there is no question to answer. win: 'mastered' (recorded) | 'pending' (a guest's, kept until sign-in). */
-export function answerRun(user, t, marked) {
+export function answerRun(user, t, marked, { hinted = false } = {}) {
   const s = readRun(user, t.id);
   if (!s || s.mastered || !s.cur) return null;
   const item = t.items[s.cur.item];
   const result = grade(item, marked, kindOf(t, item), { missed: !!s.cur.missed });
   if (!result) return null;
-  const out = M.answer(s, result);
+  const out = M.answer(s, result, { hinted: hinted === true });
   saveRun(user, t.id, s);
   let win = null;
   if (out.mastered) {
@@ -374,7 +374,7 @@ export function reviewOf(user, t) {
   const s = readRun(user, t.id);
   const list = s && (s.mastered ? s.history : s.lastMastered);
   if (!list) return [];
-  return list.map(h => ({ ...rightOf(t, t.items[h.item]), ok: h.ok }));
+  return list.map(h => ({ ...rightOf(t, t.items[h.item]), ok: h.ok, ...(h.ok ? {} : { hint: !!h.hint }) }));
 }
 
 // ------------------------------------------------------------------------------------------------- Mistake Hunt rooms

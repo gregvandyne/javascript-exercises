@@ -117,7 +117,10 @@ export function studentBody({ t, f, c, v }) {
 /** The class Progress page's Grammar Lab panel (routes/progress.js), beside the other courses' panels. */
 export function progressPanel({ t, c, g }) {
   const started = g.students.filter(s => Object.values(s.cells).some(x => x.state !== 'none')).length;
+  // what was given, named for what it is: units, topics, proofread rooms (each only when there is one)
+  const given = [g.given.units && t('grammarLab.teach.unitsGiven', { count: g.given.units }), g.given.topics && t('grammarLab.teach.topicsGiven', { count: g.given.topics }),
+    g.given.rooms && t('grammarLab.teach.roomsGiven', { count: g.given.rooms })].filter(Boolean);
   return html`<section class="panel coursepanel glt-panel" id="course-grammar-lab"><h2>🔤 ${t('grammarLab.title')}</h2>
-    <p class="small muted">${t('progress.courses.started', { started, total: g.students.length })}&nbsp;· ${t('grammarLab.teach.unitsGiven', { count: g.all.length })}</p>
+    <p class="small muted">${[t('progress.courses.started', { started, total: g.students.length }), ...given].join(' · ')}</p>
     <p><a class="btn" href="/class/${c.id}/grammar-lab" id="glt-progress-link">📊 ${t('grammarLab.teach.progressLink')}</a></p></section>`;
 }
