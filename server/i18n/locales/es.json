@@ -6544,6 +6544,7 @@
       "levelLonger": "Este nivel tuvo {n} preguntas en vez de {base}: cada fallo suma una, y un nivel termina con dos aciertos seguidos.",
       "doneElsewhere": "Ya terminaste este tema.",
       "doneAdded": "Son {base} preguntas, más {count, plural, one {# por un fallo} other {# por fallos}}.",
+      "doneAddedRow": "Son {base} preguntas, más {count, plural, one {# por un fallo} other {# por fallos}} y {extra, plural, one {# para terminar un nivel con dos aciertos seguidos} other {# para terminar niveles con dos aciertos seguidos}}.",
       "firstTry": "{n} de {total} bien al primer intento"
     },
     "homeroom-helpers": {
@@ -8774,12 +8775,12 @@
       },
       "strategy": {
         "name": "Juegos de ajedrez y estrategia",
-        "short": "Lecciones y problemas de ajedrez, cuatro en línea y bloques que caen",
+        "short": "Lecciones y problemas de ajedrez, cuatro en línea, bloques que caen y sudoku",
         "title": "Juegos de ajedrez y estrategia gratis para niños",
-        "description": "Aprender ajedrez con lecciones cortas y problemas, y jugar contra un amigo o un robot. Además, cuatro en línea y bloques que caen. Gratis, de 5 a 14 años.",
+        "description": "Aprender ajedrez con lecciones cortas y problemas, y jugar contra un amigo o un robot. Además, cuatro en línea, bloques que caen y sudoku. Gratis, de 5 a 14 años.",
         "h1": "Juegos de ajedrez y estrategia que desarrollan el pensamiento",
-        "lead": "Los juegos de estrategia piden planificar, descubrir patrones y pensar en lo que hará el otro jugador. Castle Clash enseña ajedrez desde el primer movimiento, con lecciones, problemas y un robot contra quien jugar.",
-        "tips": "Organice un club de ajedrez con las lecciones y problemas de Castle Clash, o ponga a dos alumnos a jugar entre sí en un mismo dispositivo.",
+        "lead": "Los juegos de estrategia piden planificar, descubrir patrones y pensar en lo que hará el otro jugador. Castle Clash enseña ajedrez desde el primer movimiento, con lecciones, problemas y un robot contra quien jugar. El sudoku entrena la lógica número a número, desde un pequeño 4×4 con dibujos hasta el clásico 9×9.",
+        "tips": "Organice un club de ajedrez con las lecciones y problemas de Castle Clash, o ponga a dos alumnos a jugar entre sí en un mismo dispositivo. Para un calentamiento tranquilo de lógica, dé a los más pequeños un sudoku 4×4 con dibujos y a los mayores un nivel 6×6 o 9×9.",
         "faq": {
           "q1": "¿Pueden los niños aprender ajedrez desde cero?",
           "a1": "Sí. Castle Clash tiene una lección corta para cada pieza y 24 problemas de jaque mate, y después un robot con cuatro niveles.",
@@ -8788,9 +8789,11 @@
           "q3": "¿Qué tan difícil es el robot?",
           "a3": "El robot de Castle Clash tiene cuatro niveles, de un comienzo suave a un verdadero desafío.",
           "q4": "¿Puedo aprender ajedrez junto con mi hijo o hija?",
-          "a4": "Sí. Las lecciones de Castle Clash empiezan por cómo se mueve cada pieza, así que un adulto que nunca ha jugado también puede aprender, y luego jugar contra su hijo o hija en la misma pantalla."
+          "a4": "Sí. Las lecciones de Castle Clash empiezan por cómo se mueve cada pieza, así que un adulto que nunca ha jugado también puede aprender, y luego jugar contra su hijo o hija en la misma pantalla.",
+          "q5": "¿Hay sudoku para niños pequeños?",
+          "a5": "Sí. El sudoku empieza con un tablero pequeño de 4×4, con un modo de dibujos (una manzana, un plátano, uvas y una zanahoria en lugar de 1 a 4) para los niños que aún no leen números, y luego sube a 6×6 y al clásico 9×9. Cada sudoku tiene una sola solución, y las pistas y la revisión de errores ayudan cuando un alumno se atasca."
         },
-        "home": "Aprendan ajedrez juntos: una lección de Castle Clash al día y luego una partida entre ustedes en una sola pantalla."
+        "home": "Aprendan ajedrez juntos: una lección de Castle Clash al día y luego una partida entre ustedes en una sola pantalla. O resuelvan un sudoku juntos: los de 4×4 con dibujos usan una manzana, un plátano, uvas y una zanahoria en lugar de números, así que también pueden jugar los niños que aún no leen números."
       },
       "music": {
         "name": "Juegos de música",
@@ -17156,6 +17159,8 @@
       "colLast": "Última actividad",
       "never": "Sin actividad todavía",
       "unitsGiven": "{count, plural, one {# unidad asignada} other {# unidades asignadas}}",
+      "topicsGiven": "{count, plural, one {# tema asignado} other {# temas asignados}}",
+      "roomsGiven": "{count, plural, one {# sala de corrección asignada} other {# salas de corrección asignadas}}",
       "progressLink": "Ver el progreso en Grammar Lab"
     },
     "title": "Grammar Lab",
@@ -17257,6 +17262,7 @@
       "heading": "Repasa tus preguntas",
       "firstTry": "Bien a la primera",
       "fixed": "Corregida tras una pista",
+      "fixedRetry": "Corregida en otro intento",
       "none": "Domina este tema para repasar sus preguntas."
     },
     "roles": {

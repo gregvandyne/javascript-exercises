@@ -491,6 +491,9 @@ window.SoloBank = (function () {
   }
   function showResult(r) {
     if (host) return;
+    // The end: the server tells each player their own result (no question, no `ok`); the end card says it. Never read
+    // as one more wrong answer (audit 7: "Not this time!" in the live text after the end).
+    if (r.i == null && r.of != null) return;
     myAsked++; if (r.ok && !r.none) myRight++;
     if (r.none) { $('note').textContent = t('timeUp'); $('note').className = 'qr-note bad'; myStreak = 0; setCombo(); return; }
     var note = $('note');

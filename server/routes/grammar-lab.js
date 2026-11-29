@@ -160,7 +160,7 @@ function apiTopic(req, res, { forRoom = false } = {}) {
 function closingOf(u, tp, p, sm, win) {
   let next = null;
   try { const nxt = GL.nextTopic(u, p, tp.id); next = nxt ? { title: nxt.topic.title, href: V.topicHref(nxt.unit, nxt.topic.id) } : null; } catch (e) { log('warn', 'grammar-lab next topic', { topic: tp.id, error: String(e && e.message) }); }
-  return { answered: sm.counter, firstTry: sm.firstTry, of: sm.answered, base: sm.base, added: sm.added, next, win,
+  return { answered: sm.counter, firstTry: sm.firstTry, of: sm.answered, base: sm.base, added: sm.added, misses: sm.misses, extra: sm.extra, next, win,
     also: GL.alsoIn(tp.id, p).map(x => x.title), ...(GL.room(tp.id) ? { room: GL.roomHref(p.id, tp.id, p.band) } : {}) };
 }
 /** Where this player's run stands now, for a page to pick up from (a try that failed, a stale page, a second device):
@@ -193,7 +193,7 @@ router.post('/api/courses/grammar-lab/topic/:topic/answer', ...api, (req, res) =
   const on = run && GL.questionFor(x.tp, run);
   // (the page picks up from where the run is: its question, or the mastery screen when it was finished elsewhere)
   if (!on || on.id !== b.id) return res.status(409).json({ error: req.t('errors.api.badRequest'), ...runState(x.u, x.tp, x.p) });
-  const r = GL.answerRun(x.u, x.tp, b.marked);
+  const r = GL.answerRun(x.u, x.tp, b.marked, { hinted: b.hinted === true });
   if (!r) return res.status(400).json({ error: req.t('errors.api.badRequest') });
   const out = { result: r.result, kind: r.kind, levelDone: r.levelDone, mastered: r.mastered, summary: r.summary, question: r.question, hint: r.hint, ...(r.after ? { after: r.after } : {}) };
   // The next topic, worked out now: never a mastered one (this unit first, then the band's other units).

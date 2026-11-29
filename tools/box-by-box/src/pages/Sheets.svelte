@@ -268,13 +268,8 @@
 						</div>
 					</div>
 					{#if renaming === s.id}
-						<form
-							class="rename"
-							onsubmit={(e) => {
-								e.preventDefault();
-								saveName(s);
-							}}
-						>
+						<!-- No <form>: the game frame is sandboxed without forms, so a submit would be blocked before it ran. -->
+						<div class="rename">
 							<label class="sr-only" for="bb-rename-{s.id}">{t('ui.ws.renameLabel')}</label>
 							<input
 								id="bb-rename-{s.id}"
@@ -287,10 +282,13 @@
 									if (e.key === 'Escape') {
 										renaming = null;
 										moreOf(s.id)?.focus();
+									} else if (e.key === 'Enter' && !e.isComposing) {
+										e.preventDefault();
+										if (busy !== s.id) saveName(s);
 									}
 								}}
 							/>
-							<button type="submit" class="btn-primary small" id="bb-rename-ok" disabled={busy === s.id}>{t('ui.ws.renameSave')}</button>
+							<button type="button" class="btn-primary small" id="bb-rename-ok" disabled={busy === s.id} onclick={() => saveName(s)}>{t('ui.ws.renameSave')}</button>
 							<button
 								type="button"
 								class="btn-ghost small"
@@ -299,7 +297,7 @@
 									moreOf(s.id)?.focus();
 								}}>{t('ui.ws.cancel')}</button
 							>
-						</form>
+						</div>
 					{/if}
 					{#if asking === s.id}
 						<div class="ask">

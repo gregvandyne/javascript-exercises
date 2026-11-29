@@ -58,6 +58,7 @@ const packs = {
     return [
       'PICTURES. Every page gets one picture, drawn by the app from ready-made art (you never draw or describe images). For each page give "pic": {"world": WORLD, "mood": MOOD, "chars": [{"name": CAST NAME, "pos": "left" | "center" | "right"}], "props": [PROP]} and "alt": one plain sentence saying what the picture shows, for a reader who cannot see it.',
       '- The book has a "cast": [{"name": "Pip", "art": CHARACTER}]: each character of the story once, with the one CHARACTER id that draws them. The same name is always drawn the same way on every page. Give a person-like character a hero id; an animal character the closest animal id. At most 8 in the cast, at most 3 in one picture.',
+      '- When no CHARACTER is the animal or person the story has (a duck when there is no duck), use the closest one and say so plainly in "reply", in one short sentence in everyday words, like "There\'s no duck picture yet, so I used a goldfish." Never mention ids, sprites, packs or how art is matched.',
       '- Keep one world for scenes in the same place; change the world when the story moves. Pick the mood that fits the page. Props are optional (0 to 3 from that world\'s list).',
       `MOODS: ${MOODS.join(', ')}. SPOTS: ${POSITIONS.join(', ')}.`,
       `WORLDS (id: name; its props):\n${Object.entries(c.worlds).map(([id, w]) => `- ${id}: ${w.name}; props ${Object.keys(w.props.items).join(', ')}`).join('\n')}`,

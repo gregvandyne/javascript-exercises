@@ -6545,6 +6545,7 @@
       "levelLonger": "Questo livello ha avuto {n} domande invece di {base}: ogni errore ne aggiunge una, e un livello finisce con due giuste di fila.",
       "doneElsewhere": "Hai già finito questo argomento.",
       "doneAdded": "Sono {base} domande, più {count, plural, one {# per un errore} other {# per gli errori}}.",
+      "doneAddedRow": "Sono {base} domande, più {count, plural, one {# per un errore} other {# per gli errori}} e {extra, plural, one {# per finire un livello con due giuste di fila} other {# per finire i livelli con due giuste di fila}}.",
       "firstTry": "{n} su {total} giuste al primo tentativo"
     },
     "homeroom-helpers": {
@@ -8775,12 +8776,12 @@
       },
       "strategy": {
         "name": "Scacchi e giochi di strategia",
-        "short": "Lezioni ed enigmi di scacchi, forza quattro, rompicapi a blocchi",
+        "short": "Lezioni ed enigmi di scacchi, forza quattro, rompicapi a blocchi, sudoku",
         "title": "Scacchi e giochi di strategia gratis per bambini",
-        "description": "Imparare gli scacchi con brevi lezioni ed enigmi, poi giocare contro un amico o un robot. Più forza quattro e rompicapi a blocchi, gratis per 5-14 anni.",
+        "description": "Imparare gli scacchi con brevi lezioni ed enigmi, poi giocare contro un amico o un robot. Più forza quattro, rompicapi a blocchi e sudoku, gratis per 5-14 anni.",
         "h1": "Scacchi e giochi di strategia per allenare il ragionamento",
-        "lead": "I giochi di strategia chiedono di pianificare, riconoscere schemi e pensare a cosa farà l’altro giocatore. Castle Clash insegna gli scacchi dalla prima mossa, con lezioni, problemi e un robot contro cui giocare.",
-        "tips": "Organizza un club di scacchi con le lezioni e i problemi di Castle Clash, oppure fai giocare due studenti uno contro l’altro su un solo dispositivo.",
+        "lead": "I giochi di strategia chiedono di pianificare, riconoscere schemi e pensare a cosa farà l’altro giocatore. Castle Clash insegna gli scacchi dalla prima mossa, con lezioni, problemi e un robot contro cui giocare. Il sudoku allena la logica un numero alla volta, da un piccolo 4×4 con le figure al classico 9×9.",
+        "tips": "Organizza un club di scacchi con le lezioni e i problemi di Castle Clash, oppure fai giocare due studenti uno contro l’altro su un solo dispositivo. Per un riscaldamento di logica tranquillo, dai ai più piccoli un sudoku 4×4 con le figure e ai più grandi un livello 6×6 o 9×9.",
         "faq": {
           "q1": "I bambini possono imparare gli scacchi da zero?",
           "a1": "Sì. Castle Clash ha una breve lezione per ogni pezzo e 24 enigmi di scacco matto, e poi un robot contro cui giocare su quattro livelli.",
@@ -8789,9 +8790,11 @@
           "q3": "Quanto è forte il robot?",
           "a3": "Il robot di Castle Clash ha quattro livelli, da un inizio tranquillo a una vera sfida.",
           "q4": "Posso imparare gli scacchi insieme a mio figlio?",
-          "a4": "Sì. Le lezioni di Castle Clash partono da come si muove ogni pezzo, quindi anche un adulto che non ha mai giocato può imparare, e poi sfidare il proprio figlio o figlia sullo stesso schermo."
+          "a4": "Sì. Le lezioni di Castle Clash partono da come si muove ogni pezzo, quindi anche un adulto che non ha mai giocato può imparare, e poi sfidare il proprio figlio o figlia sullo stesso schermo.",
+          "q5": "C’è un sudoku per i bambini piccoli?",
+          "a5": "Sì. Il sudoku parte da una piccola griglia 4×4, con una modalità a figure (una mela, una banana, l’uva e una carota al posto dei numeri da 1 a 4) per chi non legge ancora i numeri, poi passa al 6×6 e al classico 9×9. Ogni sudoku ha una sola soluzione, e gli aiuti e il controllo degli errori danno una mano quando uno studente si blocca."
         },
-        "home": "Imparate gli scacchi insieme: una lezione di Castle Clash al giorno, poi una partita uno contro l’altro su un solo schermo."
+        "home": "Imparate gli scacchi insieme: una lezione di Castle Clash al giorno, poi una partita uno contro l’altro su un solo schermo. Oppure risolvete un sudoku fianco a fianco: i 4×4 con le figure usano una mela, una banana, l’uva e una carota al posto dei numeri, così può giocare anche chi non legge ancora i numeri."
       },
       "music": {
         "name": "Giochi musicali",
@@ -17157,6 +17160,8 @@
       "colLast": "Ultima attività",
       "never": "Ancora nessuna attività",
       "unitsGiven": "{count, plural, one {# unità assegnata} other {# unità assegnate}}",
+      "topicsGiven": "{count, plural, one {# argomento assegnato} other {# argomenti assegnati}}",
+      "roomsGiven": "{count, plural, one {# stanza di correzione assegnata} other {# stanze di correzione assegnate}}",
       "progressLink": "Vedi i progressi in Grammar Lab"
     },
     "title": "Grammar Lab",
@@ -17258,6 +17263,7 @@
       "heading": "Rivedi le tue domande",
       "firstTry": "Giusta al primo colpo",
       "fixed": "Corretta dopo un suggerimento",
+      "fixedRetry": "Corretta a un altro tentativo",
       "none": "Padroneggia questo argomento per rivederne le domande."
     },
     "roles": {
