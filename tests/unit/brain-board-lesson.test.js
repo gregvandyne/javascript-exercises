@@ -13,6 +13,10 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+// A static import, not a top-level await: with an await here the first tests ran and finished during it, so the file's
+// test.after (closing Chromium) ran before the browser tests had even started, and Chromium then kept the file from
+// ever exiting (the whole suite waited on it).
+import { frameDocument, frameCsp, SANDBOX } from '../../server/services/frame.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const HTML = fs.readFileSync(path.join(ROOT, 'seed-games/brain-board.html'), 'utf8');
@@ -71,7 +75,6 @@ const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chro
   path.join(os.homedir(), '.cache/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-linux64/chrome-headless-shell')];
 const exe = process.env.BRB_CHROMIUM || LOCAL.find(f => fs.existsSync(f));
 const skip = !exe && !process.env.PLAYWRIGHT_BROWSERS_PATH ? 'no Chromium on this machine' : false;
-const { frameDocument, frameCsp, SANDBOX } = await import('../../server/services/frame.js');
 const HOST = 'http://game.invalid';
 const TYPES = { js: 'text/javascript', woff2: 'font/woff2', css: 'text/css', json: 'application/json', png: 'image/png', jpg: 'image/jpeg', svg: 'image/svg+xml' };
 let browser;

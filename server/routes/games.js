@@ -430,7 +430,9 @@ router.get('/shots/:file', (req, res) => {
   if (!fs.existsSync(file)) return res.status(404).end();
   const open = live && games.openToAll(g) && g.status === 'published' && !g.hidden_reason;
   res.set({ 'Cache-Control': open ? 'public, max-age=604800, immutable' : 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
-  res.type('jpg').sendFile(file);
+  // dotfiles: 'allow': the path is ours (the data folder and the version's id). Without it a data folder under a hidden
+  // folder (a checkout in ~/.something) turns every picture into a 404 thrown as a server error.
+  res.type('jpg').sendFile(file, { dotfiles: 'allow' });
 });
 
 router.get('/frame/:token', (req, res) => {

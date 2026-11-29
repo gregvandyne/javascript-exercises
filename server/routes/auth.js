@@ -276,7 +276,7 @@ router.get('/avatars/:id', (req, res) => {
   res.set({ 'Cache-Control': 'private, max-age=600', Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff' });
   if (!u) return res.status(404).end();
   const file = photos.fileFor(u.id);
-  if (photos.canSeePhoto(req.user, u) && fs.existsSync(file)) return res.type('jpg').sendFile(file);
+  if (photos.canSeePhoto(req.user, u) && fs.existsSync(file)) return res.type('jpg').sendFile(file, { dotfiles: 'allow' });   // our own path (see routes/games.js /shots)
   res.type('image/svg+xml').send(photos.emojiSvg(u));
 });
 

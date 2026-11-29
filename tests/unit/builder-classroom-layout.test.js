@@ -1,7 +1,8 @@
-// The game-type step of /build/new in a real browser, for a teacher and for a kid: "For your class" shown first for a
-// teacher (the games one tap away), the games first for a kid; a classroom type skips the steps it has no use for (a
-// survey: 2D or 3D, world, characters and what it teaches) and the progress counts only the steps left; the plan
-// lists only those; switching groups keeps the pick. No sideways scroll on a desktop or an iPhone.
+// The game-type step of /build/new in a real browser, for a teacher and for a kid, on the tracks of "Make a game: three
+// tracks" (docs/decisions.md): Classroom game shows only the classroom kinds and Arcade game only the games, with no tabs
+// to cross over, and switching tracks lets go of a kind picked in the other; a classroom type skips the steps it has no
+// use for (a survey: 2D or 3D, world, characters and what it teaches) and the progress counts only the steps left; the
+// plan lists only those. No sideways scroll on a desktop or an iPhone.
 // CLASSROOM_SHOTS=<dir> also saves pictures of the step (teacher, desktop and iPhone). Skipped when no Chromium is installed.
 process.env.BRB_DB = ':memory:';
 process.env.BRB_SILENT = '1';
@@ -36,26 +37,33 @@ test.before(async () => {
 });
 test.after(async () => { if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 /** A signed-in page on /build/new: a teacher (school staff) or a kid. */
-async function open({ teacher, ...ctxOpts }) {
+async function open({ teacher, kind = null, ...ctxOpts }) {
   const ctx = await browser.newContext(ctxOpts), page = await ctx.newPage();
   const name = `${teacher ? 'Teach' : 'Kid'}Room${'ABCDEFGHIJ'[n++]}`;
   const r = await page.request.post(`${BASE}/api/auth/signup`, { data: { username: name, password: 'secret12' } }); assert.equal(r.status(), 200, await r.text());
   if (teacher) { const u = auth.getUserByName(name), school = S.createSchool(u, { name: `School ${name}` }).school; q.run('INSERT INTO school_members(school_id, user_id, role, joined_at) VALUES (?,?,?,?)', school.id, u.id, 'teacher', now()); }
   const errors = []; page.on('pageerror', e => errors.push(String(e)));
-  // a teacher starts on Classroom activity: Arcade game, then "Help me choose" (today's steps)
-  await page.goto(`${BASE}/build/new`); if (teacher) await page.click('.su-kind[data-kind="arcade"]'); await page.click('#su-guide');
-  await page.waitForSelector('.su-screen[data-screen="type"]:not([hidden])');
+  // a teacher starts on Classroom activity, a kid on Arcade game; kind picks the track, then "Help me choose"
+  await page.goto(`${BASE}/build/new`); await track(page, kind);
   return { ctx, page, errors };
 }
+/** From the first screen: pick a track (Classroom game or Arcade game, or the one already picked) and Help me choose. */
+async function track(page, kind) {
+  if (kind) await page.click(`.su-kind[data-kind="${kind}"]`);
+  await page.click('#su-guide');
+  await page.waitForSelector('.su-screen[data-screen="type"]:not([hidden])');
+}
+const tabsShown = page => page.$$eval('[data-tgroup-btn]', b => b.filter(x => x.offsetParent !== null).length);
+const backToStart = async page => { await page.click('.su-screen[data-screen="type"] [data-go="back"]'); await page.waitForSelector('.su-screen[data-screen="start"]:not([hidden])'); };
 const visibleCards = page => page.$$eval('.su-screen[data-screen="type"] .su-card', els => els.filter(e => e.offsetParent !== null).map(e => e.dataset.card));
 const next = page => page.click('.su-screen:not([hidden]) [data-go="next"]');
 const screen = page => page.$eval('.su-screen:not([hidden])', el => el.dataset.screen);
 const noScroll = page => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
 for (const [label, opts] of [['desktop', { viewport: { width: 1280, height: 800 } }], ['iPhone', devices['iPhone 13'] ? { ...devices['iPhone 13'], defaultBrowserType: undefined } : { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
-  test(`teacher, ${label}: "For your class" is shown first; a survey skips to the extras and the plan lists two steps`, { skip }, async () => {
-    const { ctx, page, errors } = await open({ teacher: true, ...opts });
-    assert.deepEqual(await page.$$eval('[data-tgroup-btn]', b => b.map(x => `${x.dataset.tgroupBtn}:${x.getAttribute('aria-pressed')}`)), ['class:true', 'games:false']);
+  test(`teacher, ${label}: Classroom game shows the classroom kinds, Arcade game the games; a survey skips to the extras and the plan lists two steps`, { skip }, async () => {
+    const { ctx, page, errors } = await open({ teacher: true, kind: 'classgame', ...opts });
+    assert.equal(await tabsShown(page), 0, 'no tabs to cross over');
     assert.deepEqual(await visibleCards(page), ['quiet', 'categories', 'survey', 'bingo', 'flashcards', 'exitticket', 'spinner', 'scoreboard', 'quiz', 'word', 'memory', 'else']);
     assert.ok(await noScroll(page));
     const sizes = await page.$$eval('.su-screen[data-screen="type"] .su-card', els => [...new Set(els.filter(e => e.offsetParent !== null).map(e => { const r = e.getBoundingClientRect(); return `${Math.round(r.width)}x${Math.round(r.height)}`; }))]);
@@ -63,12 +71,13 @@ for (const [label, opts] of [['desktop', { viewport: { width: 1280, height: 800 
     if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: `${SHOTS}/type-step-teacher-${label}.png`, fullPage: true }); }
     await page.click('.su-pick[data-step="type"][data-id="survey"]');
     assert.match(await page.textContent('.su-screen[data-screen="type"] .su-count'), /Step 1 of 3/);
-    // the games are one tap away, and the pick is kept while they look
-    await page.click('[data-tgroup-btn="games"]');
+    // Arcade game: only the games; the survey picked on the other track is let go
+    await backToStart(page); await track(page, 'arcade');
     assert.deepEqual(await visibleCards(page), ['adventure', 'runner', 'catch', 'duel', 'board', 'else']);
+    assert.equal(await page.getAttribute('.su-pick[data-id="survey"]', 'aria-pressed'), 'false');
     if (SHOTS) await page.screenshot({ path: `${SHOTS}/type-step-teacher-${label}-games.png`, fullPage: true });
-    await page.click('[data-tgroup-btn="class"]');
-    assert.equal(await page.getAttribute('.su-pick[data-id="survey"]', 'aria-pressed'), 'true');
+    await backToStart(page); await track(page, 'classgame');
+    await page.click('.su-pick[data-step="type"][data-id="survey"]');
     await next(page); assert.equal(await screen(page), 'play', 'no 2D or 3D, world or characters for a survey');
     assert.match(await page.textContent('.su-screen[data-screen="play"] .su-count'), /Step 2 of 3/);
     await next(page); assert.equal(await screen(page), 'extras', 'and nothing to teach');
@@ -84,18 +93,18 @@ for (const [label, opts] of [['desktop', { viewport: { width: 1280, height: 800 
   });
 }
 
-test('kid: the games first in today\'s order, kid-suitable classroom types one tap away; bingo skips to "How will it be played?"', { skip }, async () => {
+test('kid: starts on Arcade game with the games in today\'s order; Classroom game has the kid-suitable classroom types; bingo skips to "How will it be played?"', { skip }, async () => {
   const { ctx, page, errors } = await open({ teacher: false, viewport: { width: 390, height: 844 } });
-  assert.deepEqual(await page.$$eval('[data-tgroup-btn]', b => b.map(x => `${x.dataset.tgroupBtn}:${x.getAttribute('aria-pressed')}`)), ['games:true', 'class:false']);
+  assert.equal(await tabsShown(page), 0, 'no tabs to cross over');
   assert.deepEqual(await visibleCards(page), ['adventure', 'runner', 'catch', 'quiz', 'memory', 'word', 'duel', 'board', 'else']);
-  await page.click('[data-tgroup-btn="class"]');
+  await backToStart(page); await track(page, 'classgame');
   assert.deepEqual(await visibleCards(page), ['quiet', 'categories', 'bingo', 'flashcards', 'spinner', 'scoreboard', 'else']);
   await page.click('.su-pick[data-step="type"][data-id="bingo"]');
   await next(page); assert.equal(await screen(page), 'play'); assert.match(await page.textContent('.su-screen[data-screen="play"] .su-count'), /Step 2 of 4/);
   await next(page); assert.equal(await screen(page), 'learn'); assert.match(await page.textContent('.su-screen[data-screen="learn"] .su-count'), /Step 3 of 4/);
   await page.click('.su-screen[data-screen="learn"] [data-go="back"]');
   // changing to a game brings every step back
-  await page.click('.su-screen[data-screen="play"] [data-go="back"]'); await page.click('[data-tgroup-btn="games"]');
+  await page.click('.su-screen[data-screen="play"] [data-go="back"]'); await backToStart(page); await track(page, 'arcade');
   await page.click('.su-pick[data-step="type"][data-id="runner"]'); await next(page);
   assert.equal(await screen(page), 'look'); assert.match(await page.textContent('.su-screen[data-screen="look"] .su-count'), /Step 2 of 7/);
   assert.ok(await noScroll(page));
