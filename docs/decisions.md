@@ -17872,3 +17872,20 @@ Renew; startup suspension, kept and shown, never renewed; an aide who left the s
 platform admin opens the Hub but not the notebook; audit), homeroom-watch-privacy.test.js (the class sign-in today,
 another day, a second device, marked Here; opt-in Ask, Not now, Allow, Stop sharing, per live class; an aide cannot ask;
 Absent and At home; the indicator and Pause screens), and the existing watch, live, reading, K-2 and parents tests.
+
+## The Hub on /privacy (29 Nov 2026)
+
+The owner approved putting the Hub's privacy section live before the lawyer's review. /privacy gets `info.privacy.hub`
+("The Hub", after the teaching companion, for every reader, always shown since the Hub is open), in all 13 languages,
+from the draft read against the code. The text has no open questions: each one became an owner decision (platform
+administrators open any Hub for support or safety but never read notebooks; retention stated as it is, with no timer
+promised for Hub records; the action record described without a deletion promise; subs see first names only) or a
+question for the lawyer (docs/legal-review.md "Hub privacy section", 13 questions). It matches the Hub fixes merged in
+#735 (0bb30bf05), verified in the code: aides from the class's own school for a year at a time, re-checked on every
+request; a teacher reads only their class's tab while the student is in it, and aides, subs and admins never; screens
+only in the room or after Allow, never for Absent or At home, never by network or IP address; and retention as it is (a
+class that had students is archived, not deleted, so its records stay until the school is deleted). Published lines the
+Hub had made untrue were corrected in the same change: real names (aides and subs), the parents' view (class work and
+class notebook pages, not only extra messages) and what the AI sees in the Hub (the teacher's request with
+placeholders). `LEGAL_UPDATED` and `TRUST_UPDATED` moved to 2026-11-29. Tests: privacy-hub.test.js; legal.test.js and
+tests/e2e/legal.spec.js for the date.

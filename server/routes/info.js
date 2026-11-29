@@ -18,7 +18,7 @@ export const router = Router();
 const indexed = (path, key) => ({ index: true, path, langs: langsWithKey(key) });
 
 /** The legal pages' "Last updated" date (a calendar day, UTC). Change it with every change to their text. */
-export const LEGAL_UPDATED = '2026-11-27';
+export const LEGAL_UPDATED = '2026-11-29';
 /** Where the legal pages send people: CONTACT_EMAIL, else the owner's address. */
 const legalEmail = () => config.contactEmail || 'greg@oomba.ai';
 // The speech-to-text company named in the privacy text (STT_PROVIDER): a company name, never translated.
@@ -157,6 +157,8 @@ router.get('/privacy', legalPage('privacy', '🔒', req => {
   const full = fullPrivacy(req);
   return ['intro',
     ...['stored', 'never', 'ai', 'keep'].map(s => section(req, `info.parents.${s}`, { id: s })), 'manip', 'companion',
+    // The Hub (docs/homeroom.md): what it keeps, who sees it, what the AI sees, how long. Always shown: the Hub is open.
+    'hub',
     // The book maker (docs/storybook-builder.md): Anthropic writes the books, Google (the Gemini API) draws their pictures.
     'storybook', googlePrivacy(req),
     // Parent-made child accounts (docs/decisions.md): only while they are on (madeOn). No plan names, so for every reader.

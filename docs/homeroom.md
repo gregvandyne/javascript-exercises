@@ -279,5 +279,6 @@ removed, never names. No photos of children. Calm UI. US spelling. No em dashes.
    built).
 
 Every step of the build order is built. Before launch: the privacy policy update (Needs a look, the follow-ups, watching
-desks and the parents' view) and its lawyer review, and a 35-student load test (the board's pulse now also carries
-Needs a look).
+desks and the parents' view) is done: /privacy "The Hub" (`info.privacy.hub`, 29 Nov 2026), published on the owner's
+word, pending the lawyer's review (docs/legal-review.md "Hub privacy section"). Still to do: a 35-student load test
+(the board's pulse now also carries Needs a look).

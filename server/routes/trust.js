@@ -24,7 +24,7 @@ import { ico } from '../views/icon.js';
 export const router = Router();
 
 /** Last change to the text of these two pages (sitemap lastmod, "Updated" line). Change it with the text. */
-export const TRUST_UPDATED = '2026-11-27';
+export const TRUST_UPDATED = '2026-11-29';
 
 /** The three verified reviews (and only these). The percentiles in research.<key>.stat are where the average student
  *  in the game group lands among the comparison group, from the effect size with normally distributed scores
