@@ -5,10 +5,16 @@ import { ico } from './icon.js';
 import { avatar, staffStudentName } from './components.js';
 
 const SHORT = { month: 'short', day: 'numeric' };
-/** One game in a student's list: "Time Master · 3 times · Last played Nov 28 · Own best: 8/8". */
+/** One game in a student's list: "Time Master · 3 times · Last played Nov 28 · Own best: 8/8", and on the student's
+ *  page the levels reached in it, when the game keeps them (x.levels: services/time-master-levels.js). */
 export function playedItem(t, f, x) {
   return html`<li class="ap-game"><span aria-hidden="true">${x.icon || '🎮'}</span> <b dir="auto">${x.title}</b>
-    <span class="small muted">${x.plays === 1 ? t('progress.alsoPlayed.once') : t('progress.alsoPlayed.times', { n: x.plays })} · ${t('progress.alsoPlayed.last', { date: f.day(x.last, SHORT) })} · ${x.score !== null ? html`<bdi>${t('progress.alsoPlayed.best', { score: x.label || String(x.score) })}</bdi>` : t('progress.alsoPlayed.noScore')}</span></li>`;
+    <span class="small muted">${x.plays === 1 ? t('progress.alsoPlayed.once') : t('progress.alsoPlayed.times', { n: x.plays })} · ${t('progress.alsoPlayed.last', { date: f.day(x.last, SHORT) })} · ${x.score !== null ? html`<bdi>${t('progress.alsoPlayed.best', { score: x.label || String(x.score) })}</bdi>` : t('progress.alsoPlayed.noScore')}</span>${x.levels && x.levels.length ? levelsOf(t, x.levels) : ''}</li>`;
+}
+/** The levels reached, by band: "Grades K to 2: O'clock ⭐⭐⭐ 24/24, Half past ⭐⭐ 18/24". Never ranked or compared. */
+function levelsOf(t, bands) {
+  return html`<div class="ap-levels" aria-label="${t('progress.alsoPlayed.levels')}" role="group">${bands.map(b => html`<div class="ap-band"><span class="small muted ap-band-name" dir="auto">${b.name}</span>
+    <ul class="plain ap-lv">${b.levels.map(l => html`<li class="ap-level" data-level="${b.band}.${l.id}"><span dir="auto">${l.name}</span> <span class="ap-score"><span class="ap-stars" role="img" aria-label="${t('progress.alsoPlayed.stars', { n: l.stars })}">${'⭐'.repeat(l.stars)}</span> <span class="small muted" dir="ltr" aria-hidden="true">${l.best}/${l.max}</span></span><span class="sr-only">${t('progress.alsoPlayed.starsOf', { got: l.best, max: l.max })}</span></li>`)}</ul></div>`)}</div>`;
 }
 /** The class Progress page's panel: every student of the roster (in its order) with what they played, or nothing when
  *  no student has played a Learn game on their own yet. hrefOf(p): the student's own page. */

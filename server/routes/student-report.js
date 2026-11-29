@@ -20,6 +20,7 @@ import { getGameBySlug } from '../services/games.js';
 import { sharedByStudent } from '../services/flash-share.js';
 import { alsoPlayed } from '../services/also-played.js';
 import { alsoPlayedSection } from '../views/also-played.js';
+import { timeMasterLevels } from '../services/time-master-levels.js';
 
 export const router = Router();
 const CSS = raw(`<link rel="stylesheet" href="/css/community.css?v=${VERSION}"><link rel="stylesheet" href="/css/schools.css?v=${VERSION}">`);
@@ -93,7 +94,7 @@ router.get('/class/:id/student/:uid', requireUser, (req, res) => {
         : html`<p class="muted">${t('gradebook.student.noAnswers')}</p>`}</section>
     ${shared.length ? html`<section class="panel noprint" id="sp-flash" aria-labelledby="sp-flash-h"><h2 id="sp-flash-h">${ico('🗂️', { size: 28 })} ${t('flash.shared.title')}</h2>
       <ul class="plain sp-live">${shared.map(x => html`<li><a href="/play/flashcards?chapter=${x.id}&amp;lock=1" dir="auto">${x.title || t('flash.results.title')}</a> <span class="small muted">${t('flash.shared.cards', { count: x.n })}</span>${x.hidden ? html` <span class="chip-s">${t('flash.shared.hidden')}</span>` : ''}</li>`)}</ul></section>` : ''}
-    ${alsoPlayedSection({ t, f, list: alsoPlayed(c.id, { userId: p.id }).get(p.id) || [] })}
+    ${alsoPlayedSection({ t, f, list: (alsoPlayed(c.id, { userId: p.id }).get(p.id) || []).map(x => x.slug === 'time-master' ? { ...x, levels: timeMasterLevels(x.gameId, p.id, req.locale) } : x) })}
     ${liveOn() || rep.live.length ? html`<section class="panel" aria-labelledby="sp-live-h"><h2 id="sp-live-h">${ico('📡', { size: 28 })} ${t('live.panel.title')}</h2>
       ${rep.live.length ? html`<ul class="plain sp-live">${rep.live.map(({ run, result }) => html`<li><a href="/live/results/${run.id}" dir="auto">${run.title || t('live.results.title')}</a> <span class="small muted">${f.day(run.ended_at, SHORT)}</span>
         ${result ? html`<b class="gb-num" dir="ltr">${result.right}/${result.total}</b>` : html`<span>✓ ${t('gradebook.live.keyPlayed')}</span>`}${run.linked ? html` <span class="chip-s" title="${t('gradebook.live.linked')}">${ico('📚', { size: 18 })}<span class="sr-only"> ${t('gradebook.live.linked')}</span></span>` : ''}</li>`)}</ul>`

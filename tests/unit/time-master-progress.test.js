@@ -9,6 +9,8 @@ import { reset, call, publish, official, teacher, teacher2, games, cls, mia, leo
 import * as L from '../../server/services/lessons.js';
 import * as gameSets from '../../server/services/game-sets.js';
 import { alsoPlayed } from '../../server/services/also-played.js';
+import * as P from '../../server/services/progress.js';
+import { timeMasterLevels, progOf } from '../../server/services/time-master-levels.js';
 
 const tm = () => {
   const g = games.getGameBySlug('time-master') || publish(official, '<!doctype html><title>t</title><p>tm</p>', { source: 'seed', slug: 'time-master', title: 'Time Master' });
@@ -113,4 +115,76 @@ test('Find on Oomba (the class\'s Lessons tab) lists Time Master, ready to assig
   assert.match(r.text, /href="\/g\/time-master"/);
   const s = await call(`/class/${cls.id}?tab=lessons&view=oomba&q=time`, { user: teacher });
   assert.match(s.text, /Time Master/, 'a search for "time" finds it');
+});
+
+test('assigned Time Master is a lesson column with its completion and score out of the set, and counts in Work done and the Score; free play never does', async () => {
+  reset();
+  const g = tm();
+  const set = gameSets.save(g.id, teacher.id, [{ b: 'k2', p: ['k1'], n: 4, s: 0 }], null, 'time-master', { title: 'O\'clock, week 1' });
+  assert.equal((await call('/api/teach/assign-game', { method: 'POST', body: { gameId: g.id, classId: cls.id, opts: `chapter=${set.id}&lock=1` }, user: teacher })).status, 200);
+  const cl = L.classLessons(cls.id).find(x => x.title === 'O\'clock, week 1');
+  const step = L.steps(cl.lesson_id)[0];
+  const send = (who, body) => call(`/api/progress/${cl.id}/${step.id}/game`, { method: 'POST', body, user: who });
+  const row = who => P.classProgress(cls.id).students.find(p => p.id === who.id);
+  const cell = who => row(who).cells[P.classProgress(cls.id).lessons.findIndex(x => x.id === cl.id)];
+  // as the game sends it (BRB.setProgress after each settled problem, then gameOver at the end card)
+  for (let d = 1; d <= 4; d++) await send(mia, { event: 'progress', done: d, total: 4, score: Math.min(d, 3) });
+  await send(mia, { event: 'end', score: 3, won: true });
+  await send(leo, { event: 'progress', done: 2, total: 4, score: 2 });
+  assert.deepEqual([cell(mia).done, cell(mia).total], [1, 1], 'Mia: the step done');
+  assert.deepEqual(cell(mia).items.map(it => [it.kind, it.earned, it.possible]), [['game', 3, 4]], 'scored out of the set: 3 of 4');
+  assert.deepEqual([cell(leo).done, cell(leo).items.length], [0, 0], 'Leo part way: started, not done, not scored yet');
+  const before = { work: row(mia).overall, score: row(mia).score };
+  assert.ok(before.score && before.score.possible >= 4 && before.score.earned >= 3);
+  const page = await call(`/class/${cls.id}/progress`, { user: teacher });
+  assert.equal(page.status, 200);
+  assert.match(page.text, /O&#39;clock, week 1|O'clock, week 1/, 'a lesson column');
+  const lp = await call(`/class/${cls.id}/progress/${cl.id}`, { user: teacher });
+  assert.match(lp.text, /st-score[^>]*>3\/4</, 'the score out of the set');
+  assert.match(lp.text, /2 of 4/, 'Leo: started, 2 of 4');
+  // Mia then plays Time Master on her own and sets a best: Also played, never Work done or the Score
+  await play(g, mia); await score(g, mia, 10, '10/10');
+  assert.deepEqual({ work: row(mia).overall, score: row(mia).score }, before, 'free play changes neither');
+  assert.equal(alsoPlayed(cls.id).get(mia.id).find(x => x.slug === 'time-master').label, '10/10');
+});
+
+test('the student\'s page: under Time Master\'s "Also played", the levels the student reached with their stars, by band, from the game\'s own save; staff of the class only', async () => {
+  reset();
+  const g = tm();
+  await play(g, mia);
+  const save = { band: 'k2', prog: {
+    'k2.k1': { best: 24, max: 24, right: 8 }, 'k2.k2': { best: 18, max: 24, right: 7 }, '35.l6': { best: 30, max: 30, right: 10 },
+    '35.gb': { best: 9, max: 30 },          // Beat the Clock: timed, its own best, not a level
+    'k2.k3': { best: 99, max: 24 },         // more than it could hold: not shown
+    'k2.zz': { best: 3, max: 3 }, 'xx.k1': { best: 3, max: 3 }, 'k2.k4': '<b>', // unknown or broken: not shown
+  } };
+  q.run('INSERT OR REPLACE INTO saves(game_id, user_id, data, updated_at) VALUES (?,?,?,?)', g.id, mia.id, JSON.stringify({ 'time-master-v1': JSON.stringify(save) }), Date.now());
+  const lv = timeMasterLevels(g.id, mia.id, 'en');
+  assert.deepEqual(lv.map(b => [b.band, b.name, b.levels.map(l => [l.id, l.name, l.stars, `${l.best}/${l.max}`])]), [
+    ['k2', 'Grades K to 2', [['k1', "O'clock", 3, '24/24'], ['k2', 'Half past', 2, '18/24']]],
+    ['35', 'Grades 3 to 5', [['l6', 'Plan Ahead', 3, '30/30']]],
+  ]);
+  assert.equal(timeMasterLevels(g.id, mia.id, 'fr')[0].levels[1].name, 'Et demie', 'in the page\'s language');
+  assert.deepEqual(timeMasterLevels(g.id, leo.id, 'en'), [], 'no save: nothing');
+  for (const bad of ['', 'x', '{}', JSON.stringify({ 'time-master-v1': '{' }), JSON.stringify({ 'time-master-v1': JSON.stringify({ prog: [] }) })]) assert.equal(progOf(bad), null, bad);
+
+  const sp = await call(`/class/${cls.id}/student/${mia.id}`, { user: teacher });
+  assert.equal(sp.status, 200);
+  const also = sp.text.slice(sp.text.indexOf('id="sp-also"'));
+  assert.match(also, /Grades K to 2/); assert.match(also, /Grades 3 to 5/);
+  assert.match(also, /O&#39;clock<\/span> <span class="ap-score"><span class="ap-stars" role="img" aria-label="3 of 3 stars">⭐⭐⭐<\/span> <span[^>]*>24\/24<\/span>/);
+  assert.match(also, /Half past<\/span> <span class="ap-score"><span class="ap-stars" role="img" aria-label="2 of 3 stars">⭐⭐<\/span> <span[^>]*>18\/24</);
+  assert.match(also, /<span class="sr-only">24 of 24 stars<\/span>/);
+  assert.match(also, /Plan Ahead/);
+  assert.ok(also.indexOf('Grades K to 2') < also.indexOf('Grades 3 to 5'), 'K-2 first');
+  assert.doesNotMatch(also, /Beat the Clock|99\/24|&lt;b&gt;/);
+  // the class page's panel stays a line a student; the levels are on the student's own page
+  const cp = await call(`/class/${cls.id}/progress`, { user: teacher });
+  assert.doesNotMatch(cp.text, /class="ap-levels"/);
+  // staff of the class only: the student, another teacher
+  assert.equal((await call(`/class/${cls.id}/student/${mia.id}`, { user: mia })).status, 404);
+  assert.equal((await call(`/class/${cls.id}/student/${mia.id}`, { user: teacher2 })).status, 404);
+  // Leo has no Time Master play of his own: no levels
+  const sl = await call(`/class/${cls.id}/student/${leo.id}`, { user: teacher });
+  assert.doesNotMatch(sl.text, /class="ap-levels"/);
 });
