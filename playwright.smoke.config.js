@@ -28,7 +28,8 @@ export default defineConfig({
     browserName: 'chromium',
     launchOptions: exe ? { executablePath: exe } : {},
     screenshot: 'only-on-failure',
-    trace: 'retain-on-failure',
+    // No traces: a trace records what was typed, the smoke accounts' passwords included (screenshots mask them).
+    trace: 'off',
     locale: 'en-US',
     actionTimeout: 30_000,
     navigationTimeout: 90_000,

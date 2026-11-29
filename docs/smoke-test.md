@@ -12,7 +12,7 @@ local server with a mock Builder. This one only needs an address.
 ## What it checks
 
 Each journey runs twice: on a desktop (1280 x 800) and on a phone (the iPhone 13's size and touch, in Chromium). Every
-step saves a screenshot in `test-results/` (a failure also keeps a screenshot and a trace). Timeouts are generous and
+step saves a screenshot in `test-results/` (a failure also keeps a screenshot; no traces, which would record the typed passwords). Timeouts are generous and
 each test gets one retry, so a cold start on a sleeping host doesn't fail the run.
 
 | Journey | What it does | Cost and data |
@@ -28,8 +28,8 @@ The signed-in journeys (J2 to J5) need all of `SMOKE_TEACHER_USER`, `SMOKE_TEACH
 never fail for it.
 
 The job summary of each run is a table of pass and fail per journey and project (`scripts/smoke-summary.js`), with the
-notes (a skipped chat, a reused assignment) and the first line of any failure. Screenshots and traces are the run's
-`smoke-<target>-<run id>` artifact.
+notes (a skipped chat, a reused assignment) and the first line of any failure. The screenshots and the results JSON are the run's
+`smoke-<target>-<run id>` artifact (never error-context.md or traces: they record what was typed, passwords included).
 
 ## What the owner sets up
 

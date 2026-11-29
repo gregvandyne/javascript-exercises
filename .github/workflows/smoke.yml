@@ -97,6 +97,10 @@ jobs:
         uses: actions/upload-artifact@v4.6.2
         with:
           name: smoke-${{ env.SMOKE_TARGET }}-${{ github.run_id }}
-          path: test-results/
+          # Screenshots (password fields are masked) and the results only: a failed step's error-context.md and a trace
+          # record what was typed into the sign-in form, the smoke accounts' passwords included.
+          path: |
+            test-results/**/*.png
+            test-results/smoke-results.json
           retention-days: 14
           if-no-files-found: ignore
