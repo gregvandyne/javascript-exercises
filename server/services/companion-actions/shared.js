@@ -14,13 +14,17 @@ import { q, uid } from '../../db.js';
 import * as S from '../schools.js';
 import * as L from '../lessons.js';
 import * as GF from '../game-folders.js';
-import { scrub } from '../../builder/lesson.js';
+import { scrub, wholeNames } from '../../builder/lesson.js';
 import { tFor } from '../../i18n/index.js';
 
 export const NOTHING = 'Nothing was changed.';
 export const no = msg => ({ error: `${msg} ${NOTHING}` });
 export const fold = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}\s-]+/gu, ' ').replace(/\s+/g, ' ').trim();
 export const clean = (ctx, s, n = 80) => scrub(String(s || ''), (ctx && ctx.names) || []).text.replace(/\s+/g, ' ').trim().slice(0, n);
+/** A title of the teacher's own thing (a worksheet, a board, a lesson plan, an activity) for the AI: only a student's
+ *  whole name is taken out (companion.js titleText; docs/decisions.md "Chat edits from anywhere (29 Nov)": "Smoke test
+ *  addition" reached the AI as "[student] test addition" because a student's username is smoke_teacher). */
+export const titleOf = (ctx, s, n = 80) => scrub(String(s || ''), wholeNames((ctx && ctx.names) || []), { contacts: false }).text.replace(/\s+/g, ' ').trim().slice(0, n);
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const isoDay = ms => (ms === null || ms === undefined ? null : new Date(ms).toISOString().slice(0, 10));
 /** A day for the card in the teacher's language ("Fri, Dec 4"). */
@@ -81,7 +85,7 @@ export const studentName = (classId, userId) => { const c = S.getClass(classId),
 export function assignmentIn(ctx, c, ref) {
   const all = L.classLessons(c.id);
   if (!all.length) return no('The class has nothing assigned.');
-  const list = xs => xs.slice(0, 12).map(x => `"${clean(ctx, x.title, 60)}"`).join(', ');
+  const list = xs => xs.slice(0, 12).map(x => `"${titleOf(ctx, x.title, 60)}"`).join(', ');
   const r = String(ref || '').trim();
   if (!r) return no(`Say which assignment. The class has: ${list(all)}.`);
   let hit = all.filter(x => x.id === r);
@@ -105,7 +109,7 @@ export const assignedLink = (classId, t, what = 'all') => ({ href: `/class/${enc
 /** One of the teacher's own things ({ id, title }) by its id or words of its title; with no words, `here` (the page's
  *  own) when it is one of them. what: 'worksheet' | 'board' | 'lesson' (the AI's words). -> { it } | { error } */
 export function ownIn(ctx, all, ref, what, here = '') {
-  const list = xs => xs.slice(0, 12).map(x => `"${clean(ctx, x.title, 60)}"`).join(', ');
+  const list = xs => xs.slice(0, 12).map(x => `"${titleOf(ctx, x.title, 60)}"`).join(', ');
   const r = String(ref || '').trim();
   if (!r && here) { const h = all.find(x => x.id === here); if (h) return { it: h }; }
   if (!all.length) return no(`The teacher has no ${what}s of their own.`);
