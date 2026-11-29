@@ -82,6 +82,20 @@ export function loadBlocklists(dir = BLOCKLIST_DIR) {
   return out.words.length;
 }
 loadBlocklists();
+// Each entry under its first two characters, so listHit() only tries the entries whose start appears somewhere in the
+// text (an entry can only match where it appears whole). Built once per loaded list.
+const INDEX = new WeakMap();
+function bigramIndex(words) {
+  let ix = INDEX.get(words);
+  if (ix) return ix;
+  ix = { by: new Map(), short: [] };
+  words.forEach((e, i) => {
+    if (e.w.length < 2) { ix.short.push(i); return; }
+    const k = e.w.slice(0, 2); const list = ix.by.get(k); if (list) list.push(i); else ix.by.set(k, [i]);
+  });
+  INDEX.set(words, ix);
+  return ix;
+}
 function listHit(s, { names = false } = {}) {
   if (!LISTS.words.length) return null;
   let text = foldForList(s);
@@ -90,7 +104,15 @@ function listHit(s, { names = false } = {}) {
   const squashed = text.replace(/[^\p{L}\p{N}]/gu, '');
   // spaced-out letters ("м а т") joined back together
   const runs = (text.match(/(?:(?:^|\s)\p{L}(?=\s|$)){3,}/gu) || []).map(r => r.replace(/\s/g, ''));
-  for (const e of LISTS.words) {
+  // The entries that could match (their first two characters are in the text, its leetspeak or squashed form, or a
+  // run), tried in list order as before, so the same entry is reported.
+  let order = LISTS.words;
+  if (text.length <= 2000) {
+    const ix = bigramIndex(LISTS.words), cand = new Set(ix.short);
+    for (const x of [text, leet, squashed, ...runs]) for (let i = 0; i < x.length - 1; i++) { const l = ix.by.get(x.slice(i, i + 2)); if (l) for (const j of l) cand.add(j); }
+    order = [...cand].sort((a, b) => a - b).map(j => LISTS.words[j]);
+  }
+  for (const e of order) {
     if (e.anywhere) { if (squashed.includes(e.w)) return e.w; continue; }
     // The pattern holds the entry as plain text, so a cheap substring check first skips the regex for nearly every
     // entry (same result: the regex can only match where the entry appears).
