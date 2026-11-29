@@ -146,7 +146,7 @@ import * as LG from '../services/homeroom-livegame.js';
 import { offerFollowUp } from '../services/companion.js';
 
 export const router = Router();
-const STATUS = { noLiveGame: 404, liveFull: 409, liveLocked: 409, notFound: 404, tooBig: 413, forbidden: 403, drawOff: 403, deskLocked: 403, notHere: 403, tooFast: 429 };
+const STATUS = { aideNotYet: 409, noLiveGame: 404, liveFull: 409, liveLocked: 409, notFound: 404, tooBig: 413, forbidden: 403, drawOff: 403, deskLocked: 403, notHere: 403, tooFast: 429 };
 const fail = (req, res, code) => res.status(STATUS[code] || 400).json({ error: req.t(`homeroom.errors.${code}`), code });
 const send = (req, res, r) => (r.ok ? res.json(r) : fail(req, res, r.code));
 const body = req => (req.body && typeof req.body === 'object' ? req.body : {});
@@ -194,9 +194,17 @@ router.get(/^\/class\/([^/]+)\/homeroom(\/.*)?$/, (req, res) => {
 });
 
 // The desk's gate: one of the class's own students, the class having Homeroom; else on to the site's 404.
+// A shared device's desk reloaded after End class (its sign-in just ended: auth.js endedDevice) goes back to the class
+// sign-in, /hr, as the open desk itself does (public/js/homeroom-desk.js), never "You were signed out" on a 404.
 const deskGate = (req, res, next) => {
   const c = S.getClass(req.params.id);
-  if (!H.canUseDesk(req.user, c)) return next('router');
+  if (!H.canUseDesk(req.user, c)) {
+    if (!req.user && c && !c.archived_at && req.sessionEnded && req.endedDevice === c.id && req.method === 'GET' && !req.originalUrl.startsWith('/api/')) {
+      res.set('Cache-Control', 'no-store');
+      return res.redirect(302, '/hr?ended=1');
+    }
+    return next('router');
+  }
   res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' });
   req.homeroomClass = c;
   next();
@@ -590,7 +598,8 @@ router.get('/api/homeroom/:id/look/:sid', rateLimit('homeroom-look', 1200, 3600e
 router.post('/api/homeroom/:id/see', rateLimit('homeroom-see-t', 600, 3600e3), (req, res) => {
   const r = HW.askToSee(req.user, req.homeroomClass, String(body(req).studentId || ''));
   if (!r.ok) return fail(req, res, r.code);
-  res.json({ ok: true, see: r.see, toast: req.t('homeroom.see.asked') });
+  // (already in view: in the room, or they said yes; audit 7c: never "Asked" for someone nobody asks)
+  res.json({ ok: true, see: r.see, toast: req.t(r.see === 'room' ? 'homeroom.see.inRoom' : r.see === 'allowed' ? 'homeroom.see.allowed' : 'homeroom.see.asked') });
 });
 
 // ---------------------------------------------------------------- handouts (step 2a; services/homeroom-handouts.js)

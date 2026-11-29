@@ -2463,7 +2463,22 @@
         "countHint": "De 1 a 10 preguntas para cada estudiante.",
         "preview": "Pruébala"
       },
-      "endConfirmTools": "¿Terminar la clase para todos? Los pupitres y el área del docente se quedan como están. Los manipulativos de los pupitres ({tools}) se quitan y su sala termina."
+      "endConfirmTools": "¿Terminar la clase para todos? Los pupitres y el área del docente se quedan como están. Los manipulativos de los pupitres ({tools}) se quitan y su sala termina.",
+      "att": {
+        "absent": "Ausente hoy",
+        "home": "En casa"
+      },
+      "helpers": {
+        "aides": "Ayudantes",
+        "subMenu": "Enlace de sustituto para hoy",
+        "simpler": "Palabras más sencillas",
+        "supports": "Apoyos",
+        "deskMenu": "{name}: apoyos y pupitre"
+      },
+      "k2": {
+        "on": "Sí",
+        "off": "No"
+      }
     },
     "stories": {
       "needIdea": "Primero escribe tu idea (bastan unas palabras).",
@@ -3901,6 +3916,17 @@
       "share": {
         "save": "Guardar como plantilla"
       },
+      "draft": {
+        "eta": {},
+        "step": {
+          "check": {},
+          "ai": {},
+          "build": {},
+          "save": {}
+        },
+        "err": {},
+        "fallback": {}
+      },
       "save": {
         "name": "Nombre de la plantilla",
         "what": "Una plantilla es un punto de partida limpio: al abrirla, o al abrir una sala con ella, siempre recibes una copia nueva. Esta pizarra se sigue guardando mientras trabajas.",
@@ -3957,7 +3983,9 @@
       "endTitle": "¿Terminar esta sesión?",
       "endConfirm": "Después, los alumnos no podrán cambiar sus cuadros. Puedes volver a abrir la sala más tarde con el mismo código.",
       "endConfirmHr": "Así se quita la herramienta de todos los pupitres. Los alumnos conservan su trabajo.",
-      "pushNoKey": "Escribe primero las respuestas en tus casillas de respuesta para que los alumnos puedan comprobar su trabajo."
+      "pushNoKey": "Escribe primero las respuestas en tus casillas de respuesta para que los alumnos puedan comprobar su trabajo.",
+      "teacherArea": "Zona del docente",
+      "teacherAreaNote": "todos lo ven"
     },
     "figures-editor": {
       "undo": "Deshacer",
@@ -6124,7 +6152,8 @@
         "stuck": "Atascado",
         "typing": "Escribiendo",
         "working": "Trabajando",
-        "here": "En su lugar"
+        "here": "En su lugar",
+        "absent": "Ausente hoy"
       },
       "hand": {
         "question": "Pregunta",
@@ -6229,10 +6258,22 @@
           "comingOff": "Aviso quitado del pupitre de {name}"
         },
         "toolNow": "Abierto ahora · práctica libre",
-        "toolOn": "En su pupitre · práctica libre"
+        "toolOn": "En su pupitre · práctica libre",
+        "justIn": "Acaba de entrar",
+        "noInput": "llegó {when}, sin actividad todavía"
       },
       "att": {
-        "lead": "Marca quién está presente en el aula, ausente o aprendiendo en casa hoy. Ves la pantalla de quienes están marcados como Presente o entraron con el inicio de sesión de la clase. Los pupitres ausentes no cuentan."
+        "lead": "Marca quién está presente en el aula, ausente o aprendiendo en casa hoy. Ves la pantalla de quienes están marcados como Presente o entraron con el inicio de sesión de la clase. Los pupitres ausentes no cuentan.",
+        "title": "Asistencia",
+        "counts": "{here} presentes · {absent} ausentes · {home} en casa",
+        "of": "{name}: presente, ausente o en casa",
+        "here": "Presente",
+        "absent": "Ausente hoy",
+        "home": "En casa",
+        "hereShort": "Presente",
+        "absentShort": "Ausente",
+        "homeShort": "Casa",
+        "nAbsent": "{count} ausentes"
       },
       "see": {
         "room": "{name} está en el aula (inicio de sesión de la clase, o marcado como Presente), así que ves su pantalla. Su pupitre muestra que puedes verla.",
@@ -6346,7 +6387,7 @@
         "oombaTitle": "Pide a Oomba el plan de hoy",
         "oombaText": "Cuéntale a Oomba lo que vas a enseñar. Prepara el plan, y nada llega a los pupitres hasta que tocas Usar este plan.",
         "goliveTitle": "Todos al Hub",
-        "goliveText": "Empieza la clase aquí. En dispositivos compartidos, los alumnos van a /hr y escriben el código de inicio rápido, en Inicio de sesión de alumnos del menú ⋯."
+        "goliveText": "Empieza la clase aquí. En dispositivos compartidos, los alumnos van a /hr y escriben el código de inicio rápido. Lo encontrarás en Inicio de sesión de alumnos, en el menú ⋯."
       }
     },
     "homeroom-intro": {
@@ -6488,8 +6529,8 @@
       "levelLonger": "Este nivel tuvo {n} preguntas en vez de {base}: cada fallo suma una, y un nivel termina con dos aciertos seguidos.",
       "doneElsewhere": "Ya terminaste este tema.",
       "doneAdded": "Son {base} preguntas, más {count, plural, one {# por un fallo} other {# por fallos}}.",
-      "doneAddedRow": "Son {base} preguntas, más {count, plural, one {# por un fallo} other {# por fallos}} y {extra, plural, one {# para terminar un nivel con dos aciertos seguidos} other {# para terminar niveles con dos aciertos seguidos}}.",
-      "firstTry": "{n} de {total} bien al primer intento"
+      "firstTry": "{n} de {total} bien al primer intento",
+      "doneAddedRow": "Son {base} preguntas, más {count, plural, one {# por un fallo} other {# por fallos}} y {extra, plural, one {# para terminar un nivel con dos aciertos seguidos} other {# para terminar niveles con dos aciertos seguidos}}."
     },
     "homeroom-helpers": {
       "aideEnds": "Acceso hasta el {day}",
@@ -6500,8 +6541,44 @@
       "aidesLead": "Un ayudante colabora en el Hub de esta clase. Debe ser personal de tu escuela y no necesita el plan Docente. Su acceso termina después de un año, salvo que lo renueves.",
       "inviteMade": "Envía este enlace a tu ayudante. Lo abre con su propia cuenta de personal de tu escuela.",
       "att": {
-        "hint": "Presente significa en el aula: ves su pantalla en la clase en vivo. Los pupitres ausentes no cuentan; sus tareas los esperan."
-      }
+        "hint": "Presente significa en el aula: ves su pantalla en la clase en vivo. Los pupitres ausentes no cuentan; sus tareas los esperan.",
+        "today": "Hoy",
+        "here": "Presente",
+        "absent": "Ausente hoy",
+        "home": "En casa hoy"
+      },
+      "k2": {
+        "desk": "Pupitre de infantil a 2.º",
+        "hint": "Un pupitre más grande y sencillo para los más pequeños.",
+        "on": "Sí",
+        "off": "No",
+        "classOn": "Como la clase (sí)",
+        "classOff": "Como la clase (no)"
+      },
+      "supports": "Apoyos",
+      "supLead": "Se aplican a cada tarea del pupitre de {name}. {name} los ve como herramientas útiles, nunca como una etiqueta.",
+      "supLeadAide": "Los apoyos de {name}, elegidos por el docente de la clase. Solo el docente los cambia.",
+      "supPrivate": "Los compañeros nunca ven los apoyos. Un sustituto solo ve lo que necesita, como «Lee en voz alta».",
+      "saveSupports": "Guardar apoyos",
+      "sup": {
+        "time": "Tiempo extra",
+        "timeHint": "En las partes con tiempo de una tarea y en el reloj del plan en este pupitre",
+        "off": "No",
+        "x150": "1,5x",
+        "x200": "2x",
+        "time150": "Tiempo extra 1,5x",
+        "time200": "Tiempo extra 2x",
+        "read": "Leer en voz alta",
+        "readHint": "Un botón de altavoz lee las instrucciones en voz alta",
+        "simple": "Palabras más sencillas",
+        "simpleHint": "Muestra la versión más sencilla que escribes para una tarea",
+        "big": "Texto más grande",
+        "bigHint": "Texto más grande en el pupitre y en las lecciones"
+      },
+      "handouts": "Tareas de este pupitre",
+      "notebook": "Cuaderno",
+      "lookAt": "Mirar este pupitre",
+      "hasSupports": "{name} tiene apoyos: {what}"
     },
     "notebook": {
       "teacherReads": "El docente de cada clase puede leer las notas de la pestaña de esa clase. Tus propias pestañas son privadas."
@@ -16475,7 +16552,8 @@
       "care3": "Estas condiciones tratan de las figuras que exportas. El resto de Oomba Academy se rige por los términos del sitio.",
       "siteTerms": "Leer los términos del sitio",
       "back": "Volver a Figuras"
-    }
+    },
+    "plan": {}
   },
   "manip": {
     "errors": {
@@ -16914,6 +16992,7 @@
       "aideSuspended": "Este ayudante no es personal de esta escuela, así que su acceso no se puede renovar. Puedes quitarlo.",
       "watchAway": "Nunca se observa a los estudiantes marcados como Ausente o En casa.",
       "noAsk": "Tu docente no está pidiendo ver tu pantalla ahora.",
+      "aideNotYet": "Todavía no ha aceptado la invitación, así que no hay nada que renovar. Puedes quitar la invitación o crear un enlace nuevo.",
       "noTools": "Los manipulativos no están disponibles ahora."
     },
     "live": "En vivo",
@@ -17143,7 +17222,18 @@
       "seeAll": "Ver los {count}",
       "fewer": "Ver menos",
       "buildLesson": "Crear una lección",
-      "buildLessonText": "Haz la tuya en el Builder"
+      "buildLessonText": "Haz la tuya en el Builder",
+      "open": "Buscar lecciones",
+      "search": "Buscar lecciones y herramientas",
+      "tools": "Herramientas de enseñanza",
+      "none": "Ninguna lección coincide. Prueba otra palabra, materia o curso.",
+      "found": "{count, plural, one {# lección o herramienta encontrada} other {# lecciones y herramientas encontradas}}",
+      "allMine": "Todas mis lecciones",
+      "shared": "Compartidas conmigo",
+      "favorites": "Favoritas",
+      "hostLive": "Dirigir en vivo",
+      "myDeskOnly": "Mi pupitre",
+      "toolLessons": "{tool}: lecciones de práctica"
     },
     "multi": {
       "select": "Seleccionar"
@@ -17158,7 +17248,9 @@
       "inviteText": "Verás los pupitres de la clase y su estado en vivo, responderás manos levantadas y el pase de pasillo, mirarás el pupitre de un estudiante y dejarás comentarios y pegatinas. Tu acceso termina después de un año, salvo que el docente lo renueve, y el docente puede quitarte en cualquier momento."
     },
     "see": {
-      "asked": "Solicitud enviada. Su pantalla se verá cuando lo permita."
+      "asked": "Solicitud enviada. Su pantalla se verá cuando lo permita.",
+      "inRoom": "Está en el aula, así que su pantalla ya se ve.",
+      "allowed": "Ya dijo que sí, así que su pantalla ya se ve."
     }
   },
   "flash": {
@@ -17279,9 +17371,9 @@
       "colLast": "Última actividad",
       "never": "Sin actividad todavía",
       "unitsGiven": "{count, plural, one {# unidad asignada} other {# unidades asignadas}}",
+      "progressLink": "Ver el progreso en Grammar Lab",
       "topicsGiven": "{count, plural, one {# tema asignado} other {# temas asignados}}",
-      "roomsGiven": "{count, plural, one {# sala de corrección asignada} other {# salas de corrección asignadas}}",
-      "progressLink": "Ver el progreso en Grammar Lab"
+      "roomsGiven": "{count, plural, one {# sala de corrección asignada} other {# salas de corrección asignadas}}"
     },
     "title": "Grammar Lab",
     "sub": "Gramática y escritura, una habilidad a la vez",
@@ -17382,8 +17474,8 @@
       "heading": "Repasa tus preguntas",
       "firstTry": "Bien a la primera",
       "fixed": "Corregida tras una pista",
-      "fixedRetry": "Corregida en otro intento",
-      "none": "Domina este tema para repasar sus preguntas."
+      "none": "Domina este tema para repasar sus preguntas.",
+      "fixedRetry": "Corregida en otro intento"
     },
     "roles": {
       "adjective": "adjetivo",

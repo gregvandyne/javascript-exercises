@@ -272,7 +272,17 @@ export function areaEditor(ctx) {
         const bb = ctx.board.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, gap = 12;
         let top = r.top - bb.top - h - gap; if (top < 8) top = r.bottom - bb.top + gap;
         if (top + h > bb.height - 8) top = clamp(r.top - bb.top + 8, 8, bb.height - h - 8);
-        const left = clamp((r.left + r.right) / 2 - bb.left - w / 2, 8, bb.width - w - 8);
+        let left = clamp((r.left + r.right) / 2 - bb.left - w / 2, 8, bb.width - w - 8);
+        // never under a card on the board ("While you were out", audit 7c): beside it when there is room, else below it
+        for (const n of document.querySelectorAll('#hr-outnotes .hr-outnote')) {
+          const c = n.getBoundingClientRect(), nl = c.left - bb.left, nr = c.right - bb.left, nt = c.top - bb.top, nb = c.bottom - bb.top;
+          if (!c.width || left >= nr + 4 || left + w <= nl - 4 || top >= nb + 4 || top + h <= nt - 4) continue;
+          // (the card sits at the inline end: the right, or the left in Arabic and Hebrew)
+          const atRight = nl + nr > bb.width;
+          if (atRight && nl - w - 8 >= 8) left = nl - w - 8;
+          else if (!atRight && nr + 8 + w <= bb.width - 8) left = nr + 8;
+          else top = clamp(nb + gap, 8, bb.height - h - 8);
+        }
         el.style.left = `${left}px`; el.style.top = `${top}px`;
       }
     }

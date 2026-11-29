@@ -2464,7 +2464,22 @@
         "countHint": "Da 1 a 10 domande per ogni studente.",
         "preview": "Provala"
       },
-      "endConfirmTools": "Terminare la lezione per tutti? I banchi e l’area dell’insegnante restano come sono. I manipolativi sui banchi ({tools}) vengono tolti e la loro stanza si chiude."
+      "endConfirmTools": "Terminare la lezione per tutti? I banchi e l’area dell’insegnante restano come sono. I manipolativi sui banchi ({tools}) vengono tolti e la loro stanza si chiude.",
+      "att": {
+        "absent": "Assente oggi",
+        "home": "A casa"
+      },
+      "helpers": {
+        "aides": "Assistenti",
+        "subMenu": "Link per il supplente di oggi",
+        "simpler": "Parole più semplici",
+        "supports": "Supporti",
+        "deskMenu": "{name}: supporti e banco"
+      },
+      "k2": {
+        "on": "Sì",
+        "off": "No"
+      }
     },
     "stories": {
       "needIdea": "Prima scrivi la tua idea (bastano poche parole).",
@@ -3902,6 +3917,17 @@
       "share": {
         "save": "Salva come modello"
       },
+      "draft": {
+        "eta": {},
+        "step": {
+          "check": {},
+          "ai": {},
+          "build": {},
+          "save": {}
+        },
+        "err": {},
+        "fallback": {}
+      },
       "save": {
         "name": "Nome del modello",
         "what": "Un modello è un punto di partenza pulito: aprendolo, o avviando una stanza con esso, ricevi sempre una copia nuova. Questa lavagna continua a salvarsi mentre lavori.",
@@ -3958,7 +3984,9 @@
       "endTitle": "Terminare questa sessione?",
       "endConfirm": "Dopo, gli studenti non potranno più modificare i loro riquadri. Potrai riaprire la stanza più tardi con lo stesso codice.",
       "endConfirmHr": "Lo strumento verrà tolto da tutti i banchi. Gli studenti conservano il loro lavoro.",
-      "pushNoKey": "Scrivi prima le risposte nelle tue caselle di risposta, così gli studenti possono controllare il loro lavoro."
+      "pushNoKey": "Scrivi prima le risposte nelle tue caselle di risposta, così gli studenti possono controllare il loro lavoro.",
+      "teacherArea": "Area dell’insegnante",
+      "teacherAreaNote": "lo vedono tutti"
     },
     "figures-editor": {
       "undo": "Annulla",
@@ -6125,7 +6153,8 @@
         "stuck": "Bloccato",
         "typing": "Sta scrivendo",
         "working": "Lavora",
-        "here": "Al banco"
+        "here": "Al banco",
+        "absent": "Assente oggi"
       },
       "hand": {
         "question": "Domanda",
@@ -6230,10 +6259,22 @@
           "comingOff": "Avviso tolto dal banco di {name}"
         },
         "toolNow": "Aperto ora · pratica libera",
-        "toolOn": "Sul suo banco · pratica libera"
+        "toolOn": "Sul suo banco · pratica libera",
+        "justIn": "Appena entrato",
+        "noInput": "arrivato {when}, ancora nessuna attività"
       },
       "att": {
-        "lead": "Segna chi oggi è presente in aula, assente o a casa. Vedi lo schermo di chi è segnato Presente o è entrato con l'accesso della classe. I banchi assenti non contano."
+        "lead": "Segna chi oggi è presente in aula, assente o a casa. Vedi lo schermo di chi è segnato Presente o è entrato con l'accesso della classe. I banchi assenti non contano.",
+        "title": "Presenze",
+        "counts": "{here} presenti · {absent} assenti · {home} a casa",
+        "of": "{name}: presente, assente o a casa",
+        "here": "Presente",
+        "absent": "Assente oggi",
+        "home": "A casa",
+        "hereShort": "Presente",
+        "absentShort": "Assente",
+        "homeShort": "Casa",
+        "nAbsent": "{count} assenti"
       },
       "see": {
         "room": "{name} è in aula (accesso della classe, o segnato Presente), quindi vedi il suo schermo. Il suo banco mostra che puoi vederlo.",
@@ -6347,7 +6388,7 @@
         "oombaTitle": "Chiedi a Oomba il piano di oggi",
         "oombaText": "Di’ a Oomba cosa insegni. Prepara il piano, e niente arriva sui banchi finché non tocchi Usa questo piano.",
         "goliveTitle": "Tutti nell’Hub",
-        "goliveText": "Inizia la lezione qui. Sui dispositivi condivisi gli alunni vanno su /hr e scrivono il codice di accesso rapido, in Accesso degli alunni nel menu ⋯."
+        "goliveText": "Inizia la lezione qui. Sui dispositivi condivisi gli alunni vanno su /hr e scrivono il codice di accesso rapido. Lo trovi in Accesso degli alunni, nel menu ⋯."
       }
     },
     "homeroom-intro": {
@@ -6489,8 +6530,8 @@
       "levelLonger": "Questo livello ha avuto {n} domande invece di {base}: ogni errore ne aggiunge una, e un livello finisce con due giuste di fila.",
       "doneElsewhere": "Hai già finito questo argomento.",
       "doneAdded": "Sono {base} domande, più {count, plural, one {# per un errore} other {# per gli errori}}.",
-      "doneAddedRow": "Sono {base} domande, più {count, plural, one {# per un errore} other {# per gli errori}} e {extra, plural, one {# per finire un livello con due giuste di fila} other {# per finire i livelli con due giuste di fila}}.",
-      "firstTry": "{n} su {total} giuste al primo tentativo"
+      "firstTry": "{n} su {total} giuste al primo tentativo",
+      "doneAddedRow": "Sono {base} domande, più {count, plural, one {# per un errore} other {# per gli errori}} e {extra, plural, one {# per finire un livello con due giuste di fila} other {# per finire i livelli con due giuste di fila}}."
     },
     "homeroom-helpers": {
       "aideEnds": "Accesso fino al {day}",
@@ -6501,8 +6542,44 @@
       "aidesLead": "Un assistente aiuta nell'Hub di questa classe. Deve far parte del personale della tua scuola e non ha bisogno del piano Insegnante. L'accesso termina dopo un anno se non lo rinnovi.",
       "inviteMade": "Invia questo link al tuo assistente. Lo apre con il proprio account del personale della tua scuola.",
       "att": {
-        "hint": "Presente significa in aula: vedi il suo schermo durante la lezione dal vivo. I banchi assenti non contano; i compiti li aspettano."
-      }
+        "hint": "Presente significa in aula: vedi il suo schermo durante la lezione dal vivo. I banchi assenti non contano; i compiti li aspettano.",
+        "today": "Oggi",
+        "here": "Presente",
+        "absent": "Assente oggi",
+        "home": "A casa oggi"
+      },
+      "k2": {
+        "desk": "Banco per i più piccoli",
+        "hint": "Un banco più grande e più semplice per gli alunni piccoli.",
+        "on": "Sì",
+        "off": "No",
+        "classOn": "Come la classe (sì)",
+        "classOff": "Come la classe (no)"
+      },
+      "supports": "Supporti",
+      "supLead": "Valgono per ogni compito sul banco di {name}. {name} li vede come strumenti utili, mai come un'etichetta.",
+      "supLeadAide": "I supporti di {name}, scelti dall'insegnante della classe. Solo l'insegnante li cambia.",
+      "supPrivate": "I compagni non vedono mai i supporti. Un supplente vede solo ciò che gli serve, come «Legge ad alta voce».",
+      "saveSupports": "Salva i supporti",
+      "sup": {
+        "time": "Tempo extra",
+        "timeHint": "Nelle parti a tempo di un compito e sull'orologio del piano su questo banco",
+        "off": "No",
+        "x150": "1,5x",
+        "x200": "2x",
+        "time150": "Tempo extra 1,5x",
+        "time200": "Tempo extra 2x",
+        "read": "Lettura ad alta voce",
+        "readHint": "Un pulsante con l'altoparlante legge le istruzioni ad alta voce",
+        "simple": "Parole più semplici",
+        "simpleHint": "Mostra la versione più semplice che scrivi per un compito",
+        "big": "Testo più grande",
+        "bigHint": "Testo più grande sul banco e nelle lezioni"
+      },
+      "handouts": "Compiti su questo banco",
+      "notebook": "Quaderno",
+      "lookAt": "Guarda questo banco",
+      "hasSupports": "{name} ha dei supporti: {what}"
     },
     "notebook": {
       "teacherReads": "L'insegnante di ogni classe può leggere gli appunti della scheda di quella classe. Le tue schede restano private."
@@ -16476,7 +16553,8 @@
       "care3": "Queste condizioni riguardano le figure che esporti. Per il resto di Oomba Academy valgono i termini del sito.",
       "siteTerms": "Leggi i termini del sito",
       "back": "Torna a Figure"
-    }
+    },
+    "plan": {}
   },
   "manip": {
     "errors": {
@@ -16915,6 +16993,7 @@
       "aideSuspended": "Questo assistente non fa parte del personale di questa scuola, quindi l'accesso non può essere rinnovato. Puoi rimuoverlo.",
       "watchAway": "Gli studenti segnati come Assente o A casa non vengono mai osservati.",
       "noAsk": "Il tuo insegnante non sta chiedendo di vedere il tuo schermo adesso.",
+      "aideNotYet": "Non ha ancora accettato l'invito, quindi non c'è niente da rinnovare. Puoi togliere l'invito o creare un nuovo link.",
       "noTools": "I materiali manipolativi non sono disponibili al momento."
     },
     "live": "In diretta",
@@ -17144,7 +17223,18 @@
       "seeAll": "Vedi tutti ({count})",
       "fewer": "Mostra meno",
       "buildLesson": "Crea una lezione",
-      "buildLessonText": "Creane una tua nel Builder"
+      "buildLessonText": "Creane una tua nel Builder",
+      "open": "Trova lezioni",
+      "search": "Cerca lezioni e strumenti",
+      "tools": "Strumenti didattici",
+      "none": "Nessuna lezione corrisponde. Prova un'altra parola, materia o classe.",
+      "found": "{count, plural, one {# lezione o strumento trovato} other {# lezioni e strumenti trovati}}",
+      "allMine": "Tutte le mie lezioni",
+      "shared": "Condivise con me",
+      "favorites": "Preferiti",
+      "hostLive": "Conduci dal vivo",
+      "myDeskOnly": "Il mio banco",
+      "toolLessons": "{tool}: lezioni di esercizio"
     },
     "multi": {
       "select": "Seleziona"
@@ -17159,7 +17249,9 @@
       "inviteText": "Vedrai i banchi della classe e il loro stato dal vivo, risponderai alle mani alzate e al permesso di uscita, guarderai il banco di uno studente e lascerai commenti e adesivi. Il tuo accesso termina dopo un anno se l'insegnante non lo rinnova, e l'insegnante può rimuoverti in qualsiasi momento."
     },
     "see": {
-      "asked": "Richiesta inviata. Lo schermo appare quando lo permette."
+      "asked": "Richiesta inviata. Lo schermo appare quando lo permette.",
+      "inRoom": "È in aula, quindi il suo schermo è già visibile.",
+      "allowed": "Ha già detto di sì, quindi il suo schermo è già visibile."
     }
   },
   "flash": {
@@ -17280,9 +17372,9 @@
       "colLast": "Ultima attività",
       "never": "Ancora nessuna attività",
       "unitsGiven": "{count, plural, one {# unità assegnata} other {# unità assegnate}}",
+      "progressLink": "Vedi i progressi in Grammar Lab",
       "topicsGiven": "{count, plural, one {# argomento assegnato} other {# argomenti assegnati}}",
-      "roomsGiven": "{count, plural, one {# stanza di correzione assegnata} other {# stanze di correzione assegnate}}",
-      "progressLink": "Vedi i progressi in Grammar Lab"
+      "roomsGiven": "{count, plural, one {# stanza di correzione assegnata} other {# stanze di correzione assegnate}}"
     },
     "title": "Grammar Lab",
     "sub": "Grammatica e scrittura, un'abilità alla volta",
@@ -17383,8 +17475,8 @@
       "heading": "Rivedi le tue domande",
       "firstTry": "Giusta al primo colpo",
       "fixed": "Corretta dopo un suggerimento",
-      "fixedRetry": "Corretta a un altro tentativo",
-      "none": "Padroneggia questo argomento per rivederne le domande."
+      "none": "Padroneggia questo argomento per rivederne le domande.",
+      "fixedRetry": "Corretta a un altro tentativo"
     },
     "roles": {
       "adjective": "aggettivo",

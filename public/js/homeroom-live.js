@@ -379,6 +379,13 @@ export function liveBoard(ctx) {
     const s = Math.max(0, Math.round((Date.now() - skew() - at) / 1000));
     try { const f = new Intl.RelativeTimeFormat(document.documentElement.lang || undefined, { numeric: 'auto' }); return s < 60 ? f.format(-s, 'second') : f.format(-Math.round(s / 60), 'minute'); } catch { return `${s}s`; }
   };
+  // last activity: their last input; none yet since they came (inputAt 0): "Just signed in", or since when they are here
+  // (audit 7c: never "last activity" from the time of a pulse, nor an hour ago)
+  const activity = x => {
+    if (x.inputAt) return tl('look.activity', { when: ago(x.inputAt) });
+    const since = x.since || x.at, s = since ? (Date.now() - skew() - since) / 1000 : 0;
+    return s < 120 ? tl('look.justIn') : tl('look.noInput', { when: ago(since) });
+  };
   function lookHtml(x) {
     const fl = x.flags || {};
     // a Manipulatives tool on their desk (open practice, never counted in done of total): shown as what they have, the
@@ -401,7 +408,7 @@ export function liveBoard(ctx) {
       ${room && ctx.openRoom ? `<div class="row hr-lkroom">${btn('btn btn-sm hr-chunk', `data-hrroom="${esc(room.session)}"`, `${iconHtml('🧮', { size: 16 })} ${esc(tl('look.openRoom'))}`)}</div>` : ''}
       <p class="small muted hr-lkseen">${esc(tl('look.screenNote'))}</p>
       <div class="hr-lkhead"><span class="hr-lvchip st-${esc(x.st)} static"><span class="hr-lvdot" aria-hidden="true"></span><span class="hr-lvt">${esc(stLabel(x.st))}</span></span>
-        <span class="small muted">${esc(x.st === 'away' ? tl('look.lastSeen', { when: ago(x.at) }) : `${tl({ game: 'look.whereGame', tool: 'look.whereTool', reading: 'look.whereReading' }[x.where] || 'look.whereDesk')} · ${tl('look.activity', { when: ago(x.inputAt || x.at) })}`)}</span></div>
+        <span class="small muted">${esc(x.st === 'away' ? tl('look.lastSeen', { when: ago(x.at) }) : `${tl({ game: 'look.whereGame', tool: 'look.whereTool', reading: 'look.whereReading' }[x.where] || 'look.whereDesk')} · ${activity(x)}`)}</span></div>
       ${stuckNote}
       <h3 class="hr-flsub">${esc(tl('look.on'))}</h3>${on}
       ${x.total ? `<p class="small muted">${esc(tl('look.progress', { done: x.done, total: x.total }))}</p>` : ''}

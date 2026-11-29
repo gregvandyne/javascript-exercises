@@ -2464,7 +2464,22 @@
         "countHint": "1 tot 10 vragen per leerling.",
         "preview": "Probeer het"
       },
-      "endConfirmTools": "Les voor iedereen beëindigen? Tafels en het leraarsgedeelte blijven zoals ze zijn. Materialen op de tafels ({tools}) gaan eraf en hun ruimte sluit."
+      "endConfirmTools": "Les voor iedereen beëindigen? Tafels en het leraarsgedeelte blijven zoals ze zijn. Materialen op de tafels ({tools}) gaan eraf en hun ruimte sluit.",
+      "att": {
+        "absent": "Vandaag afwezig",
+        "home": "Thuis"
+      },
+      "helpers": {
+        "aides": "Assistenten",
+        "subMenu": "Invallerslink voor vandaag",
+        "simpler": "Eenvoudigere woorden",
+        "supports": "Hulpmiddelen",
+        "deskMenu": "{name}: hulpmiddelen en tafel"
+      },
+      "k2": {
+        "on": "Aan",
+        "off": "Uit"
+      }
     },
     "stories": {
       "needIdea": "Schrijf eerst je idee (een paar woorden is genoeg).",
@@ -3902,6 +3917,17 @@
       "share": {
         "save": "Bewaren als sjabloon"
       },
+      "draft": {
+        "eta": {},
+        "step": {
+          "check": {},
+          "ai": {},
+          "build": {},
+          "save": {}
+        },
+        "err": {},
+        "fallback": {}
+      },
       "save": {
         "name": "Naam van het sjabloon",
         "what": "Een sjabloon is een schoon startpunt: openen, of er een ruimte mee starten, geeft altijd een nieuwe kopie. Dit bord blijft bewaard terwijl je werkt.",
@@ -3958,7 +3984,9 @@
       "endTitle": "Deze sessie beëindigen?",
       "endConfirm": "Daarna kunnen leerlingen hun vak niet meer veranderen. Je kunt de ruimte later weer openen met dezelfde code.",
       "endConfirmHr": "Het materiaal wordt dan van alle tafels gehaald. Leerlingen houden hun werk.",
-      "pushNoKey": "Typ eerst de antwoorden in je antwoordvakken, zodat leerlingen hun werk kunnen controleren."
+      "pushNoKey": "Typ eerst de antwoorden in je antwoordvakken, zodat leerlingen hun werk kunnen controleren.",
+      "teacherArea": "Deel van de leraar",
+      "teacherAreaNote": "iedereen ziet dit"
     },
     "figures-editor": {
       "undo": "Ongedaan maken",
@@ -6125,7 +6153,8 @@
         "stuck": "Loopt vast",
         "typing": "Typt",
         "working": "Werkt",
-        "here": "Aan tafel"
+        "here": "Aan tafel",
+        "absent": "Vandaag afwezig"
       },
       "hand": {
         "question": "Vraag",
@@ -6230,10 +6259,22 @@
           "comingOff": "Melding van de tafel van {name} gehaald"
         },
         "toolNow": "Nu open · vrij oefenen",
-        "toolOn": "Op hun tafel · vrij oefenen"
+        "toolOn": "Op hun tafel · vrij oefenen",
+        "justIn": "Net ingelogd",
+        "noInput": "binnen sinds {when}, nog geen activiteit"
       },
       "att": {
-        "lead": "Geef aan wie vandaag aanwezig is in het lokaal, afwezig is of thuis leert. Je ziet de schermen van leerlingen die Aanwezig zijn of met de klasaanmelding binnenkwamen. Afwezige tafels tellen niet mee."
+        "lead": "Geef aan wie vandaag aanwezig is in het lokaal, afwezig is of thuis leert. Je ziet de schermen van leerlingen die Aanwezig zijn of met de klasaanmelding binnenkwamen. Afwezige tafels tellen niet mee.",
+        "title": "Aanwezigheid",
+        "counts": "{here} aanwezig · {absent} afwezig · {home} thuis",
+        "of": "{name}: aanwezig, afwezig of thuis",
+        "here": "Aanwezig",
+        "absent": "Vandaag afwezig",
+        "home": "Thuis",
+        "hereShort": "Aanwezig",
+        "absentShort": "Afwezig",
+        "homeShort": "Thuis",
+        "nAbsent": "{count} afwezig"
       },
       "see": {
         "room": "{name} is in het lokaal (klasaanmelding, of Aanwezig), dus je ziet het scherm. De tafel laat zien dat je kunt kijken.",
@@ -6347,7 +6388,7 @@
         "oombaTitle": "Vraag Oomba om het plan voor vandaag",
         "oombaText": "Vertel Oomba wat je gaat geven. Oomba maakt het plan, en er komt niets op de tafels tot je op Dit plan gebruiken tikt.",
         "goliveTitle": "Iedereen naar de Hub",
-        "goliveText": "Begin hier de les. Op gedeelde apparaten gaan leerlingen naar /hr en typen ze de inlogcode, bij Leerlingen inloggen in het menu ⋯."
+        "goliveText": "Begin hier de les. Op gedeelde apparaten gaan leerlingen naar /hr en typen ze de inlogcode. Die vind je bij Leerlingen inloggen, in het menu ⋯."
       }
     },
     "homeroom-intro": {
@@ -6489,8 +6530,8 @@
       "levelLonger": "Dit level had {n} vragen in plaats van {base}: elke fout voegt er een toe, en een level eindigt met twee goed achter elkaar.",
       "doneElsewhere": "Je hebt dit onderwerp al af.",
       "doneAdded": "Dat zijn {base} vragen, plus {count, plural, one {# voor een fout} other {# voor fouten}}.",
-      "doneAddedRow": "Dat zijn {base} vragen, plus {count, plural, one {# voor een fout} other {# voor fouten}} en {extra, plural, one {# om een level te eindigen met twee goed achter elkaar} other {# om levels te eindigen met twee goed achter elkaar}}.",
-      "firstTry": "{n} van {total} in één keer goed"
+      "firstTry": "{n} van {total} in één keer goed",
+      "doneAddedRow": "Dat zijn {base} vragen, plus {count, plural, one {# voor een fout} other {# voor fouten}} en {extra, plural, one {# om een level te eindigen met twee goed achter elkaar} other {# om levels te eindigen met twee goed achter elkaar}}."
     },
     "homeroom-helpers": {
       "aideEnds": "Toegang tot {day}",
@@ -6501,8 +6542,44 @@
       "aidesLead": "Een assistent helpt in de Hub van deze klas. Die moet bij het personeel van je school horen en heeft het Leerkrachtabonnement niet nodig. De toegang stopt na een jaar, tenzij je hem verlengt.",
       "inviteMade": "Stuur deze link naar je assistent. Die opent hem ingelogd met een eigen personeelsaccount van je school.",
       "att": {
-        "hint": "Aanwezig betekent in het lokaal: je ziet het scherm tijdens de live les. Afwezige tafels tellen niet mee; hun opdrachten wachten op hen."
-      }
+        "hint": "Aanwezig betekent in het lokaal: je ziet het scherm tijdens de live les. Afwezige tafels tellen niet mee; hun opdrachten wachten op hen.",
+        "today": "Vandaag",
+        "here": "Aanwezig",
+        "absent": "Vandaag afwezig",
+        "home": "Vandaag thuis"
+      },
+      "k2": {
+        "desk": "Tafel voor groep 1-4",
+        "hint": "Een grotere, eenvoudigere tafel voor jonge leerlingen.",
+        "on": "Aan",
+        "off": "Uit",
+        "classOn": "Zoals de klas (aan)",
+        "classOff": "Zoals de klas (uit)"
+      },
+      "supports": "Hulpmiddelen",
+      "supLead": "Ze gelden voor elke opdracht op de tafel van {name}. {name} ziet ze als handige hulpmiddelen, nooit als een label.",
+      "supLeadAide": "De hulpmiddelen van {name}, ingesteld door de leraar van de klas. Alleen de leraar past ze aan.",
+      "supPrivate": "Klasgenoten zien hulpmiddelen nooit. Een invaller ziet alleen wat nodig is, zoals 'Leest voor'.",
+      "saveSupports": "Hulpmiddelen opslaan",
+      "sup": {
+        "time": "Extra tijd",
+        "timeHint": "Bij getimede delen van een opdracht en bij de klok van het plan op deze tafel",
+        "off": "Uit",
+        "x150": "1,5x",
+        "x200": "2x",
+        "time150": "Extra tijd 1,5x",
+        "time200": "Extra tijd 2x",
+        "read": "Voorlezen",
+        "readHint": "Een luidsprekerknop leest de instructies voor",
+        "simple": "Eenvoudigere woorden",
+        "simpleHint": "Toont de eenvoudigere tekst die je voor een opdracht schrijft",
+        "big": "Grotere tekst",
+        "bigHint": "Grotere tekst op de tafel en in lessen"
+      },
+      "handouts": "Opdrachten op deze tafel",
+      "notebook": "Schrift",
+      "lookAt": "Deze tafel bekijken",
+      "hasSupports": "{name} heeft hulpmiddelen: {what}"
     },
     "notebook": {
       "teacherReads": "De leerkracht van elke klas kan de notities in het tabblad van die klas lezen. Je eigen tabbladen blijven privé."
@@ -16476,7 +16553,8 @@
       "care3": "Deze voorwaarden gaan over de figuren die je exporteert. Voor de rest van Oomba Academy gelden de voorwaarden van de site.",
       "siteTerms": "Lees de voorwaarden van de site",
       "back": "Terug naar Figuren"
-    }
+    },
+    "plan": {}
   },
   "manip": {
     "errors": {
@@ -16915,6 +16993,7 @@
       "aideSuspended": "Deze assistent hoort niet bij het personeel van deze school, dus de toegang kan niet worden verlengd. Je kunt de assistent verwijderen.",
       "watchAway": "Leerlingen met Afwezig of Thuis worden nooit bekeken.",
       "noAsk": "Je leerkracht vraagt nu niet om je scherm te zien.",
+      "aideNotYet": "De uitnodiging is nog niet aangenomen, dus er valt niets te verlengen. Je kunt de uitnodiging verwijderen of een nieuwe link maken.",
       "noTools": "De rekenmaterialen zijn nu niet beschikbaar."
     },
     "live": "Live",
@@ -17144,7 +17223,18 @@
       "seeAll": "Alle {count} tonen",
       "fewer": "Minder tonen",
       "buildLesson": "Een les maken",
-      "buildLessonText": "Maak je eigen in de Builder"
+      "buildLessonText": "Maak je eigen in de Builder",
+      "open": "Lessen zoeken",
+      "search": "Lessen en hulpmiddelen zoeken",
+      "tools": "Lesmiddelen",
+      "none": "Geen les gevonden. Probeer een ander woord, vak of leerjaar.",
+      "found": "{count, plural, one {# les of hulpmiddel gevonden} other {# lessen en hulpmiddelen gevonden}}",
+      "allMine": "Al mijn lessen",
+      "shared": "Met mij gedeeld",
+      "favorites": "Favorieten",
+      "hostLive": "Live leiden",
+      "myDeskOnly": "Mijn tafel",
+      "toolLessons": "{tool}: oefenlessen"
     },
     "multi": {
       "select": "Selecteren"
@@ -17159,7 +17249,9 @@
       "inviteText": "Je ziet de tafels van de klas en hun live status, beantwoordt opgestoken handen en de gangpas, kijkt naar de tafel van een leerling en laat opmerkingen en stickers achter. Je toegang stopt na een jaar, tenzij de leerkracht hem verlengt, en de leerkracht kan je altijd verwijderen."
     },
     "see": {
-      "asked": "Gevraagd. Het scherm verschijnt zodra het wordt toegestaan."
+      "asked": "Gevraagd. Het scherm verschijnt zodra het wordt toegestaan.",
+      "inRoom": "Deze leerling is in het lokaal, dus het scherm is al te zien.",
+      "allowed": "Deze leerling heeft al ja gezegd, dus het scherm is al te zien."
     }
   },
   "flash": {
@@ -17280,9 +17372,9 @@
       "colLast": "Laatst actief",
       "never": "Nog geen activiteit",
       "unitsGiven": "{count, plural, one {# onderdeel toegewezen} other {# onderdelen toegewezen}}",
+      "progressLink": "Bekijk de Grammar Lab-voortgang",
       "topicsGiven": "{count, plural, one {# onderwerp toegewezen} other {# onderwerpen toegewezen}}",
-      "roomsGiven": "{count, plural, one {# nakijkkamer toegewezen} other {# nakijkkamers toegewezen}}",
-      "progressLink": "Bekijk de Grammar Lab-voortgang"
+      "roomsGiven": "{count, plural, one {# nakijkkamer toegewezen} other {# nakijkkamers toegewezen}}"
     },
     "title": "Grammar Lab",
     "sub": "Grammatica en schrijven, één vaardigheid tegelijk",
@@ -17383,8 +17475,8 @@
       "heading": "Kijk je vragen terug",
       "firstTry": "In één keer goed",
       "fixed": "Verbeterd na een hint",
-      "fixedRetry": "Verbeterd bij een volgende poging",
-      "none": "Beheers dit onderwerp om de vragen terug te kijken."
+      "none": "Beheers dit onderwerp om de vragen terug te kijken.",
+      "fixedRetry": "Verbeterd bij een volgende poging"
     },
     "roles": {
       "adjective": "bijvoeglijk naamwoord",

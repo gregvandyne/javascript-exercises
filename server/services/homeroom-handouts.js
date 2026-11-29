@@ -322,15 +322,26 @@ export function feedbackFor(clId, userId) {
   const r = q.get('SELECT * FROM homeroom_feedback WHERE class_lesson_id=? AND user_id=?', String(clId || ''), String(userId || ''));
   return r ? { comment: r.comment, sticker: STICKERS[r.sticker] ? r.sticker : '', src: stickerSrc(r.sticker), at: r.updated_at } : null;
 }
+/** What a comment and sticker may go on (docs/decisions.md "Audit 7c: Hub fixes"): a Hub handout of this class, or
+ *  work assigned from Classroom that the desk shows as a card of its own (classRows: a lesson of one game, Manipulatives
+ *  set, Grammar Lab or Reading step). Both are class lessons (homeroom_feedback is keyed by class_lessons), so the desk,
+ *  the board and the lesson page show it the same way. A Classroom lesson of several steps opens the lesson page and has
+ *  no card feedback (the board offers no button on it). -> { class_lesson_id, lesson_id, cls? } | null */
+function feedbackTarget(c, clId) {
+  const h = handoutOf(c, clId); if (h) return h;
+  const id = String(clId || ''), r = id ? classRows(c.id).find(x => x.id === id) : null;
+  return r && !r.page ? { class_lesson_id: r.id, lesson_id: r.lesson_id, cls: true } : null;
+}
 /**
  * The teacher's comment and sticker on a student's finished handout: { comment (at most COMMENT_MAX, cleaned, the
  * site's word and personal-information rules), sticker (one of STICKERS or '') }; both empty removes it. Only on a
- * handout of this class that is on that student's desk and finished. The class's teachers only. -> { ok, feedback }
+ * handout of this class (or Classroom work with a card of its own: feedbackTarget) that is on that student's desk and
+ * finished. The class's teachers only. -> { ok, feedback }
  */
 export function setFeedback(u, c, clId, studentId, { comment = '', sticker = '' } = {}) {
   // (step 3c: an aide leaves comments and stickers too)
   if (!H.canHelp(u, c, ['aide'])) return fail(H.helperRole(u, c) ? 'forbidden' : 'notFound');
-  const h = handoutOf(c, clId); if (!h) return fail('notFound');
+  const h = feedbackTarget(c, clId); if (!h) return fail('notFound');
   const sid = String(studentId || '');
   if (!H.studentsOf(c.id).some(s => s.id === sid) || !L.assignedTo(h.class_lesson_id, sid)) return fail('notOnDesk');
   if (typeof comment !== 'string' || comment.trim().length > COMMENT_MAX) return fail('commentLong');
@@ -534,8 +545,9 @@ L.onLessonWait((u, cl, t) => {
 // ---------------------------------------------------------------- the teacher's note on the lesson page (step 2c)
 // A student opening their own finished handout's lesson page sees the comment and sticker their teacher left. Only
 // their own (never a classmate's).
+// (a Hub handout or work assigned from Classroom: feedbackTarget; only a comment the class's teachers left there exists)
 L.onLessonNote((u, cl) => {
-  if (!u || !cl || !q.get('SELECT 1 FROM homeroom_handouts WHERE class_lesson_id=?', cl.id)) return null;
+  if (!u || !cl) return null;
   const f = feedbackFor(cl.id, u.id);
   return f && (f.comment || f.src) ? f : null;
 });

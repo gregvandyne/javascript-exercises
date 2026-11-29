@@ -2463,7 +2463,22 @@
         "countHint": "De 1 à 10 questions par élève.",
         "preview": "L’essayer"
       },
-      "endConfirmTools": "Terminer la classe pour tout le monde ? Les bureaux et l’espace de l’enseignant restent tels quels. Les manipulables sur les bureaux ({tools}) sont retirés et leur salle se ferme."
+      "endConfirmTools": "Terminer la classe pour tout le monde ? Les bureaux et l’espace de l’enseignant restent tels quels. Les manipulables sur les bureaux ({tools}) sont retirés et leur salle se ferme.",
+      "att": {
+        "absent": "Absent aujourd'hui",
+        "home": "À la maison"
+      },
+      "helpers": {
+        "aides": "Assistants",
+        "subMenu": "Lien de remplacement pour aujourd'hui",
+        "simpler": "Formulation plus simple",
+        "supports": "Aides",
+        "deskMenu": "{name} : aides et pupitre"
+      },
+      "k2": {
+        "on": "Activé",
+        "off": "Désactivé"
+      }
     },
     "stories": {
       "needIdea": "Écris d’abord ton idée (quelques mots suffisent).",
@@ -3901,6 +3916,17 @@
       "share": {
         "save": "Enregistrer comme modèle"
       },
+      "draft": {
+        "eta": {},
+        "step": {
+          "check": {},
+          "ai": {},
+          "build": {},
+          "save": {}
+        },
+        "err": {},
+        "fallback": {}
+      },
       "save": {
         "name": "Nom du modèle",
         "what": "Un modèle est un point de départ vierge : l’ouvrir, ou lancer une salle avec, donne toujours une copie neuve. Ce tableau continue de s’enregistrer pendant votre travail.",
@@ -3957,7 +3983,9 @@
       "endTitle": "Terminer cette séance ?",
       "endConfirm": "Les élèves ne pourront plus modifier leur carré. Tu pourras rouvrir la salle plus tard avec le même code.",
       "endConfirmHr": "L’outil sera retiré de tous les bureaux. Les élèves gardent leur travail.",
-      "pushNoKey": "Écris d’abord les réponses dans tes cases réponse pour que les élèves puissent vérifier leur travail."
+      "pushNoKey": "Écris d’abord les réponses dans tes cases réponse pour que les élèves puissent vérifier leur travail.",
+      "teacherArea": "Espace de l’enseignant",
+      "teacherAreaNote": "tout le monde le voit"
     },
     "figures-editor": {
       "undo": "Annuler",
@@ -6124,7 +6152,8 @@
         "stuck": "Bloqué",
         "typing": "Écrit",
         "working": "Travaille",
-        "here": "À son bureau"
+        "here": "À son bureau",
+        "absent": "Absent aujourd'hui"
       },
       "hand": {
         "question": "Question",
@@ -6229,10 +6258,22 @@
           "comingOff": "Message retiré du bureau de {name}"
         },
         "toolNow": "Ouvert maintenant · entraînement libre",
-        "toolOn": "Sur son bureau · entraînement libre"
+        "toolOn": "Sur son bureau · entraînement libre",
+        "justIn": "Vient de se connecter",
+        "noInput": "arrivé {when}, aucune activité pour l'instant"
       },
       "att": {
-        "lead": "Indiquez qui est présent dans la salle, absent ou à la maison aujourd'hui. Vous voyez l'écran des élèves marqués Présent ou connectés avec la connexion de la classe. Les bureaux des absents ne sont pas comptés."
+        "lead": "Indiquez qui est présent dans la salle, absent ou à la maison aujourd'hui. Vous voyez l'écran des élèves marqués Présent ou connectés avec la connexion de la classe. Les bureaux des absents ne sont pas comptés.",
+        "title": "Présences",
+        "counts": "{here} présents · {absent} absents · {home} à la maison",
+        "of": "{name} : présent, absent ou à la maison",
+        "here": "Présent",
+        "absent": "Absent aujourd'hui",
+        "home": "À la maison",
+        "hereShort": "Présent",
+        "absentShort": "Absent",
+        "homeShort": "Maison",
+        "nAbsent": "{count} absents"
       },
       "see": {
         "room": "{name} est dans la salle (connexion de la classe, ou marqué Présent), vous voyez donc son écran. Son bureau indique que vous le voyez.",
@@ -6346,7 +6387,7 @@
         "oombaTitle": "Demandez à Oomba le plan du jour",
         "oombaText": "Dites à Oomba ce que vous enseignez. Il prépare le plan, et rien n’arrive sur les pupitres avant que vous touchiez Utiliser ce plan.",
         "goliveTitle": "Tout le monde au Hub",
-        "goliveText": "Commencez la classe ici. Sur les appareils partagés, les élèves vont sur /hr et tapent le code de connexion rapide, dans Connexion des élèves du menu ⋯."
+        "goliveText": "Commencez la classe ici. Sur les appareils partagés, les élèves vont sur /hr et tapent le code de connexion rapide. Vous le trouverez dans Connexion des élèves, dans le menu ⋯."
       }
     },
     "homeroom-intro": {
@@ -6488,8 +6529,8 @@
       "levelLonger": "Ce niveau a eu {n} questions au lieu de {base} : chaque erreur en ajoute une, et un niveau se termine par deux bonnes réponses de suite.",
       "doneElsewhere": "Tu as déjà terminé ce thème.",
       "doneAdded": "Cela fait {base} questions, plus {count, plural, one {# pour une erreur} other {# pour des erreurs}}.",
-      "doneAddedRow": "Cela fait {base} questions, plus {count, plural, one {# pour une erreur} other {# pour des erreurs}} et {extra, plural, one {# pour finir un niveau sur deux bonnes réponses de suite} other {# pour finir des niveaux sur deux bonnes réponses de suite}}.",
-      "firstTry": "{n} sur {total} justes du premier coup"
+      "firstTry": "{n} sur {total} justes du premier coup",
+      "doneAddedRow": "Cela fait {base} questions, plus {count, plural, one {# pour une erreur} other {# pour des erreurs}} et {extra, plural, one {# pour finir un niveau sur deux bonnes réponses de suite} other {# pour finir des niveaux sur deux bonnes réponses de suite}}."
     },
     "homeroom-helpers": {
       "aideEnds": "Accès jusqu'au {day}",
@@ -6500,8 +6541,44 @@
       "aidesLead": "Un assistant aide dans le Hub de cette classe. Il doit faire partie du personnel de votre école et n'a pas besoin de l'offre Enseignant. Son accès prend fin après un an, sauf si vous le renouvelez.",
       "inviteMade": "Envoyez ce lien à votre assistant. Il l'ouvre connecté à son propre compte du personnel de votre école.",
       "att": {
-        "hint": "Présent signifie dans la salle : vous voyez son écran pendant le cours en direct. Les bureaux des absents ne sont pas comptés ; leurs documents les attendent."
-      }
+        "hint": "Présent signifie dans la salle : vous voyez son écran pendant le cours en direct. Les bureaux des absents ne sont pas comptés ; leurs documents les attendent.",
+        "today": "Aujourd'hui",
+        "here": "Présent",
+        "absent": "Absent aujourd'hui",
+        "home": "À la maison aujourd'hui"
+      },
+      "k2": {
+        "desk": "Pupitre maternelle-CE1",
+        "hint": "Un pupitre plus grand et plus simple pour les jeunes élèves.",
+        "on": "Activé",
+        "off": "Désactivé",
+        "classOn": "Comme la classe (activé)",
+        "classOff": "Comme la classe (désactivé)"
+      },
+      "supports": "Aides",
+      "supLead": "Elles s'appliquent à chaque document du pupitre de {name}. {name} les voit comme des outils utiles, jamais comme une étiquette.",
+      "supLeadAide": "Les aides de {name}, choisies par l'enseignant de la classe. Seul l'enseignant les modifie.",
+      "supPrivate": "Les camarades ne voient jamais les aides. Un remplaçant ne voit que l'essentiel, comme « Lecture à voix haute ».",
+      "saveSupports": "Enregistrer les aides",
+      "sup": {
+        "time": "Temps supplémentaire",
+        "timeHint": "Sur les parties chronométrées d'un document et sur l'horloge du plan de ce pupitre",
+        "off": "Désactivé",
+        "x150": "x1,5",
+        "x200": "x2",
+        "time150": "Temps supplémentaire x1,5",
+        "time200": "Temps supplémentaire x2",
+        "read": "Lecture à voix haute",
+        "readHint": "Un bouton haut-parleur lit les consignes à voix haute",
+        "simple": "Formulation plus simple",
+        "simpleHint": "Affiche la formulation plus simple que vous écrivez pour un document",
+        "big": "Texte plus grand",
+        "bigHint": "Un texte plus grand sur le pupitre et dans les leçons"
+      },
+      "handouts": "Documents de ce pupitre",
+      "notebook": "Carnet",
+      "lookAt": "Regarder ce pupitre",
+      "hasSupports": "{name} a des aides : {what}"
     },
     "notebook": {
       "teacherReads": "L'enseignant de chaque classe peut lire les notes de l'onglet de sa classe. Tes propres onglets restent privés."
@@ -16475,7 +16552,8 @@
       "care3": "Ces conditions concernent les figures que vous exportez. Le reste d'Oomba Academy suit les conditions d'utilisation du site.",
       "siteTerms": "Lire les conditions d'utilisation du site",
       "back": "Retour aux Figures"
-    }
+    },
+    "plan": {}
   },
   "manip": {
     "errors": {
@@ -16914,6 +16992,7 @@
       "aideSuspended": "Cet assistant ne fait pas partie du personnel de cette école, son accès ne peut donc pas être renouvelé. Vous pouvez le retirer.",
       "watchAway": "Les élèves marqués Absent ou À la maison ne sont jamais observés.",
       "noAsk": "Ton enseignant ne demande pas à voir ton écran en ce moment.",
+      "aideNotYet": "Cette personne n'a pas encore accepté l'invitation : il n'y a rien à renouveler. Vous pouvez retirer l'invitation ou créer un nouveau lien.",
       "noTools": "Les manipulables ne sont pas disponibles pour le moment."
     },
     "live": "En direct",
@@ -17143,7 +17222,18 @@
       "seeAll": "Voir les {count}",
       "fewer": "Voir moins",
       "buildLesson": "Créer une leçon",
-      "buildLessonText": "Créez la vôtre dans le Builder"
+      "buildLessonText": "Créez la vôtre dans le Builder",
+      "open": "Trouver des leçons",
+      "search": "Rechercher des leçons et des outils",
+      "tools": "Outils pédagogiques",
+      "none": "Aucune leçon ne correspond. Essayez un autre mot, une autre matière ou un autre niveau.",
+      "found": "{count, plural, one {# leçon ou outil trouvé} other {# leçons et outils trouvés}}",
+      "allMine": "Toutes mes leçons",
+      "shared": "Partagées avec moi",
+      "favorites": "Favoris",
+      "hostLive": "Animer en direct",
+      "myDeskOnly": "Mon pupitre",
+      "toolLessons": "{tool} : leçons d'entraînement"
     },
     "multi": {
       "select": "Sélectionner"
@@ -17158,7 +17248,9 @@
       "inviteText": "Vous verrez les bureaux de la classe et leur état en direct, répondrez aux mains levées et au laissez-passer, regarderez le bureau d'un élève et laisserez des commentaires et des autocollants. Votre accès prend fin après un an sauf si l'enseignant le renouvelle, et l'enseignant peut vous retirer à tout moment."
     },
     "see": {
-      "asked": "Demande envoyée. Son écran s'affichera dès qu'il l'aura autorisé."
+      "asked": "Demande envoyée. Son écran s'affichera dès qu'il l'aura autorisé.",
+      "inRoom": "Cet élève est dans la salle : son écran est déjà visible.",
+      "allowed": "Cet élève a déjà accepté : son écran est déjà visible."
     }
   },
   "flash": {
@@ -17279,9 +17371,9 @@
       "colLast": "Dernière activité",
       "never": "Pas encore d'activité",
       "unitsGiven": "{count, plural, one {# unité assignée} other {# unités assignées}}",
+      "progressLink": "Voir les progrès dans Grammar Lab",
       "topicsGiven": "{count, plural, one {# thème assigné} other {# thèmes assignés}}",
-      "roomsGiven": "{count, plural, one {# salle de relecture assignée} other {# salles de relecture assignées}}",
-      "progressLink": "Voir les progrès dans Grammar Lab"
+      "roomsGiven": "{count, plural, one {# salle de relecture assignée} other {# salles de relecture assignées}}"
     },
     "title": "Grammar Lab",
     "sub": "La grammaire et l'écriture, une compétence à la fois",
@@ -17382,8 +17474,8 @@
       "heading": "Revois tes questions",
       "firstTry": "Juste du premier coup",
       "fixed": "Corrigé après un indice",
-      "fixedRetry": "Corrigé à un autre essai",
-      "none": "Maîtrise ce thème pour revoir ses questions."
+      "none": "Maîtrise ce thème pour revoir ses questions.",
+      "fixedRetry": "Corrigé à un autre essai"
     },
     "roles": {
       "adjective": "adjectif",

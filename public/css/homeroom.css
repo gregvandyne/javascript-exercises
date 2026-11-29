@@ -483,7 +483,10 @@ body.hs-page main#main{min-height:100vh;min-height:100dvh}
 .hs-big{min-height:64px;min-width:min(320px,100%);font-size:1.3rem;border-radius:999px;box-shadow:0 4px 0 var(--accent-press)}
 .hs-back{min-height:56px;padding:0 20px;font-size:1.05rem;border-radius:999px;border:2px solid var(--line);box-shadow:0 3px 0 var(--line)}
 .hs-names{list-style:none;margin:6px 0;padding:0;width:100%;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(150px,100%),1fr));gap:12px}
-.hs-name{width:100%;min-height:84px;padding:10px 14px;border:3px solid var(--line);border-radius:22px;background:var(--card);color:var(--text);font:800 clamp(1.2rem,3vw,1.5rem)/1.2 var(--font);box-shadow:0 4px 0 var(--line);cursor:pointer;overflow-wrap:anywhere}
+.hs-name{width:100%;min-width:0;min-height:84px;padding:10px 14px;border:3px solid var(--line);border-radius:22px;background:var(--card);color:var(--text);font:800 clamp(1.2rem,3vw,1.5rem)/1.2 var(--font);box-shadow:0 4px 0 var(--line);cursor:pointer;overflow-wrap:normal;word-break:normal;hyphens:manual}
+/* a name stays whole (audit 7c): it wraps only between words; a long word gets smaller (public/js/homeroom-signin.js
+   fitNames), and past the smallest size ends in an ellipsis with the full name as the button's title */
+.hs-name bdi{display:block;max-width:100%;overflow:hidden;text-overflow:ellipsis}
 .hs-name:hover{border-color:var(--accent)}
 .hs-name:active,.hs-pic:active,.hs-big:active,.hs-back:active{transform:translateY(3px);box-shadow:0 1px 0 var(--line)}
 .hs-gbox{display:flex;flex-direction:column;align-items:center;gap:6px;margin-top:4px}

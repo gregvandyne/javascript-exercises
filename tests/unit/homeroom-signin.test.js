@@ -36,7 +36,7 @@ async function call(p, { body, cookie = '' } = {}) {
   const r = await fetch(base + p, { method: body !== undefined ? 'POST' : 'GET', headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
   const set = (r.headers.getSetCookie ? r.headers.getSetCookie() : []).map(x => x.split(';')[0]).find(x => x.startsWith('brb_session=') && x !== 'brb_session=');
-  return { status: r.status, text, json, cookie: set || '' };
+  return { status: r.status, text, json, cookie: set || '', location: r.headers.get('location') };
 }
 const as = who => (p, o = {}) => call(p, { ...o, cookie: who ? cookieFor(who.id) : '' });
 
@@ -213,7 +213,7 @@ test('picture passwords: set by the teacher, right pictures sign in, wrong ones 
   // A new picture password: the old pictures stop working and its class-device sign-in ends.
   const again = await as(rivera)(`/api/homeroom/${cls.id}/signin/students/${cleo.id}/picture`, { body: {} });
   assert.equal(again.status, 200);
-  assert.equal((await call(`/class/${cls.id}/desk`, { cookie: good.cookie })).status, 404, 'the old sign-in ended');
+  assert.equal((await call(`/class/${cls.id}/desk`, { cookie: good.cookie })).location, '/hr?ended=1', 'the old sign-in ended: back to the class sign-in (audit 7c)');
   const fresh = [...(await as(rivera)(again.json.redirect)).text.matchAll(/hs-cardpicname">([^<]+)</g)].map(m => m[1].toLowerCase());
   if (fresh.join() !== pics.join()) assert.equal((await tryPics(pics)).json.code, 'wrongPictures');
   assert.equal((await tryPics(fresh)).status, 200);
@@ -254,13 +254,13 @@ test('class-device sessions: End class signs them out (normal sign-ins stay); No
   const dev2 = (await call('/api/hr/signin', { body: { code: SI.signinOf(cls.id).code, k: await keyFor(SI.signinOf(cls.id).code, 'Ava S'), password: PW[ava.id] } })).cookie;
   assert.equal((await call(`/class/${cls.id}/desk`, { cookie: dev2 })).status, 200);
   await live(rivera, cls, 'end');
-  assert.equal((await call(`/class/${cls.id}/desk`, { cookie: dev2 })).status, 404, 'End class signed the shared device out');
+  assert.equal((await call(`/class/${cls.id}/desk`, { cookie: dev2 })).location, '/hr?ended=1', 'End class signed the shared device out: a reload goes to /hr (audit 7c)');
   assert.equal((await call(`/class/${cls.id}/desk`, { cookie: normal })).status, 200, 'a normal sign-in is untouched');
   // The window's end: a class-device session ends with it (plus the grace).
   const code3 = await openCode(cls);
   const dev3 = (await call('/api/hr/signin', { body: { code: code3, k: await keyFor(code3, 'Ava S'), password: PW[ava.id] } })).cookie;
   q.run('UPDATE sessions SET expires_at=? WHERE class_device=?', now() - 1, cls.id);
-  assert.equal((await call(`/class/${cls.id}/desk`, { cookie: dev3 })).status, 404);
+  assert.equal((await call(`/class/${cls.id}/desk`, { cookie: dev3 })).location, '/hr?ended=1');
   await signin(rivera, cls, 'close');
 });
 
@@ -307,6 +307,8 @@ test('leaving the class, deleting the account, merging and deleting the school t
   assert.ok(SD.BY_CLASS.includes('homeroom_signins'), 'goes with the class and the school');
   // The class going (archived and deleted the way the school deletes its classes) ends its shared devices.
   S.classDeleted(cls.id);
-  assert.equal((await call(`/class/${cls.id}/desk`, { cookie: dev })).status, 404);
+  // (signed out: a reload of the shared device's desk goes to the class sign-in, audit 7c; with the class row itself
+  // gone it is the site's 404)
+  assert.equal((await call(`/class/${cls.id}/desk`, { cookie: dev })).location, '/hr?ended=1');
   assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_signins WHERE class_id=?', cls.id).n, 0);
 });

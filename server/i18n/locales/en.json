@@ -6796,7 +6796,9 @@
         "openRoom": "Open the room",
         "screenNote": "What they have open in Oomba, a few seconds behind. Never their notebook. Nothing is recorded.",
         "toolNow": "Open now · open practice",
-        "toolOn": "On their desk · open practice"
+        "toolOn": "On their desk · open practice",
+        "justIn": "Just signed in",
+        "noInput": "arrived {when}, no activity yet"
       },
       "readingBook": "Reading {title}",
       "readingPage": "p. {page}",
@@ -7340,7 +7342,7 @@
         "oombaTitle": "Ask Oomba for today's plan",
         "oombaText": "Tell Oomba what you are teaching. It drafts the plan, and nothing goes on desks until you tap Use this plan.",
         "goliveTitle": "Everyone to the Hub",
-        "goliveText": "Start class here. On shared devices students go to /hr and type the quick sign-in code from Students sign in in the ⋯ menu."
+        "goliveText": "Start class here. On shared devices, students go to /hr and type the quick sign-in code. You'll find it under Students sign in, in the ⋯ menu."
       }
     },
     "homeroom-intro": {
@@ -18453,7 +18455,8 @@
       "notThisSchool": "This invite is for staff of the class's school.",
       "aideSuspended": "This aide isn't staff of this school, so their access can't be renewed. You can remove them.",
       "watchAway": "Students marked Absent or At home are never watched.",
-      "noAsk": "Your teacher isn't asking to see your screen right now."
+      "noAsk": "Your teacher isn't asking to see your screen right now.",
+      "aideNotYet": "They haven't accepted the invite yet, so there's nothing to renew. You can remove the invite or make a new link."
     },
     "live": "Live",
     "desk": {
@@ -18868,7 +18871,9 @@
       "ended": "The live lesson ended."
     },
     "see": {
-      "asked": "Asked to see their screen. It shows once they allow it."
+      "asked": "Asked to see their screen. It shows once they allow it.",
+      "inRoom": "They're in the room, so their screen is already in view.",
+      "allowed": "They already said yes, so their screen is already in view."
     }
   },
   "flash": {
