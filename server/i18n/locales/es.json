@@ -12699,7 +12699,8 @@
       "workDone": "La parte de los pasos que el estudiante ha terminado en los planes de clase abiertos. No tiene en cuenta las respuestas correctas.",
       "score": "Puntos obtenidos de los puntos posibles: cuestionarios (1 punto por pregunta), lecciones en vivo que diriges para un paso de un plan de clase (1 punto por pregunta, la mejor ronda) y trabajos que puntúas con una rúbrica (sus puntos). Los trabajos más grandes cuentan más. Lo que no está hecho o aún no está puntuado queda fuera; sin nada puntuado se muestra –. Toca una puntuación para ver de qué se compone.",
       "late": "Trabajo que aún falta después de la fecha de entrega. «Hecho con retraso» significa que se terminó después de la fecha de entrega.",
-      "names": "El nombre gris debajo del nombre de un alumno es el que tiene en las lecciones y en la pantalla de la clase."
+      "names": "El nombre gris debajo del nombre de un alumno es el que tiene en las lecciones y en la pantalla de la clase.",
+      "scoreGames": "Los juegos que indican cuántos problemas tiene una serie (actividades de clase, Arithmetic Lab) cuentan 1 punto por problema, de la mejor serie terminada del alumno."
     },
     "live": {
       "title": "Resultados de las lecciones en vivo",
@@ -12724,7 +12725,8 @@
       "typing": "Nota de mecanografía",
       "live": "Lección en vivo",
       "rubric": "Rúbrica",
-      "marks": "Notas de rúbrica"
+      "marks": "Notas de rúbrica",
+      "game": "Juego"
     },
     "student": {
       "back": "Progreso",

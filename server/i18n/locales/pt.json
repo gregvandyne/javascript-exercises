@@ -12701,7 +12701,8 @@
       "workDone": "A parte dos passos que o aluno terminou nos planos de aula abertos. Não olha para as respostas certas.",
       "score": "Pontos obtidos dos pontos possíveis: questionários (1 ponto por pergunta), aulas ao vivo que você conduz para um passo de um plano de aula (1 ponto por pergunta, a melhor rodada) e trabalhos que você pontua com uma rubrica (os pontos dela). Trabalhos maiores contam mais. O que não está feito ou ainda não foi pontuado fica de fora; sem nada pontuado aparece –. Toque numa pontuação para ver de que é feita.",
       "late": "Trabalho que ainda falta depois da data de entrega. “Feito com atraso” quer dizer terminado depois da data de entrega.",
-      "names": "O nome cinza embaixo do nome de um aluno é o que ele tem nas aulas e na tela da turma."
+      "names": "O nome cinza embaixo do nome de um aluno é o que ele tem nas aulas e na tela da turma.",
+      "scoreGames": "Jogos que dizem quantos problemas um conjunto tem (atividades de sala de aula, Arithmetic Lab) contam 1 ponto por problema, do melhor conjunto terminado do aluno."
     },
     "live": {
       "title": "Resultados das aulas ao vivo",
@@ -12726,7 +12727,8 @@
       "typing": "Nota de digitação",
       "live": "Aula ao vivo",
       "rubric": "Rubrica",
-      "marks": "Notas da rubrica"
+      "marks": "Notas da rubrica",
+      "game": "Jogo"
     },
     "student": {
       "back": "Progresso",

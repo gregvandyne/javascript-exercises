@@ -12699,7 +12699,8 @@
       "workDone": "La part des étapes que l’élève a terminées dans les plans de cours ouverts. Elle ne tient pas compte des bonnes réponses.",
       "score": "Points obtenus sur les points possibles : les quiz (1 point par question), les leçons en direct que vous animez pour une étape d’un plan de cours (1 point par question, la meilleure manche) et les travaux que vous notez avec une grille (ses points). Les travaux plus importants comptent davantage. Ce qui n’est pas fait ou pas encore noté est laissé de côté ; sans rien de noté, on voit –. Touchez un score pour voir de quoi il est fait.",
       "late": "Travail encore manquant après la date limite. « Fait en retard » veut dire terminé après la date limite.",
-      "names": "Le nom en gris sous le nom d’un élève est celui qu’il a dans les leçons et sur l’écran de la classe."
+      "names": "Le nom en gris sous le nom d’un élève est celui qu’il a dans les leçons et sur l’écran de la classe.",
+      "scoreGames": "Les jeux qui indiquent combien de problèmes compte une série (activités de classe, Arithmetic Lab) comptent 1 point par problème, d'après la meilleure série terminée de l'élève."
     },
     "live": {
       "title": "Résultats des leçons en direct",
@@ -12724,7 +12725,8 @@
       "typing": "Seuil de frappe",
       "live": "Leçon en direct",
       "rubric": "Grille",
-      "marks": "Notes de grille"
+      "marks": "Notes de grille",
+      "game": "Jeu"
     },
     "student": {
       "back": "Progression",

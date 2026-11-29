@@ -56,7 +56,7 @@ test('time master: assigned under the teacher\'s own name on the class and Progr
   for (let d = 2; d <= 8; d++) await send({ event: 'progress', done: d, total: 8, score: d - 1 });
   pp = await call(`/class/${cls.id}/progress/${cl.id}`, { user: teacher });
   assert.doesNotMatch(pp.text, /8 of 8 answered/, 'done, not "answered"');
-  assert.match(pp.text, /st-score[^>]*>7</, 'done with its score, though the student never reached the end card');
+  assert.match(pp.text, /st-score[^>]*>7\/8</, 'done with its score out of the set (docs/decisions.md "Canvas games on Progress: audit 6"), though the student never reached the end card');
 });
 
 test('time master: the worksheet route prints the set, and the answer key only for staff', async () => {

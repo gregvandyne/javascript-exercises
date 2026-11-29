@@ -212,7 +212,10 @@ a version that could be shared or published, and the automatic playtest (`server
   carry and a step for a carry into a new leading column; the next box along the student's path, the focused box typed
   into, ← → and Enter; the chips named; a column sum's digits lined up with their boxes. No new data: 1.6.0 data works
   unchanged. 1.0.0 to 1.6.0 stay byte for byte; the scanner admits all nine tags. An activity moves to 1.6.1 when it is
-  saved from the Activity panel.
+  saved from the Activity panel. Since audit 6 (docs/decisions.md "Canvas games on Progress: audit 6") an older
+  activity also plays on the newest kit wherever it is played, when that kit's self-test takes its data (only the
+  served kit tag differs; the stored version keeps its own page), and the total of `BRB.setProgress` is kept with the
+  step's score, so the teacher's Score counts a finished set (1 point a problem).
 - Read-aloud speaks the fixed `task.say` line only.
 
 ## Teacher controls (1.3.0)

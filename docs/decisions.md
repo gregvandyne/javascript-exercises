@@ -17416,6 +17416,51 @@ Tests: `tests/unit/arithmetic-lab-audit5-browser.test.js` (the game answering th
 players; on the real play page the Back link, the full screen Back, the browser's Back and closing the tab; Homeroom's
 layer's bar, Escape and Back; the sample row light and dark at 390 and 1280).
 
+## Canvas games on Progress: audit 6 (28 Nov 2026)
+
+The owner's sixth live audit (16:33 to 16:51 CET, after #716 to #719 went live), three items, traced on the real path (a
+game from the Builder's plan path, assigned as a lesson step, played on the real play page):
+- **1. The Score was blank for Canvas games.** Jamie played Barnyard Add-Up (8/8) and Fruit Market Subtraction (5/5) and
+  left before the end card: the step was done and the student page said "Your best score: 5", but the teacher's Score
+  column (and the student's page) read "–" / "Nothing scored yet". Cause: the score did reach the step (the same
+  `step_progress` row the student page reads, and the step cell's number), but the Score (`services/scores.js`
+  classItems) is points earned of points possible, and a game step outside a live run was never in it: a game's score
+  was a bare number with no maximum. `BRB.setProgress` sends the total, but `gameProgress` kept only the score (the
+  last one goes through `gameScore`, which takes no total), and `BRB.gameOver` has none. Now the total is kept with the
+  best score (`step_progress.outof`, migration 0149): every part-way progress and the last one store it, the end card's
+  `gameOver` after it (same score, no total) keeps it, and a better score with no total (a bare `submitScore`) drops it,
+  so a number with no maximum is still never a percentage. A done step with `outof` is a Score item of kind `game` (1
+  point a problem, the best finished set; a set left part way is not scored yet; never twice with a Homeroom lesson's
+  score, a hosted-live step's runs or a Typing Zoo pass mark). The step cell reads "5/5" once done (part way: "3 of 8
+  answered" as before); the class Progress, the CSV and the student's page (type "Game") count it. The Score help says so
+  (new `gradebook.help.scoreGames` and `gradebook.kind.game`, 12 locales). Arithmetic Lab sends the same `setProgress`, so
+  its lesson steps are scored the same way now (its Homeroom score lessons were already scored, and count once). Sets
+  finished before this have no total: once, at start (`progress.js backfillOutof`, setting `progress.outof.backfill`), a
+  classroom activity's done game steps get the size of the set the step's published version deals (its fixed problems,
+  or the generator's count), only where the score fits in it; other games are left as they were.
+- **2. Barnyard Add-Up had one carry box on 64 + 58 and 93 + 19.** It was built and saved on 1.6.0 (the "Oomba Canvas
+  1.6.1: audit 5" entry names it as the 1.6.0 game that audit played), and a version's page is its own stored HTML: only
+  a re-save moves it to the newest kit (#719), so it still loaded 1.6.0, which has no step or box for the new hundreds.
+  1.6.1 works as designed (`canvas-audit5-browser`: carry boxes over the tens and the hundreds for both sums). Chosen:
+  an assigned older activity now plays on the newest kit automatically. Where a version is played (`routes/games.js`
+  `/frame/:token`, `playedHtml`), a classroom activity on an older kit is served with `upgradeCanvas`, the re-save's own
+  rule: only the pinned kit tag changes (data, task, steps and hints byte for byte), and only when the newest kit's
+  self-test takes the data, else it plays on its own kit. Worked out once per version (versions never change). The
+  stored version is never changed: Restore, the Studio's history and the Activity panel's "move to the newest kit" see it
+  as it is, and a re-save still moves it for good. This reverses 1.3.0's "never on their own": the kit is the platform's
+  own reviewed code, every newer field is optional, and a teacher expects an assigned activity to get kit fixes. The
+  trade-off: a reviewed version can look and behave as the newer kit does (1.5.0's look, 1.6.x's hints and carries)
+  without anyone saving it; its content cannot change.
+- **3. Farm Sums: Carry the Ten kept 3-digit problems (719 + 183) after a re-save.** Not the upgrade: `upgradeCanvas`
+  replaces only the script tag that names `/vendor/oomba-canvas/` (a test moves a 1.5.0 and a 1.6.0 page with 719 + 183
+  and gets the same page byte for byte with the newest tag). The problems are the activity's own data, set by its
+  earlier "bigger numbers" change; nothing changes data on an upgrade, by design.
+Tests: `tests/unit/canvas-progress-score-browser.test.js` (on the site: the Builder plan path's column subtraction game as
+a lesson step, left before the end card and finished on it: the row's 5/5, the step cell, the Score column 100%, class
+Progress and the student's page; a 1.6.0 page plays on the newest kit with a carry box over the tens and the hundreds,
+credit part way, its stored page unchanged), `tests/unit/progress-canvas-score.test.js` (keeping and dropping the total,
+the Score item, the tag-only upgrade, the backfill), and Arithmetic Lab's Job 4 test (`arithmetic-lab-teacher-browser`:
+2/2 and 100% on the teacher's page).
 ## Time Master: the owner's playthrough fixes (28 Nov 2026)
 
 The owner played Time Master (PR #720) as a teacher and as a student. What changed (tools/time-master/src, built into

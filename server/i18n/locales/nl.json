@@ -12700,7 +12700,8 @@
       "workDone": "Het deel van de stappen dat een leerling heeft afgerond in de lesplannen die open zijn. Goede antwoorden tellen hier niet mee.",
       "score": "Behaalde punten van de mogelijke punten: quizzen (1 punt per vraag), livelessen die je voor een stap van een lesplan leidt (1 punt per vraag, de beste ronde) en werk dat je met een rubric beoordeelt (de punten ervan). Groter werk telt zwaarder. Werk dat niet af of nog niet beoordeeld is, telt niet mee; zonder beoordeling staat er –. Tik op een score om te zien waaruit die bestaat.",
       "late": "Werk dat na de inleverdatum nog ontbreekt. ‘Te laat af’ betekent: afgerond na de inleverdatum.",
-      "names": "De grijze naam onder de naam van een leerling is de naam die die leerling in lessen en op het klassenscherm heeft."
+      "names": "De grijze naam onder de naam van een leerling is de naam die die leerling in lessen en op het klassenscherm heeft.",
+      "scoreGames": "Spellen die zeggen hoeveel opgaven een set heeft (klasactiviteiten, Arithmetic Lab) tellen 1 punt per opgave, uit de beste afgemaakte set van de leerling."
     },
     "live": {
       "title": "Resultaten van livelessen",
@@ -12725,7 +12726,8 @@
       "typing": "Typgrens",
       "live": "Liveles",
       "rubric": "Rubric",
-      "marks": "Rubricpunten"
+      "marks": "Rubricpunten",
+      "game": "Spel"
     },
     "student": {
       "back": "Voortgang",
