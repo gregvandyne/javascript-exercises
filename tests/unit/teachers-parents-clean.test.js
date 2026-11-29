@@ -63,7 +63,10 @@ test('/teachers: the removed sections are gone; the new tools lead, with real sc
   assert.match(tools, /<a class="lp-more" href="\/video\/oomba-manipulatives\.mp4" data-video="\/video\/oomba-manipulatives\.mp4"[^>]*>Watch the one-minute video/, 'a visitor plays the tool\'s video');
   assert.match(tools, /Available with the <a href="\/plans">Teacher plan<\/a>/, 'the Teacher plan tools are not sold as free');
   assert.doesNotMatch(tools, /Grammar Lab/, 'Grammar Lab only while it is open to every visitor');
-  assert.doesNotMatch(tools, /\bfree\b/i);
+  // The one "free": the Manipulatives, their rooms and Figures are free for every teacher (docs/decisions.md
+  // "Manipulatives and Figures free for every teacher (29 Nov)"); nothing else is called free.
+  assert.equal((tools.match(/<p class="lp-plan">Free for every teacher<\/p>/g) || []).length, 3, 'the board, the room and Figures');
+  assert.doesNotMatch(tools.replace(/free for every teacher/gi, ''), /\bfree\b/i);
   // The teaching loop: two screens side by side, the gradebook and the written feedback.
   const loop = /<section class="lp-sec" id="teach-loop"[\s\S]*?<\/section>/.exec(m)[0];
   assert.deepEqual([...loop.matchAll(/teach-loop\/(\w+)\.webp/g)].map(x => x[1]), ['gradebook', 'feedback']);

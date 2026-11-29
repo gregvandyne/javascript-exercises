@@ -68,11 +68,11 @@ test('migrations 0092 and 0093: there once, in order, their tables and columns e
   assert.equal(q.get('SELECT COUNT(*) n FROM manip_work WHERE session_id=?', s.id).n, 0, 'ON DELETE CASCADE');
 });
 
-test('hidden: signed out, students without a session, teachers, grown-ups get the normal 404; the admin gets a noindex page', async () => {
+test('hidden: signed out, students of no class and grown-ups get the normal 404; every teacher and the admin get a noindex page', async () => {
   const w = world();
   const grown = createUser({ username: 'ManipParent', password: 'secret123', accountType: 'grownup' });
-  // (b1's teacher T may not use Manipulatives: no practice for b1; a1's class is the admin's, see below)
-  for (const who of [null, w.b1, w.T, grown]) {
+  const loner = getUser(S.createSchoolAccount(boss, w.oak.id, { rosterName: 'Lou Loner' }).user.id);   // a student in no class
+  for (const who of [null, loner, grown]) {
     const page = await as(who)('/manipulatives');
     assert.equal(page.status, 404, `page for ${who ? who.username : 'signed out'}`);
     assert.doesNotMatch(page.text, /Math manipulatives|manip\.js|manipulatives\.css/, 'the normal 404 page, nothing of the tool');
@@ -85,15 +85,17 @@ test('hidden: signed out, students without a session, teachers, grown-ups get th
   assert.match(ok.text, /<meta name="robots" content="noindex/);
   assert.match(ok.text, /\/js\/manip\.js/);
   await withFlags({ manipulatives: false }, async () => assert.equal((await as(boss)('/manipulatives')).status, 404, 'MANIPULATIVES=0 hides it from the admin too'));
-  await withFlags({ manipulativesUsers: [w.T.username.toLowerCase(), w.b1.username.toLowerCase()] }, async () => {
-    assert.equal((await as(w.T)('/manipulatives')).status, 200, 'an allowlisted teacher');
-    // (docs/decisions.md "Manipulatives: tasks you can practice and assign": the students of a class whose teacher may
-    // use Manipulatives practice its tasks, as students, never as hosts)
+  // Free for every teacher (docs/decisions.md "Manipulatives and Figures free for every teacher (29 Nov)"): T, with no
+  // plan and off the tester list, hosts.
+  const tp = await as(w.T)('/manipulatives');
+  assert.equal(tp.status, 200, 'every teacher'); assert.match(tp.text, /data-role="host"/);
+  // (docs/decisions.md "Manipulatives: tasks you can practice and assign": the students of a class whose teacher may
+  // use Manipulatives practice its tasks, as students, never as hosts)
+  await withFlags({ manipulativesUsers: [w.b1.username.toLowerCase()] }, async () => {
     const b = await as(w.b1)('/manipulatives');
     assert.equal(b.status, 200, 'their teacher may use it: practice');
     assert.match(b.text, /data-role="student"/, 'the allowlist is for staff only: a student is a student');
   });
-  await withFlags({ manipulativesUsers: [w.b1.username.toLowerCase()] }, async () => assert.equal((await as(w.b1)('/manipulatives')).status, 404, 'a student on the list alone: nothing'));
   assert.match((await as(w.a1)('/manipulatives')).text, /data-role="student"/, 'the admin\'s class: practice');
 });
 
@@ -116,8 +118,9 @@ test('live sessions belong to a teacher and one of their classes; only that clas
   assert.equal((await as(w.a1)('/api/manipulatives/live/join', { method: 'POST', body: { code: code.toLowerCase() } })).status, 200);
   // A student of another class who has the code: refused exactly like a wrong code.
   const out = await as(w.b1)('/api/manipulatives/live/join', { method: 'POST', body: { code } });
-  assert.equal(out.status, 404, 'no page access at all');
-  assert.equal((await as(w.b1)('/manipulatives')).status, 404);
+  assert.equal(out.status, 404, 'refused like a wrong code');
+  // (b1 practises their own teacher's tasks, but never sees this class's session)
+  assert.deepEqual((await as(w.b1)('/api/manipulatives/state')).json.sessions, []);
   assert.equal(M.join(w.b1, { code }).code, 'notFound');
   assert.equal(M.join(w.b1, { code: 'ZZZZ2222' }).code, 'notFound', 'the same answer as a wrong code');
   // A new session for the class ends the one before it.

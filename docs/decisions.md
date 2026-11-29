@@ -17948,4 +17948,7 @@ no Teacher plan or trial. The Oomba chat (the teaching companion) stays a Teache
   cannot; `MANIPULATIVES=0` and `FIGURES=0` for everyone; the school step), and the tests that asserted the old
   plan-only behaviour: figures-product, figures-assign (a lapsed plan keeps Figures), companion-figures ("Describe what
   you need" is still the chat's, so a teacher without the plan gets the 404 and no AI call), teacher-landing,
-  teacher-marketing, see-it-videos and nav-roles (Teaching tools stays in staff menus with paid plans off).
+  teacher-marketing, see-it-videos, teachers-parents-clean (the one "free" on /teachers' tool cards is "Free for every
+  teacher"), seo (the /teachers/live answer), nav-roles (Teaching tools stays in staff menus with paid plans off),
+  manipulatives and manip-tasks (every teacher hosts; a student of any teacher practises, a student in no class does
+  not).
