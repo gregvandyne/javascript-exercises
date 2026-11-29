@@ -6528,6 +6528,7 @@
       "levelLonger": "Ce niveau a eu {n} questions au lieu de {base} : chaque erreur en ajoute une, et un niveau se termine par deux bonnes réponses de suite.",
       "doneElsewhere": "Tu as déjà terminé ce thème.",
       "doneAdded": "Cela fait {base} questions, plus {count, plural, one {# pour une erreur} other {# pour des erreurs}}.",
+      "doneAddedRow": "Cela fait {base} questions, plus {count, plural, one {# pour une erreur} other {# pour des erreurs}} et {extra, plural, one {# pour finir un niveau sur deux bonnes réponses de suite} other {# pour finir des niveaux sur deux bonnes réponses de suite}}.",
       "firstTry": "{n} sur {total} justes du premier coup"
     },
     "homeroom-helpers": {
@@ -8758,12 +8759,12 @@
       },
       "strategy": {
         "name": "Jeux d’échecs et de stratégie",
-        "short": "Leçons et énigmes d’échecs, puissance 4, casse-têtes de blocs",
+        "short": "Leçons et énigmes d’échecs, puissance 4, casse-têtes de blocs, sudoku",
         "title": "Jeux d’échecs et de stratégie gratuits pour enfants",
-        "description": "Apprendre les échecs avec de courtes leçons et des énigmes, puis jouer contre un ami ou un robot. Aussi : puissance 4 et blocs qui tombent. Gratuit, 5-14 ans.",
+        "description": "Apprendre les échecs avec de courtes leçons et des énigmes, puis jouer contre un ami ou un robot. Aussi : puissance 4, blocs qui tombent et sudoku. Gratuit, 5-14 ans.",
         "h1": "Des jeux d’échecs et de stratégie qui font réfléchir",
-        "lead": "Les jeux de stratégie demandent d’anticiper, de repérer des motifs et de penser à ce que fera l’autre joueur. Castle Clash enseigne les échecs dès le premier coup, avec des leçons, des problèmes et un robot à affronter.",
-        "tips": "Lancez un club d’échecs avec les leçons et problèmes de Castle Clash, ou faites jouer deux élèves l’un contre l’autre sur un même appareil.",
+        "lead": "Les jeux de stratégie demandent d’anticiper, de repérer des motifs et de penser à ce que fera l’autre joueur. Castle Clash enseigne les échecs dès le premier coup, avec des leçons, des problèmes et un robot à affronter. Le sudoku entraîne la logique chiffre par chiffre, d’une petite grille 4×4 en images jusqu’au 9×9 classique.",
+        "tips": "Lancez un club d’échecs avec les leçons et problèmes de Castle Clash, ou faites jouer deux élèves l’un contre l’autre sur un même appareil. Pour un échauffement logique au calme, donnez aux plus jeunes un sudoku 4×4 en images et aux plus grands un niveau 6×6 ou 9×9.",
         "faq": {
           "q1": "Un enfant peut-il apprendre les échecs à partir de zéro ?",
           "a1": "Oui. Castle Clash propose une courte leçon pour chaque pièce et 24 énigmes d’échec et mat, puis un robot à affronter sur quatre niveaux.",
@@ -8772,9 +8773,11 @@
           "q3": "Le robot est-il difficile ?",
           "a3": "Le robot de Castle Clash a quatre niveaux, d’un début en douceur à un vrai défi.",
           "q4": "Puis-je apprendre les échecs en même temps que mon enfant ?",
-          "a4": "Oui. Les leçons de Castle Clash commencent par le déplacement de chaque pièce : un adulte qui n’a jamais joué peut apprendre lui aussi, puis affronter son enfant sur le même écran."
+          "a4": "Oui. Les leçons de Castle Clash commencent par le déplacement de chaque pièce : un adulte qui n’a jamais joué peut apprendre lui aussi, puis affronter son enfant sur le même écran.",
+          "q5": "Y a-t-il du sudoku pour les jeunes enfants ?",
+          "a5": "Oui. Le sudoku commence par une petite grille 4×4, avec un mode images (une pomme, une banane, du raisin et une carotte à la place de 1 à 4) pour les enfants qui ne lisent pas encore les chiffres, puis passe au 6×6 et au 9×9 classique. Chaque grille a une seule solution, et les indices et la vérification des erreurs aident un élève bloqué."
         },
-        "home": "Apprenez les échecs ensemble : une leçon de Castle Clash par jour, puis une partie l’un contre l’autre sur un seul écran."
+        "home": "Apprenez les échecs ensemble : une leçon de Castle Clash par jour, puis une partie l’un contre l’autre sur un seul écran. Ou résolvez un sudoku côte à côte : les grilles 4×4 en images utilisent une pomme, une banane, du raisin et une carotte à la place des chiffres, pour que les enfants qui ne lisent pas encore les chiffres puissent jouer aussi."
       },
       "music": {
         "name": "Jeux de musique",
@@ -17140,6 +17143,8 @@
       "colLast": "Dernière activité",
       "never": "Pas encore d'activité",
       "unitsGiven": "{count, plural, one {# unité assignée} other {# unités assignées}}",
+      "topicsGiven": "{count, plural, one {# thème assigné} other {# thèmes assignés}}",
+      "roomsGiven": "{count, plural, one {# salle de relecture assignée} other {# salles de relecture assignées}}",
       "progressLink": "Voir les progrès dans Grammar Lab"
     },
     "title": "Grammar Lab",
@@ -17241,6 +17246,7 @@
       "heading": "Revois tes questions",
       "firstTry": "Juste du premier coup",
       "fixed": "Corrigé après un indice",
+      "fixedRetry": "Corrigé à un autre essai",
       "none": "Maîtrise ce thème pour revoir ses questions."
     },
     "roles": {

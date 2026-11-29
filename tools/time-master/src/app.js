@@ -151,15 +151,20 @@
   // ---------------------------------------------------------------- the save (the player's own, BRB.storage)
   function load() { try { var s = B.storage && B.storage.get(SAVE_KEY); return s && typeof s === 'object' ? s : {}; } catch (e) { return {}; } }
   var SAVE = load();
-  ['prog', 'badges', 'titles', 'open', 'seeds', 'runs', 'cur'].forEach(function (k) { if (!SAVE[k] || typeof SAVE[k] !== 'object') SAVE[k] = {}; });
+  ['prog', 'sets', 'badges', 'titles', 'open', 'seeds', 'runs', 'cur'].forEach(function (k) { if (!SAVE[k] || typeof SAVE[k] !== 'object') SAVE[k] = {}; });
+  // a save from before a teacher's set kept its own record could hold a set's max under a level's best ("23 of 12")
+  SAVE.prog = C.repairProg(SAVE.prog);
   if (!SAVE.beat || typeof SAVE.beat !== 'object') SAVE.beat = {};
   function persist() { try { if (B.storage) B.storage.set(SAVE_KEY, SAVE); } catch (e) { /* the save is full or off */ } }
   var key = function (band, part) { return band + '.' + part; };
+  /** The part's own record (free play: its best of its own problems), the one the map shows. */
   var doneOf = function (band, part) { return SAVE.prog[key(band, part)] || null; };
+  /** Played to the end, in free play or in a teacher's set: what opens the next part and lights the mastery row. */
+  var reached = function (band, part) { return !!(doneOf(band, part) || SAVE.sets[key(band, part)]); };
   function canEnter(band, part) {
     if (SAVE.open[band]) return true;
     var by = C.unlockedBy(band, part);
-    return !by || !!doneOf(band, by);
+    return !by || reached(band, by);
   }
 
   // ---------------------------------------------------------------- state
@@ -634,7 +639,7 @@
   function showMap(band) {
     S.band = band; S.set = null; S.run = null; stopTimer();
     var c = screen('map', true);
-    var lv = C.levels(band), lit = lv.map(function (id) { return !!doneOf(band, id); });
+    var lv = C.levels(band), lit = lv.map(function (id) { return reached(band, id); });
     var map = el('div', 'tm-map'), tw = el('div', 'tm-towerbox');
     tw.innerHTML = A.tower({ t: band === 'k2' ? 180 : 585, lit: lit, label: t('title') });
     map.appendChild(tw);
@@ -663,7 +668,7 @@
       if (p.kind === 'beat') { if (SAVE.beat.best) b.appendChild(el('small', '', t('ui.best', { s: Math.round(SAVE.beat.best / 100) / 10 }))); }
       else {
         var sw = el('span', 'tm-lv-score');
-        if (d) { sw.appendChild(stars(C.starRating(d.best, d.max), 3)); sw.appendChild(el('small', 'tm-lv-n', t('ui.starsOf', { n: d.best, m: d.max }))); }
+        if (d) { var dn = Math.min(d.best, d.max); sw.appendChild(stars(C.starRating(dn, d.max), 3)); sw.appendChild(el('small', 'tm-lv-n', t('ui.starsOf', { n: dn, m: d.max }))); }
         var cur = SAVE.cur[key(band, p.id)];
         if (cur && open) sw.appendChild(el('small', 'tm-lv-n tm-lv-cur', t('ui.goOn', { n: cur.res.length + 1, m: cur.n })));
         if (sw.childNodes.length) b.appendChild(sw);
@@ -743,7 +748,7 @@
     var cur = !opts.set && opts.seed === undefined && !opts.fresh ? SAVE.cur[k] : null;
     if (cur) seed = cur.s;
     var n = opts.n || undefined;
-    var g = C.gen(band, part, { seed: seed, n: n, pool: C.levels(band).filter(function (id) { return doneOf(band, id); }) });
+    var g = C.gen(band, part, { seed: seed, n: n, pool: C.levels(band).filter(function (id) { return reached(band, id); }) });
     var R = { band: band, part: part, def: def, seed: seed, problems: g.problems, i: 0, res: [], set: opts.set || null };
     if (cur && cur.n === g.problems.length && cur.res.length < cur.n) {
       var upto = part === 'gm' ? Math.floor(cur.res.length / 4) * 4 : cur.res.length;
@@ -760,7 +765,7 @@
     c.appendChild(top);
     var sc = el('div'); c.appendChild(sc);
     var p0 = R.problems[0], tm = p0 && p0.t !== undefined ? p0.t : p0 && p0.a !== undefined ? p0.a : 0;
-    A.mountIntro(sc, { t: C.mod(tm, 720), lit: C.levels(R.band).map(function (id) { return !!doneOf(R.band, id); }), still: still() });
+    A.mountIntro(sc, { t: C.mod(tm, 720), lit: C.levels(R.band).map(function (id) { return reached(R.band, id); }), still: still() });
     botSays(c, [{ k: 'tb.intro.' + R.part }], 'talk');
     var act = el('div', 'tm-actions');
     if (R.resumed) {
@@ -868,8 +873,8 @@
     var r = x.getBoundingClientRect(), top = bar.getBoundingClientRect().top;
     if (r.bottom > top - 4) window.scrollBy(0, r.bottom - top + 12);   // at once: a smooth scroll would move a clock under a finger
   }
-  /** Check an answer: an empty one is no try; a wrong one is counted, gets its own line, and lights Hint; the second
-   *  wrong one shows the answer. What is checked is what the student set, read from the clock at the moment of Check. */
+  /** Check an answer: an empty one is no try; a wrong one is counted, gets its own line (one that never says the
+   *  answer: C.check's why), and lights Hint; the second wrong one shows the answer (with C.check's full line). What is checked is what the student set, read from the clock at the moment of Check. */
   function answer(ans) {
     if (!P || P.settled) return;
     P.idle = 0;
@@ -883,7 +888,9 @@
     P.tries++; P.last = r.last; P.lastAns = ans; P.why = r.why || { k: 'fb.notYet' }; P.hintStep = 0;
     sfx('wrong');
     shake(P.feed);
-    if (P.tries >= TRIES) { settle(false, r.why); return; }
+    // the second miss, or any miss of a question with two answers (yes or no, short or long: a retry with one button
+    // left is no question): the answer shown, with the line that says why
+    if (P.tries >= TRIES || C.twoWay(P.p)) { settle(false, r.full || r.why); return; }
     var lines = [r.why || { k: 'fb.notYet' }];
     feed(lines, 'bad'); speak(lines);
     paintTry();
@@ -1376,14 +1383,17 @@
     if (R.done) return R.done;
     var max = R.problems.length * 3;
     var got = R.res.reduce(function (s2, x) { return s2 + (x ? x.stars : 0); }, 0), right = R.res.filter(function (x) { return x && x.right; }).length;
-    var k = key(R.band, R.part), was = SAVE.prog[k];
-    SAVE.prog[k] = { best: Math.max(was ? was.best : 0, got), max: max, right: Math.max(was && was.max === max ? was.right || 0 : 0, right) };
+    // a teacher's set has its own problems (often fewer): its result is kept beside the part's own record, never in
+    // it, so the map's "best of max" is always the part's own
+    var k = key(R.band, R.part), book = R.set ? SAVE.sets : SAVE.prog, was = book[k];
+    if (was && was.max !== max) was = null;   // a different number of problems: a record of its own
+    book[k] = { best: Math.max(was ? was.best : 0, got), max: max, right: Math.max(was ? was.right || 0 : 0, right) };
     SAVE.runs[k] = (SAVE.runs[k] || 0) + 1;
-    delete SAVE.cur[k];
+    if (!R.set) delete SAVE.cur[k];   // a set never ends the part's own free play left part way
     var newBadge = null, newTitle = null;
     if (R.def && R.def.badge && right * 2 >= R.problems.length && !SAVE.badges[R.band + '.' + R.def.badge]) { SAVE.badges[R.band + '.' + R.def.badge] = Date.now(); newBadge = R.def.badge; }
     var tkey = R.band === 'k2' ? 'explorer' : 'master';
-    if (!SAVE.titles[tkey] && C.levels(R.band).every(function (id) { return doneOf(R.band, id); })) { SAVE.titles[tkey] = Date.now(); SAVE.open[R.band] = 1; newTitle = tkey; }
+    if (!SAVE.titles[tkey] && C.levels(R.band).every(function (id) { return reached(R.band, id); })) { SAVE.titles[tkey] = Date.now(); SAVE.open[R.band] = 1; newTitle = tkey; }
     persist();
     R.done = { got: got, max: max, right: right, newBadge: newBadge, newTitle: newTitle };
     if (!R.set) finished(R);
@@ -1411,7 +1421,7 @@
     c.appendChild(el('h2', '', inSet && last ? t('ui.setDone') : t('ui.partDone', { name: { key: 'lv.' + R.part } })));
     var sc = el('div'); c.appendChild(sc);
     if (newTitle) A.mountTitle(sc, { title: newTitle, still: still(), label: t('ti.' + newTitle) });
-    else A.mountMastery(sc, { badge: newBadge || (R.def && R.def.badge && SAVE.badges[R.band + '.' + R.def.badge] ? R.def.badge : null), lit: C.levels(R.band).map(function (id) { return !!doneOf(R.band, id); }), still: still() });
+    else A.mountMastery(sc, { badge: newBadge || (R.def && R.def.badge && SAVE.badges[R.band + '.' + R.def.badge] ? R.def.badge : null), lit: C.levels(R.band).map(function (id) { return reached(R.band, id); }), still: still() });
     var st = el('div', 'tm-stars'); st.setAttribute('aria-hidden', 'true');
     var three = C.starRating(got, max);
     for (var i = 0; i < 3; i++) { var x = el('span'); x.innerHTML = A.star(i < three); st.appendChild(x); }
@@ -1499,7 +1509,7 @@
     focusTop();
   }
   function runBeat(more) {
-    var pool = C.levels('35').filter(function (id) { return doneOf('35', id); });
+    var pool = C.levels('35').filter(function (id) { return reached('35', id); });
     var g = C.gen('35', 'gb', { seed: 1 + Math.floor(Math.random() * 999998), pool: pool });
     var secs = (more ? 120 : 60), limit = (B.timeFor ? B.timeFor(secs) : secs) * 1000;
     var B2 = { ps: g.problems, i: 0, right: 0, misses: 0, t0: Date.now(), limit: limit, over: false };
@@ -1525,7 +1535,7 @@
         var b = choiceBtn(C.digital(x), '', function () {
           if (B2.over) return;
           if (C.mod(x, 720) === C.mod(p.t, 720)) { sfx('right'); B2.right++; B2.i++; if (B2.i >= B2.ps.length) { B2.over = true; stopTimer(); beatEnd(true); } else show(); }
-          else { sfx('wrong'); B2.misses++; b.classList.add('tm-wrong'); b.disabled = true; shake(b); var w = C.readWhy(p.t, x, '35'); fb.className = 'tm-feed tm-bad'; fb.textContent = t(w.k, w.v); }
+          else { sfx('wrong'); B2.misses++; b.classList.add('tm-wrong'); b.disabled = true; shake(b); var w = C.firstWhy(C.readWhy(p.t, x, '35')); fb.className = 'tm-feed tm-bad'; fb.textContent = t(w.k, w.v); }
         });
         b.id = 'tm-c' + i; g2.appendChild(b);
       });
@@ -1540,7 +1550,7 @@
     if (all && (!SAVE.beat.best || ms < SAVE.beat.best)) { SAVE.beat.best = ms; best = true; persist(); }
     c.appendChild(el('h2', '', all ? t('ui.beatDone', { s: (ms / 1000).toFixed(1) }) : t('ui.timeUp', { n: B2.right, m: B2.ps.length })));
     var sc = el('div'); c.appendChild(sc);
-    if (all) A.mountMastery(sc, { still: still(), lit: C.levels('35').map(function (id) { return !!doneOf('35', id); }) });
+    if (all) A.mountMastery(sc, { still: still(), lit: C.levels('35').map(function (id) { return reached('35', id); }) });
     if (best) c.appendChild(el('p', 'tm-msg', '⭐ ' + t('ui.newBest')));
     if (SAVE.beat.best) c.appendChild(el('p', 'tm-msg', t('ui.best', { s: (SAVE.beat.best / 1000).toFixed(1) })));
     c.appendChild(el('p', 'tm-note', t('ui.ownBest')));

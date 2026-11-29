@@ -324,7 +324,7 @@ test('grading on the server: the page gets words and the ask, never an answer; r
   assert.equal(last.mastered, true);
   // The next topic is the unit's next one (K-2 adverbs), worked out now; the counts say 12 plus 1 for the miss, and 12 of
   // the 13 were right on the first try; the topic also counts in Kinds of Words.
-  assert.deepEqual(last.closing, { answered: 13, firstTry: 12, of: 13, base: 12, added: 1, also: ['Kinds of Words'],
+  assert.deepEqual(last.closing, { answered: 13, firstTry: 12, of: 13, base: 12, added: 1, misses: 1, extra: 0, also: ['Kinds of Words'],
     next: { title: 'Identifying Adverbs', href: '/courses/grammar-lab/k-2/adjectives-and-adverbs/identifying-adverbs' }, win: 'mastered' });
   assert.ok(GL.masteredSet(kid).has(TOPIC));
   assert.ok(q.get("SELECT completed_at FROM course_progress WHERE user_id=? AND course='grammar-lab' AND step=?", kid.id, TOPIC).completed_at);
