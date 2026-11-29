@@ -17889,3 +17889,13 @@ Hub had made untrue were corrected in the same change: real names (aides and sub
 class notebook pages, not only extra messages) and what the AI sees in the Hub (the teacher's request with
 placeholders). `LEGAL_UPDATED` and `TRUST_UPDATED` moved to 2026-11-29. Tests: privacy-hub.test.js; legal.test.js and
 tests/e2e/legal.spec.js for the date.
+
+## Class and school names stay whole in the name filter (29 Nov)
+
+The owner's rule: when a student's name is part of the teacher's class or school name, the class or school name goes
+to the AI whole. Seen on staging: with a student called Smoke, "Smoke Test Class" reached the AI as "[student] Test
+Class". `studentNames` now carries `keep`: the names of the classes and schools it reads students from (the teacher's
+own classes, and every class of a school they run). `scrub` sets those names aside before taking out students' names
+and puts them back after, so the class or school name is kept whole while the same name on its own is still taken
+out. A class or school named exactly as a student (or one of a student's names) is not kept, because keeping it would
+let that name through everywhere. Covered by `tests/unit/scrub-keep-titles.test.js`.
