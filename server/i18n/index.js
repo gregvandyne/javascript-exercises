@@ -65,9 +65,13 @@ export function readLocaleFile(code, dir = LOCALES_DIR) {
   return flatten(JSON.parse(fs.readFileSync(file, 'utf8')));
 }
 const dicts = new Map();
+// availableCodes() without BRB_ALL_LOCALES, worked out once per reload(): counting every locale's keys took ~60 ms, and it
+// ran several times on every page (the language picker, pickLocale, the public-page prefixes).
+let ready = null;
+const stringsCache = new Map();   // clientStrings() answers, emptied by reload()
 /** (Re)load every locale file. Tests call this after writing a stub file. */
 export function reload(dir = LOCALES_DIR) {
-  dicts.clear();
+  dicts.clear(); ready = null; stringsCache.clear();
   for (const code of CODES) {
     try { dicts.set(code, readLocaleFile(code, dir)); }
     catch (e) { dicts.set(code, {}); if (!process.env.BRB_SILENT) console.error(`i18n: could not read ${code}.json: ${e.message}`); }
@@ -90,12 +94,15 @@ export const UNCOUNTED_PREFIXES = ['info.terms.', 'info.refunds.', 'info.privacy
 const counted = code => Object.keys(dictionary(code)).filter(k => !UNCOUNTED_PREFIXES.some(p => k.startsWith(p))).length;
 export function availableCodes() {
   if (process.env.BRB_ALL_LOCALES === '1') return CODES.slice();
-  const total = counted(DEFAULT_LOCALE) || 1;
-  return CODES.filter(c => {
-    if (c === DEFAULT_LOCALE) return true;
-    const n = counted(c);
-    return c === 'en-GB' ? n > 0 : n / total >= READY_SHARE;
-  });
+  if (!ready) {
+    const total = counted(DEFAULT_LOCALE) || 1;
+    ready = CODES.filter(c => {
+      if (c === DEFAULT_LOCALE) return true;
+      const n = counted(c);
+      return c === 'en-GB' ? n > 0 : n / total >= READY_SHARE;
+    });
+  }
+  return ready.slice();
 }
 export const availableLocales = () => { const ok = new Set(availableCodes()); return LOCALES.filter(l => ok.has(l.code)); };
 
@@ -171,13 +178,20 @@ export function useTeacherWords(req) {
 /** Resolved raw messages for every key under the given prefixes (for the browser's <script id="i18n">). teacher: each
  *  key's teacher variant in its place where there is one (useTeacherWords). */
 export function clientStrings(code, prefixes = [], { teacher = false } = {}) {
+  // Every page asks for the same few prefix lists, and walking all the English keys for each took ~5 ms a page: the
+  // answer is kept per locale, prefix list and teacher flag until reload(). A copy goes out, so no caller can change it.
+  const ck = `${code}|${teacher ? 1 : 0}|${prefixes.join(',')}`;
+  const hit = stringsCache.get(ck);
+  if (hit) return { ...hit };
   const out = {};
   const en = dicts.get(DEFAULT_LOCALE) || {};
   for (const key of Object.keys(en)) {
     if (!prefixes.some(p => key === p || key.startsWith(p + '.'))) continue;
     out[key] = (teacher && lookup(code, key + TEACHER_SUFFIX)) || lookup(code, key);
   }
-  return out;
+  if (stringsCache.size >= 1000) stringsCache.clear();
+  stringsCache.set(ck, out);
+  return { ...out };
 }
 
 // ---------------------------------------------------------------- choosing a language

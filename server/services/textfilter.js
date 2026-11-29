@@ -82,6 +82,20 @@ export function loadBlocklists(dir = BLOCKLIST_DIR) {
   return out.words.length;
 }
 loadBlocklists();
+// Each entry under its first two characters, so listHit() only tries the entries whose start appears somewhere in the
+// text (an entry can only match where it appears whole). Built once per loaded list.
+const INDEX = new WeakMap();
+function bigramIndex(words) {
+  let ix = INDEX.get(words);
+  if (ix) return ix;
+  ix = { by: new Map(), short: [] };
+  words.forEach((e, i) => {
+    if (e.w.length < 2) { ix.short.push(i); return; }
+    const k = e.w.slice(0, 2); const list = ix.by.get(k); if (list) list.push(i); else ix.by.set(k, [i]);
+  });
+  INDEX.set(words, ix);
+  return ix;
+}
 function listHit(s, { names = false } = {}) {
   if (!LISTS.words.length) return null;
   let text = foldForList(s);
@@ -90,15 +104,27 @@ function listHit(s, { names = false } = {}) {
   const squashed = text.replace(/[^\p{L}\p{N}]/gu, '');
   // spaced-out letters ("м а т") joined back together
   const runs = (text.match(/(?:(?:^|\s)\p{L}(?=\s|$)){3,}/gu) || []).map(r => r.replace(/\s/g, ''));
-  for (const e of LISTS.words) {
+  // The entries that could match (their first two characters are in the text, its leetspeak or squashed form, or a
+  // run), tried in list order as before, so the same entry is reported.
+  let order = LISTS.words;
+  if (text.length <= 2000) {
+    const ix = bigramIndex(LISTS.words), cand = new Set(ix.short);
+    for (const x of [text, leet, squashed, ...runs]) for (let i = 0; i < x.length - 1; i++) { const l = ix.by.get(x.slice(i, i + 2)); if (l) for (const j of l) cand.add(j); }
+    order = [...cand].sort((a, b) => a - b).map(j => LISTS.words[j]);
+  }
+  for (const e of order) {
     if (e.anywhere) { if (squashed.includes(e.w)) return e.w; continue; }
-    if (e.re.test(text) || e.re.test(leet)) return e.w;
+    // The pattern holds the entry as plain text, so a cheap substring check first skips the regex for nearly every
+    // entry (same result: the regex can only match where the entry appears).
+    if ((text.includes(e.w) && e.re.test(text)) || (leet.includes(e.w) && e.re.test(leet))) return e.w;
     if (names && e.w.length >= 3 && squashed.includes(e.w)) return e.w;
     if (runs.some(r => r.includes(e.w))) return e.w;
   }
   return null;
 }
 
+// Compiled once: (^|\s)word for each BLOCK and NAME_ONLY word.
+const WORD_START = new Map([...BLOCK, ...NAME_ONLY].map(b => [b, new RegExp(`(^|\\s)${b}`)]));
 function stripSafe(t) { for (const w of SAFE) t = t.split(w).join(' '); return t; }
 // ---------------------------------------------------------------- family link codes
 /** The alphabet of family link codes (services/family.js): no look-alikes (0 O 1 I L). */
@@ -136,7 +162,7 @@ export function profanityMatch(s, { names = false } = {}) {
   for (const b of list) {
     if (names && squashed.includes(b)) return b;
     // whole words or word starts in normal text, and anywhere in letters that were spaced out ("s h i t")
-    if (new RegExp(`(^|\\s)${b}`).test(words)) return b;
+    if (words.includes(b) && WORD_START.get(b).test(words)) return b;
   }
   // spaced-out letters: "f u c k" -> look for runs of single letters
   const runs = words.match(/(?:\b[a-z]\b\s?){3,}/g) || [];

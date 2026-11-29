@@ -17903,6 +17903,46 @@ and puts them back after, so the class or school name is kept whole while the sa
 out. A class or school named exactly as a student (or one of a student's names) is not kept, because keeping it would
 let that name through everywhere. Covered by `tests/unit/scrub-keep-titles.test.js`.
 
+## Stability and speed round (29 Nov)
+
+One round on stability and speed, no new features. Evidence first, from production's own logs (Render, 22 to 29 Nov,
+read only) and local measurement.
+
+What the logs showed. No error-level app log lines, no uncaught exceptions, no out-of-memory kills and no 500s in seven
+days. All 212 restarts were deploys (each one a SIGTERM, a clean stop, then "listening"). The only 5xx were 5,052 502s
+from Render's edge, and 5,046 of them fell inside a deploy window: a service with a disk stops the old instance before
+the new one starts, and the new one ran scripts/seed.js before listening. Downtime per deploy was p50 80 s, p95 97 s,
+about 290 minutes over the week. Most of the seed was the safety scan of the 61 launch games, and most of the scan was
+the word lists. The slowest common pages were the public ones (/ p50 128 ms, p95 392 ms; /g/:slug 107 and 155 ms), and
+a CPU profile showed most of that was the i18n module recounting every locale file on each call.
+
+What changed (each with its numbers in the commit message):
+- services/textfilter.js: a plain substring check before each word-list regex, the BLOCK regexes compiled once, and
+  for lines up to 2,000 characters only the entries whose first two characters appear in the line are tried, in list
+  order. Results are byte-identical over 471,354 strings. Scanning the 61 seed games: 78 s of CPU before, 10 s after,
+  which shortens every deploy's downtime by roughly the same share and speeds up Studio saves and publishing.
+- i18n: availableCodes() and clientStrings() keep their answers until reload() and hand out copies. Public and
+  signed-in pages went from 40 to 160 ms (p50, locally) to 3 to 11 ms.
+- Migration 0152_hot_lookups: indexes for three full-table reads on every Classroom home and every signed-in page
+  (step_progress.reviewed_by as a partial index, class_lessons.assigned_by, friends(friend_id, status)).
+- Studio, Oomba Live, quick live and family pages version their own stylesheets (?v=), so a repeat visit makes no
+  render-blocking round trip for them.
+
+Found and left alone, on purpose:
+- The seed still scans every launch game on every boot (about 10 s on this box). Skipping unchanged games would
+  shorten deploys further but would also skip the check that stops a boot when a new scanner rule fails a shipped game.
+  That trade belongs to the owner. Zero-downtime deploys need a service without a disk, which is a hosting decision.
+- ES module imports without ?v= (/js/app.js, icons.js, i18n.js...) are revalidated on every page, and app.js runs
+  twice (its FIRST guard handles that). Mapping them to versioned addresses needs an import map, which the site's CSP
+  ('self' only, no inline scripts) does not allow without a hash. The no-cache choice is on purpose (versionedCache).
+- app.css is 208 KB (43 KB brotli) and render-blocking on every page; splitting it is a bigger job than this round.
+- Recurring warnings, not errors: a billing sync re-runs the trial emails for one account that is not an adult account
+  (68 times, harmless); the storybook picture model's 429 and 400 answers come from the provider.
+- Builder live streams (/api/studio/:id/live) stay open for minutes by design.
+
+Tests: tests/unit/i18n-cache.test.js, tests/unit/hot-indexes.test.js, tests/unit/textfilter-index.test.js; the
+existing scanner, safety, i18n, seo, teach-loop, friends, studio, live, family and social tests.
+
 ## Manipulatives and Figures free for every teacher (29 Nov)
 
 The owner, 29 Nov 2026: the Manipulatives and Figures are free for every teacher. All school staff can use both, with
