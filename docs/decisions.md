@@ -16919,6 +16919,60 @@ companion-build-audit5-browser.test.js.
 - Strings: `layout.build.readyForTeachers`, `manyForTeachers` (changed), `teach.assign.shareFirst`,
   `studio.canvasLine.game`, `gameBoard`, `js.studio.activityEditGame`, in the 12 full locales (no en-GB override needed).
 
+## Builder in the chat and Studio: audit 6 (28 Nov 2026)
+
+The owner's live audit (16:33 to 16:51 CET; production logs 15:33 to 15:51 UTC, read only) found four things. The owner
+decided the same day that live play for classroom games made in the Builder stays hidden for now. Traced on the real
+path (builder/claude.js against a fake Messages API whose screening classifier answers per test, the arcade side off as
+on the live site). Tests: tests/unit/companion-build-audit6.test.js (each item fails on the code before) and
+companion-build-audit6-browser.test.js (Chromium, laptop light and phone dark).
+
+- **"Make it a live game" went to the Builder and its safety check stopped it.** Where it came from: typed in the chat
+  docked in Studio (the log has `POST /api/companion/chat` at 15:42:48, "companion started jobs" 1, then "companion
+  build ended" `mode: change, ok: false` 2.7 s later: a screening refusal, no model round). Oomba's changeGame sends the
+  teacher's words to the game's Builder verbatim, and nothing knew live play is hidden for these games. What still
+  offered it: the chat's done card had "Host live" (and said "Students only see it when you assign it or host it
+  live."); Studio's own button was already hidden by audit 5 (`liveClass.offer`). Why the safety check refused it: the
+  word rules do not match "Make it a live game" (screen.js prefilter and mockClassify both return null), so it was the
+  model classifier, whose instructions named "chat between players (chat)" with nothing to tell playing together apart
+  from chatting. Fixes: (a) plan.js `liveNotOfPage(html, state)` (the reason a saved page cannot be live; Studio's live
+  line now reads it too) and companion-build.js `liveHidden(gameId)`; changeGame (and Studio's docked fixed messages)
+  never sends a live request for such a game: `asksLive` is the AI's own reading (changeGame's new `live` field, any
+  language), Studio's live words in every locale, or English live phrasings ("make it a live game", "host it live",
+  "multiplayer"; never "where penguins live" or "3 lives"). The app answers `js.companion-build.reply.noLiveBoard`
+  ("Live play isn't available yet for games made in the Builder, so I didn't send that to the Builder and "X" stays as it
+  is. To play together as a whole class, use Oomba Live: Brain Board with questions on the same topic... Ask me and I'll
+  open one for your class.", hostLive opens it) or `reply.noLive` without Oomba Live for this teacher. (b) The done card
+  carries `live` and draws Host live only when it is true; its line is `say.studentsAssign` then. (c) Oomba's prompt:
+  never offer live play for these games, suggest Brain Board. (d) Screening, narrowed safely: the classifier's
+  instructions say chat is players sending each other words, messages, voice or free text, and allow live, multiplayer
+  and class games played together; a model "chat" verdict on exactly one of the site's own live messages (Studio's button
+  and its fixed message, every locale: `isAppLiveText`) is not a refusal (any other category still is). The real
+  no-chat rule is stronger, not weaker: "chat between players" and "players can chat with each other" are now refused
+  by the word rules too.
+- **"Version 2, the live one, is still building" after the build was stopped.** The card did end (done, why refused,
+  the refusal's words). The AI reads only earlier turns' words, and the turn that sent the change still said "Version 2
+  is building on the card below". Now each Oomba turn with a game card carries, for the AI only, how that build stands
+  (companion-build.js `jobsNote`: over and what it made, stopped by the safety check with nothing built, failed, or still
+  building), and the system prompt says "Building right now: nothing..." or which versions are. Tested with the real
+  Builder path: the fake classifier refuses a change, and the next answer's messages and prompt say nothing is building.
+- **After Save in Studio the preview stayed on the version before.** Save (`POST /api/studio/:id/save`) answered the new
+  state and the page drew the header and the picker from it, but never pointed the preview at the saved version (a
+  re-saved older activity is a new page on the newest kit since audit 5). Now Save, like Bring back, shows the version
+  just saved (public/js/studio.js `showSaved`): the preview, the picker and the safety line agree.
+- **"I'll just describe it" made a "Classroom activity" draft with Equivalent fractions.** With Classroom activity picked
+  it called `POST /api/studio/new { template: 'canvas' }`, which saves the canvas starter (its sample fractions) as
+  version 1 under the starter's title, so the list had a draft the teacher never built. #713's starter-draft rule only
+  covered builds with a chat plan. Now it sends `describe: 'activity'`: an empty game named as every new game is
+  (`studio.newGameTitle`, "My new game", in the teacher's language; the Builder names it from the topic), no version, and
+  the Builder state keeps the plan it starts with (`state.start: { kind: 'activity', chat: true }`); runner.submit uses
+  it for the game's first build when no plan came, with the teacher's words as they are (told), so the canvas starter is
+  a draft and the first save is Version 1, in Studio and in the docked chat. /build (and the class page's phone library)
+  lists only games something was built in or sent to the Builder (`games.myGames(..., { started: true })`), so it shows
+  once a build starts (builder-http.test.js now gives its empty draft a version before it looks for it on /build). The
+  canvas template door itself is unchanged.
+- Strings: `js.companion-build.reply.noLive`, `reply.noLiveBoard`, `say.studentsAssign`, in the 12 full locales.
+
 ## Grammar Lab listed everywhere (27 Nov 2026)
 
 Grammar Lab is open to every visitor in production (GRAMMAR_LAB=1, GRAMMAR_LAB_USERS=*), so it is listed like a course.
@@ -17440,6 +17494,51 @@ off; but after a reload Undo was off and the history gone, though the board came
   again after another reload; another board has none; a board changed elsewhere has none; another user in the same tab
   has none; Oomba's change with the stand-in AI, reload, both Undos on and bring back the board as it was; another Clock
   board has neither).
+## Canvas games on Progress: audit 6 (28 Nov 2026)
+
+The owner's sixth live audit (16:33 to 16:51 CET, after #716 to #719 went live), three items, traced on the real path (a
+game from the Builder's plan path, assigned as a lesson step, played on the real play page):
+- **1. The Score was blank for Canvas games.** Jamie played Barnyard Add-Up (8/8) and Fruit Market Subtraction (5/5) and
+  left before the end card: the step was done and the student page said "Your best score: 5", but the teacher's Score
+  column (and the student's page) read "–" / "Nothing scored yet". Cause: the score did reach the step (the same
+  `step_progress` row the student page reads, and the step cell's number), but the Score (`services/scores.js`
+  classItems) is points earned of points possible, and a game step outside a live run was never in it: a game's score
+  was a bare number with no maximum. `BRB.setProgress` sends the total, but `gameProgress` kept only the score (the
+  last one goes through `gameScore`, which takes no total), and `BRB.gameOver` has none. Now the total is kept with the
+  best score (`step_progress.outof`, migration 0149): every part-way progress and the last one store it, the end card's
+  `gameOver` after it (same score, no total) keeps it, and a better score with no total (a bare `submitScore`) drops it,
+  so a number with no maximum is still never a percentage. A done step with `outof` is a Score item of kind `game` (1
+  point a problem, the best finished set; a set left part way is not scored yet; never twice with a Homeroom lesson's
+  score, a hosted-live step's runs or a Typing Zoo pass mark). The step cell reads "5/5" once done (part way: "3 of 8
+  answered" as before); the class Progress, the CSV and the student's page (type "Game") count it. The Score help says so
+  (new `gradebook.help.scoreGames` and `gradebook.kind.game`, 12 locales). Arithmetic Lab sends the same `setProgress`, so
+  its lesson steps are scored the same way now (its Homeroom score lessons were already scored, and count once). Sets
+  finished before this have no total: once, at start (`progress.js backfillOutof`, setting `progress.outof.backfill`), a
+  classroom activity's done game steps get the size of the set the step's published version deals (its fixed problems,
+  or the generator's count), only where the score fits in it; other games are left as they were.
+- **2. Barnyard Add-Up had one carry box on 64 + 58 and 93 + 19.** It was built and saved on 1.6.0 (the "Oomba Canvas
+  1.6.1: audit 5" entry names it as the 1.6.0 game that audit played), and a version's page is its own stored HTML: only
+  a re-save moves it to the newest kit (#719), so it still loaded 1.6.0, which has no step or box for the new hundreds.
+  1.6.1 works as designed (`canvas-audit5-browser`: carry boxes over the tens and the hundreds for both sums). Chosen:
+  an assigned older activity now plays on the newest kit automatically. Where a version is played (`routes/games.js`
+  `/frame/:token`, `playedHtml`), a classroom activity on an older kit is served with `upgradeCanvas`, the re-save's own
+  rule: only the pinned kit tag changes (data, task, steps and hints byte for byte), and only when the newest kit's
+  self-test takes the data, else it plays on its own kit. Worked out once per version (versions never change). The
+  stored version is never changed: Restore, the Studio's history and the Activity panel's "move to the newest kit" see it
+  as it is, and a re-save still moves it for good. This reverses 1.3.0's "never on their own": the kit is the platform's
+  own reviewed code, every newer field is optional, and a teacher expects an assigned activity to get kit fixes. The
+  trade-off: a reviewed version can look and behave as the newer kit does (1.5.0's look, 1.6.x's hints and carries)
+  without anyone saving it; its content cannot change.
+- **3. Farm Sums: Carry the Ten kept 3-digit problems (719 + 183) after a re-save.** Not the upgrade: `upgradeCanvas`
+  replaces only the script tag that names `/vendor/oomba-canvas/` (a test moves a 1.5.0 and a 1.6.0 page with 719 + 183
+  and gets the same page byte for byte with the newest tag). The problems are the activity's own data, set by its
+  earlier "bigger numbers" change; nothing changes data on an upgrade, by design.
+Tests: `tests/unit/canvas-progress-score-browser.test.js` (on the site: the Builder plan path's column subtraction game as
+a lesson step, left before the end card and finished on it: the row's 5/5, the step cell, the Score column 100%, class
+Progress and the student's page; a 1.6.0 page plays on the newest kit with a carry box over the tens and the hundreds,
+credit part way, its stored page unchanged), `tests/unit/progress-canvas-score.test.js` (keeping and dropping the total,
+the Score item, the tag-only upgrade, the backfill), and Arithmetic Lab's Job 4 test (`arithmetic-lab-teacher-browser`:
+2/2 and 100% on the teacher's page).
 ## Time Master: the owner's playthrough fixes (28 Nov 2026)
 
 The owner played Time Master (PR #720) as a teacher and as a student. What changed (tools/time-master/src, built into
@@ -17481,3 +17580,136 @@ seed-games/time-master.html):
 - **Reading a digital clock.** Read and set levels (both bands) and Match the Time now show a drawn digital clock face:
   set the analog clock from it, pick the analog clock that shows it, or (3-5) pick the words. The worksheet prints them.
 Tests: tests/unit/time-master.test.js, time-master-browser.test.js (real pointer and touch drags), time-master-progress.test.js.
+
+## Time Master: pressing a hand, arrowheads, smooth turns, free minutes (28 Nov 2026)
+
+The owner, after the playthrough fixes: "I still don't like how the hands move." What changed (tools/time-master/src,
+built into seed-games/time-master.html):
+- **No hand buttons.** "Move the short hand" and "Move the long hand" are gone (their three strings with them). The hand
+  pressed is the hand that moves, by the same grab rule as before (near the middle or along the short hand: the short
+  hand, even under the long one; towards the rim: the long hand). The chosen hand is lit (an ink outline and a gold
+  glow, a thicker stroke, drawn on top) from the press on, while dragging and after, until the other hand is pressed.
+  Keys: Tab onto the clock, then Tab goes from the long hand to the short one (Shift+Tab back) before leaving the clock;
+  H and M choose a hand; the arrows move the chosen one (the long hand a minute, five with Shift; the short hand an
+  hour). A hidden note (`ui.handKeys`, 13 languages) says so.
+- **Arrowheads.** Each hand ends in an arrowhead instead of a ball: the long hand long and thin, the short hand short
+  and thick. The center cap and the wide invisible grab areas stay.
+- **Smooth turns.** While the finger is down the hand is drawn exactly under it (the short hand following the long one
+  in proportion), never rounded. On release the hands ease (150 ms; at once with reduced motion) onto the time. Past 12
+  still carries the hour, and AM into PM.
+- **Free minutes.** The owner first asked for a 15-minute finest step, then changed it: "Actually maybe we can just
+  make it always free moving by the minute." So in every band and level, and on the free clocks, the long hand settles
+  on the nearest whole minute (`C.stepFor` is 1 everywhere) and "Your clock says" shows that minute live. The time
+  line's markers keep five minutes (one when the answer is not on a five).
+- **A fair check (`C.tolFor`).** Free minutes would bring back the playthrough's "29 for 30". So a clock within 2
+  minutes of the answer is right when the answer is on an hour, half hour, quarter or five and the skill is not to the
+  minute: all of K-2, 3-5's O'clock and half past and Quarter past and to, Fix the Clock, Match, Real Life, Elapsed time
+  and Plan your day. The hands then ease to the exact answer (350 ms), and the praise is its own (`tb.near1` to 3:
+  "Close enough!", "Nearly spot on!", "Very close, well done!"), never one that says the clock was exact, then "It is
+  6:30. Look where the hands are now." (`fb.exactAt`); 13 languages, spoken by Time Bot (tb.* and fb.* lines). Exact only: 3-5's Minutes past and to (its skill is the minute, even
+  for an answer on a five) and any answer not on a five (3:07, an elapsed end at 3:07). There, one or two minutes off
+  is "So close! Your clock says 6:29." 3 or more minutes off is wrong everywhere, with the usual line (K-2's own, so a
+  quarter in K-2 is still wrong). Fix the Clock's short hand left off its hour is still wrong first. With AM and PM the
+  half of the day must match.
+- **The short hand alone** still moves in whole hours, the minutes kept: smooth while dragged, settled on the hour plus
+  the minutes' share on release.
+Tests: tests/unit/time-master.test.js (minutes everywhere, the unrounded drag angles, past 12, the tolerance on coarse
+answers only, exact to-the-minute answers), time-master-browser.test.js (real pointer and touch: the press lights a
+hand, no buttons, arrowheads, the hand under the pointer mid-drag, the ease onto the minute, 6:29 taken for 6:30 with
+the hands moved to it and the exact line, "So close!" on to-the-minute answers, still motion, the hour hand keeps the
+minutes, the keys).
+
+## Time Master: Plan Ahead, a new 3-5 level (28 Nov 2026)
+
+The owner asked for planning stories: "you live x minutes away from y, you need to get ready, which takes x minutes...
+what time do you need to begin getting ready to get there on time?" What was built (tools/time-master/src, built into
+seed-games/time-master.html):
+- **A sixth 3-5 level, Plan Ahead (`l6`),** after Day Planner (`l5`, unchanged), with its own badge (`planAhead`, "On-Time
+  Planner": a plan strip counted back from a flag to a clock) and 10 problems a round. It unlocks after Day Planner like
+  every level (`C.unlockedBy`), and it is everywhere a level is listed: the map with its stars and the tower's sixth
+  window, the badges, the save and progress (`BRB.setProgress`, the game's own save), the teacher's set maker (the
+  game's `C.assignable` and the server's `TIME_PARTS`, label "Plan ahead"), the worksheet with its answer key
+  (services/time-master-print.js), and the game's description. "Also played" lists games, not levels, so it needed
+  nothing. The Time Master title still needs every 3-5 level, so it now needs Plan Ahead too.
+- **The stories.** Ten places, each with its picture: soccer practice, the dentist, a birthday party, a movie, the
+  library's story time, catching the bus, a swim lesson, Grandma's house, a piano lesson and the class zoo trip
+  (art.js reuses practice, movie, book and bus, and adds tooth, party, pool, house, piano and zoo in the same style).
+  Two to four steps from a pool of seven (get dressed, eat breakfast, pack your bag, brush your teeth, feed the dog,
+  find your shoes, make a snack), each 5 to 25 minutes in fives, breakfast only before 10 AM. One or two legs to get
+  there (walk, bike, car, bus; the walk to the bus stop and then the bus; the car and then the walk from the parking
+  lot), sometimes "be there 10 minutes early". Every time is between 7 AM and 7 PM and every plan is under two and a
+  half hours. Each place, step and leg is a word-table key (`pa.*` the event and its time, `ps.*` a step and its
+  minutes, `tv.*` a leg; `w.sp.*` and `w.leg.*` name a step or a leg inside a line), never English in the code.
+- **Four questions, mixed** (`C.PLAN_ASKS`): when to start getting ready and when to leave home (set the clock, with
+  AM/PM); "you start at 1:15 PM, will you be on time?" (Yes or No); "you start at 3:05 PM, what time will you get
+  there?" (four times: the answer, and the times a step left out, the trip left out and the hour not carried give).
+  The first four count within the hour; from the fifth on every one crosses one hour or more. The clock is exact (the
+  answers land on fives, but `C.tolFor` is 0 here because the skill is the counting), and one or two minutes off is
+  "So close!" as on every to-the-minute clock. Seed 0 is ten hand-written stories, checked by hand in the tests.
+- **The plan strip.** Under the story, the steps, the trip and any early minutes as colored blocks in time order, each
+  with its picture and minutes, wider for longer, never narrower than its words. For start and leave only the event's
+  time shows, and a "?" stands where the answer goes (for leave, getting ready is dimmed: it comes first). For on time
+  and get there, the start shows and "?" is at the end. Once the answer is right, or shown after the second try, the
+  strip counts it through block by block (back from the event, or on from the start), every edge's time appearing
+  as its block is counted, landing on the answer in green; at once with reduced motion. The time labels take two rows
+  in turn, so they never touch, down to 320 px.
+- **Feedback names the exact mistake** with the problem's numbers: "That is when you leave. You still need 15 minutes
+  to get ready first."; "You forgot the 15 minutes to pack your bag."; "You forgot the 5 minutes for the walk to the
+  bus stop."; "You forgot to be there 10 minutes early."; "Crossing the hour: count back past 9:00 AM. From 9:00 AM, it
+  is 20 more minutes back." (the hour kept: 9:40 for 8:40); for on time, the arrival time against the start time
+  ("You would get there at 4:35 PM. That is after 4:30 PM, so you would be late."). The hints are three steps: add up
+  all the minutes (only the trip for "leave"), count back (or on) the hours first and then the minutes, then the total
+  and the first hop to the hour. The praise is for planning ("Right on time!", "Great planning ahead!", "You planned it
+  just right!"), never for reading a clock.
+- **Time Bot reads the story** (on the speaker button, as in every 3-5 level): the new spoken lines are registered in
+  server/services/tts-lines.js (the pa, ps and tv prefixes; a step or a leg in a line's place is one of the game's own
+  w.* fill-in words, so nothing else can be read). Every new line is in 13 languages, with its places as in English.
+Tests: tests/unit/time-master.test.js (the level's place; 300 seeds: the answer is the event less the steps, the trip
+and the early minutes, under 150 minutes, 7 AM to 7 PM, the start's hands apart, the ramp, the four times to pick;
+seed 0's answers by hand; each question's check and its lines; hints and praise; every word a key in 13 languages),
+time-master-voice.test.js (every new line registered, in every language), time-master-assign.test.js (assigned,
+labeled, printed with its key), time-master-progress.test.js (credit at 10 of 10), time-master-browser.test.js (one
+problem of each kind played, the strip's "?" and its count-through, the map unlocking it, 390 and 320 px, dark).
+
+## Time Master: Plan Your Day is only on-time stories (28 Nov 2026)
+
+The owner: "The plan ahead one should be completely scenario based about getting things done on time. Don't ask the
+questions like, how long does this take? I don't feel like those are truly accurate and are pretty subjective." So the
+3-5 level Plan Your Day (`l5`) no longer asks "About how long does this take?" (`est`: brushing teeth 2, 20 or 120
+minutes) or "Which do you do first?" (`prio`: homework or TV), both guesses or judgment calls. What changed
+(tools/time-master/src, built into seed-games/time-master.html):
+- **Five kinds of story, each with one exact answer from its own numbers** (`C.DAY_TYPES`), and every duration is told
+  in the story ("Homework takes 20 minutes."), so nothing asks a child to guess how long something takes:
+  - `sched` (kept): place the tiles on the time line; does it all fit before a time? The finish time is shown and is in
+    the feedback. It never ends right on the time, so Yes or No is never in doubt.
+  - `bud` (kept, told as a story): "You have 45 free minutes. Homework takes 25 minutes. Playing a game takes 20
+    minutes. Can you fit both into your free time?" The total is always within 10 minutes of the free time, and equal
+    counts as fitting ("not more than").
+  - `leave` (kept): when must you leave for school, or start getting ready.
+  - `spare` (new): "Your favorite show starts at 4:45 PM. Your chores take 15 minutes. It is 4:10 PM now, and you start
+    right away. How many minutes will you have left over?" Four lengths: the answer, the busy minutes not taken away,
+    added instead, and (across the hour) the clock read as plain numbers (415 - 340).
+  - `when` (new): "Dinner is at 5:50 PM. Homework takes 20 minutes. Reading takes 15 minutes. Which start time gets
+    everything done in time?" Four start times: the latest that works, and the times a task left out, counting on
+    instead of back, or (across the hour) the hour not crossed back give. Every wrong choice is later, so exactly one
+    works.
+- **Easier than Plan Ahead:** no trips, every plan an hour or less, the first seven count within the hour and from the
+  eighth on the ones on a clock cross one hour. Every time is between 7 AM and 7 PM. Plan Ahead's question lines are
+  never used here.
+- **Feedback names the mistake** with the story's numbers ("Starting at 5:30 PM leaves out 15 minutes. Count back all
+  35 minutes from 5:50 PM."; "Crossing the hour: from 3:40 PM to 4:00 PM is 20 minutes, and from 4:00 PM to 4:15 PM is
+  15 more."), and the hints add up, count back or find the minutes in between, then take the busy minutes away. The
+  praise is for planning.
+- **Seed 0** is ten hand-written stories, checked by hand in the tests.
+- **Removed** in all 13 languages: `q.est`, `est.*`, `h.est.*`, `h.estUnits`, `fb.estShort`, `fb.estLong`,
+  `h.saidShort`, `h.saidLong`, `q.prio`, `h.prio`, `fb.prio.*` and the `pl.*` labels only they or the old schedules
+  used; the core's `ESTIMATES`, `PRIO` and `PLAN`. K-2's Short or long (`k4`, `SHORT_LONG`, `sl.*`) is a different
+  question and stays, with its "Good estimate!" praise.
+- **New words** in 13 languages: `ev.*` (what to be done by), `tk.*` (a thing to do and its minutes), `q.budBoth`,
+  `q.when`, `q.spare`, their `fb.*` and `h.*` lines, and `ui.nowIs`. Time Bot reads them: `ev` and `tk` are registered
+  in server/services/tts-lines.js, and `est` and `pl` (no longer spoken) are not.
+Tests: tests/unit/time-master.test.js (300 seeds: only the five kinds, each answer from its numbers, every duration
+told, 7 AM to 7 PM, an hour or less, the ramp, only one start time works; seed 0 by hand; each new kind's check, lines
+and hints; the old words gone and the new in 13 languages), time-master-assign.test.js (printed as stories, the answer
+key), time-master-browser.test.js (one story of each kind played at 390 px, all ten at 320 px dark), and the voice
+test (every new line registered).

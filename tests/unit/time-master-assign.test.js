@@ -56,7 +56,7 @@ test('time master: assigned under the teacher\'s own name on the class and Progr
   for (let d = 2; d <= 8; d++) await send({ event: 'progress', done: d, total: 8, score: d - 1 });
   pp = await call(`/class/${cls.id}/progress/${cl.id}`, { user: teacher });
   assert.doesNotMatch(pp.text, /8 of 8 answered/, 'done, not "answered"');
-  assert.match(pp.text, /st-score[^>]*>7</, 'done with its score, though the student never reached the end card');
+  assert.match(pp.text, /st-score[^>]*>7\/8</, 'done with its score out of the set (docs/decisions.md "Canvas games on Progress: audit 6"), though the student never reached the end card');
 });
 
 test('time master: the worksheet route prints the set, and the answer key only for staff', async () => {
@@ -73,4 +73,43 @@ test('time master: the worksheet route prints the set, and the answer key only f
   assert.equal(k.status, 403, 'the key is for staff');
   const plain = await call(`/api/games/${g.id}/print`, { method: 'POST', body: { doc: { ...SET, key: false, set: '' } }, user: kid });
   assert.equal(plain.status, 200); assert.doesNotMatch(plain.json.html, /cwp-key/);
+});
+
+test('time master: Plan Ahead is assigned, labeled and printed like any level, its answer key worked out', async () => {
+  reset();
+  const g = game();
+  const PLAN = { b: '35', p: ['l6'], n: 0, s: 0 };
+  const r = await call(`/api/games/${g.id}/sets`, { method: 'POST', body: { items: [PLAN], title: 'Getting there on time' }, user: teacher });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(gameSets.describe(g.id, parseParams(`chapter=${r.json.id}&lock=1`), 'time-master').label, 'Time Master, grades 3-5: Plan ahead (10 problems)');
+  assert.equal(gameSets.timeTotal(PLAN), 10);
+  const opts = `chapter=${r.json.id}&lock=1`;
+  assert.equal((await call('/api/teach/assign-game', { method: 'POST', body: { gameId: g.id, classId: cls.id, opts }, user: teacher })).status, 200);
+  assert.ok(L.classLessons(cls.id).find(x => x.title === 'Getting there on time'));
+  const p = await call(`/api/games/${g.id}/print`, { method: 'POST', body: { doc: { ...PLAN, key: true, set: '' } }, user: teacher });
+  assert.equal(p.status, 200, p.text);
+  const html = p.json.html;
+  assert.equal((html.match(/class="tmp-item"/g) || []).length, 10);
+  assert.match(html, /<h2>Plan Ahead<\/h2>/);
+  assert.match(html, /Soccer practice starts at 4:00 PM\. Getting dressed takes 10 minutes\. Finding your shoes takes 5 minutes\. Riding your bike there takes 10 minutes\. What time do you need to start getting ready\?/);
+  assert.match(html, /You start getting ready at 1:15 PM\. Will you be there on time\?/);
+  // the key: the times with AM or PM, yes or no
+  const key = html.slice(html.indexOf('cwp-key'));
+  for (const a of ['3:35 PM', '10:30 AM', 'Yes', '9:05 AM', '10:25 AM', '4:45 PM', 'No', '7:20 AM', '7:25 AM']) assert.ok(key.includes(`>${a}</li>`), a);
+});
+
+test('time master: Plan Your Day prints as stories with every duration given, its answer key worked out', async () => {
+  reset();
+  const g = game();
+  const DAY = { b: '35', p: ['l5'], n: 0, s: 0 };
+  const p = await call(`/api/games/${g.id}/print`, { method: 'POST', body: { doc: { ...DAY, key: true, set: '' } }, user: teacher });
+  assert.equal(p.status, 200, p.text);
+  const html = p.json.html;
+  assert.equal((html.match(/class="tmp-item"/g) || []).length, 10);
+  assert.match(html, /Your favorite show starts at 4:45 PM\. Your chores take 15 minutes\. It is 4:10 PM now, and you start right away\. How many minutes will you have left over\?/);
+  assert.match(html, /You have 45 free minutes\. Homework takes 25 minutes\. Playing a game takes 20 minutes\. Can you fit both into your free time\?/);
+  assert.match(html, /Dinner is at 5:50 PM\. Homework takes 20 minutes\. Reading takes 15 minutes\. Which start time gets everything done in time\?/);
+  assert.doesNotMatch(html, /About how long|Which do you do first/);
+  const key = html.slice(html.indexOf('cwp-key'));
+  for (const a of ['Yes', '20 minutes', '5:15 PM', '8:15 AM', 'No', '25 minutes', '3:35 PM', '7:35 AM']) assert.ok(key.includes(`>${a}</li>`), a);
 });

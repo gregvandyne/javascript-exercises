@@ -439,7 +439,7 @@ function libFolder(req, ctx, sel, mine, myGames) {
 function phoneLib(req, ctx, mine, shared) {
   const t = req.t, base = ctx.base, sel = phonePicked(req, ctx, mine, shared);
   const onAssigned = sel.view === 'assigned';
-  const myGames = ctx.folders ? games.myGames(req.user.id, 100) : [];
+  const myGames = ctx.folders ? games.myGames(req.user.id, 100, { started: true }) : [];
   let body;
   if (onAssigned) body = ctx.assigned.phone({ base, reorder: String(req.query.reorder || '') === '1' });
   else if (sel.view === 'library') body = libList(req, ctx, mine, shared, myGames);

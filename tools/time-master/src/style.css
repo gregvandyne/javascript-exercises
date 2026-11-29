@@ -143,31 +143,41 @@
   .tm-clock .tm-face { fill: var(--tm-face); stroke: var(--tm-ink); }
   :root[data-theme="dark"] .tm-clock .tm-face { stroke: #66C792; }
   .tm-clock text { font-family: var(--font); font-weight: 800; fill: #141414; }
-  .tm-clock .tm-hand-h { stroke: #141414; }
-  .tm-clock .tm-hand-m { stroke: #1F9D63; }
+  /* the hands: a shaft and an arrowhead; the chosen hand (tm-sel) gets an ink outline and a gold glow under it */
+  .tm-clock .tm-hand-h .tm-hb line { stroke: #141414; }
+  .tm-clock .tm-hand-h .tm-hb polygon { stroke: #141414; fill: #141414; }
+  .tm-clock .tm-hand-m .tm-hb line { stroke: #1F9D63; }
+  .tm-clock .tm-hand-m .tm-hb polygon { stroke: #1F9D63; fill: #1F9D63; }
+  .tm-clock .tm-ho line, .tm-clock .tm-ho polygon { stroke: #141414; fill: #141414; }
+  .tm-clock .tm-hg line, .tm-clock .tm-hg polygon { stroke: #FFD23F; fill: #FFD23F; }
+  .tm-clock .tm-ho, .tm-clock .tm-hg { display: none; }
+  .tm-clock.tm-live.tm-picked .tm-hand.tm-sel .tm-ho, .tm-clock.tm-live.tm-picked .tm-hand.tm-sel .tm-hg,
+  .tm-clock.tm-live:focus-visible .tm-hand.tm-sel .tm-ho, .tm-clock.tm-live:focus-visible .tm-hand.tm-sel .tm-hg { display: inline; }
+  .tm-clock.tm-live.tm-picked .tm-hand.tm-sel, .tm-clock.tm-live:focus-visible .tm-hand.tm-sel { filter: drop-shadow(0 0 5px rgba(255, 210, 63, .9)); }
+  /* the hands are a little see-through (the whole hand at once, outline and glow too), so a number under one still reads */
+  .tm-clock .tm-hand { opacity: .78; }
+  .tm-clock.tm-live.tm-picked .tm-hand.tm-sel, .tm-clock.tm-live:focus-visible .tm-hand.tm-sel { opacity: .86; }
   .tm-clock .tm-hit { stroke: transparent; fill: none; }
-  .tm-clock .tm-knob-h { fill: #141414; }
-  .tm-clock .tm-knob-m { fill: #1F9D63; }
-  .tm-clock:not(.tm-live) .tm-knob-h, .tm-clock:not(.tm-live) .tm-knob-m { display: none; }
   .tm-clock.tm-live:focus { outline: none; }
-  .tm-clock.tm-live:focus-visible .tm-face { stroke: var(--focus); }
-  .tm-handchips { display: flex; gap: 8px; flex-wrap: wrap; justify-content: center; }
-  .tm-chip { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 6px 14px; border-radius: 999px; border: 2px solid var(--line); background: var(--card2); font-weight: 800; font-size: .92em; }
-  .tm-chip svg { width: 20px; height: 20px; flex: none; background: #FFFDF2; border-radius: 50%; }
-  .tm-chip.tm-on { border-color: var(--accent-press); background: var(--mint-t); }
-  .k2 .tm-chip { min-height: 54px; font-size: 1em; }
-  .tm-clocks .tm-chip { min-height: 40px; padding: 4px 10px; font-size: .78em; }
+  /* the focus ring on the face is for the keys; a press also gives the clock the focus (so the keys follow), without it */
+  .tm-clock.tm-live:focus-visible:not(.tm-by-ptr) .tm-face { stroke: var(--focus); }
   .tm-readout.tm-yours { padding: 6px 14px; border-radius: var(--r-sm); border: 2px dashed var(--line); background: var(--card2); }
   .tm-yours-l { font-weight: 700; color: var(--muted); }
   .tm-targetbox { display: flex; flex-direction: column; align-items: center; gap: 4px; }
   .tm-target-l { font-weight: 700; color: var(--muted); }
-  .tm-digi { display: inline-flex; align-items: baseline; gap: 8px; padding: 10px 22px; border-radius: 16px; background: #141414; color: #7CF0A8; border: 4px solid #3A3A35; box-shadow: inset 0 0 12px rgba(124,240,168,.25); font-variant-numeric: tabular-nums; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
+  .tm-digi { white-space: nowrap; overflow-wrap: normal; word-break: keep-all; max-width: 100%; direction: ltr; display: inline-flex; align-items: baseline; gap: 8px; padding: 10px 22px; border-radius: 16px; background: #141414; color: #7CF0A8; border: 4px solid #3A3A35; box-shadow: inset 0 0 12px rgba(124,240,168,.25); font-variant-numeric: tabular-nums; font-family: ui-monospace, 'SF Mono', Menlo, Consolas, monospace; }
   .tm-digi-t { font-size: 2.4em; font-weight: 800; letter-spacing: .04em; }
   .tm-digi-ap { font-size: 1em; font-weight: 800; }
   .k2 .tm-digi-t { font-size: 3em; }
   .tm-digi.tm-digi-s { padding: 4px 12px; border-width: 3px; border-radius: 12px; }
   .tm-digi.tm-digi-s .tm-digi-t { font-size: 1.3em; }
   .k2 .tm-digi.tm-digi-s .tm-digi-t { font-size: 1.5em; }
+  /* a small face on a card: sized to the card, never wider (and never wrapped: "12:00" stays one line) */
+  .tm-choice.tm-faces { overflow-wrap: normal; padding: 8px 6px; }
+  .tm-choice .tm-digi.tm-digi-s { padding: 4px 8px; }
+  .tm-choice .tm-digi.tm-digi-s .tm-digi-t { font-size: min(1.3em, 6.4vw); letter-spacing: 0; }
+  .k2 .tm-choice .tm-digi.tm-digi-s .tm-digi-t { font-size: min(1.5em, 7.6vw); }
+  .tm-btn.tm-showtime { min-height: 44px; padding: 8px 16px; font-size: .95em; }
   .tm-choice.tm-clockpick .tm-clock.tm-small { width: min(100%, 140px); }
   .tm-striprow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
   .tm-try { padding: 4px 12px; border-radius: 999px; background: var(--sky-t); font-weight: 800; font-size: .92em; white-space: nowrap; }
@@ -184,7 +194,6 @@
   .tm-confetti i { position: absolute; top: -14px; width: 9px; height: 14px; border-radius: 2px; opacity: .85; animation: tm-fall 2.6s ease-in forwards; }
   @keyframes tm-fall { 0% { transform: translateY(0) rotate(0); opacity: .95; } 100% { transform: translateY(560px) rotate(540deg); opacity: 0; } }
   :root[data-motion="still"] .tm-confetti { display: none; }
-  .tm-clock.tm-grab-hour .tm-hand-h, .tm-clock.tm-grab-minute .tm-hand-m { filter: drop-shadow(0 0 4px #FFD23F); }
   .tm-readout { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: center; }
   .tm-digital { font-size: 2em; font-weight: 800; font-variant-numeric: tabular-nums; padding: 4px 14px; border-radius: var(--r-sm); background: #141414; color: #8FDDB0; letter-spacing: .04em; direction: ltr; }
   .tm-words-out { font-weight: 700; color: var(--muted); text-align: center; }
@@ -201,6 +210,16 @@
   .tm-tl .tm-tl-line { stroke: var(--ink); }
   .tm-tl .tm-tl-span { fill: #66C792; opacity: .55; }
   .tm-tl .tm-tl-cross { stroke: #C8432F; }
+  /* nothing inside the line takes the pointer: a press and its drag stay on the line itself, which a redraw keeps */
+  .tm-tl svg * { pointer-events: none; }
+  .tm-tl-ctl { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 100%; max-width: 640px; }
+  .tm-tl-move, .tm-tl-spans { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px; width: 100%; }
+  .tm-tl-move .tm-btn { flex: 1 1 120px; max-width: 220px; }
+  .tm-tl-ctl .tm-btn { min-height: 44px; padding: 6px 14px; }
+  .tm-tl-show { font-weight: 700; color: var(--muted); }
+  .tm-tl-spans { flex-wrap: nowrap; }
+  .tm-tl-spans .tm-btn { flex: 1 1 0; min-width: 0; max-width: 140px; padding: 6px 8px; }
+  .tm-tl-span-btn[aria-pressed="true"] { background: var(--accent); border-color: var(--accent-press); color: var(--on-accent); }
   .tm-tl .tm-tl-mark { cursor: default; }
   .tm-tl .tm-tl-live { cursor: grab; }
   .tm-tl .tm-tl-mark:focus { outline: none; }
@@ -305,3 +324,41 @@
   .tm-slots.tm-eight { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   @media (max-width: 480px) { .tm-slots.tm-eight { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tm-slots.tm-eight .tm-slot { min-height: 74px; font-size: .62em; } .tm-slots.tm-eight .tm-slot .tm-emoji { font-size: 2em; } }
   @media (min-width: 641px) { .tm-slots.tm-eight ~ .tm-choices { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tm-slots.tm-eight ~ .tm-choices .tm-choice { min-height: 56px; } }
+  /* Plan Ahead: the place's picture and the steps, then the plan strip (blocks in time order, the time at each edge) */
+  .tm-plan-top { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: center; width: 100%; }
+  .tm-plan-pic { flex: 0 0 132px; max-width: 132px; }
+  .tm-plan-list { flex: 1 1 200px; min-width: 0; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-weight: 700; }
+  .tm-plan-list li { display: flex; gap: 8px; align-items: flex-start; overflow-wrap: anywhere; }
+  .tm-plan-emo { flex: none; width: 1.5em; text-align: center; }
+  .tm-plan-by { margin: 0; font-weight: 800; text-align: center; }
+  /* Plan Your Day: the clock now, beside its time */
+  .tm-day-now { margin: 0; display: flex; align-items: center; justify-content: center; gap: 10px; padding: 6px 12px; border-radius: var(--r); background: var(--card2); font-weight: 800; }
+  .tm-day-now .tm-clock.tm-small { width: 84px; }
+  .tm-ps { width: 100%; max-width: 560px; padding: 0 2px; }
+  .tm-ps-row { display: flex; width: 100%; border: 2px solid var(--ink); border-radius: 10px; overflow: hidden; }
+  .tm-ps-b { min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; padding: 4px 1px; color: #141414; border-inline-end: 2px solid #141414; text-align: center; transition: filter .25s, opacity .25s; }
+  .tm-ps-b:last-child { border-inline-end: 0; }
+  .tm-ps-b small { font-weight: 800; font-size: .78em; line-height: 1.05; overflow-wrap: anywhere; }
+  .tm-ps-emo { font-size: 1.15em; line-height: 1.1; }
+  .tm-ps-dim { opacity: .45; }
+  .tm-ps-early { background-image: repeating-linear-gradient(135deg, rgba(20,20,20,.12) 0 4px, transparent 4px 8px); }
+  .tm-ps-now { filter: brightness(1.12); box-shadow: inset 0 0 0 3px #141414; }
+  .tm-ps-on.tm-ps-dim { opacity: 1; }
+  .tm-ps-times { position: relative; height: 38px; margin-top: 2px; }
+  .tm-ps-t { position: absolute; transform: translateX(-50%); font-weight: 800; font-size: .8em; white-space: nowrap; line-height: 1; padding-top: 4px; }
+  .tm-ps-t::before { content: ''; position: absolute; left: 50%; top: -2px; height: 5px; border-left: 2px solid var(--ink); }
+  .tm-ps-r0 { top: 0; }
+  .tm-ps-r1 { top: 18px; }
+  .tm-ps-r1::before { top: -20px; height: 23px; }
+  .tm-ps-t:empty::before { display: none; }
+  .tm-ps-first { transform: none; }
+  .tm-ps-first::before { left: 0; }
+  .tm-ps-last { transform: translateX(-100%); }
+  .tm-ps-last::before { left: auto; right: 0; }
+  .tm-ps-q { display: inline-grid; place-items: center; min-width: 1.5em; padding: 2px 4px; border-radius: 999px; background: var(--spark); color: #141414; }
+  .tm-ps-shown { animation: tm-ps-in .3s ease-out; }
+  .tm-ps-ans.tm-ps-shown { color: var(--accent-press); font-size: .95em; }
+  @keyframes tm-ps-in { from { opacity: 0; } to { opacity: 1; } }
+  :root[data-motion="still"] .tm-ps-shown { animation: none; }
+  @media (prefers-reduced-motion: reduce) { .tm-ps-shown { animation: none; } .tm-ps-b { transition: none; } }
+  @media (max-width: 360px) { .tm-plan-pic { flex-basis: 110px; max-width: 110px; } .tm-ps-b small { font-size: .7em; } }

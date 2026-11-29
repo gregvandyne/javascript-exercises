@@ -5347,6 +5347,8 @@
         "plan": "Hier ist der Plan. Noch ist nichts gebaut: Tippe auf Bauen, wenn er passt.",
         "building": "Ich baue es jetzt. Die Karte unten zeigt jeden Schritt, sobald er passiert.",
         "change": "Ich habe deine Worte genau so an den Builder geschickt, wie du sie geschrieben hast. Version {n} entsteht auf der Karte unten, und Version {prev} funktioniert weiter, solange du wartest.",
+        "noLive": "Live-Spiel gibt es für Spiele aus dem Builder noch nicht. Deshalb habe ich das nicht an den Builder geschickt, und „{title}“ bleibt, wie es ist.",
+        "noLiveBoard": "Live-Spiel gibt es für Spiele aus dem Builder noch nicht. Deshalb habe ich das nicht an den Builder geschickt, und „{title}“ bleibt, wie es ist. Damit die ganze Klasse zusammen spielt, nimm Oomba Live: Denkbrett mit Fragen zum selben Thema, jedes Kind antwortet auf seinem eigenen Gerät. Sag Bescheid, dann öffne ich eins für deine Klasse.",
         "lesson": "Ich erstelle jetzt den Unterrichtsplan. Die Karte unten füllt sich, sobald er fertig ist.",
         "noSchool": "Ein Unterrichtsplan wird bei den Stunden einer Schule gespeichert, und dieses Konto hat noch keine Schule auf Oomba. Deshalb wurde nichts erstellt."
       },
@@ -5437,6 +5439,7 @@
         "devices": "Ich habe es auf {devices} gespielt, jede Runde hat funktioniert, und die Sicherheitsprüfung ist bestanden.",
         "played": "Ich habe es bis zum Ende gespielt, jede Runde hat funktioniert, und die Sicherheitsprüfung ist bestanden.",
         "students": "Deine Schülerinnen und Schüler sehen es erst, wenn du es zuweist oder live startest.",
+        "studentsAssign": "Deine Schülerinnen und Schüler sehen es erst, wenn du es zuweist.",
         "playFail": "Ich habe es gespielt, aber {why}. Deshalb ist es noch nicht bereit für die Klasse. Sag mir, was ich ändern soll, oder tippe auf Ändern.",
         "noEnd": "es kam nicht bis zum Ende",
         "scanFail": "Die Sicherheitsprüfung hat etwas zum Beheben gefunden, deshalb ist es noch nicht bereit für die Klasse. Sag mir, was ich ändern soll, oder tippe auf Ändern.",
@@ -12700,7 +12703,8 @@
       "workDone": "Der Anteil der Schritte, die ein Kind in den geöffneten Unterrichtsplänen erledigt hat. Richtige Antworten zählen hier nicht.",
       "score": "Erreichte von möglichen Punkten: Quiz (1 Punkt pro Frage), Live-Lektionen, die Sie für einen Schritt eines Unterrichtsplans leiten (1 Punkt pro Frage, die beste Runde), und Arbeiten, die Sie mit einem Bewertungsraster bewerten (dessen Punkte). Größere Arbeiten zählen mehr. Was nicht erledigt oder noch nicht bewertet ist, bleibt außen vor; ohne Bewertung steht dort –. Tippen Sie auf eine Punktzahl, um zu sehen, woraus sie sich ergibt.",
       "late": "Arbeit, die nach dem Fälligkeitsdatum noch fehlt. „Verspätet erledigt“ heißt: nach dem Fälligkeitsdatum fertig geworden.",
-      "names": "Der graue Name unter dem Namen eines Kindes ist der Name, den es in Lektionen und auf dem Klassenbildschirm hat."
+      "names": "Der graue Name unter dem Namen eines Kindes ist der Name, den es in Lektionen und auf dem Klassenbildschirm hat.",
+      "scoreGames": "Spiele, die sagen, wie viele Aufgaben eine Runde hat (Unterrichtsaktivitäten, Arithmetic Lab), zählen 1 Punkt pro Aufgabe, aus der besten beendeten Runde des Kindes."
     },
     "live": {
       "title": "Ergebnisse der Live-Lektionen",
@@ -12725,7 +12729,8 @@
       "typing": "Tipp-Bestehensgrenze",
       "live": "Live-Lektion",
       "rubric": "Bewertungsraster",
-      "marks": "Rasterpunkte"
+      "marks": "Rasterpunkte",
+      "game": "Spiel"
     },
     "student": {
       "back": "Fortschritt",

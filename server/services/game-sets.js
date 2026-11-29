@@ -163,10 +163,10 @@ export function cleanBoxItems(raw) {
 // student's own. The game's own cleaner (tools/time-master/src/core.js cleanItem) keeps the same rules.
 export const TIME_PARTS = {
   k2: { k1: 8, k2: 8, k3: 8, k4: 8, gm: 8, gf: 6 },
-  '35': { l1: 8, l2: 8, l3: 8, l4: 10, l5: 10, gm: 8, gf: 6, gr: 10 },
+  '35': { l1: 8, l2: 8, l3: 8, l4: 10, l5: 10, l6: 10, gm: 8, gf: 6, gr: 10 },
 };
 const TIME_NAME = { k1: "O'clock", k2: 'Half past', k3: 'Parts of the day', k4: 'Order your day', l1: "O'clock and half past", l2: 'Quarter past and quarter to',
-  l3: 'Minutes past and to', l4: 'Elapsed time', l5: 'Plan your day', gm: 'Match the Time', gf: 'Fix the Clock', gr: 'Real Life' };
+  l3: 'Minutes past and to', l4: 'Elapsed time', l5: 'Plan your day', l6: 'Plan ahead', gm: 'Match the Time', gf: 'Fix the Clock', gr: 'Real Life' };
 export function cleanTimeItems(raw) {
   if (!Array.isArray(raw) || raw.length !== 1) return null;
   const it = raw[0];

@@ -258,8 +258,12 @@ export function favorites(viewer, userId, limit = 24, offset = 0) {
   return decorate(q.all(`${SELECT} JOIN likes l ON l.game_id=g.id AND l.user_id=? WHERE ${v.sql}${hiddenSql('g')}${fam} ORDER BY l.created_at DESC LIMIT ? OFFSET ?`, userId, ...v.params, ...famParams, limit, offset));
 }
 /** All of a builder's own games (any status) for "My games". */
-export function myGames(userId, limit = 50) {
-  return decorate(q.all(`${SELECT} WHERE g.owner_id=? AND g.status!='deleted' ORDER BY g.updated_at DESC LIMIT ?`, userId, limit));
+/** The owner's games, newest change first. started: only games something was built in, or sent to the Builder (a
+ *  version, or a Builder build): an empty game the teacher left before their first message is no draft to list
+ *  (docs/decisions.md "Builder in the chat and Studio: audit 6"). */
+export function myGames(userId, limit = 50, { started = false } = {}) {
+  const only = started ? ' AND (g.current_version_id IS NOT NULL OR EXISTS (SELECT 1 FROM builder_turns bt WHERE bt.game_id=g.id))' : '';
+  return decorate(q.all(`${SELECT} WHERE g.owner_id=? AND g.status!='deleted'${only} ORDER BY g.updated_at DESC LIMIT ?`, userId, limit));
 }
 const likeEsc = t => `%${t.replace(/[\\%_]/g, '')}%`;
 export function search(user, { text = '', category = null, order = 'relevance', limit = 40 } = {}) {

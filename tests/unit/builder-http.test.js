@@ -634,6 +634,9 @@ test('publish, share and update a live game; public updates wait for review whil
 test('My games: rename and delete from /build; a deleted live game is gone for everyone', async () => {
   // a draft
   let r = await owner('/api/studio/new', { method: 'POST', body: {} }); const draft = r.json.id;
+  // an empty game nothing was built in is not listed (docs/decisions.md "Builder in the chat and Studio: audit 6")
+  r = await owner('/build'); assert.doesNotMatch(r.text, new RegExp(`data-id="${draft}"`));
+  games.addVersion(draft, '<title>Draft</title><p>hi</p>', { createdBy: games.getGame(draft).owner_id, safetyStatus: 'pass' });
   r = await owner('/build'); assert.match(r.text, new RegExp(`data-id="${draft}"`)); assert.match(r.text, /data-delete/); assert.match(r.text, /data-rename/);
   r = await owner(`/api/studio/${draft}/meta`, { method: 'POST', body: { title: 'Space Cats' } }); assert.equal(r.json.state.game.title, 'Space Cats');
   r = await stranger(`/api/studio/${draft}/delete`, { method: 'POST', body: {} }); assert.equal(r.status, 404, 'not yours');

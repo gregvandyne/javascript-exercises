@@ -5347,6 +5347,8 @@
         "plan": "Aqui está o plano. Ainda não foi construído: toque em Construir quando estiver bom.",
         "building": "Estou construindo agora. O cartão abaixo mostra cada etapa enquanto acontece.",
         "change": "Enviei suas palavras ao Builder exatamente como você escreveu. A versão {n} está sendo construída no cartão abaixo, e a versão {prev} continua funcionando enquanto você espera.",
+        "noLive": "O jogo ao vivo ainda não está disponível para jogos feitos no Builder, então não enviei isso ao Builder e “{title}” continua como está.",
+        "noLiveBoard": "O jogo ao vivo ainda não está disponível para jogos feitos no Builder, então não enviei isso ao Builder e “{title}” continua como está. Para jogar junto com a turma toda, use o Oomba Live: Tabuleiro Cérebro com perguntas sobre o mesmo tema, e cada aluno responde no próprio dispositivo. Peça e eu abro um para a sua turma.",
         "lesson": "Estou preparando o plano de aula. O cartão abaixo se completa quando estiver pronto.",
         "noSchool": "Um plano de aula é salvo nas aulas de uma escola, e esta conta ainda não tem escola no Oomba, então nada foi criado."
       },
@@ -5437,6 +5439,7 @@
         "devices": "Joguei em {devices}, cada rodada funcionou e a verificação de segurança foi aprovada.",
         "played": "Joguei até o fim, cada rodada funcionou e a verificação de segurança foi aprovada.",
         "students": "Os alunos só veem quando você atribui ou apresenta ao vivo.",
+        "studentsAssign": "Os alunos só veem quando você atribui.",
         "playFail": "Joguei e {why}, então ainda não está pronto para os alunos. Diga o que mudar ou toque em Mudar.",
         "noEnd": "não chegou ao fim",
         "scanFail": "A verificação de segurança encontrou algo para corrigir, então ainda não está pronto para os alunos. Diga o que mudar ou toque em Mudar.",
@@ -12701,7 +12704,8 @@
       "workDone": "A parte dos passos que o aluno terminou nos planos de aula abertos. Não olha para as respostas certas.",
       "score": "Pontos obtidos dos pontos possíveis: questionários (1 ponto por pergunta), aulas ao vivo que você conduz para um passo de um plano de aula (1 ponto por pergunta, a melhor rodada) e trabalhos que você pontua com uma rubrica (os pontos dela). Trabalhos maiores contam mais. O que não está feito ou ainda não foi pontuado fica de fora; sem nada pontuado aparece –. Toque numa pontuação para ver de que é feita.",
       "late": "Trabalho que ainda falta depois da data de entrega. “Feito com atraso” quer dizer terminado depois da data de entrega.",
-      "names": "O nome cinza embaixo do nome de um aluno é o que ele tem nas aulas e na tela da turma."
+      "names": "O nome cinza embaixo do nome de um aluno é o que ele tem nas aulas e na tela da turma.",
+      "scoreGames": "Jogos que dizem quantos problemas um conjunto tem (atividades de sala de aula, Arithmetic Lab) contam 1 ponto por problema, do melhor conjunto terminado do aluno."
     },
     "live": {
       "title": "Resultados das aulas ao vivo",
@@ -12726,7 +12730,8 @@
       "typing": "Nota de digitação",
       "live": "Aula ao vivo",
       "rubric": "Rubrica",
-      "marks": "Notas da rubrica"
+      "marks": "Notas da rubrica",
+      "game": "Jogo"
     },
     "student": {
       "back": "Progresso",

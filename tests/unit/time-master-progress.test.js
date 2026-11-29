@@ -34,9 +34,25 @@ test('assigned: started at the first settled problem, done with its score at the
   assert.equal(gb.status, 200);
   assert.match(gb.text, /Clocks, week 3/);
   const lp = await call(`/class/${cls.id}/progress/${cl.id}`, { user: teacher });
-  assert.match(lp.text, /st-score[^>]*>3</, 'done with its score at the last problem, no end screen');
+  assert.match(lp.text, /st-score[^>]*>3\/4</, 'done with its score out of the set at the last problem, no end screen');
   // the lesson's play is the lesson's: it is not "Also played"
   assert.equal(alsoPlayed(cls.id).get(mia.id), undefined);
+});
+
+test('assigned Plan Ahead: progress after each of its 10 problems, done with its score at the last', async () => {
+  reset();
+  const g = tm();
+  const set = gameSets.save(g.id, teacher.id, [{ b: '35', p: ['l6'], n: 0, s: 0 }], null, 'time-master', { title: 'Plan ahead, week 5' });
+  assert.equal((await call('/api/teach/assign-game', { method: 'POST', body: { gameId: g.id, classId: cls.id, opts: `chapter=${set.id}&lock=1` }, user: teacher })).status, 200);
+  const cl = L.classLessons(cls.id).find(x => x.title === 'Plan ahead, week 5');
+  const step = L.steps(cl.lesson_id)[0];
+  const send = body => call(`/api/progress/${cl.id}/${step.id}/game`, { method: 'POST', body, user: mia });
+  assert.equal((await send({ event: 'progress', done: 1, total: 10, score: 1 })).status, 200);
+  let lp = await call(`/class/${cls.id}/progress/${cl.id}`, { user: teacher });
+  assert.match(lp.text, /1 of 10/, 'started at the first problem');
+  for (let d = 2; d <= 10; d++) await send({ event: 'progress', done: d, total: 10, score: d - 1 });
+  lp = await call(`/class/${cls.id}/progress/${cl.id}`, { user: teacher });
+  assert.match(lp.text, /st-score[^>]*>9</, 'done with its score at the last problem');
 });
 
 test('Also played: a Learn game played on the student\'s own shows on the class Progress page and the student\'s page, staff only', async () => {

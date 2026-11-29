@@ -5805,6 +5805,8 @@
         "plan": "Here is the plan. It isn't built yet: tap Build it when it looks right.",
         "building": "Building it now. The card below shows each step as it happens.",
         "change": "I sent your words to the Builder exactly as you wrote them. Version {n} is building on the card below, and version {prev} still works while you wait.",
+        "noLive": "Live play isn’t available yet for games made in the Builder, so I didn’t send that to the Builder and “{title}” stays as it is.",
+        "noLiveBoard": "Live play isn’t available yet for games made in the Builder, so I didn’t send that to the Builder and “{title}” stays as it is. To play together as a whole class, use Oomba Live: Brain Board with questions on the same topic, each student answering on their own device. Ask me and I’ll open one for your class.",
         "lesson": "Making the lesson plan now. Its card below fills in when it is ready.",
         "noSchool": "A lesson plan is saved in a school's lessons, and this account has no school on Oomba yet, so nothing was made."
       },
@@ -5895,6 +5897,7 @@
         "devices": "I played it on {devices} and every round worked, and the safety scan passed.",
         "played": "I played it all the way through and every round worked, and the safety scan passed.",
         "students": "Students only see it when you assign it or host it live.",
+        "studentsAssign": "Students only see it when you assign it.",
         "playFail": "I played it and {why}, so it isn't ready for students yet. Tell me what to change, or tap Change.",
         "noEnd": "it didn't reach the end",
         "scanFail": "The safety scan found something to fix, so it isn't ready for students yet. Tell me what to change, or tap Change.",
@@ -14177,7 +14180,8 @@
       "workDone": "The share of steps a student has finished in the lesson plans that are open. It does not look at right answers.",
       "score": "Points earned out of points possible: quizzes (1 point a question), live lessons you host for a lesson plan step (1 point a question, the best round) and work you score with a rubric (its points). Bigger pieces of work count for more. Work that is not done or not scored yet is left out, so a student with nothing scored shows –. Tap a score to see what makes it up.",
       "late": "Work still missing after the due date. \"Done late\" means it was finished after the due date.",
-      "names": "The grey name under a student's name is the one they have in lessons and on the class screen."
+      "names": "The grey name under a student's name is the one they have in lessons and on the class screen.",
+      "scoreGames": "Games that say how many problems a set has (classroom activities, Arithmetic Lab) count 1 point a problem, from the student's best finished set."
     },
     "live": {
       "title": "Live lesson results",
@@ -14202,7 +14206,8 @@
       "typing": "Typing pass mark",
       "live": "Live lesson",
       "rubric": "Rubric",
-      "marks": "Rubric marks"
+      "marks": "Rubric marks",
+      "game": "Game"
     },
     "student": {
       "back": "Progress",
