@@ -97,14 +97,27 @@ const fold = s => String(s || '').normalize('NFC').replace(/\s+/g, ' ').trim();
  *  of each student, and the roster name of each Google Classroom student still waiting to join. */
 export function studentNames(user) {
   if (!user || user.is_guest) return [];
-  const ids = new Set(S.classesOf(user.id, 'teacher').map(c => c.id));
-  for (const s of S.schoolsOf(user.id)) if (s.role === 'admin') for (const c of S.classesOfSchool(s.id)) ids.add(c.id);
+  const classes = new Map(S.classesOf(user.id, 'teacher').map(c => [c.id, c]));
+  const schools = S.schoolsOf(user.id);
+  for (const s of schools) if (s.role === 'admin') for (const c of S.classesOfSchool(s.id)) classes.set(c.id, c);
   const raw = new Set();
-  for (const id of [...ids].slice(0, 200)) {
+  for (const id of [...classes.keys()].slice(0, 200)) {
     for (const r of S.roster(id)) if (r.role === 'student') for (const v of [r.roster_name, r.display_name, r.username]) if (v) raw.add(fold(v));
     for (const r of q.all("SELECT roster_name FROM gc_pending WHERE class_id=? AND roster_name!=''", id)) raw.add(fold(r.roster_name));
   }
-  return namesFrom([...raw]);
+  return withKeep(namesFrom([...raw]), [...[...classes.values()].map(c => c.name), ...schools.map(s => s.name)]);
+}
+/**
+ * Names -> the same names carrying `keep`: the teacher's class and school names, which scrub leaves whole even when a
+ * student's name is part of one ("Smoke Test Class" with a student called Smoke). A class or school named exactly as
+ * a student (or one of a student's names) is not kept: keeping it would let that name through everywhere.
+ */
+export function withKeep(names, titles) {
+  const own = new Set(names.map(n => n.name.toLocaleLowerCase()));
+  const keep = [...new Set(titles.map(fold).filter(t => [...t].length >= 2 && !own.has(t.toLocaleLowerCase())))]
+    .sort((a, b) => b.length - a.length).slice(0, 400);
+  Object.defineProperty(names, 'keep', { value: keep, enumerable: false });
+  return names;
 }
 /** Names -> the patterns to take out: each whole name, and each part of a name of two or more words. */
 export function namesFrom(list) {
@@ -152,13 +165,19 @@ const PHONE = [
  * token: (the matched name, without a trailing "'s") -> the placeholder put there instead of "[student]" (Oomba, the
  * teaching companion: "[student 1]", services/companion.js tokenize). Every other caller leaves it out: "[student]".
  */
-export function scrub(text, names = [], { contacts = true, token = null } = {}) {
+export function scrub(text, names = [], { contacts = true, token = null, keep = names.keep || [] } = {}) {
   let s = String(text || '');
   const removed = { names: 0, emails: 0, phones: 0, links: 0 };
   if (contacts) {
     s = s.replace(EMAIL, () => { removed.emails++; return '[email]'; });
     s = s.replace(LINK, () => { removed.links++; return '[link]'; });
     for (const re of PHONE) s = s.replace(re, () => { removed.phones++; return '[phone]'; });
+  }
+  // The teacher's class and school names (withKeep) stay whole: set aside here and put back after the names are out.
+  const kept = [];
+  if (keep.length) {
+    const alt = keep.map(k => esc(k).replace(/ /g, '\\s+')).join('|');
+    s = s.replace(new RegExp(`(?<!${LETTER})(?:${alt})(?!${LETTER})`, 'giu'), m => `\uE000${kept.push(m) - 1}\uE001`);
   }
   const loose = names.filter(n => !n.strict), strict = names.filter(n => n.strict);
   const run = (list, flags, cap) => {
@@ -175,6 +194,7 @@ export function scrub(text, names = [], { contacts = true, token = null } = {}) 
   };
   run(loose, 'giu', false);
   run(strict, 'gu', true);
+  if (kept.length) s = s.replace(/\uE000(\d+)\uE001/g, (m, i) => kept[Number(i)] ?? '');
   return { text: s, removed };
 }
 
@@ -214,4 +234,4 @@ export function screenLesson(text) {
 }
 /** A name list without the pieces of longer names (namesFrom's part): a student's whole name (and a one-word name or a
  *  username) only. For titles of the teacher's own things the app hands the AI (chat audit 4). */
-export const wholeNames = names => (names || []).filter(n => !n.part);
+export const wholeNames = names => { const out = (names || []).filter(n => !n.part); if (names && names.keep) Object.defineProperty(out, 'keep', { value: names.keep, enumerable: false }); return out; };
