@@ -23,7 +23,6 @@ const RL = await import('../../server/services/ratelimit.js');
 const S = await import('../../server/services/schools.js');
 const M = await import('../../server/services/manipulatives.js');
 const F = await import('../../server/services/figures.js');
-const AB = await import('../../server/services/ai-budget.js');
 const CO = await import('../../server/services/companion.js');
 const C = await import('../../server/services/oomba-chat.js');
 const J = await import('../../server/services/oomba-jobs.js');
@@ -88,24 +87,25 @@ const until = async (fn, ms = 3000) => { const t0 = Date.now(); while (!fn()) { 
 const SHEET = { title: 'Fractions with bar graphs', grade: '4', items: [[3, 4], [5, 2], [6, 6]].map(([a, b]) => ({ kind: 'barGraph', question: `How many in all? (${a} + ${b})`, data: { categories: ['First', 'Second'], values: [a, b], ytitle: 'Count' }, answerType: 'number', answerKey: 'total' })) };
 const BOARD = { tool: 'base-ten-blocks', title: 'Showing 245', steps: ['Count the hundreds, tens and ones.'], items: [{ value: 245, box: 'none' }] };
 const LESSON = { topic: 'fractions', grade: '4', subject: 'math' };
-const THREE = 'Make a fractions worksheet, a lesson plan on fractions and a base-ten blocks board showing 245';
 
-test('three makes in one answer: the worksheet and the lesson plan start jobs, the board waits for Make it; the reply comes back first; each card ends done with what the inline tool makes', async () => {
+test('three makes in one answer: the worksheets start jobs, the lesson plan waits for Make it, a board waits for its own message; the reply comes back first; each card ends done with what the inline tool makes', async () => {
   const x = world(), g = gate();
-  const calls = standIn((p, i) => (i === 0 ? uses(['makeWorksheet', SHEET], ['makeLesson', LESSON], ['makeBoard', BOARD]) : 'I made the worksheet, the lesson plan and the board. They are ready.'));
-  await say(x, THREE);
-  // The AI was told at once that each was started, never that it is made; the board is never a job (chat audit 7b:
-  // nothing is made without the teacher's tap): it waits on its card.
+  const calls = standIn((p, i) => (i === 0 ? uses(['makeWorksheet', SHEET], ['makeLesson', LESSON], ['makeWorksheet', { ...SHEET, title: 'Second sheet' }], ['makeBoard', BOARD]) : 'I made the worksheets, the lesson plan and the board. They are ready.'));
+  await say(x, 'Make two fractions worksheets, a lesson plan on fractions and a base-ten blocks board showing 245');
+  // The AI was told at once that each worksheet was started, never that it is made; a lesson plan and a board are
+  // never jobs (audit 7b: nothing is made without the teacher's tap): the lesson plan waits on its card, and one such
+  // card per answer, so the board is asked for in a new message.
   const rs = lastResults(calls).map(r => JSON.parse(r.content));
-  assert.equal(rs.length, 3);
-  for (const r of rs.slice(0, 2)) { assert.equal(r.started, true); assert.equal(r.made, false); assert.match(r.note, /^Started: the card fills in when it is ready; say it is being made, never that it is done\./); }
-  assert.equal(rs[2].made, false); assert.equal(rs[2].waitingForTeacher, true);
+  assert.equal(rs.length, 4);
+  for (const r of [rs[0], rs[2]]) { assert.equal(r.started, true); assert.equal(r.made, false); assert.match(r.note, /^Started: the card fills in when it is ready; say it is being made, never that it is done\./); }
+  assert.equal(rs[1].made, false); assert.equal(rs[1].waitingForTeacher, true);
+  assert.match(rs[3].error, /One thing to make per answer|One board per answer/);
   // The answer is there while every job is still waiting or running.
   let bot = await lastBot(x.tc);
   assert.doesNotMatch(bot.text, /I made|They are ready\./, 'no claim that anything is done');
   assert.match(bot.text, /They are being made now: the 2 cards below fill in when they are ready\./);
-  assert.deepEqual(bot.note.jobs.map(j => j.kind), ['sheet', 'lesson']);
-  assert.equal(bot.note.makeAsk.state, 'open', 'the board: a Make it card');
+  assert.deepEqual(bot.note.jobs.map(j => j.kind), ['sheet', 'sheet']);
+  assert.equal(bot.note.makeAsk.kind, 'lesson', 'the lesson plan: a Make it card');
   await tick();
   bot = await lastBot(x.tc);
   assert.ok(bot.note.jobs.every(j => j.state === 'queued' || j.state === 'running'), 'not done yet');
@@ -116,12 +116,17 @@ test('three makes in one answer: the worksheet and the lesson plan start jobs, t
   await J.idle();
   bot = await lastBot(x.tc);
   assert.deepEqual(bot.note.jobs.map(j => j.state), ['done', 'done']);
-  assert.equal(M.listRecent(x.teacher).length, 0, 'no board without the tap');
-  const [sheet, lesson] = bot.note.jobs.map(j => j.made);
+  assert.equal(q.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", x.teacher.id).n, 0, 'no lesson plan without the tap');
+  const [sheet] = bot.note.jobs.map(j => j.made);
   assert.equal(sheet.kind, 'sheet'); assert.equal(sheet.href, `/figures/worksheets/${sheet.id}`); assert.equal(sheet.n, 3);
-  assert.equal(lesson.kind, 'lesson'); assert.ok(lesson.n > 0); assert.match(lesson.href, new RegExp(`^/teach/lessons/${lesson.id}\\?drafted=`));
-  // Make it on the board's card: made then, as the board alone makes it
+  // Make it on the lesson plan's card: made then
   assert.equal((await act(x.tc, bot.id, 'makeDo')).ok, true);
+  const lesson = (await lastBot(x.tc)).note.made;
+  assert.equal(lesson.kind, 'lesson'); assert.ok(lesson.n > 0); assert.match(lesson.href, new RegExp(`^/teach/lessons/${lesson.id}\\?drafted=`));
+  // The board in its own message, made on its card's Make it
+  standIn((p, i) => (i === 0 ? uses(['makeBoard', BOARD]) : 'Tap Make it.'));
+  await say(x, 'Make a base-ten blocks board showing 245');
+  assert.equal((await act(x.tc, (await lastBot(x.tc)).id, 'makeDo')).ok, true);
   const board = (await lastBot(x.tc)).note.made;
   assert.equal(board.kind, 'board'); assert.equal(board.href, `/manipulatives#board/${board.id}`);
   for (const r of jobRows(x.teacher)) { assert.equal(r.state, 'done'); assert.equal(r.attempt, 1); assert.ok(JSON.parse(r.result).id); }
@@ -145,9 +150,9 @@ test('three makes in one answer: the worksheet and the lesson plan start jobs, t
 
 test('the cap: a teacher\'s 4th job waits until one of the first three ends; a new message is answered meanwhile', async () => {
   const x = world(), g = gate();
-  // (two worksheets and two lesson plans: a board is never a job, chat audit 7b)
-  standIn((p, i) => (i === 0 ? uses(['makeWorksheet', SHEET], ['makeLesson', LESSON], ['makeWorksheet', { ...SHEET, title: 'Second sheet' }], ['makeLesson', { ...LESSON, topic: 'decimals' }]) : 'Making them now.'));
-  await say(x, 'Make two fractions worksheets, a lesson plan on fractions and a lesson plan on decimals');
+  // (four worksheets: a board or a lesson plan is never a job, audit 7b)
+  standIn((p, i) => (i === 0 ? uses(...[1, 2, 3, 4].map(k => ['makeWorksheet', { ...SHEET, title: `Sheet ${k}` }])) : 'Making them now.'));
+  await say(x, 'Make four fractions worksheets');
   await until(() => g.held.length === 3);
   await tick();
   let rows = jobRows(x.teacher);
@@ -171,54 +176,58 @@ test('the cap: a teacher\'s 4th job waits until one of the first three ends; a n
   assert.ok(jobRows(x.teacher).every(j => j.state === 'done'));
   const bot = (await chatOf(x.tc)).turns.find(t => t.note && t.note.jobs);
   assert.ok(bot.note.jobs.every(j => j.state === 'done' && j.made && j.made.id));
-  assert.equal(F.listWorksheets(x.teacher).length, 2); assert.equal(q.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", x.teacher.id).n, 2);
+  assert.equal(F.listWorksheets(x.teacher).length, 4);
   await C.allSettled(); CO.reset(x.teacher);
 });
 
 test('a failing job ends failed with its reason; Try again runs the same job again, once', async () => {
   const x = world();
-  const spend = () => AB.recordSpend('test-jobs', 1e6);
-  const unspend = () => { q.run('DELETE FROM ai_spend'); q.run('DELETE FROM ai_spend_pool'); };
+  // (a job that fails: the teacher's access to Oomba taken away while it waits; a lesson plan, whose AI budget
+  // failure this used to show, is never a job now: audit 7b follow-up)
+  const name = x.teacher.username.toLowerCase(), had = [...config.manipulativesUsers];
+  const off = () => { config.manipulativesUsers = had.filter(n => n !== name); };
+  const back = () => { config.manipulativesUsers = had; };
   try {
     let g = gate();
-    standIn((p, i) => (i === 0 ? uses(['makeLesson', LESSON], ['makeWorksheet', SHEET]) : 'Making them now.'));
-    await say(x, 'Make a lesson plan on fractions and a fractions worksheet');
+    standIn((p, i) => (i === 0 ? uses(['makeWorksheet', SHEET], ['makeWorksheet', { ...SHEET, title: 'Second sheet' }]) : 'Making them now.'));
+    await say(x, 'Make two fractions worksheets');
     await until(() => g.held.length === 2);
-    spend();   // the AI budget is spent while the jobs wait: the lesson's AI call is refused
+    off();
     g.off();
     await J.idle();
+    back();
     let bot = await lastBot(x.tc);
-    const [lj, sj] = bot.note.jobs;
-    assert.equal(lj.state, 'failed'); assert.equal(lj.error, 'budgetDay', 'the budget reason');
-    assert.equal(sj.state, 'done', 'a make without AI is not stopped by the budget');
-    assert.equal(q.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", x.teacher.id).n, 0, 'nothing saved');
-    // Try again (still spent): the same job runs again and fails again; a second Try again is refused.
+    const [lj] = bot.note.jobs;
+    assert.equal(lj.state, 'failed'); assert.equal(lj.error, 'notAllowed', 'the reason');
+    assert.equal(F.listWorksheets(x.teacher).length, 0, 'nothing saved');
+    // Try again (access still off when it runs): the same job runs again and fails again; a second Try again is refused.
+    g = gate();
     let r = await act(x.tc, bot.id, 'jobRetry', lj.id);
     assert.ok(r.chat, JSON.stringify(r));
-    await J.idle();
+    await until(() => g.held.length === 1);
+    off(); g.off(); await J.idle(); back();
     bot = await lastBot(x.tc);
     assert.equal(bot.note.jobs[0].state, 'failed'); assert.equal(bot.note.jobs[0].retried, true);
     assert.equal(jobRows(x.teacher).find(j => j.id === lj.id).retried, 1);
     r = await act(x.tc, bot.id, 'jobRetry', lj.id);
     assert.equal(r.code, 'notFound', 'Try again only once');
-    // Another answer's job: failed, then Try again with the budget back makes it.
-    unspend();
+    // Another answer's job: failed, then Try again with access back makes it.
     g = gate();
-    standIn((p, i) => (i === 0 ? uses(['makeLesson', LESSON], ['makeWorksheet', SHEET]) : 'Making them now.'));
-    await say(x, 'Make a lesson plan on fractions and a fractions worksheet');
+    standIn((p, i) => (i === 0 ? uses(['makeWorksheet', SHEET], ['makeWorksheet', { ...SHEET, title: 'Third sheet' }]) : 'Making them now.'));
+    await say(x, 'Make two more fractions worksheets');
     await until(() => g.held.length === 2);
-    spend(); g.off(); await J.idle(); unspend();
+    off(); g.off(); await J.idle(); back();
     bot = await lastBot(x.tc);
     assert.equal(bot.note.jobs[0].state, 'failed');
     r = await act(x.tc, bot.id, 'jobRetry', bot.note.jobs[0].id);
     assert.ok(r.chat);
     await J.idle();
     bot = await lastBot(x.tc);
-    assert.equal(bot.note.jobs[0].state, 'done'); assert.equal(bot.note.jobs[0].made.kind, 'lesson');
-    assert.equal(q.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", x.teacher.id).n, 1);
+    assert.equal(bot.note.jobs[0].state, 'done'); assert.equal(bot.note.jobs[0].made.kind, 'sheet');
+    assert.equal(F.listWorksheets(x.teacher).length, 1);
     // A job of someone else's chat cannot be retried from here.
     assert.equal(J.retry('someone-else', lj.id), false);
-  } finally { unspend(); J.hooks.gate = null; }
+  } finally { back(); J.hooks.gate = null; }
   await C.allSettled(); CO.reset(x.teacher);
 });
 

@@ -4731,7 +4731,8 @@
         "askBack": "Perguntou o que você precisa",
         "action": "Deixei pronto para você conferir",
         "actionNo": "Não deu para fazer",
-        "boardReady": "Preparei um quadro para você conferir"
+        "boardReady": "Preparei um quadro para você conferir",
+        "lessonReady": "Preparei um plano de aula para você conferir"
       },
       "stepsSum": "{n, plural, one {# etapa} other {# etapas}} · {s} s",
       "prog": {
@@ -5399,7 +5400,9 @@
         "do": "Criar",
         "notNow": "Agora não",
         "made": "Criado",
-        "declined": "Não criado"
+        "declined": "Não criado",
+        "askLesson": "Criar o plano de aula “{title}”?",
+        "subLesson": "{n, plural, one {# etapa} other {# etapas}}. Ele vai para suas aulas quando você toca em Criar."
       }
     },
     "companion-greet": {

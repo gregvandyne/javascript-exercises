@@ -4730,7 +4730,8 @@
         "askBack": "A demandé ce qu'il te faut",
         "action": "Préparé pour que tu vérifies",
         "actionNo": "Impossible de le faire",
-        "boardReady": "Un tableau prêt à vérifier"
+        "boardReady": "Un tableau prêt à vérifier",
+        "lessonReady": "Un plan de cours prêt à vérifier"
       },
       "stepsSum": "{n, plural, one {# étape} other {# étapes}} · {s} s",
       "prog": {
@@ -5398,7 +5399,9 @@
         "do": "Créer",
         "notNow": "Pas maintenant",
         "made": "Créé",
-        "declined": "Pas créé"
+        "declined": "Pas créé",
+        "askLesson": "Créer le plan de cours « {title} » ?",
+        "subLesson": "{n, plural, one {# étape} other {# étapes}}. Il va dans tes leçons quand tu touches Créer."
       }
     },
     "companion-greet": {

@@ -4730,7 +4730,8 @@
         "askBack": "何が必要かたずねました",
         "action": "確認用に準備しました",
         "actionNo": "できませんでした",
-        "boardReady": "確認用のボードを用意しました"
+        "boardReady": "確認用のボードを用意しました",
+        "lessonReady": "確認用の授業プランを用意しました"
       },
       "stepsSum": "{n}ステップ · {s}秒",
       "prog": {
@@ -5398,7 +5399,9 @@
         "do": "作成",
         "notNow": "今はしない",
         "made": "作成済み",
-        "declined": "作成していません"
+        "declined": "作成していません",
+        "askLesson": "授業プラン「{title}」を作成しますか？",
+        "subLesson": "{n, plural, other {# ステップ}}。「作成」をタップすると、レッスンに保存されます。"
       }
     },
     "companion-greet": {

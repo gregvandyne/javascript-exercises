@@ -292,8 +292,11 @@ test('"Build a lesson" asks (no AI, nothing guessed); "Assign it" asks in plain 
   assert.match(lastResult(c2).error, /not in the teacher's message/);
   assert.equal(q.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", x.teacher.id).n, 0);
   // With the topic in the words: made by the library's own Draft with AI (its template while the AI rests), read back.
-  standIn((p, i) => (i === 0 ? toolUse('makeLesson', { topic: 'adjectives', grade: '4', subject: 'ela' }) : 'I made a lesson plan on adjectives.'));
+  standIn((p, i) => (i === 0 ? toolUse('makeLesson', { topic: 'adjectives', grade: '4', subject: 'ela' }) : 'Tap Make it for the lesson plan on adjectives.'));
   await say(x, 'Build a lesson on adjectives for grade 4');
+  // (saved on the teacher's Make it: audit 7b follow-up)
+  assert.equal(q.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", x.teacher.id).n, 0, 'nothing before the tap');
+  assert.equal((await act(x.tc, (await lastBot(x.tc)).id, 'makeDo')).ok, true);
   bot = await lastBot(x.tc);
   assert.equal(bot.note.made.kind, 'lesson'); assert.ok(bot.note.made.n > 0);
   assert.match(bot.note.made.href, new RegExp(`^/teach/lessons/${bot.note.made.id}\\?drafted=`));

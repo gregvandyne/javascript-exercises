@@ -3,6 +3,7 @@
 //   1b. a board Oomba got ready is a "Make the board ...?" card with Make it and Not now: nothing is saved before the tap;
 //   5.  the closed bubble never covers a button at the bottom right (Reorder on the class Lessons tab, and the other
 //       pages with bottom-right buttons): the page leaves room for it;
+//   follow-up: a lesson plan waits for Make it too (1280 and 390, light and dark);
 //   6b. "Sees: <page>" in the chat's header is never cut to a few letters at 390: on a phone it has its own row, as wide
 //       as the header (two lines at most), and the whole name is its title and its label.
 // The AI is a stand-in (services/companion.js hooks.create). COMPANION_SHOTS=<dir> saves pictures.
@@ -135,6 +136,40 @@ test('6b. "Sees: <page>" is never cut at 390, with the whole name as its title a
       await page.click('.oc-makeask [data-act="makeNo"]');
       await page.waitForFunction(() => !document.querySelector('.oc-makeask [data-act="makeDo"]'), null, { timeout: 10000 });
       assert.equal(q.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND title='Showing 245'", teacher.id).n, 0, 'Not now: nothing');
+      CO.hooks.create = null;
+      await C.allSettled();
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
+  }
+});
+
+test('a lesson plan waits for Make it at 1280 and 390 (light and dark): nothing saved before the tap; Make it saves it and its card opens it', { skip }, async () => {
+  const plans = () => q.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", teacher.id).n;
+  for (const [vp, tag] of [[{ width: 1280, height: 800 }, 'desktop'], [{ width: 390, height: 844 }, 'phone']]) {
+    for (const scheme of ['light', 'dark']) {
+      CO.reset(teacher);
+      const { ctx, page, errors } = await pageFor(vp, scheme);
+      await page.goto(`${BASE}/class/${cls.id}?view=assigned`);
+      await page.click('#oc-bubble');
+      await page.waitForSelector('#oc-in', { state: 'visible' });
+      CO.hooks.create = async p => {
+        const last = p.messages.at(-1), after = Array.isArray(last.content) && last.content.some(c => c.type === 'tool_result');
+        if (after) return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Tap Make it to save the lesson plan.' }] };
+        return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu_l', name: 'makeLesson', input: { topic: 'telling time', grade: 'K' } }] };
+      };
+      const had = plans();
+      await page.fill('#oc-in', 'Make a lesson plan on telling time');
+      await page.click('#oc-send');
+      await page.waitForSelector('.oc-makeask[data-make="lesson"] [data-act="makeDo"]', { timeout: 30000 });
+      await shot(page, `make-lesson-ask-${tag}-${scheme}`);
+      assert.equal(plans(), had, 'nothing saved before the tap');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false, 'no sideways scroll');
+      await page.click('.oc-makeask[data-make="lesson"] [data-act="makeDo"]');
+      await page.waitForSelector('[data-oc-made]', { timeout: 20000 });
+      await shot(page, `make-lesson-made-${tag}-${scheme}`);
+      assert.equal(plans(), had + 1, 'saved on Make it');
+      assert.match(await page.$eval('[data-oc-made]', a => a.getAttribute('href')), /^\/teach\/lessons\//);
       CO.hooks.create = null;
       await C.allSettled();
       assert.deepEqual(errors, []);

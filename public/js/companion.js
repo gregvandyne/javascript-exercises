@@ -508,11 +508,12 @@ function start() {
     if (m.failed) return `<div class="oc-made oc-made-no" role="note"><p>${ic('⚠️', 16)} ${esc(L(`made.no.${m.kind}`))}</p></div>`;
     return `<div class="oc-made" data-made="${esc(m.kind)}"><h4>${ic(ico, 18)} <span dir="auto">${esc(m.title || '')}</span></h4><p class="oc-hsub">${ic('✓', 14)} ${esc(t(`js.companion.made.${m.kind}`, { n: m.n || 0 }))}</p><div class="oc-acts"><a class="btn btn-sm btn-primary" href="${esc(m.href)}" data-oc-made="${esc(m.id)}">${esc(L(`made.open.${m.kind}`))}</a></div></div>`;
   }
-  /** A board Oomba got ready (chat audit 7b): "Make the board ...?" with Make it and Not now. Nothing is made until Make
+  /** A board or a lesson plan Oomba got ready (chat audit 7b): "Make the board ...?" with Make it and Not now. Nothing is made until Make
    *  it; the card after it is the board as saved, with Open and Undo. */
   function makeAskHtml(x, p) {
     if (p.state !== 'open') return `<div class="oc-change oc-cls done"><p class="oc-state">${ic(p.state === 'made' ? '✓' : '➖', 16)} ${esc(L(p.state === 'made' ? 'make.made' : 'make.declined'))}</p></div>`;
-    return `<div class="oc-change oc-cls oc-makeask"><p>${ic('🧮', 20)} <b dir="auto">${esc(t('js.companion.make.askBoard', { title: p.title || '' }))}</b></p><p class="oc-hsub">${esc(t('js.companion.make.subBoard', { n: p.n || 0 }))}</p><div class="oc-acts"><button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="makeDo" data-turn="${esc(x.id)}">${ic('✓', 16)} ${esc(L('make.do'))}</button><button type="button" class="btn btn-sm" data-c="act" data-act="makeNo" data-turn="${esc(x.id)}">${esc(L('make.notNow'))}</button></div></div>`;
+    const lesson = p.kind === 'lesson';
+    return `<div class="oc-change oc-cls oc-makeask" data-make="${esc(p.kind)}"><p>${ic(lesson ? '📝' : '🧮', 20)} <b dir="auto">${esc(t(lesson ? 'js.companion.make.askLesson' : 'js.companion.make.askBoard', { title: p.title || '' }))}</b></p><p class="oc-hsub">${esc(t(lesson ? 'js.companion.make.subLesson' : 'js.companion.make.subBoard', { n: p.n || 0 }))}</p><div class="oc-acts"><button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="makeDo" data-turn="${esc(x.id)}">${ic('✓', 16)} ${esc(L('make.do'))}</button><button type="button" class="btn btn-sm" data-c="act" data-act="makeNo" data-turn="${esc(x.id)}">${esc(L('make.notNow'))}</button></div></div>`;
   }
   /** Background jobs (services/oomba-jobs.js): one card per make an answer started. Waiting or making: a spinner and
    *  "Making the worksheet..."; done: the same card the answer itself shows (open that exact worksheet, lesson or board);

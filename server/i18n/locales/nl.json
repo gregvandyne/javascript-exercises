@@ -4731,7 +4731,8 @@
         "askBack": "Gevraagd wat je nodig hebt",
         "action": "Klaargezet om te controleren",
         "actionNo": "Dat lukte niet",
-        "boardReady": "Een bord klaargezet om te controleren"
+        "boardReady": "Een bord klaargezet om te controleren",
+        "lessonReady": "Een lesplan klaargezet om te controleren"
       },
       "stepsSum": "{n, plural, one {# stap} other {# stappen}} · {s} s",
       "prog": {
@@ -5399,7 +5400,9 @@
         "do": "Maken",
         "notNow": "Nu niet",
         "made": "Gemaakt",
-        "declined": "Niet gemaakt"
+        "declined": "Niet gemaakt",
+        "askLesson": "Het lesplan ‘{title}’ maken?",
+        "subLesson": "{n, plural, one {# stap} other {# stappen}}. Het komt bij je lessen als je op Maken tikt."
       }
     },
     "companion-greet": {

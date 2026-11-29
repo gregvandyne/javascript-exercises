@@ -4731,7 +4731,8 @@
         "askBack": "Ha chiesto che cosa ti serve",
         "action": "Pronto da controllare",
         "actionNo": "Non è stato possibile",
-        "boardReady": "Ho preparato una lavagna da controllare"
+        "boardReady": "Ho preparato una lavagna da controllare",
+        "lessonReady": "Ho preparato un piano di lezione da controllare"
       },
       "stepsSum": "{n, plural, one {# passaggio} other {# passaggi}} · {s} s",
       "prog": {
@@ -5399,7 +5400,9 @@
         "do": "Crea",
         "notNow": "Non ora",
         "made": "Creata",
-        "declined": "Non creata"
+        "declined": "Non creata",
+        "askLesson": "Creare il piano di lezione “{title}”?",
+        "subLesson": "{n, plural, one {# parte} other {# parti}}. Va nelle tue lezioni quando tocchi Crea."
       }
     },
     "companion-greet": {

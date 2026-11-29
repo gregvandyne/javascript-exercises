@@ -10,6 +10,8 @@
 //       roster name, surname included, across turns of history); a picker keeps a teacher's own title intact;
 //   4.  the class code: the exact steps and who joins straight away;
 //   6a. a navigation to the page the teacher is on is not a failed step.
+// The owner's follow-up decisions: titles of the teacher's own things go to the AI filtered like a message (surnames
+// too), shown as written, still found by the AI's words; a lesson plan waits for Make it like a board.
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,6 +27,7 @@ const { SHELF_INFO } = await import('../../server/learn.js');
 const { GAMES_META } = await import('../../server/services/companion-games.js');
 const F = await import('../../server/services/figures.js');
 const C = await import('../../server/services/oomba-chat.js');
+const L = await import('../../server/services/lessons.js');
 H.boot();
 
 const gradeOf = n => (n === 0 ? 'K' : String(n));
@@ -323,4 +326,100 @@ test('6a. a navigation to the page the teacher is on is no "Couldn\'t find that 
   await H.say(x, 'How is my class doing?', page);
   const bot = await H.lastBot(x);
   assert.ok(!bot.note.steps.some(s => s.k === 'navNo'), JSON.stringify(bot.note.steps));
+});
+
+// ---------------------------------------------------------------- follow-up 1: titles filtered fully (the owner's decision)
+// A title of the teacher's own thing that holds a student's surname on its own ("Quillon TM set 2", Quillon a student's
+// surname) never reaches the AI, in a search, a picker, an edit, a build or the history; the teacher sees it as written,
+// and finding and editing the thing by the words the AI has (the filtered title) still works.
+test('titles: a surname alone in the teacher\'s own titles never reaches the AI (search, pickers, edits, builds, history); the teacher sees them as written and they are still found and changed', async () => {
+  const x = H.world();
+  const gq = S.createSchoolAccount({ id: x.admin.id }, x.s.id, { rosterName: 'Gina Quillon', grade: '3' }).user;
+  S.addToClass({ id: x.admin.id }, x.A.id, gq.id, 'student');
+  const page = { type: 'class', classId: x.A.id };
+  GSETS.save(tm().id, x.teacher.id, [TM_SET], null, 'time-master', { title: 'Quillon TM set 2' });
+  GSETS.save(tm().id, x.teacher.id, [{ ...TM_SET, s: 5 }], null, 'time-master', { title: 'Warm up' });
+  const plan = L.createLesson(x.teacher, x.s.id, { title: 'Quillon fractions day', grade: '3' });
+  const planId = (plan.lesson || plan).id;
+  const own = games.createGame(x.teacher.id, { title: 'Quillon maze' });
+  games.addVersion(own.id, '<!doctype html><title>x</title><p>hi</p>', { createdBy: x.teacher.id, safetyStatus: 'pass' });
+  const all = [];
+  const run = async (script, words, pg = page) => { const c = H.standIn(script); await H.say(x, words, pg); all.push(...c); return c; };
+  // search: findLesson with the words the AI has
+  let c = await run((p, i) => (i === 0 ? H.toolUse('findLesson', { name: '[student 1] TM set 2' }) : 'Found it.'), 'Find Quillon TM set 2');
+  let r = H.resultOf(c);
+  assert.ok(r.yourActivities.some(a => a.title === '[student] TM set 2'), JSON.stringify(r));
+  c = await run((p, i) => (i === 0 ? H.toolUse('findLesson', { name: '[student] fractions day' }) : 'Found it.'), 'Find the fractions day plan');
+  assert.ok(H.resultOf(c).lessonPlans.some(l => l.title === '[student] fractions day'), 'found by its filtered title');
+  // picker: the card shows the title as written; the AI's result is filtered
+  c = await run((p, i) => (i === 0 ? H.toolUse('assign', { kind: 'game', id: 'time-master' }) : 'Which one?'), 'Assign a Time Master set');
+  let card = (await H.lastBot(x)).note.ask;
+  assert.ok(card.options.some(o => o.label === 'Quillon TM set 2'));
+  // assign by the filtered title: the Assign card shows it as written
+  c = await run((p, i) => (i === 0 ? H.toolUse('assign', { kind: 'game', id: 'time-master', set: '[student 1] TM set 2' }) : 'Tap Assign.'), 'Assign Quillon TM set 2');
+  assert.equal(H.resultOf(c).title, '[student] TM set 2');
+  assert.equal((await H.lastBot(x)).note.assign.title, 'Quillon TM set 2');
+  // edits: found by the filtered title, the card as written, Do it changes it
+  const e1 = await H.ask(x, 'editLessonPlan', { lesson: '[student] fractions day', grade: '5' }, page, 'Make the Quillon fractions day plan grade 5');
+  all.push(...e1.calls);
+  assert.ok(!e1.r.error, JSON.stringify(e1.r));
+  assert.match(JSON.stringify(e1.card), /Quillon fractions day/, 'the card: the title as written');
+  await H.doIt(x, e1.bot);
+  assert.equal(L.getLesson(planId).grade, '5');
+  const e2 = await H.ask(x, 'editActivity', { activity: '[student 1] TM set 2', problems: 12 }, page, 'Give Quillon TM set 2 twelve problems');
+  all.push(...e2.calls);
+  assert.ok(!e2.r.error, JSON.stringify(e2.r));
+  // builds: the teacher's own game found by its filtered title; the card shows it as written
+  c = await run((p, i) => (i === 0 ? H.toolUse('changeGame', { game: '[student] maze' }) : 'Check the card.'), 'Make the Quillon maze red', { type: 'teach' });
+  const b = (await H.lastBot(x)).note.build;
+  assert.ok(b && b.title === 'Quillon maze', JSON.stringify((await H.lastBot(x)).note));
+  // history: one more turn carries every earlier one
+  c = await run(() => 'Sure.', 'Thanks');
+  assert.ok(c[0].messages.length > 6, 'the history went with it');
+  const sent = H.sentToAi(all);
+  assert.doesNotMatch(sent, /Quillon/, 'never to the AI, in any turn or tool result');
+  // the teacher sees their words and titles as written
+  assert.match(JSON.stringify((await H.chatOf(x)).turns), /Quillon TM set 2/);
+});
+
+// ---------------------------------------------------------------- follow-up 2: lesson plans ask first
+test('makeLesson: a Make it card, no lesson plan before the tap; Not now saves nothing; Make it saves it with Undo', async () => {
+  const x = H.world();
+  const page = { type: 'class', classId: x.A.id };
+  const plans = () => q.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", x.teacher.id).n;
+  const before = plans();
+  let calls = H.standIn((p, i) => (i === 0 ? H.toolUse('makeLesson', { topic: 'telling time', grade: '1' }) : 'Tap Make it to save it.'));
+  await H.say(x, 'Make a lesson plan on telling time', page);
+  const r = H.resultOf(calls);
+  assert.equal(r.made, false); assert.equal(r.waitingForTeacher, true, JSON.stringify(r));
+  let bot = await H.lastBot(x);
+  assert.equal(bot.note.makeAsk.kind, 'lesson');
+  assert.equal(bot.note.made, undefined); assert.equal(bot.change, undefined);
+  assert.ok(bot.note.steps.some(s => s.k === 'lessonReady'));
+  assert.equal(plans(), before, 'no plan row before the tap');
+  // Not now
+  assert.equal((await H.act(x, bot.id, 'makeNo')).status, 200);
+  assert.equal(plans(), before);
+  assert.equal((await H.lastBot(x)).note.makeAsk.state, 'declined');
+  // Make it: saved, read back, Undo takes it away again
+  calls = H.standIn((p, i) => (i === 0 ? H.toolUse('makeLesson', { topic: 'telling time', grade: '1' }) : 'Tap Make it.'));
+  await H.say(x, 'Make a lesson plan on telling time again', page);
+  bot = await H.lastBot(x);
+  assert.equal((await H.act(x, bot.id, 'makeDo')).status, 200);
+  const done = await H.lastBot(x);
+  assert.equal(done.note.made.kind, 'lesson');
+  assert.equal(plans(), before + 1);
+  assert.ok(done.change && done.change.canUndo, JSON.stringify(done.change));
+  assert.equal((await H.act(x, bot.id, 'makeDo')).status, 404, 'once');
+  await H.undo(x, done.id);
+  assert.equal(plans(), before, 'Undo takes it off again');
+  // a plan the teacher changed since is kept by Undo
+  calls = H.standIn((p, i) => (i === 0 ? H.toolUse('makeLesson', { topic: 'telling time', grade: '1' }) : 'Tap Make it.'));
+  await H.say(x, 'Make one more lesson plan on telling time', page);
+  await H.act(x, (await H.lastBot(x)).id, 'makeDo');
+  const d2 = await H.lastBot(x);
+  L.updateLesson ? L.updateLesson(x.teacher, d2.note.made.id, { title: 'My own title' }) : q.run('UPDATE lessons SET title=? WHERE id=?', 'My own title', d2.note.made.id);
+  const u = await H.undo(x, d2.id);
+  assert.equal(u.kept, 1, 'changed since: kept');
+  assert.ok(L.getLesson(d2.note.made.id));
 });

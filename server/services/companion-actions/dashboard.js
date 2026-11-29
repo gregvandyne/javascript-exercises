@@ -10,7 +10,7 @@ import * as D from '../dash.js';
 import * as games from '../games.js';
 import { isOfficial } from '../classlive-access.js';
 import { gameHidden } from '../game-focus.js';
-import { no, clean, fold, whichClass, className, studentName, P, CLASS_REF } from './shared.js';
+import { no, clean, fold, whichClass, className, studentName, P, CLASS_REF, sameTitle, titleHas } from './shared.js';
 
 const dashLink = (classId, t) => ({ href: `/class/${encodeURIComponent(classId)}/dashboard`, label: t('js.companion.cls.openDash') });
 /** The class, on a dashboard this teacher runs. -> { c } | { ask } | { error } */
@@ -85,8 +85,8 @@ function linkFor(c, ctx, words) {
   const list = xs => xs.slice(0, 12).map(l => `"${clean(ctx, l.title, 60)}"`).join(', ');
   const w = String(words || '').trim();
   if (!w) return no(`Say which link. The class has: ${list(all)}.`);
-  let hit = all.filter(l => fold(l.title) === fold(w));
-  if (!hit.length) hit = all.filter(l => fold(l.title).includes(fold(w)));
+  let hit = all.filter(l => sameTitle(ctx, l.title, w));
+  if (!hit.length) hit = all.filter(l => titleHas(ctx, l.title, w));
   if (hit.length === 1) return { l: hit[0] };
   return no(hit.length ? `More than one link fits: ${list(hit)}. Ask the teacher which one.` : `No link of the class has that name. The class has: ${list(all)}.`);
 }
@@ -242,7 +242,7 @@ export default [
       const list = xs => xs.slice(0, 12).map(x => `"${clean(ctx, x.title, 60)}"`).join(', ');
       const words = String(p.title || '').trim();
       let hit = all;
-      if (words) { hit = all.filter(x => fold(x.title) === fold(words)); if (!hit.length) hit = all.filter(x => fold(x.title).includes(fold(words))); }
+      if (words) { hit = all.filter(x => sameTitle(ctx, x.title, words)); if (!hit.length) hit = all.filter(x => titleHas(ctx, x.title, words)); }
       if (hit.length !== 1) return no(!hit.length ? `Nothing on the screens has that name. On now: ${list(all)}.` : `${words ? 'More than one fits' : 'Several things are on'}: ${list(hit)}. Ask the teacher which one.`);
       return { data: { classId: w.c.id, pushId: hit[0].id, title: hit[0].title }, ai: `Take "${clean(ctx, hit[0].title, 60)}" off the screens of ${clean(ctx, w.c.name)}.` };
     },

@@ -4730,7 +4730,8 @@
         "askBack": "Preguntó qué necesitas",
         "action": "Lo dejé listo para que lo revises",
         "actionNo": "No se pudo hacer",
-        "boardReady": "Preparé un tablero para que lo revises"
+        "boardReady": "Preparé un tablero para que lo revises",
+        "lessonReady": "Preparé un plan de clase para que lo revises"
       },
       "stepsSum": "{n, plural, one {# paso} other {# pasos}} · {s} s",
       "prog": {
@@ -5398,7 +5399,9 @@
         "do": "Crear",
         "notNow": "Ahora no",
         "made": "Creado",
-        "declined": "No creado"
+        "declined": "No creado",
+        "askLesson": "¿Crear el plan de clase «{title}»?",
+        "subLesson": "{n, plural, one {# parte} other {# partes}}. Se guarda en tus lecciones cuando tocas Crear."
       }
     },
     "companion-greet": {

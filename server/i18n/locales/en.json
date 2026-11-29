@@ -5139,7 +5139,8 @@
         "askBack": "Asked what you need",
         "action": "Got it ready for you to check",
         "actionNo": "Couldn't do that",
-        "boardReady": "Got a board ready for you to check"
+        "boardReady": "Got a board ready for you to check",
+        "lessonReady": "Got a lesson plan ready for you to check"
       },
       "stepsSum": "{n, plural, one {# step} other {# steps}} · {s} s",
       "prog": {
@@ -5857,7 +5858,9 @@
         "do": "Make it",
         "notNow": "Not now",
         "made": "Made",
-        "declined": "Not made"
+        "declined": "Not made",
+        "askLesson": "Make the lesson plan “{title}”?",
+        "subLesson": "{n, plural, one {# step} other {# steps}}. It goes in your lessons when you tap Make it."
       }
     },
     "companion-greet": {

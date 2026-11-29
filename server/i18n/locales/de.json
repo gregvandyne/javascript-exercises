@@ -4731,7 +4731,8 @@
         "askBack": "Gefragt, was du brauchst",
         "action": "Zum Prüfen vorbereitet",
         "actionNo": "Das ging nicht",
-        "boardReady": "Ein Brett zum Prüfen vorbereitet"
+        "boardReady": "Ein Brett zum Prüfen vorbereitet",
+        "lessonReady": "Einen Unterrichtsplan zum Prüfen vorbereitet"
       },
       "stepsSum": "{n, plural, one {# Schritt} other {# Schritte}} · {s} s",
       "prog": {
@@ -5399,7 +5400,9 @@
         "do": "Erstellen",
         "notNow": "Jetzt nicht",
         "made": "Erstellt",
-        "declined": "Nicht erstellt"
+        "declined": "Nicht erstellt",
+        "askLesson": "Den Unterrichtsplan „{title}“ erstellen?",
+        "subLesson": "{n, plural, one {# Schritt} other {# Schritte}}. Er kommt zu deinen Lektionen, wenn du auf Erstellen tippst."
       }
     },
     "companion-greet": {

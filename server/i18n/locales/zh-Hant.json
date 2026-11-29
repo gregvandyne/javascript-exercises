@@ -4730,7 +4730,8 @@
         "askBack": "詢問了你需要什麼",
         "action": "已準備好讓你確認",
         "actionNo": "無法完成",
-        "boardReady": "已準備好一塊板讓你檢查"
+        "boardReady": "已準備好一塊板讓你檢查",
+        "lessonReady": "已準備好一份教案讓你檢查"
       },
       "stepsSum": "{n} 個步驟 · {s} 秒",
       "prog": {
@@ -5398,7 +5399,9 @@
         "do": "建立",
         "notNow": "先不要",
         "made": "已建立",
-        "declined": "未建立"
+        "declined": "未建立",
+        "askLesson": "要建立教案「{title}」嗎？",
+        "subLesson": "{n, plural, other {# 個步驟}}。點「建立」後會存到你的課程。"
       }
     },
     "companion-greet": {

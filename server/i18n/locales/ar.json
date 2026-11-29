@@ -4731,7 +4731,8 @@
         "askBack": "سأل عمّا تحتاجه",
         "action": "جهّزته لتراجعه",
         "actionNo": "تعذّر ذلك",
-        "boardReady": "جهّزت لوحًا لتراجعه"
+        "boardReady": "جهّزت لوحًا لتراجعه",
+        "lessonReady": "جهّزت خطة درس لتراجعها"
       },
       "stepsSum": "{n, plural, one {خطوة واحدة} other {# خطوات}} · {s} ث",
       "prog": {
@@ -5399,7 +5400,9 @@
         "do": "إنشاء",
         "notNow": "ليس الآن",
         "made": "تم الإنشاء",
-        "declined": "لم يُنشأ"
+        "declined": "لم يُنشأ",
+        "askLesson": "إنشاء خطة الدرس «{title}»؟",
+        "subLesson": "{n, plural, zero {لا خطوات} one {خطوة واحدة} two {خطوتان} few {# خطوات} many {# خطوة} other {# خطوة}}. تُحفظ في دروسك عند النقر على إنشاء."
       }
     },
     "companion-greet": {

@@ -74,6 +74,8 @@ test('1. makeLesson from the chat: the plan it saves has no hidden game, even fo
     const sum = games.getGameBySlug('sum-racer');
     H.standIn((p, i) => (i === 0 ? H.toolUse('makeLesson', { topic: 'Sum Racer addition', grade: '1' }) : 'Here is your lesson plan.'));
     await H.say(x, 'Build a lesson plan on Sum Racer addition for grade 1', { type: 'teach' });
+    // (made on the teacher's Make it: audit 7b follow-up)
+    assert.equal((await H.act(x, (await H.lastBot(x)).id, 'makeDo')).status, 200);
     const bot = await H.lastBot(x);
     const made = bot.note && bot.note.made;
     assert.ok(made && made.kind === 'lesson', JSON.stringify(bot.note));

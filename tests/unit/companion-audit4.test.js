@@ -45,7 +45,9 @@ test('1a/4. "make a lesson plan on regrouping" on a grade 4 class page takes gra
   let calls = H.standIn((p, i) => (i === 0 ? H.toolUse('makeLesson', { topic: 'regrouping' }) : 'Here is your lesson plan.'));
   await H.say(x, 'Make a lesson plan on regrouping', page);
   const r0 = H.resultOf(calls);
-  assert.equal(r0.made, true, JSON.stringify(r0));
+  assert.equal(r0.waitingForTeacher, true, JSON.stringify(r0));
+  // (made on the teacher's Make it: audit 7b follow-up)
+  assert.equal((await H.act(x, (await H.lastBot(x)).id, 'makeDo')).status, 200);
   assert.equal(r0.grade, '4', 'the page class\'s grade');
   const made = (await H.lastBot(x)).note.made;
   assert.equal(made.kind, 'lesson');
@@ -69,6 +71,7 @@ test('1a. "the lesson plan you just made": with words that fit none, the one mad
   const page = { type: 'class', classId: E.id };
   H.standIn((p, i) => (i === 0 ? H.toolUse('makeLesson', { topic: 'regrouping', grade: '4' }) : 'Here it is.'));
   await H.say(x, 'Make a lesson plan on regrouping', page);
+  await H.act(x, (await H.lastBot(x)).id, 'makeDo');
   const made = (await H.lastBot(x)).note.made;
   L.createLesson(x.teacher, x.s.id, { title: 'Fractions day' });
   const c = await H.ask(x, 'assignLesson', { lesson: 'the lesson plan you just made' }, page, 'Assign the lesson plan you just made');

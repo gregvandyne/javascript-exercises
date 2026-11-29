@@ -17978,8 +17978,7 @@ teacher's own words too (cleaned again when it is sent on the next page).
      board with the answer. Now it checks the board (a dry run, read back) and shows "Make the board ...?" with Make it
      and Not now (`note.makeAsk`); Make it saves it, reads it back and gives Undo as before (`makeAct`); a board is never
      a background job. The prompt says to make a board only when the teacher asked for one. Worksheets get their own
-     plan card from claude/tools-chat; lesson plans (`makeLesson`) still make with the answer and are the next to move
-     behind a card.
+     plan card from claude/tools-chat; lesson plans got the same card in the follow-up below.
    - "Assign the first one you suggested": an answer's cards were not in the history the AI got (only its words), so it
      could not tell which game it had suggested. Each earlier answer now carries "[Shown with this answer, in order: 1.
      game "Time Master" (id time-master, assign with assign kind game) ...]" (`shownNote`), with how each can be assigned,
@@ -18012,8 +18011,32 @@ teacher's own words too (cleaned again when it is sent on the next page).
    most), and the whole of it is the line's title and label.
 
 Found and left alone: the Oomba shelf view of the class Lessons tab (`?tab=lessons&view=oomba`) scrolls sideways at 390
-on main (its chip row); titles of the teacher's own things still reach the AI through `titleText` (whole names out, a
-lone surname kept), as audit 4 decided.
+on main (its chip row).
+
+**Follow-up: the owner's two decisions (29 Nov).** #748 also carries #746 (claude/chat-edit-anywhere, merged in).
+- **Filter titles fully.** A title of the teacher's own thing (a saved set or activity, a game they built, a lesson plan,
+  a board, a worksheet, an assignment, a Hub lesson or handout, a dashboard link) goes to the AI filtered exactly like a
+  message: every student's name and each part of one out, a surname on its own included. This replaces audit 4's
+  `titleText` / `wholeNames` rule (a lone surname kept) and #746's `titleOf` in companion-actions/shared.js and
+  companion-build.js: all three now go through one helper, `aiTitle(names, s)` in companion-actions/shared.js. #739's rule
+  stays: the teacher's own class and school names stay whole (`names.keep`). The teacher sees every title as written:
+  pickers (saved sets, classes, books, pages, several things fitting an edit, several games), the Assign card, the
+  build's confirm and pick cards, the navigation card, action cards and their done cards. Finding a thing by the words
+  the AI sends matches the title as written or as the AI saw it, any placeholder ("[student]", "[student 1]") read as the
+  word "student" (`sameTitle`, `titleHas`, `titleFits`, `wordsHave` in shared.js), and a pick on a card carries the
+  thing's id, never text sent back. The edits' change lines to the AI (a title, a step title, a subject) and the app's
+  notes in the history (a build's game, what an answer showed) are filtered too. Not changed here: figures-chat.js and
+  manip-chat.js (claude/tools-chat's), whose worksheet and board pages give their own titles to the AI.
+- **Lesson plans ask first.** `makeLesson` drafts and checks the plan, then shows "Make the lesson plan ...?" with Make
+  it and Not now (`note.makeAsk`, kind `lesson`); nothing is saved before the tap; Make it saves it (lesson-draft.js
+  save), reads it back and gives Undo, which deletes it while it is unchanged and assigned to no class (the teacher's
+  own change keeps it). A lesson plan is never a background job any more (a job would save it without a tap); one board
+  or lesson plan card per answer. Worksheets in an answer with several makes are still jobs.
+
+Tests: tests/unit/companion-audit7b.test.js (a surname alone in titles never reaches the AI stand-in across search,
+pickers, edits, a build and the history, while the teacher sees the titles and finds and edits the things; a lesson
+plan's card, Not now, Make it, Undo), tests/unit/companion-audit7b-browser.test.js (the lesson plan's card at 1280 and
+390, light and dark), and the updated oomba-jobs, companion-make, companion-audit3 and companion-audit4 tests.
 
 ## Chat edits from anywhere (29 Nov)
 

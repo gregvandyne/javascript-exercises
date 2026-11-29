@@ -21,7 +21,7 @@ import * as PV from '../homeroom-parents.js';
 import { gameHidden } from '../game-focus.js';
 import { GROUPS_MAX, GROUP_COLORS } from '../../../public/js/homeroom-seats.js';
 import { tFor } from '../../i18n/index.js';
-import { no, clean, fold, whichClass, idsOfToken, studentIn, studentName, className, dayParam, fmtDay, CLASS_REF, STUDENT, P } from './shared.js';
+import { no, clean, fold, whichClass, idsOfToken, studentIn, studentName, className, dayParam, fmtDay, CLASS_REF, STUDENT, P, sameTitle, titleHas } from './shared.js';
 
 const AREA = 'homeroom';
 const ARR = (description, items = { type: 'string' }) => ({ type: 'array', items, description });
@@ -85,8 +85,8 @@ function ownLesson(u, ctx, ref) {
   if (!mine.length) return no('The teacher has no lesson plans of their own in the Hub yet.');
   const names = xs => xs.slice(0, 10).map(x => `"${clean(ctx, x.title, 60)}"`).join(', ');
   let hit = mine.filter(x => x.id === r);
-  if (!hit.length) hit = mine.filter(x => fold(x.title) === fold(r));
-  if (!hit.length) hit = mine.filter(x => fold(x.title).includes(fold(r)));
+  if (!hit.length) hit = mine.filter(x => sameTitle(ctx, x.title, r));
+  if (!hit.length) hit = mine.filter(x => titleHas(ctx, x.title, r));
   if (hit.length === 1) return { l: hit[0] };
   if (!hit.length) return no(`None of the teacher's lesson plans has that name. They have: ${names(mine)}.`);
   return no(`More than one lesson plan fits: ${names(hit)}. Ask the teacher which one.`);
@@ -123,8 +123,8 @@ function handoutIn(ctx, c, ref) {
   const r = String(ref || '').trim();
   if (!r) return no(`Say which handout. On desks now: ${xs(all)}.`);
   let hit = all.filter(x => x.id === r);
-  if (!hit.length) hit = all.filter(x => fold(x.title) === fold(r));
-  if (!hit.length) hit = all.filter(x => fold(x.title).includes(fold(r)));
+  if (!hit.length) hit = all.filter(x => sameTitle(ctx, x.title, r));
+  if (!hit.length) hit = all.filter(x => titleHas(ctx, x.title, r));
   if (hit.length === 1) return { h: hit[0] };
   if (!hit.length) return no(`Nothing handed out has that name. On desks now: ${xs(all)}.`);
   return no(`More than one handout fits: ${xs(hit)}. Ask the teacher which one.`);
