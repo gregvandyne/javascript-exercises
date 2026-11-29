@@ -7439,7 +7439,10 @@
       "best": "Miglior risultato: {score}",
       "noScore": "Giocato, senza punteggio",
       "none": "Ancora niente",
-      "noneStudent": "Nessun gioco di Impara giocato da solo in questa classe, per ora."
+      "noneStudent": "Nessun gioco di Impara giocato da solo in questa classe, per ora.",
+      "levels": "Livelli raggiunti",
+      "stars": "{n} stelle su 3",
+      "starsOf": "{got} stelle su {max}"
     }
   },
   "google": {

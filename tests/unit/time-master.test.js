@@ -46,6 +46,8 @@ test('generators: the skill check flags a problem that does not need the skill',
   assert.equal(C.skillOk('gr', { type: 'el', a: at(9, 0), b: at(9, 40), ask: 'd' }), false, 'Real Life tells a story');
   assert.equal(C.skillOk('k3', { type: 'part', act: 'bed', ans: 'morning' }), false, 'bed is at night');
   assert.equal(C.skillOk('k4', { type: 'order', by: 'routine', acts: ['bed', 'wake', 'brush'], ans: ['bed', 'wake', 'brush'] }), false);
+  assert.equal(C.skillOk('k4', { type: 'order', by: 'routine', acts: ['breakfast', 'wake', 'brush'], ans: ['wake', 'brush', 'breakfast'] }), false, 'brushing teeth has no one place in every family\'s day');
+  assert.equal(C.skillOk('k4', { type: 'next', ask: 'after', act: 'breakfast', ans: 'school', choices: ['school', 'dinner', 'wake'] }), false, 'dinner is also after breakfast');
   assert.equal(C.skillOk('l5', { type: 'bud', free: 45, items: [['homework', 30], ['reading', 25]], ans: 'yes' }), false, '55 minutes do not fit in 45');
   assert.equal(C.skillOk('l5', { type: 'est', thing: 'teeth', ans: 2, choices: [2, 20, 120] }), false, 'no guessing how long something takes');
   assert.equal(C.skillOk('l5', { type: 'prio', choices: ['homework', 'tv'], ans: 'homework' }), false, 'no judgment calls');
@@ -75,9 +77,9 @@ test('generators: seed 0 is the build prompt\'s own lists', () => {
   assert.equal(d(fix[1].t), '7:45'); assert.ok(fix[1].off < 0); assert.equal(C.fixWhat(fix[1].show, fix[1].t, fix[1].off), 'hour', 'the hour hand still on the 7');
   assert.deepEqual(plain(C.gen('35', 'l5', { seed: 0 }).problems.map(p => p.type)), ['sched', 'spare', 'bud', 'when', 'leave', 'bud', 'sched', 'spare', 'when', 'leave'], 'Plan Your Day: below');
   const k4 = C.gen('k2', 'k4', { seed: 0 }).problems;
-  assert.deepEqual(plain(k4[0].ans), ['wake', 'brush', 'breakfast', 'school', 'play', 'dinner', 'bath', 'bed']);
-  assert.deepEqual([k4[1].ask, k4[1].act, k4[1].ans], ['after', 'breakfast', 'school']);
-  assert.deepEqual([k4[4].ask, k4[4].act, k4[4].ans], ['before', 'bed', 'bath']);
+  assert.deepEqual(plain(k4[0].ans), ['wake', 'breakfast', 'school', 'dinner', 'bed'], 'the day\'s one order: nothing families do at different times');
+  assert.deepEqual([k4[1].ask, k4[1].act, k4[1].ans], ['after', 'school', 'home']);
+  assert.deepEqual([k4[4].ask, k4[4].act, k4[4].ans], ['before', 'breakfast', 'wake']);
   assert.deepEqual([k4[2].thing, k4[2].ans, k4[5].thing, k4[5].ans], ['song', 'short', 'schoolday', 'long']);
 });
 
@@ -188,7 +190,41 @@ test('hints: the problem\'s numbers, and the first one follows the last mistake'
   assert.equal(C.hints(e, 'ap')[0].k, 'h.ap', 'an AM/PM slip gets the AM/PM hint first');
   const k = { type: 'read', t: at(6, 30) };
   assert.equal(txt(C.hints(k, 'hour', 'k2')[0]), 'The short hand is halfway between the 6 and the next number.');
-  assert.equal(txt(C.hints(k, 'minute', 'k2')[0]), 'The long hand points down to the 6 for half past.');
+  assert.equal(txt(C.hints(k, 'minute', 'k2')[0]), "The long hand shows the minutes. On the 12 it is o'clock. On the 6 it is half past.", 'after a long hand slip: what the long hand tells');
+  assert.equal(txt(C.hints(k, null, 'k2')[0]), 'The long hand points down to the 6 for half past.', 'before any answer: the level\'s first step');
+});
+test('Hint after a mistake: the next step of that mistake\'s ladder, beside its feedback, never the level\'s first hint again', () => {
+  const txt = ls => ls.map(h => C.fill(EN, h.k, h.v)).join(' ');
+  // K-2 O'clock: 3:00 read as 3:30 (the long hand). The feedback says the long hand is on the 12 for o'clock.
+  const p = { type: 'read', t: at(3, 0) }, pick = at(3, 30), why = C.check(p, pick, 'k2');
+  assert.equal(why.ok, false); assert.equal(why.why.k, 'fb.k.long12');
+  const ladder = [0, 1, 2, 3].map(i => C.hintLines(p, why.last, 'k2', pick, i, why.why));
+  assert.equal(txt(ladder[0]), "You picked 3:30. The long hand shows the minutes. On the 12 it is o'clock. On the 6 it is half past.");
+  assert.equal(txt(ladder[1]), 'You picked 3:30. The short hand points right at the 3.');
+  assert.equal(txt(ladder[2]), 'You picked 3:30. Look at the long hand first, then the short hand.');
+  assert.deepEqual(ladder[3], ladder[2], 'the last step stays');
+  for (const l of ladder) assert.ok(!l.some(h => h.k === 'h.k.long12'), 'never "The long hand points to the 12 for o\'clock." after that very mistake');
+  // the short hand: 3:00 read as 4:00
+  const why2 = C.check(p, at(4, 0), 'k2');
+  assert.equal(why2.why.k, 'fb.k.short');
+  assert.equal(txt(C.hintLines(p, why2.last, 'k2', at(4, 0), 0, why2.why)), 'You picked 4:00. The short hand shows the hour. The hour is 3.');
+  // before any answer: the general ladder, the level's hint first
+  assert.equal(txt(C.hintLines(p, null, 'k2', undefined, 0)), "The long hand points to the 12 for o'clock.");
+  assert.equal(txt(C.hintLines(p, null, 'k2', undefined, 1)), 'The short hand points right at the 3.');
+  // 3-5: a step the feedback already says is left out ("the short hand is just past the 3, so the hour is 3")
+  const r = { type: 'read', t: at(3, 20) }, w3 = C.check(r, at(4, 20), '35');
+  assert.equal(w3.why.k, 'fb.hourIs');
+  const after = [0, 1, 2].map(i => C.hintLines(r, w3.last, '35', at(4, 20), i, w3.why).map(h => h.k));
+  assert.ok(after.every(ks => !ks.includes('h.hourAfter')), 'not said twice');
+  assert.deepEqual(after.map(ks => ks[1]), ['h.count5', 'h.say', 'h.say']);
+  // Order your day: the feedback already names the picture, so it is not said back again; the next step is the day
+  const o = { type: 'order', by: 'routine', acts: ['dinner', 'school', 'breakfast'], ans: ['breakfast', 'school', 'dinner'] }, wo = C.check(o, ['breakfast', 'dinner', 'school'], 'k2');
+  assert.equal(wo.why.k, 'fb.k.orderNext');
+  assert.equal(txt(C.hintLines(o, wo.last, 'k2', ['breakfast', 'dinner', 'school'], 0, wo.why)), 'Think of a day: wake up, eat breakfast, go to school, come home, eat dinner, go to bed.');
+  // what comes after: "Which picture comes next" is the feedback, so the hint is the day itself
+  const n = { type: 'next', ask: 'after', act: 'school', ans: 'home', choices: ['home', 'wake', 'breakfast'] }, wn = C.check(n, 'wake', 'k2');
+  assert.equal(txt(C.hintLines(n, wn.last, 'k2', 'wake', 0, wn.why)), 'Think of a day: wake up, eat breakfast, go to school, come home, eat dinner, go to bed.');
+  assert.equal(txt(C.hintLines(n, null, 'k2', undefined, 0)), 'Think about your day. What happens next?');
 });
 test('words: times said in English, and every five-minute time is a fixed line', () => {
   const T = EN;
@@ -408,13 +444,13 @@ test('praise by task: reading, setting, ordering, budgeting, schedule, estimate,
     seen.set(C.taskOf(p), k);
     if (p.type !== 'read' && p.type !== 'pair' && p.type !== 'dread') assert.notEqual(EN[k], 'Great clock reading!', `${p.type} is not praised for reading`);
   }
-  assert.deepEqual([...seen.keys()].sort(), ['bud', 'el', 'est', 'fix', 'order', 'plan', 'read', 'sched', 'set']);
+  assert.deepEqual([...seen.keys()].sort(), ['bud', 'el', 'est', 'fix', 'next', 'order', 'part', 'plan', 'read', 'sched', 'set']);
   const texts = new Set();
   for (const k of C.PRAISE) for (let i = 1; i <= 3; i++) {
     for (const l of LANGS) assert.ok(I18N[l][`tb.pr.${k}${i}`] || I18N.en[`tb.pr.${k}${i}`], `${l} tb.pr.${k}${i}`);
     texts.add(EN[`tb.pr.${k}${i}`]);
   }
-  assert.equal(texts.size, 27, 'every line its own');
+  assert.equal(texts.size, 33, 'every line its own');
   assert.equal(EN[C.praiseOf({ type: 'bud' }, 0).k], 'Good budgeting!');
   assert.equal(EN[C.praiseOf({ type: 'set' }, 0).k], 'You set the clock just right!');
 });
@@ -494,6 +530,61 @@ test('Match the Time: every card in one grid (a round of 4) is the same kind; K-
   assert.ok(C.gen('35', 'gm', { seed: 3, n: 8 }).problems.some(p => p.with === 'words'), '3-5 still has a words grid');
 });
 
+test('praise fits the task: every problem type in both bands draws from its own pool, and ordering praise is for putting pictures in order only', () => {
+  // the pool each type must use, and what the English lines of a pool may not talk about
+  const POOL = { read: 'read', pair: 'read', dread: 'read', set: 'set', fix: 'fix', order: 'order', next: 'next', part: 'part', bud: 'bud',
+    sched: 'sched', when: 'sched', spare: 'sched', leave: 'sched', len: 'est', el: 'el', plan: 'plan' };
+  const NOT = { part: /order|place|clock|hand/i, next: /\border\b|place|clock|hand/i, est: /order|clock/i, read: /order/i, set: /order/i };
+  const types = new Set();
+  for (const b of C.BANDS) for (const part of C.PARTS[b]) for (let seed = 0; seed < 6; seed++) for (const p of C.gen(b, part.id, { seed }).problems) {
+    types.add(p.type);
+    assert.ok(POOL[p.type], `${p.type}: a pool is set for it in this test`);
+    for (let i = 0; i < 3; i++) assert.equal(C.praiseOf(p, i).k, `tb.pr.${POOL[p.type]}${i + 1}`, `${b} ${part.id} ${p.type}`);
+  }
+  assert.deepEqual([...types].sort(), Object.keys(POOL).sort(), 'every type the generators make is covered');
+  for (const [pool, re] of Object.entries(NOT)) for (let i = 1; i <= 3; i++) assert.doesNotMatch(EN[`tb.pr.${pool}${i}`], re, `tb.pr.${pool}${i}`);
+  // "That's the right order!" is said for Order your day and Day Parts' order problems, never for "When do you eat breakfast?"
+  const k3 = C.gen('k2', 'k3', { seed: 0 }).problems;
+  const one = k3.find(p => p.type === 'part'), ord = k3.find(p => p.type === 'order');
+  for (let i = 0; i < 3; i++) { assert.doesNotMatch(EN[C.praiseOf(one, i).k], /order/i); assert.match(C.praiseOf(ord, i).k, /^tb\.pr\.order/); }
+  assert.deepEqual([1, 2, 3].map(i => EN[`tb.pr.part${i}`]), ["Yes! That's the right part of the day!", 'You know when we do that!', 'Right! That fits that time of day.']);
+  for (const l of LANGS) for (const k of ['part', 'next']) for (let i = 1; i <= 3; i++) assert.ok(I18N[l][`tb.pr.${k}${i}`], `${l}: tb.pr.${k}${i} translated`);
+});
+test('Order your day and Day Parts\' order problems: one undeniable order, never a pair whose order differs between families (300 seeds)', () => {
+  // pairs whose order is a family's choice or the season's: brushing teeth, a bath and play happen at different times in
+  // different homes; the sun goes down before or after dinner and bedtime depending on the time of year
+  const FAMILY = ['brush', 'bath', 'play', 'park', 'sunset', 'stars'];
+  const AMBIGUOUS = [
+    ['brush', 'breakfast'], ['brush', 'wake'], ['brush', 'school'], ['brush', 'dinner'], ['brush', 'bed'], ['brush', 'bath'],
+    ['bath', 'dinner'], ['bath', 'bed'], ['bath', 'play'], ['bath', 'home'],
+    ['play', 'school'], ['play', 'home'], ['play', 'dinner'], ['play', 'breakfast'], ['park', 'home'], ['park', 'dinner'], ['park', 'school'],
+    ['sunset', 'dinner'], ['sunset', 'bed'], ['sunset', 'home'], ['sunset', 'school'], ['stars', 'bed'], ['stars', 'dinner'],
+  ];
+  const DAY = ['wake', 'breakfast', 'school', 'home', 'dinner', 'bed'];
+  assert.deepEqual(plain(C.ROUTINE), DAY, 'the day: wake up, breakfast, school, home, dinner, bed');
+  for (const a of FAMILY) assert.equal(C.ROUTINE.includes(a), false, a);
+  let orders = 0, nexts = 0;
+  for (let seed = 0; seed < 300; seed++) for (const part of ['k3', 'k4']) for (const p of C.gen('k2', part, { seed }).problems) {
+    if (p.type === 'order') {
+      orders++;
+      for (const [x, y] of AMBIGUOUS) assert.ok(!(p.ans.includes(x) && p.ans.includes(y)), `seed ${seed} ${part}: ${x} and ${y} together in ${p.ans}`);
+      for (const a of p.ans) assert.ok(DAY.includes(a), `seed ${seed} ${part}: ${a} is in the day's one order`);
+      assert.deepEqual(plain(p.ans), DAY.filter(a => p.ans.includes(a)), `seed ${seed} ${part}: in the day's order`);
+      assert.deepEqual(plain([...p.acts].sort()), plain([...p.ans].sort()));
+      assert.notDeepEqual(plain(p.acts), plain(p.ans), 'shown out of order');
+    }
+    if (p.type === 'next') {
+      nexts++;
+      // one right choice: the others are all on the other side of the picture asked about
+      const i = DAY.indexOf(p.act);
+      assert.equal(DAY.indexOf(p.ans), i + (p.ask === 'after' ? 1 : -1), `seed ${seed}`);
+      assert.equal(p.choices.length, 3);
+      for (const c of p.choices) if (c !== p.ans) assert.ok(p.ask === 'after' ? DAY.indexOf(c) < i : DAY.indexOf(c) > i, `seed ${seed}: ${c} is not also ${p.ask} ${p.act}`);
+      for (const c of p.choices) assert.ok(!FAMILY.includes(c), c);
+    }
+  }
+  assert.ok(orders >= 1200 && nexts >= 500, `${orders} orders, ${nexts} which-comes-next`);
+});
 test('Day Parts: no owl, and every picture asked belongs to one part of a child\'s day, asked plainly', () => {
   assert.equal(C.ACTS.owl, undefined, 'no nocturnal animal'); assert.equal(EN['act.owl'], undefined);
   for (const l of LANGS) for (const k of ['act.owl', 'act.rooster', 'act.sunrise', 'act.lunch', 'act.story', 'q.part']) assert.equal((I18N[l] || {})[k], undefined, `${l}: ${k} is no longer used`);

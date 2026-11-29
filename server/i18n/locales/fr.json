@@ -7438,7 +7438,10 @@
       "best": "Son meilleur score : {score}",
       "noScore": "Joué, sans score",
       "none": "Rien pour l'instant",
-      "noneStudent": "Aucun jeu Apprendre joué de lui-même dans cette classe pour l'instant."
+      "noneStudent": "Aucun jeu Apprendre joué de lui-même dans cette classe pour l'instant.",
+      "levels": "Niveaux atteints",
+      "stars": "{n} étoiles sur 3",
+      "starsOf": "{got} étoiles sur {max}"
     }
   },
   "google": {

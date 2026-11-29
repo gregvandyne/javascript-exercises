@@ -7438,7 +7438,10 @@
       "best": "個人最佳：{score}",
       "noScore": "玩過，沒有分數",
       "none": "還沒有",
-      "noneStudent": "在這個班級還沒有自己玩過學習遊戲。"
+      "noneStudent": "在這個班級還沒有自己玩過學習遊戲。",
+      "levels": "已達到的關卡",
+      "stars": "3 顆星中的 {n} 顆",
+      "starsOf": "{max} 顆星中的 {got} 顆"
     }
   },
   "google": {

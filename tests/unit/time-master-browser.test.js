@@ -91,7 +91,9 @@ test('a teacher\'s set: progress after every problem, done at the last one with 
     assert.equal(s.tries, 1, 'the wrong answer is counted');
     assert.equal(s.feed, 'The long hand is on the 3. That is 15 minutes past, so it is quarter past 2, not quarter to.');
     await g.frame.click('#tm-hint');
-    s = await g.state(); assert.equal(s.feed, 'You picked 2:45. The long hand is on the 3. Count by fives from 12: 15 minutes past, quarter past.', 'the hint says back the mistake');
+    s = await g.state();
+    assert.equal(s.feed, 'The long hand is on the 3. That is 15 minutes past, so it is quarter past 2, not quarter to.', 'the mistake\'s feedback stays');
+    assert.equal(s.hint, 'You picked 2:45. The short hand has just gone past the 2, so the hour is 2.', 'beside it, the next step: what the feedback has not said yet');
     await g.shot('wrong-and-hint-desktop');
     await g.frame.evaluate(() => window.__brbTest.tmRight());
     s = await g.state(); assert.equal(s.res[0].stars, 1, 'one slip and one hint: 1 star');
@@ -839,4 +841,102 @@ test('Plan Your Day: one story of each kind played at 390 px (every duration on 
     }
     assert.equal(n.errors.length, 0, n.errors.join('\n'));
   } finally { await n.ctx.close(); }
+});
+
+test('Hint after a mistake: the feedback stays and the next step shows under it, said the same; before any answer the level\'s hint', { skip, timeout: 120_000 }, async () => {
+  const g = await open({ width: 390, height: 844 });
+  try {
+    // K-2 O'clock, problem 1 (3:00): the hint before any answer is the level's first step
+    await g.frame.evaluate(() => window.__brbTest.tmStart('k2', 'k1', 0));
+    let s = await g.state(); assert.equal(s.problem.type, 'read');
+    const t = s.problem.t, wrong = s.problem.choices.find(x => x % 60 === 30);
+    await g.frame.click('#tm-hint');
+    s = await g.state(); assert.equal(s.hint, "The long hand points to the 12 for o'clock."); assert.equal(s.feed, '');
+    // a long hand slip: its feedback, then Hint gives the next step beside it, not the level's hint again
+    await g.frame.click(`#tm-c${s.problem.choices.indexOf(wrong)}`);
+    s = await g.state();
+    assert.equal(s.feed, "Look at the long hand. It points to the 12, so it is o'clock."); assert.equal(s.hint, '', 'the earlier hint is gone with the new feedback');
+    await g.frame.click('#tm-hint');
+    s = await g.state();
+    const h = Math.floor(t / 60) || 12, picked = `${Math.floor(wrong / 60) || 12}:30`;
+    assert.equal(s.feed, "Look at the long hand. It points to the 12, so it is o'clock.", 'the mistake\'s feedback is still there');
+    assert.equal(s.hint, `You picked ${picked}. The long hand shows the minutes. On the 12 it is o'clock. On the 6 it is half past.`);
+    assert.ok(await g.frame.isVisible('#tm-hintline') && await g.frame.isVisible('.tm-feed.tm-bad'), 'both on the screen');
+    // the voice says the same: the feedback, then the hint
+    assert.deepEqual(s.spoken.slice(-3).map(x => x.k), ['fb.k.long12', 'h.saidPick', 'h.k.longWhich']);
+    await g.frame.click('#tm-hint');
+    s = await g.state(); assert.equal(s.hint, `You picked ${picked}. The short hand points right at the ${h}.`, 'the next press, the next step');
+    await g.frame.evaluate(() => window.__brbTest.tmRight());
+    s = await g.state(); assert.equal(s.hint, '', 'settled: the praise alone');
+    assert.equal(g.errors.length, 0, g.errors.join('\n'));
+  } finally { await g.ctx.close(); }
+});
+
+test('Order your day: 4 quick taps in about 300 ms, fingers overlapping or not, all land in order', { skip, timeout: 120_000 }, async () => {
+  const g = await open({ width: 390, height: 844 });
+  try {
+    for (const overlap of [false, true]) {
+      await g.frame.evaluate(() => window.__brbTest.tmStart('k2', 'k4', 0));
+      const s = await g.state(); assert.equal(s.problem.type, 'order'); assert.equal(s.problem.acts.length, 5);
+      const pts = [];
+      for (let i = 0; i < 4; i++) { const b = await g.frame.locator(`#tm-c${i}`).boundingBox(); pts.push({ x: b.x + b.width / 2, y: b.y + b.height / 2, id: i + 1 }); }
+      const cdp = await g.ctx.newCDPSession(g.p);
+      const T = (type, touchPoints) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints });
+      const t0 = Date.now();
+      if (overlap) {
+        // each finger lands before the one before it lifts: the browser makes no click for these
+        for (let i = 0; i < 4; i++) { await T('touchStart', pts.slice(0, i + 1)); await g.p.waitForTimeout(40); }
+        await T('touchEnd', []);
+      } else for (const q of pts) { await T('touchStart', [q]); await T('touchEnd', []); await g.p.waitForTimeout(60); }
+      const ms = Date.now() - t0;
+      await cdp.detach();
+      assert.ok(ms < 600, `${ms} ms`);
+      const placed = await g.frame.$$eval('.tm-slot.tm-filled', xs => xs.map(x => x.lastChild.textContent));
+      const want = s.problem.acts.slice(0, 4).map(a => ({ wake: 'Wake up', breakfast: 'Eat breakfast', school: 'Go to school', home: 'Come home from school', dinner: 'Eat dinner', bed: 'Go to bed' })[a]);
+      assert.deepEqual(placed, want, `${overlap ? 'overlapping' : 'quick'} taps: every one placed, in the order tapped`);
+    }
+    // a mouse click still works once (no double count from pointerup and click)
+    await g.frame.evaluate(() => window.__brbTest.tmStart('k2', 'k4', 0));
+    await g.frame.click('#tm-c0');
+    assert.equal(await g.frame.$$eval('.tm-slot.tm-filled', xs => xs.length), 1);
+    await g.p.touchscreen.tap(...await g.frame.locator('#tm-c1').boundingBox().then(b => [b.x + b.width / 2, b.y + b.height / 2]));
+    assert.equal(await g.frame.$$eval('.tm-slot.tm-filled', xs => xs.length), 2, 'a plain tap counts once');
+    assert.equal(g.errors.length, 0, g.errors.join('\n'));
+  } finally { await g.ctx.close(); }
+});
+
+test('the action bar: Hint and Check stay in sight at the foot of the screen on tall problems at 320, 390, 500 px and on a desktop, light and dark; nothing is hidden under it', { skip, timeout: 200_000 }, async () => {
+  for (const [width, height, theme] of [[320, 568, 'light'], [390, 844, 'dark'], [500, 800, 'light'], [500, 700, 'dark'], [1280, 720, 'light']]) {
+    const g = await open({ width, height, theme });
+    try {
+      for (const [band, part, n] of [['35', 'l6', 8], ['k2', 'k4', 0], ['35', 'l5', 3]]) {
+        await g.frame.evaluate(([b, pt, k]) => { window.__brbTest.tmStart(b, pt, 0); for (let i = 0; i < k; i++) { window.__brbTest.tmRight(); document.getElementById('tm-next').click(); } }, [band, part, n]);
+        await g.p.waitForTimeout(150);
+        const r = await g.frame.evaluate(() => {
+          const bar = document.querySelector('.tm-actions.tm-sticky'), cs = getComputedStyle(bar), chk = document.getElementById('tm-check').getBoundingClientRect(), hint = document.getElementById('tm-hint').getBoundingClientRect();
+          return { pos: cs.position, bg: cs.backgroundColor, border: cs.borderTopWidth, ih: innerHeight, chk: chk.bottom, hint: hint.bottom, tall: document.documentElement.scrollHeight > innerHeight, card: getComputedStyle(bar.parentNode).backgroundColor };
+        });
+        const tag = `${width}x${height} ${theme} ${part}#${n + 1}`;
+        assert.equal(r.pos, 'sticky', tag); assert.equal(r.bg, r.card, `${tag}: the card's own background`); assert.equal(r.border, '2px', `${tag}: a top line`);
+        assert.ok(r.chk <= r.ih && r.hint <= r.ih, `${tag}: Check and Hint in sight (${r.chk} of ${r.ih})`);
+        // scrolled to the end, the last content sits above the bar, not under it
+        await g.frame.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight));
+        await g.p.waitForTimeout(80);
+        const under = await g.frame.evaluate(() => {
+          const bar = document.querySelector('.tm-actions.tm-sticky').getBoundingClientRect();
+          return [...document.querySelectorAll('.tm-stage button, .tm-stage .tm-ps, .tm-feed')].filter(e => e.getClientRects().length).some(e => { const q = e.getBoundingClientRect(); return q.bottom > bar.top + 1 && q.top < bar.bottom; });
+        });
+        assert.equal(under, false, `${tag}: nothing under the bar at the end`);
+        // a wrong answer's feedback is scrolled up into sight above the bar
+        await g.frame.evaluate(() => window.scrollTo(0, 0));
+        if (r.tall && part === 'l6') {
+          await g.frame.evaluate(() => { const p = window.__brbTest.tmState().problem; window.__brbTest.tmAnswer(p.ask === 'ontime' ? (p.ans === 'yes' ? 'no' : 'yes') : { t: (p.t + 30) % 720, pm: p.t >= 720 }); });
+          await g.p.waitForTimeout(700);
+          const fb = await g.frame.evaluate(() => { const f = document.querySelector('.tm-feed.tm-bad').getBoundingClientRect(), bar = document.querySelector('.tm-actions.tm-sticky').getBoundingClientRect(); return { f: f.bottom, bar: bar.top }; });
+          assert.ok(fb.f <= fb.bar + 1, `${tag}: the feedback is above the bar (${fb.f} / ${fb.bar})`);
+        }
+      }
+      assert.equal(g.errors.length, 0, g.errors.join('\n'));
+    } finally { await g.ctx.close(); }
+  }
 });

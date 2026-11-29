@@ -17713,6 +17713,46 @@ told, 7 AM to 7 PM, an hour or less, the ramp, only one start time works; seed 0
 and hints; the old words gone and the new in 13 languages), time-master-assign.test.js (printed as stories, the answer
 key), time-master-browser.test.js (one story of each kind played at 390 px, all ten at 320 px dark), and the voice
 test (every new line registered).
+
+## Time Master: audit 6 (29 Nov 2026)
+
+The owner's audit 6 of Time Master. What changed (tools/time-master/src, built into seed-games/time-master.html, and
+the student's page on the server):
+- **Hint after a mistake** is the next step of that mistake's own ladder, shown under the mistake's feedback, never in
+  its place. `C.hintLines(p, last, band, ans, i, why)` takes the feedback (`why`) and leaves out the steps it already
+  says (`RESTATES`: "The short hand is just past the 3, so the hour is 3" is not followed by "The short hand has just
+  gone past the 3"); K-2's clock ladders go on from the hand the feedback named (`h.k.longWhich`: what the long hand
+  tells; `h.k.shortHour`: the short hand is the hour). Each mistake starts its ladder again (`P.hintStep`); the stars
+  still count every hint. Before any answer, Hint gives the level's ladder as before. The voice says the same as the
+  screen: the feedback, then the hint. The match grid works the same way.
+- **Praise matches the task.** "When do you eat breakfast?" (`part`) and "What do you do after this?" (`next`) have
+  their own praise (`tb.pr.part1-3`, `tb.pr.next1-3`, 13 languages, spoken like every `tb.` line); "That's the right
+  order!" is for putting pictures in order only. A test checks every type of both bands against its pool.
+- **One undeniable order.** `ROUTINE` is the day every family shares: wake up, eat breakfast, go to school, come home
+  from school, eat dinner, go to bed. Brushing teeth, a bath and play (and the park and the sky in Day Parts' order
+  problems) are never put in order, since families and seasons differ. Order your day asks 5, 4 or 3 of the day (seed
+  0: wake, breakfast, school, dinner, bed); "What do you do after this?" has one choice after the picture and two
+  before it (and the other way round), so no wrong choice is also "after". "Start with waking up" is said only when
+  waking up is in the row; otherwise the hint is the day itself (`h.k.day`). A test over 300 seeds lists the ambiguous
+  pairs and checks none is ever asked.
+- **Quick taps.** Fast taps on the pictures lost every tap after the first: a child's fingers overlap (the next lands
+  before the last lifts), and the browser then makes no click for any of them. The pictures (and the row's slots) now
+  count a touch when it lifts (`onTap`: pointerup, with a scroll left alone and the click after it skipped); a mouse
+  and the keys use the click. A browser test taps 4 pictures in about 300 ms, overlapping and not.
+- **The action bar** (Hint, Check, Next) is sticky at the foot of the screen inside the card while a problem is open
+  (the match grid too), with the card's background, a top line and a soft shadow, clear of the phone's home bar. It is
+  the card's last child, so at the end of the page it sits under the content, never over it; `scroll-padding-bottom`
+  (the bar's height) keeps a control reached by Tab above it, and new feedback or a hint under it is scrolled up into
+  sight. The body clips its sideways overflow (`overflow-x: clip`) so it never becomes the scroller the bar sticks to.
+  Checked at 320, 390 and 500 px and on a desktop, light and dark.
+- **Teachers.** Assigned Time Master (a teacher's set) was already a lesson column with completion and the score out
+  of the set (`step_progress.outof`, migration 0150), counted in Work done and the Score; a test now holds it, and that
+  free play changes neither. Free play stays "Also played". On the student's page, under Time Master's "Also played",
+  the levels the student reached with their stars ("O'clock ⭐⭐⭐ 24/24"), by band, read from the game's own save
+  (saves.data, `time-master-v1`'s `prog`) with no schema change (services/time-master-levels.js): known bands and
+  levels only, whole numbers that make sense, names from the game's word table in the page's language. Beat the Clock
+  is not a level. The page is the class's staff's only; nothing goes to any AI.
+
 ## Audit 6 follow-up (29 Nov)
 
 The owner's live audit of 29 Nov (03:10 to 03:53 UTC) found five things still wrong after #721 to #723. Production logs
