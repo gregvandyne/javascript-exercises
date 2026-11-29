@@ -618,6 +618,12 @@ details.coursepanel>summary>h2{margin:0;font-size:inherit;font-size:1.15rem}
 details.coursepanel>summary>.small{flex:1 1 auto}
 .ap-list{display:flex;flex-direction:column;gap:4px;margin:0}
 .ap-game{overflow-wrap:anywhere}
+.ap-levels{display:flex;flex-direction:column;gap:6px;margin:6px 0 2px;padding-inline-start:1.6em}
+.ap-band{display:flex;flex-direction:column;gap:2px}
+.ap-lv{display:flex;flex-wrap:wrap;gap:4px 8px;margin:0;padding:0;list-style:none}
+.ap-level{display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px;padding:2px 10px;border-radius:12px;background:var(--hover,rgba(127,127,127,.12));max-width:100%}
+.ap-score{white-space:nowrap}
+.ap-stars{letter-spacing:-1px}
 .gb-sort{justify-content:flex-end}
 .gb-sort>.chip[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
 .panel>.gb-sort+.gbwrap{margin-top:var(--s3)}

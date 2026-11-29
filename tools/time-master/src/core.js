@@ -230,16 +230,20 @@
   // ---------------------------------------------------------------- the day (K-2 pictures, 3-5 planning)
   // part: the one part of the day a K-2 child does it in (Day Parts asks only these); null: it fits more than one (you
   // brush your teeth in the morning and at night), so only the routine (order) uses it
+  // order: its place in the one day every child's family shares (ROUTINE); 0: never put in order with another picture,
+  // since families do it at different times (brush teeth, a bath, play) or the sky does (the sun going down in summer
+  // and in winter). Brush, play and bath are kept for their pictures and words only: no problem asks them.
   const ACTS = {
-    wake: { part: 'morning', order: 1 }, brush: { part: null, order: 2 }, breakfast: { part: 'morning', order: 3 },
-    school: { part: null, order: 4 }, play: { part: null, order: 5 }, dinner: { part: 'evening', order: 6 },
-    bath: { part: null, order: 7 }, bed: { part: 'night', order: 8 },
-    home: { part: 'afternoon', order: 0 }, park: { part: 'afternoon', order: 0 },
-    sunset: { part: 'evening', order: 0 }, stars: { part: 'night', order: 0 },
+    wake: { part: 'morning', order: 1 }, brush: { part: null, order: 0 }, breakfast: { part: 'morning', order: 2 },
+    school: { part: null, order: 3 }, play: { part: null, order: 0 }, home: { part: 'afternoon', order: 4 },
+    dinner: { part: 'evening', order: 5 }, bath: { part: null, order: 0 }, bed: { part: 'night', order: 6 },
+    park: { part: 'afternoon', order: 0 }, sunset: { part: 'evening', order: 0 }, stars: { part: 'night', order: 0 },
   };
   /** The pictures Day Parts asks about: each in exactly one part of the day. */
   const PART_ACTS = Object.keys(ACTS).filter(a => ACTS[a].part);
-  const ROUTINE = ['wake', 'brush', 'breakfast', 'school', 'play', 'dinner', 'bath', 'bed'];
+  /** The day in its one undeniable order (Order your day, and Day Parts' order problems): wake up, eat breakfast, go
+   *  to school, come home from school, eat dinner, go to bed. Nothing whose time differs between families. */
+  const ROUTINE = Object.keys(ACTS).filter(a => ACTS[a].order > 0).sort((a, b) => ACTS[a].order - ACTS[b].order);
   const DAY_PARTS = ['morning', 'afternoon', 'evening', 'night'];
   // Things that take a short or a long time (K-2's Short or long).
   const SHORT_LONG = { song: 'short', teeth: 'short', sneeze: 'short', shoes: 'short', handwash: 'short', schoolday: 'long', sleep: 'long', movie: 'long', trip: 'long', garden: 'long' };
@@ -341,6 +345,8 @@
 
   // ---------------------------------------------------------------- the skills
   /** Does this problem need its part's skill? (The generator's own check, and the tests'.) */
+  /** Every picture in the day's one order (ROUTINE), each after the one before it. */
+  const inDayOrder = xs => xs.every((a, i) => ACTS[a] && ACTS[a].order > 0 && (i === 0 || ACTS[a].order > ACTS[xs[i - 1]].order));
   function skillOk(part, p) {
     const m = p.t === undefined ? null : minute(p.t);
     const rs = p.type === 'read' || p.type === 'set' || p.type === 'dread';
@@ -348,9 +354,10 @@
       case 'k1': return rs && m === 0;
       case 'k2': return rs && m === 30;
       case 'k3': return (p.type === 'part' && DAY_PARTS.includes(p.ans) && ACTS[p.act] && ACTS[p.act].part === p.ans)
-        || (p.type === 'order' && p.by === 'part' && p.acts.length >= 3 && new Set(p.ans.map(a => ACTS[a].part)).size === p.ans.length);
-      case 'k4': return (p.type === 'order' && p.by === 'routine' && p.acts.length >= 3 && p.ans.every((a, i) => i === 0 || ACTS[a].order > ACTS[p.ans[i - 1]].order))
-        || (p.type === 'next' && ACTS[p.act].order > 0 && ACTS[p.ans].order === ACTS[p.act].order + (p.ask === 'after' ? 1 : -1))
+        || (p.type === 'order' && p.by === 'part' && p.acts.length >= 3 && new Set(p.ans.map(a => ACTS[a].part)).size === p.ans.length && inDayOrder(p.ans));
+      case 'k4': return (p.type === 'order' && p.by === 'routine' && p.acts.length >= 3 && inDayOrder(p.ans))
+        || (p.type === 'next' && !!ACTS[p.act] && ACTS[p.act].order > 0 && !!ACTS[p.ans] && ACTS[p.ans].order === ACTS[p.act].order + (p.ask === 'after' ? 1 : -1)
+          && p.choices.every(c => c === p.ans || (ACTS[c] && ACTS[c].order > 0 && (p.ask === 'after' ? ACTS[c].order < ACTS[p.act].order : ACTS[c].order > ACTS[p.act].order))))
         || (p.type === 'len' && SHORT_LONG[p.thing] === p.ans);
       case 'l1': return rs && (m === 0 || m === 30);
       case 'l2': return rs && (m === 15 || m === 45);
@@ -458,8 +465,12 @@
     const m = minute(t), num = minuteNumber(m) || 12, k = kindOf(t), h = h12(t), n = h12(t + 60);
     if (band === 'k2') {
       const long = { k: m === 0 ? 'h.k.long12' : 'h.k.long6', v: {} };
-      const short = { k: m === 0 ? 'h.k.shortOn' : 'h.k.shortPast', v: { h } };
-      return last === 'hour' ? [short, long, { k: 'h.k.both', v: {} }] : [long, short, { k: 'h.k.both', v: {} }];
+      const short = { k: m === 0 ? 'h.k.shortOn' : 'h.k.shortPast', v: { h } }, both = { k: 'h.k.both', v: {} };
+      // after a mistake the feedback has already pointed at the hand that was wrong, so the ladder goes on from there:
+      // what that hand tells (the long hand: o'clock or half past; the short hand: the hour), then the other hand
+      if (last === 'minute') return [{ k: 'h.k.longWhich', v: {} }, short, both];
+      if (last === 'hour') return [m === 0 ? { k: 'h.k.shortHour', v: { h } } : short, long, both];
+      return [long, short, both];
     }
     const minuteHint = k === 'oclock' ? { k: 'h.oclock', v: {} } : k === 'half' ? { k: 'h.half', v: {} }
       : k === 'qpast' ? { k: 'h.qpast', v: {} } : k === 'qto' ? { k: 'h.qto', v: { n } }
@@ -628,9 +639,10 @@
       const acts = r.shuffle(PART_ACTS);
       for (let i = 0; i < n; i++) {
         if (i % 4 === 3) {
-          // order pictures of a day, one from each part of the day
+          // order pictures of a day, one from each part of the day, all from the day's one order (ROUTINE): never the
+          // park or the sun going down, whose time differs between families and seasons
           const k = i % 8 === 7 ? 4 : 3, parts = r.shuffle(DAY_PARTS).slice(0, k).sort((x, y) => DAY_PARTS.indexOf(x) - DAY_PARTS.indexOf(y));
-          const pics = parts.map(pt => r.pick(PART_ACTS.filter(a => ACTS[a].part === pt)));
+          const pics = parts.map(pt => r.pick(ROUTINE.filter(a => ACTS[a].part === pt)));
           let acts2 = r.shuffle(pics); if (acts2.join() === pics.join()) acts2 = acts2.slice(1).concat(acts2[0]);
           ps.push({ type: 'order', acts: acts2, ans: pics, by: 'part' });
         } else {
@@ -643,17 +655,19 @@
       for (let i = 0; i < n; i++) {
         const kind = i % 3;
         if (kind === 0) {
-          const k = i === 0 && fixed ? 8 : i % 2 ? 4 : 3;
+          // seed 0's first: the day's five big moments; then 4 or 3 of the day, always in its one order
           let pics;
-          if (k === 8) pics = ROUTINE.slice();
-          else { const start = r.int(0, ROUTINE.length - k); pics = ROUTINE.slice(start, start + k); }
+          if (i === 0 && fixed) pics = ['wake', 'breakfast', 'school', 'dinner', 'bed'];
+          else { const k = i % 2 ? 4 : 3; pics = r.shuffle(ROUTINE).slice(0, k).sort((x, y) => ACTS[x].order - ACTS[y].order); }
           let acts2 = r.shuffle(pics); if (acts2.join() === pics.join()) acts2 = acts2.slice(1).concat(acts2[0]);
           ps.push({ type: 'order', acts: acts2, ans: pics, by: 'routine' });
         } else if (kind === 1) {
+          // "What do you do after this?": the answer is the one picture after it; the two others are both before it
+          // (and the other way round for "before"), so no other choice is also after it later in the day
           const ask = fixed && i === 1 ? 'after' : fixed && i === 4 ? 'before' : r.next() < 0.5 ? 'after' : 'before';
-          const idx = fixed && i === 1 ? 2 : fixed && i === 4 ? 7 : ask === 'after' ? r.int(0, ROUTINE.length - 2) : r.int(1, ROUTINE.length - 1);
+          const idx = fixed && i === 1 ? 2 : fixed && i === 4 ? 1 : ask === 'after' ? r.int(2, ROUTINE.length - 2) : r.int(1, ROUTINE.length - 3);
           const act = ROUTINE[idx], ans = ROUTINE[ask === 'after' ? idx + 1 : idx - 1];
-          const others = r.shuffle(ROUTINE.filter(a => a !== act && a !== ans)).slice(0, 2);
+          const others = r.shuffle(ask === 'after' ? ROUTINE.slice(0, idx) : ROUTINE.slice(idx + 1)).slice(0, 2);
           ps.push({ type: 'next', ask, act, ans, choices: r.shuffle([ans, ...others]) });
         } else {
           const thing = fixed && i === 2 ? 'song' : fixed && i === 5 ? 'schoolday' : things[i % things.length];
@@ -912,7 +926,7 @@
         const ok = ans.length === p.ans.length && ans.every((a, i) => a === p.ans[i]);
         if (ok) return { ok };
         const i = ans.findIndex((a, j) => a !== p.ans[j]);
-        return { ok, why: { k: p.by === 'part' ? 'fb.k.orderPart' : i === 0 ? 'fb.k.orderFirst' : 'fb.k.orderNext', v: { n: i + 1 } }, last: 'order', at: i };
+        return { ok, why: { k: p.by === 'part' ? 'fb.k.orderPart' : i === 0 && p.ans[0] === 'wake' ? 'fb.k.orderFirst' : 'fb.k.orderNext', v: { n: i + 1 } }, last: 'order', at: i };
       }
       case 'sched': {
         const total = p.items.reduce((s, x) => s + x[1], 0), end = p.start + total;
@@ -1080,8 +1094,8 @@
       case 'plan': return planHints(p, last);
       case 'part': return [{ k: 'h.k.part', v: {} }];
       case 'len': return [{ k: 'h.k.len', v: {} }];
-      case 'next': return [{ k: p.ask === 'after' ? 'h.k.after' : 'h.k.before', v: {} }];
-      case 'order': return [{ k: p.by === 'part' ? 'h.k.orderPart' : 'h.k.orderFirst', v: {} }, { k: 'h.k.orderNext', v: {} }];
+      case 'next': return [{ k: p.ask === 'after' ? 'h.k.after' : 'h.k.before', v: {} }, { k: 'h.k.day', v: {} }];
+      case 'order': return [{ k: p.by === 'part' ? 'h.k.orderPart' : p.ans[0] === 'wake' ? 'h.k.orderFirst' : 'h.k.day', v: {} }].concat(p.by === 'part' ? [] : p.ans[0] === 'wake' ? [{ k: 'h.k.day', v: {} }] : []).concat({ k: 'h.k.orderNext', v: {} });
       default: return [];
     }
   }
@@ -1089,12 +1103,36 @@
    * A hint as Time Bot gives it: [lines]. After a mistake the first line says back what the student gave, with its own
    * numbers ("You said 20 minutes. That is much too long."; "Your clock says 6:25."), then the hint itself (the i-th
    * of hints(), whose first already follows the kind of mistake). ans: the last answer checked (undefined: none yet).
+   * why: that answer's feedback ({ k, v }), shown beside the hint: the ladder goes on from what it says (ladder()).
    */
-  function hintLines(p, last, band, ans, i) {
-    const hs = hints(p, last, band);
+  function hintLines(p, last, band, ans, i, why) {
+    const hs = ladder(p, last, band, why);
     if (!hs.length) return [];
-    const h = hs[Math.min(i || 0, hs.length - 1)], said = saidLine(p, ans);
+    // a feedback that already says what was given ("That clock shows 4:20", "Picture 2 is in the wrong place") is
+    // not said back again beside it
+    const h = hs[Math.min(i || 0, hs.length - 1)], said = why && saysGiven(why) ? null : saidLine(p, ans);
     return said ? [said, h] : [h];
+  }
+  const saysGiven = why => /^fb\.k\.order(Next|Part)$/.test(why.k) || !!(why.v && (why.v.got !== undefined || why.v.y !== undefined));
+  // The hints a mistake's own feedback already says (shown beside the hint, so never said twice): feedback -> hints.
+  const RESTATES = {
+    'fb.hourIs': ['h.hourAfter'], 'fb.hourNext': ['h.hourBefore'], 'fb.setHourTo': ['h.hourBefore'], 'fb.swap': ['h.oclock'],
+    'fb.qpast': ['h.qpast'], 'fb.qto': ['h.qto'], 'fb.minNumber': ['h.count5', 'h.countTo'], 'fb.minIs': ['h.count5', 'h.countTo'],
+    'fb.setMin': ['h.count5', 'h.countTo'], 'fb.minCount': ['h.countOne'],
+    'fb.k.after': ['h.k.after'], 'fb.k.before': ['h.k.before'], 'fb.k.orderPart': ['h.k.orderPart'], 'fb.k.orderFirst': ['h.k.orderFirst'],
+    'fb.leaveSchool': ['h.leaveWalk'], 'fb.spareTake': ['h.spareGap', 'h.spareTake'], 'fb.spareAdd': ['h.spareGap', 'h.spareTake'], 'fb.spareCross': ['h.spareHop'],
+    'fb.budFits': ['h.budAdd'], 'fb.budOver': ['h.budAdd'], 'fb.hopTo': ['h.elHop'],
+  };
+  /**
+   * The hint ladder for a problem: before any answer, the hints in their order (hints()); after a mistake (why: its
+   * feedback, { k }), that mistake's ladder with any step its feedback already says left out, so each Hint is the next
+   * step on from the feedback. A ladder is never empty when hints() is not: its last step stays.
+   */
+  function ladder(p, last, band, why) {
+    const hs = hints(p, last, band), done = why && RESTATES[why.k];
+    if (!done) return hs;
+    const rest = hs.filter(h => !done.includes(h.k));
+    return rest.length ? rest : hs.slice(-1);
   }
   /** What the student gave, said back: { k, v } or null (nothing given, or a type with no numbers to say). */
   function saidLine(p, ans) {
@@ -1116,14 +1154,17 @@
       default: return null;
     }
   }
-  /** What kind of task a problem is, for its praise: reading, setting, ordering, budgeting, schedule, short or long
+  /** What kind of task a problem is, for its praise: reading, setting, ordering (pictures put in order), what comes
+   *  next (one picture before or after), the part of the day (one picture's part), budgeting, schedule, short or long
    *  (K-2's estimate), elapsed time, fixing, planning ahead. */
   function taskOf(p) {
     switch (p.type) {
       case 'read': case 'pair': case 'dread': return 'read';
       case 'set': return 'set';
       case 'fix': return 'fix';
-      case 'order': case 'next': case 'part': return 'order';
+      case 'order': return 'order';
+      case 'next': return 'next';
+      case 'part': return 'part';
       case 'bud': return 'bud';
       case 'sched': case 'when': case 'spare': case 'leave': return 'sched';
       case 'len': return 'est';
@@ -1134,7 +1175,7 @@
   }
   /** Time Bot's praise for a right answer, in the words of its task (three of each, taking turns): { k }. */
   const praiseOf = (p, i) => ({ k: `tb.pr.${taskOf(p)}${1 + (mod(i || 0, 3))}` });
-  const PRAISE = ['read', 'set', 'fix', 'order', 'bud', 'sched', 'est', 'el', 'plan'];
+  const PRAISE = ['read', 'set', 'fix', 'order', 'next', 'part', 'bud', 'sched', 'est', 'el', 'plan'];
   /**
    * A part's stars on the map and the end card, from one rule: the share of the stars it could earn. 3 stars at 90 %
    * or more, 2 at 70 %, 1 for finishing it at all; 0 only when it was never finished. -> 0 to 3.

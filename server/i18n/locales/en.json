@@ -8517,7 +8517,10 @@
       "best": "Own best: {score}",
       "noScore": "Played, no score",
       "none": "Nothing yet",
-      "noneStudent": "No Learn games played on their own in this class yet."
+      "noneStudent": "No Learn games played on their own in this class yet.",
+      "levels": "Levels reached",
+      "stars": "{n} of 3 stars",
+      "starsOf": "{got} of {max} stars"
     }
   },
   "google": {

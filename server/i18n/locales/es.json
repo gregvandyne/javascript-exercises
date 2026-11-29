@@ -7437,7 +7437,10 @@
       "best": "Su mejor marca: {score}",
       "noScore": "Jugado, sin puntuación",
       "none": "Nada todavía",
-      "noneStudent": "Todavía no ha jugado por su cuenta a juegos de Aprender en esta clase."
+      "noneStudent": "Todavía no ha jugado por su cuenta a juegos de Aprender en esta clase.",
+      "levels": "Niveles alcanzados",
+      "stars": "{n} de 3 estrellas",
+      "starsOf": "{got} de {max} estrellas"
     }
   },
   "google": {

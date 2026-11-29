@@ -7438,7 +7438,10 @@
       "best": "Eigene Bestleistung: {score}",
       "noScore": "Gespielt, ohne Punkte",
       "none": "Noch nichts",
-      "noneStudent": "In dieser Klasse noch keine Lernspiele von sich aus gespielt."
+      "noneStudent": "In dieser Klasse noch keine Lernspiele von sich aus gespielt.",
+      "levels": "Erreichte Stufen",
+      "stars": "{n} von 3 Sternen",
+      "starsOf": "{got} von {max} Sternen"
     }
   },
   "google": {

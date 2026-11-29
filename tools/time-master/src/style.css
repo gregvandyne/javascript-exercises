@@ -20,7 +20,8 @@
   }
   *, *::before, *::after { box-sizing: border-box; }
   html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); font-family: var(--font); line-height: 1.3; -webkit-text-size-adjust: 100%; }
-  body { padding: 0 12px calc(20px + env(safe-area-inset-bottom)); overflow-x: hidden; }
+  /* clip, not hidden: a body that hides its overflow can become the scroller, and the action bar would stick to it */
+  body { padding: 0 12px calc(20px + env(safe-area-inset-bottom)); overflow-x: hidden; overflow-x: clip; }
   :where(button, input, select, textarea) { font: inherit; color: var(--ink); -webkit-tap-highlight-color: transparent; }
   button { touch-action: manipulation; cursor: pointer; }
   :where(button, input, select, textarea, a):focus-visible { outline: 3px solid var(--focus); outline-offset: 2px; }
@@ -123,6 +124,7 @@
   .tm-feed.tm-bad { background: var(--coral-t); }
   .tm-feed.tm-good { background: var(--mint-t); }
   .tm-feed.tm-hintbox { background: var(--sky-t); }
+  .tm-feed.tm-bad + .tm-hintbox { margin-top: -6px; }
   .tm-pic-card { width: 100%; max-width: 300px; }
   .tm-pic-card svg { width: 100%; height: auto; border-radius: var(--r); }
   .tm-story { margin: 0; font-weight: 700; font-size: 1.06em; }
@@ -182,7 +184,16 @@
   .tm-striprow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; justify-content: space-between; }
   .tm-try { padding: 4px 12px; border-radius: 999px; background: var(--sky-t); font-weight: 800; font-size: .92em; white-space: nowrap; }
   .tm-try.tm-last { background: var(--coral-t); }
-  .tm-actions.tm-sticky { position: sticky; bottom: 0; z-index: 3; background: var(--card); padding: 10px 0 calc(6px + env(safe-area-inset-bottom)); margin-bottom: -6px; border-top: 2px solid var(--line); }
+  /* While a problem is open, Hint, Check and Next stay at the foot of the screen inside the card, however tall the
+     problem is (Plan Ahead on a phone, Order your day): the card's own background and a top line over what scrolls
+     under it, the phone's home bar kept clear. It is the card's last child, so at the bottom of the page it sits under
+     the last content and never covers it; a line or a control reached under it (Tab, the feedback, the hint) is
+     scrolled up above it (scroll-padding: the bar's height). */
+  .tm-actions.tm-sticky { position: sticky; bottom: 0; z-index: 3; background: var(--card); padding: 10px 0 calc(8px + env(safe-area-inset-bottom)); margin-bottom: -8px; border-top: 2px solid var(--line); box-shadow: 0 -8px 12px -10px rgba(20,20,20,.35); }
+  html:has(.tm-sticky) { scroll-padding-bottom: calc(96px + env(safe-area-inset-bottom)); }
+  .k2 .tm-actions.tm-sticky { padding-top: 12px; }
+  /* side by side however narrow (two rows of buttons would take a third of a small phone) */
+  .tm-actions.tm-sticky .tm-btn { flex: 1 1 0; min-width: 0; padding-inline: 10px; }
   .tm-lv-score { display: flex; flex-direction: column; align-items: flex-end; gap: 2px; flex: none; }
   .tm-lv-n { color: var(--muted); font-weight: 700; font-size: .78em; white-space: nowrap; }
   .tm-lv-cur { color: var(--accent-press); }
@@ -321,9 +332,10 @@
     .k2 .tm-choice { font-size: 1.4em; }
     .tm-target { font-size: 1.3em; }
   }
-  .tm-slots.tm-eight { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  @media (max-width: 480px) { .tm-slots.tm-eight { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tm-slots.tm-eight .tm-slot { min-height: 74px; font-size: .62em; } .tm-slots.tm-eight .tm-slot .tm-emoji { font-size: 2em; } }
-  @media (min-width: 641px) { .tm-slots.tm-eight ~ .tm-choices { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tm-slots.tm-eight ~ .tm-choices .tm-choice { min-height: 56px; } }
+  /* five pictures (seed 0's whole day): one row of five, on a phone three and two */
+  .tm-slots.tm-five { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  @media (max-width: 480px) { .tm-slots.tm-five { grid-template-columns: repeat(3, minmax(0, 1fr)); } .tm-slots.tm-five .tm-slot { min-height: 80px; } }
+  @media (min-width: 641px) { .tm-slots.tm-five ~ .tm-choices { grid-template-columns: repeat(5, minmax(0, 1fr)); } .tm-slots.tm-five ~ .tm-choices .tm-choice { min-height: 56px; } }
   /* Plan Ahead: the place's picture and the steps, then the plan strip (blocks in time order, the time at each edge) */
   .tm-plan-top { display: flex; flex-wrap: wrap; gap: 10px 14px; align-items: center; justify-content: center; width: 100%; }
   .tm-plan-pic { flex: 0 0 132px; max-width: 132px; }

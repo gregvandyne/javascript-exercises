@@ -7439,7 +7439,10 @@
       "best": "Melhor resultado: {score}",
       "noScore": "Jogado, sem pontuação",
       "none": "Nada ainda",
-      "noneStudent": "Ainda não jogou jogos de Aprender por conta própria nesta turma."
+      "noneStudent": "Ainda não jogou jogos de Aprender por conta própria nesta turma.",
+      "levels": "Níveis alcançados",
+      "stars": "{n} de 3 estrelas",
+      "starsOf": "{got} de {max} estrelas"
     }
   },
   "google": {

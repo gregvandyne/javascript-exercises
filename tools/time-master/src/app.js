@@ -95,6 +95,24 @@
   // ---------------------------------------------------------------- small DOM helpers
   function el(tag, cls, text) { var e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; }
   function btn(cls, text, fn, id) { var b = el('button', cls, text); b.type = 'button'; if (id) b.id = id; if (fn) b.addEventListener('click', fn); return b; }
+  /**
+   * A button for quick taps in a row (Order your day's pictures): a touch or pen counts when it lifts (pointerup), not
+   * on the browser's click. A child's fingers often overlap (the next finger lands before the last one lifts), and the
+   * browser then makes no click for any of them, so every tap after the first was lost. The click after a touch that
+   * already counted is skipped; a mouse and the keyboard still use the click.
+   */
+  function onTap(b, fn) {
+    var downs = {}, counted = 0;
+    b.addEventListener('pointerdown', function (e) { if (e.pointerType !== 'mouse') downs[e.pointerId] = [e.clientX, e.clientY]; });
+    b.addEventListener('pointercancel', function (e) { delete downs[e.pointerId]; });
+    b.addEventListener('pointerup', function (e) {
+      var d = downs[e.pointerId]; delete downs[e.pointerId];
+      if (!d || b.disabled || Math.abs(e.clientX - d[0]) > 14 || Math.abs(e.clientY - d[1]) > 14) return;   // a scroll, not a tap
+      counted = Date.now(); fn();
+    });
+    b.addEventListener('click', function () { if (Date.now() - counted < 800) return; fn(); });
+    return b;
+  }
   function bigBtn(emo, title, sub, fn, id, pic) {
     var b = btn('tm-big', null, fn, id);
     if (pic) { var p = el('span', 'tm-pic'); p.innerHTML = pic; b.appendChild(p); } else b.appendChild(el('span', 'tm-emo', emo));
@@ -761,7 +779,7 @@
     if (!p) return endPart();
     if (p.type === 'pair') return showMatch();
     var c = screen('play', false, R.i > 0);
-    P = { p: p, tries: 0, hintsUsed: 0, last: null, lastAns: undefined, settled: false, stage: 1, idle: 0, step: C.stepFor(R.band, p), lineStep: C.lineStep(R.band, p), near: undefined };
+    P = { p: p, tries: 0, hintsUsed: 0, hintStep: 0, last: null, lastAns: undefined, why: null, settled: false, stage: 1, idle: 0, step: C.stepFor(R.band, p), lineStep: C.lineStep(R.band, p), near: undefined };
     var top = el('div', 'tm-top'); top.appendChild(el('h2', '', t('lv.' + R.part)));
     top.appendChild(el('span', 'tm-note', t('ui.problem', { n: R.i + 1, m: R.problems.length })));
     c.appendChild(top);
@@ -775,6 +793,7 @@
     P.bot = botSays(c, shown, 'talk');
     var stage = el('div', 'tm-stage'); c.appendChild(stage);
     P.feed = el('p', 'tm-feed'); P.feed.setAttribute('role', 'status'); c.appendChild(P.feed);
+    P.hintBox = el('p', 'tm-feed tm-hintbox'); P.hintBox.id = 'tm-hintline'; c.appendChild(P.hintBox);
     // the buttons stay in sight (a sticky bar), however tall the problem is (Order Your Day's 8 slots on a laptop)
     var act = el('div', 'tm-actions tm-sticky'); c.appendChild(act);
     P.hint = btn('tm-btn', '💡 ' + t('ui.hint'), function () { sfx('tap'); giveHint(); }, 'tm-hint');
@@ -807,22 +826,47 @@
     });
     return s;
   }
+  var shown = function (lines) { return lines.filter(function (x) { return !/^at\.|^tw\./.test(x.k); }).map(function (x) { return t(x.k, x.v); }).join(' '); };
   function feed(lines, kind) {
     P.feed.className = 'tm-feed tm-' + kind;
-    P.feed.textContent = lines.filter(function (x) { return !/^at\.|^tw\./.test(x.k); }).map(function (x) { return t(x.k, x.v); }).join(' ');
+    P.feed.textContent = shown(lines);
     var a = C.answerOf(P.p);
     if (kind === 'bad' && P.settled && a.time !== undefined && !a.ap) P.feed.textContent += ' ' + timeLabel(a.time, false, false);
+    if (P.hintBox) P.hintBox.textContent = '';   // a new line of feedback: the hint for the last one is gone
     announce(P.feed.textContent);
+    keepInSight(P.feed);
   }
-  /** A hint: after a mistake it says back what the student gave, with its numbers, then the hint for that mistake. */
+  /**
+   * A hint, beside the feedback, never in its place. Before any answer: the hint ladder, a step a press. After a
+   * mistake: that mistake's feedback stays and the hint under it is the next step of that mistake's own ladder
+   * (C.hintLines with the mistake, the answer given and its feedback), saying back what the student gave. The voice
+   * says the same: the feedback, then the hint.
+   */
   function giveHint() {
     if (P.settled) return;
-    var hs = C.hintLines(P.p, P.last, S.band, P.lastAns, P.hintsUsed);
+    var hs = C.hintLines(P.p, P.last, S.band, P.lastAns, P.hintStep, P.why);
     if (!hs.length) return;
+    P.hintStep++;
     if (P.hintsUsed < 3) P.hintsUsed++;
-    feed(hs, 'hintbox');
-    speak(hs);
+    showHint(P.why, hs);
     P.hint.classList.remove('tm-lit'); P.idle = 0;
+  }
+  /** The mistake's feedback (why, or null) and the hint lines (hs) under it, on the screen and in the voice. */
+  function showHint(why, hs) {
+    if (why) { P.feed.className = 'tm-feed tm-bad'; P.feed.textContent = shown([why]); }
+    var box = P.hintBox || P.feed;
+    if (!P.hintBox) box.className = 'tm-feed tm-hintbox';
+    box.textContent = (P.hintBox ? '' : (why ? shown([why]) + ' ' : '')) + shown(hs);
+    announce((why && P.hintBox ? P.feed.textContent + ' ' : '') + box.textContent);
+    speak(why ? [why].concat(hs) : hs);
+    keepInSight(box);
+  }
+  /** The feedback and the hint stay above the sticky action bar: a line under it is scrolled up into sight. */
+  function keepInSight(x) {
+    var bar = MAIN.querySelector('.tm-sticky');
+    if (!bar || !x || !x.textContent) return;
+    var r = x.getBoundingClientRect(), top = bar.getBoundingClientRect().top;
+    if (r.bottom > top - 4) window.scrollBy(0, r.bottom - top + 12);   // at once: a smooth scroll would move a clock under a finger
   }
   /** Check an answer: an empty one is no try; a wrong one is counted, gets its own line, and lights Hint; the second
    *  wrong one shows the answer. What is checked is what the student set, read from the clock at the moment of Check. */
@@ -836,7 +880,7 @@
     if (r.ok && r.near && P.clock && P.clock.glide) { P.clock.glide(r.at); P.near = r.at; }
     if (r.ok && P.p.type === 'fix' && P.stage === 1) { P.stage = 2; sfx('right'); feed([P.near === undefined ? { k: 'tb.yay2' } : nearPraise()].concat(exactLine()), 'good'); P.near = undefined; P.stage2(); return; }
     if (r.ok) return settle(true);
-    P.tries++; P.last = r.last; P.lastAns = ans;
+    P.tries++; P.last = r.last; P.lastAns = ans; P.why = r.why || { k: 'fb.notYet' }; P.hintStep = 0;
     sfx('wrong');
     shake(P.feed);
     if (P.tries >= TRIES) { settle(false, r.why); return; }
@@ -1014,11 +1058,11 @@
       choices(stage, ['yes', 'no'], function (x) { return [el('span', 'tm-emoji', x === 'yes' ? '👍' : '👎'), el('small', '', t('ui.' + x))]; });
     },
     order: function (stage, p) {
-      var picked = [], slots = el('div', 'tm-slots' + (p.acts.length > 4 ? ' tm-eight' : '')), tiles = el('div', 'tm-choices');
+      var picked = [], slots = el('div', 'tm-slots' + (p.acts.length > 4 ? ' tm-five' : '')), tiles = el('div', 'tm-choices');
       var paint = function () {
         slots.innerHTML = '';
         p.acts.forEach(function (x, i) {
-          var a = picked[i], s = btn('tm-slot' + (a ? ' tm-filled' : ''), null, function () { if (P.settled || !a) return; sfx('tap'); picked.splice(i, 1); paint(); });
+          var a = picked[i], s = onTap(btn('tm-slot' + (a ? ' tm-filled' : '')), function () { if (P.settled || !a || picked[i] !== a) return; sfx('tap'); picked.splice(i, 1); paint(); });
           s.appendChild(el('b', '', String(i + 1)));
           if (a) { s.appendChild(el('span', 'tm-emoji', EMO.act[a])); s.appendChild(el('span', '', t('act.' + a))); }
           s.id = 'tm-slot' + i; slots.appendChild(s);
@@ -1026,7 +1070,7 @@
         tiles.querySelectorAll('button').forEach(function (b) { b.disabled = P.settled || picked.indexOf(b.dataset.v) >= 0; });
       };
       p.acts.forEach(function (x, i) {
-        var b = choiceBtn([el('span', 'tm-emoji', EMO.act[x]), el('small', '', t('act.' + x))], '', function () { if (P.settled || picked.indexOf(x) >= 0) return; sfx('tap'); picked.push(x); paint(); });
+        var b = onTap(choiceBtn([el('span', 'tm-emoji', EMO.act[x]), el('small', '', t('act.' + x))], ''), function () { if (P.settled || picked.indexOf(x) >= 0) return; sfx('tap'); picked.push(x); paint(); });
         b.dataset.v = x; b.id = 'tm-c' + i; tiles.appendChild(b);
       });
       stage.appendChild(slots); stage.appendChild(tiles);
@@ -1258,8 +1302,9 @@
     var bot = botSays(c, [{ k: 'q.pair' }], 'talk');
     void bot;
     var grid = el('div', 'tm-clocks'), cards = el('div', 'tm-choices');
-    var sel = null, state = round.map(function () { return { tries: 0, hints: 0, done: false }; });
+    var sel = null, state = round.map(function () { return { tries: 0, hints: 0, step: 0, why: null, done: false }; });
     P.feed = el('p', 'tm-feed'); P.feed.setAttribute('role', 'status');
+    P.hintBox = el('p', 'tm-feed tm-hintbox'); P.hintBox.id = 'tm-hintline';
     var clockBtns = round.map(function (p, i) {
       var b = btn('tm-choice', null, function () { if (state[i].done) return; sfx('tap'); sel = i; P.p = p; P.tries = state[i].tries; P.last = state[i].last; P.lastAns = state[i].lastAns; paintTry(); clockBtns.forEach(function (x, j) { x.style.borderColor = j === i ? 'var(--accent-press)' : ''; x.setAttribute('aria-pressed', String(j === i)); }); });
       b.appendChild(makeClock({ t: p.t, small: true, readout: 'none' }).el);
@@ -1284,7 +1329,7 @@
         } else {
           s0.tries++; s0.last = null; s0.lastAns = p.t;
           var why = C.readWhy(target.t, p.t, S.band);
-          s0.last = why.last; P.tries = s0.tries; P.lastAns = p.t;
+          s0.last = why.last; s0.why = { k: why.k, v: why.v }; s0.step = 0; P.tries = s0.tries; P.lastAns = p.t;
           sfx('wrong'); shake(b);
           if (s0.tries >= 2) {
             s0.done = true; R.res[R.i + sel] = { stars: 0, right: false };
@@ -1300,12 +1345,13 @@
       cards.appendChild(b);
       return b;
     });
-    c.appendChild(grid); c.appendChild(cards); c.appendChild(P.feed);
-    var act = el('div', 'tm-actions');
+    c.appendChild(grid); c.appendChild(cards); c.appendChild(P.feed); c.appendChild(P.hintBox);
+    var act = el('div', 'tm-actions tm-sticky');
     var hint = btn('tm-btn', '💡 ' + t('ui.hint'), function () {
       if (sel === null) { var w = { k: 'q.pair' }; feed([w], 'hintbox'); speak([w]); return; }
-      var s0 = state[sel], hs = C.hintLines(round[sel], s0.last, S.band, s0.lastAns, s0.hints);
-      if (s0.hints < 3) s0.hints++; feed(hs, 'hintbox'); speak(hs); hint.classList.remove('tm-lit');
+      var s0 = state[sel], hs = C.hintLines(round[sel], s0.last, S.band, s0.lastAns, s0.step, s0.why);
+      if (!hs.length) return;
+      s0.step++; if (s0.hints < 3) s0.hints++; showHint(s0.why, hs); hint.classList.remove('tm-lit');
     }, 'tm-hint');
     var next = btn('tm-btn tm-go', t('ui.next') + ' ▶', function () { sfx('tap'); R.i += round.length; showProblem(); }, 'tm-next');
     next.hidden = true;
@@ -1697,7 +1743,7 @@
         problem: P && P.p ? JSON.parse(JSON.stringify(P.p)) : null, res: R ? JSON.parse(JSON.stringify(R.res)) : [], feed: P && P.feed ? P.feed.textContent : '',
         clock: P && P.clock ? P.clock.get() : S.free ? S.free.get() : null, spoken: SPOKEN.slice(), save: JSON.parse(JSON.stringify(SAVE)), voice: VOICE.ok,
         set: S.set ? { i: S.set.i, total: S.set.total, done: S.set.done } : null, beat: S.beat ? { i: S.beat.i, over: S.beat.over } : null,
-        step: P && P.step, tryText: P && P.try && !P.try.hidden ? P.try.textContent : '', yours: (document.getElementById('tm-yours') || {}).textContent || '', yoursShown: !!(document.getElementById('tm-yours') && document.getElementById('tm-yours').getClientRects().length),
+        hint: P && P.hintBox ? P.hintBox.textContent : '', step: P && P.step, tryText: P && P.try && !P.try.hidden ? P.try.textContent : '', yours: (document.getElementById('tm-yours') || {}).textContent || '', yoursShown: !!(document.getElementById('tm-yours') && document.getElementById('tm-yours').getClientRects().length),
         line: S.freeLine ? S.freeLine.get() : null, lineWin: S.freeLine ? S.freeLine.getWin() : null,
       };
     },

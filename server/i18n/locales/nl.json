@@ -7438,7 +7438,10 @@
       "best": "Eigen beste score: {score}",
       "noScore": "Gespeeld, geen score",
       "none": "Nog niets",
-      "noneStudent": "Nog geen leerspellen uit zichzelf gespeeld in deze klas."
+      "noneStudent": "Nog geen leerspellen uit zichzelf gespeeld in deze klas.",
+      "levels": "Bereikte levels",
+      "stars": "{n} van 3 sterren",
+      "starsOf": "{got} van {max} sterren"
     }
   },
   "google": {
