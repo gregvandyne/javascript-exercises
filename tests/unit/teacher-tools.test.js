@@ -124,7 +124,7 @@ test('pages: a school teacher without the plan opens both tools with plans on, n
     for (const lang of ['en', 'es']) {
       const r = await as(free)(p, { lang });
       assert.equal(r.status, 200, `${p} ${lang}`);
-      assert.doesNotMatch(r.text, /part of the Teacher plan|parte del plan Docente|Start my free trial/);
+      assert.doesNotMatch(r.text, /Manipulatives are part of the Teacher plan|Figures is part of the Teacher plan|Figuras es parte del plan Docente|Start my free trial/, 'not the old plan page');
     }
   }
   assert.match((await as(free)('/figures')).text, /<a class="navlink" href="\/figures" aria-current="page">/, 'Teaching tools in the menu');
@@ -162,4 +162,59 @@ test('a teacher account with no school yet: the pages go to the sign-up\'s schoo
   const now = getUser(newbie.id);
   assert.equal(F.canMake(now), true); assert.equal(M.canHost(now), true);
   assert.equal((await as(now)('/figures')).status, 200);
+});
+
+test('the tools\' AI drafting stays a Teacher plan feature: a teacher without the plan hosts and makes by hand, but each draft endpoint answers the plan', async () => {
+  // By hand: a board, a worksheet and a test, all free.
+  assert.equal((await as(free)('/api/manipulatives/boards', { body: { tool: 'clock', state: {} } })).status, 200);
+  const ws = await as(free)('/api/figures/worksheets', { body: { title: 'By hand' } });
+  assert.equal(ws.status, 200, ws.text);
+  const sheet = F.createWorksheet(free, { title: 'Sheet' }), tst = F.createWorksheet(free, { title: 'Quiz', purpose: 'test' });
+  assert.ok(sheet.ok && tst.ok);
+  assert.equal(M.canDraft(free), false); assert.equal(F.canDraft(free), false);
+  // Each draft endpoint: 403 teacherPlan with the reason; nothing is queued.
+  const tries = [
+    ['/api/manipulatives/draft', { tool: 'clock', brief: 'Telling time to the hour' }],
+    [`/api/figures/worksheets/${sheet.id}/draft`, { brief: 'Areas of rectangles', count: 3 }],
+    [`/api/figures/worksheets/${tst.id}/draft-test`, { topic: 'Areas of rectangles', count: 3 }],
+  ];
+  for (const [p, b] of tries) {
+    const r = await as(free)(p, { body: b });
+    assert.equal(r.status, 403, `${p} ${r.text}`); assert.equal(r.json.code, 'teacherPlan');
+    assert.equal(r.json.error, 'Drafting with AI is part of the Teacher plan.');
+  }
+  assert.equal(q.get('SELECT COUNT(*) n FROM manip_drafts WHERE owner_id=?', free.id).n, 0, 'no draft job');
+  // The pages: no dead buttons. The board's Draft with AI and the builder's Oomba button link to /plans; the menu's
+  // "Describe what you need" says it is the plan's and keeps the links to start by hand.
+  const mp = await as(free)('/manipulatives');
+  assert.match(mp.text, /"draftPlan":\{"href":"\/plans"\}/);
+  const menu = (await as(free)('/figures')).text;
+  assert.match(menu, /id="fgd-plan"[^>]*>[\s\S]*?Drafting with AI is part of the Teacher plan\. Building worksheets and tests yourself is free\./);
+  assert.match(menu, /<a class="btn btn-primary btn-sm" href="\/plans">See the Teacher plan<\/a>/);
+  assert.doesNotMatch(menu, /id="fgd-form"/);
+  assert.match(menu, /href="\/figures\/worksheets\/new"/); assert.match(menu, /href="\/figures\/tests\/new"/);
+  assert.match((await as(free)('/figures/worksheets/new')).text, /"aiPlan":\{"href":"\/plans"\}/);
+  // Paid plans off: no plans page to link to, so the button only says what it is part of.
+  TOOLS.plansOn(false);
+  try {
+    assert.match((await as(free)('/manipulatives')).text, /"draftPlan":\{"href":""\}/);
+    assert.doesNotMatch((await as(free)('/figures')).text, /href="\/plans">See the Teacher plan/);
+  } finally { TOOLS.plansOn(); }
+  // A plan holder (and the admin, and a tester): no change, and the drafts run (no AI key here: the starter fallback).
+  for (const u of [paid, boss]) { assert.equal(M.canDraft(u), true, u.username); assert.equal(F.canDraft(u), true, u.username); }
+  config.manipulativesUsers = [tester.username.toLowerCase()];
+  assert.equal(M.canDraft(tester), true); assert.equal(F.canDraft(tester), true);
+  const pmp = (await as(paid)('/manipulatives')).text;
+  assert.doesNotMatch(pmp, /"draftPlan":/);
+  const pmenu = (await as(paid)('/figures')).text;
+  assert.match(pmenu, /id="fgd-form"/); assert.doesNotMatch(pmenu, /id="fgd-plan"/);
+  assert.doesNotMatch((await as(paid)('/figures/worksheets/new')).text, /"aiPlan":/);
+  const md = await as(paid)('/api/manipulatives/draft', { body: { tool: 'clock', brief: 'Telling time to the hour' } });
+  assert.equal(md.status, 200, md.text);
+  const psheet = F.createWorksheet(paid, { title: 'Paid sheet' });
+  const fd = await as(paid)(`/api/figures/worksheets/${psheet.id}/draft`, { body: { brief: 'Areas of rectangles', count: 3 } });
+  assert.equal(fd.status, 200, fd.text);
+  const ptest = F.createWorksheet(paid, { title: 'Paid quiz', purpose: 'test' });
+  const td = await as(paid)(`/api/figures/worksheets/${ptest.id}/draft-test`, { body: { topic: 'Areas of rectangles', count: 3 } });
+  assert.equal(td.status, 200, td.text);
 });

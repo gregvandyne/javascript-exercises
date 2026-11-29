@@ -64,9 +64,10 @@ import * as L from '../services/lessons.js';
 import * as S from '../services/schools.js';
 import * as HT from '../services/homeroom-tools.js';
 import { teachingTools, toSchoolStep } from './figures.js';
+import { planLink } from '../services/teacher-tools.js';
 
 export const router = Router();
-const STATUS = { notFound: 404, chatBusy: 409, ended: 409, notEnded: 409, aiFailed: 503, tooBig: 413, slow: 429, checkSlow: 429, noAnswers: 404, answered: 409, notYet: 409 };
+const STATUS = { teacherPlan: 403, notFound: 404, chatBusy: 409, ended: 409, notEnded: 409, aiFailed: 503, tooBig: 413, slow: 429, checkSlow: 429, noAnswers: 404, answered: 409, notYet: 409 };
 const fail = (req, res, code) => res.status(STATUS[code] || 400).json({ error: req.t(`manip.errors.${code}`), code });
 const send = (req, res, r) => (r.ok ? res.json(r) : fail(req, res, r.code));
 const body = req => (req.body && typeof req.body === 'object' ? req.body : {});
@@ -95,7 +96,7 @@ router.get('/manipulatives', (req, res) => {
   const tools = embed ? '' : teachingTools(req, 'manip');
   page(req, res, {
     title: t('manip.title'), active: null, head: tools ? raw(`${CSS}<link rel="stylesheet" href="/css/figures.css?v=${VERSION}">`) : CSS, scripts: ['/js/manip.js'], i18n: ['js.manip-room', 'js.manip-chat', 'js.board-ann', 'js.manip-task-play', 'js.manip-task-list'], bodyClass: embed ? 'manip-page mp-inhr' : 'manip-page', ...(embed ? { bare: true } : {}),
-    body: html`${tools}${jsonData('page-data', { role: req.manipRole, uid: req.user.id, ...(embed ? { embed: 'hr' } : {}) })}
+    body: html`${tools}${jsonData('page-data', { role: req.manipRole, uid: req.user.id, ...(embed ? { embed: 'hr' } : {}), ...(req.manipRole === 'host' && !M.canDraft(req.user) ? { draftPlan: { href: planLink(req.user, M.on()) || '' } } : {}) })}
       <div id="manip" class="manip" data-role="${req.manipRole}"><p class="muted">${t('manip.loading')}</p></div>`,
   });
 });

@@ -4039,7 +4039,8 @@
         "text": "Text",
         "addCap": "Add",
         "forObj": "{name}",
-        "showAnswers": "Show answers"
+        "showAnswers": "Show answers",
+        "draftPlan": "Teacher plan"
       },
       "board": {
         "label": "{tool} board",
@@ -4812,7 +4813,8 @@
       "greetLine": "Tell me what this worksheet needs: the topic, the grade, how many questions.",
       "greetLineTest": "Tell me what this test should cover: the topic, the grade, how many questions.",
       "greetLineHas": "Ask me to change some questions, add more, or change the units or the grade.",
-      "loading": "Loading the worksheet…"
+      "loading": "Loading the worksheet…",
+      "oombaPlan": "Teacher plan"
     },
     "manip-chat": {
       "title": "Oomba",
@@ -9135,7 +9137,7 @@
     "title": "Plans and prices",
     "description": "Oomba Academy plans: Free, Basic, Family, Teacher and School. Playing every game is always free.",
     "heading": "Plans",
-    "intro": "Playing every game is free, and so is building with the free daily Builder messages. The Manipulatives and Figures are free for every teacher. A family plan adds extra Builder messages every month, and the Teacher plan adds the Hub and Ask Oomba.",
+    "intro": "Playing every game is free, and so is building with the free daily Builder messages. The Manipulatives and Figures are free for every teacher. A family plan adds extra Builder messages every month, and the Teacher plan adds the Hub, Ask Oomba and AI drafting in the Manipulatives and Figures.",
     "interval": {
       "label": "Billing period",
       "month": "Monthly",
@@ -9212,7 +9214,7 @@
       "title": "School plans",
       "description": "Oomba Academy for schools: the Teacher plan for each of your teachers, at one price per teacher a year, paid by card or invoice.",
       "heading": "Oomba Academy for schools",
-      "intro": "Schools buy the Teacher plan for their teachers: the Hub and Ask Oomba, at one price per teacher a year, with unlimited students and no per-student charge. The Manipulatives and Figures are free for every teacher.",
+      "intro": "Schools buy the Teacher plan for their teachers: the Hub, Ask Oomba and AI drafting in the Manipulatives and Figures, at one price per teacher a year, with unlimited students and no per-student charge. The Manipulatives and Figures are free for every teacher.",
       "what": {
         "h": "What a school gets",
         "p1": "School admins see the plan and give the seats to teachers on the school's Billing tab. Families never see anything from class."
@@ -9269,7 +9271,7 @@
       "li4": "Cancel anytime",
       "start": "Start free trial",
       "manage": "My Teacher plan",
-      "li5": "The Hub and Ask Oomba"
+      "li5": "The Hub, Ask Oomba and AI drafting in the Manipulatives and Figures"
     },
     "trial": {
       "title": "Teacher plan",
@@ -9962,7 +9964,7 @@
         "title": "The Hub in 2 minutes",
         "p": "Hand out work, watch every desk live, answer raised hands and run the day plan, all from one board."
       },
-      "plan": "The Classroom Dashboard is free for every class. The Manipulatives, their live rooms and Figures are free for every teacher."
+      "plan": "The Classroom Dashboard is free for every class. The Manipulatives, their live rooms and Figures are free for every teacher. Drafting with AI is part of the Teacher plan."
     },
     "tools": {
       "h": "New for your classroom",
@@ -9986,7 +9988,7 @@
         "open": "Open My classes"
       },
       "watch": "Watch the one-minute video",
-      "plan": "The Classroom Dashboard comes with every class. The Manipulatives, their live rooms and Figures are free for every teacher. The Hub and Ask Oomba are available with the Teacher plan.",
+      "plan": "The Classroom Dashboard comes with every class. The Manipulatives, their live rooms and Figures are free for every teacher. The Hub, Ask Oomba and AI drafting in the Manipulatives and Figures are available with the Teacher plan.",
       "try": "Try it",
       "more": "Show all {count} tools",
       "less": "Show fewer",
@@ -10927,8 +10929,8 @@
       },
       "free": {
         "need": "A free option",
-        "oomba": "Every game, your classes, lessons, the gradebook and the Classroom Dashboard are free. The Manipulatives and Figures are free for every teacher.",
-        "oombaPlans": "Every game, your classes, lessons, the gradebook and the Classroom Dashboard are free. The Manipulatives and Figures are free for every teacher. The Teacher plan adds the Hub and Ask Oomba: <a href=\"{plans}\">see the plans</a>."
+        "oomba": "Every game, your classes, lessons, the gradebook and the Classroom Dashboard are free. The Manipulatives and Figures are free for every teacher. Drafting with AI is part of the Teacher plan.",
+        "oombaPlans": "Every game, your classes, lessons, the gradebook and the Classroom Dashboard are free. The Manipulatives and Figures are free for every teacher. The Teacher plan adds the Hub, Ask Oomba and AI drafting in the Manipulatives and Figures: <a href=\"{plans}\">see the plans</a>."
       }
     },
     "why": {
@@ -12328,7 +12330,7 @@
     "faq": {
       "h": "Questions teachers ask about Oomba Live",
       "q1": "Is Oomba Live free?",
-      "a1": "Yes. Hosting live lessons, the starter question sets, your own sets and the results cost nothing, and so do the ready-made courses you can teach and give your students: {courses}. The optional <a href=\"{plans}\">Teacher plan</a> adds the paid tools: the Hub, Ask Oomba and a shared daily pool of AI builds. The Manipulatives, their live rooms and Figures are free for every teacher.",
+      "a1": "Yes. Hosting live lessons, the starter question sets, your own sets and the results cost nothing, and so do the ready-made courses you can teach and give your students: {courses}. The optional <a href=\"{plans}\">Teacher plan</a> adds the paid tools: the Hub, Ask Oomba, AI drafting in the Manipulatives and Figures, and a shared daily pool of AI builds. The Manipulatives, their live rooms and Figures are free for every teacher.",
       "q2": "Do my students need accounts?",
       "a2": "Not for an open room: students type the code and get a made-up nickname. In a class room, they use the school accounts you made for them, and their scores go into your gradebook.",
       "q3": "How many students can play?",
@@ -12337,7 +12339,7 @@
       "a4": "Yes, on any subject and at any level. Write a set of up to {items} questions with 2 to 4 answers each, paste one from a spreadsheet, let AI draft one for you to edit, or turn the questions from one of your lesson plans into a live quiz.",
       "q5": "What do students need?",
       "a5": "Any device with an up-to-date browser: Chromebooks, tablets, laptops or phones. Nothing to install. You show the lesson on the board from your own computer.",
-      "a1NoCourses": "Yes. Hosting live lessons, the starter question sets, your own sets and the results cost nothing. The optional <a href=\"{plans}\">Teacher plan</a> adds the paid tools: the Hub, Ask Oomba and a shared daily pool of AI builds. The Manipulatives, their live rooms and Figures are free for every teacher."
+      "a1NoCourses": "Yes. Hosting live lessons, the starter question sets, your own sets and the results cost nothing. The optional <a href=\"{plans}\">Teacher plan</a> adds the paid tools: the Hub, Ask Oomba, AI drafting in the Manipulatives and Figures, and a shared daily pool of AI builds. The Manipulatives, their live rooms and Figures are free for every teacher."
     },
     "own": {
       "h": "Your questions, your way",
@@ -13477,7 +13479,7 @@
     },
     "plan": {
       "on": "Available with the <a href=\"{plans}\">Teacher plan</a>",
-      "free": "Free for every teacher"
+      "free": "Free for every teacher. Drafting with AI is part of the Teacher plan."
     },
     "hub": {
       "kicker": "The Hub",
@@ -14408,7 +14410,7 @@
       "step3": "Add your students: paste their names, one per line. Each one gets a printable login card.",
       "step4": "Check your school's rules on the Settings tab. Chat between students is off unless you turn it on.",
       "teachersH": "How your teachers start",
-      "teachersText": "Teachers sign in and land on their Classroom page. Good first steps: open a class's Hub, hand out a lesson, a live game or a math tool to every desk, try a manipulative on the board, and ask Oomba to plan the day. The Hub and Ask Oomba are available with the Teacher plan. The Manipulatives and Figures are free for every teacher. The Classroom Dashboard is free for every class.",
+      "teachersText": "Teachers sign in and land on their Classroom page. Good first steps: open a class's Hub, hand out a lesson, a live game or a math tool to every desk, try a manipulative on the board, and ask Oomba to plan the day. The Hub, Ask Oomba and AI drafting in the Manipulatives and Figures are available with the Teacher plan. The Manipulatives and Figures are free for every teacher. The Classroom Dashboard is free for every class.",
       "google": "If your school uses Google Classroom, teachers can connect it from their class page to bring in their rosters and send grades back.",
       "help": "Questions? Just reply to this email. A real person answers, usually within one school day.",
       "bye": "Welcome aboard,",
@@ -17250,7 +17252,8 @@
       "answered": "That question is already finished.",
       "notYet": "Try the hints first.",
       "badRequest": "Something was missing. Try again.",
-      "homeroomTool": "{tool} is on your students’ Hub desks. Starting this room takes it off their desks."
+      "homeroomTool": "{tool} is on your students’ Hub desks. Starting this room takes it off their desks.",
+      "teacherPlan": "Drafting with AI is part of the Teacher plan."
     },
     "assigned": "{title} is assigned to {klass}: {count, plural, one {# question} other {# questions}} for each student.",
     "set": {
@@ -17320,7 +17323,8 @@
       "readyText": "Oomba finished it while you were away: {count, plural, one {# question.} other {# questions.}}",
       "readyFailed": "Oomba couldn’t finish “{title}”. Open it to try again.",
       "readyOpen": "Open it",
-      "readyDismiss": "Dismiss"
+      "readyDismiss": "Dismiss",
+      "planNote": "Drafting with AI is part of the Teacher plan. Building worksheets and tests yourself is free."
     },
     "sheet": {
       "newTitle": "New worksheet",
@@ -17365,7 +17369,8 @@
       "brief": "Describe the worksheet in a few words first.",
       "names": "Leave students' names out of the description: names never go to the AI.",
       "sameChoices": "Two options are the same. Make each one different.",
-      "topic": "Type what the test is about first."
+      "topic": "Type what the test is about first.",
+      "teacherPlan": "Drafting with AI is part of the Teacher plan."
     },
     "kinds": {
       "numberLine": {

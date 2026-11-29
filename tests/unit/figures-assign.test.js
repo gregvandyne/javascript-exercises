@@ -313,5 +313,5 @@ test('a teacher\'s Teacher plan lapses: Figures is free for every teacher (29 No
   assert.equal((await as(lee)(`/class/${C7.id}/lessons/${cl.id}`)).status, 200);
   assert.equal((await as(lee)(`/api/figures/worksheets/${w.id}/assign`, { body: { classId: C7.id } })).status, 200);
   const menu = await as(lee)('/figures');
-  assert.equal(menu.status, 200); assert.doesNotMatch(menu.text, /part of the Teacher plan/);
+  assert.equal(menu.status, 200); assert.doesNotMatch(menu.text, /Figures is part of the Teacher plan/);
 });

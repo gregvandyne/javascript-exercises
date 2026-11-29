@@ -60,6 +60,7 @@
 .mp-cap-tools{margin-top:12px}
 .mp-palette,.mp-toolsrow{display:flex;gap:8px;flex-wrap:wrap}
 .mp-pal,.mp-tbtn{display:inline-flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border-radius:var(--r-sm);border:2px solid var(--line);background:var(--card-2);color:var(--text);font:700 .9rem var(--font);cursor:pointer;text-align:start}
+.mp-tbtn.mp-plan{text-decoration:none}span.mp-tbtn.mp-plan{cursor:default}
 .mp-pal:hover,.mp-tbtn:hover{border-color:var(--accent-line)}
 .mp-pal[aria-pressed="true"],.mp-tbtn.on{background:var(--current);border-color:var(--current);color:var(--on-current)}
 .mp-pal.hot{background:var(--spark);border-color:var(--spark);color:var(--on-accent)}

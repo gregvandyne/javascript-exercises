@@ -23,7 +23,7 @@ import { q, uid, now, audit } from '../db.js';
 import { config } from '../config.js';
 import { getUser } from '../auth.js';
 import * as S from './schools.js';
-import { freeToolAccess } from './teacher-tools.js';
+import { freeToolAccess, toolAccess } from './teacher-tools.js';
 import { anthropic } from '../builder/anthropic.js';
 import * as aiBudget from './ai-budget.js';
 import { callAi, logAiFail, fallbackReason } from './ai-call.js';
@@ -59,6 +59,10 @@ export const on = () => !!config.manipulatives;
 /** May this account host (save boards with share codes, run sessions, draft with AI)? (services/teacher-tools.js
  *  freeToolAccess: every school staff member and the platform admin.) */
 export const canHost = u => freeToolAccess(u, on()) === 'yes';
+/** May this host have the AI draft a board ("Draft with AI", services/manip-drafts.js)? The tool is free for every
+ *  teacher, but its AI drafting stays a Teacher plan feature (services/teacher-tools.js toolAccess, the Oomba chat's rule;
+ *  docs/decisions.md "Manipulatives and Figures free for every teacher (29 Nov)"). */
+export const canDraft = u => canHost(u) && toolAccess(u, on()) === 'yes';
 /** A session's host, for its students: still staff the tools know (a host who left every school, or was banned, no
  *  longer keeps their students in a session). */
 const hostStill = u => freeToolAccess(u, on()) !== null;
@@ -980,6 +984,7 @@ const templateDraft = (tl, { brief, task }) => ({ title: (task ? task.split(':')
  */
 export function draftRequest(u, { tool, brief, grade = '', task = '' } = {}) {
   if (!canHost(u)) return fail('notFound');
+  if (!canDraft(u)) return fail('teacherPlan');
   const tl = toolOf(tool); if (!tl) return fail('badTool');
   const b = clipStr(brief, LIMITS.briefChars).replace(/\s+/g, ' ').trim();
   if (b.length < 3) return fail('brief');

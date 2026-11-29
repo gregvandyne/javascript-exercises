@@ -44,12 +44,13 @@ import * as FS from '../services/figures-steps.js';
 import * as CO from '../services/companion.js';
 import { canHost as manipHost } from '../services/manipulatives.js';
 import * as S from '../services/schools.js';
+import { planLink } from '../services/teacher-tools.js';
 import { requireUser } from '../auth.js';
 import { ico } from '../views/icon.js';
 import { decodeData, SOON } from '../../public/js/figures-catalog.js';
 
 export const router = Router();
-const STATUS = { notFound: 404, tooMany: 409, fullSheet: 409, tooBig: 413 };
+const STATUS = { teacherPlan: 403, notFound: 404, tooMany: 409, fullSheet: 409, tooBig: 413 };
 /** Assign's own refusals (figures.assign.errors.*): which question has no answer, a class that isn't theirs, dates. */
 const ASSIGN_ERRORS = ['empty', 'noAnswer', 'noClass', 'badDate', 'dueBeforeOpen', 'needsDue', 'started'];
 const fail = (req, res, r) => res.status(STATUS[r.code] || 400).json({ error: req.t(`figures.errors.${r.code}`), code: r.code, ...(r.problems ? { problems: r.problems } : {}) });
@@ -90,6 +91,12 @@ export function teachingTools(req, current) {
   const t = req.t, a = (href, k, label) => html`<a class="fg-tool${current === k ? ' on' : ''}" href="${href}"${current === k ? raw(' aria-current="page"') : ''}>${label}</a>`;
   return html`<nav class="fg-tools" aria-label="${t('figures.tools.label')}"><span class="fg-tools-l">${t('figures.tools.label')}</span>${a('/manipulatives', 'manip', t('figures.tools.manipulatives'))}${a('/figures', 'figures', t('figures.tools.figures'))}</nav>`;
 }
+/** "Describe what you need" for a teacher without the Teacher plan: drafting with AI is the plan's (services/figures.js
+ *  canDraft); building by hand (the links under it) stays free. The button goes to /plans while that page is there. */
+function planBox(req, u) {
+  const t = req.t, href = planLink(u, F.on());
+  return html`<p class="fgd-plan" id="fgd-plan">${ico('✨', { size: 18 })} ${t('figures.menu.planNote')}</p>${href ? html`<p><a class="btn btn-primary btn-sm" href="${href}">${t('plans.staff.toSchool')}</a></p>` : ''}`;
+}
 const dateOf = (req, ms) => new Intl.DateTimeFormat(localeInfo(req.locale).intl || 'en-US', { month: 'short', day: 'numeric' }).format(new Date(ms));
 const crumbs = (t, list) => html`<nav class="fg-crumbs" aria-label="${t('figures.crumbs')}">${list.map(([href, label], i) => (href ? html`<a href="${href}">${label}</a>` : html`<b>${label}</b>`)).map((x, i) => (i ? html` <span aria-hidden="true">/</span> ${x}` : x))}</nav>`;
 
@@ -124,7 +131,7 @@ router.get('/figures', (req, res) => {
         <h1>${t('figures.title')}</h1></header>
       <p class="fg-lead">${t('figures.menu.pitch')}</p>
       <div class="fg-top">
-        <section class="fg-build" aria-labelledby="fgd-h"><h2 id="fgd-h">${t('figures.menu.describeTitle')}</h2><p>${t('figures.menu.describeText')}</p>
+        <section class="fg-build" aria-labelledby="fgd-h"><h2 id="fgd-h">${t('figures.menu.describeTitle')}</h2>${F.canDraft(u) ? html`<p>${t('figures.menu.describeText')}</p>
           <form id="fgd-form" class="fgd-form" novalidate>
             <label class="sr-only" for="fgd-in">${t('figures.menu.describeLabel')}</label>
             <textarea class="fgd-in" id="fgd-in" name="text" rows="3" maxlength="1000" dir="auto" placeholder="${t('figures.menu.describeHint')}"></textarea>
@@ -135,7 +142,7 @@ router.get('/figures', (req, res) => {
               <button class="btn btn-hot fgd-go" type="submit" id="fgd-go">${ico('✨', { size: 18 })} ${t('figures.menu.draftIt')}</button></div>
             <p class="fgd-err" id="fgd-err" role="alert" hidden></p>
             <p class="fgd-priv">${ico('🔒', { size: 16 })} ${t('figures.menu.privacy')}</p>
-          </form>
+          </form>` : planBox(req, u)}
           <p class="fgd-scratch"><a href="/figures/worksheets/new">${t('figures.menu.scratch')}</a> · <a href="/figures/tests/new">${t('figures.menu.blankTest')}</a></p></section>
         <section class="panel fg-minebox"><h2>${t('figures.menu.mine')}</h2>${readyNotes}${mine}</section>
       </div>
@@ -197,7 +204,10 @@ function builder(req, res, w, { purpose = w ? w.purpose : 'worksheet' } = {}) {
       ${jsonData('fg-sheet', { id: w ? w.id : null, purpose,
         // The worksheet itself, so the first paint shows its real title and questions (chat audit 3: a blank "Untitled
         // worksheet / No questions yet" showed while it loaded).
-        worksheet: w ? view(req, w.id) : null, lesson, ai: F.aiPref(u), startAi: req.query.ai === '1', kinds, subjects: Object.fromEntries(F.SUBJECTS.map(s => [s, subjName(t, s)])), untitled: t(test ? 'figures.sheet.untitledTest' : 'figures.sheet.untitled'),
+        worksheet: w ? view(req, w.id) : null, lesson, ai: F.aiPref(u), startAi: req.query.ai === '1', kinds,
+        // Oomba drafting here is the Teacher plan's (services/teacher-tools.js toolAccess): without it, the Oomba button
+        // says so and links to /plans, and "Ask Oomba about this" is left out (no dead buttons).
+        ...(F.canDraft(u) ? {} : { aiPlan: { href: planLink(u, F.on()) || '' } }), subjects: Object.fromEntries(F.SUBJECTS.map(s => [s, subjName(t, s)])), untitled: t(test ? 'figures.sheet.untitledTest' : 'figures.sheet.untitled'),
         classes: lesson ? [] : FS.classesFor(u).map(c => ({ id: c.id, name: c.name, school: c.school_name || '' })) })}
       <div id="fg-sheet-app" class="fg-sheet"><p class="muted">${t('figures.loading')}</p></div>`,
   });

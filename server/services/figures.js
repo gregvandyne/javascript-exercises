@@ -18,7 +18,7 @@
 import { q, uid, now, audit } from '../db.js';
 import { config } from '../config.js';
 import * as S from './schools.js';
-import { freeToolAccess } from './teacher-tools.js';
+import { freeToolAccess, toolAccess } from './teacher-tools.js';
 import { anthropic } from '../builder/anthropic.js';
 import * as aiBudget from './ai-budget.js';
 import { hasProfanity, personalInfo } from './textfilter.js';
@@ -47,6 +47,9 @@ export const on = () => !!config.figures;
 /** May this account make figures and worksheets? (services/teacher-tools.js freeToolAccess, shared with the
  *  Manipulatives: every school staff member and the platform admin.) */
 export const canMake = u => freeToolAccess(u, on()) === 'yes';
+/** May this teacher have the AI draft a worksheet or test (the one-shot drafts)? Figures is free for every teacher, but
+ *  its AI drafting stays a Teacher plan feature (services/teacher-tools.js toolAccess, the Oomba chat's rule). */
+export const canDraft = u => canMake(u) && toolAccess(u, on()) === 'yes';
 /** 'teacher' | null (the normal 404). */
 export const roleOf = u => (canMake(u) ? 'teacher' : null);
 
@@ -728,6 +731,7 @@ export function repairDraft(raw, { max = LIMITS.draftMax, lang = 'en' } = {}) {
  */
 export async function draftWorksheet(u, id, { brief, grade = '', count = 6 } = {}) {
   const w = ownWorksheet(u, id); if (!w) return fail('notFound');
+  if (!canDraft(u)) return fail('teacherPlan');
   const b = clipStr(brief, LIMITS.briefChars).replace(/\s+/g, ' ').trim();
   if (b.length < 3) return fail('brief');
   const p = textProblem(b); if (p) return fail(p);
@@ -846,6 +850,7 @@ export function templateTest({ topic = '', subject = '', grade = '', count = 6, 
  */
 export async function draftTest(u, id, { topic, grade = '', subject = '', count = 8 } = {}) {
   const w = ownWorksheet(u, id); if (!w || w.purpose !== 'test') return fail('notFound');
+  if (!canDraft(u)) return fail('teacherPlan');
   const b = clipStr(topic, LIMITS.briefChars).replace(/\s+/g, ' ').trim();
   if (b.length < 3) return fail('topic');
   const p = textProblem(b); if (p) return fail(p);

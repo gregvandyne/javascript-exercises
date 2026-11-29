@@ -12,8 +12,10 @@
 //     or off. A teacher account that has not made or joined a school yet is not staff: the tools' pages send it to the
 //     sign-up's school step (routes/figures.js toSchoolStep).
 //
-// toolAccess(u, on): a Teacher plan tool, today Oomba, the teaching companion (services/companion-settings.js
-// companionFor). Unchanged since 22 Nov:
+// toolAccess(u, on): a Teacher plan tool: Oomba, the teaching companion (services/companion-settings.js companionFor),
+// and the free tools' own AI drafting (services/manipulatives.js canDraft, "Draft with AI"; services/figures.js canDraft,
+// the one-shot worksheet and test drafts; the owner, 29 Nov 2026: the tools' AI drafts stay a Teacher plan feature).
+// Making boards, worksheets and tests by hand stays free. Unchanged since 22 Nov:
 //   - never the people above; the platform admin, and school staff on the tester list (MANIPULATIVES_USERS): always;
 //   - while paid plans are on for everyone (billing on and BILLING_PUBLIC=1), school staff with the Teacher plan
 //     (services/teacher-plan.js teacherPlan: their own plan or a grant, a 14-day trial included, or a school's teacher
@@ -38,8 +40,11 @@ export function freeToolAccess(u, on = true) {
   if (!on || !u || u.is_guest || u.banned || isGrownup(u)) return null;
   return S.isPlatformAdmin(u) || S.isSchoolStaff(u) ? 'yes' : null;
 }
+/** Where a staff member without a Teacher plan tool goes to get it: /plans while paid plans are on for everyone, else ''
+ *  (no page to send them to: the button only says it is part of the Teacher plan). null when they have it. */
+export const planLink = (u, on = true) => (toolAccess(u, on) === 'yes' ? null : plansOn() ? '/plans' : '');
 /**
- * A Teacher plan tool (Oomba) for this account, behind a switch (on): 'yes' (may use it), 'plan' (school staff without
+ * A Teacher plan tool (Oomba, the tools' AI drafting) for this account, behind a switch (on): 'yes' (may use it), 'plan' (school staff without
  * the Teacher plan, while plans are on) or null (the normal 404).
  */
 export function toolAccess(u, on = true) {

@@ -91,12 +91,18 @@ const lessonBox = () => `<div class="fg-assign fg-tolesson"><button class="btn b
       <p class="muted fg-small" id="fg-save-why">${esc(P.lesson.started ? t('js.figures-sheet.lessonStarted') : t(P.lesson.stepId ? 'js.figures-sheet.saveLessonAgain' : 'js.figures-sheet.saveLessonHint', { title: P.lesson.title }))}</p>
       <p class="err" id="fg-save-err" role="alert"></p>
       <a class="btn btn-sm" href="/teach/lessons/${esc(P.lesson.id)}">${esc(t('js.figures-sheet.backToLesson'))}</a></div>`;
+/** Oomba's button: the chat, or (P.aiPlan: no Teacher plan) what it is part of, with the link to /plans when there is one. */
+function oombaButton() {
+  if (!P.aiPlan) return `<button type="button" class="fg-oomba" id="fg-oomba">${oombaMark(26)}<span>${esc(t('js.figures-sheet.oomba'))}</span></button>`;
+  const inner = `${oombaMark(26)}<span>${esc(t('js.figures-sheet.oomba'))}</span> <span class="fg-plantag">${esc(t('js.figures-sheet.oombaPlan'))}</span>`;
+  return P.aiPlan.href ? `<a class="fg-oomba fg-oomba-plan" id="fg-oomba-plan" href="${esc(P.aiPlan.href)}">${inner}</a>` : `<span class="fg-oomba fg-oomba-plan" id="fg-oomba-plan">${inner}</span>`;
+}
 function shell() {
   const tabs = `<div class="chips fg-picktabs" role="group" aria-label="${esc(t('js.figures-sheet.subjects'))}">${Object.entries(P.subjects).map(([s, name]) => `<button class="chip${s === pickSubject ? ' on' : ''}" type="button" data-pick="${esc(s)}" aria-pressed="${s === pickSubject}">${esc(name)}</button>`).join('')}</div>`;
   app.innerHTML = `<div class="fg-sh-head">
     <label class="fg-titlebox"><span class="sr-only">${esc(t('js.figures-sheet.title'))}</span><input class="input fg-titlein" id="fg-title" maxlength="80" placeholder="${esc(P.untitled)}"></label>
     <label class="fg-grade"><span>${esc(t('js.figures-sheet.grade'))}</span><select class="input" id="fg-grade"><option value="">${esc(t('js.figures-sheet.anyGrade'))}</option>${['K', ...Array.from({ length: 12 }, (_, i) => String(i + 1))].map(g => `<option value="${g}">${esc(t('js.figures-sheet.gradeN', { grade: g }))}</option>`).join('')}</select></label>
-    <button type="button" class="fg-oomba" id="fg-oomba">${oombaMark(26)}<span>${esc(t('js.figures-sheet.oomba'))}</span></button></div>
+    ${oombaButton()}</div>
   <div class="chips fg-halves" role="group" aria-label="${esc(t('js.figures-sheet.halves'))}"><button class="chip" type="button" data-half="sheet">${esc(t('js.figures-sheet.halfSheet'))}</button><button class="chip" type="button" data-half="preview">${esc(t('js.figures-sheet.preview'))}</button></div>
   <div class="fg-sh-grid"><div class="fg-sh-main">
     <div id="fg-note" role="status"></div><p class="sr-only" id="fg-moved" role="status" aria-live="polite"></p>
@@ -143,7 +149,7 @@ function draw(wait = false) {
       ${it.hasGen ? `<button class="btn fg-icon" type="button" id="fg-rg-${esc(it.id)}" data-act="regen" aria-label="${esc(t('js.figures-sheet.regenN', { n: i + 1 }))}" title="${esc(t('js.figures-sheet.regen'))}"><span aria-hidden="true">⟳</span></button>` : ''}
       ${moreMenu({ label: t('js.figures-sheet.moreN', { n: i + 1 }), btnId: `fg-mb-${it.id}`, items: menuItem('up', t('js.figures-sheet.up'), { icon: '↑', attrs: i ? ' aria-keyshortcuts="Alt+ArrowUp"' : ' disabled' })
         + menuItem('down', t('js.figures-sheet.down'), { icon: '↓', attrs: i < items.length - 1 ? ' aria-keyshortcuts="Alt+ArrowDown"' : ' disabled' })
-        + menuItem('swap', t('js.figures-sheet.swapMenu'), { icon: '⇄' }) + menuItem('ask', t('js.figures-sheet.askOomba'), { icon: '💬' }) + menuSep() + menuItem('del', t('js.figures-sheet.delete'), { danger: true, icon: '🗑' }) })}</div></li>`).join('')
+        + menuItem('swap', t('js.figures-sheet.swapMenu'), { icon: '⇄' }) + (P.aiPlan ? '' : menuItem('ask', t('js.figures-sheet.askOomba'), { icon: '💬' })) + menuSep() + menuItem('del', t('js.figures-sheet.delete'), { danger: true, icon: '🗑' }) })}</div></li>`).join('')
     // a saved worksheet not read yet: a neutral line, never "No questions yet" before it is known
     : !W && P.id ? `<li class="fg-empty muted">${esc(t('js.figures-sheet.loading'))}</li>`
     : `<li class="fg-empty muted">${esc(t(chat && chat.state().chat.pending ? 'js.figures-sheet.draftingHere' : 'js.figures-sheet.empty'))}</li>`;

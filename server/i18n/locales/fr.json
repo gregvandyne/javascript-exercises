@@ -3980,6 +3980,9 @@
       "host": {
         "homeroomTool": "{tool} est sur les bureaux du Hub de vos élèves. Lancer cette salle le retire de leurs bureaux. Leur travail est conservé.",
         "startRoom": "Lancer la salle"
+      },
+      "side": {
+        "draftPlan": "Forfait Enseignant"
       }
     },
     "manip-room": {
@@ -4438,7 +4441,8 @@
       "greetLine": "Dis-moi ce qu’il faut sur cette fiche : le thème, le niveau, combien de questions.",
       "greetLineTest": "Dis-moi ce que ce contrôle doit couvrir : le thème, le niveau, combien de questions.",
       "greetLineHas": "Demande-moi de changer des questions, d’en ajouter ou de changer les unités ou le niveau.",
-      "loading": "Chargement de la fiche…"
+      "loading": "Chargement de la fiche…",
+      "oombaPlan": "Forfait Enseignant"
     },
     "manip-chat": {
       "title": "Oomba",
@@ -8069,7 +8073,7 @@
     "title": "Offres et tarifs",
     "description": "Les formules d’Oomba Academy : Gratuit, Basic, Famille, Enseignant et École. Jouer à tous les jeux est toujours gratuit.",
     "heading": "Offres",
-    "intro": "Jouer à tous les jeux est gratuit, tout comme créer avec les messages gratuits du jour pour le Constructeur. Les manipulables et Figures sont gratuits pour tous les enseignants. Un abonnement famille ajoute des messages supplémentaires pour le Constructeur chaque mois, et le forfait Enseignant ajoute le Hub et Demander à Oomba.",
+    "intro": "Jouer à tous les jeux est gratuit, tout comme créer avec les messages gratuits du jour pour le Constructeur. Les manipulables et Figures sont gratuits pour tous les enseignants. Un abonnement famille ajoute des messages supplémentaires pour le Constructeur chaque mois, et le forfait Enseignant ajoute le Hub, Demander à Oomba et les brouillons par IA dans les manipulables et Figures.",
     "interval": {
       "label": "Période de facturation",
       "month": "Mensuel",
@@ -8146,7 +8150,7 @@
       "title": "Abonnements école",
       "description": "Oomba Academy pour les écoles : la formule Enseignant pour chacun de vos enseignants, un prix par enseignant et par an, payé par carte ou sur facture.",
       "heading": "Oomba Academy pour les écoles",
-      "intro": "Les écoles achètent le forfait Enseignant pour leurs enseignants : le Hub et Demander à Oomba, à un prix par enseignant et par an, avec des élèves illimités et aucun frais par élève. Les manipulables et Figures sont gratuits pour tous les enseignants.",
+      "intro": "Les écoles achètent le forfait Enseignant pour leurs enseignants : le Hub, Demander à Oomba et les brouillons par IA dans les manipulables et Figures, à un prix par enseignant et par an, avec des élèves illimités et aucun frais par élève. Les manipulables et Figures sont gratuits pour tous les enseignants.",
       "what": {
         "h": "Ce que reçoit une école",
         "p1": "Les administrateurs de l’école voient la formule et attribuent les places aux enseignants dans l’onglet Facturation de l’école. Les familles ne voient jamais rien de la classe."
@@ -8203,7 +8207,7 @@
       "li4": "Résiliable à tout moment",
       "start": "Commencer l’essai gratuit",
       "manage": "Ma formule Enseignant",
-      "li5": "Le Hub et Demander à Oomba"
+      "li5": "Le Hub, Demander à Oomba et les brouillons par IA dans les manipulables et Figures"
     },
     "trial": {
       "title": "Formule Enseignant",
@@ -8582,7 +8586,7 @@
         "title": "Le Hub en 2 minutes",
         "p": "Distribuez le travail, suivez chaque pupitre en direct, répondez aux mains levées et menez le plan de la journée, depuis un seul tableau."
       },
-      "plan": "Le tableau de bord de la classe est gratuit pour chaque classe. Les manipulables, leurs salles en direct et Figures sont gratuits pour tous les enseignants."
+      "plan": "Le tableau de bord de la classe est gratuit pour chaque classe. Les manipulables, leurs salles en direct et Figures sont gratuits pour tous les enseignants. Les brouillons par IA font partie du forfait Enseignant."
     },
     "tools": {
       "h": "Nouveau pour votre classe",
@@ -8606,7 +8610,7 @@
         "open": "Ouvrir Mes classes"
       },
       "watch": "Voir la vidéo d’une minute",
-      "plan": "Le tableau de bord de la classe est inclus avec chaque classe. Les manipulables, leurs salles en direct et Figures sont gratuits pour tous les enseignants. Le Hub et Demander à Oomba sont disponibles avec le forfait Enseignant.",
+      "plan": "Le tableau de bord de la classe est inclus avec chaque classe. Les manipulables, leurs salles en direct et Figures sont gratuits pour tous les enseignants. Le Hub, Demander à Oomba et les brouillons par IA dans les manipulables et Figures sont disponibles avec le forfait Enseignant.",
       "try": "L’essayer",
       "more": "Voir les {count} outils",
       "less": "Voir moins",
@@ -9528,8 +9532,8 @@
       },
       "free": {
         "need": "Une option gratuite",
-        "oomba": "Tous les jeux, vos classes, les leçons, le carnet de notes et le tableau de bord de la classe sont gratuits. Les manipulables et Figures sont gratuits pour tous les enseignants.",
-        "oombaPlans": "Tous les jeux, vos classes, les leçons, le carnet de notes et le tableau de bord de la classe sont gratuits. Les manipulables et Figures sont gratuits pour tous les enseignants. La formule Enseignant ajoute le Hub et Demander à Oomba : <a href=\"{plans}\">voir les formules</a>."
+        "oomba": "Tous les jeux, vos classes, les leçons, le carnet de notes et le tableau de bord de la classe sont gratuits. Les manipulables et Figures sont gratuits pour tous les enseignants. Les brouillons par IA font partie du forfait Enseignant.",
+        "oombaPlans": "Tous les jeux, vos classes, les leçons, le carnet de notes et le tableau de bord de la classe sont gratuits. Les manipulables et Figures sont gratuits pour tous les enseignants. La formule Enseignant ajoute le Hub, Demander à Oomba et les brouillons par IA dans les manipulables et Figures : <a href=\"{plans}\">voir les formules</a>."
       }
     },
     "why": {
@@ -10929,7 +10933,7 @@
     "faq": {
       "h": "Les questions des enseignants sur Oomba Live",
       "q1": "Oomba Live est-il gratuit ?",
-      "a1": "Oui. Animer des leçons en direct, les séries de départ, vos propres séries et les résultats ne coûtent rien, pas plus que les cours prêts à l'emploi que vous pouvez enseigner et donner à vos élèves : {courses}. Le <a href=\"{plans}\">forfait Enseignant</a>, facultatif, ajoute les outils payants : le Hub, Demander à Oomba et une réserve quotidienne partagée de créations par IA. Les Manipulables, leurs salles en direct et Figures sont gratuits pour tous les enseignants.",
+      "a1": "Oui. Animer des leçons en direct, les séries de départ, vos propres séries et les résultats ne coûtent rien, pas plus que les cours prêts à l'emploi que vous pouvez enseigner et donner à vos élèves : {courses}. Le <a href=\"{plans}\">forfait Enseignant</a>, facultatif, ajoute les outils payants : le Hub, Demander à Oomba, les brouillons par IA dans les Manipulables et Figures, et une réserve quotidienne partagée de créations par IA. Les Manipulables, leurs salles en direct et Figures sont gratuits pour tous les enseignants.",
       "q2": "Mes élèves ont-ils besoin d’un compte ?",
       "a2": "Pas pour une salle ouverte : les élèves tapent le code et reçoivent un surnom inventé. Dans une salle de classe, ils utilisent les comptes école que vous avez créés pour eux, et leurs scores vont dans votre carnet de notes.",
       "q3": "Combien d’élèves peuvent jouer ?",
@@ -10938,7 +10942,7 @@
       "a4": "Oui, dans toutes les matières et à tous les niveaux. Écrivez une série de {items} questions maximum avec 2 à 4 réponses chacune, collez-en une depuis un tableur, laissez l’IA en rédiger une à modifier, ou transformez les questions d’un de vos plans de cours en quiz en direct.",
       "q5": "De quoi les élèves ont-ils besoin ?",
       "a5": "N’importe quel appareil avec un navigateur à jour : Chromebooks, tablettes, ordinateurs portables ou téléphones. Rien à installer. Vous affichez la leçon au tableau depuis votre ordinateur.",
-      "a1NoCourses": "Oui. Animer des leçons en direct, les séries de départ, vos propres séries et les résultats ne coûtent rien. Le <a href=\"{plans}\">forfait Enseignant</a>, facultatif, ajoute les outils payants : le Hub, Demander à Oomba et une réserve quotidienne partagée de créations par IA. Les Manipulables, leurs salles en direct et Figures sont gratuits pour tous les enseignants."
+      "a1NoCourses": "Oui. Animer des leçons en direct, les séries de départ, vos propres séries et les résultats ne coûtent rien. Le <a href=\"{plans}\">forfait Enseignant</a>, facultatif, ajoute les outils payants : le Hub, Demander à Oomba, les brouillons par IA dans les Manipulables et Figures, et une réserve quotidienne partagée de créations par IA. Les Manipulables, leurs salles en direct et Figures sont gratuits pour tous les enseignants."
     },
     "own": {
       "h": "Vos questions, à votre façon",
@@ -11917,7 +11921,7 @@
     },
     "plan": {
       "on": "Disponible avec le <a href=\"{plans}\">forfait Enseignant</a>",
-      "free": "Gratuit pour tous les enseignants"
+      "free": "Gratuit pour tous les enseignants. Les brouillons par IA font partie du forfait Enseignant."
     },
     "hub": {
       "kicker": "Le Hub",
@@ -12944,7 +12948,7 @@
       "step3": "Ajoutez vos élèves : collez leurs noms, un par ligne. Chacun reçoit une carte de connexion à imprimer.",
       "step4": "Vérifiez les règles de votre école dans l'onglet Paramètres. Le chat entre élèves est désactivé, sauf si vous l'activez.",
       "teachersH": "Comment vos enseignants démarrent",
-      "teachersText": "Les enseignants se connectent et arrivent sur leur page Ma classe. Bons premiers pas : ouvrir le Hub d'une classe, distribuer une leçon, un jeu en direct ou un outil de maths à chaque pupitre, essayer un manipulable au tableau et demander à Oomba de planifier la journée. Le Hub et Demander à Oomba sont disponibles avec le forfait Enseignant. Les manipulables et Figures sont gratuits pour tous les enseignants. Le tableau de bord de classe est gratuit pour chaque classe.",
+      "teachersText": "Les enseignants se connectent et arrivent sur leur page Ma classe. Bons premiers pas : ouvrir le Hub d'une classe, distribuer une leçon, un jeu en direct ou un outil de maths à chaque pupitre, essayer un manipulable au tableau et demander à Oomba de planifier la journée. Le Hub, Demander à Oomba et les brouillons par IA dans les manipulables et Figures sont disponibles avec le forfait Enseignant. Les manipulables et Figures sont gratuits pour tous les enseignants. Le tableau de bord de classe est gratuit pour chaque classe.",
       "google": "Si votre école utilise Google Classroom, les enseignants peuvent le connecter depuis la page de leur classe pour importer leurs listes d'élèves et renvoyer les notes.",
       "help": "Des questions ? Répondez simplement à cet e-mail. Une vraie personne vous répond, en général sous un jour d'école.",
       "bye": "Bienvenue !",
@@ -15803,7 +15807,8 @@
       "readyText": "Oomba l’a terminé pendant ton absence : {count, plural, one {# question.} other {# questions.}}",
       "readyFailed": "Oomba n’a pas pu terminer « {title} ». Ouvre-le pour réessayer.",
       "readyOpen": "L’ouvrir",
-      "readyDismiss": "Masquer"
+      "readyDismiss": "Masquer",
+      "planNote": "Les brouillons par IA font partie du forfait Enseignant. Créer vous-même des fiches et des tests est gratuit."
     },
     "sheet": {
       "newTitle": "Nouvelle fiche",
@@ -15848,7 +15853,8 @@
       "brief": "Décrivez d'abord la fiche en quelques mots.",
       "names": "Ne mettez pas de noms d'élèves dans la description : les noms ne sont jamais envoyés à l'IA.",
       "sameChoices": "Deux options sont identiques. Rendez-les toutes différentes.",
-      "topic": "Écrivez d'abord le sujet du contrôle."
+      "topic": "Écrivez d'abord le sujet du contrôle.",
+      "teacherPlan": "Les brouillons par IA font partie du forfait Enseignant."
     },
     "kinds": {
       "numberLine": {
@@ -16295,7 +16301,8 @@
     "errors": {
       "chatBusy": "Oomba répond encore à ton dernier message. Attends un instant.",
       "emptyArea": "Ta zone est vide. Mets-y quelque chose, puis envoie-la.",
-      "homeroomTool": "{tool} est sur les bureaux du Hub de vos élèves. Lancer cette salle le retire de leurs bureaux."
+      "homeroomTool": "{tool} est sur les bureaux du Hub de vos élèves. Lancer cette salle le retire de leurs bureaux.",
+      "teacherPlan": "Les brouillons par IA font partie du forfait Enseignant."
     }
   },
   "proof": {

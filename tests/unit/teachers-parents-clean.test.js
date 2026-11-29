@@ -65,7 +65,7 @@ test('/teachers: the removed sections are gone; the new tools lead, with real sc
   assert.doesNotMatch(tools, /Grammar Lab/, 'Grammar Lab only while it is open to every visitor');
   // The one "free": the Manipulatives, their rooms and Figures are free for every teacher (docs/decisions.md
   // "Manipulatives and Figures free for every teacher (29 Nov)"); nothing else is called free.
-  assert.equal((tools.match(/<p class="lp-plan">Free for every teacher<\/p>/g) || []).length, 3, 'the board, the room and Figures');
+  assert.equal((tools.match(/<p class="lp-plan">Free for every teacher\. Drafting with AI is part of the Teacher plan\.<\/p>/g) || []).length, 3, 'the board, the room and Figures');
   assert.doesNotMatch(tools.replace(/free for every teacher/gi, ''), /\bfree\b/i);
   // The teaching loop: two screens side by side, the gradebook and the written feedback.
   const loop = /<section class="lp-sec" id="teach-loop"[\s\S]*?<\/section>/.exec(m)[0];

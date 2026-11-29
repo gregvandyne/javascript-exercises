@@ -100,7 +100,7 @@ test('who can open it (docs/decisions.md "Manipulatives and Figures free for eve
       assert.match(ok.headers.get('cache-control'), /no-store/);
       assert.match(ok.text, /<meta name="robots" content="noindex/);
       assert.match(ok.text, /\/js\/figures\.js/);
-      assert.doesNotMatch(ok.text, /fg-testing|only you can see this|part of the Teacher plan/, 'no tester banner, no plan page');
+      assert.doesNotMatch(ok.text, /fg-testing|only you can see this|Figures is part of the Teacher plan/, 'no tester banner, no plan page');
       assert.equal((await as(who)('/api/figures/state')).status, 200);
     }
   });

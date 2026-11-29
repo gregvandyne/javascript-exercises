@@ -3980,6 +3980,9 @@
       "host": {
         "homeroomTool": "{tool} está en los escritorios del Hub de tus alumnos. Iniciar esta sala lo quita de sus escritorios. Su trabajo se conserva.",
         "startRoom": "Iniciar sala"
+      },
+      "side": {
+        "draftPlan": "Plan Docente"
       }
     },
     "manip-room": {
@@ -4438,7 +4441,8 @@
       "greetLine": "Dime qué necesita esta hoja: el tema, el grado y cuántas preguntas.",
       "greetLineTest": "Dime qué debe cubrir esta prueba: el tema, el grado y cuántas preguntas.",
       "greetLineHas": "Pídeme cambiar preguntas, agregar más o cambiar las unidades o el grado.",
-      "loading": "Cargando la hoja de trabajo…"
+      "loading": "Cargando la hoja de trabajo…",
+      "oombaPlan": "Plan Docente"
     },
     "manip-chat": {
       "title": "Oomba",
@@ -8069,7 +8073,7 @@
     "title": "Planes y precios",
     "description": "Planes de Oomba Academy: Gratis, Basic, Familiar, Docente y Escolar. Jugar a todos los juegos siempre es gratis.",
     "heading": "Planes",
-    "intro": "Jugar a todos los juegos es gratis, y también crear con los mensajes gratis diarios para el Constructor. Los manipulativos y Figures son gratis para todos los docentes. Un plan familiar agrega mensajes extra para el Constructor cada mes, y el plan Docente agrega el Hub y Pregúntale a Oomba.",
+    "intro": "Jugar a todos los juegos es gratis, y también crear con los mensajes gratis diarios para el Constructor. Los manipulativos y Figures son gratis para todos los docentes. Un plan familiar agrega mensajes extra para el Constructor cada mes, y el plan Docente agrega el Hub, Pregúntale a Oomba y la redacción con IA en los manipulativos y Figures.",
     "interval": {
       "label": "Período de facturación",
       "month": "Mensual",
@@ -8146,7 +8150,7 @@
       "title": "Planes escolares",
       "description": "Oomba Academy para escuelas: el plan Docente para cada uno de sus docentes, un precio por docente al año, con tarjeta o factura.",
       "heading": "Oomba Academy para escuelas",
-      "intro": "Las escuelas compran el plan Docente para sus docentes: el Hub y Pregúntale a Oomba, a un precio por docente al año, con estudiantes ilimitados y sin cargo por estudiante. Los manipulativos y Figures son gratis para todos los docentes.",
+      "intro": "Las escuelas compran el plan Docente para sus docentes: el Hub, Pregúntale a Oomba y la redacción con IA en los manipulativos y Figures, a un precio por docente al año, con estudiantes ilimitados y sin cargo por estudiante. Los manipulativos y Figures son gratis para todos los docentes.",
       "what": {
         "h": "Qué recibe una escuela",
         "p1": "Los administradores de la escuela ven el plan y asignan los lugares a los docentes en la pestaña Facturación de la escuela. Las familias nunca ven nada de la clase."
@@ -8203,7 +8207,7 @@
       "li4": "Cancele cuando quiera",
       "start": "Empezar la prueba gratis",
       "manage": "Mi plan Docente",
-      "li5": "El Hub y Pregúntale a Oomba"
+      "li5": "El Hub, Pregúntale a Oomba y la redacción con IA en los manipulativos y Figures"
     },
     "trial": {
       "title": "Plan Docente",
@@ -8582,7 +8586,7 @@
         "title": "El Hub en 2 minutos",
         "p": "Reparte tareas, mira cada pupitre en directo, atiende las manos levantadas y sigue el plan del día, todo desde un solo tablero."
       },
-      "plan": "El panel de clase es gratis para cada clase. Los manipulativos, sus salas en vivo y Figures son gratis para todos los docentes."
+      "plan": "El panel de clase es gratis para cada clase. Los manipulativos, sus salas en vivo y Figures son gratis para todos los docentes. La redacción con IA es parte del plan Docente."
     },
     "tools": {
       "h": "Novedades para su aula",
@@ -8606,7 +8610,7 @@
         "open": "Abrir Mis clases"
       },
       "watch": "Ver el video de un minuto",
-      "plan": "El panel de clase viene con cada clase. Los manipulativos, sus salas en vivo y Figures son gratis para todos los docentes. El Hub y Pregúntale a Oomba están disponibles con el plan Docente.",
+      "plan": "El panel de clase viene con cada clase. Los manipulativos, sus salas en vivo y Figures son gratis para todos los docentes. El Hub, Pregúntale a Oomba y la redacción con IA en los manipulativos y Figures están disponibles con el plan Docente.",
       "try": "Pruébelo",
       "more": "Ver las {count} herramientas",
       "less": "Ver menos",
@@ -9528,8 +9532,8 @@
       },
       "free": {
         "need": "Una opción gratis",
-        "oomba": "Todos los juegos, sus clases, las lecciones, el libro de calificaciones y el panel de clase son gratis. Los manipulativos y Figures son gratis para todos los docentes.",
-        "oombaPlans": "Todos los juegos, sus clases, las lecciones, el libro de calificaciones y el panel de clase son gratis. Los manipulativos y Figures son gratis para todos los docentes. El plan Docente añade el Hub y Pregúntale a Oomba: <a href=\"{plans}\">vea los planes</a>."
+        "oomba": "Todos los juegos, sus clases, las lecciones, el libro de calificaciones y el panel de clase son gratis. Los manipulativos y Figures son gratis para todos los docentes. La redacción con IA es parte del plan Docente.",
+        "oombaPlans": "Todos los juegos, sus clases, las lecciones, el libro de calificaciones y el panel de clase son gratis. Los manipulativos y Figures son gratis para todos los docentes. El plan Docente añade el Hub, Pregúntale a Oomba y la redacción con IA en los manipulativos y Figures: <a href=\"{plans}\">vea los planes</a>."
       }
     },
     "why": {
@@ -10929,7 +10933,7 @@
     "faq": {
       "h": "Preguntas de docentes sobre Oomba Live",
       "q1": "¿Oomba Live es gratis?",
-      "a1": "Sí. Dirigir lecciones en vivo, los conjuntos de inicio, sus propios conjuntos y los resultados no cuestan nada, y tampoco los cursos listos que puede enseñar y dar a sus estudiantes: {courses}. El <a href=\"{plans}\">plan Docente</a> opcional añade las herramientas de pago: el Hub, Pregúntale a Oomba y una reserva diaria compartida de creaciones con IA. Los Manipulativos, sus salas en vivo y Figures son gratis para todos los docentes.",
+      "a1": "Sí. Dirigir lecciones en vivo, los conjuntos de inicio, sus propios conjuntos y los resultados no cuestan nada, y tampoco los cursos listos que puede enseñar y dar a sus estudiantes: {courses}. El <a href=\"{plans}\">plan Docente</a> opcional añade las herramientas de pago: el Hub, Pregúntale a Oomba, la redacción con IA en los Manipulativos y Figures, y una reserva diaria compartida de creaciones con IA. Los Manipulativos, sus salas en vivo y Figures son gratis para todos los docentes.",
       "q2": "¿Mis estudiantes necesitan una cuenta?",
       "a2": "No para una sala abierta: escriben el código y reciben un apodo inventado. En una sala de clase, usan las cuentas escolares que usted creó para ellos, y sus puntuaciones van a su cuaderno de notas.",
       "q3": "¿Cuántos estudiantes pueden jugar?",
@@ -10938,7 +10942,7 @@
       "a4": "Sí, de cualquier materia y nivel. Escriba un conjunto de hasta {items} preguntas con 2 a 4 respuestas cada una, pegue uno de una hoja de cálculo, deje que la IA redacte uno para editar o convierta las preguntas de uno de sus planes de clase en un cuestionario en vivo.",
       "q5": "¿Qué necesitan los estudiantes?",
       "a5": "Cualquier dispositivo con un navegador actualizado: Chromebooks, tabletas, portátiles o teléfonos. Nada que instalar. Usted muestra la lección en la pizarra desde su propio ordenador.",
-      "a1NoCourses": "Sí. Dirigir lecciones en vivo, los conjuntos de inicio, sus propios conjuntos y los resultados no cuestan nada. El <a href=\"{plans}\">plan Docente</a> opcional añade las herramientas de pago: el Hub, Pregúntale a Oomba y una reserva diaria compartida de creaciones con IA. Los Manipulativos, sus salas en vivo y Figures son gratis para todos los docentes."
+      "a1NoCourses": "Sí. Dirigir lecciones en vivo, los conjuntos de inicio, sus propios conjuntos y los resultados no cuestan nada. El <a href=\"{plans}\">plan Docente</a> opcional añade las herramientas de pago: el Hub, Pregúntale a Oomba, la redacción con IA en los Manipulativos y Figures, y una reserva diaria compartida de creaciones con IA. Los Manipulativos, sus salas en vivo y Figures son gratis para todos los docentes."
     },
     "own": {
       "h": "Sus preguntas, a su manera",
@@ -11917,7 +11921,7 @@
     },
     "plan": {
       "on": "Disponible con el <a href=\"{plans}\">plan Docente</a>",
-      "free": "Gratis para todos los docentes"
+      "free": "Gratis para todos los docentes. La redacción con IA es parte del plan Docente."
     },
     "hub": {
       "kicker": "El Hub",
@@ -12944,7 +12948,7 @@
       "step3": "Añade a tus alumnos: pega sus nombres, uno por línea. Cada uno recibe una tarjeta de acceso para imprimir.",
       "step4": "Revisa las normas de tu colegio en la pestaña Configuración. El chat entre alumnos está desactivado salvo que lo actives.",
       "teachersH": "Cómo empiezan tus docentes",
-      "teachersText": "Los docentes inician sesión y llegan a su página Mi aula. Buenos primeros pasos: abrir el Hub de una clase, repartir una lección, un juego en vivo o una herramienta de matemáticas a cada pupitre, probar un manipulativo en la pizarra y pedirle a Oomba que planifique el día. El Hub y Pregúntale a Oomba están disponibles con el plan Docente. Los manipulativos y Figures son gratis para todos los docentes. El tablero de clase es gratis para cada clase.",
+      "teachersText": "Los docentes inician sesión y llegan a su página Mi aula. Buenos primeros pasos: abrir el Hub de una clase, repartir una lección, un juego en vivo o una herramienta de matemáticas a cada pupitre, probar un manipulativo en la pizarra y pedirle a Oomba que planifique el día. El Hub, Pregúntale a Oomba y la redacción con IA en los manipulativos y Figures están disponibles con el plan Docente. Los manipulativos y Figures son gratis para todos los docentes. El tablero de clase es gratis para cada clase.",
       "google": "Si tu colegio usa Google Classroom, los docentes pueden conectarlo desde la página de su clase para traer sus listas de alumnos y devolver las calificaciones.",
       "help": "¿Preguntas? Responde a este correo. Te contesta una persona real, normalmente en un día lectivo.",
       "bye": "¡Bienvenido!",
@@ -15803,7 +15807,8 @@
       "readyText": "Oomba lo terminó mientras no estabas: {count, plural, one {# pregunta.} other {# preguntas.}}",
       "readyFailed": "Oomba no pudo terminar «{title}». Ábrelo para intentarlo de nuevo.",
       "readyOpen": "Abrir",
-      "readyDismiss": "Descartar"
+      "readyDismiss": "Descartar",
+      "planNote": "La redacción con IA es parte del plan Docente. Crear hojas de trabajo y pruebas usted mismo es gratis."
     },
     "sheet": {
       "newTitle": "Nueva ficha",
@@ -15848,7 +15853,8 @@
       "brief": "Describe la ficha en pocas palabras primero.",
       "names": "No pongas nombres de alumnos en la descripción: los nombres nunca se envían a la IA.",
       "sameChoices": "Dos opciones son iguales. Haz que cada una sea distinta.",
-      "topic": "Primero escribe el tema de la prueba."
+      "topic": "Primero escribe el tema de la prueba.",
+      "teacherPlan": "La redacción con IA es parte del plan Docente."
     },
     "kinds": {
       "numberLine": {
@@ -16295,7 +16301,8 @@
     "errors": {
       "chatBusy": "Oomba todavía está respondiendo tu último mensaje. Espera un momento.",
       "emptyArea": "Tu zona está vacía. Pon algo en ella y luego envíala.",
-      "homeroomTool": "{tool} está en los escritorios del Hub de tus alumnos. Iniciar esta sala lo quita de sus escritorios."
+      "homeroomTool": "{tool} está en los escritorios del Hub de tus alumnos. Iniciar esta sala lo quita de sus escritorios.",
+      "teacherPlan": "La redacción con IA es parte del plan Docente."
     }
   },
   "proof": {

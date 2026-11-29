@@ -30,6 +30,13 @@ import { inkLine, textBoxHtml, textSizeButton, growText, textBoxPointer, snapTex
 const ROOT = document.getElementById('manip');
 const ROLE = pageData().role === 'host' ? 'host' : 'student';
 const HOST = ROLE === 'host';
+// A host without the Teacher plan: "Draft with AI" is the plan's (services/manipulatives.js canDraft), so its button
+// says so and goes to /plans (href '' while there is no plans page). Boards made by hand stay free.
+const DRAFT_PLAN = HOST ? pageData().draftPlan || null : null;
+const draftPlanButton = () => {
+  const inner = `${iconHtml('✨', { size: 18 })} ${esc(t('js.manip.side.draft'))} <span class="mp-tag">${esc(t('js.manip.side.draftPlan'))}</span>`;
+  return DRAFT_PLAN.href ? `<a class="mp-tbtn mp-plan" id="mp-draft-plan" href="${esc(DRAFT_PLAN.href)}">${inner}</a>` : `<span class="mp-tbtn mp-plan" id="mp-draft-plan">${inner}</span>`;
+};
 // /manipulatives/boards: the All boards page (boardsPage). Its rows open on the manipulatives page itself.
 const ALL_PAGE = HOST && pageData().view === 'boards';
 const PEN_COLORS = ['#FF6B4A', '#141414', '#1F9D63', '#1E88E5'];
@@ -1221,7 +1228,7 @@ function renderChrome() {
     btn(`mp-tbtn${V.textMode ? ' on' : ''}`, `data-tool="text" aria-pressed="${!!V.textMode}"`, `<b class="mp-tglyph">T</b> ${esc(t('js.manip.side.text'))}`),
     HOST && !V.practice ? btn(`mp-tbtn${V.stepsOpen ? ' on' : ''}`, 'data-tool="steps"', `${iconHtml('📋', { size: 18 })} ${esc(t('js.manip.steps.title'))}${V.steps && V.steps.length ? ` (${V.steps.length})` : ''}`) : '',
     // While a draft runs on the server, the same button counts its time (and shows or hides its progress).
-    HOST && !V.practice ? (draftLive() ? btn('mp-tbtn mp-busy', `data-tool="draft" aria-expanded="${!V.draftHidden}"`, `<span class="mp-dpulse" aria-hidden="true"></span> ${esc(t('js.manip.draft.drafting'))} <span id="mp-dtime">${mmss(draftElapsed())}</span>`)
+    HOST && !V.practice ? (DRAFT_PLAN ? draftPlanButton() : draftLive() ? btn('mp-tbtn mp-busy', `data-tool="draft" aria-expanded="${!V.draftHidden}"`, `<span class="mp-dpulse" aria-hidden="true"></span> ${esc(t('js.manip.draft.drafting'))} <span id="mp-dtime">${mmss(draftElapsed())}</span>`)
       : btn(`mp-tbtn${V.draftOpen ? ' on' : ''}`, 'data-tool="draft"', `${iconHtml('✨', { size: 18 })} ${esc(t('js.manip.side.draft'))}`)) : '',
     HOST && V.st.objects.some(o => o.st && o.st.key) ? btn(`mp-tbtn${V.showKeys ? ' on' : ''}`, `data-tool="keys" aria-pressed="${!!V.showKeys}"`, `${iconHtml('✓', { size: 18 })} ${esc(t('js.manip.side.showAnswers'))}`) : '',
     !V.practice && V.st.objects.some(o => o.st && o.st.key) ? btn('mp-tbtn', 'data-tool="check"', `${iconHtml('☑', { size: 18 })} ${esc(t('js.manip.check.button'))}`) : '',

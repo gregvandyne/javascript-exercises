@@ -3981,6 +3981,9 @@
       "host": {
         "homeroomTool": "{tool} è sui banchi dell’Hub dei tuoi studenti. Avviare questa stanza lo toglie dai loro banchi. Il loro lavoro viene conservato.",
         "startRoom": "Avvia la stanza"
+      },
+      "side": {
+        "draftPlan": "Piano Insegnante"
       }
     },
     "manip-room": {
@@ -4439,7 +4442,8 @@
       "greetLine": "Dimmi cosa serve in questa scheda: l’argomento, la classe, quante domande.",
       "greetLineTest": "Dimmi cosa deve coprire questa verifica: l’argomento, la classe, quante domande.",
       "greetLineHas": "Chiedimi di cambiare domande, aggiungerne altre o cambiare unità o classe.",
-      "loading": "Caricamento della scheda…"
+      "loading": "Caricamento della scheda…",
+      "oombaPlan": "Piano Insegnante"
     },
     "manip-chat": {
       "title": "Oomba",
@@ -8070,7 +8074,7 @@
     "title": "Piani e prezzi",
     "description": "I piani di Oomba Academy: Gratis, Basic, Famiglia, Insegnante e Scuola. Giocare a tutti i giochi è sempre gratis.",
     "heading": "Piani",
-    "intro": "Giocare a tutti i giochi è gratis, e anche creare con i messaggi gratuiti giornalieri al Costruttore. I materiali manipolativi e Figures sono gratuiti per ogni insegnante. Un piano famiglia aggiunge messaggi extra al Costruttore ogni mese, e il piano Insegnante aggiunge l’Hub e Chiedi a Oomba.",
+    "intro": "Giocare a tutti i giochi è gratis, e anche creare con i messaggi gratuiti giornalieri al Costruttore. I materiali manipolativi e Figures sono gratuiti per ogni insegnante. Un piano famiglia aggiunge messaggi extra al Costruttore ogni mese, e il piano Insegnante aggiunge l’Hub, Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures.",
     "interval": {
       "label": "Periodo di fatturazione",
       "month": "Mensile",
@@ -8147,7 +8151,7 @@
       "title": "Piani scuola",
       "description": "Oomba Academy per le scuole: il piano Insegnante per ciascuno dei tuoi insegnanti, un prezzo per insegnante all'anno, con carta o fattura.",
       "heading": "Oomba Academy per le scuole",
-      "intro": "Le scuole acquistano il piano Insegnante per i loro insegnanti: l’Hub e Chiedi a Oomba, a un prezzo per insegnante all’anno, con studenti illimitati e nessun costo per studente. I materiali manipolativi e Figures sono gratuiti per ogni insegnante.",
+      "intro": "Le scuole acquistano il piano Insegnante per i loro insegnanti: l’Hub, Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures, a un prezzo per insegnante all’anno, con studenti illimitati e nessun costo per studente. I materiali manipolativi e Figures sono gratuiti per ogni insegnante.",
       "what": {
         "h": "Cosa riceve una scuola",
         "p1": "Gli amministratori della scuola vedono il piano e assegnano i posti agli insegnanti nella scheda Fatturazione della scuola. Le famiglie non vedono mai nulla della classe."
@@ -8204,7 +8208,7 @@
       "li4": "Disdetta in qualsiasi momento",
       "start": "Inizia la prova gratuita",
       "manage": "Il mio piano Insegnante",
-      "li5": "L’Hub e Chiedi a Oomba"
+      "li5": "L’Hub, Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures"
     },
     "trial": {
       "title": "Piano Insegnante",
@@ -8583,7 +8587,7 @@
         "title": "L’Hub in 2 minuti",
         "p": "Distribuisci il lavoro, guarda ogni banco in diretta, rispondi alle mani alzate e segui il piano del giorno, tutto da una sola bacheca."
       },
-      "plan": "La bacheca di classe è gratuita per ogni classe. I materiali manipolativi, le loro stanze dal vivo e Figures sono gratuiti per ogni insegnante."
+      "plan": "La bacheca di classe è gratuita per ogni classe. I materiali manipolativi, le loro stanze dal vivo e Figures sono gratuiti per ogni insegnante. Le bozze con l’IA fanno parte del piano Insegnante."
     },
     "tools": {
       "h": "Novità per la sua classe",
@@ -8607,7 +8611,7 @@
         "open": "Apri Le mie classi"
       },
       "watch": "Guarda il video di un minuto",
-      "plan": "La bacheca di classe è inclusa in ogni classe. I materiali manipolativi, le loro stanze dal vivo e Figures sono gratuiti per ogni insegnante. L’Hub e Chiedi a Oomba sono disponibili con il piano Insegnante.",
+      "plan": "La bacheca di classe è inclusa in ogni classe. I materiali manipolativi, le loro stanze dal vivo e Figures sono gratuiti per ogni insegnante. L’Hub, Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures sono disponibili con il piano Insegnante.",
       "try": "Provalo",
       "more": "Mostra tutti i {count} strumenti",
       "less": "Mostra meno",
@@ -9529,8 +9533,8 @@
       },
       "free": {
         "need": "Un’opzione gratuita",
-        "oomba": "Tutti i giochi, le sue classi, le lezioni, il registro dei voti e la bacheca di classe sono gratuiti. I materiali manipolativi e Figures sono gratuiti per ogni insegnante.",
-        "oombaPlans": "Tutti i giochi, le sue classi, le lezioni, il registro dei voti e la bacheca di classe sono gratuiti. I materiali manipolativi e Figures sono gratuiti per ogni insegnante. Il piano Insegnante aggiunge l’Hub e Chiedi a Oomba: <a href=\"{plans}\">veda i piani</a>."
+        "oomba": "Tutti i giochi, le sue classi, le lezioni, il registro dei voti e la bacheca di classe sono gratuiti. I materiali manipolativi e Figures sono gratuiti per ogni insegnante. Le bozze con l’IA fanno parte del piano Insegnante.",
+        "oombaPlans": "Tutti i giochi, le sue classi, le lezioni, il registro dei voti e la bacheca di classe sono gratuiti. I materiali manipolativi e Figures sono gratuiti per ogni insegnante. Il piano Insegnante aggiunge l’Hub, Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures: <a href=\"{plans}\">veda i piani</a>."
       }
     },
     "why": {
@@ -10930,7 +10934,7 @@
     "faq": {
       "h": "Domande degli insegnanti su Oomba Live",
       "q1": "Oomba Live è gratis?",
-      "a1": "Sì. Condurre lezioni dal vivo, i set iniziali, i tuoi set e i risultati non costano nulla, e lo stesso vale per i corsi pronti che puoi insegnare e dare ai tuoi studenti: {courses}. Il <a href=\"{plans}\">piano Insegnante</a> facoltativo aggiunge gli strumenti a pagamento: l'Hub, Chiedi a Oomba e una riserva giornaliera condivisa di creazioni con l'IA. I Manipolativi, le loro stanze dal vivo e Figures sono gratuiti per ogni insegnante.",
+      "a1": "Sì. Condurre lezioni dal vivo, i set iniziali, i tuoi set e i risultati non costano nulla, e lo stesso vale per i corsi pronti che puoi insegnare e dare ai tuoi studenti: {courses}. Il <a href=\"{plans}\">piano Insegnante</a> facoltativo aggiunge gli strumenti a pagamento: l'Hub, Chiedi a Oomba, le bozze con l'IA nei Manipolativi e in Figures e una riserva giornaliera condivisa di creazioni con l'IA. I Manipolativi, le loro stanze dal vivo e Figures sono gratuiti per ogni insegnante.",
       "q2": "I miei studenti hanno bisogno di un account?",
       "a2": "Non per una stanza aperta: gli studenti scrivono il codice e ricevono un soprannome inventato. In una stanza di classe usano gli account scolastici che lei ha creato per loro, e i loro punteggi vanno nel suo registro.",
       "q3": "Quanti studenti possono giocare?",
@@ -10939,7 +10943,7 @@
       "a4": "Sì, in qualsiasi materia e livello. Scrivi un set fino a {items} domande con 2-4 risposte ciascuna, incollane uno da un foglio di calcolo, fai scrivere all’IA una bozza da modificare o trasforma le domande di uno dei tuoi piani di lezione in un quiz dal vivo.",
       "q5": "Di cosa hanno bisogno gli studenti?",
       "a5": "Qualsiasi dispositivo con un browser aggiornato: Chromebook, tablet, portatili o telefoni. Niente da installare. Mostri la lezione alla lavagna dal tuo computer.",
-      "a1NoCourses": "Sì. Condurre lezioni dal vivo, i set iniziali, i tuoi set e i risultati non costano nulla. Il <a href=\"{plans}\">piano Insegnante</a> facoltativo aggiunge gli strumenti a pagamento: l'Hub, Chiedi a Oomba e una riserva giornaliera condivisa di creazioni con l'IA. I Manipolativi, le loro stanze dal vivo e Figures sono gratuiti per ogni insegnante."
+      "a1NoCourses": "Sì. Condurre lezioni dal vivo, i set iniziali, i tuoi set e i risultati non costano nulla. Il <a href=\"{plans}\">piano Insegnante</a> facoltativo aggiunge gli strumenti a pagamento: l'Hub, Chiedi a Oomba, le bozze con l'IA nei Manipolativi e in Figures e una riserva giornaliera condivisa di creazioni con l'IA. I Manipolativi, le loro stanze dal vivo e Figures sono gratuiti per ogni insegnante."
     },
     "own": {
       "h": "Le sue domande, a modo suo",
@@ -11918,7 +11922,7 @@
     },
     "plan": {
       "on": "Disponibile con il <a href=\"{plans}\">piano Insegnante</a>",
-      "free": "Gratuito per ogni insegnante"
+      "free": "Gratuito per ogni insegnante. Le bozze con l’IA fanno parte del piano Insegnante."
     },
     "hub": {
       "kicker": "L’Hub",
@@ -12945,7 +12949,7 @@
       "step3": "Aggiungi gli studenti: incolla i nomi, uno per riga. Ognuno riceve una tessera di accesso da stampare.",
       "step4": "Controlla le regole della scuola nella scheda Impostazioni. La chat tra studenti è disattivata, a meno che tu non la attivi.",
       "teachersH": "Come iniziano i tuoi insegnanti",
-      "teachersText": "Gli insegnanti accedono e arrivano alla pagina La mia classe. Buoni primi passi: aprire l'Hub di una classe, distribuire a ogni banco una lezione, un gioco dal vivo o uno strumento di matematica, provare un manipolabile alla lavagna e chiedere a Oomba di pianificare la giornata. L'Hub e Chiedi a Oomba sono disponibili con il piano Insegnante. I manipolabili e Figures sono gratuiti per ogni insegnante. La dashboard di classe è gratuita per ogni classe.",
+      "teachersText": "Gli insegnanti accedono e arrivano alla pagina La mia classe. Buoni primi passi: aprire l'Hub di una classe, distribuire a ogni banco una lezione, un gioco dal vivo o uno strumento di matematica, provare un manipolabile alla lavagna e chiedere a Oomba di pianificare la giornata. L'Hub, Chiedi a Oomba e le bozze con l'IA nei manipolabili e in Figures sono disponibili con il piano Insegnante. I manipolabili e Figures sono gratuiti per ogni insegnante. La dashboard di classe è gratuita per ogni classe.",
       "google": "Se la tua scuola usa Google Classroom, gli insegnanti possono collegarlo dalla pagina della classe per importare gli elenchi degli studenti e rimandare i voti.",
       "help": "Domande? Rispondi pure a questa email. Ti risponde una persona vera, di solito entro un giorno di scuola.",
       "bye": "Benvenuto a bordo,",
@@ -15804,7 +15808,8 @@
       "readyText": "Oomba l’ha finita mentre non c’eri: {count, plural, one {# domanda.} other {# domande.}}",
       "readyFailed": "Oomba non è riuscito a finire «{title}». Aprila per riprovare.",
       "readyOpen": "Apri",
-      "readyDismiss": "Nascondi"
+      "readyDismiss": "Nascondi",
+      "planNote": "Le bozze con l’IA fanno parte del piano Insegnante. Creare schede e verifiche da solo è gratuito."
     },
     "sheet": {
       "newTitle": "Nuova scheda",
@@ -15849,7 +15854,8 @@
       "brief": "Prima descrivi la scheda in poche parole.",
       "names": "Non mettere i nomi degli studenti nella descrizione: i nomi non vanno mai all'IA.",
       "sameChoices": "Due opzioni sono uguali. Rendile tutte diverse.",
-      "topic": "Scrivi prima l'argomento della verifica."
+      "topic": "Scrivi prima l'argomento della verifica.",
+      "teacherPlan": "Le bozze con l’IA fanno parte del piano Insegnante."
     },
     "kinds": {
       "numberLine": {
@@ -16296,7 +16302,8 @@
     "errors": {
       "chatBusy": "Oomba sta ancora rispondendo al tuo ultimo messaggio. Aspetta un momento.",
       "emptyArea": "La tua area è vuota. Mettici qualcosa, poi inviala.",
-      "homeroomTool": "{tool} è sui banchi dell’Hub dei tuoi studenti. Avviare questa stanza lo toglie dai loro banchi."
+      "homeroomTool": "{tool} è sui banchi dell’Hub dei tuoi studenti. Avviare questa stanza lo toglie dai loro banchi.",
+      "teacherPlan": "Le bozze con l’IA fanno parte del piano Insegnante."
     }
   },
   "proof": {

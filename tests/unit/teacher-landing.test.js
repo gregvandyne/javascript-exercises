@@ -307,12 +307,12 @@ test('the Teacher plan: the Hub, Ask Oomba and the tour say so (a link to /plans
     for (const id of ['hub', 'ask', 'tour']) { const sec = s.slice(s.indexOf(`id="${id}"`), s.indexOf('</section>', s.indexOf(`id="${id}"`))); assert.match(sec, /Available with the <a href="\/plans">Teacher plan<\/a>/, id); }
     const tools = s.slice(s.indexOf('id="tools"'), s.indexOf('</section>', s.indexOf('id="tools"')));
     const cards = tools.split('<article').slice(1);
-    assert.deepEqual(cards.map(c => /Teacher plan/.test(c)), [false, false, false, false, false, false, false, false, false, false], 'no tool card is a Teacher plan tool');
-    assert.deepEqual(cards.map(c => /<p class="lp-plan">Free for every teacher<\/p>/.test(c)), [true, true, false, false, false, false, false, false, false, false], 'the Manipulatives and Figures are free for every teacher');
+    assert.deepEqual(cards.map(c => /Available with the/.test(c)), [false, false, false, false, false, false, false, false, false, false], 'no tool card is a Teacher plan tool');
+    assert.deepEqual(cards.map(c => /<p class="lp-plan">Free for every teacher\. Drafting with AI is part of the Teacher plan\.<\/p>/.test(c)), [true, true, false, false, false, false, false, false, false, false], 'the Manipulatives and Figures are free for every teacher');
     paid(false);
     const off = (await call(null, '/')).text;
     assert.equal((off.match(/<p class="lp-plan">Available with the <a href="\/plans">Teacher plan<\/a><\/p>/g) || []).length, 3, 'with paid plans off too: always the Teacher plan');
-    assert.equal((off.match(/<p class="lp-plan">Free for every teacher<\/p>/g) || []).length, 2);
+    assert.equal((off.match(/<p class="lp-plan">Free for every teacher\. Drafting with AI is part of the Teacher plan\.<\/p>/g) || []).length, 2);
     assert.doesNotMatch(off, /Being tried out in a few classrooms now/);
   } finally { paid(false); }
 });
