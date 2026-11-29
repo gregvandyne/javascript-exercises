@@ -160,7 +160,8 @@ const secrets = items => items.flatMap(it => [it.answer, ...it.work]).filter(x =
 const noSecrets = (text, items, what) => {
   for (const s of secrets(items)) assert.ok(!text.includes(s), `${what} leaks "${s}"`);
   assert.doesNotMatch(text, /"(value|answer|work|data|dp)":/, `${what}: no answer fields`);
-  for (const svg of text.match(/<svg[\s\S]*?<\/svg>/g) || []) assert.doesNotMatch(svg, /data-(?!of=)[a-z-]+=/, `${what}: no figure values in data attributes`);
+  // (A site icon, icons.js since #534, is <svg class="fx ..." data-fx="<icon name>">: its name only, no figure value.)
+  for (const svg of text.match(/<svg[\s\S]*?<\/svg>/g) || []) assert.doesNotMatch(svg.replace(/^<svg class="fx [^"]*" data-fx="[a-z0-9-]+"/, '<svg'), /data-(?!of=)[a-z-]+=/, `${what}: no figure values in data attributes`);
 };
 
 test('the student page and JSON: figures drawn here, a blank with the unit, never the answers before they are allowed', async () => {

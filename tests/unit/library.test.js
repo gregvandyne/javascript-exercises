@@ -256,7 +256,7 @@ test('sentences and tokens: the cut the reader highlights and the TTS route read
 
 // ------------------------------------------------------------------ over HTTP
 let server, BASE;
-test.before(async () => { server = createApp().listen(0); await new Promise(r => server.once('listening', r)); BASE = `http://127.0.0.1:${server.address().port}`; });
+test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); BASE = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { server.closeAllConnections(); server.close(); });
 async function call(p, { method = 'GET', body, user = null } = {}) {
   const headers = { ...(user ? { cookie: cookieOf(user.id) } : {}), ...(body !== undefined ? { 'content-type': 'application/json' } : {}) };

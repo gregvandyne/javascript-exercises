@@ -93,7 +93,7 @@ test('no translated site text and no everyday foreign word trips the English lis
     for (const [k, v] of Object.entries(d)) if (typeof v === 'string') assert.equal(hasProfanity(v), false, `${f} ${k} is blocked: ${v}`);
   }
   for (const s of ['Ich mag Nudeln', 'Die Methode ist gut', 'Analyse der Daten', 'Im Cockpit', 'der dicke Hund', 'Feliz cumpleaños', 'el sexto nivel', 'sexta-feira',
-    'cumprimentar', 'análise', 'Je suis en retard', 'La nazione italiana', 'fagioli e pasta', 'un fagiano', 'my method', 'the heroine wins', 'cockatoo', 'analog clock', 'cumulus clouds'])
+    'cumprimentar', 'análise', 'Je suis en retard', 'La nazione italiana', 'fagioli e pasta', 'un fagiano', 'my method', 'the heroine wins', 'cockatoo', 'analog clock', 'cumulus clouds', 'מה שמוקלד'])
     assert.equal(hasProfanity(s), false, s);
   for (const s of ['you are a dick', 'meth head', 'retarded', 'nazi flag', 'cock', 'heroin', 'f a g']) assert.equal(hasProfanity(s), true, s);
 });

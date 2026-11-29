@@ -8,7 +8,7 @@ const { createApp } = await import('../../server/app.js');
 
 test('scripts and stylesheets without ?v= are revalidated; ?v= ones are cached for a year', async () => {
   const was = config.env; config.env = 'production';
-  const server = createApp().listen(0); await new Promise(r => server.once('listening', r));
+  const server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   try {
     const plain = await fetch(`${base}/js/board-view.js`);

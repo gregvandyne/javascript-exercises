@@ -42,7 +42,7 @@ function linkParent(child) {
 const teamMsgs = userId => q.all('SELECT m.* FROM chat_messages m JOIN users u ON u.id=m.from_id WHERE m.to_id=? AND u.username=? ORDER BY m.created_at, m.rowid', userId, auth.OFFICIAL);
 
 let server, base;
-before(async () => { server = createApp().listen(0); await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
+before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 after(() => server.close());
 const req = (path, { user, method = 'GET', body } = {}) => fetch(base + path, { method, redirect: 'manual', headers: { ...(user ? { cookie: cookieFor(user.id) } : {}), ...(body ? { 'content-type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
 

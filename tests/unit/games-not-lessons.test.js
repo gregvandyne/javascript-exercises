@@ -18,7 +18,7 @@ const games = await import('../../server/services/games.js');
 const { createApp } = await import('../../server/app.js');
 
 let server, base;
-test.before(async () => { server = createApp().listen(0); await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
+test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
 const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (path, { method = 'GET', body } = {}) => {
@@ -131,12 +131,12 @@ test('pages: Build shows folders, a folder in its sidebar, Save to folder, the c
   assert.ok(r.json.ok); assert.match(r.json.toast, /Quick picks/);
   const klass = await as(ana)(`/class/${cls.id}`);
   assert.doesNotMatch(klass.text, /Draft with AI|New unit|Lesson library/);
-  assert.match(klass.text, /href="\/build\/new"/); assert.match(klass.text, /Build new game/); assert.match(klass.text, /New folder/); assert.match(klass.text, /Find Oomba games/);
+  assert.match(klass.text, new RegExp(`href="/build/new\\?for=class&amp;class=${cls.id}"`), 'Build opens the Builder for this class (#431)'); assert.match(klass.text, /Build new lesson/, "a teacher sees lesson (Teachers say lessons, #621)"); assert.match(klass.text, /New folder/); assert.match(klass.text, /Find Oomba lessons/);
   assert.doesNotMatch(klass.text, /Ready-made courses/); assert.match(klass.text, new RegExp(`href="/class/${cls.id}\\?folder=${f.id}"`), 'the teacher\'s folders, in the class page\'s sidebar');
   assert.match(klass.text, /Fraction Fun/);
   const lib = await as(ana)('/teach/lessons?school=x'); assert.equal(lib.status, 302); assert.equal(lib.location, '/build?view=library&type=plans');
   const assign = await as(ana)(`/teach/assign?id=${draft.id}&class=${cls.id}`);
-  assert.match(assign.text, /Publish this game first/);
+  assert.match(assign.text, /It isn&#39;t shared with a class yet\. Assign shares it only with the class you pick/, 'a draft is shared with the class on Assign (#718)');
   const moon = made(boss, { title: 'Moon Maze' });
   const done = await as(ana)('/api/teach/assign-game', { method: 'POST', body: { gameId: moon.id, classId: cls.id } });
   assert.ok(done.json.ok); assert.equal(done.json.redirect, `/class/${cls.id}`);

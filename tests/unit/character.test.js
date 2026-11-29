@@ -20,7 +20,7 @@ const { deleteAccount } = await import('../../server/services/account-delete.js'
 const { SPECIES, WEAR, MOODS } = await import('../../kit/src/validate.js');
 
 let server, base;
-test.before(async () => { server = createApp().listen(0); await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
+test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
 const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const post = (u, body, method = 'POST') => fetch(base + '/api/me/character', { method, headers: { cookie: cookieFor(u.id), 'content-type': 'application/json', origin: base }, body: body === undefined ? undefined : JSON.stringify(body) });

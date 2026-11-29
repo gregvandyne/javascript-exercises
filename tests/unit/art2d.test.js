@@ -18,7 +18,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
-const LOCAL = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
+const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = process.env.BRB_CHROMIUM || LOCAL.find(f => fs.existsSync(f));
 const skip = !exe && !process.env.PLAYWRIGHT_BROWSERS_PATH ? 'no Chromium on this machine' : false;
 if (exe) process.env.BRB_CHROMIUM = exe;
@@ -190,15 +190,28 @@ test('size budget: a world pack, a sprite sheet and a game\'s first load', () =>
 });
 
 // ---------------------------------------------------------------- the build
-test('the build is deterministic: Pirate Cove and the heroes drawn again from the shipped theme are the locked bytes', { skip, timeout: 240_000 }, async () => {
+// The locked bytes were drawn with Chromium 1194 (the pipeline's own default, kit2/pipeline/art2d.mjs). Another
+// Chromium build rasterises a few pixels differently, so with that one the test compares with the lock; with any other
+// Chromium it draws the packs twice and checks the two builds are the same bytes, with the locked file list.
+const LOCK_CHROMIUM = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+test('the build is deterministic: Pirate Cove and the heroes drawn again from the shipped theme are the locked bytes', { skip, timeout: 480_000 }, async () => {
   const { buildPacks } = await import('../../kit2/pipeline/art2d.mjs');
-  const built = await buildPacks(['pirate-cove', 'heroes']);
-  assert.deepEqual(built.map(b => b.id).sort(), ['heroes', 'pirate-cove']);
-  for (const b of built) {
-    const locked = LOCK.packs[`${b.id}/${b.version}`];
-    assert.deepEqual(Object.keys(b.files).sort(), Object.keys(locked).sort(), `${b.id}: the same files`);
-    for (const [f, buf] of Object.entries(b.files)) assert.equal(sri(buf), locked[f], `${b.id}/${f} came out different`);
-  }
+  const lockBrowser = fs.existsSync(LOCK_CHROMIUM), was = process.env.BRB_CHROMIUM;
+  if (lockBrowser) process.env.BRB_CHROMIUM = LOCK_CHROMIUM;
+  try {
+    const built = await buildPacks(['pirate-cove', 'heroes']);
+    assert.deepEqual(built.map(b => b.id).sort(), ['heroes', 'pirate-cove']);
+    const again = lockBrowser ? null : await buildPacks(['pirate-cove', 'heroes']);
+    for (const b of built) {
+      const locked = LOCK.packs[`${b.id}/${b.version}`];
+      assert.deepEqual(Object.keys(b.files).sort(), Object.keys(locked).sort(), `${b.id}: the same files`);
+      if (lockBrowser) for (const [f, buf] of Object.entries(b.files)) assert.equal(sri(buf), locked[f], `${b.id}/${f} came out different`);
+      else {
+        const b2 = again.find(x => x.id === b.id);
+        for (const [f, buf] of Object.entries(b.files)) assert.equal(sri(buf), sri(b2.files[f]), `${b.id}/${f}: two builds differ`);
+      }
+    }
+  } finally { if (lockBrowser) { if (was === undefined) delete process.env.BRB_CHROMIUM; else process.env.BRB_CHROMIUM = was; } }
 });
 
 // ---------------------------------------------------------------- the frame and the scanner
@@ -450,7 +463,7 @@ const HOST = 'http://game.invalid';
 let browser;
 test.after(async () => { if (browser) await browser.close(); });
 /** Play a game in the sandboxed frame under the frame CSP -> what it drew. */
-async function play(html, { size = [960, 600], reduced = false, backend = 'paper' } = {}) {
+async function play(html, { size = [960, 600], reduced = false, backend = 'paper', ready = null, moves = false } = {}) {
   const { chromium } = await import('playwright-core');
   if (!browser) browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox', '--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] });
   const ctx = await browser.newContext({ viewport: { width: size[0], height: size[1] }, reducedMotion: reduced ? 'reduce' : 'no-preference' });
@@ -470,7 +483,9 @@ async function play(html, { size = [960, 600], reduced = false, backend = 'paper
   await p.goto(HOST + '/', { waitUntil: 'load' });
   const frame = p.frames().find(f => f.url().startsWith(HOST + '/frame'));
   await frame.waitForFunction(() => { const T = window.__brbTest; if (!T || !T.state) return false; const s = T.state().scene; if (s !== 'play' && T.start) T.start(); return s === 'play'; }, null, { timeout: 60_000, polling: 400 });
-  await p.waitForTimeout(1800);
+  // ready: a check of the frame that says the pictures are in and drawn (polled, so a busy machine only waits longer);
+  // without one, a moment for the first frames
+  if (ready) await frame.waitForFunction(ready, null, { timeout: 60_000 }); else await p.waitForTimeout(1800);
   // What is on the kit's canvas now: read the picture's pixels (the frame is opaque-origin, but its own canvas is its own).
   const R = await frame.evaluate(() => {
     const O2 = window.Oomba2D, T = window.__brbTest.state(), c = document.querySelector('.ok-stage canvas');
@@ -480,7 +495,8 @@ async function play(html, { size = [960, 600], reduced = false, backend = 'paper
     return { scene: T.scene, stats: O2 ? O2.stats : null, worlds: O2 ? O2.worlds : null, top: px(48, 3), colours: colours.size, portrait: !!document.querySelector('.a2d-portrait'), heroX: T.hero ? T.hero.x : (T.x || 0), canvas: [c.width, c.height] };
   });
   // run on for a moment: the hero's frames change
-  const f0 = await frame.evaluate(() => window.Oomba2D ? window.Oomba2D.stats.draws : 0); await p.waitForTimeout(1200);
+  const f0 = await frame.evaluate(() => window.Oomba2D ? window.Oomba2D.stats.draws : 0);
+  if (moves) await frame.waitForFunction(n => window.Oomba2D && window.Oomba2D.stats.draws > n, f0, { timeout: 60_000 }); else await p.waitForTimeout(1200);
   R.drawsLater = await frame.evaluate(() => window.Oomba2D ? window.Oomba2D.stats.draws : 0); R.draws0 = f0;
   await ctx.close();
   return { R, seen, errors };
@@ -489,7 +505,8 @@ const hexToRgb = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
 
 for (const [key, world, hero] of [['runner', 'pirate-cove', 'fox'], ['runner', 'castle-quest', 'knight'], ['runner', 'space-base', 'mage'], ['catch', 'pirate-cove', 'knight'], ['catch', 'castle-quest', 'cow'], ['catch', 'space-base', 'skelly'], ['runner', 'under-the-sea', 'dolphin'], ['catch', 'under-the-sea', 'clownfish']]) {
   test(`in the frame: a ${key} game in ${world} with ${hero} draws the pack's pictures`, { skip, timeout: 120_000 }, async () => {
-    const html = T.loadTemplate(key, { world, hero }), { R, seen, errors } = await play(html);
+    const html = T.loadTemplate(key, { world, hero });
+    const { R, seen, errors } = await play(html, { ready: () => !!window.Oomba2D && window.Oomba2D.stats.images >= 5 && window.Oomba2D.stats.draws >= 12, moves: key === 'runner' });
     assert.deepEqual(errors, [], 'no errors, nothing refused by the CSP');
     assert.equal(R.scene, 'play'); assert.deepEqual(R.worlds, [world]);
     const m = S.art2dManifest(world), c = A.art2dCharacter(hero);

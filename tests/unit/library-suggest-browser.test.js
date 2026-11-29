@@ -36,7 +36,7 @@ test.before(async () => {
     return { model: 'claude-haiku-5-5', stop_reason: 'end_turn', usage: { input_tokens: 40, output_tokens: 20 },
       content: [{ type: 'text', text: JSON.stringify({ ids: [...PICKS, 'not-a-book'] }) }] };
   };
-  server = createApp().listen(0); await new Promise(r => server.once('listening', r));
+  server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   BASE = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] });
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });

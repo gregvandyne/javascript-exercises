@@ -36,7 +36,7 @@ const { OPTIONAL_SCOPES } = await import('../../server/services/gclassroom-clien
 const { tFor } = await import('../../server/i18n/index.js');
 
 let server, base;
-test.before(async () => { server = createApp().listen(0, '127.0.0.1'); await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
+test.before(async () => { server = createApp().listen(0, '127.0.0.1'); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(async () => { server.close(); await fake.close(); await room.close(); });
 const ON = { googleClientId: 'test-client.apps.googleusercontent.com', googleClientSecret: 'fake-test-secret', googleClassroom: true, googleTokenKey: parseTokenKey(KEY).key, classroomApiBase: room.url, googleClassroomScopes: 'read' };
 test.beforeEach(() => { RL._reset(); Object.assign(config, ON); GC._forget(); });

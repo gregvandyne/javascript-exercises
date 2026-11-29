@@ -26,7 +26,7 @@ const AD = await import('../../server/builder/activity-data.js');
 const { _panelSaves } = await import('../../server/routes/activity-panel.js');
 const { tEn } = await import('../../server/i18n/index.js');
 
-const server = createApp().listen(0);
+const server = createApp().listen(0); server.keepAliveTimeout = 0;
 await new Promise(r => server.once('listening', r));
 const BASE = `http://127.0.0.1:${server.address().port}`;
 test.after(() => { server.closeAllConnections(); server.close(); });
@@ -198,7 +198,7 @@ test('the SDK passes helped through, and the play page accepts it (older pages i
   assert.ok(valid(ev({ brb: 1, type: 'brb:gameover', won: false, score: 4, helped: true }), frame));
   assert.ok(valid(ev({ brb: 1, type: 'brb:gameover', won: true, score: 5 }), frame), 'without it, as before');
   assert.equal(valid(ev({ brb: 1, type: 'brb:gameover', won: true, score: 5, helped: 'yes' }), frame), null);
-  assert.match(src, /lessonEvent\(\{ event: 'end', score: m\.score, \.\.\.\(m\.helped === true \? \{ helped: true \} : \{\}\) \}\)/);
+  assert.match(src, /lessonEvent\(\{ event: 'end', score: m\.score, \.\.\.\(m\.won === true \? \{ won: true \} : \{\}\), \.\.\.\(m\.helped === true \? \{ helped: true \} : \{\}\) \}\)/, 'won passes through too (#588)');
 });
 test('the kit: 1.3.0 reads BRB.canTeach, counts a shown answer as neither right nor wrong, and reports helped', () => {
   const js = fs.readFileSync('public/vendor/oomba-canvas/1.3.0/oomba-canvas.js', 'utf8');

@@ -26,7 +26,7 @@ function mkGame(owner, visibility) {
 }
 
 let server, base;
-before(async () => { server = createApp().listen(0); await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
+before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 after(() => server.close());
 
 test('friends can chat; messages arrive in the thread and inbox, read marks work', () => {

@@ -2236,8 +2236,8 @@
         "weights": {
           "S": "Dünn",
           "M": "Mittel",
-          "L": "Dick",
-          "XL": "Extra dick"
+          "L": "Kräftig",
+          "XL": "Sehr kräftig"
         },
         "style": "Linienart",
         "dashes": {

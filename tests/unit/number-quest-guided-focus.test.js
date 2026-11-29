@@ -738,7 +738,7 @@ const sessionCookie = (user) => {
   const [name, value] = cookie.split(/=(.*)/).filter(Boolean);
   return { name, value };
 };
-const EXE = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+const EXE = [process.env.BRB_CHROMIUM, '/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(p => p && fs.existsSync(p)) || '';
 const launch = () => chromium.launch(fs.existsSync(EXE) ? { executablePath: EXE } : {});
 async function openDeck(browser, w, key) {
   const page = await browser.newPage({ viewport: { width: w, height: 1000 } });

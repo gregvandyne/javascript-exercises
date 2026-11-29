@@ -47,7 +47,7 @@ let server, BASE, browser;
 test.before(async () => {
   if (skip) return;
   seed();
-  server = createApp().listen(0); await new Promise(r => server.once('listening', r));
+  server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   // The room's socket, as in production (server/index.js), so a reopened or started room connects.
   const { attachUpgrades } = await import('../../server/services/upgrade.js');
   attachUpgrades(server, [(await import('../../server/services/manip-socket.js')).route]);

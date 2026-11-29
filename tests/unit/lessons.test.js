@@ -17,7 +17,7 @@ const { createApp } = await import('../../server/app.js');
 const { deicon } = await import('../support/deicon.js');  // icons read back as the emoji they stand for
 
 let server, base;
-test.before(async () => { server = createApp().listen(0); await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
+test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
 const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (path, { method = 'GET', body } = {}) => {
@@ -180,7 +180,8 @@ test('class Lessons tab and editor: one assignment per class, rows open progress
   const benLesson = L.createLesson(ben, oak.id, { title: 'Ben shared lesson' }).lesson; L.updateLesson(ben, benLesson.id, { shared: true });
   // a new class: the empty state is games (New game, Assign from my games, ready-made courses), no lesson tools
   let r = await as(ana)(`/class/${c5.id}`);
-  assert.match(r.text, /No lessons assigned yet/); assert.match(r.text, /href="\/build\/new"/);
+  assert.match(r.text, /No lessons assigned yet/);
+  assert.match(r.text, new RegExp(`href="/build/new\\?for=class&amp;class=${c5.id}"`), 'New game opens the Builder for this class (#431)');
   assert.doesNotMatch(r.text, /\/teach\/lessons\?|<option value=/, 'no lesson library, no lesson picker');
   assert.equal((await as(ana)(`/api/classes/${c5.id}/lessons`, { method: 'POST', body: { lessonId: benLesson.id } })).status, 404);
   r = await as(ana)('/api/lessons', { method: 'POST', body: { schoolId: oak.id, title: 'From the class', classId: c5.id } });
