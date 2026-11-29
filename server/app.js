@@ -116,6 +116,15 @@ export function createApp() {
   app.set('query parser', 'simple');
   // While shutting down: finish this request, then close the connection so the client reconnects elsewhere.
   app.use((req, res, next) => { if (lifecycle.draining) res.set('Connection', 'close'); next(); });
+  // Staging (STAGING=1, docs/smoke-test.md): never indexed. Set just before the head goes out, so a route's own
+  // X-Robots-Tag (e.g. 'noindex' on robots.txt) can't loosen it; /health and the webhook included.
+  if (config.staging) {
+    app.use((req, res, next) => {
+      const writeHead = res.writeHead;
+      res.writeHead = function (...a) { if (!res.headersSent) res.setHeader('X-Robots-Tag', 'noindex, nofollow'); return writeHead.apply(this, a); };
+      next();
+    });
+  }
   // Health first: no request log line per probe, no session, works in maintenance mode.
   app.get('/health', health);
   // The domain move's self-check (server/domain.js): PUBLIC_URL reaches this very process. Same treatment as /health.

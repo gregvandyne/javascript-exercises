@@ -242,6 +242,9 @@ export const config = {
   port: num(process.env.PORT, 3000),
   // KIT_PREVIEW=1: the Oomba Kit preview (/kit) for everyone, not only admins (docs/kit.md).
   kitPreview: process.env.KIT_PREVIEW === '1',
+  // STAGING=1: a staging copy of the site (docs/smoke-test.md). Every response says X-Robots-Tag: noindex, nofollow and
+  // robots.txt disallows everything, so search engines never index it (server/app.js, routes/seo.js).
+  staging: process.env.STAGING === '1',
   env: process.env.NODE_ENV || 'development',
   dataDir: process.env.BRB_DATA_DIR || path.resolve(process.cwd(), 'data'),
   db: process.env.BRB_DB || '', // ':memory:' for tests; default <dataDir>/brb.db
