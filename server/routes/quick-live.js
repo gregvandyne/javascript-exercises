@@ -16,7 +16,7 @@
 // an AI. Everything answers 404 while LIVE_CLASSROOM=0.
 import { Router } from 'express';
 import { html, raw } from '../views/html.js';
-import { page, notFound, signedOut } from '../views/layout.js';
+import { page, notFound, signedOut, VERSION } from '../views/layout.js';
 import * as auth from '../auth.js';
 import { audit } from '../db.js';
 import { tHtml } from '../i18n/index.js';
@@ -38,7 +38,7 @@ export const router = Router();
 export const HOST_URL = '/teachers/host';
 export const QUICK_URL = '/live/quick';
 const on = (req, res, next) => (LS.liveOn() ? next() : next('router'));
-const HEAD = '<link rel="stylesheet" href="/css/quick-live.css">';
+const HEAD = `<link rel="stylesheet" href="/css/quick-live.css?v=${VERSION}">`;
 const el = (t, tag, key, vars = {}, attrs = '') => raw(`<${tag}${attrs}${t.own(key) ? '' : ' lang="en" dir="ltr"'}>${tHtml(t, key, vars)}</${tag}>`);
 const clip = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
 const MODE_ICON = { battle: '⚡', 'quest-race': '🏝️', board: '🌟' };

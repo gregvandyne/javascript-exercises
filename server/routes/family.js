@@ -16,7 +16,7 @@
 import { Router } from 'express';
 import { html, raw } from '../views/html.js';
 import { ico } from '../views/icon.js';
-import { page, notFound, tabKey as navLabel } from '../views/layout.js';
+import { page, notFound, tabKey as navLabel, VERSION } from '../views/layout.js';
 import { avatar, notYou } from '../views/components.js';
 import * as auth from '../auth.js';
 import { audit, tx, today } from '../db.js';
@@ -825,7 +825,7 @@ router.get('/family/connections', grownupOnly, (req, res) => {
   <section class="panel" aria-labelledby="conn-list-h"><h2 id="conn-list-h"${en('connections.list')}>${t('connections.list')}</h2>
     ${list.length ? html`<ul class="famkids">${list.map(p => html`<li class="famkid">${who(p)}${act(p, 'remove', t('connections.remove'))}</li>`)}</ul>` : html`<p class="muted"${en('connections.empty')}>${t('connections.empty')}</p>`}
   </section>`;
-  page(req, res, { title: t('connections.title'), active: 'family', back: '/family', backLabel: t('family.page.title'), body, head: raw('<link rel="stylesheet" href="/css/community.css">') });
+  page(req, res, { title: t('connections.title'), active: 'family', back: '/family', backLabel: t('family.page.title'), body, head: raw(`<link rel="stylesheet" href="/css/community.css?v=${VERSION}">`) });
 });
 
 
@@ -847,7 +847,7 @@ router.get('/family/link', grownupOnly, (req, res) => {
   const body = html`<div class="authbox"><div class="panel">
     <h1>${t('family.link.heading')}</h1>
     ${linkForm(req)}</div></div>`;
-  page(req, res, { title: t('family.link.title'), active: 'family', back: '/family', backLabel: t('family.page.title'), body, head: raw('<link rel="stylesheet" href="/css/community.css">') });
+  page(req, res, { title: t('family.link.title'), active: 'family', back: '/family', backLabel: t('family.page.title'), body, head: raw(`<link rel="stylesheet" href="/css/community.css?v=${VERSION}">`) });
 });
 
 /**
@@ -915,7 +915,7 @@ router.get('/family/add', grownupOnly, (req, res) => {
     ${adding}
     <div class="row addkids-leave">${leave}${kids.length ? '' : el('span', 'family.add.laterNote', ' class="small muted"')}</div>
   </div></div>`;
-  page(req, res, { title: t('family.add.title'), active: 'family', back: '/family', backLabel: t('family.page.title'), body, head: html`${raw('<link rel="stylesheet" href="/css/community.css">')}${from === 'signup' ? SIGNUP_CSS : ''}` });
+  page(req, res, { title: t('family.add.title'), active: 'family', back: '/family', backLabel: t('family.page.title'), body, head: html`${raw(`<link rel="stylesheet" href="/css/community.css?v=${VERSION}">`)}${from === 'signup' ? SIGNUP_CSS : ''}` });
 });
 
 // Typing a child's code: 10 wrong codes per 15 minutes per grown-up (and 60 per address), counted like sign-in

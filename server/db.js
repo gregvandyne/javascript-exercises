@@ -1681,6 +1681,14 @@ export const MIGRATIONS = [
     ALTER TABLE homeroom_aides ADD COLUMN suspended TEXT NOT NULL DEFAULT '';
     ALTER TABLE homeroom_aides ADD COLUMN suspended_at INTEGER;`,
   conn => conn.prepare("UPDATE homeroom_aides SET expires_at=? WHERE status='active' AND expires_at IS NULL").run(aideTermEnd(Date.now()))],
+  // Lookups on every Classroom home and every signed-in page that read a whole table (docs/decisions.md "Stability and
+  // speed round (29 Nov)"): the teaching loop's "has this teacher reviewed an answer / assigned a lesson"
+  // (services/teach-loop.js loopState) and the nav badge's pending friend requests (services/friends.js incomingCount).
+  // Only reviewed rows are in the step_progress one, so it stays small.
+  ['0152_hot_lookups', `
+    CREATE INDEX IF NOT EXISTS step_progress_reviewer ON step_progress(reviewed_by) WHERE reviewed_by IS NOT NULL;
+    CREATE INDEX IF NOT EXISTS class_lessons_assigner ON class_lessons(assigned_by);
+    CREATE INDEX IF NOT EXISTS friends_incoming ON friends(friend_id, status);`],
 ];
 
 /** 0151 (also services/homeroom-aides.js): the end of an aide's term that starts at `at`, the same day one year later
