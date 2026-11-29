@@ -17811,8 +17811,8 @@ from the draft read against the code. The text has no open questions: each one b
 administrators open any Hub for support or safety but never read notebooks; retention stated as it is, with no timer
 promised for Hub records; the action record described without a deletion promise; subs see first names only) or a
 question for the lawyer (docs/legal-review.md "Hub privacy section", 13 questions). It describes the Hub as it is after
-the three Hub fixes built alongside it (aides from the class's own school for a year at a time, a class's notebook tab
-only, no watching without a yes for students outside the classroom), so those three points are re-verified against the
+the three Hub fixes built alongside it (aides from the class's own school for a year at a time, a teacher reads only
+their class's notebook tab and aides none, no watching without a yes for students outside the classroom), so those three points are re-verified against the
 merged code before shipping. Published lines the Hub had made untrue were corrected in the same change: real names
 (aides and subs), the parents' view (class work and class notebook pages, not only extra messages) and what the AI sees
 in the Hub (the teacher's request with placeholders). `LEGAL_UPDATED` and `TRUST_UPDATED` moved to 2026-11-29. Tests:

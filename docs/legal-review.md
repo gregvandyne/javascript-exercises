@@ -778,16 +778,14 @@ Questions for the lawyer:
   closes it, with an optional PIN.
 - Written as the Hub will be after the Hub fixes being built at the same time (re-verify against the merged code before
   shipping): aide invites accepted only by staff of the class's own school, aide access ending after a year unless the
-  teacher renews it; a teacher or aide reads only their own class's notebook tab; screens are shared without asking only
-  for students who signed in in the classroom (the class code or picture passwords) or were marked present, and anyone
-  else gets an Allow / Not now request first.
+  teacher renews it; a teacher reads only their own class's notebook tab, and aides never read notebooks; screens are
+  shared without asking only for students who signed in in the classroom (the class code or picture passwords) or were
+  marked present, and anyone else gets an Allow / Not now request first.
 - Other published lines corrected with it: `compliance.glance.li4`, `compliance.ferpa.li2` and `info.parents.stored.p2`
   (real names are seen by the school's staff, including the class's aides, and our team; a sub with the teacher's
   one-day link sees first names only), `info.parents.stored.paid3` (the parents' view shows the child's class work and
   the notebook pages in that class's tab), `info.privacy.companion.p2` (in the Hub the AI may see the teacher's own
   request with placeholders, such as "extra time for [student 1]").
-- Known gap: Needs a look marks older than 30 days are deleted when a teacher next marks something in that class
-  (services/homeroom-look.js `mark`), not on a timer, so an unused class can keep old marks longer than the text says.
 
 Questions for the lawyer:
 
