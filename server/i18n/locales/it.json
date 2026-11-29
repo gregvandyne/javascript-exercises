@@ -5338,6 +5338,30 @@
             "endAsk": "Togliere “{title}” dagli schermi di {class}?",
             "ended": "“{title}” tolto dagli schermi di {class}."
           }
+        },
+        "edits": {
+          "which": "Quale intende?",
+          "activity": "Modificare «{title}» ({game})?",
+          "lessonPlan": "Modificare il piano di lezione «{title}»?",
+          "line": {
+            "problems": "Problemi: {from} → {to}",
+            "level": "Modalità: {from} → {to}",
+            "perStudentOn": "Problemi nuovi per ogni studente",
+            "perStudentOff": "Gli stessi problemi per tutti",
+            "title": "Nome: «{from}» → «{to}»",
+            "grade": "Classe: {from} → {to}",
+            "subject": "Materia: {from} → {to}",
+            "minutes": "Passo {n}: {from} → {to} minuti",
+            "stepTitle": "Passo {n}: «{from}» → «{to}»"
+          },
+          "keepsAdds": "Tiene i problemi che ha e ne aggiunge {more, plural, one {# nuovo} other {# nuovi}} dello stesso tipo.",
+          "assigned": "{count, plural, one {È assegnata a # classe: gli studenti vedranno la modifica la prossima volta che la aprono.} other {È assegnata a # classi: gli studenti vedranno la modifica la prossima volta che la aprono.}}",
+          "changed": "«{title}» modificata.",
+          "changedLesson": "Piano di lezione «{title}» modificato.",
+          "openActivity": "Apri l’attività",
+          "assign": "Assegna",
+          "gradeShort": "Classe {g}",
+          "cannot": "Non si può modificare ora, quindi non è stato cambiato nulla."
         }
       },
       "job": {
@@ -5410,7 +5434,9 @@
         "noLive": "Il gioco dal vivo non è ancora disponibile per i giochi creati nel Builder, quindi non l’ho inviato al Builder e “{title}” resta com’è.",
         "noLiveBoard": "Il gioco dal vivo non è ancora disponibile per i giochi creati nel Builder, quindi non l’ho inviato al Builder e “{title}” resta com’è. Per giocare insieme con tutta la classe, usa Oomba Live: Tabellone Cervello con domande sullo stesso argomento, e ogni studente risponde dal proprio dispositivo. Chiedimelo e ne apro uno per la tua classe.",
         "lesson": "Sto preparando il piano di lezione. La sua scheda qui sotto si completa quando è pronto.",
-        "noSchool": "Un piano di lezione si salva nelle lezioni di una scuola, e questo account non ha ancora una scuola su Oomba, quindi non è stato creato niente."
+        "noSchool": "Un piano di lezione si salva nelle lezioni di una scuola, e questo account non ha ancora una scuola su Oomba, quindi non è stato creato niente.",
+        "confirm": "Questo è il suo gioco «{title}». Controlli le sue parole sulla scheda, poi tocchi Invia al Builder. Fino ad allora non cambia nulla.",
+        "pickGame": "Più di uno dei suoi giochi corrisponde. Quale intende?"
       },
       "q": {
         "kind": "Cosa devo preparare?",
@@ -5562,7 +5588,17 @@
       "olderShown": "È mostrata la versione {n}. La versione {newest} è la più recente, e le modifiche vanno su quella.",
       "etaRange": "Di solito {time}. Puoi continuare a chattare o chiudere questa pagina.",
       "etaGuess": "Circa {time}. Puoi continuare a chattare o chiudere questa pagina.",
-      "etaUnder": "Di solito meno di un minuto. Puoi continuare a chattare o chiudere questa pagina."
+      "etaUnder": "Di solito meno di un minuto. Puoi continuare a chattare o chiudere questa pagina.",
+      "edit": {
+        "title": "Modifica «{title}»",
+        "versions": "La versione {n} resta in Versioni. La modifica sarà la versione {next}.",
+        "first": "La modifica sarà la versione 1.",
+        "send": "Invia al Builder",
+        "notNow": "Non ora",
+        "sent": "Inviato al Builder.",
+        "declined": "Non inviato. Il gioco resta com’è.",
+        "pick": "Quale gioco?"
+      }
     },
     "storybook-setup": {
       "words": "{count, plural, one {# parola} other {# parole}}",

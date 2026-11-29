@@ -361,7 +361,7 @@ export function pageContext(u, page, { lang = 'en', names = studentNames(u) } = 
   const out = { page: page.type };
   if (page.type === 'game' && page.gameId) {
     const g = CB.pageGame(u, page.gameId);
-    if (g) out.game = { id: g.gameId, title: cleanText(u, g.title, names), version: g.version, versions: g.versions, note: 'Studio: the game\'s big preview is beside this chat. A change to this game goes to changeGame.' };
+    if (g) out.game = { id: g.gameId, title: titleText(u, g.title, names), version: g.version, versions: g.versions, note: 'Studio: the game\'s big preview is beside this chat. A change to this game goes to changeGame.' };
   }
   if (page.classId) {
     const c = S.getClass(page.classId);
@@ -1256,7 +1256,7 @@ export function runTool(name, input, ctx) {
       if (ctx.out.action || ctx.out.ask) return { result: { error: 'One action per answer: ask the teacher to send the next one in a new message. Nothing was changed.' }, step: { k: 'actionNo' } };
       const r = AC.planAction(u, ctx, i.action, i.params);
       if (r.error) return { result: { error: r.error }, step: { k: 'actionNo' } };
-      if (r.ask) { ctx.out.ask = r.ask; return { result: { askedWhich: true, note: 'The teacher picks the class on the card. Ask in one short sentence; nothing is done yet.' }, step: { k: 'which' } }; }
+      if (r.ask) { ctx.out.ask = r.ask; return { result: { askedWhich: true, note: r.ask.edit ? `More than one fits: ${r.ask.options.map(o => `"${o.label}"`).join(', ')}. The teacher picks which one on the card, then sees what will change. Ask in one short sentence; nothing is done yet.` : 'The teacher picks the class on the card. Ask in one short sentence; nothing is done yet.' }, step: { k: 'which' } }; }
       ctx.out.action = r.plan;
       return { result: { waitingForTeacher: true, checked: true, action: r.plan.action, what: r.ai, note: 'Checked: this can be done. Nothing is done yet: the teacher taps Do it on the card. Say so in one short sentence, never that it is done.' }, step: { k: 'action', q: r.plan.action } };
     }
@@ -1541,7 +1541,10 @@ function sayAll(ctx, v) {
  *  the closest open lesson of the same topic), Grammar Lab for a teacher it lets in. */
 function findLessonTool(i, ctx) {
   const u = ctx.user, t = tFor(ctx.lang);
-  const name0 = clip(cleanText(u, String(i.name || ''), ctx.names), 120).replace(/\s+/g, ' ').trim();
+  // The name of one of the teacher's own things: only a student's whole name comes out of it (titleText), never a part
+  // of one ("Smoke test addition" came back as "[student] test addition" while a student's username is smoke_teacher:
+  // docs/decisions.md "Chat edits from anywhere (29 Nov)").
+  const name0 = clip(titleText(u, String(i.name || ''), ctx.names), 120).replace(/\s+/g, ' ').trim();
   if (name0.length < 3) return { result: { error: 'Give the lesson\'s name.' }, step: { k: 'findNo' } };
   const cls = CM.classOf(u, ctx.page, String(i.classRef || ''));
   const f = CM.findByName(u, name0, { classId: cls.c ? cls.c.id : ctx.page.classId || null, names: ctx.names });
@@ -1565,7 +1568,7 @@ function findLessonTool(i, ctx) {
   // Asked for a lesson plan by name: only a lesson plan is one (never a game offered as "the closest match").
   const askedPlan = /\b(lesson|plan|lessons|plans)\b/i.test(name0) || /\blesson plan/i.test(String(ctx.text || ''));
   const vocab = askedPlan && !plans.length ? ' The teacher has no lesson plan of their own with that name: say so plainly. Never offer a game as a lesson plan or as the closest match to one; a game here may be offered only called a game.' : ' Each result has its type: never offer a game as a lesson plan, or a lesson plan as a game.';
-  const how = [plans.length ? 'To assign one of their lesson plans, call doAction assignLesson with its title.' : '', acts.length ? 'To assign one of their saved activities, call assign with kind "game", the game\'s id and set.' : '', f.grammarLab.length ? 'To assign a Grammar Lab unit or topic, call assign with kind "grammar" and its id.' : ''].filter(Boolean).join(' ');
+  const how = [plans.length ? 'To assign one of their lesson plans, call doAction assignLesson with its title; to change one, doAction editLessonPlan.' : '', acts.length ? 'To assign one of their saved activities, call assign with kind "game", the game\'s id and set; to change one (its number of problems, mode, a new set for each student, its name), doAction editActivity with its title.' : '', f.grammarLab.length ? 'To assign a Grammar Lab unit or topic, call assign with kind "grammar" and its id.' : ''].filter(Boolean).join(' ');
   const note = (off.length
     ? `${off.map(x => x.title).join(', ')}: turned off on Oomba right now, so students cannot play it (the app says so first, in its own words; never say it does not exist). ${closest.length ? 'Offer the closest open game of the same topic as a card ([[game:<id>]]).' : 'No open game on Oomba shares its topic: say so, and offer to make a Figures worksheet or a Manipulatives board for it.'}`
     : found ? `Show what fits. ${how}`.trim() : 'Not found anywhere the teacher can reach. Say so plainly and offer to look for the topic instead, or to build a lesson plan if they want one (build only when they ask).') + vocab;
@@ -1601,7 +1604,7 @@ function activitiesFor(u, words, ctx) {
  *  the grade asked for), each kept for assign. */
 function glFound(u, words, ctx, grade = null) {
   const g = GL.gradeNumber(grade), band = g === null ? null : GL.bandOfGrade(g);
-  let list = CM.findByName(u, clip(cleanText(u, words, ctx.names), 120), { classId: ctx.page.classId || null, names: ctx.names }).grammarLab;
+  let list = CM.findByName(u, clip(titleText(u, words, ctx.names), 120), { classId: ctx.page.classId || null, names: ctx.names }).grammarLab;
   if (band) list = [...list.filter(x => x.band === band), ...list.filter(x => x.band !== band)];
   list = list.slice(0, 4);
   for (const x of list) ctx.seen.set(`gl:${glId(x)}`, x);
@@ -1662,7 +1665,7 @@ async function lessonTool(i, ctx) {
   const dry = VC.dryRun(() => LD.save(u, school.id, d, { ...args, lang: ctx.lang }));
   if (!dry || !dry.ok) return { result: { error: 'The lesson could not be saved. Nothing was made.' }, step: { k: 'lessonNo' } };
   ctx.out.made = { kind: 'lesson', schoolId: school.id, d, args };
-  return { result: { made: true, title: cleanText(u, d.draft.title || topic, ctx.names), grade: args.grade || null, steps: (d.draft.steps || []).map(s => ({ kind: s.kind, title: cleanText(u, s.title || '', ctx.names), minutes: s.minutes || null })), saved: dry.saved, planned: dry.planned, note: `Checked: this lesson plan is saved in the teacher's lessons with your answer; the card opens it. Say what it covers in one or two sentences.${gradeNote} To assign it later, doAction assignLesson finds it by its title.` }, step: { k: 'lessonMade', n: dry.saved } };
+  return { result: { made: true, title: titleText(u, d.draft.title || topic, ctx.names), grade: args.grade || null, steps: (d.draft.steps || []).map(s => ({ kind: s.kind, title: cleanText(u, s.title || '', ctx.names), minutes: s.minutes || null })), saved: dry.saved, planned: dry.planned, note: `Checked: this lesson plan is saved in the teacher's lessons with your answer; the card opens it. Say what it covers in one or two sentences.${gradeNote} To assign it later, doAction assignLesson finds it by its title.` }, step: { k: 'lessonMade', n: dry.saved } };
 }
 /** Which of the teacher's own books a rename, duplicate, delete or paint-again means: bookId (checked: their own), the
  *  book of the page they are on, or their words (findMyBooks' matching). Several that fit: a choice card of their titles
@@ -1733,6 +1736,7 @@ function system(u, lang, page, settings) {
     'Formats: Figures draws one figure per question and checks a number or a multiple-choice answer. It cannot check a point students plot online, and has no column addition or regrouping box. The app asks the teacher first when a request needs one (makeWorksheet says askedFirst); say the limit in one short sentence before anything is built. A figure that cannot be drawn (sides that make no triangle, a point past the end of the line) is never swapped for another question: say its one-line reason (tellTeacher) and offer one that can be drawn.',
     'Finding and building are separate: when the teacher names a game or a lesson plan ("assign Sum Racer"), call findLesson before anything else; never say it is not on Oomba before it. A game that is turned off right now is named as turned off, with the closest open game of the same topic, and never goes in a lesson plan. Build only when the teacher asks to build; never make a lesson plan with the name of one you could not find.',
     'Missing details: "build a lesson plan" with no topic, "assign it" with nothing clear: ask in one short question in plain words (topic and grade; which game, lesson plan or worksheet). Never guess from earlier messages, and offer only what a tool of this answer returned.',
+    'Changing what the teacher made, from any page (never "I can\'t change it from here"): a saved activity of a game like Arithmetic Lab or Time Master (doAction editActivity), one of their lesson plans (doAction editLessonPlan), a game they built in the Builder (changeGame). Pass the title words they used and only what they asked to change; the app finds it (a pick card when several fit) and shows a card before anything changes. When the tool says the item cannot do that change, say exactly that and offer the closest option it gives.',
     'Offers: offer to assign only what the assign tools can take: a game or book from a search, a lesson plan of the teacher\'s own (findLesson lessonPlans, doAction assignLesson; one makeLesson just made is one of them), a saved activity of a game like Arithmetic Lab (assign with set) or a Grammar Lab unit or topic. Never offer something and then take it back: check with findLesson first when unsure.',
     ...(CM.mayGrammar(u) ? [`${GRAMMAR_LAB_LINE} Recommend it for grammar, punctuation, capitalization and sentence work ("practice for commas" is its Commas unit): findLesson and searchGames list its units and topics (pick the class's grade band), assign takes kind "grammar" with that id, and classProgress counts what students mastered. Only offer units and topics a tool returned.`] : []),
     'Progress: for how a class is doing or a progress report, call classProgress (counts only; students are placeholders like "Student A" the page names). It reads the class now: only when it says students: 0, say the class has no students and how to add them; otherwise never.',
@@ -2612,6 +2616,16 @@ function askPick(u, row, turn, value) {
     const r = send(u, { text: k.request, page: k.page, lang: k.lang || 'en', _bookTarget: o.book });
     if (!r.ok) SB.refund(u);
     return r;
+  }
+  // One of several of the teacher's things picked for a change (companion-actions/edits.js pickCard): the same change
+  // planned and checked again for that one, and its card (Do it / Not now) at once, without another answer.
+  if (o.edit && k.edit && AC.ACTIONS[k.edit.action]) {
+    const lang = k.lang || 'en', mark = { id: turn.id, fields: { note: { ...turn.note, ask: { ...k, state: 'answered', chosen: i } } } };
+    const ctx = { user: u, page: k.page || { type: 'other' }, lang, names: studentNames(u), seen: new Map(), out: {}, meta: {}, who: chatWho(u, row), text: '', links: new Set(), history: parse(row.turns, []) };
+    const r = AC.planAction(u, ctx, k.edit.action, { ...(k.edit.params || {}), [k.edit.key]: String(o.edit) });
+    if (!r.plan) return C.addTurn(u, SURFACE, KEY, { mark, text: tFor(lang)('js.companion.act.edits.cannot'), apply: () => ({}) });
+    audit(u.id, 'companion.edit.pick', '', { action: k.edit.action });
+    return C.addTurn(u, SURFACE, KEY, { mark, text: '', apply: () => ({ note: { action: r.plan } }) });
   }
   if (o.nav) {
     const t = navTarget(u, o.nav.pageType, o.nav.id);

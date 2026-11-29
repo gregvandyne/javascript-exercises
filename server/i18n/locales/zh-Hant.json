@@ -5337,6 +5337,30 @@
             "endAsk": "要把「{title}」從 {class} 的畫面移除嗎？",
             "ended": "已把「{title}」從 {class} 的畫面移除。"
           }
+        },
+        "edits": {
+          "which": "您指的是哪一個？",
+          "activity": "要修改「{title}」（{game}）嗎？",
+          "lessonPlan": "要修改教案「{title}」嗎？",
+          "line": {
+            "problems": "題數：{from} → {to}",
+            "level": "模式：{from} → {to}",
+            "perStudentOn": "每位學生一組新題目",
+            "perStudentOff": "所有人同一組題目",
+            "title": "名稱：「{from}」 → 「{to}」",
+            "grade": "年級：{from} → {to}",
+            "subject": "科目：{from} → {to}",
+            "minutes": "步驟 {n}：{from} → {to} 分鐘",
+            "stepTitle": "步驟 {n}：「{from}」 → 「{to}」"
+          },
+          "keepsAdds": "保留原有的題目，再加上 {more} 題同類型的新題目。",
+          "assigned": "已指派給 {count} 個班級：學生下次打開時就會看到修改。",
+          "changed": "已修改「{title}」。",
+          "changedLesson": "已修改教案「{title}」。",
+          "openActivity": "打開活動",
+          "assign": "指派",
+          "gradeShort": "{g} 年級",
+          "cannot": "現在無法修改，所以沒有任何改變。"
         }
       },
       "job": {
@@ -5409,7 +5433,9 @@
         "noLive": "在 Builder 做的遊戲還不能即時遊玩，所以我沒有把這段話送給 Builder，「{title}」維持原樣。",
         "noLiveBoard": "在 Builder 做的遊戲還不能即時遊玩，所以我沒有把這段話送給 Builder，「{title}」維持原樣。想讓全班一起玩，可以用 Oomba Live：用同一個主題的題目開一場腦力大板，每位學生在自己的裝置上作答。跟我說一聲，我就為你的班級開一場。",
         "lesson": "正在製作教案。完成後會顯示在下方卡片中。",
-        "noSchool": "教案會存在學校的課程中，而這個帳號在 Oomba 上還沒有學校，所以沒有製作任何東西。"
+        "noSchool": "教案會存在學校的課程中，而這個帳號在 Oomba 上還沒有學校，所以沒有製作任何東西。",
+        "confirm": "這是您的遊戲「{title}」。請在卡片上確認您的文字，再點「傳給 Builder」。在那之前不會有任何改變。",
+        "pickGame": "有不只一個遊戲符合。您指的是哪一個？"
       },
       "q": {
         "kind": "要做什麼？",
@@ -5561,7 +5587,17 @@
       "olderShown": "正在顯示第 {n} 版。第 {newest} 版是最新的，修改會套用到那一版。",
       "etaRange": "通常需要 {time}。你可以繼續聊天，或關閉這個頁面。",
       "etaGuess": "大約 {time}。你可以繼續聊天，或關閉這個頁面。",
-      "etaUnder": "通常不到 1 分鐘。你可以繼續聊天，或關閉這個頁面。"
+      "etaUnder": "通常不到 1 分鐘。你可以繼續聊天，或關閉這個頁面。",
+      "edit": {
+        "title": "修改「{title}」",
+        "versions": "版本 {n} 會留在版本清單中。這次修改會成為版本 {next}。",
+        "first": "這次修改會成為版本 1。",
+        "send": "傳給 Builder",
+        "notNow": "先不要",
+        "sent": "已傳給 Builder。",
+        "declined": "沒有傳送。遊戲維持原樣。",
+        "pick": "哪一個遊戲？"
+      }
     },
     "storybook-setup": {
       "words": "{count} 個字",

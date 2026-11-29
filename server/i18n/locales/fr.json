@@ -5337,6 +5337,30 @@
             "endAsk": "Retirer « {title} » des écrans de {class} ?",
             "ended": "« {title} » retiré des écrans de {class}."
           }
+        },
+        "edits": {
+          "which": "Lequel voulez-vous dire ?",
+          "activity": "Modifier « {title} » ({game}) ?",
+          "lessonPlan": "Modifier le plan de cours « {title} » ?",
+          "line": {
+            "problems": "Problèmes : {from} → {to}",
+            "level": "Mode : {from} → {to}",
+            "perStudentOn": "De nouveaux problèmes pour chaque élève",
+            "perStudentOff": "Les mêmes problèmes pour tous",
+            "title": "Nom : « {from} » → « {to} »",
+            "grade": "Niveau : {from} → {to}",
+            "subject": "Matière : {from} → {to}",
+            "minutes": "Étape {n} : {from} → {to} minutes",
+            "stepTitle": "Étape {n} : « {from} » → « {to} »"
+          },
+          "keepsAdds": "Garde les problèmes qu’elle a et en ajoute {more, plural, one {# nouveau} other {# nouveaux}} du même type.",
+          "assigned": "{count, plural, one {Elle est donnée à # classe : les élèves verront le changement la prochaine fois qu’ils l’ouvriront.} other {Elle est donnée à # classes : les élèves verront le changement la prochaine fois qu’ils l’ouvriront.}}",
+          "changed": "« {title} » a été modifiée.",
+          "changedLesson": "Le plan de cours « {title} » a été modifié.",
+          "openActivity": "Ouvrir l’activité",
+          "assign": "Donner",
+          "gradeShort": "Niveau {g}",
+          "cannot": "Ce n’est pas possible pour l’instant, donc rien n’a été modifié."
         }
       },
       "job": {
@@ -5409,7 +5433,9 @@
         "noLive": "Le jeu en direct n’est pas encore disponible pour les jeux créés dans le Builder : je ne l’ai donc pas envoyé au Builder, et « {title} » reste tel quel.",
         "noLiveBoard": "Le jeu en direct n’est pas encore disponible pour les jeux créés dans le Builder : je ne l’ai donc pas envoyé au Builder, et « {title} » reste tel quel. Pour jouer ensemble avec toute la classe, utilise Oomba Live : Plateau Cerveau avec des questions sur le même thème, chaque élève répondant sur son propre appareil. Demande-le-moi et j’en ouvre un pour ta classe.",
         "lesson": "Je prépare la fiche de séance. Sa carte ci-dessous se remplit quand elle est prête.",
-        "noSchool": "Une fiche de séance est enregistrée dans les leçons d’une école, et ce compte n’a pas encore d’école sur Oomba. Rien n’a donc été créé."
+        "noSchool": "Une fiche de séance est enregistrée dans les leçons d’une école, et ce compte n’a pas encore d’école sur Oomba. Rien n’a donc été créé.",
+        "confirm": "Voici votre jeu « {title} ». Vérifiez vos mots sur la carte, puis touchez Envoyer au Builder. Rien ne change avant.",
+        "pickGame": "Plusieurs de vos jeux correspondent. Lequel voulez-vous dire ?"
       },
       "q": {
         "kind": "Que dois-je créer ?",
@@ -5561,7 +5587,17 @@
       "olderShown": "La version {n} est affichée. La version {newest} est la plus récente, et les changements vont sur elle.",
       "etaRange": "En général {time}. Tu peux continuer à discuter ou fermer cette page.",
       "etaGuess": "Environ {time}. Tu peux continuer à discuter ou fermer cette page.",
-      "etaUnder": "En général moins d'une minute. Tu peux continuer à discuter ou fermer cette page."
+      "etaUnder": "En général moins d'une minute. Tu peux continuer à discuter ou fermer cette page.",
+      "edit": {
+        "title": "Modifier « {title} »",
+        "versions": "La version {n} reste dans Versions. La modification sera la version {next}.",
+        "first": "La modification sera la version 1.",
+        "send": "Envoyer au Builder",
+        "notNow": "Pas maintenant",
+        "sent": "Envoyé au Builder.",
+        "declined": "Pas envoyé. Le jeu reste tel quel.",
+        "pick": "Quel jeu ?"
+      }
     },
     "storybook-setup": {
       "words": "{count, plural, one {# mot} other {# mots}}",

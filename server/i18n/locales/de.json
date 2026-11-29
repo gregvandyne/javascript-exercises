@@ -5338,6 +5338,30 @@
             "endAsk": "„{title}“ von den Bildschirmen von {class} nehmen?",
             "ended": "„{title}“ von den Bildschirmen von {class} genommen."
           }
+        },
+        "edits": {
+          "which": "Welches meinen Sie?",
+          "activity": "„{title}“ ({game}) ändern?",
+          "lessonPlan": "Den Unterrichtsplan „{title}“ ändern?",
+          "line": {
+            "problems": "Aufgaben: {from} → {to}",
+            "level": "Modus: {from} → {to}",
+            "perStudentOn": "Neue Aufgaben für jedes Kind",
+            "perStudentOff": "Dieselben Aufgaben für alle",
+            "title": "Name: „{from}“ → „{to}“",
+            "grade": "Klassenstufe: {from} → {to}",
+            "subject": "Fach: {from} → {to}",
+            "minutes": "Schritt {n}: {from} → {to} Minuten",
+            "stepTitle": "Schritt {n}: „{from}“ → „{to}“"
+          },
+          "keepsAdds": "Behält die vorhandenen Aufgaben und fügt {more, plural, one {# neue} other {# neue}} derselben Art hinzu.",
+          "assigned": "{count, plural, one {Sie ist # Klasse zugewiesen: Die Kinder sehen die Änderung, wenn sie sie das nächste Mal öffnen.} other {Sie ist # Klassen zugewiesen: Die Kinder sehen die Änderung, wenn sie sie das nächste Mal öffnen.}}",
+          "changed": "„{title}“ geändert.",
+          "changedLesson": "Den Unterrichtsplan „{title}“ geändert.",
+          "openActivity": "Aktivität öffnen",
+          "assign": "Zuweisen",
+          "gradeShort": "Klasse {g}",
+          "cannot": "Das lässt sich gerade nicht ändern, daher wurde nichts geändert."
         }
       },
       "job": {
@@ -5410,7 +5434,9 @@
         "noLive": "Live-Spiel gibt es für Spiele aus dem Builder noch nicht. Deshalb habe ich das nicht an den Builder geschickt, und „{title}“ bleibt, wie es ist.",
         "noLiveBoard": "Live-Spiel gibt es für Spiele aus dem Builder noch nicht. Deshalb habe ich das nicht an den Builder geschickt, und „{title}“ bleibt, wie es ist. Damit die ganze Klasse zusammen spielt, nimm Oomba Live: Denkbrett mit Fragen zum selben Thema, jedes Kind antwortet auf seinem eigenen Gerät. Sag Bescheid, dann öffne ich eins für deine Klasse.",
         "lesson": "Ich erstelle jetzt den Unterrichtsplan. Die Karte unten füllt sich, sobald er fertig ist.",
-        "noSchool": "Ein Unterrichtsplan wird bei den Stunden einer Schule gespeichert, und dieses Konto hat noch keine Schule auf Oomba. Deshalb wurde nichts erstellt."
+        "noSchool": "Ein Unterrichtsplan wird bei den Stunden einer Schule gespeichert, und dieses Konto hat noch keine Schule auf Oomba. Deshalb wurde nichts erstellt.",
+        "confirm": "Das ist Ihr Spiel „{title}“. Prüfen Sie Ihre Worte auf der Karte und tippen Sie dann auf An den Builder senden. Bis dahin ändert sich nichts.",
+        "pickGame": "Mehrere Ihrer Spiele passen. Welches meinen Sie?"
       },
       "q": {
         "kind": "Was soll ich erstellen?",
@@ -5562,7 +5588,17 @@
       "olderShown": "Version {n} wird gezeigt. Version {newest} ist die neueste, und Änderungen gehen an sie.",
       "etaRange": "Meist {time}. Du kannst weiter chatten oder diese Seite schließen.",
       "etaGuess": "Etwa {time}. Du kannst weiter chatten oder diese Seite schließen.",
-      "etaUnder": "Meist weniger als eine Minute. Du kannst weiter chatten oder diese Seite schließen."
+      "etaUnder": "Meist weniger als eine Minute. Du kannst weiter chatten oder diese Seite schließen.",
+      "edit": {
+        "title": "„{title}“ ändern",
+        "versions": "Version {n} bleibt unter Versionen. Die Änderung wird Version {next}.",
+        "first": "Die Änderung wird Version 1.",
+        "send": "An den Builder senden",
+        "notNow": "Jetzt nicht",
+        "sent": "An den Builder gesendet.",
+        "declined": "Nicht gesendet. Das Spiel bleibt, wie es ist.",
+        "pick": "Welches Spiel?"
+      }
     },
     "storybook-setup": {
       "words": "{count, plural, one {# Wort} other {# Wörter}}",

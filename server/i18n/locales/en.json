@@ -5796,6 +5796,30 @@
             "endAsk": "Take “{title}” off the screens of {class}?",
             "ended": "Took “{title}” off the screens of {class}."
           }
+        },
+        "edits": {
+          "which": "Which one do you mean?",
+          "activity": "Change “{title}” ({game})?",
+          "lessonPlan": "Change the lesson plan “{title}”?",
+          "line": {
+            "problems": "Problems: {from} → {to}",
+            "level": "Mode: {from} → {to}",
+            "perStudentOn": "A new set of problems for each student",
+            "perStudentOff": "The same problems for every student",
+            "title": "Name: “{from}” → “{to}”",
+            "grade": "Grade: {from} → {to}",
+            "subject": "Subject: {from} → {to}",
+            "minutes": "Step {n}: {from} → {to} minutes",
+            "stepTitle": "Step {n}: “{from}” → “{to}”"
+          },
+          "keepsAdds": "Keeps the problems it has and adds {more, plural, one {# new one} other {# new ones}} of the same kind.",
+          "assigned": "{count, plural, one {It is assigned to # class: students get the change the next time they open it.} other {It is assigned to # classes: students get the change the next time they open it.}}",
+          "changed": "Changed “{title}”.",
+          "changedLesson": "Changed the lesson plan “{title}”.",
+          "openActivity": "Open the activity",
+          "assign": "Assign it",
+          "gradeShort": "Grade {g}",
+          "cannot": "That can’t be changed right now, so nothing was changed."
         }
       },
       "job": {
@@ -5868,7 +5892,9 @@
         "noLive": "Live play isn’t available yet for games made in the Builder, so I didn’t send that to the Builder and “{title}” stays as it is.",
         "noLiveBoard": "Live play isn’t available yet for games made in the Builder, so I didn’t send that to the Builder and “{title}” stays as it is. To play together as a whole class, use Oomba Live: Brain Board with questions on the same topic, each student answering on their own device. Ask me and I’ll open one for your class.",
         "lesson": "Making the lesson plan now. Its card below fills in when it is ready.",
-        "noSchool": "A lesson plan is saved in a school's lessons, and this account has no school on Oomba yet, so nothing was made."
+        "noSchool": "A lesson plan is saved in a school's lessons, and this account has no school on Oomba yet, so nothing was made.",
+        "confirm": "This is your game “{title}”. Check your words on the card, then tap Send to the Builder. Nothing changes until you do.",
+        "pickGame": "More than one of your games fits. Which one do you mean?"
       },
       "q": {
         "kind": "What should I make?",
@@ -6020,7 +6046,17 @@
       "olderShown": "Showing version {n}. Version {newest} is the newest, and changes go to it.",
       "etaRange": "Usually {time}. You can keep chatting or close this page.",
       "etaGuess": "About {time}. You can keep chatting or close this page.",
-      "etaUnder": "Usually less than a minute. You can keep chatting or close this page."
+      "etaUnder": "Usually less than a minute. You can keep chatting or close this page.",
+      "edit": {
+        "title": "Change “{title}”",
+        "versions": "Version {n} stays in Versions. The change makes version {next}.",
+        "first": "The change makes version 1.",
+        "send": "Send to the Builder",
+        "notNow": "Not now",
+        "sent": "Sent to the Builder.",
+        "declined": "Not sent. The game stays as it is.",
+        "pick": "Which game?"
+      }
     },
     "storybook-setup": {
       "words": "{count, plural, one {# word} other {# words}}",

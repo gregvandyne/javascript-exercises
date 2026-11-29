@@ -37,6 +37,10 @@ COPY seed-lessons ./seed-lessons
 COPY kit/demo ./kit/demo
 COPY kit/src ./kit/src
 COPY kit/packs ./kit/packs
+# Arithmetic Lab's own problem generator and checks (pure TypeScript, loaded by Node as it is): the Oomba chat changes a
+# teacher's saved activity with them (server/services/arithmetic-lab-edit.js), as the game's editor does.
+COPY tools/box-by-box/src/lib ./tools/box-by-box/src/lib
+COPY tools/box-by-box/src/i18n ./tools/box-by-box/src/i18n
 # Kit 2's lock: server/services/vendor.js reads it at start for the pinned import map, Phaser tag and theme versions.
 COPY kit2/SHIPPED.json ./kit2/SHIPPED.json
 # The 2D art lock: server/services/art2d.js reads it at start for the pinned Oomba2D and pack tags; without it the
