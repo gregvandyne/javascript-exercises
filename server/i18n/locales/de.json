@@ -17106,6 +17106,8 @@
       "colLast": "Zuletzt aktiv",
       "never": "Noch keine Aktivität",
       "unitsGiven": "{count, plural, one {# Einheit zugewiesen} other {# Einheiten zugewiesen}}",
+      "topicsGiven": "{count, plural, one {# Thema zugewiesen} other {# Themen zugewiesen}}",
+      "roomsGiven": "{count, plural, one {# Korrekturraum zugewiesen} other {# Korrekturräume zugewiesen}}",
       "progressLink": "Grammar-Lab-Fortschritt ansehen"
     },
     "title": "Grammar Lab",

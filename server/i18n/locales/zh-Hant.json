@@ -17105,6 +17105,8 @@
       "colLast": "最後活動",
       "never": "還沒有活動",
       "unitsGiven": "{count, plural, other {已指派 # 個單元}}",
+      "topicsGiven": "{count, plural, other {已指派 # 個主題}}",
+      "roomsGiven": "{count, plural, other {已指派 # 個校對室}}",
       "progressLink": "查看 Grammar Lab 進度"
     },
     "title": "Grammar Lab",

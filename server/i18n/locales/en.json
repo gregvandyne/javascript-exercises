@@ -18831,6 +18831,8 @@
       "colLast": "Last active",
       "never": "No activity yet",
       "unitsGiven": "{count, plural, one {# unit assigned} other {# units assigned}}",
+      "topicsGiven": "{count, plural, one {# topic assigned} other {# topics assigned}}",
+      "roomsGiven": "{count, plural, one {# proofread room assigned} other {# proofread rooms assigned}}",
       "progressLink": "See Grammar Lab progress"
     },
     "title": "Grammar Lab",

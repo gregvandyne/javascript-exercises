@@ -17106,6 +17106,8 @@
       "colLast": "Laatst actief",
       "never": "Nog geen activiteit",
       "unitsGiven": "{count, plural, one {# onderdeel toegewezen} other {# onderdelen toegewezen}}",
+      "topicsGiven": "{count, plural, one {# onderwerp toegewezen} other {# onderwerpen toegewezen}}",
+      "roomsGiven": "{count, plural, one {# nakijkkamer toegewezen} other {# nakijkkamers toegewezen}}",
       "progressLink": "Bekijk de Grammar Lab-voortgang"
     },
     "title": "Grammar Lab",

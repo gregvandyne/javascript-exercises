@@ -17105,6 +17105,8 @@
       "colLast": "最後の活動",
       "never": "まだ活動なし",
       "unitsGiven": "{count, plural, other {# ユニットを出しました}}",
+      "topicsGiven": "{count, plural, other {# トピックを出しました}}",
+      "roomsGiven": "{count, plural, other {# 校正ルームを出しました}}",
       "progressLink": "Grammar Lab の進み具合を見る"
     },
     "title": "Grammar Lab",

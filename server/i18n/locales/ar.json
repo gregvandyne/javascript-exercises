@@ -17106,6 +17106,8 @@
       "colLast": "آخر نشاط",
       "never": "لا نشاط بعد",
       "unitsGiven": "{count, plural, zero {لا وحدات مسندة} one {وحدة واحدة مسندة} two {وحدتان مسندتان} few {# وحدات مسندة} many {# وحدة مسندة} other {# وحدة مسندة}}",
+      "topicsGiven": "{count, plural, zero {لا مواضيع مسندة} one {موضوع واحد مسند} two {موضوعان مسندان} few {# مواضيع مسندة} many {# موضوعًا مسندًا} other {# موضوع مسند}}",
+      "roomsGiven": "{count, plural, zero {لا غرف تدقيق مسندة} one {غرفة تدقيق واحدة مسندة} two {غرفتا تدقيق مسندتان} few {# غرف تدقيق مسندة} many {# غرفة تدقيق مسندة} other {# غرفة تدقيق مسندة}}",
       "progressLink": "اعرض التقدم في Grammar Lab"
     },
     "title": "Grammar Lab",

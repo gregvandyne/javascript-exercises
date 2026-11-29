@@ -17107,6 +17107,8 @@
       "colLast": "Última atividade",
       "never": "Ainda sem atividade",
       "unitsGiven": "{count, plural, one {# unidade atribuída} other {# unidades atribuídas}}",
+      "topicsGiven": "{count, plural, one {# tema atribuído} other {# temas atribuídos}}",
+      "roomsGiven": "{count, plural, one {# sala de revisão atribuída} other {# salas de revisão atribuídas}}",
       "progressLink": "Ver o progresso no Grammar Lab"
     },
     "title": "Grammar Lab",

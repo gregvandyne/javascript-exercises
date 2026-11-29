@@ -17107,6 +17107,8 @@
       "colLast": "פעילות אחרונה",
       "never": "עוד אין פעילות",
       "unitsGiven": "{count, plural, one {הוקצתה יחידה אחת} two {הוקצו שתי יחידות} other {הוקצו # יחידות}}",
+      "topicsGiven": "{count, plural, one {הוקצה נושא אחד} two {הוקצו שני נושאים} other {הוקצו # נושאים}}",
+      "roomsGiven": "{count, plural, one {הוקצה חדר הגהה אחד} two {הוקצו שני חדרי הגהה} other {הוקצו # חדרי הגהה}}",
       "progressLink": "צפייה בהתקדמות ב-Grammar Lab"
     },
     "title": "Grammar Lab",
