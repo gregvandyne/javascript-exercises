@@ -12,7 +12,7 @@ local server with a mock Builder. This one only needs an address.
 ## What it checks
 
 Each journey runs twice: on a desktop (1280 x 800) and on a phone (the iPhone 13's size and touch, in Chromium). Every
-step saves a screenshot in `test-results/` (a failure also keeps a screenshot and a trace). Timeouts are generous and
+step saves a screenshot in `test-results/` (a failure also keeps a screenshot; no traces, which would record the typed passwords). Timeouts are generous and
 each test gets one retry, so a cold start on a sleeping host doesn't fail the run.
 
 | Journey | What it does | Cost and data |
@@ -21,15 +21,15 @@ each test gets one retry, so a cold start on a sleeping host doesn't fail the ru
 | J2 Teacher | Signs in as the smoke teacher, opens the smoke class, its Lessons, Progress (the gradebook, or the empty state's sample row) and Students tabs, then asks the Oomba chat "How is my class doing?" and needs an answer within 60 s. With no chat bubble (the teacher is not in `MANIPULATIVES_USERS`, or `COMPANION=0`), the chat part is skipped and the run says so. | One short AI answer. |
 | J3 Assign and play | The teacher assigns the official game Arithmetic Lab (always on, also with `ARCADE` off) to the smoke class as a one-problem activity, "Smoke test addition" (12 + 13); later runs reuse that assignment. The student sees it in To do (or, once done in an earlier run, under the class's assigned games), opens it and answers the problem. The teacher's Progress for the assignment shows the student as started or done. | One activity and one assignment, made once, in the smoke class only. |
 | J4 Live | The teacher opens a quick Brain Board for the class and gets a 7-digit join code; the student joins with it in their own browser; the teacher starts and ends it; the class's Progress lists it under Live games history. | Ready questions from the question bank, no AI. One live run per project per run, in the smoke class. |
-| J5 Build (opt-in) | Only with `SMOKE_BUILD=1` and never against production. The teacher asks the chat "Make a grade 4 game about regrouping in two-digit addition", picks A game students play / On their own devices / Hints when stuck, presses Build it and waits up to 8 minutes for the done card: "Version 1", the preview frame and Assign. | A real AI build: spends credits and makes a game in the teacher's account. Off by default. |
+| J5 Build (staging) | On every staging run (`SMOKE_BUILD=1`; the workflow sets it after each staging deploy and by hand unless build is "no"), once per run on the desktop layout, and never against production. The teacher asks the chat "Make a grade 4 game about regrouping in two-digit addition", picks A game students play / On their own devices / Hints when stuck, presses Build it and waits up to 8 minutes for the done card: "Version 1", the preview frame and Assign. Then it opens the new game and plays every problem (one wrong try first, which must get "Not yet" and no answer) to an end card with every problem right, with no page errors. | One real AI build per staging run: spends credits and makes a game in the smoke teacher's account. Never on the nightly production run. |
 
 The signed-in journeys (J2 to J5) need all of `SMOKE_TEACHER_USER`, `SMOKE_TEACHER_PASS`, `SMOKE_STUDENT_USER`,
 `SMOKE_STUDENT_PASS` and `SMOKE_CLASS`. If any is missing they are skipped with a message naming what is missing; they
 never fail for it.
 
 The job summary of each run is a table of pass and fail per journey and project (`scripts/smoke-summary.js`), with the
-notes (a skipped chat, a reused assignment) and the first line of any failure. Screenshots and traces are the run's
-`smoke-<target>-<run id>` artifact.
+notes (a skipped chat, a reused assignment) and the first line of any failure. The screenshots and the results JSON are the run's
+`smoke-<target>-<run id>` artifact (never error-context.md or traces: they record what was typed, passwords included).
 
 ## What the owner sets up
 
@@ -43,12 +43,12 @@ secret; choose them yourself, at least 12 characters (staff accounts are asked f
 | `STAGING` | `1` (every response gets `X-Robots-Tag: noindex, nofollow`, and robots.txt disallows everything) |
 | `PUBLIC_URL` | `https://oomba-staging.onrender.com` |
 | `SMOKE_SEED` | `1` (makes the test accounts at start-up; see below) |
-| `SMOKE_TEACHER_USER` | `smoke-teacher` (the default) |
-| `SMOKE_STUDENT_USER` | `smoke-student` (the default) |
+| `SMOKE_TEACHER_USER` | `smoke_teacher` (the default) |
+| `SMOKE_STUDENT_USER` | `smoke_student` (the default) |
 | `SMOKE_CLASS` | `Smoke Test Class` (the default) |
 | `SMOKE_TEACHER_PASS` | the teacher's password (secret) |
 | `SMOKE_STUDENT_PASS` | the student's password (secret) |
-| `MANIPULATIVES_USERS` | a list that includes `smoke-teacher` (comma separated, e.g. `smoke-teacher,MsJVD`), so the smoke teacher has the Teacher plan tools, Ask Oomba included |
+| `MANIPULATIVES_USERS` | a list that includes `smoke_teacher` (comma separated, e.g. `smoke_teacher,MsJVD`), so the smoke teacher has the Teacher plan tools, Ask Oomba included |
 | `ANTHROPIC_API_KEY` | needed for J2's chat answer and for J5; without it Oomba answers "resting" and J2 fails, unless the GitHub variable `SMOKE_ALLOW_AI_RESTING` is `1` |
 
 The seeder (`server/services/smoke-seed.js`) runs from `scripts/seed.js` on every start. With `SMOKE_SEED=1` it makes,
@@ -78,8 +78,8 @@ its first run). In each, add:
 |---|---|---|
 | Secret | `SMOKE_TEACHER_PASS` | that site's smoke teacher password |
 | Secret | `SMOKE_STUDENT_PASS` | that site's smoke student password |
-| Variable | `SMOKE_TEACHER_USER` | that site's smoke teacher username (default `smoke-teacher`) |
-| Variable | `SMOKE_STUDENT_USER` | that site's smoke student username (default `smoke-student`) |
+| Variable | `SMOKE_TEACHER_USER` | that site's smoke teacher username (default `smoke_teacher`) |
+| Variable | `SMOKE_STUDENT_USER` | that site's smoke student username (default `smoke_student`) |
 | Variable | `SMOKE_CLASS` | that site's smoke class name (default `Smoke Test Class`) |
 
 Optional variables: `SMOKE_STAGING_URL` (default `https://oomba-staging.onrender.com`), `SMOKE_PRODUCTION_URL` (default
@@ -100,7 +100,7 @@ curl -X POST -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vn
 ```
 
 The run first waits (up to 10 minutes) for the site's `/health` to answer. It can also be started by hand: Actions,
-"Smoke test", Run workflow, with target (staging or production) and build (yes runs J5, staging only). The nightly run is
+"Smoke test", Run workflow, with target (staging or production) and build (yes by default; J5 runs on staging only). The nightly run is
 production at 07:17 UTC with build off.
 
 ## Running it locally
@@ -118,8 +118,8 @@ at a local Chromium if Playwright's own is not installed.
 Against a local server, staging-style (the passwords only in your shell):
 
 ```sh
-export BRB_DATA_DIR=$(mktemp -d) STAGING=1 SMOKE_SEED=1 MANIPULATIVES_USERS=smoke-teacher
-export SMOKE_TEACHER_USER=smoke-teacher SMOKE_STUDENT_USER=smoke-student SMOKE_CLASS="Smoke Test Class"
+export BRB_DATA_DIR=$(mktemp -d) STAGING=1 SMOKE_SEED=1 MANIPULATIVES_USERS=smoke_teacher
+export SMOKE_TEACHER_USER=smoke_teacher SMOKE_STUDENT_USER=smoke_student SMOKE_CLASS="Smoke Test Class"
 export SMOKE_TEACHER_PASS=... SMOKE_STUDENT_PASS=...      # your own, at least 12 characters
 node scripts/seed.js && PORT=4471 node server/index.js &
 SMOKE_BASE_URL=http://localhost:4471 SMOKE_ALLOW_AI_RESTING=1 npx playwright test -c playwright.smoke.config.js

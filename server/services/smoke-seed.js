@@ -5,7 +5,7 @@
 //     (PUBLIC_URL, MOVED_TO_URL, RENDER_EXTERNAL_HOSTNAME, REDIRECT_HOSTS) contains oomba.ai;
 //   - the passwords come from SMOKE_TEACHER_PASS and SMOKE_STUDENT_PASS on the server and are never logged or returned;
 //     without both, nothing is made.
-// Usernames: SMOKE_TEACHER_USER (default smoke-teacher) and SMOKE_STUDENT_USER (default smoke-student); the class is
+// Usernames: SMOKE_TEACHER_USER (default smoke_teacher) and SMOKE_STUDENT_USER (default smoke_student); the class is
 // SMOKE_CLASS (default "Smoke Test Class") in the school "Smoke Test School". Idempotent: run on every start (from
 // scripts/seed.js), it finds what is there, makes what is missing and resets the two passwords to the env values (like
 // the demo teacher's), so changing a secret on the host is enough. It only ever touches its own school.
@@ -17,7 +17,7 @@ import * as schools from './schools.js';
 import { log } from './log.js';
 
 export const SMOKE_SCHOOL = 'Smoke Test School';
-export const DEFAULTS = { teacher: 'smoke-teacher', student: 'smoke-student', className: 'Smoke Test Class' };
+export const DEFAULTS = { teacher: 'smoke_teacher', student: 'smoke_student', className: 'Smoke Test Class' };
 const PROD_URL = 'https://oomba.ai';
 
 /** Every host name the site answers to or names, from env. */

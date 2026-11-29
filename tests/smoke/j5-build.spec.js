@@ -1,7 +1,7 @@
-// J5, build (docs/smoke-test.md): opt-in with SMOKE_BUILD=1, and never against production, because a build spends AI
-// credits. The teacher asks Oomba for a game, answers the choice cards (A game students play / On their own devices /
+// J5, build (docs/smoke-test.md): with SMOKE_BUILD=1 (every staging run), and never against production, because a build
+// spends AI credits. The teacher asks Oomba for a game, answers the choice cards (A game students play / On their own devices /
 // Hints when stuck), sees the plan and presses Build it; within 8 minutes the done card says "Version 1", shows the
-// game's preview and offers Assign.
+// game's preview and offers Assign. Then it plays the new game through, one wrong try first, to a full end card.
 import { test, expect } from '@playwright/test';
 import { SMOKE, needAccounts, signIn, openClass, step } from './helpers.js';
 
@@ -16,6 +16,8 @@ test.describe('J5 build', () => {
   needAccounts();
 
   test('J5 teacher builds a game in the Oomba chat', async ({ page }, testInfo) => {
+    // One build per run (on the desktop layout): each build spends AI credits and makes a game.
+    test.skip(testInfo.project.name !== 'desktop', 'J5 build runs once per run, on the desktop layout');
     test.setTimeout(BUILD_MS + 4 * 60_000);
     await signIn(page, SMOKE.teacher);
     await openClass(page);
@@ -24,36 +26,88 @@ test.describe('J5 build', () => {
     test.skip(!(await bubble.isVisible().catch(() => false)), 'J5 build skipped: no Oomba chat bubble for this teacher (MANIPULATIVES_USERS)');
     await bubble.click();
     await expect(page.locator('#oc')).toBeVisible();
+    await page.waitForLoadState('networkidle').catch(() => {});
+    // Earlier runs leave their choice, plan and done cards in the chat history: count them first and use only the new ones.
+    const log = page.locator('#oc-log');
+    const count = sel => log.locator(sel).count();
+    const before = { ask: await count('.ocb-ask[data-ocb]'), plan: await count('.ocb-plan [data-act="buildGo"]'), done: await count('.ocb-done[data-ocb-done]') };
     await page.fill('#oc-in', ASK);
     await page.click('#oc-send');
     await step(page, testInfo, 'asked');
 
     // The choice cards: one pick per question (the newest card), then Show me the plan
-    const log = page.locator('#oc-log');
+    await expect.poll(() => count('.ocb-ask[data-ocb]'), { timeout: 120_000, message: 'Oomba asks with choice cards' }).toBeGreaterThan(before.ask);
     const ask = log.locator('.ocb-ask[data-ocb]').last();
-    await expect(ask, 'Oomba asks with choice cards').toBeVisible({ timeout: 120_000 });
+    await expect(ask).toBeVisible();
     for (const v of ['kind:game', 'use:devices', 'help:hints']) {
       const opt = ask.locator(`.ocb-opt[data-v="${v}"]`);
       if (await opt.count()) { await opt.click(); await expect(opt).toHaveAttribute('aria-checked', 'true'); }
     }
-    await expect(ask).toContainText('A game students play');
+    // "Make a ... game" already says what it is, so Oomba may not ask the kind; when it does, it is a game.
+    const kind = ask.locator('.ocb-opt[data-v^="kind:"]');
+    if (await kind.count()) await expect(ask).toContainText('A game students play');
     await step(page, testInfo, 'choices');
     await ask.locator('[data-act="buildPlan"]').click();
 
     // The plan card: Build it
+    await expect.poll(() => count('.ocb-plan [data-act="buildGo"]'), { timeout: 120_000, message: 'the plan card offers Build it' }).toBeGreaterThan(before.plan);
     const go = log.locator('.ocb-plan [data-act="buildGo"]').last();
-    await expect(go, 'the plan card offers Build it').toBeVisible({ timeout: 120_000 });
+    await expect(go).toBeVisible();
     await expect(go).toBeEnabled();
     await step(page, testInfo, 'plan');
     await go.click();
 
     // The done card: Version 1, the preview frame, Assign
+    await expect.poll(() => count('.ocb-done[data-ocb-done]'), { timeout: BUILD_MS, intervals: [5_000], message: 'the build finishes within 8 minutes' }).toBeGreaterThan(before.done);
     const done = log.locator('.ocb-done[data-ocb-done]').last();
-    await expect(done, 'the build finishes within 8 minutes').toBeVisible({ timeout: BUILD_MS });
+    await expect(done).toBeVisible();
     await expect(done.locator('.ocb-line')).toContainText('Version 1');
     await expect(page.locator('.ocb-pvl iframe').first(), 'the game\'s preview frame').toBeAttached();
     await expect(done.locator('[data-act="buildAssign"]'), 'Assign is offered').toBeVisible();
     await done.scrollIntoViewIfNeeded();
     await step(page, testInfo, 'built');
+
+    // Then play it, as a student would: the new game on its own page, every problem, with one wrong try first.
+    // The ask is always regrouping in two-digit addition, so the game is column addition with one box per digit.
+    const src = await page.locator('.ocb-pvl iframe').first().getAttribute('src');
+    expect(src, 'the preview has the game\'s address').toContain('/frame/');
+    const errors = [];
+    page.on('pageerror', e => errors.push(String(e)));
+    await page.goto(src);
+    await page.waitForLoadState('networkidle').catch(() => {});
+    const body = async () => (await page.evaluate(() => document.body.innerText)).replace(/\s+/g, ' ');
+    await expect(page.getByRole('button', { name: /Answer box: Ones/ }), 'a column game with an answer box per digit').toBeVisible();
+    const own = page.getByRole('button', { name: 'On my own' });
+    if (await own.count()) await own.click();
+    await step(page, testInfo, 'game');
+    const cols = ['Ones', 'Tens', 'Hundreds'];
+    const check = page.getByRole('button', { name: /Check/ }).first();
+    for (let i = 0; i < 20; i++) {
+      const m = (await body()).match(/PROBLEM \d+ OF \d+.*?(\d) (\d) \+ (\d) (\d)/);
+      if (!m) break;
+      const sum = String(Number(m[1] + m[2]) + Number(m[3] + m[4]));
+      if (i === 0) {
+        const wrong = String((Number(sum.at(-1)) + 1) % 10);
+        await page.getByRole('button', { name: /Answer box: Ones/ }).click();
+        await page.keyboard.type(wrong);
+        await check.click();
+        await expect(page.getByText(/Not yet/).first(), 'a wrong digit gets a hint, not the answer').toBeVisible();
+        await step(page, testInfo, 'wrong try');
+        await page.getByRole('button', { name: /Clear/ }).first().click();
+      }
+      const digits = [...sum].reverse();
+      for (let k = 0; k < digits.length; k++) {
+        await page.getByRole('button', { name: new RegExp(`Answer box: ${cols[k]}`) }).click();
+        await page.keyboard.type(digits[k]);
+      }
+      await check.click();
+      const next = page.getByRole('button', { name: /Next/ }).first();
+      await page.waitForTimeout(800);
+      if (await next.isVisible().catch(() => false) && await next.isEnabled().catch(() => false)) { await next.click(); await page.waitForTimeout(500); }
+    }
+    await expect.poll(async () => (await body()).match(/(\d+) of (\d+) right/)?.slice(1).join('/'), { message: 'the end card: every problem right' })
+      .toMatch(/^(\d+)\/\1$/);
+    await step(page, testInfo, 'played');
+    expect(errors, 'no page errors while playing').toEqual([]);
   });
 });

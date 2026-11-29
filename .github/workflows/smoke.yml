@@ -1,6 +1,6 @@
 # The post-deploy smoke test (docs/smoke-test.md): the 5 core journeys (tests/smoke/) against the real site.
 #   - after staging deploys: a repository_dispatch of type "staging-deployed" (a Render deploy hook relay or a script);
-#   - by hand: Actions -> "Smoke test" -> Run workflow (staging or production, build yes or no);
+#   - by hand: Actions -> "Smoke test" -> Run workflow (staging or production; the build is on by default);
 #   - nightly against production at 07:17 UTC, with the build journey off.
 # Production is deployed only after this passes on staging (docs/smoke-test.md, "Release flow").
 # Secrets and variables (docs/smoke-test.md lists them), set per GitHub environment ("staging", "production") or for the
@@ -19,8 +19,8 @@ on:
       build:
         description: Run J5 (a real AI build in the Oomba chat; staging only, spends AI credits)
         type: choice
-        options: ['no', 'yes']
-        default: 'no'
+        options: ['yes', 'no']
+        default: 'yes'
   schedule:
     - cron: '17 7 * * *'
   repository_dispatch:
@@ -41,15 +41,16 @@ jobs:
     environment: ${{ github.event_name == 'schedule' && 'production' || github.event_name == 'repository_dispatch' && 'staging' || inputs.target }}
     env:
       SMOKE_TARGET: ${{ github.event_name == 'schedule' && 'production' || github.event_name == 'repository_dispatch' && 'staging' || inputs.target }}
-      SMOKE_TEACHER_USER: ${{ vars.SMOKE_TEACHER_USER || 'smoke-teacher' }}
-      SMOKE_STUDENT_USER: ${{ vars.SMOKE_STUDENT_USER || 'smoke-student' }}
+      SMOKE_TEACHER_USER: ${{ vars.SMOKE_TEACHER_USER || 'smoke_teacher' }}
+      SMOKE_STUDENT_USER: ${{ vars.SMOKE_STUDENT_USER || 'smoke_student' }}
       SMOKE_CLASS: ${{ vars.SMOKE_CLASS || 'Smoke Test Class' }}
       SMOKE_TEACHER_PASS: ${{ secrets.SMOKE_TEACHER_PASS }}
       SMOKE_STUDENT_PASS: ${{ secrets.SMOKE_STUDENT_PASS }}
       # 1 accepts Oomba's "resting" answer in J2 (a site with no ANTHROPIC_API_KEY); off unless the variable says so.
       SMOKE_ALLOW_AI_RESTING: ${{ vars.SMOKE_ALLOW_AI_RESTING || '0' }}
-      # J5 only when asked for by hand, and the test itself refuses production.
-      SMOKE_BUILD: ${{ github.event_name == 'workflow_dispatch' && inputs.build == 'yes' && '1' || '0' }}
+      # J5 (one real build) on every staging run: after each staging deploy, and by hand unless build is "no".
+      # The nightly production run never builds, and the test itself refuses production.
+      SMOKE_BUILD: ${{ (github.event_name == 'repository_dispatch' || (github.event_name == 'workflow_dispatch' && inputs.build != 'no')) && '1' || '0' }}
     steps:
       - uses: actions/checkout@v4.2.2
 
@@ -96,6 +97,10 @@ jobs:
         uses: actions/upload-artifact@v4.6.2
         with:
           name: smoke-${{ env.SMOKE_TARGET }}-${{ github.run_id }}
-          path: test-results/
+          # Screenshots (password fields are masked) and the results only: a failed step's error-context.md and a trace
+          # record what was typed into the sign-in form, the smoke accounts' passwords included.
+          path: |
+            test-results/**/*.png
+            test-results/smoke-results.json
           retention-days: 14
           if-no-files-found: ignore
