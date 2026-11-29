@@ -18519,3 +18519,63 @@ aides) passed and is unchanged. Each fix has a test that fails on that commit (`
    between words; a word too wide shrinks to 70 %, then ends in an ellipsis with the full name as the button's title.
 10. Tour step 6 read "from Students sign in in the ⋯ menu". Reworded in every locale: "...type the quick sign-in code.
     You'll find it under Students sign in, in the ⋯ menu."
+
+## Manipulatives: explanations match the student's boards (29 Nov)
+
+The owner, on an iPhone (oomba.ai, Hub, the practice task "Two ways to make a number" on Rekenreks): Way 1 was 1 + 6,
+Way 2 was 4 + 3, Check said Correct, and the card said "1 + 6 = 7 and 2 + 5 = 7. Moving a bead from one row to the
+other changes the parts, but the total stays 7." In the owner's words: **"The explanation here doesn't match what is on
+the rekenreks."**
+
+Why: a practice task's explanation (`explain`) is a template in the task's file (public/js/manip-tasks/<tool>.js),
+filled once per variation from the generator's own numbers, before the student does anything. Way 1 is fixed by the
+prompt (1 on the top row, so 1 + 6), but Way 2 is any other split; the template filled it with the generator's example
+(2 + 5, also the second hint's "like 2"). The card (manip-task-play.js) showed that text after any right Check, and
+Read to me read the same. It was never read from the boards, and not written by a teacher or the AI (the AI drafts
+make boards with steps; they have no explanations).
+
+The rule now, for every Manipulatives task with an explanation, in every tool:
+
+- **Never a false fact about the student's work.** A task whose right answers can differ has `explainFrom(board)`: at
+  a right Check the explanation is built from the board that was checked (manip-task-kit.js `explainOf`, kept with the
+  result, so moving beads afterwards changes nothing). The owner's boards now give "1 + 6 = 7 and 4 + 3 = 7. Moving
+  beads from one row to the other changes the parts, but the total stays 7."
+- **Otherwise a general explanation**, true of every right answer. Where it names an arrangement the student may have
+  built differently it says so: "For example, 1 + 6 = 7 and 2 + 5 = 7. ...". It is what shows when the board can't be
+  read, and after a wrong Check.
+- **Wrong answers:** the card shows the explanation only once every hint was shown (as before: the last hint already
+  shows the way), and then always the general one, never built from a board that was wrong. The Not yet line is
+  unchanged (what to look at, never the answer).
+- **Read to me** reads the card's text (one function, `whyText`, for both).
+- **AI drafts:** no explanation text exists there (sanitizeDraft builds items, answer keys and steps). The drafting
+  prompt now also says steps never describe what the students made or their answers, nor invent their numbers. The
+  privacy and screening rules (names, word checks) are unchanged.
+
+Checked, every tool's practice tasks (300; the ones whose board checks accept more than one board, then each
+explanation read by hand):
+
+| Tool | Task | Was | Now |
+|---|---|---|---|
+| Rekenreks | Two ways to make a number | Way 2 = the generator's split | from the boards |
+| Rekenreks | Make a number three ways | Way 2 = the generator's split | from the board |
+| Rekenreks | Subtract to the benchmark | "You took away 3 to reach 10" (how, not on the board) | "Taking away 3 reaches 10" |
+| Linking cubes | Build and break a number | Way 2's sticks | from the board |
+| Color tiles | Same area, different perimeter | Rectangle 2's sides | from the board |
+| Color tiles | Odd and even areas | the generator's rectangle (12: 2 by 6 or 3 by 4) | from the board |
+| Number rods | Rod staircase; Trains for a rod; Equivalence trains | the other trains | from the boards |
+| Money | Make an amount of cents; Make change challenge | the coins without a half dollar | the coins on the board |
+| Money | Two ways to pay | "Way 1 uses 7" (dimes and pennies can be more) | the coins counted on each mat |
+| Number lines | Jump to add | jumps via 10 (any two jumps pass) | the student's jumps |
+| Number lines | Fraction between fractions | the next eighth | the student's dot(s) |
+| Fraction circles | Decimal switch challenge | "3 pieces of 1/5" | "For example, ..." |
+| Fraction tiles | Percent tiles switch | the second row's tiles | "for example 4/10" |
+
+The other explanations state facts true of every right board (the sum, the number, a fact about the pieces), or the
+board's checks accept only one arrangement; they are unchanged. Two-color counters, base-ten blocks, place-value disks,
+bar models, algebra tiles, the xy board, the geoboard, pattern blocks, the hundred board and the clock needed nothing.
+The live room's Check my answers shows right or not only (no explanation).
+
+Tests: manip-explain.test.js (the owner's boards, a swap 6 + 1 and 3 + 4, every total and every split, a wrong Check,
+every open task's solution read from its board, other right boards on number rods and the number line naming only
+numbers that are there); manip-explain-browser.test.js (Chromium: the owner's taps at phone 390, iPhone emulation, and
+1366, the card and Read to me; screenshots at CSS scale). No new strings (the task texts are English, like the library).

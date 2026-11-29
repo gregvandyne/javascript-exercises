@@ -105,7 +105,13 @@ export const TASKS = [
           { t: 'rows', label: 'Way 1', counts: [a, n - a], say: `On Way 1, put ${a} on the top row and ${n - a} on the bottom row.` },
           { t: 'split', label: 'Way 2', n, not: a, say: `On Way 2, use both rows to make ${n}, with a top row that is not ${a}.` }] },
         hints: [`Way 1: ${a} on top. How many more make ${n}? Put them on the bottom row.`, `Way 2: try a different top row, like ${b2}. Then fill the bottom row up to ${n}.`, `For example ${a} + ${n - a} and ${b2} + ${n - b2} both make ${n}.`],
-        explain: `${a} + ${n - a} = ${n} and ${b2} + ${n - b2} = ${n}. Moving a bead from one row to the other changes the parts, but the total stays ${n}.`,
+        // (Way 2 is any other split: the explanation names the student's own two ways, read from their rekenreks)
+        explain: `For example, ${a} + ${n - a} = ${n} and ${b2} + ${n - b2} = ${n}. Moving beads from one row to the other changes the parts, but the total stays ${n}.`,
+        explainFrom: board => {
+          const ways = ['Way 1', 'Way 2'].map(label => rekOf({ label }, board));
+          if (ways.some(r => !r || r.rows < 2 || sum(r.counts) !== n)) return null;
+          return `${ways.map(r => `${r.counts[0]} + ${r.counts[1]} = ${n}`).join(' and ')}. Moving beads from one row to the other changes the parts, but the total stays ${n}.`;
+        },
         solution: { board: solved(setup, [{ label: 'Way 1', counts: [a, n - a] }, { label: 'Way 2', counts: [b2, n - b2] }]) },
       };
     }),
@@ -152,7 +158,12 @@ export const TASKS = [
           { t: 'total', label: 'Way 3', n, say: `On Way 3, show ${n}.` },
           { t: 'covered', label: 'Way 3', on: true, say: 'On Way 3, tap the rekenrek, then tap Cover.' }] },
         hints: [`Way 1 has one row. Tap bead ${n} to show ${n}.`, `Way 2: try ${a} on the top row and ${n - a} on the bottom row.`, 'Way 3: show the number, tap that rekenrek, then tap Cover in the palette.'],
-        explain: `${n} on one row, ${a} + ${n - a}, or hidden under Cover: it is still ${n}. The number stays the same however you arrange it.`,
+        explain: `${n} on one row, on two rows (for example ${a} + ${n - a}), or hidden under Cover: it is still ${n}. The number stays the same however you arrange it.`,
+        explainFrom: board => {
+          const r = rekOf({ label: 'Way 2' }, board);
+          if (!r || r.rows < 2 || sum(r.counts) !== n) return null;
+          return `${n} on one row, ${r.counts[0]} + ${r.counts[1]}, or hidden under Cover: it is still ${n}. The number stays the same however you arrange it.`;
+        },
         solution: { board: solved(setup, [{ label: 'Way 1', counts: [n] }, { label: 'Way 2', counts: [a, n - a] }, { label: 'Way 3', counts: n > 10 ? [10, n - 10] : [n], covered: true }]) },
       };
     }),
@@ -266,7 +277,7 @@ export const TASKS = [
         prompt: `The rekenrek shows ${n}. Slide beads back to land on 10, then slide back ${m} more. How many did you take away in all?`,
         setup, answer: { board: [{ t: 'total', n: 10 - m, say: `Land on 10, then take away ${m} more.` }], box: { key: String(k), label: 'how many in all' } },
         hints: [`To land on 10, slide back the ${b} on the bottom row.`, `Now slide back ${m} more on the top row. You took away ${b} and ${m}.`, `${b} + ${m} = ${k}.`],
-        explain: `${n} - ${k} = ${10 - m}. You took away ${b} to reach 10, then ${m} more: ${k} in all.`,
+        explain: `${n} - ${k} = ${10 - m}. Taking away ${b} reaches 10, then ${m} more: ${k} in all.`,
         solution: { board: solved(setup, [{ counts: [10 - m, 0] }]), box: String(k) },
       };
     }),

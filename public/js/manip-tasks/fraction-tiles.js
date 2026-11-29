@@ -337,7 +337,8 @@ export const TASKS = [
         setup, answer: { board: [{ t: 'twoWays', d: b, n: a, say: `Build ${fr(a, b)} with 1/${b} tiles, and the same amount again with tiles of another size.` }, { t: 'mode', modes: ['pct'], say: 'Switch Labels under the board to Percent.' }],
           box: { key: p, keys: [p, `${p}%`], label: 'percent' } },
         hints: [`Build ${tiles(a, b)}, then change Labels to Percent: each tile shows ${pct(1 / b)}%.`, `${a} × ${pct(1 / b)}% = ${p}%. For the second way, try 1/${D} tiles: each is ${pct(1 / D)}%.`, `${fr(a, b)} = ${p}% = ${fr(k, D)}: ${k} tiles of ${pct(1 / D)}%.`],
-        explain: `${fr(a, b)} = ${p}% = ${fr(k, D)}. Switching the labels does not change any tile, so both rows still match.`,
+        // (the second way may use any other tiles: it is named as an example, not as the student's)
+        explain: `${fr(a, b)} = ${p}%, and other tiles make the same amount, for example ${fr(k, D)}. Switching the labels does not change any tile, so both rows still match.`,
         solution: { board: solved(setup, [[b, a], [D, k]], 'pct'), box: p },
       };
     }),

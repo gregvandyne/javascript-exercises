@@ -52,7 +52,8 @@ variation on the page, on the server (which re-checks) and in the tests. `make` 
 | `setup` | The board to start from: a full board (format 2: `objects`, `pieces`, tool settings). Use the tool file's own builder (`rekBoard`, `tenBoard`). Objects a student must not change: `st.q: true` (read only); pieces: `locked: true`. |
 | `answer` | What is right, one or more of `board` (a list of conditions, all must hold), `box` (`{ key, label, kind?, say? }`: `key` the right answer as text, `label` the box's words, `kind: 'expanded'` for expanded form, `say` what to look at when it is wrong), `choice` (`{ options, correct, say? }`). |
 | `hints` | 2 or 3 strings, in order, each a little more help, Oomba's calm voice ("Tap the 5th red bead on the top row."). The last may give the answer. Static: Oomba never chats with students. |
-| `explain` | Shown after a right answer, and after the last hint. Why it works, one or two sentences. |
+| `explain` | Shown after a right answer, and after the last hint. Why it works, one or two sentences. General: true of every right answer; an arrangement the student may have built differently is named only as "For example, ...". |
+| `explainFrom` | Optional, for a task with more than one right board (Way 2: any other split). `board => text` built from the student's own board at a right Check (manip-task-kit.js `explainOf`); null, or a wrong Check, gives `explain`. See docs/decisions.md "Manipulatives: explanations match the student's boards". |
 | `solution` | The generator's own answer, `{ board?, box?, choice? }`: the tests check it passes and the run-through builds it. |
 | `totals` | `false` hides the board's totals (the tool's own "Total 346" would give the answer away). |
 | `sig` | Only when the prompt is the same for every seed (the numbers are on the board): what makes this variation different, for "never the same twice". |
