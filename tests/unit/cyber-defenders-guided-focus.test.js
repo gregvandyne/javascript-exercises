@@ -436,7 +436,7 @@ const sessionCookie = (user) => {
   const [name, value] = cookie.split(/=(.*)/).filter(Boolean);
   return { name, value };
 };
-const EXE = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+const EXE = [process.env.BRB_CHROMIUM, '/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(p => p && fs.existsSync(p)) || '';
 const launch = () => chromium.launch(fs.existsSync(EXE) ? { executablePath: EXE } : {});
 
 test("Greg's slide renders the same box % at 390/834/1280, contains slot 3, and the ring outset scales with the figure", async () => {

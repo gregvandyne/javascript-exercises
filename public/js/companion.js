@@ -367,11 +367,11 @@ function start() {
     const blob = m.parts.length ? new Blob(m.parts, { type: (m.rec && m.rec.mimeType || 'audio/webm').split(';')[0] }) : null;
     m.parts = [];
     if (!m.upload || m.cancel || !blob) { box.classList.remove('interim'); box.readOnly = false; return; }
-    await upload(m, blob);
+    await uploadClip(m, blob);
   }
-  /** The clip, uploaded once to be turned into words. When that fails too (the live words failed already), the clip is
+  /** (Not "upload": that name is the attachments' upload above, and a second declaration replaced it.) The clip, uploaded once to be turned into words. When that fails too (the live words failed already), the clip is
    *  kept here in the page, never on the server, with Try again until the teacher dismisses it, so no words are lost. */
-  async function upload(m, blob) {
+  async function uploadClip(m, blob) {
     try {
       const res = await fetch('/api/companion/transcribe', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': blob.type, 'X-Clip-Ms': String(Date.now() - m.t0), ...(m.live && m.live.liveId ? { 'X-Live-Id': m.live.liveId } : {}) }, body: blob });
       const data = await res.json().catch(() => ({}));
@@ -388,7 +388,7 @@ function start() {
     el.onclick = e => {
       const b = e.target.closest('[data-lost]'); if (!b) return;
       if (b.dataset.lost === 'drop') { lostClip(null); return; }
-      b.disabled = true; upload(k.m, k.blob);
+      b.disabled = true; uploadClip(k.m, k.blob);
     };
   }
   function drawMic(m) {

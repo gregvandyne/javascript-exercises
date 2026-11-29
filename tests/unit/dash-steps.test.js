@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 process.env.BRB_DB = ':memory:'; process.env.BRB_SILENT = '1'; process.env.LOG_REQUESTS = '0';
 process.env.BRB_DATA_DIR = fs.mkdtempSync(`${os.tmpdir()}/brb-dashsteps-`);
 
-const exe = [process.env.BRB_CHROMIUM, '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(p => p && fs.existsSync(p));
+const exe = [process.env.BRB_CHROMIUM, '/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(p => p && fs.existsSync(p));
 let chromium = null;
 try { ({ chromium } = await import('@playwright/test')); } catch { chromium = null; }
 let haveBrowser = false;

@@ -144,7 +144,7 @@ test('laptop: the bubble on a teacher page; game search cards; a web answer with
     assert.equal(await card.locator('a', { hasText: 'Play' }).getAttribute('href'), '/play/fraction-factory');
     assert.match(await card.locator('a', { hasText: 'Host live' }).getAttribute('href'), /^\/live\?game=.+&class=/);
     assert.match(await card.locator('a', { hasText: 'Assign' }).getAttribute('href'), /^\/teach\/assign\?id=/);
-    assert.match(await page.locator('.oc-did').first().textContent(), /Searched lessons/);
+    assert.match(await page.locator('.oc-did').first().textContent(), /Searched games/, 'the chat says game (#704-#706)');
     await noSideScroll(page);
     await shot(page, 'b_games');
     // A book for a guided reading level: the library's grade bands, said as such, with Read and Assign.
@@ -209,6 +209,9 @@ test('laptop: the dashboard: the bubble ends the layout bar; "add a 5 minute tim
 
 test('laptop: a lesson plan attached becomes a Builder hand-off; the Builder opens with the brief filled in', { skip }, async () => {
   ai();
+  // The hand-off card is the path with COMPANION_BUILD off; with it on (the default) the chat asks and builds itself
+  // (docs/decisions.md "Builder in the chat (phase 2)", tests/unit/companion-build*.test.js).
+  const wasBuild = config.companionBuild; config.companionBuild = false;
   const { ctx, page, errors } = await open(teacher, `/class/${cls.id}`);
   try {
     await page.click('#oc-bubble');
@@ -223,9 +226,10 @@ test('laptop: a lesson plan attached becomes a Builder hand-off; the Builder ope
     await shot(page, 'h_upload');
     await page.locator('.oc-hand button', { hasText: 'Open the Builder' }).click();
     await page.waitForURL(/\/build\/new\?for=class/);
-    await page.waitForFunction(() => (document.getElementById('su-ltext') || {}).value?.includes('number line'));
+    // The brief lands in the hidden #su-brief box, sent word for word with the plan (decisions.md, audit 3 fixes, #704)
+    await page.waitForFunction(() => (document.getElementById('su-brief') || {}).value?.includes('number line'));
     assert.deepEqual(errors, []);
-  } finally { await C.allSettled(); CO.reset(teacher); await ctx.close(); }
+  } finally { config.companionBuild = wasBuild; await C.allSettled(); CO.reset(teacher); await ctx.close(); }
 });
 
 test('chat history: New chat keeps the chat; 🕘 lists it in the conversation\'s place; open it again; delete one (asked first)', { skip }, async () => {

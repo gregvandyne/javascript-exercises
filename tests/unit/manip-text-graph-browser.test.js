@@ -52,10 +52,24 @@ async function load(page, tool, state) {
   await page.waitForSelector('#mp-redeem-in');
   await page.fill('#mp-redeem-in', code); await page.press('#mp-redeem-in', 'Enter');
   await page.waitForFunction(() => document.querySelectorAll('#mp-content .mp-obj').length > 0);
+  // The code box keeps the focus after Enter; on a phone the browser then scrolls it back into view a moment later,
+  // smoothly, moving the board under the fingers. Let it go, then put the board's top just under the top bar once the
+  // page above it has finished laying out.
+  await page.evaluate(() => document.activeElement && document.activeElement.blur());
+  await stable(page, '#mp-board');
   await page.evaluate(() => { const b = document.getElementById('mp-board'); window.scrollTo({ top: scrollY + b.getBoundingClientRect().top - 70, behavior: 'instant' }); });
-  await page.waitForTimeout(100);
-  await page.$eval('[data-view="fit"]', b => b.click()); await page.waitForTimeout(100);
+  await page.waitForFunction(() => Math.abs(document.getElementById('mp-board').getBoundingClientRect().top - 70) < 1 || scrollY + innerHeight >= document.documentElement.scrollHeight - 1);
+  await page.$eval('[data-view="fit"]', b => b.click());
+  await stable(page, '#mp-content .mp-obj');
+  await stillPage(page);
 }
+/** Fit can change the page's height; on a phone the page then settles with a smooth scroll that starts a few frames
+ *  later. Wait until the page has held still for 30 frames running, so a finger put down next is not on a moving page. */
+const stillPage = page => page.waitForFunction(() => new Promise(done => {
+  const y = scrollY; let n = 0;
+  const step = () => { if (scrollY !== y) return done(false); if (++n >= 30) return done(true); requestAnimationFrame(step); };
+  requestAnimationFrame(step);
+}), null, { timeout: 15_000 });
 const touch = (cdp, type, pts) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: pts.map(([x, y]) => ({ x, y })) });
 async function tap(page, cdp, [x, y]) { await touch(cdp, 'touchStart', [[x, y]]); await page.waitForTimeout(60); await touch(cdp, 'touchEnd', []); await page.waitForTimeout(200); }
 async function tdrag(page, cdp, [x0, y0], [x1, y1]) {
@@ -66,6 +80,30 @@ async function tdrag(page, cdp, [x0, y0], [x1, y1]) {
 async function mdrag(page, [x0, y0], [x1, y1]) { await page.mouse.move(x0, y0); await page.mouse.down(); await page.mouse.move(x1, y1, { steps: 12 }); await page.mouse.up(); await page.waitForTimeout(150); }
 const box = async (page, sel) => { const b = await page.locator(sel).first().boundingBox(); assert.ok(b, `no ${sel}`); return b; };
 const center = async (page, sel) => { const b = await box(page, sel); return [b.x + b.width / 2, b.y + b.height / 2]; };
+/** Wait until sel is in the same place two frames running (the room or board has finished laying itself out). */
+const stable = (page, sel) => page.waitForFunction(s => new Promise(done => {
+  const el = document.querySelector(s); if (!el) return done(false);
+  const a = el.getBoundingClientRect();
+  requestAnimationFrame(() => requestAnimationFrame(() => { const b = el.getBoundingClientRect(); done(a.width > 0 && a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height); }));
+}), sel, { timeout: 15_000 });
+/** Poll fn (a check of what the server saved) until it holds, at most `ms`; the assertions after it say what is wrong. */
+async function saving(fn, ms = 10_000) { const end = Date.now() + ms; for (;;) { let ok = false; try { ok = fn(); } catch { /* not saved yet */ } if (ok || Date.now() > end) return; await new Promise(r => setTimeout(r, 50)); } }
+/** Bring sel to the middle of the screen (where the board ends up after it loads varies on a phone, and a finger on a
+ *  text at the top bar's edge pans the page instead), wait for the page to hold still, then until sel is below the top
+ *  bar, in the same place two frames running, and the element at its point (dx, dy): what a finger there would touch. */
+async function settledUnderFinger(page, sel, [dx, dy]) {
+  await page.evaluate(q => document.querySelector(q).scrollIntoView({ block: 'center', behavior: 'instant' }), sel);
+  await stillPage(page);
+  await page.waitForFunction(([s, x, y]) => new Promise(done => {
+    const el = document.querySelector(s); if (!el) return done(false);
+    const a = el.getBoundingClientRect();
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const b = el.getBoundingClientRect(), hit = document.elementFromPoint(b.x + x, b.y + y);
+      const bar = document.querySelector('.topbar'), under = bar ? bar.getBoundingClientRect().bottom : 0;
+      done(a.x === b.x && a.y === b.y && b.y >= under && !!hit && el.contains(hit));
+    }));
+  }), [sel, dx, dy], { timeout: 15_000 });
+}
 const LONG = 'I added 23 and 19 to get 42, then I checked it by counting back';
 /** An answer textarea's numbers: font size, line height, its visible and full heights, and its lines. */
 const ansInfo = (page, sel) => page.$eval(sel, ta => {
@@ -122,7 +160,10 @@ test('an answer box: a long answer wraps; dragging its corner shows more of it a
 });
 
 test('a text box: dragged (it snaps beside things), resized (words wrap), bigger with A+, and still editable', { skip }, async () => {
-  const { ctx, page, errors } = await open(boss, '#clock');
+  // 1440 wide: the board is centred on the clock, and the text box snapped beside it must fit on the board, corner and
+  // all. At 1280 the board is 926 px since #606 (f0113a0f0) left a strip for Oomba's chat button, so the box's resize
+  // corner fell past the board's clipped edge where no pointer can reach it.
+  const { ctx, page, errors } = await open(boss, '#clock', { ...LAPTOP, viewport: { width: 1440, height: 800 } });
   await load(page, 'clock', { objects: [{ id: 'C', k: 'clock', x: 1800, y: 1000, s: 1, st: { h: 9, m: 15, start: null, label: '' } }] });
   await page.click('[data-tool="text"]');
   const cb0 = await box(page, '#mp-content .mp-obj[data-oid="C"]');
@@ -168,6 +209,10 @@ test('a text box: dragged (it snaps beside things), resized (words wrap), bigger
 test('a text box on a phone: a finger drags it, a tap opens it, A− makes it smaller', { skip }, async () => {
   const { ctx, page, errors, cdp } = await open(boss, '#clock', PHONE());
   await load(page, 'clock', { objects: [{ id: 'C', k: 'clock', x: 1800, y: 1000, s: 1, st: { h: 9, m: 15, start: null, label: '' } }], __ann: { notes: [], strokes: [], texts: [{ id: 'tx', text: 'Start time', x: 0.45, y: 0.4 }] } });
+  // The page may still be settling its scroll after the board loads; a finger put down while the text is under the top
+  // bar (or moving) lands on the page, which scrolls and cancels the drag. Wait until the text holds still and is what
+  // the finger touches.
+  await settledUnderFinger(page, '.mp-text', [15, 8]);
   const t0 = await box(page, '.mp-text');
   await tdrag(page, cdp, [t0.x + 15, t0.y + 8], [t0.x + 75, t0.y + 108]);
   const t1 = await box(page, '.mp-text');
@@ -231,17 +276,20 @@ test('the live room on a phone: answer box, text box and grid line changes are s
   assert.ok(M.saveArea(boss, s.id, kid.id, { v: 2, objects: [{ id: 'A', k: 'answer', x: 20, y: 20, s: 1, st: { ans: '', size: 'M' } }], __ann: { notes: [], strokes: [], texts: [] } }).ok);
   const { ctx, page, errors, cdp } = await open(kid, `#live/${s.id}`, PHONE());
   const mine = '.rm-area.mine';
-  await page.waitForSelector(`${mine} textarea.mp-answer`); await page.waitForTimeout(400);
+  await page.waitForSelector(`${mine} textarea.mp-answer`); await stable(page, `${mine} textarea.mp-answer`);
   await tap(page, cdp, await center(page, `${mine} textarea.mp-answer`));
-  await page.keyboard.type(LONG); await page.waitForTimeout(1100);
+  await page.keyboard.type(LONG);
+  await saving(() => saved(s).objects.find(o => o.id === 'A').st.ans === LONG);
   let st = saved(s).objects.find(o => o.id === 'A').st;
   assert.equal(st.ans, LONG, 'the long answer is saved whole');
   assert.ok(st.h > 58, `the box grew taller (${st.h})`);
   await page.keyboard.press('Enter');
+  await stable(page, `${mine} .mp-obj[data-oid="A"] .mp-ohead`);
   await tap(page, cdp, await center(page, `${mine} .mp-obj[data-oid="A"] .mp-ohead`));
+  await page.waitForSelector(`${mine} .mp-obj[data-oid="A"] .mp-oresize`); await stable(page, `${mine} .mp-obj[data-oid="A"] .mp-oresize`);
   const c = await center(page, `${mine} .mp-obj[data-oid="A"] .mp-oresize`);
   await tdrag(page, cdp, c, [c[0] + 60, c[1] + 20]);
-  await page.waitForTimeout(1100);
+  await saving(() => saved(s).objects.find(o => o.id === 'A').st.w > 240);
   st = saved(s).objects.find(o => o.id === 'A').st;
   assert.ok(st.w > 240, `wider, saved (${st.w})`);
   assert.equal(saved(s).objects.find(o => o.id === 'A').s, 1, 'never scaled');
@@ -256,10 +304,11 @@ test('the live room on a phone: answer box, text box and grid line changes are s
   const tb1 = await box(page, `${mine} .mp-text`);
   assert.ok(tb1.x > tb0.x + 15 && tb1.y > tb0.y + 20, 'the grip moved it');
   assert.ok(await page.locator(`${mine} .mp-text.editing textarea`).count(), 'still being written');
-  await page.keyboard.press('Enter'); await page.waitForTimeout(1100);
+  await page.keyboard.press('Enter');
+  const ws = await page.$eval(`${mine} .rm-in`, e => e.getBoundingClientRect());
+  await saving(() => { const t = saved(s).__ann.texts; return t.length === 1 && t[0].text === 'My work' && t[0].fs === 'L' && Math.abs(t[0].x * ws.width + ws.left - tb1.x) < 6; });
   const tx = saved(s).__ann.texts;
   assert.equal(tx.length, 1); assert.equal(tx[0].text, 'My work'); assert.equal(tx[0].fs, 'L', 'its size is saved');
-  const ws = await page.$eval(`${mine} .rm-in`, e => e.getBoundingClientRect());
   assert.ok(Math.abs(tx[0].x * ws.width + ws.left - tb1.x) < 6, 'its new place is saved');
   await shot(page, 'room-phone-answer-text');
   await ctx.close();
@@ -270,10 +319,10 @@ test('the live room on a phone: answer box, text box and grid line changes are s
   const grid = xyBoard().objects[0];
   assert.ok(M.saveArea(boss, s2.id, kid.id, { v: 2, objects: [{ ...grid, x: 10, y: 10, s: 0.6 }] }).ok);
   const p2 = await open(kid, `#live/${s2.id}`, PHONE());
-  await p2.page.waitForSelector(`${mine} svg.mp-grid`); await p2.page.waitForTimeout(400);
+  await p2.page.waitForSelector(`${mine} svg.mp-grid`); await stable(p2.page, `${mine} svg.mp-grid`);
   const svg = `${mine} svg.mp-grid`;
   await tdrag(p2.page, p2.cdp, await gridAt(p2.page, svg, 2, 0), await gridAt(p2.page, svg, 4, -2));
-  await p2.page.waitForTimeout(1100);
+  await saving(() => JSON.stringify(saved(s2).objects[0].st.pts.map(p => [p.x, p.y])) === JSON.stringify([[-2, -5], [2, -3], [6, -1], [2, 6]]));
   assert.deepEqual(saved(s2).objects[0].st.pts.map(p => [p.x, p.y]), [[-2, -5], [2, -3], [6, -1], [2, 6]], 'the blue line moved 2 right and 2 down, saved');
   await shot(p2.page, 'room-phone-graph');
   assert.deepEqual([...errors, ...p2.errors], []);

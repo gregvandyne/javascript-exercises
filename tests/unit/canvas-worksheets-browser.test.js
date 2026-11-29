@@ -141,8 +141,11 @@ test('a teacher saves the questions on screen as a worksheet, and the list is on
     await more.click(); await until(() => !!document.querySelector('.oc-wsmenu'));
     await frame.locator('#oc-ws-h').click(); await until(() => !document.querySelector('.oc-wsmenu'));
     // Answer key
+    const prints = (await msgs('brb:print')).length;
     await more.click(); await frame.locator('[data-act="key"]').click();
     await until(() => document.querySelectorAll('.oc-wsmenu').length === 0);
+    // the frame's message reaches this page a task after the menu closes: wait for the message itself
+    await g.p.waitForFunction(n => window.__msgs.filter(m => m.type === 'brb:print').length > n, prints, { timeout: 20_000 });
     assert.equal((await msgs('brb:print')).at(-1).doc.key, true);
     // Copy link: the worksheet's own link
     await more.click(); await frame.locator('[data-act="copy"]').click();

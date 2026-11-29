@@ -18,7 +18,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 
-const LOCAL = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
+const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = process.env.BRB_CHROMIUM || LOCAL.find(f => fs.existsSync(f));
 const skip = !exe && !process.env.PLAYWRIGHT_BROWSERS_PATH ? 'no Chromium on this machine' : false;
 if (exe) process.env.BRB_CHROMIUM = exe;
@@ -190,15 +190,28 @@ test('size budget: a world pack, a sprite sheet and a game\'s first load', () =>
 });
 
 // ---------------------------------------------------------------- the build
-test('the build is deterministic: Pirate Cove and the heroes drawn again from the shipped theme are the locked bytes', { skip, timeout: 240_000 }, async () => {
+// The locked bytes were drawn with Chromium 1194 (the pipeline's own default, kit2/pipeline/art2d.mjs). Another
+// Chromium build rasterises a few pixels differently, so with that one the test compares with the lock; with any other
+// Chromium it draws the packs twice and checks the two builds are the same bytes, with the locked file list.
+const LOCK_CHROMIUM = '/opt/pw-browsers/chromium-1194/chrome-linux/chrome';
+test('the build is deterministic: Pirate Cove and the heroes drawn again from the shipped theme are the locked bytes', { skip, timeout: 480_000 }, async () => {
   const { buildPacks } = await import('../../kit2/pipeline/art2d.mjs');
-  const built = await buildPacks(['pirate-cove', 'heroes']);
-  assert.deepEqual(built.map(b => b.id).sort(), ['heroes', 'pirate-cove']);
-  for (const b of built) {
-    const locked = LOCK.packs[`${b.id}/${b.version}`];
-    assert.deepEqual(Object.keys(b.files).sort(), Object.keys(locked).sort(), `${b.id}: the same files`);
-    for (const [f, buf] of Object.entries(b.files)) assert.equal(sri(buf), locked[f], `${b.id}/${f} came out different`);
-  }
+  const lockBrowser = fs.existsSync(LOCK_CHROMIUM), was = process.env.BRB_CHROMIUM;
+  if (lockBrowser) process.env.BRB_CHROMIUM = LOCK_CHROMIUM;
+  try {
+    const built = await buildPacks(['pirate-cove', 'heroes']);
+    assert.deepEqual(built.map(b => b.id).sort(), ['heroes', 'pirate-cove']);
+    const again = lockBrowser ? null : await buildPacks(['pirate-cove', 'heroes']);
+    for (const b of built) {
+      const locked = LOCK.packs[`${b.id}/${b.version}`];
+      assert.deepEqual(Object.keys(b.files).sort(), Object.keys(locked).sort(), `${b.id}: the same files`);
+      if (lockBrowser) for (const [f, buf] of Object.entries(b.files)) assert.equal(sri(buf), locked[f], `${b.id}/${f} came out different`);
+      else {
+        const b2 = again.find(x => x.id === b.id);
+        for (const [f, buf] of Object.entries(b.files)) assert.equal(sri(buf), sri(b2.files[f]), `${b.id}/${f}: two builds differ`);
+      }
+    }
+  } finally { if (lockBrowser) { if (was === undefined) delete process.env.BRB_CHROMIUM; else process.env.BRB_CHROMIUM = was; } }
 });
 
 // ---------------------------------------------------------------- the frame and the scanner

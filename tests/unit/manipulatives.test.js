@@ -101,7 +101,15 @@ test('no link to it anywhere: menus, the home page, the sitemap and robots.txt',
   for (const p of ['/sitemap.xml', '/robots.txt']) assert.doesNotMatch((await as(boss)(p)).text, /manipulatives/i, p);
   // The teacher pages show the tool's video ("See it in action", server/views/see-it.js, approved by the owner on
   // 22 Nov 2026) but never link into the tool.
-  for (const p of ['/', '/teachers']) assert.doesNotMatch((await as(boss)(p)).text, /<(?:a|link|form)\b[^>]*(?:href|action)="[^"]*\/manipulatives/i, p); // links only: the icon sprite /icons/oomba/manipulatives.svg is not a link
+  // Since #542 (869bc7dba) the /teachers cards link the tool for staff who can already open it (the admin here), and
+  // only for them: visitors and teachers without access get its video.
+  const LINK = /<(?:a|link|form)\b[^>]*(?:href|action)="[^"]*\/manipulatives/i; // links only: the icon sprite /icons/oomba/manipulatives.svg is not a link
+  const w = world();
+  for (const who of [null, w.T, boss]) for (const p of ['/', '/teachers']) {
+    const text = (await as(who)(p)).text, label = `${p} for ${who ? who.username : 'signed out'}`;
+    if (who === boss && p === '/teachers') assert.match(text, LINK, label);
+    else assert.doesNotMatch(text, LINK, label);
+  }
   for (const f of ['server/views/layout.js', 'server/seo.js', 'server/routes/seo.js']) assert.doesNotMatch(fs.readFileSync(path.join(ROOT, f), 'utf8'), /manipulatives/i, f);
 });
 
