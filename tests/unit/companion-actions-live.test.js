@@ -18,8 +18,10 @@ H.boot();
 test.after(() => LS._reset());
 
 const NAMES = ['Maya Brook', 'Leo Stone'];
+// (kept: the stored chat as it can reach the AI; the names the teacher typed are kept as typed, "Keep your words", chat
+// audit 7b, and Oomba's turns and cards never have one)
 const noNames = (x, ...calls) => {
-  const sent = H.sentToAi(calls), kept = H.storedTurns(x);
+  const sent = H.sentToAi(calls), kept = H.storedForAi(x);
   for (const n of NAMES) { assert.ok(!sent.includes(n), `${n} went to the AI`); assert.ok(!kept.includes(n), `${n} kept in the chat`); }
 };
 const room = x => { const s = LS.hostSession(x.teacher.id); return s && s.phase !== 'ended' ? s : null; };
