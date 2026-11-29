@@ -35,7 +35,13 @@ test('/privacy shows The Hub in English, for every reader, after the teaching co
   }
   // The owner's sentences, word for word.
   const sec = decode(hubOf((await get('/privacy')).text));
-  assert.ok(sec.includes("<b>Oomba's platform administrators</b> can open any class's Hub when needed for support or safety; they cannot read student notebooks."));
+  assert.ok(sec.includes("<b>Oomba's platform administrators</b> can open any class's Hub that isn't archived when needed for support or safety"));
+  assert.ok(sec.includes('They cannot read student notebooks, unless they are also a teacher of that class.'));
+  // The rules as the Hub fixes (#735) made them: aides of the class's own school for a year, a class's tab only, screens
+  // only in the room or by choice, and the retention that archiving keeps.
+  for (const s of ['aide who leaves the school loses access at once', 'Aide access ends 1 year after joining', 'Never grades or results, planning with Oomba or notebooks',
+    'can read only that class\'s tab, read only, and only while the student is in the class', 'Only the class\'s teachers can ask, not aides', 'never watched and never asked',
+    "We don't use a network or IP address", "can't be deleted by its teacher, only archived", 'Needs a look marks are cleared after 30 days']) assert.ok(sec.includes(s), s);
   assert.ok(sec.includes('It identifies accounts by an internal number, never by name, and never records what a notebook says.'));
   paid(true);
   const p = decode(hubOf((await get('/privacy')).text));

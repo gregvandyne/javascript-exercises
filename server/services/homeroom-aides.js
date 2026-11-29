@@ -7,11 +7,18 @@
 // own teachers), and the routes refuse an aide with 403. The aide needs no Teacher plan: the class has Homeroom through
 // its own teacher's (services/homeroom.js classHasHomeroom). The teacher removes an aide at any time.
 //
-// Who can be an aide: a staff account (school staff anywhere, or the platform admin: services/schools.js isSchoolStaff,
-// auth.js accountKind 'staff'), never a student, a grown-up (family) account, a guest or a banned account; never one of
-// the class's own teachers (they already run it).
+// Who can be an aide: staff of the class's own school (an active school_members row of that school, not a student, on
+// an adult staff account: auth.js accountKind 'staff'), never a student, a grown-up (family) account, a guest, a banned
+// account or staff of another school; never one of the class's own teachers (they already run it). This is checked when
+// the invite is taken and again on every read (isAide), so an aide who leaves the school loses access at once.
+//
+// An aide's access ends by itself one year after they joined (expires_at: the same day one year later; db.js
+// aideTermEnd). The teacher sees the end date in the aides list and renews it for another year, or removes the aide at
+// any time. An aide who is not staff of the class's school is suspended (suspended 'notAtSchool', never deleted):
+// suspendCrossSchool runs at every startup (server/index.js logs hub.aides.crossSchoolSuspended n=X), and the teacher
+// sees "Suspended: not at this school" with Remove (docs/decisions.md "Hub privacy: aides, notebooks, watching").
 import crypto from 'node:crypto';
-import { q, uid, now, audit } from '../db.js';
+import { q, uid, now, audit, aideTermEnd } from '../db.js';
 import { accountKind, getUser } from '../auth.js';
 import * as S from './schools.js';
 import * as H from './homeroom.js';
@@ -27,20 +34,35 @@ export const hashOf = token => crypto.createHash('sha256').update(String(token |
 
 /** May this account be an aide at all (an adult staff account)? */
 export const adultStaff = u => !!u && !u.is_guest && !u.banned && !u.hrSub && accountKind(u) === 'staff';
+/** Is this account staff (a teacher or a school admin, active) of the class's own school? */
+export const staffOfSchool = (userId, c) => !!c && !!userId && !!q.get("SELECT 1 FROM school_members WHERE school_id=? AND user_id=? AND status='active' AND role!='student'", c.school_id, userId);
 const rowOf = (classId, userId) => q.get("SELECT * FROM homeroom_aides WHERE class_id=? AND user_id=? AND status='active'", classId, userId) || null;
-/** Is this person an aide of this class now (the class having Homeroom through its own teacher)? */
-export function isAide(u, c) {
+/** Does this aide row give access now: not suspended and not past its end? */
+const rowLive = (r, at = now()) => !!r && !r.suspended && (r.expires_at || 0) > at;
+/** Is this person an aide of this class now (the class having Homeroom through its own teacher)? Staff of the class's
+ *  school only, not suspended, before the end of their term. */
+export function isAide(u, c, at = now()) {
   if (!H.on() || !c || c.archived_at || !adultStaff(u) || S.teaches(u, c.id)) return false;
-  return !!rowOf(c.id, u.id) && H.classHasHomeroom(c);
+  return rowLive(rowOf(c.id, u.id), at) && staffOfSchool(u.id, c) && H.classHasHomeroom(c);
 }
 H.onHelper((u, c) => (isAide(u, c) ? 'aide' : null));
 
 const nameOf = r => (r.user_id ? (S.staffName({ id: r.user_id }) || (getUser(r.user_id) || {}).display_name || '') : '');
-/** The class's aides and open invites, for its teacher: [{ id, status: active | invited, name, email, at, until }]. */
+/** Why an active aide has no access, or '': 'notAtSchool' (suspended, or not staff of the school now) | 'ended'. */
+function holdOf(r, c, at) {
+  if (r.suspended || !staffOfSchool(r.user_id, c)) return 'notAtSchool';
+  return (r.expires_at || 0) > at ? '' : 'ended';
+}
+/** The class's aides and open invites, for its teacher: [{ id, status: active | invited, name, email, at, until,
+ *  ends (an aide: when their access ends), ended (true once it has), suspended ('notAtSchool') }]. */
 export function listFor(c, at = now()) {
   return q.all('SELECT * FROM homeroom_aides WHERE class_id=? ORDER BY created_at', c.id)
     .filter(r => r.status === 'active' || (r.invite_until || 0) > at)
-    .map(r => ({ id: r.id, status: r.status, name: nameOf(r), email: r.email || '', at: r.joined_at || r.created_at, ...(r.status === 'invited' ? { until: r.invite_until } : {}) }));
+    .map(r => {
+      const hold = r.status === 'active' ? holdOf(r, c, at) : '';
+      return { id: r.id, status: r.status, name: nameOf(r), email: r.email || '', at: r.joined_at || r.created_at, ...(r.status === 'invited' ? { until: r.invite_until } : { ends: r.expires_at || 0 }),
+        ...(hold === 'ended' ? { ended: true } : {}), ...(hold === 'notAtSchool' ? { suspended: 'notAtSchool' } : {}) };
+    });
 }
 /** The school's staff a teacher may add as an aide at once: its other staff, not the class's teachers or aides yet. */
 export function staffToAdd(u, c) {
@@ -72,9 +94,30 @@ export function addStaff(u, c, userId) {
   if (!p || !staffToAdd(u, c).some(x => x.id === p.id) || !adultStaff(p)) return fail('notStaff');
   if (!room(c)) return fail('tooManyAides');
   const id = uid(12), t = now();
-  q.run("INSERT INTO homeroom_aides(id, class_id, user_id, status, invited_by, created_at, joined_at) VALUES (?,?,?,'active',?,?,?)", id, c.id, p.id, u.id, t, t);
+  q.run("INSERT INTO homeroom_aides(id, class_id, user_id, status, invited_by, created_at, joined_at, expires_at) VALUES (?,?,?,'active',?,?,?,?)", id, c.id, p.id, u.id, t, t, aideTermEnd(t));
   audit(u.id, 'homeroom.aide_add', c.id, { aide: id, user: p.id });
   return ok({ aide: listFor(c).find(x => x.id === id) });
+}
+/** Renew an aide for another year from now (an ended aide too). Never a suspended aide or one who is not staff of the
+ *  class's school now (they are suspended then). The class's teachers only. -> { ok, aide } */
+export function renew(u, c, aideId, at = now()) {
+  const no = teacherOnly(u, c); if (no) return no;
+  const r = q.get("SELECT * FROM homeroom_aides WHERE id=? AND class_id=? AND status='active'", String(aideId || ''), c.id);
+  if (!r) return fail('notFound');
+  if (r.suspended || !staffOfSchool(r.user_id, c)) {
+    if (!r.suspended) q.run("UPDATE homeroom_aides SET suspended='notAtSchool', suspended_at=? WHERE id=?", at, r.id);
+    return fail('aideSuspended');
+  }
+  q.run('UPDATE homeroom_aides SET expires_at=? WHERE id=?', aideTermEnd(at), r.id);
+  audit(u.id, 'homeroom.aide_renew', c.id, { aide: r.id });
+  return ok({ aide: listFor(c, at).find(x => x.id === r.id) });
+}
+/** Startup (server/index.js): every active aide who is not staff of the class's school is suspended, kept for the
+ *  teacher to see and remove. -> how many were suspended now */
+export function suspendCrossSchool(at = now()) {
+  return q.run(`UPDATE homeroom_aides SET suspended='notAtSchool', suspended_at=? WHERE status='active' AND suspended='' AND user_id IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM classrooms c JOIN school_members m ON m.school_id=c.school_id AND m.user_id=homeroom_aides.user_id AND m.status='active' AND m.role!='student'
+      WHERE c.id=homeroom_aides.class_id)`, at).changes;
 }
 /** Remove an aide (or an open invite) now. The class's teachers only. -> { ok } */
 export function remove(u, c, aideId) {
@@ -94,16 +137,23 @@ export function inviteOf(token, at = now()) {
   const c = S.getClass(r.class_id);
   return c && !c.archived_at ? { row: r, c } : null;
 }
-/** The signed-in person takes the invite: they become the class's aide (the link then stops working). Only an adult
- *  staff account; one of the class's own teachers is simply sent to the class. -> { ok, c } */
+/** May this signed-in person take this class's invite? '' (yes), 'notAdult' (not an adult staff account) or
+ *  'notThisSchool' (staff, but not of the class's school). */
+export const whyNot = (u, c) => (!adultStaff(u) ? 'notAdult' : staffOfSchool(u.id, c) ? '' : 'notThisSchool');
+/** The signed-in person takes the invite: they become the class's aide for one year from now (the link then stops
+ *  working). Only an adult staff account of the class's own school; one of the class's own teachers is simply sent to
+ *  the class. Someone refused leaves the invite as it was. -> { ok, c } */
 export function accept(u, token) {
   const x = inviteOf(token); if (!x) return fail('inviteGone');
   if (S.teaches(u, x.c.id)) return ok({ c: x.c, teacher: true });
-  if (!adultStaff(u)) return fail('notAdult');
-  const t = now();
-  if (rowOf(x.c.id, u.id)) q.run('DELETE FROM homeroom_aides WHERE id=?', x.row.id);
-  else q.run("UPDATE homeroom_aides SET user_id=?, status='active', invite_hash=NULL, invite_until=NULL, joined_at=? WHERE id=?", u.id, t, x.row.id);
-  audit(u.id, 'homeroom.aide_join', x.c.id, { aide: x.row.id });
+  const why = whyNot(u, x.c); if (why) return fail(why);
+  const t = now(), had = rowOf(x.c.id, u.id);
+  if (had) {
+    // already an aide here (ended, perhaps): this invite renews them
+    q.run('DELETE FROM homeroom_aides WHERE id=?', x.row.id);
+    q.run("UPDATE homeroom_aides SET expires_at=?, suspended='', suspended_at=NULL WHERE id=?", aideTermEnd(t), had.id);
+  } else q.run("UPDATE homeroom_aides SET user_id=?, status='active', invite_hash=NULL, invite_until=NULL, joined_at=?, expires_at=? WHERE id=?", u.id, t, aideTermEnd(t), x.row.id);
+  audit(u.id, 'homeroom.aide_join', x.c.id, { aide: had ? had.id : x.row.id });
   return ok({ c: x.c });
 }
 /** The classes this person helps in as an aide now: [{ id, name }] (their own list of where to go). */

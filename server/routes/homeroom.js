@@ -57,7 +57,10 @@
 //                                              versions the board has; -> screens (games' pictures), boards (Manipulatives
 //                                              squares), bcur (their cursors), pads (doodle pads) of those desks only
 //   POST /api/desk/:id/snap                    a game's small picture while watched: { img, w, h, cur, on } (memory only)
-//   POST /api/homeroom/:id/handouts            with { tool, to, instructions }: a Manipulatives tool (its live room)
+//   POST /api/homeroom/:id/see                 { studentId }: ask a student not in the room to share their screen
+//   POST /api/desk/:id/see                     { allow }: the student's answer (Allow, Not now, Stop sharing)
+//                                              (who may be watched: services/homeroom-watch.js seeOf)
+//   POST /api/homeroom/:id/handouts           with { tool, to, instructions }: a Manipulatives tool (its live room)
 // The day plan (docs/decisions.md "Homeroom: the day plan"; services/homeroom-plan.js; planned in the Oomba chat only):
 //   GET  /api/homeroom/:id/plan                today's plan of the class with its timer (the plan pill)
 //   POST /api/homeroom/:id/plan                { action: start | more | next | finish | clear | use (today's day of a
@@ -442,10 +445,11 @@ const aidesOut = req => ({ aides: HA.listFor(req.homeroomClass), staff: HA.staff
 router.get('/api/homeroom/:id/aides', rateLimit('homeroom-state', 3000, 3600e3), (req, res) => res.json(aidesOut(req)));
 router.post('/api/homeroom/:id/aides', rateLimit('homeroom-aides', 120, 3600e3), (req, res) => {
   const x = body(req), c = req.homeroomClass, a = String(x.action || '');
-  const r = a === 'invite' ? HA.invite(req.user, c, { email: x.email }) : a === 'add' ? HA.addStaff(req.user, c, x.userId) : a === 'remove' ? HA.remove(req.user, c, x.id) : { ok: false, code: 'badAction' };
+  const r = a === 'invite' ? HA.invite(req.user, c, { email: x.email }) : a === 'add' ? HA.addStaff(req.user, c, x.userId) : a === 'remove' ? HA.remove(req.user, c, x.id)
+    : a === 'renew' ? HA.renew(req.user, c, x.id) : { ok: false, code: 'badAction' };
   if (!r.ok) return fail(req, res, r.code);
   res.json({ ok: true, ...aidesOut(req), ...(r.token ? { url: `${requestOrigin(req).replace(/\/$/, '')}/hr/aide/${r.token}` } : {}),
-    toast: req.t({ invite: 'homeroom.helpers.aideInvited', add: 'homeroom.helpers.aideAdded', remove: 'homeroom.helpers.aideRemoved' }[a]) });
+    toast: req.t({ invite: 'homeroom.helpers.aideInvited', add: 'homeroom.helpers.aideAdded', remove: 'homeroom.helpers.aideRemoved', renew: 'homeroom.helpers.aideRenewed' }[a]) });
 });
 // Sub links (services/homeroom-sub.js): made, listed and revoked by the class's teachers; "While you were out".
 const subOut = req => ({ subLinks: SB.linksOf(req.homeroomClass), notes: SB.notesFor(req.homeroomClass) });
@@ -497,7 +501,7 @@ router.post('/api/homeroom/:id/attendance', rateLimit('homeroom-attendance', 120
   const x = body(req), c = req.homeroomClass;
   const r = AT.mark(req.user, c, String(x.studentId || ''), String(x.status ?? ''), { tz: String(x.tz || '') });
   if (!r.ok) return fail(req, res, r.code);
-  res.json({ ok: true, att: r.att, toast: req.t(`homeroom.attendance.toast.${r.status || 'here'}`), ...HO.boardView(c, req.locale) });
+  res.json({ ok: true, att: r.att, toast: req.t(`homeroom.attendance.toast.${r.status && r.status !== AT.PRESENT ? r.status : 'here'}`), ...HO.boardView(c, req.locale) });
 });
 router.post('/api/homeroom/:id/asks', rateLimit('homeroom-hands-t', 1200, 3600e3), (req, res) => {
   const r = AT.answerAsk(req.hrActor || req.user, req.homeroomClass, String(body(req).id || ''));
@@ -557,7 +561,8 @@ function watchView(req, c) {
   const look = idList(req.query.look, 1)[0] || '', tiles = idList(req.query.w, HW.TILES_MAX);
   if (!tiles.length && !look) return {};
   HW.watch(c, { tiles, look });
-  const want = [...new Set([...tiles, ...(look ? [look] : [])])], att = AT.marksToday(c.id);
+  // (only students who may be watched now: services/homeroom-watch.js seeOf; never Absent or At home)
+  const want = [...new Set([...tiles, ...(look ? [look] : [])])].filter(sid => HW.mayWatch(c, sid)), att = AT.marksToday(c.id);
   const screens = HW.snapsFor(c, haveOf(req.query.sv)), mv = haveOf(req.query.mv), boards = {}, bcur = {};
   // (only the board of what the desk has open now: services/homeroom-tools.js boardsOf; bcur lists every desk with one,
   // so the board drops the boards of the others)
@@ -580,6 +585,13 @@ router.post('/api/homeroom/:id/desk-flag', rateLimit('homeroom-flag', 1200, 3600
   send(req, res, HV.setFlag(req.user, req.homeroomClass, String(x.studentId || ''), String(x.flag || ''), !!x.on));
 });
 router.get('/api/homeroom/:id/look/:sid', rateLimit('homeroom-look', 1200, 3600e3), (req, res) => send(req, res, HV.lookAt(req.user, req.homeroomClass, req.params.sid, req.locale)));
+// Ask a student who is not in the room to share their screen (services/homeroom-watch.js askToSee): the class's teachers
+// only (an aide gets 403 from the gate); their desk asks them, and nothing is shown until they Allow.
+router.post('/api/homeroom/:id/see', rateLimit('homeroom-see-t', 600, 3600e3), (req, res) => {
+  const r = HW.askToSee(req.user, req.homeroomClass, String(body(req).studentId || ''));
+  if (!r.ok) return fail(req, res, r.code);
+  res.json({ ok: true, see: r.see, toast: req.t('homeroom.see.asked') });
+});
 
 // ---------------------------------------------------------------- handouts (step 2a; services/homeroom-handouts.js)
 // A handout is a real class assignment (services/game-folders.js assignGame), so it shares the assign routes' limit
@@ -776,7 +788,7 @@ router.get('/class/:id/desk', (req, res) => {
     body: html`${jsonData('page-data', { classId: c.id, className: c.name, me: { id: u.id, name: u.display_name }, device, notebook: nb, libraryGrade: HR.libraryGrade(c.grade), color: room.color, desks: room.desks, teams: room.teams, team: room.team, cards,
       draw: MK.drawOn(c), marks: { strokes: MK.MARKS.strokes, points: MK.MARKS.points }, strokes: H.doodleOf(c.id, u.id), pv: H.padVersion(c.id, u.id), doodle: { w: H.DOODLE.w, h: H.DOODLE.h, strokes: H.DOODLE.strokes, points: H.DOODLE.points, total: H.DOODLE.total, colors: H.DOODLE_COLORS },
       // step 3c: their own supports (only theirs; See the room never carries anyone's)
-      ...(SUP.anySup(sup) ? { support: sup } : {}), askMax: AT.ASK_MAX, intro: config.homeroomOnboarding && !IN.seen(u, 'desk'), state: { ...H.boardState(c.id), ...deskLive(c, u), ...deskMode(c, u), plan: HP.deskView(c, sup), support: sup, livegame: LG.deskView(c, u) } })}
+      ...(SUP.anySup(sup) ? { support: sup } : {}), askMax: AT.ASK_MAX, intro: config.homeroomOnboarding && !IN.seen(u, 'desk'), state: { ...H.boardState(c.id), ...deskLive(c, u, req), ...deskMode(c, u), plan: HP.deskView(c, sup), support: sup, livegame: LG.deskView(c, u) } })}
     <div class="hd${AT.k2For(c, u.id) ? ' hd-k2' : ''}" id="hd">
       <header class="hd-top hd-float">
         <span class="hr-livedot" id="hr-live"${H.liveOf(c.id) ? '' : raw(' hidden')}>${t('homeroom.live')}</span>
@@ -805,7 +817,7 @@ router.get('/api/desk/:id/state', rateLimit('homeroom-desk-state', 3000, 3600e3)
   const c = req.homeroomClass, sup = SUP.forDesk(c, req.user), cards = deskCards(c, req.user, sup, req.locale), hv = HO.deskVersion(cards);
   // A team desk's shared pad (step 2c): its version, and its strokes when another member drew since pv.
   const team = H.teamOf(c.id, req.user.id), pv = team ? H.padVersion(c.id, req.user.id) : null;
-  res.json({ ...H.boardState(c.id, req.query.v), ...deskLive(c, req.user), ...deskMode(c, req.user), plan: HP.deskView(c, sup), support: sup, livegame: LG.deskView(c, req.user), hv, ...(String(req.query.hv ?? '') === hv ? {} : { cards }),
+  res.json({ ...H.boardState(c.id, req.query.v), ...deskLive(c, req.user, req), ...deskMode(c, req.user), plan: HP.deskView(c, sup), support: sup, livegame: LG.deskView(c, req.user), hv, ...(String(req.query.hv ?? '') === hv ? {} : { cards }),
     ...(team ? { pv, team: team.id, ...(String(req.query.pv ?? '') === String(pv) ? {} : { strokes: H.doodleOf(c.id, req.user.id) }) } : {}) });
 });
 // ---------------------------------------------------------------- reading from the desk (services/homeroom-reading.js)
@@ -841,16 +853,27 @@ router.post('/api/desk/:id/ask', rateLimit('homeroom-ask', 60, 3600e3), (req, re
   res.json({ ok: true, asks: r.asks, toast: req.t('homeroom.attendance.askSent') });
 });
 // Step 3a: what a desk hears about its own live desk (its hand, its place with the hall pass, its settings, and a team
-// desk's teammates' cursors on the shared pad); nothing while class isn't live.
-function deskLive(c, u) {
+// desk's teammates' cursors on the shared pad); nothing while class isn't live. Watching (services/homeroom-watch.js
+// seeOf): which session the desk polls from says whether it was opened by the class's sign-in (noteDesk); screen: the
+// teacher's request to see it (Allow / Not now), or "Your teacher can see your screen" while watched.
+function deskLive(c, u, req) {
+  HW.noteDesk(c, u.id, req.sessionId);
   if (!H.liveOf(c.id)) return {};
   // (watching desks: whether the teacher's board shows this desk now; the desk hands it to the game in its player)
-  return { ...HV.deskLiveOf(c, u), watch: HW.askFor(c, u.id) };
+  return { ...HV.deskLiveOf(c, u), watch: HW.askFor(c, u.id), screen: HW.deskView(c, u.id) };
 }
+// The student answers the teacher's request to see their screen: { allow: true } (Allow), { allow: false } (Not now, or
+// Stop sharing once allowed). Their own desk only, for this live class only.
+router.post('/api/desk/:id/see', rateLimit('homeroom-see', 300, 3600e3), (req, res) => {
+  const r = HW.answerSee(req.user, req.homeroomClass, body(req).allow === true);
+  if (!r.ok) return fail(req, res, r.code);
+  res.json({ ok: true, screen: r.screen });
+});
 // A pulse at most every 2 s while the pointer moves, else every 10 s (1800 an hour at most).
-router.post('/api/desk/:id/pulse', rateLimit('homeroom-pulse', 4000, 3600e3), (req, res) => send(req, res, HV.pulse(req.user, req.homeroomClass, body(req))));
+router.post('/api/desk/:id/pulse', rateLimit('homeroom-pulse', 4000, 3600e3), (req, res) => { HW.noteDesk(req.homeroomClass, req.user.id, req.sessionId); send(req, res, HV.pulse(req.user, req.homeroomClass, body(req))); });
 // A game's small picture while the teacher's board shows this desk (services/homeroom-watch.js: its limits; memory only).
 router.post('/api/desk/:id/snap', rateLimit('homeroom-snap', 3000, 3600e3), (req, res) => {
+  HW.noteDesk(req.homeroomClass, req.user.id, req.sessionId);
   const r = HW.putSnap(req.user, req.homeroomClass, body(req));
   if (r.ok) return res.json(r);
   // (not watched any more, not live: a calm answer the play page's loop reads to stop, never an error to show)

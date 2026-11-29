@@ -1137,26 +1137,26 @@
         "li4": "<b>El cuaderno:</b> las notas que escribe un estudiante, en sus propias pestañas y en una pestaña para cada clase, incluidos dibujos y sus notas después de una lectura repartida.",
         "li5": "<b>La lectura:</b> en una lectura repartida, el libro, la página más avanzada a la que llegó y los resultados del cuestionario en el primer intento.",
         "li6": "<b>Los apoyos:</b> los apoyos que el docente activa para un estudiante en una clase: más tiempo, lectura en voz alta, texto más sencillo o letra más grande.",
-        "li7": "<b>La asistencia:</b> una marca de Ausente o En casa para un día de clase, y preguntas breves que un estudiante envía desde casa.",
+        "li7": "<b>La asistencia:</b> una marca de Presente, Ausente o En casa para un día de clase, y preguntas breves que un estudiante envía desde casa.",
         "li8": "<b>Ayudantes e inicio de sesión:</b> los ayudantes de la clase, los enlaces para suplentes con la nota del docente para el suplente y un registro de lo que hizo el suplente, el código de acceso de la clase mientras está abierto, y las contraseñas con imágenes para dispositivos compartidos, guardadas cifradas.",
         "li9": "<b>Los planes:</b> los planes del día y de la semana del docente y sus planes guardados. No contienen información sobre estudiantes concretos.",
         "p2": "Guardamos un breve registro interno de algunas acciones, como un cambio en los apoyos de un estudiante, para proteger las cuentas y responder preguntas sobre los cambios. Identifica las cuentas con un número interno, nunca por el nombre, y nunca registra lo que dice un cuaderno.",
         "s2": "Clase en vivo y pantallas de los estudiantes",
         "p3": "Mientras una clase está en vivo, el tablero del docente muestra el estado de cada estudiante (por ejemplo Trabajando, Atascado o Listo), su puntero y lo que tiene abierto en su pupitre: una imagen pequeña que un juego hace de sí mismo cada pocos segundos, el tablero de una herramienta de matemáticas, una pregunta de práctica y lo que escribió, la página de un libro o su bloc de cálculos. «Escribiendo» solo significa que se tocó una tecla o la pantalla en los últimos 10 segundos. Nunca registramos lo que se teclea.",
-        "p4": "Las pantallas se comparten sin preguntar solo en el caso de los estudiantes que están en el salón: los que iniciaron sesión para la clase de ese día con el código de acceso de la clase o con contraseñas con imágenes en el salón, y los que el docente marcó como presentes. Cualquier otro estudiante, por ejemplo uno que trabaja desde casa, recibe primero una solicitud en su pupitre, y su pantalla se comparte solo si dice que sí. Un estudiante cuya pantalla se comparte siempre lo ve indicado en su pupitre.",
-        "p5": "El docente solo ve las páginas de Oomba abiertas en el pupitre del estudiante. Nunca el cuaderno, otras pestañas o aplicaciones, la cámara ni el micrófono. Las imágenes se guardan unos 30 segundos en la memoria de nuestro servidor y nunca se almacenan, se registran ni se graban. No se envía nada mientras las pantallas están en pausa, ni de un estudiante marcado como Ausente o En casa. Solo los docentes y los ayudantes de la clase ven las pantallas, y los administradores de la plataforma de Oomba cuando hace falta (vea más abajo). Nunca un suplente, el proyector, los padres ni los compañeros.",
+        "p4": "Las pantallas se ven solo mientras la clase está en vivo, y solo las de los estudiantes que están en el salón o que dijeron que sí. Un estudiante está en el salón si ese día inició sesión con el acceso propio de la clase (el código de la clase o el código QR, y luego su contraseña, su contraseña con imágenes o Google), o si el docente lo marcó hoy como Presente. Cualquier otro estudiante, por ejemplo uno que trabaja desde casa, ve «Tu docente quiere ver tu pantalla.» en su pupitre y solo se muestra después de tocar Permitir. Eso vale solo para esa clase en vivo, y el estudiante puede detenerlo en cualquier momento con Dejar de compartir. Solo los docentes de la clase pueden pedirlo, no los ayudantes. Los estudiantes marcados como Ausente o En casa nunca se ven ni reciben la solicitud. No usamos la red ni la dirección IP para saber quién está en el salón. Siempre que su pupitre se muestra en el tablero, el estudiante ve «Tu docente puede ver tu pantalla».",
+        "p5": "El docente solo ve las páginas de Oomba abiertas en el pupitre del estudiante. Nunca el cuaderno, otras pestañas o aplicaciones, la cámara ni el micrófono. Las imágenes se guardan unos 30 segundos en la memoria de nuestro servidor y nunca se almacenan, se registran ni se graban. No se envía nada mientras las pantallas están en pausa. Solo los docentes y los ayudantes de la clase ven las pantallas, y los administradores de la plataforma de Oomba cuando hace falta (vea más abajo). Nunca un suplente, el proyector, los padres ni los compañeros.",
         "s3": "Quién ve qué",
         "li10": "<b>El estudiante</b> ve su propio pupitre, su trabajo, sus resultados, los comentarios y las calcomanías. Los apoyos aparecen como herramientas en su propio pupitre, nunca como una etiqueta.",
         "li11": "<b>Los compañeros</b> ven los pupitres con los nombres que ya ven en la página de la clase, y las líneas dibujadas en el salón sin nombres. Nunca el grupo, los apoyos, la asistencia, los resultados ni el cuaderno de nadie.",
         "li12": "<b>Los docentes de la clase</b> ven todo lo que el Hub guarda para su clase. En el cuaderno de un estudiante, solo ven la pestaña de esa clase (vea «El cuaderno» más abajo).",
-        "li13": "<b>Los ayudantes</b> son personal de la propia escuela de la clase a quienes invita su docente. Ven los pupitres, el estado en vivo y las pantallas, las manos levantadas y el pase de salida, la lista Revisar, los apoyos (solo lectura) y las marcas de asistencia, y pueden agregar comentarios y calcomanías. Nunca calificaciones ni resultados, ni la planificación con Oomba, y nunca los cuadernos. El acceso de un ayudante termina al cabo de un año si el docente no lo renueva, y el docente puede quitar a un ayudante en cualquier momento.",
+        "li13": "<b>Los ayudantes</b> son personal activo de la propia escuela de la clase a quienes invita su docente. Se comprueba en cada visita, así que un ayudante que deja la escuela pierde el acceso al instante. Ven los pupitres, el estado en vivo y las pantallas, las manos levantadas y el pase de salida, la lista Revisar, los apoyos (solo lectura) y las marcas de asistencia, y pueden agregar comentarios y calcomanías. Nunca calificaciones ni resultados, la planificación con Oomba ni los cuadernos, y no pueden pedir ver una pantalla. El acceso de un ayudante termina 1 año después de unirse; el docente puede renovarlo por otro año o quitar a un ayudante en cualquier momento.",
         "li14": "<b>Los suplentes</b> usan un enlace del docente, sin cuenta y con un PIN opcional. Funciona solo el día que elige el docente, hasta el final de esa jornada escolar o una hora anterior que fije el docente, nunca más de 24 horas, y deja de funcionar en cuanto el docente lo cierra. Un suplente ve solo los nombres de pila de los estudiantes (con la inicial del apellido cuando dos se llaman igual), el estado en vivo, las manos levantadas, el pase de salida, las preguntas enviadas desde casa, quién está atascado y qué apoyos tener en cuenta, y puede dirigir la clase y marcar la asistencia. Nunca calificaciones, progreso, el trabajo en sí, cuadernos, pantallas ni Oomba. El docente ve lo que hizo el suplente.",
         "li15": "<b>El proyector</b> muestra el área del docente, el temporizador del plan y el código de acceso. Nunca los nombres de los estudiantes, las manos levantadas, Revisar, los apoyos ni el progreso.",
-        "li16": "<b>Los administradores de la plataforma de Oomba</b> pueden abrir el Hub de cualquier clase cuando hace falta por soporte o seguridad; no pueden leer los cuadernos de los estudiantes.",
+        "li16": "<b>Los administradores de la plataforma de Oomba</b> pueden abrir el Hub de cualquier clase no archivada cuando hace falta por soporte o seguridad, y ven allí lo que ve su docente: los pupitres, las pantallas que se muestran en el tablero, la asistencia, las preguntas desde casa y los comentarios. No pueden leer los cuadernos de los estudiantes, salvo que también sean docentes de esa clase.",
         "s4": "Los apoyos",
         "p6": "Solo los docentes de la clase fijan los apoyos, y cada cambio queda registrado. La lectura en voz alta usa la voz del propio dispositivo, así que no se envía nada a ningún sitio para ella. Los compañeros, los padres y el proyector nunca ven los apoyos, y nuestra IA nunca sabe qué estudiantes los tienen.",
         "s5": "El cuaderno",
-        "p7": "El cuaderno es del estudiante. Los docentes de una clase solo pueden leer la pestaña de esa clase, sin cambiar nada, y cada vez que la abren queda registrado. Nunca ven las pestañas propias del estudiante ni las de otras clases. Los ayudantes, los suplentes, los compañeros y nuestra IA nunca leen el cuaderno. El estudiante ve arriba en su cuaderno cuándo un docente puede leerlo y cuándo un adulto vinculado puede ver sus pestañas de clase. Un estudiante que deja una clase conserva sus notas, y los docentes de esa clase ya no pueden leerlas.",
+        "p7": "El cuaderno es del estudiante. Un docente de la clase que tiene el Hub solo puede leer la pestaña de esa clase, sin cambiar nada, y solo mientras el estudiante está en la clase. Nunca ve las pestañas propias del estudiante ni las de otras clases. Aparte de la vista para padres (más abajo), no hay forma de compartir un cuaderno, y cada vez que se abre queda registrado. Los ayudantes, los suplentes y los compañeros nunca lo abren, los administradores de la plataforma de Oomba solo si enseñan en esa clase, y nuestra IA nunca lo lee. El estudiante ve arriba en su cuaderno cuándo un docente puede leerlo y cuándo un adulto vinculado puede ver sus pestañas de clase.",
         "s6": "Revisar y propuestas para después",
         "p8": "Revisar es una lista breve para el docente con los estudiantes que quizá necesiten ayuda, hecha con reglas fijas, no con IA: por ejemplo, atascado en el mismo trabajo unos minutos, la mano levantada un buen rato, una pregunta desde casa esperando, una nota baja en el primer intento de un cuestionario o trabajo pasado de fecha. Está en orden alfabético y nunca clasifica a nadie. Los estudiantes marcados como Ausente nunca aparecen, y los estudiantes, los padres y el proyector nunca la ven. Después de una clase planificada, la tarjeta de seguimiento de Oomba da cifras e ideas para el día siguiente, también hecha con reglas sin nuestra IA, y no pasa nada hasta que el docente confirma cada idea.",
         "s7": "Qué ve nuestra IA en el Hub",
@@ -1164,13 +1164,13 @@
         "p10": "Cuando un docente le pide a Oomba que marque la asistencia, fije apoyos o forme grupos, Oomba ve la propia petición del docente con un marcador para cada estudiante, por ejemplo «más tiempo para [student 1]», nunca un nombre. Los nombres aparecen solo en la tarjeta de confirmación, en la pantalla del docente. Para escribir un cuestionario sobre un libro, solo se envían las palabras del libro.",
         "p11": "Nuestra IA nunca ve los nombres de los estudiantes, los cuadernos, los dibujos, las imágenes de pantalla, las respuestas, las preguntas desde casa ni los comentarios del docente. Oomba nunca habla con los estudiantes.",
         "s8": "Cuánto tiempo lo guardamos",
-        "p12": "Los registros del Hub, como la asistencia, las preguntas desde casa, los comentarios y calcomanías, los apoyos, la lectura, los cuadernos y los blocs, se guardan hasta que se elimina la clase, el estudiante deja la clase o se elimina la cuenta. Un estudiante que deja una clase conserva su propio cuaderno hasta que se elimina su cuenta, y sus resultados quedan en los registros de la clase, como el resto del trabajo de clase. Los planes de un docente se quedan con su cuenta.",
+        "p12": "Una clase que ya tuvo estudiantes no puede ser eliminada por su docente, solo archivada, y al archivarla se conserva todo; en esas clases, los registros del Hub se guardan hasta que se elimina la escuela. La asistencia, las preguntas desde casa y los comentarios se eliminan cuando se elimina la clase o la escuela, cuando el estudiante deja la clase o cuando se elimina la cuenta. Cuando un estudiante deja una clase, la pestaña de esa clase se queda en su propio cuaderno, y los docentes de la clase pierden el acceso al instante. Los resultados de un estudiante quedan en los registros de la clase, como el resto del trabajo de clase, y los planes de un docente se quedan con su cuenta.",
         "p13": "Las imágenes de pantalla se guardan en memoria unos 30 segundos y nunca se almacenan. Las manos levantadas, el pase de salida, los estados y los punteros duran solo mientras la clase está en vivo. Las marcas de Revisar se borran a los 30 días. Un enlace para suplentes dura como mucho una jornada escolar, y una invitación de ayudante funciona una sola vez, dentro de 7 días.",
         "s9": "La vista para padres",
         "p14": "Los adultos vinculados todavía no ven el trabajo de clase en el Hub. Para preguntar qué guarda el Hub sobre un niño, consulte «Datos de los niños».",
         "paid14": "Un adulto cuya cuenta familiar está vinculada con la cuenta propia de su hijo o hija puede abrir el trabajo de clase en la página de la familia para cada clase cuyo docente deja activada la vista para padres (lo está de forma predeterminada). Sin poder cambiar nada, ve el trabajo y las fechas de entrega del niño, los resultados según cómo el docente eligió calificarlos, los comentarios y calcomanías del docente, el trabajo por recuperar después de una ausencia, la lectura y las páginas del cuaderno del niño en la pestaña de esa clase. Nunca las pestañas propias del cuaderno del niño, otros estudiantes, clasificaciones, la clase en vivo, las manos levantadas, los apoyos ni las marcas de asistencia. Cada visita queda registrada, y el niño lo sabe. Las cuentas creadas por una escuela todavía no se pueden vincular con una familia; sus padres se dirigen a la escuela.",
         "s10": "Sus opciones",
-        "p15": "Los docentes pueden activar o desactivar la vista para padres y «Los estudiantes dibujan en el aula» para cada clase, cambiar o quitar apoyos, quitar un comentario o una calcomanía, borrar las líneas de los estudiantes, quitar ayudantes y cerrar enlaces para suplentes en cualquier momento. Los estudiantes que están en el salón no pueden desactivar que se vea su pantalla durante la clase; un estudiante que está en otro lugar puede rechazar la solicitud. Los estudiantes pueden eliminar sus propias pestañas del cuaderno.",
+        "p15": "Los docentes pueden activar o desactivar la vista para padres y «Los estudiantes dibujan en el aula» para cada clase, cambiar o quitar apoyos, quitar un comentario o una calcomanía, borrar las líneas de los estudiantes, renovar o quitar ayudantes y cerrar enlaces para suplentes en cualquier momento. Un estudiante que está en el salón no puede desactivar que se vea su pantalla durante la clase en vivo; cualquier otro estudiante puede decir Ahora no, o Dejar de compartir en cualquier momento. Los estudiantes pueden eliminar sus propias pestañas del cuaderno.",
         "p16": "Los padres de cuentas propias pueden pedirnos ver, corregir o eliminar lo que guardamos (consulte «Datos de los niños»); los padres de cuentas escolares se dirigen a la escuela. Para corregir la asistencia, los apoyos o un comentario, pregunte al docente. Las escuelas pueden desactivar Oomba para la escuela, y el Hub sigue funcionando sin él."
       },
       "storybook": {
@@ -5925,7 +5925,16 @@
       },
       "manipKind": "Práctica · {count, plural, one {# problema} other {# problemas}}",
       "pageKind": "Lección · {count, plural, one {# paso} other {# pasos}}",
-      "worksheetCards": "Tarjetas · {count, plural, one {# tarjeta} other {# tarjetas}}"
+      "worksheetCards": "Tarjetas · {count, plural, one {# tarjeta} other {# tarjetas}}",
+      "see": {
+        "ask": "Tu docente quiere ver tu pantalla.",
+        "askHint": "Solo en esta clase. Puedes parar cuando quieras.",
+        "allow": "Permitir",
+        "notNow": "Ahora no",
+        "on": "Tu docente puede ver tu pantalla",
+        "stop": "Dejar de compartir"
+      },
+      "seen": "En la clase en vivo, tu docente ve tu pantalla cuando estás en el aula, o si lo permites."
     },
     "homeroom-area": {
       "label": "Zona del docente",
@@ -6225,6 +6234,18 @@
         },
         "toolNow": "Abierto ahora · práctica libre",
         "toolOn": "En su pupitre · práctica libre"
+      },
+      "att": {
+        "lead": "Marca quién está presente en el aula, ausente o aprendiendo en casa hoy. Ves la pantalla de quienes están marcados como Presente o entraron con el inicio de sesión de la clase. Los pupitres ausentes no cuentan."
+      },
+      "see": {
+        "room": "{name} está en el aula (inicio de sesión de la clase, o marcado como Presente), así que ves su pantalla. Su pupitre muestra que puedes verla.",
+        "allowed": "{name} te permitió ver su pantalla en esta clase. Su pupitre muestra que puedes verla.",
+        "none": "La pantalla de {name} es privada: hoy no entró con el inicio de sesión de la clase y no está marcado como Presente.",
+        "asked": "Solicitud enviada. La pantalla de {name} se verá cuando lo permita.",
+        "declined": "{name} dijo Ahora no. Su pantalla sigue privada.",
+        "askBtn": "Pedir ver su pantalla",
+        "askAgain": "Pedir de nuevo"
       }
     },
     "homeroom-plan": {
@@ -6340,19 +6361,19 @@
       "handTitle": "Levantar la mano:",
       "hand": "tócala para una pregunta, para pedir ayuda o para ir al baño.",
       "notebookTitle": "Cuaderno:",
-      "notebook": "las notas que guardas. Tu docente puede leer tu cuaderno.",
+      "notebook": "notas que guardas. Tu docente solo lee las notas de la pestaña de tu clase.",
       "dockTitle": "Los botones de abajo:",
       "dock": "la zona de tu docente, la Biblioteca con libros y Ver el salón.",
       "seenTitle": "Es bueno saber:",
-      "seen": "Tu docente puede ver tu pantalla en el Hub.",
+      "seen": "En la clase en vivo, tu docente ve tu pantalla cuando estás en el aula, o si lo permites.",
       "k2": {
         "title": "¡Hola! Este es tu pupitre.",
         "ok": "¡Vale!",
         "desk": "Tu trabajo está aquí. Toca Empezar.",
         "hand": "Toca la mano si necesitas ayuda.",
-        "notebook": "Dibuja o escribe en tu cuaderno. Tu docente puede verlo.",
+        "notebook": "Dibuja o escribe en tu cuaderno. Tu docente puede ver la página de tu clase.",
         "dock": "Estos botones muestran a tu docente, libros y el salón.",
-        "seen": "Tu docente puede ver tu pantalla."
+        "seen": "Tu docente puede ver tu pantalla en clase. Tu pupitre te avisa cuándo."
       }
     },
     "homeroom-sub": {
@@ -6472,6 +6493,21 @@
       "doneElsewhere": "Ya terminaste este tema.",
       "doneAdded": "Son {base} preguntas, más {count, plural, one {# por un fallo} other {# por fallos}}.",
       "firstTry": "{n} de {total} bien al primer intento"
+    },
+    "homeroom-helpers": {
+      "aideEnds": "Acceso hasta el {day}",
+      "aideEnded": "El acceso terminó el {day}. Renueva para darle otro año.",
+      "aideSuspended": "Suspendido: no es de esta escuela",
+      "renew": "Renovar",
+      "renewAide": "Renovar a {name} por otro año",
+      "aidesLead": "Un ayudante colabora en el Hub de esta clase. Debe ser personal de tu escuela y no necesita el plan Docente. Su acceso termina después de un año, salvo que lo renueves.",
+      "inviteMade": "Envía este enlace a tu ayudante. Lo abre con su propia cuenta de personal de tu escuela.",
+      "att": {
+        "hint": "Presente significa en el aula: ves su pantalla en la clase en vivo. Los pupitres ausentes no cuentan; sus tareas los esperan."
+      }
+    },
+    "notebook": {
+      "teacherReads": "El docente de cada clase puede leer las notas de la pestaña de esa clase. Tus propias pestañas son privadas."
     }
   },
   "favorites": {
@@ -16699,7 +16735,11 @@
       "liveLocked": "Ese juego en vivo está cerrado ahora.",
       "fewCards": "Un juego de tarjetas necesita al menos 2 tarjetas.",
       "missingDef": "Cada tarjeta necesita una definición.",
-      "sameCard": "Cada término puede estar en una sola tarjeta."
+      "sameCard": "Cada término puede estar en una sola tarjeta.",
+      "notThisSchool": "Esta invitación es para el personal de la escuela de la clase.",
+      "aideSuspended": "Este ayudante no es personal de esta escuela, así que su acceso no se puede renovar. Puedes quitarlo.",
+      "watchAway": "Nunca se observa a los estudiantes marcados como Ausente o En casa.",
+      "noAsk": "Tu docente no está pidiendo ver tu pantalla ahora."
     },
     "live": "En vivo",
     "desk": {
@@ -16935,6 +16975,15 @@
     },
     "livegame": {
       "ended": "La lección en vivo terminó."
+    },
+    "helpers": {
+      "inviteOtherSchoolTitle": "Esta invitación es para el personal de la escuela de la clase",
+      "inviteOtherSchoolText": "Gracias por ofrecer tu ayuda. Los ayudantes deben ser docentes o personal de la escuela a la que pertenece esta clase, y esta cuenta no forma parte de su personal. Si trabajas allí, pide al administrador de la escuela que te agregue y vuelve a abrir el enlace.",
+      "aideRenewed": "Ayudante renovado por otro año",
+      "inviteText": "Verás los pupitres de la clase y su estado en vivo, responderás manos levantadas y el pase de pasillo, mirarás el pupitre de un estudiante y dejarás comentarios y pegatinas. Tu acceso termina después de un año, salvo que el docente lo renueve, y el docente puede quitarte en cualquier momento."
+    },
+    "see": {
+      "asked": "Solicitud enviada. Su pantalla se verá cuando lo permita."
     }
   },
   "flash": {
@@ -17202,6 +17251,11 @@
       "tags": "Inglés, gramática, escritura",
       "terms": "gramática, puntuación, comas, mayúsculas, sustantivos, verbos, escritura, inglés",
       "units": "Unidades para «{text}»"
+    }
+  },
+  "notebook": {
+    "errors": {
+      "forbidden": "Solo el docente de este estudiante en esta clase puede leer las notas de la clase."
     }
   }
 }

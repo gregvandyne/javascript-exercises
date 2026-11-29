@@ -20,6 +20,7 @@ const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
 const HO = await import('../../server/services/homeroom-handouts.js');
 const HV = await import('../../server/services/homeroom-live.js');
+const AT = await import('../../server/services/homeroom-attendance.js');
 const SD = await import('../../server/services/school-delete.js');
 const games = await import('../../server/services/games.js');
 const { deleteAccount } = await import('../../server/services/account-delete.js');
@@ -50,7 +51,10 @@ const kidIn = (c, n) => { const u = getUser(S.createSchoolAccount(boss, oak.id, 
 const kids = ['Ava Stone', 'Ben Hill', 'Cleo Park', 'Dev Rao'].map(n => kidIn(cls, n));
 const [ava, ben, cleo, dev] = kids;
 const otherKid = kidIn(otherCls, 'Eli Moss');
+// in the room today (marked Here), so the board shows their cursors and pads (services/homeroom-watch.js seeOf)
+const inRoom = () => { for (const u of kids) AT.mark(rivera, cls, u.id, 'present'); };
 config.homeroom = true; config.homeroomUsers = [rivera, other].map(u => u.username.toLowerCase());
+inRoom();
 const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
 function made(title, slug) {
   const g = games.createGame(official.id, { title });

@@ -22,6 +22,7 @@ const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
 const HO = await import('../../server/services/homeroom-handouts.js');
 const HV = await import('../../server/services/homeroom-live.js');
+const AT = await import('../../server/services/homeroom-attendance.js');
 const games = await import('../../server/services/games.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
@@ -44,6 +45,8 @@ const NAMES = ['Ada', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay', 'Gus', 'Hana'];
 const kids = NAMES.map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
 const [ada, ben, cleo, dev, eli] = kids;
 H.saveSeats(teacher, cls, { preset: 'pods', seats: {} });
+// in the room today (marked Here), so the board shows their cursors (services/homeroom-watch.js seeOf)
+for (const u of kids) AT.mark(teacher, cls, u.id, 'present');
 H.saveGroups(teacher, cls, { groups: H.roomOf(cls.id).groups, members: { [ada.id]: 'g1', [ben.id]: 'g2', [cleo.id]: 'g3', [dev.id]: 'g1' } });
 H.saveArea(teacher, cls, { __ann: { notes: [{ id: 'n1', text: 'Warm-up: 3/4 of 12', x: 0.04, y: 0.12, by: 't' }], texts: [], strokes: [] }, shapes: [] });
 const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });

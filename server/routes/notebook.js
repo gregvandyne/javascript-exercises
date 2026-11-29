@@ -4,7 +4,8 @@
 //                                      | { action: move, id, dir }
 //   POST /api/notebook/pages/:id       autosave a page: { body, drawing? } (rich text and pen strokes, cleaned on the server)
 //   POST /api/notebook/handout         a handout's note area on the desk: { classId, handout } -> its page in the class tab
-//   GET  /api/notebook/of/:studentId   a teacher of the student's class: the whole notebook, read only (403 for anyone else)
+//   GET  /api/notebook/of/:studentId?class=ID   a teacher of that class with the Hub: that class's tab only, read only
+//                                      (403 for anyone else, and without a class)
 // The corner button's script goes on every full page for a student who keeps a notebook (views/layout.js onEveryPage).
 import { Router } from 'express';
 import { onEveryPage } from '../views/layout.js';
@@ -29,6 +30,6 @@ router.post('/api/notebook/handout', rateLimit('notebook-handout', 600, 3600e3),
   if (!c || !req.user) return fail(req, res, 'notFound');
   send(req, res, NB.handoutPage(req.user, c, x.handout, HO.deskView(c, req.user, req.locale)));
 });
-router.get('/api/notebook/of/:studentId', rateLimit('notebook-teacher', 600, 3600e3), (req, res) => send(req, res, NB.forTeacher(req.user, req.params.studentId)));
+router.get('/api/notebook/of/:studentId', rateLimit('notebook-teacher', 600, 3600e3), (req, res) => send(req, res, NB.forTeacher(req.user, req.params.studentId, String(req.query.class || ''))));
 
 onEveryPage(req => (NB.canUse(req.user) ? '/js/notebook.js' : null));

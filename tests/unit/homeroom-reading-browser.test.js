@@ -23,6 +23,7 @@ const H = await import('../../server/services/homeroom.js');
 const HO = await import('../../server/services/homeroom-handouts.js');
 const HR = await import('../../server/services/homeroom-reading.js');
 const HV = await import('../../server/services/homeroom-live.js');
+const AT = await import('../../server/services/homeroom-attendance.js');
 const LIB = await import('../../server/services/library.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
@@ -47,6 +48,8 @@ const cls = S.createClass(boss, oak.id, { name: 'Room 2 · Readers', teacherId: 
 const NAMES = ['Ada', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay', 'Gus', 'Hana'];
 const kids = NAMES.map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
 H.saveSeats(teacher, cls, { preset: 'pods', seats: {} });
+// in the room today (marked Here), so the board shows the page they read (services/homeroom-watch.js seeOf)
+for (const u of kids) AT.mark(teacher, cls, u.id, 'present');
 // short books, so turning every page is quick
 const books = LIB.books().filter(b => b.grade === '2' && b.pages.length >= 4 && b.pages.length <= 9 && b.pages.every(p => p.image));
 const [bookA, bookB] = books;

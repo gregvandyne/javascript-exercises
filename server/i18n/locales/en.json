@@ -1138,26 +1138,26 @@
         "li4": "<b>The notebook:</b> the notes a student writes, in their own tabs and in a tab for each class, including drawings and their notes after a reading handout.",
         "li5": "<b>Reading:</b> for a reading handout, the book, the furthest page reached and the quiz's first-try results.",
         "li6": "<b>Supports:</b> the supports the teacher turns on for a student in a class: extra time, read aloud, simpler wording or bigger text.",
-        "li7": "<b>Attendance:</b> a mark of Absent or At home for a school day, and short questions a student sends from home.",
+        "li7": "<b>Attendance:</b> a mark of Here, Absent or At home for a school day, and short questions a student sends from home.",
         "li8": "<b>Helpers and sign-in:</b> the class's aides, sub links with the teacher's note for the sub and a log of what the sub did, the class's sign-in code while it is open, and picture passwords for shared devices, stored scrambled.",
         "li9": "<b>Plans:</b> the teacher's day and week plans and saved plans. They hold no information about individual students.",
         "p2": "We keep a short internal record of some actions, such as a change to a student's supports, to keep accounts safe and answer questions about changes. It identifies accounts by an internal number, never by name, and never records what a notebook says.",
         "s2": "Live class and students' screens",
         "p3": "While a class is live, the teacher's board shows each student's status (such as Working, Stuck or Done), their pointer and what they have open on their desk: a small picture a game draws of itself every few seconds, a math tool's board, a practice question and what they typed, the page of a book, or their working-out pad. \"Typing\" only means a key or the screen was touched in the last 10 seconds. We never record keystrokes.",
-        "p4": "Screens are shared without asking only for students in the classroom: those who signed in for that day's class with the class's sign-in code or picture passwords in the classroom, and those the teacher marked present. Any other student, such as one working from home, first gets a request on their desk, and their screen is shared only if they say yes. A student whose screen is shared is always told so on their desk.",
-        "p5": "The teacher sees only Oomba pages on the student's desk. Never the notebook, other tabs or apps, the camera or the microphone. The pictures are held in our server's memory for about 30 seconds and are never stored, logged or recorded. Nothing is sent while screens are paused, or for a student marked Absent or At home. Only the class's teachers and aides see screens, and Oomba's platform administrators when needed (see below). Never a sub, the projector, parents or classmates.",
+        "p4": "Screens are seen only while a class is live, and only for students in the room or students who said yes. A student is in the room when they signed in that day through the class's own sign-in (the class code or QR code, then their password, picture password or Google), or when the teacher marked them Here today. Anyone else, such as a student working from home, gets \"Your teacher wants to see your screen\" on their desk and is shown only after they tap Allow. That lasts for that live class only, and the student can stop it at any time with Stop sharing. Only the class's teachers can ask, not aides. Students marked Absent or At home are never watched and never asked. We don't use a network or IP address to decide who is in the room. Whenever their desk is shown on the board, the student sees \"Your teacher can see your screen\".",
+        "p5": "The teacher sees only Oomba pages on the student's desk. Never the notebook, other tabs or apps, the camera or the microphone. The pictures are held in our server's memory for about 30 seconds and are never stored, logged or recorded. Nothing is sent while screens are paused. Only the class's teachers and aides see screens, and Oomba's platform administrators when needed (see below). Never a sub, the projector, parents or classmates.",
         "s3": "Who sees what",
         "li10": "<b>The student</b> sees their own desk, work, results, comments and stickers. Supports show up as tools on their own desk, never as a label.",
         "li11": "<b>Classmates</b> see desks with the names they already see on the class page, and lines drawn on the room without names. Never anyone's group, supports, attendance, results or notebook.",
         "li12": "<b>The class's teachers</b> see everything the Hub keeps for their class. In a student's notebook, they see only that class's tab (see \"The notebook\" below).",
-        "li13": "<b>Aides</b> are staff of the class's own school whom its teacher invites. They see desks, live status and screens, hands and the hall pass, the Needs a look list, supports (read only) and attendance marks, and can add comments and stickers. Never grades or results or planning with Oomba, and never notebooks. Aide access ends after a year unless the teacher renews it, and the teacher can remove an aide at any time.",
+        "li13": "<b>Aides</b> are active staff of the class's own school whom its teacher invites. This is checked on every visit, so an aide who leaves the school loses access at once. They see desks, live status and screens, hands and the hall pass, the Needs a look list, supports (read only) and attendance marks, and can add comments and stickers. Never grades or results, planning with Oomba or notebooks, and they can't ask to see a screen. Aide access ends 1 year after joining; the teacher can renew it for another year or remove an aide at any time.",
         "li14": "<b>Subs</b> (substitute teachers) use a link from the teacher, with no account and an optional PIN. It works only on the day the teacher picks, until the end of that school day or an earlier time the teacher sets, never more than 24 hours, and it stops at once if the teacher closes it. A sub sees students' first names only (with a last initial where two share a name), live status, hands, the hall pass, questions sent from home, who is stuck and which supports to act on, and can run class and mark attendance. Never grades, progress, the work itself, notebooks, screens or Oomba. The teacher sees what the sub did.",
         "li15": "<b>The projector</b> shows the teacher's area, the plan's timer and the sign-in code. Never students' names, hands, Needs a look, supports or progress.",
-        "li16": "<b>Oomba's platform administrators</b> can open any class's Hub when needed for support or safety; they cannot read student notebooks.",
+        "li16": "<b>Oomba's platform administrators</b> can open any class's Hub that isn't archived when needed for support or safety, and see what its teacher sees there: desks, the screens shown on the board, attendance, questions from home and comments. They cannot read student notebooks, unless they are also a teacher of that class.",
         "s4": "Supports",
         "p6": "Only the class's teachers set supports, and each change is recorded. Read aloud uses the device's own voice, so nothing is sent anywhere for it. Classmates, parents and the projector never see supports, and our AI is never told which students have them.",
         "s5": "The notebook",
-        "p7": "The notebook belongs to the student. A class's teachers can read only that class's tab, read only, and each opening is recorded. They never see the student's own tabs or other classes' tabs. Aides, subs, classmates and our AI never read the notebook. The student is told at the top of their notebook when a teacher can read it, and when a linked grown-up can see their class tabs. A student who leaves a class keeps their notes, and that class's teachers can no longer read them.",
+        "p7": "The notebook belongs to the student. A teacher of the class who has the Hub can read only that class's tab, read only, and only while the student is in the class. They never see the student's own tabs or other classes' tabs. Apart from the parents' view below, there is no way to share a notebook, and each opening is recorded. Aides, subs and classmates never open it, nor do Oomba's platform administrators unless they teach that class, and our AI never reads it. The student is told at the top of their notebook when a teacher can read it, and when a linked grown-up can see their class tabs.",
         "s6": "Needs a look and follow-ups",
         "p8": "Needs a look is a short list for the teacher of students who may need help, made by fixed rules, not by AI: for example, stuck on the same work for a few minutes, a hand up for a while, a question from home waiting, a low first-try quiz score, or work past its due date. It is in alphabetical order and never ranks anyone. Students marked Absent are never on it, and students, parents and the projector never see it. After a planned class, Oomba's follow-up card gives counts and ideas for the next day, also made by rules without our AI, and nothing happens until the teacher confirms each idea.",
         "s7": "What our AI sees in the Hub",
@@ -1165,13 +1165,13 @@
         "p10": "When a teacher asks Oomba to mark attendance, set supports or make groups, it sees the teacher's own request with each student as a placeholder, for example \"extra time for [student 1]\", never a name. The names appear only on the confirm card on the teacher's screen. To write a quiz for a book, only the book's words are sent.",
         "p11": "Our AI never sees students' names, notebooks, drawings, screen pictures, answers, questions from home or the teacher's comments. Oomba never talks to students.",
         "s8": "How long we keep it",
-        "p12": "Hub records, such as attendance, questions from home, comments and stickers, supports, reading, notebooks and pads, are kept until the class is deleted, the student leaves the class, or the account is deleted. A student who leaves a class keeps their own notebook until their account is deleted, and their results stay with the class's records, like other class work. A teacher's plans stay with the teacher's account.",
+        "p12": "A class that has had students can't be deleted by its teacher, only archived, and archiving keeps everything, so for those classes the Hub's records stay until the school is deleted. Attendance, questions from home and comments are deleted when the class or school is deleted, when the student leaves the class, or when the account is deleted. When a student leaves a class, that class's tab stays in the student's own notebook, and the class's teachers lose access at once. A student's results stay with the class's records, like other class work, and a teacher's plans stay with the teacher's account.",
         "p13": "Screen pictures are held in memory for about 30 seconds and never stored. Hands, the hall pass, statuses and pointers last only while the class is live. Needs a look marks are cleared after 30 days. A sub link lasts one school day at most, and an aide invite works once, within 7 days.",
         "s9": "Parents' view",
         "p14": "Linked grown-ups don't see class work in the Hub yet. To ask what the Hub keeps about a child, see \"Children's data\".",
         "paid14": "A grown-up whose family account is linked to their child's own account can open Class work on the family page for each class whose teacher leaves the parents' view on (it is on by default). Read only, they see the child's own work and due dates, results as the teacher chose to grade them, the teacher's comments and stickers, work to catch up on after an absence, reading, and the child's notebook pages in that class's tab. Never the child's own notebook tabs, other students, rankings, live class, hands, supports or attendance marks. Each visit is recorded, and the child is told. Accounts made by a school can't be linked to a family yet; their parents ask the school.",
         "s10": "Your choices",
-        "p15": "Teachers can turn the parents' view and \"Students draw on the room\" on or off for each class, change or remove supports, remove a comment or sticker, clear students' lines, remove aides and close sub links at any time. Students in the classroom can't turn screen viewing off during class; a student elsewhere can say no to the request. Students can delete their own notebook tabs.",
+        "p15": "Teachers can turn the parents' view and \"Students draw on the room\" on or off for each class, change or remove supports, remove a comment or sticker, clear students' lines, renew or remove aides and close sub links at any time. A student in the room can't turn screen viewing off during live class; any other student can say Not now, or Stop sharing at any time. Students can delete their own notebook tabs.",
         "p16": "Parents of own accounts can ask us to see, correct or delete what we keep (see \"Children's data\"); parents of school accounts ask the school. To correct attendance, supports or a comment, ask the teacher. Schools can turn Oomba off for the school, and the Hub still works without it."
       },
       "storybook": {
@@ -6282,7 +6282,7 @@
       "title": "My notebook",
       "ofStudent": "{name}'s notebook",
       "readOnly": "Read only. Students can't see that you opened it.",
-      "teacherReads": "Your teacher can read your notebook.",
+      "teacherReads": "Each class's teacher can read the notes in that class's tab. Your own tabs stay private.",
       "parentsRead": "Your grown-up can see the notes in your class tabs.",
       "format": "Formatting",
       "bold": "Bold",
@@ -6482,7 +6482,7 @@
         "seen": "Your teacher saw it",
         "private": "Only your teacher sees this."
       },
-      "seen": "Your teacher can see your screen in the Hub.",
+      "seen": "In live class, your teacher sees your screen when you're in the room, or when you allow it.",
       "toolKind": "Manipulatives · practice",
       "toolNotOpen": "Not open right now. Ask your teacher.",
       "eraseSizes": {
@@ -6503,7 +6503,15 @@
       },
       "manipKind": "Practice · {count, plural, one {# problem} other {# problems}}",
       "pageKind": "Lesson · {count, plural, one {# step} other {# steps}}",
-      "worksheetCards": "Flashcards · {count, plural, one {# card} other {# cards}}"
+      "worksheetCards": "Flashcards · {count, plural, one {# card} other {# cards}}",
+      "see": {
+        "ask": "Your teacher wants to see your screen.",
+        "askHint": "Only for this class. You can stop anytime.",
+        "allow": "Allow",
+        "notNow": "Not now",
+        "on": "Your teacher can see your screen",
+        "stop": "Stop sharing"
+      }
     },
     "homeroom-area": {
       "label": "Teacher's area",
@@ -6821,7 +6829,7 @@
       },
       "att": {
         "title": "Attendance",
-        "lead": "Mark who is absent or learning at home today. Absent desks are left out of the counts.",
+        "lead": "Mark who is here in the room, absent or learning at home today. You see the screens of students marked Here or signed in with the class sign-in. Absent desks are left out of the counts.",
         "counts": "{here} here · {absent} absent · {home} at home",
         "of": "{name}: here, absent or at home",
         "here": "Here",
@@ -6838,7 +6846,16 @@
         "notLive": "Hands and the hall pass come back when class is live.",
         "done": "Answered"
       },
-      "inTool": "using {title}"
+      "inTool": "using {title}",
+      "see": {
+        "room": "{name} is in the room (the class sign-in, or marked Here), so you can see their screen. Their desk shows that you can.",
+        "allowed": "{name} allowed you to see their screen for this class. Their desk shows that you can.",
+        "none": "{name}'s screen is private: they didn't sign in with the class sign-in today and aren't marked Here.",
+        "asked": "Asked. {name}'s screen shows once they allow it.",
+        "declined": "{name} said Not now. Their screen stays private.",
+        "askBtn": "Ask to see their screen",
+        "askAgain": "Ask again"
+      }
     },
     "homeroom-plan": {
       "title": "Day plan",
@@ -6971,11 +6988,11 @@
       "aideSince": "Aide since {day}",
       "inviteUntil": "Invite open until {day}",
       "removeAide": "Remove {name}",
-      "aidesLead": "An aide helps in this class's Hub. They don't need the Teacher plan.",
+      "aidesLead": "An aide helps in this class's Hub. They must be staff of your school and don't need the Teacher plan. Their access ends after a year unless you renew it.",
       "aideCan": "Can see desks and live status, answer hands and the hall pass, look at a student's desk, and leave comments and stickers.",
       "aideCannot": "Can't change grades or grading, remove handouts, edit groups or seating, plan with Oomba, see billing, end class or read notebooks.",
       "noAides": "No aides yet.",
-      "inviteMade": "Send this link to your aide. They open it signed in to their own teacher or staff account.",
+      "inviteMade": "Send this link to your aide. They open it signed in to their own staff account at your school.",
       "copy": "Copy",
       "mailSubject": "Help in {class} on Oomba",
       "mailBody": "Hi! I'd like you to help in {class} as an aide on Oomba. Open this link and sign in to your teacher or staff account: {url}",
@@ -7048,7 +7065,7 @@
       "endOfDay": "the end of the day",
       "att": {
         "today": "Today",
-        "hint": "Absent desks stay out of the counts; their handouts wait for them.",
+        "hint": "Here means in the room: you can see their screen in live class. Absent desks stay out of the counts; their handouts wait for them.",
         "here": "Here",
         "absent": "Absent today",
         "home": "At home today"
@@ -7060,7 +7077,12 @@
         "off": "Off",
         "classOn": "As the class (on)",
         "classOff": "As the class (off)"
-      }
+      },
+      "aideEnds": "Access ends {day}",
+      "aideEnded": "Access ended {day}. Renew to give another year.",
+      "aideSuspended": "Suspended: not at this school",
+      "renew": "Renew",
+      "renewAide": "Renew {name} for another year"
     },
     "homeroom-sub": {
       "today": "Today",
@@ -7348,19 +7370,19 @@
       "handTitle": "Raise hand:",
       "hand": "tap it for a question, for help or for the bathroom.",
       "notebookTitle": "Notebook:",
-      "notebook": "notes you keep. Your teacher can read your notebook.",
+      "notebook": "notes you keep. Your teacher reads only the notes in your class's tab.",
       "dockTitle": "The buttons at the bottom:",
       "dock": "your teacher's area, the Library with books, and See the room.",
       "seenTitle": "Good to know:",
-      "seen": "Your teacher can see your screen in the Hub.",
+      "seen": "In live class, your teacher sees your screen when you're in the room, or when you allow it.",
       "k2": {
         "title": "Hi! This is your desk.",
         "ok": "OK!",
         "desk": "Your work is here. Tap Start.",
         "hand": "Tap the hand if you need help.",
-        "notebook": "Draw or write in your notebook. Your teacher can see it.",
+        "notebook": "Draw or write in your notebook. Your teacher can see your class page.",
         "dock": "These buttons show your teacher, books and the room.",
-        "seen": "Your teacher can see your screen."
+        "seen": "Your teacher can see your screen in class. Your desk shows when."
       }
     },
     "manip-task-play": {
@@ -18123,7 +18145,7 @@
   "notebook": {
     "errors": {
       "notFound": "That notebook page isn't here.",
-      "forbidden": "Only this student's teacher can read their notebook.",
+      "forbidden": "Only this student's teacher in this class can read the class's notes.",
       "pageFull": "This page is full. Start a new tab to keep writing.",
       "notebookFull": "Your notebook is full. Delete a tab you don't need to make room.",
       "tabName": "Give the tab a name.",
@@ -18268,7 +18290,11 @@
       "liveLocked": "That live game is locked right now.",
       "fewCards": "A flashcard set needs at least 2 cards.",
       "missingDef": "Every card needs a definition.",
-      "sameCard": "Each term can be on one card only."
+      "sameCard": "Each term can be on one card only.",
+      "notThisSchool": "This invite is for staff of the class's school.",
+      "aideSuspended": "This aide isn't staff of this school, so their access can't be renewed. You can remove them.",
+      "watchAway": "Students marked Absent or At home are never watched.",
+      "noAsk": "Your teacher isn't asking to see your screen right now."
     },
     "live": "Live",
     "desk": {
@@ -18485,9 +18511,12 @@
       "inviteJoin": "Join as an aide",
       "inviteNotStaff": "Aides sign in with a teacher or school staff account. Sign out and sign in with that account to join.",
       "inviteTitle": "Help in {class} as an aide",
-      "inviteText": "You'll see the class's desks and live status, answer hands and the hall pass, look at a student's desk and leave comments and stickers. The class's teacher can remove you anytime.",
+      "inviteText": "You'll see the class's desks and live status, answer hands and the hall pass, look at a student's desk and leave comments and stickers. Your access ends after one year unless the teacher renews it, and the teacher can remove you anytime.",
       "aideClasses": "Classes you help in",
-      "aideClassesText": "You're an aide in these classes. Open their Hub to see desks, hands and the hall pass."
+      "aideClassesText": "You're an aide in these classes. Open their Hub to see desks, hands and the hall pass.",
+      "inviteOtherSchoolTitle": "This invite is for staff of the class's school",
+      "inviteOtherSchoolText": "Thank you for offering to help. Aides must be teachers or staff of the school this class belongs to, and this account isn't on its staff. If you work there, ask the school's admin to add you, then open the link again.",
+      "aideRenewed": "Aide renewed for another year"
     },
     "sub": {
       "laterTitle": "This sub link isn't open yet",
@@ -18678,6 +18707,9 @@
     },
     "livegame": {
       "ended": "The live lesson ended."
+    },
+    "see": {
+      "asked": "Asked to see their screen. It shows once they allow it."
     }
   },
   "flash": {

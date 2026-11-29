@@ -1138,26 +1138,26 @@
         "li4": "<b>Il quaderno:</b> gli appunti che uno studente scrive, nelle sue schede e in una scheda per ogni classe, compresi i disegni e i suoi appunti dopo una lettura assegnata.",
         "li5": "<b>La lettura:</b> per una lettura assegnata, il libro, la pagina più avanti raggiunta e i risultati del quiz al primo tentativo.",
         "li6": "<b>I supporti:</b> i supporti che l'insegnante attiva per uno studente in una classe: più tempo, lettura ad alta voce, testo più semplice o testo più grande.",
-        "li7": "<b>Le presenze:</b> un segno di Assente o A casa per un giorno di scuola, e brevi domande che uno studente invia da casa.",
+        "li7": "<b>Le presenze:</b> un segno di Presente, Assente o A casa per un giorno di scuola, e brevi domande che uno studente invia da casa.",
         "li8": "<b>Assistenti e accesso:</b> gli assistenti della classe, i link per i supplenti con la nota dell'insegnante per il supplente e un registro di ciò che il supplente ha fatto, il codice di accesso della classe finché è aperto, e le password a immagini per i dispositivi condivisi, salvate cifrate.",
         "li9": "<b>I piani:</b> i piani del giorno e della settimana dell'insegnante e i piani salvati. Non contengono informazioni su singoli studenti.",
         "p2": "Teniamo un breve registro interno di alcune azioni, come una modifica ai supporti di uno studente, per proteggere gli account e rispondere a domande sulle modifiche. Identifica gli account con un numero interno, mai con il nome, e non registra mai ciò che dice un quaderno.",
         "s2": "Lezione dal vivo e schermi degli studenti",
         "p3": "Mentre una classe è dal vivo, la lavagna dell'insegnante mostra lo stato di ogni studente (per esempio Al lavoro, Bloccato o Finito), il suo puntatore e ciò che ha aperto sul banco: una piccola immagine che un gioco fa di se stesso ogni pochi secondi, la tavola di uno strumento di matematica, una domanda di esercizio e ciò che ha scritto, la pagina di un libro o il suo blocco per i calcoli. «Sta scrivendo» significa solo che negli ultimi 10 secondi è stato toccato un tasto o lo schermo. Non registriamo mai i tasti premuti.",
-        "p4": "Gli schermi vengono condivisi senza chiedere solo per gli studenti in aula: quelli che sono entrati per la lezione del giorno con il codice di accesso della classe o con le password a immagini in aula, e quelli che l'insegnante ha segnato presenti. Ogni altro studente, per esempio uno che lavora da casa, riceve prima una richiesta sul banco, e il suo schermo viene condiviso solo se dice di sì. Uno studente il cui schermo è condiviso lo vede sempre indicato sul banco.",
-        "p5": "L'insegnante vede solo le pagine di Oomba aperte sul banco dello studente. Mai il quaderno, altre schede o app, la fotocamera o il microfono. Le immagini restano circa 30 secondi nella memoria del nostro server e non vengono mai salvate, registrate nei log o riprese. Non viene inviato nulla mentre gli schermi sono in pausa, né per uno studente segnato Assente o A casa. Solo gli insegnanti e gli assistenti della classe vedono gli schermi, e gli amministratori della piattaforma Oomba quando serve (vedi sotto). Mai un supplente, il proiettore, i genitori o i compagni.",
+        "p4": "Gli schermi si vedono solo mentre la classe è dal vivo, e solo per gli studenti in aula o per quelli che hanno detto sì. Uno studente è in aula se quel giorno è entrato con l'accesso proprio della classe (il codice della classe o il codice QR, poi la sua password, la password a immagini o Google), oppure se l'insegnante l'ha segnato Presente oggi. Ogni altro studente, per esempio uno che lavora da casa, vede «Il tuo insegnante vuole vedere il tuo schermo.» sul banco e viene mostrato solo dopo aver toccato Consenti. Vale solo per quella lezione dal vivo, e lo studente può fermarlo in qualsiasi momento con Smetti di condividere. Solo gli insegnanti della classe possono chiederlo, non gli assistenti. Gli studenti segnati Assente o A casa non vengono mai mostrati né interpellati. Non usiamo la rete né l'indirizzo IP per stabilire chi è in aula. Ogni volta che il suo banco è mostrato sulla lavagna, lo studente vede «Il tuo insegnante può vedere il tuo schermo».",
+        "p5": "L'insegnante vede solo le pagine di Oomba aperte sul banco dello studente. Mai il quaderno, altre schede o app, la fotocamera o il microfono. Le immagini restano circa 30 secondi nella memoria del nostro server e non vengono mai salvate, registrate nei log o riprese. Non viene inviato nulla mentre gli schermi sono in pausa. Solo gli insegnanti e gli assistenti della classe vedono gli schermi, e gli amministratori della piattaforma Oomba quando serve (vedi sotto). Mai un supplente, il proiettore, i genitori o i compagni.",
         "s3": "Chi vede che cosa",
         "li10": "<b>Lo studente</b> vede il proprio banco, il proprio lavoro, i risultati, i commenti e gli adesivi. I supporti compaiono come strumenti sul suo banco, mai come un'etichetta.",
         "li11": "<b>I compagni</b> vedono i banchi con i nomi che vedono già nella pagina della classe, e le linee disegnate nell'aula senza nomi. Mai il gruppo, i supporti, le presenze, i risultati o il quaderno di qualcuno.",
         "li12": "<b>Gli insegnanti della classe</b> vedono tutto ciò che l'Hub conserva per la loro classe. Nel quaderno di uno studente vedono solo la scheda di quella classe (vedi «Il quaderno» sotto).",
-        "li13": "<b>Gli assistenti</b> sono personale della scuola stessa della classe, invitati dal suo insegnante. Vedono i banchi, lo stato dal vivo e gli schermi, le mani alzate e il permesso per uscire, l'elenco Da guardare, i supporti (in sola lettura) e i segni di presenza, e possono aggiungere commenti e adesivi. Mai voti o risultati né la pianificazione con Oomba, e mai i quaderni. L'accesso di un assistente finisce dopo un anno, a meno che l'insegnante non lo rinnovi, e l'insegnante può rimuovere un assistente in qualsiasi momento.",
+        "li13": "<b>Gli assistenti</b> sono personale attivo della scuola stessa della classe, invitati dal suo insegnante. Viene controllato a ogni accesso, quindi un assistente che lascia la scuola perde subito l'accesso. Vedono i banchi, lo stato dal vivo e gli schermi, le mani alzate e il permesso per uscire, l'elenco Da guardare, i supporti (in sola lettura) e i segni di presenza, e possono aggiungere commenti e adesivi. Mai voti o risultati, la pianificazione con Oomba o i quaderni, e non possono chiedere di vedere uno schermo. L'accesso di un assistente finisce 1 anno dopo l'ingresso; l'insegnante può rinnovarlo per un altro anno o rimuovere un assistente in qualsiasi momento.",
         "li14": "<b>I supplenti</b> usano un link dell'insegnante, senza account e con un PIN facoltativo. Funziona solo nel giorno scelto dall'insegnante, fino alla fine di quella giornata scolastica o a un orario precedente fissato dall'insegnante, mai più di 24 ore, e smette subito di funzionare se l'insegnante lo chiude. Un supplente vede solo i nomi di battesimo degli studenti (con l'iniziale del cognome quando due hanno lo stesso nome), lo stato dal vivo, le mani alzate, il permesso per uscire, le domande inviate da casa, chi è bloccato e di quali supporti tenere conto, e può gestire la lezione e segnare le presenze. Mai voti, progressi, il lavoro stesso, quaderni, schermi o Oomba. L'insegnante vede ciò che il supplente ha fatto.",
         "li15": "<b>Il proiettore</b> mostra l'area dell'insegnante, il timer del piano e il codice di accesso. Mai i nomi degli studenti, le mani alzate, Da guardare, i supporti o i progressi.",
-        "li16": "<b>Gli amministratori della piattaforma Oomba</b> possono aprire l'Hub di qualsiasi classe quando serve per assistenza o sicurezza; non possono leggere i quaderni degli studenti.",
+        "li16": "<b>Gli amministratori della piattaforma Oomba</b> possono aprire l'Hub di qualsiasi classe non archiviata quando serve per assistenza o sicurezza, e vi vedono ciò che vede il suo insegnante: i banchi, gli schermi mostrati sulla lavagna, le presenze, le domande da casa e i commenti. Non possono leggere i quaderni degli studenti, a meno che non siano anche insegnanti di quella classe.",
         "s4": "I supporti",
         "p6": "Solo gli insegnanti della classe impostano i supporti, e ogni modifica viene registrata. La lettura ad alta voce usa la voce del dispositivo stesso, quindi per essa non viene inviato nulla da nessuna parte. Compagni, genitori e proiettore non vedono mai i supporti, e la nostra IA non viene mai a sapere quali studenti li hanno.",
         "s5": "Il quaderno",
-        "p7": "Il quaderno appartiene allo studente. Gli insegnanti di una classe possono leggere solo la scheda di quella classe, in sola lettura, e ogni apertura viene registrata. Non vedono mai le schede personali dello studente né le schede di altre classi. Assistenti, supplenti, compagni e la nostra IA non leggono mai il quaderno. In cima al quaderno, lo studente vede quando un insegnante può leggerlo e quando un adulto collegato può vedere le sue schede di classe. Uno studente che lascia una classe tiene i suoi appunti, e gli insegnanti di quella classe non possono più leggerli.",
+        "p7": "Il quaderno appartiene allo studente. Un insegnante della classe che ha l'Hub può leggere solo la scheda di quella classe, in sola lettura, e solo finché lo studente è nella classe. Non vede mai le schede personali dello studente né le schede di altre classi. A parte la vista per i genitori (sotto), un quaderno non si può condividere, e ogni apertura viene registrata. Assistenti, supplenti e compagni non lo aprono mai, gli amministratori della piattaforma Oomba solo se insegnano in quella classe, e la nostra IA non lo legge mai. In cima al quaderno, lo studente vede quando un insegnante può leggerlo e quando un adulto collegato può vedere le sue schede di classe.",
         "s6": "Da guardare e proposte per dopo",
         "p8": "Da guardare è un breve elenco per l'insegnante degli studenti che forse hanno bisogno di aiuto, fatto con regole fisse, non dall'IA: per esempio bloccato sullo stesso lavoro da qualche minuto, la mano alzata da un po', una domanda da casa in attesa, un risultato basso al primo tentativo di un quiz o un lavoro oltre la scadenza. È in ordine alfabetico e non mette mai in classifica nessuno. Gli studenti segnati Assente non ci sono mai, e studenti, genitori e proiettore non lo vedono mai. Dopo una lezione pianificata, la scheda di Oomba dà numeri e idee per il giorno dopo, anch'essa fatta con regole senza la nostra IA, e non succede nulla finché l'insegnante non conferma ogni idea.",
         "s7": "Che cosa vede la nostra IA nell'Hub",
@@ -1165,13 +1165,13 @@
         "p10": "Quando un insegnante chiede a Oomba di segnare le presenze, impostare supporti o formare gruppi, Oomba vede la richiesta dell'insegnante con un segnaposto per ogni studente, per esempio «più tempo per [student 1]», mai un nome. I nomi compaiono solo sulla scheda di conferma, sullo schermo dell'insegnante. Per scrivere un quiz su un libro vengono inviate solo le parole del libro.",
         "p11": "La nostra IA non vede mai i nomi degli studenti, i quaderni, i disegni, le immagini dello schermo, le risposte, le domande da casa o i commenti dell'insegnante. Oomba non parla mai con gli studenti.",
         "s8": "Per quanto tempo lo conserviamo",
-        "p12": "I dati dell'Hub, come le presenze, le domande da casa, i commenti e gli adesivi, i supporti, la lettura, i quaderni e i blocchi, sono conservati finché la classe non viene eliminata, lo studente non lascia la classe o l'account non viene eliminato. Uno studente che lascia una classe tiene il proprio quaderno finché il suo account non viene eliminato, e i suoi risultati restano nei registri della classe, come gli altri lavori della classe. I piani di un insegnante restano con il suo account.",
+        "p12": "Una classe che ha avuto studenti non può essere eliminata dal suo insegnante, solo archiviata, e l'archiviazione conserva tutto; per queste classi i dati dell'Hub restano finché la scuola non viene eliminata. Presenze, domande da casa e commenti vengono eliminati quando viene eliminata la classe o la scuola, quando lo studente lascia la classe o quando viene eliminato l'account. Quando uno studente lascia una classe, la scheda di quella classe resta nel suo quaderno, e gli insegnanti della classe perdono subito l'accesso. I risultati di uno studente restano nei registri della classe, come gli altri lavori della classe, e i piani di un insegnante restano con il suo account.",
         "p13": "Le immagini dello schermo restano in memoria circa 30 secondi e non vengono mai salvate. Mani alzate, permesso per uscire, stati e puntatori durano solo mentre la classe è dal vivo. I segni di Da guardare vengono cancellati dopo 30 giorni. Un link per i supplenti dura al massimo una giornata scolastica, e un invito per un assistente funziona una sola volta, entro 7 giorni.",
         "s9": "La vista per i genitori",
         "p14": "Gli adulti collegati non vedono ancora il lavoro della classe nell'Hub. Per chiedere che cosa conserva l'Hub su un bambino, vedi «Dati dei bambini».",
         "paid14": "Un adulto il cui account famiglia è collegato all'account personale del figlio o della figlia può aprire il lavoro della classe nella pagina della famiglia per ogni classe il cui insegnante lascia attiva la vista per i genitori (è attiva in partenza). In sola lettura, vede il lavoro e le scadenze del bambino, i risultati come l'insegnante ha scelto di valutarli, i commenti e gli adesivi dell'insegnante, il lavoro da recuperare dopo un'assenza, la lettura e le pagine del quaderno del bambino nella scheda di quella classe. Mai le schede personali del quaderno, altri studenti, classifiche, la lezione dal vivo, le mani alzate, i supporti o i segni di presenza. Ogni visita viene registrata, e il bambino lo sa. Gli account creati da una scuola non possono ancora essere collegati a una famiglia; i loro genitori si rivolgono alla scuola.",
         "s10": "Le vostre scelte",
-        "p15": "Gli insegnanti possono attivare o disattivare la vista per i genitori e «Gli studenti disegnano nell'aula» per ogni classe, cambiare o togliere supporti, togliere un commento o un adesivo, cancellare le linee degli studenti, rimuovere assistenti e chiudere i link per i supplenti in qualsiasi momento. Gli studenti in aula non possono disattivare la condivisione dello schermo durante la lezione; uno studente altrove può rifiutare la richiesta. Gli studenti possono eliminare le proprie schede del quaderno.",
+        "p15": "Gli insegnanti possono attivare o disattivare la vista per i genitori e «Gli studenti disegnano nell'aula» per ogni classe, cambiare o togliere supporti, togliere un commento o un adesivo, cancellare le linee degli studenti, rinnovare o rimuovere assistenti e chiudere i link per i supplenti in qualsiasi momento. Uno studente in aula non può disattivare la condivisione dello schermo durante la lezione dal vivo; ogni altro studente può rispondere Non ora, o Smetti di condividere in qualsiasi momento. Gli studenti possono eliminare le proprie schede del quaderno.",
         "p16": "I genitori di account personali possono chiederci di vedere, correggere o eliminare ciò che conserviamo (vedi «Dati dei bambini»); i genitori di account scolastici si rivolgono alla scuola. Per correggere presenze, supporti o un commento, chiedete all'insegnante. Le scuole possono disattivare Oomba per la scuola, e l'Hub funziona anche senza."
       },
       "storybook": {
@@ -5926,7 +5926,16 @@
       },
       "manipKind": "Esercizio · {count, plural, one {# esercizio} other {# esercizi}}",
       "pageKind": "Lezione · {count, plural, one {# passo} other {# passi}}",
-      "worksheetCards": "Carte · {count, plural, one {# carta} other {# carte}}"
+      "worksheetCards": "Carte · {count, plural, one {# carta} other {# carte}}",
+      "see": {
+        "ask": "Il tuo insegnante vuole vedere il tuo schermo.",
+        "askHint": "Solo per questa lezione. Puoi smettere quando vuoi.",
+        "allow": "Consenti",
+        "notNow": "Non ora",
+        "on": "Il tuo insegnante può vedere il tuo schermo",
+        "stop": "Smetti di condividere"
+      },
+      "seen": "Durante la lezione dal vivo, il tuo insegnante vede il tuo schermo quando sei in aula, o se lo permetti."
     },
     "homeroom-area": {
       "label": "Area dell’insegnante",
@@ -6226,6 +6235,18 @@
         },
         "toolNow": "Aperto ora · pratica libera",
         "toolOn": "Sul suo banco · pratica libera"
+      },
+      "att": {
+        "lead": "Segna chi oggi è presente in aula, assente o a casa. Vedi lo schermo di chi è segnato Presente o è entrato con l'accesso della classe. I banchi assenti non contano."
+      },
+      "see": {
+        "room": "{name} è in aula (accesso della classe, o segnato Presente), quindi vedi il suo schermo. Il suo banco mostra che puoi vederlo.",
+        "allowed": "{name} ti ha permesso di vedere il suo schermo per questa lezione. Il suo banco mostra che puoi vederlo.",
+        "none": "Lo schermo di {name} è privato: oggi non è entrato con l'accesso della classe e non è segnato Presente.",
+        "asked": "Richiesta inviata. Lo schermo di {name} appare quando lo permette.",
+        "declined": "{name} ha detto Non ora. Lo schermo resta privato.",
+        "askBtn": "Chiedi di vedere lo schermo",
+        "askAgain": "Chiedi di nuovo"
       }
     },
     "homeroom-plan": {
@@ -6341,19 +6362,19 @@
       "handTitle": "Alza la mano:",
       "hand": "toccala per una domanda, per un aiuto o per il bagno.",
       "notebookTitle": "Quaderno:",
-      "notebook": "gli appunti che tieni. Il tuo insegnante può leggere il tuo quaderno.",
+      "notebook": "appunti che tieni. Il tuo insegnante legge solo gli appunti della scheda della tua classe.",
       "dockTitle": "I pulsanti in basso:",
       "dock": "l’area del tuo insegnante, la Biblioteca con i libri e Guarda l’aula.",
       "seenTitle": "Buono a sapersi:",
-      "seen": "Il tuo insegnante può vedere il tuo schermo nell’Hub.",
+      "seen": "Durante la lezione dal vivo, il tuo insegnante vede il tuo schermo quando sei in aula, o se lo permetti.",
       "k2": {
         "title": "Ciao! Questo è il tuo banco.",
         "ok": "Va bene!",
         "desk": "Il tuo lavoro è qui. Tocca Inizia.",
         "hand": "Tocca la mano se ti serve aiuto.",
-        "notebook": "Disegna o scrivi nel quaderno. Il tuo insegnante può vederlo.",
+        "notebook": "Disegna o scrivi nel tuo quaderno. Il tuo insegnante può vedere la pagina della tua classe.",
         "dock": "Questi pulsanti mostrano l’insegnante, i libri e l’aula.",
-        "seen": "Il tuo insegnante può vedere il tuo schermo."
+        "seen": "Il tuo insegnante può vedere il tuo schermo in classe. Il tuo banco ti mostra quando."
       }
     },
     "homeroom-sub": {
@@ -6473,6 +6494,21 @@
       "doneElsewhere": "Hai già finito questo argomento.",
       "doneAdded": "Sono {base} domande, più {count, plural, one {# per un errore} other {# per gli errori}}.",
       "firstTry": "{n} su {total} giuste al primo tentativo"
+    },
+    "homeroom-helpers": {
+      "aideEnds": "Accesso fino al {day}",
+      "aideEnded": "Accesso terminato il {day}. Rinnova per un altro anno.",
+      "aideSuspended": "Sospeso: non è di questa scuola",
+      "renew": "Rinnova",
+      "renewAide": "Rinnova {name} per un altro anno",
+      "aidesLead": "Un assistente aiuta nell'Hub di questa classe. Deve far parte del personale della tua scuola e non ha bisogno del piano Insegnante. L'accesso termina dopo un anno se non lo rinnovi.",
+      "inviteMade": "Invia questo link al tuo assistente. Lo apre con il proprio account del personale della tua scuola.",
+      "att": {
+        "hint": "Presente significa in aula: vedi il suo schermo durante la lezione dal vivo. I banchi assenti non contano; i compiti li aspettano."
+      }
+    },
+    "notebook": {
+      "teacherReads": "L'insegnante di ogni classe può leggere gli appunti della scheda di quella classe. Le tue schede restano private."
     }
   },
   "favorites": {
@@ -16700,7 +16736,11 @@
       "liveLocked": "Quel gioco dal vivo è bloccato ora.",
       "fewCards": "Un mazzo di carte ha bisogno di almeno 2 carte.",
       "missingDef": "Ogni carta ha bisogno di una definizione.",
-      "sameCard": "Ogni termine può stare su una sola carta."
+      "sameCard": "Ogni termine può stare su una sola carta.",
+      "notThisSchool": "Questo invito è per il personale della scuola della classe.",
+      "aideSuspended": "Questo assistente non fa parte del personale di questa scuola, quindi l'accesso non può essere rinnovato. Puoi rimuoverlo.",
+      "watchAway": "Gli studenti segnati come Assente o A casa non vengono mai osservati.",
+      "noAsk": "Il tuo insegnante non sta chiedendo di vedere il tuo schermo adesso."
     },
     "live": "In diretta",
     "desk": {
@@ -16936,6 +16976,15 @@
     },
     "livegame": {
       "ended": "La lezione dal vivo è finita."
+    },
+    "helpers": {
+      "inviteOtherSchoolTitle": "Questo invito è per il personale della scuola della classe",
+      "inviteOtherSchoolText": "Grazie per esserti offerto di aiutare. Gli assistenti devono essere insegnanti o personale della scuola di questa classe, e questo account non fa parte del suo personale. Se lavori lì, chiedi all'amministratore della scuola di aggiungerti, poi riapri il link.",
+      "aideRenewed": "Assistente rinnovato per un altro anno",
+      "inviteText": "Vedrai i banchi della classe e il loro stato dal vivo, risponderai alle mani alzate e al permesso di uscita, guarderai il banco di uno studente e lascerai commenti e adesivi. Il tuo accesso termina dopo un anno se l'insegnante non lo rinnova, e l'insegnante può rimuoverti in qualsiasi momento."
+    },
+    "see": {
+      "asked": "Richiesta inviata. Lo schermo appare quando lo permette."
     }
   },
   "flash": {
@@ -17203,6 +17252,11 @@
       "tags": "Inglese, grammatica, scrittura",
       "terms": "grammatica, punteggiatura, virgole, maiuscole, nomi, verbi, scrittura, inglese",
       "units": "Unità per «{text}»"
+    }
+  },
+  "notebook": {
+    "errors": {
+      "forbidden": "Solo l'insegnante di questo studente in questa classe può leggere gli appunti della classe."
     }
   }
 }

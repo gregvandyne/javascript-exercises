@@ -129,7 +129,7 @@ const world = () => boardSize(H.seats, H.teams, H.frame);
 const tdesk = () => tdeskOf(H.frame);
 function areaInner() { return `<div class="rm-in hr-areain">${ed.html()}</div>`; }
 /** The board's handouts view as the server sent it (services/homeroom-handouts.js boardView), every part kept. */
-const hoOf = r => ({ handouts: r.handouts || [], desks: r.desks || {}, tools: r.tools || [], room: r.room || null, att: r.att || {}, asks: r.asks || [] });
+const hoOf = r => ({ handouts: r.handouts || [], desks: r.desks || {}, tools: r.tools || [], room: r.room || null, att: r.att || {}, present: r.present || {}, asks: r.asks || [] });
 const handout = id => H.ho.handouts.find(h => h.id === id) || null;
 const cardsOf = sid => (H.ho.desks[sid] || []).filter(x => handout(x.id));
 /** Manipulatives tools on this desk (services/homeroom-tools.js boardList: ids null is the whole class): open practice,
@@ -158,6 +158,8 @@ function cardRow(x, sid) {
 }
 /** Today's attendance mark of a student ('absent' | 'home' | ''), from the board's handouts view (step 4c). */
 const attOf = sid => ((H.ho && H.ho.att) || {})[sid] || '';
+/** Today's mark as the attendance controls show it: 'absent' | 'home' | 'present' (Here, in the room) | '' (none). */
+const markOf = sid => attOf(sid) || (((H.ho && H.ho.present) || {})[sid] ? 'present' : '');
 const attChip = sid => { const a = attOf(sid); return a ? `<span class="hr-attchip ${a}">${iconHtml(a === 'absent' ? '📅' : '🏠', { size: 14 })} ${esc(th(`att.${a}`))}</span>` : ''; };
 /** A desk's cards in the order its tile shows them (QA round 2, N2): a tool first (it is on the tile above, never under
  *  "+N more"), then what is not done yet, the newest handed out first, then what is done. */
@@ -1062,7 +1064,7 @@ function deskSheet(sid, first = null) {
   };
   box.addEventListener('click', async e => {
     const rn = e.target.closest('[data-rdnotes]');
-    if (rn) { sh.close(); import(`/js/notebook.js${new URL(import.meta.url).search}`).then(m => m.viewNotebook(sid, s.name, { page: rn.dataset.rdnotes })).catch(() => toast(t('js.app.wentWrong'))); return; }
+    if (rn) { sh.close(); import(`/js/notebook.js${new URL(import.meta.url).search}`).then(m => m.viewNotebook(sid, s.name, { page: rn.dataset.rdnotes, classId: D.classId })).catch(() => toast(t('js.app.wentWrong'))); return; }
     const fe = e.target.closest('[data-fbedit]');
     if (fe) { edit = fe.dataset.fbedit; const x = cardsOf(sid).find(c => c.id === edit); pickSt = (x && x.fb && x.fb.sticker) || ''; box.innerHTML = draw(); box.querySelector('#hr-fbc')?.focus(); return; }
     const st = e.target.closest('[data-fbst]');
@@ -1349,7 +1351,7 @@ async function markAtt(sid, status) {
 }
 
 // ---------------------------------------------------------------- live class: watching desks (step 3a)
-const LV = liveBoard({ att: attOf, markAtt: AIDE ? null : markAtt,
+const LV = liveBoard({ att: markOf, markAtt: AIDE ? null : markAtt,
   D, H, th, api2: path => api2(path), worldEl, renderLive: () => renderLive(), deskSheet: sid => deskSheet(sid), groupOf, nameOfId, teamOf, handout, aide: AIDE, supports: sid => HLP.deskMenu(sid), supportsLabel: th('helpers.supports'),
   setHo: r => { const ho = hoOf(r); if (JSON.stringify(ho) !== JSON.stringify(H.ho)) { H.ho = ho; renderDesks(); } },
   // look's Open the room: the tool's Manipulatives live room, as its host, in the layer over the board
@@ -1360,7 +1362,7 @@ const LV = liveBoard({ att: attOf, markAtt: AIDE ? null : markAtt,
 const MK = marksLayer({ url: api2('marks'), svg: () => $('hr-smarks'), size: () => world(), away: () => H.away, every: 6000 });
 MK.st.on = !!D.studentDraw;
 // Step 3c: supports, simpler wording, aides, sub links, While you were out (public/js/homeroom-helpers.js).
-const HLP = helpersOf({ D, H, api2: path => api2(path), aide: AIDE, att: attOf, markAtt, nameOfId, renderDesks: () => renderDesks(), deskSheet: sid => deskSheet(sid), look: sid => LV.look(sid), live: () => !!H.live });
+const HLP = helpersOf({ D, H, api2: path => api2(path), aide: AIDE, att: markOf, markAtt, nameOfId, renderDesks: () => renderDesks(), deskSheet: sid => deskSheet(sid), look: sid => LV.look(sid), live: () => !!H.live });
 
 /** Another view is on screen: the board keeps its zoom, place and selection; typing ends, menus close, nothing polls. */
 function away() {

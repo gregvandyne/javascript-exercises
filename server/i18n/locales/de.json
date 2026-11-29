@@ -1138,26 +1138,26 @@
         "li4": "<b>Das Heft:</b> die Notizen, die ein Schüler schreibt, in eigenen Reitern und in einem Reiter für jede Klasse, auch Zeichnungen und seine Notizen nach einer Leseaufgabe.",
         "li5": "<b>Lesen:</b> bei einer Leseaufgabe das Buch, die weiteste erreichte Seite und die Ergebnisse des Quiz beim ersten Versuch.",
         "li6": "<b>Hilfen:</b> die Hilfen, die die Lehrkraft für einen Schüler in einer Klasse einschaltet: mehr Zeit, Vorlesen, einfachere Sprache oder größere Schrift.",
-        "li7": "<b>Anwesenheit:</b> eine Markierung „Abwesend“ oder „Zu Hause“ für einen Schultag und kurze Fragen, die ein Schüler von zu Hause schickt.",
+        "li7": "<b>Anwesenheit:</b> eine Markierung „Da“, „Abwesend“ oder „Zu Hause“ für einen Schultag und kurze Fragen, die ein Schüler von zu Hause schickt.",
         "li8": "<b>Hilfskräfte und Anmeldung:</b> die Hilfskräfte der Klasse, Vertretungslinks mit der Notiz der Lehrkraft für die Vertretung und einem Protokoll dessen, was die Vertretung getan hat, der Anmeldecode der Klasse, solange er offen ist, und Bildpasswörter für gemeinsam genutzte Geräte, verschlüsselt gespeichert.",
         "li9": "<b>Pläne:</b> die Tages- und Wochenpläne der Lehrkraft und gespeicherte Pläne. Sie enthalten keine Angaben über einzelne Schüler.",
         "p2": "Wir führen ein kurzes internes Protokoll mancher Aktionen, etwa einer Änderung an den Hilfen eines Schülers, um Konten zu schützen und Fragen zu Änderungen beantworten zu können. Es erkennt Konten an einer internen Nummer, nie am Namen, und hält nie fest, was in einem Heft steht.",
         "s2": "Live-Unterricht und Bildschirme der Schüler",
         "p3": "Während eine Klasse live ist, zeigt die Tafel der Lehrkraft den Status jedes Schülers (etwa Arbeitet, Kommt nicht weiter oder Fertig), seinen Zeiger und was er auf seinem Platz offen hat: ein kleines Bild, das ein Spiel alle paar Sekunden von sich selbst macht, das Brett eines Mathewerkzeugs, eine Übungsfrage und was er getippt hat, die Seite eines Buchs oder seinen Rechenblock. „Tippt“ heißt nur, dass in den letzten 10 Sekunden eine Taste oder der Bildschirm berührt wurde. Wir zeichnen nie Tastenanschläge auf.",
-        "p4": "Ohne Nachfrage werden Bildschirme nur bei Schülern im Klassenzimmer gezeigt: bei denen, die sich für den Unterricht an diesem Tag mit dem Anmeldecode der Klasse oder Bildpasswörtern im Klassenzimmer angemeldet haben, und bei denen, die die Lehrkraft als anwesend markiert hat. Jeder andere Schüler, etwa einer, der von zu Hause arbeitet, bekommt zuerst eine Anfrage auf seinem Platz, und sein Bildschirm wird nur gezeigt, wenn er Ja sagt. Wessen Bildschirm gezeigt wird, sieht das immer auf seinem Platz.",
-        "p5": "Die Lehrkraft sieht nur Oomba-Seiten auf dem Platz des Schülers. Nie das Heft, andere Tabs oder Apps, die Kamera oder das Mikrofon. Die Bilder liegen etwa 30 Sekunden im Arbeitsspeicher unseres Servers und werden nie gespeichert, protokolliert oder aufgezeichnet. Nichts wird gesendet, solange die Bildschirme pausiert sind, oder für einen Schüler, der als „Abwesend“ oder „Zu Hause“ markiert ist. Bildschirme sehen nur die Lehrkräfte und Hilfskräfte der Klasse und, wenn nötig, die Plattform-Administratoren von Oomba (siehe unten). Nie eine Vertretung, der Beamer, Eltern oder Mitschüler.",
+        "p4": "Bildschirme werden nur gezeigt, solange eine Klasse live ist, und nur bei Schülern im Raum oder bei Schülern, die Ja gesagt haben. Im Raum ist ein Schüler, der sich an diesem Tag über die eigene Anmeldung der Klasse angemeldet hat (den Klassencode oder QR-Code, dann sein Passwort, Bildpasswort oder Google), oder den die Lehrkraft heute als „Da“ markiert hat. Alle anderen, etwa ein Schüler, der von zu Hause arbeitet, sehen auf ihrem Platz „Deine Lehrkraft möchte deinen Bildschirm sehen.“ und werden erst gezeigt, wenn sie auf „Erlauben“ tippen. Das gilt nur für diese Live-Stunde, und der Schüler kann es jederzeit mit „Teilen beenden“ stoppen. Fragen können nur die Lehrkräfte der Klasse, keine Hilfskräfte. Als „Abwesend“ oder „Zu Hause“ markierte Schüler werden nie gezeigt und nie gefragt. Ob jemand im Raum ist, entscheiden wir nicht anhand eines Netzwerks oder einer IP-Adresse. Immer wenn sein Platz auf der Tafel gezeigt wird, sieht der Schüler „Deine Lehrkraft kann deinen Bildschirm sehen“.",
+        "p5": "Die Lehrkraft sieht nur Oomba-Seiten auf dem Platz des Schülers. Nie das Heft, andere Tabs oder Apps, die Kamera oder das Mikrofon. Die Bilder liegen etwa 30 Sekunden im Arbeitsspeicher unseres Servers und werden nie gespeichert, protokolliert oder aufgezeichnet. Nichts wird gesendet, solange die Bildschirme pausiert sind. Bildschirme sehen nur die Lehrkräfte und Hilfskräfte der Klasse und, wenn nötig, die Plattform-Administratoren von Oomba (siehe unten). Nie eine Vertretung, der Beamer, Eltern oder Mitschüler.",
         "s3": "Wer was sieht",
         "li10": "<b>Der Schüler</b> sieht seinen eigenen Platz, seine Arbeit, Ergebnisse, Kommentare und Sticker. Hilfen erscheinen als Werkzeuge auf seinem eigenen Platz, nie als Kennzeichnung.",
         "li11": "<b>Mitschüler</b> sehen die Plätze mit den Namen, die sie schon auf der Klassenseite sehen, und Linien im Raum ohne Namen. Nie die Gruppe, Hilfen, Anwesenheit, Ergebnisse oder das Heft eines anderen.",
         "li12": "<b>Die Lehrkräfte der Klasse</b> sehen alles, was der Hub für ihre Klasse speichert. Im Heft eines Schülers sehen sie nur den Reiter dieser Klasse (siehe „Das Heft“ unten).",
-        "li13": "<b>Hilfskräfte</b> sind Mitarbeitende der eigenen Schule der Klasse, die deren Lehrkraft einlädt. Sie sehen Plätze, den Live-Status und Bildschirme, Meldungen und den Toilettenpass, die Liste „Mal nachsehen“, Hilfen (nur lesen) und Anwesenheitsmarkierungen und können Kommentare und Sticker hinzufügen. Nie Noten oder Ergebnisse oder das Planen mit Oomba, und nie Hefte. Der Zugang einer Hilfskraft endet nach einem Jahr, wenn die Lehrkraft ihn nicht verlängert, und die Lehrkraft kann eine Hilfskraft jederzeit entfernen.",
+        "li13": "<b>Hilfskräfte</b> sind aktive Mitarbeitende der eigenen Schule der Klasse, die deren Lehrkraft einlädt. Das wird bei jedem Besuch geprüft, sodass eine Hilfskraft, die die Schule verlässt, sofort keinen Zugang mehr hat. Sie sehen Plätze, den Live-Status und Bildschirme, Meldungen und den Toilettenpass, die Liste „Mal nachsehen“, Hilfen (nur lesen) und Anwesenheitsmarkierungen und können Kommentare und Sticker hinzufügen. Nie Noten oder Ergebnisse, das Planen mit Oomba oder Hefte, und sie können nicht darum bitten, einen Bildschirm zu sehen. Der Zugang einer Hilfskraft endet 1 Jahr nach dem Beitritt; die Lehrkraft kann ihn um ein weiteres Jahr verlängern oder eine Hilfskraft jederzeit entfernen.",
         "li14": "<b>Vertretungen</b> (Vertretungslehrkräfte) nutzen einen Link der Lehrkraft, ohne Konto und mit einer optionalen PIN. Er gilt nur an dem Tag, den die Lehrkraft wählt, bis zum Ende dieses Schultags oder einer früheren Uhrzeit, die die Lehrkraft festlegt, nie länger als 24 Stunden, und er endet sofort, wenn die Lehrkraft ihn schließt. Eine Vertretung sieht nur die Vornamen der Schüler (mit dem ersten Buchstaben des Nachnamens, wenn zwei gleich heißen), den Live-Status, Meldungen, den Toilettenpass, von zu Hause gesendete Fragen, wer nicht weiterkommt und welche Hilfen zu beachten sind, und kann den Unterricht führen und die Anwesenheit markieren. Nie Noten, Fortschritt, die Arbeit selbst, Hefte, Bildschirme oder Oomba. Die Lehrkraft sieht, was die Vertretung getan hat.",
         "li15": "<b>Der Beamer</b> zeigt den Bereich der Lehrkraft, den Timer des Plans und den Anmeldecode. Nie Namen von Schülern, Meldungen, „Mal nachsehen“, Hilfen oder Fortschritt.",
-        "li16": "<b>Die Plattform-Administratoren von Oomba</b> können den Hub jeder Klasse öffnen, wenn das für Support oder Sicherheit nötig ist; Hefte von Schülern können sie nicht lesen.",
+        "li16": "<b>Die Plattform-Administratoren von Oomba</b> können den Hub jeder nicht archivierten Klasse öffnen, wenn das für Support oder Sicherheit nötig ist, und sehen dort, was die Lehrkraft sieht: Plätze, die auf der Tafel gezeigten Bildschirme, Anwesenheit, Fragen von zu Hause und Kommentare. Hefte von Schülern können sie nicht lesen, außer sie sind selbst Lehrkraft dieser Klasse.",
         "s4": "Hilfen",
         "p6": "Nur die Lehrkräfte der Klasse legen Hilfen fest, und jede Änderung wird protokolliert. Vorlesen nutzt die eigene Stimme des Geräts, dafür wird also nichts irgendwohin gesendet. Mitschüler, Eltern und der Beamer sehen Hilfen nie, und unsere KI erfährt nie, welche Schüler welche haben.",
         "s5": "Das Heft",
-        "p7": "Das Heft gehört dem Schüler. Die Lehrkräfte einer Klasse können nur den Reiter dieser Klasse lesen, ohne etwas zu ändern, und jedes Öffnen wird protokolliert. Die eigenen Reiter des Schülers und die Reiter anderer Klassen sehen sie nie. Hilfskräfte, Vertretungen, Mitschüler und unsere KI lesen das Heft nie. Oben im Heft steht, wenn eine Lehrkraft es lesen kann und wenn ein verbundener Erwachsener die Klassenreiter sehen kann. Wer eine Klasse verlässt, behält seine Notizen, und die Lehrkräfte dieser Klasse können sie dann nicht mehr lesen.",
+        "p7": "Das Heft gehört dem Schüler. Eine Lehrkraft der Klasse, die den Hub hat, kann nur den Reiter dieser Klasse lesen, ohne etwas zu ändern, und nur solange der Schüler in der Klasse ist. Die eigenen Reiter des Schülers und die Reiter anderer Klassen sieht sie nie. Außer über die Ansicht für Eltern (unten) lässt sich ein Heft nicht teilen, und jedes Öffnen wird protokolliert. Hilfskräfte, Vertretungen und Mitschüler öffnen es nie, die Plattform-Administratoren von Oomba nur, wenn sie diese Klasse unterrichten, und unsere KI liest es nie. Oben im Heft steht, wenn eine Lehrkraft es lesen kann und wenn ein verbundener Erwachsener die Klassenreiter sehen kann.",
         "s6": "„Mal nachsehen“ und Vorschläge für danach",
         "p8": "„Mal nachsehen“ ist eine kurze Liste für die Lehrkraft mit Schülern, die vielleicht Hilfe brauchen, nach festen Regeln erstellt, nicht von einer KI: zum Beispiel ein paar Minuten bei derselben Aufgabe festhängen, länger die Hand oben haben, eine wartende Frage von zu Hause, ein niedriges Quizergebnis beim ersten Versuch oder Arbeit nach dem Abgabetermin. Sie ist alphabetisch sortiert und stellt niemanden in eine Rangfolge. Als „Abwesend“ markierte Schüler stehen nie darauf, und Schüler, Eltern und der Beamer sehen sie nie. Nach einer geplanten Stunde zeigt die Karte von Oomba Zahlen und Ideen für den nächsten Tag, ebenfalls nach Regeln und ohne unsere KI erstellt, und nichts passiert, bevor die Lehrkraft jede Idee bestätigt.",
         "s7": "Was unsere KI im Hub sieht",
@@ -1165,13 +1165,13 @@
         "p10": "Wenn eine Lehrkraft Oomba bittet, die Anwesenheit zu markieren, Hilfen festzulegen oder Gruppen zu bilden, sieht Oomba die eigene Bitte der Lehrkraft mit einem Platzhalter für jeden Schüler, zum Beispiel „mehr Zeit für [student 1]“, nie einen Namen. Die Namen erscheinen nur auf der Bestätigungskarte auf dem Bildschirm der Lehrkraft. Für ein Quiz zu einem Buch werden nur die Wörter des Buchs gesendet.",
         "p11": "Unsere KI sieht nie Namen von Schülern, Hefte, Zeichnungen, Bildschirmbilder, Antworten, Fragen von zu Hause oder die Kommentare der Lehrkraft. Oomba spricht nie mit Schülern.",
         "s8": "Wie lange wir es aufbewahren",
-        "p12": "Daten im Hub, etwa Anwesenheit, Fragen von zu Hause, Kommentare und Sticker, Hilfen, Lesen, Hefte und Rechenblöcke, bleiben gespeichert, bis die Klasse gelöscht wird, der Schüler die Klasse verlässt oder das Konto gelöscht wird. Wer eine Klasse verlässt, behält sein eigenes Heft, bis sein Konto gelöscht wird, und seine Ergebnisse bleiben wie andere Klassenarbeit bei den Unterlagen der Klasse. Die Pläne einer Lehrkraft bleiben bei ihrem Konto.",
+        "p12": "Eine Klasse, die schon Schüler hatte, kann ihre Lehrkraft nicht löschen, nur archivieren, und beim Archivieren bleibt alles erhalten; bei diesen Klassen bleiben die Daten im Hub gespeichert, bis die Schule gelöscht wird. Anwesenheit, Fragen von zu Hause und Kommentare werden gelöscht, wenn die Klasse oder die Schule gelöscht wird, wenn der Schüler die Klasse verlässt oder wenn das Konto gelöscht wird. Verlässt ein Schüler eine Klasse, bleibt der Reiter dieser Klasse in seinem eigenen Heft, und die Lehrkräfte der Klasse verlieren sofort den Zugang. Die Ergebnisse eines Schülers bleiben wie andere Klassenarbeit bei den Unterlagen der Klasse, und die Pläne einer Lehrkraft bleiben bei ihrem Konto.",
         "p13": "Bildschirmbilder liegen etwa 30 Sekunden im Arbeitsspeicher und werden nie gespeichert. Meldungen, der Toilettenpass, Status und Zeiger gibt es nur, solange die Klasse live ist. Markierungen bei „Mal nachsehen“ werden nach 30 Tagen gelöscht. Ein Vertretungslink gilt höchstens einen Schultag, und eine Einladung für Hilfskräfte funktioniert einmal, innerhalb von 7 Tagen.",
         "s9": "Ansicht für Eltern",
         "p14": "Verbundene Erwachsene sehen die Klassenarbeit im Hub noch nicht. Wie Sie erfahren, was der Hub über ein Kind speichert, steht unter „Daten von Kindern“.",
         "paid14": "Ein Erwachsener, dessen Familienkonto mit dem eigenen Konto seines Kindes verbunden ist, kann auf der Familienseite die Klassenarbeit für jede Klasse öffnen, deren Lehrkraft die Ansicht für Eltern eingeschaltet lässt (sie ist standardmäßig an). Ohne etwas ändern zu können, sieht er die eigene Arbeit des Kindes und die Abgabetermine, Ergebnisse so, wie die Lehrkraft sie bewerten wollte, die Kommentare und Sticker der Lehrkraft, nach einer Abwesenheit nachzuholende Arbeit, das Lesen und die Heftseiten des Kindes im Reiter dieser Klasse. Nie die eigenen Heftreiter des Kindes, andere Schüler, Ranglisten, den Live-Unterricht, Meldungen, Hilfen oder Anwesenheitsmarkierungen. Jeder Besuch wird protokolliert, und das Kind erfährt davon. Von einer Schule angelegte Konten lassen sich noch nicht mit einer Familie verbinden; deren Eltern wenden sich an die Schule.",
         "s10": "Ihre Wahlmöglichkeiten",
-        "p15": "Lehrkräfte können die Ansicht für Eltern und „Schüler zeichnen im Raum“ für jede Klasse ein- oder ausschalten, Hilfen ändern oder entfernen, einen Kommentar oder Sticker entfernen, die Linien der Schüler löschen, Hilfskräfte entfernen und Vertretungslinks jederzeit schließen. Schüler im Klassenzimmer können das Zeigen ihres Bildschirms während des Unterrichts nicht ausschalten; ein Schüler anderswo kann die Anfrage ablehnen. Schüler können ihre eigenen Heftreiter löschen.",
+        "p15": "Lehrkräfte können die Ansicht für Eltern und „Schüler zeichnen im Raum“ für jede Klasse ein- oder ausschalten, Hilfen ändern oder entfernen, einen Kommentar oder Sticker entfernen, die Linien der Schüler löschen, Hilfskräfte verlängern oder entfernen und Vertretungslinks jederzeit schließen. Ein Schüler im Raum kann das Zeigen seines Bildschirms während der Live-Stunde nicht ausschalten; jeder andere Schüler kann „Jetzt nicht“ sagen oder jederzeit „Teilen beenden“. Schüler können ihre eigenen Heftreiter löschen.",
         "p16": "Eltern eigener Konten können uns bitten, das Gespeicherte einzusehen, zu berichtigen oder zu löschen (siehe „Daten von Kindern“); Eltern von Schulkonten wenden sich an die Schule. Um Anwesenheit, Hilfen oder einen Kommentar zu berichtigen, fragen Sie die Lehrkraft. Schulen können Oomba für die Schule ausschalten, und der Hub funktioniert auch ohne Oomba."
       },
       "storybook": {
@@ -5926,7 +5926,16 @@
       },
       "manipKind": "Üben · {count, plural, one {# Aufgabe} other {# Aufgaben}}",
       "pageKind": "Lektion · {count, plural, one {# Schritt} other {# Schritte}}",
-      "worksheetCards": "Karteikarten · {count, plural, one {# Karte} other {# Karten}}"
+      "worksheetCards": "Karteikarten · {count, plural, one {# Karte} other {# Karten}}",
+      "see": {
+        "ask": "Deine Lehrkraft möchte deinen Bildschirm sehen.",
+        "askHint": "Nur in dieser Stunde. Du kannst jederzeit aufhören.",
+        "allow": "Erlauben",
+        "notNow": "Jetzt nicht",
+        "on": "Deine Lehrkraft kann deinen Bildschirm sehen",
+        "stop": "Teilen beenden"
+      },
+      "seen": "Im Live-Unterricht sieht deine Lehrkraft deinen Bildschirm, wenn du im Raum bist oder es erlaubst."
     },
     "homeroom-area": {
       "label": "Bereich der Lehrkraft",
@@ -6226,6 +6235,18 @@
         },
         "toolNow": "Gerade offen · freies Üben",
         "toolOn": "Auf dem Tisch · freies Üben"
+      },
+      "att": {
+        "lead": "Markiere, wer heute im Raum da, abwesend oder zu Hause ist. Du siehst die Bildschirme der Kinder mit Da oder mit der Klassenanmeldung. Abwesende Plätze zählen nicht mit."
+      },
+      "see": {
+        "room": "{name} ist im Raum (Klassenanmeldung oder als Da markiert), daher siehst du den Bildschirm. Der Platz zeigt, dass du ihn sehen kannst.",
+        "allowed": "{name} hat dir erlaubt, den Bildschirm in dieser Stunde zu sehen. Der Platz zeigt, dass du ihn sehen kannst.",
+        "none": "Der Bildschirm von {name} ist privat: heute keine Klassenanmeldung und nicht als Da markiert.",
+        "asked": "Anfrage gesendet. Der Bildschirm von {name} erscheint, sobald es erlaubt wird.",
+        "declined": "{name} hat Jetzt nicht gesagt. Der Bildschirm bleibt privat.",
+        "askBtn": "Bildschirm ansehen anfragen",
+        "askAgain": "Erneut fragen"
       }
     },
     "homeroom-plan": {
@@ -6341,19 +6362,19 @@
       "handTitle": "Melden:",
       "hand": "tippe für eine Frage, für Hilfe oder für die Toilette.",
       "notebookTitle": "Heft:",
-      "notebook": "deine Notizen zum Behalten. Deine Lehrkraft kann dein Heft lesen.",
+      "notebook": "Notizen, die du behältst. Deine Lehrkraft liest nur die Notizen im Tab deiner Klasse.",
       "dockTitle": "Die Knöpfe unten:",
       "dock": "der Bereich deiner Lehrkraft, die Bibliothek mit Büchern und Den Raum ansehen.",
       "seenTitle": "Gut zu wissen:",
-      "seen": "Deine Lehrkraft kann im Hub deinen Bildschirm sehen.",
+      "seen": "Im Live-Unterricht sieht deine Lehrkraft deinen Bildschirm, wenn du im Raum bist oder es erlaubst.",
       "k2": {
         "title": "Hallo! Das ist dein Platz.",
         "ok": "Okay!",
         "desk": "Deine Aufgabe ist hier. Tippe auf Los.",
         "hand": "Tippe auf die Hand, wenn du Hilfe brauchst.",
-        "notebook": "Male oder schreibe in dein Heft. Deine Lehrkraft kann es sehen.",
+        "notebook": "Mal oder schreib in dein Heft. Deine Lehrkraft kann die Seite deiner Klasse sehen.",
         "dock": "Diese Knöpfe zeigen deine Lehrkraft, Bücher und den Raum.",
-        "seen": "Deine Lehrkraft kann deinen Bildschirm sehen."
+        "seen": "Deine Lehrkraft kann im Unterricht deinen Bildschirm sehen. Dein Platz zeigt dir, wann."
       }
     },
     "homeroom-sub": {
@@ -6473,6 +6494,21 @@
       "doneElsewhere": "Du hast dieses Thema schon geschafft.",
       "doneAdded": "Das sind {base} Fragen, plus {count, plural, one {# für einen Fehler} other {# für Fehler}}.",
       "firstTry": "{n} von {total} beim ersten Versuch richtig"
+    },
+    "homeroom-helpers": {
+      "aideEnds": "Zugang bis {day}",
+      "aideEnded": "Zugang endete am {day}. Verlängere für ein weiteres Jahr.",
+      "aideSuspended": "Ausgesetzt: nicht an dieser Schule",
+      "renew": "Verlängern",
+      "renewAide": "{name} um ein Jahr verlängern",
+      "aidesLead": "Eine Hilfskraft hilft im Hub dieser Klasse. Sie muss zum Personal deiner Schule gehören und braucht den Lehrkraft-Tarif nicht. Ihr Zugang endet nach einem Jahr, wenn du ihn nicht verlängerst.",
+      "inviteMade": "Schick diesen Link an deine Hilfskraft. Sie öffnet ihn angemeldet mit ihrem eigenen Mitarbeiterkonto deiner Schule.",
+      "att": {
+        "hint": "Da heißt im Raum: Du siehst den Bildschirm im Live-Unterricht. Abwesende Plätze zählen nicht mit; ihre Aufgaben warten auf sie."
+      }
+    },
+    "notebook": {
+      "teacherReads": "Die Lehrkraft jeder Klasse kann die Notizen im Tab dieser Klasse lesen. Deine eigenen Tabs bleiben privat."
     }
   },
   "favorites": {
@@ -16700,7 +16736,11 @@
       "liveLocked": "Dieses Live-Spiel ist gerade gesperrt.",
       "fewCards": "Ein Kartensatz braucht mindestens 2 Karten.",
       "missingDef": "Jede Karte braucht eine Erklärung.",
-      "sameCard": "Jeder Begriff darf nur auf einer Karte stehen."
+      "sameCard": "Jeder Begriff darf nur auf einer Karte stehen.",
+      "notThisSchool": "Diese Einladung gilt nur für Mitarbeitende der Schule dieser Klasse.",
+      "aideSuspended": "Diese Hilfskraft gehört nicht zum Personal dieser Schule, daher kann der Zugang nicht verlängert werden. Du kannst sie entfernen.",
+      "watchAway": "Schülerinnen und Schüler mit Abwesend oder Zu Hause werden nie angesehen.",
+      "noAsk": "Deine Lehrkraft fragt gerade nicht, ob sie deinen Bildschirm sehen darf."
     },
     "live": "Live",
     "desk": {
@@ -16936,6 +16976,15 @@
     },
     "livegame": {
       "ended": "Die Live-Lektion ist beendet."
+    },
+    "helpers": {
+      "inviteOtherSchoolTitle": "Diese Einladung gilt nur für Mitarbeitende der Schule dieser Klasse",
+      "inviteOtherSchoolText": "Danke, dass du helfen möchtest. Hilfskräfte müssen Lehrkräfte oder Mitarbeitende der Schule sein, zu der diese Klasse gehört, und dieses Konto gehört nicht dazu. Wenn du dort arbeitest, bitte die Schuladministration, dich hinzuzufügen, und öffne den Link dann erneut.",
+      "aideRenewed": "Hilfskraft für ein weiteres Jahr verlängert",
+      "inviteText": "Du siehst die Plätze der Klasse und ihren Live-Status, beantwortest Meldungen und den Flurpass, schaust dir den Platz eines Kindes an und hinterlässt Kommentare und Sticker. Dein Zugang endet nach einem Jahr, wenn die Lehrkraft ihn nicht verlängert, und die Lehrkraft kann dich jederzeit entfernen."
+    },
+    "see": {
+      "asked": "Anfrage gesendet. Der Bildschirm erscheint, sobald es erlaubt wird."
     }
   },
   "flash": {
@@ -17203,6 +17252,11 @@
       "tags": "Englisch, Grammatik, Schreiben",
       "terms": "Grammatik, Zeichensetzung, Kommas, Großbuchstaben, Großschreibung, Nomen, Substantive, Verben, Schreiben, Englisch",
       "units": "Einheiten zu „{text}“"
+    }
+  },
+  "notebook": {
+    "errors": {
+      "forbidden": "Nur die Lehrkraft dieses Kindes in dieser Klasse kann die Notizen der Klasse lesen."
     }
   }
 }

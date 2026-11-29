@@ -201,14 +201,15 @@ async function openMine(at = null) {
   if (target) { target.scrollIntoView({ block: 'start' }); caretEnd(target); }
   else ($('#nb-q') || S.el).focus({ preventScroll: true });
 }
-/** A class's teacher reads one student's notebook: the same tabs and search, nothing editable. */
-export async function viewNotebook(studentId, name = '', { page = null } = {}) {
+/** A class's teacher reads one student's notebook from that class's Hub: that class's tab only (the server sends no
+ *  other), with search, nothing editable. */
+export async function viewNotebook(studentId, name = '', { page = null, classId = '' } = {}) {
   mount(); flush();
   S.ro = true; S.student = { id: studentId, name }; S.q = ''; S.tab = null; S.data = { tabs: [] }; S.dataRo = true;
   S.opener = document.activeElement;
   shell(); show(); $('#nb-body').innerHTML = `<p class="nb-none">${esc(tn('loading'))}</p>`;
   try {
-    const r = await api(`/api/notebook/of/${encodeURIComponent(studentId)}`);
+    const r = await api(`/api/notebook/of/${encodeURIComponent(studentId)}?class=${encodeURIComponent(classId)}`);
     S.data = { tabs: r.tabs || [] }; S.student = { id: studentId, name: (r.student && r.student.name) || name };
     // (a Reading handout's 3 notes: the page given, in its tab)
     const at = page ? S.data.tabs.find(x => x.pages.some(p => p.id === page)) : null;

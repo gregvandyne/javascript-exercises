@@ -10,9 +10,14 @@
 // (mark.hl-y / hl-g / hl-b / hl-p). Every attribute other than those classes, every other tag (its words kept) and
 // script-like elements (their content too) are dropped. Its plain words (text) are kept beside it for search.
 //
-// Who reads it: the student (read and write, only their own); a teacher of a class the student is in now (read only,
-// the whole notebook: the students are told at its top); nobody else. Aides, subs, other teachers, school admins and
-// parents get 403 here; a linked grown-up reads the class tabs only, through services/homeroom-parents.js (step 4d). No AI
+// Who reads it: the student (read and write, only their own); a teacher of a class the student is in now, read only and
+// only that class's tab (forTeacher, opened from that class's Hub: the students are told at its top), never the
+// student's own tabs or another class's tab, and only with the Hub open to them for that class (services/homeroom.js
+// canUseClass: the flag, HOMEROOM_USERS, the Teacher plan, staff of that class's school) and being one of its teachers
+// (class_members role 'teacher'); nobody else. There is no sharing of own tabs. Aides, subs, other teachers, school
+// admins, the platform admin (unless they teach that class) and parents get 403 here; a linked grown-up reads the class
+// tabs only, through services/homeroom-parents.js (step 4d). Each opening is audited (notebook.read: who, whose, which
+// class; never what it says). The search and print of the read-only view work on what forTeacher sent (one tab). No AI
 // ever reads it: nothing here is passed to services/companion.js or any model.
 //
 // Limits: a page's cleaned body at most PAGE_MAX characters, a student's notebook at most TOTAL_MAX characters in all,
@@ -126,12 +131,14 @@ export function canUse(u) {
 /** Is this student in a class with a teacher (who can read the notebook)? The line at the top says so. */
 const hasTeacher = userId => !!q.get(`SELECT 1 FROM class_members s JOIN class_members t ON t.class_id=s.class_id AND t.role='teacher' AND t.status='active'
   JOIN classrooms c ON c.id=s.class_id WHERE s.user_id=? AND s.role='student' AND s.status='active' AND c.archived_at IS NULL LIMIT 1`, userId);
-/** A class this viewer teaches now and this student is in now (not archived), or null: the only way a grown-up reads a
- *  notebook. A class's teachers only (class_members role 'teacher'): aides (homeroom_aides) and subs are never members. */
-export function sharedClass(viewer, studentId) {
-  if (!viewer || viewer.is_guest || viewer.banned || viewer.id === studentId || accountKind(viewer) !== 'staff') return null;
-  return q.get(`SELECT c.* FROM class_members t JOIN class_members s ON s.class_id=t.class_id JOIN classrooms c ON c.id=t.class_id
-    WHERE t.user_id=? AND t.role='teacher' AND t.status='active' AND s.user_id=? AND s.role='student' AND s.status='active' AND c.archived_at IS NULL LIMIT 1`, viewer.id, studentId) || null;
+/** The class whose tab this viewer may read in this student's notebook, or null: the class asked for (classId), which
+ *  the viewer teaches now (class_members role 'teacher': aides in homeroom_aides and subs are never members), the
+ *  student is in now, not archived, with the Hub open to the viewer for it (services/homeroom.js canUseClass). */
+export function sharedClass(viewer, studentId, classId) {
+  if (!viewer || viewer.is_guest || viewer.banned || viewer.id === studentId || accountKind(viewer) !== 'staff' || !classId) return null;
+  const c = q.get(`SELECT c.* FROM class_members t JOIN class_members s ON s.class_id=t.class_id JOIN classrooms c ON c.id=t.class_id
+    WHERE c.id=? AND t.user_id=? AND t.role='teacher' AND t.status='active' AND s.user_id=? AND s.role='student' AND s.status='active' AND c.archived_at IS NULL`, String(classId), viewer.id, studentId) || null;
+  return c && H.canUseClass(viewer, c) ? c : null;
 }
 
 // ---------------------------------------------------------------- the notebook
@@ -162,10 +169,15 @@ function ensure(u) {
   }
 }
 /** The whole notebook as the page draws it: tabs in order, each with its pages (a class tab: Class notes first, then a
- *  page per handout in the order they were started). A class tab shows the class's name as it is now. */
-function bookOf(userId) {
-  const tabs = q.all(`SELECT t.*, c.name class_name FROM notebook_tabs t LEFT JOIN classrooms c ON c.id=t.class_id WHERE t.user_id=? ORDER BY t.position, t.created_at`, userId);
-  const pages = q.all('SELECT * FROM notebook_pages WHERE user_id=? ORDER BY (class_lesson_id IS NOT NULL), created_at', userId);
+ *  page per handout in the order they were started). A class tab shows the class's name as it is now. onlyClass: just
+ *  that class's tab (a teacher's view), nothing else of the notebook read at all. */
+function bookOf(userId, onlyClass = null) {
+  const tabs = onlyClass
+    ? q.all(`SELECT t.*, c.name class_name FROM notebook_tabs t LEFT JOIN classrooms c ON c.id=t.class_id WHERE t.user_id=? AND t.kind='class' AND t.class_id=?`, userId, onlyClass)
+    : q.all(`SELECT t.*, c.name class_name FROM notebook_tabs t LEFT JOIN classrooms c ON c.id=t.class_id WHERE t.user_id=? ORDER BY t.position, t.created_at`, userId);
+  const pages = onlyClass
+    ? q.all('SELECT * FROM notebook_pages WHERE user_id=? AND tab_id IN (SELECT id FROM notebook_tabs WHERE user_id=? AND kind=\'class\' AND class_id=?) ORDER BY (class_lesson_id IS NOT NULL), created_at', userId, userId, onlyClass)
+    : q.all('SELECT * FROM notebook_pages WHERE user_id=? ORDER BY (class_lesson_id IS NOT NULL), created_at', userId);
   const by = new Map(tabs.map(t => [t.id, []]));
   for (const p of pages) if (by.has(p.tab_id)) { const d = drawingOf(p); by.get(p.tab_id).push({ id: p.id, title: p.title, body: p.body, ...(d.length ? { drawing: d } : {}), handout: p.class_lesson_id || null, updatedAt: p.updated_at }); }
   return tabs.map(t => ({ id: t.id, kind: t.kind, name: t.kind === 'class' ? (t.class_name || t.name) : t.name, color: t.color, ...(t.class_id ? { classId: t.class_id } : {}), pages: by.get(t.id) }));
@@ -179,14 +191,14 @@ export function mine(u) {
   // parentsRead: a linked grown-up sees the class tabs (services/homeroom-parents.js), so the top line says so too
   return ok({ tabs: bookOf(u.id), used: used(u.id).n, limits: limits(), teacherReads: hasTeacher(u.id), ...(grownupSees(u) ? { parentsRead: true } : {}), ...(AT.k2Anywhere(u) ? { k2: true } : {}) });
 }
-/** A student's notebook for their teacher, read only (and audited: who read whose notebook, never what it says).
- *  -> { ok, tabs, student } | forbidden */
-export function forTeacher(viewer, studentId) {
-  const c = sharedClass(viewer, String(studentId || ''));
+/** A student's notebook for their teacher in one class (classId: the Hub it is opened from), read only: that class's
+ *  tab only (audited: who read whose notebook in which class, never what it says). -> { ok, tabs, student } | forbidden */
+export function forTeacher(viewer, studentId, classId) {
+  const c = sharedClass(viewer, String(studentId || ''), classId);
   if (!c) return fail('forbidden');
   const st = q.get(`SELECT u.display_name, sm.roster_name FROM users u LEFT JOIN school_members sm ON sm.user_id=u.id AND sm.school_id=? WHERE u.id=?`, c.school_id, studentId) || {};
   audit(viewer.id, 'notebook.read', studentId, { class: c.id });
-  return ok({ tabs: bookOf(studentId), student: { id: studentId, name: st.roster_name || st.display_name || '' } });
+  return ok({ tabs: bookOf(studentId, c.id), student: { id: studentId, name: st.roster_name || st.display_name || '' }, classId: c.id });
 }
 
 /** Own tabs: { action: 'add', name } | { action: 'rename', id, name } | { action: 'delete', id } (its pages go too) |
@@ -269,7 +281,7 @@ export function handoutPage(u, c, handoutId, handouts = []) {
 
 // ---------------------------------------------------------------- leaving, deleting, merging
 // A class deleted: its tab and pages in every student's notebook go with it. A student who only leaves the class keeps
-// their notes (theirs), but the class's teachers can no longer read the notebook through that class.
+// their notes (theirs, in their own notebook), but the class's teachers can no longer read that tab.
 S.onClassLeave(({ classId, userId = null } = {}) => {
   if (!classId || userId) return;
   q.run('DELETE FROM notebook_pages WHERE class_id=?', classId);

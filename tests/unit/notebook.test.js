@@ -163,33 +163,84 @@ test('authorization: only the student writes; their class\'s teacher reads; aide
   const avaTab = (await book(ava)).tabs[0];
   assert.equal((await as(ben)('/api/notebook/tabs', { body: { action: 'delete', id: avaTab.id } })).status, 404);
   assert.ok(q.get('SELECT 1 FROM notebook_tabs WHERE id=?', avaTab.id));
-  // her teacher reads all of it, read only; it is audited
-  const r = await as(rivera)(`/api/notebook/of/${ava.id}`);
+  // her teacher reads this class's tab, read only, from the class's Hub (?class=); it is audited
+  const r = await as(rivera)(`/api/notebook/of/${ava.id}?class=${cls.id}`);
   assert.equal(r.status, 200, r.text);
   assert.equal(r.json.student.name, 'Ava Stone');
-  assert.ok(r.json.tabs.some(t => t.kind === 'own') && r.json.tabs.some(t => t.kind === 'class'), 'the whole notebook, own tabs too');
+  assert.deepEqual(r.json.tabs.map(t => [t.kind, t.classId]), [['class', cls.id]], 'only this class\'s tab');
   assert.ok(r.json.tabs.some(t => t.pages.some(p => /numerator/.test(p.body))));
-  assert.ok(q.get("SELECT 1 FROM audit_log WHERE actor_id=? AND action='notebook.read' AND target=?", rivera.id, ava.id));
+  assert.ok(q.get("SELECT 1 FROM audit_log WHERE actor_id=? AND action='notebook.read' AND target=? AND details LIKE ?", rivera.id, ava.id, `%${cls.id}%`));
+  // no class named: nothing
+  assert.equal((await as(rivera)(`/api/notebook/of/${ava.id}`)).status, 403);
   // an aide of the class, another teacher, a school admin, the platform admin, a parent, a classmate, signed out: 403
   assert.ok(HA.addStaff(rivera, cls, kim.id).ok);
   assert.ok(HA.isAide(kim, cls));
   for (const [who, label] of [[kim, 'aide'], [other, 'another teacher'], [head, 'school admin'], [boss, 'platform admin'], [parent, 'parent'], [ben, 'classmate'], [eli, 'another student'], [null, 'signed out']]) {
-    const x = await as(who)(`/api/notebook/of/${ava.id}`);
+    const x = await as(who)(`/api/notebook/of/${ava.id}?class=${cls.id}`);
     // a grown-up's account is kept off every student address by the site's own guard (routes/family.js): 404 there
     assert.equal(x.status, who === parent ? 404 : 403, label); if (who !== parent) assert.equal(x.json.code, 'forbidden');
     assert.doesNotMatch(x.text, /numerator|Fractions/);
   }
-  assert.equal((await as(other)(`/api/notebook/of/${eli.id}`)).status, 200, 'Eli\'s own teacher');
-  assert.equal((await as(rivera)(`/api/notebook/of/${eli.id}`)).status, 403, 'not her student');
+  assert.equal((await as(other)(`/api/notebook/of/${eli.id}?class=${otherCls.id}`)).status, 200, 'Eli\'s own teacher');
+  assert.equal((await as(rivera)(`/api/notebook/of/${eli.id}?class=${otherCls.id}`)).status, 403, 'not her student');
+  assert.equal((await as(rivera)(`/api/notebook/of/${eli.id}?class=${cls.id}`)).status, 403, 'not in her class');
   // a sub (no account: the hr_sub cookie) gets nothing
-  assert.equal((await call(`/api/notebook/of/${ava.id}`, { cookie: 'hr_sub=whatever' })).status, 403);
+  assert.equal((await call(`/api/notebook/of/${ava.id}?class=${cls.id}`, { cookie: 'hr_sub=whatever' })).status, 403);
   // a student who left the class: their teacher reads no more
   S.removeFromClass(boss, cls.id, ben.id);
-  assert.equal((await as(rivera)(`/api/notebook/of/${ben.id}`)).status, 403);
+  assert.equal((await as(rivera)(`/api/notebook/of/${ben.id}?class=${cls.id}`)).status, 403);
   // the teacher's Homeroom page carries the notebook's strings; the desk has its Notebook button
   assert.match((await as(rivera)(`/class/${cls.id}/hub`)).text, /"js\.notebook\.title"|My notebook/);
   const desk = await as(ava)(`/class/${cls.id}/desk`);
   assert.match(desk.text, /data-nb-open/); assert.match(desk.text, /\/js\/notebook\.js/);
+});
+
+// Hub privacy (docs/decisions.md "Hub privacy: aides, notebooks, watching"): a class's teacher reads that class's tab
+// only, never the student's own tabs or another class's, and only with the Hub open to them for that class.
+test('scoping: own class tab only; never own tabs or another class\'s; no Hub access, nothing', async () => {
+  const zoe = kidIn(cls, 'Zoe Lake');
+  S.addToClass(boss, otherCls.id, zoe.id);
+  const b = await book(zoe);
+  const own = b.tabs.find(t => t.kind === 'own'), mineTab = b.tabs.find(t => t.classId === cls.id), theirs = b.tabs.find(t => t.classId === otherCls.id);
+  assert.ok(own && mineTab && theirs);
+  await as(zoe)(`/api/notebook/pages/${own.pages[0].id}`, { body: { body: '<p>private diary</p>' } });
+  await as(zoe)(`/api/notebook/pages/${mineTab.pages[0].id}`, { body: { body: '<p>fractions notes</p>' } });
+  await as(zoe)(`/api/notebook/pages/${theirs.pages[0].id}`, { body: { body: '<p>other class notes</p>' } });
+  // Ms Rivera from Room 4B's Hub: Room 4B's tab only
+  const r = await as(rivera)(`/api/notebook/of/${zoe.id}?class=${cls.id}`);
+  assert.equal(r.status, 200);
+  assert.deepEqual(r.json.tabs.map(t => t.id), [mineTab.id]);
+  assert.match(r.text, /fractions notes/); assert.doesNotMatch(r.text, /private diary|other class notes/);
+  // Mr Other from Room 5C's Hub: Room 5C's tab only; neither reads through the other's class
+  const o = await as(other)(`/api/notebook/of/${zoe.id}?class=${otherCls.id}`);
+  assert.equal(o.status, 200); assert.deepEqual(o.json.tabs.map(t => t.id), [theirs.id]);
+  assert.doesNotMatch(o.text, /private diary|fractions notes/);
+  assert.equal((await as(rivera)(`/api/notebook/of/${zoe.id}?class=${otherCls.id}`)).status, 403);
+  assert.equal((await as(other)(`/api/notebook/of/${zoe.id}?class=${cls.id}`)).status, 403);
+  // the service the same way, and the search and print of the view have only what was sent
+  assert.equal(NB.forTeacher(rivera, zoe.id).code, 'forbidden', 'no class: nothing');
+  assert.ok(NB.forTeacher(rivera, zoe.id, cls.id).tabs.every(t => t.kind === 'class' && t.classId === cls.id));
+  // no Hub for the viewer: off the HOMEROOM_USERS list, without the Teacher plan, the flag off
+  const nora = staff('Ms Nora'), plan = TOOLS.givePlan(nora.id);
+  S.addToClass(boss, cls.id, nora.id, 'teacher');
+  assert.equal((await as(nora)(`/api/notebook/of/${zoe.id}?class=${cls.id}`)).status, 403, 'a co-teacher not on the list');
+  config.homeroomUsers.push(nora.username.toLowerCase());
+  assert.equal((await as(nora)(`/api/notebook/of/${zoe.id}?class=${cls.id}`)).status, 200, 'on the list, with the plan');
+  TOOLS.endPlan(plan);
+  assert.equal((await as(nora)(`/api/notebook/of/${zoe.id}?class=${cls.id}`)).status, 403, 'the Teacher plan ended');
+  config.homeroom = false;
+  assert.equal((await as(rivera)(`/api/notebook/of/${zoe.id}?class=${cls.id}`)).status, 403, 'the Hub off');
+  config.homeroom = true;
+  // an archived class: nothing
+  S.archiveClass(boss, otherCls.id, true);
+  assert.equal((await as(other)(`/api/notebook/of/${zoe.id}?class=${otherCls.id}`)).status, 403);
+  S.archiveClass(boss, otherCls.id, false);
+  // the platform admin opens the class's Hub but never a notebook
+  assert.equal((await as(boss)(`/class/${cls.id}/hub`)).status, 200, 'the platform admin opens any class');
+  assert.equal((await as(boss)(`/api/notebook/of/${zoe.id}?class=${cls.id}`)).status, 403, 'never the notebook');
+  // each opening is audited (who, whose, which class), never what it says
+  const a = q.all("SELECT details FROM audit_log WHERE action='notebook.read' AND target=?", zoe.id);
+  assert.ok(a.length >= 3 && a.every(x => !/diary|fractions|other class/.test(x.details)));
 });
 
 test('deleting: the account takes every tab and page; the school takes the class tab; a merge moves them', async () => {

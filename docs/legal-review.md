@@ -769,18 +769,31 @@ Questions for the lawyer:
   keep it, the parents' view (`paid14` once paid plans are public; before that `p14` says linked grown-ups don't see
   class work yet) and the choices. `LEGAL_UPDATED` moved to 2026-11-29 (also the notice version for parent-made
   accounts), `TRUST_UPDATED` to 2026-11-29 (/compliance changed).
-- The owner's decisions written into the text: platform administrators can open any class's Hub for support or safety
-  and cannot read notebooks (services/notebook.js `sharedClass` needs a class_members teacher row); Hub records are kept
-  until the class is deleted, the student leaves or the account is deleted, screen pictures are held in memory for
-  about 30 seconds, Needs a look marks are cleared after 30 days; the action record is described without a deletion
-  promise ("a short internal record of some actions ... never by name ... never records what a notebook says"); subs
-  see first names only, have no account, the link ends with the school day (24 hours at most) or when the teacher
-  closes it, with an optional PIN.
-- Written as the Hub will be after the Hub fixes being built at the same time (re-verify against the merged code before
-  shipping): aide invites accepted only by staff of the class's own school, aide access ending after a year unless the
-  teacher renews it; a teacher reads only their own class's notebook tab, and aides never read notebooks; screens are
-  shared without asking only for students who signed in in the classroom (the class code or picture passwords) or were
-  marked present, and anyone else gets an Allow / Not now request first.
+- The owner's decisions written into the text: platform administrators can open any class's Hub that isn't archived
+  for support or safety and see what its teacher sees, but cannot read notebooks unless they teach that class
+  (services/homeroom.js `canUseClass`; services/notebook.js `sharedClass` needs a class_members teacher row); the action
+  record is described without a deletion promise ("a short internal record of some actions ... never by name ... never
+  records what a notebook says"); subs see first names only, have no account, the link ends with the school day (24
+  hours at most) or when the teacher closes it, with an optional PIN (services/homeroom-sub.js `windowFor`).
+- Verified against the merged Hub fixes (#735, 0bb30bf05):
+  - Aides: only active staff of the class's own school can accept, re-checked on every request
+    (services/homeroom-aides.js `staffOfSchool`, `isAide`, `whyNot`, `accept`); access ends 1 year after joining, renewable for a year, removable
+    at any time (`aideTermEnd`, `renew`, `remove`).
+  - Notebooks: a teacher of the class with the Hub reads only that class's tab, only while the student is in the class;
+    never own or other classes' tabs; aides, subs and the platform admin (unless a teacher of the class) get 403; no
+    sharing; each opening audited (services/notebook.js `sharedClass`, `forTeacher`, `bookOf(onlyClass)`).
+  - Screens: only while live, for students in the room (that day's class sign-in session: class code or QR, then
+    password, picture password or Google; or marked Here) or who tapped Allow for that live class, with Stop sharing;
+    only the class's teachers ask; Absent and At home never watched or asked; no network or IP address used; the desk
+    shows "Your teacher can see your screen" while shown (services/homeroom-watch.js `roomSession`, `seeOf`,
+    `askToSee`, `answerSee`, `deskView`).
+  - Retention: a class that ever had students can only be archived (services/schools.js `everHadStudents`,
+    `deleteClass`), so its records stay until the school is deleted; attendance, questions and comments go with the
+    class, the school, the student leaving or the account (services/homeroom-attendance.js and services/homeroom.js
+    `onClassLeave`); on leaving, the class tab stays in the student's notebook and the teachers lose access
+    (services/notebook.js); on an account merge, attendance and questions are deleted, comments and the notebook move
+    to the kept account; Needs a look marks are cleared after 30 days on read and by a daily job
+    (services/homeroom-look.js `pruneMarks`).
 - Other published lines corrected with it: `compliance.glance.li4`, `compliance.ferpa.li2` and `info.parents.stored.p2`
   (real names are seen by the school's staff, including the class's aides, and our team; a sub with the teacher's
   one-day link sees first names only), `info.parents.stored.paid3` (the parents' view shows the child's class work and

@@ -1138,26 +1138,26 @@
         "li4": "<b>Het schrift:</b> de aantekeningen die een leerling schrijft, in eigen tabbladen en in een tabblad voor elke klas, ook tekeningen en de aantekeningen na een leesopdracht.",
         "li5": "<b>Lezen:</b> bij een leesopdracht het boek, de verste pagina die de leerling heeft bereikt en de resultaten van de quiz bij de eerste poging.",
         "li6": "<b>Ondersteuning:</b> de ondersteuning die de leerkracht voor een leerling in een klas aanzet: extra tijd, voorlezen, eenvoudiger taal of grotere letters.",
-        "li7": "<b>Aanwezigheid:</b> een markering Afwezig of Thuis voor een schooldag, en korte vragen die een leerling van thuis stuurt.",
+        "li7": "<b>Aanwezigheid:</b> een markering Hier, Afwezig of Thuis voor een schooldag, en korte vragen die een leerling van thuis stuurt.",
         "li8": "<b>Helpers en inloggen:</b> de assistenten van de klas, invallinks met de notitie van de leerkracht voor de invaller en een logboek van wat de invaller deed, de inlogcode van de klas zolang die open is, en plaatjeswachtwoorden voor gedeelde apparaten, versleuteld opgeslagen.",
         "li9": "<b>Planningen:</b> de dag- en weekplanningen van de leerkracht en opgeslagen planningen. Ze bevatten geen gegevens over afzonderlijke leerlingen.",
         "p2": "We houden een kort intern overzicht bij van sommige handelingen, zoals een wijziging in de ondersteuning van een leerling, om accounts te beveiligen en vragen over wijzigingen te beantwoorden. Het herkent accounts aan een intern nummer, nooit aan een naam, en legt nooit vast wat er in een schrift staat.",
         "s2": "Live les en schermen van leerlingen",
         "p3": "Terwijl een klas live is, toont het bord van de leerkracht van elke leerling de status (zoals Aan het werk, Zit vast of Klaar), de aanwijzer en wat de leerling op de tafel open heeft: een klein plaatje dat een spel om de paar seconden van zichzelf maakt, het bord van een rekenhulpmiddel, een oefenvraag en wat de leerling typte, de pagina van een boek of het kladblok. \"Typt\" betekent alleen dat er in de laatste 10 seconden een toets of het scherm is aangeraakt. We leggen nooit toetsaanslagen vast.",
-        "p4": "Schermen worden zonder te vragen alleen gedeeld bij leerlingen in het lokaal: wie voor de les van die dag is ingelogd met de inlogcode van de klas of plaatjeswachtwoorden in het lokaal, en wie de leerkracht als aanwezig heeft gemarkeerd. Elke andere leerling, bijvoorbeeld een leerling die thuis werkt, krijgt eerst een verzoek op de tafel, en het scherm wordt alleen gedeeld als de leerling ja zegt. Een leerling van wie het scherm wordt gedeeld, ziet dat altijd op de eigen tafel.",
-        "p5": "De leerkracht ziet alleen Oomba-pagina's op de tafel van de leerling. Nooit het schrift, andere tabbladen of apps, de camera of de microfoon. De plaatjes blijven ongeveer 30 seconden in het geheugen van onze server en worden nooit opgeslagen, gelogd of opgenomen. Er wordt niets verstuurd zolang de schermen gepauzeerd zijn, of voor een leerling die als Afwezig of Thuis is gemarkeerd. Alleen de leerkrachten en assistenten van de klas zien schermen, en de platformbeheerders van Oomba als dat nodig is (zie hieronder). Nooit een invaller, het digibord, ouders of klasgenoten.",
+        "p4": "Schermen zijn alleen te zien terwijl een klas live is, en alleen van leerlingen in het lokaal of leerlingen die ja hebben gezegd. Een leerling is in het lokaal als die die dag heeft ingelogd via de eigen inlog van de klas (de klascode of QR-code, daarna het wachtwoord, het plaatjeswachtwoord of Google), of als de leerkracht de leerling vandaag als Hier heeft gemarkeerd. Elke andere leerling, bijvoorbeeld een leerling die thuis werkt, krijgt \"Je leerkracht wil je scherm zien.\" op de tafel en wordt pas getoond na een tik op Toestaan. Dat geldt alleen voor die live les, en de leerling kan het op elk moment stoppen met Stoppen met delen. Alleen de leerkrachten van de klas kunnen het vragen, geen assistenten. Leerlingen die als Afwezig of Thuis zijn gemarkeerd, worden nooit getoond en nooit gevraagd. We gebruiken geen netwerk of IP-adres om te bepalen wie in het lokaal is. Telkens als de tafel op het bord wordt getoond, ziet de leerling \"Je leerkracht kan je scherm zien\".",
+        "p5": "De leerkracht ziet alleen Oomba-pagina's op de tafel van de leerling. Nooit het schrift, andere tabbladen of apps, de camera of de microfoon. De plaatjes blijven ongeveer 30 seconden in het geheugen van onze server en worden nooit opgeslagen, gelogd of opgenomen. Er wordt niets verstuurd zolang de schermen gepauzeerd zijn. Alleen de leerkrachten en assistenten van de klas zien schermen, en de platformbeheerders van Oomba als dat nodig is (zie hieronder). Nooit een invaller, het digibord, ouders of klasgenoten.",
         "s3": "Wie wat ziet",
         "li10": "<b>De leerling</b> ziet de eigen tafel, het eigen werk, resultaten, opmerkingen en stickers. Ondersteuning verschijnt als hulpmiddelen op de eigen tafel, nooit als label.",
         "li11": "<b>Klasgenoten</b> zien de tafels met de namen die ze al op de klaspagina zien, en lijnen in het lokaal zonder namen. Nooit iemands groep, ondersteuning, aanwezigheid, resultaten of schrift.",
         "li12": "<b>De leerkrachten van de klas</b> zien alles wat de Hub voor hun klas bewaart. In het schrift van een leerling zien ze alleen het tabblad van die klas (zie \"Het schrift\" hieronder).",
-        "li13": "<b>Assistenten</b> zijn medewerkers van de eigen school van de klas die de leerkracht uitnodigt. Ze zien de tafels, de live status en schermen, opgestoken handen en de wc-pas, de lijst Even kijken, ondersteuning (alleen lezen) en aanwezigheidsmarkeringen, en kunnen opmerkingen en stickers toevoegen. Nooit cijfers of resultaten of plannen met Oomba, en nooit schriften. De toegang van een assistent stopt na een jaar, tenzij de leerkracht die verlengt, en de leerkracht kan een assistent op elk moment verwijderen.",
+        "li13": "<b>Assistenten</b> zijn actieve medewerkers van de eigen school van de klas die de leerkracht uitnodigt. Dat wordt bij elk bezoek gecontroleerd, dus een assistent die de school verlaat, verliest meteen de toegang. Ze zien de tafels, de live status en schermen, opgestoken handen en de wc-pas, de lijst Even kijken, ondersteuning (alleen lezen) en aanwezigheidsmarkeringen, en kunnen opmerkingen en stickers toevoegen. Nooit cijfers of resultaten, plannen met Oomba of schriften, en ze kunnen niet vragen om een scherm te zien. De toegang van een assistent stopt 1 jaar na het begin; de leerkracht kan die met een jaar verlengen of een assistent op elk moment verwijderen.",
         "li14": "<b>Invallers</b> gebruiken een link van de leerkracht, zonder account en met een pincode naar keuze. Die werkt alleen op de dag die de leerkracht kiest, tot het einde van die schooldag of een eerder tijdstip dat de leerkracht instelt, nooit langer dan 24 uur, en stopt meteen als de leerkracht hem sluit. Een invaller ziet alleen de voornamen van de leerlingen (met de eerste letter van de achternaam als twee dezelfde naam hebben), de live status, opgestoken handen, de wc-pas, vragen van thuis, wie vastzit en met welke ondersteuning rekening moet worden gehouden, en kan de les leiden en de aanwezigheid markeren. Nooit cijfers, voortgang, het werk zelf, schriften, schermen of Oomba. De leerkracht ziet wat de invaller heeft gedaan.",
         "li15": "<b>Het digibord</b> toont het vak van de leerkracht, de timer van de planning en de inlogcode. Nooit namen van leerlingen, opgestoken handen, Even kijken, ondersteuning of voortgang.",
-        "li16": "<b>De platformbeheerders van Oomba</b> kunnen de Hub van elke klas openen als dat nodig is voor ondersteuning of veiligheid; ze kunnen de schriften van leerlingen niet lezen.",
+        "li16": "<b>De platformbeheerders van Oomba</b> kunnen de Hub van elke klas die niet gearchiveerd is openen als dat nodig is voor ondersteuning of veiligheid, en zien daar wat de leerkracht ziet: de tafels, de schermen die op het bord worden getoond, aanwezigheid, vragen van thuis en opmerkingen. Ze kunnen de schriften van leerlingen niet lezen, tenzij ze ook leerkracht van die klas zijn.",
         "s4": "Ondersteuning",
         "p6": "Alleen de leerkrachten van de klas stellen ondersteuning in, en elke wijziging wordt vastgelegd. Voorlezen gebruikt de eigen stem van het apparaat, dus daarvoor wordt nergens iets heen gestuurd. Klasgenoten, ouders en het digibord zien ondersteuning nooit, en onze AI krijgt nooit te horen welke leerlingen die hebben.",
         "s5": "Het schrift",
-        "p7": "Het schrift is van de leerling. De leerkrachten van een klas kunnen alleen het tabblad van die klas lezen, zonder iets te veranderen, en elke keer dat ze het openen wordt vastgelegd. Ze zien nooit de eigen tabbladen van de leerling of tabbladen van andere klassen. Assistenten, invallers, klasgenoten en onze AI lezen het schrift nooit. Bovenaan het schrift ziet de leerling wanneer een leerkracht het kan lezen en wanneer een gekoppelde volwassene de klastabbladen kan zien. Een leerling die een klas verlaat, houdt de aantekeningen, en de leerkrachten van die klas kunnen ze dan niet meer lezen.",
+        "p7": "Het schrift is van de leerling. Een leerkracht van de klas die de Hub heeft, kan alleen het tabblad van die klas lezen, zonder iets te veranderen, en alleen zolang de leerling in de klas zit. Die ziet nooit de eigen tabbladen van de leerling of tabbladen van andere klassen. Behalve via de weergave voor ouders (hieronder) kan een schrift niet worden gedeeld, en elke keer dat het wordt geopend, wordt vastgelegd. Assistenten, invallers en klasgenoten openen het nooit, de platformbeheerders van Oomba alleen als ze les geven in die klas, en onze AI leest het nooit. Bovenaan het schrift ziet de leerling wanneer een leerkracht het kan lezen en wanneer een gekoppelde volwassene de klastabbladen kan zien.",
         "s6": "Even kijken en vervolgstappen",
         "p8": "Even kijken is een korte lijst voor de leerkracht met leerlingen die misschien hulp nodig hebben, gemaakt met vaste regels, niet door AI: bijvoorbeeld een paar minuten vastzitten op hetzelfde werk, een tijdje een opgestoken hand, een wachtende vraag van thuis, een lage quizscore bij de eerste poging of werk na de inleverdatum. De lijst staat op alfabet en zet nooit iemand in een rangorde. Leerlingen die als Afwezig zijn gemarkeerd staan er nooit op, en leerlingen, ouders en het digibord zien de lijst nooit. Na een geplande les geeft de vervolgkaart van Oomba aantallen en ideeën voor de volgende dag, ook gemaakt met regels zonder onze AI, en er gebeurt niets voordat de leerkracht elk idee bevestigt.",
         "s7": "Wat onze AI in de Hub ziet",
@@ -1165,13 +1165,13 @@
         "p10": "Als een leerkracht Oomba vraagt de aanwezigheid te markeren, ondersteuning in te stellen of groepen te maken, ziet Oomba het eigen verzoek van de leerkracht met een plaatsaanduiding voor elke leerling, bijvoorbeeld \"extra tijd voor [student 1]\", nooit een naam. De namen staan alleen op de bevestigingskaart op het scherm van de leerkracht. Voor een quiz over een boek worden alleen de woorden van het boek verstuurd.",
         "p11": "Onze AI ziet nooit namen van leerlingen, schriften, tekeningen, schermplaatjes, antwoorden, vragen van thuis of de opmerkingen van de leerkracht. Oomba praat nooit met leerlingen.",
         "s8": "Hoe lang we het bewaren",
-        "p12": "Gegevens in de Hub, zoals aanwezigheid, vragen van thuis, opmerkingen en stickers, ondersteuning, lezen, schriften en kladblokken, blijven bewaard tot de klas wordt verwijderd, de leerling de klas verlaat of het account wordt verwijderd. Een leerling die een klas verlaat, houdt het eigen schrift tot het account wordt verwijderd, en de resultaten blijven bij de gegevens van de klas, zoals ander klaswerk. De planningen van een leerkracht blijven bij het account van de leerkracht.",
+        "p12": "Een klas die leerlingen heeft gehad, kan de leerkracht niet verwijderen, alleen archiveren, en archiveren bewaart alles; voor die klassen blijven de gegevens in de Hub bewaard tot de school wordt verwijderd. Aanwezigheid, vragen van thuis en opmerkingen worden verwijderd als de klas of de school wordt verwijderd, als de leerling de klas verlaat of als het account wordt verwijderd. Als een leerling een klas verlaat, blijft het tabblad van die klas in het eigen schrift van de leerling, en de leerkrachten van de klas verliezen meteen de toegang. De resultaten van een leerling blijven bij de gegevens van de klas, zoals ander klaswerk, en de planningen van een leerkracht blijven bij het account van de leerkracht.",
         "p13": "Schermplaatjes blijven ongeveer 30 seconden in het geheugen en worden nooit opgeslagen. Opgestoken handen, de wc-pas, statussen en aanwijzers bestaan alleen zolang de klas live is. Markeringen bij Even kijken worden na 30 dagen gewist. Een invallink werkt hooguit één schooldag, en een uitnodiging voor een assistent werkt één keer, binnen 7 dagen.",
         "s9": "Weergave voor ouders",
         "p14": "Gekoppelde volwassenen zien het klaswerk in de Hub nog niet. Wil je weten wat de Hub over een kind bewaart, zie dan \"Gegevens van kinderen\".",
         "paid14": "Een volwassene van wie het gezinsaccount gekoppeld is aan het eigen account van het kind, kan op de gezinspagina het klaswerk openen voor elke klas waarvan de leerkracht de weergave voor ouders aan laat (die staat standaard aan). Zonder iets te kunnen veranderen ziet de volwassene het eigen werk van het kind en de inleverdata, resultaten zoals de leerkracht ze wilde beoordelen, de opmerkingen en stickers van de leerkracht, werk om in te halen na afwezigheid, het lezen en de schriftpagina's van het kind in het tabblad van die klas. Nooit de eigen tabbladen in het schrift van het kind, andere leerlingen, ranglijsten, de live les, opgestoken handen, ondersteuning of aanwezigheidsmarkeringen. Elk bezoek wordt vastgelegd, en het kind krijgt dat te zien. Accounts die een school heeft gemaakt, kunnen nog niet aan een gezin worden gekoppeld; hun ouders vragen het aan de school.",
         "s10": "Je keuzes",
-        "p15": "Leerkrachten kunnen de weergave voor ouders en \"Leerlingen tekenen in het lokaal\" per klas aan- of uitzetten, ondersteuning wijzigen of weghalen, een opmerking of sticker weghalen, de lijnen van leerlingen wissen, assistenten verwijderen en invallinks op elk moment sluiten. Leerlingen in het lokaal kunnen het delen van hun scherm tijdens de les niet uitzetten; een leerling ergens anders kan het verzoek weigeren. Leerlingen kunnen hun eigen tabbladen in het schrift verwijderen.",
+        "p15": "Leerkrachten kunnen de weergave voor ouders en \"Leerlingen tekenen in het lokaal\" per klas aan- of uitzetten, ondersteuning wijzigen of weghalen, een opmerking of sticker weghalen, de lijnen van leerlingen wissen, assistenten verlengen of verwijderen en invallinks op elk moment sluiten. Een leerling in het lokaal kan het delen van het scherm tijdens de live les niet uitzetten; elke andere leerling kan Nu niet zeggen, of op elk moment Stoppen met delen. Leerlingen kunnen hun eigen tabbladen in het schrift verwijderen.",
         "p16": "Ouders van eigen accounts kunnen ons vragen om in te zien, te verbeteren of te verwijderen wat we bewaren (zie \"Gegevens van kinderen\"); ouders van schoolaccounts vragen het aan de school. Vraag de leerkracht om aanwezigheid, ondersteuning of een opmerking te verbeteren. Scholen kunnen Oomba voor de school uitzetten, en de Hub werkt ook zonder."
       },
       "storybook": {
@@ -5926,7 +5926,16 @@
       },
       "manipKind": "Oefenen · {count, plural, one {# som} other {# sommen}}",
       "pageKind": "Les · {count, plural, one {# stap} other {# stappen}}",
-      "worksheetCards": "Kaarten · {count, plural, one {# kaart} other {# kaarten}}"
+      "worksheetCards": "Kaarten · {count, plural, one {# kaart} other {# kaarten}}",
+      "see": {
+        "ask": "Je leerkracht wil je scherm zien.",
+        "askHint": "Alleen in deze les. Je kunt altijd stoppen.",
+        "allow": "Toestaan",
+        "notNow": "Nu niet",
+        "on": "Je leerkracht kan je scherm zien",
+        "stop": "Stoppen met delen"
+      },
+      "seen": "In de live les ziet je leerkracht je scherm als je in het lokaal bent, of als je het toestaat."
     },
     "homeroom-area": {
       "label": "Deel van de leraar",
@@ -6226,6 +6235,18 @@
         },
         "toolNow": "Nu open · vrij oefenen",
         "toolOn": "Op hun tafel · vrij oefenen"
+      },
+      "att": {
+        "lead": "Geef aan wie vandaag aanwezig is in het lokaal, afwezig is of thuis leert. Je ziet de schermen van leerlingen die Aanwezig zijn of met de klasaanmelding binnenkwamen. Afwezige tafels tellen niet mee."
+      },
+      "see": {
+        "room": "{name} is in het lokaal (klasaanmelding, of Aanwezig), dus je ziet het scherm. De tafel laat zien dat je kunt kijken.",
+        "allowed": "{name} heeft je toegestaan het scherm te zien in deze les. De tafel laat zien dat je kunt kijken.",
+        "none": "Het scherm van {name} is privé: vandaag niet via de klasaanmelding en niet als Aanwezig gemarkeerd.",
+        "asked": "Gevraagd. Het scherm van {name} verschijnt zodra het wordt toegestaan.",
+        "declined": "{name} zei Nu niet. Het scherm blijft privé.",
+        "askBtn": "Vragen om het scherm te zien",
+        "askAgain": "Opnieuw vragen"
       }
     },
     "homeroom-plan": {
@@ -6341,19 +6362,19 @@
       "handTitle": "Vinger opsteken:",
       "hand": "tik erop voor een vraag, voor hulp of voor de wc.",
       "notebookTitle": "Schrift:",
-      "notebook": "aantekeningen die je bewaart. Je leraar kan je schrift lezen.",
+      "notebook": "notities die je bewaart. Je leerkracht leest alleen de notities in het tabblad van je klas.",
       "dockTitle": "De knoppen onderaan:",
       "dock": "het deel van je leraar, de Bibliotheek met boeken en Bekijk het lokaal.",
       "seenTitle": "Goed om te weten:",
-      "seen": "Je leraar kan in de Hub je scherm zien.",
+      "seen": "In de live les ziet je leerkracht je scherm als je in het lokaal bent, of als je het toestaat.",
       "k2": {
         "title": "Hoi! Dit is jouw tafel.",
         "ok": "Oké!",
         "desk": "Je werk staat hier. Tik op Start.",
         "hand": "Tik op de hand als je hulp nodig hebt.",
-        "notebook": "Teken of schrijf in je schrift. Je leraar kan het zien.",
+        "notebook": "Teken of schrijf in je schrift. Je leerkracht kan de pagina van je klas zien.",
         "dock": "Deze knoppen laten je leraar, boeken en het lokaal zien.",
-        "seen": "Je leraar kan je scherm zien."
+        "seen": "Je leerkracht kan in de les je scherm zien. Je tafel laat zien wanneer."
       }
     },
     "homeroom-sub": {
@@ -6473,6 +6494,21 @@
       "doneElsewhere": "Je hebt dit onderwerp al af.",
       "doneAdded": "Dat zijn {base} vragen, plus {count, plural, one {# voor een fout} other {# voor fouten}}.",
       "firstTry": "{n} van {total} in één keer goed"
+    },
+    "homeroom-helpers": {
+      "aideEnds": "Toegang tot {day}",
+      "aideEnded": "Toegang gestopt op {day}. Verleng voor nog een jaar.",
+      "aideSuspended": "Opgeschort: niet op deze school",
+      "renew": "Verlengen",
+      "renewAide": "{name} met een jaar verlengen",
+      "aidesLead": "Een assistent helpt in de Hub van deze klas. Die moet bij het personeel van je school horen en heeft het Leerkrachtabonnement niet nodig. De toegang stopt na een jaar, tenzij je hem verlengt.",
+      "inviteMade": "Stuur deze link naar je assistent. Die opent hem ingelogd met een eigen personeelsaccount van je school.",
+      "att": {
+        "hint": "Aanwezig betekent in het lokaal: je ziet het scherm tijdens de live les. Afwezige tafels tellen niet mee; hun opdrachten wachten op hen."
+      }
+    },
+    "notebook": {
+      "teacherReads": "De leerkracht van elke klas kan de notities in het tabblad van die klas lezen. Je eigen tabbladen blijven privé."
     }
   },
   "favorites": {
@@ -16700,7 +16736,11 @@
       "liveLocked": "Dat live-spel is nu op slot.",
       "fewCards": "Een kaartenset heeft minstens 2 kaarten nodig.",
       "missingDef": "Elke kaart heeft een betekenis nodig.",
-      "sameCard": "Elk begrip mag maar op één kaart staan."
+      "sameCard": "Elk begrip mag maar op één kaart staan.",
+      "notThisSchool": "Deze uitnodiging is voor personeel van de school van de klas.",
+      "aideSuspended": "Deze assistent hoort niet bij het personeel van deze school, dus de toegang kan niet worden verlengd. Je kunt de assistent verwijderen.",
+      "watchAway": "Leerlingen met Afwezig of Thuis worden nooit bekeken.",
+      "noAsk": "Je leerkracht vraagt nu niet om je scherm te zien."
     },
     "live": "Live",
     "desk": {
@@ -16936,6 +16976,15 @@
     },
     "livegame": {
       "ended": "De live-les is afgelopen."
+    },
+    "helpers": {
+      "inviteOtherSchoolTitle": "Deze uitnodiging is voor personeel van de school van de klas",
+      "inviteOtherSchoolText": "Bedankt dat je wilt helpen. Assistenten moeten leerkracht of personeel zijn van de school waar deze klas bij hoort, en dit account hoort niet bij dat personeel. Werk je daar, vraag dan de beheerder van de school om je toe te voegen en open de link opnieuw.",
+      "aideRenewed": "Assistent verlengd met een jaar",
+      "inviteText": "Je ziet de tafels van de klas en hun live status, beantwoordt opgestoken handen en de gangpas, kijkt naar de tafel van een leerling en laat opmerkingen en stickers achter. Je toegang stopt na een jaar, tenzij de leerkracht hem verlengt, en de leerkracht kan je altijd verwijderen."
+    },
+    "see": {
+      "asked": "Gevraagd. Het scherm verschijnt zodra het wordt toegestaan."
     }
   },
   "flash": {
@@ -17203,6 +17252,11 @@
       "tags": "Engels, grammatica, schrijven",
       "terms": "grammatica, interpunctie, komma’s, kommas, hoofdletters, zelfstandige naamwoorden, werkwoorden, schrijven, Engels",
       "units": "Units voor ‘{text}’"
+    }
+  },
+  "notebook": {
+    "errors": {
+      "forbidden": "Alleen de leerkracht van deze leerling in deze klas kan de notities van de klas lezen."
     }
   }
 }
