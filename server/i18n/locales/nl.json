@@ -5333,6 +5333,30 @@
             "endAsk": "“{title}” van de schermen van {class} halen?",
             "ended": "“{title}” van de schermen van {class} gehaald."
           }
+        },
+        "edits": {
+          "which": "Welke bedoelt u?",
+          "activity": "‘{title}’ ({game}) wijzigen?",
+          "lessonPlan": "Het lesplan ‘{title}’ wijzigen?",
+          "line": {
+            "problems": "Sommen: {from} → {to}",
+            "level": "Modus: {from} → {to}",
+            "perStudentOn": "Nieuwe sommen voor elke leerling",
+            "perStudentOff": "Dezelfde sommen voor iedereen",
+            "title": "Naam: ‘{from}’ → ‘{to}’",
+            "grade": "Groep: {from} → {to}",
+            "subject": "Vak: {from} → {to}",
+            "minutes": "Stap {n}: {from} → {to} minuten",
+            "stepTitle": "Stap {n}: ‘{from}’ → ‘{to}’"
+          },
+          "keepsAdds": "Houdt de sommen die er zijn en voegt er {more, plural, one {# nieuwe} other {# nieuwe}} van dezelfde soort aan toe.",
+          "assigned": "{count, plural, one {Hij is toegewezen aan # klas: leerlingen zien de wijziging als ze hem de volgende keer openen.} other {Hij is toegewezen aan # klassen: leerlingen zien de wijziging als ze hem de volgende keer openen.}}",
+          "changed": "‘{title}’ gewijzigd.",
+          "changedLesson": "Het lesplan ‘{title}’ gewijzigd.",
+          "openActivity": "Activiteit openen",
+          "assign": "Toewijzen",
+          "gradeShort": "Groep {g}",
+          "cannot": "Dat kan nu niet worden gewijzigd, dus er is niets gewijzigd."
         }
       },
       "job": {
@@ -5397,7 +5421,9 @@
         "noLive": "Live spelen kan nog niet met games die in de Builder gemaakt zijn. Daarom heb ik dit niet naar de Builder gestuurd en blijft ‘{title}’ zoals het is.",
         "noLiveBoard": "Live spelen kan nog niet met games die in de Builder gemaakt zijn. Daarom heb ik dit niet naar de Builder gestuurd en blijft ‘{title}’ zoals het is. Wil je met de hele klas samen spelen, gebruik dan Oomba Live: Breinbord met vragen over hetzelfde onderwerp, en elke leerling antwoordt op een eigen apparaat. Vraag het me en ik open er een voor je klas.",
         "lesson": "Ik maak nu het lesplan. De kaart hieronder vult zich zodra het klaar is.",
-        "noSchool": "Een lesplan wordt bewaard bij de lessen van een school, en dit account heeft nog geen school op Oomba, dus er is niets gemaakt."
+        "noSchool": "Een lesplan wordt bewaard bij de lessen van een school, en dit account heeft nog geen school op Oomba, dus er is niets gemaakt.",
+        "confirm": "Dit is uw spel ‘{title}’. Controleer uw woorden op de kaart en tik dan op Naar de Builder sturen. Tot dan verandert er niets.",
+        "pickGame": "Er passen meerdere van uw spellen. Welk bedoelt u?"
       },
       "q": {
         "kind": "Wat zal ik maken?",
@@ -5549,7 +5575,17 @@
       "olderShown": "Versie {n} wordt getoond. Versie {newest} is de nieuwste, en wijzigingen gaan naar die versie.",
       "etaRange": "Meestal {time}. Je kunt verder chatten of deze pagina sluiten.",
       "etaGuess": "Ongeveer {time}. Je kunt verder chatten of deze pagina sluiten.",
-      "etaUnder": "Meestal minder dan een minuut. Je kunt verder chatten of deze pagina sluiten."
+      "etaUnder": "Meestal minder dan een minuut. Je kunt verder chatten of deze pagina sluiten.",
+      "edit": {
+        "title": "‘{title}’ wijzigen",
+        "versions": "Versie {n} blijft bij Versies. De wijziging wordt versie {next}.",
+        "first": "De wijziging wordt versie 1.",
+        "send": "Naar de Builder sturen",
+        "notNow": "Nu niet",
+        "sent": "Naar de Builder gestuurd.",
+        "declined": "Niet gestuurd. Het spel blijft zoals het is.",
+        "pick": "Welk spel?"
+      }
     },
     "storybook-setup": {
       "words": "{count, plural, one {# woord} other {# woorden}}",

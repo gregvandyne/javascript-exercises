@@ -43,6 +43,7 @@ import homeroom from './homeroom.js';
 import live from './live.js';
 import dashboard from './dashboard.js';
 import made from './made.js';
+import edits from './edits.js';
 
 export { idsOfToken, fold } from './shared.js';
 const RISKS = ['normal', 'child', 'delete', 'students', 'external'];
@@ -63,6 +64,7 @@ register(homeroom);
 register(live);
 register(dashboard);
 register(made);
+register(edits);
 export const ACTIONS = registry;
 export const actionIds = () => Object.keys(registry);
 

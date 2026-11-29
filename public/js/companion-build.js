@@ -42,6 +42,8 @@ const gradeText = g => (!g ? '' : g === 'K' ? L('gradeK') : L('grade', { g }));
 const picksOf = (x, card) => ({ ...(card.pick || {}), ...(S.picks.get(x.id) || {}) });
 export function cardHtml(x, card) {
   if (card.state === 'classPick' || card.state === 'classPicked') return classHtml(x, card);
+  if (card.state === 'gamePick' || card.state === 'gamePicked') return gamePickHtml(x, card);
+  if (card.state === 'change' || card.state === 'changeSent' || card.state === 'changeNo') return changeHtml(x, card);
   if (card.state === 'ask' || card.state === 'answered') return askHtml(x, card);
   return planHtml(x, card);
 }
@@ -67,6 +69,23 @@ function classHtml(x, card) {
     return `<div class="oc-ask done ocb-ask"><p class="oc-hsub">${ic('✓', 14)} <span dir="auto">${esc(c ? c.name : '')}</span></p></div>`;
   }
   return `<div class="oc-hand ocb-ask" data-ocb="${esc(card.id)}"><fieldset class="ocb-q"><legend dir="auto">${esc(L('asg.pick', { title: card.title || '' }))}</legend><div class="ocb-opts">${list.map(c => `<button type="button" class="ocb-opt" data-c="act" data-act="buildClass" data-turn="${esc(x.id)}" data-v="${esc(c.id)}"><span class="ocb-oi" aria-hidden="true">${ic('🎒', 22)}</span><span class="ocb-ot"><b dir="auto">${esc(c.name)}</b></span></button>`).join('')}</div></fieldset></div>`;
+}
+/** A change to one of the teacher's games from another page (docs/decisions.md "Chat edits from anywhere (29 Nov)"):
+ *  which game first, when several fit. */
+function gamePickHtml(x, card) {
+  const list = card.games || [];
+  if (card.state !== 'gamePick') {
+    const g = list.find(y => y.id === card.picked);
+    return `<div class="oc-ask done ocb-ask"><p class="oc-hsub">${ic('✓', 14)} <span dir="auto">${esc(g ? g.title : '')}</span></p></div>`;
+  }
+  return `<div class="oc-hand ocb-ask" data-ocb="${esc(card.id)}"><fieldset class="ocb-q"><legend>${esc(L('edit.pick'))}</legend><div class="ocb-opts">${list.map(g => `<button type="button" class="ocb-opt" data-c="act" data-act="buildGame" data-turn="${esc(x.id)}" data-v="${esc(g.id)}"><span class="ocb-oi" aria-hidden="true">${ic('🎮', 22)}</span><span class="ocb-ot"><b dir="auto">${esc(g.title)}</b>${g.version ? `<span>${esc(L('versionOf', { n: g.version, total: g.version }))}</span>` : ''}</span></button>`).join('')}</div></fieldset></div>`;
+}
+/** The game and the teacher's own words, before they go to its Builder: Send to the Builder / Not now. */
+function changeHtml(x, card) {
+  const v = Number(card.version) || 0;
+  const head = `<h4>${ic('✏️', 18)} <span dir="auto">${esc(L('edit.title', { title: card.title || '' }))}</span></h4><p class="ocb-tl">${esc(L('tell'))}</p><div class="oc-brief" dir="auto">${esc(card.words || '')}</div><p class="oc-hsub">${esc(v ? L('edit.versions', { n: v, next: v + 1 }) : L('edit.first'))}</p>`;
+  if (card.state !== 'change') return `<div class="oc-hand ocb-plan done">${head}<p class="oc-hsub">${ic(card.state === 'changeSent' ? '✓' : '➖', 14)} ${esc(L(card.state === 'changeSent' ? 'edit.sent' : 'edit.declined'))}</p></div>`;
+  return `<div class="oc-hand ocb-plan" data-ocb="${esc(card.id)}">${head}<div class="oc-acts"><button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="buildSend" data-turn="${esc(x.id)}">${ic('🔨', 16)} ${esc(L('edit.send'))}</button><button type="button" class="btn btn-sm" data-c="act" data-act="buildSkip" data-turn="${esc(x.id)}">${esc(L('edit.notNow'))}</button></div></div>`;
 }
 function planHtml(x, card) {
   const p = card.pick || {};
@@ -198,7 +217,7 @@ export async function onAct(act, turn, btn) {
   let value = '';
   // Assign (the game is shared with the class on the assign card's own Assign), Try again, a class picked
   if ((act === 'buildAssign' || act === 'buildAgain') && job) value = job.id;
-  if (act === 'buildClass') value = String((btn && btn.dataset.v) || '');
+  if (act === 'buildClass' || act === 'buildGame') value = String((btn && btn.dataset.v) || '');
   if (act === 'buildPlan' && card) {
     const p = picksOf(turn, card);
     const need = card.asked.filter(k => !(k !== 'kind' && p.kind === 'lesson'));

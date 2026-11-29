@@ -17939,3 +17939,72 @@ Found and left alone, on purpose:
 
 Tests: tests/unit/i18n-cache.test.js, tests/unit/hot-indexes.test.js, tests/unit/textfilter-index.test.js; the
 existing scanner, safety, i18n, seo, teach-loop, friends, studio, live, family and social tests.
+
+## Chat edits from anywhere (29 Nov)
+
+The owner, on a phone on the Lessons page: "Let's change the smoke test addition game to include 8 questions." Oomba
+found the saved Arithmetic Lab activity "Smoke test addition" (1 problem) and answered "I can't change its question
+count from here", offering only to build something new. The rule: **"You should be able to edit a lesson or game or
+manipulative or figure from anywhere in the app."** This entry covers everything a teacher makes except Manipulatives
+boards and Figures worksheets (their own chat workflows, separate work on claude/tools-chat).
+
+Surveyed: the saved activities and sets of the set games (game-sets.js SET_GAMES: Arithmetic Lab, Time Master,
+Algebra Builder, Crossword, Word Hunt, Atlas Quest, Typing Zoo, Flashcards, Mistake Hunt), lesson plans (lessons.js,
+kind lesson or a course copy), games built in the Builder (Studio games, classroom activities included), Grammar Lab
+(official units and topics only: nothing of the teacher's own to edit), Oomba Live question sets (classlive-sets.js) and
+books (their own book tools in the chat already).
+
+What the chat edits now, from any page (one mechanism each, reused, never a parallel system):
+- **Saved activities**: doAction `editActivity` (companion-actions/edits.js, area `edits`). Arithmetic Lab: the number of
+  problems, the mode (Watch, Count up, Guided, On my own: the editor's Mode tabs), a new set for each student, the name.
+  The change runs through the game's OWN code (services/arithmetic-lab-edit.js imports
+  tools/box-by-box/src/lib/logic.ts, which Node loads as it is): parseItem, the editor's setCount (keep the first n, make
+  the rest with the kind's generator, never a problem it already has; the range widened to the problems it keeps, as
+  the editor's widen does for typed problems), checkProblem on every problem, toItem, then the server's own cleaner
+  (cleanBoxItems) when game-sets.js save stores it. The editor's own list in the teacher's game save (the activity
+  with that setId, when it is in step with the saved set) is brought along, so the editor never saves the old
+  problems back over the change; Undo puts both back. The Dockerfile now copies tools/box-by-box/src/lib and its i18n
+  (the card names the mode in the game's own words). Time Master: the number of problems (its editor's counts: 4, 5,
+  6, 8, 10 or 12 in each part, or each part's own, so 7 problems in 3 parts is refused with the totals it can have),
+  a new set for each student, the name. Every other set game: the name only (game-sets.js rename); their questions are
+  the teacher's own words (a crossword's clues, a typing text), so the chat says it cannot add or take away questions
+  and offers the activity's editor. The card says how many classes have it assigned: they get the change the next time
+  they open it (the link carries the set's code).
+- **Lesson plans**: doAction `editLessonPlan`: the title, grade (K to 12), subject, and one step's minutes (1 to 240) or
+  title, through lessons.js updateLesson and updateStep (the lesson page's own forms). Found among the teacher's own
+  plans and, for a school's admin, every plan of that school (canEditLesson). Steps' games and questions stay on the
+  lesson plan's own page, and the tool says so.
+- **Builder games**: `changeGame` now finds any game of the teacher's own by the words of its title. A game made in
+  this chat or open in Studio is unchanged (its words go to its Builder at once, as before). Any other game gets a
+  confirm card first (note.build state `change`: the title, "What I'll tell the Builder" with the teacher's words as
+  they go, "Version N stays in Versions. The change makes version N+1.", Send to the Builder / Not now); several fit:
+  a pick card of games (state `gamePick`). Send to the Builder queues the SAME change job (changeJob, one version per
+  change, the building card that resumes after a reload, the done card with What changed, Assign with share-first,
+  Host live only where it can be live). The live rule of audit 6 holds before the card.
+- Every edit is the same item changed (never a copy). Sets and lesson plans keep no versions, so their Undo puts back
+  what was there, only while it is still as Oomba left it; a Builder game keeps every version in Versions.
+- **Pick cards**: several of the teacher's things fit, so the card asks which one (note.ask, each option with `edit`:
+  its id; services/companion.js askPick plans the same change for that one and shows its card, without another
+  answer from the AI).
+- Oomba's prompt: change what the teacher made from any page with these tools, never "I can't change it from here";
+  when the tool says the item cannot do that change, say exactly that and offer the closest option it gives.
+
+**The title fix.** The reply said "[student] test addition": a student in the class has the username smoke_teacher,
+whose part "smoke" is taken out of words with a capital S. findLesson cleaned the name it searched for with cleanText,
+so the "Looked for ..." step and the search used "[student] test addition". Now the names of the teacher's own things
+go through `titleText` (only a whole student name comes out; class and school names stay whole, PR #739): findLesson's
+name and Grammar Lab search, the Studio game's title in the page context, a made lesson plan's title, the lists in
+companion-actions/shared.js (`titleOf`, used by `ownIn` and `assignmentIn`) and every game title companion-build.js
+gives the AI (the games made in this chat were sent unscrubbed). The teacher's own message still loses name parts;
+a "[student N]" placeholder in a title the AI passes back is matched on the server against that student's name parts.
+
+Tests: tests/unit/companion-edits.test.js (12: each kind found from another page, a pick card, confirm then apply
+then the new version, an invalid change refused, another teacher's item not found, no student name to the AI; the
+title fix), tests/unit/companion-edits-browser.test.js (2: the Lessons page on a phone and a laptop, an Arithmetic Lab
+activity's count; the Classroom home, a Builder game's confirm card to version 2 and after a reload).
+
+Not editable from the chat, and why: a set game's questions made of the teacher's own words (crossword clues,
+flashcards, typing texts, Atlas questions, Mistake Hunt passages, Algebra Builder problems): the chat would have to
+write them, so it renames only and opens the editor. Arithmetic Lab's kind (division to addition), number ranges,
+method and custom mode: whole new problem sets, left to the editor. Oomba Live question sets: their questions are the
+teacher's own words too (not wired to the chat yet). Grammar Lab has nothing of the teacher's own to edit.
