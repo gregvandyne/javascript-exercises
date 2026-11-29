@@ -1943,7 +1943,11 @@ $('#st-settings').addEventListener('click', () => {
 // ---------------------------------------------------------------- save + versions
 $('#st-save').addEventListener('click', () => {
   if (!S.current) return toast(t('js.studio.save.buildFirst'));
-  const s = sheet({ title: `💾 ${t('js.studio.save.title')}`, content: `<form id="saveform"><div class="field"><label for="save-note">${E('js.studio.save.label')}</label><input class="input" id="save-note" maxlength="80" dir="auto" placeholder="${E('js.studio.save.placeholder')}"></div><p class="small muted">${E('js.studio.save.hint')}</p><div class="sheet-actions"><button class="btn btn-primary" type="submit">${E('js.studio.save.button')}</button></div></form>` });
+  // Save keeps the newest version (the one the Builder changes), never the one the Version picker shows: with an older
+  // one in the preview, the sheet says so, and how to keep that one instead (docs/decisions.md "Audit 6 follow-up").
+  const older = shownOf(), next = Math.max(S.current.number, ...(S.versions || []).map(v => v.number)) + 1;
+  const olderLine = older ? `<p class="note st-save-older">${ico('ℹ️')} ${E('js.studio.save.older', { shown: older.number, newest: S.current.number, next, back: t('js.studio.versions.bringBack'), list: t('js.studio.versions.title') })}</p>` : '';
+  const s = sheet({ title: `💾 ${t('js.studio.save.title')}`, content: `<form id="saveform">${olderLine}<div class="field"><label for="save-note">${E('js.studio.save.label')}</label><input class="input" id="save-note" maxlength="80" dir="auto" placeholder="${E('js.studio.save.placeholder')}"></div><p class="small muted">${E('js.studio.save.hint')}</p><div class="sheet-actions"><button class="btn btn-primary" type="submit">${E('js.studio.save.button')}</button></div></form>` });
   $('#saveform', s.el).addEventListener('submit', async e => {
     e.preventDefault();
     // The preview shows the version just saved (it stayed on the one before until a reload: a re-saved older activity is

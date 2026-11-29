@@ -120,9 +120,47 @@ test('sets finished before the fix: a classroom activity\'s done step gets its s
   const old = async (who, score) => { await as(who)(`/api/progress/${acl.id}/${st.id}/game`, { method: 'POST', body: { event: 'end', score, won: true } }); };
   await old(mia, 3); await old(leo, 9);
   assert.equal(P.get(acl.id, st.id, mia.id).outof, null);
-  setting('progress.outof.backfill', '0');
+  setting('progress.outof.backfill2', '0');
   assert.equal(P.backfillOutof(), 1, 'the fixed problems are the set (3); a score of 9 does not fit');
   assert.deepEqual([P.get(acl.id, st.id, mia.id).outof, P.get(acl.id, st.id, leo.id).outof], [3, null]);
   assert.equal(P.get(cl.id, step.id, leo.id).outof, null, 'a game that is not an activity is left as it was (a bare 40)');
+  assert.equal(P.backfillOutof(), 0, 'once');
+});
+
+test('audit 6 follow-up: the backfill reads the versions a student could have played, never one saved after, never a guess', async () => {
+  const { canvasTag } = await import('../../server/services/canvaskit.js');
+  const { setting } = await import('../../server/db.js');
+  // A column game from the Builder's plan path (a generator, 8 a set) on 1.6.0, as Barnyard Add-Up was.
+  const pageOf = (count, kit = '1.6.0') => `<title>B</title>\n${canvasTag(kit)}\n<div id="oc-app"></div>\n<script type="application/json" id="oc-activity">\n${JSON.stringify({ config: { lang: 'en', support: 'guided', supports: ['guided'], count }, task: { title: 'Barnyard Add-Up' }, gen: { tool: 'digits.add', digits: 2, regroup: 'some' }, steps: {}, hints: {} })}\n</script>\n<script>Oc.activity(JSON.parse(document.getElementById('oc-activity').textContent));</script>`;
+  assert.deepEqual([P.setSizeOf(pageOf(8)), P.setSizeOf(pageOf(6, '1.6.1')), P.setSizeOf('<p>arcade</p>')], [8, 6, null]);
+  const T0 = Date.now() - 3600e3;
+  const gameWith = (title, list) => {
+    const gg = games.createGame(boss.id, { title });
+    const vs = list.map(([html, at]) => { const vv = games.addVersion(gg.id, html, { createdBy: boss.id, safetyStatus: 'pass' }); q.run('UPDATE game_versions SET created_at=? WHERE id=?', at, vv.id); return vv; });
+    q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", vs.at(-1).id, gg.id);
+    const les = L.createLesson(ana, oak.id, { title }).lesson;
+    const st = L.addStep(ana, les.id, { kind: 'game', gameId: gg.id, body: 'Play' }).step;
+    return { st, acl: L.assign(ana, cls.id, les.id, {}).classLesson };
+  };
+  const play = async (x, who, score, at) => {
+    await as(who)(`/api/progress/${x.acl.id}/${x.st.id}/game`, { method: 'POST', body: { event: 'end', score, won: true } });
+    q.run('UPDATE step_progress SET done_at=?, updated_at=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', at, at, x.acl.id, x.st.id, who.id);
+  };
+  // Played 8/8 on the set of 8; re-saved later as a set of 6 (the published version now): the first run read only the
+  // published version (8 does not fit in 6) and left it unscored. The version played is the one before.
+  const barn = gameWith('Barnyard Add-Up', [[pageOf(8), T0], [pageOf(6, '1.6.1'), T0 + 20e3]]);
+  await play(barn, mia, 8, T0 + 10e3);
+  // Two sets saved before the play (5, then 8): a score of 7 fits only the 8; a score of 4 fits both, so it stays unknown.
+  const two = gameWith('Two sets', [[pageOf(5), T0], [pageOf(8), T0 + 5e3]]);
+  await play(two, mia, 7, T0 + 10e3); await play(two, leo, 4, T0 + 10e3);
+  // A game whose earlier version was not an activity: that one could have been the one played.
+  const mixed = gameWith('Mixed', [['<title>x</title><p>arcade</p>', T0], [pageOf(8), T0 + 5e3]]);
+  await play(mixed, mia, 8, T0 + 10e3);
+  setting('progress.outof.backfill2', '0');
+  assert.equal(P.backfillOutof(), 2);
+  assert.equal(P.get(barn.acl.id, barn.st.id, mia.id).outof, 8, 'Barnyard: 8/8 counts');
+  assert.deepEqual([P.get(two.acl.id, two.st.id, mia.id).outof, P.get(two.acl.id, two.st.id, leo.id).outof], [8, null], 'never a guess between sizes');
+  assert.equal(P.get(mixed.acl.id, mixed.st.id, mia.id).outof, null);
+  assert.deepEqual(SC.classItems(cls.id).get(`${mia.id}:${barn.acl.id}`).map(it => [it.kind, it.earned, it.possible]), [['game', 8, 8]]);
   assert.equal(P.backfillOutof(), 0, 'once');
 });

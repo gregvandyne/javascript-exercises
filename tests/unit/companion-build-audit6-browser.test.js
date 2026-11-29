@@ -86,3 +86,46 @@ for (const [vp, scheme, label] of [[{ width: 1280, height: 800 }, 'light', 'lapt
     await ctx.close();
   });
 }
+
+// The audit 6 follow-up (docs/decisions.md "Audit 6 follow-up (29 Nov)"): the preview on an older version ("Version 3 of
+// 4") when Save is pressed. Save keeps the newest (version 4) as version 5, and the sheet says so; after it the preview,
+// the picker, the docked chat's line and Reload are all on version 5.
+const srcVersion = id => { const s = document.getElementById('st-frame').getAttribute('src') || ''; try { return JSON.parse(atob(s.split('/frame/')[1].split('.')[0].replace(/-/g, '+').replace(/_/g, '/'))).v === id; } catch { return false; } };
+for (const [vp, scheme, label] of [[{ width: 1280, height: 800 }, 'light', 'laptop light'], [{ width: 390, height: 844 }, 'dark', 'phone dark']]) {
+  test(`Studio in Chromium, ${label}: Save with an older version in the preview shows the saved version everywhere`, { skip, timeout: 120000 }, async () => {
+    const t = teacherNow();
+    const g = games.createGame(t.id, { title: 'Fruit Market', icon: '🍎' });
+    const vs = [1, 2, 3, 4].map(n => games.addVersion(g.id, page(n), { notes: `Version ${n}`, createdBy: t.id, safetyStatus: 'pass' }));
+    const { ctx, page: p, errors } = await open(vp, scheme, t);
+    await p.goto(`${BASE}/studio/${g.id}`);
+    await p.frameLocator('#st-frame').locator('h1', { hasText: 'Fruit Market 4' }).waitFor({ timeout: 15000 });
+    assert.equal(await p.locator('#st-vsel').count(), 1, 'the chat is docked: the Version picker is there');
+    // The picker on version 3 of 4: the preview and the chat's line follow it.
+    await p.selectOption('#st-vsel', vs[2].id);
+    await p.frameLocator('#st-frame').locator('h1', { hasText: 'Fruit Market 3' }).waitFor({ timeout: 15000 });
+    await p.waitForFunction(() => /Studio, version 3/.test((document.getElementById('oc-sees') || {}).textContent || ''), null, { timeout: 10000 });
+    await p.click('#st-save');
+    const older = await p.locator('.st-save-older').textContent();
+    assert.match(older, /The preview shows version 3\. Save keeps the newest, version 4, as version 5\. To keep version 3 instead, use "Bring back" in Versions\./);
+    await p.click('#saveform button[type="submit"]');
+    await p.waitForFunction(() => /Saved as version 5/.test(document.body.innerText), null, { timeout: 15000 });
+    const v5 = games.getGame(g.id).current_version_id;
+    assert.equal(games.getVersion(v5).number, 5);
+    assert.equal(games.getVersion(v5).html, page(4), 'Save kept the newest version (4), not the one in the preview');
+    await p.waitForFunction(srcVersion, v5, { timeout: 10000 });
+    await p.frameLocator('#st-frame').locator('h1', { hasText: 'Fruit Market 4' }).waitFor({ timeout: 15000 });
+    assert.match(await p.locator('#st-vsel').evaluate(s => s.options[s.selectedIndex].textContent), /Version 5 of 5/, 'the picker');
+    assert.equal((await p.textContent('#oc-sees')).trim(), 'Studio, version 5', 'the docked chat sees the saved version');
+    // Reload keeps the saved version.
+    await p.click('#st-reload');
+    await p.waitForTimeout(400);
+    await p.frameLocator('#st-frame').locator('h1', { hasText: 'Fruit Market 4' }).waitFor({ timeout: 15000 });
+    assert.equal(versionOf(await p.getAttribute('#st-frame', 'src')), v5, 'Reload: still version 5');
+    // On the newest version, the sheet has no such line.
+    await p.click('#st-save');
+    await p.waitForSelector('#saveform');
+    assert.equal(await p.locator('.st-save-older').count(), 0);
+    assert.deepEqual(errors, [], 'no page errors');
+    await ctx.close();
+  });
+}

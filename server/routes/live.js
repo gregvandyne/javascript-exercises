@@ -44,6 +44,7 @@ import * as ATL from '../live/atlas.js';
 import * as TUG from '../live/tug.js';
 import * as DOO from '../live/doodle.js';
 import { tug as tugGen } from '../live/tug-gen.js';
+import { playedHtml } from '../builder/activity-data.js';
 import { familyOfOwner, familiesOn } from '../services/family.js';
 import { isGrownup } from '../auth.js';
 import * as V from '../views/live.js';
@@ -600,7 +601,7 @@ router.get('/live/frame/:token', on, (req, res) => {
   } else {
     const v = games.getVersion(s.versionId);
     if (!v || v.id !== tok.v) return sendFrameText(res, 404, t('errors.api.notFound'));
-    gameHtml = v.html; cacheKey = v.id;
+    gameHtml = playedHtml(v); cacheKey = v.id;   // an older classroom activity on the newest kit, as in /frame/:token
   }
   const tl = tFor(lang);
   const init = {

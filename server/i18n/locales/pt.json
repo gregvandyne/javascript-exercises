@@ -2692,7 +2692,8 @@
         "label": "Dê um nome (pode pular)",
         "placeholder": "Meu favorito até agora",
         "hint": "Toda mudança fica guardada de qualquer jeito. Salvar coloca uma ⭐ para ficar fácil de achar depois.",
-        "button": "Salvar"
+        "button": "Salvar",
+        "older": "A pré-visualização mostra a versão {shown}. Salvar guarda a mais recente, a versão {newest}, como versão {next}. Para ficar com a versão {shown}, use “{back}” em {list}."
       },
       "versions": {
         "none": "Nenhuma versão ainda. Peça ao Construtor para fazer seu jogo!",

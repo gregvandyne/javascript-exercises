@@ -2692,7 +2692,8 @@
         "label": "Gib ihr einen Namen (kannst du auch weglassen)",
         "placeholder": "Mein Liebling bis jetzt",
         "hint": "Jede Änderung wird sowieso aufgehoben. Speichern setzt einen ⭐ dazu, damit du sie später leicht findest.",
-        "button": "Speichern"
+        "button": "Speichern",
+        "older": "Die Vorschau zeigt Version {shown}. Speichern sichert die neueste, Version {newest}, als Version {next}. Um stattdessen Version {shown} zu behalten, nutze „{back}“ unter {list}."
       },
       "versions": {
         "none": "Noch keine Versionen. Bitte den Baumeister, dein Spiel zu machen!",

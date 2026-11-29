@@ -133,6 +133,27 @@ export function upgradeCanvas(html) {
   return st && st.ok ? out : null;
 }
 
+/**
+ * The page a version plays: a classroom activity on an older Oomba Canvas plays on the newest kit when that kit's
+ * self-test takes its data (upgradeCanvas: only the pinned kit tag changes; the data, task, steps and hints are the
+ * version's own, byte for byte), so an assigned activity built before a kit fix gets it without being saved again. The
+ * stored version is never changed (Restore, the Studio's history and the Activity panel see it as it is); a version the
+ * newest kit does not take plays on its own kit. One rule wherever a version is played or printed: the game frame
+ * (/frame/:token: a student's lesson step, the teacher's Play, Homeroom, the Studio's preview of any version and its "As
+ * a student"), the live frame and an activity's printed sheet. Worked out once per version (versions never change).
+ * docs/decisions.md "Canvas games on Progress: audit 6" and "Audit 6 follow-up (29 Nov)". v: { id, html }.
+ */
+const played = new Map();
+export function playedHtml(v) {
+  if (!v || !canvasVersion(v.html)) return v ? v.html : '';
+  if (!played.has(v.id)) {
+    if (played.size >= 500) played.delete(played.keys().next().value);
+    let up = null; try { up = upgradeCanvas(v.html); } catch { up = null; }
+    played.set(v.id, up);
+  }
+  return played.get(v.id) || v.html;
+}
+
 /** The changes the page lists ([{ k, n? }]) -> the same, cleaned (known kinds, small numbers, no repeats, at most 12). */
 export function cleanChanges(list) {
   const out = [], seen = new Set();

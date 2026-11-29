@@ -2691,7 +2691,8 @@
         "label": "Donne-lui un nom (tu peux passer cette étape)",
         "placeholder": "Ma version préférée",
         "hint": "Chaque changement est gardé de toute façon. Enregistrer ajoute une ⭐ pour la retrouver facilement.",
-        "button": "Enregistrer"
+        "button": "Enregistrer",
+        "older": "L'aperçu montre la version {shown}. Enregistrer garde la plus récente, la version {newest}, comme version {next}. Pour garder plutôt la version {shown}, utilise « {back} » dans {list}."
       },
       "versions": {
         "none": "Pas encore de versions. Demande au Constructeur de créer ton jeu !",

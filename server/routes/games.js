@@ -41,7 +41,7 @@ import { cleanText } from '../services/textfilter.js';
 import { PRINTERS } from '../services/game-print.js';
 import { canvasPrintable, cleanCanvasPrintDoc, canvasPrintHtml } from '../services/canvas-print.js';
 import { canvasVersion, activityData } from '../services/canvaskit.js';
-import { upgradeCanvas } from '../builder/activity-data.js';
+import { playedHtml } from '../builder/activity-data.js';
 import { hasModel } from '../builder/anthropic.js';
 import { onlineGame } from './match.js';
 import fs from 'node:fs';
@@ -547,22 +547,9 @@ router.get('/frame/:token', (req, res) => {
   sendFrame(res, frameDocument(playedHtml(v), init), frameOrigins(req));
 });
 
-/** The page a version plays: a classroom activity on an older Oomba Canvas plays on the newest kit when that kit's
- *  self-test takes its data (activity-data.js upgradeCanvas: only the pinned kit tag changes; the data, task, steps and
- *  hints are the version's own, byte for byte), so an assigned activity built before a kit fix gets it without being
- *  saved again. The stored version is never changed (Restore, the Studio's history and the Activity panel see it as it
- *  is); a version the newest kit does not take plays on its own kit. Worked out once per version (versions never
- *  change). docs/decisions.md "Canvas games on Progress: audit 6". */
-const played = new Map();
-export function playedHtml(v) {
-  if (!canvasVersion(v.html)) return v.html;
-  if (!played.has(v.id)) {
-    if (played.size >= 500) played.delete(played.keys().next().value);
-    let up = null; try { up = upgradeCanvas(v.html); } catch { up = null; }
-    played.set(v.id, up);
-  }
-  return played.get(v.id) || v.html;
-}
+// The page a version plays (activity-data.js playedHtml): one rule for every place a version is played or printed (this
+// frame, the live frame, an activity's printed sheet). Exported here too for the tests that read it from this route.
+export { playedHtml };
 
 // ---- APIs used by game.js / play.js ----
 function apiGame(req, res) {
@@ -1019,7 +1006,7 @@ router.post('/api/games/:id/print', rateLimit('game-print', 20, 60e3, 'errors.ap
       if (!s) return res.status(404).json({ error: req.t('game.api.notFound'), code: 'noSet' });
       set = { items: s.items, code: gameSets.codeOf(s.id), link: `${requestOrigin(req)}/play/${g.slug}?chapter=${s.id}&lock=1` };
     }
-    const out = canvasPrintHtml(v.html, r.doc, { t: req.t, dir: localeInfo(req.locale).dir, lang: req.locale, set });
+    const out = canvasPrintHtml(playedHtml(v), r.doc, { t: req.t, dir: localeInfo(req.locale).dir, lang: req.locale, set });
     return out ? res.json({ html: out }) : res.status(404).json({ error: req.t('game.api.notFound') });
   }
   const r = printer.clean((req.body || {}).doc);

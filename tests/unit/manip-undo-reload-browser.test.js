@@ -148,3 +148,58 @@ test('Oomba\'s change: a reload keeps its Undo (under the answer and the board\'
     await ctx.close();
   } finally { CO.hooks.create = null; await C.allSettled(); CO.reset(boss); }
 });
+
+// The audit 6 follow-up (docs/decisions.md "Audit 6 follow-up (29 Nov)"): a board like the audit's "Base Ten Blocks: 245"
+// (a place-value chart, 2 flats, 4 rods and 5 units, all from the palette, so the chart settles them in its columns), a
+// unit added, then a reload after the autosave and a reload before it (the page's last save on the way out): Undo is on
+// both times and takes away exactly the added unit.
+const palAdd = async (page, re, n = 1) => {
+  for (let j = 0; j < n; j++) {
+    const pal = page.locator('#mp-palette .mp-pal'), c = await pal.count();
+    for (let i = 0; i < c; i++) if (re.test(await pal.nth(i).textContent())) { await pal.nth(i).click(); break; }
+    await page.waitForTimeout(60);
+  }
+};
+test('a Base Ten Blocks board with a chart and several blocks: the added unit\'s Undo survives a reload, after the autosave and before it', { skip, timeout: 90000 }, async () => {
+  const { ctx, page, errors } = await open(boss, '#base-ten-blocks');
+  await palAdd(page, /place-value chart/i);
+  await palAdd(page, /Flat$/, 2); await palAdd(page, /Rod$/, 4); await palAdd(page, /Unit$/, 5);
+  const n = await pieces(page);
+  assert.equal(n, 11, '2 flats, 4 rods and 5 units');
+  await savedNow(page);
+  await reload(page);
+  assert.equal(await pieces(page), n);
+  for (const wait of [2600, 150]) {
+    await palAdd(page, /Unit$/);
+    assert.equal(await pieces(page), n + 1);
+    await page.waitForTimeout(wait);
+    await reload(page);
+    assert.equal(await pieces(page), n + 1, `the added unit came back (reload after ${wait} ms)`);
+    assert.equal(await undoOn(page), true, `Undo is on after the reload (${wait} ms after the change)`);
+    await page.click(UNDO);
+    assert.equal(await pieces(page), n, 'Undo takes away the added unit');
+    await page.waitForTimeout(2600);
+    await reload(page);
+    assert.equal(await pieces(page), n);
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('a deploy reaches the browser: page scripts carry this boot\'s ?v= (a year in the cache, a new address each boot); modules they import without it are checked every load', { skip }, async () => {
+  const cookie = cookieOf(boss.id);
+  const html = await (await fetch(`${BASE}/manipulatives`, { headers: { cookie } })).text();
+  const v = (/\/js\/manip\.js\?v=([a-z0-9]+)/.exec(html) || [])[1];
+  assert.ok(v, 'the page names /js/manip.js with ?v=');
+  const { VERSION } = await import('../../server/views/layout.js');
+  assert.equal(v, VERSION, 'the ?v= is this boot\'s');
+  const main = await fetch(`${BASE}/js/manip.js?v=${v}`);
+  assert.match(main.headers.get('cache-control'), /max-age=31536000/);
+  for (const f of ['/js/manip-data.js', '/js/manip.js', '/js/studio.js', '/css/studio.css']) {
+    const r = await fetch(BASE + f);
+    assert.equal(r.status, 200, f);
+    assert.equal(r.headers.get('cache-control'), 'no-cache', `${f} without ?v= is checked on every load`);
+  }
+  const pg = await fetch(`${BASE}/manipulatives`, { headers: { cookie } });
+  assert.ok(!/max-age=[1-9]/.test(pg.headers.get('cache-control') || ''), 'the page itself is never kept as fresh');
+});

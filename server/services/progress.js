@@ -294,33 +294,48 @@ export function gameProgress(u, clId, stepId, { done: n, total, score, label = '
   const better = !old || old.score === null || s > old.score || (s === old.score && isPart(old.label) && partDone(old.label) <= d);
   return ok({ row: upsert(clId, stepId, u.id, better ? { score: s, label: part, outof: s <= all ? all : null, ...(old && old.helped ? { helped: 0 } : {}) } : {}) });
 }
-/** Once (audit 6): a classroom activity's game steps finished before step_progress.outof existed get what their score is
- *  out of from the activity the step plays now (its published version: the set its kit deals, the fixed problems or the
- *  generator's count), only where the score fits in it, so sets played before the fix show on the Score too. Other
- *  games (Arithmetic Lab's sets vary) are left as they were. -> rows filled. */
-export function backfillOutof() {
-  if (setting('progress.outof.backfill') === '1') return 0;
+/** The size of the set a classroom activity version deals (its fixed problems, or the generator's count), by the kit it
+ *  was saved on (the newest kit's rules when that kit has none): a whole number 1-500, or null (not an activity, no
+ *  data, anything unreadable). */
+export function setSizeOf(html) {
+  try {
+    const kv = canvasVersion(html), d = kv && activityData(html);
+    const kit = d && d.data ? canvasKit(kv) : null, logic = kit && kit.logic && typeof kit.logic.deal === 'function' ? kit.logic : d && d.data ? canvasKit(CANVAS_LATEST).logic : null;
+    const len = logic ? logic.deal(d.data, { seed: 1 }).length : 0;
+    return Number.isInteger(len) && len >= 1 && len <= 500 ? len : null;
+  } catch { return null; }
+}
+/** Once at start (audit 6 and its follow-up): a classroom activity's game steps finished with no record of what the score
+ *  is out of (sets played before step_progress.outof existed) get it where it can be known safely. Which version a
+ *  student played is not kept, but it is one of the game's versions saved before the row was last written (its best
+ *  score is never newer), and a version whose
+ *  set is smaller than the score cannot have been it. The total is filled only when every one of those versions is a
+ *  classroom activity and the ones the score fits in all deal a set of one size: never a guess between two sizes, never
+ *  for a game with a version that is not an activity (Arithmetic Lab's sets vary; an arcade game has no set). The first
+ *  run (#721, setting progress.outof.backfill) read only the version published at start, so a play on an earlier
+ *  version, or a game re-saved later with another set, was missed or not told apart; this rule runs once more under its
+ *  own setting. -> rows filled. */
+export function backfillOutof(key = 'progress.outof.backfill2') {
+  if (setting(key) === '1') return 0;
   let n = 0;
-  const sets = new Map();
-  const setOf = gameId => {
-    if (sets.has(gameId)) return sets.get(gameId);
-    let total = null;
-    try {
-      const g = games.getGame(gameId), v = g && g.source !== 'seed' && g.published_version_id ? games.getVersion(g.published_version_id) : null;
-      const kv = v && canvasVersion(v.html), d = kv && activityData(v.html);
-      const kit = d && d.data ? canvasKit(kv) : null, logic = kit && kit.logic && typeof kit.logic.deal === 'function' ? kit.logic : d && d.data ? canvasKit(CANVAS_LATEST).logic : null;
-      const len = logic ? logic.deal(d.data, { seed: 1 }).length : 0;
-      total = Number.isInteger(len) && len >= 1 && len <= 500 ? len : null;
-    } catch { total = null; }
-    sets.set(gameId, total);
-    return total;
+  const sizes = new Map(), lists = new Map();
+  const sizeOf = v => { if (!sizes.has(v.id)) sizes.set(v.id, setSizeOf(v.html)); return sizes.get(v.id); };
+  const versionsOf = gameId => {
+    if (!lists.has(gameId)) {
+      const g = games.getGame(gameId);
+      lists.set(gameId, !g || g.source === 'seed' ? [] : q.all('SELECT id, html, created_at FROM game_versions WHERE game_id=? ORDER BY number', gameId));
+    }
+    return lists.get(gameId);
   };
-  for (const r of q.all(`SELECT p.class_lesson_id cl, p.step_id sid, p.user_id u, p.score, s.game_id FROM step_progress p JOIN lesson_steps s ON s.id=p.step_id
+  for (const r of q.all(`SELECT p.class_lesson_id cl, p.step_id sid, p.user_id u, p.score, MAX(COALESCE(p.done_at, 0), p.updated_at) at, s.game_id FROM step_progress p JOIN lesson_steps s ON s.id=p.step_id
       WHERE s.kind='game' AND s.game_id IS NOT NULL AND p.status='done' AND p.score IS NOT NULL AND p.outof IS NULL`)) {
-    const total = setOf(r.game_id);
-    if (total && r.score <= total) { q.run('UPDATE step_progress SET outof=? WHERE class_lesson_id=? AND step_id=? AND user_id=?', total, r.cl, r.sid, r.u); n++; }
+    const before = versionsOf(r.game_id).filter(v => v.created_at <= r.at), all = before.map(sizeOf);
+    if (!all.length || all.some(x => x === null)) continue;   // a version that is not an activity could have been the one played
+    const fit = [...new Set(all.filter(x => x >= r.score))];
+    if (fit.length !== 1) continue;   // the score fits no set, or sets of two sizes
+    q.run('UPDATE step_progress SET outof=? WHERE class_lesson_id=? AND step_id=? AND user_id=? AND outof IS NULL', fit[0], r.cl, r.sid, r.u); n++;
   }
-  setting('progress.outof.backfill', '1');
+  setting(key, '1');
   return n;
 }
 // After every module has loaded (this one is in import cycles); a failure leaves the setting unset, so the next start tries again.

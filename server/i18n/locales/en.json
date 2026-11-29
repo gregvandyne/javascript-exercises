@@ -2779,7 +2779,8 @@
         "label": "Give it a name (you can skip this)",
         "placeholder": "My favorite so far",
         "hint": "Every change is kept anyway. Saving adds a ⭐ so it is easy to find later.",
-        "button": "Save"
+        "button": "Save",
+        "older": "The preview shows version {shown}. Save keeps the newest, version {newest}, as version {next}. To keep version {shown} instead, use \"{back}\" in {list}."
       },
       "versions": {
         "none": "No versions yet. Ask the Builder to make your game!",
