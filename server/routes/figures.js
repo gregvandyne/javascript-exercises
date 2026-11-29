@@ -22,13 +22,13 @@
 //   POST /api/figures/worksheets/:id               title and grade;  POST .../delete
 //   POST /api/figures/worksheets/:id/items         add a question ({ item } or { kind } for a starter)
 //   POST /api/figures/worksheets/:id/items/:item   change a question; .../delete, .../move ({ dir }), .../regen
-//   POST /api/figures/start                        "Describe what you need" on the menu ({ text, purpose, grade }): a new
-//                                                  worksheet or test with the companion's first turn on it running
-//                                                  (services/companion.js startSheet; Oomba is one chat everywhere)
+//   POST /api/figures/start                        "Describe what you need" on the menu ({ text, purpose, grade }): the
+//                                                  request in the Oomba chat with its ask (or plan) card; nothing is made
+//                                                  until Make it (services/companion-tools.js) -> { ok, chat }
 //   POST /api/figures/worksheets/:id/ready/dismiss the menu's "finished while you were away" notice, dismissed
 //   POST /api/figures/worksheets/:id/chat/dismiss  the menu's "finished while you were away" notice, dismissed
-//   POST /api/figures/worksheets/:id/draft         the old one-shot draft ({ brief, grade, count }), kept for one release
-//   POST /api/figures/worksheets/:id/draft-test    the old one-shot test draft ({ topic, grade, subject, count }), kept for one release
+//   POST /api/figures/worksheets/:id/draft         retired (410 moved): drafting with AI is in the Oomba chat now
+//   POST /api/figures/worksheets/:id/draft-test    retired (410 moved), as /draft
 //   POST /api/figures/worksheets/:id/items/:item/swap   "Swap figure" ({ kind })
 //   POST /api/figures/worksheets/:id/save-to-lesson     a lesson set's questions become its lesson's Figure step
 //   POST /api/figures/worksheets/:id/assign        Assign to class ({ classId, opensAt, dueAt, showAnswers }): a lesson with
@@ -42,6 +42,7 @@ import { figTag } from '../services/figlibs.js';
 import * as F from '../services/figures.js';
 import * as FS from '../services/figures-steps.js';
 import * as CO from '../services/companion.js';
+import * as CT from '../services/companion-tools.js';
 import { canHost as manipHost } from '../services/manipulatives.js';
 import * as S from '../services/schools.js';
 import { planLink } from '../services/teacher-tools.js';
@@ -296,11 +297,6 @@ router.post('/api/figures/worksheets/:id/save-to-lesson', rateLimit('figures-ass
   }
   res.json({ ok: true, lessonId: r.lesson.id, stepId: r.step.id, redirect: `/teach/lessons/${r.lesson.id}?figures=saved#steps` });
 });
-router.post('/api/figures/worksheets/:id/draft-test', rateLimit('figures-ai', 30, 3600e3), async (req, res) => {
-  const { topic, grade, subject, count } = body(req);
-  const r = await F.draftTest(req.user, req.params.id, { topic, grade, subject, count });
-  return r.ok ? res.json({ ...r, worksheet: view(req, req.params.id) }) : fail(req, res, r);
-});
 router.post('/api/figures/worksheets/:id/items/:item/regen', rateLimit('figures-gen', 900, 3600e3), (req, res) => sendSheet(req, res, F.regenItem(req.user, req.params.id, req.params.item)));
 router.post('/api/figures/worksheets/:id/assign', rateLimit('figures-assign', 60, 3600e3), (req, res) => {
   const b = body(req);
@@ -318,14 +314,11 @@ const CHAT_CODES = ['words', 'personal', 'brief', 'chatBusy', 'otherBusy', 'notF
 const chatFail = (req, res, r) => res.status(CHAT_STATUS[r.code] || 400).json({ error: req.t(`js.companion.err.${CHAT_CODES.includes(r.code) ? r.code : 'other'}`), code: r.code });
 router.post('/api/figures/start', rateLimit('figures-ai', 30, 3600e3), (req, res) => {
   const b = body(req);
-  const r = CO.startSheet(req.user, { text: b.text, purpose: b.purpose === 'test' ? 'test' : 'worksheet', grade: b.grade, lang: req.locale || 'en' });
-  return r.ok ? res.json({ ok: true, id: r.id, redirect: `/figures/worksheets/${r.id}` }) : chatFail(req, res, r);
+  const r = CT.startFromPage(req.user, { kind: 'sheet', words: b.text, purpose: b.purpose === 'test' ? 'test' : b.purpose === 'worksheet' ? 'worksheet' : '', grade: b.grade, lang: req.locale || 'en', t: req.t });
+  return r.ok ? res.json({ ok: true, chat: CO.dress(req.user, r.chat, req.t) }) : chatFail(req, res, r);
 });
 router.post('/api/figures/worksheets/:id/ready/dismiss', (req, res) => res.json(CO.dismissSheet(req.user, req.params.id)));
-// The old one-shot drafts (before Oomba's chat), kept for one release for pages still open; the page no longer calls them.
-router.post('/api/figures/worksheets/:id/draft', rateLimit('figures-ai', 30, 3600e3), async (req, res) => {
-  const { brief, grade, count } = body(req);
-  const r = await F.draftWorksheet(req.user, req.params.id, { brief, grade, count });
-  return r.ok ? res.json({ ...r, worksheet: view(req, req.params.id) }) : fail(req, res, r);
-});
+// The old one-shot drafts (before Oomba's chat), retired: drafting with AI is in the Oomba chat now
+// (services/companion-tools.js). A page still open from before gets a plain answer that says so; nothing is drafted.
+router.post(['/api/figures/worksheets/:id/draft', '/api/figures/worksheets/:id/draft-test'], (req, res) => res.status(410).json({ error: req.t('figures.errors.moved'), code: 'moved' }));
 

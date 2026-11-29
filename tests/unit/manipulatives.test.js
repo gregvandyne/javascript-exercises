@@ -269,6 +269,9 @@ test('sticky notes and labels go through the site\'s word rules; boards are rebu
   assert.equal(st.__ann.notes.length, 12); assert.deepEqual([st.__ann.notes[0].x, st.__ann.notes[0].y], [1, 0]); assert.equal(st.__ann.strokes[0].c, '#FF6B4A');
 });
 
+// The draft job's service (services/manip-drafts.js start); its POST route is retired (410: drafting with AI is in the Oomba
+// chat now, services/companion-tools.js, which runs the same runDraft / sanitizeDraft).
+const startDraft = (u, body) => { const r = DR.start(u, body); return { status: r.ok ? 200 : r.code === 'notFound' ? 404 : 400, json: r.ok ? r : { code: r.code } }; };
 test('the AI drafter: hosts only, through the site\'s AI client with the configured model; no names in; the model says what, the code checks it and lays it out', async () => {
   const w = world();
   const calls = [];
@@ -279,7 +282,7 @@ test('the AI drafter: hosts only, through the site\'s AI client with the configu
     const times = ['3:00', '7:30', '9:15', '11:45', '3:00', '12:10', '6:05', '25:99'];
     reply = { title: 'What time is it? '.repeat(10), steps: ['Write the time under each clock.', 'damn shit', 'Visit www.example.com'], items: times.map(t => ({ time: t, box: 'answer', x: 0.5, y: 0.5 })) };
     // The draft runs on the server (services/manip-drafts.js): the answer is the job; it lands as a recent board.
-    const started = await as(boss)('/api/manipulatives/draft', { method: 'POST', body: { tool: 'clock', brief: 'Create 8 different clocks with different times for my students to determine the time of each', task: 'not a real task' } });
+    const started = startDraft(boss, { tool: 'clock', brief: 'Create 8 different clocks with different times for my students to determine the time of each', task: 'not a real task' });
     assert.equal(started.status, 200); assert.ok(started.json.job.id);
     await DR.settled(started.json.job.id);
     const job = (await as(boss)('/api/manipulatives/draft')).json.job;
@@ -307,9 +310,9 @@ test('the AI drafter: hosts only, through the site\'s AI client with the configu
     assert.deepEqual(boxes.map(o => o.st.key).slice(0, 2), ['3:00', '7:30']);
     // A student's name in the brief never reaches the AI.
     const n = calls.length;
-    const named = await as(boss)('/api/manipulatives/draft', { method: 'POST', body: { tool: 'clock', brief: 'A clock lesson for Ada and her friends' } });
+    const named = startDraft(boss, { tool: 'clock', brief: 'A clock lesson for Ada and her friends' });
     assert.equal(named.status, 400); assert.equal(named.json.code, 'names'); assert.equal(calls.length, n);
-    assert.equal((await as(boss)('/api/manipulatives/draft', { method: 'POST', body: { tool: 'clock', brief: 'shit' } })).json.code, 'words');
+    assert.equal((startDraft(boss, { tool: 'clock', brief: 'shit' })).json.code, 'words');
     // More than 12 asked for: 12, and the step says so.
     reply = { title: 'Lots', steps: ['Read each clock.'], items: Array.from({ length: 20 }, (_, i) => ({ time: `${(i % 12) + 1}:${String((i * 5) % 60).padStart(2, '0')}`, box: 'answer' })) };
     const big = (await M.draftLesson(boss, { tool: 'clock', brief: 'twenty clocks please' })).draft;

@@ -64,3 +64,31 @@
 .ocb-vers span{display:inline-flex;align-items:center;gap:4px}
 .ocb-vers select{min-height:36px;max-width:100%;padding:4px 8px;border-radius:10px;border:2px solid var(--line);background:var(--card-2);color:var(--text);font:inherit;font-weight:700}
 .ocb-vers select:focus-visible{outline:3px solid var(--accent-line);outline-offset:2px}
+
+/* Boards, worksheets and tests made in the chat (public/js/companion-tools.js; docs/decisions.md "Manipulatives and
+   Figures AI in the chat (29 Nov)"): the ask card's fields and chips, the done card's preview of the board (its steps and
+   tasks, with their answer keys) or the sheet (its first questions with their figures). Stacks at 390 px; RTL by
+   logical properties; the figures keep the kit's own colours. */
+.mk-ask h4{margin:0 0 2px}
+.mk-q{gap:4px}
+.mk-l{font-weight:800;font-size:.9rem}
+.mk-in{width:100%;box-sizing:border-box;min-height:40px}
+.mk-chips{display:flex;flex-wrap:wrap;gap:6px}
+.mk-chip{min-height:40px;min-width:44px;padding:6px 12px;border:0;border-radius:999px;background:var(--card-2);color:var(--text);font:inherit;font-weight:700;font-size:.88rem;cursor:pointer;box-shadow:inset 0 0 0 2px var(--line);display:inline-flex;align-items:center;gap:6px}
+.mk-chip:focus-visible{outline:3px solid var(--accent-line);outline-offset:2px}
+.mk-chip.on{background:color-mix(in srgb,var(--accent-line) 16%,var(--card));box-shadow:inset 0 0 0 2px var(--accent-line)}
+.mk-pv{border-radius:12px;background:var(--card-2);padding:10px;display:flex;flex-direction:column;gap:6px;max-height:320px;overflow:auto}
+.mk-pv-wait{min-height:64px;align-items:center;justify-content:center}
+.mk-pvh{margin:0;font-weight:800;font-size:.86rem}
+.mk-bsteps{margin:0;padding-inline-start:18px;font-size:.84rem;line-height:1.4}
+.mk-bitems,.mk-sqs{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:6px}
+.mk-bi{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;font-size:.84rem;padding:6px 8px;border-radius:10px;background:var(--card)}
+.mk-bi>b{flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:var(--card-2);font-size:.78rem}
+.mk-bi>span:first-of-type{flex:1;min-width:0;overflow-wrap:anywhere}
+.mk-key{display:inline-flex;align-items:center;gap:4px;font-size:.76rem;font-weight:800;color:var(--good, #1f9d63);white-space:nowrap}
+.mk-sq{display:flex;gap:10px;align-items:flex-start;padding:6px;border-radius:10px;background:var(--card)}
+.mk-sq p{margin:0 0 4px;font-size:.85rem;line-height:1.4;overflow-wrap:anywhere}
+.mk-fig{flex:none;width:96px;background:#fff;border-radius:8px;padding:4px}
+.mk-fig svg{display:block;width:100%;height:auto}
+.mk-undone{opacity:.8}
+@media (max-width:420px){.mk-fig{width:76px}}

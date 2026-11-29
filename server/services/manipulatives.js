@@ -957,7 +957,7 @@ export function namesIn(u, brief) {
   return false;
 }
 const PT_HINT = ', points and pegs as {"x": 1, "y": 2}, pieces as {"kind": "...", "count": 3}';
-function prompt(tl, { grade, brief, task }) {
+function prompt(tl, { grade, brief, task, current }) {
   return [
     'You are preparing a practice board for a teacher, on a virtual math manipulatives tool. You decide WHAT goes on it; the app decides where.',
     `Tool: ${tl.name} (grades ${grade || tl.grades}).`,
@@ -971,6 +971,9 @@ function prompt(tl, { grade, brief, task }) {
     'title: a short title for the board (under 60 characters).',
     `Answer with one JSON object and nothing else, shaped like {"title": "...", "steps": ["..."], "items": [{"box": "answer", ...the settings above...}]}. Use only the settings listed for this tool; numbers as numbers, lists as arrays${PT_HINT}.`,
     `<lesson>\n${brief}${task ? `\nBased on this library task: ${task}` : ''}\n</lesson>`,
+    // A change asked in the Oomba chat (services/companion-tools.js): the board as it is now, in the same form (never
+    // sticky notes, pen marks or typed answers: manip-chat.js boardContext), and the whole new board comes back.
+    ...(current ? [`The board is like this now (the same form as your answer):\n<board>\n${String(current).slice(0, 8000)}\n</board>\nChange it as the lesson asks and send the WHOLE new board: keep the title, steps and items the teacher did not ask to change as they are.`] : []),
   ].join('\n');
 }
 /** Without the AI (no key, the AI budget is resting, or the AI failed or didn't answer in time): the tool's usual
@@ -1023,7 +1026,7 @@ export async function runDraft(u, r, at = {}) {
       // past the budget in production (22 Nov 2026, two drafts timed out with no answer). The model writes plain JSON
       // to the shape in the prompt; sanitizeDraft checks every field anyway.
       output_config: { effort: 'low' },
-      messages: [{ role: 'user', content: prompt(tl, { grade: r.grade, brief: r.brief, task: r.task }) }],
+      messages: [{ role: 'user', content: prompt(tl, { grade: r.grade, brief: r.brief, task: r.task, current: r.current }) }],
     });
     if (res && res.usage) aiBudget.recordUsage(res.model || config.builderModel, res.usage);
     const block = ((res && res.content) || []).find(c => c.type === 'text');

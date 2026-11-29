@@ -4075,80 +4075,7 @@
         "eraseHint": "Rub over a drawing to erase it."
       },
       "draft": {
-        "title": "Draft a lesson with AI",
-        "close": "Close",
-        "text": "Describe a practice set and the AI builds it: the objects for each problem in a tidy grid, an answer box under each one, and the steps for students. It replaces what is on the board; Undo brings it back.",
-        "task": "Start from a task",
-        "ownLesson": "My own lesson",
-        "grade": "Grade",
-        "any": "Any",
-        "brief": "What should the lesson do?",
-        "briefPh": "For example: 8 clocks with different times for my students to read. Or: 6 fraction additions with unlike denominators, grade 5.",
-        "private": "Only your description goes to the AI: never students' names or work.",
-        "go": "Draft my board",
-        "needBrief": "Describe the lesson first.",
-        "working": "Drafting your board…",
-        "doneSet": "\"{title}\" is on the board: {n} problems and {steps} steps.",
-        "capped": "At most {max} problems fit on one board, so it has {max}.",
-        "hint": "You choose what and how many (up to 12). The app checks every problem and lays the board out.",
-        "progress": "Drafting your board",
-        "drafting": "Drafting…",
-        "quote": "“{brief}”",
-        "leave": "You can close this page or refresh. The draft keeps going on our server and will be in My boards when it’s done.",
-        "eta": {
-          "under": "Usually less than a minute",
-          "about": "{n, plural, one {Usually about a minute} other {Usually about # minutes}}",
-          "guessUnder": "Often less than a minute",
-          "guess": "{n, plural, one {About a minute} other {About # minutes}}",
-          "longer": "Taking a bit longer than usual",
-          "soFar": "{time} so far",
-          "longerMax": "{n, plural, one {Taking longer than usual. You’ll have a board within a minute either way.} other {Taking longer than usual. You’ll have a board within # minutes either way.}}"
-        },
-        "step": {
-          "check": {
-            "now": "Checking your words for students’ names",
-            "done": "Checked your words for students’ names"
-          },
-          "ai": {
-            "now": "The AI is choosing the problems",
-            "done": "The AI chose the problems"
-          },
-          "build": {
-            "now": "Laying out the board and the steps",
-            "done": "Laid out the board and the steps"
-          },
-          "save": {
-            "now": "Saving it to My boards",
-            "done": "Saved to My boards"
-          }
-        },
-        "away": "Your AI draft “{title}” finished while you were away.",
-        "awayN": "{n, plural, one {# problem} other {# problems}} and {steps, plural, one {# step} other {# steps}}.",
-        "inBoards": "It’s saved in My boards.",
-        "use": "Put it on my board",
-        "dismiss": "Dismiss",
-        "failedAway": "Your AI draft for {tool} couldn’t be finished.",
-        "failed": "The draft couldn’t be finished.",
-        "retry": "Try again",
-        "err": {
-          "aiFailed": "The AI couldn’t draft it just now. Your words are still here: try again in a moment.",
-          "restart": "Our server restarted while it was drafting. Your words are still here: try again.",
-          "names": "Leave students’ names out of the description: names never go to the AI.",
-          "words": "Some words in the description aren’t allowed. Change them and try again.",
-          "personal": "Leave out phone numbers, emails, links and codes, then try again.",
-          "other": "Something went wrong. Try again in a moment.",
-          "notFound": "This account can’t draft boards with AI right now. Ask the person who set up Manipulatives for you to check your access.",
-          "badTool": "This tool can’t be drafted with AI. Open another tool and try there.",
-          "brief": "The description was too short. Write a few words about the lesson, then try again.",
-          "badState": "The drafted board couldn’t be saved. Try again, or ask for fewer problems.",
-          "tooBig": "The drafted board was too big to save. Ask for fewer problems and try again."
-        },
-        "fallback": {
-          "resting": "The AI is resting right now, so here’s a starting board. You can try Draft with AI again later.",
-          "timeout": "The AI didn’t answer in time, so here’s a starting board. You can try Draft with AI again.",
-          "busy": "The AI is very busy right now, so here’s a starting board. You can try Draft with AI again in a few minutes.",
-          "error": "The AI couldn’t draft this one, so here’s a starting board. You can try Draft with AI again."
-        }
+        "close": "Close"
       },
       "tasks": {
         "boxTitle": "Try this: ready-made tasks",
@@ -6010,6 +5937,190 @@
       "etaRange": "Usually {time}. You can keep chatting or close this page.",
       "etaGuess": "About {time}. You can keep chatting or close this page.",
       "etaUnder": "Usually less than a minute. You can keep chatting or close this page."
+    },
+    "companion-tools": {
+      "reply": {
+        "ask": "A few quick picks and I'll show you a plan. Nothing is made until you say so.",
+        "plan": "Here's the plan. Change the words if you like, then press Make it. Nothing is made until then.",
+        "which": "Which one should I change? Pick it below. Nothing changes until you say so.",
+        "change": "Here's the change for “{title}”. Press Make it to make a new version. Nothing changes until then.",
+        "making": "It's being made on the card below. You can keep chatting meanwhile.",
+        "changing": "Version {n} is being made on the card below. You can keep chatting meanwhile.",
+        "undone": "Undone: version {n} is back.",
+        "undoneNew": "Undone: it's gone again.",
+        "undoKept": "I left it as it is: it was changed after that version, so Undo would lose those changes."
+      },
+      "gradeK": "Kindergarten",
+      "grade": "Grade {g}",
+      "kind": {
+        "board": "Board",
+        "sheet": "Worksheet",
+        "test": "Test"
+      },
+      "does": {
+        "board": {
+          "tool": "Students use {tool}.",
+          "topic": "They practice: {topic}.",
+          "tasks": "{count, plural, one {# practice task, laid out by the app.} other {# practice tasks, each different, laid out by the app.}}",
+          "keys": "Where a task has an answer box, the app works out its answer key.",
+          "steps": "Short steps on the board say what to do."
+        },
+        "sheet": {
+          "sheet": "{count, plural, one {A worksheet with # question on {topic}.} other {A worksheet with # questions on {topic}.}}",
+          "test": "{count, plural, one {A test with # question on {topic}.} other {A test with # questions on {topic}.}}",
+          "figures": "Each question has a figure drawn to scale.",
+          "keys": "The app works out every answer key and replaces any question it can't draw.",
+          "units": "Measures in {units}.",
+          "after": "Print it with its answer key, or assign it to a class."
+        },
+        "change": {
+          "what": "Oomba changes “{title}” the way you wrote below.",
+          "keep": "Everything you didn't ask to change stays as it is, and every check runs again.",
+          "version": "It becomes version {n}. Undo brings back version {prev}."
+        }
+      },
+      "say": {
+        "refused": "The safety check stopped this request, so nothing was made. {why}",
+        "refusedOut": "The safety check stopped what the drafter wrote, so nothing was saved. Try other words.",
+        "boardMade": "{count, plural, one {I made # practice task on {tool} (version {n}), and the app built it with the tool's own checks.} other {I made # practice tasks on {tool} (version {n}), and the app built each one with the tool's own checks.}}",
+        "boardChanged": "{count, plural, one {Version {n} has # practice task on {tool}, built with the tool's own checks.} other {Version {n} has # practice tasks on {tool}, built with the tool's own checks.}}",
+        "boardKeys": "{count, plural, =0 {No task has an answer box.} one {# of {total} has an answer key the app worked out.} other {# of {total} have answer keys the app worked out.}}",
+        "boardDropped": "{count, plural, one {# task the tool can't show was left out.} other {# tasks the tool can't show were left out.}}",
+        "sheetMade": "{count, plural, one {The worksheet has # question (version {n}), its figure drawn to scale.} other {The worksheet has # questions (version {n}), each figure drawn to scale.}}",
+        "testMade": "{count, plural, one {The test has # question (version {n}), its figure drawn to scale.} other {The test has # questions (version {n}), each figure drawn to scale.}}",
+        "sheetChanged": "{count, plural, one {Version {n} has # question, its figure drawn to scale.} other {Version {n} has # questions, each figure drawn to scale.}}",
+        "sheetKeys": "{count, plural, =0 {No answer key could be worked out.} one {# of {total} has an answer key the app worked out.} other {# of {total} have answer keys the app worked out.}}",
+        "sheetReplaced": "{count, plural, one {Question {list} couldn't be drawn as written, so the app put in one of the same kind.} other {Questions {list} couldn't be drawn as written, so the app put in ones of the same kind.}}",
+        "sheetUnits": "The measures are in {units}.",
+        "safe": "Your request and the words on it passed the safety check.",
+        "students": "Students only see it when you assign it."
+      },
+      "asg": {
+        "noTasks": "{tool} has no practice tasks to assign yet. You can still open the board in a live room.",
+        "noClass": "You don't have a class to assign it to yet.",
+        "which": "Which class?",
+        "pick": "Assign “{title}” to which class?",
+        "cannot": "That can't be assigned right now: {why}",
+        "confirm": "Check it, then press Do it. Nothing is assigned until then."
+      },
+      "start": {
+        "board": "Draft a board with AI",
+        "boardTool": "Draft a {tool} board with AI",
+        "sheet": "Draft a worksheet with AI",
+        "test": "Draft a test with AI"
+      },
+      "err": {
+        "chatBusy": "Oomba is still answering. Try again in a moment.",
+        "cap": "A lot is being made already. Try again when some cards are done.",
+        "needPick": "Answer each question on the card first.",
+        "off": "Drafting with AI is part of the Teacher plan.",
+        "gone": "That isn't there any more.",
+        "changedSince": "It was changed after that version, so it stays as it is.",
+        "notFound": "That card isn't open any more.",
+        "words": "Some of those words aren't allowed. Change them and try again.",
+        "other": "That didn't work. Try again."
+      },
+      "opt": {
+        "purpose": {
+          "worksheet": "Worksheet",
+          "test": "Test"
+        },
+        "units": {
+          "none": "No units",
+          "cm": "cm",
+          "m": "m",
+          "in": "in",
+          "ft": "ft"
+        }
+      },
+      "answered": "Picked: {list}",
+      "q": {
+        "tool": "Which tool?",
+        "grade": "Which grade?",
+        "topic": "What should students practice?",
+        "count": {
+          "board": "How many practice tasks?",
+          "sheet": "How many questions?"
+        },
+        "purpose": "A worksheet or a test?",
+        "units": "Which units?"
+      },
+      "hint": {
+        "board": "Like: place value to 100",
+        "sheet": "Like: area of rectangles"
+      },
+      "choose": "Choose",
+      "askTitle": {
+        "board": "A new board",
+        "sheet": "A new worksheet or test"
+      },
+      "showPlan": "Show me the plan",
+      "pick": {
+        "board": "Which board?",
+        "sheet": "Which worksheet or test?"
+      },
+      "tell": "What I'll tell the drafter",
+      "tellChange": "The change, in your words",
+      "sent": "Sent to the drafter.",
+      "redone": "Changed below.",
+      "make": "Make it",
+      "change": "Change",
+      "privacy": "Only these words go to the AI. Students' names never do.",
+      "steps": {
+        "safe": "Checking for safety",
+        "draft": "Drafting",
+        "check": "Checking every item",
+        "save": "Saving"
+      },
+      "making": {
+        "board": "Making the board",
+        "sheet": "Making it"
+      },
+      "changingV": "Making version {n}",
+      "eta": {
+        "waiting": "Waiting to start",
+        "longer": "Taking a little longer than usual",
+        "secs": "Usually about {n} seconds",
+        "secsGuess": "About {n} seconds",
+        "mins": "{n, plural, one {Usually about # minute} other {Usually about # minutes}}",
+        "minsGuess": "{n, plural, one {About # minute} other {About # minutes}}",
+        "soFar": "{time} so far"
+      },
+      "leave": "You can leave this page: it carries on, and the card fills in when it's ready.",
+      "retry": "Try again",
+      "fail": {
+        "budgetDay": "Oomba's AI has used up today's budget. Try again tomorrow.",
+        "budgetMonth": "Oomba's AI has used up this month's budget.",
+        "ai": "The AI couldn't draft it just now. Try again in a moment.",
+        "empty": "None of what the drafter sent could be built, so nothing was made.",
+        "names": "Leave students' names out: names never go to the AI.",
+        "words": "Some of those words aren't allowed, so nothing was made.",
+        "brief": "Say a few more words about what you need.",
+        "gone": "It isn't there any more, so nothing was changed.",
+        "notAllowed": "Drafting with AI is part of the Teacher plan.",
+        "restart": "Oomba restarted while making this.",
+        "tooMany": "You have as many worksheets as Figures keeps. Delete some first.",
+        "error": "Something went wrong, so nothing was made."
+      },
+      "pv": {
+        "key": "Key: {key}",
+        "box": "Answer box",
+        "build": "Students build it",
+        "keyed": "Answer key",
+        "more": "{count, plural, one {and # more question} other {and # more questions}}"
+      },
+      "btn": {
+        "change": "Change",
+        "open": {
+          "board": "Open the board",
+          "sheet": "Open it"
+        },
+        "assign": "Assign",
+        "undo": "Undo"
+      },
+      "undoneLine": "Version {n} was taken back with Undo.",
+      "line": "{count, plural, one {Version {n} · # item · {keyed} with answer keys} other {Version {n} · # items · {keyed} with answer keys}}",
+      "changeText": "In “{title}”, "
     },
     "storybook-setup": {
       "words": "{count, plural, one {# word} other {# words}}",
@@ -17253,7 +17364,8 @@
       "notYet": "Try the hints first.",
       "badRequest": "Something was missing. Try again.",
       "homeroomTool": "{tool} is on your students’ Hub desks. Starting this room takes it off their desks.",
-      "teacherPlan": "Drafting with AI is part of the Teacher plan."
+      "teacherPlan": "Drafting with AI is part of the Teacher plan.",
+      "moved": "Drafting with AI is in the Oomba chat now. Open Oomba and ask for a board."
     },
     "assigned": "{title} is assigned to {klass}: {count, plural, one {# question} other {# questions}} for each student.",
     "set": {
@@ -17307,7 +17419,7 @@
       "nothing": "No figures match. Try another word or grade.",
       "isTest": "Test",
       "describeTitle": "Build a worksheet or a test",
-      "describeText": "Say what you need. Oomba drafts the questions, Figures draws every figure and works out every answer, and you can keep adjusting in the chat.",
+      "describeText": "Say what you need. Oomba asks only what you left out, shows you a plan, then drafts it in the chat. Figures draws every figure and works out every answer.",
       "describeLabel": "Describe what you need",
       "describeHint": "Describe what you need, like: grade 4 area and perimeter of rectangles, 8 questions, two word problems",
       "makeA": "Make a",
@@ -17370,7 +17482,8 @@
       "names": "Leave students' names out of the description: names never go to the AI.",
       "sameChoices": "Two options are the same. Make each one different.",
       "topic": "Type what the test is about first.",
-      "teacherPlan": "Drafting with AI is part of the Teacher plan."
+      "teacherPlan": "Drafting with AI is part of the Teacher plan.",
+      "moved": "Drafting with AI is in the Oomba chat now. Open Oomba and ask for a worksheet or a test."
     },
     "kinds": {
       "numberLine": {

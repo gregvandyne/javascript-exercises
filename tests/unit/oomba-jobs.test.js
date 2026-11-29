@@ -15,6 +15,8 @@ import assert from 'node:assert/strict';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
+// Oomba's own makeBoard / makeWorksheet (COMPANION_TOOLS=0): the chat's ask, plan and draft job is tests/unit/companion-tools.test.js.
+config.companionTools = false;
 const { createApp } = await import('../../server/app.js');
 const { seed } = await import('../../scripts/seed.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
@@ -283,7 +285,9 @@ test('nothing that changes a class is ever a job: an assign in the same answer s
   assert.ok(bot.note.assign, 'the assign is a confirm card');
   assert.equal(open(), before, 'nothing assigned before the tap');
   // (game: a build in the chat, services/companion-build.js: it makes a new version of the teacher's own game, never changes a class)
-  assert.deepEqual(J.kindIds().sort(), ['board', 'game', 'lesson', 'sheet'], 'the only job kinds are makes');
+  // (board-draft, sheet-draft: a board, worksheet or test drafted in the chat, services/companion-tools.js: a new one of
+  // the teacher's own, or a new version of one of theirs; never changes a class)
+  assert.deepEqual(J.kindIds().sort(), ['board', 'board-draft', 'game', 'lesson', 'sheet', 'sheet-draft'], 'the only job kinds are makes');
   assert.throws(() => J.enqueue(x.teacher.id, 'x', null, [{ id: 'j1', kind: 'assign', input: {} }]), /unknown job kind/);
   assert.ok(jobRows(x.teacher).every(r => ['sheet', 'board', 'lesson'].includes(r.kind)));
   await C.allSettled(); CO.reset(x.teacher);

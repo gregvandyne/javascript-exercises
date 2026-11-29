@@ -1,10 +1,7 @@
-// Manipulatives saving and AI drafts in a real browser (docs/decisions.md "Virtual math manipulatives: saving and AI
-// drafts"): a draft keeps going through a refresh (its progress shows again in the drafter's box and the side button
-// counts its time) and lands on the board; a draft that finished while the teacher was away shows one notice; a board
+// Manipulatives saving in a real browser (docs/decisions.md "Virtual math manipulatives: saving and AI drafts"; the AI
+// drafts moved to the Oomba chat: "Manipulatives and Figures AI in the chat (29 Nov)"): a board
 // saves itself and comes back after a refresh; Save as template asks for a name; My boards opens, renames and deletes;
-// a room ended before recess, reopened from My boards, gives a student their same square back; and an AI that doesn't
-// answer gives the starting board with a calm note, while a refused draft says exactly why. The AI is the
-// existing stand-in (services/manipulatives.js hooks.create). MANIP_SHOTS=<dir> also saves pictures. Skipped when no
+// a room ended before recess, reopened from My boards, gives a student their same square back. MANIP_SHOTS=<dir> also saves pictures. Skipped when no
 // Chromium is installed.
 import './_setup.js';
 import test from 'node:test';
@@ -46,73 +43,10 @@ async function open(who, hash, ctxOpts = LAPTOP) {
   return { ctx, page, errors };
 }
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
-const reply = { title: 'Half hours', steps: ['Read each clock.', 'Write the time under it.'], items: ['3:30', '7:30', '11:30'].map(time => ({ time, box: 'answer' })) };
-/** The stand-in AI: it answers only when released. */
-function gatedAi() {
-  let release; const gate = new Promise(r => { release = r; });
-  M.hooks.create = async params => { await gate; return { model: params.model, usage: { input_tokens: 5, output_tokens: 5 }, content: [{ type: 'text', text: JSON.stringify(reply) }] }; };
-  return release;
-}
 const clocks = page => page.locator('#mp-content .mp-obj').count();
-// Draft with AI opens Oomba's chat now (tests/unit/manip-chat-browser.test.js); a draft job (services/manip-drafts.js)
-// started by the API still shows its progress, notice and fallback here.
-const startDraft = (page, brief) => page.evaluate(async b => { const r = await fetch('/api/manipulatives/draft', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ tool: 'clock', brief: b }) }); return r.status; }, brief);
-const liveDraft = () => q.get("SELECT * FROM manip_drafts WHERE owner_id=? ORDER BY created_at DESC, rowid DESC LIMIT 1", boss.id);
-
-test('an AI draft keeps going through a refresh: its progress shows again, then it lands on the board (Undo keeps the old one)', { skip }, async () => {
-  const release = gatedAi();
-  try {
-    const { ctx, page, errors } = await open(boss, '#clock');
-    await page.waitForSelector('#mp-board');
-    const before = await clocks(page);
-    assert.equal(await startDraft(page, 'Three clocks at half past for grade 2'), 200);
-    // The refresh: the draft is still going on the server, and the page shows it again.
-    await page.reload();
-    await page.waitForSelector('.mp-dprog');
-    assert.match(await page.textContent('[data-tool="draft"]'), /Drafting/);
-    assert.match(await page.textContent('.mp-dprog'), /Three clocks at half past/);
-    assert.match(await page.textContent('.mp-dstep.cur'), /AI is choosing/);
-    assert.match(await page.textContent('#mp-deta'), /less than a minute/i);
-    assert.match(await page.textContent('.mp-dleave'), /close this page or refresh/);
-    await page.waitForTimeout(1200);
-    assert.match(await page.textContent('#mp-dtime'), /^0:0[1-9]|^0:[1-5]\d/, 'the side button counts the time');
-    await shot(page, 'draft-progress-after-refresh');
-    release();
-    await page.waitForFunction(() => !document.querySelector('.mp-dprog') && /Half hours/.test(document.getElementById('mp-status')?.textContent || ''), null, { timeout: 15000 });
-    const job = liveDraft();
-    assert.equal(job.status, 'done'); assert.ok(job.seen_at, 'seen: it went onto the board');
-    assert.equal(await page.evaluate(() => location.hash), `#board/${job.board_id}`, 'the drafted board is the one that goes on saving');
-    assert.ok(await clocks(page) > before);
-    assert.equal(await page.locator('[data-tool="undo"]').isDisabled(), false, 'Undo brings back what was there');
-    assert.deepEqual(errors, []);
-    await ctx.close();
-  } finally { M.hooks.create = null; }
-});
-
-test('a draft that finished while the teacher was away: one notice; "Put it on my board"; not shown again', { skip }, async () => {
-  const release = gatedAi();
-  try {
-    const a = await open(boss, '#clock');
-    await a.page.waitForSelector('#mp-board');
-    assert.equal(await startDraft(a.page, 'Three clocks for after lunch'), 200);
-    await a.ctx.close();   // the teacher leaves
-    release();
-    const job = liveDraft(); await D.settled(job.id);
-    assert.equal(D.get(job.id).status, 'done');
-    const b = await open(boss, '');
-    await b.page.waitForSelector('.mp-dnote');
-    assert.match(await b.page.textContent('.mp-dnote'), /finished while you were away/);
-    assert.match(await b.page.textContent('.mp-boards'), /Half hours/);
-    assert.equal(await b.page.locator('.mp-boards .mp-tag.hot').count(), 1, '"New" in Recent boards');
-    await shot(b.page, 'draft-finished-away-home');
-    await b.page.click('[data-dnote="use"]');
-    await b.page.waitForFunction(id => location.hash === `#board/${id}` && document.querySelectorAll('#mp-content .mp-obj').length > 0, D.get(job.id).board_id);
-    await b.page.reload(); await b.page.waitForSelector('#mp-board'); await b.page.waitForTimeout(400);
-    assert.equal(await b.page.locator('.mp-dnote').count(), 0, 'once');
-    assert.deepEqual([...a.errors, ...b.errors], []);
-    await b.ctx.close();
-  } finally { M.hooks.create = null; }
-});
+// Drafting a board with AI is in the Oomba chat now (docs/decisions.md "Manipulatives and Figures AI in the chat (29
+// Nov)"; tests/unit/companion-tools-browser.test.js): the board page no longer runs draft jobs, shows their progress, an
+// "away" notice or a fallback note, so those three tests went with it.
 
 test('a board saves itself ("Saved") and comes back after a refresh; Save as template asks for a name; My boards renames and deletes', { skip }, async () => {
   const { ctx, page, errors } = await open(boss, '#clock');
@@ -198,42 +132,3 @@ test('after recess: the room ended, the teacher reopens it from My boards, and a
   M.end(boss, s.id);
 });
 
-test('the AI does not answer: the starting board opens with a calm note (Try again keeps the words); a refused draft says why', { skip }, async () => {
-  M.hooks.create = async () => { await new Promise(r => setTimeout(r, 2500)); const e = new Error('Request timed out.'); e.name = 'APIConnectionTimeoutError'; throw e; };
-  try {
-    const { ctx, page, errors } = await open(boss, '#clock');
-    await page.waitForSelector('#mp-board');
-    assert.equal(await startDraft(page, 'Four clocks to the quarter hour'), 200);
-    await page.reload();
-    await page.waitForSelector('.mp-dfall', { timeout: 15000 });
-    assert.match(await page.textContent('.mp-dfall'), /didn’t answer in time, so here’s a starting board\. You can try Draft with AI again\./);
-    const job = liveDraft();
-    assert.equal(job.status, 'done'); assert.equal(JSON.parse(job.result).reason, 'timeout');
-    assert.equal(await page.evaluate(() => location.hash), `#board/${job.board_id}`, 'the starting board is open');
-    assert.match(await page.textContent('#mp-steps'), /Four clocks to the quarter hour/, 'the brief is its step');
-    assert.doesNotMatch(await page.textContent('#mp-draft'), /Something went wrong|couldn’t be finished/);
-    await shot(page, 'draft-fallback-timeout');
-    // Try again opens Oomba, the one chat everywhere (public/js/manip-chat.js), with the words in its box.
-    await page.click('[data-dfall="retry"]');
-    await page.waitForSelector('#oc:not([hidden])');
-    assert.equal(await page.inputValue('#oc-in'), 'Four clocks to the quarter hour', 'the words are kept');
-    assert.equal(await page.locator('#oc-err').isVisible(), false, 'no error under it');
-    assert.deepEqual(errors, []);
-    await ctx.close();
-  } finally { M.hooks.create = null; }
-  // A draft refused at the check before the AI (a student of the class named in it): the notice says exactly why.
-  const oak = S.createSchool(boss, { name: 'Names Oak' }).school;
-  S.addMember(boss, oak.id, boss.id, 'teacher', { rosterName: 'Ms Boss' });
-  const A = S.createClass(boss, oak.id, { name: 'Names 2B' }).class;
-  q.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, created_at) VALUES ('namez1', ?, 'clock', ?, 'interrupted', ?)", boss.id, JSON.stringify({ brief: 'Clocks for Quilla Zent' }), Date.now());
-  S.addToClass(boss, A.id, S.createSchoolAccount(boss, oak.id, { rosterName: 'Quilla Zent' }).user.id);
-  D.recover(); await D.settled('namez1');
-  assert.equal(D.get('namez1').error, 'names');
-  const b = await open(boss, '');
-  await b.page.waitForSelector('.mp-dnote');
-  const text = await b.page.textContent('.mp-dnote');
-  assert.match(text, /Leave students’ names out of the description/); assert.doesNotMatch(text, /Something went wrong/);
-  await shot(b.page, 'draft-failed-names');
-  assert.deepEqual(b.errors, []);
-  await b.ctx.close();
-});

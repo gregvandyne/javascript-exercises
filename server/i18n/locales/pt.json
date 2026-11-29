@@ -3902,66 +3902,6 @@
       "share": {
         "save": "Salvar como modelo"
       },
-      "draft": {
-        "progress": "Preparando seu quadro",
-        "drafting": "Preparando…",
-        "quote": "“{brief}”",
-        "leave": "Você pode fechar esta página ou recarregar. O rascunho continua no nosso servidor e vai estar em Meus quadros quando terminar.",
-        "eta": {
-          "under": "Normalmente menos de um minuto",
-          "about": "{n, plural, one {Normalmente cerca de um minuto} other {Normalmente cerca de # minutos}}",
-          "guessUnder": "Muitas vezes menos de um minuto",
-          "guess": "{n, plural, one {Cerca de um minuto} other {Cerca de # minutos}}",
-          "longer": "Está demorando um pouco mais que o normal",
-          "soFar": "{time} até agora",
-          "longerMax": "{n, plural, one {Está demorando mais que o normal. Em até um minuto você terá um quadro de qualquer forma.} other {Está demorando mais que o normal. Em até # minutos você terá um quadro de qualquer forma.}}"
-        },
-        "step": {
-          "check": {
-            "now": "Conferindo se suas palavras não têm nomes de estudantes",
-            "done": "Conferido: sem nomes de estudantes"
-          },
-          "ai": {
-            "now": "A IA está escolhendo os problemas",
-            "done": "A IA escolheu os problemas"
-          },
-          "build": {
-            "now": "Organizando o quadro e os passos",
-            "done": "Quadro e passos organizados"
-          },
-          "save": {
-            "now": "Salvando em Meus quadros",
-            "done": "Salvo em Meus quadros"
-          }
-        },
-        "away": "Seu rascunho de IA “{title}” ficou pronto enquanto você estava fora.",
-        "awayN": "{n, plural, one {# problema} other {# problemas}} e {steps, plural, one {# passo} other {# passos}}.",
-        "inBoards": "Está salvo em Meus quadros.",
-        "use": "Colocar no meu quadro",
-        "dismiss": "Fechar",
-        "failedAway": "Seu rascunho de IA para {tool} não pôde ser terminado.",
-        "failed": "O rascunho não pôde ser terminado.",
-        "retry": "Tentar de novo",
-        "err": {
-          "aiFailed": "A IA não conseguiu preparar agora. Suas palavras continuam aqui: tente de novo em instantes.",
-          "restart": "Nosso servidor reiniciou durante o rascunho. Suas palavras continuam aqui: tente de novo.",
-          "names": "Tire os nomes de estudantes da descrição: nomes nunca vão para a IA.",
-          "words": "Algumas palavras da descrição não são permitidas. Troque e tente de novo.",
-          "personal": "Tire números de telefone, e-mails, links e códigos e tente de novo.",
-          "other": "Algo deu errado. Tente de novo em instantes.",
-          "notFound": "Esta conta não pode preparar quadros com IA agora. Peça a quem liberou os manipuláveis para você que verifique seu acesso.",
-          "badTool": "Esta ferramenta não pode ser preparada com IA. Abra outra ferramenta e tente lá.",
-          "brief": "A descrição ficou curta demais. Escreva algumas palavras sobre a aula e tente de novo.",
-          "badState": "Não foi possível salvar o quadro preparado. Tente de novo ou peça menos problemas.",
-          "tooBig": "O quadro preparado ficou grande demais para salvar. Peça menos problemas e tente de novo."
-        },
-        "fallback": {
-          "resting": "A IA está descansando agora, então aqui está um quadro inicial. Você pode tentar com a IA de novo mais tarde.",
-          "timeout": "A IA não respondeu a tempo, então aqui está um quadro inicial. Você pode tentar com a IA de novo.",
-          "busy": "A IA está muito ocupada agora, então aqui está um quadro inicial. Tente com a IA de novo em alguns minutos.",
-          "error": "A IA não conseguiu preparar este, então aqui está um quadro inicial. Você pode tentar com a IA de novo."
-        }
-      },
       "save": {
         "name": "Nome do modelo",
         "what": "Um modelo é um ponto de partida limpo: ao abrir, ou ao abrir uma sala com ele, você sempre recebe uma cópia nova. Este quadro continua sendo salvo enquanto você trabalha.",
@@ -5554,6 +5494,190 @@
       "etaRange": "Geralmente {time}. Você pode continuar conversando ou fechar esta página.",
       "etaGuess": "Cerca de {time}. Você pode continuar conversando ou fechar esta página.",
       "etaUnder": "Geralmente menos de um minuto. Você pode continuar conversando ou fechar esta página."
+    },
+    "companion-tools": {
+      "reply": {
+        "ask": "Algumas escolhas rápidas e eu te mostro um plano. Nada é feito até você dizer.",
+        "plan": "Aqui está o plano. Mude as palavras se quiser e toque em Fazer. Até lá nada é feito.",
+        "which": "Qual devo mudar? Escolha abaixo. Até lá nada muda.",
+        "change": "Aqui está a mudança para “{title}”. Toque em Fazer para criar uma nova versão. Até lá nada muda.",
+        "making": "Está sendo feito no cartão abaixo. Enquanto isso, você pode continuar escrevendo.",
+        "changing": "A versão {n} está sendo feita no cartão abaixo. Enquanto isso, você pode continuar escrevendo.",
+        "undone": "Desfeito: a versão {n} voltou.",
+        "undoneNew": "Desfeito: não está mais lá.",
+        "undoKept": "Deixei como está: foi mudado depois dessa versão, e Desfazer apagaria essas mudanças."
+      },
+      "gradeK": "Educação infantil",
+      "grade": "Ano {g}",
+      "kind": {
+        "board": "Quadro",
+        "sheet": "Ficha",
+        "test": "Prova"
+      },
+      "does": {
+        "board": {
+          "tool": "Os alunos usam {tool}.",
+          "topic": "Eles praticam: {topic}.",
+          "tasks": "{count, plural, one {# tarefa de prática, organizada pelo app.} other {# tarefas de prática diferentes, organizadas pelo app.}}",
+          "keys": "Quando uma tarefa tem um campo de resposta, o app calcula a resposta.",
+          "steps": "Passos curtos no quadro dizem o que fazer."
+        },
+        "sheet": {
+          "sheet": "{count, plural, one {Uma ficha com # questão sobre {topic}.} other {Uma ficha com # questões sobre {topic}.}}",
+          "test": "{count, plural, one {Uma prova com # questão sobre {topic}.} other {Uma prova com # questões sobre {topic}.}}",
+          "figures": "Cada questão tem uma figura desenhada em escala.",
+          "keys": "O app calcula cada resposta e troca qualquer questão que não consiga desenhar.",
+          "units": "Medidas em {units}.",
+          "after": "Imprima com o gabarito ou atribua a uma turma."
+        },
+        "change": {
+          "what": "Oomba muda “{title}” do jeito que você escreveu abaixo.",
+          "keep": "Tudo o que você não pediu para mudar continua igual, e todas as verificações rodam de novo.",
+          "version": "Vira a versão {n}. Desfazer traz de volta a versão {prev}."
+        }
+      },
+      "say": {
+        "refused": "A verificação de segurança parou este pedido, então nada foi feito. {why}",
+        "refusedOut": "A verificação de segurança parou o que a IA escreveu, então nada foi salvo. Tente outras palavras.",
+        "boardMade": "{count, plural, one {Fiz # tarefa de prática com {tool} (versão {n}), e o app a montou com as verificações da própria ferramenta.} other {Fiz # tarefas de prática com {tool} (versão {n}), e o app montou cada uma com as verificações da própria ferramenta.}}",
+        "boardChanged": "{count, plural, one {A versão {n} tem # tarefa de prática com {tool}, montada com as verificações da ferramenta.} other {A versão {n} tem # tarefas de prática com {tool}, montadas com as verificações da ferramenta.}}",
+        "boardKeys": "{count, plural, =0 {Nenhuma tarefa tem campo de resposta.} one {# de {total} tem resposta calculada pelo app.} other {# de {total} têm respostas calculadas pelo app.}}",
+        "boardDropped": "{count, plural, one {# tarefa que a ferramenta não consegue mostrar ficou de fora.} other {# tarefas que a ferramenta não consegue mostrar ficaram de fora.}}",
+        "sheetMade": "{count, plural, one {A ficha tem # questão (versão {n}), com a figura em escala.} other {A ficha tem # questões (versão {n}), cada figura em escala.}}",
+        "testMade": "{count, plural, one {A prova tem # questão (versão {n}), com a figura em escala.} other {A prova tem # questões (versão {n}), cada figura em escala.}}",
+        "sheetChanged": "{count, plural, one {A versão {n} tem # questão, com a figura em escala.} other {A versão {n} tem # questões, cada figura em escala.}}",
+        "sheetKeys": "{count, plural, =0 {Nenhuma resposta pôde ser calculada.} one {# de {total} tem resposta calculada pelo app.} other {# de {total} têm respostas calculadas pelo app.}}",
+        "sheetReplaced": "{count, plural, one {A questão {list} não podia ser desenhada assim, então o app colocou uma do mesmo tipo.} other {As questões {list} não podiam ser desenhadas assim, então o app colocou outras do mesmo tipo.}}",
+        "sheetUnits": "As medidas estão em {units}.",
+        "safe": "Seu pedido e as palavras nele passaram pela verificação de segurança.",
+        "students": "Os alunos só veem quando você atribui."
+      },
+      "asg": {
+        "noTasks": "{tool} ainda não tem tarefas de prática para atribuir. Você ainda pode abrir o quadro em uma sala ao vivo.",
+        "noClass": "Você ainda não tem uma turma para atribuir.",
+        "which": "Qual turma?",
+        "pick": "Atribuir “{title}” a qual turma?",
+        "cannot": "Isso não pode ser atribuído agora: {why}",
+        "confirm": "Confira e toque em Fazer. Até lá nada é atribuído."
+      },
+      "start": {
+        "board": "Fazer um quadro com IA",
+        "boardTool": "Fazer um quadro de {tool} com IA",
+        "sheet": "Fazer uma ficha com IA",
+        "test": "Fazer uma prova com IA"
+      },
+      "err": {
+        "chatBusy": "Oomba ainda está respondendo. Tente de novo em um momento.",
+        "cap": "Muita coisa já está sendo feita. Tente quando alguns cartões terminarem.",
+        "needPick": "Responda primeiro cada pergunta do cartão.",
+        "off": "Os rascunhos com IA fazem parte do plano Professor.",
+        "gone": "Isso não está mais lá.",
+        "changedSince": "Foi mudado depois dessa versão, então fica como está.",
+        "notFound": "Esse cartão não está mais aberto.",
+        "words": "Algumas dessas palavras não são permitidas. Mude-as e tente de novo.",
+        "other": "Não deu certo. Tente de novo."
+      },
+      "opt": {
+        "purpose": {
+          "worksheet": "Ficha",
+          "test": "Prova"
+        },
+        "units": {
+          "none": "Sem unidades",
+          "cm": "cm",
+          "m": "m",
+          "in": "pol.",
+          "ft": "pés"
+        }
+      },
+      "answered": "Escolhido: {list}",
+      "q": {
+        "tool": "Qual ferramenta?",
+        "grade": "Qual ano?",
+        "topic": "O que os alunos devem praticar?",
+        "count": {
+          "board": "Quantas tarefas de prática?",
+          "sheet": "Quantas questões?"
+        },
+        "purpose": "Uma ficha ou uma prova?",
+        "units": "Quais unidades?"
+      },
+      "hint": {
+        "board": "Por exemplo: valor posicional até 100",
+        "sheet": "Por exemplo: área de retângulos"
+      },
+      "choose": "Escolher",
+      "askTitle": {
+        "board": "Um novo quadro",
+        "sheet": "Uma nova ficha ou prova"
+      },
+      "showPlan": "Mostre o plano",
+      "pick": {
+        "board": "Qual quadro?",
+        "sheet": "Qual ficha ou prova?"
+      },
+      "tell": "O que vou dizer à IA",
+      "tellChange": "A mudança, com suas palavras",
+      "sent": "Enviado à IA.",
+      "redone": "Mudado abaixo.",
+      "make": "Fazer",
+      "change": "Mudar",
+      "privacy": "Só estas palavras vão para a IA. Os nomes dos alunos nunca vão.",
+      "steps": {
+        "safe": "Verificando a segurança",
+        "draft": "Redigindo",
+        "check": "Verificando cada item",
+        "save": "Salvando"
+      },
+      "making": {
+        "board": "Fazendo o quadro",
+        "sheet": "Fazendo"
+      },
+      "changingV": "Fazendo a versão {n}",
+      "eta": {
+        "waiting": "Esperando para começar",
+        "longer": "Está levando um pouco mais que o normal",
+        "secs": "Normalmente cerca de {n} segundos",
+        "secsGuess": "Cerca de {n} segundos",
+        "mins": "{n, plural, one {Normalmente cerca de # minuto} other {Normalmente cerca de # minutos}}",
+        "minsGuess": "{n, plural, one {Cerca de # minuto} other {Cerca de # minutos}}",
+        "soFar": "{time} até agora"
+      },
+      "leave": "Você pode sair desta página: continua, e o cartão se completa quando estiver pronto.",
+      "retry": "Tentar de novo",
+      "fail": {
+        "budgetDay": "A IA do Oomba usou o orçamento de hoje. Tente amanhã.",
+        "budgetMonth": "A IA do Oomba usou o orçamento deste mês.",
+        "ai": "A IA não conseguiu redigir agora. Tente de novo em um momento.",
+        "empty": "Nada do que a IA enviou podia ser montado, então nada foi feito.",
+        "names": "Deixe de fora os nomes dos alunos: nomes nunca vão para a IA.",
+        "words": "Algumas dessas palavras não são permitidas, então nada foi feito.",
+        "brief": "Diga com mais algumas palavras do que você precisa.",
+        "gone": "Não está mais lá, então nada foi mudado.",
+        "notAllowed": "Os rascunhos com IA fazem parte do plano Professor.",
+        "restart": "O Oomba reiniciou enquanto fazia isto.",
+        "tooMany": "Você tem tantas fichas quanto o Figures guarda. Apague algumas primeiro.",
+        "error": "Algo deu errado, então nada foi feito."
+      },
+      "pv": {
+        "key": "Resposta: {key}",
+        "box": "Campo de resposta",
+        "build": "Os alunos montam",
+        "keyed": "Com gabarito",
+        "more": "{count, plural, one {e mais # questão} other {e mais # questões}}"
+      },
+      "btn": {
+        "change": "Mudar",
+        "open": {
+          "board": "Abrir o quadro",
+          "sheet": "Abrir"
+        },
+        "assign": "Atribuir",
+        "undo": "Desfazer"
+      },
+      "undoneLine": "A versão {n} foi retirada com Desfazer.",
+      "line": "{count, plural, one {Versão {n} · # item · {keyed} com resposta} other {Versão {n} · # itens · {keyed} com resposta}}",
+      "changeText": "Em “{title}”, "
     },
     "storybook-setup": {
       "words": "{count, plural, one {# palavra} other {# palavras}}",
@@ -15793,7 +15917,7 @@
       "nothing": "Nenhuma figura corresponde. Tente outra palavra ou outro ano.",
       "isTest": "Teste",
       "describeTitle": "Crie uma folha de exercícios ou uma prova",
-      "describeText": "Diga do que você precisa. O Oomba escreve as questões, o Figures desenha cada figura e calcula cada resposta, e você pode continuar ajustando no chat.",
+      "describeText": "Diga do que você precisa. O Oomba pergunta só o que falta, mostra um plano e depois faz no chat. O Figures desenha cada figura e calcula cada resposta.",
       "describeLabel": "Descreva do que você precisa",
       "describeHint": "Descreva do que você precisa, por exemplo: 4º ano, área e perímetro de retângulos, 8 questões, dois problemas",
       "makeA": "Criar",
@@ -15856,7 +15980,8 @@
       "names": "Não coloque nomes de alunos na descrição: nomes nunca vão para a IA.",
       "sameChoices": "Duas opções são iguais. Deixe cada uma diferente.",
       "topic": "Primeiro escreva o tema do teste.",
-      "teacherPlan": "Os rascunhos com IA fazem parte do plano Professor."
+      "teacherPlan": "Os rascunhos com IA fazem parte do plano Professor.",
+      "moved": "Os rascunhos com IA agora ficam no chat do Oomba. Abra o Oomba e peça uma ficha ou uma prova."
     },
     "kinds": {
       "numberLine": {
@@ -16304,7 +16429,8 @@
       "chatBusy": "O Oomba ainda está respondendo à sua última mensagem. Espere um momento.",
       "emptyArea": "A sua área está vazia. Coloque algo nela e depois envie.",
       "homeroomTool": "{tool} está nas mesas do Hub dos seus alunos. Iniciar esta sala tira-o das mesas deles.",
-      "teacherPlan": "Os rascunhos com IA fazem parte do plano Professor."
+      "teacherPlan": "Os rascunhos com IA fazem parte do plano Professor.",
+      "moved": "Os rascunhos com IA agora ficam no chat do Oomba. Abra o Oomba e peça um quadro."
     }
   },
   "proof": {

@@ -3902,66 +3902,6 @@
       "share": {
         "save": "Salva come modello"
       },
-      "draft": {
-        "progress": "Preparo la tua lavagna",
-        "drafting": "Preparazione…",
-        "quote": "«{brief}»",
-        "leave": "Puoi chiudere questa pagina o ricaricarla. La bozza continua sul nostro server e sarà in Le mie lavagne quando è pronta.",
-        "eta": {
-          "under": "Di solito meno di un minuto",
-          "about": "{n, plural, one {Di solito circa un minuto} other {Di solito circa # minuti}}",
-          "guessUnder": "Spesso meno di un minuto",
-          "guess": "{n, plural, one {Circa un minuto} other {Circa # minuti}}",
-          "longer": "Ci vuole un po’ più del solito",
-          "soFar": "{time} finora",
-          "longerMax": "{n, plural, one {Ci vuole più del solito. Entro un minuto avrai comunque una lavagna.} other {Ci vuole più del solito. Entro # minuti avrai comunque una lavagna.}}"
-        },
-        "step": {
-          "check": {
-            "now": "Controllo che le tue parole non abbiano nomi di studenti",
-            "done": "Controllato: nessun nome di studenti"
-          },
-          "ai": {
-            "now": "L’IA sta scegliendo i problemi",
-            "done": "L’IA ha scelto i problemi"
-          },
-          "build": {
-            "now": "Sistemo la lavagna e i passaggi",
-            "done": "Lavagna e passaggi sistemati"
-          },
-          "save": {
-            "now": "Salvo in Le mie lavagne",
-            "done": "Salvata in Le mie lavagne"
-          }
-        },
-        "away": "La tua bozza IA «{title}» è stata completata mentre eri via.",
-        "awayN": "{n, plural, one {# problema} other {# problemi}} e {steps, plural, one {# passaggio} other {# passaggi}}.",
-        "inBoards": "È salvata in Le mie lavagne.",
-        "use": "Mettila sulla mia lavagna",
-        "dismiss": "Chiudi",
-        "failedAway": "La tua bozza IA per {tool} non è stata completata.",
-        "failed": "La bozza non è stata completata.",
-        "retry": "Riprova",
-        "err": {
-          "aiFailed": "L’IA non è riuscita a prepararla ora. Le tue parole sono ancora qui: riprova tra un momento.",
-          "restart": "Il nostro server si è riavviato durante la preparazione. Le tue parole sono ancora qui: riprova.",
-          "names": "Togli i nomi degli studenti dalla descrizione: i nomi non vanno mai all’IA.",
-          "words": "Alcune parole della descrizione non sono permesse. Cambiale e riprova.",
-          "personal": "Togli numeri di telefono, email, link e codici, poi riprova.",
-          "other": "Qualcosa è andato storto. Riprova tra un momento.",
-          "notFound": "Questo account non può preparare lavagne con l’IA in questo momento. Chiedi a chi ti ha dato accesso ai materiali di controllare il tuo accesso.",
-          "badTool": "Questo strumento non si può preparare con l’IA. Apri un altro strumento e prova lì.",
-          "brief": "La descrizione era troppo corta. Scrivi qualche parola sulla lezione, poi riprova.",
-          "badState": "La lavagna preparata non è stata salvata. Riprova, oppure chiedi meno problemi.",
-          "tooBig": "La lavagna preparata era troppo grande da salvare. Chiedi meno problemi e riprova."
-        },
-        "fallback": {
-          "resting": "L’IA è in pausa in questo momento, quindi ecco una lavagna di partenza. Puoi riprovare con l’IA più tardi.",
-          "timeout": "L’IA non ha risposto in tempo, quindi ecco una lavagna di partenza. Puoi riprovare con l’IA.",
-          "busy": "L’IA è molto occupata in questo momento, quindi ecco una lavagna di partenza. Riprova con l’IA tra qualche minuto.",
-          "error": "L’IA non è riuscita a prepararla, quindi ecco una lavagna di partenza. Puoi riprovare con l’IA."
-        }
-      },
       "save": {
         "name": "Nome del modello",
         "what": "Un modello è un punto di partenza pulito: aprendolo, o avviando una stanza con esso, ricevi sempre una copia nuova. Questa lavagna continua a salvarsi mentre lavori.",
@@ -5554,6 +5494,190 @@
       "etaRange": "Di solito {time}. Puoi continuare a chattare o chiudere questa pagina.",
       "etaGuess": "Circa {time}. Puoi continuare a chattare o chiudere questa pagina.",
       "etaUnder": "Di solito meno di un minuto. Puoi continuare a chattare o chiudere questa pagina."
+    },
+    "companion-tools": {
+      "reply": {
+        "ask": "Qualche scelta veloce e ti mostro un piano. Non si fa niente finché non lo dici tu.",
+        "plan": "Ecco il piano. Cambia le parole se vuoi, poi tocca Fallo. Fino ad allora non si fa niente.",
+        "which": "Quale cambio? Sceglilo qui sotto. Fino ad allora non cambia niente.",
+        "change": "Ecco la modifica per «{title}». Tocca Fallo per una nuova versione. Fino ad allora non cambia niente.",
+        "making": "Lo sto facendo nella scheda qui sotto. Intanto puoi continuare a scrivere.",
+        "changing": "Sto facendo la versione {n} nella scheda qui sotto. Intanto puoi continuare a scrivere.",
+        "undone": "Annullato: la versione {n} è tornata.",
+        "undoneNew": "Annullato: non c’è più.",
+        "undoKept": "L’ho lasciato com’è: è stato cambiato dopo quella versione, e Annulla cancellerebbe quelle modifiche."
+      },
+      "gradeK": "Scuola dell’infanzia",
+      "grade": "Classe {g}",
+      "kind": {
+        "board": "Lavagna",
+        "sheet": "Scheda",
+        "test": "Verifica"
+      },
+      "does": {
+        "board": {
+          "tool": "Gli alunni usano {tool}.",
+          "topic": "Si esercitano su: {topic}.",
+          "tasks": "{count, plural, one {# esercizio, disposto dall’app.} other {# esercizi diversi, disposti dall’app.}}",
+          "keys": "Se un esercizio ha uno spazio per la risposta, l’app ne calcola la soluzione.",
+          "steps": "Brevi passaggi sulla lavagna dicono cosa fare."
+        },
+        "sheet": {
+          "sheet": "{count, plural, one {Una scheda con # domanda su {topic}.} other {Una scheda con # domande su {topic}.}}",
+          "test": "{count, plural, one {Una verifica con # domanda su {topic}.} other {Una verifica con # domande su {topic}.}}",
+          "figures": "Ogni domanda ha una figura disegnata in scala.",
+          "keys": "L’app calcola ogni soluzione e sostituisce le domande che non può disegnare.",
+          "units": "Misure in {units}.",
+          "after": "Stampala con le soluzioni o assegnala a una classe."
+        },
+        "change": {
+          "what": "Oomba cambia «{title}» come hai scritto qui sotto.",
+          "keep": "Tutto ciò che non hai chiesto di cambiare resta com’è, e tutti i controlli vengono rifatti.",
+          "version": "Diventa la versione {n}. Annulla riporta la versione {prev}."
+        }
+      },
+      "say": {
+        "refused": "Il controllo di sicurezza ha fermato questa richiesta, quindi non è stato fatto niente. {why}",
+        "refusedOut": "Il controllo di sicurezza ha fermato ciò che ha scritto l’IA, quindi non è stato salvato niente. Prova con altre parole.",
+        "boardMade": "{count, plural, one {Ho fatto # esercizio con {tool} (versione {n}) e l’app l’ha costruito con i controlli dello strumento.} other {Ho fatto # esercizi con {tool} (versione {n}) e l’app li ha costruiti con i controlli dello strumento.}}",
+        "boardChanged": "{count, plural, one {La versione {n} ha # esercizio con {tool}, costruito con i controlli dello strumento.} other {La versione {n} ha # esercizi con {tool}, costruiti con i controlli dello strumento.}}",
+        "boardKeys": "{count, plural, =0 {Nessun esercizio ha uno spazio per la risposta.} one {# su {total} ha una soluzione calcolata dall’app.} other {# su {total} hanno soluzioni calcolate dall’app.}}",
+        "boardDropped": "{count, plural, one {È stato tolto # esercizio che lo strumento non può mostrare.} other {Sono stati tolti # esercizi che lo strumento non può mostrare.}}",
+        "sheetMade": "{count, plural, one {La scheda ha # domanda (versione {n}), con la figura in scala.} other {La scheda ha # domande (versione {n}), ogni figura in scala.}}",
+        "testMade": "{count, plural, one {La verifica ha # domanda (versione {n}), con la figura in scala.} other {La verifica ha # domande (versione {n}), ogni figura in scala.}}",
+        "sheetChanged": "{count, plural, one {La versione {n} ha # domanda, con la figura in scala.} other {La versione {n} ha # domande, ogni figura in scala.}}",
+        "sheetKeys": "{count, plural, =0 {Non è stato possibile calcolare nessuna soluzione.} one {# su {total} ha una soluzione calcolata dall’app.} other {# su {total} hanno soluzioni calcolate dall’app.}}",
+        "sheetReplaced": "{count, plural, one {La domanda {list} non si poteva disegnare così, quindi l’app ne ha messa una dello stesso tipo.} other {Le domande {list} non si potevano disegnare così, quindi l’app ne ha messe dello stesso tipo.}}",
+        "sheetUnits": "Le misure sono in {units}.",
+        "safe": "La tua richiesta e le sue parole hanno superato il controllo di sicurezza.",
+        "students": "Gli alunni lo vedono solo quando lo assegni."
+      },
+      "asg": {
+        "noTasks": "{tool} non ha ancora esercizi da assegnare. Puoi comunque aprire la lavagna in una stanza dal vivo.",
+        "noClass": "Non hai ancora una classe a cui assegnarlo.",
+        "which": "Quale classe?",
+        "pick": "A quale classe assegnare «{title}»?",
+        "cannot": "Non si può assegnare adesso: {why}",
+        "confirm": "Controlla, poi tocca Fallo. Fino ad allora non si assegna niente."
+      },
+      "start": {
+        "board": "Prepara una lavagna con l’IA",
+        "boardTool": "Prepara una lavagna {tool} con l’IA",
+        "sheet": "Prepara una scheda con l’IA",
+        "test": "Prepara una verifica con l’IA"
+      },
+      "err": {
+        "chatBusy": "Oomba sta ancora rispondendo. Riprova tra un momento.",
+        "cap": "Si stanno già facendo molte cose. Riprova quando alcune schede sono pronte.",
+        "needPick": "Prima rispondi a ogni domanda della scheda.",
+        "off": "Le bozze con l’IA fanno parte del piano Insegnante.",
+        "gone": "Non c’è più.",
+        "changedSince": "È stato cambiato dopo quella versione, quindi resta com’è.",
+        "notFound": "Questa scheda non è più aperta.",
+        "words": "Alcune di queste parole non sono permesse. Cambiale e riprova.",
+        "other": "Non ha funzionato. Riprova."
+      },
+      "opt": {
+        "purpose": {
+          "worksheet": "Scheda",
+          "test": "Verifica"
+        },
+        "units": {
+          "none": "Senza unità",
+          "cm": "cm",
+          "m": "m",
+          "in": "pollici",
+          "ft": "piedi"
+        }
+      },
+      "answered": "Scelto: {list}",
+      "q": {
+        "tool": "Quale strumento?",
+        "grade": "Quale classe?",
+        "topic": "Su cosa devono esercitarsi gli alunni?",
+        "count": {
+          "board": "Quanti esercizi?",
+          "sheet": "Quante domande?"
+        },
+        "purpose": "Una scheda o una verifica?",
+        "units": "Quali unità?"
+      },
+      "hint": {
+        "board": "Per esempio: valore posizionale fino a 100",
+        "sheet": "Per esempio: area dei rettangoli"
+      },
+      "choose": "Scegli",
+      "askTitle": {
+        "board": "Una nuova lavagna",
+        "sheet": "Una nuova scheda o verifica"
+      },
+      "showPlan": "Mostrami il piano",
+      "pick": {
+        "board": "Quale lavagna?",
+        "sheet": "Quale scheda o verifica?"
+      },
+      "tell": "Cosa dirò all’IA",
+      "tellChange": "La modifica, con parole tue",
+      "sent": "Inviato all’IA.",
+      "redone": "Cambiato qui sotto.",
+      "make": "Fallo",
+      "change": "Cambia",
+      "privacy": "Solo queste parole vanno all’IA. I nomi degli alunni mai.",
+      "steps": {
+        "safe": "Controllo di sicurezza",
+        "draft": "Stesura",
+        "check": "Controllo di ogni elemento",
+        "save": "Salvataggio"
+      },
+      "making": {
+        "board": "Sto facendo la lavagna",
+        "sheet": "Lo sto facendo"
+      },
+      "changingV": "Sto facendo la versione {n}",
+      "eta": {
+        "waiting": "In attesa di iniziare",
+        "longer": "Ci vuole un po’ più del solito",
+        "secs": "Di solito circa {n} secondi",
+        "secsGuess": "Circa {n} secondi",
+        "mins": "{n, plural, one {Di solito circa # minuto} other {Di solito circa # minuti}}",
+        "minsGuess": "{n, plural, one {Circa # minuto} other {Circa # minuti}}",
+        "soFar": "{time} finora"
+      },
+      "leave": "Puoi lasciare questa pagina: va avanti, e la scheda si riempie quando è pronta.",
+      "retry": "Riprova",
+      "fail": {
+        "budgetDay": "L’IA di Oomba ha esaurito il budget di oggi. Riprova domani.",
+        "budgetMonth": "L’IA di Oomba ha esaurito il budget del mese.",
+        "ai": "L’IA non è riuscita a prepararlo adesso. Riprova tra un momento.",
+        "empty": "Niente di ciò che ha mandato l’IA si poteva costruire, quindi non è stato fatto niente.",
+        "names": "Lascia fuori i nomi degli alunni: i nomi non vanno mai all’IA.",
+        "words": "Alcune di queste parole non sono permesse, quindi non è stato fatto niente.",
+        "brief": "Di’ con qualche parola in più cosa ti serve.",
+        "gone": "Non c’è più, quindi non è stato cambiato niente.",
+        "notAllowed": "Le bozze con l’IA fanno parte del piano Insegnante.",
+        "restart": "Oomba si è riavviato mentre lo faceva.",
+        "tooMany": "Hai tante schede quante ne tiene Figures. Prima cancellane qualcuna.",
+        "error": "Qualcosa è andato storto, quindi non è stato fatto niente."
+      },
+      "pv": {
+        "key": "Soluzione: {key}",
+        "box": "Spazio risposta",
+        "build": "Gli alunni lo costruiscono",
+        "keyed": "Con soluzione",
+        "more": "{count, plural, one {e # altra domanda} other {e altre # domande}}"
+      },
+      "btn": {
+        "change": "Cambia",
+        "open": {
+          "board": "Apri la lavagna",
+          "sheet": "Aprila"
+        },
+        "assign": "Assegna",
+        "undo": "Annulla"
+      },
+      "undoneLine": "La versione {n} è stata ritirata con Annulla.",
+      "line": "{count, plural, one {Versione {n} · # elemento · {keyed} con soluzione} other {Versione {n} · # elementi · {keyed} con soluzione}}",
+      "changeText": "In «{title}», "
     },
     "storybook-setup": {
       "words": "{count, plural, one {# parola} other {# parole}}",
@@ -15792,7 +15916,7 @@
       "nothing": "Nessuna figura corrisponde. Prova un'altra parola o classe.",
       "isTest": "Verifica",
       "describeTitle": "Crea una scheda o una verifica",
-      "describeText": "Di’ cosa ti serve. Oomba scrive le domande, Figures disegna ogni figura e calcola ogni risposta, e puoi continuare a sistemare nella chat.",
+      "describeText": "Di’ cosa ti serve. Oomba chiede solo ciò che manca, ti mostra un piano e poi lo prepara nella chat. Figures disegna ogni figura e calcola ogni soluzione.",
       "describeLabel": "Descrivi cosa ti serve",
       "describeHint": "Descrivi cosa ti serve, per esempio: classe quarta, area e perimetro dei rettangoli, 8 domande, due problemi",
       "makeA": "Crea",
@@ -15855,7 +15979,8 @@
       "names": "Non mettere i nomi degli studenti nella descrizione: i nomi non vanno mai all'IA.",
       "sameChoices": "Due opzioni sono uguali. Rendile tutte diverse.",
       "topic": "Scrivi prima l'argomento della verifica.",
-      "teacherPlan": "Le bozze con l’IA fanno parte del piano Insegnante."
+      "teacherPlan": "Le bozze con l’IA fanno parte del piano Insegnante.",
+      "moved": "Le bozze con l’IA ora sono nella chat di Oomba. Apri Oomba e chiedi una scheda o una verifica."
     },
     "kinds": {
       "numberLine": {
@@ -16303,7 +16428,8 @@
       "chatBusy": "Oomba sta ancora rispondendo al tuo ultimo messaggio. Aspetta un momento.",
       "emptyArea": "La tua area è vuota. Mettici qualcosa, poi inviala.",
       "homeroomTool": "{tool} è sui banchi dell’Hub dei tuoi studenti. Avviare questa stanza lo toglie dai loro banchi.",
-      "teacherPlan": "Le bozze con l’IA fanno parte del piano Insegnante."
+      "teacherPlan": "Le bozze con l’IA fanno parte del piano Insegnante.",
+      "moved": "Le bozze con l’IA ora sono nella chat di Oomba. Apri Oomba e chiedi una lavagna."
     }
   },
   "proof": {

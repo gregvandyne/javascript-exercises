@@ -886,6 +886,54 @@ export async function draftTest(u, id, { topic, grade = '', subject = '', count 
   return ok({ ai, added: items.length, repaired, dropped, ...(ai ? {} : { reason }) });
 }
 
+// ---------------------------------------------------------------- drafting in the Oomba chat (no write)
+// The Oomba chat's worksheet and test jobs (services/companion-tools.js; docs/decisions.md "Manipulatives and Figures AI
+// in the chat (29 Nov)"): the same AI call and the same checks as the one-shot drafts above (repairDraft /
+// repairTestDraft: OF.check, OF.solve answer keys, options, word rules; a bad question replaced by its kind's generator
+// and logged), but nothing is written here: the job writes the checked questions itself, as one version.
+/** The questions there now, as the drafter may see them (kinds and words only; the caller scrubs names). */
+export const currentLines = (items = []) => items.slice(0, LIMITS.items).map((it, i) => `${i + 1}. [${it.kind}${it.answerType === 'choice' ? ', choice' : ''}] ${clipStr(it.question, 200)}`).join('\n');
+/**
+ * A worksheet's or a test's questions drafted by the AI and checked, nothing stored.
+ * opts: { purpose: 'worksheet' | 'test', brief (the teacher's words, names already out), grade, count, lang, subject,
+ *   current: the questions there now (a change: the whole new set comes back) }.
+ * -> { ok, items, notes, repaired, dropped, fixed, title } | { ok: false, code: 'teacherPlan' | 'brief' | 'words' |
+ *   'personal' | 'names' | 'resting' | 'ai' | 'empty' }
+ */
+export async function draftItems(u, { purpose = 'worksheet', brief, grade = '', count = 6, lang = 'en', subject = '', current = '' } = {}) {
+  if (!canDraft(u)) return fail('teacherPlan');
+  const b = clipStr(brief, LIMITS.briefChars).replace(/\s+/g, ' ').trim();
+  if (b.length < 3) return fail('brief');
+  const p = textProblem(b); if (p) return fail(p);
+  if (namesIn(u, b)) return fail('names');
+  const test = purpose === 'test', subj = SUBJECTS.includes(subject) ? subject : '';
+  const n = Math.max(1, Math.min(LIMITS.draftMax, Number.isInteger(+count) && +count > 0 ? +count : test ? 8 : 6));
+  const g = cleanGrade(grade);
+  const client = aiClient();
+  if (!client) return fail('resting');
+  const now0 = String(current || '').trim();
+  const change = now0 ? `\n\nThe ${test ? 'test' : 'worksheet'} has these questions now:\n<now>\n${clipStr(now0, 6000)}\n</now>\nChange it as the brief asks and send the WHOLE new set (${n} questions): keep the questions the brief does not ask to change as close to these as you can.` : '';
+  const t0 = Date.now();
+  try {
+    const res = await callAi(client, {
+      model: config.builderModel, max_tokens: 6000,
+      output_config: { effort: 'low', format: { type: 'json_schema', schema: test ? TEST_SCHEMA() : DRAFT_SCHEMA() } },
+      messages: [{ role: 'user', content: (test ? testPrompt({ topic: b, grade: g, subject: subj, count: n, lang }) : draftPrompt({ brief: b, grade: g, count: n, lang })) + change }],
+    });
+    if (res && res.usage) aiBudget.recordUsage(res.model || config.builderModel, res.usage);
+    const block = ((res && res.content) || []).find(c => c.type === 'text');
+    const d = JSON.parse(block ? block.text : '');
+    const r = test ? repairTestDraft(d && d.items, { max: n, subject: subj, grade: g, lang }) : repairDraft(d && d.items, { max: n, lang });
+    if (!r.items.length) return fail('empty');
+    const title = d && typeof d.title === 'string' ? cleanTitle(d.title, '') : '';
+    audit(u.id, test ? 'figures.test.draft' : 'figures.draft', '', { ai: true, added: r.items.length, repaired: r.repaired, dropped: r.dropped, chat: true });
+    return ok({ ...r, title });
+  } catch (e) {
+    logAiFail('figures chat draft ai failed', { purpose }, e, t0);
+    return fail('ai');
+  }
+}
+
 // ---------------------------------------------------------------- a lesson step's snapshot, back into a set
 /** A snapshot question (services/figures-steps.js snapshot) as a set question again, for "Edit questions" on a lesson's
  *  Figure step: its generator and seed while it has them, the answerKey (an older snapshot without one: the OF.solve

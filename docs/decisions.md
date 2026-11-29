@@ -18007,3 +18007,93 @@ own AI drafting (the owner's follow-up the same day: "the tools' own AI drafts s
   teacher"), seo (the /teachers/live answer), nav-roles (Teaching tools stays in staff menus with paid plans off),
   manipulatives and manip-tasks (every teacher hosts; a student of any teacher practises, a student in no class does
   not).
+
+## Manipulatives and Figures AI in the chat (29 Nov)
+
+The owner: "We need the manipulatives and figures AI tooling to be connected to the chat just like the builder is now.
+It should have all of the same functionality and checks etc that we have worked on over the past day." All AI drafting
+of Manipulatives boards and Figures worksheets and tests moves into the Oomba chat, in the pattern of "Builder in the chat
+(phase 2)" and the audits after it. Making things by hand stays free for every teacher; the chat (and so AI drafting)
+stays the Teacher plan's (`companionFor` and the tools' `canDraft`, #743). Built in `server/services/companion-tools.js`
+(+ `server/routes/companion-tools.js`, `public/js/companion-tools.js`, styles at the end of
+`public/css/companion-build.css`, strings `js.companion-tools.*` in the 12 full locales); companion.js only gained hooks.
+
+- **Ask.** `makeBoard` and `makeWorksheet` (the AI decides a message asks for one) no longer have the chat's AI write the
+  tasks or questions: for a teacher who may draft (COMPANION_TOOLS on, the default; `on(u, kind)`), they make an ask card
+  with only what the request left out. A board: the tool, the grade, the topic, how many practice tasks. Figures:
+  worksheet or test, the grade, the topic, how many questions, and the units only when the topic measures something.
+  English words are read on the server (`answered`: "place value" is Base Ten Blocks, "a 10-question test on fractions"
+  is a test of 10 on fractions; what is left of a request once its grade, count and kind are out is its topic,
+  `restTopic`); the AI's own fields fill in other languages. The card says what it already knows ("Base Ten Blocks ·
+  Grade 2 · place value"). Nothing is made.
+- **The tool pages' AI buttons start the same card without the AI** (`POST /api/companion/tools/start`, `startFromPage`):
+  the board's Draft with AI opens the docked chat with the board card for that tool (the tool is not asked); Figures'
+  "Describe what you need" puts the teacher's words in the chat with its card (`POST /api/figures/start` now answers
+  `{ chat }`; it used to make a worksheet and run the chat's first turn on it). The teacher's words show as their message.
+- **Plan.** What students will do, from the choices only ("Students use Base Ten Blocks. They practice: place value.
+  6 practice tasks, each different, laid out by the app. Where a task has an answer box, the app works out its answer
+  key."), the teacher's own words in an editable box (scrubbed of names again on the tap), Make it and Change.
+- **Making.** Make it queues a job of its own kind (`board-draft`, `sheet-draft` in services/oomba-jobs.js): the chat is
+  never blocked, several can run at once (the per-teacher caps), and the card follows the job's real steps (checked for
+  safety, drafting, checking every item, saving), its time so far and an estimate from real timed jobs of that kind (for
+  a board, the Manipulatives drafts' own timings, manip-drafts.js `eta`, until there are ten; "About" while it is a
+  first guess; "Taking a little longer than usual" past it). The card lives in the chat's turns and its view is read
+  from `GET /api/companion/tools/job/:id`, so it picks up again after a reload, on any page.
+- **The checks, the same as before.** A board: the AI budget first, the request screened like a Builder message
+  (builder/screen.js `screenInput`: the word rules, then the classifier while the budget allows), `draftRequest` (word
+  rules, no student names), the board's own drafter (`runDraft`) through `sanitizeDraft` (manip-practice.js
+  `buildPractice`) and `cleanState`, then the drafter's words (title, steps, labels) screened again before anything is
+  saved. A worksheet or test: the same screening, then `draftItems` (the one-shot drafts' own prompts, now without a
+  write) through `repairDraft` / `repairTestDraft` (OF.check, OF.solve answer keys, options, word rules; a bad question
+  is replaced by its kind's generator and logged), the questions and options screened, and the units applied by the app
+  (figures-chat.js `applyPlan`). A refusal ends the card "The safety check stopped this request, so nothing was made."
+  An AI that does not answer ends the job failed with Try again (never a starter board passed off as a draft).
+- **Done.** Oomba's words say only what was checked: how many tasks or questions, how many answer keys the app worked
+  out, which questions were replaced, the units, that the request and the words on it passed the safety check, and that
+  students see it only when it is assigned. The card shows the board read back (its steps and tasks, each with its key)
+  or the sheet's first questions with their figures (`GET /api/companion/tools/item/:kind/:id`), the version, and Open,
+  Assign, Change and Undo.
+- **One item per request; Change is a new version.** A version table (migration `0156_chat_item_versions`) numbers
+  each item's versions; a change to an item with none keeps it as it was as version 1 first. Change on a done card puts
+  "In “title”, " in the box; the AI's `changeItem` (any page, below) makes a change card, and its job changes the same
+  board (its state) or the same worksheet (all its questions replaced through `applyPlan`, so `undoPlan` can put them
+  back), never a second one. Undo puts back the version before while the item is still as that version left it
+  (otherwise it says so and leaves it); an undone new item is deleted. figures-chat.js `undoPlan` now puts several
+  questions taken off at once back in their old order.
+- **Change from anywhere** (the owner's follow-up the same day): "add 3 more tasks to my place value board" or "change my
+  area worksheet to 8 questions" on any page finds the teacher's own board, worksheet or test by its title
+  (`findItem`: the exact id or title, a title holding the words, every naming word; "last" is the one made in this chat
+  last, or the one on the page). Several fit: a pick card. One: the change card ("Oomba changes “X” the way you wrote
+  below... It becomes version 2. Undo brings back version 1."), then the job above. The drafter sees the board as the AI
+  may see it (manip-chat.js `boardContext`: never sticky notes, pen marks or typed answers) or the questions as lines.
+  Only the teacher's own items. On the item's own page, `changeBoard` and `editWorksheet` still change it in place.
+- **Assign** from the done card: the class picker when there are several, then the confirm card of the existing actions
+  (`assignWorksheet`; `assignBoard` assigns the board's tool's practice tasks, which the card lists), done only on Do it,
+  as every action card. Boards and worksheets have no sharing step (they are not published like a game), so the Builder's
+  `needsShare` / `shareForAssign` do not apply; "Saved" is said only after the item is read back. Live play: boards are
+  never offered as live from the card, so `liveHidden` / `asksLive` do not come in.
+- **Privacy.** The chat's scrubber already took students' names out of the teacher's words; they are scrubbed again on
+  the tap and in the job, item titles go to the AI through the whole-name rule (class and school names kept whole, #739),
+  the class name never goes to the drafter, and nothing of a board but its tools, numbers and answer keys does.
+- **Retired.** `POST /api/manipulatives/draft` and Figures' `POST /api/figures/worksheets/:id/draft` and `/draft-test`
+  answer 410 `{ code: 'moved' }` with "Drafting with AI is in the Oomba chat now..." (`manip.errors.moved`,
+  `figures.errors.moved`); `GET /api/manipulatives/draft` and its `seen` stay so a draft already running ends and stays
+  readable (manip-drafts.js recovery is unchanged; its board lands in My boards). The board page's drafter box, its
+  progress, its "finished while you were away" notice and its fallback note are gone (`js.manip.draft.*` but `close`,
+  removed from every locale), and so is companion.js `startSheet`. Old links (`/figures/worksheets/:id?ai=1`) still open
+  the worksheet with Oomba. COMPANION_TOOLS=0 brings back Oomba's own makeBoard / makeWorksheet.
+- **Who.** Plan holders, testers and the platform admin get the flow; teachers without the plan keep making boards,
+  worksheets and tests by hand, and their AI buttons stay the "Teacher plan" link (a plain tag while plans are off);
+  students and kids never see any of it (the routes are 404).
+- Shared code touched: companion.js (`toolsFor`, the `makeBoard` / `makeWorksheet` cases, the `changeItem` case, the
+  note's `make` card, the system prompt and the history note), oomba-jobs.test.js's list of job kinds. Nothing in
+  companion-actions changed.
+- Tests: `tests/unit/companion-tools.test.js` (asking only what is missing, plan, one job, one board; reload; change is a
+  new version with Undo; the pick card from another page; a bad AI question replaced and logged; units; screening of the
+  request and of the drafter's words; no student name to any AI and no class name to the drafter; the plan gate; the
+  retired routes), `tests/unit/companion-tools-browser.test.js` (the real chat in Chromium: a board and a worksheet made,
+  opened and assigned, phone light, laptop dark and Hebrew; a reload mid-job; a change from another page with the pick
+  card and Undo; the tool pages' buttons; `COMPANION_SHOTS=<dir>` saves 2x pictures), smoke J6 and J7
+  (`tests/smoke/j6-board.spec.js`, `j7-worksheet.spec.js`, docs/smoke-test.md). The tests that covered the retired
+  routes call their services now (manip-saving, manipulatives, figures-product, figures-lesson-step) or check the 410
+  (teacher-tools); the tests of Oomba's own makeBoard / makeWorksheet run with COMPANION_TOOLS=0.

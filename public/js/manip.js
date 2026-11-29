@@ -41,7 +41,7 @@ const draftPlanButton = () => {
 const ALL_PAGE = HOST && pageData().view === 'boards';
 const PEN_COLORS = ['#FF6B4A', '#141414', '#1F9D63', '#1E88E5'];
 const NOTE_MAX = 12, NOTE_W = 176, NOTE_H = 118;
-let STATE = { boards: [], recent: [], classes: [], sessions: [], draft: null, eta: null };
+let STATE = { boards: [], recent: [], classes: [], sessions: [] };
 /** The page's state for the task list's Assign sheet, always the current one (STATE is replaced when it loads). */
 const STATE_REF = { get practice() { return STATE.practice; }, get assignTo() { return STATE.assignTo; } };
 let V = null;          // the open board (tool view)
@@ -942,7 +942,7 @@ function openTool(slug, { restore = null, boardId = null, title = '', practice =
   lastSlug = slug;
   const tool = toolOf(slug); if (!tool) return home();
   // practice: a task to practice (public/js/manip-task-play.js): { mode: 'solo', id } or { mode: 'set', cl, step, data }
-  V = { tool, boardId, title, practice, impl: IMPL[slug], st: null, ann: { notes: [], strokes: [], texts: [] }, hist: [], annHist: [], sel: null, osel: null, annotate: false, annMode: 'pen', pen: PEN_COLORS[0], editing: null, draftOpen: false, tasksOpen: false, view: { x: 0, y: 0, z: 1 } };
+  V = { tool, boardId, title, practice, impl: IMPL[slug], st: null, ann: { notes: [], strokes: [], texts: [] }, hist: [], annHist: [], sel: null, osel: null, annotate: false, annMode: 'pen', pen: PEN_COLORS[0], editing: null, tasksOpen: false, view: { x: 0, y: 0, z: 1 } };
   loadState(restore || newBoard(slug));
   takeHist();
   ROOT.innerHTML = `<div class="mp-tool${practice ? ' mp-practicing' : ''}">
@@ -957,7 +957,7 @@ function openTool(slug, { restore = null, boardId = null, title = '', practice =
         <p class="mp-cap mp-cap-tools">${esc(t('js.manip.side.tools'))}</p><div class="mp-toolsrow" id="mp-toolsrow"></div>
       </aside>
       <div class="mp-main">
-        <div id="mp-annbar"></div><div id="mp-steps"></div><div id="mp-draft"></div>
+        <div id="mp-annbar"></div><div id="mp-steps"></div>
         <div id="mp-stepcard"></div>
         <div class="mp-board" id="mp-board" aria-label="${esc(t('js.manip.board.label', { tool: tool.name }))}">
           <div class="mp-world" id="mp-world" style="width:${WORLD.w}px;height:${WORLD.h}px">
@@ -976,7 +976,6 @@ function openTool(slug, { restore = null, boardId = null, title = '', practice =
       </div>
     </div></div>`;
   bindBoard();
-  if (pendingDraftOpen) { pendingDraftOpen = false; V.draftOpen = true; }
   renderChrome(); renderBoard(); renderShare(); renderTasksBox();
   fit();
   window.scrollTo(0, 0);
@@ -1228,8 +1227,7 @@ function renderChrome() {
     btn(`mp-tbtn${V.textMode ? ' on' : ''}`, `data-tool="text" aria-pressed="${!!V.textMode}"`, `<b class="mp-tglyph">T</b> ${esc(t('js.manip.side.text'))}`),
     HOST && !V.practice ? btn(`mp-tbtn${V.stepsOpen ? ' on' : ''}`, 'data-tool="steps"', `${iconHtml('📋', { size: 18 })} ${esc(t('js.manip.steps.title'))}${V.steps && V.steps.length ? ` (${V.steps.length})` : ''}`) : '',
     // While a draft runs on the server, the same button counts its time (and shows or hides its progress).
-    HOST && !V.practice ? (DRAFT_PLAN ? draftPlanButton() : draftLive() ? btn('mp-tbtn mp-busy', `data-tool="draft" aria-expanded="${!V.draftHidden}"`, `<span class="mp-dpulse" aria-hidden="true"></span> ${esc(t('js.manip.draft.drafting'))} <span id="mp-dtime">${mmss(draftElapsed())}</span>`)
-      : btn(`mp-tbtn${V.draftOpen ? ' on' : ''}`, 'data-tool="draft"', `${iconHtml('✨', { size: 18 })} ${esc(t('js.manip.side.draft'))}`)) : '',
+    HOST && !V.practice ? (DRAFT_PLAN ? draftPlanButton() : btn('mp-tbtn', 'data-tool="draft"', `${iconHtml('✨', { size: 18 })} ${esc(t('js.manip.side.draft'))}`)) : '',
     HOST && V.st.objects.some(o => o.st && o.st.key) ? btn(`mp-tbtn${V.showKeys ? ' on' : ''}`, `data-tool="keys" aria-pressed="${!!V.showKeys}"`, `${iconHtml('✓', { size: 18 })} ${esc(t('js.manip.side.showAnswers'))}`) : '',
     !V.practice && V.st.objects.some(o => o.st && o.st.key) ? btn('mp-tbtn', 'data-tool="check"', `${iconHtml('☑', { size: 18 })} ${esc(t('js.manip.check.button'))}`) : '',
     btn('mp-tbtn', 'data-tool="reset"', esc(t('js.manip.side.reset'))),
@@ -1237,7 +1235,7 @@ function renderChrome() {
   const set = document.getElementById('mp-settings');
   const settings = objectTool(slug) ? (o && !o.st.q && V.impl.settings ? V.impl.settings(o.st) : '') : V.impl.settings ? V.impl.settings(V.st) : '';
   set.innerHTML = `${settings}${V.noTotals ? '' : btn('chip', `data-view="totals" aria-pressed="${V.totals !== false}"`, esc(V.totals !== false ? t('js.manip.view.totalsOn') : t('js.manip.view.totalsOff')))}${helpHtml(slug, o)}`;
-  renderAnnBar(); renderDraft(); renderSteps(); renderStepCard();
+  renderAnnBar(); renderSteps(); renderStepCard();
 }
 /** A tool's help text under its settings: a string, or a function of the state it describes (the number line's mode). */
 const hintOf = (impl, st) => (typeof impl.hint === 'function' ? impl.hint(st || {}) : impl.hint) || '';
@@ -1677,10 +1675,9 @@ function toolButton(k) {
     renderBoard(); setStatus(t('js.manip.check.result', { right, total })); toast(t('js.manip.check.result', { right, total })); return;
   }
   if (k === 'draft') {
-    if (draftLive()) { V.draftHidden = !V.draftHidden; renderChrome(); return; }
-    // Draft with AI opens Oomba's chat: the first message is the brief, every later one adjusts the board.
-    DJ.notice = null; DJ.fallback = null; renderDraft();
-    CHAT.open(); return;
+    // Draft with AI is the Oomba chat's (docs/decisions.md "Manipulatives and Figures AI in the chat (29 Nov)"): the chat
+    // opens with the board's ask card for this tool (services/companion-tools.js), and the draft is made there.
+    CHAT.startDraft(V.tool.slug); return;
   }
   // (practice: back to the question's own start)
   if (k === 'reset' && V.practice && V.practiceSetup) { restoreInto(JSON.parse(JSON.stringify(V.practiceSetup))); fit(); return; }
@@ -2225,152 +2222,6 @@ function stepCardButton(k) {
   const card = document.getElementById('mp-stepcard'), same = card && card.querySelector(`[data-sc="${k}"]:not(:disabled)`);
   (same || (card && card.querySelector('[data-sc]:not(:disabled)')))?.focus({ preventScroll: true });
 }
-// ---------------------------------------------------------------- the AI drafter: a job on the server
-// A draft runs on our server (services/manip-drafts.js), not in this page: a refresh or a closed tab changes nothing.
-// While it runs, the drafter's box shows its real steps and how long drafts usually take (the Builder's live card,
-// public/js/studio.js), and the side button counts the time. When it ends while this page watched it run on this
-// tool, it goes onto the board (Undo brings back what was there); otherwise one notice says it finished while the
-// teacher was away (the board is in My boards either way). A failed draft opens the drafter again with the words kept.
-const DRAFT_STEPS = ['check', 'ai', 'build', 'save'];
-const DJ = { job: null, eta: null, sawId: null, timer: null, ticks: 0, skew: 0, notice: null, retry: null, polling: false, fallback: null };
-const draftLive = () => !!DJ.job && (DJ.job.status === 'queued' || DJ.job.status === 'running');
-const mmss = ms => { const s = Math.max(0, Math.floor(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
-const draftElapsed = () => (DJ.job ? Date.now() + DJ.skew - (DJ.job.startedAt || DJ.job.createdAt) : 0);
-/** The server's job (and estimate): what the page shows and does next. */
-function setJob(job, eta) {
-  if (eta) DJ.eta = eta;
-  DJ.job = job || null;
-  if (job && job.now) DJ.skew = job.now - Date.now();
-  if (draftLive()) { DJ.sawId = job.id; if (!DJ.timer) DJ.timer = setInterval(draftTick, 1000); }
-  else if (DJ.timer) { clearInterval(DJ.timer); DJ.timer = null; }
-  const j = DJ.job;
-  if (j && !j.seen && (j.status === 'done' || j.status === 'failed')) {
-    j.seen = true;
-    api(`/api/manipulatives/draft/${encodeURIComponent(j.id)}/seen`, { method: 'POST', body: {}, background: true }).catch(() => {});
-    if (j.status === 'done' && DJ.sawId === j.id && V && V.tool.slug === j.tool) { applyDone(j); return; }
-    if (j.status === 'failed' && V && V.tool.slug === j.tool) { DJ.retry = j; V.draftOpen = true; V.draftHidden = false; }
-    else DJ.notice = j;
-  }
-  drawDraftPlaces();
-}
-function drawDraftPlaces() {
-  if (V && document.getElementById('mp-draft')) renderChrome();
-  else drawNotice();
-}
-async function pollDraft() {
-  if (DJ.polling) return;
-  DJ.polling = true;
-  try { const r = await api('/api/manipulatives/draft', { background: true }); setJob(r.job, r.eta); } catch { /* try again next tick */ } finally { DJ.polling = false; }
-}
-function draftTick() {
-  if (!draftLive()) return;
-  DJ.ticks++;
-  if (DJ.ticks % 2 === 0) pollDraft();
-  const time = document.getElementById('mp-dtime'); if (time) time.textContent = mmss(draftElapsed());
-  const eta = document.getElementById('mp-deta'); if (eta) { const e = etaNow(); eta.dataset.state = e.state; eta.innerHTML = etaHtml(e); }
-  const rows = document.getElementById('mp-dsteps'); if (rows) rows.innerHTML = stepRows();
-}
-/** The estimate line: numbers from the server (manip-drafts.js eta), words here. Like the Builder's: "Usually" only
- *  from real timed drafts, "About" from first guesses; past the usual time, "Taking a bit longer than usual". */
-function etaNow() {
-  const e = DJ.eta || { src: 'default', p50: 25e3, p75: 40e3 }, el = draftElapsed(), guess = e.src !== 'data';
-  // Past the usual time: the server's longest (its AI budget and a margin, manip-drafts.js longest) says when the
-  // teacher has a board either way. The page never stops asking while the draft runs.
-  if (el > e.p75 + Math.max(15e3, 0.15 * e.p75)) return { state: 'longer', text: e.max ? t('js.manip.draft.eta.longerMax', { n: Math.max(1, Math.ceil((e.max - el) / 60e3)) }) : t('js.manip.draft.eta.longer') };
-  if (e.p75 <= 50e3) return { state: 'on', text: t(guess ? 'js.manip.draft.eta.guessUnder' : 'js.manip.draft.eta.under') };
-  return { state: 'on', text: t(guess ? 'js.manip.draft.eta.guess' : 'js.manip.draft.eta.about', { n: Math.ceil(e.p75 / 60e3) }) };
-}
-const etaHtml = e => `<b>${esc(e.text)}</b> <span class="mp-dso">· ${esc(t('js.manip.draft.eta.soFar', { time: mmss(draftElapsed()) }))}</span>`;
-function stepRows() {
-  const j = DJ.job; if (!j) return '';
-  const at = j.steps || [], el = draftElapsed();
-  return DRAFT_STEPS.map((k, i) => {
-    const state = i < j.step ? 'done' : i === j.step ? 'cur' : 'todo';
-    const ms = state === 'done' ? (at[i + 1] ?? at[i] ?? 0) - (at[i] ?? 0) : state === 'cur' ? el - (at[i] ?? 0) : null;
-    const mark = state === 'done' ? iconHtml('✓', { size: 16 }) : state === 'cur' ? '<span class="mp-dpulse" aria-hidden="true"></span>' : '<span class="mp-dtodo" aria-hidden="true"></span>';
-    return `<li class="mp-dstep ${state}"${state === 'cur' ? ' aria-current="step"' : ''}><span class="mp-dmark">${mark}</span><span>${esc(t(`js.manip.draft.step.${k}.${state === 'done' ? 'done' : 'now'}`))}</span>${ms != null ? `<span class="mp-dt">${mmss(ms)}</span>` : ''}</li>`;
-  }).join('');
-}
-function progressHtml() {
-  const j = DJ.job, e = etaNow(), tl = toolOf(j.tool);
-  return `<section class="panel mp-drafter mp-dprog" aria-label="${esc(t('js.manip.draft.progress'))}"><div class="row"><h2>${iconHtml('✨', { size: 28 })} ${esc(t('js.manip.draft.progress'))}</h2>${tl && (!V || V.tool.slug !== j.tool) ? `<span class="mp-tag">${esc(tl.name)}</span>` : ''}</div>
-    ${j.brief ? `<p class="mp-dbrief">${esc(t('js.manip.draft.quote', { brief: j.brief }))}</p>` : ''}
-    <p class="mp-deta" id="mp-deta" data-state="${e.state}" role="status">${etaHtml(e)}</p>
-    <ol class="mp-dsteps" id="mp-dsteps">${stepRows()}</ol>
-    <p class="small mp-dleave">${iconHtml('🌙', { size: 18 })} ${esc(t('js.manip.draft.leave'))}</p></section>`;
-}
-/** Why a draft is the tool's starting board instead of the AI's (manip-drafts.js summary reason): the AI is resting,
- *  didn't answer in time, was busy, or sent back something that wasn't a board. */
-const FALLBACKS = ['resting', 'timeout', 'busy', 'error'];
-const fallbackText = r => t(`js.manip.draft.fallback.${FALLBACKS.includes(r.reason) ? r.reason : 'resting'}`);
-const doneMessage = r => (r.ai ? `${t('js.manip.draft.doneSet', { title: r.title, n: r.n, steps: r.steps })}${r.capped ? ` ${t('js.manip.draft.capped', { max: 12 })}` : ''}` : fallbackText(r));
-/** Every reason a draft can end as failed (manip-drafts.js: draftRequest's checks, runDraft, cleanState, a restart). */
-const ERRORS = ['notFound', 'badTool', 'brief', 'words', 'personal', 'names', 'aiFailed', 'restart', 'badState', 'tooBig'];
-const errorText = code => t(`js.manip.draft.err.${ERRORS.includes(code) ? code : 'other'}`);
-/** The one notice: a draft that finished (or failed) while the teacher was away. */
-function noticeHtml(j) {
-  const tl = toolOf(j.tool), r = j.result || {};
-  if (j.status === 'done') {
-    return `<div class="notice good mp-dnote" role="status">${iconHtml('✨', { size: 22 })}<p><b>${esc(t('js.manip.draft.away', { title: r.title || '' }))}</b> ${esc(r.n ? t('js.manip.draft.awayN', { n: r.n, steps: r.steps }) : '')} ${esc(r.ai === false ? fallbackText(r) : '')} ${esc(t('js.manip.draft.inBoards'))}</p>
-      ${btn('btn btn-primary btn-sm', 'data-dnote="use"', esc(t('js.manip.draft.use')))}${btn('mp-dx', `data-dnote="x" aria-label="${esc(t('js.manip.draft.dismiss'))}"`, '✕')}</div>`;
-  }
-  return `<div class="notice bad mp-dnote" role="status">${iconHtml('⚠️', { size: 22 })}<p><b>${esc(t('js.manip.draft.failedAway', { tool: tl ? tl.name : '' }))}</b> ${esc(errorText(j.error))}</p>
-    ${btn('btn btn-primary btn-sm', 'data-dnote="retry"', esc(t('js.manip.draft.retry')))}${btn('mp-dx', `data-dnote="x" aria-label="${esc(t('js.manip.draft.dismiss'))}"`, '✕')}</div>`;
-}
-function bindNotice(el) {
-  for (const b of el.querySelectorAll('[data-dnote]')) b.onclick = () => {
-    const j = DJ.notice; DJ.notice = null;
-    if (!j) return;
-    if (b.dataset.dnote === 'use') applyDone(j);
-    else if (b.dataset.dnote === 'retry') { DJ.retry = j; if (V && V.tool.slug === j.tool) { V.draftOpen = true; renderChrome(); } else { pendingDraftOpen = true; location.hash = j.tool; } }
-    else drawDraftPlaces();
-  };
-}
-let pendingDraftOpen = false;
-function drawNotice() {
-  const el = document.getElementById('mp-notice'); if (!el) return;
-  el.innerHTML = draftLive() ? progressHtml() : DJ.notice ? noticeHtml(DJ.notice) : '';
-  bindNotice(el);
-}
-/** A finished draft onto the board (the open one when it is the same tool: Undo brings back what was there; the
- *  board it was saved as is the one that goes on saving), else its own board opens. */
-async function applyDone(j) {
-  try {
-    const r = await api(`/api/manipulatives/boards/${encodeURIComponent(j.boardId)}`);
-    // The AI didn't make this one (it timed out, was busy or failed): the starting board opens, and a calm note
-    // stays above it with the words kept for another try.
-    const res = j.result || {};
-    DJ.fallback = res.ai === false && res.reason && res.reason !== 'resting' ? { ...j, error: null } : null;
-    if (!V || V.tool.slug !== j.tool) { pendingOpen = r.board; location.hash = `board/${r.board.id}`; return; }
-    await autosave();   // what was on the board stays in its own recent board
-    restoreInto(r.board.state);
-    Object.assign(V, { boardId: r.board.id, title: r.board.title, savedJson: JSON.stringify(boardState()), savedAt: Date.now(), saveBad: false, stepsOpen: true, draftOpen: false, draftHidden: false });
-    DJ.retry = null;
-    history.replaceState(null, '', `#board/${r.board.id}`);
-    renderChrome(); renderShare(); fit();
-    const m = doneMessage(j.result || {}); setStatus(m); toast(m);
-  } catch (e) { toast(e.message, { bad: true }); }
-}
-function renderDraft() {
-  const el = document.getElementById('mp-draft');
-  if (!HOST) { el.innerHTML = ''; return; }
-  if (draftLive() && !V.draftHidden) { el.innerHTML = progressHtml(); return; }
-  if (DJ.notice && !draftLive()) { el.innerHTML = noticeHtml(DJ.notice); bindNotice(el); return; }
-  if (DJ.fallback && DJ.fallback.tool !== V.tool.slug) DJ.fallback = null;
-  if (!V.draftOpen && DJ.fallback) {
-    el.innerHTML = `<div class="notice mp-dnote mp-dfall" role="status">${iconHtml('✨', { size: 22 })}<p>${esc(fallbackText(DJ.fallback.result || {}))}</p>
-      ${btn('btn btn-primary btn-sm', 'data-dfall="retry"', esc(t('js.manip.draft.retry')))}${btn('mp-dx', `data-dfall="x" aria-label="${esc(t('js.manip.draft.dismiss'))}"`, '✕')}</div>`;
-    for (const b of el.querySelectorAll('[data-dfall]')) b.onclick = () => {
-      const j = DJ.fallback; DJ.fallback = null;
-      if (b.dataset.dfall === 'retry') { DJ.retry = j; V.draftOpen = true; }
-      renderChrome(); if (V.draftOpen) document.getElementById('mp-brief')?.focus();
-    };
-    return;
-  }
-  if (!V.draftOpen) { el.innerHTML = ''; return; }
-  // One chat everywhere: Try again on a draft that failed (or its starting board) opens Oomba with the words in its box.
-  { const re0 = DJ.retry && DJ.retry.tool === V.tool.slug ? DJ.retry : null; V.draftOpen = false; DJ.retry = null; el.innerHTML = ''; CHAT.ask(re0 ? re0.brief : ''); return; }
-}
 /** The tool's ready-made tasks under its board: each task's Preview and Assign (or Practice) side by side, then one row
  *  of quiet links (all the tasks, practice them, the Task library). */
 function renderTasksBox() {
@@ -2398,7 +2249,6 @@ function home() {
   if (!HOST) return studentHome();
   ROOT.innerHTML = `<div class="pagehead"><h1>${iconHtml('🧮', { size: 36 })} ${esc(t('js.manip.home.title'))}</h1><span class="mp-tag">${esc(t('js.manip.home.testing'))}</span></div>
     <p class="mp-lead">${esc(t('js.manip.home.lead', { n: Object.values(TASKS).reduce((s, l) => s + l.length, 0) }))}</p>
-    <div id="mp-notice"></div>
     <section class="panel mp-boards" aria-label="${esc(t('js.manip.boards.title'))}"><h2>${iconHtml('🗂️', { size: 28 })} ${esc(t('js.manip.boards.title'))}</h2><div id="mp-boardlist"></div></section>
     <div class="mp-homegrid">
       <section class="panel"><h2>${iconHtml('📡', { size: 28 })} ${esc(t('js.manip.host.title'))}</h2>
@@ -2432,7 +2282,7 @@ function home() {
       || `<p class="muted">${esc(t('js.manip.home.none'))}</p>`;
   };
   q.oninput = drawCat; cat.onchange = drawCat; drawCat();
-  drawBoards(); drawNotice();
+  drawBoards();
 }
 // ---------------------------------------------------------------- My boards (the home): templates and recent boards
 // Templates (fresh starting points, with share codes) and recent boards (saved as the teacher works, AI drafts and live
@@ -2626,8 +2476,7 @@ function tasksView() {
 
 // ================================================================ start
 async function loadState2() {
-  try { STATE = { boards: [], recent: [], classes: [], sessions: [], draft: null, eta: null, ...(await api(`/api/manipulatives/state${ALL_PAGE ? '?all=1' : ''}`)) }; } catch { return; /* keep what we have */ }
-  if (HOST) setJob(STATE.draft, STATE.eta);
+  try { STATE = { boards: [], recent: [], classes: [], sessions: [], ...(await api(`/api/manipulatives/state${ALL_PAGE ? '?all=1' : ''}`)) }; } catch { /* keep what we have */ }
 }
 /** A saved board by id (#board/<id>): a recent board goes on saving into itself; a template opens as a fresh copy. */
 let pendingOpen = null;

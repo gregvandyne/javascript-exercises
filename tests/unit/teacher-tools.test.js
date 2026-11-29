@@ -172,7 +172,8 @@ test('the tools\' AI drafting stays a Teacher plan feature: a teacher without th
   const sheet = F.createWorksheet(free, { title: 'Sheet' }), tst = F.createWorksheet(free, { title: 'Quiz', purpose: 'test' });
   assert.ok(sheet.ok && tst.ok);
   assert.equal(M.canDraft(free), false); assert.equal(F.canDraft(free), false);
-  // Each draft endpoint: 403 teacherPlan with the reason; nothing is queued.
+  // The old draft endpoints are retired (docs/decisions.md "Manipulatives and Figures AI in the chat (29 Nov)"): 410
+  // with the plain reason, for everyone; nothing is queued. The chat's own flow is the Teacher plan's: a 404 here.
   const tries = [
     ['/api/manipulatives/draft', { tool: 'clock', brief: 'Telling time to the hour' }],
     [`/api/figures/worksheets/${sheet.id}/draft`, { brief: 'Areas of rectangles', count: 3 }],
@@ -180,9 +181,10 @@ test('the tools\' AI drafting stays a Teacher plan feature: a teacher without th
   ];
   for (const [p, b] of tries) {
     const r = await as(free)(p, { body: b });
-    assert.equal(r.status, 403, `${p} ${r.text}`); assert.equal(r.json.code, 'teacherPlan');
-    assert.equal(r.json.error, 'Drafting with AI is part of the Teacher plan.');
+    assert.equal(r.status, 410, `${p} ${r.text}`); assert.equal(r.json.code, 'moved');
+    assert.match(r.json.error, /Drafting with AI is in the Oomba chat now/);
   }
+  for (const kind of ['board', 'sheet']) assert.equal((await as(free)('/api/companion/tools/start', { body: { kind } })).status, 404, 'no chat flow without the plan');
   assert.equal(q.get('SELECT COUNT(*) n FROM manip_drafts WHERE owner_id=?', free.id).n, 0, 'no draft job');
   // The pages: no dead buttons. The board's Draft with AI and the builder's Oomba button link to /plans; the menu's
   // "Describe what you need" says it is the plan's and keeps the links to start by hand.
@@ -209,12 +211,11 @@ test('the tools\' AI drafting stays a Teacher plan feature: a teacher without th
   const pmenu = (await as(paid)('/figures')).text;
   assert.match(pmenu, /id="fgd-form"/); assert.doesNotMatch(pmenu, /id="fgd-plan"/);
   assert.doesNotMatch((await as(paid)('/figures/worksheets/new')).text, /"aiPlan":/);
-  const md = await as(paid)('/api/manipulatives/draft', { body: { tool: 'clock', brief: 'Telling time to the hour' } });
+  // A plan holder drafts in the Oomba chat: the tool page's button starts its card there.
+  const md = await as(paid)('/api/companion/tools/start', { body: { kind: 'board', tool: 'clock' } });
   assert.equal(md.status, 200, md.text);
-  const psheet = F.createWorksheet(paid, { title: 'Paid sheet' });
-  const fd = await as(paid)(`/api/figures/worksheets/${psheet.id}/draft`, { body: { brief: 'Areas of rectangles', count: 3 } });
+  assert.equal(md.json.chat.turns.at(-1).note.make.kind, 'board');
+  const fd = await as(paid)('/api/figures/start', { body: { text: 'Areas of rectangles, 3 questions', purpose: 'worksheet' } });
   assert.equal(fd.status, 200, fd.text);
-  const ptest = F.createWorksheet(paid, { title: 'Paid quiz', purpose: 'test' });
-  const td = await as(paid)(`/api/figures/worksheets/${ptest.id}/draft-test`, { body: { topic: 'Areas of rectangles', count: 3 } });
-  assert.equal(td.status, 200, td.text);
+  assert.equal(fd.json.chat.turns.at(-1).note.make.kind, 'sheet');
 });

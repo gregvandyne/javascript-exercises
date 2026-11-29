@@ -331,6 +331,9 @@ test('presets are the teacher\'s own; the "Power with AI" switch is remembered',
   await B('/api/figures/prefs', { body: { ai: true } }); assert.equal(F.aiPref(boss), true);
 });
 
+// The one-shot draft's service (services/figures.js draftWorksheet); its route is retired (410: drafting with AI is in the
+// Oomba chat now, services/companion-tools.js, which runs the same prompt and repairDraft through draftItems).
+const draftVia = async (u, id, b) => { const r = await F.draftWorksheet(u, id, b); return { status: r.ok ? 200 : 400, json: r.ok ? { ...r, worksheet: F.worksheetView(u, id) } : { code: r.code } }; };
 test('Power with AI (mocked): catalog kinds only, every item checked with OF.check, repairs logged, answers from OF.solve', async () => {
   const B = as(boss), logs = [];
   const id = (await B('/api/figures/worksheets', { body: { title: '' } })).json.worksheet.id;
@@ -348,7 +351,7 @@ test('Power with AI (mocked): catalog kinds only, every item checked with OF.che
     return { model: config.builderModel, usage: { input_tokens: 10, output_tokens: 10 }, content: [{ type: 'text', text: JSON.stringify({ title: 'Area and volume', items }) }] };
   };
   try {
-    const r = await B(`/api/figures/worksheets/${id}/draft`, { body: { brief: 'Grade 7 area and volume, 5 questions', count: 5 } });
+    const r = await draftVia(boss, id, { brief: 'Grade 7 area and volume, 5 questions', count: 5 });
     assert.equal(r.status, 200);
     assert.equal(r.json.ai, true); assert.equal(r.json.added, 4); assert.equal(r.json.repaired, 3); assert.equal(r.json.dropped, 1);
     // what Claude was asked: the repo's model setting, a JSON schema whose kinds are the catalog's
@@ -371,7 +374,7 @@ test('Power with AI (mocked): catalog kinds only, every item checked with OF.che
     assert.deepEqual(JSON.parse(a.details), { ai: true, added: 4, repaired: 3, dropped: 1 });
     // a failing call falls back to the starter set
     F.hooks.create = async () => { const e = new Error('529 overloaded_error'); e.status = 529; throw e; };
-    const f = await B(`/api/figures/worksheets/${id}/draft`, { body: { brief: 'box plots and histograms', count: 2 } });
+    const f = await draftVia(boss, id, { brief: 'box plots and histograms', count: 2 });
     assert.equal(f.json.ai, false); assert.equal(f.json.added, 2); assert.equal(f.json.reason, 'busy');
   } finally { F.hooks.create = null; F.hooks.log = null; }
 });
@@ -379,14 +382,14 @@ test('Power with AI (mocked): catalog kinds only, every item checked with OF.che
 test('Power with AI without a key: a template starter set from the generators; names and bad words are refused', async () => {
   config.anthropicKey = '';
   const B = as(boss), id = (await B('/api/figures/worksheets', { body: { title: 'Fallback' } })).json.worksheet.id;
-  const r = await B(`/api/figures/worksheets/${id}/draft`, { body: { brief: 'Grade 8 Pythagorean theorem and volume of cylinders', count: 4 } });
+  const r = await draftVia(boss, id, { brief: 'Grade 8 Pythagorean theorem and volume of cylinders', count: 4 });
   assert.equal(r.status, 200); assert.equal(r.json.ai, false); assert.equal(r.json.added, 4);
   const kinds = new Set(r.json.worksheet.items.map(x => x.kind));
   assert.ok([...kinds].every(k => ['triangle', 'prism', 'cylinder', 'cone', 'pyramid', 'sphere'].includes(k)), [...kinds].join());
   for (const it of r.json.worksheet.items) { assert.equal(OF.check(it.kind, it.data).length, 0); assert.ok(it.answer, 'answered'); }
-  assert.equal((await B(`/api/figures/worksheets/${id}/draft`, { body: { brief: 'a worksheet for Zelda about angles' } })).json.code, 'names');
-  assert.equal((await B(`/api/figures/worksheets/${id}/draft`, { body: { brief: 'ab' } })).json.code, 'brief');
-  assert.equal((await B(`/api/figures/worksheets/${id}/draft`, { body: { brief: 'email me at a@b.co about area' } })).json.code, 'personal');
+  assert.equal((await draftVia(boss, id, { brief: 'a worksheet for Zelda about angles' })).json.code, 'names');
+  assert.equal((await draftVia(boss, id, { brief: 'ab' })).json.code, 'brief');
+  assert.equal((await draftVia(boss, id, { brief: 'email me at a@b.co about area' })).json.code, 'personal');
   // the template picks from the subject the brief names, in its grade band
   const items = F.templateItems({ brief: 'physics for grade 9', count: 3 });
   assert.equal(items.length, 3); assert.ok(items.every(it => CAT.kindOf(it.kind).subject === 'physics'));

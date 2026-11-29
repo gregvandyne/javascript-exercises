@@ -1084,7 +1084,9 @@ the nominal interest rate moves in the money market (it was "write 1, 2 or 3") a
 ## The figure catalog for the AI drafters
 
 Three drafters are shown the same catalog and nothing else (`services/figures.js` `figureCatalog`): the worksheet
-drafter ("Power with AI"), the test drafter ("Build a test") and the lesson drafter ("Draft with AI",
+drafter and the test drafter (in the Oomba chat since 29 Nov 2026: `services/figures.js` `draftItems`, run by the
+chat's `sheet-draft` job, `services/companion-tools.js`; the one-shot routes `POST /api/figures/worksheets/:id/draft`
+and `/draft-test` answer 410 `moved` now) and the lesson drafter ("Draft with AI",
 `services/lesson-ai.js`, for a Figures tester, passed in beside the game catalog). An entry is a kind with at least one
 generator (so a bad figure can always be replaced): `{ id, subject, grades, description, params, example, keys }`.
 `params` is the kind's parameter schema, read from its example and the catalog's `extra` and `options`: each field is
