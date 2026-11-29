@@ -41,8 +41,8 @@ jobs:
     environment: ${{ github.event_name == 'schedule' && 'production' || github.event_name == 'repository_dispatch' && 'staging' || inputs.target }}
     env:
       SMOKE_TARGET: ${{ github.event_name == 'schedule' && 'production' || github.event_name == 'repository_dispatch' && 'staging' || inputs.target }}
-      SMOKE_TEACHER_USER: ${{ vars.SMOKE_TEACHER_USER || 'smoke-teacher' }}
-      SMOKE_STUDENT_USER: ${{ vars.SMOKE_STUDENT_USER || 'smoke-student' }}
+      SMOKE_TEACHER_USER: ${{ vars.SMOKE_TEACHER_USER || 'smoke_teacher' }}
+      SMOKE_STUDENT_USER: ${{ vars.SMOKE_STUDENT_USER || 'smoke_student' }}
       SMOKE_CLASS: ${{ vars.SMOKE_CLASS || 'Smoke Test Class' }}
       SMOKE_TEACHER_PASS: ${{ secrets.SMOKE_TEACHER_PASS }}
       SMOKE_STUDENT_PASS: ${{ secrets.SMOKE_STUDENT_PASS }}

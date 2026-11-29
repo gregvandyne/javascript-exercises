@@ -43,12 +43,12 @@ secret; choose them yourself, at least 12 characters (staff accounts are asked f
 | `STAGING` | `1` (every response gets `X-Robots-Tag: noindex, nofollow`, and robots.txt disallows everything) |
 | `PUBLIC_URL` | `https://oomba-staging.onrender.com` |
 | `SMOKE_SEED` | `1` (makes the test accounts at start-up; see below) |
-| `SMOKE_TEACHER_USER` | `smoke-teacher` (the default) |
-| `SMOKE_STUDENT_USER` | `smoke-student` (the default) |
+| `SMOKE_TEACHER_USER` | `smoke_teacher` (the default) |
+| `SMOKE_STUDENT_USER` | `smoke_student` (the default) |
 | `SMOKE_CLASS` | `Smoke Test Class` (the default) |
 | `SMOKE_TEACHER_PASS` | the teacher's password (secret) |
 | `SMOKE_STUDENT_PASS` | the student's password (secret) |
-| `MANIPULATIVES_USERS` | a list that includes `smoke-teacher` (comma separated, e.g. `smoke-teacher,MsJVD`), so the smoke teacher has the Teacher plan tools, Ask Oomba included |
+| `MANIPULATIVES_USERS` | a list that includes `smoke_teacher` (comma separated, e.g. `smoke_teacher,MsJVD`), so the smoke teacher has the Teacher plan tools, Ask Oomba included |
 | `ANTHROPIC_API_KEY` | needed for J2's chat answer and for J5; without it Oomba answers "resting" and J2 fails, unless the GitHub variable `SMOKE_ALLOW_AI_RESTING` is `1` |
 
 The seeder (`server/services/smoke-seed.js`) runs from `scripts/seed.js` on every start. With `SMOKE_SEED=1` it makes,
@@ -78,8 +78,8 @@ its first run). In each, add:
 |---|---|---|
 | Secret | `SMOKE_TEACHER_PASS` | that site's smoke teacher password |
 | Secret | `SMOKE_STUDENT_PASS` | that site's smoke student password |
-| Variable | `SMOKE_TEACHER_USER` | that site's smoke teacher username (default `smoke-teacher`) |
-| Variable | `SMOKE_STUDENT_USER` | that site's smoke student username (default `smoke-student`) |
+| Variable | `SMOKE_TEACHER_USER` | that site's smoke teacher username (default `smoke_teacher`) |
+| Variable | `SMOKE_STUDENT_USER` | that site's smoke student username (default `smoke_student`) |
 | Variable | `SMOKE_CLASS` | that site's smoke class name (default `Smoke Test Class`) |
 
 Optional variables: `SMOKE_STAGING_URL` (default `https://oomba-staging.onrender.com`), `SMOKE_PRODUCTION_URL` (default
@@ -118,8 +118,8 @@ at a local Chromium if Playwright's own is not installed.
 Against a local server, staging-style (the passwords only in your shell):
 
 ```sh
-export BRB_DATA_DIR=$(mktemp -d) STAGING=1 SMOKE_SEED=1 MANIPULATIVES_USERS=smoke-teacher
-export SMOKE_TEACHER_USER=smoke-teacher SMOKE_STUDENT_USER=smoke-student SMOKE_CLASS="Smoke Test Class"
+export BRB_DATA_DIR=$(mktemp -d) STAGING=1 SMOKE_SEED=1 MANIPULATIVES_USERS=smoke_teacher
+export SMOKE_TEACHER_USER=smoke_teacher SMOKE_STUDENT_USER=smoke_student SMOKE_CLASS="Smoke Test Class"
 export SMOKE_TEACHER_PASS=... SMOKE_STUDENT_PASS=...      # your own, at least 12 characters
 node scripts/seed.js && PORT=4471 node server/index.js &
 SMOKE_BASE_URL=http://localhost:4471 SMOKE_ALLOW_AI_RESTING=1 npx playwright test -c playwright.smoke.config.js

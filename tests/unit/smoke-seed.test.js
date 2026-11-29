@@ -15,7 +15,7 @@ const pw = () => crypto.randomBytes(12).toString('base64url');
 const admin = auth.createUser({ username: 'seedadmin', password: pw(), displayName: 'Admin', role: 'admin' });
 const T_PASS = pw(), S_PASS = pw();
 const STAGING = { SMOKE_SEED: '1', PUBLIC_URL: 'https://oomba-staging.onrender.com', SMOKE_TEACHER_PASS: T_PASS, SMOKE_STUDENT_PASS: S_PASS,
-  SMOKE_TEACHER_USER: 'smoke-teacher', SMOKE_STUDENT_USER: 'smoke-student', SMOKE_CLASS: 'Smoke Test Class' };
+  SMOKE_TEACHER_USER: 'smoke_teacher', SMOKE_STUDENT_USER: 'smoke_student', SMOKE_CLASS: 'Smoke Test Class' };
 const schoolsNamed = () => q.all('SELECT id FROM schools WHERE name=?', SMOKE_SCHOOL);
 
 /** Run fn with every way of writing out (stdout, stderr, console) captured and logging switched on. -> [result, text] */
@@ -37,7 +37,7 @@ test('off unless SMOKE_SEED=1', () => {
   const r = smokeSeed(admin, { env: { ...STAGING, SMOKE_SEED: '' } });
   assert.equal(r.ok, false);
   assert.equal(schoolsNamed().length, 0);
-  assert.equal(auth.getUserByName('smoke-teacher'), null);
+  assert.equal(auth.getUserByName('smoke_teacher'), null);
 });
 
 test('refuses on production: PUBLIC_URL https://oomba.ai or any host name with oomba.ai', () => {
@@ -55,7 +55,7 @@ test('refuses on production: PUBLIC_URL https://oomba.ai or any host name with o
     assert.match(text, /smoke seed refused/);
   }
   assert.equal(schoolsNamed().length, 0, 'nothing made on production');
-  assert.equal(auth.getUserByName('smoke-teacher'), null);
+  assert.equal(auth.getUserByName('smoke_teacher'), null);
   assert.equal(productionReason({ PUBLIC_URL: 'https://oomba-staging.onrender.com', RENDER_EXTERNAL_HOSTNAME: 'oomba-staging.onrender.com' }), '');
   assert.equal(productionReason({}), '');
 });
@@ -75,9 +75,9 @@ test('makes the school, teacher, class and student on staging; idempotent; the p
   assert.equal(S.roleIn(r.student, r.school.id), 'student');
   assert.equal(r.student.managed_school, r.school.id, 'the student is a school account');
   const roster = S.roster(r.cls.id);
-  assert.deepEqual(roster.map(p => [p.username, p.role]).sort(), [['smoke-student', 'student'], ['smoke-teacher', 'teacher']]);
-  assert.ok(auth.verifyPassword(auth.getUserByName('smoke-teacher'), T_PASS));
-  assert.ok(auth.verifyPassword(auth.getUserByName('smoke-student'), S_PASS));
+  assert.deepEqual(roster.map(p => [p.username, p.role]).sort(), [['smoke_student', 'student'], ['smoke_teacher', 'teacher']]);
+  assert.ok(auth.verifyPassword(auth.getUserByName('smoke_teacher'), T_PASS));
+  assert.ok(auth.verifyPassword(auth.getUserByName('smoke_student'), S_PASS));
   assert.ok(said.length >= 4, 'progress lines were said');
 
   // Again: the same rows, nothing new; a new password from env is applied.
@@ -94,8 +94,8 @@ test('makes the school, teacher, class and student on staging; idempotent; the p
   assert.deepEqual(counts(), before);
   assert.equal(r2.school.id, r.school.id); assert.equal(r2.cls.id, r.cls.id);
   assert.equal(r2.teacher.id, r.teacher.id); assert.equal(r2.student.id, r.student.id);
-  assert.ok(auth.verifyPassword(auth.getUserByName('smoke-teacher'), T2));
-  assert.ok(!auth.verifyPassword(auth.getUserByName('smoke-teacher'), T_PASS));
+  assert.ok(auth.verifyPassword(auth.getUserByName('smoke_teacher'), T2));
+  assert.ok(!auth.verifyPassword(auth.getUserByName('smoke_teacher'), T_PASS));
 
   // Never a password in a log line, a progress line or the result.
   const everything = [text, text2, ...said, JSON.stringify(r), JSON.stringify(r2)].join('\n');
@@ -103,11 +103,11 @@ test('makes the school, teacher, class and student on staging; idempotent; the p
   for (const p of [T_PASS, S_PASS, T2]) assert.ok(!everything.includes(p), 'a password was written out');
 });
 
-test('defaults: smoke-teacher, smoke-student, "Smoke Test Class"', () => {
+test('defaults: smoke_teacher, smoke_student, "Smoke Test Class"', () => {
   const env = { SMOKE_SEED: '1', SMOKE_TEACHER_PASS: T_PASS, SMOKE_STUDENT_PASS: S_PASS };
   const r = smokeSeed(admin, { env });
   assert.equal(r.ok, true);
-  assert.equal(r.teacher.username, 'smoke-teacher');
-  assert.equal(r.student.username, 'smoke-student');
+  assert.equal(r.teacher.username, 'smoke_teacher');
+  assert.equal(r.student.username, 'smoke_student');
   assert.equal(r.cls.name, 'Smoke Test Class');
 });
