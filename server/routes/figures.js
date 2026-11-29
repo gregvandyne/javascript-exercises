@@ -99,7 +99,7 @@ export function teachingTools(req, current) {
   const u = req.user;
   if (!(manipHost(u) && F.canMake(u))) return '';
   const t = req.t, a = (href, k, label) => html`<a class="fg-tool${current === k ? ' on' : ''}" href="${href}"${current === k ? raw(' aria-current="page"') : ''}>${label}</a>`;
-  return html`<nav class="fg-tools" aria-label="${t('figures.tools.label')}"><span class="fg-tools-l">${t('figures.tools.label')}</span>${a('/manipulatives', 'manip', t('figures.tools.manipulatives'))}${a('/figures', 'figures', t('figures.tools.figures'))}</nav>`;
+  return html`<nav class="fg-tools" aria-label="${t('figures.tools.label')}"><span class="fg-tools-l">${t('figures.tools.label')}</span>${a('/manipulatives', 'manip', t('figures.tools.manipulatives'))}${a('/figures', 'figures', t('figures.tools.figures'))}${a(`/build?view=library&type=${current === 'figures' ? 'worksheets' : 'boards'}`, 'library', t('myLibrary.title'))}</nav>`;
 }
 const dateOf = (req, ms) => new Intl.DateTimeFormat(localeInfo(req.locale).intl || 'en-US', { month: 'short', day: 'numeric' }).format(new Date(ms));
 const crumbs = (t, list) => html`<nav class="fg-crumbs" aria-label="${t('figures.crumbs')}">${list.map(([href, label], i) => (href ? html`<a href="${href}">${label}</a>` : html`<b>${label}</b>`)).map((x, i) => (i ? html` <span aria-hidden="true">/</span> ${x}` : x))}</nav>`;
@@ -148,7 +148,7 @@ router.get('/figures', (req, res) => {
             <p class="fgd-priv">${ico('🔒', { size: 16 })} ${t('figures.menu.privacy')}</p>
           </form>
           <p class="fgd-scratch"><a href="/figures/worksheets/new">${t('figures.menu.scratch')}</a> · <a href="/figures/tests/new">${t('figures.menu.blankTest')}</a></p></section>
-        <section class="panel fg-minebox"><h2>${t('figures.menu.mine')}</h2>${readyNotes}${mine}</section>
+        <section class="panel fg-minebox"><h2>${t('figures.menu.mine')}</h2>${readyNotes}${mine}<p class="small fg-seeall"><a href="/build?view=library&amp;type=worksheets">${t('myLibrary.seeAll')}</a></p></section>
       </div>
       <div class="fg-filters">
         <div class="chips fg-tabs" role="group" aria-label="${t('figures.menu.subjects')}">${tab('all', t('figures.menu.all'))}${F.SUBJECTS.map(s => tab(s, subjName(t, s)))}${SOON.map(s => tab(s, subjName(t, s), true))}</div>

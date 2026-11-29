@@ -101,6 +101,7 @@ export function copySet(u, id) {
 export function archiveSet(u, id) {
   const set = getSet(id); if (!canEdit(u, set)) return fail('notFound');
   q.run('UPDATE live_sets SET archived_at=? WHERE id=?', now(), set.id);
+  q.run("DELETE FROM game_folder_items WHERE kind='quiz' AND game_id=?", set.id);   // out of every collection (game-folders.js)
   return { ok: true };
 }
 /** The sets this person may host with: their own, then ones shared in their schools (staff only). */

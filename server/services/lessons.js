@@ -212,6 +212,7 @@ export function deleteLesson(u, lessonId) {
     q.run('DELETE FROM gc_posts WHERE class_lesson_id IN (SELECT id FROM class_lessons WHERE lesson_id=?)', l.id); // Google Classroom posts
     q.run('DELETE FROM gc_grades WHERE class_lesson_id IN (SELECT id FROM class_lessons WHERE lesson_id=?)', l.id); // and the grades they sent
     q.run('DELETE FROM class_lessons WHERE lesson_id=?', l.id); q.run('DELETE FROM lesson_steps WHERE lesson_id=?', l.id); q.run('DELETE FROM lessons WHERE id=?', l.id);
+    q.run("DELETE FROM game_folder_items WHERE kind='plan' AND game_id=?", l.id);   // out of every collection (game-folders.js)
     q.run('DELETE FROM lesson_standards WHERE lesson_id=?', l.id);
     // A Figure step's questions while they were edited (question_sets of purpose 'lesson', services/figures-steps.js).
     q.run("DELETE FROM question_set_items WHERE set_id IN (SELECT id FROM question_sets WHERE lesson_id=? AND purpose='lesson')", l.id);

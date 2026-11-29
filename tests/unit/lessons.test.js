@@ -144,7 +144,7 @@ test('AI draft without a key: a template in the teacher’s language with a matc
 test('pages and APIs: library, editor, draft, class lessons, student lesson page, build step, 404s', async () => {
   // Games, not lessons: the library page is Build now (the lessons, the editor and the APIs below stay for ready-made
   // course copies and assigned games).
-  let r = await as(ana)('/teach/lessons'); assert.equal(r.status, 302); assert.equal(r.location, '/build');
+  let r = await as(ana)('/teach/lessons'); assert.equal(r.status, 302); assert.equal(r.location, '/build?view=library&type=plans');   // My library's Lesson plans
   r = await as(ana)('/api/lessons/draft', { method: 'POST', body: { schoolId: oak.id, topic: 'Planets', grade: '4' } });
   assert.equal(r.status, 200); const id = r.json.redirect.match(/lessons\/([^?]+)/)[1];
   assert.ok(L.steps(id).length >= 3, 'the draft has steps');

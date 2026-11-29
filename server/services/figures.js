@@ -349,6 +349,7 @@ export function deleteWorksheet(u, id) {
   const w = ownWorksheet(u, id); if (!w) return fail('notFound');
   q.run('DELETE FROM question_set_items WHERE set_id=?', w.id);
   q.run('DELETE FROM question_sets WHERE id=?', w.id);
+  q.run("DELETE FROM game_folder_items WHERE kind='worksheet' AND game_id=?", w.id);   // out of every collection (game-folders.js)
   forgetChat('figures', w.id);
   audit(u.id, 'figures.worksheet.delete', w.id, {});
   return ok();
