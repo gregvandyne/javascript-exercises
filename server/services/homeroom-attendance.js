@@ -105,6 +105,18 @@ export function marksToday(classId, at = now()) {
 }
 /** One student's mark today ('absent' | 'home' | ''). */
 export const statusOf = (classId, userId, at = now()) => (rowsToday(classId, at, String(userId || '')).find(r => STATUSES.includes(r.status)) || {}).status || '';
+// Here, in the room ('present'; docs/decisions.md "Hub privacy: aides, notebooks, watching"): the class's teacher marks a
+// student as in the room today, so their screen may be watched in live class (services/homeroom-watch.js seeOf). It is
+// not an absence: marksToday and statusOf leave it out, so everything that reads Absent and At home is unchanged.
+export const PRESENT = 'present';
+/** Marked here in the room today? */
+export const presentOf = (classId, userId, at = now()) => rowsToday(classId, at, String(userId || '')).some(r => r.status === PRESENT);
+/** Who is marked here in the room today: { studentId: true } (current students only). */
+export function presentToday(classId, at = now()) {
+  const ids = new Set(H.studentsOf(classId).map(s => s.id)), out = {};
+  for (const r of rowsToday(classId, at)) if (ids.has(r.user_id) && r.status === PRESENT) out[r.user_id] = true;
+  return out;
+}
 /** Who may mark: the class's teachers and a sub ('teacher' | 'sub'); an aide sees marks but never changes them. */
 function markerOf(u, c) {
   if (H.canUseClass(u, c)) return 'teacher';
@@ -112,8 +124,9 @@ function markerOf(u, c) {
   return role === 'sub' ? 'sub' : role ? 'forbidden' : null;
 }
 /**
- * Mark a student for today: status 'absent' | 'home', or '' (here: the mark goes). tz: the marker's browser's zone, used
- * when the school has none. A teacher or a sub (the route logs a sub's marks in the sub log). -> { ok, att }
+ * Mark a student for today: status 'absent' | 'home' | 'present' (here, in the room: the class's teachers only), or ''
+ * (not marked: the mark goes). tz: the marker's browser's zone, used when the school has none. A teacher or a sub (the
+ * route logs a sub's marks in the sub log). -> { ok, att, present }
  */
 export function mark(u, c, studentId, status, { tz = '' } = {}, at = now()) {
   const who = markerOf(u, c);
@@ -121,16 +134,21 @@ export function mark(u, c, studentId, status, { tz = '' } = {}, at = now()) {
   if (who === 'forbidden') return fail('forbidden');
   const sid = String(studentId || '');
   if (!H.studentsOf(c.id).some(s => s.id === sid)) return fail('notInClass');
-  if (status !== '' && !STATUSES.includes(status)) return fail('badAction');
+  if (status !== '' && !STATUSES.includes(status) && !(status === PRESENT && who === 'teacher')) return fail('badAction');
   for (const r of rowsToday(c.id, at, sid)) q.run('DELETE FROM homeroom_attendance WHERE class_id=? AND user_id=? AND day=?', c.id, sid, r.day);
   if (status) {
     const zone = zoneFor(c, tz);
+    if (status === PRESENT) {
+      q.run('INSERT INTO homeroom_attendance(class_id, user_id, day, zone, status, by_kind, set_by, at) VALUES (?,?,?,?,?,?,?,?)', c.id, sid, localDay(zone, at), zone, status, who, String(u.id || ''), at);
+      audit(u.id, 'homeroom.attendance', c.id, { student: sid, status });
+      return ok({ att: marksToday(c.id, at), present: presentToday(c.id, at), status, by: who });
+    }
     q.run('INSERT INTO homeroom_attendance(class_id, user_id, day, zone, status, by_kind, set_by, at) VALUES (?,?,?,?,?,?,?,?)', c.id, sid, localDay(zone, at), zone, status, who, String(u.id || ''), at);
     // away from the room: no hand up and no place in the hall pass line (at home there is no bathroom pass)
     q.run("UPDATE homeroom_live SET hand='', hand_at=NULL, pass=CASE WHEN pass='line' THEN '' ELSE pass END WHERE class_id=? AND user_id=?", c.id, sid);
   }
   if (who === 'teacher') audit(u.id, 'homeroom.attendance', c.id, { student: sid, status: status || 'here' });
-  return ok({ att: marksToday(c.id, at), status, by: who });
+  return ok({ att: marksToday(c.id, at), present: presentToday(c.id, at), status, by: who });
 }
 
 // ---------------------------------------------------------------- missed while you were out

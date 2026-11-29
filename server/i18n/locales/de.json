@@ -5880,7 +5880,16 @@
       },
       "manipKind": "Üben · {count, plural, one {# Aufgabe} other {# Aufgaben}}",
       "pageKind": "Lektion · {count, plural, one {# Schritt} other {# Schritte}}",
-      "worksheetCards": "Karteikarten · {count, plural, one {# Karte} other {# Karten}}"
+      "worksheetCards": "Karteikarten · {count, plural, one {# Karte} other {# Karten}}",
+      "see": {
+        "ask": "Deine Lehrkraft möchte deinen Bildschirm sehen.",
+        "askHint": "Nur in dieser Stunde. Du kannst jederzeit aufhören.",
+        "allow": "Erlauben",
+        "notNow": "Jetzt nicht",
+        "on": "Deine Lehrkraft kann deinen Bildschirm sehen",
+        "stop": "Teilen beenden"
+      },
+      "seen": "Im Live-Unterricht sieht deine Lehrkraft deinen Bildschirm, wenn du im Raum bist oder es erlaubst."
     },
     "homeroom-area": {
       "label": "Bereich der Lehrkraft",
@@ -6180,6 +6189,18 @@
         },
         "toolNow": "Gerade offen · freies Üben",
         "toolOn": "Auf dem Tisch · freies Üben"
+      },
+      "att": {
+        "lead": "Markiere, wer heute im Raum da, abwesend oder zu Hause ist. Du siehst die Bildschirme der Kinder mit Da oder mit der Klassenanmeldung. Abwesende Plätze zählen nicht mit."
+      },
+      "see": {
+        "room": "{name} ist im Raum (Klassenanmeldung oder als Da markiert), daher siehst du den Bildschirm. Der Platz zeigt, dass du ihn sehen kannst.",
+        "allowed": "{name} hat dir erlaubt, den Bildschirm in dieser Stunde zu sehen. Der Platz zeigt, dass du ihn sehen kannst.",
+        "none": "Der Bildschirm von {name} ist privat: heute keine Klassenanmeldung und nicht als Da markiert.",
+        "asked": "Anfrage gesendet. Der Bildschirm von {name} erscheint, sobald es erlaubt wird.",
+        "declined": "{name} hat Jetzt nicht gesagt. Der Bildschirm bleibt privat.",
+        "askBtn": "Bildschirm ansehen anfragen",
+        "askAgain": "Erneut fragen"
       }
     },
     "homeroom-plan": {
@@ -6295,19 +6316,19 @@
       "handTitle": "Melden:",
       "hand": "tippe für eine Frage, für Hilfe oder für die Toilette.",
       "notebookTitle": "Heft:",
-      "notebook": "deine Notizen zum Behalten. Deine Lehrkraft kann dein Heft lesen.",
+      "notebook": "Notizen, die du behältst. Deine Lehrkraft liest nur die Notizen im Tab deiner Klasse.",
       "dockTitle": "Die Knöpfe unten:",
       "dock": "der Bereich deiner Lehrkraft, die Bibliothek mit Büchern und Den Raum ansehen.",
       "seenTitle": "Gut zu wissen:",
-      "seen": "Deine Lehrkraft kann im Hub deinen Bildschirm sehen.",
+      "seen": "Im Live-Unterricht sieht deine Lehrkraft deinen Bildschirm, wenn du im Raum bist oder es erlaubst.",
       "k2": {
         "title": "Hallo! Das ist dein Platz.",
         "ok": "Okay!",
         "desk": "Deine Aufgabe ist hier. Tippe auf Los.",
         "hand": "Tippe auf die Hand, wenn du Hilfe brauchst.",
-        "notebook": "Male oder schreibe in dein Heft. Deine Lehrkraft kann es sehen.",
+        "notebook": "Mal oder schreib in dein Heft. Deine Lehrkraft kann die Seite deiner Klasse sehen.",
         "dock": "Diese Knöpfe zeigen deine Lehrkraft, Bücher und den Raum.",
-        "seen": "Deine Lehrkraft kann deinen Bildschirm sehen."
+        "seen": "Deine Lehrkraft kann im Unterricht deinen Bildschirm sehen. Dein Platz zeigt dir, wann."
       }
     },
     "homeroom-sub": {
@@ -6427,6 +6448,21 @@
       "doneElsewhere": "Du hast dieses Thema schon geschafft.",
       "doneAdded": "Das sind {base} Fragen, plus {count, plural, one {# für einen Fehler} other {# für Fehler}}.",
       "firstTry": "{n} von {total} beim ersten Versuch richtig"
+    },
+    "homeroom-helpers": {
+      "aideEnds": "Zugang bis {day}",
+      "aideEnded": "Zugang endete am {day}. Verlängere für ein weiteres Jahr.",
+      "aideSuspended": "Ausgesetzt: nicht an dieser Schule",
+      "renew": "Verlängern",
+      "renewAide": "{name} um ein Jahr verlängern",
+      "aidesLead": "Eine Hilfskraft hilft im Hub dieser Klasse. Sie muss zum Personal deiner Schule gehören und braucht den Lehrkraft-Tarif nicht. Ihr Zugang endet nach einem Jahr, wenn du ihn nicht verlängerst.",
+      "inviteMade": "Schick diesen Link an deine Hilfskraft. Sie öffnet ihn angemeldet mit ihrem eigenen Mitarbeiterkonto deiner Schule.",
+      "att": {
+        "hint": "Da heißt im Raum: Du siehst den Bildschirm im Live-Unterricht. Abwesende Plätze zählen nicht mit; ihre Aufgaben warten auf sie."
+      }
+    },
+    "notebook": {
+      "teacherReads": "Die Lehrkraft jeder Klasse kann die Notizen im Tab dieser Klasse lesen. Deine eigenen Tabs bleiben privat."
     }
   },
   "favorites": {
@@ -16654,7 +16690,11 @@
       "liveLocked": "Dieses Live-Spiel ist gerade gesperrt.",
       "fewCards": "Ein Kartensatz braucht mindestens 2 Karten.",
       "missingDef": "Jede Karte braucht eine Erklärung.",
-      "sameCard": "Jeder Begriff darf nur auf einer Karte stehen."
+      "sameCard": "Jeder Begriff darf nur auf einer Karte stehen.",
+      "notThisSchool": "Diese Einladung gilt nur für Mitarbeitende der Schule dieser Klasse.",
+      "aideSuspended": "Diese Hilfskraft gehört nicht zum Personal dieser Schule, daher kann der Zugang nicht verlängert werden. Du kannst sie entfernen.",
+      "watchAway": "Schülerinnen und Schüler mit Abwesend oder Zu Hause werden nie angesehen.",
+      "noAsk": "Deine Lehrkraft fragt gerade nicht, ob sie deinen Bildschirm sehen darf."
     },
     "live": "Live",
     "desk": {
@@ -16890,6 +16930,15 @@
     },
     "livegame": {
       "ended": "Die Live-Lektion ist beendet."
+    },
+    "helpers": {
+      "inviteOtherSchoolTitle": "Diese Einladung gilt nur für Mitarbeitende der Schule dieser Klasse",
+      "inviteOtherSchoolText": "Danke, dass du helfen möchtest. Hilfskräfte müssen Lehrkräfte oder Mitarbeitende der Schule sein, zu der diese Klasse gehört, und dieses Konto gehört nicht dazu. Wenn du dort arbeitest, bitte die Schuladministration, dich hinzuzufügen, und öffne den Link dann erneut.",
+      "aideRenewed": "Hilfskraft für ein weiteres Jahr verlängert",
+      "inviteText": "Du siehst die Plätze der Klasse und ihren Live-Status, beantwortest Meldungen und den Flurpass, schaust dir den Platz eines Kindes an und hinterlässt Kommentare und Sticker. Dein Zugang endet nach einem Jahr, wenn die Lehrkraft ihn nicht verlängert, und die Lehrkraft kann dich jederzeit entfernen."
+    },
+    "see": {
+      "asked": "Anfrage gesendet. Der Bildschirm erscheint, sobald es erlaubt wird."
     }
   },
   "flash": {
@@ -17157,6 +17206,11 @@
       "tags": "Englisch, Grammatik, Schreiben",
       "terms": "Grammatik, Zeichensetzung, Kommas, Großbuchstaben, Großschreibung, Nomen, Substantive, Verben, Schreiben, Englisch",
       "units": "Einheiten zu „{text}“"
+    }
+  },
+  "notebook": {
+    "errors": {
+      "forbidden": "Nur die Lehrkraft dieses Kindes in dieser Klasse kann die Notizen der Klasse lesen."
     }
   }
 }

@@ -39,6 +39,10 @@ try { manipDrafts.recover(); } catch (e) { log('error', 'manipulatives draft rec
 try { oombaChat.recover(); } catch (e) { log('error', 'oomba chat recovery failed', { error: e.message }); }
 // Oomba's background jobs (services/oomba-jobs.js): a running job goes back to the queue once, then the queue starts.
 try { oombaJobs.recover(); } catch (e) { log('error', 'oomba jobs recovery failed', { error: e.message }); }
+// Hub aides stay at the class's school (services/homeroom-aides.js): one who is not staff of it is suspended (kept for
+// the teacher to see and remove, never deleted), every startup; the count is logged.
+try { const n = (await import('./services/homeroom-aides.js')).suspendCrossSchool(); log('info', `hub.aides.crossSchoolSuspended n=${n}`, { n }); }
+catch (e) { log('error', 'hub aides check failed', { error: e.message }); }
 const server = app.listen(config.port, () => {
   log('info', 'listening', {
     port: config.port, builder: config.anthropicKey ? 'claude' : 'mock', journalMode: JOURNAL_MODE, trustProxy: trustProxySetting(),

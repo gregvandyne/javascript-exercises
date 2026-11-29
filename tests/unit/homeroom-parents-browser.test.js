@@ -150,7 +150,7 @@ test('the student\'s notebook says a grown-up sees the class tabs', { timeout: 1
     await page.waitForSelector('#nb-btn'); await page.click('#nb-btn');
     await page.waitForSelector('#nb .nb-lead');
     const lead = await page.textContent('#nb .nb-lead');
-    assert.match(lead, /Your teacher can read your notebook\. Your grown-up can see the notes in your class tabs\./);
+    assert.match(lead, /Each class's teacher can read the notes in that class's tab\. Your own tabs stay private\. Your grown-up can see the notes in your class tabs\./);
     await shot(page, `notebook-${name}`);
     assert.deepEqual(errors, []);
     await ctx.close();

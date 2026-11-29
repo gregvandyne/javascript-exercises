@@ -5880,7 +5880,16 @@
       },
       "manipKind": "Oefenen · {count, plural, one {# som} other {# sommen}}",
       "pageKind": "Les · {count, plural, one {# stap} other {# stappen}}",
-      "worksheetCards": "Kaarten · {count, plural, one {# kaart} other {# kaarten}}"
+      "worksheetCards": "Kaarten · {count, plural, one {# kaart} other {# kaarten}}",
+      "see": {
+        "ask": "Je leerkracht wil je scherm zien.",
+        "askHint": "Alleen in deze les. Je kunt altijd stoppen.",
+        "allow": "Toestaan",
+        "notNow": "Nu niet",
+        "on": "Je leerkracht kan je scherm zien",
+        "stop": "Stoppen met delen"
+      },
+      "seen": "In de live les ziet je leerkracht je scherm als je in het lokaal bent, of als je het toestaat."
     },
     "homeroom-area": {
       "label": "Deel van de leraar",
@@ -6180,6 +6189,18 @@
         },
         "toolNow": "Nu open · vrij oefenen",
         "toolOn": "Op hun tafel · vrij oefenen"
+      },
+      "att": {
+        "lead": "Geef aan wie vandaag aanwezig is in het lokaal, afwezig is of thuis leert. Je ziet de schermen van leerlingen die Aanwezig zijn of met de klasaanmelding binnenkwamen. Afwezige tafels tellen niet mee."
+      },
+      "see": {
+        "room": "{name} is in het lokaal (klasaanmelding, of Aanwezig), dus je ziet het scherm. De tafel laat zien dat je kunt kijken.",
+        "allowed": "{name} heeft je toegestaan het scherm te zien in deze les. De tafel laat zien dat je kunt kijken.",
+        "none": "Het scherm van {name} is privé: vandaag niet via de klasaanmelding en niet als Aanwezig gemarkeerd.",
+        "asked": "Gevraagd. Het scherm van {name} verschijnt zodra het wordt toegestaan.",
+        "declined": "{name} zei Nu niet. Het scherm blijft privé.",
+        "askBtn": "Vragen om het scherm te zien",
+        "askAgain": "Opnieuw vragen"
       }
     },
     "homeroom-plan": {
@@ -6295,19 +6316,19 @@
       "handTitle": "Vinger opsteken:",
       "hand": "tik erop voor een vraag, voor hulp of voor de wc.",
       "notebookTitle": "Schrift:",
-      "notebook": "aantekeningen die je bewaart. Je leraar kan je schrift lezen.",
+      "notebook": "notities die je bewaart. Je leerkracht leest alleen de notities in het tabblad van je klas.",
       "dockTitle": "De knoppen onderaan:",
       "dock": "het deel van je leraar, de Bibliotheek met boeken en Bekijk het lokaal.",
       "seenTitle": "Goed om te weten:",
-      "seen": "Je leraar kan in de Hub je scherm zien.",
+      "seen": "In de live les ziet je leerkracht je scherm als je in het lokaal bent, of als je het toestaat.",
       "k2": {
         "title": "Hoi! Dit is jouw tafel.",
         "ok": "Oké!",
         "desk": "Je werk staat hier. Tik op Start.",
         "hand": "Tik op de hand als je hulp nodig hebt.",
-        "notebook": "Teken of schrijf in je schrift. Je leraar kan het zien.",
+        "notebook": "Teken of schrijf in je schrift. Je leerkracht kan de pagina van je klas zien.",
         "dock": "Deze knoppen laten je leraar, boeken en het lokaal zien.",
-        "seen": "Je leraar kan je scherm zien."
+        "seen": "Je leerkracht kan in de les je scherm zien. Je tafel laat zien wanneer."
       }
     },
     "homeroom-sub": {
@@ -6427,6 +6448,21 @@
       "doneElsewhere": "Je hebt dit onderwerp al af.",
       "doneAdded": "Dat zijn {base} vragen, plus {count, plural, one {# voor een fout} other {# voor fouten}}.",
       "firstTry": "{n} van {total} in één keer goed"
+    },
+    "homeroom-helpers": {
+      "aideEnds": "Toegang tot {day}",
+      "aideEnded": "Toegang gestopt op {day}. Verleng voor nog een jaar.",
+      "aideSuspended": "Opgeschort: niet op deze school",
+      "renew": "Verlengen",
+      "renewAide": "{name} met een jaar verlengen",
+      "aidesLead": "Een assistent helpt in de Hub van deze klas. Die moet bij het personeel van je school horen en heeft het Leerkrachtabonnement niet nodig. De toegang stopt na een jaar, tenzij je hem verlengt.",
+      "inviteMade": "Stuur deze link naar je assistent. Die opent hem ingelogd met een eigen personeelsaccount van je school.",
+      "att": {
+        "hint": "Aanwezig betekent in het lokaal: je ziet het scherm tijdens de live les. Afwezige tafels tellen niet mee; hun opdrachten wachten op hen."
+      }
+    },
+    "notebook": {
+      "teacherReads": "De leerkracht van elke klas kan de notities in het tabblad van die klas lezen. Je eigen tabbladen blijven privé."
     }
   },
   "favorites": {
@@ -16654,7 +16690,11 @@
       "liveLocked": "Dat live-spel is nu op slot.",
       "fewCards": "Een kaartenset heeft minstens 2 kaarten nodig.",
       "missingDef": "Elke kaart heeft een betekenis nodig.",
-      "sameCard": "Elk begrip mag maar op één kaart staan."
+      "sameCard": "Elk begrip mag maar op één kaart staan.",
+      "notThisSchool": "Deze uitnodiging is voor personeel van de school van de klas.",
+      "aideSuspended": "Deze assistent hoort niet bij het personeel van deze school, dus de toegang kan niet worden verlengd. Je kunt de assistent verwijderen.",
+      "watchAway": "Leerlingen met Afwezig of Thuis worden nooit bekeken.",
+      "noAsk": "Je leerkracht vraagt nu niet om je scherm te zien."
     },
     "live": "Live",
     "desk": {
@@ -16890,6 +16930,15 @@
     },
     "livegame": {
       "ended": "De live-les is afgelopen."
+    },
+    "helpers": {
+      "inviteOtherSchoolTitle": "Deze uitnodiging is voor personeel van de school van de klas",
+      "inviteOtherSchoolText": "Bedankt dat je wilt helpen. Assistenten moeten leerkracht of personeel zijn van de school waar deze klas bij hoort, en dit account hoort niet bij dat personeel. Werk je daar, vraag dan de beheerder van de school om je toe te voegen en open de link opnieuw.",
+      "aideRenewed": "Assistent verlengd met een jaar",
+      "inviteText": "Je ziet de tafels van de klas en hun live status, beantwoordt opgestoken handen en de gangpas, kijkt naar de tafel van een leerling en laat opmerkingen en stickers achter. Je toegang stopt na een jaar, tenzij de leerkracht hem verlengt, en de leerkracht kan je altijd verwijderen."
+    },
+    "see": {
+      "asked": "Gevraagd. Het scherm verschijnt zodra het wordt toegestaan."
     }
   },
   "flash": {
@@ -17157,6 +17206,11 @@
       "tags": "Engels, grammatica, schrijven",
       "terms": "grammatica, interpunctie, komma’s, kommas, hoofdletters, zelfstandige naamwoorden, werkwoorden, schrijven, Engels",
       "units": "Units voor ‘{text}’"
+    }
+  },
+  "notebook": {
+    "errors": {
+      "forbidden": "Alleen de leerkracht van deze leerling in deze klas kan de notities van de klas lezen."
     }
   }
 }

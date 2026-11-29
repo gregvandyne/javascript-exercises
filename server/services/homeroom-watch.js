@@ -14,13 +14,27 @@
 //   - a desk in view: one picture every TILE.every (5 s), at most TILE.w pixels wide and TILE.bytes;
 //   - the desk open large (look): one every LOOK.every (1.5 s), at most LOOK.w wide and LOOK.bytes;
 //   - a picture sooner than 80% of that, bigger, of another kind than a picture (data:image/webp|jpeg|png), or while
-//     nobody watches is refused; only while class is live; never for a student marked absent or at home (their home
-//     device), never while Pause screens is on.
+//     nobody watches is refused; only while class is live; only for a student who may be watched (seeOf, below: never
+//     one marked absent or at home), never while Pause screens is on.
 // Memory only: the newest picture per student, gone after STALE_MS (30 s), at End class, a new live class, or when the
 // student leaves the class. Never written to the database, a log line or a file; never recorded. Only the class's
 // teachers and aides get them (the board's pulse poll behind the Homeroom gate); never a student, a classmate, the
 // projector, parents or a sub's link. No camera, no photos: it is a drawing of the game's own page.
-import { now } from '../db.js';
+//
+// Who may be watched (seeOf; docs/decisions.md "Hub privacy: aides, notebooks, watching"). Watching is everything the
+// board shows of what a student has on screen: the game's picture, their Manipulatives board and its cursor, the page
+// they are reading, their doodle pad, and their cursor on the board. While class is live it is allowed only for:
+//   - 'room': a student in the room. Either every desk session of theirs seen in the last SEEN_MS was opened through the
+//     class's own quick sign-in (the class code or QR on the board, then their password, picture password or Google:
+//     sessions.class_device = the class, opened today in the school's time zone and not ended; End class ends them), or
+//     the class's teacher marked them Here in the room today (services/homeroom-attendance.js 'present');
+//   - 'allowed': any other student who said Allow on their desk to the teacher's request, for this live class only
+//     (until End class, a new live class, or Stop sharing on their desk; kept in memory only).
+// Anyone else is never watched: not asked yet ('none'), asked and not answered ('asked'), Not now ('declined'). A student
+// marked Absent or At home, or with no live class, is never watched and cannot be asked ('never'). Whenever the board
+// shows a desk that may be watched (deskView), its own poll says so and the desk shows "Your teacher can see your
+// screen".
+import { q, now } from '../db.js';
 import * as H from './homeroom.js';
 import * as AT from './homeroom-attendance.js';
 import * as S from './schools.js';
@@ -41,8 +55,87 @@ const IMG_RE = /^data:image\/(webp|jpeg|png);base64,[A-Za-z0-9+/]+=*$/;
 const rooms = new Map();
 const roomOf = classId => { let r = rooms.get(classId); if (!r) { r = { tiles: new Map(), look: new Map(), snaps: new Map(), v: 0 }; rooms.set(classId, r); } return r; };
 /** For tests. */
-export const _reset = () => rooms.clear();
+export const _reset = () => { rooms.clear(); consents.clear(); desks.clear(); };
 export const _rooms = rooms;
+
+// ---------------------------------------------------------------- who may be watched
+/** A desk session not seen for this long no longer counts for where the student is. */
+export const SEEN_MS = 30e3;
+/** classId -> Map(sid -> Map(sessionId -> { room, at })): the sessions each student's desk polled from lately. */
+const desks = new Map();
+/** classId -> { since (the live class), m: Map(sid -> { state: asked | allowed | declined, at }) }: memory only. */
+const consents = new Map();
+/** Was this session opened by the class's own quick sign-in today, and is it still on? */
+function roomSession(c, sessionId, at) {
+  const r = sessionId ? q.get('SELECT class_device, created_at, expires_at FROM sessions WHERE id=?', sessionId) : null;
+  if (!r || r.class_device !== c.id || r.expires_at <= at) return false;
+  const zone = AT.zoneFor(c);
+  return AT.localDay(zone, r.created_at) === AT.localDay(zone, at);
+}
+/** The student's desk polled from this session (the desk's state poll, its page, a game's picture). -> in the room by
+ *  the class sign-in? */
+export function noteDesk(c, sid, sessionId, at = now()) {
+  if (!c || !sid || !sessionId) return false;
+  let m = desks.get(c.id); if (!m) { m = new Map(); desks.set(c.id, m); }
+  let s = m.get(sid); if (!s) { s = new Map(); m.set(sid, s); }
+  const room = roomSession(c, sessionId, at);
+  s.set(sessionId, { room, at });
+  for (const [k, v] of s) if (at - v.at > SEEN_MS) s.delete(k);
+  return room;
+}
+/** Every desk session of this student seen lately came from the class's sign-in (and there is one). */
+function signedInHere(c, sid, at) {
+  const s = desks.get(c.id)?.get(sid); if (!s) return false;
+  let any = false;
+  for (const v of s.values()) { if (at - v.at > SEEN_MS) continue; if (!v.room) return false; any = true; }
+  return any;
+}
+const consentOf = (c, live) => { let x = consents.get(c.id); if (!x || x.since !== live.since) { x = { since: live.since, m: new Map() }; consents.set(c.id, x); } return x.m; };
+/** How this student may be watched now: 'room' | 'allowed' (watched) or 'none' | 'asked' | 'declined' | 'never' (not).
+ *  pre: what a caller already read for the whole class ({ live, att: AT.marksToday, present: AT.presentToday }). */
+export function seeOf(c, sid, at = now(), pre = null) {
+  const live = pre ? pre.live : H.liveOf(c.id);
+  if (!live || (pre ? pre.att[sid] : AT.statusOf(c.id, sid, at))) return 'never';
+  if ((pre ? pre.present[sid] : AT.presentOf(c.id, sid, at)) || signedInHere(c, sid, at)) return 'room';
+  const x = consentOf(c, live).get(sid);
+  return x ? x.state : 'none';
+}
+/** May the board show this student's screen now? */
+export const mayWatch = (c, sid, at = now()) => { const v = seeOf(c, sid, at); return v === 'room' || v === 'allowed'; };
+/** The class's teachers ask a student who is not in the room to share their screen (their desk asks them). Never a
+ *  student marked Absent or At home, never outside live class. -> { ok, see } */
+export function askToSee(u, c, studentId, at = now()) {
+  if (!H.canUseClass(u, c)) return fail(H.helperRole(u, c) ? 'forbidden' : 'notFound');
+  const sid = String(studentId || '');
+  if (!H.studentsOf(c.id).some(s => s.id === sid)) return fail('notInClass');
+  const live = H.liveOf(c.id); if (!live) return fail('notLive');
+  const v = seeOf(c, sid, at);
+  if (v === 'never') return fail('watchAway');
+  if (v === 'none' || v === 'declined') consentOf(c, live).set(sid, { state: 'asked', at });
+  return ok({ see: seeOf(c, sid, at) });
+}
+/** The student answers on their own desk: allow (true) or Not now (false); Stop sharing (false) once allowed. Only
+ *  their own, only while asked or allowed in this live class. -> { ok, see } */
+export function answerSee(u, c, allow, at = now()) {
+  if (!H.canUseDesk(u, c)) return fail('notFound');
+  const live = H.liveOf(c.id); if (!live) return fail('notLive');
+  const m = consentOf(c, live), x = m.get(u.id);
+  if (!x || (x.state !== 'asked' && !(x.state === 'allowed' && !allow))) return fail('noAsk');
+  m.set(u.id, { state: allow && x.state === 'asked' ? 'allowed' : 'declined', at });
+  if (!mayWatch(c, u.id, at)) forget(c.id, u.id);
+  return ok({ see: seeOf(c, u.id, at), screen: deskView(c, u.id, at) });
+}
+/** What the student's own desk shows about watching: { ask: true } (the teacher's request: Allow / Not now), { on: true,
+ *  room, allowed } (watched now: "Your teacher can see your screen"; allowed: it was their choice, so Stop sharing),
+ *  or {}. */
+export function deskView(c, sid, at = now()) {
+  const v = seeOf(c, sid, at);
+  if (v === 'asked') return { ask: true };
+  // (in view on the board, Pause screens or not: the board may show their pad or board then)
+  const r = rooms.get(c.id), shown = !!r && at - Math.max(r.look.get(sid) || 0, r.tiles.get(sid) || 0) < WATCH_MS;
+  if ((v === 'room' || v === 'allowed') && shown) return { on: true, ...(v === 'allowed' ? { allowed: true } : { room: true }) };
+  return v === 'allowed' ? { allowed: true } : {};
+}
 
 /** The teacher's board says which desks it shows now (tiles) and which one is open large (look). */
 export function watch(c, { tiles = [], look = '' } = {}, at = now()) {
@@ -54,7 +147,7 @@ export function watch(c, { tiles = [], look = '' } = {}, at = now()) {
 export function watchOf(c, sid, at = now()) {
   const r = rooms.get(c.id); if (!r) return '';
   const live = H.liveOf(c.id);
-  if (!live || live.paused || AT.statusOf(c.id, sid, at)) return '';
+  if (!live || live.paused || !mayWatch(c, sid, at)) return '';
   if (at - (r.look.get(sid) || 0) < WATCH_MS) return 'look';
   if (at - (r.tiles.get(sid) || 0) < WATCH_MS) return 'tile';
   return '';
@@ -90,14 +183,17 @@ export function askFor(c, sid, at = now()) {
 }
 /**
  * The pictures the board does not have yet, for the desks it watches: { sid: { img, v, age, cur, on, w, h } }; have:
- * { sid: v } (what it has). Pictures of a student now absent or at home, or older than STALE_MS, are not sent.
+ * { sid: v } (what it has). Pictures of a student who may not be watched now (seeOf), or older than STALE_MS, are not
+ * sent.
  */
 export function snapsFor(c, have = {}, at = now()) {
   const r = rooms.get(c.id), out = {}, live = H.liveOf(c.id); if (!r || !live || live.paused) return out;
   for (const [sid, s] of r.snaps) {
     if (at - s.at > STALE_MS) { r.snaps.delete(sid); continue; }
     const watched = at - Math.max(r.tiles.get(sid) || 0, r.look.get(sid) || 0) < WATCH_MS;
-    if (!watched || AT.statusOf(c.id, sid, at) || Number(have[sid]) === s.v) continue;
+    // (a student who may not be watched now: their picture goes at once)
+    if (!mayWatch(c, sid, at)) { r.snaps.delete(sid); continue; }
+    if (!watched || Number(have[sid]) === s.v) continue;
     out[sid] = { img: s.img, v: s.v, age: at - s.at, cur: s.cur, on: s.on, w: s.w, h: s.h };
   }
   return out;
@@ -110,8 +206,16 @@ export function versionsOf(c, at = now()) {
 }
 /** End class, a new class, the student leaving: forget. */
 export function clearClass(classId) { rooms.delete(classId); }
+/** End class, a new live class, the class gone: every request and answer goes, and where desks signed in from. */
+function clearConsents(classId) { consents.delete(classId); desks.delete(classId); }
 /** The student's game closed or another opened (services/homeroom-live.js pulse): its picture goes. */
 export function forgetSnap(classId, sid) { const r = rooms.get(classId); if (r) r.snaps.delete(sid); }
 export function forget(classId, sid) { const r = rooms.get(classId); if (r) { r.snaps.delete(sid); r.tiles.delete(sid); r.look.delete(sid); } }
-H.onLive(({ c, action, wasLive }) => { if (action === 'end' || (action === 'start' && !wasLive) || action === 'pause') clearClass(c.id); });
-S.onClassLeave(({ classId, userId = null } = {}) => { if (!classId) return; if (userId) forget(classId, userId); else clearClass(classId); });
+H.onLive(({ c, action, wasLive }) => {
+  if (action === 'end' || (action === 'start' && !wasLive) || action === 'pause') clearClass(c.id);
+  if (action === 'end' || (action === 'start' && !wasLive)) clearConsents(c.id);
+});
+S.onClassLeave(({ classId, userId = null } = {}) => {
+  if (!classId) return;
+  if (userId) { forget(classId, userId); consents.get(classId)?.m.delete(userId); desks.get(classId)?.delete(userId); } else { clearClass(classId); clearConsents(classId); }
+});

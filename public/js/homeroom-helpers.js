@@ -16,8 +16,9 @@ import { t, api, toast, esc, sheet, ask } from '/js/app.js';
 import { iconHtml } from '/js/icons.js';
 import * as BUS from '/js/oomba-bus.js';
 
-/** A student's notebook, read only (public/js/notebook.js; the class's teachers only, never an aide or a sub). */
-const openNotebook = (sid, name) => import(`/js/notebook.js${new URL(import.meta.url).search}`).then(m => m.viewNotebook(sid, name)).catch(() => toast(t('js.app.wentWrong')));
+/** A student's notebook, read only (public/js/notebook.js; the class's teachers only, never an aide or a sub): this
+ *  class's tab only. */
+const openNotebook = (sid, name, classId) => import(`/js/notebook.js${new URL(import.meta.url).search}`).then(m => m.viewNotebook(sid, name, { classId })).catch(() => toast(t('js.app.wentWrong')));
 const tx = (k, v) => t(`js.homeroom-helpers.${k}`, v);
 const btn = (cls, attrs, label) => `<button type="button" class="${cls}" ${attrs}>${label}</button>`;
 const ic = (e, size = 18) => iconHtml(e, { size });
@@ -51,8 +52,10 @@ export function helpers(ctx) {
     const ro = ctx.aide;
     const toggle = (k, icon) => `<label class="hr-suprow${ro ? ' ro' : ''}"><input type="checkbox" data-sup="${k}"${s[k] ? ' checked' : ''}${ro ? ' disabled' : ''}><span class="hr-supico2" aria-hidden="true">${ic(icon, 22)}</span><span class="hr-supt"><b>${esc(tx(`sup.${k}`))}</b><span class="small muted">${esc(tx(`sup.${k}Hint`))}</span></span></label>`;
     // today's attendance and their own K-2 desk (step 4c)
-    const attSeg = () => { const a = ctx.att ? ctx.att(sid) : ''; return ro ? `<p class="hr-dmatt"><span class="hr-attchip ${a || 'here'}">${esc(tx(a ? `att.${a}` : 'att.here'))}</span></p>`
-      : `<span class="hr-seg hr-attseg" role="radiogroup" aria-labelledby="hr-dmattl">${[['', '✅'], ['absent', '📅'], ['home', '🏠']].map(([k, icon]) => btn(`hr-segb${a === k ? ' on' : ''}`, `role="radio" aria-checked="${a === k}" data-dmatt="${k}"`, `${ic(icon, 16)} ${esc(tx(k ? `att.${k}` : 'att.here'))}`)).join('')}</span>`; };
+    // (Here is a mark too, 'present': in the room today, so their screen may be watched; tapping the mark that is on
+    // takes it away, not marked)
+    const attSeg = () => { const a = ctx.att ? ctx.att(sid) : '', lab = k => tx(`att.${k === 'present' || !k ? 'here' : k}`); return ro ? `<p class="hr-dmatt"><span class="hr-attchip ${a && a !== 'present' ? a : 'here'}">${esc(lab(a))}</span></p>`
+      : `<span class="hr-seg hr-attseg" role="radiogroup" aria-labelledby="hr-dmattl">${[['present', '✅'], ['absent', '📅'], ['home', '🏠']].map(([k, icon]) => btn(`hr-segb${a === k ? ' on' : ''}`, `role="radio" aria-checked="${a === k}" data-dmatt="${k}"`, `${ic(icon, 16)} ${esc(lab(k))}`)).join('')}</span>`; };
     const k2Of = () => (H.k2Students || {})[sid] || '';
     const k2Seg = () => `<span class="hr-seg" role="radiogroup" aria-labelledby="hr-dmk2l">${['', 'on', 'off'].map(m => btn(`hr-segb${k2Of() === m ? ' on' : ''}`, `role="radio" aria-checked="${k2Of() === m}" data-dmk2="${m}"`, esc(m ? tx(`k2.${m}`) : tx((H.k2 || {}).on ? 'k2.classOn' : 'k2.classOff')))).join('')}</span>`;
     const top = () => `<div class="hr-dmtop"><div class="hr-suprow hr-dmrow"><span class="hr-supico2" aria-hidden="true">${ic('📋', 22)}</span><span class="hr-supt"><b id="hr-dmattl">${esc(tx('att.today'))}</b><span class="small muted">${esc(tx('att.hint'))}</span></span>${attSeg()}</div>
@@ -71,7 +74,8 @@ export function helpers(ctx) {
     const box = sh.el.querySelector('.hr-dmenu');
     box.addEventListener('click', async e => {
       const ab = e.target.closest('[data-dmatt]');
-      if (ab && !ro && ctx.markAtt) { if (await ctx.markAtt(sid, ab.dataset.dmatt)) box.querySelector('.hr-dmtop').outerHTML = top(); return; }
+      // (the mark that is on, tapped again: not marked)
+      if (ab && !ro && ctx.markAtt) { const k = ab.dataset.dmatt, on = ab.getAttribute('aria-checked') === 'true'; if (await ctx.markAtt(sid, on ? '' : k)) box.querySelector('.hr-dmtop').outerHTML = top(); return; }
       const kb = e.target.closest('[data-dmk2]');
       if (kb && !ro) {
         try { const r = await api(ctx.api2('k2'), { method: 'POST', body: { studentId: sid, mode: kb.dataset.dmk2 } }); H.k2Students = r.k2Students || {}; H.k2 = r.k2 || H.k2; box.querySelector('.hr-dmtop').outerHTML = top(); toast(r.toast); }
@@ -81,7 +85,7 @@ export function helpers(ctx) {
       const tb = e.target.closest('[data-suptime]');
       if (tb && !ro) { s.time = +tb.dataset.suptime; for (const b of box.querySelectorAll('[data-suptime]')) { const on = b === tb; b.classList.toggle('on', on); b.setAttribute('aria-checked', String(on)); } return; }
       const dm = e.target.closest('[data-dm]');
-      if (dm) { sh.close(); if (dm.dataset.dm === 'desk') ctx.deskSheet(sid); else if (dm.dataset.dm === 'notebook') openNotebook(sid, name); else ctx.look(sid); return; }
+      if (dm) { sh.close(); if (dm.dataset.dm === 'desk') ctx.deskSheet(sid); else if (dm.dataset.dm === 'notebook') openNotebook(sid, name, D.classId); else ctx.look(sid); return; }
       if (e.target.closest('[data-supsave]')) {
         for (const c of box.querySelectorAll('[data-sup]')) s[c.dataset.sup] = c.checked;
         try {
@@ -128,7 +132,12 @@ export function helpers(ctx) {
     let data = { aides: (D.helpers || {}).aides || [], staff: [] }, made = null;
     const sh = sheet({ title: `🤝 ${tx('aides')}`, content: '<div class="hr-aides"></div>' });
     const box = sh.el.querySelector('.hr-aides');
-    const row = a => `<li class="hr-aiderow"><span class="hr-aidewho">${ic(a.status === 'active' ? '🧑‍🏫' : '✉️', 20)} <span><b dir="auto">${esc(a.status === 'active' ? a.name : a.email || tx('inviteLink'))}</b><span class="small muted">${esc(a.status === 'active' ? tx('aideSince', { day: dayOf(a.at) }) : tx('inviteUntil', { day: dayOf(a.until) }))}</span></span></span>${btn('btn btn-sm', `data-aiderm="${esc(a.id)}" aria-label="${esc(tx('removeAide', { name: a.name || a.email || tx('inviteLink') }))}"`, esc(tx('remove')))}</li>`;
+    // an aide: since when, and when their access ends (a year after they joined; Renew gives another year), or that it
+    // ended, or "Suspended: not at this school" (only Remove)
+    const when = a => (a.status !== 'active' ? tx('inviteUntil', { day: dayOf(a.until) }) : a.suspended ? tx('aideSuspended')
+      : a.ended ? tx('aideEnded', { day: dayOf(a.ends) }) : `${tx('aideSince', { day: dayOf(a.at) })} · ${tx('aideEnds', { day: dayOf(a.ends) })}`);
+    const row = a => `<li class="hr-aiderow${a.suspended ? ' hr-aidesusp' : ''}"><span class="hr-aidewho">${ic(a.status !== 'active' ? '✉️' : a.suspended ? '⏸️' : '🧑‍🏫', 20)} <span><b dir="auto">${esc(a.status === 'active' ? a.name : a.email || tx('inviteLink'))}</b><span class="small${a.suspended || a.ended ? '' : ' muted'}">${esc(when(a))}</span></span></span>
+      <span class="row">${a.status === 'active' && !a.suspended ? btn('btn btn-sm', `data-aiderenew="${esc(a.id)}" aria-label="${esc(tx('renewAide', { name: a.name }))}"`, esc(tx('renew'))) : ''}${btn('btn btn-sm', `data-aiderm="${esc(a.id)}" aria-label="${esc(tx('removeAide', { name: a.name || a.email || tx('inviteLink') }))}"`, esc(tx('remove')))}</span></li>`;
     const draw = () => {
       const full = data.aides.length >= ((D.helpers || {}).aidesMax || 10);
       box.innerHTML = `<p class="small muted">${esc(tx('aidesLead'))}</p>
@@ -146,6 +155,8 @@ export function helpers(ctx) {
       catch (err) { const el = box.querySelector('#hr-aideerr'); if (el) el.textContent = err.message; }
     };
     box.addEventListener('click', async e => {
+      const rn = e.target.closest('[data-aiderenew]');
+      if (rn) { call({ action: 'renew', id: rn.dataset.aiderenew }); return; }
       const rm = e.target.closest('[data-aiderm]');
       if (rm) { if (await ask({ title: tx('removeTitle'), text: tx('removeText'), ok: tx('remove') })) call({ action: 'remove', id: rm.dataset.aiderm }); return; }
       const cp = e.target.closest('[data-copy]'); if (cp) copy(cp.dataset.copy);

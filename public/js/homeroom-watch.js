@@ -10,6 +10,8 @@
 //   - their desk otherwise: their cards (as always) and their doodle pad.
 // The notebook is never shown (it stays private). Nothing is asked for while live class is off, the board is hidden or
 // another view is on screen (public/js/homeroom-live.js stops polling then), and only the desks in view are watched.
+// Only a student who may be watched shows anything (the poll's desk.see: 'room' or 'allowed'; services/homeroom-watch.js
+// seeOf): anyone else's screen stays private until they Allow the teacher's request (look's Ask to see their screen).
 import { t, esc } from '/js/app.js';
 import { iconHtml } from '/js/icons.js';
 import { inkLine } from '/js/board-ann.js';
@@ -76,9 +78,11 @@ export function watcher(ctx) {
       <span class="hr-sbox" style="width:${sp.w * k}px;height:${sp.h * k}px">${curDot(W.bcur[sid], name)}</span>`;
   }
   const padSvg = (strokes, cls = '') => `<svg class="${cls}" viewBox="0 0 ${PAD.w} ${PAD.h}" aria-hidden="true"><rect x="1" y="1" width="${PAD.w - 2}" height="${PAD.h - 2}" rx="14" class="hd-paper"/>${(strokes || []).map(s => inkLine(s, PAD.w, PAD.h)).join('')}</svg>`;
+  /** May this desk's screen be shown (in the room, or they allowed it)? */
+  const seen = d => !!d && (d.see === 'room' || d.see === 'allowed');
   /** What a desk's screen shows now: { kind, key, html } or null (their desk: the cards, as always). */
   function screenOf(sid, d, size) {
-    if (!d || d.st === 'away' || d.absent || d.home) return null;
+    if (!d || d.st === 'away' || d.absent || d.home || !seen(d)) return null;
     const name = size === 'big' ? '' : '';
     if (d.where === 'game') {
       // (a picture is of the game it was drawn in: one of another handout than the desk has open now is not shown)
@@ -116,7 +120,9 @@ export function watcher(ctx) {
         if (box.dataset.key !== sc.key) { box.dataset.key = sc.key; box.dataset.kind = sc.kind; box.innerHTML = sc.html; fit(box); }
       }
       // their doodle pad, small, while they are at their desk
-      const p = W.pads[sid], d = dd[sid], showPad = on && !sc && p && p.strokes.length && d && d.st !== 'away' && !d.absent;
+      const p = W.pads[sid], d = dd[sid], showPad = on && !sc && p && p.strokes.length && d && d.st !== 'away' && !d.absent && seen(d);
+      // (a screen that may not be shown any more: what the board kept of it goes)
+      if (on && d && !seen(d)) { delete W.screens[sid]; delete W.boards[sid]; delete W.pads[sid]; }
       if (!showPad) pad?.remove();
       else if (!pad || pad.dataset.v !== String(p.v)) { pad?.remove(); pad = document.createElement('div'); pad.className = 'hr-spad'; pad.dataset.v = String(p.v); pad.setAttribute('aria-hidden', 'true'); pad.innerHTML = padSvg(p.strokes); el.appendChild(pad); }
     }
@@ -134,8 +140,8 @@ export function watcher(ctx) {
   function bigHtml(sid, d) {
     const sc = screenOf(sid, d, 'big');
     if (sc) return `<div class="hr-lkscreen" data-kind="${sc.kind}" data-key="${esc(sc.key)}">${sc.html}</div>`;
-    if (d && d.where === 'desk' && d.st !== 'away') return `<div class="hr-lkscreen hr-lkdesk" data-key="desk">${iconHtml('🎒', { size: 28 })}<span>${esc(tw('atDesk'))}</span></div>`;
+    if (d && d.where === 'desk' && d.st !== 'away' && seen(d)) return `<div class="hr-lkscreen hr-lkdesk" data-key="desk">${iconHtml('🎒', { size: 28 })}<span>${esc(tw('atDesk'))}</span></div>`;
     return '';
   }
-  return { query, take, paint, bigHtml, fit, boardOf: sid => W.boards[sid] || null, has: sid => !!(W.screens[sid] || W.boards[sid]) };
+  return { query, take, paint, bigHtml, fit, seen, boardOf: sid => W.boards[sid] || null, has: sid => !!(W.screens[sid] || W.boards[sid]) };
 }

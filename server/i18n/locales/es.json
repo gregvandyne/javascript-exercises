@@ -5879,7 +5879,16 @@
       },
       "manipKind": "Práctica · {count, plural, one {# problema} other {# problemas}}",
       "pageKind": "Lección · {count, plural, one {# paso} other {# pasos}}",
-      "worksheetCards": "Tarjetas · {count, plural, one {# tarjeta} other {# tarjetas}}"
+      "worksheetCards": "Tarjetas · {count, plural, one {# tarjeta} other {# tarjetas}}",
+      "see": {
+        "ask": "Tu docente quiere ver tu pantalla.",
+        "askHint": "Solo en esta clase. Puedes parar cuando quieras.",
+        "allow": "Permitir",
+        "notNow": "Ahora no",
+        "on": "Tu docente puede ver tu pantalla",
+        "stop": "Dejar de compartir"
+      },
+      "seen": "En la clase en vivo, tu docente ve tu pantalla cuando estás en el aula, o si lo permites."
     },
     "homeroom-area": {
       "label": "Zona del docente",
@@ -6179,6 +6188,18 @@
         },
         "toolNow": "Abierto ahora · práctica libre",
         "toolOn": "En su pupitre · práctica libre"
+      },
+      "att": {
+        "lead": "Marca quién está presente en el aula, ausente o aprendiendo en casa hoy. Ves la pantalla de quienes están marcados como Presente o entraron con el inicio de sesión de la clase. Los pupitres ausentes no cuentan."
+      },
+      "see": {
+        "room": "{name} está en el aula (inicio de sesión de la clase, o marcado como Presente), así que ves su pantalla. Su pupitre muestra que puedes verla.",
+        "allowed": "{name} te permitió ver su pantalla en esta clase. Su pupitre muestra que puedes verla.",
+        "none": "La pantalla de {name} es privada: hoy no entró con el inicio de sesión de la clase y no está marcado como Presente.",
+        "asked": "Solicitud enviada. La pantalla de {name} se verá cuando lo permita.",
+        "declined": "{name} dijo Ahora no. Su pantalla sigue privada.",
+        "askBtn": "Pedir ver su pantalla",
+        "askAgain": "Pedir de nuevo"
       }
     },
     "homeroom-plan": {
@@ -6294,19 +6315,19 @@
       "handTitle": "Levantar la mano:",
       "hand": "tócala para una pregunta, para pedir ayuda o para ir al baño.",
       "notebookTitle": "Cuaderno:",
-      "notebook": "las notas que guardas. Tu docente puede leer tu cuaderno.",
+      "notebook": "notas que guardas. Tu docente solo lee las notas de la pestaña de tu clase.",
       "dockTitle": "Los botones de abajo:",
       "dock": "la zona de tu docente, la Biblioteca con libros y Ver el salón.",
       "seenTitle": "Es bueno saber:",
-      "seen": "Tu docente puede ver tu pantalla en el Hub.",
+      "seen": "En la clase en vivo, tu docente ve tu pantalla cuando estás en el aula, o si lo permites.",
       "k2": {
         "title": "¡Hola! Este es tu pupitre.",
         "ok": "¡Vale!",
         "desk": "Tu trabajo está aquí. Toca Empezar.",
         "hand": "Toca la mano si necesitas ayuda.",
-        "notebook": "Dibuja o escribe en tu cuaderno. Tu docente puede verlo.",
+        "notebook": "Dibuja o escribe en tu cuaderno. Tu docente puede ver la página de tu clase.",
         "dock": "Estos botones muestran a tu docente, libros y el salón.",
-        "seen": "Tu docente puede ver tu pantalla."
+        "seen": "Tu docente puede ver tu pantalla en clase. Tu pupitre te avisa cuándo."
       }
     },
     "homeroom-sub": {
@@ -6426,6 +6447,21 @@
       "doneElsewhere": "Ya terminaste este tema.",
       "doneAdded": "Son {base} preguntas, más {count, plural, one {# por un fallo} other {# por fallos}}.",
       "firstTry": "{n} de {total} bien al primer intento"
+    },
+    "homeroom-helpers": {
+      "aideEnds": "Acceso hasta el {day}",
+      "aideEnded": "El acceso terminó el {day}. Renueva para darle otro año.",
+      "aideSuspended": "Suspendido: no es de esta escuela",
+      "renew": "Renovar",
+      "renewAide": "Renovar a {name} por otro año",
+      "aidesLead": "Un ayudante colabora en el Hub de esta clase. Debe ser personal de tu escuela y no necesita el plan Docente. Su acceso termina después de un año, salvo que lo renueves.",
+      "inviteMade": "Envía este enlace a tu ayudante. Lo abre con su propia cuenta de personal de tu escuela.",
+      "att": {
+        "hint": "Presente significa en el aula: ves su pantalla en la clase en vivo. Los pupitres ausentes no cuentan; sus tareas los esperan."
+      }
+    },
+    "notebook": {
+      "teacherReads": "El docente de cada clase puede leer las notas de la pestaña de esa clase. Tus propias pestañas son privadas."
     }
   },
   "favorites": {
@@ -16653,7 +16689,11 @@
       "liveLocked": "Ese juego en vivo está cerrado ahora.",
       "fewCards": "Un juego de tarjetas necesita al menos 2 tarjetas.",
       "missingDef": "Cada tarjeta necesita una definición.",
-      "sameCard": "Cada término puede estar en una sola tarjeta."
+      "sameCard": "Cada término puede estar en una sola tarjeta.",
+      "notThisSchool": "Esta invitación es para el personal de la escuela de la clase.",
+      "aideSuspended": "Este ayudante no es personal de esta escuela, así que su acceso no se puede renovar. Puedes quitarlo.",
+      "watchAway": "Nunca se observa a los estudiantes marcados como Ausente o En casa.",
+      "noAsk": "Tu docente no está pidiendo ver tu pantalla ahora."
     },
     "live": "En vivo",
     "desk": {
@@ -16889,6 +16929,15 @@
     },
     "livegame": {
       "ended": "La lección en vivo terminó."
+    },
+    "helpers": {
+      "inviteOtherSchoolTitle": "Esta invitación es para el personal de la escuela de la clase",
+      "inviteOtherSchoolText": "Gracias por ofrecer tu ayuda. Los ayudantes deben ser docentes o personal de la escuela a la que pertenece esta clase, y esta cuenta no forma parte de su personal. Si trabajas allí, pide al administrador de la escuela que te agregue y vuelve a abrir el enlace.",
+      "aideRenewed": "Ayudante renovado por otro año",
+      "inviteText": "Verás los pupitres de la clase y su estado en vivo, responderás manos levantadas y el pase de pasillo, mirarás el pupitre de un estudiante y dejarás comentarios y pegatinas. Tu acceso termina después de un año, salvo que el docente lo renueve, y el docente puede quitarte en cualquier momento."
+    },
+    "see": {
+      "asked": "Solicitud enviada. Su pantalla se verá cuando lo permita."
     }
   },
   "flash": {
@@ -17156,6 +17205,11 @@
       "tags": "Inglés, gramática, escritura",
       "terms": "gramática, puntuación, comas, mayúsculas, sustantivos, verbos, escritura, inglés",
       "units": "Unidades para «{text}»"
+    }
+  },
+  "notebook": {
+    "errors": {
+      "forbidden": "Solo el docente de este estudiante en esta clase puede leer las notas de la clase."
     }
   }
 }

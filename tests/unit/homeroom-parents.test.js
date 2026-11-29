@@ -207,8 +207,9 @@ test('students are told; students and teachers are otherwise unaffected', async 
   const rv = await as(mia)(`/api/desk/${cls.id}/reading/${rd.classLesson.id}`);
   assert.equal(rv.status, 200); assert.equal(rv.json.parentsRead, true);
   assert.equal((await as(mia)(`/api/desk/${cls.id}/state`)).status, 200);
-  // the teacher still reads the whole notebook (own tabs too)
-  const tv = await as(rivera)(`/api/notebook/of/${mia.id}`);
-  assert.equal(tv.status, 200); assert.ok(JSON.stringify(tv.json).includes('secret diary'));
+  // the teacher reads this class's tab only, from its Hub (never her own tabs: docs/decisions.md "Hub privacy")
+  const tv = await as(rivera)(`/api/notebook/of/${mia.id}?class=${cls.id}`);
+  assert.equal(tv.status, 200); assert.ok(!JSON.stringify(tv.json).includes('secret diary'));
+  assert.deepEqual(tv.json.tabs.map(t => [t.kind, t.classId]), [['class', cls.id]]);
   assert.equal((await as(rivera)(`/api/homeroom/${cls.id}/handouts`)).status, 200);
 });

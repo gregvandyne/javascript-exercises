@@ -6236,7 +6236,7 @@
       "title": "My notebook",
       "ofStudent": "{name}'s notebook",
       "readOnly": "Read only. Students can't see that you opened it.",
-      "teacherReads": "Your teacher can read your notebook.",
+      "teacherReads": "Each class's teacher can read the notes in that class's tab. Your own tabs stay private.",
       "parentsRead": "Your grown-up can see the notes in your class tabs.",
       "format": "Formatting",
       "bold": "Bold",
@@ -6436,7 +6436,7 @@
         "seen": "Your teacher saw it",
         "private": "Only your teacher sees this."
       },
-      "seen": "Your teacher can see your screen in the Hub.",
+      "seen": "In live class, your teacher sees your screen when you're in the room, or when you allow it.",
       "toolKind": "Manipulatives · practice",
       "toolNotOpen": "Not open right now. Ask your teacher.",
       "eraseSizes": {
@@ -6457,7 +6457,15 @@
       },
       "manipKind": "Practice · {count, plural, one {# problem} other {# problems}}",
       "pageKind": "Lesson · {count, plural, one {# step} other {# steps}}",
-      "worksheetCards": "Flashcards · {count, plural, one {# card} other {# cards}}"
+      "worksheetCards": "Flashcards · {count, plural, one {# card} other {# cards}}",
+      "see": {
+        "ask": "Your teacher wants to see your screen.",
+        "askHint": "Only for this class. You can stop anytime.",
+        "allow": "Allow",
+        "notNow": "Not now",
+        "on": "Your teacher can see your screen",
+        "stop": "Stop sharing"
+      }
     },
     "homeroom-area": {
       "label": "Teacher's area",
@@ -6775,7 +6783,7 @@
       },
       "att": {
         "title": "Attendance",
-        "lead": "Mark who is absent or learning at home today. Absent desks are left out of the counts.",
+        "lead": "Mark who is here in the room, absent or learning at home today. You see the screens of students marked Here or signed in with the class sign-in. Absent desks are left out of the counts.",
         "counts": "{here} here · {absent} absent · {home} at home",
         "of": "{name}: here, absent or at home",
         "here": "Here",
@@ -6792,7 +6800,16 @@
         "notLive": "Hands and the hall pass come back when class is live.",
         "done": "Answered"
       },
-      "inTool": "using {title}"
+      "inTool": "using {title}",
+      "see": {
+        "room": "{name} is in the room (the class sign-in, or marked Here), so you can see their screen. Their desk shows that you can.",
+        "allowed": "{name} allowed you to see their screen for this class. Their desk shows that you can.",
+        "none": "{name}'s screen is private: they didn't sign in with the class sign-in today and aren't marked Here.",
+        "asked": "Asked. {name}'s screen shows once they allow it.",
+        "declined": "{name} said Not now. Their screen stays private.",
+        "askBtn": "Ask to see their screen",
+        "askAgain": "Ask again"
+      }
     },
     "homeroom-plan": {
       "title": "Day plan",
@@ -6925,11 +6942,11 @@
       "aideSince": "Aide since {day}",
       "inviteUntil": "Invite open until {day}",
       "removeAide": "Remove {name}",
-      "aidesLead": "An aide helps in this class's Hub. They don't need the Teacher plan.",
+      "aidesLead": "An aide helps in this class's Hub. They must be staff of your school and don't need the Teacher plan. Their access ends after a year unless you renew it.",
       "aideCan": "Can see desks and live status, answer hands and the hall pass, look at a student's desk, and leave comments and stickers.",
       "aideCannot": "Can't change grades or grading, remove handouts, edit groups or seating, plan with Oomba, see billing, end class or read notebooks.",
       "noAides": "No aides yet.",
-      "inviteMade": "Send this link to your aide. They open it signed in to their own teacher or staff account.",
+      "inviteMade": "Send this link to your aide. They open it signed in to their own staff account at your school.",
       "copy": "Copy",
       "mailSubject": "Help in {class} on Oomba",
       "mailBody": "Hi! I'd like you to help in {class} as an aide on Oomba. Open this link and sign in to your teacher or staff account: {url}",
@@ -7002,7 +7019,7 @@
       "endOfDay": "the end of the day",
       "att": {
         "today": "Today",
-        "hint": "Absent desks stay out of the counts; their handouts wait for them.",
+        "hint": "Here means in the room: you can see their screen in live class. Absent desks stay out of the counts; their handouts wait for them.",
         "here": "Here",
         "absent": "Absent today",
         "home": "At home today"
@@ -7014,7 +7031,12 @@
         "off": "Off",
         "classOn": "As the class (on)",
         "classOff": "As the class (off)"
-      }
+      },
+      "aideEnds": "Access ends {day}",
+      "aideEnded": "Access ended {day}. Renew to give another year.",
+      "aideSuspended": "Suspended: not at this school",
+      "renew": "Renew",
+      "renewAide": "Renew {name} for another year"
     },
     "homeroom-sub": {
       "today": "Today",
@@ -7302,19 +7324,19 @@
       "handTitle": "Raise hand:",
       "hand": "tap it for a question, for help or for the bathroom.",
       "notebookTitle": "Notebook:",
-      "notebook": "notes you keep. Your teacher can read your notebook.",
+      "notebook": "notes you keep. Your teacher reads only the notes in your class's tab.",
       "dockTitle": "The buttons at the bottom:",
       "dock": "your teacher's area, the Library with books, and See the room.",
       "seenTitle": "Good to know:",
-      "seen": "Your teacher can see your screen in the Hub.",
+      "seen": "In live class, your teacher sees your screen when you're in the room, or when you allow it.",
       "k2": {
         "title": "Hi! This is your desk.",
         "ok": "OK!",
         "desk": "Your work is here. Tap Start.",
         "hand": "Tap the hand if you need help.",
-        "notebook": "Draw or write in your notebook. Your teacher can see it.",
+        "notebook": "Draw or write in your notebook. Your teacher can see your class page.",
         "dock": "These buttons show your teacher, books and the room.",
-        "seen": "Your teacher can see your screen."
+        "seen": "Your teacher can see your screen in class. Your desk shows when."
       }
     },
     "manip-task-play": {
@@ -18077,7 +18099,7 @@
   "notebook": {
     "errors": {
       "notFound": "That notebook page isn't here.",
-      "forbidden": "Only this student's teacher can read their notebook.",
+      "forbidden": "Only this student's teacher in this class can read the class's notes.",
       "pageFull": "This page is full. Start a new tab to keep writing.",
       "notebookFull": "Your notebook is full. Delete a tab you don't need to make room.",
       "tabName": "Give the tab a name.",
@@ -18222,7 +18244,11 @@
       "liveLocked": "That live game is locked right now.",
       "fewCards": "A flashcard set needs at least 2 cards.",
       "missingDef": "Every card needs a definition.",
-      "sameCard": "Each term can be on one card only."
+      "sameCard": "Each term can be on one card only.",
+      "notThisSchool": "This invite is for staff of the class's school.",
+      "aideSuspended": "This aide isn't staff of this school, so their access can't be renewed. You can remove them.",
+      "watchAway": "Students marked Absent or At home are never watched.",
+      "noAsk": "Your teacher isn't asking to see your screen right now."
     },
     "live": "Live",
     "desk": {
@@ -18439,9 +18465,12 @@
       "inviteJoin": "Join as an aide",
       "inviteNotStaff": "Aides sign in with a teacher or school staff account. Sign out and sign in with that account to join.",
       "inviteTitle": "Help in {class} as an aide",
-      "inviteText": "You'll see the class's desks and live status, answer hands and the hall pass, look at a student's desk and leave comments and stickers. The class's teacher can remove you anytime.",
+      "inviteText": "You'll see the class's desks and live status, answer hands and the hall pass, look at a student's desk and leave comments and stickers. Your access ends after one year unless the teacher renews it, and the teacher can remove you anytime.",
       "aideClasses": "Classes you help in",
-      "aideClassesText": "You're an aide in these classes. Open their Hub to see desks, hands and the hall pass."
+      "aideClassesText": "You're an aide in these classes. Open their Hub to see desks, hands and the hall pass.",
+      "inviteOtherSchoolTitle": "This invite is for staff of the class's school",
+      "inviteOtherSchoolText": "Thank you for offering to help. Aides must be teachers or staff of the school this class belongs to, and this account isn't on its staff. If you work there, ask the school's admin to add you, then open the link again.",
+      "aideRenewed": "Aide renewed for another year"
     },
     "sub": {
       "laterTitle": "This sub link isn't open yet",
@@ -18632,6 +18661,9 @@
     },
     "livegame": {
       "ended": "The live lesson ended."
+    },
+    "see": {
+      "asked": "Asked to see their screen. It shows once they allow it."
     }
   },
   "flash": {

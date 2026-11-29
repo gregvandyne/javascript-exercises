@@ -5879,7 +5879,16 @@
       },
       "manipKind": "Entraînement · {count, plural, one {# exercice} other {# exercices}}",
       "pageKind": "Leçon · {count, plural, one {# étape} other {# étapes}}",
-      "worksheetCards": "Cartes · {count, plural, one {# carte} other {# cartes}}"
+      "worksheetCards": "Cartes · {count, plural, one {# carte} other {# cartes}}",
+      "see": {
+        "ask": "Ton enseignant veut voir ton écran.",
+        "askHint": "Seulement pour ce cours. Tu peux arrêter quand tu veux.",
+        "allow": "Autoriser",
+        "notNow": "Pas maintenant",
+        "on": "Ton enseignant peut voir ton écran",
+        "stop": "Arrêter le partage"
+      },
+      "seen": "Pendant le cours en direct, ton enseignant voit ton écran quand tu es dans la salle, ou si tu l'autorises."
     },
     "homeroom-area": {
       "label": "Espace de l’enseignant",
@@ -6179,6 +6188,18 @@
         },
         "toolNow": "Ouvert maintenant · entraînement libre",
         "toolOn": "Sur son bureau · entraînement libre"
+      },
+      "att": {
+        "lead": "Indiquez qui est présent dans la salle, absent ou à la maison aujourd'hui. Vous voyez l'écran des élèves marqués Présent ou connectés avec la connexion de la classe. Les bureaux des absents ne sont pas comptés."
+      },
+      "see": {
+        "room": "{name} est dans la salle (connexion de la classe, ou marqué Présent), vous voyez donc son écran. Son bureau indique que vous le voyez.",
+        "allowed": "{name} vous a autorisé à voir son écran pour ce cours. Son bureau indique que vous le voyez.",
+        "none": "L'écran de {name} est privé : pas de connexion de la classe aujourd'hui et pas marqué Présent.",
+        "asked": "Demande envoyée. L'écran de {name} s'affichera dès qu'il l'aura autorisé.",
+        "declined": "{name} a répondu Pas maintenant. Son écran reste privé.",
+        "askBtn": "Demander à voir son écran",
+        "askAgain": "Redemander"
       }
     },
     "homeroom-plan": {
@@ -6294,19 +6315,19 @@
       "handTitle": "Lever la main :",
       "hand": "touche-la pour une question, pour de l’aide ou pour les toilettes.",
       "notebookTitle": "Cahier :",
-      "notebook": "les notes que tu gardes. Ton enseignant peut lire ton cahier.",
+      "notebook": "des notes que tu gardes. Ton enseignant ne lit que les notes de l'onglet de ta classe.",
       "dockTitle": "Les boutons en bas :",
       "dock": "l’espace de ton enseignant, la Bibliothèque avec des livres, et Voir la classe.",
       "seenTitle": "Bon à savoir :",
-      "seen": "Ton enseignant peut voir ton écran dans le Hub.",
+      "seen": "Pendant le cours en direct, ton enseignant voit ton écran quand tu es dans la salle, ou si tu l'autorises.",
       "k2": {
         "title": "Coucou ! Voici ton pupitre.",
         "ok": "D’accord !",
         "desk": "Ton travail est ici. Touche Commencer.",
         "hand": "Touche la main si tu as besoin d’aide.",
-        "notebook": "Dessine ou écris dans ton cahier. Ton enseignant peut le voir.",
+        "notebook": "Dessine ou écris dans ton cahier. Ton enseignant peut voir la page de ta classe.",
         "dock": "Ces boutons montrent ton enseignant, des livres et la classe.",
-        "seen": "Ton enseignant peut voir ton écran."
+        "seen": "Ton enseignant peut voir ton écran en classe. Ton bureau te le montre."
       }
     },
     "homeroom-sub": {
@@ -6426,6 +6447,21 @@
       "doneElsewhere": "Tu as déjà terminé ce thème.",
       "doneAdded": "Cela fait {base} questions, plus {count, plural, one {# pour une erreur} other {# pour des erreurs}}.",
       "firstTry": "{n} sur {total} justes du premier coup"
+    },
+    "homeroom-helpers": {
+      "aideEnds": "Accès jusqu'au {day}",
+      "aideEnded": "Accès terminé le {day}. Renouvelez pour un an de plus.",
+      "aideSuspended": "Suspendu : pas dans cette école",
+      "renew": "Renouveler",
+      "renewAide": "Renouveler {name} pour un an",
+      "aidesLead": "Un assistant aide dans le Hub de cette classe. Il doit faire partie du personnel de votre école et n'a pas besoin de l'offre Enseignant. Son accès prend fin après un an, sauf si vous le renouvelez.",
+      "inviteMade": "Envoyez ce lien à votre assistant. Il l'ouvre connecté à son propre compte du personnel de votre école.",
+      "att": {
+        "hint": "Présent signifie dans la salle : vous voyez son écran pendant le cours en direct. Les bureaux des absents ne sont pas comptés ; leurs documents les attendent."
+      }
+    },
+    "notebook": {
+      "teacherReads": "L'enseignant de chaque classe peut lire les notes de l'onglet de sa classe. Tes propres onglets restent privés."
     }
   },
   "favorites": {
@@ -16653,7 +16689,11 @@
       "liveLocked": "Ce jeu en direct est verrouillé pour le moment.",
       "fewCards": "Un jeu de cartes a besoin d'au moins 2 cartes.",
       "missingDef": "Chaque carte a besoin d'une définition.",
-      "sameCard": "Chaque terme ne peut être que sur une seule carte."
+      "sameCard": "Chaque terme ne peut être que sur une seule carte.",
+      "notThisSchool": "Cette invitation est réservée au personnel de l'école de la classe.",
+      "aideSuspended": "Cet assistant ne fait pas partie du personnel de cette école, son accès ne peut donc pas être renouvelé. Vous pouvez le retirer.",
+      "watchAway": "Les élèves marqués Absent ou À la maison ne sont jamais observés.",
+      "noAsk": "Ton enseignant ne demande pas à voir ton écran en ce moment."
     },
     "live": "En direct",
     "desk": {
@@ -16889,6 +16929,15 @@
     },
     "livegame": {
       "ended": "La leçon en direct est terminée."
+    },
+    "helpers": {
+      "inviteOtherSchoolTitle": "Cette invitation est réservée au personnel de l'école de la classe",
+      "inviteOtherSchoolText": "Merci de proposer votre aide. Les assistants doivent être enseignants ou membres du personnel de l'école de cette classe, et ce compte n'en fait pas partie. Si vous y travaillez, demandez à l'administrateur de l'école de vous ajouter, puis rouvrez le lien.",
+      "aideRenewed": "Assistant renouvelé pour un an",
+      "inviteText": "Vous verrez les bureaux de la classe et leur état en direct, répondrez aux mains levées et au laissez-passer, regarderez le bureau d'un élève et laisserez des commentaires et des autocollants. Votre accès prend fin après un an sauf si l'enseignant le renouvelle, et l'enseignant peut vous retirer à tout moment."
+    },
+    "see": {
+      "asked": "Demande envoyée. Son écran s'affichera dès qu'il l'aura autorisé."
     }
   },
   "flash": {
@@ -17156,6 +17205,11 @@
       "tags": "Anglais, grammaire, écriture",
       "terms": "grammaire, ponctuation, virgules, majuscules, noms, verbes, écriture, anglais",
       "units": "Unités pour « {text} »"
+    }
+  },
+  "notebook": {
+    "errors": {
+      "forbidden": "Seul l'enseignant de cet élève dans cette classe peut lire les notes de la classe."
     }
   }
 }

@@ -250,7 +250,7 @@ export function boardView(c, locale = 'en', { assigned = true } = {}) {
   // Manipulatives tools handed out (services/homeroom-tools.js): their own list, never in the desks' cards (a tool is open
   // practice: it never counts toward Done, Stuck or Today's counts)
   // room: the Manipulatives room running in the class now (one at a time: the hand-out sheet says so up front)
-  return { handouts, desks, tools: HT.boardList(c), room: HT.roomOf(c), att: AT.marksToday(c.id), asks: AT.openAsks(c.id) };
+  return { handouts, desks, tools: HT.boardList(c), room: HT.roomOf(c), att: AT.marksToday(c.id), present: AT.presentToday(c.id), asks: AT.openAsks(c.id) };
 }
 /** One student's desk: their own handouts only, in order, each with what the card shows and where it opens
  *  ({ id, title, icon, instructions, href, done, pct, locked, next, due, ready }). Nothing about anyone else. */

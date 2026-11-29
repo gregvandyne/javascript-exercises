@@ -15,7 +15,7 @@ import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
-const { q, now } = await import('../../server/db.js');
+const { q, db, now, aideTermEnd, MIGRATIONS } = await import('../../server/db.js');
 const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
@@ -48,7 +48,8 @@ const boss = createUser({ username: 'HhBoss', password: 'secret123', role: 'admi
 const oak = S.createSchool(boss, { name: 'Helper Oak' }).school;
 const elm = S.createSchool(boss, { name: 'Helper Elm' }).school;
 const staff = (school, name) => getUser(S.createSchoolAccount(boss, school.id, { rosterName: name, role: 'teacher' }).user.id);
-const rivera = staff(oak, 'Ms Rivera'), kim = staff(oak, 'Mr Kim'), far = staff(elm, 'Ms Far'), other = staff(oak, 'Mr Other');
+const rivera = staff(oak, 'Ms Rivera'), kim = staff(oak, 'Mr Kim'), far = staff(oak, 'Ms Far'), other = staff(oak, 'Mr Other');
+const elmT = staff(elm, 'Mr Elm');   // another school's teacher: never an aide here
 for (const u of [rivera, other]) TOOLS.givePlan(u.id);   // the aides (kim, far) have no Teacher plan
 const cls = S.createClass(boss, oak.id, { name: 'Room 4B', teacherId: rivera.id }).class;
 const otherCls = S.createClass(boss, oak.id, { name: 'Room 4C', teacherId: other.id }).class;
@@ -148,11 +149,20 @@ test('aides: an invite link keeps only its hash, works once, for staff accounts 
   assert.equal((await as(ben)(`/api/hr/aide/${token}`, { body: {} })).status, 403);
   const out = await call(`/hr/aide/${token}`);
   assert.equal(out.status, 200); assert.match(out.text, /Sign in to join/);
-  // Ms Far (another school's teacher, no Teacher plan) joins; the link stops working
+  // Mr Elm (another school's teacher): a polite refusal page and a 403; the invite stays as it was
+  const pg = await as(elmT)(`/hr/aide/${token}`);
+  assert.equal(pg.status, 403); assert.match(pg.text, /This invite is for staff of the class(&#39;|'|&#x27;)s school/); assert.ok(!pg.text.includes('hr-aidejoin'));
+  const no = await as(elmT)(`/api/hr/aide/${token}`, { body: {} });
+  assert.equal(no.status, 403); assert.equal(no.json.code, 'notThisSchool'); assert.match(no.json.error, /staff of the class/);
+  assert.equal(HA.isAide(elmT, cls), false);
+  assert.ok(HA.inviteOf(token), 'the invite still works for the right person');
+  // Ms Far (a teacher of the class's school, no Teacher plan) joins for one year; the link stops working
   const j = await as(far)(`/api/hr/aide/${token}`, { body: {} });
   assert.equal(j.status, 200); assert.equal(j.json.redirect, `/class/${cls.id}/hub`);
   assert.ok(HA.isAide(far, cls));
   assert.equal(H.helperRole(far, cls), 'aide');
+  const farRow = q.get("SELECT * FROM homeroom_aides WHERE class_id=? AND user_id=? AND status='active'", cls.id, far.id);
+  assert.equal(farRow.expires_at, aideTermEnd(farRow.joined_at), 'one year after joining');
   assert.equal((await as(kim)(`/api/hr/aide/${token}`, { body: {} })).status, 410, 'once');
   assert.equal((await call(`/hr/aide/${token}`)).status, 410);
   // a teacher of the same school, at once
@@ -220,6 +230,84 @@ test('aides: removed at once', async () => {
   assert.ok((await as(rivera)(`${C(cls.id)}/aides`, { body: { action: 'remove', id: kimRow.id } })).json.ok);
   assert.equal((await as(kim)(`/class/${cls.id}/hub`)).status, 404);
   assert.equal(HA.isAide(kim, cls), false);
+});
+
+// Hub privacy (docs/decisions.md "Hub privacy: aides, notebooks, watching"): same school only, one year, renewable,
+// suspended (never deleted) when not staff of the class's school.
+test('aides: access ends a year after joining; the list shows the end; Renew gives another year', async () => {
+  const pat = staff(oak, 'Ms Pat');
+  assert.ok(HA.addStaff(rivera, cls, pat.id).ok);
+  const row = () => q.get("SELECT * FROM homeroom_aides WHERE class_id=? AND user_id=? AND status='active'", cls.id, pat.id);
+  assert.equal(row().expires_at, aideTermEnd(row().joined_at));
+  const year = new Date(row().joined_at); year.setUTCFullYear(year.getUTCFullYear() + 1);
+  assert.equal(row().expires_at, year.getTime(), 'the same day next year');
+  let mine = (await as(rivera)(`${C(cls.id)}/aides`)).json.aides.find(a => a.name === 'Ms Pat');
+  assert.equal(mine.ends, row().expires_at); assert.ok(!mine.ended && !mine.suspended);
+  assert.equal((await as(pat)(`/class/${cls.id}/hub`)).status, 200);
+  // the term is over: no access at once, everywhere aide access is asked (the gate, the services, their own list)
+  q.run('UPDATE homeroom_aides SET expires_at=? WHERE id=?', now() - 1000, row().id);
+  assert.equal(HA.isAide(pat, cls), false);
+  assert.equal(H.helperRole(pat, cls), null);
+  assert.equal((await as(pat)(`/class/${cls.id}/hub`)).status, 404);
+  assert.equal((await as(pat)(`${C(cls.id)}/pulse`)).status, 404);
+  assert.ok(!HA.classesFor(pat).some(c => c.id === cls.id));
+  mine = (await as(rivera)(`${C(cls.id)}/aides`)).json.aides.find(a => a.name === 'Ms Pat');
+  assert.equal(mine.ended, true);
+  // Renew: another year from now; the teacher only
+  assert.equal((await as(pat)(`${C(cls.id)}/aides`, { body: { action: 'renew', id: mine.id } })).status, 404);
+  assert.equal(HA.renew(other, cls, mine.id).code, 'notFound', 'another teacher');
+  const t0 = now(), rn = await as(rivera)(`${C(cls.id)}/aides`, { body: { action: 'renew', id: mine.id } });
+  assert.equal(rn.status, 200); assert.equal(rn.json.toast, 'Aide renewed for another year');
+  assert.ok(row().expires_at >= aideTermEnd(t0) && row().expires_at <= aideTermEnd(now()));
+  assert.equal((await as(pat)(`/class/${cls.id}/hub`)).status, 200);
+  assert.ok(q.get("SELECT 1 FROM audit_log WHERE actor_id=? AND action='homeroom.aide_renew'", rivera.id));
+  // and removed at any time, as before
+  assert.ok(HA.remove(rivera, cls, mine.id).ok);
+  assert.equal(HA.isAide(pat, cls), false);
+});
+
+test('aides: one not at the class\'s school is suspended at startup, kept, shown with Remove; never renewed', async () => {
+  // an aide from before this change, at another school (as any staff account could join then)
+  const id = 'aidexschool1';
+  q.run("INSERT INTO homeroom_aides(id, class_id, user_id, status, invited_by, created_at, joined_at, expires_at) VALUES (?,?,?,'active',?,?,?,?)", id, cls.id, elmT.id, rivera.id, now(), now(), aideTermEnd(now()));
+  assert.equal(HA.isAide(elmT, cls), false, 'no access even before the startup step');
+  const n = HA.suspendCrossSchool();
+  assert.ok(n >= 1);
+  const r = q.get('SELECT * FROM homeroom_aides WHERE id=?', id);
+  assert.equal(r.suspended, 'notAtSchool'); assert.ok(r.suspended_at); assert.equal(r.status, 'active', 'kept, not deleted');
+  assert.equal(HA.suspendCrossSchool(), 0, 'once');
+  assert.equal(HA.isAide(kim, cls) || HA.isAide(far, cls), true, 'staff of the school are untouched');
+  const list = (await as(rivera)(`${C(cls.id)}/aides`)).json.aides, x = list.find(a => a.id === id);
+  assert.equal(x.suspended, 'notAtSchool');
+  assert.equal((await as(elmT)(`/class/${cls.id}/hub`)).status, 404);
+  const rn = await as(rivera)(`${C(cls.id)}/aides`, { body: { action: 'renew', id } });
+  assert.equal(rn.status, 400); assert.equal(rn.json.code, 'aideSuspended');
+  // an aide who leaves the school: out at once, and suspended when the teacher tries to renew
+  const lee = staff(oak, 'Mr Lee');
+  assert.ok(HA.addStaff(rivera, cls, lee.id).ok); assert.ok(HA.isAide(lee, cls));
+  q.run("UPDATE school_members SET status='left' WHERE school_id=? AND user_id=?", oak.id, lee.id);
+  assert.equal(HA.isAide(lee, cls), false);
+  const leeId = q.get("SELECT id FROM homeroom_aides WHERE class_id=? AND user_id=?", cls.id, lee.id).id;
+  const leeRow = (await as(rivera)(`${C(cls.id)}/aides`)).json.aides.find(a => a.id === leeId);
+  assert.equal(leeRow.suspended, 'notAtSchool');
+  assert.equal(HA.renew(rivera, cls, leeRow.id).code, 'aideSuspended');
+  assert.equal(q.get('SELECT suspended FROM homeroom_aides WHERE id=?', leeRow.id).suspended, 'notAtSchool');
+  // the teacher removes them
+  assert.ok((await as(rivera)(`${C(cls.id)}/aides`, { body: { action: 'remove', id } })).json.ok);
+  assert.ok(HA.remove(rivera, cls, leeRow.id).ok);
+  assert.equal(q.get('SELECT COUNT(*) n FROM homeroom_aides WHERE id IN (?,?)', id, leeRow.id).n, 0);
+});
+
+test('aides: migration 0151 gives every active aide one year from when it runs', () => {
+  const m = MIGRATIONS.find(x => x[0] === '0151_homeroom_aides_expiry');
+  assert.ok(m && typeof m[2] === 'function');
+  q.run("INSERT INTO homeroom_aides(id, class_id, user_id, status, invited_by, created_at, joined_at) VALUES ('aideold00001',?,?,'active',?,?,?)", cls.id, kim.id, rivera.id, now() - 400 * 86400e3, now() - 400 * 86400e3);
+  q.run("INSERT INTO homeroom_aides(id, class_id, status, invite_hash, invite_until, created_at) VALUES ('aideinv00001',?,'invited','x1',?,?)", cls.id, now() + 1000, now());
+  const t0 = Date.now(); m[2](db);
+  const r = q.get("SELECT expires_at FROM homeroom_aides WHERE id='aideold00001'");
+  assert.ok(r.expires_at >= aideTermEnd(t0) && r.expires_at <= aideTermEnd(Date.now()), 'now + 1 year, not joined + 1 year');
+  assert.equal(q.get("SELECT expires_at FROM homeroom_aides WHERE id='aideinv00001'").expires_at, null, 'an open invite gets its year when taken');
+  q.run("DELETE FROM homeroom_aides WHERE id IN ('aideold00001','aideinv00001')");
 });
 
 // ---------------------------------------------------------------- sub links

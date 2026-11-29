@@ -39,6 +39,11 @@
 //   - a shared device (step 1c: signed in with the class sign-in, D.device): "Not you? Switch" signs out and goes back to
 //     the names (POST /api/desk/<class>/switch), and when the teacher ends class (the sign-in ends) the desk goes to the
 //     sign-in page.
+//   - watching (docs/decisions.md "Hub privacy: aides, notebooks, watching"; services/homeroom-watch.js seeOf): the
+//     teacher's request to see the screen of a student not signed in through the class sign-in ("Your teacher wants to
+//     see your screen", Allow / Not now; POST /api/desk/<class>/see), and whenever the teacher's board shows this desk's
+//     screen, "Your teacher can see your screen" (with Stop sharing when the student allowed it). The poll says which
+//     (st.screen).
 import { t, api, toast, esc, pageData } from '/js/app.js';
 import { iconHtml } from '/js/icons.js';
 import { inkLine } from '/js/board-ann.js';
@@ -80,6 +85,8 @@ const S = {
   sup: D.support || null, plan: null, planSkew: 0,
   // step 4c: K-2 mode, away from the room ('home' | 'absent' | 'outside' | ''), their questions from home, and the Ask menu
   k2: !!(D.state && D.state.k2), home: (D.state && D.state.home) || '', asks: (D.state && D.state.asks) || [], askMenu: false,
+  // watching: { ask } (the teacher's request) | { on, allowed?, room? } (watched now) | {}
+  screen: {},
 };
 /** Read to me on a card: their Read aloud support, or K-2 mode (on by default there). */
 const readOn = () => S.k2 || !!(S.sup && S.sup.read);
@@ -445,9 +452,32 @@ function applyState(st) {
     if ('asks' in st) S.asks = st.asks || [];
     if (was !== JSON.stringify([S.home, S.asks])) { if (!S.home) S.askMenu = false; renderHand(); }
   }
+  // watching: the teacher's request, or "Your teacher can see your screen" (never outside live class)
+  if ('screen' in st || !S.live) { S.screen = S.live ? st.screen || {} : {}; renderSee(); }
   const areaChanged = 'area' in st;
   if (areaChanged) { S.area = st.area || {}; renderWindow(); }
   if (areaChanged || was !== JSON.stringify([S.live, S.me && S.me.locked])) renderOver();
+}
+// ---------------------------------------------------------------- watching: the request and the indicator
+/** The teacher's request (Allow / Not now) or, while the board shows this desk's screen, "Your teacher can see your
+ *  screen" (Stop sharing when it was their choice). Above everything, a game in the player too. */
+function renderSee() {
+  const x = S.screen || {};
+  const html = x.ask ? `<div class="hd-see hd-seeask" role="alertdialog" aria-labelledby="hd-seeh" aria-describedby="hd-seed">${iconHtml('👀', { size: 26 })}<span class="hd-seet"><b id="hd-seeh">${esc(td('see.ask'))}</b><span class="small" id="hd-seed">${esc(td('see.askHint'))}</span></span>
+      <span class="hd-seeacts">${btn('btn btn-primary hr-chunk', 'data-hdsee="allow"', esc(td('see.allow')))}${btn('btn hr-chunk', 'data-hdsee="no"', esc(td('see.notNow')))}</span></div>`
+    : x.on ? `<div class="hd-see hd-seeon" role="status">${iconHtml('👀', { size: 20 })}<b>${esc(td('see.on'))}</b>${x.allowed ? btn('btn btn-sm hd-seestop', 'data-hdsee="stop"', esc(td('see.stop'))) : ''}</div>` : '';
+  let el = $('hd-see');
+  if (!el) { if (!html) return; el = document.createElement('div'); el.id = 'hd-see'; el.className = 'hd-seewrap'; root.appendChild(el); }
+  if (el.dataset.h === html) return;
+  const ask = !!x.ask && !(el.dataset.h || '').includes('hd-seeask');
+  el.innerHTML = html; el.dataset.h = html; el.hidden = !html;
+  if (ask) el.querySelector('[data-hdsee="allow"]')?.focus({ preventScroll: true });
+}
+async function answerSee(v) {
+  try {
+    const r = await api(`/api/desk/${encodeURIComponent(D.classId)}/see`, { method: 'POST', body: { allow: v === 'allow' } });
+    S.screen = r.screen || {}; renderSee();
+  } catch (e) { toast(e.message, { bad: true }); S.screen = {}; renderSee(); }
 }
 /** The Now line; with extra time, "Your time" counts down to their own end of the part (never "Time's up"). */
 function renderNow() {
@@ -627,6 +657,7 @@ function click(e) {
   const rp = e.target.closest('[data-hdrp]');
   if (rp) { const v = rp.dataset.hdrp; if (v === 'undo') RP.undo(); else if (v.startsWith('#')) RP.setColor(v); else RP.setTool(v); return; }
   const hk = e.target.closest('[data-hdhand]'); if (hk) { handAction(hk.dataset.hdhand); return; }
+  const sk = e.target.closest('[data-hdsee]'); if (sk) { answerSee(sk.dataset.hdsee); return; }
   const ak = e.target.closest('[data-hdask]'); if (ak) { sendAsk(ak.dataset.hdask); return; }
   if (S.askMenu && !e.target.closest('.hd-handwrap')) { S.askMenu = false; renderHand(); }
   const a = e.target.closest('[data-hd]'); if (!a) { if (S.handMenu && !e.target.closest('.hd-handwrap')) { S.handMenu = false; renderHand(); } return; }

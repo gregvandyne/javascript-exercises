@@ -1688,3 +1688,12 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
 .hr-onetool p{margin:0;flex:1 1 200px;min-width:0}
 .hr-onetoolbox:empty{display:none}
 .hr-lktool + .hr-lktool{margin-top:6px}
+/* Watching (docs/decisions.md "Hub privacy: aides, notebooks, watching"): the teacher's request on a student's desk, and
+   "Your teacher can see your screen" whenever the board shows it, above everything (a game in the player too). */
+.hd-seewrap{position:fixed;z-index:1100;left:50%;bottom:calc(16px + env(safe-area-inset-bottom));transform:translateX(-50%);width:max-content;max-width:calc(100vw - 24px);pointer-events:none}
+.hd-see{pointer-events:auto;display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 16px;border-radius:999px;background:var(--card);color:var(--text);border:2px solid var(--accent-press,#141414);box-shadow:var(--shadow-lg);font-weight:700}
+.hd-seeask{border-radius:18px;padding:14px 16px}
+.hd-seet{display:flex;flex-direction:column;gap:2px;min-width:0}
+.hd-seeacts{display:flex;flex-wrap:wrap;gap:8px}
+.hr-lksee{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;border-radius:14px;background:var(--accent-soft,#FFF6CF);color:var(--text)}
+.hr-lksee p{margin:0;flex:1 1 220px}

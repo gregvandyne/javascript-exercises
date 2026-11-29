@@ -82,8 +82,12 @@ the game in their player (a small picture the game's own frame draws, every 5 s 
 pointer), their square of a Manipulatives tool's live room (drawn by the tool's own code, live, with their cursor), the
 page they are reading, or their cards and doodle pad. Tapping the desk opens it large in look (a picture every 1.5 s),
 with Open the room for a tool. Never the notebook; nothing recorded or stored; the class's teachers and aides only (never
-a sub's link, the projector, parents or classmates). Students see "Your teacher can see your screen in the Hub." on their
-desk and over every game. **Manipulatives tools hand out**: each one is that tool's live room for the class, opened in the
+a sub's link, the projector, parents or classmates). Only students in the room are watched (docs/decisions.md "Hub
+privacy: aides, notebooks, watching"): every desk session of theirs opened through the class's quick sign-in that day,
+or marked Here by the teacher today. Anyone else's screen stays private until the teacher asks (look's Ask to see their
+screen) and the student taps Allow on their desk, for that live class only (Not now and Stop sharing keep it private).
+Absent and At home are never watched. Whenever the board shows a desk's screen, that desk shows "Your teacher can see
+your screen". **Manipulatives tools hand out**: each one is that tool's live room for the class, opened in the
 desk's player exactly as on its own page (one tool at a time per class; open practice, not graded). The left panel's
 catalog lists every lesson a teacher can assign elsewhere (all their own, their folders, shared folders, favorites, every
 Find Oomba lesson by subject, every Manipulatives tool by category, Figures for My desk) with search, grade and subjects;
@@ -153,8 +157,8 @@ Their square from the live room made into a desk: handouts in order (Next up / L
 reading, a doodle and working-out pad (pens, an eraser that takes only what it passes over, Undo, Clear), a small window on the teacher's area, Raise hand (question, help, bathroom via
 the hall pass queue), and a dock (My desk, Teacher's area, Library, See the room). Students can zoom out to see every
 desk (classmates' notes show without their words) and change only their own or their team's. The **notebook** opens
-from the green corner button on every Oomba page: running notes across sessions, tabs, search, highlight. The teacher
-can read the whole notebook (students are told); parents see handout notes, not personal tabs. Layouts for tablet,
+from the green corner button on every Oomba page: running notes across sessions, tabs, search, highlight. A class's
+teacher reads only that class's tab, from its Hub (students are told); parents see handout notes, not personal tabs. Layouts for tablet,
 laptop (Chromebook 1366x768) and phone. K-2 mode by grade. Supports per student (extra time, read aloud, simpler
 wording, bigger text) apply to every handout.
 
@@ -169,8 +173,10 @@ Built (docs/decisions.md "Homeroom: the notebook"): the green corner button bott
 a notebook sees (where teachers have the Oomba chat), opening a panel (laptops) or a sheet (phones, tablets in
 portrait); on the desk it is the dock's Notebook. Own tabs and a tab per class, search across every note, bold, a list,
 a checklist, four highlighters, saved by itself. Notes under a handout card on the desk open its page in the class's
-tab, named after it. "Your teacher can read your notebook" at the top. The class's teachers read it from a desk's menu
-(Notebook), read only; aides and subs never. No AI reads it. Each tab keeps its kind so parents can later see the class
+tab, named after it. "Each class's teacher can read the notes in that class's tab. Your own tabs stay private." at the
+top. The class's teachers read that class's tab from a desk's menu (Notebook), read only, with the Hub open to them for
+the class (the flag, HOMEROOM_USERS, the Teacher plan); never the student's own tabs or another class's tab; aides, subs
+and the platform admin never. No AI reads it. Each tab keeps its kind so parents can later see the class
 tabs only.
 
 Built (docs/decisions.md "Homeroom: reading from the desk"): the dock's **Library** opens the Story Library in a layer on
@@ -242,10 +248,13 @@ class, closed by End class). Those sign-ins end with class; the desk has "Not yo
 
 ## Aides and sub links (step 3c)
 
-- **Aides**: the ⋯ menu's Aides: an invite link (sent by the teacher's own email) or a teacher of the same school. An
-  aide opens that class's Homeroom (an Aide chip in the top bar): desks and live status, hands and the hall pass, a look
+- **Aides**: the ⋯ menu's Aides: an invite link (sent by the teacher's own email) or a teacher of the same school. Only
+  staff of the class's own school can be an aide (anyone else who opens the link gets a polite refusal page). An aide
+  opens that class's Homeroom (an Aide chip in the top bar): desks and live status, hands and the hall pass, a look
   at a student's desk, comments and stickers, students' supports (to read). Never grades or grading, removing handouts,
-  groups or seating, planning with Oomba, billing, End class or notebooks. No Teacher plan needed. Removed anytime.
+  groups or seating, planning with Oomba, billing, End class or notebooks. No Teacher plan needed. Access ends one year
+  after joining (the aides list shows the date; Renew gives another year). Removed anytime. An aide who is not staff of
+  the class's school is suspended, never deleted ("Suspended: not at this school", with Remove).
 - Aides see Absent and At home on the desks; subs take attendance (Absent, At home), logged for the teacher.
 - **Sub link for today**: from the ⋯ menu, a link for today or tomorrow, until the end of the school day or a set time
   (24 hours at most), with an optional PIN and a note for the sub. No account. The sub sees the board, desks with first

@@ -112,8 +112,13 @@ test('the notebook keeps a drawing on a page, cleaned and limited', async () => 
   assert.equal((await as(ava)(`/api/notebook/pages/${page.id}`, { body: { body: '<p>My cat Tom</p>' } })).json.drawing.length, 2);
   const many = Array.from({ length: NB.DRAWING.strokes + 1 }, () => ({ c: '#141414', pts: [{ x: 0, y: 0 }, { x: 0.1, y: 0.1 }] }));
   assert.equal((await as(ava)(`/api/notebook/pages/${page.id}`, { body: { body: '<p>x</p>', drawing: many } })).json.code, 'drawingFull');
-  // the teacher reads it with the drawing
-  assert.equal(NB.forTeacher(rivera, ava.id).tabs[0].pages[0].drawing.length, 2);
+  // the teacher reads the class's tab only (this page is in her own tab: never theirs); a class page keeps its drawing
+  const tv = NB.forTeacher(rivera, ava.id, k1.id);
+  assert.ok(tv.ok && tv.tabs.length === 1 && tv.tabs[0].classId === k1.id);
+  assert.ok(!tv.tabs.some(t => t.pages.some(p => p.id === page.id)), 'never her own tab');
+  const cp = NB.mine(ava).tabs.find(t => t.classId === k1.id).pages[0];
+  assert.equal((await as(ava)(`/api/notebook/pages/${cp.id}`, { body: { body: '<p>Class</p>', drawing: [stroke] } })).status, 200);
+  assert.equal(NB.forTeacher(rivera, ava.id, k1.id).tabs[0].pages[0].drawing.length, 1);
 });
 
 test('attendance: the teacher marks Absent and At home for today; an aide sees but cannot; others not at all', async () => {
