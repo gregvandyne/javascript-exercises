@@ -4673,7 +4673,9 @@
         "pointEmpty": "A vérifié la classe : pas encore d'élèves",
         "askBack": "A demandé ce qu'il te faut",
         "action": "Préparé pour que tu vérifies",
-        "actionNo": "Impossible de le faire"
+        "actionNo": "Impossible de le faire",
+        "boardReady": "Un tableau prêt à vérifier",
+        "lessonReady": "Un plan de cours prêt à vérifier"
       },
       "stepsSum": "{n, plural, one {# étape} other {# étapes}} · {s} s",
       "prog": {
@@ -4798,7 +4800,10 @@
         "lessonTopic": "Avec plaisir. Sur quel sujet, et pour quel niveau ?",
         "sheetTopic": "Avec plaisir. Que doit travailler la fiche, et pour quel niveau ?",
         "boardTopic": "Avec plaisir. Quel outil (par exemple des blocs base dix ou une droite graduée), et que doit-il montrer ?",
-        "assignWhat": "Quel jeu, plan de cours ou fiche dois-je donner ? Dis-moi son nom, et la classe si tu en as plusieurs."
+        "assignWhat": "Quel jeu, plan de cours ou fiche dois-je donner ? Dis-moi son nom, et la classe si tu en as plusieurs.",
+        "stale": "Cette liste n'est plus à jour, je ne l'ai donc pas utilisée. En voici une nouvelle.",
+        "staleNone": "Cette liste n'est plus à jour et ce choix n'existe plus, donc rien n'a été assigné. Redemande-moi et je regarderai ce qu'il y a maintenant.",
+        "staleOld": "Cette liste date d'avant dans notre conversation, je n'en ai donc rien fait. Redemande-moi et j'en ferai une nouvelle."
       },
       "cls": {
         "default": "Classe test",
@@ -4829,7 +4834,8 @@
         "openLesson": "Voir les plans de cours de la classe",
         "openSheet": "Voir les fiches de la classe",
         "openBook": "Voir les livres de la classe",
-        "openAll": "Voir ce qui est donné à la classe"
+        "openAll": "Voir ce qui est donné à la classe",
+        "whichSet": "Laquelle de tes activités ?"
       },
       "book": {
         "adding": "Ajout à votre livre",
@@ -5330,6 +5336,16 @@
           "notAllowed": "Ce compte ne peut pas créer ceci pour le moment, donc rien n’a été enregistré.",
           "error": "Un problème est survenu pendant la création, donc rien n’a été enregistré."
         }
+      },
+      "make": {
+        "askBoard": "Créer le tableau « {title} » ?",
+        "subBoard": "{n, plural, one {# élément} other {# éléments}}. Il va dans Mes tableaux quand tu touches Créer.",
+        "do": "Créer",
+        "notNow": "Pas maintenant",
+        "made": "Créé",
+        "declined": "Pas créé",
+        "askLesson": "Créer le plan de cours « {title} » ?",
+        "subLesson": "{n, plural, one {# étape} other {# étapes}}. Il va dans tes leçons quand tu touches Créer."
       }
     },
     "companion-greet": {

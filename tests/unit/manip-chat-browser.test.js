@@ -151,9 +151,11 @@ test('a refresh mid-answer loses nothing; a failed answer is calm and Try again 
     await page.waitForFunction(() => /Sure, here you go/.test(document.getElementById('oc-log').textContent), null, { timeout: 15000 });
     assert.equal(await page.locator('[data-c="retry"]').count(), 0);
     assert.equal((await page.locator('.oc-msg.me').allTextContents()).filter(x => x === 'Now make them quarter hours').length, 1, 'sent again once, not twice');
-    // Contact details never go anywhere: taken out before the message is kept or sent.
+    // Contact details never go to the AI: taken out of the copy it gets. The teacher's own words are kept and shown as
+    // typed ("Keep your words", chat audit 7b).
     await send(page, 'Call 555-123-4567 later');
-    await page.waitForFunction(() => /Call \[phone\] later/.test(document.getElementById('oc-log').textContent), null, { timeout: 15000 });
+    await page.waitForFunction(() => /Call 555-123-4567 later/.test(document.getElementById('oc-log').textContent), null, { timeout: 15000 });
+    await C.allSettled();
     assert.ok(A.calls.every(c => !/555-123-4567/.test(JSON.stringify(c.messages))));
     assert.deepEqual(errors, []);
     await ctx.close();

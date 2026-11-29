@@ -40,8 +40,8 @@ import { liveOn } from './classlive-sessions.js';
 import { canHost as liveCanHost } from './classlive-access.js';
 import { quickModes } from './quick-live.js';
 import { lookup, CODES } from '../i18n/index.js';
-import { studentNames, scrub, wholeNames } from '../builder/lesson.js';
-import { fitsWords } from './companion-actions/shared.js';
+import { studentNames, scrub } from '../builder/lesson.js';
+import { fitsWords, aiTitle, sameTitle, titleHas, titleFits } from './companion-actions/shared.js';
 import { SANDBOX } from './frame.js';
 import * as PT from './playthrough.js';
 import * as S from './schools.js';
@@ -53,9 +53,9 @@ import { log } from './log.js';
 const SURFACE = 'companion', KEY = 'main';
 const parse = (s, d) => { try { return JSON.parse(s); } catch { return d; } };
 const clip = (s, n) => C.clip(s, n);
-/** A title of the teacher's own game for the AI or a card: only a student's whole name is taken out (companion.js
- *  titleText; docs/decisions.md "Chat edits from anywhere (29 Nov)"). */
-const titleOf = (u, s, names = studentNames(u)) => scrub(String(s || ''), wholeNames(names), { contacts: false }).text;
+/** A title of the teacher's own game for the AI (and Oomba's words, which go back to it): filtered like a message
+ *  (companion-actions/shared.js aiTitle, audit 7b follow-up). A card shows the title as written. */
+const titleOf = (u, s, names = studentNames(u)) => aiTitle(names, s);
 const fold = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}\s]+/gu, ' ').replace(/\s+/g, ' ').trim();
 /** Test hooks: provider forces the Builder's provider (a test's held build), like runner.submit's own. */
 export const hooks = { provider: null };
@@ -300,8 +300,8 @@ function classesFor(u, g) {
   return all.filter(c => mine.has(c.id));
 }
 function assignCard(u, g, c, lang) {
-  const names = studentNames(u);
-  return { id: uid(10), kind: 'game', itemId: g.id, title: clip(scrub(g.title, names).text, 120), classId: c.id, className: clip(scrub(c.name, names).text, 80), students: [], due: '', state: 'open', lang, ...(needsShare(u, g.id, c.id) ? { share: true } : {}) };
+  // (the card shows the game's and the class's names as written: audit 7b follow-up)
+  return { id: uid(10), kind: 'game', itemId: g.id, title: clip(g.title, 120), classId: c.id, className: clip(c.name, 80), students: [], due: '', state: 'open', lang, ...(needsShare(u, g.id, c.id) ? { share: true } : {}) };
 }
 function assignStart(u, row, turn, jobId, pageLang = '') {
   const got = doneJob(u, turn, jobId); if (!got || !got.j.game.ok) return { ok: false, code: 'notFound' };
@@ -309,13 +309,12 @@ function assignStart(u, row, turn, jobId, pageLang = '') {
   const list = classesFor(u, got.g);
   if (!list.length) return C.addTurn(u, SURFACE, KEY, { text: t('js.companion-build.asg.noClass'), apply: () => ({}) });
   if (list.length === 1) return assignTurn(u, got.g, list[0], lang);
-  const names = studentNames(u);
-  const pick = { id: uid(10), state: 'classPick', lang, gameId: got.g.id, title: clip(scrub(got.g.title, names).text, 120), classes: list.slice(0, 8).map(c => ({ id: c.id, name: clip(scrub(c.name, names).text, 80) })) };
+  const pick = { id: uid(10), state: 'classPick', lang, gameId: got.g.id, title: clip(got.g.title, 120), classes: list.slice(0, 8).map(c => ({ id: c.id, name: clip(c.name, 80) })) };
   return C.addTurn(u, SURFACE, KEY, { text: t('js.companion-build.asg.which'), apply: () => ({ note: { build: pick } }) });
 }
 function assignTurn(u, g, c, lang, mark = null) {
   const t = tFor(lang), p = assignCard(u, g, c, lang);
-  return C.addTurn(u, SURFACE, KEY, { mark, text: p.share ? t('js.companion-build.asg.share', { class: p.className }) : '', apply: () => ({ note: { assign: p } }) });
+  return C.addTurn(u, SURFACE, KEY, { mark, text: p.share ? t('js.companion-build.asg.share', { class: aiTitle(studentNames(u), p.className) }) : '', apply: () => ({ note: { assign: p } }) });
 }
 function classPicked(u, turn, card, classId) {
   if (card.state !== 'classPick' || !(card.classes || []).some(c => c.id === classId)) return { ok: false, code: 'notFound' };
@@ -427,9 +426,11 @@ function noLiveText(u, title, t) {
 function ownGames(u, words) {
   const w = fold(words); if (!w) return [];
   const all = games.myGames(u.id, 200, { started: true }).filter(g => g.source !== 'seed' && g.status !== 'deleted');
-  let hit = all.filter(g => fold(g.title) === w);
-  if (!hit.length) hit = all.filter(g => w.length >= 3 && fold(g.title).includes(w));
-  if (!hit.length) hit = all.filter(g => fitsWords(g.title, words));
+  // (each title as written or as the AI saw it: shared.js sameTitle)
+  const cx = { names: studentNames(u) };
+  let hit = all.filter(g => sameTitle(cx, g.title, words));
+  if (!hit.length) hit = all.filter(g => w.length >= 3 && titleHas(cx, g.title, words, 3));
+  if (!hit.length) hit = all.filter(g => titleFits(cx, g.title, words));
   return hit.slice(0, 5);
 }
 /** changeGame: the teacher's message, exactly as they wrote it (after the chat's own scrubber), to that game's
@@ -446,12 +447,12 @@ export function changeTool(i, ctx) {
   const list = chatGames(u);
   const here = ctx.page && ctx.page.type === 'game' && ctx.page.gameId ? pageGame(u, ctx.page.gameId) : null;
   const want = fold(i.game), asked = !!want && want !== 'last';
-  const fits = x => fold(x.title) === want || fitsWords(x.title, String(i.game || ''));
-  const named = asked ? list.find(x => fold(x.title) === want) : null;
+  const fits = x => sameTitle({ names }, x.title, String(i.game || '')) || titleFits({ names }, x.title, String(i.game || ''));
+  const named = asked ? list.find(x => sameTitle({ names }, x.title, String(i.game || ''))) : null;
   let g = null;
   if (here) g = !asked || fits(here) ? here : named || null;
   else if (!asked) g = list[0] || null;
-  else g = named || list.find(x => fold(x.title).includes(want) || want.includes(fold(x.title))) || null;
+  else g = named || list.find(x => titleHas({ names }, x.title, String(i.game || '')) || want.includes(fold(x.title)) || want.includes(fold(titleOf(u, x.title, names)))) || null;
   const words = clip(String(ctx.text || ''), 2000).trim();
   if (!words) return { result: { error: 'Nothing to send.' }, step: { k: 'briefNo' } };
   if (!g) {
@@ -483,20 +484,22 @@ function anywhere(u, ctx, hits, words, i, t, names) {
   if (ctx.out.build) return { result: { error: 'One game card per answer. Nothing was sent.' }, step: { k: 'briefNo' } };
   const lang = ctx.lang || 'en';
   if (hits.length > 1) {
-    ctx.out.build = { id: uid(10), state: 'gamePick', lang, words, live: i.live === true, games: hits.map(g => ({ id: g.id, title: clip(titleOf(u, g.title, names), 120), version: turns.newestVersion(g.id) || 0 })) };
+    ctx.out.build = { id: uid(10), state: 'gamePick', lang, words, live: i.live === true, games: hits.map(g => ({ id: g.id, title: clip(g.title, 120), version: turns.newestVersion(g.id) || 0 })) };
     ctx.out.buildReply = t('js.companion-build.reply.pickGame');
-    return { result: { sent: false, askedWhich: true, games: ctx.out.build.games.map(x => x.title), note: 'Several of the teacher\'s games fit: the card asks which one, then shows the change before anything is sent. The app says so in its own words.' }, step: { k: 'which' } };
+    return { result: { sent: false, askedWhich: true, games: ctx.out.build.games.map(x => clip(titleOf(u, x.title, names), 120)), note: 'Several of the teacher\'s games fit: the card asks which one, then shows the change before anything is sent. The app says so in its own words.' }, step: { k: 'which' } };
   }
   const g = hits[0];
   if (asksLive(words, i.live) && liveHidden(g.id)) {
     ctx.out.buildReply = noLiveText(u, titleOf(u, g.title, names), t);
     return { result: { sent: false, liveUnavailable: true, game: titleOf(u, g.title, names), note: 'Live play is not available yet for games made in the Builder, so nothing was sent and the game is unchanged. Never say it is being made live.' }, step: { k: 'briefNo' } };
   }
-  ctx.out.build = confirmCard(u, g, words, lang, names);
-  ctx.out.buildReply = t('js.companion-build.reply.confirm', { title: ctx.out.build.title });
-  return { result: { sent: false, confirm: true, game: ctx.out.build.title, version: ctx.out.build.version, note: 'Nothing is sent yet: the card shows the game and the teacher\'s words, and their tap on Send to the Builder sends them, as written, for a new version. The app says so in its own words; never say it is changed.' }, step: { k: 'brief', q: 'builder' } };
+  ctx.out.build = confirmCard(u, g, words, lang);
+  // (Oomba's words go back to the AI with the history: the title filtered there; the card has it as written)
+  const aiName = clip(titleOf(u, g.title, names), 120);
+  ctx.out.buildReply = t('js.companion-build.reply.confirm', { title: aiName });
+  return { result: { sent: false, confirm: true, game: aiName, version: ctx.out.build.version, note: 'Nothing is sent yet: the card shows the game and the teacher\'s words, and their tap on Send to the Builder sends them, as written, for a new version. The app says so in its own words; never say it is changed.' }, step: { k: 'brief', q: 'builder' } };
 }
-const confirmCard = (u, g, words, lang, names = studentNames(u)) => ({ id: uid(10), state: 'change', lang, gameId: g.id, title: clip(titleOf(u, g.title, names), 120), words, version: turns.newestVersion(g.id) || 0 });
+const confirmCard = (u, g, words, lang) => ({ id: uid(10), state: 'change', lang, gameId: g.id, title: clip(g.title, 120), words, version: turns.newestVersion(g.id) || 0 });
 /** A game picked on the pick card: its confirm card (nothing is sent yet). */
 function gamePicked(u, row, turn, card, gameId) {
   if (card.state !== 'gamePick' || !(card.games || []).some(x => x.id === gameId)) return { ok: false, code: 'notFound' };
@@ -505,7 +508,7 @@ function gamePicked(u, row, turn, card, gameId) {
   const t = tFor(card.lang || 'en'), mark = { id: turn.id, fields: { note: { ...turn.note, build: { ...card, state: 'gamePicked', picked: gameId } } } };
   if (asksLive(card.words, card.live) && liveHidden(g.id)) return C.addTurn(u, SURFACE, KEY, { mark, text: noLiveText(u, titleOf(u, g.title), t), apply: () => ({}) });
   const next = confirmCard(u, g, card.words, card.lang || 'en');
-  return C.addTurn(u, SURFACE, KEY, { mark, text: t('js.companion-build.reply.confirm', { title: next.title }), apply: () => ({ note: { build: next } }) });
+  return C.addTurn(u, SURFACE, KEY, { mark, text: t('js.companion-build.reply.confirm', { title: clip(titleOf(u, g.title), 120) }), apply: () => ({ note: { build: next } }) });
 }
 /** Send to the Builder (or Not now) on the confirm card: the same change job as a change by message (changeJob), its
  *  card the same building card, which resumes after a reload. */

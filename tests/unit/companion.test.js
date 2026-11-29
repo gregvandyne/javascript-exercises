@@ -150,8 +150,11 @@ test('a message: names taken out before it is kept or sent; the loop answers wit
     const r = await say(paid, { text: 'Give Quinn Marsh and bea tumble a game for 3rd grade fractions, 10 minutes', page: { type: 'class', classId: cls.id } });
     assert.equal(r.status, 200, JSON.stringify(r.json));
     const me = r.json.chat.turns.at(-1);
-    assert.equal(JSON.parse(q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", paid.id).turns).filter(t => t.role === 'me').at(-1).text, 'Give [student 1] and [student 2] a game for 3rd grade fractions, 10 minutes', 'kept: each name a numbered placeholder');
-    assert.equal(me.text, `Give ${quinn.display_name} and ${bea.display_name} a game for 3rd grade fractions, 10 minutes`, 'the teacher\'s page shows the names');
+    // "Keep your words" (chat audit 7b): kept and shown as typed; the AI's copy beside it has each name as a placeholder.
+    const kept = JSON.parse(q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", paid.id).turns).filter(t => t.role === 'me').at(-1);
+    assert.equal(kept.text, 'Give Quinn Marsh and bea tumble a game for 3rd grade fractions, 10 minutes', 'kept as typed');
+    assert.equal(kept.ai, 'Give [student 1] and [student 2] a game for 3rd grade fractions, 10 minutes', 'the AI\'s copy: each name a numbered placeholder');
+    assert.equal(me.text, 'Give Quinn Marsh and bea tumble a game for 3rd grade fractions, 10 minutes', 'the teacher\'s page shows their own words');
     assert.equal(me.meta._who, undefined, 'which students the placeholders stand for stays on the server');
     assert.deepEqual(me.meta.page, { type: 'class', classId: cls.id });
     await C.allSettled();

@@ -4674,7 +4674,9 @@
         "pointEmpty": "De klas gecontroleerd: nog geen leerlingen",
         "askBack": "Gevraagd wat je nodig hebt",
         "action": "Klaargezet om te controleren",
-        "actionNo": "Dat lukte niet"
+        "actionNo": "Dat lukte niet",
+        "boardReady": "Een bord klaargezet om te controleren",
+        "lessonReady": "Een lesplan klaargezet om te controleren"
       },
       "stepsSum": "{n, plural, one {# stap} other {# stappen}} · {s} s",
       "prog": {
@@ -4799,7 +4801,10 @@
         "lessonTopic": "Graag. Over welk onderwerp, en voor welke groep?",
         "sheetTopic": "Graag. Wat moet het werkblad oefenen, en voor welke groep?",
         "boardTopic": "Graag. Welk hulpmiddel (bijvoorbeeld MAB-blokken of een getallenlijn), en wat moet het laten zien?",
-        "assignWhat": "Welk spel, lesplan of werkblad zal ik toewijzen? Noem de naam, en de klas als je er meer dan één hebt."
+        "assignWhat": "Welk spel, lesplan of werkblad zal ik toewijzen? Noem de naam, en de klas als je er meer dan één hebt.",
+        "stale": "Die lijst is verouderd, dus ik heb hem niet gebruikt. Hier is een nieuwe.",
+        "staleNone": "Die lijst is verouderd en die keuze is er niet meer, dus er is niets toegewezen. Vraag het me opnieuw, dan kijk ik wat er nu is.",
+        "staleOld": "Die lijst is van eerder in ons gesprek, dus ik heb er niets mee gedaan. Vraag het me opnieuw, dan maak ik een nieuwe."
       },
       "cls": {
         "default": "Testklas",
@@ -4830,7 +4835,8 @@
         "openLesson": "Lesplannen van de klas bekijken",
         "openSheet": "Werkbladen van de klas bekijken",
         "openBook": "Boeken van de klas bekijken",
-        "openAll": "Toewijzingen van de klas bekijken"
+        "openAll": "Toewijzingen van de klas bekijken",
+        "whichSet": "Welke van je activiteiten?"
       },
       "book": {
         "adding": "Toevoegen aan je boek",
@@ -5331,6 +5337,16 @@
           "notAllowed": "Dit account kan dit nu niet maken, dus er is niets opgeslagen.",
           "error": "Er ging iets mis tijdens het maken, dus er is niets opgeslagen."
         }
+      },
+      "make": {
+        "askBoard": "Het bord ‘{title}’ maken?",
+        "subBoard": "{n, plural, one {# item} other {# items}}. Het komt in Mijn borden als je op Maken tikt.",
+        "do": "Maken",
+        "notNow": "Nu niet",
+        "made": "Gemaakt",
+        "declined": "Niet gemaakt",
+        "askLesson": "Het lesplan ‘{title}’ maken?",
+        "subLesson": "{n, plural, one {# stap} other {# stappen}}. Het komt bij je lessen als je op Maken tikt."
       }
     },
     "companion-greet": {

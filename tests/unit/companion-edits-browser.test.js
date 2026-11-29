@@ -140,7 +140,8 @@ test('the Lessons page, on a phone and a laptop: an Arithmetic Lab activity\'s p
       assert.deepEqual(errors, []);
     } finally { await ctx.close(); }
   }
-  assert.ok(!sentToAi.some(x => /smoke_teacher|Jamie|Okafor|\[student\] test addition/.test(x)), 'no student name, and the title whole, to the AI');
+  // (the owner's decision after audit 7b: a title goes to the AI filtered like a message, so as "[student] test addition")
+  assert.ok(!sentToAi.some(x => /smoke_teacher|Jamie|Okafor|Smoke test addition/.test(x)), 'no student name, and the title only filtered, to the AI');
 });
 
 test('the Classroom home: a game built in the Builder, the confirm card, then the new version', { skip }, async () => {

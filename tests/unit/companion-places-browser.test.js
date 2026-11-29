@@ -128,7 +128,10 @@ test('the class Lessons tab has the bubble; Studio docks the chat for its teache
   await ctx.close();
 });
 
-test('"Assign it" sends with the Send button (never greyed out, no false warning); a made board opens from its card', { skip }, async () => {
+test('"Assign it" sends with the Send button (never greyed out, no false warning); a made board opens from its card', { skip }, async t => {
+  // (the audit 7b board card: behind COMPANION_TOOLS=0; on by default a board goes through #750's plan card)
+  const toolsWas = config.companionTools; config.companionTools = false;
+  t.after(() => { config.companionTools = toolsWas; });
   for (const [vp, tag] of [[{ width: 1366, height: 860 }, 'desktop'], [{ width: 390, height: 844 }, 'phone']]) {
     for (const scheme of ['light', 'dark']) {
       CO.reset(teacher);
@@ -147,8 +150,14 @@ test('"Assign it" sends with the Send button (never greyed out, no false warning
         if (after) return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'I made a base-ten blocks board showing 245.' }] };
         return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu_board', name: 'makeBoard', input: { tool: 'base-ten-blocks', title: 'Showing 245', steps: ['Count the hundreds, tens and ones.'], items: [{ value: 245, box: 'none' }] } }] };
       };
+      const boards = () => q.get('SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?', teacher.id).n, had = boards();
       await page.fill('#oc-in', 'Set up a base-ten blocks board showing 245');
       await page.keyboard.press('Enter');
+      // Chat audit 7b: nothing is made until the teacher taps Make it on the card.
+      await page.waitForSelector('[data-act="makeDo"]', { timeout: 20000 });
+      await shot(page, `make-board-ask-${tag}-${scheme}`);
+      assert.equal(boards(), had, 'no board before the tap');
+      await page.click('[data-act="makeDo"]');
       await page.waitForSelector('[data-oc-made]', { timeout: 20000 });
       await shot(page, `made-board-card-${tag}-${scheme}`);
       const href = await page.$eval('[data-oc-made]', a => a.getAttribute('href'));

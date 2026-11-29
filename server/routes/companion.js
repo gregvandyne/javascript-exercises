@@ -51,7 +51,7 @@ const may = (req, res, next) => (req.user && CO.companionFor(req.user) ? next() 
 router.get('/api/companion/chat', may, (req, res) => { const r = CO.current(req.user, { peek: req.query.peek === '1' }); return r.ok ? res.json({ ...r, chat: shown(req, r.chat), mic: sttEnabled(), live: liveEnabled(), ...(liveEnabled() ? { rate: RATE[config.sttProvider], maxMs: config.sttMaxSeconds * 1000 } : {}) }) : fail(req, res, r); });
 router.post('/api/companion/chat', may, rateLimit('companion-ai', 120, 3600e3), (req, res) => {
   const b = body(req);
-  const r = CO.send(req.user, { text: b.text, page: b.page, board: b.board && typeof b.board === 'object' ? b.board : null, quote: typeof b.quote === 'string' ? b.quote : null, file: typeof b.file === 'string' ? b.file : null, lang: req.locale || 'en', retry: typeof b.retry === 'string' ? b.retry : null, book: typeof b.book === 'string' ? b.book.slice(0, 64) : null });
+  const r = CO.send(req.user, { text: b.text, page: b.page, board: b.board && typeof b.board === 'object' ? b.board : null, quote: typeof b.quote === 'string' ? b.quote : null, file: typeof b.file === 'string' ? b.file : null, lang: req.locale || 'en', retry: typeof b.retry === 'string' ? b.retry : null, book: typeof b.book === 'string' ? b.book.slice(0, 64) : null, answers: typeof b.answers === 'string' ? b.answers.slice(0, 40) : null });
   return r.ok ? res.json({ ok: true, chat: shown(req, r.chat) }) : fail(req, res, r);
 });
 router.post('/api/companion/chat/undo', may, rateLimit('companion-act', 300, 3600e3), (req, res) => {
@@ -64,7 +64,7 @@ router.post('/api/companion/chat/act', may, rateLimit('companion-act', 300, 3600
   // (a follow-up's note to the class is the teacher's own words: up to its 300 characters; an action card's typed
   // words, the new students' names of Add students, up to 2000: never sent to the AI)
   const r = await CO.act(req.user, b.turnId, String(b.act || ''), v.slice(0, b.act === 'followNote' ? 300 : b.act === 'actionDo' ? 2000 : 64));
-  return r.ok ? res.json({ ok: true, ...(r.chat ? { chat: shown(req, r.chat) } : {}), ...(r.handoff ? { handoff: r.handoff } : {}), ...(r.href ? { href: r.href } : {}), ...(r.text ? { text: r.text } : {}), ...('plan' in r ? { plan: r.plan, classId: r.classId } : {}), ...(r.toast ? { toast: r.toast } : {}), ...(r.preview ? { preview: r.preview } : {}) }) : fail(req, res, r);
+  return r.ok ? res.json({ ok: true, ...(r.chat ? { chat: shown(req, r.chat) } : {}), ...(r.handoff ? { handoff: r.handoff } : {}), ...(r.href ? { href: r.href } : {}), ...(r.text ? { text: r.text } : {}), ...(r.answers ? { answers: r.answers } : {}), ...('plan' in r ? { plan: r.plan, classId: r.classId } : {}), ...(r.toast ? { toast: r.toast } : {}), ...(r.preview ? { preview: r.preview } : {}) }) : fail(req, res, r);
 });
 // The page loaded: a request Oomba carried here (Go there) continues, once, on this exact page.
 router.post('/api/companion/resume', may, rateLimit('companion-act', 300, 3600e3), (req, res) => {

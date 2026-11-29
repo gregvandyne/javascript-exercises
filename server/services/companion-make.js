@@ -233,7 +233,11 @@ export function classReport(u, c, { lang = 'en', names = studentNames(u) } = {})
  */
 export function findByName(u, words, { classId = null, names = studentNames(u) } = {}) {
   const w = fold(words);
-  const hit = title => { const t = fold(title); return !!t && !!w && (t === w || t.includes(w) || (w.includes(t) && t.length >= 4)); };
+  // (a title as written or as the AI saw it, filtered like a message; any placeholder reads "student": audit 7b follow-up)
+  const ww = fold(String(words || '').replace(/\[student(?: \d{1,3})?\]/gi, ' student '));
+  const asAi = title => fold(clean(u, title, names).replace(/\[student(?: \d{1,3})?\]/gi, ' student '));
+  const hit1 = (t, x) => !!t && !!x && (t === x || t.includes(x) || (x.includes(t) && t.length >= 4));
+  const hit = title => hit1(fold(title), w) || hit1(asAi(title), ww);
   const out = { mine: [], assigned: [], hidden: [], grammarLab: [] };
   if (!w || w.length < 3) return out;
   const folders = q.all(`SELECT f.name folder, g.id, g.slug, g.title, g.source FROM game_folders f JOIN game_folder_items i ON i.folder_id=f.id JOIN games g ON g.id=i.game_id
@@ -241,7 +245,7 @@ export function findByName(u, words, { classId = null, names = studentNames(u) }
   for (const r of folders) {
     if (!hit(r.title) && !hit(r.slug)) continue;
     const off = gameHidden(r);
-    out.mine.push({ id: r.slug || r.id, title: r.title, folder: clip(clean(u, r.folder, names), 60), ...(off ? { turnedOff: true } : {}) });
+    out.mine.push({ id: r.slug || r.id, title: r.source === 'seed' ? r.title : clip(clean(u, r.title, names), 80), folder: clip(clean(u, r.folder, names), 60), ...(off ? { turnedOff: true } : {}) });
   }
   if (classId) {
     for (const cl of L.classLessons(classId).slice(0, 200)) if (hit(cl.title)) out.assigned.push({ title: clip(clean(u, cl.title, names), 80), kind: cl.kind || 'lesson' });

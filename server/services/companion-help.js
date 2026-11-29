@@ -37,7 +37,8 @@ export const PAGES = Object.freeze({
 
 // Steps. In text: {link} is the step's page (its words in link), {b:<locale key>} a button or tab's label in bold.
 // need: 'class' or 'school' (the task is about one of theirs); when: the feature is on for this teacher.
-const step = (text, page = null, link = '') => ({ text, page, link });
+// own: a step only for a school that lets students use their own accounts (true) or only for one that does not (false).
+const step = (text, page = null, link = '', { own } = {}) => ({ text, page, link, ...(own !== undefined ? { own } : {}) });
 export const HELP = Object.freeze({
   'create-class': { title: 'Make a new class', need: 'school', action: 'createClass', steps: [
     step('Open {link}.', 'classes', 'your classes'),
@@ -53,6 +54,15 @@ export const HELP = Object.freeze({
     step('Open {link}.', 'classStudents', 'your class\'s Students tab'),
     step('Type the students\' names, one on each line, under {b:school.class.newAccounts}.'),
     step('Tap {b:school.class.createCards}, then print the cards.'),
+  ] },
+  // The class code (chat audit 7b: "every student who uses the code sends a request" was wrong): where it is, where
+  // students type it, and who joins straight away (services/schools.js requestJoin; the Students tab's own words).
+  'class-code': { title: 'Students join with the class code', need: 'class', go: 'class', steps: [
+    step('Open {link}: the code is under {b:school.class.joinCode}.', 'classStudents', 'your class\'s Students tab'),
+    step('Each student signs in, opens {b:nav.me}, then {b:me.tiles.classes}, types the code under {b:classes.join} and taps {b:classes.joinButton}.'),
+    step('Students with a school account from your school join the class straight away: there is nothing to approve.'),
+    step('Students who use their own Oomba Academy account send a join request instead: you approve it on the class\'s Students tab and type their real name for your class list.', null, '', { own: true }),
+    step('Students with their own Oomba Academy account cannot join with the code: your school uses school accounts only.', null, '', { own: false }),
   ] },
   'print-cards': { title: 'Print login cards again', need: 'class', go: 'class', steps: [
     step('Open {link}.', 'classStudents', 'your class\'s Students tab'),
@@ -175,7 +185,11 @@ export function howTo(u, task, { page = {}, lang = 'en', name = s => s } = {}) {
       out.push(`Open [your classes](${p}) and open the class.`);
     }
   }
+  // Own accounts (the class's school's setting, as its Students tab says it).
+  const ownSchool = place.cls ? S.getSchool(place.cls.school_id) : place.school;
+  const own = ownSchool ? !!S.settingsOf(ownSchool).allowOwnAccounts : true;
   for (const s of h.steps) {
+    if (s.own !== undefined && s.own !== own) continue;
     let text = label(s.text);
     if (s.page && needsPick && PAGES[s.page].includes(':class')) {
       // The class is open already (the step above): say which tab or button instead of a link.

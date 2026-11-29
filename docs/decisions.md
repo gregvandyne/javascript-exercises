@@ -17952,6 +17952,98 @@ school staff only, never a student, and `canUseClass` still needs the class's ow
 affected anywhere; on production the tester list is the admin and the smoke teacher. Covered in
 `tests/unit/homeroom.test.js`.
 
+## Audit 7b: chat fixes (29 Nov)
+
+The owner's audit 7b of the Oomba chat (staging at 9829d44b, 29 Nov 13:10 to 13:18 UTC, a tester teacher, Chromium at
+1280 and 390). Each item was reproduced on the real chat path with the AI stand-in, and has a test that fails on main
+(tests/unit/companion-audit7b.test.js, tests/unit/companion-audit7b-browser.test.js).
+
+**The owner's rule, "Keep your words".** The teacher's own messages, and the titles of their own things in cards and
+buttons, are stored and shown exactly as they typed them. Only the teacher reads their chat (the conversation is theirs:
+`oomba_chats.owner_id`; every route reads only the signed-in teacher's own). The AI still gets only the filtered copy:
+the name filter (tokenize, cleanText) runs on everything that goes to the AI, surnames included, and privacy towards the
+AI does not weaken at all. Placeholders like [student 1] in the AI's reply are put back as names for the page only, where
+the code already did that (`dress`), and never go back to the AI. How: the chat engine (services/oomba-chat.js) keeps a
+message's words as typed in `text` and, when they differ, the AI's copy in `ai` on a surface that sets `keepWords`
+(the companion). The AI gets `ai` for the new message and for every message of the history (`run`), `ai` is never sent
+to the page (`view`), and the run-time names check runs on it. Before, the stored turn was the scrubbed text: a student
+surnamed "Audit" turned every "Audit" into [student], and "Did Ava finish it?" came back as "Did GigglyBadger60 finish
+it?" (the placeholder named back with the account's display name). A nav card's request, when the AI gave none, is the
+teacher's own words too (cleaned again when it is sent on the next page).
+
+1. **The K-2 telling-time request (major).**
+   - Time Master, Typing Zoo and Loop Lab were missing from the chat's game list (companion-games.js `GAMES_META`), so
+     `searchGames` never offered them ("I couldn't find a telling-time game"). They are in it now, and a test walks every
+     game on the Learn shelf (learn.js `SHELF_INFO`) and finds each one by its title at both ends of its grade band.
+     `searchGames` also takes a game's Learn shelf band as grades it fits (the list's own grades were narrower for 24
+     games), and a topic word in a game's title counts a little more (Time Master before Kitchen Rush for telling time).
+   - **No chat action makes or saves anything without the teacher's tap; Undo is not consent.** `makeBoard` saved the
+     board with the answer. Now it checks the board (a dry run, read back) and shows "Make the board ...?" with Make it
+     and Not now (`note.makeAsk`); Make it saves it, reads it back and gives Undo as before (`makeAct`); a board is never
+     a background job. The prompt says to make a board only when the teacher asked for one. Worksheets get their own
+     plan card from claude/tools-chat; lesson plans got the same card in the follow-up below.
+   - "Assign the first one you suggested": an answer's cards were not in the history the AI got (only its words), so it
+     could not tell which game it had suggested. Each earlier answer now carries "[Shown with this answer, in order: 1.
+     game "Time Master" (id time-master, assign with assign kind game) ...]" (`shownNote`), with how each can be assigned,
+     or that it cannot (a live game; a board offered but not made). The prompt: assign the first when it can be, else say
+     so and offer the ones that can.
+2. **A stale picker acted on the newest context (major).** A choice card's plain option was sent back as a free message,
+   so "TM set 2" tapped on an earlier card was read against whatever was said last (and made a clock board). Now a card
+   carries what it is for and the request it answers:
+   - assign's list of a set game's saved activities is the app's own card (`setAsk`, kind `set`) with its `intent` (the
+     assign it continues) and each set's id; assign's class picker too. A tap gives that assign's card at once, without
+     the AI (`assignPick`), however many turns later. A set that is gone: "That list is out of date, so I didn't use it.
+     Here is a fresh one." with a fresh list; nothing left: it says so and nothing is assigned.
+   - an `askChoice` card keeps its question, the teacher's request and its page. A tap sends the option with the card's
+     id (`answers`; the server checks it is that card's option); answered after other turns, the AI gets the card's
+     question and request with the choice ("Answer that request with this choice, as if nothing had been said since").
+     A card from before cards kept their request, tapped after other turns, says it is out of date instead of guessing.
+3. **The name filter damaged the teacher's own words (minor).** "Keep your words" above; the set picker and the Assign
+   card show the titles and class names as written (the AI gets `titleText` and `cleanText` copies in the tool result).
+4. **The class code (minor).** Oomba said "I don't have the exact steps" and that every student sends a request. The
+   facts (schools.js `requestJoin`, the Students tab's own words): students type the code at Me, then My classes (Join a
+   class); a school account of that school joins straight away; only a student's own Oomba Academy account sends a join
+   request the teacher approves, and only where the school allows own accounts. A how-to `class-code` (with the step for
+   own accounts as the class's school has it) and a line in explainOomba.
+5. **The closed bubble covered "Reorder" on the class Lessons tab at 390 (polish).** It now rises just above a button,
+   link or field under it (companion.js `dodge`, `--oc-lift`), and on a phone the page's end leaves room for it as for
+   the tab bar. Checked on the Lessons, Students and Progress tabs, My classes and Figures, at 1280 and 390, light and dark.
+6. **Polish.** (a) "Couldn't find that page" showed when the AI offered to open the page the teacher was already on (a
+   class's Progress answered on that class's page): that, and the AI's own slips in proposeNavigation, are no step now.
+   (b) "Sees: Roo..." at 390: on a phone the line has its own row under the title, as wide as the header (two lines at
+   most), and the whole of it is the line's title and label.
+
+Found and left alone: the Oomba shelf view of the class Lessons tab (`?tab=lessons&view=oomba`) scrolls sideways at 390
+on main (its chip row).
+
+**Follow-up: the owner's two decisions (29 Nov).** #748 also carries #746 (claude/chat-edit-anywhere, merged in).
+- **Filter titles fully.** A title of the teacher's own thing (a saved set or activity, a game they built, a lesson plan,
+  a board, a worksheet, an assignment, a Hub lesson or handout, a dashboard link) goes to the AI filtered exactly like a
+  message: every student's name and each part of one out, a surname on its own included. This replaces audit 4's
+  `titleText` / `wholeNames` rule (a lone surname kept) and #746's `titleOf` in companion-actions/shared.js and
+  companion-build.js: all three now go through one helper, `aiTitle(names, s)` in companion-actions/shared.js. #739's rule
+  stays: the teacher's own class and school names stay whole (`names.keep`). The teacher sees every title as written:
+  pickers (saved sets, classes, books, pages, several things fitting an edit, several games), the Assign card, the
+  build's confirm and pick cards, the navigation card, action cards and their done cards. Finding a thing by the words
+  the AI sends matches the title as written or as the AI saw it, any placeholder ("[student]", "[student 1]") read as the
+  word "student" (`sameTitle`, `titleHas`, `titleFits`, `wordsHave` in shared.js), and a pick on a card carries the
+  thing's id, never text sent back. The edits' change lines to the AI (a title, a step title, a subject) and the app's
+  notes in the history (a build's game, what an answer showed) are filtered too. Not changed here: figures-chat.js and
+  manip-chat.js (claude/tools-chat's), whose worksheet and board pages give their own titles to the AI.
+- **Lesson plans ask first.** `makeLesson` drafts and checks the plan, then shows "Make the lesson plan ...?" with Make
+  it and Not now (`note.makeAsk`, kind `lesson`); nothing is saved before the tap; Make it saves it (lesson-draft.js
+  save), reads it back and gives Undo, which deletes it while it is unchanged and assigned to no class (the teacher's
+  own change keeps it). A lesson plan is never a background job any more (a job would save it without a tap); one board
+  or lesson plan card per answer. Worksheets in an answer with several makes are still jobs.
+- **With #750 (Manipulatives and Figures in the chat).** A board made in the chat goes through #750's plan card and Make
+  it (companion-tools.js, COMPANION_TOOLS, on by default); the audit 7b board card above is the path behind
+  COMPANION_TOOLS=0, so neither saves a board without the teacher's tap. The lesson plan card stays as above.
+
+Tests: tests/unit/companion-audit7b.test.js (a surname alone in titles never reaches the AI stand-in across search,
+pickers, edits, a build and the history, while the teacher sees the titles and finds and edits the things; a lesson
+plan's card, Not now, Make it, Undo), tests/unit/companion-audit7b-browser.test.js (the lesson plan's card at 1280 and
+390, light and dark), and the updated oomba-jobs, companion-make, companion-audit3 and companion-audit4 tests.
+
 ## Audit 7 fixes (29 Nov)
 
 Audit 7 ran on staging at 37c962fc (29 Nov, 11:35 to 12:46 UTC, headless Chromium at 1280x800 and 390x844). Each item

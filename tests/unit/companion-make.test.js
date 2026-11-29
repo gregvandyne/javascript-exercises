@@ -122,15 +122,19 @@ test('the guard: no reply says something was made without a made id; a Builder h
   await reset(x);
 });
 
-test('"set up a base-ten blocks board showing 245": made in My boards, read back, the card opens that board; -5 makes nothing', async () => {
+test('"set up a base-ten blocks board showing 245": checked, then made in My boards on Make it, read back, the card opens that board; -5 makes nothing', async () => {
   const x = world();
-  const calls = standIn((p, i) => (i === 0 ? toolUse('makeBoard', { tool: 'base-ten-blocks', title: 'Showing 245', steps: ['Count the hundreds, tens and ones.'], items: [{ value: 245, box: 'none' }] }) : 'I made a base-ten blocks board showing 245.'));
+  const calls = standIn((p, i) => (i === 0 ? toolUse('makeBoard', { tool: 'base-ten-blocks', title: 'Showing 245', steps: ['Count the hundreds, tens and ones.'], items: [{ value: 245, box: 'none' }] }) : 'Here is a base-ten blocks board showing 245: tap Make it to save it.'));
   await say(x, 'Set up a base-ten blocks board showing 245');
   const r = lastResult(calls);
-  assert.equal(r.made, true); assert.equal(r.landed.items, 1);
-  assert.match(JSON.stringify(r.landed.board), /245/, 'the board read back shows 245');
+  // Chat audit 7b: checked now, made only on the teacher's tap.
+  assert.equal(r.made, false); assert.equal(r.waitingForTeacher, true); assert.equal(r.willHave.items, 1);
+  assert.match(JSON.stringify(r.willHave.board), /245/, 'the board read back shows 245');
+  const asked = await lastBot(x.tc);
+  assert.equal(asked.text, 'Here is a base-ten blocks board showing 245: tap Make it to save it.');
+  assert.equal(M.listRecent(x.teacher).length, 0, 'nothing before the tap');
+  assert.equal((await act(x.tc, asked.id, 'makeDo')).ok, true);
   const bot = await lastBot(x.tc);
-  assert.equal(bot.text, 'I made a base-ten blocks board showing 245.', 'a true claim stays');
   const m = bot.note.made;
   assert.equal(m.kind, 'board'); assert.ok(m.id);
   assert.equal(m.href, `/manipulatives#board/${m.id}`, 'the card opens that exact board');
@@ -290,8 +294,11 @@ test('"Build a lesson" asks (no AI, nothing guessed); "Assign it" asks in plain 
   assert.match(lastResult(c2).error, /not in the teacher's message/);
   assert.equal(q.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", x.teacher.id).n, 0);
   // With the topic in the words: made by the library's own Draft with AI (its template while the AI rests), read back.
-  standIn((p, i) => (i === 0 ? toolUse('makeLesson', { topic: 'adjectives', grade: '4', subject: 'ela' }) : 'I made a lesson plan on adjectives.'));
+  standIn((p, i) => (i === 0 ? toolUse('makeLesson', { topic: 'adjectives', grade: '4', subject: 'ela' }) : 'Tap Make it for the lesson plan on adjectives.'));
   await say(x, 'Build a lesson on adjectives for grade 4');
+  // (saved on the teacher's Make it: audit 7b follow-up)
+  assert.equal(q.get("SELECT COUNT(*) n FROM lessons WHERE owner_id=? AND kind!='game'", x.teacher.id).n, 0, 'nothing before the tap');
+  assert.equal((await act(x.tc, (await lastBot(x.tc)).id, 'makeDo')).ok, true);
   bot = await lastBot(x.tc);
   assert.equal(bot.note.made.kind, 'lesson'); assert.ok(bot.note.made.n > 0);
   assert.match(bot.note.made.href, new RegExp(`^/teach/lessons/${bot.note.made.id}\\?drafted=`));

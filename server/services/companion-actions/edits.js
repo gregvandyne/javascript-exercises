@@ -30,7 +30,7 @@ import * as AL from '../arithmetic-lab-edit.js';
 import { gameHidden, mayOpenHidden } from '../game-focus.js';
 import { namesFrom } from '../../builder/lesson.js';
 import { tFor } from '../../i18n/index.js';
-import { no, fold, titleOf, termsOf, fitsWords, madeIn, ownPlans, idsOfToken, P } from './shared.js';
+import { no, fold, titleOf, termsOf, fitsWords, madeIn, ownPlans, idsOfToken, P, sameTitle, titleHas, titleFits } from './shared.js';
 
 const AREA = 'edits';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
@@ -75,10 +75,12 @@ function matches(ctx, all, ref) {
   if (byId.length) return byId;
   // "division warm up" for "Division warm-up": a hyphen reads as a space
   const flat = s => fold(String(s || '').replace(/-/g, ' '));
+  // (each title as written or as the AI saw it: titles go to the AI filtered, sameTitle and the rest in shared.js)
+  const dash = s => String(s || '').replace(/-/g, ' ');
   for (const w of [r, ...variantsOf(ctx, r)]) {
-    let hit = all.filter(x => flat(x.title) === flat(w));
-    if (!hit.length) hit = all.filter(x => flat(w).length >= 3 && flat(x.title).includes(flat(w)));
-    if (!hit.length) hit = all.filter(x => fitsWords(flat(x.title), flat(w)));
+    let hit = all.filter(x => flat(x.title) === flat(w) || sameTitle(ctx, dash(x.title), dash(w)));
+    if (!hit.length) hit = all.filter(x => flat(w).length >= 3 && (flat(x.title).includes(flat(w)) || titleHas(ctx, dash(x.title), dash(w), 3)));
+    if (!hit.length) hit = all.filter(x => fitsWords(flat(x.title), flat(w)) || titleFits(ctx, dash(x.title), dash(w)));
     if (hit.length > 1) { const made = madeIn(ctx), mine = hit.filter(x => made.includes(x.id)); if (mine.length === 1) hit = mine; }
     if (hit.length) return hit;
   }
@@ -91,7 +93,7 @@ function pickCard(ctx, action, key, params, hits, kindText) {
     ask: {
       id: uid(10), question: tFor(ctx.lang)('js.companion.act.edits.which'), page: ctx.page, lang: ctx.lang || 'en',
       edit: { action, key, params: { ...params } },
-      options: hits.slice(0, 5).map(x => ({ label: titleOf(ctx, x.title, 60), ...(kindText(x) ? { kindText: kindText(x) } : {}), edit: x.id })),
+      options: hits.slice(0, 5).map(x => ({ label: String(x.title || '').replace(/\s+/g, ' ').trim().slice(0, 60), ...(kindText(x) ? { kindText: kindText(x) } : {}), edit: x.id })),
       state: 'open',
     },
   };
@@ -205,7 +207,8 @@ function lineOf(c, t) {
   if (c.k === 'stepTitle') return t('js.companion.act.edits.line.stepTitle', { n: c.n, from: c.from, to: c.to });
   return '';
 }
-const aiLine = c => (c.k === 'perStudent' ? `a new set for each student ${c.to ? 'on' : 'off'}` : c.k === 'minutes' || c.k === 'stepTitle' ? `step ${c.n} ${c.k === 'minutes' ? 'minutes' : 'title'} ${c.from} to ${c.to}` : `${c.k} ${c.from || '(none)'} to ${c.to}`);
+// (a title, a step title or a subject goes to the AI filtered like every title: shared.js titleOf)
+const aiLine = ctx => c => { const v = x => (typeof x === 'string' ? titleOf(ctx, x, 100) : x); return c.k === 'perStudent' ? `a new set for each student ${c.to ? 'on' : 'off'}` : c.k === 'minutes' || c.k === 'stepTitle' ? `step ${c.n} ${c.k === 'minutes' ? 'minutes' : 'title'} ${v(c.from)} to ${v(c.to)}` : `${c.k} ${v(c.from) || '(none)'} to ${v(c.to)}`; };
 const assignedLine = (n, t) => (n ? [t('js.companion.act.edits.assigned', { count: n })] : []);
 
 export default [
@@ -239,7 +242,7 @@ export default [
       if (p.newTitle) { const n = newTitle(ctx, p.newTitle, x.named); if (n.error) return n; title = n.title; changes = [...changes, { k: 'title', from: x.title, to: title }]; }
       if (!changes.length) return no('Say what to change: how many problems, the mode, a new set for each student, or the name.');
       const data = { slug: x.slug, gameId: x.gameId, setId: x.id, title: x.title, from: x.items, items, newTitle: title, changes, kept, more, classes: setClasses(x.gameId, x.id) };
-      return { data, ai: `Change the teacher's saved ${x.game} activity "${titleOf(ctx, x.title, 60)}": ${changes.map(aiLine).join('; ')}.${data.classes ? ` It is assigned to ${data.classes} class${data.classes === 1 ? '' : 'es'}: they get the change when they open it.` : ''}` };
+      return { data, ai: `Change the teacher's saved ${x.game} activity "${titleOf(ctx, x.title, 60)}": ${changes.map(aiLine(ctx)).join('; ')}.${data.classes ? ` It is assigned to ${data.classes} class${data.classes === 1 ? '' : 'es'}: they get the change when they open it.` : ''}` };
     },
     view(u, d, t) {
       const lines = d.changes.map(c => lineOf(c, t));
@@ -322,7 +325,7 @@ export default [
       } else if (p.minutes !== undefined || p.stepTitle) return no('Say which step (its number) to change.');
       if (!changes.length) return no('Say what to change: the title, grade or subject, or a step\'s minutes or title. Anything else (its steps\' games or questions) is changed on the lesson plan\'s own page.');
       const data = { lessonId: l.id, title: l.title, from: { title: l.title, grade: l.grade || '', subject: l.subject || '' }, to, step, changes, classes: L.assignedClasses(l.id).filter(a => !a.archived_at).length };
-      return { data, ai: `Change the lesson plan "${titleOf(ctx, l.title, 60)}": ${changes.map(aiLine).join('; ')}.` };
+      return { data, ai: `Change the lesson plan "${titleOf(ctx, l.title, 60)}": ${changes.map(aiLine(ctx)).join('; ')}.` };
     },
     view: (u, d, t) => ({ title: t('js.companion.act.edits.lessonPlan', { title: d.title }), lines: [...d.changes.map(c => lineOf(c, t)), ...assignedLine(d.classes, t)] }),
     run(u, d) {

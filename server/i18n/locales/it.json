@@ -4674,7 +4674,9 @@
         "pointEmpty": "Ha controllato la classe: ancora nessuno studente",
         "askBack": "Ha chiesto che cosa ti serve",
         "action": "Pronto da controllare",
-        "actionNo": "Non è stato possibile"
+        "actionNo": "Non è stato possibile",
+        "boardReady": "Ho preparato una lavagna da controllare",
+        "lessonReady": "Ho preparato un piano di lezione da controllare"
       },
       "stepsSum": "{n, plural, one {# passaggio} other {# passaggi}} · {s} s",
       "prog": {
@@ -4799,7 +4801,10 @@
         "lessonTopic": "Volentieri. Su quale argomento, e per quale classe?",
         "sheetTopic": "Volentieri. Che cosa deve far esercitare la scheda, e per quale classe?",
         "boardTopic": "Volentieri. Quale strumento (per esempio i blocchi in base dieci o una linea dei numeri), e che cosa deve mostrare?",
-        "assignWhat": "Quale gioco, piano di lezione o scheda devo assegnare? Dimmi il nome, e la classe se ne hai più di una."
+        "assignWhat": "Quale gioco, piano di lezione o scheda devo assegnare? Dimmi il nome, e la classe se ne hai più di una.",
+        "stale": "Quell'elenco non è aggiornato, quindi non l'ho usato. Eccone uno nuovo.",
+        "staleNone": "Quell'elenco non è aggiornato e quella scelta non c'è più, quindi non è stato assegnato niente. Chiedimelo di nuovo e guarderò cosa c'è adesso.",
+        "staleOld": "Quell'elenco è di prima nella nostra chat, quindi non ho fatto niente. Chiedimelo di nuovo e ne farò uno nuovo."
       },
       "cls": {
         "default": "Classe di prova",
@@ -4830,7 +4835,8 @@
         "openLesson": "Vedi i piani di lezione della classe",
         "openSheet": "Vedi le schede della classe",
         "openBook": "Vedi i libri della classe",
-        "openAll": "Vedi i compiti della classe"
+        "openAll": "Vedi i compiti della classe",
+        "whichSet": "Quale delle tue attività?"
       },
       "book": {
         "adding": "Aggiunta al tuo libro",
@@ -5331,6 +5337,16 @@
           "notAllowed": "Questo account non può prepararlo adesso, quindi non è stato salvato nulla.",
           "error": "Qualcosa è andato storto durante la preparazione, quindi non è stato salvato nulla."
         }
+      },
+      "make": {
+        "askBoard": "Creare la lavagna “{title}”?",
+        "subBoard": "{n, plural, one {# elemento} other {# elementi}}. Va in Le mie lavagne quando tocchi Crea.",
+        "do": "Crea",
+        "notNow": "Non ora",
+        "made": "Creata",
+        "declined": "Non creata",
+        "askLesson": "Creare il piano di lezione “{title}”?",
+        "subLesson": "{n, plural, one {# parte} other {# parti}}. Va nelle tue lezioni quando tocchi Crea."
       }
     },
     "companion-greet": {
