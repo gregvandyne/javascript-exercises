@@ -548,6 +548,9 @@ window.SoloBank = (function () {
   }
   function showResult(r) {
     if (host) return;
+    // The end: the server tells each player their own result (no question, no `ok`): the end card says it. Never a
+    // last answer read again as a miss ("Not this time!" under "You got 1 of 1 right!", audit 7).
+    if (r.i == null && r.of != null) return;
     var note = $('note');
     // A miss names the correct answer, in the same kind spirit as Quest Race's reveal.
     var missLine = base => lastAnswer != null && lastAnswer !== '' ? base + ' ' + t('rightWas', { answer: lastAnswer }) : base;
@@ -621,6 +624,8 @@ window.SoloBank = (function () {
     var tms = (e.teams || []).filter(function (x) { return x.rank; }).sort(function (a, b) { return a.rank - b.rank; }).map(function (x) { return { name: x.icon + ' ' + x.name, score: x.score }; });
     endCard(tms.length ? t('teamPodium') : t(cleared ? 'done' : 'over'), host ? (classAnswered ? t('classLine', { right: classRight, answered: classAnswered }) : '') : myAsked ? t('mine', { right: myRight, total: myAsked }) : '', tms);
     view();
+    // the hidden live text says what the end card says (it would otherwise still hold the last tile's result)
+    say([$('end-h').textContent, $('end-line').textContent].filter(Boolean).join(' '));
     if (!REDUCED) { try { BRB.fx.confetti(); } catch (er) { /* none */ } }
     sfx('win');
   });
