@@ -45,20 +45,27 @@ test.describe('J2 teacher', () => {
     await expect(page.locator('#oc')).toBeVisible();
     const log = page.locator('#oc-log');
     await page.waitForLoadState('networkidle').catch(() => {});
-    await page.fill('#oc-in', 'How is my class doing?');
+    // Earlier runs leave the same question and its answer in the chat history, and right after Send the log can still
+    // show them: count the questions first and only take an answer that follows the new one.
+    const QUESTION = 'How is my class doing?';
+    const asked = () => log.evaluate((el, q) => [...el.querySelectorAll(':scope > .oc-turn.me')].filter(t => t.textContent.includes(q)).length, QUESTION);
+    const before = await asked();
+    await page.fill('#oc-in', QUESTION);
     await page.click('#oc-send');
-    await expect(log.locator('.oc-turn.me').last()).toContainText('How is my class doing?');
+    await expect.poll(asked, { message: 'the new question is in the chat' }).toBeGreaterThan(before);
     // The answer: a bot turn after the last question that is not the "working on it" card. -> { text, failed } or null
-    const answer = () => log.evaluate(el => {
+    const answer = () => log.evaluate((el, [qText, n]) => {
       const turns = [...el.querySelectorAll(':scope > .oc-turn')];
-      const q = turns.map(t => t.classList.contains('me') && t.textContent.includes('How is my class doing?')).lastIndexOf(true);
+      const qs = turns.map((t, i) => t.classList.contains('me') && t.textContent.includes(qText) ? i : -1).filter(i => i >= 0);
+      const q = qs.length > n ? qs[qs.length - 1] : -1;
       const a = q < 0 ? null : turns.slice(q + 1).find(t => t.classList.contains('bot') && !t.classList.contains('oc-wait') && t.textContent.trim());
       return a ? { text: a.textContent.trim().replace(/\s+/g, ' ').slice(0, 300), failed: !!a.querySelector('.oc-msg.calm') } : null;
-    });
+    }, [QUESTION, before]);
     await expect.poll(answer, { timeout: 60_000, message: 'Oomba answers within 60 s' }).not.toBeNull();
     await step(page, testInfo, 'oomba answered');
     // A failed turn ("Oomba is resting", "try again") is drawn calm, with Try again under the question.
     const got = await answer();
+    expect(got, 'the answer is still there').not.toBeNull();
     testInfo.annotations.push({ type: 'oomba', description: got.text });
     if (got.failed) {
       const why = got.text;
