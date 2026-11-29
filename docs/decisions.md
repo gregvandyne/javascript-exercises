@@ -17970,7 +17970,9 @@ aides) passed and is unchanged. Each fix has a test that fails on that commit (`
    signed-out request for the desk, which falls through to the site's 404 with the layout's "You were signed out".
    `auth.js` now keeps which class an ended session was a device session of (`req.endedDevice`), and the desk's gate
    sends exactly that case to `/hr?ended=1` (as the open desk already does from its poll). Any other signed-out visit
-   keeps the 404 (it never says whether a class exists).
+   keeps the 404 (it never says whether a class exists), and so does an archived class. `homeroom-signin.test.js` had
+   pinned the old 404 for an ended shared-device session; those assertions now expect `/hr?ended=1` (Not you? Switch,
+   which deletes the session outright, still gets the 404; its own button already goes to `/hr#code`).
 4. "Working" and "last activity 60 minutes ago" for a student who had just signed in: `homeroom-pulse.js` sent
    `idle: 3600` when the page had no input yet (a "never" written as an hour), and the server stored
    `inputAt = at - 3,600,000`. The pulse now sends `idle: null`; the server keeps the input it already knew in this live
