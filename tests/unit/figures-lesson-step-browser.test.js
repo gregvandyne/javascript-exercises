@@ -38,7 +38,7 @@ const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.sp
 let server, BASE, browser;
 test.before(async () => {
   if (skip) return;
-  server = createApp().listen(0); await new Promise(r => server.once('listening', r));
+  server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   BASE = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] });
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
@@ -112,7 +112,18 @@ test('Build a test with AI on and off, edit it, assign with dates, the student d
     await t.page.check('input[name="purpose"][value="test"]');
     await t.page.fill('#fgd-in', 'Forces on ramps and pulleys');
     await t.page.selectOption('#fgd-grade', '9');
-    await Promise.all([t.page.waitForURL(/\/figures\/worksheets\/[^/?#]+/), t.page.click('#fgd-go')]);
+    // The menu puts the request in the Oomba chat with its draft card (a test, grade 9); nothing is made until Make it
+    // (docs/decisions.md "Manipulatives and Figures AI in the chat (29 Nov)"; tests/unit/companion-tools*.test.js).
+    const n0 = F.listWorksheets(boss).length;
+    await t.page.click('#fgd-go');
+    await t.page.waitForSelector('#oc:not([hidden]) .mk-ask, #oc:not([hidden]) .mk-plan');
+    assert.equal(F.listWorksheets(boss).length, n0, 'nothing made from the menu');
+    // On a test's own page, Oomba drafts it right there (the page workflow).
+    const made = F.createWorksheet(boss, { purpose: 'test', grade: '9' }).id;
+    await t.page.goto(`${BASE}/figures/worksheets/${made}?ai=1`);
+    await t.page.waitForSelector('#oc:not([hidden]) #oc-in');
+    await t.page.fill('#oc-in', 'Forces on ramps and pulleys');
+    await t.page.press('#oc-in', 'Enter');
     await t.page.waitForSelector('.fg-item:nth-child(4)');
     await t.page.waitForSelector('.oc-change');
     assert.match(await t.page.textContent('.oc-change'), /Added 4 questions/);

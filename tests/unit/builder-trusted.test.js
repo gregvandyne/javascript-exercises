@@ -93,7 +93,7 @@ test('TRU-4 a student is unchanged: not Pro unless asked, and a Pro message uses
 test('TRU-5 the Studio shows trusted makers an "included" badge instead of the Pro switch; others keep the switch', async () => {
   const { createApp } = await import('../../server/app.js');
   const { q } = await import('../../server/db.js');
-  const server = createApp().listen(0);
+  const server = createApp().listen(0); server.keepAliveTimeout = 0;
   await new Promise(r => server.once('listening', r));
   const BASE = `http://127.0.0.1:${server.address().port}`;
   const studioPage = async (name, makeAdmin) => {

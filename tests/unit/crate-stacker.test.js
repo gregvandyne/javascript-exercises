@@ -26,7 +26,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import vm from 'node:vm';
 import { fileURLToPath } from 'node:url';
-const LOCAL = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
+const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = process.env.BRB_CHROMIUM || LOCAL.find(f => fs.existsSync(f));
 const skip = !exe && !process.env.PLAYWRIGHT_BROWSERS_PATH ? 'no Chromium on this machine' : false;
 
@@ -396,6 +396,17 @@ const asks = s => (s.kind === 'build' ? (s.ask === 'parts' ? say('build.ask.part
 const hintOf = s => (s.kind === 'read' ? T['read.hint'] : s.kind === 'more' || s.kind === 'sign' ? T[`gr.hint.${s.look}`] : s.kind === 'ones' ? say('ones.hint' + (s.cross ? '.ten' : ''), { a: s.a }) : T[`${s.kind}.hint`]);
 const btn = (s, v) => '#cs-' + (s.kind === 'sign' ? v : 'n' + v);
 
+/** The wobble is a class the game takes off again after 0.9 s, which a busy machine can let pass before the test looks:
+ *  record every button that starts wobbling from now on, and read them back. */
+const watchWobbles = frame => frame.evaluate(() => {
+  window.__wob = [];
+  if (!window.__wobObs) {
+    window.__wobObs = new MutationObserver(ms => { for (const m of ms) if (m.target.classList.contains('cs-btn') && m.target.classList.contains('no') && !(m.oldValue || '').split(' ').includes('no') && window.__wob) window.__wob.push(m.target.id); });
+    window.__wobObs.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'], attributeOldValue: true });
+  }
+});
+const wobbled = frame => frame.evaluate(() => [...new Set(window.__wob)]);
+
 for (const chapter of CHAPTERS) {
   test(`lesson mode, ${chapter}: loads clean, a wrong answer does not advance, six right rounds post game over once`, { skip, timeout: 420_000 }, async () => {
     const g = await open({ params: `chapter=${chapter}&lock=1` });
@@ -430,10 +441,10 @@ for (const chapter of CHAPTERS) {
         assert.deepEqual(await ids(frame, '#bar .cs-btn'), ['cs-ten', 'cs-one', 'cs-off', 'cs-go']);
         assert.deepEqual([s.count, s.load, s.sign], [0, { tens: 0, ones: 0 }, s.ask === 'parts' ? '?' : '0']);
         // Go on the wrong load: a hint that names what is needed, the same round, nothing reported
-        await frame.click('#cs-one'); await frame.click('#cs-go');
+        await frame.click('#cs-one'); await watchWobbles(frame); await frame.click('#cs-go');
         assert.equal((await state()).phase, 'play', `round ${round}: a wrong load does not advance`);
         assert.equal(await text(frame, '#hint'), say('build.hint.tens.' + (s.tens === 1 ? '1' : 'n'), { t: s.tens }), `round ${round}: the tens are missing, so the hint asks for them`);
-        assert.equal(await frame.evaluate(() => document.querySelectorAll('.cs-btn.no').length), 1, `round ${round}: and a wobble on Go`);
+        assert.deepEqual(await wobbled(frame), ['cs-go'], `round ${round}: and a wobble on Go`);
         assert.equal((await g.msgs('brb:gameover')).length, 0);
         await frame.click('#cs-off');
         for (let i = 0; i < s.tens; i++) await frame.click('#cs-ten');
@@ -453,11 +464,12 @@ for (const chapter of CHAPTERS) {
         }
         if (chapter === 'add') assert.deepEqual([s.load, s.sign], [{ tens: tensOf(s.a), ones: onesOf(s.a) }, String(s.a)], `round ${round}: the truck starts with ${s.a}`);
         // a wrong answer: a hint and a wobble, the same round, nothing reported
-        await frame.click(btn(s, s.choices.find(v => v !== s.answer)));
+        const wrong = btn(s, s.choices.find(v => v !== s.answer));
+        await watchWobbles(frame); await frame.click(wrong);
         const after = await state();
         assert.deepEqual([after.round, after.phase, after.screen], [round, 'play', 'play'], `round ${round}: a wrong answer does not advance`);
         assert.equal(await text(frame, '#hint'), hintOf(s), `round ${round}: a wrong answer gets the round’s hint`);
-        assert.equal(await frame.evaluate(() => document.querySelectorAll('.cs-btn.no').length), 1, `round ${round}: and a wobble on the button`);
+        assert.deepEqual(await wobbled(frame), [wrong.slice(1)], `round ${round}: and a wobble on the button`);
         assert.equal((await g.msgs('brb:gameover')).length, 0, `round ${round}: no completion before the sixth round is right`);
         await frame.click(btn(s, s.answer));
       }

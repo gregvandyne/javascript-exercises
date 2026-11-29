@@ -17,7 +17,7 @@ const { createApp } = await import('../../server/app.js');
 const { deicon } = await import('../support/deicon.js');  // icons read back as the emoji they stand for
 
 let server, base;
-test.before(async () => { server = createApp().listen(0); await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
+test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => server.close());
 const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const as = who => async (path, { method = 'GET', body } = {}) => {
@@ -144,7 +144,7 @@ test('AI draft without a key: a template in the teacher’s language with a matc
 test('pages and APIs: library, editor, draft, class lessons, student lesson page, build step, 404s', async () => {
   // Games, not lessons: the library page is Build now (the lessons, the editor and the APIs below stay for ready-made
   // course copies and assigned games).
-  let r = await as(ana)('/teach/lessons'); assert.equal(r.status, 302); assert.equal(r.location, '/build');
+  let r = await as(ana)('/teach/lessons'); assert.equal(r.status, 302); assert.equal(r.location, '/build?view=library&type=plans');   // My library's Lesson plans
   r = await as(ana)('/api/lessons/draft', { method: 'POST', body: { schoolId: oak.id, topic: 'Planets', grade: '4' } });
   assert.equal(r.status, 200); const id = r.json.redirect.match(/lessons\/([^?]+)/)[1];
   assert.ok(L.steps(id).length >= 3, 'the draft has steps');
@@ -180,7 +180,8 @@ test('class Lessons tab and editor: one assignment per class, rows open progress
   const benLesson = L.createLesson(ben, oak.id, { title: 'Ben shared lesson' }).lesson; L.updateLesson(ben, benLesson.id, { shared: true });
   // a new class: the empty state is games (New game, Assign from my games, ready-made courses), no lesson tools
   let r = await as(ana)(`/class/${c5.id}`);
-  assert.match(r.text, /No lessons assigned yet/); assert.match(r.text, /href="\/build\/new"/);
+  assert.match(r.text, /No lessons assigned yet/);
+  assert.match(r.text, new RegExp(`href="/build/new\\?for=class&amp;class=${c5.id}"`), 'New game opens the Builder for this class (#431)');
   assert.doesNotMatch(r.text, /\/teach\/lessons\?|<option value=/, 'no lesson library, no lesson picker');
   assert.equal((await as(ana)(`/api/classes/${c5.id}/lessons`, { method: 'POST', body: { lessonId: benLesson.id } })).status, 404);
   r = await as(ana)('/api/lessons', { method: 'POST', body: { schoolId: oak.id, title: 'From the class', classId: c5.id } });

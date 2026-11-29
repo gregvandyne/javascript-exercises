@@ -3917,64 +3917,15 @@
         "save": "另存為範本"
       },
       "draft": {
-        "progress": "正在準備你的白板",
-        "drafting": "準備中…",
-        "quote": "「{brief}」",
-        "leave": "你可以關閉或重新整理這個頁面。草稿會在我們的伺服器上繼續進行，完成後會出現在「我的白板」。",
-        "eta": {
-          "under": "通常不到一分鐘",
-          "about": "{n, plural, other {通常大約 # 分鐘}}",
-          "guessUnder": "常常不到一分鐘",
-          "guess": "{n, plural, other {大約 # 分鐘}}",
-          "longer": "比平常久一點",
-          "soFar": "已經 {time}",
-          "longerMax": "{n, plural, other {比平常久一些。無論如何,# 分鐘內你都會拿到一個白板。}}"
-        },
+        "eta": {},
         "step": {
-          "check": {
-            "now": "正在檢查文字裡有沒有學生姓名",
-            "done": "已檢查：文字裡沒有學生姓名"
-          },
-          "ai": {
-            "now": "AI 正在挑選題目",
-            "done": "AI 已挑好題目"
-          },
-          "build": {
-            "now": "正在排列白板和步驟",
-            "done": "白板和步驟已排好"
-          },
-          "save": {
-            "now": "正在存到「我的白板」",
-            "done": "已存到「我的白板」"
-          }
+          "check": {},
+          "ai": {},
+          "build": {},
+          "save": {}
         },
-        "away": "你的 AI 草稿「{title}」在你離開時完成了。",
-        "awayN": "{n, plural, other {# 題}}和{steps, plural, other {# 個步驟}}。",
-        "inBoards": "已儲存在「我的白板」。",
-        "use": "放到我的白板上",
-        "dismiss": "關閉",
-        "failedAway": "{tool} 的 AI 草稿沒能完成。",
-        "failed": "草稿沒能完成。",
-        "retry": "再試一次",
-        "err": {
-          "aiFailed": "AI 現在無法完成草稿。你的文字還在：等一下再試一次。",
-          "restart": "準備草稿時伺服器重新啟動了。你的文字還在：再試一次。",
-          "names": "請不要在說明裡寫學生姓名：姓名絕不會傳給 AI。",
-          "words": "說明裡有些字不被允許。請修改後再試一次。",
-          "personal": "請拿掉電話號碼、電子郵件、連結和代碼，然後再試一次。",
-          "other": "出了點問題。等一下再試一次。",
-          "notFound": "這個帳號目前無法用 AI 起草白板。請為你開通教具的人檢查你的存取權限。",
-          "badTool": "這個工具無法用 AI 起草。請開啟另一個工具再試。",
-          "brief": "描述太短了。寫幾個字說明這堂課,然後再試一次。",
-          "badState": "起草的白板無法儲存。請再試一次,或要求少一點題目。",
-          "tooBig": "起草的白板太大,無法儲存。請要求少一點題目再試一次。"
-        },
-        "fallback": {
-          "resting": "AI 目前正在休息,所以先給你一個起始白板。你可以稍後再試一次用 AI 起草。",
-          "timeout": "AI 沒有及時回應,所以先給你一個起始白板。你可以再試一次用 AI 起草。",
-          "busy": "AI 目前非常忙碌,所以先給你一個起始白板。請過幾分鐘再試一次用 AI 起草。",
-          "error": "AI 無法起草這一份,所以先給你一個起始白板。你可以再試一次用 AI 起草。"
-        }
+        "err": {},
+        "fallback": {}
       },
       "save": {
         "name": "範本名稱",
@@ -3995,6 +3946,9 @@
       "host": {
         "homeroomTool": "{tool} 正在學生的 Hub 桌上。開始這個教室會把它從他們的桌上移除。他們的作業會保留。",
         "startRoom": "開始教室"
+      },
+      "side": {
+        "draftPlan": "教師方案"
       }
     },
     "manip-room": {
@@ -4455,7 +4409,8 @@
       "greetLine": "告訴我這份學習單需要什麼:主題、年級、題數。",
       "greetLineTest": "告訴我這份測驗要涵蓋什麼:主題、年級、題數。",
       "greetLineHas": "請我修改題目、加題,或改單位、年級。",
-      "loading": "正在載入學習單…"
+      "loading": "正在載入學習單…",
+      "oombaPlan": "教師方案"
     },
     "manip-chat": {
       "title": "Oomba",
@@ -4746,7 +4701,9 @@
         "pointEmpty": "檢查了班級:還沒有學生",
         "askBack": "詢問了你需要什麼",
         "action": "已準備好讓你確認",
-        "actionNo": "無法完成"
+        "actionNo": "無法完成",
+        "boardReady": "已準備好一塊板讓你檢查",
+        "lessonReady": "已準備好一份教案讓你檢查"
       },
       "stepsSum": "{n} 個步驟 · {s} 秒",
       "prog": {
@@ -4871,7 +4828,10 @@
         "lessonTopic": "很樂意幫忙。主題是什麼?給幾年級?",
         "sheetTopic": "很樂意幫忙。這份學習單要練習什麼?給幾年級?",
         "boardTopic": "很樂意幫忙。要用哪個工具(例如十進位積木或數線),要顯示什麼?",
-        "assignWhat": "要指派哪個遊戲、教案或學習單？請告訴我名稱，如果你有不只一個班級，也告訴我是哪一班。"
+        "assignWhat": "要指派哪個遊戲、教案或學習單？請告訴我名稱，如果你有不只一個班級，也告訴我是哪一班。",
+        "stale": "那份清單已經過時，所以我沒有使用。這是一份新的。",
+        "staleNone": "那份清單已經過時，而且那個選項已不存在，所以沒有指派任何內容。請再問我一次，我會看看現在有什麼。",
+        "staleOld": "那份清單是我們聊天中較早的內容，所以我沒有據此操作。請再問我一次，我會做一份新的。"
       },
       "cls": {
         "default": "測試班級",
@@ -4902,7 +4862,8 @@
         "openLesson": "查看班級的教案",
         "openSheet": "查看班級的學習單",
         "openBook": "查看班級的書",
-        "openAll": "查看班級的指派"
+        "openAll": "查看班級的指派",
+        "whichSet": "要用你的哪個活動？"
       },
       "book": {
         "adding": "正在加入你的書",
@@ -5349,6 +5310,30 @@
             "endAsk": "要把「{title}」從 {class} 的畫面移除嗎？",
             "ended": "已把「{title}」從 {class} 的畫面移除。"
           }
+        },
+        "edits": {
+          "which": "您指的是哪一個？",
+          "activity": "要修改「{title}」（{game}）嗎？",
+          "lessonPlan": "要修改教案「{title}」嗎？",
+          "line": {
+            "problems": "題數：{from} → {to}",
+            "level": "模式：{from} → {to}",
+            "perStudentOn": "每位學生一組新題目",
+            "perStudentOff": "所有人同一組題目",
+            "title": "名稱：「{from}」 → 「{to}」",
+            "grade": "年級：{from} → {to}",
+            "subject": "科目：{from} → {to}",
+            "minutes": "步驟 {n}：{from} → {to} 分鐘",
+            "stepTitle": "步驟 {n}：「{from}」 → 「{to}」"
+          },
+          "keepsAdds": "保留原有的題目，再加上 {more} 題同類型的新題目。",
+          "assigned": "已指派給 {count} 個班級：學生下次打開時就會看到修改。",
+          "changed": "已修改「{title}」。",
+          "changedLesson": "已修改教案「{title}」。",
+          "openActivity": "打開活動",
+          "assign": "指派",
+          "gradeShort": "{g} 年級",
+          "cannot": "現在無法修改，所以沒有任何改變。"
         }
       },
       "job": {
@@ -5379,6 +5364,16 @@
           "notAllowed": "這個帳號目前無法製作這個項目，所以沒有儲存任何內容。",
           "error": "製作時發生問題，所以沒有儲存任何內容。"
         }
+      },
+      "make": {
+        "askBoard": "要建立這塊板「{title}」嗎？",
+        "subBoard": "{n, plural, other {# 個項目}}。點「建立」後會存到「我的白板」。",
+        "do": "建立",
+        "notNow": "先不要",
+        "made": "已建立",
+        "declined": "未建立",
+        "askLesson": "要建立教案「{title}」嗎？",
+        "subLesson": "{n, plural, other {# 個步驟}}。點「建立」後會存到你的課程。"
       }
     },
     "companion-greet": {
@@ -5413,7 +5408,9 @@
         "noLive": "在 Builder 做的遊戲還不能即時遊玩，所以我沒有把這段話送給 Builder，「{title}」維持原樣。",
         "noLiveBoard": "在 Builder 做的遊戲還不能即時遊玩，所以我沒有把這段話送給 Builder，「{title}」維持原樣。想讓全班一起玩，可以用 Oomba Live：用同一個主題的題目開一場腦力大板，每位學生在自己的裝置上作答。跟我說一聲，我就為你的班級開一場。",
         "lesson": "正在製作教案。完成後會顯示在下方卡片中。",
-        "noSchool": "教案會存在學校的課程中，而這個帳號在 Oomba 上還沒有學校，所以沒有製作任何東西。"
+        "noSchool": "教案會存在學校的課程中，而這個帳號在 Oomba 上還沒有學校，所以沒有製作任何東西。",
+        "confirm": "這是您的遊戲「{title}」。請在卡片上確認您的文字，再點「傳給 Builder」。在那之前不會有任何改變。",
+        "pickGame": "有不只一個遊戲符合。您指的是哪一個？"
       },
       "q": {
         "kind": "要做什麼？",
@@ -5565,7 +5562,17 @@
       "olderShown": "正在顯示第 {n} 版。第 {newest} 版是最新的，修改會套用到那一版。",
       "etaRange": "通常需要 {time}。你可以繼續聊天，或關閉這個頁面。",
       "etaGuess": "大約 {time}。你可以繼續聊天，或關閉這個頁面。",
-      "etaUnder": "通常不到 1 分鐘。你可以繼續聊天，或關閉這個頁面。"
+      "etaUnder": "通常不到 1 分鐘。你可以繼續聊天，或關閉這個頁面。",
+      "edit": {
+        "title": "修改「{title}」",
+        "versions": "版本 {n} 會留在版本清單中。這次修改會成為版本 {next}。",
+        "first": "這次修改會成為版本 1。",
+        "send": "傳給 Builder",
+        "notNow": "先不要",
+        "sent": "已傳給 Builder。",
+        "declined": "沒有傳送。遊戲維持原樣。",
+        "pick": "哪一個遊戲？"
+      }
     },
     "storybook-setup": {
       "words": "{count} 個字",
@@ -6522,7 +6529,8 @@
       "levelLonger": "這一關有 {n} 題，而不是 {base} 題：每答錯一題就多加一題，連續答對兩題才能過關。",
       "doneElsewhere": "你已經完成這個主題了。",
       "doneAdded": "共 {base} 題，再加上答錯多出的 {count, plural, other {# 題}}。",
-      "firstTry": "第一次就答對：{n}／{total}"
+      "firstTry": "第一次就答對：{n}／{total}",
+      "doneAddedRow": "共 {base} 題，再加上答錯多出的 {count, plural, other {# 題}}，以及為了連續答對兩題過關多出的 {extra, plural, other {# 題}}。"
     },
     "homeroom-helpers": {
       "aideEnds": "存取到 {day}",
@@ -6574,6 +6582,190 @@
     },
     "notebook": {
       "teacherReads": "每個班級的老師可以讀那個班級分頁裡的筆記。你自己的分頁維持私人。"
+    },
+    "companion-tools": {
+      "reply": {
+        "ask": "選幾個選項，我就給你看計畫。你說好之前什麼都不會製作。",
+        "plan": "這是計畫。想改字就改，然後按「製作」。在那之前什麼都不會製作。",
+        "which": "要改哪一個？請在下面選。在那之前什麼都不會改。",
+        "change": "這是「{title}」的修改。按「製作」做出新版本。在那之前什麼都不會改。",
+        "making": "正在下方的卡片中製作。同時你可以繼續聊天。",
+        "changing": "正在下方的卡片中製作第 {n} 版。同時你可以繼續聊天。",
+        "undone": "已復原：第 {n} 版回來了。",
+        "undoneNew": "已復原：它已經不在了。",
+        "undoKept": "我沒有動它：那個版本之後有過修改，復原會把那些修改清掉。"
+      },
+      "gradeK": "幼兒園",
+      "grade": "{g} 年級",
+      "kind": {
+        "board": "白板",
+        "sheet": "學習單",
+        "test": "測驗"
+      },
+      "does": {
+        "board": {
+          "tool": "學生使用 {tool}。",
+          "topic": "練習：{topic}。",
+          "tasks": "{count, plural, other {# 題各不相同的練習題，由應用程式排好。}}",
+          "keys": "有答案格的題目，由應用程式算出答案。",
+          "steps": "白板上的簡短步驟說明要做什麼。"
+        },
+        "sheet": {
+          "sheet": "{count, plural, other {一份關於{topic}的學習單，共 # 題。}}",
+          "test": "{count, plural, other {一份關於{topic}的測驗，共 # 題。}}",
+          "figures": "每題都有按比例繪製的圖形。",
+          "keys": "應用程式算出每個答案，畫不出的題目會被替換。",
+          "units": "單位：{units}。",
+          "after": "可連同解答列印，或指派給班級。"
+        },
+        "change": {
+          "what": "Oomba 會照你下面寫的修改「{title}」。",
+          "keep": "你沒要求改的部分保持不變，所有檢查會再跑一次。",
+          "version": "它會變成第 {n} 版。復原可以回到第 {prev} 版。"
+        }
+      },
+      "say": {
+        "refused": "安全檢查擋下了這個要求，所以什麼都沒做。{why}",
+        "refusedOut": "安全檢查擋下了 AI 寫的內容，所以什麼都沒存。請換個說法。",
+        "boardMade": "{count, plural, other {我用 {tool} 做了 # 題練習題（第 {n} 版），應用程式用工具本身的檢查逐題建好。}}",
+        "boardChanged": "{count, plural, other {第 {n} 版有 # 題 {tool} 練習題，用工具的檢查建好。}}",
+        "boardKeys": "{count, plural, =0 {沒有題目有答案格。} other {{total} 題中有 # 題有應用程式算出的答案。}}",
+        "boardDropped": "{count, plural, other {有 # 題工具無法顯示，已省略。}}",
+        "sheetMade": "{count, plural, other {學習單有 # 題（第 {n} 版），每個圖形都按比例繪製。}}",
+        "testMade": "{count, plural, other {測驗有 # 題（第 {n} 版），每個圖形都按比例繪製。}}",
+        "sheetChanged": "{count, plural, other {第 {n} 版有 # 題，每個圖形都按比例繪製。}}",
+        "sheetKeys": "{count, plural, =0 {沒有算出任何答案。} other {{total} 題中有 # 題有應用程式算出的答案。}}",
+        "sheetReplaced": "{count, plural, other {第 {list} 題照原樣畫不出來，所以應用程式換成了同類的題目。}}",
+        "sheetUnits": "單位是 {units}。",
+        "safe": "你的要求和其中的文字都通過了安全檢查。",
+        "students": "只有你指派後學生才看得到。"
+      },
+      "asg": {
+        "noTasks": "{tool} 還沒有可以指派的練習題。你仍然可以在直播教室裡打開這個白板。",
+        "noClass": "你還沒有可以指派的班級。",
+        "which": "哪個班級？",
+        "pick": "要把「{title}」指派給哪個班級？",
+        "cannot": "現在無法指派：{why}",
+        "confirm": "確認後按「執行」。在那之前不會指派任何東西。"
+      },
+      "start": {
+        "board": "用 AI 做一個白板",
+        "boardTool": "用 AI 做一個 {tool} 白板",
+        "sheet": "用 AI 做一份學習單",
+        "test": "用 AI 做一份測驗"
+      },
+      "err": {
+        "chatBusy": "Oomba 還在回答。請稍後再試。",
+        "cap": "已經有很多東西在製作中。等幾張卡片完成後再試。",
+        "needPick": "請先回答卡片上的每個問題。",
+        "off": "AI 草稿包含在教師方案中。",
+        "gone": "它已經不在了。",
+        "changedSince": "那個版本之後有過修改，所以保持原樣。",
+        "notFound": "那張卡片已經關閉了。",
+        "words": "其中有些字不允許使用。請修改後再試。",
+        "other": "沒有成功。請再試一次。"
+      },
+      "opt": {
+        "purpose": {
+          "worksheet": "學習單",
+          "test": "測驗"
+        },
+        "units": {
+          "none": "不用單位",
+          "cm": "公分",
+          "m": "公尺",
+          "in": "英寸",
+          "ft": "英尺"
+        }
+      },
+      "answered": "已選：{list}",
+      "q": {
+        "tool": "哪個工具？",
+        "grade": "哪個年級？",
+        "topic": "學生要練習什麼？",
+        "count": {
+          "board": "幾題練習題？",
+          "sheet": "幾道題目？"
+        },
+        "purpose": "學習單還是測驗？",
+        "units": "哪種單位？"
+      },
+      "hint": {
+        "board": "例如：100 以內的位值",
+        "sheet": "例如：長方形的面積"
+      },
+      "choose": "選擇",
+      "askTitle": {
+        "board": "新白板",
+        "sheet": "新的學習單或測驗"
+      },
+      "showPlan": "給我看計畫",
+      "pick": {
+        "board": "哪個白板？",
+        "sheet": "哪份學習單或測驗？"
+      },
+      "tell": "我會告訴 AI 的話",
+      "tellChange": "修改內容（用你的話）",
+      "sent": "已送給 AI。",
+      "redone": "已在下方修改。",
+      "make": "製作",
+      "change": "修改",
+      "privacy": "只有這些文字會送給 AI，學生的名字絕不會。",
+      "steps": {
+        "safe": "安全檢查",
+        "draft": "撰寫草稿",
+        "check": "逐項檢查",
+        "save": "儲存"
+      },
+      "making": {
+        "board": "正在製作白板",
+        "sheet": "正在製作"
+      },
+      "changingV": "正在製作第 {n} 版",
+      "eta": {
+        "waiting": "等待開始",
+        "longer": "比平常久一點",
+        "secs": "通常約 {n} 秒",
+        "secsGuess": "約 {n} 秒",
+        "mins": "{n, plural, other {通常約 # 分鐘}}",
+        "minsGuess": "{n, plural, other {約 # 分鐘}}",
+        "soFar": "已過 {time}"
+      },
+      "leave": "你可以離開這個頁面：它會繼續做，完成時卡片會填好。",
+      "retry": "再試一次",
+      "fail": {
+        "budgetDay": "Oomba 的 AI 已用完今天的額度。明天再試。",
+        "budgetMonth": "Oomba 的 AI 已用完本月的額度。",
+        "ai": "AI 現在無法撰寫。請稍後再試。",
+        "empty": "AI 送來的內容都無法建立，所以什麼都沒做。",
+        "names": "請不要寫學生的名字：名字絕不會送給 AI。",
+        "words": "其中有些字不允許使用，所以什麼都沒做。",
+        "brief": "請多寫幾個字說明你需要什麼。",
+        "gone": "它已經不在了，所以什麼都沒改。",
+        "notAllowed": "AI 草稿包含在教師方案中。",
+        "restart": "製作途中 Oomba 重新啟動了。",
+        "tooMany": "你的學習單已達 Figures 可保存的數量。請先刪除一些。",
+        "error": "出了點問題，所以什麼都沒做。"
+      },
+      "pv": {
+        "key": "答案：{key}",
+        "box": "答案格",
+        "build": "學生自己建立",
+        "keyed": "有解答",
+        "more": "{count, plural, other {還有 # 題}}"
+      },
+      "btn": {
+        "change": "修改",
+        "open": {
+          "board": "打開白板",
+          "sheet": "打開"
+        },
+        "assign": "指派",
+        "undo": "復原"
+      },
+      "undoneLine": "第 {n} 版已復原。",
+      "line": "{count, plural, other {第 {n} 版 · # 項 · {keyed} 項有解答}}",
+      "changeText": "在「{title}」中，"
     }
   },
   "favorites": {
@@ -8135,7 +8327,7 @@
     "title": "方案和價格",
     "description": "Oomba Academy 的方案：免費、基本、家庭、教師和學校。所有遊戲永遠都可以免費玩。",
     "heading": "方案",
-    "intro": "玩所有遊戲都是免費的，用每天的免費小幫手訊息製作遊戲也是。家庭方案每個月增加額外的小幫手訊息，教師方案則加上 Hub、問 Oomba、操作教具和 Figures。",
+    "intro": "玩所有遊戲都是免費的，用每天的免費小幫手訊息製作遊戲也是。操作教具和 Figures 對每位老師都免費。家庭方案每個月增加額外的小幫手訊息，教師方案則加上 Hub、問 Oomba 和操作教具與 Figures 的 AI 草稿。",
     "interval": {
       "label": "付款週期",
       "month": "月繳",
@@ -8212,7 +8404,7 @@
       "title": "學校方案",
       "description": "學校版 Oomba Academy：為每位老師提供教師方案，按每位老師每年計價，可用信用卡或發票付款。",
       "heading": "給學校的 Oomba Academy",
-      "intro": "學校為老師購買教師方案：Hub、問 Oomba、操作教具和 Figures，每位老師每年一個價格，學生人數不限，也不按學生收費。",
+      "intro": "學校為老師購買教師方案：Hub、問 Oomba 和操作教具與 Figures 的 AI 草稿，每位老師每年一個價格，學生人數不限，也不按學生收費。操作教具和 Figures 對每位老師都免費。",
       "what": {
         "h": "學校會得到什麼",
         "p1": "學校管理員在學校的「帳務」分頁查看方案，並把名額分配給老師。家人永遠不會看到班上的任何內容。"
@@ -8269,7 +8461,7 @@
       "li4": "可以隨時取消",
       "start": "開始免費試用",
       "manage": "我的教師方案",
-      "li5": "Hub、問 Oomba、操作教具和 Figures"
+      "li5": "Hub、問 Oomba 和操作教具與 Figures 的 AI 草稿"
     },
     "trial": {
       "title": "教師方案",
@@ -8648,7 +8840,7 @@
         "title": "2 分鐘認識 Hub",
         "p": "發派作業、即時查看每張課桌、回應舉手、照著當天計畫上課，全都在一塊看板上完成。"
       },
-      "plan": "班級儀表板對每個班級都免費。操作教具、其即時教室和圖形都屬於教師方案。"
+      "plan": "班級儀表板對每個班級都免費。操作教具、其即時教室和 Figures 對每位老師都免費。AI 草稿包含在教師方案中。"
     },
     "tools": {
       "h": "教室的新工具",
@@ -8672,7 +8864,7 @@
         "open": "開啟我的班級"
       },
       "watch": "觀看一分鐘影片",
-      "plan": "每個班級都有班級儀表板。Hub、操作教具和其即時教室、Figures 和問 Oomba 包含在教師方案中。",
+      "plan": "每個班級都有班級儀表板。操作教具、其即時教室和 Figures 對每位老師都免費。Hub、問 Oomba 和操作教具與 Figures 的 AI 草稿 包含在教師方案中。",
       "try": "試試看",
       "more": "顯示全部 {count} 個工具",
       "less": "顯示較少",
@@ -8788,12 +8980,12 @@
       },
       "strategy": {
         "name": "西洋棋與策略遊戲",
-        "short": "西洋棋課程和謎題、四子棋、方塊益智遊戲",
+        "short": "西洋棋課程和謎題、四子棋、方塊益智遊戲、數獨",
         "title": "免費兒童西洋棋與策略遊戲",
-        "description": "透過簡短課程和謎題學西洋棋，再和朋友或機器人對弈。還有四子棋和掉落方塊益智遊戲，適合 5 到 14 歲，完全免費。",
+        "description": "透過簡短課程和謎題學西洋棋，再和朋友或機器人對弈。還有四子棋、掉落方塊益智遊戲和數獨，適合 5 到 14 歲，完全免費。",
         "h1": "培養思考能力的西洋棋與策略遊戲",
-        "lead": "策略遊戲要學生事先規劃、找出規律，並想想對手會怎麼做。Castle Clash 從第一步開始教西洋棋，有課程、題目，還有可以對戰的機器人。",
-        "tips": "用 Castle Clash 的課程和題目成立班上的西洋棋社，或讓兩個學生在同一台裝置上對戰。",
+        "lead": "策略遊戲要學生事先規劃、找出規律，並想想對手會怎麼做。Castle Clash 從第一步開始教西洋棋，有課程、題目，還有可以對戰的機器人。數獨則一次放一個數字來練習邏輯，從有圖案的小小 4×4 到經典的 9×9。",
+        "tips": "用 Castle Clash 的課程和題目成立班上的西洋棋社，或讓兩個學生在同一台裝置上對戰。想來點安靜的邏輯暖身，可以讓年紀小的學生玩有圖案的 4×4 數獨，年紀大的玩 6×6 或 9×9。",
         "faq": {
           "q1": "孩子可以從零開始學西洋棋嗎？",
           "a1": "可以。Castle Clash 每種棋子都有簡短課程，還有 24 道將死謎題，學完後可以和四種等級的機器人對弈。",
@@ -8802,9 +8994,11 @@
           "q3": "機器人有多難？",
           "a3": "Castle Clash 的機器人有四個等級，從輕鬆入門到真正的挑戰。",
           "q4": "我可以和孩子一起學西洋棋嗎？",
-          "a4": "可以。Castle Clash 的課程從每種棋子怎麼走開始教，就算從沒下過棋的大人也學得會，學完還能和孩子在同一個螢幕上對弈。"
+          "a4": "可以。Castle Clash 的課程從每種棋子怎麼走開始教，就算從沒下過棋的大人也學得會，學完還能和孩子在同一個螢幕上對弈。",
+          "q5": "有適合小小孩的數獨嗎？",
+          "a5": "有。數獨從小小的 4×4 開始，還有圖案模式（用蘋果、香蕉、葡萄和紅蘿蔔代替 1 到 4），適合還不會認數字的孩子，之後再進到 6×6 和經典的 9×9。每道題都只有一個答案，卡住時可以用提示和錯誤檢查幫忙。"
         },
-        "home": "一起學西洋棋：每天上一堂 Castle Clash 課程，再用同一個畫面互相對戰。"
+        "home": "一起學西洋棋：每天上一堂 Castle Clash 課程，再用同一個畫面互相對戰。也可以一起解數獨：4×4 的圖案謎題用蘋果、香蕉、葡萄和紅蘿蔔代替數字，還不會認數字的孩子也能玩。"
       },
       "music": {
         "name": "音樂遊戲",
@@ -9594,8 +9788,8 @@
       },
       "free": {
         "need": "免費選項",
-        "oomba": "所有遊戲、您的班級、課程、成績簿和班級儀表板都免費。",
-        "oombaPlans": "所有遊戲、您的班級、課程、成績簿和班級儀表板都免費。教師方案會加上教學工具：<a href=\"{plans}\">查看方案</a>。"
+        "oomba": "所有遊戲、您的班級、課程、成績簿和班級儀表板都免費。操作教具和 Figures 對每位老師都免費。AI 草稿包含在教師方案中。",
+        "oombaPlans": "所有遊戲、您的班級、課程、成績簿和班級儀表板都免費。操作教具和 Figures 對每位老師都免費。教師方案會加上 Hub、問 Oomba 和操作教具與 Figures 的 AI 草稿：<a href=\"{plans}\">查看方案</a>。"
       }
     },
     "why": {
@@ -10995,7 +11189,7 @@
     "faq": {
       "h": "老師對 Oomba Live 的常見問題",
       "q1": "Oomba Live 免費嗎？",
-      "a1": "是的。主持直播課、入門題組、你自己的題組和結果都不用付費，你可以教、也可以讓學生使用的現成課程也一樣：{courses}。可選的<a href=\"{plans}\">教師方案</a>會加入付費工具：Hub、問 Oomba、數學教具和它們的即時教室、Figures，以及全班共用的每日 AI 製作額度。",
+      "a1": "是的。主持直播課、入門題組、你自己的題組和結果都不用付費，你可以教、也可以讓學生使用的現成課程也一樣：{courses}。可選的<a href=\"{plans}\">教師方案</a>會加入付費工具：Hub、問 Oomba、操作教具與 Figures 的 AI 草稿，以及全班共用的每日 AI 製作額度。數學教具和它們的即時教室、Figures 對每位老師都免費。",
       "q2": "我的學生需要帳號嗎？",
       "a2": "開放房間不需要：學生輸入代碼後會得到一個虛構的暱稱。在班級房間裡，他們使用你為他們建立的學校帳號，分數會記入你的成績冊。",
       "q3": "可以有多少學生一起玩？",
@@ -11004,7 +11198,7 @@
       "a4": "可以，任何科目、任何程度都行。寫一組最多 {items} 題、每題 2 到 4 個選項的題目，從試算表貼上，讓 AI 擬一組給你修改，或把你某份教案裡的題目變成即時測驗。",
       "q5": "學生需要什麼？",
       "a5": "任何有最新瀏覽器的裝置都可以：Chromebook、平板、筆電或手機。不用安裝任何東西。你用自己的電腦把課程投到白板上。",
-      "a1NoCourses": "是的。主持直播課、入門題組、你自己的題組和結果都不用付費。可選的<a href=\"{plans}\">教師方案</a>會加入付費工具：Hub、問 Oomba、數學教具和它們的即時教室、Figures，以及全班共用的每日 AI 製作額度。"
+      "a1NoCourses": "是的。主持直播課、入門題組、你自己的題組和結果都不用付費。可選的<a href=\"{plans}\">教師方案</a>會加入付費工具：Hub、問 Oomba、操作教具與 Figures 的 AI 草稿，以及全班共用的每日 AI 製作額度。數學教具和它們的即時教室、Figures 對每位老師都免費。"
     },
     "own": {
       "h": "你的題目，你作主",
@@ -11982,7 +12176,8 @@
       "compare": "看看我們如何比較"
     },
     "plan": {
-      "on": "包含在<a href=\"{plans}\">教師方案</a>中"
+      "on": "包含在<a href=\"{plans}\">教師方案</a>中",
+      "free": "每位老師都免費。AI 草稿包含在教師方案中。"
     },
     "hub": {
       "kicker": "Hub",
@@ -13009,7 +13204,7 @@
       "step3": "加入學生：貼上姓名，一行一個。每位學生都會有一張可列印的登入卡。",
       "step4": "在「設定」分頁確認學校的規則。學生之間的聊天預設為關閉，除非您開啟。",
       "teachersH": "老師如何開始",
-      "teachersText": "老師登入後會進入「教室」頁面。第一步可以這樣做：打開班級的 Hub，把一堂課、一個即時遊戲或一個數學工具發到每張書桌，在黑板上試試數學教具，再請 Oomba 規劃當天的課。Hub、問 Oomba、數學教具和 Figures 包含在教師方案中。班級儀表板對每個班級都免費。",
+      "teachersText": "老師登入後會進入「教室」頁面。第一步可以這樣做：打開班級的 Hub，把一堂課、一個即時遊戲或一個數學工具發到每張書桌，在黑板上試試數學教具，再請 Oomba 規劃當天的課。Hub、問 Oomba 和操作教具與 Figures 的 AI 草稿 包含在教師方案中。數學教具和 Figures 對每位老師都免費。班級儀表板對每個班級都免費。",
       "google": "如果學校使用 Google Classroom，老師可以在班級頁面連接，匯入學生名單並回傳成績。",
       "help": "有問題嗎？直接回覆這封信即可。真人會回覆您，通常在一個上課日內。",
       "bye": "歡迎加入！",
@@ -15852,7 +16047,7 @@
       "nothing": "沒有符合的圖形。試試別的字詞或年級。",
       "isTest": "測驗",
       "describeTitle": "製作學習單或測驗",
-      "describeText": "說出你需要什麼。Oomba 會擬好題目,Figures 會畫出每個圖形並算出每個答案,你還可以在聊天中繼續調整。",
+      "describeText": "說出你需要什麼。Oomba 只問缺少的部分，給你看計畫，再在聊天中撰寫。Figures 會畫出每個圖形並算出每個答案。",
       "describeLabel": "描述你需要什麼",
       "describeHint": "描述你需要什麼,例如:四年級,長方形的面積和周長,8 題,兩題文字題",
       "makeA": "製作",
@@ -15868,7 +16063,8 @@
       "readyText": "你不在時 Oomba 已完成:{count} 題。",
       "readyFailed": "Oomba 無法完成「{title}」。打開它再試一次。",
       "readyOpen": "打開",
-      "readyDismiss": "關閉"
+      "readyDismiss": "關閉",
+      "planNote": "AI 草稿包含在教師方案中。自己製作學習單和測驗是免費的。"
     },
     "sheet": {
       "newTitle": "新學習單",
@@ -15913,7 +16109,9 @@
       "brief": "請先用幾個字描述這份學習單。",
       "names": "描述裡不要寫學生的名字：名字永遠不會送給 AI。",
       "sameChoices": "有兩個選項相同。請讓每個選項都不一樣。",
-      "topic": "請先寫下測驗的主題。"
+      "topic": "請先寫下測驗的主題。",
+      "teacherPlan": "AI 草稿包含在教師方案中。",
+      "moved": "AI 草稿現在在 Oomba 聊天裡。打開 Oomba 請它做一份學習單或測驗。"
     },
     "kinds": {
       "numberLine": {
@@ -16355,27 +16553,15 @@
       "siteTerms": "閱讀網站的服務條款",
       "back": "回到圖形"
     },
-    "plan": {
-      "titleFigures": "圖形",
-      "titleManip": "操作教具",
-      "headingFigures": "圖形屬於教師方案",
-      "headingManip": "操作教具屬於教師方案",
-      "leadFigures": "製作數學、資料、科學和經濟的精確圖形，用它們出學習單和測驗，並在教案中加入圖形題。",
-      "leadManip": "在黑板上使用虛擬操作教具，儲存白板來分享，並和班級進行即時課堂。",
-      "trial": "免費試用教師方案 {days} 天。開始時不需要信用卡。",
-      "kept": "你已經指派的內容，學生仍然可以照常使用。",
-      "trialUsed": "你的免費試用已結束。訂閱教師方案即可繼續使用。",
-      "get": "訂閱教師方案",
-      "start": "開始免費試用",
-      "plans": "查看方案",
-      "api": "這屬於教師方案。"
-    }
+    "plan": {}
   },
   "manip": {
     "errors": {
       "chatBusy": "Oomba 還在回覆你上一則訊息,請稍等。",
       "emptyArea": "你的區域是空的。先放點東西進去，再傳送。",
-      "homeroomTool": "{tool} 正在學生的 Hub 桌上。開始這個教室會把它從他們的桌上移除。"
+      "homeroomTool": "{tool} 正在學生的 Hub 桌上。開始這個教室會把它從他們的桌上移除。",
+      "teacherPlan": "AI 草稿包含在教師方案中。",
+      "moved": "AI 草稿現在在 Oomba 聊天裡。打開 Oomba 請它做一個白板。"
     }
   },
   "proof": {
@@ -16806,7 +16992,8 @@
       "aideSuspended": "這位助理不是這所學校的教職員,所以無法續期。你可以移除他。",
       "watchAway": "標記為缺席或在家的學生永遠不會被觀看。",
       "noAsk": "老師現在沒有要求看你的螢幕。",
-      "aideNotYet": "對方還沒接受邀請,所以沒有可以續期的。你可以移除邀請,或建立新的連結。"
+      "aideNotYet": "對方還沒接受邀請,所以沒有可以續期的。你可以移除邀請,或建立新的連結。",
+      "noTools": "操作教具目前無法使用。"
     },
     "live": "直播中",
     "desk": {
@@ -17184,7 +17371,9 @@
       "colLast": "最後活動",
       "never": "還沒有活動",
       "unitsGiven": "{count, plural, other {已指派 # 個單元}}",
-      "progressLink": "查看 Grammar Lab 進度"
+      "progressLink": "查看 Grammar Lab 進度",
+      "topicsGiven": "{count, plural, other {已指派 # 個主題}}",
+      "roomsGiven": "{count, plural, other {已指派 # 個校對室}}"
     },
     "title": "Grammar Lab",
     "sub": "文法與寫作，一次學一項",
@@ -17285,7 +17474,8 @@
       "heading": "回顧你的題目",
       "firstTry": "第一次就答對",
       "fixed": "看提示後改對",
-      "none": "精通這個主題後就能回顧它的題目。"
+      "none": "精通這個主題後就能回顧它的題目。",
+      "fixedRetry": "再試一次後改對"
     },
     "roles": {
       "adjective": "形容詞",
@@ -17336,6 +17526,105 @@
   "notebook": {
     "errors": {
       "forbidden": "只有這位學生在這個班級的老師可以讀班級的筆記。"
+    }
+  },
+  "myLibrary": {
+    "title": "我的資料庫",
+    "lead": "你做過的一切，最新的在前面。可以從這裡指派，或分類到合集裡。",
+    "search": "搜尋我的資料庫",
+    "searchGo": "搜尋",
+    "filters": "顯示",
+    "types": {
+      "all": "全部",
+      "games": "遊戲",
+      "activities": "活動",
+      "boards": "白板",
+      "worksheets": "學習單和測驗",
+      "plans": "教案",
+      "books": "書",
+      "quizzes": "題組",
+      "rubrics": "評分規準"
+    },
+    "changed": "{when}修改",
+    "more": "顯示更多",
+    "collections": "合集",
+    "untitledBook": "未命名的書",
+    "seeAll": "在我的資料庫查看全部",
+    "sub": {
+      "game": "遊戲",
+      "gameDraft": "遊戲 · 草稿",
+      "oomba": "Oomba 遊戲",
+      "activity": "{game} 活動 · {size}",
+      "board": "白板 · {tool}",
+      "boardRecent": "最近的白板 · {tool}",
+      "worksheet": "學習單 · {count, plural, other {# 題}}",
+      "test": "測驗 · {count, plural, other {# 題}}",
+      "plan": "教案 · {count, plural, other {# 個步驟}}",
+      "book": "書",
+      "bookCyoa": "書 · 選擇你的路",
+      "quiz": "題組 · {count, plural, other {# 題}}",
+      "rubric": "評分規準 · {count, plural, other {# 項準則}}"
+    },
+    "size": {
+      "problems": "{count, plural, other {# 題}}",
+      "questions": "{count, plural, other {# 題}}",
+      "words": "{count, plural, other {# 個詞}}",
+      "cards": "{count, plural, other {# 張卡片}}",
+      "characters": "{count, plural, other {# 個字元}}",
+      "mistakes": "{count, plural, other {# 個錯誤}}"
+    },
+    "act": {
+      "open": "開啟",
+      "edit": "編輯",
+      "print": "列印",
+      "duplicate": "複製",
+      "copyMine": "複製到我的資料庫",
+      "delete": "刪除",
+      "archive": "封存",
+      "startLive": "開始即時",
+      "saveTo": "存到合集",
+      "saveGo": "儲存",
+      "removeFrom": "從合集移除"
+    },
+    "confirm": {
+      "deleteActivity": "要刪除「{title}」嗎？它的連結和班級代碼會失效。這無法復原。",
+      "unshareBook": "要把「{title}」從 {class} 移除嗎？學生在自己的資料庫裡就看不到它了。"
+    },
+    "saved": "已存到合集",
+    "duplicated": "已複製「{title}」",
+    "deleted": "已刪除「{title}」",
+    "archived": "已封存「{title}」",
+    "empty": {
+      "all": "這裡還沒有東西",
+      "allText": "你做的東西會出現在這裡：遊戲、活動、白板、學習單、教案和書。",
+      "allGo": "做一個遊戲",
+      "allGoForTeachers": "做一堂課",
+      "games": "還沒有遊戲",
+      "gamesText": "你用 Builder 做的遊戲會出現在這裡。",
+      "gamesGo": "做一個遊戲",
+      "activities": "還沒有活動",
+      "activitiesText": "你在 Oomba 遊戲（Arithmetic Lab、Algebra Builder、Time Master、字卡……）裡做的活動會出現在這裡。",
+      "activitiesGo": "做一個 Arithmetic Lab 活動",
+      "boards": "還沒有白板",
+      "boardsText": "你儲存的操作教具白板會出現在這裡。",
+      "boardsGo": "開啟操作教具",
+      "worksheets": "還沒有學習單或測驗",
+      "worksheetsText": "你在 Figures 做的學習單和測驗會出現在這裡。",
+      "worksheetsGo": "開啟 Figures",
+      "plans": "還沒有教案",
+      "plansText": "教案裡有步驟：閱讀、問題、遊戲。取個名字就能開始。",
+      "plansLabel": "新教案",
+      "books": "還沒有書",
+      "booksText": "你為 Story Library 做的繪本會出現在這裡。",
+      "booksGo": "做一本書",
+      "quizzes": "還沒有題組",
+      "quizzesText": "你即時主持的題組會出現在這裡。",
+      "quizzesGo": "做一個題組",
+      "rubrics": "還沒有評分規準",
+      "rubricsText": "你用來評量作品的評分規準會出現在這裡。",
+      "rubricsGo": "做一個評分規準",
+      "search": "沒有符合「{q}」的東西",
+      "searchText": "試試其他字詞，或顯示全部。"
     }
   }
 }

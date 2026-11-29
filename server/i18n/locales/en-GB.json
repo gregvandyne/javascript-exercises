@@ -274,6 +274,17 @@
       "ask": {
         "sheetTopic": "Happy to make one. What should the worksheet practise, and for which year or grade?"
       }
+    },
+    "companion-tools": {
+      "does": {
+        "board": {
+          "topic": "They practise: {topic}."
+        }
+      },
+      "q": {
+        "topic": "What should students practise?"
+      },
+      "gradeK": "Reception"
     }
   },
   "favorites": {

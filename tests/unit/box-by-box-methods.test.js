@@ -249,7 +249,7 @@ test('the method rides in the item only when it is not the standard algorithm; o
 
 // ---------------------------------------------------------------- in the built game (Chromium)
 
-const exe = [process.env.BRB_CHROMIUM, '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find((p) => p && fs.existsSync(p));
+const exe = [process.env.BRB_CHROMIUM, '/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find((p) => p && fs.existsSync(p));
 let chromium = null;
 try { ({ chromium } = await import('@playwright/test')); } catch { chromium = null; }
 let haveBrowser = false;

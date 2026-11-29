@@ -437,7 +437,8 @@ test('class pages: "Games from our class" for students, the Games tab for teache
   r = await as(w.kidNone)(`/class/${A.id}`); assert.equal(r.status, 404);
   const empty = await as(kidB)(`/class/${B.id}`); assert.match(empty.text, new RegExp(`/g/${gB.slug}"`));
   r = await as(t1)(`/class/${A.id}?view=students`);
-  assert.equal(r.status, 200); assert.match(r.text, /aria-current="page"><span aria-hidden="true">🎮<\/span> Games/);
+  // the Games tab, current: its icon is an Oomba icon (data-fx names the emoji, #534) and teachers read Lessons (#621)
+  assert.equal(r.status, 200); assert.match(r.text, /aria-current="page"><span aria-hidden="true"><svg [^>]*data-fx="video-game"[^>]*>[\s\S]*?<\/svg><\/span> Lessons<\/a>/);
   assert.match(r.text, /Olly Owner/, 'staff see the real name'); assert.match(r.text, new RegExp(`/api/classes/${A.id}/games/${g.id}/remove`));
   assert.match((await as(w.SA)(`/class/${A.id}?view=students`)).text, /Our Class Game/, 'school admins see it too');
   // Not a manager, or not on this class: 404.
@@ -499,7 +500,7 @@ test('lessons: class games play only in their classes, the picker and the AI cat
   // The lesson editor: a colleague who can't open the game sees neither its title nor a link.
   L.updateLesson(t1, lesson.id, { shared: true });
   r = await as(T2)(`/teach/lessons/${lesson.id}`);
-  assert.equal(r.status, 200); assert.match(r.text, /A game you can&#39;t open|A game you can't open/); assert.doesNotMatch(r.text, /Zorblax Quest/);
+  assert.equal(r.status, 200); assert.match(r.text, /A lesson you can&#39;t open|A lesson you can't open/, 'teachers say lesson (#621)'); assert.doesNotMatch(r.text, /Zorblax Quest/);
   assert.match((await as(t1)(`/teach/lessons/${lesson.id}`)).text, /Only the classes it&#39;s shared with can play it|Only the classes it's shared with can play it/);
   // Hand-in shares with the lesson's class (not the whole school), and adds the class to a class game's list.
   const build = L.addStep(t1, lesson.id, { kind: 'build', body: 'make a game' }).step;

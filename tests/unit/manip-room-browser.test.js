@@ -43,7 +43,7 @@ let server, BASE;
 test.before(async () => {
   if (skip) return;
   try { browser = await launch(); } catch { skip = 'needs Chromium'; return; }
-  server = createApp().listen(0); await new Promise(r => server.once('listening', r));
+  server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   BASE = `http://127.0.0.1:${server.address().port}`;
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 });
@@ -100,7 +100,8 @@ test('the teacher\'s ⋯ menu with 16 answers checked: inside the screen, End se
     await page.waitForSelector('.rm-area[data-key]'); await page.waitForTimeout(500);
     assert.ok(await reachable(page, '[data-rtool="menu"]'), `${dev}: the ⋯ button is on the screen`);
     await press(page, '[data-rtool="menu"]');
-    // "Answers checked: 16 of 16", one line, closed: no names showing.
+    // "Answers checked: 16 of 16", one line, closed: no names showing. (A row's mark is an <img> or, since #534, an
+    // Oomba icon <svg role="img">: its alt or aria-label.)
     assert.equal((await page.locator('.rm-checks > summary').textContent()).trim(), 'Answers checked: 16 of 16');
     assert.equal(await page.locator('details.rm-checks').evaluate(d => d.open), false, `${dev}: closed by default`);
     assert.equal(await page.locator('.rm-checks li').first().isVisible(), false);
@@ -112,7 +113,7 @@ test('the teacher\'s ⋯ menu with 16 answers checked: inside the screen, End se
     await press(page, '.rm-checks > summary');
     const end0 = await box(page, '.rm-menu [data-rtool="end"]');
     assert.equal(await page.locator('details.rm-checks').evaluate(d => d.open), true);
-    const rows = await page.locator('.rm-checks li').evaluateAll(els => els.map(li => ({ cls: li.className, name: li.querySelector('.rm-cname').textContent, score: li.querySelector('.rm-cscore').textContent.trim(), mark: li.querySelector('.rm-cscore img')?.getAttribute('alt') })));
+    const rows = await page.locator('.rm-checks li').evaluateAll(els => els.map(li => ({ cls: li.className, name: li.querySelector('.rm-cname').textContent, score: li.querySelector('.rm-cscore').textContent.trim(), mark: (m => m && (m.getAttribute('alt') || m.getAttribute('aria-label')))(li.querySelector('.rm-cscore img, .rm-cscore [role="img"]')) })));
     assert.equal(rows.length, 16);
     assert.deepEqual(rows.map(r => r.cls), [...Array(6).fill('help'), ...Array(10).fill('ok')]);
     assert.deepEqual(rows.slice(0, 6).map(r => r.name), ['Ada 2A', 'Dev 2A', 'Gus 2A', 'Jade 2A', 'Max 2A', LONG]);

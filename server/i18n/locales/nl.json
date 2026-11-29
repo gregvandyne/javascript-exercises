@@ -3918,64 +3918,15 @@
         "save": "Bewaren als sjabloon"
       },
       "draft": {
-        "progress": "Je bord wordt ontworpen",
-        "drafting": "Bezig…",
-        "quote": "‘{brief}’",
-        "leave": "Je kunt deze pagina sluiten of vernieuwen. Het ontwerp gaat door op onze server en staat in Mijn borden als het klaar is.",
-        "eta": {
-          "under": "Meestal minder dan een minuut",
-          "about": "{n, plural, one {Meestal ongeveer een minuut} other {Meestal ongeveer # minuten}}",
-          "guessUnder": "Vaak minder dan een minuut",
-          "guess": "{n, plural, one {Ongeveer een minuut} other {Ongeveer # minuten}}",
-          "longer": "Duurt iets langer dan normaal",
-          "soFar": "{time} tot nu toe",
-          "longerMax": "{n, plural, one {Dit duurt langer dan normaal. Binnen een minuut heb je hoe dan ook een bord.} other {Dit duurt langer dan normaal. Binnen # minuten heb je hoe dan ook een bord.}}"
-        },
+        "eta": {},
         "step": {
-          "check": {
-            "now": "Je woorden worden gecontroleerd op namen van leerlingen",
-            "done": "Je woorden gecontroleerd op namen van leerlingen"
-          },
-          "ai": {
-            "now": "De AI kiest de opgaven",
-            "done": "De AI heeft de opgaven gekozen"
-          },
-          "build": {
-            "now": "Bord en stappen worden ingedeeld",
-            "done": "Bord en stappen ingedeeld"
-          },
-          "save": {
-            "now": "Wordt bewaard in Mijn borden",
-            "done": "Bewaard in Mijn borden"
-          }
+          "check": {},
+          "ai": {},
+          "build": {},
+          "save": {}
         },
-        "away": "Je AI-ontwerp ‘{title}’ werd klaar terwijl je weg was.",
-        "awayN": "{n, plural, one {# opgave} other {# opgaven}} en {steps, plural, one {# stap} other {# stappen}}.",
-        "inBoards": "Het staat in Mijn borden.",
-        "use": "Op mijn bord zetten",
-        "dismiss": "Sluiten",
-        "failedAway": "Je AI-ontwerp voor {tool} kon niet klaar worden.",
-        "failed": "Het ontwerp kon niet klaar worden.",
-        "retry": "Opnieuw proberen",
-        "err": {
-          "aiFailed": "De AI kon het nu niet ontwerpen. Je woorden staan er nog: probeer het zo opnieuw.",
-          "restart": "Onze server is herstart tijdens het ontwerpen. Je woorden staan er nog: probeer het opnieuw.",
-          "names": "Laat namen van leerlingen uit de beschrijving: namen gaan nooit naar de AI.",
-          "words": "Sommige woorden in de beschrijving zijn niet toegestaan. Pas ze aan en probeer het opnieuw.",
-          "personal": "Laat telefoonnummers, e-mails, links en codes weg en probeer het opnieuw.",
-          "other": "Er ging iets mis. Probeer het zo opnieuw.",
-          "notFound": "Dit account kan nu geen borden met AI opstellen. Vraag degene die je toegang tot het materiaal gaf om je toegang na te kijken.",
-          "badTool": "Dit hulpmiddel kan niet met AI worden opgesteld. Open een ander hulpmiddel en probeer het daar.",
-          "brief": "De beschrijving was te kort. Schrijf een paar woorden over de les en probeer het opnieuw.",
-          "badState": "Het opgestelde bord kon niet worden opgeslagen. Probeer het opnieuw, of vraag om minder opgaven.",
-          "tooBig": "Het opgestelde bord was te groot om op te slaan. Vraag om minder opgaven en probeer het opnieuw."
-        },
-        "fallback": {
-          "resting": "De AI rust nu even, dus hier is een startbord. Je kunt het later opnieuw met AI proberen.",
-          "timeout": "De AI antwoordde niet op tijd, dus hier is een startbord. Je kunt het opnieuw met AI proberen.",
-          "busy": "De AI is nu erg druk, dus hier is een startbord. Probeer het over een paar minuten opnieuw met AI.",
-          "error": "De AI kon dit niet opstellen, dus hier is een startbord. Je kunt het opnieuw met AI proberen."
-        }
+        "err": {},
+        "fallback": {}
       },
       "save": {
         "name": "Naam van het sjabloon",
@@ -3996,6 +3947,9 @@
       "host": {
         "homeroomTool": "{tool} ligt op de Hub-tafels van je leerlingen. Als je deze ruimte start, verdwijnt het van hun tafels. Hun werk blijft bewaard.",
         "startRoom": "Ruimte starten"
+      },
+      "side": {
+        "draftPlan": "Leerkrachtabonnement"
       }
     },
     "manip-room": {
@@ -4456,7 +4410,8 @@
       "greetLine": "Vertel wat dit werkblad nodig heeft: het onderwerp, het leerjaar, hoeveel vragen.",
       "greetLineTest": "Vertel wat deze toets moet behandelen: het onderwerp, het leerjaar, hoeveel vragen.",
       "greetLineHas": "Vraag me vragen aan te passen, meer toe te voegen of eenheden of leerjaar te wijzigen.",
-      "loading": "Het werkblad wordt geladen…"
+      "loading": "Het werkblad wordt geladen…",
+      "oombaPlan": "Leerkrachtabonnement"
     },
     "manip-chat": {
       "title": "Oomba",
@@ -4747,7 +4702,9 @@
         "pointEmpty": "De klas gecontroleerd: nog geen leerlingen",
         "askBack": "Gevraagd wat je nodig hebt",
         "action": "Klaargezet om te controleren",
-        "actionNo": "Dat lukte niet"
+        "actionNo": "Dat lukte niet",
+        "boardReady": "Een bord klaargezet om te controleren",
+        "lessonReady": "Een lesplan klaargezet om te controleren"
       },
       "stepsSum": "{n, plural, one {# stap} other {# stappen}} · {s} s",
       "prog": {
@@ -4872,7 +4829,10 @@
         "lessonTopic": "Graag. Over welk onderwerp, en voor welke groep?",
         "sheetTopic": "Graag. Wat moet het werkblad oefenen, en voor welke groep?",
         "boardTopic": "Graag. Welk hulpmiddel (bijvoorbeeld MAB-blokken of een getallenlijn), en wat moet het laten zien?",
-        "assignWhat": "Welk spel, lesplan of werkblad zal ik toewijzen? Noem de naam, en de klas als je er meer dan één hebt."
+        "assignWhat": "Welk spel, lesplan of werkblad zal ik toewijzen? Noem de naam, en de klas als je er meer dan één hebt.",
+        "stale": "Die lijst is verouderd, dus ik heb hem niet gebruikt. Hier is een nieuwe.",
+        "staleNone": "Die lijst is verouderd en die keuze is er niet meer, dus er is niets toegewezen. Vraag het me opnieuw, dan kijk ik wat er nu is.",
+        "staleOld": "Die lijst is van eerder in ons gesprek, dus ik heb er niets mee gedaan. Vraag het me opnieuw, dan maak ik een nieuwe."
       },
       "cls": {
         "default": "Testklas",
@@ -4903,7 +4863,8 @@
         "openLesson": "Lesplannen van de klas bekijken",
         "openSheet": "Werkbladen van de klas bekijken",
         "openBook": "Boeken van de klas bekijken",
-        "openAll": "Toewijzingen van de klas bekijken"
+        "openAll": "Toewijzingen van de klas bekijken",
+        "whichSet": "Welke van je activiteiten?"
       },
       "book": {
         "adding": "Toevoegen aan je boek",
@@ -5350,6 +5311,30 @@
             "endAsk": "“{title}” van de schermen van {class} halen?",
             "ended": "“{title}” van de schermen van {class} gehaald."
           }
+        },
+        "edits": {
+          "which": "Welke bedoelt u?",
+          "activity": "‘{title}’ ({game}) wijzigen?",
+          "lessonPlan": "Het lesplan ‘{title}’ wijzigen?",
+          "line": {
+            "problems": "Sommen: {from} → {to}",
+            "level": "Modus: {from} → {to}",
+            "perStudentOn": "Nieuwe sommen voor elke leerling",
+            "perStudentOff": "Dezelfde sommen voor iedereen",
+            "title": "Naam: ‘{from}’ → ‘{to}’",
+            "grade": "Groep: {from} → {to}",
+            "subject": "Vak: {from} → {to}",
+            "minutes": "Stap {n}: {from} → {to} minuten",
+            "stepTitle": "Stap {n}: ‘{from}’ → ‘{to}’"
+          },
+          "keepsAdds": "Houdt de sommen die er zijn en voegt er {more, plural, one {# nieuwe} other {# nieuwe}} van dezelfde soort aan toe.",
+          "assigned": "{count, plural, one {Hij is toegewezen aan # klas: leerlingen zien de wijziging als ze hem de volgende keer openen.} other {Hij is toegewezen aan # klassen: leerlingen zien de wijziging als ze hem de volgende keer openen.}}",
+          "changed": "‘{title}’ gewijzigd.",
+          "changedLesson": "Het lesplan ‘{title}’ gewijzigd.",
+          "openActivity": "Activiteit openen",
+          "assign": "Toewijzen",
+          "gradeShort": "Groep {g}",
+          "cannot": "Dat kan nu niet worden gewijzigd, dus er is niets gewijzigd."
         }
       },
       "job": {
@@ -5380,6 +5365,16 @@
           "notAllowed": "Dit account kan dit nu niet maken, dus er is niets opgeslagen.",
           "error": "Er ging iets mis tijdens het maken, dus er is niets opgeslagen."
         }
+      },
+      "make": {
+        "askBoard": "Het bord ‘{title}’ maken?",
+        "subBoard": "{n, plural, one {# item} other {# items}}. Het komt in Mijn borden als je op Maken tikt.",
+        "do": "Maken",
+        "notNow": "Nu niet",
+        "made": "Gemaakt",
+        "declined": "Niet gemaakt",
+        "askLesson": "Het lesplan ‘{title}’ maken?",
+        "subLesson": "{n, plural, one {# stap} other {# stappen}}. Het komt bij je lessen als je op Maken tikt."
       }
     },
     "companion-greet": {
@@ -5414,7 +5409,9 @@
         "noLive": "Live spelen kan nog niet met games die in de Builder gemaakt zijn. Daarom heb ik dit niet naar de Builder gestuurd en blijft ‘{title}’ zoals het is.",
         "noLiveBoard": "Live spelen kan nog niet met games die in de Builder gemaakt zijn. Daarom heb ik dit niet naar de Builder gestuurd en blijft ‘{title}’ zoals het is. Wil je met de hele klas samen spelen, gebruik dan Oomba Live: Breinbord met vragen over hetzelfde onderwerp, en elke leerling antwoordt op een eigen apparaat. Vraag het me en ik open er een voor je klas.",
         "lesson": "Ik maak nu het lesplan. De kaart hieronder vult zich zodra het klaar is.",
-        "noSchool": "Een lesplan wordt bewaard bij de lessen van een school, en dit account heeft nog geen school op Oomba, dus er is niets gemaakt."
+        "noSchool": "Een lesplan wordt bewaard bij de lessen van een school, en dit account heeft nog geen school op Oomba, dus er is niets gemaakt.",
+        "confirm": "Dit is uw spel ‘{title}’. Controleer uw woorden op de kaart en tik dan op Naar de Builder sturen. Tot dan verandert er niets.",
+        "pickGame": "Er passen meerdere van uw spellen. Welk bedoelt u?"
       },
       "q": {
         "kind": "Wat zal ik maken?",
@@ -5566,7 +5563,17 @@
       "olderShown": "Versie {n} wordt getoond. Versie {newest} is de nieuwste, en wijzigingen gaan naar die versie.",
       "etaRange": "Meestal {time}. Je kunt verder chatten of deze pagina sluiten.",
       "etaGuess": "Ongeveer {time}. Je kunt verder chatten of deze pagina sluiten.",
-      "etaUnder": "Meestal minder dan een minuut. Je kunt verder chatten of deze pagina sluiten."
+      "etaUnder": "Meestal minder dan een minuut. Je kunt verder chatten of deze pagina sluiten.",
+      "edit": {
+        "title": "‘{title}’ wijzigen",
+        "versions": "Versie {n} blijft bij Versies. De wijziging wordt versie {next}.",
+        "first": "De wijziging wordt versie 1.",
+        "send": "Naar de Builder sturen",
+        "notNow": "Nu niet",
+        "sent": "Naar de Builder gestuurd.",
+        "declined": "Niet gestuurd. Het spel blijft zoals het is.",
+        "pick": "Welk spel?"
+      }
     },
     "storybook-setup": {
       "words": "{count, plural, one {# woord} other {# woorden}}",
@@ -6523,7 +6530,8 @@
       "levelLonger": "Dit level had {n} vragen in plaats van {base}: elke fout voegt er een toe, en een level eindigt met twee goed achter elkaar.",
       "doneElsewhere": "Je hebt dit onderwerp al af.",
       "doneAdded": "Dat zijn {base} vragen, plus {count, plural, one {# voor een fout} other {# voor fouten}}.",
-      "firstTry": "{n} van {total} in één keer goed"
+      "firstTry": "{n} van {total} in één keer goed",
+      "doneAddedRow": "Dat zijn {base} vragen, plus {count, plural, one {# voor een fout} other {# voor fouten}} en {extra, plural, one {# om een level te eindigen met twee goed achter elkaar} other {# om levels te eindigen met twee goed achter elkaar}}."
     },
     "homeroom-helpers": {
       "aideEnds": "Toegang tot {day}",
@@ -6575,6 +6583,190 @@
     },
     "notebook": {
       "teacherReads": "De leerkracht van elke klas kan de notities in het tabblad van die klas lezen. Je eigen tabbladen blijven privé."
+    },
+    "companion-tools": {
+      "reply": {
+        "ask": "Een paar snelle keuzes en ik laat je een plan zien. Er wordt niets gemaakt tot jij het zegt.",
+        "plan": "Hier is het plan. Pas de woorden aan als je wilt en tik dan op Doen. Tot dan wordt er niets gemaakt.",
+        "which": "Welke moet ik veranderen? Kies hieronder. Tot dan verandert er niets.",
+        "change": "Hier is de wijziging voor ‘{title}’. Tik op Doen voor een nieuwe versie. Tot dan verandert er niets.",
+        "making": "Het wordt gemaakt op de kaart hieronder. Je kunt intussen verder typen.",
+        "changing": "Versie {n} wordt gemaakt op de kaart hieronder. Je kunt intussen verder typen.",
+        "undone": "Ongedaan gemaakt: versie {n} is terug.",
+        "undoneNew": "Ongedaan gemaakt: het is weer weg.",
+        "undoKept": "Ik heb het zo gelaten: het is na die versie veranderd, en Ongedaan maken zou die wijzigingen wissen."
+      },
+      "gradeK": "Kleuterklas",
+      "grade": "Groep {g}",
+      "kind": {
+        "board": "Bord",
+        "sheet": "Werkblad",
+        "test": "Toets"
+      },
+      "does": {
+        "board": {
+          "tool": "Leerlingen werken met {tool}.",
+          "topic": "Ze oefenen: {topic}.",
+          "tasks": "{count, plural, one {# oefenopdracht, neergezet door de app.} other {# verschillende oefenopdrachten, neergezet door de app.}}",
+          "keys": "Heeft een opdracht een antwoordvak, dan rekent de app het antwoord uit.",
+          "steps": "Korte stappen op het bord zeggen wat je moet doen."
+        },
+        "sheet": {
+          "sheet": "{count, plural, one {Een werkblad met # vraag over {topic}.} other {Een werkblad met # vragen over {topic}.}}",
+          "test": "{count, plural, one {Een toets met # vraag over {topic}.} other {Een toets met # vragen over {topic}.}}",
+          "figures": "Elke vraag heeft een figuur op schaal.",
+          "keys": "De app rekent elk antwoord uit en vervangt elke vraag die hij niet kan tekenen.",
+          "units": "Maten in {units}.",
+          "after": "Print het met de antwoorden of geef het aan een klas."
+        },
+        "change": {
+          "what": "Oomba verandert ‘{title}’ zoals je hieronder schrijft.",
+          "keep": "Alles wat je niet wilde veranderen blijft hetzelfde, en alle controles lopen opnieuw.",
+          "version": "Het wordt versie {n}. Ongedaan maken haalt versie {prev} terug."
+        }
+      },
+      "say": {
+        "refused": "De veiligheidscontrole heeft deze vraag gestopt, dus er is niets gemaakt. {why}",
+        "refusedOut": "De veiligheidscontrole heeft gestopt wat de AI schreef, dus er is niets bewaard. Probeer andere woorden.",
+        "boardMade": "{count, plural, one {Ik heb # oefenopdracht met {tool} gemaakt (versie {n}), en de app heeft hem gebouwd met de eigen controles van het hulpmiddel.} other {Ik heb # oefenopdrachten met {tool} gemaakt (versie {n}), en de app heeft elke opdracht gebouwd met de eigen controles van het hulpmiddel.}}",
+        "boardChanged": "{count, plural, one {Versie {n} heeft # oefenopdracht met {tool}, gebouwd met de controles van het hulpmiddel.} other {Versie {n} heeft # oefenopdrachten met {tool}, gebouwd met de controles van het hulpmiddel.}}",
+        "boardKeys": "{count, plural, =0 {Geen opdracht heeft een antwoordvak.} one {# van {total} heeft een antwoord dat de app uitrekende.} other {# van {total} hebben antwoorden die de app uitrekende.}}",
+        "boardDropped": "{count, plural, one {# opdracht die het hulpmiddel niet kan tonen is weggelaten.} other {# opdrachten die het hulpmiddel niet kan tonen zijn weggelaten.}}",
+        "sheetMade": "{count, plural, one {Het werkblad heeft # vraag (versie {n}), met de figuur op schaal.} other {Het werkblad heeft # vragen (versie {n}), elke figuur op schaal.}}",
+        "testMade": "{count, plural, one {De toets heeft # vraag (versie {n}), met de figuur op schaal.} other {De toets heeft # vragen (versie {n}), elke figuur op schaal.}}",
+        "sheetChanged": "{count, plural, one {Versie {n} heeft # vraag, met de figuur op schaal.} other {Versie {n} heeft # vragen, elke figuur op schaal.}}",
+        "sheetKeys": "{count, plural, =0 {Er kon geen antwoord worden uitgerekend.} one {# van {total} heeft een antwoord dat de app uitrekende.} other {# van {total} hebben antwoorden die de app uitrekende.}}",
+        "sheetReplaced": "{count, plural, one {Vraag {list} kon zo niet getekend worden, dus de app zette er een van dezelfde soort in.} other {De vragen {list} konden zo niet getekend worden, dus de app zette er van dezelfde soort in.}}",
+        "sheetUnits": "De maten zijn in {units}.",
+        "safe": "Je vraag en de woorden erop zijn door de veiligheidscontrole gekomen.",
+        "students": "Leerlingen zien het pas als je het opgeeft."
+      },
+      "asg": {
+        "noTasks": "{tool} heeft nog geen oefenopdrachten om op te geven. Je kunt het bord wel in een live ruimte openen.",
+        "noClass": "Je hebt nog geen klas om het aan op te geven.",
+        "which": "Welke klas?",
+        "pick": "‘{title}’ opgeven aan welke klas?",
+        "cannot": "Dat kan nu niet worden opgegeven: {why}",
+        "confirm": "Controleer het en tik dan op Doen. Tot dan wordt er niets opgegeven."
+      },
+      "start": {
+        "board": "Een bord maken met AI",
+        "boardTool": "Een {tool}-bord maken met AI",
+        "sheet": "Een werkblad maken met AI",
+        "test": "Een toets maken met AI"
+      },
+      "err": {
+        "chatBusy": "Oomba is nog aan het antwoorden. Probeer het zo opnieuw.",
+        "cap": "Er wordt al veel gemaakt. Probeer het als een paar kaarten klaar zijn.",
+        "needPick": "Beantwoord eerst elke vraag op de kaart.",
+        "off": "AI-ontwerpen horen bij het Leerkrachtabonnement.",
+        "gone": "Dat is er niet meer.",
+        "changedSince": "Het is na die versie veranderd, dus het blijft zoals het is.",
+        "notFound": "Die kaart is niet meer open.",
+        "words": "Sommige van die woorden mogen niet. Verander ze en probeer het opnieuw.",
+        "other": "Dat lukte niet. Probeer het opnieuw."
+      },
+      "opt": {
+        "purpose": {
+          "worksheet": "Werkblad",
+          "test": "Toets"
+        },
+        "units": {
+          "none": "Geen eenheden",
+          "cm": "cm",
+          "m": "m",
+          "in": "inch",
+          "ft": "voet"
+        }
+      },
+      "answered": "Gekozen: {list}",
+      "q": {
+        "tool": "Welk hulpmiddel?",
+        "grade": "Welke groep?",
+        "topic": "Wat moeten leerlingen oefenen?",
+        "count": {
+          "board": "Hoeveel oefenopdrachten?",
+          "sheet": "Hoeveel vragen?"
+        },
+        "purpose": "Een werkblad of een toets?",
+        "units": "Welke eenheden?"
+      },
+      "hint": {
+        "board": "Bijvoorbeeld: plaatswaarde tot 100",
+        "sheet": "Bijvoorbeeld: oppervlakte van rechthoeken"
+      },
+      "choose": "Kiezen",
+      "askTitle": {
+        "board": "Een nieuw bord",
+        "sheet": "Een nieuw werkblad of een nieuwe toets"
+      },
+      "showPlan": "Laat het plan zien",
+      "pick": {
+        "board": "Welk bord?",
+        "sheet": "Welk werkblad of welke toets?"
+      },
+      "tell": "Wat ik de AI vertel",
+      "tellChange": "De wijziging, in je eigen woorden",
+      "sent": "Naar de AI gestuurd.",
+      "redone": "Hieronder veranderd.",
+      "make": "Doen",
+      "change": "Veranderen",
+      "privacy": "Alleen deze woorden gaan naar de AI. Namen van leerlingen nooit.",
+      "steps": {
+        "safe": "Veiligheid controleren",
+        "draft": "Ontwerpen",
+        "check": "Alles controleren",
+        "save": "Bewaren"
+      },
+      "making": {
+        "board": "Het bord wordt gemaakt",
+        "sheet": "Wordt gemaakt"
+      },
+      "changingV": "Versie {n} wordt gemaakt",
+      "eta": {
+        "waiting": "Wacht op de start",
+        "longer": "Duurt wat langer dan normaal",
+        "secs": "Meestal ongeveer {n} seconden",
+        "secsGuess": "Ongeveer {n} seconden",
+        "mins": "{n, plural, one {Meestal ongeveer # minuut} other {Meestal ongeveer # minuten}}",
+        "minsGuess": "{n, plural, one {Ongeveer # minuut} other {Ongeveer # minuten}}",
+        "soFar": "{time} tot nu toe"
+      },
+      "leave": "Je kunt deze pagina verlaten: het gaat door, en de kaart vult zich als het klaar is.",
+      "retry": "Opnieuw proberen",
+      "fail": {
+        "budgetDay": "Oomba’s AI heeft het budget van vandaag op. Probeer het morgen opnieuw.",
+        "budgetMonth": "Oomba’s AI heeft het budget van deze maand op.",
+        "ai": "De AI kon het nu niet ontwerpen. Probeer het zo opnieuw.",
+        "empty": "Niets van wat de AI stuurde kon worden gebouwd, dus er is niets gemaakt.",
+        "names": "Laat namen van leerlingen weg: namen gaan nooit naar de AI.",
+        "words": "Sommige van die woorden mogen niet, dus er is niets gemaakt.",
+        "brief": "Zeg in een paar woorden meer wat je nodig hebt.",
+        "gone": "Het is er niet meer, dus er is niets veranderd.",
+        "notAllowed": "AI-ontwerpen horen bij het Leerkrachtabonnement.",
+        "restart": "Oomba is opnieuw opgestart terwijl het dit maakte.",
+        "tooMany": "Je hebt zoveel werkbladen als Figures bewaart. Verwijder er eerst een paar.",
+        "error": "Er ging iets mis, dus er is niets gemaakt."
+      },
+      "pv": {
+        "key": "Antwoord: {key}",
+        "box": "Antwoordvak",
+        "build": "Leerlingen bouwen het",
+        "keyed": "Met antwoord",
+        "more": "{count, plural, one {en nog # vraag} other {en nog # vragen}}"
+      },
+      "btn": {
+        "change": "Veranderen",
+        "open": {
+          "board": "Bord openen",
+          "sheet": "Openen"
+        },
+        "assign": "Opgeven",
+        "undo": "Ongedaan maken"
+      },
+      "undoneLine": "Versie {n} is teruggedraaid met Ongedaan maken.",
+      "line": "{count, plural, one {Versie {n} · # onderdeel · {keyed} met antwoord} other {Versie {n} · # onderdelen · {keyed} met antwoord}}",
+      "changeText": "In ‘{title}’, "
     }
   },
   "favorites": {
@@ -8136,7 +8328,7 @@
     "title": "Abonnementen en prijzen",
     "description": "Abonnementen van Oomba Academy: Gratis, Basic, Gezin, Leerkracht en School. Alle spellen spelen is altijd gratis.",
     "heading": "Abonnementen",
-    "intro": "Alle games spelen is gratis, en bouwen met de gratis dagelijkse berichten aan de Bouwer ook. Een gezinsabonnement geeft elke maand extra berichten aan de Bouwer, en het Leerkrachtabonnement voegt de Hub, Vraag het Oomba, de rekenmaterialen en Figures toe.",
+    "intro": "Alle games spelen is gratis, en bouwen met de gratis dagelijkse berichten aan de Bouwer ook. De rekenmaterialen en Figures zijn gratis voor elke leerkracht. Een gezinsabonnement geeft elke maand extra berichten aan de Bouwer, en het Leerkrachtabonnement voegt de Hub, Vraag het Oomba en AI-ontwerpen in de rekenmaterialen en Figures toe.",
     "interval": {
       "label": "Betaalperiode",
       "month": "Maandelijks",
@@ -8213,7 +8405,7 @@
       "title": "Schoolabonnementen",
       "description": "Oomba Academy voor scholen: het Leerkracht-abonnement voor elk van je leerkrachten, één prijs per leerkracht per jaar, met een kaart of op factuur.",
       "heading": "Oomba Academy voor scholen",
-      "intro": "Scholen kopen het Leerkrachtabonnement voor hun leerkrachten: de Hub, Vraag het Oomba, de rekenmaterialen en Figures, voor één prijs per leerkracht per jaar, met onbeperkt leerlingen en geen kosten per leerling.",
+      "intro": "Scholen kopen het Leerkrachtabonnement voor hun leerkrachten: de Hub, Vraag het Oomba en AI-ontwerpen in de rekenmaterialen en Figures, voor één prijs per leerkracht per jaar, met onbeperkt leerlingen en geen kosten per leerling. De rekenmaterialen en Figures zijn gratis voor elke leerkracht.",
       "what": {
         "h": "Wat een school krijgt",
         "p1": "Schoolbeheerders zien het abonnement en geven de plaatsen aan leerkrachten op het tabblad Facturering van de school. Gezinnen zien nooit iets uit de klas."
@@ -8270,7 +8462,7 @@
       "li4": "Altijd opzegbaar",
       "start": "Gratis proberen",
       "manage": "Mijn Leerkracht-abonnement",
-      "li5": "De Hub, Vraag het Oomba, de rekenmaterialen en Figures"
+      "li5": "De Hub, Vraag het Oomba en AI-ontwerpen in de rekenmaterialen en Figures"
     },
     "trial": {
       "title": "Leerkracht-abonnement",
@@ -8649,7 +8841,7 @@
         "title": "De Hub in 2 minuten",
         "p": "Werk uitdelen, elk tafeltje live zien, opgestoken handen beantwoorden en het dagplan volgen, allemaal vanaf één bord."
       },
-      "plan": "Het klasdashboard is gratis voor elke klas. De manipulatieven, hun live ruimtes en Figuren horen bij het Leerkracht-abonnement."
+      "plan": "Het klasdashboard is gratis voor elke klas. De rekenmaterialen, hun live ruimtes en Figures zijn gratis voor elke leerkracht. AI-ontwerpen horen bij het Leerkrachtabonnement."
     },
     "tools": {
       "h": "Nieuw voor je klas",
@@ -8673,7 +8865,7 @@
         "open": "Open Mijn klassen"
       },
       "watch": "Bekijk de video van een minuut",
-      "plan": "Het klasdashboard hoort bij elke klas. De Hub, de rekenmaterialen en hun live ruimtes, Figures en Vraag het Oomba zijn beschikbaar met het Leerkrachtabonnement.",
+      "plan": "Het klasdashboard hoort bij elke klas. De rekenmaterialen, hun live ruimtes en Figures zijn gratis voor elke leerkracht. De Hub, Vraag het Oomba en AI-ontwerpen in de rekenmaterialen en Figures zijn beschikbaar met het Leerkrachtabonnement.",
       "try": "Probeer het",
       "more": "Alle {count} hulpmiddelen tonen",
       "less": "Minder tonen",
@@ -8789,12 +8981,12 @@
       },
       "strategy": {
         "name": "Schaken en strategiespellen",
-        "short": "Schaaklessen en -puzzels, vier op een rij, blokkenpuzzels",
+        "short": "Schaaklessen en -puzzels, vier op een rij, blokkenpuzzels, sudoku",
         "title": "Gratis schaken en strategiespellen voor kinderen",
-        "description": "Leer schaken met korte lessen en puzzels en speel daarna tegen een vriend of een robot. Plus vier op een rij en blokkenpuzzels, gratis voor 5 tot 14 jaar.",
+        "description": "Leer schaken met korte lessen en puzzels en speel daarna tegen een vriend of een robot. Plus vier op een rij, blokkenpuzzels en sudoku, gratis voor 5 tot 14 jaar.",
         "h1": "Schaken en strategiespellen die het denken trainen",
-        "lead": "Strategiespellen vragen leerlingen vooruit te denken, patronen te zien en na te denken over wat de ander gaat doen. Castle Clash leert schaken vanaf de eerste zet, met lessen, puzzels en een robot om tegen te spelen.",
-        "tips": "Start een schaakclub in de klas met de lessen en puzzels van Castle Clash, of laat twee leerlingen op één apparaat tegen elkaar spelen.",
+        "lead": "Strategiespellen vragen leerlingen vooruit te denken, patronen te zien en na te denken over wat de ander gaat doen. Castle Clash leert schaken vanaf de eerste zet, met lessen, puzzels en een robot om tegen te spelen. Sudoku traint logisch denken cijfer voor cijfer, van een kleine 4×4 met plaatjes tot de klassieke 9×9.",
+        "tips": "Start een schaakclub in de klas met de lessen en puzzels van Castle Clash, of laat twee leerlingen op één apparaat tegen elkaar spelen. Voor een rustige logische opwarmer: geef jongere leerlingen een 4×4-sudoku met plaatjes en oudere een niveau van 6×6 of 9×9.",
         "faq": {
           "q1": "Kunnen kinderen schaken leren zonder voorkennis?",
           "a1": "Ja. Castle Clash heeft een korte les voor elk stuk en 24 schaakmatpuzzels, en daarna een robot om tegen te spelen op vier niveaus.",
@@ -8803,9 +8995,11 @@
           "q3": "Hoe sterk is de robot?",
           "a3": "De robot van Castle Clash heeft vier niveaus, van een rustige start tot een echte uitdaging.",
           "q4": "Kan ik samen met mijn kind leren schaken?",
-          "a4": "Ja. De lessen van Castle Clash beginnen bij hoe elk stuk beweegt, dus ook een volwassene die nog nooit heeft geschaakt kan het leren, en daarna op hetzelfde scherm tegen het kind spelen."
+          "a4": "Ja. De lessen van Castle Clash beginnen bij hoe elk stuk beweegt, dus ook een volwassene die nog nooit heeft geschaakt kan het leren, en daarna op hetzelfde scherm tegen het kind spelen.",
+          "q5": "Is er sudoku voor jonge kinderen?",
+          "a5": "Ja. Sudoku begint met een klein 4×4-bord, met een plaatjesmodus (een appel, een banaan, druiven en een wortel in plaats van 1 tot 4) voor kinderen die nog geen cijfers lezen, en gaat daarna naar 6×6 en de klassieke 9×9. Elke puzzel heeft precies één oplossing, en hints en een foutencontrole helpen als een leerling vastzit."
         },
-        "home": "Leer samen schaken: elke dag één les in Castle Clash, en daarna tegen elkaar op één scherm."
+        "home": "Leer samen schaken: elke dag één les in Castle Clash, en daarna tegen elkaar op één scherm. Of los samen een sudoku op: de 4×4-plaatjespuzzels gebruiken een appel, een banaan, druiven en een wortel in plaats van cijfers, zodat ook kinderen die nog geen cijfers lezen mee kunnen doen."
       },
       "music": {
         "name": "Muziekspelletjes",
@@ -9595,8 +9789,8 @@
       },
       "free": {
         "need": "Een gratis optie",
-        "oomba": "Alle games, je klassen, lessen, het cijferboek en het klasdashboard zijn gratis.",
-        "oombaPlans": "Alle games, je klassen, lessen, het cijferboek en het klasdashboard zijn gratis. Het Leerkracht-abonnement voegt de lestools toe: <a href=\"{plans}\">bekijk de abonnementen</a>."
+        "oomba": "Alle games, je klassen, lessen, het cijferboek en het klasdashboard zijn gratis. De rekenmaterialen en Figures zijn gratis voor elke leerkracht. AI-ontwerpen horen bij het Leerkrachtabonnement.",
+        "oombaPlans": "Alle games, je klassen, lessen, het cijferboek en het klasdashboard zijn gratis. De rekenmaterialen en Figures zijn gratis voor elke leerkracht. Het Leerkracht-abonnement voegt de Hub, Vraag het Oomba en AI-ontwerpen in de rekenmaterialen en Figures toe: <a href=\"{plans}\">bekijk de abonnementen</a>."
       }
     },
     "why": {
@@ -10996,7 +11190,7 @@
     "faq": {
       "h": "Vragen van leerkrachten over Oomba Live",
       "q1": "Is Oomba Live gratis?",
-      "a1": "Ja. Live lessen leiden, de startsets met vragen, je eigen sets en de resultaten kosten niets, en de kant-en-klare cursussen die je kunt geven en aan je leerlingen kunt geven ook niet: {courses}. Het optionele <a href=\"{plans}\">Leerkrachtabonnement</a> voegt de betaalde hulpmiddelen toe: de Hub, Vraag het Oomba, de Materialen en hun live ruimtes, Figures en een gedeelde dagelijkse voorraad AI-builds.",
+      "a1": "Ja. Live lessen leiden, de startsets met vragen, je eigen sets en de resultaten kosten niets, en de kant-en-klare cursussen die je kunt geven en aan je leerlingen kunt geven ook niet: {courses}. Het optionele <a href=\"{plans}\">Leerkrachtabonnement</a> voegt de betaalde hulpmiddelen toe: de Hub, Vraag het Oomba, AI-ontwerpen in de Materialen en Figures en een gedeelde dagelijkse voorraad AI-builds. De Materialen, hun live ruimtes en Figures zijn gratis voor elke leerkracht.",
       "q2": "Hebben mijn leerlingen een account nodig?",
       "a2": "Niet voor een open ruimte: leerlingen typen de code en krijgen een verzonnen bijnaam. In een klasruimte gebruiken ze de schoolaccounts die je voor ze hebt gemaakt, en hun scores gaan naar je cijferboek.",
       "q3": "Hoeveel leerlingen kunnen meedoen?",
@@ -11005,7 +11199,7 @@
       "a4": "Ja, in elk vak en op elk niveau. Schrijf een set van maximaal {items} vragen met elk 2 tot 4 antwoorden, plak er een uit een spreadsheet, laat AI er een opstellen om te bewerken, of maak van de vragen in een van je lesplannen een live quiz.",
       "q5": "Wat hebben leerlingen nodig?",
       "a5": "Elk apparaat met een actuele browser: Chromebooks, tablets, laptops of telefoons. Niets te installeren. Je toont de les op het bord vanaf je eigen computer.",
-      "a1NoCourses": "Ja. Live lessen leiden, de startsets met vragen, je eigen sets en de resultaten kosten niets. Het optionele <a href=\"{plans}\">Leerkrachtabonnement</a> voegt de betaalde hulpmiddelen toe: de Hub, Vraag het Oomba, de Materialen en hun live ruimtes, Figures en een gedeelde dagelijkse voorraad AI-builds."
+      "a1NoCourses": "Ja. Live lessen leiden, de startsets met vragen, je eigen sets en de resultaten kosten niets. Het optionele <a href=\"{plans}\">Leerkrachtabonnement</a> voegt de betaalde hulpmiddelen toe: de Hub, Vraag het Oomba, AI-ontwerpen in de Materialen en Figures en een gedeelde dagelijkse voorraad AI-builds. De Materialen, hun live ruimtes en Figures zijn gratis voor elke leerkracht."
     },
     "own": {
       "h": "Jouw vragen, op jouw manier",
@@ -11983,7 +12177,8 @@
       "compare": "Bekijk de vergelijking"
     },
     "plan": {
-      "on": "Beschikbaar met het <a href=\"{plans}\">Leerkrachtabonnement</a>"
+      "on": "Beschikbaar met het <a href=\"{plans}\">Leerkrachtabonnement</a>",
+      "free": "Gratis voor elke leerkracht. AI-ontwerpen horen bij het Leerkrachtabonnement."
     },
     "hub": {
       "kicker": "De Hub",
@@ -13010,7 +13205,7 @@
       "step3": "Voeg je leerlingen toe: plak hun namen, één per regel. Iedere leerling krijgt een inlogkaart om te printen.",
       "step4": "Bekijk de regels van je school op het tabblad Instellingen. Chatten tussen leerlingen staat uit, tenzij je het aanzet.",
       "teachersH": "Zo beginnen je leraren",
-      "teachersText": "Leerkrachten loggen in en komen op hun pagina Klaslokaal. Goede eerste stappen: open de Hub van een klas, deel een les, een live spel of een rekenhulpmiddel uit aan elke tafel, probeer rekenmateriaal op het bord en vraag Oomba om de dag te plannen. De Hub, Vraag het Oomba, het rekenmateriaal en Figures zijn beschikbaar met het Leerkrachtabonnement. Het klasdashboard is gratis voor elke klas.",
+      "teachersText": "Leerkrachten loggen in en komen op hun pagina Klaslokaal. Goede eerste stappen: open de Hub van een klas, deel een les, een live spel of een rekenhulpmiddel uit aan elke tafel, probeer rekenmateriaal op het bord en vraag Oomba om de dag te plannen. De Hub, Vraag het Oomba en AI-ontwerpen in de rekenmaterialen en Figures zijn beschikbaar met het Leerkrachtabonnement. Het rekenmateriaal en Figures zijn gratis voor elke leerkracht. Het klasdashboard is gratis voor elke klas.",
       "google": "Gebruikt je school Google Classroom? Dan kunnen leraren het koppelen vanaf de pagina van hun klas om hun klassenlijsten op te halen en cijfers terug te sturen.",
       "help": "Vragen? Beantwoord gewoon deze e-mail. Een echt mens antwoordt, meestal binnen één schooldag.",
       "bye": "Welkom aan boord,",
@@ -15853,7 +16048,7 @@
       "nothing": "Geen figuren gevonden. Probeer een ander woord of een andere groep.",
       "isTest": "Toets",
       "describeTitle": "Maak een werkblad of een toets",
-      "describeText": "Zeg wat je nodig hebt. Oomba schrijft de vragen, Figures tekent elke figuur en rekent elk antwoord uit, en je kunt in de chat blijven bijstellen.",
+      "describeText": "Zeg wat je nodig hebt. Oomba vraagt alleen wat ontbreekt, laat je een plan zien en maakt het dan in de chat. Figures tekent elke figuur en rekent elk antwoord uit.",
       "describeLabel": "Beschrijf wat je nodig hebt",
       "describeHint": "Beschrijf wat je nodig hebt, bijvoorbeeld: groep 6, oppervlakte en omtrek van rechthoeken, 8 vragen, twee verhaaltjessommen",
       "makeA": "Maak een",
@@ -15869,7 +16064,8 @@
       "readyText": "Oomba heeft het afgemaakt terwijl je weg was: {count, plural, one {# vraag.} other {# vragen.}}",
       "readyFailed": "Oomba kon ‘{title}’ niet afmaken. Open het om het opnieuw te proberen.",
       "readyOpen": "Openen",
-      "readyDismiss": "Verbergen"
+      "readyDismiss": "Verbergen",
+      "planNote": "AI-ontwerpen horen bij het Leerkrachtabonnement. Zelf werkbladen en toetsen maken is gratis."
     },
     "sheet": {
       "newTitle": "Nieuw werkblad",
@@ -15914,7 +16110,9 @@
       "brief": "Beschrijf het werkblad eerst in een paar woorden.",
       "names": "Laat namen van leerlingen uit de beschrijving: namen gaan nooit naar de AI.",
       "sameChoices": "Twee opties zijn hetzelfde. Maak ze allemaal anders.",
-      "topic": "Schrijf eerst waar de toets over gaat."
+      "topic": "Schrijf eerst waar de toets over gaat.",
+      "teacherPlan": "AI-ontwerpen horen bij het Leerkrachtabonnement.",
+      "moved": "AI-ontwerpen zitten nu in de Oomba-chat. Open Oomba en vraag om een werkblad of een toets."
     },
     "kinds": {
       "numberLine": {
@@ -16356,27 +16554,15 @@
       "siteTerms": "Lees de voorwaarden van de site",
       "back": "Terug naar Figuren"
     },
-    "plan": {
-      "titleFigures": "Figuren",
-      "titleManip": "Manipulatieven",
-      "headingFigures": "Figuren hoort bij het Leerkracht-abonnement",
-      "headingManip": "De manipulatieven horen bij het Leerkracht-abonnement",
-      "leadFigures": "Maak exacte figuren voor wiskunde, data, natuurwetenschappen en economie, maak er werkbladen en toetsen van en voeg figuurvragen toe aan je lesplannen.",
-      "leadManip": "Gebruik virtuele manipulatieven op het bord, bewaar borden om te delen en geef live sessies met je klassen.",
-      "trial": "Probeer het Leerkracht-abonnement {days} dagen gratis. Je hebt geen kaart nodig om te beginnen.",
-      "kept": "Alles wat je al hebt opgegeven, blijft werken voor je leerlingen.",
-      "trialUsed": "Je gratis proefperiode is voorbij. Neem het Leerkracht-abonnement om het te blijven gebruiken.",
-      "get": "Neem het Leerkracht-abonnement",
-      "start": "Mijn gratis proefperiode starten",
-      "plans": "Abonnementen bekijken",
-      "api": "Dit hoort bij het Leerkracht-abonnement."
-    }
+    "plan": {}
   },
   "manip": {
     "errors": {
       "chatBusy": "Oomba beantwoordt je vorige bericht nog. Wacht even.",
       "emptyArea": "Jouw gebied is leeg. Zet er eerst iets in en stuur het dan.",
-      "homeroomTool": "{tool} ligt op de Hub-tafels van je leerlingen. Als je deze ruimte start, verdwijnt het van hun tafels."
+      "homeroomTool": "{tool} ligt op de Hub-tafels van je leerlingen. Als je deze ruimte start, verdwijnt het van hun tafels.",
+      "teacherPlan": "AI-ontwerpen horen bij het Leerkrachtabonnement.",
+      "moved": "AI-ontwerpen zitten nu in de Oomba-chat. Open Oomba en vraag om een bord."
     }
   },
   "proof": {
@@ -16807,7 +16993,8 @@
       "aideSuspended": "Deze assistent hoort niet bij het personeel van deze school, dus de toegang kan niet worden verlengd. Je kunt de assistent verwijderen.",
       "watchAway": "Leerlingen met Afwezig of Thuis worden nooit bekeken.",
       "noAsk": "Je leerkracht vraagt nu niet om je scherm te zien.",
-      "aideNotYet": "De uitnodiging is nog niet aangenomen, dus er valt niets te verlengen. Je kunt de uitnodiging verwijderen of een nieuwe link maken."
+      "aideNotYet": "De uitnodiging is nog niet aangenomen, dus er valt niets te verlengen. Je kunt de uitnodiging verwijderen of een nieuwe link maken.",
+      "noTools": "De rekenmaterialen zijn nu niet beschikbaar."
     },
     "live": "Live",
     "desk": {
@@ -17185,7 +17372,9 @@
       "colLast": "Laatst actief",
       "never": "Nog geen activiteit",
       "unitsGiven": "{count, plural, one {# onderdeel toegewezen} other {# onderdelen toegewezen}}",
-      "progressLink": "Bekijk de Grammar Lab-voortgang"
+      "progressLink": "Bekijk de Grammar Lab-voortgang",
+      "topicsGiven": "{count, plural, one {# onderwerp toegewezen} other {# onderwerpen toegewezen}}",
+      "roomsGiven": "{count, plural, one {# nakijkkamer toegewezen} other {# nakijkkamers toegewezen}}"
     },
     "title": "Grammar Lab",
     "sub": "Grammatica en schrijven, één vaardigheid tegelijk",
@@ -17286,7 +17475,8 @@
       "heading": "Kijk je vragen terug",
       "firstTry": "In één keer goed",
       "fixed": "Verbeterd na een hint",
-      "none": "Beheers dit onderwerp om de vragen terug te kijken."
+      "none": "Beheers dit onderwerp om de vragen terug te kijken.",
+      "fixedRetry": "Verbeterd bij een volgende poging"
     },
     "roles": {
       "adjective": "bijvoeglijk naamwoord",
@@ -17337,6 +17527,105 @@
   "notebook": {
     "errors": {
       "forbidden": "Alleen de leerkracht van deze leerling in deze klas kan de notities van de klas lezen."
+    }
+  },
+  "myLibrary": {
+    "title": "Mijn bibliotheek",
+    "lead": "Alles wat je hebt gemaakt, het nieuwste eerst. Wijs het hier toe of sorteer het in collecties.",
+    "search": "Zoeken in mijn bibliotheek",
+    "searchGo": "Zoeken",
+    "filters": "Toon",
+    "types": {
+      "all": "Alles",
+      "games": "Games",
+      "activities": "Activiteiten",
+      "boards": "Borden",
+      "worksheets": "Werkbladen en toetsen",
+      "plans": "Lesplannen",
+      "books": "Boeken",
+      "quizzes": "Quizsets",
+      "rubrics": "Rubrics"
+    },
+    "changed": "Gewijzigd {when}",
+    "more": "Meer tonen",
+    "collections": "Collecties",
+    "untitledBook": "Boek zonder titel",
+    "seeAll": "Alles zien in Mijn bibliotheek",
+    "sub": {
+      "game": "Game",
+      "gameDraft": "Game · Concept",
+      "oomba": "Oomba-game",
+      "activity": "{game}-activiteit · {size}",
+      "board": "Bord · {tool}",
+      "boardRecent": "Recent bord · {tool}",
+      "worksheet": "Werkblad · {count, plural, one {# vraag} other {# vragen}}",
+      "test": "Toets · {count, plural, one {# vraag} other {# vragen}}",
+      "plan": "Lesplan · {count, plural, one {# stap} other {# stappen}}",
+      "book": "Boek",
+      "bookCyoa": "Boek · Kies je eigen weg",
+      "quiz": "Quizset · {count, plural, one {# vraag} other {# vragen}}",
+      "rubric": "Rubric · {count, plural, one {# criterium} other {# criteria}}"
+    },
+    "size": {
+      "problems": "{count, plural, one {# som} other {# sommen}}",
+      "questions": "{count, plural, one {# vraag} other {# vragen}}",
+      "words": "{count, plural, one {# woord} other {# woorden}}",
+      "cards": "{count, plural, one {# kaart} other {# kaarten}}",
+      "characters": "{count, plural, one {# teken} other {# tekens}}",
+      "mistakes": "{count, plural, one {# fout} other {# fouten}}"
+    },
+    "act": {
+      "open": "Openen",
+      "edit": "Bewerken",
+      "print": "Afdrukken",
+      "duplicate": "Dupliceren",
+      "copyMine": "Kopiëren naar mijn bibliotheek",
+      "delete": "Verwijderen",
+      "archive": "Archiveren",
+      "startLive": "Live starten",
+      "saveTo": "Opslaan in een collectie",
+      "saveGo": "Opslaan",
+      "removeFrom": "Uit de collectie halen"
+    },
+    "confirm": {
+      "deleteActivity": "‘{title}’ verwijderen? De link en de klascode werken dan niet meer. Dit kan niet ongedaan worden gemaakt.",
+      "unshareBook": "‘{title}’ weghalen bij {class}? De leerlingen zien het dan niet meer in hun bibliotheek."
+    },
+    "saved": "Opgeslagen in de collectie",
+    "duplicated": "Kopie van ‘{title}’ gemaakt",
+    "deleted": "‘{title}’ verwijderd",
+    "archived": "‘{title}’ gearchiveerd",
+    "empty": {
+      "all": "Hier staat nog niets",
+      "allText": "Wat je maakt, verschijnt hier: games, activiteiten, borden, werkbladen, lesplannen en boeken.",
+      "allGo": "Een game bouwen",
+      "allGoForTeachers": "Een les bouwen",
+      "games": "Nog geen games",
+      "gamesText": "Games die je met de Builder bouwt, verschijnen hier.",
+      "gamesGo": "Een game bouwen",
+      "activities": "Nog geen activiteiten",
+      "activitiesText": "Activiteiten die je in de games van Oomba maakt (Arithmetic Lab, Algebra Builder, Time Master, flitskaarten...) verschijnen hier.",
+      "activitiesGo": "Een Arithmetic Lab-activiteit maken",
+      "boards": "Nog geen borden",
+      "boardsText": "Borden met manipulatieven die je opslaat, verschijnen hier.",
+      "boardsGo": "Manipulatieven openen",
+      "worksheets": "Nog geen werkbladen of toetsen",
+      "worksheetsText": "Werkbladen en toetsen die je in Figures maakt, verschijnen hier.",
+      "worksheetsGo": "Figures openen",
+      "plans": "Nog geen lesplannen",
+      "plansText": "Een lesplan heeft stappen: lezen, vragen, games. Geef het een naam om te beginnen.",
+      "plansLabel": "Nieuw lesplan",
+      "books": "Nog geen boeken",
+      "booksText": "Prentenboeken die je voor de Story Library maakt, verschijnen hier.",
+      "booksGo": "Een boek maken",
+      "quizzes": "Nog geen quizsets",
+      "quizzesText": "Vragensets die je live speelt, verschijnen hier.",
+      "quizzesGo": "Een quizset maken",
+      "rubrics": "Nog geen rubrics",
+      "rubricsText": "Rubrics die je maakt om werk te beoordelen, verschijnen hier.",
+      "rubricsGo": "Een rubric maken",
+      "search": "Niets past bij ‘{q}’",
+      "searchText": "Probeer andere woorden, of toon Alles."
     }
   }
 }

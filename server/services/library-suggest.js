@@ -11,7 +11,7 @@
 //      hashes, so the typed words are not kept).
 //   3. screen: the Builder's kid-safety screening (builder/screen.js screenInput: word rules, plus the model classifier
 //      when a key is set). Screened out: "Let's try different words", no suggestion call.
-//   4. the model (claude-haiku-5-5, LIBRARY_SUGGEST_MODEL to change it) through the shared client (anthropic('free'), so
+//   4. the model (its config default, LIBRARY_SUGGEST_MODEL to change it) through the shared client (anthropic('free'), so
 //      the AI budget applies), the catalog in a cached system prompt, the wish as data in <request> tags, an 8 s limit.
 //   5. no client (no key, or the budget is spent), an error, a refusal or a timeout: a local keyword match on titles,
 //      page text and grade words ("easy", "grade 3") instead, so the box always works.

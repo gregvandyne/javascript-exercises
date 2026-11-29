@@ -12,9 +12,11 @@
 // - Not stated: we have not confirmed it from their public website. A cell stays Not stated until someone has read the
 //   supporting words on their site; every other cell must carry a source, shown in its row's detail (the row opens: the
 //   quote, the day and a link to their page) and in the Sources list (collapsed at the end of the page).
-// Oomba's cells say only what is live: the Manipulatives, their live rooms, Figures, the AI drafting and Oomba, the
-// teaching companion, follow services/teacher-tools.js toolAccess, and carry "Teacher plan" as the homepage's "Available with
-// the Teacher plan" does, whether or not paid plans are on for everyone yet (the owner's call, routes/landing.js).
+// Oomba's cells say only what is live: the AI drafting and Oomba, the teaching companion, follow
+// services/teacher-tools.js toolAccess, and carry "Teacher plan" as the homepage's "Available with the Teacher plan"
+// does, whether or not paid plans are on for everyone yet (the owner's call, routes/landing.js). The Manipulatives, their
+// live rooms and Figures are free for every teacher (teacher-tools.js freeToolAccess; docs/decisions.md "Manipulatives
+// and Figures free for every teacher (29 Nov)"), so their rows carry no tag.
 import { Router } from 'express';
 import { html, raw } from '../views/html.js';
 import { page } from '../views/layout.js';
@@ -51,7 +53,7 @@ export const STATUSES = { yes: '✅', partial: '🟡', no: '➖', notStated: '' 
 /** The rows, by classroom need, in order. gated: an Oomba teaching tool behind toolAccess (tagged Teacher plan). */
 export const ROWS = [
   { id: 'games' }, { id: 'build' }, { id: 'dashboard' }, { id: 'routines' }, { id: 'eyes' },
-  { id: 'manip', gated: true }, { id: 'room', gated: true }, { id: 'regroup', gated: true }, { id: 'figures', gated: true },
+  { id: 'manip' }, { id: 'room' }, { id: 'regroup' }, { id: 'figures' },
   { id: 'aiDraft', gated: true }, { id: 'companion', gated: true }, { id: 'grammar' }, { id: 'videos' },
   { id: 'grades' }, { id: 'languages' }, { id: 'devices' }, { id: 'privacy' }, { id: 'free' },
 ];

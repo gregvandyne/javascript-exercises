@@ -45,7 +45,7 @@ let server, BASE;
 test.before(async () => {
   if (skip) return;
   try { browser = await launch(); } catch { skip = 'needs Chromium'; return; }
-  server = createApp().listen(0); await new Promise(r => server.once('listening', r));
+  server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   attachUpgrades(server, [classlive.route, manipSocket.route]);
   BASE = `http://127.0.0.1:${server.address().port}`;
 });

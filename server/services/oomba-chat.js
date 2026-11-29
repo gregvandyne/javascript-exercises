@@ -56,7 +56,9 @@ const DEFAULTS = { steps: ['check', 'ai', 'build', 'save'], live: 'owner', textM
  *   quote?(u, ctx, ref) -> { ref, n?, text } | null what a message quotes (built on the server from the context)
  *   answer({ user, ctx, key, text, quote, history, step, turnId }) -> Promise<{ reply, apply?() -> { change?, undo?, note? } } | { failed }>
  *   undo?(u, ctx, data) -> { ok, kept, skipped },
- *   clean?(u, text, ctx) -> text                     the words as kept and sent (the companion takes students' names out)
+ *   clean?(u, text, ctx) -> text                     the words as sent to the AI (the companion takes students' names out)
+ *   keepWords?: true                                 the teacher's words are kept and shown as typed; the AI gets only the
+ *                                                    cleaned copy (the companion: the owner's "Keep your words", audit 7b)
  *   meta?(u, ctx, body) -> object | null             what else a message carries, built on the server from the body
  *                                                    (the companion: the page it was sent from, an attached file)
  *   limits?(u) -> { history?, historyToAi? }         this teacher's own limits (the companion: their school's settings)
@@ -117,7 +119,7 @@ export function view(sid, row) {
   const s = surfaceOf(sid);
   if (!row) return { id: null, turns: [], pending: null };
   const turns = parse(row.turns, []).map(x => {
-    const { undo, ...rest } = x;
+    const { undo, ai, ...rest } = x;   // ai: the AI's copy of a message, the server's own
     return { ...rest, ...(x.meta ? { meta: shownMeta(x.meta) } : {}), ...(x.change ? { change: { ...x.change, canUndo: !!undo && !x.change.undone } } : {}) };
   });
   const live = liveOf(row.id);
@@ -150,16 +152,20 @@ export function dismiss(u, sid, key) {
 }
 
 // ---------------------------------------------------------------- sending
-/** The checks before anything is stored or sent. -> { ok, s, ctx, text } | fail */
+/** The checks before anything is stored or sent. -> { ok, s, ctx, text (what the AI gets), said (what is kept and
+ *  shown: the teacher's own words on a keepWords surface, else the same as text) } | fail */
 export function messageRequest(u, sid, key, text) {
   const s = surfaceOf(sid); if (!s || !u || !s.may(u)) return fail('notFound');
   const ctx = s.context(u, key); if (!ctx) return fail('notFound');
-  let v = clip(text, s.textMax).replace(/\s+/g, ' ').trim();
+  const typed = clip(text, s.textMax).replace(/\s+/g, ' ').trim();
+  let v = typed;
   if (typeof s.clean === 'function') v = clip(s.clean(u, v, ctx), s.textMax).replace(/\s+/g, ' ').trim();
   if (!v) return fail('brief');   // one word sends ("Yes", "Assign it": the owner's live audit, 27 Nov 2026)
   const p = s.check(u, v, ctx); if (p) return fail(p);
-  return ok({ s, ctx, text: v });
+  return ok({ s, ctx, text: v, said: s.keepWords ? typed : v });
 }
+/** A teacher's message as the AI gets it: the cleaned copy (ai) when the kept words differ from it. */
+const forAi = x => (x && x.role === 'me' && typeof x.ai === 'string' ? x.ai : x && x.text);
 
 /**
  * A teacher's message: checked, stored, answered in the background. body: { text, quote?, retry? (the id of a failed
@@ -183,7 +189,8 @@ export function send(u, sid, key, body = {}) {
   const meta = typeof s.meta === 'function' ? s.meta(u, ctx, body) : null;
   if (meta && meta.code) return fail(meta.code);
   const retry = typeof body.retry === 'string' ? body.retry : '';
-  const me = { id: uid(10), role: 'me', text: r.text, at: now(), ...(quote ? { quote } : {}), ...(meta ? { meta } : {}) };
+  // The words as kept and shown (the teacher's own on a keepWords surface) and, when they differ, the copy the AI gets.
+  const me = { id: uid(10), role: 'me', text: r.said, ...(r.said !== r.text ? { ai: r.text } : {}), at: now(), ...(quote ? { quote } : {}), ...(meta ? { meta } : {}) };
   const jobId = uid(16);
   try {
     db.transaction(() => {
@@ -302,12 +309,13 @@ export function run(id) {
     const turns = parse(chat.turns, []), me = turns.find(x => x.id === r0.me_id);
     if (!me) { finish(id, attempt, s, { failed: 'error' }); return; }
     // 1. check: the words again (a student may have joined a class since).
-    const p0 = s.check(owner, me.text, ctx);
+    const p0 = s.check(owner, forAi(me), ctx);
     if (p0) { finish(id, attempt, s, { failed: p0 }); return; }
     // 2. the AI, and the surface's own steps after it (step(n) moves the progress card).
     if (!setStep(id, attempt, 1, t0)) return;
-    const history = turns.slice(0, turns.indexOf(me)).filter(x => !x.failed).slice(-lim(s, owner).historyToAi);
-    const a = await s.answer({ user: owner, ctx, key: chat.ctx_key, text: me.text, quote: me.quote || null, meta: me.meta || null, meId: me.id, history, turnId: id, step: n => setStep(id, attempt, Math.min(n, s.steps.length - 1), t0) });
+    // The AI gets each message's cleaned copy, never the words as kept (keepWords).
+    const history = turns.slice(0, turns.indexOf(me)).filter(x => !x.failed).slice(-lim(s, owner).historyToAi).map(x => { if (x.role !== 'me' || typeof x.ai !== 'string') return x; const { ai, ...rest } = x; return { ...rest, text: ai }; });
+    const a = await s.answer({ user: owner, ctx, key: chat.ctx_key, text: forAi(me), said: me.text, quote: me.quote || null, meta: me.meta || null, meId: me.id, history, turnId: id, step: n => setStep(id, attempt, Math.min(n, s.steps.length - 1), t0) });
     if (!a || a.failed) { finish(id, attempt, s, { failed: (a && a.failed) || 'error' }); return; }
     setStep(id, attempt, s.steps.length - 1, t0);
     // The context may have gone meanwhile (a deleted worksheet): nothing to apply to.

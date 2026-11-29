@@ -168,7 +168,7 @@ test('the live-or-closed question is never asked again once the plan answered it
 });
 
 // ---------------------------------------------------------------- the page and the Studio's line (server)
-const server = createApp().listen(0);
+const server = createApp().listen(0); server.keepAliveTimeout = 0;
 await new Promise(r => server.once('listening', r));
 const BASE = `http://127.0.0.1:${server.address().port}`;
 function client() {
@@ -282,8 +282,8 @@ const clipped = page => page.$$eval('.su-screen:not([hidden]) .su-desc, .su-scre
 for (const [label, opts] of VIEWS) {
   test(`the step in Chromium, teacher, ${label}: a quiz starts on Live; a survey's Live is greyed out with its reason; the plan says so`, { skip }, async () => {
     const { ctx, page, errors } = await pageFor(teach.c, opts);
-    // a teacher starts on Classroom activity: Arcade game, then "Help me choose" (today's steps)
-    await page.goto(`${BASE}/build/new`); await page.click('.su-kind[data-kind="arcade"]'); await page.click('#su-guide');
+    // a teacher starts on Classroom activity: Classroom game (its kinds include quiz, decisions.md "Make a game: three tracks"), then "Help me choose"
+    await page.goto(`${BASE}/build/new`); await page.click('.su-kind[data-kind="classgame"]'); await page.click('#su-guide');
     await page.click('.su-pick[data-step="type"][data-id="quiz"]');
     for (let i = 0; i < 4; i++) await next(page);   // past 2D or 3D, world, characters
     assert.equal(await shown(page), 'play');

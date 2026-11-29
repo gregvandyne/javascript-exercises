@@ -24,7 +24,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const LOCAL = ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
+const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = process.env.BRB_CHROMIUM || LOCAL.find(f => fs.existsSync(f));
 const skip = !exe && !process.env.PLAYWRIGHT_BROWSERS_PATH ? 'no Chromium on this machine' : false;
 if (exe) process.env.BRB_CHROMIUM = exe;
@@ -609,7 +609,7 @@ test('mock edits are exact one-line edits; a move carries the questions and word
 });
 
 // ---------------------------------------------------------------- the pages
-const server = createApp().listen(0);
+const server = createApp().listen(0); server.keepAliveTimeout = 0;
 await new Promise(r => server.once('listening', r));
 const BASE = `http://127.0.0.1:${server.address().port}`;
 test.after(() => { server.closeAllConnections(); server.close(); });

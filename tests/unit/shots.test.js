@@ -2,7 +2,7 @@
 // tool shows the model pictures and problems. Needs a local Chromium; skipped when there is none.
 import fs from 'node:fs';
 import os from 'node:os';
-const LOCAL = ['/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
+const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
 const exe = process.env.BRB_CHROMIUM || LOCAL.find(f => fs.existsSync(f));
 process.env.BRB_DB = ':memory:'; process.env.BRB_SILENT = '1'; process.env.LOG_REQUESTS = '0';
 process.env.PUBLIC_GAMES = '1';   // public games (off on the site by default: tests/unit/play-topics-private.test.js)
@@ -24,7 +24,7 @@ const http = await import('node:http');
 
 const skip = !exe && !process.env.PLAYWRIGHT_BROWSERS_PATH ? 'no Chromium on this machine' : false;
 let server, base;
-test.before(async () => { server = createApp().listen(0); await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
+test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(async () => { server.close(); await snapshot.closeBrowser(); });
 const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 const owner = createUser({ username: 'ShotOwner', password: 'secret123' });

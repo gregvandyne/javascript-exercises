@@ -61,7 +61,7 @@ export const BOARD_TOOL_LIST = MANIP_TOOLS.map(x => x.slug);
 export const boardCatalog = () => MANIP_TOOLS.filter(x => PRACTICE_TABLE[x.slug]).map(x => `${x.slug} (${x.name}, grades ${x.grades}): ${PRACTICE_TABLE[x.slug]}`).join('\n');
 /** makeBoard's input checked and built (no write). -> { plan, back, dropped } | { error, help? } */
 export function boardPlan(u, i) {
-  if (!M.canHost(u)) return { error: 'This account cannot make Manipulatives boards (they come with the Teacher plan). Nothing was made.' };
+  if (!M.canHost(u)) return { error: 'This account cannot make Manipulatives boards. Nothing was made.' };
   const tl = toolOf(String(i.tool || ''));
   if (!tl) return { error: `Unknown tool. Tools: ${BOARD_TOOL_LIST.join(', ')}. Nothing was made.` };
   const help = { item: PRACTICE_TABLE[tl.slug] || '', settings: PRACTICE_HELP[tl.slug] || '' };
@@ -233,7 +233,11 @@ export function classReport(u, c, { lang = 'en', names = studentNames(u) } = {})
  */
 export function findByName(u, words, { classId = null, names = studentNames(u) } = {}) {
   const w = fold(words);
-  const hit = title => { const t = fold(title); return !!t && !!w && (t === w || t.includes(w) || (w.includes(t) && t.length >= 4)); };
+  // (a title as written or as the AI saw it, filtered like a message; any placeholder reads "student": audit 7b follow-up)
+  const ww = fold(String(words || '').replace(/\[student(?: \d{1,3})?\]/gi, ' student '));
+  const asAi = title => fold(clean(u, title, names).replace(/\[student(?: \d{1,3})?\]/gi, ' student '));
+  const hit1 = (t, x) => !!t && !!x && (t === x || t.includes(x) || (x.includes(t) && t.length >= 4));
+  const hit = title => hit1(fold(title), w) || hit1(asAi(title), ww);
   const out = { mine: [], assigned: [], hidden: [], grammarLab: [] };
   if (!w || w.length < 3) return out;
   const folders = q.all(`SELECT f.name folder, g.id, g.slug, g.title, g.source FROM game_folders f JOIN game_folder_items i ON i.folder_id=f.id JOIN games g ON g.id=i.game_id
@@ -241,7 +245,7 @@ export function findByName(u, words, { classId = null, names = studentNames(u) }
   for (const r of folders) {
     if (!hit(r.title) && !hit(r.slug)) continue;
     const off = gameHidden(r);
-    out.mine.push({ id: r.slug || r.id, title: r.title, folder: clip(clean(u, r.folder, names), 60), ...(off ? { turnedOff: true } : {}) });
+    out.mine.push({ id: r.slug || r.id, title: r.source === 'seed' ? r.title : clip(clean(u, r.title, names), 80), folder: clip(clean(u, r.folder, names), 60), ...(off ? { turnedOff: true } : {}) });
   }
   if (classId) {
     for (const cl of L.classLessons(classId).slice(0, 200)) if (hit(cl.title)) out.assigned.push({ title: clip(clean(u, cl.title, names), 80), kind: cl.kind || 'lesson' });

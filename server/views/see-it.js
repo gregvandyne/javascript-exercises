@@ -8,7 +8,8 @@
 // The videos are the 720p web cuts in public/video (scripts/demo-video/README.md steps 6-7): no autoplay, muted until the
 // viewer turns the sound on, nothing loaded but the poster until Play, captions as a track (they are also burned in).
 // A video is shown only when its .mp4, poster and captions are all there, so a missing file never shows an empty player.
-// Showing a video only shows it: who may use a tool is still services/teacher-tools.js toolAccess, unchanged.
+// Showing a video only shows it: who may use a tool is still services/teacher-tools.js freeToolAccess (the
+// Manipulatives, Figures) and toolAccess (Oomba), unchanged.
 import fs from 'node:fs';
 import { html, raw } from './html.js';
 import { ico } from './icon.js';
@@ -41,8 +42,8 @@ const tx = (t, tag, key, attrs = '') => raw(`<${tag}${attrs}${fb(t, key)}>${tHtm
  * cta: the call to action under the grid (markup, the page's own sign-up button). note: false leaves out the note (on
  * /teachers the new-tools section above says it). The note under the grid says who can use
  * the tools today: the Classroom Dashboard is free for every class's teacher (routes/dash.js, no plan); the Manipulatives,
- * their live rooms and Figures are Teacher plan tools (toolAccess), said the homepage's way whether or not paid plans are
- * on for everyone yet.
+ * their live rooms and Figures are free for every teacher (teacher-tools.js freeToolAccess; docs/decisions.md
+ * "Manipulatives and Figures free for every teacher (29 Nov)").
  */
 /** A link that plays a video in the teacher site's player (public/js/landing.js, the <dialog> from videoDialog), or opens
  *  the file itself without script. inner: the link's content (markup). */

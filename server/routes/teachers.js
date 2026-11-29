@@ -57,7 +57,7 @@ import { KINDS as FIGURE_KINDS } from '../../public/js/figures-catalog.js';
 import { grammarCompareOn, grammarFacts } from './compare.js';
 import { loopLinks } from '../services/teach-loop.js';
 import { seeIt, readyVideos, videoLink, videoReady, videoDialog } from '../views/see-it.js';
-import { toolAccess, plansOn } from '../services/teacher-tools.js';
+import { freeToolAccess, plansOn } from '../services/teacher-tools.js';
 import { enabled as classroomOn } from '../services/gclassroom.js';
 
 export const router = Router();
@@ -73,7 +73,8 @@ const demoFiles = fs.existsSync(new URL('oomba-demo.mp4', VIDEO_DIR)) && fs.exis
 const hasDemo = () => demoFiles;
 /** The questions on /teachers/live, in order (teachersLive.faq.q<n>, a<n>). The first, "Is Oomba Live free?", answers
  *  honestly (the owner, 27 Nov 2026): hosting, the question sets, the results and the ready-made courses cost nothing;
- *  the Teacher plan adds the paid tools (plans.teacher.li5, teacher-tools.js toolAccess, homeroom.js canUse). No amount:
+ *  the Teacher plan adds the paid tools (plans.teacher.li5, teacher-tools.js toolAccess, homeroom.js canUse); the
+ *  Manipulatives and Figures are free for every teacher (teacher-tools.js freeToolAccess). No amount:
  *  prices are on /plans only, and the answer links there only while paid plans are on for everyone. */
 const LIVE_FAQ = [1, 2, 3, 4, 5];
 /** The free courses by name (the courses' own names), for that answer; none while COURSES is off. */
@@ -323,13 +324,13 @@ function classroomSection(req) {
  *  scripts/landing-shots.mjs), a line, and a link, as the homepage's tool cards (public/css/landing.css .lp-tool). The
  *  first PREVIEW cards show; the rest fold open under "Show all", like the homepage's manipulative videos. The words are
  *  the homepage's own where it says the same thing (landing.tools.*, landing.hub.*), so the two pages never disagree.
- *  Links: someone who can open a tool goes to it (with paid plans on, school staff without the Teacher plan get the plan
- *  page at the same address: routes/figures.js planReply); anyone else plays the tool's one-minute video in the page's
+ *  Links: someone who can open a tool goes to it; anyone else plays the tool's one-minute video in the page's
  *  player (views/see-it.js videoLink; without script, the video file), or goes to the game's own page for the games anyone
- *  may try. Who may use a tool is still teacher-tools.js toolAccess and homeroom.js canUse.
- *  plan: a Teacher plan tool (the Hub, the Manipulatives and their rooms, Figures), "Available with the Teacher plan"
- *  under its card, as on the homepage, whether or not paid plans are on for everyone yet; the line links to /plans only
- *  while that page is there. No amount here: prices are on /plans only.
+ *  may try. Who may use a tool is still teacher-tools.js freeToolAccess (the Manipulatives, Figures: free for every
+ *  teacher), toolAccess (Oomba) and homeroom.js canUse (the Hub).
+ *  plan: a Teacher plan tool (the Hub), "Available with the Teacher plan" under its card, as on the homepage, whether
+ *  or not paid plans are on for everyone yet; the line links to /plans only while that page is there. free: a tool free
+ *  for every teacher (the Manipulatives and their rooms, Figures): "Free for every teacher", as on the homepage. No amount here: prices are on /plans only.
  *  Grammar Lab only while it is open to every visitor (compare.js grammarCompareOn, the gate /compare and "/" use). */
 const how = name => ({ name, src: `/img/how/${name}-d-1024.webp`, srcset: `/img/how/${name}-d-1024.webp 1024w, /img/how/${name}-d-2048.webp 2048w`, w: 1024, h: 640,
   dark: fs.existsSync(new URL(`${name}-dark-d-1024.webp`, HOW_DIR)) ? `/img/how/${name}-dark-d-1024.webp 1024w, /img/how/${name}-dark-d-2048.webp 2048w` : null,
@@ -351,10 +352,10 @@ export const TOOLS_PREVIEW = 6;
 export const TOOL_CARDS = [
   { id: 'hub', icon: '🏫', pic: hubShot(), h: 'landing.hub.kicker', p: 'landing.hub.lead', alt: 'landing.hub.shotAlt', plan: true, video: 'hub-promo',
     staff: '/classes', open: 'teachers.tools.dash.open', can: u => H.canUse(u) },
-  { id: 'board', icon: '🧮', pic: how('tools-board'), plan: true, video: 'manipulatives', staff: '/manipulatives', can: u => !!toolAccess(u, config.manipulatives) },
-  { id: 'room', icon: '📡', pic: how('tools-live'), plan: true, video: 'room', staff: '/manipulatives', can: u => !!toolAccess(u, config.manipulatives) },
+  { id: 'board', icon: '🧮', pic: how('tools-board'), free: true, video: 'manipulatives', staff: '/manipulatives', can: u => !!freeToolAccess(u, config.manipulatives) },
+  { id: 'room', icon: '📡', pic: how('tools-live'), free: true, video: 'room', staff: '/manipulatives', can: u => !!freeToolAccess(u, config.manipulatives) },
   { id: 'dash', icon: '🖥️', pic: how('dash-teacher'), video: 'dashboard', staff: '/teach', can: u => isSchoolStaff(u) },
-  { id: 'figures', icon: '📐', pic: shot('tool-figures'), h: 'landing.tools.figures.h', p: 'landing.tools.figures.p', alt: 'landing.tools.figures.alt', plan: true, video: 'figures',
+  { id: 'figures', icon: '📐', pic: shot('tool-figures'), h: 'landing.tools.figures.h', p: 'landing.tools.figures.p', alt: 'landing.tools.figures.alt', free: true, video: 'figures',
     vars: () => ({ count: FIGURE_KINDS.length }) },
   { id: 'live', icon: '🎮', pic: shot('tool-brain-board'), h: 'landing.tools.live.h', p: 'landing.tools.live.p', alt: 'landing.tools.live.alt', show: () => liveOn(),
     href: req => lp(req, '/teachers/live'), linkKey: 'teachers.live.more' },
@@ -387,7 +388,7 @@ function toolsShowcase(req) {
     return html`<article class="lp-card lp-tool lp-s2" id="tool-${c.id}" style="--edge:${EDGES[i % EDGES.length]}">
       <div class="lp-pic">${toolPic(req, c, '(min-width: 1100px) 370px, (min-width: 1000px) 30vw, (min-width: 620px) 46vw, 92vw', { alt: t(ak) })}</div>
       <div class="lp-tx">${raw(`<h3${fb(t, hk)}>`)}${ico(c.icon, { size: 28, lazy: true })} ${t(hk, vars)}${raw('</h3>')}${el(t, 'p', pk, vars)}
-      ${c.plan ? html`<p class="lp-plan"${fb(t, 'landing.plan.on')}>${raw(planLine)}</p>` : ''}${link}</div>
+      ${c.plan ? html`<p class="lp-plan"${fb(t, 'landing.plan.on')}>${raw(planLine)}</p>` : c.free ? el(t, 'p', 'landing.plan.free', {}, ' class="lp-plan"') : ''}${link}</div>
     </article>`;
   };
   const first = cards.slice(0, TOOLS_PREVIEW), rest = cards.slice(TOOLS_PREVIEW);

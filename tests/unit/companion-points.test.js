@@ -33,7 +33,7 @@ const CO = await import('../../server/services/companion.js');
 const C = await import('../../server/services/oomba-chat.js');
 
 let server, base;
-test.before(async () => { server = createApp().listen(0, '127.0.0.1'); await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
+test.before(async () => { server = createApp().listen(0, '127.0.0.1'); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(async () => { CO.hooks.create = null; server.close(); await fake.close(); await room.close(); });
 const ON = { googleClientId: 'test-client.apps.googleusercontent.com', googleClientSecret: 'fake-test-secret', googleClassroom: true, googleTokenKey: parseTokenKey(KEY).key, classroomApiBase: room.url, googleClassroomScopes: 'read' };
 test.beforeEach(() => { RL._reset(); Object.assign(config, ON); GC._forget(); });
@@ -90,13 +90,17 @@ test('"give Maya a point for teamwork": the AI sees "[student 1]", never the nam
   const x = world();
   const calls = givesPoint({ target: '[student 1]', reason: 'teamwork' });
   const j = await say(x, 'Give Maya a point for teamwork', { type: 'dashboard', classId: x.A.id });
-  // What is kept and shown: the placeholder, not the name; which student it is stays on the server.
+  // What is kept and shown: the teacher's own words as typed ("Keep your words", chat audit 7b: before, the page showed
+  // "Give SunnyPanda46 a point", the placeholder named back with the account's name); the AI's copy has the placeholder,
+  // and which student it is stays on the server.
   const me = j.chat.turns.at(-1);
-  assert.equal(me.text, `Give ${x.maya.display_name} a point for teamwork`, 'the teacher\'s page: the name back');
+  assert.equal(me.text, 'Give Maya a point for teamwork', 'the teacher\'s page: their own words');
   assert.equal(me.meta._who, undefined, 'the page never gets the map');
   const row = q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", x.teacher.id);
-  assert.deepEqual(JSON.parse(row.turns).find(t => t.role === 'me').meta._who, { 1: [x.maya.id] }, 'kept on the server: ids only');
-  assert.doesNotMatch(row.turns, NAMES, 'no name kept in the chat');
+  const myTurn = JSON.parse(row.turns).find(t => t.role === 'me');
+  assert.deepEqual(myTurn.meta._who, { 1: [x.maya.id] }, 'kept on the server: ids only');
+  assert.equal(myTurn.ai, 'Give [student 1] a point for teamwork', 'the copy the AI gets');
+  assert.doesNotMatch(JSON.stringify(JSON.parse(row.turns).map(t => (t.role === 'me' ? { ...t, text: t.ai } : t))), NAMES, 'no name in what can reach the AI');
   // What the AI got: the placeholder, no name, no student id, no class name.
   const sent = JSON.stringify(calls);
   assert.doesNotMatch(sent, NAMES);
@@ -115,10 +119,10 @@ test('"give Maya a point for teamwork": the AI sees "[student 1]", never the nam
   assert.equal(bot.change.kind, 'point'); assert.equal(bot.change.canUndo, true);
   assert.deepEqual(bot.change.items.map(i => [i.name, i.word, i.user]), [[x.maya.display_name, 'Teamwork', x.maya.id]]);
   assert.equal(bot.change.items[0].className, 'Room 12 Owls');
-  // On the teacher's page the names come back (the current names on the class list), in their own words and in
-  // Oomba's; what is kept and what the AI got stay the placeholder.
+  // On the teacher's page: their own words as typed, and the names back in Oomba's (the current names on the class
+  // list); what the AI got stays the placeholder.
   const shownMe = (await chatOf(x.tc)).turns.find(t => t.role === 'me');
-  assert.equal(shownMe.text, `Give ${x.maya.display_name} a point for teamwork`);
+  assert.equal(shownMe.text, 'Give Maya a point for teamwork');
   assert.equal(shownMe.meta._who, undefined);
   const c1 = givesPoint({ target: '[student 1]', reason: 'focus' }, 'Done: [student 1] got a point for focus.');
   await say(x, 'Maya again, for focus', { type: 'class', classId: x.A.id });
@@ -126,7 +130,7 @@ test('"give Maya a point for teamwork": the AI sees "[student 1]", never the nam
   assert.doesNotMatch(JSON.stringify(c1), NAMES);
   for (const v of [x.maya.id, x.maya.display_name]) assert.ok(!JSON.stringify(c1).includes(v));
   const shown = (await chatOf(x.tc)).turns;
-  assert.equal(shown.filter(t => t.role === 'me').at(-1).text, `${x.maya.display_name} again, for focus`);
+  assert.equal(shown.filter(t => t.role === 'me').at(-1).text, 'Maya again, for focus');
   assert.equal(shown.at(-1).text, `Done: ${x.maya.display_name} got a point for focus.`, 'a placeholder in Oomba\'s words is dressed too');
   const kept = q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion'", x.teacher.id).turns;
   assert.ok(!kept.includes(x.maya.display_name), 'stored with placeholders only');

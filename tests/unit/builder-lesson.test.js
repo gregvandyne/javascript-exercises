@@ -31,7 +31,7 @@ const autotest = await import('../../server/builder/autotest.js');
 const { tFor } = await import('../../server/i18n/index.js');
 const { makePdf, makeDocx } = await import('./_crossword-files.js');
 
-const server = createApp().listen(0);
+const server = createApp().listen(0); server.keepAliveTimeout = 0;
 await new Promise(r => server.once('listening', r));
 const BASE = `http://127.0.0.1:${server.address().port}`;
 test.after(() => { server.closeAllConnections(); server.close(); fs.rmSync(config.dataDir, { recursive: true, force: true }); });

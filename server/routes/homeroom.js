@@ -117,7 +117,7 @@ import * as SI from '../services/homeroom-signin.js';
 import { signinView } from './homeroom-signin.js';
 import * as S from '../services/schools.js';
 import * as games from '../services/games.js';
-import { toolAccess } from '../services/teacher-tools.js';
+import { freeToolAccess } from '../services/teacher-tools.js';
 import { config } from '../config.js';
 import { gcAfterAssign, gcCanPost } from './gclassroom.js';
 import { markView } from './homeroom-views.js';
@@ -272,12 +272,12 @@ function deskLists(req) {
   for (const g of oomba) if (!subjects.some(x => x.key === g.subject)) g.subject = 'more';
   for (const g of live) if (g.subject && !subjects.some(x => x.key === g.subject)) g.subject = 'more';
   const more = oomba.some(g => g.subject === 'more');
-  const manip = toolAccess(u, config.manipulatives) === 'yes';
+  const manip = freeToolAccess(u, config.manipulatives) === 'yes';   // free for every teacher (teacher-tools.js)
   const tools = manip ? MANIP_TOOLS.map(tl => ({ id: `T:manip:${tl.slug}`, icon: tl.emoji, title: tl.name, cat: tl.cat, grades: gradesOf(tl.grades), gradesText: tl.grades })) : [];
   // each tool's practice tasks as lessons (docs/decisions.md "Manipulatives: tasks you can practice and assign"): a task
   // hands out N questions, each student their own variations
   const tasks = manip ? practiceTasks().map(x => ({ id: `T:task:${x.id}`, icon: MANIP_TOOLS.find(tl => tl.slug === x.slug).emoji, title: x.task.title, tool: x.slug, grades: { from: gradeNum(x.task.grade), to: gradeNum(x.task.grade) }, ccss: x.task.ccss })) : [];
-  const figures = toolAccess(u, config.figures) === 'yes' ? [{ id: 'T:figures', icon: '📐', title: t('homeroom.panel.figures'), mineOnly: true }] : [];
+  const figures = freeToolAccess(u, config.figures) === 'yes' ? [{ id: 'T:figures', icon: '📐', title: t('homeroom.panel.figures'), mineOnly: true }] : [];
   // Grammar Lab's units (behind GRAMMAR_LAB, for a teacher it lets in: services/grammar-lab-assign.js), by band: each
   // hands out like a Manipulatives task, a graded class assignment that is done when every topic in it is mastered.
   const grammar = GLA.canAssignTo(u, req.homeroomClass) ? GLAB.bands().flatMap(b => GLAB.pathwaysOf(b.id).map(p => ({ id: `T:gl:${b.id}/${p.id}`, icon: '🔤', title: p.title, lang: 'en', band: b.id,

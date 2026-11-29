@@ -21,6 +21,24 @@ export const NOTHING = 'Nothing was changed.';
 export const no = msg => ({ error: `${msg} ${NOTHING}` });
 export const fold = s => String(s || '').toLowerCase().normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/[^\p{L}\p{N}\s-]+/gu, ' ').replace(/\s+/g, ' ').trim();
 export const clean = (ctx, s, n = 80) => scrub(String(s || ''), (ctx && ctx.names) || []).text.replace(/\s+/g, ' ').trim().slice(0, n);
+/** THE one way a title of the teacher's own thing (a set, a game, a lesson plan, a board, a worksheet, an assignment)
+ *  goes to the AI (the owner, audit 7b follow-up, "filter titles fully"): filtered exactly like a message, every
+ *  student's name and each part of one out, a surname on its own included; the teacher's own class and school names
+ *  stay whole (names.keep, builder/lesson.js withKeep). Cards, buttons and done cards show the title as written; finding
+ *  a thing by the words the AI sends matches either form (sameTitle, titleHas, titleFits, by the item, never by text
+ *  sent back). names: studentNames(u). */
+export const aiTitle = (names, s) => scrub(String(s || ''), names || [], { contacts: false }).text;
+/** A title for the AI (aiTitle), one line, at most n characters. */
+export const titleOf = (ctx, s, n = 80) => aiTitle(ctx && ctx.names, s).replace(/\s+/g, ' ').trim().slice(0, n);
+// Finding the teacher's own thing by the AI's words: its title as written or as the AI saw it, any placeholder
+// ("[student]", "[student 1]") read as the word "student" on both sides.
+const ANY_TOKEN = /\[student(?: \d{1,3})?\]/gi;
+const asWords = s => String(s || '').replace(ANY_TOKEN, ' student ');
+const forms = (ctx, title) => { const a = fold(title), b = fold(asWords(aiTitle(ctx && ctx.names, title))); return a === b ? [a] : [a, b]; };
+/** The words name this title exactly (as written, or as the AI saw it). */
+export const sameTitle = (ctx, title, ref) => { const r = fold(asWords(ref)); return !!r && forms(ctx, title).includes(r); };
+/** The words are part of this title (at least min characters). */
+export const titleHas = (ctx, title, ref, min = 0) => { const r = fold(asWords(ref)); return !!r && r.length >= min && forms(ctx, title).some(f => f.includes(r)); };
 const DAY_RE = /^\d{4}-\d{2}-\d{2}$/;
 export const isoDay = ms => (ms === null || ms === undefined ? null : new Date(ms).toISOString().slice(0, 10));
 /** A day for the card in the teacher's language ("Fri, Dec 4"). */
@@ -81,12 +99,12 @@ export const studentName = (classId, userId) => { const c = S.getClass(classId),
 export function assignmentIn(ctx, c, ref) {
   const all = L.classLessons(c.id);
   if (!all.length) return no('The class has nothing assigned.');
-  const list = xs => xs.slice(0, 12).map(x => `"${clean(ctx, x.title, 60)}"`).join(', ');
+  const list = xs => xs.slice(0, 12).map(x => `"${titleOf(ctx, x.title, 60)}"`).join(', ');
   const r = String(ref || '').trim();
   if (!r) return no(`Say which assignment. The class has: ${list(all)}.`);
   let hit = all.filter(x => x.id === r);
-  if (!hit.length) hit = all.filter(x => fold(x.title) === fold(r));
-  if (!hit.length) hit = all.filter(x => fold(x.title).includes(fold(r)));
+  if (!hit.length) hit = all.filter(x => sameTitle(ctx, x.title, r));
+  if (!hit.length) hit = all.filter(x => titleHas(ctx, x.title, r));
   if (hit.length === 1) return { cl: hit[0] };
   if (!hit.length) return no(`No assignment of this class has that name. The class has: ${list(all)}.`);
   return no(`More than one assignment fits: ${list(hit)}. Ask the teacher which one.`);
@@ -105,17 +123,17 @@ export const assignedLink = (classId, t, what = 'all') => ({ href: `/class/${enc
 /** One of the teacher's own things ({ id, title }) by its id or words of its title; with no words, `here` (the page's
  *  own) when it is one of them. what: 'worksheet' | 'board' | 'lesson' (the AI's words). -> { it } | { error } */
 export function ownIn(ctx, all, ref, what, here = '') {
-  const list = xs => xs.slice(0, 12).map(x => `"${clean(ctx, x.title, 60)}"`).join(', ');
+  const list = xs => xs.slice(0, 12).map(x => `"${titleOf(ctx, x.title, 60)}"`).join(', ');
   const r = String(ref || '').trim();
   if (!r && here) { const h = all.find(x => x.id === here); if (h) return { it: h }; }
   if (!all.length) return no(`The teacher has no ${what}s of their own.`);
   if (!r) return no(`Say which ${what}. The teacher's ${what}s: ${list(all)}.`);
   let hit = all.filter(x => x.id === r);
-  if (!hit.length) hit = all.filter(x => fold(x.title) === fold(r));
-  if (!hit.length) hit = all.filter(x => fold(x.title).includes(fold(r)));
+  if (!hit.length) hit = all.filter(x => sameTitle(ctx, x.title, r));
+  if (!hit.length) hit = all.filter(x => titleHas(ctx, x.title, r));
   // Chat audit 4: "the regrouping lesson plan" for "Regrouping with Addition": the teacher's words without the words
   // around a name (the, lesson, plan...), each starting a word of the title.
-  if (!hit.length) hit = all.filter(x => fitsWords(x.title, r));
+  if (!hit.length) hit = all.filter(x => titleFits(ctx, x.title, r));
   // "the lesson plan you just made": what this conversation made (newest first), when the words name nothing else.
   if (!hit.length && !termsOf(r).length) { const made = madeIn(ctx); hit = made.map(id => all.find(x => x.id === id)).filter(Boolean).slice(0, 1); }
   if (hit.length > 1) { const made = madeIn(ctx), mine = hit.filter(x => made.includes(x.id)); if (mine.length === 1) hit = mine; }
@@ -136,6 +154,10 @@ export function fitsWords(title, words) {
   const hay = fold(title).split(' ');
   return terms.every(w => hay.some(h => h.startsWith(stem(w)) || (h.length > 3 && w.startsWith(stem(h)))));
 }
+/** The words (a message, as the AI got it) hold this whole title (as written or as the AI saw it). */
+export const wordsHave = (ctx, words, title) => { const w = fold(asWords(words)); return forms(ctx, title).some(f => !!f && w.includes(f)); };
+/** fitsWords on the title as written or as the AI saw it. */
+export const titleFits = (ctx, title, words) => fitsWords(title, words) || fitsWords(asWords(aiTitle(ctx && ctx.names, title)), asWords(words));
 /** The ids of what this conversation made (a lesson plan, a worksheet, a board: the made cards and finished jobs),
  *  newest first. */
 export function madeIn(ctx) {

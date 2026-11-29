@@ -67,11 +67,14 @@ test('migration 0098: after 0094, its tables and columns; boards saved before it
   assert.equal(M.ownBoard(boss, M.saveBoard(boss, { tool: 'clock', title: 'Old kind', state: {} }).board.id).kind, 'template');
 });
 
+// The draft job's service (services/manip-drafts.js start). Its POST route is retired (410: drafting with AI is in the Oomba
+// chat now, services/companion-tools.js); a job already running stays readable through GET /api/manipulatives/draft.
+const startDraft = (u, body) => { const r = D.start(u, body); return { status: r.ok ? 200 : r.code === 'notFound' ? 404 : 400, json: r.ok ? { ...r, eta: D.eta() } : { code: r.code } }; };
 test('a draft job: queued, running through its steps, done as a recent board ("New"), seen once; one at a time per teacher', async () => {
   const { boss } = world();
   const ai = standIn({ auto: false });
   try {
-    const r = await as(boss)('/api/manipulatives/draft', { method: 'POST', body: { tool: 'clock', brief: 'Two clocks at half past', grade: '2' } });
+    const r = startDraft(boss, { tool: 'clock', brief: 'Two clocks at half past', grade: '2' });
     assert.equal(r.status, 200);
     const id = r.json.job.id;
     assert.ok(['queued', 'running'].includes(r.json.job.status)); assert.equal(r.json.job.brief, 'Two clocks at half past');
@@ -84,7 +87,7 @@ test('a draft job: queued, running through its steps, done as a recent board ("N
     const again = await as(boss)('/api/manipulatives/draft');
     assert.equal(again.json.job.id, id); assert.equal(again.json.job.status, 'running');
     // One at a time: asking again gives back the one that runs; nothing new starts, the AI is not called twice.
-    const second = await as(boss)('/api/manipulatives/draft', { method: 'POST', body: { tool: 'money', brief: 'Make 75 cents' } });
+    const second = startDraft(boss, { tool: 'money', brief: 'Make 75 cents' });
     assert.equal(second.json.already, true); assert.equal(second.json.job.id, id);
     assert.equal(q.get('SELECT COUNT(*) n FROM manip_drafts WHERE owner_id=?', boss.id).n, 1);
     assert.throws(() => q.run("INSERT INTO manip_drafts(id, owner_id, tool, request, status, created_at) VALUES ('x', ?, 'clock', '{}', 'queued', 0)", boss.id), /UNIQUE/);
@@ -103,9 +106,9 @@ test('a draft job: queued, running through its steps, done as a recent board ("N
     assert.equal(cur.status, 'done'); assert.equal(cur.seen, false); assert.equal(cur.boardId, row.board_id);
     assert.equal((await as(boss)(`/api/manipulatives/draft/${id}/seen`, { method: 'POST', body: {} })).status, 200);
     assert.equal((await as(boss)('/api/manipulatives/draft')).json.job, null);
-    // The state the page starts from carries the draft and the estimate.
+    // The board is in My boards (the page no longer runs drafts: docs/decisions.md "Manipulatives and Figures AI in the chat").
     const st = (await as(boss)('/api/manipulatives/state')).json;
-    assert.ok('draft' in st && st.eta); assert.ok(st.recent.some(x => x.id === row.board_id));
+    assert.ok(st.recent.some(x => x.id === row.board_id));
     // Opening it: a recent board, theirs to go on with (no longer "New").
     const open = (await as(boss)(`/api/manipulatives/boards/${row.board_id}`)).json.board;
     assert.equal(open.fresh, false); assert.ok(M.ownBoard(boss, row.board_id).opened_at > 0);
@@ -120,7 +123,7 @@ test('the AI fails: the draft ends done with the starting board and the reason; 
   const { boss, kids } = world();
   const ai = standIn({ fail: true });
   try {
-    const r = await as(boss)('/api/manipulatives/draft', { method: 'POST', body: { tool: 'clock', brief: 'Six clocks to the quarter hour', grade: '3' } });
+    const r = startDraft(boss, { tool: 'clock', brief: 'Six clocks to the quarter hour', grade: '3' });
     await D.settled(r.json.job.id);
     const job = (await as(boss)('/api/manipulatives/draft')).json.job;
     assert.equal(job.status, 'done'); assert.equal(job.error, null); assert.equal(job.brief, 'Six clocks to the quarter hour'); assert.equal(job.grade, '3');
@@ -129,9 +132,9 @@ test('the AI fails: the draft ends done with the starting board and the reason; 
     assert.equal(q.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND kind='recent'", boss.id).n, 1, 'the starting board is in My boards');
     // A failed draft doesn't block the next one.
     const before = q.get('SELECT COUNT(*) n FROM manip_drafts').n, calls = ai.calls.length;
-    const named = await as(boss)('/api/manipulatives/draft', { method: 'POST', body: { tool: 'clock', brief: `Clocks for ${kids[0].roster_name || 'Ada Apple'}` } });
+    const named = startDraft(boss, { tool: 'clock', brief: `Clocks for ${kids[0].roster_name || 'Ada Apple'}` });
     assert.equal(named.status, 400); assert.equal(named.json.code, 'names');
-    assert.equal((await as(boss)('/api/manipulatives/draft', { method: 'POST', body: { tool: 'clock', brief: 'shit' } })).json.code, 'words');
+    assert.equal((startDraft(boss, { tool: 'clock', brief: 'shit' })).json.code, 'words');
     assert.equal(q.get('SELECT COUNT(*) n FROM manip_drafts').n, before, 'nothing stored'); assert.equal(ai.calls.length, calls, 'nothing sent');
     // Students never draft.
     assert.equal((await as(kids[0])('/api/manipulatives/draft', { method: 'POST', body: { tool: 'clock', brief: 'tell time' } })).status, 404);

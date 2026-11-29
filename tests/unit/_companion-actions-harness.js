@@ -9,6 +9,7 @@
 //   await H.refused(x, action, params, /why/, page?)   // asserts a refusal that ends "Nothing was changed." and no card
 //   H.storedTurns(x)          // the chat's stored turns (JSON text): assert nothing private is kept
 //   H.sentToAi(calls)         // everything sent to the stand-in AI (JSON text): assert no name, password or code
+//   H.storedForAi(x)          // the stored turns with each teacher message as its AI copy (names they typed are kept as typed)
 // "[student 1]" in the words is the first student named in them (Maya Brook, Leo Stone are in A).
 import './_setup.js';
 import test from 'node:test';
@@ -29,7 +30,7 @@ let server, base;
 /** Seeds the catalog, starts the app, resets rate limits before each test. Call once at the top of a test file. */
 export function boot() {
   seed({ quiet: true });
-  test.before(async () => { server = createApp().listen(0, '127.0.0.1'); await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
+  test.before(async () => { server = createApp().listen(0, '127.0.0.1'); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
   test.after(async () => { CO.hooks.create = null; server.close(); });
   test.beforeEach(() => RL._reset());
 }
@@ -77,6 +78,9 @@ export const undo = async (x, turnId) => { const r = await post('/api/companion/
 export const resultOf = (calls, i = 1) => JSON.parse(calls[i].messages.at(-1).content[0].content);
 export const storedTurns = x => (q.get("SELECT turns FROM oomba_chats WHERE owner_id=? AND surface='companion' AND ctx_key='main'", x.teacher.id) || {}).turns || '';
 export const sentToAi = calls => JSON.stringify(calls);
+/** The stored turns as they can reach the AI: each teacher message as its AI copy (chat audit 7b, "Keep your words": the
+ *  teacher's own words are kept as typed, so a name they typed is in storedTurns; assert the AI side here). */
+export const storedForAi = x => JSON.stringify((JSON.parse(storedTurns(x) || '[]') || []).map(t => (t.role === 'me' && typeof t.ai === 'string' ? { ...t, text: t.ai, ai: undefined } : t)));
 
 export async function ask(x, action, params, page = { type: 'dashboard', classId: x.A.id }, words = 'Please do it') {
   const calls = standIn((p, i) => (i === 0 ? toolUse('doAction', { action, params }) : 'Tap Do it on the card.'));

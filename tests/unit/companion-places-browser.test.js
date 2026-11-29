@@ -1,6 +1,6 @@
 // Ask Oomba in a real browser, after the owner's live audit of 27 Nov 2026 (docs/decisions.md "Oomba makes it, then
 // reports what it checked"): the bubble in the live host room (/live/host/<id>), clear of the room's controls and the
-// join code, and hidden in full screen; on the class Lessons tab; never on Studio (its own "Chat with the Builder").
+// join code, and hidden in full screen; on the class Lessons tab; docked in Studio for its teacher (#706).
 // A two-word message ("Assign it") sends with the Send button (never greyed out, no "Write a few words" warning). A
 // board Oomba made shows its card, and the card's Open button opens that exact board. Laptop and a 390 px phone,
 // light and dark. The AI is a stand-in (services/companion.js hooks.create). COMPANION_SHOTS=<dir> saves pictures.
@@ -12,6 +12,7 @@ import path from 'node:path';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
+config.companionTools = false;   // Oomba's own makeBoard / makeWorksheet (COMPANION_TOOLS=0); the chat's draft flow: companion-tools tests
 config.liveClassroom = true;
 const { q } = await import('../../server/db.js');
 const { createApp } = await import('../../server/app.js');
@@ -54,7 +55,7 @@ let server, BASE;
 test.before(async () => {
   if (skip) return;
   try { browser = await launch(); } catch { skip = 'needs Chromium'; return; }
-  server = createApp().listen(0); await new Promise(r => server.once('listening', r));
+  server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   BASE = `http://127.0.0.1:${server.address().port}`;
   const r = LS.createSession(teacher, { mode: 'wyr', audience: 'class', classId: cls.id });
   assert.ok(r.ok !== false, `live game: ${r.code}`);
@@ -106,22 +107,31 @@ test('the live host room has the bubble, clear of the controls and the join code
   }
 });
 
-test('the class Lessons tab has the bubble; Studio has none (its own Chat with the Builder)', { skip }, async () => {
+// Since "Builder in the chat (phase 3): Oomba in Studio" (#706), a teacher who builds in the chat gets the chat docked
+// in Studio on their own game, where "Chat with the Builder" was; with COMPANION_BUILD off Studio has no bubble.
+test('the class Lessons tab has the bubble; Studio docks the chat for its teacher, and has none with building in the chat off', { skip }, async () => {
   const { ctx, page, errors } = await pageFor({ width: 1280, height: 800 });
   await page.goto(`${BASE}/class/${cls.id}?view=assigned`);
   await page.waitForSelector('#oc-bubble', { state: 'visible', timeout: 15000 });
   await shot(page, 'class-lessons-tab-desktop-light');
   const r = await page.goto(`${BASE}/studio/${own.id}`);
-  if (r.status() === 200) {
+  assert.equal(r.status(), 200);
+  await page.locator('#st-dock #oc').waitFor({ timeout: 15000 });
+  const was = config.companionBuild; config.companionBuild = false;
+  try {
+    assert.equal((await page.goto(`${BASE}/studio/${own.id}`)).status(), 200);
     await page.waitForLoadState('load');
-    assert.equal(await page.$('#oc-bubble'), null, 'no Oomba bubble on Studio');
-    assert.equal(await page.$('#oc-root'), null);
-  }
+    assert.equal(await page.locator('#oc-bubble').count(), 0, 'no Oomba bubble on Studio');
+    assert.equal(await page.locator('#oc-root').count(), 0);
+  } finally { config.companionBuild = was; }
   assert.deepEqual(errors, []);
   await ctx.close();
 });
 
-test('"Assign it" sends with the Send button (never greyed out, no false warning); a made board opens from its card', { skip }, async () => {
+test('"Assign it" sends with the Send button (never greyed out, no false warning); a made board opens from its card', { skip }, async t => {
+  // (the audit 7b board card: behind COMPANION_TOOLS=0; on by default a board goes through #750's plan card)
+  const toolsWas = config.companionTools; config.companionTools = false;
+  t.after(() => { config.companionTools = toolsWas; });
   for (const [vp, tag] of [[{ width: 1366, height: 860 }, 'desktop'], [{ width: 390, height: 844 }, 'phone']]) {
     for (const scheme of ['light', 'dark']) {
       CO.reset(teacher);
@@ -140,8 +150,14 @@ test('"Assign it" sends with the Send button (never greyed out, no false warning
         if (after) return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'I made a base-ten blocks board showing 245.' }] };
         return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu_board', name: 'makeBoard', input: { tool: 'base-ten-blocks', title: 'Showing 245', steps: ['Count the hundreds, tens and ones.'], items: [{ value: 245, box: 'none' }] } }] };
       };
+      const boards = () => q.get('SELECT COUNT(*) n FROM manip_boards WHERE owner_id=?', teacher.id).n, had = boards();
       await page.fill('#oc-in', 'Set up a base-ten blocks board showing 245');
       await page.keyboard.press('Enter');
+      // Chat audit 7b: nothing is made until the teacher taps Make it on the card.
+      await page.waitForSelector('[data-act="makeDo"]', { timeout: 20000 });
+      await shot(page, `make-board-ask-${tag}-${scheme}`);
+      assert.equal(boards(), had, 'no board before the tap');
+      await page.click('[data-act="makeDo"]');
       await page.waitForSelector('[data-oc-made]', { timeout: 20000 });
       await shot(page, `made-board-card-${tag}-${scheme}`);
       const href = await page.$eval('[data-oc-made]', a => a.getAttribute('href'));

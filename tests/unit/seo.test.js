@@ -390,7 +390,7 @@ test('/teachers/live: the Oomba Live page for teachers, linked from /teachers, i
   // "Is Oomba Live free?", answered honestly: what costs nothing, what the Teacher plan adds; no amount, and a link to
   // /plans only while paid plans are on for everyone.
   const liveFaq = /<section class="lp-sec lp-alt" id="faq"[\s\S]*?<\/section>/.exec(page.text)[0];
-  assert.match(liveFaq, /<h3>Is Oomba Live free\?<\/h3>[\s\S]*?cost nothing[\s\S]*?The optional Teacher plan adds the paid tools: the Hub, Ask Oomba, the Manipulatives and their live rooms, Figures/);
+  assert.match(liveFaq, /<h3>Is Oomba Live free\?<\/h3>[\s\S]*?cost nothing[\s\S]*?The optional Teacher plan adds the paid tools: the Hub, Ask Oomba, AI drafting in the Manipulatives and Figures, and a shared daily pool of AI builds\. The Manipulatives, their live rooms and Figures are free for every teacher\./);
   assert.doesNotMatch(liveFaq, /href="\/plans"|\$\s?\d/);
   {
     const { config } = await import('../../server/config.js');

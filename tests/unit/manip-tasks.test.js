@@ -50,7 +50,7 @@ const T5 = 'rekenreks/show-7-the-5-way', TB = 'base-ten-blocks/build-and-read-2-
 const sol = (id, seed) => { const v = variation(id, seed); return { v, work: JSON.parse(JSON.stringify(v.solution)) }; };
 
 let server, base;
-test.before(async () => { server = createApp().listen(0); await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
+test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(() => { server.closeAllConnections(); server.close(); });
 const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 async function as(u, p, body) {
@@ -59,12 +59,15 @@ async function as(u, p, body) {
   return { status: r.status, json, text };
 }
 
-test('who gets in: a student whose teacher may use Manipulatives practices; another student does not', async () => {
+test('who gets in: a student of any teacher practices (the Manipulatives are free for every teacher); a student in no class does not', async () => {
   assert.equal(M.roleOf(amy), 'student');
-  assert.equal(M.canPractice(cy), false);
-  assert.equal(M.roleOf(cy), null);
+  // Cy's teacher has no Teacher plan and is not a tester: since 29 Nov Cy practices too.
+  assert.equal(M.canPractice(cy), true); assert.equal(M.roleOf(cy), 'student');
+  const dee = kid('Dee');   // in no class
+  assert.equal(M.canPractice(dee), false); assert.equal(M.roleOf(dee), null);
   assert.equal((await as(amy, '/manipulatives')).status, 200);
-  assert.equal((await as(cy, '/manipulatives')).status, 404);
+  assert.equal((await as(cy, '/manipulatives')).status, 200);
+  assert.equal((await as(dee, '/manipulatives')).status, 404);
   const st = (await as(amy, '/api/manipulatives/state')).json;
   assert.equal(st.role, 'student'); assert.deepEqual(st.practice, {});
 });

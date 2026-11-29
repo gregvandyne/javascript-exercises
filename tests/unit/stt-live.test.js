@@ -25,7 +25,7 @@ const { hasProfanity } = await import('../../server/services/textfilter.js');
 const { q } = await import('../../server/db.js');
 const { startFakeRealtime, openaiWords } = await import('../support/fake-realtime.js');
 
-const server = createApp().listen(0);
+const server = createApp().listen(0); server.keepAliveTimeout = 0;
 await new Promise(r => server.once('listening', r));
 live.attachLive(server);
 const PORT = server.address().port;

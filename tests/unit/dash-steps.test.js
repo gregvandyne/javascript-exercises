@@ -9,7 +9,7 @@ import assert from 'node:assert/strict';
 process.env.BRB_DB = ':memory:'; process.env.BRB_SILENT = '1'; process.env.LOG_REQUESTS = '0';
 process.env.BRB_DATA_DIR = fs.mkdtempSync(`${os.tmpdir()}/brb-dashsteps-`);
 
-const exe = [process.env.BRB_CHROMIUM, '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(p => p && fs.existsSync(p));
+const exe = [process.env.BRB_CHROMIUM, '/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(p => p && fs.existsSync(p));
 let chromium = null;
 try { ({ chromium } = await import('@playwright/test')); } catch { chromium = null; }
 let haveBrowser = false;
@@ -37,7 +37,7 @@ test('Steps: every shown step keeps its words; Back a step and Clear the steps t
   D.updateLayout(T, C, first.id, { name: 'Steps', widgets: [{ id: 'wfrac', type: 'fractions', x: 0, y: 0, w: 6, h: 5,
     s: { state: { tab: 'ops', mode: 'add', a: { n: 3, d: 2 }, b: { n: 4, d: 2 } } } }] });
   D.useLayout(T, C, first.id);
-  const server = createApp().listen(0); await new Promise(r => server.once('listening', r));
+  const server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   let cookie = ''; startSession({ append: (k, v) => { cookie = v.split(';')[0]; } }, T.id);
   const browser = await chromium.launch(exe ? { executablePath: exe } : {});

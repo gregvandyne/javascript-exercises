@@ -38,7 +38,7 @@ function request(port, { method = 'GET', path: p = '/', headers = {}, body } = {
   });
 }
 async function withApp(fn) {
-  const server = createApp().listen(0); await new Promise(r => server.once('listening', r));
+  const server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   try { return await fn(server.address().port); } finally { server.close(); }
 }
 /** Collect log lines written while fn runs (log() is silent under BRB_SILENT). */

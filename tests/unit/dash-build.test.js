@@ -24,7 +24,7 @@ const { createApp } = await import('../../server/app.js');
 const { tFor } = await import('../../server/i18n/index.js');
 
 // Chromium, probed before any test is declared (a test declared after a top-level await would come too late).
-const exe = [process.env.BRB_CHROMIUM, '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(p => p && fs.existsSync(p));
+const exe = [process.env.BRB_CHROMIUM, '/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(p => p && fs.existsSync(p));
 let chromium = null;
 try { ({ chromium } = await import('@playwright/test')); } catch { chromium = null; }
 let haveBrowser = false;

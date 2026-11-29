@@ -124,7 +124,7 @@ test('every language has the new words, translated', () => {
 });
 
 // ---------------------------------------------------------------- in the browser
-const exe = [process.env.BRB_CHROMIUM, '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(p => p && fs.existsSync(p));
+const exe = [process.env.BRB_CHROMIUM, '/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(p => p && fs.existsSync(p));
 let chromium = null;
 try { ({ chromium } = await import('@playwright/test')); } catch { chromium = null; }
 let haveBrowser = false;
@@ -151,7 +151,7 @@ async function setup() {
     { id: 'wbal', type: 'algebra', x: 0, y: 0, w: 9, h: 9, s: { state: { tab: 'balance', balance: { x: 5, lx: 3, lu: 5, rx: 2, ru: 10, show: false, where: 'right', hist: [] } } } },
     { id: 'wtil', type: 'algebra', x: 0, y: 9, w: 9, h: 8, s: { state: { tiles: [{ k: 'x', neg: false }, { k: 'x', neg: true }, { k: '1', neg: false }] } } }] });
   D.useLayout(T, C, first.id);
-  const server = createApp().listen(0); await new Promise(r => server.once('listening', r));
+  const server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
   const browser = await chromium.launch(exe ? { executablePath: exe } : {});

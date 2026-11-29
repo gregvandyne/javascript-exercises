@@ -29,7 +29,7 @@ const course = C.getCourse('cs-quest');
 const gameStep = C.steps(course, '1b').find(s => s.game), plainStep = C.steps(course, '1b').find(s => !s.game);
 
 let server, base;
-before(async () => { server = createApp().listen(0); await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
+before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 after(() => server.close());
 const req = (path, { user } = {}) => fetch(base + path, { redirect: 'manual', headers: user ? { cookie: cookieFor(user.id) } : {} });
 

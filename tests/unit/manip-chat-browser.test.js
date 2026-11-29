@@ -3,7 +3,7 @@
 // on a laptop "Draft with AI" opens the panel docked on the right ("Sees:" this board) and the board narrows beside it;
 // a change Oomba makes lands on the board and Undo under the answer (and the board's own Undo) bring the old board back;
 // an unrelated request leaves the board alone; a refresh mid-answer loses nothing; a failed answer is calm and Try again
-// keeps the words. On an iPhone 13 the panel is a sheet above the tab bar that minimizes to the round Oomba bubble at
+// keeps the words. On an iPhone 13 the panel is a sheet to the bottom of the screen (the tab bar steps aside, #546) that minimizes to the round Oomba bubble at
 // the bottom right (a dot when Oomba answered meanwhile) and opens again; Escape minimizes. The AI is a stand-in
 // (services/companion.js hooks.create) answering with the board's tool. MANIP_SHOTS=<dir> also saves pictures.
 import './_setup.js';
@@ -29,7 +29,7 @@ const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.sp
 let server, BASE, browser;
 test.before(async () => {
   if (skip) return;
-  server = createApp().listen(0); await new Promise(r => server.once('listening', r));
+  server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   BASE = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] });
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
@@ -85,7 +85,10 @@ test('laptop: Draft with AI opens Oomba docked on the right; a change lands on t
     const p = await rect(page, '#oc'), b = await rect(page, '#mp-board');
     assert.equal(Math.round(p.right), 1440, 'docked on the right'); assert.ok(p.w >= 320 && p.w <= 440);
     assert.ok(b.right <= p.x + 1, 'the board is beside the panel, not under it'); assert.ok(b.w < boardW, 'the board narrowed');
-    assert.match(await page.textContent('#oc'), /Tell me the lesson you’d like on this Clock board/);
+    // Draft with AI starts the chat's board card for this tool (services/companion-tools.js): the tool is known, so it
+    // is not asked; a message about this board still changes it right here (changeBoard).
+    await page.waitForSelector('.mk-ask select[data-mk-q="grade"]', { timeout: 15000 });
+    assert.doesNotMatch(await page.locator('.mk-ask').last().textContent(), /Which tool/);
     await send(page, 'Four clocks at half past for grade 2');
     await page.waitForSelector('.oc-change [data-act="mundo"]', { timeout: 15000 });
     assert.ok(await clocks(page) > before, 'the new board is on the screen');
@@ -148,31 +151,36 @@ test('a refresh mid-answer loses nothing; a failed answer is calm and Try again 
     await page.waitForFunction(() => /Sure, here you go/.test(document.getElementById('oc-log').textContent), null, { timeout: 15000 });
     assert.equal(await page.locator('[data-c="retry"]').count(), 0);
     assert.equal((await page.locator('.oc-msg.me').allTextContents()).filter(x => x === 'Now make them quarter hours').length, 1, 'sent again once, not twice');
-    // Contact details never go anywhere: taken out before the message is kept or sent.
+    // Contact details never go to the AI: taken out of the copy it gets. The teacher's own words are kept and shown as
+    // typed ("Keep your words", chat audit 7b).
     await send(page, 'Call 555-123-4567 later');
-    await page.waitForFunction(() => /Call \[phone\] later/.test(document.getElementById('oc-log').textContent), null, { timeout: 15000 });
+    await page.waitForFunction(() => /Call 555-123-4567 later/.test(document.getElementById('oc-log').textContent), null, { timeout: 15000 });
+    await C.allSettled();
     assert.ok(A.calls.every(c => !/555-123-4567/.test(JSON.stringify(c.messages))));
     assert.deepEqual(errors, []);
     await ctx.close();
   } finally { CO.hooks.create = null; await C.allSettled(); CO.reset(boss); }
 });
 
-test('iPhone 13: a sheet above the tab bar; minimized to the Oomba bubble bottom right (a dot for a new answer); opens again', { skip }, async () => {
+test('iPhone 13: a sheet to the bottom (the tab bar steps aside); minimized to the Oomba bubble bottom right (a dot for a new answer); opens again', { skip }, async () => {
   const A = ai([{ wait: true, json: { reply: 'Here are four clocks at half past.', action: { op: 'replace', draft: board } } }]);
   try {
     const { ctx, page, errors } = await open('#clock', { ...devices['iPhone 13'] });
     const vw = page.viewportSize().width, vh = page.viewportSize().height;
     await page.click('#oc-bubble');
     await page.waitForSelector('#oc:not([hidden])');
-    const tab = await rect(page, '.tabbar'), p = await rect(page, '#oc');
-    assert.ok(Math.abs(p.bottom - tab.y) <= 1, 'the sheet sits on the tab bar'); assert.ok(p.w >= vw - 1, 'full width');
+    // The tab bar steps aside while the chat is open and the sheet reaches the bottom of the screen (#546, a39c5013b)
+    const p = await rect(page, '#oc');
+    assert.equal(await page.locator('.tabbar').isHidden(), true, 'no tab bar while the chat is open');
+    assert.ok(Math.abs(p.bottom - vh) <= 1, 'the sheet reaches the bottom of the screen'); assert.ok(p.w >= vw - 1, 'full width');
     await send(page, 'Four clocks at half past');
     await page.waitForSelector('.oc-wait');
     await shot(page, 'iphone13-open');
     await page.click('[data-c="min"]');
     await page.waitForSelector('#oc-bubble:not([hidden])');
     assert.equal(await page.locator('#oc').isHidden(), true);
-    const bub = await rect(page, '#oc-bubble');
+    assert.equal(await page.locator('.tabbar').isVisible(), true, 'the tab bar is back once minimized');
+    const tab = await rect(page, '.tabbar'), bub = await rect(page, '#oc-bubble');
     assert.ok(bub.right <= vw - 8 && bub.right >= vw - 30, 'at the right'); assert.ok(bub.bottom <= tab.y - 8 && bub.bottom >= tab.y - 30, 'just above the tab bar');
     assert.ok(bub.w >= 44 && bub.h >= 44);
     assert.equal(await page.locator('#oc-bubble .oc-dot').isHidden(), true);

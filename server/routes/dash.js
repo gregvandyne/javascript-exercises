@@ -245,7 +245,7 @@ router.get('/dash/pictures/:pid', (req, res) => {
   res.set({ 'Cache-Control': 'private, max-age=600', Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff' });
   const p = D.getPicture(req.params.pid);
   if (!p || !D.canSeePicture(req.user, p) || !fs.existsSync(D.picFile(p.id))) return res.status(404).end();
-  res.type('jpg').sendFile(D.picFile(p.id));
+  res.type('jpg').sendFile(D.picFile(p.id), { dotfiles: 'allow' });   // our own path (see routes/games.js /shots)
 });
 
 // ---------------------------------------------------------------- what screens check
@@ -369,7 +369,7 @@ router.get('/dash/pdfs/:pid', (req, res) => {
   res.set({ 'Cache-Control': 'private, no-store', Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'", 'Cross-Origin-Resource-Policy': 'same-origin', 'Referrer-Policy': 'no-referrer' });
   const p = D.getPicture(req.params.pid);
   if (!p || !D.canSeePdf(req.user, p) || !fs.existsSync(D.pdfFile(p.id))) return res.status(404).end();
-  res.type('application/pdf').set('Content-Disposition', 'inline; filename="document.pdf"').sendFile(D.pdfFile(p.id));
+  res.type('application/pdf').set('Content-Disposition', 'inline; filename="document.pdf"').sendFile(D.pdfFile(p.id), { dotfiles: 'allow' });
 });
 
 // ================================================================ stage 2: everyday widgets

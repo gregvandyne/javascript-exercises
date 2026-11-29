@@ -2,6 +2,7 @@
 // and the console-error watch. Nothing here knows a password: they come from env, are typed into the sign-in form and
 // are never printed.
 import { test, expect } from '@playwright/test';
+import { SHOT } from './shot.js';
 
 /** The smoke accounts and class from env. -> { teacher, student, className, missing: [names of unset variables] } */
 export function smokeEnv(env = process.env) {
@@ -20,11 +21,12 @@ export function needAccounts() {
   test.skip(SMOKE.missing.length > 0, `Signed-in journeys skipped: set ${SMOKE.missing.join(', ')} (docs/smoke-test.md)`);
 }
 
-/** A screenshot for a journey step, saved in test-results/ beside the test and attached to the report. */
+/** A screenshot for a journey step, saved in test-results/ beside the test and attached to the report. At CSS scale
+ *  (shot.js): at the phone's device scale, a screenshot could leave the next taps in a game frame landing elsewhere. */
 export async function step(page, testInfo, name) {
   const n = String((testInfo.__smokeStep = (testInfo.__smokeStep || 0) + 1)).padStart(2, '0');
   const file = testInfo.outputPath(`${n}-${name.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}.png`);
-  await page.screenshot({ path: file });
+  await page.screenshot({ path: file, ...SHOT });
   await testInfo.attach(`${n} ${name}`, { path: file, contentType: 'image/png' });
 }
 

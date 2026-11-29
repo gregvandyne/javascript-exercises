@@ -53,7 +53,7 @@ config.arcade = true;   // the arcade Builder (the kit, Kit 2, the 2D art); the 
 config.builderFullForAll = false;   // these tests cover a regular maker's limits (BUILDER_FULL_FOR_ALL: builder-trusted.test.js)
 config.anthropicKey = 'sk-ant-test-fake';
 const fsmod = await import('node:fs');
-const exe = process.env.BRB_CHROMIUM || ['/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'].find(f => fsmod.existsSync(f));
+const exe = process.env.BRB_CHROMIUM || ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'].find(f => fsmod.existsSync(f));
 const auth = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const { runTurn, providerName } = await import('../../server/builder/agent.js');

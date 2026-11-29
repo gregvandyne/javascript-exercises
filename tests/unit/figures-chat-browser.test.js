@@ -32,7 +32,7 @@ const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.sp
 let server, BASE, browser;
 test.before(async () => {
   if (skip) return;
-  server = createApp().listen(0); await new Promise(r => server.once('listening', r));
+  server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   BASE = `http://127.0.0.1:${server.address().port}`;
   browser = await chromium.launch({ ...(exe ? { executablePath: exe } : {}), args: ['--no-sandbox'] });
   if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
@@ -96,9 +96,20 @@ test('on a laptop: describe on the menu, the progress card, a refresh mid-draft,
     await page.selectOption('#fgd-grade', '4');
     await noSideScroll(page);
     await shot(page, 'home-describe');
+    // "Describe what you need" puts the request in the Oomba chat with its draft card (docs/decisions.md "Manipulatives
+    // and Figures AI in the chat (29 Nov)"): nothing is made there until Make it (tests/unit/companion-tools*.test.js).
+    const n0 = F.listWorksheets(boss).length;
+    await page.click('#fgd-go');
+    await page.waitForSelector('#oc:not([hidden]) .mk-ask, #oc:not([hidden]) .mk-plan');
+    assert.equal(F.listWorksheets(boss).length, n0, 'nothing made from the menu');
+    await C.allSettled(); CO.reset(boss);
+    // On a worksheet's own page, a message drafts it right there (the page workflow, editWorksheet).
+    const id = F.createWorksheet(boss, { grade: '4' }).id;
+    await page.goto(`${BASE}/figures/worksheets/${id}?ai=1`);
+    await page.waitForSelector('#oc:not([hidden]) #oc-in');
     stand.hold();
-    await Promise.all([page.waitForURL(/\/figures\/worksheets\/[A-Za-z0-9]+/), page.click('#fgd-go')]);
-    const id = /worksheets\/([A-Za-z0-9]+)/.exec(page.url())[1];
+    await page.fill('#oc-in', 'Area and perimeter of rectangles for grade 4, 8 questions, a couple of word problems');
+    await page.press('#oc-in', 'Enter');
     // The chat is open beside the builder with the progress card: four steps, an estimate, "you can close this page".
     await page.waitForSelector('#oc:not([hidden]) .oc-steps li.cur');
     assert.equal(await page.locator('.oc-steps li').count(), 4);

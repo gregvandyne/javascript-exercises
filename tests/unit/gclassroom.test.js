@@ -37,7 +37,7 @@ const LS = await import('../../server/services/classlive-sessions.js');
 const { gcLiveAnnounce } = await import('../../server/routes/gclassroom.js');
 
 let server, base;
-test.before(async () => { server = createApp().listen(0, '127.0.0.1'); await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
+test.before(async () => { server = createApp().listen(0, '127.0.0.1'); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 test.after(async () => { server.close(); await fake.close(); await room.close(); });
 // Most tests walk the two-step flow (GOOGLE_CLASSROOM_SCOPES=read); the one-consent flow (full, the default) has its own tests.
 const ON = { googleClientId: 'test-client.apps.googleusercontent.com', googleClientSecret: 'fake-test-secret', googleClassroom: true, googleTokenKey: parseTokenKey(KEY).key, classroomApiBase: room.url, googleClassroomScopes: 'read' };

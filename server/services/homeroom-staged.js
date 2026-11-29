@@ -18,7 +18,7 @@ import * as HO from './homeroom-handouts.js';
 import * as HL from './homeroom-lessons.js';
 import * as games from './games.js';
 import { codeOf } from './game-sets.js';
-import { toolAccess } from './teacher-tools.js';
+import { freeToolAccess } from './teacher-tools.js';
 import { DEFAULT_GROUPS } from '../../public/js/homeroom-seats.js';
 import { toolOf as manipTool } from '../../public/js/manip-data.js';
 
@@ -33,7 +33,8 @@ export const TOOLS = {
   manipulatives: { icon: '🧮', href: '/manipulatives', on: () => config.manipulatives },
   figures: { icon: '📐', href: '/figures', on: () => config.figures },
 };
-const toolOk = (u, k) => !!TOOLS[k] && toolAccess(u, TOOLS[k].on()) === 'yes';
+// Free for every school staff member (services/teacher-tools.js freeToolAccess), behind each tool's switch.
+const toolOk = (u, k) => !!TOOLS[k] && freeToolAccess(u, TOOLS[k].on()) === 'yes';
 
 /** What is stored for the class (every teacher's items, unresolved). */
 export function storedOf(classId) {

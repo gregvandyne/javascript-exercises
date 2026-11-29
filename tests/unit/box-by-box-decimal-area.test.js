@@ -122,7 +122,7 @@ test('which methods decimals offer, what is saved, and what the server takes (ol
 });
 
 // ---------------------------------------------------------------- on a phone, three in a row
-const exe = [process.env.BRB_CHROMIUM, '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find((p) => p && fs.existsSync(p));
+const exe = [process.env.BRB_CHROMIUM, '/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find((p) => p && fs.existsSync(p));
 let chromium = null;
 try { ({ chromium } = await import('playwright')); } catch { chromium = null; }
 let haveBrowser = false;

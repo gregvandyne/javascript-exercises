@@ -22,7 +22,7 @@ friends.addByCode(owner, friend.friend_code); friends.accept(friend, owner.id);
 friends.addByCode(pending, owner.friend_code); // pending only, never accepted
 
 let server, base;
-before(async () => { server = createApp().listen(0); await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
+before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
 after(() => server.close());
 
 test('private: owner and admin only (not friends, not strangers, not visitors)', () => {

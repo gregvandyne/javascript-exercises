@@ -266,7 +266,7 @@ test('the SDK passes the site theme (plumbing only); frames without one leave it
   assert.match(sdk, /motion: INIT\.motion === 'reduce' \|\| INIT\.motion === 'full' \? INIT\.motion : ''/);
 });
 
-const server = createApp().listen(0);
+const server = createApp().listen(0); server.keepAliveTimeout = 0;
 await new Promise(r => server.once('listening', r));
 const BASE = `http://127.0.0.1:${server.address().port}`;
 test.after(() => server.close());

@@ -26,7 +26,7 @@ const { SANDBOX, frameCsp } = await import('../../server/services/frame.js');
 const { scanVersion } = await import('../../server/services/scanner.js');
 seed({ quiet: true });
 
-const server = createApp().listen(0);
+const server = createApp().listen(0); server.keepAliveTimeout = 0;
 await new Promise(r => server.once('listening', r));
 const BASE = `http://127.0.0.1:${server.address().port}`;
 test.after(() => { server.closeAllConnections(); server.close(); fs.rmSync(process.env.BRB_DATA_DIR, { recursive: true, force: true }); });

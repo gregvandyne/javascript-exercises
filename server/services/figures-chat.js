@@ -3,7 +3,7 @@
 // worksheet has no chat of its own: the companion (services/companion.js) knows it is on a Figures worksheet or test and
 // has this page's tool, editWorksheet. What stays here is the workflow itself, unchanged:
 //
-// - Who: whoever may make figures (services/figures.js canMake: the Teacher plan gate), on their own worksheet, test or
+// - Who: whoever may make figures (services/figures.js canMake: every school staff member), on their own worksheet, test or
 //   lesson set only. Students and kids never see it.
 // - What the AI gets, built HERE from the teacher's own worksheet (sheetContext): its kind (worksheet or test), title,
 //   grade and language, and each question by number (its figure's kind and data, its question, how it is answered, its
@@ -369,7 +369,11 @@ export function applyPlan(u, w0, plan, { first = false } = {}) {
 export function undoPlan(u, w0, data) {
   const w = F.ownWorksheet(u, w0.id); if (!w) return { ok: false, code: 'notFound' };
   let order = F.itemsOf(w.id).map(it => it.id), skipped = 0;
-  for (const x of [...(data.items || [])].reverse()) {
+  // Questions taken off go back last, in their old order (lowest place first), so several taken off at once (a whole
+  // set replaced: services/companion-tools.js) come back where they were.
+  const items = [...(data.items || [])].reverse();
+  items.sort((a, b) => (a.gone && b.gone ? (a.before.pos || 0) - (b.before.pos || 0) : a.gone ? 1 : b.gone ? -1 : 0));
+  for (const x of items) {
     const cur = rowOf(x.id);
     if (x.added) { if (cur && cur.set_id === w.id && hashOf(cur) === x.after) { q.run('DELETE FROM question_set_items WHERE id=?', x.id); order = order.filter(i => i !== x.id); } else if (cur) skipped++; continue; }
     if (x.gone) {

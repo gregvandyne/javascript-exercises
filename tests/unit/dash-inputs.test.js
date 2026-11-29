@@ -74,7 +74,7 @@ test('one shared field: every stepper with a number between − and + types thro
 });
 
 // ---------------------------------------------------------------- in the browser
-const exe = [process.env.BRB_CHROMIUM, '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(p => p && fs.existsSync(p));
+const exe = [process.env.BRB_CHROMIUM, '/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome'].find(p => p && fs.existsSync(p));
 let chromium = null;
 try { ({ chromium } = await import('@playwright/test')); } catch { chromium = null; }
 // A browser is there when one starts (the pinned one, else Playwright's own, its headless shell included).
@@ -109,7 +109,7 @@ async function setup() {
   ];
   D.updateLayout(T, C, first.id, { name: 'Test', widgets });
   D.useLayout(T, C, first.id);
-  const server = createApp().listen(0); await new Promise(r => server.once('listening', r));
+  const server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
   const base = `http://127.0.0.1:${server.address().port}`;
   const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
   const browser = await chromium.launch(exe ? { executablePath: exe } : {});

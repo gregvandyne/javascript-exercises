@@ -68,11 +68,11 @@ test('migrations 0092 and 0093: there once, in order, their tables and columns e
   assert.equal(q.get('SELECT COUNT(*) n FROM manip_work WHERE session_id=?', s.id).n, 0, 'ON DELETE CASCADE');
 });
 
-test('hidden: signed out, students without a session, teachers, grown-ups get the normal 404; the admin gets a noindex page', async () => {
+test('hidden: signed out, students of no class and grown-ups get the normal 404; every teacher and the admin get a noindex page', async () => {
   const w = world();
   const grown = createUser({ username: 'ManipParent', password: 'secret123', accountType: 'grownup' });
-  // (b1's teacher T may not use Manipulatives: no practice for b1; a1's class is the admin's, see below)
-  for (const who of [null, w.b1, w.T, grown]) {
+  const loner = getUser(S.createSchoolAccount(boss, w.oak.id, { rosterName: 'Lou Loner' }).user.id);   // a student in no class
+  for (const who of [null, loner, grown]) {
     const page = await as(who)('/manipulatives');
     assert.equal(page.status, 404, `page for ${who ? who.username : 'signed out'}`);
     assert.doesNotMatch(page.text, /Math manipulatives|manip\.js|manipulatives\.css/, 'the normal 404 page, nothing of the tool');
@@ -85,15 +85,17 @@ test('hidden: signed out, students without a session, teachers, grown-ups get th
   assert.match(ok.text, /<meta name="robots" content="noindex/);
   assert.match(ok.text, /\/js\/manip\.js/);
   await withFlags({ manipulatives: false }, async () => assert.equal((await as(boss)('/manipulatives')).status, 404, 'MANIPULATIVES=0 hides it from the admin too'));
-  await withFlags({ manipulativesUsers: [w.T.username.toLowerCase(), w.b1.username.toLowerCase()] }, async () => {
-    assert.equal((await as(w.T)('/manipulatives')).status, 200, 'an allowlisted teacher');
-    // (docs/decisions.md "Manipulatives: tasks you can practice and assign": the students of a class whose teacher may
-    // use Manipulatives practice its tasks, as students, never as hosts)
+  // Free for every teacher (docs/decisions.md "Manipulatives and Figures free for every teacher (29 Nov)"): T, with no
+  // plan and off the tester list, hosts.
+  const tp = await as(w.T)('/manipulatives');
+  assert.equal(tp.status, 200, 'every teacher'); assert.match(tp.text, /data-role="host"/);
+  // (docs/decisions.md "Manipulatives: tasks you can practice and assign": the students of a class whose teacher may
+  // use Manipulatives practice its tasks, as students, never as hosts)
+  await withFlags({ manipulativesUsers: [w.b1.username.toLowerCase()] }, async () => {
     const b = await as(w.b1)('/manipulatives');
     assert.equal(b.status, 200, 'their teacher may use it: practice');
     assert.match(b.text, /data-role="student"/, 'the allowlist is for staff only: a student is a student');
   });
-  await withFlags({ manipulativesUsers: [w.b1.username.toLowerCase()] }, async () => assert.equal((await as(w.b1)('/manipulatives')).status, 404, 'a student on the list alone: nothing'));
   assert.match((await as(w.a1)('/manipulatives')).text, /data-role="student"/, 'the admin\'s class: practice');
 });
 
@@ -101,8 +103,18 @@ test('no link to it anywhere: menus, the home page, the sitemap and robots.txt',
   for (const p of ['/sitemap.xml', '/robots.txt']) assert.doesNotMatch((await as(boss)(p)).text, /manipulatives/i, p);
   // The teacher pages show the tool's video ("See it in action", server/views/see-it.js, approved by the owner on
   // 22 Nov 2026) but never link into the tool.
-  for (const p of ['/', '/teachers']) assert.doesNotMatch((await as(boss)(p)).text, /<(?:a|link|form)\b[^>]*(?:href|action)="[^"]*\/manipulatives/i, p); // links only: the icon sprite /icons/oomba/manipulatives.svg is not a link
-  for (const f of ['server/views/layout.js', 'server/seo.js', 'server/routes/seo.js']) assert.doesNotMatch(fs.readFileSync(path.join(ROOT, f), 'utf8'), /manipulatives/i, f);
+  // Since #542 (869bc7dba) the /teachers cards link the tool for staff who can already open it, and only for them:
+  // visitors get its video. Since #743/#750 (29 Nov) every school teacher can open it, so the teacher gets the link too.
+  const LINK = /<(?:a|link|form)\b[^>]*(?:href|action)="[^"]*\/manipulatives/i; // links only: the icon sprite /icons/oomba/manipulatives.svg is not a link
+  const w = world();
+  for (const who of [null, w.T, boss]) for (const p of ['/', '/teachers']) {
+    const text = (await as(who)(p)).text, label = `${p} for ${who ? who.username : 'signed out'}`;
+    if (who && p === '/teachers') assert.match(text, LINK, label);
+    else assert.doesNotMatch(text, LINK, label);
+  }
+  // No path to it in the layout, the SEO code or the sitemap (a comment naming the tool is fine: layout.js explains the
+  // Teaching tools menu, which every teacher has since #743).
+  for (const f of ['server/views/layout.js', 'server/seo.js', 'server/routes/seo.js']) assert.doesNotMatch(fs.readFileSync(path.join(ROOT, f), 'utf8'), /\/manipulatives/i, f);
 });
 
 test('live sessions belong to a teacher and one of their classes; only that class\'s students join, the code alone grants nothing', async () => {
@@ -116,8 +128,9 @@ test('live sessions belong to a teacher and one of their classes; only that clas
   assert.equal((await as(w.a1)('/api/manipulatives/live/join', { method: 'POST', body: { code: code.toLowerCase() } })).status, 200);
   // A student of another class who has the code: refused exactly like a wrong code.
   const out = await as(w.b1)('/api/manipulatives/live/join', { method: 'POST', body: { code } });
-  assert.equal(out.status, 404, 'no page access at all');
-  assert.equal((await as(w.b1)('/manipulatives')).status, 404);
+  assert.equal(out.status, 404, 'refused like a wrong code');
+  // (b1 practises their own teacher's tasks, but never sees this class's session)
+  assert.deepEqual((await as(w.b1)('/api/manipulatives/state')).json.sessions, []);
   assert.equal(M.join(w.b1, { code }).code, 'notFound');
   assert.equal(M.join(w.b1, { code: 'ZZZZ2222' }).code, 'notFound', 'the same answer as a wrong code');
   // A new session for the class ends the one before it.
@@ -266,6 +279,9 @@ test('sticky notes and labels go through the site\'s word rules; boards are rebu
   assert.equal(st.__ann.notes.length, 12); assert.deepEqual([st.__ann.notes[0].x, st.__ann.notes[0].y], [1, 0]); assert.equal(st.__ann.strokes[0].c, '#FF6B4A');
 });
 
+// The draft job's service (services/manip-drafts.js start); its POST route is retired (410: drafting with AI is in the Oomba
+// chat now, services/companion-tools.js, which runs the same runDraft / sanitizeDraft).
+const startDraft = (u, body) => { const r = DR.start(u, body); return { status: r.ok ? 200 : r.code === 'notFound' ? 404 : 400, json: r.ok ? r : { code: r.code } }; };
 test('the AI drafter: hosts only, through the site\'s AI client with the configured model; no names in; the model says what, the code checks it and lays it out', async () => {
   const w = world();
   const calls = [];
@@ -276,7 +292,7 @@ test('the AI drafter: hosts only, through the site\'s AI client with the configu
     const times = ['3:00', '7:30', '9:15', '11:45', '3:00', '12:10', '6:05', '25:99'];
     reply = { title: 'What time is it? '.repeat(10), steps: ['Write the time under each clock.', 'damn shit', 'Visit www.example.com'], items: times.map(t => ({ time: t, box: 'answer', x: 0.5, y: 0.5 })) };
     // The draft runs on the server (services/manip-drafts.js): the answer is the job; it lands as a recent board.
-    const started = await as(boss)('/api/manipulatives/draft', { method: 'POST', body: { tool: 'clock', brief: 'Create 8 different clocks with different times for my students to determine the time of each', task: 'not a real task' } });
+    const started = startDraft(boss, { tool: 'clock', brief: 'Create 8 different clocks with different times for my students to determine the time of each', task: 'not a real task' });
     assert.equal(started.status, 200); assert.ok(started.json.job.id);
     await DR.settled(started.json.job.id);
     const job = (await as(boss)('/api/manipulatives/draft')).json.job;
@@ -304,9 +320,9 @@ test('the AI drafter: hosts only, through the site\'s AI client with the configu
     assert.deepEqual(boxes.map(o => o.st.key).slice(0, 2), ['3:00', '7:30']);
     // A student's name in the brief never reaches the AI.
     const n = calls.length;
-    const named = await as(boss)('/api/manipulatives/draft', { method: 'POST', body: { tool: 'clock', brief: 'A clock lesson for Ada and her friends' } });
+    const named = startDraft(boss, { tool: 'clock', brief: 'A clock lesson for Ada and her friends' });
     assert.equal(named.status, 400); assert.equal(named.json.code, 'names'); assert.equal(calls.length, n);
-    assert.equal((await as(boss)('/api/manipulatives/draft', { method: 'POST', body: { tool: 'clock', brief: 'shit' } })).json.code, 'words');
+    assert.equal((startDraft(boss, { tool: 'clock', brief: 'shit' })).json.code, 'words');
     // More than 12 asked for: 12, and the step says so.
     reply = { title: 'Lots', steps: ['Read each clock.'], items: Array.from({ length: 20 }, (_, i) => ({ time: `${(i % 12) + 1}:${String((i * 5) % 60).padStart(2, '0')}`, box: 'answer' })) };
     const big = (await M.draftLesson(boss, { tool: 'clock', brief: 'twenty clocks please' })).draft;

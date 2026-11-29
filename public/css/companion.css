@@ -8,6 +8,11 @@
 .oc-bubble{z-index:46}
 @media (max-width:820px){.oc-bubble{width:56px;height:56px;inset-inline-end:14px;bottom:calc(var(--oc-bottom) + 14px)}.oc-bubble .oc-mark{width:56px;height:56px}}
 body.oc-hide #oc-root,body.oc-hide .oc-bubble{display:none!important}
+/* The closed bubble never sits on a button (chat audit 7b: Reorder on the class Lessons tab at 390): it rises just above
+   one that is under it (--oc-lift, companion.js), and on a phone the page's end leaves room for it, as for the tab bar. */
+#oc-root>.oc-bubble,body>.oc-bubble{transform:translateY(calc(-1 * var(--oc-lift, 0px)));transition:transform .18s ease}
+@media (prefers-reduced-motion:reduce){#oc-root>.oc-bubble,body>.oc-bubble{transition:none}}
+@media (max-width:820px){body:not(.oc-on):has(#oc-root>.oc-bubble:not([hidden])){padding-bottom:calc(var(--tabbar) + env(safe-area-inset-bottom) + 84px)}}
 /* The dashboard: the bubble ends the layout bar, never over a widget; the panel runs the full height (no top bar). */
 .dash-foot .oc-bubble{position:static;width:48px;height:48px;flex:none;box-shadow:0 3px 10px rgba(20,20,20,.18);margin-inline-start:4px}
 .dash-foot .oc-bubble .oc-mark{width:48px;height:48px}
@@ -28,6 +33,18 @@ body.lv-projector .oc{top:0}
 .oc-ctx{display:inline-flex;align-items:center;gap:6px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .oc-ctx i{flex:none;display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--accent-press)}
 .oc-ctx b{font-weight:800;color:var(--text);overflow:hidden;text-overflow:ellipsis}
+/* A phone (chat audit 7b, "Sees: Roo..."): the page's name wraps to a second line instead of being cut to a few letters;
+   the whole line is its title and label (companion.js). */
+@media (max-width:600px){
+  /* its own row under the title, as wide as the header (the header's buttons stay beside the title) */
+  .oc-head:has(.oc-ctx){flex-wrap:wrap;row-gap:0}
+  .oc-head:has(.oc-ctx) .oc-who{display:contents}
+  .oc-head:has(.oc-ctx) .oc-who h2{flex:1 1 0;min-width:0}
+  .oc-head:has(.oc-ctx) .oc-sub{order:9;flex:1 1 100%;min-width:0;white-space:normal;padding-inline-start:46px}
+  .oc-ctx{align-items:flex-start;white-space:normal}
+  .oc-ctx i{margin-top:.45em}
+  .oc-ctx b{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow-wrap:anywhere;line-height:1.25}
+}
 .oc-msg.bot{max-width:calc(100% - 36px)}
 .oc-p{margin:0}
 .oc-ul{margin:0;padding-inline-start:18px;display:flex;flex-direction:column;gap:4px}

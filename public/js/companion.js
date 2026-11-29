@@ -29,6 +29,7 @@ import * as BUS from '/js/oomba-bus.js';
 import { greeting } from '/js/companion-greet.js';
 import { formatText, copyText } from '/js/oomba-text.js';
 import * as CBD from '/js/companion-build.js';
+import * as CTD from '/js/companion-tools.js';
 
 const raw = document.body.dataset.oc;
 const PAGE = raw ? (() => { try { return JSON.parse(raw); } catch { return null; } })() : null;
@@ -83,7 +84,8 @@ function start() {
     // The dashboard: at the end of its layout bar. The live host room: at the end of its top bar, so it never covers
     // the room's controls or the join code (the owner's live audit, 27 Nov 2026); it hides in full screen (below).
     bubbleHost: dash && !views ? document.getElementById('dash-foot') : PAGE.type === 'live' ? document.querySelector('.lv-host > .lv-bar') : null,
-    subHtml: `<span class="oc-ctx"><i aria-hidden="true"></i>${esc(L('sees'))} <b id="oc-sees">${esc(label())}</b></span>`,
+    // (the whole "Sees: <page>" as its title and label: a long class name wraps to two lines on a phone; chat audit 7b)
+    subHtml: `<span class="oc-ctx" title="${esc(`${L('sees')} ${label()}`)}" aria-label="${esc(`${L('sees')} ${label()}`)}"><i aria-hidden="true"></i>${esc(L('sees'))} <b id="oc-sees">${esc(label())}</b></span>`,
     headExtra: `<button type="button" class="oc-hbtn" id="oc-hist-btn" aria-label="${esc(L('history'))}" title="${esc(L('history'))}" aria-expanded="false" aria-controls="oc-hist">${ic('🕘', 20)}</button><button type="button" class="oc-hbtn" id="oc-new" aria-label="${esc(L('newChat'))}" title="${esc(L('newChat'))}">${ic('✏️', 20)}</button>`,
     aboveRow: '<div class="oc-bookmode" id="oc-bookmode" hidden></div><div class="oc-attach" id="oc-attach" hidden></div><div class="oc-listen" id="oc-listen" role="status" hidden></div>',
     toolsStart: `<button type="button" class="oc-ibtn" id="oc-attach-btn" aria-label="${esc(L('attach'))}" title="${esc(L('attach'))}">${ic('📎', 22)}</button><input type="file" id="oc-file" accept="${DOC_ACCEPT},${IMG_ACCEPT}" hidden>`,
@@ -122,16 +124,62 @@ function start() {
       via('onUndo', r);
     },
     onQuote: q => via('onQuote', q),
-    onMode: m => { if (m !== 'open') stopMic(); if (m !== 'open' && docked()) setTimeout(() => chat.setMode('open', { focus: false, user: false }), 0); via('onMode', m); },
+    onMode: m => { setTimeout(() => dodgeSoon(), 0); if (m !== 'open') stopMic(); if (m !== 'open' && docked()) setTimeout(() => chat.setMode('open', { focus: false, user: false }), 0); via('onMode', m); },
     onSync: c => { if (S.sent) { S.sent = false; setFile(null); } drawBookMode(c); autoCheck(c); via('onSync', c); },
   });
   ref.chat = chat;
+  /** "Sees: <page>" in the header, with the whole of it as the line's title and label. */
+  function seesText() {
+    const b = document.getElementById('oc-sees'); if (!b) return;
+    b.textContent = label();
+    const line = b.closest('.oc-ctx'); if (line) { const all = `${L('sees')} ${label()}`; line.title = all; line.setAttribute('aria-label', all); }
+  }
+  // The closed bubble never sits on a button (chat audit 7b: Reorder on the class Lessons tab at 390): when a button,
+  // link or field is under it, it rises just above it (--oc-lift); the page's end leaves room for it (companion.css).
+  // Not where it is part of a bar (the dashboard's layout bar, the live room's top bar).
+  const CLICKY = 'a[href],button,input,select,textarea,summary,label,[role="button"],[tabindex]:not([tabindex="-1"])';
+  function underBubble(b, r, lift) {
+    const top = r.top - lift, pts = [[r.left + 6, top + 6], [r.right - 6, top + 6], [r.left + 6, top + r.height - 6], [r.right - 6, top + r.height - 6], [r.left + r.width / 2, top + r.height / 2]];
+    let hit = null;
+    for (const [px, py] of pts) {
+      for (const el of document.elementsFromPoint(px, py)) {
+        if (el === b || b.contains(el)) continue;
+        const c = el.closest(CLICKY);
+        if (c && !c.closest('#oc-root, .tabbar, .topbar, .oc-bubble')) { const cr = c.getBoundingClientRect(); if (!hit || cr.top < hit.top) hit = cr; }
+        break;   // only what is right under the bubble
+      }
+    }
+    return hit;
+  }
+  let dodgeAt = 0;
+  function dodge() {
+    dodgeAt = 0;
+    const b = document.getElementById('oc-bubble');
+    if (!b || b.hidden || b.closest('.dash-foot, .lv-bar')) return;
+    b.style.setProperty('--oc-lift', '0px');
+    const r = b.getBoundingClientRect(); if (!r.width) return;
+    const bar = document.querySelector('.topbar'), floor = (bar ? bar.getBoundingClientRect().bottom : 0) + 8;
+    let lift = 0;
+    for (let k = 0; k < 4; k++) {
+      const hit = underBubble(b, r, lift); if (!hit) break;
+      const next = Math.ceil(r.bottom - hit.top + 8);
+      if (next <= lift || r.top - next < floor) { lift = 0; break; }
+      lift = next;
+    }
+    b.style.setProperty('--oc-lift', `${lift}px`);
+  }
+  const dodgeSoon = () => { if (!dodgeAt) dodgeAt = requestAnimationFrame(() => setTimeout(dodge, 60)); };
+  addEventListener('scroll', dodgeSoon, { passive: true });
+  addEventListener('resize', dodgeSoon);
+  addEventListener('load', dodgeSoon);
+  dodgeSoon();
   CBD.setChat(chat);   // the Builder in the chat (public/js/companion-build.js)
+  CTD.setChat(chat);   // boards, worksheets and tests made in the chat (public/js/companion-tools.js)
   BUS.setChat(chat);
   // The header: "Sees: <the page>", and a page's own title (Studio: "Oomba · <game title>").
   const titleEl = document.getElementById('oc-title'), titleAs = titleEl ? titleEl.textContent : '';
   const heads = () => {
-    const b = document.getElementById('oc-sees'); if (b) b.textContent = label();
+    seesText();
     const a = BUS.page(), tt = a && a.title ? a.title() : '';
     if (titleEl) titleEl.textContent = tt ? String(tt).slice(0, 80) : titleAs;
   };
@@ -367,11 +415,11 @@ function start() {
     const blob = m.parts.length ? new Blob(m.parts, { type: (m.rec && m.rec.mimeType || 'audio/webm').split(';')[0] }) : null;
     m.parts = [];
     if (!m.upload || m.cancel || !blob) { box.classList.remove('interim'); box.readOnly = false; return; }
-    await upload(m, blob);
+    await uploadClip(m, blob);
   }
-  /** The clip, uploaded once to be turned into words. When that fails too (the live words failed already), the clip is
+  /** (Not "upload": that name is the attachments' upload above, and a second declaration replaced it.) The clip, uploaded once to be turned into words. When that fails too (the live words failed already), the clip is
    *  kept here in the page, never on the server, with Try again until the teacher dismisses it, so no words are lost. */
-  async function upload(m, blob) {
+  async function uploadClip(m, blob) {
     try {
       const res = await fetch('/api/companion/transcribe', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': blob.type, 'X-Clip-Ms': String(Date.now() - m.t0), ...(m.live && m.live.liveId ? { 'X-Live-Id': m.live.liveId } : {}) }, body: blob });
       const data = await res.json().catch(() => ({}));
@@ -388,7 +436,7 @@ function start() {
     el.onclick = e => {
       const b = e.target.closest('[data-lost]'); if (!b) return;
       if (b.dataset.lost === 'drop') { lostClip(null); return; }
-      b.disabled = true; upload(k.m, k.blob);
+      b.disabled = true; uploadClip(k.m, k.blob);
     };
   }
   function drawMic(m) {
@@ -413,9 +461,11 @@ function start() {
     if (n.sources && n.sources.length) parts.push(webHtml(n.sources));
     if (n.proposal) parts.push(proposalHtml(x, n.proposal));
     if (n.handoff) parts.push(handoffHtml(x, n.handoff));
+    if (n.makeAsk) parts.push(makeAskHtml(x, n.makeAsk));
     if (n.made) parts.push(madeHtml(n.made, x.change && x.change.kind === 'made' && x.change.undone));
     if (n.jobs && n.jobs.length) parts.push(jobsHtml(x, n.jobs));
     if (n.build) parts.push(CBD.cardHtml(x, n.build));
+    if (n.make) parts.push(CTD.cardHtml(x, n.make));
     if (n.pick) parts.push(pickHtml(x, n.pick));
     if (n.ask) parts.push(askHtml(x, n.ask));
     if (n.classNew) parts.push(classHtml(x, n.classNew));
@@ -461,6 +511,13 @@ function start() {
     if (m.failed) return `<div class="oc-made oc-made-no" role="note"><p>${ic('⚠️', 16)} ${esc(L(`made.no.${m.kind}`))}</p></div>`;
     return `<div class="oc-made" data-made="${esc(m.kind)}"><h4>${ic(ico, 18)} <span dir="auto">${esc(m.title || '')}</span></h4><p class="oc-hsub">${ic('✓', 14)} ${esc(t(`js.companion.made.${m.kind}`, { n: m.n || 0 }))}</p><div class="oc-acts"><a class="btn btn-sm btn-primary" href="${esc(m.href)}" data-oc-made="${esc(m.id)}">${esc(L(`made.open.${m.kind}`))}</a></div></div>`;
   }
+  /** A board or a lesson plan Oomba got ready (chat audit 7b): "Make the board ...?" with Make it and Not now. Nothing is made until Make
+   *  it; the card after it is the board as saved, with Open and Undo. */
+  function makeAskHtml(x, p) {
+    if (p.state !== 'open') return `<div class="oc-change oc-cls done"><p class="oc-state">${ic(p.state === 'made' ? '✓' : '➖', 16)} ${esc(L(p.state === 'made' ? 'make.made' : 'make.declined'))}</p></div>`;
+    const lesson = p.kind === 'lesson';
+    return `<div class="oc-change oc-cls oc-makeask" data-make="${esc(p.kind)}"><p>${ic(lesson ? '📝' : '🧮', 20)} <b dir="auto">${esc(t(lesson ? 'js.companion.make.askLesson' : 'js.companion.make.askBoard', { title: p.title || '' }))}</b></p><p class="oc-hsub">${esc(t(lesson ? 'js.companion.make.subLesson' : 'js.companion.make.subBoard', { n: p.n || 0 }))}</p><div class="oc-acts"><button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="makeDo" data-turn="${esc(x.id)}">${ic('✓', 16)} ${esc(L('make.do'))}</button><button type="button" class="btn btn-sm" data-c="act" data-act="makeNo" data-turn="${esc(x.id)}">${esc(L('make.notNow'))}</button></div></div>`;
+  }
   /** Background jobs (services/oomba-jobs.js): one card per make an answer started. Waiting or making: a spinner and
    *  "Making the worksheet..."; done: the same card the answer itself shows (open that exact worksheet, lesson or board);
    *  failed: the reason in plain words and Try again (once). The chat's polling fills them in (working() below). */
@@ -468,6 +525,7 @@ function start() {
   function jobsHtml(x, list) {
     return `<div class="oc-jobs">${list.map(j => {
       if (j.kind === 'game') return CBD.jobHtml(x, j);
+      if (CTD.isKind(j.kind)) return CTD.jobHtml(x, j);
       if (j.state === 'done' && j.made) return madeHtml(j.made);
       const ico = { board: '🧮', sheet: '📐', lesson: '📝' }[j.kind] || '✨';
       const head = `<h4>${ic(ico, 18)} <span dir="auto">${esc(j.title || L(`job.kind.${j.kind}`))}</span></h4>`;
@@ -531,7 +589,7 @@ function start() {
   // accounts, deletes, students' screens or posts outside the site, and Do it / Not now. Add students has a box for the
   // names (sent with the tap only, never to Oomba's AI); a join request a box for the name on the class list.
   // An action's icon (add one here with a new action; ✨ otherwise).
-  const ACT_ICON = { addStudents: '🧒', changeDue: '📅', unassign: '➖', renameClass: '✏️', newJoinCode: '🔑', archiveClass: '🗄️', restoreClass: '♻️', resetPassword: '🔒', removeStudent: '🚪', moveStudent: '🔀', addCoTeacher: '🧑‍🏫', approveJoin: '✅', declineJoin: '🚫', takeAttendance: '📋', setSupport: '🤝', makeGroups: '👥', handOut: '📤', takeBack: '↩️', needsSeen: '👀', needsSnooze: '⏰', startClass: '▶️', endClass: '⏹️', parentsView: '🏠', hostLive: '📡', endLive: '🏁', startTimer: '⏳', pauseTimer: '✋', resetTimer: '🔄', eyesUp: '👀', quickCheck: '👍', endCheck: '✅', pickName: '🙋', pushToScreens: '📤', endPush: '📥', assignLesson: '📚', assignWorksheet: '📐', assignBoard: '🧮', createUnit: '🗂️', renameUnit: '✏️', reorderAssignment: '⬆️', postToClassroom: '📤', renameWorksheet: '✏️', deleteWorksheet: '🗑️', renameBoard: '✏️', duplicateBoard: '📋', deleteBoard: '🗑️', duplicateLesson: '📋', deleteLesson: '🗑️' };
+  const ACT_ICON = { addStudents: '🧒', changeDue: '📅', unassign: '➖', renameClass: '✏️', newJoinCode: '🔑', archiveClass: '🗄️', restoreClass: '♻️', resetPassword: '🔒', removeStudent: '🚪', moveStudent: '🔀', addCoTeacher: '🧑‍🏫', approveJoin: '✅', declineJoin: '🚫', takeAttendance: '📋', setSupport: '🤝', makeGroups: '👥', handOut: '📤', takeBack: '↩️', needsSeen: '👀', needsSnooze: '⏰', startClass: '▶️', endClass: '⏹️', parentsView: '🏠', hostLive: '📡', endLive: '🏁', startTimer: '⏳', pauseTimer: '✋', resetTimer: '🔄', eyesUp: '👀', quickCheck: '👍', endCheck: '✅', pickName: '🙋', pushToScreens: '📤', endPush: '📥', assignLesson: '📚', assignWorksheet: '📐', assignBoard: '🧮', createUnit: '🗂️', renameUnit: '✏️', reorderAssignment: '⬆️', postToClassroom: '📤', renameWorksheet: '✏️', deleteWorksheet: '🗑️', renameBoard: '✏️', duplicateBoard: '📋', deleteBoard: '🗑️', duplicateLesson: '📋', deleteLesson: '🗑️', editActivity: '✏️', editLessonPlan: '📝' };
   function actionHtml(x, p) {
     if (!p) return '';
     if (p.state !== 'open') {
@@ -684,6 +742,7 @@ function start() {
   });
   async function onAct(act, turn, btn) {
     if (/^build[A-Z]/.test(act)) return CBD.onAct(act, turn, btn);
+    if (/^mk[A-Z]/.test(act)) return CTD.onAct(act, turn, btn);
     if (!turn) return null;
     if (act === 'askOther') { const box = $('oc-in'); box.focus(); return null; }
     if (act === 'bookOther') {
@@ -727,8 +786,9 @@ function start() {
         if (PAGE && pageNow().type === 'book' && pageNow().bookId === id) { chat.took(r.chat); location.href = '/library/make'; return null; }
       }
       if (act === 'go' && r.href) { chat.took(r.chat); store.set('oc:companion', 'open'); location.href = r.href; return null; }
-      // An option without a target: sent as the teacher's answer, as if typed.
-      if (act === 'askPick' && r.text) { chat.took(r.chat); setTimeout(() => chat.send(r.text), 0); return null; }
+      // An option without a target: sent as the teacher's answer, with the card it answers (the server answers it
+      // against that card's own request, however many turns ago it was: chat audit 7b).
+      if (act === 'askPick' && r.text) { chat.took(r.chat); setTimeout(() => chat.send(r.text, r.answers ? { extra: { answers: r.answers } } : {}), 0); return null; }
       // A day plan's card: the board's plan pill follows (public/js/homeroom-plan.js listens).
       if (r && 'plan' in r) document.dispatchEvent(new CustomEvent('oomba:plan', { detail: { classId: r.classId, plan: r.plan } }));
       if (r && r.toast) toast(r.toast);
@@ -842,7 +902,7 @@ function start() {
       const v = e.detail && e.detail.view;
       dash = v === 'dashboard'; PAGE.type = dash ? 'dashboard' : v === 'homeroom' ? 'homeroom' : 'class';
       watchEyes(); sync();
-      const b = document.getElementById('oc-sees'); if (b) b.textContent = label();
+      seesText();
     });
     sync();
     const hl = dash && store.get('oc-hl');

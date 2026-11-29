@@ -37,7 +37,8 @@ export async function openGame(o = {}) {
   browser ||= await chromium.launch({ ...launchOpts, args: [...(launchOpts.args || []), '--autoplay-policy=no-user-gesture-required'] });
   const phone = o.phone !== false;
   const scheme = o.dark ? { colorScheme: 'dark' } : {};
-  const ctx = await browser.newContext(phone ? { viewport: { width: o.width || 390, height: o.height || 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce', ...scheme } : { viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce', ...scheme });
+  // (o.device: a device's whole context settings instead, e.g. Playwright's devices['iPhone 13'] with its device scale)
+  const ctx = await browser.newContext(o.device ? { ...o.device, reducedMotion: 'reduce', ...scheme } : phone ? { viewport: { width: o.width || 390, height: o.height || 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce', ...scheme } : { viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce', ...scheme });
   // what reaches the device's own speech (must stay empty: the AI voice only)
   await ctx.addInitScript('(() => { try { const P = window.SpeechSynthesis && SpeechSynthesis.prototype; if (!P) return; const s = P.speak; window.__device = []; P.speak = function (u) { window.__device.push(u && u.text); return s.call(this, u); }; } catch (e) {} })();');
   const lang = o.lang || 'en';
