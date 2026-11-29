@@ -5347,6 +5347,8 @@
         "plan": "Aqui está o plano. Ainda não foi construído: toque em Construir quando estiver bom.",
         "building": "Estou construindo agora. O cartão abaixo mostra cada etapa enquanto acontece.",
         "change": "Enviei suas palavras ao Builder exatamente como você escreveu. A versão {n} está sendo construída no cartão abaixo, e a versão {prev} continua funcionando enquanto você espera.",
+        "noLive": "O jogo ao vivo ainda não está disponível para jogos feitos no Builder, então não enviei isso ao Builder e “{title}” continua como está.",
+        "noLiveBoard": "O jogo ao vivo ainda não está disponível para jogos feitos no Builder, então não enviei isso ao Builder e “{title}” continua como está. Para jogar junto com a turma toda, use o Oomba Live: Tabuleiro Cérebro com perguntas sobre o mesmo tema, e cada aluno responde no próprio dispositivo. Peça e eu abro um para a sua turma.",
         "lesson": "Estou preparando o plano de aula. O cartão abaixo se completa quando estiver pronto.",
         "noSchool": "Um plano de aula é salvo nas aulas de uma escola, e esta conta ainda não tem escola no Oomba, então nada foi criado."
       },
@@ -5437,6 +5439,7 @@
         "devices": "Joguei em {devices}, cada rodada funcionou e a verificação de segurança foi aprovada.",
         "played": "Joguei até o fim, cada rodada funcionou e a verificação de segurança foi aprovada.",
         "students": "Os alunos só veem quando você atribui ou apresenta ao vivo.",
+        "studentsAssign": "Os alunos só veem quando você atribui.",
         "playFail": "Joguei e {why}, então ainda não está pronto para os alunos. Diga o que mudar ou toque em Mudar.",
         "noEnd": "não chegou ao fim",
         "scanFail": "A verificação de segurança encontrou algo para corrigir, então ainda não está pronto para os alunos. Diga o que mudar ou toque em Mudar.",

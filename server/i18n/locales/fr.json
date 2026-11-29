@@ -5346,6 +5346,8 @@
         "plan": "Voici le plan. Rien n’est encore construit : appuie sur Construire quand il te convient.",
         "building": "Je le construis maintenant. La carte ci-dessous montre chaque étape au fur et à mesure.",
         "change": "J’ai envoyé tes mots au Builder exactement comme tu les as écrits. La version {n} se construit sur la carte ci-dessous, et la version {prev} fonctionne toujours pendant que tu attends.",
+        "noLive": "Le jeu en direct n’est pas encore disponible pour les jeux créés dans le Builder : je ne l’ai donc pas envoyé au Builder, et « {title} » reste tel quel.",
+        "noLiveBoard": "Le jeu en direct n’est pas encore disponible pour les jeux créés dans le Builder : je ne l’ai donc pas envoyé au Builder, et « {title} » reste tel quel. Pour jouer ensemble avec toute la classe, utilise Oomba Live : Plateau Cerveau avec des questions sur le même thème, chaque élève répondant sur son propre appareil. Demande-le-moi et j’en ouvre un pour ta classe.",
         "lesson": "Je prépare la fiche de séance. Sa carte ci-dessous se remplit quand elle est prête.",
         "noSchool": "Une fiche de séance est enregistrée dans les leçons d’une école, et ce compte n’a pas encore d’école sur Oomba. Rien n’a donc été créé."
       },
@@ -5436,6 +5438,7 @@
         "devices": "Je l’ai joué sur {devices}, chaque manche a fonctionné et le contrôle de sécurité est réussi.",
         "played": "Je l’ai joué jusqu’au bout, chaque manche a fonctionné et le contrôle de sécurité est réussi.",
         "students": "Les élèves ne le voient que lorsque tu l’assignes ou le lances en direct.",
+        "studentsAssign": "Les élèves ne le voient que lorsque tu l’assignes.",
         "playFail": "Je l’ai joué et {why}, il n’est donc pas encore prêt pour les élèves. Dis-moi quoi changer, ou appuie sur Modifier.",
         "noEnd": "il n’est pas allé jusqu’au bout",
         "scanFail": "Le contrôle de sécurité a trouvé quelque chose à corriger, il n’est donc pas encore prêt pour les élèves. Dis-moi quoi changer, ou appuie sur Modifier.",

@@ -135,6 +135,15 @@ export async function submit({ user, game, text = '', pro = false, uploadIds = [
   // Trusted makers (the admin, school staff, class teachers) always build with the Pro model (usage.js trustedMaker).
   if (trustedMaker(user)) pro = true;
   // The teacher-only classroom types (a class survey, an exit ticket) come only from staff and class teachers.
+  // A game started by /build/new's "I'll just describe it" with Classroom activity picked (routes/studio.js POST
+  // /api/studio/new describe): an empty game whose Builder state keeps the plan it starts with (state.start: the
+  // activity kind, chat: true), so the first message builds an activity on the canvas starter as a draft and its first
+  // save is Version 1; no starter is saved for a game the teacher has not built yet (docs/decisions.md "Builder in the
+  // chat and Studio: audit 6").
+  if (!plan && !continueOf && !game.current_version_id && !jobs.has(game.id)) {
+    const st = loadChat(game.id).state;
+    if (st && st.start && typeof st.start === 'object' && st.start.kind === 'activity') plan = { ...st.start, told: String(text || '') };
+  }
   // An activity's, or a game plan's that carries a brief from Oomba's chat (brief: true, chat audit 3: the brief is the
   // first message, word for word); any other game plan still sends its own sentence.
   const told = plan && typeof plan.told === 'string' && (plan.kind === 'activity' || plan.brief === true) ? plan.told.replace(/\r\n/g, '\n').trim().slice(0, MAX_INPUT) : '';

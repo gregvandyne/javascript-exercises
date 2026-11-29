@@ -1748,7 +1748,8 @@ function messagesFor(history, text, meta, image, quote = null) {
   const add = (role, content) => { if (out.length && out[out.length - 1].role === role && typeof content === 'string' && typeof out[out.length - 1].content === 'string') out[out.length - 1].content += `\n${content}`; else out.push({ role, content }); };
   for (const x of history) {
     if (x.role === 'me') add('user', `${quoted(x.quote, x.text)}${x.meta && x.meta.file ? `\n[Attached earlier: ${x.meta.file.kind === 'image' ? 'a picture' : `"${x.meta.file.name}", file id ${x.meta.file.id}`}]` : ''}`);
-    else if (x.text) add('assistant', x.text);
+    // a game card's build as it stands now (companion-build.js jobsNote: done, stopped, or still building)
+    else if (x.text) add('assistant', `${x.text}${CB.jobsNote(x.note)}`);
   }
   const file = meta && meta.file;
   const note = file ? (file.kind === 'image' ? (image ? '[The teacher attached this picture.]' : '[The teacher attached a picture that is no longer kept.]') : `[The teacher attached "${file.name}" (${file.pages || 1} pages), file id ${file.id}: read it with readUpload.]`) : '';

@@ -138,6 +138,9 @@ function lineOf(g) {
   parts.push(L(g.scan === 'pass' ? 'line.scanPass' : 'line.scanFail'));
   return parts.join(' · ');
 }
+/** Host live, only for a game that can be played live: live play for games made in the Builder stays hidden for now
+ *  (the server's card says live: true only when it can be; docs/decisions.md "Builder in the chat and Studio: audit 6"). */
+const hostBtn = j => (j.game && j.game.live === true ? `<a class="btn btn-sm" href="/live?game=${encodeURIComponent(j.gameId)}">${ic('📡', 16)} ${esc(L('btn.host'))}</a>` : '');
 function doneHtml(x, j, head) {
   const g = j.game;
   if (g.versionId && inStudio(j.gameId)) return compactHtml(x, j, head);
@@ -153,20 +156,20 @@ function doneHtml(x, j, head) {
   const shownN = (list.find(v => v.id === vid) || {}).number || g.number;
   const vpick = list.length > 1 ? `<label class="ocb-vers"><span>${ic('🕘', 14)} ${esc(L('versions'))}</span><select data-ocb-vers="${esc(j.id)}" data-game="${esc(j.gameId)}" aria-label="${esc(L('versions'))}">${list.map(v => `<option value="${esc(v.id)}"${v.id === vid ? ' selected' : ''}>${esc(L('versionOf', { n: v.number, total: list[0].number }))}</option>`).join('')}</select></label>` : '';
   const changed = (g.changed || []).length ? `<div class="ocb-changed"><b>${esc(L('changed'))}</b><ul>${g.changed.map(c => `<li dir="auto">${esc(c)}</li>`).join('')}</ul></div>` : '';
-  const acts = `<div class="oc-acts"><button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="buildPlay" data-turn="${esc(x.id)}" data-v="${esc(pvKey(j.gameId, vid))}">${ic('▶️', 16)} ${esc(L('btn.play'))}</button>${change}${g.ok ? `<button type="button" class="btn btn-sm" data-c="act" data-act="buildAssign" data-turn="${esc(x.id)}" data-v="${esc(j.id)}">${ic('🎒', 16)} ${esc(L('btn.assign'))}</button><a class="btn btn-sm" href="/live?game=${encodeURIComponent(j.gameId)}">${ic('📡', 16)} ${esc(L('btn.host'))}</a>` : ''}${big}</div>`;
+  const acts = `<div class="oc-acts"><button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="buildPlay" data-turn="${esc(x.id)}" data-v="${esc(pvKey(j.gameId, vid))}">${ic('▶️', 16)} ${esc(L('btn.play'))}</button>${change}${g.ok ? `<button type="button" class="btn btn-sm" data-c="act" data-act="buildAssign" data-turn="${esc(x.id)}" data-v="${esc(j.id)}">${ic('🎒', 16)} ${esc(L('btn.assign'))}</button>${hostBtn(j)}` : ''}${big}</div>`;
   const line = vid === g.versionId ? `<p class="ocb-line">${g.ok ? ic('✓', 14) : ic('⚠️', 14)} ${esc(lineOf(g))}</p>` : `<p class="ocb-line">${ic('🕘', 14)} ${esc(L('olderShown', { n: shownN, newest: g.number }))}</p>`;
   return `<div class="oc-made ocb-game ocb-done${g.ok ? '' : ' ocb-warn'}" data-ocb-done="${esc(j.id)}">${say}${head}${previewHtml(j.gameId, vid, j.title)}${vpick}${line}${changed}${acts}</div>`;
 }
 
 /** The done card in Studio: no preview (the big one is beside the chat), "Showing big on the left" for the version on
- *  screen (Show it big for another), the checks' line, what changed, and Change, Assign and Host live. */
+ *  screen (Show it big for another), the checks' line, what changed, and Change, Assign and (where it can be live) Host live. */
 function compactHtml(x, j, head) {
   const g = j.game, st = studio();
   const shown = st && st.shown === g.versionId;
   const where = shown ? `<p class="ocb-big">${ic('🖥️', 16)} ${esc(L(window.matchMedia('(min-width: 961px)').matches ? 'showingBig' : 'showingBigAbove'))}</p>` : `<div class="oc-acts"><button type="button" class="btn btn-sm" data-c="act" data-act="buildShow" data-turn="${esc(x.id)}" data-v="${esc(g.versionId)}">${ic('🖥️', 16)} ${esc(L('btn.showBig'))}</button></div>`;
   const changed = (g.changed || []).length ? `<div class="ocb-changed"><b>${esc(L('changed'))}</b><ul>${g.changed.map(c => `<li dir="auto">${esc(c)}</li>`).join('')}</ul></div>` : '';
   const change = `<button type="button" class="btn btn-sm" data-c="act" data-act="buildChange" data-turn="${esc(x.id)}" data-v="${esc(j.id)}">${ic('✏️', 16)} ${esc(L('btn.change'))}</button>`;
-  const acts = `<div class="oc-acts">${g.ok ? `<button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="buildAssign" data-turn="${esc(x.id)}" data-v="${esc(j.id)}">${ic('🎒', 16)} ${esc(L('btn.assign'))}</button><a class="btn btn-sm" href="/live?game=${encodeURIComponent(j.gameId)}">${ic('📡', 16)} ${esc(L('btn.host'))}</a>` : ''}${change}</div>`;
+  const acts = `<div class="oc-acts">${g.ok ? `<button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="buildAssign" data-turn="${esc(x.id)}" data-v="${esc(j.id)}">${ic('🎒', 16)} ${esc(L('btn.assign'))}</button>${hostBtn(j)}` : ''}${change}</div>`;
   return `<div class="oc-made ocb-game ocb-done ocb-compact${g.ok ? '' : ' ocb-warn'}" data-ocb-done="${esc(j.id)}">${`<p class="ocb-say" dir="auto">${esc(g.say || '')}</p>`}${head}${where}<p class="ocb-line">${g.ok ? ic('✓', 14) : ic('⚠️', 14)} ${esc(lineOf(g))}</p>${changed}${acts}</div>`;
 }
 

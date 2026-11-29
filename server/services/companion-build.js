@@ -34,7 +34,12 @@ import * as turns from '../builder/turns.js';
 import { loadChat } from '../builder/chat.js';
 import { turnsLeft } from '../builder/usage.js';
 import { previewUrl } from '../builder/tools.js';
-import { usesPlan } from '../builder/plan.js';
+import { usesPlan, liveNotOfPage } from '../builder/plan.js';
+import { asksForLive } from '../builder/prompt.js';
+import { liveOn } from './classlive-sessions.js';
+import { canHost as liveCanHost } from './classlive-access.js';
+import { quickModes } from './quick-live.js';
+import { lookup, CODES } from '../i18n/index.js';
 import { studentNames, scrub } from '../builder/lesson.js';
 import { SANDBOX } from './frame.js';
 import * as PT from './playthrough.js';
@@ -384,6 +389,34 @@ function changeJob(g, words, lang) {
   const base = turns.newestVersion(g.gameId) || 0;
   return { ...card, gameId: g.gameId, mode: 'change', base, baseId: cur.current_version_id || null, input: { gameId: g.gameId, text: words, lang: lang || 'en', mode: 'change', base, cid: uid(16) } };
 }
+// ---------------------------------------------------------------- live play (docs/decisions.md "Builder in the chat and Studio: audit 6")
+// The owner (28 Nov 2026): live play for classroom games made in the Builder stays hidden for now. So nothing in the
+// chat offers it (the done card has no Host live, Oomba's prompt says so), and a request to make such a game live is
+// never sent to its Builder (its safety check took "Make it a live game" for chat between players and stopped it): the
+// app answers in its own words and points to Oomba Live (Brain Board) for whole-class play.
+/** Is live play hidden for this game? Yes unless its page can be live (it loads the live pack, or plan.js liveNotOfPage
+ *  finds no reason it cannot: a game on the Oomba Kit with the arcade side on), and live games are on at all. */
+export function liveHidden(gameId) {
+  if (!liveOn()) return true;
+  const g = games.getGame(String(gameId || '')); if (!g) return true;
+  const cur = g.current_version_id ? games.getVersion(g.current_version_id) : null;
+  if (!cur) return !config.arcade;
+  if (/\/packs\/live\.js/.test(cur.html)) return false;
+  return !!liveNotOfPage(cur.html, loadChat(g.id).state);
+}
+// "Make it a live game", "turn this into a live class game", "host it live", "multiplayer", Oomba Live; and the app's
+// own live words in every language (Studio's button and its fixed message). Never "where penguins live" or "3 lives".
+const LIVE_ASK = /\b(?:make|turn|change)\s+(?:it|this|that|the game|this game|that game)\s+(?:into\s+)?(?:an?\s+)?live\b|\blive[- ](?:class |classroom |multiplayer )?(?:game|version|mode|play|session|quiz)s?\b|\b(?:host|play|run)\s+(?:it\s+|this\s+|the game\s+|this game\s+)?live\b|\bmulti-?player\b|\bplay(?:ed)? (?:it )?together\b/i;
+let liveWords = null;
+const fixedLive = () => liveWords || (liveWords = new Set(CODES.flatMap(c => ['js.studio.liveLine.make', 'live.entry.studioAskText'].map(k => fold(lookup(c, k) || ''))).filter(Boolean)));
+/** Does this message ask for live play? The AI's own reading (the tool's live field, any language) or the words. */
+export const asksLive = (words, flagged = false) => flagged === true || asksForLive(words) || LIVE_ASK.test(String(words || '')) || fixedLive().has(fold(words));
+/** The app's answer to a live request for such a game: nothing goes to the Builder, the game stays as it is, and Oomba
+ *  Live's Brain Board is suggested for whole-class play when this teacher can host it. */
+function noLiveText(u, title, t) {
+  const board = liveOn() && liveCanHost(u) && quickModes().includes('board');
+  return t(board ? 'js.companion-build.reply.noLiveBoard' : 'js.companion-build.reply.noLive', { title });
+}
 /** changeGame: the teacher's message, exactly as they wrote it (after the chat's own scrubber), to that game's
  *  Builder. No tap, no rewrite; the Builder screens it like any message. A job follows it (the card above).
  *  In Studio (page 'game', checked by pageOf) the message goes to the game on screen, unless the AI named another
@@ -400,6 +433,10 @@ export function changeTool(i, ctx) {
     : (want && want !== 'last' && (named || list.find(x => fold(x.title).includes(want) || want.includes(fold(x.title))))) || list[0];
   const words = clip(String(ctx.text || ''), 2000).trim();
   if (!words) return { result: { error: 'Nothing to send.' }, step: { k: 'briefNo' } };
+  if (asksLive(words, i.live) && liveHidden(g.gameId)) {
+    ctx.out.buildReply = noLiveText(u, scrub(g.title, studentNames(u)).text, t);
+    return { result: { sent: false, liveUnavailable: true, game: g.title, note: 'Live play is not available yet for games made in the Builder, so nothing was sent to its Builder and the game is unchanged. The app says so in its own words and suggests Oomba Live (Brain Board) for whole-class play. Never say it is being made live.' }, step: { k: 'briefNo' } };
+  }
   const jobs = (ctx.out.jobs ||= []);
   if (jobs.some(j => j.kind === 'game' && j.gameId === g.gameId)) return { result: { error: 'This message already went to that game.' }, step: { k: 'briefNo' } };
   if (jobs.length >= J.LIMITS.PER_ANSWER || J.liveCount(u.id) + jobs.length >= J.LIMITS.QUEUE_MAX) return { result: { error: 'The teacher already has many things being made: ask them to send this again once some cards are done. Nothing was sent.' }, step: { k: 'briefNo' } };
@@ -423,6 +460,10 @@ export function studioSend(u, gameId, text, lang = 'en') {
   const words = clip(scrub(String(text || '').replace(/\r\n/g, '\n'), studentNames(u)).text, 2000).trim();
   if (!words) return { ok: false, code: 'notFound' };
   const t = tFor(lang);
+  // Studio offers no live button for such a game (routes/studio.js liveClassState offer); a page loaded before says so too.
+  if (asksLive(words) && liveHidden(g.gameId)) {
+    return C.addTurn(u, SURFACE, KEY, { me: { text: words, meta: { page: { type: 'game', gameId: g.gameId, version: g.version }, lang } }, text: noLiveText(u, scrub(g.title, studentNames(u)).text, t), apply: () => ({}) });
+  }
   const job = changeJob(g, words, lang);
   const { input, ...shown } = job;
   return C.addTurn(u, SURFACE, KEY, {
@@ -454,7 +495,7 @@ export function sayOf(c, lang = 'en') {
   const list = c.views.map(d => t(`js.companion-build.dev.${d}`));
   let joined = list.join(', ');
   try { joined = new Intl.ListFormat(lang, { style: 'long', type: 'conjunction' }).format(list); } catch { /* the plain list */ }
-  return `${list.length ? t('js.companion-build.say.devices', { devices: joined }) : t('js.companion-build.say.played')} ${t('js.companion-build.say.students')}`;
+  return `${list.length ? t('js.companion-build.say.devices', { devices: joined }) : t('js.companion-build.say.played')} ${t(c.live ? 'js.companion-build.say.students' : 'js.companion-build.say.studentsAssign')}`;
 }
 /** What the Builder said in one build (its reply and any question it asked), for the card: plain text, short. */
 export function builderSaid(gameId, turnId) {
@@ -493,7 +534,7 @@ export async function resultFor(user, input, base) {
   const { views, probs } = checkedOn(g.id, v.number);
   const reason = played === 'fail' && report ? PT.reasonText(report, tFor(input.lang || 'en')) : '';
   const ok = scan === 'pass' && played === 'pass';
-  return { card: { ok, versionId: v.id, number: v.number, title: g.title, scan, played, views, probs, reason: clip(reason, 160), changed: input.mode === 'change' ? notesOf(v) : [] } };
+  return { card: { ok, versionId: v.id, number: v.number, title: g.title, scan, played, views, probs, reason: clip(reason, 160), changed: input.mode === 'change' ? notesOf(v) : [], live: !liveHidden(g.id) } };
 }
 J.defineKind('game', {
   async run(user, input, row) {
@@ -599,6 +640,33 @@ export function news(u, { not = '' } = {}) {
   return list.map(n => ({ kind: n.kind, gameId: n.gameId, title: n.title }));
 }
 
+// ---------------------------------------------------------------- what the AI knows about builds
+// The chat's own words for a change ("Version 2 is building on the card below") stay in the conversation after the build
+// ends, and the AI read only those words: after the Builder's safety check stopped a build, the next answer said
+// "Version 2, the live one, is still building" (docs/decisions.md "Builder in the chat and Studio: audit 6"). Each Oomba
+// turn with a game card now carries, for the AI only, how that build stands now (from the card itself), and the system
+// prompt says what is building right now.
+const NOT_BUILT = { refused: 'the Builder\'s safety check stopped that message, so nothing was built', nothing: 'the Builder saved nothing (it answered or asked instead)' };
+/** One line per game card of an Oomba turn, as it stands now (for the AI only), or ''. */
+export function jobsNote(note) {
+  const out = [];
+  for (const j of (note && note.jobs) || []) {
+    if (!j || j.kind !== 'game') continue;
+    const title = `"${clip(j.title || '', 60)}"`;
+    if (j.state === 'done' && j.game && j.game.versionId) out.push(`${title}: that build is over; it made version ${j.game.number}.`);
+    else if (j.state === 'done' && j.game) out.push(`${title}: that build is over: ${NOT_BUILT[j.game.why] || 'nothing was built'}. No new version; nothing is building for it now.`);
+    else if (j.state === 'failed') out.push(`${title}: that build stopped before it made anything. No new version; nothing is building for it now.`);
+    else out.push(`${title}: still building (version ${(Number(j.base) || 0) + 1}).`);
+  }
+  return out.length ? `\n[App note, how it stands now: ${out.join(' ')}]` : '';
+}
+/** The game builds running now for this teacher's chat: [{ title, n }] (cards not done or failed). */
+function buildingNow(row) {
+  const out = [];
+  for (const x of parse(row && row.turns, [])) for (const j of (x.note && x.note.jobs) || []) if (j && j.kind === 'game' && j.state !== 'done' && j.state !== 'failed') out.push({ title: j.title || '', n: (Number(j.base) || 0) + 1 });
+  return out;
+}
+
 // ---------------------------------------------------------------- the AI's tools and rules
 export const TOOL_NAMES = Object.freeze(['changeGame']);
 const str = d => ({ type: 'string', description: d });
@@ -610,19 +678,23 @@ export const START_TOOL = Object.freeze({
 export const CHANGE_TOOL = Object.freeze({
   name: 'changeGame',
   description: 'Send the teacher\'s message, exactly as they wrote it, to the Builder of a game made in this chat, to change it ("make it harder", "add a timer to the regrouping game"). Call it when the message is about such a game (the newest one, or the one named). No tap is needed and you never rewrite their words. Not for a new game (startBuild).',
-  input_schema: { type: 'object', required: ['game'], properties: { game: str('The game\'s title as listed under "Games made in this chat", or "last" for the newest.') } },
+  input_schema: { type: 'object', required: ['game'], properties: { game: str('The game\'s title as listed under "Games made in this chat", or "last" for the newest.'), live: { type: 'boolean', description: 'true only when the message asks to make the game a live game, played by the whole class at once, or to host it live (in any language). Leave out otherwise.' } } },
 });
 /** The tools for this teacher: the chat's startBuild and changeGame instead of the hand-off. */
 export const toolsFor = (u, list) => (on(u) ? [...list.map(x => (x.name === 'startBuild' ? START_TOOL : x)), CHANGE_TOOL] : list);
 /** Lines for Oomba's system prompt (after the companion's own): the build rule and the games made in this chat. */
 export function systemExtra(u, page = null) {
   if (!on(u)) return '';
-  const list = chatGames(u);
+  const row = chatRow(u), list = chatGames(u, row);
   const here = page && page.type === 'game' && page.gameId ? pageGame(u, page.gameId) : null;
+  const running = buildingNow(row);
+  const hidden = [...(here ? [here.gameId] : []), ...list.map(x => x.gameId)].some(liveHidden);
   return [
     '',
     'Building in the chat (this overrides the hand-off rule above): a game or classroom activity is built right here. For a new one call startBuild: the card asks a few quick taps, then shows a plan, and nothing is built until the teacher taps Build it. Never say "Open the Builder". Call a teacher\'s playable thing a game here, a lesson with steps a lesson plan, and a printable one a worksheet.',
     here ? `Studio: the teacher has their game "${scrub(here.title, studentNames(u)).text}" (id ${here.gameId}, version ${here.version}) open in Studio, its big preview beside this chat. A message that asks to change this game (its rules, look, questions, levels, sounds, a fix) goes to changeGame, which sends it to this game's Builder exactly as written: never startBuild for it, and never rewrite it. To assign it, call assign with kind "game" and its id.` : '',
     list.length ? `Games made in this chat (newest first): ${list.map(x => `"${x.title}" (id ${x.gameId}, version ${x.version})`).join('; ')}. A message that asks to change one of them goes to changeGame; to assign one, call assign with kind "game" and its id.` : '',
+    list.length || here ? (running.length ? `Building right now: ${running.map(x => `version ${x.n} of "${x.title}"`).join('; ')}. Nothing else is building.` : 'Building right now: nothing. Every build in this chat is over (a build the safety check stopped made nothing); never say one is still building.') : '',
+    hidden ? 'Live play: games made in the Builder cannot be played live yet. Never offer to make one live or to host it live, and never say one is being made live. When the teacher asks for it, call changeGame with live: true (the app answers that it is not available yet and sends nothing to the Builder); for the whole class playing together, suggest Oomba Live: Brain Board with questions on the same topic (doAction hostLive when they ask for it).' : '',
   ].filter(x => x !== null).join('\n');
 }
