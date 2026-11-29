@@ -78,7 +78,9 @@ test('resetPassword: a new password only on Do it, only on the one-time login ca
   assert.ok(verifyPassword(getUser(x.maya.id), pw), 'the card has the new password');
   assert.notEqual((await H.get(link.href, H.cookieFor(x.other.id))).status, 200, 'another teacher cannot open it');
   noneOf(H.sentToAi(c.calls), [pw, 'Maya Brook', 'Maya'], 'the AI');
-  noneOf(H.storedTurns(x), [pw, 'Maya Brook'], 'the stored chat');
+  noneOf(H.storedTurns(x), [pw], 'the stored chat');
+  // (the name the teacher typed is kept as typed: "Keep your words", chat audit 7b; never in what can reach the AI)
+  noneOf(H.storedForAi(x), [pw, 'Maya Brook'], 'the stored chat\'s AI copy');
   noneOf(JSON.stringify(await H.chatOf(x)), [pw], 'the chat page');
   await H.refused(x, 'resetPassword', { student: 'Maya' }, /not a student placeholder/);
   // A student with their own account: only they change its password (a new conversation: Opal is [student 1]).
@@ -101,7 +103,7 @@ test('removeStudent: out of the class only on Do it (S.removeFromClass), account
   await H.undo(x, done.id);
   assert.equal(S.classMember(x.A.id, x.leo.id).role, 'student');
   noneOf(H.sentToAi(c.calls), ['Leo Stone', 'Leo'], 'the AI');
-  noneOf(H.storedTurns(x), ['Leo Stone'], 'the stored chat');
+  noneOf(H.storedForAi(x), ['Leo Stone'], 'the stored chat\'s AI copy');   // (typed by the teacher: kept as typed)
   await H.refused(x, 'removeStudent', { student: 'Leo Stone' }, /not a student placeholder/);
 });
 

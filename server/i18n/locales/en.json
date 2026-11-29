@@ -5138,7 +5138,8 @@
         "pointEmpty": "Checked the class: no students yet",
         "askBack": "Asked what you need",
         "action": "Got it ready for you to check",
-        "actionNo": "Couldn't do that"
+        "actionNo": "Couldn't do that",
+        "boardReady": "Got a board ready for you to check"
       },
       "stepsSum": "{n, plural, one {# step} other {# steps}} · {s} s",
       "prog": {
@@ -5269,7 +5270,10 @@
         "lessonTopic": "Happy to build one. What topic is it on, and for which grade?",
         "sheetTopic": "Happy to make one. What should the worksheet practice, and for which grade?",
         "boardTopic": "Happy to set one up. Which tool (for example base-ten blocks or a number line), and what should it show?",
-        "assignWhat": "Which game, lesson plan or worksheet should I assign? Tell me its name, and the class if you have more than one."
+        "assignWhat": "Which game, lesson plan or worksheet should I assign? Tell me its name, and the class if you have more than one.",
+        "stale": "That list is out of date, so I didn't use it. Here is a fresh one.",
+        "staleNone": "That list is out of date and that choice isn't there any more, so nothing was assigned. Ask me again and I'll look at what's there now.",
+        "staleOld": "That list is from earlier in our chat, so I didn't act on it. Ask me again and I'll make a fresh one."
       },
       "cls": {
         "default": "Test class",
@@ -5300,7 +5304,8 @@
         "openLesson": "See the class's lesson plans",
         "openSheet": "See the class's worksheets",
         "openBook": "See the class's books",
-        "openAll": "See the class's assignments"
+        "openAll": "See the class's assignments",
+        "whichSet": "Which of your activities?"
       },
       "book": {
         "adding": "Adding to your book",
@@ -5821,6 +5826,14 @@
           "notAllowed": "This account can't make this right now, so nothing was saved.",
           "error": "Something went wrong while making this, so nothing was saved."
         }
+      },
+      "make": {
+        "askBoard": "Make the board “{title}”?",
+        "subBoard": "{n, plural, one {# item} other {# items}}. It goes in your My boards when you tap Make it.",
+        "do": "Make it",
+        "notNow": "Not now",
+        "made": "Made",
+        "declined": "Not made"
       }
     },
     "companion-greet": {

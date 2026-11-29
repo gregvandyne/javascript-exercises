@@ -4729,7 +4729,8 @@
         "pointEmpty": "Revisó la clase: todavía no hay estudiantes",
         "askBack": "Preguntó qué necesitas",
         "action": "Lo dejé listo para que lo revises",
-        "actionNo": "No se pudo hacer"
+        "actionNo": "No se pudo hacer",
+        "boardReady": "Preparé un tablero para que lo revises"
       },
       "stepsSum": "{n, plural, one {# paso} other {# pasos}} · {s} s",
       "prog": {
@@ -4854,7 +4855,10 @@
         "lessonTopic": "Con gusto la creo. ¿Sobre qué tema es y para qué grado?",
         "sheetTopic": "Con gusto la hago. ¿Qué debe practicar la hoja de trabajo y para qué grado?",
         "boardTopic": "Con gusto lo preparo. ¿Qué herramienta (por ejemplo, bloques de base diez o una recta numérica) y qué debe mostrar?",
-        "assignWhat": "¿Qué juego, plan de clase u hoja de trabajo asigno? Dime su nombre, y la clase si tienes más de una."
+        "assignWhat": "¿Qué juego, plan de clase u hoja de trabajo asigno? Dime su nombre, y la clase si tienes más de una.",
+        "stale": "Esa lista está desactualizada, así que no la usé. Aquí tienes una nueva.",
+        "staleNone": "Esa lista está desactualizada y esa opción ya no existe, así que no se asignó nada. Vuelve a pedírmelo y miraré lo que hay ahora.",
+        "staleOld": "Esa lista es de antes en nuestro chat, así que no hice nada con ella. Vuelve a pedírmelo y haré una nueva."
       },
       "cls": {
         "default": "Clase de prueba",
@@ -4885,7 +4889,8 @@
         "openLesson": "Ver los planes de clase de la clase",
         "openSheet": "Ver las hojas de trabajo de la clase",
         "openBook": "Ver los libros de la clase",
-        "openAll": "Ver lo asignado a la clase"
+        "openAll": "Ver lo asignado a la clase",
+        "whichSet": "¿Cuál de tus actividades?"
       },
       "book": {
         "adding": "Añadiendo a tu libro",
@@ -5362,6 +5367,14 @@
           "notAllowed": "Esta cuenta no puede hacer esto ahora, así que no se guardó nada.",
           "error": "Algo salió mal mientras se hacía esto, así que no se guardó nada."
         }
+      },
+      "make": {
+        "askBoard": "¿Crear el tablero «{title}»?",
+        "subBoard": "{n, plural, one {# elemento} other {# elementos}}. Se guarda en Mis pizarras cuando tocas Crear.",
+        "do": "Crear",
+        "notNow": "Ahora no",
+        "made": "Creado",
+        "declined": "No creado"
       }
     },
     "companion-greet": {

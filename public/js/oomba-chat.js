@@ -117,7 +117,7 @@ export function mountChat(o) {
     render();
     if (o.onSync) o.onSync(C.chat);
   }
-  async function send(raw, { retry = null } = {}) {
+  async function send(raw, { retry = null, extra = null } = {}) {
     const text = String(raw || '').trim();
     // Any words send, even one ("Assign it", "Yes"): the owner's live audit saw Send greyed out for a two-word message
     // and a false "Write a few words" warning. An empty box only puts the focus back; a second tap while one is
@@ -131,7 +131,7 @@ export function mountChat(o) {
       if (o.beforeSend) await o.beforeSend(text);   // the site companion: a page's own first step (a new worksheet is saved first)
       const url = o.url() || (o.ensure ? await o.ensure() : null);
       if (!url) throw new Error(t('js.oomba-chat.err.other'));
-      const r = await api(url, { method: 'POST', body: { text, ...(C.quote ? { quote: C.quote.ref } : {}), ...(retry ? { retry } : {}), ...(o.body ? o.body({ retry }) : {}) } });
+      const r = await api(url, { method: 'POST', body: { text, ...(C.quote ? { quote: C.quote.ref } : {}), ...(retry ? { retry } : {}), ...(o.body ? o.body({ retry }) : {}), ...(extra || {}) } });
       if (!retry || C.el.input.value.trim() === text) { C.el.input.value = ''; store.set(draftKey, ''); autosize(); }
       C.quote = null; drawQuote(); if (o.onQuote) o.onQuote(null);
       took(r.chat);

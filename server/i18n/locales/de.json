@@ -4730,7 +4730,8 @@
         "pointEmpty": "Klasse geprüft: noch keine Schülerinnen und Schüler",
         "askBack": "Gefragt, was du brauchst",
         "action": "Zum Prüfen vorbereitet",
-        "actionNo": "Das ging nicht"
+        "actionNo": "Das ging nicht",
+        "boardReady": "Ein Brett zum Prüfen vorbereitet"
       },
       "stepsSum": "{n, plural, one {# Schritt} other {# Schritte}} · {s} s",
       "prog": {
@@ -4855,7 +4856,10 @@
         "lessonTopic": "Gern. Zu welchem Thema, und für welche Klassenstufe?",
         "sheetTopic": "Gern. Was soll das Arbeitsblatt üben, und für welche Klassenstufe?",
         "boardTopic": "Gern. Welches Werkzeug (zum Beispiel Zehnersystem-Blöcke oder ein Zahlenstrahl), und was soll es zeigen?",
-        "assignWhat": "Welches Spiel, welchen Unterrichtsplan oder welches Arbeitsblatt soll ich zuweisen? Sag mir den Namen und die Klasse, wenn du mehrere hast."
+        "assignWhat": "Welches Spiel, welchen Unterrichtsplan oder welches Arbeitsblatt soll ich zuweisen? Sag mir den Namen und die Klasse, wenn du mehrere hast.",
+        "stale": "Diese Liste ist veraltet, deshalb habe ich sie nicht verwendet. Hier ist eine neue.",
+        "staleNone": "Diese Liste ist veraltet und diese Auswahl gibt es nicht mehr, deshalb wurde nichts zugewiesen. Frag mich noch einmal, dann schaue ich, was jetzt da ist.",
+        "staleOld": "Diese Liste ist von weiter oben in unserem Chat, deshalb habe ich nichts damit gemacht. Frag mich noch einmal, dann mache ich eine neue."
       },
       "cls": {
         "default": "Testklasse",
@@ -4886,7 +4890,8 @@
         "openLesson": "Unterrichtspläne der Klasse ansehen",
         "openSheet": "Arbeitsblätter der Klasse ansehen",
         "openBook": "Bücher der Klasse ansehen",
-        "openAll": "Aufgaben der Klasse ansehen"
+        "openAll": "Aufgaben der Klasse ansehen",
+        "whichSet": "Welche deiner Aktivitäten?"
       },
       "book": {
         "adding": "Zu deinem Buch hinzufügen",
@@ -5363,6 +5368,14 @@
           "notAllowed": "Dieses Konto kann das gerade nicht erstellen, deshalb wurde nichts gespeichert.",
           "error": "Beim Erstellen ist etwas schiefgegangen, deshalb wurde nichts gespeichert."
         }
+      },
+      "make": {
+        "askBoard": "Das Brett „{title}“ erstellen?",
+        "subBoard": "{n, plural, one {# Element} other {# Elemente}}. Es kommt in Meine Tafeln, wenn du auf Erstellen tippst.",
+        "do": "Erstellen",
+        "notNow": "Jetzt nicht",
+        "made": "Erstellt",
+        "declined": "Nicht erstellt"
       }
     },
     "companion-greet": {

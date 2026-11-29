@@ -3,7 +3,8 @@
 // Grades: 0 is kindergarten. Standards are Common Core (CCSS) ids where a game practices them (seeded from the Number
 // Quest unit mappings in each game's notes: seed-games/<slug>.json) or a short topic name where there is none (CS, ELA
 // skills without one id). minutes: about how long one round or chapter takes in class. live: it is a live class game.
-// Only games in this list are offered; a game missing from the games table (not seeded here) is left out.
+// Only games in this list are offered; a game missing from the games table (not seeded here) is left out. Every game on
+// the Learn shelf (learn.js SHELF_INFO) is in it (tests/unit/companion-audit7b.test.js walks them all).
 export const GAMES_META = Object.freeze([
   { slug: 'fraction-factory', subject: 'math', grades: [3, 5], topics: ['fractions', 'number line', 'equivalent fractions', 'adding fractions', 'equal parts'], standards: ['3.NF.A.1', '3.NF.A.2', '3.NF.A.3', '4.NF.A.1', '4.NF.A.2', '4.NF.B.3', '5.NF.A.1'], minutes: 10 },
   { slug: 'mistake-hunt', subject: 'ela', grades: [2, 8], topics: ['proofreading', 'grammar', 'spelling', 'punctuation', 'editing'], standards: ['L.2.2', 'L.3.2', 'L.4.2', 'L.5.2'], minutes: 10 },
@@ -13,6 +14,9 @@ export const GAMES_META = Object.freeze([
   { slug: 'lily-hop', subject: 'math', grades: [0, 1], topics: ['addition', 'subtraction', 'number partners', 'make ten'], standards: ['K.OA.A.1', 'K.OA.A.2', 'K.OA.A.3', 'K.OA.A.4', '1.OA.B.3', '1.OA.C.6'], minutes: 10 },
   { slug: 'rocket-supply', subject: 'math', grades: [2, 2], topics: ['place value', 'hundreds tens and ones', 'three-digit numbers', 'expanded form', 'skip counting'], standards: ['2.NBT.A.1', '2.NBT.A.2', '2.NBT.A.3', '2.NBT.A.4', '2.NBT.B.5', '2.OA.B.2'], minutes: 10 },
   { slug: 'kitchen-rush', subject: 'math', grades: [1, 3], topics: ['measuring', 'length', 'ruler', 'units', 'telling time', 'time to the half hour'], standards: ['1.MD.A.2', '1.MD.B.3', '2.MD.A.1', '2.MD.C.7', '3.MD.A.1'], minutes: 10 },
+  // Time Master (chat audit 7b: "a telling-time game for K-2" found none): telling time, clocks and elapsed time in two
+  // bands (K-2, 3-5), as its Learn shelf (learn.js SHELF_INFO 'time-master' K-5) and its seed's tags say.
+  { slug: 'time-master', subject: 'math', grades: [0, 5], topics: ['telling time', 'time', 'clocks', 'analog clock', 'digital clock', 'o\'clock', 'half past', 'quarter past', 'elapsed time', 'am and pm', 'schedule'], standards: ['1.MD.B.3', '2.MD.C.7', '3.MD.A.1', '4.MD.A.2'], minutes: 10 },
   { slug: 'shape-hunt', subject: 'math', grades: [0, 1], topics: ['shapes', '2d shapes', '3d shapes', 'circle', 'triangle', 'cube'], standards: ['K.G.A.1', 'K.G.A.2', 'K.G.A.3', '1.G.A.1'], minutes: 8 },
   { slug: 'keep-builder', subject: 'math', grades: [5, 6], topics: ['area', 'volume', 'triangles', 'trapezoids', 'fractional edges'], standards: ['5.MD.C.5', '6.G.A.1', '6.G.A.2'], minutes: 15 },
   { slug: 'lantern-mix', subject: 'math', grades: [6, 6], topics: ['ratios', 'equivalent ratios', 'ratio table', 'tape diagram'], standards: ['6.RP.A.1', '6.RP.A.3'], minutes: 15 },
@@ -35,6 +39,8 @@ export const GAMES_META = Object.freeze([
   { slug: 'crossword', subject: 'ela', grades: [2, 8], topics: ['vocabulary', 'definitions', 'spelling', 'your own word list'], standards: ['L.3.4', 'L.4.4', 'L.5.4'], minutes: 15 },
   { slug: 'flashcards', subject: 'ela', grades: [0, 8], topics: ['flashcards', 'vocabulary', 'sight words', 'math facts', 'study', 'review', 'any subject', 'your own word list', 'states and capitals'], standards: ['L.3.4', 'L.4.6', 'RF.K.3'], minutes: 10 },
   { slug: 'doodle-hoot', subject: 'ela', grades: [0, 5], topics: ['vocabulary', 'drawing', 'spelling', 'draw and guess'], standards: ['L.1.5', 'L.2.5'], minutes: 10, live: true },
+  { slug: 'typing-zoo', subject: 'computer science', grades: [1, 8], topics: ['typing', 'keyboarding', 'touch typing', 'keyboard', 'home row', 'computer skills'], standards: ['keyboarding'], minutes: 10 },
+  { slug: 'loop-lab', subject: 'music', grades: [2, 8], topics: ['music', 'beats', 'rhythm', 'loops', 'sequencer', 'make music', 'composition'], standards: ['music'], minutes: 10 },
   { slug: 'atlas-quest', subject: 'social studies', grades: [3, 8], topics: ['geography', 'countries', 'flags', 'capitals', 'world map', 'your own geography quiz', 'blank maps', 'printable worksheet'], standards: ['geography'], minutes: 10 },
   { slug: 'atlas-quest-live', subject: 'social studies', grades: [3, 8], topics: ['geography', 'countries', 'flags', 'capitals', 'map'], standards: ['geography'], minutes: 10, live: true },
   { slug: 'code-isle', subject: 'computer science', grades: [4, 8], topics: ['coding', 'javascript', 'loops', 'functions', 'programming'], standards: ['CSTA 1B-AP-10', 'CSTA 2-AP-12'], minutes: 15 },

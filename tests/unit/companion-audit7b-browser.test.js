@@ -1,0 +1,144 @@
+// The owner's "chat audit 7b" (29 Nov; docs/decisions.md "Audit 7b: chat fixes (29 Nov)") in a real browser, at 1280
+// and a 390 px phone, light and dark, and right to left:
+//   1b. a board Oomba got ready is a "Make the board ...?" card with Make it and Not now: nothing is saved before the tap;
+//   5.  the closed bubble never covers a button at the bottom right (Reorder on the class Lessons tab, and the other
+//       pages with bottom-right buttons): the page leaves room for it;
+//   6b. "Sees: <page>" in the chat's header is never cut to a few letters at 390: on a phone it has its own row, as wide
+//       as the header (two lines at most), and the whole name is its title and its label.
+// The AI is a stand-in (services/companion.js hooks.create). COMPANION_SHOTS=<dir> saves pictures.
+import './_setup.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+
+const { config } = await import('../../server/config.js');
+config.anthropicKey = '';
+const { q } = await import('../../server/db.js');
+const { createApp } = await import('../../server/app.js');
+const { seed } = await import('../../scripts/seed.js');
+const { createUser, startSession, getUser } = await import('../../server/auth.js');
+const S = await import('../../server/services/schools.js');
+const games = await import('../../server/services/games.js');
+const GF = await import('../../server/services/game-folders.js');
+const CO = await import('../../server/services/companion.js');
+const C = await import('../../server/services/oomba-chat.js');
+const TOOLS = await import('./_tools-plan.js');
+TOOLS.plansOn();
+seed({ quiet: true });
+
+let pw = null; try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* not installed */ } }
+const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1243/chrome-linux/chrome', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
+const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p) && fs.statSync(p).isFile());
+async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
+let browser = null, skip = !pw ? 'needs Playwright' : false;
+const SHOTS = process.env.COMPANION_SHOTS || '';
+
+const boss = createUser({ username: 'A7bBoss', password: 'secret123', role: 'admin' });
+const oak = S.createSchool(boss, { name: 'Audit Oak' }).school;
+const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Reyes', role: 'teacher' }).user.id);
+TOOLS.givePlan(teacher.id);
+config.manipulativesUsers = [teacher.username.toLowerCase()];
+const cls = S.createClass(boss, oak.id, { name: 'Room K2 Rainbow Readers and Writers', grade: 'K', teacherId: teacher.id }).class;
+for (const n of ['Ada Audit', 'Ben Audit']) { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); }
+for (const slug of ['word-hunt', 'sum-racer', 'shape-hunt']) { const g = games.getGameBySlug(slug); if (g) GF.assignGame(teacher, cls.id, g.id, {}); }
+const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+
+let server, BASE;
+test.before(async () => {
+  if (skip) return;
+  try { browser = await launch(); } catch { skip = 'needs Chromium'; return; }
+  server = createApp().listen(0); await new Promise(r => server.once('listening', r));
+  BASE = `http://127.0.0.1:${server.address().port}`;
+});
+test.after(async () => { CO.hooks.create = null; if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
+
+async function pageFor(viewport, scheme = 'light', locale = 'en') {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, colorScheme: scheme, locale });
+  const c = cookieOf(teacher.id);
+  await ctx.addCookies([{ name: c.split('=')[0], value: c.split('=').slice(1).join('='), url: BASE }, { name: 'lang', value: locale, url: BASE }]);
+  const page = await ctx.newPage();
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
+  return { ctx, page, errors };
+}
+const shot = async (page, name) => { if (!SHOTS) return; fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `${name}.png`), fullPage: false }); };
+const rect = (page, sel) => page.evaluate(s => { const el = document.querySelector(s); if (!el) return null; const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, shown: !!(r.width && r.height) && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden' }; }, sel);
+const overlaps = (a, b) => a && b && a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
+const VIEWS = [[{ width: 1280, height: 800 }, 'desktop'], [{ width: 390, height: 844 }, 'phone'], [{ width: 390, height: 664 }, 'phone-short']];
+
+/** Every button and link on the page, as the page opens and at its very end (where a page leaves room for the bubble):
+ *  never under the bubble. */
+async function clearOfBubble(page, tag) {
+  for (const at of ['top', 'end']) {
+    await page.evaluate(w => window.scrollTo({ top: w === 'top' ? 0 : document.documentElement.scrollHeight, behavior: 'instant' }), at);
+    await page.waitForTimeout(450);   // the bubble rises after the page settles (companion.js dodge)
+    const hits = await page.evaluate(() => {
+      const b = document.getElementById('oc-bubble').getBoundingClientRect();
+      if (!b.width) return [];
+      return [...document.querySelectorAll('main a.btn, main button.btn, #main a.btn, #main button.btn, .lib-tool, .lib-acts summary')]
+        .filter(el => el.checkVisibility({ checkVisibilityCSS: true }))
+        .filter(el => { const r = el.getBoundingClientRect(); return r.width && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; })
+        .map(el => el.textContent.trim().slice(0, 40) || el.getAttribute('aria-label') || el.className);
+    });
+    if (hits.length) await shot(page, `covered-${tag.replace(/[^a-z0-9]+/gi, '-')}-${at}`);
+    assert.deepEqual(hits, [], `${tag} (${at}): the bubble covers ${hits.join(', ')}`);
+  }
+}
+
+test('5. the closed bubble covers no button on the class Lessons tab (Reorder included), Students, Progress, My classes or Figures', { skip }, async () => {
+  for (const [vp, tag] of VIEWS) {
+    for (const scheme of ['light', 'dark']) {
+      const { ctx, page, errors } = await pageFor(vp, scheme);
+      for (const url of [`/class/${cls.id}?view=assigned`, `/class/${cls.id}?tab=students`, `/class/${cls.id}/progress`, '/teach', '/figures']) {
+        await page.goto(`${BASE}${url}`);
+        await page.waitForSelector('#oc-bubble', { state: 'visible', timeout: 15000 });
+        if (url.includes('assigned')) assert.ok(await page.$('a.lib-tool[href*="reorder=1"]'), 'Reorder is there');
+        await clearOfBubble(page, `${tag} ${scheme} ${url}`);
+        await shot(page, `bubble-${url.replace(/[^a-z]+/g, '-').slice(-24)}-${tag}-${scheme}`);
+        const wide = await page.evaluate(() => (document.documentElement.scrollWidth > window.innerWidth + 1 ? [...document.querySelectorAll('body *')].filter(el => el.getBoundingClientRect().right > window.innerWidth + 1).slice(0, 5).map(el => `${el.tagName}.${el.className}#${el.id}`) : []));
+        assert.deepEqual(wide, [], `${tag} ${scheme} ${url}: no sideways scroll`);
+      }
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
+  }
+});
+
+test('6b. "Sees: <page>" is never cut at 390, with the whole name as its title and label; 1b. the Make it card', { skip }, async () => {
+  for (const [vp, tag] of VIEWS) {
+    for (const [scheme, locale] of [['light', 'en'], ['dark', 'en'], ['light', 'he']]) {
+      CO.reset(teacher);
+      const { ctx, page, errors } = await pageFor(vp, scheme, locale);
+      await page.goto(`${BASE}/class/${cls.id}?view=assigned`);
+      await page.click('#oc-bubble');
+      await page.waitForSelector('#oc-in', { state: 'visible' });
+      const sees = await page.$eval('.oc-ctx', el => ({ title: el.getAttribute('title') || '', label: el.getAttribute('aria-label') || '' }));
+      assert.match(sees.title, /Room K2 Rainbow Readers and Writers/, 'the whole name as its title');
+      assert.match(sees.label, /Room K2 Rainbow Readers and Writers/, 'and its label');
+      // the whole name shows (on its own row on a phone, two lines at most): never cut to "Roo..."
+      const cut = await page.$eval('#oc-sees', el => el.scrollWidth > el.clientWidth + 1 || el.scrollHeight > el.clientHeight + 1 || el.getBoundingClientRect().width < 120);
+      if (tag !== 'desktop') assert.equal(cut, false, `${tag} ${locale}: "Sees" shows the whole name`);   // (the wide panel: cut with "...", the title has it)
+      // 1b: a board waits for Make it
+      CO.hooks.create = async p => {
+        const last = p.messages.at(-1), after = Array.isArray(last.content) && last.content.some(c => c.type === 'tool_result');
+        if (after) return { stop_reason: 'end_turn', content: [{ type: 'text', text: 'It is ready: tap Make it to save it.' }] };
+        return { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu_b', name: 'makeBoard', input: { tool: 'base-ten-blocks', title: 'Showing 245', items: [{ value: 245, box: 'none' }] } }] };
+      };
+      await page.fill('#oc-in', 'Set up a base-ten blocks board showing 245');
+      await page.click('#oc-send');
+      await page.waitForSelector('.oc-makeask [data-act="makeDo"]', { timeout: 20000 });
+      await shot(page, `make-ask-${tag}-${scheme}-${locale}`);
+      assert.equal(q.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND title='Showing 245'", teacher.id).n, 0, 'nothing saved before the tap');
+      if (locale === 'he') assert.equal(await page.evaluate(() => document.documentElement.dir), 'rtl');
+      assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1), false, 'no sideways scroll');
+      await page.click('.oc-makeask [data-act="makeNo"]');
+      await page.waitForFunction(() => !document.querySelector('.oc-makeask [data-act="makeDo"]'), null, { timeout: 10000 });
+      assert.equal(q.get("SELECT COUNT(*) n FROM manip_boards WHERE owner_id=? AND title='Showing 245'", teacher.id).n, 0, 'Not now: nothing');
+      CO.hooks.create = null;
+      await C.allSettled();
+      assert.deepEqual(errors, []);
+      await ctx.close();
+    }
+  }
+});

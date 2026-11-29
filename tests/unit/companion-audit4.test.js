@@ -218,6 +218,8 @@ test('5. a board made in the chat has Undo (the board is taken off My boards aga
   const x = H.world();
   H.standIn((p, i) => (i === 0 ? H.toolUse('makeBoard', { tool: 'base-ten-blocks', ...BOARD }) : 'The board has 5 problems.'));
   await H.say(x, 'Make a board with 5 add 15 problems', { type: 'teach' });
+  // (made on the teacher's Make it: chat audit 7b)
+  const res = await H.act(x, (await H.lastBot(x)).id, 'makeDo'); assert.equal(res.status, 200);
   const bot = await H.lastBot(x);
   assert.equal(bot.note.made.kind, 'board');
   assert.ok(bot.change && bot.change.canUndo, JSON.stringify(bot.change));

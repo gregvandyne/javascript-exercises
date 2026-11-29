@@ -4730,7 +4730,8 @@
         "pointEmpty": "Conferiu a turma: ainda sem alunos",
         "askBack": "Perguntou o que você precisa",
         "action": "Deixei pronto para você conferir",
-        "actionNo": "Não deu para fazer"
+        "actionNo": "Não deu para fazer",
+        "boardReady": "Preparei um quadro para você conferir"
       },
       "stepsSum": "{n, plural, one {# etapa} other {# etapas}} · {s} s",
       "prog": {
@@ -4855,7 +4856,10 @@
         "lessonTopic": "Com prazer. Sobre qual assunto, e para qual ano?",
         "sheetTopic": "Com prazer. O que a folha de atividades deve praticar, e para qual ano?",
         "boardTopic": "Com prazer. Qual ferramenta (por exemplo, blocos de base dez ou uma reta numérica), e o que ela deve mostrar?",
-        "assignWhat": "Qual jogo, plano de aula ou folha de atividades devo atribuir? Diga o nome, e a turma se tiver mais de uma."
+        "assignWhat": "Qual jogo, plano de aula ou folha de atividades devo atribuir? Diga o nome, e a turma se tiver mais de uma.",
+        "stale": "Essa lista está desatualizada, então não a usei. Aqui está uma nova.",
+        "staleNone": "Essa lista está desatualizada e essa opção não existe mais, então nada foi atribuído. Peça de novo e vou ver o que há agora.",
+        "staleOld": "Essa lista é de antes na nossa conversa, então não fiz nada com ela. Peça de novo e farei uma nova."
       },
       "cls": {
         "default": "Turma de teste",
@@ -4886,7 +4890,8 @@
         "openLesson": "Ver os planos de aula da turma",
         "openSheet": "Ver as folhas de atividades da turma",
         "openBook": "Ver os livros da turma",
-        "openAll": "Ver o que foi atribuído à turma"
+        "openAll": "Ver o que foi atribuído à turma",
+        "whichSet": "Qual das suas atividades?"
       },
       "book": {
         "adding": "Adicionando ao seu livro",
@@ -5363,6 +5368,14 @@
           "notAllowed": "Esta conta não pode fazer isto agora, então nada foi salvo.",
           "error": "Algo deu errado enquanto isto era feito, então nada foi salvo."
         }
+      },
+      "make": {
+        "askBoard": "Criar o quadro “{title}”?",
+        "subBoard": "{n, plural, one {# item} other {# itens}}. Ele vai para Meus quadros quando você toca em Criar.",
+        "do": "Criar",
+        "notNow": "Agora não",
+        "made": "Criado",
+        "declined": "Não criado"
       }
     },
     "companion-greet": {
