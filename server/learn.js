@@ -68,7 +68,7 @@ export const isLearningGame = slug => !!LEARNING[slug] && !LEARNING[slug].fun;
 export const HUBS = [
   { slug: 'math-games', key: 'math', emoji: '➗', games: ['sum-racer', 'tug-of-math', 'time-master'], extra: 'tracks' },
   { slug: 'word-games', key: 'words', emoji: '🔤', games: ['word-trail', 'shark-plank', 'word-hunt', 'word-peek', 'crossword', 'flashcards', 'mistake-hunt', 'doodle-hoot'] },
-  { slug: 'strategy-games', key: 'strategy', emoji: '♟️', games: ['castle-clash', 'connect-four', 'brick-drop'] },
+  { slug: 'strategy-games', key: 'strategy', emoji: '♟️', games: ['castle-clash', 'connect-four', 'brick-drop', 'sudoku'] },
   { slug: 'music-games', key: 'music', emoji: '🎵', games: ['loop-lab', 'beat-lanes'] },
   // The four CS Quest games; the page also points teachers at the program (/teachers/cs-quest).
   { slug: 'computer-science', key: 'cs', emoji: '💻', games: ['robo-route', 'data-detective', 'packet-post', 'inside-the-machine'], extra: 'cs' },

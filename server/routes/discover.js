@@ -93,9 +93,9 @@ export const FOCUS_SECTIONS = TOPICS;
 /** The Learn shelf's subjects (learn.js SHELF_INFO) and the seed categories, as Play topics. */
 const SUBJECT_TOPIC = { math: 'math', words: 'reading', maps: 'geography', thinking: 'strategy' };
 const CATEGORY_TOPIC = { words: 'reading', board: 'strategy' };
-/** Where the subject data says something else (or nothing): Sudoku is a number puzzle (Math), and the Play-shelf math
- *  games have no Learn subject. */
-const TOPIC_OF = { sudoku: 'math', 'algebra-builder': 'math', 'arithmetic-lab': 'math' };
+/** Where the subject data says something else (or nothing): the Play-shelf math games have no Learn subject. Sudoku
+ *  follows its Learn subject (thinking: Strategy), the owner's choice (29 Nov). */
+const TOPIC_OF = { 'algebra-builder': 'math', 'arithmetic-lab': 'math' };
 /** An official game's topic: a live class game is under Live class games (it is played with the whole class, whatever
  *  its subject), a noise meter under Classroom tools, then the explicit map, the Learn subject, the seed category. */
 export function topicOf(g) {
