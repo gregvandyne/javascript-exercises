@@ -50,19 +50,19 @@ function smokeStudent(x) {
 }
 
 // ---------------------------------------------------------------- the title fix
-test('the title fix: a student\'s username part ("smoke_teacher") is never taken out of a title the AI reads back', async () => {
+// The owner's decision after audit 7b ("filter titles fully"; docs/decisions.md "Audit 7b: chat fixes (29 Nov)"): a title
+// goes to the AI filtered like a message, a username part ("smoke" of smoke_teacher) included. The teacher sees it as
+// written, and it is still found by the words the AI has.
+test('the title rule: a student\'s username part ("smoke_teacher") is taken out of a title the AI reads; the thing is still found by the AI\'s words', async () => {
   const x = H.world();
   const kid = smokeStudent(x);
   activity(x, 'Smoke test addition');
-  const calls = H.standIn((p, i) => (i === 0 ? H.toolUse('findLesson', { name: 'Smoke test addition' }) : 'Found it.'));
+  const calls = H.standIn((p, i) => (i === 0 ? H.toolUse('findLesson', { name: '[student 1] test addition' }) : 'Found it.'));
   await H.say(x, 'Find the smoke test addition game', { type: 'build' });
   const r = H.resultOf(calls);
-  assert.equal(r.yourActivities[0].title, 'Smoke test addition', 'the title as the teacher wrote it');
-  const bot = await H.lastBot(x);
-  const step = bot.note.steps.find(s => s.k === 'find');
-  assert.equal(step.q, 'Smoke test addition', 'the "Looked for ..." step keeps the title whole');
+  assert.equal(r.yourActivities[0].title, '[student] test addition', 'found, and filtered for the AI');
   const sent = H.sentToAi(calls);
-  assert.ok(!sent.includes('[student] test addition'), 'never "[student] test addition"');
+  assert.ok(!sent.includes('Smoke test addition'), 'the title as written never reaches the AI');
   assert.ok(!sent.includes(kid.username), 'the student\'s username never reaches the AI');
   assert.ok(!/Jamie|Okafor/.test(sent), 'nor their name');
   // A whole name in a title still comes out.
@@ -70,8 +70,8 @@ test('the title fix: a student\'s username part ("smoke_teacher") is never taken
   const c2 = H.standIn((p, i) => (i === 0 ? H.toolUse('findLesson', { name: 'sums' }) : 'Found it.'));
   await H.say(x, 'Find my sums activity', { type: 'build' });
   assert.ok(!/Jamie|Okafor/.test(H.sentToAi(c2)));
-  assert.equal(CO.titleText(x.teacher, 'Smoke test addition'), 'Smoke test addition');
-  assert.equal(CO.cleanText(x.teacher, 'Smoke test addition'), '[student] test addition', 'the teacher\'s own words still lose a name part');
+  assert.equal(CO.titleText(x.teacher, 'Smoke test addition'), '[student] test addition', 'a title is filtered like a message');
+  assert.equal(CO.cleanText(x.teacher, 'Smoke test addition'), '[student] test addition');
 });
 
 // ---------------------------------------------------------------- Arithmetic Lab
@@ -83,14 +83,14 @@ test('Arithmetic Lab from the Lessons page: found, a card first, then the same a
   const local = { id: 'a1', savedAt: 1, title: 'Smoke test addition', kind: 'add', problems: [[23, 45]], settings: { level: 'guided', custom: LOGIC.parseFlags(null), perStudent: false, method: 'standard' }, plan: { count: 1, tops: [100, 999], bottoms: [100, 999] }, setId: id, shared: JSON.stringify(setOf(id).items[0]) };
   games.putSave(AL().id, x.teacher.id, { 'box-by-box-activities-v1': JSON.stringify([local]) });
   const before = setsCount(x.teacher);
-  const { calls, r, card, bot } = await H.ask(x, 'editActivity', { activity: 'smoke test addition', problems: 8 }, { type: 'build' }, 'Let\'s change the smoke test addition game to include 8 questions.');
+  const { calls, r, card, bot } = await H.ask(x, 'editActivity', { activity: '[student 1] test addition', problems: 8 }, { type: 'build' }, 'Let\'s change the smoke test addition game to include 8 questions.');
   assert.equal(r.waitingForTeacher, true, JSON.stringify(r));
-  assert.match(r.what, /Arithmetic Lab activity "Smoke test addition": problems 1 to 8/);
+  assert.match(r.what, /Arithmetic Lab activity "\[student\] test addition": problems 1 to 8/, 'found by the AI\'s words; filtered for it');
   assert.equal(card.action, 'editActivity');
   assert.equal(card.title, 'Change “Smoke test addition” (Arithmetic Lab)?');
   assert.deepEqual(card.lines, ['Problems: 1 → 8', 'Keeps the problems it has and adds 7 new ones of the same kind.']);
   assert.equal(setOf(id).items[0].p.length, 1, 'nothing changes before Do it');
-  assert.ok(!H.sentToAi(calls).includes('[student] test addition'));
+  assert.ok(!H.sentToAi(calls).includes('Smoke test addition'), 'the title as written never reaches the AI');
   const done = await H.doIt(x, bot);
   const now = setOf(id).items[0];
   assert.equal(now.p.length, 8);
