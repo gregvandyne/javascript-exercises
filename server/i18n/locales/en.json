@@ -10103,12 +10103,12 @@
       },
       "strategy": {
         "name": "Chess and strategy games",
-        "short": "Chess lessons and puzzles, four in a row, block puzzles",
+        "short": "Chess lessons and puzzles, four in a row, block puzzles, Sudoku",
         "title": "Free chess and strategy games for kids",
-        "description": "Learn chess with short lessons and puzzles, then play a friend or a robot. Plus four in a row and falling-block puzzles, free for ages 5 to 14.",
+        "description": "Learn chess with short lessons and puzzles, then play a friend or a robot. Plus four in a row, falling-block puzzles and Sudoku, free for ages 5 to 14.",
         "h1": "Chess and strategy games that build thinking skills",
-        "lead": "Strategy games ask students to plan ahead, spot patterns and think about what the other player will do. Castle Clash teaches chess from the first move, with lessons, puzzles and a robot to play.",
-        "tips": "Run a class chess club with Castle Clash's lessons and puzzles, or pair students on one device to play each other.",
+        "lead": "Strategy games ask students to plan ahead, spot patterns and think about what the other player will do. Castle Clash teaches chess from the first move, with lessons, puzzles and a robot to play. Sudoku builds logic one number at a time, from a tiny 4×4 with pictures to the classic 9×9.",
+        "tips": "Run a class chess club with Castle Clash's lessons and puzzles, or pair students on one device to play each other. For a calm logic warm-up, give younger students a 4×4 Sudoku with pictures and older ones a 6×6 or 9×9 level.",
         "faq": {
           "q1": "Can kids learn chess from scratch?",
           "a1": "Yes. Castle Clash has a short lesson for every piece and 24 checkmate puzzles, then a robot to play at four levels.",
@@ -10117,9 +10117,11 @@
           "q3": "How hard is the robot?",
           "a3": "Castle Clash's robot has four levels, from a gentle start to a real challenge.",
           "q4": "Can I learn chess alongside my child?",
-          "a4": "Yes. Castle Clash’s lessons start with how each piece moves, so a grown-up who has never played can learn too, then play their child on the same screen."
+          "a4": "Yes. Castle Clash’s lessons start with how each piece moves, so a grown-up who has never played can learn too, then play their child on the same screen.",
+          "q5": "Is there Sudoku for young children?",
+          "a5": "Yes. Sudoku starts with a tiny 4×4 board, with a picture mode (an apple, a banana, grapes and a carrot instead of 1 to 4) for children who don't read numbers yet, then moves up to 6×6 and the classic 9×9. Every puzzle has exactly one answer, and hints and a mistake check help when a student is stuck."
         },
-        "home": "Learn chess together: do one Castle Clash lesson a day, then play each other on one screen."
+        "home": "Learn chess together: do one Castle Clash lesson a day, then play each other on one screen. Or solve a Sudoku side by side: the 4×4 picture puzzles use an apple, a banana, grapes and a carrot instead of numbers, so children who don't read numbers yet can play too."
       },
       "music": {
         "name": "Music games",

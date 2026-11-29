@@ -8724,12 +8724,12 @@
       },
       "strategy": {
         "name": "Schaken en strategiespellen",
-        "short": "Schaaklessen en -puzzels, vier op een rij, blokkenpuzzels",
+        "short": "Schaaklessen en -puzzels, vier op een rij, blokkenpuzzels, sudoku",
         "title": "Gratis schaken en strategiespellen voor kinderen",
-        "description": "Leer schaken met korte lessen en puzzels en speel daarna tegen een vriend of een robot. Plus vier op een rij en blokkenpuzzels, gratis voor 5 tot 14 jaar.",
+        "description": "Leer schaken met korte lessen en puzzels en speel daarna tegen een vriend of een robot. Plus vier op een rij, blokkenpuzzels en sudoku, gratis voor 5 tot 14 jaar.",
         "h1": "Schaken en strategiespellen die het denken trainen",
-        "lead": "Strategiespellen vragen leerlingen vooruit te denken, patronen te zien en na te denken over wat de ander gaat doen. Castle Clash leert schaken vanaf de eerste zet, met lessen, puzzels en een robot om tegen te spelen.",
-        "tips": "Start een schaakclub in de klas met de lessen en puzzels van Castle Clash, of laat twee leerlingen op één apparaat tegen elkaar spelen.",
+        "lead": "Strategiespellen vragen leerlingen vooruit te denken, patronen te zien en na te denken over wat de ander gaat doen. Castle Clash leert schaken vanaf de eerste zet, met lessen, puzzels en een robot om tegen te spelen. Sudoku traint logisch denken cijfer voor cijfer, van een kleine 4×4 met plaatjes tot de klassieke 9×9.",
+        "tips": "Start een schaakclub in de klas met de lessen en puzzels van Castle Clash, of laat twee leerlingen op één apparaat tegen elkaar spelen. Voor een rustige logische opwarmer: geef jongere leerlingen een 4×4-sudoku met plaatjes en oudere een niveau van 6×6 of 9×9.",
         "faq": {
           "q1": "Kunnen kinderen schaken leren zonder voorkennis?",
           "a1": "Ja. Castle Clash heeft een korte les voor elk stuk en 24 schaakmatpuzzels, en daarna een robot om tegen te spelen op vier niveaus.",
@@ -8738,9 +8738,11 @@
           "q3": "Hoe sterk is de robot?",
           "a3": "De robot van Castle Clash heeft vier niveaus, van een rustige start tot een echte uitdaging.",
           "q4": "Kan ik samen met mijn kind leren schaken?",
-          "a4": "Ja. De lessen van Castle Clash beginnen bij hoe elk stuk beweegt, dus ook een volwassene die nog nooit heeft geschaakt kan het leren, en daarna op hetzelfde scherm tegen het kind spelen."
+          "a4": "Ja. De lessen van Castle Clash beginnen bij hoe elk stuk beweegt, dus ook een volwassene die nog nooit heeft geschaakt kan het leren, en daarna op hetzelfde scherm tegen het kind spelen.",
+          "q5": "Is er sudoku voor jonge kinderen?",
+          "a5": "Ja. Sudoku begint met een klein 4×4-bord, met een plaatjesmodus (een appel, een banaan, druiven en een wortel in plaats van 1 tot 4) voor kinderen die nog geen cijfers lezen, en gaat daarna naar 6×6 en de klassieke 9×9. Elke puzzel heeft precies één oplossing, en hints en een foutencontrole helpen als een leerling vastzit."
         },
-        "home": "Leer samen schaken: elke dag één les in Castle Clash, en daarna tegen elkaar op één scherm."
+        "home": "Leer samen schaken: elke dag één les in Castle Clash, en daarna tegen elkaar op één scherm. Of los samen een sudoku op: de 4×4-plaatjespuzzels gebruiken een appel, een banaan, druiven en een wortel in plaats van cijfers, zodat ook kinderen die nog geen cijfers lezen mee kunnen doen."
       },
       "music": {
         "name": "Muziekspelletjes",
