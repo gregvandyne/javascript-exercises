@@ -25,6 +25,8 @@ function draw() {
   root.querySelectorAll('[data-src-only]').forEach(el => { el.hidden = el.dataset.srcOnly !== S.source; });
   root.querySelector('[data-group="endings"]').hidden = S.kind !== 'cyoa';
   root.querySelector('[data-group="theme"]').hidden = S.source !== 'ai';
+  // "No pictures": nothing to add (pictures already added are kept for when the teacher switches back, never sent)
+  $('sb-pic-box').hidden = S.pictures === 'none';
   $('sb-files').innerHTML = S.files.map((f, i) => `<li>${iconHtml('📄', { size: 16 })} <span dir="auto">${esc(f.name)}</span> <span class="small muted">${esc(t('js.storybook-setup.words', { count: f.words }))}</span> <button type="button" class="btn btn-sm btn-ghost" data-rmfile="${i}">${esc(t('js.storybook-setup.remove'))}</button></li>`).join('');
   $('sb-pics').innerHTML = S.pics.map(p => `<li><img src="/api/library/make/pic/${esc(p.id)}" alt="" width="96" height="64"><span class="small" dir="auto">${esc(p.name)}</span><button type="button" class="btn btn-sm btn-ghost" data-rmpic="${esc(p.id)}">${esc(t('js.storybook-setup.remove'))}</button></li>`).join('');
 }
@@ -96,7 +98,7 @@ $('sb-pic').addEventListener('change', async () => {
 });
 
 // ---------------------------------------------------------------- check: exactly what will be sent
-const setupBody = () => ({ source: S.source, kind: S.kind, grade: S.grade, length: S.length, endings: S.endings, level: S.level, theme: S.theme, pictures: S.pictures, about: $('sb-about').value, story: $('sb-story').value, files: S.files.map(f => ({ name: f.name })), pics: S.pics.map(p => p.id) });
+const setupBody = () => ({ source: S.source, kind: S.kind, grade: S.grade, length: S.length, endings: S.endings, level: S.level, theme: S.theme, pictures: S.pictures, about: $('sb-about').value, story: $('sb-story').value, files: S.files.map(f => ({ name: f.name })), pics: S.pictures === 'none' ? [] : S.pics.map(p => p.id) });
 const chipName = (g, v) => { const el = root.querySelector(`[data-g="${g}"][data-v="${CSS.escape(String(v))}"]${g === 'kind' ? `[data-src="${S.source}"]` : ''}`); return el ? (el.querySelector('.sb-card-t') || el).textContent.trim() : ''; };
 let checked = null;
 async function check() {
@@ -116,7 +118,7 @@ async function check() {
       ${s.source === 'upload' ? row(t('js.storybook-setup.sum.story'), text(s.story), 'context') : ''}
       ${row(t(s.source === 'upload' ? 'js.storybook-setup.sum.notes' : 'js.storybook-setup.sum.about'), text(s.about), 'context')}
       ${s.files.length ? row(t('js.storybook-setup.sum.files'), s.files.map(n => `<span dir="auto">${esc(n)}</span>`).join(', '), 'context') : ''}
-      ${row(t('js.storybook-setup.sum.pics'), esc(r.pics ? t('js.storybook-setup.sum.picsN', { count: r.pics }) : t('js.storybook-setup.none')), 'context')}
+      ${row(t('js.storybook-setup.sum.pics'), esc(s.pictures === 'none' ? chipName('pictures', 'none') : r.pics ? t('js.storybook-setup.sum.picsN', { count: r.pics }) : t('js.storybook-setup.none')), s.pictures === 'none' ? 'options' : 'context')}
     </dl>
     ${r.removed ? `<p class="notice">${iconHtml('🔒', { size: 18 })} ${esc(t('js.storybook-setup.removed', { count: r.removed }))}</p>` : ''}
     ${r.need ? `<p class="notice warn" role="alert">${esc(r.need)}</p>` : ''}

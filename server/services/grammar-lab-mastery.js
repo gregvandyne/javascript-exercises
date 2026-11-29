@@ -87,9 +87,11 @@ export const totalOf = s => s.levels.reduce((n, l) => n + l.quota, 0);
  *   right: answered right first time; wrong: first miss on this question (one question added); again: missed again
  *   (nothing changes); fixed: the missed question answered right (on to the next, not counted); near: too many words.
  */
-export function answer(s, result) {
+export function answer(s, result, { hinted = false } = {}) {
   const out = { kind: result, levelDone: null, mastered: false };
   if (s.mastered || !s.cur) return { ...out, kind: 'done' };
+  // the hint was opened for this missed question (it shows only after a miss): "look back" says "Fixed after a hint"
+  if (hinted && s.cur.missed) s.cur.hint = true;
   if (result === 'near') return out;
   const L = s.levels[s.level];
   if (result === 'wrong') {
@@ -101,7 +103,11 @@ export function answer(s, result) {
     return out;
   }
   if (result !== 'right') throw new Error(`answer: unknown result ${result}`);
-  if (s.cur.missed) { present(s); return { ...out, kind: 'fixed' }; }
+  if (s.cur.missed) {
+    const h = s.history[s.history.length - 1];
+    if (s.cur.hint && h && !h.ok && h.item === s.cur.item) h.hint = true;
+    present(s); return { ...out, kind: 'fixed' };
+  }
   s.streak++;
   s.history.push({ item: s.cur.item, ok: true, level: s.level });
   if (L.presented >= L.quota) {
@@ -118,16 +124,20 @@ export function answer(s, result) {
 /** The questions a level starts with (its quota before any miss). */
 const baseOf = (l, i) => (Number.isInteger(l.base) ? l.base : DEFAULT_LEVELS[i] || DEFAULT_LEVELS[0]);
 /** What the page shows, and nothing it could use to find an answer: the level, the streak, the counter and the bar.
- *  base: the topic's questions before any miss (12 for 3 levels of 4); added: the questions misses added (total - base);
+ *  base: the topic's questions before any miss (12 for 3 levels of 4); added: the questions added (total - base), of
+ *  which misses are the questions missed (one each) and extra the ones a level took to end on two right in a row;
  *  levelSize / levelBase: how many questions each level took so far and started with; firstTry: questions answered right
  *  on the first try, of answered (each question once). */
 export function summary(s) {
   const total = totalOf(s), base = s.levels.reduce((n, l, i) => n + baseOf(l, i), 0);
+  // the real misses (each question missed once, as it added one question), apart from the questions a level took to
+  // end on two right in a row: "plus 1 for a miss", never "plus 2" for one miss (audit 7)
+  const misses = s.history.filter(h => !h.ok).length;
   return {
     level: Math.min(s.level, s.levels.length - 1) + 1, levels: s.levels.length, need: NEED_IN_A_ROW,
     streak: s.mastered ? NEED_IN_A_ROW : s.streak,
     levelsDone: s.mastered ? s.levels.length : s.level,
-    counter: s.presented, total, base, added: Math.max(0, total - base),
+    counter: s.presented, total, base, added: Math.max(0, total - base), misses, extra: Math.max(0, total - base - misses),
     levelSize: s.levels.map(l => l.presented), levelBase: s.levels.map(baseOf),
     firstTry: s.history.filter(h => h.ok).length, answered: s.history.length,
     bar: Array.from({ length: total }, (_, i) => (s.history[i] ? (s.history[i].ok ? 'right' : 'missed') : i >= base ? 'added' : 'empty')),

@@ -5333,6 +5333,30 @@
             "endAsk": "“{title}” van de schermen van {class} halen?",
             "ended": "“{title}” van de schermen van {class} gehaald."
           }
+        },
+        "edits": {
+          "which": "Welke bedoelt u?",
+          "activity": "‘{title}’ ({game}) wijzigen?",
+          "lessonPlan": "Het lesplan ‘{title}’ wijzigen?",
+          "line": {
+            "problems": "Sommen: {from} → {to}",
+            "level": "Modus: {from} → {to}",
+            "perStudentOn": "Nieuwe sommen voor elke leerling",
+            "perStudentOff": "Dezelfde sommen voor iedereen",
+            "title": "Naam: ‘{from}’ → ‘{to}’",
+            "grade": "Groep: {from} → {to}",
+            "subject": "Vak: {from} → {to}",
+            "minutes": "Stap {n}: {from} → {to} minuten",
+            "stepTitle": "Stap {n}: ‘{from}’ → ‘{to}’"
+          },
+          "keepsAdds": "Houdt de sommen die er zijn en voegt er {more, plural, one {# nieuwe} other {# nieuwe}} van dezelfde soort aan toe.",
+          "assigned": "{count, plural, one {Hij is toegewezen aan # klas: leerlingen zien de wijziging als ze hem de volgende keer openen.} other {Hij is toegewezen aan # klassen: leerlingen zien de wijziging als ze hem de volgende keer openen.}}",
+          "changed": "‘{title}’ gewijzigd.",
+          "changedLesson": "Het lesplan ‘{title}’ gewijzigd.",
+          "openActivity": "Activiteit openen",
+          "assign": "Toewijzen",
+          "gradeShort": "Groep {g}",
+          "cannot": "Dat kan nu niet worden gewijzigd, dus er is niets gewijzigd."
         }
       },
       "job": {
@@ -5397,7 +5421,9 @@
         "noLive": "Live spelen kan nog niet met games die in de Builder gemaakt zijn. Daarom heb ik dit niet naar de Builder gestuurd en blijft ‘{title}’ zoals het is.",
         "noLiveBoard": "Live spelen kan nog niet met games die in de Builder gemaakt zijn. Daarom heb ik dit niet naar de Builder gestuurd en blijft ‘{title}’ zoals het is. Wil je met de hele klas samen spelen, gebruik dan Oomba Live: Breinbord met vragen over hetzelfde onderwerp, en elke leerling antwoordt op een eigen apparaat. Vraag het me en ik open er een voor je klas.",
         "lesson": "Ik maak nu het lesplan. De kaart hieronder vult zich zodra het klaar is.",
-        "noSchool": "Een lesplan wordt bewaard bij de lessen van een school, en dit account heeft nog geen school op Oomba, dus er is niets gemaakt."
+        "noSchool": "Een lesplan wordt bewaard bij de lessen van een school, en dit account heeft nog geen school op Oomba, dus er is niets gemaakt.",
+        "confirm": "Dit is uw spel ‘{title}’. Controleer uw woorden op de kaart en tik dan op Naar de Builder sturen. Tot dan verandert er niets.",
+        "pickGame": "Er passen meerdere van uw spellen. Welk bedoelt u?"
       },
       "q": {
         "kind": "Wat zal ik maken?",
@@ -5549,7 +5575,17 @@
       "olderShown": "Versie {n} wordt getoond. Versie {newest} is de nieuwste, en wijzigingen gaan naar die versie.",
       "etaRange": "Meestal {time}. Je kunt verder chatten of deze pagina sluiten.",
       "etaGuess": "Ongeveer {time}. Je kunt verder chatten of deze pagina sluiten.",
-      "etaUnder": "Meestal minder dan een minuut. Je kunt verder chatten of deze pagina sluiten."
+      "etaUnder": "Meestal minder dan een minuut. Je kunt verder chatten of deze pagina sluiten.",
+      "edit": {
+        "title": "‘{title}’ wijzigen",
+        "versions": "Versie {n} blijft bij Versies. De wijziging wordt versie {next}.",
+        "first": "De wijziging wordt versie 1.",
+        "send": "Naar de Builder sturen",
+        "notNow": "Nu niet",
+        "sent": "Naar de Builder gestuurd.",
+        "declined": "Niet gestuurd. Het spel blijft zoals het is.",
+        "pick": "Welk spel?"
+      }
     },
     "storybook-setup": {
       "words": "{count, plural, one {# woord} other {# woorden}}",
@@ -6493,6 +6529,7 @@
       "levelLonger": "Dit level had {n} vragen in plaats van {base}: elke fout voegt er een toe, en een level eindigt met twee goed achter elkaar.",
       "doneElsewhere": "Je hebt dit onderwerp al af.",
       "doneAdded": "Dat zijn {base} vragen, plus {count, plural, one {# voor een fout} other {# voor fouten}}.",
+      "doneAddedRow": "Dat zijn {base} vragen, plus {count, plural, one {# voor een fout} other {# voor fouten}} en {extra, plural, one {# om een level te eindigen met twee goed achter elkaar} other {# om levels te eindigen met twee goed achter elkaar}}.",
       "firstTry": "{n} van {total} in één keer goed"
     },
     "homeroom-helpers": {
@@ -8723,12 +8760,12 @@
       },
       "strategy": {
         "name": "Schaken en strategiespellen",
-        "short": "Schaaklessen en -puzzels, vier op een rij, blokkenpuzzels",
+        "short": "Schaaklessen en -puzzels, vier op een rij, blokkenpuzzels, sudoku",
         "title": "Gratis schaken en strategiespellen voor kinderen",
-        "description": "Leer schaken met korte lessen en puzzels en speel daarna tegen een vriend of een robot. Plus vier op een rij en blokkenpuzzels, gratis voor 5 tot 14 jaar.",
+        "description": "Leer schaken met korte lessen en puzzels en speel daarna tegen een vriend of een robot. Plus vier op een rij, blokkenpuzzels en sudoku, gratis voor 5 tot 14 jaar.",
         "h1": "Schaken en strategiespellen die het denken trainen",
-        "lead": "Strategiespellen vragen leerlingen vooruit te denken, patronen te zien en na te denken over wat de ander gaat doen. Castle Clash leert schaken vanaf de eerste zet, met lessen, puzzels en een robot om tegen te spelen.",
-        "tips": "Start een schaakclub in de klas met de lessen en puzzels van Castle Clash, of laat twee leerlingen op één apparaat tegen elkaar spelen.",
+        "lead": "Strategiespellen vragen leerlingen vooruit te denken, patronen te zien en na te denken over wat de ander gaat doen. Castle Clash leert schaken vanaf de eerste zet, met lessen, puzzels en een robot om tegen te spelen. Sudoku traint logisch denken cijfer voor cijfer, van een kleine 4×4 met plaatjes tot de klassieke 9×9.",
+        "tips": "Start een schaakclub in de klas met de lessen en puzzels van Castle Clash, of laat twee leerlingen op één apparaat tegen elkaar spelen. Voor een rustige logische opwarmer: geef jongere leerlingen een 4×4-sudoku met plaatjes en oudere een niveau van 6×6 of 9×9.",
         "faq": {
           "q1": "Kunnen kinderen schaken leren zonder voorkennis?",
           "a1": "Ja. Castle Clash heeft een korte les voor elk stuk en 24 schaakmatpuzzels, en daarna een robot om tegen te spelen op vier niveaus.",
@@ -8737,9 +8774,11 @@
           "q3": "Hoe sterk is de robot?",
           "a3": "De robot van Castle Clash heeft vier niveaus, van een rustige start tot een echte uitdaging.",
           "q4": "Kan ik samen met mijn kind leren schaken?",
-          "a4": "Ja. De lessen van Castle Clash beginnen bij hoe elk stuk beweegt, dus ook een volwassene die nog nooit heeft geschaakt kan het leren, en daarna op hetzelfde scherm tegen het kind spelen."
+          "a4": "Ja. De lessen van Castle Clash beginnen bij hoe elk stuk beweegt, dus ook een volwassene die nog nooit heeft geschaakt kan het leren, en daarna op hetzelfde scherm tegen het kind spelen.",
+          "q5": "Is er sudoku voor jonge kinderen?",
+          "a5": "Ja. Sudoku begint met een klein 4×4-bord, met een plaatjesmodus (een appel, een banaan, druiven en een wortel in plaats van 1 tot 4) voor kinderen die nog geen cijfers lezen, en gaat daarna naar 6×6 en de klassieke 9×9. Elke puzzel heeft precies één oplossing, en hints en een foutencontrole helpen als een leerling vastzit."
         },
-        "home": "Leer samen schaken: elke dag één les in Castle Clash, en daarna tegen elkaar op één scherm."
+        "home": "Leer samen schaken: elke dag één les in Castle Clash, en daarna tegen elkaar op één scherm. Of los samen een sudoku op: de 4×4-plaatjespuzzels gebruiken een appel, een banaan, druiven en een wortel in plaats van cijfers, zodat ook kinderen die nog geen cijfers lezen mee kunnen doen."
       },
       "music": {
         "name": "Muziekspelletjes",
@@ -17105,6 +17144,8 @@
       "colLast": "Laatst actief",
       "never": "Nog geen activiteit",
       "unitsGiven": "{count, plural, one {# onderdeel toegewezen} other {# onderdelen toegewezen}}",
+      "topicsGiven": "{count, plural, one {# onderwerp toegewezen} other {# onderwerpen toegewezen}}",
+      "roomsGiven": "{count, plural, one {# nakijkkamer toegewezen} other {# nakijkkamers toegewezen}}",
       "progressLink": "Bekijk de Grammar Lab-voortgang"
     },
     "title": "Grammar Lab",
@@ -17206,6 +17247,7 @@
       "heading": "Kijk je vragen terug",
       "firstTry": "In één keer goed",
       "fixed": "Verbeterd na een hint",
+      "fixedRetry": "Verbeterd bij een volgende poging",
       "none": "Beheers dit onderwerp om de vragen terug te kijken."
     },
     "roles": {

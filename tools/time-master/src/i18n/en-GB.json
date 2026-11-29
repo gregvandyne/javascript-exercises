@@ -23,5 +23,6 @@
   "pa.movie": "The film starts at {t}.",
   "tv.fromCar": "Then walking in from the car park takes {m} minutes.",
   "w.leg.fromCar": "the walk from the car park",
-  "ev.show": "Your favourite programme starts at {t}."
+  "ev.show": "Your favourite programme starts at {t}.",
+  "fb.apTry": "The hands are right. Now check am or pm: is it in the morning or after noon?"
 }
