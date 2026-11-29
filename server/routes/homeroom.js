@@ -199,7 +199,7 @@ router.get(/^\/class\/([^/]+)\/homeroom(\/.*)?$/, (req, res) => {
 const deskGate = (req, res, next) => {
   const c = S.getClass(req.params.id);
   if (!H.canUseDesk(req.user, c)) {
-    if (!req.user && c && req.sessionEnded && req.endedDevice === c.id && req.method === 'GET' && !req.originalUrl.startsWith('/api/')) {
+    if (!req.user && c && !c.archived_at && req.sessionEnded && req.endedDevice === c.id && req.method === 'GET' && !req.originalUrl.startsWith('/api/')) {
       res.set('Cache-Control', 'no-store');
       return res.redirect(302, '/hr?ended=1');
     }
