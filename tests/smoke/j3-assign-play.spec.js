@@ -14,7 +14,8 @@ async function makeAndAssign(page, testInfo, classId) {
   await page.goto('/play/arithmetic-lab?mode=assign');
   const f = await gameFrame(page);
   await f.getByRole('button', { name: 'New activity' }).click();
-  await f.getByRole('button', { name: /^Addition\b/ }).first().click();
+  // (New activity opens a menu, whose kinds are menu items; a teacher with no activities yet also has the kinds as buttons)
+  await f.getByRole('menuitem', { name: /^Addition\b/ }).or(f.getByRole('button', { name: /^Addition$/ })).first().click();
   await f.getByRole('textbox', { name: 'Title' }).fill(ACTIVITY);
   const howMany = f.getByRole('textbox', { name: 'How many', exact: true });
   await howMany.fill('1'); await howMany.press('Tab');

@@ -18437,3 +18437,35 @@ path, a folder), (d) a removed feature, (e) a timing flake. No assertion was wea
   missed it once on a machine with a load of 20 on 4 cores; balance-bridge.test.js "lesson mode" failed once in the
   same conditions and passes alone. Both are left as they are: they guard real behaviour. billing-setup.test.js "key
   scan" needs a git checkout (it lists files with `git ls-files`).
+
+## Arithmetic Lab Start on the phone smoke project (29 Nov)
+
+The smoke test's J3 failed on the phone project (iPhone 13 in Chromium) about 2 runs in 5: the click on Arithmetic
+Lab's Start waited 30 s with "<h2>Addition</h2> intercepts pointer events". It was not the game, and a student on a
+phone never had it:
+
+- In every run, passing or failing, the frame's `elementFromPoint` at Start's centre is Start, and the heading ends
+  well above it (Start at frame y 347 to 391, the heading at 69 to 102). Nothing is transformed, sticky or laid over it.
+- The real mouse event went somewhere else: a click at (66, 421) on the page reached the frame at (22, 88), which is
+  (66 / 3, 421 / 3 - 52): the point divided by the device scale (3), less the frame's top. Playwright's hit check sees
+  that event and names the heading.
+- The trigger is the step screenshot just before the click (`step(kid, testInfo, 'game ready')`). After a screenshot at
+  the device scale, Chromium sometimes routes the mouse into an out-of-process frame (every game's frame is sandboxed,
+  so it has its own process) at the divided point, and it stays so. A 20-line page with a sandboxed frame does the
+  same (about half the loads at scale 3, never at scale 1, the same without isMobile), so desktop never failed. The
+  teacher's "Save and assign" after the "activity made" screenshot failed the same way on a fresh site.
+- PR #747 changed only My worksheets Rename (Sheets.svelte) in this game, not the start screen; the start screen's
+  layout is older and fine. The failure came with the smoke test itself (#734).
+
+The fix is in the smoke test, not the game: `step()` takes its screenshots at CSS scale (tests/smoke/shot.js), and the
+mouse then always lands where it is aimed (J3 12 of 12, phone and desktop, on a local staging-style server; it failed
+3 of 4 before). No seed game is rebuilt. J3 also clicks the New activity menu's kinds as menu items (they are not
+buttons), or the empty state's kind buttons for a teacher with no activities, so it can make the activity on a fresh
+site.
+
+Test: arithmetic-lab-start-tap-browser.test.js, in the production frame: the student's start screen (the standard way
+and the ladder) on iPhone 13, 390x844, 1280x800 and in Arabic, four loads each after the fonts load, has Start at
+Start's centre; and on iPhone 13, after a screenshot taken as the steps take theirs, a real mouse click at Start's
+centre starts the set, six loads each (with the old screenshot it reached a list item at (22, 123) in load 2). The
+other screens (who's playing, the student's page, the teacher's list, a set under way) and Algebra Builder's have no
+button under another one; Algebra Builder's hidden Start again sits under Check on purpose (visibility hidden).
