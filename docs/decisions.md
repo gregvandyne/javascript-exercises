@@ -17713,3 +17713,51 @@ told, 7 AM to 7 PM, an hour or less, the ramp, only one start time works; seed 0
 and hints; the old words gone and the new in 13 languages), time-master-assign.test.js (printed as stories, the answer
 key), time-master-browser.test.js (one story of each kind played at 390 px, all ten at 320 px dark), and the voice
 test (every new line registered).
+## Audit 6 follow-up (29 Nov)
+
+The owner's live audit of 29 Nov (03:10 to 03:53 UTC) found five things still wrong after #721 to #723. Production logs
+(read only) and Render's deploy list settle which code each one ran on: the deploy with #721 to #723 (a7740b01b) went
+live at 03:15:43 UTC (the old instance shut down at 03:14:12); until then the site ran 7b99abed0, which has none of the
+three. So:
+- **A1. Barnyard Add-Up's Score "Nothing scored yet" (work done 1/1).** The audit's view was Jamie's report at 03:10:11
+  UTC, on the old code, which had no `step_progress.outof` at all. Not proven broken on the new code (production's data
+  is not read from here); but #721's backfill read only the version published at start, and
+  Barnyard was re-saved at 03:12:18 (a new version 5, on the old code), so a play on an earlier version whose set differs
+  from the published one was either missed (the score did not fit) or could not be told apart. Changed: the backfill
+  (`progress.js backfillOutof`, now with `setSizeOf`) looks at every version saved before the row was last written (the
+  one played is among them) and fills the total only when every one is a classroom activity and those the score fits in
+  all deal one set size; never a guess between sizes, never a version saved after the play. It runs once more under its
+  own setting (`progress.outof.backfill2`); rows #721's run filled are kept.
+- **A2. 64 + 58 and 93 + 19 with only a Tens carry box.** Played in the Studio preview at 03:10:13 to 03:12:22 UTC: old
+  code, so a 1.6.0 page on 1.6.0. After the old code's re-save (version 5 on 1.6.1) the preview stayed on version 3
+  (A3), still 1.6.0. Fixed by the deploy: every play path is the game frame (`/frame/:token`): a student's lesson step,
+  Homeroom's layer, the teacher's Play, the Studio's preview of any version (the Version picker and History mint the same
+  frame link) and "As a student". The rule (`playedHtml`) now lives in `builder/activity-data.js` and is also used by the
+  live frame and an activity's printed sheet, so nothing plays or prints an older activity on its own kit when the newest
+  takes its data. No service worker; the frame is built per request; the per-version cache only holds the upgraded page.
+  Barnyard's kind of data (a generator with a theme, fixed 64 + 58 and 93 + 19) passes 1.6.1's self-test.
+- **A3. Save with the preview on "Version 3 of 4".** Old code (the save at 03:12:18 UTC, before #722 was live). What Save
+  saves: always the newest version (the one the Builder changes), here 4, as version 5, moved to the newest kit; never
+  the older one in the preview. #722's `showSaved` then puts version 5 in the preview, the picker ("Version 5 of 5"), the
+  docked chat's line ("Studio, version 5") and Reload. Added: with an older version in the preview, the Save sheet says
+  so (`js.studio.save.older`: "The preview shows version 3. Save keeps the newest, version 4, as version 5. To keep
+  version 3 instead, use "Bring back" in Versions.", 12 locales).
+- **A7. "Base Ten Blocks: 245": the unit came back after a reload, Undo was off.** The board's requests (03:14:03 to
+  03:14:12 UTC) were all served by the old instance, which never kept the history. On the new code a board like it (a
+  place-value chart, 2 flats, 4 rods and 5 units) keeps the added unit's Undo through a reload, after the autosave and
+  just before it (the page's last save on the way out). Asset caching is sound: page scripts and styles carry `?v=` new
+  on every boot (a year in the cache, a new address each deploy); a module imported without it, and a stylesheet named
+  without it (Studio's), is sent with `Cache-Control: no-cache` (express.static's 1 hour in production is replaced by
+  `versionedCache`, which runs first), so the browser checks it on every load; pages are never marked fresh. Nothing to
+  change.
+- **A8. A canvas game's preview end screen has "Play again" and "Home".** That is the game's own end screen, the one
+  students get; "Back to editor" and "See the score" were Arithmetic Lab's own preview buttons (#711). In Studio the editor,
+  Save and the version picker are beside the preview, so more buttons would duplicate Studio, and a preview keeps no
+  score by design (the frame's `preview`, no save). No change, and no new kit version for it.
+Tests: progress-canvas-score.test.js (the backfill reads the versions before the play: a set re-saved later with another
+size, two sizes before the play, a version that is not an activity), canvas-play-paths.test.js (a 1.6.0 Barnyard-like
+activity on the newest kit on the lesson step, Homeroom, the teacher's Play, the Studio preview of the newest and an
+older version and "As a student", the printed sheet and the live frame; data the newest kit refuses keeps its own kit),
+companion-build-audit6-browser.test.js (the exact sequence: Version 3 of 4, Save, version 5 everywhere, Reload, laptop
+light and phone dark), manip-undo-reload-browser.test.js (the 245 board, reload after and before the autosave; the
+script and module cache headers).

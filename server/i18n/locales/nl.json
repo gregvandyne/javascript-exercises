@@ -2692,7 +2692,8 @@
         "label": "Geef hem een naam (mag je overslaan)",
         "placeholder": "Mijn favoriet tot nu toe",
         "hint": "Elke verandering wordt toch al bewaard. Opslaan zet er een ⭐ bij, zodat je hem later makkelijk terugvindt.",
-        "button": "Opslaan"
+        "button": "Opslaan",
+        "older": "Het voorbeeld toont versie {shown}. Opslaan bewaart de nieuwste, versie {newest}, als versie {next}. Wil je liever versie {shown} houden, gebruik dan ‘{back}’ bij {list}."
       },
       "versions": {
         "none": "Nog geen versies. Vraag de Bouwer om je game te maken!",
