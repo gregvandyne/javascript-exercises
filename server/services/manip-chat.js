@@ -3,7 +3,7 @@
 // has no chat of its own: the companion (services/companion.js) knows it is on a host's board and has this page's tool,
 // changeBoard. What stays here is the workflow itself, unchanged:
 //
-// - Who: hosts only (services/manipulatives.js canHost, the Teacher plan gate). Students never see it.
+// - Who: hosts only (services/manipulatives.js canHost: every school staff member). Students never see it.
 // - What the AI gets: the page context built HERE from the teacher's own board (cleanState first, boardContext): the
 //   tool, the title, the steps and the items in the practice-set form (what each one shows, its settings, whether it
 //   has an answer box), whether it is a new or a saved board, whether the teacher runs a live room on this tool, the

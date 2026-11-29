@@ -8071,7 +8071,7 @@
     "title": "Planos e preços",
     "description": "Planos da Oomba Academy: Grátis, Basic, Família, Professor e Escola. Jogar todos os jogos é sempre grátis.",
     "heading": "Planos",
-    "intro": "Jogar todos os jogos é grátis, e criar com as mensagens grátis diárias para o Construtor também. Um plano de família adiciona mensagens extras para o Construtor todo mês, e o plano Professor adiciona o Hub, Pergunte ao Oomba, os materiais manipuláveis e Figures.",
+    "intro": "Jogar todos os jogos é grátis, e criar com as mensagens grátis diárias para o Construtor também. Os materiais manipuláveis e Figures são grátis para todo professor. Um plano de família adiciona mensagens extras para o Construtor todo mês, e o plano Professor adiciona o Hub e Pergunte ao Oomba.",
     "interval": {
       "label": "Período de cobrança",
       "month": "Mensal",
@@ -8148,7 +8148,7 @@
       "title": "Planos escolares",
       "description": "Oomba Academy para escolas: o plano Professor para cada um dos seus professores, um preço por professor ao ano, no cartão ou por fatura.",
       "heading": "Oomba Academy para escolas",
-      "intro": "As escolas compram o plano Professor para os seus professores: o Hub, Pergunte ao Oomba, os materiais manipuláveis e Figures, por um preço por professor ao ano, com alunos ilimitados e sem cobrança por aluno.",
+      "intro": "As escolas compram o plano Professor para os seus professores: o Hub e Pergunte ao Oomba, por um preço por professor ao ano, com alunos ilimitados e sem cobrança por aluno. Os materiais manipuláveis e Figures são grátis para todo professor.",
       "what": {
         "h": "O que a escola recebe",
         "p1": "Os administradores da escola veem o plano e dão as vagas aos professores na aba Cobrança da escola. As famílias nunca veem nada da turma."
@@ -8205,7 +8205,7 @@
       "li4": "Cancele quando quiser",
       "start": "Começar o teste grátis",
       "manage": "Meu plano Professor",
-      "li5": "O Hub, Pergunte ao Oomba, os materiais manipuláveis e Figures"
+      "li5": "O Hub e Pergunte ao Oomba"
     },
     "trial": {
       "title": "Plano Professor",
@@ -8584,7 +8584,7 @@
         "title": "O Hub em 2 minutos",
         "p": "Distribua tarefas, veja cada carteira ao vivo, responda às mãos levantadas e conduza o plano do dia, tudo num só quadro."
       },
-      "plan": "O painel da turma é grátis para toda turma. Os materiais manipuláveis, suas salas ao vivo e Figuras fazem parte do plano Professor."
+      "plan": "O painel da turma é grátis para toda turma. Os materiais manipuláveis, suas salas ao vivo e Figures são grátis para todo professor."
     },
     "tools": {
       "h": "Novidades para a sua turma",
@@ -8608,7 +8608,7 @@
         "open": "Abrir Minhas turmas"
       },
       "watch": "Ver o vídeo de um minuto",
-      "plan": "O painel da turma vem com toda turma. O Hub, os materiais manipuláveis e suas salas ao vivo, Figures e Pergunte ao Oomba estão disponíveis com o plano Professor.",
+      "plan": "O painel da turma vem com toda turma. Os materiais manipuláveis, suas salas ao vivo e Figures são grátis para todo professor. O Hub e Pergunte ao Oomba estão disponíveis com o plano Professor.",
       "try": "Experimente",
       "more": "Ver todas as {count} ferramentas",
       "less": "Ver menos",
@@ -9530,8 +9530,8 @@
       },
       "free": {
         "need": "Uma opção grátis",
-        "oomba": "Todos os jogos, suas turmas, as lições, o diário de notas e o painel da turma são grátis.",
-        "oombaPlans": "Todos os jogos, suas turmas, as lições, o diário de notas e o painel da turma são grátis. O plano Professor acrescenta as ferramentas de ensino: <a href=\"{plans}\">veja os planos</a>."
+        "oomba": "Todos os jogos, suas turmas, as lições, o diário de notas e o painel da turma são grátis. Os materiais manipuláveis e Figures são grátis para todo professor.",
+        "oombaPlans": "Todos os jogos, suas turmas, as lições, o diário de notas e o painel da turma são grátis. Os materiais manipuláveis e Figures são grátis para todo professor. O plano Professor acrescenta o Hub e Pergunte ao Oomba: <a href=\"{plans}\">veja os planos</a>."
       }
     },
     "why": {
@@ -10931,7 +10931,7 @@
     "faq": {
       "h": "Perguntas dos professores sobre o Oomba Live",
       "q1": "O Oomba Live é grátis?",
-      "a1": "Sim. Conduzir aulas ao vivo, os conjuntos iniciais, os seus próprios conjuntos e os resultados não custam nada, e os cursos prontos que você pode ensinar e passar aos seus alunos também não: {courses}. O <a href=\"{plans}\">plano Professor</a> opcional acrescenta as ferramentas pagas: o Hub, Pergunte ao Oomba, os Manipuláveis e as suas salas ao vivo, Figures e uma cota diária compartilhada de criações com IA.",
+      "a1": "Sim. Conduzir aulas ao vivo, os conjuntos iniciais, os seus próprios conjuntos e os resultados não custam nada, e os cursos prontos que você pode ensinar e passar aos seus alunos também não: {courses}. O <a href=\"{plans}\">plano Professor</a> opcional acrescenta as ferramentas pagas: o Hub, Pergunte ao Oomba e uma cota diária compartilhada de criações com IA. Os Manipuláveis, as suas salas ao vivo e Figures são grátis para todo professor.",
       "q2": "Meus alunos precisam de conta?",
       "a2": "Não em uma sala aberta: os alunos digitam o código e recebem um apelido inventado. Em uma sala de turma, eles usam as contas da escola que você criou para eles, e a pontuação deles vai para o seu diário de notas.",
       "q3": "Quantos alunos podem jogar?",
@@ -10940,7 +10940,7 @@
       "a4": "Sim, de qualquer matéria e nível. Escreva um conjunto de até {items} perguntas com 2 a 4 respostas cada, cole um de uma planilha, deixe a IA fazer um rascunho para você editar ou transforme as perguntas de um dos seus planos de aula num quiz ao vivo.",
       "q5": "Do que os alunos precisam?",
       "a5": "Qualquer aparelho com navegador atualizado: Chromebooks, tablets, notebooks ou celulares. Nada para instalar. Você mostra a aula no quadro pelo seu computador.",
-      "a1NoCourses": "Sim. Conduzir aulas ao vivo, os conjuntos iniciais, os seus próprios conjuntos e os resultados não custam nada. O <a href=\"{plans}\">plano Professor</a> opcional acrescenta as ferramentas pagas: o Hub, Pergunte ao Oomba, os Manipuláveis e as suas salas ao vivo, Figures e uma cota diária compartilhada de criações com IA."
+      "a1NoCourses": "Sim. Conduzir aulas ao vivo, os conjuntos iniciais, os seus próprios conjuntos e os resultados não custam nada. O <a href=\"{plans}\">plano Professor</a> opcional acrescenta as ferramentas pagas: o Hub, Pergunte ao Oomba e uma cota diária compartilhada de criações com IA. Os Manipuláveis, as suas salas ao vivo e Figures são grátis para todo professor."
     },
     "own": {
       "h": "Suas perguntas, do seu jeito",
@@ -11918,7 +11918,8 @@
       "compare": "Veja a comparação"
     },
     "plan": {
-      "on": "Disponível com o <a href=\"{plans}\">plano Professor</a>"
+      "on": "Disponível com o <a href=\"{plans}\">plano Professor</a>",
+      "free": "Grátis para todo professor"
     },
     "hub": {
       "kicker": "O Hub",
@@ -12945,7 +12946,7 @@
       "step3": "Adicione seus alunos: cole os nomes, um por linha. Cada um recebe um cartão de acesso para imprimir.",
       "step4": "Confira as regras da sua escola na aba Configurações. O chat entre alunos fica desligado, a menos que você o ligue.",
       "teachersH": "Como seus professores começam",
-      "teachersText": "Os professores entram e chegam à página Minha sala. Bons primeiros passos: abrir o Hub de uma turma, distribuir uma aula, um jogo ao vivo ou uma ferramenta de matemática para cada carteira, testar um manipulável no quadro e pedir ao Oomba que planeje o dia. O Hub, Pergunte ao Oomba, os manipuláveis e Figures estão disponíveis com o plano Professor. O painel da turma é gratuito para toda turma.",
+      "teachersText": "Os professores entram e chegam à página Minha sala. Bons primeiros passos: abrir o Hub de uma turma, distribuir uma aula, um jogo ao vivo ou uma ferramenta de matemática para cada carteira, testar um manipulável no quadro e pedir ao Oomba que planeje o dia. O Hub e Pergunte ao Oomba estão disponíveis com o plano Professor. Os manipuláveis e Figures são grátis para todo professor. O painel da turma é gratuito para toda turma.",
       "google": "Se sua escola usa o Google Classroom, os professores podem conectá-lo na página da turma para trazer as listas de alunos e devolver as notas.",
       "help": "Dúvidas? É só responder a este e-mail. Uma pessoa de verdade responde, normalmente em até um dia letivo.",
       "bye": "Boas-vindas!",
@@ -16290,21 +16291,6 @@
       "care3": "Estes termos tratam das figuras que você exporta. O resto da Oomba Academy segue os termos do site.",
       "siteTerms": "Ler os termos do site",
       "back": "Voltar para Figuras"
-    },
-    "plan": {
-      "titleFigures": "Figuras",
-      "titleManip": "Materiais manipuláveis",
-      "headingFigures": "Figuras faz parte do plano Professor",
-      "headingManip": "Os materiais manipuláveis fazem parte do plano Professor",
-      "leadFigures": "Crie figuras exatas de matemática, dados, ciências e economia, monte com elas fichas e provas, e adicione perguntas com figuras aos seus planos de aula.",
-      "leadManip": "Use materiais manipuláveis virtuais na lousa, salve quadros para compartilhar e faça sessões ao vivo com suas turmas.",
-      "trial": "Experimente o plano Professor grátis por {days} dias. Não precisa de cartão para começar.",
-      "kept": "Tudo o que você já atribuiu continua funcionando para seus alunos.",
-      "trialUsed": "O seu teste gratuito terminou. Assine o plano Professor para continuar a usar.",
-      "get": "Assinar o plano Professor",
-      "start": "Começar meu teste grátis",
-      "plans": "Ver os planos",
-      "api": "Isto faz parte do plano Professor."
     }
   },
   "manip": {
@@ -16741,7 +16727,8 @@
       "notThisSchool": "Este convite é para a equipe da escola da turma.",
       "aideSuspended": "Este auxiliar não é da equipe desta escola, então o acesso não pode ser renovado. Você pode removê-lo.",
       "watchAway": "Alunos marcados como Ausente ou Em casa nunca são observados.",
-      "noAsk": "Seu professor não está pedindo para ver sua tela agora."
+      "noAsk": "Seu professor não está pedindo para ver sua tela agora.",
+      "noTools": "Os materiais manipuláveis não estão disponíveis agora."
     },
     "live": "Ao vivo",
     "desk": {

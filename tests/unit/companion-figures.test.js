@@ -267,8 +267,12 @@ test('who: students, guests, teachers without the plan and other teachers get no
     try {
       const oak = S.createSchool(boss, { name: `CoFig Free Oak ${n}` }).school;
       const free = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Fran Free', role: 'teacher' }).user.id);
+      // Figures is free for every teacher (29 Nov), but Oomba's chat is the Teacher plan's: "Describe what you need"
+      // (the chat's first turn) is still refused, and the AI is not called.
+      assert.equal((await as(free)('/figures')).status, 200);
       const r = await as(free)('/api/figures/start', { body: { text: 'Area please' } });
-      assert.equal(r.status, 403); assert.equal(r.json.code, 'teacherPlan');
+      assert.equal(r.status, 404); assert.equal(r.json.code, 'notFound');
+      assert.equal(calls.length, 0);
       assert.equal((await as(free)('/api/companion/chat', { body: { text: 'Make it easier', page: page(id) } })).status, 404);
     } finally { TOOLS.plansOn(false); }
     // Another teacher (with Oomba) naming this worksheet: the page is dropped, so nothing on it can change.

@@ -3,7 +3,7 @@
 // worksheet has no chat of its own: the companion (services/companion.js) knows it is on a Figures worksheet or test and
 // has this page's tool, editWorksheet. What stays here is the workflow itself, unchanged:
 //
-// - Who: whoever may make figures (services/figures.js canMake: the Teacher plan gate), on their own worksheet, test or
+// - Who: whoever may make figures (services/figures.js canMake: every school staff member), on their own worksheet, test or
 //   lesson set only. Students and kids never see it.
 // - What the AI gets, built HERE from the teacher's own worksheet (sheetContext): its kind (worksheet or test), title,
 //   grade and language, and each question by number (its figure's kind and data, its question, how it is answered, its

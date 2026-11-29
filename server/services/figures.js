@@ -3,11 +3,11 @@
 // teacher's own presets, and the AI drafters Oomba's chat uses (services/figures-chat.js). FIGURES=0 (config.figures) hides it
 // from everyone, the platform admin included.
 //
-// Who may use it (services/teacher-tools.js toolAccess, the same rule as the Manipulatives; docs/decisions.md "Figures
-// and the Manipulatives: Teacher plan only"): the platform admin, school staff on the tester list, and, while paid plans
-// are on, school staff with the Teacher plan (a trial and a school seat count). Other school staff see the "part of the
-// Teacher plan" page; never a guest, a banned account, a student or kid account, or a grown-up (family) account (the
-// normal 404, on the pages and on every API). Signed out, a page asks to sign in (like the /teach pages). Students never open /figures: a worksheet reaches a class through Assign to class
+// Who may use it (services/teacher-tools.js freeToolAccess, the same rule as the Manipulatives; docs/decisions.md
+// "Manipulatives and Figures free for every teacher (29 Nov)"): the platform admin and every school staff member, with
+// no Teacher plan or trial; never a guest, a banned account, a student or kid account, or a grown-up (family) account
+// (the normal 404, on the pages and on every API; a teacher account with no school yet is sent to the sign-up's school
+// step, routes/figures.js). Signed out, a page asks to sign in (like the /teach pages). Students never open /figures: a worksheet reaches a class through Assign to class
 // (services/figures-steps.js), as a lesson step on the class's own lesson page.
 // What each person sees: a worksheet is its owner's. Only the owner lists, opens, edits, prints (the student sheet and
 // the answer key) or deletes it; for anyone else it is the same 404 as a wrong id. A preset is its owner's too.
@@ -18,7 +18,7 @@
 import { q, uid, now, audit } from '../db.js';
 import { config } from '../config.js';
 import * as S from './schools.js';
-import { toolAccess } from './teacher-tools.js';
+import { freeToolAccess } from './teacher-tools.js';
 import { anthropic } from '../builder/anthropic.js';
 import * as aiBudget from './ai-budget.js';
 import { hasProfanity, personalInfo } from './textfilter.js';
@@ -44,13 +44,11 @@ const clipStr = (s, n) => String(s ?? '').replace(/[\u0000-\u0008\u000b\u000c\u0
 
 // ---------------------------------------------------------------- who may use it
 export const on = () => !!config.figures;
-/** May this account make figures and worksheets? (services/teacher-tools.js toolAccess, shared with the Manipulatives.) */
-export const canMake = u => toolAccess(u, on()) === 'yes';
-/** 'teacher' | 'plan' (school staff without the Teacher plan: the plan page) | null (the normal 404). */
-export function roleOf(u) {
-  const a = toolAccess(u, on());
-  return a === 'yes' ? 'teacher' : a === 'plan' ? 'plan' : null;
-}
+/** May this account make figures and worksheets? (services/teacher-tools.js freeToolAccess, shared with the
+ *  Manipulatives: every school staff member and the platform admin.) */
+export const canMake = u => freeToolAccess(u, on()) === 'yes';
+/** 'teacher' | null (the normal 404). */
+export const roleOf = u => (canMake(u) ? 'teacher' : null);
 
 // ---------------------------------------------------------------- Oomba Figures on the server
 export const OF_VERSION = FIG_LATEST['oomba-figures'];

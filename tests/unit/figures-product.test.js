@@ -26,8 +26,8 @@ const CAT = await import('../../public/js/figures-catalog.js');
 const { pngWithNotice, pngText, crc32 } = await import('../../public/js/figures-export.js');
 const OF = figuresKit(FIG_LATEST['oomba-figures']);
 const TOOLS = await import('./_tools-plan.js');
-// Paid plans on for everyone (docs/decisions.md "Figures and the Manipulatives: Teacher plan only"); T and T2 have the
-// Teacher plan, so they make figures as any teacher with the plan does.
+// Paid plans on for everyone, as in production; T and T2 have the Teacher plan, though since 29 Nov (docs/decisions.md
+// "Manipulatives and Figures free for every teacher (29 Nov)") every staff member makes figures with or without it.
 TOOLS.plansOn();
 
 let server, base;
@@ -62,7 +62,7 @@ test('migration 0095: once, after the manipulatives, its tables exist', () => {
   assert.ok(q.all('PRAGMA table_info(question_sets)').some(c => c.name === 'purpose'), 'one question-set model: purpose');
 });
 
-test('who can open it (docs/decisions.md "Figures and the Manipulatives: Teacher plan only"): staff with the Teacher plan (paid, trial, school seat), testers and the platform admin; staff without it see the plan page; guests, grown-ups, students and banned accounts the normal 404; FIGURES=0 hides it from everyone', async () => {
+test('who can open it (docs/decisions.md "Manipulatives and Figures free for every teacher (29 Nov)"): every school staff member and the platform admin, with or without the Teacher plan, paid plans on or off; guests, grown-ups, students and banned accounts the normal 404; FIGURES=0 hides it from everyone', async () => {
   const grown = createUser({ username: 'FigParent', password: 'secret123', accountType: 'grownup' });
   const guest = createUser({ username: 'FigGuest', isGuest: true });
   const head = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Hana Head', role: 'admin' }).user.id);
@@ -89,9 +89,10 @@ test('who can open it (docs/decisions.md "Figures and the Manipulatives: Teacher
     assert.match(r.headers.get('x-robots-tag'), /noindex/);
   }
   assert.equal((await as(null)('/api/figures/state')).status, 401);
-  // The Teacher plan (paid, a trial, a school seat), a school admin with it, the platform admin and a tester: every page.
+  // Every staff member (the plan, a trial, a seat, a school admin, a tester, a teacher without any plan) and the
+  // platform admin: every page, never a plan page.
   await withFlags({ manipulativesUsers: [tester.username.toLowerCase()] }, async () => {
-    for (const who of [T, head, trial, seat, tester, boss]) {
+    for (const who of [T, head, trial, seat, tester, free, boss]) {
       assert.equal(F.canMake(who), true, who.username);
       for (const p of PAGES) assert.equal((await as(who)(p)).status, 200, `${p} for ${who.username}`);
       const ok = await as(who)('/figures');
@@ -103,33 +104,19 @@ test('who can open it (docs/decisions.md "Figures and the Manipulatives: Teacher
       assert.equal((await as(who)('/api/figures/state')).status, 200);
     }
   });
-  // A teacher without the plan: the calm plan page (200, not a 404) on every page, the trial and /plans, never a price.
-  assert.equal(F.canMake(free), false); assert.equal(F.roleOf(free), 'plan');
-  for (const p of PAGES.filter(x => !x.endsWith('.svg'))) {
-    const r = await as(free)(p);
-    assert.equal(r.status, 200, p);
-    assert.match(r.text, /Figures is part of the Teacher plan/); assert.match(r.text, /href="\/trial"/); assert.match(r.text, /href="\/plans"/);
-    assert.doesNotMatch(r.text, /\$\d|figures-editor\.js|Build a worksheet/, 'no price, nothing of the product');
-    assert.doesNotMatch(r.text, /\u2014/);
-  }
-  const api = await as(free)('/api/figures/state');
-  assert.equal(api.status, 403); assert.equal(api.json.code, 'teacherPlan');
-  assert.equal((await as(free)('/api/figures/worksheets', { body: { title: 'x' } })).status, 403);
-  assert.equal(F.createWorksheet(free, { title: 'x' }).ok, false, 'the services refuse too');
-  // A lapsed plan: the plan page again.
+  // A teacher without the plan makes worksheets like anyone else.
+  assert.equal(F.roleOf(free), 'teacher');
+  assert.equal((await as(free)('/api/figures/worksheets', { body: { title: 'Mine' } })).status, 200);
+  // A lapsed plan changes nothing.
   const lapse = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Lee Lapse', role: 'teacher' }).user.id);
   const sid = TOOLS.givePlan(lapse.id);
-  assert.equal(F.canMake(lapse), true);
   TOOLS.endPlan(sid);
-  assert.equal(F.canMake(lapse), false); assert.equal(F.roleOf(lapse), 'plan');
-  // Paid plans off (no billing, or not yet public): the tester list alone, as before billing; a free teacher gets the 404.
+  assert.equal(F.canMake(lapse), true); assert.equal(F.roleOf(lapse), 'teacher');
+  // Paid plans off (no billing, or not yet public): the same, every staff member.
   for (const off of [() => TOOLS.plansOn(false), () => { config.billingPublic = false; }]) {
     off();
     try {
-      assert.equal((await as(free)('/figures')).status, 404);
-      assert.equal((await as(T)('/figures')).status, 404, 'the plan counts only while plans are on for everyone');
-      assert.equal((await as(boss)('/figures')).status, 200);
-      await withFlags({ manipulativesUsers: [T.username.toLowerCase()] }, async () => assert.equal((await as(T)('/figures')).status, 200, 'a tester'));
+      for (const who of [free, T, boss]) assert.equal((await as(who)('/figures')).status, 200, who.username);
     } finally { TOOLS.plansOn(); }
   }
   await withFlags({ figures: false }, async () => {

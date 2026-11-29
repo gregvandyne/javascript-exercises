@@ -63,7 +63,7 @@ import * as P from '../services/progress.js';
 import * as L from '../services/lessons.js';
 import * as S from '../services/schools.js';
 import * as HT from '../services/homeroom-tools.js';
-import { teachingTools, planReply } from './figures.js';
+import { teachingTools, toSchoolStep } from './figures.js';
 
 export const router = Router();
 const STATUS = { notFound: 404, chatBusy: 409, ended: 409, notEnded: 409, aiFailed: 503, tooBig: 413, slow: 429, checkSlow: 429, noAnswers: 404, answered: 409, notYet: 409 };
@@ -74,10 +74,10 @@ const body = req => (req.body && typeof req.body === 'object' ? req.body : {});
 // The gate: anyone else goes on to the next router, and so to the site's 404 (the page's, or the API's JSON one).
 router.use(['/manipulatives', '/api/manipulatives'], (req, res, next) => {
   const role = M.roleOf(req.user);
+  // A teacher account with no school yet: the sign-up's school step (routes/figures.js toSchoolStep), as for Figures.
+  if (!role && M.on() && toSchoolStep(req, res)) return;
   if (!role) return next('router');
   res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' });
-  // School staff without the Teacher plan: the plan page (routes/figures.js planReply), the same as for Figures.
-  if (role === 'plan') return planReply(req, res, 'manip');
   req.manipRole = role;
   next();
 });

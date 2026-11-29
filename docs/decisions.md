@@ -10804,6 +10804,9 @@ for now; the next section is the gate that ships. This section is the rest of th
 
 ## Figures and the Manipulatives: Teacher plan only (22 Nov 2026)
 
+> Superseded 29 Nov 2026: the Manipulatives and Figures are free for every teacher; see "Manipulatives and Figures free
+> for every teacher (29 Nov)". The Oomba chat keeps this rule (`toolAccess`).
+
 The owner: "Figures and manipulatives should only be available via a paid plan for right now."
 
 - **One gate.** `services/teacher-tools.js` `toolAccess(u, on)`, used by `services/figures.js` `canMake` / `roleOf` and
@@ -17899,3 +17902,50 @@ own classes, and every class of a school they run). `scrub` sets those names asi
 and puts them back after, so the class or school name is kept whole while the same name on its own is still taken
 out. A class or school named exactly as a student (or one of a student's names) is not kept, because keeping it would
 let that name through everywhere. Covered by `tests/unit/scrub-keep-titles.test.js`.
+
+## Manipulatives and Figures free for every teacher (29 Nov)
+
+The owner, 29 Nov 2026: the Manipulatives and Figures are free for every teacher. All school staff can use both, with
+no Teacher plan or trial. The Oomba chat (the teaching companion) stays a Teacher plan feature. This supersedes
+"Figures and the Manipulatives: Teacher plan only" (22 Nov). Production has paid plans on (`BILLING_PUBLIC=1`).
+
+- **Two rules (`services/teacher-tools.js`).** `freeToolAccess(u, on)` is new: `'yes'` for every school staff member
+  (`S.isSchoolStaff`) and the platform admin while the tool's switch is on, whether paid plans are on or off; `null` for
+  guests, banned accounts, grown-up (family) accounts, students, kids and anyone who is not staff. It never answers
+  `'plan'`. `toolAccess(u, on)` is unchanged and now covers only the Teacher plan's Oomba chat
+  (`companion-settings.js companionFor`). The Hub (`homeroom.js canUse`) and Oomba's read of class results
+  (`proof-ai.js`) keep their own plan rules. The tester list (`MANIPULATIVES_USERS`) still matters for the chat and the
+  smoke test.
+- **Who uses which.** `figures.js canMake` / `roleOf` and `manipulatives.js canHost` / `roleOf` (and the session
+  students' `hostStill` and `canPractice`) use `freeToolAccess`, and so does everything they gate: every Figures and
+  Manipulatives page and API, boards, live rooms, tasks to assign, the lesson Figure step, Build a test, the lesson
+  drafter's figure catalog, and the tools' own AI drafts (Manipulatives "Draft with AI" and Figures' one-shot drafts,
+  still under the site-wide AI budget and their rate limits). The pages that show the two tools use it too: the
+  Teaching tools menu (`views/layout.js`), the Hub's tool panels (`routes/homeroom.js`), the tools on My desk
+  (`homeroom-staged.js`) and the /teachers cards. Callers inside the Oomba chat (`companion*.js`, `manip-chat.js`,
+  `figures-chat.js`) still check `canMake` / `canHost`, but the chat itself is behind `companionFor`, so the chat stays
+  on the plan. Handing a tool out from the Hub (`homeroom-tools.js canGive`, `homeroom-handouts.js`) still needs the Hub.
+- **No plan page.** The "part of the Teacher plan" page for these two tools (`routes/figures.js planReply`, the
+  `figures.plan.*` strings, the API's 403 `teacherPlan`) is gone, since no staff member can reach it.
+- **A teacher with no school yet.** An account that signed up as a teacher but has not made or joined a school
+  (`S.teacherToBe`) is not staff. It used to get the normal 404 on both tools. Now a page of either tool (GET, while the
+  tool is on) sends it to the sign-up's school step, `/signup/teacher/school` (make your school, join one with an
+  invite, or your own classroom), after which both tools open (`routes/figures.js toSchoolStep`). Its APIs stay the
+  normal 404. Everyone else who is not staff still gets the normal 404.
+- **Words.** No page calls these two tools "Teacher plan" any more: `/plans` (`plans.intro`, `plans.schools.intro`,
+  the Teacher plan's bullet `plans.teacher.li5`: "The Hub and Ask Oomba"), `/compare` (the Manipulatives, live room,
+  regrouping and Figures rows lose the Teacher plan tag; AI drafting and the teaching companion keep it; the free row
+  says the two tools are free for every teacher; docs/compare-sources.md updated), the homepage (the Manipulatives and
+  Figures cards say "Free for every teacher", `landing.plan.free`, instead of "Available with the Teacher plan"; the
+  Hub, Ask Oomba and the Hub tour keep the plan tag), /teachers (the board, room and Figures cards say "Free for every
+  teacher"; `teachers.tools.plan` and the videos' note), /teachers/live's first answer, the school welcome email and
+  the Hub's `homeroom.errors.noTools`. The Teacher plan is described as the Hub, Ask Oomba and the shared daily pool of
+  AI builds, as before. 12 locales; no en-GB override was needed.
+- **Students never pay**, as before: a student of any teacher can practise the Manipulatives tasks and join their
+  teacher's room.
+- **Tests.** teacher-tools.test.js (rewritten: every staff member with or without the plan, plans on and off; the
+  chat still needs the plan; guests, kids, students, family accounts, banned accounts and teachers with no school
+  cannot; `MANIPULATIVES=0` and `FIGURES=0` for everyone; the school step), and the tests that asserted the old
+  plan-only behaviour: figures-product, figures-assign (a lapsed plan keeps Figures), companion-figures ("Describe what
+  you need" is still the chat's, so a teacher without the plan gets the 404 and no AI call), teacher-landing,
+  teacher-marketing, see-it-videos and nav-roles (Teaching tools stays in staff menus with paid plans off).

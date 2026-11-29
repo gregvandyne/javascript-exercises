@@ -1,7 +1,8 @@
 // Figures, the standalone product (services/figures.js; docs/decisions.md "Figures, the standalone product" and "Figures
 // opens to all teachers"). Every address here answers only someone services/figures.js roleOf lets in (the platform
 // admin and every school staff member); signed out, a page goes to the sign-in page and an API answers 401 (as the /teach
-// pages do); everyone else signed in falls through to the site's normal 404. FIGURES=0 is the normal 404 for everyone.
+// pages do); a teacher account with no school yet goes to the sign-up's school step (toSchoolStep); everyone else signed
+// in falls through to the site's normal 404. FIGURES=0 is the normal 404 for everyone.
 // The "Teaching tools" menu entry (views/layout.js) links here; never in the sitemap or search, and never indexed
 // (X-Robots-Tag and the layout's noindex).
 //   GET  /figures                                  the menu: every kind as a card, the teacher's worksheets
@@ -42,9 +43,8 @@ import * as F from '../services/figures.js';
 import * as FS from '../services/figures-steps.js';
 import * as CO from '../services/companion.js';
 import { canHost as manipHost } from '../services/manipulatives.js';
-import { trialUsed } from '../services/teacher-plan.js';
+import * as S from '../services/schools.js';
 import { requireUser } from '../auth.js';
-import { config } from '../config.js';
 import { ico } from '../views/icon.js';
 import { decodeData, SOON } from '../../public/js/figures-catalog.js';
 
@@ -60,35 +60,24 @@ const body = req => (req.body && typeof req.body === 'object' ? req.body : {});
 router.use(['/figures', '/api/figures'], (req, res, next) => {
   const role = F.roleOf(req.user);
   if (!role && !req.user && F.on()) { res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' }); return requireUser(req, res, next); }
+  if (!role && F.on() && toSchoolStep(req, res)) return;
   if (!role) return next('router');
   res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store' });
-  // School staff without the Teacher plan (while paid plans are on): every page is the calm plan page, every API says so.
-  if (role === 'plan') return planReply(req, res, 'figures');
   req.figRole = role;
   next();
 });
 
-/** A teaching tool for school staff without the Teacher plan (services/teacher-tools.js 'plan'): a page that says it is
- *  part of the Teacher plan, with the free trial (/trial) and the plans (/plans); no price here (prices are on /plans
- *  only). An API answers 403 with the same words. Only school staff ever get here: never a student, kid or grown-up. */
-export function planReply(req, res, tool) {
-  const t = req.t;
-  if (req.originalUrl.startsWith('/api/')) return res.status(403).json({ error: t('figures.plan.api'), code: 'teacherPlan' });
-  if (req.method !== 'GET' && req.method !== 'HEAD') return next404(req, res);
-  // A teacher whose free trial is used gets the plan itself (/trial sends them to Checkout), not a trial offer.
-  let used = false; try { used = !!(req.user && trialUsed({ userId: req.user.id })); } catch { used = false; }
-  return page(req, res, {
-    title: t(tool === 'manip' ? 'figures.plan.titleManip' : 'figures.plan.titleFigures'), active: 'tools', head: CSS, bodyClass: 'fg-page',
-    body: html`<section class="panel fg-plan" aria-labelledby="fg-plan-h">
-      <h1 id="fg-plan-h">${ico(tool === 'manip' ? '🧮' : '📐', { size: 32 })} ${t(tool === 'manip' ? 'figures.plan.headingManip' : 'figures.plan.headingFigures')}</h1>
-      <p class="lead">${t(tool === 'manip' ? 'figures.plan.leadManip' : 'figures.plan.leadFigures')}</p>
-      <p>${used ? t('figures.plan.trialUsed') : t('figures.plan.trial', { days: config.teacherTrialDays })}</p>
-      <p class="muted">${t('figures.plan.kept')}</p>
-      <div class="row"><a class="btn btn-primary" href="/trial">${t(used ? 'figures.plan.get' : 'figures.plan.start')}</a><a class="btn" href="/plans">${t('figures.plan.plans')}</a></div>
-    </section>`,
-  });
+/** Figures and the Manipulatives are free for every school staff member (services/teacher-tools.js freeToolAccess;
+ *  docs/decisions.md "Manipulatives and Figures free for every teacher (29 Nov)"). A teacher account that has not made or
+ *  joined a school yet (services/schools.js teacherToBe) is not staff: opening a page of either tool takes it to the
+ *  sign-up's school step (make your school, join one with an invite, or your own classroom), after which the tools open.
+ *  An API, or anyone else, is not sent anywhere (false: the caller goes on to the normal 404). */
+export function toSchoolStep(req, res) {
+  if (!S.teacherToBe(req.user) || req.originalUrl.startsWith('/api/') || (req.method !== 'GET' && req.method !== 'HEAD')) return false;
+  res.set('Cache-Control', 'no-store');
+  res.redirect(302, '/signup/teacher/school');
+  return true;
 }
-const next404 = (req, res) => res.status(404).json({ error: req.t('errors.api.notFound') });
 
 const CSS = raw(`<link rel="stylesheet" href="/css/figures.css?v=${VERSION}">`);
 const CHAT_CSS = raw(`<link rel="stylesheet" href="/css/figures.css?v=${VERSION}">`);

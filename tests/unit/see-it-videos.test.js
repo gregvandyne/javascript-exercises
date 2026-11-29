@@ -78,7 +78,7 @@ for (const path of ['/teachers']) {
     if (path === '/') assert.match(sec, /The Classroom Dashboard is free for every class\. The other three tools are being tried out in a few classrooms now\./);
     else {
       assert.doesNotMatch(sec, /pv-plan/);
-      assert.match(page.text, /<p class="lp-small lp-center tt-note">The Classroom Dashboard comes with every class\. The Hub, the Manipulatives and their live rooms, Figures and Ask Oomba are available with the Teacher plan\.<\/p>/);
+      assert.match(page.text, /<p class="lp-small lp-center tt-note">The Classroom Dashboard comes with every class\. The Manipulatives, their live rooms and Figures are free for every teacher\. The Hub and Ask Oomba are available with the Teacher plan\.<\/p>/);
     }
     assert.doesNotMatch(sec, /Teacher plan/);
     assert.doesNotMatch(sec, /\$\d/);

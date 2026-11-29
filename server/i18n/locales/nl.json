@@ -8070,7 +8070,7 @@
     "title": "Abonnementen en prijzen",
     "description": "Abonnementen van Oomba Academy: Gratis, Basic, Gezin, Leerkracht en School. Alle spellen spelen is altijd gratis.",
     "heading": "Abonnementen",
-    "intro": "Alle games spelen is gratis, en bouwen met de gratis dagelijkse berichten aan de Bouwer ook. Een gezinsabonnement geeft elke maand extra berichten aan de Bouwer, en het Leerkrachtabonnement voegt de Hub, Vraag het Oomba, de rekenmaterialen en Figures toe.",
+    "intro": "Alle games spelen is gratis, en bouwen met de gratis dagelijkse berichten aan de Bouwer ook. De rekenmaterialen en Figures zijn gratis voor elke leerkracht. Een gezinsabonnement geeft elke maand extra berichten aan de Bouwer, en het Leerkrachtabonnement voegt de Hub en Vraag het Oomba toe.",
     "interval": {
       "label": "Betaalperiode",
       "month": "Maandelijks",
@@ -8147,7 +8147,7 @@
       "title": "Schoolabonnementen",
       "description": "Oomba Academy voor scholen: het Leerkracht-abonnement voor elk van je leerkrachten, één prijs per leerkracht per jaar, met een kaart of op factuur.",
       "heading": "Oomba Academy voor scholen",
-      "intro": "Scholen kopen het Leerkrachtabonnement voor hun leerkrachten: de Hub, Vraag het Oomba, de rekenmaterialen en Figures, voor één prijs per leerkracht per jaar, met onbeperkt leerlingen en geen kosten per leerling.",
+      "intro": "Scholen kopen het Leerkrachtabonnement voor hun leerkrachten: de Hub en Vraag het Oomba, voor één prijs per leerkracht per jaar, met onbeperkt leerlingen en geen kosten per leerling. De rekenmaterialen en Figures zijn gratis voor elke leerkracht.",
       "what": {
         "h": "Wat een school krijgt",
         "p1": "Schoolbeheerders zien het abonnement en geven de plaatsen aan leerkrachten op het tabblad Facturering van de school. Gezinnen zien nooit iets uit de klas."
@@ -8204,7 +8204,7 @@
       "li4": "Altijd opzegbaar",
       "start": "Gratis proberen",
       "manage": "Mijn Leerkracht-abonnement",
-      "li5": "De Hub, Vraag het Oomba, de rekenmaterialen en Figures"
+      "li5": "De Hub en Vraag het Oomba"
     },
     "trial": {
       "title": "Leerkracht-abonnement",
@@ -8583,7 +8583,7 @@
         "title": "De Hub in 2 minuten",
         "p": "Werk uitdelen, elk tafeltje live zien, opgestoken handen beantwoorden en het dagplan volgen, allemaal vanaf één bord."
       },
-      "plan": "Het klasdashboard is gratis voor elke klas. De manipulatieven, hun live ruimtes en Figuren horen bij het Leerkracht-abonnement."
+      "plan": "Het klasdashboard is gratis voor elke klas. De rekenmaterialen, hun live ruimtes en Figures zijn gratis voor elke leerkracht."
     },
     "tools": {
       "h": "Nieuw voor je klas",
@@ -8607,7 +8607,7 @@
         "open": "Open Mijn klassen"
       },
       "watch": "Bekijk de video van een minuut",
-      "plan": "Het klasdashboard hoort bij elke klas. De Hub, de rekenmaterialen en hun live ruimtes, Figures en Vraag het Oomba zijn beschikbaar met het Leerkrachtabonnement.",
+      "plan": "Het klasdashboard hoort bij elke klas. De rekenmaterialen, hun live ruimtes en Figures zijn gratis voor elke leerkracht. De Hub en Vraag het Oomba zijn beschikbaar met het Leerkrachtabonnement.",
       "try": "Probeer het",
       "more": "Alle {count} hulpmiddelen tonen",
       "less": "Minder tonen",
@@ -9529,8 +9529,8 @@
       },
       "free": {
         "need": "Een gratis optie",
-        "oomba": "Alle games, je klassen, lessen, het cijferboek en het klasdashboard zijn gratis.",
-        "oombaPlans": "Alle games, je klassen, lessen, het cijferboek en het klasdashboard zijn gratis. Het Leerkracht-abonnement voegt de lestools toe: <a href=\"{plans}\">bekijk de abonnementen</a>."
+        "oomba": "Alle games, je klassen, lessen, het cijferboek en het klasdashboard zijn gratis. De rekenmaterialen en Figures zijn gratis voor elke leerkracht.",
+        "oombaPlans": "Alle games, je klassen, lessen, het cijferboek en het klasdashboard zijn gratis. De rekenmaterialen en Figures zijn gratis voor elke leerkracht. Het Leerkracht-abonnement voegt de Hub en Vraag het Oomba toe: <a href=\"{plans}\">bekijk de abonnementen</a>."
       }
     },
     "why": {
@@ -10930,7 +10930,7 @@
     "faq": {
       "h": "Vragen van leerkrachten over Oomba Live",
       "q1": "Is Oomba Live gratis?",
-      "a1": "Ja. Live lessen leiden, de startsets met vragen, je eigen sets en de resultaten kosten niets, en de kant-en-klare cursussen die je kunt geven en aan je leerlingen kunt geven ook niet: {courses}. Het optionele <a href=\"{plans}\">Leerkrachtabonnement</a> voegt de betaalde hulpmiddelen toe: de Hub, Vraag het Oomba, de Materialen en hun live ruimtes, Figures en een gedeelde dagelijkse voorraad AI-builds.",
+      "a1": "Ja. Live lessen leiden, de startsets met vragen, je eigen sets en de resultaten kosten niets, en de kant-en-klare cursussen die je kunt geven en aan je leerlingen kunt geven ook niet: {courses}. Het optionele <a href=\"{plans}\">Leerkrachtabonnement</a> voegt de betaalde hulpmiddelen toe: de Hub, Vraag het Oomba en een gedeelde dagelijkse voorraad AI-builds. De Materialen, hun live ruimtes en Figures zijn gratis voor elke leerkracht.",
       "q2": "Hebben mijn leerlingen een account nodig?",
       "a2": "Niet voor een open ruimte: leerlingen typen de code en krijgen een verzonnen bijnaam. In een klasruimte gebruiken ze de schoolaccounts die je voor ze hebt gemaakt, en hun scores gaan naar je cijferboek.",
       "q3": "Hoeveel leerlingen kunnen meedoen?",
@@ -10939,7 +10939,7 @@
       "a4": "Ja, in elk vak en op elk niveau. Schrijf een set van maximaal {items} vragen met elk 2 tot 4 antwoorden, plak er een uit een spreadsheet, laat AI er een opstellen om te bewerken, of maak van de vragen in een van je lesplannen een live quiz.",
       "q5": "Wat hebben leerlingen nodig?",
       "a5": "Elk apparaat met een actuele browser: Chromebooks, tablets, laptops of telefoons. Niets te installeren. Je toont de les op het bord vanaf je eigen computer.",
-      "a1NoCourses": "Ja. Live lessen leiden, de startsets met vragen, je eigen sets en de resultaten kosten niets. Het optionele <a href=\"{plans}\">Leerkrachtabonnement</a> voegt de betaalde hulpmiddelen toe: de Hub, Vraag het Oomba, de Materialen en hun live ruimtes, Figures en een gedeelde dagelijkse voorraad AI-builds."
+      "a1NoCourses": "Ja. Live lessen leiden, de startsets met vragen, je eigen sets en de resultaten kosten niets. Het optionele <a href=\"{plans}\">Leerkrachtabonnement</a> voegt de betaalde hulpmiddelen toe: de Hub, Vraag het Oomba en een gedeelde dagelijkse voorraad AI-builds. De Materialen, hun live ruimtes en Figures zijn gratis voor elke leerkracht."
     },
     "own": {
       "h": "Jouw vragen, op jouw manier",
@@ -11917,7 +11917,8 @@
       "compare": "Bekijk de vergelijking"
     },
     "plan": {
-      "on": "Beschikbaar met het <a href=\"{plans}\">Leerkrachtabonnement</a>"
+      "on": "Beschikbaar met het <a href=\"{plans}\">Leerkrachtabonnement</a>",
+      "free": "Gratis voor elke leerkracht"
     },
     "hub": {
       "kicker": "De Hub",
@@ -12944,7 +12945,7 @@
       "step3": "Voeg je leerlingen toe: plak hun namen, één per regel. Iedere leerling krijgt een inlogkaart om te printen.",
       "step4": "Bekijk de regels van je school op het tabblad Instellingen. Chatten tussen leerlingen staat uit, tenzij je het aanzet.",
       "teachersH": "Zo beginnen je leraren",
-      "teachersText": "Leerkrachten loggen in en komen op hun pagina Klaslokaal. Goede eerste stappen: open de Hub van een klas, deel een les, een live spel of een rekenhulpmiddel uit aan elke tafel, probeer rekenmateriaal op het bord en vraag Oomba om de dag te plannen. De Hub, Vraag het Oomba, het rekenmateriaal en Figures zijn beschikbaar met het Leerkrachtabonnement. Het klasdashboard is gratis voor elke klas.",
+      "teachersText": "Leerkrachten loggen in en komen op hun pagina Klaslokaal. Goede eerste stappen: open de Hub van een klas, deel een les, een live spel of een rekenhulpmiddel uit aan elke tafel, probeer rekenmateriaal op het bord en vraag Oomba om de dag te plannen. De Hub en Vraag het Oomba zijn beschikbaar met het Leerkrachtabonnement. Het rekenmateriaal en Figures zijn gratis voor elke leerkracht. Het klasdashboard is gratis voor elke klas.",
       "google": "Gebruikt je school Google Classroom? Dan kunnen leraren het koppelen vanaf de pagina van hun klas om hun klassenlijsten op te halen en cijfers terug te sturen.",
       "help": "Vragen? Beantwoord gewoon deze e-mail. Een echt mens antwoordt, meestal binnen één schooldag.",
       "bye": "Welkom aan boord,",
@@ -16289,21 +16290,6 @@
       "care3": "Deze voorwaarden gaan over de figuren die je exporteert. Voor de rest van Oomba Academy gelden de voorwaarden van de site.",
       "siteTerms": "Lees de voorwaarden van de site",
       "back": "Terug naar Figuren"
-    },
-    "plan": {
-      "titleFigures": "Figuren",
-      "titleManip": "Manipulatieven",
-      "headingFigures": "Figuren hoort bij het Leerkracht-abonnement",
-      "headingManip": "De manipulatieven horen bij het Leerkracht-abonnement",
-      "leadFigures": "Maak exacte figuren voor wiskunde, data, natuurwetenschappen en economie, maak er werkbladen en toetsen van en voeg figuurvragen toe aan je lesplannen.",
-      "leadManip": "Gebruik virtuele manipulatieven op het bord, bewaar borden om te delen en geef live sessies met je klassen.",
-      "trial": "Probeer het Leerkracht-abonnement {days} dagen gratis. Je hebt geen kaart nodig om te beginnen.",
-      "kept": "Alles wat je al hebt opgegeven, blijft werken voor je leerlingen.",
-      "trialUsed": "Je gratis proefperiode is voorbij. Neem het Leerkracht-abonnement om het te blijven gebruiken.",
-      "get": "Neem het Leerkracht-abonnement",
-      "start": "Mijn gratis proefperiode starten",
-      "plans": "Abonnementen bekijken",
-      "api": "Dit hoort bij het Leerkracht-abonnement."
     }
   },
   "manip": {
@@ -16740,7 +16726,8 @@
       "notThisSchool": "Deze uitnodiging is voor personeel van de school van de klas.",
       "aideSuspended": "Deze assistent hoort niet bij het personeel van deze school, dus de toegang kan niet worden verlengd. Je kunt de assistent verwijderen.",
       "watchAway": "Leerlingen met Afwezig of Thuis worden nooit bekeken.",
-      "noAsk": "Je leerkracht vraagt nu niet om je scherm te zien."
+      "noAsk": "Je leerkracht vraagt nu niet om je scherm te zien.",
+      "noTools": "De rekenmaterialen zijn nu niet beschikbaar."
     },
     "live": "Live",
     "desk": {

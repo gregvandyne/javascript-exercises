@@ -8070,7 +8070,7 @@
     "title": "Abos und Preise",
     "description": "Die Pläne von Oomba Academy: Kostenlos, Basic, Familie, Lehrkraft und Schule. Alle Spiele zu spielen ist immer kostenlos.",
     "heading": "Abos",
-    "intro": "Alle Spiele zu spielen ist kostenlos, und mit den kostenlosen täglichen Nachrichten an den Baumeister zu bauen auch. Ein Familien-Abo bringt jeden Monat zusätzliche Nachrichten an den Baumeister, und der Lehrkräfte-Plan bringt den Hub, Frag Oomba, die Arbeitsmittel und Figures.",
+    "intro": "Alle Spiele zu spielen ist kostenlos, und mit den kostenlosen täglichen Nachrichten an den Baumeister zu bauen auch. Die Arbeitsmittel und Figures sind für jede Lehrkraft kostenlos. Ein Familien-Abo bringt jeden Monat zusätzliche Nachrichten an den Baumeister, und der Lehrkräfte-Plan bringt den Hub und Frag Oomba.",
     "interval": {
       "label": "Abrechnungszeitraum",
       "month": "Monatlich",
@@ -8147,7 +8147,7 @@
       "title": "Schulabos",
       "description": "Oomba Academy für Schulen: der Lehrkraft-Plan für jede deiner Lehrkräfte, ein Preis pro Lehrkraft und Jahr, per Karte oder Rechnung.",
       "heading": "Oomba Academy für Schulen",
-      "intro": "Schulen kaufen den Lehrkräfte-Plan für ihre Lehrkräfte: den Hub, Frag Oomba, die Arbeitsmittel und Figures, zu einem Preis pro Lehrkraft und Jahr, mit unbegrenzt vielen Schülerinnen und Schülern und ohne Kosten pro Kind.",
+      "intro": "Schulen kaufen den Lehrkräfte-Plan für ihre Lehrkräfte: den Hub und Frag Oomba, zu einem Preis pro Lehrkraft und Jahr, mit unbegrenzt vielen Schülerinnen und Schülern und ohne Kosten pro Kind. Die Arbeitsmittel und Figures sind für jede Lehrkraft kostenlos.",
       "what": {
         "h": "Was eine Schule bekommt",
         "p1": "Schuladmins sehen den Plan und vergeben die Plätze an Lehrkräfte im Tab „Abrechnung“ der Schule. Familien sehen nie etwas aus dem Unterricht."
@@ -8204,7 +8204,7 @@
       "li4": "Jederzeit kündbar",
       "start": "Kostenlos testen",
       "manage": "Mein Lehrkraft-Plan",
-      "li5": "Der Hub, Frag Oomba, die Arbeitsmittel und Figures"
+      "li5": "Der Hub und Frag Oomba"
     },
     "trial": {
       "title": "Lehrkraft-Plan",
@@ -8583,7 +8583,7 @@
         "title": "Der Hub in 2 Minuten",
         "p": "Aufgaben verteilen, jeden Platz live sehen, Meldungen beantworten und den Tagesplan steuern, alles auf einer Tafel."
       },
-      "plan": "Das Klassen-Dashboard ist für jede Klasse kostenlos. Die Arbeitsmittel, ihre Live-Räume und Figuren gehören zum Lehrkraft-Plan."
+      "plan": "Das Klassen-Dashboard ist für jede Klasse kostenlos. Die Arbeitsmittel, ihre Live-Räume und Figures sind für jede Lehrkraft kostenlos."
     },
     "tools": {
       "h": "Neu für Ihren Unterricht",
@@ -8607,7 +8607,7 @@
         "open": "Meine Klassen öffnen"
       },
       "watch": "Das Video ansehen (eine Minute)",
-      "plan": "Das Klassen-Dashboard gehört zu jeder Klasse. Der Hub, die Arbeitsmittel und ihre Live-Räume, Figures und Frag Oomba sind im Lehrkräfte-Plan enthalten.",
+      "plan": "Das Klassen-Dashboard gehört zu jeder Klasse. Die Arbeitsmittel, ihre Live-Räume und Figures sind für jede Lehrkraft kostenlos. Der Hub und Frag Oomba sind im Lehrkräfte-Plan enthalten.",
       "try": "Ausprobieren",
       "more": "Alle {count} Werkzeuge zeigen",
       "less": "Weniger zeigen",
@@ -9529,8 +9529,8 @@
       },
       "free": {
         "need": "Ein kostenloses Angebot",
-        "oomba": "Alle Spiele, Ihre Klassen, Lektionen, das Notenbuch und das Klassen-Dashboard sind kostenlos.",
-        "oombaPlans": "Alle Spiele, Ihre Klassen, Lektionen, das Notenbuch und das Klassen-Dashboard sind kostenlos. Der Lehrkraft-Plan fügt die Unterrichtswerkzeuge hinzu: <a href=\"{plans}\">die Pläne ansehen</a>."
+        "oomba": "Alle Spiele, Ihre Klassen, Lektionen, das Notenbuch und das Klassen-Dashboard sind kostenlos. Die Arbeitsmittel und Figures sind für jede Lehrkraft kostenlos.",
+        "oombaPlans": "Alle Spiele, Ihre Klassen, Lektionen, das Notenbuch und das Klassen-Dashboard sind kostenlos. Die Arbeitsmittel und Figures sind für jede Lehrkraft kostenlos. Der Lehrkraft-Plan fügt den Hub und Frag Oomba hinzu: <a href=\"{plans}\">die Pläne ansehen</a>."
       }
     },
     "why": {
@@ -10930,7 +10930,7 @@
     "faq": {
       "h": "Häufige Fragen von Lehrkräften zu Oomba Live",
       "q1": "Ist Oomba Live kostenlos?",
-      "a1": "Ja. Live-Lektionen leiten, die Start-Fragensets, Ihre eigenen Sets und die Ergebnisse kosten nichts, ebenso die fertigen Kurse, die Sie unterrichten und Ihren Schülerinnen und Schülern geben können: {courses}. Der optionale <a href=\"{plans}\">Lehrkräfte-Plan</a> bringt die kostenpflichtigen Werkzeuge: den Hub, Frag Oomba, die Arbeitsmittel und ihre Live-Räume, Figures und ein gemeinsames tägliches Kontingent an KI-Builds.",
+      "a1": "Ja. Live-Lektionen leiten, die Start-Fragensets, Ihre eigenen Sets und die Ergebnisse kosten nichts, ebenso die fertigen Kurse, die Sie unterrichten und Ihren Schülerinnen und Schülern geben können: {courses}. Der optionale <a href=\"{plans}\">Lehrkräfte-Plan</a> bringt die kostenpflichtigen Werkzeuge: den Hub, Frag Oomba und ein gemeinsames tägliches Kontingent an KI-Builds. Die Arbeitsmittel, ihre Live-Räume und Figures sind für jede Lehrkraft kostenlos.",
       "q2": "Brauchen meine Schülerinnen und Schüler Konten?",
       "a2": "Nicht für einen offenen Raum: Die Kinder geben den Code ein und bekommen einen ausgedachten Spitznamen. In einem Klassenraum nutzen sie die Schulkonten, die Sie für sie angelegt haben, und ihre Punkte kommen in Ihr Notenbuch.",
       "q3": "Wie viele Kinder können mitspielen?",
@@ -10939,7 +10939,7 @@
       "a4": "Ja, in jedem Fach und auf jedem Niveau. Schreiben Sie ein Set mit bis zu {items} Fragen mit je 2 bis 4 Antworten, fügen Sie eines aus einer Tabelle ein, lassen Sie die KI eines zum Bearbeiten entwerfen oder machen Sie aus den Fragen eines Ihrer Unterrichtspläne ein Live-Quiz.",
       "q5": "Was brauchen die Schülerinnen und Schüler?",
       "a5": "Jedes Gerät mit aktuellem Browser: Chromebooks, Tablets, Laptops oder Handys. Nichts zu installieren. Sie zeigen die Lektion von Ihrem eigenen Computer aus an der Tafel.",
-      "a1NoCourses": "Ja. Live-Lektionen leiten, die Start-Fragensets, Ihre eigenen Sets und die Ergebnisse kosten nichts. Der optionale <a href=\"{plans}\">Lehrkräfte-Plan</a> bringt die kostenpflichtigen Werkzeuge: den Hub, Frag Oomba, die Arbeitsmittel und ihre Live-Räume, Figures und ein gemeinsames tägliches Kontingent an KI-Builds."
+      "a1NoCourses": "Ja. Live-Lektionen leiten, die Start-Fragensets, Ihre eigenen Sets und die Ergebnisse kosten nichts. Der optionale <a href=\"{plans}\">Lehrkräfte-Plan</a> bringt die kostenpflichtigen Werkzeuge: den Hub, Frag Oomba und ein gemeinsames tägliches Kontingent an KI-Builds. Die Arbeitsmittel, ihre Live-Räume und Figures sind für jede Lehrkraft kostenlos."
     },
     "own": {
       "h": "Ihre Fragen, ganz nach Ihren Wünschen",
@@ -11917,7 +11917,8 @@
       "compare": "Zum Vergleich"
     },
     "plan": {
-      "on": "Im <a href=\"{plans}\">Lehrkräfte-Plan</a> enthalten"
+      "on": "Im <a href=\"{plans}\">Lehrkräfte-Plan</a> enthalten",
+      "free": "Für jede Lehrkraft kostenlos"
     },
     "hub": {
       "kicker": "Der Hub",
@@ -12944,7 +12945,7 @@
       "step3": "Füge deine Schülerinnen und Schüler hinzu: Namen einfügen, einer pro Zeile. Jedes Kind bekommt eine Anmeldekarte zum Ausdrucken.",
       "step4": "Prüfe die Regeln deiner Schule im Tab Einstellungen. Der Chat zwischen Schülerinnen und Schülern ist aus, solange du ihn nicht einschaltest.",
       "teachersH": "So starten deine Lehrkräfte",
-      "teachersText": "Lehrkräfte melden sich an und landen auf ihrer Seite Klassenraum. Gute erste Schritte: den Hub einer Klasse öffnen, eine Lektion, ein Live-Spiel oder ein Mathe-Werkzeug an alle Plätze austeilen, ein Mathe-Material an der Tafel ausprobieren und Oomba den Tag planen lassen. Der Hub, Frag Oomba, das Mathe-Material und Figures sind im Lehrkräfte-Plan enthalten. Das Klassen-Dashboard ist für jede Klasse kostenlos.",
+      "teachersText": "Lehrkräfte melden sich an und landen auf ihrer Seite Klassenraum. Gute erste Schritte: den Hub einer Klasse öffnen, eine Lektion, ein Live-Spiel oder ein Mathe-Werkzeug an alle Plätze austeilen, ein Mathe-Material an der Tafel ausprobieren und Oomba den Tag planen lassen. Der Hub und Frag Oomba sind im Lehrkräfte-Plan enthalten. Das Mathe-Material und Figures sind für jede Lehrkraft kostenlos. Das Klassen-Dashboard ist für jede Klasse kostenlos.",
       "google": "Wenn deine Schule Google Classroom nutzt, können Lehrkräfte es auf der Seite ihrer Klasse verbinden, um ihre Klassenlisten zu übernehmen und Noten zurückzuschicken.",
       "help": "Fragen? Antworte einfach auf diese E-Mail. Ein echter Mensch antwortet, meist innerhalb eines Schultags.",
       "bye": "Herzlich willkommen,",
@@ -16289,21 +16290,6 @@
       "care3": "Diese Bedingungen gelten für die Abbildungen, die du exportierst. Für alles andere bei Oomba Academy gelten die Nutzungsbedingungen der Website.",
       "siteTerms": "Nutzungsbedingungen der Website lesen",
       "back": "Zurück zu Figuren"
-    },
-    "plan": {
-      "titleFigures": "Figuren",
-      "titleManip": "Arbeitsmittel",
-      "headingFigures": "Figuren gehört zum Lehrkraft-Plan",
-      "headingManip": "Die Arbeitsmittel gehören zum Lehrkraft-Plan",
-      "leadFigures": "Erstellen Sie genaue Figuren für Mathe, Daten, Naturwissenschaften und Wirtschaft, machen Sie daraus Arbeitsblätter und Tests und fügen Sie Figurenfragen in Ihre Unterrichtspläne ein.",
-      "leadManip": "Nutze virtuelle Arbeitsmittel an der Tafel, speichere Tafeln zum Teilen und leite Live-Sitzungen mit deinen Klassen.",
-      "trial": "Teste das Lehrkraft-Plan {days} Tage kostenlos. Zum Start ist keine Karte nötig.",
-      "kept": "Alles, was du schon zugewiesen hast, funktioniert für deine Schülerinnen und Schüler weiter.",
-      "trialUsed": "Dein kostenloser Test ist abgelaufen. Hol dir den Lehrkraft-Plan, um es weiter zu nutzen.",
-      "get": "Lehrkraft-Plan holen",
-      "start": "Kostenlosen Test starten",
-      "plans": "Pläne ansehen",
-      "api": "Das gehört zum Lehrkraft-Plan."
     }
   },
   "manip": {
@@ -16740,7 +16726,8 @@
       "notThisSchool": "Diese Einladung gilt nur für Mitarbeitende der Schule dieser Klasse.",
       "aideSuspended": "Diese Hilfskraft gehört nicht zum Personal dieser Schule, daher kann der Zugang nicht verlängert werden. Du kannst sie entfernen.",
       "watchAway": "Schülerinnen und Schüler mit Abwesend oder Zu Hause werden nie angesehen.",
-      "noAsk": "Deine Lehrkraft fragt gerade nicht, ob sie deinen Bildschirm sehen darf."
+      "noAsk": "Deine Lehrkraft fragt gerade nicht, ob sie deinen Bildschirm sehen darf.",
+      "noTools": "Die Arbeitsmittel sind gerade nicht verfügbar."
     },
     "live": "Live",
     "desk": {
