@@ -1137,66 +1137,104 @@
     top.appendChild(ul); stage.appendChild(top);
   }
   /**
-   * Plan Ahead's plan strip: the steps, the trip and any early minutes as colored blocks in time order (each with its
-   * picture and minutes; the width grows with the minutes, never narrower than a block's words), and under them the
-   * time at each edge. Start getting ready and leave home are laid out back from the event: only the event's time is
-   * shown, and a "?" stands where the answer goes (for leave, the getting ready is dimmed: it comes before). On time and
-   * get there are laid out on from the start: the start is shown, "?" at the end. play() counts it through, block by
-   * block (back from the event, or on from the start), each edge's time appearing as its block is counted, and lands
-   * on the answer; at once with reduced motion. el.dataset.state: ready, playing, done.
+   * Plan Ahead's plan strip, a calm bar in one hue: the getting ready steps (pale mint), then the trip (mint) and any
+   * early minutes (striped), each block's width growing with its minutes (never under 12%, so a 5 minute block keeps its
+   * picture), a picture in each block, the minutes in one row under the bar, and an end cap joined to the bar's right
+   * end. Start getting ready and leave home are laid out back from the event: the cap shows the event's time and a
+   * yellow "?" pin stands on the edge asked about (the bar's start, or between getting ready and the trip). On time and
+   * get there are laid out on from the given start: the start's time is shown and the cap is the "?". play(), 300 ms
+   * after the answer settles, counts from the known end to the asked edge only (a fill sweep for each block, then its
+   * edge's time above the bar), turns the "?" into the answer on a mint pill, then shows the other edges' times
+   * together; at once with reduced motion. el.dataset.state: ready, playing, done.
    */
   function planStrip(p) {
-    var y = C.planOf(p), back = p.ask === 'start' || p.ask === 'leave', colors = ['#66C792', '#5AA9D6', '#FFD23F', '#F28C6B'];
-    var blocks = p.steps.map(function (x, i) { return { emo: EMO.ps[x[0]], m: x[1], c: colors[i % 4], k: 'ps.' + x[0], step: true }; })
-      .concat(p.legs.map(function (x, i) { return { emo: EMO.tv[x[0]], m: x[1], c: i ? '#4FB6A8' : '#9B8CE0', k: 'tv.' + x[0] }; }));
-    if (back && p.early) blocks.push({ emo: '⏳', m: p.early, c: '#D8C9A8', k: 'q.planEarly', early: true });
-    var from = back ? y.start : p.s, total = blocks.reduce(function (s2, b) { return s2 + b.m; }, 0), MIN = 12, rest = 100 - MIN * blocks.length;
-    var edges = [from], acc = from;
-    blocks.forEach(function (b) { b.w = MIN + rest * b.m / total; acc += b.m; edges.push(acc); });
-    // the answer's edge, and the edges known before it is counted
-    var ans = p.ask === 'start' ? 0 : p.ask === 'leave' ? p.steps.length : blocks.length;
-    var box = el('div', 'tm-ps'); box.dir = 'ltr'; box.dataset.state = 'ready'; box.id = 'tm-ps';
+    var y = C.planOf(p), back = p.ask === 'start' || p.ask === 'leave';
+    var blocks = p.steps.map(function (x) { return { emo: EMO.ps[x[0]], m: x[1], k: 'ps.' + x[0], step: true }; })
+      .concat(p.legs.map(function (x) { return { emo: EMO.tv[x[0]], m: x[1], k: 'tv.' + x[0] }; }));
+    if (back && p.early) blocks.push({ emo: '⏳', m: p.early, k: 'q.planEarly', early: true });
+    var n = blocks.length, from = back ? y.start : p.s, total = blocks.reduce(function (s2, b) { return s2 + b.m; }, 0), MIN = 12, rest = 100 - MIN * n;
+    var edges = [from], acc = from, lefts = [0], left = 0;
+    blocks.forEach(function (b) { b.w = MIN + rest * b.m / total; acc += b.m; edges.push(acc); left += b.w; lefts.push(Math.min(left, 100)); });
+    // the edge asked about: the start, between getting ready and the trip, or the end (the cap)
+    var ans = p.ask === 'start' ? 0 : p.ask === 'leave' ? p.steps.length : n;
+    // the blocks counted, in order: back from the end to the asked edge, or on from the start to the end
+    var order = [];
+    if (back) for (var oi = n - 1; oi >= ans; oi--) order.push(oi); else for (var oj = 0; oj < n; oj++) order.push(oj);
+    var box = el('div', 'tm-ps ' + (back ? 'tm-ps-back' : 'tm-ps-on-from')); box.dir = 'ltr'; box.dataset.state = 'ready'; box.id = 'tm-ps';
     box.setAttribute('role', 'img'); box.setAttribute('aria-label', t('ui.planStrip'));
-    var row = el('div', 'tm-ps-row'), times = el('div', 'tm-ps-times'), bEls = [], tEls = [];
-    blocks.forEach(function (b) {
-      var d = el('div', 'tm-ps-b' + (p.ask === 'leave' && b.step ? ' tm-ps-dim' : '') + (b.early ? ' tm-ps-early' : ''));
-      d.style.width = b.w.toFixed(2) + '%'; d.style.background = b.c; d.title = t(b.k, { m: b.m });
-      d.appendChild(el('span', 'tm-ps-emo', b.emo)); d.appendChild(el('small', '', t('ui.planMin', { m: b.m })));
+    var top = el('div', 'tm-ps-top'), row = el('div', 'tm-ps-row'), mins = el('div', 'tm-ps-mins'), bEls = [], tEls = [];
+    blocks.forEach(function (b, i) {
+      var d = el('div', 'tm-ps-b' + (b.step ? ' tm-ps-ready' : ' tm-ps-trip') + (b.early ? ' tm-ps-early' : ''));
+      d.style.width = b.w.toFixed(2) + '%'; d.title = t(b.k, { m: b.m }); d.id = 'tm-ps-b' + i;
+      d.appendChild(el('span', 'tm-ps-fill')); d.appendChild(el('span', 'tm-ps-emo', b.emo));
       row.appendChild(d); bEls.push(d);
+      var m = el('span', 'tm-ps-m', t('ui.planMin', { m: b.m })); m.style.left = ((lefts[i] + lefts[i + 1]) / 2).toFixed(2) + '%';
+      mins.appendChild(m);
     });
-    var left = 0;
-    edges.forEach(function (x, i) {
-      var lab = el('span', 'tm-ps-t tm-ps-r' + (i % 2) + (i === ans ? ' tm-ps-ans' : '') + (i === 0 ? ' tm-ps-first' : i === edges.length - 1 ? ' tm-ps-last' : ''));
-      lab.style.left = left.toFixed(2) + '%'; if (i < blocks.length) left += blocks[i].w;
-      lab.dataset.t = C.digital(x); lab.id = 'tm-ps-t' + i;
-      var known = back ? i === edges.length - 1 : i === 0;
-      lab.textContent = known ? C.digital(x) : i === ans ? '?' : '';
-      if (i === ans && !known) lab.classList.add('tm-ps-q');
-      times.appendChild(lab); tEls.push(lab);
-    });
-    box.appendChild(row); box.appendChild(times);
-    var timer = 0;
-    function show(i) { tEls[i].textContent = tEls[i].dataset.t; tEls[i].classList.remove('tm-ps-q'); tEls[i].classList.add('tm-ps-shown'); }
+    // a time above each edge but the last (the cap has it); the asked one is the pin, its time in place from the start
+    // under its "?" (so nothing moves when the answer comes)
+    for (var ei = 0; ei < n; ei++) {
+      var lab = el('span', 'tm-ps-t' + (ei === ans ? ' tm-ps-pin tm-ps-ans tm-ps-q' : '') + (ei === 0 ? ' tm-ps-first' : ''));
+      lab.style.left = lefts[ei].toFixed(2) + '%'; lab.id = 'tm-ps-t' + ei; lab.dataset.t = C.digital(edges[ei]);
+      lab.appendChild(el('span', 'tm-ps-tx', C.digital(edges[ei])));
+      if (ei === ans || (!back && ei === 0)) lab.classList.add('tm-ps-shown');
+      top.appendChild(lab); tEls.push(lab);
+    }
+    var cap = el('div', 'tm-ps-cap' + (ans === n ? ' tm-ps-ans tm-ps-q' : ''));
+    cap.id = 'tm-ps-t' + n; cap.dataset.t = C.digital(edges[n]);
+    cap.appendChild(el('span', 'tm-ps-cemo', EMO.pa[p.place] || '🏁')); cap.appendChild(el('span', 'tm-ps-tx', C.digital(edges[n])));
+    tEls.push(cap);
+    box.appendChild(top); box.appendChild(row); box.appendChild(cap); box.appendChild(mins);
+    // labels never go past the bar's start; one that would touch the one before it moves aside a little (its tick
+    // stays on its edge), or, when that is not enough, goes up a row (above the bar) or down a row (under it)
+    function fit() {
+      var x0 = row.getBoundingClientRect().left, G = 4;
+      [top, mins].forEach(function (c) {
+        var prev = null, raised = false;
+        [].forEach.call(c.children, function (x) {
+          x.classList.remove('tm-ps-up'); x.style.setProperty('--tm-ps-nudge', '0px');
+          var r = x.getBoundingClientRect(), L = r.left, R = r.right, nudge = 0;
+          if (L < x0) { nudge = x0 - L; L += nudge; R += nudge; }
+          var d = prev ? prev.R + G - L : 0;
+          if (d > 0 && d <= 12 && x.classList.contains('tm-ps-pin') && !prev.x.classList.contains('tm-ps-first')) {
+            prev.x.style.setProperty('--tm-ps-nudge', (prev.n - d).toFixed(1) + 'px');
+          } else if (d > 0 && d <= 12) { nudge += d; L += d; R += d; }
+          else if (d > 0) { x.classList.add('tm-ps-up'); raised = true; return; }
+          x.style.setProperty('--tm-ps-nudge', nudge.toFixed(1) + 'px');
+          prev = { x: x, R: R, n: nudge };
+        });
+        c.classList.toggle('tm-ps-two', raised);
+      });
+    }
+    if (window.ResizeObserver) new ResizeObserver(function () { if (box.isConnected) fit(); }).observe(box);
+    var timers = [];
+    function later(fn, ms) { timers.push(setTimeout(function () { if (box.isConnected) fn(); }, ms)); }
+    function show(i) { tEls[i].classList.add('tm-ps-shown'); }
+    function answer(at) {
+      var a = tEls[ans];
+      if (at) { a.classList.add('tm-ps-qout'); later(function () { a.classList.remove('tm-ps-q', 'tm-ps-qout'); a.classList.add('tm-ps-got'); }, 200); }
+      else { a.classList.remove('tm-ps-q'); a.classList.add('tm-ps-got'); }
+    }
+    function end() { tEls.forEach(function (x, i) { if (i !== ans) show(i); }); }
     function play() {
       if (box.dataset.state !== 'ready') return;
       box.dataset.state = 'playing';
-      // the order the blocks are counted in: back from the end, or on from the start
-      var order = blocks.map(function (b, i) { return back ? blocks.length - 1 - i : i; });
-      if (still()) { tEls.forEach(function (x, i) { show(i); }); bEls.forEach(function (b) { b.classList.add('tm-ps-on'); }); box.dataset.state = 'done'; return; }
-      var j = 0;
-      (function tick() {
-        if (!box.isConnected) return;
-        bEls.forEach(function (b) { b.classList.remove('tm-ps-now'); });
-        if (j >= order.length) { box.dataset.state = 'done'; return; }
-        var i = order[j++];
-        bEls[i].classList.add('tm-ps-on'); bEls[i].classList.add('tm-ps-now');
-        show(back ? i : i + 1);
-        if (back && i === blocks.length - 1) show(i + 1);
-        if (!back && i === 0) show(0);
-        timer = setTimeout(tick, 480);
-      })();
+      if (still()) { order.forEach(function (i) { bEls[i].classList.add('tm-ps-on'); }); answer(false); end(); fit(); box.dataset.state = 'done'; return; }
+      var sweep = order.length >= 4 ? 600 : 700;
+      box.style.setProperty('--tm-ps-sweep', sweep + 'ms');
+      function step(j) {
+        var i = order[j], e = back ? i : i + 1;
+        bEls[i].classList.add('tm-ps-on');
+        later(function () {
+          if (e === ans) {
+            answer(true);
+            later(function () { box.classList.add('tm-ps-rest'); end(); later(function () { box.dataset.state = 'done'; }, back ? 400 : 0); }, 650);
+          } else { show(e); later(function () { step(j + 1); }, 250); }
+        }, sweep);
+      }
+      later(function () { step(0); }, 300);
     }
-    return { el: box, play: play, edges: edges, stop: function () { clearTimeout(timer); } };
+    return { el: box, play: play, edges: edges, order: order, stop: function () { timers.forEach(clearTimeout); } };
   }
   function durText(n) { var d = C.durOf(n); return t(d.k, d.v); }
   /** A little clock face with one hand (or both) lit: what was wrong in Fix the Clock. */
@@ -1679,6 +1717,8 @@
     tmStart: function (band, part, seed) { startPart(band, part, { seed: seed || 0 }); showProblem(); },
     // tests only: put the live clock at a time without counting it as moved (the drag tests start from 12:00)
     tmClockAt: function (x) { if (P && P.clock) P.clock.set(x); },
+    // tests only: show this problem in place of the current one (a plan with no getting ready steps, say)
+    tmProblem: function (p) { S.run.problems[S.run.i] = p; showProblem(); },
     tmMap: function (band) { S.band = band; showMap(band); },
     tmVoice: function (on) { VOICE.ok = !!on; paintHear(); },
   });
