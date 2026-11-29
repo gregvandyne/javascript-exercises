@@ -17956,6 +17956,9 @@ path, a folder), (d) a removed feature, (e) a timing flake. No assertion was wea
   keep-alive can close an idle socket in the moment the test's fetch reuses it, when a synchronous step (bcrypt in a
   test's setup on a busy machine) holds the event loop; the failures came every other test. 149 test files already
   set `server.keepAliveTimeout = 0`; the other 167 now do too.
+- **crate-stacker.test.js** "lesson mode" (3) (e): once it found Chromium it checked a wrong answer's wobble after a
+  few round trips, but the game takes the class off after 0.9 s. A MutationObserver now records each button as it
+  starts to wobble.
 - **Not failures of the code**: tests/safety/stylelint.test.js "linear time" is a speed budget (400 ms a scan) and
   missed it once on a machine with a load of 20 on 4 cores; balance-bridge.test.js "lesson mode" failed once in the
   same conditions and passes alone. Both are left as they are: they guard real behaviour. billing-setup.test.js "key
