@@ -21,7 +21,7 @@ each test gets one retry, so a cold start on a sleeping host doesn't fail the ru
 | J2 Teacher | Signs in as the smoke teacher, opens the smoke class, its Lessons, Progress (the gradebook, or the empty state's sample row) and Students tabs, then asks the Oomba chat "How is my class doing?" and needs an answer within 60 s. With no chat bubble (the teacher is not in `MANIPULATIVES_USERS`, or `COMPANION=0`), the chat part is skipped and the run says so. | One short AI answer. |
 | J3 Assign and play | The teacher assigns the official game Arithmetic Lab (always on, also with `ARCADE` off) to the smoke class as a one-problem activity, "Smoke test addition" (12 + 13); later runs reuse that assignment. The student sees it in To do (or, once done in an earlier run, under the class's assigned games), opens it and answers the problem. The teacher's Progress for the assignment shows the student as started or done. | One activity and one assignment, made once, in the smoke class only. |
 | J4 Live | The teacher opens a quick Brain Board for the class and gets a 7-digit join code; the student joins with it in their own browser; the teacher starts and ends it; the class's Progress lists it under Live games history. | Ready questions from the question bank, no AI. One live run per project per run, in the smoke class. |
-| J5 Build (opt-in) | Only with `SMOKE_BUILD=1` and never against production. The teacher asks the chat "Make a grade 4 game about regrouping in two-digit addition", picks A game students play / On their own devices / Hints when stuck, presses Build it and waits up to 8 minutes for the done card: "Version 1", the preview frame and Assign. | A real AI build: spends credits and makes a game in the teacher's account. Off by default. |
+| J5 Build (staging) | On every staging run (`SMOKE_BUILD=1`; the workflow sets it after each staging deploy and by hand unless build is "no"), once per run on the desktop layout, and never against production. The teacher asks the chat "Make a grade 4 game about regrouping in two-digit addition", picks A game students play / On their own devices / Hints when stuck, presses Build it and waits up to 8 minutes for the done card: "Version 1", the preview frame and Assign. Then it opens the new game and plays every problem (one wrong try first, which must get "Not yet" and no answer) to an end card with every problem right, with no page errors. | One real AI build per staging run: spends credits and makes a game in the smoke teacher's account. Never on the nightly production run. |
 
 The signed-in journeys (J2 to J5) need all of `SMOKE_TEACHER_USER`, `SMOKE_TEACHER_PASS`, `SMOKE_STUDENT_USER`,
 `SMOKE_STUDENT_PASS` and `SMOKE_CLASS`. If any is missing they are skipped with a message naming what is missing; they
@@ -100,7 +100,7 @@ curl -X POST -H "Authorization: Bearer $GITHUB_TOKEN" -H "Accept: application/vn
 ```
 
 The run first waits (up to 10 minutes) for the site's `/health` to answer. It can also be started by hand: Actions,
-"Smoke test", Run workflow, with target (staging or production) and build (yes runs J5, staging only). The nightly run is
+"Smoke test", Run workflow, with target (staging or production) and build (yes by default; J5 runs on staging only). The nightly run is
 production at 07:17 UTC with build off.
 
 ## Running it locally
