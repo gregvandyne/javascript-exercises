@@ -1,7 +1,8 @@
 // Homeroom, step 3c: the pages a helper opens from a link (docs/decisions.md "Homeroom: supports, aides and sub links").
 // Aides (services/homeroom-aides.js):
-//   GET  /hr/aide/:token             the invite: who it is from and Join (signed in to a staff account), else Sign in
-//   POST /api/hr/aide/:token         take the invite -> { redirect } to the class's Homeroom
+//   GET  /hr/aide/:token             the invite: who it is from and Join (signed in to a staff account of the class's
+//                                    school), else Sign in; staff of another school get a polite refusal page (403)
+//   POST /api/hr/aide/:token         take the invite -> { redirect } to the class's Homeroom (403 notThisSchool, notAdult)
 // Subs (services/homeroom-sub.js; no account):
 //   GET  /sub/:token                 the link: its PIN first when it has one, else straight on (sets the hr_sub cookie)
 //   POST /api/sub/open               { token, pin } -> the cookie, { redirect: '/sub' }
@@ -50,6 +51,8 @@ router.get('/hr/aide/:token', on, rateLimit('hr-aide-open', 60, 3600e3, 'errors.
   const signIn = html`<a class="btn btn-primary hs-big" href="/login?next=${encodeURIComponent(`/hr/aide/${req.params.token}`)}">${t('homeroom.helpers.inviteSignIn')}</a>`;
   const join = html`<button class="btn btn-primary hs-big" type="button" id="hr-aidejoin" data-token="${req.params.token}">${ico('🤝', { size: 20 })} ${t('homeroom.helpers.inviteJoin')}</button><p class="err" id="hr-aideerr" aria-live="polite"></p>
     <script type="module">const b=document.getElementById('hr-aidejoin');b.addEventListener('click',async()=>{b.disabled=true;try{const r=await fetch('/api/hr/aide/'+encodeURIComponent(b.dataset.token),{method:'POST',headers:{'Content-Type':'application/json'},body:'{}',credentials:'same-origin'});const j=await r.json();if(r.ok&&j.redirect){location.href=j.redirect;return;}document.getElementById('hr-aideerr').textContent=j.error||'';}catch{}b.disabled=false;});</script>`;
+  // Staff of another school: a calm page that says why, and the invite stays as it was (services/homeroom-aides.js whyNot)
+  if (u && HA.whyNot(u, x.c) === 'notThisSchool' && !S.teaches(u, x.c.id)) return calm(req, res, { icon: '🏫', title: t('homeroom.helpers.inviteOtherSchoolTitle'), text: t('homeroom.helpers.inviteOtherSchoolText') }, 403);
   const who = u ? (HA.adultStaff(u) ? join : html`<p class="notice warn">${t('homeroom.helpers.inviteNotStaff')}</p>`) : signIn;
   calm(req, res, { icon: '🤝', title: t('homeroom.helpers.inviteTitle', { class: x.c.name }), text: t('homeroom.helpers.inviteText'), extra: html`<div class="hr-helpacts">${who}</div>` });
 });

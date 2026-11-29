@@ -50,6 +50,9 @@ const handout = HO.handOut(teacher, cls, { gameId: g.id, to: { kind: 'all' }, in
   NB.savePage(ben, f.tabs.find(t => t.id === f.tab).pages[0].id, '<p>A <b>fraction</b> is a part of a whole.</p><p>The <mark class="hl-g">denominator</mark> is how many equal parts.</p>');
   const rl = NB.tabs(ben, { action: 'add', name: 'Reading log' });
   NB.savePage(ben, rl.tabs.find(t => t.id === rl.tab).pages[0].id, '<p>Charlotte\'s Web, chapter 3. Wilbur is lonely.</p>');
+  // his class tab (the only one his teacher reads: docs/decisions.md "Hub privacy")
+  const ct = NB.mine(ben).tabs.find(t => t.classId === cls.id);
+  NB.savePage(ben, ct.pages[0].id, '<p>We cut the pizza into <mark class="hl-y">equal parts</mark>.</p>');
 }
 const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
 
@@ -102,7 +105,7 @@ test('the corner button on a normal page, then the notebook: tabs, typing, bold,
     await page.click('#nb-btn');
     await page.waitForSelector('#nb .nb-ed[contenteditable]');
     assert.equal(await page.locator('#nb-btn').isVisible(), false, 'the button steps aside while it is open');
-    assert.equal(await page.locator('#nb .nb-lead', { hasText: 'Your teacher can read your notebook.' }).count(), 1);
+    assert.equal(await page.locator('#nb .nb-lead', { hasText: "Each class's teacher can read the notes in that class's tab." }).count(), 1);
     assert.deepEqual(await page.locator('#nb .nb-tab:not(.nb-add)').allInnerTexts(), name === 'phone' ? ['My notes', 'Room 9'] : ['My notes', 'Room 9', 'Fractions']);
     if (name === 'phone') {
       // a new tab, named by them
@@ -191,7 +194,7 @@ test('the desk: Notebook in the dock, Notes on a handout opens its page in the c
   }
 });
 
-test('the teacher reads a student\'s notebook from the desk\'s menu: the same tabs and search, read only', { timeout: 120000 }, async t => {
+test('the teacher reads a student\'s notebook from the desk\'s menu: this class\'s tab only, with search, read only', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   for (const [name, vp, touch] of VIEWS) {
     const { ctx, page, errors } = await open(teacher, `/class/${cls.id}/hub`, vp, touch);
@@ -202,15 +205,18 @@ test('the teacher reads a student\'s notebook from the desk\'s menu: the same ta
     assert.equal(await page.locator('#nb .nb-title').innerText(), 'Ben\'s notebook');
     assert.equal(await page.locator('#nb [contenteditable]').count(), 0, 'read only');
     assert.equal(await page.locator('#nb .nb-tools, #nb [data-nb="addtab"], #nb [data-nb="rename"]').count(), 0);
-    assert.deepEqual(await page.locator('#nb .nb-tab').allInnerTexts(), ['My notes', 'Room 9', 'Fractions', 'Reading log']);
-    assert.equal(await page.locator('#nb mark.hl-y', { hasText: 'remember' }).count(), 1);
-    await page.click('#nb .nb-tab:has-text("Fractions")');
+    // this class's tab only: never his own tabs (My notes, Fractions, Reading log)
+    assert.deepEqual(await page.locator('#nb .nb-tab').allInnerTexts(), ['Room 9']);
+    assert.equal(await page.locator('#nb mark.hl-y', { hasText: 'equal parts' }).count(), 1);
+    assert.doesNotMatch(await page.locator('#nb').innerText(), /remember|fraction is|Wilbur/);
     await page.waitForTimeout(100);
     const m = await panelOk(page);
     assert.ok(m.inside && m.scroll <= 0, `${name}: ${JSON.stringify(m)}`); assert.deepEqual(m.small, []);
     await shot(page, `teacher-${name}`);
+    await page.fill('#nb-q', 'pizza');
+    assert.equal(await page.locator('#nb .nb-res', { hasText: 'Room 9' }).count(), 1);
     await page.fill('#nb-q', 'wilbur');
-    assert.equal(await page.locator('#nb .nb-res', { hasText: 'Reading log' }).count(), 1);
+    assert.equal(await page.locator('#nb .nb-res').count(), 0, 'search has only the class tab');
     if (name === 'laptop') await shot(page, 'teacher-search-laptop');
     assert.deepEqual(errors, []);
     await ctx.close();

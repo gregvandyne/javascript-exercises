@@ -57,6 +57,9 @@ const kidIn = (c, n) => { const u = getUser(S.createSchoolAccount(boss, oak.id, 
 const [ava, ben, cleo] = ['Ava Stone', 'Ben Hill', 'Cleo Park'].map(n => kidIn(cls, n));
 const eli = kidIn(otherCls, 'Eli Moss');
 Object.assign(config, { homeroom: true, homeroomUsers: [rivera, other].map(u => u.username.toLowerCase()), manipulativesUsers: [rivera.username.toLowerCase()] });
+// in the room today (marked Here), so their screens may be watched (services/homeroom-watch.js seeOf; the opt-in for
+// everyone else is tested in homeroom-watch-privacy.test.js)
+for (const u of [ava, ben, cleo]) AT.mark(rivera, cls, u.id, 'present');
 const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
 function made(title, slug, icon = '🎮', owner = official, seed = true) {
   const g = games.createGame(owner.id, { title });
@@ -122,7 +125,7 @@ test('pictures: only while live and watched, within the size and rate caps; memo
   HV.pulse(ben, cls, { where: 'game', idle: 1 });
   assert.equal(HV.pulse(ben, cls, { where: 'game', idle: 1 }).watch, '');
   assert.equal((await snap(ben)).json.code, 'notWatched');
-  assert.ok(AT.mark(rivera, cls, ben.id, '').ok);
+  assert.ok(AT.mark(rivera, cls, ben.id, 'present').ok);
   // End class: everything goes
   H.setLive(rivera, cls, 'end');
   assert.ok(!HW._rooms.get(cls.id));

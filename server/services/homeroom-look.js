@@ -31,6 +31,7 @@ import * as HV from './homeroom-live.js';
 import * as AT from './homeroom-attendance.js';
 import * as SUP from './homeroom-supports.js';
 import { scrub, studentNames } from '../builder/lesson.js';
+import { register } from './jobs.js';
 
 const ok = (x = {}) => ({ ok: true, ...x });
 const fail = code => ({ ok: false, code });
@@ -40,7 +41,15 @@ export const RULES = Object.freeze(['stuck', 'hand', 'ask', 'tries', 'reading', 
 export const LIVE_RULES = Object.freeze(['stuck', 'hand']);
 /** What the list suggests for each reason (the page words it and makes it a button). */
 export const ACTS = Object.freeze({ stuck: 'look', hand: 'hands', ask: 'hands', tries: 'sit', reading: 'readWith', overdue: 'checkIn' });
-const KEEP_DAYS = 30;
+/** Seen and Snooze marks are cleared after this many days: on every read of the class's list, on every mark, and by
+ *  the daily sweep (pruneMarks) for classes nobody opens (docs/decisions.md "Hub privacy: aides, notebooks, watching"). */
+export const KEEP_DAYS = 30;
+/** Clear marks older than KEEP_DAYS: one class's (classId), or every class's. -> rows removed */
+export function pruneMarks(classId = null, at = now()) {
+  const before = at - KEEP_DAYS * 86400e3;
+  return classId ? q.run('DELETE FROM homeroom_look WHERE class_id=? AND at<?', classId, before).changes : q.run('DELETE FROM homeroom_look WHERE at<?', before).changes;
+}
+register('homeroom-look-retention', 86400e3, () => pruneMarks(), { firstAfterMs: 17 * 60e3 });
 const isoDay = (c, at) => new Date(AT.localDay(AT.zoneFor(c), at)).toISOString().slice(0, 10);
 
 /** Score lesson plans with several tries this week: Map 'userId:classLessonId' -> { plays, right, total }. */
@@ -109,6 +118,7 @@ export function compute(c, { board = null, live = null, at = now(), lang = 'en' 
 
 // ---------------------------------------------------------------- Seen and Snooze today
 const marksOf = (c, at) => {
+  pruneMarks(c.id, at);
   const today = isoDay(c, at), rows = q.all('SELECT user_id, rule, key, state, day FROM homeroom_look WHERE class_id=?', c.id);
   return { snoozed: new Set(rows.filter(r => r.state === 'snooze' && r.day === today).map(r => r.user_id)), seen: new Set(rows.filter(r => r.state === 'seen').map(r => `${r.user_id}:${r.rule}:${r.key}`)) };
 };
@@ -148,7 +158,7 @@ export function mark(u, c, { studentId = '', state = '', rule = '', key = '' } =
   const sid = String(studentId || '');
   if (!H.studentsOf(c.id).some(s => s.id === sid)) return fail('notInClass');
   const day = isoDay(c, at);
-  q.run('DELETE FROM homeroom_look WHERE class_id=? AND at<?', c.id, at - KEEP_DAYS * 86400e3);
+  pruneMarks(c.id, at);
   if (state === 'snooze') {
     q.run(`INSERT INTO homeroom_look(class_id, user_id, rule, key, state, day, set_by, at) VALUES (?,?,?,?,?,?,?,?)
       ON CONFLICT(class_id, user_id, rule, key) DO UPDATE SET state=excluded.state, day=excluded.day, set_by=excluded.set_by, at=excluded.at`, c.id, sid, '*', '*', 'snooze', day, u.id, at);

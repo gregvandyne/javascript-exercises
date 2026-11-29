@@ -7,9 +7,12 @@
 // Transport: Homeroom's own polling (docs/decisions.md "Homeroom, step 1b" explains why not the Manipulatives socket).
 // A desk (and a handout's game page) sends a small pulse: where it is (desk or game), which handout, how long since the
 // last input, a count of the game's own steps forward, and up to SAMPLES cursor samples taken at most 4 times a second.
-// Never keystrokes, words, answers or the screen. Pulses, statuses and cursors live only in this process's memory for
-// the live class (nothing about activity is written to the database); hands, the hall pass and the desk settings are in
-// homeroom_live so a restart mid-class keeps them. End class wipes both.
+// The pulse itself never carries keystrokes or words. Watching does send what is on screen (services/homeroom-watch.js:
+// a game's small picture, a Manipulatives board with a practice set's typed answer, the reading page, the doodle pad and
+// the cursor), and only for a student who may be watched (homeroom-watch.js seeOf); nothing of it is recorded. Pulses,
+// statuses and cursors live only in this process's memory for the live class (nothing about activity is written to the
+// database); hands, the hall pass and the desk settings are in homeroom_live so a restart mid-class keeps them. End
+// class wipes both.
 //
 // Status rules (statusOf; the same order as checked):
 //   1. Not here ('away'): no pulse for HERE_MS (30 s; a desk pulses at least every 10 s while it is open and visible).
@@ -118,10 +121,12 @@ export function pulse(u, c, body = {}, at = now()) {
   // turning a page counts as moving forward (never time alone)
   if (!fresh && bk && b.book && old && old.book && old.book.id === bk.id && b.book.page > old.book.page) b.progAt = at;
   const row = rowOf(c.id, u.id);
-  // (a student marked At home or Absent today shares no cursor: the board shows a chip instead)
+  // (a student marked At home or Absent today shares no cursor: the board shows a chip instead; the board's cursor only
+  // for a student who may be watched now, services/homeroom-watch.js seeOf; a team desk's pad cursor stays for teammates)
   if (cursorsOn(c.id) && !(row && row.hidden) && live && !live.paused && !AT.statusOf(c.id, u.id, at)) {
-    const cur = where === 'desk' ? cleanSamples(body.cur, at) : [], pad = where === 'desk' ? cleanSamples(body.pad, at) : [];
-    if (cur.length) b.cur = cur; if (pad.length) b.pad = pad;
+    const may = HW.mayWatch(c, u.id, at), cur = where === 'desk' && may ? cleanSamples(body.cur, at) : [], pad = where === 'desk' ? cleanSamples(body.pad, at) : [];
+    if (cur.length) b.cur = cur; else if (!may) b.cur = [];
+    if (pad.length) b.pad = pad;
     if (cur.length || pad.length) b.curAt = at;
   } else { b.cur = []; b.pad = []; }
   m.set(u.id, b);
@@ -299,6 +304,7 @@ export function liveView(c, board = HO.boardView(c), at = now()) {
   const sv = HW.versionsOf(c, at), mv = HT.versionsOf(c), tools = new Map((board.tools || []).map(x => [x.id, x]));
   // Manipulatives practice sets handed out: watched like a tool (their own board in the player)
   for (const h of board.handouts || []) if (h.manip) tools.set(h.id, { tool: h.manip.slug, title: h.title, icon: h.icon });
+  const pre = { live, att, present: board.present || AT.presentToday(c.id, at) };
   for (const s of H.studentsOf(c.id)) {
     const b = m.get(s.id), cards = board.desks[s.id] || [];
     // Absent today: a dimmed desk, never Stuck, Not here or counted (docs/decisions.md "Homeroom: K-2 mode, absent and at
@@ -311,11 +317,15 @@ export function liveView(c, board = HO.boardView(c), at = now()) {
     const st = st0 === 'here' && b && b.where === 'tool' ? 'working' : st0;
     const bk = b && st !== 'away' && b.where === 'reading' && b.book ? LIB.getBook(b.book.id) : null;
     const home = att[s.id] === 'home';
-    desks[s.id] = { st, on, where: b && st !== 'away' ? b.where : '', at: b ? b.at : 0, hand: home ? '' : r.hand || '', pass: home ? '' : r.pass || '', ...flagsOf(r), ...(home ? { home: true } : {}),
-      ...(bk ? { book: { id: bk.id, title: bk.title, cover: bk.cover.src, page: b.book.page, pages: bk.pages.length, ...pageOf(bk, b.book.page) } } : {}),
+    // who may be watched (services/homeroom-watch.js seeOf): see says which ('room' | 'allowed' watched; 'none' | 'asked'
+    // | 'declined' not, and the board offers Ask to see their screen); only a watched desk sends its screen, its reading
+    // page and its cursor
+    const see = HW.seeOf(c, s.id, at, pre), watched = see === 'room' || see === 'allowed';
+    desks[s.id] = { st, on, where: b && st !== 'away' ? b.where : '', at: b ? b.at : 0, hand: home ? '' : r.hand || '', pass: home ? '' : r.pass || '', ...flagsOf(r), ...(home ? { home: true } : {}), see,
+      ...(bk ? { book: { id: bk.id, title: bk.title, cover: bk.cover.src, pages: bk.pages.length, ...(watched ? { page: b.book.page, ...pageOf(bk, b.book.page) } : {}) } } : {}),
       ...(b && st !== 'away' && b.where === 'tool' && tools.get(b.on) ? { tool: { id: b.on, slug: tools.get(b.on).tool, title: tools.get(b.on).title, icon: tools.get(b.on).icon } } : {}),
-      ...(!home && sv[s.id] ? { sv: sv[s.id] } : {}), ...(mv.has(s.id) ? { mv: mv.get(s.id) } : {}),
-      ...(cursors && b && !home && !r.hidden && st !== 'away' && b.cur && b.cur.length && at - (b.curAt || 0) < SAMPLE_SPAN + 6000 ? { cur: b.cur.map(([t, x, y]) => [at - t, x, y]) } : {}) };
+      ...(watched && sv[s.id] ? { sv: sv[s.id] } : {}), ...(watched && mv.has(s.id) ? { mv: mv.get(s.id) } : {}),
+      ...(cursors && watched && b && !home && !r.hidden && st !== 'away' && b.cur && b.cur.length && at - (b.curAt || 0) < SAMPLE_SPAN + 6000 ? { cur: b.cur.map(([t, x, y]) => [at - t, x, y]) } : {}) };
   }
   return { live, desks, ...handsView(c), cursors, now: at };
 }
@@ -328,7 +338,8 @@ function pageOf(bk, page) {
   return { pic: img || bk.cover.src, words: p ? String(p.text || '').slice(0, 160) : '' };
 }
 /** Look at one student's desk (the teacher's panel): what the server already knows, and their pad as a read-only
- *  drawing. Never their screen or their keys. */
+ *  drawing (only for a student who may be watched now: services/homeroom-watch.js seeOf; see says which). Never their
+ *  keys. */
 export function lookAt(u, c, studentId, locale = 'en') {
   if (!H.canHelp(u, c, ['aide'])) return fail(H.helperRole(u, c) ? 'forbidden' : 'notFound');
   const sid = String(studentId || ''), s = H.studentsOf(c.id).find(x => x.id === sid);
@@ -340,7 +351,7 @@ export function lookAt(u, c, studentId, locale = 'en') {
   const tools = (board.tools || []).filter(x => !x.ids || x.ids.includes(sid)).map(x => ({ id: x.id, title: x.title, icon: x.icon, open: x.open, session: x.session, now: !!(d.tool && d.tool.id === x.id) }));
   return ok({ id: sid, name: s.name, st: d.st, where: d.where || '', at: d.at || 0, inputAt: b && b.inputAt > 0 ? Math.round(b.inputAt) : 0, flags: { locked: !!d.locked, hidden: !!d.hidden, coming: !!d.coming },
     hand: d.hand || '', pass: d.pass || '', on: card ? { id: card.id, title: h ? h.title : '', icon: h ? h.icon : '🎮', pct: card.pct, done: card.done, locked: !!card.locked } : null,
-    tools, done: cards.filter(x => x.done).length, total: cards.length, team: !!H.teamOf(c.id, sid), strokes: H.doodleOf(c.id, sid) });
+    tools, done: cards.filter(x => x.done).length, total: cards.length, team: !!H.teamOf(c.id, sid), see: d.see || HW.seeOf(c, sid), strokes: HW.mayWatch(c, sid) ? H.doodleOf(c.id, sid) : [] });
 }
 
 // ---------------------------------------------------------------- cleaning up

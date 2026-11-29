@@ -75,8 +75,10 @@ export function liveBoard(ctx) {
     // reading in the desk's reading layer (step 4b): "Reading <book>" and the page, a Reading handout or free reading
     if (d.book && d.st !== 'away') {
       const rdText = tl('readingBook', { title: d.book.title });
-      return btn(`hr-lvchip hr-lvread st-${d.st === 'stuck' ? 'stuck' : 'working'}`, `data-hrlook="${esc(sid)}" aria-label="${esc(`${tl('chipLabel', { name, status: stLabel(d.st) })}, ${rdText}, ${tl('readingPage', { page: d.book.page || 1 })}`)}"`,
-        `<span class="hr-lvdot" aria-hidden="true"></span><span class="hr-lvt" dir="auto">${iconHtml('📖', { size: 12 })} ${esc(rdText)}</span><span class="hr-lvpg">${esc(tl('readingPage', { page: d.book.page || 1 }))}</span>`);
+      // (the page only for a desk whose screen may be seen: services/homeroom-watch.js seeOf)
+      const pg = d.book.page !== undefined ? tl('readingPage', { page: d.book.page || 1 }) : '';
+      return btn(`hr-lvchip hr-lvread st-${d.st === 'stuck' ? 'stuck' : 'working'}`, `data-hrlook="${esc(sid)}" aria-label="${esc(`${tl('chipLabel', { name, status: stLabel(d.st) })}, ${rdText}${pg ? `, ${pg}` : ''}`)}"`,
+        `<span class="hr-lvdot" aria-hidden="true"></span><span class="hr-lvt" dir="auto">${iconHtml('📖', { size: 12 })} ${esc(rdText)}</span>${pg ? `<span class="hr-lvpg">${esc(pg)}</span>` : ''}`);
     }
     const what = d.tool && d.st !== 'away' ? `, ${tl('inTool', { title: d.tool.title })}` : h && d.st !== 'done' ? `, ${tl(d.where === 'game' ? 'inGame' : 'onDesk', { title: h.title })}` : '';
     // at home (step 4c): the chip says so (and there is no cursor)
@@ -248,8 +250,11 @@ export function liveBoard(ctx) {
     const coll = new Intl.Collator(document.documentElement.lang || undefined, { sensitivity: 'base', numeric: true });
     const list = [...H.students].sort((a, b) => coll.compare(a.name, b.name)), n = k => list.filter(s => ctx.att(s.id) === k).length;
     if (!list.length) return '';
-    const seg = s => { const a = ctx.att(s.id); return ctx.markAtt ? `<span class="hr-seg hr-attseg" role="radiogroup" aria-label="${esc(tl('att.of', { name: s.name }))}">${[['', '✅'], ['absent', '📅'], ['home', '🏠']].map(([k, ic]) => btn(`hr-segb${a === k ? ' on' : ''}`, `role="radio" aria-checked="${a === k}" data-hratt="${esc(s.id)}:${k}" aria-label="${esc(tl(k ? `att.${k}` : 'att.here'))}" title="${esc(tl(k ? `att.${k}` : 'att.here'))}"`, `${iconHtml(ic, { size: 14 })}<span class="hr-attl"> ${esc(tl(k ? `att.${k}Short` : 'att.hereShort'))}</span>`)).join('')}</span>`
-      : `<span class="hr-attchip ${a || 'here'}">${esc(tl(a ? `att.${a}` : 'att.here'))}</span>`; };
+    // Here is a mark too ('present': in the room today, so their screen may be watched); tapping the mark that is on
+    // takes it away (not marked)
+    const lab = (k, short = '') => tl(`att.${k === 'present' ? 'here' : k}${short}`);
+    const seg = s => { const a = ctx.att(s.id); return ctx.markAtt ? `<span class="hr-seg hr-attseg" role="radiogroup" aria-label="${esc(tl('att.of', { name: s.name }))}">${[['present', '✅'], ['absent', '📅'], ['home', '🏠']].map(([k, ic]) => btn(`hr-segb${a === k ? ' on' : ''}`, `role="radio" aria-checked="${a === k}" data-hratt="${esc(s.id)}:${k}" aria-label="${esc(lab(k))}" title="${esc(lab(k))}"`, `${iconHtml(ic, { size: 14 })}<span class="hr-attl"> ${esc(lab(k, 'Short'))}</span>`)).join('')}</span>`
+      : `<span class="hr-attchip ${a && a !== 'present' ? a : 'here'}">${esc(tl(a && a !== 'present' ? `att.${a}` : 'att.here'))}</span>`; };
     return `<details class="hr-attbox"${n('absent') || n('home') ? '' : ''}><summary><b>${iconHtml('📋', { size: 18 })} ${esc(tl('att.title'))}</b> <span class="small muted">${esc(tl('att.counts', { here: list.length - n('absent') - n('home'), absent: n('absent'), home: n('home') }))}</span></summary>
       <p class="small muted">${esc(tl('att.lead'))}</p><ul class="plain hr-attlist">${list.map(s => `<li class="${ctx.att(s.id) ? `hr-att-${ctx.att(s.id)}` : ''}"><bdi>${esc(s.name)}</bdi>${seg(s)}</li>`).join('')}</ul></details>`;
   }
@@ -385,7 +390,13 @@ export function liveBoard(ctx) {
         <span class="hr-lvbar big" aria-hidden="true"><i style="width:${x.on.done ? 100 : x.on.pct}%"></i></span></div></div>${toolRows}` : toolRows || `<p class="muted">${esc(x.total ? tl('look.allDone') : tl('look.nothing'))}</p>`;
     const stuckNote = x.st === 'stuck' ? `<p class="hr-lkstuck">${esc(tl('look.stuckNote', { min: (D.pulse || {}).stuckMin || 3 }))}</p>` : '';
     const d = desks()[x.id] || {}, b0 = d.where === 'tool' && WT.boardOf(x.id), t0 = (x.tools || []).find(y => y.now && y.open), room = b0 && b0.session ? b0 : t0 ? { session: t0.session } : null;   // (a practice set has no room: its board only)
+    // watching (services/homeroom-watch.js seeOf): in the room or allowed, their screen shows; anyone else's stays
+    // private, and the teacher (never an aide) may ask them to share it
+    const see = d.see || x.see || '', watched = see === 'room' || see === 'allowed';
+    const seeBox = see === 'never' || !see ? '' : `<div class="hr-lksee" data-see="${esc(see)}">${iconHtml(watched ? '👀' : '🔒', { size: 20 })}<p class="small">${esc(tl(`see.${see}`, { name: x.name }))}</p>${
+      !ctx.aide && (see === 'none' || see === 'declined') ? btn('btn btn-sm hr-chunk', 'data-hrsee', `${iconHtml('👀', { size: 16 })} ${esc(tl(see === 'declined' ? 'see.askAgain' : 'see.askBtn'))}`) : ''}</div>`;
     return `<div class="hr-look" data-look="${esc(x.id)}">
+      ${seeBox}
       <div class="hr-lkbig" data-lkbig>${WT.bigHtml(x.id, d)}</div>
       ${room && ctx.openRoom ? `<div class="row hr-lkroom">${btn('btn btn-sm hr-chunk', `data-hrroom="${esc(room.session)}"`, `${iconHtml('🧮', { size: 16 })} ${esc(tl('look.openRoom'))}`)}</div>` : ''}
       <p class="small muted hr-lkseen">${esc(tl('look.screenNote'))}</p>
@@ -395,8 +406,8 @@ export function liveBoard(ctx) {
       <h3 class="hr-flsub">${esc(tl('look.on'))}</h3>${on}
       ${x.total ? `<p class="small muted">${esc(tl('look.progress', { done: x.done, total: x.total }))}</p>` : ''}
       ${x.hand || x.pass ? `<p class="hr-lkhand">${iconHtml(x.pass || x.hand === 'bathroom' ? '🚻' : '✋', { size: 18 })} ${esc(x.pass === 'out' ? tl('pass.outShort') : x.pass === 'line' ? tl('pass.lineShort') : kindLabel(x.hand))}</p>` : ''}
-      <h3 class="hr-flsub">${esc(x.team ? tl('look.teamPad') : tl('look.pad'))}</h3>
-      <div class="hr-lkpad"><svg viewBox="0 0 ${PAD.w} ${PAD.h}" role="img" aria-label="${esc(tl('look.padLabel', { name: x.name }))}"><rect x="1" y="1" width="${PAD.w - 2}" height="${PAD.h - 2}" rx="14" class="hd-paper"/>${(x.strokes || []).map(s => inkLine(s, PAD.w, PAD.h)).join('')}</svg>${(x.strokes || []).length ? '' : `<span class="hr-lkempty small muted">${esc(tl('look.padEmpty'))}</span>`}</div>
+      ${watched ? `<h3 class="hr-flsub">${esc(x.team ? tl('look.teamPad') : tl('look.pad'))}</h3>
+      <div class="hr-lkpad"><svg viewBox="0 0 ${PAD.w} ${PAD.h}" role="img" aria-label="${esc(tl('look.padLabel', { name: x.name }))}"><rect x="1" y="1" width="${PAD.w - 2}" height="${PAD.h - 2}" rx="14" class="hd-paper"/>${(x.strokes || []).map(s => inkLine(s, PAD.w, PAD.h)).join('')}</svg>${(x.strokes || []).length ? '' : `<span class="hr-lkempty small muted">${esc(tl('look.padEmpty'))}</span>`}</div>` : ''}
       <p class="small muted">${esc(tl('look.private'))}</p>
       <div class="row hr-lkacts">
         ${btn(`btn hr-chunk${fl.coming ? ' on' : ''}`, `data-hrflag="coming" aria-pressed="${!!fl.coming}"`, `${iconHtml('🚶', { size: 18 })} ${esc(fl.coming ? tl('look.comingOn') : tl('look.coming'))}`)}
@@ -430,6 +441,11 @@ export function liveBoard(ctx) {
       if (fb) {
         const flag = fb.dataset.hrflag, on = fb.getAttribute('aria-pressed') !== 'true';
         try { await api(ctx.api2('desk-flag'), { method: 'POST', body: { studentId: sid, flag, on } }); toast(tl(`look.toast.${flag}${on ? 'On' : 'Off'}`, { name })); await load(); poll(); }
+        catch (err) { toast(err.message, { bad: true }); }
+        return;
+      }
+      if (e.target.closest('[data-hrsee]')) {
+        try { const r = await api(ctx.api2('see'), { method: 'POST', body: { studentId: sid } }); toast(r.toast); await load(); poll(); }
         catch (err) { toast(err.message, { bad: true }); }
         return;
       }
@@ -471,7 +487,8 @@ export function liveBoard(ctx) {
     const hh = e.target.closest('[data-hrhand]'); if (hh) { handAct(hh.dataset.hrhand); return true; }
     const ak = e.target.closest('[data-hrask]'); if (ak) { answerAsk(ak.dataset.hrask); return true; }
     const at = e.target.closest('[data-hratt]');
-    if (at && ctx.markAtt) { const [sid, st] = at.dataset.hratt.split(':'); LV.attOpen = true; ctx.markAtt(sid, st).then(() => renderPanel()); return true; }
+    // (the mark that is on, tapped again: not marked)
+    if (at && ctx.markAtt) { const [sid, st] = at.dataset.hratt.split(':'), on = at.getAttribute('aria-checked') === 'true'; LV.attOpen = true; ctx.markAtt(sid, on ? '' : st).then(() => renderPanel()); return true; }
     const mn = e.target.closest('[data-hrmin]'); if (mn) { setMinutes(+mn.dataset.hrmin); return true; }
     const lk = e.target.closest('[data-hrlook]'); if (lk) { look(lk.dataset.hrlook); return true; }
     if (!live() || H.seatsOpen || H.pick) return false;

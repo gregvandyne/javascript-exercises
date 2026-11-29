@@ -5880,7 +5880,16 @@
       },
       "manipKind": "Esercizio · {count, plural, one {# esercizio} other {# esercizi}}",
       "pageKind": "Lezione · {count, plural, one {# passo} other {# passi}}",
-      "worksheetCards": "Carte · {count, plural, one {# carta} other {# carte}}"
+      "worksheetCards": "Carte · {count, plural, one {# carta} other {# carte}}",
+      "see": {
+        "ask": "Il tuo insegnante vuole vedere il tuo schermo.",
+        "askHint": "Solo per questa lezione. Puoi smettere quando vuoi.",
+        "allow": "Consenti",
+        "notNow": "Non ora",
+        "on": "Il tuo insegnante può vedere il tuo schermo",
+        "stop": "Smetti di condividere"
+      },
+      "seen": "Durante la lezione dal vivo, il tuo insegnante vede il tuo schermo quando sei in aula, o se lo permetti."
     },
     "homeroom-area": {
       "label": "Area dell’insegnante",
@@ -6180,6 +6189,18 @@
         },
         "toolNow": "Aperto ora · pratica libera",
         "toolOn": "Sul suo banco · pratica libera"
+      },
+      "att": {
+        "lead": "Segna chi oggi è presente in aula, assente o a casa. Vedi lo schermo di chi è segnato Presente o è entrato con l'accesso della classe. I banchi assenti non contano."
+      },
+      "see": {
+        "room": "{name} è in aula (accesso della classe, o segnato Presente), quindi vedi il suo schermo. Il suo banco mostra che puoi vederlo.",
+        "allowed": "{name} ti ha permesso di vedere il suo schermo per questa lezione. Il suo banco mostra che puoi vederlo.",
+        "none": "Lo schermo di {name} è privato: oggi non è entrato con l'accesso della classe e non è segnato Presente.",
+        "asked": "Richiesta inviata. Lo schermo di {name} appare quando lo permette.",
+        "declined": "{name} ha detto Non ora. Lo schermo resta privato.",
+        "askBtn": "Chiedi di vedere lo schermo",
+        "askAgain": "Chiedi di nuovo"
       }
     },
     "homeroom-plan": {
@@ -6295,19 +6316,19 @@
       "handTitle": "Alza la mano:",
       "hand": "toccala per una domanda, per un aiuto o per il bagno.",
       "notebookTitle": "Quaderno:",
-      "notebook": "gli appunti che tieni. Il tuo insegnante può leggere il tuo quaderno.",
+      "notebook": "appunti che tieni. Il tuo insegnante legge solo gli appunti della scheda della tua classe.",
       "dockTitle": "I pulsanti in basso:",
       "dock": "l’area del tuo insegnante, la Biblioteca con i libri e Guarda l’aula.",
       "seenTitle": "Buono a sapersi:",
-      "seen": "Il tuo insegnante può vedere il tuo schermo nell’Hub.",
+      "seen": "Durante la lezione dal vivo, il tuo insegnante vede il tuo schermo quando sei in aula, o se lo permetti.",
       "k2": {
         "title": "Ciao! Questo è il tuo banco.",
         "ok": "Va bene!",
         "desk": "Il tuo lavoro è qui. Tocca Inizia.",
         "hand": "Tocca la mano se ti serve aiuto.",
-        "notebook": "Disegna o scrivi nel quaderno. Il tuo insegnante può vederlo.",
+        "notebook": "Disegna o scrivi nel tuo quaderno. Il tuo insegnante può vedere la pagina della tua classe.",
         "dock": "Questi pulsanti mostrano l’insegnante, i libri e l’aula.",
-        "seen": "Il tuo insegnante può vedere il tuo schermo."
+        "seen": "Il tuo insegnante può vedere il tuo schermo in classe. Il tuo banco ti mostra quando."
       }
     },
     "homeroom-sub": {
@@ -6427,6 +6448,21 @@
       "doneElsewhere": "Hai già finito questo argomento.",
       "doneAdded": "Sono {base} domande, più {count, plural, one {# per un errore} other {# per gli errori}}.",
       "firstTry": "{n} su {total} giuste al primo tentativo"
+    },
+    "homeroom-helpers": {
+      "aideEnds": "Accesso fino al {day}",
+      "aideEnded": "Accesso terminato il {day}. Rinnova per un altro anno.",
+      "aideSuspended": "Sospeso: non è di questa scuola",
+      "renew": "Rinnova",
+      "renewAide": "Rinnova {name} per un altro anno",
+      "aidesLead": "Un assistente aiuta nell'Hub di questa classe. Deve far parte del personale della tua scuola e non ha bisogno del piano Insegnante. L'accesso termina dopo un anno se non lo rinnovi.",
+      "inviteMade": "Invia questo link al tuo assistente. Lo apre con il proprio account del personale della tua scuola.",
+      "att": {
+        "hint": "Presente significa in aula: vedi il suo schermo durante la lezione dal vivo. I banchi assenti non contano; i compiti li aspettano."
+      }
+    },
+    "notebook": {
+      "teacherReads": "L'insegnante di ogni classe può leggere gli appunti della scheda di quella classe. Le tue schede restano private."
     }
   },
   "favorites": {
@@ -16654,7 +16690,11 @@
       "liveLocked": "Quel gioco dal vivo è bloccato ora.",
       "fewCards": "Un mazzo di carte ha bisogno di almeno 2 carte.",
       "missingDef": "Ogni carta ha bisogno di una definizione.",
-      "sameCard": "Ogni termine può stare su una sola carta."
+      "sameCard": "Ogni termine può stare su una sola carta.",
+      "notThisSchool": "Questo invito è per il personale della scuola della classe.",
+      "aideSuspended": "Questo assistente non fa parte del personale di questa scuola, quindi l'accesso non può essere rinnovato. Puoi rimuoverlo.",
+      "watchAway": "Gli studenti segnati come Assente o A casa non vengono mai osservati.",
+      "noAsk": "Il tuo insegnante non sta chiedendo di vedere il tuo schermo adesso."
     },
     "live": "In diretta",
     "desk": {
@@ -16890,6 +16930,15 @@
     },
     "livegame": {
       "ended": "La lezione dal vivo è finita."
+    },
+    "helpers": {
+      "inviteOtherSchoolTitle": "Questo invito è per il personale della scuola della classe",
+      "inviteOtherSchoolText": "Grazie per esserti offerto di aiutare. Gli assistenti devono essere insegnanti o personale della scuola di questa classe, e questo account non fa parte del suo personale. Se lavori lì, chiedi all'amministratore della scuola di aggiungerti, poi riapri il link.",
+      "aideRenewed": "Assistente rinnovato per un altro anno",
+      "inviteText": "Vedrai i banchi della classe e il loro stato dal vivo, risponderai alle mani alzate e al permesso di uscita, guarderai il banco di uno studente e lascerai commenti e adesivi. Il tuo accesso termina dopo un anno se l'insegnante non lo rinnova, e l'insegnante può rimuoverti in qualsiasi momento."
+    },
+    "see": {
+      "asked": "Richiesta inviata. Lo schermo appare quando lo permette."
     }
   },
   "flash": {
@@ -17157,6 +17206,11 @@
       "tags": "Inglese, grammatica, scrittura",
       "terms": "grammatica, punteggiatura, virgole, maiuscole, nomi, verbi, scrittura, inglese",
       "units": "Unità per «{text}»"
+    }
+  },
+  "notebook": {
+    "errors": {
+      "forbidden": "Solo l'insegnante di questo studente in questa classe può leggere gli appunti della classe."
     }
   }
 }

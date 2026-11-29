@@ -1671,7 +1671,24 @@ export const MIGRATIONS = [
   // total: Oomba Canvas 1.6.1, Arithmetic Lab), so the Score can count it (services/scores.js 'game'); null for a bare
   // number with no maximum (docs/decisions.md "Canvas games on Progress: audit 6").
   ['0150_step_progress_outof', 'ALTER TABLE step_progress ADD COLUMN outof INTEGER;'],
+  // Hub aides end and stay at the class's school (services/homeroom-aides.js; docs/decisions.md "Hub privacy: aides,
+  // notebooks, watching"). expires_at: when the aide's access ends by itself, one year after they joined (the teacher
+  // renews it for another year); every aide already active gets one year from this migration. suspended: why an aide is
+  // kept but has no access ('notAtSchool': not staff of the class's school; set at startup by suspendCrossSchool), with
+  // suspended_at; the teacher sees it and removes them. Nothing is deleted.
+  ['0151_homeroom_aides_expiry', `
+    ALTER TABLE homeroom_aides ADD COLUMN expires_at INTEGER;
+    ALTER TABLE homeroom_aides ADD COLUMN suspended TEXT NOT NULL DEFAULT '';
+    ALTER TABLE homeroom_aides ADD COLUMN suspended_at INTEGER;`,
+  conn => conn.prepare("UPDATE homeroom_aides SET expires_at=? WHERE status='active' AND expires_at IS NULL").run(aideTermEnd(Date.now()))],
 ];
+
+/** 0151 (also services/homeroom-aides.js): the end of an aide's term that starts at `at`, the same day one year later
+ *  (UTC; February 29 becomes March 1). */
+export function aideTermEnd(at) {
+  const d = new Date(at); d.setUTCFullYear(d.getUTCFullYear() + 1);
+  return d.getTime();
+}
 
 /** 0121 (exported for its test): an official game's slug from `from` to `to`. Nothing happens when no official game has
  *  `from` (a new database: the seed makes the game under `to`). A game someone else made that already has `to` gets the

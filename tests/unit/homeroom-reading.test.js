@@ -25,6 +25,7 @@ const H = await import('../../server/services/homeroom.js');
 const HO = await import('../../server/services/homeroom-handouts.js');
 const HR = await import('../../server/services/homeroom-reading.js');
 const HV = await import('../../server/services/homeroom-live.js');
+const AT = await import('../../server/services/homeroom-attendance.js');
 const RQ = await import('../../server/services/reading-quiz.js');
 const OV = await import('../../server/services/homeroom-overview.js');
 const GC = await import('../../server/services/gclassroom.js');
@@ -156,7 +157,7 @@ test('the routine: Read, then the quiz (first try, the page for a wrong answer),
   b = HO.boardView(cls).desks[ava.id].find(x => x.id === h.id);
   assert.equal(b.done, true); assert.equal(b.pct, 100); assert.equal(b.rd.notes, saved.json.page);
   // her teacher reads it (the notebook they already read); the AI never: nothing about it reaches a prompt
-  const nb = NB.forTeacher(rivera, ava.id);
+  const nb = NB.forTeacher(rivera, ava.id, cls.id);
   assert.ok(nb.ok && nb.tabs.some(t => t.pages.some(p => p.id === saved.json.page)));
 });
 
@@ -301,8 +302,14 @@ test('live class: a desk reading says "Reading <book>" with its page, from the d
   H.setLive(rivera, cls, 'start');
   try {
     assert.ok(HV.pulse(ben, cls, { where: 'reading', on: '', book: bookB.id, page: 3, idle: 1 }).ok);
-    const d = HV.liveView(cls).desks[ben.id];
-    assert.equal(d.where, 'reading'); assert.deepEqual([d.book.title, d.book.page], [bookB.title, 3]);
+    // not in the room (no class sign-in, not marked Here): the book, never the page they are on
+    let d = HV.liveView(cls).desks[ben.id];
+    assert.equal(d.where, 'reading'); assert.equal(d.book.title, bookB.title); assert.equal(d.book.page, undefined); assert.equal(d.book.words, undefined);
+    // marked Here in the room: the page too (services/homeroom-watch.js seeOf)
+    assert.ok(AT.mark(rivera, cls, ben.id, 'present').ok);
+    d = HV.liveView(cls).desks[ben.id];
+    assert.deepEqual([d.book.title, d.book.page], [bookB.title, 3]);
+    AT.mark(rivera, cls, ben.id, '');
     // a made-up book is nothing
     HV.pulse(ben, cls, { where: 'reading', book: 'nope', page: 3 });
     assert.equal(HV.liveView(cls).desks[ben.id].book, undefined);

@@ -172,7 +172,7 @@ test('the student\'s intro card on a first desk (and the K-2 one with pictures a
     const D = await open(kid, `/class/${A.id}/desk`, vp, vp !== LAPTOP);
     await D.page.waitForSelector('.hd-intro', { timeout: 8000 });
     const txt = await D.page.locator('.hd-intro').innerText();
-    assert.match(txt, /Welcome to your desk![\s\S]*My desk:[\s\S]*Raise hand:[\s\S]*Notebook:[\s\S]*The buttons at the bottom:[\s\S]*Your teacher can see your screen in the Hub\./);
+    assert.match(txt, /Welcome to your desk![\s\S]*My desk:[\s\S]*Raise hand:[\s\S]*Notebook:[\s\S]*The buttons at the bottom:[\s\S]*In live class, your teacher sees your screen when you're in the room, or when you allow it\./);
     assert.doesNotMatch(txt, /lesson/i, 'students keep their own words');
     assert.ok(await noSideways(D.page));
     await settle(D.page); await shot(D.page, `intro-${tag}`);
@@ -193,7 +193,7 @@ test('the student\'s intro card on a first desk (and the K-2 one with pictures a
     const D = await open(kim, `/class/${K.id}/desk`, vp, vp !== LAPTOP);
     await D.page.waitForSelector('.hd-intro-bg.k2 .hd-intro', { timeout: 8000 });
     const txt = await D.page.locator('.hd-intro').innerText();
-    assert.match(txt, /Hi! This is your desk\.[\s\S]*Tap the hand if you need help\.[\s\S]*Your teacher can see your screen\./);
+    assert.match(txt, /Hi! This is your desk\.[\s\S]*Tap the hand if you need help\.[\s\S]*Your teacher can see your screen in class\. Your desk shows when\./);
     const canRead = await D.page.evaluate(() => !!window.speechSynthesis);
     if (canRead) assert.ok(await D.page.locator('.hd-intro [data-hrread]').count() >= 4, 'Read to me on each line');
     const ic = await D.page.locator('.hd-introic').first().boundingBox();

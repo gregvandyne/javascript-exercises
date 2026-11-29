@@ -24,6 +24,7 @@ const H = await import('../../server/services/homeroom.js');
 const HO = await import('../../server/services/homeroom-handouts.js');
 const HV = await import('../../server/services/homeroom-live.js');
 const HW = await import('../../server/services/homeroom-watch.js');
+const AT = await import('../../server/services/homeroom-attendance.js');
 const HT = await import('../../server/services/homeroom-tools.js');
 const M = await import('../../server/services/manipulatives.js');
 const F = await import('../../server/services/game-folders.js');
@@ -49,6 +50,9 @@ const NAMES = ['Ada', 'Ben', 'Cleo', 'Dev', 'Eli', 'Fay'];
 const kids = NAMES.map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
 const [ada, ben, cleo, dev] = kids;
 H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+// in the room today (marked Here), so the board shows their screens (services/homeroom-watch.js seeOf; the opt-in for
+// everyone else: homeroom-watch-privacy-browser.test.js)
+for (const u of kids) AT.mark(teacher, cls, u.id, 'present');
 const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
 function made(title, slug, icon, htmlText, owner = official, seed = true) {
   const g = games.createGame(owner.id, { title });
@@ -110,7 +114,7 @@ test('watching: games and a Manipulatives tool live on the desk tiles and in loo
   await T.page.waitForSelector('.hr-desk[data-sid]');
   const A = await playOnDesk(ada, 'Sum Racer'), B = await playOnDesk(ben, 'Fraction Factory'), Dv = await playOnDesk(dev, 'Atlas Quest');
   // the desk says so, plainly
-  assert.match(await A.page.textContent('.hr-playnote'), /Your teacher can see your screen in the Hub/);
+  assert.match(await A.page.textContent('.hr-playnote'), /In live class, your teacher sees your screen when you're in the room, or when you allow it/);
   const C = await playOnDesk(cleo, 'Base Ten Blocks');
   // Ada plays: a tap on 12 in the game itself
   const gf = A.page.frameLocator('.hr-playframe').frameLocator('#gameframe');

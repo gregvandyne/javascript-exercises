@@ -17802,3 +17802,73 @@ older version and "As a student", the printed sheet and the live frame; data the
 companion-build-audit6-browser.test.js (the exact sequence: Version 3 of 4, Save, version 5 everywhere, Reload, laptop
 light and phone dark), manip-undo-reload-browser.test.js (the 245 board, reload after and before the autosave; the
 script and module cache headers).
+
+## Hub privacy: aides, notebooks, watching (29 Nov 2026)
+
+The owner approved three privacy fixes; the privacy policy describes the behavior below, so it is written to be quoted.
+- **Aides: staff of the class's own school only, for one year.** An invite link is taken only by an adult staff account
+  that is active staff (a teacher or a school admin, not a student) of the school the class belongs to; anyone else gets
+  a polite refusal page (403, `homeroom.helpers.inviteOtherSchool*`, 12 locales) and the invite stays as it was. The
+  same check runs on every read (`homeroom-aides.js isAide`, used by the Hub's gate, every helper check and the aide's
+  My classes list), so an aide who leaves the school loses access at once. Access ends by itself one year after joining
+  (`homeroom_aides.expires_at`, the same day one year later; migration 0151 gives every aide already active one year
+  from the migration). The teacher sees the end date in Aides, Renews for another year (from the day of renewal) or
+  Removes at any time. At every startup `suspendCrossSchool` suspends (never deletes) each active aide who is not staff
+  of the class's school (`suspended='notAtSchool'`, `suspended_at`); the teacher sees "Suspended: not at this school"
+  with Remove; a suspended aide cannot be renewed. The log line is `hub.aides.crossSchoolSuspended n=X`. To count them
+  in production beforehand (read only):
+  `SELECT COUNT(*) FROM homeroom_aides a JOIN classrooms c ON c.id=a.class_id WHERE a.status='active' AND a.user_id IS NOT NULL AND NOT EXISTS (SELECT 1 FROM school_members m WHERE m.school_id=c.school_id AND m.user_id=a.user_id AND m.status='active' AND m.role!='student');`
+- **Notebooks: a class's teacher reads that class's tab only.** `GET /api/notebook/of/:student?class=` (the only
+  notebook read path for anyone but the student; the read-only view's search works on what it sent, and there is no
+  print of a notebook) returns only the student's tab for that class, and only to a teacher of that class (class_members
+  role teacher) who has the Hub for it (`homeroom.js canUseClass`: HOMEROOM on, HOMEROOM_USERS, the Teacher plan, staff
+  of the class's school; the class not archived), with the student in it now. Never the student's own tabs, never
+  another class's tab. There is no feature for a student to share other tabs, and none was added. Aides keep no
+  notebook access (judgment call: they had none, and this change only narrows). Each opening is audited
+  (`notebook.read`: who, whose, which class; never the words). A linked grown-up still sees class tabs through the
+  parents' view only.
+- **Watching: only students in the room, or by their choice.** While class is live the board shows a student's screen
+  (a game's picture, their Manipulatives board and cursor, their reading page, their doodle pad, their cursor) only when
+  `homeroom-watch.js seeOf` says 'room' or 'allowed'. 'room': every desk session of theirs seen in the last 30 seconds
+  was opened through the class's own quick sign-in (class code or QR, then their password, picture password or Google;
+  `sessions.class_device` is the class, the session was opened today in the school's time zone and has not ended, and
+  End class ends those sessions), or the teacher marked them Here in the room today (a new attendance mark, 'present',
+  the class's teachers only; it is not an absence, so nothing that reads Absent or At home changes). The IP address and
+  the network are not used. 'allowed': any other student, after the class's teacher (never an aide) taps Ask to see their
+  screen in look and the student taps Allow on "Your teacher wants to see your screen." on their desk; it lasts for that
+  live class only (memory only; End class or a new live class forgets it) and Stop sharing on the desk ends it. Not now
+  keeps it private; the teacher may ask again. Absent and At home are never watched and cannot be asked. Whenever the
+  board shows a desk's screen, that desk shows "Your teacher can see your screen" (in the room too; with Stop sharing
+  when it was the student's choice). The desk's standing line and intro now say "In live class, your teacher sees your
+  screen when you're in the room, or when you allow it." Chosen over the device or the network: the class sign-in is the
+  one signal made in the room (its code is on the board and the projector, the sessions end at End class); a personal
+  device or a home network says nothing reliable about where a child is.
+- **Checked: platform admins.** The platform admin can open any class's Hub that is not archived (`canUseClass`), with
+  everything the class's teacher sees there (desks, live status, watching students in the room, attendance, questions
+  from home, comments). The notebook stays excluded: `/api/notebook/of` needs a teacher of that class, and no admin page
+  reads notebook_pages. So "Oomba's platform administrators can open any class for support and safety; the notebook
+  stays excluded" is true, with "any class" meaning any class that is not archived (an archived class's Hub opens for
+  nobody).
+- **Checked: "Attendance, questions from home, comments and notebooks are kept until the class is deleted, the student
+  leaves it, or the account is deleted."** Attendance (homeroom_attendance), questions from home (homeroom_asks) and
+  comments and stickers (homeroom_feedback) match: deleted with the class (school-delete.js BY_CLASS, deleteClass's
+  hooks), when the student leaves the class (removeFromClass, removeMember, moveStudent: the onClassLeave hooks) and
+  with the account (account-delete.js). Two differences: a class with students cannot be deleted by its teacher, only
+  archived (`schools.js deleteClass` refuses `classHasStudents`), and archiving keeps all of it, so for such a class
+  "until the class is deleted" means until the school is deleted; and the notebook's class tab is not deleted when a
+  student leaves the class: it stays in the student's own notebook (theirs to keep), and the class's teachers lose
+  access to it at once. On an account merge, attendance and questions from home of the merged account are deleted, and
+  comments and the notebook move to the kept account.
+- **Needs a look marks are cleared after 30 days.** Seen and Snooze marks (homeroom_look) older than 30 days were
+  cleared only when a teacher next marked something in that class. Now also on every read of the class's list
+  (`homeroom-look.js pruneMarks`, from `shown`), and by a daily job (`homeroom-look-retention`, the jobs sweeper) for
+  classes nobody opens.
+- **The pulse's comment says what watching sends.** homeroom-live.js said "Never keystrokes, words, answers or the
+  screen"; watching does send what is on screen (a game's small picture, a Manipulatives board with a practice set's
+  typed answer, the reading page, the doodle pad and the cursor), for a student who may be watched, never recorded.
+Tests: homeroom-followups.test.js (old marks cleared on read and by the daily job), homeroom-helpers.test.js (another school's teacher refused with the page and the 403; the year; expiry everywhere;
+Renew; startup suspension, kept and shown, never renewed; an aide who left the school; migration 0151), notebook.test.js
+(own class tab only; never own tabs or another class's; no class, off the list, plan ended, the Hub off, archived; the
+platform admin opens the Hub but not the notebook; audit), homeroom-watch-privacy.test.js (the class sign-in today,
+another day, a second device, marked Here; opt-in Ask, Not now, Allow, Stop sharing, per live class; an aide cannot ask;
+Absent and At home; the indicator and Pause screens), and the existing watch, live, reading, K-2 and parents tests.

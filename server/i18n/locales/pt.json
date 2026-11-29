@@ -5880,7 +5880,16 @@
       },
       "manipKind": "Prática · {count, plural, one {# problema} other {# problemas}}",
       "pageKind": "Lição · {count, plural, one {# etapa} other {# etapas}}",
-      "worksheetCards": "Cartões · {count, plural, one {# cartão} other {# cartões}}"
+      "worksheetCards": "Cartões · {count, plural, one {# cartão} other {# cartões}}",
+      "see": {
+        "ask": "Seu professor quer ver sua tela.",
+        "askHint": "Só nesta aula. Você pode parar quando quiser.",
+        "allow": "Permitir",
+        "notNow": "Agora não",
+        "on": "Seu professor pode ver sua tela",
+        "stop": "Parar de compartilhar"
+      },
+      "seen": "Na aula ao vivo, seu professor vê sua tela quando você está na sala, ou se você permitir."
     },
     "homeroom-area": {
       "label": "Área do professor",
@@ -6180,6 +6189,18 @@
         },
         "toolNow": "Aberto agora · prática livre",
         "toolOn": "Na carteira · prática livre"
+      },
+      "att": {
+        "lead": "Marque quem está presente na sala, ausente ou estudando em casa hoje. Você vê a tela de quem está marcado como Presente ou entrou pelo login da turma. Mesas ausentes ficam fora das contagens."
+      },
+      "see": {
+        "room": "{name} está na sala (login da turma, ou marcado como Presente), então você vê a tela. A mesa mostra que você pode ver.",
+        "allowed": "{name} permitiu que você veja a tela nesta aula. A mesa mostra que você pode ver.",
+        "none": "A tela de {name} é privada: não entrou pelo login da turma hoje e não está marcado como Presente.",
+        "asked": "Pedido enviado. A tela de {name} aparece quando permitir.",
+        "declined": "{name} disse Agora não. A tela continua privada.",
+        "askBtn": "Pedir para ver a tela",
+        "askAgain": "Pedir de novo"
       }
     },
     "homeroom-plan": {
@@ -6295,19 +6316,19 @@
       "handTitle": "Levantar a mão:",
       "hand": "toque para uma pergunta, para pedir ajuda ou para ir ao banheiro.",
       "notebookTitle": "Caderno:",
-      "notebook": "as anotações que você guarda. Seu professor pode ler o seu caderno.",
+      "notebook": "anotações que você guarda. Seu professor só lê as anotações da aba da sua turma.",
       "dockTitle": "Os botões embaixo:",
       "dock": "a área do professor, a Biblioteca com livros e Ver a sala.",
       "seenTitle": "É bom saber:",
-      "seen": "Seu professor pode ver a sua tela no Hub.",
+      "seen": "Na aula ao vivo, seu professor vê sua tela quando você está na sala, ou se você permitir.",
       "k2": {
         "title": "Oi! Esta é a sua carteira.",
         "ok": "Tá bom!",
         "desk": "Sua tarefa está aqui. Toque em Começar.",
         "hand": "Toque na mão se precisar de ajuda.",
-        "notebook": "Desenhe ou escreva no caderno. Seu professor pode ver.",
+        "notebook": "Desenhe ou escreva no seu caderno. Seu professor pode ver a página da sua turma.",
         "dock": "Estes botões mostram o professor, livros e a sala.",
-        "seen": "Seu professor pode ver a sua tela."
+        "seen": "Seu professor pode ver sua tela na aula. Sua mesa mostra quando."
       }
     },
     "homeroom-sub": {
@@ -6427,6 +6448,21 @@
       "doneElsewhere": "Você já terminou este tema.",
       "doneAdded": "São {base} perguntas, mais {count, plural, one {# por um erro} other {# por erros}}.",
       "firstTry": "{n} de {total} certas de primeira"
+    },
+    "homeroom-helpers": {
+      "aideEnds": "Acesso até {day}",
+      "aideEnded": "O acesso terminou em {day}. Renove para dar mais um ano.",
+      "aideSuspended": "Suspenso: não é desta escola",
+      "renew": "Renovar",
+      "renewAide": "Renovar {name} por mais um ano",
+      "aidesLead": "Um auxiliar ajuda no Hub desta turma. Precisa ser da equipe da sua escola e não precisa do plano Professor. O acesso termina depois de um ano, a menos que você renove.",
+      "inviteMade": "Envie este link ao seu auxiliar. Ele abre com a própria conta de equipe da sua escola.",
+      "att": {
+        "hint": "Presente significa na sala: você vê a tela na aula ao vivo. Mesas ausentes ficam fora das contagens; as tarefas esperam por eles."
+      }
+    },
+    "notebook": {
+      "teacherReads": "O professor de cada turma pode ler as anotações da aba dessa turma. Suas próprias abas continuam privadas."
     }
   },
   "favorites": {
@@ -16655,7 +16691,11 @@
       "liveLocked": "Esse jogo ao vivo está trancado agora.",
       "fewCards": "Um conjunto de cartões precisa de pelo menos 2 cartões.",
       "missingDef": "Cada cartão precisa de uma definição.",
-      "sameCard": "Cada termo só pode estar em um cartão."
+      "sameCard": "Cada termo só pode estar em um cartão.",
+      "notThisSchool": "Este convite é para a equipe da escola da turma.",
+      "aideSuspended": "Este auxiliar não é da equipe desta escola, então o acesso não pode ser renovado. Você pode removê-lo.",
+      "watchAway": "Alunos marcados como Ausente ou Em casa nunca são observados.",
+      "noAsk": "Seu professor não está pedindo para ver sua tela agora."
     },
     "live": "Ao vivo",
     "desk": {
@@ -16891,6 +16931,15 @@
     },
     "livegame": {
       "ended": "A aula ao vivo terminou."
+    },
+    "helpers": {
+      "inviteOtherSchoolTitle": "Este convite é para a equipe da escola da turma",
+      "inviteOtherSchoolText": "Obrigado por se oferecer para ajudar. Auxiliares precisam ser professores ou equipe da escola desta turma, e esta conta não faz parte da equipe. Se você trabalha lá, peça ao administrador da escola para adicionar você e abra o link de novo.",
+      "aideRenewed": "Auxiliar renovado por mais um ano",
+      "inviteText": "Você verá as mesas da turma e o status ao vivo, responderá mãos levantadas e o passe de corredor, olhará a mesa de um aluno e deixará comentários e adesivos. Seu acesso termina depois de um ano, a menos que o professor renove, e o professor pode remover você a qualquer momento."
+    },
+    "see": {
+      "asked": "Pedido enviado. A tela aparece quando o aluno permitir."
     }
   },
   "flash": {
@@ -17158,6 +17207,11 @@
       "tags": "Inglês, gramática, escrita",
       "terms": "gramática, pontuação, vírgulas, letras maiúsculas, substantivos, verbos, escrita, inglês",
       "units": "Unidades para “{text}”"
+    }
+  },
+  "notebook": {
+    "errors": {
+      "forbidden": "Só o professor deste aluno nesta turma pode ler as anotações da turma."
     }
   }
 }

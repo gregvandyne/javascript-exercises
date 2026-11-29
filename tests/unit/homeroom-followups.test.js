@@ -192,6 +192,25 @@ test('Seen hides one reason until it changes; Snooze today hides the student unt
   assert.equal(NL.mark(other, A, { studentId: eli.id, state: 'snooze' }).code, 'notFound');
 });
 
+test('Seen and Snooze marks are cleared after 30 days: on read and by the daily sweep, without a new mark', async () => {
+  const old = now() - (NL.KEEP_DAYS + 1) * DAY, ins = (c, sid, at) => q.run("INSERT OR REPLACE INTO homeroom_look(class_id, user_id, rule, key, state, day, set_by, at) VALUES (?,?,'overdue','old','seen','2026-01-01',?,?)", c.id, sid, rivera.id, at);
+  const n = (c, sid) => q.get("SELECT COUNT(*) n FROM homeroom_look WHERE class_id=? AND user_id=? AND key='old'", c.id, sid).n;
+  // on read: the class's list read (no mark made) clears its old marks; a recent one stays
+  ins(A, dev.id, old); ins(A, eli.id, now() - DAY);
+  NL.shown(A, NL.compute(A));
+  assert.equal(n(A, dev.id), 0, 'gone on read'); assert.equal(n(A, eli.id), 1, 'a recent mark stays');
+  q.run("DELETE FROM homeroom_look WHERE key='old'");
+  // the daily sweep: an idle class nobody opens
+  const idle = S.createClass(boss, oak.id, { name: 'Room Idle', teacherId: rivera.id }).class;
+  const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ida Idle' }).user.id); S.addToClass(boss, idle.id, kid.id);
+  ins(idle, kid.id, old);
+  const { job, runJob } = await import('../../server/services/jobs.js');
+  const j = job('homeroom-look-retention');
+  assert.ok(j && j.everyMs === DAY, 'a daily job');
+  await runJob(j);
+  assert.equal(n(idle, kid.id), 0, 'gone without anyone opening the class');
+});
+
 test('who sees Needs a look: the teacher and an aide (read only), a sub only live reasons with first names; never a student, a parent, another teacher or the projector', async () => {
   const t1 = await as(rivera)(`${API(A.id)}/needs`);
   assert.equal(t1.status, 200); assert.equal(t1.json.may, true); assert.ok(t1.json.items.length >= 4);
