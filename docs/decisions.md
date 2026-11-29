@@ -17899,3 +17899,56 @@ own classes, and every class of a school they run). `scrub` sets those names asi
 and puts them back after, so the class or school name is kept whole while the same name on its own is still taken
 out. A class or school named exactly as a student (or one of a student's names) is not kept, because keeping it would
 let that name through everywhere. Covered by `tests/unit/scrub-keep-titles.test.js`.
+
+## Known test failures cleared (29 Nov)
+
+The unit suite had failures everyone had learned to ignore. Each one was traced to its cause and put in one class:
+(a) the app was wrong, (b) the test was out of date after an intended change, (c) the test's environment (a browser
+path, a folder), (d) a removed feature, (e) a timing flake. No assertion was weakened and none was skipped.
+
+- **lessons.test.js** "class Lessons tab" (b): the class page's Build link passes the class since #431
+  (`/build/new?for=class&class=<id>`). The test checks that link.
+- **builder-activity-panel.test.js** "SDK passes helped through" (b): play.js also passes `won` since #588. The test
+  checks both.
+- **builder-live-choice.test.js** #8, #11 and **builder-classroom-layout.test.js** (3) (b): "Make a game: three tracks".
+  Quiz is a Classroom game kind and there are no tabs between the groups, so the tests pick the track.
+- **games-not-lessons.test.js** "Build shows folders" (b): the #431 link, teachers' words ("Build new lesson", "Find
+  Oomba lessons", "Publish this lesson first", #621), and a draft's Assign page that shares it first (#718).
+- **manipulatives.test.js** "no link" (b): since #542 /teachers links the tool for staff who can already open it. The
+  test now checks that visitors and a teacher without access get no link, and that the admin does.
+- **companion-browser.test.js** (2), **companion-book-browser.test.js** (1) (a, b): public/js/companion.js declared
+  `upload` twice in one scope (#688), so the voice clip upload replaced the file upload and every attached file failed
+  ("Cannot read properties of undefined"). The clip's is now `uploadClip`. Also: the chat says "Searched games"
+  (#704 to #706), and the hand-off card test runs with COMPANION_BUILD off and reads the brief from `#su-brief`.
+- **companion-places-browser.test.js** (b): Studio docks the chat for its teacher (#706). The old check compared a
+  Playwright element handle with `assert.equal`, and the failure message's diff of that handle grew to over 10 GB, so
+  the file was killed for memory. It now counts elements.
+- **live-frame.test.js** (5), **builder-kit2.test.js** and 43 other browser tests (c): their Chromium lists named only
+  the old chromium-1194 build. Each list now tries `/opt/pw-browsers/chromium` (after BRB_CHROMIUM) first.
+- **builder-claude.test.js** CL-12 (a): a code comment in services/library-suggest.js named a model id.
+- **figures-assign.test.js** (2) (b): site icons are `<svg class="fx" data-fx="<name>">` since #534. The "no figure
+  values in data attributes" check now sets that icon name aside.
+- **vendor.test.js** (3) (b): font-src also lists /vendor/oomba-classroom/ (#563); Star Island is an arcade starter,
+  hidden by default since #562, so the file turns the arcade on.
+- **play-topics-private.test.js** (2) (b): Time Master (#720) and Flashcards (#652) are on Learn; Typing Zoo is in its
+  Courses section, not a topic.
+- **robo-route.test.js** (b): every official game pins kit 1.1.6.
+- **manip-chat-browser.test.js** "iPhone 13 sheet" (b): the tab bar steps aside while the chat is open (#546).
+- **manip-room-browser.test.js** "⋯ menu with 16 answers" (b): a row's mark is an icon `<svg role="img">` (#534).
+- **manip-text-graph-browser.test.js** "a text box" (b): since #606 the board leaves a strip for Oomba's button, so at
+  1280 px the box's resize corner fell past the board's edge. The test uses 1440 px. Its phone tests (e): `load()`
+  waited 100 ms; the page now holds still before a finger goes down, and saves are polled, not waited for.
+- **canvas-worksheets-browser.test.js** (e): the Answer key check read the parent page's messages before the frame's
+  message had arrived. It waits for the message.
+- **tests/safety/i18n-filters.test.js** (a): German "Dick" (thick pen) tripped the word filter: now "Kräftig" and
+  "Sehr kräftig". Hebrew "שמוקלד" ("what is typed") matched a blocked prefix: it is an innocent word in he.txt.
+- **admin-delete.test.js** (a): flash_shares (#652) has a class_id but the school delete did not remove it.
+- **art2d.test.js** "the build is deterministic" (c): the locked bytes were drawn with Chromium 1194. With that build
+  the test compares with the lock; with any other it draws twice and compares the two builds. Its in-frame tests (e)
+  wait for the pictures to be drawn, not 1.8 s.
+- **brain-board-lesson.test.js** (hang): a top-level await after the first tests let them finish during it, so the
+  file's `test.after` ran before the browser opened, and Chromium kept the file from exiting. It is a static import now.
+- **class-sharing.test.js** (3) (b, c): the Games tab's icon and teachers' "Lessons" and "A lesson you can't open"
+  (#534, #621). Pictures under a data folder inside a hidden folder (a checkout under `.claude/`) were refused by
+  sendFile as dotfiles and thrown as a 500; the routes that send our own files pass `dotfiles: 'allow'`, as
+  stories.js already did.
