@@ -43,6 +43,7 @@ One line each: the choice, then why. **Bold = please confirm** (product calls th
 - Presence is in-memory per process (75 s TTL, 30 s heartbeat). — Brief rule; a multi-instance deploy would need Redis (roadmap).
 - Rate limits are in-memory per process. — Fine for one instance; same Redis note.
 - Ratings sort uses a Bayesian average (prior 3★ × 2) for "Top rated". — Stops one 5★ vote topping the chart.
+- Releases go to staging first (https://oomba-staging.onrender.com, `STAGING=1`: never indexed), and production is deployed only after the post-deploy smoke test (`tests/smoke/`, the 5 core journeys, in GitHub Actions; nightly against production with no AI build) passes there; its accounts are made on staging by the opt-in `SMOKE_SEED=1` seeder, which refuses production. See docs/smoke-test.md. Owner's choice, Nov 2026: catch a broken deploy before teachers do, and keep the test's passwords in GitHub secrets the owner enters.
 
 ## Real screenshots as cover art for launch games
 Launch games show a real screenshot (`public/covers/<slug>.jpg`) on cards, the game page and the home hero instead of the emoji placeholder. `npm run covers [slug...]` makes them: it runs each game in the real sandbox wrapper, plays it to a good moment with a per-game recipe, and photographs it at the card's 3:4 shape. Studio games keep the emoji art (we never screenshot user games automatically). The image URL carries the file's mtime so a re-capture shows up past the 1h static cache.

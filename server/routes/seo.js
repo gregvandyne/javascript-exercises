@@ -35,6 +35,8 @@ export const DISALLOW = ['/api/', '/go/', '/signup/for/', '/frame/', '/play/', '
 const onOldHost = req => !!config.publicUrl && legacyHosts().has(hostOnly(req.headers.host));
 
 router.get('/robots.txt', (req, res) => {
+  // A staging copy (STAGING=1, docs/smoke-test.md): nothing may be crawled, no sitemap named.
+  if (config.staging) return res.set({ 'Cache-Control': 'public, max-age=3600' }).type('text/plain; charset=utf-8').send('User-agent: *\nDisallow: /\n');
   const lines = ['User-agent: *'];
   // An old address (magic-cup.onrender.com, www.): crawlable, so search engines see its pages move to PUBLIC_URL.
   if (!onOldHost(req)) lines.push(...DISALLOW.map(p => `Disallow: ${p}`));

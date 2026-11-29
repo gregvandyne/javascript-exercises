@@ -1,0 +1,101 @@
+# The post-deploy smoke test (docs/smoke-test.md): the 5 core journeys (tests/smoke/) against the real site.
+#   - after staging deploys: a repository_dispatch of type "staging-deployed" (a Render deploy hook relay or a script);
+#   - by hand: Actions -> "Smoke test" -> Run workflow (staging or production, build yes or no);
+#   - nightly against production at 07:17 UTC, with the build journey off.
+# Production is deployed only after this passes on staging (docs/smoke-test.md, "Release flow").
+# Secrets and variables (docs/smoke-test.md lists them), set per GitHub environment ("staging", "production") or for the
+# whole repository: secrets SMOKE_TEACHER_PASS and SMOKE_STUDENT_PASS; variables SMOKE_TEACHER_USER, SMOKE_STUDENT_USER
+# and SMOKE_CLASS. Without them the signed-in journeys are skipped (and say so), never failed.
+name: Smoke test
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: Which site to test
+        type: choice
+        options: [staging, production]
+        default: staging
+      build:
+        description: Run J5 (a real AI build in the Oomba chat; staging only, spends AI credits)
+        type: choice
+        options: ['no', 'yes']
+        default: 'no'
+  schedule:
+    - cron: '17 7 * * *'
+  repository_dispatch:
+    types: [staging-deployed]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: smoke-${{ github.event_name == 'schedule' && 'production' || inputs.target || 'staging' }}
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    # The nightly run is production; a dispatch from the staging deploy is staging; by hand, whatever was picked.
+    environment: ${{ github.event_name == 'schedule' && 'production' || github.event_name == 'repository_dispatch' && 'staging' || inputs.target }}
+    env:
+      SMOKE_TARGET: ${{ github.event_name == 'schedule' && 'production' || github.event_name == 'repository_dispatch' && 'staging' || inputs.target }}
+      SMOKE_TEACHER_USER: ${{ vars.SMOKE_TEACHER_USER || 'smoke-teacher' }}
+      SMOKE_STUDENT_USER: ${{ vars.SMOKE_STUDENT_USER || 'smoke-student' }}
+      SMOKE_CLASS: ${{ vars.SMOKE_CLASS || 'Smoke Test Class' }}
+      SMOKE_TEACHER_PASS: ${{ secrets.SMOKE_TEACHER_PASS }}
+      SMOKE_STUDENT_PASS: ${{ secrets.SMOKE_STUDENT_PASS }}
+      # 1 accepts Oomba's "resting" answer in J2 (a site with no ANTHROPIC_API_KEY); off unless the variable says so.
+      SMOKE_ALLOW_AI_RESTING: ${{ vars.SMOKE_ALLOW_AI_RESTING || '0' }}
+      # J5 only when asked for by hand, and the test itself refuses production.
+      SMOKE_BUILD: ${{ github.event_name == 'workflow_dispatch' && inputs.build == 'yes' && '1' || '0' }}
+    steps:
+      - uses: actions/checkout@v4.2.2
+
+      - name: Pick the site
+        run: |
+          case "$SMOKE_TARGET" in
+            production) url="${{ vars.SMOKE_PRODUCTION_URL || 'https://oomba.ai' }}" ;;
+            *)          url="${{ vars.SMOKE_STAGING_URL || 'https://oomba-staging.onrender.com' }}" ;;
+          esac
+          echo "SMOKE_BASE_URL=$url" >> "$GITHUB_ENV"
+          echo "Testing $SMOKE_TARGET at $url"
+          if [ -z "$SMOKE_TEACHER_PASS" ] || [ -z "$SMOKE_STUDENT_PASS" ]; then
+            echo "::warning title=Smoke accounts missing::SMOKE_TEACHER_PASS or SMOKE_STUDENT_PASS is not set for $SMOKE_TARGET: J2 to J5 will be skipped (docs/smoke-test.md)."
+          fi
+
+      - uses: actions/setup-node@v4.4.0
+        with:
+          node-version: 22
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx playwright install --with-deps chromium
+
+      # A free or sleeping host can take a minute or two to wake, and a fresh deploy a few more to come up.
+      - name: Wait for the site
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS --max-time 20 "$SMOKE_BASE_URL/health" > /dev/null; then echo "up after $i tries"; exit 0; fi
+            sleep 10
+          done
+          echo "::error title=Site down::$SMOKE_BASE_URL/health did not answer in 10 minutes"
+          exit 1
+
+      - name: Run the smoke test
+        run: npx playwright test -c playwright.smoke.config.js
+
+      - name: Job summary
+        if: always()
+        run: node scripts/smoke-summary.js test-results/smoke-results.json >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload screenshots and traces
+        if: always()
+        uses: actions/upload-artifact@v4.6.2
+        with:
+          name: smoke-${{ env.SMOKE_TARGET }}-${{ github.run_id }}
+          path: test-results/
+          retention-days: 14
+          if-no-files-found: ignore

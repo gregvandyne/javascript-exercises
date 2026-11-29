@@ -15,6 +15,7 @@ import * as lessons from '../server/services/lessons.js';
 import { getGameBySlug } from '../server/services/games.js';
 import { slugHidden } from '../server/services/game-focus.js';
 import * as progress from '../server/services/progress.js';
+import { smokeSeed } from '../server/services/smoke-seed.js';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 // The demo school's address, from its first name (Magic Cups Demo School).
@@ -72,7 +73,9 @@ export function seed({ quiet = false } = {}) {
   replaceMemberGames(official.id, say);
   const demo = seedDemoTeacher(admin, say);
   const bootstrapped = seedSchools(admin, config.bootstrapSchools, say);
-  return { admin, official, demo, bootstrapped };
+  // The smoke test's accounts (server/services/smoke-seed.js): only with SMOKE_SEED=1, never on production.
+  const smoke = smokeSeed(admin, { say });
+  return { admin, official, demo, bootstrapped, smoke };
 }
 
 /**
