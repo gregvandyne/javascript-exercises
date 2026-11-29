@@ -6493,6 +6493,7 @@
       "levelLonger": "Dit level had {n} vragen in plaats van {base}: elke fout voegt er een toe, en een level eindigt met twee goed achter elkaar.",
       "doneElsewhere": "Je hebt dit onderwerp al af.",
       "doneAdded": "Dat zijn {base} vragen, plus {count, plural, one {# voor een fout} other {# voor fouten}}.",
+      "doneAddedRow": "Dat zijn {base} vragen, plus {count, plural, one {# voor een fout} other {# voor fouten}} en {extra, plural, one {# om een level te eindigen met twee goed achter elkaar} other {# om levels te eindigen met twee goed achter elkaar}}.",
       "firstTry": "{n} van {total} in één keer goed"
     },
     "homeroom-helpers": {
@@ -17206,6 +17207,7 @@
       "heading": "Kijk je vragen terug",
       "firstTry": "In één keer goed",
       "fixed": "Verbeterd na een hint",
+      "fixedRetry": "Verbeterd bij een volgende poging",
       "none": "Beheers dit onderwerp om de vragen terug te kijken."
     },
     "roles": {

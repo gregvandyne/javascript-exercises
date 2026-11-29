@@ -6492,6 +6492,7 @@
       "levelLonger": "このレベルは{base}問ではなく{n}問だったよ。まちがえると1問ふえて、2問続けて正解するとレベルクリア。",
       "doneElsewhere": "このトピックはもう終わっているよ。",
       "doneAdded": "{base}問と、まちがいでふえた{count, plural, other {#問}}だよ。",
+      "doneAddedRow": "{base}問と、まちがいでふえた{count, plural, other {#問}}と、2問続けて正解してレベルを終えるための{extra, plural, other {#問}}だよ。",
       "firstTry": "1回目で正解：{n} / {total}"
     },
     "homeroom-helpers": {
@@ -17205,6 +17206,7 @@
       "heading": "問題をふりかえろう",
       "firstTry": "1回で正解",
       "fixed": "ヒントのあとで正解",
+      "fixedRetry": "もういちどやって正解",
       "none": "このトピックをマスターすると、問題をふりかえれます。"
     },
     "roles": {

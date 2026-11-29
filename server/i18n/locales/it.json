@@ -6493,6 +6493,7 @@
       "levelLonger": "Questo livello ha avuto {n} domande invece di {base}: ogni errore ne aggiunge una, e un livello finisce con due giuste di fila.",
       "doneElsewhere": "Hai già finito questo argomento.",
       "doneAdded": "Sono {base} domande, più {count, plural, one {# per un errore} other {# per gli errori}}.",
+      "doneAddedRow": "Sono {base} domande, più {count, plural, one {# per un errore} other {# per gli errori}} e {extra, plural, one {# per finire un livello con due giuste di fila} other {# per finire i livelli con due giuste di fila}}.",
       "firstTry": "{n} su {total} giuste al primo tentativo"
     },
     "homeroom-helpers": {
@@ -17206,6 +17207,7 @@
       "heading": "Rivedi le tue domande",
       "firstTry": "Giusta al primo colpo",
       "fixed": "Corretta dopo un suggerimento",
+      "fixedRetry": "Corretta a un altro tentativo",
       "none": "Padroneggia questo argomento per rivederne le domande."
     },
     "roles": {

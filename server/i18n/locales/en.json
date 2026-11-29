@@ -7555,6 +7555,7 @@
       "levelLonger": "This level took {n} questions instead of {base}: each miss adds one, and a level ends with two right in a row.",
       "doneElsewhere": "You already finished this topic.",
       "doneAdded": "That is {base} questions, plus {count, plural, one {# for a miss} other {# for misses}}.",
+      "doneAddedRow": "That is {base} questions, plus {count, plural, one {# for a miss} other {# for misses}} and {extra, plural, one {# to end a level on two right in a row} other {# to end levels on two right in a row}}.",
       "firstTry": "{n} of {total} right on the first try"
     }
   },
@@ -18931,6 +18932,7 @@
       "heading": "Look back at your questions",
       "firstTry": "Right the first time",
       "fixed": "Fixed after a hint",
+      "fixedRetry": "Fixed on another try",
       "none": "Master this topic to look back at its questions."
     },
     "roles": {

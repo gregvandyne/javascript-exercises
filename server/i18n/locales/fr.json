@@ -6492,6 +6492,7 @@
       "levelLonger": "Ce niveau a eu {n} questions au lieu de {base} : chaque erreur en ajoute une, et un niveau se termine par deux bonnes réponses de suite.",
       "doneElsewhere": "Tu as déjà terminé ce thème.",
       "doneAdded": "Cela fait {base} questions, plus {count, plural, one {# pour une erreur} other {# pour des erreurs}}.",
+      "doneAddedRow": "Cela fait {base} questions, plus {count, plural, one {# pour une erreur} other {# pour des erreurs}} et {extra, plural, one {# pour finir un niveau sur deux bonnes réponses de suite} other {# pour finir des niveaux sur deux bonnes réponses de suite}}.",
       "firstTry": "{n} sur {total} justes du premier coup"
     },
     "homeroom-helpers": {
@@ -17205,6 +17206,7 @@
       "heading": "Revois tes questions",
       "firstTry": "Juste du premier coup",
       "fixed": "Corrigé après un indice",
+      "fixedRetry": "Corrigé à un autre essai",
       "none": "Maîtrise ce thème pour revoir ses questions."
     },
     "roles": {

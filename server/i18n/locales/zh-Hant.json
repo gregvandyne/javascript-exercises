@@ -6492,6 +6492,7 @@
       "levelLonger": "這一關有 {n} 題，而不是 {base} 題：每答錯一題就多加一題，連續答對兩題才能過關。",
       "doneElsewhere": "你已經完成這個主題了。",
       "doneAdded": "共 {base} 題，再加上答錯多出的 {count, plural, other {# 題}}。",
+      "doneAddedRow": "共 {base} 題，再加上答錯多出的 {count, plural, other {# 題}}，以及為了連續答對兩題過關多出的 {extra, plural, other {# 題}}。",
       "firstTry": "第一次就答對：{n}／{total}"
     },
     "homeroom-helpers": {
@@ -17205,6 +17206,7 @@
       "heading": "回顧你的題目",
       "firstTry": "第一次就答對",
       "fixed": "看提示後改對",
+      "fixedRetry": "再試一次後改對",
       "none": "精通這個主題後就能回顧它的題目。"
     },
     "roles": {

@@ -6493,6 +6493,7 @@
       "levelLonger": "Dieses Level hatte {n} statt {base} Fragen: Jeder Fehler bringt eine dazu, und ein Level endet mit zwei richtigen hintereinander.",
       "doneElsewhere": "Du hast dieses Thema schon geschafft.",
       "doneAdded": "Das sind {base} Fragen, plus {count, plural, one {# für einen Fehler} other {# für Fehler}}.",
+      "doneAddedRow": "Das sind {base} Fragen, plus {count, plural, one {# für einen Fehler} other {# für Fehler}} und {extra, plural, one {# dafür, dass ein Level mit zwei richtigen hintereinander endet} other {# dafür, dass Levels mit zwei richtigen hintereinander enden}}.",
       "firstTry": "{n} von {total} beim ersten Versuch richtig"
     },
     "homeroom-helpers": {
@@ -17206,6 +17207,7 @@
       "heading": "Sieh dir deine Fragen an",
       "firstTry": "Beim ersten Mal richtig",
       "fixed": "Nach einem Tipp verbessert",
+      "fixedRetry": "Beim nächsten Versuch verbessert",
       "none": "Meistere dieses Thema, um seine Fragen anzusehen."
     },
     "roles": {

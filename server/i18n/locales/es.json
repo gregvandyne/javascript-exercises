@@ -6492,6 +6492,7 @@
       "levelLonger": "Este nivel tuvo {n} preguntas en vez de {base}: cada fallo suma una, y un nivel termina con dos aciertos seguidos.",
       "doneElsewhere": "Ya terminaste este tema.",
       "doneAdded": "Son {base} preguntas, más {count, plural, one {# por un fallo} other {# por fallos}}.",
+      "doneAddedRow": "Son {base} preguntas, más {count, plural, one {# por un fallo} other {# por fallos}} y {extra, plural, one {# para terminar un nivel con dos aciertos seguidos} other {# para terminar niveles con dos aciertos seguidos}}.",
       "firstTry": "{n} de {total} bien al primer intento"
     },
     "homeroom-helpers": {
@@ -17205,6 +17206,7 @@
       "heading": "Repasa tus preguntas",
       "firstTry": "Bien a la primera",
       "fixed": "Corregida tras una pista",
+      "fixedRetry": "Corregida en otro intento",
       "none": "Domina este tema para repasar sus preguntas."
     },
     "roles": {
