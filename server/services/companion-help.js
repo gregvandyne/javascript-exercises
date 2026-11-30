@@ -32,6 +32,10 @@ export const PAGES = Object.freeze({
   schoolSettings: '/school/:school?tab=settings',
   inviteTeacher: '/school/:school/invite',
   figures: '/figures',
+  // Teaching tools (docs/decisions.md "Teaching tools holds Build and My library"): Make, My library, Find Oomba lessons.
+  tools: '/tools',
+  myLibrary: '/tools?view=library',
+  findOomba: '/tools?view=oomba',
   library: '/read',
   makeSchool: '/signup/teacher/school',
   grammarLab: '/courses/grammar-lab',
@@ -148,6 +152,21 @@ export const HELP = Object.freeze({
     step('Open {link}.', 'hub', 'your class\'s Hub'),
     step('Tap {b:js.homeroom.hub.rail.today} on the rail for today\'s handouts, Needs a look and attendance.'),
     step('Tap {b:js.homeroom.hub.rail.supports} on the rail for each student\'s supports; tap a student to change theirs.'),
+  ] },
+  // Teaching tools: where a teacher makes something new, and where it is afterwards (teachers have no Build page).
+  'make-something': { title: 'Make an activity, worksheet or other material', steps: [
+    step('Open {link}.', 'tools', 'Teaching tools'),
+    step('On {b:toolsHome.tabs.make}, tap {b:toolsHome.build.title} to describe it, paste a lesson plan or upload a PDF for the Builder, or tap a tool\'s button, like {b:toolsHome.cards.figures.go} or {b:toolsHome.cards.crossword.go}.'),
+    step('What you make is saved in {b:myLibrary.title}, ready to hand out in the Hub or assign.'),
+  ] },
+  'find-my-things': { title: 'Find something you made', steps: [
+    step('Open {link}.', 'myLibrary', 'My library'),
+    step('Search, or tap a type like {b:myLibrary.types.worksheets} or {b:myLibrary.types.plans}. Collections are on the left.'),
+    step('Open it, or tap {b:folders.assign} to give it to a class.'),
+  ] },
+  'find-oomba-lessons': { title: 'Find a ready-made Oomba activity', steps: [
+    step('Open {link}.', 'findOomba', 'Find Oomba lessons'),
+    step('Search, or pick a grade and a subject, then open one to try it or assign it.'),
   ] },
   'find-books': { title: 'Find a book for the class', steps: [
     step('Open {link}.', 'library', 'the Story Library'),

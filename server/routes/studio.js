@@ -263,7 +263,12 @@ const BUILD_TONE = { building: 'warn', ready: 'good', question: 'good', stopped:
 const BUILD_ICON = { building: '🛠️', ready: '✨', question: '💬', stopped: '⚠️' };
 const buildChip = (st, t) => (st ? html`<span class="stchip ${BUILD_TONE[st]}">${ico(BUILD_ICON[st], { size: 16 })} ${t(`build.status.${st}`)}</span>` : '');
 
-router.get('/build', requireBuilder, (req, res) => {
+/**
+ * The shelf of Build (and of Teaching tools' My library and Find Oomba lessons, routes/tools-home.js, at base '/tools'):
+ * the context routes/game-shelf.js draws My library, the folders and Find Oomba from. One context for both pages, so
+ * Teaching tools shows exactly what Build showed (docs/decisions.md "Teaching tools holds Build and My library").
+ */
+export function buildShelfCtx(req, base = '/build') {
   const t = req.t;
   const news = turns.buildStatus(req.user.id);
   // A game nothing was built in yet (no version and nothing ever sent to its Builder: "I'll just describe it" left before
@@ -274,7 +279,6 @@ router.get('/build', requireBuilder, (req, res) => {
   const status = g => { const s = studioStatus(g, t); return html`<div class="mg-status"><span class="stchip ${s.tone}">${s.label}</span>${buildChip(news.get(g.id), t)}${g.pending_version_id ? html`<span class="stchip warn">${ico('⏳', { size: 18 })} ${t('build.updateWaiting')}</span>` : ''}</div>
         ${g.review_note ? html`<p class="mg-note">${ico('💬', { size: 18 })} ${t('game.reviewer', { note: g.review_note })}</p>` : ''}
         <p class="small muted">${t('build.changed', { when: req.fmt.ago(g.updated_at) })}</p>`; };
-  const opts = { title: t('nav.build'), active: 'build', head: raw(`<link rel="stylesheet" href="/css/studio.css?v=${VERSION}">`), scripts: ['/js/build.js'] };
   // The folder shelf (docs/decisions.md "Folders in a sidebar, on Build and the class page"), for every builder, kids and
   // students too (their own folders, as before); Assign is for school staff, sharing and colleagues' folders only come
   // with a school one is staff of. The picked folder is in the address (?folder=); public/js/shelf.js swaps the right
@@ -284,14 +288,30 @@ router.get('/build', requireBuilder, (req, res) => {
   // an update waiting, the reviewer's note.
   const chips = g => { const c = [buildChip(news.get(g.id), t), g.pending_version_id ? html`<span class="stchip warn">${ico('⏳', { size: 18 })} ${t('build.updateWaiting')}</span>` : ''];
     return c.some(x => String(x)) || g.review_note ? html`<div class="mg-status ml-chips">${c}</div>${g.review_note ? html`<p class="mg-note">${ico('💬', { size: 18 })} ${t('game.reviewer', { note: g.review_note })}</p>` : ''}` : ''; };
-  const ctx = { kind: 'build', base: '/build', folders: true, staff, adult: shelfOn(req.user), mine, allCount: mine.length, status, chips,
-    top: html`<p class="build-hero build-hero-compact"><b>${t('build.hero.heading')}</b> <span>${t('build.hero.text')}</span></p>` };
+  return { kind: 'build', base, folders: true, staff, adult: shelfOn(req.user), mine, allCount: mine.length, status, chips,
+    top: base === '/build' ? html`<p class="build-hero build-hero-compact"><b>${t('build.hero.heading')}</b> <span>${t('build.hero.text')}</span></p>` : '' };
+}
+
+router.get('/build', requireBuilder, (req, res) => {
+  const t = req.t;
+  // School staff have no Build page: Teaching tools holds it (routes/tools-home.js; docs/decisions.md "Teaching tools
+  // holds Build and My library"). Its address, bookmarks and links already sent keep working: /build opens Make, and
+  // /build?view=library, ?view=oomba and ?folder= open the same view there, with the rest of the query kept.
+  if (S.isSchoolStaff(req.user)) {
+    const qs = new URLSearchParams(Object.entries(req.query).filter(([, v]) => typeof v === 'string')).toString();
+    return res.redirect(302, qs ? `/tools?${qs}` : '/tools');
+  }
+  const opts = { title: t('nav.build'), active: 'build', head: raw(`<link rel="stylesheet" href="/css/studio.css?v=${VERSION}">`), scripts: ['/js/build.js'] };
+  const ctx = buildShelfCtx(req);
   if (shelfRedirect(req, res, ctx) || shelfReply(req, res, ctx)) return;
   // School staff build lessons (build.titleForTeachers, docs/decisions.md "Teachers say lessons"); kids build games.
   const body = html`<div class="pagehead"><h1>${ico('🛠️', { size: 36 })} ${t('build.title')}</h1></div>${shelf(req, ctx)}`;
   page(req, res, { ...opts, body, scripts: ['/js/build.js', '/js/shelf.js'] });
 });
 
+/** Studio's Back link: "← My library" (Teaching tools' My library tab) for school staff, "← My games" (Build) for
+ *  everyone else. */
+const studioBack = req => (S.isSchoolStaff(req.user) ? { back: '/tools?view=library', backLabel: req.t('myLibrary.title') } : { back: '/build', backLabel: req.t('home.rails.mine') });
 router.get('/studio/:id', requireBuilder, (req, res) => {
   const t = req.t;
   const g = loadEditable(req, res, { api: false }); if (!g) return;
@@ -367,7 +387,7 @@ router.get('/studio/:id', requireBuilder, (req, res) => {
     </div>
   </div>
   ${jsonData('page-data', { ...state, icons: ICONS, categories: games.CATEGORIES.map(([k, i]) => [k, i, categoryLabel(k, t)]), covers: games.COVERS })}`;
-  page(req, res, { title: t('studio.title', { title: g.title }), active: 'build', back: '/build', backLabel: t('home.rails.mine'), body, bodyClass: dock ? 'studio-page studio-docked' : 'studio-page', ...(dock ? { companion: 'studio' } : {}), head: raw(`<link rel="stylesheet" href="/css/studio.css?v=${VERSION}"><link rel="stylesheet" href="/css/activity-panel.css?v=${VERSION}">`), scripts: ['/js/studio.js'], i18n: ['js.activityPanel', ...(state.loud ? ['js.loudness'] : [])] });
+  page(req, res, { title: t('studio.title', { title: g.title }), active: 'build', ...studioBack(req),  body, bodyClass: dock ? 'studio-page studio-docked' : 'studio-page', ...(dock ? { companion: 'studio' } : {}), head: raw(`<link rel="stylesheet" href="/css/studio.css?v=${VERSION}"><link rel="stylesheet" href="/css/activity-panel.css?v=${VERSION}">`), scripts: ['/js/studio.js'], i18n: ['js.activityPanel', ...(state.loud ? ['js.loudness'] : [])] });
 });
 
 // ---------------------------------------------------------------- APIs

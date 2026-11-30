@@ -395,17 +395,12 @@ test('Power with AI without a key: a template starter set from the generators; n
   assert.equal(items.length, 3); assert.ok(items.every(it => CAT.kindOf(it.kind).subject === 'physics'));
 });
 
-test('the teaching tools switcher shows only to someone who can open both tools', async () => {
-  // The Teacher plan opens both tools (one rule, services/teacher-tools.js): the switcher shows; with the Manipulatives
-  // off it does not.
-  assert.match((await as(T)('/figures')).text, /class="fg-tools"[\s\S]*href="\/manipulatives"/);
-  assert.equal((await as(T)('/manipulatives')).status, 200, 'the Teacher plan opens the Manipulatives too');
-  let r = await as(boss)('/figures');
-  assert.match(r.text, /class="fg-tools"[\s\S]*href="\/manipulatives"[\s\S]*href="\/figures"/);
-  r = await as(boss)('/manipulatives');
-  assert.match(r.text, /class="fg-tools"/); assert.match(r.text, /figures\.css/);
-  await withFlags({ manipulatives: false }, async () => assert.doesNotMatch((await as(boss)('/figures')).text, /class="fg-tools"/));
-  await withFlags({ figures: false }, async () => assert.doesNotMatch((await as(boss)('/manipulatives')).text, /class="fg-tools"|figures\.css/));
+test('"← Teaching tools" on the tools\' pages for school staff (docs/decisions.md "Teaching tools holds Build and My library")', async () => {
+  const back = /<a class="backlink fg-back" href="\/tools"><span class="flip" aria-hidden="true">←<\/span> Teaching tools<\/a>/;
+  for (const p of ['/figures', '/manipulatives', '/figures/worksheets/new']) {
+    const r = await as(T)(p);
+    assert.equal(r.status, 200, p); assert.match(r.text, back, p); assert.doesNotMatch(r.text, /class="fg-tools"/, p);
+  }
 });
 
 test('i18n: every kind has a name and a line in English and in every translated language; no em dashes', () => {

@@ -60,8 +60,8 @@ const guest = auth.createGuest();
 const ON = {
   out: { tabs: ['/learn', '/read', '/build', '/parents', '/login'], top: ['/learn', '/read', '/build', '/parents', '/teachers'] },
   grownup: { tabs: ['/family', '/learn', '/read', '/build', '/family/account'], top: ['/family', '/learn', '/read', '/build'] },
-  schoolAdmin: { tabs: ['/teach', '/build', '/figures', '/live', '/me'], top: ['/teach', '/build', '/figures', '/live'] },
-  teacher: { tabs: ['/teach', '/build', '/figures', '/live', '/me'], top: ['/teach', '/build', '/figures', '/live'] },
+  schoolAdmin: { tabs: ['/teach', '/tools', '/live', '/me'], top: ['/teach', '/tools', '/live'] },
+  teacher: { tabs: ['/teach', '/tools', '/live', '/me'], top: ['/teach', '/tools', '/live'] },
   admin: { tabs: ['/learn', '/read', '/build', '/admin/schools', '/me'], top: ['/learn', '/read', '/build', '/admin/schools'] },
   student: { tabs: ['/classes', '/learn', '/read', '/build', '/me'], top: ['/classes', '/learn', '/read', '/build', '/friends'] },
   kid: { tabs: ['/learn', '/read', '/build', '/friends', '/me'], top: ['/learn', '/read', '/build', '/friends'] },
@@ -69,8 +69,8 @@ const ON = {
 const KEYS = {
   out: ['learn', 'read', 'build', 'grownups', 'signin'],
   grownup: ['family', 'learn', 'read', 'build', 'account'],
-  schoolAdmin: ['classroom', 'build', 'tools', 'live', 'me'],
-  teacher: ['classroom', 'build', 'tools', 'live', 'me'],
+  schoolAdmin: ['classroom', 'tools', 'live', 'me'],
+  teacher: ['classroom', 'tools', 'live', 'me'],
   admin: ['learn', 'read', 'build', 'schools', 'me'],
   student: ['class', 'learn', 'read', 'build', 'me'],
   kid: ['learn', 'read', 'build', 'friends', 'me'],
@@ -97,9 +97,9 @@ test('shellFor: every role\'s tab keys, in order, the same with paid-plan pages 
       for (const k of ['plans', 'school']) assert.ok(!s.tabs.some(([x]) => x === k) && !s.top.some(([x]) => x === k), `${role}: no ${k} in either bar`);
     }
   }
-  // Plans off: Classroom · Build · Teaching tools · Live · Me for teachers and school admins (free for every teacher);
-  // five for everyone else, as with plans on (above).
-  assert.equal(shellFor(mum, req).tabs.length, 5); assert.equal(shellFor(head, req).tabs.length, 5); assert.equal(shellFor(teacher, req).tabs.length, 5);
+  // Plans off: Classroom · Teaching tools · Live · Me for teachers and school admins (docs/decisions.md "Teaching tools
+  // holds Build and My library"); five for everyone else, as with plans on (above).
+  assert.equal(shellFor(mum, req).tabs.length, 5); assert.equal(shellFor(head, req).tabs.length, 4); assert.equal(shellFor(teacher, req).tabs.length, 4);
   assert.equal(shellFor(pupil, req).tabs.length, 5); assert.equal(shellFor(kid, req).tabs.length, 5); assert.equal(shellFor(null, req).tabs.length, 5);
   assert.equal(shellFor(boss, req).tabs.length, 5);
   // Search is never a tab: it is the top bar's field (and round button) for everyone.
@@ -264,7 +264,7 @@ test('the current tab: Learn on the game pages, search and /learn, Read on the l
   assert.deepEqual(cur((await get(teacher, '/learn')).text), []);
   assert.deepEqual(cur((await get(teacher, '/teach')).text), ['/teach']);
   assert.deepEqual(cur((await get(teacher, '/live')).text), ['/live']);
-  assert.deepEqual(cur((await get(teacher, '/build')).text), ['/build']);
+  assert.deepEqual(cur((await get(teacher, '/tools')).text), ['/tools'], 'staff: Build is in Teaching tools');
   assert.ok(!/class="navlink" href="\/(?:learn|play|read)"/.test(topnav((await get(teacher, '/teach')).text)), 'no Learn or Read in a teacher\'s top bar');
   assert.deepEqual(shellFor(teacher, {}).tabs.map(([k]) => k).filter(k => ['learn', 'read', 'play'].includes(k)), [], 'staff bars unchanged: neither');
   const sch = (await get(head, `/school/${oak.slug}`)).text;
@@ -313,11 +313,11 @@ test('/school: one school -> its overview (setup checklist and classes); several
   assert.match((await get(null, '/school')).location || '', /^\/login/);
 });
 
-test('"Make a lesson" for staff on Me (docs/decisions.md "Teachers say lessons"); My classes has Lesson Folder instead ("A simpler teacher home"); not on a kid\'s Me', async () => {
-  const mk = /<a class="btn" href="\/build">🛠️ Make a lesson<\/a>/;
+test('"Make a lesson" for staff on Me (docs/decisions.md "Teachers say lessons"), to Teaching tools; My classes has My library instead ("Teaching tools holds Build and My library"); not on a kid\'s Me', async () => {
+  const mk = /<a class="btn" href="\/tools">🛠️ Make a lesson<\/a>/;
   const home = (await get(teacher, '/teach')).text;
   assert.doesNotMatch(home, mk);
-  assert.match(home, /<a class="btn btn-primary" href="\/build" id="teach-folder">[\s\S]*?Lesson Folder<\/a>/);
+  assert.match(home, /<a class="btn btn-primary" href="\/tools\?view=library" id="teach-folder">[\s\S]*?My library<\/a>/);
   assert.match((await get(teacher, '/me')).text, mk);
   assert.match((await get(head, '/me')).text, mk);
   assert.doesNotMatch((await get(kid, '/me')).text, mk);
@@ -424,37 +424,32 @@ test('the settings pages: Appearance for everyone, Plans for adults (staff on /m
   assert.doesNotMatch((await get(teacher, '/me/settings')).text, /id="plans"/);
 });
 
-test('Teaching tools (docs/decisions.md "Figures opens to all teachers"): staff only, current on /figures, FIGURES=0 hides it, in the account menu when the phone bar is full', async () => {
-  const toolsLink = /class="navlink" href="\/figures"/;
+test('Teaching tools (docs/decisions.md "Teaching tools holds Build and My library"): staff only, in place of Build, current on its pages and /figures, there with FIGURES=0 and with the Story Builder', async () => {
+  const toolsLink = /class="navlink" href="\/tools"/;
   const menu = s => (/<details class="acctpick" data-acctpick>[\s\S]*?<\/details>/.exec(s) || [''])[0];
   for (const [role, u] of PEOPLE) {
     const page = (await get(u, playOf(role))).text, staff = role === 'teacher' || role === 'schoolAdmin';
     assert.equal(toolsLink.test(topnav(page)), staff, `${role}: Teaching tools in the top bar`);
-    assert.equal(/class="tab" href="\/figures"/.test(tabbar(page)), staff, `${role}: Teaching tools in the tab bar`);
+    assert.equal(/class="tab" href="\/tools"/.test(tabbar(page)), staff, `${role}: Teaching tools in the tab bar`);
+    assert.equal(/href="\/build"/.test(topnav(page) + tabbar(page)), !staff, `${role}: Build is staff's Teaching tools`);
   }
   const t = (await get(teacher, '/figures')).text;
-  assert.match(topnav(t), /<a class="navlink" href="\/figures" aria-current="page"><span class="emo" aria-hidden="true">[\s\S]*?<\/span>Teaching tools<\/a>/);
-  assert.match(tabbar(t), /<a class="tab" href="\/figures" aria-current="page">[\s\S]*?<span class="tab-t">Tools<\/span><\/a>/);
-  assert.doesNotMatch(menu(t), /href="\/figures"/, 'room in the tab bar: not in the account menu');
+  assert.match(topnav(t), /<a class="navlink" href="\/tools" aria-current="page"><span class="emo" aria-hidden="true">[\s\S]*?<\/span>Teaching tools<\/a>/);
+  assert.match(tabbar(t), /<a class="tab" href="\/tools" aria-current="page">[\s\S]*?<span class="tab-t">Tools<\/span><\/a>/);
+  assert.doesNotMatch(menu(t), /href="\/(figures|tools)"/, 'never in the account menu');
   // Translated: the label is the language's own.
   assert.match(topnav((await get(teacher, '/figures', { lang: 'es' })).text), /Herramientas docentes<\/a>/);
-  // The Story Builder on as well: six would not fit the phone bar, so Teaching tools moves to the account menu (phones).
+  // The Story Builder on as well: Classroom · Tools · Stories · Live · Me still fits the phone bar.
   config.storyBuilder = true;
   try {
-    const s = shellFor(teacher, {});
-    assert.deepEqual(s.tabs.map(([k]) => k), ['classroom', 'build', 'stories', 'live', 'me']); assert.ok(s.top.some(([k]) => k === 'tools')); assert.equal(s.toolsInMenu, true);
-    const p = (await get(teacher, '/teach')).text;
-    assert.match(menu(p), /<li class="acct-phone"><a href="\/figures" [^>]*>[\s\S]*?<span>Teaching tools<\/span><\/a><\/li>/);
-    assert.doesNotMatch(tabbar(p), /href="\/figures"/);
+    assert.deepEqual(shellFor(teacher, {}).tabs.map(([k]) => k), ['classroom', 'tools', 'stories', 'live', 'me']);
+    assert.match(tabbar((await get(teacher, '/teach')).text), /href="\/tools"/);
   } finally { config.storyBuilder = false; }
-  // FIGURES=0: nowhere.
+  // FIGURES=0: Teaching tools stays (it holds the Builder too), without the Figures card.
   config.figures = false;
   try {
-    for (const u of [teacher, head]) {
-      const p = (await get(u, '/teach')).text;
-      assert.doesNotMatch(`${topnav(p)}${tabbar(p)}${menu(p)}`, /href="\/figures"/, u.username);
-      assert.deepEqual(shellFor(u, {}).tabs.map(([k]) => k), ['classroom', 'build', 'live', 'me']);
-    }
+    for (const u of [teacher, head]) assert.deepEqual(shellFor(u, {}).tabs.map(([k]) => k), ['classroom', 'tools', 'live', 'me']);
+    assert.doesNotMatch((await get(teacher, '/tools')).text, /data-tool="figures"/);
   } finally { config.figures = true; }
 });
 

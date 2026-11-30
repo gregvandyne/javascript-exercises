@@ -22,7 +22,7 @@
 //   POST /api/manipulatives/live/:id/end        the teacher ends the session
 //   POST /api/manipulatives/live/:id/reopen     the teacher reopens an ended room (same code, same squares)
 //   POST /api/manipulatives/live/:id/rename     the teacher renames a room;  POST .../live/:id/delete an ended room
-//   GET  /api/manipulatives/live/:id/export.pdf the teacher's PDF of the students' work
+//   GET  /api/manipulatives/live/:id/export.pdf?tz= the teacher's work log (PDF) of the students' work, in time zone tz
 //   GET  /api/manipulatives/live/:id/room       the shared room: the teacher's area and every square (classmates' typed
 //                                               text removed), cursors, the last "Bring everyone to me"
 //   POST /api/manipulatives/live/:id/area/:key  save one area (key 't' the teacher's area, or a student's id): the teacher
@@ -65,7 +65,7 @@ import * as L from '../services/lessons.js';
 import * as S from '../services/schools.js';
 import * as HT from '../services/homeroom-tools.js';
 import { teachingTools, toSchoolStep } from './figures.js';
-import { planLink } from '../services/teacher-tools.js';
+import { planLink, libraryHref } from '../services/teacher-tools.js';
 
 export const router = Router();
 const STATUS = { teacherPlan: 403, notFound: 404, chatBusy: 409, ended: 409, notEnded: 409, aiFailed: 503, tooBig: 413, slow: 429, checkSlow: 429, noAnswers: 404, answered: 409, notYet: 409 };
@@ -86,9 +86,8 @@ router.use(['/manipulatives', '/api/manipulatives'], (req, res, next) => {
 const hostOnly = (req, res, next) => (req.manipRole === 'host' ? next() : fail(req, res, 'notFound'));
 
 const CSS = raw(`<link rel="stylesheet" href="/css/manipulatives.css?v=${VERSION}">`);
-/** A host's boards are also in My library (docs/decisions.md "One My library (29 Nov)"), filtered to boards. A host who
- *  also has Figures gets the link in the Teaching tools strip (routes/figures.js teachingTools) instead. */
-const libLink = req => (req.manipRole === 'host' ? html`<p class="small mp-mylib"><a href="/build?view=library&amp;type=boards">${req.t('myLibrary.seeAll')}</a></p>` : '');
+/** A host's boards are also in My library (docs/decisions.md "One My library (29 Nov)"), filtered to boards. */
+const libLink = req => (req.manipRole === 'host' ? html`<p class="small mp-mylib"><a href="${libraryHref(req.user, 'type=boards')}">${req.t('myLibrary.seeAll')}</a></p>` : '');
 router.get('/manipulatives', (req, res) => {
   const t = req.t;
   // Opened inside Homeroom (?in=hr in a frame of this site: a student's tool handout on their desk, a teacher's tool on
@@ -96,11 +95,11 @@ router.get('/manipulatives', (req, res) => {
   // no site menu or footer, and only then may this site (and only it) frame it, as the play page's ?in=hr.
   const embed = req.query.in === 'hr' && req.headers['sec-fetch-dest'] === 'iframe';
   if (embed) { res.set('Content-Security-Policy', String(res.get('Content-Security-Policy') || '').replace("frame-ancestors 'none'", "frame-ancestors 'self'")); res.removeHeader('X-Frame-Options'); }
-  // "Teaching tools: Manipulatives · Figures" for someone who can open both (routes/figures.js).
-  const tools = embed ? '' : teachingTools(req, 'manip');
+  // "← Teaching tools" for school staff (routes/figures.js teachingTools), and the way to these boards in My library.
+  const tools = embed ? '' : teachingTools(req);
   page(req, res, {
     title: t('manip.title'), active: null, head: tools ? raw(`${CSS}<link rel="stylesheet" href="/css/figures.css?v=${VERSION}">`) : CSS, scripts: ['/js/manip.js'], i18n: ['js.manip-room', 'js.manip-chat', 'js.board-ann', 'js.manip-task-play', 'js.manip-task-list'], bodyClass: embed ? 'manip-page mp-inhr' : 'manip-page', ...(embed ? { bare: true } : {}),
-    body: html`${tools || (embed ? '' : libLink(req))}${jsonData('page-data', { role: req.manipRole, uid: req.user.id, ...(embed ? { embed: 'hr' } : {}), ...(req.manipRole === 'host' && !M.canDraft(req.user) ? { draftPlan: { href: planLink(req.user, M.on()) || '' } } : {}) })}
+    body: html`${tools}${embed ? '' : libLink(req)}${jsonData('page-data', { role: req.manipRole, uid: req.user.id, ...(embed ? { embed: 'hr' } : {}), ...(req.manipRole === 'host' && !M.canDraft(req.user) ? { draftPlan: { href: planLink(req.user, M.on()) || '' } } : {}) })}
       <div id="manip" class="manip" data-role="${req.manipRole}"><p class="muted">${t('manip.loading')}</p></div>`,
   });
 });
@@ -109,10 +108,10 @@ router.get('/manipulatives', (req, res) => {
 // teacher's own page: anyone else (a student too) gets the site's 404, as for anything here the gate doesn't let in.
 router.get('/manipulatives/boards', (req, res, next) => {
   if (req.manipRole !== 'host') return next('router');
-  const t = req.t, tools = teachingTools(req, 'manip');
+  const t = req.t, tools = teachingTools(req);
   page(req, res, {
     title: t('manip.boardsTitle'), active: null, head: tools ? raw(`${CSS}<link rel="stylesheet" href="/css/figures.css?v=${VERSION}">`) : CSS, scripts: ['/js/manip.js'], i18n: ['js.manip-room', 'js.manip-chat', 'js.board-ann', 'js.manip-task-play', 'js.manip-task-list'], bodyClass: 'manip-page',
-    body: html`${tools || libLink(req)}${jsonData('page-data', { role: req.manipRole, view: 'boards' })}
+    body: html`${tools}${libLink(req)}${jsonData('page-data', { role: req.manipRole, view: 'boards' })}
       <div id="manip" class="manip" data-role="${req.manipRole}"><p class="muted">${t('manip.loading')}</p></div>`,
   });
 });
@@ -166,7 +165,7 @@ router.post('/api/manipulatives/live/:id/reopen', hostOnly, rateLimit('manip-liv
 router.post('/api/manipulatives/live/:id/rename', hostOnly, rateLimit('manip-rename', 120, 3600e3), (req, res) => send(req, res, M.renameSession(req.user, req.params.id, body(req).title)));
 router.post('/api/manipulatives/live/:id/delete', hostOnly, (req, res) => send(req, res, M.deleteSession(req.user, req.params.id)));
 router.get('/api/manipulatives/live/:id/export.pdf', hostOnly, rateLimit('manip-pdf', 60, 3600e3), (req, res) => {
-  const r = M.exportPdf(req.user, req.params.id);
+  const r = M.exportPdf(req.user, req.params.id, { tz: String(req.query.tz || '').slice(0, 64) });
   if (!r.ok) return fail(req, res, r.code);
   res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${r.filename}"` }).send(r.pdf);
 });

@@ -56,7 +56,7 @@
       "question": "El Constructor tiene una pregunta sobre “{title}”. <a href=\"{href}\">Ábrelo</a>",
       "stopped": "“{title}” se detuvo antes de terminar. <a href=\"{href}\">Ábrelo para seguir</a>",
       "many": "Algunos de tus juegos tienen noticias del Constructor. <a href=\"{href}\">Ver Mis juegos</a>",
-      "manyForTeachers": "El Constructor tiene noticias de algunos de tus juegos. <a href=\"{href}\">Ver la Carpeta de lecciones</a>"
+      "manyForTeachers": "El Constructor tiene noticias de algunos de tus juegos. <a href=\"{href}\">Ver Mi biblioteca</a>"
     },
     "shortPasswordGrownup": "Su contraseña tiene menos de {min} caracteres. Por favor, <a href=\"{href}\">elija una más larga</a>."
   },
@@ -4019,7 +4019,21 @@
       "endConfirmHr": "Así se quita la herramienta de todos los pupitres. Los alumnos conservan su trabajo.",
       "pushNoKey": "Escribe primero las respuestas en tus casillas de respuesta para que los alumnos puedan comprobar su trabajo.",
       "teacherArea": "Zona del docente",
-      "teacherAreaNote": "todos lo ven"
+      "teacherAreaNote": "todos lo ven",
+      "print": "Imprimir",
+      "printTitle": "Imprimir la pizarra",
+      "printText": "Imprime el área del docente tal como está ahora, con la tarea.",
+      "printWork": "Añadir el cuadro de cada estudiante después de la pizarra ({n})",
+      "printGo": "Imprimir",
+      "printLog": "Descargar el registro de trabajo (PDF)",
+      "printTask": "Tarea",
+      "printBoard": "La pizarra",
+      "printWorkH": "Trabajo de los estudiantes",
+      "printStarted": "Empezó {when}",
+      "printPrinted": "Impreso {when}",
+      "printSaved": "guardado por última vez {when}",
+      "printNotYet": "aún no hay nada guardado",
+      "printMade": "Hecho con Oomba Academy"
     },
     "figures-editor": {
       "undo": "Deshacer",
@@ -4853,7 +4867,10 @@
         "sheet": "«{name}»",
         "board": "el tablero de {name}",
         "book": "el libro «{name}»",
-        "hub": "el Hub de {name}"
+        "hub": "el Hub de {name}",
+        "toolsMake": "Herramientas docentes",
+        "toolsLibrary": "Mi biblioteca",
+        "toolsOomba": "Buscar lecciones de Oomba"
       },
       "which": {
         "dashboard": "¿La pantalla de qué clase?",
@@ -12416,7 +12433,6 @@
       "classesN": "{count, plural, one {# clase} other {# clases}}",
       "waitingN": "{count, plural, one {# respuesta pendiente} other {# respuestas pendientes}}",
       "caughtUp": "Todo al día",
-      "lessonFolder": "Carpeta de lecciones",
       "openClass": "Abrir la clase",
       "openLive": "Abrir la lección en vivo",
       "schoolReady": "{school} está lista y tú eres su administrador escolar. Crea tu primera clase abajo y añade a tus alumnos; luego abre su Hub para repartir tu primera lección. Revisaremos tu escuela en 1 día escolar y te enviaremos una guía breve por correo.",
@@ -15801,7 +15817,7 @@
     "deleteConfirmForTeachers": "¿Borrar la carpeta «{name}»? Sus lecciones no se borran.",
     "emptyTitle": "Esta carpeta está vacía",
     "emptyText": "Guarda juegos aquí con 📁 Guardar en carpeta, en Crear o en la página de cualquier juego.",
-    "emptyTextForTeachers": "Guarda lecciones aquí con 📁 Guardar en carpeta, en Crear o en la página de cualquier lección.",
+    "emptyTextForTeachers": "Guarda lecciones aquí con 📁 Guardar en carpeta, en Mi biblioteca o en la página de cualquier lección.",
     "findOomba": "Buscar juegos de Oomba",
     "findOombaForTeachers": "Buscar lecciones de Oomba",
     "oombaGame": "Juego de Oomba",
@@ -15861,7 +15877,7 @@
     "classEmptyText": "Crea un juego o asigna uno de tus carpetas o de los juegos de Oomba.",
     "classEmptyTextForTeachers": "Crea una lección o asigna una de tus carpetas o de las lecciones de Oomba.",
     "myGamesFolders": "Mis juegos y carpetas",
-    "myGamesFoldersForTeachers": "Carpeta de lecciones",
+    "myGamesFoldersForTeachers": "Mi biblioteca",
     "assignNote": "Los alumnos lo ven en la página de su clase. Sus puntuaciones están en la pestaña Juegos asignados de la clase.",
     "assignNoteForTeachers": "Los alumnos la ven en la página de su clase. Sus puntuaciones están en la pestaña Lecciones asignadas de la clase.",
     "errors": {
@@ -17703,6 +17719,47 @@
       "undone": "Quitado de {folder}",
       "lifted": "{title} levantado. Suéltalo en una colección para añadirlo.",
       "cancelled": "Devuelto a su sitio. No cambió nada."
+    }
+  },
+  "toolsHome": {
+    "lead": "Crea algo para tu clase y luego repártelo en el Hub o asígnalo.",
+    "tabs": {
+      "make": "Crear"
+    },
+    "build": {
+      "title": "Crea tu propia actividad o lección",
+      "text": "Descríbela, pega un plan de clase o sube un PDF. El Constructor la hace y puedes seguir cambiándola."
+    },
+    "cards": {
+      "figures": {
+        "desc": "Fichas y pruebas con figuras exactas, en línea o en papel.",
+        "go": "Crear una ficha"
+      },
+      "manip": {
+        "desc": "Ábacos, bloques de base diez, tiras de fracciones y más. Crea tareas y muéstralas.",
+        "go": "Abrir un tablero"
+      },
+      "crossword": {
+        "desc": "Escribe tus palabras y pistas. Oomba arma la cuadrícula.",
+        "go": "Crear un crucigrama"
+      },
+      "mistakeHunt": {
+        "desc": "Un texto con errores escondidos para que los alumnos los encuentren y corrijan.",
+        "go": "Crear un texto"
+      },
+      "typing": {
+        "desc": "Tus propias lecciones de mecanografía y pruebas cronometradas.",
+        "go": "Crear una lección de mecanografía"
+      },
+      "flashcards": {
+        "desc": "Un mazo de tarjetas para voltear, emparejar y repasar.",
+        "go": "Crear tarjetas"
+      }
+    },
+    "recent": {
+      "seeAll": "Ver todo",
+      "open": "Abrir",
+      "empty": "Aún no hay nada. Lo que crees aparece aquí, lo más reciente primero."
     }
   }
 }

@@ -19189,6 +19189,38 @@ scan" and worried that it meant a safety problem, or a glitch. It meant neither.
   tests/unit/companion-build-browser.test.js (the card through a repair loop, the still picture playing full screen, the
   buttons at a 360px and a 560px chat), tests/unit/companion-studio-browser.test.js (the Laptop size).
 
+## Manipulatives: a clean pan, and Print is the board (30 Nov)
+
+Two reports from class 4B Math (a Rekenreks session).
+- **Dragging the teacher's area left a trail.** Panning the room moves one huge element (`.rm-world`) with a new 2D
+  transform on every pointer move. Nothing made it its own compositor layer, so the browser repainted the board under it
+  each frame, and the areas' rounded borders and box-shadows (and an object's header icon) could be left behind as stale
+  copies along the moving edge. The world is now promoted while it moves: `moving()` in `public/js/manip-room.js` (from
+  `applyView`, so a pan, a pinch, the wheel and Fit all count) adds `.rm-moving` (`will-change: transform`) and drops it
+  200 ms after the last move, so the board is drawn sharp again at its new zoom (a permanent `will-change` would keep a
+  zoomed board blurry). The solo board (`#mp-world`, `public/js/manip.js applyView`) does the same with `.mp-moving`.
+  Headless Chromium does not show the trail itself (its screenshots are fresh frames), so the test checks the layer is
+  there while moving and gone after, and that the strip the area's left edge moved out of matches the empty board pixel
+  for pixel. WebKit is checked the same way when Playwright has it.
+- **Print gave a 796-byte text PDF of a work log.** The ⋯ menu's "PDF" was the students' work log
+  (`exportPdf`, Helvetica text); with nobody joined it said only "No student work yet", and its times were UTC because
+  the school had no time zone. Print is now the board, the site's usual way (the browser's print dialog, as on Figures
+  worksheets and /plans/schools/print): `printSheet` builds a printout next to the page (`#mpp`, the only thing shown in
+  print) with the room's title, tool and class, the task (the deck's steps, else the teacher's notes and texts), the
+  teacher's area as it is now (a copy of its element, cropped to what is on it, selection and handles left out), and
+  "Made with Oomba Academy" like the Figures sheets. Times are the browser's (`Intl`, its time zone and language).
+  Students' squares follow only when ticked on the sheet (shown only when someone joined), on a new page, each with its
+  name and when it was last saved. Ctrl+P in the room prints the board too.
+- **The work log stays, second.** The sheet offers it as a download when there is work; it sends the browser's time zone
+  (`?tz=`, checked against the known zones), then the school's, then UTC (and says so). It now starts with the steps and
+  the teacher's area, and Intl's narrow no-break space before AM/PM is printed as a space (it was a "?").
+- Names: the printout and the log are the teacher's own record; nothing from either is sent to the AI.
+- The room's API adds `createdAt` for the teacher. `open`, `close` and the room's other exports are unchanged.
+- Guidance: neither the Builder nor the chat describes printing a Manipulatives room, so no guidance changed; the lock
+  was re-recorded with `npm run guidance:sync`.
+- Tests: tests/unit/manip-room-print-browser.test.js (the drag, Print with no work, Print with work and the log's time
+  zone), tests/unit/manipulatives.test.js (the log: the board first, the time zone, a made-up zone).
+
 ## Builder in the chat: the plan card says what it sends (30 Nov)
 
 An audit on staging (e607a80f8) of "A quiz game on devices" -> "On their own" -> "Show me the plan" -> "Build it" found
@@ -19221,6 +19253,34 @@ four small things in the build flow.
   refused; the summary equals the plan the Builder got, on the board too, never a name), tests/unit/
   companion-build-browser.test.js (the pick survives a reload with Show me the plan ready, the summary, and Open in
   Studio on one line at a 360px chat in English, German, Russian and French).
+
+## Teaching tools holds Build and My library (30 Nov)
+
+The owner approved folding the "Build" page into "Teaching tools" for school staff: one place to make something for a
+class and find it again. Kids, students, grown-ups and the signed-out keep their own Build tab and /build unchanged.
+
+- **The bars.** A teacher's top bar is Classroom · Teaching tools · Live (no Build); the phone's tab bar is Classroom ·
+  Tools · Live · Me. "Teaching tools" is too long for a quarter of a 360px tab bar in German, Russian or French
+  ("Unterrichtswerkzeuge"), so the phone keeps its short "Tools" (nav.toolsTab). Teaching tools is there for every staff
+  member, whatever FIGURES says, since it holds the Builder too; the account menu no longer carries it on phones.
+- **/tools** (routes/tools-home.js) has a title, one lead line and three tabs, each its own address: Make (/tools),
+  My library (/tools?view=library) and Find Oomba lessons (/tools?view=oomba). Make has "Build your own activity or
+  lesson" (the Builder's setup steps, /build/new), a card per tool with its own way in (Figures: /figures/worksheets/new;
+  Manipulatives: /manipulatives; Crossword, Mistake Hunt, Typing Zoo, Flashcards: the game, whose first screen has its
+  own maker; none opens straight into it from an address), and a preview of My library (search, type chips, the newest
+  five with Open and Assign, See all). My library and Find Oomba lessons are Build's shelf itself (studio.js
+  buildShelfCtx, game-shelf.js), at base /tools, so filters, search and collections work as before; Find Oomba is a tab
+  there, not a second item in the left column, and public/js/shelf.js keeps the tabs in step when it swaps the side.
+- **Nothing breaks.** /build redirects staff to /tools with its query kept (?view=library&type=..., ?view=oomba...,
+  ?folder=); /teach/lessons, a retired lesson's folder and /build/folders/:id open My library. /build/new, /build/save
+  and /studio/:id stay. Studio's back link reads "← My library" for staff; /teach's "Lesson Folder" is "My library"; /me's
+  Make a lesson and My library point at /tools. Figures and the Manipulatives lose their "Teaching tools" strip of
+  sub-tabs for a plain "← Teaching tools" back link.
+- **The Oomba chat** sends teachers to Teaching tools: its system prompt says where things are (and never to say Build
+  page, Lesson Folder or My games), proposeNavigation and findMyPages take pageType teaching-tools (make, library,
+  oomba), a /tools page is a build page with its tab (pageOf keeps view; samePage compares it), and the how-to map has
+  make-something, find-my-things and find-oomba-lessons.
+- Tests: tests/unit/tools-home.test.js.
 
 ## Hub layout: rail, drawers and dock (30 Nov)
 

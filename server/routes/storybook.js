@@ -36,6 +36,7 @@ import { rateLimit, allow, count as countLimit } from '../services/ratelimit.js'
 import { FILE_LIMITS, FILE_ACCEPT, kindOf, readLessonFile, scrub, screenLesson, studentNames } from '../builder/lesson.js';
 import { characterName } from '../builder/plan.js';
 import * as SB from '../services/storybook.js';
+import { libraryHref } from '../services/teacher-tools.js';
 import * as C from '../services/oomba-chat.js';
 import * as Draw from '../services/storybook-draw.js';
 import { companionFor } from '../services/companion-settings.js';
@@ -70,7 +71,7 @@ router.get('/library/make', teacher, (req, res) => {
   if (companionFor(u)) {
     if (req.query.new) return res.redirect('/read?make=1');
     const body = html`<div class="sb sb-setup">
-      <div class="pagehead"><div><h1>${ico('📚', { size: 36 })} ${t('storybook.mine')}</h1><p class="muted">${t('storybook.lead')}</p>${SB.canShare(u) ? html`<p class="small"><a href="/build?view=library&amp;type=books">${t('myLibrary.seeAll')}</a></p>` : ''}</div>
+      <div class="pagehead"><div><h1>${ico('📚', { size: 36 })} ${t('storybook.mine')}</h1><p class="muted">${t('storybook.lead')}</p>${SB.canShare(u) ? html`<p class="small"><a href="${libraryHref(u, 'type=books')}">${t('myLibrary.seeAll')}</a></p>` : ''}</div>
         <a class="btn btn-primary" href="/library/make?new=1" data-oc-book>${ico('✨', { size: 18 })} ${t('storybook.makeBook')}</a></div>
       <section class="sb-mine sb-mybooks" aria-label="${t('storybook.mine')}">
         ${mine.length ? madeGrid(req, mine) : html`<p class="muted">${t('storybook.mineNone')}</p>`}</section></div>`;

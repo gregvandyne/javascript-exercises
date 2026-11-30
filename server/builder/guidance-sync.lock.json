@@ -949,7 +949,7 @@
    "seed-library/classics.json": "6e1353421c19cdd3",
    "seed-library/storyweaver.json": "d30f19708bd0ed4c",
    "server/builder/lesson.js": "70618b92d01dc0f8",
-   "server/routes/lessons.js": "b69bb8f4dfccf5f5",
+   "server/routes/lessons.js": "7e0a56f2640ed3bd",
    "server/services/lesson-ai.js": "156d1e8f61c54393",
    "server/services/lesson-draft.js": "55191292aa218504",
    "server/services/lesson-templates.js": "e1bb7b3a65cae457",
@@ -968,14 +968,14 @@
    "server/services/companion-book.js": "6827cca280eefd97",
    "server/services/companion-build.js": "6529cf3e3aa622ae",
    "server/services/companion-games.js": "12a3d55c70aa7468",
-   "server/services/companion-help.js": "4e170aed3113ae1e",
+   "server/services/companion-help.js": "df5c1b04bae63767",
    "server/services/companion-make.js": "f3c0c6f5b5a44894",
    "server/services/companion-settings.js": "aba1794d1562b000",
    "server/services/companion-tools.js": "5bdb5b0342310e3c",
-   "server/services/companion.js": "64271fab004a2c1b"
+   "server/services/companion.js": "fe9961a320453551"
   },
   "chat-acts-on": {
-   "server/routes/game-folders.js": "1f3b86ff5abb93be",
+   "server/routes/game-folders.js": "ed1e9a6685a15b62",
    "server/routes/library-suggest.js": "41fcaf3432309c32",
    "server/routes/library.js": "da7e32dd46e7c866",
    "server/services/canvas-print.js": "7945dead8bac42a2",
@@ -997,7 +997,7 @@
    "public/js/manip-library.js": "219ab02fc74c0727",
    "public/js/manip-practice.js": "c8c63b976ceabfd0",
    "public/js/manip-pv.js": "352b6143ed7f1a5f",
-   "public/js/manip-room.js": "16760b53c7214466",
+   "public/js/manip-room.js": "36d45c2ddebf7594",
    "public/js/manip-task-kit.js": "55d780baff9a1af1",
    "public/js/manip-task-list.js": "b3fbdae50ae17db2",
    "public/js/manip-task-play.js": "877ac6ca97858005",
@@ -1022,13 +1022,13 @@
    "public/js/manip-tasks/two-color-counters.js": "8fefb56be54cd06d",
    "public/js/manip-tasks/xy-coordinate-board.js": "9315d29fc44c7e2c",
    "public/js/manip-wheel.js": "cc95a5a4b2a23c23",
-   "public/js/manip.js": "6e062ac101fe9604",
+   "public/js/manip.js": "9882647b260d75e7",
    "server/services/manip-chat.js": "1c4a33316ab38852",
    "server/services/manip-drafts.js": "0153f8d510fc3128",
    "server/services/manip-live.js": "284deee5474093e6",
    "server/services/manip-socket.js": "74d1df82a687fcc2",
    "server/services/manip-tasks.js": "deeb4edc51cc8d6d",
-   "server/services/manipulatives.js": "e2c702194477d108"
+   "server/services/manipulatives.js": "be7d07f59772e473"
   }
  }
 }

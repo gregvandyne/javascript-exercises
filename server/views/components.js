@@ -134,7 +134,7 @@ export function personRow(u, { href = null, sub = '', right = '' } = {}) {
 }
 
 /** "🛠️ Make a game" (the Builder): school staff have no Build tab, so My classes and Me keep it one tap away. */
-export const makeGameBtn = t => html`<a class="btn" href="/build"${t.own('school.teach.makeGame') ? '' : raw(' lang="en" dir="ltr"')}>${ico('🛠️', { size: 20 })} ${t('school.teach.makeGame')}</a>`;
+export const makeGameBtn = t => html`<a class="btn" href="/tools"${t.own('school.teach.makeGame') ? '' : raw(' lang="en" dir="ltr"')}>${ico('🛠️', { size: 20 })} ${t('school.teach.makeGame')}</a>`;
 
 /** "Jump to" chips for a long school or teacher page: [[id, label, count?]] (styles: .ajump in public/css/app.css, the
  *  same chips as the admin pages). A count shows only above 0. */

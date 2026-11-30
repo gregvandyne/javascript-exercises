@@ -29,7 +29,7 @@ test('a teacher saves a game to a folder and assigns it; a student sees it and o
   await t.fill('#gs-name', 'Space week');
   await t.click('form.gfo-newsave button[type=submit]');
   await expect(t.locator('.gfo-pick')).toContainText('In this folder');
-  await t.goto('/build');
+  await t.goto('/tools?view=library');
   await t.click('.shelf-item:has-text("Space week")');
   await expect(t.locator('#shelf-h')).toContainText('Space week');
   await t.click('.shelf-game a:has-text("Assign")');

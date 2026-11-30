@@ -72,9 +72,9 @@ export function loopLinks(u) {
     class: c ? { id: c.id, name: c.name } : null,
     makeClass: canMake ? '/teach?new=class' : null,
     askAdmin: !c && !canMake,
-    // Games, not lessons: the library is Build (folders of games), drafting and building are the Builder, and Assign is
-    // the class page (its assigned games, New game, Assign a game).
-    library: '/build',
+    // The library is Teaching tools' My library (everything they made, and its collections), drafting and building are
+    // the Builder, and Assign is the class page (its assigned games, New game, Assign a game).
+    library: '/tools?view=library',
     draftAi: '/build/new',
     builder: '/build/new',
     assign: c ? `/class/${encodeURIComponent(c.id)}#lessons` : null,

@@ -2,12 +2,6 @@
    dark come with them: page #F4F1E6, cards #FFFDF2, Mint, Leaf, Ink, Spark, 20px corners, Bricolage Grotesque. The
    printed worksheet (.fgp) is black on white whatever the theme. */
 .fg-page main{overflow-x:clip}
-.fg-tools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin:0 0 16px;padding:8px 0;border-bottom:1px solid var(--line)}
-.fg-tools-l{font-size:.78rem;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-inline-end:8px}
-.fg-tool{display:inline-flex;align-items:center;min-height:40px;padding:0 16px;border-radius:999px;color:var(--text);font-weight:700}
-.fg-tool:hover{background:var(--hover);text-decoration:none}
-.fg-tool.on{background:var(--current);color:var(--on-current)}
-@media (max-width:560px){.fg-tools-l{display:none}.fg-tools{margin-bottom:8px}}
 .fg-crumbs{font-size:.95rem;margin:0 0 8px;color:var(--text-2)}
 .fg-crumbs a{color:var(--link);font-weight:700}
 
@@ -291,7 +285,7 @@ a.fg-ithumb:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 .fg-printbar{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px}
 @media (max-width:560px){.fgp-q{grid-template-columns:1fr}.fg-printpage .fgp{padding:12px}}
 @media print{
-  .fg-tools,.fg-printbar{display:none!important}
+  .fg-back,.fg-printbar{display:none!important}
   .fg-page main,.fg-page{background:#fff!important}
   .fg-printpage .fgp{max-width:none;margin:0;padding:0;box-shadow:none}
   .fg-printpage .fgp-page+.fgp-page{border-top:0;margin-top:0;padding-top:0;break-before:page;page-break-before:always}

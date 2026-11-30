@@ -30,6 +30,12 @@ import * as S from './schools.js';
 import { billingOn } from './stripe.js';
 import { teacherPlan } from './teacher-plan.js';
 
+/** Where someone's library is (docs/decisions.md "Teaching tools holds Build and My library"): Teaching tools' My library
+ *  for school staff, Build for everyone else, with the same query (qs: 'type=boards', 'folder=<id>', 'view=oomba'...). */
+export function libraryHref(u, qs = '') {
+  const q = /(^|&)(view|folder)=/.test(qs) ? qs : qs ? `view=library&${qs}` : '';
+  return S.isSchoolStaff(u) ? `/tools?${q || 'view=library'}` : `/build${q ? `?${q}` : ''}`;
+}
 /** Are paid plans on for everyone (not only behind the preview cookie)? The same for every request and every job. */
 export const plansOn = () => billingOn() && !!config.billingPublic;
 /** On the tester list (MANIPULATIVES_USERS)? */

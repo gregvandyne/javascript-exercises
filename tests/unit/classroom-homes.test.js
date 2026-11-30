@@ -60,10 +60,10 @@ test('the Classroom: hello, class cards with what needs attention and their butt
   // Nothing below the classes any more: courses, live games and brain breaks are on Learn; Quick game is gone from the cards.
   for (const gone of ['id="teach-courses"', 'id="teach-live"', 'id="brain-breaks"', 'id="teach-all-games"', 'href="/learn">📚 Open Learn', 'data-quick=', '⚡ Quick game', 'class="panel schoolcard"', 'id="teacher-plan"']) assert.ok(!r.text.includes(gone), `gone: ${gone}`);
   assert.ok(r.text.indexOf('</section>', r.text.indexOf('id="my-classes"')) > r.text.lastIndexOf('class="panel classcard'), 'the classes end the page');
-  // One button at the top: Lesson Folder (/build). The tools row, This week's summary and Host a live game are gone.
+  // One button at the top: My library (Teaching tools). The tools row, This week's summary and Host a live game are gone.
   const at = r.text.indexOf('class="pagehead th-head"'), top = r.text.slice(at, r.text.indexOf('class="panel tl tl-compact"', at));
-  assert.deepEqual([...top.matchAll(/<a class="btn[^"]*" href="([^"]+)"/g)].map(m => m[1]), ['/build']);
-  assert.match(top, /<a class="btn btn-primary" href="\/build" id="teach-folder">📁 Lesson Folder<\/a>/);
+  assert.deepEqual([...top.matchAll(/<a class="btn[^"]*" href="([^"]+)"/g)].map(m => m[1]), ['/tools?view=library']);
+  assert.match(top, /<a class="btn btn-primary" href="\/tools\?view=library" id="teach-folder">📁 My library<\/a>/);
   // (the teaching loop's card, on in this file, keeps its own step links)
   const mine = top + r.text.slice(r.text.indexOf('id="my-classes"'));
   for (const gone of ['teachtools', 'id="teach-summary"', 'id="teach-host"', 'id="teach-make"', 'My games and folders', 'Make a game']) assert.ok(!mine.includes(gone), `gone: ${gone}`);

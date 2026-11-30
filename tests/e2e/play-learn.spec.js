@@ -89,7 +89,7 @@ test('the tab bars: each role\'s first tab, Learn and Read shared (a teacher\'s 
   // '/' is the Classroom tab; DemoTeacher has one class, which it opens directly. School staff's tab bar is Classroom ·
   // Build · Live · Me (docs/decisions.md "Teachers' top bar: Classroom, Build, Live"): Learn and Read are the account
   // menu's two tiles, open at /learn and /read, where no tab is marked and the tile is.
-  expect(te.url).toMatch(/^\/(teach|class\/[^/]+)$/); expect(off(te.tabs)).toEqual(['/teach', '/build', '/live', '/me']); expect(te.cur).toEqual(['/teach']);
+  expect(te.url).toMatch(/^\/(teach|class\/[^/]+)$/); expect(off(te.tabs)).toEqual(['/teach', '/tools', '/live', '/me']); expect(te.cur).toEqual(['/teach']);
   expect(te.tiles).toEqual([['/learn', null], ['/read', null]]);
   const tl = await tabs(teacher, '/learn'); expect(tl.cur).toEqual([]); expect(tl.tiles).toEqual([['/learn', 'page'], ['/read', null]]);
   const tp = await tabs(teacher, '/read'); expect(tp.cur).toEqual([]); expect(tp.tiles).toEqual([['/learn', null], ['/read', 'page']]);
