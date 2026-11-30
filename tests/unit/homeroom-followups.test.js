@@ -335,7 +335,7 @@ test('Oomba follow-ups: Finish class offers a card by rules (no AI call, no name
   assert.deepEqual(kinds, ['review', 'reteach', 'move', 'note'], 'a part with 1 of 4 finished: re-teach it');
   assert.match(f.sug.find(s => s.kind === 'reteach').label, /^Re-teach Pizza time on \w+$/);
   const review = f.sug.find(s => s.kind === 'review');
-  assert.match(review.label, /Hand out a review lesson on \w+ to the Stretch group/);
+  assert.match(review.label, /Hand out a review activity on \w+ to the Stretch group/);
   assert.match(review.confirm, /Nothing goes on desks until you start that plan/);
   // the next school day (a Friday's is Monday)
   const fri = Date.UTC(2026, 10, 27, 15);

@@ -10,9 +10,9 @@ Manipulatives live room, with a desk for every student placed where they really 
 and every Oomba lesson, tool and lesson plan on the teacher's desk as a handout. Planning runs through the Oomba chat,
 for teachers who have it (the Teacher plan or the tester list, MANIPULATIVES_USERS).
 
-Words (docs/decisions.md "Teachers say lessons"): what teachers see calls a playable thing (a game) a **lesson** and a
-multi-step lesson, or one made in the lesson builder, a **lesson plan**. Students keep "game" on their desk. This spec
-uses the teachers' words for the teacher's side.
+Words (docs/decisions.md "Teachers say activities (30 Nov 2026)"): what teachers see calls a playable thing an
+**activity** (it was a game, then a "lesson" for teachers) and a multi-step lesson, or one made in the lesson builder, a
+**lesson plan**. Older parts of this spec still say "lesson" for an activity; read them as activity.
 
 Clickable mockups (owner-approved look and behavior): the teacher's Homeroom, the student desk on a tablet.
 

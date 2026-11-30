@@ -89,7 +89,7 @@ test('a school admin\'s My school (in the account menu) opens their school; Make
   await expect(head.locator('h1')).toContainText(school.name);
   await expect(head.locator('nav.tabs a[aria-current="page"]')).toHaveAttribute('href', `/school/${school.slug}?tab=classes`);
   await head.goto('/me');
-  await expect(head.locator('.pagehead a[href="/tools"]')).toContainText('Make a lesson');
+  await expect(head.locator('.pagehead a[href="/tools"]')).toContainText('Make an activity');
   await Promise.all([head.waitForURL(/\/tools$/), head.locator('.pagehead a[href="/tools"]').click()]);
   // Desktop: Classroom · Teaching tools · Live; the avatar opens the account menu: the card (Me), Learn, Read, My school, Settings.
   await head.setViewportSize({ width: 1280, height: 800 });

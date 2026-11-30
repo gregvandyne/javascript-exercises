@@ -56,7 +56,7 @@ test('the sidebar renders for a teacher on Build and on the class page, the same
   // No All my lessons for a teacher (the owner, 29 Nov: "that is what clicking into my library does now"; docs/decisions.md
   // "My library: no All my lessons row, drag into collections (29 Nov)"): My library is picked, and is Build's list.
   assert.match(build.text, /data-shelf-key="mylib" aria-current="true">[^]*?My library<\/span>/, 'My library, picked');
-  assert.doesNotMatch(build.text, /data-shelf-key="all"|All my lessons/);
+  assert.doesNotMatch(build.text, /data-shelf-key="all"|All my lessons|All my activities/);
   assert.match(build.text, new RegExp(`href="/tools\\?folder=${fun.id}" data-shelf-key="f-${fun.id}"`));
   assert.match(build.text, /Shared by colleagues/); assert.match(build.text, new RegExp(`href="/tools\\?folder=${benF.id}"`));
   assert.doesNotMatch(build.text, /Ben private/, "a colleague's folder that isn't shared");
@@ -69,8 +69,8 @@ test('the sidebar renders for a teacher on Build and on the class page, the same
   const klass = await as(ana)(`/class/${cls.id}`);
   assert.equal(klass.status, 200);
   assert.match(klass.text, /<div class="shelf shelf-class" data-shelf id="lessons">/);
-  assert.match(klass.text, /id="cl-newgame">[^]*?Build new lesson/);
-  for (const w of ['Assigned to Ana 5C', 'Find Oomba lessons', 'My folders', 'New folder', 'Shared by colleagues', 'Activities students shared']) assert.ok(klass.text.includes(w), w);
+  assert.match(klass.text, /id="cl-newgame">[^]*?Build new activity/);
+  for (const w of ['Assigned to Ana 5C', 'Find Oomba activities', 'My folders', 'New folder', 'Shared by colleagues', 'Activities students shared']) assert.ok(klass.text.includes(w), w);
   assert.match(klass.text, new RegExp(`href="/class/${cls.id}\\?folder=${fun.id}"`)); assert.match(klass.text, new RegExp(`href="/class/${cls.id}\\?view=students"`));
   // Nothing assigned yet: the first folder is picked, with Assign to the class and Assign all.
   assert.match(klass.text, new RegExp(`data-shelf-key="f-${fun.id}" aria-current="true"`));
@@ -133,7 +133,7 @@ test("a colleague's shared folder is read-only: no menu, no Remove, no reorder; 
 test('Assign all: each game the class can play, once; skips what it has; back on Assigned', async () => {
   assert.ok(F.assignGame(ana, cls.id, o1.id).ok);
   const r = await as(ana)('/api/teach/assign-folder', { method: 'POST', body: { folderId: fun.id, classId: cls.id, dueAt: '2030-02-01' } });
-  assert.equal(r.status, 200); assert.equal(r.json.toast, '1 lesson assigned to Ana 5C · 1 skipped'); assert.equal(r.json.redirect, `/class/${cls.id}?view=assigned`);
+  assert.equal(r.status, 200); assert.equal(r.json.toast, '1 activity assigned to Ana 5C · 1 skipped'); assert.equal(r.json.redirect, `/class/${cls.id}?view=assigned`);
   assert.ok(F.assignmentOf(cls.id, o2.id));
   const again = await as(ana)('/api/teach/assign-folder', { method: 'POST', body: { folderId: fun.id, classId: cls.id } });
   assert.equal(again.status, 400); assert.match(again.json.error, /Nothing new to assign/);
@@ -192,8 +192,8 @@ test('Find Oomba activities opens on the right of the class page: the side item,
   const sum = official('sum-racer', 'Sum Racer'), trail = official('word-trail', 'Word Trail');
   const page = (await as(ana)(`/class/${cls.id}?view=oomba`)).text;
   assert.match(page, new RegExp(`<a class="shelf-item is-on" href="/class/${cls.id}\\?view=oomba" data-shelf-key="oomba" aria-current="true">`), 'the side item, picked');
-  assert.match(page, /<h2 id="shelf-h" tabindex="-1">🦉 Oomba lessons<\/h2>/);
-  assert.match(page, /<form class="oomba-bar" method="get"/); assert.match(page, /placeholder="Search Oomba lessons"/); assert.match(page, /data-oomba-grade/);
+  assert.match(page, /<h2 id="shelf-h" tabindex="-1">🦉 Oomba activities<\/h2>/);
+  assert.match(page, /<form class="oomba-bar" method="get"/); assert.match(page, /placeholder="Search Oomba activities"/); assert.match(page, /data-oomba-grade/);
   assert.doesNotMatch(page.slice(page.indexOf('id="shelf-main"')), /e\.g\. 3\.OA|How you play/, 'no standard box or "How you play" row');
   assert.match(page, new RegExp(`data-id="${sum.id}"`)); assert.match(page, new RegExp(`data-id="${trail.id}"`));
   // The shelf's own reply (what public/js/shelf.js swaps in), filtered by subject, grade and search.

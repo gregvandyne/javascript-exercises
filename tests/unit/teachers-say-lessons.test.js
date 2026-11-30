@@ -1,9 +1,10 @@
-// Teachers say lessons (docs/decisions.md "Teachers say lessons"): a teacher's pages call a playable thing a "lesson"
-// and a multi-step lesson a "lesson plan"; students and kids said "game" until 30 Nov 2026, when the owner renamed
-// games "activities" everywhere (live games and live lessons are "live activities"). Shared strings have a teacher variant
-// (<key>ForTeachers) that school staff see, on the server and in the page's browser strings.
+// Teachers' words (docs/decisions.md "Teachers say lessons", then "Teachers say activities (30 Nov 2026)"): games were
+// renamed "activities" everywhere on 30 Nov 2026 (live games and live lessons are "live activities"), and a teacher's
+// pages, which had called a playable thing a "lesson", now say "activity" too; a multi-step lesson is a "lesson plan".
+// Shared strings have a teacher variant (<key>ForTeachers, in the teacher's register) that school staff see, on the
+// server and in the page's browser strings.
 //   - the teacher's key pages: the teacher home, the class page, Homeroom's left panel (and its browser strings), /build
-//     and the Live host page say "lesson", and their visible text has no "game" (games students built and shared keep
+//     and the Live host page say "activity", and their visible text has no "game" (games students built and shared keep
 //     theirs);
 //   - a student's desk and their To do (the Class tab) say "activity", and a kid's /build builds activities;
 //   - the mechanism: teacherT, the browser strings, and every teacher variant has its key in every locale.
@@ -41,28 +42,28 @@ const strings = html => JSON.parse(/<script type="application\/json" id="i18n">(
 const STUDENT_GAMES = /Activities students shared(\s+\d+\s*,\s*\d+ games?)?|From our class\s+\d+\s*,\s*\d+ games?/g;
 const noGame = (text, where) => assert.doesNotMatch(text.replace(STUDENT_GAMES, ''), /\bgames?\b/i, `${where}: no "game"`);
 
-test('a teacher\'s key pages say "lesson", never "game"', async () => {
+test('a teacher\'s key pages say "activity", never "game" (and never "lesson" for an activity)', async () => {
   reset();
   // the teacher home
   const home = await call('/teach?all=1', { user: tia });   // one class: ?all=1 keeps the home (not straight to the class)
   assert.equal(home.status, 200);
   assert.match(visible(home.text), /My library/); noGame(visible(home.text), '/teach');
-  // the class page (Classroom view): its Lessons and Lesson plans tabs, Build new lesson, Find Oomba lessons
+  // the class page (Classroom view): its Activities and Lesson plans tabs, Build new activity, Find Oomba activities
   const page = await call(`/class/${cls.id}`, { user: tia });
   const v = visible(page.text);
-  for (const w of ['Build new lesson', 'Find Oomba lessons', 'Lessons for this class', '1 item, in the order students see it']) assert.ok(v.includes(w), `class page: ${w}`);
+  for (const w of ['Build new activity', 'Find Oomba activities', 'Activities for this class', '1 item, in the order students see it']) assert.ok(v.includes(w), `class page: ${w}`);
   noGame(v, 'class page');
   // Homeroom: the left panel, and the strings its scripts show
   const hr = await call(`/class/${cls.id}/hub`, { user: tia });
   assert.equal(hr.status, 200);
   const panel = visible(hr.text.slice(hr.text.indexOf('class="hr-panel'), hr.text.indexOf('</aside>', hr.text.indexOf('class="hr-panel'))));
-  for (const w of ['Tap a lesson, then a desk', 'My lesson plans', 'Activities', 'Lessons and lesson plans', 'Start a live activity']) assert.ok(panel.includes(w), `Homeroom panel: ${w}`);
+  for (const w of ['Tap an activity, then a desk', 'My lesson plans', 'Activities', 'Activities and lesson plans', 'Start a live activity']) assert.ok(panel.includes(w), `Homeroom panel: ${w}`);
   // (the owner named Find lessons' official games "Games", and its live ones "Live games": docs/decisions.md "Homeroom:
   // live games inside Homeroom, a simpler Find lessons"; every other word there is "lesson")
   noGame(panel.replace(/\b(Games|More games|Live games?)\b/g, ''), 'Homeroom panel');
   const js = strings(hr.text);
   assert.equal(js['js.homeroom-lessons.build'], 'Build a lesson plan');
-  assert.equal(js['js.homeroom.ho.eyebrow'], 'Lesson · free play');
+  assert.equal(js['js.homeroom.ho.eyebrow'], 'Activity · free play');
   assert.equal(js['js.homeroom.ho.lesson'], 'Lesson plan');
   noGame(Object.entries(js).filter(([k]) => /^js\.homeroom/.test(k)).map(([, s]) => s.replace(/\{\w+\}/g, '')).join(' '), 'Homeroom browser strings (placeholders aside)');
   // Teaching tools' My library (/build for staff: docs/decisions.md "Teaching tools holds Build and My library")
@@ -71,8 +72,8 @@ test('a teacher\'s key pages say "lesson", never "game"', async () => {
   // library (29 Nov)"), so the words checked are the rest of the page.
   const b = visible(build.text.replace(/<div class="ml-pane">[\s\S]*?<\/section>/, '</section>'));
   // My library is Build's list (no All my lessons: the owner, 29 Nov; docs/decisions.md "My library: no All my lessons row, drag into collections (29 Nov)").
-  for (const w of ['Teaching tools', 'New lesson', 'My library', 'Find Oomba lessons']) assert.ok(b.includes(w), `/tools: ${w}`);
-  assert.ok(!b.includes('All my lessons'), '/build: no All my lessons');
+  for (const w of ['Teaching tools', 'New activity', 'My library', 'Find Oomba activities']) assert.ok(b.includes(w), `/tools: ${w}`);
+  assert.ok(!/All my (lessons|activities)/.test(b), '/build: no All my activities row');
   noGame(b, '/build');
   // the live setup (in the Hub's layer: docs/decisions.md "Live games start in the Hub") and the host page (the
   // projector: a join code, not a "lesson code")
@@ -82,7 +83,8 @@ test('a teacher\'s key pages say "lesson", never "game"', async () => {
   const host = await call(`/live/host/${s.id}`, { user: tia });
   assert.equal(host.status, 200);
   const h = visible(host.text);
-  for (const w of ['Live activity', 'Join code', 'End lesson', 'Lesson settings', 'Lesson controls']) assert.ok(h.includes(w), `host page: ${w}`);
+  for (const w of ['Live activity', 'Join code', 'End activity', 'Activity settings', 'Activity controls']) assert.ok(h.includes(w), `host page: ${w}`);
+  assert.doesNotMatch(h, /\blessons?\b/i, 'Live host page: no "lesson" for the activity');
   noGame(h.replace(/Question Battle/g, ''), 'Live host page');
 });
 
@@ -111,12 +113,14 @@ test('a student\'s desk and To do, and a kid\'s /build, say "activity" (games we
 
 test('the mechanism: teacherT picks <key>ForTeachers where there is one; browser strings follow; every variant has its key everywhere', () => {
   const t = I.teacherT(I.tFor('de'));
-  assert.equal(t('build.title'), 'Lektionen bauen'); assert.equal(I.tFor('de')('build.title'), 'Aktivität bauen');
+  assert.equal(t('build.title'), 'Aktivitäten bauen'); assert.equal(I.tFor('de')('build.title'), 'Aktivität bauen');
   assert.equal(t('build.rename'), I.tFor('de')('build.rename'), 'a key with no variant is the same');
   assert.equal(I.teacherT(t), t, 'once is enough');
   assert.equal(t.locale, 'de'); assert.ok(t.has('build.title'));
   const plain = I.clientStrings('en', ['js.build']), staff = I.clientStrings('en', ['js.build'], { teacher: true });
-  assert.equal(plain['js.build.deleted'], 'Activity deleted'); assert.equal(staff['js.build.deleted'], 'Lesson deleted');
+  assert.equal(plain['js.build.deleted'], 'Activity deleted'); assert.equal(staff['js.build.deleted'], 'Activity deleted');
+  const hero = I.clientStrings('en', ['build.hero']), heroStaff = I.clientStrings('en', ['build.hero'], { teacher: true });
+  assert.equal(hero['build.hero.heading'], 'Make your own activity by chatting!'); assert.equal(heroStaff['build.hero.heading'], 'Make an activity by chatting!');
   // every ForTeachers key belongs to a key, in English and in every locale that has it
   const dir = new URL('../../server/i18n/locales/', import.meta.url);
   const en = flatten(JSON.parse(fs.readFileSync(new URL('en.json', dir), 'utf8')));
@@ -130,4 +134,6 @@ test('the mechanism: teacherT picks <key>ForTeachers where there is one; browser
   }
   // no em dashes in the teachers' words
   for (const k of variants) assert.doesNotMatch(en[k], /—/, k);
+  // a teacher variant says activity for a playable thing: "lesson" only in "lesson plan" ("Teachers say activities")
+  for (const k of variants) assert.doesNotMatch(en[k].replace(/\blesson plans?\b/gi, ''), /\blessons?\b/i, k);
 });

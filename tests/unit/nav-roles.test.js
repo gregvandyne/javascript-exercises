@@ -314,8 +314,8 @@ test('/school: one school -> its overview (setup checklist and classes); several
   assert.match((await get(null, '/school')).location || '', /^\/login/);
 });
 
-test('"Make a lesson" for staff on Me (docs/decisions.md "Teachers say lessons"), to Teaching tools; My classes has My library instead ("Teaching tools holds Build and My library"); not on a kid\'s Me', async () => {
-  const mk = /<a class="btn" href="\/tools">🛠️ Make a lesson<\/a>/;
+test('"Make an activity" for staff on Me (docs/decisions.md "Teachers say activities (30 Nov 2026)"), to Teaching tools; My classes has My library instead ("Teaching tools holds Build and My library"); not on a kid\'s Me', async () => {
+  const mk = /<a class="btn" href="\/tools">🛠️ Make an activity<\/a>/;
   const home = (await get(teacher, '/teach')).text;
   assert.doesNotMatch(home, mk);
   assert.match(home, /<a class="btn btn-primary" href="\/tools\?view=library" id="teach-folder">[\s\S]*?My library<\/a>/);

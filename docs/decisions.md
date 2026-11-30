@@ -19559,3 +19559,29 @@ Three small fixes from a recheck on staging:
 - **The dock at 390**: the scrolling part already ended before the divider and the pinned Start class, but a label cut at
   its edge (Projector) read as hidden behind Start class. Its end now fades while more is to scroll, and stops fading at
   the end. Tests: tests/unit/hub-recheck-browser.test.js.
+
+## Teachers say activities (30 Nov 2026)
+
+The owner: on teacher-facing text, "lesson" becomes "activity" wherever it means a playable activity (what used to be a
+game). This replaces the "lesson" half of "Teachers say lessons (25 Nov 2026)": since the rename to activities (#791)
+everyone says activity, and the teacher variants were the last place a playable thing was still a "lesson". "Lesson
+plan" stays for real lesson plans (the step-by-step lessons with read, play and build steps, the lesson editor,
+Homeroom's lesson builder, the Lesson plans tabs).
+
+- **Teacher variants**: the `ForTeachers` keys that said lesson for an activity (107 in en: Oomba Live's host page, End
+  activity, Activity settings, step 4 of the live setup, the co-host lines and errors, the quick live page, folders and My
+  library, /build, the site search and description, the class page's Activities tab) now say activity. They stay as
+  variants even where the English now equals the shared string, so each locale keeps its teacher register (Sie, vous,
+  the Hebrew plural) and its own word for activity (Aktivität, activité, actividad, attività, atividade, activiteit,
+  занятие, פעילות, نشاط, アクティビティ, 活動), with articles, gender and plural forms changed with it.
+- **Teacher-only strings** that said lesson for an activity say activity too: the Hub (Find activities, Activities I
+  built, Tap an activity, the Activities drawer, hand-out errors, the tour), the lesson editor's activity step (My
+  activities, Oomba Academy activities, Pick an activity for this step), the gradebook's "Name in activities", the
+  /teachers and /teachers/live pages, the landing FAQ and Hub section, the school welcome and trial emails, the chat's
+  Find Oomba activities link and review follow-up. Lesson stays where it means a lesson plan, a class period (during the
+  lesson, between lessons, a Builder lesson in billing), the Builder's "Classroom lesson" kind (next to its "Classroom
+  activity" kind), Typing Zoo, chess and Grammar Lab lessons, and CS Quest, Number Quest and Cyber Defenders lessons.
+- **The chat**: its vocabulary rule is still activity, lesson plan, worksheet; its prompt names the Hub's Activities
+  drawer and Teaching tools' Find Oomba activities tab, and nothing tells it teachers say lesson for an activity.
+- Students' and families' words are unchanged. Tests: tests/unit/teachers-say-lessons.test.js and the tests that read
+  these labels.

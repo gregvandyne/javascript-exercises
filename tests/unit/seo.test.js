@@ -222,7 +222,7 @@ test('children\'s names never reach a signed-out page, and no leaderboard shows 
 test('teacher and subject pages: one H1, real launch games only, links in the menu and footer', async () => {
   const t = await get('/teachers');
   assert.equal((t.text.match(/<h1[\s>]/g) || []).length, 1);
-  assert.match(t.text, /<h1 id="lp-h1" class="lp-h1">Fun, interactive lessons your class will ask for<\/h1>/);
+  assert.match(t.text, /<h1 id="lp-h1" class="lp-h1">Fun, interactive activities your class will ask for<\/h1>/);
   // The "Play to learn" game list is gone (docs/decisions.md "Teachers and Parents pages: lead with the new tools, no
   // 'always free'"): one launch game to try, never a game a child made.
   assert.match(t.text, /href="\/play\/sum-racer" rel="nofollow"/);
