@@ -48,7 +48,7 @@ export const dateWords = (t, dateLocale = 'en-US') => new Date(t).toLocaleDateSt
  *  names). The sender (services/nudges.js renderFor) says which are true for this teacher today; anything not given is
  *  false, so a line about a feature that may be off is left out rather than promised. */
 // hub (welcome refresh, Nov 2026): this teacher can open the Hub now (services/homeroom.js canUse: HOMEROOM on, on
-// HOMEROOM_USERS, the Teacher plan), so the welcome may send them there.
+// HOMEROOM_USERS; Teacher plan or not since "The Hub is free for every teacher"), so the welcome may send them there.
 export const FEATURES = Object.freeze(['hasClass', 'classroom', 'tools', 'chat', 'hub']);
 const names = x => (x == null ? [] : Array.isArray(x) ? x : [x]);
 /** Does a block or list item apply, given the features? */

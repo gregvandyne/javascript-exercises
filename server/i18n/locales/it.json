@@ -1131,7 +1131,7 @@
       },
       "hub": {
         "h": "L’Hub",
-        "p1": "L'Hub è la lavagna che un insegnante con il Piano Insegnante usa per gestire una classe. Ogni studente vi ha un banco. Questa sezione spiega che cosa conserva l'Hub, chi può vederlo, che cosa vede la nostra IA e per quanto tempo lo conserviamo. Vale anche tutto il resto di questa informativa. Per gli account scolastici, è la scuola a decidere su queste informazioni (vedi «Dati dei bambini»).",
+        "p1": "L'Hub è la lavagna che un insegnante usa per gestire una classe. Ogni insegnante ce l'ha, con o senza il Piano Insegnante, e questa sezione vale allo stesso modo per l'Hub di ogni insegnante. Ogni studente vi ha un banco. Questa sezione spiega che cosa conserva l'Hub, chi può vederlo, che cosa vede la nostra IA e per quanto tempo lo conserviamo. Vale anche tutto il resto di questa informativa. Per gli account scolastici, è la scuola a decidere su queste informazioni (vedi «Dati dei bambini»).",
         "s1": "Che cosa conserva l'Hub",
         "li1": "<b>L'aula:</b> dove si trova ogni banco, i gruppi a cui l'insegnante dà un nome e chi c'è in ciascuno, i banchi di squadra e ciò che l'insegnante mette nella propria area.",
         "li2": "<b>Il lavoro assegnato:</b> che cosa è stato assegnato, a chi e per quando, e i progressi e i risultati di ogni studente, come per qualsiasi compito della classe, con un breve commento o un adesivo che un insegnante o un assistente aggiunge a un lavoro finito.",
@@ -8456,7 +8456,7 @@
     "title": "Piani e prezzi",
     "description": "I piani di Oomba Academy: Gratis, Basic, Famiglia, Insegnante e Scuola. Giocare a tutti i giochi è sempre gratis.",
     "heading": "Piani",
-    "intro": "Giocare a tutti i giochi è gratis, e anche creare con i messaggi gratuiti giornalieri al Costruttore. I materiali manipolativi e Figures sono gratuiti per ogni insegnante. Un piano famiglia aggiunge messaggi extra al Costruttore ogni mese, e il piano Insegnante aggiunge l’Hub, Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures.",
+    "intro": "Giocare a tutti i giochi è gratis, e anche creare con i messaggi gratuiti giornalieri al Costruttore. L’Hub, i materiali manipolativi e Figures sono gratuiti per ogni insegnante. Un piano famiglia aggiunge messaggi extra al Costruttore ogni mese, e il piano Insegnante aggiunge Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures.",
     "interval": {
       "label": "Periodo di fatturazione",
       "month": "Mensile",
@@ -8484,7 +8484,8 @@
       "li1": "Gioca a tutti i giochi",
       "li2": "Crea giochi con i messaggi gratuiti giornalieri al Costruttore",
       "li3": "Nessuna carta richiesta",
-      "start": "Inizia gratis"
+      "start": "Inizia gratis",
+      "li4": "Per gli insegnanti: l’Hub, i materiali manipolativi e Figures"
     },
     "basic": {
       "name": "Base",
@@ -8533,7 +8534,7 @@
       "title": "Piani scuola",
       "description": "Oomba Academy per le scuole: il piano Insegnante per ciascuno dei tuoi insegnanti, un prezzo per insegnante all'anno, con carta o fattura.",
       "heading": "Oomba Academy per le scuole",
-      "intro": "Le scuole acquistano il piano Insegnante per i loro insegnanti: l’Hub, Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures, a un prezzo per insegnante all’anno, con studenti illimitati e nessun costo per studente. I materiali manipolativi e Figures sono gratuiti per ogni insegnante.",
+      "intro": "Le scuole acquistano il piano Insegnante per i loro insegnanti: Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures, a un prezzo per insegnante all’anno, con studenti illimitati e nessun costo per studente. L’Hub, i materiali manipolativi e Figures sono gratuiti per ogni insegnante.",
       "what": {
         "h": "Cosa riceve una scuola",
         "p1": "Gli amministratori della scuola vedono il piano e assegnano i posti agli insegnanti nella scheda Fatturazione della scuola. Le famiglie non vedono mai nulla della classe."
@@ -8590,7 +8591,7 @@
       "li4": "Disdetta in qualsiasi momento",
       "start": "Inizia la prova gratuita",
       "manage": "Il mio piano Insegnante",
-      "li5": "L’Hub, Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures"
+      "li5": "Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures"
     },
     "trial": {
       "title": "Piano Insegnante",
@@ -8993,7 +8994,7 @@
         "open": "Apri Le mie classi"
       },
       "watch": "Guarda il video di un minuto",
-      "plan": "La bacheca di classe è inclusa in ogni classe. I materiali manipolativi, le loro stanze dal vivo e Figures sono gratuiti per ogni insegnante. L’Hub, Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures sono disponibili con il piano Insegnante.",
+      "plan": "La bacheca di classe è inclusa in ogni classe. L’Hub, i materiali manipolativi, le loro stanze dal vivo e Figures sono gratuiti per ogni insegnante. Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures sono disponibili con il piano Insegnante.",
       "try": "Provalo",
       "more": "Mostra tutti i {count} strumenti",
       "less": "Mostra meno",
@@ -9917,8 +9918,8 @@
       },
       "free": {
         "need": "Un’opzione gratuita",
-        "oomba": "Tutti i giochi, le sue classi, le lezioni, il registro dei voti e la bacheca di classe sono gratuiti. I materiali manipolativi e Figures sono gratuiti per ogni insegnante. Le bozze con l’IA fanno parte del piano Insegnante.",
-        "oombaPlans": "Tutti i giochi, le sue classi, le lezioni, il registro dei voti e la bacheca di classe sono gratuiti. I materiali manipolativi e Figures sono gratuiti per ogni insegnante. Il piano Insegnante aggiunge l’Hub, Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures: <a href=\"{plans}\">veda i piani</a>."
+        "oomba": "Tutti i giochi, le sue classi, le lezioni, il registro dei voti e la bacheca di classe sono gratuiti. L’Hub, i materiali manipolativi e Figures sono gratuiti per ogni insegnante. Le bozze con l’IA fanno parte del piano Insegnante.",
+        "oombaPlans": "Tutti i giochi, le sue classi, le lezioni, il registro dei voti e la bacheca di classe sono gratuiti. L’Hub, i materiali manipolativi e Figures sono gratuiti per ogni insegnante. Il piano Insegnante aggiunge Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures: <a href=\"{plans}\">veda i piani</a>."
       }
     },
     "why": {
@@ -11212,11 +11213,11 @@
     }
   },
   "teachersLive": {
-    "title": "Oomba Live: lezioni quiz dal vivo per la tua classe",
-    "description": "Proietti una corsa a quiz dal vivo. Gli studenti entrano da qualsiasi dispositivo con un codice di 7 cifre, senza account, senza scrivere e senza pubblicità.",
+    "title": "Oomba Live: quiz dal vivo per la tua classe",
+    "description": "Avvia un quiz dal vivo dall’Hub della tua classe. I tuoi studenti entrano dai loro banchi e chiunque altro con un codice o un QR, su qualsiasi dispositivo e senza pubblicità.",
     "kicker": "Oomba Live per gli insegnanti",
-    "h1": "Lezioni quiz dal vivo che tutta la classe gioca insieme",
-    "lead": "Metti la lezione alla lavagna. Gli studenti entrano dai loro dispositivi con un codice di 7 cifre e corrono tra le tue domande, in qualsiasi materia e livello. Senza pubblicità, e gli studenti scrivono solo il codice.",
+    "h1": "Avvia un’attività dal vivo dall’Hub della tua classe",
+    "lead": "Apri l’Hub della tua classe e avvia un quiz dal vivo in pochi tocchi, in qualsiasi materia e livello. I tuoi studenti toccano Entra sul loro banco, e chiunque altro entra con un codice o un QR. Senza pubblicità, e i tuoi studenti non devono scrivere nulla.",
     "demo": {
       "h": "Guardalo in un minuto",
       "note": "Un video di un minuto con musica e sottotitoli: un insegnante apre un Brain Board di Scienze, gli studenti entrano dal telefono con un codice e rispondono in due squadre, poi un bambino descrive un gioco al Builder, che lo crea e lo prova per verificare che funzioni, e il bambino ci gioca. Infine, alcuni dei giochi educativi."
@@ -11228,36 +11229,36 @@
       "languages": "{count} lingue"
     },
     "cta": {
-      "host": "Conduci una lezione dal vivo",
+      "host": "Conduci un’attività dal vivo",
       "how": "Veda come funziona",
       "join": "Devi entrare in una partita? Scrivi qui il codice"
     },
     "how": {
-      "h": "Dalle domande ai risultati in pochi minuti",
-      "lead": "Schermate reali di una lezione dal vivo in una scuola dimostrativa con nomi inventati.",
+      "h": "Dall’Hub della tua classe ai risultati in pochi minuti",
+      "lead": "Schermate reali di un’attività dal vivo in una scuola dimostrativa con nomi inventati.",
       "s1": {
-        "h": "Scegli una lezione e le tue domande",
-        "p": "Scegli Brain Board, poi le domande: la banca per materia ed età (da 6 a 14), un tuo set, uno condiviso da un collega o le domande di uno dei tuoi piani di lezione.",
-        "alt": "Il primo passo per condurre una lezione dal vivo, «A cosa vuoi giocare?»: Brain Board, Would You Rather (dal vivo) e Atlas Quest, ognuno con il numero di giocatori adatto."
+        "h": "Apri l’Hub della tua classe",
+        "p": "Premi Inizia la lezione nell’Hub. I tuoi studenti accedono dai loro banchi, e l’Hub mostra chi c’è.",
+        "alt": "L’Hub di una classe durante la lezione: l’area dell’insegnante, la sua scrivania, un banco per ogni studente con le sue lezioni e «Dal vivo, 5 su 5 presenti» in alto."
       },
       "s2": {
-        "h": "Mostri il codice alla lavagna",
-        "p": "Gli studenti aprono la pagina per entrare sul proprio dispositivo e scrivono il codice di 7 cifre, oppure inquadrano il codice QR. I loro nomi compaiono man mano che entrano.",
-        "alt": "Lo schermo del proiettore prima che inizi la lezione: la sala d’attesa di Brain Board con una scheda per ogni studente entrato, un grande codice di 7 cifre, un codice QR e quanti giocatori sono entrati."
+        "h": "Avvia un’attività dal vivo",
+        "p": "Si apre sopra l’Hub, per la tua classe. Scegli Brain Board o un’altra attività dal vivo, poi le domande: la banca per materia ed età (da 6 a 14), un tuo set, uno condiviso da un collega o le domande di uno dei tuoi piani di lezione.",
+        "alt": "Un’attività dal vivo preparata nell’Hub, «A cosa vuoi giocare?», con Brain Board scelto per la classe."
       },
       "s3": {
-        "h": "Gli studenti entrano in pochi secondi",
-        "p": "Nessuna app e nessuna registrazione per una stanza aperta. In una stanza di classe, i suoi studenti entrano con il proprio account.",
-        "alt": "Il telefono di uno studente sulla pagina per entrare, con il codice di 7 cifre inserito."
+        "h": "Gli studenti entrano con un tocco o un codice",
+        "p": "Gli studenti nell’Hub toccano Entra sul loro banco, senza codice. Condividi dà un codice di 7 cifre, un link e un codice QR per chiunque altro, come un ospite o un’altra classe, e il proiettore li mostra anche.",
+        "alt": "L’attività dal vivo nell’Hub: 5 su 5 entrati, ogni giocatore nella sala d’attesa di Brain Board e Condividi aperto con un codice di 7 cifre, un codice QR e il link per entrare."
       },
       "s4": {
-        "h": "Tutti rispondono insieme",
+        "h": "Tutti giocano insieme",
         "p": "La domanda è alla lavagna e i pulsanti di risposta sono su ogni dispositivo. Più una risposta giusta arriva in fretta, più punti vale.",
         "alt": "Lo schermo di uno studente durante una domanda: una domanda di scienze del Brain Board da 100 punti, un timer e quattro pulsanti di risposta."
       },
       "s5": {
-        "h": "Veda chi sa cosa",
-        "p": "Come ha risposto la classe dopo ogni domanda e, alla fine, una pagina dei risultati per domanda e per studente.",
+        "h": "I risultati finiscono nei Progressi",
+        "p": "Come ha risposto la classe dopo ogni domanda, poi i risultati per domanda e per studente, salvati nei Progressi della tua classe.",
         "alt": "Lo schermo del proiettore con le risposte della classe."
       }
     },
@@ -11307,7 +11308,7 @@
       "h": "Pensato per i bambini fin dall’inizio",
       "li1": "Gli studenti non possono scrivere nulla tranne il codice: niente chat, niente nomi liberi, niente commenti.",
       "li2": "In una stanza aperta ognuno riceve un soprannome inventato e gentile, come Lontra Coraggiosa, mai un nome vero.",
-      "li3": "Una stanza di classe è solo per i suoi studenti che hanno effettuato l’accesso, e i loro punteggi vanno nel suo registro.",
+      "li3": "Un’attività dal vivo nel tuo Hub è solo per i tuoi studenti che hanno effettuato l’accesso finché non condividi il suo codice, e i loro punteggi vanno nel tuo registro.",
       "li4": "I codici scadono quando finisce la lezione, e gli studenti possono segnalarti qualsiasi cosa con un tocco.",
       "link": "Scopra di più nella nostra <a href=\"{safety}\">pagina sulla sicurezza</a>."
     },
@@ -11317,7 +11318,7 @@
       "link": "Oomba Academy per gli insegnanti"
     },
     "start": {
-      "h": "Pronto per la tua prima lezione dal vivo?",
+      "h": "Pronto per la tua prima attività dal vivo?",
       "p": "Crei un account genitore gratuito o acceda con il suo account scolastico. Scelga una serie di partenza e potrà giocare in due minuti.",
       "signedIn": "Hai effettuato l’accesso. Scegli una lezione e apri la tua stanza.",
       "kid": "Le partite dal vivo sono guidate da insegnanti e altri adulti. Chiedi il codice al tuo insegnante, poi entra qui:",
@@ -11326,16 +11327,16 @@
     "faq": {
       "h": "Domande degli insegnanti su Oomba Live",
       "q1": "Oomba Live è gratis?",
-      "a1": "Sì. Condurre lezioni dal vivo, i set iniziali, i tuoi set e i risultati non costano nulla, e lo stesso vale per i corsi pronti che puoi insegnare e dare ai tuoi studenti: {courses}. Il <a href=\"{plans}\">piano Insegnante</a> facoltativo aggiunge gli strumenti a pagamento: l'Hub, Chiedi a Oomba, le bozze con l'IA nei Manipolativi e in Figures e una riserva giornaliera condivisa di creazioni con l'IA. I Manipolativi, le loro stanze dal vivo e Figures sono gratuiti per ogni insegnante.",
+      "a1": "Sì. Condurre attività dal vivo dall’Hub della tua classe, i set iniziali, i tuoi set e i risultati non costano nulla, e lo stesso vale per i corsi pronti che puoi insegnare e dare ai tuoi studenti: {courses}. L’Hub, i Manipolativi, le loro stanze dal vivo e Figures sono gratuiti per ogni insegnante. Il <a href=\"{plans}\">piano Insegnante</a> facoltativo aggiunge Chiedi a Oomba, le bozze con l’IA nei Manipolativi e in Figures e una riserva giornaliera condivisa di creazioni con l’IA.",
       "q2": "I miei studenti hanno bisogno di un account?",
-      "a2": "Non per una stanza aperta: gli studenti scrivono il codice e ricevono un soprannome inventato. In una stanza di classe usano gli account scolastici che lei ha creato per loro, e i loro punteggi vanno nel suo registro.",
+      "a2": "La tua classe entra dai banchi dell’Hub, con gli account scolastici che hai creato per loro, e i loro punteggi vanno nel tuo registro. Chi riceve il codice con Condividi entra senza account e riceve un soprannome inventato.",
       "q3": "Quanti studenti possono giocare?",
       "a3": "Fino a {max} in una stanza di classe. Una stanza aperta a chiunque abbia il codice accoglie fino a {open} giocatori se la guida un genitore o un altro adulto, e fino a {max} se la guida un insegnante.",
       "q4": "Posso usare le mie domande?",
       "a4": "Sì, in qualsiasi materia e livello. Scrivi un set fino a {items} domande con 2-4 risposte ciascuna, incollane uno da un foglio di calcolo, fai scrivere all’IA una bozza da modificare o trasforma le domande di uno dei tuoi piani di lezione in un quiz dal vivo.",
       "q5": "Di cosa hanno bisogno gli studenti?",
-      "a5": "Qualsiasi dispositivo con un browser aggiornato: Chromebook, tablet, portatili o telefoni. Niente da installare. Mostri la lezione alla lavagna dal tuo computer.",
-      "a1NoCourses": "Sì. Condurre lezioni dal vivo, i set iniziali, i tuoi set e i risultati non costano nulla. Il <a href=\"{plans}\">piano Insegnante</a> facoltativo aggiunge gli strumenti a pagamento: l'Hub, Chiedi a Oomba, le bozze con l'IA nei Manipolativi e in Figures e una riserva giornaliera condivisa di creazioni con l'IA. I Manipolativi, le loro stanze dal vivo e Figures sono gratuiti per ogni insegnante."
+      "a5": "Qualsiasi dispositivo con un browser aggiornato: Chromebook, tablet, portatili o telefoni. Niente da installare. Conduci l’attività dall’Hub della tua classe e la mostri alla lavagna.",
+      "a1NoCourses": "Sì. Condurre attività dal vivo dall’Hub della tua classe, i set iniziali, i tuoi set e i risultati non costano nulla. L’Hub, i Manipolativi, le loro stanze dal vivo e Figures sono gratuiti per ogni insegnante. Il <a href=\"{plans}\">piano Insegnante</a> facoltativo aggiunge Chiedi a Oomba, le bozze con l’IA nei Manipolativi e in Figures e una riserva giornaliera condivisa di creazioni con l’IA."
     },
     "own": {
       "h": "Le sue domande, a modo suo",
@@ -12314,7 +12315,8 @@
     },
     "plan": {
       "on": "Disponibile con il <a href=\"{plans}\">piano Insegnante</a>",
-      "free": "Gratuito per ogni insegnante. Le bozze con l’IA fanno parte del piano Insegnante."
+      "free": "Gratuito per ogni insegnante. Le bozze con l’IA fanno parte del piano Insegnante.",
+      "hub": "Gratuito per ogni insegnante. Chiedi a Oomba fa parte del piano Insegnante."
     },
     "hub": {
       "kicker": "L’Hub",
@@ -13259,12 +13261,12 @@
     "haveCode": "Hai un codice di gioco? Entra",
     "join": "Entra in un gioco",
     "host": {
-      "title": "Conduci ora una lezione dal vivo",
-      "h": "Conduci ora una lezione dal vivo",
-      "lead": "Crea un account insegnante, scegli una lezione e i tuoi studenti entrano con un codice. Niente account studenti, niente email, ed è gratis.",
+      "title": "Conduci ora un’attività dal vivo",
+      "h": "Conduci ora un’attività dal vivo",
+      "lead": "Crea un account insegnante e una classe, poi avvia un’attività dal vivo dall’Hub della tua classe. Gli studenti entrano dai loro banchi, o con un codice o un QR. Non serve un indirizzo email.",
       "step1": "Crea il tuo account insegnante: tre caselle.",
-      "step2": "Scegli una lezione e le sue domande.",
-      "step3": "Mostra il codice alla lavagna. Gli studenti entrano da qualsiasi dispositivo."
+      "step2": "Crea la tua classe e apri il suo Hub.",
+      "step3": "Avvia lì un’attività dal vivo. Gli studenti entrano dai loro banchi, o con il codice o il QR."
     },
     "signup": {
       "h": "Il tuo account insegnante",
@@ -13340,7 +13342,7 @@
       "step3": "Aggiungi gli studenti: incolla i nomi, uno per riga. Ognuno riceve una tessera di accesso da stampare.",
       "step4": "Controlla le regole della scuola nella scheda Impostazioni. La chat tra studenti è disattivata, a meno che tu non la attivi.",
       "teachersH": "Come iniziano i tuoi insegnanti",
-      "teachersText": "Gli insegnanti accedono e arrivano alla pagina La mia classe. Buoni primi passi: aprire l'Hub di una classe, distribuire a ogni banco una lezione, un gioco dal vivo o uno strumento di matematica, provare un manipolabile alla lavagna e chiedere a Oomba di pianificare la giornata. L'Hub, Chiedi a Oomba e le bozze con l'IA nei manipolabili e in Figures sono disponibili con il piano Insegnante. I manipolabili e Figures sono gratuiti per ogni insegnante. La dashboard di classe è gratuita per ogni classe.",
+      "teachersText": "Gli insegnanti accedono e arrivano alla pagina La mia classe. Buoni primi passi: aprire l'Hub di una classe, distribuire a ogni banco una lezione, un'attività dal vivo o uno strumento di matematica, provare un manipolabile alla lavagna e chiedere a Oomba di pianificare la giornata. L'Hub, i manipolabili e Figures sono gratuiti per ogni insegnante. Chiedi a Oomba e le bozze con l'IA nei manipolabili e in Figures sono disponibili con il piano Insegnante. La dashboard di classe è gratuita per ogni classe.",
       "google": "Se la tua scuola usa Google Classroom, gli insegnanti possono collegarlo dalla pagina della classe per importare gli elenchi degli studenti e rimandare i voti.",
       "help": "Domande? Rispondi pure a questa email. Ti risponde una persona vera, di solito entro un giorno di scuola.",
       "bye": "Benvenuto a bordo,",

@@ -30,9 +30,11 @@
 // /plans and /compare and names no amount, ours or anyone's; LANDING_SHOW_PRICE (off) is the one switch that would add
 // the amount to the structured data.
 //
-// The Teacher plan: the Hub (services/homeroom.js canUse) and Oomba (services/teacher-tools.js toolAccess) are Teacher
-// plan tools, so their sections always carry "Available with the Teacher plan" (a link to /plans), whether or not paid
-// plans are on for everyone yet (the owner's call). The Manipulatives and Figures are free for every teacher
+// The Teacher plan: Oomba (services/teacher-tools.js toolAccess) is a Teacher plan tool, so its section always carries
+// "Available with the Teacher plan" (a link to /plans), whether or not paid plans are on for everyone yet (the owner's
+// call). The Hub is free for every teacher (services/homeroom.js canUse; docs/decisions.md "The Hub is free for every
+// teacher"), so the Hub and its tour say "Free for every teacher" (landing.plan.hub, which names Ask Oomba as the plan's
+// part of it). The Manipulatives and Figures are free for every teacher
 // (teacher-tools.js freeToolAccess; docs/decisions.md "Manipulatives and Figures free for every teacher (29 Nov)"), so
 // their cards say "Free for every teacher" (landing.plan.free) instead.
 import fs from 'node:fs';
@@ -156,8 +158,10 @@ export function renderLanding(req, res) {
   // (views/lp-shell.js teacherCta), the same words as the top bar's.
   const trial = (_label, { big = false, cls = 'lp-btn-primary' } = {}) => ctaButton(req, { big, cls });
   const cta = teacherCta(req);
-  /** The Teacher plan line on the Hub and Ask Oomba. */
+  /** The Teacher plan line on Ask Oomba. */
   const planTag = () => TH('p', 'landing.plan.on', ' class="lp-plan"', { plans: '/plans' });
+  /** The line on the Hub and its tour: free for every teacher. */
+  const hubTag = () => T('p', 'landing.plan.hub', ' class="lp-plan"');
   /** The line on the free teaching tools (the Manipulatives, Figures). */
   const freeTag = () => T('p', 'landing.plan.free', ' class="lp-plan"');
   const videos = readyVideos();
@@ -233,7 +237,7 @@ export function renderLanding(req, res) {
   const FEATS = [['f1', '📖'], ['f2', '📡'], ['f3', '💬'], ['f4', '⏱️'], ['f5', '🏆']];
   const MINIS = [['m1', '📝'], ['m2', '📚'], ['m3', '🧑‍🏫'], ['m4', '❤️']];
   const hub = html`<section class="lp-sec lp-dots lp-alt" id="hub" aria-labelledby="hub-h"><div class="lp-wrap">
-    <header class="lp-head">${T('p', 'landing.hub.kicker', ' class="lp-eyebrow"')}${T('h2', 'landing.hub.h', ' id="hub-h"')}${T('p', 'landing.hub.lead', ' class="lp-sub"')}${planTag()}</header>
+    <header class="lp-head">${T('p', 'landing.hub.kicker', ' class="lp-eyebrow"')}${T('h2', 'landing.hub.h', ' id="hub-h"')}${T('p', 'landing.hub.lead', ' class="lp-sub"')}${hubTag()}</header>
     <div class="lp-hub">
       <figure class="lp-hub-fig">
         <div class="lp-nowbar" aria-hidden="true"><span class="lp-pill">${t('landing.hub.nowPill')}</span><b>${t('landing.hub.nowTitle')}</b><small>${t('landing.hub.nowNext')}</small><span class="lp-clock" dir="ltr">7:47</span></div>
@@ -341,7 +345,7 @@ export function renderLanding(req, res) {
   const n = STEPS.length;
   const camStyle = ([cx, cy, w]) => `--cx:${cx};--cy:${cy};--w:${w}`;
   const tour = n ? html`<section class="lp-sec" id="tour" aria-labelledby="tour-h"><div class="lp-wrap">
-    <header class="lp-head">${T('p', 'landing.tour.kicker', ' class="lp-eyebrow"')}${T('h2', 'landing.tour.h', ' id="tour-h"')}${T('p', 'landing.tour.lead', ' class="lp-sub"')}${planTag()}</header>
+    <header class="lp-head">${T('p', 'landing.tour.kicker', ' class="lp-eyebrow"')}${T('h2', 'landing.tour.h', ' id="tour-h"')}${T('p', 'landing.tour.lead', ' class="lp-sub"')}${hubTag()}</header>
     <div class="lp-card lp-tour" data-tour aria-label="${t('landing.tour.label')}" role="region">
       <ol class="lp-steps">${STEPS.map((s, i) => html`<li><button type="button" class="lp-step" data-go="${i}"${i === 0 ? raw(' aria-current="step"') : ''}><i aria-hidden="true">${i + 1}</i><span${fb(`landing.tour.s${i + 1}.t`)}>${t(`landing.tour.s${i + 1}.t`)}</span></button></li>`)}</ol>
       <p class="sr-only" aria-live="polite" data-tour-live></p>

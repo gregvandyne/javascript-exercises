@@ -1,9 +1,10 @@
 // Touch screens in live games: one tap is one press. On a phone (touch, isMobile, a high pixel ratio) the browser's
 // follow-up click after a tap can land on another button inside the game frame; it must never count as a second press.
-// Tug of Math Live: a multi-digit answer typed by tapping is exactly the digits tapped ("Right! Pull!").
+// Brain Board: the answer tapped on a phone is exactly the one locked in and scored ("Right! +..."). (It was Tug of
+// Math Live's keypad before; Tug of Math is off the site: services/game-focus.js REMOVED_GAMES.)
 // Would You Rather Live: tapping the second card votes for the second card.
 import { test, expect } from '@playwright/test';
-import { login, ownIp, liveStep, answerDialog, hostInHub } from './helpers.js';
+import { login, ownIp, liveStep, answerDialog, hostInHub, boardPick } from './helpers.js';
 
 const frameOf = page => page.frames().find(x => /\/live\/frame\//.test(x.url()));
 async function liveFrame(page, key) {
@@ -16,7 +17,7 @@ async function liveFrame(page, key) {
   return f;
 }
 const state = f => f.evaluate(() => window.__brbTest.state());
-function solve(e) { const OP = { add: '+', sub: '-', mul: '*', div: '/', lp: '(', rp: ')' }; return Function(`return ${e.map(x => (typeof x === 'number' ? `(${x})` : OP[x])).join('')}`)(); }
+const solve = q => { const m = /(\d+)\s*([+−×-])\s*(\d+)/.exec(q); const a = +m[1], b = +m[3]; return String(m[2] === '+' ? a + b : m[2] === '×' ? a * b : a - b); };
 
 // Live games start in the Hub (docs/decisions.md "Live games start in the Hub"): the room opens in the class's Hub
 // layer, Share gives the code to the phones (players outside the class, as guests), then the host screen drives it.
@@ -47,23 +48,31 @@ async function phone(browser, code) {
   return p;
 }
 
-test('Tug of Math Live: multi-digit answers tapped on a phone keypad are right', async ({ browser }) => {
+test('Brain Board: the answer tapped on a phone is the one locked in and scored', async ({ browser }) => {
   test.setTimeout(150_000);
-  const { host, code } = await hostRoom(browser, 'tug', async ui => { await ui.locator('#lv-tug-grade').selectOption('4'); });
+  // the maths starter, so the test knows each right answer
+  const { host, code } = await hostRoom(browser, 'board&starter=math-8');
   const ps = [await phone(browser, code), await phone(browser, code)];
-  const f = await liveFrame(ps[0], 'tugLive'); await liveFrame(ps[1], 'tugLive');
+  const f = await liveFrame(ps[0], 'role'); await liveFrame(ps[1], 'role');
   await host.locator('#lv-controls [data-lv-act="start"]:not([hidden])').click();
-  let multi = 0;
-  for (let k = 0; k < 6 && multi < 2; k++) {
+  const seen = [];
+  let later = 0;
+  for (let k = 0; k < 6 && (k < 2 || !later); k++) {
+    await boardPick(host);
     let q;
-    await expect.poll(async () => { const s = await state(f); q = s.question; return !!(q && !q.locked && s.phase === 'playing' && q.i === k); }, { timeout: 20_000 }).toBe(true);
-    const v = solve(q.e);
-    if (String(v).length > 1) multi++;
-    for (const d of String(v)) await f.locator(`.keys .key[data-k="${d}"]`).tap();
-    await f.locator('.keys .key[data-k="ok"]').tap();
-    await expect(f.locator('.play .say')).toHaveText('Right! Pull!');
+    await expect.poll(async () => { const s = await state(f); q = s.question; return !!(q && !q.answered && s.phase === 'playing' && !seen.includes(q.i)); }, { timeout: 25_000 }).toBe(true);
+    seen.push(q.i);
+    const right = q.choices.indexOf(solve(q.q));
+    expect(right).toBeGreaterThanOrEqual(0);
+    if (right > 0) later++;
+    await f.locator('.bb-a').nth(right).tap();
+    // exactly the tapped button is locked in (a follow-up click never presses another one)
+    await expect(f.locator('.bb-a.pick')).toHaveCount(1);
+    await expect(f.locator('.bb-a').nth(right)).toHaveClass(/pick/);
+    await host.locator('#lv-controls [data-lv-act="next"]:not([hidden])').click();   // Reveal now
+    await expect(f.locator('#note')).toContainText('Right!');
   }
-  expect(multi).toBeGreaterThan(0);
+  expect(later, 'at least one right answer that was not the first button').toBeGreaterThan(0);
   await endOpen(host);
   await host.close();
 });

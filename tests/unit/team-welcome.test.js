@@ -227,7 +227,7 @@ test('welcome refresh (Nov 2026): each default text matches the product today, f
   assert.match(team.DEFAULT_WELCOMES.grownup, /oomba\.ai\/safety/); assert.match(team.DEFAULT_WELCOMES.grownup, /Family page/); assert.doesNotMatch(team.DEFAULT_WELCOMES.grownup, /plan/i);
   const tt = team.DEFAULT_WELCOMES.teacher;
   assert.match(tt, /Make a class[\s\S]*Open the Hub[\s\S]*Hand something out[\s\S]*Try a manipulative[\s\S]*Ask Oomba/);
-  assert.match(tt, /The Hub, Ask Oomba, the Manipulatives and Figures are available with the Teacher plan\./);
+  assert.match(tt, /The Hub, the Manipulatives and Figures are free for every teacher\. Ask Oomba is part of the Teacher plan\./);
   assert.match(tt, /Greg@oomba\.ai/); assert.match(tt, /demo or a training session/);
   // Their own school: the name they typed is in place before the teachers' welcome goes ("Hi Ms Rivera!", not the username).
   const u = auth.createUser({ username: `RivT${fresh()}`, password: PW });

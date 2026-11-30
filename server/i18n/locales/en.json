@@ -1131,7 +1131,7 @@
       },
       "hub": {
         "h": "The Hub",
-        "p1": "The Hub is the board a teacher with the Teacher plan uses to run a class. Each student has a desk on it. This section covers what the Hub keeps, who can see it, what our AI sees and how long we keep it. Everything else in this policy also applies. For school accounts, the school directs this information (see \"Children's data\").",
+        "p1": "The Hub is the board a teacher uses to run a class. Every teacher has it, with or without the Teacher plan, and this section applies the same way to every teacher's Hub. Each student has a desk on it. This section covers what the Hub keeps, who can see it, what our AI sees and how long we keep it. Everything else in this policy also applies. For school accounts, the school directs this information (see \"Children's data\").",
         "s1": "What the Hub keeps",
         "li1": "<b>The room:</b> where each desk sits, the groups the teacher names and who is in each one, team desks, and what the teacher puts in the teacher's area.",
         "li2": "<b>Work handed out:</b> what was handed out, to whom and when it is due, and each student's progress and results, as for any class assignment, with a short comment or sticker a teacher or aide adds to finished work.",
@@ -9429,7 +9429,7 @@
     "title": "Plans and prices",
     "description": "Oomba Academy plans: Free, Basic, Family, Teacher and School. Playing every game is always free.",
     "heading": "Plans",
-    "intro": "Playing every game is free, and so is building with the free daily Builder messages. The Manipulatives and Figures are free for every teacher. A family plan adds extra Builder messages every month, and the Teacher plan adds the Hub, Ask Oomba and AI drafting in the Manipulatives and Figures.",
+    "intro": "Playing every game is free, and so is building with the free daily Builder messages. The Hub, the Manipulatives and Figures are free for every teacher. A family plan adds extra Builder messages every month, and the Teacher plan adds Ask Oomba and AI drafting in the Manipulatives and Figures.",
     "interval": {
       "label": "Billing period",
       "month": "Monthly",
@@ -9457,7 +9457,8 @@
       "li1": "Play every game",
       "li2": "Build games with the free daily Builder messages",
       "li3": "No card needed",
-      "start": "Start free"
+      "start": "Start free",
+      "li4": "For teachers: the Hub, the Manipulatives and Figures"
     },
     "basic": {
       "name": "Basic",
@@ -9506,7 +9507,7 @@
       "title": "School plans",
       "description": "Oomba Academy for schools: the Teacher plan for each of your teachers, at one price per teacher a year, paid by card or invoice.",
       "heading": "Oomba Academy for schools",
-      "intro": "Schools buy the Teacher plan for their teachers: the Hub, Ask Oomba and AI drafting in the Manipulatives and Figures, at one price per teacher a year, with unlimited students and no per-student charge. The Manipulatives and Figures are free for every teacher.",
+      "intro": "Schools buy the Teacher plan for their teachers: Ask Oomba and AI drafting in the Manipulatives and Figures, at one price per teacher a year, with unlimited students and no per-student charge. The Hub, the Manipulatives and Figures are free for every teacher.",
       "what": {
         "h": "What a school gets",
         "p1": "School admins see the plan and give the seats to teachers on the school's Billing tab. Families never see anything from class."
@@ -9563,7 +9564,7 @@
       "li4": "Cancel anytime",
       "start": "Start free trial",
       "manage": "My Teacher plan",
-      "li5": "The Hub, Ask Oomba and AI drafting in the Manipulatives and Figures"
+      "li5": "Ask Oomba and AI drafting in the Manipulatives and Figures"
     },
     "trial": {
       "title": "Teacher plan",
@@ -10280,7 +10281,7 @@
         "open": "Open My classes"
       },
       "watch": "Watch the one-minute video",
-      "plan": "The Classroom Dashboard comes with every class. The Manipulatives, their live rooms and Figures are free for every teacher. The Hub, Ask Oomba and AI drafting in the Manipulatives and Figures are available with the Teacher plan.",
+      "plan": "The Classroom Dashboard comes with every class. The Hub, the Manipulatives, their live rooms and Figures are free for every teacher. Ask Oomba and AI drafting in the Manipulatives and Figures are available with the Teacher plan.",
       "try": "Try it",
       "more": "Show all {count} tools",
       "less": "Show fewer",
@@ -11223,8 +11224,8 @@
       },
       "free": {
         "need": "A free option",
-        "oomba": "Every game, your classes, lessons, the gradebook and the Classroom Dashboard are free. The Manipulatives and Figures are free for every teacher. Drafting with AI is part of the Teacher plan.",
-        "oombaPlans": "Every game, your classes, lessons, the gradebook and the Classroom Dashboard are free. The Manipulatives and Figures are free for every teacher. The Teacher plan adds the Hub, Ask Oomba and AI drafting in the Manipulatives and Figures: <a href=\"{plans}\">see the plans</a>."
+        "oomba": "Every game, your classes, lessons, the gradebook and the Classroom Dashboard are free. The Hub, the Manipulatives and Figures are free for every teacher. Drafting with AI is part of the Teacher plan.",
+        "oombaPlans": "Every game, your classes, lessons, the gradebook and the Classroom Dashboard are free. The Hub, the Manipulatives and Figures are free for every teacher. The Teacher plan adds Ask Oomba and AI drafting in the Manipulatives and Figures: <a href=\"{plans}\">see the plans</a>."
       }
     },
     "why": {
@@ -12518,11 +12519,11 @@
     }
   },
   "teachersLive": {
-    "title": "Oomba Live: live quiz lessons for your class",
-    "description": "Put a live quiz race on the projector. Students join on any device with a 7-digit code, with no accounts, no typing and no ads.",
+    "title": "Oomba Live: live quizzes for your class",
+    "description": "Start a live quiz from your class Hub. Your students join from their desks and anyone else with a code or QR, on any device, with no ads.",
     "kicker": "Oomba Live for teachers",
-    "h1": "Live quiz lessons your whole class plays together",
-    "lead": "Put the lesson on the board. Students join on their own devices with a 7-digit code and race through your questions, on any subject, at any level. No ads, and nothing for students to type but the code.",
+    "h1": "Start a live activity from your class Hub",
+    "lead": "Open your class Hub and start a live quiz in a few taps, on any subject and at any level. Your students tap Join on their desks, anyone else joins with a code or QR, and everyone plays together. No ads, and nothing for your students to type.",
     "demo": {
       "h": "See it in one minute",
       "note": "A one-minute video with music and captions on screen: a teacher opens a Brain Board in Science, students join on their phones with a code and answer in two teams, then a child describes a game to the Builder, which makes it and plays it to check it works, and the child plays it. Last, a few of the learning games."
@@ -12534,36 +12535,36 @@
       "languages": "{count} languages"
     },
     "cta": {
-      "host": "Host a live lesson",
+      "host": "Host a live activity",
       "how": "See how it works",
       "join": "Joining a game? Type the code here"
     },
     "how": {
-      "h": "From questions to results in a few minutes",
-      "lead": "Real screens from a live lesson in a demo school with made-up names.",
+      "h": "From your class Hub to results in a few minutes",
+      "lead": "Real screens from a live activity in a demo school with made-up names.",
       "s1": {
-        "h": "Pick a lesson and your questions",
-        "p": "Choose Brain Board, then the questions: the question bank by subject and age (6 to 14), your own set, one a colleague shared, or the questions from one of your lesson plans.",
-        "alt": "The first step of hosting a live lesson, “What do you want to play?”: Brain Board, Would You Rather (Live) and Atlas Quest, each with how many players it suits."
+        "h": "Open your class Hub",
+        "p": "Press Start class in the Hub. Your students sign in at their desks, and the Hub shows who is here.",
+        "alt": "A class Hub during class: the teacher’s area, the teacher’s desk, a desk for each student with their lessons, and “Live, 5 of 5 here” at the top."
       },
       "s2": {
-        "h": "Show the code on the board",
-        "p": "Students go to the join page on their device and type the 7-digit code, or scan the QR code. Their names appear as they join.",
-        "alt": "The projector screen before the lesson starts: the Brain Board lobby with a card for each student who joined, a big 7-digit code, a QR code and how many players have joined."
+        "h": "Start a live activity",
+        "p": "It opens over the Hub, for your class. Pick Brain Board or another live activity, then the questions: the question bank by subject and age (6 to 14), your own set, one a colleague shared, or the questions from one of your lesson plans.",
+        "alt": "Setting up a live activity inside the Hub, “What do you want to play?”, with Brain Board picked for the class."
       },
       "s3": {
-        "h": "Students join in seconds",
-        "p": "No app and no sign-up for an open room. In a class room, your signed-in students join with their own accounts.",
-        "alt": "A student's phone on the join page, with the 7-digit code typed in."
+        "h": "Students join with a tap, or a code",
+        "p": "Students in the Hub tap Join on their desks, with no code. Share gives a 7-digit code, a link and a QR code for anyone else, like a guest or another class, and the projector shows them too.",
+        "alt": "The live activity running in the Hub: 5 of 5 joined, each player in the Brain Board lobby, and Share open with a 7-digit code, a QR code and the join link."
       },
       "s4": {
-        "h": "Everyone answers at once",
+        "h": "Everyone plays together",
         "p": "The question is on the board and the answer buttons are on every device. Right answers score more the faster they come.",
         "alt": "A student’s screen during a question: a Science question from the Brain Board worth 100 points, a timer and four answer buttons."
       },
       "s5": {
-        "h": "See who knows what",
-        "p": "How the class answered after each question, and at the end a results page by question and by student.",
+        "h": "Results land in Progress",
+        "p": "How the class answered after each question, then results by question and by student, saved in your class’s Progress.",
         "alt": "The projector screen showing how the class answered."
       }
     },
@@ -12613,7 +12614,7 @@
       "h": "Built for kids from the start",
       "li1": "Students can't type anything but the code: no chat, no free-text names, no comments.",
       "li2": "In an open room everyone gets a kind made-up nickname, like Brave Otter, never a real name.",
-      "li3": "A class room is for your own signed-in students only, and their scores go into your gradebook.",
+      "li3": "A live activity in your Hub is for your own signed-in students until you share its code, and their scores go into your gradebook.",
       "li4": "Codes end when the lesson ends, and students can report anything to you with one tap.",
       "link": "Read more on our <a href=\"{safety}\">safety page</a>."
     },
@@ -12623,7 +12624,7 @@
       "link": "Oomba Academy for teachers"
     },
     "start": {
-      "h": "Ready for your first live lesson?",
+      "h": "Ready for your first live activity?",
       "p": "Make a free grown-up account, or sign in with your school account. Pick a starter set and you can be playing in two minutes.",
       "signedIn": "You're signed in. Pick a lesson and open your room.",
       "kid": "Live games are hosted by teachers and other grown-ups. Ask your teacher for the code, then join here:",
@@ -12632,16 +12633,16 @@
     "faq": {
       "h": "Questions teachers ask about Oomba Live",
       "q1": "Is Oomba Live free?",
-      "a1": "Yes. Hosting live lessons, the starter question sets, your own sets and the results cost nothing, and so do the ready-made courses you can teach and give your students: {courses}. The optional <a href=\"{plans}\">Teacher plan</a> adds the paid tools: the Hub, Ask Oomba, AI drafting in the Manipulatives and Figures, and a shared daily pool of AI builds. The Manipulatives, their live rooms and Figures are free for every teacher.",
+      "a1": "Yes. Hosting live activities from your class Hub, the starter question sets, your own sets and the results cost nothing, and so do the ready-made courses you can teach and give your students: {courses}. The Hub, the Manipulatives, their live rooms and Figures are free for every teacher. The optional <a href=\"{plans}\">Teacher plan</a> adds Ask Oomba, AI drafting in the Manipulatives and Figures, and a shared daily pool of AI builds.",
       "q2": "Do my students need accounts?",
-      "a2": "Not for an open room: students type the code and get a made-up nickname. In a class room, they use the school accounts you made for them, and their scores go into your gradebook.",
+      "a2": "Your class joins from their desks in the Hub, with the school accounts you made for them, and their scores go into your gradebook. Anyone you give the code to with Share joins without an account and gets a made-up nickname.",
       "q3": "How many students can play?",
       "a3": "Up to {max} in a class room. A room open to anyone with the code takes up to {open} players when a parent or other grown-up hosts it, and up to {max} when a teacher does.",
       "q4": "Can I use my own questions?",
       "a4": "Yes, on any subject and at any level. Write a set of up to {items} questions with 2 to 4 answers each, paste one from a spreadsheet, let AI draft one for you to edit, or turn the questions from one of your lesson plans into a live quiz.",
       "q5": "What do students need?",
-      "a5": "Any device with an up-to-date browser: Chromebooks, tablets, laptops or phones. Nothing to install. You show the lesson on the board from your own computer.",
-      "a1NoCourses": "Yes. Hosting live lessons, the starter question sets, your own sets and the results cost nothing. The optional <a href=\"{plans}\">Teacher plan</a> adds the paid tools: the Hub, Ask Oomba, AI drafting in the Manipulatives and Figures, and a shared daily pool of AI builds. The Manipulatives, their live rooms and Figures are free for every teacher."
+      "a5": "Any device with an up-to-date browser: Chromebooks, tablets, laptops or phones. Nothing to install. You run the activity from your class Hub and show it on the board.",
+      "a1NoCourses": "Yes. Hosting live activities from your class Hub, the starter question sets, your own sets and the results cost nothing. The Hub, the Manipulatives, their live rooms and Figures are free for every teacher. The optional <a href=\"{plans}\">Teacher plan</a> adds Ask Oomba, AI drafting in the Manipulatives and Figures, and a shared daily pool of AI builds."
     },
     "own": {
       "h": "Your questions, your way",
@@ -13780,7 +13781,8 @@
     },
     "plan": {
       "on": "Available with the <a href=\"{plans}\">Teacher plan</a>",
-      "free": "Free for every teacher. Drafting with AI is part of the Teacher plan."
+      "free": "Free for every teacher. Drafting with AI is part of the Teacher plan.",
+      "hub": "Free for every teacher. Ask Oomba is part of the Teacher plan."
     },
     "hub": {
       "kicker": "The Hub",
@@ -14630,12 +14632,12 @@
     "haveCode": "Have a game code? Join",
     "join": "Join a game",
     "host": {
-      "title": "Host a live lesson now",
-      "h": "Host a live lesson now",
-      "lead": "Make a teacher account, pick a lesson, and your students join with a code. No student accounts, no email address, and it is free.",
+      "title": "Host a live activity now",
+      "h": "Host a live activity now",
+      "lead": "Make a teacher account and a class, then start a live activity from your class Hub. Students join from their desks, or with a code or QR. No email address needed.",
       "step1": "Make your teacher account: three boxes.",
-      "step2": "Pick a lesson and its questions.",
-      "step3": "Put the code on the board. Students join on any device."
+      "step2": "Make your class and open its Hub.",
+      "step3": "Start a live activity there. Students join from their desks, or with the code or QR."
     },
     "signup": {
       "h": "Your teacher account",
@@ -14711,7 +14713,7 @@
       "step3": "Add your students: paste their names, one per line. Each one gets a printable login card.",
       "step4": "Check your school's rules on the Settings tab. Chat between students is off unless you turn it on.",
       "teachersH": "How your teachers start",
-      "teachersText": "Teachers sign in and land on their Classroom page. Good first steps: open a class's Hub, hand out a lesson, a live game or a math tool to every desk, try a manipulative on the board, and ask Oomba to plan the day. The Hub, Ask Oomba and AI drafting in the Manipulatives and Figures are available with the Teacher plan. The Manipulatives and Figures are free for every teacher. The Classroom Dashboard is free for every class.",
+      "teachersText": "Teachers sign in and land on their Classroom page. Good first steps: open a class's Hub, hand out a lesson, a live activity or a math tool to every desk, try a manipulative on the board, and ask Oomba to plan the day. The Hub, the Manipulatives and Figures are free for every teacher. Ask Oomba and AI drafting in the Manipulatives and Figures are available with the Teacher plan. The Classroom Dashboard is free for every class.",
       "google": "If your school uses Google Classroom, teachers can connect it from their class page to bring in their rosters and send grades back.",
       "help": "Questions? Just reply to this email. A real person answers, usually within one school day.",
       "bye": "Welcome aboard,",

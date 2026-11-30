@@ -7,7 +7,7 @@
 // Pixel Panda, Rocket Otter, Ms. Rivera's Class at Sunny Hill Demo School... Each step in the light theme, and with --theme dark in the dark one
 // (<slug>-dark-p-390.webp ...; views/how.js shows those when the page is dark).
 //
-// Usage: npm run how-shots [-- --only parents|teachers|live|dash|tools] [-- --theme dark] [-- --keep]     (--keep leaves the temp data and PNGs)
+// Usage: npm run how-shots [-- --only parents|teachers|live|hub|dash|tools] [-- --theme dark] [-- --keep]     (--keep leaves the temp data and PNGs)
 //        [-- --slug <slug>] writes only that step's pictures (e.g. --only teachers --slug teachers-gradebook)
 //        COURSES (1 or 0) is passed to the server; unset is off, as on the live site.
 //        HOW_PORT=5990 (the server; the fake Stripe for the family step uses HOW_PORT + 1)
@@ -157,6 +157,12 @@ async function main() {
       await stop(app);
       app = await startApp({ ...env, MANIPULATIVES_USERS: 'msrivera', NODE_OPTIONS: `--import ${path.join(ROOT, 'scripts', 'how-ai-standin.mjs')}` });
       made.push(...await toolShots(shooter, ids));
+    }
+    if (!only || only === 'hub') {
+      // The Hub (HOMEROOM, on for Ms. Rivera; its first-run guide left out): a live game started from inside it.
+      await stop(app);
+      app = await startApp({ ...env, HOMEROOM: '1', HOMEROOM_USERS: 'msrivera', HOMEROOM_ONBOARDING: '0' });
+      made.push(...await hubShots(shooter, ids));
     }
     if (!only || only === 'parents') {
       // The same database, now with paid-plan pages on, for the family step.
@@ -554,6 +560,127 @@ async function liveShots({ person, shot }, ids) {
     await p.goto(results); await details(p);
     made.push({ slug: 'live-results', kind: 'phone', png: await shot(p, 'live-results-phone', { names: true, focus: '#lv-details', offset: 12 }) });
     await p.context().close();
+  }
+  for (const s of students) await s.p.context().close();
+  await host.context().close();
+  return made;
+}
+
+// ---------------------------------------------------------------- The Hub running a live game (/teachers/live, /teachers/host)
+// Live games start in a class's Hub (docs/decisions.md "Live games start in the Hub"): Ms. Rivera's Hub for her class,
+// class started and the five demo students at their desks. hub-class: the Hub with the desks; hub-pick: the live layer
+// opened in the Hub (/live?mode=board lands there, services/live-start.js) on Brain Board's questions; hub-live: the game
+// running in the layer, the class joined from their desks (Join on the desk's banner, no code), and Share open with the
+// join code, link and QR for anyone outside the class (the share card's picture). Desktop shots at 1152 x 720 (16:10,
+// saved 1024 and 2048 wide), like live-lobby, so nothing at the foot is cut; phone shots at 390 x 844.
+async function hubShots({ person, shot }, ids) {
+  const made = [];
+  const want = slug => !ONLY_SLUG || ONLY_SLUG === slug;
+  const big = p => p.setViewportSize({ width: 1152, height: 720 });
+  const hubPage = async (kind) => {
+    const p = await person(kind, 'MsRivera');
+    p.on('dialog', d => d.accept());
+    if (kind === 'desk') await big(p);
+    await p.goto(`/class/${ids.classId}/hub`);
+    await p.locator('#hr-dock').waitFor();
+    // No drawer open: the board (and the live layer over it) gets the whole width.
+    const open = p.locator('[data-hrrail][aria-pressed="true"]');
+    if (await open.count()) await open.first().click();
+    return p;
+  };
+  const host = await hubPage('desk');
+  await host.locator('#hr-dock [data-hr="golive"]').click();
+  await host.locator('#hr-dock [data-hr="end"]').waitFor();
+  // The class at their desks (the Hub's "5 of 5 here").
+  const students = [];
+  for (const [rosterName, username] of STUDENTS) {
+    const p = await person('phone', username);
+    await p.goto(`/class/${ids.classId}/desk`);
+    students.push({ rosterName, p });
+  }
+  await host.locator('#hr-live', { hasText: `${STUDENTS.length} of ${STUDENTS.length}` }).first().waitFor({ timeout: 20_000 }).catch(() => {});
+  // 1. The Hub: the desks fill the board (Fit), the class live.
+  const fit = async p => { const f = p.locator('#hr-zoom [data-hr="fit"]').first(); if (await f.count()) await f.click().catch(() => {}); await p.waitForTimeout(800); };
+  // Closer than Fit on the desktop, so the desks and their names read: two steps in, then the board dragged up so the
+  // desks sit in the middle (the teacher's area above them, the dock under them).
+  const closer = async p => {
+    await fit(p);
+    for (let i = 0; i < 2; i++) { await p.locator('#hr-zoom [data-hr="zin"]').click(); await p.waitForTimeout(250); }
+    const desk = await p.locator('.hr-desk, [data-desk]').first().boundingBox().catch(() => null);
+    const stage = await p.locator('#hr-stage, .hr-stage').first().boundingBox();
+    if (desk && stage) {
+      const x = stage.x + 24, y = stage.y + stage.height * 0.85, dy = (stage.y + stage.height * 0.42) - desk.y;
+      await p.mouse.move(x, y); await p.mouse.down(); await p.mouse.move(x, y + dy / 2, { steps: 6 }); await p.mouse.move(x, y + dy, { steps: 6 }); await p.mouse.up();
+    }
+    await p.waitForTimeout(600);
+  };
+  if (want('hub-class')) {
+    await closer(host);
+    made.push({ slug: 'hub-class', kind: 'desk', png: await shot(host, 'hub-class-desk', { names: true }) });
+    const ph = await hubPage('phone'); await closer(ph);
+    made.push({ slug: 'hub-class', kind: 'phone', png: await shot(ph, 'hub-class-phone', { names: true }) });
+    await ph.context().close();
+  }
+  // 2. The live layer in the Hub, Brain Board picked: its questions.
+  const openLayer = async p => {
+    await p.goto(`/live?mode=board&class=${ids.classId}`);
+    await p.waitForURL(/\/class\/[^/]+\/hub/);
+    await p.locator('.hr-liveplayer:not([hidden]) .hr-liveframe').waitFor();
+    const ui = p.frameLocator('.hr-liveframe');
+    await ui.locator('#lv-new').waitFor();
+    await p.waitForTimeout(1200);
+    return ui;
+  };
+  const ui = await openLayer(host);
+  // The first step, "What do you want to play?", with Brain Board picked (/live?mode=board opens on its questions).
+  const firstStep = async p => { const back = p.frameLocator('.hr-liveframe').locator('#lv-nav [data-go="back"]'); if (await back.isVisible().catch(() => false)) await back.click(); await p.waitForTimeout(800); };
+  if (want('hub-pick')) {
+    await firstStep(host);
+    made.push({ slug: 'hub-pick', kind: 'desk', png: await shot(host, 'hub-pick-desk', { names: true }) });
+    const ph = await hubPage('phone'); await openLayer(ph); await firstStep(ph);
+    made.push({ slug: 'hub-pick', kind: 'phone', png: await shot(ph, 'hub-pick-phone', { names: true }) });
+    await ph.context().close();
+  }
+  // 3. The room opens in the layer: Next through the setup until the host screen.
+  const framePath = p => p.evaluate(() => { try { return document.querySelector('.hr-liveframe').contentWindow.location.pathname; } catch { return ''; } });
+  for (let i = 0; i < 12 && !(await framePath(host)).startsWith('/live/host/'); i++) {
+    const next = ui.locator('#lv-nav [data-go="next"]');
+    if (await next.isVisible().catch(() => false)) await next.click(); else await ui.locator('#lv-new [type="submit"]:visible').first().click().catch(() => {});
+    await host.waitForTimeout(700);
+  }
+  if (!(await framePath(host)).startsWith('/live/host/')) throw new Error('hub: the live room did not open in the layer');
+  // Each student taps Join on the banner their desk shows.
+  for (const s of students) await s.p.locator('[data-lgjoin]').first().click({ timeout: 20_000 });
+  await host.locator('.hr-liveplayer [data-lgcount]', { hasText: String(STUDENTS.length) }).waitFor({ timeout: 30_000 });
+  // Share: the code, link and QR on the layer.
+  const share = async p => {
+    await p.locator('.hr-liveplayer [data-lg="share"]:not([hidden])').click();
+    await p.locator('#hr-lgsharebox:not([hidden]) [data-lgqr] svg').waitFor();
+    await p.waitForTimeout(2500);   // (the host screen reloads once on Share)
+    // The join link names the site, not this throwaway server (shot() does that for text, not for an input's value).
+    await p.evaluate(() => { const i = document.getElementById('hr-lglink'); if (i) i.value = i.value.replace(/^https?:\/\/[^/]+/, 'https://oomba.ai'); });
+  };
+  await share(host);
+  // The host screen scrolls inside the layer: scrolled the least it takes for no button or heading to sit across the
+  // picture's foot or the layer's top (at 1152 x 720 the Settings and Sound on buttons were cut in half at the foot).
+  const st = await host.evaluate(() => {
+    const f = document.querySelector('.hr-liveframe'), d = f.contentDocument, se = d.scrollingElement;
+    const fr = f.getBoundingClientRect(), h = Math.min(se.clientHeight, innerHeight - fr.top);   // (what shows of the frame)
+    const boxes = [...d.querySelectorAll('button, a.btn, h1, h2, h3, p, li, .lv-frame')].filter(e => e.offsetParent).map(e => { const r = e.getBoundingClientRect(); return [r.top + se.scrollTop, r.bottom + se.scrollTop]; });
+    for (let t = 0; t <= 120; t++) if (!boxes.some(([a, b]) => (a < t + h + 6 && b > t + h - 6) || (t && a < t + 4 && b > t - 4))) { se.scrollTop = t; return t; }
+    return -1;
+  });
+  if (st < 0) throw new Error('hub: no clean foot for the host screen');
+  made.push({ slug: 'hub-live', kind: 'desk', png: await shot(host, 'hub-live-desk', { names: true }) });
+  if (want('hub-live')) {
+    // The same on her phone: the Hub opens the running game in its layer; Share there.
+    const ph = await hubPage('phone');
+    await ph.goto(`/live?mode=board&class=${ids.classId}`);
+    await ph.waitForURL(/\/class\/[^/]+\/hub/);
+    await ph.locator('.hr-liveplayer:not([hidden]) .hr-liveframe').waitFor();
+    await share(ph);
+    made.push({ slug: 'hub-live', kind: 'phone', png: await shot(ph, 'hub-live-phone', { names: true }) });
+    await ph.context().close();
   }
   for (const s of students) await s.p.context().close();
   await host.context().close();

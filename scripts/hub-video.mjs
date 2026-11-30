@@ -638,7 +638,7 @@ async function film({ open, ctxs, errors, W0, BASE }) {
   const capList = [...new Set(parts.flatMap(p => p.caps.map(c => c.text || '')))];
   for (const [i, text] of capList.entries()) capFiles.set(text, await picture(capHtml(text), path.join(capDir, `cap${i}.png`), CAP));
   const title = await picture(cardHtml('The Hub in 2 minutes', 'Run your whole class from one board.', false), path.join(WORK, 'title.png'), H);
-  const endCard = await picture(cardHtml('The Hub.', 'Available with the Teacher plan.', true), path.join(WORK, 'end.png'), H);
+  const endCard = await picture(cardHtml('The Hub.', 'Free for every teacher.', true), path.join(WORK, 'end.png'), H);
   const files = [{ file: path.join(WORK, 'p-title.mp4'), caps: [] }];
   files[0].dur = cardPart(title, 3.2, files[0].file);
   for (const [i, p] of parts.entries()) { const file = path.join(WORK, `p${i}.mp4`); files.push({ file, caps: p.caps, dur: encodePart(p, file, t => capFiles.get(t)) }); }
@@ -652,7 +652,7 @@ async function film({ open, ctxs, errors, W0, BASE }) {
   files.forEach((f, i) => f.caps.forEach((c, j) => { if (!c.text) return; const a = starts[i] + c.at, b = starts[i] + (f.caps[j + 1] ? f.caps[j + 1].at : f.dur - 0.5); if (b - a > 0.2) cues.push([a + 0.1, Math.min(dur, b), c.text]); }));
   for (let i = cues.length - 1; i > 0; i--) if (cues[i][2] === cues[i - 1][2]) { cues[i - 1][1] = cues[i][1]; cues.splice(i, 1); }
   for (let i = 1; i < cues.length; i++) cues[i][0] = Math.max(cues[i][0], cues[i - 1][1] + 0.05);
-  cues.push([starts.at(-1) + 0.3, dur, 'The Hub. Available with the Teacher plan.']);
+  cues.push([starts.at(-1) + 0.3, dur, 'The Hub. Free for every teacher.']);
   fs.writeFileSync(path.join(OUT, `${NAME}.en.vtt`), `WEBVTT\n\n${cues.map(([a, b, t], i) => `${i + 1}\n${vttTime(a)} --> ${vttTime(b)}\n${t}`).join('\n\n')}\n`);
   // the poster: the board with every desk live (the first part, a little after the pictures arrive)
   const pi = files.findIndex(f => f.caps.some(c => /open, live\.$/.test(c.text || '')));

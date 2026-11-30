@@ -9,8 +9,9 @@
 // A block, or a list item written { li, when, unless }, may depend on what is true for this teacher today
 // (email-templates.js FEATURES, filled in by services/nudges.js renderFor): `when` names features that must all be on,
 // `unless` features that must all be off. hasClass: the teacher teaches a class; classroom: Google Classroom sync is on
-// (GOOGLE_CLASSROOM with Sign in with Google); tools: the Teacher plan's teaching tools, the Manipulatives and Figures,
-// are on for plan holders (paid plans public, MANIPULATIVES and FIGURES on); chat: the Oomba chat is on for them
+// (GOOGLE_CLASSROOM with Sign in with Google); tools: the teaching tools, the Manipulatives and Figures, are on (paid
+// plans public, MANIPULATIVES and FIGURES on; free for every teacher since docs/decisions.md "Manipulatives and Figures
+// free for every teacher (29 Nov)", so no line calls them a Teacher plan extra); chat: the Oomba chat is on for them
 // (COMPANION, paid plans public, their school hasn't turned it off). A feature not given is off, so a line about it is
 // left out rather than promised.
 //
@@ -75,10 +76,9 @@ export default {
         // classes, where each class opens on its Hub.
         { cta: { label: 'Open my classes →', path: '/teach' }, when: 'hub' },
         { cta: { label: 'Build my first lesson →', path: '/teach/make' }, unless: 'hub' },
-        // update (Nov 2026): what the trial opens. The Manipulatives and Figures are Teacher plan only, under Teaching
-        // tools in the teacher's top bar ("Figures and the Manipulatives: Teacher plan only").
-        // update (welcome refresh): named as on the homepage, "available with the Teacher plan".
-        { p: 'The Manipulatives and Figures are available with the Teacher plan, so your trial opens them under **Teaching tools** in your top bar. Figures makes worksheets and tests from figures drawn to scale, with the answers worked out.', when: 'tools' },
+        // update (30 Nov): the Manipulatives and Figures are free for every teacher (docs/decisions.md "Manipulatives
+        // and Figures free for every teacher (29 Nov)"), under Teaching tools in the teacher's top bar.
+        { p: 'The Manipulatives and Figures are free for every teacher, under **Teaching tools** in your top bar. Figures makes worksheets and tests from figures drawn to scale, with the answers worked out.', when: 'tools' },
         { p: 'Every class also gets the Classroom Dashboard, free: timers, your schedule, class jobs and points for the projector.' },
         { tour: TOUR },
         { p: 'Questions? Just reply, it comes straight to me. For anything time-sensitive, email Greg@oomba.ai.' },
@@ -144,9 +144,10 @@ export default {
         { p: 'Your free trial ends on **{trialEndDate}**.' },
         // update (Nov 2026): was "To keep everything (your classes, the games you've made, your students' progress) add
         // a card", which #5 contradicts ("your classes are saved"). Now: what the plan keeps, then what stays anyway.
-        { p: "To keep the Teacher plan's extras (the Manipulatives, Figures, the Oomba chat and more Builder messages a day for you and your classes), add a card and stay on the plan.", when: ['tools', 'chat'] },
-        { p: "To keep the Teacher plan's extras (the Manipulatives, Figures and more Builder messages a day for you and your classes), add a card and stay on the plan.", when: 'tools', unless: 'chat' },
-        { p: "To keep the Teacher plan's extras, like more Builder messages a day for you and your classes, add a card and stay on the plan.", unless: 'tools' },
+        // update (30 Nov): the Manipulatives and Figures are free for every teacher, so they are not among the extras.
+        { p: "To keep the Teacher plan's extras (the Oomba chat and more Builder messages a day for you and your classes), add a card and stay on the plan.", when: 'chat' },
+        { p: "To keep the Teacher plan's extras, like more Builder messages a day for you and your classes, add a card and stay on the plan.", unless: 'chat' },
+        { p: 'The Manipulatives and Figures stay free for every teacher.', when: 'tools' },
         { p: "It's one yearly price for unlimited students, with no per-student fees. Your classes, the lessons you've made and your students' progress stay either way." },
         { p: "If your school would rather pay by invoice or purchase order, just reply and I'll set it up." },
         // update (Nov 2026): was "Keep my classes →" (they are kept anyway).
@@ -162,7 +163,8 @@ export default {
         { p: "Your Oomba trial has ended. Nothing was charged. Your classes and lessons are saved, so if you come back, everything's right where you left it." },
         // update (Nov 2026): what stops, and that students are never cut off ("Students never pay": an assigned Figure
         // step and a running Manipulatives room keep working when the plan lapses).
-        { p: "The Teacher plan's extras, like the Manipulatives and Figures, are paused for now. Anything you already assigned keeps working for your students.", when: 'tools' },
+        // update (30 Nov): the Manipulatives and Figures are free for every teacher, so they stay open.
+        { p: "The Teacher plan's extras are paused for now. The Manipulatives and Figures stay free for every teacher, and anything you already assigned keeps working for your students.", when: 'tools' },
         // update (Nov 2026): was "Reactivate my classes →": the classes never stopped. /trial offers a used trial
         // "Get the Teacher plan".
         { cta: { label: 'Get the Teacher plan →', path: '/trial' } },
