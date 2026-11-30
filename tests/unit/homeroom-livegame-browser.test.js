@@ -649,9 +649,12 @@ test('every Live games card opens the game\'s own board while the class joins, n
   await T.ctx.close();
 });
 
-test('the standalone /live pages are as before outside Homeroom: chrome, no framing', { timeout: 60000 }, async t => {
+test('the /live pages outside Homeroom\'s frame: chrome, no framing; /live itself goes to the Hub (docs/decisions.md "Live games start in the Hub")', { timeout: 60000 }, async t => {
   if (skip) return t.skip(skip);
-  const T = await open(teacher, `/live?mode=board&class=${cls.id}`, LAPTOP);
+  const H0 = await open(teacher, `/live?mode=board&class=${cls.id}`, LAPTOP);
+  await H0.page.waitForURL(/\/class\/[^/]+\/hub/);
+  await H0.ctx.close();
+  const T = await open(teacher, `/live?mode=board&class=${cls.id}&in=hr`, LAPTOP);
   await T.page.waitForSelector('#lv-new');
   assert.ok(await T.page.locator('footer.foot').count() >= 1, 'the site footer');
   const r = await T.page.evaluate(async () => { const x = await fetch(location.href); return { csp: x.headers.get('content-security-policy'), xfo: x.headers.get('x-frame-options') }; });

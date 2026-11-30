@@ -66,7 +66,7 @@ async function spellByTaps(f, word) {
 }
 async function openRoom(host, { rounds = '1', secs = '60', tiles = false } = {}) {
   await login(host, TEACHER.username, TEACHER.password);
-  await host.goto('/live');
+  await host.goto('/live?in=hr');
   await host.locator('label.lv-pick', { has: host.locator('input[value="mode:doodle"]') }).click();
   await liveStep(host, 'questions');
   await expect(host.locator('#lv-doodle-opts')).toBeVisible();

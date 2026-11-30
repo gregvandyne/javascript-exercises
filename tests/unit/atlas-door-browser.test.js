@@ -166,7 +166,7 @@ test('a teacher from Homeroom Games and Live games: the door (Play, Host live, B
   await T.ctx.close();
 });
 
-test('a teacher from the game page: the door at 1366 and 390; Play, Build a lesson, and Host live to /live?mode=atlas', { timeout: 280000 }, async t => {
+test('a teacher from the game page: the door at 1366 and 390; Play, Build a lesson, and Host live to the class\'s Hub', { timeout: 280000 }, async t => {
   if (skip) return t.skip(skip);
   const T = await open(teacher, '/g/atlas-quest', LAPTOP);
   await T.page.click('#playbtn');
@@ -184,10 +184,13 @@ test('a teacher from the game page: the door at 1366 and 390; Play, Build a less
   assert.ok(col.every(b => Math.abs(b.x - col[0].x) < 2) && col[1].y > col[0].y, 'one column at 390');
   assert.ok(await f.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no sideways scroll at 390');
   await shot(T.page, 'door-teacher-390');
-  // Host live: the live game's setup, the mode picked
+  // Host live: /live?mode=atlas, which takes the teacher to the class's Hub with the live layer open, the mode picked
+  // (docs/decisions.md "Live games start in the Hub")
   await f.click('#aq-door-host');
-  await T.page.waitForURL(/\/live\?mode=atlas$/);
-  await T.page.waitForSelector('#lv-new');
+  await T.page.waitForURL(new RegExp(`/class/${cls.id}/hub`));
+  await T.page.waitForSelector('.hr-liveplayer:not([hidden]) .hr-liveframe', { timeout: 20000 });
+  assert.match(await T.page.$eval('.hr-liveframe', fr => fr.src), /\/live\?mode=atlas&class=/);
+  await T.page.frameLocator('.hr-liveframe').locator('#lv-new').waitFor({ timeout: 20000 });
   assert.deepEqual(T.errors, []);
   await T.ctx.close();
 });

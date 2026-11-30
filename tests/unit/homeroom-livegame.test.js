@@ -135,12 +135,15 @@ test('the live pages in Homeroom\'s frame: no chrome, framed by this site only; 
   const host = await as(reyes)(`/live/host/${s.id}`, { headers: FRAMED, cookie: 'hr_lv=1' });
   assert.equal(host.status, 200);
   assert.match(host.headers.get('content-security-policy'), /frame-ancestors 'self'/);
-  // on their own (a tab, not a frame): exactly as before, the cookie or not
-  for (const [p, o] of [[`/live?mode=board&class=${cls.id}`, {}], [`/live?mode=board&class=${cls.id}&in=hr`, {}], [`/live/host/${s.id}`, { cookie: 'hr_lv=1' }]]) {
+  // on their own (a tab, not a frame): never framed, the cookie or not
+  for (const [p, o] of [[`/live?mode=board&class=${cls.id}&in=hr`, {}], [`/live/host/${s.id}`, { cookie: 'hr_lv=1' }]]) {
     const x = await as(reyes)(p, o);
     assert.match(x.headers.get('content-security-policy'), /frame-ancestors 'none'/, p); assert.equal(x.headers.get('x-frame-options'), 'DENY', p);
   }
-  assert.match((await as(reyes)(`/live?mode=board&class=${cls.id}`)).text, /<footer class="foot"/);
+  assert.match((await as(reyes)(`/live?mode=board&class=${cls.id}&in=hr`)).text, /<footer class="foot"/);
+  // /live on its own goes to the class's Hub with the live layer open (docs/decisions.md "Live games start in the Hub")
+  const own = await as(reyes)(`/live?mode=board&class=${cls.id}`);
+  assert.equal(own.status, 302); assert.equal(own.headers.get('location'), `/class/${cls.id}/hub?live=mode%3Dboard`);
   // a framed page that is not a live page is not opened up
   const other = await as(reyes)('/join?in=hr', { headers: FRAMED });
   assert.equal(other.headers.get('x-frame-options'), 'DENY');

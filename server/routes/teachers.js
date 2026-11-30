@@ -458,7 +458,7 @@ router.get('/teachers', (req, res) => {
   const tryBtn = (cls = 'lp-btn lp-btn-onink lp-btn-big') => (list[0] ? html`<a class="${cls}" href="${keepLang(req, `/play/${list[0].slug}`)}" rel="nofollow">${ico('▶️', { size: 18 })} ${t('teachers.cta.try')}</a>` : '');
   // Host a live lesson now: the second button, for anyone who may host or might (signed out, a guest), never a child.
   const hostBtn = liveOn() && !(req.user && !req.user.is_guest && !canHost(req.user))
-    ? html`<a class="lp-btn lp-btn-ghost lp-btn-big" href="${canHost(req.user) ? '/live/quick' : '/teachers/host'}" id="host-now" data-cta="host">${ico('📡', { size: 24 })} ${el(t, 'span', 'quickLive.cta')}</a>` : '';
+    ? html`<a class="lp-btn lp-btn-ghost lp-btn-big" href="${canHost(req.user) ? '/live' : '/teachers/host'}" id="host-now" data-cta="host">${ico('📡', { size: 24 })} ${el(t, 'span', 'quickLive.cta')}</a>` : '';
   // ?sent=1: the thank-you after the form (nothing it said is shown back); ?failed=1: a form sent without JavaScript
   // that needs fixing (the JavaScript form shows each field's own message instead).
   const sent = req.query.sent === '1', failed = req.query.failed === '1';

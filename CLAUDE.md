@@ -11,6 +11,8 @@ Oomba really does, so the two move in sync.
   - activities and kits: `canvas`, `kit`, `kit2`, `figures`, the manipulatives;
   - lessons and lesson plans: `seed-lessons`, `seed-library`, the lesson builder (`server/builder/lesson.js`);
   - what the chat can act on: chat actions and tools, assigning, the library and its folders, worksheets, the Hub.
+  - live games: they start only in a class's Hub (its live layer); /live and every Host live link redirect there
+    (docs/decisions.md "Live games start in the Hub"), so guidance never sends a teacher to a Live page or tab.
 - The guidance: `server/builder/*-rules.js` (generated from the `docs/*-api.md` builder sections), `plan.js`
   (HELP_BRIEF, the briefs), `prompt.js`, and the chat's system prompt and tool descriptions
   (`server/services/companion*.js`, `companion-actions/`).

@@ -1,0 +1,187 @@
+// Live games start in the Hub (docs/decisions.md "Live games start in the Hub"), on the server:
+//   - no Live in the teacher's or school admin's top bar or phone tab bar; kids and students keep Join a game;
+//   - /live on its own: one class with a Hub -> its Hub with ?live=<the preselect> (game, mode, cl, step, starter, set
+//     kept); ?class= picks the class; several -> "Which class?" (each class's Hub, the preselect kept); no class -> "Make a
+//     class" first; classes without a Hub (no Teacher plan) -> the setup page as before, for the class only;
+//     /live/quick -> /live; never a 404;
+//   - the setup page in the Hub's layer (?in=hr): no "Anyone with the code", the class fixed, My question sets and Turn
+//     your notes into a lesson linked (a tab of their own);
+//   - Share: the join link (/join#<code>) and its QR for the game's host; before it, only the class's students join;
+//     after it, anyone with the code (a guest, another school's account), and players see nicknames only;
+//   - results: Back goes to the class's Overview > Progress (Live games history), New game to the class's Hub flow.
+import './_setup.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+const { config } = await import('../../server/config.js');
+config.anthropicKey = '';
+config.manipulatives = true;
+config.liveClassroom = true;
+const { q } = await import('../../server/db.js');
+const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
+const S = await import('../../server/services/schools.js');
+const LS = await import('../../server/services/classlive-sessions.js');
+const LST = await import('../../server/services/live-start.js');
+const games = await import('../../server/services/games.js');
+const { shellFor } = await import('../../server/views/layout.js');
+const { createApp } = await import('../../server/app.js');
+const TOOLS = await import('./_tools-plan.js');
+TOOLS.plansOn();
+
+let server, base;
+test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
+test.after(() => { for (const s of LS.openSessions()) LS.endSession(s.id); server.close(); });
+const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+async function call(p, { body, cookie = '', headers = {} } = {}) {
+  const h = { ...headers, ...(cookie ? { cookie } : {}) };
+  if (body !== undefined) h['content-type'] = 'application/json';
+  const r = await fetch(base + p, { method: body !== undefined ? 'POST' : 'GET', headers: h, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
+  const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
+  return { status: r.status, text, json, location: r.headers.get('location') };
+}
+const as = who => (p, o = {}) => call(p, { ...o, cookie: `${who ? cookieFor(who.id) : ''}${o.cookie ? `; ${o.cookie}` : ''}` });
+
+const boss = createUser({ username: 'LihBoss', password: 'secret123', role: 'admin' });
+const oak = S.createSchool(boss, { name: 'Hub Live Oak' }).school;
+const staff = (n, role = 'teacher') => getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n, role }).user.id);
+const reyes = staff('Ms Reyes'), kim = staff('Mr Kim'), nova = staff('Ms Nova'), plain = staff('Mr Plain'), head = staff('Dr Head', 'admin');
+for (const u of [reyes, kim]) TOOLS.givePlan(u.id);
+const cls = S.createClass(boss, oak.id, { name: 'Room 9', teacherId: reyes.id }).class;
+const k1 = S.createClass(boss, oak.id, { name: 'Kim A', teacherId: kim.id, grade: '4' }).class;
+const k2 = S.createClass(boss, oak.id, { name: 'Kim B', teacherId: kim.id }).class;
+const pc = S.createClass(boss, oak.id, { name: 'Plain Room', teacherId: plain.id }).class;
+const kid = (n, c) => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, c.id, u.id); return getUser(u.id); };
+const ada = kid('Ada', cls);
+const outsider = createUser({ username: 'LihOutsider', password: 'secret123' });
+Object.assign(config, { homeroom: true, homeroomUsers: [reyes, kim].map(u => u.username.toLowerCase()), manipulativesUsers: [reyes.username.toLowerCase()] });
+const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
+{
+  const g = games.createGame(official.id, { title: 'Brain Board' });
+  const v = games.addVersion(g.id, fs.readFileSync('seed-games/brain-board.html', 'utf8'), { createdBy: official.id, safetyStatus: 'pass' });
+  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug='brain-board', icon='🌟' WHERE id=?", v.id, g.id);
+}
+const hub = (c, live) => `/class/${c.id}/hub?live=${encodeURIComponent(live)}`;
+const topnav = s => (/<nav class="topnav"[\s\S]*?<\/nav>/.exec(s) || [''])[0];
+const tabbar = s => (/<nav class="tabbar"[\s\S]*?<\/nav>/.exec(s) || [''])[0];
+
+test('no Live in the top bar or the phone tab bar for teachers and school admins; kids and students keep Join a game', async () => {
+  for (const u of [reyes, head]) {
+    const s = shellFor(getUser(u.id), {});
+    assert.ok(!s.top.some(([k]) => k === 'live') && !s.tabs.some(([k]) => k === 'live'), u.username);
+    const page = (await as(u)('/teach')).text;
+    assert.doesNotMatch(topnav(page) + tabbar(page), /href="\/live"/, `${u.username}: no Live link`);
+  }
+  assert.match((await as(ada)('/classes')).text, /class="btn joinnow[^"]*" href="\/join"/, 'a student keeps Join a game');
+});
+
+test('/live on its own: one class -> its Hub with the live layer, every preselect kept; ?class= picks it', async () => {
+  const me = as(reyes);
+  assert.equal((await me('/live')).location, hub(cls, '1'));
+  for (const [qs, live] of [['game=g123', 'game=g123'], ['mode=board', 'mode=board'], ['cl=cl1&step=s1', 'cl=cl1&step=s1'], ['starter=bank%3Aa8', 'starter=bank%3Aa8'], ['set=set%3Aabc', 'set=set%3Aabc'],
+    [`mode=wyr&class=${cls.id}`, 'mode=wyr'], ['mode=board&junk=1', 'mode=board']]) {
+    const r = await me(`/live?${qs}`);
+    assert.equal(r.status, 302, qs); assert.equal(r.location, hub(cls, live), qs);
+  }
+  // the address helpers agree (services/live-start.js)
+  assert.equal(LST.hubLive(cls.id, { game: 'x', mode: 'board', other: 'y' }), hub(cls, 'game=x&mode=board'));
+  // /live/quick: no Quick game any more, on to /live (the class kept)
+  assert.equal((await me('/live/quick')).location, '/live');
+  assert.equal((await me(`/live/quick?class=${cls.id}`)).location, `/live?class=${cls.id}`);
+  // and the Hub page itself opens
+  assert.equal((await me(hub(cls, 'mode=board'))).status, 200);
+});
+
+test('several classes: "Which class?", each going to its Hub with the preselect; ?class= goes straight there', async () => {
+  const r = await as(kim)('/live?mode=board');
+  assert.equal(r.status, 200);
+  assert.match(r.text, /<h1>[\s\S]*?Which class\?<\/h1>/);
+  const links = [...r.text.matchAll(/<a class="lv-aud lv-classpick-a" href="([^"]+)">/g)].map(m => m[1].replace(/&amp;/g, '&'));
+  assert.deepEqual(links, [hub(k1, 'mode=board'), hub(k2, 'mode=board')]);
+  assert.match(r.text, /Kim A[\s\S]*?4[\s\S]*?Kim B/);
+  assert.equal((await as(kim)(`/live?class=${k2.id}&game=g9`)).location, hub(k2, 'game=g9'));
+  // a class that is not theirs is not picked
+  assert.equal((await as(kim)(`/live?class=${cls.id}`)).status, 200);
+});
+
+test('no class: "Make a class" first, never a 404 and never a room outside a class', async () => {
+  for (const p of ['/live', '/live?mode=board', '/live?game=x', '/live?in=hr']) {
+    const r = await as(nova)(p);
+    assert.equal(r.status, 200, p);
+    assert.match(r.text, /Start a live game/);
+    assert.match(r.text, /<a class="btn btn-primary btn-big" id="lv-make-class" href="\/teach\?new=class">/);
+    assert.doesNotMatch(r.text, /id="lv-new"/, 'no setup form');
+  }
+});
+
+test('classes without a Hub (no Teacher plan): the setup page as before, for the class only; never "Anyone with the code"', async () => {
+  const r = await as(plain)(`/live?mode=board&class=${pc.id}`);
+  assert.equal(r.status, 200);
+  assert.match(r.text, /id="lv-new"/);
+  assert.doesNotMatch(r.text, /name="audience" value="open"|Anyone with the code/);
+  assert.match(r.text, /name="audience" value="class" checked/);
+});
+
+test('the setup page in the Hub\'s layer: no "Anyone with the code", the class fixed, My question sets and Turn your notes into a lesson', async () => {
+  const r = await as(reyes)(`/live?mode=board&class=${cls.id}&in=hr`);
+  assert.equal(r.status, 200);
+  assert.doesNotMatch(r.text, /value="open"|Anyone with the code|Guests get a made-up name/);
+  assert.match(r.text, /<input type="hidden" id="lv-class" name="classId" value="[^"]+" data-name="Room 9">/);
+  assert.match(r.text, /<div class="lv-auds" hidden>/);
+  const links = (/<p class="small lv-setlinks" id="lv-setlinks">[\s\S]*?<\/p>/.exec(r.text) || [''])[0];
+  assert.match(links, /<a href="\/live\/sets" target="_blank" rel="noopener">[\s\S]*?My question sets<\/a>/);
+  assert.match(links, /<a href="\/teach\/make" target="_blank" rel="noopener">[\s\S]*?Turn your notes into a lesson<\/a>/);
+  // they open for the teacher
+  for (const p of ['/live/sets', '/teach/make']) assert.equal((await as(reyes)(p)).status, 200, p);
+  assert.match((await as(reyes)('/live/sets')).text, /class="backlink" href="\/tools"/, 'My question sets: back to Teaching tools, not /live');
+});
+
+test('Share: the join link and QR for anyone; before it only the class joins, after it anyone with the code, with nicknames', async () => {
+  const r = LS.createSession(reyes, { mode: 'board', audience: 'class', classId: cls.id, starter: 'bank:board:a8:math+science', replace: true });
+  assert.ok(r.ok, r.code);
+  const s = r.session;
+  const C = `/api/homeroom/${cls.id}`;
+  // before Share: a guest and an outsider's account cannot join with the code
+  assert.equal((await as(null)('/api/live/join', { body: { code: s.code } })).status, 401);
+  assert.equal((await as(outsider)('/api/live/join', { body: { code: s.code } })).status, 403);
+  assert.equal((await as(reyes)(`${C}/livegame`)).json.game.shared, false);
+  // nobody else shares it: another teacher (not the class's), a student
+  assert.equal((await as(kim)(`${C}/livegame/share`, { body: {} })).status, 404);
+  assert.equal((await as(ada)(`${C}/livegame/share`, { body: {} })).status, 404);
+  const sh = await as(reyes)(`${C}/livegame/share`, { body: {} });
+  assert.equal(sh.status, 200, sh.text);
+  assert.equal(sh.json.code, s.code);
+  assert.equal(sh.json.url, `${base}/join#${s.code}`);
+  assert.equal(sh.json.at, `${base.replace(/^https?:\/\//, '')}/join`);
+  assert.match(sh.json.qr, /^<svg[\s\S]*<\/svg>$/);
+  assert.equal(s.shared, true);
+  assert.equal((await as(reyes)(`${C}/livegame`)).json.game.shared, true);
+  // after: a guest and another account join with the code; the class's student still joins from the desk
+  const g = await as(null)('/api/live/join', { body: { code: s.code } });
+  assert.equal(g.status, 200, g.text);
+  const o = await as(outsider)('/api/live/join', { body: { code: s.code } });
+  assert.equal(o.status, 200, o.text);
+  assert.equal((await as(ada)(`/api/desk/${cls.id}/livegame`, { body: {} })).status, 200);
+  const kinds = [...s.seats.values()].map(x => x.kind).sort();
+  assert.deepEqual(kinds, ['account', 'guest', 'student']);
+  // players see nicknames only (account names in the Teacher view)
+  assert.equal(LS.nameModeFor(s, 'player'), 'nicknames');
+  const adaSeat = s.seats.get(s.byUser.get(ada.id));
+  assert.equal(LS.nameFor(s, adaSeat, 'player'), adaSeat.nick);
+  LS.endSession(s.id);
+});
+
+test('results: Back goes to the class\'s Overview > Progress (Live games history), New game to the class\'s Hub flow', async () => {
+  const r = LS.createSession(reyes, { mode: 'board', audience: 'class', classId: cls.id, starter: 'bank:board:a8:math+science', replace: true });
+  assert.ok(r.ok, r.code);
+  const s = r.session;
+  s.startedAt = Date.now() - 60e3;
+  LS.endSession(s.id, 'ended');
+  const res = await as(reyes)(`/live/results/${s.id}`);
+  assert.equal(res.status, 200, res.text.slice(0, 300));
+  assert.match(res.text, new RegExp(`<a class="backlink" href="/class/${cls.id}/progress#live-games"><span class="flip" aria-hidden="true">←</span> Room 9</a>`));
+  assert.match(res.text, new RegExp(`<a class="btn" id="lv-new-game" href="/live\\?class=${cls.id}">`));
+  assert.doesNotMatch(res.text, /class="backlink" href="\/live"/);
+  // the saved run too (from the database)
+  const saved = q.get('SELECT id FROM live_runs WHERE class_id=? ORDER BY ended_at DESC LIMIT 1', cls.id);
+  if (saved && saved.id !== s.id) assert.match((await as(reyes)(`/live/results/${saved.id}`)).text, /class="backlink" href="\/class\/[^"]+\/progress#live-games"/);
+});

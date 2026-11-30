@@ -5318,7 +5318,8 @@
             "done": "Le jeu en direct de {class} est ouvert : les élèves le rejoignent depuis la page de leur classe.",
             "open": "Ouvrir l’écran de l’animateur",
             "results": "Ses résultats vont sur la page Progrès de la classe une fois le jeu joué et terminé.",
-            "progress": "Voir les progrès de la classe"
+            "progress": "Voir les progrès de la classe",
+            "openHub": "Ouvrir dans le Hub"
           },
           "end": {
             "ask": "Terminer le jeu en direct « {title} » ?",
@@ -5593,7 +5594,9 @@
         "host": "Lancer en direct",
         "big": "Ouvrir dans Studio",
         "bigShort": "Studio",
-        "showBig": "Afficher dans l’aperçu"
+        "showBig": "Afficher dans l’aperçu",
+        "hostHub": "Lancer en direct",
+        "hostHubHint": "Les jeux en direct se lancent dans le Hub de ta classe"
       },
       "asg": {
         "noClass": "Tu n’as pas encore de classe à qui l’assigner. Crée d’abord une classe, puis touche à nouveau Assigner.",
@@ -6512,7 +6515,16 @@
       "joinedOf": "{count} connectés sur {total} dans le Hub",
       "notYet": "Pas encore là",
       "inGame": "Dans {title}",
-      "notSelect": "Les leçons en direct s’animent, elles ne se distribuent pas. Désactivez Sélectionner pour en lancer une."
+      "notSelect": "Les leçons en direct s’animent, elles ne se distribuent pas. Désactivez Sélectionner pour en lancer une.",
+      "share": "Partager",
+      "shareTitle": "Faire rejoindre d’autres personnes",
+      "shareText": "Toute personne qui a ce lien ou ce code peut rejoindre, même en dehors de la classe, comme un intervenant ou une autre classe. Les joueurs ne voient que des surnoms.",
+      "shareCode": "Ou va sur {at} et tape le code",
+      "shareLink": "Lien pour rejoindre",
+      "shareCopy": "Copier le lien",
+      "shareCopied": "Lien copié",
+      "shareDesks": "Tes élèves rejoignent toujours depuis leur bureau, sans code.",
+      "shareClose": "Fermer"
     },
     "homeroom-multi": {
       "selected": "{count} sélectionnés",
@@ -11143,6 +11155,13 @@
         "who": "Qui peut rejoindre",
         "teams": "Équipes"
       }
+    },
+    "start": {
+      "pickTitle": "Quelle classe ?",
+      "pickLead": "Les jeux en direct se lancent dans le Hub de ta classe. Choisis la classe qui joue.",
+      "noneTitle": "Lancer un jeu en direct",
+      "noneLead": "Les jeux en direct se lancent dans le Hub de ta classe, où tes élèves rejoignent la partie depuis leur bureau. Crée d’abord une classe, puis lance un jeu en direct depuis son Hub.",
+      "makeClass": "Créer une classe"
     }
   },
   "match": {
@@ -17756,6 +17775,11 @@
       "flashcards": {
         "desc": "Un paquet de cartes à retourner, associer et réviser.",
         "go": "Créer des cartes"
+      },
+      "liveQuestions": {
+        "name": "Questions des jeux en direct",
+        "desc": "Des séries de questions pour les jeux en direct que tu lances dans le Hub. Crée les tiennes, ou laisse Oomba les préparer à partir de tes notes.",
+        "go": "Mes séries de questions"
       }
     },
     "recent": {

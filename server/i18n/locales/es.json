@@ -5318,7 +5318,8 @@
             "done": "El juego en vivo de {class} está abierto: los estudiantes entran desde la página de su clase.",
             "open": "Abrir la pantalla del anfitrión",
             "results": "Sus resultados pasan a la página de Progreso de la clase cuando el juego se juega y se termina.",
-            "progress": "Ver el progreso de la clase"
+            "progress": "Ver el progreso de la clase",
+            "openHub": "Abrir en el Hub"
           },
           "end": {
             "ask": "¿Terminar el juego en vivo «{title}»?",
@@ -5593,7 +5594,9 @@
         "host": "Presentar en vivo",
         "big": "Abrir en Studio",
         "bigShort": "Studio",
-        "showBig": "Verla en la vista previa"
+        "showBig": "Verla en la vista previa",
+        "hostHub": "Empezar un juego en vivo",
+        "hostHubHint": "Los juegos en vivo empiezan en el Hub de tu clase"
       },
       "asg": {
         "noClass": "Todavía no tienes una clase a la que asignarlo. Crea una clase primero y vuelve a tocar Asignar.",
@@ -6512,7 +6515,16 @@
       "joinedOf": "{count} dentro de {total} en el Hub",
       "notYet": "Aún no entra",
       "inGame": "En {title}",
-      "notSelect": "Las lecciones en vivo se dirigen, no se reparten. Desactiva Seleccionar para dirigir una."
+      "notSelect": "Las lecciones en vivo se dirigen, no se reparten. Desactiva Seleccionar para dirigir una.",
+      "share": "Compartir",
+      "shareTitle": "Que se unan otras personas",
+      "shareText": "Cualquiera con este enlace o código puede unirse, también personas de fuera de la clase, como un invitado u otra clase. Los jugadores solo ven apodos.",
+      "shareCode": "O ve a {at} y escribe el código",
+      "shareLink": "Enlace para unirse",
+      "shareCopy": "Copiar enlace",
+      "shareCopied": "Enlace copiado",
+      "shareDesks": "Tus alumnos siguen uniéndose desde su pupitre, sin código.",
+      "shareClose": "Cerrar"
     },
     "homeroom-multi": {
       "selected": "{count} seleccionadas",
@@ -11143,6 +11155,13 @@
         "who": "Quién puede unirse",
         "teams": "Equipos"
       }
+    },
+    "start": {
+      "pickTitle": "¿Qué clase?",
+      "pickLead": "Los juegos en vivo empiezan en el Hub de tu clase. Elige la clase que va a jugar.",
+      "noneTitle": "Empezar un juego en vivo",
+      "noneLead": "Los juegos en vivo empiezan en el Hub de tu clase, donde tus alumnos se unen desde su pupitre. Primero crea una clase y luego empieza un juego en vivo desde su Hub.",
+      "makeClass": "Crear una clase"
     }
   },
   "match": {
@@ -17756,6 +17775,11 @@
       "flashcards": {
         "desc": "Un mazo de tarjetas para voltear, emparejar y repasar.",
         "go": "Crear tarjetas"
+      },
+      "liveQuestions": {
+        "name": "Preguntas para juegos en vivo",
+        "desc": "Conjuntos de preguntas para los juegos en vivo que empiezas en el Hub. Crea los tuyos o deja que Oomba los prepare a partir de tus notas.",
+        "go": "Mis conjuntos de preguntas"
       }
     },
     "recent": {

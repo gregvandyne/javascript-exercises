@@ -65,7 +65,7 @@ test('live: every view at every size, light and dark', async ({ browser }) => {
   const hctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const host = await hctx.newPage();
   await login(host, TEACHER.username, TEACHER.password);
-  await host.goto('/live');
+  await host.goto('/live?in=hr');
   await host.locator('label.lv-pick', { has: host.locator('input[value="mode:doodle"]') }).click();
   await liveStep(host, 'questions');
   await host.selectOption('#lv-doodle-level', '3'); await host.selectOption('#lv-doodle-rounds', '2'); await host.selectOption('#lv-doodle-secs', '100');

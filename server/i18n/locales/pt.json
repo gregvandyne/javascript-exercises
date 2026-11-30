@@ -5319,7 +5319,8 @@
             "done": "O jogo ao vivo de {class} está aberto: os alunos entram pela página da turma.",
             "open": "Abrir a tela de quem conduz",
             "results": "Os resultados vão para a página de Progresso da turma quando o jogo for jogado e encerrado.",
-            "progress": "Ver o progresso da turma"
+            "progress": "Ver o progresso da turma",
+            "openHub": "Abrir no Hub"
           },
           "end": {
             "ask": "Encerrar o jogo ao vivo “{title}”?",
@@ -5594,7 +5595,9 @@
         "host": "Apresentar ao vivo",
         "big": "Abrir no Estúdio",
         "bigShort": "Estúdio",
-        "showBig": "Ver na pré-visualização"
+        "showBig": "Ver na pré-visualização",
+        "hostHub": "Começar um jogo ao vivo",
+        "hostHubHint": "Os jogos ao vivo começam no Hub da sua turma"
       },
       "asg": {
         "noClass": "Você ainda não tem uma turma para atribuir. Crie uma turma primeiro e toque em Atribuir de novo.",
@@ -6513,7 +6516,16 @@
       "joinedOf": "{count} de {total} no Hub entraram",
       "notYet": "Ainda não entrou",
       "inGame": "Em {title}",
-      "notSelect": "Aulas ao vivo são conduzidas, não distribuídas. Desative Selecionar para conduzir uma."
+      "notSelect": "Aulas ao vivo são conduzidas, não distribuídas. Desative Selecionar para conduzir uma.",
+      "share": "Compartilhar",
+      "shareTitle": "Deixar outras pessoas entrarem",
+      "shareText": "Qualquer pessoa com este link ou código pode entrar, inclusive quem não é da turma, como um convidado ou outra turma. Os jogadores só veem apelidos.",
+      "shareCode": "Ou acesse {at} e digite o código",
+      "shareLink": "Link para entrar",
+      "shareCopy": "Copiar link",
+      "shareCopied": "Link copiado",
+      "shareDesks": "Seus alunos continuam entrando pela própria mesa, sem código.",
+      "shareClose": "Fechar"
     },
     "homeroom-multi": {
       "selected": "{count} selecionados",
@@ -11145,6 +11157,13 @@
         "who": "Quem pode entrar",
         "teams": "Equipes"
       }
+    },
+    "start": {
+      "pickTitle": "Qual turma?",
+      "pickLead": "Os jogos ao vivo começam no Hub da sua turma. Escolha a turma que vai jogar.",
+      "noneTitle": "Começar um jogo ao vivo",
+      "noneLead": "Os jogos ao vivo começam no Hub da sua turma, onde os alunos entram pela própria mesa. Primeiro crie uma turma e depois comece um jogo ao vivo pelo Hub dela.",
+      "makeClass": "Criar uma turma"
     }
   },
   "match": {
@@ -17758,6 +17777,11 @@
       "flashcards": {
         "desc": "Um baralho de cartões para virar, combinar e revisar.",
         "go": "Criar cartões"
+      },
+      "liveQuestions": {
+        "name": "Perguntas para jogos ao vivo",
+        "desc": "Conjuntos de perguntas para os jogos ao vivo que você começa no Hub. Crie os seus ou deixe o Oomba prepará-los a partir das suas anotações.",
+        "go": "Meus conjuntos de perguntas"
       }
     },
     "recent": {

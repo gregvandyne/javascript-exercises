@@ -463,7 +463,29 @@ export function dashBody(req, { s, token, nicks, presets, saveSupport = false, c
 
 /** /live: pick a game or mode, a question set, who can join, then open the room (a data-api form: works without the
  *  page script). */
-export function landingBody(req, { forClass = null, modes, groups, sets, starters, classes, family, pre, recent, maxPlayers, origin, prefs = null, teamsOn = false, cohost = null, bank = null, wyr = null, atlas = null, tug = null, doodle = null }) {
+/**
+ * /live outside the Hub's layer (docs/decisions.md "Live games start in the Hub"; services/live-start.js): "Which
+ * class?" (pick: the teacher's classes with a Hub, each going to its Hub with the live layer open, the game kept) or
+ * "Make a class" first (none: nobody hosts outside a class). links: { hub(c), make }.
+ */
+export function startBody(req, { pick = null, make = '/teach?new=class', hub = () => '#' }) {
+  const t = req.t;
+  if (pick) {
+    return html`<div class="lv lv-start" data-lv-page="start-pick">
+  <h1>${ico('📡', { size: 32 })} ${t('live.start.pickTitle')}</h1>
+  <p class="lead">${t('live.start.pickLead')}</p>
+  <ul class="lv-auds lv-classpick" id="lv-classpick">${pick.map(c => html`<li><a class="lv-aud lv-classpick-a" href="${hub(c)}"><span class="lv-aud-e" aria-hidden="true">${ico('🍎', { size: 28 })}</span><span class="lv-aud-t"><span dir="auto">${c.name}</span>${c.grade ? html`<span class="small muted lv-classpick-g" dir="auto">${c.grade}</span>` : ''}</span></a></li>`)}</ul>
+</div>`;
+  }
+  return html`<div class="lv lv-start empty" data-lv-page="start-none">
+  <div class="emo">${ico('📡', { size: 56 })}</div>
+  <h1>${t('live.start.noneTitle')}</h1>
+  <p>${t('live.start.noneLead')}</p>
+  <p><a class="btn btn-primary btn-big" id="lv-make-class" href="${make}">${ico('🍎', { size: 20 })} ${t('live.start.makeClass')}</a></p>
+</div>`;
+}
+
+export function landingBody(req, { forClass = null, inHub = false, modes, groups, sets, starters, classes, family, pre, recent, maxPlayers, origin, prefs = null, teamsOn = false, cohost = null, bank = null, wyr = null, atlas = null, tug = null, doodle = null }) {
   const t = req.t;
   // part 4: invites to co-host and games this account co-hosts (only inside Oomba: no email, no push)
   const ch = cohost || { invites: [], on: [] };
@@ -510,7 +532,9 @@ export function landingBody(req, { forClass = null, modes, groups, sets, starter
   // Doodle Hoot Live: the starter's language, level, rounds and time, else the page's language, Easy, 2 rounds, 80 s.
   const dd = st && st.kind === 'doodle' ? st.doodle : null;
   const ddLang = dd ? dd.lang : doodle ? doodle.lang : 'en', ddLvl = dd ? dd.lvl : 1;
-  const audiences = [classes.length ? 'class' : null, family ? 'family' : null, 'open'].filter(Boolean);
+  // No "Anyone with the code" (docs/decisions.md "Live games start in the Hub"): a live game is for a class (or a
+  // grown-up's family); a game running in the Hub is shared with anyone else from the layer's Share.
+  const audiences = [classes.length ? 'class' : null, family && !inHub ? 'family' : null].filter(Boolean);
   const audDefault = pre.audience && audiences.includes(pre.audience) ? pre.audience : audiences[0];
   // Steps, as in the Builder's setup (/build/new): what to play, its questions (only for a game that asks them), who is
   // playing, then a check and "Open the room". One form throughout (the same fields and API as before); public/js/
@@ -613,16 +637,16 @@ export function landingBody(req, { forClass = null, modes, groups, sets, starter
           ${bank.subjects.map(x => html`<label class="lv-check"><input type="checkbox" name="bankBoard" value="${x.id}"${bk.board.includes(x.id) ? raw(' checked') : ''}> ${x.name}</label>`)}</div></fieldset>
         <p class="small muted lv-bank-hint">${t('live.bankUi.bankHint')}</p>
       </div>` : ''}
-      <a class="small" href="/live/sets">${t('live.landing.newSet')}</a>
+      <p class="small lv-setlinks" id="lv-setlinks"><a href="/live/sets"${inHub ? raw(' target="_blank" rel="noopener"') : ''}>${ico('❓', { size: 16 })} ${t('live.landing.mySets')}</a> · <a href="/teach/make"${inHub ? raw(' target="_blank" rel="noopener"') : ''}>${ico('📝', { size: 16 })} ${t('live.make.title')}</a></p>
     </fieldset>`)}
     ${step('who', 2, html`
     <fieldset class="lv-group"><legend class="sr-only">${t('live.landing.who')}</legend>
-      <div class="lv-auds">${audiences.map(a => html`<label class="lv-aud">${radio('audience', a, a === audDefault)}<span class="lv-aud-e" aria-hidden="true">${{ class: '🍎', family: '🏡', open: '🔑' }[a]}</span><span class="lv-aud-t">${t(`live.landing.audience.${a}`)}</span>${tick}</label>`)}</div>
+      <div class="lv-auds"${audiences.length < 2 ? raw(' hidden') : ''}>${audiences.map(a => html`<label class="lv-aud">${radio('audience', a, a === audDefault)}<span class="lv-aud-e" aria-hidden="true">${{ class: '🍎', family: '🏡' }[a]}</span><span class="lv-aud-t">${t(`live.landing.audience.${a}`)}</span>${tick}</label>`)}</div>
       <div class="lv-fields">
-      ${classes.length ? html`<div class="field"><label for="lv-class">${t('live.landing.classPick')}</label><select class="input" id="lv-class" name="classId">${classes.map(c => html`<option value="${c.id}"${pre.classId === c.id ? raw(' selected') : ''}>${c.name}</option>`)}</select></div>` : ''}
+      ${inHub && forClass ? html`<input type="hidden" id="lv-class" name="classId" value="${forClass.id}" data-name="${forClass.name}">`
+        : classes.length ? html`<div class="field"><label for="lv-class">${t('live.landing.classPick')}</label><select class="input" id="lv-class" name="classId">${classes.map(c => html`<option value="${c.id}"${pre.classId === c.id ? raw(' selected') : ''}>${c.name}</option>`)}</select></div>` : ''}
       <div class="field"><label for="lv-max">${t('live.landing.maxPlayers')}</label><input class="input" id="lv-max" name="maxPlayers" type="number" inputmode="numeric" min="2" max="${maxPlayers}" value="${maxPlayers}" data-ceiling="${maxPlayers}" aria-describedby="lv-max-hint"><p class="small muted" id="lv-max-hint" data-tpl="${t('live.landing.maxHint', { max: '{max}' })}"></p></div>
       </div>
-      <p class="small muted">${t('live.landing.openHint')}</p>
     </fieldset>
     ${teamsOn ? html`<div class="lv-group" id="lv-teams-landing">${teamsRow(t, { n: prefs && prefs.teams && prefs.teams.on ? prefs.teams.n : 0, scoring: prefs && prefs.teams ? prefs.teams.scoring : 'avg' })}</div>` : ''}`)}
     ${step('open', 3, html`
@@ -655,7 +679,7 @@ function logClock(req, at, zone) {
   try { return new Intl.DateTimeFormat(req.locale || 'en', { hour: '2-digit', minute: '2-digit', ...(zone ? { timeZone: zone } : {}) }).format(new Date(at)); }
   catch { return new Date(at).toISOString().slice(11, 16); }
 }
-export function resultsBody(req, { id = '', title, mode = '', players = [], items = [], teams = [], scoring = null, guests = 0, nicks = [], csv = null, saved = false, gradebook = false, nameMode = 'nicknames',
+export function resultsBody(req, { id = '', classId = null, title, mode = '', players = [], items = [], teams = [], scoring = null, guests = 0, nicks = [], csv = null, saved = false, gradebook = false, nameMode = 'nicknames',
   presets = [], still = 0, quiz = false, againRun = false, homework = false, setId = null, classes = [], limited = false, runLog = [], hostActs = true, playerCount = null, logZone = null, guestRun = false, keepScores = false }) {
   const t = req.t;
   const nameOf = p => (typeof p.name === 'number' ? nicks[p.name] || '' : p.name || '');
@@ -708,7 +732,7 @@ export function resultsBody(req, { id = '', title, mode = '', players = [], item
     ${missedOk && hostActs ? html`<form class="lv-inline" data-api="/api/live/sessions"><input type="hidden" name="fromRun" value="${id}"><input type="hidden" name="only" value="missed"><button class="btn btn-wrap" type="submit">${t('live.results.playMissed')}</button><p class="err form-err" aria-live="polite"></p></form>` : ''}
     ${still && hostActs ? html`<form class="lv-inline" data-api="/api/live/sessions" id="lv-play-again"><input type="hidden" name="again" value="${id}"><button class="btn btn-primary" type="submit">${t('live.results.playAgain')}</button> <span class="small muted" id="lv-still">${t('live.results.stillHere', { count: still })}</span><p class="err form-err" aria-live="polite"></p></form>`
       : againRun && hostActs ? html`<form class="lv-inline" data-api="/api/live/sessions"><input type="hidden" name="againRun" value="${id}"><button class="btn" type="submit">${t('live.results.playAgainTeams')}</button><p class="err form-err" aria-live="polite"></p></form>` : ''}
-    <a class="btn" href="/live">${t('live.results.newGame')}</a>
+    <a class="btn" id="lv-new-game" href="${classId ? `/live?class=${encodeURIComponent(classId)}` : '/live'}">${t('live.results.newGame')}</a>
     <button class="btn" type="button" id="lv-print" data-print>${t('live.results.print')}</button>
   </div>
   ${homework && hostActs && setId && quiz && classes.length ? html`<details class="lv-group lv-homework" id="lv-homework"><summary class="btn">${ico('📚', { size: 18 })} ${t('live.results.homework')}</summary>

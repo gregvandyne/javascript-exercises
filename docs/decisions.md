@@ -19385,3 +19385,38 @@ unlabeled icons, End class was hidden in the ⋯ menu, the left panel was crampe
 - Tests: tests/unit/hub-layout-browser.test.js (one drawer at a time and kept after a reload, Start class before and End
   class during live, the chat over the board with the board's width unchanged and above the dock, 1024 and 390 with no
   bare icons and nothing sideways, dark mode).
+
+## Live games start in the Hub (30 Nov)
+
+The owner approved running live games only from a class's Hub: one place to start them, where the class already is,
+and no hosting outside a class.
+
+- **No Live in the bars.** Teachers and school admins have no Live in the top bar or the phone's tab bar
+  (views/layout.js shellFor: Classroom · Teaching tools, and Me on phones). Kids and students keep Join a game and
+  joining from their desks.
+- **Every start goes to the Hub** (services/live-start.js, routes/live.js GET /live). /live on its own, and every old
+  link to it (?game=, ?mode=, ?cl= and ?step=, ?class=, ?set=, ?starter=: Studio's Host live, Find Oomba lessons, /learn,
+  a game's page, a lesson's Host live, the Oomba chat's cards, the marketing pages, saved links), redirects to the
+  class's Hub as /class/<id>/hub?live=<the preselect>; the Hub (public/js/homeroom.js) opens its live layer with it
+  preselected (or the game already running) and drops the parameter from the address. The class is the one ?class= or
+  the lesson names, else the teacher's one class with a Hub; with several, "Which class?" (the wizard's own cards);
+  with none, "Make a class" first. Never a 404. /live/quick and /teachers/host for a host go on to /live: there is no
+  Quick game page any more. The layer's own setup page (?in=hr, then the frame's cookie) and the host, Teacher view and
+  results pages are unchanged.
+- **Teachers without the Hub** (no Teacher plan, or HOMEROOM off) still get the setup page at /live, for their class
+  only; a grown-up's family game is the same. Nobody hosts outside a class or a family.
+- **No "Anyone with the code" in the setup page.** In the Hub the class is fixed. While a game runs, Share on the layer's
+  bar (public/js/homeroom-livegame.js; POST /api/homeroom/:id/livegame/share, its host or a co-host) shows the room's
+  own join link (/join#<code>), its 7-digit code and QR code. Sharing opens the class's room to anyone with the code (a
+  guest presenter, a combined class: classlive-access.js joinCheck, session.shared), and from then on players see
+  nicknames only (account names stay in the Teacher view), because people from outside the class are in it. Only the
+  class's students' scores are saved, as before. The class's students still join from their desks with no code.
+- **Questions stay reachable.** The setup page's question step links My question sets (/live/sets) and Turn your notes
+  into a lesson (/teach/make), in a tab of their own from the layer; Teaching tools' Make has a "Live game questions"
+  card with both. /live/sets goes back to Teaching tools.
+- **Results** go back to the class's Overview > Progress (Live games history), and New game to the class's Hub flow.
+- **The Oomba chat**: its system prompt says live games start in the class's Hub (no Live tab, no Quick game, Share for
+  anyone), the host-live how-to opens /live (the Hub) and names the Hub's own buttons, the hostLive card opens the class's
+  Hub, and the build card's button reads "Start a live game".
+- Tests: tests/unit/live-in-hub.test.js, tests/unit/live-in-hub-browser.test.js, nav-roles, tools-home,
+  homeroom-livegame.

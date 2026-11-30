@@ -5732,7 +5732,8 @@
             "done": "The live game for {class} is open: students join from their class page.",
             "open": "Open the host screen",
             "results": "Its results go on the class's Progress page once the game is played and ended.",
-            "progress": "See the class's Progress"
+            "progress": "See the class's Progress",
+            "openHub": "Open it in the Hub"
           },
           "end": {
             "ask": "End the live game “{title}”?",
@@ -6007,7 +6008,9 @@
         "host": "Host live",
         "big": "Open in Studio",
         "bigShort": "Studio",
-        "showBig": "Show in the preview"
+        "showBig": "Show in the preview",
+        "hostHub": "Start a live game",
+        "hostHubHint": "Live games start in your class's Hub"
       },
       "asg": {
         "noClass": "You have no class to assign it to yet. Make a class first, then tap Assign again.",
@@ -7525,7 +7528,16 @@
       "joinedOf": "{count} joined of {total} in the Hub",
       "notYet": "Not joined yet",
       "inGame": "In {title}",
-      "notSelect": "Live lessons are hosted, not handed out. Turn off Select to host one."
+      "notSelect": "Live lessons are hosted, not handed out. Turn off Select to host one.",
+      "share": "Share",
+      "shareTitle": "Let others join",
+      "shareText": "Anyone with this link or code can join, also people outside the class, like a guest presenter or another class. Players see nicknames only.",
+      "shareCode": "Or go to {at} and type the code",
+      "shareLink": "Join link",
+      "shareCopy": "Copy link",
+      "shareCopied": "Link copied",
+      "shareDesks": "Your students still join from their desks, with no code.",
+      "shareClose": "Close"
     },
     "homeroom-multi": {
       "selected": "{count} selected",
@@ -12450,6 +12462,13 @@
         "who": "Who can join",
         "teams": "Teams"
       }
+    },
+    "start": {
+      "pickTitle": "Which class?",
+      "pickLead": "Live games start in your class's Hub. Pick the class that is playing.",
+      "noneTitle": "Start a live game",
+      "noneLead": "Live games start in your class's Hub, where your students join from their desks. Make a class first, then start a live game from its Hub.",
+      "makeClass": "Make a class"
     }
   },
   "match": {
@@ -19372,6 +19391,11 @@
       "flashcards": {
         "desc": "A deck of cards to flip, match and quiz.",
         "go": "Make flashcards"
+      },
+      "liveQuestions": {
+        "name": "Live game questions",
+        "desc": "Question sets for the live games you start in the Hub. Make your own, or let Oomba draft them from your notes.",
+        "go": "My question sets"
       }
     },
     "recent": {

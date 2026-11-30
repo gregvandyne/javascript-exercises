@@ -73,8 +73,9 @@ test('a teacher\'s key pages say "lesson", never "game"', async () => {
   for (const w of ['Teaching tools', 'New lesson', 'My library', 'Find Oomba lessons']) assert.ok(b.includes(w), `/tools: ${w}`);
   assert.ok(!b.includes('All my lessons'), '/build: no All my lessons');
   noGame(b, '/build');
-  // the Live tab and the host page (the projector: a join code, not a "lesson code")
-  const live = await call('/live', { user: tia });
+  // the live setup (in the Hub's layer: docs/decisions.md "Live games start in the Hub") and the host page (the
+  // projector: a join code, not a "lesson code")
+  const live = await call('/live?in=hr', { user: tia });
   assert.match(visible(live.text), /Host a live lesson/);
   const s = open(tia, { mode: 'battle', audience: 'class', classId: cls.id, starter: 'bank:mixed:a8:5' });
   const host = await call(`/live/host/${s.id}`, { user: tia });

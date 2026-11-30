@@ -94,7 +94,7 @@ test('a school admin\'s My school (in the account menu) opens their school; Make
   // Desktop: Classroom · Teaching tools · Live; the avatar opens the account menu: the card (Me), Learn, Read, My school, Settings.
   await head.setViewportSize({ width: 1280, height: 800 });
   await head.goto('/teach?all=1');
-  expect(await head.locator('.topnav .navlink').evaluateAll(l => l.map(a => a.getAttribute('href')))).toEqual(['/teach', '/tools', '/live']);
+  expect(await head.locator('.topnav .navlink').evaluateAll(l => l.map(a => a.getAttribute('href')))).toEqual(['/teach', '/tools']);
   await head.locator('.topbar .acctpick summary').click();
   expect(await head.locator('.acct-menu a').evaluateAll(l => l.map(a => a.getAttribute('href')).filter(h => !h.includes('theme=')))).toEqual(['/me', '/learn', '/read', '/school', '/me/settings']);
   await hctx.close(); await admin.context().close();

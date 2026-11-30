@@ -6,8 +6,8 @@
 //   POST /api/teachers/host-signup the sign-up: a staff account in a school of one (as /trial makes, with no checkout,
 //                                  no email and no plan), signed in, on to /live/quick. The same address limits as
 //                                  every other sign-up.
-//   GET  /live/quick               the "Quick game" chooser: a live mode and ready questions from the question bank
-//                                  (subject, level), the last pick preselected; ?class=<id> opens it for a class.
+//   GET  /live/quick               goes on to /live (no "Quick game" chooser: live games start in a class's Hub,
+//                                  docs/decisions.md "Live games start in the Hub"); ?class=<id> is kept.
 //   POST /api/live/quick           opens the room ({ mode, subject, level, classId?, last? }); last=1 is the class
 //                                  card's one tap: the last pick again (or the standard one).
 // The room is an ordinary live room (services/classlive-sessions.js): without a class it is an open room, where every
@@ -16,20 +16,18 @@
 // an AI. Everything answers 404 while LIVE_CLASSROOM=0.
 import { Router } from 'express';
 import { html, raw } from '../views/html.js';
-import { page, notFound, signedOut, VERSION } from '../views/layout.js';
+import { page, signedOut, VERSION } from '../views/layout.js';
 import * as auth from '../auth.js';
 import { audit } from '../db.js';
 import { tHtml } from '../i18n/index.js';
 import * as S from '../services/schools.js';
 import * as LS from '../services/classlive-sessions.js';
 import * as A from '../services/classlive-access.js';
-import * as R from '../services/classlive-results.js';
 import * as funnel from '../services/funnel.js';
 import { cleanText } from '../services/textfilter.js';
 import { rateLimit, allow, count, ipOf, SIGNUP } from '../services/ratelimit.js';
-import { pickerFor } from '../live/bank/index.js';
 import { ico } from '../views/icon.js';
-import { QUICK_COUNT, MODE_KEY, quickModes, quickPick, quickPlan, openQuick } from '../services/quick-live.js';
+import { quickPlan, openQuick } from '../services/quick-live.js';
 
 // The pick and the room-opening code live in services/quick-live.js (Oomba's hostLive action opens the same room).
 export { QUICK_COUNT, levelForGrade, quickPick, quickPlan, openQuick, pickLine } from '../services/quick-live.js';
@@ -41,7 +39,6 @@ const on = (req, res, next) => (LS.liveOn() ? next() : next('router'));
 const HEAD = `<link rel="stylesheet" href="/css/quick-live.css?v=${VERSION}">`;
 const el = (t, tag, key, vars = {}, attrs = '') => raw(`<${tag}${attrs}${t.own(key) ? '' : ' lang="en" dir="ltr"'}>${tHtml(t, key, vars)}</${tag}>`);
 const clip = (v, n) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, n);
-const MODE_ICON = { battle: '⚡', 'quest-race': '🏝️', board: '🌟' };
 const classFor = (u, id) => { const c = id ? S.getClass(String(id)) : null; return c && !c.archived_at && S.teaches(u, c.id) ? c : null; };
 
 // ---------------------------------------------------------------- /teachers/host: the way in
@@ -120,38 +117,13 @@ const hostOnly = (req, res, next) => {
   // Signed out: the short sign-up; a child's account: the join page (as /live does).
   return res.redirect(302, signedOut(req.user) ? HOST_URL : '/join');
 };
+// No "Quick game" any more (docs/decisions.md "Live games start in the Hub"): every live game starts in a class's Hub.
+// /live/quick (and /teachers/host for a host, the sign-up after it) goes on to /live, which takes the teacher to their
+// class's Hub with the live layer open, asks "Which class?", or says "Make a class" first. The class is kept.
 router.get(QUICK_URL, on, hostOnly, (req, res) => {
-  const t = req.t, u = req.user;
-  const c = classFor(u, req.query.class);
-  if (req.query.class && !c) return notFound(req, res);
-  const pick = quickPick(u, c);
-  const bank = pickerFor(req.locale);
-  const old = LS.hostSession(u.id);
-  const openRoom = old && old.phase !== 'ended' ? old : null;
-  const radio = (name, value, label, checked, extra = '') => html`<label class="ql-opt"><input type="radio" name="${name}" value="${value}"${checked ? raw(' checked') : ''}><span class="ql-opt-in">${label}${extra}</span></label>`;
-  const recent = R.hostRuns(u.id, 3);
+  const c = classFor(req.user, req.query.class);
   res.set('Cache-Control', 'no-store');
-  page(req, res, { title: t('quickLive.quick.title'), active: 'live', head: HEAD, ...(c ? { back: `/class/${c.id}`, backLabel: c.name } : {}),
-    body: html`<div class="ql">
-  <h1>${ico('⚡', { size: 36 })} ${el(t, 'span', 'quickLive.quick.h')}</h1>
-  ${c ? el(t, 'p', 'quickLive.quick.forClass', { name: c.name }, ' class="lead" id="ql-for"') : el(t, 'p', 'quickLive.quick.open', {}, ' class="lead" id="ql-for"')}
-  ${openRoom ? html`<p class="notice" id="ql-open-room" role="status">${el(t, 'span', 'quickLive.quick.hasOpen', { title: openRoom.title })} <a class="btn btn-sm" href="/live/host/${openRoom.id}">${t('teach.home.openLive')}</a></p>` : ''}
-  <form class="panel ql-form" data-api="/api/live/quick" id="ql-quick" novalidate>
-    ${c ? html`<input type="hidden" name="classId" value="${c.id}">` : ''}
-    <fieldset class="ql-set"><legend>${el(t, 'span', 'quickLive.quick.mode')}</legend>
-      <div class="ql-opts ql-modes">${quickModes().map(m => radio('mode', m, html`<span class="ql-ico" aria-hidden="true">${MODE_ICON[m]}</span><b>${t(`live.mode.${MODE_KEY[m]}`)}</b>`, m === pick.mode, html`<span class="small muted">${t(`live.mode.${MODE_KEY[m]}Text`)}</span>`))}</div></fieldset>
-    <fieldset class="ql-set"><legend>${el(t, 'span', 'quickLive.quick.level')}</legend>
-      <div class="ql-opts">${bank.levels.map(l => radio('level', l.id, l.name, l.id === pick.level))}</div></fieldset>
-    <fieldset class="ql-set"><legend>${el(t, 'span', 'quickLive.quick.subject')}</legend>
-      <div class="ql-opts">${radio('subject', 'mixed', bank.mixed, pick.subject === 'mixed' || !bank.subjects.some(x => x.id === pick.subject))}${bank.subjects.map(x => radio('subject', x.id, x.name, x.id === pick.subject))}</div></fieldset>
-    ${el(t, 'p', 'quickLive.quick.what', { count: QUICK_COUNT }, ' class="small muted"')}
-    <p class="err form-err" aria-live="polite"></p>
-    <button class="btn btn-primary btn-big" type="submit" id="ql-go">▶ ${t('quickLive.quick.go')}</button>
-  </form>
-  <p class="ql-alt"><a href="/live${c ? `?class=${c.id}` : ''}">${t('quickLive.quick.more')}</a></p>
-  ${recent.length ? html`<section class="panel" aria-labelledby="ql-recent-h"><h2 id="ql-recent-h">${el(t, 'span', 'quickLive.quick.recent')}</h2>
-    <ul class="plain ql-recent">${recent.map(r => html`<li><a href="/live/results/${r.id}"><bdi>${r.title}</bdi></a> <span class="small muted">${req.fmt.day(r.ended_at)} · ${t('live.results.playersCount', { count: r.players })}</span></li>`)}</ul></section>` : ''}
-</div>` });
+  res.redirect(302, c ? `/live?class=${encodeURIComponent(c.id)}` : '/live');
 });
 
 router.post('/api/live/quick', on, hostOnly, rateLimit('lv-new', 30, 3600e3), (req, res) => {

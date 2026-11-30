@@ -57,18 +57,19 @@ for (const [slug, title] of [['crossword', 'Crossword'], ['mistake-hunt', 'Mista
   q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
 }
 
-test('the teacher\'s bars: Classroom · Teaching tools · Live, no Build; the phone keeps "Tools"; Teaching tools opens /tools', async () => {
+test('the teacher\'s bars: Classroom · Teaching tools, no Build and no Live (live games start in the Hub); the phone keeps "Tools"; Teaching tools opens /tools', async () => {
   for (const who of [teacher, head]) {
     const s = shellFor(auth.getUser(who.id));
-    assert.deepEqual(s.top.map(([k]) => k), ['classroom', 'tools', 'live']);
-    assert.deepEqual(s.tabs.map(([k]) => k), ['classroom', 'tools', 'live', 'me']);
+    assert.deepEqual(s.top.map(([k]) => k), ['classroom', 'tools']);
+    assert.deepEqual(s.tabs.map(([k]) => k), ['classroom', 'tools', 'me']);
     assert.equal(s.top.find(([k]) => k === 'tools')[1], '/tools');
   }
   const r = await get(teacher, '/teach');
-  assert.deepEqual(navHrefs(topnav(r.text)), ['/teach', '/tools', '/live']);
+  assert.deepEqual(navHrefs(topnav(r.text)), ['/teach', '/tools']);
+  assert.doesNotMatch(topnav(r.text) + tabbar(r.text), /href="\/live"/, 'no Live link for staff');
   assert.match(topnav(r.text), />Teaching tools</);
   assert.doesNotMatch(topnav(r.text) + tabbar(r.text), /href="\/build"/);
-  assert.deepEqual(tabHrefs(tabbar(r.text)).slice(0, 3), ['/teach', '/tools', '/live']);
+  assert.deepEqual(tabHrefs(tabbar(r.text)).slice(0, 3), ['/teach', '/tools', '/me']);
   assert.match(tabbar(r.text), /<span class="tab-t">Tools<\/span>/);
   // Teaching tools is current on its own pages, the tools' pages and the Builder's (Studio, the setup steps).
   for (const p of ['/tools', '/tools?view=library', '/figures', '/build/new']) assert.match(topnav((await get(teacher, p)).text), /href="\/tools" aria-current="page"/, p);
@@ -106,7 +107,10 @@ test('Make: the title, lead, three tabs (Make current), the Builder card, one ca
     ['mistakeHunt', 'Mistake Hunt', '/play/mistake-hunt', 'Make a passage'],
     ['typing', 'Typing Zoo', '/play/typing-zoo', 'Make a typing lesson'],
     ['flashcards', 'Flashcards', '/play/flashcards', 'Make flashcards'],
+    ['liveQuestions', 'Live game questions', '/live/sets', 'My question sets'],
   ]);
+  // Live game questions: My question sets, and Turn your notes into a lesson (docs/decisions.md "Live games start in the Hub")
+  assert.match(r.text, /data-tool="liveQuestions">[\s\S]*?<a class="tls-more small" href="\/teach\/make">Turn your notes into a lesson<\/a><\/article>/);
   // Each card's way in opens for a teacher.
   for (const [, , href] of cards) assert.equal((await get(teacher, href)).status, 200, href);
 });

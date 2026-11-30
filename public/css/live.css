@@ -662,3 +662,12 @@ header.lv-bar .lv-title { font-size: 1.15rem; }
 @media (max-width: 600px) { .lv-markhome { display: none; } }
 /* /teach/make uses .lv-controls as a plain button row inside its card: no second card there */
 .lv-make .lv-controls { background: none; box-shadow: none; border: 0; padding: 0; }
+
+/* /live outside the Hub (docs/decisions.md "Live games start in the Hub"): "Which class?" as the wizard's own cards, and
+   "Make a class" first. The question step's links to My question sets and Turn your notes into a lesson. */
+.lv-start { max-inline-size: 760px; margin-inline: auto; }
+.lv-classpick { list-style: none; padding: 0; margin: 16px 0 0; }
+.lv-classpick-a { color: var(--text); text-decoration: none; padding-inline-end: 16px; }
+.lv-classpick-a .lv-aud-t { display: flex; flex-direction: column; gap: 2px; }
+.lv-classpick-g { font-weight: 600; }
+.lv-setlinks { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }

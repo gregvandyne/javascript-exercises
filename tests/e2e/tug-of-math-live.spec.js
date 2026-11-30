@@ -71,7 +71,7 @@ test('a live room: host and four players on phones, two teams, keypads and keybo
   const mine = await (await host.request.get('/api/live/mine')).json();
   if (mine.sid) { await host.goto(mine.host); await host.locator('#lv-controls [data-lv-act="end"]:not([hidden])').click(); await answerDialog(host); await expect.poll(async () => (await (await host.request.get('/api/live/mine')).json()).sid || null).toBe(null); }
   // the landing: Tug of Math with its grade (sample questions) and length; no teams row, no question set
-  await host.goto('/live');
+  await host.goto('/live?in=hr');
   await host.locator('label.lv-pick', { has: host.locator('input[value="mode:tug"]') }).click();
   await liveStep(host, 'questions');
   await expect(host.locator('#lv-tug-opts')).toBeVisible();

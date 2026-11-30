@@ -5318,7 +5318,8 @@
             "done": "{class} 的即時遊戲已開啟：學生從班級頁面加入。",
             "open": "開啟主持人畫面",
             "results": "遊戲玩過並結束後，結果會放到班級的進度頁面。",
-            "progress": "查看班級進度"
+            "progress": "查看班級進度",
+            "openHub": "在 Hub 開啟"
           },
           "end": {
             "ask": "要結束即時遊戲「{title}」嗎？",
@@ -5593,7 +5594,9 @@
         "host": "開始即時遊戲",
         "big": "在 Studio 中開啟",
         "bigShort": "Studio",
-        "showBig": "在預覽中顯示"
+        "showBig": "在預覽中顯示",
+        "hostHub": "開始即時遊戲",
+        "hostHubHint": "即時遊戲要從班級的 Hub 開始"
       },
       "asg": {
         "noClass": "你還沒有可以指派的班級。請先建立一個班級，再點一次「指派」。",
@@ -6512,7 +6515,16 @@
       "joinedOf": "Hub 的 {total} 人中有 {count} 人加入",
       "notYet": "尚未加入",
       "inGame": "在 {title} 中",
-      "notSelect": "即時課程是主持的，不是發下去的。關閉選取後再主持。"
+      "notSelect": "即時課程是主持的，不是發下去的。關閉選取後再主持。",
+      "share": "分享",
+      "shareTitle": "讓其他人加入",
+      "shareText": "有這個連結或代碼的人都能加入，班級以外的人也可以，例如客座講者或另一個班級。玩家只會看到暱稱。",
+      "shareCode": "或前往 {at} 輸入代碼",
+      "shareLink": "加入連結",
+      "shareCopy": "複製連結",
+      "shareCopied": "已複製連結",
+      "shareDesks": "你的學生仍然從自己的座位加入，不需要代碼。",
+      "shareClose": "關閉"
     },
     "homeroom-multi": {
       "selected": "已選取 {count} 個",
@@ -11143,6 +11155,13 @@
         "who": "誰可以加入",
         "teams": "隊伍"
       }
+    },
+    "start": {
+      "pickTitle": "哪一班？",
+      "pickLead": "即時遊戲要從班級的 Hub 開始。請選擇要玩的班級。",
+      "noneTitle": "開始即時遊戲",
+      "noneLead": "即時遊戲要從班級的 Hub 開始，學生會從自己的座位加入。請先建立班級，再從它的 Hub 開始即時遊戲。",
+      "makeClass": "建立班級"
     }
   },
   "match": {
@@ -17756,6 +17775,11 @@
       "flashcards": {
         "desc": "一疊可以翻面、配對和測驗的卡片。",
         "go": "做字卡"
+      },
+      "liveQuestions": {
+        "name": "即時遊戲題目",
+        "desc": "給你在 Hub 開始的即時遊戲用的題組。可以自己出題，也可以讓 Oomba 從你的筆記草擬。",
+        "go": "我的題組"
       }
     },
     "recent": {

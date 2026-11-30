@@ -21,7 +21,7 @@ function solve(e) { const OP = { add: '+', sub: '-', mul: '*', div: '/', lp: '('
 async function hostRoom(browser, mode, setup = async () => {}) {
   const host = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
   await login(host, 'DemoTeacher', 'demo-pass-123');
-  await host.goto('/live');
+  await host.goto('/live?in=hr');
   await host.locator('label.lv-pick', { has: host.locator(`input[value="mode:${mode}"]`) }).click();
   await liveStep(host, 'questions');
   await setup(host);

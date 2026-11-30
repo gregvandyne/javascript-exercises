@@ -152,7 +152,7 @@ test('Question Battle from the landing page: questions on the projector, answers
   test.setTimeout(180_000);
   const host = await signedIn(browser, TEACHER);
   // The maths starter (questions the test can answer): since #120 the landing's default is the mixed question bank.
-  await host.goto('/live?mode=battle&starter=math-8');
+  await host.goto('/live?mode=battle&starter=math-8&in=hr');
   await expect(host.locator('input[name="pick"][value="mode:battle"]')).toBeChecked();
   await expect(host.locator('#lv-sets')).toBeVisible();
   await expect(host.locator('#lv-set')).toHaveValue('starter:math-8');
@@ -188,7 +188,7 @@ test('Question Battle from the landing page: questions on the projector, answers
 test('class room: only the class\'s signed-in students, shown by account name; their scores are kept for the class', async ({ browser }) => {
   test.setTimeout(180_000);
   const host = await signedIn(browser, TEACHER);
-  await host.goto('/live');
+  await host.goto('/live?in=hr');
   const classId = await host.locator('#lv-class option').first().getAttribute('value');
   const code = await openRoom(host, { pick: 'mode:battle', items: ITEMS.slice(0, 2), audience: 'class', classId });
   await expect(host.locator('.lv-joinbox')).toContainText('Sign in first');
@@ -304,7 +304,7 @@ test('a Builder game made live-ready in the Studio (mock Builder), shared with t
   await sheet.locator('#vis-go').click();
   await expect(kid.locator('#vis-go')).toHaveCount(0);
   const host = await signedIn(browser, TEACHER);
-  await host.goto('/live');
+  await host.goto('/live?in=hr');
   const classId = await host.locator('#lv-class option').first().getAttribute('value');
   await expect(host.locator(`input[name="pick"][value="game:${game.id}"]`)).toHaveCount(1);   // listed under "Shared with my classes"
   const code = await openRoom(host, { pick: `game:${game.id}`, audience: 'class', classId });
@@ -385,7 +385,7 @@ test('a full room (39 bot seats moving and a low-tier device): positions arrive,
 
 test('entry points: "Host a live game" on the class page, "Join a game" for signed-out visitors', async ({ browser }) => {
   const host = await signedIn(browser, TEACHER);
-  await host.goto('/live');
+  await host.goto('/live?in=hr');
   const classId = await host.locator('#lv-class option').first().getAttribute('value');
   await host.goto(`/class/${classId}`);
   await expect(host.locator(`.classacts a[href="/live?class=${classId}"]`)).toBeVisible();

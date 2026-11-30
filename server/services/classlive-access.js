@@ -145,11 +145,13 @@ export function maxPlayersFor(host, audience, asked, cap = null) {
 export function joinCheck(session, user) {
   const u = user && !user.is_guest && !user.banned ? user : null;
   if (session.audience === 'class') {
-    if (!u) return { ok: false, code: 'signIn' };
-    const m = S.classMember(session.classId, u.id);
+    const m = u && S.classMember(session.classId, u.id);
     const c = S.getClass(session.classId);
-    if (!m || m.role !== 'student' || !c || !S.canViewClass(u, c)) return { ok: false, code: 'notMember' };
-    return { ok: true, kind: 'student' };
+    if (m && m.role === 'student' && c && S.canViewClass(u, c)) return { ok: true, kind: 'student' };
+    // Shared from the Hub (docs/decisions.md "Live games start in the Hub"): anyone with the code joins too, as in an
+    // open room (a guest, or an account that is not the class's student). Their scores are never saved to the class.
+    if (session.shared) return { ok: true, kind: u ? 'account' : 'guest' };
+    return { ok: false, code: u ? 'notMember' : 'signIn' };
   }
   if (session.audience === 'family') {
     if (!u) return { ok: false, code: 'signIn' };

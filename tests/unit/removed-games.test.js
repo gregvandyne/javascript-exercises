@@ -14,6 +14,7 @@ const auth = await import('../../server/auth.js');
 const G = await import('../../server/services/games.js');
 const SC = await import('../../server/services/schools.js');
 const FOCUS = await import('../../server/services/game-focus.js');
+const LS = await import('../../server/services/classlive-sessions.js');
 const { HUBS, AGES } = await import('../../server/learn.js');
 const { sitemapEntries } = await import('../../server/routes/seo.js');
 const { _reset: resetLimits } = await import('../../server/services/ratelimit.js');
@@ -70,20 +71,22 @@ test('no list shows them: Learn, the class\'s Find Oomba games, the subject and 
   }
 });
 
-test('Oomba Live: neither mode is offered or can be opened; Quick game is Brain Board; the live page lists neither', async () => {
-  const live = await get('/live', teacher);
+test('Oomba Live: neither mode is offered or can be opened; the quick room is Brain Board; the live page lists neither', async () => {
+  // (the setup page is in the Hub's live layer now: docs/decisions.md "Live games start in the Hub")
+  const live = await get('/live?in=hr', teacher);
   assert.equal(live.status, 200);
   assert.doesNotMatch(live.text, /value="mode:battle"|value="mode:tug"|data-own-mode="tug"/);
   for (const pick of ['mode:battle', 'mode:tug']) {
     const r = await post('/api/live/sessions', teacher, { pick, set: 'bank', classId: cls.id, audience: 'class' });
     assert.equal(r.status, 404, pick);
   }
+  // no Quick game page any more: /live/quick goes on to /live (the Hub); the quick room (the Oomba chat's) is Brain Board
   const quick = await get('/live/quick', teacher);
-  assert.match(quick.text, /value="board"/);
-  assert.doesNotMatch(quick.text, /value="battle"/);
+  assert.equal(quick.status, 302);
   const r = await post('/api/live/quick', teacher, { subject: 'math', level: 'a8' });
   assert.equal(r.status, 200);
   assert.ok(r.json.sid);
+  assert.equal(LS.get(r.json.sid).mode, 'board');
   const tl = await get('/teachers/live');
   assert.doesNotMatch(words(tl.text), NAMES);
   const home = await get('/');
