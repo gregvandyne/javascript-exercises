@@ -11201,7 +11201,13 @@
       "pickLead": "Livespellen start je in de Hub van je klas. Kies de klas die speelt.",
       "noneTitle": "Een livespel starten",
       "noneLead": "Livespellen start je in de Hub van je klas, waar je leerlingen meedoen vanaf hun tafel. Maak eerst een klas en start dan een livespel vanuit de Hub.",
-      "makeClass": "Klas maken"
+      "makeClass": "Klas maken",
+      "cohostTitle": "Een live-activiteit mee leiden",
+      "cohostLead": "Een collega kan je uitnodigen om een live-activiteit in zijn of haar klas mee te leiden. Je uitnodigingen en de ruimtes die je mee leidt staan hier.",
+      "invitesHead": "Uitnodigingen om mee te leiden",
+      "roomsHead": "Ruimtes die je mee leidt",
+      "ownHead": "Je eigen klas",
+      "ownLead": "Wil je zelf een live-activiteit leiden? Maak eerst een klas en start die dan vanuit de Hub van de klas."
     }
   },
   "match": {

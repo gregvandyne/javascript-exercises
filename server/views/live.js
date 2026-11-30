@@ -470,8 +470,11 @@ export function dashBody(req, { s, token, nicks, presets, saveSupport = false, c
  * class?" (pick: the teacher's classes with a Hub, each going to its Hub with the live layer open, the game kept) or
  * "Make a class" first (none: nobody hosts outside a class). links: { hub(c), make }.
  */
-export function startBody(req, { pick = null, make = '/teach?new=class', hub = () => '#' }) {
+export function startBody(req, { pick = null, make = '/teach?new=class', hub = () => '#', cohost = null }) {
   const t = req.t;
+  // A co-host never loses their way in (docs/decisions.md "Live games start in the Hub"): their invites to co-host (Accept
+  // or No thanks, the invite page's own answer) and the rooms they help run (their Teacher view), above everything else.
+  const ch = cohostSection(req, cohost);
   // "Grade 4 · 12 students" (as My classes says it); K is Kindergarten
   const grade = g => (String(g || '').trim().toUpperCase() === 'K' ? t('learn.tab.gradeK') : gradeLabel(t, g));
   const classMeta = c => [grade(c.grade), Number.isInteger(c.students) ? t('school.class.studentsN', { count: c.students }) : ''].filter(Boolean).join(' · ');
@@ -479,7 +482,21 @@ export function startBody(req, { pick = null, make = '/teach?new=class', hub = (
     return html`<div class="lv lv-start" data-lv-page="start-pick">
   <h1>${ico('📡', { size: 32 })} ${t('live.start.pickTitle')}</h1>
   <p class="lead">${t('live.start.pickLead')}</p>
+  ${ch}
   <ul class="lv-auds lv-classpick" id="lv-classpick">${pick.map(c => html`<li><a class="lv-aud lv-classpick-a" href="${hub(c)}"><span class="lv-aud-e" aria-hidden="true">${ico('🍎', { size: 28 })}</span><span class="lv-aud-t"><span dir="auto">${c.name}</span>${classMeta(c) ? html`<span class="small muted lv-classpick-g" dir="auto">${classMeta(c)}</span>` : ''}</span></a></li>`)}</ul>
+</div>`;
+  }
+  // No class of their own but co-hosting: their invites and rooms first, "Make a class" as the way to run their own.
+  if (ch) {
+    return html`<div class="lv lv-start" data-lv-page="start-cohost">
+  <h1>${ico('📡', { size: 32 })} ${t('live.start.cohostTitle')}</h1>
+  <p class="lead">${t('live.start.cohostLead')}</p>
+  ${ch}
+  <section class="lv-start-own" aria-labelledby="lv-start-own-h">
+    <h2 id="lv-start-own-h">${t('live.start.ownHead')}</h2>
+    <p>${t('live.start.ownLead')}</p>
+    <p><a class="btn" id="lv-make-class" href="${make}">${ico('🍎', { size: 20 })} ${t('live.start.makeClass')}</a></p>
+  </section>
 </div>`;
   }
   return html`<div class="lv lv-start empty" data-lv-page="start-none">
@@ -487,6 +504,20 @@ export function startBody(req, { pick = null, make = '/teach?new=class', hub = (
   <h1>${t('live.start.noneTitle')}</h1>
   <p>${t('live.start.noneLead')}</p>
   <p><a class="btn btn-primary btn-big" id="lv-make-class" href="${make}">${ico('🍎', { size: 20 })} ${t('live.start.makeClass')}</a></p>
+</div>`;
+}
+
+/** /live's co-host section: "Invites to co-host" (Accept / No thanks, answered as on /live/cohost/:sid) and "Rooms you're
+ *  helping run" (Open Teacher view). cohost: { invites: [{ sid, title, from }], on: [{ sid, title }] }. '' when empty. */
+export function cohostSection(req, cohost) {
+  const t = req.t, inv = (cohost && cohost.invites) || [], on = (cohost && cohost.on) || [];
+  if (!inv.length && !on.length) return '';
+  const answer = (sid, yes, label, cls) => html`<form class="lv-inline" data-api="/api/live/cohost/${sid}/answer"><input type="hidden" name="yes" value="${yes}"><button class="${cls}" type="submit">${label}</button></form>`;
+  return html`<div class="lv-start-ch" id="lv-start-cohost">
+  ${inv.length ? html`<section class="lv-start-chgroup" aria-labelledby="lv-start-inv-h"><h2 id="lv-start-inv-h">${t('live.start.invitesHead')}</h2>
+    <ul class="lv-start-chlist" id="lv-start-invites">${inv.map(x => html`<li class="lv-start-chrow" data-lv-cohost-invite="${x.sid}"><span class="lv-start-cht" dir="auto">${t('live.cohost.landingInvite', { name: x.from, title: x.title })}</span><span class="lv-cohost-answer">${answer(x.sid, '1', t('live.cohost.accept'), 'btn btn-primary')}${answer(x.sid, '0', t('live.cohost.decline'), 'btn')}</span></li>`)}</ul></section>` : ''}
+  ${on.length ? html`<section class="lv-start-chgroup" aria-labelledby="lv-start-on-h"><h2 id="lv-start-on-h">${t('live.start.roomsHead')}</h2>
+    <ul class="lv-start-chlist" id="lv-start-rooms">${on.map(x => html`<li class="lv-start-chrow" data-lv-cohost-on="${x.sid}"><span class="lv-start-cht" dir="auto">${t('live.cohost.landingOn', { title: x.title })}</span><a class="btn" href="/live/host/${x.sid}/dash">${t('live.cohost.openDash')}</a></li>`)}</ul></section>` : ''}
 </div>`;
 }
 

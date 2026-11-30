@@ -12507,7 +12507,13 @@
       "pickLead": "Live games start in your class's Hub. Pick the class that is playing.",
       "noneTitle": "Start a live game",
       "noneLead": "Live games start in your class's Hub, where your students join from their desks. Make a class first, then start a live game from its Hub.",
-      "makeClass": "Make a class"
+      "makeClass": "Make a class",
+      "cohostTitle": "Co-host a live activity",
+      "cohostLead": "A colleague can invite you to help run a live activity in their class. Your invites and the rooms you help run are here.",
+      "invitesHead": "Invites to co-host",
+      "roomsHead": "Rooms you're helping run",
+      "ownHead": "Your own class",
+      "ownLead": "To run a live activity of your own, make a class first, then start it from the class's Hub."
     }
   },
   "match": {
