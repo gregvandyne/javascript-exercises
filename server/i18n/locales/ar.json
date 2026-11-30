@@ -3992,7 +3992,21 @@
       "endConfirmHr": "سيؤدي هذا إلى إزالة الأداة من كل المقاعد. يحتفظ الطلاب بعملهم.",
       "pushNoKey": "اكتب الإجابات في مربعات الإجابة أولًا حتى يتمكن الطلاب من التحقق من عملهم.",
       "teacherArea": "مساحة المعلم",
-      "teacherAreaNote": "يراها الجميع"
+      "teacherAreaNote": "يراها الجميع",
+      "print": "طباعة",
+      "printTitle": "طباعة اللوحة",
+      "printText": "يطبع مساحة المعلّم كما هي الآن، مع المهمة.",
+      "printWork": "إضافة مربع كل طالب بعد اللوحة ({n})",
+      "printGo": "طباعة",
+      "printLog": "تنزيل سجل العمل (PDF)",
+      "printTask": "المهمة",
+      "printBoard": "اللوحة",
+      "printWorkH": "عمل الطلاب",
+      "printStarted": "بدأت {when}",
+      "printPrinted": "طُبعت {when}",
+      "printSaved": "آخر حفظ {when}",
+      "printNotYet": "لم يُحفظ شيء بعد",
+      "printMade": "صُنع باستخدام Oomba Academy"
     },
     "figures-editor": {
       "undo": "تراجع",

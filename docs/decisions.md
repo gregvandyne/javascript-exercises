@@ -19188,3 +19188,35 @@ scan" and worried that it meant a safety problem, or a glitch. It meant neither.
 - Tests: tests/unit/companion-build.test.js (the repair loop, step by step, and the high-water mark),
   tests/unit/companion-build-browser.test.js (the card through a repair loop, the still picture playing full screen, the
   buttons at a 360px and a 560px chat), tests/unit/companion-studio-browser.test.js (the Laptop size).
+
+## Manipulatives: a clean pan, and Print is the board (30 Nov)
+
+Two reports from class 4B Math (a Rekenreks session).
+- **Dragging the teacher's area left a trail.** Panning the room moves one huge element (`.rm-world`) with a new 2D
+  transform on every pointer move. Nothing made it its own compositor layer, so the browser repainted the board under it
+  each frame, and the areas' rounded borders and box-shadows (and an object's header icon) could be left behind as stale
+  copies along the moving edge. The world is now promoted while it moves: `moving()` in `public/js/manip-room.js` (from
+  `applyView`, so a pan, a pinch, the wheel and Fit all count) adds `.rm-moving` (`will-change: transform`) and drops it
+  200 ms after the last move, so the board is drawn sharp again at its new zoom (a permanent `will-change` would keep a
+  zoomed board blurry). The solo board (`#mp-world`, `public/js/manip.js applyView`) does the same with `.mp-moving`.
+  Headless Chromium does not show the trail itself (its screenshots are fresh frames), so the test checks the layer is
+  there while moving and gone after, and that the strip the area's left edge moved out of matches the empty board pixel
+  for pixel. WebKit is checked the same way when Playwright has it.
+- **Print gave a 796-byte text PDF of a work log.** The ⋯ menu's "PDF" was the students' work log
+  (`exportPdf`, Helvetica text); with nobody joined it said only "No student work yet", and its times were UTC because
+  the school had no time zone. Print is now the board, the site's usual way (the browser's print dialog, as on Figures
+  worksheets and /plans/schools/print): `printSheet` builds a printout next to the page (`#mpp`, the only thing shown in
+  print) with the room's title, tool and class, the task (the deck's steps, else the teacher's notes and texts), the
+  teacher's area as it is now (a copy of its element, cropped to what is on it, selection and handles left out), and
+  "Made with Oomba Academy" like the Figures sheets. Times are the browser's (`Intl`, its time zone and language).
+  Students' squares follow only when ticked on the sheet (shown only when someone joined), on a new page, each with its
+  name and when it was last saved. Ctrl+P in the room prints the board too.
+- **The work log stays, second.** The sheet offers it as a download when there is work; it sends the browser's time zone
+  (`?tz=`, checked against the known zones), then the school's, then UTC (and says so). It now starts with the steps and
+  the teacher's area, and Intl's narrow no-break space before AM/PM is printed as a space (it was a "?").
+- Names: the printout and the log are the teacher's own record; nothing from either is sent to the AI.
+- The room's API adds `createdAt` for the teacher. `open`, `close` and the room's other exports are unchanged.
+- Guidance: neither the Builder nor the chat describes printing a Manipulatives room, so no guidance changed; the lock
+  was re-recorded with `npm run guidance:sync`.
+- Tests: tests/unit/manip-room-print-browser.test.js (the drag, Print with no work, Print with work and the log's time
+  zone), tests/unit/manipulatives.test.js (the log: the board first, the time zone, a made-up zone).

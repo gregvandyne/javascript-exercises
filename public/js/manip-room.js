@@ -10,6 +10,7 @@
 // The tools' own code (boards, palettes, taps) comes from public/js/manip.js through open()'s deps.
 import { t, api, toast, esc, copyText, ask } from '/js/app.js';
 import { iconHtml } from '/js/icons.js';
+import { INTL } from '/js/i18n.js';
 import { toolOf, tutorialOf, roomLayout, layoutOf, instructionNotes, stripHeight, stripFullHeight, STRIP, stepsOf, stepStripTexts, TEACHER_STEP_H, checkSummary } from '/js/manip-data.js';
 import { WORLD, migrate, fitInto, newBoard, objectTool, kindOf, objSize, objRect, boxesOf, bbox, spotIn, slotsOf, snapFor, groupOf, pieceBox, SNAP_PX, OBJ_MAX, OBJ_MAX_SQUARE, S_MIN, S_MAX,
   snapOpts, linksPieces, nearSpot, ANS, FREE_SIZE, freeResize, rectFrom, inRect, selCount, selKeep, selMoving, selMove, selDelete } from '/js/manip-board.js';
@@ -31,9 +32,11 @@ const inHomeroom = () => document.body.classList.contains('mp-inhr');
 export function close() {
   if (!R) return;
   for (const x of R.timers) { clearInterval(x); clearTimeout(x); }
+  clearTimeout(R.movingT);
   for (const A of R.areas.values()) if (A.saveTimer) { clearTimeout(A.saveTimer); saveNow(A.key); }
   try { if (R.ws) R.ws.close(); } catch { /* gone */ }
   window.removeEventListener('resize', R.onResize);
+  window.removeEventListener('beforeprint', onBeforePrint); window.removeEventListener('afterprint', onAfterPrint); dropPrintout();
   document.querySelector('main#main')?.classList.remove('rm-main');
   hideUndo();   // its Undo belongs to this room
   R = null;
@@ -59,6 +62,7 @@ export async function open(root, id, deps) {
   requestAnimationFrame(() => { if (R.role === 'teacher') fitAll(); else goMine(); });
   bind();
   R.onResize = () => applyView(); window.addEventListener('resize', R.onResize);
+  window.addEventListener('beforeprint', onBeforePrint); window.addEventListener('afterprint', onAfterPrint);
   R.deps.bindTrayDrag(document.getElementById('rm-pal'), { item: i => { const A = R.areas.get(R.active); return A ? palette(A)[i] : null; }, zoom: () => R.view.z, drop: roomDrop });
   connect();
   R.timers.push(setInterval(() => { if (!document.hidden) refresh(); }, 2500));
@@ -407,9 +411,20 @@ function size() { const el = document.getElementById('rm'); return el ? { w: el.
 const toWorld = (cx, cy) => { const r = document.getElementById('rm').getBoundingClientRect(); return { x: (cx - r.left - R.view.x) / R.view.z, y: (cy - r.top - R.view.y) / R.view.z }; };
 function applyView() {
   if (!R || !R.world) return;
+  const was = R.world.style.transform;
   applyTransform(R.world, R.view);
+  if (R.world.style.transform !== was) moving();
   renderCursors(); renderMini();
   const pct = document.querySelectorAll('.rm-pct'); for (const p of pct) p.textContent = `${Math.round(R.view.z * 100)}%`;
+}
+/** While the view moves (a pan, a pinch, the wheel), the world is its own compositor layer (.rm-moving: will-change),
+ *  so the browser slides one picture instead of repainting the board under it every frame. Without it, Chrome and
+ *  Safari could leave old frames of the areas' borders and shadows behind on the board, a smeared trail along the
+ *  teacher's area's left edge. Dropped 200 ms after the last move, so the board is drawn sharp again at its new zoom. */
+function moving() {
+  const el = R.world; el.classList.add('rm-moving');
+  clearTimeout(R.movingT);
+  R.movingT = setTimeout(() => { el.classList.remove('rm-moving'); }, 200);
 }
 function zoomAt(f, sx, sy) {
   R.view = zoomAround(R.view, f, sx, sy, Math.min(Z_MIN, R.view.z), Z_MAX);   // never further out than Fit went
@@ -510,7 +525,7 @@ function renderMenu() {
     ${d.total > 1 && live ? btn('rm-mi rm-switch', `role="switch" aria-checked="${!!d.pace}" data-rtool="pace"`, `<span class="rm-knob" aria-hidden="true"></span>${esc(t('js.manip-room.pace'))}`) : ''}
     ${live ? btn('rm-mi', 'data-rtool="push"', `${iconHtml('📤', { size: 18 })} ${esc(t('js.manip-room.push'))}`) : ''}
     ${howBtn('rm-mi', { menu: true })}
-    <a class="rm-mi" href="/api/manipulatives/live/${esc(R.id)}/export.pdf" download>${iconHtml('📄', { size: 18 })} ${esc(t('js.manip-room.pdf'))}</a></div>
+    ${btn('rm-mi', 'data-rtool="print" role="menuitem"', `${iconHtml('🖨️', { size: 18 })} ${esc(t('js.manip-room.print'))}`)}</div>
     ${live ? `<div class="rm-menu-foot">${btn('rm-mi bad', 'data-rtool="end"', `${iconHtml('⏹', { size: 18 })} ${esc(t('js.manip-room.end'))}`)}</div>` : inHomeroom() ? '' : `<div class="rm-menu-foot">${btn('rm-mi', 'data-rtool="reopen"', `${iconHtml('🔄', { size: 18 })} ${esc(t('js.manip-room.reopen'))}`)}</div>`}</div>`;
 }
 /** "Answers checked: 12 of 16" in the ⋯ menu: one line, closed by default, that opens (a native details) to the names,
@@ -1103,6 +1118,7 @@ async function toolButton(k) {
     return;
   }
   if (k === 'push') return pushSheet();
+  if (k === 'print') return printSheet();
   if (k === 'loadpush' || k === 'keeppush') {
     R.seenPush = R.room.pushedAt;
     const A = R.areas.get(R.me), p = parse(R.room.pushed, null);
@@ -1118,6 +1134,106 @@ async function toolButton(k) {
 }
 /** Is the teacher's area empty (nothing on it to push)? */
 const areaEmpty = A => !A || (!A.st.objects.length && !(A.st.pieces || []).length && !A.ann.strokes.length && !A.ann.texts.some(x => String(x.text || '').trim()));
+// ---------------------------------------------------------------- printing (docs/decisions.md "Manipulatives: Print is the board")
+// Print (the ⋯ menu) prints the board, not a log: the teacher's area as it is right now (the tools in their current
+// state, drawn by the same code as on screen) under the task (the session's steps, else the teacher's notes and texts),
+// with the room's title, tool, class and times in this browser's own time zone. The students' squares follow only when
+// the teacher ticks them in (there must be some). It is the browser's print dialog, as on the site's other printouts
+// (Figures worksheets, /plans/schools/print): a printout built next to the page, the only thing shown in print. The
+// students' work log stays a download (export.pdf), offered here only when there is work, in this browser's time zone.
+// Nothing here is sent anywhere: the names on the printout are the teacher's own record, never sent to the AI.
+/** A time in this browser's time zone and language ("Nov 30, 2026, 1:46 PM"). */
+const localTime = ms => { try { return new Intl.DateTimeFormat(INTL || undefined, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(ms)); } catch { return new Date(ms).toLocaleString(); } };
+/** This browser's time zone (IANA), for the server's PDF. */
+const browserZone = () => { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } };
+const PRINT_W = 680;   // the printable width at 96 px an inch (A4 and Letter, portrait, with the browser's margins)
+/** The students who joined (their squares, in the room's order; a square the teacher can't see is left out). */
+const printStudents = () => [...R.areas.values()].filter(A => A.key !== 't' && !A.hidden).sort((a, b) => a.slot - b.slot);
+/** The task as text: the steps of the deck, else the teacher's notes and texts on the board. */
+function printTask() {
+  const d = deck();
+  if (d.total && Array.isArray(d.list) && d.list.length) return d.list.map(x => String(x.text || '').trim()).filter(Boolean);
+  const T = R.areas.get('t'); if (!T) return [];
+  return [...instructionNotes(T.ann.notes), ...T.ann.texts.map(x => String(x.text || '').trim()).filter(Boolean)];
+}
+/** What is on an area, in its own pixels: the box around its objects, pieces, notes, texts and pen marks (null: none). */
+function contentBox(src) {
+  const a = src.getBoundingClientRect(), z = R.view.z || 1;
+  const els = src.querySelectorAll('.rm-in .mp-obj, .rm-in .mp-piece, .rm-in .mp-notes > *, .rm-in .mp-texts > *, .rm-in .mp-ink > *');
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (const el of els) { const r = el.getBoundingClientRect(); if (!r.width && !r.height) continue; x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top); x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom); }
+  return x0 === Infinity ? null : { x: (x0 - a.left) / z, y: (y0 - a.top) / z, w: (x1 - x0) / z, h: (y1 - y0) / z };
+}
+/** An area as it is on the board, at most w wide (a copy of its element, scaled: nothing to click). crop: only the part
+ *  with something on it (the teacher's area is far wider than what is usually on it), up to 1.5 times its size. */
+function printArea(key, w, { crop = false, maxH = 880 } = {}) {
+  const src = R.world && R.world.querySelector(`.rm-area[data-key="${CSS.escape(key)}"]`), A = R.areas.get(key); if (!src || !A) return '';
+  const PAD = 24, b = crop && contentBox(src);
+  const c = b ? { x: Math.max(0, b.x - PAD), y: Math.max(0, b.y - PAD), w: 0, h: 0 } : { x: 0, y: 0, w: A.rect.w, h: A.rect.h };
+  if (b) { c.w = Math.min(A.rect.w, b.x + b.w + PAD) - c.x; c.h = Math.min(A.rect.h, b.y + b.h + PAD) - c.y; }
+  const k = Math.min(b ? 1.5 : 1, w / c.w, maxH / c.h), copy = src.cloneNode(true);
+  copy.classList.remove('active'); copy.querySelector('.rm-label')?.remove();
+  copy.removeAttribute('aria-label'); copy.style.left = '0'; copy.style.top = '0';
+  // As it would look to the class: no selection, no handles (and, cropped, no step banner: the task is printed above).
+  for (const el of copy.querySelectorAll('.mp-obj.on, .mp-piece.on')) el.classList.remove('on');
+  for (const el of copy.querySelectorAll(`.mp-oresize, .mp-textrz, .mp-textbar${b ? ', .rm-tstep' : ''}`)) el.remove();
+  for (const el of copy.querySelectorAll('[id]')) el.removeAttribute('id');
+  for (const el of copy.querySelectorAll('button, input, textarea, select, a')) el.setAttribute('tabindex', '-1');
+  return `<div class="mpp-area${b ? ' mpp-crop' : ''}" style="width:${c.w * k}px;height:${c.h * k}px"><div class="rm mpp-rm" style="width:${A.rect.w}px;height:${A.rect.h}px;transform:translate(${-c.x * k}px,${-c.y * k}px) scale(${k})">${copy.outerHTML}</div></div>`;
+}
+/** The printout: the board first, then (work: true) each student's square with when it was last saved. */
+function printHtml({ work = false } = {}) {
+  const room = R.room, now = Date.now(), task = printTask(), kids = work ? printStudents() : [];
+  const meta = [R.tool ? R.tool.name : room.tool, room.className].filter(Boolean).join(' · ');
+  const times = [room.createdAt ? t('js.manip-room.printStarted', { when: localTime(room.createdAt) }) : '', t('js.manip-room.printPrinted', { when: localTime(now) })].filter(Boolean).join(' · ');
+  const head = `<header class="mpp-head"><h1 dir="auto">${esc(room.title || '')}</h1><p class="mpp-meta">${esc(meta)}</p><p class="mpp-meta mpp-times">${esc(times)}</p></header>`;
+  const taskHtml = task.length ? `<section class="mpp-task"><h2>${esc(t('js.manip-room.printTask'))}</h2><ol>${task.map(x => `<li dir="auto">${esc(x)}</li>`).join('')}</ol></section>` : '';
+  const board = `<section class="mpp-board"><h2>${esc(t('js.manip-room.printBoard'))}</h2>${printArea('t', PRINT_W, { crop: true })}</section>`;
+  const sq = A => `<figure class="mpp-sq"><figcaption><b dir="auto">${esc(A.name)}</b> <span>${esc(A.updatedAt ? t('js.manip-room.printSaved', { when: localTime(A.updatedAt) }) : t('js.manip-room.printNotYet'))}</span></figcaption>${printArea(A.key, (PRINT_W - 16) / 2, { maxH: 420 })}</figure>`;
+  const kidsHtml = kids.length ? `<section class="mpp-work"><h2>${esc(t('js.manip-room.printWorkH'))}</h2><div class="mpp-grid">${kids.map(sq).join('')}</div></section>` : '';
+  return `<div class="mpp-page">${head}${taskHtml}${board}${kidsHtml}<footer class="mpp-foot">${esc(t('js.manip-room.printMade'))}</footer></div>`;
+}
+/** Put the printout next to the page (the only thing shown in print) until the dialog closes. */
+function putPrintout(work) {
+  dropPrintout();
+  const el = document.createElement('div'); el.className = 'mpp'; el.id = 'mpp'; el.setAttribute('aria-hidden', 'true');
+  el.innerHTML = printHtml({ work });
+  document.body.appendChild(el); document.body.classList.add('mp-printing');
+}
+function dropPrintout() { document.getElementById('mpp')?.remove(); document.body.classList.remove('mp-printing'); }
+function printNow(work) {
+  putPrintout(work);
+  const done = () => { window.removeEventListener('afterprint', done); R && (R.printing = false); dropPrintout(); };
+  R.printing = true; window.addEventListener('afterprint', done);
+  window.print();
+}
+/** The browser's own Print (Ctrl+P) from the room prints the board too, not the screen. */
+function onBeforePrint() { if (R && R.role === 'teacher' && !R.printing) putPrintout(false); }
+function onAfterPrint() { if (R && !R.printing) dropPrintout(); }
+/** Print (the ⋯ menu). With no student yet it prints the board straight away; else a small sheet: the board, and a
+ *  tick to add the students' work after it, and the work log (PDF) to download. */
+function printSheet() {
+  R.menuOpen = false; renderMenu(); renderBar();
+  const kids = printStudents();
+  if (!kids.length) return printNow(false);
+  const box = document.createElement('div');
+  box.className = 'mp-viewer rm-printsheet'; box.setAttribute('role', 'dialog'); box.setAttribute('aria-modal', 'true'); box.setAttribute('aria-label', t('js.manip-room.printTitle'));
+  const pdf = `/api/manipulatives/live/${encodeURIComponent(R.id)}/export.pdf?tz=${encodeURIComponent(browserZone())}`;
+  box.innerHTML = `<div class="mp-viewbox panel"><div class="row"><h2>${esc(t('js.manip-room.printTitle'))}</h2>${btn('btn btn-sm', 'data-close', esc(t('js.manip-room.close')))}</div>
+    <p class="small muted">${esc(t('js.manip-room.printText'))}</p>
+    <label class="rm-printwork"><input type="checkbox" data-printwork> ${esc(t('js.manip-room.printWork', { n: kids.length }))}</label>
+    <div class="row">${btn('btn btn-primary', 'data-printgo', `${iconHtml('🖨️', { size: 18 })} ${esc(t('js.manip-room.printGo'))}`)}</div>
+    <p><a href="${esc(pdf)}" download>${iconHtml('📄', { size: 18 })} ${esc(t('js.manip-room.printLog'))}</a></p></div>`;
+  R.root.appendChild(box);
+  const prev = document.activeElement, shut = () => { box.remove(); document.removeEventListener('keydown', onKey); if (prev && prev.isConnected && prev.focus) prev.focus(); };
+  const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); shut(); } };
+  document.addEventListener('keydown', onKey);
+  box.querySelector('[data-printgo]').focus();
+  box.addEventListener('click', e => {
+    if (e.target.closest('[data-close]') || e.target === box) return shut();
+    if (e.target.closest('[data-printgo]')) { const work = box.querySelector('[data-printwork]').checked; shut(); printNow(work); }
+  });
+}
 /** Push a board (the ⋯ menu): "Push my board" sends the teacher's own area as it is right now (nothing saved first);
  *  an empty area says so, with a way to it. Then the saved boards for this tool, if any, and a link that opens the tool
  *  in a new tab to build and save one. The menu closes when the sheet opens. */

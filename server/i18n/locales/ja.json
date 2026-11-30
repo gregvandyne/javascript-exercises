@@ -3991,7 +3991,21 @@
       "endConfirmHr": "このツールがすべての机から外れます。生徒の作業は残ります。",
       "pushNoKey": "生徒が答え合わせできるように、先に解答ボックスに答えを入力してください。",
       "teacherArea": "先生のエリア",
-      "teacherAreaNote": "みんなに見えます"
+      "teacherAreaNote": "みんなに見えます",
+      "print": "印刷",
+      "printTitle": "ボードを印刷",
+      "printText": "先生のエリアを今の状態のまま、課題と一緒に印刷します。",
+      "printWork": "ボードのあとに各生徒のマスを追加 ({n})",
+      "printGo": "印刷",
+      "printLog": "作業ログをダウンロード (PDF)",
+      "printTask": "課題",
+      "printBoard": "ボード",
+      "printWorkH": "生徒の作業",
+      "printStarted": "開始 {when}",
+      "printPrinted": "印刷 {when}",
+      "printSaved": "最終保存 {when}",
+      "printNotYet": "まだ保存されていません",
+      "printMade": "Oomba Academy で作成"
     },
     "figures-editor": {
       "undo": "元に戻す",

@@ -3992,7 +3992,21 @@
       "endConfirmHr": "Lo strumento verrà tolto da tutti i banchi. Gli studenti conservano il loro lavoro.",
       "pushNoKey": "Scrivi prima le risposte nelle tue caselle di risposta, così gli studenti possono controllare il loro lavoro.",
       "teacherArea": "Area dell’insegnante",
-      "teacherAreaNote": "lo vedono tutti"
+      "teacherAreaNote": "lo vedono tutti",
+      "print": "Stampa",
+      "printTitle": "Stampa la lavagna",
+      "printText": "Stampa l’area dell’insegnante com’è ora, con il compito.",
+      "printWork": "Aggiungi il riquadro di ogni studente dopo la lavagna ({n})",
+      "printGo": "Stampa",
+      "printLog": "Scarica il registro del lavoro (PDF)",
+      "printTask": "Compito",
+      "printBoard": "La lavagna",
+      "printWorkH": "Lavoro degli studenti",
+      "printStarted": "Iniziata {when}",
+      "printPrinted": "Stampata {when}",
+      "printSaved": "ultimo salvataggio {when}",
+      "printNotYet": "ancora niente di salvato",
+      "printMade": "Fatto con Oomba Academy"
     },
     "figures-editor": {
       "undo": "Annulla",

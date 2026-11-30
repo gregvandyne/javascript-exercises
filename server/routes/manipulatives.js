@@ -22,7 +22,7 @@
 //   POST /api/manipulatives/live/:id/end        the teacher ends the session
 //   POST /api/manipulatives/live/:id/reopen     the teacher reopens an ended room (same code, same squares)
 //   POST /api/manipulatives/live/:id/rename     the teacher renames a room;  POST .../live/:id/delete an ended room
-//   GET  /api/manipulatives/live/:id/export.pdf the teacher's PDF of the students' work
+//   GET  /api/manipulatives/live/:id/export.pdf?tz= the teacher's work log (PDF) of the students' work, in time zone tz
 //   GET  /api/manipulatives/live/:id/room       the shared room: the teacher's area and every square (classmates' typed
 //                                               text removed), cursors, the last "Bring everyone to me"
 //   POST /api/manipulatives/live/:id/area/:key  save one area (key 't' the teacher's area, or a student's id): the teacher
@@ -166,7 +166,7 @@ router.post('/api/manipulatives/live/:id/reopen', hostOnly, rateLimit('manip-liv
 router.post('/api/manipulatives/live/:id/rename', hostOnly, rateLimit('manip-rename', 120, 3600e3), (req, res) => send(req, res, M.renameSession(req.user, req.params.id, body(req).title)));
 router.post('/api/manipulatives/live/:id/delete', hostOnly, (req, res) => send(req, res, M.deleteSession(req.user, req.params.id)));
 router.get('/api/manipulatives/live/:id/export.pdf', hostOnly, rateLimit('manip-pdf', 60, 3600e3), (req, res) => {
-  const r = M.exportPdf(req.user, req.params.id);
+  const r = M.exportPdf(req.user, req.params.id, { tz: String(req.query.tz || '').slice(0, 64) });
   if (!r.ok) return fail(req, res, r.code);
   res.set({ 'Content-Type': 'application/pdf', 'Content-Disposition': `attachment; filename="${r.filename}"` }).send(r.pdf);
 });

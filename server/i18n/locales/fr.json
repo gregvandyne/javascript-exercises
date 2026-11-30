@@ -3991,7 +3991,21 @@
       "endConfirmHr": "L’outil sera retiré de tous les bureaux. Les élèves gardent leur travail.",
       "pushNoKey": "Écris d’abord les réponses dans tes cases réponse pour que les élèves puissent vérifier leur travail.",
       "teacherArea": "Espace de l’enseignant",
-      "teacherAreaNote": "tout le monde le voit"
+      "teacherAreaNote": "tout le monde le voit",
+      "print": "Imprimer",
+      "printTitle": "Imprimer le tableau",
+      "printText": "Imprime l’espace de l’enseignant tel qu’il est maintenant, avec la consigne.",
+      "printWork": "Ajouter le carré de chaque élève après le tableau ({n})",
+      "printGo": "Imprimer",
+      "printLog": "Télécharger le journal du travail (PDF)",
+      "printTask": "Consigne",
+      "printBoard": "Le tableau",
+      "printWorkH": "Travail des élèves",
+      "printStarted": "Commencé {when}",
+      "printPrinted": "Imprimé {when}",
+      "printSaved": "dernier enregistrement {when}",
+      "printNotYet": "rien d’enregistré pour l’instant",
+      "printMade": "Fait avec Oomba Academy"
     },
     "figures-editor": {
       "undo": "Annuler",

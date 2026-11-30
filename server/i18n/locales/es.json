@@ -3991,7 +3991,21 @@
       "endConfirmHr": "Así se quita la herramienta de todos los pupitres. Los alumnos conservan su trabajo.",
       "pushNoKey": "Escribe primero las respuestas en tus casillas de respuesta para que los alumnos puedan comprobar su trabajo.",
       "teacherArea": "Zona del docente",
-      "teacherAreaNote": "todos lo ven"
+      "teacherAreaNote": "todos lo ven",
+      "print": "Imprimir",
+      "printTitle": "Imprimir la pizarra",
+      "printText": "Imprime el área del docente tal como está ahora, con la tarea.",
+      "printWork": "Añadir el cuadro de cada estudiante después de la pizarra ({n})",
+      "printGo": "Imprimir",
+      "printLog": "Descargar el registro de trabajo (PDF)",
+      "printTask": "Tarea",
+      "printBoard": "La pizarra",
+      "printWorkH": "Trabajo de los estudiantes",
+      "printStarted": "Empezó {when}",
+      "printPrinted": "Impreso {when}",
+      "printSaved": "guardado por última vez {when}",
+      "printNotYet": "aún no hay nada guardado",
+      "printMade": "Hecho con Oomba Academy"
     },
     "figures-editor": {
       "undo": "Deshacer",
