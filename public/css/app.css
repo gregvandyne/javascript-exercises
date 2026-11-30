@@ -138,7 +138,7 @@ a:not([class]):focus-visible{outline-offset:1px;border-radius:4px}
 .topsearch-btn:hover{background:var(--hover);text-decoration:none}
 @media (max-width:359px){.topsearch{display:none}.topsearch-btn{display:flex;margin-inline-start:auto}}
 .topnav{display:flex;gap:4px;margin-inline-start:auto}
-/* The sign-in page's bar has no links (views/layout.js signinPage): the language and Play now still sit at the right. */
+/* The sign-in page's bar has no links (views/layout.js signinPage): the language still sits at the right. */
 .topbar:not(:has(.topnav)) .langpick{margin-inline-start:auto}
 .navlink{display:flex;align-items:center;gap:6px;min-height:44px;padding:0 14px;border-radius:999px;color:var(--text-2);font-weight:700;position:relative}
 .navlink:hover{background:var(--hover);text-decoration:none}
@@ -148,16 +148,6 @@ a:not([class]):focus-visible{outline-offset:1px;border-radius:4px}
 .navlink .badge,.tab .badge{position:absolute;top:2px;inset-inline-end:2px;box-shadow:0 0 0 2px var(--bar)}
 .me-btn{display:flex;align-items:center;gap:8px;min-height:44px;padding-block:0;padding-inline:4px 6px;border-radius:999px;font-weight:700;color:var(--text)}
 .me-btn:hover{background:var(--hover);text-decoration:none}
-/* Signed out and guests: "▶ Play now" ends the wide top bar (phones have the tab bar and the home doors instead). Its
-   bar has five menu items and the button, so up to 1180px the menu drops its icons, and up to 1100px the search field
-   becomes the round 🔎 button (as on the smallest phones), so every word fits in English, German and Russian. Its order is
-   checked from 821px to wide screens in tests/e2e/nav-doors.spec.js. */
-.topbar .playnow{flex:none;padding:0 16px}
-@media (min-width:821px) and (max-width:1300px){.topbar:has(.playnow) .navlink .emo{display:none}}
-@media (min-width:821px) and (max-width:1180px){
-  .topbar:has(.playnow) .navlink{padding:0 10px}
-  .topbar:has(.playnow) .playnow{padding:0 14px}
-}
 /* Small laptops: "▶" alone in a round button (its words stay for screen readers). */
 @media (min-width:821px) and (max-width:1000px){
   .topbar:has(.playnow){gap:6px}
@@ -1165,8 +1155,8 @@ ol.steps li{margin-bottom:var(--s2)}
   .printdoc .panel{border:1px solid #999;box-shadow:none;background:#fff!important;break-inside:avoid}
   .printdoc a{color:#000;text-decoration:underline}
 }
-/* Oomba Live: "Join a game" in the top bar. Signed in: a round 🎟️ button, with its words from 1400px. Signed out (the
-   bar also ends with "Play now"): wide screens only; phones have the big door on the home page. */
+/* Oomba Live: "Join a game" in the top bar. Signed in: a round 🎟️ button, with its words from 1400px. Signed out:
+   wide screens only; phones have the big door on the home page. */
 .joinnow{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;white-space:nowrap;width:44px;min-height:44px;padding:0;border-radius:999px;font-size:1.15rem}
 .joinnow-t{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}
 @media (min-width:1400px){.joinnow:not(.joinnow-out){width:auto;padding:0 14px;font-size:1rem}.joinnow:not(.joinnow-out) .joinnow-t{position:static;width:auto;height:auto;overflow:visible;clip:auto}}

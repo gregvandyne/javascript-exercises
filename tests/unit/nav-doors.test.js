@@ -135,7 +135,7 @@ test('the sign-in page, signed out: no Learn, Read, Build, Parents, Teachers or 
   for (const who of [null, auth.createGuest()]) {
     const li = bar((await as(who)('/login')).text);
     assert.doesNotMatch(li, /class="topnav"|class="navlink"|class="me-btn"/, 'no links and no Sign in button');
-    assert.match(li, /class="logo"/); assert.match(li, /class="topsearch"/); assert.match(li, /class="lang-/); assert.match(li, /class="btn btn-hot playnow"/);
+    assert.match(li, /class="logo"/); assert.match(li, /class="topsearch"/); assert.match(li, /class="lang-/); assert.doesNotMatch(li, /class="btn btn-hot playnow"/);
   }
   for (const p of ['/learn', '/read', '/signup', '/parents']) {
     const b = bar((await call(null, p)).text);
@@ -154,11 +154,13 @@ test('/build is the Builder for a grown-up too (docs/decisions.md "Grown-ups can
   assert.equal((await as(kid())('/build')).status, 200);
 });
 
-test('/learn is an indexable hub of every subject and age page, in the sitemap', async () => {
+test('/learn is indexable and lists every subject and age page in its structured data and the sitemap', async () => {
   const r = await call(null, '/learn');
   assert.equal(r.status, 200);
-  for (const h of HUBS) assert.match(r.text, new RegExp(`href="/learn/${h.slug}"`), h.slug);
-  for (const a of AGES) assert.match(r.text, new RegExp(`href="/learn/${a.slug}"`), a.slug);
+  // The visible subject and age sections were removed (owner, Nov 30); the pages stay in the ItemList and the sitemap.
+  const map = (await call(null, '/sitemap.xml')).text;
+  for (const h of HUBS) { assert.match(r.text, new RegExp(`/learn/${h.slug}"`), h.slug); assert.match(map, new RegExp(`/learn/${h.slug}</loc>`), h.slug); }
+  for (const a of AGES) { assert.match(r.text, new RegExp(`/learn/${a.slug}"`), a.slug); assert.match(map, new RegExp(`/learn/${a.slug}</loc>`), a.slug); }
   assert.match(r.text, /<title>Learning games by subject and age · Oomba Academy<\/title>/);
   assert.match(r.text, /<link rel="canonical" href="[^"]*\/learn">/);
   assert.doesNotMatch(r.text, /<meta name="robots" content="noindex/);

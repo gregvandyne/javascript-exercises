@@ -2,7 +2,7 @@
 // Grown-ups · (Plans) · Sign in, every label fits at 360px in English, German and Hebrew, light and dark; the desktop
 // bar keeps Parents and Teachers; the new pages (/learn, a grown-up's /build) have nothing touching and no sideways scroll.
 // Week 2: the home doors (the kid's scrolls down to the games, #play, so a game is two taps away) and the signed-out
-// top bar with ▶ Play now (to the home page's #play), which fits.
+// top bar (no Play now button), which fits.
 import { test, expect } from '@playwright/test';
 import { findTouching } from './touching.js';
 import { gameFrame } from './helpers.js';
@@ -73,9 +73,9 @@ test('desktop, signed out and as a guest: Parents and Teachers in the top bar, n
     await expect(page.locator('.topnav a[href="/teachers"]')).toBeVisible();
     await expect(page.locator('.topnav a[href="/friends"]')).toHaveCount(0);
     await expect(page.locator('.home-intro')).toBeVisible();
-    // Play · Learn · Build · Parents · Teachers (Plans when billing is public), Sign in, then ▶ Play now; the search field stays.
+    // Play · Learn · Build · Parents · Teachers (Plans when billing is public), Sign in, no Play now button; the search field stays.
     expect(await page.locator('.topnav .navlink').evaluateAll(l => l.map(a => a.getAttribute('href')))).toEqual(['/learn', '/read', '/build', '/parents', '/teachers']);
-    await expect(page.locator('.topbar .playnow')).toBeVisible();
+    await expect(page.locator('.topbar .playnow')).toHaveCount(0);
     await expect(page.locator('#topq')).toBeVisible();
     const doors = page.locator('.home-intro .doors .door');
     await expect(doors).toHaveCount(3);
@@ -89,20 +89,20 @@ test('desktop, signed out and as a guest: Parents and Teachers in the top bar, n
 });
 
 /** #play (the featured game and the rows) has been scrolled to: its top sits just under the sticky top bar (the page's
- *  scroll-padding), it stays put (the smooth scroll is over), and the first game (the topic chips, then a game card)
+ *  scroll-padding), it stays put (the smooth scroll is over), and the first game (the filter box, then a game card)
  *  is on screen, not under the bar (Learn has no hero any more: docs/decisions.md "Learn and Read"). */
 async function atPlay(page) {
   const at = () => page.evaluate(() => {
     const play = document.getElementById('play').getBoundingClientRect().top;
     const pad = parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) || 0;
     const bar = document.querySelector('.topbar')?.getBoundingClientRect().bottom || 0;
-    const btn = document.querySelector('#play .topic-chips').getBoundingClientRect();
+    const btn = document.querySelector('#play .learn-filterbox').getBoundingClientRect();
     return { off: Math.round(Math.abs(play - pad)), y: Math.round(scrollY), under: btn.top < bar, out: btn.bottom > innerHeight };
   });
   await expect.poll(async () => { const a = await at(); await page.waitForTimeout(150); const b = await at(); return a.y === b.y && b.off <= 2; }, { timeout: 5000 }).toBe(true);
   const r = await at();
   expect(r.y).toBeGreaterThan(0);
-  expect(r.under || r.out, 'the topic chips are on screen, clear of the top bar').toBe(false);
+  expect(r.under || r.out, 'the filter box is on screen, clear of the top bar').toBe(false);
   await expect(page.locator('#play .rail a.gcard').first()).toBeInViewport();
   expect(new URL(page.url()).hash).toBe('#play');
 }
@@ -132,32 +132,10 @@ test('the kid door scrolls down to the games by topic (#play), counted; a game i
     await Promise.all([page.waitForURL(/\/parents$/), page.locator('.door-parent').click()]);
     await page.goto('/');
     await Promise.all([page.waitForURL(/\/teachers$/), page.locator('.door-teacher').click()]);
-    // From another page of the app (/teachers has the teacher site's own top bar), the top bar's Play now lands on the
-    // home page at #play (desktop; phones hide it).
-    await page.goto('/parents');
-    if (width > 820) {
-      const b = page.waitForRequest(r => r.method() === 'POST' && new URL(r.url()).pathname === '/go/play');
-      await Promise.all([page.waitForURL(u => u.pathname === '/' && u.hash === '#play'), page.locator('.topbar .playnow').click()]);
-      await b;
-      await atPlay(page);
-      // On the home page itself it scrolls there too.
-      await page.evaluate(() => { history.replaceState(null, '', '/'); scrollTo(0, 0); });
-      await page.locator('.topbar .playnow').click();
-      await atPlay(page);
-    } else await expect(page.locator('.topbar .playnow')).toBeHidden();
     await ctx.close();
   }
 });
 
-test('Play now on a language page leads to that language\'s home page at #play', async ({ browser }) => {
-  const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  const page = await ctx.newPage();
-  await page.goto('/de/parents');
-  await expect(page.locator('.topbar .playnow')).toHaveAttribute('href', '/de#play');
-  await Promise.all([page.waitForURL(u => u.pathname === '/de' && u.hash === '#play'), page.locator('.topbar .playnow').click()]);
-  await atPlay(page);
-  await ctx.close();
-});
 
 test('signed out, the top bar fits from small laptops to wide screens (en, de, ru; signed out and guest)', async ({ browser }) => {
   const problems = [];
