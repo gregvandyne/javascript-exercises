@@ -2,7 +2,8 @@
 import express, { Router } from 'express';
 import fs from 'node:fs';
 import { html, raw } from '../views/html.js';
-import { page, landingFor, VERSION, plansInMenu, tabKey } from '../views/layout.js';
+import { page, landingFor, VERSION, plansInMenu, tabKey, shellFor, kidShell } from '../views/layout.js';
+import { ico } from '../views/icon.js';
 import { wordmark } from '../views/brand.js';
 import { avatar, notYou, makeGameBtn } from '../views/components.js';
 import * as auth from '../auth.js';
@@ -10,7 +11,7 @@ import { q, audit } from '../db.js';
 import * as photos from '../services/photos.js';
 import { CharacterError, saveCharacter, clearCharacter } from '../services/character.js';
 import { characterPanel } from '../views/character.js';
-import { isSchoolStaff, isPlatformAdmin, schoolToSetUp, soloSchoolAdmin, invitesFor, staffName, noFriendsAccount, setOwnStaffName, teacherToBe, adminSchools } from '../services/schools.js';
+import { isSchoolStaff, isPlatformAdmin, schoolToSetUp, soloSchoolAdmin, invitesFor, staffName, noFriendsAccount, classesOf, setOwnStaffName, teacherToBe, adminSchools } from '../services/schools.js';
 import { cleanRealName, REAL_NAME_MAX, cleanName } from '../services/textfilter.js';
 import { navBadges } from '../services/badges.js';
 import { rateLimit, allow, count, ipOf, loginLockKey, GUESTS_PER_IP_HOUR, SIGNUP } from '../services/ratelimit.js';
@@ -41,7 +42,7 @@ export function homeFor(u) {
   // at every sign-in, with "Make your first class" there; the School tab keeps the setup checklist.
   if (isSchoolStaff(u)) { const slug = soloSchoolAdmin(u) ? null : schoolToSetUp(u); return slug ? `/school/${slug}` : landingFor(u); }
   if (isPlatformAdmin(u)) return '/admin';
-  if (u.managed_school) return '/classes';
+  if (u.managed_school) return landingFor(u) || '/';
   // Signed up on the teacher's step and has no school yet: back to the school step (routes/onboarding.js).
   if (teacherToBe(u)) return '/signup/teacher/school';
   return landingFor(u) || '/';
@@ -435,14 +436,18 @@ router.get(SETTINGS_PATH, auth.requireUser, (req, res) => {
   if (auth.isGrownup(u)) return res.redirect(302, '/family/account');
   const staff = !u.is_guest && isSchoolStaff(u);
   const plan = staff ? String(planPanels(req) || '') : '';
+  // Students and kids: chat on or off and Sign in with Google live here (their Me page is short).
+  const kids = kidShell(shellFor(u));
   const sections = [
     plan && ['billing', '🍎', t('me.settings.billing'), raw(plan)],
+    kids && ['chat-sec', '💬', t('me.chat.heading'), chatPanel(req)],
     ['language-sec', '🌐', t('me.language.heading'), languagePanel(req)],
     ['appearance-sec', '🎨', t('me.theme.heading'), appearancePanel(req)],
     // Plans (adults only, while paid-plan pages are on): also in the account menu behind the avatar.
     ['plans-sec', '⭐', t(tabKey(t, 'plans')), plansPanel(req)],
     // No Password section for an account that signs in only with Google (it has no Oomba password to change).
     !u.is_guest && !noPasswordText(req) && ['password-sec', '🔑', t('me.password.heading'), passwordPanel(req)],
+    kids && ['google-sec', '🔐', t('google.me.heading'), meGooglePanel(req)],
     ['signout-sec', '👋', t('me.signOut.heading'), signOutPanel(req)],
   ].filter(x => x && String(x[3] || ''));
   const body = html`<div class="pagehead"><h1>⚙️ ${t('me.settings.title')}</h1></div>
@@ -451,10 +456,77 @@ router.get(SETTINGS_PATH, auth.requireUser, (req, res) => {
     <div class="setmain">${sections.map(([id, , , panel]) => html`<div class="setsec" id="${id}">${panel}</div>`)}</div>
   </div>`;
   res.set('Cache-Control', 'private, no-store');
-  page(req, res, { title: t('me.settings.title'), active: 'me', body, back: '/me', backLabel: t('nav.me') });
+  page(req, res, { title: t('me.settings.title'), active: 'me', body, back: '/me', backLabel: t('nav.me'), ...(kids ? { scripts: ['/js/me.js'] } : {}) });
 });
 
+/** "Pick your look": the picture (photo, emoji, colour) and its Edit photo sheet (public/js/me.js). */
+function lookPanel(req) {
+  const t = req.t, u = req.user;
+  return html`<section class="panel lookpanel" aria-labelledby="av-h"><h2 id="av-h">${t('me.look.heading')}</h2>
+    <div class="lookme">${avatar(u, 96)}
+      <button class="btn" type="button" id="look-edit" aria-haspopup="dialog">✏️ ${t('me.look.edit')}</button></div>
+    ${u.is_guest ? '' : html`<input type="file" id="photo-file" accept="image/*" hidden>`}
+    <template id="look-sheet">
+      <section class="looksec"><h3>📷 ${t('me.photo.heading')}</h3>
+        <p class="muted small">${u.is_guest ? t('me.photo.guest') : t('me.photo.text')}</p>
+        ${u.is_guest ? '' : html`<div class="row">
+          <button class="btn btn-primary" type="button" data-photo-pick>📷 ${u.photo_at ? t('me.photo.change') : t('me.photo.upload')}</button>
+          ${u.photo_at ? html`<button class="btn" type="button" data-photo-remove>${t('me.photo.remove')}</button>` : ''}
+        </div>`}</section>
+      <section class="looksec"><h3>${t('me.look.avatarHeading')}</h3>
+        <div class="lookmenu" role="group" aria-label="${t('me.look.avatarGroup')}">${auth.AVATARS.map(a => html`<button class="chip lookemoji" type="button" data-avatar="${a}" aria-pressed="${a === u.avatar}" aria-label="${t('me.look.avatarLabel', { emoji: a })}">${a}</button>`)}</div></section>
+      <section class="looksec"><h3>${t('me.look.colorHeading')}</h3>
+        <div class="lookmenu" role="group" aria-label="${t('me.look.colorGroup')}">${auth.COLORS.map(c => html`<button class="chip" type="button" data-color="${c}" aria-pressed="${c === u.color}" aria-label="${t('me.look.colorLabel', { color: c })}"><span class="avatar" style="--s:26px;--c:${c}"></span></button>`)}</div></section>
+    </template>
+  </section>`;
+}
+/** Chat with friends on or off (own accounts with friends; public/js/me.js). '' for guests and accounts with no friends. */
+export function chatPanel(req) {
+  const t = req.t, u = req.user;
+  if (u.is_guest || noFriendsAccount(u)) return '';
+  return html`<section class="panel" id="chat-setting"><h2>${t('me.chat.heading')}</h2>
+    <p class="muted">${t('me.chat.text')}</p>
+    <label class="row" style="font-weight:700;min-height:44px"><input type="checkbox" id="chat-toggle" ${u.chat_enabled ? raw('checked') : ''} style="width:24px;height:24px"> ${t('me.chat.toggle')}</label>
+  </section>`;
+}
+/**
+ * A student's or a kid's Me (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)"): a short page. Their
+ * picture and name (the username small, never "@"), Edit my character (/me/character), the grown-ups' link code card
+ * (kids, as before), then Friends (with chat; requests and new messages counted), My favorites, My class (each class
+ * page, where the class dashboard is), Settings (chat, language, appearance, password) and Sign out (to the sign-in page
+ * for a school account: classroom devices are shared).
+ */
+function kidMe(req, res) {
+  const t = req.t, u = req.user;
+  const nb = navBadges(u), friendsN = (nb.requests || 0) + (nb.unread || 0);
+  const classes = classesOf(u.id, 'student');
+  const sub = [nb.requests && t('me.tiles.requests', { count: nb.requests }), nb.unread && t('me.tiles.unread', { count: nb.unread })].filter(Boolean).join(' · ');
+  const row = (href, emo, label, extra = '', badge = 0, id = '') => html`<li><a class="me-row" href="${href}"${id ? html` id="${id}"` : ''}><span class="me-i" aria-hidden="true">${ico(emo, { size: 30 })}</span><span class="me-rt"><span>${label}</span>${extra ? html`<small>${extra}</small>` : ''}</span>${badge ? html`<span class="badge" aria-label="${t('layout.badgeNew', { count: badge })}">${badge > 9 ? '9+' : badge}</span>` : html`<span class="me-chev flip" aria-hidden="true">›</span>`}</a></li>`;
+  const body = html`<div class="me-k">
+    <section class="panel me-card">${avatar(u, 112)}<h1 dir="auto">${u.display_name}</h1><span class="me-user" dir="ltr">${u.username}</span>
+      <a class="btn btn-primary" href="/me/character" id="me-character">${ico('🎨', { size: 20 })} ${t('kidMe.character')}</a></section>
+    ${meFamilyPanel(req)}
+    <ul class="me-list">
+      ${noFriendsAccount(u) ? '' : row('/friends', '👫', t('me.tiles.friends'), sub || t('kidMe.friendsSub'), friendsN, 'me-friends')}
+      ${row('/favorites', '❤️', t('me.tiles.favorites'), t('kidMe.favoritesSub'), 0, 'me-favorites')}
+      ${classes.map(c => row(`/class/${c.id}`, '🏫', t('kidMe.myClass'), c.name, 0, ''))}
+      ${row('/me/settings', '⚙️', t('me.tiles.settings'), t('kidMe.settingsSub'), 0, 'me-settings')}
+    </ul>
+    <form class="me-out" data-api="/api/auth/logout" data-next="${auth.accountKind(u) === 'student' ? '/login' : '/'}"><button class="btn" type="submit" id="me-signout">${ico('🚪', { size: 20 })} ${t('me.signOut.button')}</button></form>
+  </div>`;
+  res.set('Cache-Control', 'private, no-store');
+  page(req, res, { title: t('me.title'), active: 'me', body, head: raw(`<link rel="stylesheet" href="/css/kid-home.css?v=${VERSION}">`), scripts: ['/js/me.js'] });
+}
+
+// A student's or a kid's character designer, one tap from Me (it was the long Me page's middle).
+router.get('/me/character', auth.requireUser, (req, res) => {
+  const t = req.t;
+  if (!kidShell(shellFor(req.user))) return res.redirect(302, '/me');
+  res.set('Cache-Control', 'private, no-store');
+  page(req, res, { title: t('kidMe.character'), active: 'me', back: '/me', backLabel: t('nav.me'), body: html`<div class="pagehead"><h1>${ico('🎨', { size: 32 })} ${t('kidMe.character')}</h1></div>${lookPanel(req)}${characterPanel(req)}`, scripts: ['/js/me.js', '/js/character.js'] });
+});
 router.get('/me', auth.requireUser, (req, res) => {
+  if (kidShell(shellFor(req.user))) return kidMe(req, res);
   const t = req.t;
   const u = req.user;
   // My games: how many are building now, and how many finished with a new version the builder hasn't opened yet.
@@ -498,28 +570,9 @@ router.get('/me', auth.requireUser, (req, res) => {
   <nav class="metiles" aria-label="${t('me.title')}">
     ${tiles.map(([e, l, h, sub]) => html`<a class="panel metile" href="${h}"><span class="metile-e" aria-hidden="true">${e}</span><span>${l}</span>${sub ? html`<span class="metile-sub">${sub}</span>` : ''}</a>`)}
   </nav>
-  <section class="panel lookpanel" aria-labelledby="av-h"><h2 id="av-h">${t('me.look.heading')}</h2>
-    <div class="lookme">${avatar(u, 96)}
-      <button class="btn" type="button" id="look-edit" aria-haspopup="dialog">✏️ ${t('me.look.edit')}</button></div>
-    ${u.is_guest ? '' : html`<input type="file" id="photo-file" accept="image/*" hidden>`}
-    <template id="look-sheet">
-      <section class="looksec"><h3>📷 ${t('me.photo.heading')}</h3>
-        <p class="muted small">${u.is_guest ? t('me.photo.guest') : t('me.photo.text')}</p>
-        ${u.is_guest ? '' : html`<div class="row">
-          <button class="btn btn-primary" type="button" data-photo-pick>📷 ${u.photo_at ? t('me.photo.change') : t('me.photo.upload')}</button>
-          ${u.photo_at ? html`<button class="btn" type="button" data-photo-remove>${t('me.photo.remove')}</button>` : ''}
-        </div>`}</section>
-      <section class="looksec"><h3>${t('me.look.avatarHeading')}</h3>
-        <div class="lookmenu" role="group" aria-label="${t('me.look.avatarGroup')}">${auth.AVATARS.map(a => html`<button class="chip lookemoji" type="button" data-avatar="${a}" aria-pressed="${a === u.avatar}" aria-label="${t('me.look.avatarLabel', { emoji: a })}">${a}</button>`)}</div></section>
-      <section class="looksec"><h3>${t('me.look.colorHeading')}</h3>
-        <div class="lookmenu" role="group" aria-label="${t('me.look.colorGroup')}">${auth.COLORS.map(c => html`<button class="chip" type="button" data-color="${c}" aria-pressed="${c === u.color}" aria-label="${t('me.look.colorLabel', { color: c })}"><span class="avatar" style="--s:26px;--c:${c}"></span></button>`)}</div></section>
-    </template>
-  </section>
+  ${lookPanel(req)}
   ${staff ? '' : characterPanel(req)}
-  ${!u.is_guest && !noFriends ? html`<section class="panel"><h2>${t('me.chat.heading')}</h2>
-    <p class="muted">${t('me.chat.text')}</p>
-    <label class="row" style="font-weight:700"><input type="checkbox" id="chat-toggle" ${u.chat_enabled ? raw('checked') : ''} style="width:24px;height:24px"> ${t('me.chat.toggle')}</label>
-  </section>` : ''}
+  ${chatPanel(req)}
   ${staff ? digestPanel(req) : ''}
   <div class="mesettings">${namePanel(req)}${meGooglePanel(req)}</div>`;
   page(req, res, { title: t('me.title'), active: 'me', body, scripts: ['/js/me.js', '/js/character.js'], ...(staff ? { head: raw(`<link rel="stylesheet" href="/css/digest.css?v=${VERSION}">`) } : {}) });
