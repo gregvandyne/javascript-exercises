@@ -81,6 +81,7 @@ function loginPage(req, res) {
   const body = html`<div class="authbox"><div class="panel">
       <div class="auth-logo" aria-hidden="true">${wordmark()}<span class="auth-logo-sub">Academy</span></div>
       <h1 class="center">${t('auth.page.headingLogin')}</h1>
+      ${u && u.is_guest ? html`<p class="notice guest-note">${tHtml(t, 'auth.page.guestNote', { href: '/signup' })}</p>` : ''}
       ${req.query.signedout === '1' || req.sessionEnded ? html`<p class="notice warn" role="status">${t('auth.page.signedOut')}</p>` : ''}
       ${req.query.reset === '1' ? html`<p class="notice good" role="status" id="reset-done">${t('auth.reset.done')}</p>` : ''}
       ${req.query.welcome === '1' ? html`<p class="notice good" role="status" id="welcome-done">${t('auth.reset.welcomeDone')}</p>` : ''}
@@ -491,7 +492,7 @@ router.get('/me', auth.requireUser, (req, res) => {
   // School staff: their real name as their school knows it, and no kids' character maker (a grown-up's Me page).
   const staff = !u.is_guest && isSchoolStaff(u);
   const body = html`
-  <div class="pagehead mehead">${avatar(u, 72)}<div style="flex:1;min-width:0"><h1 style="margin:0">${(staff && staffName(u)) || u.display_name}</h1><div class="muted"><bdi>@${u.username}</bdi>${u.is_guest ? ` · ${t('me.guestTag')}` : ''}</div>${u.is_guest ? '' : notYou(req, { withName: false, plain: auth.accountKind(u) !== 'student' })}</div>${staff ? makeGameBtn(t) : ''}</div>
+  <div class="pagehead mehead">${avatar(u, 72)}<div style="flex:1;min-width:0"><h1 style="margin:0">${u.is_guest ? t('me.guestHeading') : (staff && staffName(u)) || u.display_name}</h1>${u.is_guest ? '' : html`<div class="muted"><bdi>@${u.username}</bdi></div>`}${u.is_guest ? '' : notYou(req, { withName: false, plain: auth.accountKind(u) !== 'student' })}</div>${staff ? makeGameBtn(t) : ''}</div>
   ${u.is_guest ? html`<div class="notice warn" style="margin-bottom:16px">${tHtml(t, 'me.guestNotice', { href: '/signup?next=/me' })}</div>` : ''}
   ${family}
   <nav class="metiles" aria-label="${t('me.title')}">

@@ -122,7 +122,7 @@ router.get('/signup/kid', (req, res) => {
   const next = wantedNext(req.query.next);
   if (u && !u.is_guest) return res.redirect(nextFor(u, next) || homeFor(u));
   const upgrading = !!(u && u.is_guest);
-  const body = html`${upgrading ? html`<p class="notice good">${tHtml(t, 'auth.page.upgradeNotice', { name: u.display_name })}</p>` : ''}
+  const body = html`${upgrading ? html`<p class="notice good">${tHtml(t, 'auth.page.upgradeNotice')}</p>` : ''}
     <form data-api="/api/auth/signup" data-next="${kidAfter(next)}" novalidate>
       <div class="field"><label for="username">${t('auth.page.nameLabelSignup')}</label>
         <input class="input" id="username" name="username" dir="ltr" autocomplete="username" required minlength="3" maxlength="16" autocapitalize="off" spellcheck="false" placeholder="${t('auth.page.namePlaceholder')}" aria-describedby="username-hint">

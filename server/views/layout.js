@@ -317,6 +317,8 @@ export function layout(req, { title = '', active = null, body = '', scripts = []
   // The sign-in page, signed out: no Learn, Read, Build, Parents, Teachers or Sign in in the top bar (it is the page
   // they would lead away from); the logo, search and language stay.
   const quiet = signinPage && out;
+  // A guest's header is a signed-out one (docs/decisions.md "Guests see Sign in, not a guest name"): Sign in, never the
+  // made-up guest name or animal, so nobody wonders whose account they are in.
   const signIn = t('layout.signIn');
   const cur = k => (k === act || (k === 'grownups' && GROWNUP_PAGES.includes(act)) ? raw('aria-current="page"') : '');
   const label = k => { const key = tabKey(t, k); return { key, attr: t.own(key) ? '' : raw(' lang="en"') }; };
@@ -341,7 +343,7 @@ export function layout(req, { title = '', active = null, body = '', scripts = []
       ${shell.top.map(([k, href, emo]) => { const l = label(k); return html`<a class="navlink" href="${href}" ${cur(k)}${l.attr}><span class="emo" aria-hidden="true">${ico(emo, { size: 28 })}</span>${t(l.key)}${badge(k)}</a>`; })}
     </nav>`}
     ${langPicker(req)}
-    ${quiet ? '' : u && !out ? accountMenu(req, { shell, name: myName, badge, active: !!cur(grownup ? 'account' : 'me'), unread: badges.me || 0 }) : html`<a class="me-btn" href="${meHref}" ${cur('me')} aria-label="${u ? t('layout.meLabel', { name: myName }) : signIn}">${u ? avatar(u, 38) : html`<span class="avatar" style="--s:38px;--c:var(--hover)" aria-hidden="true">🙂</span>`}<span class="name">${u ? myName : signIn}</span>${badge('me')}</a>`}
+    ${quiet ? '' : u && !out ? accountMenu(req, { shell, name: myName, badge, active: !!cur(grownup ? 'account' : 'me'), unread: badges.me || 0 }) : html`<a class="me-btn" href="${meHref}" data-signin ${req.path === '/me' ? '' : cur('me')} aria-label="${signIn}"><span class="avatar" style="--s:38px;--c:var(--hover)" aria-hidden="true">🙂</span><span class="name">${signIn}</span></a>`}
     ${joinNow}
   </header>
   <nav class="tabbar" aria-label="${t('layout.mainNav')}">

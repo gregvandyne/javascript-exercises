@@ -1622,5 +1622,8 @@
   "toolsHome.recent.open": "Button on a row of My library's preview: opens that thing. One short word.",
   "js.companion.nav.toolsMake": "Oomba chat's \"I'll open {page} and do this there\" card: the page is Teaching tools (its Make tab). Same words as nav.tools.",
   "js.companion.nav.toolsLibrary": "Oomba chat's Go there card: the page is the My library tab of Teaching tools. Same words as myLibrary.title.",
-  "js.companion.nav.toolsOomba": "Oomba chat's Go there card: the page is the Find Oomba lessons tab of Teaching tools. Same words as folders.findOombaForTeachers."
+  "js.companion.nav.toolsOomba": "Oomba chat's Go there card: the page is the Find Oomba lessons tab of Teaching tools. Same words as folders.findOombaForTeachers.",
+  "auth.page.guestNote": "On the sign-in page, for a guest (someone who played without an account; their progress is kept on this device only). Never shows the guest's made-up name. Keep the link around the matching words.",
+  "me.guestHeading": "Heading of a guest's own Me page, in place of a name: a guest has no account, only progress on this device.",
+  "play.guestName": "The name an activity is given for a guest player (no account), e.g. on a player seat: just the word for a guest, short."
 }
