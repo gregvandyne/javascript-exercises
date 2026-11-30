@@ -293,9 +293,9 @@ export function progress(done: number, total: number, score: number, fixes = 0) 
 	}
 }
 /** The end of a run through the set: the cheer and the confetti, and the finish for a lesson step (once per run).
- *  fixes: the steps the student got wrong and put right on the way (Guided marks a wrong digit at once, Count up a
- *  wrong count): they don't change the score, so they go with it as its label ("fixes:2"; the class's progress page
- *  reads it as "2 step fixes"). */
+ *  fixes: the steps the student got wrong and put right on the way (a wrong count in Count up; never a digit typed
+ *  wrong in Guided, owner 30 Nov): they don't change the score, so they go with it as its label ("fixes:2"; the
+ *  class's progress page reads it as "2 step fixes"). */
 export function finished(score: number, fixes = 0) {
 	sound('win');
 	try {

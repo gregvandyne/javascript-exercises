@@ -18692,7 +18692,7 @@ make both ways work?"
 - **Now typing never judges.** Typing, deleting, typing again, Clear and moving between boxes (tap, Tab) mark nothing,
   count nothing, say nothing wrong (the live text included) and never show the answer. Only Check, or Enter (which is
   Check), judges.
-- **Guided checks each step.** Moving on after a right digit only would give away which digits are wrong, so the step
+- **Guided checks each step.** (Superseded: see "Arithmetic Lab: Guided types straight through (30 Nov)".) Moving on after a right digit only would give away which digits are wrong, so the step
   being worked waits for Check (or Enter) whatever is in it: the question says "Press Check, or Enter." once it is typed
   in. Boxes inside one step still go on by themselves (a product's digits; a carry still lifts as it is typed). Check
   judges every step typed in and not yet judged: right, on to the next step (a bring-down still waits for Bring down);
@@ -18733,6 +18733,56 @@ and the ladder; 16 both ways with the keyboard and with the keypad by touch, a w
 last column of one digit unchanged; the sheets: which steps spill). Updated for this decision (each Guided step checked
 with Enter, nothing marked before Check): arithmetic-lab-audit4-browser (8.4), arithmetic-lab-playthrough-browser,
 arithmetic-lab-teacher-browser, box-by-box-kinds, box-by-box-methods and box-by-box-decimal-area.
+
+## Arithmetic Lab: Guided types straight through (30 Nov)
+
+Owner (30 Nov): "In the guided workflow I don't like how you have to hit check or enter after each step. This is super
+disruptive... when you enter in a number in guided mode it should work like it did before but a wrong input shouldn't
+count as a wrong answer. I still want to keep the ability to put the full total in the last sum like we fixed."
+
+This supersedes the Guided part of "Arithmetic Lab: wrong only on Check (29 Nov)" (its "Guided checks each step"
+bullet, and Guided's share of its counting). Everything else in it stays: On my own, Prompted, Count up's typed boxes,
+the method player outside Guided and a custom mix without `markNow` judge only on Check (or Enter), and a problem's
+first wrong Check counts it wrong once.
+
+- **Guided plays as it did before #758.** The standard player (`pages/Player.svelte`): each digit is judged as it is
+  typed (a lifted carry once it lands). A right one goes on by itself to the next box and step, with the same questions,
+  carries, bring-downs (Bring down still waits for its button or Enter) and step order as before. The last right digit
+  says Correct! by itself, with no Check to press (all filled and right); an Enter typed straight after it out of habit
+  (within 0.7 s) does not skip past the feedback, a tap or click does. A wrong digit is marked, the question says "Not
+  quite." with the step's question (never the answer), the box stays selected to be typed over, and the live text (the
+  question's `aria-live`) says the same, never that anything was counted. The method player
+  (`pages/MethodPlayer.svelte`: ladder, area model, partial products) the same per field: judged once its digits are all
+  in (a number of groups that could take another digit: on Enter or Next), right goes on, wrong is marked with "Not
+  quite." (a number of groups that doesn't work says why), its advice ("Try a friendly chunk...") comes then again, and
+  the last right field says Correct!.
+- **A wrong digit typed in Guided never counts.** Not in Wrong (✗), not a step fix (the `fixes:N` label), not the
+  stars, `BRB.setProgress`, `BRB.gameOver` or the score on Progress, which all come from the right count. A Guided
+  problem counts right once solved, however many wrong digits were typed on the way. A Check in Guided that finds
+  something wrong (possible only with a wrong digit left behind by a tap away) counts nothing either; only showing the
+  answer (Show the answer, or a second failed Check) keeps a problem from counting right, as before. Two wrong digits on
+  one step still light up Stuck? (a hint offer, not a count).
+- **The last column's whole sum, with going on by itself (`Step.spill`).** 980 + 631, 9 + 6 + 1 = 16: a right 6 goes on
+  to the box on its left, and 1 there makes 16 (the old way). A 1 typed first is wrong for that box but is the sum's
+  tens digit, so it is held: no mark and no "Not quite." yet, and a digit straight after it moves the 1 left and lands
+  (16). The hold ends after 1.5 s, when the box loses the focus (a tap or Tab to another box) or on Enter: the 1 is then
+  marked "Not quite." like any wrong digit, but a digit typed next in the same box still makes it 16, so a slow 1 ... 6
+  never ends up as something else. Any other wrong first digit (2) is marked at once and the next digit replaces it, as
+  before. A wrong two-digit sum (17) marks the 7 ("Not quite."), the 1 on the left stays, and it never counts. The
+  keyboard, the keypad and touch all go through the same entry (the keypad keeps the focus, so it never ends a hold).
+- **The flag.** `markNow` keeps its flags-code place; its label is now "Check each digit" ("Each digit is checked as
+  it's typed. A right one moves on; a mistake is marked and doesn't count."), in all 12 languages, with no em dashes.
+- Rebuilt with `npm run build:box-by-box` (`build.mjs --check` passes); the seed imports the changed file as the game's
+  new version. No kit version changed.
+
+Tests: tests/unit/arithmetic-lab-check-only-browser.test.js (390 phone, iPhone 13, 1280 desktop: Guided goes through a
+whole problem on right digits with no Check or Enter and counts ✓ with ✗ 0; a wrong digit is marked, stays editable,
+then the right one goes on, with ✗ 0, the score, the progress and no step fix; 1 then 6 (no "Not quite" after the 1),
+6 then 1, a wrong 17, the 1 left alone for a pause; Enter on an unfinished box; the keypad by touch; the ladder in
+Guided; On my own still judged on Check and counted once). Brought back to their pre-#758 Guided flow, with the counts
+changed to this decision: arithmetic-lab-audit4-browser (8.4), arithmetic-lab-playthrough-browser, box-by-box-kinds,
+box-by-box-methods and box-by-box-decimal-area (in these, Check is pressed only when the work hasn't said Correct!
+by itself).
 
 ## Oomba chat: anchored at the bottom, with Minimize (30 Nov)
 

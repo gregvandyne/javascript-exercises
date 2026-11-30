@@ -8,6 +8,8 @@
 //   - what is offered and saved: the game's DECIMAL_METHODS and the server's BB_DEC_METHODS agree, old sets are cleaned
 //     to what they were, and the server refuses the combinations the game doesn't make;
 //   - on a phone, three problems in a row for each, to Correct!.
+// Guided types straight through again, each right digit going on by itself and a wrong one never counted (owner,
+// 30 Nov, docs/decisions.md "Arithmetic Lab: Guided types straight through (30 Nov)").
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -131,6 +133,11 @@ const skip = haveBrowser ? false : 'no Chromium installed';
 const html = fs.readFileSync(path.join(ROOT, 'seed-games/arithmetic-lab.html'), 'utf8');
 let browser = null;
 test.after(async () => { if (browser) await browser.close(); });
+/** Check, unless the work is already checked: Guided's last right digit says Correct! by itself (owner, 30 Nov). */
+async function checkIfNeeded(page) {
+  await page.waitForTimeout(150);
+  if (!(await page.locator('.feedback').count())) await page.getByRole('button', { name: 'Check', exact: true }).click();
+}
 async function openPlain(item, phone = true) {
   browser ??= await chromium.launch(exe ? { executablePath: exe } : {});
   const ctx = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' } : { viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
@@ -171,15 +178,13 @@ for (const c of CASES)
         assert.equal(await page.locator('.prompt').innerText(), f.prompt, `${p}: the question for ${f.id}`);
         const val = f.role === 'choice' ? choiceOf(f) : f.expect;
         await page.keyboard.type(val, { delay: 25 });
-        // Guided: each field waits for Check, Enter (owner, 29 Nov "wrong only on Check")
-        await page.keyboard.press('Enter');
+        if (f.role === 'choice' && val.length < f.len) await page.keyboard.press('Enter');
         await page.waitForTimeout(40);
         v[f.id] = val;
       }
       const w = M.buildWork(c.item.m, c.item.k, p, v, c.form);
       if (c.item.k === 'multiply') assert.ok((await page.locator('.amul').innerText()).includes('.'), `${p}: the parts and boxes show their points`);
-      // (the last field's Check checks the problem)
-      if (!(await page.locator('.feedback').count())) await page.getByRole('button', { name: 'Check', exact: true }).click();
+      await checkIfNeeded(page);
       assert.match(await page.locator('.feedback').innerText(), new RegExp(`Correct! ${w.title.replace(/[.×÷]/g, '.')} = ${w.answer.replace('.', '\\.')}`), `${p}`);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no sideways scroll');
       await page.locator('.feedback .btn-primary').click();

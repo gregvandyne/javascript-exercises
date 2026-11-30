@@ -10,7 +10,8 @@
 //   - 8.3: a problem's field takes any number within the activity's limits (610 in a top range of 10 to 99), the range
 //     grows to take it in and says so, and a full field says why it takes no more digits;
 //   - 8.6: leaving a started set always asks first, typed in or not;
-//   - 8.4: Guided counts a wrong digit, found by Check (owner, 29 Nov: never as it is typed), as the problem's wrong try;
+//   - 8.4, as the owner changed it (30 Nov, "a wrong input shouldn't count as a wrong answer"): Guided marks a wrong
+//     digit as it's typed and never counts it (not Wrong, not the score, not a fix), the feedback as friendly;
 //   - Job 4: each settled problem reports its progress (BRB.setProgress), the last one before See the score.
 // Skipped with no Chromium.
 import test from 'node:test';
@@ -205,8 +206,7 @@ test('8.6: leaving a started set always asks first, before anything is typed too
   await g.ctx.close();
 });
 
-/** Type the problem's right digits, box by box, as Guided asks for them, each step checked with Enter (Bring down when
- *  it asks), until it is checked. */
+/** Type the problem's right digits, box by box, as Guided asks for them (Bring down when it asks), until it is checked. */
 async function solve(g, sheet, { wrongFirst = false } = {}) {
   const right = L.correctValues(sheet);
   let wrong = wrongFirst;
@@ -216,47 +216,37 @@ async function solve(g, sheet, { wrongFirst = false } = {}) {
     const box = await g.frame.evaluate(() => document.activeElement?.dataset?.box ?? '');
     if (!box) { await g.page.waitForTimeout(150); if (await g.frame.getByRole('button', { name: 'Check', exact: true }).isEnabled().catch(() => false)) await g.frame.getByRole('button', { name: 'Check', exact: true }).click(); continue; }
     const d = right[box];
-    // (a wrong digit is marked on Check, never as it is typed: owner, 29 Nov "wrong only on Check")
-    if (wrong) {
-      wrong = false;
-      await g.page.keyboard.type(String((Number(d) + 1) % 10));
-      await g.page.waitForTimeout(150);
-      assert.equal(await g.frame.locator('input.wrong').count(), 0, 'nothing marked while typing');
-      assert.equal((await g.frame.locator('.chip.bad').innerText()).trim(), '0', 'nothing counted while typing');
-      await g.page.keyboard.press('Enter');
-      await g.frame.locator('input.wrong').first().waitFor();
-    }
+    if (wrong) { wrong = false; await g.page.keyboard.type(String((Number(d) + 1) % 10)); await g.frame.locator('input.wrong').first().waitFor(); }
     await g.page.keyboard.type(d);
     await g.page.waitForTimeout(150);
-    // each step waits for Check: Enter checks it
-    if ((await g.frame.evaluate(() => document.activeElement?.dataset?.box ?? '')) === box) { await g.page.keyboard.press('Enter'); await g.page.waitForTimeout(150); }
   }
   assert.fail('the problem was never checked');
 }
 
-test('8.4 and Job 4: Guided counts a wrong digit, on Check, as the problem\'s wrong try; each problem reports its progress, the last before See the score', { skip, timeout: 120e3 }, async () => {
+test('8.4 and Job 4: Guided marks a wrong digit as it is typed and never counts it (30 Nov); each problem reports its progress, the last before See the score', { skip, timeout: 120e3 }, async () => {
   const item = { k: 'divide', p: [[84, 4], [96, 3]], l: 'guided' };
   const act = L.parseItem(item);
   const g = await openGame({ phone: false, set: item });
   await g.frame.getByRole('button', { name: 'Start', exact: true }).click();
   await solve(g, L.sheetFor(act, [84, 4]), { wrongFirst: true });
   assert.match(await g.frame.locator('.feedback').innerText(), /Correct!/, 'the feedback as friendly as ever');
-  assert.equal((await g.frame.locator('.chip.bad').innerText()).trim(), '1', 'the wrong digit is the wrong try');
-  assert.equal((await g.frame.locator('.chip.good').innerText()).trim(), '0');
+  assert.equal((await g.frame.locator('.chip.bad').innerText()).trim(), '0', 'a wrong digit typed in Guided never counts');
+  assert.equal((await g.frame.locator('.chip.good').innerText()).trim(), '1', 'solved: right, wrong digits on the way or not');
   await g.page.waitForFunction(() => window.__msgs.some((m) => m.type === 'brb:progress'));
-  assert.deepEqual((await g.msgs('brb:progress')).map(({ done, total, score, label }) => ({ done, total, score, label })), [{ done: 1, total: 2, score: 0, label: 'fixes:1' }]);
+  assert.deepEqual((await g.msgs('brb:progress')).map(({ done, total, score, label }) => ({ done, total, score, label })), [{ done: 1, total: 2, score: 1, label: '' }]);
   await g.frame.locator('.feedback .btn-primary').click();
   await solve(g, L.sheetFor(act, [96, 3]));
-  assert.equal((await g.frame.locator('.chip.good').innerText()).trim(), '1');
+  assert.equal((await g.frame.locator('.chip.good').innerText()).trim(), '2');
   await g.page.waitForFunction(() => window.__msgs.filter((m) => m.type === 'brb:progress').length === 2);
   // the last problem is in before See the score is pressed: a student who leaves now still finishes the step
   assert.deepEqual((await g.msgs('brb:progress'))[1].done, 2);
-  assert.deepEqual((await g.msgs('brb:progress')).map((m) => [m.done, m.total, m.score]), [[1, 2, 0], [2, 2, 1]]);
+  assert.deepEqual((await g.msgs('brb:progress')).map((m) => [m.done, m.total, m.score]), [[1, 2, 1], [2, 2, 2]]);
   assert.equal((await g.msgs('brb:gameover')).length, 0, 'no end yet');
   await g.frame.getByRole('button', { name: 'See the score' }).click();
-  assert.match(await g.frame.locator('.final').innerText(), /You got 1 right and 1 wrong\./);
+  assert.match(await g.frame.locator('.final').innerText(), /You got 2 right and 0 wrong\./);
+  assert.equal(await g.frame.locator('.fixes').count(), 0, 'no step fix from a typed digit');
   await g.page.waitForFunction(() => window.__msgs.some((m) => m.type === 'brb:score'));
-  assert.deepEqual((await g.msgs('brb:score')).map((m) => [m.score, m.label]), [[1, 'fixes:1']]);
+  assert.deepEqual((await g.msgs('brb:score')).map((m) => [m.score, m.label || '']), [[2, '']]);
   assert.deepEqual(g.errors, []);
   await g.ctx.close();
 });

@@ -67,12 +67,16 @@
 	/** Steps got wrong and put right on the way, this run (they don't change the score; the teacher sees them). */
 	let fixes = $state(0);
 	let firstTry = $state(true);
-	/** This problem had a Check that found something wrong (a field's Check in Guided, or the whole problem's): it
-	 *  counts once in Wrong, and the problem isn't counted Right. Typing never counts (owner, 29 Nov: wrong only on
-	 *  Check). */
+	/** This problem had a Check that found something wrong (outside Guided), or its answer shown: it counts once in
+	 *  Wrong, and the problem isn't counted Right. Typing never counts (owner, 29 Nov: wrong only on Check; 30 Nov: in
+	 *  Guided a wrong entry is marked as it's typed and never counts). */
 	let missed = $state(false);
-	/** Guided: the field a Check found wrong, with what was in it then (marked until changed). */
-	let marked = $state<Values>({});
+	/** Guided's Correct! that came by itself (the last right digit): an Enter straight after it (typed as the step's
+	 *  Check out of habit) doesn't skip past it. A tap or a click does. */
+	let autoAt = 0;
+	let enterAt = 0;
+	const AUTO_ENTER_MS = 700;
+	const habitEnter = () => Date.now() - enterAt < 100 && enterAt - autoAt < AUTO_ENTER_MS && enterAt >= autoAt;
 	let leaveDialog = $state<ConfirmDialog>();
 	let fb = $state<'right' | 'again' | 'reveal'>('right');
 	let sticky = $state(false);
@@ -159,9 +163,9 @@
 	const flags = $derived(level === 'custom' ? activity.settings.custom : info!.flags);
 	const scored = $derived(level === 'custom' || !!info?.scored);
 	const isReveal = $derived(phase === 'feedback' && fb === 'reveal');
-	/** Guided (the markNow flag): each field waits for Check (or Enter), which judges it; never as it is typed. */
-	const stepwise = $derived(way === 'type' && flags.markNow);
-	const markedNow = (f: Field) => marked[f.id] !== undefined && !!values[f.id] && marked[f.id] === values[f.id];
+	/** Guided (the markNow flag): a field is judged once its digits are all in, a right one goes on by itself, a wrong
+	 *  one is marked and stays to be typed over; a wrong entry never counts (owner, 30 Nov). */
+	const guided = $derived(way === 'type' && flags.markNow);
 	const settled = $derived(phase === 'feedback' && fb !== 'again');
 
 	/** The page writes it: everything in Watch, a division's products in Count up. */
@@ -215,7 +219,7 @@
 	}
 
 	const canCheck = $derived(
-		phase === 'working' && way !== 'watch' && !busy && !!work && (allFilled(work, values) || (stepwise && !!fieldOf(current) && !!values[current!]))
+		phase === 'working' && way !== 'watch' && !busy && !!work && allFilled(work, values)
 	);
 	/** After a Check that didn't pass, the fields that are wrong stay marked (as the standard player marks its boxes). */
 	const stickyWrong = $derived(sticky && work ? new Set(checkWork(work, values).wrong) : new Set<string>());
@@ -260,12 +264,12 @@
 		if (!flags.prompt && way === 'type') return [];
 		const f = way === 'type' ? fieldOf(current) : active;
 		if (!f) return allFilled(work, values) ? [m('q.pressCheck')] : [];
+		const typing = f.role !== 'choice' && norm(values[f.id] ?? '').length < (f.expect?.length ?? 0);
 		const n = f.nudgeSay?.(values[f.id] ?? '');
-		if (stepwise && markedNow(f)) return [m('q.notQuite'), ...(n ? [n] : askOf(f))];
+		// Guided: a wrong entry is marked once it's all in (as before #758; it counts nowhere)
+		if (guided && !typing && fieldWrong(f, values)) return [m('q.notQuite'), ...(n ? [n] : askOf(f))];
 		// a number of groups that could still take another digit: Enter (or Next) says it's done
-		if (f.role === 'choice' && way === 'type' && values[f.id] && current === f.id) return [...askOf(f), m('q.lad.enterDone')];
-		// Guided: the field waits for Check
-		return stepwise && values[f.id] && current === f.id ? [...askOf(f), m('q.pressCheck')] : askOf(f);
+		return f.role === 'choice' && way === 'type' && values[f.id] && current === f.id ? [...askOf(f), m('q.lad.enterDone')] : askOf(f);
 	});
 	const prompt = $derived(tx(promptLines));
 	const sayLines = $derived(sayAll(promptLines));
@@ -333,7 +337,6 @@
 		reached = [];
 		firstTry = true;
 		missed = false;
-		marked = {};
 		sticky = false;
 		nudgeMsg = null;
 		tipMsg = null;
@@ -368,29 +371,40 @@
 		const next = fields.slice(i + 1).find((f) => !values[f.id]) ?? fields.find((f) => !values[f.id] && f.id !== id);
 		if (way === 'countUp') return advance();
 		if (next) focusField(next.id);
-		else {
+		else if (guided && work && allFilled(work, values)) {
+			// Guided, all in: right, Correct! with no Check to press; a wrong entry left behind, back to it
+			const c = checkWork(work, values);
+			if (c.right) {
+				autoAt = Date.now();
+				return check();
+			}
+			const w = fields.find((x) => c.wrong.includes(x.id) && workable(x));
+			if (w) {
+				focusField(w.id);
+				await tick();
+				inputOf(w.id)?.select();
+			}
+		} else {
 			current = null;
 			await tick();
 			checkBtn?.focus();
 		}
 	}
-	/** A field is done (its digits all typed, or Enter, or Next). judge (Guided's Check, or Enter): a mistake is marked
-	 *  then and it stays on it; typing never judges (owner, 29 Nov). */
-	function commit(f: Field, judge = false): boolean {
+	/** A field is done (its digits all typed, or Enter, or Next). Guided judges it then: a mistake is marked, said
+	 *  ("Not quite.") and stays to be typed over, and never counts (owner, 30 Nov: not in Wrong, not a fix, not the
+	 *  stars); a right one goes on. Outside Guided nothing is judged before Check (owner, 29 Nov). */
+	function commit(f: Field): boolean {
 		const v = values[f.id] ?? '';
 		if (!v) return false;
-		if (judge && fieldWrong(f, values)) {
-			marked = { [f.id]: v };
-			misses += 1;
-			fixes += 1;
-			wrongTry();
+		if (guided && fieldWrong(f, values)) {
 			if (f.role === 'choice') nudgeMsg = f.nudgeSay?.(v) ?? null;
+			// (only to light up Stuck? after a second one, as before: it counts nowhere)
+			misses += 1;
 			inputOf(f.id)?.select();
 			return false;
 		}
-		marked = {};
 		nudgeMsg = null;
-		const advice = judge ? f.adviceSay?.(v) : null;
+		const advice = guided ? f.adviceSay?.(v) : null;
 		if (advice && tipped !== `${f.id}:${v}`) {
 			tipped = `${f.id}:${v}`;
 			tipMsg = advice;
@@ -410,8 +424,6 @@
 		nudgeMsg = null;
 		tipMsg = null;
 		if (choose && f.id === active?.id) return;
-		// Guided: the field waits for Check (or Enter), right or wrong, so moving on never gives it away
-		if (stepwise) return;
 		// on by itself once all its digits are in (a choice: once its squares are full, or no more digits could fit: 20
 		// groups of 7 from 945 can't take a third digit, as 200 × 7 is more than 945)
 		if (f.role === 'choice' ? v.length >= f.len || choiceFull(f, v) : f.expect !== null && norm(v).length >= f.expect.length) commit(f);
@@ -436,14 +448,17 @@
 			e.preventDefault();
 			if (counting) return thatsIt();
 			if (canCheck) return check();
-			commit(f, stepwise);
+			commit(f);
 		} else if (e.key === 'Tab' && way === 'type') {
 			// in the order the work is done (a rung's groups, product, what's left; the quotient once the ladder ends),
 			// never past a field the page writes or one that can't be worked yet
 			const i = fields.findIndex((x) => x.id === f.id);
 			const to = e.shiftKey ? fields.slice(0, i).reverse().find(workable) : fields.slice(i + 1).find(workable);
-			// (moving judges nothing: only Check does)
-			if (to) {
+			// (outside Guided moving judges nothing: only Check does; Guided judges a field before leaving it, as before)
+			if (!e.shiftKey && guided && values[f.id] && (f.role === 'choice' || fieldWrong(f, values))) {
+				e.preventDefault();
+				commit(f);
+			} else if (to) {
 				e.preventDefault();
 				focusField(to.id);
 			} else if (!e.shiftKey && checkBtn && !checkBtn.disabled) {
@@ -617,9 +632,10 @@
 
 	// --- Check, and on ---
 
-	/** A Check that found something wrong: this problem's wrong try, counted once however many Checks it takes. */
+	/** A Check that found something wrong: this problem's wrong try, counted once however many Checks it takes. Never
+	 *  in Guided (owner, 30 Nov): there only showing the answer keeps a problem from counting right. */
 	function wrongTry() {
-		if (!scored || missed) return;
+		if (!scored || missed || guided) return;
 		missed = true;
 		wrongCount++;
 	}
@@ -631,12 +647,6 @@
 	async function check() {
 		if (!work || !canCheck || !problem) return;
 		const c = checkWork(work, values);
-		// Guided: Check judges the field being worked (then on to the next), until the work is all in and right
-		const cf = fieldOf(current);
-		if (stepwise && cf && values[cf.id] && !(allFilled(work, values) && c.right)) {
-			commit(cf, true);
-			return;
-		}
 		if (c.right) {
 			fb = 'right';
 			if (scored && !missed) rightCount++;
@@ -698,7 +708,7 @@
 	});
 	$effect(() => () => guardLeave(null));
 	async function onFeedback() {
-		if (!work) return;
+		if (!work || habitEnter()) return;
 		if (fb === 'again') {
 			phase = 'working';
 			const bad = fields.find((f) => stickyWrong.has(f.id) && !isAuto(f)) ?? fields.find((f) => !isAuto(f));
@@ -788,12 +798,18 @@
 	}
 </script>
 
-<svelte:window bind:innerWidth={W} bind:innerHeight={H} onkeydown={onWindowKey} />
+<svelte:window bind:innerWidth={W} bind:innerHeight={H} onkeydown={onWindowKey} onkeydowncapture={(e) => {
+		if (e.key === 'Enter') enterAt = Date.now();
+	}} />
 
 {#snippet numField(f: Field)}
 	{@const auto = isAuto(f)}
 	{@const canType = way !== 'watch' && !auto && phase === 'working' && !(isCount(f) && f.countUp && 'skip' in f.countUp)}
-	{@const wrongNow = !isReveal && !!values[f.id] && ((phase === 'working' && stepwise && markedNow(f)) || (sticky && stickyWrong.has(f.id)))}
+	{@const typing = current === f.id && f.role !== 'choice' && norm(values[f.id] ?? '').length < (f.expect?.length ?? 0)}
+	{@const wrongNow =
+		!isReveal &&
+		!!values[f.id] &&
+		((phase === 'working' && guided && !typing && fieldWrong(f, values)) || (sticky && stickyWrong.has(f.id)))}
 	{@const marks = squares(f)}
 	<span
 		class="num"
@@ -962,7 +978,7 @@
 					{:else}
 						{@const cf = fieldOf(current)}
 						{#if cf && cf.role === 'choice' && values[cf.id] && !canCheck}
-							<button type="button" class="btn-ghost" onpointerdown={(e) => e.preventDefault()} onclick={() => commit(cf, stepwise)}
+							<button type="button" class="btn-ghost" onpointerdown={(e) => e.preventDefault()} onclick={() => commit(cf)}
 								>{t('ui.next')} <ArrowRight size={17} aria-hidden="true" /></button
 							>
 						{/if}

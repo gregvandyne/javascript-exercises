@@ -15,7 +15,6 @@
 		cellStep,
 		correctValues,
 		countNudgeMsg,
-		filled,
 		countState,
 		isRight,
 		isWrong,
@@ -76,17 +75,24 @@
 	/** Steps got wrong and put right on the way, this run (they don't change the score; the teacher sees them). */
 	let fixes = $state(0);
 	let firstTry = $state(true);
-	/** This problem had a Check that found something wrong (a step's Check in Guided, or the whole problem's): it
-	 *  counts once in Wrong, and the problem isn't counted Right. Typing never counts (owner, 29 Nov: wrong only on
-	 *  Check). */
+	/** This problem had a Check that found something wrong (outside Guided), or its answer shown: it counts once in
+	 *  Wrong, and the problem isn't counted Right. Typing never counts (owner, 29 Nov: wrong only on Check; 30 Nov: in
+	 *  Guided a wrong digit is marked as it's typed and never counts). */
 	let missed = $state(false);
-	/** Guided: the boxes a step's Check found wrong, with what was in them then (marked until changed). */
-	let marked = $state<Values>({});
-	/** Guided: the boxes a step's Check found right, with what was in them then. */
-	let judged = $state<Values>({});
 	/** A last column's sum box just given its first digit: a second digit typed straight after it moves the first
 	 *  into the box on the left (Step.spill: 16 typed as written). */
 	let spillAt = $state<string | null>(null);
+	/** Guided: that first digit is the sum's tens digit (the 1 of 16), so it isn't marked wrong yet: the next key may
+	 *  make it 16. It is judged after SPILL_WAIT_MS, when the box loses the focus, or on Enter. */
+	let spillHold = $state<string | null>(null);
+	let spillTimer: ReturnType<typeof setTimeout> | undefined;
+	/** Guided's Correct! that came by itself (the last right digit): an Enter straight after it (typed as the step's
+	 *  Check out of habit) doesn't skip past it. A tap or a click does. */
+	let autoAt = 0;
+	let enterAt = 0;
+	const AUTO_ENTER_MS = 700;
+	const habitEnter = () => Date.now() - enterAt < 100 && enterAt - autoAt < AUTO_ENTER_MS && enterAt >= autoAt;
+	const SPILL_WAIT_MS = 1500;
 	let leaveDialog = $state<ConfirmDialog>();
 	/** Long division, typing with the page bringing down: after a subtraction, the bring-down step waiting for the
 	 *  student to press Bring down (or Enter), so they see it happen and know what's next. */
@@ -128,7 +134,8 @@
 	let hintShown = $state(0);
 	let hintOpen = $state(false);
 	let fails = $state(0);
-	/** Checks of this step that found a wrong digit (Guided). */
+	/** Wrong digits typed on this step (Guided): only to light up Stuck? after a second one, as before #758. They count
+	 *  nowhere (owner, 30 Nov): not in Wrong, not a fix, not the stars or the progress. */
 	let misses = $state(0);
 	let slow = $state(false);
 	let hintTimer: ReturnType<typeof setTimeout> | undefined;
@@ -164,9 +171,10 @@
 	const flags = $derived(level === 'custom' ? activity.settings.custom : info!.flags);
 	const scored = $derived(level === 'custom' || !!info?.scored);
 	const isReveal = $derived(phase === 'feedback' && fb === 'reveal');
-	/** Guided (the markNow flag): each step waits for Check (or Enter), which judges it; a wrong digit is marked then,
-	 *  never as it is typed. */
-	const stepwise = $derived(way === 'type' && flags.markNow);
+	/** Guided (the markNow flag): each digit is judged as it's typed. A right one goes on by itself to the next box and
+	 *  step (the last one: Correct!, with no Check to press); a wrong one is marked, the question says "Not quite." and
+	 *  it stays to be typed over. A wrong digit never counts (owner, 30 Nov). */
+	const guided = $derived(way === 'type' && flags.markNow);
 	const settled = $derived(phase === 'feedback' && fb !== 'again');
 
 	function isAuto(id: string): boolean {
@@ -238,19 +246,9 @@
 		hintTimer = setTimeout(() => (slow = true), 45000);
 	}
 
-	/** A step's boxes the student types, all filled (a fraction's part may leave a box in front empty). */
-	const own = (i: number) => (steps[i]?.boxes ?? []).filter((b) => !isAuto(b) && !isCountBox(b));
-	const stepFilled = (i: number) => !!sheet && i >= 0 && own(i).length > 0 && own(i).every((b) => filled(sheet!, values, b));
-	const markedNow = (id: string) => marked[id] !== undefined && !!values[id] && marked[id] === values[id];
-	/** A step with something in it its Check hasn't judged (Guided). */
-	const unjudged = (i: number) => (steps[i]?.boxes ?? []).some((b) => !!values[b] && judged[b] !== values[b]);
-	const canCheck = $derived(
-		phase === 'working' &&
-			way !== 'watch' &&
-			!busy &&
-			!!sheet &&
-			(allFilled(sheet, values) || (stepwise && !pendingTens && !!current && stepFilled(stepOfBox(sheet, current))))
-	);
+	/** Guided marks a wrong digit as it's typed (not one held for a last column's second digit). */
+	const markedNow = (id: string) => guided && !!sheet && spillHold !== id && isWrong(sheet, values, id);
+	const canCheck = $derived(phase === 'working' && way !== 'watch' && !busy && !!sheet && allFilled(sheet, values));
 	const stepperAt = $derived.by(() => {
 		if (counted) return { row: counted.row, col: counted.onesCol };
 		const id = counting ? steps[at]?.boxes[0] : undefined;
@@ -354,8 +352,7 @@
 		const si = stepOfBox(sheet, current);
 		const sp = steps[si]?.spill;
 		const p = [...askOf(steps[si]), ...(sp && !values[sp] ? [m('q.add.spill')] : [])];
-		if (stepwise && markedNow(current)) return [m('q.notQuite'), ...p];
-		if (stepwise && values[current] && stepFilled(si) && unjudged(si)) return [...p, m('q.pressCheck')];
+		if (markedNow(current)) return [m('q.notQuite'), ...p];
 		return current === upTop ? [m('q.div.onTop'), ...p] : p;
 	});
 	const prompt = $derived(way === 'watch' ? shownPrefixed(promptLines) : tx(promptLines));
@@ -536,8 +533,14 @@
 			await lift(i, tens);
 		} else for (const id of st.boxes) fill(id);
 	}
+	/** Guided: a held first digit is judged now (marked if wrong). The spill still works while the box keeps the focus. */
+	function releaseHold() {
+		clearTimeout(spillTimer);
+		spillHold = null;
+	}
 	async function focusBox(id: string | null) {
 		if (id !== spillAt) spillAt = null;
+		if (id !== spillHold) releaseHold();
 		current = id;
 		if (id === null) return;
 		if (sheet) {
@@ -558,9 +561,8 @@
 		before = {};
 		firstTry = true;
 		missed = false;
-		marked = {};
-		judged = {};
 		spillAt = null;
+		releaseHold();
 		sticky = false;
 		setNudge(null);
 		count = null;
@@ -608,7 +610,8 @@
 		const el = inputs[id];
 		const si = stepOfBox(sh, id);
 		const l = steps[si]?.liftCarry;
-		// (typing, deleting and typing again judge nothing: only Check does, owner 29 Nov)
+		// (outside Guided typing, deleting and typing again judge nothing: only Check does, owner 29 Nov)
+		if (id !== spillHold) releaseHold();
 		if (l && l.ones === id) {
 			if (!d) {
 				pendingTens = '';
@@ -632,6 +635,8 @@
 			values[id] = d;
 			if (el) el.value = d;
 			await busyDo(() => lift(si, tens));
+			// Guided: a wrong carry (either digit) is marked and stays, to be typed again; it counts nowhere
+			if (guided && (isWrong(sh, values, id) || isWrong(sh, values, l.tens))) return wrongDigit(id);
 		} else {
 			const sp = steps[si]?.spill;
 			if (d && sp && spillAt === id && values[id] && !values[sp]) {
@@ -640,20 +645,44 @@
 				values[id] = d;
 				if (el) el.value = d;
 				spillAt = null;
-				if (stepwise) return;
+				releaseHold();
+				if (!guided) return onFrom(sp);
+				// Guided: 16 right, on; 17, its 7 is marked and stays (the 1 is right, and stays)
+				if (isWrong(sh, values, id)) return wrongDigit(id);
+				if (isWrong(sh, values, sp)) return wrongDigit(sp);
 				return onFrom(sp);
 			}
 			const was = values[id];
 			values[id] = d;
 			if (el) el.value = d;
-			spillAt = d && sp && !was && !values[sp] ? id : null;
-			// (it waits here for a second digit; the box on the left can be filled itself too: 6 here, then 1 there)
-			if (spillAt) return;
+			const first = !!d && !!sp && !was && !values[sp];
+			if (!guided) {
+				spillAt = first ? id : null;
+				// (it waits here for a second digit; the box on the left can be filled itself too: 6 here, then 1 there)
+				if (spillAt) return;
+			} else if (first && isWrong(sh, values, id) && d === String(boxOf(sh, sp).digit)) {
+				// Guided: the 1 of 16 typed first is wrong for this box but starts the whole sum: no "Not quite." yet. A
+				// digit straight after makes 16; nothing after it (a pause, the focus going elsewhere, Enter): judged then.
+				spillAt = id;
+				spillHold = id;
+				clearTimeout(spillTimer);
+				spillTimer = setTimeout(() => {
+					if (spillHold === id) releaseHold();
+				}, SPILL_WAIT_MS);
+				return;
+			} else spillAt = null;
 		}
 		if (!d) return;
-		// Guided: the step's last box waits for Check (or Enter), right or wrong, so moving on never gives it away
-		if (stepwise && id === own(si).at(-1)) return;
+		// Guided: a wrong digit is marked and stays to be typed over (the box selected); it counts nowhere (owner, 30 Nov)
+		if (guided && isWrong(sh, values, id)) return wrongDigit(id);
 		return onFrom(id);
+	}
+	/** Guided: a wrong digit typed. Marked, "Not quite." with the step's question (never the answer), and it stays to
+	 *  be typed over. It is not counted: not in Wrong, not a fix, not the stars or the progress (owner, 30 Nov). */
+	async function wrongDigit(id: string) {
+		misses += 1;
+		if (current !== id) await focusBox(id);
+		inputs[id]?.select();
 	}
 	/** On from a box just typed in: the bring-down (waiting for the student, or by itself), the next box, or Check. */
 	async function onFrom(id: string) {
@@ -673,6 +702,17 @@
 		if (next && isAuto(next.boxes[0]) && lastOfStep) await busyDo(() => slide(si + 1));
 		if (way === 'countUp' && lastOfStep) return advance(si + 1);
 		const n = nextBox(id);
+		if (guided && allFilled(sh, values)) {
+			// Guided, all in: right, Correct! with no Check to press; a wrong digit left behind (a tap away), back to it
+			if (allRight(sh, values)) {
+				current = null;
+				await tick();
+				autoAt = Date.now();
+				return check();
+			}
+			const w = typeable.find((b) => isWrong(sh, values, b));
+			if (w) return wrongDigit(w);
+		}
 		if (n) focusBox(n);
 		else {
 			current = null;
@@ -721,6 +761,11 @@
 			e.preventDefault();
 			// this Enter checks; it must not also go on to the feedback (a second Enter does)
 			enterHandled = e;
+			if (spillHold) {
+				// (Guided: Enter after the 1 of 16 typed alone judges it now)
+				releaseHold();
+				if (!canCheck) return;
+			}
 			if (busy) {
 				// (a carry still moving: it lands at once, then this Enter checks)
 				hurry = true;
@@ -907,52 +952,12 @@
 
 	// --- Check, and on ---
 
-	/** A Check that found something wrong: this problem's wrong try, counted once however many Checks it takes. */
+	/** A Check that found something wrong: this problem's wrong try, counted once however many Checks it takes. Never
+	 *  in Guided (owner, 30 Nov): there only showing the answer keeps a problem from counting right. */
 	function wrongTry() {
-		if (!scored || missed) return;
+		if (!scored || missed || guided) return;
 		missed = true;
 		wrongCount++;
-	}
-	/** Guided's Check: the steps typed in and not judged yet are judged now. Right, on to the next step; wrong, its
-	 *  wrong digits are marked (never the answer), the problem's wrong try is counted (once), and the student fixes
-	 *  them and presses Check again. */
-	async function checkSteps() {
-		if (!sheet) return;
-		const sh = sheet;
-		const open = steps.map((_, i) => i).filter((i) => stepFilled(i) && unjudged(i));
-		if (!open.length) {
-			// nothing new to judge: on from this step (already right), else to a box still empty
-			const si = current ? stepOfBox(sh, current) : -1;
-			if (si >= 0 && stepFilled(si)) return onFrom(own(si).at(-1)!);
-			const empty = typeable.find((b) => !filled(sh, values, b));
-			if (empty) focusBox(empty);
-			return;
-		}
-		const wrong = open.flatMap((i) => steps[i].boxes.filter((b) => isWrong(sh, values, b)));
-		if (wrong.length) {
-			marked = Object.fromEntries(wrong.map((b) => [b, values[b]]));
-			misses += 1;
-			fixes += 1;
-			wrongTry();
-			// the first wrong box to type in (a lifted tens digit is typed in its ones box)
-			const at = wrong.map((b) => (isAuto(b) ? (steps[stepOfBox(sh, b)]?.liftCarry?.ones ?? b) : b)).find((b) => !isAuto(b));
-			if (at) {
-				await focusBox(at);
-				inputs[at]?.select();
-			}
-			return;
-		}
-		marked = {};
-		const ok = { ...judged };
-		for (const i of open) for (const b of steps[i].boxes) if (values[b]) ok[b] = values[b];
-		judged = ok;
-		if (allFilled(sh, values)) {
-			current = null;
-			await tick();
-			return check();
-		}
-		const last = own(Math.max(...open)).at(-1);
-		if (last) return onFrom(last);
 	}
 	/** A problem settled (right, or its answer shown): the lesson step hears how far the student is, so leaving before
 	 *  See the score still counts (the last one finishes the step). */
@@ -961,7 +966,6 @@
 	}
 	async function check() {
 		if (!sheet || !canCheck) return;
-		if (stepwise && !(allFilled(sheet, values) && allRight(sheet, values))) return checkSteps();
 		if (allRight(sheet, values)) {
 			fb = 'right';
 			if (scored && !missed) rightCount++;
@@ -1024,7 +1028,7 @@
 	});
 	$effect(() => () => guardLeave(null));
 	async function onFeedback() {
-		if (!sheet) return;
+		if (!sheet || habitEnter()) return;
 		if (fb === 'again') {
 			phase = 'working';
 			const sh = sheet;
@@ -1102,7 +1106,9 @@
 	}
 </script>
 
-<svelte:window bind:innerWidth={W} bind:innerHeight={H} onkeydown={onWindowKey} />
+<svelte:window bind:innerWidth={W} bind:innerHeight={H} onkeydown={onWindowKey} onkeydowncapture={(e) => {
+		if (e.key === 'Enter') enterAt = Date.now();
+	}} />
 
 {#snippet box(id: string, small: boolean)}
 	{@const auto = isAuto(id)}
@@ -1114,7 +1120,7 @@
 		!!sheet &&
 		!isReveal &&
 		isWrong(sheet, values, id) &&
-		((phase === 'working' && (canType || liftTens) && stepwise && markedNow(id)) || (sticky && sheet.answerBoxes.includes(id)))}
+		((phase === 'working' && (canType || liftTens) && markedNow(id)) || (sticky && sheet.answerBoxes.includes(id)))}
 	<input
 		bind:this={inputs[id]}
 		type="text"
@@ -1141,9 +1147,14 @@
 		onfocus={(e) => {
 			if (canType) {
 				if (id !== spillAt) spillAt = null;
+				if (id !== spillHold) releaseHold();
 				current = id;
 				e.currentTarget.select();
 			}
+		}}
+		onblur={() => {
+			// (Guided: the 1 of 16 left alone is judged once the box loses the focus; the keypad keeps it)
+			if (spillHold === id) releaseHold();
 		}}
 		oninput={(e) => onBoxInput(id, e)}
 		onkeydown={(e) => onBoxKey(id, e)}
