@@ -2514,7 +2514,13 @@
         "startClass": "Commencer le cours",
         "signin": "Code de connexion",
         "projector": "Projecteur",
-        "more": "Plus"
+        "more": "Plus",
+        "planNote": {
+          "label": "Oomba, inclus dans la Formule Enseignant",
+          "text": "Oomba, votre assistant IA, est inclus dans la Formule Enseignant.",
+          "plans": "Voir les formules",
+          "close": "Fermer"
+        }
       },
       "assigned": {
         "title": "Distribué",

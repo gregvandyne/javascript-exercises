@@ -1675,5 +1675,9 @@
   "gradebook.student.removedText": "Student report: line under \"Taken back or removed\". \"Work done\" and \"Score\" are the gradebook's column names (gradebook.workDone, gradebook.score): use the same words. No dashes.",
   "gradebook.student.removedWhen": "Student report: column header over \"Taken back\" or \"Removed\" and the day it happened. One short word.",
   "gradebook.student.takenBack": "Student report: small label on a Hub handout the teacher took back (Take back in the Hub). Short.",
-  "gradebook.student.removed": "Student report: small label on work the teacher removed from the class (Remove from class). Short."
+  "gradebook.student.removed": "Student report: small label on work the teacher removed from the class (Remove from class). Short.",
+  "js.homeroom.hub.planNote.label": "Screen-reader name of the greyed Oomba item at the foot of the Hub's rail, shown only to school staff who do not have the Teacher plan. Use your language's name for the Teacher plan (as in plans.trial.title). No price, no other plan names.",
+  "js.homeroom.hub.planNote.text": "The one-sentence note that opens when a teacher taps that greyed Oomba item. Calm and friendly, never pushy: it only says the AI helper comes with the Teacher plan. Use your language's name for the Teacher plan (as in plans.trial.title); keep \"Oomba\" as is.",
+  "js.homeroom.hub.planNote.plans": "Link button in that note that goes to the plans page. Short (about 15 characters).",
+  "js.homeroom.hub.planNote.close": "Screen-reader label of the note's ✕ button that closes it."
 }

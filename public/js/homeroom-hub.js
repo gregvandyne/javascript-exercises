@@ -10,8 +10,12 @@
 //   - the Oomba chat over the board (public/js/companion.js and public/css/companion.css, body.oc-float): while the Hub is
 //     on screen the panel floats over the board from its top to just above the dock (--oc-float-top, --oc-float-bottom)
 //     and never narrows the page.
+//   - school staff without the Teacher plan, while plans are public (services/companion-settings.js companionPlanNote):
+//     a quiet Oomba item in its place, greyed. A tap opens a short note (it comes with the Teacher plan, See plans, Close);
+//     it never opens by itself and has no badge.
 import { t, toast, esc } from '/js/app.js';
 import * as BUS from '/js/oomba-bus.js';
+import { placePopover } from '/js/popover-place.js';
 
 const tu = (k, v) => t(`js.homeroom.hub.${k}`, v);
 const tk = (k, v) => t(`js.homeroom-look.${k}`, v);
@@ -40,7 +44,7 @@ export const SVG = {
 const oombaMark = '<span class="hr-railoo" aria-hidden="true"><svg width="30" height="30" viewBox="0 0 240 240" focusable="false"><rect width="240" height="240" rx="120" fill="#FFD23F"/><g transform="translate(24 24) scale(.8)"><g fill="none" stroke="#141414" stroke-width="30"><circle cx="66" cy="120" r="36"/><circle cx="178" cy="120" r="36"/></g><g fill="#141414"><circle cx="73" cy="114" r="13"/><circle cx="185" cy="114" r="13"/></g></g></svg></span>';
 
 /**
- * ctx: { aide, chat (the chat may be offered), titles: { k: title }, onOpen(k, body), onClose(k), onLayout() }.
+ * ctx: { aide, chat (the chat may be offered), planNote (no chat: the Teacher plan note's link, /plans, or ''), titles: { k: title }, onOpen(k, body), onClose(k), onLayout() }.
  * -> { cur(), set(k), toggle(k), back(), body(k) (a drawer's body while it is open, else null), overlay(), badge(k, n), layout() }
  */
 export function hubLayout(ctx) {
@@ -54,7 +58,8 @@ export function hubLayout(ctx) {
 
   // ---------------------------------------------------------------- the rail and the drawers
   rail.innerHTML = `<div class="hr-railtop">${KEYS.map(k => `<button type="button" class="hr-railb" data-hrrail="${k}" aria-pressed="false" aria-controls="${k === 'lessons' ? 'hr-panel' : `hr-dr-${k}`}">${SVG[k]}<span class="hr-railt">${esc(tu(`rail.${k}`))}</span><span class="hr-railn" hidden></span></button>`).join('')}</div>
-    ${ctx.chat ? `<button type="button" class="hr-railb hr-railoomba" data-hroomba aria-pressed="false">${oombaMark}<span class="hr-railt">${esc(tu('rail.oomba'))}</span></button>` : ''}`;
+    ${ctx.chat ? `<button type="button" class="hr-railb hr-railoomba" data-hroomba aria-pressed="false">${oombaMark}<span class="hr-railt">${esc(tu('rail.oomba'))}</span></button>`
+    : ctx.planNote ? `<button type="button" class="hr-railb hr-railoomba hr-railnote" data-hroonote aria-haspopup="dialog" aria-expanded="false" aria-controls="hr-oonote" aria-label="${esc(tu('planNote.label'))}">${oombaMark}<span class="hr-railt">${esc(tu('rail.oomba'))}</span></button>` : ''}`;
   for (const k of KEYS) {
     if (k === 'lessons') continue;
     const sec = document.createElement('section');
@@ -86,6 +91,7 @@ export function hubLayout(ctx) {
     const b = e.target.closest('[data-hrrail]');
     if (b) { const k = b.dataset.hrrail; toggle(k); if (S.cur !== k) b.focus(); return; }
     if (e.target.closest('[data-hroomba]')) chatToggle();
+    if (e.target.closest('[data-hroonote]')) noteToggle();
   });
   root.addEventListener('click', e => {
     const x = e.target.closest('[data-hrdrx]'); if (!x) return;
@@ -101,6 +107,27 @@ export function hubLayout(ctx) {
     // (Today's count is Needs a look's: "Today, Needs a look: 2 students")
     const b = el.closest('button'); b.setAttribute('aria-label', n ? `${tu(`rail.${k}`)}, ${label || tk('chip', { count: n })}` : tu(`rail.${k}`));
   }
+
+  // ---------------------------------------------------------------- the Teacher plan note (no chat)
+  const noteBtn = rail.querySelector('[data-hroonote]');
+  let note = null;
+  if (noteBtn) {
+    note = document.createElement('div');
+    note.className = 'hr-pop hr-oonote'; note.id = 'hr-oonote'; note.hidden = true;
+    note.setAttribute('role', 'dialog'); note.setAttribute('aria-labelledby', 'hr-oonote-t');
+    note.innerHTML = `<div class="hr-oonoteh">${oombaMark}<p class="hr-oonotet" id="hr-oonote-t">${esc(tu('planNote.text'))}</p><button type="button" class="hr-drx" data-hroonotex aria-label="${esc(tu('planNote.close'))}"><span aria-hidden="true">✕</span></button></div>
+      <a class="btn btn-sm hr-oonotea" href="${esc(ctx.planNote)}">${esc(tu('planNote.plans'))}</a>`;
+    root.append(note);
+    note.addEventListener('click', e => { if (e.target.closest('[data-hroonotex]')) noteShow(false, true); });
+    note.addEventListener('keydown', e => { if (e.key === 'Escape') { e.stopPropagation(); noteShow(false, true); } });
+    document.addEventListener('pointerdown', e => { if (!note.hidden && !note.contains(e.target) && !noteBtn.contains(e.target)) noteShow(false); });
+  }
+  function noteShow(on, refocus = false) {
+    if (!note) return;
+    note.hidden = !on; noteBtn.setAttribute('aria-expanded', String(on)); noteBtn.classList.toggle('on', on);
+    if (on) { placePopover(note, noteBtn); note.querySelector('.hr-oonotea')?.focus(); } else if (refocus) noteBtn.focus();
+  }
+  const noteToggle = () => noteShow(!!note && note.hidden);
 
   // ---------------------------------------------------------------- Oomba over the board
   function chatToggle() {

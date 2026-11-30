@@ -2515,7 +2515,13 @@
         "startClass": "Unterricht starten",
         "signin": "Anmeldecode",
         "projector": "Beamer",
-        "more": "Mehr"
+        "more": "Mehr",
+        "planNote": {
+          "label": "Oomba, Teil des Lehrkraft-Plans",
+          "text": "Oomba, Ihre KI-Hilfe, gehört zum Lehrkraft-Plan.",
+          "plans": "Pläne ansehen",
+          "close": "Schließen"
+        }
       },
       "assigned": {
         "title": "Verteilt",

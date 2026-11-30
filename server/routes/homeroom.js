@@ -146,6 +146,7 @@ import * as IN from '../services/homeroom-intro.js';
 import * as SETS from '../services/classlive-sets.js';
 import * as LG from '../services/homeroom-livegame.js';
 import { offerFollowUp } from '../services/companion.js';
+import { companionPlanNote } from '../services/companion-settings.js';
 
 export const router = Router();
 const STATUS = { aideNotYet: 409, noLiveGame: 404, liveFull: 409, liveLocked: 409, notFound: 404, tooBig: 413, forbidden: 403, drawOff: 403, deskLocked: 403, notHere: 403, tooFast: 429 };
@@ -440,6 +441,8 @@ router.get('/class/:id/hub', (req, res) => {
       ...(aide ? {} : { tour: config.homeroomOnboarding && !IN.seen(u, 'tour'), joinCode: c.join_code || '', gcLink: `/class/${encodeURIComponent(c.id)}?tab=students` }),
       needs: needsOut(req, c),
       k2: AT.classK2(c), k2Students: AT.studentModes(c.id), supports: SUP.supportsOf(c.id), simples: aide ? {} : Object.fromEntries(SUP.simplesOf(c.id)), simpleMax: SUP.SIMPLE_MAX, chat: !aide && hasModel(),
+      // staff without the Teacher plan (services/companion-settings.js companionPlanNote): the rail's quiet Oomba note, to /plans
+      ...(!aide && companionPlanNote(u) ? { oombaPlan: '/plans' } : {}),
       ...(aide ? {} : { helpers: { aides: HA.listFor(c), subLinks: SB.linksOf(c), notes: SB.notesFor(c), noteMax: SB.NOTE_MAX, aidesMax: HA.AIDES_MAX } }) })}
     ${body}`,
   });

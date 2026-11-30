@@ -2574,7 +2574,13 @@
         "startClass": "Start class",
         "signin": "Sign-in code",
         "projector": "Projector",
-        "more": "More"
+        "more": "More",
+        "planNote": {
+          "label": "Oomba, part of the Teacher plan",
+          "text": "Oomba, your AI helper, comes with the Teacher plan.",
+          "plans": "See plans",
+          "close": "Close"
+        }
       },
       "assigned": {
         "title": "Assigned",
