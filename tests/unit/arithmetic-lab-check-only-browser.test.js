@@ -1,13 +1,18 @@
-// Arithmetic Lab: wrong only on Check (docs/decisions.md "Arithmetic Lab: wrong only on Check (29 Nov)"), in the
-// production frame (tests/unit/_box-frame.js), on a 390 phone, an iPhone 13 and a 1280 desktop. The owner: "A question
-// should not be answered wrong until you select the check button." and "make both ways work" for a last column's 16.
-//   - typing a wrong digit and putting it right before Check leaves Wrong at 0, shows no wrong mark and no "Not quite",
-//     and the problem counts right (✓, the score, BRB.setProgress);
-//   - a Check that finds something wrong counts the problem wrong once, and a second wrong Check adds no more;
-//   - Enter is Check; Guided waits for Check (or Enter) on each step, right digit or wrong, then goes on;
-//   - On my own, Count up and the ladder (Guided) too;
-//   - a last column's 16 (980 + 631): 1 then 6 as written, or 6 and then 1 in the box on the left, with the keyboard
-//     or the keypad (touch); a wrong two-digit sum counts once on Check; a last column of one digit goes on as before.
+// Arithmetic Lab: wrong only on Check (docs/decisions.md "Arithmetic Lab: wrong only on Check (29 Nov)") outside
+// Guided, and Guided typed straight through ("Arithmetic Lab: Guided types straight through (30 Nov)"), in the
+// production frame (tests/unit/_box-frame.js), on a 390 phone, an iPhone 13 and a 1280 desktop. The owner (29 Nov): "A
+// question should not be answered wrong until you select the check button." and "make both ways work" for a last
+// column's 16; (30 Nov) "In the guided workflow I don't like how you have to hit check or enter after each step ...
+// when you enter in a number in guided mode it should work like it did before but a wrong input shouldn't count as a
+// wrong answer. I still want to keep the ability to put the full total in the last sum like we fixed."
+//   - Guided: each digit is judged as it's typed; a right one goes on by itself (the last: Correct!, no Check); a wrong
+//     one is marked with "Not quite." and stays editable, and never counts (✗, the score, BRB.setProgress, fixes);
+//   - Guided's last column: 1 then 6 (no "Not quite" after the 1), or 6 (on by itself) then 1, keyboard and keypad;
+//   - On my own: typing a wrong digit and putting it right before Check leaves Wrong at 0, shows no wrong mark and no
+//     "Not quite", and the problem counts right; a wrong Check counts the problem wrong once; Enter is Check;
+//   - Count up's typed boxes too; the ladder in Guided as the standard player's Guided;
+//   - a last column's 16 (980 + 631) On my own: 1 then 6 as written, or 6 and then 1 in the box on the left, with the
+//     keypad (touch); a wrong two-digit sum counts once on Check; a last column of one digit goes on as before.
 // Skipped with no Chromium.
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -64,99 +69,140 @@ test('980 + 631 makes a last column that spills, 475 + 368 one that does not (th
   assert.equal(u.steps.filter((st) => st.spill).length, 0);
 });
 
+// Guided types straight through (docs/decisions.md "Arithmetic Lab: Guided types straight through (30 Nov)"). The
+// owner: "when you enter in a number in guided mode it should work like it did before but a wrong input shouldn't
+// count as a wrong answer. I still want to keep the ability to put the full total in the last sum like we fixed."
+const fixesShown = (g) => g.frame.locator('.fixes').count();
+async function noCheckNeeded(g, digits) {
+  for (const d of digits) await type(g, d);
+}
 for (const size of SIZES) {
-  test(`Guided, ${size.name}: a digit typed wrong and put right before Check is right on the first try; each step waits for Check or Enter`, { skip, timeout: 120e3 }, async () => {
+  test(`Guided, ${size.name}: right digits go on by themselves through the whole problem, no Check or Enter; ✓ with ✗ 0`, { skip, timeout: 120e3 }, async () => {
     const g = await openGame({ ...size.o(), set: { k: 'add', p: [[980, 631], [475, 368]], l: 'guided' } });
     await start(g);
     assert.equal(await at(g), 'a0');
-    await type(g, '7');
-    await nothingWrongYet(g, 'a wrong 7 in the ones');
-    assert.equal(await at(g), 'a0', 'the step waits for Check, right or wrong (moving on would give it away)');
-    assert.match(await prompt(g), /What is 0 \+ 1\?.*Press Check, or Enter\./s);
-    await type(g, '1');
-    await nothingWrongYet(g, 'put right');
-    await key(g, 'Enter');
-    assert.equal(await at(g), 'a1', 'Enter checks the step and goes on');
-    await type(g, '1');
-    // the Check button checks a step just as Enter does
-    await g.frame.getByRole('button', { name: 'Check', exact: true }).click();
-    await g.page.waitForTimeout(150);
-    assert.equal(await at(g), 'c2');
-    await type(g, '1');
-    await key(g, 'Enter');
-    assert.equal(await at(g), 'a2');
+    // a0 (0 + 1), a1 (8 + 3 = 11: its 1), the carry c2, then the last column (9 + 6 + 1 = 16) as written
+    for (const [id, d, next] of [['a0', '1', 'a1'], ['a1', '1', 'c2'], ['c2', '1', 'a2']]) {
+      assert.equal(await at(g), id);
+      await type(g, d);
+      assert.equal(await at(g), next, `a right ${d} in ${id} goes on to ${next} by itself`);
+      assert.equal(await marks(g), 0);
+    }
     assert.match(await prompt(g), /Type the whole sum here, or its ones digit here and its tens digit in the box on the left\./);
-    // 16 as written: the 1 moves into the box on the left
     await type(g, '16');
     assert.equal(await box(g, 'a3').inputValue(), '1');
     assert.equal(await box(g, 'a2').inputValue(), '6');
-    await nothingWrongYet(g, '16 typed');
-    await key(g, 'Enter');
-    assert.match(await feedback(g), /Correct! 980 \+ 631 = 1611/);
+    assert.match(await feedback(g), /Correct! 980 \+ 631 = 1611/, 'the last right digit: Correct!, with no Check to press');
     assert.deepEqual(await chips(g), { right: '1', wrong: '0' });
     await g.page.waitForFunction(() => window.__msgs.some((m) => m.type === 'brb:progress'));
     assert.deepEqual(await progress(g), [[1, 2, 1]]);
-    // 475 + 368: a last column of one digit (8) is checked as every step is, and spills nowhere
+    // 475 + 368: a last column of one digit (8) spills nowhere
     await g.frame.locator('.feedback .btn-primary').click();
-    for (const [id, d] of [['a0', '3'], ['c1', '1'], ['a1', '4'], ['c2', '1']]) {
-      assert.equal(await at(g), id);
-      await type(g, d);
-      await key(g, 'Enter');
-    }
+    await noCheckNeeded(g, ['3', '1', '4', '1']);
     assert.equal(await at(g), 'a2');
     assert.doesNotMatch(await prompt(g), /box on the left/);
     await type(g, '8');
-    await key(g, 'Enter');
     assert.match(await feedback(g), /Correct! 475 \+ 368 = 843/);
     assert.deepEqual(await chips(g), { right: '2', wrong: '0' });
     await g.frame.getByRole('button', { name: 'See the score' }).click();
     assert.match(await g.frame.locator('.final').innerText(), /You got 2 right and 0 wrong\./);
+    assert.equal(await fixesShown(g), 0);
     await g.page.waitForFunction(() => window.__msgs.some((m) => m.type === 'brb:score'));
     assert.deepEqual((await g.msgs('brb:score')).map((m) => m.score), [2]);
     assert.deepEqual(g.errors, []);
     await g.ctx.close();
   });
 
-  test(`Guided, ${size.name}: a wrong step on Check counts once; a second wrong Check adds no more; fixed, it goes on`, { skip, timeout: 120e3 }, async () => {
+  test(`Guided, ${size.name}: a wrong digit is marked and stays editable, never counted; 1 then 6, or 6 then 1, makes 16`, { skip, timeout: 120e3 }, async () => {
+    const g = await openGame({ ...size.o(), set: { k: 'add', p: [[980, 631], [980, 631], [980, 631], [980, 631]], l: 'guided' } });
+    await start(g);
+    // a wrong 7: marked, "Not quite." with the step's question (never the answer), it stays; Wrong stays 0
+    await type(g, '7');
+    assert.equal(await marks(g), 1, 'the wrong 7 is marked');
+    assert.match(await prompt(g), /^Not quite\.\s*What is 0 \+ 1\?/);
+    assert.doesNotMatch(await prompt(g), /answer is|counted|wrong/i, 'the live text never gives the answer or says it counted');
+    assert.equal(await at(g), 'a0', 'it stays on the box, to type over');
+    assert.equal(await box(g, 'a0').evaluate((el) => el.readOnly), false, 'still editable');
+    assert.deepEqual(await chips(g), { right: '0', wrong: '0' }, 'a wrong digit is not counted');
+    // Enter on a box not finished breaks nothing: no feedback, nothing counted
+    await key(g, 'Enter');
+    assert.equal(await g.frame.locator('.feedback').count(), 0);
+    assert.equal(await at(g), 'a0');
+    assert.deepEqual(await chips(g), { right: '0', wrong: '0' });
+    await type(g, '1');
+    assert.equal(await marks(g), 0, 'the mark goes with the wrong digit');
+    assert.equal(await at(g), 'a1', 'the right digit goes on');
+    await noCheckNeeded(g, ['1', '1']);
+    assert.equal(await at(g), 'a2');
+    // the 1 of 16 first: no "Not quite." yet (it waits for the next key), then 6 makes 16
+    await type(g, '1');
+    await nothingWrongYet(g, 'the 1 of 16');
+    await g.page.waitForTimeout(400);
+    await nothingWrongYet(g, 'the 1 of 16, a moment later');
+    await type(g, '6');
+    assert.match(await feedback(g), /Correct! 980 \+ 631 = 1611/);
+    assert.deepEqual(await chips(g), { right: '1', wrong: '0' }, 'wrong digits on the way: still right');
+    await g.frame.locator('.feedback .btn-primary').click();
+    // 6 first: on to the box on the left, then 1 there
+    await noCheckNeeded(g, ['1', '1', '1', '6']);
+    assert.equal(await at(g), 'a3', 'the 6 goes on to the box on the left');
+    assert.equal(await marks(g), 0);
+    await type(g, '1');
+    assert.match(await feedback(g), /Correct! 980 \+ 631 = 1611/);
+    assert.deepEqual(await chips(g), { right: '2', wrong: '0' });
+    await g.frame.locator('.feedback .btn-primary').click();
+    // a wrong two-digit sum (17): its 7 marked, Not quite, not counted; a 6 over it finishes
+    await noCheckNeeded(g, ['1', '1', '1', '17']);
+    assert.equal(await box(g, 'a3').inputValue(), '1');
+    assert.equal(await marks(g), 1, 'the 7 is marked; the 1 on the left is right');
+    assert.match(await prompt(g), /^Not quite\./);
+    assert.equal(await at(g), 'a2');
+    assert.deepEqual(await chips(g), { right: '2', wrong: '0' });
+    await type(g, '6');
+    assert.match(await feedback(g), /Correct! 980 \+ 631 = 1611/);
+    assert.deepEqual(await chips(g), { right: '3', wrong: '0' });
+    await g.frame.locator('.feedback .btn-primary').click();
+    // the 1 left alone: judged after a pause (Not quite), and a 6 straight after it still makes 16
+    await noCheckNeeded(g, ['1', '1', '1', '1']);
+    await g.page.waitForTimeout(1900);
+    assert.equal(await marks(g), 1, 'the 1 alone, after a pause: marked');
+    assert.match(await prompt(g), /^Not quite\./);
+    assert.deepEqual(await chips(g), { right: '3', wrong: '0' });
+    await type(g, '6');
+    assert.equal(await box(g, 'a3').inputValue(), '1');
+    assert.match(await feedback(g), /Correct! 980 \+ 631 = 1611/);
+    assert.deepEqual(await chips(g), { right: '4', wrong: '0' });
+    // the score and the progress: every problem right, nothing counted against them
+    await g.frame.getByRole('button', { name: 'See the score' }).click();
+    assert.match(await g.frame.locator('.final').innerText(), /You got 4 right and 0 wrong\./);
+    assert.equal(await fixesShown(g), 0, 'no "put right on the way" line from typed digits');
+    await g.page.waitForFunction(() => window.__msgs.some((m) => m.type === 'brb:score'));
+    assert.deepEqual((await g.msgs('brb:score')).map((m) => m.score), [4]);
+    assert.deepEqual(await progress(g), [[1, 4, 1], [2, 4, 2], [3, 4, 3], [4, 4, 4]]);
+    assert.deepEqual(g.errors, []);
+    await g.ctx.close();
+  });
+}
+
+for (const size of [SIZES[0], SIZES[1]]) {
+  test(`Guided with the keypad (touch), ${size.name}: 1 then 6 and 6 then 1 both make 16, no "Not quite" after the 1`, { skip, timeout: 120e3 }, async () => {
     const g = await openGame({ ...size.o(), set: { k: 'add', p: [[980, 631], [980, 631]], l: 'guided' } });
     await start(g);
-    await type(g, '7');
-    await key(g, 'Enter');
-    assert.equal(await marks(g), 1, 'Check marks the wrong digit');
-    assert.match(await prompt(g), /^Not quite\./);
-    assert.deepEqual(await chips(g), { right: '0', wrong: '1' });
-    assert.equal(await at(g), 'a0', 'it stays on the wrong box, to fix');
-    await key(g, 'Enter');
-    assert.deepEqual(await chips(g), { right: '0', wrong: '1' }, 'a second wrong Check on the same problem adds no more');
-    await type(g, '1');
-    assert.equal(await marks(g), 0, 'the mark goes once the digit changes');
-    await key(g, 'Enter');
-    for (const d of ['1', '1']) {
-      await type(g, d);
-      await key(g, 'Enter');
-    }
-    // a wrong two-digit sum (17): counted? Already counted for this problem, so no more
-    await type(g, '17');
-    await key(g, 'Enter');
-    assert.equal(await marks(g), 1, 'the 7 is marked; the 1 on the left is right');
-    assert.deepEqual(await chips(g), { right: '0', wrong: '1' });
-    await type(g, '6');
-    await key(g, 'Enter');
-    assert.match(await feedback(g), /Correct!/, 'the feedback as friendly as ever');
-    assert.deepEqual(await chips(g), { right: '0', wrong: '1' }, 'fixed after a wrong Check: not right on the first try');
-    // the next problem: a wrong two-digit sum counts once, on Check
-    await g.frame.locator('.feedback .btn-primary').click();
-    for (const d of ['1', '1', '1']) {
-      await type(g, d);
-      await key(g, 'Enter');
-    }
-    await type(g, '18');
-    assert.equal(await marks(g), 0, '18 typed: no wrong mark while typing');
-    assert.deepEqual(await chips(g), { right: '0', wrong: '1' }, '18 typed: not counted yet');
-    await key(g, 'Enter');
-    assert.deepEqual(await chips(g), { right: '0', wrong: '2' });
-    await key(g, 'Enter');
-    assert.deepEqual(await chips(g), { right: '0', wrong: '2' });
+    await g.frame.getByRole('button', { name: 'Keypad' }).tap();
+    const tapKey = async (k) => { await g.frame.locator('.keypad .key').filter({ hasText: new RegExp(`^${k}$`) }).tap(); await g.page.waitForTimeout(100); };
+    for (const d of ['1', '1', '1']) await tapKey(d);
+    assert.equal(await at(g), 'a2');
+    await tapKey('1');
+    await nothingWrongYet(g, 'the keypad, the 1 of 16');
+    await tapKey('6');
+    assert.match(await feedback(g), /Correct! 980 \+ 631 = 1611/);
+    assert.deepEqual(await chips(g), { right: '1', wrong: '0' });
+    await g.frame.locator('.feedback .btn-primary').tap();
+    for (const d of ['1', '1', '1', '6']) await tapKey(d);
+    assert.equal(await at(g), 'a3');
+    await tapKey('1');
+    assert.match(await feedback(g), /Correct! 980 \+ 631 = 1611/);
+    assert.deepEqual(await chips(g), { right: '2', wrong: '0' });
     assert.deepEqual(g.errors, []);
     await g.ctx.close();
   });
@@ -274,11 +320,12 @@ for (const size of [SIZES[0], SIZES[2]]) {
     await g.ctx.close();
   });
 
-  test(`the ladder, Guided, ${size.name}: a number typed wrong and fixed before Check is right; a wrong Check counts once`, { skip, timeout: 120e3 }, async () => {
+  test(`the ladder, Guided, ${size.name}: a wrong number is marked as it's typed, never counted; right ones go on by themselves`, { skip, timeout: 120e3 }, async () => {
     const p = [945, 7];
     const g = await openGame({ ...size.o(), set: { k: 'divide', p: [p, p], l: 'guided', m: 'ladder' } });
     await start(g);
     const field = (id) => g.frame.locator(`input[data-field="${id}"]`);
+    const focused = () => g.frame.evaluate(() => document.activeElement?.dataset?.field || '');
     const valueFor = (f) => (f.role === 'choice' ? String(f.countUp.choose.last ? Math.floor(f.countUp.choose.left / f.countUp.choose.divisor) : M.placeValueMultiple(f.countUp.choose.left, f.countUp.choose.divisor)) : f.expect);
     for (let n = 0; n < 2; n++) {
       const v = {};
@@ -290,29 +337,23 @@ for (const size of [SIZES[0], SIZES[2]]) {
         await field(f.id).waitFor();
         if (first) {
           first = false;
-          // 2 groups of 7 too many? 200 × 7 is more than 945: a wrong number of groups
-          await type(g, '200');
-          await nothingWrongYet(g, 'the ladder, 200 typed');
-          if (n === 0) {
-            for (let i = 0; i < 3; i++) await key(g, 'Backspace');
-          } else {
-            await key(g, 'Enter');
-            assert.equal(await marks(g), 1, 'Check marks it');
-            assert.equal((await chips(g)).wrong, '1');
-            await key(g, 'Enter');
-            assert.equal((await chips(g)).wrong, '1', 'a second wrong Check adds no more');
-            for (let i = 0; i < 3; i++) await key(g, 'Backspace');
-          }
+          // 136 groups of 7? 136 × 7 is more than 945: marked once it's all in, "Not quite.", not counted
+          await type(g, '136');
+          assert.equal(await marks(g), 1, 'the ladder: 136 marked as typed');
+          // (a number of groups that doesn't work says why, as before: never the answer)
+          assert.match(await prompt(g), /^136 × 7 = 952, more than 945\. Try a smaller number\.$/);
+          assert.deepEqual(await chips(g), { right: String(n), wrong: '0' }, 'the ladder: a wrong number is not counted');
+          assert.equal(await focused(), f.id, 'it stays, to type over');
+          for (let i = 0; i < 3; i++) await key(g, 'Backspace');
         }
         await type(g, val);
-        assert.equal(await marks(g), 0, `the ladder, ${f.id}: no wrong mark while typing`);
-        assert.doesNotMatch(await prompt(g), /Not quite/);
-        await key(g, 'Enter');
+        assert.equal(await marks(g), 0, `the ladder, ${f.id}: a right number, no mark`);
+        // (a number of groups that could take another digit waits for Enter, as before; the rest go on by themselves)
+        if ((await focused()) === f.id) await key(g, 'Enter');
         v[f.id] = val;
       }
-      if (!(await g.frame.locator('.feedback').count())) await g.frame.getByRole('button', { name: 'Check', exact: true }).click();
-      assert.match(await feedback(g), /Correct! 945 ÷ 7 = 135/);
-      assert.deepEqual(await chips(g), n === 0 ? { right: '1', wrong: '0' } : { right: '1', wrong: '1' });
+      assert.match(await feedback(g), /Correct! 945 ÷ 7 = 135/, 'the last right number: Correct!, with no Check to press');
+      assert.deepEqual(await chips(g), { right: String(n + 1), wrong: '0' });
       await g.frame.locator('.feedback .btn-primary').click();
     }
     assert.deepEqual(g.errors, []);

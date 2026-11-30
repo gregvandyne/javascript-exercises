@@ -2,13 +2,14 @@
 // in the production frame on a phone (tests/unit/_box-frame.js):
 //   - long division: after a subtraction the page asks for the bring-down (a Bring down button, and Enter), the digit
 //     slides down, and the focus moves to the answer's next digit on top, which the question names;
-//   - the ladder and the area model: a number of groups that can’t take another digit goes on by itself (On my own; Guided waits for Check, 29 Nov); Tab follows the
+//   - the ladder and the area model: a number of groups that can't take another digit goes on by itself; Tab follows the
 //     work and never lands on the quotient before the ladder ends; the remainder is written in by the page (never typed
 //     twice);
 //   - multiplication: every product is typed whole in its column's box, the last one too (its tens move left by itself);
 //   - accessible names: no "NaN", no bare "Box"; a decimal point is a valid value in its box;
 //   - partial products keep a 0 digit's line (610 × 9 starts with 9 × 0 = 0, and says so);
-//   - steps fixed on the way are counted: the end screen says so, and the score's label (fixes:N) reaches the teacher;
+//   - Guided: a step typed wrong and put right is marked at once but never counted (owner, 30 Nov: not Wrong, not a
+//     step fix, not the score);
 //   - leaving a set half done asks first, in the page's own dialog (never confirm());
 //   - Give up? Show the answer, after a Check that didn't pass, in division as in multiplication;
 //   - decimals: multiplication's start screen uses a decimal example;
@@ -38,8 +39,7 @@ const prompt = (g) => g.frame.locator('.prompt').innerText();
 test('long division: Bring down asks, slides the digit down, and the focus goes to the answer’s next digit on top', { skip, timeout: 90e3 }, async () => {
   const g = await openGame({ set: { k: 'divide', p: [[9216, 8]], l: 'guided' } });
   await start(g);
-  // (Guided: each step waits for Check, Enter here: owner, 29 Nov "wrong only on Check")
-  await type(g, ['1', '\n', '8', '\n', '1', '\n']);
+  await type(g, ['1', '8', '1']);
   assert.equal(await prompt(g), 'Now bring down the next digit, 2. Press Bring down (or Enter).');
   const btn = g.frame.getByRole('button', { name: 'Bring down' });
   assert.ok(await btn.isVisible(), 'a Bring down button, in place of Check');
@@ -50,7 +50,7 @@ test('long division: Bring down asks, slides the digit down, and the focus goes 
   assert.equal((await focused(g)).box, 'q1', 'the focus is on the answer’s next digit');
   assert.equal(await prompt(g), 'The answer’s next digit goes on top. How many times does 8 go into 12?');
   // the next one by the button
-  await type(g, ['1', '\n', '8', '\n', '4', '\n']);
+  await type(g, ['1', '8', '4']);
   await btn.click();
   await g.frame.waitForFunction(() => document.querySelector('input[data-box="b2"]')?.value === '1');
   assert.equal((await focused(g)).box, 'q2');
@@ -59,30 +59,21 @@ test('long division: Bring down asks, slides the digit down, and the focus goes 
 });
 
 test('the ladder: a short number of groups goes on by itself, Tab follows the work, and the remainder is written in once', { skip, timeout: 90e3 }, async () => {
-  // On my own, a number of groups that can't take another digit goes on by itself
-  const own = await openGame({ set: { k: 'divide', p: [[945, 7]], l: 'onMyOwn', m: 'ladder' } });
-  await start(own);
-  await type(own, ['20']);
-  assert.equal((await focused(own)).label, 'Product, step 1', '20 groups of 7 can’t take a third digit: on to the product');
-  await own.ctx.close();
-  // Guided: each field waits for Check (Enter), right or wrong (owner, 29 Nov "wrong only on Check")
   const g = await openGame({ set: { k: 'divide', p: [[945, 7]], l: 'guided', m: 'ladder' } });
   await start(g);
   await type(g, ['20']);
-  assert.equal((await focused(g)).label, 'How many groups, step 1', 'Guided waits for Check');
-  await type(g, ['\n']);
-  assert.equal((await focused(g)).label, 'Product, step 1');
+  assert.equal((await focused(g)).label, 'Product, step 1', '20 groups of 7 can’t take a third digit: on to the product');
   assert.equal(await g.frame.locator('input[data-field="q0"]').inputValue(), '20');
-  await type(g, ['140', '\n']);
+  await type(g, ['140']);
   assert.equal((await focused(g)).label, 'What’s left, step 1');
   await type(g, ['\t']);
   assert.notEqual((await focused(g)).label, 'Quotient', 'Tab never jumps to the quotient before the ladder ends');
   assert.equal(await g.frame.locator('input[data-field="quotient"][aria-invalid="true"]').count(), 0, 'and nothing turns pink');
   await g.frame.locator('input[data-field="r0"]').focus();
   // 10 could still be 100: Enter says it's done (the question says so)
-  await type(g, ['805', '\n', '1']);
+  await type(g, ['805', '1']);
   assert.match(await prompt(g), /Press Enter when that’s your number\./);
-  await type(g, ['00', '\n', '700', '\n', '105', '\n', '10', '\n', '70', '\n', '35', '\n', '5', '\n', '35', '\n', '0', '\n']);
+  await type(g, ['00', '700', '105', '10', '70', '35', '5', '35', '0']);
   const rem = g.frame.locator('input[data-field="remainder"]');
   assert.equal(await rem.inputValue(), '0', 'the remainder is what’s left on the last rung, written in');
   assert.equal(await rem.getAttribute('readonly'), '', 'and not typed again');
@@ -97,9 +88,9 @@ test('the ladder: a short number of groups goes on by itself, Tab follows the wo
 test('the area model for division goes on by itself too, and its remainder is written in', { skip, timeout: 90e3 }, async () => {
   const g = await openGame({ set: { k: 'divide', p: [[97, 4]], l: 'guided', m: 'area' } });
   await start(g);
-  await type(g, ['20', '\n']);
+  await type(g, ['20']);
   assert.equal((await focused(g)).label, 'Product, step 1');
-  await type(g, ['80', '\n', '17', '\n', '4', '\n', '16', '\n', '1', '\n']);
+  await type(g, ['80', '17', '4', '16', '1']);
   assert.equal(await g.frame.locator('input[data-field="remainder"]').inputValue(), '1');
   assert.equal((await focused(g)).label, 'Quotient');
   await g.ctx.close();
@@ -111,7 +102,6 @@ test('multiplication: every product is typed whole in its column’s box, the la
   assert.equal((await focused(g)).box, 'a0', '3 × 6 starts in the ones box');
   await type(g, ['18']);
   await g.frame.waitForFunction(() => document.querySelector('input[data-box="ac1"]')?.value === '1', null, { timeout: 5000 }).catch(() => assert.fail('its tens go up as the carry'));
-  await type(g, ['\n']);
   assert.equal((await focused(g)).box, 'a1', '3 × 4 + 1 starts in the tens box, as 18 did in the ones box (not in the hundreds)');
   await type(g, ['13']);
   await g.frame.waitForFunction(() => document.querySelector('input[data-box="a2"]')?.value === '1', null, { timeout: 5000 }).catch(() => assert.fail('the tens move on'));
@@ -159,31 +149,30 @@ test('partial products: a 0 digit keeps its line (9 × 0 = 0), and the next ques
   assert.equal(await prompt(g), '9 × 0 is 0, so its line is written for you. What is 9 × 10?');
   assert.equal(await g.frame.locator('.pp .zero-label').innerText(), '9 × 0 = 0');
   assert.equal(await g.frame.locator('.pp .zero-line').innerText(), '0');
-  await type(g, ['90', '\n', '5400', '\n', '5490']);
+  await type(g, ['90', '5400', '5490']);
   await type(g, ['\n']);
   assert.match(await g.frame.locator('.feedback').innerText(), /Correct! 610 × 9 = 5490/);
   await g.ctx.close();
 });
 
-test('steps fixed on the way are counted: the end screen says so, and the score carries them to the teacher', { skip, timeout: 60e3 }, async () => {
+test('a step typed wrong in Guided and put right is marked at once but never counted (owner, 30 Nov)', { skip, timeout: 60e3 }, async () => {
   const g = await openGame({ set: { k: 'multiply', p: [[27, 2]], l: 'guided' } });
   await start(g);
-  // 2 × 7 is 14, not 15: Guided marks it on Check (never as it is typed), and it is put right
+  // 2 × 7 is 14, not 15: Guided marks it at once, and it is put right
   await type(g, ['15']);
-  assert.equal(await g.frame.locator('input.wrong').count(), 0, 'nothing marked while typing');
-  await type(g, ['\n']);
   await g.frame.locator('input.wrong').first().waitFor();
-  await type(g, ['14', '\n']);
+  assert.match(await prompt(g), /^Not quite\./);
+  await type(g, ['14']);
   await g.frame.waitForFunction(() => document.activeElement?.dataset?.box === 'a1');
   await type(g, ['5', '\n']);
   assert.match(await g.frame.locator('.feedback').innerText(), /Correct!/);
   await g.frame.locator('.feedback .btn-primary').click();
-  // (the wrong Check was this problem's wrong try: counted once in Wrong, audit 4 and 29 Nov)
-  assert.match(await g.frame.locator('.final').innerText(), /You got 0 right and 1 wrong\./);
-  assert.equal(await g.frame.locator('.fixes').innerText(), 'You fixed 1 step along the way.');
+  // (a wrong digit typed in Guided counts nowhere: not Wrong, not a step fix, not the score; owner, 30 Nov)
+  assert.match(await g.frame.locator('.final').innerText(), /You got 1 right and 0 wrong\./);
+  assert.equal(await g.frame.locator('.fixes').count(), 0);
   await g.page.waitForFunction(() => window.__msgs.some((m) => m.type === 'brb:score'));
-  assert.deepEqual((await g.msgs('brb:score')).map((m) => [m.score, m.label]), [[0, 'fixes:1']], 'the label the progress page reads as "1 step fix"');
-  assert.deepEqual((await g.msgs('brb:gameover')).map((m) => m.score), [0]);
+  assert.deepEqual((await g.msgs('brb:score')).map((m) => [m.score, m.label || '']), [[1, '']]);
+  assert.deepEqual((await g.msgs('brb:gameover')).map((m) => m.score), [1]);
   await g.ctx.close();
 });
 
