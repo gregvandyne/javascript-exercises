@@ -391,14 +391,14 @@ test('HTTP-10 lists and the one-time note: Building… while it runs, then Ready
   try {
     await build(kid, id); await gate.started;
     let r = await kid('/build'); assert.match(r.text, /🛠️ Building…/);
-    r = await kid('/me'); assert.match(r.text, /<span class="metile-sub">1 game building<\/span>/);
+    r = await kid('/me'); assert.match(r.text, /<span class="metile-sub">1 activity building<\/span>/);
     gate.open.resolve(); await idleGame(id);
   } finally { realBuilder(); }
   let r = await kid('/build');
   assert.match(r.text, /✨ Ready/); assert.doesNotMatch(r.text, /Building…/);
-  assert.match(r.text, /class="notice good pagenote" role="status">✨ Your game “⁨Fox Hop⁩” is ready! <a href="\/studio\/[^"]+">Open it<\/a>/);
+  assert.match(r.text, /class="notice good pagenote" role="status">✨ Your activity “⁨Fox Hop⁩” is ready! <a href="\/studio\/[^"]+">Open it<\/a>/);
   r = await kid('/build'); assert.match(r.text, /✨ Ready/); assert.doesNotMatch(r.text, /is ready!/, 'the note shows once');
-  r = await kid('/me'); assert.match(r.text, /1 game ready/);
+  r = await kid('/me'); assert.match(r.text, /1 activity ready/);
   await kid(`/studio/${id}`);   // the owner opens the Studio: seen
   r = await kid('/build'); assert.doesNotMatch(r.text, /✨ Ready/);
   // An admin's build in the child's game: no note for the child.
@@ -660,7 +660,7 @@ test('starter (seed) games cannot be deleted, even by an admin', async () => {
   q.run("UPDATE users SET role='admin' WHERE username=?", 'HttpStranger');
   try {
     const r = await stranger(`/api/studio/${seed.id}/delete`, { method: 'POST', body: {} });
-    assert.equal(r.status, 400); assert.match(r.json.error, /Starter games/);
+    assert.equal(r.status, 400); assert.match(r.json.error, /Starter activities/);
     assert.notEqual(games.getGame(seed.id).status, 'deleted');
   } finally { q.run("UPDATE users SET role='player' WHERE username=?", 'HttpStranger'); }
 });
