@@ -2495,7 +2495,8 @@
           "seats": "座席",
           "today": "今日",
           "supports": "サポート",
-          "oomba": "Oomba"
+          "oomba": "Oomba",
+          "assigned": "配布中"
         },
         "close": "パネルを閉じる",
         "noChat": "このアカウントでは Oomba チャットが使えません。",
@@ -2514,6 +2515,34 @@
         "signin": "サインインコード",
         "projector": "プロジェクター",
         "more": "その他"
+      },
+      "assigned": {
+        "title": "配布中",
+        "lead": "このクラスから今、児童・生徒に出しているものすべて。",
+        "empty": "まだ何も配っていません。「レッスン」でレッスンをタップし、机、グループ、または「クラス全員」をタップしてください。",
+        "overview": "概要で割り当て",
+        "overviewLead": "クラスのページから割り当てたもの。配布物のあとに机に表示されます。",
+        "someone": "一部の児童・生徒",
+        "students": "{count}人が持っています",
+        "forLater": "参加する児童・生徒向け",
+        "tool": "自由練習",
+        "done": "完了 {count}",
+        "started": "開始 {count}",
+        "notStarted": "未開始 {count}",
+        "takeBack": "回収する",
+        "takeBackLabel": "{who}から{title}を回収する",
+        "remove": "クラスから外す",
+        "removeLabel": "{title}をクラスから外す",
+        "askTake": "{who}から{title}を回収しますか？",
+        "askTakeText": "机から消えます。保存された取り組みは残ります。",
+        "askToolText": "机から消えます。",
+        "askRemove": "{title}をこのクラスから外しますか？",
+        "askRemoveText": "児童・生徒には表示されなくなります。保存された取り組みは残り、もう一度割り当てると戻ります。",
+        "removed": "クラスから外しました。児童・生徒の取り組みは残ります。",
+        "handedTo": "{who}に配りました",
+        "handed": "配りました",
+        "see": "配布中を見る",
+        "count": "{count}件のアクティビティ"
       }
     },
     "stories": {
@@ -5305,7 +5334,8 @@
             "off": "{class}の保護者ビューをオフにしますか？",
             "onDone": "{class}の保護者ビューはオンです。",
             "offDone": "{class}の保護者ビューはオフです。"
-          }
+          },
+          "seeAssigned": "配布中を見る"
         },
         "live": {
           "warn": {

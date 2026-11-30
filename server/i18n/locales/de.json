@@ -2496,7 +2496,8 @@
           "seats": "Plätze",
           "today": "Heute",
           "supports": "Hilfen",
-          "oomba": "Oomba"
+          "oomba": "Oomba",
+          "assigned": "Verteilt"
         },
         "close": "Bereich schließen",
         "noChat": "Der Oomba-Chat ist für Ihr Konto nicht aktiviert.",
@@ -2515,6 +2516,34 @@
         "signin": "Anmeldecode",
         "projector": "Beamer",
         "more": "Mehr"
+      },
+      "assigned": {
+        "title": "Verteilt",
+        "lead": "Alles, was die Kinder gerade aus dieser Klasse haben.",
+        "empty": "Noch nichts ausgeteilt. Tippe auf eine Lektion unter Lektionen, dann auf einen Tisch, eine Gruppe oder Ganze Klasse.",
+        "overview": "Im Überblick zugewiesen",
+        "overviewLead": "Auf der Klassenseite zugewiesen. Die Kinder sehen es auf ihrem Tisch nach dem Ausgeteilten.",
+        "someone": "Einige Kinder",
+        "students": "{count, plural, one {# Kind hat es} other {# Kinder haben es}}",
+        "forLater": "Für Kinder, die noch dazukommen",
+        "tool": "Freies Üben",
+        "done": "{count} fertig",
+        "started": "{count} angefangen",
+        "notStarted": "{count} nicht angefangen",
+        "takeBack": "Zurücknehmen",
+        "takeBackLabel": "{title} von {who} zurücknehmen",
+        "remove": "Aus Klasse entfernen",
+        "removeLabel": "{title} aus der Klasse entfernen",
+        "askTake": "{title} von {who} zurücknehmen?",
+        "askTakeText": "Es verschwindet von den Tischen der Kinder; ihre gespeicherte Arbeit bleibt erhalten.",
+        "askToolText": "Es verschwindet von den Tischen der Kinder.",
+        "askRemove": "{title} aus dieser Klasse entfernen?",
+        "askRemoveText": "Die Kinder sehen es nicht mehr. Ihre gespeicherte Arbeit bleibt erhalten und kommt zurück, wenn du es wieder zuweist.",
+        "removed": "Aus der Klasse entfernt. Die Arbeit der Kinder bleibt erhalten.",
+        "handedTo": "Ausgeteilt an {who}",
+        "handed": "Ausgeteilt",
+        "see": "Verteiltes ansehen",
+        "count": "{count, plural, one {# Aktivität} other {# Aktivitäten}}"
       }
     },
     "stories": {
@@ -5306,7 +5335,8 @@
             "off": "Elternansicht von {class} ausschalten?",
             "onDone": "Die Elternansicht von {class} ist an.",
             "offDone": "Die Elternansicht von {class} ist aus."
-          }
+          },
+          "seeAssigned": "Verteiltes ansehen"
         },
         "live": {
           "warn": {

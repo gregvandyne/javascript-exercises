@@ -19443,3 +19443,34 @@ The owner decided that every teacher gets the Hub, Teacher plan or not.
   needs the same change from whoever owns the legal pages.
 - Tests: tests/unit/homeroom.test.js (on the list without a plan opens the Hub; the plan ending keeps it), homeroom-desk,
   notebook.
+
+## Hub: the Assigned drawer (30 Nov)
+
+The owner: "When I was in the hub and I assigned something without any students being there, I couldn't tell what had
+been assigned... it should be pretty easy to spot: hey, this is what you have assigned right now. And you should be able
+to unassign it." With no students there are no desks, so nothing on the board showed a handout.
+
+- **Rail**: Assigned, with a count, between Lessons and Plan (a teacher's rail; an aide's stays Plan, Today, Supports).
+  Its drawer (public/js/homeroom-assigned.js, the same drawer system, one at a time) lists everything students have from
+  the class now, with no students or nobody signed in too: Hub handouts by who (Whole class, each group in the Groups
+  drawer's order, then students by name; a group whose members changed since shows the students it went to), each with
+  its icon, title, how many have it ("For students who join" with nobody yet), the due date, the instructions in short
+  and progress (done, started, not started) from the board's desks; Manipulatives tools handed out (open practice, no
+  progress); then **Assigned in Overview**: class lessons assigned from the class page. A lesson plan's versions handed
+  out together are one row. The list is one pure function (public/js/homeroom-assigned-list.js), the same in the browser
+  and in tests, over the board's handouts (boardView now also gives each handout's students, `ids`, when it is not the
+  whole class). It follows every answer that carries the board's handouts, the board's poll and the live pulse.
+- **Take back** uses the existing POST /api/homeroom/:id/handouts/:clid/remove (every desk; the class's teachers only,
+  never an aide, sub or student); **Remove from class** uses the class page's own POST /api/class-lessons/:id/delete.
+  No new endpoint. Both ask first in the app's dialog: "Take back Time Master from Whole class? Students lose it from
+  their desks; their saved work stays." That is what happens: the class lesson is marked removed (lessons.js unassign),
+  its step_progress rows stay, and a lesson plan's versions go together. A Manipulatives tool just leaves the desks.
+- **Feedback on handing out**: every hand-out (a tap, a drag, Select, the chat) shows "Handed out to Whole class · See
+  what's assigned" (the toasts' style with a 44px button, like Undo in My library), whose button opens the drawer; it
+  shows whoever is in the class or signed in. The hand-out's answer carries the Google Classroom line apart (`also`) so it
+  follows the toast.
+- **Oomba**: howTo hub-assigned ("See or take back what's assigned"); the system prompt and the Hub's navigation
+  description name the drawer. The chat's takeBack was already a card the teacher confirms (never silent); its and
+  handOut's done cards link to the Hub with the drawer open (`?drawer=assigned`, which the page forgets), and on the Hub
+  the board follows a chat hand-out (the same toast) or Take back (the drawer opens on what is left).
+- Tests: tests/unit/hub-assigned.test.js (the list, Take back, Remove from class, who may), hub-assigned-browser.test.js.

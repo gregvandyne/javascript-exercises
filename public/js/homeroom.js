@@ -69,6 +69,7 @@ import { liveHost, liveHref } from '/js/homeroom-livegame.js';
 import { multiSelect } from '/js/homeroom-multi.js';
 import { tour } from '/js/homeroom-tour.js';
 import { hubLayout, fitDock, SVG } from '/js/homeroom-hub.js';
+import { assignedDrawer } from '/js/homeroom-assigned.js';
 import { AREA, DESK, TEAM_DESK, TEAM_MAX, PRESETS, GROUP_COLORS, GROUPS_MAX, GROUP_NAME_MAX, FRAME, layout, clampSeat, boardSize, frameOf, cleanFrame, tdeskOf, seatsTop } from '/js/homeroom-seats.js';
 
 const D = pageData();
@@ -264,6 +265,7 @@ function renderDesks() {
     for (const a of ['absent', 'home']) el.classList.toggle(`hr-att-${a}`, attOf(s.id) === a);
   }
   for (const tm of H.teams) { const el = worldEl.querySelector(`.hr-team[data-team="${CSS.escape(tm.id)}"]`); if (el) el.innerHTML = teamInner(tm); }
+  if (AS) AS.render();   // the Assigned drawer and its count follow the board's handouts
   LV.paint();
   if (LGH) LGH.paint();
 }
@@ -829,7 +831,7 @@ const lessonOfPick = p => (p && p.id.startsWith('L:') ? H.lessons.find(l => l.id
 const lessonCtx = {
   D, H, th, api2: path => api2(path), groupName, gcField, gcPicked, emptyNote, putLabel,
   onLessons: list => { H.lessons = list; if (H.pick && H.pick.id.startsWith('L:') && !lessonOfPick(H.pick)) setPick(null); renderLessons(lessonCtx); },
-  onHanded: r => { if (H.pick) noteRecent(H.pick.id); H.ho = hoOf(r); setPick(null); renderDesks(); toast(r.toast); },
+  onHanded: r => { if (H.pick) noteRecent(H.pick.id); H.ho = hoOf(r); setPick(null); renderDesks(); handed(H.giveTo, r); },
 };
 /** The groups with students in a target, and how many of them have no group (the lesson sheet's versions by group). */
 function groupsIn(to) {
@@ -859,6 +861,13 @@ function gcField(to) {
   const whole = to.kind === 'all';
   return `<label class="hr-gcalso${whole ? '' : ' off'}"><input type="checkbox" class="hr-gcpost"${whole ? '' : ' disabled'}> <span>${iconHtml('🎓', { size: 18 })} ${esc(th('ho.gcAlso'))}</span></label>
     <p class="small muted hr-seghint">${esc(th(whole ? 'ho.gcHint' : 'ho.gcWholeOnly'))}</p>`;
+}
+/** After a hand-out (a tap, a drag, Select or the chat): "Handed out to Whole class · See what's assigned", the button
+ *  opening the Assigned drawer. Said whoever is in the class or signed in (none: it waits for them). */
+function handed(to, r) {
+  const who = to ? whoLabel(to).label : '';
+  const text = `${who ? th('assigned.handedTo', { who }) : th('assigned.handed')}${r && r.also ? ` · ${r.also}` : ''}`;
+  if (AS) AS.toastHanded(text); else toast(text);
 }
 /** Whole class with nobody in the class yet: a calm note (it waits for whoever joins) and the sheet's button. */
 function emptyNote(to, who) { return to.kind === 'all' && !who.n ? `<p class="hr-emptynote" role="note">${iconHtml('🌱', { size: 18 })} ${esc(th('ho.noStudentsYet'))}</p>` : ''; }
@@ -893,7 +902,7 @@ function giveSheet(to) {
   if (!who.n && to.kind !== 'all') { toast(th('ho.emptyGroup'), { bad: true }); return; }
   const lesson = lessonOfPick(p);
   if (p.id.startsWith('L:') && !lesson) { setPick(null); return; }
-  H.giving = true; renderGivebar();
+  H.giving = true; H.giveTo = to; renderGivebar();
   if (lesson) { lessonGiveSheet(lessonCtx, lesson, to, who, { ...groupsIn(to), onClose: () => { H.giving = false; renderGivebar(); } }); return; }
   const seg = (name, opts, on) => `<div class="hr-seg" role="radiogroup" aria-labelledby="hrg-${name}">${opts.map(([v, label]) => btn(`hr-segb${v === on ? ' on' : ''}`, `role="radio" aria-checked="${v === on}" data-seg="${name}" data-v="${v}"`, esc(label))).join('')}</div>`;
   const max = D.instructionsMax || 300;
@@ -957,7 +966,7 @@ function giveSheet(to) {
     try {
       const common = tool ? { to, instructions: ins.value } : { to, instructions: ins.value, order: val.order, grade: val.grade, ...dueOf(), gcPost: gcPicked(f) };
       const r = await api(api2('handouts'), { method: 'POST', body: plan ? { planId: plan, to, dueAt: dueOf().dueAt || null, gcPost: gcPicked(f) } : setId ? { setId, ...common } : tool ? { tool, ...common } : task ? { task, count: +f.querySelector('#hr-tcount').value || 5, ...common } : gl ? { grammar: gl, ...common } : reading ? { reading: true, bookId: p.id.slice(2), ...common } : { gameId: p.id, ...common } });
-      noteRecent(p.id); H.ho = hoOf(r); sh.close(); setPick(null); renderDesks(); toast(r.toast);
+      noteRecent(p.id); H.ho = hoOf(r); sh.close(); setPick(null); renderDesks(); handed(to, r);
     } catch (err) { f.querySelector('#hr-giveerr').textContent = err.message; ok.disabled = false; }
   });
   requestAnimationFrame(() => ins.focus());
@@ -1509,10 +1518,11 @@ document.addEventListener('click', e => {
 const MS = multiSelect({ api2: path => api2(path), setPick: p => setPick(p), whoLabel: to => whoLabel(to), putLabel, emptyNote, gcField, gcPicked,
   room: () => (H.ho && H.ho.room ? { ...H.ho.room, title: H.ho.room.title || '' } : null),
   onHanded: r => { if (H.pick && H.pick.multi) noteRecent(H.pick.multi.map(x => x.id)); H.ho = hoOf(r); renderDesks(); },
+  handed: text => (AS ? AS.toastHanded(text) : toast(text)),
   onClosed: () => { H.giving = false; renderGivebar(); } });
 // Live games inside Homeroom (public/js/homeroom-livegame.js): hosted in a layer over the board, folded into a pill.
 let LGH = null;
-let PLAN = null, TOUR = null, HUB = null;
+let PLAN = null, TOUR = null, HUB = null, AS = null;
 /** The dock's Look: who is at their desk now, a tap looks at their screen (homeroom-live.js look(); the student's
  *  desk shows that the teacher is looking, as when their desk is tapped). */
 function lookPicker() {
@@ -1537,6 +1547,7 @@ function drawerOpened(k, body) {
   else if (k === 'plan') PLAN && PLAN.renderDrawer();
   else if (k === 'today') LV.renderToday();
   else if (k === 'supports') renderSupports();
+  else if (k === 'assigned' && AS) AS.render();
 }
 function drawerClosed(k) {
   if (k === 'seats' && H.seatsOpen) openSeats(false);
@@ -1547,7 +1558,27 @@ function start() {
   renderChips(); renderTools(); renderZoom(); renderSeatbar(); renderLive(); renderWorld(); renderGivebar(); renderLessons(lessonCtx);
   // the rail, its drawers and the dock (public/js/homeroom-hub.js)
   HUB = hubLayout({ aide: AIDE, chat: !AIDE && !!document.body.dataset.oc, onOpen: drawerOpened, onClose: drawerClosed, onLayout: () => { keepCenter(); renderMini(); renderDock(); },
-    titles: { plan: tpl('title'), groups: th('groupsTitle'), seats: th('arrange'), today: tlv('today.title'), supports: th('helpers.supports') } });
+    titles: { assigned: th('assigned.title'), plan: tpl('title'), groups: th('groupsTitle'), seats: th('arrange'), today: tlv('today.title'), supports: th('helpers.supports') } });
+  // the Assigned drawer (public/js/homeroom-assigned.js): what students have now, with Take back; its count on the rail
+  if (!AIDE && HUB) {
+    AS = assignedDrawer({ D, H, api2: path => api2(path), groupName, onBoard: r => { H.ho = hoOf(r); renderDesks(); },
+      body: () => HUB.body('assigned'), open: () => HUB.set('assigned', { focus: true }), badge: (n, label) => HUB.badge('assigned', n, label) });
+    AS.render();
+    // a link to it (the chat's "See what's assigned": ?drawer=assigned): open it, and the address forgets it
+    const sp = new URLSearchParams(location.search);
+    if (sp.get('drawer') === 'assigned') {
+      sp.delete('drawer'); HUB.set('assigned', { save: false });
+      try { history.replaceState(history.state, '', `${location.pathname}${sp.toString() ? `?${sp}` : ''}${location.hash}`); } catch { /* the address keeps it */ }
+    }
+    // Oomba handed something out or took it back here (public/js/companion.js 'oomba:handouts'): the board and the list
+    // follow, a hand-out says so like any other, and a Take back shows what is left
+    document.addEventListener('oomba:handouts', async e => {
+      const d = e.detail || {}; if (d.classId && d.classId !== D.classId) return;
+      try { H.ho = hoOf(await api(api2('handouts'), { background: true })); renderDesks(); } catch { /* the poll brings it */ }
+      if (d.action === 'handOut' && d.to) handed(d.to, {});
+      if (d.action === 'takeBack' && HUB.cur() !== 'assigned' && !HUB.overlay()) HUB.set('assigned', { save: false });
+    });
+  }
   renderLive();
   wireCatalog($('hr-panel'), { onSelect: MS });
   $('hr-panel').addEventListener('pointerdown', dragStart);

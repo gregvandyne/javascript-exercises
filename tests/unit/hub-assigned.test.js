@@ -1,0 +1,173 @@
+// The Hub's Assigned drawer (docs/decisions.md "Hub: the Assigned drawer"; public/js/homeroom-assigned-list.js,
+// services/homeroom-handouts.js boardView):
+//   - the list: with no students a Whole class handout is still there; by who (Whole class, a group, students by name),
+//     a lesson plan's versions as one row, progress (done, started, not started), class lessons assigned in Overview
+//     on their own;
+//   - Take back (POST /api/homeroom/:id/handouts/:clid/remove, every desk): off the desks, the class lesson marked
+//     removed, students' saved work kept; Remove from class (POST /api/class-lessons/:id/delete) the same for Overview's;
+//   - who may: the class's teachers; another teacher, an aide (who reads the handouts) and a student may not;
+//   - a hand-out's answer carries `also` (the Google Classroom line) apart from the toast;
+//   - Oomba: the how-to, the chat's links to the drawer, the system prompt.
+import './_setup.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const { config } = await import('../../server/config.js');
+config.anthropicKey = '';
+const { q } = await import('../../server/db.js');
+const { createUser, startSession, getUser, OFFICIAL, getUserByName } = await import('../../server/auth.js');
+const S = await import('../../server/services/schools.js');
+const H = await import('../../server/services/homeroom.js');
+const HO = await import('../../server/services/homeroom-handouts.js');
+const HA = await import('../../server/services/homeroom-aides.js');
+const F = await import('../../server/services/game-folders.js');
+const games = await import('../../server/services/games.js');
+const HELP = await import('../../server/services/companion-help.js');
+const ACTS = (await import('../../server/services/companion-actions/homeroom.js')).default;
+const { tFor } = await import('../../server/i18n/index.js');
+const { assignedList } = await import('../../public/js/homeroom-assigned-list.js');
+const { createApp } = await import('../../server/app.js');
+const TOOLS = await import('./_tools-plan.js');
+TOOLS.plansOn();
+
+let server, base;
+test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
+test.after(() => server.close());
+const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const as = who => async (p, { body } = {}) => {
+  const headers = who ? { cookie: cookieFor(who.id) } : {};
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  const r = await fetch(base + p, { method: body !== undefined ? 'POST' : 'GET', headers, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
+  const text = await r.text(); let json = null; try { json = JSON.parse(text); } catch { /* html */ }
+  return { status: r.status, text, json };
+};
+
+const boss = createUser({ username: 'HasBoss', password: 'secret123', role: 'admin' });
+const oak = S.createSchool(boss, { name: 'Assigned Oak' }).school;
+const staff = name => getUser(S.createSchoolAccount(boss, oak.id, { rosterName: name, role: 'teacher' }).user.id);
+const rivera = staff('Ms Rivera'), other = staff('Mr Other'), helper = staff('Mx Helper');
+for (const u of [rivera, other]) TOOLS.givePlan(u.id);
+config.homeroom = true; config.homeroomUsers = [rivera, other].map(u => u.username.toLowerCase());
+const empty = S.createClass(boss, oak.id, { name: 'Room Empty', teacherId: rivera.id }).class;
+const cls = S.createClass(boss, oak.id, { name: 'Room 9C', teacherId: rivera.id }).class;
+const kidIn = (c, n) => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, c.id, u.id); return getUser(u.id); };
+const kids = ['Ava Stone', 'Ben Hill', 'Cleo Park', 'Dev Rao'].map(n => kidIn(cls, n));
+assert.ok(HA.addStaff(rivera, cls, helper.id).ok);
+
+function made(owner, title, slug) {
+  const g = games.createGame(owner.id, { title });
+  const v = games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
+  q.run("UPDATE games SET status='published', visibility='public', published_version_id=?, source='seed', shelf='learn', slug=? WHERE id=?", v.id, slug, g.id);
+  return games.getGame(g.id);
+}
+const official = getUserByName(OFFICIAL) || createUser({ username: OFFICIAL, password: 'official-pass-123' });
+const timeMaster = made(official, 'Time Master', 'time-master-as');
+const pizza = made(official, 'Fraction Pizza', 'fraction-pizza-as');
+const ladder = made(official, 'Word Ladder', 'word-ladder-as');
+const maps = made(official, 'Map Hop', 'map-hop-as');
+const room = H.roomOf(cls.id);
+const [stretch] = room.groups;
+assert.ok(H.saveGroups(rivera, cls, { groups: room.groups, members: { [kids[0].id]: stretch.id, [kids[1].id]: stretch.id } }).ok);
+const give = (c, body, who = rivera) => as(who)(`/api/homeroom/${c.id}/handouts`, { body });
+const listOf = c => { const r = H.roomOf(c.id); return assignedList(HO.boardView(c), { groups: r.groups, members: r.members, students: r.students }); };
+const done = (clId, sid) => { const st = q.get("SELECT s.id FROM lesson_steps s JOIN class_lessons cl ON cl.lesson_id=s.lesson_id WHERE cl.id=? AND s.kind='game'", clId);
+  q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, done_at, updated_at) VALUES (?,?,?,'done',?,?,?)", clId, st.id, sid, Date.now(), Date.now(), Date.now()); };
+const started = (clId, sid) => { const st = q.get("SELECT s.id FROM lesson_steps s JOIN class_lessons cl ON cl.lesson_id=s.lesson_id WHERE cl.id=? AND s.kind='game'", clId);
+  q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, seconds, plays, started_at, updated_at) VALUES (?,?,?,'started',30,1,?,?)", clId, st.id, sid, Date.now(), Date.now()); };
+
+test('with no students: a Whole class handout is listed, its answer carries also apart from the toast', async () => {
+  assert.equal(listOf(empty).count, 0);
+  const r = await give(empty, { gameId: timeMaster.id, to: { kind: 'all' }, instructions: 'Set the clocks to the times on the card.', dueAt: '2026-12-04' });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.also, '');
+  const L = listOf(empty);
+  assert.equal(L.count, 1);
+  assert.equal(L.sections.length, 1); assert.equal(L.sections[0].kind, 'all');
+  const it = L.sections[0].items[0];
+  assert.equal(it.title, 'Time Master'); assert.equal(it.students, 0); assert.ok(it.due, 'its due date');
+  assert.match(it.instructions, /Set the clocks/);
+  assert.equal(it.progress, null, 'nobody to count yet');
+});
+
+test('by who: Whole class, the group, then students by name; progress; Overview\'s class lessons on their own', async () => {
+  const all = await give(cls, { gameId: timeMaster.id, to: { kind: 'all' } });
+  assert.equal(all.status, 200, all.text);
+  const grp = await give(cls, { gameId: pizza.id, to: { kind: 'group', id: stretch.id } });
+  assert.equal(grp.status, 200, grp.text);
+  const one = await give(cls, { gameId: ladder.id, to: { kind: 'desk', id: kids[3].id } });
+  assert.equal(one.status, 200, one.text);
+  // assigned in Overview (a game's Assign: a class lesson that is not a Hub handout)
+  const ov = F.assignGame(rivera, cls.id, maps.id, {}); assert.ok(ov.ok, ov.code);
+  const tm = HO.boardView(cls).handouts.find(h => h.title === 'Time Master');
+  done(tm.id, kids[0].id); started(tm.id, kids[1].id);
+
+  const L = listOf(cls);
+  assert.deepEqual(L.sections.map(s => s.kind), ['all', 'group', 'students']);
+  assert.equal(L.sections[1].groupId, stretch.id);
+  assert.deepEqual(L.sections[2].ids, [kids[3].id]);
+  assert.deepEqual(L.sections[0].items.map(x => x.title), ['Time Master']);
+  assert.deepEqual(L.sections[0].items[0].progress, { done: 1, started: 1, notStarted: 2 });
+  assert.deepEqual(L.sections[1].items.map(x => [x.title, x.students]), [['Fraction Pizza', 2]]);
+  assert.deepEqual(L.overview.map(x => x.title), ['Map Hop']);
+  assert.equal(L.count, 4);
+  // a group whose members changed since: the students it is for, by name
+  assert.ok(H.saveGroups(rivera, cls, { groups: H.roomOf(cls.id).groups, members: { [kids[0].id]: stretch.id } }).ok);
+  const L2 = listOf(cls);
+  assert.ok(L2.sections.some(s => s.kind === 'students' && s.items.some(x => x.title === 'Fraction Pizza')));
+  assert.ok(H.saveGroups(rivera, cls, { groups: H.roomOf(cls.id).groups, members: { [kids[0].id]: stretch.id, [kids[1].id]: stretch.id } }).ok);
+});
+
+test('a lesson plan\'s versions handed out together are one row', () => {
+  const view = { handouts: [
+    { id: 'a', title: 'Fractions plan', icon: '📘', target: 'all', batch: 'b1', ids: [kids[0].id, kids[1].id], lesson: true },
+    { id: 'b', title: 'Fractions plan', icon: '📘', target: 'all', batch: 'b1', ids: [kids[2].id, kids[3].id], lesson: true },
+  ], desks: { [kids[0].id]: [{ id: 'a', done: true }], [kids[2].id]: [{ id: 'b', done: false, pct: 0 }] }, tools: [] };
+  const L = assignedList(view, { groups: [], members: {}, students: [] });
+  assert.equal(L.count, 1);
+  assert.deepEqual(L.sections[0].items[0].ids, ['a', 'b']);
+  assert.deepEqual(L.sections[0].items[0].progress, { done: 1, started: 0, notStarted: 1 });
+});
+
+test('who may take back or remove: not another teacher, an aide or a student', async () => {
+  const hs = HO.boardView(cls).handouts, tm = hs.find(h => h.title === 'Time Master'), ov = hs.find(h => h.title === 'Map Hop');
+  const take = who => as(who)(`/api/homeroom/${cls.id}/handouts/${tm.id}/remove`, { body: {} });
+  const drop = who => as(who)(`/api/class-lessons/${ov.id}/delete`, { body: {} });
+  assert.equal((await take(other)).status, 404);
+  assert.equal((await take(helper)).status, 403, 'an aide reads the handouts but never removes one');
+  assert.equal((await take(kids[0])).status, 404);
+  assert.equal((await as(helper)(`/api/homeroom/${cls.id}/handouts`)).status, 200);
+  for (const who of [other, helper, kids[0]]) assert.notEqual((await drop(who)).status, 200);
+  assert.ok(!q.get('SELECT removed_at FROM class_lessons WHERE id=?', tm.id).removed_at);
+  assert.ok(!q.get('SELECT removed_at FROM class_lessons WHERE id=?', ov.id).removed_at);
+});
+
+test('Take back: off every desk, the class lesson removed, students\' saved work kept; Remove from class the same', async () => {
+  const hs = HO.boardView(cls).handouts, tm = hs.find(h => h.title === 'Time Master'), ov = hs.find(h => h.title === 'Map Hop');
+  const r = await as(rivera)(`/api/homeroom/${cls.id}/handouts/${tm.id}/remove`, { body: {} });
+  assert.equal(r.status, 200, r.text);
+  assert.match(r.json.toast, /every desk/);
+  assert.ok(q.get('SELECT removed_at FROM class_lessons WHERE id=?', tm.id).removed_at);
+  assert.equal(q.get('SELECT COUNT(*) n FROM step_progress WHERE class_lesson_id=?', tm.id).n, 2, 'their saved work stays');
+  assert.equal(HO.deskView(cls, kids[0]).some(x => x.id === tm.id), false);
+  const L = assignedList(r.json, { ...H.roomOf(cls.id) });
+  assert.equal(L.sections.some(s => s.items.some(x => x.title === 'Time Master')), false);
+
+  const d = await as(rivera)(`/api/class-lessons/${ov.id}/delete`, { body: {} });
+  assert.equal(d.status, 200, d.text);
+  assert.ok(q.get('SELECT removed_at FROM class_lessons WHERE id=?', ov.id).removed_at);
+  assert.deepEqual(listOf(cls).overview, []);
+});
+
+test('Oomba: the how-to, the chat\'s cards link to the drawer, the prompt names it', async () => {
+  const h = HELP.HELP['hub-assigned'];
+  assert.ok(h && h.when === 'hub');
+  assert.ok(HELP.TASKS.includes('hub-assigned'));
+  const t = tFor('en');
+  for (const id of ['handOut', 'takeBack']) {
+    const a = ACTS.find(x => x.id === id);
+    const v = a.doneView(rivera, { classId: cls.id, title: 'Time Master', to: { kind: 'all' } }, t);
+    assert.ok(v.links.some(l => l.href === `/class/${cls.id}/hub?drawer=assigned` && l.label === "See what's assigned"), id);
+  }
+  const src = (await import('node:fs')).readFileSync(new URL('../../server/services/companion.js', import.meta.url), 'utf8');
+  assert.match(src, /Assigned \(everything students have from the class now/);
+  assert.match(src, /hub-assigned/);
+});

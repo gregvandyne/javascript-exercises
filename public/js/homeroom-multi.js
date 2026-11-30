@@ -18,7 +18,7 @@ export const kindOf = id => (id.startsWith('L:') ? 'lesson' : id.startsWith('A:'
 const defaultGrade = k => (k === 'task' || k === 'lesson' ? 'score' : 'completion');
 
 /**
- * ctx: { api2(path), setPick(p), onHanded(r), whoLabel(to), putLabel(to, who), emptyNote(to, who), gcField(to), gcPicked(form),
+ * ctx: { api2(path), setPick(p), onHanded(r), handed(text) (the toast with See what's assigned), whoLabel(to), putLabel(to, who), emptyNote(to, who), gcField(to), gcPicked(form),
  * room: () => the Manipulatives room running in the class ({ tool }) or null }. -> the catalog's onSelect, plus pick(),
  * sheet(to, picks), direct(to, picks)
  */
@@ -92,7 +92,7 @@ export function multiSelect(ctx) {
   async function direct(to, list) {
     const r = await send(list, to, { order: 'in', due: {}, count: 5, gcPost: false }, () => ({}));
     const who = ctx.whoLabel(to);
-    if (r.done) toast(tm('done', { count: r.done, who: who.label }));
+    if (r.done) (ctx.handed || toast)(tm('done', { count: r.done, who: who.label }));
     if (r.err) toast(r.err, { bad: true });
     ctx.setPick(null); items = []; on = false; refresh();
   }
@@ -132,7 +132,7 @@ export function multiSelect(ctx) {
       const r = await send(list, to, { order, due: dueOf(), count: +(f.querySelector('#hrm-count')?.value) || 5, gcPost: ctx.gcPicked(f) }, per);
       if (r.err && !r.done) { f.querySelector('#hrm-err').textContent = r.err; ok.disabled = false; return; }
       sh.close(); ctx.setPick(null); items = []; on = false; refresh();
-      toast(tm('done', { count: r.done, who: who.label }));
+      (ctx.handed || toast)(tm('done', { count: r.done, who: who.label }));
       if (r.err) toast(r.err, { bad: true });
     });
   }

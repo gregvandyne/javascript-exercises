@@ -223,7 +223,7 @@ export function doneLast(cards, tools = []) {
 }
 
 /** What the teacher's board shows: every open handout ({ id, title, icon, instructions, inOrder, grade, target, due,
- *  students: n }) and each current student's cards ({ desks: { studentId: [{ id, done, pct, score, locked, next }] } }). */
+ *  students: n, ids: the students it is for when it is not the whole class (the Assigned drawer's "who") }) and each current student's cards ({ desks: { studentId: [{ id, done, pct, score, locked, next }] } }). */
 export function boardView(c, locale = 'en', { assigned = true } = {}) {
   const rows = [...rowsOf(c.id), ...(assigned ? classRows(c.id) : [])], picks = L.picksIn(c.id), ids = H.studentsOf(c.id).map(s => s.id), prog = progressOf(rows.filter(r => !r.page)), stepsN = stepsDone(rows), cache = new Map(), fb = feedbackOf(c.id);
   const rds = new Map(rows.filter(r => r.step_kind === 'story').map(r => [r.id, { stepId: r.step_id, storyId: r.story_id }])), infos = HR.infosOf(c.id, rds);
@@ -231,7 +231,7 @@ export function boardView(c, locale = 'en', { assigned = true } = {}) {
     const g = r.game_id ? gameInfo(cache, r.game_id, locale) : null, who = picks.get(r.id);
     return { id: r.id, title: titleOf(r, g), icon: r.page ? PAGE_ICON : r.step_kind === 'story' ? READ_ICON : r.step_kind === 'manip' ? manipIcon(r) : r.step_kind === 'grammar' ? GRAMMAR_ICON : (g && g.icon) || '🎮',
       ...(r.step_kind === 'grammar' ? { grammar: true, n: (grammarSnap(r) || { topics: [] }).topics.length } : {}), ...readingPart(r), ...manipPart(r), instructions: r.page ? '' : r.body || '', inOrder: !!r.in_order, grade: r.grade, target: r.target || (who ? 'desk' : 'all'), ...dueFields(c, r),
-      students: who ? ids.filter(id => who.has(id)).length : ids.length, at: r.created_at, ...lessonOf(r, g), ...(r.hl ? { version: r.version || '', batch: r.batch || '' } : {}), ...(r.cls ? { cls: true } : {}), ...(r.page ? { page: true, n: r.nsteps } : {}) };
+      students: who ? ids.filter(id => who.has(id)).length : ids.length, ...(who ? { ids: ids.filter(id => who.has(id)) } : {}), at: r.created_at, ...lessonOf(r, g), ...(r.hl ? { version: r.version || '', batch: r.batch || '' } : {}), ...(r.cls ? { cls: true } : {}), ...(r.page ? { page: true, n: r.nsteps } : {}) };
   });
   const desks = {}, t = now(), dueBy = new Map(handouts.map(h => [h.id, h.dueBy])), excused = new Set(AT.missedPairs(c.id, t));
   for (const sid of ids) {

@@ -2496,7 +2496,8 @@
           "seats": "Posti",
           "today": "Oggi",
           "supports": "Supporti",
-          "oomba": "Oomba"
+          "oomba": "Oomba",
+          "assigned": "Assegnati"
         },
         "close": "Chiudi il pannello",
         "noChat": "La chat di Oomba non è attiva per il tuo account.",
@@ -2515,6 +2516,34 @@
         "signin": "Codice di accesso",
         "projector": "Proiettore",
         "more": "Altro"
+      },
+      "assigned": {
+        "title": "Assegnati",
+        "lead": "Tutto quello che gli studenti hanno da questa classe adesso.",
+        "empty": "Ancora niente di distribuito. Tocca una lezione in Lezioni, poi un banco, un gruppo o Tutta la classe.",
+        "overview": "Assegnati in Panoramica",
+        "overviewLead": "Assegnati dalla pagina della classe. Gli studenti li vedono sul banco dopo quelli distribuiti.",
+        "someone": "Alcuni studenti",
+        "students": "{count, plural, one {# studente ce l’ha} other {# studenti ce l’hanno}}",
+        "forLater": "Per gli studenti che si uniranno",
+        "tool": "Pratica libera",
+        "done": "{count} finiti",
+        "started": "{count} iniziati",
+        "notStarted": "{count} non iniziati",
+        "takeBack": "Riprendi",
+        "takeBackLabel": "Riprendi {title} da {who}",
+        "remove": "Rimuovi dalla classe",
+        "removeLabel": "Rimuovi {title} dalla classe",
+        "askTake": "Riprendere {title} da {who}?",
+        "askTakeText": "Gli studenti non lo avranno più sul banco; il lavoro salvato resta.",
+        "askToolText": "Gli studenti non lo avranno più sul banco.",
+        "askRemove": "Rimuovere {title} da questa classe?",
+        "askRemoveText": "Gli studenti non lo vedranno più. Il lavoro salvato resta e torna se lo assegni di nuovo.",
+        "removed": "Rimosso dalla classe. Il lavoro degli studenti resta salvato.",
+        "handedTo": "Distribuito a {who}",
+        "handed": "Distribuito",
+        "see": "Vedi cosa è assegnato",
+        "count": "{count, plural, one {# attività} other {# attività}}"
       }
     },
     "stories": {
@@ -5306,7 +5335,8 @@
             "off": "Disattivare la vista genitori di {class}?",
             "onDone": "La vista genitori di {class} è attiva.",
             "offDone": "La vista genitori di {class} è disattivata."
-          }
+          },
+          "seeAssigned": "Vedi cosa è assegnato"
         },
         "live": {
           "warn": {
