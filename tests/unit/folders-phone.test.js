@@ -24,7 +24,7 @@ const as = who => async (path, { method = 'GET', body } = {}) => {
   const h = { cookie: cookieFor(who.id) }; if (body !== undefined) h['content-type'] = 'application/json';
   const r = await fetch(base + path, { method, headers: h, body: body !== undefined ? JSON.stringify(body) : undefined, redirect: 'manual' });
   const raw = await r.text(), text = deicon(raw); let json = null; try { json = JSON.parse(raw, (k, v) => typeof v === 'string' ? deicon(v) : v); } catch { /* html */ }
-  return { status: r.status, text, json };
+  return { status: r.status, text, json, location: r.headers.get('location') };
 };
 /** The phone block alone (it comes before the sidebar's shelf). */
 const lib = text => { const m = text.match(/<div class="lib" data-lib="([^"]+)">([\s\S]*?)<div class="shelf shelf-class" data-shelf/); return m ? { view: m[1], html: m[2] } : null; };
@@ -102,31 +102,38 @@ test('Reorder mode: 48px ↑/↓ buttons labelled for screen readers on each row
   await as(ana)(`/api/class-lessons/${a2.id}/down`, { method: 'POST', body: {} });
 });
 
-test('My library: All my games, own collections (shared marked), New collection, From others with read-only colleagues, students, Oomba games, the Story Library', async () => {
+test('My library: own collections (shared marked, each a drop target), New collection, From others with read-only colleagues, students, Oomba games, the Story Library; no All my lessons row', async () => {
   const p = lib((await as(ana)(`/class/${cls.id}?view=library`)).text).html;
   // One My library (docs/decisions.md "One My library (29 Nov)"): everything the teacher made comes first, with its
   // search and type chips; the collections and From others follow.
   assert.match(p, /<p>Everything you made, newest first\. Assign from here, or sort things into collections\.<\/p>/);
   assert.match(p, /<form class="ml-bar" method="get" action="\/class\/[^"]+" role="search" data-ml-form>/);
   assert.match(p, /<h3 class="lib-group" id="lib-cols">Collections<\/h3>/);
-  const items = [...p.matchAll(/<a class="lib-item" href="([^"]+)">[\s\S]*?<span class="lib-name" dir="auto">([^<]*)<\/span>(?:<span class="lib-sub">([^<]*)<\/span>)?/g)].map(m => [m[1].replace(/&amp;/g, '&'), m[2], m[3] || '']);
+  // The owner, 29 Nov (docs/decisions.md "My library: no All my lessons row, drag into collections (29 Nov)"): "get rid
+  // of the all my lessons folder since that is what clicking into my library does now". Her own collections take a
+  // dragged row (data-ml-drop); a colleague's shared one never does.
+  const items = [...p.matchAll(/<a class="lib-item" href="([^"]+)"(?: data-ml-drop="([^"]+)")?>[\s\S]*?<span class="lib-name" dir="auto">([^<]*)<\/span>(?:<span class="lib-sub">([^<]*)<\/span>)?/g)].map(m => [m[1].replace(/&amp;/g, '&'), m[3], m[4] || '', m[2] || '']);
   assert.deepEqual(items, [
-    [`/class/${cls.id}?view=all`, 'All my lessons', 'Lessons you built'],
-    [`/class/${cls.id}?folder=${fun.id}`, 'Fun Games', '🤝 Shared with your school'],
-    [`/class/${cls.id}?folder=${spare.id}`, 'Spare', ''],
-    [`/class/${cls.id}?folder=${benF.id}`, 'Spelling warm-ups', 'by Ben Patel · read only'],
-    [`/class/${cls.id}?view=students`, 'Games students shared', 'Made by Ana 5C students'],
-    [`/class/${cls.id}?view=oomba`, 'Oomba lessons', 'Browse every Oomba lesson'],
+    [`/class/${cls.id}?folder=${fun.id}`, 'Fun Games', '🤝 Shared with your school', fun.id],
+    [`/class/${cls.id}?folder=${spare.id}`, 'Spare', '', spare.id],
+    [`/class/${cls.id}?folder=${benF.id}`, 'Spelling warm-ups', 'by Ben Patel · read only', ''],
+    [`/class/${cls.id}?view=students`, 'Games students shared', 'Made by Ana 5C students', ''],
+    [`/class/${cls.id}?view=oomba`, 'Oomba lessons', 'Browse every Oomba lesson', ''],
     // The Story Library (routes/library.js), with the class kept for Assign.
-    [`/read?class=${cls.id}`, 'Story Library', `${LIB.books().length} leveled picture books with questions. Assign one to a class.`],
+    [`/read?class=${cls.id}`, 'Story Library', `${LIB.books().length} leveled picture books with questions. Assign one to a class.`, ''],
   ]);
+  assert.doesNotMatch(p, /All my lessons|view=all/);
+  assert.match(p, /<summary class="lib-item lib-add" data-ml-drop-new>/, 'New collection takes a dropped row');
   assert.match(p, /<span class="lib-name">New collection<\/span>/);
   assert.match(p, new RegExp(`<form class="lib-newf-panel" data-api="/api/game-folders" novalidate><input type="hidden" name="classId" value="${cls.id}">`));
   assert.match(p, /<h3 class="lib-group" id="lib-others">From others<\/h3>/);
   assert.match(p, /class="lib-chev"/, 'chevrons');
-  // All my games opens in place, with the back link.
-  const all = lib((await as(ana)(`/class/${cls.id}?view=all`)).text);
-  assert.equal(all.view, 'all'); assert.match(all.html, /class="lib-back" href="[^"]+\?view=library">/); assert.match(all.html, /Ana Maze/);
+  // Its old address (a bookmark, a link already sent) still works: My library's Games, where Ana's game is.
+  const old = await as(ana)(`/class/${cls.id}?view=all`);
+  assert.equal(old.status, 302); assert.equal(old.location, `/class/${cls.id}?view=library&type=games`);
+  const games = lib((await as(ana)(old.location)).text);
+  assert.equal(games.view, 'library'); assert.match(games.html, /Ana Maze/);
+  assert.match(games.html, /<a class="chip on" href="[^"]*type=games"[^>]*aria-current="true">Lessons<\/a>|<a class="chip on"[^>]*>Games<\/a>/);
 });
 
 test('inside a collection: back link, name and meta, ⋯ folder menu, Assign all, Reorder, and a toggle that reflects the assigned state', async () => {

@@ -15870,8 +15870,6 @@
       "down": "{name}を下へ",
       "libraryNote": "コレクションはゲームを整理するだけです。割り当てはコレクションの中から。",
       "libraryNoteForTeachers": "コレクションはレッスンを整理するだけです。課題にするときはコレクションの中から行います。",
-      "allSub": "あなたが作ったゲーム",
-      "allSubForTeachers": "自分で作ったレッスン",
       "sharedSub": "学校と共有中",
       "newCollection": "新しいコレクション",
       "collectionName": "コレクション名",
@@ -15882,9 +15880,7 @@
       "oombaForTeachers": "Oombaのレッスン",
       "oombaSub": "Oombaのゲームをすべて見る",
       "oombaSubForTeachers": "Oombaのレッスンをすべて見る",
-      "collectionEmpty": "このコレクションはまだ空です",
-      "allEmpty": "まだゲームを作っていません。",
-      "allEmptyForTeachers": "まだレッスンを作っていません。"
+      "collectionEmpty": "このコレクションはまだ空です"
     },
     "liveOpenNow": "ライブゲームが開いています：{title}。遊んで終了すると、ここに結果が表示されます。",
     "liveOpenHost": "ホスト画面へ",
@@ -17635,6 +17631,14 @@
       "rubricsGo": "ルーブリックを作る",
       "search": "「{q}」に合うものはありません",
       "searchText": "ほかのことばで探すか、すべてを表示してください。"
+    },
+    "drop": {
+      "added": "{folder} に追加しました",
+      "already": "すでに {folder} にあります",
+      "undo": "元に戻す",
+      "undone": "{folder} から外しました",
+      "lifted": "{title} を持ち上げました。コレクションの上で離すと追加されます。",
+      "cancelled": "元の場所に戻しました。変更はありません。"
     }
   }
 }

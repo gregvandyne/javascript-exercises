@@ -145,7 +145,8 @@ function start() {
       for (const el of document.elementsFromPoint(px, py)) {
         if (el === b || b.contains(el)) continue;
         const c = el.closest(CLICKY);
-        if (c && !c.closest('#oc-root, .tabbar, .topbar, .oc-bubble')) { const cr = c.getBoundingClientRect(); if (!hit || cr.top < hit.top) hit = cr; }
+        // [data-oc-lane]: rows that keep their end clear for the bubble (My library's collections on a phone, app.css).
+        if (c && !c.closest('#oc-root, .tabbar, .topbar, .oc-bubble, [data-oc-lane] .lib-item')) { const cr = c.getBoundingClientRect(); if (!hit || cr.top < hit.top) hit = cr; }
         break;   // only what is right under the bubble
       }
     }

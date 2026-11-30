@@ -66,8 +66,12 @@ test('a teacher\'s key pages say "lesson", never "game"', async () => {
   noGame(Object.entries(js).filter(([k]) => /^js\.homeroom/.test(k)).map(([, s]) => s.replace(/\{\w+\}/g, '')).join(' '), 'Homeroom browser strings (placeholders aside)');
   // /build, the Lesson Folder
   const build = await call('/build', { user: tia });
-  const b = visible(build.text);
-  for (const w of ['Build lessons', 'New lesson', 'All my lessons', 'Make a lesson by chatting!']) assert.ok(b.includes(w), `/build: ${w}`);
+  // My library's list names each kind of thing it holds (its Games chip, as on the class page: docs/decisions.md "One My
+  // library (29 Nov)"), so the words checked are the rest of the page.
+  const b = visible(build.text.replace(/<div class="ml-pane">[\s\S]*?<\/section>/, '</section>'));
+  // My library is Build's list (no All my lessons: the owner, 29 Nov; docs/decisions.md "My library: no All my lessons row, drag into collections (29 Nov)").
+  for (const w of ['Build lessons', 'New lesson', 'My library', 'Make a lesson by chatting!']) assert.ok(b.includes(w), `/build: ${w}`);
+  assert.ok(!b.includes('All my lessons'), '/build: no All my lessons');
   noGame(b, '/build');
   // the Live tab and the host page (the projector: a join code, not a "lesson code")
   const live = await call('/live', { user: tia });

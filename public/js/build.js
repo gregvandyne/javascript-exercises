@@ -6,7 +6,8 @@ import { iconHtml } from '/js/icons.js';
 const ico = (e, size = 18) => iconHtml(e, { size });
 
 // My games: rename and delete right from the list.
-function card(btn) { return btn.closest('.mygame'); }
+// A row of My library (Build's list for a grown-up or teacher) is a game's card too: its Rename is here.
+function card(btn) { return btn.closest('.mygame, .ml-row[data-kind="game"]'); }
 
 function rename(li) {
   const { el, close } = sheet({
@@ -23,7 +24,7 @@ function rename(li) {
     try {
       const r = await api(`/api/studio/${li.dataset.id}/meta`, { method: 'POST', body: { title } });
       const name = r.state.game.title;
-      li.dataset.title = name; $('h3 a', li).textContent = name;
+      li.dataset.title = name; $('h3 a, .ml-name', li).textContent = name;
       close(); toast(`✅ ${t('js.build.renamed')}`);
     } catch (err) { toast(err.message, { bad: true }); b.disabled = false; }
   });

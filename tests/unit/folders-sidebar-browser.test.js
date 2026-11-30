@@ -67,8 +67,11 @@ const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.
 
 test('Build: picking a folder shows its games in place; the address, Back and a reload keep it', { skip }, async () => {
   const { ctx, page, errors } = await open(ana, '/build');
-  assert.equal(await heading(page), 'All my lessons');
-  assert.deepEqual(await current(page), ['all']);
+  // A teacher's Build opens on My library (no All my lessons: the owner, 29 Nov; docs/decisions.md "My library: no All my
+  // lessons row, drag into collections (29 Nov)").
+  assert.equal(await heading(page), 'My library');
+  assert.deepEqual(await current(page), ['mylib']);
+  assert.equal(await page.locator('.shelf-item[data-shelf-key="all"]').count(), 0, 'no All my lessons');
   await page.evaluate(() => { window.__stay = 1; });
   await page.click(`.shelf-item[data-shelf-key="f-${fun.id}"]`);
   await page.waitForFunction(() => document.querySelector('#shelf-h').textContent.trim() === 'Fun Games');
@@ -86,7 +89,7 @@ test('Build: picking a folder shows its games in place; the address, Back and a 
   assert.equal(await page.locator('#shelf-main [data-grip], #shelf-main form[data-api$="/delete"]').count(), 0, 'nothing to change in it');
   await page.goBack(); await page.waitForFunction(() => document.querySelector('#shelf-h').textContent.trim() === 'Fun Games');
   assert.equal(await page.evaluate(() => window.__stay), 1, 'Back swaps in place too');
-  await page.goBack(); await page.waitForFunction(() => document.querySelector('#shelf-h').textContent.trim() === 'All my lessons');
+  await page.goBack(); await page.waitForFunction(() => document.querySelector('#shelf-h').textContent.trim() === 'My library');
   await page.goForward(); await page.waitForFunction(() => document.querySelector('#shelf-h').textContent.trim() === 'Fun Games');
   await page.reload(); assert.equal(await heading(page), 'Fun Games', 'a reload keeps it');
   // The keyboard: Tab reaches the items, Enter picks one.

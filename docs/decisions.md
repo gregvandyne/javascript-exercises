@@ -18528,6 +18528,54 @@ although Oomba had answered in 2 s; J7 waited the same way for the worksheet's d
 ids already on screen and wait for a card with a new id (`helpers.js idsIn/newId/byId`, J5 build, J6/J7
 `make-in-chat.js`), and J2's question carries its own mark for the run. Tests only; the chat is unchanged.
 
+## My library: no All my lessons row, drag into collections (29 Nov)
+
+The owner, on an iPhone (a class's Lessons tab, My library): "Can we also get rid of the all my lessons folder since that
+is what clicking into my library does now." and "Can we also allow dragging and dropping lessons/activities into folders
+here?", then "Make sure dragging works on both mobile and desktop." The screenshot also showed "Changed 12 minu..." cut
+off and Oomba's bubble over the "Math" collection's count.
+
+- **No All my lessons (All my games).** Gone from the phone's Collections list and from a grown-up's or teacher's Build
+  sidebar: My library is that list. Build now opens on My library (routes/game-shelf.js `picked`); its game rows keep
+  what the Build card had that the library row lacked: the Builder's chips (building, ready, an update waiting, the
+  reviewer's note: studio.js `chips`), + Assign for one's published game or a draft with a saved version, Play for that
+  draft and Rename (build.js) in ⋯. Kids and students have no My library, so their Build keeps All my games. The old
+  address (`?view=all`, bookmarks and links already sent) answers 302 to My library's Games
+  (`?view=library&type=games`) on the class page and on Build (`shelfRedirect`); the sidebar's in-place fetch follows
+  it. The strings only that row used (`folders.phone.allSub`, `allEmpty` and their teacher forms) are removed.
+- **Drag into collections** (public/js/library-drop.js). Every row of My library (every kind) can be dropped on one of
+  one's own collections: the sidebar's folders on wider screens (`data-drop-folder`), the phone's Collections rows
+  (`data-ml-drop`), and "+ New collection" (`data-ml-drop-new`: it asks the name in the app's own dialog, then POST
+  /api/game-folders with `{ name, kind, id }` makes the collection holding it; an item that may not be collected leaves
+  no empty collection). A colleague's shared collection is never a target, and the server refuses it anyway (404). A
+  drop uses the collections' own add endpoint (POST /api/game-folders/items `{ folderId, kind, id }`, which now also
+  answers the collection's name): no duplicates ("Already in Math"), the count goes up in place, and "Added to Math"
+  comes with Undo (POST /api/game-folders/:id/items/delete). One pointer-events drag for every input, not HTML5 drag
+  and drop (Safari and Firefox each do their own, touch screens none): a mouse or trackpad drags after 5px; a finger or
+  pen holds still 400 ms first, so a tap still opens the row and a swipe still scrolls (a move before then ends it).
+  While held: the row fades, a small picture follows (kept on screen), every target is outlined and the one under the
+  pointer lights up; near the top or bottom edge (under the top bar, over the tab bar) the page scrolls, so the phone's
+  collections below a long list can be reached; the page does not scroll under the finger (a non-passive touchmove),
+  the row has `touch-action: pan-y`, `-webkit-touch-callout: none` and, on touch screens, `user-select: none`, and a
+  long press's context menu is stopped; Escape or letting go elsewhere puts it back. A screen reader hears "picked up"
+  and the result (the toasts' live region). Reordering inside a collection is untouched (those lists carry no
+  `data-ml-drag`; reorder.js and folder-drop.js as before). The keyboard's and screen reader's way stays ⋯ › Save to
+  collection; a Space / arrows / Enter drag was not added.
+- **Polish.** A row's meta line ("Changed 12 minutes ago") and subtitle wrap between words instead of ending in "...".
+  The phone's collection rows keep their end clear for the closed bubble (`[data-oc-lane]`: 76px at the inline end while
+  the bubble shows), and companion.js `dodge` leaves those rows be, so the bubble no longer sits on a count or chevron
+  (before, every row above was a link too, so it could not rise clear of them).
+
+Tests: tests/unit/library-drop.test.js (the redirects, a kid's All my games, rows' kind and id, own collections only as
+targets, every kind through the add endpoint, no duplicates, Undo, a shared collection refused, New collection) and
+tests/unit/library-drop-browser.test.js (a mouse drag at 1280 with the page scrolling up to the sidebar, Undo, twice
+is once, a click still opens; a pen; a shared collection never lights up; iPhone 13 touch: long press, scroll to the
+collections, drop, Undo, no scroll or selection while held; a tap opens; a swipe scrolls with no drag; New collection;
+Pixel 7 and a 1024 touch tablet; the meta line, the bubble and Hebrew dark at 390). The tests that expected the row
+(folders-phone, folders-sidebar and its browser test, teachers-say-lessons, companion-build-audit5/6 and the audit 5
+browser test, tests/e2e/shelf-card-buttons.spec.js) now expect My library and the redirect, citing this request. Not
+provable here: iOS Safari's own long-press behaviour (no WebKit); its CSS is checked in Chromium.
+
 ## Hub catalog: My library section (29 Nov)
 
 The owner, on the Hub's catalog sheet: "Activities you've built should show here. Or maybe a My Library section here
