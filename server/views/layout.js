@@ -309,23 +309,16 @@ export function layout(req, { title = '', active = null, body = '', scripts = []
   // The platform admin: games waiting for the team's review count on Me (the way to /admin).
   if (u && u.role === 'admin' && badges.review) badges.me = (badges.me || 0) + badges.review;
   const badge = k => (badges[k] ? html`<span class="badge" aria-label="${t('layout.badgeNew', { count: badges[k] })}">${badges[k] > 9 ? '9+' : badges[k]}</span>` : '');
-  const playKey = t.own('nav.playNow') ? 'nav.playNow' : 'home.hero.play';
-  // Straight to the games: where '/' is the landing (signed out), that is the Learn page, so the landing never flashes
-  // on the way; else the home page's game rows.
-  const playTab = gamesHome(u);
-  const playHref = (req.pathLocale && localizable(playTab) ? localeUrl(playTab, req.pathLocale) : playTab) + '#play';
-  // The game pages (Learn and search), signed out, where the games have their own page (the landing is at '/'): no Play
-  // now (they are on the games). Learn is also the indexed hub grown-ups find, so the bar keeps Parents and Teachers.
-  const playPage = out && playTab !== '/' && currentTab(shell, active) === 'learn';
-  const playNow = out && !playPage ? html`<a class="btn btn-hot playnow" href="${playHref}" data-count="/go/play"${t.own(playKey) ? '' : raw(' lang="en"')}><span aria-hidden="true">▶</span> <span class="playnow-t">${t(playKey)}</span></a>` : '';
+  // No "Play now" button in the top bar (the owner's call, Nov 30): kids reach the games from the home page's doors
+  // and the Learn tab.
   // Oomba Live: "Join a game" on every page for anyone who might be given a code (not school staff or the platform admin,
   // who host). Signed in
-  // it is a round 🎟️ button on narrow bars and grows its words on wide ones; signed out (the bar also has "Play now") it
+  // it is a round 🎟️ button on narrow bars and grows its words on wide ones; signed out it
   // shows on wide screens only, and phones get the big door on the home page.
   const joinNow = !staff && shell.role !== 'admin' && liveOn() ? html`<a class="btn joinnow${out ? ' joinnow-out' : ''}" href="/join" aria-label="${t('live.entry.join')}">${ico('🎟️', { size: 22 })}<span class="joinnow-t" aria-hidden="true">${t('live.entry.join')}</span></a>` : '';
   const act = currentTab(shell, active);
   // The sign-in page, signed out: no Learn, Read, Build, Parents, Teachers or Sign in in the top bar (it is the page
-  // they would lead away from); the logo, search, language and Play now stay.
+  // they would lead away from); the logo, search and language stay.
   const quiet = signinPage && out;
   const signIn = t('layout.signIn');
   const cur = k => (k === act || (k === 'grownups' && GROWNUP_PAGES.includes(act)) ? raw('aria-current="page"') : '');
@@ -352,7 +345,7 @@ export function layout(req, { title = '', active = null, body = '', scripts = []
     </nav>`}
     ${langPicker(req)}
     ${quiet ? '' : u && !out ? accountMenu(req, { shell, name: myName, badge, active: !!cur(grownup ? 'account' : 'me'), unread: badges.me || 0 }) : html`<a class="me-btn" href="${meHref}" ${cur('me')} aria-label="${u ? t('layout.meLabel', { name: myName }) : signIn}">${u ? avatar(u, 38) : html`<span class="avatar" style="--s:38px;--c:var(--hover)" aria-hidden="true">🙂</span>`}<span class="name">${u ? myName : signIn}</span>${badge('me')}</a>`}
-    ${joinNow}${playNow}
+    ${joinNow}
   </header>
   <nav class="tabbar" aria-label="${t('layout.mainNav')}">
     ${shell.tabs.slice(0, -1).map(tab)}

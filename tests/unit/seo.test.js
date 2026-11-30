@@ -340,10 +340,13 @@ test('structured data: no Software App fields without a rating; game pages show 
   // A child's game: no breadcrumb, no learning line.
   const kg = (await get(`/g/${kidPublic.slug}`)).text;
   assert.doesNotMatch(kg, /class="crumbs/);
-  // The home page: category chips are nofollow (search is disallowed); the subject pages are linked.
+  // The home page: category chips are nofollow (search is disallowed). The subject chips were removed (owner, Nov 30);
+  // the subject pages stay in the sitemap.
   const home = (await get('/')).text;
   for (const m of home.matchAll(/<a class="chip" role="listitem" href="\/search\?cat=[^"]+"([^>]*)>/g)) assert.match(m[1], /rel="nofollow"/);
-  for (const h of HUBS) assert.ok(home.includes(`href="/learn/${h.slug}"`), h.slug);
+  assert.doesNotMatch(home, /class="chips home-subjects"/);
+  const map = (await get('/sitemap.xml')).text;
+  for (const h of HUBS) assert.ok(map.includes(`/learn/${h.slug}</loc>`), h.slug);
   // The math page names what teachers search for, with its grades (Sum Racer 1-5 and Tug of Math 1-8).
   const math = (await get('/learn/math-games')).text;
   for (const w of ['addition', 'subtraction', 'multiplication', 'division', 'Grades 1–8']) assert.ok(math.toLowerCase().includes(w.toLowerCase()), w);
