@@ -19602,9 +19602,11 @@ a very long Me page and grown-up wording. The owner approved mockups of two main
   classes; Start or Keep going; "All done!" when empty), **My desk** (only in a class with the Hub: dark with Open my desk
   while the class is live, greyed with "Your class isn't on right now" otherwise), **Join a live activity** (the live
   code box, on Home only, while Oomba Live is on; a class's live banner as before), **My points** (services/dash.js
-  pointsPeriod: their own and the whole class's points together, as on the class page, for This week (from Monday),
-  This month, This school year (from 1 August: the app has no terms; awards are kept a year) or All time, This week by
-  default, with the latest awards in that period; the class goal bar counts on its own), **My progress** (per class,
+  pointsPeriod: their OWN points, the ones given to them, for This week (from Monday), This month, This school year
+  (from 1 August: the app has no terms; awards are kept a year) or All time, This week by default; one line for what the
+  whole class earned together in that period ("Your class earned 8 points together this week"), never a row per award;
+  their own latest awards, a reason given more than once on one day as one row ("Teamwork ×3"), five at most; and the
+  class goal bar), **My progress** (per class,
   from the gradebook's own rules: open activities finished, and the Score as an average when anything is scored),
   **History** (finished assigned work, newest first, with its Score or Done; See all), and small Play activities and
   Read stories links. Joining a class (the waiting list, Join a class, Join another class) moved here from /classes.
@@ -19614,8 +19616,9 @@ a very long Me page and grown-up wording. The owner approved mockups of two main
   Study tools' My activities says how many activities are building or ready, as Me's tile did.
 - **Class goals** (the one new thing; services/dash.js goalAction, goalView; migration 0155): on the Class screen's
   points widget a teacher sets one goal per class, a short reward ("a movie afternoon") and a number of whole-class
-  points (1 to 999); Change goal, Mark as reached and Remove goal. Progress counts whole-class points earned since it was
-  set (Start again counts from zero). The reward goes through the site's text filter and may not name a student of the
+  points (1 to 999); Change goal, Mark as reached and Remove goal. Progress is the class's whole-class points, exactly the
+  widget's "Whole-class points" number (never the students' own points; Start again sets it to zero). The widget's
+  third number, the sum of every student's own points, now says so: "Students' own points" (it said "Class total"). The reward goes through the site's text filter and may not name a student of the
   class (their Oomba or roster names) or a chat placeholder. The projector and students' screens show it in the widget,
   and Home shows it in My points. The Oomba chat sets or clears it (doAction setClassGoal, clearClassGoal, with Undo) and
   has a class-goal how-to.

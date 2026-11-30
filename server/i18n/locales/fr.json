@@ -14453,10 +14453,11 @@
         "goalReached": "Marquer comme atteint",
         "goalClear": "Retirer l’objectif",
         "goalLine": "Objectif de classe : {name}",
-        "goalOf": "{n} points sur {target}",
+        "goalOf": "{n} points de classe sur {target}",
         "goalDone": "Objectif atteint !",
         "goalSaved": "L’objectif de classe est enregistré.",
-        "goalCleared": "L’objectif de classe est retiré."
+        "goalCleared": "L’objectif de classe est retiré.",
+        "studentsTotal": "Points des élèves : {n}"
       },
       "fractions": {
         "name": "Fractions",
@@ -17917,7 +17918,15 @@
         "all": "Pas encore de points."
       },
       "youGot": "Un point pour {reason}",
-      "classGot": "Un point de classe pour {reason}"
+      "cls": {
+        "week": "{count, plural, one {Ta classe a gagné # point ensemble cette semaine.} other {Ta classe a gagné # points ensemble cette semaine.}}",
+        "month": "{count, plural, one {Ta classe a gagné # point ensemble ce mois-ci.} other {Ta classe a gagné # points ensemble ce mois-ci.}}",
+        "year": "{count, plural, one {Ta classe a gagné # point ensemble cette année scolaire.} other {Ta classe a gagné # points ensemble cette année scolaire.}}",
+        "all": "{count, plural, one {Ta classe a gagné # point ensemble jusqu’ici.} other {Ta classe a gagné # points ensemble jusqu’ici.}}"
+      },
+      "times": "{reason} ×{count}",
+      "today": "Aujourd’hui",
+      "yesterday": "Hier"
     },
     "progress": {
       "title": "Mes progrès",

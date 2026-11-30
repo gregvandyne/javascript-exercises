@@ -14453,10 +14453,11 @@
         "goalReached": "標示為已達成",
         "goalClear": "移除目標",
         "goalLine": "班級目標:{name}",
-        "goalOf": "{n}／{target} 點",
+        "goalOf": "{n}／{target} 班級分數",
         "goalDone": "目標達成!",
         "goalSaved": "班級目標已儲存。",
-        "goalCleared": "班級目標已移除。"
+        "goalCleared": "班級目標已移除。",
+        "studentsTotal": "學生各自的分數合計:{n}"
       },
       "fractions": {
         "name": "分數",
@@ -17917,7 +17918,15 @@
         "all": "還沒有分數。"
       },
       "youGot": "因為{reason}得到 1 分",
-      "classGot": "全班因為{reason}得到 1 分"
+      "cls": {
+        "week": "{count, plural, other {本週全班一起得到 # 分。}}",
+        "month": "{count, plural, other {本月全班一起得到 # 分。}}",
+        "year": "{count, plural, other {本學年全班一起得到 # 分。}}",
+        "all": "{count, plural, other {到目前為止全班一起得到 # 分。}}"
+      },
+      "times": "{reason} ×{count}",
+      "today": "今天",
+      "yesterday": "昨天"
     },
     "progress": {
       "title": "我的進度",

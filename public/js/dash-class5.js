@@ -502,7 +502,7 @@ export function points(body, s, ctx) {
       chips(why, p.r);
       cls.textContent = ''; cls.append(icon('🎉'), el('span', null, fill(W.classPoints, { n: clsN })));
       all.textContent = ''; all.append(icon('⭐'), el('span', null, fill(W.allMineN, { n: (p.mine || 0) + clsN })));
-      tot.textContent = fill(W.classTotal, { n: p.total || 0 });
+      tot.textContent = fill(W.studentsTotal || W.classTotal, { n: p.total || 0 });
       drawGoal(goal, p.goal, W);
     };
     draw();
@@ -554,7 +554,8 @@ export function points(body, s, ctx) {
     clsLine.textContent = ''; total.textContent = '';
     if (got) {
       clsLine.append(icon('🎉'), el('span', null, fill(W.classPoints, { n: (p.cls && p.cls.n) || 0 })));
-      total.append(icon('🏆'), el('span', null, fill(W.classTotal, { n: p.total || 0 })));
+      // Every student's own points added up (never the whole-class points, which the line above and the goal count).
+      total.append(icon('🏆'), el('span', null, fill(W.studentsTotal || W.classTotal, { n: p.total || 0 })));
     }
     chips(clsWhy, p.cls && p.cls.r);
     drawGoal(goalBox, got ? p.goal : null, W);

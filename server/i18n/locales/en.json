@@ -15825,10 +15825,11 @@
         "goalReached": "Mark as reached",
         "goalClear": "Remove goal",
         "goalLine": "Class goal: {name}",
-        "goalOf": "{n} of {target} points",
+        "goalOf": "{n} of {target} whole-class points",
         "goalDone": "Goal reached!",
         "goalSaved": "The class goal is saved.",
-        "goalCleared": "The class goal is removed."
+        "goalCleared": "The class goal is removed.",
+        "studentsTotal": "Students' own points: {n}"
       },
       "fractions": {
         "name": "Fractions",
@@ -19533,7 +19534,15 @@
         "all": "No points yet."
       },
       "youGot": "A point for {reason}",
-      "classGot": "A class point for {reason}"
+      "cls": {
+        "week": "{count, plural, one {Your class earned # point together this week.} other {Your class earned # points together this week.}}",
+        "month": "{count, plural, one {Your class earned # point together this month.} other {Your class earned # points together this month.}}",
+        "year": "{count, plural, one {Your class earned # point together this school year.} other {Your class earned # points together this school year.}}",
+        "all": "{count, plural, one {Your class earned # point together so far.} other {Your class earned # points together so far.}}"
+      },
+      "times": "{reason} ×{count}",
+      "today": "Today",
+      "yesterday": "Yesterday"
     },
     "progress": {
       "title": "My progress",

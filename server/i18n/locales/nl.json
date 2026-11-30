@@ -14454,10 +14454,11 @@
         "goalReached": "Markeren als gehaald",
         "goalClear": "Doel weghalen",
         "goalLine": "Klasdoel: {name}",
-        "goalOf": "{n} van {target} punten",
+        "goalOf": "{n} van {target} klaspunten",
         "goalDone": "Doel gehaald!",
         "goalSaved": "Het klasdoel is opgeslagen.",
-        "goalCleared": "Het klasdoel is weggehaald."
+        "goalCleared": "Het klasdoel is weggehaald.",
+        "studentsTotal": "Eigen punten van leerlingen: {n}"
       },
       "fractions": {
         "name": "Breuken",
@@ -17918,7 +17919,15 @@
         "all": "Nog geen punten."
       },
       "youGot": "Een punt voor {reason}",
-      "classGot": "Een klaspunt voor {reason}"
+      "cls": {
+        "week": "{count, plural, one {Je klas heeft deze week samen # punt gehaald.} other {Je klas heeft deze week samen # punten gehaald.}}",
+        "month": "{count, plural, one {Je klas heeft deze maand samen # punt gehaald.} other {Je klas heeft deze maand samen # punten gehaald.}}",
+        "year": "{count, plural, one {Je klas heeft dit schooljaar samen # punt gehaald.} other {Je klas heeft dit schooljaar samen # punten gehaald.}}",
+        "all": "{count, plural, one {Je klas heeft tot nu toe samen # punt gehaald.} other {Je klas heeft tot nu toe samen # punten gehaald.}}"
+      },
+      "times": "{reason} ×{count}",
+      "today": "Vandaag",
+      "yesterday": "Gisteren"
     },
     "progress": {
       "title": "Mijn voortgang",

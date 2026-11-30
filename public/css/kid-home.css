@@ -55,6 +55,7 @@ a.kh-t:hover{text-decoration:none}
 .kh-pts{display:flex;align-items:center;gap:16px;margin-bottom:14px}
 .kh-big{font-size:3rem;font-weight:800;line-height:1;letter-spacing:-.02em}
 .kh-pts small{display:block;color:var(--muted);font-weight:600}
+.kh-together{display:flex;align-items:center;gap:8px;margin:0 0 10px;font-weight:700;color:var(--text-2)}
 .kh-goal{background:var(--card-2);border-radius:var(--r-sm);padding:12px 14px;margin-bottom:12px}
 .kh-goalh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;margin:0;font-weight:800}
 .kh-goalbar{height:12px}

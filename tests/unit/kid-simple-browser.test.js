@@ -104,7 +104,9 @@ test('Home at 1440 and 390: To do across two classes, the desk greyed then live,
     assert.equal(await page.locator('#todo .kh-tag').first().textContent().then(x => x.trim()), 'Maths 4B', 'each named with its class (two classes)');
     assert.ok(await page.locator('#my-desk.is-off').isVisible(), 'the desk greyed: class not live');
     assert.ok(await page.locator('#kh-code').isVisible(), 'Join a live activity');
-    assert.match(await page.locator('#my-points').textContent(), /Class goal: a movie afternoon[\s\S]*6 of 20 points/);
+    assert.match(await page.locator('#my-points').textContent(), /Your class earned 8 points together this week[\s\S]*Class goal: a movie afternoon[\s\S]*8 of 20 whole-class points/);
+    assert.equal(await page.locator('#kh-pts-n').textContent(), '2', 'her own points only');
+    assert.equal(await page.locator('#kh-awards li').count(), 2, 'her own awards only');
     assert.ok(await page.locator('#my-progress').isVisible()); assert.ok(await page.locator('#history').isVisible());
     await shot(page, `home-notlive-${size}`);
     await ctx.close();
@@ -155,7 +157,8 @@ test('the teacher\'s points widget shows the class goal and Set a class goal; th
   const { ctx, page, status } = await open(teacher, `/class/${maths.id}/dashboard`, 'desktop');
   assert.equal(status, 200);
   await page.waitForSelector('.dw5-goal:not([hidden])', { timeout: 10000 });
-  assert.match(await page.locator('.dw5-goal').first().textContent(), /Class goal: a movie afternoon/);
+  assert.match(await page.locator('.dw5-goal').first().textContent(), /Class goal: a movie afternoon[\s\S]*8 of 20 whole-class points/);
+  assert.match(await page.locator('.dw-points').first().textContent(), /Whole-class points: 8[\s\S]*Students' own points: 2/, 'the widget\'s numbers agree with Home');
   assert.ok(await page.locator('.dw5-goalbtn').first().isVisible(), 'Change goal for the teacher');
   await shot(page, 'dashboard-goal-desktop');
   await page.locator('.dw5-goalbtn').first().click();

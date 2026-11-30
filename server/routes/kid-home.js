@@ -4,7 +4,8 @@
 //   GET /home                      To do (every class's open assigned work, merged, soonest due first; the class named
 //                                  only with two or more classes), My desk (the Hub's desk: dark and open while the class
 //                                  is live, greyed while it isn't), Join a live activity (a live code; while Oomba Live is
-//                                  on), My points (this week, this month, this school year or all time; the class goal),
+//                                  on), My points (their own points this week, this month, this school year or all
+//                                  time; what the class earned together; the class goal),
 //                                  My progress (work done and the score, per class, from the gradebook's own rules),
 //                                  History (finished assigned work with its result), and small links to Learn and Read.
 //                                  A kid with no class: Join a live activity, Join a class and the links.
@@ -91,22 +92,28 @@ router.get('/home', requireUser, (req, res) => {
     <input type="hidden" name="go" value="1"><div class="kh-joinrow"><input class="input kh-code" id="kh-code" name="code" inputmode="numeric" autocomplete="off" maxlength="9" dir="ltr" placeholder="1234567" aria-describedby="kh-code-hint" required>
     <button class="btn btn-primary" type="submit">${t('kidHome.join.go')}</button></div></form></section>` : '';
 
-  // ---- My points (services/dash.js pointsPeriod: theirs and the class's together; the class goal)
+  // ---- My points (services/dash.js pointsPeriod): their OWN points in the period, then what the whole class earned
+  // together (one line, never a row per award), the class goal (the same number as "Whole-class points" on the class
+  // screen), and their own latest awards, a reason given more than once on a day as one row ("Teamwork ×3").
   const pc = classes.filter(c => D.isStudent(u, c) && (D.hasPoints(c) || D.goalView(c)));
   const period = D.POINT_PERIODS.includes(String(req.query.points)) ? String(req.query.points) : 'week';
   let pointsPanel = '';
   if (pc.length) {
     const per = pc.map(c => ({ c, p: D.pointsPeriod(c, u.id, period), goal: D.goalView(c) }));
     const total = per.reduce((n, x) => n + x.p.n, 0);
-    const recent = per.flatMap(x => x.p.recent.map(a => ({ ...a, c: x.c }))).sort((a, z) => z.at - a.at).slice(0, D.POINT_RECENT);
+    const recent = per.flatMap(x => x.p.recent.map(a => ({ ...a, c: x.c }))).sort((a, z) => z.at - a.at).slice(0, D.PERIOD_RECENT);
     const word = r => t(`dash.w.score.r_${r}`);
+    const today = D.dayOf(classes[0]), yesterday = new Date(Date.parse(`${today}T00:00:00Z`) - 864e5).toISOString().slice(0, 10);
+    const when = a => (a.day === today ? t('kidHome.points.today') : a.day === yesterday ? t('kidHome.points.yesterday') : day(a.at, a.c));
     const seg = html`<nav class="seg kh-period" aria-label="${t('kidHome.points.period')}">${D.POINT_PERIODS.map(k => html`<a href="/home?points=${k}#my-points"${k === period ? raw(' aria-current="true"') : ''}>${t(`kidHome.points.p.${k}`)}</a>`)}</nav>`;
+    const together = per.filter(x => x.p.cls > 0).map(({ c, p }) => html`<p class="kh-together">${ico('🎉', { size: 20 })} <span>${t(`kidHome.points.cls.${period}`, { count: p.cls })}${many ? html` <span class="small muted">· <bdi>${c.name}</bdi></span>` : ''}</span></p>`);
     const goals = per.filter(x => x.goal).map(({ c, goal: g }) => html`<div class="kh-goal"><p class="kh-goalh"><span>${ico(g.reached ? '🎉' : '🏆', { size: 18 })} <bdi>${t('dash.w.score.goalLine', { name: g.name })}</bdi>${many ? html` <span class="small muted">· <bdi>${c.name}</bdi></span>` : ''}</span><span>${g.reached ? t('dash.w.score.goalDone') : t('dash.w.score.goalOf', { n: f.int(g.n), target: f.int(g.target) })}</span></p>
       <div class="kh-bar kh-goalbar" role="progressbar" aria-valuemin="0" aria-valuemax="${g.target}" aria-valuenow="${g.n}" aria-label="${t('dash.w.score.goalOf', { n: g.n, target: g.target })}"><span style="width:${Math.round((100 * g.n) / g.target)}%"></span></div></div>`);
     pointsPanel = html`<section class="panel kh-sec kh-points" id="my-points" aria-labelledby="kh-pts-h"><div class="kh-sechead"><h2 id="kh-pts-h">${ico('⭐', { size: 26 })} ${t('dash.w.score.mine')}</h2>${seg}</div>
       <div class="kh-pts"><span class="kh-big" id="kh-pts-n">${f.int(total)}</span><span><b>${t(`kidHome.points.in.${period}`, { count: total })}</b><small>${t('dash.w.score.onlyYou')}</small></span></div>
+      ${together}
       ${goals}
-      ${recent.length ? html`<ul class="kh-awards" id="kh-awards">${recent.map(a => html`<li>${ico(REASON_ICON[a.reason] || '⭐', { size: 22 })} <span>${a.cls ? t('kidHome.points.classGot', { reason: word(a.reason) }) : t('kidHome.points.youGot', { reason: word(a.reason) })}${many ? html` <span class="small muted">· <bdi>${a.c.name}</bdi></span>` : ''}</span><span class="kh-when">${day(a.at, a.c)}</span></li>`)}</ul>`
+      ${recent.length ? html`<ul class="kh-awards" id="kh-awards">${recent.map(a => html`<li>${ico(REASON_ICON[a.reason] || '⭐', { size: 22 })} <span>${a.count > 1 ? t('kidHome.points.times', { reason: word(a.reason), count: a.count }) : t('kidHome.points.youGot', { reason: word(a.reason) })}${many ? html` <span class="small muted">· <bdi>${a.c.name}</bdi></span>` : ''}</span><span class="kh-when">${when(a)}</span></li>`)}</ul>`
         : html`<p class="small muted" id="kh-awards-none">${t(`kidHome.points.none.${period}`)}</p>`}</section>`;
   }
 

@@ -138,7 +138,7 @@ test('Join a live activity: on Home only (never in a student\'s or kid\'s bar); 
   assert.equal(go.headers.get('location'), '/join#go=1234567');
 });
 
-test('My points: this week by default, the period chips, theirs and the class\'s only, the class goal bar', async () => {
+test('My points: this week by default, the period chips, their own points, the class\'s apart in one line, the class goal (the widget\'s number)', async () => {
   const pts = body => post(`/api/dash/${maths.id}/points`, teacher, body);
   assert.doesNotMatch((await get('/home', pupil)).text, /id="my-points"/, 'a class that uses no points shows none');
   assert.equal((await pts({ action: 'award', user: pupil.id, reason: 'teamwork' })).status, 200);
@@ -147,15 +147,16 @@ test('My points: this week by default, the period chips, theirs and the class\'s
   assert.equal((await pts({ action: 'goal', goal: 'set', name: 'a movie afternoon', target: 10 })).status, 200);
   await pts({ action: 'award', user: 'class', reason: 'effort' });
   const p = section((await get('/home', pupil)).text, 'my-points');
-  assert.match(p, /<span class="kh-big" id="kh-pts-n">3<\/span><span><b>points this week<\/b>/, 'theirs (1) and the class\'s (2), never a classmate\'s');
+  assert.match(p, /<span class="kh-big" id="kh-pts-n">1<\/span><span><b>point this week<\/b>/, 'their own point only, never a classmate\'s');
+  assert.match(p, /Your class earned 2 points together this week\./, 'the whole class\'s points in one line');
   assert.match(p, /<a href="\/home\?points=week#my-points" aria-current="true">This week<\/a><a href="\/home\?points=month#my-points">This month<\/a><a href="\/home\?points=year#my-points">This school year<\/a><a href="\/home\?points=all#my-points">All time<\/a>/);
-  assert.match(p, /Class goal: a movie afternoon[\s\S]*1 of 10 points/, 'the goal counts whole-class points since it was set');
-  assert.match(p, /A point for Teamwork/); assert.match(p, /A class point for Hard work/);
+  assert.match(p, /Class goal: a movie afternoon[\s\S]*2 of 10 whole-class points/, 'the goal: the class\'s whole-class points, as on the class screen');
+  assert.match(p, /A point for Teamwork/); assert.doesNotMatch(p, /Hard work|Kindness/, 'no row per whole-class award');
   assert.doesNotMatch(p, /Focus|Zed/, 'never another student\'s points');
   // An older award: in This month or All time, not This week (unless the month started this week).
   q.run("UPDATE dash_point_awards SET at=? WHERE class_id=? AND reason='teamwork'", Date.now() - 20 * 864e5, maths.id);
-  assert.match(section((await get('/home', pupil)).text, 'my-points'), /id="kh-pts-n">2</);
-  assert.match(section((await get('/home?points=all', pupil)).text, 'my-points'), /id="kh-pts-n">3<\/span><span><b>points so far/);
+  assert.match(section((await get('/home', pupil)).text, 'my-points'), /id="kh-pts-n">0</);
+  assert.match(section((await get('/home?points=all', pupil)).text, 'my-points'), /id="kh-pts-n">1<\/span><span><b>point so far/);
 });
 
 test('My progress and History: from the gradebook (activities done, the Score); finished work newest first, with See all', async () => {
