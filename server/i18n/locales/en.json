@@ -5795,6 +5795,10 @@
         "declined": "Not made",
         "askLesson": "Make the lesson plan “{title}”?",
         "subLesson": "{n, plural, one {# step} other {# steps}}. It goes in your lessons when you tap Make it."
+      },
+      "held": {
+        "plain": "I couldn't show the answer I wrote, so here is a plain note instead. Please ask again in other words, or ask me for the steps, like \"How do students join my class?\"",
+        "cards": "I couldn't show the words I wrote with this, but the cards below are what I found."
       }
     },
     "companion-greet": {
@@ -18283,7 +18287,8 @@
       "nothingToAdd": "Nothing to add",
       "renamed": "Done. The book is now called “{title}”.",
       "duplicated": "Done. I made a copy: “{title}”. It isn't shared with any class.",
-      "opFailed": "I couldn't do that with this book. Please try again."
+      "opFailed": "I couldn't do that with this book. Please try again.",
+      "contextOwnPics": "Attach your own pictures with the paperclip too."
     },
     "copySuffix": " (copy)",
     "books": {

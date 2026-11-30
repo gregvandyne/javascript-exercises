@@ -53,7 +53,8 @@ test('1a. Time Master is found for telling time, clocks or time at K-2, with its
   for (const [topic, grade] of [['telling time', 'K'], ['clocks', '1'], ['time', '2'], ['telling time', null]]) {
     const hit = CO.searchGames({ topic, grade }).find(x => x.id === 'time-master');
     assert.ok(hit, `${topic} at ${grade}`);
-    assert.equal(hit.grades, 'K-5');
+    // the band asked (recheck f4e39a2: "Grade K-5" for a K-2 request); its own K-5 with no grade
+    assert.equal(hit.grades, grade === null ? 'K-5' : 'K-2');
   }
 });
 
@@ -130,13 +131,14 @@ test('1. "What could I assign my K2 kids for telling time?": Time Master is foun
   const x = H.world();
   const E = K2(x);
   const page = { type: 'class', classId: E.id };
-  GSETS.save(tm().id, x.teacher.id, [TM_SET], null, 'time-master', { title: 'TM set 1' });
+  // a K-2 set for a kindergarten class (recheck f4e39a2: a set made for other grades is not put on a class's card)
+  GSETS.save(tm().id, x.teacher.id, [{ ...TM_SET, b: 'k2', p: ['k1', 'k2'] }], null, 'time-master', { title: 'TM set 1' });
   const was = made(x);
   let calls = H.standIn((p, i) => (i === 0 ? H.toolUse('searchGames', { topic: 'telling time', grade: 'K' }) : 'Time Master fits. [[game:time-master]]'));
   await H.say(x, 'My Room K2 kids are 5 and 6 and most can\'t read yet. What could I assign them this week for telling time?', page);
   const found = H.resultOf(calls);
   assert.equal(found.games[0].id, 'time-master', JSON.stringify(found));
-  assert.equal(found.games[0].grades, 'K-5');
+  assert.equal(found.games[0].grades, 'K-2');
   const bot = await H.lastBot(x);
   assert.equal(bot.note.cards[0].id, 'time-master');
   assert.deepEqual(made(x), was, 'nothing made or saved');

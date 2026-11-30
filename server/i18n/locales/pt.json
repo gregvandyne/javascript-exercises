@@ -5381,6 +5381,10 @@
         "declined": "Não criado",
         "askLesson": "Criar o plano de aula “{title}”?",
         "subLesson": "{n, plural, one {# etapa} other {# etapas}}. Ele vai para suas aulas quando você toca em Criar."
+      },
+      "held": {
+        "plain": "Não consegui mostrar a resposta que escrevi, então aqui vai uma nota simples. Pergunte de novo com outras palavras ou peça-me os passos, por exemplo: \"Como os alunos entram na minha turma?\"",
+        "cards": "Não consegui mostrar o texto que escrevi com isto, mas os cartões abaixo são o que encontrei."
       }
     },
     "companion-greet": {
@@ -16863,7 +16867,8 @@
       "nothingToAdd": "Nada a acrescentar",
       "renamed": "Pronto. O livro agora se chama “{title}”.",
       "duplicated": "Pronto. Fiz uma cópia: “{title}”. Ela não está compartilhada com nenhuma turma.",
-      "opFailed": "Não consegui fazer isso com este livro. Tente de novo, por favor."
+      "opFailed": "Não consegui fazer isso com este livro. Tente de novo, por favor.",
+      "contextOwnPics": "Anexe também as suas próprias imagens com o clipe."
     },
     "copySuffix": " (cópia)",
     "books": {

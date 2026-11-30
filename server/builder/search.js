@@ -19,7 +19,7 @@
 //   and the screen on kids' own messages are the first guard.
 import { config } from '../config.js';
 import { q, uid, today } from '../db.js';
-import { personalInfo } from '../services/textfilter.js';
+import { personalInfo, normalizeText } from '../services/textfilter.js';
 import { prefilter, mockClassify, webClassify } from './screen.js';
 import { log } from '../services/log.js';
 import { register } from '../services/jobs.js';
@@ -176,6 +176,39 @@ export function textOk(text) {
   if (c && (UNSAFE_RULES.has(c) || c === 'personal' || c === 'links')) return false;
   const pi = personalInfo(text);
   return !(pi && pi !== 'link');
+}
+// Real personal details in finished text, each checked on its own (personalInfo stops at its first hit, and its phone
+// pattern also takes any 7 digits in a row, which a maths answer has): an email, a phone number written as one
+// (international, North American or UK, the scrubber's own patterns: builder/lesson.js PHONE), a street address, a
+// social handle.
+const PD_EMAIL = /[\p{L}\p{N}._%+-]{1,64}\s{0,3}(?:@|\(at\)|\[at\])\s{0,3}[\p{L}\p{N}-]{1,63}\s{0,3}(?:\.|dot|\(dot\)|\[dot\]|。)\s{0,3}\p{L}{2,}/iu;
+const PD_PHONE = [
+  /(?<![\p{N}])\+\s?\d(?:[\s.-]?\(?\d\)?){7,14}(?![\p{N}])/u,
+  /(?<![\p{N}])\(?\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}(?![\p{N}])/u,
+  /(?<![\p{N}])\(\d{3}\)\s?\d{3}[\s.-]?\d{4}(?![\p{N}])/u,
+  /(?<![\p{N}])0\d{2,4}[\s-]\d{3,4}[\s-]?\d{3,4}(?![\p{N}])/u,
+  /(?<![\p{N}])0\d{9,12}(?![\p{N}])/u,
+];
+const PD_ADDRESS = /\b\d{1,5}\s+[a-z]+\s+(?:street|st|road|rd|avenue|ave|lane|ln|drive|dr|court|ct|close|crescent)\b/i;
+const PD_HANDLE = /(?:^|\s)@[a-z0-9_]{3,}/i;
+/** Does finished text carry a real personal detail (an email, a phone number, a street address, a handle)? */
+export function personalDetail(text) {
+  const t = normalizeText(String(text || '').slice(0, 20000));
+  return PD_EMAIL.test(t) || PD_PHONE.some(re => re.test(t)) || PD_ADDRESS.test(t) || PD_HANDLE.test(t);
+}
+/**
+ * The Oomba chat's own reply to a teacher (services/companion.js), checked before it is shown. textOk above is for the
+ * Builder's chat after a web search, where "type their name" is a game asking players for personal details and any site
+ * name is suspect; the chat answers teachers about Oomba's own pages, so "students type the class code", "type their
+ * real name for your class list" or a class code like 3JAT59 are ordinary help there (the recheck on staging f4e39a2:
+ * every "How do students join with a class code?" was held back). Its links are already stripped or neutralised (only
+ * the teacher's own pages a tool gave stay, as markdown links) and students' names, emails, phone numbers and links
+ * scrubbed (cleanText). Still held back: anything unsafe or rude (UNSAFE_RULES), and a real personal detail.
+ */
+export function chatTextOk(text) {
+  const s = String(text || '').replace(MD_LINK, '$1');
+  for (const c of [prefilter(s, { personal: false }), mockClassify(s)]) if (c && UNSAFE_RULES.has(c)) return false;
+  return !personalDetail(s);
 }
 
 // ---- Sites and links --------------------------------------------------------------------------------------------

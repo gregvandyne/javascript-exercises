@@ -61,8 +61,9 @@ function start() {
   };
   /** The page as it is now: on the dashboard, the layout on screen (by its chip's name). */
   function pageNow() {
-    const a = BUS.page(); if (a && a.page) { const x = a.page(); if (x) return x; }
-    const p = { ...PAGE };
+    // (a class's own page names the class: PAGE.name, set by the layout from the class itself)
+    const a = BUS.page(); if (a && a.page) { const x = a.page(); if (x) return x.classId && x.classId === PAGE.classId && PAGE.name ? { ...x, name: PAGE.name } : x; }
+    const p = { ...PAGE }; delete p.me;   // the teacher's own name is for the greeting only, never sent
     if (dash) {
       try {
         const data = JSON.parse(document.getElementById('page-data').textContent);
@@ -93,7 +94,7 @@ function start() {
     foot: `<div class="oc-foot"><button type="button" class="oc-pill on" id="oc-web" role="switch" aria-checked="true">${ic('🌐', 16)} <span>${esc(L('web.on'))}</span></button><span class="oc-attachnote" id="oc-note">${esc(L('attachNote'))}</span></div>`,
     // The empty panel: a greeting with the teacher's own name by their local time, no example prompts (the owner's call:
     // nothing is typed for the teacher). A page with its own workflow gives the second line.
-    helloHtml: c => { const g = greeting(t, new Date(), PAGE.name || '', via('hello', c) || ''); return `<span class="oc-greet"><b>${esc(g.title)}</b><span>${esc(g.line)}</span></span>`; },
+    helloHtml: c => { const g = greeting(t, new Date(), PAGE.me || '', via('hello', c) || ''); return `<span class="oc-greet"><b>${esc(g.title)}</b><span>${esc(g.line)}</span></span>`; },
     ideas: () => [],
     ideasAfter: () => [],
     // A job still waiting or being made: the chat keeps asking how it is going (oomba-chat.js polls while this is true).
@@ -266,7 +267,7 @@ function start() {
       } else r = await upload(`/api/companion/file?name=${encodeURIComponent(f.name)}`, f, 'application/octet-stream');
       if (r.removed) toast(t('js.companion.removed', { count: r.removed }));
       // A book being set up waits for the teacher's own words: the file goes into the book (never to the AI).
-      const bk = bookMode();
+      const bk = bookHere();
       if (bk) { setFile(null); const turn = bookTurn(); const x = await api('/api/companion/chat/act', { method: 'POST', body: { turnId: turn.id, act: 'bookFile', value: r.file.id } }); chat.took(x.chat); $('oc-in').focus(); return; }
       setFile(r.file);
       $('oc-in').focus();
@@ -776,10 +777,15 @@ function start() {
   // ---------------------------------------------------------------- the book maker (services/companion-book.js)
   /** The card of the book being set up, when it is the newest turn and waits for the teacher's own words. */
   const bookTurn = (c = chat.state().chat) => { const last = [...(c.turns || [])].reverse().find(x => x.role === 'oomba'); const b = last && last.note && last.note.book; return b && (b.state === 'context' || b.state === 'check') && (c.turns || [])[c.turns.length - 1] === last ? last : null; };   // at the check too: more words or files still go into the book
+  // Sent with a message while its card waits (the server decides: on the page where it was set up, or words clearly
+  // about the book); "Adding to your book" shows, and files go in, only on that page (the recheck on staging f4e39a2: a
+  // book left at its check caught the next message on any page). (The server's own key: companion.js pageKey.)
   const bookMode = () => { const x = bookTurn(); return x && S.bookOff !== x.note.book.id ? x.note.book.id : null; };
+  const pageKeyOf = p => [p.type || 'other', p.classId || p.bookId || p.sheetId || p.boardId || p.gameId || ''].filter(Boolean).join(':');
+  const bookHere = () => { const id = bookMode(); return id && bookTurn().note.book.page === pageKeyOf(pageNow()) ? id : null; };
   function drawBookMode() {
     const el = $('oc-bookmode'); if (!el) return;
-    const id = bookMode();
+    const id = bookHere();
     el.hidden = !id;
     el.innerHTML = id ? `<span class="oc-chipfile oc-bookchip">${ic('📖', 18)} <span>${esc(L('book.adding'))}</span><button type="button" class="oc-hbtn oc-x" id="oc-bookoff" aria-label="${esc(L('book.stopAdding'))}" title="${esc(L('book.stopAdding'))}">✕</button></span>` : '';
   }
@@ -838,7 +844,7 @@ function start() {
   const openBookHtml = x => (PAGE && pageNow().type === 'book' && pageNow().bookId === x.change.bookId ? '' : `<a class="btn btn-sm btn-primary oc-open" href="/library/make/${encodeURIComponent(x.change.bookId)}">${ic('📖', 16)} ${esc(L('book.open'))}</a>`);
   /** Make a book: the first card in this panel (the library's button, and /read?make=1 after /library/make?new=1). */
   async function makeBook() {
-    try { const r = await api('/api/companion/book/new', { method: 'POST', body: {} }); chat.took(r.chat); chat.setMode('open', { focus: false }); } catch (e) { chat.setMode('open', { focus: false }); chat.showErr(e.message); }
+    try { const r = await api('/api/companion/book/new', { method: 'POST', body: { page: pageNow() } }); chat.took(r.chat); chat.setMode('open', { focus: false }); } catch (e) { chat.setMode('open', { focus: false }); chat.showErr(e.message); }
   }
   document.addEventListener('click', e => {
     const a = e.target.closest('[data-oc-book]'); if (!a || e.defaultPrevented || e.metaKey || e.ctrlKey || e.shiftKey) return;

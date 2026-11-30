@@ -18915,3 +18915,63 @@ elsewhere still not counted, another day's sign-in and End class; no Testing str
 tests/unit/audit-recheck-browser.test.js at 390 and 1280 (Typing Zoo's code and "Saved!" on screen in the real game
 frame; no Testing label for a teacher who is not a tester; Time Master's opening screen sends one voice check and still
 reads aloud).
+
+## Chat recheck fixes (30 Nov)
+
+An auditor re-checked the Oomba chat on staging at f4e39a2 as a teacher. Each item was reproduced on the real chat path
+with the AI stand-in and fixed where it starts (tests/unit/companion-recheck.test.js).
+
+1. **Replies "held back" (highest priority).** "How do students join with a class code?" failed 4 times out of 4 with
+   "Oomba couldn't answer this time", and so did a tap on an old set picker; the log said "companion reply held back"
+   each time. The chat checked its own replies with the Builder's `search.js textOk`, which was written for the
+   Builder's text after a web search: its word rules read "type their real name for your class list" (the class code
+   how-to's own step) or "students type their name" as a game asking players for personal details, and any site name
+   (oomba.ai/join) as a link. Now:
+   - The chat has its own check, `search.js chatTextOk`: still held back for anything unsafe or rude (the same
+     categories as before: sexual, self-harm, hate, drugs, gambling, profanity, getting around the rules) and for a
+     real personal detail (`personalDetail`: an email, a phone number written as one, a street address, a handle).
+     Help about Oomba's own pages, class codes like 3JAT59 and a maths number like 1000000 get through. The Builder
+     keeps `textOk` unchanged.
+   - Students' names, emails, phone numbers and links are still scrubbed from every reply first (`cleanText`), and links
+     are still stripped except the teacher's own pages a tool gave. Oomba's own site written out is neutralised instead
+     of leaving a hole (`ownSite`): a markdown link to it becomes the page's path (kept when a tool gave it), and a bare
+     "oomba.ai/join" reads "Oomba Academy" ("go to Oomba Academy and type the code", never "go to and type").
+   - A reply that really must be held back is never an error: the how-to's own steps when one was used in the answer
+     (`heldBack`, `ctx.out.help`), else one plain line (`js.companion.held.plain`), or, when the answer has cards,
+     "the cards below are what I found" (`js.companion.held.cards`). The cards and action cards stay.
+2. **A K-2 time activity (7b item 1, the rest).** The card said "Grade K-5": a game's card named its whole range. Now
+   `searchGames` takes a band ("K-2", "k to 2", "grades 3-5"; `gradeRange`), and the card names the game's own band the
+   request falls in (Time Master is made in K-2 and 3-5: `companion-games.js` `bands`), else the part of the game's
+   grades inside the band asked, else the game's own (`gradesFor`). The main suggestion is never among the
+   alternatives (`dropMain`): the game or book on the answer's Assign card (or the set picker's game) loses its own
+   card, and a choice card's option that names it goes ("Two other options" repeated "Assign Time Master").
+3. **Class context.** On Room 4R's page the chat put a K-2 set on 4R's Assign card "for your 5 and 6 year olds" (Room
+   KR's kids, from an earlier message on KR's page). Now:
+   - The prompt names the page's class grade and says "my class", "this class" and a request with no class mean it,
+     with its own grade or band; an earlier message sent on another class's page is marked "[Sent on another class's
+     page (that class: grade K), not the class open now.]" (`otherClassNote`; grades only, never a class name: the
+     privacy rule of "Points from the Oomba chat" stands, and the first call still carries no class name).
+   - assign: a saved activity made for other grades (a Time Master set's band, `setGrades`) is not put on a class's card
+     unless the teacher's own words named it; the AI gets the teacher's ones for this class's grade, or is told there
+     are none and offers the activity editor. A card tapped later (no AI words) is the teacher's choice and is kept.
+     The assign result carries `classGrade`, and its note says to describe who it suits only from it.
+   - `page.name` is the class's name on a class's pages (class, dashboard, the Hub), set by the layout from the class the
+     teacher teaches (`layout.js companionPage`); the teacher's own first name, for the greeting, is `page.me` and is not
+     sent with messages. The server keeps only the page's kind and ids (`pageOf`), as before. Other page kinds were
+     checked: a worksheet, a board, a book, a Studio game, the live room and the library send their kind and id.
+4. **A book draft stole messages.** A book left at its check caught the next message on any page ("Adding to your
+   book"). A draft card now keeps the page it was set up on (`pageKey`: makeBook's page, the library for Make a book,
+   the Story Builder's for a story's book), and takes the teacher's words only when its card is the chat's newest turn
+   and they are on that page, or when the words are clearly about the book ("my book", "the story", or the word for
+   book or story in the site's languages; `bookTakes`). Anything else goes to the normal chat, and the draft stays saved
+   with a working card. "Adding to your book" and files going into the book show only on that page. A card from before
+   this (no page) goes by the words only.
+5. **The words step's hint and pictures (with #763).** #763 took pictures out of both hints so No pictures never offers
+   them. With "I'll add my own" pictures the card now adds "Attach your own pictures with the paperclip too."
+   (`storybook.chat.contextOwnPics`, picked in `companion-book.js viewOf`); Oomba paints them and No pictures say
+   nothing of pictures.
+
+**Builder and chat guidance.** The chat's guidance changed with it: the system prompt's line on the page's class, the
+assign result's note and the searchGames grade description (a band, cards name the grades asked). The chat-actions
+group's note still says what the guidance says; the lock was re-recorded with `npm run guidance:sync`. The Builder's
+guidance is unchanged.

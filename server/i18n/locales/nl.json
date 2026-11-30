@@ -5381,6 +5381,10 @@
         "declined": "Niet gemaakt",
         "askLesson": "Het lesplan ‘{title}’ maken?",
         "subLesson": "{n, plural, one {# stap} other {# stappen}}. Het komt bij je lessen als je op Maken tikt."
+      },
+      "held": {
+        "plain": "Ik kon het antwoord dat ik schreef niet tonen, dus hier een korte notitie. Vraag het opnieuw in andere woorden, of vraag me om de stappen, bijvoorbeeld: \"Hoe komen leerlingen in mijn klas?\"",
+        "cards": "Ik kon de tekst die ik hierbij schreef niet tonen, maar de kaarten hieronder zijn wat ik vond."
       }
     },
     "companion-greet": {
@@ -16862,7 +16866,8 @@
       "nothingToAdd": "Niets toe te voegen",
       "renamed": "Klaar. Het boek heet nu ‘{title}’.",
       "duplicated": "Klaar. Ik heb een kopie gemaakt: ‘{title}’. Die is met geen enkele klas gedeeld.",
-      "opFailed": "Dat lukte niet met dit boek. Probeer het opnieuw."
+      "opFailed": "Dat lukte niet met dit boek. Probeer het opnieuw.",
+      "contextOwnPics": "Voeg met de paperclip ook je eigen afbeeldingen toe."
     },
     "copySuffix": " (kopie)",
     "books": {

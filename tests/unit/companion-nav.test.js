@@ -82,7 +82,8 @@ test('the greeting: the part of the day by the teacher\'s local hour, the same a
   const { u, cs } = teacher();
   const page = await as(u)(`/class/${cs[0].id}`);
   const oc = JSON.parse(/data-oc="([^"]*)"/.exec(page.text)[1].replace(/&quot;/g, '"'));
-  assert.equal(oc.name, 'Greg');
+  assert.equal(oc.me, 'Greg');
+  assert.equal(oc.name, cs[0].name, 'page.name is the class\'s own (recheck f4e39a2)');
   assert.doesNotMatch(page.text.match(/data-oc="[^"]*"/)[0], /Quinn|Marsh/);
   // No example prompts in the empty panel: the client asks for none, on any page.
   const js = fs.readFileSync('public/js/companion.js', 'utf8');

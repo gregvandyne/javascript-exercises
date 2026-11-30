@@ -5381,6 +5381,10 @@
         "declined": "Nicht erstellt",
         "askLesson": "Den Unterrichtsplan „{title}“ erstellen?",
         "subLesson": "{n, plural, one {# Schritt} other {# Schritte}}. Er kommt zu deinen Lektionen, wenn du auf Erstellen tippst."
+      },
+      "held": {
+        "plain": "Ich konnte meine Antwort nicht anzeigen, deshalb hier nur ein kurzer Hinweis. Frag bitte noch einmal mit anderen Worten oder frag mich nach den Schritten, zum Beispiel: „Wie treten Schüler meiner Klasse bei?“",
+        "cards": "Ich konnte meinen Text dazu nicht anzeigen, aber die Karten unten zeigen, was ich gefunden habe."
       }
     },
     "companion-greet": {
@@ -16862,7 +16866,8 @@
       "nothingToAdd": "Nichts hinzuzufügen",
       "renamed": "Erledigt. Das Buch heißt jetzt „{title}“.",
       "duplicated": "Erledigt. Ich habe eine Kopie gemacht: „{title}“. Sie ist mit keiner Klasse geteilt.",
-      "opFailed": "Das hat mit diesem Buch nicht geklappt. Bitte versuche es noch einmal."
+      "opFailed": "Das hat mit diesem Buch nicht geklappt. Bitte versuche es noch einmal.",
+      "contextOwnPics": "Hänge mit der Büroklammer auch deine eigenen Bilder an."
     },
     "copySuffix": " (Kopie)",
     "books": {
