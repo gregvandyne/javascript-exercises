@@ -39,8 +39,7 @@ body{background:var(--sky-deep)}
   <div class="card g-time" role="dialog" aria-labelledby="setupH">
     <div class="wh"><span class="wicon" aria-hidden="true">🌙</span><h2 class="wt" id="setupH"></h2></div>
     <p id="setupP"></p>
-    <p id="goalH"></p>
-    <div class="row" id="goals" role="group"></div>
+    <div class="row"><label class="setting" for="goals"><span id="goalH"></span><select id="goals"></select></label></div>
     <p class="privacy" id="privacy"></p>
     <p class="notice" id="notice" hidden></p>
     <div class="row"><button class="big hot" id="listen"></button><button class="big" id="timer"></button></div>
@@ -128,13 +127,11 @@ function words() {
   $('privacy').textContent = tr('privacy'); $('listen').textContent = tr('listen'); $('timer').textContent = tr('timer'); $('keys').textContent = tr('keys');
   $('zQuiet').textContent = tr('zQuiet'); $('zLoud').textContent = tr('zLoud'); $('tooLoud').textContent = tr('tooLoud'); $('end').textContent = tr('end');
   $('again').textContent = tr('again'); $('change').textContent = tr('change'); $('shh').textContent = tr('shh');
-  $('goals').setAttribute('aria-labelledby', 'goalH');
-  $('goals').innerHTML = '';
-  for (const g of CONFIG.goals) {
-    const b = document.createElement('button'); b.className = 'big'; b.textContent = g ? tr('min', { n: g }) : tr('noGoal');
-    b.setAttribute('aria-pressed', String(g === S.goal)); b.onclick = () => { S.goal = g; words(); sfx('click'); };
-    $('goals').appendChild(b);
-  }
+  // the goal: a labelled dropdown (a setting with more than two values), never a row of buttons to cycle through
+  const sel = $('goals'); sel.innerHTML = '';
+  for (const g of CONFIG.goals) { const o = document.createElement('option'); o.value = String(g); o.textContent = g ? tr('min', { n: g }) : tr('noGoal'); sel.appendChild(o); }
+  if (!CONFIG.goals.includes(S.goal)) S.goal = CONFIG.goals[0] || 0;
+  sel.value = String(S.goal);
   paintSound();
 }
 function paintSound() { $('sound').setAttribute('aria-pressed', String(soundOn)); }
@@ -283,6 +280,7 @@ requestAnimationFrame(frame);
 // ---- buttons and keys ---------------------------------------------------------------------------------------------
 $('listen').onclick = () => { sfx('click'); startListening(); };
 $('timer').onclick = () => { sfx('click'); begin('timer'); };
+$('goals').onchange = () => { const g = Number($('goals').value); if (CONFIG.goals.includes(g)) S.goal = g; };
 $('pause').onclick = togglePause; $('tooLoud').onclick = tooLoud; $('end').onclick = finish;
 $('again').onclick = () => { sfx('click'); if (S.mode === 'mic') startListening(); else begin('timer'); };
 $('change').onclick = () => { screen('setup'); words(); $('listen').focus(); };
@@ -290,6 +288,7 @@ $('sound').onclick = () => { soundOn = !soundOn; paintSound(); sfx('click'); };
 $('full').onclick = () => { try { if (B.fullscreen) B.fullscreen(); } catch (e) { /* not here */ } };
 addEventListener('keydown', e => {
   if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target && e.target.tagName === 'SELECT') return;   // a dropdown keeps its own keys (letters, arrows, Enter)
   const k = e.key.toLowerCase();
   if (k === 'f') { $('full').click(); return; }
   if (S.screen !== 'play') return;

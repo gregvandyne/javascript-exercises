@@ -52,8 +52,7 @@
 
   <section class="screen setup" id="start">
     <div class="card g-class"><div class="wh"><span class="wicon" aria-hidden="true">🃏</span><h2 class="wt" id="startH"></h2></div><p id="startP"></p>
-      <p id="whoP"></p>
-      <div class="row" id="who" role="group"></div>
+      <div class="row"><label class="setting" for="who"><span id="whoP"></span><select id="who"></select></label></div>
       <div class="row"><button class="big hot" id="go"></button></div>
       <div class="row"><button class="small" id="editBtn"></button></div>
       <p class="keys" id="startKeys"></p></div>
@@ -142,8 +141,10 @@ const S = { screen: 'start', teams: Math.max(0, Math.min(4, CONFIG.teams | 0)), 
 function show(id) { for (const s of ['start', 'play', 'end']) $(s).hidden = s !== id; S.screen = id; }
 function home() {
   show('start'); $('startP').textContent = tr('startP', { total: Math.min(pairs.length, CONFIG.maxPairs) });
+  // who plays: a labelled dropdown (a setting with more than two values), never a row of buttons to cycle through
   const who = $('who'); who.innerHTML = '';
-  for (const n of [0, 2, 3, 4]) { const b = document.createElement('button'); b.className = 'small'; b.textContent = n ? tr('teamsN', { n }) : tr('solo'); b.setAttribute('aria-pressed', String(S.teams === n)); b.onclick = () => { S.teams = n; home(); $('go').focus(); }; who.appendChild(b); }
+  for (const n of [0, 2, 3, 4]) { const o = document.createElement('option'); o.value = String(n); o.textContent = n ? tr('teamsN', { n }) : tr('solo'); who.appendChild(o); }
+  who.value = String([0, 2, 3, 4].includes(S.teams) ? S.teams : 0); S.teams = Number(who.value);
   $('go').focus({ preventScroll: true });
 }
 function layout(n) {
@@ -253,11 +254,13 @@ function useEditor() { const r = fromLines($('editText').value); if (r.error) { 
 // ---- buttons and keys ---------------------------------------------------------------------------------------------
 $('go').onclick = begin; $('again').onclick = begin; $('menu').onclick = home;
 $('editBtn').onclick = openEditor; $('editCancel').onclick = closeEditor; $('editUse').onclick = useEditor;
+$('who').onchange = () => { const n = Number($('who').value); if ([0, 2, 3, 4].includes(n)) S.teams = n; };
 $('sound').onclick = () => { soundOn = !soundOn; $('sound').setAttribute('aria-pressed', String(soundOn)); sfx('click'); };
 $('full').onclick = () => { try { if (B.fullscreen) B.fullscreen(); } catch (e) { /* not here */ } };
 addEventListener('resize', () => { if (S.screen === 'play') layout(S.cards.length); });
 addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target && e.target.tagName === 'SELECT') return;   // a dropdown keeps its own keys (letters, arrows, Enter)
   if (!$('editor').hidden) { if (e.key === 'Escape') { e.preventDefault(); closeEditor(); } return; }
   const k = e.key, rtl = document.documentElement.dir === 'rtl';
   if (k === 'f' || k === 'F') { $('full').click(); return; }

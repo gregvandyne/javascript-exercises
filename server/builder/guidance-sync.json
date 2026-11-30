@@ -5,7 +5,7 @@
       "id": "canvas-kit",
       "watch": ["canvas/src/**", "canvas/SHIPPED.json"],
       "guidance": ["docs/canvas-api.md builder:rules (node scripts/build-canvas-rules.js -> server/builder/canvas-rules.js)", "server/builder/plan.js HELP_BRIEF", "server/services/companion.js (the help modes line)"],
-      "note": "Oomba Canvas 1.7.0: Guided moves on by itself on a right step or digit and finishes a right answer with no Check; a wrong one is only marked Not yet and never counts. Other modes judge only on Check, a problem counts once, the last column takes 16 either way. Never hand-build step checking."
+      "note": "Oomba Canvas 1.7.0: Guided moves on by itself on a right step or digit and finishes a right answer with no Check; a wrong one is only marked Not yet and never counts. Other modes judge only on Check, a problem counts once, the last column takes 16 either way. Never hand-build step checking. The kit draws every control; never add one of your own (no timers)."
     },
     {
       "id": "oomba-kit",
@@ -61,7 +61,7 @@
       "id": "builder-starters",
       "watch": ["server/builder/templates/**", "starter/**"],
       "guidance": ["server/builder/prompt.js", "server/builder/catalog.js", "server/builder/plan.js (the type briefs)"],
-      "note": "The Builder starts each game kind from its starter (start_from_template) and edits its data; the briefs in plan.js describe what each starter does."
+      "note": "The Builder starts each game kind from its starter (start_from_template) and edits its data; the briefs in plan.js describe what each starter does. Settings with more than two values are labelled dropdowns (Class Quiz Timer, Quiet Stars goal, Memory Match teams), never cycling buttons, and every button stays readable in every state (plan.js CONTROLS_RULE, the Look in prompt.js)."
     },
     {
       "id": "lessons",
