@@ -12,7 +12,7 @@
   --bg:#F4F1E6; --bg-2:#F9F6EB; --card:#FFFDF2; --text:#141414; --text-2:#3B3A35; --muted:#5B584F;
   --mint:#66C792; --mint-hover:#58BC86; --leaf:#1F9D63; --link:#14744A; --mint-soft:#E1F1E1;
   --spark:#FFD23F; --spark-press:#C99A00; --spark-soft:#FFF3C4;
-  --line:#E2DDCB; --line-2:#CFC9B4; --ink:#141414; --on-ink:#FFFDF2; --hover:#EFEBDC;
+  --line:#E2DDCB; --line-2:#CFC9B4; --solid:#141414; --on-solid:#FFFDF2; --hover:#EFEBDC; --step-ring:transparent;
   --dot:rgba(102,199,146,.28); --focus:#141414; --bar-bg:rgba(244,241,230,.88);
   --shadow:0 1px 0 rgba(20,20,20,.04),0 4px 16px rgba(20,20,20,.06); --shadow-lg:0 24px 60px -24px rgba(20,20,20,.28);
   --font:"Bricolage Grotesque",system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
@@ -22,14 +22,14 @@
 /* the app's dark mode: picked on the site, or the device's own choice when nothing was picked */
 @media (prefers-color-scheme:dark){:root:not([data-theme="light"]){
   --bg:#141414; --bg-2:#1A1A18; --card:#1E1E1B; --text:#FFFDF2; --text-2:#E3DED0; --muted:#B8B3A1;
-  --link:#66C792; --mint-soft:#1E3326; --spark-soft:#352E14; --line:#36352F; --line-2:#4A4840; --ink:#FFFDF2; --on-ink:#141414; --hover:#2C2C27;
+  --link:#66C792; --mint-soft:#1E3326; --spark-soft:#352E14; --line:#36352F; --line-2:#4A4840; --solid:#FFFDF2; --on-solid:#141414; --hover:#2C2C27; --step-ring:#4A4840;
   --dot:rgba(102,199,146,.2); --focus:#FFD23F; --bar-bg:rgba(20,20,20,.86);
   --shadow:0 1px 0 rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.32); --shadow-lg:0 24px 60px -24px rgba(0,0,0,.75);
   color-scheme:dark;
 }}
 :root[data-theme="dark"]{
   --bg:#141414; --bg-2:#1A1A18; --card:#1E1E1B; --text:#FFFDF2; --text-2:#E3DED0; --muted:#B8B3A1;
-  --link:#66C792; --mint-soft:#1E3326; --spark-soft:#352E14; --line:#36352F; --line-2:#4A4840; --ink:#FFFDF2; --on-ink:#141414; --hover:#2C2C27;
+  --link:#66C792; --mint-soft:#1E3326; --spark-soft:#352E14; --line:#36352F; --line-2:#4A4840; --solid:#FFFDF2; --on-solid:#141414; --hover:#2C2C27; --step-ring:#4A4840;
   --dot:rgba(102,199,146,.2); --focus:#FFD23F; --bar-bg:rgba(20,20,20,.86);
   --shadow:0 1px 0 rgba(0,0,0,.3),0 4px 16px rgba(0,0,0,.32); --shadow-lg:0 24px 60px -24px rgba(0,0,0,.75);
   color-scheme:dark;
@@ -130,7 +130,8 @@ button{font:inherit;color:inherit}
 .lp-more{display:inline-flex;align-items:center;gap:6px;margin-top:16px;font-weight:750;text-decoration:none;color:var(--link)}
 .lp-more:hover{text-decoration:underline}
 .lp-chip{display:inline-flex;align-items:center;gap:6px;padding:4px 12px;border-radius:999px;font-size:13px;font-weight:750;background:var(--mint-soft);color:var(--link)}
-.lp-chip-ai{background:#141414;color:#FFFDF2;letter-spacing:.04em}
+/* The AI chip: ink on cream, cream on ink in the dark theme (as the app's); the --solid/--on-solid tokens flip. */
+.lp-chip-ai{background:var(--solid);color:var(--on-solid);letter-spacing:.04em}
 .lp-plan{display:inline-flex;align-items:center;gap:6px;margin-top:14px;padding:5px 12px;border-radius:999px;font-size:14px;font-weight:650;color:var(--text-2);background:var(--card);box-shadow:inset 0 0 0 1px var(--line-2)}
 .lp-plan a{color:var(--link);font-weight:750}
 
@@ -298,7 +299,7 @@ button{font:inherit;color:inherit}
 .lp-step.done i{background:var(--mint);box-shadow:none;color:#141414}
 .lp-step[aria-current="step"]{background:#141414;color:#FFFDF2;box-shadow:none}
 .lp-step[aria-current="step"] i{background:var(--spark);color:#141414;box-shadow:none}
-:root[data-theme="dark"] .lp-step[aria-current="step"]{box-shadow:inset 0 0 0 2px #4A4840}
+.lp-step[aria-current="step"]{box-shadow:inset 0 0 0 2px var(--step-ring)}
 .lp-tsteps{display:grid;gap:40px}
 .lp-tstep{position:relative}
 .lp-tstage{--vh:75;--ih:62.55;position:relative;aspect-ratio:4/3;overflow:hidden;border-radius:16px;border:1px solid var(--line-2);background:var(--bg-2);box-shadow:var(--shadow-lg);container-type:inline-size;touch-action:pan-y}
@@ -453,9 +454,6 @@ button{font:inherit;color:inherit}
   .lp-tcam{transition:none}
 }
 @media (forced-colors:active){.lp-ring{forced-color-adjust:none}}
-/* The AI chip is ink on cream in the dark theme (as the app's). */
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]) .lp-chip-ai{background:#FFFDF2;color:#141414}}
-:root[data-theme="dark"] .lp-chip-ai{background:#FFFDF2;color:#141414}
 /* Google Classroom (#classroom, only while it is on): the list, then the gradebook and feedback screens
    (views/teacher-loop.js loopShots). */
 .lp-gc{padding:clamp(20px,2.4vw,28px)}
