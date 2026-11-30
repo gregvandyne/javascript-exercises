@@ -104,6 +104,11 @@ for (const [vp, dark] of [[{ width: 1440, height: 900 }, false], [{ width: 390, 
     assert.equal(await page.isVisible('#hr-oonote'), false);
     await btn.click(); await page.mouse.click(vp.width - 20, vp.height / 2);
     assert.equal(await page.isVisible('#hr-oonote'), false);
+    // the Plan drawer: no "Plan today in the Oomba chat" without the chat
+    await page.click('#hr-rail [data-hrrail="plan"]');
+    await page.waitForSelector('#hr-planmenu .hr-pm-body');
+    assert.equal(await count(page, '#hr-planmenu [data-hrplan="ask"]'), 0, 'no Plan today in the Oomba chat');
+    await page.click('#hr-rail [data-hrrail="plan"]');
     // See plans goes to /plans
     await btn.click();
     await Promise.all([page.waitForURL(/\/plans/), page.click('#hr-oonote a')]);
@@ -119,6 +124,8 @@ test('staff with the chat see the real Oomba button and no note', { timeout: 120
   assert.equal(await count(page, '#hr-rail [data-hroomba]'), 1);
   assert.equal(await count(page, '#hr-rail [data-hroonote]'), 0);
   assert.equal(await count(page, '#hr-oonote'), 0);
+  await page.click('#hr-rail [data-hrrail="plan"]');
+  await page.waitForSelector('#hr-planmenu [data-hrplan="ask"]');
   assert.deepEqual(errors, []);
   await ctx.close();
 });

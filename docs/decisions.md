@@ -19477,7 +19477,8 @@ MANIPULATIVES_USERS). Before this a teacher without the chat simply had no Oomba
   short note: "Oomba, your AI helper, comes with the Teacher plan." with See plans (/plans) and a close button. No price,
   no other plan name, never a badge, a toast or opening by itself.
 - **Guidance**: the hub-plan how-to (companion-help.js), docs/homeroom.md and CLAUDE.md say Oomba is part of the Teacher
-  plan; the Hub's first-run guide skips its Oomba step for teachers without the chat. The chat's own prompt is unchanged
+  plan; the Hub's first-run guide skips its Oomba step for teachers without the chat, and the Plan drawer hides
+  "Plan today in the Oomba chat" for them (the rest of the drawer stays). The chat's own prompt is unchanged
   (it only answers people who have it).
 - Tests: tests/unit/hub-oomba-note.test.js (who gets it) and hub-oomba-note-browser.test.js (the item and its note).
 
