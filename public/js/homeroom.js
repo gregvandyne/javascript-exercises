@@ -68,6 +68,7 @@ import { wireCatalog, catalogSheet, noteRecent } from '/js/homeroom-catalog.js';
 import { liveHost } from '/js/homeroom-livegame.js';
 import { multiSelect } from '/js/homeroom-multi.js';
 import { tour } from '/js/homeroom-tour.js';
+import { hubLayout, fitDock, SVG } from '/js/homeroom-hub.js';
 import { AREA, DESK, TEAM_DESK, TEAM_MAX, PRESETS, GROUP_COLORS, GROUPS_MAX, GROUP_NAME_MAX, FRAME, layout, clampSeat, boardSize, frameOf, cleanFrame, tdeskOf, seatsTop } from '/js/homeroom-seats.js';
 
 const D = pageData();
@@ -82,6 +83,9 @@ const phone = () => window.matchMedia('(max-width: 819px)').matches;
 const tm = (k, v) => t(`js.manip-room.${k}`, v);
 const th = (k, v) => t(`js.homeroom.${k}`, v);
 const tw = (k, v) => t(`js.homeroom-watch.${k}`, v);
+const tu = (k, v) => t(`js.homeroom.hub.${k}`, v);
+const tlv = (k, v) => t(`js.homeroom-live.${k}`, v);
+const tpl = (k, v) => t(`js.homeroom-plan.${k}`, v);
 const newId = () => Math.random().toString(36).slice(2, 10);
 
 const room = D.room || {};
@@ -92,7 +96,7 @@ const H = {
   // the teacher's area as the teacher sized it ({ x, y, w, h } board pixels; AREA for a board never resized)
   frame: frameOf(room.area || {}),
   view: { x: 0, y: 0, z: 0.5 }, mode: 'move', hist: [], redo: [], sels: [], edit: false, gesture: null, pointers: new Map(),
-  justPanned: false, menuOpen: false, seatsOpen: false, deskSel: null, live: D.live || null, liveBusy: false,
+  justPanned: false, menuOpen: false, seatsOpen: false, dockFold: 0, deskSel: null, live: D.live || null, liveBusy: false,
   ho: { handouts: [], desks: {}, tools: [], room: null, att: {}, asks: [], ...(D.handouts || {}) }, pick: null, drag: null, giving: false, lessons: Array.isArray(D.lessons) ? D.lessons : [],
   teams: Array.isArray(room.teams) ? room.teams : [], teamPick: null, staged: Array.isArray(D.staged) ? D.staged : [], away: false,
   // step 4c: the class's K-2 setting ({ mode, auto, on }) and each student's own ({ id: 'on' | 'off' })
@@ -321,9 +325,10 @@ function zoomAt(f, sx, sy) { H.view = zoomAround(H.view, f, sx, sy, Math.min(Z_M
 function zoomMid(f) { const s = size(); zoomAt(f, s.w / 2, s.h / 2); }
 /** The free part of the board's box: right of the teacher's desk panel (under it on a phone), under the seat bar. */
 function freeBox() {
-  const s = size(), panel = $('hr-panel'), bar = $('hr-seatbar');
-  const left = !phone() && panel ? panel.offsetWidth + 28 : 8, top = (H.seatsOpen && bar && !bar.hidden ? bar.offsetHeight + 24 : 12);
-  const bottom = phone() && panel ? panel.offsetHeight + 72 : 72;
+  // (the drawers sit beside the board, not over it; the dock floats along its foot)
+  // (and the minimap, above the dock at the bottom right, never over a desk at the fit)
+  const mini = $('hr-mini'), mh = mini && mini.offsetHeight ? mini.offsetHeight + 8 : 0;
+  const s = size(), left = 12, top = 12, bottom = 96 + mh;
   return { left, top, w: Math.max(100, s.w - left - 16), h: Math.max(100, s.h - top - bottom) };
 }
 function fit() {
@@ -366,18 +371,22 @@ function renderTools() {
     : H.mode === 'shape' ? toolStyleHtml('shape', { ...(isLine(pick.k) ? H.style.line : H.style.shape), closed: !isLine(pick.k) }, H.pop && H.pop.for === 'shape' ? H.pop.kind : null) : '';
   // On a phone the pen's (or a shape's) style, undo, redo and Clear the pen are their own bar above the zoom pill
   // (#hr-penbar: icons, 44px targets), not more buttons at the end of the sideways strip.
-  const bar = !!style && phone();
+  // (and wherever the drawer floats over the board: it steps aside while the tool is on)
+  const bar = !!style && (phone() || !!(HUB && HUB.overlay()));
   $('hr-tools').innerHTML = `<div class="hr-toolgrid">${tool('move', iconHtml('👆', { size: 18 }), th('select'))}${tool('note', iconHtml('🗒️', { size: 18 }), tm('note'))}${tool('text', '<b class="mp-tglyph">T</b>', tm('text'))}${tool('pen', iconHtml('✎', { size: 18 }), tm('pen'))}${tool('erase', GL.eraser, th('erase.tool'))}
       ${tool('shape', shapeIcon(pick.id, 20), tb('shapes'), ` aria-haspopup="true" aria-expanded="${shapeOpen}" title="${esc(tb('shapes'))}"`)}
       ${act('undo', GL.undo, tm('undo'), !H.hist.length)}${act('redo', GL.redo, tb('redo'), !H.redo.length)}${act('paste', GL.paste, tb('paste'), false)}</div>
     ${style && !bar ? `<div class="row rm-pens hr-toolrow">${style}${H.mode === 'pen' || H.mode === 'erase' ? btn('chip', 'data-hr="clearpen"', esc(tm('clearPen'))) : ''}</div>` : ''}
     <p class="hr-toolhint small">${esc(H.mode === 'move' ? tb('hintSelect') : H.mode === 'pen' ? th('hintDraw') : H.mode === 'erase' ? th('erase.hint') : H.mode === 'shape' ? tb('hintShape') : th('hintPlace'))}</p>`;
   let pb = $('hr-penbar');
+  // (narrow: the tool's bar takes the dock's place at the foot of the board while the tool is on; Select ends it)
+  $('homeroom')?.classList.toggle('hr-toolon', bar);
   if (!bar) { if (pb) { pb.hidden = true; pb.innerHTML = ''; } return; }
   if (!pb) { pb = document.createElement('div'); pb.id = 'hr-penbar'; pb.className = 'rm-float hr-penbar'; pb.setAttribute('role', 'toolbar'); board.after(pb); }
   pb.setAttribute('aria-label', H.mode === 'pen' ? tm('pen') : H.mode === 'erase' ? th('erase.tool') : tb('shapes'));
   const icon = (k, glyph, label, dis) => btn('hr-pbb', `data-hr="${k}" aria-label="${esc(label)}" title="${esc(label)}"${dis ? ' disabled' : ''}`, glyph);
-  pb.innerHTML = `${style}${icon('undo', GL.undo, tm('undo'), !H.hist.length)}${icon('redo', GL.redo, tb('redo'), !H.redo.length)}${H.mode === 'pen' || H.mode === 'erase' ? icon('clearpen', GL.clear, tm('clearPen'), !H.ann.strokes.length && !H.ink.length) : ''}`;
+  // (Select first: the tool goes off from here, the drawer stays shut)
+  pb.innerHTML = `${btn('hr-pbb', `data-hrmode="move" aria-label="${esc(th('select'))}" title="${esc(th('select'))}"`, iconHtml('👆', { size: 20 }))}${style}${icon('undo', GL.undo, tm('undo'), !H.hist.length)}${icon('redo', GL.redo, tb('redo'), !H.redo.length)}${H.mode === 'pen' || H.mode === 'erase' ? icon('clearpen', GL.clear, tm('clearPen'), !H.ann.strokes.length && !H.ink.length) : ''}`;
   pb.hidden = false;
 }
 function setMode(m, { on = false } = {}) {
@@ -385,10 +394,9 @@ function setMode(m, { on = false } = {}) {
   ed.clear(); if (H.pop && H.pop.for !== 'sel' && !(on && m === 'shape')) ed.closePop();
   board.classList.toggle('inking', H.mode !== 'move'); board.classList.toggle('hr-penon', H.mode === 'pen'); board.classList.toggle('hr-eraseon', H.mode === 'erase');
   if (H.mode !== 'erase') eraserCursor(null);
+  // (narrow: the drawer floats over the board, so it steps aside for the board tool)
+  if (H.mode !== 'move' && HUB && HUB.overlay() && HUB.cur()) HUB.set('', { save: false });
   renderTools(); renderArea();
-  // a phone: the strip shows the board tools from their first one (Select), not cut at the screen's edge
-  const panel = $('hr-panel'), tools = $('hr-tools');
-  if (phone() && panel && tools && H.mode !== 'move') panel.scrollLeft = Math.max(0, tools.offsetLeft - 8);
   worldEl.querySelector('.hr-area')?.classList.toggle('drawing', H.mode !== 'move');
 }
 const snapshot = () => JSON.stringify({ ann: H.ann, shapes: H.shapes, ink: H.ink, frame: H.frame });
@@ -523,10 +531,14 @@ let teamTimer = null;
 function teamMoved(id) { clearTimeout(teamTimer); const tm = teamById(id); if (!tm) return; teamTimer = setTimeout(() => teamsApi({ action: 'move', id, x: tm.x, y: tm.y }), 300); renderMini(); }
 function moveTeamEl(id) { const el = worldEl.querySelector(`.hr-team[data-team="${CSS.escape(id)}"]`), tm = teamById(id); if (el && tm) { el.style.left = `${tm.x}px`; el.style.top = `${tm.y}px`; } }
 function openSeats(on = !H.seatsOpen) {
+  if (on === H.seatsOpen) { if (HUB && on && HUB.cur() !== 'seats') HUB.set('seats'); return; }
   H.seatsOpen = on; H.deskSel = null; H.menuOpen = false; H.teamPick = null; renderMenu();
   if (on && H.pick) setPick(null);
   if (on && H.mode !== 'move') setMode(H.mode);
   renderSeatbar(); renderWorld();
+  // (Arrange seats is the rail's Seats drawer: opening one opens the other, Done closes both)
+  if (HUB && on && HUB.cur() !== 'seats') HUB.set('seats');
+  if (HUB && !on && HUB.cur() === 'seats') HUB.back();
   if (!on) toast(th('seats.saved', { class: D.className }));
 }
 async function saveSeats(body) {
@@ -547,18 +559,68 @@ function moveDeskEl(sid) {
 }
 
 // ---------------------------------------------------------------- live class
+// The shared bar's status ("● Live · 24 min · 22 of 24 here") and the dock over the board (docs/decisions.md "Hub
+// layout: rail, drawers and dock"): while live, Hands, Pause screens, Bring to me or Back to desks, Look, Projector,
+// More and End class; before class, Start class, the sign-in code, Projector and More. An aide's dock has Hands, Look
+// and Projector (the server refuses them the rest anyway).
 function renderLive() {
-  const el = $('hr-livebtns'), dot = $('hr-live'); if (!el) return;
-  if (dot) dot.hidden = !H.live;
+  const dot = $('hr-live');
   $('homeroom')?.classList.toggle('hr-islive', !!H.live);
   barActs()?.classList.toggle('hr-islive', !!H.live);
-  const L = H.live;
-  // (the yellow button's words in a span: a phone's shared bar shows its icon only, the button keeps its name)
-  const html = LV.topButtons() + (AIDE ? '' : !L ? btn('btn hr-chunk hr-spark', `data-hr="golive" aria-label="${esc(th('everyone'))}"`, `${iconHtml('🏫', { size: 18 })}<span class="hr-sparkt"> ${esc(th('everyone'))}</span>`)
-    : `${btn(`btn hr-chunk hr-pausebtn${L.paused ? ' on' : ''}`, `data-hr="${L.paused ? 'resume' : 'pause'}" aria-pressed="${L.paused}" aria-label="${esc(th(L.paused ? 'resume' : 'pause'))}"`, `${iconHtml('👀', { size: 18 })}<span class="hr-hidephone"> ${esc(th(L.paused ? 'resume' : 'pause'))}</span>`)}
-      ${btn('btn hr-chunk hr-spark', `data-hr="${L.bring ? 'back' : 'bring'}" aria-pressed="${L.bring}" aria-label="${esc(th(L.bring ? 'back' : 'bring'))}"`, `${iconHtml(L.bring ? '🎒' : '🙋', { size: 18 })}<span class="hr-sparkt"> ${esc(th(L.bring ? 'back' : 'bring'))}</span>`)}`);
-  // the poll redraws this every 2 s while live: only when something changed, so the focus stays put
-  if (html !== liveHtml) { liveHtml = html; el.innerHTML = html; }
+  if (dot) {
+    dot.hidden = !H.live;
+    if (H.live) {
+      const min = Math.max(0, Math.round((Date.now() - H.live.since) / 60e3)), hc = LV.here();
+      const html = `<span class="hr-lsdot" aria-hidden="true"></span><b>${esc(tu('live'))}</b><span class="hr-ls-min"> · ${esc(tu('liveMin', { count: min }))}</span>${hc ? `<span class="hr-ls-here"> · ${esc(tu('here', { here: hc.here, of: hc.of }))}</span>` : ''}`;
+      if (dot.dataset.html !== html) { dot.dataset.html = html; dot.innerHTML = html; dot.setAttribute('aria-label', hc ? tu('liveLabelHere', { count: min, here: hc.here, of: hc.of }) : tu('liveLabel', { count: min })); }
+    }
+  }
+  if (HUB) HUB.badge('today', LV.dockState().needs);
+  renderDock();
+}
+/** The dock's buttons: [key, html] in order; foldable ones (fold: true) go into More from the end when it doesn't fit. */
+function dockItems() {
+  const L = H.live, st = LV.dockState(), items = [];
+  const db = (k, attrs, icon, label, extra = '') => btn(`hr-dockb${extra}`, attrs, `${icon}<span class="hr-dockt">${esc(label)}</span>`);
+  if (st.handsOn) items.push({ k: 'hands', html: db('hands', `data-hrpanel="hands" aria-expanded="${st.handsOpen}" aria-label="${esc(tlv('hands.label', { count: st.hands }))}"`, SVG.hands, tlv('hands.button'), ` hr-handsbtn${st.hands ? ' hot' : ''}${st.handsOpen ? ' on' : ''}`).replace('</button>', `${st.hands ? `<span class="hr-count hr-dockn" aria-hidden="true">${st.hands}</span>` : ''}</button>`) });
+  if (L && !AIDE) {
+    items.push({ k: 'pause', fold: 4, label: th(L.paused ? 'resume' : 'pause'), html: db('pause', `data-hr="${L.paused ? 'resume' : 'pause'}" aria-pressed="${L.paused}"`, L.paused ? SVG.resume : SVG.pause, th(L.paused ? 'resume' : 'pause'), L.paused ? ' on' : '') });
+    items.push({ k: 'bring', fold: 3, label: L.bring ? th('back') : tu('bring'), html: db('bring', `data-hr="${L.bring ? 'back' : 'bring'}" aria-pressed="${L.bring}"${L.bring ? '' : ` aria-label="${esc(th('bring'))}"`}`, L.bring ? SVG.back : SVG.bring, L.bring ? th('back') : tu('bring'), L.bring ? ' on' : '') });
+  }
+  if (L) items.push({ k: 'look', fold: 2, label: tu('look'), html: db('look', `data-hr="look" aria-haspopup="dialog" aria-pressed="${st.looking}" aria-label="${esc(tu('lookLabel'))}"`, SVG.look, tu('look'), st.looking ? ' on' : '') });
+  if (!L && !AIDE) {
+    items.push({ k: 'start', pin: true, html: btn('hr-dockstart', `data-hr="golive" aria-label="${esc(th('everyone'))}"`, `${SVG.start}<span>${esc(tu('startClass'))}</span>`) });
+    items.push({ k: 'signin', fold: 2, label: tu('signin'), html: db('signin', `data-hr="signin" aria-haspopup="dialog" aria-label="${esc(th('signin'))}"`, SVG.signin, tu('signin')) });
+  }
+  items.push({ k: 'projector', fold: 1, label: tu('projector'), href: projectorHref(), html: `<a class="hr-dockb" href="${esc(projectorHref())}" target="_blank" rel="noopener" data-hr="projector" aria-label="${esc(th('projector'))}">${SVG.projector}<span class="hr-dockt">${esc(tu('projector'))}</span></a>` });
+  return items;
+}
+const projectorHref = () => `/class/${encodeURIComponent(D.classId)}/hub/projector`;
+function renderDock() {
+  const el = $('hr-dock'); if (!el) return;
+  const items = dockItems(), foldable = items.filter(x => x.fold).sort((a, b) => a.fold - b.fold);
+  const draw = fold => {
+    const out = new Set(foldable.slice(0, fold).map(x => x.k));
+    H.dockFolded = items.filter(x => out.has(x.k));
+    const hasMore = menuItems().length > 0;
+    // (Start class and End class are pinned at the dock's end, outside the part that scrolls on a phone: never a
+    // sideways scroll away)
+    const pinned = [...items.filter(x => x.pin).map(x => x.html), ...(H.live && !AIDE ? [btn('hr-dockend', 'data-hr="end"', `${SVG.end}<span>${esc(th('endClass'))}</span>`)] : [])];
+    const html = `<div class="hr-dockscroll">${items.filter(x => !x.pin && !out.has(x.k)).map(x => x.html).join('')
+      }${hasMore ? btn(`hr-dockb${H.menuOpen ? ' on' : ''}`, `data-hr="menu" aria-expanded="${H.menuOpen}" aria-haspopup="true" aria-controls="hr-menu"`, `${SVG.more}<span class="hr-dockt">${esc(tu('more'))}</span>`) : ''}</div>`
+      + (pinned.length ? `<span class="hr-docksep" aria-hidden="true"></span>${pinned.join('')}` : '');
+    // the poll redraws this every 2 s while live: only when something changed, so the focus stays put
+    if (html !== liveHtml) {
+      const f = document.activeElement && el.contains(document.activeElement) ? document.activeElement.dataset.hr || document.activeElement.dataset.hrpanel : null;
+      liveHtml = html; el.innerHTML = html;
+      if (f) el.querySelector(`[data-hr="${f}"], [data-hrpanel="${f}"]`)?.focus();
+    }
+  };
+  // (fitted again only when its buttons or its room changed: a poll redraws it as it is)
+  const sig = JSON.stringify([items.map(x => x.k), el.parentElement ? el.parentElement.clientWidth : 0, H.live && [H.live.paused, H.live.bring]]);
+  if (sig === H.dockSig) draw(H.dockFold);
+  else { H.dockSig = sig; H.dockFold = fitDock(el, draw, foldable.length); if (HUB) HUB.layout({ quiet: true }); }
+  if (H.menuOpen) renderMenu();
 }
 let liveHtml = '';
 const LIVE_TOAST = { start: 'started', bring: 'bringing', back: 'backToDesks', pause: 'paused', resume: 'resumed', end: 'ended' };
@@ -578,26 +640,32 @@ async function liveAction(action) {
   } catch (e) { toast(e.message, { bad: true }); } finally { H.liveBusy = false; }
 }
 
-// ---------------------------------------------------------------- the ⋯ menu and groups
+// ---------------------------------------------------------------- the dock's More and the groups
+/** More's items: what did not fit in the dock (with its words), then the class's settings and the rest of the old ⋯
+ *  menu (Students sign in, Aides, Sub link for today, K-2 desks, Parents' view, Students drawing, Show me around, Host a
+ *  live lesson). Arrange seats and Groups are the rail's; Projector and End class are the dock's. */
+function menuItems() {
+  const mi = (k, icon, label, tag = '') => btn('rm-mi', `role="menuitem" data-hr="${k}"`, `${iconHtml(icon, { size: 18 })} ${esc(label)}${tag ? `<span class="hr-mitag">${esc(tag)}</span>` : ''}`);
+  const folded = (H.dockFolded || []).map(x => (x.href ? `<a class="rm-mi" role="menuitem" href="${esc(x.href)}" target="_blank" rel="noopener" data-hr="projector">${SVG[x.k] || ''} ${esc(x.label)}</a>`
+    : btn('rm-mi', `role="menuitem" data-hr="${x.k === 'pause' ? (H.live && H.live.paused ? 'resume' : 'pause') : x.k === 'bring' ? (H.live && H.live.bring ? 'back' : 'bring') : x.k}"`, `${SVG[x.k === 'pause' && H.live && H.live.paused ? 'resume' : x.k === 'bring' && H.live && H.live.bring ? 'back' : x.k] || ''} ${esc(x.label)}`)));
+  if (AIDE) return folded;
+  return [...folded,
+    ...(H.live ? [mi('signin', '🔑', th('signin'))] : []),
+    mi('aides', '🤝', th('helpers.aides')), mi('sublink', '🔗', th('helpers.subMenu')),
+    mi('k2', '🧒', th('k2.menu'), th(H.k2.on ? 'k2.on' : 'k2.off')), mi('parents', '👪', th('parents.menu'), th(H.parents ? 'parents.on' : 'parents.off')),
+    mi('studentdraw', '🖍️', th('draw.menu'), th(MK.st.on ? 'draw.on' : 'draw.off')), mi('tour', '🧭', th('tourMenu')),
+    ...(D.hostLive ? [`<a class="rm-mi" role="menuitem" href="${esc(D.hostLive)}" data-hr="hostlive">${iconHtml('📡', { size: 18 })} ${esc(th('hostLive'))}</a>`] : [])];
+}
 function renderMenu() {
-  const el = $('hr-menu');
-  document.querySelector('[data-hr="menu"]')?.setAttribute('aria-expanded', String(H.menuOpen));
-  if (!H.menuOpen) { el.innerHTML = ''; return; }
-  el.innerHTML = `<div class="rm-menu panel hr-menu" role="menu"><div class="rm-menu-body">
-    ${AIDE ? '' : `${btn('rm-mi', 'role="menuitem" data-hr="seats"', `${iconHtml('🔀', { size: 18 })} ${esc(th('arrange'))}`)}
-    ${btn('rm-mi', 'role="menuitem" data-hr="groups"', `${iconHtml('🏷️', { size: 18 })} ${esc(th('editGroups'))}`)}
-    ${btn('rm-mi', 'role="menuitem" data-hr="signin"', `${iconHtml('🔑', { size: 18 })} ${esc(th('signin'))}`)}
-    ${btn('rm-mi', 'role="menuitem" data-hr="aides"', `${iconHtml('🤝', { size: 18 })} ${esc(th('helpers.aides'))}`)}
-    ${btn('rm-mi', 'role="menuitem" data-hr="sublink"', `${iconHtml('🔗', { size: 18 })} ${esc(th('helpers.subMenu'))}`)}
-    ${btn('rm-mi', 'role="menuitem" data-hr="k2"', `${iconHtml('🧒', { size: 18 })} ${esc(th('k2.menu'))}<span class="hr-mitag">${esc(th(H.k2.on ? 'k2.on' : 'k2.off'))}</span>`)}
-    ${btn('rm-mi', 'role="menuitem" data-hr="parents"', `${iconHtml('👪', { size: 18 })} ${esc(th('parents.menu'))}<span class="hr-mitag">${esc(th(H.parents ? 'parents.on' : 'parents.off'))}</span>`)}
-    ${btn('rm-mi', 'role="menuitem" data-hr="studentdraw"', `${iconHtml('🖍️', { size: 18 })} ${esc(th('draw.menu'))}<span class="hr-mitag">${esc(th(MK.st.on ? 'draw.on' : 'draw.off'))}</span>`)}`}
-    ${AIDE ? '' : btn('rm-mi', 'role="menuitem" data-hr="tour"', `${iconHtml('🧭', { size: 18 })} ${esc(th('tourMenu'))}`)}
-    ${D.hostLive && !AIDE ? `<a class="rm-mi" role="menuitem" href="${esc(D.hostLive)}" data-hr="hostlive">${iconHtml('📡', { size: 18 })} ${esc(th('hostLive'))}</a>` : ''}
-    <a class="rm-mi" role="menuitem" href="/class/${esc(encodeURIComponent(D.classId))}/hub/projector" target="_blank" rel="noopener" data-hr="projector">${iconHtml('📽️', { size: 18 })} ${esc(th('projector'))}</a>
-    ${H.live && !AIDE ? btn('rm-mi hr-end', 'role="menuitem" data-hr="end"', `${iconHtml('⏹️', { size: 18 })} ${esc(th('endClass'))}`) : ''}</div></div>`;
-  placePopover(el.firstElementChild, document.querySelector('[data-hr="menu"]'));
-  el.querySelector('button')?.focus();
+  const el = $('hr-menu'), b = document.querySelector('#hr-dock [data-hr="menu"]');
+  b?.setAttribute('aria-expanded', String(H.menuOpen)); b?.classList.toggle('on', H.menuOpen);
+  if (!H.menuOpen || !b) { H.menuOpen = false; el.innerHTML = ''; el.dataset.html = ''; return; }
+  const html = `<div class="rm-menu panel hr-menu" role="menu" aria-label="${esc(tu('more'))}"><div class="rm-menu-body">${menuItems().join('')}</div></div>`;
+  if (el.dataset.html === html && el.firstElementChild) { placePopover(el.firstElementChild, b); return; }
+  const had = el.contains(document.activeElement);
+  el.dataset.html = html; el.innerHTML = html;
+  placePopover(el.firstElementChild, b);
+  if (!had) el.querySelector('button, a')?.focus();
 }
 // K-2 desks (step 4c): by the class's grade (on for K, 1 and 2), on or off for the whole class; one student's own from
 // the desk's menu.
@@ -676,10 +744,17 @@ async function signinSheet() {
   try { const r = await api(`/api/homeroom/${encodeURIComponent(D.classId)}/signin`); signinBox(el, D.classId, r.signin, { panelLink: true }); }
   catch (e) { el.innerHTML = `<p class="err">${esc(e.message)}</p>`; }
 }
-function groupsSheet() {
-  H.menuOpen = false; renderMenu();
-  let groups = H.groups.map(g => ({ ...g, name: groupName(g) })), members = { ...H.members };
-  const draw = () => `<p class="small muted">${esc(th('groupsLead'))}</p>
+// Groups, in the rail's Groups drawer: names, colors and who is in each, kept with Save (the drawer stays open).
+const GF = { groups: [], members: {} };
+function groupsDrawer(body) {
+  if (!body) return;
+  GF.groups = H.groups.map(g => ({ ...g, name: groupName(g) })); GF.members = { ...H.members };
+  body.innerHTML = groupsHtml();
+  if (!body.dataset.wired) { body.dataset.wired = '1'; body.addEventListener('click', groupsClick); }
+}
+function groupsHtml() {
+  const { groups, members } = GF;
+  return `<p class="small muted">${esc(th('groupsLead'))}</p>
     <ol class="hr-glist">${groups.map((g, i) => `<li><span class="rm-dot" style="--c:${esc(g.color)}"></span>
       <label class="sr-only" for="hrg-${i}">${esc(th('groupName', { n: i + 1 }))}</label><input class="input input-sm" id="hrg-${i}" data-gname="${i}" maxlength="${GROUP_NAME_MAX}" value="${esc(g.name)}">
       <span class="hr-swatches" role="radiogroup" aria-label="${esc(th('groupColor', { n: i + 1 }))}">${GROUP_COLORS.map((c, k) => `<button type="button" class="hr-sw${g.color === c ? ' on' : ''}" role="radio" aria-checked="${g.color === c}" data-gcolor="${i}:${c}" style="background:${c}" aria-label="${esc(th('colorN', { n: k + 1 }))}"></button>`).join('')}</span>
@@ -689,11 +764,12 @@ function groupsSheet() {
     ${H.students.length ? `<ul class="plain hr-gstudents">${H.students.map(s => `<li><label for="hrm-${esc(s.id)}"><bdi>${esc(s.name)}</bdi></label><select class="input input-sm" id="hrm-${esc(s.id)}" data-gmember="${esc(s.id)}">
       <option value="">${esc(th('noGroup'))}</option>${groups.map(g => `<option value="${esc(g.id)}"${members[s.id] === g.id ? ' selected' : ''}>${esc(g.name || th('groups.unnamed'))}</option>`).join('')}</select></li>`).join('')}</ul>` : `<p class="small muted">${esc(th('noStudents'))}</p>`}
     <div class="row hr-gacts">${btn('btn btn-primary', 'data-gsave', esc(th('save')))}</div>`;
-  const sh = sheet({ title: `🏷️ ${th('groupsTitle')}`, content: draw() });
-  const body = sh.el.querySelector('.sheet-body');
+}
+async function groupsClick(e) {
+  const body = e.currentTarget, { groups, members } = GF;
   const read = () => { for (const inp of body.querySelectorAll('[data-gname]')) groups[+inp.dataset.gname].name = inp.value; for (const sel of body.querySelectorAll('[data-gmember]')) { if (sel.value) members[sel.dataset.gmember] = sel.value; else delete members[sel.dataset.gmember]; } };
-  const redraw = () => { body.innerHTML = draw(); };
-  body.addEventListener('click', async e => {
+  const redraw = () => { body.innerHTML = groupsHtml(); };
+  {
     const c = e.target.closest('[data-gcolor]');
     if (c) { read(); const [i, col] = c.dataset.gcolor.split(':'); groups[+i].color = col; redraw(); body.querySelector(`[data-gcolor="${i}:${col}"]`)?.focus(); return; }
     const del = e.target.closest('[data-gdel]');
@@ -710,10 +786,10 @@ function groupsSheet() {
       if (out.some(g => !g.name && !g.key)) { toast(th('needName'), { bad: true }); return; }
       try {
         const r = await api(`/api/homeroom/${encodeURIComponent(D.classId)}/groups`, { method: 'POST', body: { groups: out, members } });
-        H.groups = r.groups; H.members = r.members; sh.close(); renderChips(); renderWorld(); toast(th('groupsSaved'));
+        H.groups = r.groups; H.members = r.members; renderChips(); renderWorld(); toast(th('groupsSaved')); groupsDrawer(body);
       } catch (err) { toast(err.message, { bad: true }); }
     }
-  });
+  }
 }
 
 // ---------------------------------------------------------------- handing out (step 2a)
@@ -725,11 +801,14 @@ function setPick(p) {
   for (const b of document.querySelectorAll('[data-hritem]')) b.setAttribute('aria-pressed', String(!!p && b.dataset.hritem === p.id));
   $('homeroom').classList.toggle('hr-picking', !!p);
   $('homeroom').classList.toggle('hr-picking-mine', !!(p && p.staged));
+  // (narrow: the drawer floats over the board, so it steps aside for the tap on a desk; while a finger drags out of it,
+  // it only hides, so the drag goes on, and shuts at the drop)
+  if (p && HUB && HUB.overlay() && HUB.cur()) { if (H.drag && H.drag.ghost && !H.drag.dropped) $('homeroom').classList.add('hr-drawer-away'); else HUB.set('', { save: false }); }
   renderGivebar();
 }
 function renderGivebar() {
   let el = $('hr-givebar');
-  if (!el) { el = document.createElement('div'); el.id = 'hr-givebar'; el.className = 'hr-givebar'; el.setAttribute('role', 'status'); $('hr-seatbar').after(el); }
+  if (!el) { el = document.createElement('div'); el.id = 'hr-givebar'; el.className = 'hr-givebar'; el.setAttribute('role', 'status'); $('hr-board').after(el); }
   el.hidden = !H.pick || H.seatsOpen || H.giving;
   // The groups and Whole class again in the bar, so they are one tap away wherever the panel is scrolled (a phone).
   const onMine = H.pick && H.staged.some(x => x.pick === H.pick.id);
@@ -931,7 +1010,7 @@ function dragStart(e) {
   // (the phone's Find lessons sheet, public/js/homeroom-catalog.js: it scrolls up and down, and steps aside once a drag
   // starts so the board shows; it closes at the drop)
   const sheetBg = item.closest('.sheet-bg');
-  H.drag = { p: (MS.has(item.dataset.hritem) && MS.pick()) || pickFrom(item), sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, id: e.pointerId, ghost: null, dropped: false, touch, armed: !touch, strip: !sheetBg && phone(), sheetBg, v: { x: 0, y: 0 } };
+  H.drag = { p: (MS.has(item.dataset.hritem) && MS.pick()) || pickFrom(item), sx: e.clientX, sy: e.clientY, x: e.clientX, y: e.clientY, id: e.pointerId, ghost: null, dropped: false, touch, armed: !touch, strip: false, sheetBg, v: { x: 0, y: 0 } };
   if (touch) H.drag.hold = setTimeout(() => { const d = H.drag; if (d && d.id === e.pointerId && !d.ghost && !d.dropped) { d.armed = true; lift(d); } }, HOLD_MS);
 }
 function stagedDragStart(e) {
@@ -961,9 +1040,14 @@ function markTarget(d) {
 }
 /** The Find lessons sheet a drag came from: closed once the item is dropped (or back if nothing was dragged). */
 function sheetDone(d) { if (d.sheetBg && d.sheetBg.isConnected) { if (d.ghost) d.sheetBg.querySelector('.close')?.click(); else { d.sheetBg.style.visibility = ''; d.sheetBg.style.pointerEvents = ''; } } }
+/** A drag out of a floating drawer ended: the drawer, hidden while it went on, shuts. */
+function drawerBack() {
+  const root = $('homeroom'); if (!root.classList.contains('hr-drawer-away')) return;
+  root.classList.remove('hr-drawer-away'); if (HUB) HUB.set('', { save: false });
+}
 function cancelDrag() {
   const d = H.drag; if (!d) return;
-  clearTimeout(d.hold); sheetDone(d); d.ghost?.remove(); H.drag = null; $('homeroom').classList.remove('hr-dragging');
+  clearTimeout(d.hold); sheetDone(d); d.ghost?.remove(); H.drag = null; $('homeroom').classList.remove('hr-dragging'); drawerBack();
   for (const el of document.querySelectorAll('.hr-droptarget')) el.classList.remove('hr-droptarget');
 }
 /** Near the free part of the board's edges (not over the panel or the bars), the board pans toward that edge. */
@@ -1006,7 +1090,7 @@ function dragEnd(e) {
   const d = H.drag; if (!d || d.dropped || (e.pointerId !== undefined && e.pointerId !== d.id)) return;
   clearTimeout(d.hold);
   if (!d.ghost) { H.drag = null; return; }
-  sheetDone(d); d.ghost.remove(); d.dropped = true; d.v = { x: 0, y: 0 };
+  sheetDone(d); d.ghost.remove(); d.dropped = true; d.v = { x: 0, y: 0 }; drawerBack();
   $('homeroom').classList.remove('hr-dragging');
   for (const el of document.querySelectorAll('.hr-droptarget')) el.classList.remove('hr-droptarget');
   H.justPanned = false;
@@ -1117,8 +1201,8 @@ async function pollHandouts() {
 }
 
 // ---------------------------------------------------------------- input
-const UI = 'button, a, input, select, textarea, label, .hr-panel, .hr-seatbar, .rm-float, .rm-menu, .hr-seltools, .hr-pop';
-const PEN_UI = '.hr-panel, .hr-seatbar, .rm-float, .rm-menu, .hr-seltools, .hr-pop, .hr-penbar, .hr-givebar, .hr-fl, .hr-outnotes, .hr-plan, .hr-player';
+const UI = 'button, a, input, select, textarea, label, .hr-panel, .hr-drawer, .hr-dock, .hr-seatbar, .rm-float, .rm-menu, .hr-seltools, .hr-pop';
+const PEN_UI = '.hr-panel, .hr-drawer, .hr-dock, .hr-seatbar, .rm-float, .rm-menu, .hr-seltools, .hr-pop, .hr-penbar, .hr-givebar, .hr-fl, .hr-outnotes, .hr-plan, .hr-player';
 function down(e) {
   H.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (H.pointers.size === 2) { if (H.gesture && (H.gesture.kind === 'ink' || H.gesture.kind === 'bink' || H.gesture.kind === 'erase')) inkCancel(H.gesture); const [a, b] = [...H.pointers.values()]; H.gesture = { kind: 'pinch', d: Math.hypot(a.x - b.x, a.y - b.y), cx: (a.x + b.x) / 2, cy: (a.y + b.y) / 2 }; return; }
@@ -1282,6 +1366,7 @@ function togglePick(sid) {
 function click(e) {
   if (H.justPanned) { H.justPanned = false; if (!e.target.closest(UI)) return; }
   const sp = e.target.closest('[data-hrsplit]'); if (sp) { splitTeam(sp.dataset.hrsplit); return; }
+  const su = e.target.closest('[data-hrsup]'); if (su) { HLP.deskMenu(su.dataset.hrsup); return; }
   if (LV.click(e)) return;
   if (giveClick(e)) return;
   const mode = e.target.closest('[data-hrmode]');
@@ -1302,12 +1387,13 @@ function click(e) {
   else if (k === 'paste') ed.pasteButton();
   else if (k === 'clearpen') { if (H.ann.strokes.length || H.ink.length) { remember(); H.ann.strokes = []; H.ink = []; renderArea(); queueSave(); } }
   else if (k === 'seats') openSeats(true);
+  else if (k === 'look') lookPicker();
   else if (k === 'seatsdone') openSeats(false);
   else if (k === 'teampick') { H.teamPick = []; H.deskSel = null; renderSeatbar(); renderWorld(); }
   else if (k === 'teamcancel') { H.teamPick = null; renderSeatbar(); renderWorld(); }
   else if (k === 'teammake') makeTeam();
   else if (k === 'menu') { H.menuOpen = !H.menuOpen; renderMenu(); }
-  else if (k === 'groups') groupsSheet();
+  else if (k === 'groups') { if (HUB) HUB.set('groups', { focus: true }); }
   else if (k === 'pickbook') bookSheet();
   else if (k === 'catalog') catalogSheet(b => { if (H.seatsOpen) openSeats(false); setPick(pickFrom(b)); }, { select: MS, other: (e, close) => { if (!e.target.closest('[data-hr="build"], [data-hrlmore]')) return false; close(); giveClick(e); return true; } });
   else if (k === 'signin') signinSheet();
@@ -1325,10 +1411,11 @@ function keys(e) {
     if (H.pick && !H.giving) { setPick(null); return; }
     if (LGH && LGH.escape()) return;
     if (LV.escape()) return;
-    if (H.menuOpen) { H.menuOpen = false; renderMenu(); document.querySelector('[data-hr="menu"]')?.focus(); return; }
+    if (H.menuOpen) { H.menuOpen = false; renderMenu(); document.querySelector('#hr-dock [data-hr="menu"]')?.focus(); return; }
     if (H.teamPick) { H.teamPick = null; renderSeatbar(); renderWorld(); return; }
     if (H.seatsOpen) { openSeats(false); return; }
     if (H.mode !== 'move') { setMode(H.mode); return; }
+    if (HUB && HUB.cur() && (HUB.overlay() || e.target.closest?.('.hr-drawer'))) { const k = HUB.cur(); HUB.set(''); document.querySelector(`[data-hrrail="${k}"]`)?.focus(); return; }
   }
   if (e.target.matches && e.target.matches('input, textarea, select')) return;
   // Arrange seats from the keyboard: a desk with the focus moves 10 pixels per arrow key (50 with Shift).
@@ -1366,13 +1453,15 @@ const LV = liveBoard({ att: markOf, markAtt: AIDE ? null : markAtt,
   setHo: r => { const ho = hoOf(r); if (JSON.stringify(ho) !== JSON.stringify(H.ho)) { H.ho = ho; renderDesks(); } },
   // look's Open the room: the tool's Manipulatives live room, as its host, in the layer over the board
   openRoom: AIDE ? null : session => PL.open(`lk:${session}`),
+  // Today is the rail's Today drawer (public/js/homeroom-hub.js)
+  todayEl: () => (HUB ? HUB.body('today') : null), openToday: () => { if (HUB) HUB.set('today', { focus: true }); },
 });
 
 // Students' lines on the room (public/js/homeroom-marks.js), over the desks, with whose they are.
 const MK = marksLayer({ url: api2('marks'), svg: () => $('hr-smarks'), size: () => world(), away: () => H.away, every: 6000 });
 MK.st.on = !!D.studentDraw;
 // Step 3c: supports, simpler wording, aides, sub links, While you were out (public/js/homeroom-helpers.js).
-const HLP = helpersOf({ D, H, api2: path => api2(path), aide: AIDE, att: markOf, markAtt, nameOfId, renderDesks: () => renderDesks(), deskSheet: sid => deskSheet(sid), look: sid => LV.look(sid), live: () => !!H.live });
+const HLP = helpersOf({ D, H, api2: path => api2(path), aide: AIDE, att: markOf, markAtt, nameOfId, renderDesks: () => { renderDesks(); renderSupports(); }, deskSheet: sid => deskSheet(sid), look: sid => LV.look(sid), live: () => !!H.live });
 
 /** Another view is on screen: the board keeps its zoom, place and selection; typing ends, menus close, nothing polls. */
 function away() {
@@ -1423,11 +1512,43 @@ const MS = multiSelect({ api2: path => api2(path), setPick: p => setPick(p), who
   onClosed: () => { H.giving = false; renderGivebar(); } });
 // Live games inside Homeroom (public/js/homeroom-livegame.js): hosted in a layer over the board, folded into a pill.
 let LGH = null;
-let PLAN = null, TOUR = null;
+let PLAN = null, TOUR = null, HUB = null;
+/** The dock's Look: who is at their desk now, a tap looks at their screen (homeroom-live.js look(); the student's
+ *  desk shows that the teacher is looking, as when their desk is tapped). */
+function lookPicker() {
+  const list = LV.lookable();
+  const sh = sheet({ title: `👀 ${tu('lookTitle')}`, content: `<div class="hr-lookpick"><p class="small muted">${esc(tu(list.length ? 'lookLead' : 'lookNone'))}</p>
+    ${list.length ? `<ul class="plain hr-lookgrid">${list.map(s => `<li>${btn('btn hr-lookb', `data-hrpick="${esc(s.id)}"`, `<bdi>${esc(s.name)}</bdi>`)}</li>`).join('')}</ul>` : ''}</div>` });
+  sh.el.addEventListener('click', e => { const b = e.target.closest('[data-hrpick]'); if (!b) return; sh.close(); LV.look(b.dataset.hrpick); });
+}
+/** A drawer opened or closed beside the board: the same middle of the board stays in the middle. */
+let boardW = 0;
+function keepCenter() {
+  const w = board.clientWidth;
+  if (boardW && w && w !== boardW && !H.away) { H.view.x += (w - boardW) / 2; applyView(); }
+  if (w) boardW = w;
+}
+/** The Supports drawer again (a student's supports changed). */
+function renderSupports() { const el = HUB && HUB.body('supports'); if (el) el.innerHTML = HLP.supportsHtml(); }
+/** A drawer opened from the rail: what it holds is drawn now (Arrange seats starts with the Seats drawer). */
+function drawerOpened(k, body) {
+  if (k === 'seats') { const bar = $('hr-seatbar'); if (body && bar && bar.parentElement !== body) body.appendChild(bar); openSeats(true); }
+  else if (k === 'groups') groupsDrawer(body);
+  else if (k === 'plan') PLAN && PLAN.renderDrawer();
+  else if (k === 'today') LV.renderToday();
+  else if (k === 'supports') renderSupports();
+}
+function drawerClosed(k) {
+  if (k === 'seats' && H.seatsOpen) openSeats(false);
+}
 function start() {
   document.querySelector('main#main')?.classList.add('rm-main');
-  PLAN = planPill({ D, H, viewEl, readOnly: AIDE });
+  PLAN = planPill({ D, H, viewEl, readOnly: AIDE, drawerEl: () => (HUB ? HUB.body('plan') : null), openDrawer: () => { if (HUB) HUB.set('plan', { focus: true }); } });
   renderChips(); renderTools(); renderZoom(); renderSeatbar(); renderLive(); renderWorld(); renderGivebar(); renderLessons(lessonCtx);
+  // the rail, its drawers and the dock (public/js/homeroom-hub.js)
+  HUB = hubLayout({ aide: AIDE, chat: !AIDE && !!document.body.dataset.oc, onOpen: drawerOpened, onClose: drawerClosed, onLayout: () => { keepCenter(); renderMini(); renderDock(); },
+    titles: { plan: tpl('title'), groups: th('groupsTitle'), seats: th('arrange'), today: tlv('today.title'), supports: th('helpers.supports') } });
+  renderLive();
   wireCatalog($('hr-panel'), { onSelect: MS });
   $('hr-panel').addEventListener('pointerdown', dragStart);
   // (and from the phone's Find lessons sheet: its items are the panel's, in a sheet over the board)
@@ -1465,10 +1586,12 @@ function start() {
   if (D.tour && !AIDE && !PL.current()) setTimeout(() => { if (!H.away) TOUR.start(); }, 900);
   // (another class: the shared bar's switcher, public/js/class-views.js)
   viewEl?.addEventListener('cv:hide', away);
+  // (the Oomba chat floats over the board on the Hub only: public/css/companion.css body.oc-float)
+  if (HUB) { HUB.onScreen(!viewEl || !viewEl.hidden); viewEl?.addEventListener('cv:hide', () => HUB.onScreen(false)); viewEl?.addEventListener('cv:show', () => HUB.onScreen(true)); }
   viewEl?.addEventListener('cv:hide', () => TOUR.stop());
   viewEl?.addEventListener('cv:show', back);
   // (a phone turned sideways, a window made narrower: the pen's bar moves between the panel and its own row)
-  let rz = null, wasPhone = phone(); window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { renderMini(); ed.place(); if (phone() !== wasPhone) { wasPhone = phone(); renderTools(); } }, 150); });
+  let rz = null, wasPhone = phone(), wasOver = !!(HUB && HUB.overlay()); window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { renderMini(); ed.place(); if (phone() !== wasPhone || (HUB && HUB.overlay()) !== wasOver) { wasPhone = phone(); wasOver = !!(HUB && HUB.overlay()); renderTools(); } }, 150); });
   window.addEventListener('pagehide', () => { ed.finishEdit(); if (saveTimer) { clearTimeout(saveTimer); saveArea(); } });
 }
 if (board && worldEl) start();

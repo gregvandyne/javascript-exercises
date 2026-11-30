@@ -10,11 +10,15 @@ import { liveOn } from './classlive-sessions.js';
 import { canHost } from './classlive-access.js';
 import { mayAssignGrammarLab } from './grammar-lab-access.js';
 import { tFor, teacherT } from '../i18n/index.js';
+import { canUse as hubOn } from './homeroom.js';
 
 /** The pages a step can link to. A path's :class is one of the teacher's classes, :school one of their schools. */
 export const PAGES = Object.freeze({
   classes: '/teach?all=1',
   class: '/class/:class',
+  // a class's Hub (Teacher plan teachers Homeroom lets in): its rail (Lessons, Plan, Groups, Seats, Today, Supports) and
+  // its dock (Start class, Sign-in code, Hands, End class...); docs/decisions.md "Hub layout: rail, drawers and dock"
+  hub: '/class/:class/hub',
   classStudents: '/class/:class?tab=students',
   classSettings: '/class/:class?tab=settings',
   classLessons: '/class/:class?tab=lessons&view=oomba',
@@ -50,7 +54,7 @@ export const HELP = Object.freeze({
     step('Type a class name and, if you like, a grade.'),
     step('Tap {b:school.class.create}. The class opens on its {b:school.classTabs.students} tab.'),
   ] },
-  'open-dashboard': { title: 'Open a class dashboard', need: 'class', go: 'dashboard', steps: [
+  'open-dashboard': { title: 'Open a class\'s Class screen', need: 'class', go: 'dashboard', steps: [
     step('Open {link}.', 'class', 'your class'),
     step('Tap {b:dash.entry.teacher}.'),
   ] },
@@ -121,6 +125,34 @@ export const HELP = Object.freeze({
     step('Open {link}.', 'grammarProgress', 'your class\'s Grammar Lab progress'),
     step('Each topic shows how many students mastered it or started it; open a student for their topics.'),
   ] },
+  // The Hub (docs/decisions.md "Hub layout: rail, drawers and dock"): a class's tabs read Overview, Hub, Class screen; the
+  // Hub's rail down the side opens one drawer at a time, its dock at the foot of the board runs class.
+  'hub-class': { title: 'Start and end class in the Hub', need: 'class', when: 'hub', steps: [
+    step('Open {link}.', 'hub', 'your class\'s Hub'),
+    step('Tap {b:js.homeroom.hub.startClass} in the dock at the foot of the board: every desk is asked to come to the Hub.'),
+    step('Students on shared devices sign in at /hr with the code: tap {b:js.homeroom.hub.signin} in the dock to show it.'),
+    step('While class runs the dock has Hands, Pause screens, Bring to me, Look and Projector. When class is over, tap {b:js.homeroom.endClass} at the end of the dock.'),
+  ] },
+  'hub-seats': { title: 'Arrange seats in the Hub', need: 'class', when: 'hub', steps: [
+    step('Open {link}.', 'hub', 'your class\'s Hub'),
+    step('Tap {b:js.homeroom.hub.rail.seats} on the rail down the side.'),
+    step('Pick {b:js.homeroom.seats.rows} or another layout, then drag any desk. Tap {b:js.homeroom.seats.done}.'),
+  ] },
+  'hub-groups': { title: 'Make groups in the Hub', need: 'class', when: 'hub', steps: [
+    step('Open {link}.', 'hub', 'your class\'s Hub'),
+    step('Tap {b:js.homeroom.hub.rail.groups} on the rail: name each group, pick its color and who is in it.'),
+    step('Tap {b:js.homeroom.save}.'),
+  ] },
+  'hub-plan': { title: 'Plan the day in the Hub', need: 'class', when: 'hub', steps: [
+    step('Open {link}.', 'hub', 'your class\'s Hub'),
+    step('Tap {b:js.homeroom.hub.rail.plan} on the rail, then ask Oomba for today\'s plan.'),
+    step('In the Plan drawer tap {b:js.homeroom-plan.start}. While it runs the top bar shows Now, the minutes left and Next; {b:js.homeroom-plan.finish} is in the Plan drawer.'),
+  ] },
+  'hub-today': { title: 'See today at a glance and supports', need: 'class', when: 'hub', steps: [
+    step('Open {link}.', 'hub', 'your class\'s Hub'),
+    step('Tap {b:js.homeroom.hub.rail.today} on the rail for today\'s handouts, Needs a look and attendance.'),
+    step('Tap {b:js.homeroom.hub.rail.supports} on the rail for each student\'s supports; tap a student to change theirs.'),
+  ] },
   // Teaching tools: where a teacher makes something new, and where it is afterwards (teachers have no Build page).
   'make-something': { title: 'Make an activity, worksheet or other material', steps: [
     step('Open {link}.', 'tools', 'Teaching tools'),
@@ -150,7 +182,7 @@ const EXTRA_LABELS = ['school.class.new'];
 /** The teacher's schools (staff only) and classes (as their teacher). */
 const schoolsOfU = u => S.schoolsOf(u.id).filter(s => s.role && s.role !== 'student');
 const classesOfU = u => S.classesOf(u.id, 'teacher').filter(c => !c.archived_at);
-const on = (when, u) => (when === 'live' ? liveOn() && canHost(u) : when === 'gc' ? gcOn() : when === 'grammar' ? mayAssignGrammarLab(u) : true);
+const on = (when, u) => (when === 'live' ? liveOn() && canHost(u) : when === 'gc' ? gcOn() : when === 'grammar' ? mayAssignGrammarLab(u) : when === 'hub' ? hubOn(u) : true);
 
 /** The class and school a how-to is about: the page's own, else the teacher's only one. */
 export function placeOf(u, page = {}) {

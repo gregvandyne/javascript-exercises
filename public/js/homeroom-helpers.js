@@ -242,5 +242,17 @@ export function helpers(ctx) {
       catch (err) { b.disabled = false; toast(err.message, { bad: true }); }
     };
   }
-  return { deskMenu, simplerSheet, aidesSheet, subSheet, notes, supIcon: sid => supIcon(H.sup[sid], ctx.nameOfId(sid)) };
+  /** The Hub's Supports drawer (public/js/homeroom-hub.js): every student with their supports in words, a tap opens
+   *  their desk's menu (where they change; an aide reads them there). Alphabetical, never ranked. */
+  function supportsHtml() {
+    const list = [...(H.students || [])].sort((a, b) => a.name.localeCompare(b.name));
+    if (!list.length) return `<p class="small muted">${esc(tx('noStudents'))}</p>`;
+    const n = list.filter(s => anySup(H.sup[s.id])).length;
+    return `<p class="small muted">${esc(tx(ctx.aide ? 'supDrawerLeadAide' : 'supDrawerLead'))}</p>
+      <p class="hr-supcount small"><b>${esc(tx('supDrawerCount', { count: n, total: list.length }))}</b></p>
+      <ul class="plain hr-suplist">${list.map(s => { const sup = H.sup[s.id], what = anySup(sup) ? supList(sup) : [];
+        return `<li>${btn(`hr-supbtn${what.length ? ' on' : ''}`, `data-hrsup="${esc(s.id)}" aria-haspopup="dialog" aria-label="${esc(tx('supDrawerOpen', { name: s.name }))}"`,
+          `<span class="hr-supname"><bdi>${esc(s.name)}</bdi></span><span class="hr-supwhat">${what.length ? what.map(w => `<span class="hr-suptag">${esc(w)}</span>`).join('') : `<span class="small muted">${esc(tx('supNone'))}</span>`}</span>`)}</li>`; }).join('')}</ul>`;
+  }
+  return { deskMenu, simplerSheet, aidesSheet, subSheet, notes, supportsHtml, supIcon: sid => supIcon(H.sup[sid], ctx.nameOfId(sid)) };
 }

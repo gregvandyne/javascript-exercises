@@ -99,7 +99,7 @@ for (const [label, opts, dark] of RUNS) {
       await page.click('#oc-send');
       const card = page.locator('.oc-nav:not(.done)');
       await card.waitFor({ timeout: 15000 });
-      assert.match(await card.textContent(), new RegExp(`open the 3B ${tag} dashboard and do this there`));
+      assert.match(await card.textContent(), new RegExp(`open the 3B ${tag} class screen and do this there`));
       await noSideScroll(page);
       await shot(page, `go-there-${tag}`);
       await Promise.all([page.waitForURL(new RegExp(`/class/${one.cs[0].id}/dashboard`)), card.locator('[data-act="go"]').click()]);
@@ -137,7 +137,7 @@ for (const [label, opts, dark] of RUNS) {
       await page.click('#oc-send');
       const ask = page.locator('.oc-ask:not(.done)');
       await ask.waitFor({ timeout: 15000 });
-      assert.match(await ask.textContent(), /Which class's dashboard\?/);
+      assert.match(await ask.textContent(), /Which class's screen\?/);
       assert.equal(await ask.locator('[data-act="askPick"]').count(), 2);
       assert.equal(await ask.locator('[data-act="askOther"]').count(), 1, 'Something else');
       await noSideScroll(page);

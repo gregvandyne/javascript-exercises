@@ -376,24 +376,22 @@ function catalogHtml(req, lists) {
 router.get('/class/:id/hub', (req, res) => {
   const t = req.t, c = req.homeroomClass, u = req.user, aide = req.hrRole === 'aide';
   const room = H.roomOf(c.id);
-  // The shared bar's Homeroom buttons (routes/homeroom-views.js): the Live dot, live class's buttons, Arrange seats, ⋯.
-  // An aide (step 3c) gets the same bar on its own (no Classroom or Dashboard, no Arrange seats) with an Aide chip.
-  const acts = html`<span class="hr-livedot" id="hr-live"${H.liveOf(c.id) ? '' : raw(' hidden')}>${t('homeroom.live')}</span>
-        <span class="hr-plan" id="hr-plan"></span>
-        <span class="hr-grow"></span>
-        <span class="hr-livebtns" id="hr-livebtns"></span>
-        ${aide ? '' : html`<button class="btn hr-chunk" type="button" data-hr="seats" data-cv-fold aria-pressed="false" aria-label="${t('homeroom.arrange')}">${ico('🔀', { size: 18 })}<span class="hr-hidephone"> ${t('homeroom.arrange')}</span></button>`}
-        <div class="hr-morewrap"><button class="btn hr-chunk" type="button" data-hr="menu" aria-expanded="false" aria-haspopup="true" aria-label="${t('homeroom.more')}">⋯</button><div id="hr-menu"></div></div>`;
+  // The shared bar's Hub part (routes/homeroom-views.js; docs/decisions.md "Hub layout: rail, drawers and dock"): only
+  // the day plan's Now pill (public/js/homeroom-plan.js) and the live status ("Live · 24 min · 22 of 24 here"). Every
+  // tool is on the rail (its drawers) or the dock over the board (public/js/homeroom-hub.js). An aide (step 3c) gets the
+  // same bar on its own (no Classroom or Dashboard) with an Aide chip.
+  const acts = html`<span class="hr-plan" id="hr-plan"></span>
+        <span class="hr-livestat" id="hr-live" role="status"${H.liveOf(c.id) ? '' : raw(' hidden')}><span class="hr-lsdot" aria-hidden="true"></span><b>${t('homeroom.live')}</b></span>`;
   if (!aide) markView(req, c, 'homeroom', acts);
   const lists = aide ? null : deskLists(req);
   // a tool handed out yesterday: its room (ended by itself after 12 hours) opens again for its host (services/homeroom-tools.js)
   if (!aide) HT.keepOpen(u, c);
   const section = (k, items, empty = '') => html`<h2 class="hr-cap">${t(`homeroom.panel.${k}`)}</h2>${items.length ? html`<ul class="hr-items">${items.map(plainRow)}</ul>` : empty ? html`<p class="hr-empty small">${empty}</p>` : ''}`;
   const board = html`<div id="homeroom" class="hr${aide ? ' hr-aide' : ''}">
-      <div class="hr-stage">
-        <div class="rm rm-teacher hr-board" id="hr-board" tabindex="-1" aria-label="${t('homeroom.boardLabel')}"><div class="rm-world" id="hr-world"><p class="muted hr-loading">${t('homeroom.loading')}</p></div></div>
-        <aside class="hr-panel" id="hr-panel" aria-label="${t('homeroom.panel.label')}"${aide ? raw(' hidden') : ''}>
-          <h2 class="hr-cap">${t('homeroom.panel.handOut')}</h2>
+      <div class="hr-body">
+        <nav class="hr-rail" id="hr-rail" aria-label="${t('homeroom.rail')}"></nav>
+        <aside class="hr-panel hr-drawer" id="hr-panel" data-drawer="lessons" aria-labelledby="hr-dr-lessons-h" hidden>
+          <div class="hr-drhead"><h2 class="hr-drh" id="hr-dr-lessons-h">${t('homeroom.panel.handOut')}</h2><button type="button" class="hr-drx" data-hrdrx aria-label="${t('homeroom.closePanel')}"><span aria-hidden="true">✕</span></button></div>
           <div class="hr-groupchips" id="hr-groupchips"></div>
           <p class="hr-soon small" id="hr-givehint">${ico('👆', { size: 16 })} ${t('homeroom.panel.handOutHint')}</p>
           ${lists ? '' : html`<div id="hr-lessons" class="hr-lessons" hidden></div>`}
@@ -405,9 +403,14 @@ router.get('/class/:id/hub', (req, res) => {
           <h2 class="hr-cap">${t('homeroom.panel.board')}</h2>
           <div class="hr-tools" id="hr-tools"></div>
         </aside>
-        <div class="hr-seatbar" id="hr-seatbar" hidden></div>
-        <div class="rm-float hr-zoom" id="hr-zoom"></div><div class="rm-float hr-mini" id="hr-mini"></div>
-        <div id="hr-dialog"></div>
+        <div class="hr-stage" id="hr-stage">
+          <div class="rm rm-teacher hr-board" id="hr-board" tabindex="-1" aria-label="${t('homeroom.boardLabel')}"><div class="rm-world" id="hr-world"><p class="muted hr-loading">${t('homeroom.loading')}</p></div></div>
+          <div class="hr-seatbar" id="hr-seatbar" hidden></div>
+          <div class="rm-float hr-zoom" id="hr-zoom"></div><div class="rm-float hr-mini" id="hr-mini"></div>
+          <div class="hr-dock" id="hr-dock" role="toolbar" aria-label="${t('homeroom.dock')}"></div>
+          <div class="hr-morewrap"><div id="hr-menu"></div></div>
+          <div id="hr-dialog"></div>
+        </div>
       </div>
       <noscript><p class="notice warn">${t('homeroom.noscript')}</p></noscript>
     </div>`;

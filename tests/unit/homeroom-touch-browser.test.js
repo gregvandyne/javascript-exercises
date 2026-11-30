@@ -188,30 +188,37 @@ test('students drawing on the room: off by default (403), the teacher\'s toggle,
 });
 
 // ---------------------------------------------------------------- touch drag on a phone
-test('an iPhone: a finger drags out of the strip and out of the Find lessons sheet onto My desk and desks (after a hold too); a sideways swipe scrolls the strip; a card from My desk; a tap picks', { timeout: 240000 }, async t => {
+test('an iPhone: a finger drags out of the Lessons drawer and out of the Find lessons sheet onto My desk and desks (after a hold too); an up-and-down swipe scrolls the drawer; a card from My desk; a tap picks', { timeout: 240000 }, async t => {
   if (skip) return t.skip(skip);
   const browser = chromiumOf(); if (!browser) return t.skip('needs Chromium');
   reset();
   q.run('UPDATE homeroom_rooms SET staged=? WHERE class_id=?', '[]', cls.id);
   const { ctx, page, errors } = await board(browser, IPHONE);
-  // (on a phone the catalog is the Find lessons sheet; the strip keeps the groups, lesson plans, Reading and the tools)
+  // (on a phone the catalog is the Find lessons sheet; the rail's Lessons drawer, floating over the board, keeps the
+  // groups, lesson plans, Reading and the tools: docs/decisions.md "Hub layout: rail, drawers and dock")
   const item = '#hr-panel [data-hritem="R:"]';
-  const show = () => page.evaluate(sel => { const el = document.querySelector(sel), p = document.getElementById('hr-panel'); p.scrollLeft = el.offsetLeft - 40; }, item).then(() => page.waitForTimeout(200));
+  const show = async () => {
+    if (await page.getAttribute('#hr-rail [data-hrrail="lessons"]', 'aria-pressed') !== 'true') await page.locator('#hr-rail [data-hrrail="lessons"]').tap();
+    await page.evaluate(sel => { const el = document.querySelector(sel), p = document.getElementById('hr-panel'); p.scrollTop = Math.max(0, el.offsetTop - 260); }, item);
+    await page.waitForTimeout(200);
+  };
   await show();
-  // a sideways swipe on it scrolls the strip, drags nothing
-  const sx0 = await page.evaluate(() => document.getElementById('hr-panel').scrollLeft);
+  // an up-and-down swipe on it scrolls the drawer, drags nothing
+  const sy0 = await page.evaluate(() => document.getElementById('hr-panel').scrollTop);
   const it0 = mid(await box(page, item));
-  await finger(ctx, page, line(it0, { x: it0.x - 160, y: it0.y + 4 }, 10));
+  await finger(ctx, page, line(it0, { x: it0.x + 4, y: it0.y - 160 }, 10));
   await page.waitForTimeout(400);
-  const sx1 = await page.evaluate(() => document.getElementById('hr-panel').scrollLeft);
-  assert.ok(Math.abs(sx1 - sx0) > 40, `the strip scrolled (${sx0} -> ${sx1})`);
+  const sy1 = await page.evaluate(() => document.getElementById('hr-panel').scrollTop);
+  assert.ok(Math.abs(sy1 - sy0) > 40, `the drawer scrolled (${sy0} -> ${sy1})`);
   assert.equal(await page.locator('.hr-ghost').count(), 0, 'no drag');
   assert.equal(await page.locator('#hr-givebar:not([hidden])').count(), 0, 'nothing picked');
-  // Read any book, up out of the strip onto Ben's desk: the ghost follows, the desk is outlined, Ben's sheet
+  // Read any book, sideways out of the drawer onto Ben's desk: the drawer steps aside, the ghost follows, the desk is
+  // outlined, Ben's sheet
   await show(); await noToasts(page);
   const it = mid(await box(page, item)), ben = mid(await box(page, `.hr-desk[data-sid="${kids[1].id}"]`));
-  const cdp = await finger(ctx, page, [...line(it, { x: it.x, y: it.y - 60 }, 4), ...line({ x: it.x, y: it.y - 60 }, ben, 10)], { keep: true });
+  const cdp = await finger(ctx, page, [...line(it, { x: it.x + 60, y: it.y }, 4), ...line({ x: it.x + 60, y: it.y }, ben, 10)], { keep: true });
   await page.waitForSelector('.hr-ghost');
+  assert.equal(await page.locator('#hr-panel').isVisible(), false, 'the drawer stepped aside');
   assert.equal(await page.locator(`.hr-desk[data-sid="${kids[1].id}"].hr-droptarget`).count(), 1, 'Ben\'s desk is outlined under the finger');
   await shot(page, 'drag-phone-390');
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -221,7 +228,7 @@ test('an iPhone: a finger drags out of the strip and out of the Find lessons she
   await page.locator('[data-give="cancel"]').tap(); await page.waitForTimeout(300);
   await page.locator('#hr-givebar [data-hr="unpick"]').tap();
   // Find lessons: a hold on Fraction Pizza in the sheet, then onto My desk (the sheet steps aside, then closes)
-  await page.evaluate(() => { const b = document.querySelector('[data-hr="catalog"]'), p = document.getElementById('hr-panel'); p.scrollLeft = b.offsetLeft - 20; });
+  await page.evaluate(() => { const b = document.querySelector('#hr-rail [data-hrrail="lessons"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });   // (the rail's Lessons drawer first)
   await page.locator('[data-hr="catalog"]').tap();
   await page.waitForSelector('.hr-csheet [data-cq]');
   await page.locator('.hr-csheet [data-cq]').fill('Pizza');
@@ -335,8 +342,10 @@ test('the eraser by touch on a phone (its own bar), and the desk\'s pad eraser',
   H.saveArea(teacher, cls, { ...blank, ink: [{ id: 'k1', c: '#1E88E5', w: 'L', pts: [{ x: 500, y: 640 }, { x: 900, y: 640 }] }] });
   {
     const { ctx, page, errors } = await board(browser, IPHONE);
+    await page.locator('#hr-rail [data-hrrail="lessons"]').tap();   // (Board tools: the rail's Lessons drawer)
     await page.locator('[data-hrmode="erase"]').tap();
     await page.waitForSelector('#hr-penbar:not([hidden]) [data-hrerase]');
+    await shot(page, 'erase-phone-before');
     const pts = await page.evaluate(() => { const r = document.querySelector('#hr-ink polyline').getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; });
     await finger(ctx, page, line({ x: pts.x, y: pts.y - 20 }, { x: pts.x, y: pts.y + 20 }, 6));
     await until(() => (area().ink || []).length === 2, 'a finger erased the middle');

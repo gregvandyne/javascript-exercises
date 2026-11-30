@@ -209,8 +209,8 @@ test('M3 and M4: a set assigned from Manipulatives on the desk and the board; lo
   await T.page.keyboard.press('Escape');
   await T.page.waitForFunction(sid => !document.querySelector(`.hr-desk[data-sid="${sid}"] .hr-screen[data-kind="tool"]`), ada.id, { timeout: 15000 });
   // Today: the set, with every student's place in it (alphabetical, no ranking)
-  await T.page.click('[data-hrpanel="today"]');
-  await T.page.waitForSelector('#hr-flpanel .hr-tglist');
+  await T.page.click('#hr-rail [data-hrrail="today"]');
+  await T.page.waitForSelector('#hr-dr-today .hr-tglist');
   await shot(T.page, 'today');
   await T.ctx.close(); await A.ctx.close();
   H.setLive(teacher, cls, 'end');

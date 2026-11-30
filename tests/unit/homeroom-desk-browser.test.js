@@ -144,9 +144,9 @@ test('live class: the teacher\'s top bar reaches every desk; the prompt on anoth
   await T.page.click('[data-hr="back"]');
   await T.page.waitForTimeout(300);
   await shot(T.page, 'teacher-live-paused');
-  // The ⋯ menu: the projector view and End class.
-  await T.page.click('[data-hr="menu"]');
-  const proj = T.page.locator('#hr-menu a[href$="/hub/projector"]');
+  // The dock: the projector view and End class (docs/decisions.md "Hub layout: rail, drawers and dock").
+  await T.page.click('#hr-dock [data-hr="menu"]');
+  const proj = T.page.locator('#hr-dock a[href$="/hub/projector"], #hr-menu a[href$="/hub/projector"]').first();
   assert.equal(await proj.getAttribute('target'), '_blank');
   await shot(T.page, 'teacher-menu');
   const P = await open(teacher, `/class/${cls.id}/hub/projector`, { width: 1366, height: 768 });
@@ -164,7 +164,7 @@ test('live class: the teacher\'s top bar reaches every desk; the prompt on anoth
     await shot(x.page, `teacher-live-${name}`);
     assert.deepEqual(x.errors, []); await x.ctx.close();
   }
-  await T.page.click('#hr-menu [data-hr="end"]');
+  await T.page.click('#hr-dock [data-hr="end"]');
   await T.page.click('.ob-dialog .btn-primary');
   await T.page.waitForSelector('[data-hr="golive"]');
   assert.equal(H.liveOf(cls.id), null);

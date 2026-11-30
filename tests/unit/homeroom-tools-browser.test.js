@@ -361,6 +361,8 @@ test('the picker and the style popovers fit: a phone (a sheet, nothing sideways)
     const inside = sel => page.evaluate(q => { const r = document.querySelector(q).getBoundingClientRect(); return { ok: r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 && r.width > 50, r: [r.left, r.top, r.right, r.bottom], w: innerWidth, h: innerHeight }; }, sel);
     const sideways = () => page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
     const tap = async sel => { if (touch) await page.tap(sel); else await page.click(sel); };
+    // (Board tools are in the rail's Lessons drawer)
+    if (await page.getAttribute('#hr-rail [data-hrrail="lessons"]', 'aria-pressed') !== 'true') await tap('#hr-rail [data-hrrail="lessons"]');
     await tap('[data-hrmode="shape"]'); await page.waitForSelector('#hr-pop .hr-picker');
     const r = await inside('#hr-pop'); assert.ok(r.ok, `${name}: picker inside ${JSON.stringify(r)}`);
     if (name === 'phone') assert.equal(await page.locator('#hr-pop.hr-popsheet').count(), 1, 'a sheet on a phone');
@@ -368,7 +370,7 @@ test('the picker and the style popovers fit: a phone (a sheet, nothing sideways)
     if (name === 'phone') await shot(page, 'phone-sheet');
     await tap('#hr-pop [data-hrshape="diamond"]');
     assert.equal(await page.locator('[data-hrmode="shape"][aria-pressed="true"]').count(), 1, `${name}: the shape tool is on`);
-    await tap('[data-hrmode="move"]');
+    await tap('[data-hrmode="move"]:visible');
     // select a shape, open its Outline popover
     await page.evaluate(() => { window.scrollTo(0, 0); });
     const s = page.locator('.hr-area [data-shape="s3"]'); const c = await center(s);

@@ -108,7 +108,7 @@ test('startTimer, pauseTimer, resetTimer: the dashboard timer changes only on Do
   timerLayout(x);
   let c = await H.ask(x, 'startTimer', { minutes: 10 });
   assert.equal(c.r.waitingForTeacher, true, JSON.stringify(c.r));
-  assert.equal(c.card.warn, undefined); assert.match(c.card.title, /Start the timer on the Room 12 Owls dashboard/);
+  assert.equal(c.card.warn, undefined); assert.match(c.card.title, /Start the timer on the Room 12 Owls class screen/);
   assert.ok(c.card.lines.some(l => /10 minutes/.test(l)));
   assert.equal(timerOf(x.A), null, 'nothing before the tap');
   let done = await H.doIt(x, c.bot);

@@ -75,7 +75,7 @@ test('the gate: flag on + allowlist + Teacher plan; the class\'s own teachers on
 
   const page = await as(rivera)(`/class/${cls.id}/hub`);
   assert.equal(page.status, 200);
-  assert.match(page.text, /<nav class="hr-tabs"[^>]*>.*Hub.*Classroom.*Dashboard/s);
+  assert.match(page.text, /<nav class="hr-tabs"[^>]*>.*Overview.*Hub.*Class screen/s);
   assert.match(page.text, /Teacher(&#39;|')s desk/);
   assert.match(page.text, /\/js\/homeroom\.js/);
   assert.match(page.text, /noindex/);
@@ -208,7 +208,7 @@ test('the class page: a Homeroom teacher keeps every class tab working (Classroo
   const r = await as(rivera)(`/class/${cls.id}`);
   assert.equal(r.status, 200);
   assert.match(r.text, /<nav class="tabs classtabs"/, 'the Classroom tab is today\'s class page');
-  assert.match(r.text, /<a href="\/class\/[^"]+"[^>]*aria-current="page"[^>]*>Classroom<\/a>/);
+  assert.match(r.text, /<a href="\/class\/[^"]+"[^>]*aria-current="page"[^>]*>Overview<\/a>/);
   const p = await as(rivera)(`/class/${cls.id}/progress`);
   assert.equal(p.status, 200); assert.match(p.text, /class="hr-tabs"/);
   const d = await as(rivera)(`/class/${cls.id}/dashboard`);

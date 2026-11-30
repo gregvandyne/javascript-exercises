@@ -144,14 +144,16 @@ test('an aide\'s Homeroom: the Aide chip, the board and Hands, nothing that chan
     await A.page.waitForSelector('.hr-aidechip');
     await A.page.waitForSelector('.hr-desk');
     assert.equal(await A.page.isVisible('#hr-panel'), false, 'no hand-out panel');
-    assert.equal(await A.page.locator('[data-hr="seats"], [data-hr="golive"]').count(), 0);
+    assert.equal(await A.page.locator('[data-hrrail="seats"], [data-hr="golive"]').count(), 0);
     await A.page.waitForSelector('[data-hrpanel="hands"]');
     await A.page.click('[data-hrpanel="hands"]');
     await A.page.waitForSelector('.hr-hrow');
     await shot(A.page, `aide-${w}`);
-    await A.page.click('[data-hr="menu"]');
-    const items = await A.page.locator('#hr-menu .rm-mi').allTextContents();
-    assert.equal(items.length, 1, `only the projector view: ${items}`);
+    // the dock: Hands, Look and Projector, no Start or End class, no More (nothing in it for an aide); the rail: Plan,
+    // Today and Supports only
+    assert.equal(await A.page.locator('#hr-dock [data-hr="projector"]').count(), 1, 'the projector view');
+    assert.equal(await A.page.locator('#hr-dock [data-hr="end"], #hr-dock [data-hr="menu"]').count(), 0, 'no End class, no More');
+    assert.deepEqual(await A.page.locator('#hr-rail [data-hrrail]').evaluateAll(els => els.map(e => e.dataset.hrrail)), ['plan', 'today', 'supports']);
     assert.ok(await noSideways(A.page) <= 1);
     assert.deepEqual(A.errors, []);
     await A.ctx.close();

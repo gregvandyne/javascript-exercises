@@ -19221,6 +19221,29 @@ Two reports from class 4B Math (a Rekenreks session).
 - Tests: tests/unit/manip-room-print-browser.test.js (the drag, Print with no work, Print with work and the log's time
   zone), tests/unit/manipulatives.test.js (the log: the board first, the time zone, a made-up zone).
 
+## Manipulatives: the work log has the board that is there (30 Nov)
+
+On staging after #774, the work log of a Rekenreks room said "Teacher's area: Nothing on the board yet." while a
+rekenrek and the text "Show 7 on the rekenrek." were on the teacher's area, and Print showed them. Print draws the page's
+own copy of the area; the log reads the server's (`manip_sessions.room`), and the two differed:
+- **A new room's area is never saved until it changes.** A room started without a board stores `'{}'`, and the page
+  draws the tool's start in its place (`stateOf`: `newBoard`, a rekenrek). The log summarized `'{}'`. The server now
+  reads every area as the page draws it (`asDrawn` in services/manipulatives.js: a never-saved area, a teacher's or a
+  just-joined square, is the tool's start; the deck's place and Push my board's key are left out).
+- **What was on the screen had not reached the server yet.** A text is saved when it is finished (it loses focus), and
+  any change half a second later. The Print sheet's "work log" link now finishes the text being written and saves the
+  teacher's area (and any square waiting to save) first, then starts the download (`saveAllNow` in manip-room.js).
+- **Words, not settings.** A tool's line was its raw state ("counts [7,0,...], covered false"). Each tool now says what is
+  on it: "Rekenrek: showing 7 (row 1: 5, row 2: 2), 2 rows of 10 beads", a hundred board's marked squares, a number
+  line's points and jumps, a bar model's parts, a grid's points, a geoboard's bands; a label ("Show 7") comes first.
+- **The task as Print has it.** The log's first block is the deck's steps ("Steps"), else the teacher's sticky notes and
+  texts ("Task"), the same list as the printout (`printTaskOf`, as `printTask` on the page).
+- The log stays English text (the teacher's record, never sent to the AI); no new page strings, so no locale changes.
+  Guidance: the Builder and the chat do not describe the log, so none changed; the lock was re-recorded.
+- Tests: tests/unit/manipulatives.test.js (a new room's area and square, a Rekenrek and a text saved through the room's
+  `POST .../area/t`, steps over the task, tools in words), tests/unit/manip-room-print-browser.test.js (a bead moved and
+  a text still being written, then the log's link at once: both are in the downloaded PDF).
+
 ## Builder in the chat: the plan card says what it sends (30 Nov)
 
 An audit on staging (e607a80f8) of "A quiz game on devices" -> "On their own" -> "Show me the plan" -> "Build it" found
@@ -19306,3 +19329,59 @@ already have an account" and raises "am I logged in to someone else's account?".
   leaderboards. The Oomba chat is for staff only and says nothing about guests or the header.
 - Tests: tests/unit/guest-sign-in.test.js, tests/unit/guest-sign-in-browser.test.js (1366 to 821 in en, de, fr, ru, and
   390px).
+
+## Hub layout: rail, drawers and dock (30 Nov)
+
+The owner chose a new teacher layout for the Hub from a mockup, after five complaints at about 1000px: the live pill
+overlapped the plan button, the Oomba chat docked as a side panel that squeezed the page so the toolbar fell to small
+unlabeled icons, End class was hidden in the ⋯ menu, the left panel was cramped, and the page needed better order.
+
+- **Top row**: the class switcher and Overview | Hub | Class screen (switching stays seamless), then only the day plan's
+  Now pill ("Now: <part> · 6 min left · Next", while a plan runs) and the live status ("● Live · 24 min · 22 of 24
+  here"). No other tools there, so nothing in it can crowd or overlap.
+- **Rail** (92px, Hub view only): Lessons, Plan, Groups, Seats, Today, Supports, Oomba at the foot. Big labeled buttons.
+  Each opens ONE drawer (380px; 320px under 1200px) beside the rail; the open one again or its ✕ closes it. The drawer
+  is kept per teacher (localStorage `hr-drawer:<user>`). The board keeps the rest of the width; under 900px the drawer
+  floats over the board (none at first; a tap on the board or picking a card closes it). The existing features moved in
+  as they were: Lessons is the old left panel (hand-out chips, search, grade, filters that now wrap, the catalog in two
+  columns, Reading, Class flow, Board tools); Plan is the plan pill's old menu (parts, Start, +5 min, Next, Finish class,
+  the week strip); Groups is the groups sheet; Seats is Arrange seats (Done closes it); Today is Today at a glance (with
+  Needs a look's count on the rail button); Supports lists every student's supports and opens their desk's menu. An
+  aide's rail: Plan, Today, Supports, read only as before.
+- **Dock** (Zoom or Teams style, `role="toolbar"`, floating at the board's foot): while live, Hands (count, yellow when
+  hands are up), Pause screens, Bring to me / Back to desks, Look (a picker of students at their desks; the look and its
+  indicator are the desk tap's), Projector, More, a divider and a red End class (same question and Finish class flow).
+  Before class: Start class (Spark), Sign-in code, Projector, More. **Rule: never bare icons.** On a computer what does
+  not fit moves into More with its words (Projector first, then Look or Sign-in code, Bring, Pause); on a phone or
+  tablet the dock scrolls sideways inside itself, never the page. It is kept clear of the Oomba bubble's corner.
+- **Every old action has a home**: toolbar Live dot → top-row status; plan pill, +5 min, Next → Now pill and Plan drawer;
+  Needs a look chip and Today → the Today drawer and its rail count; Hands → dock; Everyone to the Hub → Start class;
+  Bring everyone to me / Back to desks, Pause / Unpause → dock; Arrange seats → Seats; ⋯ menu's Groups → Groups (and the
+  Lessons drawer's Groups link); Students sign in → dock (before class) and More (while live); Projector view → dock;
+  End class → dock; Aides, Sub link for today, K-2 desks, Parents' view, Students draw on the room, Show me around, Host
+  a live lesson → More. Aides keep their limits (no Start or End class; the server refuses them anyway).
+- **The Oomba chat over the board, in the Hub only**: the Hub sets `body.oc-float` while it is on screen and the CSS
+  variables `--oc-float-top` and `--oc-float-bottom` (the board's top, just above the dock). public/css/companion.css
+  then floats the panel (its usual width, rounded, the wide panel's shadow, above the board) and drops the page margin
+  that made room for it, so the board never narrows. The width handle (#768) still widens it. Overview, Dashboard and
+  every other page are unchanged. The rail's Oomba button and the bubble both open it.
+- **The Classroom tab is Overview** (the owner, same day), and the tabs read Overview | Hub | Class screen. Only the label
+  and the order changed: the view's id stays `classroom`, its routes (`/class/<id>`, `?view=`, `?tab=`) and the view
+  that opens by default stay, so links and saved state keep working. "Overview" is translated as a class's overview
+  over weeks in every locale, and so are the Hub's words that named that tab (Today's "Open Overview", a handout
+  "Assigned in Overview"). The site's top Classroom link (the teacher's home) and Google Classroom keep their names.
+- **Review fixes (same day)**: Start class and End class are pinned at the dock's end, outside the part that scrolls
+  on a phone, so they are never a sideways scroll away. On a phone or a tablet (under 900px) the Oomba bubble sits just
+  above the dock (companion.css, body.oc-float sets `--oc-bb` from `--oc-float-bottom`), so the dock uses the whole
+  width and they never overlap. "While you were out" docks under the top row, across the top of the board, instead of
+  over the board's corner. The chat's own words for the class screen (its greeting, the dashboard idea, Open the class
+  screen, Which class's screen?, the timer and quick check cards) say Class screen in every locale.
+- **The Dashboard tab is Class screen** (the owner, same day; sentence case): the tabs read Overview | Hub | Class
+  screen. Label only again: the view id `dashboard`, `/class/<id>/dashboard` and its parameters stay. Translated as a
+  classroom display screen in every locale; the class page's "Class dashboard" button, the chat's "the 4B class
+  screen" and "Sees: 4B class screen", the help topic and the chat's words follow. Left alone: a student's "My
+  dashboard", admin dashboards, and the marketing pages' "Classroom Dashboard" (the landing page, /teachers, /compare,
+  the site description).
+- Tests: tests/unit/hub-layout-browser.test.js (one drawer at a time and kept after a reload, Start class before and End
+  class during live, the chat over the board with the board's width unchanged and above the dock, 1024 and 390 with no
+  bare icons and nothing sideways, dark mode).

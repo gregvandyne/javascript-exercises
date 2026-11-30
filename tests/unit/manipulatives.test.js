@@ -464,6 +464,42 @@ test('the PDF: the teacher\'s export of the students\' work, with the names the 
   assert.ok(r3.text.includes(at), `local time ${at}`); assert.doesNotMatch(r3.text, / UTC|\?[AP]M/);
   assert.match((await as(boss)(`/api/manipulatives/live/${s.id}/export.pdf?tz=Mars%2FOlympus`)).text, / UTC/);
 });
+test('the PDF\'s teacher\'s area is the board as it is now: a Rekenrek in words, the texts, and the task as Print has it', async () => {
+  const w = world();
+  const s = M.createSession(boss, { classId: w.A.id, tool: 'rekenreks', title: '4B Math' }).session;
+  M.join(w.a1, { code: s.code });
+  const pdf = async () => { const r = await as(boss)(`/api/manipulatives/live/${s.id}/export.pdf?tz=America%2FNew_York`); assert.equal(r.status, 200); return r.text; };
+  // A new room: its area was never saved, and the page draws the tool's start (a rekenrek): so does the log.
+  const fresh = await pdf();
+  assert.doesNotMatch(fresh, /Nothing on the board yet/);
+  assert.match(fresh, /\(Teacher's area\) Tj\nT\* \(  Rekenrek: showing 0 \\\(row 1: 0, row 2: 0\\\), 2 rows of 10 beads\) Tj/);
+  assert.match(fresh, /\(Ada Apple .*\) Tj\nT\* \(  Rekenrek: showing 0 /, 'a square never saved: the start the page draws too');
+  // The teacher shows 7 and writes the task on the area, through the room's own save (POST .../area/t).
+  const rek = { id: 'r1', k: 'rekenreks', x: 40, y: 40, s: 1, st: { rows: 2, counts: [5, 2, 0, 0, 0, 0, 0, 0, 0, 0], covered: false, long: false } };
+  const saved = await as(boss)(`/api/manipulatives/live/${s.id}/area/t`, { method: 'POST', body: { state: { v: 2, objects: [rek], __steps: [], __ann: { notes: [], strokes: [], texts: [{ id: 'x1', x: 0.05, y: 0.05, text: 'Show 7 on the rekenrek.' }] } } } });
+  assert.equal(saved.status, 200, saved.text);
+  const text = await pdf();
+  assert.doesNotMatch(text, /Nothing on the board yet/);
+  assert.match(text, /Rekenrek: showing 7 \\\(row 1: 5, row 2: 2\\\), 2 rows of 10 beads/);
+  assert.match(text, /\(  Text: Show 7 on the rekenrek\.\) Tj/);
+  // The task, as the room's Print lists it (no steps: the teacher's notes and texts), before the area.
+  assert.match(text, /\(Task\) Tj\nT\* \(  1\. Show 7 on the rekenrek\.\) Tj/);
+  assert.ok(text.indexOf('(Task) Tj') < text.indexOf('(Teacher\'s area) Tj'));
+  assert.ok(text.indexOf('(Teacher\'s area) Tj') < text.indexOf('Ada Apple'));
+  // The same words the room's Print takes its task from: steps when there are some (then they are the task).
+  assert.deepEqual(M.printTaskOf(M.asDrawn('rekenreks', M.getSession(s.id).room)), ['Show 7 on the rekenrek.']);
+  assert.ok((await as(boss)(`/api/manipulatives/live/${s.id}/area/t`, { method: 'POST', body: { state: { v: 2, objects: [rek], __steps: [{ id: 'a', text: 'Show 7.' }, { id: 'b', text: 'Cover it.' }], __ann: { notes: [], strokes: [], texts: [{ id: 'x1', x: 0.05, y: 0.05, text: 'Show 7 on the rekenrek.' }] } } } })).status === 200);
+  const stepped = await pdf();
+  assert.match(stepped, /\(Steps\) Tj\nT\* \(  1\. Show 7\.\) Tj\nT\* \(  2\. Cover it\.\) Tj/); assert.doesNotMatch(stepped, /\(Task\) Tj/);
+  // The server's own keys (the deck's place) are not the board: a room with only those is still the tool's start.
+  assert.deepEqual(M.asDrawn('rekenreks', JSON.stringify({ [M.DECK_AT]: { cur: 0 } })).objects.map(o => o.k), ['rekenreks']);
+  // The other tools in words, not their raw settings.
+  const words = st => M.summarize(JSON.stringify({ v: 2, objects: st })).join(' | ');
+  assert.equal(words([{ k: 'hundred-board', st: { start: 1, picked: [7, 14], hidden: false } }]), 'Hundred board: 2 squares marked: 7, 14');
+  assert.equal(words([{ k: 'number-lines', st: { min: 0, max: 20, points: [3], jumps: [{ a: 3, b: 7 }] } }]), 'Number line: from 0 to 20, a point at 3, 1 jump: 3 to 7');
+  assert.equal(words([{ k: 'rekenreks', st: { rows: 1, counts: [4], covered: true, long: true, label: 'Show 4' } }]), 'Rekenrek: "Show 4" showing 4, 1 row of 20 beads, covered');
+  assert.equal(words([]), 'Nothing on the board yet.');
+});
 
 test('the class page tells the class\'s students about a running session, and nobody else', async () => {
   const w = world();

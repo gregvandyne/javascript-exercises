@@ -151,6 +151,8 @@ test('8: the selection toolbar stays clear of "While you were out" at 1280 (and 
     H.saveArea(teacher, cls, { __ann: { notes: [{ id: 'n1', text: 'Warm-up', x, y: 0.08, by: 't' }], texts: [], strokes: [] }, shapes: [] });
     const { ctx, page, errors } = await open(cookieOf(teacher.id), `/class/${cls.id}/hub`, { width: 1280, height: 800 }, { lang });
     await page.waitForSelector('.hr-outnote');
+    // (the board as wide as the window, as it was when this was found: no drawer beside it)
+    if (await page.getAttribute('#hr-rail [data-hrrail="lessons"]', 'aria-pressed') === 'true') { await page.click('#hr-rail [data-hrrail="lessons"]'); await page.click('[data-hr="fit"]'); await page.waitForTimeout(300); }
     await page.waitForSelector('.hr-area [data-note]');
     const nb = await page.locator('.hr-area [data-note]').first().boundingBox();
     await page.mouse.click(nb.x + nb.width / 2, nb.y + 6);

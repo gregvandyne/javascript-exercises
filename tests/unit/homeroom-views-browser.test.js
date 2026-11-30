@@ -259,7 +259,7 @@ test('the shared bar fits at 390, 820, 1024 and 1366 on every view (and live): n
       await ctx.close();
       // a live class: more buttons in Homeroom's bar (Today, Hands, Pause screens, Bring everyone to me)
       const live = await open(`/class/${cls2.id}/hub`, { viewport, touch });
-      await live.page.waitForSelector('#hr-livebtns .hr-pausebtn');
+      await live.page.waitForSelector('#hr-dock [data-hr="pause"]');
       await live.page.waitForTimeout(200);
       assert.deepEqual(await clippedInBar(live.page), [], `${width} live: every button whole`);
       assert.equal(await sideways(live.page), 0, `${width} live`);
