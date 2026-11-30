@@ -124,7 +124,7 @@ function start() {
       via('onUndo', r);
     },
     onQuote: q => via('onQuote', q),
-    onMode: m => { setTimeout(() => dodgeSoon(), 0); if (m !== 'open') stopMic(); if (m !== 'open' && docked()) setTimeout(() => chat.setMode('open', { focus: false, user: false }), 0); via('onMode', m); },
+    onMode: m => { if (m !== 'open') stopMic(); if (m !== 'open' && docked()) setTimeout(() => chat.setMode('open', { focus: false, user: false }), 0); via('onMode', m); },
     onSync: c => { if (S.sent) { S.sent = false; setFile(null); } drawBookMode(c); autoCheck(c); via('onSync', c); },
   });
   ref.chat = chat;
@@ -134,46 +134,9 @@ function start() {
     b.textContent = label();
     const line = b.closest('.oc-ctx'); if (line) { const all = `${L('sees')} ${label()}`; line.title = all; line.setAttribute('aria-label', all); }
   }
-  // The closed bubble never sits on a button (chat audit 7b: Reorder on the class Lessons tab at 390): when a button,
-  // link or field is under it, it rises just above it (--oc-lift); the page's end leaves room for it (companion.css).
-  // Not where it is part of a bar (the dashboard's layout bar, the live room's top bar).
-  const CLICKY = 'a[href],button,input,select,textarea,summary,label,[role="button"],[tabindex]:not([tabindex="-1"])';
-  function underBubble(b, r, lift) {
-    const top = r.top - lift, pts = [[r.left + 6, top + 6], [r.right - 6, top + 6], [r.left + 6, top + r.height - 6], [r.right - 6, top + r.height - 6], [r.left + r.width / 2, top + r.height / 2]];
-    let hit = null;
-    for (const [px, py] of pts) {
-      for (const el of document.elementsFromPoint(px, py)) {
-        if (el === b || b.contains(el)) continue;
-        const c = el.closest(CLICKY);
-        // [data-oc-lane]: rows that keep their end clear for the bubble (My library's collections on a phone, app.css).
-        if (c && !c.closest('#oc-root, .tabbar, .topbar, .oc-bubble, [data-oc-lane] .lib-item')) { const cr = c.getBoundingClientRect(); if (!hit || cr.top < hit.top) hit = cr; }
-        break;   // only what is right under the bubble
-      }
-    }
-    return hit;
-  }
-  let dodgeAt = 0;
-  function dodge() {
-    dodgeAt = 0;
-    const b = document.getElementById('oc-bubble');
-    if (!b || b.hidden || b.closest('.dash-foot, .lv-bar')) return;
-    b.style.setProperty('--oc-lift', '0px');
-    const r = b.getBoundingClientRect(); if (!r.width) return;
-    const bar = document.querySelector('.topbar'), floor = (bar ? bar.getBoundingClientRect().bottom : 0) + 8;
-    let lift = 0;
-    for (let k = 0; k < 4; k++) {
-      const hit = underBubble(b, r, lift); if (!hit) break;
-      const next = Math.ceil(r.bottom - hit.top + 8);
-      if (next <= lift || r.top - next < floor) { lift = 0; break; }
-      lift = next;
-    }
-    b.style.setProperty('--oc-lift', `${lift}px`);
-  }
-  const dodgeSoon = () => { if (!dodgeAt) dodgeAt = requestAnimationFrame(() => setTimeout(dodge, 60)); };
-  addEventListener('scroll', dodgeSoon, { passive: true });
-  addEventListener('resize', dodgeSoon);
-  addEventListener('load', dodgeSoon);
-  dodgeSoon();
+  // The closed bubble stays anchored at the bottom right (the owner, 30 Nov 2026: "anchor it to the bottom like it was
+  // but allow users to minimize it"). It no longer rises over a button under it (audit 7b's dodge moved it as the page
+  // scrolled); the page's end leaves room for it (companion.css) and Minimize makes it a small pill (oomba-chat.js).
   CBD.setChat(chat);   // the Builder in the chat (public/js/companion-build.js)
   CTD.setChat(chat);   // boards, worksheets and tests made in the chat (public/js/companion-tools.js)
   BUS.setChat(chat);

@@ -18783,3 +18783,26 @@ Guided; On my own still judged on Check and counted once). Brought back to their
 changed to this decision: arithmetic-lab-audit4-browser (8.4), arithmetic-lab-playthrough-browser, box-by-box-kinds,
 box-by-box-methods and box-by-box-decimal-area (in these, Check is pressed only when the work hasn't said Correct!
 by itself).
+
+## Oomba chat: anchored at the bottom, with Minimize (30 Nov)
+
+The owner: "the movement of the oomba chat is all over the place, let's anchor it to the bottom like it was but allow
+users to minimize it." The moving came from audit 7b (#748): the closed bubble rose over whatever button was under it
+(companion.js `dodge`, `--oc-lift`), measured again on every scroll, resize and load, so it slid up and down as a page
+scrolled. The panel itself never moved (laptops: docked on the right; phones: a sheet at the bottom with the tab bar
+stepped aside, #546).
+
+- **Anchored.** The dodge is gone: the bubble sits at the bottom right (the left in right to left), above the phone's
+  tab bar and the safe area, and stays there. A phone's page still ends with room for it (companion.css, and My
+  library's collection rows keep their end clear, app.css `[data-oc-lane]`), so the last row is never under it. The
+  phone sheet's height is in `svh`, so it no longer grows and shrinks as the address bar comes and goes. The bubble in
+  the dashboard's layout bar and in the live room's top bar (earlier owner calls) is unchanged.
+- **Minimize.** A small button at the bubble's top corner ("Minimize Oomba", 44px to tap) and the panel's own Minimize
+  make it a small "Oomba" pill in the very corner (oomba-chat.js `tuck`). It is kept for that teacher in that browser
+  (localStorage `oc-tuck:<user id>`, read and written in try/catch; blocked storage just forgets it), so a minimized
+  chat stays minimized across pages and reloads. A tap on the pill opens the chat as it was (the conversation and the
+  words in the box are untouched) and the round bubble is back after it. A fresh browser starts with the round bubble.
+  Escape, Close and the chat's own steps aside (opening a book) do not minimize it.
+- New string `js.oomba-chat.tuck` in the 12 locales (en-GB "Minimise Oomba"). Tests: companion-anchor-browser (1280 and
+  390, right to left, blocked storage); companion-audit7b-browser 5 now checks the bubble stays in place as the page
+  scrolls and covers nothing at the page's end.

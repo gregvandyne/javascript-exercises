@@ -6,13 +6,16 @@
 :root{--oc-w:420px}
 @media (min-width:900px) and (max-width:1100px){:root{--oc-w:360px}}
 .oc-bubble{z-index:46}
-@media (max-width:820px){.oc-bubble{width:56px;height:56px;inset-inline-end:14px;bottom:calc(var(--oc-bottom) + 14px)}.oc-bubble .oc-mark{width:56px;height:56px}}
+@media (max-width:820px){:root{--oc-bs:56px;--oc-be:14px;--oc-bb:14px}}
 body.oc-hide #oc-root,body.oc-hide .oc-bubble{display:none!important}
-/* The closed bubble never sits on a button (chat audit 7b: Reorder on the class Lessons tab at 390): it rises just above
-   one that is under it (--oc-lift, companion.js), and on a phone the page's end leaves room for it, as for the tab bar. */
-#oc-root>.oc-bubble,body>.oc-bubble{transform:translateY(calc(-1 * var(--oc-lift, 0px)));transition:transform .18s ease}
-@media (prefers-reduced-motion:reduce){#oc-root>.oc-bubble,body>.oc-bubble{transition:none}}
-@media (max-width:820px){body:not(.oc-on):has(#oc-root>.oc-bubble:not([hidden])){padding-bottom:calc(var(--tabbar) + env(safe-area-inset-bottom) + 84px)}}
+/* The closed bubble stays anchored at the bottom right (the owner, 30 Nov 2026: "the movement of the oomba chat is all over
+   the place, let's anchor it to the bottom like it was but allow users to minimize it"; it no longer rises over the
+   button under it as it did after audit 7b). The page's end leaves room for it, so the last row is never under it, and
+   Minimize (oomba-chat.js) makes it a small pill in the corner when it is in the way. */
+@media (max-width:820px){
+  body:not(.oc-on):has(#oc-root>.oc-bubble:not([hidden])){padding-bottom:calc(var(--tabbar) + env(safe-area-inset-bottom) + 84px)}
+  body:not(.oc-on):has(#oc-root>.oc-bubble.oc-pill:not([hidden])){padding-bottom:calc(var(--tabbar) + env(safe-area-inset-bottom) + 60px)}
+}
 /* The dashboard: the bubble ends the layout bar, never over a widget; the panel runs the full height (no top bar). */
 .dash-foot .oc-bubble{position:static;width:48px;height:48px;flex:none;box-shadow:0 3px 10px rgba(20,20,20,.18);margin-inline-start:4px}
 .dash-foot .oc-bubble .oc-mark{width:48px;height:48px}
@@ -24,7 +27,7 @@ body.dash-page .oc{top:0}
 .st-dock #oc-root{flex:1;display:flex;flex-direction:column;min-height:0}
 .st-dock .oc{position:relative;inset:auto;top:auto;bottom:auto;width:auto;flex:1;min-height:0;z-index:auto;border:0;border-radius:var(--r);box-shadow:var(--shadow);overflow:hidden}
 @media (max-width:960px){body.studio-docked .oc-who h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
-.st-dock .oc-head [data-c="min"],.st-dock .oc-head [data-c="close"],.st-dock .oc-bubble{display:none}
+.st-dock .oc-head [data-c="min"],.st-dock .oc-head [data-c="close"],.st-dock .oc-bubble,.st-dock .oc-tuck{display:none}
 @media (min-width:900px){body.oc-docked.oc-on #main{max-width:1500px;margin-inline:auto}}
 .lv-bar .oc-bubble .oc-mark{width:44px;height:44px}
 body.lv-projector .oc{top:0}

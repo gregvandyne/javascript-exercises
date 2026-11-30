@@ -2191,7 +2191,7 @@ a.cmap-row:hover .cmap-k{text-decoration:underline}
   .lib-body>.lib-sub{display:block}
   .lib-n{flex:none;color:var(--muted);font-weight:700}
   /* Oomba's closed bubble (56px, 14px from the end) sits over the end of these rows at rest: their count and chevron keep
-     clear of it (companion.js dodge leaves [data-oc-lane] rows be, as nothing on them is under it). */
+     clear of it, so nothing on them is under it. */
   body:has(#oc-bubble:not([hidden])) [data-oc-lane] .lib-item{padding-inline-end:76px}
   .lib-chev{flex:none;color:var(--muted)}
   [dir="rtl"] .lib-chev,[dir="rtl"] .lib-backarrow{transform:scaleX(-1)}

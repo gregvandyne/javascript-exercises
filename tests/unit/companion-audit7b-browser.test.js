@@ -1,8 +1,9 @@
 // The owner's "chat audit 7b" (29 Nov; docs/decisions.md "Audit 7b: chat fixes (29 Nov)") in a real browser, at 1280
 // and a 390 px phone, light and dark, and right to left:
 //   1b. a board Oomba got ready is a "Make the board ...?" card with Make it and Not now: nothing is saved before the tap;
-//   5.  the closed bubble never covers a button at the bottom right (Reorder on the class Lessons tab, and the other
-//       pages with bottom-right buttons): the page leaves room for it;
+//   5.  the closed bubble is anchored at the bottom right (the owner, 30 Nov 2026: it no longer moves as the page scrolls)
+//       and never covers a button at the page's end (Reorder on the class Lessons tab, and the other pages with
+//       bottom-right buttons): the page leaves room for it; its Minimize makes it a small pill (companion-anchor-browser);
 //   follow-up: a lesson plan waits for Make it too (1280 and 390, light and dark);
 //   6b. "Sees: <page>" in the chat's header is never cut to a few letters at 390: on a phone it has its own row, as wide
 //       as the header (two lines at most), and the whole name is its title and its label.
@@ -68,26 +69,32 @@ const rect = (page, sel) => page.evaluate(s => { const el = document.querySelect
 const overlaps = (a, b) => a && b && a.x < b.x + b.w && a.x + a.w > b.x && a.y < b.y + b.h && a.y + a.h > b.y;
 const VIEWS = [[{ width: 1280, height: 800 }, 'desktop'], [{ width: 390, height: 844 }, 'phone'], [{ width: 390, height: 664 }, 'phone-short']];
 
-/** Every button and link on the page, as the page opens and at its very end (where a page leaves room for the bubble):
- *  never under the bubble. */
+/** The bubble stays where it is anchored as the page scrolls (no lift, no transform), and at the page's very end (where
+ *  the page leaves room for it) no button or link is under it. */
 async function clearOfBubble(page, tag) {
+  const spots = [];
   for (const at of ['top', 'end']) {
     await page.evaluate(w => window.scrollTo({ top: w === 'top' ? 0 : document.documentElement.scrollHeight, behavior: 'instant' }), at);
-    await page.waitForTimeout(450);   // the bubble rises after the page settles (companion.js dodge)
-    const hits = await page.evaluate(() => {
-      const b = document.getElementById('oc-bubble').getBoundingClientRect();
-      if (!b.width) return [];
-      return [...document.querySelectorAll('main a.btn, main button.btn, #main a.btn, #main button.btn, .lib-tool, .lib-acts summary')]
-        .filter(el => el.checkVisibility({ checkVisibilityCSS: true }))
-        .filter(el => { const r = el.getBoundingClientRect(); return r.width && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; })
-        .map(el => el.textContent.trim().slice(0, 40) || el.getAttribute('aria-label') || el.className);
+    await page.waitForTimeout(250);
+    const r = await page.evaluate(() => {
+      const el = document.getElementById('oc-bubble'), b = el.getBoundingClientRect();
+      const hits = !b.width ? [] : [...document.querySelectorAll('main a.btn, main button.btn, #main a.btn, #main button.btn, .lib-tool, .lib-acts summary')]
+        .filter(x => x.checkVisibility({ checkVisibilityCSS: true }))
+        .filter(x => { const q = x.getBoundingClientRect(); return q.width && q.left < b.right && q.right > b.left && q.top < b.bottom && q.bottom > b.top; })
+        .map(x => x.textContent.trim().slice(0, 40) || x.getAttribute('aria-label') || x.className);
+      return { at: [Math.round(b.left), Math.round(b.top)], transform: getComputedStyle(el).transform, hits };
     });
-    if (hits.length) await shot(page, `covered-${tag.replace(/[^a-z0-9]+/gi, '-')}-${at}`);
-    assert.deepEqual(hits, [], `${tag} (${at}): the bubble covers ${hits.join(', ')}`);
+    spots.push(r.at);
+    assert.ok(r.transform === 'none', `${tag} (${at}): the bubble is not shifted (${r.transform})`);
+    if (at === 'end') {
+      if (r.hits.length) await shot(page, `covered-${tag.replace(/[^a-z0-9]+/gi, '-')}-${at}`);
+      assert.deepEqual(r.hits, [], `${tag} (${at}): the bubble covers ${r.hits.join(', ')}`);
+    }
   }
+  assert.deepEqual(spots[0], spots[1], `${tag}: the bubble is in the same place at the top and at the end`);
 }
 
-test('5. the closed bubble covers no button on the class Lessons tab (Reorder included), Students, Progress, My classes or Figures', { skip }, async () => {
+test('5. the closed bubble stays anchored and covers no button at the end of the class Lessons tab (Reorder included), Students, Progress, My classes or Figures', { skip }, async () => {
   for (const [vp, tag] of VIEWS) {
     for (const scheme of ['light', 'dark']) {
       const { ctx, page, errors } = await pageFor(vp, scheme);
