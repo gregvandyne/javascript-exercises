@@ -589,7 +589,7 @@ export function roomFor(u, id) {
   if (who.role !== 'teacher' && tState.__steps) delete tState.__steps;
   if (who.role !== 'teacher' && Array.isArray(tState.objects)) Object.assign(tState, JSON.parse(withoutKeys(tState)));
   return { role: who.role, me: who.key, id: s.id, code: who.role === 'teacher' ? s.code : undefined, tool: s.tool, title: s.title, status: s.status,
-    className: c ? c.name : '', teacher: { state: JSON.stringify(tState), updatedAt: s.room_at || 0 }, areas, showWork: !!s.show_work, deck,
+    className: c ? c.name : '', ...(who.role === 'teacher' ? { createdAt: s.created_at } : {}), teacher: { state: JSON.stringify(tState), updatedAt: s.room_at || 0 }, areas, showWork: !!s.show_work, deck,
     pushed: who.role === 'student' ? s.pushed_state || null : !!s.pushed_state, pushedAt: s.pushed_at || 0,
     bring: LIVE.bringOf(s.id), cursors: LIVE.cursorsOf(s.id), hands: handsFor(s.id, who), ...(who.role === 'teacher' ? { checks: LIVE.checksOf(s.id) } : {}) };
 }
@@ -858,7 +858,7 @@ export function summarize(stateText) {
 // The PDF is plain text in Helvetica (WinAnsi): every character must be one byte, so others are mapped or folded.
 const WINANSI = { '€': 0x80, '‚': 0x82, 'ƒ': 0x83, '„': 0x84, '…': 0x85, '†': 0x86, '‡': 0x87, '‰': 0x89, 'Š': 0x8a, '‹': 0x8b, 'Œ': 0x8c, 'Ž': 0x8e,
   '‘': 0x91, '’': 0x92, '“': 0x93, '”': 0x94, '•': 0x95, '–': 0x96, '™': 0x99, 'š': 0x9a, '›': 0x9b, 'œ': 0x9c, 'ž': 0x9e, 'Ÿ': 0x9f };
-const PDF_MAP = { '−': '-', '\u2014': '-', '✓': 'OK', '★': '*', '→': '->', '↔': '<->', '≤': '<=', '≥': '>=' };
+const PDF_MAP = { '\u202f': ' ', '\u00a0': ' ', '−': '-', '\u2014': '-', '✓': 'OK', '★': '*', '→': '->', '↔': '<->', '≤': '<=', '≥': '>=' };
 export function pdfSafe(s) {
   let out = '';
   for (const ch of String(s)) {
@@ -898,16 +898,21 @@ export function makePdf(title, blocks) {
   return Buffer.from(pdf, 'latin1');
 }
 const stamp = (ms, tz) => { try { return new Date(ms).toLocaleString('en-US', { timeZone: tz || 'UTC', dateStyle: 'medium', timeStyle: 'short' }) + (tz ? '' : ' UTC'); } catch { return new Date(ms).toISOString(); } };
-/** The teacher's export of a session. Host (or platform admin) only. -> { ok, pdf, filename } | fail */
-export function exportPdf(u, id) {
+/** The teacher's work log of a session (the room's Print sheet offers it when there is work; the printout itself is the
+ *  board, drawn in the browser: public/js/manip-room.js printSheet). Host (or platform admin) only. Times are in the
+ *  teacher's own time zone: tz, the browser's (the Print sheet sends it), else the school's, else UTC (and it says so).
+ *  -> { ok, pdf, filename } | fail */
+export function exportPdf(u, id, { tz: zone = '' } = {}) {
   const v = teacherView(u, id); if (!v) return fail('notFound');
-  const c = S.getClass(v.classId), tz = c ? S.zoneOf(S.getSchool(c.school_id)) : null, tl = toolOf(v.tool);
+  const c = S.getClass(v.classId), tl = toolOf(v.tool);
+  const tz = (S.isZone(zone) ? zone : null) || (c ? S.zoneOf(S.getSchool(c.school_id)) : null);
   const blocks = v.students.length ? v.students.map(w => ({ heading: `${w.name}  (last saved ${stamp(w.updatedAt, tz)})`, lines: summarize(w.state) }))
     : [{ heading: 'No student work yet', lines: ['No student has joined or sent work in this session yet.'] }];
-  // The session's steps first, as the class saw them on the board (the teacher's export: every step).
-  const steps = stepsOf(json(getSession(id).room || '{}', {}) || {});
+  // The board first: the session's steps, as the class saw them (the teacher's export: every step), then the teacher's area.
+  const room = json(getSession(id).room || '{}', {}) || {}, steps = stepsOf(room);
+  blocks.unshift({ heading: 'Teacher\'s area', lines: summarize(getSession(id).room || '{}') });
   if (steps.length) blocks.unshift({ heading: 'Steps', lines: steps.map((x, i) => `${i + 1}. ${x.text}`) });
-  const pdf = makePdf(`${v.title} - ${tl ? tl.name : v.tool} - ${v.className} - started ${stamp(v.createdAt, tz)}`, blocks);
+  const pdf = makePdf(`${v.title} - ${tl ? tl.name : v.tool} - ${v.className} - work log - started ${stamp(v.createdAt, tz)}`, blocks);
   audit(u.id, 'manip.export', v.id, { students: v.students.length });
   return ok({ pdf, filename: `manipulatives-${v.code.toLowerCase()}.pdf` });
 }

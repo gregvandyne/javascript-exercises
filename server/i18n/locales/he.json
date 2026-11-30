@@ -3992,7 +3992,21 @@
       "endConfirmHr": "הכלי יוסר מכל השולחנות. התלמידים שומרים על העבודה שלהם.",
       "pushNoKey": "הקלידו קודם את התשובות בתיבות התשובה שלכם, כדי שהתלמידים יוכלו לבדוק את העבודה שלהם.",
       "teacherArea": "אזור המורה",
-      "teacherAreaNote": "כולם רואים את זה"
+      "teacherAreaNote": "כולם רואים את זה",
+      "print": "הדפסה",
+      "printTitle": "הדפסת הלוח",
+      "printText": "מדפיס את אזור המורה כפי שהוא עכשיו, עם המשימה.",
+      "printWork": "הוספת הריבוע של כל תלמיד אחרי הלוח ({n})",
+      "printGo": "הדפסה",
+      "printLog": "הורדת יומן העבודה (PDF)",
+      "printTask": "משימה",
+      "printBoard": "הלוח",
+      "printWorkH": "עבודות התלמידים",
+      "printStarted": "התחיל {when}",
+      "printPrinted": "הודפס {when}",
+      "printSaved": "נשמר לאחרונה {when}",
+      "printNotYet": "עדיין לא נשמר דבר",
+      "printMade": "נוצר עם Oomba Academy"
     },
     "figures-editor": {
       "undo": "ביטול",

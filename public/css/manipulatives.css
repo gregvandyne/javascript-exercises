@@ -272,6 +272,9 @@ main.rm-main .fg-back{margin-bottom:0}
   background-color:var(--bg);background-image:radial-gradient(circle,color-mix(in srgb,var(--accent) 28%,transparent) 1.2px,transparent 1.3px);background-size:28px 28px;cursor:grab}
 .rm.inking .rm-area.editable{cursor:crosshair}
 .rm-world{position:absolute;left:0;top:0;transform-origin:0 0}
+/* Moving (public/js/manip-room.js moving()): one layer slid by the compositor, so no stale frames of the areas' borders
+   and shadows are left on the board. */
+.rm-world.rm-moving,.mp-world.mp-moving{will-change:transform}
 .rm-area{position:absolute;background:var(--card);border-radius:var(--r);box-shadow:var(--shadow),inset 0 0 0 2px color-mix(in srgb,var(--c,var(--line)) 55%,transparent);cursor:default}
 .rm-area.mine{box-shadow:var(--shadow-lg),0 0 0 4px var(--c)}
 .rm-area.teach{background:color-mix(in srgb,var(--spark) 14%,var(--card));box-shadow:var(--shadow),inset 0 0 0 2px var(--spark-press)}
@@ -334,6 +337,38 @@ main.rm-main .fg-back{margin-bottom:0}
 /* Push a board: Push my board first, then saved boards, then a link to build one. */
 .rm-pushsheet .mp-viewbox{width:min(560px,100%)}
 .rm-pushsheet h3{margin:14px 0 6px;font-size:1rem}
+.rm-printsheet .mp-viewbox{width:min(480px,100%)}
+.rm-printwork{display:flex;align-items:center;gap:8px;margin:12px 0;font-weight:700}
+.rm-printwork input{width:20px;height:20px}
+/* The room's printout (public/js/manip-room.js printHtml): built next to the page and the only thing printed, in the
+   look of the site's other printouts (Figures worksheets: black on white, a ruled heading, "Made with Oomba Academy"). */
+.mpp{display:none}
+.mpp-page{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif;color:#000;background:#fff;font-size:11pt;line-height:1.35}
+.mpp-head{border-bottom:1.5pt solid #000;padding-bottom:6pt;margin-bottom:10pt}
+.mpp-head h1{font-size:16pt;margin:0 0 4pt;font-weight:800;color:#000;overflow-wrap:anywhere}
+.mpp-meta{margin:0;font-size:10pt;color:#222}
+.mpp-page h2{font-size:12pt;margin:10pt 0 4pt;font-weight:800;color:#000}
+.mpp-task ol{margin:0;padding-inline-start:20pt;font-size:12pt;font-weight:700}
+.mpp-task li{margin:2pt 0;overflow-wrap:anywhere}
+.mpp-board,.mpp-sq{break-inside:avoid}
+.mpp-area{position:relative;overflow:hidden}
+.mpp-area.mpp-crop{border:1px solid #999;border-radius:8px;background:color-mix(in srgb,var(--spark) 14%,#fff)}
+.mpp-crop .rm-area{box-shadow:none!important;background:none}
+.mpp-rm.rm{position:absolute;left:0;top:0;flex:none;min-height:0;overflow:visible;background:none;transform-origin:0 0;cursor:default}
+.mpp-rm .rm-area{box-shadow:inset 0 0 0 2px #555}
+.mpp-rm .rm-area.teach{box-shadow:inset 0 0 0 2px #000}
+.mpp-work{break-before:page}
+.mpp-grid{display:flex;flex-wrap:wrap;gap:16px 16px}
+.mpp-sq{margin:0}
+.mpp-sq figcaption{font-size:10pt;margin-bottom:3pt}
+.mpp-sq figcaption span{color:#333}
+.mpp-foot{margin-top:10pt;font-size:8pt;color:#333}
+@media print{
+  html:has(body.mp-printing),body.mp-printing{overflow:visible!important;height:auto!important;background:#fff!important}
+  body.mp-printing>:not(.mpp){display:none!important}
+  body.mp-printing>.mpp{display:block}
+  .mpp *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+}
 .rm-pushown{display:flex;flex-direction:column;align-items:flex-start;gap:6px;margin:12px 0 4px}
 .rm-pushown p{margin:0}
 .rm-pushempty,.rm-pushnokey{font-weight:700}

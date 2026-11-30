@@ -3992,7 +3992,21 @@
       "endConfirmHr": "Damit wird das Werkzeug von allen Tischen genommen. Die Schüler behalten ihre Arbeit.",
       "pushNoKey": "Trage zuerst die Antworten in deine Antwortfelder ein, damit die Schüler ihre Arbeit prüfen können.",
       "teacherArea": "Bereich der Lehrkraft",
-      "teacherAreaNote": "alle sehen das"
+      "teacherAreaNote": "alle sehen das",
+      "print": "Drucken",
+      "printTitle": "Die Tafel drucken",
+      "printText": "Druckt den Bereich der Lehrkraft so, wie er gerade ist, mit der Aufgabe.",
+      "printWork": "Das Feld jedes Kindes nach der Tafel anfügen ({n})",
+      "printGo": "Drucken",
+      "printLog": "Arbeitsprotokoll herunterladen (PDF)",
+      "printTask": "Aufgabe",
+      "printBoard": "Die Tafel",
+      "printWorkH": "Arbeiten der Kinder",
+      "printStarted": "Begonnen {when}",
+      "printPrinted": "Gedruckt {when}",
+      "printSaved": "zuletzt gespeichert {when}",
+      "printNotYet": "noch nichts gespeichert",
+      "printMade": "Erstellt mit Oomba Academy"
     },
     "figures-editor": {
       "undo": "Rückgängig",

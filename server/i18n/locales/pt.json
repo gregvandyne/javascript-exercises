@@ -3992,7 +3992,21 @@
       "endConfirmHr": "A ferramenta sai de todas as carteiras. Os alunos mantêm o seu trabalho.",
       "pushNoKey": "Escreva primeiro as respostas nas suas caixas de resposta para que os alunos possam verificar o trabalho.",
       "teacherArea": "Área do professor",
-      "teacherAreaNote": "todos veem isto"
+      "teacherAreaNote": "todos veem isto",
+      "print": "Imprimir",
+      "printTitle": "Imprimir o quadro",
+      "printText": "Imprime a área do professor como está agora, com a tarefa.",
+      "printWork": "Adicionar o quadrado de cada aluno depois do quadro ({n})",
+      "printGo": "Imprimir",
+      "printLog": "Baixar o registro do trabalho (PDF)",
+      "printTask": "Tarefa",
+      "printBoard": "O quadro",
+      "printWorkH": "Trabalho dos alunos",
+      "printStarted": "Começou {when}",
+      "printPrinted": "Impresso {when}",
+      "printSaved": "salvo pela última vez {when}",
+      "printNotYet": "nada salvo ainda",
+      "printMade": "Feito com Oomba Academy"
     },
     "figures-editor": {
       "undo": "Desfazer",

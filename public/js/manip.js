@@ -1346,7 +1346,10 @@ function viewRegion() {
 }
 function applyView() {
   const w = document.getElementById('mp-world'); if (!w || !V) return;
+  const was = w.style.transform;
   w.style.transform = `translate(${V.view.x}px,${V.view.y}px) scale(${V.view.z})`; w.style.setProperty('--iz', String(Math.min(2.5, 1 / V.view.z)));
+  // While it moves, the world is its own layer (no stale frames of shadows left behind; as manip-room.js moving()).
+  if (w.style.transform !== was) { w.classList.add('mp-moving'); clearTimeout(applyView.t); applyView.t = setTimeout(() => w.classList.remove('mp-moving'), 200); }
   const b = document.getElementById('mp-board'); b.style.backgroundPosition = `${V.view.x}px ${V.view.y}px`; b.style.backgroundSize = `${24 * V.view.z}px ${24 * V.view.z}px`;
   const p = document.querySelector('#mp-zoom .mp-pct'); if (p) p.textContent = `${Math.round(V.view.z * 100)}%`;
 }

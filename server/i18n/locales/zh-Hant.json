@@ -3991,7 +3991,21 @@
       "endConfirmHr": "這個工具會從所有桌上移除。學生的作品會保留。",
       "pushNoKey": "請先在答案框中輸入答案，學生才能檢查自己的作答。",
       "teacherArea": "老師區",
-      "teacherAreaNote": "大家都看得到"
+      "teacherAreaNote": "大家都看得到",
+      "print": "列印",
+      "printTitle": "列印白板",
+      "printText": "依目前的樣子列印老師的區域，並附上任務。",
+      "printWork": "在白板後加上每位學生的方格 ({n})",
+      "printGo": "列印",
+      "printLog": "下載作業紀錄 (PDF)",
+      "printTask": "任務",
+      "printBoard": "白板",
+      "printWorkH": "學生的作業",
+      "printStarted": "開始於 {when}",
+      "printPrinted": "列印於 {when}",
+      "printSaved": "最後儲存 {when}",
+      "printNotYet": "尚未儲存任何內容",
+      "printMade": "以 Oomba Academy 製作"
     },
     "figures-editor": {
       "undo": "復原",

@@ -3992,7 +3992,21 @@
       "endConfirmHr": "Het materiaal wordt dan van alle tafels gehaald. Leerlingen houden hun werk.",
       "pushNoKey": "Typ eerst de antwoorden in je antwoordvakken, zodat leerlingen hun werk kunnen controleren.",
       "teacherArea": "Deel van de leraar",
-      "teacherAreaNote": "iedereen ziet dit"
+      "teacherAreaNote": "iedereen ziet dit",
+      "print": "Afdrukken",
+      "printTitle": "Het bord afdrukken",
+      "printText": "Drukt het deel van de leerkracht af zoals het nu is, met de opdracht.",
+      "printWork": "Het vak van elke leerling na het bord toevoegen ({n})",
+      "printGo": "Afdrukken",
+      "printLog": "Werklog downloaden (PDF)",
+      "printTask": "Opdracht",
+      "printBoard": "Het bord",
+      "printWorkH": "Werk van de leerlingen",
+      "printStarted": "Gestart {when}",
+      "printPrinted": "Afgedrukt {when}",
+      "printSaved": "laatst opgeslagen {when}",
+      "printNotYet": "nog niets opgeslagen",
+      "printMade": "Gemaakt met Oomba Academy"
     },
     "figures-editor": {
       "undo": "Ongedaan maken",

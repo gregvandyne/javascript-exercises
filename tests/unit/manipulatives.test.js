@@ -456,6 +456,13 @@ test('the PDF: the teacher\'s export of the students\' work, with the names the 
   const r2 = await as(boss)(`/api/manipulatives/live/${s.id}/export.pdf`);
   assert.match(r2.text, /\(Steps\) Tj/); assert.match(r2.text, /1\. Build 23/); assert.match(r2.text, /2\. Trade a ten/);
   assert.ok(r2.text.indexOf('1. Build 23') < r2.text.indexOf('Ada Apple'), 'the steps before the students');
+  assert.ok(r2.text.indexOf('(Teacher\'s area) Tj') < r2.text.indexOf('Ada Apple'), 'the board before the students');
+  // Times in the teacher's own zone (the browser's, sent by the Print sheet), never UTC when it is known; a made-up
+  // zone is ignored (the school's, else UTC, and it says so).
+  const at = new Date(M.getSession(s.id).created_at).toLocaleTimeString('en-US', { timeZone: 'Asia/Tokyo', timeStyle: 'short' }).replace(/[  ]/g, ' ');
+  const r3 = await as(boss)(`/api/manipulatives/live/${s.id}/export.pdf?tz=Asia%2FTokyo`);
+  assert.ok(r3.text.includes(at), `local time ${at}`); assert.doesNotMatch(r3.text, / UTC|\?[AP]M/);
+  assert.match((await as(boss)(`/api/manipulatives/live/${s.id}/export.pdf?tz=Mars%2FOlympus`)).text, / UTC/);
 });
 
 test('the class page tells the class\'s students about a running session, and nobody else', async () => {
