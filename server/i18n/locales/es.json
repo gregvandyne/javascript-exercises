@@ -4562,6 +4562,8 @@
       "dashOf": "Panel de {name}",
       "newChat": "Chat nuevo",
       "history": "Historial de chats",
+      "resize": "Cambiar el tamaño de Oomba",
+      "resizeTip": "Arrastra para ensanchar. Haz doble clic para restablecer.",
       "historyBack": "Volver al chat",
       "historyEmpty": "Aún no hay chats anteriores. Cuando empieces un chat nuevo, el que tenías se guarda aquí.",
       "historyDelete": "Borrar este chat",

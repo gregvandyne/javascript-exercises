@@ -4563,6 +4563,8 @@
       "dashOf": "Painel de {name}",
       "newChat": "Nova conversa",
       "history": "Histórico de conversas",
+      "resize": "Redimensionar o Oomba",
+      "resizeTip": "Arraste para alargar. Clique duas vezes para restaurar.",
       "historyBack": "Voltar à conversa",
       "historyEmpty": "Ainda não há conversas anteriores. Quando você começa uma nova conversa, a anterior fica guardada aqui.",
       "historyDelete": "Apagar esta conversa",
