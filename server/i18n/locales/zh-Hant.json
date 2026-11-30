@@ -5380,6 +5380,10 @@
         "declined": "未建立",
         "askLesson": "要建立教案「{title}」嗎？",
         "subLesson": "{n, plural, other {# 個步驟}}。點「建立」後會存到你的課程。"
+      },
+      "held": {
+        "plain": "我無法顯示我寫的回答，所以這裡只留一則簡短說明。請換個說法再問一次，或請我提供步驟，例如：「學生要怎麼加入我的班級？」",
+        "cards": "我無法顯示這裡寫的文字，但下面的卡片是我找到的內容。"
       }
     },
     "companion-greet": {
@@ -16861,7 +16865,8 @@
       "nothingToAdd": "沒有要補充的",
       "renamed": "好了。這本書現在叫「{title}」。",
       "duplicated": "好了。我做了一份副本：「{title}」。它沒有和任何班級分享。",
-      "opFailed": "這本書沒辦法這樣做。請再試一次。"
+      "opFailed": "這本書沒辦法這樣做。請再試一次。",
+      "contextOwnPics": "也請用迴紋針附上你自己的圖片。"
     },
     "copySuffix": "（副本）",
     "books": {

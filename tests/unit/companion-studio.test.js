@@ -166,7 +166,7 @@ test('a teacher\'s Studio has the docked chat instead of the Builder column; a k
   const x = world();
   const g = studioGame(x.teacher);
   const h = await (await get(`/studio/${g.id}`, x.tc)).text();
-  assert.deepEqual(dataOc(h), { type: 'game', gameId: g.id, name: dataOc(h).name });
+  assert.deepEqual(dataOc(h), { type: 'game', gameId: g.id, me: dataOc(h).me });
   assert.match(h, /<section class="st-dock" id="st-dock"/);
   assert.match(h, /<section class="st-chat" aria-label="[^"]*" hidden>/, 'the Builder column is hidden');
   assert.match(h, /class="studio-page studio-docked"/);

@@ -5380,6 +5380,10 @@
         "declined": "Pas créé",
         "askLesson": "Créer le plan de cours « {title} » ?",
         "subLesson": "{n, plural, one {# étape} other {# étapes}}. Il va dans tes leçons quand tu touches Créer."
+      },
+      "held": {
+        "plain": "Je n'ai pas pu afficher la réponse que j'ai écrite, alors voici une simple note. Reposez la question autrement, ou demandez-moi les étapes, par exemple : « Comment les élèves rejoignent-ils ma classe ? »",
+        "cards": "Je n'ai pas pu afficher le texte que j'ai écrit avec ceci, mais les cartes ci-dessous sont ce que j'ai trouvé."
       }
     },
     "companion-greet": {
@@ -16861,7 +16865,8 @@
       "nothingToAdd": "Rien à ajouter",
       "renamed": "C’est fait. Le livre s’appelle maintenant « {title} ».",
       "duplicated": "C’est fait. J’ai fait une copie : « {title} ». Elle n’est partagée avec aucune classe.",
-      "opFailed": "Je n’ai pas pu faire ça avec ce livre. Réessaie, s’il te plaît."
+      "opFailed": "Je n’ai pas pu faire ça avec ce livre. Réessaie, s’il te plaît.",
+      "contextOwnPics": "Joignez aussi vos propres images avec le trombone."
     },
     "copySuffix": " (copie)",
     "books": {

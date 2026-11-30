@@ -15,8 +15,9 @@ export const GAMES_META = Object.freeze([
   { slug: 'rocket-supply', subject: 'math', grades: [2, 2], topics: ['place value', 'hundreds tens and ones', 'three-digit numbers', 'expanded form', 'skip counting'], standards: ['2.NBT.A.1', '2.NBT.A.2', '2.NBT.A.3', '2.NBT.A.4', '2.NBT.B.5', '2.OA.B.2'], minutes: 10 },
   { slug: 'kitchen-rush', subject: 'math', grades: [1, 3], topics: ['measuring', 'length', 'ruler', 'units', 'telling time', 'time to the half hour'], standards: ['1.MD.A.2', '1.MD.B.3', '2.MD.A.1', '2.MD.C.7', '3.MD.A.1'], minutes: 10 },
   // Time Master (chat audit 7b: "a telling-time game for K-2" found none): telling time, clocks and elapsed time in two
-  // bands (K-2, 3-5), as its Learn shelf (learn.js SHELF_INFO 'time-master' K-5) and its seed's tags say.
-  { slug: 'time-master', subject: 'math', grades: [0, 5], topics: ['telling time', 'time', 'clocks', 'analog clock', 'digital clock', 'o\'clock', 'half past', 'quarter past', 'elapsed time', 'am and pm', 'schedule'], standards: ['1.MD.B.3', '2.MD.C.7', '3.MD.A.1', '4.MD.A.2'], minutes: 10 },
+  // bands (K-2, 3-5), as its Learn shelf (learn.js SHELF_INFO 'time-master' K-5) and its seed's tags say. bands: the
+  // grade bands it is made in, so a K-2 request's card names K-2, not K-5 (the recheck on staging f4e39a2).
+  { slug: 'time-master', subject: 'math', grades: [0, 5], bands: [[0, 2], [3, 5]], topics: ['telling time', 'time', 'clocks', 'analog clock', 'digital clock', 'o\'clock', 'half past', 'quarter past', 'elapsed time', 'am and pm', 'schedule'], standards: ['1.MD.B.3', '2.MD.C.7', '3.MD.A.1', '4.MD.A.2'], minutes: 10 },
   { slug: 'shape-hunt', subject: 'math', grades: [0, 1], topics: ['shapes', '2d shapes', '3d shapes', 'circle', 'triangle', 'cube'], standards: ['K.G.A.1', 'K.G.A.2', 'K.G.A.3', '1.G.A.1'], minutes: 8 },
   { slug: 'keep-builder', subject: 'math', grades: [5, 6], topics: ['area', 'volume', 'triangles', 'trapezoids', 'fractional edges'], standards: ['5.MD.C.5', '6.G.A.1', '6.G.A.2'], minutes: 15 },
   { slug: 'lantern-mix', subject: 'math', grades: [6, 6], topics: ['ratios', 'equivalent ratios', 'ratio table', 'tape diagram'], standards: ['6.RP.A.1', '6.RP.A.3'], minutes: 15 },

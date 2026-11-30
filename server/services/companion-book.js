@@ -278,7 +278,8 @@ function optionsOf(t, s, step) {
 export function viewOf(d, t) {
   const s = d.setup, st = d.state;
   const known = BOOK_STEPS.filter(k => d.given.includes(k) && !(k === 'endings' && s.kind !== 'cyoa') && !(k === 'theme' && s.source !== 'ai')).map(k => labelOf(t, s, k, s[k]));
-  const out = { id: d.id, v: d.v, state: st, known, error: d.error || '', L: {
+  // page: where it was set up (companion.js pageKey): the chat shows "Adding to your book" only there.
+  const out = { id: d.id, v: d.v, state: st, known, error: d.error || '', ...(d.page ? { page: d.page } : {}), L: {
     other: t('storybook.chat.otherTheme'), themeHint: t('storybook.chat.themeHint'), useTheme: t('storybook.chat.useTheme'),
     stop: t('storybook.chat.stop'), skip: t('storybook.chat.nothingToAdd'), clear: t('storybook.chat.clear'), edit: t('js.storybook-setup.edit'), go: t('storybook.check.go'),
     never: t('storybook.check.never'), privacy: t('storybook.privacy'), checking: t('js.storybook-setup.checking'), stopped: t('storybook.chat.stopped'), started: t('storybook.chat.startedCard'),
@@ -288,7 +289,9 @@ export function viewOf(d, t) {
   if (st === 'context') {
     out.question = t(s.source === 'upload' ? 'storybook.context.titleUpload' : 'storybook.context.titleAi');
     out.canSkip = s.source === 'ai';   // Have AI make one may go on with nothing typed; Upload your own book needs its story
-    out.hint = t(s.source === 'upload' ? 'storybook.chat.contextUpload' : 'storybook.chat.contextAi');
+    // "I'll add my own" pictures: the hint says to attach them too; Oomba paints them and No pictures say nothing of
+    // pictures (the recheck on staging f4e39a2; the hints themselves never mention pictures).
+    out.hint = `${t(s.source === 'upload' ? 'storybook.chat.contextUpload' : 'storybook.chat.contextAi')}${s.pictures === 'own' ? ` ${t('storybook.chat.contextOwnPics')}` : ''}`;
     const w = words(s.source === 'upload' ? s.story : s.about);
     out.have = [w ? t('js.storybook-setup.words', { count: w }) : '', ...d.files.map(f => f.name), d.pics.length && s.pictures !== 'none' ? t('storybook.chat.picsN', { count: d.pics.length }) : ''].filter(Boolean);
   }

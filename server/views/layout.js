@@ -16,7 +16,7 @@ import { accountKind, STAFF_PASSWORD_MIN, isGrownup, longPasswordKind } from '..
 import { config } from '../config.js';
 import { ICONS_V } from './brand.js';
 import { navBadges } from '../services/badges.js';
-import { inAnySchool, isSchoolStaff, noFriendsAccount, isPlatformAdmin, adminSchools, soloSchoolAdmin, staffName, schoolsOf } from '../services/schools.js';
+import { inAnySchool, isSchoolStaff, noFriendsAccount, isPlatformAdmin, adminSchools, soloSchoolAdmin, staffName, schoolsOf, getClass, teaches } from '../services/schools.js';
 import { availableLocales, localeInfo, tReq, tHtml, clientStrings, DEFAULT_LOCALE, localPath } from '../i18n/index.js';
 import { THEMES, THEME_ICONS, BAR_COLORS } from '../theme.js';
 import { notices, markNotified } from '../builder/turns.js';
@@ -376,8 +376,14 @@ export function layout(req, { title = '', active = null, body = '', scripts = []
   // The companion's microphone (tap to speak) needs this page, and only this page, to allow it ('self', never '*'):
   // only for Teacher plan staff on a page with the bubble; every other page keeps the site's microphone=().
   if (oc && req.res && !req.res.headersSent) { const pp = String(req.res.get('Permissions-Policy') || ''); if (pp.includes('microphone=()')) req.res.set('Permissions-Policy', pp.replace('microphone=()', 'microphone=(self)')); }
-  // The greeting uses the name the site already shows this teacher (their own, from the header): the first word.
-  if (oc) oc.name = String(myName || '').trim().split(/\s+/)[0].slice(0, 40);
+  // The greeting uses the name the site already shows this teacher (their own, from the header): the first word (me).
+  // name is the page's own: on a class's pages, the class's name (the recheck on staging f4e39a2 found the teacher's
+  // name there). It is for the page only: the server keeps only the page's kind and ids (companion.js pageOf).
+  if (oc) {
+    oc.me = String(myName || '').trim().split(/\s+/)[0].slice(0, 40);
+    const cl = oc.classId ? getClass(oc.classId) : null;
+    if (cl && !cl.archived_at && teaches(u, cl.id)) oc.name = String(cl.name || '').slice(0, 80);
+  }
   if (oc) { scripts = [...scripts, '/js/companion.js']; i18n = [...i18n, 'js.oomba-chat', 'js.companion-greet', 'js.companion-build', 'js.companion-tools']; head = `${head}<link rel="stylesheet" href="/css/oomba-chat.css?v=${VERSION}"><link rel="stylesheet" href="/css/companion.css?v=${VERSION}"><link rel="stylesheet" href="/css/companion-build.css?v=${VERSION}">`; }
   // Scripts a feature adds to every page for some people (onEveryPage: Homeroom's "Your class is in Homeroom" prompt).
   if (u && !u.is_guest && !chromeless) for (const fn of everyPage) { const s = fn(req); if (s && !scripts.includes(s)) scripts = [...scripts, s]; }

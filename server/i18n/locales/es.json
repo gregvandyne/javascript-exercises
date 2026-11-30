@@ -5380,6 +5380,10 @@
         "declined": "No creado",
         "askLesson": "¿Crear el plan de clase «{title}»?",
         "subLesson": "{n, plural, one {# parte} other {# partes}}. Se guarda en tus lecciones cuando tocas Crear."
+      },
+      "held": {
+        "plain": "No pude mostrar la respuesta que escribí, así que te dejo esta nota. Vuelve a preguntar con otras palabras o pídeme los pasos, por ejemplo: \"¿Cómo se unen los estudiantes a mi clase?\"",
+        "cards": "No pude mostrar lo que escribí con esto, pero las tarjetas de abajo son lo que encontré."
       }
     },
     "companion-greet": {
@@ -16861,7 +16865,8 @@
       "nothingToAdd": "Nada que añadir",
       "renamed": "Listo. El libro ahora se llama «{title}».",
       "duplicated": "Listo. Hice una copia: «{title}». No está compartida con ninguna clase.",
-      "opFailed": "No pude hacer eso con este libro. Inténtalo de nuevo, por favor."
+      "opFailed": "No pude hacer eso con este libro. Inténtalo de nuevo, por favor.",
+      "contextOwnPics": "Adjunta también tus propias imágenes con el clip."
     },
     "copySuffix": " (copia)",
     "books": {
