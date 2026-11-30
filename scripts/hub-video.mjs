@@ -282,6 +282,9 @@ async function seed(R) {
     return getUser(u.id);
   });
   H.saveSeats(T, cls, { preset: 'pods', seats: {} });
+  // every student is Here in the room today (taken by the teacher), so the board may show their screens (since #735 a
+  // screen is watched only in the room or when the student allows it: services/homeroom-watch.js seeOf)
+  { const AT = await import(R + 'server/services/homeroom-attendance.js'); for (const k of kids) AT.mark(T, cls, k.id, 'present'); }
   const groups = H.roomOf(cls.id).groups;
   H.saveGroups(T, cls, { groups, members: Object.fromEntries(kids.map((k, i) => [k.id, groups[i % 2].id])) });
   H.saveArea(T, cls, { __ann: { notes: [{ id: 'n1', text: 'Warm-up: what is 3/4 of 12?', x: 0.06, y: 0.42, by: 't' }, { id: 'n2', text: 'Today: fractions on a number line', x: 0.3, y: 0.42, by: 't' }], texts: [], strokes: [] }, shapes: [] });
@@ -404,9 +407,24 @@ async function film({ open, ctxs, errors, W0, BASE }) {
   ctxs.push(tctx);
   await page.waitForSelector('.hr-desk[data-sid]');
   await page.waitForTimeout(1500);
-  // a little closer, the desks in the middle of the screen (the board pans when its empty floor is dragged)
+  // (the Hub's layout since #775: the rail and a drawer on the left, the dock at the board's foot) the teacher's area and
+  // the desks are framed in the board's free part, between the drawer and the right edge, above the dock: Fit, a step
+  // closer, then the empty floor is dragged (the board pans) so they sit in the middle of that part
+  await page.click('[data-hr="fit"]'); await page.waitForTimeout(400);
   await page.click('[data-hr="zin"]'); await page.waitForTimeout(500);
-  await page.mouse.move(1290, 520); await page.mouse.down(); await page.mouse.move(1290, 480, { steps: 5 }); await page.mouse.move(1290, 450, { steps: 5 }); await page.mouse.up();
+  const frame = await page.evaluate(() => {
+    const box = els => { const rs = els.map(e => e.getBoundingClientRect()).filter(r => r.width); return { l: Math.min(...rs.map(r => r.left)), t: Math.min(...rs.map(r => r.top)), r: Math.max(...rs.map(r => r.right)), b: Math.max(...rs.map(r => r.bottom)) }; };
+    const c = box([...document.querySelectorAll('.hr-area, .hr-desk[data-sid]')]);
+    const panel = document.getElementById('hr-panel'), pr = panel && panel.getBoundingClientRect();
+    const dock = document.getElementById('hr-dock'), dt = dock ? dock.getBoundingClientRect().top : innerHeight;
+    const top = Math.max(...[...document.querySelectorAll('.hr-top, .hr-tabs, header')].map(e => e.getBoundingClientRect().bottom).filter(Number.isFinite), 0);
+    const free = { l: pr && pr.width ? pr.right : 92, t: top, r: innerWidth, b: dt };
+    let spot = null;
+    for (let y = free.t + 20; y < free.b - 20 && !spot; y += 16) for (let x = free.r - 40; x > free.l + 20 && !spot; x -= 16) { const e = document.elementFromPoint(x, y); if (e && !e.closest('.hr-area, .hr-desk, .hr-note, [class*="mini"], #hr-zoom, #hr-dock, button, a, input, .hr-item, header, nav')) spot = { x, y }; }
+    return { dx: (free.l + free.r) / 2 - (c.l + c.r) / 2, dy: (free.t + free.b) / 2 - (c.t + c.b) / 2, spot, c, free };
+  });
+  console.log('framing', JSON.stringify(frame));
+  if (frame.spot) { const { x, y } = frame.spot; await page.mouse.move(x, y); await page.mouse.down(); await page.mouse.move(x + frame.dx / 2, y + frame.dy / 2, { steps: 6 }); await page.mouse.move(x + frame.dx, y + frame.dy, { steps: 6 }); await page.mouse.up(); }
   await page.waitForTimeout(500);
   const parts = [];
   const desk$ = i => `.hr-desk[data-sid="${kids[i].id}"]`;
@@ -440,7 +458,7 @@ async function film({ open, ctxs, errors, W0, BASE }) {
   await S.type('#hr-ins', 'Try a Medium puzzle today.', fn(async p => /Medium puzzle/.test(await p.inputValue('#hr-ins')), 'the note is not typed'));
   await S.click('.hr-giveok', both(none('.hr-giveform'), seen(`${desk$(0)} .hr-card`)));
   await S.wait(900); await S.peek('tap');
-  S.say('Or drag a game onto a desk.');
+  S.say('Or drag an activity onto a desk.');
   const cross = `#hr-panel [data-hritem="${gid('crossword')}"]:visible`;
   await page.fill('#hr-cq', '');
   await S.type('#hr-cq', 'crossword', seen(cross));
@@ -490,7 +508,9 @@ async function film({ open, ctxs, errors, W0, BASE }) {
 
   // 5. the day plan
   S.say('Today\'s plan is ready. Start it when class begins.');
-  await S.click('#hr-plan [data-hrplan="start"]', says('#hr-plan', /Now[\s\S]*Fractions on a number line[\s\S]*\d:\d\d/));
+  // (since #775 the plan is the rail's Plan drawer; the Now bar stays in the top row, #hr-plan)
+  await S.click('[data-hrrail="plan"]', seen('#hr-planmenu [data-hrplan="start"]'));
+  await S.click('#hr-planmenu [data-hrplan="start"]', says('#hr-plan', /Now[\s\S]*Fractions on a number line[\s\S]*(\d:\d\d|\d+ min left)/));
   await S.wait(1200); await S.peek('plan');
   S.say('The Now bar shows the part you are on and the time left.');
   await S.spot('#hr-plan .hr-planpill'); await S.wait(2000);
@@ -509,7 +529,8 @@ async function film({ open, ctxs, errors, W0, BASE }) {
   await S.click('#oc [data-c="min"]', fn(async p => !(await p.locator('#oc-in').isVisible()), 'the chat is still open'));
 
   // 7. a live game
-  S.say('Start a live game without leaving the Hub.');
+  S.say('Start a live activity without leaving the Hub.');
+  await S.click('[data-hrrail="lessons"]', seen('#hr-panel [data-csubj="live"]'));   // the Lessons drawer again
   await S.click('#hr-panel [data-csubj="live"]', seen('#hr-panel [data-hrlive*="mode=board"]'));
   await S.click('#hr-panel [data-hrlive*="mode=board"]', seen('.hr-liveplayer:not([hidden]) .hr-liveframe'));
   const LF = page.frameLocator('.hr-liveframe');
@@ -613,7 +634,7 @@ async function film({ open, ctxs, errors, W0, BASE }) {
   await S.check(says('#oc .oc-plan', /Fractions, day 2[\s\S]*34 min[\s\S]*Slides[\s\S]*Work time[\s\S]*Stretch[\s\S]*Sudoku[\s\S]*Exit check/), 'the plan card');
   await page.locator('#oc .oc-plan').last().evaluate(el => el.scrollIntoView({ block: 'start', behavior: 'smooth' }));
   await S.wait(2400); await S.peek('plan-card');
-  S.say('It uses your groups and games. Nothing goes on desks until you say so.');
+  S.say('It uses your groups and activities. Nothing goes on desks until you say so.');
   await S.spot(page => page.locator('#oc .oc-plan').last().locator('.oc-planh, h4, header').first(), 2400); await S.wait(3400);
   // (another plan is running today: the card offers Save plan, and says why it cannot be used yet)
   await S.check(says('#oc .oc-plan', /Another plan is running in this class/), 'the card\'s note');
