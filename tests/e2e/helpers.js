@@ -187,6 +187,32 @@ export async function hostInHub(host, qs, setup = async () => {}) {
   await expect(host.locator('#lv-code')).toHaveText(/\d{3}\s?\d{4}/);
   return { code, sid, classId };
 }
+/**
+ * Brain Board (the live quiz that replaced Question Battle and Tug of Math: services/game-focus.js REMOVED_GAMES): the
+ * host picks a tile from the projector page's game frame, which opens its question on every device. With i (and n, the
+ * room's item count, items without categories), the tile of item i (services/classlive-board.js layout: n < 10 items
+ * fill ceil(n / rows) columns row by row), so questions open in the set's order as Next opened them in Question Battle;
+ * without i, the first tile still waiting.
+ */
+export async function boardPick(host, i = null, n = 0) {
+  let f = null;
+  await expect.poll(async () => {
+    f = host.frames().find(x => /\/live\/frame\//.test(x.url()));
+    if (!f) return false;
+    try { return await f.evaluate(() => !!(window.__brbTest && window.__brbTest.state && window.__brbTest.state().canPick)); } catch { return false; }
+  }, { timeout: 30_000 }).toBe(true);
+  let at = null;
+  if (i !== null) {
+    const m = Math.min(n, 30), rows = m >= 10 ? 5 : Math.max(1, Math.ceil(m / 2)), k = Math.min(6, Math.ceil(m / rows));
+    at = [i % k, Math.floor(i / k)];
+  }
+  await f.evaluate(at => {
+    const s = window.__brbTest.state();
+    if (!at) for (let c = 0; c < s.board.done.length && !at; c++) { const r = s.board.done[c].indexOf(0); if (r >= 0) at = [c, r]; }
+    window.__brbTest.pick(at[0], at[1]);
+  }, at);
+}
+
 /** A teacher's lesson made through the API, for the specs that test the lesson editor (ready-made course copies use it;
  *  there is no lesson library page any more: games, not lessons). -> the editor's URL */
 export async function newLesson(page, title, classId = '') {

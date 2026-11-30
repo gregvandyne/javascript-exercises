@@ -2,8 +2,8 @@
 // browser): the setup card, the no-mic card, Remi asleep while the quiet clock ticks, too loud wakes him (the yawn and
 // the grumble), quiet puts him back to sleep, a clap only makes him stir, Space pauses, the goal ends on the results
 // card. The real path in its own browser with Chromium's fake microphone: the PAGE listens (html[data-mic="on"] and its
-// Listening pill), the number reaches the game, pause and the pill's Stop switch it off. Only Remi gets it: in Tug of
-// Math the frame is refused the microphone and a forged start message is answered "off". And the layout check
+// Listening pill), the number reaches the game, pause and the pill's Stop switch it off. Only Remi gets it: in another
+// game (Brain Board; it was Tug of Math, now off the site) the frame is refused the microphone and a forged start message is answered "off". And the layout check
 // (tests/e2e/frame-fit.js) on phones, tablets, a laptop and a 1920 × 1080 projector, in Hebrew and in dark mode.
 import { test, expect, chromium } from '@playwright/test';
 import fs from 'node:fs';
@@ -149,13 +149,13 @@ test('the real path: the page listens after the Start tap, the number reaches Re
   } finally { await browser.close(); }
 });
 
-test('only Remi: in Tug of Math the frame cannot open the mic, a forged start is answered off, and the page itself is refused', async ({ baseURL }) => {
+test('only Remi: in Brain Board (another game) the frame cannot open the mic, a forged start is answered off, and the page itself is refused', async ({ baseURL }) => {
   const browser = await micBrowser();
   try {
     const ctx = await browser.newContext({ baseURL, permissions: ['microphone'] });
     const page = await ctx.newPage();
     await ownIp(page);
-    await page.goto('/play/tug-of-math');
+    await page.goto('/play/brain-board');
     const f = await gameFrame(page);
     await f.waitForFunction(() => window.BRB && document.readyState === 'complete', null, { timeout: 30000 });
     const inFrame = await f.evaluate(async () => { try { await navigator.mediaDevices.getUserMedia({ audio: true }); return 'got it'; } catch (e) { return e.name; } });

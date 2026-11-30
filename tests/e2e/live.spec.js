@@ -1,7 +1,7 @@
 // Oomba Live end to end (docs/live-protocol.md; design: docs/decisions.md "Oomba Live"). A host (the demo teacher) on
 // the projector page and players in their own browser contexts, all on the real socket: guests join with generated
 // names (no cookies), everyone sees everyone move in the 3D lobby, a full Quest Race to the flag and the results, the
-// classic Question Battle from the landing page, a class room with account names and saved scores, removal and the
+// Brain Board started in the class's Hub (Question Battle is off the site: services/game-focus.js REMOVED_GAMES), a class room with account names and saved scores, removal and the
 // auto-lock, Hero of Sunvale (an existing 3D game made live-ready) with players seeing each other walk, a Builder game
 // made live-ready in the Studio and hosted for the class, the 2D fallback and the Watch view, a 360px phone, RTL,
 // reconnecting mid-race, and 40 bot seats against a low-tier device's draw-call budget.
@@ -9,7 +9,7 @@
 import { test, expect } from '@playwright/test';
 import path from 'node:path';
 import WebSocket from 'ws';
-import { login, ownIp, templateGame, uniq, liveStep, autoAnswer, hostInHub } from './helpers.js';
+import { login, ownIp, templateGame, uniq, liveStep, autoAnswer, hostInHub, boardPick } from './helpers.js';
 
 const SHOTS = process.env.LIVE_SHOTS || '';
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`) }); };
@@ -148,37 +148,41 @@ test('Quest Race, open room: guests join with generated names, see each other mo
   for (const p of [a, b, c, host]) await p.context().close();
 });
 
-test('Question Battle from the landing page: questions on the projector, answers on devices, ended early by the host', async ({ browser }) => {
+test('Brain Board from the Hub: tiles picked on the projector, questions on devices, ended early by the host', async ({ browser }) => {
   test.setTimeout(180_000);
   const host = await signedIn(browser, TEACHER);
   // The maths starter (questions the test can answer): since #120 the landing's default is the mixed question bank.
   // The room opens in the class's Hub layer (docs/decisions.md "Live games start in the Hub"); Share gives the code to
-  // the two players (guests from outside the class); then the host screen drives it.
-  const { code } = await hostInHub(host, 'mode=battle&starter=math-8', async ui => {
-    await expect(ui.locator('input[name="pick"][value="mode:battle"]')).toBeChecked();
+  // the two players (guests from outside the class); then the host screen drives it. (Question Battle, which this test
+  // drove before, is off the site: services/game-focus.js REMOVED_GAMES; Brain Board is the quiz that stays.)
+  const { code } = await hostInHub(host, 'mode=board&starter=math-8', async ui => {
+    await expect(ui.locator('input[name="pick"][value="mode:board"]')).toBeChecked();
     await expect(ui.locator('#lv-sets')).toBeVisible();
     await expect(ui.locator('#lv-set')).toHaveValue('starter:math-8');
     await liveStep(ui, 'who');
     await expect(ui.locator('input[name="audience"][value="open"]')).toHaveCount(0);
   });
   await autoAnswer(host);
+  const ready = s => s && s.role;
   const a = await player(browser, code), b = await player(browser, code);
-  const [fa, fb] = [await liveFrame(a), await liveFrame(b)];
-  await liveFrame(host);
+  const [fa, fb] = [await liveFrame(a, ready), await liveFrame(b, ready)];
+  await liveFrame(host, ready);
   await act(host, 'start');
+  const seen = [];
   for (let i = 0; i < 2; i++) {
-    const q = await waitQuestion(fa, i);
+    await boardPick(host);
+    let q = null;
+    await expect.poll(async () => { const st = await state(fa); q = st.question; return st.phase === 'playing' && !!q && !q.answered && !seen.includes(q.i); }, { timeout: 25_000 }).toBe(true);
+    seen.push(q.i);
     const right = q.choices.indexOf(solve(q.q));
     // the answers are real buttons, at least 48px tall
-    const btn = fa.locator('.qb-a').first(); expect((await btn.boundingBox()).height).toBeGreaterThanOrEqual(48);
-    await fa.locator('.qb-a').nth(right).click();
-    await fb.locator('.qb-a').nth((right + 1) % q.choices.length).click();
+    const btn = fa.locator('.bb-a').first(); expect((await btn.boundingBox()).height).toBeGreaterThanOrEqual(48);
+    await fa.locator('.bb-a').nth(right).click();
+    await fb.locator('.bb-a').nth((right + 1) % q.choices.length).click();
     await waitPhase(fa, 'between');
     await expect(fa.locator('#note')).toContainText('Right');
-    if (i === 0) { await host.waitForTimeout(500); await shot(host, 'battle-host-reveal'); }
-    await act(host, 'next');
+    if (i === 0) { await host.waitForTimeout(500); await shot(host, 'board-host-reveal'); }
   }
-  await waitQuestion(fa, 2);
   await act(host, 'end');                                            // asks first (accepted above)
   await host.waitForURL(/\/live\/results\//);
   await expect(host.locator('.lv-table tbody tr').first()).toContainText('1');
@@ -190,7 +194,7 @@ test('class room: only the class\'s signed-in students, shown by account name; t
   const host = await signedIn(browser, TEACHER);
   await host.goto('/live?in=hr');
   const classId = await host.locator('#lv-class option').first().getAttribute('value');
-  const code = await openRoom(host, { pick: 'mode:battle', items: ITEMS.slice(0, 2), audience: 'class', classId });
+  const code = await openRoom(host, { pick: 'mode:board', items: ITEMS.slice(0, 2), audience: 'class', classId });
   await expect(host.locator('.lv-joinbox')).toContainText('Sign in first');
   // a guest is asked to sign in
   const g = await (await browser.newContext()).newPage(); await ownIp(g);
@@ -201,20 +205,21 @@ test('class room: only the class\'s signed-in students, shown by account name; t
   const s = await player(browser, code, { account: STUDENT });
   await expect(s.locator('#lv-me-name')).toHaveText('DemoStudent');
   await expect(host.locator('#lv-roster')).toContainText('DemoStudent');
-  const fs = await liveFrame(s);
-  await liveFrame(host);
+  const fs = await liveFrame(s, x => x && x.role);
+  await liveFrame(host, x => x && x.role);
   await act(host, 'start');
   for (let i = 0; i < 2; i++) {
+    await boardPick(host, i, 2);
     const q = await waitQuestion(fs, i);
     await fs.evaluate(k => window.__brbTest.answer(k), q.choices.indexOf(solve(q.q)));
     await waitPhase(fs, 'between');
-    await act(host, 'next');
   }
+  await act(host, 'next');                                           // the cleared board ends
   await host.waitForURL(/\/live\/results\//);
   await expect(host.locator('.lv-table')).toContainText('DemoStudent');
   // the class progress page lists the run
   await host.goto(`/class/${classId}/progress`);
-  await expect(host.locator('#live-games')).toContainText('Question Battle');
+  await expect(host.locator('#live-games')).toContainText('Brain Board');
   await host.locator('#live-games a').first().click();
   await expect(host.locator('.lv-table')).toContainText('DemoStudent');
   for (const p of [g, s, host]) await p.context().close();
@@ -224,9 +229,9 @@ test('removal and the lock: a removed player sees it and cannot come back; the r
   test.setTimeout(120_000);
   const host = await signedIn(browser, TEACHER);
   await autoAnswer(host);
-  const code = await openRoom(host, { pick: 'mode:battle', items: ITEMS });
+  const code = await openRoom(host, { pick: 'mode:board', items: ITEMS });
   const a = await player(browser, code), c = await player(browser, code);
-  await liveFrame(a); await liveFrame(c);
+  await liveFrame(a, x => x && x.role); await liveFrame(c, x => x && x.role);
   await expect(host.locator('#lv-roster li')).toHaveCount(2);
   await host.locator('#lv-roster li').nth(1).locator('[data-lv-kick]').click();
   await expect(c.locator('#lv-end-title')).toContainText('removed');
