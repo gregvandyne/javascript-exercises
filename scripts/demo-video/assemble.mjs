@@ -40,11 +40,12 @@ const BG = ['-loop', '1', '-framerate', '30', '-i', `${K}/bg-${O}.png`];
 seg('1-hook', ['-i', `${C}/atlas-${O}.mp4`, ...img(`${K}/hook-${O}.png`)],
   `[0:v]${span(0.2, D.hook)},scale=${W}:${H}:flags=lanczos,setsar=1[v];[1:v]format=rgba,fade=t=in:st=0.45:d=0.5:alpha=1[t];[v][t]overlay=0:0,format=yuv420p[out]`, D.hook);
 
-// 2a. The teacher picks a lesson, a level, who can join and teams (the wizard, recorded in the band's shape)
+// 2a. The teacher starts a live activity from the class Hub: More > Host a live lesson, the setup in the live layer (the Hub
+// recorded in the band's shape)
 { const f = `${C}/live-pick.mp4`, len = dur(f), a = 0.25, sp = Math.max(1, (len - a - 0.05) / D.pick);
   seg('2a-pick', [...BG, '-i', f], `[1:v]${span(a, D.pick, sp)},scale=${W}:${BAND.h}:flags=lanczos,setsar=1[p];[0:v]scale=${W}:${H}[bg];[bg][p]overlay=0:${BAND.y},format=yuv420p[out]`, D.pick, [['live1', 0, D.pick]]); }
 
-// Board + phone: a crop of the host's page (css px of a 1440 x 810 window, recorded at gj.scale) beside the phone
+// Board + phone: a crop of the Hub's page (css px of a 1440 x 810 window, recorded at gj.scale) beside the phone
 const bez = JSON.parse(fs.readFileSync(`${K}/bezel-a.json`, 'utf8'));
 const PH = { x: 1448, y: 160 }, AREA = { x: 40, y: 168, w: 1370, h: 892 };   // the phone (with bezel) and the board's box
 /** input i played as parts [[a, d, sp], ...] one after another -> a filter that ends in [out] */
@@ -61,9 +62,10 @@ function boardPhone(name, boardF, phoneF, ps, crop, cap) {
     `[bg][b]overlay=${bx}:${by}[v1];[v1][p]overlay=${PH.x + bez.b}:${PH.y + bez.b}[v2];[v2][3:v]overlay=${PH.x}:${PH.y},format=yuv420p[out]`;
   seg(name, ['-i', boardF, '-i', phoneF, ...img(`${K}/bg-${O}.png`), ...img(`${K}/bezel-a.png`)], f, d, [[cap, 0, d]]);
 }
-// 2b. a phone types the code and joins: the code card and the names in the room
+// 2b. a phone types the code and joins: the game's names and the Share panel (code and QR)
 { const len = dur(`${C}/live-lobby-host.mp4`), g = gj.game, c = gj.card;
-  const crop = { x: g.x - 4, y: c.y - 6, w: c.x + c.w + 10 - (g.x - 4), h: c.h + 16 };
+  // from the layer's bar (Share) down past the names in the room, across to the Share panel's right edge
+  const pl = gj.player, y0 = pl.y + 2, y1 = gj.names ? gj.names + 6 : Math.max(c.y + c.h + 10, g.y + 360), x0 = g.x - 14, crop = { x: x0, y: y0, w: c.x + c.w + 8 - x0, h: y1 - y0 };
   boardPhone('2b-join', `${C}/live-lobby-host.mp4`, `${C}/live-lobby-phone.mp4`, [[Math.max(0, len - D.join - 0.02), D.join]], crop, 'live2'); }
 // 2c. the teacher opens a tile, everyone answers, the team scores go up: the game on the host's page
 // (from just before the tile is picked to the new scores; the answer's still reveal card plays at double speed)
@@ -126,12 +128,12 @@ fs.writeFileSync(path.join(V2, 'timeline.json'), JSON.stringify(segs.map((s, i) 
 console.log(out, dur(out).toFixed(2) + 's', (fs.statSync(out).size / 1e6).toFixed(1) + ' MB', 'end card at', starts[starts.length - 1]);
 // Captions as WebVTT: the same words as on screen, at the same times (the hook's title and the end card are cards)
 const TEXT = {
-  live1: 'Pick any subject, any level.', live2: 'Students join with a code and get a safe made-up name.', live3: 'Everyone answers. Which team is on top?',
-  build1: 'Kids describe a game in their own words.', build2: 'The Builder makes it, and plays it to check it works.', build3: 'Then they play it!', games: 'Learning games in 13 languages.',
+  live1: 'Start a live activity from your class Hub.', live2: 'Students join with a code and get a safe made-up name.', live3: 'Everyone answers. Which team is on top?',
+  build1: 'Kids describe an activity in their own words.', build2: 'The Builder makes it, and plays it to check it works.', build3: 'Then they play it!', games: 'Learning activities in 13 languages.',
 };
 const ts = x => { const m = Math.floor(x / 60), sec = x - m * 60; return `00:${String(m).padStart(2, '0')}:${sec.toFixed(3).padStart(6, '0')}`; };
-let vtt = `WEBVTT\n\n${ts(0.5)} --> ${ts(starts[1])}\nLive class games your students love, and they can build their own.\n\n`;
+let vtt = `WEBVTT\n\n${ts(0.5)} --> ${ts(starts[1])}\nLive class activities your students love, and they can build their own.\n\n`;
 for (const c of capList) vtt += `${ts(c.t0)} --> ${ts(c.t1)}\n${TEXT[c.name]}\n\n`;
-vtt += `${ts(starts[starts.length - 1] + 0.3)} --> ${ts(total - 0.1)}\nLive class games your students love, and they can build their own. oomba.ai/teachers/live\n\n`;
+vtt += `${ts(starts[starts.length - 1] + 0.3)} --> ${ts(total - 0.1)}\nLive class activities your students love, and they can build their own. oomba.ai/teachers/live\n\n`;
 fs.writeFileSync(out.replace(/\.mp4$/, '.en.vtt'), vtt);
 console.log(capList);
