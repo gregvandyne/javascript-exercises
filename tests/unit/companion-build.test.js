@@ -327,12 +327,79 @@ test('the live rows follow the Builder\'s steps in order', () => {
   assert.equal(r(['screen', 'think', 'write'], { phase: 'running' }), 'done done now todo todo');
   assert.equal(r(['screen', 'think', 'write', 'check'], { phase: 'running' }), 'done done now todo todo');
   assert.equal(r(['screen', 'think', 'write', 'check', 'autotest'], { phase: 'running' }), 'done done done now todo');
-  assert.equal(r(['screen', 'think', 'write', 'check', { key: 'autotest', facts: { probs: 0 } }], { phase: 'running' }), 'done done done done done');
+  // a clean playtest: the last row ("Safety scan", finishing up) is current until the build ends
+  assert.equal(r(['screen', 'think', 'write', 'check', { key: 'autotest', facts: { probs: 0 } }], { phase: 'running' }), 'done done done done now');
+  assert.equal(r(['screen', 'think', 'write', 'check', { key: 'autotest', facts: { probs: 0 } }], { phase: 'ending', ended: true }), 'done done done done done');
   assert.equal(r(['screen'], { ended: true }), 'done done done done done');
   assert.deepEqual(CB.answered('a grade 3 quiz on the board, no hints'), { kind: 'game', use: 'board', help: 'own' });
   assert.deepEqual(CB.answered('a game on their own devices with a worked example first'), { kind: 'game', use: 'devices', help: 'show' });
   assert.equal(CB.gradeIn('for my 4th grade class'), '4');
   assert.equal(CB.topicIn('Make a grade 4 game about regrouping with hints'), 'regrouping');
+});
+
+// docs/decisions.md "Builder in the chat: the build card never goes back": the owner's "Rounding to the Nearest Ten
+// Quiz" card flipped between Playtesting and Safety scan on each repair loop (the playtest found something, the Builder
+// fixed it, saved, the safety program checked the new version and it was playtested again).
+test('a repair loop keeps Playtesting current with a calm note, and no row ever goes back', () => {
+  const st = (key, facts = {}) => ({ key, facts });
+  const LOOP = [
+    st('screen'), st('think', { n: 1, c: 'start' }), st('write'), st('check', { st: 'pass', v: 1 }),
+    st('autotest', { v: 1 }), 'PROBS2', st('think', { n: 2, c: 'auto', p: 2 }), st('fix', { via: 'edit' }), st('check', { st: 'pass', v: 1 }),
+    st('autotest', { v: 1 }), 'PROBS0', 'END',
+  ];
+  const steps = [], raw = [], shown = [], seen = {};
+  const draw = rows => rows.map(r => `${r.state}${r.note ? `(${r.note})` : ''}`).join(' ');
+  let ended = false;
+  for (const s of LOOP) {
+    if (s === 'PROBS2' || s === 'PROBS0') steps.at(-1).facts.probs = s === 'PROBS2' ? 2 : 0;
+    else if (s === 'END') ended = true;
+    else steps.push(s);
+    const rows = CB.rowsOf(steps.map(x => ({ key: x.key, facts: { ...x.facts } })), { phase: ended ? 'ending' : 'running', ended });
+    raw.push(draw(rows)); shown.push(draw(CB.steadyRows(rows, seen)));
+  }
+  assert.deepEqual(raw, [
+    'done now todo todo todo',                    // screen (screening is over: the build is running)
+    'done now todo todo todo',                    // think
+    'done done now todo todo',                    // write
+    'done done now todo todo',                    // check (the safety program on version 1)
+    'done done done now todo',                    // autotest running
+    'done done done now todo',                    // it found 2 things: still Playtesting (the Builder decides)
+    'done done done now(fixing) todo',            // a fix round starts
+    'done done done now(fixing) todo',            // fix
+    'done done done now(fixing) todo',            // check of the fixed version: never "Safety scan" here
+    'done done done now(fixing) todo',            // testing again
+    'done done done done now',                    // clean: only now the last row is current
+    'done done done done done',                   // the build ended
+  ]);
+  assert.deepEqual(shown, raw, 'nothing to hold back: the rows already only move forward');
+  // monotonic, and the bar (done rows) never shrinks
+  const RANK = { todo: 0, now: 1, done: 2 };
+  for (let n = 1; n < shown.length; n++) {
+    const a = shown[n - 1].split(' ').map(x => RANK[x.replace(/\(.*/, '')]), b = shown[n].split(' ').map(x => RANK[x.replace(/\(.*/, '')]);
+    a.forEach((x, i) => assert.ok(b[i] >= x, `row ${i} went back at step ${n}: ${shown[n - 1]} -> ${shown[n]}`));
+  }
+  // The old rows said "all done" after the first playtest and then went back: never from rowsOf now, and the high-water
+  // mark holds any row that was shown: a fix (or a teacher's follow-up) after "Safety scan" was current keeps it current.
+  const seen2 = {};
+  const clean = [st('screen'), st('think'), st('write'), st('check', { st: 'pass', v: 1 }), st('autotest', { v: 1, probs: 0 })];
+  assert.equal(draw(CB.steadyRows(CB.rowsOf(clean, { phase: 'running' }), seen2)), 'done done done done now');
+  const more = [...clean, st('think', { n: 2, c: 'msg' }), st('edit'), st('check', { st: 'pass', v: 2 }), st('autotest', { v: 2 })];
+  assert.equal(draw(CB.rowsOf(more, { phase: 'running' })), 'done done done now todo', 'on its own the new version would be playtested again');
+  assert.equal(draw(CB.steadyRows(CB.rowsOf(more, { phase: 'running' }), seen2)), 'done done done done now', 'held at Safety scan');
+  const found = [...more.slice(0, -1), st('autotest', { v: 2, probs: 1 }), st('think', { n: 3, c: 'auto', p: 1 }), st('fix', { via: 'edit' })];
+  assert.equal(draw(CB.steadyRows(CB.rowsOf(found, { phase: 'running' }), seen2)), 'done done done done now(fixing)', 'the note goes on the current row');
+  // a change the teacher asked for after a clean retest is not a fix: no note
+  const later = [...steps, st('think', { n: 3, c: 'msg', m: 1 }), st('edit'), st('check', { st: 'pass', v: 1 }), st('autotest', { v: 1 })];
+  assert.equal(draw(CB.rowsOf(later, { phase: 'running' })), 'done done done now todo');
+  // A failed safety scan never shows as its own row: its fix stays inside Writing, and the scan result is on the done card.
+  const scanFix = [st('screen'), st('think'), st('write'), st('check', { st: 'fail', v: 1, k: 1 }), st('think', { n: 2, c: 'scan' }), st('fix', { via: 'edit' }), st('check', { st: 'pass', v: 1 })];
+  assert.equal(draw(CB.rowsOf(scanFix, { phase: 'running' })), 'done done now todo todo');
+  // the Builder's own playtest of the old version before it changes it does not count as testing the new one
+  const change = [st('screen'), st('think'), st('playtest', { v: 3, pics: 4, probs: 0 }), st('think', { c: 'look' }), st('edit'), st('check', { st: 'pass', v: 4 })];
+  assert.equal(draw(CB.rowsOf(change, { phase: 'running' })), 'done done now todo todo');
+  assert.equal(draw(CB.rowsOf([...change, st('autotest', { v: 4 })], { phase: 'running' })), 'done done done now todo');
+  // the screenshot worker down: that playtest is over (not a problem the Builder fixes)
+  assert.equal(draw(CB.rowsOf([...change, st('autotest', { v: 4, ok: false })], { phase: 'running' })), 'done done done done now');
 });
 
 test('a game job running at a restart waits for the Builder\'s build and never sends the message twice', async () => {

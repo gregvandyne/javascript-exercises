@@ -1664,6 +1664,7 @@
       "phone": "Phone",
       "tablet": "Tablet",
       "sideways": "Sideways",
+      "laptop": "Laptop",
       "reload": "Reload",
       "emptyTitle": "Your game will appear here.",
       "emptyText": "Tell the Builder your idea to start."
@@ -5909,12 +5910,13 @@
         "plan": "Planned the game",
         "write": "Writing the game",
         "play": "Playtesting on a phone, a tablet and a laptop",
-        "scan": "Safety scan"
+        "scan": "Safety scan",
+        "fixing": "Fixing something the playtest found, then testing again"
       },
       "usually": "This takes a few minutes. You can keep chatting or close this page.",
       "vBuilding": "Version {n} building…",
       "vWorks": "Version {n} still works while you wait.",
-      "tap": "Tap to play",
+      "playFull": "Play {title} full screen",
       "previewOf": "Preview of {title}",
       "line": {
         "version": "Version {n}",
@@ -5945,12 +5947,12 @@
       },
       "changed": "What changed",
       "btn": {
-        "play": "Play",
+        "play": "Play full screen",
         "change": "Change",
         "assign": "Assign",
         "host": "Host live",
-        "big": "Open big",
-        "showBig": "Show it big"
+        "big": "Open in Studio",
+        "showBig": "Show in the preview"
       },
       "asg": {
         "noClass": "You have no class to assign it to yet. Make a class first, then tap Assign again.",
@@ -5985,8 +5987,8 @@
       "redone": "Changed: the new card is below.",
       "answered": "Picked: {list}",
       "retry": "Try again",
-      "showingBig": "Showing big on the left",
-      "showingBigAbove": "Showing big in the preview above",
+      "showingBig": "Showing in the preview on the left",
+      "showingBigAbove": "Showing in the preview above",
       "versions": "Versions",
       "versionOf": "Version {n} of {total}",
       "olderShown": "Showing version {n}. Version {newest} is the newest, and changes go to it.",

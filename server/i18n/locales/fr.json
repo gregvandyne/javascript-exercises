@@ -1663,6 +1663,7 @@
       "phone": "Mobile",
       "tablet": "Tablette",
       "sideways": "Horizontal",
+      "laptop": "Portable",
       "reload": "Recharger",
       "emptyTitle": "Ton jeu va apparaître ici.",
       "emptyText": "Dis ton idée au Constructeur pour commencer."
@@ -5494,12 +5495,13 @@
         "plan": "Jeu planifié",
         "write": "Écriture du jeu",
         "play": "Test sur un téléphone, une tablette et un ordinateur portable",
-        "scan": "Contrôle de sécurité"
+        "scan": "Contrôle de sécurité",
+        "fixing": "Correction d’un point trouvé pendant le test, puis nouveau test"
       },
       "usually": "Cela prend quelques minutes. Tu peux continuer à discuter ou fermer cette page.",
       "vBuilding": "Version {n} en construction…",
       "vWorks": "La version {n} fonctionne toujours pendant que tu attends.",
-      "tap": "Touche pour jouer",
+      "playFull": "Jouer à {title} en plein écran",
       "previewOf": "Aperçu de {title}",
       "line": {
         "version": "Version {n}",
@@ -5530,12 +5532,12 @@
       },
       "changed": "Ce qui a changé",
       "btn": {
-        "play": "Jouer",
+        "play": "Jouer en plein écran",
         "change": "Modifier",
         "assign": "Assigner",
         "host": "Lancer en direct",
-        "big": "Ouvrir en grand",
-        "showBig": "Afficher en grand"
+        "big": "Ouvrir dans Studio",
+        "showBig": "Afficher dans l’aperçu"
       },
       "asg": {
         "noClass": "Tu n’as pas encore de classe à qui l’assigner. Crée d’abord une classe, puis touche à nouveau Assigner.",
@@ -5570,8 +5572,8 @@
       "redone": "Modifié : la nouvelle carte est en dessous.",
       "answered": "Choisi : {list}",
       "retry": "Réessayer",
-      "showingBig": "Affiché en grand à gauche",
-      "showingBigAbove": "Affiché en grand dans l’aperçu au-dessus",
+      "showingBig": "Affiché dans l’aperçu à gauche",
+      "showingBigAbove": "Affiché dans l’aperçu au-dessus",
       "versions": "Versions",
       "versionOf": "Version {n} sur {total}",
       "olderShown": "La version {n} est affichée. La version {newest} est la plus récente, et les changements vont sur elle.",
