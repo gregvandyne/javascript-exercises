@@ -589,7 +589,7 @@ function dockItems() {
   }
   if (L) items.push({ k: 'look', fold: 2, label: tu('look'), html: db('look', `data-hr="look" aria-haspopup="dialog" aria-pressed="${st.looking}" aria-label="${esc(tu('lookLabel'))}"`, SVG.look, tu('look'), st.looking ? ' on' : '') });
   if (!L && !AIDE) {
-    items.push({ k: 'start', html: btn('hr-dockstart', `data-hr="golive" aria-label="${esc(th('everyone'))}"`, `${SVG.start}<span>${esc(tu('startClass'))}</span>`) });
+    items.push({ k: 'start', pin: true, html: btn('hr-dockstart', `data-hr="golive" aria-label="${esc(th('everyone'))}"`, `${SVG.start}<span>${esc(tu('startClass'))}</span>`) });
     items.push({ k: 'signin', fold: 2, label: tu('signin'), html: db('signin', `data-hr="signin" aria-haspopup="dialog" aria-label="${esc(th('signin'))}"`, SVG.signin, tu('signin')) });
   }
   items.push({ k: 'projector', fold: 1, label: tu('projector'), href: projectorHref(), html: `<a class="hr-dockb" href="${esc(projectorHref())}" target="_blank" rel="noopener" data-hr="projector" aria-label="${esc(th('projector'))}">${SVG.projector}<span class="hr-dockt">${esc(tu('projector'))}</span></a>` });
@@ -603,9 +603,12 @@ function renderDock() {
     const out = new Set(foldable.slice(0, fold).map(x => x.k));
     H.dockFolded = items.filter(x => out.has(x.k));
     const hasMore = menuItems().length > 0;
-    const html = items.filter(x => !out.has(x.k)).map(x => x.html).join('')
-      + (hasMore ? btn(`hr-dockb${H.menuOpen ? ' on' : ''}`, `data-hr="menu" aria-expanded="${H.menuOpen}" aria-haspopup="true" aria-controls="hr-menu"`, `${SVG.more}<span class="hr-dockt">${esc(tu('more'))}</span>`) : '')
-      + (H.live && !AIDE ? `<span class="hr-docksep" aria-hidden="true"></span>${btn('hr-dockend', 'data-hr="end"', `${SVG.end}<span>${esc(th('endClass'))}</span>`)}` : '');
+    // (Start class and End class are pinned at the dock's end, outside the part that scrolls on a phone: never a
+    // sideways scroll away)
+    const pinned = [...items.filter(x => x.pin).map(x => x.html), ...(H.live && !AIDE ? [btn('hr-dockend', 'data-hr="end"', `${SVG.end}<span>${esc(th('endClass'))}</span>`)] : [])];
+    const html = `<div class="hr-dockscroll">${items.filter(x => !x.pin && !out.has(x.k)).map(x => x.html).join('')
+      }${hasMore ? btn(`hr-dockb${H.menuOpen ? ' on' : ''}`, `data-hr="menu" aria-expanded="${H.menuOpen}" aria-haspopup="true" aria-controls="hr-menu"`, `${SVG.more}<span class="hr-dockt">${esc(tu('more'))}</span>`) : ''}</div>`
+      + (pinned.length ? `<span class="hr-docksep" aria-hidden="true"></span>${pinned.join('')}` : '');
     // the poll redraws this every 2 s while live: only when something changed, so the focus stays put
     if (html !== liveHtml) {
       const f = document.activeElement && el.contains(document.activeElement) ? document.activeElement.dataset.hr || document.activeElement.dataset.hrpanel : null;

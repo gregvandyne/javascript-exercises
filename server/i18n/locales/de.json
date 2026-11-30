@@ -4598,7 +4598,7 @@
       "historyDelete": "Diesen Chat löschen",
       "historyDeleteAsk": "Diesen Chat endgültig löschen? Er kann nicht wiederhergestellt werden.",
       "historyDeleteOk": "Löschen",
-      "hello": "Hallo! Ich bin Oomba, deine Hilfe beim Unterrichten. Frag mich nach einem Spiel, einem Buch, einem Arbeitsblatt, einer Änderung an deinem Dashboard oder Hilfe bei einem Unterrichtsplan.",
+      "hello": "Hallo! Ich bin Oomba, deine Hilfe beim Unterrichten. Frag mich nach einem Spiel, einem Buch, einem Arbeitsblatt, einer Änderung an deinem Klassenbildschirm oder Hilfe bei einem Unterrichtsplan.",
       "idea": {
         "game": {
           "label": "Ein Spiel finden",
@@ -4609,8 +4609,8 @@
           "text": "Zeig mir ein Buch über Tiere für ein Kind auf Lesestufe M"
         },
         "dash": {
-          "label": "Mein Dashboard ändern",
-          "text": "Füge meinem Dashboard einen 5-Minuten-Timer und Klassendienste hinzu"
+          "label": "Meinen Klassenbildschirm ändern",
+          "text": "Füge meinem Klassenbildschirm einen 5-Minuten-Timer und Klassendienste hinzu"
         },
         "plan": {
           "label": "Unterrichtsplan erstellen",
@@ -4685,7 +4685,7 @@
         "booksLevel": "Lesestufe {q} zugeordnet",
         "lessons": "Unterrichtspläne und Arbeitsblätter gesucht",
         "propose": "Eine Änderung zum Prüfen vorbereitet",
-        "dashNo": "Diese Dashboard-Änderung ließ sich nicht planen",
+        "dashNo": "Diese Änderung am Klassenbildschirm ließ sich nicht planen",
         "brief": "Eine Beschreibung geschrieben",
         "briefNo": "Diese Beschreibung ließ sich nicht schreiben",
         "read": "Deine Datei gelesen ({n, plural, one {# Seite} other {# Seiten}}, nur Text)",
@@ -4784,9 +4784,9 @@
         "notNow": "Jetzt nicht",
         "applied": "Übernommen",
         "declined": "Nicht geändert",
-        "done": "Erledigt. Auf deinem Dashboard geändert:",
+        "done": "Erledigt. Auf deinem Klassenbildschirm geändert:",
         "highlighted": "Kurz auf deinem Bildschirm hervorgehoben.",
-        "openDash": "Dashboard öffnen"
+        "openDash": "Klassenbildschirm öffnen"
       },
       "hand": {
         "builder": "Spiel im Builder",
@@ -4857,7 +4857,7 @@
         "hub": "den Hub von {name}"
       },
       "which": {
-        "dashboard": "Das Dashboard welcher Klasse?",
+        "dashboard": "Der Klassenbildschirm welcher Klasse?",
         "class": "Welche Klasse?",
         "sheet": "Welches Arbeitsblatt?",
         "board": "Welches Brett?",
@@ -4885,7 +4885,7 @@
         "declined": "Nicht angelegt",
         "denied": "An deiner Schule können nur Schuladmins Klassen anlegen.",
         "done": "Die Klasse {name} ist angelegt. Sie hat noch keine Schüler.",
-        "openDash": "Ihr Dashboard öffnen"
+        "openDash": "Ihren Klassenbildschirm öffnen"
       },
       "asg": {
         "which": "Für welche Klasse?",
@@ -5316,12 +5316,12 @@
             "off": "Es verschwindet von den Bildschirmen der Kinder."
           },
           "timer": {
-            "startAsk": "Den Timer auf dem Dashboard von {class} starten?",
-            "pauseAsk": "Den Timer auf dem Dashboard von {class} anhalten?",
-            "resetAsk": "Den Timer auf dem Dashboard von {class} zurücksetzen?",
-            "startDone": "Der Timer auf dem Dashboard von {class} läuft.",
-            "pauseDone": "Der Timer auf dem Dashboard von {class} ist angehalten.",
-            "resetDone": "Der Timer auf dem Dashboard von {class} ist zurückgesetzt.",
+            "startAsk": "Den Timer auf dem Klassenbildschirm von {class} starten?",
+            "pauseAsk": "Den Timer auf dem Klassenbildschirm von {class} pausieren?",
+            "resetAsk": "Den Timer auf dem Klassenbildschirm von {class} zurücksetzen?",
+            "startDone": "Der Timer auf dem Klassenbildschirm von {class} läuft.",
+            "pauseDone": "Der Timer auf dem Klassenbildschirm von {class} ist pausiert.",
+            "resetDone": "Der Timer auf dem Klassenbildschirm von {class} ist zurückgesetzt.",
             "minutes": "{count, plural, one {# Minute} other {# Minuten}}"
           },
           "eyes": {
@@ -5338,8 +5338,8 @@
             "fist": "Faust bis fünf",
             "scale": "Eine Skala von 1 bis 5",
             "choice": "Antworten: {options}",
-            "endAsk": "Die schnelle Abfrage auf dem Dashboard von {class} beenden?",
-            "ended": "Die schnelle Abfrage auf dem Dashboard von {class} ist beendet."
+            "endAsk": "Die schnelle Abfrage auf dem Klassenbildschirm von {class} beenden?",
+            "ended": "Die schnelle Abfrage auf dem Klassenbildschirm von {class} ist beendet."
           },
           "pick": {
             "ask": "Ein Kind aus {class} zufällig auswählen?",

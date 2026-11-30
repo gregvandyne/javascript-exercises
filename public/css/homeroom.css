@@ -69,9 +69,11 @@ main.rm-main>#homeroom{flex:1 1 auto;min-height:0;display:flex;flex-direction:co
 /* the dock (Zoom or Teams style): floating, centered at the bottom of the board; the picture above the word, never bare
    icons. Too wide on a computer: its last buttons go into More; on a phone or a tablet it scrolls sideways inside itself.
    Clear of the Oomba bubble's corner on both sides. */
-.hr-dock{position:absolute;z-index:64;left:12px;right:84px;bottom:16px;width:max-content;margin-inline:auto;display:flex;align-items:center;gap:2px;max-width:calc(100% - 96px);padding:6px;border-radius:24px;background:var(--card);box-shadow:0 0 0 1px var(--line),var(--shadow-lg);overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none}
+.hr-dock{position:absolute;z-index:64;left:12px;right:84px;bottom:16px;width:max-content;margin-inline:auto;display:flex;align-items:center;gap:2px;max-width:calc(100% - 96px);padding:6px;border-radius:24px;background:var(--card);box-shadow:0 0 0 1px var(--line),var(--shadow-lg)}
+/* the buttons that may scroll (a phone, a tablet); Start class and End class sit after it, pinned */
+.hr-dockscroll{display:flex;align-items:center;gap:2px;flex:0 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;border-radius:18px}
+.hr-dockscroll::-webkit-scrollbar{display:none}
 [dir="rtl"] .hr-dock{left:84px;right:12px}
-.hr-dock::-webkit-scrollbar{display:none}
 .hr-dock:empty{display:none}
 .hr-dockb{flex:none;position:relative;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:72px;height:64px;padding:6px 10px;border:0;border-radius:16px;background:transparent;color:var(--text);font:700 13px/1.1 var(--font);white-space:nowrap;text-decoration:none;cursor:pointer}
 .hr-dockb:hover{background:var(--hover)}
@@ -89,8 +91,8 @@ main.rm-main>#homeroom{flex:1 1 auto;min-height:0;display:flex;flex-direction:co
 @media (max-width:899px){.hr-dock{z-index:76}}
 @media (max-width:819px){
   .hr{--hr-dockroom:92px}
-  .hr-dock{left:8px;right:80px;margin-inline:0;bottom:10px;max-width:calc(100% - 88px)}
-  [dir="rtl"] .hr-dock{left:80px;right:8px}
+  /* (the Oomba bubble sits above the dock here: public/css/companion.css body.oc-float) */
+  .hr-dock{left:8px;right:8px;margin-inline:0;bottom:10px;max-width:calc(100% - 16px)}
   .hr-dockb{min-width:68px;height:60px;padding:6px 8px;font-size:12.5px}
   .hr-dockend,.hr-dockstart{height:48px;padding:0 14px;font-size:14px}
 }
@@ -124,7 +126,7 @@ main.rm-main>#homeroom{flex:1 1 auto;min-height:0;display:flex;flex-direction:co
 /* the body (docs/decisions.md "Hub layout: rail, drawers and dock"): the rail, one drawer beside it, then the stage (the
    board, with the dock, the zoom pill and the minimap floating over it) */
 .hr-body{position:relative;flex:1 1 auto;min-height:0;display:flex}
-.hr-stage{position:relative;flex:1 1 auto;min-width:0;min-height:0;display:flex}
+.hr-stage{position:relative;flex:1 1 auto;min-width:0;min-height:0;display:flex;flex-direction:column}
 .hr-board{flex:1 1 auto}
 .hr-loading{position:absolute;left:24px;top:24px;white-space:nowrap}
 .hr-panel{display:flex;flex-direction:column;gap:8px}
@@ -1169,13 +1171,16 @@ body.cv-on-homeroom .oc,body.hr-page .oc{z-index:70}
 .hr-subfields .hr-label{margin:0}
 @media (max-width:540px){.hr-subfields{grid-template-columns:1fr}.hr-linkrow,.hr-aideform{flex-wrap:wrap}}
 /* "While you were out": a calm card over the board, top right, until Got it */
-.hr-outnotes{position:absolute;z-index:65;top:12px;inset-inline-end:12px;width:min(340px,calc(100% - 24px));display:flex;flex-direction:column;gap:8px}
+/* "While you were out" docks under the top row, across the top of the board (the board gives it the room), so it never
+   sits over the board's corner or a drawer */
+.hr-outnotes{position:relative;z-index:65;order:-1;flex:none;margin:8px 12px 0;display:flex;flex-wrap:wrap;gap:8px}
+.hr-outnotes>.hr-outnote{flex:1 1 300px;min-width:0;padding:10px 14px}
 .hr-outnote{padding:14px 16px;border-radius:var(--r);background:var(--card);box-shadow:var(--shadow-lg);border:2px solid var(--spark)}
 .hr-outnote h2{margin:0 0 4px;font-size:1.05rem;display:flex;align-items:center;gap:8px}
 .hr-outnote p{margin:0 0 6px}
 .hr-outlist{margin:0 0 10px;padding-inline-start:20px;font-size:.92rem;line-height:1.45}
 .hr-outnote .row{justify-content:flex-end}
-@media (max-width:819px){.hr-outnotes{top:auto;bottom:84px}}
+
 /* an aide's bar: the class's name and the Aide chip where the switcher and tabs would be */
 .hr-aidecls{font-weight:900;font-size:1.1rem;max-width:240px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hr-aidechip{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:0 12px;border-radius:999px;background:var(--accent-soft);color:var(--accent-ink);font-weight:800;white-space:nowrap}

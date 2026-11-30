@@ -4957,7 +4957,7 @@
       "historyDelete": "Delete this chat",
       "historyDeleteAsk": "Delete this chat for good? It can't be brought back.",
       "historyDeleteOk": "Delete",
-      "hello": "Hi! I'm Oomba, your teaching sidekick. Ask me for a game, a book, a worksheet, a change to your dashboard or help with a lesson plan.",
+      "hello": "Hi! I'm Oomba, your teaching sidekick. Ask me for a game, a book, a worksheet, a change to your class screen or help with a lesson plan.",
       "idea": {
         "game": {
           "label": "Find a game",
@@ -4968,8 +4968,8 @@
           "text": "Show me a book about animals for a level M reader"
         },
         "dash": {
-          "label": "Change my dashboard",
-          "text": "Add a 5 minute timer and class jobs to my dashboard"
+          "label": "Change my class screen",
+          "text": "Add a 5 minute timer and class jobs to my class screen"
         },
         "plan": {
           "label": "Make a lesson plan",
@@ -5044,7 +5044,7 @@
         "booksLevel": "Matched reading level {q}",
         "lessons": "Searched lesson plans and worksheets",
         "propose": "Got a change ready for you to check",
-        "dashNo": "Couldn't plan that dashboard change",
+        "dashNo": "Couldn't plan that class screen change",
         "brief": "Wrote a brief",
         "briefNo": "Couldn't write that brief",
         "read": "Read your file ({n, plural, one {# page} other {# pages}}, text only)",
@@ -5148,9 +5148,9 @@
         "notNow": "Not now",
         "applied": "Applied",
         "declined": "Not changed",
-        "done": "Done. Changed on your dashboard:",
+        "done": "Done. Changed on your class screen:",
         "highlighted": "Highlighted on your screen for a moment.",
-        "openDash": "Open the dashboard"
+        "openDash": "Open the class screen"
       },
       "hand": {
         "builder": "Game in the Builder",
@@ -5227,7 +5227,7 @@
         "hub": "the {name} Hub"
       },
       "which": {
-        "dashboard": "Which class's dashboard?",
+        "dashboard": "Which class's screen?",
         "class": "Which class?",
         "sheet": "Which worksheet?",
         "board": "Which board?",
@@ -5255,7 +5255,7 @@
         "declined": "Not made",
         "denied": "At your school only a school admin can make classes.",
         "done": "Made the class {name}. It has no students yet.",
-        "openDash": "Open its dashboard"
+        "openDash": "Open its class screen"
       },
       "asg": {
         "which": "Which class is it for?",
@@ -5730,12 +5730,12 @@
             "off": "It goes from the students' screens."
           },
           "timer": {
-            "startAsk": "Start the timer on the {class} dashboard?",
-            "pauseAsk": "Pause the timer on the {class} dashboard?",
-            "resetAsk": "Reset the timer on the {class} dashboard?",
-            "startDone": "The timer on the {class} dashboard is running.",
-            "pauseDone": "Paused the timer on the {class} dashboard.",
-            "resetDone": "Reset the timer on the {class} dashboard.",
+            "startAsk": "Start the timer on the {class} class screen?",
+            "pauseAsk": "Pause the timer on the {class} class screen?",
+            "resetAsk": "Reset the timer on the {class} class screen?",
+            "startDone": "The timer on the {class} class screen is running.",
+            "pauseDone": "Paused the timer on the {class} class screen.",
+            "resetDone": "Reset the timer on the {class} class screen.",
             "minutes": "{count, plural, one {# minute} other {# minutes}}"
           },
           "eyes": {
@@ -5752,8 +5752,8 @@
             "fist": "Fist to five",
             "scale": "A scale from 1 to 5",
             "choice": "Choices: {options}",
-            "endAsk": "End the quick check on the {class} dashboard?",
-            "ended": "Ended the quick check on the {class} dashboard."
+            "endAsk": "End the quick check on the {class} class screen?",
+            "ended": "Ended the quick check on the {class} class screen."
           },
           "pick": {
             "ask": "Pick a student at random in {class}?",

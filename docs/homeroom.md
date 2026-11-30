@@ -54,8 +54,9 @@ Teachers without the Teacher plan keep today's class page.
     keeps the rest of the width; under 900px the drawer floats over the board. An aide's rail: Plan, Today, Supports.
   - Dock (floating, centered at the board's foot, the picture above the word): while live, Hands (count, yellow when up),
     Pause screens, Bring to me / Back to desks, Look (pick a student to look at their screen), Projector, More, then the
-    red End class; before class, Start class, Sign-in code, Projector and More. Never bare icons: on a computer what does
-    not fit goes into More with its words; on a phone or tablet the dock scrolls sideways inside itself. An aide: Hands,
+    red End class; before class, Sign-in code, Projector, More and Start class. Never bare icons: on a computer what does
+    not fit goes into More with its words; on a phone or tablet the other buttons scroll sideways inside the dock while
+    Start class or End class stays pinned at its end. There the Oomba bubble sits just above the dock. An aide: Hands,
     Look and Projector.
   - More: Students sign in (while live), Aides, Sub link for today, K-2 desks, Parents' view, Students draw on the room,
     Show me around, Host a live lesson, and whatever did not fit in the dock.

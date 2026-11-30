@@ -5,8 +5,8 @@
 //     per teacher in this browser (localStorage hr-drawer:<user>). From 900px the drawer pushes the board, which keeps
 //     the rest of the width; narrower, it floats over the board (none open at first; a tap on the board closes it). An aide gets Plan, Today and Supports (read only).
 //   - the dock (public/js/homeroom.js renderDock) is drawn by the board; this file only fits it: on a computer, when it
-//     does not fit, its last foldable buttons move into More (with their words); on a phone or a tablet it scrolls
-//     sideways inside itself. Never bare icons.
+//     does not fit, its last foldable buttons move into More (with their words); on a phone or a tablet its buttons
+//     scroll sideways inside it, while Start class or End class stays pinned at its end. Never bare icons.
 //   - the Oomba chat over the board (public/js/companion.js and public/css/companion.css, body.oc-float): while the Hub is
 //     on screen the panel floats over the board from its top to just above the dock (--oc-float-top, --oc-float-bottom)
 //     and never narrows the page.
@@ -141,6 +141,7 @@ export function fitDock(dock, draw, max) {
   let fold = 0;
   draw(fold);
   if (matchMedia('(max-width: 819px)').matches) return 0;
-  while (fold < max && dock.scrollWidth > dock.clientWidth + 1) draw(++fold);
+  const over = () => { const sc = dock.querySelector('.hr-dockscroll'); return dock.scrollWidth > dock.clientWidth + 1 || (sc && sc.scrollWidth > sc.clientWidth + 1); };
+  while (fold < max && over()) draw(++fold);
   return fold;
 }

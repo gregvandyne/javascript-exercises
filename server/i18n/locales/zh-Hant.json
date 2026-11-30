@@ -4597,7 +4597,7 @@
       "historyDelete": "刪除這個對話",
       "historyDeleteAsk": "要永久刪除這個對話嗎?刪除後無法復原。",
       "historyDeleteOk": "刪除",
-      "hello": "嗨！我是 Oomba，你的教學小幫手。可以請我找遊戲、找書、做學習單、修改儀表板，或幫忙寫教案。",
+      "hello": "嗨！我是 Oomba，你的教學小幫手。可以請我找遊戲、找書、做學習單、修改班級螢幕，或幫忙寫教案。",
       "idea": {
         "game": {
           "label": "找遊戲",
@@ -4608,8 +4608,8 @@
           "text": "給我看一本適合 M 級讀者、關於動物的書"
         },
         "dash": {
-          "label": "修改我的儀表板",
-          "text": "在我的儀表板加上 5 分鐘計時器和班級工作"
+          "label": "修改我的班級螢幕",
+          "text": "在我的班級螢幕加上 5 分鐘計時器和班級工作"
         },
         "plan": {
           "label": "寫一份教案",
@@ -4684,7 +4684,7 @@
         "booksLevel": "對應了閱讀等級 {q}",
         "lessons": "搜尋教案和學習單",
         "propose": "準備好一項變更讓你確認",
-        "dashNo": "無法規劃這項儀表板變更",
+        "dashNo": "無法規劃這項班級螢幕變更",
         "brief": "寫好了說明",
         "briefNo": "無法寫出這份說明",
         "read": "讀了你的檔案({n} 頁,只有文字)",
@@ -4783,9 +4783,9 @@
         "notNow": "先不要",
         "applied": "已套用",
         "declined": "沒有變更",
-        "done": "完成了。你的儀表板已變更:",
+        "done": "完成了。你的班級螢幕已變更:",
         "highlighted": "在你的螢幕上短暫標示出來。",
-        "openDash": "開啟儀表板"
+        "openDash": "開啟班級螢幕"
       },
       "hand": {
         "builder": "在 Builder 製作的遊戲",
@@ -4856,7 +4856,7 @@
         "hub": "{name}的 Hub"
       },
       "which": {
-        "dashboard": "哪個班級的儀表板?",
+        "dashboard": "哪個班級的班級螢幕?",
         "class": "哪個班級?",
         "sheet": "哪份學習單?",
         "board": "哪個板子?",
@@ -4884,7 +4884,7 @@
         "declined": "未建立",
         "denied": "在你的學校，只有學校管理員可以建立班級。",
         "done": "已建立班級 {name}，目前還沒有學生。",
-        "openDash": "開啟它的儀表板"
+        "openDash": "開啟它的班級螢幕"
       },
       "asg": {
         "which": "要指派給哪個班？",
@@ -5315,12 +5315,12 @@
             "off": "這會從學生的畫面上移除。"
           },
           "timer": {
-            "startAsk": "要啟動 {class} 儀表板上的計時器嗎？",
-            "pauseAsk": "要暫停 {class} 儀表板上的計時器嗎？",
-            "resetAsk": "要重設 {class} 儀表板上的計時器嗎？",
-            "startDone": "{class} 儀表板上的計時器正在計時。",
-            "pauseDone": "已暫停 {class} 儀表板上的計時器。",
-            "resetDone": "已重設 {class} 儀表板上的計時器。",
+            "startAsk": "要啟動 {class} 班級螢幕上的計時器嗎？",
+            "pauseAsk": "要暫停 {class} 班級螢幕上的計時器嗎？",
+            "resetAsk": "要重設 {class} 班級螢幕上的計時器嗎？",
+            "startDone": "{class} 班級螢幕上的計時器正在計時。",
+            "pauseDone": "已暫停 {class} 班級螢幕上的計時器。",
+            "resetDone": "已重設 {class} 班級螢幕上的計時器。",
             "minutes": "{count} 分鐘"
           },
           "eyes": {
@@ -5337,8 +5337,8 @@
             "fist": "從拳頭到五根手指",
             "scale": "1 到 5 的量表",
             "choice": "選項：{options}",
-            "endAsk": "要結束 {class} 儀表板上的快速檢核嗎？",
-            "ended": "已結束 {class} 儀表板上的快速檢核。"
+            "endAsk": "要結束 {class} 班級螢幕上的快速檢核嗎？",
+            "ended": "已結束 {class} 班級螢幕上的快速檢核。"
           },
           "pick": {
             "ask": "要從 {class} 隨機抽一位學生嗎？",

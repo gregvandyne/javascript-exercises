@@ -4597,7 +4597,7 @@
       "historyDelete": "Supprimer cette discussion",
       "historyDeleteAsk": "Supprimer définitivement cette discussion ? Elle ne pourra pas être récupérée.",
       "historyDeleteOk": "Supprimer",
-      "hello": "Bonjour ! Je suis Oomba, ton assistant pour enseigner. Demande-moi un jeu, un livre, une fiche, un changement sur ton tableau de bord ou de l’aide pour un plan de cours.",
+      "hello": "Bonjour ! Je suis Oomba, ton assistant pour enseigner. Demande-moi un jeu, un livre, une fiche, un changement sur l’écran de ta classe ou de l’aide pour un plan de cours.",
       "idea": {
         "game": {
           "label": "Trouver un jeu",
@@ -4608,8 +4608,8 @@
           "text": "Montre-moi un livre sur les animaux pour un lecteur de niveau M"
         },
         "dash": {
-          "label": "Modifier mon tableau de bord",
-          "text": "Ajoute un minuteur de 5 minutes et les métiers de la classe à mon tableau de bord"
+          "label": "Modifier l’écran de ma classe",
+          "text": "Ajoute un minuteur de 5 minutes et les métiers de la classe à l’écran de ma classe"
         },
         "plan": {
           "label": "Faire un plan de cours",
@@ -4684,7 +4684,7 @@
         "booksLevel": "A fait correspondre le niveau de lecture {q}",
         "lessons": "A cherché des plans de cours et des fiches",
         "propose": "A préparé un changement à vérifier",
-        "dashNo": "N'a pas pu préparer ce changement du tableau de bord",
+        "dashNo": "N’a pas pu préparer ce changement de l’écran de la classe",
         "brief": "A rédigé une description",
         "briefNo": "N'a pas pu rédiger cette description",
         "read": "A lu ton fichier ({n, plural, one {# page} other {# pages}}, texte seulement)",
@@ -4783,9 +4783,9 @@
         "notNow": "Pas maintenant",
         "applied": "Appliqué",
         "declined": "Rien n'a changé",
-        "done": "C'est fait. Modifié sur ton tableau de bord :",
+        "done": "C’est fait. Modifié sur l’écran de ta classe :",
         "highlighted": "Mis en évidence un instant sur ton écran.",
-        "openDash": "Ouvrir le tableau de bord"
+        "openDash": "Ouvrir l’écran de la classe"
       },
       "hand": {
         "builder": "Jeu dans le Builder",
@@ -4856,7 +4856,7 @@
         "hub": "le Hub de {name}"
       },
       "which": {
-        "dashboard": "Le tableau de bord de quelle classe ?",
+        "dashboard": "L’écran de quelle classe ?",
         "class": "Quelle classe ?",
         "sheet": "Quelle fiche ?",
         "board": "Quel plateau ?",
@@ -4884,7 +4884,7 @@
         "declined": "Pas créée",
         "denied": "Dans votre école, seul un administrateur peut créer des classes.",
         "done": "La classe {name} est créée. Elle n’a pas encore d’élèves.",
-        "openDash": "Ouvrir son tableau de bord"
+        "openDash": "Ouvrir l’écran de sa classe"
       },
       "asg": {
         "which": "Pour quelle classe ?",
@@ -5315,12 +5315,12 @@
             "off": "Cela disparaît de l’écran des élèves."
           },
           "timer": {
-            "startAsk": "Démarrer le minuteur du tableau de bord de {class} ?",
-            "pauseAsk": "Mettre en pause le minuteur du tableau de bord de {class} ?",
-            "resetAsk": "Remettre à zéro le minuteur du tableau de bord de {class} ?",
-            "startDone": "Le minuteur du tableau de bord de {class} tourne.",
-            "pauseDone": "Le minuteur du tableau de bord de {class} est en pause.",
-            "resetDone": "Le minuteur du tableau de bord de {class} est remis à zéro.",
+            "startAsk": "Démarrer le minuteur de l’écran de {class} ?",
+            "pauseAsk": "Mettre en pause le minuteur de l’écran de {class} ?",
+            "resetAsk": "Remettre à zéro le minuteur de l’écran de {class} ?",
+            "startDone": "Le minuteur de l’écran de {class} tourne.",
+            "pauseDone": "Le minuteur de l’écran de {class} est en pause.",
+            "resetDone": "Le minuteur de l’écran de {class} est remis à zéro.",
             "minutes": "{count, plural, one {# minute} other {# minutes}}"
           },
           "eyes": {
@@ -5337,8 +5337,8 @@
             "fist": "Du poing à cinq",
             "scale": "Une échelle de 1 à 5",
             "choice": "Choix : {options}",
-            "endAsk": "Terminer la vérification rapide du tableau de bord de {class} ?",
-            "ended": "La vérification rapide du tableau de bord de {class} est terminée."
+            "endAsk": "Terminer la vérification rapide de l’écran de {class} ?",
+            "ended": "La vérification rapide de l’écran de {class} est terminée."
           },
           "pick": {
             "ask": "Tirer un élève au sort dans {class} ?",

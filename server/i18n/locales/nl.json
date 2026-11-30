@@ -4598,7 +4598,7 @@
       "historyDelete": "Deze chat verwijderen",
       "historyDeleteAsk": "Deze chat definitief verwijderen? Hij kan niet worden teruggehaald.",
       "historyDeleteOk": "Verwijderen",
-      "hello": "Hoi! Ik ben Oomba, je hulpje bij het lesgeven. Vraag me om een spel, een boek, een werkblad, een wijziging in je dashboard of hulp bij een lesplan.",
+      "hello": "Hoi! Ik ben Oomba, je hulpje bij het lesgeven. Vraag me om een spel, een boek, een werkblad, een wijziging in je klasscherm of hulp bij een lesplan.",
       "idea": {
         "game": {
           "label": "Een spel zoeken",
@@ -4609,8 +4609,8 @@
           "text": "Laat me een boek over dieren zien voor een lezer op niveau M"
         },
         "dash": {
-          "label": "Mijn dashboard aanpassen",
-          "text": "Zet een timer van 5 minuten en klassentaken op mijn dashboard"
+          "label": "Mijn klasscherm aanpassen",
+          "text": "Zet een timer van 5 minuten en klassentaken op mijn klasscherm"
         },
         "plan": {
           "label": "Een lesplan maken",
@@ -4685,7 +4685,7 @@
         "booksLevel": "Leesniveau {q} gekoppeld",
         "lessons": "Lesplannen en werkbladen gezocht",
         "propose": "Een wijziging klaargezet om te controleren",
-        "dashNo": "Kon die dashboardwijziging niet plannen",
+        "dashNo": "Kon die wijziging van het klasscherm niet plannen",
         "brief": "Een beschrijving geschreven",
         "briefNo": "Kon die beschrijving niet schrijven",
         "read": "Je bestand gelezen ({n, plural, one {# pagina} other {# pagina's}}, alleen tekst)",
@@ -4784,9 +4784,9 @@
         "notNow": "Nu niet",
         "applied": "Toegepast",
         "declined": "Niet gewijzigd",
-        "done": "Klaar. Aangepast op je dashboard:",
+        "done": "Klaar. Aangepast op je klasscherm:",
         "highlighted": "Even gemarkeerd op je scherm.",
-        "openDash": "Dashboard openen"
+        "openDash": "Klasscherm openen"
       },
       "hand": {
         "builder": "Spel in de Builder",
@@ -4857,7 +4857,7 @@
         "hub": "de Hub van {name}"
       },
       "which": {
-        "dashboard": "Het dashboard van welke klas?",
+        "dashboard": "Het klasscherm van welke klas?",
         "class": "Welke klas?",
         "sheet": "Welk werkblad?",
         "board": "Welk bord?",
@@ -4885,7 +4885,7 @@
         "declined": "Niet gemaakt",
         "denied": "Op jouw school kan alleen een schoolbeheerder klassen maken.",
         "done": "De klas {name} is gemaakt. Er zitten nog geen leerlingen in.",
-        "openDash": "Het dashboard openen"
+        "openDash": "Het klasscherm openen"
       },
       "asg": {
         "which": "Voor welke klas?",
@@ -5316,12 +5316,12 @@
             "off": "Het verdwijnt van de schermen van de leerlingen."
           },
           "timer": {
-            "startAsk": "De timer op het dashboard van {class} starten?",
-            "pauseAsk": "De timer op het dashboard van {class} pauzeren?",
-            "resetAsk": "De timer op het dashboard van {class} terugzetten?",
-            "startDone": "De timer op het dashboard van {class} loopt.",
-            "pauseDone": "De timer op het dashboard van {class} is gepauzeerd.",
-            "resetDone": "De timer op het dashboard van {class} is teruggezet.",
+            "startAsk": "De timer op het klasscherm van {class} starten?",
+            "pauseAsk": "De timer op het klasscherm van {class} pauzeren?",
+            "resetAsk": "De timer op het klasscherm van {class} terugzetten?",
+            "startDone": "De timer op het klasscherm van {class} loopt.",
+            "pauseDone": "De timer op het klasscherm van {class} is gepauzeerd.",
+            "resetDone": "De timer op het klasscherm van {class} is teruggezet.",
             "minutes": "{count, plural, one {# minuut} other {# minuten}}"
           },
           "eyes": {
@@ -5338,8 +5338,8 @@
             "fist": "Vuist tot vijf",
             "scale": "Een schaal van 1 tot 5",
             "choice": "Keuzes: {options}",
-            "endAsk": "De snelle check op het dashboard van {class} stoppen?",
-            "ended": "De snelle check op het dashboard van {class} is gestopt."
+            "endAsk": "De snelle check op het klasscherm van {class} stoppen?",
+            "ended": "De snelle check op het klasscherm van {class} is gestopt."
           },
           "pick": {
             "ask": "Willekeurig een leerling kiezen in {class}?",

@@ -4597,7 +4597,7 @@
       "historyDelete": "Borrar este chat",
       "historyDeleteAsk": "¿Borrar este chat para siempre? No se puede recuperar.",
       "historyDeleteOk": "Borrar",
-      "hello": "¡Hola! Soy Oomba, tu ayudante para enseñar. Pídeme un juego, un libro, una hoja de trabajo, un cambio en tu panel o ayuda con un plan de clase.",
+      "hello": "¡Hola! Soy Oomba, tu ayudante para enseñar. Pídeme un juego, un libro, una hoja de trabajo, un cambio en la pantalla de tu clase o ayuda con un plan de clase.",
       "idea": {
         "game": {
           "label": "Buscar un juego",
@@ -4608,8 +4608,8 @@
           "text": "Muéstrame un libro sobre animales para un lector de nivel M"
         },
         "dash": {
-          "label": "Cambiar mi panel",
-          "text": "Agrega a mi panel un temporizador de 5 minutos y las tareas de clase"
+          "label": "Cambiar la pantalla de mi clase",
+          "text": "Agrega a la pantalla de mi clase un temporizador de 5 minutos y las tareas de clase"
         },
         "plan": {
           "label": "Hacer un plan de clase",
@@ -4684,7 +4684,7 @@
         "booksLevel": "Relacionó el nivel de lectura {q}",
         "lessons": "Buscó planes de clase y hojas de trabajo",
         "propose": "Preparó un cambio para que lo revises",
-        "dashNo": "No pudo planear ese cambio del panel",
+        "dashNo": "No pudo planear ese cambio de la pantalla de la clase",
         "brief": "Escribió una descripción",
         "briefNo": "No pudo escribir esa descripción",
         "read": "Leyó tu archivo ({n, plural, one {# página} other {# páginas}}, solo texto)",
@@ -4783,9 +4783,9 @@
         "notNow": "Ahora no",
         "applied": "Aplicado",
         "declined": "Sin cambios",
-        "done": "Listo. Cambios en tu panel:",
+        "done": "Listo. Cambios en la pantalla de tu clase:",
         "highlighted": "Resaltado en tu pantalla por un momento.",
-        "openDash": "Abrir el panel"
+        "openDash": "Abrir la pantalla de la clase"
       },
       "hand": {
         "builder": "Juego en el Builder",
@@ -4856,7 +4856,7 @@
         "hub": "el Hub de {name}"
       },
       "which": {
-        "dashboard": "¿El panel de qué clase?",
+        "dashboard": "¿La pantalla de qué clase?",
         "class": "¿Qué clase?",
         "sheet": "¿Qué hoja?",
         "board": "¿Qué tablero?",
@@ -4884,7 +4884,7 @@
         "declined": "No se creó",
         "denied": "En tu escuela solo un administrador puede crear clases.",
         "done": "Clase {name} creada. Aún no tiene estudiantes.",
-        "openDash": "Abrir su panel"
+        "openDash": "Abrir su pantalla de la clase"
       },
       "asg": {
         "which": "¿Para qué clase es?",
@@ -5315,12 +5315,12 @@
             "off": "Desaparece de las pantallas de los estudiantes."
           },
           "timer": {
-            "startAsk": "¿Iniciar el temporizador del panel de {class}?",
-            "pauseAsk": "¿Pausar el temporizador del panel de {class}?",
-            "resetAsk": "¿Reiniciar el temporizador del panel de {class}?",
-            "startDone": "El temporizador del panel de {class} está en marcha.",
-            "pauseDone": "Se pausó el temporizador del panel de {class}.",
-            "resetDone": "Se reinició el temporizador del panel de {class}.",
+            "startAsk": "¿Iniciar el temporizador de la pantalla de {class}?",
+            "pauseAsk": "¿Pausar el temporizador de la pantalla de {class}?",
+            "resetAsk": "¿Reiniciar el temporizador de la pantalla de {class}?",
+            "startDone": "El temporizador de la pantalla de {class} está en marcha.",
+            "pauseDone": "Se pausó el temporizador de la pantalla de {class}.",
+            "resetDone": "Se reinició el temporizador de la pantalla de {class}.",
             "minutes": "{count, plural, one {# minuto} other {# minutos}}"
           },
           "eyes": {
@@ -5337,8 +5337,8 @@
             "fist": "Del puño a cinco",
             "scale": "Una escala del 1 al 5",
             "choice": "Opciones: {options}",
-            "endAsk": "¿Terminar la comprobación rápida del panel de {class}?",
-            "ended": "Terminó la comprobación rápida del panel de {class}."
+            "endAsk": "¿Terminar la comprobación rápida de la pantalla de {class}?",
+            "ended": "Terminó la comprobación rápida de la pantalla de {class}."
           },
           "pick": {
             "ask": "¿Elegir a un estudiante al azar en {class}?",

@@ -50,6 +50,11 @@ body.dash-page .oc{top:0}
    from the board's top to just above the Hub's dock (--oc-float-top, --oc-float-bottom, set by the Hub), and the page
    never narrows for it. The handle still makes it wider. Every other page: unchanged. */
 body.oc-float .oc{z-index:80}   /* (over the Hub's floating drawer and dock on a tablet or a phone too) */
+/* (a phone or a tablet: the closed bubble, its pill and its tuck sit just above the Hub's dock, never over it) */
+@media (max-width:899px){
+  body.oc-float{--oc-bb:calc(var(--oc-float-bottom, 16px) - var(--oc-bottom))}
+  body.oc-float #oc-root>.oc-bubble.oc-pill{bottom:var(--oc-float-bottom, 16px)}
+}
 @media (min-width:900px){
   body.oc-float.oc-on #main{margin-inline:0}
   body.oc-float.oc-on .foot{margin-inline-end:0}

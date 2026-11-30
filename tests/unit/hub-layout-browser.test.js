@@ -168,7 +168,7 @@ test('the Oomba chat floats over the board in the Hub: the board keeps its width
   H.setLive(teacher, cls, 'end');
 });
 
-for (const [name, vp, dark] of [['hub-1024-live', { width: 1024, height: 768 }, false], ['hub-390-live', { width: 390, height: 844 }, false], ['hub-1440-dark-live', { width: 1440, height: 900 }, true]]) {
+for (const [name, vp, dark] of [['hub-1024-live', { width: 1024, height: 768 }, false], ['hub-768-live', { width: 768, height: 1024 }, false], ['hub-390-live', { width: 390, height: 844 }, false], ['hub-1440-dark-live', { width: 1440, height: 900 }, true]]) {
   test(`${name}: the dock whole (or scrolling inside itself), nothing sideways`, { timeout: 120000 }, async t => {
     if (skip) return t.skip(skip);
     H.setLive(teacher, cls, 'start'); atDesks();
@@ -185,8 +185,14 @@ for (const [name, vp, dark] of [['hub-1024-live', { width: 1024, height: 768 }, 
       assert.equal(w, 'absolute', 'over the board');
       await page.click('#hr-rail [data-hrrail="lessons"]');
     }
-    const end = await page.evaluate(() => { const b = document.querySelector('#hr-dock [data-hr="end"]').getBoundingClientRect(), bub = document.getElementById('oc-bubble'), r = bub && !bub.hidden ? bub.getBoundingClientRect() : null; return { b, r }; });
-    if (end.r && vp.width >= 820) assert.ok(end.b.right <= end.r.left || end.b.bottom <= end.r.top, 'End class is clear of the Oomba bubble');
+    // End class is always whole on screen (pinned outside the part that scrolls), and the Oomba bubble never sits on the dock
+    const end = await page.evaluate(() => {
+      const box = el => { const b = el.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; };
+      const bub = document.getElementById('oc-bubble'), dock = document.getElementById('hr-dock');
+      return { b: box(document.querySelector('#hr-dock [data-hr="end"]')), dock: box(dock), r: bub && !bub.hidden && bub.getClientRects().length ? box(bub) : null, w: innerWidth, h: innerHeight };
+    });
+    assert.ok(end.b.left >= 0 && end.b.right <= end.w && end.b.right <= end.dock.right + 1 && end.b.left >= end.dock.left - 1, `${name}: End class is whole in the dock ${JSON.stringify(end)}`);
+    if (end.r) assert.ok(end.dock.right <= end.r.left || end.dock.top >= end.r.bottom || end.dock.bottom <= end.r.top, `${name}: the Oomba bubble is clear of the dock ${JSON.stringify(end)}`);
     await shot(page, name);
     assert.deepEqual(errors, []);
     await ctx.close();

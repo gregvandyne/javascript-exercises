@@ -19262,6 +19262,12 @@ unlabeled icons, End class was hidden in the ⋯ menu, the left panel was crampe
   that opens by default stay, so links and saved state keep working. "Overview" is translated as a class's overview
   over weeks in every locale, and so are the Hub's words that named that tab (Today's "Open Overview", a handout
   "Assigned in Overview"). The site's top Classroom link (the teacher's home) and Google Classroom keep their names.
+- **Review fixes (same day)**: Start class and End class are pinned at the dock's end, outside the part that scrolls
+  on a phone, so they are never a sideways scroll away. On a phone or a tablet (under 900px) the Oomba bubble sits just
+  above the dock (companion.css, body.oc-float sets `--oc-bb` from `--oc-float-bottom`), so the dock uses the whole
+  width and they never overlap. "While you were out" docks under the top row, across the top of the board, instead of
+  over the board's corner. The chat's own words for the class screen (its greeting, the dashboard idea, Open the class
+  screen, Which class's screen?, the timer and quick check cards) say Class screen in every locale.
 - **The Dashboard tab is Class screen** (the owner, same day; sentence case): the tabs read Overview | Hub | Class
   screen. Label only again: the view id `dashboard`, `/class/<id>/dashboard` and its parameters stay. Translated as a
   classroom display screen in every locale; the class page's "Class dashboard" button, the chat's "the 4B class
