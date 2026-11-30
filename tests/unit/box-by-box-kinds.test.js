@@ -1,6 +1,8 @@
 // Arithmetic Lab in the built game (Chromium), for what came with remainders as fractions and decimals, decimal numbers,
 // addition and subtraction, and the bring-down arrows (docs/decisions.md "The Big Divide: remainders, decimals,
 // addition and subtraction"). Each run works problems in a row on a phone, Guided (every question read) and On my own.
+// Guided types straight through again, each right digit going on by itself and a wrong one never counted (owner,
+// 30 Nov, docs/decisions.md "Arithmetic Lab: Guided types straight through (30 Nov)").
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
@@ -22,6 +24,11 @@ const html = fs.readFileSync(path.join(ROOT, 'seed-games/arithmetic-lab.html'), 
 let browser = null;
 test.after(async () => { if (browser) await browser.close(); });
 /** The built game opened with a teacher's activity (a question set), as the frame opens it: BRB stubbed, the kit served. */
+/** Check, unless the work is already checked: Guided's last right digit says Correct! by itself (owner, 30 Nov). */
+async function checkIfNeeded(page) {
+  await page.waitForTimeout(150);
+  if (!(await page.locator('.feedback').count())) await page.getByRole('button', { name: 'Check', exact: true }).click();
+}
 async function open(item, phone = true) {
   browser ??= await chromium.launch(exe ? { executablePath: exe } : {});
   const ctx = await browser.newContext(phone ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, reducedMotion: 'reduce' } : { viewport: { width: 1280, height: 800 }, reducedMotion: 'reduce' });
@@ -47,20 +54,20 @@ async function open(item, phone = true) {
 /** The sheet the game works for a problem of this item (the same code, loaded in Node). */
 const sheetOf = (item, p) => L.sheetFor(L.parseItem(item), p);
 
-/** Work one problem as a student would: Guided, each box in the order the page asks for it (its question read first),
- *  each step checked with Enter (it waits for Check: owner, 29 Nov "wrong only on Check"); On my own, every box from the
- *  start, each tapped and typed. The arrows are counted as they appear. */
+/** Work one problem as a student would: Guided, each box in the order the page asks for it (its question read first);
+ *  On my own, every box from the start, each tapped and typed. The arrows are counted as they appear. */
 async function work(page, sheet, guided, what) {
   const auto = new Set();
   if (guided) {
     for (let guard = 0; guard < 400; guard++) {
       // the next box to fill has the focus once the page is done (a bring-down slides first); at the end, Check has it
       const h = await page.waitForFunction(() => {
+        // (the last right digit says Correct! by itself, owner 30 Nov)
+        if (document.querySelector('.feedback')) return 'done';
         const a = document.activeElement;
         if (a?.dataset?.box && a.value === '') return a.dataset.box;
         // after a subtraction the page waits for Bring down (the button has the focus; Enter brings it down)
         if (a?.textContent?.trim() === 'Bring down') return 'down';
-        if (document.querySelector('.feedback')) return 'done';
         return a?.textContent?.trim() === 'Check' ? 'done' : null;
       }, null, { timeout: 5000 });
       const id = await h.jsonValue();
@@ -78,11 +85,6 @@ async function work(page, sheet, guided, what) {
       const lift = st.liftCarry?.ones === id ? String(L.boxOf(sheet, st.liftCarry.tens).digit) : '';
       await page.keyboard.type(lift + String(L.boxOf(sheet, id).digit), { delay: 30 });
       await page.waitForTimeout(20);
-      // a step's last box waits for Check: Enter checks it, and the page goes on
-      if (await page.evaluate((b) => document.activeElement?.dataset?.box === b, id)) {
-        await page.keyboard.press('Enter');
-        await page.waitForTimeout(20);
-      }
     }
   } else {
     for (const b of sheet.boxes) {
@@ -97,8 +99,7 @@ async function work(page, sheet, guided, what) {
   }
 }
 async function check(page, sheet, what) {
-  // (Guided's last step's Check checks the problem too)
-  if (!(await page.locator('.feedback').count())) await page.getByRole('button', { name: 'Check', exact: true }).click();
+  await checkIfNeeded(page);
   await page.locator('.feedback').waitFor();
   const fb = await page.locator('.feedback').innerText();
   assert.match(fb, /Correct!/, `${what}: ${fb}`);
@@ -166,7 +167,7 @@ test('in Chromium: a fraction simplified is right, on the phone keypad; a decima
   for (const id of s.answerBoxes.filter((x) => x[0] === 'q')) { await page.locator(`input[data-box="${id}"]`).focus(); await page.keyboard.type(String(L.boxOf(s, id).digit)); }
   await page.locator(`input[data-box="${s.fraction.num[0]}"]`).focus(); await page.keyboard.type('1');
   await page.locator(`input[data-box="${s.fraction.den[0]}"]`).focus(); await page.keyboard.type('2');
-  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  await checkIfNeeded(page);
   assert.match(await page.locator('.feedback').innerText(), /Correct! 30 ÷ 4 = 7 2\/4/);
   await ctx.close();
   const d = await open({ k: 'divide', p: [[745, 4]], l: 'guided', r: 'decimal' }, true);
@@ -185,8 +186,6 @@ test('in Chromium: a fraction simplified is right, on the phone keypad; a decima
     if (!id || L.boxOf(ds, id).digit === '.') break;
     await d.page.locator('.keypad').getByRole('button', { name: String(L.boxOf(ds, id).digit), exact: true }).click();
     await d.page.waitForTimeout(30);
-    // Guided: each step waits for Check (a tap on Check, as on a phone)
-    if (await d.page.evaluate((b) => document.activeElement?.dataset?.box === b, id)) await d.page.getByRole('button', { name: 'Check', exact: true }).click();
     await d.page.waitForFunction(() => (document.activeElement?.dataset?.box && document.activeElement.value === '') || document.activeElement?.textContent?.trim() === 'Bring down');
   }
   assert.match(await d.page.locator('.prompt').innerText(), /Write a decimal point after 745, then a 0/);
@@ -210,13 +209,12 @@ for (const [m, l] of [['ladder', 'guided'], ['area', 'onMyOwn'], ['area', 'guide
         const val = f.role === 'choice' ? String(f.countUp.choose.last ? Math.floor(f.countUp.choose.left / f.countUp.choose.divisor) : M.placeValueMultiple(f.countUp.choose.left, f.countUp.choose.divisor)) : f.expect;
         if (l !== 'guided') await page.locator(`input[data-field="${f.id}"]`).focus();
         await page.keyboard.type(val);
-        // Guided: each field waits for Check (Enter); On my own, a short number of groups says it's done with Enter
-        if (l === 'guided' || (f.role === 'choice' && val.length < f.len)) await page.keyboard.press('Enter');
+        if (f.role === 'choice' && val.length < f.len) await page.keyboard.press('Enter');
         await page.waitForTimeout(30);
         v[f.id] = val;
       }
       const w = M.buildWork(m, 'divide', p[i], v, 'fraction');
-      if (!(await page.locator('.feedback').count())) await page.getByRole('button', { name: 'Check', exact: true }).click();
+      await checkIfNeeded(page);
       assert.match(await page.locator('.feedback').innerText(), new RegExp(`Correct! ${p[i][0]} ÷ ${p[i][1]} = ${w.answer}`));
       await page.locator('.feedback .btn-primary').click();
     }
@@ -269,13 +267,11 @@ test('in Chromium: 400 − 167, Guided: each regrouping asked for in order, the 
   const asked = [];
   const sheet = sheetOf({ k: 'subtract', p: [[400, 167]] }, [400, 167]);
   for (let guard = 0; guard < 20; guard++) {
-    const id = await (await page.waitForFunction(() => { const a = document.activeElement; return a?.dataset?.box && a.value === '' ? a.dataset.box : a?.textContent?.trim() === 'Check' ? 'done' : null; })).jsonValue();
+    // (the last right digit says Correct! by itself, owner 30 Nov)
+    const id = await (await page.waitForFunction(() => { if (document.querySelector('.feedback')) return 'done'; const a = document.activeElement; return a?.dataset?.box && a.value === '' ? a.dataset.box : a?.textContent?.trim() === 'Check' ? 'done' : null; })).jsonValue();
     if (id === 'done') break;
     asked.push(await page.locator('.prompt').innerText());
     await page.keyboard.type(String(L.boxOf(sheet, id).digit));
-    // each step waits for Check (Enter); the last one checks the problem
-    if (id === 'a2') break;
-    await page.keyboard.press('Enter');
   }
   assert.deepEqual(asked, [
     '0 is less than 7, and there’s nothing to regroup in the tens. Go to the hundreds: cross out the 4 and write 3 over it.',
@@ -288,7 +284,7 @@ test('in Chromium: 400 − 167, Guided: each regrouping asked for in order, the 
   ]);
   assert.equal(await page.locator('.given.crossed').count(), 2, 'the 4 and the tens 0');
   assert.equal(await page.locator('input.digit.crossed').count(), 1, 'and the small 1 in front of that 0');
-  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  await checkIfNeeded(page);
   assert.match(await page.locator('.feedback').innerText(), /Correct! 400 − 167 = 233/);
   assert.deepEqual(errors, []);
   await ctx.close();
