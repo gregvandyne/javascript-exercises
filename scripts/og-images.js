@@ -54,7 +54,10 @@ h1{font-size:68px;line-height:1.02;font-weight:800;letter-spacing:-.03em}
 .card.screens h1{font-size:54px;line-height:1.03}
 .shots{position:relative;height:520px}
 .shots .lap{position:absolute;left:0;top:80px;width:540px;border-radius:18px;border:7px solid ${INK};box-shadow:0 22px 50px rgba(20,20,20,.3)}
-.shots .ph{position:absolute;left:420px;top:150px;width:160px;border-radius:24px;border:7px solid ${INK};box-shadow:0 22px 50px rgba(20,20,20,.3)}`;
+.shots .ph{position:absolute;left:420px;top:150px;width:160px;border-radius:24px;border:7px solid ${INK};box-shadow:0 22px 50px rgba(20,20,20,.3)}
+/* side: the phone beside the board, never over it (a board whose code and buttons must stay readable, as on /teachers/live). */
+.shots.side .lap{width:452px;top:96px}
+.shots.side .ph{left:470px;top:120px;width:128px}`;
 
 const brand = () => `<div class="brand">${appMark()}${wordmark()}<b>Academy</b></div>`;
 const page = inner => `<!doctype html><html><head><meta charset="utf-8"><style>${CSS}</style></head><body>${inner}</body></html>`;
@@ -65,11 +68,11 @@ const CARDS = [
   // The teacher pages: the real screens of the tools (a desktop capture with a phone beside it), not game covers.
   ...[
     { file: 'teachers.jpg', kicker: 'For teachers', h1: 'One screen to run your class. Games to make it stick.', pills: ['Class dashboards', 'Math manipulatives', 'Live games'], lap: 'dash-teacher', phone: 'dash-student', url: 'oomba.ai/teachers' },
-    { file: 'teachers-live.jpg', kicker: 'Live class games', h1: 'The whole class plays on the big screen, together.', pills: ['A code on the board', 'Phones or laptops', 'Grades K–8'], lap: 'live-lobby', phone: 'live-play', url: 'oomba.ai/teachers/live' },
+    { file: 'teachers-live.jpg', kicker: 'Live class games', h1: 'The whole class plays on the big screen, together.', pills: ['A code on the board', 'Phones or laptops', 'Grades K–8'], lap: 'live-lobby', phone: 'live-play', side: true, url: 'oomba.ai/teachers/live' },
     { file: 'teachers-host.jpg', kicker: 'Host a live game', h1: 'Pick a game, put the code on the board, play.', pills: ['Ready in a minute', 'Made-up names', 'Grades K–8'], lap: 'live-pick', phone: 'live-join', url: 'oomba.ai/teachers/host' },
     { file: 'plans.jpg', kicker: 'Plans for teachers and schools', h1: 'Free for every class. More when you want it.', pills: ['Free plan', 'Teacher plan', 'Schools and districts'], lap: 'teachers-gradebook', phone: 'teachers-student', url: 'oomba.ai/plans' },
   ].map(c => ({ file: c.file, html: page(`<div class="card screens"><div>${brand()}<span class="kicker">${esc(c.kicker)}</span><h1>${esc(c.h1)}</h1><div class="pills">${c.pills.map(p => `<span>${esc(p)}</span>`).join('')}</div></div>
-    <div class="shots"><img class="lap" src="${how(c.lap, 'desk')}" alt=""><img class="ph" src="${how(c.phone, 'phone')}" alt=""></div><p class="url">${esc(c.url)}</p></div>`) })),
+    <div class="shots${c.side ? ' side' : ''}"><img class="lap" src="${how(c.lap, 'desk')}" alt=""><img class="ph" src="${how(c.phone, 'phone')}" alt=""></div><p class="url">${esc(c.url)}</p></div>`) })),
   ...[
     { file: 'parents.jpg', kicker: 'For parents', h1: 'Fun learning games for K–8 kids, safe by design', pills: ['Free', 'No ads', 'No stranger chat'], covers: ['word-hunt', 'sum-racer', 'castle-clash'], url: 'oomba.ai/parents' },
     { file: 'parents-ai-builder-safety.jpg', kicker: 'For parents', h1: 'Is the AI Builder safe for my child?', pills: ['What it sees', 'The rules it follows'], covers: ['hero-of-sunvale', 'loop-lab', 'munch-maze'], url: 'oomba.ai/parents' },
