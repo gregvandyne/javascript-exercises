@@ -131,7 +131,7 @@ test('a unit, a topic and a room: assigned to a class, a student or a group, don
   const classPage = await get(`/class/${T2.id}`, lee);
   assert.ok(classPage.text.includes(`/class/${T2.id}/lessons/${topicCl.id}`), 'on the class page');
   assert.ok(P.toDoFor(T2.id, lee.id).some(x => (x.cl ? x.cl.id : x.id) === topicCl.id), 'on the To do list');
-  assert.match((await get('/classes', lee)).text, /&quot;Your&quot; vs\. &quot;You&#39;re&quot;|"Your" vs/);
+  assert.match((await get('/home', lee)).text, /&quot;Your&quot; vs\. &quot;You&#39;re&quot;|"Your" vs/);
   const lessonPage = await get(`/class/${T2.id}/lessons/${topicCl.id}`, lee);
   assert.equal(lessonPage.status, 200);
   assert.match(lessonPage.text, /Open in Grammar Lab/);

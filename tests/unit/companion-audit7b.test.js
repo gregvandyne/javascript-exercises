@@ -322,7 +322,7 @@ test('4. the class code: where students type it, school accounts join straight a
   await H.say(x, 'How do students join with the class code?', page);
   assert.match(JSON.stringify(calls[0].tools.find(t => t.name === 'howTo')), /class-code/);
   const steps = H.resultOf(calls).steps.join('\n');
-  assert.match(steps, /\*\*Me\*\*, then \*\*My classes\*\*/);
+  assert.match(steps, /on their \*\*Home\*\* they type the code under \*\*Join a class\*\*/);   // (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)")
   assert.match(steps, /school account from your school join the class straight away/);
   assert.match(steps, /own Oomba Academy account send a join request/);
   assert.match(CO.explainFor(x.teacher), /join straight away, with nothing to approve; only students who use their own Oomba Academy account send a join request/);

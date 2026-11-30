@@ -73,8 +73,9 @@ test('signed out and as a guest: the promise, then three doors (kid first, the b
 });
 
 test('nobody with an account sees the doors or Play now: kids, students, teachers, grown-ups', async () => {
-  // A kid's '/' is Learn; the others land on their first tab, and their Learn is /learn (no doors there either).
-  for (const [who, u, path] of [['kid', kid(), '/'], ['student', inSchool('student'), '/learn'], ['teacher', inSchool('teacher'), '/learn'], ['grown-up', grownup(), '/learn']]) {
+  // Everyone signed in lands on their first tab (a kid's and a student's is Home), and their Learn is /learn (no doors
+  // there either).
+  for (const [who, u, path] of [['kid', kid(), '/learn'], ['student', inSchool('student'), '/learn'], ['teacher', inSchool('teacher'), '/learn'], ['grown-up', grownup(), '/learn']]) {
     const home = await call(u, path);
     assert.equal(home.status, 200, who);
     assert.match(home.text, /<div id="play" class="learn-games-wrap">/, who);
@@ -184,9 +185,10 @@ test('the wide top bar, signed out and as a guest: Learn · Read · Build · Par
     assert.doesNotMatch(page, /class="btn btn-hot playnow"/, `${who}: no Play now button in the top bar`);
     assert.match(page, /<form class="topsearch" role="search"/, `${who}: the search field stays`);
   }
-  // A kid keeps their menu (Friends in it; search is the field) and no Play now.
+  // A kid keeps their own bar (Home · Study tools · Me: docs/decisions.md "Students: Home, Study tools, Me (30 Nov)")
+  // and no Play now.
   const k = (await call(kid(), '/safety')).text;
-  assert.deepEqual(hrefs(topnav(k)), ['/learn', '/read', '/build', '/friends']);
+  assert.deepEqual(hrefs(topnav(k)), ['/home', '/study', '/me']);
   assert.doesNotMatch(k, /class="btn btn-hot playnow"/);
   // Plans off (billing not public): no Plans for anyone, the doors unchanged.
   config.stripeApiKey = '';

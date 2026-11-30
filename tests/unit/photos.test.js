@@ -65,7 +65,7 @@ test('avatars render the photo URL wherever a row carries it; the Me page offers
   assert.match(String(avatar(row, 40)), new RegExp(`<img src="/avatars/${kid.id}\\?v=`));
   assert.doesNotMatch(String(avatar(q.get('SELECT id, avatar, color, photo_at FROM users WHERE id=?', pal.id), 40)), /<img/);
   assert.match(String(avatar({ owner_id: kid.id, owner_avatar: '🦊', owner_photo_at: row.photo_at }, 32)), /\/avatars\//);
-  const me = await (await fetch(base + '/me', { headers: { cookie: cookieFor(kid.id) } })).text();
+  const me = await (await fetch(base + '/me/character', { headers: { cookie: cookieFor(kid.id) } })).text();   // a kid's Edit my character
   assert.match(me, /data-photo-pick/); assert.match(me, /data-photo-remove/); assert.match(me, /id="look-edit"/); assert.match(me, /Only you, your friends/);
   const guestCookie = cookieFor(createGuest().id);
   const gm = await (await fetch(base + '/me', { headers: { cookie: guestCookie } })).text();

@@ -106,12 +106,13 @@ test('the help map: every linked page opens for a teacher (200), every button la
   } finally { Object.assign(config, { homeroom: hubPrev.on, homeroomUsers: hubPrev.users, manipulativesUsers: hubPrev.testers }); }
   // The router knows the Google Classroom page (on only with Google set up); its path is the class's own.
   assert.match(fs.readFileSync(path.join(ROOT, 'server/routes/gclassroom.js'), 'utf8'), /router\.get\('\/class\/:id\/google-classroom'/);
-  // Labels: in every language, and used by the site's own code (a real button or tab).
+  // Labels: in every language, and used by the site's own code (a real button or tab; a dashboard widget's words are
+  // its W.<word>, public/js/dash-*.js).
   const code = ['server/routes', 'server/views', 'public/js'].flatMap(d => fs.readdirSync(path.join(ROOT, d)).filter(f => f.endsWith('.js')).map(f => fs.readFileSync(path.join(ROOT, d, f), 'utf8'))).join('\n');
   for (const key of H.allLabels()) {
     for (const c of CODES) { const v = makeT(c)(key); assert.ok(v && v !== key, `${c} ${key}`); }
     const leaf = key.split('.').at(-1), short = key.replace(/^js\.[^.]+\./, '');
-    assert.ok(code.includes(`'${key}'`) || code.includes(`\`${key}\``) || code.includes(`'${short}'`) || code.includes(`(${JSON.stringify(short)}`) || code.includes(`${leaf}'`), `${key} is used by the site`);
+    assert.ok(code.includes(`'${key}'`) || code.includes(`\`${key}\``) || code.includes(`'${short}'`) || code.includes(`(${JSON.stringify(short)}`) || code.includes(`${leaf}'`) || (key.startsWith('dash.w.') && code.includes(`W.${leaf}`)), `${key} is used by the site`);
   }
 });
 

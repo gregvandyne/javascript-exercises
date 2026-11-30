@@ -97,7 +97,7 @@ test('favorites: ❤️ games show on Home, Me and /favorites, newest first; gam
   const get = p => fetch(base + p, { headers: { cookie }, redirect: 'manual' });
   let r = await get('/favorites'); assert.equal(r.status, 200); let h = await r.text();
   assert.match(h, new RegExp(`href="/g/${a.slug}"`)); assert.doesNotMatch(h, new RegExp(`/g/${b.slug}"`));
-  r = await get('/'); h = await r.text(); assert.match(h, /id="favorites-h"/); assert.match(h, /href="\/favorites"/);
+  r = await get('/learn'); h = await r.text(); assert.match(h, /id="favorites-h"/); assert.match(h, /href="\/favorites"/);
   r = await get('/me'); h = await r.text(); assert.match(h, /href="\/favorites"/);
   // nobody's favorites without signing in; an empty list says how to add one
   r = await fetch(base + '/favorites', { redirect: 'manual' }); assert.equal(r.status, 302); assert.match(r.headers.get('location'), /^\/login/);

@@ -102,7 +102,7 @@ test('a teacher invites by school email; the student signs in with Google, gets 
   assert.ok(S.classMember(c.id, u.id));
   assert.equal(q.get("SELECT status FROM google_invites WHERE email='eli@dwes.test'").status, 'joined');
   // Next time: just signs in.
-  assert.equal(loc(await google({ email: 'eli@dwes.test' })), '/classes');
+  assert.equal(loc(await google({ email: 'eli@dwes.test' })), '/home');
   // The teacher sees the Google line and the invite list.
   const page = await (await get(`/class/${c.id}?tab=students`, teacherCookie)).text();
   assert.match(page, /Google: ⁦?eli@dwes\.test/); assert.match(page, /Joined as @/); assert.match(page, /gus@dwes\.test/);

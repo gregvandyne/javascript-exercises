@@ -75,16 +75,23 @@ test('the teacher\'s bars: Classroom · Teaching tools, no Build and no Live (li
   for (const p of ['/tools', '/tools?view=library', '/figures', '/build/new']) assert.match(topnav((await get(teacher, p)).text), /href="\/tools" aria-current="page"/, p);
 });
 
-test('kids, students, grown-ups and the signed-out keep their own Build tab and /build', async () => {
-  for (const who of [kid, pupil, mum]) {
+test('grown-ups and the signed-out keep their own Build tab and /build; kids and students have Study tools', async () => {
+  for (const who of [mum]) {
     const s = shellFor(auth.getUser(who.id));
     assert.ok(s.top.some(([k, h]) => k === 'build' && h === '/build'), who.username);
     assert.ok(!s.top.some(([k]) => k === 'tools'));
   }
   assert.ok(shellFor(null).top.some(([k]) => k === 'build'));
-  const r = await get(kid, '/build');
+  // Kids and students: Study tools, its My activities in place of Build (docs/decisions.md "Students: Home, Study
+  // tools, Me (30 Nov)").
+  for (const who of [kid, pupil]) {
+    const s = shellFor(auth.getUser(who.id));
+    assert.ok(s.top.some(([k, h]) => k === 'study' && h === '/study') && !s.top.some(([k]) => k === 'build' || k === 'tools'), who.username);
+  }
+  assert.equal((await get(kid, '/build')).location, '/study/mine');
+  const r = await get(kid, '/study/mine');
   assert.equal(r.status, 200);
-  assert.match(topnav(r.text), /href="\/build" aria-current="page"/);
+  assert.match(topnav(r.text), /href="\/study" aria-current="page"/);
   // /tools is staff's: anyone else is sent to Build, with the query kept.
   assert.equal((await get(kid, '/tools')).location, '/build');
   assert.equal((await get(kid, '/tools?view=library&type=books')).location, '/build?view=library&type=books');
@@ -180,11 +187,11 @@ test('redirects: /build and its views, /teach/lessons, a folder, with the query 
   assert.equal(libraryHref(kid), '/build');
 });
 
-test('Studio says "← My library" for teachers (My games for kids); /teach says My library; /me points at Teaching tools', async () => {
+test('Studio says "← My library" for teachers (My activities, Study tools, for kids); /teach says My library; /me points at Teaching tools', async () => {
   const g = made(teacher, 'Back link');
   assert.match((await get(teacher, `/studio/${g.id}`)).text, /<a class="backlink" href="\/tools\?view=library"><span class="flip" aria-hidden="true">←<\/span> My library<\/a>/);
   const k = made(kid, 'Kid back');
-  assert.match((await get(kid, `/studio/${k.id}`)).text, /<a class="backlink" href="\/build"><span class="flip" aria-hidden="true">←<\/span> My activities<\/a>/);
+  assert.match((await get(kid, `/studio/${k.id}`)).text, /<a class="backlink" href="\/study\/mine"><span class="flip" aria-hidden="true">←<\/span> My activities<\/a>/);
   const teach = await get(teacher, '/teach');
   assert.match(teach.text, /<a class="btn btn-primary" href="\/tools\?view=library" id="teach-folder">[\s\S]*?My library<\/a>/);
   assert.doesNotMatch(teach.text, /Lesson Folder/);

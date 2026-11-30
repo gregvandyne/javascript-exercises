@@ -29,18 +29,21 @@ const kid = auth.createUser({ username: 'SetKid', password: 'rainbow-77' });
 test('the Me page has a Settings tile and no settings forms; name, look, chat, the weekly summary and Google stay', async () => {
   for (const u of [teacher, kid]) {
     const me = await get('/me', u); assert.equal(me.status, 200);
-    assert.match(me.text, /<a class="panel metile" href="\/me\/settings"><span class="metile-e" aria-hidden="true">⚙️<\/span><span>Settings<\/span><\/a>/);
+    assert.match(me.text, u === kid ? /<a class="me-row" href="\/me\/settings" id="me-settings">[\s\S]*?<span>Settings<\/span>/ : /<a class="panel metile" href="\/me\/settings"><span class="metile-e" aria-hidden="true">⚙️<\/span><span>Settings<\/span><\/a>/);
     for (const id of ['language', 'appearance', 'password', 'signout', 'teacher-plan']) assert.doesNotMatch(me.text, new RegExp(`id="${id}"`), `${u.username}: #${id} moved`);
-    assert.match(me.text, /class="panel lookpanel"/, 'Pick your look stays');
   }
   const t = (await get('/me', teacher)).text;
+  assert.match(t, /class="panel lookpanel"/, 'Pick your look stays for staff');
   assert.match(t, /id="your-name"/); assert.match(t, /id="digest"/, 'the weekly summary stays on the Me page');
-  assert.match((await get('/me', kid)).text, /id="chat-toggle"/, 'a kid\'s chat switch stays');
+  // A kid's short Me (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)"): the look is on Edit my character,
+  // the chat switch in Settings.
+  assert.match((await get('/me/character', kid)).text, /class="panel lookpanel"/);
+  assert.match((await get('/me/settings', kid)).text, /id="chat-toggle"/, 'a kid\'s chat switch is in Settings');
 });
 
 test('/me/settings: the sections in order with their nav; a kid has no plan section; signed out goes to sign in', async () => {
   const k = await get('/me/settings', kid); assert.equal(k.status, 200);
-  assert.deepEqual(hrefs(k.text), ['language-sec', 'appearance-sec', 'password-sec', 'signout-sec']);
+  assert.deepEqual(hrefs(k.text), ['chat-sec', 'language-sec', 'appearance-sec', 'password-sec', 'signout-sec'], 'a kid: chat first');
   const at = id => k.text.indexOf(`id="${id}"`);
   assert.ok(at('language') < at('appearance') && at('appearance') < at('password') && at('password') < at('signout'));
   assert.match(k.text, /<h1>⚙️ Settings<\/h1>/);

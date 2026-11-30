@@ -46,10 +46,11 @@ test('the old All my lessons address redirects to My library (Games) on the clas
     assert.equal(r.status, 200, p);
     assert.doesNotMatch(r.text, /All my lessons|All my games|data-shelf-key="all"|view=all/, p);
   }
-  // A kid's Build has no My library, so All my games stays (its address too).
+  // A kid's Build (Study tools' My activities) has no My library, so All my games stays (its address too).
   const kid = auth.createUser({ username: `DropKid${Date.now() % 1e5}`, password: 'secret123' });
   q.run('UPDATE users SET builder_enabled=1 WHERE id=?', kid.id);
-  const k = await as(kid)('/build?view=all');
+  assert.equal((await as(kid)('/build?view=all')).location, '/study/mine?view=all');
+  const k = await as(kid)('/study/mine?view=all');
   assert.equal(k.status, 200); assert.match(k.text, /data-shelf-key="all" aria-current="true"/);
 });
 

@@ -120,7 +120,8 @@ test('/build needs a real account; guests and visitors go to sign up', async () 
   await anon('/api/auth/guest', { method: 'POST', body: {} });
   r = await anon('/build'); assert.equal(r.status, 302, 'guest redirected too');
   r = await anon('/api/studio/new', { method: 'POST', body: {} }); assert.equal(r.status, 403);
-  r = await owner('/build'); assert.equal(r.status, 200); assert.doesNotMatch(r.text, /Start from|class="tplcard/, 'starting a game is in the setup steps (New game), not cards here');
+  // (a kid's Build is Study tools' My activities: docs/decisions.md "Students: Home, Study tools, Me (30 Nov)")
+  r = await owner('/study/mine'); assert.equal(r.status, 200); assert.doesNotMatch(r.text, /Start from|class="tplcard/, 'starting a game is in the setup steps (New game), not cards here');
   assert.match(r.text, /aria-current="page"[^>]*>|navlink" href="\/build" aria-current/);
 });
 
@@ -138,7 +139,7 @@ test('Start from a template: version 1 is the template; the Studio uses the play
   const frame = await owner(src);
   assert.equal(frame.status, 200); assert.match(frame.headers.get('content-security-policy'), /connect-src blob: https?:\/\/[^\s;\/]+\/vendor\/themes\/;/, 'the frame can fetch only Kit 2 theme art');
   assert.match(frame.text, /"preview":true/); assert.match(frame.text, /"canSave":false/);
-  const list = await owner('/build'); assert.match(list.text, /📝 Draft/);
+  const list = await owner('/study/mine'); assert.match(list.text, /📝 Draft/);
 });
 
 test('strangers get 404 for every Studio page and API', async () => {
@@ -390,17 +391,17 @@ test('HTTP-10 lists and the one-time note: Building… while it runs, then Ready
   const gate = holdBuilder();
   try {
     await build(kid, id); await gate.started;
-    let r = await kid('/build'); assert.match(r.text, /🛠️ Building…/);
-    r = await kid('/me'); assert.match(r.text, /<span class="metile-sub">1 activity building<\/span>/);
+    let r = await kid('/study/mine'); assert.match(r.text, /🛠️ Building…/);
+    r = await kid('/study'); assert.match(r.text, /<span class="small muted st-status" id="st-status">1 activity building<\/span>/);
     gate.open.resolve(); await idleGame(id);
   } finally { realBuilder(); }
-  let r = await kid('/build');
+  let r = await kid('/study/mine');
   assert.match(r.text, /✨ Ready/); assert.doesNotMatch(r.text, /Building…/);
   assert.match(r.text, /class="notice good pagenote" role="status">✨ Your activity “⁨Fox Hop⁩” is ready! <a href="\/studio\/[^"]+">Open it<\/a>/);
-  r = await kid('/build'); assert.match(r.text, /✨ Ready/); assert.doesNotMatch(r.text, /is ready!/, 'the note shows once');
-  r = await kid('/me'); assert.match(r.text, /1 activity ready/);
+  r = await kid('/study/mine'); assert.match(r.text, /✨ Ready/); assert.doesNotMatch(r.text, /is ready!/, 'the note shows once');
+  r = await kid('/study'); assert.match(r.text, /1 activity ready/);
   await kid(`/studio/${id}`);   // the owner opens the Studio: seen
-  r = await kid('/build'); assert.doesNotMatch(r.text, /✨ Ready/);
+  r = await kid('/study/mine'); assert.doesNotMatch(r.text, /✨ Ready/);
   // An admin's build in the child's game: no note for the child.
   const admin = await signup('HttpAdmin10');
   q.run("UPDATE users SET role='admin' WHERE username='HttpAdmin10'");
@@ -494,7 +495,7 @@ test('HTTP-15 list rules: a build stopped by the time cap after saving is "Stopp
   try { await build(kid, id); await idleGame(id); } finally { config.builderTurnMaxMs = cap; realBuilder(); }
   const row = turns.lastEnded(id);
   assert.deepEqual([row.status, row.end_reason, row.versions, row.can_continue], ['failed', 'timeout', 1, 1]);
-  let r = await kid('/build'); assert.match(r.text, /⚠️ Stopped/); assert.doesNotMatch(r.text, /✨ Ready/);
+  let r = await kid('/study/mine'); assert.match(r.text, /⚠️ Stopped/); assert.doesNotMatch(r.text, /✨ Ready/);
   assert.match(r.text, /class="notice warn pagenote" role="status">⚠️ “⁨[^⁩]+⁩” stopped before it was finished\./);
   const st = (await kid(`/api/studio/${id}`)).json; assert.equal(st.lastTurn.cont, true);
   // An admin builds in the child's game.
@@ -503,10 +504,10 @@ test('HTTP-15 list rules: a build stopped by the time cap after saving is "Stopp
   const gate = holdBuilder();
   try {
     await build(admin, id, 'Make it harder'); await gate.started;
-    r = await kid('/build'); assert.match(r.text, /🛠️ Building…/);
+    r = await kid('/study/mine'); assert.match(r.text, /🛠️ Building…/);
     gate.open.resolve(); await idleGame(id);
   } finally { realBuilder(); }
-  r = await kid('/build'); assert.doesNotMatch(r.text, /is ready!|has news/);
+  r = await kid('/study/mine'); assert.doesNotMatch(r.text, /is ready!|has news/);
 });
 
 test('HTTP-14 the estimate on the wire: after the screening row and before the next one (streamed POST and live replay); none for a refusal', async () => {
@@ -619,7 +620,7 @@ test('publish, share and update a live game; public updates wait for review whil
   assert.equal(r.status, 200); const after = games.getGame(gameId);
   assert.equal(after.published_version_id, before.current_version_id); assert.equal(after.pending_version_id, before.current_version_id);
   assert.match(r.json.message, /waiting for its check/);
-  const list = await owner('/build'); assert.match(list.text, /Update waiting for review/); assert.match(list.text, /Live: 👫 Friends/);
+  const list = await owner('/study/mine'); assert.match(list.text, /Update waiting for review/); assert.match(list.text, /Live: 👫 Friends/);
   // admin approves -> public; then another update goes to review while the old version stays live
   const { approve } = await import('../../server/services/publish.js');
   approve({ id: 'admin' }, gameId, 'Nice!');
@@ -635,13 +636,13 @@ test('My games: rename and delete from /build; a deleted live game is gone for e
   // a draft
   let r = await owner('/api/studio/new', { method: 'POST', body: {} }); const draft = r.json.id;
   // an empty game nothing was built in is not listed (docs/decisions.md "Builder in the chat and Studio: audit 6")
-  r = await owner('/build'); assert.doesNotMatch(r.text, new RegExp(`data-id="${draft}"`));
+  r = await owner('/study/mine'); assert.doesNotMatch(r.text, new RegExp(`data-id="${draft}"`));
   games.addVersion(draft, '<title>Draft</title><p>hi</p>', { createdBy: games.getGame(draft).owner_id, safetyStatus: 'pass' });
-  r = await owner('/build'); assert.match(r.text, new RegExp(`data-id="${draft}"`)); assert.match(r.text, /data-delete/); assert.match(r.text, /data-rename/);
+  r = await owner('/study/mine'); assert.match(r.text, new RegExp(`data-id="${draft}"`)); assert.match(r.text, /data-delete/); assert.match(r.text, /data-rename/);
   r = await owner(`/api/studio/${draft}/meta`, { method: 'POST', body: { title: 'Space Cats' } }); assert.equal(r.json.state.game.title, 'Space Cats');
   r = await stranger(`/api/studio/${draft}/delete`, { method: 'POST', body: {} }); assert.equal(r.status, 404, 'not yours');
   r = await owner(`/api/studio/${draft}/delete`, { method: 'POST', body: {} }); assert.equal(r.status, 200, r.text);
-  r = await owner('/build'); assert.doesNotMatch(r.text, new RegExp(`data-id="${draft}"`));
+  r = await owner('/study/mine'); assert.doesNotMatch(r.text, new RegExp(`data-id="${draft}"`));
   assert.equal((await owner(`/studio/${draft}`)).status, 404); assert.equal((await owner(`/api/studio/${draft}`)).status, 404);
   assert.equal((await owner(`/api/studio/${draft}/delete`, { method: 'POST', body: {} })).status, 404, 'only once');
   assert.ok(q.get("SELECT 1 FROM audit_log WHERE action='game.delete' AND target=?", draft));

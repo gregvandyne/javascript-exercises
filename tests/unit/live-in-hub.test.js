@@ -64,14 +64,17 @@ const hub = (c, live) => `/class/${c.id}/hub?live=${encodeURIComponent(live)}`;
 const topnav = s => (/<nav class="topnav"[\s\S]*?<\/nav>/.exec(s) || [''])[0];
 const tabbar = s => (/<nav class="tabbar"[\s\S]*?<\/nav>/.exec(s) || [''])[0];
 
-test('no Live in the top bar or the phone tab bar for teachers and school admins; kids and students keep Join a game', async () => {
+test('no Live in the top bar or the phone tab bar for teachers and school admins; kids and students join on their Home', async () => {
   for (const u of [reyes, head]) {
     const s = shellFor(getUser(u.id), {});
     assert.ok(!s.top.some(([k]) => k === 'live') && !s.tabs.some(([k]) => k === 'live'), u.username);
     const page = (await as(u)('/teach')).text;
     assert.doesNotMatch(topnav(page) + tabbar(page), /href="\/live"/, `${u.username}: no Live link`);
   }
-  assert.match((await as(ada)('/classes')).text, /class="btn joinnow[^"]*" href="\/join"/, 'a student keeps Join a game');
+  // (Join a live activity is on Home, never in a student's bar: docs/decisions.md "Students: Home, Study tools, Me")
+  const home = (await as(ada)('/home')).text;
+  assert.match(home, /<form class="kh-joinform" action="\/join" method="get">/, 'a student joins on Home');
+  assert.doesNotMatch(home, /class="btn joinnow/);
 });
 
 test('/live on its own: one class -> its Hub with the live layer, every preselect kept; ?class= picks it', async () => {

@@ -534,8 +534,8 @@ test('prices are on /plans only: kid pages (Studio, Me, games, Build, Home) carr
   const c = kid(); link(f.fam, c);
   for (let i = 0; i < 20 && build(c); i++);   // at the limit
   const who = signIn(c);
-  const studio = await call(who, '/build');
-  for (const p of ['/', '/me', '/build', '/search', '/friends', '/safety']) {
+  const studio = await call(who, '/study/mine');   // a kid's Build
+  for (const p of ['/home', '/me', '/study', '/study/mine', '/me/settings', '/search', '/friends', '/safety']) {
     const r = await call(who, p);
     if (r.status !== 200) continue;
     const text = r.text.replace(/<a [^>]*href="\/plans"[^>]*>[\s\S]*?<\/a>/g, '');

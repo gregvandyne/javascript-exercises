@@ -486,9 +486,10 @@ test('pages: off by default; on, the form, the queue, the progress page, the pla
     config.storyBuilder = false;
     assert.equal((await call(base, cookie, '/stories')).status, 404);
     assert.equal((await call(base, cookie, '/api/stories', { method: 'POST', body: { idea: 'a fox' } })).status, 404);
-    assert.doesNotMatch((await call(base, cookie, '/search')).text, /href="\/stories"/, 'no menu link while it is off');
+    // A kid reaches it from Study tools (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)").
+    assert.doesNotMatch((await call(base, cookie, '/study')).text, /href="\/stories/, 'no Study tools card while it is off');
     config.storyBuilder = true;
-    assert.match((await call(base, cookie, '/search')).text, /<a class="navlink" href="\/stories"[^>]*><span class="emo" aria-hidden="true">🌙<\/span>Stories/, 'the menu links it while it is on');
+    assert.match((await call(base, cookie, '/study')).text, /data-tool="story"[\s\S]*?href="\/stories\/new"/, 'Study tools links it while it is on');
     assert.doesNotMatch((await call(base, null, '/search')).text, /href="\/stories"/, 'not for people who are signed out');
     assert.equal((await call(base, null, '/stories/new')).status, 302, 'signed out: sign in first');
     const form = await call(base, cookie, '/stories/new');

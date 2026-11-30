@@ -99,28 +99,23 @@ test('the School tab of a school\'s own admin has no back link (it is a first ta
   assert.match(b.text, /<a class="backlink" href="\/admin\/schools">/);
 });
 
-test('the Class tab: To do with due date, progress, next step and Start; games; picker and one banner per class; no classmates', async () => {
-  assert.equal((await get('/', pupil)).location, '/classes');
-  let r = await get('/classes', pupil); assert.equal(r.status, 200);
-  assert.match(r.text, /<h1 class="cc-name" id="ct-[^"]+-h">Homes 4B<\/h1>/);
-  assert.match(r.text, /🍎 Mr Rowan Teach/, 'their teacher, as on the class page');
-  const todo = r.text.slice(r.text.indexOf('class="ct-todo"'), r.text.indexOf('</li>', r.text.indexOf('class="ct-todo"')));
+test('a student\'s Home (it was the Class tab): To do with due date, progress and Start; one banner per class; no classmates', async () => {
+  // docs/decisions.md "Students: Home, Study tools, Me (30 Nov)": /classes is Home now (tests/unit/kid-home.test.js has the rest).
+  assert.equal((await get('/', pupil)).location, '/home');
+  assert.equal((await get('/classes', pupil)).location, '/home');
+  let r = await get('/home', pupil); assert.equal(r.status, 200);
+  const todo = r.text.slice(r.text.indexOf('id="todo"'), r.text.indexOf('</section>', r.text.indexOf('id="todo"')));
   assert.match(todo, /<b dir="auto">Word Hunt<\/b>/); assert.match(todo, /📅 Due /);
-  assert.match(todo, /role="progressbar"[^>]*aria-valuemax="1" aria-valuenow="0"/);
-  assert.match(todo, /0 of 1 done · <bdi>Next: Word Hunt<\/bdi>/);
   assert.match(todo, new RegExp(`href="/class/${busy.id}/lessons/[^"]+">▶ Start`));
-  assert.match(r.text, /Activities from our class/);
-  assert.match(r.text, /id="class-live"/); assert.doesNotMatch(r.text, /ct-pick/);
-  for (const bad of ['Zed Classmatename', 'Hello, ']) assert.ok(!r.text.includes(bad), bad);
+  assert.doesNotMatch(todo, /class="kh-tag"/, 'one class: no class name on each row');
+  assert.match(r.text, /id="class-live"/);
+  for (const bad of ['Zed Classmatename', 'Signed in as']) assert.ok(!r.text.includes(bad), bad);
   assert.doesNotMatch(r.text, PRICE);
-  // A second class: a picker of both, a section each, the second banner's ids get -1.
+  // A second class: one To do for both, each row naming its class; the second banner's ids get -1.
   assert.ok(SC.addToClass(teacher, quiet.id, pupil.id).ok);
-  r = await get('/classes', pupil);
-  assert.match(r.text, /<h1>🏫 My classes<\/h1>/);
-  assert.match(r.text, new RegExp(`class="chips ajump ct-pick"[\\s\\S]*href="#class-${busy.id}"[\\s\\S]*href="#class-${quiet.id}"`));
-  assert.equal((r.text.match(/<section class="ct-class"/g) || []).length, 2);
+  r = await get('/home', pupil);
+  assert.match(r.text, /class="kh-tag">🏫 <bdi>Homes 4B<\/bdi>/);
   assert.match(r.text, /id="class-live-1" data-class="/); assert.match(r.text, /id="class-live-join-1"/);
-  assert.match(r.text, /🎉 All done! Nothing to do right now\./, 'the quiet class has nothing to do');
 });
 
 // ---------------------------------------------------------------- one class: My classes opens it

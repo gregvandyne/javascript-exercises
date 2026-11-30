@@ -61,8 +61,9 @@ test('saving: accounts save it (and can clear it), guests cannot, bad specs are 
   assert.equal(C.characterOf({ character_spec: '{nope' }), null);
   r = await post(kid, undefined, 'DELETE'); assert.equal(r.status, 200);
   assert.equal(getUser(kid.id).character_spec, null);
-  // the Me page has the editor (real radio buttons) for accounts, and a sign-up link for guests
-  const me = await (await fetch(base + '/me', { headers: { cookie: cookieFor(kid.id) } })).text();
+  // Edit my character (/me/character, one tap from a kid's Me) has the editor (real radio buttons) for accounts, and a
+  // guest's Me a sign-up link
+  const me = await (await fetch(base + '/me/character', { headers: { cookie: cookieFor(kid.id) } })).text();
   assert.match(me, /id="charform"/); assert.match(me, /type="radio" name="skin"/); assert.match(me, /<legend>/); assert.match(me, /\/js\/character\.js/);
   assert.match(me, /oomba-kit\/1\.1\.\d+\/oomba-kit\.js/, 'the preview draws with kit 1.1 (the latest patch)');
   const gme = await (await fetch(base + '/me', { headers: { cookie: cookieFor(guest.id) } })).text();

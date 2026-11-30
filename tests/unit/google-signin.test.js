@@ -155,7 +155,7 @@ for (const tamper of ['badSig', 'wrongAud', 'wrongIss', 'expired', 'iatFuture', 
 test("Google's keys are cached, and a new key is picked up", async () => {
   oidc._resetJwks();
   const before = fake.stats.jwks;
-  for (let i = 0; i < 3; i++) { const { sub, email } = connectedUser(); assert.equal(loc(await signIn({ email, sub })), '/'); }
+  for (let i = 0; i < 3; i++) { const { sub, email } = connectedUser(); assert.equal(loc(await signIn({ email, sub })), '/home'); }
   assert.equal(fake.stats.jwks - before, 1);
   fake.rotateKey();
   // A token signed with a key we haven't seen refetches the keys, but at most once a minute (forged key ids can't make
@@ -165,7 +165,7 @@ test("Google's keys are cached, and a new key is picked up", async () => {
   assert.equal(fake.stats.jwks - before, 1);
   oidc._ageJwks(61e3);
   const b = connectedUser();
-  assert.equal(loc(await signIn({ email: b.email, sub: b.sub })), '/');
+  assert.equal(loc(await signIn({ email: b.email, sub: b.sub })), '/home');
   assert.equal(fake.stats.jwks - before, 2);
 });
 
@@ -175,7 +175,7 @@ test("a school account follows its school's Google domains", async () => {
   const { sub, email } = connectedUser(undefined, { managedSchool: sid });
   assert.match(loc(await signIn({ email, sub, hd: 'dwes.test' })), /gerr=schoolOff/);
   q.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify({ googleDomains: ['dwes.test'] }), sid);
-  assert.equal(loc(await signIn({ email, sub, hd: 'dwes.test' })), '/classes');
+  assert.equal(loc(await signIn({ email, sub, hd: 'dwes.test' })), '/home');
   assert.match(loc(await signIn({ email, sub, hd: '' })), /gerr=wrongDomain/);
 });
 
@@ -191,5 +191,5 @@ test('signing in as someone else on a shared device ignores the last person\'s p
   const endedCookie = cookieFor(a.u.id);
   q.run('UPDATE sessions SET expires_at=1 WHERE user_id=?', a.u.id);
   const r = await signIn({ email: b.email, sub: b.sub, next: '/lessons/secret', cookie: endedCookie });
-  assert.equal(loc(r), '/');
+  assert.equal(loc(r), '/home', 'their own Home');
 });

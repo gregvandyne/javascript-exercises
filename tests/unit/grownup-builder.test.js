@@ -301,7 +301,7 @@ test('a family game: only the owner\'s linked children (not after an unlink); ne
   assert.equal((await go(`/play/${fg.slug}`)).status, 200);
   assert.equal((await go(frameOf(fg, mine))).status, 200);
   assert.ok(ids(games.search(mine, { text: 'Zebra family' })).includes(fg.id));
-  assert.match((await go('/')).text, /Zebra family quest/);
+  assert.match((await go('/learn')).text, /Zebra family quest/);
   // canView and visibleWhere agree for every viewer.
   for (const u of [mine, other, pending, theirs, g, g2]) {
     assert.equal(ids(games.listVisible(u, { order: 'new', limit: 500 })).includes(fg.id), games.canView(u, fg), u.username);

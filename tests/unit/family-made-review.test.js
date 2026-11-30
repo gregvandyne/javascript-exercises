@@ -23,22 +23,22 @@ test('make, Switch, OK: the card hides for that Switch sign-in only, and still s
   const s = await sw(g, token);
   assert.equal(s.status, 200, s.text);
   assert.equal(q.get('SELECT via FROM sessions WHERE id=?', sessionIdOf(s.cookie)).via, 'switch');
-  assert.match((await call(s.cookie, '/')).text, /madecard/, 'the card shows in a Switch sign-in');
+  assert.match((await call(s.cookie, '/home')).text, /madecard/, 'the card shows in a Switch sign-in');
   assert.equal((await call(s.cookie, '/api/me/family/made-seen', { method: 'POST', body: {} })).status, 200);
   assert.equal(auth.getUser(child.id).made_note_seen_at, null, 'not answered for good from a Switch sign-in');
-  assert.doesNotMatch((await call(s.cookie, '/')).text, /madecard/, 'hidden for the rest of that sign-in');
+  assert.doesNotMatch((await call(s.cookie, '/home')).text, /madecard/, 'hidden for the rest of that sign-in');
   // The child's own sign-in: the card is back, and OK there answers it for good.
   const own = await signIn(child.username, KID_PW);
   assert.equal(q.get('SELECT via FROM sessions WHERE id=?', sessionIdOf(own)).via, null);
-  assert.match((await call(own, '/')).text, /madecard/);
+  assert.match((await call(own, '/home')).text, /madecard/);
   assert.equal((await call(own, '/api/me/family/made-seen', { method: 'POST', body: {} })).status, 200);
   assert.ok(auth.getUser(child.id).made_note_seen_at);
-  assert.doesNotMatch((await call(own, '/')).text, /madecard/);
+  assert.doesNotMatch((await call(own, '/home')).text, /madecard/);
 });
 
 test('the card is short: title, one line, the full list folded under "What can they see?", OK and "This isn\'t my grown-up"', async () => {
   const g = grownup(); const { child } = await make(g);
-  const card = (await as(child)('/')).text.match(/<section class="notice pagenote madecard"[\s\S]*?<\/section>/)[0];
+  const card = (await as(child)('/home')).text.match(/<section class="notice pagenote madecard"[\s\S]*?<\/section>/)[0];
   assert.match(card, /They can see some counts about your account, but never what you made, wrote or said\./);
   assert.match(card, /<details class="madecard-more"><summary class="small">What can they see\?<\/summary>[\s\S]*<ul class="small madesees">/);
   assert.equal((card.match(/<li/g) || []).length, F.GROWNUP_SEES.length, 'the whole list, folded');
@@ -50,11 +50,11 @@ test('reset, Switch, then the child\'s own sign-in: the new-password note is sho
   assert.equal((await as(g)(`/api/family/children/${token}/password`, { method: 'POST', body: { newPassword: NEW_PW, newConfirm: NEW_PW, password: PW } })).status, 200);
   const s = await call(cookieFor(g.id), `/api/family/children/${token}/switch`, { method: 'POST', body: { childPassword: NEW_PW, password: PW } });
   assert.equal(s.status, 200, s.text);
-  for (let i = 0; i < 2; i++) assert.doesNotMatch((await call(s.cookie, '/')).text, /gave your account a new password/, 'never in a Switch sign-in');
+  for (let i = 0; i < 2; i++) assert.doesNotMatch((await call(s.cookie, '/home')).text, /gave your account a new password/, 'never in a Switch sign-in');
   assert.ok(auth.getUser(child.id).pw_reset_note_at, 'not used up');
   const own = await signIn(child.username, NEW_PW);
-  assert.match((await call(own, '/')).text, /Your grown-up gave your account a new password\./);
-  assert.doesNotMatch((await call(own, '/')).text, /gave your account a new password/, 'once');
+  assert.match((await call(own, '/home')).text, /Your grown-up gave your account a new password\./);
+  assert.doesNotMatch((await call(own, '/home')).text, /gave your account a new password/, 'once');
 });
 
 test('made, the child leaves with a new password, then links again by code: Switch, password, What we keep and Delete are 404', async () => {
@@ -109,7 +109,7 @@ test('PARENT_MADE_CHILDREN off after use: no Remove for a made child (row and AP
   assert.ok(F.linkOf(child.id), 'still linked: no orphan account whose password an adult knows');
   const c = auth.getUser(child.id);
   const own = await signIn(c.username, NEW_PW);
-  const home = await call(own, '/');
+  const home = await call(own, '/home');
   assert.match(home.text, /Your grown-up gave your account a new password\./, 'told even with the flag off');
   assert.doesNotMatch(home.text, /madecard/, 'the introduction card is off with the flag');
   const me = await call(own, '/me');

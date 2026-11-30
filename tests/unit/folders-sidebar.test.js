@@ -161,21 +161,21 @@ test("students and kids: never a teacher's folders or Assign; on Build their own
     const own = F.createFolder(who, `${who.username} picks`).folder, other = F.createFolder(who, `${who.username} more`).folder;
     const mineGame = made(who, { title: `${who.username} game` });
     assert.ok(F.addGame(who, own.id, o1.id).ok); assert.ok(F.addGame(who, own.id, mineGame.id).ok);
-    const b = await as(who)('/build');
+    const b = await as(who)('/study/mine');
     assert.equal(b.status, 200); assert.match(b.text, /id="newgame"/);
     assert.match(b.text, /All my activities/); assert.match(b.text, /My folders/); assert.match(b.text, /New folder/);
-    assert.match(b.text, new RegExp(`href="/build\\?folder=${own.id}"`)); assert.match(b.text, /data-reorder="\/api\/game-folders\/order"/, 'drag to reorder');
+    assert.match(b.text, new RegExp(`href="/study/mine\\?folder=${own.id}"`)); assert.match(b.text, /data-reorder="\/api\/game-folders\/order"/, 'drag to reorder');
     assert.match(b.text, new RegExp(`href="/build/save\\?id=${mineGame.id}">📁 Save to folder`));
     assert.doesNotMatch(b.text, /Fun Games|Shared by colleagues|Grade 4 math|\/teach\/assign|Find Oomba activities/, "no teacher's folders, no colleagues, no Assign, no Find Oomba activities on All");
     // Their own folder: its games, Remove from folder, Save to another folder, drag; still no assign or share.
-    const f = await as(who)(`/build?folder=${own.id}`, { headers: shelfOnly });
+    const f = await as(who)(`/study/mine?folder=${own.id}`, { headers: shelfOnly });
     assert.equal(f.json.key, `f-${own.id}`); assert.match(f.json.html, /Sum Sprint/);
     assert.match(f.json.html, new RegExp(`/api/game-folders/${own.id}/games/${o1.id}/delete`)); assert.match(f.json.html, /Save to another folder/);
     assert.match(f.json.html, new RegExp(`data-reorder="/api/game-folders/${own.id}/order"`)); assert.match(f.json.html, /Find Oomba activities/, 'as on the old folder page');
     assert.doesNotMatch(f.json.html, /\/teach\/assign|assign-folder|Assign|\/share"|Share with|Stop sharing/);
-    assert.equal((await as(who)(`/build/folders/${own.id}`)).location, `/build?folder=${own.id}`);
+    assert.equal((await as(who)(`/build/folders/${own.id}`)).location, `/build?folder=${own.id}`, 'the old folder address: Build, which is My activities');
     // A teacher's folder stays out of reach, by address or API.
-    assert.doesNotMatch((await as(who)(`/build?folder=${fun.id}`)).text, /Fun Games/);
+    assert.doesNotMatch((await as(who)(`/study/mine?folder=${fun.id}`)).text, /Fun Games/);
     assert.equal((await as(who)(`/build/folders/${fun.id}`)).status, 404);
     assert.equal((await as(who)(`/build/folders/${benF.id}`)).status, 404, "a colleague's shared folder is staff only");
     assert.equal((await as(who)(`/api/game-folders/${own.id}/share`, { method: 'POST', body: { schoolId: oak.id } })).status, 404, 'no school to share with');

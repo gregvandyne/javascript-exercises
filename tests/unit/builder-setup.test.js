@@ -233,7 +233,7 @@ test('"Who is in it?" is grouped from the catalogue; empty groups are "Coming so
 test('/build/new: the start, seven steps, every live world with a Preview, groups, and no way to it without an account', async () => {
   const anon = client(); const a = await anon('/build/new');
   assert.equal(a.status, 302);
-  const b = await kid('/build');
+  const b = await kid('/study/mine');   // a kid's Build is Study tools' My activities
   assert.match(b.text, /<a class="btn btn-primary shelf-go" href="\/build\/new" id="newgame">/, '"New game" opens the setup steps');
   const r = await kid('/build/new'); assert.equal(r.status, 200);
   const h = r.text;

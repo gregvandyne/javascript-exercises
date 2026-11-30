@@ -65,7 +65,9 @@ test('the course card (on Learn): games link to the course map units, Start goes
   const grid = (await get('/learn?how=solo')).text;
   assert.ok(grid.indexOf('id="courses-h"') > 0 && grid.indexOf('id="courses-h"') < grid.indexOf('id="learn-games"'), 'filtered: before the learning games');
   // Play and Learn are one page (docs/decisions.md "Learn and Read"): '/' is Learn, with the same course row; /play is gone.
-  for (const u of [null, newKid()]) assert.match((await get('/', u)).text, /id="courses-h"/, 'the course row on \'/\' (the Learn page)');
+  // (a kid's '/' is their Home now: docs/decisions.md "Students: Home, Study tools, Me (30 Nov)"; Learn is /learn)
+  assert.match((await get('/', null)).text, /id="courses-h"/, 'the course row on \'/\' (the Learn page)');
+  assert.match((await get('/learn', newKid())).text, /id="courses-h"/, 'and on a kid\'s Learn');
   assert.equal((await get('/play')).status, 301);
 
   const kid = newKid(); C.setBand(kid, course, '1b');
