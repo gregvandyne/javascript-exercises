@@ -68,10 +68,10 @@ const CARDS = [
   // The teacher pages: the real screens of the tools (a desktop capture with a phone beside it), not game covers.
   ...[
     { file: 'teachers.jpg', kicker: 'For teachers', h1: 'One screen to run your class. Games to make it stick.', pills: ['Class dashboards', 'Math manipulatives', 'Live games'], lap: 'dash-teacher', phone: 'dash-student', url: 'oomba.ai/teachers' },
-    { file: 'teachers-live.jpg', kicker: 'Live class games', h1: 'The whole class plays on the big screen, together.', pills: ['A code on the board', 'Phones or laptops', 'Grades K–8'], lap: 'live-lobby', phone: 'live-play', side: true, url: 'oomba.ai/teachers/live' },
-    { file: 'teachers-host.jpg', kicker: 'Host a live game', h1: 'Pick a game, put the code on the board, play.', pills: ['Ready in a minute', 'Made-up names', 'Grades K–8'], lap: 'live-pick', phone: 'live-join', url: 'oomba.ai/teachers/host' },
+    { file: 'teachers-live.jpg', kicker: 'Live activities in the Hub', h1: 'Start a live activity from your class Hub. Everyone plays together.', pills: ['Code or QR', 'Any device', 'Grades K–8'], h1Size: 46, lap: 'hub-live', phone: 'live-play', side: true, url: 'oomba.ai/teachers/live' },
+    { file: 'teachers-host.jpg', kicker: 'Host a live activity', h1: 'Open your class Hub, start a live activity, play together.', pills: ['Code or QR', 'Any device', 'Grades K–8'], h1Size: 50, lap: 'hub-pick', phone: 'live-play', side: true, url: 'oomba.ai/teachers/host' },
     { file: 'plans.jpg', kicker: 'Plans for teachers and schools', h1: 'Free for every class. More when you want it.', pills: ['Free plan', 'Teacher plan', 'Schools and districts'], lap: 'teachers-gradebook', phone: 'teachers-student', url: 'oomba.ai/plans' },
-  ].map(c => ({ file: c.file, html: page(`<div class="card screens"><div>${brand()}<span class="kicker">${esc(c.kicker)}</span><h1>${esc(c.h1)}</h1><div class="pills">${c.pills.map(p => `<span>${esc(p)}</span>`).join('')}</div></div>
+  ].map(c => ({ file: c.file, html: page(`<div class="card screens"><div>${brand()}<span class="kicker">${esc(c.kicker)}</span><h1${c.h1Size ? ` style="font-size:${c.h1Size}px"` : ''}>${esc(c.h1)}</h1><div class="pills">${c.pills.map(p => `<span>${esc(p)}</span>`).join('')}</div></div>
     <div class="shots${c.side ? ' side' : ''}"><img class="lap" src="${how(c.lap, 'desk')}" alt=""><img class="ph" src="${how(c.phone, 'phone')}" alt=""></div><p class="url">${esc(c.url)}</p></div>`) })),
   ...[
     { file: 'parents.jpg', kicker: 'For parents', h1: 'Fun learning games for K–8 kids, safe by design', pills: ['Free', 'No ads', 'No stranger chat'], covers: ['word-hunt', 'sum-racer', 'castle-clash'], url: 'oomba.ai/parents' },

@@ -716,12 +716,6 @@
       "li3": "Describe a topic and a year group, and AI drafts the questions for you to check and edit."
     },
     "how": {
-      "s1": {
-        "alt": "The first step of hosting a live lesson, “What do you want to play?”: Brain Board, Would You Rather (Live) and Atlas Quest, each with how many players it suits."
-      },
-      "s2": {
-        "alt": "The projector screen before the lesson starts: the Brain Board lobby with a card for each student who joined, a big 7-digit code, a QR code and how many players have joined."
-      },
       "s4": {
         "alt": "A student’s screen during a question: a Science question from the Brain Board worth 100 points, a timer and four answer buttons."
       }

@@ -11212,11 +11212,11 @@
     }
   },
   "teachersLive": {
-    "title": "Oomba Live: Live-Quizlektionen für Ihre Klasse",
-    "description": "Bringen Sie ein Live-Quizrennen auf den Beamer. Die Kinder treten auf jedem Gerät mit einem 7-stelligen Code bei, ohne Konten, ohne Tippen und ohne Werbung.",
+    "title": "Oomba Live: Live-Quizze für Ihre Klasse",
+    "description": "Starten Sie ein Live-Quiz aus dem Hub Ihrer Klasse. Ihre Klasse macht von ihren Plätzen aus mit, alle anderen mit Code oder QR, auf jedem Gerät und ohne Werbung.",
     "kicker": "Oomba Live für Lehrkräfte",
-    "h1": "Live-Quizlektionen, die Ihre ganze Klasse zusammen spielt",
-    "lead": "Bringen Sie die Lektion an die Tafel. Die Kinder machen auf ihren eigenen Geräten mit einem 7-stelligen Code mit und rasen durch Ihre Fragen, in jedem Fach, auf jedem Niveau. Ohne Werbung, und die Kinder tippen nur den Code.",
+    "h1": "Starten Sie eine Live-Aktivität aus dem Hub Ihrer Klasse",
+    "lead": "Öffnen Sie den Hub Ihrer Klasse und starten Sie mit wenigen Klicks ein Live-Quiz, in jedem Fach und auf jedem Niveau. Ihre Kinder tippen an ihrem Platz auf Mitmachen, alle anderen machen mit Code oder QR mit. Ohne Werbung, und Ihre Kinder müssen nichts eintippen.",
     "demo": {
       "h": "In einer Minute erklärt",
       "note": "Ein einminütiges Video mit Musik und Untertiteln: Eine Lehrkraft öffnet ein Brain Board in Naturwissenschaften, die Schüler treten mit einem Code auf ihren Handys bei und antworten in zwei Teams. Dann beschreibt ein Kind dem Builder ein Spiel, der es baut und zur Kontrolle durchspielt, und das Kind spielt es. Zum Schluss einige der Lernspiele."
@@ -11228,36 +11228,36 @@
       "languages": "{count} Sprachen"
     },
     "cta": {
-      "host": "Eine Live-Lektion leiten",
+      "host": "Eine Live-Aktivität leiten",
       "how": "So funktioniert es",
       "join": "Einem Spiel beitreten? Code hier eingeben"
     },
     "how": {
-      "h": "Von den Fragen zu den Ergebnissen in wenigen Minuten",
-      "lead": "Echte Bildschirme aus einer Live-Lektion in einer Demo-Schule mit erfundenen Namen.",
+      "h": "Vom Hub Ihrer Klasse zu den Ergebnissen in wenigen Minuten",
+      "lead": "Echte Bildschirme aus einer Live-Aktivität in einer Demo-Schule mit erfundenen Namen.",
       "s1": {
-        "h": "Lektion und Fragen wählen",
-        "p": "Wählen Sie Brain Board und dann die Fragen: die Fragensammlung nach Fach und Alter (6 bis 14), Ihr eigenes Set, eines, das eine Kollegin oder ein Kollege geteilt hat, oder die Fragen aus einem Ihrer Unterrichtspläne.",
-        "alt": "Der erste Schritt beim Leiten einer Live-Lektion, „Was möchtest du spielen?“: Brain Board, Would You Rather (Live) und Atlas Quest, jeweils mit der passenden Spielerzahl."
+        "h": "Den Hub Ihrer Klasse öffnen",
+        "p": "Tippen Sie im Hub auf Unterricht starten. Die Kinder melden sich an ihren Plätzen an, und der Hub zeigt, wer da ist.",
+        "alt": "Der Hub einer Klasse im Unterricht: der Bereich der Lehrkraft, ihr Pult, ein Platz für jedes Kind mit seinen Lektionen und oben „Live, 5 von 5 da“."
       },
       "s2": {
-        "h": "Den Code an der Tafel zeigen",
-        "p": "Die Schülerinnen und Schüler öffnen auf ihrem Gerät die Beitrittsseite und geben den 7-stelligen Code ein oder scannen den QR-Code. Ihre Namen erscheinen, sobald sie beitreten.",
-        "alt": "Der Beamer-Bildschirm vor dem Start der Lektion: die Lobby von Brain Board mit einer Karte für jedes Kind, das beigetreten ist, ein großer 7-stelliger Code, ein QR-Code und wie viele Spieler schon da sind."
+        "h": "Eine Live-Aktivität starten",
+        "p": "Sie öffnet sich über dem Hub, für Ihre Klasse. Wählen Sie Brain Board oder eine andere Live-Aktivität, dann die Fragen: die Fragensammlung nach Fach und Alter (6 bis 14), Ihr eigenes Set, eines, das eine Kollegin oder ein Kollege geteilt hat, oder die Fragen aus einem Ihrer Unterrichtspläne.",
+        "alt": "Eine Live-Aktivität wird im Hub eingerichtet, „Was möchtest du spielen?“, mit Brain Board für die Klasse gewählt."
       },
       "s3": {
-        "h": "In Sekunden dabei",
-        "p": "Für einen offenen Raum braucht es keine App und keine Registrierung. In einem Klassenraum treten Ihre angemeldeten Schülerinnen und Schüler mit ihren eigenen Konten bei.",
-        "alt": "Das Handy eines Kindes auf der Beitrittsseite, mit eingegebenem 7-stelligem Code."
+        "h": "Mitmachen mit einem Tipp oder einem Code",
+        "p": "Kinder im Hub tippen an ihrem Platz auf Mitmachen, ohne Code. Teilen gibt allen anderen, etwa einem Gast oder einer anderen Klasse, einen 7-stelligen Code, einen Link und einen QR-Code, und der Beamer zeigt sie auch.",
+        "alt": "Die Live-Aktivität läuft im Hub: 5 von 5 dabei, jedes Kind in der Brain-Board-Lobby, und Teilen ist offen mit einem 7-stelligen Code, einem QR-Code und dem Link zum Mitmachen."
       },
       "s4": {
-        "h": "Alle antworten gleichzeitig",
+        "h": "Alle spielen zusammen",
         "p": "Die Frage steht an der Tafel, die Antwortknöpfe sind auf jedem Gerät. Richtige Antworten bringen umso mehr Punkte, je schneller sie kommen.",
         "alt": "Der Bildschirm eines Kindes während einer Frage: eine Sachkunde-Frage vom Brain Board für 100 Punkte, ein Timer und vier Antwortknöpfe."
       },
       "s5": {
-        "h": "Sehen, wer was weiß",
-        "p": "Nach jeder Frage, wie die Klasse geantwortet hat, und am Ende eine Ergebnisseite nach Fragen und nach Schülerinnen und Schülern.",
+        "h": "Die Ergebnisse landen im Fortschritt",
+        "p": "Nach jeder Frage, wie die Klasse geantwortet hat, dann Ergebnisse nach Fragen und nach Kindern, gespeichert im Fortschritt Ihrer Klasse.",
         "alt": "Der Beamer-Bildschirm mit den Antworten der Klasse."
       }
     },
@@ -11307,7 +11307,7 @@
       "h": "Von Anfang an für Kinder gemacht",
       "li1": "Die Kinder können nur den Code eintippen: kein Chat, keine frei eingegebenen Namen, keine Kommentare.",
       "li2": "In einem offenen Raum bekommen alle einen freundlichen ausgedachten Spitznamen wie „Mutiger Otter“, nie einen echten Namen.",
-      "li3": "Ein Klassenraum ist nur für Ihre eigenen angemeldeten Schülerinnen und Schüler, und ihre Punkte kommen in Ihr Notenbuch.",
+      "li3": "Eine Live-Aktivität in Ihrem Hub ist nur für Ihre eigenen angemeldeten Schülerinnen und Schüler, bis Sie ihren Code teilen, und ihre Punkte kommen in Ihr Notenbuch.",
       "li4": "Codes enden, wenn die Lektion endet, und die Kinder können Ihnen alles mit einem Tipp melden.",
       "link": "Mehr dazu auf unserer <a href=\"{safety}\">Sicherheitsseite</a>."
     },
@@ -11317,7 +11317,7 @@
       "link": "Oomba Academy für Lehrkräfte"
     },
     "start": {
-      "h": "Bereit für Ihre erste Live-Lektion?",
+      "h": "Bereit für Ihre erste Live-Aktivität?",
       "p": "Erstellen Sie ein kostenloses Erwachsenenkonto oder melden Sie sich mit Ihrem Schulkonto an. Wählen Sie ein Starterset, und in zwei Minuten kann es losgehen.",
       "signedIn": "Sie sind angemeldet. Wählen Sie eine Lektion und öffnen Sie Ihren Raum.",
       "kid": "Live-Spiele werden von Lehrkräften und anderen Erwachsenen geleitet. Frag deine Lehrkraft nach dem Code und tritt dann hier bei:",
@@ -11326,16 +11326,16 @@
     "faq": {
       "h": "Häufige Fragen von Lehrkräften zu Oomba Live",
       "q1": "Ist Oomba Live kostenlos?",
-      "a1": "Ja. Live-Lektionen leiten, die Start-Fragensets, Ihre eigenen Sets und die Ergebnisse kosten nichts, ebenso die fertigen Kurse, die Sie unterrichten und Ihren Schülerinnen und Schülern geben können: {courses}. Der optionale <a href=\"{plans}\">Lehrkräfte-Plan</a> bringt die kostenpflichtigen Werkzeuge: den Hub, Frag Oomba, die KI-Entwürfe in den Arbeitsmitteln und Figures und ein gemeinsames tägliches Kontingent an KI-Builds. Die Arbeitsmittel, ihre Live-Räume und Figures sind für jede Lehrkraft kostenlos.",
+      "a1": "Ja. Live-Aktivitäten aus dem Hub Ihrer Klasse leiten, die Start-Fragensets, Ihre eigenen Sets und die Ergebnisse kosten nichts, ebenso die fertigen Kurse, die Sie unterrichten und Ihren Schülerinnen und Schülern geben können: {courses}. Der Hub, die Arbeitsmittel, ihre Live-Räume und Figures sind für jede Lehrkraft kostenlos. Der optionale <a href=\"{plans}\">Lehrkräfte-Plan</a> bringt Frag Oomba, die KI-Entwürfe in den Arbeitsmitteln und Figures und ein gemeinsames tägliches Kontingent an KI-Builds.",
       "q2": "Brauchen meine Schülerinnen und Schüler Konten?",
-      "a2": "Nicht für einen offenen Raum: Die Kinder geben den Code ein und bekommen einen ausgedachten Spitznamen. In einem Klassenraum nutzen sie die Schulkonten, die Sie für sie angelegt haben, und ihre Punkte kommen in Ihr Notenbuch.",
+      "a2": "Ihre Klasse macht im Hub von ihren Plätzen aus mit, mit den Schulkonten, die Sie für sie angelegt haben, und ihre Punkte kommen in Ihr Notenbuch. Wer den Code von Ihnen über Teilen bekommt, macht ohne Konto mit und bekommt einen ausgedachten Spitznamen.",
       "q3": "Wie viele Kinder können mitspielen?",
       "a3": "Bis zu {max} in einem Klassenraum. Ein Raum für alle mit dem Code fasst bis zu {open} Spieler, wenn ein Elternteil oder ein anderer Erwachsener ihn leitet, und bis zu {max}, wenn eine Lehrkraft ihn leitet.",
       "q4": "Kann ich eigene Fragen verwenden?",
       "a4": "Ja, in jedem Fach und auf jedem Niveau. Schreiben Sie ein Set mit bis zu {items} Fragen mit je 2 bis 4 Antworten, fügen Sie eines aus einer Tabelle ein, lassen Sie die KI eines zum Bearbeiten entwerfen oder machen Sie aus den Fragen eines Ihrer Unterrichtspläne ein Live-Quiz.",
       "q5": "Was brauchen die Schülerinnen und Schüler?",
-      "a5": "Jedes Gerät mit aktuellem Browser: Chromebooks, Tablets, Laptops oder Handys. Nichts zu installieren. Sie zeigen die Lektion von Ihrem eigenen Computer aus an der Tafel.",
-      "a1NoCourses": "Ja. Live-Lektionen leiten, die Start-Fragensets, Ihre eigenen Sets und die Ergebnisse kosten nichts. Der optionale <a href=\"{plans}\">Lehrkräfte-Plan</a> bringt die kostenpflichtigen Werkzeuge: den Hub, Frag Oomba, die KI-Entwürfe in den Arbeitsmitteln und Figures und ein gemeinsames tägliches Kontingent an KI-Builds. Die Arbeitsmittel, ihre Live-Räume und Figures sind für jede Lehrkraft kostenlos."
+      "a5": "Jedes Gerät mit aktuellem Browser: Chromebooks, Tablets, Laptops oder Handys. Nichts zu installieren. Sie leiten die Aktivität aus dem Hub Ihrer Klasse und zeigen sie an der Tafel.",
+      "a1NoCourses": "Ja. Live-Aktivitäten aus dem Hub Ihrer Klasse leiten, die Start-Fragensets, Ihre eigenen Sets und die Ergebnisse kosten nichts. Der Hub, die Arbeitsmittel, ihre Live-Räume und Figures sind für jede Lehrkraft kostenlos. Der optionale <a href=\"{plans}\">Lehrkräfte-Plan</a> bringt Frag Oomba, die KI-Entwürfe in den Arbeitsmitteln und Figures und ein gemeinsames tägliches Kontingent an KI-Builds."
     },
     "own": {
       "h": "Ihre Fragen, ganz nach Ihren Wünschen",
@@ -13259,12 +13259,12 @@
     "haveCode": "Spielcode erhalten? Beitreten",
     "join": "Einem Spiel beitreten",
     "host": {
-      "title": "Jetzt eine Live-Lektion leiten",
-      "h": "Jetzt eine Live-Lektion leiten",
-      "lead": "Erstellen Sie ein Lehrkraft-Konto, wählen Sie eine Lektion, und Ihre Kinder machen mit einem Code mit. Keine Schülerkonten, keine E-Mail-Adresse, und es ist kostenlos.",
+      "title": "Jetzt eine Live-Aktivität leiten",
+      "h": "Jetzt eine Live-Aktivität leiten",
+      "lead": "Erstellen Sie ein Lehrkraft-Konto und eine Klasse und starten Sie dann eine Live-Aktivität aus dem Hub Ihrer Klasse. Die Kinder machen von ihren Plätzen aus mit, oder mit Code oder QR. Keine E-Mail-Adresse nötig.",
       "step1": "Leg dein Lehrerkonto an: drei Felder.",
-      "step2": "Wählen Sie eine Lektion und ihre Fragen.",
-      "step3": "Zeig den Code an der Tafel. Die Kinder treten mit jedem Gerät bei."
+      "step2": "Erstellen Sie Ihre Klasse und öffnen Sie ihren Hub.",
+      "step3": "Starten Sie dort eine Live-Aktivität. Die Kinder machen von ihren Plätzen aus mit, oder mit dem Code oder QR."
     },
     "signup": {
       "h": "Dein Lehrerkonto",
