@@ -414,7 +414,7 @@ export function putSave(gameId, userId, data) {
 }
 
 /** Create a game shell owned by a user (no version yet). */
-export function createGame(ownerId, { title = 'Untitled game', icon = '🎮', cover = 'sunset', category = 'arcade', description = '', tags = '', source = 'studio', orientation = 'any', players_max = 1, slug = null } = {}) {
+export function createGame(ownerId, { title = 'Untitled activity', icon = '🎮', cover = 'sunset', category = 'arcade', description = '', tags = '', source = 'studio', orientation = 'any', players_max = 1, slug = null } = {}) {
   const id = uid(10); const t = now();
   q.run('INSERT INTO games(id, slug, owner_id, title, description, icon, cover, category, tags, source, orientation, players_max, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
     id, slug && !SLUG_ALIASES.has(slug) && !getGameBySlug(slug) ? slug : uniqueSlug(title), ownerId, title, description, icon, COVERS.includes(cover) ? cover : 'sunset', CATEGORY_KEYS.includes(category) ? category : 'arcade', tags, source, orientation, players_max, t, t);

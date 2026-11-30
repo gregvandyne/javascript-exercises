@@ -25,7 +25,7 @@ export function sortingGamePage({ placement, ttsLangs = [] } = {}) {
     <p class="nq-kicker">${ico('🔢', { size: 18 })} Number Quest</p>
     <h1>Tally's Sorting Game</h1>
     <p class="lead">Tally the cat runs the Numberworks. She wants to find your first workshop. Show her what you can do!</p>
-    ${placement && placement.disabled ? html`<div class="panel"><p>Your teacher or parent has placed you at <b>${P.nodeInfo(placement.startNode).workshop}</b>, so there is no game to play today.</p><p><a class="btn btn-primary" href="/courses/number-quest">Go to Number Quest</a></p></div>` : html`
+    ${placement && placement.disabled ? html`<div class="panel"><p>Your teacher or parent has placed you at <b>${P.nodeInfo(placement.startNode).workshop}</b>, so there is no activity to play today.</p><p><a class="btn btn-primary" href="/courses/number-quest">Go to Number Quest</a></p></div>` : html`
     <h2>What grade are you in?</h2>
     <div class="nq-grades" role="group" aria-label="Your grade">
       ${GRADES.map(([g, label]) => html`<button type="button" class="nq-grade" data-grade="${g}">${label}</button>`)}
@@ -35,7 +35,7 @@ export function sortingGamePage({ placement, ttsLangs = [] } = {}) {
       <button type="button" class="btn btn-primary btn-big" id="nq-play">▶ Play the Sorting Game</button>
       <button type="button" class="btn btn-big" id="nq-begin">Just Play</button>
     </div>
-    <p class="small muted">Skipping the game is always fine. You can play it later from the course map, whenever you like.</p>
+    <p class="small muted">Skipping the activity is always fine. You can play it later from the course map, whenever you like.</p>
     ${placement && placement.startNode ? html`<p class="small">You already have a starting workshop: <b>${P.nodeInfo(placement.startNode).workshop}</b>. Playing again is a retake: your old start point stays until you say to use the new one.</p>` : ''}`}
   </section>
 
@@ -70,7 +70,7 @@ export function sortingGamePage({ placement, ttsLangs = [] } = {}) {
       <h2 class="nq-result-strands-h">The puzzles you showed Tally</h2>
       <div class="nq-strand-cards" id="nq-strand-cards"></div>
     </div>
-    <p>You can always visit the earlier workshops. They stay open for games, laps and test-out.</p>
+    <p>You can always visit the earlier workshops. They stay open for activities, laps and test-out.</p>
     <p class="small muted">Grown-ups: Tally also wrote a Starting Point note that explains each kind of puzzle in plain words. Ask a teacher or parent to open it from your family or school page — it lives there so it can sit next to your other grown-up pages.</p>
     <p class="row"><a class="btn btn-primary btn-big" href="/courses/number-quest">Go to Number Quest</a>
     <button type="button" class="btn btn-big" id="nq-retake-keep" hidden>Keep my old start point</button>

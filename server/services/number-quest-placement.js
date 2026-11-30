@@ -49,7 +49,7 @@ export const BUDGET = Object.freeze({ standard: 5, launchpad: 4 });
 /** The Launchpad form folds Algebra & Patterns into Number (spec §4.2) and is audio-first throughout. */
 export const LAUNCHPAD_STRANDS = Object.freeze(['number', 'shape-measure', 'data-chance']);
 /** The caveat printed on every Starting Point note (spec §4.4), kept in the data so no view can drop it. */
-export const CAVEAT = "A ten-minute routing game, not a grade. It samples; it doesn't certify. Units before the start point remain open for review and test-out.";
+export const CAVEAT = "A ten-minute routing activity, not a grade. It samples; it doesn't certify. Units before the start point remain open for review and test-out.";
 /** Response types that count as manipulation items for the every-third-item feel rule (spec §4.2). */
 export const MANIPULATION_TYPES = Object.freeze(['drag', 'count-out', 'build']);
 /** Test-out (spec §4.6): 5 items at unit depth, pass at 4. */
@@ -421,8 +421,8 @@ export function placedUnitWords(node) {
  *  its own locked copy (the Vault of Measures); another tier's finale reads from the catalogue. */
 export function finaleWords(node) {
   const info = nodeInfo(node);
-  if (info.tier === T.DEFAULT_TIER) return `Past Unit 7: every strand pointed beyond the Explorer street's workshops. The start is the Vault of Measures, the finale at the end of Unit 7 (The Fairground), and every workshop stays open for games, laps and test-out.`;
-  return `Past the last unit: every strand pointed beyond the ${T.tierName(info.tier)} street's workshops. The start is ${info.workshop}, the finale at the end of the street, and every workshop stays open for games, laps and test-out.`;
+  if (info.tier === T.DEFAULT_TIER) return `Past Unit 7: every strand pointed beyond the Explorer street's workshops. The start is the Vault of Measures, the finale at the end of Unit 7 (The Fairground), and every workshop stays open for activities, laps and test-out.`;
+  return `Past the last unit: every strand pointed beyond the ${T.tierName(info.tier)} street's workshops. The start is ${info.workshop}, the finale at the end of the street, and every workshop stays open for activities, laps and test-out.`;
 }
 /** The child's line for the same landing: the street is finished and its last door is where they start. */
 export function finaleLineFor(node) {
@@ -453,7 +453,7 @@ export function launchpadNoteLine(rungs, startNode, source = 'sorting-game') {
     if (stored === 'launchpad' || source === 'override') return null;
     return `One or more strands sit below the Explorer starting line. This start point was set before the ${gardens} gardens (kindergarten to grade 2) opened; on the same answers the Sorting Game would now start this learner at ${placedUnitWords(cw.node)}. Nothing has been moved and no progress has changed: use the override on this page, or let the learner replay the Sorting Game, if you would like the start to change.`;
   }
-  return `One or more strands landed just below the Explorer starting line, and every ${gardens} garden's entry profile was met, so the start is ${nodeInfo(cw.node).workshop} on the Explorer street. The ${gardens} gardens stay open behind it for games and review.`;
+  return `One or more strands landed just below the Explorer starting line, and every ${gardens} garden's entry profile was met, so the start is ${nodeInfo(cw.node).workshop} on the Explorer street. The ${gardens} gardens stay open behind it for activities and review.`;
 }
 
 /** The grown-up note's line about the Pro starting line (PRO_LINE), or null. Pro opened on 2026-11-15; like
@@ -491,7 +491,7 @@ export function strandNoteWords(label, placed, allRungs) {
   const { rung, confirmed } = placed;
   const gradeWords = r => (r <= 0 ? 'kindergarten' : `grade ${Math.floor(r)}`);
   let words;
-  if (!confirmed) words = `${label}: starting around ${gradeWords(rung)} (the game ran out of questions before this one settled)`;
+  if (!confirmed) words = `${label}: starting around ${gradeWords(rung)} (the activity ran out of questions before this one settled)`;
   else if (rung % 1) words = `${label}: ${gradeWords(rung)}, growing`;
   else words = `${label}: solid to ${gradeWords(rung)}`;
   const best = Math.max(...Object.values(allRungs));
@@ -531,7 +531,7 @@ export function finishRun(state, { partial = false } = {}) {
     launchpadLine: launchpadNoteLine(rungs, node),
     // Only when there is something to say (the note of every run that does not reach the Pro line is as it was).
     ...(proLine ? { proLine } : {}),
-    partial: partial ? 'The game was stopped early. Strands place independently, so this start point still stands; a strand that had not settled starts at its seed rung.' : null,
+    partial: partial ? 'The activity was stopped early. Strands place independently, so this start point still stands; a strand that had not settled starts at its seed rung.' : null,
     caveat: CAVEAT,
   };
   return { grade: state.grade, form: state.form, rungs, confirmed: Object.fromEntries(Object.entries(placed).map(([k, v]) => [k, v.confirmed])), startNode: node, tier, workshop: info.workshop,

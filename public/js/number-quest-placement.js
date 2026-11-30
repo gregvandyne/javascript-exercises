@@ -161,7 +161,7 @@ function showResult(result) {
   hush();
   show('nq-result');
   runId = result.runId || runId;
-  if (result.disabled) { $('nq-result-h').textContent = 'No game today'; $('nq-result-workshop').textContent = 'Your teacher or parent has set your start point.'; return; }
+  if (result.disabled) { $('nq-result-h').textContent = 'No activity today'; $('nq-result-workshop').textContent = 'Your teacher or parent has set your start point.'; return; }
   $('nq-result-h').textContent = 'I found your starting workshop!';
   $('nq-result-workshop').textContent = result.workshop ? `You start at: ${result.workshop}` : 'You start at the beginning of the street.';
   // Past the built street: say so plainly, right under the workshop name (never a fallback label).
