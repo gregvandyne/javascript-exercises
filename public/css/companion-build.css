@@ -114,3 +114,19 @@
 .ocb-more.ocb-n3{grid-template-columns:repeat(3,minmax(0,1fr))}
 .ocb-more.ocb-n3 .btn{flex-direction:column;gap:2px;padding-block:6px}
 @container (min-width:440px){.ocb-more.ocb-n4{grid-template-columns:repeat(4,minmax(0,1fr))}.ocb-more.ocb-n4 .btn{flex-direction:column;gap:2px;padding-block:6px}}
+/* Open in Studio on a narrow button (docs/decisions.md "Builder in the chat: the plan card says what it sends"): the
+   label is the short "Studio" (btn.bigShort) once the full one would wrap (the longest of the 12 languages, Russian,
+   is about 132px), so it stays on one line; the full label stays the button's name for a screen reader. A tile (icon
+   over the label) needs the label's width, a button with the icon beside it about 40px more. */
+.ocb-studio{container:ocb-studio/inline-size}
+.ocb-lbl .ocb-sh{display:none}
+@container ocb-studio (max-width:179px){
+  .ocb-more:not(.ocb-n3) .ocb-lbl .ocb-lg{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+  .ocb-more:not(.ocb-n3) .ocb-lbl .ocb-sh{display:inline}
+}
+@container ocb-studio (max-width:149px){
+  .ocb-n3 .ocb-lbl .ocb-lg{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+  .ocb-n3 .ocb-lbl .ocb-sh{display:inline}
+}
+.ocb-sends{list-style:none;margin:2px 0 6px;padding:0;display:grid;gap:2px;font-size:.88rem}
+.ocb-sends b{font-weight:700;color:var(--muted)}

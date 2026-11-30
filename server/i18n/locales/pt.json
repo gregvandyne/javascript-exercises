@@ -5420,7 +5420,7 @@
     },
     "companion-build": {
       "reply": {
-        "ask": "Três toques rápidos e eu te mostro um plano. Nada é construído até você dizer.",
+        "ask": "{n, plural, =1 {Um toque rápido} =2 {Dois toques rápidos} other {Três toques rápidos}} e eu te mostro um plano. Nada é construído até você dizer.",
         "plan": "Aqui está o plano. Ainda não foi construído: toque em Construir quando estiver bom.",
         "building": "Estou construindo agora. O cartão abaixo mostra cada etapa enquanto acontece.",
         "change": "Enviei suas palavras ao Builder exatamente como você escreveu. A versão {n} está sendo construída no cartão abaixo, e a versão {prev} continua funcionando enquanto você espera.",
@@ -5489,6 +5489,11 @@
         "fresh": "Problemas novos a cada vez que é jogado."
       },
       "tell": "O que vou dizer ao Builder",
+      "sends": {
+        "topic": "Tema:",
+        "where": "Onde:",
+        "help": "Ajuda:"
+      },
       "build": "Construir",
       "change": "Mudar",
       "uses": "Usa 1 das construções de hoje (restam {left})",
@@ -5540,6 +5545,7 @@
         "assign": "Atribuir",
         "host": "Apresentar ao vivo",
         "big": "Abrir no Estúdio",
+        "bigShort": "Estúdio",
         "showBig": "Ver na pré-visualização"
       },
       "asg": {

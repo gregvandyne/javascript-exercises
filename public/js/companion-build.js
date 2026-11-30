@@ -1,13 +1,14 @@
 // The Builder in the Oomba chat (docs/decisions.md "Builder in the chat (phase 2)"; services/companion-build.js): the
 // cards public/js/companion.js draws for a game built in the chat.
-//   - the ask card: each question a stack of choice cards (icon, bold label, one plain line), the picked one checked; the
-//     picks stay in this page until "Show me the plan";
-//   - the plan card: what students do, the teacher's own words for the Builder in a box they may edit (sent as they are),
+//   - the ask card: each question a stack of choice cards (icon, bold label, one plain line), the picked one checked; each
+//     pick is kept on the card's own turn on the server (buildPick), so it survives a reload;
+//   - the plan card: what students do, what goes to the Builder (the topic, grade, where and help the server reads back
+//     from the plan it sends: card.sends) and the teacher's own words in a box they may edit (sent as they are),
 //     Build it (one tap, one of today's builds) and Change;
 //   - the game's job card: while it builds, the Builder's real steps (GET /api/companion/build/:gameId every 1.5 s) and
 //     a thin bar by steps done; when it is done, Oomba's words about what was checked, the game's own sandboxed preview
 //     (16:10, a still picture: a tap on it plays it full screen; its address is minted for this viewer), the version line and Play, Change, Assign, Host
-//     live, Open big. A change by message shows the version before it, with "Version 2 building…" over it.
+//     live, Open in Studio ("Studio" on a narrow card). A change by message shows the version before it, with "Version 2 building…" over it.
 import { t, api, esc } from '/js/app.js';
 import { iconHtml } from '/js/icons.js';
 import * as BUS from '/js/oomba-bus.js';
@@ -87,18 +88,30 @@ function changeHtml(x, card) {
   if (card.state !== 'change') return `<div class="oc-hand ocb-plan done">${head}<p class="oc-hsub">${ic(card.state === 'changeSent' ? '✓' : '➖', 14)} ${esc(L(card.state === 'changeSent' ? 'edit.sent' : 'edit.declined'))}</p></div>`;
   return `<div class="oc-hand ocb-plan" data-ocb="${esc(card.id)}">${head}<div class="oc-acts"><button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="buildSend" data-turn="${esc(x.id)}">${ic('🔨', 16)} ${esc(L('edit.send'))}</button><button type="button" class="btn btn-sm" data-c="act" data-act="buildSkip" data-turn="${esc(x.id)}">${esc(L('edit.notNow'))}</button></div></div>`;
 }
+/** What goes to the Builder besides the words (card.sends: the server's sendsOf, read back from the plan it sends, so
+ *  the two never differ). Older cards without it show only the words. */
+function sendsHtml(card) {
+  const s = card.sends; if (!s) return '';
+  const rows = [
+    s.topic ? [L('sends.topic'), s.topic, 'auto'] : null,
+    s.grade ? ['', gradeText(s.grade)] : null,   // "Grade 4" says what it is
+    s.use && OPTIONS.use.includes(s.use) ? [L('sends.where'), L(`short.${s.use}`)] : null,
+    s.help && OPTIONS.help.includes(s.help) ? [L('sends.help'), L(`short.${s.help}`)] : null,
+  ].filter(Boolean);
+  return rows.length ? `<ul class="ocb-sends">${rows.map(([k, v, dir]) => `<li>${k ? `<b>${esc(k)}</b> ` : ''}<span${dir ? ` dir="${dir}"` : ''}>${esc(v)}</span></li>`).join('')}</ul>` : '';
+}
 function planHtml(x, card) {
   const p = card.pick || {};
   const sub = [L('planKind'), gradeText(card.grade), p.use ? L(`short.${p.use}`) : '', p.help ? L(`short.${p.help}`) : ''].filter(Boolean).join(' · ');
   const head = `<h4>${ic('🎮', 18)} <span dir="auto">${esc(card.title || '')}</span></h4><p class="oc-hsub">${esc(sub)}</p><ul class="ocb-does">${(card.does || []).map(d => `<li dir="auto">${esc(d)}</li>`).join('')}</ul>`;
   if (card.state !== 'plan') {
     const note = card.state === 'built' ? L('sent') : L('redone');
-    return `<div class="oc-hand ocb-plan done">${head}<p class="ocb-tl">${esc(L('tell'))}</p><div class="oc-brief" dir="auto">${esc(card.told || card.words || '')}</div><p class="oc-hsub">${ic('✓', 14)} ${esc(note)}</p></div>`;
+    return `<div class="oc-hand ocb-plan done">${head}<p class="ocb-tl">${esc(L('tell'))}</p>${sendsHtml(card)}<div class="oc-brief" dir="auto">${esc(card.told || card.words || '')}</div><p class="oc-hsub">${ic('✓', 14)} ${esc(note)}</p></div>`;
   }
   const told = S.told.has(card.id) ? S.told.get(card.id) : card.words || '';
   const left = Number(card.left) || 0;
   return `<div class="oc-hand ocb-plan" data-ocb="${esc(card.id)}">${head}
-    <label class="ocb-tl" for="ocb-told-${esc(card.id)}">${esc(L('tell'))}</label>
+    <label class="ocb-tl" for="ocb-told-${esc(card.id)}">${esc(L('tell'))}</label>${sendsHtml(card)}
     <textarea class="ocb-told" id="ocb-told-${esc(card.id)}" data-ocb-told="${esc(card.id)}" rows="3" maxlength="2000" dir="auto">${esc(told)}</textarea>
     <div class="oc-acts"><button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="buildGo" data-turn="${esc(x.id)}"${left > 0 ? '' : ' disabled'}>${ic('🔨', 16)} ${esc(L('build'))}</button><button type="button" class="btn btn-sm" data-c="act" data-act="buildRedo" data-turn="${esc(x.id)}">${esc(L('change'))}</button></div>
     <p class="ocb-uses">${esc(left > 0 ? L('uses', { left }) : L('noneLeft'))}</p></div>`;
@@ -188,7 +201,9 @@ function doneHtml(x, j, head) {
   const g = j.game;
   if (g.versionId && inStudio(j.gameId)) return compactHtml(x, j, head);
   const say = `<p class="ocb-say" dir="auto">${esc(g.say || '')}</p>`;
-  const big = `<a class="btn btn-sm" href="/studio/${encodeURIComponent(j.gameId)}">${ic('↗️', 16)} ${esc(L('btn.big'))}</a>`;
+  // On a narrow card (three or four tiles across) the label is the short "Studio" (btn.bigShort), so it stays on one line;
+  // the full "Open in Studio" stays the button's name for a screen reader (companion-build.css .ocb-lbl).
+  const big = `<a class="btn btn-sm ocb-studio" href="/studio/${encodeURIComponent(j.gameId)}">${ic('↗️', 16)} <span class="ocb-lbl"><span class="ocb-lg">${esc(L('btn.big'))}</span><span class="ocb-sh" aria-hidden="true">${esc(L('btn.bigShort'))}</span></span></a>`;
   const change = `<button type="button" class="btn btn-sm" data-c="act" data-act="buildChange" data-turn="${esc(x.id)}" data-v="${esc(j.id)}">${ic('✏️', 16)} ${esc(L('btn.change'))}</button>`;
   const again = g.why === 'nothing' && !j.again ? `<button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="buildAgain" data-turn="${esc(x.id)}" data-v="${esc(j.id)}">${ic('🔁', 16)} ${esc(L('retry'))}</button>` : '';
   if (!g.versionId) return `<div class="oc-made oc-made-no ocb-game ocb-done" role="note">${say}${head}${actsHtml(again, [change, big])}</div>`;
@@ -231,6 +246,9 @@ export async function onAct(act, turn, btn) {
     S.picks.set(turn.id, { ...(S.picks.get(turn.id) || {}), [k]: o });
     chat.render();
     const again = chat.root.querySelector(`[data-turn="${CSS.escape(turn.id)}"][data-v="${k}:${o}"]`); if (again) again.focus();
+    // kept on the card's turn on the server, so a reload shows it picked (and Show me the plan ready); the page's own
+    // copy (S.picks) answers at once, and the chat is not redrawn again when the server agrees
+    api('/api/companion/build/act', { method: 'POST', body: { turnId: turn.id, act, value: `${k}:${o}` } }).catch(e => chat.showErr(e.message));
     return null;
   }
   const job = (turn.note && turn.note.jobs || []).find(j => j.id === (btn && btn.dataset.v));

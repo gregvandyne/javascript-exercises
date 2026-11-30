@@ -1,5 +1,5 @@
 // The Builder in the Oomba chat (services/companion-build.js; docs/decisions.md "Builder in the chat (phase 2)").
-//   POST /api/companion/build/act       a tap on a build card ({ turnId, act: 'buildPlan' (value: the picks as JSON) |
+//   POST /api/companion/build/act       a tap on a build card ({ turnId, act: 'buildPick' (value: "question:option", kept on the card) | 'buildPlan' (value: the picks as JSON) |
 //                                       'buildGo' (value: the words for the Builder, up to 2000 characters) |
 //                                       'buildRedo' }) -> { ok, chat }
 //   POST /api/companion/build/studio    with the chat docked in Studio: a Studio button's fixed Builder message ({ gameId,

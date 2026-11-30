@@ -124,7 +124,7 @@ test('the ask card asks only what the message did not answer; nothing is built',
   standIn((p, i) => (i === 0 ? uses('startBuild', START) : 'I built it!'));
   await say(x, 'Make a grade 4 game about regrouping for the whole class on the board');
   const bot = await lastBot(x.tc);
-  assert.equal(bot.text, "Three quick taps and I'll show you a plan. Nothing is built until you say so.");
+  assert.equal(bot.text, "One quick tap and I'll show you a plan. Nothing is built until you say so.", 'the count matches the one question the card shows');
   assert.equal(bot.note.build.state, 'ask');
   assert.deepEqual(bot.note.build.asked, ['help'], 'what to make and where were in the message');
   assert.deepEqual({ kind: bot.note.build.pick.kind, use: bot.note.build.pick.use }, { kind: 'game', use: 'board' });
@@ -425,4 +425,96 @@ test('a game job running at a restart waits for the Builder\'s build and never s
   const g = gamesOf(x.teacher)[0];
   assert.equal(loadChat(g.id).messages.filter(m => m.role === 'user').length, 1, 'one message in the Builder\'s transcript');
   assert.equal(games.listVersions(g.id).length, 1);
+});
+
+// docs/decisions.md "Builder in the chat: the plan card says what it sends" (an audit of "A quiz game on devices" ->
+// "On their own" -> "Show me the plan" -> "Build it").
+test('the ask reply counts the questions the card shows: one, two or three quick taps', async () => {
+  const x = world();
+  const { tFor } = await import('../../server/i18n/index.js');
+  standIn((p, i) => (i === 0 ? uses('startBuild', { title: 'Telling Time Quiz', topic: 'telling time', grade: '2' }) : 'ok'));
+  await say(x, 'A quiz game on devices');
+  let bot = await lastBot(x.tc);
+  assert.deepEqual(bot.note.build.asked, ['help'], 'what and where were in the words');
+  assert.equal(bot.text, "One quick tap and I'll show you a plan. Nothing is built until you say so.");
+  standIn((p, i) => (i === 0 ? uses('startBuild', START) : 'ok'));
+  await say(x, 'Make a grade 4 game about regrouping');
+  bot = await lastBot(x.tc);
+  assert.equal(bot.note.build.asked.length, 2);
+  assert.equal(bot.text, "Two quick taps and I'll show you a plan. Nothing is built until you say so.");
+  standIn((p, i) => (i === 0 ? uses('startBuild', { title: 'Fractions' }) : 'ok'));
+  await say(x, 'Can you make something for fractions?');
+  assert.equal((await lastBot(x.tc)).text, "Three quick taps and I'll show you a plan. Nothing is built until you say so.");
+  // the count is the card's own: a lesson plan picked leaves only that question
+  assert.equal(CB.shownCount({ asked: ['kind', 'use', 'help'], pick: { kind: 'lesson' } }), 1);
+  assert.equal(CB.shownCount({ asked: ['use', 'help'], pick: { kind: 'game' } }), 2);
+  assert.equal(tFor('de')('js.companion-build.reply.ask', { n: 1 }), 'Eine kurze Antwort, dann zeige ich dir einen Plan. Gebaut wird erst, wenn du es sagst.');
+  assert.equal(tFor('ja')('js.companion-build.reply.ask', { n: 2 }), '2回タップするだけでプランをお見せします。あなたが決めるまで何も作りません。');
+  // Change on a plan card asks all three again, and says three
+  const plan = await toPlan(x);
+  await tap(x, plan.id, 'buildRedo');
+  assert.equal((await lastBot(x.tc)).text, "Three quick taps and I'll show you a plan. Nothing is built until you say so.");
+});
+
+test('a pick is kept on the card\'s turn (it survives a reload); only a question the card asks, only while it asks', async () => {
+  const x = world();
+  standIn((p, i) => (i === 0 ? uses('startBuild', START) : 'ok'));
+  await say(x, 'Make a grade 4 game about regrouping');
+  const ask = await lastBot(x.tc);
+  const turnsBefore = (await chatOf(x.tc)).turns.length;
+  let r = await tap(x, ask.id, 'buildPick', 'help:own');
+  assert.equal(r.status, 200, await r.clone().text());
+  r = await tap(x, ask.id, 'buildPick', 'use:devices');
+  assert.equal(r.status, 200);
+  const again = (await chatOf(x.tc)).turns.find(t => t.id === ask.id);   // what a reload reads
+  assert.equal(again.note.build.state, 'ask');
+  assert.deepEqual({ use: again.note.build.pick.use, help: again.note.build.pick.help }, { use: 'devices', help: 'own' });
+  assert.equal((await chatOf(x.tc)).turns.length, turnsBefore, 'a pick adds no turn');
+  // a changed mind replaces the pick
+  await tap(x, ask.id, 'buildPick', 'help:hints');
+  assert.equal((await chatOf(x.tc)).turns.find(t => t.id === ask.id).note.build.pick.help, 'hints');
+  // not an option, not a question this card asks, not a card at all
+  assert.equal((await tap(x, ask.id, 'buildPick', 'help:everything')).status, 404);
+  assert.equal((await tap(x, ask.id, 'buildPick', 'kind:lesson')).status, 404, 'what to make was in the words');
+  assert.equal((await tap(x, 'nope', 'buildPick', 'help:own')).status, 404);
+  // another teacher cannot pick on this card
+  const y = world();
+  assert.equal((await tap(y, ask.id, 'buildPick', 'help:own')).status, 404);
+  // Show me the plan with the kept picks; a pick that lands after it changes nothing (and is no error)
+  r = await tap(x, ask.id, 'buildPlan', JSON.stringify({ use: 'devices', help: 'hints' }));
+  assert.equal(r.status, 200);
+  assert.equal((await tap(x, ask.id, 'buildPick', 'help:own')).status, 200);
+  const answered = (await chatOf(x.tc)).turns.find(t => t.id === ask.id).note.build;
+  assert.equal(answered.state, 'answered'); assert.equal(answered.pick.help, 'hints');
+});
+
+test('the plan card says what goes to the Builder: the topic, grade, where and help of the plan it sends, never a name', async () => {
+  const x = world(); sent = [];
+  standIn((p, i) => (i === 0 ? uses('startBuild', { title: 'Telling Time Quiz', topic: 'telling time', grade: '2' }) : 'ok'));
+  await say(x, 'A quiz game on devices');
+  const ask = await lastBot(x.tc);
+  await tap(x, ask.id, 'buildPick', 'help:own');
+  const r = await tap(x, ask.id, 'buildPlan', JSON.stringify({ help: 'own' }));
+  assert.equal(r.status, 200, await r.clone().text());
+  const plan = await lastBot(x.tc), card = plan.note.build;
+  assert.deepEqual(card.sends, { topic: 'telling time', grade: '2', use: 'devices', help: 'own' });
+  // built from the same plan Build it sends, so the two cannot differ
+  const p = CB.builderPlan(card, card.words);
+  assert.equal(p.learn[0].text, card.sends.topic); assert.equal(p.grade, card.sends.grade); assert.deepEqual(p.help, CB.HELP[card.sends.help]);
+  await tap(x, plan.id, 'buildGo', card.words);
+  await doneCard(x);
+  const got = sent.at(-1).plan;
+  assert.equal(got.learn[0].text, 'telling time'); assert.equal(got.grade, '2'); assert.deepEqual(got.help, ['own']);
+  const built = (await chatOf(x.tc)).turns.find(t => t.id === plan.id).note.build;
+  assert.equal(built.state, 'built'); assert.deepEqual(built.sends, card.sends, 'the done plan card keeps what was sent');
+  // On the board: the activity plan's topic, played on the board
+  const board = CB.sendsOf({ topic: 'telling time', grade: 'K', words: 'x', pick: { kind: 'game', use: 'board', help: 'show' } });
+  assert.deepEqual(board, { topic: 'telling time', grade: 'K', use: 'board', help: 'show' });
+  // A student's name in the topic never reaches the card's summary (the topic is scrubbed before anything is kept)
+  standIn((p2, i) => (i === 0 ? uses('startBuild', { title: 'Clock game', topic: 'telling time with Maya Brook', grade: '2' }) : 'ok'));
+  await say(x, 'A quiz game on devices with no hints about telling time with Maya Brook');
+  const named = (await lastBot(x.tc)).note.build;
+  assert.equal(named.state, 'plan');
+  assert.doesNotMatch(JSON.stringify(named.sends), /Maya|Brook/);
+  assert.match(named.sends.topic, /telling time/);
 });
