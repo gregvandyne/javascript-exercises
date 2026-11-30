@@ -5408,6 +5408,15 @@
             "done": "Se envió «{title}» a las pantallas de {class}.",
             "endAsk": "¿Quitar «{title}» de las pantallas de {class}?",
             "ended": "Se quitó «{title}» de las pantallas de {class}."
+          },
+          "goal": {
+            "ask": "¿Poner la meta de clase de {class}?",
+            "reachedAsk": "¿Marcar la meta de clase de {class} como lograda?",
+            "clearAsk": "¿Quitar la meta de clase de {class}?",
+            "line": "{name}: {target} puntos de clase",
+            "done": "La meta de clase de {class} es {name}, con {target} puntos de clase.",
+            "reachedDone": "La meta de clase de {class} está lograda: {name}.",
+            "cleared": "Se quitó la meta de clase de {class}."
           }
         },
         "edits": {
@@ -14432,7 +14441,21 @@
         "allMineSum": "Los míos {mine} + los de toda la clase {cls}",
         "allMineN": "Todos mis puntos: {n}",
         "justMe": "Solo yo",
-        "wholeClass": "Toda la clase"
+        "wholeClass": "Toda la clase",
+        "goalSet": "Poner una meta de clase",
+        "goalEdit": "Cambiar la meta",
+        "goalHint": "Elige un premio y cuántos puntos de clase necesita la clase. Todos lo ven, también en el proyector.",
+        "goalName": "Premio",
+        "goalNameEx": "una tarde de película",
+        "goalTarget": "Puntos de clase para llegar",
+        "goalSave": "Guardar meta",
+        "goalReached": "Marcar como lograda",
+        "goalClear": "Quitar meta",
+        "goalLine": "Meta de la clase: {name}",
+        "goalOf": "{n} de {target} puntos",
+        "goalDone": "¡Meta lograda!",
+        "goalSaved": "La meta de la clase está guardada.",
+        "goalCleared": "La meta de la clase se quitó."
       },
       "fractions": {
         "name": "Fracciones",
@@ -15748,7 +15771,10 @@
       "feedNotCalendar": "Esa dirección no es un archivo de calendario (.ics). Comprueba que sea la dirección iCal y no la página web del calendario.",
       "feedUnreachable": "No pudimos llegar a ese calendario. Comprueba la dirección y que el calendario esté compartido, y vuelve a intentarlo.",
       "pdf_tooBig": "Ese PDF es demasiado grande. El límite es 10 MB.",
-      "pdf_badType": "Ese archivo no es un PDF."
+      "pdf_badType": "Ese archivo no es un PDF.",
+      "goalName": "Escribe un premio corto, como una tarde de película. Sin nombres ni datos personales.",
+      "goalTarget": "Elige un número de puntos del 1 al 999.",
+      "goalNone": "Todavía no hay meta de clase."
     },
     "tools": {
       "send": "Enviar a la clase",

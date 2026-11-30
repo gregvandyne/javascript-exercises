@@ -5409,6 +5409,15 @@
             "done": "„{title}“ an die Bildschirme von {class} gesendet.",
             "endAsk": "„{title}“ von den Bildschirmen von {class} nehmen?",
             "ended": "„{title}“ von den Bildschirmen von {class} genommen."
+          },
+          "goal": {
+            "ask": "Klassenziel für {class} festlegen?",
+            "reachedAsk": "Klassenziel von {class} als erreicht markieren?",
+            "clearAsk": "Klassenziel von {class} entfernen?",
+            "line": "{name}: {target} Klassenpunkte",
+            "done": "Das Klassenziel von {class} ist {name}, bei {target} Klassenpunkten.",
+            "reachedDone": "Das Klassenziel von {class} ist erreicht: {name}.",
+            "cleared": "Klassenziel von {class} entfernt."
           }
         },
         "edits": {
@@ -14433,7 +14442,21 @@
         "allMineSum": "Meine eigenen {mine} + die der ganzen Klasse {cls}",
         "allMineN": "Alle meine Punkte: {n}",
         "justMe": "Nur ich",
-        "wholeClass": "Ganze Klasse"
+        "wholeClass": "Ganze Klasse",
+        "goalSet": "Klassenziel festlegen",
+        "goalEdit": "Ziel ändern",
+        "goalHint": "Wähle eine Belohnung und wie viele Klassenpunkte die Klasse braucht. Alle sehen es, auch am Beamer.",
+        "goalName": "Belohnung",
+        "goalNameEx": "ein Filmnachmittag",
+        "goalTarget": "Klassenpunkte bis zum Ziel",
+        "goalSave": "Ziel speichern",
+        "goalReached": "Als erreicht markieren",
+        "goalClear": "Ziel entfernen",
+        "goalLine": "Klassenziel: {name}",
+        "goalOf": "{n} von {target} Punkten",
+        "goalDone": "Ziel erreicht!",
+        "goalSaved": "Das Klassenziel ist gespeichert.",
+        "goalCleared": "Das Klassenziel ist entfernt."
       },
       "fractions": {
         "name": "Brüche",
@@ -15749,7 +15772,10 @@
       "feedNotCalendar": "Diese Adresse ist keine Kalenderdatei (.ics). Prüfe, ob es die iCal-Adresse ist und nicht die Webseite des Kalenders.",
       "feedUnreachable": "Wir konnten den Kalender nicht erreichen. Prüfe die Adresse und ob der Kalender freigegeben ist, und versuche es noch einmal.",
       "pdf_tooBig": "Dieses PDF ist zu groß. Die Grenze liegt bei 10 MB.",
-      "pdf_badType": "Diese Datei ist kein PDF."
+      "pdf_badType": "Diese Datei ist kein PDF.",
+      "goalName": "Schreib eine kurze Belohnung, zum Beispiel ein Filmnachmittag. Keine Namen oder persönlichen Angaben.",
+      "goalTarget": "Wähle eine Punktzahl von 1 bis 999.",
+      "goalNone": "Es gibt noch kein Klassenziel."
     },
     "tools": {
       "send": "An die Klasse senden",

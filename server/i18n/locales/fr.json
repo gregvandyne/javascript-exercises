@@ -5408,6 +5408,15 @@
             "done": "« {title} » envoyé sur les écrans de {class}.",
             "endAsk": "Retirer « {title} » des écrans de {class} ?",
             "ended": "« {title} » retiré des écrans de {class}."
+          },
+          "goal": {
+            "ask": "Fixer l’objectif de classe de {class} ?",
+            "reachedAsk": "Marquer l’objectif de classe de {class} comme atteint ?",
+            "clearAsk": "Retirer l’objectif de classe de {class} ?",
+            "line": "{name} : {target} points de classe",
+            "done": "L’objectif de classe de {class} est {name}, à {target} points de classe.",
+            "reachedDone": "L’objectif de classe de {class} est atteint : {name}.",
+            "cleared": "Objectif de classe de {class} retiré."
           }
         },
         "edits": {
@@ -14432,7 +14441,21 @@
         "allMineSum": "Les miens {mine} + ceux de toute la classe {cls}",
         "allMineN": "Tous mes points : {n}",
         "justMe": "Rien que moi",
-        "wholeClass": "Toute la classe"
+        "wholeClass": "Toute la classe",
+        "goalSet": "Fixer un objectif de classe",
+        "goalEdit": "Changer l’objectif",
+        "goalHint": "Choisis une récompense et le nombre de points de classe à atteindre. Tout le monde la voit, aussi au projecteur.",
+        "goalName": "Récompense",
+        "goalNameEx": "un après-midi cinéma",
+        "goalTarget": "Points de classe à atteindre",
+        "goalSave": "Enregistrer l’objectif",
+        "goalReached": "Marquer comme atteint",
+        "goalClear": "Retirer l’objectif",
+        "goalLine": "Objectif de classe : {name}",
+        "goalOf": "{n} points sur {target}",
+        "goalDone": "Objectif atteint !",
+        "goalSaved": "L’objectif de classe est enregistré.",
+        "goalCleared": "L’objectif de classe est retiré."
       },
       "fractions": {
         "name": "Fractions",
@@ -15748,7 +15771,10 @@
       "feedNotCalendar": "Cette adresse n'est pas un fichier d'agenda (.ics). Vérifie que c'est l'adresse iCal et non la page web de l'agenda.",
       "feedUnreachable": "Impossible de joindre cet agenda. Vérifie l'adresse et que l'agenda est partagé, puis réessaie.",
       "pdf_tooBig": "Ce PDF est trop lourd. La limite est de 10 Mo.",
-      "pdf_badType": "Ce fichier n'est pas un PDF."
+      "pdf_badType": "Ce fichier n'est pas un PDF.",
+      "goalName": "Écris une courte récompense, comme un après-midi cinéma. Pas de noms ni d’informations personnelles.",
+      "goalTarget": "Choisis un nombre de points de 1 à 999.",
+      "goalNone": "Il n’y a pas encore d’objectif de classe."
     },
     "tools": {
       "send": "Envoyer à la classe",

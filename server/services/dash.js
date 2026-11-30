@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { db, q, tx, now, uid, audit } from '../db.js';
 import { config } from '../config.js';
 import * as S from './schools.js';
+import * as TF from './textfilter.js';
 import * as games from './games.js';
 import * as L from './lessons.js';
 import { cleanJpeg, PhotoError } from './photos.js';
@@ -275,6 +276,8 @@ export const WIDGETS = [
     // whole-class points, the Recent list and Google Classroom (docs/decisions.md "Dashboard points: reasons, ...")
     'classPoints', 'classGiven', 'classPick', 'recent', 'recentClass', 'recentNone', 'gcPost', 'gcPostHint', 'gcAllow', 'gcPosted', 'gcPending', 'gcFailed',
     'gcNotOnClassroom', 'gcTooMany', 'gcReconnect', 'gcOff', 'gcOn', 'onlyYou', 'allMineN',
+    // the class goal (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)")
+    'goalSet', 'goalEdit', 'goalHint', 'goalName', 'goalNameEx', 'goalTarget', 'goalSave', 'goalReached', 'goalClear', 'goalLine', 'goalOf', 'goalDone', 'goalSaved', 'goalCleared',
     ...POINT_REASONS.map(r => `r_${r}`), ...POINT_REASONS.map(r => `f_${r}`)], settings: [
     { key: 'mode', type: 'select', options: ['teams', 'students'], def: 'teams' },
     { key: 'teams', type: 'textarea', max: 240, def: '' },
@@ -1719,14 +1722,14 @@ export function pointsAll(c, u = null) {
   for (const r of rows) { const x = by.get(r.user_id) || { n: 0, r: {} }; x.n += r.n; x.r[r.reason] = r.n; by.set(r.user_id, x); }
   const kids = studentsOf(c);
   const list = kids.map(k => ({ id: k.id, name: k.name, n: (by.get(k.id) || {}).n || 0, r: (by.get(k.id) || {}).r || {} }));
-  return { list, total: list.reduce((a, b) => a + b.n, 0), cls: classPoints(c), recent: recentAwards(c, { names: new Map(kids.map(k => [k.id, k.name])) }), gc: gcState(u, c) };
+  return { list, total: list.reduce((a, b) => a + b.n, 0), cls: classPoints(c), recent: recentAwards(c, { names: new Map(kids.map(k => [k.id, k.name])) }), gc: gcState(u, c), goal: goalView(c) };
 }
 /** A student's view: their own points (by reason, and their latest awards) and the class's (its points, its latest
  *  awards, and the students' total). Never another student's name, id or points. */
 export function pointsMine(c, userId) {
   const rows = pointRows(c), mine = rows.filter(r => r.user_id === userId);
   return { mine: mine.reduce((a, b) => a + b.n, 0), r: Object.fromEntries(mine.map(r => [r.reason, r.n])), total: rows.reduce((a, b) => a + b.n, 0),
-    cls: classPoints(c), recent: recentAwards(c, { user: userId }), classRecent: recentAwards(c, { cls: true }) };
+    cls: classPoints(c), recent: recentAwards(c, { user: userId }), classRecent: recentAwards(c, { cls: true }), goal: goalView(c) };
 }
 /** Has this class any points at all (a student's, the class's, or an award still remembered)? */
 export const hasPoints = c => !!(q.get('SELECT 1 FROM dash_points WHERE class_id=? AND n>0 LIMIT 1', c.id) || q.get('SELECT 1 FROM dash_class_points WHERE class_id=? AND n>0 LIMIT 1', c.id)
@@ -1744,6 +1747,8 @@ const trimHistory = c => {
 export function pointsAction(u, c, { action, user, reason } = {}) {
   if (action === 'reset') {
     tx(() => { for (const t of ['dash_points', 'dash_class_points', 'dash_point_awards']) q.run(`DELETE FROM ${t} WHERE class_id=?`, c.id); });
+    // A goal counts from zero again (its points were just cleared).
+    const g = goalOf(c); if (g) saveGoal(c, { ...g, base: 0 });
     return pointsAll(c, u);
   }
   if (!['award', 'undo'].includes(action)) return { error: 'kind' };
@@ -1775,6 +1780,88 @@ export function pointsAction(u, c, { action, user, reason } = {}) {
     q.run('DELETE FROM dash_class_points WHERE class_id=? AND n<=0', c.id);
   });
   return { ...pointsAll(c, u), award };
+}
+
+// ---- the class goal (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)")
+// One optional goal per class on the points widget: a short reward ("a movie afternoon") and a number of whole-class
+// points to reach. Progress counts the whole class's points earned since it was set (base: the class's points then;
+// Start again sets it back to zero). The teacher sets, changes, marks reached or clears it; students see it on Home and
+// the projector shows it in the widget. The name goes through the site's text filter and never carries a student's name.
+export const GOAL_NAME_MAX = 40;
+export const GOAL_TARGET_MAX = 999;
+const goalOf = c => { try { const g = JSON.parse((q.get('SELECT goal FROM dash_class WHERE class_id=?', c.id) || {}).goal || 'null'); return g && g.name && g.target ? g : null; } catch { return null; } };
+/** The goal as stored (for the chat's Undo), and putting one back exactly. */
+export const goalRaw = c => goalOf(c);
+export const restoreGoal = (c, g) => saveGoal(c, g && g.name && g.target ? g : null);
+const saveGoal = (c, g) => q.run(`INSERT INTO dash_class(class_id, goal) VALUES (?,?) ON CONFLICT(class_id) DO UPDATE SET goal=excluded.goal`, c.id, g ? JSON.stringify(g) : '');
+/** What everyone sees of the goal: null, or { name, target, n (points toward it, at most target), reached }. */
+export function goalView(c) {
+  const g = goalOf(c); if (!g) return null;
+  const n = Math.max(0, classPoints(c).n - (g.base || 0));
+  return { name: g.name, target: g.target, n: Math.min(n, g.target), reached: !!g.reached || n >= g.target };
+}
+/** Does this text name one of the class's students (their Oomba name or a word of their roster name)? */
+function namesStudent(c, text) {
+  const words = new Set(String(text).toLowerCase().split(/[^\p{L}\p{N}]+/u).filter(Boolean));
+  const low = String(text).toLowerCase();
+  return S.roster(c.id).filter(r => r.role === 'student').some(r => {
+    const shown = String(r.display_name || '').toLowerCase().trim();
+    if (shown && shown.length >= 3 && low.includes(shown)) return true;
+    return String(r.roster_name || r.real_name || '').toLowerCase().split(/[^\p{L}\p{N}]+/u).some(w => w.length >= 3 && words.has(w));
+  });
+}
+/**
+ * The teacher: action set ({ name, target }: a new goal, or a change to the one there; progress keeps counting from when
+ * it was first set), reached (mark it reached), clear. -> the teacher's view, or { error: 'goalName' | 'goalTarget' |
+ * 'goalNone' | 'kind' }.
+ */
+export function goalAction(u, c, { action, name, target } = {}) {
+  const g = goalOf(c);
+  if (action === 'clear') { saveGoal(c, null); audit(u ? u.id : null, 'dash.goal', c.id, { action }); return pointsAll(c, u); }
+  if (action === 'reached') {
+    if (!g) return { error: 'goalNone' };
+    saveGoal(c, { ...g, reached: now() }); audit(u ? u.id : null, 'dash.goal', c.id, { action }); return pointsAll(c, u);
+  }
+  if (action !== 'set') return { error: 'kind' };
+  const clean = TF.cleanText(String(name ?? '').replace(/\s+/g, ' '), GOAL_NAME_MAX);
+  // (a chat's "[student 1]" placeholder is a student too)
+  if (!clean.ok || !clean.value || /\[\s*student/i.test(clean.value) || namesStudent(c, clean.value)) return { error: 'goalName' };
+  const n = Number(target);
+  if (!Number.isInteger(n) || n < 1 || n > GOAL_TARGET_MAX) return { error: 'goalTarget' };
+  const changedTarget = !g || g.target !== n;
+  saveGoal(c, { name: clean.value, target: n, base: g ? g.base || 0 : classPoints(c).n, at: g ? g.at : now(), reached: g && !changedTarget ? g.reached || 0 : 0 });
+  audit(u ? u.id : null, 'dash.goal', c.id, { action, target: n });
+  return pointsAll(c, u);
+}
+
+// ---- a student's points by time period (Home's My points: This week, This month, This school year, All time)
+export const POINT_PERIODS = ['week', 'month', 'year', 'all'];
+/** The school year starts on 1 August where the class's school is (there is no term in the app; awards are kept a year). */
+export const SCHOOL_YEAR_MONTH = 8;
+const shiftDay = (day, n) => new Date(Date.parse(`${day}T00:00:00Z`) + n * 864e5).toISOString().slice(0, 10);
+/** The first day (YYYY-MM-DD, the school's own calendar) of a period that holds day: week from Monday. */
+export function periodStart(period, day) {
+  if (period === 'week') { const wd = new Date(`${day}T00:00:00Z`).getUTCDay(); return shiftDay(day, -((wd + 6) % 7)); }
+  if (period === 'month') return `${day.slice(0, 7)}-01`;
+  if (period === 'year') { const y = Number(day.slice(0, 4)), m = Number(day.slice(5, 7)); return `${m >= SCHOOL_YEAR_MONTH ? y : y - 1}-${String(SCHOOL_YEAR_MONTH).padStart(2, '0')}-01`; }
+  return '';
+}
+/**
+ * A student's points in one period, their own and the whole class's together (as "All my points" on the class page):
+ * { period, n, recent: [{ reason, at, cls }] } (the latest few awards in that period, newest first). All time is the
+ * kept counts (pointsMine); the other periods count the remembered awards (a year of them). Never another student's.
+ */
+export function pointsPeriod(c, userId, period = 'week', t = now()) {
+  const p = POINT_PERIODS.includes(period) ? period : 'week';
+  if (p === 'all') {
+    const m = pointsMine(c, userId);
+    const recent = [...m.recent.map(a => ({ ...a, cls: false })), ...m.classRecent.map(a => ({ ...a, cls: true }))].sort((a, b) => b.at - a.at).slice(0, POINT_RECENT);
+    return { period: p, n: m.mine + m.cls.n, recent };
+  }
+  const from = periodStart(p, dayOf(c, t));
+  const rows = q.all(`SELECT a.user_id, a.reason, a.at FROM dash_point_awards a WHERE a.class_id=? AND (a.user_id=? OR a.user_id IS NULL) AND a.at>=? ORDER BY a.at DESC, a.rowid DESC`,
+    c.id, userId, t - 400 * 864e5).filter(r => dayOf(c, r.at) >= from);
+  return { period: p, n: rows.length, recent: rows.slice(0, POINT_RECENT).map(r => ({ reason: r.reason, at: r.at, cls: !r.user_id })) };
 }
 
 // ---- points to Google Classroom

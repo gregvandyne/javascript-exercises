@@ -5409,6 +5409,15 @@
             "done": "“{title}” enviado para as telas de {class}.",
             "endAsk": "Tirar “{title}” das telas de {class}?",
             "ended": "“{title}” saiu das telas de {class}."
+          },
+          "goal": {
+            "ask": "Definir a meta da turma {class}?",
+            "reachedAsk": "Marcar a meta da turma {class} como alcançada?",
+            "clearAsk": "Remover a meta da turma {class}?",
+            "line": "{name}: {target} pontos da turma",
+            "done": "A meta da turma {class} é {name}, com {target} pontos da turma.",
+            "reachedDone": "A meta da turma {class} foi alcançada: {name}.",
+            "cleared": "Meta da turma {class} removida."
           }
         },
         "edits": {
@@ -14434,7 +14443,21 @@
         "allMineSum": "Os meus {mine} + os da turma toda {cls}",
         "allMineN": "Todos os meus pontos: {n}",
         "justMe": "Só eu",
-        "wholeClass": "Turma toda"
+        "wholeClass": "Turma toda",
+        "goalSet": "Definir uma meta da turma",
+        "goalEdit": "Mudar a meta",
+        "goalHint": "Escolha um prêmio e quantos pontos da turma são necessários. Todos veem, também no projetor.",
+        "goalName": "Prêmio",
+        "goalNameEx": "uma tarde de cinema",
+        "goalTarget": "Pontos da turma para chegar",
+        "goalSave": "Salvar meta",
+        "goalReached": "Marcar como alcançada",
+        "goalClear": "Remover meta",
+        "goalLine": "Meta da turma: {name}",
+        "goalOf": "{n} de {target} pontos",
+        "goalDone": "Meta alcançada!",
+        "goalSaved": "A meta da turma foi salva.",
+        "goalCleared": "A meta da turma foi removida."
       },
       "fractions": {
         "name": "Frações",
@@ -15750,7 +15773,10 @@
       "feedNotCalendar": "Esse endereço não é um ficheiro de calendário (.ics). Confirma que é o endereço iCal e não a página web do calendário.",
       "feedUnreachable": "Não conseguimos chegar a esse calendário. Confirma o endereço e que o calendário está partilhado, e tenta de novo.",
       "pdf_tooBig": "Esse PDF é grande demais. O limite é 10 MB.",
-      "pdf_badType": "Esse arquivo não é um PDF."
+      "pdf_badType": "Esse arquivo não é um PDF.",
+      "goalName": "Escreva um prêmio curto, como uma tarde de cinema. Sem nomes nem dados pessoais.",
+      "goalTarget": "Escolha um número de pontos de 1 a 999.",
+      "goalNone": "Ainda não há meta da turma."
     },
     "tools": {
       "send": "Enviar para a turma",

@@ -5409,6 +5409,15 @@
             "done": "“{title}” naar de schermen van {class} gestuurd.",
             "endAsk": "“{title}” van de schermen van {class} halen?",
             "ended": "“{title}” van de schermen van {class} gehaald."
+          },
+          "goal": {
+            "ask": "Het klasdoel van {class} instellen?",
+            "reachedAsk": "Het klasdoel van {class} markeren als gehaald?",
+            "clearAsk": "Het klasdoel van {class} weghalen?",
+            "line": "{name}: {target} klaspunten",
+            "done": "Het klasdoel van {class} is {name}, bij {target} klaspunten.",
+            "reachedDone": "Het klasdoel van {class} is gehaald: {name}.",
+            "cleared": "Klasdoel van {class} weggehaald."
           }
         },
         "edits": {
@@ -14433,7 +14442,21 @@
         "allMineSum": "Mijn eigen {mine} + die van de hele klas {cls}",
         "allMineN": "Al mijn punten: {n}",
         "justMe": "Alleen ik",
-        "wholeClass": "Hele klas"
+        "wholeClass": "Hele klas",
+        "goalSet": "Klasdoel instellen",
+        "goalEdit": "Doel wijzigen",
+        "goalHint": "Kies een beloning en hoeveel klaspunten de klas nodig heeft. Iedereen ziet het, ook op het digibord.",
+        "goalName": "Beloning",
+        "goalNameEx": "een filmmiddag",
+        "goalTarget": "Klaspunten om te halen",
+        "goalSave": "Doel opslaan",
+        "goalReached": "Markeren als gehaald",
+        "goalClear": "Doel weghalen",
+        "goalLine": "Klasdoel: {name}",
+        "goalOf": "{n} van {target} punten",
+        "goalDone": "Doel gehaald!",
+        "goalSaved": "Het klasdoel is opgeslagen.",
+        "goalCleared": "Het klasdoel is weggehaald."
       },
       "fractions": {
         "name": "Breuken",
@@ -15749,7 +15772,10 @@
       "feedNotCalendar": "Dat adres is geen agendabestand (.ics). Kijk of het het iCal-adres is en niet de webpagina van de agenda.",
       "feedUnreachable": "We konden die agenda niet bereiken. Controleer het adres en of de agenda gedeeld is, en probeer het opnieuw.",
       "pdf_tooBig": "Deze pdf is te groot. De grens is 10 MB.",
-      "pdf_badType": "Dit bestand is geen pdf."
+      "pdf_badType": "Dit bestand is geen pdf.",
+      "goalName": "Typ een korte beloning, zoals een filmmiddag. Geen namen of persoonlijke gegevens.",
+      "goalTarget": "Kies een aantal punten van 1 tot 999.",
+      "goalNone": "Er is nog geen klasdoel."
     },
     "tools": {
       "send": "Naar de klas sturen",

@@ -5408,6 +5408,15 @@
             "done": "已把「{title}」傳到 {class} 的畫面。",
             "endAsk": "要把「{title}」從 {class} 的畫面移除嗎？",
             "ended": "已把「{title}」從 {class} 的畫面移除。"
+          },
+          "goal": {
+            "ask": "要設定 {class} 的班級目標嗎?",
+            "reachedAsk": "要把 {class} 的班級目標標示為已達成嗎?",
+            "clearAsk": "要移除 {class} 的班級目標嗎?",
+            "line": "{name}:{target} 班級點數",
+            "done": "{class} 的班級目標是{name}，需要 {target} 班級點數。",
+            "reachedDone": "{class} 的班級目標已達成:{name}。",
+            "cleared": "已移除 {class} 的班級目標。"
           }
         },
         "edits": {
@@ -14432,7 +14441,21 @@
         "allMineSum": "我自己的 {mine} ＋ 全班的 {cls}",
         "allMineN": "我的全部分數：{n}",
         "justMe": "只有我",
-        "wholeClass": "全班"
+        "wholeClass": "全班",
+        "goalSet": "設定班級目標",
+        "goalEdit": "更改目標",
+        "goalHint": "選一個獎勵，以及全班需要多少班級點數。大家都看得到，投影上也會顯示。",
+        "goalName": "獎勵",
+        "goalNameEx": "一個電影下午",
+        "goalTarget": "要達到的班級點數",
+        "goalSave": "儲存目標",
+        "goalReached": "標示為已達成",
+        "goalClear": "移除目標",
+        "goalLine": "班級目標:{name}",
+        "goalOf": "{n}／{target} 點",
+        "goalDone": "目標達成!",
+        "goalSaved": "班級目標已儲存。",
+        "goalCleared": "班級目標已移除。"
       },
       "fractions": {
         "name": "分數",
@@ -15748,7 +15771,10 @@
       "feedNotCalendar": "這個網址不是行事曆檔案（.ics）。請確認是 iCal 網址，而不是行事曆的網頁。",
       "feedUnreachable": "無法連到那個行事曆。請檢查網址和行事曆是否已共用，再試一次。",
       "pdf_tooBig": "這個 PDF 太大了。上限是 10 MB。",
-      "pdf_badType": "這個檔案不是 PDF。"
+      "pdf_badType": "這個檔案不是 PDF。",
+      "goalName": "寫一個簡短的獎勵，例如一個電影下午。不可以寫名字或個人資料。",
+      "goalTarget": "請選 1 到 999 之間的點數。",
+      "goalNone": "還沒有班級目標。"
     },
     "tools": {
       "send": "傳給全班",

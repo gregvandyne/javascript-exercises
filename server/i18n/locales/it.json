@@ -5409,6 +5409,15 @@
             "done": "“{title}” inviato agli schermi di {class}.",
             "endAsk": "Togliere “{title}” dagli schermi di {class}?",
             "ended": "“{title}” tolto dagli schermi di {class}."
+          },
+          "goal": {
+            "ask": "Impostare l’obiettivo di classe di {class}?",
+            "reachedAsk": "Segnare come raggiunto l’obiettivo di classe di {class}?",
+            "clearAsk": "Togliere l’obiettivo di classe di {class}?",
+            "line": "{name}: {target} punti di classe",
+            "done": "L’obiettivo di classe di {class} è {name}, a {target} punti di classe.",
+            "reachedDone": "L’obiettivo di classe di {class} è raggiunto: {name}.",
+            "cleared": "Obiettivo di classe di {class} tolto."
           }
         },
         "edits": {
@@ -14433,7 +14442,21 @@
         "allMineSum": "I miei {mine} + quelli di tutta la classe {cls}",
         "allMineN": "Tutti i miei punti: {n}",
         "justMe": "Solo io",
-        "wholeClass": "Tutta la classe"
+        "wholeClass": "Tutta la classe",
+        "goalSet": "Imposta un obiettivo di classe",
+        "goalEdit": "Cambia obiettivo",
+        "goalHint": "Scegli un premio e quanti punti di classe servono. Tutti lo vedono, anche sul proiettore.",
+        "goalName": "Premio",
+        "goalNameEx": "un pomeriggio al cinema",
+        "goalTarget": "Punti di classe da raggiungere",
+        "goalSave": "Salva obiettivo",
+        "goalReached": "Segna come raggiunto",
+        "goalClear": "Togli obiettivo",
+        "goalLine": "Obiettivo di classe: {name}",
+        "goalOf": "{n} punti su {target}",
+        "goalDone": "Obiettivo raggiunto!",
+        "goalSaved": "L’obiettivo di classe è salvato.",
+        "goalCleared": "L’obiettivo di classe è stato tolto."
       },
       "fractions": {
         "name": "Frazioni",
@@ -15749,7 +15772,10 @@
       "feedNotCalendar": "Questo indirizzo non è un file di calendario (.ics). Controlla che sia l'indirizzo iCal e non la pagina web del calendario.",
       "feedUnreachable": "Non siamo riusciti a raggiungere il calendario. Controlla l'indirizzo e che il calendario sia condiviso, poi riprova.",
       "pdf_tooBig": "Questo PDF è troppo grande. Il limite è 10 MB.",
-      "pdf_badType": "Questo file non è un PDF."
+      "pdf_badType": "Questo file non è un PDF.",
+      "goalName": "Scrivi un premio breve, come un pomeriggio al cinema. Niente nomi o dati personali.",
+      "goalTarget": "Scegli un numero di punti da 1 a 999.",
+      "goalNone": "Non c’è ancora un obiettivo di classe."
     },
     "tools": {
       "send": "Invia alla classe",

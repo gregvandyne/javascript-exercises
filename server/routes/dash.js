@@ -43,7 +43,8 @@
 //   POST /api/dash/:id/pass                   a student: ask for a pass (a fixed place), cancel, I'm back, dismiss
 //   POST /api/dash/:id/pass/teacher           the teacher: approve, decline, back, clear
 //   POST /api/dash/:id/points                 the teacher: one point (positive reasons only) to a student or the whole
-//                                             class, undo one, reset, and the class's Google Classroom switch (gc)
+//                                             class, undo one, reset, and the class's Google Classroom switch (gc);
+//                                             action goal: the class goal ({ goal: set | reached | clear, name, target })
 //   POST /api/dash/:id/mood                   a student taps a face (their own, today)
 //   GET  /api/dash/:id/mood/names             the teacher: who chose which face (their own class)
 //   GET  /api/dash/:id/site/:wid              the teacher: may this site window's address be shown in a frame?
@@ -493,6 +494,8 @@ router.post('/api/dash/:id/points', requireUser, rateLimit('dash-points', 1200, 
   // "Also post to Google Classroom" for this class (docs/decisions.md "Dashboard points: reasons, whole-class points,
   // the student's view and Google Classroom").
   if (action === 'gc') return send(req, res, D.setPointsGc(req.user, x.c, b.on === true));
+  // The class goal (a reward and a number of whole-class points; services/dash.js goalAction).
+  if (action === 'goal') return send(req, res, D.goalAction(req.user, x.c, { action: String(b.goal || ''), name: b.name, target: b.target }));
   const r = D.pointsAction(req.user, x.c, { action, user: b.user, reason: String(b.reason || '') });
   if (r.error) return send(req, res, r);
   // The point is saved first; Google Classroom never holds it up or undoes it (a calm line says what happened there).

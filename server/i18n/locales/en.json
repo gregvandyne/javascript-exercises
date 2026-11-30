@@ -5822,6 +5822,15 @@
             "done": "Sent “{title}” to the screens of {class}.",
             "endAsk": "Take “{title}” off the screens of {class}?",
             "ended": "Took “{title}” off the screens of {class}."
+          },
+          "goal": {
+            "ask": "Set the class goal for {class}?",
+            "reachedAsk": "Mark the class goal of {class} as reached?",
+            "clearAsk": "Remove the class goal from {class}?",
+            "line": "{name}: {target} whole-class points",
+            "done": "The class goal of {class} is {name}, at {target} whole-class points.",
+            "reachedDone": "The class goal of {class} is reached: {name}.",
+            "cleared": "Removed the class goal from {class}."
           }
         },
         "edits": {
@@ -15804,7 +15813,21 @@
         "allMineSum": "My own {mine} + the whole class's {cls}",
         "allMineN": "All my points: {n}",
         "justMe": "Just me",
-        "wholeClass": "Whole class"
+        "wholeClass": "Whole class",
+        "goalSet": "Set a class goal",
+        "goalEdit": "Change goal",
+        "goalHint": "Pick a reward and how many whole-class points the class needs. Everyone sees it, also on the projector.",
+        "goalName": "Reward",
+        "goalNameEx": "a movie afternoon",
+        "goalTarget": "Whole-class points to reach",
+        "goalSave": "Save goal",
+        "goalReached": "Mark as reached",
+        "goalClear": "Remove goal",
+        "goalLine": "Class goal: {name}",
+        "goalOf": "{n} of {target} points",
+        "goalDone": "Goal reached!",
+        "goalSaved": "The class goal is saved.",
+        "goalCleared": "The class goal is removed."
       },
       "fractions": {
         "name": "Fractions",
@@ -17120,7 +17143,10 @@
       "feedNotCalendar": "That address isn't a calendar (.ics) file. Check it's the iCal address, not the calendar's web page.",
       "feedUnreachable": "We couldn't reach that calendar. Check the address and that the calendar is shared, then try again.",
       "pdf_tooBig": "That PDF is too big. The limit is 10 MB.",
-      "pdf_badType": "That file isn't a PDF."
+      "pdf_badType": "That file isn't a PDF.",
+      "goalName": "Type a short reward, like a movie afternoon. No names or personal details.",
+      "goalTarget": "Pick a number of points from 1 to 999.",
+      "goalNone": "There is no class goal yet."
     },
     "tools": {
       "send": "Send to students",

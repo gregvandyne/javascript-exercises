@@ -5408,6 +5408,15 @@
             "done": "「{title}」を{class}の画面に送りました。",
             "endAsk": "「{title}」を{class}の画面から外しますか？",
             "ended": "「{title}」を{class}の画面から外しました。"
+          },
+          "goal": {
+            "ask": "{class}のクラスの目標を決めますか?",
+            "reachedAsk": "{class}のクラスの目標を達成にしますか?",
+            "clearAsk": "{class}のクラスの目標を消しますか?",
+            "line": "{name}:クラスポイント{target}",
+            "done": "{class}のクラスの目標は{name}、クラスポイント{target}です。",
+            "reachedDone": "{class}のクラスの目標を達成しました:{name}",
+            "cleared": "{class}のクラスの目標を消しました。"
           }
         },
         "edits": {
@@ -14432,7 +14441,21 @@
         "allMineSum": "自分の {mine} ＋ クラス全員の {cls}",
         "allMineN": "わたしのポイントぜんぶ：{n}",
         "justMe": "わたしだけ",
-        "wholeClass": "クラス全員"
+        "wholeClass": "クラス全員",
+        "goalSet": "クラスの目標を決める",
+        "goalEdit": "目標を変える",
+        "goalHint": "ごほうびと、クラスに必要なクラスポイントの数を選びます。プロジェクターにも表示され、みんなが見られます。",
+        "goalName": "ごほうび",
+        "goalNameEx": "映画の午後",
+        "goalTarget": "目標までのクラスポイント",
+        "goalSave": "目標を保存",
+        "goalReached": "達成にする",
+        "goalClear": "目標を消す",
+        "goalLine": "クラスの目標:{name}",
+        "goalOf": "{target}ポイント中{n}ポイント",
+        "goalDone": "目標達成!",
+        "goalSaved": "クラスの目標を保存しました。",
+        "goalCleared": "クラスの目標を消しました。"
       },
       "fractions": {
         "name": "分数",
@@ -15748,7 +15771,10 @@
       "feedNotCalendar": "このアドレスはカレンダーファイル（.ics）ではありません。カレンダーのウェブページではなく iCal アドレスか確かめてください。",
       "feedUnreachable": "カレンダーにつながりませんでした。アドレスと、カレンダーが共有されているかを確かめて、もう一度試してください。",
       "pdf_tooBig": "このPDFは大きすぎます。上限は10 MBです。",
-      "pdf_badType": "このファイルはPDFではありません。"
+      "pdf_badType": "このファイルはPDFではありません。",
+      "goalName": "「映画の午後」のような短いごほうびを書いてください。名前や個人情報は書けません。",
+      "goalTarget": "ポイントは1から999の数にしてください。",
+      "goalNone": "まだクラスの目標はありません。"
     },
     "tools": {
       "send": "クラスに送る",

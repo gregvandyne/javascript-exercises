@@ -1,0 +1,150 @@
+// The class goal on the dashboard's points (services/dash.js goalAction, goalView; routes/dash.js POST points
+// { action: goal }; public/js/dash-class5.js; the chat's doAction setClassGoal and clearClassGoal) and a student's points
+// by period (services/dash.js pointsPeriod: This week, This month, This school year, All time), from docs/decisions.md
+// "Students: Home, Study tools, Me (30 Nov)".
+import './_setup.js';
+import fs from 'node:fs';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+const { createApp } = await import('../../server/app.js');
+const { createUser, startSession, getUser } = await import('../../server/auth.js');
+const { q, MIGRATIONS } = await import('../../server/db.js');
+const RL = await import('../../server/services/ratelimit.js');
+const S = await import('../../server/services/schools.js');
+const D = await import('../../server/services/dash.js');
+const AC = await import('../../server/services/companion-actions/index.js');
+
+let server, base;
+test.before(async () => { server = createApp().listen(0, '127.0.0.1'); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
+test.after(() => server.close());
+test.beforeEach(() => RL._reset());
+
+const post = (p, body, cookie = '') => fetch(base + p, { method: 'POST', redirect: 'manual', headers: { 'content-type': 'application/json', ...(cookie ? { cookie } : {}) }, body: JSON.stringify(body || {}) });
+const cookieFor = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+let n = 0;
+const uname = p => `${p}${++n}x${Date.now() % 1000}`.slice(0, 16);
+function school() {
+  const admin = createUser({ username: uname('GAdm'), password: 'admin-pass-12345' });
+  const s = S.createSchool({ id: admin.id }, { name: `Goal School ${++n}` }).school;
+  S.addMember({ id: admin.id }, s.id, admin.id, 'admin', { rosterName: 'Ms Admin' });
+  const teacher = createUser({ username: uname('GTch'), password: 'teach-pass-12345' });
+  S.addMember({ id: admin.id }, s.id, teacher.id, 'teacher', { rosterName: 'Mr Teach' });
+  const c = S.createClass({ id: teacher.id }, s.id, { name: 'Class 4B', grade: '4' }).class;
+  const kid = name => { const u = S.createSchoolAccount({ id: admin.id }, s.id, { rosterName: name, grade: '4' }).user; S.addToClass({ id: admin.id }, c.id, u.id, 'student'); return getUser(u.id); };
+  const a = kid('Ada Apple'), b = kid('Ben Birch');
+  return { s, teacher: getUser(teacher.id), c: S.getClass(c.id), a, b, tc: cookieFor(teacher.id), ac: cookieFor(a.id) };
+}
+const goal = (x, body, cookie = x.tc) => post(`/api/dash/${x.c.id}/points`, { action: 'goal', ...body }, cookie);
+const award = (x, user, reason = 'teamwork') => post(`/api/dash/${x.c.id}/points`, { action: 'award', user, reason }, x.tc);
+
+test('migration 0155 adds the goal to dash_class, after 0154', () => {
+  const names = MIGRATIONS.map(m => m[0]);
+  assert.ok(names.indexOf('0155_dash_class_goal') > names.indexOf('0154_chat_item_versions'));
+  assert.ok(q.all('PRAGMA table_info(dash_class)').some(c => c.name === 'goal'));
+});
+
+test('the teacher sets a goal; progress counts whole-class points from then; change, reached, clear; students and the projector read it', async () => {
+  const x = school();
+  await award(x, 'class'); await award(x, 'class');   // two points before the goal: not counted
+  let r = await goal(x, { goal: 'set', name: '  a movie   afternoon ', target: 3 });
+  assert.equal(r.status, 200);
+  let v = await r.json();
+  assert.deepEqual(v.goal, { name: 'a movie afternoon', target: 3, n: 0, reached: false });
+  await award(x, 'class'); await award(x, x.a.id);    // a student's own point does not count toward the class goal
+  assert.deepEqual(D.goalView(x.c), { name: 'a movie afternoon', target: 3, n: 1, reached: false });
+  // The student's own view carries it (Home's My points, the student's dashboard widget).
+  assert.deepEqual(D.pointsMine(x.c, x.a.id).goal, D.goalView(x.c));
+  // Change the reward only: progress keeps counting from when it was set.
+  v = await (await goal(x, { goal: 'set', name: 'extra recess', target: 3 })).json();
+  assert.equal(v.goal.name, 'extra recess'); assert.equal(v.goal.n, 1);
+  await award(x, 'class'); await award(x, 'class');
+  assert.deepEqual(D.goalView(x.c), { name: 'extra recess', target: 3, n: 3, reached: true }, 'reached by points, never past the target');
+  // Marked reached by hand; then cleared.
+  const y = school();
+  await goal(y, { goal: 'set', name: 'a class picnic', target: 50 });
+  assert.equal((await (await goal(y, { goal: 'reached' })).json()).goal.reached, true);
+  assert.equal((await (await goal(y, { goal: 'clear' })).json()).goal, null);
+  assert.equal(D.goalView(y.c), null);
+  assert.equal((await goal(y, { goal: 'reached' })).status, 400, 'no goal to mark');
+  // Start again: the goal counts from zero again.
+  await award(x, 'class');
+  await post(`/api/dash/${x.c.id}/points`, { action: 'reset' }, x.tc);
+  assert.equal(D.goalView(x.c).n, 0);
+  await award(x, 'class');
+  assert.equal(D.goalView(x.c).n, 1);
+});
+
+test('the reward goes through the text filter and never names a student; only the class\'s teacher may set it', async () => {
+  const x = school();
+  for (const name of ['', 'fuck yeah', 'Ada gets a prize', 'A treat for ben', 'call 555-123-4567', '[student 1] party', 'x'.repeat(41)]) {
+    const r = await goal(x, { goal: 'set', name, target: 10 });
+    if (name.length > 40) { assert.equal(r.status, 200, 'a long name is cut to 40'); assert.equal(D.goalView(x.c).name.length, 40); await goal(x, { goal: 'clear' }); continue; }
+    assert.equal(r.status, 400, name); assert.match((await r.json()).error, /short reward/);
+  }
+  for (const target of [0, -3, 1000, 2.5, 'ten']) assert.equal((await goal(x, { goal: 'set', name: 'a party', target })).status, 400, String(target));
+  assert.equal((await goal(x, { goal: 'set', name: 'a party', target: 5 }, x.ac)).status, 404, 'a student cannot set it');
+  const other = school();
+  assert.equal((await goal(x, { goal: 'set', name: 'a party', target: 5 }, other.tc)).status, 404, 'another class\'s teacher cannot');
+  assert.equal(D.goalView(x.c), null);
+});
+
+test('the chat: doAction setClassGoal and clearClassGoal plan, run with the same rules, and undo', () => {
+  const x = school();
+  const ctx = { page: { classId: x.c.id }, names: [], lang: 'en' };
+  const a = AC.ACTIONS.setClassGoal, cl = AC.ACTIONS.clearClassGoal;
+  assert.ok(a && cl);
+  const p = a.plan(x.teacher, ctx, { name: 'a movie afternoon', target: 20 });
+  assert.equal(p.data.target, 20);
+  const r = a.run(x.teacher, p.data);
+  assert.equal(r.ok, true); assert.equal(r.landed, true);
+  assert.equal(D.goalView(x.c).name, 'a movie afternoon');
+  a.undo(x.teacher, r.undo);
+  assert.equal(D.goalView(x.c), null, 'undo puts back no goal');
+  a.run(x.teacher, p.data);
+  const c2 = cl.plan(x.teacher, ctx, {});
+  const r2 = cl.run(x.teacher, c2.data);
+  assert.equal(r2.landed, true); assert.equal(D.goalView(x.c), null);
+  cl.undo(x.teacher, r2.undo);
+  assert.equal(D.goalView(x.c).target, 20);
+  assert.ok(a.plan(x.a, { page: {}, names: [], lang: 'en' }, { name: 'x', target: 2 }).error, 'a student has no dashboard to set it on');
+});
+
+test('the widget draws the goal on the projector side (not private) and the goal button only for the teacher', () => {
+  const src = fs.readFileSync('public/js/dash-class5.js', 'utf8');
+  const fn = src.slice(src.indexOf('function drawGoal('), src.indexOf('// ---------------------------------------------------------------- mood check-in'));
+  assert.match(fn, /const goalBox = el\('div', 'dw5-goal'\)/);
+  assert.match(fn, /ibtn\('🎯', W\.goalSet, 'btn btn-sm dw-private dw5-goalbtn'\)/);
+  const W = JSON.parse(fs.readFileSync('server/i18n/locales/en.json', 'utf8')).dash.w.score;
+  for (const k of ['goalSet', 'goalEdit', 'goalLine', 'goalOf', 'goalDone']) assert.ok(W[k], k);
+});
+
+test('points by period: This week from Monday, This month, This school year from 1 August, All time; theirs and the class\'s, never another student\'s', () => {
+  const x = school();
+  const tz = 'America/New_York';
+  S.updateSchool({ id: x.teacher.id }, x.s.id, { settings: { timeZone: tz } });
+  assert.equal(D.periodStart('week', '2026-11-30'), '2026-11-30', 'a Monday');
+  assert.equal(D.periodStart('week', '2026-12-06'), '2026-11-30', 'Sunday belongs to the week from Monday');
+  assert.equal(D.periodStart('month', '2026-11-30'), '2026-11-01');
+  assert.equal(D.periodStart('year', '2026-11-30'), '2026-08-01');
+  assert.equal(D.periodStart('year', '2027-03-02'), '2026-08-01');
+  const now = Date.UTC(2026, 10, 30, 17);   // Monday 30 Nov, noon in New York
+  const at = (y, m, d) => Date.UTC(y, m - 1, d, 17);
+  const add = (user, when, reason = 'teamwork') => q.run('INSERT INTO dash_point_awards(id, class_id, user_id, reason, by_id, at) VALUES (?,?,?,?,?,?)', `aw${++n}`, x.c.id, user, reason, x.teacher.id, when);
+  add(x.a.id, at(2026, 11, 30), 'kind');      // this week
+  add(null, at(2026, 11, 30), 'teamwork');    // the class, this week
+  add(x.a.id, at(2026, 11, 29), 'focus');     // Sunday: last week, this month
+  add(x.a.id, at(2026, 9, 10), 'effort');     // this school year
+  add(x.a.id, at(2026, 7, 20), 'brave');      // last school year
+  add(x.b.id, at(2026, 11, 30), 'helpful');   // another student: never counted
+  q.run('INSERT INTO dash_points(class_id, user_id, reason, n, at) VALUES (?,?,?,?,?)', x.c.id, x.a.id, 'kind', 7, now);
+  q.run('INSERT INTO dash_class_points(class_id, reason, n, at) VALUES (?,?,?,?)', x.c.id, 'teamwork', 2, now);
+  const wk = D.pointsPeriod(x.c, x.a.id, 'week', now);
+  assert.equal(wk.n, 2);
+  assert.deepEqual(wk.recent.map(r => [r.reason, r.cls]).sort(), [['kind', false], ['teamwork', true]]);
+  assert.equal(D.pointsPeriod(x.c, x.a.id, 'month', now).n, 3);
+  assert.equal(D.pointsPeriod(x.c, x.a.id, 'year', now).n, 4);
+  assert.equal(D.pointsPeriod(x.c, x.a.id, 'all', now).n, 9, 'All time: the kept counts (theirs and the class\'s)');
+  assert.equal(D.pointsPeriod(x.c, x.a.id, 'nonsense', now).period, 'week', 'the default is This week');
+  for (const p of D.POINT_PERIODS) assert.ok(!D.pointsPeriod(x.c, x.a.id, p, now).recent.some(r => r.reason === 'helpful'), `${p}: never another student's`);
+});

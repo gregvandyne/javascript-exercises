@@ -958,10 +958,10 @@
   "chat-actions": {
    "server/services/companion-actions/assignments.js": "120c3a51d37c39e6",
    "server/services/companion-actions/classes.js": "fc229e6fd0c83afa",
-   "server/services/companion-actions/dashboard.js": "164d69db20e2614d",
+   "server/services/companion-actions/dashboard.js": "4eeb1d958af0279a",
    "server/services/companion-actions/edits.js": "93c3caf51cdf5093",
    "server/services/companion-actions/homeroom.js": "c48f4508c8c92967",
-   "server/services/companion-actions/index.js": "cc65694643b4f216",
+   "server/services/companion-actions/index.js": "885efcd70efe6332",
    "server/services/companion-actions/live.js": "dba990caae0bb2e4",
    "server/services/companion-actions/made.js": "be1dd268ca3e59f7",
    "server/services/companion-actions/shared.js": "205ada42ad62dd2d",
@@ -972,7 +972,7 @@
    "server/services/companion-make.js": "f3c0c6f5b5a44894",
    "server/services/companion-settings.js": "e6b492827e2d42f3",
    "server/services/companion-tools.js": "5bdb5b0342310e3c",
-   "server/services/companion.js": "0dd40a49ba1cf529"
+   "server/services/companion.js": "1a42d559c7e6a923"
   },
   "chat-acts-on": {
    "server/routes/game-folders.js": "ed1e9a6685a15b62",
