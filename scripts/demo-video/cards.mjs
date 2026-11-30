@@ -25,13 +25,13 @@ async function png(name, w, h, html, transparent = true) {
   await p.context().close();
 }
 const CAPS = {
-  live1: 'Pick <b>any subject</b>, any level',
+  live1: 'Start a live activity from <b>your class Hub</b>',
   live2: 'Students join with a code: <b>a safe made-up name</b>',
   live3: 'Everyone answers. <b>Which team is on top?</b>',
-  build1: 'Kids describe a game in their own words',
+  build1: 'Kids describe an activity in their own words',
   build2: 'The Builder makes it, and <b>plays it to check it works</b>',
   build3: 'Then they play it!',
-  games: '<b>Learning games</b> in 13 languages',
+  games: '<b>Learning activities</b> in 13 languages',
 };
 for (const [k, t] of Object.entries(CAPS)) {
   await png(`cap-${k}-land`, 1920, 1080, `<div class="cap" style="top:34px;font-size:54px">${t}</div>`);
@@ -40,11 +40,11 @@ for (const [k, t] of Object.entries(CAPS)) {
 // The hook. Wide: the lit globe turns on the left, the title stands on the right (no shade over the game). Tall: a big
 // title over the gameplay (dark bottom gradient).
 const hookLand = `<div style="position:absolute;left:1130px;right:70px;top:0;bottom:0;display:flex;flex-direction:column;justify-content:center;color:#141414">
-<div style="font-size:112px;font-weight:800;line-height:1.02;letter-spacing:-.025em">Live class games your students <span style="background:#FFD23F;border-radius:18px;padding:0 .12em">love</span></div>
+<div style="font-size:112px;font-weight:800;line-height:1.02;letter-spacing:-.025em">Live class activities your students <span style="background:#FFD23F;border-radius:18px;padding:0 .12em">love</span></div>
 <div style="font-size:52px;font-weight:700;margin-top:.5em;color:#1F9D63;line-height:1.1">And they can build their own.</div></div>`;
 const hook = (W, H, fs1, fs2, pad) => `<div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(20,20,20,0) 35%,rgba(20,20,20,.78) 100%)"></div>
 <div style="position:absolute;left:${pad}px;right:${pad}px;bottom:${pad}px;color:#FFFDF2">
-<div style="font-size:${fs1}px;font-weight:800;line-height:1;letter-spacing:-.02em;text-shadow:0 4px 18px rgba(0,0,0,.35)">Live class games<br>your students <span style="color:#FFD23F">love</span></div>
+<div style="font-size:${fs1}px;font-weight:800;line-height:1;letter-spacing:-.02em;text-shadow:0 4px 18px rgba(0,0,0,.35)">Live class activities<br>your students <span style="color:#FFD23F">love</span></div>
 <div style="font-size:${fs2}px;font-weight:650;margin-top:.45em;color:#DDF3E6">And they can build their own.</div></div>`;
 await png('hook-land', 1920, 1080, hookLand);
 await png('hook-port', 1080, 1920, hook(1080, 1920, 118, 54, 70));
@@ -52,7 +52,7 @@ await png('hook-port', 1080, 1920, hook(1080, 1920, 118, 54, 70));
 const end = (W, H, port) => `<div style="position:absolute;inset:0;background:#FFFDF2"></div>
 <div style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:${port ? 56 : 40}px;padding:0 70px">
 <div class="logo" style="height:${port ? 150 : 130}px;font-size:${port ? 150 : 130}px">${logo}</div>
-<div style="font-size:${port ? 78 : 74}px;font-weight:800;line-height:1.05;letter-spacing:-.02em;max-width:${port ? 940 : 1500}px">Live class games your students love, <span style="color:#1F9D63">and they can build their own.</span></div>
+<div style="font-size:${port ? 78 : 74}px;font-weight:800;line-height:1.05;letter-spacing:-.02em;max-width:${port ? 940 : 1500}px">Live class activities your students love, <span style="color:#1F9D63">and they can build their own.</span></div>
 <div style="display:flex;gap:22px;flex-wrap:wrap;justify-content:center;font-size:${port ? 44 : 42}px;font-weight:700">
 <span style="background:#FFD23F;border:5px solid #141414;border-radius:999px;padding:.25em .9em;box-shadow:0 7px 0 #141414">oomba.ai/teachers/live</span></div></div>`;
 await png('end-land', 1920, 1080, end(1920, 1080, false), false);

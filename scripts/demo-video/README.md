@@ -33,10 +33,13 @@ The recording scripts launch the pre-installed Chromium (`scripts/chromium.js`: 
      recorded in a window shaped like the band under the caption (1440 x 700, or wider for a game that needs the height)
    - `node scripts/demo-video/rec-builder.mjs land` - a kid describes a Category Board for the class, the build and the
      automatic playtest, then a question played on the sideways preview
-   - `LIVE_B=http://localhost:3350 node scripts/demo-video/rec-live.mjs land` - Oomba Live: the host steps (Brain Board, a
-     level, an open room for guests in two teams, so phones join with a code and a made-up name), a phone joining, the
-     teacher opening a tile, everyone answering and the team scores. Question Battle and Tug of Math are off the site
-     (`server/services/game-focus.js`), so the video doesn't show them. A room left open by an earlier run is ended
+   - `LIVE_B=http://localhost:3350 node scripts/demo-video/rec-live.mjs land` - Oomba Live, started in the class Hub
+     (live games start there: `server/services/live-start.js`): the Hub's room of desks, More > Host a live lesson, the
+     layer's setup (Brain Board, the class's level, two teams), the room opening in the layer, Share (code and QR, so
+     guests join with a made-up name), a phone joining, the teacher opening a tile, everyone answering and the team
+     scores. The live server needs the Hub on for DemoTeacher: add `HOMEROOM=1 HOMEROOM_USERS='*'` to its command. A room
+     left open by an earlier run is ended. Seed both data folders from the checkout you record from, so the games (and
+     their CSS) are the current ones
    - `DEMO_STUDIO=<id> node scripts/demo-video/rec-safety.mjs land` - sign-up with a made-up name, a friend code, the
      publish choices, recorded in the band's shape like the games (the sign-up form opens at its fields)
 3. Captions and cards: `node scripts/demo-video/cards.mjs` (teacher) and `node scripts/demo-video/cards-parents.mjs`.
