@@ -29,6 +29,22 @@ body.dash-page .oc{top:0}
 @media (max-width:960px){body.studio-docked .oc-who h2{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}}
 .st-dock .oc-head [data-c="min"],.st-dock .oc-head [data-c="close"],.st-dock .oc-bubble,.st-dock .oc-tuck{display:none}
 @media (min-width:900px){body.oc-docked.oc-on #main{max-width:1500px;margin-inline:auto}}
+/* Wider on a computer (companion.js widen(); docs/decisions.md "Oomba chat: wider on a computer, over the page"): the
+   handle on the panel's inner edge; wider than usual the panel floats over the page with a shadow and the page keeps
+   its room for the usual width (#main's margin, Studio's column), so nothing under it moves. No handle under 961px. */
+.oc-grip{display:none}
+@media (min-width:961px){
+  .oc-grip{display:block;position:absolute;z-index:3;inset-block:0;inset-inline-start:0;width:10px;cursor:ew-resize;touch-action:none}
+  .oc-grip[hidden]{display:none}
+  .oc-grip::after{content:"";position:absolute;inset-inline-start:3px;top:50%;width:4px;height:44px;margin-top:-22px;border-radius:2px;background:var(--line);transition:background .15s}
+  .oc-grip:hover::after,.oc-grip:focus-visible::after,body.oc-dragging .oc-grip::after{background:var(--accent-line)}
+  .oc-grip:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+  .oc.oc-wide{width:var(--oc-wide);box-shadow:0 0 0 1px var(--line),0 16px 48px rgba(20,20,20,.28)}
+  .st-dock #oc-root{position:relative}
+  .st-dock .oc.oc-wide{position:absolute;inset-block:0;inset-inline-end:0;width:var(--oc-wide);z-index:30}
+  body.oc-dragging{cursor:ew-resize;user-select:none}
+  body.oc-dragging iframe{pointer-events:none}
+}
 .lv-bar .oc-bubble .oc-mark{width:44px;height:44px}
 body.lv-projector .oc{top:0}
 .dash-w.oc-hl{box-shadow:0 0 0 4px var(--spark),0 0 0 9px color-mix(in srgb,var(--spark) 40%,transparent);transition:box-shadow .3s}

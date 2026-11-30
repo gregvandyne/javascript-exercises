@@ -163,6 +163,62 @@ function start() {
     if (on && chat.state().mode !== 'open') chat.setMode('open', { focus: false, user: false });
   }
   if (dockEl) { placeDock(); dockMq.addEventListener('change', placeDock); }
+  widen();
+  // A wider chat on a computer (the owner, 30 Nov 2026: "You should be able to expand the width of the chat from here on
+  // desktop but make sure it goes over the top of the page from here and does not compress the page"; docs/decisions.md
+  // "Oomba chat: wider on a computer, over the page"). From 961px a handle on the panel's inner edge (the left; the right
+  // in right to left) drags it wider, from its usual width (the least) to 70% of the window or 900px. Wider than usual it
+  // floats over the page with a shadow; the page keeps the room it made for the usual width (Studio: its column), so
+  // nothing under it moves. Arrow keys resize it too, Home and End go to the ends, a double-click puts it back. Kept for
+  // this teacher in this browser (localStorage oc-width:<user>). Phones and tablets: unchanged (no handle).
+  function widen() {
+    const panel = chat.state().el.panel;
+    const key = `oc-width:${document.body.dataset.user || ''}`;
+    const saved = {
+      get: () => { try { const n = parseInt(localStorage.getItem(key), 10); return n > 0 ? n : 0; } catch { return 0; } },
+      set: n => { try { if (n) localStorage.setItem(key, String(n)); else localStorage.removeItem(key); } catch { /* private window: this page only */ } },
+    };
+    const grip = document.createElement('div');
+    grip.className = 'oc-grip'; grip.tabIndex = 0;
+    for (const [k, v] of Object.entries({ role: 'separator', 'aria-orientation': 'vertical', 'aria-controls': 'oc', 'aria-label': L('resize'), title: L('resizeTip') })) grip.setAttribute(k, v);
+    panel.prepend(grip);
+    let want = saved.get();
+    // The usual width: Studio's column, or the panel's own (--oc-w, which the page makes room for).
+    const least = () => Math.round(docked() ? dockEl.getBoundingClientRect().width : parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--oc-w')) || 420);
+    const most = () => Math.max(least(), Math.min(900, Math.round(window.innerWidth * 0.7)));
+    const rtl = () => getComputedStyle(panel).direction === 'rtl';
+    function apply() {
+      const on = dockMq.matches;
+      grip.hidden = !on;
+      const lo = least(), hi = most(), w = on && want ? Math.min(hi, Math.max(lo, want)) : lo;
+      const wide = on && w > lo;
+      panel.classList.toggle('oc-wide', wide);
+      if (wide) panel.style.setProperty('--oc-wide', `${w}px`); else panel.style.removeProperty('--oc-wide');
+      grip.setAttribute('aria-valuemin', String(lo)); grip.setAttribute('aria-valuemax', String(hi)); grip.setAttribute('aria-valuenow', String(w));
+    }
+    const to = (w, keep = true) => { want = w <= least() ? 0 : Math.round(Math.min(most(), w)); if (keep) saved.set(want); apply(); };
+    grip.addEventListener('keydown', e => {
+      const now = Number(grip.getAttribute('aria-valuenow')) || least(), step = e.shiftKey ? 100 : 20;
+      const out = rtl() ? 'ArrowRight' : 'ArrowLeft', back = rtl() ? 'ArrowLeft' : 'ArrowRight';
+      const next = e.key === out ? now + step : e.key === back ? now - step : e.key === 'Home' ? least() : e.key === 'End' ? most() : null;
+      if (next === null) return;
+      e.preventDefault(); to(next);
+    });
+    grip.addEventListener('dblclick', () => to(0));
+    grip.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || !dockMq.matches) return;
+      e.preventDefault();
+      const r = panel.getBoundingClientRect(), back = rtl();
+      try { grip.setPointerCapture(e.pointerId); } catch { /* an old browser: the move events still come while over the grip */ }
+      document.body.classList.add('oc-dragging');
+      const move = ev => to(back ? ev.clientX - r.left : r.right - ev.clientX, false);
+      const end = () => { grip.removeEventListener('pointermove', move); grip.removeEventListener('pointerup', end); grip.removeEventListener('pointercancel', end); document.body.classList.remove('oc-dragging'); saved.set(want); };
+      grip.addEventListener('pointermove', move); grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+    });
+    window.addEventListener('resize', apply);
+    dockMq.addEventListener('change', apply);
+    apply();
+  }
   // What the teacher typed in an action card's box, kept while the panel redraws (never stored, never sent until Do it).
   root.addEventListener('input', e => { const el = e.target.closest && e.target.closest('[id^="oc-act-"]'); if (el) actDrafts.set(el.id.slice(7), el.value); });
   const $ = id => document.getElementById(id);

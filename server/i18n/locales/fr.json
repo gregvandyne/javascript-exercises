@@ -4561,6 +4561,8 @@
       "dashOf": "Tableau de bord {name}",
       "newChat": "Nouvelle discussion",
       "history": "Historique des discussions",
+      "resize": "Redimensionner Oomba",
+      "resizeTip": "Faites glisser pour élargir. Double-cliquez pour rétablir.",
       "historyBack": "Retour à la discussion",
       "historyEmpty": "Pas encore de discussions passées. Quand vous commencez une nouvelle discussion, l'ancienne est gardée ici.",
       "historyDelete": "Supprimer cette discussion",

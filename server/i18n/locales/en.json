@@ -4921,6 +4921,8 @@
       "dashOf": "{name} dashboard",
       "newChat": "New chat",
       "history": "Chat history",
+      "resize": "Resize Oomba",
+      "resizeTip": "Drag to widen. Double-click to reset.",
       "historyBack": "Back to the chat",
       "historyEmpty": "No past chats yet. When you start a new chat, the one you had is kept here.",
       "historyDelete": "Delete this chat",

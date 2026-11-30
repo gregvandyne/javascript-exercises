@@ -4561,6 +4561,8 @@
       "dashOf": "{name} 的儀表板",
       "newChat": "新對話",
       "history": "對話紀錄",
+      "resize": "調整 Oomba 的大小",
+      "resizeTip": "拖曳以加寬。按兩下即可還原。",
       "historyBack": "回到對話",
       "historyEmpty": "還沒有過去的對話。開始新對話時,原本的對話會保留在這裡。",
       "historyDelete": "刪除這個對話",
