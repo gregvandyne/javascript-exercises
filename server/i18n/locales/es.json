@@ -11194,7 +11194,13 @@
       "pickLead": "Los juegos en vivo empiezan en el Hub de tu clase. Elige la clase que va a jugar.",
       "noneTitle": "Empezar un juego en vivo",
       "noneLead": "Los juegos en vivo empiezan en el Hub de tu clase, donde tus alumnos se unen desde su pupitre. Primero crea una clase y luego empieza un juego en vivo desde su Hub.",
-      "makeClass": "Crear una clase"
+      "makeClass": "Crear una clase",
+      "cohostTitle": "Ser coanfitrión de una actividad en vivo",
+      "cohostLead": "Un colega puede invitarte a ayudar a dirigir una actividad en vivo en su clase. Aquí están tus invitaciones y las salas que ayudas a dirigir.",
+      "invitesHead": "Invitaciones para ser coanfitrión",
+      "roomsHead": "Salas que ayudas a dirigir",
+      "ownHead": "Tu propia clase",
+      "ownLead": "Para dirigir tu propia actividad en vivo, primero crea una clase y luego empiézala desde su Hub."
     }
   },
   "match": {

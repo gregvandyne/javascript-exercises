@@ -11195,7 +11195,13 @@
       "pickLead": "Live-Spiele starten im Hub deiner Klasse. Wähle die Klasse, die spielt.",
       "noneTitle": "Live-Spiel starten",
       "noneLead": "Live-Spiele starten im Hub deiner Klasse. Dort treten deine Schülerinnen und Schüler von ihren Plätzen aus bei. Lege zuerst eine Klasse an und starte dann ein Live-Spiel in ihrem Hub.",
-      "makeClass": "Klasse anlegen"
+      "makeClass": "Klasse anlegen",
+      "cohostTitle": "Eine Live-Aktivität mitleiten",
+      "cohostLead": "Eine Kollegin oder ein Kollege kann dich einladen, eine Live-Aktivität in der eigenen Klasse mitzuleiten. Hier findest du deine Einladungen und die Räume, die du mitleitest.",
+      "invitesHead": "Einladungen zum Mitleiten",
+      "roomsHead": "Räume, die du mitleitest",
+      "ownHead": "Deine eigene Klasse",
+      "ownLead": "Für eine eigene Live-Aktivität lege zuerst eine Klasse an und starte sie dann in ihrem Hub."
     }
   },
   "match": {

@@ -203,3 +203,94 @@ test('results: Back goes to the class\'s Overview > Progress (Live games history
   const saved = q.get('SELECT id FROM live_runs WHERE class_id=? ORDER BY ended_at DESC LIMIT 1', cls.id);
   if (saved && saved.id !== s.id) assert.match((await as(reyes)(`/live/results/${saved.id}`)).text, /class="backlink" href="\/class\/[^"]+\/progress#live-games"/);
 });
+
+// A co-host never loses their way in (part 4, LIVE_COHOST): someone with no class of their own (a colleague or a
+// specialist invited into a teacher's room) sees their invites and the rooms they help run at /live, not a bare "Make a
+// class"; a teacher with classes sees them on "Which class?" and in the Hub's live layer; the invite page and the
+// projector QR's redirect to it still work.
+const CH = await import('../../server/services/classlive-cohost.js');
+const room = (host, c) => { const r = LS.createSession(host, { mode: 'board', audience: 'class', classId: c.id, starter: 'bank:board:a8:math+science', replace: true }); assert.ok(r.ok, r.code); return r.session; };
+
+test('co-host with no class: /live lists the invite (Accept / No thanks) with "Make a class" second; the invite page and the QR redirect work', async () => {
+  const s = room(reyes, cls);
+  try {
+    assert.ok(CH.invite(s, reyes, nova.id).ok);
+    for (const p of ['/live', '/live?mode=board', '/live?in=hr']) {
+      const r = await as(nova)(p);
+      assert.equal(r.status, 200, p);
+      assert.match(r.text, /data-lv-page="start-cohost"/, p);
+      assert.doesNotMatch(r.text, /data-lv-page="start-none"/, `${p}: not a bare "Make a class"`);
+      assert.match(r.text, /<h1>[\s\S]*?Co-host a live activity<\/h1>/);
+      assert.match(r.text, /<h2 id="lv-start-inv-h">Invites to co-host<\/h2>/);
+      const row = (new RegExp(`<li class="lv-start-chrow" data-lv-cohost-invite="${s.id}">[\\s\\S]*?</li>`).exec(r.text) || [''])[0];
+      assert.match(row, /Ms Reyes invited you to co-host/);
+      assert.match(row, new RegExp(`data-api="/api/live/cohost/${s.id}/answer"><input type="hidden" name="yes" value="1"><button class="btn btn-primary" type="submit">Accept</button>`));
+      assert.match(row, /name="yes" value="0"><button class="btn" type="submit">No thanks<\/button>/);
+      assert.doesNotMatch(r.text, /Rooms you&#39;re helping run/, 'no rooms yet');
+      // "Make a class" is still there, as the second way
+      assert.match(r.text, /<a class="btn" id="lv-make-class" href="\/teach\?new=class">/);
+      assert.doesNotMatch(r.text, /id="lv-new"/, 'no setup form');
+      const own = (/<div class="lv lv-start"[\s\S]*?<\/main>/.exec(r.text) || [''])[0].replace(/<[^>]+>/g, ' ');
+      assert.doesNotMatch(own, /\bgames?\b|[\u2013\u2014]/i, 'the page says "activity", never "game", and has no dashes');
+    }
+    // the invite page is not sent away by "Live games start in the Hub"
+    const inv = await as(nova)(`/live/cohost/${s.id}`);
+    assert.equal(inv.status, 200);
+    assert.match(inv.text, /data-lv-page="cohost-invite"/);
+    // the projector's QR (the Teacher view's address) sends a pending invitee to their invite
+    assert.equal((await as(nova)(`/live/host/${s.id}/dash`)).location, `/live/cohost/${s.id}`);
+    // someone else: still a 404
+    assert.equal((await as(kim)(`/live/cohost/${s.id}`)).status, 404);
+    // No thanks: back to /live, a bare "Make a class" again (nothing left to co-host)
+    const no = await as(nova)(`/api/live/cohost/${s.id}/answer`, { body: { yes: false } });
+    assert.equal(no.json.redirect, '/live');
+    const after = await as(nova)('/live');
+    assert.match(after.text, /data-lv-page="start-none"/);
+    assert.match(after.text, /<a class="btn btn-primary btn-big" id="lv-make-class"/);
+  } finally { LS.endSession(s.id); }
+});
+
+test('co-host with no class who co-hosts an open room: /live lists it with Open Teacher view', async () => {
+  const s = room(reyes, cls);
+  try {
+    assert.ok(CH.invite(s, reyes, nova.id).ok);
+    const yes = await as(nova)(`/api/live/cohost/${s.id}/answer`, { body: { yes: true } });
+    assert.equal(yes.json.redirect, `/live/host/${s.id}/dash`);
+    // the invite page now goes to the Teacher view
+    assert.equal((await as(nova)(`/live/cohost/${s.id}`)).location, `/live/host/${s.id}/dash`);
+    const r = await as(nova)('/live');
+    assert.equal(r.status, 200);
+    assert.match(r.text, /data-lv-page="start-cohost"/);
+    assert.match(r.text, /<h2 id="lv-start-on-h">Rooms you&#39;re helping run<\/h2>/);
+    assert.match(r.text, new RegExp(`data-lv-cohost-on="${s.id}"><span class="lv-start-cht" dir="auto">You&#39;re co-hosting[\\s\\S]*?<a class="btn" href="/live/host/${s.id}/dash">Open Teacher view</a>`));
+    assert.doesNotMatch(r.text, /Invites to co-host/);
+    assert.match(r.text, /id="lv-make-class"/);
+    // the room ends: nothing to help run, a bare "Make a class"
+    LS.endSession(s.id);
+    assert.match((await as(nova)('/live')).text, /data-lv-page="start-none"/);
+  } finally { LS.endSession(s.id); }
+});
+
+test('a teacher with classes and an invite: "Which class?" lists it above the classes; one class: the Hub, whose live layer shows it', async () => {
+  const s = room(reyes, cls);
+  try {
+    assert.ok(CH.invite(s, reyes, kim.id).ok);
+    const r = await as(kim)('/live?mode=board');
+    assert.equal(r.status, 200);
+    assert.match(r.text, /data-lv-page="start-pick"/);
+    const at = re => r.text.search(re);
+    assert.ok(at(/id="lv-start-cohost"/) > 0 && at(/id="lv-start-cohost"/) < at(/id="lv-classpick"/), 'the invites above the class cards');
+    assert.match(r.text, new RegExp(`data-lv-cohost-invite="${s.id}"[\\s\\S]*?Ms Reyes invited you to co-host`));
+    // the class cards still go to their Hubs with the preselect
+    assert.ok(r.text.includes(hub(k1, 'mode=board').replace(/&/g, '&amp;')));
+  } finally { LS.endSession(s.id); }
+  // one class (Reyes, invited into Kim's room): straight to the Hub as before; its live layer (?in=hr) shows the invite
+  const k = room(kim, k1);
+  try {
+    assert.ok(CH.invite(k, kim, reyes.id).ok);
+    assert.equal((await as(reyes)('/live')).location, hub(cls, '1'));
+    const layer = await as(reyes)('/live?in=hr', { headers: { 'sec-fetch-dest': 'iframe' } });
+    assert.equal(layer.status, 200);
+    assert.match(layer.text, new RegExp(`class="notice good lv-cohost-invite" data-lv-cohost-invite="${k.id}"[\\s\\S]*?href="/live/cohost/${k.id}">See invite</a>`));
+  } finally { LS.endSession(k.id); }
+});

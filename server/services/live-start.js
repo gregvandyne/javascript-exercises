@@ -24,6 +24,7 @@ export const hubLive = (classId, query = {}) => `/class/${encodeURIComponent(cla
  * -> { go: a Hub's address } (the class named by ?class= or a lesson's ?cl=, or their one class with a Hub)
  *  | { pick: [classes] } (several: "Which class?")
  *  | { none: true } (no class: "Make a class" first; nobody hosts outside a class)
+ *    (routes/live.js: a co-host's invites and the rooms they help run come first on "Which class?" and this page)
  *  | null (the setup page as before, for a class only: their classes have no Hub because the Hub is off (HOMEROOM) or
  *          they are not on HOMEROOM_USERS; every teacher has it otherwise, plan or not: docs/decisions.md "The Hub is
  *          free for every teacher"; or a grown-up's family)

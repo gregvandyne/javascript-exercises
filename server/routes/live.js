@@ -166,11 +166,16 @@ router.get('/live', on, requireAnyAccount, hostOnly, (req, res) => {
   const family = isGrownup(u) && familiesOn(req) && !!familyOfOwner(u.id);
   const inHub = !!req.hrEmbed || req.query.in === 'hr';
   const to = inHub ? (S.classesOf(u.id, 'teacher').length || family ? null : { none: true }) : LST.startFor(u, req.query, { family });
+  // A co-host never loses their invites or the rooms they help run (part 4): "Which class?" and the no-class page list
+  // them, and a class's Hub shows them in its live layer (the setup page below, ?in=hr). Someone who only co-hosts (a
+  // colleague or a specialist with no class of their own) gets them first, with "Make a class" as the way to run their own.
+  const cohost = { invites: CH.invitesFor(u).map(x => ({ sid: x.s.id, title: x.s.title, from: x.from })), on: CH.cohostingFor(u).map(x => ({ sid: x.id, title: x.title })) };
+  const cohosting = cohost.invites.length + cohost.on.length > 0;
   if (to && to.go) { noStore(res); return res.redirect(302, to.go); }
   if (to) {
     noStore(res);
-    return page(req, res, { title: t(to.pick ? 'live.start.pickTitle' : 'live.start.noneTitle'), active: 'live', mid: true, head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`,
-      body: V.startBody(req, { pick: to.pick && to.pick.map(c => ({ ...c, students: S.roster(c.id).filter(m => m.role === 'student').length })), hub: c => LST.hubLive(c.id, req.query), make: S.isSchoolStaff(u) ? '/teach?new=class' : '/signup/teacher/school' }) });
+    return page(req, res, { title: t(to.pick ? 'live.start.pickTitle' : cohosting ? 'live.start.cohostTitle' : 'live.start.noneTitle'), active: 'live', mid: true, head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`,
+      body: V.startBody(req, { pick: to.pick && to.pick.map(c => ({ ...c, students: S.roster(c.id).filter(m => m.role === 'student').length })), hub: c => LST.hubLive(c.id, req.query), make: S.isSchoolStaff(u) ? '/teach?new=class' : '/signup/teacher/school', cohost }) });
   }
   const ready = list => list.filter(g => g.published_version_id && C.gameReady(g)).map(g => { const c = C.liveCheck(g.published_version_id); return { id: g.id, icon: g.icon, title: g.title, quiz: c.quiz, teams: !!c.teams, cap: A.capacityFor({ slug: g.slug, declared: c.maxPlayers }) }; });
   const mine = games.myGames(u.id, 200).filter(g => g.status === 'published' && !g.hidden_reason);
@@ -211,7 +216,7 @@ router.get('/live', on, requireAnyAccount, hostOnly, (req, res) => {
     ...(forClass ? { back: `/class/${forClass.id}`, backLabel: forClass.name } : {}),
     body: V.landingBody(req, { forClass, inHub, modes, groups, sets: SETS.listFor(u), starters, classes: teaching, family, pre, recent: R.hostRuns(u.id, 8), maxPlayers: A.maxPlayersFor(u, 'open', null) === 30 ? 30 : config.liveMaxPlayers, origin: requestOrigin(req),
       prefs: ST.loadPrefs(u.id), teamsOn: LS.teamsOn(), bank: pickerFor(req.locale), wyr: wyrPicker(req), atlas: atlasPicker(req), tug: LS.teamsOn() && modeOpen(u, 'tug') ? tugPicker(req) : null, doodle: doodlePicker(req),
-      cohost: { invites: CH.invitesFor(u).map(x => ({ sid: x.s.id, title: x.s.title, from: x.from })), on: CH.cohostingFor(u).map(x => ({ sid: x.id, title: x.title })) } }) });
+      cohost }) });
 });
 
 /**
