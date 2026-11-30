@@ -69,7 +69,7 @@ export const HELP = Object.freeze({
   // students type it, and who joins straight away (services/schools.js requestJoin; the Students tab's own words).
   'class-code': { title: 'Students join with the class code', need: 'class', go: 'class', steps: [
     step('Open {link}: the code is under {b:school.class.joinCode}.', 'classStudents', 'your class\'s Students tab'),
-    step('Each student signs in, opens {b:nav.me}, then {b:me.tiles.classes}, types the code under {b:classes.join} and taps {b:classes.joinButton}.'),
+    step('Each student signs in: on their {b:nav.home} they type the code under {b:classes.join} (or {b:classes.joinAnother} at the bottom) and tap {b:classes.joinButton}.'),
     step('Students with a school account from your school join the class straight away: there is nothing to approve.'),
     step('Students who use their own Oomba Academy account send a join request instead: you approve it on the class\'s Students tab and type their real name for your class list.', null, '', { own: true }),
     step('Students with their own Oomba Academy account cannot join with the code: your school uses school accounts only.', null, '', { own: false }),
@@ -178,6 +178,33 @@ export const HELP = Object.freeze({
   'find-oomba-lessons': { title: 'Find a ready-made Oomba activity', steps: [
     step('Open {link}.', 'findOomba', 'Find Oomba lessons'),
     step('Search, or pick a grade and a subject, then open one to try it or assign it.'),
+  ] },
+  // What students and kids see (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)"). The student pages are not
+  // a teacher's to open, so these steps link only the teacher's own pages and name the students' buttons.
+  'student-home': { title: 'What students see on their Home', steps: [
+    step('Students have three tabs: {b:nav.home}, {b:nav.study} and {b:nav.me}. Signing in takes them to {b:nav.home}.'),
+    step('{b:kidHome.todo.title}: everything open and assigned to them in all their classes, soonest due first, with {b:kidHome.todo.start}. It says {b:kidHome.todo.allDone} when nothing is left. Work that opens later, or that you gave to other students, is not there.'),
+    step('{b:kidHome.desk.title}: only in a class with the Hub. It is dark with {b:kidHome.desk.open} once you tap Start class in the class\'s Hub; until then it is greyed out with "Your class isn\'t on right now".'),
+    step('{b:kidHome.join.title}: where students type the code of a live activity. It is only on {b:nav.home}.'),
+    step('{b:dash.w.score.mine}: their own points and the whole class\'s from the Class screen, for {b:kidHome.points.p.week}, {b:kidHome.points.p.month}, {b:kidHome.points.p.year} or {b:kidHome.points.p.all}, with the class goal.'),
+    step('{b:kidHome.progress.title} shows how many open activities they finished and their average score, from the class\'s progress page; {b:kidHome.history.title} lists finished work with its score.'),
+    step('{b:kidHome.links.play} and {b:kidHome.links.read} at the bottom open the activities and the Story Library.'),
+  ] },
+  'student-study': { title: 'Which tools students see in Study tools', steps: [
+    step('{b:nav.study} has {b:study.build.title} (the Builder) and {b:study.tabs.mine}, what they built.'),
+    step('Then the tools students can already use: Flashcards, Crossword, Mistake Hunt, Algebra Builder and Typing Zoo while each is turned on, {b:study.cards.notebook.name} in a class with the Hub, Manipulatives only when one of their teachers has Manipulatives, and {b:study.cards.story.name} only while the Story Builder is on.'),
+    step('Making a crossword, a Mistake Hunt set or a worksheet stays in {link}. Students try a sample, or open yours from an assignment or its class code.', 'tools', 'Teaching tools'),
+  ] },
+  'student-me': { title: 'Students\' Me page and the class sign-in', steps: [
+    step('{b:nav.me}: their picture and name, {b:kidMe.character}, {b:me.tiles.friends}, {b:me.tiles.favorites}, {b:kidMe.myClass} and {b:me.tiles.settings} (chat, language, appearance, password), and {b:me.signOut.button}.'),
+    step('On the class sign-in page, a student who is already signed in goes straight to their desk, or picks the class when they have several. A shared device that nobody is signed in on still uses the class code; {b:homeroom.signin.mine.other} switches.'),
+  ] },
+  // The class goal on the Class screen's points (services/dash.js goalAction; the chat: doAction setClassGoal).
+  'class-goal': { title: 'Set a class goal for points', need: 'class', go: 'dashboard', steps: [
+    step('Open {link}.', 'dashboard', 'your class\'s Class screen'),
+    step('On the points (each student) widget, tap {b:dash.w.score.goalSet}.'),
+    step('Type the reward and how many whole-class points the class needs, then tap {b:dash.w.score.goalSave}. Later: {b:dash.w.score.goalReached} or {b:dash.w.score.goalClear}.'),
+    step('Students see it in {b:dash.w.score.mine} on their {b:nav.home}, and the projector shows it.'),
   ] },
   'find-books': { title: 'Find a book for the class', steps: [
     step('Open {link}.', 'library', 'the Story Library'),

@@ -968,11 +968,11 @@
    "server/services/companion-book.js": "6827cca280eefd97",
    "server/services/companion-build.js": "e604d9fd8d062c9c",
    "server/services/companion-games.js": "12a3d55c70aa7468",
-   "server/services/companion-help.js": "248176392ca25a37",
+   "server/services/companion-help.js": "821796176b5fbd02",
    "server/services/companion-make.js": "f3c0c6f5b5a44894",
    "server/services/companion-settings.js": "e6b492827e2d42f3",
    "server/services/companion-tools.js": "5bdb5b0342310e3c",
-   "server/services/companion.js": "1a42d559c7e6a923"
+   "server/services/companion.js": "f7e1656758c8ecda"
   },
   "chat-acts-on": {
    "server/routes/game-folders.js": "ed1e9a6685a15b62",
