@@ -4770,7 +4770,7 @@
         "needsNo": "Mal nachsehen ließ sich nicht öffnen",
         "assign": "Eine Zuweisung zum Prüfen vorbereitet",
         "assignNo": "Das ließ sich nicht zuweisen",
-        "assignPick": "Deine gespeicherten Aktivitäten zur Auswahl aufgelistet",
+        "assignPick": "Deine gespeicherten Sets zur Auswahl aufgelistet",
         "boardMade": "Ein Brett erstellt und geprüft ({n, plural, one {# Element} other {# Elemente}})",
         "sheetMade": "Ein Arbeitsblatt erstellt und geprüft ({n, plural, one {# Frage} other {# Fragen}})",
         "sheetNo": "Dieses Arbeitsblatt ließ sich nicht erstellen",
@@ -4951,7 +4951,7 @@
         "openSheet": "Arbeitsblätter der Klasse ansehen",
         "openBook": "Bücher der Klasse ansehen",
         "openAll": "Aufgaben der Klasse ansehen",
-        "whichSet": "Welche deiner Aktivitäten?",
+        "whichSet": "Welches deiner Sets?",
         "setGrades": "(Klassen {g})",
         "setGradesHere": "(Klassen {g}, schon zugewiesen)",
         "setHere": "(schon zugewiesen)",
@@ -5626,7 +5626,7 @@
         "big": "Im Studio öffnen",
         "bigShort": "Studio",
         "showBig": "In der Vorschau zeigen",
-        "hostHub": "Live-Aktivität starten",
+        "hostHub": "Live starten",
         "hostHubHint": "Live-Aktivitäten starten im Hub deiner Klasse"
       },
       "asg": {

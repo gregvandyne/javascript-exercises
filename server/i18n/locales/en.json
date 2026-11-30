@@ -5133,7 +5133,7 @@
         "needsNo": "Couldn't open Needs a look",
         "assign": "Got an assignment ready for you to check",
         "assignNo": "Couldn't assign that",
-        "assignPick": "Listed your saved activities to pick from",
+        "assignPick": "Listed your saved sets to pick from",
         "boardMade": "Made and checked a board ({n, plural, one {# item} other {# items}})",
         "sheetMade": "Made and checked a worksheet ({n, plural, one {# question} other {# questions}})",
         "sheetNo": "Couldn't make that worksheet",
@@ -5320,7 +5320,7 @@
         "openSheet": "See the class's worksheets",
         "openBook": "See the class's books",
         "openAll": "See the class's assignments",
-        "whichSet": "Which of your activities?",
+        "whichSet": "Which of your sets?",
         "setGrades": "(grades {g})",
         "setGradesHere": "(grades {g}, already assigned)",
         "setHere": "(already assigned)",
@@ -10569,7 +10569,7 @@
       "a8": {
         "name": "Ages 8 and 9",
         "short": "Times tables, spelling, first chess games and music",
-        "title": "Free learning activities for 8 and 9 year olds",
+        "title": "Free learning activities for ages 8 and 9",
         "description": "Free, ad-free browser activities for 8 and 9 year olds: times tables, spelling, first chess moves and music. No downloads and no chat with strangers.",
         "h1": "Learning activities for 8 and 9 year olds",
         "lead": "At 8 and 9, kids are learning their times tables, reading longer words and loving activities they can win. These activities keep rounds short, read words aloud where it helps, and let two kids play on one screen.",
@@ -10597,7 +10597,7 @@
       "a10": {
         "name": "Ages 10 and 11",
         "short": "Times tables and division, word and chess puzzles, making activities",
-        "title": "Free learning activities for 10 and 11 year olds",
+        "title": "Free learning activities for ages 10 and 11",
         "description": "Free, ad-free browser activities for 10 and 11 year olds: times tables and division, a daily word puzzle, chess puzzles, music, and making their own activities.",
         "h1": "Learning activities for 10 and 11 year olds",
         "lead": "At 10 and 11, kids want a real challenge and a say in what they play. These activities go up to all the times tables and division, chess puzzles and a daily word puzzle, and the Builder lets them make an activity of their own.",
@@ -10628,7 +10628,7 @@
       "a12": {
         "name": "Ages 12 to 14",
         "short": "Strategy, music, puzzles and making their own activities",
-        "title": "Free learning activities for 12 to 14 year olds",
+        "title": "Free learning activities for ages 12 to 14",
         "description": "Activities for 12, 13 and 14 year olds that aren’t babyish: chess, word puzzles, music making, a 3D adventure, and an AI Builder to make their own activities.",
         "h1": "Activities for 12 to 14 year olds that aren’t babyish",
         "lead": "Many kids’ learning sites stop at about age 11. At 12 to 14, the best part of Oomba Academy is making: kids design their own activities with the AI Builder, share them with friends and keep improving them. The activities below are good for a break in between.",
@@ -10656,7 +10656,7 @@
       "a5": {
         "name": "Ages 5 to 7",
         "short": "Sight words, first sums, rhythm and simple strategy",
-        "title": "Free learning activities for 5, 6 and 7 year olds",
+        "title": "Free learning activities for ages 5 to 7",
         "description": "Free, ad-free browser activities for 5 to 7 year olds: sight words read aloud, first sums, rhythm and simple strategy. No downloads, no chat with strangers.",
         "h1": "Learning activities for 5 to 7 year olds",
         "lead": "From kindergarten to grade 2, most kids are still learning to read. These activities read their words aloud, or use numbers, music and pictures, so a young child can play with a grown-up close by at first. Number Quest, our math course, starts in kindergarten; our other full courses start in grade 3, at about age 8.",

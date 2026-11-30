@@ -4769,7 +4769,7 @@
         "needsNo": "Impossible d’ouvrir À regarder",
         "assign": "Une assignation est prête à vérifier",
         "assignNo": "Impossible d’assigner cela",
-        "assignPick": "J’ai listé tes activités enregistrées pour que tu choisisses",
+        "assignPick": "J’ai listé tes séries enregistrées pour que tu choisisses",
         "boardMade": "A créé et vérifié un tableau ({n, plural, one {# élément} other {# éléments}})",
         "sheetMade": "A créé et vérifié une fiche ({n, plural, one {# question} other {# questions}})",
         "sheetNo": "N'a pas pu créer cette fiche",
@@ -4950,7 +4950,7 @@
         "openSheet": "Voir les fiches de la classe",
         "openBook": "Voir les livres de la classe",
         "openAll": "Voir ce qui est donné à la classe",
-        "whichSet": "Laquelle de tes activités ?",
+        "whichSet": "Laquelle de tes séries ?",
         "setGrades": "(niveaux {g})",
         "setGradesHere": "(niveaux {g}, déjà assigné)",
         "setHere": "(déjà assigné)",
@@ -9165,7 +9165,7 @@
       "makeAGame": {
         "name": "Créer son propre activité",
         "short": "Les enfants conçoivent des activités avec le Constructeur IA",
-        "title": "Créer son jeu vidéo avec l’IA, dès 8 ans",
+        "title": "Créer son activité avec l’IA, dès 8 ans",
         "description": "Les enfants décrivent une activité avec leurs mots, le Constructeur le crée en montrant ses étapes. Sans coder ni pub, de 5 à 14 ans, et privé jusqu’au partage.",
         "h1": "Créer son propre activité, sans savoir coder",
         "lead": "Sur Oomba Academy, les élèves décrivent l’activité qu’ils veulent et le Constructeur, une IA, le crée. Ensuite, ils y jouent, le testent et demandent des modifications, une idée à la fois.",
@@ -10042,7 +10042,7 @@
       "onlyYou": "Cette activité est réservée à ta classe, donc tu joues sous ton propre nom : appuie sur le bouton Rejoindre au-dessus. Ce n'est pas toi ? Déconnecte-toi d'abord."
     },
     "play": {
-      "title": "Partie en direct",
+      "title": "Activité en direct",
       "simpleView": "Vue simple",
       "report": "Signaler",
       "leave": "Quitter",
@@ -10096,7 +10096,7 @@
       "heart": "Cœur"
     },
     "host": {
-      "title": "Partie en direct",
+      "title": "Activité en direct",
       "titleForTeachers": "Activité en direct",
       "code": "Code de l’activité",
       "codeForTeachers": "Code pour rejoindre",
@@ -11193,7 +11193,7 @@
       "pickTitle": "Quelle classe ?",
       "pickLead": "Les activités en direct se lancent dans le Hub de ta classe. Choisis la classe qui joue.",
       "noneTitle": "Lancer une activité en direct",
-      "noneLead": "Les activités en direct se lancent dans le Hub de ta classe, où tes élèves rejoignent la partie depuis leur bureau. Crée d’abord une classe, puis lance une activité en direct depuis son Hub.",
+      "noneLead": "Les activités en direct se lancent dans le Hub de ta classe, où tes élèves rejoignent l’activité depuis leur bureau. Crée d’abord une classe, puis lance une activité en direct depuis son Hub.",
       "makeClass": "Créer une classe"
     }
   },
