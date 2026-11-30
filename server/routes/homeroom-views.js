@@ -24,12 +24,15 @@ const viewsOf = (req, c) => VIEWS.filter(k => k !== 'dashboard' || DASH.isTeache
 export const cardViews = (req, c) => VIEWS.filter(k => k === 'classroom' || (k === 'homeroom' ? H.canUseClass(req.user, c) : DASH.isTeacher(req.user, c)))
   .map(k => ({ k, href: urlOf(c, k) }));
 
-/** The Homeroom | Classroom | Dashboard pill (real links: without script each opens its page). '' for anyone Homeroom
+/** The tabs' order on screen: Overview (the 'classroom' view, its id, routes and addresses kept), Hub, Dashboard
+ *  (docs/decisions.md "Hub layout: rail, drawers and dock"). */
+const TAB_ORDER = ['classroom', 'homeroom', 'dashboard'];
+/** The Overview | Hub | Dashboard pill (real links: without script each opens its page). '' for anyone Homeroom
  *  does not let into this class. */
 export function homeroomTabs(req, c, active) {
   if (!H.canUseClass(req.user, c)) return '';
   const t = req.t;
-  return html`<nav class="hr-tabs" aria-label="${t('homeroom.tabs.label')}">${viewsOf(req, c).map(k => html`<a href="${urlOf(c, k)}" data-cv-go="${k}"${k === active ? raw(' aria-current="page"') : ''}>${t(`homeroom.tabs.${k}`)}</a>`)}</nav>`;
+  return html`<nav class="hr-tabs" aria-label="${t('homeroom.tabs.label')}">${TAB_ORDER.filter(k => viewsOf(req, c).includes(k)).map(k => html`<a href="${urlOf(c, k)}" data-cv-go="${k}"${k === active ? raw(' aria-current="page"') : ''}>${t(`homeroom.tabs.${k}`)}</a>`)}</nav>`;
 }
 
 /** Marks this page as one of the class's views, with the buttons it puts in the shared bar. false (and nothing marked)

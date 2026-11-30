@@ -2386,7 +2386,7 @@
         "roomOpen": "Room open",
         "roomClosed": "Room closed for now",
         "openRoom": "Open the room",
-        "fromClassroom": "Assigned in Classroom. Change or remove it there.",
+        "fromClassroom": "Assigned in Overview. Change or remove it there.",
         "oneToolBusy": "{tool} is on desks now. One Manipulatives tool at a time: take it off every desk to hand out {next}.",
         "oneToolRoom": "A {tool} room is running in this class. One room at a time: end it to hand out {next}.",
         "takeOffAll": "Take it off every desk",
@@ -2542,8 +2542,36 @@
       "endConfirmTools": "End class for everyone? Desks and the teacher’s area stay as they are. Manipulatives on desks ({tools}) come off and their room ends.",
       "lib": {
         "notMine": "Activities and lesson plans from My library go on students' desks. Tap a desk, a group or Whole class.",
-        "planEyebrow": "Lesson plan · from Classroom",
-        "planLead": "It goes on their desks as it is in Classroom: every step in its order, graded as the plan says."
+        "planEyebrow": "Lesson plan · from Overview",
+        "planLead": "It goes on their desks as it is in Overview: every step in its order, graded as the plan says."
+      },
+      "hub": {
+        "rail": {
+          "lessons": "Lessons",
+          "plan": "Plan",
+          "groups": "Groups",
+          "seats": "Seats",
+          "today": "Today",
+          "supports": "Supports",
+          "oomba": "Oomba"
+        },
+        "close": "Close panel",
+        "noChat": "The Oomba chat isn't on for your account.",
+        "live": "Live",
+        "liveMin": "{count} min",
+        "here": "{here} of {of} here",
+        "liveLabel": "Live class, {count} min",
+        "liveLabelHere": "Live class, {count} min, {here} of {of} here",
+        "bring": "Bring to me",
+        "look": "Look",
+        "lookLabel": "Look at a student's screen",
+        "lookTitle": "Look at a screen",
+        "lookLead": "Tap a student at their desk to see their screen.",
+        "lookNone": "No one is at their desk right now.",
+        "startClass": "Start class",
+        "signin": "Sign-in code",
+        "projector": "Projector",
+        "more": "More"
       }
     },
     "stories": {
@@ -5195,7 +5223,8 @@
         "class": "{name}",
         "sheet": "“{name}”",
         "board": "the {name} board",
-        "book": "the book “{name}”"
+        "book": "the book “{name}”",
+        "hub": "the {name} Hub"
       },
       "which": {
         "dashboard": "Which class's dashboard?",
@@ -6749,8 +6778,8 @@
         "stuck": "Stuck",
         "notStarted": "Not started",
         "none": "Nothing handed out today yet.",
-        "weeks": "Progress over weeks is in the Classroom tab.",
-        "classroom": "Open Classroom",
+        "weeks": "Progress over weeks is in the Overview tab.",
+        "classroom": "Open Overview",
         "setDone": "Done · {right} of {n} right first time",
         "setAt": "Question {i} of {n} · {right} right first time",
         "toolOpen": "{count, plural, one {# has it open} other {# have it open}}",
@@ -6940,7 +6969,10 @@
       "follow": {
         "ready": "Oomba has a short follow-up for the next school day in the chat.",
         "open": "Open Oomba"
-      }
+      },
+      "minLeft": "{count} min left",
+      "secLeft": "{time} left",
+      "noPlan": "No plan for today yet."
     },
     "homeroom-support": {
       "read": "Read to me",
@@ -7083,7 +7115,13 @@
       "aideEnded": "Access ended {day}. Renew to give another year.",
       "aideSuspended": "Suspended: not at this school",
       "renew": "Renew",
-      "renewAide": "Renew {name} for another year"
+      "renewAide": "Renew {name} for another year",
+      "noStudents": "No students in this class yet.",
+      "supDrawerLead": "Supports apply to every handout on a student's desk. Tap a student to change theirs.",
+      "supDrawerLeadAide": "Tap a student to see their supports. Only the class's teachers change them.",
+      "supDrawerCount": "Students with supports: {count} of {total}",
+      "supDrawerOpen": "{name}: supports and desk",
+      "supNone": "No supports"
     },
     "homeroom-sub": {
       "today": "Today",
@@ -7359,8 +7397,8 @@
         "mydeskText": "Put any lesson or tool here to try it first. Students never see what is on My desk.",
         "oombaTitle": "Ask Oomba for today's plan",
         "oombaText": "Tell Oomba what you are teaching. It drafts the plan, and nothing goes on desks until you tap Use this plan.",
-        "goliveTitle": "Everyone to the Hub",
-        "goliveText": "Start class here. On shared devices, students go to /hr and type the quick sign-in code. You'll find it under Students sign in, in the ⋯ menu."
+        "goliveTitle": "Start class",
+        "goliveText": "Start class here with Start class in the dock. On shared devices, students go to /hr and type the quick sign-in code: tap Sign-in code in the dock to show it."
       }
     },
     "homeroom-intro": {
@@ -18353,7 +18391,7 @@
     "tabs": {
       "label": "Class views",
       "homeroom": "Hub",
-      "classroom": "Classroom",
+      "classroom": "Overview",
       "dashboard": "Dashboard"
     },
     "panel": {
@@ -18896,7 +18934,10 @@
       "asked": "Asked to see their screen. It shows once they allow it.",
       "inRoom": "They're in the room, so their screen is already in view.",
       "allowed": "They already said yes, so their screen is already in view."
-    }
+    },
+    "rail": "Hub panels",
+    "closePanel": "Close panel",
+    "dock": "Class controls"
   },
   "flash": {
     "results": {

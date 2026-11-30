@@ -2381,7 +2381,7 @@
         "roomOpen": "Raum offen",
         "roomClosed": "Raum vorerst geschlossen",
         "openRoom": "Raum öffnen",
-        "fromClassroom": "Im Klassenraum zugewiesen. Dort ändern oder entfernen.",
+        "fromClassroom": "Im Überblick zugewiesen. Dort ändern oder entfernen.",
         "oneToolBusy": "{tool} liegt gerade auf den Tischen. Immer nur ein Manipulativ: Nimm es von allen Tischen, um {next} auszuteilen.",
         "oneToolRoom": "In dieser Klasse läuft ein {tool}-Raum. Immer nur ein Raum: Beende ihn, um {next} auszuteilen.",
         "takeOffAll": "Von allen Tischen nehmen",
@@ -2483,8 +2483,36 @@
       },
       "lib": {
         "notMine": "Aktivitäten und Unterrichtspläne aus Meiner Bibliothek kommen auf die Tische der Kinder. Tippe auf einen Tisch, eine Gruppe oder Ganze Klasse.",
-        "planEyebrow": "Unterrichtsplan · aus Classroom",
-        "planLead": "Er kommt so auf ihre Tische, wie er in Classroom ist: jeder Schritt in seiner Reihenfolge, bewertet, wie der Plan es sagt."
+        "planEyebrow": "Unterrichtsplan · aus dem Überblick",
+        "planLead": "Er kommt so auf ihre Tische, wie er im Überblick ist: jeder Schritt in seiner Reihenfolge, bewertet, wie der Plan es sagt."
+      },
+      "hub": {
+        "rail": {
+          "lessons": "Lektionen",
+          "plan": "Plan",
+          "groups": "Gruppen",
+          "seats": "Plätze",
+          "today": "Heute",
+          "supports": "Hilfen",
+          "oomba": "Oomba"
+        },
+        "close": "Bereich schließen",
+        "noChat": "Der Oomba-Chat ist für Ihr Konto nicht aktiviert.",
+        "live": "Live",
+        "liveMin": "{count} Min.",
+        "here": "{here} von {of} da",
+        "liveLabel": "Live-Unterricht, {count} Min.",
+        "liveLabelHere": "Live-Unterricht, {count} Min., {here} von {of} da",
+        "bring": "Zu mir holen",
+        "look": "Ansehen",
+        "lookLabel": "Bildschirm eines Kindes ansehen",
+        "lookTitle": "Einen Bildschirm ansehen",
+        "lookLead": "Tippen Sie auf ein Kind am Platz, um seinen Bildschirm zu sehen.",
+        "lookNone": "Gerade ist niemand am Platz.",
+        "startClass": "Unterricht starten",
+        "signin": "Anmeldecode",
+        "projector": "Beamer",
+        "more": "Mehr"
       }
     },
     "stories": {
@@ -4825,7 +4853,8 @@
         "class": "{name}",
         "sheet": "„{name}“",
         "board": "das Brett {name}",
-        "book": "das Buch „{name}“"
+        "book": "das Buch „{name}“",
+        "hub": "den Hub von {name}"
       },
       "which": {
         "dashboard": "Das Dashboard welcher Klasse?",
@@ -6217,8 +6246,8 @@
         "stuck": "Steckt fest",
         "notStarted": "Nicht begonnen",
         "none": "Heute wurde noch nichts verteilt.",
-        "weeks": "Den Fortschritt über Wochen zeigt der Tab Klassenzimmer.",
-        "classroom": "Klassenzimmer öffnen",
+        "weeks": "Den Fortschritt über Wochen zeigt der Tab Überblick.",
+        "classroom": "Überblick öffnen",
         "setDone": "Fertig · {right} von {n} beim ersten Mal richtig",
         "setAt": "Frage {i} von {n} · {right} beim ersten Mal richtig",
         "toolOpen": "{count, plural, one {# hat es offen} other {# haben es offen}}",
@@ -6328,7 +6357,10 @@
       "follow": {
         "ready": "Oomba hat im Chat einen kurzen Ausblick auf den nächsten Schultag.",
         "open": "Oomba öffnen"
-      }
+      },
+      "minLeft": "noch {count} Min.",
+      "secLeft": "noch {time}",
+      "noPlan": "Für heute gibt es noch keinen Plan."
     },
     "homeroom-due": {
       "label": "Fällig",
@@ -6406,8 +6438,8 @@
         "mydeskText": "Legen Sie eine Lektion oder ein Werkzeug hierher, um es zuerst auszuprobieren. Die Kinder sehen Mein Pult nie.",
         "oombaTitle": "Oomba nach dem Plan für heute fragen",
         "oombaText": "Sagen Sie Oomba, was Sie unterrichten. Oomba entwirft den Plan, und nichts kommt auf die Plätze, bevor Sie auf Diesen Plan nutzen tippen.",
-        "goliveTitle": "Alle in den Hub",
-        "goliveText": "Starten Sie hier den Unterricht. Auf geteilten Geräten gehen die Kinder auf /hr und tippen den Anmeldecode ein. Sie finden ihn unter Anmeldung für Schüler im Menü ⋯."
+        "goliveTitle": "Unterricht starten",
+        "goliveText": "Starten Sie den Unterricht hier mit „Unterricht starten“ in der Leiste unten. Auf geteilten Geräten gehen die Kinder zu /hr und tippen den Schnell-Anmeldecode ein: Tippen Sie in der Leiste auf „Anmeldecode“, um ihn zu zeigen."
       }
     },
     "homeroom-intro": {
@@ -6601,7 +6633,13 @@
       "handouts": "Aufgaben auf diesem Platz",
       "notebook": "Heft",
       "lookAt": "Diesen Platz ansehen",
-      "hasSupports": "{name} hat Hilfen: {what}"
+      "hasSupports": "{name} hat Hilfen: {what}",
+      "noStudents": "In dieser Klasse sind noch keine Kinder.",
+      "supDrawerLead": "Hilfen gelten für jede Aufgabe auf dem Platz eines Kindes. Tippen Sie auf ein Kind, um seine zu ändern.",
+      "supDrawerLeadAide": "Tippen Sie auf ein Kind, um seine Hilfen zu sehen. Nur die Lehrkräfte der Klasse ändern sie.",
+      "supDrawerCount": "Kinder mit Hilfen: {count} von {total}",
+      "supDrawerOpen": "{name}: Hilfen und Platz",
+      "supNone": "Keine Hilfen"
     },
     "notebook": {
       "teacherReads": "Die Lehrkraft jeder Klasse kann die Notizen im Tab dieser Klasse lesen. Deine eigenen Tabs bleiben privat."
@@ -16918,7 +16956,7 @@
     "tabs": {
       "label": "Ansichten der Klasse",
       "homeroom": "Hub",
-      "classroom": "Klassenraum",
+      "classroom": "Überblick",
       "dashboard": "Dashboard"
     },
     "panel": {
@@ -17275,7 +17313,10 @@
       "asked": "Anfrage gesendet. Der Bildschirm erscheint, sobald es erlaubt wird.",
       "inRoom": "Das Kind ist im Raum, der Bildschirm ist also schon zu sehen.",
       "allowed": "Das Kind hat schon zugestimmt, der Bildschirm ist also schon zu sehen."
-    }
+    },
+    "rail": "Hub-Bereiche",
+    "closePanel": "Bereich schließen",
+    "dock": "Unterrichtssteuerung"
   },
   "flash": {
     "results": {

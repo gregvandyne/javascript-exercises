@@ -67,10 +67,11 @@ test('the teacher\'s Hub, the student desk and the projector: no visible Homeroo
   assert.equal(new URL(T.page.url()).pathname, `/class/${cls.id}/hub`);
   assert.match(await T.page.title(), /^Room 9 · Hub/);
   assert.equal((await T.page.textContent('.hr-tabs [aria-current="page"]')).trim(), 'Hub');
-  assert.equal(await T.page.locator('[data-hr="golive"]', { hasText: 'Everyone to the Hub' }).count(), 1, 'the button says Everyone to the Hub');
+  // (the dock's Start class, read out as Everyone to the Hub; docs/decisions.md "Hub layout: rail, drawers and dock")
+  assert.equal(await T.page.locator('#hr-dock [data-hr="golive"][aria-label="Everyone to the Hub"]', { hasText: 'Start class' }).count(), 1, 'Start class, read out as Everyone to the Hub');
   assert.deepEqual(await homeroomSeen(T.page), [], 'the Hub before class');
   await T.page.click('[data-hr="menu"]');
-  const proj = T.page.locator('#hr-menu a[href$="/hub/projector"]');
+  const proj = T.page.locator('#hr-dock a[href$="/hub/projector"]');
   assert.equal(await proj.count(), 1, 'the projector link points to /hub/projector');
   assert.deepEqual(await homeroomSeen(T.page), [], 'the menu');
   await T.page.keyboard.press('Escape');

@@ -100,7 +100,7 @@ test('the first-run guide at 1366, 820 and 390: six steps, Next and Skip, the bo
   IN.setSeen(teacher, 'tour', false);
   const { ctx, page, errors } = await open(teacher, `/class/${A.id}/hub`, LAPTOP);
   await page.waitForSelector('.hr-tourcard', { timeout: 8000 });
-  const want = ['Arrange seats like your room', "Your teacher's area", 'Hand out a lesson', 'My desk', "Ask Oomba for today's plan", 'Everyone to the Hub'];
+  const want = ['Arrange seats like your room', "Your teacher's area", 'Hand out a lesson', 'My desk', "Ask Oomba for today's plan", 'Start class'];
   for (const [i, title] of want.entries()) {
     await page.waitForFunction(x => (document.querySelector('.hr-tourh')?.textContent || '').includes(x), title);
     assert.match(await page.locator('.hr-tourstep').innerText(), new RegExp(`${i + 1} of 6`));
@@ -206,7 +206,7 @@ test('the student\'s intro card on a first desk (and the K-2 one with pictures a
   }
 });
 
-test('Needs a look: the chip in the top bar, the list in Today with reasons and actions, Seen; never on the projector', { timeout: 200000 }, async t => {
+test('Needs a look: the count on the rail\'s Today, the list in Today with reasons and actions, Seen; never on the projector', { timeout: 200000 }, async t => {
   if (skip) return t.skip(skip);
   IN.setSeen(teacher, 'tour', true);
   const yesterday = new Date(now() - 86400e3).toISOString().slice(0, 10);
@@ -214,12 +214,13 @@ test('Needs a look: the chip in the top bar, the list in Today with reasons and 
   assert.ok(AT.ask(eli, A, { kind: 'question', text: 'Which page do I read?' }, now() - 2 * 3600e3).ok);
   for (const [vp, tag] of [[LAPTOP, '1366'], [TABLET, '820'], [PHONE, '390']]) {
     const T = await open(teacher, `/class/${A.id}/hub`, vp, vp !== LAPTOP);
-    await T.page.waitForSelector('.hr-needchip');
-    assert.match(await T.page.locator('.hr-needchip').getAttribute('aria-label'), /Needs a look: 2 students/);
-    const color = await T.page.locator('.hr-needchip').evaluate(el => getComputedStyle(el).backgroundColor);
+    // (Needs a look's count is on the rail's Today button: docs/decisions.md "Hub layout: rail, drawers and dock")
+    await T.page.waitForSelector('#hr-rail [data-hrrail="today"] .hr-railn:not([hidden])');
+    assert.match(await T.page.locator('#hr-rail [data-hrrail="today"]').getAttribute('aria-label'), /Needs a look: 2 students/);
+    const color = await T.page.locator('#hr-rail [data-hrrail="today"]').evaluate(el => getComputedStyle(el).backgroundColor);
     assert.ok(!/rgb\((2[0-9]{2}), ([0-9]{1,2}), ([0-9]{1,2})\)/.test(color), 'calm, never red');
     await settle(T.page); await shot(T.page, `chip-${tag}`, { clip: { x: 0, y: 0, width: vp.width, height: Math.min(vp.height, 140) } });
-    await T.page.click('.hr-needchip');
+    await T.page.click('#hr-rail [data-hrrail="today"]');
     await T.page.waitForSelector('#hr-needs .hr-need');
     const list = await T.page.locator('#hr-needs').innerText();
     assert.match(list, /Dev Shah[\s\S]*3 handouts after due[\s\S]*check-in[\s\S]*Eli Moss[\s\S]*A question from home has waited 2 hours[\s\S]*Hands/);
@@ -231,11 +232,11 @@ test('Needs a look: the chip in the top bar, the list in Today with reasons and 
       await T.page.waitForSelector('.sheet');
       assert.match(await T.page.locator('#sheet-title').innerText(), /Dev/);
       await T.page.locator('.sheet .close').click();
-      if (!(await T.page.locator('#hr-needs').count())) await T.page.click('.hr-needchip');
+      if (!(await T.page.locator('#hr-needs').count())) await T.page.click('#hr-rail [data-hrrail="today"]');
       // Seen: off the list; the chip counts one
       await T.page.locator(`#hr-needs [data-hrneed="seen:${dev.id}:overdue:n3"]`).click();
       await T.page.waitForFunction(() => !/Dev Shah/.test(document.getElementById('hr-needs')?.textContent || ''));
-      await T.page.waitForFunction(() => /1 student/.test(document.querySelector('.hr-needchip')?.getAttribute('aria-label') || ''));
+      await T.page.waitForFunction(() => /1 student/.test(document.querySelector('#hr-rail [data-hrrail="today"]')?.getAttribute('aria-label') || ''));
       assert.match(await T.page.locator('#hr-needs').innerText(), /1 seen or snoozed/);
       // the projector: no chip, no list, no names
       const proj = await T.ctx.newPage();
@@ -302,7 +303,7 @@ test('Finish class: Oomba\'s follow-up card in the chat, names from the page; a 
   // the same card at 820 and 390 (the chat keeps it)
   for (const [vp, tag] of [[TABLET, '820'], [PHONE, '390']]) {
     const P2 = await open(teacher, `/class/${A.id}/hub`, vp, true);
-    await P2.page.waitForSelector('#hr-plan');
+    await P2.page.waitForSelector('#hr-rail [data-hrrail="plan"]');
     await P2.page.evaluate(async () => { const B = await import('/js/oomba-bus.js'); B.whenChat(c => c.setMode('open')); });
     await P2.page.waitForSelector('#oc .oc-follow');
     await P2.page.locator('#oc .oc-follow').last().evaluate(el => el.scrollIntoView({ block: 'start' }));

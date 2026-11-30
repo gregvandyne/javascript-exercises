@@ -20,12 +20,12 @@ export function tour(ctx) {
   const q = sel => document.querySelector(sel);
   const STEPS = {
     empty: { icon: '🌱', at: () => q('.hr-nostudents') || q('[data-hr="menu"]') },
-    seats: { icon: '🔀', at: () => q('[data-cv-acts="homeroom"] [data-hr="seats"]') || q('[data-hr="seats"]') },
+    seats: { icon: '🔀', at: () => q('#hr-rail [data-hrrail="seats"]') },
     area: { icon: '🧑‍🏫', at: () => q('.hr-area') },
-    // (a lesson in the panel when one is on screen, else the panel: on a phone, its strip along the bottom)
-    handout: { icon: '👆', at: () => { const p = q('#hr-panel'); const it = p && [...p.querySelectorAll('.hr-give')].find(visible); return it || p; } },
+    // (a lesson in the Lessons drawer when it is open, else the rail's Lessons button)
+    handout: { icon: '👆', at: () => { const p = q('#hr-panel:not([hidden])'); const it = p && [...p.querySelectorAll('.hr-give')].find(visible); return it || q('#hr-rail [data-hrrail="lessons"]') || p; } },
     mydesk: { icon: '🎒', at: () => q('#hr-tdesk') },
-    oomba: { icon: '💬', at: () => q('#hr-plan .hr-planpill') || q('#hr-plan') || q('#oc-bubble') },
+    oomba: { icon: '💬', at: () => q('#hr-rail [data-hroomba]') || q('#hr-plan .hr-planpill') || q('#oc-bubble') },
     golive: { icon: '🏫', at: () => q('[data-hr="golive"]') || q('[data-hr="menu"]') },
   };
   /** What the guide points at as it shows: a thing on the board only as far as the board shows it (it pans and zooms

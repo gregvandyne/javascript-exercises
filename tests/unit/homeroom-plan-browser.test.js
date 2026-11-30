@@ -127,12 +127,15 @@ test('1366 x 768: plan in the chat, Use this plan, Start, the pill counts down, 
   if (skip) return t.skip(skip);
   standIn();
   const { ctx, page, errors } = await open(teacher, `/class/${A.id}/hub`, { width: 1366, height: 768 });
-  await page.waitForSelector('[data-hrplan="ask"]');
+  // (the plan lives in the rail's Plan drawer; the top row has only the Now pill while a plan runs: docs/decisions.md
+  // "Hub layout: rail, drawers and dock")
+  await page.click('#hr-rail [data-hrrail="plan"]');
+  await page.waitForSelector('#hr-planmenu [data-hrplan="ask"]');
   await page.waitForTimeout(500);
-  assert.match(await page.locator('#hr-plan').innerText(), /Plan/);
-  assert.doesNotMatch(await page.locator('#cv-bar').getAttribute('class'), /cv-icons/, 'the bar keeps its words at 1366 (Arrange seats is in the ⋯ menu too)');
-  assert.ok(await pillFits(page));
-  await page.click('[data-hrplan="ask"]');
+  assert.match(await page.locator('#hr-planmenu').innerText(), /No plan for today yet/);
+  assert.equal(await page.locator('#hr-plan > *').count(), 0, 'no pill before a plan runs');
+  assert.doesNotMatch(await page.locator('#cv-bar').getAttribute('class'), /cv-icons/, 'the bar keeps its words at 1366');
+  await page.click('#hr-planmenu [data-hrplan="ask"]');
   await page.locator('#oc').waitFor();
   assert.match(await page.locator('#oc-sees').textContent(), /Room 4 Owls/);
   await askForPlan(page, 'Plan today on fractions');
@@ -151,21 +154,18 @@ test('1366 x 768: plan in the chat, Use this plan, Start, the pill counts down, 
   await page.locator('dialog.ob-dialog .btn-primary').click();
   await card.locator('.oc-state', { hasText: /Saved as/ }).waitFor({ timeout: 8000 });
   assert.equal(await card.locator('[data-act="planSave"]').count(), 0, 'Save plan is gone once the plan is saved');
-  // Use this plan: on desks; the pill shows Today with Start plan
+  // Use this plan: on desks; the Plan drawer shows it with Start plan
   await card.locator('button', { hasText: 'Use this plan' }).click();
-  await page.waitForSelector('#hr-plan [data-hrplan="start"]');
-  assert.match(await page.locator('#hr-plan').innerText(), /Fractions day/);
-  assert.match(await page.locator('#hr-plan [data-hrplan="menu"]').getAttribute('aria-label'), /Today's plan: Fractions day, 41 minutes/);
+  await page.waitForSelector('#hr-planmenu [data-hrplan="start"]');
+  assert.match(await page.locator('#hr-planmenu .hr-pm-h').innerText(), /Fractions day[\s\S]*41 min/);
   assert.ok(HO.boardView(A).handouts.length >= 4, 'the handouts are on desks');
   await page.locator('#oc [data-c="min"], #oc [data-c="close"]').first().click().catch(() => {});
-  await page.click('#hr-plan [data-hrplan="start"]');
+  await page.click('#hr-planmenu [data-hrplan="start"]');
   await page.waitForSelector('#hr-plan .hr-pp-run');
   const text1 = await page.locator('#hr-plan').innerText();
-  assert.match(text1, /Now[\s\S]*What is a fraction\?[\s\S]*\d:\d\d[\s\S]*Next:[\s\S]*Work time/);
-  assert.ok(await page.locator('#hr-plan [data-hrplan="more"]').isVisible() && await page.locator('#hr-plan [data-hrplan="next"]').isVisible(), '+5 min and Next while it runs');
-  const c1 = await page.locator('#hr-plan [data-hrclock]').textContent();
-  await page.waitForTimeout(2300);
-  assert.notEqual(await page.locator('#hr-plan [data-hrclock]').textContent(), c1, 'it counts down');
+  assert.match(text1, /Now[\s\S]*What is a fraction\?[\s\S]*\d+ min left[\s\S]*Next/);
+  assert.match(await page.locator('#hr-plan .hr-planpill').getAttribute('title'), /Next: Work time/);
+  assert.ok(await page.locator('#hr-planmenu [data-hrplan="more"]').isVisible() && await page.locator('#hr-plan [data-hrplan="next"]').isVisible(), '+5 min in the drawer, Next in the pill while it runs');
   assert.ok(await pillFits(page));
   await settle(page);
   await shot(page, '1366-pill');
@@ -176,7 +176,7 @@ test('1366 x 768: plan in the chat, Use this plan, Start, the pill counts down, 
   const up = await page.locator('#hr-plan').innerText();
   assert.match(up, /Time's up[\s\S]*What is a fraction\?/);
   assert.match(await page.locator('#hr-plan .hr-planpill').getAttribute('title'), /About 4 min behind/);
-  const bg = await page.locator('#hr-plan .hr-pp-run').evaluate(el => getComputedStyle(el).backgroundColor);
+  const bg = await page.locator('#hr-plan .hr-nowpill.up').evaluate(el => getComputedStyle(el).backgroundColor);
   assert.equal(bg, 'rgb(255, 210, 63)', 'Spark yellow, never red');
   await page.waitForTimeout(1500);
   assert.match(await page.locator('#hr-plan').innerText(), /What is a fraction\?/, 'never moves on by itself');
@@ -187,7 +187,6 @@ test('1366 x 768: plan in the chat, Use this plan, Start, the pill counts down, 
   await page.waitForSelector('.hr-planmenu');
   assert.match(await page.locator('.hr-planmenu').innerText(), /About 4 minutes behind[\s\S]*What is a fraction\?[\s\S]*Work time[\s\S]*Simon says/);
   await shot(page, '1366-menu');
-  await page.keyboard.press('Escape');
   // the projector: Now / Next, nothing else
   const proj = await ctx.newPage();
   await proj.goto(`${BASE}/class/${A.id}/hub/projector`);
@@ -200,8 +199,8 @@ test('1366 x 768: plan in the chat, Use this plan, Start, the pill counts down, 
   await page.waitForFunction(() => /Work time/.test(document.querySelector('#hr-plan .hr-pp-l1')?.textContent || ''));
   assert.equal(await page.locator('#hr-plan .hr-pp-run.up').count(), 0);
   const before = await page.locator('#hr-plan [data-hrclock]').textContent();
-  await page.click('#hr-plan [data-hrplan="more"]');
-  await page.waitForFunction(b => { const m = /^(\d+):/.exec(document.querySelector('#hr-plan [data-hrclock]')?.textContent || ''); return m && Number(m[1]) >= Number(b.split(':')[0]) + 4; }, before);
+  await page.click('#hr-planmenu [data-hrplan="more"]');
+  await page.waitForFunction(b => { const m = /^(\d+) min/.exec(document.querySelector('#hr-plan [data-hrclock]')?.textContent || ''); return m && Number(m[1]) >= Number(/^(\d+)/.exec(b)[1]) + 4; }, before);
   // a desk sees Now (no clock)
   const kid = await open(kids[0], `/class/${A.id}/desk`, { width: 1180, height: 820 });
   await kid.page.waitForSelector('#hd-now:not([hidden])');
@@ -225,7 +224,10 @@ test('1366 x 768: plan in the chat, Use this plan, Start, the pill counts down, 
   await page.waitForSelector('#hr-live[hidden]', { state: 'attached' });
   assert.equal(H.liveOf(A.id), null, 'class ended');
   assert.ok(HO.boardView(A).handouts.length >= 4, 'unfinished handouts stay on desks');
-  assert.match(await page.locator('#hr-plan').innerText(), /Class finished/);
+  await page.locator('.sheet .close').click().catch(() => {});
+  if (await page.getAttribute('#hr-rail [data-hrrail="plan"]', 'aria-pressed') !== 'true') await page.click('#hr-rail [data-hrrail="plan"]');
+  await page.waitForFunction(() => /Class finished/.test(document.getElementById('hr-planmenu')?.textContent || ''));
+  assert.equal(await page.locator('#hr-plan > *').count(), 0, 'no Now pill once class is finished');
   assert.ok(await noSideways(page));
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -235,8 +237,9 @@ test('a tablet, 820 wide: the card, the pill, Time\'s up and the summary fit, no
   if (skip) return t.skip(skip);
   standIn();
   const { ctx, page, errors } = await open(teacher, `/class/${T.id}/hub`, { width: 820, height: 1180 }, true);
-  await page.waitForSelector('[data-hrplan="ask"]');
-  await page.tap('[data-hrplan="ask"]');
+  await page.tap('#hr-rail [data-hrrail="plan"]');
+  await page.waitForSelector('#hr-planmenu [data-hrplan="ask"]');
+  await page.tap('#hr-planmenu [data-hrplan="ask"]');
   await page.locator('#oc').waitFor();
   await askForPlan(page, 'Plan today on fractions');
   const card = page.locator('.oc-plan').last();
@@ -283,7 +286,7 @@ test('a phone, 390 wide, a live class: the pill is its clock, its menu has the r
   try {
     const { ctx, page, errors } = await open(teacher, `/class/${T.id}/hub`, { width: 390, height: 844 }, true);
     await page.waitForSelector('#hr-plan .hr-pp-run');
-    await page.waitForSelector('#hr-livebtns .hr-pausebtn');
+    await page.waitForSelector('#hr-dock [data-hr="pause"]');
     await page.waitForTimeout(300);
     const clipped = await page.evaluate(() => {
       const bar = document.getElementById('cv-bar'), out = [];
@@ -297,7 +300,7 @@ test('a phone, 390 wide, a live class: the pill is its clock, its menu has the r
       return out;
     });
     assert.deepEqual(clipped, []);
-    assert.match(await page.locator('#hr-plan [data-hrclock]').innerText(), /^\d+:\d\d$/);
+    assert.match(await page.locator('#hr-plan [data-hrclock]').innerText(), /^\d+ min left$/);
     await page.tap('#hr-plan [data-hrplan="menu"]');
     await page.waitForSelector('.hr-planmenu [data-hrplan="next"]');
     const mb = await page.locator('.hr-planmenu').boundingBox();

@@ -155,9 +155,12 @@ test('with a mouse a game can be dragged onto a desk; the board at 1366 x 768 an
   await ctx.close();
   const P = await open(teacher, `/class/${cls.id}/hub`, { width: 390, height: 844 }, true);
   await P.page.waitForSelector('.hr-desk');
-  // (a phone's strip opens the whole catalog in a sheet: Find lessons; a lesson picked there is picked)
+  // (a phone: the rail's Lessons drawer, then Find lessons opens the whole catalog in a sheet; a lesson picked there
+  // is picked and the drawer steps aside for the tap on a desk)
+  await P.page.tap('#hr-rail [data-hrrail="lessons"]');
   await P.page.tap('[data-hr="catalog"]');
   await P.page.tap(`.hr-csheet [data-hritem="${lab.id}"]`);
+  await P.page.waitForSelector('#hr-panel', { state: 'hidden' });
   await P.page.waitForSelector('#hr-givebar:not([hidden])');
   assert.ok(await noSideways(P.page));
   await settle(P.page); await shot(P.page, 'teacher-picked-phone');

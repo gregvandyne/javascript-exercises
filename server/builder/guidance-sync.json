@@ -73,7 +73,7 @@
       "id": "chat-actions",
       "watch": ["server/services/companion*.js", "server/services/companion-actions/**"],
       "guidance": ["server/services/companion.js (the system prompt and TOOLS)", "server/services/companion-*.js and companion-actions/*.js (each tool's description)"],
-      "note": "The system prompt and each tool's description say what the chat does. The build card line: steps only go forward, a still picture that plays full screen, Play full screen and Open in Studio."
+      "note": "The system prompt and each tool's description say what the chat does. The build card line: steps only go forward, a still picture that plays full screen, Play full screen and Open in Studio. The Hub: Start class and End class on the dock, the rail's drawers (Lessons, Plan, Groups, Seats, Today, Supports), the rest in the dock's More, its how-tos (hub-*) and proposeNavigation to a class's Hub; a class's tabs are Overview, Hub, Dashboard."
     },
     {
       "id": "chat-acts-on",

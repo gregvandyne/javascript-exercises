@@ -19188,3 +19188,47 @@ scan" and worried that it meant a safety problem, or a glitch. It meant neither.
 - Tests: tests/unit/companion-build.test.js (the repair loop, step by step, and the high-water mark),
   tests/unit/companion-build-browser.test.js (the card through a repair loop, the still picture playing full screen, the
   buttons at a 360px and a 560px chat), tests/unit/companion-studio-browser.test.js (the Laptop size).
+
+## Hub layout: rail, drawers and dock (30 Nov)
+
+The owner chose a new teacher layout for the Hub from a mockup, after five complaints at about 1000px: the live pill
+overlapped the plan button, the Oomba chat docked as a side panel that squeezed the page so the toolbar fell to small
+unlabeled icons, End class was hidden in the ⋯ menu, the left panel was cramped, and the page needed better order.
+
+- **Top row**: the class switcher and Overview | Hub | Dashboard (switching stays seamless), then only the day plan's
+  Now pill ("Now: <part> · 6 min left · Next", while a plan runs) and the live status ("● Live · 24 min · 22 of 24
+  here"). No other tools there, so nothing in it can crowd or overlap.
+- **Rail** (92px, Hub view only): Lessons, Plan, Groups, Seats, Today, Supports, Oomba at the foot. Big labeled buttons.
+  Each opens ONE drawer (380px; 320px under 1200px) beside the rail; the open one again or its ✕ closes it. The drawer
+  is kept per teacher (localStorage `hr-drawer:<user>`). The board keeps the rest of the width; under 900px the drawer
+  floats over the board (none at first; a tap on the board or picking a card closes it). The existing features moved in
+  as they were: Lessons is the old left panel (hand-out chips, search, grade, filters that now wrap, the catalog in two
+  columns, Reading, Class flow, Board tools); Plan is the plan pill's old menu (parts, Start, +5 min, Next, Finish class,
+  the week strip); Groups is the groups sheet; Seats is Arrange seats (Done closes it); Today is Today at a glance (with
+  Needs a look's count on the rail button); Supports lists every student's supports and opens their desk's menu. An
+  aide's rail: Plan, Today, Supports, read only as before.
+- **Dock** (Zoom or Teams style, `role="toolbar"`, floating at the board's foot): while live, Hands (count, yellow when
+  hands are up), Pause screens, Bring to me / Back to desks, Look (a picker of students at their desks; the look and its
+  indicator are the desk tap's), Projector, More, a divider and a red End class (same question and Finish class flow).
+  Before class: Start class (Spark), Sign-in code, Projector, More. **Rule: never bare icons.** On a computer what does
+  not fit moves into More with its words (Projector first, then Look or Sign-in code, Bring, Pause); on a phone or
+  tablet the dock scrolls sideways inside itself, never the page. It is kept clear of the Oomba bubble's corner.
+- **Every old action has a home**: toolbar Live dot → top-row status; plan pill, +5 min, Next → Now pill and Plan drawer;
+  Needs a look chip and Today → the Today drawer and its rail count; Hands → dock; Everyone to the Hub → Start class;
+  Bring everyone to me / Back to desks, Pause / Unpause → dock; Arrange seats → Seats; ⋯ menu's Groups → Groups (and the
+  Lessons drawer's Groups link); Students sign in → dock (before class) and More (while live); Projector view → dock;
+  End class → dock; Aides, Sub link for today, K-2 desks, Parents' view, Students draw on the room, Show me around, Host
+  a live lesson → More. Aides keep their limits (no Start or End class; the server refuses them anyway).
+- **The Oomba chat over the board, in the Hub only**: the Hub sets `body.oc-float` while it is on screen and the CSS
+  variables `--oc-float-top` and `--oc-float-bottom` (the board's top, just above the dock). public/css/companion.css
+  then floats the panel (its usual width, rounded, the wide panel's shadow, above the board) and drops the page margin
+  that made room for it, so the board never narrows. The width handle (#768) still widens it. Overview, Dashboard and
+  every other page are unchanged. The rail's Oomba button and the bubble both open it.
+- **The Classroom tab is Overview** (the owner, same day), and the tabs read Overview | Hub | Dashboard. Only the label
+  and the order changed: the view's id stays `classroom`, its routes (`/class/<id>`, `?view=`, `?tab=`) and the view
+  that opens by default stay, so links and saved state keep working. "Overview" is translated as a class's overview
+  over weeks in every locale, and so are the Hub's words that named that tab (Today's "Open Overview", a handout
+  "Assigned in Overview"). The site's top Classroom link (the teacher's home) and Google Classroom keep their names.
+- Tests: tests/unit/hub-layout-browser.test.js (one drawer at a time and kept after a reload, Start class before and End
+  class during live, the chat over the board with the board's width unchanged and above the dock, 1024 and 390 with no
+  bare icons and nothing sideways, dark mode).

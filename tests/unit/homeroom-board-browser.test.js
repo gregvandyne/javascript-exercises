@@ -202,7 +202,7 @@ test('a pen line: selected by tapping near it, scaled from a corner, deleted wit
   await ctx.close();
 });
 
-test('the ⋯ menu opens fully inside the screen: phone, a narrow window (wrapped top bar), a Chromebook, live on a laptop', { timeout: 120000 }, async t => {
+test('the dock\'s More opens fully inside the screen: phone, a narrow window (wrapped top bar), a Chromebook, live on a laptop', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   const inside = page => page.evaluate(() => {
     const r = document.querySelector('#hr-menu .rm-menu').getBoundingClientRect();
@@ -218,9 +218,9 @@ test('the ⋯ menu opens fully inside the screen: phone, a narrow window (wrappe
       assert.ok(r.ok, `${name} ${vp.width}x${vp.height}${live ? ' live' : ''}: the menu is inside the screen ${JSON.stringify(r)}`);
       if (!live && vp.width > 500) await shot(page, `${name}-menu-${vp.width}x${vp.height}`);
       // the sheets it opens are inside the screen too
-      await page.click('#hr-menu [data-hr="groups"]'); await page.waitForSelector('.sheet'); await page.waitForTimeout(500);
+      await page.click('#hr-menu [data-hr="k2"]'); await page.waitForSelector('.sheet'); await page.waitForTimeout(500);
       const sh = await page.evaluate(() => { const r = document.querySelector('.sheet').getBoundingClientRect(); return r.left >= 0 && r.top >= 0 && r.right <= innerWidth && r.bottom <= innerHeight + 1; });
-      assert.ok(sh, `${name} ${vp.width}: the Groups sheet is inside the screen`);
+      assert.ok(sh, `${name} ${vp.width}: the K-2 desks sheet is inside the screen`);
       await page.keyboard.press('Escape');
       if (live) { H.setLive(teacher, cls, 'end'); }
       assert.deepEqual(errors, [], name);

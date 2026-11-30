@@ -2380,7 +2380,7 @@
         "roomOpen": "ルームは開いています",
         "roomClosed": "ルームは今は閉じています",
         "openRoom": "ルームを開く",
-        "fromClassroom": "Classroom で課題になっています。変更や削除はそちらで。",
+        "fromClassroom": "「概要」で課題になっています。変更や削除はそちらで。",
         "oneToolBusy": "{tool} が今机に出ています。一度に使える教具は一つです: {next} を配るには、すべての机から外してください。",
         "oneToolRoom": "このクラスで {tool} のルームが開いています。一度に一つのルームだけです: {next} を配るには終了してください。",
         "takeOffAll": "すべての机から外す",
@@ -2482,8 +2482,36 @@
       },
       "lib": {
         "notMine": "マイライブラリのアクティビティと授業計画は、生徒の机に配ります。机、グループ、またはクラス全員をタップしてください。",
-        "planEyebrow": "授業計画 · Classroom から",
-        "planLead": "Classroom にあるとおりに机に届きます。各ステップはその順番で、採点は計画のとおりです。"
+        "planEyebrow": "授業計画 · 「概要」から",
+        "planLead": "「概要」にあるとおりに机に届きます。各ステップはその順番で、採点は計画のとおりです。"
+      },
+      "hub": {
+        "rail": {
+          "lessons": "レッスン",
+          "plan": "プラン",
+          "groups": "グループ",
+          "seats": "座席",
+          "today": "今日",
+          "supports": "サポート",
+          "oomba": "Oomba"
+        },
+        "close": "パネルを閉じる",
+        "noChat": "このアカウントでは Oomba チャットが使えません。",
+        "live": "ライブ",
+        "liveMin": "{count}分",
+        "here": "{of}人中{here}人",
+        "liveLabel": "ライブ授業、{count}分",
+        "liveLabelHere": "ライブ授業、{count}分、{of}人中{here}人",
+        "bring": "集める",
+        "look": "見る",
+        "lookLabel": "児童の画面を見る",
+        "lookTitle": "画面を見る",
+        "lookLead": "席にいる児童をタップすると、その画面を見られます。",
+        "lookNone": "いま席にいる児童はいません。",
+        "startClass": "授業を始める",
+        "signin": "サインインコード",
+        "projector": "プロジェクター",
+        "more": "その他"
       }
     },
     "stories": {
@@ -4824,7 +4852,8 @@
         "class": "{name}",
         "sheet": "「{name}」",
         "board": "{name}のボード",
-        "book": "本「{name}」"
+        "book": "本「{name}」",
+        "hub": "{name}のハブ"
       },
       "which": {
         "dashboard": "どのクラスのダッシュボードですか?",
@@ -6216,8 +6245,8 @@
         "stuck": "つまずき中",
         "notStarted": "まだ",
         "none": "今日はまだ何も配っていません。",
-        "weeks": "何週間かの進み具合は「クラス」タブで見られます。",
-        "classroom": "クラスを開く",
+        "weeks": "何週間かの進み具合は「概要」タブで見られます。",
+        "classroom": "概要を開く",
         "setDone": "完了 · {n} 問中 {right} 問が一回目で正解",
         "setAt": "{n} 問中 {i} 問目 · 一回目で {right} 問正解",
         "toolOpen": "{count, plural, other {# 人が開いています}}",
@@ -6327,7 +6356,10 @@
       "follow": {
         "ready": "次の授業日に向けたOombaの短いふりかえりがチャットにあります。",
         "open": "Oombaを開く"
-      }
+      },
+      "minLeft": "のこり{count}分",
+      "secLeft": "のこり{time}",
+      "noPlan": "今日のプランはまだありません。"
     },
     "homeroom-due": {
       "label": "期限",
@@ -6405,8 +6437,8 @@
         "mydeskText": "レッスンやツールをここに置いて、先に試せます。児童生徒には「わたしの机」は見えません。",
         "oombaTitle": "今日の計画をOombaに頼む",
         "oombaText": "教える内容をOombaに伝えると、計画を作ります。「この計画を使う」をタップするまで、机には何も届きません。",
-        "goliveTitle": "みんなハブへ",
-        "goliveText": "ここで授業を始めます。共有の端末では、児童生徒が/hrを開き、かんたんサインインのコードを入れます。コードは⋯メニューの「児童生徒のサインイン」にあります。"
+        "goliveTitle": "授業を始める",
+        "goliveText": "下のバーの「授業を始める」で授業を始めます。共有端末では児童が /hr を開いてクイックサインインコードを入力します。バーの「サインインコード」で表示できます。"
       }
     },
     "homeroom-intro": {
@@ -6600,7 +6632,13 @@
       "handouts": "このつくえの配布物",
       "notebook": "ノート",
       "lookAt": "このつくえを見る",
-      "hasSupports": "{name} のサポート:{what}"
+      "hasSupports": "{name} のサポート:{what}",
+      "noStudents": "このクラスにはまだ児童がいません。",
+      "supDrawerLead": "サポートはその児童の席のすべての課題に使われます。児童をタップして変更できます。",
+      "supDrawerLeadAide": "児童をタップするとサポートを見られます。変更できるのはクラスの先生だけです。",
+      "supDrawerCount": "サポートのある児童: {total}人中{count}人",
+      "supDrawerOpen": "{name}: サポートと席",
+      "supNone": "サポートなし"
     },
     "notebook": {
       "teacherReads": "各クラスの先生は、そのクラスのタブのメモを読めます。自分で作ったタブは非公開のままです。"
@@ -16917,7 +16955,7 @@
     "tabs": {
       "label": "クラスの表示",
       "homeroom": "ハブ",
-      "classroom": "クラスルーム",
+      "classroom": "概要",
       "dashboard": "ダッシュボード"
     },
     "panel": {
@@ -17274,7 +17312,10 @@
       "asked": "お願いを送りました。許可されると画面が表示されます。",
       "inRoom": "教室にいるので、画面はもう見えています。",
       "allowed": "もう許可されているので、画面はもう見えています。"
-    }
+    },
+    "rail": "Hub のパネル",
+    "closePanel": "パネルを閉じる",
+    "dock": "授業の操作"
   },
   "flash": {
     "results": {

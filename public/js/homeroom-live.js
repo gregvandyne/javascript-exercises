@@ -5,9 +5,9 @@
 //     up; a desk whose student is not here fades. No ranking, no red alarms.
 //   - cursors: each student's named cursor moves around their own desk (played back from the samples the desk sent, a
 //     couple of seconds behind); above 30 students, presence only (the server says so).
-//   - ✋ Hands in the top bar (a count badge): the hands up in the order raised, Answered, the hall pass (Give hall pass
+//   - ✋ Hands in the Hub's dock (a count badge): the hands up in the order raised, Answered, the hall pass (Give hall pass
 //     or Not now, who has it and for how long, who is next, "X is back", how long the pass lasts).
-//   - 📊 Today: each handout handed out today (or since class started), Done / Working / Stuck / Not started as a
+//   - 📊 Today (the rail's Today drawer): each handout handed out today (or since class started), Done / Working / Stuck / Not started as a
 //     stacked bar, the Needs a look names, and the way to the Classroom tab for longer-term progress.
 //   - tapping a desk (or its status chip) while live: a look at that student's desk in summary (current handout and how
 //     far, their pad as a read-only drawing, their last activity), with Lock desk, Hide cursor and "I'm coming over".
@@ -16,7 +16,7 @@
 //     cursor; Today lists who is here, absent or at home (the teacher and a sub change it, an aide only sees it); Hands
 //     also holds questions sent from home, marked At home, answered from there (even when class isn't live).
 //   - Needs a look (docs/decisions.md "Homeroom: onboarding, Needs a look, Oomba follow-ups"; services/homeroom-look.js):
-//     a small count chip in the top bar and a calm list in Today (alphabetical, never ranked): each student with the
+//     a small count on the rail's Today button and a calm list in Today (alphabetical, never ranked): each student with the
 //     reasons in plain words, a suggested action as a button, Seen and Snooze today (the teacher's), and Ask Oomba to
 //     sum this up (the chat gets "Student A", never a name). From the pulse while live, else asked every minute.
 // Nothing here is ever on the projector (its page and poll carry only the teacher's area and the live state).
@@ -35,7 +35,8 @@ const PAD = { w: 900, h: 600 };
 
 /**
  * ctx: { D, H, th, api2, worldEl, setHo(ho), renderLive(), deskSheet(sid), groupOf(sid), nameOfId(sid), teamOf(sid),
- * handout(id) }. -> { paint, topButtons, onLive, click(e) -> true when it took the click, polling() }
+ * handout(id), todayEl() (the Today drawer's body while it is open), openToday() }. -> { paint, dockState, here, lookable,
+ * onLive, click(e) -> true when it took the click, polling() }
  */
 export function liveBoard(ctx) {
   const { D, H } = ctx;
@@ -171,12 +172,21 @@ export function liveBoard(ctx) {
   const asks = () => ((LV.data && LV.data.asks) || (H.ho && H.ho.asks) || []).map(x => ({ ...x, name: x.name || ctx.nameOfId(x.sid) }));
   const handsCount = () => (LV.data ? LV.data.hands.length : 0) + asks().length;
   const handsOn = () => live() || asks().length > 0;
-  function topButtons() {
-    const n = handsCount(), k = (LV.needs.items || []).length;
-    // Needs a look's count (never on the projector): calm and small, it opens Today at the list
-    const need = k ? btn(`btn hr-chunk hr-needchip${LV.open === 'today' ? ' on' : ''}`, `data-hrneeds="1" aria-label="${esc(tk('chip', { count: k }))}" title="${esc(tk('chip', { count: k }))}"`, `${iconHtml('🔎', { size: 16 })}<span class="hr-needcnt">${k}</span>`) : '';
-    return `${need}${btn(`btn hr-chunk hr-todaybtn${LV.open === 'today' ? ' on' : ''}`, `data-hrpanel="today" aria-expanded="${LV.open === 'today'}" aria-label="${esc(tl('today.title'))}"`, `${iconHtml('📊', { size: 18 })}<span class="hr-hidephone"> ${esc(tl('today.button'))}</span>`)}
-      ${handsOn() ? btn(`btn hr-chunk hr-handsbtn${LV.open === 'hands' ? ' on' : ''}`, `data-hrpanel="hands" aria-expanded="${LV.open === 'hands'}" aria-label="${esc(tl('hands.label', { count: n }))}"`, `${iconHtml('✋', { size: 18 })}<span class="hr-hidephone"> ${esc(tl('hands.button'))}</span>${n ? `<span class="hr-count" aria-hidden="true">${n}</span>` : ''}`) : ''}`;
+  /** What the Hub's dock shows (public/js/homeroom-hub.js): Hands with its count, whether its panel is open, and
+   *  Needs a look's count (the rail's Today button carries it). */
+  function dockState() {
+    return { hands: handsCount(), handsOn: handsOn(), handsOpen: LV.open === 'hands', needs: (LV.needs.items || []).length, looking: !!LV.look };
+  }
+  /** Who is here while live: desks with a status other than Not here, of the class (absent students left out). */
+  function here() {
+    if (!live() || !LV.data) return null;
+    const dd = desks(), list = H.students.filter(s => ctx.att(s.id) !== 'absent');
+    return { here: list.filter(s => dd[s.id] && dd[s.id].st && dd[s.id].st !== 'away').length, of: list.length };
+  }
+  /** Students at their desks now (Look's picker): alphabetical, never ranked. */
+  function lookable() {
+    const dd = desks();
+    return H.students.filter(s => dd[s.id] && dd[s.id].st && dd[s.id].st !== 'away' && !dd[s.id].home).sort((a, b) => a.name.localeCompare(b.name));
   }
   function panelEl() {
     let el = document.getElementById('hr-flpanel');
@@ -258,7 +268,7 @@ export function liveBoard(ctx) {
     return `<details class="hr-attbox"${n('absent') || n('home') ? '' : ''}><summary><b>${iconHtml('📋', { size: 18 })} ${esc(tl('att.title'))}</b> <span class="small muted">${esc(tl('att.counts', { here: list.length - n('absent') - n('home'), absent: n('absent'), home: n('home') }))}</span></summary>
       <p class="small muted">${esc(tl('att.lead'))}</p><ul class="plain hr-attlist">${list.map(s => `<li class="${ctx.att(s.id) ? `hr-att-${ctx.att(s.id)}` : ''}"><bdi>${esc(s.name)}</bdi>${seg(s)}</li>`).join('')}</ul></details>`;
   }
-  function todayHtml() {
+  function todayHtml(inDrawer = false) {
     const list = todayHandouts(), dd = desks();
     const rows = list.map(h => {
       let done = 0, stuck = 0, work = 0, total = 0, absent = 0;
@@ -277,7 +287,7 @@ export function liveBoard(ctx) {
         <div class="hr-tgbar" role="img" aria-label="${esc(tl('today.barLabel', { done, work, stuck, none }))}"><i class="d" style="width:${pc(done)}%"></i><i class="w" style="width:${pc(work)}%"></i><i class="s" style="width:${pc(stuck)}%"></i></div>
         <p class="hr-tgnums small">${esc(tl('today.nums', { done, work, stuck, none }))}${absent ? ` · ${esc(tl('att.nAbsent', { count: absent }))}` : ''}</p>${h.reading ? readingRows(h) : h.manip ? manipRows(h) : ''}</li>`;
     }).join('') + toolsToday();
-    return `<header class="hr-flhead"><h2 id="hr-flh">${iconHtml('📊', { size: 20 })} ${esc(tl('today.title'))}</h2>${btn('iconbtn hr-flclose', `data-hrpanel="" aria-label="${esc(tl('close'))}"`, iconHtml('✖️', { size: 16 }))}</header>
+    return `${inDrawer ? '' : `<header class="hr-flhead"><h2 id="hr-flh">${iconHtml('📊', { size: 20 })} ${esc(tl('today.title'))}</h2>${btn('iconbtn hr-flclose', `data-hrpanel="" aria-label="${esc(tl('close'))}"`, iconHtml('✖️', { size: 16 }))}</header>`}
       <p class="small muted">${esc(live() ? tl('today.leadLive') : tl('today.lead'))}</p>
       ${rows ? `<ol class="plain hr-tglist">${rows}</ol><div class="hr-tgkey" aria-hidden="true"><span><i class="d"></i>${esc(tl('today.done'))}</span><span><i class="w"></i>${esc(tl('today.working'))}</span><span><i class="s"></i>${esc(tl('today.stuck'))}</span><span><i></i>${esc(tl('today.notStarted'))}</span></div>` : `<p class="muted">${esc(tl('today.none'))}</p>`}
       ${needsHtml()}
@@ -314,7 +324,7 @@ export function liveBoard(ctx) {
   }
   async function pollNeeds() {
     if (live() || LV.paused || document.hidden) return;
-    try { const r = await api(ctx.api2('needs'), { background: true }); if (JSON.stringify(r) !== JSON.stringify(LV.needs)) { LV.needs = r; ctx.renderLive(); if (LV.open === 'today') renderPanel(); } } catch { /* the next minute */ }
+    try { const r = await api(ctx.api2('needs'), { background: true }); if (JSON.stringify(r) !== JSON.stringify(LV.needs)) { LV.needs = r; ctx.renderLive(); renderToday(); } } catch { /* the next minute */ }
   }
   setInterval(pollNeeds, 60000);
   function needsGo(v) {
@@ -335,16 +345,28 @@ export function liveBoard(ctx) {
     const el = panelEl();
     if (LV.open === 'hands' && !handsOn()) LV.open = '';
     el.hidden = !LV.open;
-    if (!LV.open) { el.innerHTML = ''; return; }
-    // keep the focus where it was across the 2 s refresh
-    const f = document.activeElement && el.contains(document.activeElement) ? [...el.querySelectorAll('button,a')].indexOf(document.activeElement) : -1;
-    el.setAttribute('aria-labelledby', 'hr-flh');
+    if (!LV.open) el.innerHTML = '';
+    else {
+      // keep the focus where it was across the 2 s refresh
+      const f = document.activeElement && el.contains(document.activeElement) ? [...el.querySelectorAll('button,a')].indexOf(document.activeElement) : -1;
+      el.setAttribute('aria-labelledby', 'hr-flh');
+      el.innerHTML = handsHtml();
+      if (f >= 0) el.querySelectorAll('button,a')[f]?.focus();
+    }
+    renderToday();
+  }
+  /** Today at a glance, in the Hub's Today drawer while it is open (ctx.todayEl()). */
+  function renderToday() {
+    const el = ctx.todayEl ? ctx.todayEl() : null; if (!el) return;
+    const f = document.activeElement && el.contains(document.activeElement) ? [...el.querySelectorAll('button,a,summary')].indexOf(document.activeElement) : -1;
     const attOpen = !!el.querySelector('.hr-attbox[open]');
-    el.innerHTML = LV.open === 'hands' ? handsHtml() : todayHtml();
+    el.innerHTML = todayHtml(true);
     if (attOpen || LV.attOpen) el.querySelector('.hr-attbox')?.setAttribute('open', '');
-    if (f >= 0) el.querySelectorAll('button,a')[f]?.focus();
+    if (f >= 0) el.querySelectorAll('button,a,summary')[f]?.focus();
   }
   function openPanel(k) {
+    // Today is a drawer of the Hub's rail; Hands floats over the board
+    if (k === 'today') { if (ctx.openToday) ctx.openToday(); return; }
     LV.open = LV.open === k ? '' : k;
     renderPanel(); ctx.renderLive();
     if (LV.open) panelEl().querySelector('button,a')?.focus();
@@ -486,7 +508,7 @@ export function liveBoard(ctx) {
   // ---------------------------------------------------------------- clicks
   function click(e) {
     const p = e.target.closest('[data-hrpanel]'); if (p) { openPanel(p.dataset.hrpanel); return true; }
-    if (e.target.closest('[data-hrneeds]')) { if (LV.open !== 'today') openPanel('today'); const el = document.getElementById('hr-needs'); el?.scrollIntoView({ block: 'nearest' }); el?.querySelector('button')?.focus(); return true; }
+    if (e.target.closest('[data-hrneeds]')) { openPanel('today'); const el = document.getElementById('hr-needs'); el?.scrollIntoView({ block: 'nearest' }); el?.querySelector('button')?.focus(); return true; }
     const nd = e.target.closest('[data-hrneed]'); if (nd) { needsAct(nd.dataset.hrneed); return true; }
     const ng = e.target.closest('[data-hrneedgo]'); if (ng) { needsGo(ng.dataset.hrneedgo); return true; }
     if (e.target.closest('[data-hrneedask]')) { askOomba(); return true; }
@@ -509,7 +531,7 @@ export function liveBoard(ctx) {
     look(desk.dataset.sid); return true;
   }
   return {
-    paint, topButtons, click, tapDesk, look,
+    paint, dockState, here, lookable, click, tapDesk, look, renderToday,
     /** Attendance changed (step 4c): the desks' marks and the open panel again. */
     refresh() { paint(); renderPanel(); ctx.renderLive(); },
     /** Live class started or ended on this page. */

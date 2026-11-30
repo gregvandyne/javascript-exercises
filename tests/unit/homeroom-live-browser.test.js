@@ -153,11 +153,11 @@ test('live class: desk status and cursors on the board, a hand raised and answer
   await T.page.click('[data-hrpanel="hands"]');
 
   // ---- 📊 Today
-  await T.page.click('[data-hrpanel="today"]');
+  await T.page.click('#hr-rail [data-hrrail="today"]');
   await T.page.waitForSelector('.hr-tg');
   assert.match(await T.page.locator('.hr-tg').first().innerText(), /Fraction Pizza[\s\S]*of 8 done/);
-  assert.equal(await T.page.locator('.hr-fl a[href$="/progress"]').count(), 1);
-  await T.page.click('[data-hrpanel="today"]');
+  assert.equal(await T.page.locator('#hr-dr-today a[href$="/progress"]').count(), 1);
+  await T.page.click('#hr-rail [data-hrrail="today"]');
 
   // ---- look at a student's desk, lock it
   await T.page.click(`.hr-desk[data-sid="${ada.id}"] .hr-lvchip`);
@@ -189,11 +189,11 @@ test('live class: desk status and cursors on the board, a hand raised and answer
   fakePulse(dev, { where: 'game', on: ho.classLesson.id, idle: 30 });
   for (const k of [ada, ben, cleo, eli]) fakePulse(k, { where: 'desk', idle: 4 });
   await T.page.waitForSelector(`.hr-desk[data-sid="${dev.id}"] .hr-lvflag`, { timeout: 8000 });
-  await T.page.click('[data-hrpanel="today"]');
+  await T.page.click('#hr-rail [data-hrrail="today"]');
   await T.page.waitForSelector('.hr-tgflag:has-text("Dev")', { timeout: 8000 });
   await shot(T.page, 'teacher-today-panel-laptop');
 
-  await T.page.click('[data-hrpanel="today"]');
+  await T.page.click('#hr-rail [data-hrrail="today"]');
 
   // a tablet board too
   const T2 = await open(teacher, `/class/${cls.id}/hub`, TABLET, true);
@@ -217,7 +217,7 @@ test('phones: the board live and the desk with the hand menu and the hall pass, 
   const box = await T.page.locator('#hr-flpanel').boundingBox();
   assert.ok(box.x >= 0 && box.x + box.width <= PHONE.width + 1, 'the panel fits');
   await shot(T.page, 'teacher-hands-panel-phone');
-  await T.page.click('[data-hrpanel="today"]'); await T.page.waitForSelector('.hr-tg');
+  await T.page.click('#hr-rail [data-hrrail="today"]'); await T.page.waitForSelector('.hr-tg');
   await shot(T.page, 'teacher-today-panel-phone');
   const A = await open(ada, `/class/${cls.id}/desk`, PHONE, true);
   await A.page.waitForSelector('.hd-handbtn');
@@ -240,7 +240,7 @@ test('phones: the board live and the desk with the hand menu and the hall pass, 
   await E.page.waitForSelector('.hd-note:has-text("You’re next")', { timeout: 10000 });
   assert.ok(await noSideways(E.page) <= 0);
   await shot(E.page, 'student-youre-next-phone');
-  await T.page.click('[data-hrpanel="today"]');
+  await T.page.click('#hr-rail [data-hrrail="today"]');
   await T.page.click(`.hr-desk[data-sid="${ada.id}"] .hr-lvchip`);
   await T.page.waitForSelector('.hr-look'); await T.page.waitForTimeout(600);
   assert.ok(await noSideways(T.page) <= 0, 'look panel');

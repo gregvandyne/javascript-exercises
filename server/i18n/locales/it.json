@@ -2381,7 +2381,7 @@
         "roomOpen": "Stanza aperta",
         "roomClosed": "Stanza chiusa per ora",
         "openRoom": "Apri la stanza",
-        "fromClassroom": "Assegnata in Classroom. Modificala o rimuovila lì.",
+        "fromClassroom": "Assegnata in Panoramica. Modificala o rimuovila lì.",
         "oneToolBusy": "{tool} è sui banchi ora. Un manipolativo alla volta: toglilo da tutti i banchi per distribuire {next}.",
         "oneToolRoom": "In questa classe c’è una stanza di {tool} aperta. Una stanza alla volta: chiudila per distribuire {next}.",
         "takeOffAll": "Toglilo da tutti i banchi",
@@ -2483,8 +2483,36 @@
       },
       "lib": {
         "notMine": "Le attività e i piani di lezione della Mia biblioteca vanno sui banchi degli studenti. Tocca un banco, un gruppo o Tutta la classe.",
-        "planEyebrow": "Piano di lezione · da Classroom",
-        "planLead": "Arriva sui loro banchi così com’è in Classroom: ogni passo nel suo ordine, valutato come dice il piano."
+        "planEyebrow": "Piano di lezione · da Panoramica",
+        "planLead": "Arriva sui loro banchi così com’è in Panoramica: ogni passo nel suo ordine, valutato come dice il piano."
+      },
+      "hub": {
+        "rail": {
+          "lessons": "Lezioni",
+          "plan": "Piano",
+          "groups": "Gruppi",
+          "seats": "Posti",
+          "today": "Oggi",
+          "supports": "Supporti",
+          "oomba": "Oomba"
+        },
+        "close": "Chiudi il pannello",
+        "noChat": "La chat di Oomba non è attiva per il tuo account.",
+        "live": "In diretta",
+        "liveMin": "{count} min",
+        "here": "{here} su {of} presenti",
+        "liveLabel": "Lezione in diretta, {count} min",
+        "liveLabelHere": "Lezione in diretta, {count} min, {here} su {of} presenti",
+        "bring": "Chiama da me",
+        "look": "Guarda",
+        "lookLabel": "Guarda lo schermo di uno studente",
+        "lookTitle": "Guarda uno schermo",
+        "lookLead": "Tocca uno studente al suo banco per vedere il suo schermo.",
+        "lookNone": "Al momento nessuno è al banco.",
+        "startClass": "Inizia la lezione",
+        "signin": "Codice di accesso",
+        "projector": "Proiettore",
+        "more": "Altro"
       }
     },
     "stories": {
@@ -4825,7 +4853,8 @@
         "class": "{name}",
         "sheet": "«{name}»",
         "board": "la tavola {name}",
-        "book": "il libro «{name}»"
+        "book": "il libro «{name}»",
+        "hub": "l’Hub di {name}"
       },
       "which": {
         "dashboard": "La bacheca di quale classe?",
@@ -6217,8 +6246,8 @@
         "stuck": "Bloccato",
         "notStarted": "Non iniziato",
         "none": "Oggi non è ancora stato consegnato nulla.",
-        "weeks": "I progressi nelle settimane sono nella scheda Classe.",
-        "classroom": "Apri Classe",
+        "weeks": "I progressi nelle settimane sono nella scheda Panoramica.",
+        "classroom": "Apri Panoramica",
         "setDone": "Fatto · {right} su {n} giuste al primo colpo",
         "setAt": "Domanda {i} di {n} · {right} giuste al primo colpo",
         "toolOpen": "{count, plural, one {# lo ha aperto} other {# lo hanno aperto}}",
@@ -6328,7 +6357,10 @@
       "follow": {
         "ready": "Oomba ha un breve seguito per il prossimo giorno di scuola nella chat.",
         "open": "Apri Oomba"
-      }
+      },
+      "minLeft": "ancora {count} min",
+      "secLeft": "ancora {time}",
+      "noPlan": "Ancora nessun piano per oggi."
     },
     "homeroom-due": {
       "label": "Scadenza",
@@ -6406,8 +6438,8 @@
         "mydeskText": "Metti qui una lezione o uno strumento per provarlo prima. Gli alunni non vedono mai La mia cattedra.",
         "oombaTitle": "Chiedi a Oomba il piano di oggi",
         "oombaText": "Di’ a Oomba cosa insegni. Prepara il piano, e niente arriva sui banchi finché non tocchi Usa questo piano.",
-        "goliveTitle": "Tutti nell’Hub",
-        "goliveText": "Inizia la lezione qui. Sui dispositivi condivisi gli alunni vanno su /hr e scrivono il codice di accesso rapido. Lo trovi in Accesso degli alunni, nel menu ⋯."
+        "goliveTitle": "Inizia la lezione",
+        "goliveText": "Inizia la lezione qui con Inizia la lezione nella barra in basso. Sui dispositivi condivisi gli studenti vanno su /hr e scrivono il codice di accesso rapido: tocca Codice di accesso nella barra per mostrarlo."
       }
     },
     "homeroom-intro": {
@@ -6601,7 +6633,13 @@
       "handouts": "Compiti su questo banco",
       "notebook": "Quaderno",
       "lookAt": "Guarda questo banco",
-      "hasSupports": "{name} ha dei supporti: {what}"
+      "hasSupports": "{name} ha dei supporti: {what}",
+      "noStudents": "Ancora nessuno studente in questa classe.",
+      "supDrawerLead": "I supporti valgono per ogni attività sul banco dello studente. Tocca uno studente per cambiare i suoi.",
+      "supDrawerLeadAide": "Tocca uno studente per vedere i suoi supporti. Solo i docenti della classe li cambiano.",
+      "supDrawerCount": "Studenti con supporti: {count} su {total}",
+      "supDrawerOpen": "{name}: supporti e banco",
+      "supNone": "Nessun supporto"
     },
     "notebook": {
       "teacherReads": "L'insegnante di ogni classe può leggere gli appunti della scheda di quella classe. Le tue schede restano private."
@@ -16918,7 +16956,7 @@
     "tabs": {
       "label": "Viste della classe",
       "homeroom": "Hub",
-      "classroom": "Classe",
+      "classroom": "Panoramica",
       "dashboard": "Bacheca"
     },
     "panel": {
@@ -17275,7 +17313,10 @@
       "asked": "Richiesta inviata. Lo schermo appare quando lo permette.",
       "inRoom": "È in aula, quindi il suo schermo è già visibile.",
       "allowed": "Ha già detto di sì, quindi il suo schermo è già visibile."
-    }
+    },
+    "rail": "Pannelli dell’Hub",
+    "closePanel": "Chiudi il pannello",
+    "dock": "Comandi della classe"
   },
   "flash": {
     "results": {

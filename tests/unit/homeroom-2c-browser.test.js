@@ -188,7 +188,7 @@ test('team desks on a tablet: make a team, hand a game to it, the student sees "
   const [ben, cleo] = [by('Ben Cole'), by('Cleo Park')];
   const { ctx, page, errors } = await open(teacher, `/class/${cls.id}/hub`, { width: 1180, height: 820 }, true);
   await page.waitForSelector('.hr-desk');
-  await page.tap('[data-hr="seats"]');
+  await page.tap('[data-hrrail="seats"]');
   await page.waitForSelector('[data-hr="teampick"]');
   await page.tap('[data-hr="teampick"]');
   for (const k of [ben, cleo]) {

@@ -204,6 +204,7 @@ test('Algebra Builder and Crossword builders on a tablet; the builder full scree
   // lesson plans are in Find lessons (the phone's sheet): its Lesson plans chip, tap one, the yellow bar offers Whole
   // class and the groups
   await P.page.evaluate(() => { const b = document.querySelector('[data-hr="catalog"]'), p = document.getElementById('hr-panel'); p.scrollLeft = b.offsetLeft - 20; });
+  await P.page.evaluate(() => { const b = document.querySelector('#hr-rail [data-hrrail="lessons"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });   // (the rail's Lessons drawer first)
   await P.page.tap('[data-hr="catalog"]');
   await P.page.tap('.hr-csheet [data-csubj="plans"]');
   await P.page.locator('.hr-csheet [data-hritem^="L:"]').first().tap();
@@ -211,6 +212,7 @@ test('Algebra Builder and Crossword builders on a tablet; the builder full scree
   assert.ok(await noSideways(P.page));
   await settle(P.page); await shot(P.page, 'lesson-picked-phone');
   await P.page.tap('[data-hr="unpick"]');
+  await P.page.evaluate(() => { const b = document.querySelector('#hr-rail [data-hrrail="lessons"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });   // (the rail's Lessons drawer first)
   await P.page.tap('[data-hr="catalog"]');
   await P.page.tap('.hr-csheet [data-csubj="plans"]');
   await P.page.tap('.hr-csheet [data-hr="build"]');
@@ -281,6 +283,7 @@ test('Flashcards: the teacher builds a lesson on a phone, hands it to a desk, th
   const P = await open(teacher, `/class/${cls.id}/hub`, { width: 390, height: 844 }, true);
   await P.page.waitForSelector('.hr-desk');
   await P.page.evaluate(() => { const b = document.querySelector('[data-hr="catalog"]'), p = document.getElementById('hr-panel'); p.scrollLeft = b.offsetLeft - 20; });
+  await P.page.evaluate(() => { const b = document.querySelector('#hr-rail [data-hrrail="lessons"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });   // (the rail's Lessons drawer first)
   await P.page.tap('[data-hr="catalog"]');
   await P.page.tap('.hr-csheet [data-csubj="plans"]');
   await P.page.tap('.hr-csheet [data-hr="build"]');

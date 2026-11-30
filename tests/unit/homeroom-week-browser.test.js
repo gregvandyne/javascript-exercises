@@ -98,10 +98,15 @@ async function open(who, path, viewport, touch = false) {
 }
 const settle = async page => { await page.waitForTimeout(450); await page.evaluate(() => document.querySelectorAll('.toast').forEach(t => t.remove())); };
 const noSideways = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth);
-/** Open the Oomba chat from the plan pill (Plan today, or the menu's "in the Oomba chat"). */
+/** The rail's Plan drawer (the day plan and the week strip; docs/decisions.md "Hub layout: rail, drawers and dock"). */
+async function openPlan(page) {
+  if (await page.getAttribute('#hr-rail [data-hrrail="plan"]', 'aria-pressed') !== 'true') await page.click('#hr-rail [data-hrrail="plan"]');
+  await page.waitForSelector('#hr-planmenu [data-hrplan]');
+}
+/** Open the Oomba chat from the Plan drawer ("in the Oomba chat"). */
 async function openChat(page) {
-  if (await page.locator('#hr-plan > [data-hrplan="ask"]').count()) await page.click('#hr-plan > [data-hrplan="ask"]');
-  else { await page.click('#hr-plan [data-hrplan="menu"]'); await page.click('.hr-planmenu [data-hrplan="ask"]'); }
+  await openPlan(page);
+  await page.click('#hr-planmenu [data-hrplan="ask"]');
   await page.locator('#oc').waitFor();
 }
 const wk = HW.weekOf(A);
@@ -111,7 +116,7 @@ test('1366 x 768: the week card, Use this week, the pill\'s week strip, the copy
   if (skip) return t.skip(skip);
   standIn();
   const { ctx, page, errors } = await open(teacher, `/class/${A.id}/hub`, { width: 1366, height: 768 });
-  await page.waitForSelector('#hr-plan [data-hrplan]');
+  await page.waitForSelector('#hr-rail [data-hrrail="plan"]');
   await openChat(page);
   const n = await page.locator('.oc-week').count();
   await page.fill('#oc-in', 'This week\'s plan on fractions');
@@ -135,8 +140,8 @@ test('1366 x 768: the week card, Use this week, the pill\'s week strip, the copy
   assert.deepEqual(saved, wk.days.filter(d => d >= wk.today));
   assert.equal(HO.boardView(A).handouts.length, 0, 'nothing on desks until Start');
   if (schoolDay) {
-    await page.waitForSelector('#hr-plan [data-hrplan="start"]');
-    assert.match(await page.locator('#hr-plan [data-hrplan="menu"]').getAttribute('aria-label'), /^Today's plan: /);
+    await openPlan(page);
+    await page.waitForSelector('#hr-planmenu [data-hrplan="start"]');
   }
 
   // the copy preview: what goes where in 5C, the group it doesn't have
@@ -156,7 +161,7 @@ test('1366 x 768: the week card, Use this week, the pill\'s week strip, the copy
 
   // the pill's week strip (in its menu): Mon..Fri, a day opens, swap with another
   await page.locator('#oc [data-c="min"], #oc [data-c="close"]').first().click().catch(() => {});
-  await page.click('#hr-plan [data-hrplan="menu"]');
+  await openPlan(page);
   await page.waitForSelector('.hr-planmenu .hr-wk-chip');
   assert.equal(await page.locator('.hr-wk-chip').count(), 5);
   const future = wk.days.filter(d => d > wk.today);
@@ -178,8 +183,9 @@ test('1366 x 768: the week card, Use this week, the pill\'s week strip, the copy
   await page.keyboard.press('Escape');
   assert.equal(await page.locator('.hr-plan-row, [data-hr="planrow"]').count(), 0, 'no plan row on the board');
 
-  // a due date from the hand-out sheet: Pick a date, a time
-  await page.click(`[data-hritem="${ladder.id}"]`);
+  // a due date from the hand-out sheet: Pick a date, a time (the rail's Lessons drawer again)
+  await page.click('#hr-rail [data-hrrail="lessons"]');
+  await page.click(`#hr-panel [data-hritem="${ladder.id}"]`);
   await page.click('#hr-givebar [data-hrto="all"]');
   await page.waitForSelector('.hr-giveform');
   assert.equal(await page.locator('[data-due=""]').getAttribute('aria-checked'), 'true', 'no due date by default');
@@ -233,10 +239,10 @@ for (const [w, h, touch] of [[820, 1180, true], [390, 844, true]]) {
     if (skip) return t.skip(skip);
     standIn();
     const { ctx, page, errors } = await open(teacher, `/class/${A.id}/hub`, { width: w, height: h }, touch);
-    await page.waitForSelector('#hr-plan [data-hrplan]');
+    await page.waitForSelector('#hr-rail [data-hrrail="plan"]');
     await page.waitForTimeout(400);
     // the week strip
-    await page.click('#hr-plan [data-hrplan="menu"]');
+    await openPlan(page);
     await page.waitForSelector('.hr-planmenu .hr-wk-chip');
     await page.click(`.hr-wk-chip[data-day="${wk.days[4]}"]`);
     await page.waitForSelector('.hr-wk-open');
@@ -268,7 +274,9 @@ for (const [w, h, touch] of [[820, 1180, true], [390, 844, true]]) {
     await page.locator('#oc [data-c="min"], #oc [data-c="close"]').first().click().catch(() => {});
     // the Due row in the hand-out sheet (opened, then Cancel)
     // (a phone's strip opens the catalog in a sheet: Find lessons)
-    const item = page.locator(`[data-hritem="${sudoku.id}"]`).first();
+    // (the rail's Lessons drawer; on a phone its Find lessons opens the catalog in a sheet)
+    if (await page.getAttribute('#hr-rail [data-hrrail="lessons"]', 'aria-pressed') !== 'true') await page.click('#hr-rail [data-hrrail="lessons"]');
+    const item = page.locator(`#hr-panel [data-hritem="${sudoku.id}"]`).first();
     if (!(await item.isVisible())) { await page.click('[data-hr="catalog"]'); await page.click(`.hr-csheet [data-hritem="${sudoku.id}"]`); } else await item.click();
     {
       await page.click('#hr-givebar [data-hrto="all"]');

@@ -112,7 +112,7 @@ const cardsOf = sid => { const v = HO.boardView(cls); return (v.desks[sid] || []
 const visibleTitles = (page, sel) => page.$$eval(`${sel} .hr-cc:not([hidden]) .hr-itemt`, l => l.filter(x => x.offsetParent).map(x => ({ r: x.getBoundingClientRect(), t: x.textContent.trim() })).sort((a, b) => Math.round(a.r.top / 20) - Math.round(b.r.top / 20) || a.r.left - b.r.left).map(x => x.t));
 
 // ---------------------------------------------------------------- Find lessons
-test('Find lessons: search first, one row of chips, cards in groups (Games, Live, Teaching tools, then lessons), See all, a chip, tap a card then a desk', { timeout: 280000 }, async t => {
+test('Find lessons: search first, chips that wrap, cards in groups (Games, Live, Teaching tools, then lessons), See all, a chip, tap a card then a desk', { timeout: 280000 }, async t => {
   if (skip) return t.skip(skip);
   const T = await open(teacher, board(), LAPTOP);
   await T.page.waitForSelector('.hr-desk[data-sid]');
@@ -121,12 +121,13 @@ test('Find lessons: search first, one row of chips, cards in groups (Games, Live
   const order = await T.page.$$eval(`${P} [data-catalog] > *`, l => l.map(x => x.dataset.csec || (x.matches('.hr-cfind') ? 'find' : '')).filter(Boolean));
   assert.deepEqual(order, ['find', 'games', 'live', 'tools', 'lessons']);
   assert.match(await T.page.textContent(`${P} [data-csec="games"] .hr-cap`), /^Games$/);
-  // one row of chips, scrolling sideways (never two rows): All, Games, the subjects (Typing, not Coding), Live games...
+  // the chips wrap, never cut off (the Lessons drawer; docs/decisions.md "Hub layout: rail, drawers and dock"): All,
+  // Games, the subjects (Typing, not Coding), Live games...
   const chips = await T.page.$$eval(`${P} .hr-csubjects [data-csubj]:not([hidden])`, l => l.map(x => x.textContent.trim()));
   for (const c of ['All', 'Games', 'Words', 'Typing', 'Live games', 'Teaching tools', 'Lesson plans']) assert.ok(chips.some(x => x.endsWith(c)), `chip ${c}: ${chips}`);
   assert.ok(!chips.some(x => /Coding/.test(x)), 'Typing Zoo is under Typing');
-  const rowH = await T.page.$eval(`${P} .hr-csubjects`, el => el.getBoundingClientRect().height);
-  assert.ok(rowH < 52, `one row (${rowH})`);
+  const cut = await T.page.$eval(`${P} .hr-csubjects`, el => { const r = el.getBoundingClientRect(); return [...el.querySelectorAll('[data-csubj]:not([hidden])')].filter(c => { const b = c.getBoundingClientRect(); return b.left < r.left - 1 || b.right > r.right + 1; }).length; });
+  assert.equal(cut, 0, 'every chip whole');
   // cards: an icon, a name, what it is; nothing to expand; empty groups are not there (no "Lessons you build show here")
   assert.match(await T.page.textContent(`${P} [data-cgroup="s-typing"] .hr-ckind`), /Typing · Grades 1/);
   assert.equal(await T.page.locator(`${P} .hr-empty`).count(), 0);
@@ -178,6 +179,7 @@ test('Find lessons on a phone (390): the sheet, chips in one row, cards in a gri
   const T = await open(teacher, board(), PHONE, { touch: true });
   await T.page.waitForSelector('.hr-desk[data-sid]');
   await T.page.evaluate(() => { const b = document.querySelector('[data-hr="catalog"]'), p = document.getElementById('hr-panel'); p.scrollLeft = b.offsetLeft - 20; });
+  await T.page.evaluate(() => { const b = document.querySelector('#hr-rail [data-hrrail="lessons"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });   // (the rail's Lessons drawer first)
   await T.page.locator('[data-hr="catalog"]').tap();
   await T.page.waitForSelector('.hr-csheet [data-cq]');
   const S = '.hr-csheet';
@@ -199,6 +201,7 @@ test('Find lessons on a phone (390): the sheet, chips in one row, cards in a gri
   await T.page.locator('[data-give="cancel"]').tap(); await T.page.waitForTimeout(300);
   await T.page.locator('#hr-givebar [data-hr="unpick"]').tap();
   // a finger: a short hold on a card in the sheet, then onto Dev's desk
+  await T.page.evaluate(() => { const b = document.querySelector('#hr-rail [data-hrrail="lessons"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });   // (the rail's Lessons drawer first)
   await T.page.locator('[data-hr="catalog"]').tap();
   await T.page.waitForSelector(`${S} [data-cq]`);
   await T.page.fill(`${S} [data-cq]`, 'sum');
@@ -260,6 +263,7 @@ test('several at once: Select three, Hand out to a group, all three on those des
   const P = await open(teacher, board(), PHONE, { touch: true });
   await P.page.waitForSelector('.hr-desk[data-sid]');
   await P.page.evaluate(() => { const b = document.querySelector('[data-hr="catalog"]'), p = document.getElementById('hr-panel'); p.scrollLeft = b.offsetLeft - 20; });
+  await P.page.evaluate(() => { const b = document.querySelector('#hr-rail [data-hrrail="lessons"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });   // (the rail's Lessons drawer first)
   await P.page.locator('[data-hr="catalog"]').tap();
   await P.page.waitForSelector('.hr-csheet [data-cselect]');
   await P.page.locator('.hr-csheet [data-cselect]').tap();
@@ -395,6 +399,7 @@ test('Would You Rather Live from the ⋯ menu-free catalog on a phone; a desk on
   await T.page.waitForSelector('.hr-desk[data-sid]');
   const url0 = T.page.url();
   await T.page.evaluate(() => { const b = document.querySelector('[data-hr="catalog"]'), p = document.getElementById('hr-panel'); p.scrollLeft = b.offsetLeft - 20; });
+  await T.page.evaluate(() => { const b = document.querySelector('#hr-rail [data-hrrail="lessons"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });   // (the rail's Lessons drawer first)
   await T.page.locator('[data-hr="catalog"]').tap();
   await T.page.locator('.hr-csheet [data-csubj="live"]').tap();
   await T.page.locator('.hr-csheet [data-hrlive*="mode=wyr"]').tap();
@@ -462,6 +467,7 @@ test('the invite on phones (390): nobody is moved; a banner with Join for as lon
   const T = await open(teacher, board(), PHONE, { touch: true });
   await T.page.waitForSelector('.hr-desk[data-sid]');
   await T.page.evaluate(() => { const b = document.querySelector('[data-hr="catalog"]'), p = document.getElementById('hr-panel'); p.scrollLeft = b.offsetLeft - 20; });
+  await T.page.evaluate(() => { const b = document.querySelector('#hr-rail [data-hrrail="lessons"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });   // (the rail's Lessons drawer first)
   await T.page.locator('[data-hr="catalog"]').tap();
   await T.page.locator('.hr-csheet [data-csubj="live"]').tap();
   await T.page.locator('.hr-csheet [data-hrlive*="mode=board"]').tap();
@@ -601,6 +607,7 @@ test('every Live games card opens the game\'s own board while the class joins, n
   assert.deepEqual(modes.sort(), ['atlas', 'board', 'wyr'], `the Live games cards: ${modes}`);
   for (const mode of modes) {
     await T.page.evaluate(() => { const b = document.querySelector('[data-hr="catalog"]'), p = document.getElementById('hr-panel'); p.scrollLeft = b.offsetLeft - 20; });
+    await T.page.evaluate(() => { const b = document.querySelector('#hr-rail [data-hrrail="lessons"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });   // (the rail's Lessons drawer first)
     await T.page.locator('[data-hr="catalog"]').tap();
     await T.page.locator('.hr-csheet [data-csubj="live"]').tap();
     await T.page.locator(`.hr-csheet [data-hrlive*="mode=${mode}"]`).tap();

@@ -2380,7 +2380,7 @@
         "roomOpen": "Salle ouverte",
         "roomClosed": "Salle fermée pour l’instant",
         "openRoom": "Ouvrir la salle",
-        "fromClassroom": "Assignée dans Classroom. Modifiez-la ou retirez-la là-bas.",
+        "fromClassroom": "Assignée dans la vue d’ensemble. Modifiez-la ou retirez-la là-bas.",
         "oneToolBusy": "{tool} est sur les bureaux en ce moment. Un seul manipulable à la fois : retirez-le de tous les bureaux pour distribuer {next}.",
         "oneToolRoom": "Une salle {tool} est ouverte dans cette classe. Une seule salle à la fois : fermez-la pour distribuer {next}.",
         "takeOffAll": "Le retirer de tous les bureaux",
@@ -2482,8 +2482,36 @@
       },
       "lib": {
         "notMine": "Les activités et les plans de cours de Ma bibliothèque vont sur les pupitres des élèves. Touchez un pupitre, un groupe ou Toute la classe.",
-        "planEyebrow": "Plan de cours · de Classroom",
-        "planLead": "Il arrive sur leurs pupitres tel qu’il est dans Classroom : chaque étape dans son ordre, noté comme le plan le prévoit."
+        "planEyebrow": "Plan de cours · de la vue d’ensemble",
+        "planLead": "Il arrive sur leurs pupitres tel qu’il est dans la vue d’ensemble : chaque étape dans son ordre, noté comme le plan le prévoit."
+      },
+      "hub": {
+        "rail": {
+          "lessons": "Leçons",
+          "plan": "Plan",
+          "groups": "Groupes",
+          "seats": "Places",
+          "today": "Aujourd’hui",
+          "supports": "Aides",
+          "oomba": "Oomba"
+        },
+        "close": "Fermer le panneau",
+        "noChat": "Le chat Oomba n’est pas activé pour votre compte.",
+        "live": "En direct",
+        "liveMin": "{count} min",
+        "here": "{here} sur {of} présents",
+        "liveLabel": "Cours en direct, {count} min",
+        "liveLabelHere": "Cours en direct, {count} min, {here} sur {of} présents",
+        "bring": "Faire venir",
+        "look": "Regarder",
+        "lookLabel": "Regarder l’écran d’un élève",
+        "lookTitle": "Regarder un écran",
+        "lookLead": "Touchez un élève à sa place pour voir son écran.",
+        "lookNone": "Personne n’est à sa place pour le moment.",
+        "startClass": "Commencer le cours",
+        "signin": "Code de connexion",
+        "projector": "Projecteur",
+        "more": "Plus"
       }
     },
     "stories": {
@@ -4824,7 +4852,8 @@
         "class": "{name}",
         "sheet": "« {name} »",
         "board": "le plateau {name}",
-        "book": "le livre « {name} »"
+        "book": "le livre « {name} »",
+        "hub": "le Hub de {name}"
       },
       "which": {
         "dashboard": "Le tableau de bord de quelle classe ?",
@@ -6216,8 +6245,8 @@
         "stuck": "Bloqué",
         "notStarted": "Pas commencé",
         "none": "Rien n’a encore été distribué aujourd’hui.",
-        "weeks": "Les progrès sur plusieurs semaines sont dans l’onglet Classe.",
-        "classroom": "Ouvrir Classe",
+        "weeks": "Les progrès sur plusieurs semaines sont dans l’onglet Vue d’ensemble.",
+        "classroom": "Ouvrir la vue d’ensemble",
         "setDone": "Terminé · {right} sur {n} justes du premier coup",
         "setAt": "Question {i} sur {n} · {right} justes du premier coup",
         "toolOpen": "{count, plural, one {# l’a ouvert} other {# l’ont ouvert}}",
@@ -6327,7 +6356,10 @@
       "follow": {
         "ready": "Oomba a préparé un petit suivi pour le prochain jour de classe, dans la discussion.",
         "open": "Ouvrir Oomba"
-      }
+      },
+      "minLeft": "encore {count} min",
+      "secLeft": "encore {time}",
+      "noPlan": "Pas encore de plan pour aujourd’hui."
     },
     "homeroom-due": {
       "label": "À rendre",
@@ -6405,8 +6437,8 @@
         "mydeskText": "Posez ici une leçon ou un outil pour l’essayer d’abord. Les élèves ne voient jamais Mon pupitre.",
         "oombaTitle": "Demandez à Oomba le plan du jour",
         "oombaText": "Dites à Oomba ce que vous enseignez. Il prépare le plan, et rien n’arrive sur les pupitres avant que vous touchiez Utiliser ce plan.",
-        "goliveTitle": "Tout le monde au Hub",
-        "goliveText": "Commencez la classe ici. Sur les appareils partagés, les élèves vont sur /hr et tapent le code de connexion rapide. Vous le trouverez dans Connexion des élèves, dans le menu ⋯."
+        "goliveTitle": "Commencer le cours",
+        "goliveText": "Commencez le cours ici avec Commencer le cours dans la barre du bas. Sur les appareils partagés, les élèves vont sur /hr et tapent le code de connexion rapide : touchez Code de connexion dans la barre pour l’afficher."
       }
     },
     "homeroom-intro": {
@@ -6600,7 +6632,13 @@
       "handouts": "Documents de ce pupitre",
       "notebook": "Carnet",
       "lookAt": "Regarder ce pupitre",
-      "hasSupports": "{name} a des aides : {what}"
+      "hasSupports": "{name} a des aides : {what}",
+      "noStudents": "Pas encore d’élèves dans cette classe.",
+      "supDrawerLead": "Les aides s’appliquent à chaque activité sur la place d’un élève. Touchez un élève pour changer les siennes.",
+      "supDrawerLeadAide": "Touchez un élève pour voir ses aides. Seuls les enseignants de la classe les changent.",
+      "supDrawerCount": "Élèves avec des aides : {count} sur {total}",
+      "supDrawerOpen": "{name} : aides et place",
+      "supNone": "Aucune aide"
     },
     "notebook": {
       "teacherReads": "L'enseignant de chaque classe peut lire les notes de l'onglet de sa classe. Tes propres onglets restent privés."
@@ -16917,7 +16955,7 @@
     "tabs": {
       "label": "Vues de la classe",
       "homeroom": "Hub",
-      "classroom": "Classe",
+      "classroom": "Vue d’ensemble",
       "dashboard": "Tableau de bord"
     },
     "panel": {
@@ -17274,7 +17312,10 @@
       "asked": "Demande envoyée. Son écran s'affichera dès qu'il l'aura autorisé.",
       "inRoom": "Cet élève est dans la salle : son écran est déjà visible.",
       "allowed": "Cet élève a déjà accepté : son écran est déjà visible."
-    }
+    },
+    "rail": "Panneaux du Hub",
+    "closePanel": "Fermer le panneau",
+    "dock": "Commandes de la classe"
   },
   "flash": {
     "results": {

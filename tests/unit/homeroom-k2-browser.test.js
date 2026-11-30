@@ -214,7 +214,7 @@ test('the board: an Absent desk and an At home desk; Today\'s attendance; a ques
     assert.equal(await T.page.locator(`.hr-desk[data-sid="${dev.id}"] .hr-lvchip`).count(), 0, 'no live status on an absent desk');
     await shot(T.page, `board-${w}`);
     // Today: the attendance list; mark Eli at home from there (the tablet)
-    await T.page.click('[data-hrpanel="today"]');
+    await T.page.click('#hr-rail [data-hrrail="today"]');
     await T.page.waitForSelector('.hr-attbox');
     await T.page.click('.hr-attbox summary');
     if (w === 820) {
