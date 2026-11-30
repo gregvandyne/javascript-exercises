@@ -11181,11 +11181,11 @@
     }
   },
   "teachersLive": {
-    "title": "Oomba Live: lezioni quiz dal vivo per la tua classe",
-    "description": "Avvia una lezione quiz dal vivo dall’Hub della tua classe. I tuoi studenti entrano dai loro banchi e chiunque altro con un codice o un QR, su qualsiasi dispositivo e senza pubblicità.",
+    "title": "Oomba Live: quiz dal vivo per la tua classe",
+    "description": "Avvia un quiz dal vivo dall’Hub della tua classe. I tuoi studenti entrano dai loro banchi e chiunque altro con un codice o un QR, su qualsiasi dispositivo e senza pubblicità.",
     "kicker": "Oomba Live per gli insegnanti",
-    "h1": "Avvia una lezione dal vivo dall’Hub della tua classe",
-    "lead": "Apri l’Hub della tua classe e avvia una lezione quiz dal vivo in pochi tocchi, in qualsiasi materia e livello. I tuoi studenti toccano Entra sul loro banco, e chiunque altro entra con un codice o un QR. Senza pubblicità, e i tuoi studenti non devono scrivere nulla.",
+    "h1": "Avvia un’attività dal vivo dall’Hub della tua classe",
+    "lead": "Apri l’Hub della tua classe e avvia un quiz dal vivo in pochi tocchi, in qualsiasi materia e livello. I tuoi studenti toccano Entra sul loro banco, e chiunque altro entra con un codice o un QR. Senza pubblicità, e i tuoi studenti non devono scrivere nulla.",
     "demo": {
       "h": "Guardalo in un minuto",
       "note": "Un video di un minuto con musica e sottotitoli: un insegnante apre un Brain Board di Scienze, gli studenti entrano dal telefono con un codice e rispondono in due squadre, poi un bambino descrive un gioco al Builder, che lo crea e lo prova per verificare che funzioni, e il bambino ci gioca. Infine, alcuni dei giochi educativi."
@@ -11197,27 +11197,27 @@
       "languages": "{count} lingue"
     },
     "cta": {
-      "host": "Conduci una lezione dal vivo",
+      "host": "Conduci un’attività dal vivo",
       "how": "Veda come funziona",
       "join": "Devi entrare in una partita? Scrivi qui il codice"
     },
     "how": {
       "h": "Dall’Hub della tua classe ai risultati in pochi minuti",
-      "lead": "Schermate reali di una lezione dal vivo in una scuola dimostrativa con nomi inventati.",
+      "lead": "Schermate reali di un’attività dal vivo in una scuola dimostrativa con nomi inventati.",
       "s1": {
         "h": "Apri l’Hub della tua classe",
         "p": "Premi Inizia la lezione nell’Hub. I tuoi studenti accedono dai loro banchi, e l’Hub mostra chi c’è.",
         "alt": "L’Hub di una classe durante la lezione: l’area dell’insegnante, la sua scrivania, un banco per ogni studente con le sue lezioni e «Dal vivo, 5 su 5 presenti» in alto."
       },
       "s2": {
-        "h": "Avvia una lezione dal vivo",
-        "p": "Si apre sopra l’Hub, per la tua classe. Scegli Brain Board o un’altra lezione dal vivo, poi le domande: la banca per materia ed età (da 6 a 14), un tuo set, uno condiviso da un collega o le domande di uno dei tuoi piani di lezione.",
-        "alt": "Una lezione dal vivo preparata nell’Hub, «A cosa vuoi giocare?», con Brain Board scelto per la classe."
+        "h": "Avvia un’attività dal vivo",
+        "p": "Si apre sopra l’Hub, per la tua classe. Scegli Brain Board o un’altra attività dal vivo, poi le domande: la banca per materia ed età (da 6 a 14), un tuo set, uno condiviso da un collega o le domande di uno dei tuoi piani di lezione.",
+        "alt": "Un’attività dal vivo preparata nell’Hub, «A cosa vuoi giocare?», con Brain Board scelto per la classe."
       },
       "s3": {
         "h": "Gli studenti entrano con un tocco o un codice",
         "p": "Gli studenti nell’Hub toccano Entra sul loro banco, senza codice. Condividi dà un codice di 7 cifre, un link e un codice QR per chiunque altro, come un ospite o un’altra classe, e il proiettore li mostra anche.",
-        "alt": "La lezione dal vivo nell’Hub: 5 su 5 entrati, ogni giocatore nella sala d’attesa di Brain Board e Condividi aperto con un codice di 7 cifre, un codice QR e il link per entrare."
+        "alt": "L’attività dal vivo nell’Hub: 5 su 5 entrati, ogni giocatore nella sala d’attesa di Brain Board e Condividi aperto con un codice di 7 cifre, un codice QR e il link per entrare."
       },
       "s4": {
         "h": "Tutti giocano insieme",
@@ -11276,7 +11276,7 @@
       "h": "Pensato per i bambini fin dall’inizio",
       "li1": "Gli studenti non possono scrivere nulla tranne il codice: niente chat, niente nomi liberi, niente commenti.",
       "li2": "In una stanza aperta ognuno riceve un soprannome inventato e gentile, come Lontra Coraggiosa, mai un nome vero.",
-      "li3": "Una lezione dal vivo nel tuo Hub è solo per i tuoi studenti che hanno effettuato l’accesso finché non condividi il suo codice, e i loro punteggi vanno nel tuo registro.",
+      "li3": "Un’attività dal vivo nel tuo Hub è solo per i tuoi studenti che hanno effettuato l’accesso finché non condividi il suo codice, e i loro punteggi vanno nel tuo registro.",
       "li4": "I codici scadono quando finisce la lezione, e gli studenti possono segnalarti qualsiasi cosa con un tocco.",
       "link": "Scopra di più nella nostra <a href=\"{safety}\">pagina sulla sicurezza</a>."
     },
@@ -11286,7 +11286,7 @@
       "link": "Oomba Academy per gli insegnanti"
     },
     "start": {
-      "h": "Pronto per la tua prima lezione dal vivo?",
+      "h": "Pronto per la tua prima attività dal vivo?",
       "p": "Crei un account genitore gratuito o acceda con il suo account scolastico. Scelga una serie di partenza e potrà giocare in due minuti.",
       "signedIn": "Hai effettuato l’accesso. Scegli una lezione e apri la tua stanza.",
       "kid": "Le partite dal vivo sono guidate da insegnanti e altri adulti. Chiedi il codice al tuo insegnante, poi entra qui:",
@@ -11295,7 +11295,7 @@
     "faq": {
       "h": "Domande degli insegnanti su Oomba Live",
       "q1": "Oomba Live è gratis?",
-      "a1": "Sì. Condurre lezioni dal vivo dall’Hub della tua classe, i set iniziali, i tuoi set e i risultati non costano nulla, e lo stesso vale per i corsi pronti che puoi insegnare e dare ai tuoi studenti: {courses}. L’Hub, i Manipolativi, le loro stanze dal vivo e Figures sono gratuiti per ogni insegnante. Il <a href=\"{plans}\">piano Insegnante</a> facoltativo aggiunge Chiedi a Oomba, le bozze con l’IA nei Manipolativi e in Figures e una riserva giornaliera condivisa di creazioni con l’IA.",
+      "a1": "Sì. Condurre attività dal vivo dall’Hub della tua classe, i set iniziali, i tuoi set e i risultati non costano nulla, e lo stesso vale per i corsi pronti che puoi insegnare e dare ai tuoi studenti: {courses}. L’Hub, i Manipolativi, le loro stanze dal vivo e Figures sono gratuiti per ogni insegnante. Il <a href=\"{plans}\">piano Insegnante</a> facoltativo aggiunge Chiedi a Oomba, le bozze con l’IA nei Manipolativi e in Figures e una riserva giornaliera condivisa di creazioni con l’IA.",
       "q2": "I miei studenti hanno bisogno di un account?",
       "a2": "La tua classe entra dai banchi dell’Hub, con gli account scolastici che hai creato per loro, e i loro punteggi vanno nel tuo registro. Chi riceve il codice con Condividi entra senza account e riceve un soprannome inventato.",
       "q3": "Quanti studenti possono giocare?",
@@ -11303,8 +11303,8 @@
       "q4": "Posso usare le mie domande?",
       "a4": "Sì, in qualsiasi materia e livello. Scrivi un set fino a {items} domande con 2-4 risposte ciascuna, incollane uno da un foglio di calcolo, fai scrivere all’IA una bozza da modificare o trasforma le domande di uno dei tuoi piani di lezione in un quiz dal vivo.",
       "q5": "Di cosa hanno bisogno gli studenti?",
-      "a5": "Qualsiasi dispositivo con un browser aggiornato: Chromebook, tablet, portatili o telefoni. Niente da installare. Conduci la lezione dall’Hub della tua classe e la mostri alla lavagna.",
-      "a1NoCourses": "Sì. Condurre lezioni dal vivo dall’Hub della tua classe, i set iniziali, i tuoi set e i risultati non costano nulla. L’Hub, i Manipolativi, le loro stanze dal vivo e Figures sono gratuiti per ogni insegnante. Il <a href=\"{plans}\">piano Insegnante</a> facoltativo aggiunge Chiedi a Oomba, le bozze con l’IA nei Manipolativi e in Figures e una riserva giornaliera condivisa di creazioni con l’IA."
+      "a5": "Qualsiasi dispositivo con un browser aggiornato: Chromebook, tablet, portatili o telefoni. Niente da installare. Conduci l’attività dall’Hub della tua classe e la mostri alla lavagna.",
+      "a1NoCourses": "Sì. Condurre attività dal vivo dall’Hub della tua classe, i set iniziali, i tuoi set e i risultati non costano nulla. L’Hub, i Manipolativi, le loro stanze dal vivo e Figures sono gratuiti per ogni insegnante. Il <a href=\"{plans}\">piano Insegnante</a> facoltativo aggiunge Chiedi a Oomba, le bozze con l’IA nei Manipolativi e in Figures e una riserva giornaliera condivisa di creazioni con l’IA."
     },
     "own": {
       "h": "Le sue domande, a modo suo",
@@ -13228,12 +13228,12 @@
     "haveCode": "Hai un codice di gioco? Entra",
     "join": "Entra in un gioco",
     "host": {
-      "title": "Conduci ora una lezione dal vivo",
-      "h": "Conduci ora una lezione dal vivo",
-      "lead": "Crea un account insegnante e una classe, poi avvia una lezione dal vivo dall’Hub della tua classe. Gli studenti entrano dai loro banchi, o con un codice o un QR. Non serve un indirizzo email.",
+      "title": "Conduci ora un’attività dal vivo",
+      "h": "Conduci ora un’attività dal vivo",
+      "lead": "Crea un account insegnante e una classe, poi avvia un’attività dal vivo dall’Hub della tua classe. Gli studenti entrano dai loro banchi, o con un codice o un QR. Non serve un indirizzo email.",
       "step1": "Crea il tuo account insegnante: tre caselle.",
       "step2": "Crea la tua classe e apri il suo Hub.",
-      "step3": "Avvia lì una lezione dal vivo. Gli studenti entrano dai loro banchi, o con il codice o il QR."
+      "step3": "Avvia lì un’attività dal vivo. Gli studenti entrano dai loro banchi, o con il codice o il QR."
     },
     "signup": {
       "h": "Il tuo account insegnante",

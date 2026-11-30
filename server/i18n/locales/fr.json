@@ -11180,11 +11180,11 @@
     }
   },
   "teachersLive": {
-    "title": "Oomba Live : des leçons quiz en direct pour votre classe",
-    "description": "Lancez une leçon quiz en direct depuis le Hub de votre classe. Vos élèves rejoignent depuis leur pupitre, et les autres avec un code ou un QR, sur n’importe quel appareil, sans publicité.",
+    "title": "Oomba Live : des quiz en direct pour votre classe",
+    "description": "Lancez un quiz en direct depuis le Hub de votre classe. Vos élèves rejoignent depuis leur pupitre, et les autres avec un code ou un QR, sur n’importe quel appareil, sans publicité.",
     "kicker": "Oomba Live pour les enseignants",
-    "h1": "Lancez une leçon en direct depuis le Hub de votre classe",
-    "lead": "Ouvrez le Hub de votre classe et lancez une leçon quiz en direct en quelques clics, dans toutes les matières et à tous les niveaux. Vos élèves touchent Rejoindre sur leur pupitre, et les autres rejoignent avec un code ou un QR. Sans publicité, et vos élèves n’ont rien à taper.",
+    "h1": "Lancez une activité en direct depuis le Hub de votre classe",
+    "lead": "Ouvrez le Hub de votre classe et lancez un quiz en direct en quelques clics, dans toutes les matières et à tous les niveaux. Vos élèves touchent Rejoindre sur leur pupitre, et les autres rejoignent avec un code ou un QR. Sans publicité, et vos élèves n’ont rien à taper.",
     "demo": {
       "h": "Tout voir en une minute",
       "note": "Une vidéo d'une minute avec musique et sous-titres à l'écran : un enseignant ouvre un Brain Board en sciences, les élèves rejoignent sur leur téléphone avec un code et répondent en deux équipes, puis un enfant décrit un jeu au Builder, qui le crée et y joue pour vérifier qu'il fonctionne, et l'enfant y joue. Pour finir, quelques jeux d'apprentissage."
@@ -11196,27 +11196,27 @@
       "languages": "{count} langues"
     },
     "cta": {
-      "host": "Animer une leçon en direct",
+      "host": "Animer une activité en direct",
       "how": "Voir comment ça marche",
       "join": "Rejoindre une partie ? Tapez le code ici"
     },
     "how": {
       "h": "Du Hub de votre classe aux résultats en quelques minutes",
-      "lead": "De vrais écrans d’une leçon en direct dans une école de démonstration aux noms inventés.",
+      "lead": "De vrais écrans d’une activité en direct dans une école de démonstration aux noms inventés.",
       "s1": {
         "h": "Ouvrez le Hub de votre classe",
         "p": "Appuyez sur Commencer le cours dans le Hub. Vos élèves se connectent à leur pupitre, et le Hub montre qui est là.",
         "alt": "Le Hub d’une classe pendant le cours : l’espace de l’enseignant, son bureau, un pupitre pour chaque élève avec ses leçons, et « En direct, 5 sur 5 présents » en haut."
       },
       "s2": {
-        "h": "Lancez une leçon en direct",
-        "p": "Elle s’ouvre par-dessus le Hub, pour votre classe. Choisissez Brain Board ou une autre leçon en direct, puis les questions : la banque de questions par matière et par âge (6 à 14 ans), votre propre série, une série partagée par un collègue, ou les questions d’un de vos plans de cours.",
-        "alt": "Une leçon en direct préparée dans le Hub, « À quoi veux-tu jouer ? », avec Brain Board choisi pour la classe."
+        "h": "Lancez une activité en direct",
+        "p": "Elle s’ouvre par-dessus le Hub, pour votre classe. Choisissez Brain Board ou une autre activité en direct, puis les questions : la banque de questions par matière et par âge (6 à 14 ans), votre propre série, une série partagée par un collègue, ou les questions d’un de vos plans de cours.",
+        "alt": "Une activité en direct préparée dans le Hub, « À quoi veux-tu jouer ? », avec Brain Board choisi pour la classe."
       },
       "s3": {
         "h": "Les élèves rejoignent d’un geste, ou avec un code",
         "p": "Les élèves dans le Hub touchent Rejoindre sur leur pupitre, sans code. Partager donne un code à 7 chiffres, un lien et un QR code pour les autres, comme un invité ou une autre classe, et le projecteur les affiche aussi.",
-        "alt": "La leçon en direct dans le Hub : 5 sur 5 ont rejoint, chaque joueur dans le salon d’attente de Brain Board, et Partager ouvert avec un code à 7 chiffres, un QR code et le lien pour rejoindre."
+        "alt": "L’activité en direct dans le Hub : 5 sur 5 ont rejoint, chaque joueur dans le salon d’attente de Brain Board, et Partager ouvert avec un code à 7 chiffres, un QR code et le lien pour rejoindre."
       },
       "s4": {
         "h": "Tout le monde joue ensemble",
@@ -11275,7 +11275,7 @@
       "h": "Pensé pour les enfants dès le départ",
       "li1": "Les élèves ne peuvent rien taper d’autre que le code : pas de discussion, pas de noms libres, pas de commentaires.",
       "li2": "Dans une salle ouverte, chacun reçoit un gentil surnom inventé, comme Loutre Courageuse, jamais un vrai nom.",
-      "li3": "Une leçon en direct dans votre Hub est réservée à vos propres élèves connectés tant que vous ne partagez pas son code, et leurs scores vont dans votre carnet de notes.",
+      "li3": "Une activité en direct dans votre Hub est réservée à vos propres élèves connectés tant que vous ne partagez pas son code, et leurs scores vont dans votre carnet de notes.",
       "li4": "Les codes s’arrêtent quand la leçon se termine, et les élèves peuvent vous signaler n’importe quoi d’un seul geste.",
       "link": "En savoir plus sur notre <a href=\"{safety}\">page sécurité</a>."
     },
@@ -11285,7 +11285,7 @@
       "link": "Oomba Academy pour les enseignants"
     },
     "start": {
-      "h": "Prêt pour votre première leçon en direct ?",
+      "h": "Prêt pour votre première activité en direct ?",
       "p": "Créez un compte adulte gratuit ou connectez-vous avec votre compte école. Choisissez une série de départ et vous pourrez jouer en deux minutes.",
       "signedIn": "Vous êtes connecté. Choisissez une leçon et ouvrez votre salle.",
       "kid": "Les parties en direct sont animées par des enseignants et d’autres adultes. Demande le code à ton enseignant, puis rejoins la partie ici :",
@@ -11294,7 +11294,7 @@
     "faq": {
       "h": "Les questions des enseignants sur Oomba Live",
       "q1": "Oomba Live est-il gratuit ?",
-      "a1": "Oui. Animer des leçons en direct depuis le Hub de votre classe, les séries de départ, vos propres séries et les résultats ne coûtent rien, pas plus que les cours prêts à l’emploi que vous pouvez enseigner et donner à vos élèves : {courses}. Le Hub, les Manipulables, leurs salles en direct et Figures sont gratuits pour tous les enseignants. Le <a href=\"{plans}\">forfait Enseignant</a>, facultatif, ajoute Demander à Oomba, les brouillons par IA dans les Manipulables et Figures, et une réserve quotidienne partagée de créations par IA.",
+      "a1": "Oui. Animer des activités en direct depuis le Hub de votre classe, les séries de départ, vos propres séries et les résultats ne coûtent rien, pas plus que les cours prêts à l’emploi que vous pouvez enseigner et donner à vos élèves : {courses}. Le Hub, les Manipulables, leurs salles en direct et Figures sont gratuits pour tous les enseignants. Le <a href=\"{plans}\">forfait Enseignant</a>, facultatif, ajoute Demander à Oomba, les brouillons par IA dans les Manipulables et Figures, et une réserve quotidienne partagée de créations par IA.",
       "q2": "Mes élèves ont-ils besoin d’un compte ?",
       "a2": "Votre classe rejoint depuis les pupitres du Hub, avec les comptes école que vous avez créés pour eux, et leurs scores vont dans votre carnet de notes. Les personnes à qui vous donnez le code avec Partager rejoignent sans compte et reçoivent un surnom inventé.",
       "q3": "Combien d’élèves peuvent jouer ?",
@@ -11302,8 +11302,8 @@
       "q4": "Puis-je utiliser mes propres questions ?",
       "a4": "Oui, dans toutes les matières et à tous les niveaux. Écrivez une série de {items} questions maximum avec 2 à 4 réponses chacune, collez-en une depuis un tableur, laissez l’IA en rédiger une à modifier, ou transformez les questions d’un de vos plans de cours en quiz en direct.",
       "q5": "De quoi les élèves ont-ils besoin ?",
-      "a5": "N’importe quel appareil avec un navigateur à jour : Chromebooks, tablettes, ordinateurs portables ou téléphones. Rien à installer. Vous menez la leçon depuis le Hub de votre classe et l’affichez au tableau.",
-      "a1NoCourses": "Oui. Animer des leçons en direct depuis le Hub de votre classe, les séries de départ, vos propres séries et les résultats ne coûtent rien. Le Hub, les Manipulables, leurs salles en direct et Figures sont gratuits pour tous les enseignants. Le <a href=\"{plans}\">forfait Enseignant</a>, facultatif, ajoute Demander à Oomba, les brouillons par IA dans les Manipulables et Figures, et une réserve quotidienne partagée de créations par IA."
+      "a5": "N’importe quel appareil avec un navigateur à jour : Chromebooks, tablettes, ordinateurs portables ou téléphones. Rien à installer. Vous menez l’activité depuis le Hub de votre classe et l’affichez au tableau.",
+      "a1NoCourses": "Oui. Animer des activités en direct depuis le Hub de votre classe, les séries de départ, vos propres séries et les résultats ne coûtent rien. Le Hub, les Manipulables, leurs salles en direct et Figures sont gratuits pour tous les enseignants. Le <a href=\"{plans}\">forfait Enseignant</a>, facultatif, ajoute Demander à Oomba, les brouillons par IA dans les Manipulables et Figures, et une réserve quotidienne partagée de créations par IA."
     },
     "own": {
       "h": "Vos questions, à votre façon",
@@ -13227,12 +13227,12 @@
     "haveCode": "Vous avez un code de jeu ? Rejoindre",
     "join": "Rejoindre un jeu",
     "host": {
-      "title": "Animer une leçon en direct maintenant",
-      "h": "Animer une leçon en direct maintenant",
-      "lead": "Créez un compte enseignant et une classe, puis lancez une leçon en direct depuis le Hub de votre classe. Les élèves rejoignent depuis leur pupitre, ou avec un code ou un QR. Pas besoin d’adresse e-mail.",
+      "title": "Animer une activité en direct maintenant",
+      "h": "Animer une activité en direct maintenant",
+      "lead": "Créez un compte enseignant et une classe, puis lancez une activité en direct depuis le Hub de votre classe. Les élèves rejoignent depuis leur pupitre, ou avec un code ou un QR. Pas besoin d’adresse e-mail.",
       "step1": "Créez votre compte enseignant : trois cases.",
       "step2": "Créez votre classe et ouvrez son Hub.",
-      "step3": "Lancez-y une leçon en direct. Les élèves rejoignent depuis leur pupitre, ou avec le code ou le QR."
+      "step3": "Lancez-y une activité en direct. Les élèves rejoignent depuis leur pupitre, ou avec le code ou le QR."
     },
     "signup": {
       "h": "Votre compte enseignant",

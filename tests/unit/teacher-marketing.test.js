@@ -133,12 +133,12 @@ test('footer line: "Learn, play and build" on every page with the site footer, k
   for (const [c, line] of [['es', 'Aprende, juega y crea'], ['de', 'Lernen, spielen und bauen'], ['ja', 'まなぶ、あそぶ、つくる'], ['he', 'לומדים, משחקים ובונים']]) assert.equal(makeT(c)('layout.footer.tagline'), `© Oomba Academy · ${line}`, c);
 });
 
-test('/teachers/live: no "free" claims (title, description, lead, badges, buttons); the way in is "Host a live lesson"', async () => {
+test('/teachers/live: no "free" claims (title, description, lead, badges, buttons); the way in is "Host a live activity"', async () => {
   const s = (await get('/teachers/live')).text;
   const at = s.indexOf('<section class="lp-hero'), hero = s.slice(at, s.indexOf('</section>', at));
   assert.ok(at > 0);
-  assert.match(s, /<title>Oomba Live: live quiz lessons for your class · Oomba Academy<\/title>/);
-  assert.match(s, /<a class="lp-btn lp-btn-primary lp-btn-big" href="\/teachers\/host" data-cta="host">Host a live lesson <span class="lp-arrow/);
+  assert.match(s, /<title>Oomba Live: live quizzes for your class · Oomba Academy<\/title>/);
+  assert.match(s, /<a class="lp-btn lp-btn-primary lp-btn-big" href="\/teachers\/host" data-cta="host">Host a live activity <span class="lp-arrow/);
   assert.doesNotMatch(hero, /\bfree\b/i, 'hero: no free claim');
   assert.doesNotMatch(s, /Free for teachers|Host a free live|free live quiz|One free account/i);
   for (const c of ['es', 'fr', 'de', 'ja', 'zh-Hant']) { const t = makeT(c); assert.equal(t('teachersLive.badges.free'), 'teachersLive.badges.free', `${c}: the free badge is gone`); }

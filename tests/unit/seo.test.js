@@ -384,7 +384,7 @@ test('/teachers/live: the Oomba Live page for teachers, linked from /teachers, i
   const page = await get('/teachers/live');
   assert.equal(page.status, 200);
   assert.equal((page.text.match(/<h1/g) || []).length, 1);
-  assert.match(page.text, /<h1 id="lp-h1" class="lp-h1">Start a live lesson from your class Hub<\/h1>/);
+  assert.match(page.text, /<h1 id="lp-h1" class="lp-h1">Start a live activity from your class Hub<\/h1>/);
   // Signed out: the short teacher sign-up that goes straight on to hosting (routes/quick-live.js), never the parents'
   // sign-up and never a bare sign-in page.
   assert.match(page.text, /<a class="lp-btn lp-btn-primary lp-btn-big" href="\/teachers\/host" data-cta="host">[^<]+<span class="lp-arrow/, 'signed out: the teacher sign-up, then straight to hosting');

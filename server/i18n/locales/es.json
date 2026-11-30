@@ -11180,11 +11180,11 @@
     }
   },
   "teachersLive": {
-    "title": "Oomba Live: lecciones de preguntas en vivo para su clase",
-    "description": "Inicie una lección de quiz en vivo desde el Hub de su clase. Sus alumnos entran desde sus pupitres y cualquier otra persona con un código o QR, en cualquier dispositivo y sin anuncios.",
+    "title": "Oomba Live: quizzes en vivo para su clase",
+    "description": "Inicie un quiz en vivo desde el Hub de su clase. Sus alumnos entran desde sus pupitres y cualquier otra persona con un código o QR, en cualquier dispositivo y sin anuncios.",
     "kicker": "Oomba Live para docentes",
-    "h1": "Inicie una lección en vivo desde el Hub de su clase",
-    "lead": "Abra el Hub de su clase e inicie una lección de quiz en vivo en pocos toques, de cualquier materia y nivel. Sus alumnos tocan Entrar en sus pupitres, y cualquier otra persona entra con un código o QR. Sin anuncios, y sus alumnos no tienen que escribir nada.",
+    "h1": "Inicie una actividad en vivo desde el Hub de su clase",
+    "lead": "Abra el Hub de su clase e inicie un quiz en vivo en pocos toques, de cualquier materia y nivel. Sus alumnos tocan Entrar en sus pupitres, y cualquier otra persona entra con un código o QR. Sin anuncios, y sus alumnos no tienen que escribir nada.",
     "demo": {
       "h": "Míralo en un minuto",
       "note": "Un video de un minuto con música y subtítulos en pantalla: un docente abre un Brain Board de Ciencias, los estudiantes se unen desde sus teléfonos con un código y responden en dos equipos; luego un niño describe un juego al Builder, que lo crea y lo juega para comprobar que funciona, y el niño lo juega. Al final, algunos de los juegos de aprendizaje."
@@ -11196,27 +11196,27 @@
       "languages": "{count} idiomas"
     },
     "cta": {
-      "host": "Dirigir una lección en vivo",
+      "host": "Dirigir una actividad en vivo",
       "how": "Vea cómo funciona",
       "join": "¿Unirse a un juego? Escriba el código aquí"
     },
     "how": {
       "h": "Del Hub de su clase a los resultados en pocos minutos",
-      "lead": "Pantallas reales de una lección en vivo en una escuela de demostración con nombres inventados.",
+      "lead": "Pantallas reales de una actividad en vivo en una escuela de demostración con nombres inventados.",
       "s1": {
         "h": "Abra el Hub de su clase",
         "p": "Pulse Empezar la clase en el Hub. Sus alumnos inician sesión en sus pupitres, y el Hub muestra quién está.",
         "alt": "El Hub de una clase durante la clase: el área del docente, su escritorio, un pupitre para cada alumno con sus lecciones y «En vivo, 5 de 5 aquí» arriba."
       },
       "s2": {
-        "h": "Inicie una lección en vivo",
-        "p": "Se abre sobre el Hub, para su clase. Elija Brain Board u otra lección en vivo y luego las preguntas: el banco por materia y edad (6 a 14), su propio conjunto, uno que compartió un colega o las preguntas de uno de sus planes de clase.",
-        "alt": "Una lección en vivo preparándose dentro del Hub, «¿A qué quieres jugar?», con Brain Board elegido para la clase."
+        "h": "Inicie una actividad en vivo",
+        "p": "Se abre sobre el Hub, para su clase. Elija Brain Board u otra actividad en vivo y luego las preguntas: el banco por materia y edad (6 a 14), su propio conjunto, uno que compartió un colega o las preguntas de uno de sus planes de clase.",
+        "alt": "Una actividad en vivo preparándose dentro del Hub, «¿A qué quieres jugar?», con Brain Board elegido para la clase."
       },
       "s3": {
         "h": "Los alumnos entran con un toque o un código",
         "p": "Los alumnos en el Hub tocan Entrar en sus pupitres, sin código. Compartir da un código de 7 dígitos, un enlace y un código QR para cualquier otra persona, como una visita u otra clase, y el proyector también los muestra.",
-        "alt": "La lección en vivo en el Hub: 5 de 5 dentro, cada jugador en la sala de espera de Brain Board y Compartir abierto con un código de 7 dígitos, un código QR y el enlace para entrar."
+        "alt": "La actividad en vivo en el Hub: 5 de 5 dentro, cada jugador en la sala de espera de Brain Board y Compartir abierto con un código de 7 dígitos, un código QR y el enlace para entrar."
       },
       "s4": {
         "h": "Todos juegan juntos",
@@ -11275,7 +11275,7 @@
       "h": "Pensado para niños desde el principio",
       "li1": "Los estudiantes no pueden escribir nada más que el código: sin chat, sin nombres libres y sin comentarios.",
       "li2": "En una sala abierta, cada uno recibe un apodo inventado y amable, como Nutria Valiente, nunca un nombre real.",
-      "li3": "Una lección en vivo en su Hub es solo para sus propios estudiantes con sesión iniciada hasta que comparta su código, y sus puntuaciones van a su cuaderno de notas.",
+      "li3": "Una actividad en vivo en su Hub es solo para sus propios estudiantes con sesión iniciada hasta que comparta su código, y sus puntuaciones van a su cuaderno de notas.",
       "li4": "Los códigos terminan cuando termina la lección, y los alumnos pueden avisarle de cualquier cosa con un toque.",
       "link": "Lea más en nuestra <a href=\"{safety}\">página de seguridad</a>."
     },
@@ -11285,7 +11285,7 @@
       "link": "Oomba Academy para docentes"
     },
     "start": {
-      "h": "¿Listo para su primera lección en vivo?",
+      "h": "¿Listo para su primera actividad en vivo?",
       "p": "Cree una cuenta de adulto gratis o inicie sesión con su cuenta escolar. Elija un conjunto inicial y podrá estar jugando en dos minutos.",
       "signedIn": "Ha iniciado sesión. Elija una lección y abra su sala.",
       "kid": "Los juegos en vivo los dirigen docentes y otros adultos. Pide el código a tu docente y únete aquí:",
@@ -11294,7 +11294,7 @@
     "faq": {
       "h": "Preguntas de docentes sobre Oomba Live",
       "q1": "¿Oomba Live es gratis?",
-      "a1": "Sí. Dirigir lecciones en vivo desde el Hub de su clase, los conjuntos de inicio, sus propios conjuntos y los resultados no cuestan nada, y tampoco los cursos listos que puede enseñar y dar a sus estudiantes: {courses}. El Hub, los Manipulativos, sus salas en vivo y Figures son gratis para todos los docentes. El <a href=\"{plans}\">plan Docente</a> opcional añade Pregúntale a Oomba, la redacción con IA en los Manipulativos y Figures, y una reserva diaria compartida de creaciones con IA.",
+      "a1": "Sí. Dirigir actividades en vivo desde el Hub de su clase, los conjuntos de inicio, sus propios conjuntos y los resultados no cuestan nada, y tampoco los cursos listos que puede enseñar y dar a sus estudiantes: {courses}. El Hub, los Manipulativos, sus salas en vivo y Figures son gratis para todos los docentes. El <a href=\"{plans}\">plan Docente</a> opcional añade Pregúntale a Oomba, la redacción con IA en los Manipulativos y Figures, y una reserva diaria compartida de creaciones con IA.",
       "q2": "¿Mis estudiantes necesitan una cuenta?",
       "a2": "Su clase entra desde sus pupitres en el Hub, con las cuentas escolares que usted creó para ellos, y sus puntuaciones van a su cuaderno de notas. Quien reciba el código por Compartir entra sin cuenta y recibe un apodo inventado.",
       "q3": "¿Cuántos estudiantes pueden jugar?",
@@ -11302,8 +11302,8 @@
       "q4": "¿Puedo usar mis propias preguntas?",
       "a4": "Sí, de cualquier materia y nivel. Escriba un conjunto de hasta {items} preguntas con 2 a 4 respuestas cada una, pegue uno de una hoja de cálculo, deje que la IA redacte uno para editar o convierta las preguntas de uno de sus planes de clase en un cuestionario en vivo.",
       "q5": "¿Qué necesitan los estudiantes?",
-      "a5": "Cualquier dispositivo con un navegador actualizado: Chromebooks, tabletas, portátiles o teléfonos. Nada que instalar. Usted dirige la lección desde el Hub de su clase y la muestra en la pizarra.",
-      "a1NoCourses": "Sí. Dirigir lecciones en vivo desde el Hub de su clase, los conjuntos de inicio, sus propios conjuntos y los resultados no cuestan nada. El Hub, los Manipulativos, sus salas en vivo y Figures son gratis para todos los docentes. El <a href=\"{plans}\">plan Docente</a> opcional añade Pregúntale a Oomba, la redacción con IA en los Manipulativos y Figures, y una reserva diaria compartida de creaciones con IA."
+      "a5": "Cualquier dispositivo con un navegador actualizado: Chromebooks, tabletas, portátiles o teléfonos. Nada que instalar. Usted dirige la actividad desde el Hub de su clase y la muestra en la pizarra.",
+      "a1NoCourses": "Sí. Dirigir actividades en vivo desde el Hub de su clase, los conjuntos de inicio, sus propios conjuntos y los resultados no cuestan nada. El Hub, los Manipulativos, sus salas en vivo y Figures son gratis para todos los docentes. El <a href=\"{plans}\">plan Docente</a> opcional añade Pregúntale a Oomba, la redacción con IA en los Manipulativos y Figures, y una reserva diaria compartida de creaciones con IA."
     },
     "own": {
       "h": "Sus preguntas, a su manera",
@@ -13227,12 +13227,12 @@
     "haveCode": "¿Tienes un código de juego? Únete",
     "join": "Unirse a un juego",
     "host": {
-      "title": "Dirigir una lección en vivo ahora",
-      "h": "Dirigir una lección en vivo ahora",
-      "lead": "Cree una cuenta de docente y una clase, y luego inicie una lección en vivo desde el Hub de su clase. Los alumnos entran desde sus pupitres, o con un código o QR. No hace falta correo electrónico.",
+      "title": "Dirigir una actividad en vivo ahora",
+      "h": "Dirigir una actividad en vivo ahora",
+      "lead": "Cree una cuenta de docente y una clase, y luego inicie una actividad en vivo desde el Hub de su clase. Los alumnos entran desde sus pupitres, o con un código o QR. No hace falta correo electrónico.",
       "step1": "Crea tu cuenta de docente: tres casillas.",
       "step2": "Cree su clase y abra su Hub.",
-      "step3": "Inicie allí una lección en vivo. Los alumnos entran desde sus pupitres, o con el código o QR."
+      "step3": "Inicie allí una actividad en vivo. Los alumnos entran desde sus pupitres, o con el código o QR."
     },
     "signup": {
       "h": "Tu cuenta de docente",

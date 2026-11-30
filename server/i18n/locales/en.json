@@ -12487,11 +12487,11 @@
     }
   },
   "teachersLive": {
-    "title": "Oomba Live: live quiz lessons for your class",
-    "description": "Start a live quiz lesson from your class Hub. Your students join from their desks and anyone else with a code or QR, on any device, with no ads.",
+    "title": "Oomba Live: live quizzes for your class",
+    "description": "Start a live quiz from your class Hub. Your students join from their desks and anyone else with a code or QR, on any device, with no ads.",
     "kicker": "Oomba Live for teachers",
-    "h1": "Start a live lesson from your class Hub",
-    "lead": "Open your class Hub and start a live quiz lesson in a few taps, on any subject and at any level. Your students tap Join on their desks, anyone else joins with a code or QR, and everyone plays together. No ads, and nothing for your students to type.",
+    "h1": "Start a live activity from your class Hub",
+    "lead": "Open your class Hub and start a live quiz in a few taps, on any subject and at any level. Your students tap Join on their desks, anyone else joins with a code or QR, and everyone plays together. No ads, and nothing for your students to type.",
     "demo": {
       "h": "See it in one minute",
       "note": "A one-minute video with music and captions on screen: a teacher opens a Brain Board in Science, students join on their phones with a code and answer in two teams, then a child describes a game to the Builder, which makes it and plays it to check it works, and the child plays it. Last, a few of the learning games."
@@ -12503,27 +12503,27 @@
       "languages": "{count} languages"
     },
     "cta": {
-      "host": "Host a live lesson",
+      "host": "Host a live activity",
       "how": "See how it works",
       "join": "Joining a game? Type the code here"
     },
     "how": {
       "h": "From your class Hub to results in a few minutes",
-      "lead": "Real screens from a live lesson in a demo school with made-up names.",
+      "lead": "Real screens from a live activity in a demo school with made-up names.",
       "s1": {
         "h": "Open your class Hub",
         "p": "Press Start class in the Hub. Your students sign in at their desks, and the Hub shows who is here.",
         "alt": "A class Hub during class: the teacher’s area, the teacher’s desk, a desk for each student with their lessons, and “Live, 5 of 5 here” at the top."
       },
       "s2": {
-        "h": "Start a live lesson",
-        "p": "It opens over the Hub, for your class. Pick Brain Board or another live lesson, then the questions: the question bank by subject and age (6 to 14), your own set, one a colleague shared, or the questions from one of your lesson plans.",
-        "alt": "Setting up a live lesson inside the Hub, “What do you want to play?”, with Brain Board picked for the class."
+        "h": "Start a live activity",
+        "p": "It opens over the Hub, for your class. Pick Brain Board or another live activity, then the questions: the question bank by subject and age (6 to 14), your own set, one a colleague shared, or the questions from one of your lesson plans.",
+        "alt": "Setting up a live activity inside the Hub, “What do you want to play?”, with Brain Board picked for the class."
       },
       "s3": {
         "h": "Students join with a tap, or a code",
         "p": "Students in the Hub tap Join on their desks, with no code. Share gives a 7-digit code, a link and a QR code for anyone else, like a guest or another class, and the projector shows them too.",
-        "alt": "The live lesson running in the Hub: 5 of 5 joined, each player in the Brain Board lobby, and Share open with a 7-digit code, a QR code and the join link."
+        "alt": "The live activity running in the Hub: 5 of 5 joined, each player in the Brain Board lobby, and Share open with a 7-digit code, a QR code and the join link."
       },
       "s4": {
         "h": "Everyone plays together",
@@ -12582,7 +12582,7 @@
       "h": "Built for kids from the start",
       "li1": "Students can't type anything but the code: no chat, no free-text names, no comments.",
       "li2": "In an open room everyone gets a kind made-up nickname, like Brave Otter, never a real name.",
-      "li3": "A live lesson in your Hub is for your own signed-in students until you share its code, and their scores go into your gradebook.",
+      "li3": "A live activity in your Hub is for your own signed-in students until you share its code, and their scores go into your gradebook.",
       "li4": "Codes end when the lesson ends, and students can report anything to you with one tap.",
       "link": "Read more on our <a href=\"{safety}\">safety page</a>."
     },
@@ -12592,7 +12592,7 @@
       "link": "Oomba Academy for teachers"
     },
     "start": {
-      "h": "Ready for your first live lesson?",
+      "h": "Ready for your first live activity?",
       "p": "Make a free grown-up account, or sign in with your school account. Pick a starter set and you can be playing in two minutes.",
       "signedIn": "You're signed in. Pick a lesson and open your room.",
       "kid": "Live games are hosted by teachers and other grown-ups. Ask your teacher for the code, then join here:",
@@ -12601,7 +12601,7 @@
     "faq": {
       "h": "Questions teachers ask about Oomba Live",
       "q1": "Is Oomba Live free?",
-      "a1": "Yes. Hosting live lessons from your class Hub, the starter question sets, your own sets and the results cost nothing, and so do the ready-made courses you can teach and give your students: {courses}. The Hub, the Manipulatives, their live rooms and Figures are free for every teacher. The optional <a href=\"{plans}\">Teacher plan</a> adds Ask Oomba, AI drafting in the Manipulatives and Figures, and a shared daily pool of AI builds.",
+      "a1": "Yes. Hosting live activities from your class Hub, the starter question sets, your own sets and the results cost nothing, and so do the ready-made courses you can teach and give your students: {courses}. The Hub, the Manipulatives, their live rooms and Figures are free for every teacher. The optional <a href=\"{plans}\">Teacher plan</a> adds Ask Oomba, AI drafting in the Manipulatives and Figures, and a shared daily pool of AI builds.",
       "q2": "Do my students need accounts?",
       "a2": "Your class joins from their desks in the Hub, with the school accounts you made for them, and their scores go into your gradebook. Anyone you give the code to with Share joins without an account and gets a made-up nickname.",
       "q3": "How many students can play?",
@@ -12609,8 +12609,8 @@
       "q4": "Can I use my own questions?",
       "a4": "Yes, on any subject and at any level. Write a set of up to {items} questions with 2 to 4 answers each, paste one from a spreadsheet, let AI draft one for you to edit, or turn the questions from one of your lesson plans into a live quiz.",
       "q5": "What do students need?",
-      "a5": "Any device with an up-to-date browser: Chromebooks, tablets, laptops or phones. Nothing to install. You run the lesson from your class Hub and show it on the board.",
-      "a1NoCourses": "Yes. Hosting live lessons from your class Hub, the starter question sets, your own sets and the results cost nothing. The Hub, the Manipulatives, their live rooms and Figures are free for every teacher. The optional <a href=\"{plans}\">Teacher plan</a> adds Ask Oomba, AI drafting in the Manipulatives and Figures, and a shared daily pool of AI builds."
+      "a5": "Any device with an up-to-date browser: Chromebooks, tablets, laptops or phones. Nothing to install. You run the activity from your class Hub and show it on the board.",
+      "a1NoCourses": "Yes. Hosting live activities from your class Hub, the starter question sets, your own sets and the results cost nothing. The Hub, the Manipulatives, their live rooms and Figures are free for every teacher. The optional <a href=\"{plans}\">Teacher plan</a> adds Ask Oomba, AI drafting in the Manipulatives and Figures, and a shared daily pool of AI builds."
     },
     "own": {
       "h": "Your questions, your way",
@@ -14599,12 +14599,12 @@
     "haveCode": "Have a game code? Join",
     "join": "Join a game",
     "host": {
-      "title": "Host a live lesson now",
-      "h": "Host a live lesson now",
-      "lead": "Make a teacher account and a class, then start a live lesson from your class Hub. Students join from their desks, or with a code or QR. No email address needed.",
+      "title": "Host a live activity now",
+      "h": "Host a live activity now",
+      "lead": "Make a teacher account and a class, then start a live activity from your class Hub. Students join from their desks, or with a code or QR. No email address needed.",
       "step1": "Make your teacher account: three boxes.",
       "step2": "Make your class and open its Hub.",
-      "step3": "Start a live lesson there. Students join from their desks, or with the code or QR."
+      "step3": "Start a live activity there. Students join from their desks, or with the code or QR."
     },
     "signup": {
       "h": "Your teacher account",
