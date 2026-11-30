@@ -230,6 +230,15 @@ body.dash-page{padding-bottom:0}
 .dash-projector .dash-wt{font-size:1.1rem}
 .dash-projector .dash-wicon{width:36px;height:36px;font-size:1.2rem}
 .dash-projector .dash-top .btn,.dash-projector .dash-foot .btn,.dash-projector .dash-foot .chip{font-size:1.05rem;min-height:52px}
+/* The footer's own buttons (Eyes up, Push to students) never wrap their words: on a phone they share the row evenly
+   (the layout switcher has moved under the top bar there), and the projector's bigger type steps down so both fit. */
+.dash-foot #dash-eyes-btn,.dash-foot #dash-push{white-space:nowrap;flex:none}
+@media (max-width:719px){
+  .dash-foot{flex-wrap:nowrap}
+  .dash-foot .dash-grow{display:none}
+  .dash-foot #dash-eyes-btn,.dash-foot #dash-push{flex:1 1 auto;justify-content:center;min-width:0}
+  .dash-projector .dash-foot .btn{font-size:1rem}
+}
 .dash-idle,.dash-idle *{cursor:none!important}
 
 /* ---------- a student's list of class screens ---------- */
