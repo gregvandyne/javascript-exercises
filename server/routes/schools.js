@@ -701,7 +701,7 @@ export const parseNames = S.parseNames;
 
 // ================================================================ teachers: the Classroom tab (/teach)
 // docs/decisions.md "Play and Learn", "My classes, simpler" and "A simpler teacher home": a teacher's (and a school
-// admin's) first tab. Hello and what needs doing with one button (Lesson Folder, /build), the teaching loop's card while
+// admin's) first tab. Hello and what needs doing with one button (My library: Teaching tools' tab), the teaching loop's card while
 // it shows, then each class as a card with what needs attention (requests, answers to read, the next lesson due, a live
 // room that is open) and the views it opens in (Homeroom, Classroom, Dashboard), New class as a
 // tile beside them, and the archived list. Nothing else: the school (My school) and the Teacher plan are on the Me page;
@@ -750,7 +750,7 @@ function classroomHome(req) {
   const summary = [t('teach.home.classesN', { count: mine.length }), answers ? t('teach.home.waitingN', { count: answers }) : ''].filter(Boolean).join(' · ');
   return html`
   <div class="pagehead th-head"><div><h1>👋 ${t('teach.home.hello', { name })}</h1><p class="muted th-sum">${summary}</p></div>
-    <a class="btn btn-primary" href="/build" id="teach-folder">${ico('📁', { size: 20 })} ${t('teach.home.lessonFolder')}</a></div>
+    <a class="btn btn-primary" href="/tools?view=library" id="teach-folder">${ico('📁', { size: 20 })} ${t('myLibrary.title')}</a></div>
   ${showLoop ? teacherLoop(t, { variant: 'compact', links: TL.loopLinks(u), state: loop, live: hostLive }) : config.teachLoopCard ? html`<p class="tl-week"><a href="/teach/loop" id="teach-loop-link">🗓️ ${t('teach.loop.page.link')}</a></p>` : ''}
   ${req.query.welcome === 'school' && admins[0] ? html`<p class="notice good" role="status" id="school-ready">🏫 ${t('teach.home.schoolReady', { school: admins[0].name })}</p>` : ''}
   ${staffInvitesPanel(req)}
@@ -1172,7 +1172,7 @@ function studentGamesPanel(req, c, teachers = []) {
   // A teacher's own game is credited with the name the class knows them by (as in the Teachers list), not a username.
   const staff = new Map(teachers.map(p => [p.id, nameOf(p)]));
   return html`<section class="panel" aria-labelledby="cg-h"><h2 id="cg-h">${ico('🎮', { size: 28 })} ${t('classes.games.heading')}</h2>
-    ${list.length ? cardGrid(list, { classPill: false, byName: g => staff.get(g.owner_id) || null }) : emptyState({ emoji: '🎒', title: t('classes.games.emptyTitle'), text: t('classes.games.emptyText'), action: req.user.is_guest ? null : { href: '/build', label: t('classes.games.emptyAction') } })}
+    ${list.length ? cardGrid(list, { classPill: false, byName: g => staff.get(g.owner_id) || null }) : emptyState({ emoji: '🎒', title: t('classes.games.emptyTitle'), text: t('classes.games.emptyText'), action: req.user.is_guest ? null : { href: S.isSchoolStaff(req.user) ? '/tools' : '/build', label: t('classes.games.emptyAction') } })}
   </section>`;
 }
 

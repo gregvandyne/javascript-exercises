@@ -61,13 +61,13 @@ test('school -> teacher -> class -> login cards -> own-account student joins wit
   await expect(kid.locator('main')).toContainText('Maria Rivera');      // their teacher's name
   await expect(kid.locator('main')).not.toContainText('Ana Silva');     // never classmates' real names
   await expect(kid.locator('.tabbar a[href="/classes"]')).toHaveCount(1);
-  // The teacher's menu (docs/decisions.md "Teachers' top bar"): Classroom · Build · Live · Me; no School tab for a
-  // plain teacher, no Friends tab, and Lesson Folder (/build) on My classes ("A simpler teacher home").
+  // The teacher's menu (docs/decisions.md "Teachers' top bar", "Teaching tools holds Build and My library"): Classroom ·
+  // Tools · Live · Me; no School tab for a plain teacher, no Friends tab, and My library on My classes.
   await teacher.setViewportSize({ width: 360, height: 760 });
   await teacher.goto('/teach?all=1');
-  expect(await teacher.locator('.tabbar .tab').evaluateAll(l => l.map(a => a.getAttribute('href')))).toEqual(['/teach', '/build', '/live', '/me']);
+  expect(await teacher.locator('.tabbar .tab').evaluateAll(l => l.map(a => a.getAttribute('href')))).toEqual(['/teach', '/tools', '/live', '/me']);
   await expect(teacher.locator('.tabbar .tab[href="/teach"]')).toHaveAttribute('aria-current', 'page');
-  await expect(teacher.locator('main a[href="/build"]')).toContainText('Lesson Folder');
+  await expect(teacher.locator('main a[href="/tools?view=library"]')).toContainText('My library');
   expect((await teacher.goto('/school')).status()).toBe(404);
   await tctx.close(); await sctx.close();
 });
@@ -77,11 +77,11 @@ test('a school admin\'s My school (in the account menu) opens their school; Make
   const hctx = await browser.newContext({ viewport: { width: 360, height: 760 } }); const head = await hctx.newPage();
   const { username } = await signup(head, uniq('Head'), 'head-pass-123');
   const school = await schoolWithAdmin(admin, username);
-  // '/' opens their school (one school: its overview, the Classes tab). The bars are a teacher's (Classroom · Build ·
+  // '/' opens their school (one school: its overview, the Classes tab). The bars are a teacher's (Classroom · Tools ·
   // Live · Me); School is in the account menu, and on the school Me is the current tab.
   await head.goto('/');
   expect(new URL(head.url()).pathname).toBe(`/school/${school.slug}`);
-  expect(await head.locator('.tabbar .tab').evaluateAll(l => l.map(a => a.getAttribute('href')))).toEqual(['/teach', '/build', '/live', '/me']);
+  expect(await head.locator('.tabbar .tab').evaluateAll(l => l.map(a => a.getAttribute('href')))).toEqual(['/teach', '/tools', '/live', '/me']);
   await expect(head.locator('.tabbar .tab[href="/me"]')).toHaveAttribute('aria-current', 'page');
   await head.goto('/learn');
   await head.locator('.topbar .acctpick summary').click();
@@ -89,12 +89,12 @@ test('a school admin\'s My school (in the account menu) opens their school; Make
   await expect(head.locator('h1')).toContainText(school.name);
   await expect(head.locator('nav.tabs a[aria-current="page"]')).toHaveAttribute('href', `/school/${school.slug}?tab=classes`);
   await head.goto('/me');
-  await expect(head.locator('.pagehead a[href="/build"]')).toContainText('Make a game');
-  await Promise.all([head.waitForURL(/\/build$/), head.locator('.pagehead a[href="/build"]').click()]);
-  // Desktop: Classroom · Build · Live; the avatar opens the account menu: the card (Me), Learn, Read, My school, Settings.
+  await expect(head.locator('.pagehead a[href="/tools"]')).toContainText('Make a lesson');
+  await Promise.all([head.waitForURL(/\/tools$/), head.locator('.pagehead a[href="/tools"]').click()]);
+  // Desktop: Classroom · Teaching tools · Live; the avatar opens the account menu: the card (Me), Learn, Read, My school, Settings.
   await head.setViewportSize({ width: 1280, height: 800 });
   await head.goto('/teach?all=1');
-  expect(await head.locator('.topnav .navlink').evaluateAll(l => l.map(a => a.getAttribute('href')))).toEqual(['/teach', '/build', '/live']);
+  expect(await head.locator('.topnav .navlink').evaluateAll(l => l.map(a => a.getAttribute('href')))).toEqual(['/teach', '/tools', '/live']);
   await head.locator('.topbar .acctpick summary').click();
   expect(await head.locator('.acct-menu a').evaluateAll(l => l.map(a => a.getAttribute('href')).filter(h => !h.includes('theme=')))).toEqual(['/me', '/learn', '/read', '/school', '/me/settings']);
   await hctx.close(); await admin.context().close();

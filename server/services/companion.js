@@ -164,8 +164,15 @@ const wordsProblem = text => (hasProfanity(String(text || '')) ? 'words' : null)
 // game: Studio (/studio/:id) with the chat docked in its Builder column (docs/decisions.md "Builder in the chat (phase
 // 3): Oomba in Studio"): only a game this teacher owns and may build in the chat (companion-build.js pageGame); the
 // version is read here, never taken from the page.
+// build: Teaching tools (/tools, school staff's tab: docs/decisions.md "Teaching tools holds Build and My library"), with
+// its tab (view: make, library or oomba), and the Builder's other pages; staff have no Build page. tools: the
+// Manipulatives without a board of theirs.
 export const PAGES = Object.freeze(['class', 'homeroom', 'dashboard', 'library', 'teach', 'build', 'figures', 'figures-sheet', 'tools', 'manip', 'manip-live', 'book', 'school', 'live', 'game', 'other']);
 const ID = /^[A-Za-z0-9_-]{1,64}$/;
+/** Teaching tools' tabs (routes/tools-home.js), each its own address: /tools, /tools?view=library, /tools?view=oomba. */
+export const TOOLS_VIEWS = Object.freeze(['make', 'library', 'oomba']);
+const TOOLS_HREF = Object.freeze({ make: '/tools', library: '/tools?view=library', oomba: '/tools?view=oomba' });
+const TOOLS_NAME = Object.freeze({ make: 'Teaching tools (Make: the Builder and every tool)', library: 'My library (everything they made, and its collections)', oomba: 'Find Oomba lessons' });
 /** The page context as the browser sent it, checked: only a class this teacher teaches, only their own layout. */
 export function pageOf(u, raw) {
   const p = raw && typeof raw === 'object' ? raw : {};
@@ -201,6 +208,8 @@ export function pageOf(u, raw) {
     const g = typeof p.gameId === 'string' && ID.test(p.gameId) ? CB.pageGame(u, p.gameId) : null;
     if (g) { out.gameId = g.gameId; out.version = g.version; } else out.type = 'build';
   }
+  // Teaching tools' tab (Make, My library, Find Oomba lessons): only school staff have it.
+  if (out.type === 'build' && TOOLS_VIEWS.includes(p.view) && S.isSchoolStaff(u)) out.view = p.view;
   return out;
 }
 
@@ -790,10 +799,13 @@ const TOOLS_BASE = Object.freeze([
 
 // The page tools: offered only on their own page (the teacher's own worksheet; a host's own board).
 // Navigate-then-do and choice cards (docs/decisions.md "Oomba companion: navigate-then-do and choice cards").
-export const NAV_TYPES = Object.freeze(['dashboard', 'class', 'figures-sheet', 'manip', 'book']);
+// teaching-tools: Teaching tools' tabs (id make, library or oomba), school staff only: where a teacher makes something
+// new (the Builder, Figures, the Manipulatives, Crossword, Mistake Hunt, Typing Zoo, Flashcards), finds what they made,
+// or finds Oomba's lessons. There is no Build page, Lesson Folder or My games page for teachers.
+export const NAV_TYPES = Object.freeze(['dashboard', 'class', 'figures-sheet', 'manip', 'book', 'teaching-tools']);
 const TOOLS_MORE = [
-  { name: 'findMyPages', description: 'The teacher\'s own places to go: their classes (each with its dashboard), their Figures worksheets and tests, their Manipulatives boards, their books. Ids, names and grades only. Use it before proposeNavigation when you need a target.', input_schema: { type: 'object', properties: { kind: { type: 'string', enum: ['class', 'dashboard', 'figures-sheet', 'manip', 'book'] } } } },
-  { name: 'proposeNavigation', description: 'When the request needs a page the teacher is not on (their class dashboard, a class, a Figures worksheet, a Manipulatives board), offer to open it and do the request there: the teacher sees "I\'ll open <page> and do this there" with Go there and Not now, and once that page opens the same request continues by itself. Never tell the teacher to go there and ask again. Leave id out when you do not know which one: the app asks the teacher to pick when there are several.', input_schema: { type: 'object', required: ['pageType'], properties: { pageType: { type: 'string', enum: NAV_TYPES }, id: str('The class, worksheet or board id (from findMyPages), when you know it.'), request: str('The teacher\'s request to carry out there, in their own words (when it was not their last message).') } } },
+  { name: 'findMyPages', description: 'The teacher\'s own places to go: their classes (each with its dashboard), their Figures worksheets and tests, their Manipulatives boards, their books, and Teaching tools\' three tabs (teaching-tools: make, library, oomba). Ids, names and grades only. Use it before proposeNavigation when you need a target.', input_schema: { type: 'object', properties: { kind: { type: 'string', enum: ['class', 'dashboard', 'figures-sheet', 'manip', 'book', 'teaching-tools'] } } } },
+  { name: 'proposeNavigation', description: 'When the request needs a page the teacher is not on (their class dashboard, a class, a Figures worksheet, a Manipulatives board, or a tab of Teaching tools: pageType teaching-tools with id make to make something new with the Builder or a tool, library for My library (everything they made, with its collections), oomba for Find Oomba lessons), offer to open it and do the request there: the teacher sees "I\'ll open <page> and do this there" with Go there and Not now, and once that page opens the same request continues by itself. Never tell the teacher to go there and ask again. Leave id out when you do not know which one: the app asks the teacher to pick when there are several.', input_schema: { type: 'object', required: ['pageType'], properties: { pageType: { type: 'string', enum: NAV_TYPES }, id: str('The class, worksheet or board id (from findMyPages), when you know it.'), request: str('The teacher\'s request to carry out there, in their own words (when it was not their last message).') } } },
   { name: 'howTo', description: `How to do something on Oomba Academy that you cannot do yourself: the real steps, with links to the teacher's own pages and the buttons' real names. Show the steps as a numbered list exactly as given (links and bold kept; translate the plain words only). Tasks: ${H.TASKS.join(', ')}.`, input_schema: { type: 'object', required: ['task'], properties: { task: { type: 'string', enum: H.TASKS } } } },
   { name: 'createClass', description: 'Make a new class for the teacher (they are its teacher; no students are added). The teacher sees "Create class ...?" with Create and Not now; nothing is made until they tap Create, and Undo deletes it while it has no students. Use it when they ask for a class, a test class or a practice class. When they did not say a name, use "Test class" for a test or practice class.', input_schema: { type: 'object', properties: { name: str('The class name, short, no student names.'), grade: str('K or 1 to 12, optional.'), school: str('The school\'s name, only when the teacher is at more than one.') } } },
   { name: 'assign', description: 'Assign a game, a Story Library book or (when findLesson lists Grammar Lab) a Grammar Lab unit or topic to one of the teacher\'s classes, to the whole class or to some of its students, optionally due on a day, when the teacher asks ("assign Word Hunt to 4B, due Friday", "give [student 1] and [student 2] the fractions game"). Use the id of a game from searchGames or a book from searchBooks (search first when you have none). A game that opens at the teacher\'s own activity or set (Arithmetic Lab, Algebra Builder, Crossword, Atlas Quest, Mistake Hunt) is assigned with one of their saved ones: pass set (findLesson lists them as yourActivities; with none named, assign lists them to offer). The teacher sees "Assign ... to <class>?" with Assign and Not now: nothing is assigned until they tap Assign, and Undo takes it off the class again. When the teacher has several classes and did not say which, the app asks them.', input_schema: { type: 'object', required: ['kind', 'id'], properties: { kind: { type: 'string', enum: ['game', 'book', 'grammar'] }, id: str('The game\'s id (searchGames or findLesson), the book\'s id (searchBooks), or a Grammar Lab id (findLesson).'), classRef: str('The class: its id or its name as the teacher wrote it. Leave out to use the page\'s class or ask.'), students: { type: 'array', maxItems: 30, items: { type: 'string' }, description: 'Only for some students: the placeholders exactly as written, like [student 1]. Leave out for the whole class.' }, due: str('The due day as YYYY-MM-DD, only when the teacher gave one (work out the date from today).'), set: str('For a game that opens at the teacher\'s own activity or set: its id or title (findLesson yourActivities, or the list assign gave).') } } },
@@ -819,6 +831,7 @@ export function navTargets(u, pageType, names = studentNames(u)) {
   if (pageType === 'figures-sheet') return F.canMake(u) ? F.listWorksheets(u).slice(0, 20).map(w => ({ pageType, id: w.id, name: cleanText(u, w.title || '', names) })) : [];
   if (pageType === 'manip') return M.listRecent(u).slice(0, 20).map(b => ({ pageType, id: b.id, name: cleanText(u, b.title || '', names), tool: b.tool }));
   if (pageType === 'book') return SB.myBooks(u, 20).map(r => ({ pageType, id: r.id, name: cleanText(u, r.title || '', names) || tFor('en')('storybook.untitled') }));
+  if (pageType === 'teaching-tools') return S.isSchoolStaff(u) ? TOOLS_VIEWS.map(id => ({ pageType, id, name: TOOLS_NAME[id] })) : [];
   return [];
 }
 /** A page's name as the teacher wrote it, for their card only (navTargets gives the AI's copy). */
@@ -827,18 +840,19 @@ function shownName(u, pageType, id) {
   if (pageType === 'figures-sheet') { const w = F.canMake(u) ? F.ownWorksheet(u, id) : null; return w ? w.title || '' : ''; }
   if (pageType === 'manip') { const b = M.ownBoard(u, id); return b ? b.title || '' : ''; }
   if (pageType === 'book') { const b = SB.ownBook(u, id); return b ? b.title || '' : ''; }
-  return '';
+  return '';   // teaching-tools: the card names the tab in the teacher's language (public/js/companion.js navName)
 }
 /** One place to go, only the teacher's own: { pageType, id, name, href, page } | null. */
 export function navTarget(u, pageType, id, names) {
   const t = navTargets(u, pageType, names).find(x => x.id === String(id || ''));
   if (!t) return null;
+  if (pageType === 'teaching-tools') return { ...t, href: TOOLS_HREF[t.id], page: { type: 'build', view: t.id } };
   const href = pageType === 'dashboard' ? `/class/${t.id}/dashboard` : pageType === 'class' ? `/class/${t.id}` : pageType === 'figures-sheet' ? `/figures/worksheets/${t.id}` : pageType === 'book' ? `/library/make/${t.id}` : `/manipulatives#board/${t.id}`;
   const page = pageType === 'dashboard' || pageType === 'class' ? { type: pageType, classId: t.id } : pageType === 'figures-sheet' ? { type: 'figures-sheet', sheetId: t.id } : pageType === 'book' ? { type: 'book', bookId: t.id } : { type: 'manip', tool: t.tool, boardId: t.id };
   return { ...t, href, page };
 }
 /** The page a request was carried to is the page the teacher is on now (the same kind and the same id). */
-export const samePage = (a, b) => !!a && !!b && a.type === b.type && ['classId', 'sheetId', 'boardId', 'bookId'].every(k => (a[k] || '') === (b[k] || ''));
+export const samePage = (a, b) => !!a && !!b && a.type === b.type && ['classId', 'sheetId', 'boardId', 'bookId', 'view'].every(k => (a[k] || '') === (b[k] || ''));
 const navNote = (t, request, u = null) => ({ id: uid(10), pageType: t.pageType, targetId: t.id, name: (u && shownName(u, t.pageType, t.id)) || t.name, href: t.href, page: t.page, request, state: 'open', at: now() });
 // A new class (docs/decisions.md "Oomba companion: how-to answers with links, Create class and Copy"): the same rule and
 // service as My classes' New class (routes/schools.js POST /api/classes: canCreateClass, createClass, its rate limit).
@@ -1902,7 +1916,9 @@ function system(u, lang, page, settings) {
     ...(CM.mayGrammar(u) ? [`${GRAMMAR_LAB_LINE} Recommend it for grammar, punctuation, capitalization and sentence work ("practice for commas" is its Commas unit): findLesson and searchGames list its units and topics (pick the class's grade band), assign takes kind "grammar" with that id, and classProgress counts what students mastered. Only offer units and topics a tool returned.`] : []),
     'Progress: for how a class is doing or a progress report, call classProgress (counts only; students are placeholders like "Student A" the page names). It reads the class now: only when it says students: 0, say the class has no students and how to add them; otherwise never.',
     'Web search, when you have it: only for teaching questions Oomba\'s own tools cannot answer (methods, background facts). Short plain queries, never anything personal, never a person, a school or a town. Say the answer in your own words; the app shows the sources. Never write links or site names in your answer.',
-    `Pages and limits: the teacher is on a "${page.type}" page. You may use at most ${settings.steps} tool steps for one answer.`,
+    // docs/decisions.md "Teaching tools holds Build and My library": where a teacher makes things and finds them.
+    'Where things are: Teaching tools (the teacher\'s top bar: Classroom, Teaching tools, Live) has three tabs. Make: "Build your own activity or lesson" (the Builder) and a card for each tool (Figures worksheets and tests, Manipulatives boards, Crossword, Mistake Hunt passages, Typing Zoo lessons, Flashcards). My library: everything the teacher made (games, activities, boards, worksheets, lesson plans, books, quiz sets), with search, type filters and collections. Find Oomba lessons: Oomba\'s ready-made activities to assign. Teachers have no Build page, Build tab, Lesson Folder or My games page: never name those, say Teaching tools, Make, My library or Find Oomba lessons, and to take the teacher there use proposeNavigation with pageType teaching-tools.',
+    `Pages and limits: the teacher is on a "${page.type}" page${page.type === 'build' && page.view ? ` (Teaching tools, its ${page.view === 'make' ? 'Make' : page.view === 'library' ? 'My library' : 'Find Oomba lessons'} tab)` : ''}. You may use at most ${settings.steps} tool steps for one answer.`,
     ...(page.now ? [`The page now: ${page.now}`] : []),
     // The recheck on staging f4e39a2: on Room 4R's page the chat offered a K-2 set "for your 5 and 6 year olds" (Room
     // KR's), carried over from an earlier message on KR's page.

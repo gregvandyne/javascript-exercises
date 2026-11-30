@@ -45,7 +45,7 @@ test('a teacher\'s key pages say "lesson", never "game"', async () => {
   // the teacher home
   const home = await call('/teach?all=1', { user: tia });   // one class: ?all=1 keeps the home (not straight to the class)
   assert.equal(home.status, 200);
-  assert.match(visible(home.text), /Lesson Folder/); noGame(visible(home.text), '/teach');
+  assert.match(visible(home.text), /My library/); noGame(visible(home.text), '/teach');
   // the class page (Classroom view): its Lessons and Lesson plans tabs, Build new lesson, Find Oomba lessons
   const page = await call(`/class/${cls.id}`, { user: tia });
   const v = visible(page.text);
@@ -64,13 +64,13 @@ test('a teacher\'s key pages say "lesson", never "game"', async () => {
   assert.equal(js['js.homeroom.ho.eyebrow'], 'Lesson · free play');
   assert.equal(js['js.homeroom.ho.lesson'], 'Lesson plan');
   noGame(Object.entries(js).filter(([k]) => /^js\.homeroom/.test(k)).map(([, s]) => s.replace(/\{\w+\}/g, '')).join(' '), 'Homeroom browser strings (placeholders aside)');
-  // /build, the Lesson Folder
-  const build = await call('/build', { user: tia });
+  // Teaching tools' My library (/build for staff: docs/decisions.md "Teaching tools holds Build and My library")
+  const build = await call('/tools?view=library', { user: tia });
   // My library's list names each kind of thing it holds (its Games chip, as on the class page: docs/decisions.md "One My
   // library (29 Nov)"), so the words checked are the rest of the page.
   const b = visible(build.text.replace(/<div class="ml-pane">[\s\S]*?<\/section>/, '</section>'));
   // My library is Build's list (no All my lessons: the owner, 29 Nov; docs/decisions.md "My library: no All my lessons row, drag into collections (29 Nov)").
-  for (const w of ['Build lessons', 'New lesson', 'My library', 'Make a lesson by chatting!']) assert.ok(b.includes(w), `/build: ${w}`);
+  for (const w of ['Teaching tools', 'New lesson', 'My library', 'Find Oomba lessons']) assert.ok(b.includes(w), `/tools: ${w}`);
   assert.ok(!b.includes('All my lessons'), '/build: no All my lessons');
   noGame(b, '/build');
   // the Live tab and the host page (the projector: a join code, not a "lesson code")

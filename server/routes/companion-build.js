@@ -15,6 +15,7 @@ import { rateLimit } from '../services/ratelimit.js';
 import { tHtml } from '../i18n/index.js';
 import * as CO from '../services/companion.js';
 import * as CB from '../services/companion-build.js';
+import { isSchoolStaff } from '../services/schools.js';
 
 export const router = Router();
 const body = req => (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body) ? req.body : {});
@@ -41,7 +42,7 @@ router.get('/api/companion/build/news', may, rateLimit('companion-build-news', 6
   const list = CB.news(req.user, { not: typeof req.query.not === 'string' ? req.query.not.slice(0, 40) : '' });
   if (!list.length) return res.json({ ok: true, html: '' });
   const one = list.length === 1 ? list[0] : null;
-  const msg = one ? tHtml(req.t, `layout.build.${one.kind}`, { title: `\u2068${one.title}\u2069`, href: `/studio/${encodeURIComponent(one.gameId)}` }) : tHtml(req.t, 'layout.build.many', { href: '/build' });
+  const msg = one ? tHtml(req.t, `layout.build.${one.kind}`, { title: `\u2068${one.title}\u2069`, href: `/studio/${encodeURIComponent(one.gameId)}` }) : tHtml(req.t, 'layout.build.many', { href: isSchoolStaff(req.user) ? '/tools?view=library' : '/build' });
   res.json({ ok: true, kind: one ? one.kind : 'many', html: String(msg) });
 });
 router.get('/api/companion/build/:gameId', may, rateLimit('companion-build-view', 240, 60e3), (req, res) => {

@@ -11,6 +11,7 @@ import { tHtml, localeInfo } from '../i18n/index.js';
 import { requireUser, requireAccount } from '../auth.js';
 import { rateLimit } from '../services/ratelimit.js';
 import * as S from '../services/schools.js';
+import { libraryHref } from '../services/teacher-tools.js';
 import * as L from '../services/lessons.js';
 import * as FS from '../services/figures-steps.js';
 import * as PS from '../services/proof-steps.js';
@@ -168,7 +169,7 @@ function draftCheck(t, chk) {
 }
 // The lesson plan library is My library's Lesson plans (docs/decisions.md "One My library (29 Nov)"): its old address, and
 // the lesson editor's way back, open it there.
-router.get('/teach/lessons', requireUser, (req, res) => res.redirect(302, hasLibrary(req.user) ? '/build?view=library&type=plans' : '/build'));
+router.get('/teach/lessons', requireUser, (req, res) => res.redirect(302, hasLibrary(req.user) ? libraryHref(req.user, 'type=plans') : libraryHref(req.user)));
 
 // ---- library APIs
 /** ?class=<id> for the new lesson's editor, when it was started from that class (the class is preselected in Assign). */
@@ -264,8 +265,8 @@ router.get('/teach/lessons/:id', requireUser, (req, res) => {
   // A teacher-made lesson is retired: its games are in the folder made from it (0085_game_folders). An assigned game opens
   // as the game. Ready-made course copies (CS Quest) and live homework still open here.
   const retired = l.kind === 'lesson' && (q.get('SELECT 1 FROM lessons_retired WHERE lesson_id=? LIMIT 1', l.id) || q.get('SELECT 1 FROM game_folders WHERE from_lesson=? LIMIT 1', l.id));
-  if (retired) { const fd = q.get('SELECT id FROM game_folders WHERE from_lesson=? AND owner_id=?', l.id, u.id); return res.redirect(302, fd ? `/build?folder=${encodeURIComponent(fd.id)}` : '/build'); }
-  if (l.kind === 'game') { const s0 = L.steps(l.id)[0]; return res.redirect(302, s0 && s0.game_id ? `/build/save?id=${s0.game_id}` : '/build'); }
+  if (retired) { const fd = q.get('SELECT id FROM game_folders WHERE from_lesson=? AND owner_id=?', l.id, u.id); return res.redirect(302, libraryHref(u, fd ? `folder=${encodeURIComponent(fd.id)}` : '')); }
+  if (l.kind === 'game') { const s0 = L.steps(l.id)[0]; return res.redirect(302, s0 && s0.game_id ? `/build/save?id=${s0.game_id}` : libraryHref(u)); }
   const school = S.getSchool(l.school_id);
   const st = L.steps(l.id);
   const total = st.reduce((n, s) => n + (s.minutes || 0), 0);

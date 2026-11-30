@@ -592,7 +592,10 @@ function start() {
   // Navigate-then-do: "I'll open <page> and do this there" with Go there and Not now. Go there keeps the request with
   // the conversation for that exact page (the server), and this page opens it; there the panel opens and the request
   // continues by itself (tryResume below).
-  const navName = n => t(`js.companion.nav.${n.pageType === 'dashboard' ? 'dashboard' : n.pageType === 'class' ? 'class' : n.pageType === 'figures-sheet' ? 'sheet' : n.pageType === 'book' ? 'book' : 'board'}`, { name: n.name || '' });
+  // Teaching tools' tabs (server/services/companion.js NAV_TYPES teaching-tools) are named here, in the teacher's language.
+  const TOOLS_TAB = { make: 'toolsMake', library: 'toolsLibrary', oomba: 'toolsOomba' };
+  const navName = n => (n.pageType === 'teaching-tools' ? t(`js.companion.nav.${TOOLS_TAB[n.targetId] || 'toolsMake'}`)
+    : t(`js.companion.nav.${n.pageType === 'dashboard' ? 'dashboard' : n.pageType === 'class' ? 'class' : n.pageType === 'figures-sheet' ? 'sheet' : n.pageType === 'book' ? 'book' : 'board'}`, { name: n.name || '' }));
   // A new class: "Create the class ...?" with Create and Not now; once made, Undo and a card to open its dashboard.
   function classHtml(x, p) {
     const q = t(p.grade ? 'js.companion.cls.askGrade' : 'js.companion.cls.ask', { name: p.name, grade: p.grade });

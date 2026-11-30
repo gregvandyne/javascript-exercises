@@ -56,7 +56,7 @@
       "question": "ビルダーから「{title}」についてしつもんがあります。<a href=\"{href}\">ひらく</a>",
       "stopped": "「{title}」はできあがる前に止まりました。<a href=\"{href}\">ひらいて、つづきをつくる</a>",
       "many": "ビルダーから、いくつかのゲームについてお知らせがあります。<a href=\"{href}\">マイゲームを見る</a>",
-      "manyForTeachers": "ビルダーから、いくつかのゲームについてお知らせがあります。<a href=\"{href}\">レッスンフォルダーを見る</a>"
+      "manyForTeachers": "ビルダーから、いくつかのゲームについてお知らせがあります。<a href=\"{href}\">マイライブラリを見る</a>"
     },
     "shortPasswordGrownup": "パスワードが{min}文字より短くなっています。<a href=\"{href}\">より長いパスワードに変更</a>してください。"
   },
@@ -4824,7 +4824,10 @@
         "class": "{name}",
         "sheet": "「{name}」",
         "board": "{name}のボード",
-        "book": "本「{name}」"
+        "book": "本「{name}」",
+        "toolsMake": "授業ツール",
+        "toolsLibrary": "マイライブラリ",
+        "toolsOomba": "Oomba のレッスンを探す"
       },
       "which": {
         "dashboard": "どのクラスのダッシュボードですか?",
@@ -12378,7 +12381,6 @@
       "classesN": "{count, plural, other {#クラス}}",
       "waitingN": "{count, plural, other {#件の回答が待っています}}",
       "caughtUp": "すべて完了",
-      "lessonFolder": "レッスンフォルダー",
       "openClass": "クラスを開く",
       "openLive": "ライブレッスンを開く",
       "schoolReady": "{school} の準備ができました。あなたが学校の管理者です。下で最初のクラスを作って生徒を追加し、そのクラスのハブを開いて最初のレッスンを配りましょう。1 授業日以内に学校を確認し、短いガイドをメールでお送りします。",
@@ -15763,7 +15765,7 @@
     "deleteConfirmForTeachers": "フォルダー「{name}」を削除しますか？中のレッスンは削除されません。",
     "emptyTitle": "このフォルダーは空です",
     "emptyText": "「作る」や各ゲームのページの 📁 フォルダーに保存 で、ここにゲームを保存できます。",
-    "emptyTextForTeachers": "「作る」や各レッスンのページの 📁 フォルダーに保存 で、ここにレッスンを保存できます。",
+    "emptyTextForTeachers": "マイライブラリや各レッスンのページの 📁 フォルダーに保存 で、ここにレッスンを保存できます。",
     "findOomba": "Oomba のゲームを探す",
     "findOombaForTeachers": "Oomba のレッスンを探す",
     "oombaGame": "Oomba のゲーム",
@@ -15823,7 +15825,7 @@
     "classEmptyText": "ゲームを作るか、フォルダーや Oomba のゲームから課題にしましょう。",
     "classEmptyTextForTeachers": "レッスンを作るか、フォルダーや Oomba のレッスンから課題にしましょう。",
     "myGamesFolders": "自分のゲームとフォルダー",
-    "myGamesFoldersForTeachers": "レッスンフォルダー",
+    "myGamesFoldersForTeachers": "マイライブラリ",
     "assignNote": "児童・生徒はクラスのページで見られます。スコアはクラスの「課題のゲーム」タブにあります。",
     "assignNoteForTeachers": "生徒はクラスのページで見られます。スコアはクラスの「課題にしたレッスン」タブにあります。",
     "errors": {
@@ -17662,6 +17664,47 @@
       "undone": "{folder} から外しました",
       "lifted": "{title} を持ち上げました。コレクションの上で離すと追加されます。",
       "cancelled": "元の場所に戻しました。変更はありません。"
+    }
+  },
+  "toolsHome": {
+    "lead": "クラスのために何かを作って、Hubで配るか課題にしましょう。",
+    "tabs": {
+      "make": "作る"
+    },
+    "build": {
+      "title": "自分のアクティビティやレッスンを作る",
+      "text": "説明を書くか、授業プランを貼り付けるか、PDFをアップロードします。ビルダーが作り、そのあとも変え続けられます。"
+    },
+    "cards": {
+      "figures": {
+        "desc": "正確な図形入りのワークシートとテスト。オンラインでも紙でも。",
+        "go": "ワークシートを作る"
+      },
+      "manip": {
+        "desc": "そろばん、十進ブロック、分数ストリップなど。課題を作って見せましょう。",
+        "go": "ボードを開く"
+      },
+      "crossword": {
+        "desc": "単語とヒントを入力すると、Oombaがマス目を作ります。",
+        "go": "クロスワードを作る"
+      },
+      "mistakeHunt": {
+        "desc": "生徒が見つけて直す、まちがいの隠れた文章。",
+        "go": "文章を作る"
+      },
+      "typing": {
+        "desc": "オリジナルのタイピングレッスンと時間制テスト。",
+        "go": "タイピングレッスンを作る"
+      },
+      "flashcards": {
+        "desc": "めくって、組み合わせて、クイズにできるカードの束。",
+        "go": "フラッシュカードを作る"
+      }
+    },
+    "recent": {
+      "seeAll": "すべて見る",
+      "open": "開く",
+      "empty": "まだ何もありません。作ったものは新しい順にここに表示されます。"
     }
   }
 }

@@ -108,7 +108,10 @@ test('the switches: MANIPULATIVES=0 and FIGURES=0 turn each tool off for everyon
     assert.equal(M.canHost(free), true, 'the Manipulatives keep their own switch');
     assert.equal(H.TOOLS.figures.on(), false);
     for (const u of [free, boss]) assert.equal((await as(u)('/figures')).status, 404);
-    assert.doesNotMatch((await as(free)('/manipulatives')).text, /class="navlink" href="\/figures"/, 'no Teaching tools while FIGURES=0');
+    // Teaching tools stays (it holds the Builder too: docs/decisions.md "Teaching tools holds Build and My library"),
+    // without the Figures card.
+    assert.doesNotMatch((await as(free)('/tools')).text, /data-tool="figures"/, 'no Figures card while FIGURES=0');
+    assert.match((await as(free)('/tools')).text, /data-tool="manip"/);
   } finally { config.figures = true; }
   config.manipulatives = false;
   try {
@@ -127,7 +130,7 @@ test('pages: a school teacher without the plan opens both tools with plans on, n
       assert.doesNotMatch(r.text, /Manipulatives are part of the Teacher plan|Figures is part of the Teacher plan|Figuras es parte del plan Docente|Start my free trial/, 'not the old plan page');
     }
   }
-  assert.match((await as(free)('/figures')).text, /<a class="navlink" href="\/figures" aria-current="page">/, 'Teaching tools in the menu');
+  assert.match((await as(free)('/figures')).text, /<a class="navlink" href="\/tools" aria-current="page">/, 'Teaching tools in the menu');
   assert.equal((await as(free)('/api/manipulatives/state')).status, 200);
   assert.equal((await as(free)('/api/figures/state')).status, 200);
   // Their own boards and live room, for their own class.

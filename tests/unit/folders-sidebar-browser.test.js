@@ -66,7 +66,7 @@ const noSideways = page => page.evaluate(() => document.documentElement.scrollWi
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true }) : null);
 
 test('Build: picking a folder shows its games in place; the address, Back and a reload keep it', { skip }, async () => {
-  const { ctx, page, errors } = await open(ana, '/build');
+  const { ctx, page, errors } = await open(ana, '/tools?view=library');
   // A teacher's Build opens on My library (no All my lessons: the owner, 29 Nov; docs/decisions.md "My library: no All my
   // lessons row, drag into collections (29 Nov)").
   assert.equal(await heading(page), 'My library');
@@ -138,7 +138,7 @@ test('class page: "Assigned to" first; a folder in place, with "Assign to <class
 for (const [label, opts] of [['390', { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }], ['360', { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true }],
   ['360 right to left', { viewport: { width: 360, height: 780 }, isMobile: true, hasTouch: true, lang: 'he' }]]) {
   test(`phone ${label}: Build's sidebar is a row of chips, the class page has two clear tabs; no sideways scroll`, { skip }, async () => {
-    for (const path of ['/build', `/build?folder=${fun.id}`, `/class/${cls.id}`, `/class/${cls.id}?folder=${fun.id}`]) {
+    for (const path of ['/tools?view=library', `/tools?folder=${fun.id}`, `/class/${cls.id}`, `/class/${cls.id}?folder=${fun.id}`]) {
       const { ctx, page, errors } = await open(ana, path, opts);
       assert.ok(await noSideways(page), `${path}: no sideways scroll`);
       if (path.startsWith('/class/')) {
@@ -155,7 +155,7 @@ for (const [label, opts] of [['390', { viewport: { width: 390, height: 844 }, is
         const chip = await page.$eval('.shelf-item[aria-current="true"]', el => el.getBoundingClientRect().height);
         assert.ok(chip >= 44, 'chips are 44 px tall');
       }
-      if (label === '390' && path === `/build?folder=${fun.id}`) await shot(page, 'build-folder-390');
+      if (label === '390' && path === `/tools?folder=${fun.id}`) await shot(page, 'build-folder-390');
       if (label === '390' && path === `/class/${cls.id}?folder=${fun.id}`) await shot(page, 'class-folder-390');
       if (opts.lang && path === `/class/${cls.id}?folder=${fun.id}`) await shot(page, 'class-folder-360-rtl');
       // Menus open inside the screen.
@@ -173,7 +173,7 @@ for (const [label, opts] of [['390', { viewport: { width: 390, height: 844 }, is
 }
 
 test('dark mode: the sidebar reads in the dark palette', { skip }, async () => {
-  const { ctx, page, errors } = await open(ana, `/build?folder=${fun.id}`, { colorScheme: 'dark' });
+  const { ctx, page, errors } = await open(ana, `/tools?folder=${fun.id}`, { colorScheme: 'dark' });
   const c = await page.$eval('.shelf-item[aria-current="true"]', el => [getComputedStyle(el).backgroundColor, getComputedStyle(el).color]);
   assert.deepEqual(c, ['rgb(102, 199, 146)', 'rgb(20, 20, 20)'], 'the current item is Mint with Ink text');
   await shot(page, 'build-folder-dark-1440');

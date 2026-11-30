@@ -35,12 +35,12 @@ const cardViews = (text, c) => {
   return [...card.matchAll(/<a class="btn btn-sm cc-view" href="([^"]+)" data-view="([^"]+)">/g)].map(m => `${m[2]} ${m[1]}`);
 };
 
-test('the top of /teach: one Lesson Folder button to /build, nothing else', async () => {
+test('the top of /teach: one My library button to Teaching tools, nothing else', async () => {
   for (const u of [greg, pat]) {
     const r = await get('/teach', u); assert.equal(r.status, 200);
     const top = r.text.slice(r.text.indexOf('class="pagehead th-head"'), r.text.indexOf('id="my-classes"'));
-    assert.deepEqual([...top.matchAll(/<a class="btn[^"]*" href="([^"]+)"[^>]*>/g)].map(m => m[1]), ['/build']);
-    assert.match(top, /<a class="btn btn-primary" href="\/build" id="teach-folder">📁 Lesson Folder<\/a>/);
+    assert.deepEqual([...top.matchAll(/<a class="btn[^"]*" href="([^"]+)"[^>]*>/g)].map(m => m[1]), ['/tools?view=library']);
+    assert.match(top, /<a class="btn btn-primary" href="\/tools\?view=library" id="teach-folder">📁 My library<\/a>/);
     for (const gone of ["This week's summary", 'Host a live game', 'Assign a game', 'Open class', 'Make a game', 'Turn a lesson into a game', 'My games and folders']) assert.ok(!r.text.includes(gone), `gone: ${gone}`);
   }
 });
@@ -68,12 +68,12 @@ test('class cards: Homeroom, Classroom and Dashboard for a teacher who passes th
   assert.equal((await get(`/class/${classes[pat.id][0].id}/hub`, pat)).status, 404, 'no Homeroom without the gate');
 });
 
-test('what left /teach is still reachable: the summary, the Live tab, /build; /build says "Build lessons" to staff and "Build a game" to a kid', async () => {
+test('what left /teach is still reachable: the summary, the Live tab, Teaching tools (staff\'s /build); /build says "Build a game" to a kid', async () => {
   assert.equal((await get('/teach/summary', pat)).status, 200);
   assert.match((await get('/me', pat)).text, /href="\/teach\/summary"/, "This week's summary is on the Me page");
   if (config.liveClassroom) assert.match((await get('/teach', pat)).text, /href="\/live"/, 'Host a live game: the Live tab');
-  const b = await get('/build', pat); assert.equal(b.status, 200);
-  assert.match(b.text, /<h1>🛠️ Build lessons<\/h1>/);
+  assert.equal((await get('/build', pat)).status, 302, 'staff: /build is Teaching tools');
+  assert.match((await get('/tools', pat)).text, /<h1>Teaching tools<\/h1>/);
   const k = await get('/build', kid); assert.equal(k.status, 200);
   assert.match(k.text, /<h1>🛠️ Build a game<\/h1>/); assert.ok(!k.text.includes('Build lessons'));
 });

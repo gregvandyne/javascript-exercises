@@ -49,7 +49,7 @@ const benPrivate = F.createFolder(ben, 'Ben private').folder; F.addGame(ben, ben
 F.shareFolder(ben, benF.id, oak.id);
 
 test('the sidebar renders for a teacher on Build and on the class page, the same items in the same markup', async () => {
-  const build = await as(ana)('/build');
+  const build = await as(ana)('/tools?view=library');
   assert.equal(build.status, 200); assert.match(build.vary, /X-Shelf/i);
   assert.match(build.text, /<div class="shelf" data-shelf>/);
   assert.match(build.text, /<a class="btn btn-primary shelf-go" href="\/build\/new" id="newgame">/, 'New game');
@@ -57,10 +57,10 @@ test('the sidebar renders for a teacher on Build and on the class page, the same
   // "My library: no All my lessons row, drag into collections (29 Nov)"): My library is picked, and is Build's list.
   assert.match(build.text, /data-shelf-key="mylib" aria-current="true">[^]*?My library<\/span>/, 'My library, picked');
   assert.doesNotMatch(build.text, /data-shelf-key="all"|All my lessons/);
-  assert.match(build.text, new RegExp(`href="/build\\?folder=${fun.id}" data-shelf-key="f-${fun.id}"`));
-  assert.match(build.text, /Shared by colleagues/); assert.match(build.text, new RegExp(`href="/build\\?folder=${benF.id}"`));
+  assert.match(build.text, new RegExp(`href="/tools\\?folder=${fun.id}" data-shelf-key="f-${fun.id}"`));
+  assert.match(build.text, /Shared by colleagues/); assert.match(build.text, new RegExp(`href="/tools\\?folder=${benF.id}"`));
   assert.doesNotMatch(build.text, /Ben private/, "a colleague's folder that isn't shared");
-  assert.match(build.text, /Make a lesson by chatting!/, 'the Builder line, compact (a teacher\'s words)');
+  assert.match(build.text, /data-tools-tab="library" aria-current="page"/, 'Teaching tools\' My library tab (docs/decisions.md "Teaching tools holds Build and My library")');
   assert.match(build.text, /data-reorder="\/api\/game-folders\/order"/, 'folders can be dragged into order');
   assert.match(build.text, /<script type="module" src="\/js\/shelf\.js/);
   // My library: one's own game with ⋯ (Open, Edit, Rename, Delete).
@@ -80,41 +80,41 @@ test('the sidebar renders for a teacher on Build and on the class page, the same
 });
 
 test('picking: ?folder= and ?view= in the address; X-Shelf answers the right side alone as JSON', async () => {
-  const r = await as(ana)(`/build?folder=${fun.id}`, { headers: shelfOnly });
-  assert.equal(r.status, 200); assert.equal(r.json.key, `f-${fun.id}`); assert.equal(r.json.href, `/build?folder=${fun.id}`);
+  const r = await as(ana)(`/tools?folder=${fun.id}`, { headers: shelfOnly });
+  assert.equal(r.status, 200); assert.equal(r.json.key, `f-${fun.id}`); assert.equal(r.json.href, `/tools?folder=${fun.id}`);
   assert.match(r.json.html, /<h2 id="shelf-h" tabindex="-1" dir="auto">Fun Games<\/h2>/); assert.match(r.json.html, /Sum Sprint/); assert.match(r.json.html, /Map Hop/);
   assert.doesNotMatch(r.json.html, /shelf-side|<html/, 'only the right side');
   // The old All my lessons address: My library's Games (a bookmark, or the sidebar's fetch, which follows it).
-  const all = await as(ana)('/build?view=all', { headers: shelfOnly });
-  assert.equal(all.status, 302); assert.equal(all.location, '/build?view=library&type=games');
+  const all = await as(ana)('/tools?view=all', { headers: shelfOnly });
+  assert.equal(all.status, 302); assert.equal(all.location, '/tools?view=library&type=games');
   const lib = await as(ana)(all.location, { headers: shelfOnly });
-  assert.equal(lib.json.key, 'mylib'); assert.equal(lib.json.href, '/build?view=library&type=games'); assert.match(lib.json.html, /Ana Maze/);
+  assert.equal(lib.json.key, 'mylib'); assert.equal(lib.json.href, '/tools?view=library&type=games'); assert.match(lib.json.html, /Ana Maze/);
   const students = await as(ana)(`/class/${cls.id}?view=students`, { headers: shelfOnly });
   assert.equal(students.json.key, 'students'); assert.match(students.json.html, /Games students shared/);
   // A folder that is not yours and not shared with you: never shown (the default instead).
-  const theirs = await as(ana)(`/build?folder=${benPrivate.id}`, { headers: shelfOnly });
+  const theirs = await as(ana)(`/tools?folder=${benPrivate.id}`, { headers: shelfOnly });
   assert.equal(theirs.json.key, 'mylib'); assert.doesNotMatch(theirs.json.html, /Ben private/);
 });
 
 test('the old folder page redirects to Build with the folder picked; one you cannot open is still not found', async () => {
   const r = await as(ana)(`/build/folders/${fun.id}`);
-  assert.equal(r.status, 302); assert.equal(r.location, `/build?folder=${fun.id}`);
-  assert.equal((await as(ana)(`/build/folders/${benF.id}`)).location, `/build?folder=${benF.id}`, 'shared with you');
+  assert.equal(r.status, 302); assert.equal(r.location, `/tools?folder=${fun.id}`);
+  assert.equal((await as(ana)(`/build/folders/${benF.id}`)).location, `/tools?folder=${benF.id}`, 'shared with you');
   assert.equal((await as(ana)(`/build/folders/${benPrivate.id}`)).status, 404);
   assert.equal((await as(ana)('/build/folders/nope')).status, 404);
   // New folders and copies open in the sidebar of the page they were made on.
   const made1 = await as(ana)('/api/game-folders', { method: 'POST', body: { name: 'From Build' } });
-  assert.match(made1.json.redirect, /^\/build\?folder=/);
+  assert.match(made1.json.redirect, /^\/tools\?folder=/);
   const made2 = await as(ana)('/api/game-folders', { method: 'POST', body: { name: 'From the class', classId: cls.id } });
   assert.match(made2.json.redirect, new RegExp(`^/class/${cls.id}\\?folder=`));
   const sneaky = await as(ben)('/api/game-folders', { method: 'POST', body: { name: 'Not his class', classId: cls.id } });
-  assert.match(sneaky.json.redirect, /^\/build\?folder=/, 'only back to a class you manage');
+  assert.match(sneaky.json.redirect, /^\/tools\?folder=/, 'only back to a class you manage');
   const gone = await as(ana)(`/api/game-folders/${F.foldersOf(ana.id).find(f => f.name === 'From the class').id}/delete`, { method: 'POST', body: { classId: cls.id } });
   assert.equal(gone.json.redirect, `/class/${cls.id}`);
 });
 
 test("a colleague's shared folder is read-only: no menu, no Remove, no reorder; every change refused", async () => {
-  const r = await as(ana)(`/build?folder=${benF.id}`, { headers: shelfOnly });
+  const r = await as(ana)(`/tools?folder=${benF.id}`, { headers: shelfOnly });
   assert.equal(r.json.key, `f-${benF.id}`);
   assert.match(r.json.html, /Copy to my folders/); assert.match(r.json.html, /by Ben Teacher · Shared with Oak Shelf/);
   assert.match(r.json.html, /Word Owl/);
