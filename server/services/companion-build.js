@@ -659,22 +659,49 @@ function done(card, lang) {
 const NOW_KEYS = { plan: ['think', 'ask', 'search', 'name', 'resume', 'read'], write: ['write', 'edit', 'fix', 'template', 'blocks', 'notes'], play: ['autotest', 'playtest'] };
 /**
  * The card's five rows from the Builder's live steps (runner.jobFor: the replay buffer the Studio's /live sends):
- * safe (screening), plan, write, play (the automatic playtest), scan (the safety program on the saved version).
- * steps: [{ key, facts }] in order; phase: the build's phase; ended: the build is over. -> [{ k, state }]
+ * safe (screening), plan, write, play (the automatic playtest), scan (finishing up; the safety program itself runs on
+ * every saved version, before each playtest, and its result is on the done card).
+ * steps: [{ key, facts }] in order; phase: the build's phase; ended: the build is over.
+ * -> [{ k, state, note? }]: one row is 'now' while the build runs; note 'fixing' on it while the Builder fixes something
+ * a playtest found and tests again (docs/decisions.md "Builder in the chat: the build card never goes back").
+ * A row is done only once every row before it is; a repair loop (a playtest found something: fix, check, playtest
+ * again) keeps Playtesting current with that note, and only a clean playtest makes the last row current. Never a safety
+ * result: a scan that fails is fixed inside Writing (or inside the repair loop) and is told on the done card.
  */
 export const ROWS = Object.freeze(['safe', 'plan', 'write', 'play', 'scan']);
 export function rowsOf(steps, { phase = 'screening', ended = false } = {}) {
   const keys = steps.map(s => s.key), has = list => keys.some(k => list.includes(k));
-  const checked = keys.includes('check');
-  const playRows = steps.filter(s => NOW_KEYS.play.includes(s.key));
-  const playDone = playRows.length > 0 && playRows.every(s => s.facts && (typeof s.facts.probs === 'number' || s.facts.ok === false));
-  const st = {};
-  st.safe = ended || phase !== 'screening' || keys.some(k => k !== 'screen') ? 'done' : 'now';
-  st.plan = ended || has(NOW_KEYS.write) || checked || playRows.length ? 'done' : st.safe === 'done' ? 'now' : 'todo';
-  st.write = ended || (checked && playRows.length) ? 'done' : st.plan === 'done' ? 'now' : 'todo';
-  st.play = ended || playDone ? 'done' : st.write === 'done' ? 'now' : 'todo';
-  st.scan = ended || (playDone && checked) ? 'done' : st.play === 'done' ? 'now' : 'todo';
-  return ROWS.map(k => ({ k, state: st[k] }));
+  const checks = keys.flatMap((k, i) => (k === 'check' ? [i] : []));
+  const plays = keys.flatMap((k, i) => (NOW_KEYS.play.includes(k) ? [i] : []));
+  const over = s => !!s.facts && (typeof s.facts.probs === 'number' || s.facts.ok === false);
+  const found = s => !!s.facts && typeof s.facts.probs === 'number' && s.facts.probs > 0;
+  const lastP = plays.length ? plays[plays.length - 1] : -1, last = steps[lastP];
+  const lastCheck = checks.length ? checks[checks.length - 1] : -1;
+  // The repair loop: the newest playtest found something and the Builder went on (fixing it), or the playtest right
+  // after one that found something is still running (testing again). A change after a clean playtest is not a fix.
+  const before = plays.length > 1 ? steps[plays[plays.length - 2]] : null;
+  const fixing = !ended && !!last && ((found(last) && lastP < steps.length - 1) || (!over(last) && !!before && found(before)));
+  const done = {};
+  done.safe = phase !== 'screening' || keys.some(k => k !== 'screen');
+  done.plan = done.safe && (has(NOW_KEYS.write) || checks.length > 0 || plays.length > 0);
+  done.write = done.plan && checks.length > 0 && plays.some(i => i > checks[0]);
+  done.play = done.write && lastP > lastCheck && over(last) && !found(last);
+  done.scan = false;
+  const now = ended ? null : ROWS.find(k => !done[k]) || null;
+  return ROWS.map(k => ({ k, state: ended || done[k] ? 'done' : k === now ? 'now' : 'todo', ...(k === now && fixing && (k === 'play' || k === 'scan') ? { note: 'fixing' } : {}) }));
+}
+const RANK = { todo: 0, now: 1, done: 2 }, STATE = ['todo', 'now', 'done'];
+/**
+ * The rows never go back within one build: seen (one object per build, kept by the caller: the runner's job here, the
+ * page per job id) holds the furthest state each row has shown, and a row is never drawn below it. Every rows list has
+ * its done rows first, then one 'now', so the merge keeps that shape. A note goes on the row that is current.
+ */
+export function steadyRows(rows, seen) {
+  const note = (rows.find(r => r.note) || {}).note;
+  const out = rows.map(r => { const s = Math.max(RANK[r.state] || 0, seen[r.k] || 0); seen[r.k] = s; return { k: r.k, state: STATE[s] }; });
+  const cur = out.find(r => r.state === 'now');
+  if (cur && note) cur.note = note;
+  return out;
 }
 /** The steps of a game's running build, as /live replays them (step rows with their facts so far). */
 function liveSteps(gameId) {
@@ -684,7 +711,7 @@ function liveSteps(gameId) {
     if (name === 'step') rows.set(d.i, { key: d.key, facts: { ...d } });
     else if (name === 'stepinfo' && rows.has(d.i)) Object.assign(rows.get(d.i).facts, d);
   }
-  return { steps: [...rows.values()], phase: job.phase, eta: job.est && job.est.start ? etaOf(job.est.start) : null };
+  return { job, steps: [...rows.values()], phase: job.phase, ended: !!job.ended, eta: job.est && job.est.start ? etaOf(job.est.start) : null };
 }
 /** The card's time line, from the build's own estimate (builder/eta.js: recent timed builds of this kind, else its first
  *  guess): { show: 'under' | 'about' | 'range', lo?, hi?, guess } (whole minutes), or null (a quick build: no line).
@@ -704,7 +731,8 @@ export function view(u, gameId, { versionId = '', lang = 'en' } = {}) {
   const ver = v && v.game_id === g.id ? v : null;
   return {
     ok: true, busy: runner.isBusy(g.id), title: g.title,
-    rows: ls ? rowsOf(ls.steps, { phase: ls.phase }) : null,
+    // the furthest each row has shown in this build (the runner's job): a row shown done never shows as not done again
+    rows: ls ? steadyRows(rowsOf(ls.steps, { phase: ls.phase, ended: ls.ended }), ls.job.cardSeen || (ls.job.cardSeen = {})) : null,
     eta: ls ? ls.eta : null,
     preview: ver ? { url: previewUrl(ver, g, u.id, lang), number: ver.number, sandbox: SANDBOX, safety: ver.safety_status || '' } : null,
     // the done card's Versions (newest first): every version of the game, the earlier ones too
@@ -774,6 +802,9 @@ export function systemExtra(u, page = null) {
   return [
     '',
     'Building in the chat (this overrides the hand-off rule above): a game or classroom activity is built right here. For a new one call startBuild: the card asks a few quick taps, then shows a plan, and nothing is built until the teacher taps Build it. Never say "Open the Builder". Call a teacher\'s playable thing a game here, a lesson with steps a lesson plan, and a printable one a worksheet.',
+    // The card as it is (docs/decisions.md "Builder in the chat: the build card never goes back"): so Oomba never
+    // describes buttons or a way to play that the card does not have.
+    'The build card: while it builds, its steps (Checked your message for safety, Planned the game, Writing the game, Playtesting on a phone, a tablet and a laptop, Safety scan) only move forward; when the playtest finds something the Builder fixes it and tests again under Playtesting, which is normal and says nothing about safety. The finished card shows the game as a still picture: a tap on it, or its Play full screen button, plays it full screen; Open in Studio opens it in Studio (Phone, Tablet, Sideways and Laptop views). Never tell the teacher to tap to play inside the card or to "open it big".',
     here ? `Studio: the teacher has their game "${titleOf(u, here.title)}" (id ${here.gameId}, version ${here.version}) open in Studio, its big preview beside this chat. A message that asks to change this game (its rules, look, questions, levels, sounds, a fix) goes to changeGame, which sends it to this game's Builder exactly as written: never startBuild for it, and never rewrite it. To assign it, call assign with kind "game" and its id.` : '',
     list.length ? `Games made in this chat (newest first): ${list.map(x => `"${titleOf(u, x.title)}" (id ${x.gameId}, version ${x.version})`).join('; ')}. A message that asks to change one of them goes to changeGame; to assign one, call assign with kind "game" and its id.` : '',
     'Any other game the teacher built in the Builder can be changed from this page too: call changeGame with its title words; the app finds it and the teacher confirms on a card.',

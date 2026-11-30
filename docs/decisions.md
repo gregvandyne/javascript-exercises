@@ -16759,12 +16759,12 @@ Oomba companion chat; kids keep Studio and /build/new unchanged; the companion s
   tablet, and a laptop and every round worked, and the safety scan passed. Students only see it when you assign it or
   host it live." A failed playtest, a scan that found something, no browser on the server, a message the Builder's
   screening stopped, or a build that saved nothing each say so plainly instead (and the card has no Assign or Host
-  live). The preview is the Builder's own sandboxed frame (SANDBOX, never allow-same-origin), 16:10 with "Tap to play",
+  live). The preview is the Builder's own sandboxed frame (SANDBOX, never allow-same-origin), 16:10, a still picture that plays full screen when tapped (it had "Tap to play" until 30 Nov 2026: see "Builder in the chat: the build card never goes back"),
   its address minted per viewer; it keeps the game's own colours in dark mode. The frame lives in one layer outside the
   chat's redrawn log (on the page, clipped to the log, laid over its card's box after every redraw, scroll and resize),
-  so a new message, a job ending or polling never reloads a game being played; a new version gets a new frame. Buttons: Play (full screen), Change (puts
+  so a new message, a job ending or polling never reloads a game being played; a new version gets a new frame. Buttons: Play full screen, Change (puts
   "In “title”, " in the box), Assign (asks Oomba, which uses the existing assign tool and card), Host live (the game
-  cards' existing /live?game= link: the `hostLive` action only opens question-bank quick games), Open big (/studio/:id).
+  cards' existing /live?game= link: the `hostLive` action only opens question-bank quick games), Open in Studio (/studio/:id; it was "Open big" until 30 Nov 2026).
 - **Change by message**: `changeGame` (offered with the list of games made in this chat in the system prompt) sends the
   teacher's message VERBATIM to that game's Builder (no AI rewrite in between, no tap, the same screening). Its card
   shows version 1 with "Version 2 building…" over it and the step rows, then the done card with "What changed" (the
@@ -16810,9 +16810,9 @@ shows the Oomba companion chat where "Chat with the Builder" was. Kids, and ever
 - **The big preview loads once**: a new version loads when it lands, from the live stream's version event (as before);
   the chat's done card loads it only if the stream missed it, and the resync after a build never loads the same version
   again. Nothing else reloads it.
-- **Compact done card** (only for the game open in Studio): no preview in the card, "Showing big on the left" (on the
-  right in Arabic and Hebrew, where the page is mirrored; "Showing big in the preview above" on a phone) for the version
-  on screen, "Show it big" for another version,
+- **Compact done card** (only for the game open in Studio): no preview in the card, "Showing in the preview on the left" (on the
+  right in Arabic and Hebrew, where the page is mirrored; "Showing in the preview above" on a phone) for the version
+  on screen, "Show in the preview" for another version (they said "big" until 30 Nov 2026),
   the checks' line, What changed, and Assign, Host live and Change. A change being built shows the step rows only.
 - **Version picker**: "Version 2 of 2" (a select) replaces the "Editing: version 2" tag for these teachers; picking a
   version shows it in the big preview (this viewer's own preview address, GET /api/companion/build/:gameId?v=). The
@@ -19091,3 +19091,49 @@ its own grid column (340 to 420px) beside the preview.
   blocked storage).
 
 **Builder and chat guidance.** Unchanged: this is only the panel's layout, nothing the Builder or the chat says or does.
+
+## Builder in the chat: the build card never goes back (30 Nov)
+
+The owner watched a "Rounding to the Nearest Ten Quiz" build card go back and forth between "Playtesting" and "Safety
+scan" and worried that it meant a safety problem, or a glitch. It meant neither.
+
+- **The cause.** The card's rows were worked out afresh on every poll from the Builder's steps (`rowsOf`), and every
+  playtest row had to be finished for Playtesting to be done. The automatic playtest (`autotest`) found something, the
+  Builder fixed it (`think` c:auto, `fix`), saved (the safety program's `check` runs on every save, before the playtest),
+  and played the new version again; that new playtest row was not finished, so Playtesting went back to current. Once
+  per repair loop. In the old rows a finished playtest even showed every row done while the build went on.
+- **Safety.** The flips said nothing about safety. A safety scan that fails (`check` st:fail) does start a fix round
+  (claude.js `failedScan`: the model is told to fix it, `think` c:scan, then `fix`), but that fix comes before any
+  playtest of the version and stays under "Writing the game"; a "flag" starts no fix. The scan itself is unchanged, and
+  its result is on the done card.
+- **Rule: build-progress steps never go backwards.** A row is done only once every row before it is, a repair loop keeps
+  "Playtesting" current with a calm second line ("Fixing something the playtest found, then testing again",
+  `js.companion-build.steps.fixing`, 12 locales), and only a clean playtest makes "Safety scan" (finishing up) current.
+  On top of that a high-water mark per build (`steadyRows`: on the runner's job, `job.cardSeen`, and in the page per job
+  id) never draws a row below what it has shown, so a later change after "Safety scan" keeps it current and the bar
+  never shrinks. The page keeps its live rows per job (it kept them per game, so a new build could start from an old
+  build's rows). Studio's own "Behind the scenes" card is a log of real steps that only adds rows, so it has no such
+  flip.
+- **Rule: every button says where it goes.** On the chat's done card "Play" is "Play full screen", "Open big" is "Open in
+  Studio"; in Studio's compact card "Show it big" is "Show in the preview" and "Showing big on the left" is "Showing in
+  the preview on the left" (12 locales).
+- **Rule: no tiny inline game play.** The card's preview is a still picture of the game's whole first screen (the frame is
+  laid out at 800x500 and scaled to the 16:10 box, so nothing looks cut off). It never takes taps: a tap or click on it
+  (a button labelled "Play <title> full screen") does what Play full screen does, so there is one way to play; a scroll
+  over it scrolls the chat. Where a page cannot ask for full screen (an iPhone) the game covers the window with a Close
+  button. "Tap to play" and its string are gone. Before, the tap did work, but it only let a 280x175 preview take taps.
+- **Buttons laid out on purpose**: Play full screen across the card, then the others (Change, Assign, Host live, Open in
+  Studio) in an even grid of equal buttons, 44px or taller: two side by side, three as tiles, four as two rows of two, or
+  one row of four in a wide chat (a container query). No button is left alone on a row.
+- **Studio has a Laptop preview** (1280x800, scaled to fit, remembered like the others; a stored size that is not one of
+  them falls back to Phone). On a phone the four sizes are two rows of two. Found on the way: a teacher's Studio on a
+  phone gave the preview no width (the docked column's grid stayed two columns with the dock hidden); it is one column
+  now.
+- **Builder and chat guidance.** Oomba's system prompt (companion-build.js `systemExtra`) now describes the card as it is:
+  the steps only move forward, a playtest fix under Playtesting is normal and says nothing about safety, the finished
+  card is a still picture that plays full screen, Play full screen and Open in Studio (with its four views), and never
+  "tap to play" or "open it big". The chat-actions note says so; the lock was re-recorded with `npm run
+  guidance:sync`. The Builder's own guidance is unchanged (it does not describe the card).
+- Tests: tests/unit/companion-build.test.js (the repair loop, step by step, and the high-water mark),
+  tests/unit/companion-build-browser.test.js (the card through a repair loop, the still picture playing full screen, the
+  buttons at a 360px and a 560px chat), tests/unit/companion-studio-browser.test.js (the Laptop size).

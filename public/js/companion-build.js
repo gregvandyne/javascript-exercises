@@ -6,7 +6,7 @@
 //     Build it (one tap, one of today's builds) and Change;
 //   - the game's job card: while it builds, the Builder's real steps (GET /api/companion/build/:gameId every 1.5 s) and
 //     a thin bar by steps done; when it is done, Oomba's words about what was checked, the game's own sandboxed preview
-//     (16:10, "Tap to play"; its address is minted for this viewer), the version line and Play, Change, Assign, Host
+//     (16:10, a still picture: a tap on it plays it full screen; its address is minted for this viewer), the version line and Play, Change, Assign, Host
 //     live, Open big. A change by message shows the version before it, with "Version 2 building…" over it.
 import { t, api, esc } from '/js/app.js';
 import { iconHtml } from '/js/icons.js';
@@ -23,9 +23,9 @@ const OPTIONS = { kind: ['game', 'lesson'], use: ['devices', 'board'], help: ['s
 const ROWS = ['safe', 'plan', 'write', 'play', 'scan'];
 const POLL_MS = 1500;
 
-const S = { chat: null, picks: new Map(), told: new Map(), live: new Map(), pv: new Map(), asked: new Set(), playing: new Set(), timer: null,
+const S = { chat: null, picks: new Map(), told: new Map(), live: new Map(), seen: new Map(), pv: new Map(), asked: new Set(), timer: null,
   // the done card's Versions: each game's versions (newest first), and the version a card shows (job id -> version id)
-  vers: new Map(), cardV: new Map(), states: new Map(), newsAt: 0 };
+  vers: new Map(), cardV: new Map(), states: new Map(), newsAt: 0, fill: null };
 /** The chat panel (oomba-chat.js mountChat), once mounted. */
 export function setChat(chat) {
   S.chat = chat;
@@ -106,17 +106,34 @@ function planHtml(x, card) {
 
 // ---------------------------------------------------------------- the game's card
 const defaultRows = j => ROWS.map((k, i) => ({ k, state: i === 0 && j.state === 'running' ? 'now' : 'todo' }));
+const RANK = { todo: 0, now: 1, done: 2 }, STATE = ['todo', 'now', 'done'];
+/** The rows never go back within one build (the server keeps the same high-water mark: companion-build.js steadyRows):
+ *  each row is drawn at the furthest state this page has shown for this job, so the bar never shrinks either. A note
+ *  ("Fixing something the playtest found, then testing again") goes on the row that is current. */
+function steady(jobId, rows) {
+  let seen = S.seen.get(jobId); if (!seen) S.seen.set(jobId, seen = {});
+  const note = (rows.find(r => r.note) || {}).note;
+  const out = rows.map(r => { const s = Math.max(RANK[r.state] || 0, seen[r.k] || 0); seen[r.k] = s; return { k: r.k, state: STATE[s] }; });
+  const cur = out.find(r => r.state === 'now');
+  if (cur && note === 'fixing') cur.note = note;
+  return out;
+}
 function stepsHtml(rows) {
   const done = rows.filter(r => r.state === 'done').length;
-  const li = rows.map(r => `<li class="ocb-s ${r.state}"><span class="ocb-sd" aria-hidden="true">${r.state === 'done' ? '✓' : r.state === 'now' ? '●' : '○'}</span><span>${esc(L(`steps.${r.k}`))}</span>${r.state === 'now' ? `<span class="sr-only">…</span>` : ''}</li>`).join('');
+  const li = rows.map(r => `<li class="ocb-s ${r.state}"><span class="ocb-sd" aria-hidden="true">${r.state === 'done' ? '✓' : r.state === 'now' ? '●' : '○'}</span><span>${esc(L(`steps.${r.k}`))}${r.state === 'now' && r.note === 'fixing' ? `<span class="ocb-snote">${esc(L('steps.fixing'))}</span>` : ''}</span>${r.state === 'now' ? `<span class="sr-only">…</span>` : ''}</li>`).join('');
   return `<ol class="ocb-steps">${li}</ol><div class="ocb-bar" role="progressbar" aria-valuemin="0" aria-valuemax="${rows.length}" aria-valuenow="${done}" aria-label="${esc(L('steps.write'))}"><i style="width:${Math.round(done / rows.length * 100)}%"></i></div>`;
 }
 const pvKey = (gameId, vid, slot = '') => `${gameId}:${vid || ''}${slot ? `:${slot}` : ''}`;
 /** The preview's place in the card: an empty box of the right size. The game's frame itself lives in a layer outside
- *  the chat's redrawn HTML (frames() below), laid over this box, so a redraw never reloads a game being played. */
+ *  the chat's redrawn HTML (frames() below), laid over this box, so a redraw never reloads a game being played.
+ *  The preview is a still picture of the game: never played in the card (too small to play in: the owner, 30 Nov
+ *  2026). A playable one is a button that does what Play full screen does, so there is one clear way to play; the
+ *  frame over it never takes taps, so a tap reaches this button and a scroll scrolls the chat. */
 function previewHtml(gameId, vid, title, { over = '', playable = true, slot = '' } = {}) {
   const key = pvKey(gameId, vid, slot);
-  return `<div class="ocb-pv" data-ocb-pv="${esc(key)}" data-game="${esc(gameId)}" data-v="${esc(vid)}" data-title="${esc(title)}" data-play="${playable ? 1 : 0}" data-over="${esc(over)}" role="img" aria-label="${esc(L('previewOf', { title }))}"></div>`;
+  const data = `data-ocb-pv="${esc(key)}" data-game="${esc(gameId)}" data-v="${esc(vid)}" data-title="${esc(title)}" data-over="${esc(over)}"`;
+  if (playable && !over) return `<button type="button" class="ocb-pv ocb-pvgo" ${data} data-c="act" data-act="buildPlay" aria-label="${esc(L('playFull', { title }))}" title="${esc(L('btn.play'))}"></button>`;
+  return `<div class="ocb-pv" ${data} role="img" aria-label="${esc(L('previewOf', { title }))}"></div>`;
 }
 const FAILS = ['limit', 'resting', 'tooMany', 'disabled', 'restarting', 'gone', 'notAllowed', 'restart', 'error'];
 export function jobHtml(x, j) {
@@ -126,8 +143,8 @@ export function jobHtml(x, j) {
     return `<div class="oc-made oc-made-no oc-job ocb-game" role="note">${head}<p>${ic('⚠️', 16)} ${esc(L(`fail.${FAILS.includes(j.error) ? j.error : 'error'}`))}</p>${again}</div>`;
   }
   if (j.state === 'done' && j.game) return doneHtml(x, j, head);
-  const live = S.live.get(j.gameId);
-  const rows = (live && live.rows) || defaultRows(j);
+  const live = S.live.get(j.id);
+  const rows = steady(j.id, (live && live.rows) || defaultRows(j));
   const base = Number(j.base) || 0;
   const pv = j.mode === 'change' && j.baseId && !inStudio(j.gameId) ? previewHtml(j.gameId, j.baseId, j.title, { over: `${L('vBuilding', { n: base + 1 })}\n${L('vWorks', { n: base || 1 })}`, playable: false, slot: `busy-${j.id}` }) : '';
   return `<div class="oc-made oc-job ocb-game" aria-busy="true" data-ocb-job="${esc(j.id)}">${head}${pv}<div data-ocb-steps="${esc(j.id)}">${stepsHtml(rows)}</div><p class="ocb-usually" data-ocb-eta="${esc(j.id)}">${esc(etaLine(live && live.eta))}</p></div>`;
@@ -160,6 +177,13 @@ function lineOf(g) {
 /** Host live, only for a game that can be played live: live play for games made in the Builder stays hidden for now
  *  (the server's card says live: true only when it can be; docs/decisions.md "Builder in the chat and Studio: audit 6"). */
 const hostBtn = j => (j.game && j.game.live === true ? `<a class="btn btn-sm" href="/live?game=${encodeURIComponent(j.gameId)}">${ic('📡', 16)} ${esc(L('btn.host'))}</a>` : '');
+/** The done card's buttons: the one main action across the card, then the others in an even grid (2 side by side, 3 as
+ *  three tiles, 4 as two rows of two, or one row of four on a wide chat), so no button is ever left alone on a row
+ *  (the owner, 30 Nov 2026: "Open big" wrapped alone onto a second row). */
+function actsHtml(main, rest) {
+  const more = rest.filter(Boolean);
+  return `<div class="oc-acts ocb-acts">${main ? main.replace('class="btn btn-sm', 'class="btn btn-sm ocb-main') : ''}${more.length ? `<div class="ocb-more ocb-n${more.length}">${more.join('')}</div>` : ''}</div>`;
+}
 function doneHtml(x, j, head) {
   const g = j.game;
   if (g.versionId && inStudio(j.gameId)) return compactHtml(x, j, head);
@@ -167,7 +191,7 @@ function doneHtml(x, j, head) {
   const big = `<a class="btn btn-sm" href="/studio/${encodeURIComponent(j.gameId)}">${ic('↗️', 16)} ${esc(L('btn.big'))}</a>`;
   const change = `<button type="button" class="btn btn-sm" data-c="act" data-act="buildChange" data-turn="${esc(x.id)}" data-v="${esc(j.id)}">${ic('✏️', 16)} ${esc(L('btn.change'))}</button>`;
   const again = g.why === 'nothing' && !j.again ? `<button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="buildAgain" data-turn="${esc(x.id)}" data-v="${esc(j.id)}">${ic('🔁', 16)} ${esc(L('retry'))}</button>` : '';
-  if (!g.versionId) return `<div class="oc-made oc-made-no ocb-game ocb-done" role="note">${say}${head}<div class="oc-acts">${again}${change}${big}</div></div>`;
+  if (!g.versionId) return `<div class="oc-made oc-made-no ocb-game ocb-done" role="note">${say}${head}${actsHtml(again, [change, big])}</div>`;
   // Versions: the card shows the version it made, or an earlier one picked here (S.cardV); the newest is the one a
   // change by message changes.
   const list = S.vers.get(j.gameId) || [];
@@ -175,7 +199,9 @@ function doneHtml(x, j, head) {
   const shownN = (list.find(v => v.id === vid) || {}).number || g.number;
   const vpick = list.length > 1 ? `<label class="ocb-vers"><span>${ic('🕘', 14)} ${esc(L('versions'))}</span><select data-ocb-vers="${esc(j.id)}" data-game="${esc(j.gameId)}" aria-label="${esc(L('versions'))}">${list.map(v => `<option value="${esc(v.id)}"${v.id === vid ? ' selected' : ''}>${esc(L('versionOf', { n: v.number, total: list[0].number }))}</option>`).join('')}</select></label>` : '';
   const changed = (g.changed || []).length ? `<div class="ocb-changed"><b>${esc(L('changed'))}</b><ul>${g.changed.map(c => `<li dir="auto">${esc(c)}</li>`).join('')}</ul></div>` : '';
-  const acts = `<div class="oc-acts"><button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="buildPlay" data-turn="${esc(x.id)}" data-v="${esc(pvKey(j.gameId, vid))}">${ic('▶️', 16)} ${esc(L('btn.play'))}</button>${change}${g.ok ? `<button type="button" class="btn btn-sm" data-c="act" data-act="buildAssign" data-turn="${esc(x.id)}" data-v="${esc(j.id)}">${ic('🎒', 16)} ${esc(L('btn.assign'))}</button>${hostBtn(j)}` : ''}${big}</div>`;
+  const playBtn = `<button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="buildPlay" data-turn="${esc(x.id)}" data-v="${esc(pvKey(j.gameId, vid))}">${ic('▶️', 16)} ${esc(L('btn.play'))}</button>`;
+  const assign = g.ok ? `<button type="button" class="btn btn-sm" data-c="act" data-act="buildAssign" data-turn="${esc(x.id)}" data-v="${esc(j.id)}">${ic('🎒', 16)} ${esc(L('btn.assign'))}</button>` : '';
+  const acts = actsHtml(playBtn, [change, assign, g.ok ? hostBtn(j) : '', big]);
   const line = vid === g.versionId ? `<p class="ocb-line">${g.ok ? ic('✓', 14) : ic('⚠️', 14)} ${esc(lineOf(g))}</p>` : `<p class="ocb-line">${ic('🕘', 14)} ${esc(L('olderShown', { n: shownN, newest: g.number }))}</p>`;
   return `<div class="oc-made ocb-game ocb-done${g.ok ? '' : ' ocb-warn'}" data-ocb-done="${esc(j.id)}">${say}${head}${previewHtml(j.gameId, vid, j.title)}${vpick}${line}${changed}${acts}</div>`;
 }
@@ -188,7 +214,7 @@ function compactHtml(x, j, head) {
   const where = shown ? `<p class="ocb-big">${ic('🖥️', 16)} ${esc(L(window.matchMedia('(min-width: 961px)').matches ? 'showingBig' : 'showingBigAbove'))}</p>` : `<div class="oc-acts"><button type="button" class="btn btn-sm" data-c="act" data-act="buildShow" data-turn="${esc(x.id)}" data-v="${esc(g.versionId)}">${ic('🖥️', 16)} ${esc(L('btn.showBig'))}</button></div>`;
   const changed = (g.changed || []).length ? `<div class="ocb-changed"><b>${esc(L('changed'))}</b><ul>${g.changed.map(c => `<li dir="auto">${esc(c)}</li>`).join('')}</ul></div>` : '';
   const change = `<button type="button" class="btn btn-sm" data-c="act" data-act="buildChange" data-turn="${esc(x.id)}" data-v="${esc(j.id)}">${ic('✏️', 16)} ${esc(L('btn.change'))}</button>`;
-  const acts = `<div class="oc-acts">${g.ok ? `<button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="buildAssign" data-turn="${esc(x.id)}" data-v="${esc(j.id)}">${ic('🎒', 16)} ${esc(L('btn.assign'))}</button>${hostBtn(j)}` : ''}${change}</div>`;
+  const acts = actsHtml(g.ok ? `<button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="buildAssign" data-turn="${esc(x.id)}" data-v="${esc(j.id)}">${ic('🎒', 16)} ${esc(L('btn.assign'))}</button>` : '', [g.ok ? hostBtn(j) : '', change]);
   return `<div class="oc-made ocb-game ocb-done ocb-compact${g.ok ? '' : ' ocb-warn'}" data-ocb-done="${esc(j.id)}">${`<p class="ocb-say" dir="auto">${esc(g.say || '')}</p>`}${head}${where}<p class="ocb-line">${g.ok ? ic('✓', 14) : ic('⚠️', 14)} ${esc(lineOf(g))}</p>${changed}${acts}</div>`;
 }
 
@@ -196,7 +222,7 @@ function compactHtml(x, j, head) {
 /** A tap on a build card. -> what companion.js's onAct returns (a result with chat, or null when handled here). */
 export async function onAct(act, turn, btn) {
   const chat = S.chat; if (!chat) return null;
-  if (act === 'buildPlay') { const key = btn && btn.dataset.v; if (key) play(key, true); return null; }
+  if (act === 'buildPlay') { const key = btn && (btn.dataset.ocbPv || btn.dataset.v); if (key) play(key); return null; }
   if (act === 'buildShow') { const a = BUS.page(); if (a && a.show && btn && btn.dataset.v) a.show(btn.dataset.v); return null; }
   if (!turn) return null;
   if (act === 'buildPick') {
@@ -244,9 +270,9 @@ async function poll() {
     if ((j.state === 'queued' || j.state === 'running') && j.gameId) {
       try {
         const r = await api(`/api/companion/build/${encodeURIComponent(j.gameId)}`, { background: true });
-        if (r.rows) S.live.set(j.gameId, r);
+        if (r.rows) S.live.set(j.id, r);   // per job: a later build of the same game starts from its own rows
         const box = S.chat.root.querySelector(`[data-ocb-steps="${CSS.escape(j.id)}"]`);
-        if (box && r.rows) box.innerHTML = stepsHtml(r.rows);
+        if (box && r.rows) box.innerHTML = stepsHtml(steady(j.id, r.rows));
         const line = S.chat.root.querySelector(`[data-ocb-eta="${CSS.escape(j.id)}"]`);
         if (line && r.rows) line.textContent = etaLine(r.eta);
       } catch { /* the next tick asks again */ }
@@ -317,7 +343,10 @@ async function preview(gameId, vid) {
 // restart a game mid-play. So each game frame lives in one layer outside the log (on <body>, fixed, clipped to the
 // log), one frame per preview place (game + version, plus a slot for a change's "building" card), and is laid over
 // its box after every redraw, scroll and resize. A frame is made once and loads again only for a new version.
-const F = new Map();   // key -> { wrap, frame, tap }
+// The card's picture is the game's whole first screen: the frame is laid out at THUMB_W x THUMB_H (16:10, like the box)
+// and scaled down to the box, so nothing looks cut off mid-sentence; full screen plays it at the screen's own size.
+const THUMB_W = 800;
+const F = new Map();   // key -> { wrap, frame, close? }
 let layer = null;
 const logEl = () => (S.chat && (S.chat.root.querySelector('.oc-log') || document.getElementById('oc-log'))) || null;
 function ensureLayer() {
@@ -335,13 +364,23 @@ function ensureLayer() {
   }
   window.addEventListener('resize', () => sync());
   window.addEventListener('scroll', () => sync(), { passive: true });   // the chat docked in a page (Studio) scrolls with it
-  document.addEventListener('fullscreenchange', () => sync());
+  document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) for (const f of F.values()) still(f); sync(); });
   return layer;
+}
+// A box can move without the log changing size or its children changing (a card's text wrapping again, a picture
+// loading above it): each turn and box is watched for its size too, so its frame never sits off its box.
+const watched = new WeakSet();
+let sizes = null;
+function watch(el) {
+  if (!window.ResizeObserver || watched.has(el)) return;
+  if (!sizes) sizes = new ResizeObserver(() => sync());
+  watched.add(el); sizes.observe(el);
 }
 /** A frame for every preview box now in the log (made once per key), then each laid over its box. */
 function frames() {
   const log = logEl(); if (!log) return;
   ensureLayer();
+  for (const el of [...log.children, ...log.querySelectorAll('.oc-turn, [data-ocb-pv]')]) watch(el);
   for (const box of log.querySelectorAll('[data-ocb-pv]')) {
     const key = box.dataset.ocbPv;
     const pv = S.pv.get(pvKey(box.dataset.game, box.dataset.v));
@@ -361,42 +400,61 @@ function makeFrame(key, pv, box) {
   frame.addEventListener('load', () => { frame.dataset.loads = String(Number(frame.dataset.loads) + 1); });
   frame.src = pv.url;
   wrap.append(frame);
-  let tap = null;
   if (box.dataset.over) {
     const over = document.createElement('div'); over.className = 'ocb-over';
     const [a, b] = box.dataset.over.split('\n');
     const strong = document.createElement('b'); strong.textContent = a || '';
     const span = document.createElement('span'); span.textContent = b || '';
     over.append(strong, span); wrap.append(over);
-  } else if (box.dataset.play === '1') {
-    tap = document.createElement('button'); tap.type = 'button'; tap.className = 'ocb-tap';
-    tap.innerHTML = `${ic('▶️', 16)} ${esc(L('tap'))}`;
-    tap.addEventListener('click', () => play(key, false));
-    wrap.append(tap);
   }
-  // Scrolling the chat over a preview that is not being played scrolls the chat, as it would over the box.
-  wrap.addEventListener('wheel', e => { if (wrap.classList.contains('playing')) return; const log = logEl(); if (log) { log.scrollTop += e.deltaY; e.preventDefault(); } }, { passive: false });
-  let ty = null;
-  wrap.addEventListener('touchstart', e => { ty = wrap.classList.contains('playing') ? null : e.touches[0].clientY; }, { passive: true });
-  wrap.addEventListener('touchmove', e => { if (ty === null) return; const log = logEl(); const y = e.touches[0].clientY; if (log) log.scrollTop += ty - y; ty = y; }, { passive: true });
+  // The frame never takes taps in the card (CSS: only full screen does), so a tap or a scroll over it reaches the
+  // card's own box below: a tap plays it full screen, a scroll scrolls the chat.
   layer.append(wrap);
-  return { wrap, frame, tap };
+  return { wrap, frame };
 }
-/** Play: the frame takes taps and keys (and, from the Play button, the whole screen). */
-function play(key, full) {
+/** Play full screen (the Play button, or a tap on the preview): the game over the whole screen, taking taps and keys;
+ *  where a page cannot ask for that (an iPhone), over the whole window with a Close button. Back in the card it is a
+ *  still picture again. */
+function play(key) {
   frames();
   const f = F.get(key); if (!f) return;
-  S.playing.add(key);
-  f.wrap.classList.add('playing');
-  if (f.tap) { f.tap.remove(); f.tap = null; }
-  f.frame.removeAttribute('tabindex'); f.frame.focus();
-  if (full && f.wrap.requestFullscreen) f.wrap.requestFullscreen().catch(() => {});
+  const whole = () => fill(key, true);
+  if (f.wrap.requestFullscreen && document.fullscreenEnabled !== false) f.wrap.requestFullscreen().then(() => { f.frame.removeAttribute('tabindex'); f.frame.focus(); }).catch(whole);
+  else whole();
+}
+/** Back in the card (full screen ended): the frame is out of the tab order again. */
+function still(f) { f.frame.tabIndex = -1; }
+/** The game over the whole window (where full screen is not possible), with a Close button; on: false puts it back. */
+function fill(key, on) {
+  const f = F.get(key); if (!f) return;
+  if (on && S.fill && S.fill !== key) fill(S.fill, false);
+  S.fill = on ? key : null;
+  f.wrap.classList.toggle('fill', on);
+  if (on && !f.close) {
+    f.close = document.createElement('button'); f.close.type = 'button'; f.close.className = 'ocb-close';
+    f.close.setAttribute('aria-label', t('js.app.close')); f.close.title = t('js.app.close');
+    f.close.innerHTML = ic('✖️', 18);
+    f.close.addEventListener('click', () => fill(key, false));
+    f.wrap.append(f.close);
+  } else if (!on && f.close) { f.close.remove(); f.close = null; }
+  sync();
+  if (on) { f.frame.removeAttribute('tabindex'); f.frame.focus(); return; }
+  still(f);
+  const log = logEl(), box = log && log.querySelector(`[data-ocb-pv="${CSS.escape(key)}"]`);
+  if (box && box.focus) box.focus({ preventScroll: true });
 }
 /** Each frame over its box, clipped to the log's visible part; a frame whose box is not in the log is hidden, kept. */
 function sync() {
   const log = logEl(); if (!layer || !log) return;
   const lr = log.getBoundingClientRect();
   const z = Number(getComputedStyle(log.closest('.oc') || log).zIndex) || 45;
+  const big = S.fill && F.get(S.fill);
+  layer.classList.toggle('fill', !!big);
+  if (big) {   // one game over the whole window: the layer covers it, every other frame waits hidden
+    Object.assign(layer.style, { left: '0px', top: '0px', width: '100%', height: '100%', zIndex: '2147483000' });
+    for (const [, f] of F) { f.wrap.hidden = f !== big; if (f === big) Object.assign(f.wrap.style, { left: '0px', top: '0px', width: '100%', height: '100%' }); }
+    return;
+  }
   Object.assign(layer.style, { left: `${lr.left}px`, top: `${lr.top}px`, width: `${lr.width}px`, height: `${lr.height}px`, zIndex: String(z + 1) });
   const hist = document.getElementById('oc-hist');   // the chat history list covers the log while it is open
   const shown = lr.width > 0 && lr.height > 0 && getComputedStyle(log).visibility !== 'hidden' && !(hist && !hist.hidden && hist.getBoundingClientRect().height > 0);
@@ -407,5 +465,6 @@ function sync() {
     const r = box.getBoundingClientRect();
     f.wrap.hidden = false;
     Object.assign(f.wrap.style, { left: `${r.left - lr.left}px`, top: `${r.top - lr.top}px`, width: `${r.width}px`, height: `${r.height}px` });
+    f.wrap.style.setProperty('--k', (r.width / THUMB_W).toFixed(4));
   }
 }

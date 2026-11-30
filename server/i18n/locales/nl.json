@@ -1664,6 +1664,7 @@
       "phone": "Telefoon",
       "tablet": "Tablet",
       "sideways": "Liggend",
+      "laptop": "Laptop",
       "reload": "Herladen",
       "emptyTitle": "Je game verschijnt hier.",
       "emptyText": "Vertel de Bouwer je idee om te beginnen."
@@ -5497,12 +5498,13 @@
         "plan": "Het spel gepland",
         "write": "Het spel wordt geschreven",
         "play": "Testen op een telefoon, een tablet en een laptop",
-        "scan": "Veiligheidscontrole"
+        "scan": "Veiligheidscontrole",
+        "fixing": "Iets uit de test wordt verbeterd, daarna testen we opnieuw"
       },
       "usually": "Dit duurt een paar minuten. Je kunt verder chatten of deze pagina sluiten.",
       "vBuilding": "Versie {n} wordt gebouwd…",
       "vWorks": "Versie {n} werkt nog terwijl je wacht.",
-      "tap": "Tik om te spelen",
+      "playFull": "{title} spelen op volledig scherm",
       "previewOf": "Voorbeeld van {title}",
       "line": {
         "version": "Versie {n}",
@@ -5533,12 +5535,12 @@
       },
       "changed": "Wat er veranderd is",
       "btn": {
-        "play": "Spelen",
+        "play": "Spelen op volledig scherm",
         "change": "Wijzigen",
         "assign": "Toewijzen",
         "host": "Live starten",
-        "big": "Groot openen",
-        "showBig": "Groot tonen"
+        "big": "Openen in Studio",
+        "showBig": "In de voorvertoning tonen"
       },
       "asg": {
         "noClass": "Je hebt nog geen klas om het aan toe te wijzen. Maak eerst een klas en tik dan opnieuw op Toewijzen.",
@@ -5573,8 +5575,8 @@
       "redone": "Gewijzigd: de nieuwe kaart staat hieronder.",
       "answered": "Gekozen: {list}",
       "retry": "Opnieuw proberen",
-      "showingBig": "Groot te zien aan de linkerkant",
-      "showingBigAbove": "Groot te zien in de voorvertoning hierboven",
+      "showingBig": "Te zien in de voorvertoning links",
+      "showingBigAbove": "Te zien in de voorvertoning hierboven",
       "versions": "Versies",
       "versionOf": "Versie {n} van {total}",
       "olderShown": "Versie {n} wordt getoond. Versie {newest} is de nieuwste, en wijzigingen gaan naar die versie.",

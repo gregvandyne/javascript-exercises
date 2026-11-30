@@ -1664,6 +1664,7 @@
       "phone": "Celular",
       "tablet": "Tablet",
       "sideways": "Deitado",
+      "laptop": "Notebook",
       "reload": "Recarregar",
       "emptyTitle": "Seu jogo vai aparecer aqui.",
       "emptyText": "Conte sua ideia ao Construtor para começar."
@@ -5497,12 +5498,13 @@
         "plan": "Planejei o jogo",
         "write": "Escrevendo o jogo",
         "play": "Testando em um celular, um tablet e um notebook",
-        "scan": "Verificação de segurança"
+        "scan": "Verificação de segurança",
+        "fixing": "Corrigindo algo que o teste encontrou e testando de novo"
       },
       "usually": "Isso leva alguns minutos. Você pode continuar conversando ou fechar esta página.",
       "vBuilding": "Construindo a versão {n}…",
       "vWorks": "A versão {n} continua funcionando enquanto você espera.",
-      "tap": "Toque para jogar",
+      "playFull": "Jogar {title} em tela cheia",
       "previewOf": "Prévia de {title}",
       "line": {
         "version": "Versão {n}",
@@ -5533,12 +5535,12 @@
       },
       "changed": "O que mudou",
       "btn": {
-        "play": "Jogar",
+        "play": "Jogar em tela cheia",
         "change": "Mudar",
         "assign": "Atribuir",
         "host": "Apresentar ao vivo",
-        "big": "Abrir grande",
-        "showBig": "Ver em grande"
+        "big": "Abrir no Estúdio",
+        "showBig": "Ver na pré-visualização"
       },
       "asg": {
         "noClass": "Você ainda não tem uma turma para atribuir. Crie uma turma primeiro e toque em Atribuir de novo.",
@@ -5573,8 +5575,8 @@
       "redone": "Mudado: o cartão novo está abaixo.",
       "answered": "Escolhido: {list}",
       "retry": "Tentar de novo",
-      "showingBig": "Aparece em grande à esquerda",
-      "showingBigAbove": "Aparece em grande na pré-visualização acima",
+      "showingBig": "Aparece na pré-visualização à esquerda",
+      "showingBigAbove": "Aparece na pré-visualização acima",
       "versions": "Versões",
       "versionOf": "Versão {n} de {total}",
       "olderShown": "Mostrando a versão {n}. A versão {newest} é a mais nova, e as mudanças vão para ela.",
