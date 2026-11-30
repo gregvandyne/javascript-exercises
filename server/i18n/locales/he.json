@@ -4588,7 +4588,7 @@
     },
     "companion": {
       "sees": "רואה:",
-      "dashOf": "הלוח של {name}",
+      "dashOf": "מסך הכיתה של {name}",
       "newChat": "שיחה חדשה",
       "history": "היסטוריית שיחות",
       "resize": "שינוי גודל Oomba",
@@ -4849,7 +4849,7 @@
         "went": "נפתח: {page}.",
         "declined": "נשארנו כאן.",
         "expired": "עבר זמן, אז לא פתחתי. בקשו שוב כשתהיו מוכנים.",
-        "dashboard": "הלוח של {name}",
+        "dashboard": "מסך הכיתה של {name}",
         "class": "{name}",
         "sheet": "״{name}״",
         "board": "הלוח {name}",
@@ -13779,7 +13779,7 @@
     "title": "{name} · לוח הכיתה",
     "myTitle": "{name} · הלוח שלי",
     "entry": {
-      "teacher": "לוח הכיתה",
+      "teacher": "מסך הכיתה",
       "student": "הלוח שלי"
     },
     "gridTeacher": "וידג'טים בלוח הכיתה",
@@ -16964,7 +16964,7 @@
       "label": "תצוגות הכיתה",
       "homeroom": "Hub",
       "classroom": "סקירה",
-      "dashboard": "לוח"
+      "dashboard": "מסך הכיתה"
     },
     "panel": {
       "label": "שולחן המורה",

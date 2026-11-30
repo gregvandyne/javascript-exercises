@@ -33,7 +33,8 @@ For Teacher plan teachers a class has three tabs, in this order:
   reports, standards, rubrics, and every Google Classroom feature (link, roster sync, posting, draft or assigned grades,
   automatic sync, the log).
 - **Hub** (was Homeroom): running today (the board, desks, handouts, live class, today at a glance).
-- **Dashboard**: unchanged.
+- **Class screen** (was Dashboard; only its label changed: the view id `dashboard` and `/class/<id>/dashboard` stay):
+  the class's display screen, otherwise unchanged.
 
 The three are one page with three views (docs/decisions.md "Homeroom: one page, three views"): one shared bar (class
 switcher, the three tabs, the view's own buttons) and switching that never loads the page again. A lesson opened from
@@ -46,7 +47,7 @@ Teachers without the Teacher plan keep today's class page.
 - Same feel as the Manipulatives live room: dotted board you pan and zoom, chunky buttons, zoom pill bottom left and
   minimap bottom right (above the dock), the Oomba chat button bottom right.
 - **Layout** (docs/decisions.md "Hub layout: rail, drawers and dock"; public/js/homeroom-hub.js):
-  - Top row: class switcher, Overview | Hub | Dashboard, then on the right only the day plan's Now pill ("Now: <part>
+  - Top row: class switcher, Overview | Hub | Class screen, then on the right only the day plan's Now pill ("Now: <part>
     · 6 min left · Next", while a plan runs) and the live status ("● Live · 24 min · 22 of 24 here").
   - Rail (92px, Hub view only): Lessons, Plan, Groups, Seats, Today, Supports, Oomba at its foot. Each opens one drawer
     (380px) beside it; the open one again or its ✕ closes it; the drawer is kept per teacher in this browser. The board

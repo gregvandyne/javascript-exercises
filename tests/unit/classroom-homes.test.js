@@ -54,8 +54,8 @@ test('the Classroom: hello, class cards with what needs attention and their butt
   // "A simpler teacher home": the card's buttons are the class's views (no Homeroom without the Homeroom gate); no Open
   // class, Assign a game or Host a live game.
   const views = c => [...card(c).matchAll(/<a class="btn btn-sm cc-view" href="([^"]+)" data-view="([^"]+)">[^<]*<span>([^<]+)<\/span><\/a>/g)].map(m => [m[1], m[2], m[3]]);
-  assert.deepEqual(views('Homes 4B'), [[`/class/${busy.id}`, 'classroom', 'Overview'], [`/class/${busy.id}/dashboard`, 'dashboard', 'Dashboard']]);
-  assert.deepEqual(views('Homes 5A'), [[`/class/${quiet.id}`, 'classroom', 'Overview'], [`/class/${quiet.id}/dashboard`, 'dashboard', 'Dashboard']]);
+  assert.deepEqual(views('Homes 4B'), [[`/class/${busy.id}`, 'classroom', 'Overview'], [`/class/${busy.id}/dashboard`, 'dashboard', 'Class screen']]);
+  assert.deepEqual(views('Homes 5A'), [[`/class/${quiet.id}`, 'classroom', 'Overview'], [`/class/${quiet.id}/dashboard`, 'dashboard', 'Class screen']]);
   for (const gone of ['Assign a game', 'Open class', 'Host a live game', 'cc-live']) assert.ok(!card('Homes 4B').includes(gone), `gone from the card: ${gone}`);
   // Nothing below the classes any more: courses, live games and brain breaks are on Learn; Quick game is gone from the cards.
   for (const gone of ['id="teach-courses"', 'id="teach-live"', 'id="brain-breaks"', 'id="teach-all-games"', 'href="/learn">📚 Open Learn', 'data-quick=', '⚡ Quick game', 'class="panel schoolcard"', 'id="teacher-plan"']) assert.ok(!r.text.includes(gone), `gone: ${gone}`);

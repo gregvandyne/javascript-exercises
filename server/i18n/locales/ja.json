@@ -4587,7 +4587,7 @@
     },
     "companion": {
       "sees": "見ているもの:",
-      "dashOf": "{name}のダッシュボード",
+      "dashOf": "{name}のクラス画面",
       "newChat": "新しいチャット",
       "history": "チャット履歴",
       "resize": "Oombaのサイズを変更",
@@ -4848,7 +4848,7 @@
         "went": "{page}を開きました。",
         "declined": "このページのままです。",
         "expired": "時間がたったので開きませんでした。準備ができたら、もう一度頼んでください。",
-        "dashboard": "{name}のダッシュボード",
+        "dashboard": "{name}のクラス画面",
         "class": "{name}",
         "sheet": "「{name}」",
         "board": "{name}のボード",
@@ -13777,7 +13777,7 @@
     "title": "{name} · クラスのダッシュボード",
     "myTitle": "{name} · わたしのダッシュボード",
     "entry": {
-      "teacher": "クラスのダッシュボード",
+      "teacher": "クラス画面",
       "student": "わたしのダッシュボード"
     },
     "gridTeacher": "クラスのダッシュボードのウィジェット",
@@ -16962,7 +16962,7 @@
       "label": "クラスの表示",
       "homeroom": "ハブ",
       "classroom": "概要",
-      "dashboard": "ダッシュボード"
+      "dashboard": "クラス画面"
     },
     "panel": {
       "label": "先生の机",

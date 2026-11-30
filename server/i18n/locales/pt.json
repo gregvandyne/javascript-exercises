@@ -4588,7 +4588,7 @@
     },
     "companion": {
       "sees": "Vê:",
-      "dashOf": "Painel de {name}",
+      "dashOf": "Tela de {name}",
       "newChat": "Nova conversa",
       "history": "Histórico de conversas",
       "resize": "Redimensionar o Oomba",
@@ -4849,7 +4849,7 @@
         "went": "Abri {page}.",
         "declined": "Ficamos aqui.",
         "expired": "Já faz um tempo, então não abri. Peça de novo quando quiser.",
-        "dashboard": "o painel de {name}",
+        "dashboard": "a tela da turma {name}",
         "class": "{name}",
         "sheet": "“{name}”",
         "board": "o quadro {name}",
@@ -13779,7 +13779,7 @@
     "title": "{name} · Painel da turma",
     "myTitle": "{name} · Meu painel",
     "entry": {
-      "teacher": "Painel da turma",
+      "teacher": "Tela da turma",
       "student": "Meu painel"
     },
     "gridTeacher": "Widgets do painel da turma",
@@ -16964,7 +16964,7 @@
       "label": "Visões da turma",
       "homeroom": "Hub",
       "classroom": "Visão geral",
-      "dashboard": "Painel"
+      "dashboard": "Tela da turma"
     },
     "panel": {
       "label": "Mesa do professor",

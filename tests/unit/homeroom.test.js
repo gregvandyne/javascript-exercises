@@ -75,7 +75,7 @@ test('the gate: flag on + allowlist + Teacher plan; the class\'s own teachers on
 
   const page = await as(rivera)(`/class/${cls.id}/hub`);
   assert.equal(page.status, 200);
-  assert.match(page.text, /<nav class="hr-tabs"[^>]*>.*Overview.*Hub.*Dashboard/s);
+  assert.match(page.text, /<nav class="hr-tabs"[^>]*>.*Overview.*Hub.*Class screen/s);
   assert.match(page.text, /Teacher(&#39;|')s desk/);
   assert.match(page.text, /\/js\/homeroom\.js/);
   assert.match(page.text, /noindex/);

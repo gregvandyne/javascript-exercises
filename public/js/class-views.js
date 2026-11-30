@@ -1,5 +1,5 @@
 // Homeroom, Classroom and Dashboard as one page (server: routes/homeroom-views.js; docs/decisions.md "Homeroom: one page,
-// three views"). The shared bar (class switcher, Overview | Hub | Dashboard: the classroom view is labeled Overview; the view's own buttons) stays; a tap
+// three views"). The shared bar (class switcher, Overview | Hub | Class screen: the classroom view is labeled Overview; the view's own buttons) stays; a tap
 // on the pill swaps the view under it without loading the page again:
 //   - a view opened for the first time is fetched with the X-View header (its content, its buttons for the bar, its
 //     stylesheets, its scripts at the same ?v= addresses the page itself uses, and their strings). Its stylesheets

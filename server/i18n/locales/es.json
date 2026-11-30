@@ -4587,7 +4587,7 @@
     },
     "companion": {
       "sees": "Ve:",
-      "dashOf": "Panel de {name}",
+      "dashOf": "Pantalla de {name}",
       "newChat": "Chat nuevo",
       "history": "Historial de chats",
       "resize": "Cambiar el tamaño de Oomba",
@@ -4848,7 +4848,7 @@
         "went": "Abrí {page}.",
         "declined": "Me quedé aquí.",
         "expired": "Pasó un rato, así que no lo abrí. Vuelve a pedirlo cuando quieras.",
-        "dashboard": "el panel de {name}",
+        "dashboard": "la pantalla de la clase {name}",
         "class": "{name}",
         "sheet": "«{name}»",
         "board": "el tablero de {name}",
@@ -13777,7 +13777,7 @@
     "title": "{name} · Panel de la clase",
     "myTitle": "{name} · Mi panel",
     "entry": {
-      "teacher": "Panel de la clase",
+      "teacher": "Pantalla de la clase",
       "student": "Mi panel"
     },
     "gridTeacher": "Widgets del panel de la clase",
@@ -16962,7 +16962,7 @@
       "label": "Vistas de la clase",
       "homeroom": "Hub",
       "classroom": "Resumen",
-      "dashboard": "Panel"
+      "dashboard": "Pantalla de la clase"
     },
     "panel": {
       "label": "Escritorio del docente",

@@ -4947,7 +4947,7 @@
     },
     "companion": {
       "sees": "Sees:",
-      "dashOf": "{name} dashboard",
+      "dashOf": "{name} class screen",
       "newChat": "New chat",
       "history": "Chat history",
       "resize": "Resize Oomba",
@@ -5219,7 +5219,7 @@
         "went": "Opened {page}.",
         "declined": "Stayed here.",
         "expired": "That was a while ago, so I didn't open it. Ask again when you're ready.",
-        "dashboard": "the {name} dashboard",
+        "dashboard": "the {name} class screen",
         "class": "{name}",
         "sheet": "“{name}”",
         "board": "the {name} board",
@@ -15150,7 +15150,7 @@
     "title": "{name} · Class dashboard",
     "myTitle": "{name} · My dashboard",
     "entry": {
-      "teacher": "Class dashboard",
+      "teacher": "Class screen",
       "student": "My dashboard"
     },
     "gridTeacher": "Class dashboard widgets",
@@ -18398,7 +18398,7 @@
       "label": "Class views",
       "homeroom": "Hub",
       "classroom": "Overview",
-      "dashboard": "Dashboard"
+      "dashboard": "Class screen"
     },
     "panel": {
       "label": "Teacher's desk",

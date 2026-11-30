@@ -4588,7 +4588,7 @@
     },
     "companion": {
       "sees": "Ziet:",
-      "dashOf": "Dashboard van {name}",
+      "dashOf": "Klasscherm van {name}",
       "newChat": "Nieuwe chat",
       "history": "Chatgeschiedenis",
       "resize": "Grootte van Oomba aanpassen",
@@ -4849,7 +4849,7 @@
         "went": "{page} geopend.",
         "declined": "Hier gebleven.",
         "expired": "Dat is al even geleden, dus ik heb het niet geopend. Vraag het gerust opnieuw.",
-        "dashboard": "het dashboard van {name}",
+        "dashboard": "het klasscherm van {name}",
         "class": "{name}",
         "sheet": "‘{name}’",
         "board": "het bord {name}",
@@ -13778,7 +13778,7 @@
     "title": "{name} · Klasdashboard",
     "myTitle": "{name} · Mijn dashboard",
     "entry": {
-      "teacher": "Klasdashboard",
+      "teacher": "Klasscherm",
       "student": "Mijn dashboard"
     },
     "gridTeacher": "Widgets van het klasdashboard",
@@ -16963,7 +16963,7 @@
       "label": "Weergaven van de klas",
       "homeroom": "Hub",
       "classroom": "Overzicht",
-      "dashboard": "Dashboard"
+      "dashboard": "Klasscherm"
     },
     "panel": {
       "label": "Bureau van de leraar",

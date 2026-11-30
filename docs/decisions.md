@@ -19228,7 +19228,7 @@ The owner chose a new teacher layout for the Hub from a mockup, after five compl
 overlapped the plan button, the Oomba chat docked as a side panel that squeezed the page so the toolbar fell to small
 unlabeled icons, End class was hidden in the ⋯ menu, the left panel was cramped, and the page needed better order.
 
-- **Top row**: the class switcher and Overview | Hub | Dashboard (switching stays seamless), then only the day plan's
+- **Top row**: the class switcher and Overview | Hub | Class screen (switching stays seamless), then only the day plan's
   Now pill ("Now: <part> · 6 min left · Next", while a plan runs) and the live status ("● Live · 24 min · 22 of 24
   here"). No other tools there, so nothing in it can crowd or overlap.
 - **Rail** (92px, Hub view only): Lessons, Plan, Groups, Seats, Today, Supports, Oomba at the foot. Big labeled buttons.
@@ -19257,11 +19257,17 @@ unlabeled icons, End class was hidden in the ⋯ menu, the left panel was crampe
   then floats the panel (its usual width, rounded, the wide panel's shadow, above the board) and drops the page margin
   that made room for it, so the board never narrows. The width handle (#768) still widens it. Overview, Dashboard and
   every other page are unchanged. The rail's Oomba button and the bubble both open it.
-- **The Classroom tab is Overview** (the owner, same day), and the tabs read Overview | Hub | Dashboard. Only the label
+- **The Classroom tab is Overview** (the owner, same day), and the tabs read Overview | Hub | Class screen. Only the label
   and the order changed: the view's id stays `classroom`, its routes (`/class/<id>`, `?view=`, `?tab=`) and the view
   that opens by default stay, so links and saved state keep working. "Overview" is translated as a class's overview
   over weeks in every locale, and so are the Hub's words that named that tab (Today's "Open Overview", a handout
   "Assigned in Overview"). The site's top Classroom link (the teacher's home) and Google Classroom keep their names.
+- **The Dashboard tab is Class screen** (the owner, same day; sentence case): the tabs read Overview | Hub | Class
+  screen. Label only again: the view id `dashboard`, `/class/<id>/dashboard` and its parameters stay. Translated as a
+  classroom display screen in every locale; the class page's "Class dashboard" button, the chat's "the 4B class
+  screen" and "Sees: 4B class screen", the help topic and the chat's words follow. Left alone: a student's "My
+  dashboard", admin dashboards, and the marketing pages' "Classroom Dashboard" (the landing page, /teachers, /compare,
+  the site description).
 - Tests: tests/unit/hub-layout-browser.test.js (one drawer at a time and kept after a reload, Start class before and End
   class during live, the chat over the board with the board's width unchanged and above the dock, 1024 and 390 with no
   bare icons and nothing sideways, dark mode).

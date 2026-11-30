@@ -4587,7 +4587,7 @@
     },
     "companion": {
       "sees": "Voit :",
-      "dashOf": "Tableau de bord {name}",
+      "dashOf": "Écran de {name}",
       "newChat": "Nouvelle discussion",
       "history": "Historique des discussions",
       "resize": "Redimensionner Oomba",
@@ -4848,7 +4848,7 @@
         "went": "{page} est ouvert.",
         "declined": "On reste ici.",
         "expired": "C’était il y a un moment, alors je ne l’ai pas ouvert. Redemande quand tu veux.",
-        "dashboard": "le tableau de bord de {name}",
+        "dashboard": "l’écran de la classe {name}",
         "class": "{name}",
         "sheet": "« {name} »",
         "board": "le plateau {name}",
@@ -13777,7 +13777,7 @@
     "title": "{name} · Tableau de bord de la classe",
     "myTitle": "{name} · Mon tableau de bord",
     "entry": {
-      "teacher": "Tableau de bord de la classe",
+      "teacher": "Écran de la classe",
       "student": "Mon tableau de bord"
     },
     "gridTeacher": "Widgets du tableau de bord de la classe",
@@ -16962,7 +16962,7 @@
       "label": "Vues de la classe",
       "homeroom": "Hub",
       "classroom": "Vue d’ensemble",
-      "dashboard": "Tableau de bord"
+      "dashboard": "Écran de la classe"
     },
     "panel": {
       "label": "Bureau de l’enseignant",

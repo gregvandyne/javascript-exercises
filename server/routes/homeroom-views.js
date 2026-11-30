@@ -27,7 +27,7 @@ export const cardViews = (req, c) => VIEWS.filter(k => k === 'classroom' || (k =
 /** The tabs' order on screen: Overview (the 'classroom' view, its id, routes and addresses kept), Hub, Dashboard
  *  (docs/decisions.md "Hub layout: rail, drawers and dock"). */
 const TAB_ORDER = ['classroom', 'homeroom', 'dashboard'];
-/** The Overview | Hub | Dashboard pill (real links: without script each opens its page). '' for anyone Homeroom
+/** The Overview | Hub | Class screen pill (real links: without script each opens its page). '' for anyone Homeroom
  *  does not let into this class. */
 export function homeroomTabs(req, c, active) {
   if (!H.canUseClass(req.user, c)) return '';

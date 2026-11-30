@@ -4588,7 +4588,7 @@
     },
     "companion": {
       "sees": "يرى:",
-      "dashOf": "لوحة {name}",
+      "dashOf": "شاشة {name}",
       "newChat": "محادثة جديدة",
       "history": "سجل المحادثات",
       "resize": "تغيير حجم Oomba",
@@ -4849,7 +4849,7 @@
         "went": "فتحت {page}.",
         "declined": "بقينا هنا.",
         "expired": "مضى بعض الوقت، لذا لم أفتحها. اطلب مرة أخرى عندما تكون مستعدًا.",
-        "dashboard": "لوحة {name}",
+        "dashboard": "شاشة صف {name}",
         "class": "{name}",
         "sheet": "«{name}»",
         "board": "لوحة {name}",
@@ -13778,7 +13778,7 @@
     "title": "{name} · لوحة الصف",
     "myTitle": "{name} · لوحتي",
     "entry": {
-      "teacher": "لوحة الصف",
+      "teacher": "شاشة الصف",
       "student": "لوحتي"
     },
     "gridTeacher": "أدوات لوحة الصف",
@@ -16963,7 +16963,7 @@
       "label": "طرق عرض الصف",
       "homeroom": "Hub",
       "classroom": "نظرة عامة",
-      "dashboard": "اللوحة"
+      "dashboard": "شاشة الصف"
     },
     "panel": {
       "label": "مكتب المعلم",

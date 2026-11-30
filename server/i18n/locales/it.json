@@ -4588,7 +4588,7 @@
     },
     "companion": {
       "sees": "Vede:",
-      "dashOf": "Bacheca di {name}",
+      "dashOf": "Schermo di {name}",
       "newChat": "Nuova chat",
       "history": "Cronologia chat",
       "resize": "Ridimensiona Oomba",
@@ -4849,7 +4849,7 @@
         "went": "Ho aperto {page}.",
         "declined": "Siamo rimasti qui.",
         "expired": "È passato un po’, quindi non l’ho aperto. Chiedimelo di nuovo quando vuoi.",
-        "dashboard": "la bacheca di {name}",
+        "dashboard": "lo schermo della classe {name}",
         "class": "{name}",
         "sheet": "«{name}»",
         "board": "la tavola {name}",
@@ -13778,7 +13778,7 @@
     "title": "{name} · Bacheca della classe",
     "myTitle": "{name} · La mia bacheca",
     "entry": {
-      "teacher": "Bacheca della classe",
+      "teacher": "Schermo della classe",
       "student": "La mia bacheca"
     },
     "gridTeacher": "Widget della bacheca della classe",
@@ -16963,7 +16963,7 @@
       "label": "Viste della classe",
       "homeroom": "Hub",
       "classroom": "Panoramica",
-      "dashboard": "Bacheca"
+      "dashboard": "Schermo della classe"
     },
     "panel": {
       "label": "Cattedra",

@@ -4587,7 +4587,7 @@
     },
     "companion": {
       "sees": "看得到:",
-      "dashOf": "{name} 的儀表板",
+      "dashOf": "{name}的班級螢幕",
       "newChat": "新對話",
       "history": "對話紀錄",
       "resize": "調整 Oomba 的大小",
@@ -4848,7 +4848,7 @@
         "went": "已打開{page}。",
         "declined": "留在這裡。",
         "expired": "已經過了一段時間,所以我沒有打開。準備好時再問我一次。",
-        "dashboard": "{name}的儀表板",
+        "dashboard": "{name}的班級螢幕",
         "class": "{name}",
         "sheet": "「{name}」",
         "board": "{name}板子",
@@ -13777,7 +13777,7 @@
     "title": "{name} · 班級儀表板",
     "myTitle": "{name} · 我的儀表板",
     "entry": {
-      "teacher": "班級儀表板",
+      "teacher": "班級螢幕",
       "student": "我的儀表板"
     },
     "gridTeacher": "班級儀表板的小工具",
@@ -16962,7 +16962,7 @@
       "label": "班級檢視",
       "homeroom": "Hub",
       "classroom": "總覽",
-      "dashboard": "儀表板"
+      "dashboard": "班級螢幕"
     },
     "panel": {
       "label": "老師的桌子",

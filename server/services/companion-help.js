@@ -50,7 +50,7 @@ export const HELP = Object.freeze({
     step('Type a class name and, if you like, a grade.'),
     step('Tap {b:school.class.create}. The class opens on its {b:school.classTabs.students} tab.'),
   ] },
-  'open-dashboard': { title: 'Open a class dashboard', need: 'class', go: 'dashboard', steps: [
+  'open-dashboard': { title: 'Open a class\'s Class screen', need: 'class', go: 'dashboard', steps: [
     step('Open {link}.', 'class', 'your class'),
     step('Tap {b:dash.entry.teacher}.'),
   ] },
@@ -121,7 +121,7 @@ export const HELP = Object.freeze({
     step('Open {link}.', 'grammarProgress', 'your class\'s Grammar Lab progress'),
     step('Each topic shows how many students mastered it or started it; open a student for their topics.'),
   ] },
-  // The Hub (docs/decisions.md "Hub layout: rail, drawers and dock"): a class's tabs read Overview, Hub, Dashboard; the
+  // The Hub (docs/decisions.md "Hub layout: rail, drawers and dock"): a class's tabs read Overview, Hub, Class screen; the
   // Hub's rail down the side opens one drawer at a time, its dock at the foot of the board runs class.
   'hub-class': { title: 'Start and end class in the Hub', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),
