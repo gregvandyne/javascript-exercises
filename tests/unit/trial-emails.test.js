@@ -122,12 +122,12 @@ test('templates: every email renders with its approved subject and preview, no p
   assert.doesNotMatch(wl({}), /Google Classroom/); assert.match(wl({ classroom: true }), /Using Google Classroom\? Connect it from your class page/);
   assert.doesNotMatch(wl({}), /Teaching tools|Manipulatives|manipulative/); assert.match(wl({ tools: true }), /The Manipulatives and Figures are free for every teacher, under Teaching tools in your top bar/); assert.doesNotMatch(wl({ tools: true }), /Manipulatives and Figures are available with the Teacher plan/);
   assert.match(wl({ tools: true }), /Try a manipulative: .*18 tools and 300 K-8 tasks/);
-  assert.match(wl({}), /Build a lesson from what you teach:/); assert.match(wl({}), /\/teach\/make\?utm_/, 'the welcome CTA is Turn a lesson into a game');
+  assert.match(wl({}), /Build an activity from what you teach:/); assert.match(wl({}), /\/teach\/make\?utm_/, 'the welcome CTA is Turn a lesson into a game');
   // Welcome refresh (Nov 2026): what to do first, in order; the Hub and Ask Oomba only for a teacher who has them.
   assert.doesNotMatch(wl({}), /Ask Oomba/); assert.match(wl({ chat: true }), /Ask Oomba: tell it what you're teaching/);
   const hub = wl({ hasClass: true, tools: true, chat: true, hub: true });
   assert.match(hub, /1\. Bring your students in:[\s\S]*2\. Open the Hub: your shared class board[\s\S]*3\. Try a manipulative:[\s\S]*4\. Ask Oomba:/);
-  assert.doesNotMatch(hub, /Build a lesson from what you teach|\/teach\/make/); assert.match(hub, /Open my classes: https:\/\/oomba\.ai\/teach\?utm_/);
+  assert.doesNotMatch(hub, /Build an activity from what you teach|\/teach\/make/); assert.match(hub, /Open my classes: https:\/\/oomba\.ai\/teach\?utm_/);
   assert.match(wl({}), /Classroom Dashboard, free/); assert.doesNotMatch(hub, /\u2014|\$\s?\d/);
   const id = f => T.renderTrial('ideas', { features: f }).text;
   assert.match(id({}), /Review day:/); assert.doesNotMatch(id({}), /Manipulatives|Ask Oomba/); assert.match(id({}), /Make Monday's warm-up: .*\/teach\/make\?/);

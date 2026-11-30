@@ -97,7 +97,7 @@ test('Make: the title, lead, three tabs (Make current), the Builder card, one ca
   assert.match(r.text, /<h1>Teaching tools<\/h1>/);
   assert.match(r.text, /Make something for your class, then hand it out in the Hub or assign it\./);
   const tabs = [...r.text.matchAll(/<a href="([^"]+)" data-tools-tab="(\w+)"( aria-current="page")?>([^<]+)</g)].map(m => [m[2], m[1], m[4], !!m[3]]);
-  assert.deepEqual(tabs, [['make', '/tools', 'Make', true], ['library', '/tools?view=library', 'My library', false], ['oomba', '/tools?view=oomba', 'Find Oomba lessons', false]]);
+  assert.deepEqual(tabs, [['make', '/tools', 'Make', true], ['library', '/tools?view=library', 'My library', false], ['oomba', '/tools?view=oomba', 'Find Oomba activities', false]]);
   assert.match(r.text, /<a class="tls-build" href="\/build\/new">[\s\S]*Build your own activity or lesson[\s\S]*Describe it, paste a lesson plan or upload a PDF\. The Builder makes it and you can keep changing it\./);
   const cards = [...r.text.matchAll(/<article class="tls-tool" data-tool="(\w+)">[\s\S]*?<h3 class="tls-name" dir="auto">([^<]+)<\/h3>[\s\S]*?<a class="btn btn-primary tls-go" href="([^"]+)">([^<]+)<\/a>/g)].map(m => [m[1], m[2], m[3], m[4]]);
   assert.deepEqual(cards, [
@@ -110,7 +110,7 @@ test('Make: the title, lead, three tabs (Make current), the Builder card, one ca
     ['liveQuestions', 'Live activity questions', '/live/sets', 'My question sets'],
   ]);
   // Live activity questions: My question sets, and Turn your notes into a lesson (docs/decisions.md "Live games start in the Hub")
-  assert.match(r.text, /data-tool="liveQuestions">[\s\S]*?<a class="tls-more small" href="\/teach\/make">Turn your notes into a lesson<\/a><\/article>/);
+  assert.match(r.text, /data-tool="liveQuestions">[\s\S]*?<a class="tls-more small" href="\/teach\/make">Turn your notes into an activity<\/a><\/article>/);
   // Each card's way in opens for a teacher.
   for (const [, , href] of cards) assert.equal((await get(teacher, href)).status, 200, href);
 });
@@ -189,7 +189,7 @@ test('Studio says "← My library" for teachers (My games for kids); /teach says
   assert.match(teach.text, /<a class="btn btn-primary" href="\/tools\?view=library" id="teach-folder">[\s\S]*?My library<\/a>/);
   assert.doesNotMatch(teach.text, /Lesson Folder/);
   const me = await get(teacher, '/me');
-  assert.match(me.text, /<a class="btn" href="\/tools">[\s\S]*?Make a lesson<\/a>/);
+  assert.match(me.text, /<a class="btn" href="\/tools">[\s\S]*?Make an activity<\/a>/);
   assert.match(me.text, /href="\/tools\?view=library"/);
   assert.doesNotMatch(me.text, /href="\/build"/);
 });

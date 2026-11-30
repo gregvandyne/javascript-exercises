@@ -118,11 +118,11 @@ test('My library: own collections (shared marked, each a drop target), New colle
     [`/class/${cls.id}?folder=${spare.id}`, 'Spare', '', spare.id],
     [`/class/${cls.id}?folder=${benF.id}`, 'Spelling warm-ups', 'by Ben Patel · read only', ''],
     [`/class/${cls.id}?view=students`, 'Games students shared', 'Made by Ana 5C students', ''],
-    [`/class/${cls.id}?view=oomba`, 'Oomba lessons', 'Browse every Oomba lesson', ''],
+    [`/class/${cls.id}?view=oomba`, 'Oomba activities', 'Browse every Oomba activity', ''],
     // The Story Library (routes/library.js), with the class kept for Assign.
     [`/read?class=${cls.id}`, 'Story Library', `${LIB.books().length} leveled picture books with questions. Assign one to a class.`, ''],
   ]);
-  assert.doesNotMatch(p, /All my lessons|view=all/);
+  assert.doesNotMatch(p, /All my lessons|All my activities|view=all/);
   assert.match(p, /<summary class="lib-item lib-add" data-ml-drop-new>/, 'New collection takes a dropped row');
   assert.match(p, /<span class="lib-name">New collection<\/span>/);
   assert.match(p, new RegExp(`<form class="lib-newf-panel" data-api="/api/game-folders" novalidate><input type="hidden" name="classId" value="${cls.id}">`));
@@ -141,7 +141,7 @@ test('inside a collection: back link, name and meta, ⋯ folder menu, Assign all
   assert.equal(p.view, 'folder');
   const h = p.html;
   assert.match(h, new RegExp(`<a class="lib-back" href="/class/${cls.id}\\?view=library">[\\s\\S]*?My library</a>`));
-  assert.match(h, /<h2 id="lib-h" dir="auto"><span aria-hidden="true">📁<\/span> Fun Games<\/h2><p dir="auto">2 lessons · 🤝 Shared with Oak Phone<\/p>/);
+  assert.match(h, /<h2 id="lib-h" dir="auto"><span aria-hidden="true">📁<\/span> Fun Games<\/h2><p dir="auto">2 activities · 🤝 Shared with Oak Phone<\/p>/);
   assert.match(h, /id="lib-rn"/, 'the rename field of today\'s folder menu, with its own id');
   assert.match(h, new RegExp(`data-api="/api/game-folders/${fun.id}/delete"`));
   assert.match(h, /<summary class="btn">📌 Assign all 2<\/summary>/, 'Assign all');
@@ -167,7 +167,7 @@ test('inside a collection: back link, name and meta, ⋯ folder menu, Assign all
 
 test('a colleague\'s shared collection is read-only: no rename, delete, remove or reorder; copy and assign stay', async () => {
   const h = lib((await as(ana)(`/class/${cls.id}?folder=${benF.id}`)).text).html;
-  assert.match(h, /<span aria-hidden="true">🤝<\/span> Spelling warm-ups<\/h2><p dir="auto">2 lessons · by Ben Patel · read only<\/p>/);
+  assert.match(h, /<span aria-hidden="true">🤝<\/span> Spelling warm-ups<\/h2><p dir="auto">2 activities · by Ben Patel · read only<\/p>/);
   assert.doesNotMatch(h, /lib-rn|game-folders\/[^"]+\/delete"|\/share"|reorder=1|\/order"|Remove from folder/);
   assert.match(h, new RegExp(`data-api="/api/game-folders/${benF.id}/copy"`));
   assert.match(h, /lib-toggle/, 'school staff can still assign from it');

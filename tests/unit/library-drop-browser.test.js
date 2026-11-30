@@ -139,7 +139,7 @@ test('desktop 1280, mouse: an activity dragged onto a collection is added (its k
   const { ctx, page, errors, adds, mouse } = await open(DESKTOP);
   await page.goto(`${base}/class/${w.cls.id}?view=library`);
   await page.waitForSelector('#shelf-main .ml-list[data-ml-drag]');
-  assert.equal(await page.locator('.shelf-item[data-shelf-key="all"], .shelf-item:has-text("All my lessons")').count(), 0, 'no All my lessons in the sidebar');
+  assert.equal(await page.locator('.shelf-item[data-shelf-key="all"], .shelf-item:has-text("All my lessons"), .shelf-item:has-text("All my activities")').count(), 0, 'no All my lessons in the sidebar');
   assert.equal(await count(page, sideCol(math)), '0');
   // The activity is far below the sidebar's collections: held near the top, the page scrolls up to them.
   const a = await pickUp(page, mouse, sideRow('activity'), { hold: false });
@@ -200,7 +200,7 @@ test('iPhone 13, touch: long-press an activity, the list scrolls to the collecti
   const { ctx, page, errors, adds, finger } = await open(IPHONE);
   await page.goto(`${base}/class/${w.cls.id}?view=library`);
   await page.waitForSelector('.lib[data-lib="library"] .ml-list[data-ml-drag]');
-  assert.equal(await page.locator('.lib .lib-item:has-text("All my lessons"), .lib a[href*="view=all"]').count(), 0, 'no All my lessons row');
+  assert.equal(await page.locator('.lib .lib-item:has-text("All my lessons"), .lib .lib-item:has-text("All my activities"), .lib a[href*="view=all"]').count(), 0, 'no All my lessons row');
   const a = await pickUp(page, finger, `${phoneRow('activity')} .ml-cover`);
   const startY = await page.evaluate(() => scrollY);
   // Held still: nothing selected, no callout (CSS: iOS Safari itself is not in this browser).

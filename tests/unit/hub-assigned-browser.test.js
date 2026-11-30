@@ -87,7 +87,7 @@ test('no students: hand out to Whole class, the toast says so, its button opens 
   // the empty state
   await page.click('#hr-rail [data-hrrail="assigned"]');
   await page.waitForSelector('#hr-dr-assigned:not([hidden]) .hr-asempty');
-  assert.match(await page.locator('#hr-dr-assigned .hr-asempty').innerText(), /Nothing handed out yet\. Tap a lesson in Lessons, then a desk, a group or Whole class\./);
+  assert.match(await page.locator('#hr-dr-assigned .hr-asempty').innerText(), /Nothing handed out yet\. Tap an activity in Activities, then a desk, a group or Whole class\./);
   assert.equal(await page.locator('#hr-rail [data-hrrail="assigned"] .hr-railn').isHidden(), true, 'no count when nothing is out');
   await settle(page); await shot(page, 'assigned-empty-1440');
 

@@ -127,7 +127,7 @@ test('classes without a Hub (no Teacher plan): the setup page as before, for the
   assert.match(r.text, /name="audience" value="class" checked/);
 });
 
-test('the setup page in the Hub\'s layer: no "Anyone with the code", the class fixed, My question sets and Turn your notes into a lesson', async () => {
+test('the setup page in the Hub\'s layer: no "Anyone with the code", the class fixed, My question sets and Turn your notes into an activity', async () => {
   const r = await as(reyes)(`/live?mode=board&class=${cls.id}&in=hr`);
   assert.equal(r.status, 200);
   assert.doesNotMatch(r.text, /value="open"|Anyone with the code|Guests get a made-up name/);
@@ -135,7 +135,7 @@ test('the setup page in the Hub\'s layer: no "Anyone with the code", the class f
   assert.match(r.text, /<div class="lv-auds" hidden>/);
   const links = (/<p class="small lv-setlinks" id="lv-setlinks">[\s\S]*?<\/p>/.exec(r.text) || [''])[0];
   assert.match(links, /<a href="\/live\/sets" target="_blank" rel="noopener">[\s\S]*?My question sets<\/a>/);
-  assert.match(links, /<a href="\/teach\/make" target="_blank" rel="noopener">[\s\S]*?Turn your notes into a lesson<\/a>/);
+  assert.match(links, /<a href="\/teach\/make" target="_blank" rel="noopener">[\s\S]*?Turn your notes into an activity<\/a>/);
   // they open for the teacher
   for (const p of ['/live/sets', '/teach/make']) assert.equal((await as(reyes)(p)).status, 200, p);
   assert.match((await as(reyes)('/live/sets')).text, /class="backlink" href="\/tools"/, 'My question sets: back to Teaching tools, not /live');

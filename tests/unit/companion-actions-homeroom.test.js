@@ -151,7 +151,7 @@ test('handOut: an Oomba lesson to every desk, a group or one desk, on Do it; Und
   await H.doIt(x, c.bot);
   assert.ok(handouts(x.A).some(h => h.title === 'Balance practice' && h.lesson));
   noNames([a.calls, b.calls, c.calls], x);
-  await H.refused(x, 'handOut', { game: 'no such lesson at all', to: 'everyone' }, /No Oomba lesson/, PAGE(x));
+  await H.refused(x, 'handOut', { game: 'no such lesson at all', to: 'everyone' }, /No Oomba activity/, PAGE(x));
   await H.refused(x, 'handOut', { game: 'word-hunt', to: 'the dragons' }, /not one of the class's groups/, PAGE(x));
 });
 

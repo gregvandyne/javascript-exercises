@@ -125,7 +125,7 @@ test('5: the desk panel in French has no English left (and the catalog search, t
   await page.waitForSelector(`.hr-namebtn[data-hrdmenu="${ana.id}"]`);
   assert.equal(await page.evaluate(() => document.documentElement.lang), 'fr');
   const ph = await page.getAttribute('#hr-cq', 'placeholder');
-  assert.ok(ph && ph !== 'Search lessons and tools', `the search box: ${ph}`);
+  assert.ok(ph && ph !== 'Search activities and tools', `the search box: ${ph}`);
   const area = await page.textContent('.hr-area .rm-label');
   assert.doesNotMatch(area, /Teacher's area|everyone can see this/, `the teacher's area: ${area}`);
   await page.click(`.hr-namebtn[data-hrdmenu="${ana.id}"]`);

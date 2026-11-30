@@ -60,13 +60,13 @@ export default {
           { li: "**Bring your students in:** your class is ready. Share its join code, or type your students' names to print login cards. No student emails needed.", when: 'hasClass' },
           { li: "**Make a class:** it takes a minute. Share its join code, or type your students' names to print login cards. No student emails needed.", unless: 'hasClass' },
           // The Hub (welcome refresh): the class's shared board, when this teacher can open it.
-          { li: '**Open the Hub:** your shared class board, with a desk for every student. Tap a lesson, a live activity or a math tool, then a desk, a group or the whole class to hand it out.', when: 'hub' },
+          { li: '**Open the Hub:** your shared class board, with a desk for every student. Tap an activity, a live activity or a math tool, then a desk, a group or the whole class to hand it out.', when: 'hub' },
           // update (Nov 2026): the Builder no longer turns a lesson into a game you can host live (its classroom games
           // are played on the board or on each device; "Classroom focus"). "Turn a lesson into a game" (/teach/make) is
           // the path that matches these words: paste or upload a lesson, Oomba drafts questions, you check them, then
           // "Host a live game now".
           // update (Nov 2026): "lesson" for a single game (the owner's naming); the step doesn't quote a button label.
-          { li: '**Build a lesson from what you teach:** paste your notes, or upload them as a PDF. Oomba drafts the questions, and you check every answer before students see them.', unless: 'hub' },
+          { li: '**Build an activity from what you teach:** paste your notes, or upload them as a PDF. Oomba drafts the questions, and you check every answer before students see them.', unless: 'hub' },
           { li: '**Host it live:** run it from your screen as a warm-up or exit ticket. Students join with a code on any device.', unless: 'hub' },
           { li: '**Try a manipulative:** fraction tiles, base ten blocks, geoboards and more. 18 tools and 300 K-8 tasks, each with a how-to video.', when: 'tools' },
           { li: "**Ask Oomba:** tell it what you're teaching. It plans your day, makes a worksheet in Figures or sets up a math board, and you confirm anything that matters.", when: 'chat' },
@@ -113,13 +113,13 @@ export default {
         { p: 'Here are three easy wins for your week:' },
         { ul: [
           // update (Nov 2026): "Turn a lesson into a game" by name, the path that hosts live (see the welcome).
-          "**Monday warm-up:** paste last week's notes into a new lesson and host it live. Retrieval practice that feels like play.",
+          "**Monday warm-up:** paste last week's notes into a new activity and host it live. Retrieval practice that feels like play.",
           // update (Nov 2026): the teaching tools come first since "Focus: teaching tools first". Live rooms: each
           // student works on their own board while the teacher watches.
           { li: '**Hands-on math:** open the Manipulatives from Teaching tools. Put a board on the screen, or start a live room where every student works on their own board.', when: 'tools' },
           // update (Nov 2026): without the tools, the Builder's review game. "Paste your unit's key ideas" stays true
           // (the Builder's lesson step takes a file or a description); the games are plain classroom formats now.
-          { li: "**Review day:** add your unit's notes in Build lessons and make a review lesson for the board, like a quiz, bingo or a memory match.", unless: 'tools' },
+          { li: "**Review day:** add your unit's notes in Build activities and make a review activity for the board, like a quiz, bingo or a memory match.", unless: 'tools' },
           // update (Nov 2026): replaces "Students as makers ... swap and play": the Story Library (Read) and its book
           // maker, open to every teacher, are what the app now offers here.
           '**Story time:** pick a picture book from the Story Library, read it together or assign it, or make your own book with Oomba.',
@@ -127,7 +127,7 @@ export default {
         // update (Nov 2026): the courses paragraph is gone. COURSES is off in production ("Focus: teaching tools
         // first"): Number Quest, CS Quest and Cyber Defenders answer 404 and are not on /learn. In its place, the Oomba
         // chat (searchGames, searchBooks, startBuild, the book maker), for teachers who have it.
-        { p: 'Planning the week? Ask Oomba, the chat on your teacher pages. It can suggest lessons and books for your topic and grade, and start a lesson or a book with you.', when: 'chat' },
+        { p: 'Planning the week? Ask Oomba, the chat on your teacher pages. It can suggest activities and books for your topic and grade, and start an activity or a book with you.', when: 'chat' },
         // update (Nov 2026): was "Explore courses →" to /learn (no courses there now).
         { cta: { label: 'Try the Manipulatives →', path: '/manipulatives' }, when: 'tools' },
         { cta: { label: "Make Monday's warm-up →", path: '/teach/make' }, unless: 'tools' },

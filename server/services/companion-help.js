@@ -34,7 +34,7 @@ export const PAGES = Object.freeze({
   schoolSettings: '/school/:school?tab=settings',
   inviteTeacher: '/school/:school/invite',
   figures: '/figures',
-  // Teaching tools (docs/decisions.md "Teaching tools holds Build and My library"): Make, My library, Find Oomba lessons.
+  // Teaching tools (docs/decisions.md "Teaching tools holds Build and My library"): Make, My library, Find Oomba activities.
   tools: '/tools',
   myLibrary: '/tools?view=library',
   findOomba: '/tools?view=oomba',
@@ -84,14 +84,14 @@ export const HELP = Object.freeze({
     step('Under {b:school.class.teachers}, pick a teacher from your school and tap {b:school.class.addTeacher}.'),
     step('Not at your school yet? Open {link} and send them an invite first.', 'inviteTeacher', 'Invite a teacher'),
   ] },
-  'assign-game': { title: 'Assign a lesson', need: 'class', action: 'assign', steps: [
-    step('Open {link}.', 'classLessons', 'your class\'s Lessons tab'),
-    step('Tap {b:folders.findOomba} and pick a lesson.'),
+  'assign-game': { title: 'Assign an activity', need: 'class', action: 'assign', steps: [
+    step('Open {link}.', 'classLessons', 'your class\'s Activities tab'),
+    step('Tap {b:folders.findOomba} and pick an activity.'),
     step('Tap {b:lessons.assign.button}. You can set {b:lessons.assign.due}.'),
   ] },
   'due-dates': { title: 'Set or change a due date', need: 'class', action: 'changeDue', steps: [
-    step('Open {link}.', 'classAssigned', 'the lessons you assigned'),
-    step('Open the lesson and set {b:lessons.assign.due}, then tap {b:lessons.assign.button}.'),
+    step('Open {link}.', 'classAssigned', 'the activities and lesson plans you assigned'),
+    step('Open one and set {b:lessons.assign.due}, then tap {b:lessons.assign.button}.'),
   ] },
   'host-live': { title: 'Start a live activity', when: 'live', steps: [
     step('Open {link}. Live activities start in your class\'s Hub: it opens with the live activity ready to set up.', 'live', 'Start a live activity'),
@@ -176,7 +176,7 @@ export const HELP = Object.freeze({
     step('Open it, or tap {b:folders.assign} to give it to a class.'),
   ] },
   'find-oomba-lessons': { title: 'Find a ready-made Oomba activity', steps: [
-    step('Open {link}.', 'findOomba', 'Find Oomba lessons'),
+    step('Open {link}.', 'findOomba', 'Find Oomba activities'),
     step('Search, or pick a grade and a subject, then open one to try it or assign it.'),
   ] },
   'find-books': { title: 'Find a book for the class', steps: [
@@ -216,7 +216,7 @@ export function howTo(u, task, { page = {}, lang = 'en', name = s => s } = {}) {
   const h = HELP[task];
   if (!h) return { error: `Unknown task. Tasks: ${TASKS.join(', ')}.` };
   if (h.when && !on(h.when, u)) return { error: 'That is not turned on for this account.' };
-  // The button names as the teacher sees them (docs/decisions.md "Teachers say lessons").
+  // The button names as the teacher sees them (docs/decisions.md "Teachers say activities (30 Nov 2026)").
   const t = teacherT(tFor(lang));
   const place = placeOf(u, page);
   const links = new Set();

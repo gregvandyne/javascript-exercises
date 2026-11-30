@@ -126,12 +126,12 @@ test('pages: Build shows folders, a folder in its sidebar, Save to folder, the c
   assert.equal((await as(ben)(`/build/folders/${f.id}`)).status, 404, "another teacher's folder is not found");
   assert.doesNotMatch((await as(ben)(`/tools?folder=${f.id}`)).text, /Week 2/, 'nor shown on their Build');
   const save = await as(ana)(`/build/save?id=${oomba.id}`);
-  assert.match(save.text, /In this folder/); assert.match(save.text, /New folder with this lesson/);
+  assert.match(save.text, /In this folder/); assert.match(save.text, /New folder with this activity/);
   const r = await as(ana)('/api/game-folders', { method: 'POST', body: { name: 'Quick picks', gameId: other.id } });
   assert.ok(r.json.ok); assert.match(r.json.toast, /Quick picks/);
   const klass = await as(ana)(`/class/${cls.id}`);
   assert.doesNotMatch(klass.text, /Draft with AI|New unit|Lesson library/);
-  assert.match(klass.text, new RegExp(`href="/build/new\\?for=class&amp;class=${cls.id}"`), 'Build opens the Builder for this class (#431)'); assert.match(klass.text, /Build new lesson/, "a teacher sees lesson (Teachers say lessons, #621)"); assert.match(klass.text, /New folder/); assert.match(klass.text, /Find Oomba lessons/);
+  assert.match(klass.text, new RegExp(`href="/build/new\\?for=class&amp;class=${cls.id}"`), 'Build opens the Builder for this class (#431)'); assert.match(klass.text, /Build new activity/, "a teacher sees activity (Teachers say activities, 30 Nov 2026)"); assert.match(klass.text, /New folder/); assert.match(klass.text, /Find Oomba activities/);
   assert.doesNotMatch(klass.text, /Ready-made courses/); assert.match(klass.text, new RegExp(`href="/class/${cls.id}\\?folder=${f.id}"`), 'the teacher\'s folders, in the class page\'s sidebar');
   assert.match(klass.text, /Fraction Fun/);
   const lib = await as(ana)('/teach/lessons?school=x'); assert.equal(lib.status, 302); assert.equal(lib.location, '/tools?view=library&type=plans');
