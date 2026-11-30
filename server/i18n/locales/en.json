@@ -4814,6 +4814,7 @@
     "oomba-chat": {
       "title": "Oomba",
       "minimize": "Minimize",
+      "tuck": "Minimize Oomba",
       "close": "Close Oomba",
       "inputLabel": "Message to Oomba",
       "send": "Send",

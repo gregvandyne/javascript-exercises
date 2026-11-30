@@ -249,7 +249,8 @@
       "minimize": "Minimise"
     },
     "oomba-chat": {
-      "minimize": "Minimise"
+      "minimize": "Minimise",
+      "tuck": "Minimise Oomba"
     },
     "storybook-read": {
       "startOver": "Start again"

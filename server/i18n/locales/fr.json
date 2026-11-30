@@ -4478,6 +4478,7 @@
     "oomba-chat": {
       "title": "Oomba",
       "minimize": "Réduire",
+      "tuck": "Réduire Oomba",
       "close": "Fermer Oomba",
       "inputLabel": "Message pour Oomba",
       "send": "Envoyer",

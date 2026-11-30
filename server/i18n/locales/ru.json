@@ -4478,6 +4478,7 @@
     "oomba-chat": {
       "title": "Oomba",
       "minimize": "Свернуть",
+      "tuck": "Свернуть Oomba",
       "close": "Закрыть Oomba",
       "inputLabel": "Сообщение для Oomba",
       "send": "Отправить",
