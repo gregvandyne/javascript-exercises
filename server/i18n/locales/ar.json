@@ -10180,7 +10180,7 @@
       "usesQuestions": "تستخدم مجموعة أسئلة",
       "questions": "الأسئلة",
       "questionsLabel": "مجموعة الأسئلة (للأنشطة الاختبار)",
-      "questionsLabelForTeachers": "مجموعة أسئلة (لدروس الاختبار)",
+      "questionsLabelForTeachers": "مجموعة أسئلة (لأنشطة الاختبار)",
       "starters": "مجموعات جاهزة",
       "mySets": "مجموعات أسئلتي",
       "schoolSets": "مشتركة في مدرستي",
@@ -11176,9 +11176,9 @@
       "questions": {
         "title": "أي أسئلة؟",
         "ownTitle": "إعداد النشاط",
-        "ownTitleForTeachers": "إعداد الدرس",
+        "ownTitleForTeachers": "إعداد النشاط",
         "hint": "اختر ما تسأله النشاط وكم يستمر.",
-        "hintForTeachers": "اختر ما يسأل عنه الدرس وكم يستغرق."
+        "hintForTeachers": "اختر ما يسأل عنه النشاط وكم يستغرق."
       },
       "who": {
         "title": "من سيلعب؟",

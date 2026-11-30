@@ -10181,7 +10181,7 @@
       "usesQuestions": "משתמש במאגר שאלות",
       "questions": "שאלות",
       "questionsLabel": "מאגר שאלות (לפעילויות חידון)",
-      "questionsLabelForTeachers": "סדרת שאלות (לשיעורי חידון)",
+      "questionsLabelForTeachers": "סדרת שאלות (לפעילויות חידון)",
       "starters": "מאגרים מוכנים",
       "mySets": "מאגרי השאלות שלי",
       "schoolSets": "משותפים בבית הספר שלי",
@@ -11177,9 +11177,9 @@
       "questions": {
         "title": "אילו שאלות?",
         "ownTitle": "הגדרת הפעילות",
-        "ownTitleForTeachers": "הגדרת השיעור",
+        "ownTitleForTeachers": "הגדרת הפעילות",
         "hint": "בחרו מה הפעילות שואלת וכמה זמן היא נמשכת.",
-        "hintForTeachers": "בחרו על מה השיעור שואל וכמה זמן הוא נמשך."
+        "hintForTeachers": "בחרו על מה הפעילות שואלת וכמה זמן היא נמשכת."
       },
       "who": {
         "title": "מי משחק?",

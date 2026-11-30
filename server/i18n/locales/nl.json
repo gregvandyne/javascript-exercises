@@ -10180,7 +10180,7 @@
       "usesQuestions": "Gebruikt een vragenset",
       "questions": "Vragen",
       "questionsLabel": "Vragenset (voor quizactiviteiten)",
-      "questionsLabelForTeachers": "Vragenset (voor quizlessen)",
+      "questionsLabelForTeachers": "Vragenset (voor quizactiviteiten)",
       "starters": "Startsets",
       "mySets": "Mijn vragensets",
       "schoolSets": "Gedeeld op mijn school",
@@ -11176,9 +11176,9 @@
       "questions": {
         "title": "Welke vragen?",
         "ownTitle": "Activiteit instellen",
-        "ownTitleForTeachers": "De les instellen",
+        "ownTitleForTeachers": "De activiteit instellen",
         "hint": "Kies wat de activiteit vraagt en hoe lang het duurt.",
-        "hintForTeachers": "Kies wat de les vraagt en hoe lang hij duurt."
+        "hintForTeachers": "Kies wat de activiteit vraagt en hoe lang die duurt."
       },
       "who": {
         "title": "Wie speelt er mee?",

@@ -10179,7 +10179,7 @@
       "usesQuestions": "Utilise une série de questions",
       "questions": "Questions",
       "questionsLabel": "Série de questions (pour les quiz)",
-      "questionsLabelForTeachers": "Série de questions (pour les leçons quiz)",
+      "questionsLabelForTeachers": "Série de questions (pour les activités quiz)",
       "starters": "Séries de départ",
       "mySets": "Mes séries de questions",
       "schoolSets": "Partagées dans mon école",
@@ -11175,9 +11175,9 @@
       "questions": {
         "title": "Quelles questions ?",
         "ownTitle": "Régler l’activité",
-        "ownTitleForTeachers": "Préparer la leçon",
+        "ownTitleForTeachers": "Préparer l’activité",
         "hint": "Choisis ce que l’activité demande et combien de temps elle dure.",
-        "hintForTeachers": "Choisissez ce que demande la leçon et combien de temps elle dure."
+        "hintForTeachers": "Choisissez ce que demande l’activité et combien de temps elle dure."
       },
       "who": {
         "title": "Qui joue ?",

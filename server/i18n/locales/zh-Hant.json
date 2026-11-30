@@ -10179,7 +10179,7 @@
       "usesQuestions": "使用題組",
       "questions": "題目",
       "questionsLabel": "題組（用於問答活動）",
-      "questionsLabelForTeachers": "題組（用於測驗課程）",
+      "questionsLabelForTeachers": "題組（用於測驗活動）",
       "starters": "入門題組",
       "mySets": "我的題組",
       "schoolSets": "在我學校分享的題組",
@@ -11175,9 +11175,9 @@
       "questions": {
         "title": "用哪些題目？",
         "ownTitle": "設定活動",
-        "ownTitleForTeachers": "設定課程",
+        "ownTitleForTeachers": "設定活動",
         "hint": "選擇活動要問什麼、玩多久。",
-        "hintForTeachers": "選擇課程要問什麼、進行多久。"
+        "hintForTeachers": "選擇活動要問什麼、進行多久。"
       },
       "who": {
         "title": "誰來玩？",
