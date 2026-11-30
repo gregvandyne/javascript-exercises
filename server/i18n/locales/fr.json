@@ -2534,11 +2534,11 @@
         "remove": "Retirer de la classe",
         "removeLabel": "Retirer {title} de la classe",
         "askTake": "Reprendre {title} à {who} ?",
-        "askTakeText": "Les élèves ne l’ont plus sur leur bureau ; leur travail enregistré est conservé.",
+        "askTakeText": "Il quitte leur bureau. Leur travail est conservé et revient si tu le distribues à nouveau.",
         "askToolText": "Les élèves ne l’ont plus sur leur bureau.",
         "askRemove": "Retirer {title} de cette classe ?",
-        "askRemoveText": "Les élèves ne le verront plus. Leur travail enregistré est conservé et revient si tu l’assignes à nouveau.",
-        "removed": "Retiré de la classe. Le travail des élèves est conservé.",
+        "askRemoveText": "Il quitte leur bureau. Leur travail est conservé et revient si tu l’assignes ou le distribues à nouveau.",
+        "removed": "Retiré de la classe. Le travail des élèves est conservé et revient si tu l’assignes à nouveau.",
         "handedTo": "Distribué à {who}",
         "handed": "Distribué",
         "see": "Voir ce qui est distribué",
@@ -13235,7 +13235,12 @@
       "answers": "Réponses et commentaires récents",
       "feedback": "Commentaire de l’enseignant",
       "noAnswers": "Pas encore de réponses écrites.",
-      "noLive": "Pas encore de leçons en direct."
+      "noLive": "Pas encore de leçons en direct.",
+      "removedH": "Repris ou retiré",
+      "removedText": "N’est plus dans la classe, donc ni dans Travail fait ni dans le Score. Le travail est conservé et revient si tu le distribues ou l’assignes à nouveau.",
+      "removedWhen": "Statut",
+      "takenBack": "Repris",
+      "removed": "Retiré"
     },
     "dash": {
       "showNames": "Afficher les noms de la liste de classe",
@@ -17235,7 +17240,7 @@
       "forLater": "{title} est distribué à la classe. Les élèves qui la rejoindront le recevront.",
       "done": "{title} est sur {count, plural, one {# bureau} other {# bureaux}}.",
       "removedOne": "Retiré de ce bureau.",
-      "removedAll": "Retiré de tous les bureaux. Le travail des élèves est conservé."
+      "removedAll": "Retiré de tous les bureaux. Le travail des élèves est conservé et revient si vous le distribuez à nouveau."
     },
     "lessons": {
       "handedOut": "{title} est sur {count, plural, one {# bureau} other {# bureaux}}.",

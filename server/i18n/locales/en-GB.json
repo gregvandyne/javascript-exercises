@@ -159,9 +159,6 @@
       "sel": {
         "tools": "Selected item",
         "delete": "Delete the selected item"
-      },
-      "assigned": {
-        "askRemoveText": "Students won't see it any more. Their saved work stays and comes back if you assign it again."
       }
     },
     "game": {

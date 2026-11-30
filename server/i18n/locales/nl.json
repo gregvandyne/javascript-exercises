@@ -2535,11 +2535,11 @@
         "remove": "Uit klas halen",
         "removeLabel": "{title} uit de klas halen",
         "askTake": "{title} terugnemen van {who}?",
-        "askTakeText": "Leerlingen hebben het niet meer op hun tafel; hun opgeslagen werk blijft bewaard.",
+        "askTakeText": "Het verdwijnt van hun tafel. Hun werk blijft bewaard en komt terug als je het opnieuw uitdeelt.",
         "askToolText": "Leerlingen hebben het niet meer op hun tafel.",
         "askRemove": "{title} uit deze klas halen?",
-        "askRemoveText": "Leerlingen zien het niet meer. Hun opgeslagen werk blijft bewaard en komt terug als je het opnieuw toewijst.",
-        "removed": "Uit de klas gehaald. Het werk van de leerlingen blijft bewaard.",
+        "askRemoveText": "Het verdwijnt van hun tafel. Hun werk blijft bewaard en komt terug als je het opnieuw toewijst of uitdeelt.",
+        "removed": "Uit de klas gehaald. Het werk van de leerlingen blijft bewaard en komt terug als je het opnieuw toewijst.",
         "handedTo": "Uitgedeeld aan {who}",
         "handed": "Uitgedeeld",
         "see": "Bekijk wat is uitgedeeld",
@@ -13236,7 +13236,12 @@
       "answers": "Recente antwoorden en feedback",
       "feedback": "Feedback van de leerkracht",
       "noAnswers": "Nog geen geschreven antwoorden.",
-      "noLive": "Nog geen livelessen."
+      "noLive": "Nog geen livelessen.",
+      "removedH": "Teruggenomen of weggehaald",
+      "removedText": "Niet meer in de klas, dus niet in Werk gedaan of de Score. Het werk blijft bewaard en komt terug als je het opnieuw uitdeelt of toewijst.",
+      "removedWhen": "Status",
+      "takenBack": "Teruggenomen",
+      "removed": "Weggehaald"
     },
     "dash": {
       "showNames": "Namen van de klassenlijst tonen",
@@ -17236,7 +17241,7 @@
       "forLater": "{title} is uitgedeeld aan de klas. Wie erbij komt, krijgt het.",
       "done": "{title} ligt op {count, plural, one {# tafel} other {# tafels}}.",
       "removedOne": "Van die tafel gehaald.",
-      "removedAll": "Van alle tafels gehaald. Het werk van de leerlingen blijft bewaard."
+      "removedAll": "Van alle tafels gehaald. Het werk van de leerlingen blijft bewaard en komt terug als je het weer uitdeelt."
     },
     "lessons": {
       "handedOut": "{title} ligt op {count, plural, one {# tafel} other {# tafels}}.",

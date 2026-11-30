@@ -2594,11 +2594,11 @@
         "remove": "Remove from class",
         "removeLabel": "Remove {title} from class",
         "askTake": "Take back {title} from {who}?",
-        "askTakeText": "Students lose it from their desks; their saved work stays.",
+        "askTakeText": "It leaves their desks. Their work is kept, and it comes back if you hand it out again.",
         "askToolText": "Students lose it from their desks.",
         "askRemove": "Remove {title} from this class?",
-        "askRemoveText": "Students won't see it anymore. Their saved work stays and comes back if you assign it again.",
-        "removed": "Removed from the class. Students' work is kept.",
+        "askRemoveText": "It leaves their desks. Their work is kept, and it comes back if you assign it or hand it out again.",
+        "removed": "Removed from the class. Students' work is kept, and it comes back if you assign it again.",
         "handedTo": "Handed out to {who}",
         "handed": "Handed out",
         "see": "See what's assigned",
@@ -14607,7 +14607,12 @@
       "answers": "Recent answers and feedback",
       "feedback": "Teacher's feedback",
       "noAnswers": "No written answers yet.",
-      "noLive": "No live lessons yet."
+      "noLive": "No live lessons yet.",
+      "removedH": "Taken back or removed",
+      "removedText": "No longer in the class, so not in Work done or the Score. The work is kept, and it comes back if you hand it out or assign it again.",
+      "removedWhen": "Status",
+      "takenBack": "Taken back",
+      "removed": "Removed"
     },
     "dash": {
       "showNames": "Show class-list names",
@@ -18697,7 +18702,7 @@
       "forLater": "{title} is handed out to the class. Students who join will get it.",
       "done": "{title} is on {count, plural, one {# desk} other {# desks}}.",
       "removedOne": "Taken off that desk.",
-      "removedAll": "Removed from every desk. Students' work is kept."
+      "removedAll": "Removed from every desk. Students' work is kept, and it comes back if you hand it out again."
     },
     "lessons": {
       "handedOut": "{title} is on {count, plural, one {# desk} other {# desks}}.",

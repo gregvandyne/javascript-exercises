@@ -953,7 +953,7 @@
    "server/services/lesson-ai.js": "156d1e8f61c54393",
    "server/services/lesson-draft.js": "55191292aa218504",
    "server/services/lesson-templates.js": "e1bb7b3a65cae457",
-   "server/services/lessons.js": "30afdc639d7d1127"
+   "server/services/lessons.js": "c72bf7c3c2c1eb66"
   },
   "chat-actions": {
    "server/services/companion-actions/assignments.js": "28baadeeda9d1231",
@@ -968,7 +968,7 @@
    "server/services/companion-book.js": "6827cca280eefd97",
    "server/services/companion-build.js": "6529cf3e3aa622ae",
    "server/services/companion-games.js": "12a3d55c70aa7468",
-   "server/services/companion-help.js": "d859beca91a677b1",
+   "server/services/companion-help.js": "3fe89fe2881d9680",
    "server/services/companion-make.js": "f3c0c6f5b5a44894",
    "server/services/companion-settings.js": "aba1794d1562b000",
    "server/services/companion-tools.js": "5bdb5b0342310e3c",
@@ -981,7 +981,7 @@
    "server/services/canvas-print.js": "7945dead8bac42a2",
    "server/services/classlive-sets.js": "01d1440b36976271",
    "server/services/figures.js": "2ebbb58a49a2cfbb",
-   "server/services/game-folders.js": "24b34f9c4d3b43d6",
+   "server/services/game-folders.js": "074b583ba265c85f",
    "server/services/game-sets.js": "085bca6d8f401818",
    "server/services/homeroom-library.js": "8be534e815d22075",
    "server/services/library-suggest.js": "9d294b38c472424e",
@@ -1027,7 +1027,7 @@
    "server/services/manip-drafts.js": "0153f8d510fc3128",
    "server/services/manip-live.js": "284deee5474093e6",
    "server/services/manip-socket.js": "74d1df82a687fcc2",
-   "server/services/manip-tasks.js": "deeb4edc51cc8d6d",
+   "server/services/manip-tasks.js": "ac0ac81438faeeb8",
    "server/services/manipulatives.js": "3e384fd66af56f41"
   }
  }

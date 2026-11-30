@@ -14,7 +14,8 @@ import { assignedSql } from './lessons.js';
 /** A lesson assigned to some students that leaves this one out has a cell with na: true (shown as not assigned, counted
  *  nowhere: progress.classProgress).
  *  -> null (not an active student of the class) | { student, lessons: [{ cl, cell }], workDone | null, score, lateCount,
- *  toRead, answers, notes, live: [{ run, result }], standards: [{ fw, meets, developing, practiced }] } */
+ *  toRead, answers, notes, live: [{ run, result }], standards: [{ fw, meets, developing, practiced }],
+ *  removed: [{ id, title, removed_at, done, total, last, takenBack }] (work on lessons no longer in the class) } */
 export function studentReport(classId, userId, t = now()) {
   const gb = P.classProgress(classId, t);
   const p = gb.students.find(x => x.id === userId);
@@ -28,6 +29,16 @@ export function studentReport(classId, userId, t = now()) {
     JOIN class_lessons c ON c.id=r.class_lesson_id AND c.removed_at IS NULL JOIN lessons l ON l.id=c.lesson_id
     LEFT JOIN lesson_steps s ON r.step_id!='' AND s.id=r.step_id AND s.lesson_id=c.lesson_id
     WHERE c.class_id=? AND r.user_id=? AND ${assignedSql('c.id', 'r.user_id')} AND r.feedback!='' AND (r.step_id='' OR s.id IS NOT NULL) ORDER BY r.scored_at DESC LIMIT 10`, classId, userId);
+  // Work kept from lessons no longer in the class (taken back in the Hub, or Remove from class): never lost from sight.
+  // Each with what was done of it, and whether the Hub took it back (a handout) or it was removed; handing it out or
+  // assigning it again brings it back with this work (services/lessons.js assign, assignAgain). Not in Work done or
+  // the Score, like anything not assigned now.
+  const removed = q.all(`SELECT c.id, l.title, c.removed_at, (SELECT COUNT(*) FROM lesson_steps x WHERE x.lesson_id=c.lesson_id) total,
+      SUM(p.status='done') done, MAX(p.updated_at) last, EXISTS (SELECT 1 FROM homeroom_handouts h WHERE h.class_lesson_id=c.id) takenBack
+    FROM step_progress p JOIN class_lessons c ON c.id=p.class_lesson_id AND c.removed_at IS NOT NULL JOIN lessons l ON l.id=c.lesson_id
+    JOIN lesson_steps s ON s.id=p.step_id AND s.lesson_id=c.lesson_id
+    WHERE c.class_id=? AND p.user_id=? AND ${assignedSql('c.id', 'p.user_id')} GROUP BY c.id ORDER BY c.removed_at DESC LIMIT 50`, classId, userId)
+    .map(r => ({ ...r, done: Math.min(r.done || 0, r.total), takenBack: !!r.takenBack }));
   const lv = SC.classLive(classId, 12);
   const live = lv.runs.filter(r => lv.by.has(`${r.id}:${userId}`)).map(r => ({ run: r, result: lv.by.get(`${r.id}:${userId}`) }));
   // Standards: how many this student meets, is developing or has practiced, per framework with any evidence.
@@ -38,6 +49,6 @@ export function studentReport(classId, userId, t = now()) {
   return {
     student: p, lessons: gb.lessons.map((cl, i) => ({ cl, cell: p.cells[i] })),
     workDone: P.hasOpenWork(p) ? p.overall : null, score: p.score, lateCount: p.lateCount,
-    toRead: p.cells.reduce((n, x) => n + (x.toRead || 0), 0), answers, notes, live, standards,
+    toRead: p.cells.reduce((n, x) => n + (x.toRead || 0), 0), answers, notes, live, standards, removed,
   };
 }

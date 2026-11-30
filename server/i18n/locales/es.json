@@ -2534,11 +2534,11 @@
         "remove": "Quitar de la clase",
         "removeLabel": "Quitar {title} de la clase",
         "askTake": "¿Retirar {title} de {who}?",
-        "askTakeText": "Los estudiantes ya no lo tendrán en su pupitre; su trabajo guardado se conserva.",
+        "askTakeText": "Sale de sus pupitres. Su trabajo se conserva y vuelve si lo repartes otra vez.",
         "askToolText": "Los estudiantes ya no lo tendrán en su pupitre.",
         "askRemove": "¿Quitar {title} de esta clase?",
-        "askRemoveText": "Los estudiantes ya no lo verán. Su trabajo guardado se conserva y vuelve si lo asignas de nuevo.",
-        "removed": "Quitado de la clase. El trabajo de los estudiantes se conserva.",
+        "askRemoveText": "Sale de sus pupitres. Su trabajo se conserva y vuelve si lo asignas o lo repartes otra vez.",
+        "removed": "Quitado de la clase. El trabajo de los estudiantes se conserva y vuelve si lo asignas de nuevo.",
         "handedTo": "Repartido a {who}",
         "handed": "Repartido",
         "see": "Ver lo asignado",
@@ -13235,7 +13235,12 @@
       "answers": "Respuestas y comentarios recientes",
       "feedback": "Comentario del docente",
       "noAnswers": "Aún no hay respuestas escritas.",
-      "noLive": "Aún no hay lecciones en vivo."
+      "noLive": "Aún no hay lecciones en vivo.",
+      "removedH": "Retirado o quitado",
+      "removedText": "Ya no está en la clase, así que no cuenta en Trabajo hecho ni en la Puntuación. El trabajo se conserva y vuelve si lo repartes o lo asignas otra vez.",
+      "removedWhen": "Estado",
+      "takenBack": "Retirado",
+      "removed": "Quitado"
     },
     "dash": {
       "showNames": "Mostrar nombres de la lista de clase",
@@ -17235,7 +17240,7 @@
       "forLater": "{title} está repartido a la clase. Quienes se unan lo recibirán.",
       "done": "{title} está en {count, plural, one {# pupitre} other {# pupitres}}.",
       "removedOne": "Quitado de ese pupitre.",
-      "removedAll": "Quitado de todos los pupitres. El trabajo de los estudiantes se conserva."
+      "removedAll": "Quitado de todos los pupitres. El trabajo de los estudiantes se conserva y vuelve si lo repartes otra vez."
     },
     "lessons": {
       "handedOut": "{title} está en {count, plural, one {# pupitre} other {# pupitres}}.",

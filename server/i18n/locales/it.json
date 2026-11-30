@@ -2535,11 +2535,11 @@
         "remove": "Rimuovi dalla classe",
         "removeLabel": "Rimuovi {title} dalla classe",
         "askTake": "Riprendere {title} da {who}?",
-        "askTakeText": "Gli studenti non lo avranno più sul banco; il lavoro salvato resta.",
+        "askTakeText": "Sparisce dai loro banchi. Il loro lavoro resta salvato e torna se lo consegni di nuovo.",
         "askToolText": "Gli studenti non lo avranno più sul banco.",
         "askRemove": "Rimuovere {title} da questa classe?",
-        "askRemoveText": "Gli studenti non lo vedranno più. Il lavoro salvato resta e torna se lo assegni di nuovo.",
-        "removed": "Rimosso dalla classe. Il lavoro degli studenti resta salvato.",
+        "askRemoveText": "Sparisce dai loro banchi. Il loro lavoro resta salvato e torna se lo assegni o lo consegni di nuovo.",
+        "removed": "Rimosso dalla classe. Il lavoro degli studenti resta salvato e torna se lo assegni di nuovo.",
         "handedTo": "Distribuito a {who}",
         "handed": "Distribuito",
         "see": "Vedi cosa è assegnato",
@@ -13236,7 +13236,12 @@
       "answers": "Risposte e commenti recenti",
       "feedback": "Commento dell’insegnante",
       "noAnswers": "Ancora nessuna risposta scritta.",
-      "noLive": "Ancora nessuna lezione dal vivo."
+      "noLive": "Ancora nessuna lezione dal vivo.",
+      "removedH": "Ripreso o rimosso",
+      "removedText": "Non è più nella classe, quindi non conta in Lavoro svolto né nel Punteggio. Il lavoro resta salvato e torna se lo consegni o lo assegni di nuovo.",
+      "removedWhen": "Stato",
+      "takenBack": "Ripreso",
+      "removed": "Rimosso"
     },
     "dash": {
       "showNames": "Mostra i nomi dell’elenco della classe",
@@ -17236,7 +17241,7 @@
       "forLater": "{title} è distribuito alla classe. Chi si unisce lo riceverà.",
       "done": "{title} è su {count, plural, one {# banco} other {# banchi}}.",
       "removedOne": "Tolto da quel banco.",
-      "removedAll": "Tolto da tutti i banchi. Il lavoro degli studenti resta salvato."
+      "removedAll": "Tolto da tutti i banchi. Il lavoro degli studenti resta salvato e torna se lo consegni di nuovo."
     },
     "lessons": {
       "handedOut": "{title} è su {count, plural, one {# banco} other {# banchi}}.",

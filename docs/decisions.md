@@ -19494,6 +19494,38 @@ to unassign it." With no students there are no desks, so nothing on the board sh
   the board follows a chat hand-out (the same toast) or Take back (the drawer opens on what is left).
 - Tests: tests/unit/hub-assigned.test.js (the list, Take back, Remove from class, who may), hub-assigned-browser.test.js.
 
+## Hub: taken-back work comes back (30 Nov)
+
+Staging showed that Take back's promise ("their saved work stays") was not true where it counts: after Take back the
+step_progress rows were in the database but nowhere to be seen (the student report, Progress and progress.csv dropped
+the lesson, /class/:id/progress/:clid was a 404), and handing the same activity out again made a fresh class lesson
+("1 not started"), because a game, a set, Manipulatives practice and Grammar Lab work each make a hidden lesson of their
+own every time (lessons.js assign only brings back a removed class lesson of the same lesson, which a lesson plan has).
+
+- **The same activity comes back** (services/lessons.js assignAgain): handing out or assigning a one-step activity to a
+  class first looks for a removed class lesson of that class whose lesson has the same kind and one step of the same
+  kind, game, options and items (a set's options; Manipulatives tasks and count; a Grammar Lab snapshot), the newest
+  first, and restores it with lessons.js assign (students' work and all) instead of making a fresh one. Used by
+  game-folders.js assignGame (Hub game and set handouts, Assign on the class page, the chat), manip-tasks.js
+  makeAssignment and grammar-lab-assign.js assign. The lesson and step take the new title, summary and instructions;
+  dates and students are the new hand-out's (the list is replaced, so a different target is fine: students left out
+  keep their work, counted nowhere, until they get it again). The Hub's homeroom_handouts row is replaced by the new
+  hand-out's (order, grading, who; its simpler wording is dropped); feedback stays. A Homeroom lesson's versions come
+  back only for that lesson (hr_lesson), and a plain handout never takes one of them. A fresh class lesson is still made
+  when nothing matches: a different set or different options, other tasks or count, or a Grammar Lab snapshot whose
+  topics changed, because the old work was done on something else.
+- **Findable while it is out of the class**: the student report (/class/:id/student/:uid) lists "Taken back or removed"
+  under its lessons: each lesson no longer in the class with this student's work, its Work done (done/total), "Taken back"
+  (a Hub handout) or "Removed" and the day, never linked (its results page is for lessons in the class) and never on a
+  desk. Progress and progress.csv still show only what is in the class: listing removed work there would change every
+  figure that reads the gradebook (Work done, Score, late, rubric and quiz totals, digests, the Hub's overview), and the
+  student report is where a teacher looks at one student's work.
+- **The words**: Take back asks "Take back Crossword from Ava? It leaves their desks. Their work is kept, and it comes
+  back if you hand it out again."; Remove from class "It leaves their desks. Their work is kept, and it comes back if you
+  assign it or hand it out again."; the toasts say the same. Every locale, with notes.
+- Tests: tests/unit/hub-assigned.test.js (take back then hand out again, remove then assign again, the student report,
+  no duplicate class lessons, who may).
+
 ## Hub: staging recheck fixes (30 Nov)
 
 Three small fixes from a recheck on staging:

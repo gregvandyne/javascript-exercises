@@ -1660,5 +1660,14 @@
   "js.homeroom.assigned.see": "Button in the toast after handing out (short): opens the Assigned drawer.",
   "js.homeroom.assigned.count": "Read by screen readers after the rail button's name: how many activities students have now. The owner's word is \"activity\".",
   "js.companion.act.homeroom.seeAssigned": "Link on Oomba's card after it handed something out or took it back: opens the Hub with the Assigned drawer.",
-  "js.homeroom-livegame.ended": "The live lesson layer's title after the game ended while its results page still shows; {title} is the game's name."
+  "js.homeroom-livegame.ended": "The live lesson layer's title after the game ended while its results page still shows; {title} is the game's name.",
+  "js.homeroom.assigned.askTakeText": "Hub, Assigned drawer: text of the confirm before Take back (the title asks \"Take back {title} from {who}?\"). Must stay true: the activity leaves the students' desks, their work is kept, and handing the same activity out again brings that work back. Say \"activity\" or \"it\", never \"game\". No dashes.",
+  "js.homeroom.assigned.askRemoveText": "Hub, Assigned drawer: text of the confirm before Remove from class (work assigned from the class page). Must stay true: it leaves the desks, the work is kept, and assigning it again (or handing the same activity out in the Hub) brings it back. No dashes.",
+  "js.homeroom.assigned.removed": "Hub, Assigned drawer: toast after Remove from class. Says the work is kept and comes back when assigned again. No dashes.",
+  "homeroom.handout.removedAll": "Hub: toast after Take back (or Remove from every desk) of a handout. Says the work is kept and comes back when the same activity is handed out again. No dashes.",
+  "gradebook.student.removedH": "Student report (/class/:id/student/:uid): heading over the lessons and activities no longer in the class (taken back in the Hub, or removed from the class) on which this student has work.",
+  "gradebook.student.removedText": "Student report: line under \"Taken back or removed\". \"Work done\" and \"Score\" are the gradebook's column names (gradebook.workDone, gradebook.score): use the same words. No dashes.",
+  "gradebook.student.removedWhen": "Student report: column header over \"Taken back\" or \"Removed\" and the day it happened. One short word.",
+  "gradebook.student.takenBack": "Student report: small label on a Hub handout the teacher took back (Take back in the Hub). Short.",
+  "gradebook.student.removed": "Student report: small label on work the teacher removed from the class (Remove from class). Short."
 }

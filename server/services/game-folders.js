@@ -247,7 +247,11 @@ export const assignmentOf = (classId, gameId, options = null) => q.get(`SELECT c
  *  -> { ok, classLesson, game } | { ok: false, code, className? } */
 /** body: the teacher's words on the game step (Homeroom's instructions; the lesson page shows them). again: the caller
  *  checked for itself that no student gets the game twice (Homeroom hands a game to one group today, another tomorrow). */
-export function assignGame(u, classId, gameId, { dueAt = null, opensAt = null, options = '', title: named = '', summary = '', students = [], body = '', again = false } = {}) {
+/** restore: bring back the class lesson this game (with these options) had in the class before it was removed, with its
+ *  students' work (lessons.js assignAgain), instead of making a fresh one; a function (classLessonId) -> bool picks
+ *  which removed ones may come back (Homeroom: a handout's own, a Homeroom lesson's own versions). The result has
+ *  restored: true then. */
+export function assignGame(u, classId, gameId, { dueAt = null, opensAt = null, options = '', title: named = '', summary = '', students = [], body = '', again = false, restore = true } = {}) {
   const c = S.getClass(String(classId || ''));
   if (!c || c.archived_at || !S.canManageClass(u, c)) return fail('notFound');
   const g = games.getGame(String(gameId || ''));
@@ -258,6 +262,14 @@ export function assignGame(u, classId, gameId, { dueAt = null, opensAt = null, o
   const title = String(named || g.title).slice(0, 100);
   // summary: a line under the title on the class and progress pages (an Arithmetic Lab activity's own name is the title,
   // and "Long division, 16 problems, Guided" this line)
+  const back = restore ? L.assignAgain(u, c.id, { kind: 'game', stepKind: 'game', gameId: g.id, options },
+    { title, summary: String(summary || ''), body, dueAt, opensAt, students, ...(typeof restore === 'function' ? { keep: restore } : {}) }) : null;
+  if (back && !back.ok) return back;
+  if (back) {
+    if (a.share) S.setGameClasses(g.id, [...new Set([...q.all('SELECT class_id FROM game_classes WHERE game_id=? AND removed_at IS NULL', g.id).map(x => x.class_id), c.id])], u.id);
+    audit(u.id, 'lesson.assignGame', back.classLesson.lesson_id, { game: g.slug || g.id, class: c.id, restored: true });
+    return ok({ classLesson: back.classLesson, game: g, class: c, restored: true, workBack: back.workBack });
+  }
   const made = L.createLesson(u, c.school_id, { title, summary: String(summary || '').slice(0, 200), kind: 'game' });
   if (!made.ok) return made;
   const step = L.addStep(u, made.lesson.id, { kind: 'game', gameId: g.id, title, options, ...(body ? { body } : {}) });
