@@ -19437,12 +19437,31 @@ The owner decided that every teacher gets the Hub, Teacher plan or not.
   teacher not on HOMEROOM_USERS (docs/decisions.md "Live games start in the Hub").
 - **In the app** nothing says the Hub comes with the Teacher plan any more: the aides panel's lead dropped "don't need
   the Teacher plan", the Hub's chat action no longer names the plan, and docs/homeroom.md "Who gets it" says every
-  teacher. The marketing pages, /plans, /compare and pricing copy are another session's and still name the Hub as a
-  plan feature (plans.intro, plans.schools.intro, plans.teacher.li5, teachers.tools.plan, compare.rows.free.oombaPlans,
-  teachersLive.faq.a1 and a1NoCourses); the privacy page's info.privacy.hub.p1 ("a teacher with the Teacher plan")
-  needs the same change from whoever owns the legal pages.
+  teacher.
+- **The wording** (the owner approved updating all of it; follow-up of the same day). Nothing outside /teachers/live and
+  /teachers/host says the Hub needs the Teacher plan: /plans has the Hub in the Free card ("For teachers: the Hub, the
+  Manipulatives and Figures", plans.free.li4) and its intro, and the Teacher card keeps its real extras (Ask Oomba, AI
+  drafting, the daily AI builds, unlimited students; plans.teacher.li5, plans.schools.intro); /compare's free row, the
+  /teachers tools note and the Hub's card, and the homepage's Hub section and tour say "Free for every teacher. Ask
+  Oomba is part of the Teacher plan." (landing.plan.hub; Ask Oomba keeps "Available with the Teacher plan"); the school
+  welcome email, the team welcome and the trial emails say the Hub, the Manipulatives and Figures are free for every
+  teacher. /privacy's info.privacy.hub.p1 says every teacher has the Hub, with or without the Teacher plan, and that
+  the section applies the same way to every teacher's Hub; nothing else in it changed (LEGAL_UPDATED 2026-11-30;
+  docs/legal-review.md). /teachers/live and /teachers/host (teachersLive.*, quickLive.*) are the marketing session's,
+  rewritten there for the Hub flow. The two Hub videos (public/video/oomba-hub*.mp4) still end on "Available with the
+  Teacher plan" until they are rendered again (scripts/hub-video.mjs and hub-promo.mjs now say "Free for every
+  teacher.").
+- **e2e.** tests/e2e/fast-live.spec.js is the new fastest path: sign up, make a class, its Hub, a live activity (Brain
+  Board), Share (link, code and QR), students from outside the class join with the code under nicknames and answer
+  (20 teacher steps, 4 per student; tests/support/fast-live-flow.js). The specs that drove Question Battle and Tug of
+  Math Live (removed for good) now drive Brain Board (helpers.js boardPick): live, live-teams, live-cohost, live-touch,
+  app-dialogs, teacher-quick-wins, tts, classroom-fixes; remis-quiet-meadow uses Brain Board's page; live-cohost
+  opens the invite's own page (a co-host with no class gets "Make a class" at /live, so the landing's invite list is
+  out of their reach);
+  tug-of-math-live.spec.js is gone; tug-of-math.spec.js plays the game as the platform admin, who may still open it.
 - Tests: tests/unit/homeroom.test.js (on the list without a plan opens the Hub; the plan ending keeps it), homeroom-desk,
-  notebook.
+  notebook; plans, compare, teacher-landing, teacher-marketing, teacher-plan, teachers-parents-clean, privacy-hub,
+  legal, see-it-videos, team-welcome, trial-emails.
 
 ## Hub: the Assigned drawer (30 Nov)
 

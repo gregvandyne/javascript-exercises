@@ -1130,7 +1130,7 @@
       },
       "hub": {
         "h": "Le Hub",
-        "p1": "Le Hub est le tableau qu'un enseignant avec la Formule Enseignant utilise pour mener une classe. Chaque élève y a un bureau. Cette section décrit ce que le Hub conserve, qui peut le voir, ce que voit notre IA et combien de temps nous le gardons. Tout le reste de cette politique s'applique aussi. Pour les comptes école, c'est l'école qui décide de ces informations (voir « Données des enfants »).",
+        "p1": "Le Hub est le tableau qu'un enseignant utilise pour mener une classe. Tous les enseignants l'ont, avec ou sans la Formule Enseignant, et cette section s'applique de la même façon au Hub de chaque enseignant. Chaque élève y a un bureau. Cette section décrit ce que le Hub conserve, qui peut le voir, ce que voit notre IA et combien de temps nous le gardons. Tout le reste de cette politique s'applique aussi. Pour les comptes école, c'est l'école qui décide de ces informations (voir « Données des enfants »).",
         "s1": "Ce que le Hub conserve",
         "li1": "<b>La salle :</b> la place de chaque bureau, les groupes que l'enseignant nomme et qui est dans chacun, les bureaux d'équipe, et ce que l'enseignant met dans son espace.",
         "li2": "<b>Le travail distribué :</b> ce qui a été distribué, à qui et pour quand, ainsi que la progression et les résultats de chaque élève, comme pour tout devoir de classe, avec un court commentaire ou un autocollant qu'un enseignant ou un assistant ajoute à un travail terminé.",
@@ -8455,7 +8455,7 @@
     "title": "Offres et tarifs",
     "description": "Les formules d’Oomba Academy : Gratuit, Basic, Famille, Enseignant et École. Jouer à tous les jeux est toujours gratuit.",
     "heading": "Offres",
-    "intro": "Jouer à tous les jeux est gratuit, tout comme créer avec les messages gratuits du jour pour le Constructeur. Les manipulables et Figures sont gratuits pour tous les enseignants. Un abonnement famille ajoute des messages supplémentaires pour le Constructeur chaque mois, et le forfait Enseignant ajoute le Hub, Demander à Oomba et les brouillons par IA dans les manipulables et Figures.",
+    "intro": "Jouer à tous les jeux est gratuit, tout comme créer avec les messages gratuits du jour pour le Constructeur. Le Hub, les manipulables et Figures sont gratuits pour tous les enseignants. Un abonnement famille ajoute des messages supplémentaires pour le Constructeur chaque mois, et le forfait Enseignant ajoute Demander à Oomba et les brouillons par IA dans les manipulables et Figures.",
     "interval": {
       "label": "Période de facturation",
       "month": "Mensuel",
@@ -8483,7 +8483,8 @@
       "li1": "Jouer à tous les jeux",
       "li2": "Créer des jeux avec les messages gratuits du jour pour le Constructeur",
       "li3": "Pas besoin de carte",
-      "start": "Commencer gratuitement"
+      "start": "Commencer gratuitement",
+      "li4": "Pour les enseignants : le Hub, les manipulables et Figures"
     },
     "basic": {
       "name": "Essentiel",
@@ -8532,7 +8533,7 @@
       "title": "Abonnements école",
       "description": "Oomba Academy pour les écoles : la formule Enseignant pour chacun de vos enseignants, un prix par enseignant et par an, payé par carte ou sur facture.",
       "heading": "Oomba Academy pour les écoles",
-      "intro": "Les écoles achètent le forfait Enseignant pour leurs enseignants : le Hub, Demander à Oomba et les brouillons par IA dans les manipulables et Figures, à un prix par enseignant et par an, avec des élèves illimités et aucun frais par élève. Les manipulables et Figures sont gratuits pour tous les enseignants.",
+      "intro": "Les écoles achètent le forfait Enseignant pour leurs enseignants : Demander à Oomba et les brouillons par IA dans les manipulables et Figures, à un prix par enseignant et par an, avec des élèves illimités et aucun frais par élève. Le Hub, les manipulables et Figures sont gratuits pour tous les enseignants.",
       "what": {
         "h": "Ce que reçoit une école",
         "p1": "Les administrateurs de l’école voient la formule et attribuent les places aux enseignants dans l’onglet Facturation de l’école. Les familles ne voient jamais rien de la classe."
@@ -8589,7 +8590,7 @@
       "li4": "Résiliable à tout moment",
       "start": "Commencer l’essai gratuit",
       "manage": "Ma formule Enseignant",
-      "li5": "Le Hub, Demander à Oomba et les brouillons par IA dans les manipulables et Figures"
+      "li5": "Demander à Oomba et les brouillons par IA dans les manipulables et Figures"
     },
     "trial": {
       "title": "Formule Enseignant",
@@ -8992,7 +8993,7 @@
         "open": "Ouvrir Mes classes"
       },
       "watch": "Voir la vidéo d’une minute",
-      "plan": "Le tableau de bord de la classe est inclus avec chaque classe. Les manipulables, leurs salles en direct et Figures sont gratuits pour tous les enseignants. Le Hub, Demander à Oomba et les brouillons par IA dans les manipulables et Figures sont disponibles avec le forfait Enseignant.",
+      "plan": "Le tableau de bord de la classe est inclus avec chaque classe. Le Hub, les manipulables, leurs salles en direct et Figures sont gratuits pour tous les enseignants. Demander à Oomba et les brouillons par IA dans les manipulables et Figures sont disponibles avec le forfait Enseignant.",
       "try": "L’essayer",
       "more": "Voir les {count} outils",
       "less": "Voir moins",
@@ -9916,8 +9917,8 @@
       },
       "free": {
         "need": "Une option gratuite",
-        "oomba": "Tous les jeux, vos classes, les leçons, le carnet de notes et le tableau de bord de la classe sont gratuits. Les manipulables et Figures sont gratuits pour tous les enseignants. Les brouillons par IA font partie du forfait Enseignant.",
-        "oombaPlans": "Tous les jeux, vos classes, les leçons, le carnet de notes et le tableau de bord de la classe sont gratuits. Les manipulables et Figures sont gratuits pour tous les enseignants. La formule Enseignant ajoute le Hub, Demander à Oomba et les brouillons par IA dans les manipulables et Figures : <a href=\"{plans}\">voir les formules</a>."
+        "oomba": "Tous les jeux, vos classes, les leçons, le carnet de notes et le tableau de bord de la classe sont gratuits. Le Hub, les manipulables et Figures sont gratuits pour tous les enseignants. Les brouillons par IA font partie du forfait Enseignant.",
+        "oombaPlans": "Tous les jeux, vos classes, les leçons, le carnet de notes et le tableau de bord de la classe sont gratuits. Le Hub, les manipulables et Figures sont gratuits pour tous les enseignants. La formule Enseignant ajoute Demander à Oomba et les brouillons par IA dans les manipulables et Figures : <a href=\"{plans}\">voir les formules</a>."
       }
     },
     "why": {
@@ -12313,7 +12314,8 @@
     },
     "plan": {
       "on": "Disponible avec le <a href=\"{plans}\">forfait Enseignant</a>",
-      "free": "Gratuit pour tous les enseignants. Les brouillons par IA font partie du forfait Enseignant."
+      "free": "Gratuit pour tous les enseignants. Les brouillons par IA font partie du forfait Enseignant.",
+      "hub": "Gratuit pour tous les enseignants. Demander à Oomba fait partie du forfait Enseignant."
     },
     "hub": {
       "kicker": "Le Hub",
@@ -13339,7 +13341,7 @@
       "step3": "Ajoutez vos élèves : collez leurs noms, un par ligne. Chacun reçoit une carte de connexion à imprimer.",
       "step4": "Vérifiez les règles de votre école dans l'onglet Paramètres. Le chat entre élèves est désactivé, sauf si vous l'activez.",
       "teachersH": "Comment vos enseignants démarrent",
-      "teachersText": "Les enseignants se connectent et arrivent sur leur page Ma classe. Bons premiers pas : ouvrir le Hub d'une classe, distribuer une leçon, un jeu en direct ou un outil de maths à chaque pupitre, essayer un manipulable au tableau et demander à Oomba de planifier la journée. Le Hub, Demander à Oomba et les brouillons par IA dans les manipulables et Figures sont disponibles avec le forfait Enseignant. Les manipulables et Figures sont gratuits pour tous les enseignants. Le tableau de bord de classe est gratuit pour chaque classe.",
+      "teachersText": "Les enseignants se connectent et arrivent sur leur page Ma classe. Bons premiers pas : ouvrir le Hub d'une classe, distribuer une leçon, une activité en direct ou un outil de maths à chaque pupitre, essayer un manipulable au tableau et demander à Oomba de planifier la journée. Le Hub, les manipulables et Figures sont gratuits pour tous les enseignants. Demander à Oomba et les brouillons par IA dans les manipulables et Figures sont disponibles avec le forfait Enseignant. Le tableau de bord de classe est gratuit pour chaque classe.",
       "google": "Si votre école utilise Google Classroom, les enseignants peuvent le connecter depuis la page de leur classe pour importer leurs listes d'élèves et renvoyer les notes.",
       "help": "Des questions ? Répondez simplement à cet e-mail. Une vraie personne vous répond, en général sous un jour d'école.",
       "bye": "Bienvenue !",

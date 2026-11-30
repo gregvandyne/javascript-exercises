@@ -210,7 +210,7 @@ h1 em{font-style:normal;color:#66C792}
 .pill b{font-weight:800}
 .word{display:block;margin:44px auto 0;height:40px;width:auto;color:#a8a596}
 </style></head><body><div><div class="logo">${BRAND.mark}</div><h1>The one classroom tool <em>for everything.</em></h1>
-<span class="pill"><b>The Hub.</b> Available with the Teacher plan.</span>${BRAND.word.replace('class="wordmark"', 'class="wordmark word"')}</div></body></html>`;
+<span class="pill"><b>The Hub.</b> Free for every teacher.</span>${BRAND.word.replace('class="wordmark"', 'class="wordmark word"')}</div></body></html>`;
 
 // ---------------------------------------------------------------- the run
 async function main() {
@@ -606,7 +606,7 @@ const LINES = [
   ['Games in one tap.', 'one tap.', 15, 18, 'bl'],
   ['Just ask Oomba.', 'Oomba.', 18, 22, 'bl'],
 ];
-const END_LINE = 'The one classroom tool for everything. The Hub. Available with the Teacher plan.';
+const END_LINE = 'The one classroom tool for everything. The Hub. Free for every teacher.';
 
 /** The edit list from the recording's marks: segments of source time and the camera's moves, in output seconds. */
 function cutList({ marks, cams }) {
@@ -698,7 +698,7 @@ h1 em{font-style:normal;color:#66C792}
 </style></head><body><div class="cam" id="cam"><img id="img"></div><div class="vig"></div>
 ${LINES.map(([l, mint, , , place], i) => `<div class="h ${place}" id="h${i}"><span class="pill">${l.replace(mint, `<em>${mint}</em>`)}</span></div>`).join('')}
 <div id="end"><div class="in"><div class="logo" id="elogo">${BRAND.mark}</div><h1 id="eh1">The one classroom tool <em>for everything.</em></h1>
-<span class="epill" id="epill"><b>The Hub.</b> Available with the Teacher plan.</span><span id="eword">${BRAND.word.replace('class="wordmark"', 'class="wordmark word"')}</span></div></div><div id="black"></div>
+<span class="epill" id="epill"><b>The Hub.</b> Free for every teacher.</span><span id="eword">${BRAND.word.replace('class="wordmark"', 'class="wordmark word"')}</span></div></div><div id="black"></div>
 <script>
 const $ = id => document.getElementById(id);
 const clamp = v => Math.max(0, Math.min(1, v)), out = k => 1 - Math.pow(1 - k, 3), back = k => { const c = 1.6; return 1 + (c + 1) * Math.pow(k - 1, 3) + c * Math.pow(k - 1, 2); };

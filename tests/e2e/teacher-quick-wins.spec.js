@@ -67,7 +67,7 @@ test('e. a class live game keeps the typed code through sign-in; p. Start with n
   await host.goto('/live?in=hr');
   const classId = await host.locator('#lv-class option').first().getAttribute('value');
   const origin = new URL(host.url()).origin;
-  const r = await host.request.post('/api/live/sessions', { data: { audience: 'class', classId, replace: true, pick: 'mode:battle', items: [{ q: 'What is 2 + 2?', choices: ['4', '5'], answer: 0, secs: 20 }] }, headers: { Origin: origin } });
+  const r = await host.request.post('/api/live/sessions', { data: { audience: 'class', classId, replace: true, pick: 'mode:board', items: [{ q: 'What is 2 + 2?', choices: ['4', '5'], answer: 0, secs: 20 }] }, headers: { Origin: origin } });
   expect(r.status(), await r.text()).toBe(200);
   await host.goto((await r.json()).redirect);
   const code = (await host.locator('#lv-code').textContent()).replace(/\s/g, '');

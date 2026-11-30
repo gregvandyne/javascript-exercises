@@ -21,7 +21,7 @@
 //   6. /parents and /privacy say the voices are made by AI (English and Hebrew)
 // Every language is switched off again at the end, so the specs after this one keep the device's voice.
 import { test, expect } from '@playwright/test';
-import { login, signup, gameFrame, ownIp, ADMIN, templateGame, publishFromStudio, uniq } from './helpers.js';
+import { login, signup, gameFrame, ownIp, ADMIN, templateGame, publishFromStudio, uniq, boardPick } from './helpers.js';
 
 test.describe.configure({ mode: 'serial' });
 const LOCALES = ['en', 'en-GB', 'ar', 'de', 'es', 'fr', 'he', 'it', 'ja', 'nl', 'pt', 'ru', 'zh-Hant'];
@@ -358,7 +358,7 @@ test('Oomba Live: Read on a player\'s device and on the projector asks for the o
   const hctx = await browser.newContext({ viewport: { width: 1280, height: 800 } }); const host = await hctx.newPage();
   await login(host, TEACHER.username, TEACHER.password);
   const origin = new URL(host.url()).origin;
-  const r = await host.request.post('/api/live/sessions', { data: { audience: 'open', replace: true, pick: 'mode:battle', items: ITEMS }, headers: { Origin: origin } });
+  const r = await host.request.post('/api/live/sessions', { data: { audience: 'open', replace: true, pick: 'mode:board', items: ITEMS }, headers: { Origin: origin } });
   expect(r.status(), await r.text()).toBe(200);
   await host.goto((await r.json()).redirect);
   const code = (await host.locator('#lv-code').textContent()).replace(/\s/g, '');
@@ -375,6 +375,7 @@ test('Oomba Live: Read on a player\'s device and on the projector asks for the o
   const hostAsked = []; host.on('request', q => { if (q.url().endsWith('/api/tts')) hostAsked.push(q.postDataJSON()); });
   await expect.poll(() => host.locator('#lv-roster li').count(), { timeout: 30_000 }).toBe(1);
   await host.locator('[data-lv-act="start"]:not([hidden])').click();
+  await boardPick(host, 0, ITEMS.length);            // Brain Board (Question Battle is off the site): the first tile
   await expect(p.locator('#lv-read')).toBeVisible({ timeout: 30_000 });
   await expect(p.locator('#lv-read-ai')).toContainText('AI voice');
   // iPhone: the audio element must be play()ed inside the tap itself (the AI audio arrives later, outside it)

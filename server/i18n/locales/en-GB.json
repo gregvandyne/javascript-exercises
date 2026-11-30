@@ -1274,7 +1274,7 @@
   },
   "schoolWelcome": {
     "email": {
-      "teachersText": "Teachers sign in and land on their Classroom page. Good first steps: open a class's Hub, hand out a lesson, a live game or a maths tool to every desk, try a manipulative on the board, and ask Oomba to plan the day. The Hub, Ask Oomba, the Manipulatives and Figures are available with the Teacher plan. The Classroom Dashboard is free for every class."
+      "teachersText": "Teachers sign in and land on their Classroom page. Good first steps: open a class's Hub, hand out a lesson, a live activity or a maths tool to every desk, try a manipulative on the board, and ask Oomba to plan the day. The Hub, the Manipulatives and Figures are free for every teacher. Ask Oomba and AI drafting in the Manipulatives and Figures are available with the Teacher plan. The Classroom Dashboard is free for every class."
     }
   },
   "classes": {

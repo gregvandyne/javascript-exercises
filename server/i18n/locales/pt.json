@@ -1131,7 +1131,7 @@
       },
       "hub": {
         "h": "O Hub",
-        "p1": "O Hub é o quadro que um professor com o Plano Professor usa para conduzir uma turma. Cada aluno tem uma mesa nele. Esta seção explica o que o Hub guarda, quem pode ver, o que a nossa IA vê e por quanto tempo guardamos. Todo o resto desta política também vale. Nas contas da escola, é a escola que decide sobre essas informações (veja \"Dados das crianças\").",
+        "p1": "O Hub é o quadro que um professor usa para conduzir uma turma. Todo professor tem o Hub, com ou sem o Plano Professor, e esta seção vale do mesmo jeito para o Hub de cada professor. Cada aluno tem uma mesa nele. Esta seção explica o que o Hub guarda, quem pode ver, o que a nossa IA vê e por quanto tempo guardamos. Todo o resto desta política também vale. Nas contas da escola, é a escola que decide sobre essas informações (veja \"Dados das crianças\").",
         "s1": "O que o Hub guarda",
         "li1": "<b>A sala:</b> onde fica cada mesa, os grupos que o professor nomeia e quem está em cada um, as mesas de equipe e o que o professor coloca na área do professor.",
         "li2": "<b>Trabalho entregue:</b> o que foi entregue, para quem e para quando, e o progresso e os resultados de cada aluno, como em qualquer tarefa da turma, com um comentário curto ou um adesivo que um professor ou um auxiliar coloca no trabalho terminado.",
@@ -8457,7 +8457,7 @@
     "title": "Planos e preços",
     "description": "Planos da Oomba Academy: Grátis, Basic, Família, Professor e Escola. Jogar todos os jogos é sempre grátis.",
     "heading": "Planos",
-    "intro": "Jogar todos os jogos é grátis, e criar com as mensagens grátis diárias para o Construtor também. Os materiais manipuláveis e Figures são grátis para todo professor. Um plano de família adiciona mensagens extras para o Construtor todo mês, e o plano Professor adiciona o Hub, Pergunte ao Oomba e os rascunhos com IA nos materiais manipuláveis e em Figures.",
+    "intro": "Jogar todos os jogos é grátis, e criar com as mensagens grátis diárias para o Construtor também. O Hub, os materiais manipuláveis e Figures são grátis para todo professor. Um plano de família adiciona mensagens extras para o Construtor todo mês, e o plano Professor adiciona Pergunte ao Oomba e os rascunhos com IA nos materiais manipuláveis e em Figures.",
     "interval": {
       "label": "Período de cobrança",
       "month": "Mensal",
@@ -8485,7 +8485,8 @@
       "li1": "Jogar todos os jogos",
       "li2": "Criar jogos com as mensagens grátis diárias para o Construtor",
       "li3": "Não precisa de cartão",
-      "start": "Começar grátis"
+      "start": "Começar grátis",
+      "li4": "Para professores: o Hub, os materiais manipuláveis e Figures"
     },
     "basic": {
       "name": "Básico",
@@ -8534,7 +8535,7 @@
       "title": "Planos escolares",
       "description": "Oomba Academy para escolas: o plano Professor para cada um dos seus professores, um preço por professor ao ano, no cartão ou por fatura.",
       "heading": "Oomba Academy para escolas",
-      "intro": "As escolas compram o plano Professor para os seus professores: o Hub, Pergunte ao Oomba e os rascunhos com IA nos materiais manipuláveis e em Figures, por um preço por professor ao ano, com alunos ilimitados e sem cobrança por aluno. Os materiais manipuláveis e Figures são grátis para todo professor.",
+      "intro": "As escolas compram o plano Professor para os seus professores: Pergunte ao Oomba e os rascunhos com IA nos materiais manipuláveis e em Figures, por um preço por professor ao ano, com alunos ilimitados e sem cobrança por aluno. O Hub, os materiais manipuláveis e Figures são grátis para todo professor.",
       "what": {
         "h": "O que a escola recebe",
         "p1": "Os administradores da escola veem o plano e dão as vagas aos professores na aba Cobrança da escola. As famílias nunca veem nada da turma."
@@ -8591,7 +8592,7 @@
       "li4": "Cancele quando quiser",
       "start": "Começar o teste grátis",
       "manage": "Meu plano Professor",
-      "li5": "O Hub, Pergunte ao Oomba e os rascunhos com IA nos materiais manipuláveis e em Figures"
+      "li5": "Pergunte ao Oomba e os rascunhos com IA nos materiais manipuláveis e em Figures"
     },
     "trial": {
       "title": "Plano Professor",
@@ -8994,7 +8995,7 @@
         "open": "Abrir Minhas turmas"
       },
       "watch": "Ver o vídeo de um minuto",
-      "plan": "O painel da turma vem com toda turma. Os materiais manipuláveis, suas salas ao vivo e Figures são grátis para todo professor. O Hub, Pergunte ao Oomba e os rascunhos com IA nos materiais manipuláveis e em Figures estão disponíveis com o plano Professor.",
+      "plan": "O painel da turma vem com toda turma. O Hub, os materiais manipuláveis, suas salas ao vivo e Figures são grátis para todo professor. Pergunte ao Oomba e os rascunhos com IA nos materiais manipuláveis e em Figures estão disponíveis com o plano Professor.",
       "try": "Experimente",
       "more": "Ver todas as {count} ferramentas",
       "less": "Ver menos",
@@ -9918,8 +9919,8 @@
       },
       "free": {
         "need": "Uma opção grátis",
-        "oomba": "Todos os jogos, suas turmas, as lições, o diário de notas e o painel da turma são grátis. Os materiais manipuláveis e Figures são grátis para todo professor. Os rascunhos com IA fazem parte do plano Professor.",
-        "oombaPlans": "Todos os jogos, suas turmas, as lições, o diário de notas e o painel da turma são grátis. Os materiais manipuláveis e Figures são grátis para todo professor. O plano Professor acrescenta o Hub, Pergunte ao Oomba e os rascunhos com IA nos materiais manipuláveis e em Figures: <a href=\"{plans}\">veja os planos</a>."
+        "oomba": "Todos os jogos, suas turmas, as lições, o diário de notas e o painel da turma são grátis. O Hub, os materiais manipuláveis e Figures são grátis para todo professor. Os rascunhos com IA fazem parte do plano Professor.",
+        "oombaPlans": "Todos os jogos, suas turmas, as lições, o diário de notas e o painel da turma são grátis. O Hub, os materiais manipuláveis e Figures são grátis para todo professor. O plano Professor acrescenta Pergunte ao Oomba e os rascunhos com IA nos materiais manipuláveis e em Figures: <a href=\"{plans}\">veja os planos</a>."
       }
     },
     "why": {
@@ -12315,7 +12316,8 @@
     },
     "plan": {
       "on": "Disponível com o <a href=\"{plans}\">plano Professor</a>",
-      "free": "Grátis para todo professor. Os rascunhos com IA fazem parte do plano Professor."
+      "free": "Grátis para todo professor. Os rascunhos com IA fazem parte do plano Professor.",
+      "hub": "Grátis para todo professor. Pergunte ao Oomba faz parte do plano Professor."
     },
     "hub": {
       "kicker": "O Hub",
@@ -13341,7 +13343,7 @@
       "step3": "Adicione seus alunos: cole os nomes, um por linha. Cada um recebe um cartão de acesso para imprimir.",
       "step4": "Confira as regras da sua escola na aba Configurações. O chat entre alunos fica desligado, a menos que você o ligue.",
       "teachersH": "Como seus professores começam",
-      "teachersText": "Os professores entram e chegam à página Minha sala. Bons primeiros passos: abrir o Hub de uma turma, distribuir uma aula, um jogo ao vivo ou uma ferramenta de matemática para cada carteira, testar um manipulável no quadro e pedir ao Oomba que planeje o dia. O Hub, Pergunte ao Oomba e os rascunhos com IA nos materiais manipuláveis e em Figures estão disponíveis com o plano Professor. Os manipuláveis e Figures são grátis para todo professor. O painel da turma é gratuito para toda turma.",
+      "teachersText": "Os professores entram e chegam à página Minha sala. Bons primeiros passos: abrir o Hub de uma turma, distribuir uma aula, uma atividade ao vivo ou uma ferramenta de matemática para cada carteira, testar um manipulável no quadro e pedir ao Oomba que planeje o dia. O Hub, os manipuláveis e Figures são grátis para todo professor. Pergunte ao Oomba e os rascunhos com IA nos materiais manipuláveis e em Figures estão disponíveis com o plano Professor. O painel da turma é gratuito para toda turma.",
       "google": "Se sua escola usa o Google Classroom, os professores podem conectá-lo na página da turma para trazer as listas de alunos e devolver as notas.",
       "help": "Dúvidas? É só responder a este e-mail. Uma pessoa de verdade responde, normalmente em até um dia letivo.",
       "bye": "Boas-vindas!",

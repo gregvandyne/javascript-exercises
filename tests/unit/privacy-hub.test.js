@@ -43,6 +43,10 @@ test('/privacy shows The Hub in English, for every reader, after the teaching co
     'can read only that class\'s tab, read only, and only while the student is in the class', 'Only the class\'s teachers can ask, not aides', 'never watched and never asked',
     "We don't use a network or IP address", "can't be deleted by its teacher, only archived", 'Needs a look marks are cleared after 30 days']) assert.ok(sec.includes(s), s);
   assert.ok(sec.includes('It identifies accounts by an internal number, never by name, and never records what a notebook says.'));
+  // The Hub is free for every teacher (30 Nov): the section says so and applies the same way to every teacher's Hub;
+  // it never says the Hub needs the Teacher plan, in any language.
+  assert.ok(sec.includes('Every teacher has it, with or without the Teacher plan, and this section applies the same way to every teacher\'s Hub.'));
+  assert.doesNotMatch(sec, /a teacher with the Teacher plan/);
   paid(true);
   const p = decode(hubOf((await get('/privacy')).text));
   assert.ok(p.includes(en['info.privacy.hub.paid14']) && !p.includes(en['info.privacy.hub.p14']), 'paid: the parents\' view');

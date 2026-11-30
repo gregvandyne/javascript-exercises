@@ -1,32 +1,37 @@
-// A first live game in under 3 minutes (docs/decisions.md; server/routes/quick-live.js). A teacher who has never used
-// Oomba goes from the first page to three guests answering a question; the steps are counted and bounded
-// (tests/support/fast-live-flow.js; scripts/fast-live-timing.js prints the same numbers for a running server). Then the
-// rest of the path: the guests' results say what is kept and lead to "Make a class to keep scores" (paste names, login
-// cards), My classes opens that one class, the quick chooser for it opens a class room, and a signed-in student joins from the "Your
-// teacher started a live game" banner with no code. At 360, 390 and 1280 px, light and dark, Hebrew and Arabic: no
-// sideways scroll, nothing touches (touching.js), 44 px tap targets on phones.
+// The fastest way to a first live activity (docs/decisions.md "Live games start in the Hub", "The Hub is free for every
+// teacher"; tests/support/fast-live-flow.js; scripts/fast-live-timing.js prints the same numbers for a running server).
+// A teacher who has never used Oomba signs up (three boxes), makes a class, opens its Hub, starts a live activity there
+// (Brain Board), taps Share (the join link and the QR code), and three students from outside the class join with the
+// code under made-up nicknames and answer; the steps are counted and bounded. There is no Quick game any more: nobody
+// hosts outside a class. Also: who gets in, the way in's layout (360, 390 and 1280 px, light and dark, Hebrew, Arabic,
+// German and Spanish: no sideways scroll, nothing touches, 44 px tap targets on phones) and the landing.
 import { test, expect } from '@playwright/test';
 import { findTouching } from './touching.js';
-import { login, uniq, ownIp, autoAnswer } from './helpers.js';
+import { login, answerDialog } from './helpers.js';
 import { firstLiveGame } from '../support/fast-live-flow.js';
 
-/** The most steps a new teacher may need from the first page to a started game, and each student to an answer. */
-const MAX_TEACHER_STEPS = 8, MAX_STUDENT_STEPS = 4;
+/** The teacher this spec signs up: on HOMEROOM_USERS in playwright.config.js, so they have the Hub (as every teacher
+ *  does once HOMEROOM_USERS is '*'). One run, one fresh database: the name is free. */
+const USERNAME = 'FastHubTeacher';
+/** The most steps a new teacher may need from the first page to a question open for the students, and each student to
+ *  an answer. (It was 8 with the Quick game; the Hub's path adds the class (3), its Hub and its live layer (3), the setup's steps (4),
+ *  Share and a tile: 20 today.) */
+const MAX_TEACHER_STEPS = 20, MAX_STUDENT_STEPS = 4;
 /** The whole path by machine (no typing delay): far under three minutes, so a person has the rest for typing. */
-const MAX_MACHINE_MS = 60_000;
+const MAX_MACHINE_MS = 90_000;
 const VIEWS = [
   { width: 360, height: 740, scheme: 'light' }, { width: 360, height: 740, scheme: 'dark' },
   { width: 390, height: 844, scheme: 'light' }, { width: 1280, height: 860, scheme: 'dark' },
 ];
 test.describe.configure({ mode: 'serial', timeout: 300_000 });
 
-const smallTargets = (page, scope) => page.evaluate(scope => [...document.querySelectorAll(`${scope} .btn, ${scope} .chip, ${scope} a.lp-btn, ${scope} button, ${scope} .ql-opt, ${scope} .ql-alt a, ${scope} .cc-quick-change, ${scope} .ql-recent a`)]
+const smallTargets = (page, scope) => page.evaluate(scope => [...document.querySelectorAll(`${scope} .btn, ${scope} .chip, ${scope} a.lp-btn, ${scope} button, ${scope} .ql-alt a`)]
   .filter(e => e.checkVisibility()).map(e => [e, e.getBoundingClientRect()]).filter(([, r]) => r.width > 0 && r.height < 43.5)
   .map(([e, r]) => `${e.tagName.toLowerCase()}.${e.className} "${(e.innerText || '').trim().slice(0, 30)}" ${Math.round(r.height)}px`), scope);
-async function layoutProblems(browser, state, paths, { lang = null, scope = 'main' } = {}) {
+async function layoutProblems(browser, paths, { lang = null, scope = 'main' } = {}) {
   const out = [];
   for (const v of VIEWS) {
-    const ctx = await browser.newContext({ viewport: { width: v.width, height: v.height }, colorScheme: v.scheme, ...(state ? { storageState: state } : {}) });
+    const ctx = await browser.newContext({ viewport: { width: v.width, height: v.height }, colorScheme: v.scheme });
     if (lang) await ctx.addCookies([{ name: 'lang', value: lang, url: test.info().project.use.baseURL }]);
     const page = await ctx.newPage();
     for (const p of paths) {
@@ -43,113 +48,44 @@ async function layoutProblems(browser, state, paths, { lang = null, scope = 'mai
   return out;
 }
 
-let made = null;   // { state, resultsUrl, username }
-
-test('a new teacher: first page -> three-field sign-up -> Quick game -> three guests answer; steps counted and bounded', async ({ browser, baseURL }) => {
-  const probe = await (await browser.newContext()).newPage();
-  await probe.goto('/');
-  const landing = await probe.locator('#lp-host-now').count() > 0;   // LANDING_AT_ROOT=1: the landing is the first page
-  await probe.context().close();
-  const username = uniq('Quick');
+test('a new teacher: sign up -> make a class -> its Hub -> a live activity -> Share (link and QR) -> three students join with the code and a nickname -> they answer; steps counted and bounded', async ({ browser, baseURL }) => {
   const t0 = Date.now();
-  const r = await firstLiveGame(browser, baseURL, { start: landing ? '/' : '/teachers', username });
+  const r = await firstLiveGame(browser, baseURL, { start: '/teachers', username: USERNAME });
   const ms = Date.now() - t0;
   test.info().annotations.push({ type: 'fast-live', description: `${r.teacher.length} teacher steps, ${r.student.length} student steps, ${ms} ms by machine (${JSON.stringify(r.marks)})` });
   console.log(`fast-live: teacher ${r.teacher.length} steps [${r.teacher.join(' | ')}]; each student ${r.student.length} steps [${r.student.join(' | ')}]; marks ${JSON.stringify(r.marks)}`);
   expect(r.teacher.length, r.teacher.join('\n')).toBeLessThanOrEqual(MAX_TEACHER_STEPS);
   expect(r.student.length, r.student.join('\n')).toBeLessThanOrEqual(MAX_STUDENT_STEPS);
-  expect(r.teacher.filter(s => s.startsWith('type:')).length, 'boxes the teacher types in').toBe(3);
+  expect(r.teacher.filter(s => s.startsWith('type:')).length, 'boxes the teacher types in').toBe(4);
   expect(ms).toBeLessThan(MAX_MACHINE_MS);
 
   const host = r.host;
-  // The room: an open room on the big screen, the code and the QR, and every player under a made-up name.
-  await expect(host.locator('#lv-code')).toHaveText(/\d{3}\s?\d{4}/);
-  const nicks = [];
+  // Every teacher has the Hub (no Teacher plan here): the live activity runs in the class's Hub, in its live layer.
+  expect(new URL(host.url()).pathname).toBe(`/class/${r.classId}/hub`);
+  // Share: the room's own join link (/join#<code>), its 7-digit code and a QR code, for anyone
+  expect(r.code).toMatch(/^\d{7}$/);
+  expect(new URL(r.link).pathname).toBe('/join');
+  await expect(host.locator('#hr-lgsharebox')).toBeVisible();
+  await expect(host.locator('#hr-lgsharebox [data-lgqr] svg')).toBeVisible();
+  await expect(host.locator('#hr-lgsharebox .hr-lgcode')).toHaveText(/^\d{3} \d{4}$/);
+  // Players see nicknames only: a guest has no cookie, and no player's screen shows the teacher's account or name.
   for (const p of r.players) {
     expect((await p.context().cookies()).length, 'a guest has no cookie').toBe(0);
-    nicks.push(await p.evaluate(() => document.body.innerText));
+    const text = await p.evaluate(() => document.body.innerText);
+    expect(text).not.toContain(USERNAME);
+    expect(text).not.toContain('Ms Rivera');
+    await expect(p.locator('#lv-me-name')).not.toHaveText('');
   }
-  // The typed teacher name is on no player's screen (players see the game, never the host's account).
-  for (const text of nicks) expect(text).not.toContain(username);
-  // All three answered: the host's dashboard count, then the end and the results.
-  await autoAnswer(host);
-  await host.locator('[data-lv-act="end"]:not([hidden])').click();
-  await host.waitForURL(/\/live\/results\//);
-  const note = host.locator('#lv-guest-note');
-  await expect(note).toContainText('This was a guest game.');
-  await expect(note).toContainText('nothing went into a gradebook');
-  await expect(host.locator('#lv-review .lv-review-item').first()).toBeVisible();
-  await expect(host.locator('#lv-review')).toContainText(/of 3 right/);
-  await expect(host.locator('#lv-keep-scores')).toHaveAttribute('href', '/teach/keep-scores');
-  made = { state: await r.ctx.storageState(), resultsUrl: new URL(host.url()).pathname, username };
+  // the game runs: every student's answer is in; then the teacher ends it and the students see the end
+  await expect.poll(async () => (await Promise.all(r.frames.map(f => f.evaluate(() => { const s = window.__brbTest.state(); return !!(s.question && s.question.answered) || s.phase === 'between'; })))).every(Boolean)).toBe(true);
+  await host.locator('.hr-liveplayer [data-lg="end"]:not([hidden])').click();      // the Hub's own End (it asks first)
+  await answerDialog(host);
+  await expect(r.players[0].locator('#lv-end')).toBeVisible({ timeout: 20_000 });
   for (const p of r.players) await p.context().close();
   await r.ctx.close();
 });
 
-test('after the game: "Make a class to keep scores" -> paste names -> login cards; My classes opens the one class; the quick chooser for it; a student joins from the banner with no code', async ({ browser }) => {
-  test.skip(!made, 'needs the teacher from the first test');
-  const ctx = await browser.newContext({ storageState: made.state, viewport: { width: 390, height: 844 } });
-  const t = await ctx.newPage(); await ownIp(t);
-  // The results stay with the host (the saved question review; no player names in it).
-  await t.goto(made.resultsUrl);
-  await expect(t.locator('#lv-review')).toBeVisible();
-  await Promise.all([t.waitForURL(/\/teach\/keep-scores/), t.locator('#lv-keep-scores').click()]);
-  await t.fill('#ks-name', 'Room 12'); await t.fill('#ks-grade', '4');
-  await t.fill('#ks-names', 'Ava\nBen\nChidi');
-  await Promise.all([t.waitForURL(/\/cards\//), t.click('#ql-keep button[type=submit]')]);
-  await expect(t.locator('.logincard')).toHaveCount(3);
-  const student = { username: (await t.locator('.logincard dd b').nth(0).textContent()).trim(), password: (await t.locator('.logincard dd b').nth(1).textContent()).trim() };
-
-  // My classes with one class opens that class directly (no Quick game on class cards any more: "My classes, simpler").
-  await t.goto('/teach');
-  await expect.poll(() => new URL(t.url()).pathname).toMatch(/^\/class\/[^/]+$/);
-  const classId = new URL(t.url()).pathname.split('/').pop();
-  await expect(t.locator('.backlink')).toHaveAttribute('href', '/teach?all=1');
-  await t.goto('/teach?all=1');
-  await expect(t.locator('form.cc-quick')).toHaveCount(0);
-  // The quick chooser for the class: the class's grade picks the level, the last game the mode.
-  await t.goto(`/live/quick?class=${classId}`);
-  await expect(t.locator('input[name="mode"][value="battle"]')).toBeChecked();
-  await expect(t.locator('input[name="level"][value="a10"]')).toBeChecked();
-
-  // The student signs in first and waits on their class page: no banner yet.
-  const sctx = await browser.newContext({ viewport: { width: 390, height: 844 } }); const s = await sctx.newPage();
-  await login(s, student.username, student.password);
-  await s.goto(`/class/${classId}`);
-  await expect(s.locator('#class-live')).toBeHidden();
-
-  // One tap: Open the room.
-  await Promise.all([t.waitForURL(/\/live\/host\//), t.locator('#ql-go').click()]);
-  await expect(t.locator('#lv-code')).toBeVisible();
-  // The banner appears for the student (a fresh look at the page; class-live.js also polls), and "Join now" needs no code typed.
-  await s.goto(`/class/${classId}`);
-  await expect(s.locator('#class-live')).toBeVisible();
-  await expect(s.locator('#class-live')).toContainText('Your teacher started a live game');
-  await Promise.all([s.waitForURL(/\/join/), s.locator('#class-live-join').click()]);
-  await expect(s.locator('#jc')).toHaveValue(/^\d{7}$/);
-  await s.click('#lv-join button[type=submit]');
-  await s.locator('#lv-as-me').click();
-  await s.waitForURL(/\/live\/play\//);
-  // The host's room now has one player; while it is open the card's chip leads back to it.
-  await expect(t.locator('#lv-count')).toContainText(/1 of/);
-  const home = await ctx.newPage();
-  await home.goto('/teach?all=1');
-  await expect(home.locator('form.cc-quick')).toHaveCount(0);
-  // ("A simpler teacher home": no Host button on the cards; the class's Live game now chip leads back to the room)
-  await expect(home.locator('a.cc-live')).toHaveCount(0);
-  await expect(home.locator('.classcard a.chip-s.good[href^="/live/host/"]')).toBeVisible();
-  // "Change" (once the room is ended) opens the chooser for the class with the pick preselected.
-  await autoAnswer(t);
-  await t.locator('[data-lv-act="end"]:not([hidden])').click();
-  await expect.poll(() => new URL(t.url()).pathname, { timeout: 15_000 }).toMatch(/\/live\/results\/|\/live$|\/class\//);
-  await home.goto(`/live/quick?class=${classId}`);
-  await expect(home.locator('input[name="mode"][value="battle"]')).toBeChecked();
-  await expect(home.locator('input[name="level"][value="a10"]')).toBeChecked();
-  await expect(home.locator('#ql-for')).toContainText('Room 12');
-  await sctx.close(); await ctx.close();
-});
-
-test('who gets in: a child\'s account is never offered hosting; signed-out visitors land on the sign-up', async ({ browser }) => {
+test('who gets in: a child\'s account is never offered hosting; signed-out visitors land on the sign-up; no Quick game page', async ({ browser }) => {
   const ctx = await browser.newContext(); const kid = await ctx.newPage();
   await login(kid, 'DemoStudent', 'demo-pass-123');
   const r = await kid.goto('/teachers/host');
@@ -158,7 +94,7 @@ test('who gets in: a child\'s account is never offered hosting; signed-out visit
   await expect(kid.locator('main')).toContainText('Teachers host live games');
   await kid.goto('/live/quick');
   await expect.poll(() => new URL(kid.url()).pathname).toBe('/join');
-  expect((await kid.request.post('/api/live/quick', { data: { mode: 'battle' }, headers: { Origin: new URL(kid.url()).origin } })).status()).toBe(404);
+  expect((await kid.request.post('/api/live/quick', { data: { mode: 'board' }, headers: { Origin: new URL(kid.url()).origin } })).status()).toBe(404);
   expect((await kid.request.get('/teach/keep-scores')).status()).toBe(404);
   await ctx.close();
   const out = await (await browser.newContext()).newPage();
@@ -168,40 +104,24 @@ test('who gets in: a child\'s account is never offered hosting; signed-out visit
   // nothing is sold on the way in
   await expect(out.locator('main')).not.toContainText(/\$\s?\d|119|free trial/i);
   await out.context().close();
+  // a host: /live/quick is no chooser any more, it goes on to /live (the Hub, or "Which class?" / "Make a class")
+  const t = await (await browser.newContext()).newPage();
+  await login(t, 'DemoTeacher', 'demo-pass-123');
+  await t.goto('/live/quick');
+  await expect.poll(() => new URL(t.url()).pathname).not.toBe('/live/quick');
+  await expect(t.locator('#ql-go')).toHaveCount(0);
+  await t.context().close();
 });
 
-test('layout: the sign-up, the chooser, keep-scores, the class card and the guest results on phones and desktop, light and dark, Hebrew, Arabic, German and Spanish', async ({ browser }) => {
-  test.skip(!made, 'needs the teacher from the first test');
-  expect(await layoutProblems(browser, null, ['/teachers/host', '/teachers', '/teachers/live'])).toEqual([]);
-  expect(await layoutProblems(browser, null, ['/teachers/host'], { lang: 'he' })).toEqual([]);
-  expect(await layoutProblems(browser, made.state, ['/live/quick', '/teach/keep-scores', '/teach'])).toEqual([]);
-  // The results page: the new guest note and everything round it. The question review's answer bars are a joined list
-  // 4 px apart by design (public/css/live.css .lv-bars, older than this work), so they are left out here.
-  expect((await layoutProblems(browser, made.state, [made.resultsUrl])).filter(x => !x.includes('div.lv-bars > div.lv-bar'))).toEqual([]);
-  expect(await layoutProblems(browser, made.state, ['/live/quick', '/teach', '/teach/keep-scores'], { lang: 'ar' })).toEqual([]);
-  // Long-word languages (German and Spanish have the longest buttons of the 13): every page of the path again,
-  // the guest results with "Make a class to keep scores" among them.
-  for (const lang of ['de', 'es']) {
-    expect(await layoutProblems(browser, null, ['/teachers/host'], { lang }), lang).toEqual([]);
-    expect((await layoutProblems(browser, made.state, ['/live/quick', '/teach', '/teach/keep-scores', made.resultsUrl], { lang })).filter(x => !x.includes('div.lv-bars > div.lv-bar')), lang).toEqual([]);
-  }
-  // The results page's buttons stay inside a 360 px phone in all 13 languages.
-  const wide = [];
-  const rctx = await browser.newContext({ storageState: made.state, viewport: { width: 360, height: 740 } }); const rp = await rctx.newPage();
-  for (const lang of ['en', 'en-GB', 'de', 'fr', 'es', 'nl', 'ru', 'pt', 'it', 'he', 'ar', 'ja', 'zh-Hant']) {
-    await rctx.addCookies([{ name: 'lang', value: lang, url: test.info().project.use.baseURL }]);
-    await rp.goto(made.resultsUrl);
-    await expect(rp.locator('#lv-keep-scores')).toBeVisible();
-    const over = await rp.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-    if (over > 1) wide.push(`${lang}: ${over}px`);
-  }
-  await rctx.close();
-  expect(wide, 'sideways scroll on the guest results at 360 px').toEqual([]);
+// (/teachers and /teachers/live are the marketing pages' own: their tour's Back and Next buttons and one pair of sections
+// have their own layout checks to pass, outside this path.)
+test('layout: the way in (the sign-up) on phones and desktop, light and dark, Hebrew, Arabic, German and Spanish', async ({ browser }) => {
+  expect(await layoutProblems(browser, ['/teachers/host'])).toEqual([]);
+  for (const lang of ['he', 'ar', 'de', 'es']) expect(await layoutProblems(browser, ['/teachers/host'], { lang }), lang).toEqual([]);
   // RTL: the page really is right-to-left
-  const ctx = await browser.newContext({ storageState: made.state }); await ctx.addCookies([{ name: 'lang', value: 'he', url: test.info().project.use.baseURL }]);
-  const p = await ctx.newPage(); await p.goto('/live/quick');
+  const ctx = await browser.newContext(); await ctx.addCookies([{ name: 'lang', value: 'he', url: test.info().project.use.baseURL }]);
+  const p = await ctx.newPage(); await p.goto('/teachers/host');
   await expect(p.locator('html')).toHaveAttribute('dir', 'rtl');
-  await expect(p.locator('#ql-go')).toContainText('פתיחת החדר');
   await ctx.close();
 });
 

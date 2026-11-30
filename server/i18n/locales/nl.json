@@ -1131,7 +1131,7 @@
       },
       "hub": {
         "h": "De Hub",
-        "p1": "De Hub is het bord waarmee een leerkracht met het Leerkracht-abonnement een klas leidt. Elke leerling heeft er een tafel op. Dit deel beschrijft wat de Hub bewaart, wie het kan zien, wat onze AI ziet en hoe lang we het bewaren. Al het andere in dit beleid geldt ook. Bij schoolaccounts bepaalt de school over deze gegevens (zie \"Gegevens van kinderen\").",
+        "p1": "De Hub is het bord waarmee een leerkracht een klas leidt. Elke leerkracht heeft het, met of zonder het Leerkracht-abonnement, en dit deel geldt op dezelfde manier voor de Hub van elke leerkracht. Elke leerling heeft er een tafel op. Dit deel beschrijft wat de Hub bewaart, wie het kan zien, wat onze AI ziet en hoe lang we het bewaren. Al het andere in dit beleid geldt ook. Bij schoolaccounts bepaalt de school over deze gegevens (zie \"Gegevens van kinderen\").",
         "s1": "Wat de Hub bewaart",
         "li1": "<b>Het lokaal:</b> waar elke tafel staat, de groepen die de leerkracht een naam geeft en wie in elke groep zit, groepstafels en wat de leerkracht in het eigen vak van de leerkracht zet.",
         "li2": "<b>Uitgedeeld werk:</b> wat er is uitgedeeld, aan wie en wanneer het af moet zijn, en de voortgang en resultaten van elke leerling, zoals bij elke klasopdracht, met een korte opmerking of sticker die een leerkracht of een assistent bij af werk zet.",
@@ -8456,7 +8456,7 @@
     "title": "Abonnementen en prijzen",
     "description": "Abonnementen van Oomba Academy: Gratis, Basic, Gezin, Leerkracht en School. Alle spellen spelen is altijd gratis.",
     "heading": "Abonnementen",
-    "intro": "Alle games spelen is gratis, en bouwen met de gratis dagelijkse berichten aan de Bouwer ook. De rekenmaterialen en Figures zijn gratis voor elke leerkracht. Een gezinsabonnement geeft elke maand extra berichten aan de Bouwer, en het Leerkrachtabonnement voegt de Hub, Vraag het Oomba en AI-ontwerpen in de rekenmaterialen en Figures toe.",
+    "intro": "Alle games spelen is gratis, en bouwen met de gratis dagelijkse berichten aan de Bouwer ook. De Hub, de rekenmaterialen en Figures zijn gratis voor elke leerkracht. Een gezinsabonnement geeft elke maand extra berichten aan de Bouwer, en het Leerkrachtabonnement voegt Vraag het Oomba en AI-ontwerpen in de rekenmaterialen en Figures toe.",
     "interval": {
       "label": "Betaalperiode",
       "month": "Maandelijks",
@@ -8484,7 +8484,8 @@
       "li1": "Speel alle games",
       "li2": "Bouw games met de gratis dagelijkse berichten aan de Bouwer",
       "li3": "Geen kaart nodig",
-      "start": "Begin gratis"
+      "start": "Begin gratis",
+      "li4": "Voor leerkrachten: de Hub, de rekenmaterialen en Figures"
     },
     "basic": {
       "name": "Basis",
@@ -8533,7 +8534,7 @@
       "title": "Schoolabonnementen",
       "description": "Oomba Academy voor scholen: het Leerkracht-abonnement voor elk van je leerkrachten, één prijs per leerkracht per jaar, met een kaart of op factuur.",
       "heading": "Oomba Academy voor scholen",
-      "intro": "Scholen kopen het Leerkrachtabonnement voor hun leerkrachten: de Hub, Vraag het Oomba en AI-ontwerpen in de rekenmaterialen en Figures, voor één prijs per leerkracht per jaar, met onbeperkt leerlingen en geen kosten per leerling. De rekenmaterialen en Figures zijn gratis voor elke leerkracht.",
+      "intro": "Scholen kopen het Leerkrachtabonnement voor hun leerkrachten: Vraag het Oomba en AI-ontwerpen in de rekenmaterialen en Figures, voor één prijs per leerkracht per jaar, met onbeperkt leerlingen en geen kosten per leerling. De Hub, de rekenmaterialen en Figures zijn gratis voor elke leerkracht.",
       "what": {
         "h": "Wat een school krijgt",
         "p1": "Schoolbeheerders zien het abonnement en geven de plaatsen aan leerkrachten op het tabblad Facturering van de school. Gezinnen zien nooit iets uit de klas."
@@ -8590,7 +8591,7 @@
       "li4": "Altijd opzegbaar",
       "start": "Gratis proberen",
       "manage": "Mijn Leerkracht-abonnement",
-      "li5": "De Hub, Vraag het Oomba en AI-ontwerpen in de rekenmaterialen en Figures"
+      "li5": "Vraag het Oomba en AI-ontwerpen in de rekenmaterialen en Figures"
     },
     "trial": {
       "title": "Leerkracht-abonnement",
@@ -8993,7 +8994,7 @@
         "open": "Open Mijn klassen"
       },
       "watch": "Bekijk de video van een minuut",
-      "plan": "Het klasdashboard hoort bij elke klas. De rekenmaterialen, hun live ruimtes en Figures zijn gratis voor elke leerkracht. De Hub, Vraag het Oomba en AI-ontwerpen in de rekenmaterialen en Figures zijn beschikbaar met het Leerkrachtabonnement.",
+      "plan": "Het klasdashboard hoort bij elke klas. De Hub, de rekenmaterialen, hun live ruimtes en Figures zijn gratis voor elke leerkracht. Vraag het Oomba en AI-ontwerpen in de rekenmaterialen en Figures zijn beschikbaar met het Leerkrachtabonnement.",
       "try": "Probeer het",
       "more": "Alle {count} hulpmiddelen tonen",
       "less": "Minder tonen",
@@ -9917,8 +9918,8 @@
       },
       "free": {
         "need": "Een gratis optie",
-        "oomba": "Alle games, je klassen, lessen, het cijferboek en het klasdashboard zijn gratis. De rekenmaterialen en Figures zijn gratis voor elke leerkracht. AI-ontwerpen horen bij het Leerkrachtabonnement.",
-        "oombaPlans": "Alle games, je klassen, lessen, het cijferboek en het klasdashboard zijn gratis. De rekenmaterialen en Figures zijn gratis voor elke leerkracht. Het Leerkracht-abonnement voegt de Hub, Vraag het Oomba en AI-ontwerpen in de rekenmaterialen en Figures toe: <a href=\"{plans}\">bekijk de abonnementen</a>."
+        "oomba": "Alle games, je klassen, lessen, het cijferboek en het klasdashboard zijn gratis. De Hub, de rekenmaterialen en Figures zijn gratis voor elke leerkracht. AI-ontwerpen horen bij het Leerkrachtabonnement.",
+        "oombaPlans": "Alle games, je klassen, lessen, het cijferboek en het klasdashboard zijn gratis. De Hub, de rekenmaterialen en Figures zijn gratis voor elke leerkracht. Het Leerkrachtabonnement voegt Vraag het Oomba en AI-ontwerpen in de rekenmaterialen en Figures toe: <a href=\"{plans}\">bekijk de abonnementen</a>."
       }
     },
     "why": {
@@ -12314,7 +12315,8 @@
     },
     "plan": {
       "on": "Beschikbaar met het <a href=\"{plans}\">Leerkrachtabonnement</a>",
-      "free": "Gratis voor elke leerkracht. AI-ontwerpen horen bij het Leerkrachtabonnement."
+      "free": "Gratis voor elke leerkracht. AI-ontwerpen horen bij het Leerkrachtabonnement.",
+      "hub": "Gratis voor elke leerkracht. Vraag het Oomba hoort bij het Leerkrachtabonnement."
     },
     "hub": {
       "kicker": "De Hub",
@@ -13340,7 +13342,7 @@
       "step3": "Voeg je leerlingen toe: plak hun namen, één per regel. Iedere leerling krijgt een inlogkaart om te printen.",
       "step4": "Bekijk de regels van je school op het tabblad Instellingen. Chatten tussen leerlingen staat uit, tenzij je het aanzet.",
       "teachersH": "Zo beginnen je leraren",
-      "teachersText": "Leerkrachten loggen in en komen op hun pagina Klaslokaal. Goede eerste stappen: open de Hub van een klas, deel een les, een live spel of een rekenhulpmiddel uit aan elke tafel, probeer rekenmateriaal op het bord en vraag Oomba om de dag te plannen. De Hub, Vraag het Oomba en AI-ontwerpen in de rekenmaterialen en Figures zijn beschikbaar met het Leerkrachtabonnement. Het rekenmateriaal en Figures zijn gratis voor elke leerkracht. Het klasdashboard is gratis voor elke klas.",
+      "teachersText": "Leerkrachten loggen in en komen op hun pagina Klaslokaal. Goede eerste stappen: open de Hub van een klas, deel een les, een live activiteit of een rekenhulpmiddel uit aan elke tafel, probeer rekenmateriaal op het bord en vraag Oomba om de dag te plannen. De Hub, de rekenmaterialen en Figures zijn gratis voor elke leerkracht. Vraag het Oomba en AI-ontwerpen in de rekenmaterialen en Figures zijn beschikbaar met het Leerkrachtabonnement. Het klasdashboard is gratis voor elke klas.",
       "google": "Gebruikt je school Google Classroom? Dan kunnen leraren het koppelen vanaf de pagina van hun klas om hun klassenlijsten op te halen en cijfers terug te sturen.",
       "help": "Vragen? Beantwoord gewoon deze e-mail. Een echt mens antwoordt, meestal binnen één schooldag.",
       "bye": "Welkom aan boord,",

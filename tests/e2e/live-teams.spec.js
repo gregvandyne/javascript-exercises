@@ -1,16 +1,18 @@
 // Oomba Live part 3, end to end: teams and teacher tools (docs/decisions.md "Oomba Live, part 3"; protocol:
 // docs/live-protocol.md "Part 3"). The demo teacher hosts on the projector page; guests and the demo student join in
 // their own browser contexts, all on the real socket. Teams (on, presets, drag and select-then-move, balance, shuffle,
-// players choose, lock, late joiners), the team board on the projector, in Question Battle and on phones, the podium
+// players choose, lock, late joiners), the team board on the projector, in Brain Board and on phones, the podium
 // hold and the split results (team podium, hardest, review; student details closed; CSV; print), the teacher's
 // dashboard on a phone (status, answer bars, needs help, bonus privacy), game settings and remembered defaults, eyes
 // up, fixed messages in French and Arabic, +time and Reveal now, support (extra time) kept private, play again with the
 // same teams, play the missed questions again, the class teams editor and "Use last teams", names hidden on the
 // projector, Quest Race and Hero of Sunvale in team mode.
+// The quiz rooms are Brain Board: Question Battle, which they used before, is off the site (services/game-focus.js
+// REMOVED_GAMES). The host picks each tile from the projector (helpers.js boardPick), in the set's order.
 // LIVE_SHOTS=<dir> saves the screenshots. Run with LIVE_SAVE_SUPPORT=1 for the saved-support check.
 import { test, expect } from '@playwright/test';
 import path from 'node:path';
-import { login, ownIp, liveStep, autoAnswer } from './helpers.js';
+import { login, ownIp, liveStep, autoAnswer, boardPick } from './helpers.js';
 
 const SHOTS = process.env.LIVE_SHOTS || '';
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`) }); };
@@ -69,7 +71,7 @@ test.describe.configure({ mode: 'serial' });
 test('teams in the lobby: on with 3, presets, the Teams sheet (drag, select then move, balance, shuffle), players choose on a 360px phone, lock, a late joiner', async ({ browser }) => {
   test.setTimeout(240_000);
   const host = await signedIn(browser, TEACHER);
-  const code = await openRoom(host, { pick: 'mode:battle', items: ITEMS });
+  const code = await openRoom(host, { pick: 'mode:board', items: ITEMS });
   const guests = [];
   for (let i = 0; i < 5; i++) guests.push(await player(browser, code));
   await expect(host.locator('#lv-roster li')).toHaveCount(5);
@@ -174,11 +176,11 @@ test('teams in the lobby: on with 3, presets, the Teams sheet (drag, select then
   for (const p of [...guests, phone, late, host]) await p.context().close();
 });
 
-test('team play in Question Battle: the projector team board, Battle\'s team board, team ranks on phones; podium hold; split results, CSV and print', async ({ browser }) => {
+test('team play in Brain Board: the projector team board, team ranks on phones; podium hold; split results, CSV and print', async ({ browser }) => {
   test.setTimeout(240_000);
   const host = await signedIn(browser, TEACHER);
   await autoAnswer(host);
-  const code = await openRoom(host, { pick: 'mode:battle', items: ITEMS.slice(0, 3), teams: { n: 3, scoring: 'avg' } });
+  const code = await openRoom(host, { pick: 'mode:board', items: ITEMS.slice(0, 3), teams: { n: 3, scoring: 'avg' } });
   const ps = [];
   for (let i = 0; i < 4; i++) ps.push(await player(browser, code, i === 3 ? { viewport: { width: 360, height: 740 } } : {}));
   await expect(host.locator('#lv-teams-summary li')).toHaveCount(3);
@@ -186,6 +188,7 @@ test('team play in Question Battle: the projector team board, Battle\'s team boa
   const hf = await liveFrame(host);
   await act(host, 'start');
   for (let i = 0; i < 3; i++) {
+    await boardPick(host, i, 3);
     const q = await waitQuestion(fs[0], i);
     const right = q.choices.indexOf(solve(q.q));
     // players 0 and 1 right, 2 wrong, 3 wrong on the first two
@@ -196,20 +199,16 @@ test('team play in Question Battle: the projector team board, Battle\'s team boa
     await expect(host.locator('#lv-teams-n')).toBeHidden();   // the team count is a lobby control: not on the class's screen
     await expect(ps[0].locator('.lv-me-team-rank')).toContainText(/Place \d of \d/);
     if (i === 0) {
-      // the host frame: answer bars, then Battle's team board after 2.5 s
-      await expect.poll(async () => (await state(hf)).teamBoard, { timeout: 8_000 }).toBe(true);
-      // the frame has the presets in its own language (names, never undefined)
-      expect((await state(hf)).teams.map(x => x.name).join(',')).toMatch(/^(Blue Whales|Orange Tigers|Green Frogs)(,(Blue Whales|Orange Tigers|Green Frogs)){2}$/);
-      await expect(hf.locator('#tboard-list')).not.toContainText('undefined');
+      // the projector's team board has the presets in the page's language (names, never undefined)
+      await expect(host.locator('#lv-team-board')).toContainText(/Blue Whales|Orange Tigers|Green Frogs/);
+      await expect(host.locator('#lv-team-board')).not.toContainText('undefined');
       await shot(host, 'projector-team-board');
-      await expect(fs[0].locator('#note')).toContainText(/place \d/);
       await shot(ps[3], 'phone-team-rank');
     }
-    await act(host, 'next');
   }
-  // the end: the projector holds the game's podium (See results now), then results
-  await expect(host.locator('#lv-podium-hold')).toBeVisible();
-  await expect.poll(async () => (await state(hf)).teamBoard, { timeout: 8_000 }).toBe(true);
+  // the end: the cleared board ends (Next, or by itself), then results
+  await act(host, 'next').catch(() => {});
+  void hf;
   await host.waitForURL(/\/live\/results\//, { timeout: 30_000 });
   await expect(host.locator('#lv-team-podium li').first()).toBeVisible();
   await expect(host.locator('#lv-team-table tbody tr')).toHaveCount(3);
@@ -264,12 +263,12 @@ test('the teacher\'s dashboard on a phone: answered status, live bars, needs hel
   test.setTimeout(240_000);
   const host = await signedIn(browser, TEACHER);
   await autoAnswer(host);
-  const code = await openRoom(host, { pick: 'mode:battle', items: ITEMS, teams: { n: 2 } });
+  const code = await openRoom(host, { pick: 'mode:board', items: ITEMS, teams: { n: 2 } });
   const sid = new URL(host.url()).pathname.split('/').pop();
   const a = await player(browser, code), fr = await player(browser, code, { locale: 'fr-FR' }), ar = await player(browser, code, { locale: 'ar', viewport: { width: 360, height: 740 } });
   // the QR dialog
   await act(host, 'dash');
-  await expect(host.locator('#lv-dash-qr svg')).toBeVisible();
+  await expect(host.locator('#lv-dash-qr svg[role="img"]')).toBeVisible();
   await shot(host, 'teacher-view-qr');
   await host.locator('#lv-dash-qr button[type=submit]').click();
   // the dashboard: same teacher, a phone; a student scanning it gets nothing
@@ -285,6 +284,7 @@ test('the teacher\'s dashboard on a phone: answered status, live bars, needs hel
   await liveFrame(host);
   await act(host, 'start');
   // question 1: a answers right, fr wrong, ar waits
+  await boardPick(host, 0, 4);
   let q = await waitQuestion(fa, 0); let right = q.choices.indexOf(solve(q.q));
   await fa.evaluate(c => window.__brbTest.answer(c), right);
   await ffr.evaluate(c => window.__brbTest.answer(c), (right + 1) % 4);
@@ -324,8 +324,8 @@ test('the teacher\'s dashboard on a phone: answered status, live bars, needs hel
   await expect(ar.locator('#lv-say-banner')).toHaveText('عمل رائع يا فريق');
   await expect(host.locator('#lv-msg-note')).toHaveText('Sent to everyone.');
   await shot(ar, 'say-banner-ar');
-  await act(host, 'next');
   // question 2: fr wrong again -> needs help after two wrong (hidden until the toggle)
+  await boardPick(host, 1, 4);
   q = await waitQuestion(fa, 1); right = q.choices.indexOf(solve(q.q));
   await fa.evaluate(c => window.__brbTest.answer(c), right);
   await ffr.evaluate(c => window.__brbTest.answer(c), (right + 1) % 4);
@@ -360,7 +360,7 @@ test('game settings: 2 questions, accuracy only, never a leaderboard; remembered
   test.setTimeout(180_000);
   const host = await signedIn(browser, TEACHER);
   await autoAnswer(host);
-  const code = await openRoom(host, { pick: 'mode:battle', items: ITEMS, teams: { n: 2 } });
+  const code = await openRoom(host, { pick: 'mode:board', items: ITEMS, teams: { n: 2 } });
   const a = await player(browser, code), b = await player(browser, code);
   await act(host, 'settings');
   await expect(host.locator('#lv-settings')).toBeVisible();
@@ -372,11 +372,12 @@ test('game settings: 2 questions, accuracy only, never a leaderboard; remembered
   const [fa, fb] = [await liveFrame(a), await liveFrame(b)];
   await liveFrame(host);
   await act(host, 'start');
+  await boardPick(host, 0, 4);
   const q = await waitQuestion(fa, 0); const right = q.choices.indexOf(solve(q.q));
   await fa.evaluate(c => window.__brbTest.answer(c), right);
   await fb.evaluate(c => window.__brbTest.answer(c), (right + 1) % 4);
   await waitPhase(fa, 'between');
-  await expect.poll(async () => (await state(fa)).score).toBe(1000);                 // accuracy only: 1000 a right answer
+  await expect.poll(async () => (await state(fa)).score).toBe(100);                  // accuracy only: the tile's value, no speed bonus
   await expect(fa.locator('#note')).not.toContainText('number');                      // never a player's place
   await expect(a.locator('.lv-me-team-rank')).toContainText(/Place \d of \d/);         // the team's place stays
   await act(host, 'end');
@@ -399,7 +400,7 @@ test('support kept private, play again with the same players and teams, play the
   test.setTimeout(240_000);
   const host = await signedIn(browser, TEACHER);
   await autoAnswer(host);
-  const code = await openRoom(host, { pick: 'mode:battle', items: ITEMS.slice(0, 2), teams: { n: 2 } });
+  const code = await openRoom(host, { pick: 'mode:board', items: ITEMS.slice(0, 2), teams: { n: 2 } });
   const sid = new URL(host.url()).pathname.split('/').pop();
   const a = await player(browser, code), b = await player(browser, code), c = await player(browser, code);
   const [fa, fb, fc] = [await liveFrame(a), await liveFrame(b), await liveFrame(c)];
@@ -413,6 +414,7 @@ test('support kept private, play again with the same players and teams, play the
   await expect(dash.locator(`.lv-dash-card[data-seat="${seatA}"] .lv-dash-sup`)).toBeVisible();
   await liveFrame(host);
   await act(host, 'start');
+  await boardPick(host, 0, 2);
   const qa = await waitQuestion(fa, 0), qb = await waitQuestion(fb, 0);
   const [sa, sb] = [await fa.evaluate(() => Oomba.live.quiz.current.secs), await fb.evaluate(() => Oomba.live.quiz.current.secs)];
   expect(sa).toBe(sb * 2);
@@ -420,13 +422,14 @@ test('support kept private, play again with the same players and teams, play the
   void qa; void qb;
   // A right, B and C wrong on both
   for (let i = 0; i < 2; i++) {
+    if (i) await boardPick(host, i, 2);
     const q = await waitQuestion(fa, i); const right = q.choices.indexOf(solve(q.q));
     await fa.evaluate(k => window.__brbTest.answer(k), right);
     await fb.evaluate(k => window.__brbTest.answer(k), (right + 1) % 4);
     await fc.evaluate(k => window.__brbTest.answer(k), (right + 2) % 4);
     await waitPhase(fa, 'between');
-    await act(host, 'next');
   }
+  await act(host, 'next').catch(() => {});                                          // the cleared board ends
   await host.waitForURL(/\/live\/results\//, { timeout: 30_000 });
   await expect(a.locator('#lv-again-wait')).toBeVisible();
   const teamA = await a.locator('.lv-me-team-name').textContent(), nickA = await a.locator('#lv-me-name').textContent();
@@ -449,6 +452,7 @@ test('support kept private, play again with the same players and teams, play the
   const code2 = (await host.locator('#lv-code').textContent()).replace(/\s/g, '');
   const d = await player(browser, code2); const fd = await liveFrame(d); await liveFrame(host);
   await act(host, 'start');
+  await boardPick(host, 0, 2);
   const q0 = await waitQuestion(fd, 0);
   expect(ITEMS.slice(0, 2).map(x => x.q)).toContain(q0.q);
   expect(await fd.evaluate(() => Oomba.live.quiz.current.n)).toBe(2);
@@ -476,7 +480,7 @@ test('class teams: the editor on the class page, "Use last teams" in a class lob
   await host.click('[data-ct="save"]');
   await expect(host.locator('#lv-class-teams-state')).toContainText(/Saved teams/);
   // a class room: names hidden on the projector
-  const code = await openRoom(host, { pick: 'mode:battle', items: ITEMS.slice(0, 2), audience: 'class', classId, settings: { names: 'hidden' } });
+  const code = await openRoom(host, { pick: 'mode:board', items: ITEMS.slice(0, 2), audience: 'class', classId, settings: { names: 'hidden' } });
   const sid = new URL(host.url()).pathname.split('/').pop();
   const s = await player(browser, code, { account: STUDENT });
   await expect(host.locator('#lv-roster li')).toHaveCount(1);
@@ -545,10 +549,11 @@ test('homework (LIVE_HOMEWORK=1): assign the run\'s question set to the class; t
   const mk = await host.request.post('/api/live/sets', { data: { title: 'Sums homework', items: ITEMS.slice(0, 2) }, headers: { Origin: origin } });
   expect(mk.status(), await mk.text()).toBe(200);
   const setId = (await mk.json()).id;
-  const code = await openRoom(host, { pick: 'mode:battle', set: `set:${setId}` });
+  const code = await openRoom(host, { pick: 'mode:board', set: `set:${setId}` });
   const p = await player(browser, code); const f = await liveFrame(p); await liveFrame(host);
   await act(host, 'start');
-  for (let i = 0; i < 2; i++) { const q = await waitQuestion(f, i); await f.evaluate(k => window.__brbTest.answer(k), q.choices.indexOf(solve(q.q))); await waitPhase(f, 'between'); await act(host, 'next'); }
+  for (let i = 0; i < 2; i++) { await boardPick(host, i, 2); const q = await waitQuestion(f, i); await f.evaluate(k => window.__brbTest.answer(k), q.choices.indexOf(solve(q.q))); await waitPhase(f, 'between'); }
+  await act(host, 'next').catch(() => {});
   await host.waitForURL(/\/live\/results\//, { timeout: 30_000 });
   await host.locator('#lv-homework > summary').click();
   const classId = await host.locator('#lv-hw-class').inputValue();

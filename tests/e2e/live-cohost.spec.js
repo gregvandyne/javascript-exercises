@@ -1,5 +1,5 @@
 // Oomba Live part 4, end to end: co-hosts (docs/decisions.md "Oomba Live, part 4"; protocol: docs/live-protocol.md
-// "Part 4"). The demo teacher (Tia's role) hosts Question Battle for the Demo Class on the projector and on her phone's
+// "Part 4"). The demo teacher (Tia's role) hosts Brain Board for the Demo Class on the projector and on her phone's
 // Teacher view; a second teacher of the demo school, not on the class (Tom), is invited from the projector's gated
 // Co-hosts dialog, sees the invite on /live, accepts on his phone, and gets the controls without student details; he
 // pauses, the student's phone pauses, Tia's Teacher view says who did it; adult names never show on the student's
@@ -7,7 +7,7 @@
 // The test server runs with LIVE_HANDOFF_SECS=3 (playwright.config.js). COHOST_SHOTS=<dir> (or LIVE_SHOTS) saves the screenshots.
 import { test, expect } from '@playwright/test';
 import path from 'node:path';
-import { login, signup, uniq, ADMIN, autoAnswer } from './helpers.js';
+import { login, signup, uniq, ADMIN, autoAnswer, boardPick } from './helpers.js';
 
 const SHOTS = process.env.COHOST_SHOTS || process.env.LIVE_SHOTS || '';
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`) }); };
@@ -35,12 +35,12 @@ async function secondTeacher(browser, rosterName = 'Tom Teacher') {
   await a.context().close();
   return { page, ...who, rosterName };
 }
-/** Tia's class room for the Demo Class (Question Battle). -> code */
+/** Tia's class room for the Demo Class (Brain Board; Question Battle is off the site: game-focus.js REMOVED_GAMES). -> code */
 async function classRoom(host) {
   await host.goto('/live?in=hr');
   const classId = await host.locator('#lv-class option').first().getAttribute('value');
   const origin = new URL(host.url()).origin;
-  const r = await host.request.post('/api/live/sessions', { data: { pick: 'mode:battle', items: ITEMS, audience: 'class', classId, replace: true }, headers: { Origin: origin } });
+  const r = await host.request.post('/api/live/sessions', { data: { pick: 'mode:board', items: ITEMS, audience: 'class', classId, replace: true }, headers: { Origin: origin } });
   expect(r.status(), await r.text()).toBe(200);
   await host.goto((await r.json()).redirect);
   return { code: (await host.locator('#lv-code').textContent()).replace(/\s/g, ''), sid: host.url().split('/live/host/')[1] };
@@ -70,9 +70,9 @@ async function inviteFromProjector(host, name) {
   await expect(host.locator('#lv-cohosts-list')).toContainText(name);
 }
 async function accept(page, sid) {
-  await page.goto('/live?in=hr');
-  await expect(page.locator(`[data-lv-cohost-invite="${sid}"]`)).toBeVisible();
-  await page.locator(`[data-lv-cohost-invite="${sid}"] a`).click();
+  // The invite's own page. (The /live landing used to list it too; a co-host with no class of their own now gets
+  // "Make a class" at /live since live games start in the Hub, so the invite is opened directly here.)
+  await page.goto(`/live/cohost/${sid}`);
   await page.waitForURL(new RegExp(`/live/cohost/${sid}`));
 }
 
@@ -107,6 +107,7 @@ test('invite -> accept -> the co-host pauses -> the host sees who did it -> the 
   await shot(tom.page, 'cohost-controls');
   // Tia starts; Tom pauses; Mia's phone pauses; Tia's Teacher view says who
   await host.locator('#lv-controls [data-lv-act="start"]').click();
+  await boardPick(host);                                             // a question opens: Pause is for an open question
   await expect(tom.page.locator('.lv-dash-acts [data-lv-act="pause"]')).toBeVisible({ timeout: 40_000 });
   await tom.page.locator('.lv-dash-acts [data-lv-act="pause"]').click();
   await expect(mia.locator('#lv-phase')).toContainText('Paused');
@@ -166,6 +167,7 @@ test('handoff: the host leaves, the co-host becomes host after the grace, ends t
   await Promise.all([tom.page.waitForURL(new RegExp(`/live/host/${sid}/dash`)), tom.page.click('#lv-cohost-accept [type=submit]')]);
   await expect(tom.page.locator('#lv-dash-role')).toContainText('Co-host');
   await host.locator('#lv-controls [data-lv-act="start"]').click();
+  await boardPick(host);                                             // a question opens: Pause is for an open question
   await expect(tom.page.locator('.lv-dash-acts [data-lv-act="pause"]')).toBeVisible({ timeout: 40_000 });
   // Tia closes her projector: away, then (LIVE_HANDOFF_SECS) Tom is host
   await host.context().close();

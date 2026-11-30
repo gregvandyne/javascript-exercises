@@ -328,9 +328,10 @@ function classroomSection(req) {
  *  player (views/see-it.js videoLink; without script, the video file), or goes to the game's own page for the games anyone
  *  may try. Who may use a tool is still teacher-tools.js freeToolAccess (the Manipulatives, Figures: free for every
  *  teacher), toolAccess (Oomba) and homeroom.js canUse (the Hub).
- *  plan: a Teacher plan tool (the Hub), "Available with the Teacher plan" under its card, as on the homepage, whether
- *  or not paid plans are on for everyone yet; the line links to /plans only while that page is there. free: a tool free
- *  for every teacher (the Manipulatives and their rooms, Figures): "Free for every teacher", as on the homepage. No amount here: prices are on /plans only.
+ *  hub: the Hub, free for every teacher (docs/decisions.md "The Hub is free for every teacher"): "Free for every teacher.
+ *  Ask Oomba is part of the Teacher plan." (landing.plan.hub), as on the homepage. free: a tool free for every teacher
+ *  (the Manipulatives and their rooms, Figures): "Free for every teacher", as on the homepage. No amount here: prices
+ *  are on /plans only.
  *  Grammar Lab only while it is open to every visitor (compare.js grammarCompareOn, the gate /compare and "/" use). */
 const how = name => ({ name, src: `/img/how/${name}-d-1024.webp`, srcset: `/img/how/${name}-d-1024.webp 1024w, /img/how/${name}-d-2048.webp 2048w`, w: 1024, h: 640,
   dark: fs.existsSync(new URL(`${name}-dark-d-1024.webp`, HOW_DIR)) ? `/img/how/${name}-dark-d-1024.webp 1024w, /img/how/${name}-dark-d-2048.webp 2048w` : null,
@@ -350,7 +351,7 @@ export const TOOLS_PREVIEW = 6;
 /** id, icon, picture, and the words: k (own keys under teachers.tools.<id>) or h/p/alt keys of the homepage's.
  *  video: the tool's one-minute video (views/see-it.js VIDEOS) its card plays. */
 export const TOOL_CARDS = [
-  { id: 'hub', icon: '🏫', pic: hubShot(), h: 'landing.hub.kicker', p: 'landing.hub.lead', alt: 'landing.hub.shotAlt', plan: true, video: 'hub-promo',
+  { id: 'hub', icon: '🏫', pic: hubShot(), h: 'landing.hub.kicker', p: 'landing.hub.lead', alt: 'landing.hub.shotAlt', hub: true, video: 'hub-promo',
     staff: '/classes', open: 'teachers.tools.dash.open', can: u => H.canUse(u) },
   { id: 'board', icon: '🧮', pic: how('tools-board'), free: true, video: 'manipulatives', staff: '/manipulatives', can: u => !!freeToolAccess(u, config.manipulatives) },
   { id: 'room', icon: '📡', pic: how('tools-live'), free: true, video: 'room', staff: '/manipulatives', can: u => !!freeToolAccess(u, config.manipulatives) },
@@ -377,7 +378,6 @@ function toolsShowcase(req) {
   const t = req.t;
   const cards = toolCardsNow();
   if (!cards.length) return '';
-  const planLine = familiesOn(req) ? String(tHtml(t, 'landing.plan.on', { plans: '/plans' })) : String(tHtml(t, 'landing.plan.on', { plans: '/plans' })).replace(/<\/?a\b[^>]*>/g, '');
   const card = (c, i) => {
     const k = `teachers.tools.${c.id}`, hk = c.h || `${k}.h`, pk = c.p || `${k}.p`, ak = c.alt || `${k}.alt`, vars = c.vars ? c.vars(req) : {};
     const staff = !!req.user && !!c.can && c.can(req.user);
@@ -388,7 +388,7 @@ function toolsShowcase(req) {
     return html`<article class="lp-card lp-tool lp-s2" id="tool-${c.id}" style="--edge:${EDGES[i % EDGES.length]}">
       <div class="lp-pic">${toolPic(req, c, '(min-width: 1100px) 370px, (min-width: 1000px) 30vw, (min-width: 620px) 46vw, 92vw', { alt: t(ak) })}</div>
       <div class="lp-tx">${raw(`<h3${fb(t, hk)}>`)}${ico(c.icon, { size: 28, lazy: true })} ${t(hk, vars)}${raw('</h3>')}${el(t, 'p', pk, vars)}
-      ${c.plan ? html`<p class="lp-plan"${fb(t, 'landing.plan.on')}>${raw(planLine)}</p>` : c.free ? el(t, 'p', 'landing.plan.free', {}, ' class="lp-plan"') : ''}${link}</div>
+      ${c.hub ? el(t, 'p', 'landing.plan.hub', {}, ' class="lp-plan"') : c.free ? el(t, 'p', 'landing.plan.free', {}, ' class="lp-plan"') : ''}${link}</div>
     </article>`;
   };
   const first = cards.slice(0, TOOLS_PREVIEW), rest = cards.slice(TOOLS_PREVIEW);

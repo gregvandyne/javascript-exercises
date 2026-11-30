@@ -1,7 +1,6 @@
 // Fixes from watching simulated classes use the site (a new teacher, a school admin, a student, a live class):
 // - "Open the room" with an old room still open asks first (which game, started or not, players connected) and never
 //   drops the teacher into the old game; late students can be let in from the main controls during the game.
-// - Tug of Math opened from a Grade 4 class starts at Grade 4.
 // - A class code typed in /join, and a game code typed in the class-code box, each point to the right place.
 // - A student's class page says when the teacher's live game is open; "Play as a guest" in a class room says why not.
 // - A school admin adding an existing account sends an invite: nobody is staff until they accept.
@@ -43,15 +42,12 @@ test('an old open room: the landing says what is open and asks; End it opens the
   await openLiveRoom(t);
   await t.waitForURL(/\/live\/host\//);
   const firstHost = t.url();
-  // Tug picked from the class: its grade is the class's (Grade 4), not Grade 3
+  // a second game for the class: Brain Board with the question bank (it was Tug of Math, now off the site:
+  // services/game-focus.js REMOVED_GAMES); one signed-in student is enough to start it below
   await t.goto(`/live?class=${cls}&in=hr`);
-  await t.locator('label.lv-pick', { has: t.locator('input[value="mode:tug"]') }).click();
+  await t.locator('label.lv-pick', { has: t.locator('input[value="mode:board"]') }).click();
   await liveStep(t, 'questions');
-  await expect(t.locator('#lv-tug-grade')).toHaveValue('4');
-  await expect(t.locator('#lv-tug-class-grade')).toContainText('Your class: Grade 4');
-  // Game settings: no second "Time per question" / "Number of questions" for a game with its own
-  await expect(t.locator('#lv-ls-secs')).toBeHidden();
-  await expect(t.locator('#lv-ls-count')).toBeHidden();
+  await expect(t.locator('#lv-sets')).toBeVisible();
   let dialogs = 0; t.on('dialog', d => { dialogs++; d.dismiss(); });   // the browser's own box: never
   await openLiveRoom(t);
   const box = t.locator('#lv-open-old');
