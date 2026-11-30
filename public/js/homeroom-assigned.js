@@ -4,8 +4,8 @@
 // with no students or nobody signed in (the list, public/js/homeroom-assigned-list.js):
 //   - Hub handouts by who has them (Whole class, each group, then students), each with its icon and title, how many
 //     have it, the due date, the instructions in short and progress (done, started, not started), and Take back (POST
-//     /api/homeroom/:id/handouts/:clid/remove, off every desk: the class lesson is marked removed, students' saved work
-//     stays);
+//     /api/homeroom/:id/handouts/:clid/remove, off every desk: the class lesson is marked removed, students' work is
+//     kept and comes back when the same activity is handed out again: services/lessons.js assignAgain);
 //   - "Assigned in Overview": class lessons assigned from the class page, each with Remove from class (POST
 //     /api/class-lessons/:id/delete, the class page's own; the work is kept and comes back if assigned again).
 // Both ask first in the app's own dialog (app.js ask). The list follows the board's handouts (every hand-out and Take back

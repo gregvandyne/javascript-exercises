@@ -2541,11 +2541,11 @@
         "remove": "Remover da turma",
         "removeLabel": "Remover {title} da turma",
         "askTake": "Recolher {title} de {who}?",
-        "askTakeText": "Os alunos deixam de ter isso na carteira; o trabalho salvo deles fica guardado.",
+        "askTakeText": "Sai das carteiras deles. O trabalho fica guardado e volta se você entregar de novo.",
         "askToolText": "Os alunos deixam de ter isso na carteira.",
         "askRemove": "Remover {title} desta turma?",
-        "askRemoveText": "Os alunos não vão mais ver. O trabalho salvo fica guardado e volta se você atribuir de novo.",
-        "removed": "Removido da turma. O trabalho dos alunos fica guardado.",
+        "askRemoveText": "Sai das carteiras deles. O trabalho fica guardado e volta se você atribuir ou entregar de novo.",
+        "removed": "Removido da turma. O trabalho dos alunos fica guardado e volta se você atribuir de novo.",
         "handedTo": "Distribuído para {who}",
         "handed": "Distribuído",
         "see": "Ver o que foi distribuído",
@@ -13249,7 +13249,12 @@
       "answers": "Respostas e comentários recentes",
       "feedback": "Comentário do professor",
       "noAnswers": "Ainda não há respostas escritas.",
-      "noLive": "Ainda não há aulas ao vivo."
+      "noLive": "Ainda não há aulas ao vivo.",
+      "removedH": "Recolhido ou removido",
+      "removedText": "Não está mais na turma, então não conta em Trabalho feito nem na Pontuação. O trabalho fica guardado e volta se você entregar ou atribuir de novo.",
+      "removedWhen": "Situação",
+      "takenBack": "Recolhido",
+      "removed": "Removido"
     },
     "dash": {
       "showNames": "Mostrar nomes da lista da turma",
@@ -17249,7 +17254,7 @@
       "forLater": "{title} foi distribuído para a turma. Quem entrar vai receber.",
       "done": "{title} está em {count, plural, one {# carteira} other {# carteiras}}.",
       "removedOne": "Tirado dessa carteira.",
-      "removedAll": "Removido de todas as carteiras. O trabalho dos alunos fica guardado."
+      "removedAll": "Removido de todas as carteiras. O trabalho dos alunos fica guardado e volta se você entregar de novo."
     },
     "lessons": {
       "handedOut": "{title} está em {count, plural, one {# carteira} other {# carteiras}}.",

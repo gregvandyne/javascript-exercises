@@ -162,7 +162,7 @@ export const HELP = Object.freeze({
   'hub-assigned': { title: 'See or take back what\'s assigned', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),
     step('Tap {b:js.homeroom.hub.rail.assigned} on the rail: everything students have from this class now, by Whole class, each group and each student, with due dates and how many are done.'),
-    step('Tap {b:js.homeroom.assigned.takeBack} on a handout and say yes: students lose it from their desks and their saved work stays. Lessons assigned in Overview have {b:js.homeroom.assigned.remove} instead.'),
+    step('Tap {b:js.homeroom.assigned.takeBack} on a handout and say yes: it leaves their desks. Their work is kept, and it comes back if you hand it out again. Lessons assigned in Overview have {b:js.homeroom.assigned.remove} instead.'),
   ] },
   // Teaching tools: where a teacher makes something new, and where it is afterwards (teachers have no Build page).
   'make-something': { title: 'Make an activity, worksheet or other material', steps: [

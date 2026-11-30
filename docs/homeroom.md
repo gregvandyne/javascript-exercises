@@ -67,8 +67,9 @@ Teachers the Hub is not on for (HOMEROOM off, or not on HOMEROOM_USERS) keep tod
   - **Assigned** (docs/decisions.md "Hub: the Assigned drawer"): everything students have from the class now, with no
     students or nobody signed in too, its count on the rail. Hub handouts by who (Whole class, each group, then
     students), each with its icon, title, how many have it, the due date, the instructions in short and progress (done,
-    started, not started), and Take back (off every desk; their saved work stays); then "Assigned in Overview", the class
-    lessons assigned from the class page, with Remove from class. Both ask first in the app's dialog. Every hand-out (a
+    started, not started), and Take back (off every desk; their work is kept and comes back if the same activity is
+    handed out again); then "Assigned in Overview", the class lessons assigned from the class page, with Remove from
+    class. Both ask first in the app's dialog. Every hand-out (a
     tap, a drag, Select or the chat) says "Handed out to Whole class · See what's assigned", the button opening it.
   - More: Students sign in (while live), Aides, Sub link for today, K-2 desks, Parents' view, Students draw on the room,
     Show me around, Host a live lesson, and whatever did not fit in the dock.

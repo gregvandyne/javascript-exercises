@@ -78,6 +78,14 @@ export function assign(u, { classId, what, unit, band = null, topic = null, stud
   const title = titleFor(w, roomTitle);
   try {
     const r = tx(() => {
+      // The same work (the same snapshot) given to the class before and removed (taken back in the Hub, Remove from
+      // class) comes back as it was (lessons.js assignAgain) instead of a fresh lesson.
+      const back = L.assignAgain(u, c.id, { kind: 'grammar', stepKind: L.GRAMMAR_KIND, items: JSON.stringify(w.items) }, { title, body, dueAt: d, students: Array.isArray(students) ? students : [] });
+      if (back && !back.ok) throw Object.assign(new Error('assign'), { r: back });
+      if (back) {
+        audit(u.id, 'grammarLab.assign', c.id, { lesson: back.classLesson.lesson_id, what: w.items.what, unit: w.items.unit, restored: true });
+        return ok({ lesson: L.getLesson(back.classLesson.lesson_id), classLesson: back.classLesson, step: L.getStep(back.stepId), title, n: w.items.topics.length, restored: true });
+      }
       const made = L.createLesson(u, c.school_id, { title, kind: 'grammar', subject: 'ela', grade: (GL.band(w.unit.band) || {}).grades || '' });
       if (!made.ok) throw Object.assign(new Error('lesson'), { r: made });
       const step = L.addGrammarStep(u, made.lesson.id, { title, items: w.items, body });

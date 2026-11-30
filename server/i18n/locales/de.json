@@ -2541,11 +2541,11 @@
         "remove": "Aus Klasse entfernen",
         "removeLabel": "{title} aus der Klasse entfernen",
         "askTake": "{title} von {who} zurücknehmen?",
-        "askTakeText": "Es verschwindet von den Tischen der Kinder; ihre gespeicherte Arbeit bleibt erhalten.",
+        "askTakeText": "Es verschwindet von ihren Tischen. Ihre Arbeit bleibt erhalten und kommt zurück, wenn du es wieder austeilst.",
         "askToolText": "Es verschwindet von den Tischen der Kinder.",
         "askRemove": "{title} aus dieser Klasse entfernen?",
-        "askRemoveText": "Die Kinder sehen es nicht mehr. Ihre gespeicherte Arbeit bleibt erhalten und kommt zurück, wenn du es wieder zuweist.",
-        "removed": "Aus der Klasse entfernt. Die Arbeit der Kinder bleibt erhalten.",
+        "askRemoveText": "Es verschwindet von ihren Tischen. Ihre Arbeit bleibt erhalten und kommt zurück, wenn du es wieder zuweist oder austeilst.",
+        "removed": "Aus der Klasse entfernt. Die Arbeit der Kinder bleibt erhalten und kommt zurück, wenn du es wieder zuweist.",
         "handedTo": "Ausgeteilt an {who}",
         "handed": "Ausgeteilt",
         "see": "Verteiltes ansehen",
@@ -13248,7 +13248,12 @@
       "answers": "Neueste Antworten und Rückmeldungen",
       "feedback": "Rückmeldung der Lehrkraft",
       "noAnswers": "Noch keine schriftlichen Antworten.",
-      "noLive": "Noch keine Live-Lektionen."
+      "noLive": "Noch keine Live-Lektionen.",
+      "removedH": "Zurückgenommen oder entfernt",
+      "removedText": "Nicht mehr in der Klasse, daher nicht in „Erledigt“ oder der Punktzahl. Die Arbeit bleibt erhalten und kommt zurück, wenn du es wieder austeilst oder zuweist.",
+      "removedWhen": "Status",
+      "takenBack": "Zurückgenommen",
+      "removed": "Entfernt"
     },
     "dash": {
       "showNames": "Namen aus der Klassenliste zeigen",
@@ -17248,7 +17253,7 @@
       "forLater": "{title} ist an die Klasse ausgeteilt. Wer der Klasse beitritt, bekommt es.",
       "done": "{title} liegt auf {count, plural, one {# Tisch} other {# Tischen}}.",
       "removedOne": "Von diesem Tisch genommen.",
-      "removedAll": "Von allen Tischen entfernt. Die Arbeit der Kinder bleibt erhalten."
+      "removedAll": "Von allen Tischen entfernt. Die Arbeit der Kinder bleibt erhalten und kommt zurück, wenn Sie es wieder austeilen."
     },
     "lessons": {
       "handedOut": "{title} liegt auf {count, plural, one {# Tisch} other {# Tischen}}.",

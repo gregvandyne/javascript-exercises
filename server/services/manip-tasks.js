@@ -119,6 +119,14 @@ export function makeAssignment(u, c, { tasks, count, students = [], dueAt = null
   const p = cleanPick({ tasks, count }); if (!p.ok) return p;
   const first = taskOf(p.tasks[0]), title = titleOf(p.tasks);
   try { return tx(() => {
+    // The same practice (tasks and count) given to the class before and removed (taken back in the Hub, Remove from
+    // class) comes back with its students' tries (lessons.js assignAgain) instead of a fresh lesson.
+    const back = L.assignAgain(u, c.id, { kind: 'manip', stepKind: L.MANIP_KIND, items: JSON.stringify({ v: 1, tasks: p.tasks, n: p.n }) }, { title, body, dueAt, opensAt, students });
+    if (back && !back.ok) throw Object.assign(new Error('assign'), { r: back });
+    if (back) {
+      audit(u.id, 'manip.assign', c.id, { lesson: back.classLesson.lesson_id, tasks: p.tasks, n: p.n, restored: true, ...(students.length ? { students: students.length } : {}) });
+      return ok({ lesson: L.getLesson(back.classLesson.lesson_id), classLesson: back.classLesson, step: L.getStep(back.stepId), n: p.n * p.tasks.length, title, restored: true });
+    }
     const made = L.createLesson(u, c.school_id, { title, kind: 'manip', subject: 'math', grade: first.task.grade === 'K' ? 'K' : first.task.grade });
     if (!made.ok) throw Object.assign(new Error('lesson'), { r: made });
     const step = L.addManipStep(u, made.lesson.id, { title, items: { v: 1, tasks: p.tasks, n: p.n }, body });

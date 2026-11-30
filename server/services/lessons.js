@@ -834,6 +834,31 @@ export function unassign(u, clId) {
   audit(u.id, 'lesson.unassign', cl.class_id, { lesson: cl.lesson_id });
   return ok();
 }
+/**
+ * The same one-step activity given to a class again (a game or a teacher's set, Manipulatives practice, Grammar Lab
+ * work: each makes a hidden lesson of its own every time, so assign alone never finds the old one): bring back the class
+ * lesson it had before, which was removed (taken back in the Hub, or Remove from class), with its students' work,
+ * instead of making a fresh one. The same activity is a removed class lesson of this class whose lesson has this kind
+ * and exactly one step of this step kind, game, options and items (a set's options; a snapshot's items). The newest
+ * removed one wins; keep(classLessonId) lets the caller skip some (a Homeroom lesson's versions are their own).
+ * The lesson and step take the new title, summary and the teacher's words; dates and students are assign's (the list
+ * is replaced). -> null (nothing to bring back: the caller makes a fresh one) | assign's result ({ restored: true, workBack, stepId })
+ */
+export function assignAgain(u, classId, { kind, stepKind, gameId = null, options = '', items = '' }, { title, summary = null, body = '', dueAt = null, opensAt = null, students = [], keep = () => true } = {}) {
+  const opts = (stepKind === 'game' ? cleanOptions(options) : null) ?? String(options || '');
+  const twins = q.all(`SELECT cl.id, cl.lesson_id, s.id step_id FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id AND l.kind=? AND l.archived_at IS NULL
+    JOIN lesson_steps s ON s.lesson_id=l.id AND s.kind=? AND s.game_id IS ? AND COALESCE(s.options,'')=? AND COALESCE(s.items,'')=?
+    WHERE cl.class_id=? AND cl.removed_at IS NOT NULL AND (SELECT COUNT(*) FROM lesson_steps x WHERE x.lesson_id=l.id)=1
+      AND NOT EXISTS (SELECT 1 FROM class_lessons y WHERE y.class_id=cl.class_id AND y.lesson_id=cl.lesson_id AND y.removed_at IS NULL)
+    ORDER BY cl.removed_at DESC, cl.id`, kind, stepKind, gameId || null, opts, String(items || ''), classId);
+  const twin = twins.find(x => keep(x.id)); if (!twin) return null;
+  const r = assign(u, classId, twin.lesson_id, { dueAt, opensAt, students });
+  if (!r.ok) return r;
+  if (title) q.run('UPDATE lessons SET title=?, updated_at=? WHERE id=?', clip(title, 100), now(), twin.lesson_id);
+  if (summary !== null) q.run('UPDATE lessons SET summary=? WHERE id=?', clip(summary, 200), twin.lesson_id);
+  q.run('UPDATE lesson_steps SET title=COALESCE(?, title), body=? WHERE id=?', title ? clip(title, 100) : null, clipText(body, 4000), twin.step_id);
+  return ok({ ...r, classLesson: getClassLesson(twin.id), stepId: twin.step_id });
+}
 export function reorderAssignment(u, clId, dir) {
   const cl = getClassLesson(clId); if (!cl || !managed(u, cl.class_id)) return fail('notFound');
   shift('class_lessons', cl.id, dir, 'class_id=? AND unit_id IS ? AND removed_at IS NULL', [cl.class_id, cl.unit_id || null]);

@@ -2540,11 +2540,11 @@
         "remove": "從班級移除",
         "removeLabel": "從班級移除{title}",
         "askTake": "要從{who}收回{title}嗎？",
-        "askTakeText": "會從學生的座位上消失；他們已儲存的作品會保留。",
+        "askTakeText": "會從他們的座位上消失。作品會保留，再發一次就會回來。",
         "askToolText": "會從學生的座位上消失。",
         "askRemove": "要從這個班級移除{title}嗎？",
-        "askRemoveText": "學生將不會再看到它。已儲存的作品會保留，再次指派時會回來。",
-        "removed": "已從班級移除。學生的作品會保留。",
+        "askRemoveText": "會從他們的座位上消失。作品會保留，再次指派或發下去時就會回來。",
+        "removed": "已從班級移除。學生的作品會保留，再次指派時就會回來。",
         "handedTo": "已發給{who}",
         "handed": "已發出",
         "see": "查看已發出的",
@@ -13247,7 +13247,12 @@
       "answers": "最近的回答與回饋",
       "feedback": "老師的回饋",
       "noAnswers": "尚無書面回答。",
-      "noLive": "還沒有即時課程。"
+      "noLive": "還沒有即時課程。",
+      "removedH": "已收回或已移除",
+      "removedText": "已不在班級中，所以不計入完成進度和得分。作品會保留，再次發下去或指派時就會回來。",
+      "removedWhen": "狀態",
+      "takenBack": "已收回",
+      "removed": "已移除"
     },
     "dash": {
       "showNames": "顯示班級名單上的姓名",
@@ -17247,7 +17252,7 @@
       "forLater": "{title}已發給全班。之後加入的學生會收到。",
       "done": "{title} 已發到 {count} 個座位。",
       "removedOne": "已從那個座位拿走。",
-      "removedAll": "已從所有座位移除。學生的作品會保留。"
+      "removedAll": "已從所有座位移除。學生的作品會保留，再發一次就會回來。"
     },
     "lessons": {
       "handedOut": "{title} 已發到 {count} 個座位。",

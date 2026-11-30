@@ -71,7 +71,14 @@ router.get('/class/:id/student/:uid', requireUser, (req, res) => {
           <td data-label="${t('gradebook.workDone')}">${x.na ? notAssigned : x.locked ? html`<span class="chip-s">${ico('🔒', { size: 18 })} ${t('lessons.class.opensOn', { date: f.day(cl.opens_at, SHORT) })}</span>` : html`<span class="gb-num" dir="ltr">${x.done}/${x.total}</span>`}</td>
           <td data-label="${t('gradebook.score')}">${x.na ? notAssigned : x.locked ? html`<span class="muted">–</span>` : pts(x.score)}</td>
           <td data-label="${t('gradebook.student.due')}">${cl.due_at ? html`<span class="nw">${f.day(cl.due_at, SHORT)}</span> ` : html`<span class="muted">–</span>`}${lateChip(x)}</td></tr>`)}</tbody></table></div>`
-        : html`<p class="muted">${t('progress.gradebook.noLessons')}</p>`}</section>
+        : html`<p class="muted">${t('progress.gradebook.noLessons')}</p>`}
+      ${rep.removed.length ? html`<h3 class="sp-removedh" id="sp-removed-h">${t('gradebook.student.removedH')}</h3>
+        <p class="small muted">${t('gradebook.student.removedText')}</p>
+        <div class="gbwrap" tabindex="0" role="region" aria-labelledby="sp-removed-h"><table class="tbl sp-table sp-removed">
+        <thead><tr><th scope="col">${t('gradebook.student.lesson')}</th><th scope="col">${t('gradebook.workDone')}</th><th scope="col">${t('gradebook.student.removedWhen')}</th></tr></thead>
+        <tbody>${rep.removed.map(r => html`<tr><th scope="row" dir="auto">${r.title}</th>
+          <td data-label="${t('gradebook.workDone')}"><span class="gb-num" dir="ltr">${r.done}/${r.total}</span></td>
+          <td data-label="${t('gradebook.student.removedWhen')}"><span class="chip-s">${t(r.takenBack ? 'gradebook.student.takenBack' : 'gradebook.student.removed')}</span> <span class="nw">${f.day(r.removed_at, SHORT)}</span></td></tr>`)}</tbody></table></div>` : ''}</section>
     <section class="panel" id="score" aria-labelledby="sp-score-h"><h2 id="sp-score-h">${ico('🎯', { size: 28 })} ${t('gradebook.student.scoreH')}</h2>
       <p class="small muted">${t('gradebook.help.score')} ${t('gradebook.help.scoreGames')}</p>
       ${scored.length ? html`<div class="gbwrap" tabindex="0" role="region" aria-labelledby="sp-score-h"><table class="tbl sp-table sp-items">
