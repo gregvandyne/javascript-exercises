@@ -1,6 +1,6 @@
 // The Hub's top bar stays on one row at desktop widths, in a real browser (public/css/class-views.css, public/js/class-views.js
 // fit()): with today's day plan running (the plan pill), a live game going (the "Live: <Game> N joined of M" pill) and
-// the Oomba chat open beside the page, at 1440 x 716, 1280 x 720 and 1024 x 768, the Hub / Classroom / Dashboard tabs
+// the Oomba chat open beside the page, at 1440 x 716, 1280 x 720 and 1024 x 768, the Overview / Hub / Dashboard tabs
 // share the class switcher's row, the bar is one row tall, nothing scrolls sideways, the live pill's End button and
 // its count are whole, and the pills carry their full words in title and aria-label. Without the chat too, from 1024
 // to 1920, and with the plan's yellow Time's up. Tablets (820) and phones (390) keep their own two-row bar.

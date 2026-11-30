@@ -192,12 +192,12 @@ test('the teacher: Choose a book, hand it out, the board\'s step, Today, the 3 n
   assert.match(await page.locator(`.hr-desk[data-sid="${kids[0].id}"]`).textContent(), /Done/);
   await shot(page, 'teacher-board-1366');
   // Today at a glance: each Reading handout's students, alphabetical, with their step and score
-  await page.click('[data-hrpanel="today"]');
+  await page.click('#hr-rail [data-hrrail="today"]');
   await page.waitForSelector('.hr-tgrd');
   const names = await page.locator('.hr-tgrd').last().locator('bdi').allTextContents();
   assert.deepEqual(names, [...names].sort((a, b) => a.localeCompare(b)), 'alphabetical');
   await page.waitForTimeout(200); await shot(page, 'teacher-today-1366');
-  await page.click('[data-hrpanel="today"]');
+  await page.click('#hr-rail [data-hrrail="today"]');
   // Ada's desk: her book, Done, the quiz's result, and her 3 notes in her notebook (read only)
   const ada = HO.boardView(cls).desks[kids[0].id].find(x => x.rd && x.rd.notes);
   await page.click(`.hr-desk[data-sid="${kids[0].id}"] .hr-rdc[data-hrho="${ada.id}"]`);

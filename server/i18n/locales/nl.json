@@ -2381,7 +2381,7 @@
         "roomOpen": "Ruimte open",
         "roomClosed": "Ruimte voorlopig dicht",
         "openRoom": "Ruimte openen",
-        "fromClassroom": "Toegewezen in Classroom. Wijzig of verwijder het daar.",
+        "fromClassroom": "Toegewezen in Overzicht. Wijzig of verwijder het daar.",
         "oneToolBusy": "{tool} ligt nu op de tafels. Eén materiaal tegelijk: haal het van alle tafels om {next} uit te delen.",
         "oneToolRoom": "Er loopt een {tool}-ruimte in deze klas. Eén ruimte tegelijk: sluit die om {next} uit te delen.",
         "takeOffAll": "Van alle tafels halen",
@@ -2483,8 +2483,36 @@
       },
       "lib": {
         "notMine": "Activiteiten en lesplannen uit Mijn bibliotheek gaan naar de tafels van leerlingen. Tik op een tafel, een groep of Hele klas.",
-        "planEyebrow": "Lesplan · uit Classroom",
-        "planLead": "Het komt op hun tafels zoals het in Classroom staat: elke stap in zijn volgorde, beoordeeld zoals het plan zegt."
+        "planEyebrow": "Lesplan · uit Overzicht",
+        "planLead": "Het komt op hun tafels zoals het in Overzicht staat: elke stap in zijn volgorde, beoordeeld zoals het plan zegt."
+      },
+      "hub": {
+        "rail": {
+          "lessons": "Lessen",
+          "plan": "Plan",
+          "groups": "Groepen",
+          "seats": "Plaatsen",
+          "today": "Vandaag",
+          "supports": "Hulp",
+          "oomba": "Oomba"
+        },
+        "close": "Paneel sluiten",
+        "noChat": "De Oomba-chat staat niet aan voor jouw account.",
+        "live": "Live",
+        "liveMin": "{count} min",
+        "here": "{here} van {of} hier",
+        "liveLabel": "Live les, {count} min",
+        "liveLabelHere": "Live les, {count} min, {here} van {of} hier",
+        "bring": "Naar mij",
+        "look": "Kijken",
+        "lookLabel": "Kijk naar het scherm van een leerling",
+        "lookTitle": "Naar een scherm kijken",
+        "lookLead": "Tik op een leerling aan zijn tafel om het scherm te zien.",
+        "lookNone": "Er zit nu niemand aan zijn tafel.",
+        "startClass": "Les starten",
+        "signin": "Inlogcode",
+        "projector": "Projector",
+        "more": "Meer"
       }
     },
     "stories": {
@@ -4574,7 +4602,7 @@
     },
     "companion": {
       "sees": "Ziet:",
-      "dashOf": "Dashboard van {name}",
+      "dashOf": "Klasscherm van {name}",
       "newChat": "Nieuwe chat",
       "history": "Chatgeschiedenis",
       "resize": "Grootte van Oomba aanpassen",
@@ -4584,7 +4612,7 @@
       "historyDelete": "Deze chat verwijderen",
       "historyDeleteAsk": "Deze chat definitief verwijderen? Hij kan niet worden teruggehaald.",
       "historyDeleteOk": "Verwijderen",
-      "hello": "Hoi! Ik ben Oomba, je hulpje bij het lesgeven. Vraag me om een spel, een boek, een werkblad, een wijziging in je dashboard of hulp bij een lesplan.",
+      "hello": "Hoi! Ik ben Oomba, je hulpje bij het lesgeven. Vraag me om een spel, een boek, een werkblad, een wijziging in je klasscherm of hulp bij een lesplan.",
       "idea": {
         "game": {
           "label": "Een spel zoeken",
@@ -4595,8 +4623,8 @@
           "text": "Laat me een boek over dieren zien voor een lezer op niveau M"
         },
         "dash": {
-          "label": "Mijn dashboard aanpassen",
-          "text": "Zet een timer van 5 minuten en klassentaken op mijn dashboard"
+          "label": "Mijn klasscherm aanpassen",
+          "text": "Zet een timer van 5 minuten en klassentaken op mijn klasscherm"
         },
         "plan": {
           "label": "Een lesplan maken",
@@ -4671,7 +4699,7 @@
         "booksLevel": "Leesniveau {q} gekoppeld",
         "lessons": "Lesplannen en werkbladen gezocht",
         "propose": "Een wijziging klaargezet om te controleren",
-        "dashNo": "Kon die dashboardwijziging niet plannen",
+        "dashNo": "Kon die wijziging van het klasscherm niet plannen",
         "brief": "Een beschrijving geschreven",
         "briefNo": "Kon die beschrijving niet schrijven",
         "read": "Je bestand gelezen ({n, plural, one {# pagina} other {# pagina's}}, alleen tekst)",
@@ -4770,9 +4798,9 @@
         "notNow": "Nu niet",
         "applied": "Toegepast",
         "declined": "Niet gewijzigd",
-        "done": "Klaar. Aangepast op je dashboard:",
+        "done": "Klaar. Aangepast op je klasscherm:",
         "highlighted": "Even gemarkeerd op je scherm.",
-        "openDash": "Dashboard openen"
+        "openDash": "Klasscherm openen"
       },
       "hand": {
         "builder": "Spel in de Builder",
@@ -4835,17 +4863,18 @@
         "went": "{page} geopend.",
         "declined": "Hier gebleven.",
         "expired": "Dat is al even geleden, dus ik heb het niet geopend. Vraag het gerust opnieuw.",
-        "dashboard": "het dashboard van {name}",
+        "dashboard": "het klasscherm van {name}",
         "class": "{name}",
         "sheet": "‘{name}’",
         "board": "het bord {name}",
         "book": "het boek ‘{name}’",
+        "hub": "de Hub van {name}",
         "toolsMake": "Lesmiddelen",
         "toolsLibrary": "Mijn bibliotheek",
         "toolsOomba": "Oomba-lessen zoeken"
       },
       "which": {
-        "dashboard": "Het dashboard van welke klas?",
+        "dashboard": "Het klasscherm van welke klas?",
         "class": "Welke klas?",
         "sheet": "Welk werkblad?",
         "board": "Welk bord?",
@@ -4873,7 +4902,7 @@
         "declined": "Niet gemaakt",
         "denied": "Op jouw school kan alleen een schoolbeheerder klassen maken.",
         "done": "De klas {name} is gemaakt. Er zitten nog geen leerlingen in.",
-        "openDash": "Het dashboard openen"
+        "openDash": "Het klasscherm openen"
       },
       "asg": {
         "which": "Voor welke klas?",
@@ -5304,12 +5333,12 @@
             "off": "Het verdwijnt van de schermen van de leerlingen."
           },
           "timer": {
-            "startAsk": "De timer op het dashboard van {class} starten?",
-            "pauseAsk": "De timer op het dashboard van {class} pauzeren?",
-            "resetAsk": "De timer op het dashboard van {class} terugzetten?",
-            "startDone": "De timer op het dashboard van {class} loopt.",
-            "pauseDone": "De timer op het dashboard van {class} is gepauzeerd.",
-            "resetDone": "De timer op het dashboard van {class} is teruggezet.",
+            "startAsk": "De timer op het klasscherm van {class} starten?",
+            "pauseAsk": "De timer op het klasscherm van {class} pauzeren?",
+            "resetAsk": "De timer op het klasscherm van {class} terugzetten?",
+            "startDone": "De timer op het klasscherm van {class} loopt.",
+            "pauseDone": "De timer op het klasscherm van {class} is gepauzeerd.",
+            "resetDone": "De timer op het klasscherm van {class} is teruggezet.",
             "minutes": "{count, plural, one {# minuut} other {# minuten}}"
           },
           "eyes": {
@@ -5326,8 +5355,8 @@
             "fist": "Vuist tot vijf",
             "scale": "Een schaal van 1 tot 5",
             "choice": "Keuzes: {options}",
-            "endAsk": "De snelle check op het dashboard van {class} stoppen?",
-            "ended": "De snelle check op het dashboard van {class} is gestopt."
+            "endAsk": "De snelle check op het klasscherm van {class} stoppen?",
+            "ended": "De snelle check op het klasscherm van {class} is gestopt."
           },
           "pick": {
             "ask": "Willekeurig een leerling kiezen in {class}?",
@@ -6240,8 +6269,8 @@
         "stuck": "Vast",
         "notStarted": "Niet begonnen",
         "none": "Vandaag is nog niets uitgedeeld.",
-        "weeks": "Voortgang over weken staat op het tabblad Klas.",
-        "classroom": "Klas openen",
+        "weeks": "Voortgang over weken staat op het tabblad Overzicht.",
+        "classroom": "Overzicht openen",
         "setDone": "Klaar · {right} van {n} in één keer goed",
         "setAt": "Vraag {i} van {n} · {right} in één keer goed",
         "toolOpen": "{count, plural, one {# heeft het open} other {# hebben het open}}",
@@ -6351,7 +6380,10 @@
       "follow": {
         "ready": "Oomba heeft in de chat een korte vervolgstap voor de volgende schooldag.",
         "open": "Oomba openen"
-      }
+      },
+      "minLeft": "nog {count} min",
+      "secLeft": "nog {time}",
+      "noPlan": "Nog geen plan voor vandaag."
     },
     "homeroom-due": {
       "label": "Inleveren",
@@ -6429,8 +6461,8 @@
         "mydeskText": "Leg hier een les of hulpmiddel neer om het eerst te proberen. Leerlingen zien Mijn bureau nooit.",
         "oombaTitle": "Vraag Oomba om het plan voor vandaag",
         "oombaText": "Vertel Oomba wat je gaat geven. Oomba maakt het plan, en er komt niets op de tafels tot je op Dit plan gebruiken tikt.",
-        "goliveTitle": "Iedereen naar de Hub",
-        "goliveText": "Begin hier de les. Op gedeelde apparaten gaan leerlingen naar /hr en typen ze de inlogcode. Die vind je bij Leerlingen inloggen, in het menu ⋯."
+        "goliveTitle": "Les starten",
+        "goliveText": "Start de les hier met Les starten in de balk onderaan. Op gedeelde apparaten gaan leerlingen naar /hr en typen ze de snelle inlogcode: tik op Inlogcode in de balk om hem te tonen."
       }
     },
     "homeroom-intro": {
@@ -6624,7 +6656,13 @@
       "handouts": "Opdrachten op deze tafel",
       "notebook": "Schrift",
       "lookAt": "Deze tafel bekijken",
-      "hasSupports": "{name} heeft hulpmiddelen: {what}"
+      "hasSupports": "{name} heeft hulpmiddelen: {what}",
+      "noStudents": "Nog geen leerlingen in deze klas.",
+      "supDrawerLead": "Hulp geldt voor elke opdracht op de tafel van een leerling. Tik op een leerling om die te wijzigen.",
+      "supDrawerLeadAide": "Tik op een leerling om de hulp te zien. Alleen de leraren van de klas wijzigen die.",
+      "supDrawerCount": "Leerlingen met hulp: {count} van {total}",
+      "supDrawerOpen": "{name}: hulp en tafel",
+      "supNone": "Geen hulp"
     },
     "notebook": {
       "teacherReads": "De leerkracht van elke klas kan de notities in het tabblad van die klas lezen. Je eigen tabbladen blijven privé."
@@ -13756,7 +13794,7 @@
     "title": "{name} · Klasdashboard",
     "myTitle": "{name} · Mijn dashboard",
     "entry": {
-      "teacher": "Klasdashboard",
+      "teacher": "Klasscherm",
       "student": "Mijn dashboard"
     },
     "gridTeacher": "Widgets van het klasdashboard",
@@ -16940,8 +16978,8 @@
     "tabs": {
       "label": "Weergaven van de klas",
       "homeroom": "Hub",
-      "classroom": "Klaslokaal",
-      "dashboard": "Dashboard"
+      "classroom": "Overzicht",
+      "dashboard": "Klasscherm"
     },
     "panel": {
       "label": "Bureau van de leraar",
@@ -17297,7 +17335,10 @@
       "asked": "Gevraagd. Het scherm verschijnt zodra het wordt toegestaan.",
       "inRoom": "Deze leerling is in het lokaal, dus het scherm is al te zien.",
       "allowed": "Deze leerling heeft al ja gezegd, dus het scherm is al te zien."
-    }
+    },
+    "rail": "Hub-panelen",
+    "closePanel": "Paneel sluiten",
+    "dock": "Lesbediening"
   },
   "flash": {
     "results": {

@@ -75,7 +75,7 @@ test('Chromebook, tablet and phone: every desk on the board, Fit shows them all,
 test('Arrange seats: a preset and a dragged desk are saved; a sticky note in the teacher\'s area too', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   const { ctx, page, errors } = await open({ width: 1366, height: 768 });
-  await page.click('[data-hr="seats"]');
+  await page.click('[data-hrrail="seats"]');
   await page.click('[data-hrpreset="pods"]'); await page.waitForTimeout(500);
   assert.equal(H.roomOf(cls.id).preset, 'pods');
   const before = H.roomOf(cls.id).seats[kids[0].id];

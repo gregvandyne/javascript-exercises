@@ -2380,7 +2380,7 @@
         "roomOpen": "教室開放中",
         "roomClosed": "教室暫時關閉",
         "openRoom": "開啟教室",
-        "fromClassroom": "已在 Classroom 指派。請到那裡修改或移除。",
+        "fromClassroom": "已在「總覽」指派。請到那裡修改或移除。",
         "oneToolBusy": "{tool} 目前在桌上。一次只能用一種教具：要發下 {next}，請先從所有桌上移除。",
         "oneToolRoom": "這個班級有一間 {tool} 教室正在進行。一次只能一間：要發下 {next}，請先結束它。",
         "takeOffAll": "從所有桌上移除",
@@ -2482,8 +2482,36 @@
       },
       "lib": {
         "notMine": "我的圖書館裡的活動和教案會發到學生的桌上。請點一張桌子、一個小組或全班。",
-        "planEyebrow": "教案 · 來自 Classroom",
-        "planLead": "它會照 Classroom 裡的樣子到他們桌上：每個步驟依序進行，按教案的方式評分。"
+        "planEyebrow": "教案 · 來自「總覽」",
+        "planLead": "它會照「總覽」裡的樣子到他們桌上：每個步驟依序進行，按教案的方式評分。"
+      },
+      "hub": {
+        "rail": {
+          "lessons": "課程",
+          "plan": "計畫",
+          "groups": "分組",
+          "seats": "座位",
+          "today": "今天",
+          "supports": "支援",
+          "oomba": "Oomba"
+        },
+        "close": "關閉面板",
+        "noChat": "你的帳號沒有開啟 Oomba 聊天。",
+        "live": "直播中",
+        "liveMin": "{count} 分鐘",
+        "here": "{of} 人中 {here} 人在",
+        "liveLabel": "直播課堂，{count} 分鐘",
+        "liveLabelHere": "直播課堂，{count} 分鐘，{of} 人中 {here} 人在",
+        "bring": "叫到我這",
+        "look": "查看",
+        "lookLabel": "查看學生的螢幕",
+        "lookTitle": "查看螢幕",
+        "lookLead": "點一位在座位上的學生，就能看到他的螢幕。",
+        "lookNone": "現在沒有人在座位上。",
+        "startClass": "開始上課",
+        "signin": "登入代碼",
+        "projector": "投影",
+        "more": "更多"
       }
     },
     "stories": {
@@ -4573,7 +4601,7 @@
     },
     "companion": {
       "sees": "看得到:",
-      "dashOf": "{name} 的儀表板",
+      "dashOf": "{name}的班級螢幕",
       "newChat": "新對話",
       "history": "對話紀錄",
       "resize": "調整 Oomba 的大小",
@@ -4583,7 +4611,7 @@
       "historyDelete": "刪除這個對話",
       "historyDeleteAsk": "要永久刪除這個對話嗎?刪除後無法復原。",
       "historyDeleteOk": "刪除",
-      "hello": "嗨！我是 Oomba，你的教學小幫手。可以請我找遊戲、找書、做學習單、修改儀表板，或幫忙寫教案。",
+      "hello": "嗨！我是 Oomba，你的教學小幫手。可以請我找遊戲、找書、做學習單、修改班級螢幕，或幫忙寫教案。",
       "idea": {
         "game": {
           "label": "找遊戲",
@@ -4594,8 +4622,8 @@
           "text": "給我看一本適合 M 級讀者、關於動物的書"
         },
         "dash": {
-          "label": "修改我的儀表板",
-          "text": "在我的儀表板加上 5 分鐘計時器和班級工作"
+          "label": "修改我的班級螢幕",
+          "text": "在我的班級螢幕加上 5 分鐘計時器和班級工作"
         },
         "plan": {
           "label": "寫一份教案",
@@ -4670,7 +4698,7 @@
         "booksLevel": "對應了閱讀等級 {q}",
         "lessons": "搜尋教案和學習單",
         "propose": "準備好一項變更讓你確認",
-        "dashNo": "無法規劃這項儀表板變更",
+        "dashNo": "無法規劃這項班級螢幕變更",
         "brief": "寫好了說明",
         "briefNo": "無法寫出這份說明",
         "read": "讀了你的檔案({n} 頁,只有文字)",
@@ -4769,9 +4797,9 @@
         "notNow": "先不要",
         "applied": "已套用",
         "declined": "沒有變更",
-        "done": "完成了。你的儀表板已變更:",
+        "done": "完成了。你的班級螢幕已變更:",
         "highlighted": "在你的螢幕上短暫標示出來。",
-        "openDash": "開啟儀表板"
+        "openDash": "開啟班級螢幕"
       },
       "hand": {
         "builder": "在 Builder 製作的遊戲",
@@ -4834,17 +4862,18 @@
         "went": "已打開{page}。",
         "declined": "留在這裡。",
         "expired": "已經過了一段時間,所以我沒有打開。準備好時再問我一次。",
-        "dashboard": "{name}的儀表板",
+        "dashboard": "{name}的班級螢幕",
         "class": "{name}",
         "sheet": "「{name}」",
         "board": "{name}板子",
         "book": "「{name}」這本書",
+        "hub": "{name}的 Hub",
         "toolsMake": "教學工具",
         "toolsLibrary": "我的資料庫",
         "toolsOomba": "尋找 Oomba 課程"
       },
       "which": {
-        "dashboard": "哪個班級的儀表板?",
+        "dashboard": "哪個班級的班級螢幕?",
         "class": "哪個班級?",
         "sheet": "哪份學習單?",
         "board": "哪個板子?",
@@ -4872,7 +4901,7 @@
         "declined": "未建立",
         "denied": "在你的學校，只有學校管理員可以建立班級。",
         "done": "已建立班級 {name}，目前還沒有學生。",
-        "openDash": "開啟它的儀表板"
+        "openDash": "開啟它的班級螢幕"
       },
       "asg": {
         "which": "要指派給哪個班？",
@@ -5303,12 +5332,12 @@
             "off": "這會從學生的畫面上移除。"
           },
           "timer": {
-            "startAsk": "要啟動 {class} 儀表板上的計時器嗎？",
-            "pauseAsk": "要暫停 {class} 儀表板上的計時器嗎？",
-            "resetAsk": "要重設 {class} 儀表板上的計時器嗎？",
-            "startDone": "{class} 儀表板上的計時器正在計時。",
-            "pauseDone": "已暫停 {class} 儀表板上的計時器。",
-            "resetDone": "已重設 {class} 儀表板上的計時器。",
+            "startAsk": "要啟動 {class} 班級螢幕上的計時器嗎？",
+            "pauseAsk": "要暫停 {class} 班級螢幕上的計時器嗎？",
+            "resetAsk": "要重設 {class} 班級螢幕上的計時器嗎？",
+            "startDone": "{class} 班級螢幕上的計時器正在計時。",
+            "pauseDone": "已暫停 {class} 班級螢幕上的計時器。",
+            "resetDone": "已重設 {class} 班級螢幕上的計時器。",
             "minutes": "{count} 分鐘"
           },
           "eyes": {
@@ -5325,8 +5354,8 @@
             "fist": "從拳頭到五根手指",
             "scale": "1 到 5 的量表",
             "choice": "選項：{options}",
-            "endAsk": "要結束 {class} 儀表板上的快速檢核嗎？",
-            "ended": "已結束 {class} 儀表板上的快速檢核。"
+            "endAsk": "要結束 {class} 班級螢幕上的快速檢核嗎？",
+            "ended": "已結束 {class} 班級螢幕上的快速檢核。"
           },
           "pick": {
             "ask": "要從 {class} 隨機抽一位學生嗎？",
@@ -6239,8 +6268,8 @@
         "stuck": "卡住",
         "notStarted": "未開始",
         "none": "今天還沒有發放任何內容。",
-        "weeks": "幾週來的進度請看「班級」分頁。",
-        "classroom": "開啟班級",
+        "weeks": "幾週來的進度請看「總覽」分頁。",
+        "classroom": "開啟總覽",
         "setDone": "完成 · {n} 題中 {right} 題第一次就答對",
         "setAt": "第 {i} 題，共 {n} 題 · {right} 題第一次就答對",
         "toolOpen": "{count, plural, other {# 人開啟中}}",
@@ -6350,7 +6379,10 @@
       "follow": {
         "ready": "Oomba 在聊天裡準備了下一個上課日的簡短後續。",
         "open": "打開 Oomba"
-      }
+      },
+      "minLeft": "還剩 {count} 分鐘",
+      "secLeft": "還剩 {time}",
+      "noPlan": "今天還沒有計畫。"
     },
     "homeroom-due": {
       "label": "截止",
@@ -6428,8 +6460,8 @@
         "mydeskText": "把課程或工具放在這裡先試試。學生永遠看不到「我的書桌」。",
         "oombaTitle": "請 Oomba 擬今天的計畫",
         "oombaText": "告訴 Oomba 你要教什麼,它會擬好計畫。在你點「使用這個計畫」之前,書桌上不會出現任何東西。",
-        "goliveTitle": "大家來 Hub",
-        "goliveText": "在這裡開始上課。共用裝置上,學生打開 /hr,輸入快速登入代碼。代碼在 ⋯ 選單的「學生登入」裡。"
+        "goliveTitle": "開始上課",
+        "goliveText": "在這裡用下方工具列的「開始上課」開始上課。共用裝置上，學生前往 /hr 輸入快速登入代碼：點工具列的「登入代碼」來顯示。"
       }
     },
     "homeroom-intro": {
@@ -6623,7 +6655,13 @@
       "handouts": "這張書桌上的作業",
       "notebook": "筆記本",
       "lookAt": "查看這張書桌",
-      "hasSupports": "{name} 有輔助:{what}"
+      "hasSupports": "{name} 有輔助:{what}",
+      "noStudents": "這個班級還沒有學生。",
+      "supDrawerLead": "支援會套用到學生座位上的每份作業。點一位學生來更改。",
+      "supDrawerLeadAide": "點一位學生來查看支援。只有班級的老師可以更改。",
+      "supDrawerCount": "有支援的學生：{total} 人中 {count} 人",
+      "supDrawerOpen": "{name}：支援和座位",
+      "supNone": "沒有支援"
     },
     "notebook": {
       "teacherReads": "每個班級的老師可以讀那個班級分頁裡的筆記。你自己的分頁維持私人。"
@@ -13755,7 +13793,7 @@
     "title": "{name} · 班級儀表板",
     "myTitle": "{name} · 我的儀表板",
     "entry": {
-      "teacher": "班級儀表板",
+      "teacher": "班級螢幕",
       "student": "我的儀表板"
     },
     "gridTeacher": "班級儀表板的小工具",
@@ -16939,8 +16977,8 @@
     "tabs": {
       "label": "班級檢視",
       "homeroom": "Hub",
-      "classroom": "班級",
-      "dashboard": "儀表板"
+      "classroom": "總覽",
+      "dashboard": "班級螢幕"
     },
     "panel": {
       "label": "老師的桌子",
@@ -17296,7 +17334,10 @@
       "asked": "已送出請求。學生允許後就會顯示螢幕。",
       "inRoom": "學生在教室裡,螢幕已經看得到了。",
       "allowed": "學生已經同意,螢幕已經看得到了。"
-    }
+    },
+    "rail": "Hub 面板",
+    "closePanel": "關閉面板",
+    "dock": "課堂控制"
   },
   "flash": {
     "results": {

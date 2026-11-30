@@ -24,15 +24,17 @@ Clickable mockups (owner-approved look and behavior): the teacher's Homeroom, th
 
 ## A class's tabs
 
-For Teacher plan teachers a class has three tabs:
+For Teacher plan teachers a class has three tabs, in this order:
 
-- **Hub** (was Homeroom): running today (the board, desks, handouts, live class, today at a glance).
-- **Classroom**: the calm, simple overview over weeks. One column per handout (lesson plan, lesson, quiz, reading, own
+- **Overview** (was Classroom; only its label changed: the view's id `classroom`, its routes `/class/<id>` and their
+  addresses stay, so links and saved state keep working): the calm, simple overview over weeks. One column per handout (lesson plan, lesson, quiz, reading, own
   lesson) with how it is graded; one row per student, alphabetical, never ranked; trends; summary numbers; the Google Classroom
   status line. Everything that exists today stays one tap away and unchanged: the full gradebook and CSV, student
   reports, standards, rubrics, and every Google Classroom feature (link, roster sync, posting, draft or assigned grades,
   automatic sync, the log).
-- **Dashboard**: unchanged.
+- **Hub** (was Homeroom): running today (the board, desks, handouts, live class, today at a glance).
+- **Class screen** (was Dashboard; only its label changed: the view id `dashboard` and `/class/<id>/dashboard` stay):
+  the class's display screen, otherwise unchanged.
 
 The three are one page with three views (docs/decisions.md "Homeroom: one page, three views"): one shared bar (class
 switcher, the three tabs, the view's own buttons) and switching that never loads the page again. A lesson opened from
@@ -42,8 +44,24 @@ Teachers without the Teacher plan keep today's class page.
 
 ## The board (teacher)
 
-- Same feel as the Manipulatives live room: dotted board you pan and zoom, floating panels, chunky buttons, zoom pill
-  bottom left, minimap bottom right, the Oomba chat button bottom right.
+- Same feel as the Manipulatives live room: dotted board you pan and zoom, chunky buttons, zoom pill bottom left and
+  minimap bottom right (above the dock), the Oomba chat button bottom right.
+- **Layout** (docs/decisions.md "Hub layout: rail, drawers and dock"; public/js/homeroom-hub.js):
+  - Top row: class switcher, Overview | Hub | Class screen, then on the right only the day plan's Now pill ("Now: <part>
+    · 6 min left · Next", while a plan runs) and the live status ("● Live · 24 min · 22 of 24 here").
+  - Rail (92px, Hub view only): Lessons, Plan, Groups, Seats, Today, Supports, Oomba at its foot. Each opens one drawer
+    (380px) beside it; the open one again or its ✕ closes it; the drawer is kept per teacher in this browser. The board
+    keeps the rest of the width; under 900px the drawer floats over the board. An aide's rail: Plan, Today, Supports.
+  - Dock (floating, centered at the board's foot, the picture above the word): while live, Hands (count, yellow when up),
+    Pause screens, Bring to me / Back to desks, Look (pick a student to look at their screen), Projector, More, then the
+    red End class; before class, Sign-in code, Projector, More and Start class. Never bare icons: on a computer what does
+    not fit goes into More with its words; on a phone or tablet the other buttons scroll sideways inside the dock while
+    Start class or End class stays pinned at its end. There the Oomba bubble sits just above the dock. An aide: Hands,
+    Look and Projector.
+  - More: Students sign in (while live), Aides, Sub link for today, K-2 desks, Parents' view, Students draw on the room,
+    Show me around, Host a live lesson, and whatever did not fit in the dock.
+  - The Oomba chat floats over the board in the Hub (top of the board to just above the dock, about 400px wide), never
+    narrowing it; on Overview and Dashboard it docks beside the page as everywhere else.
 - Teacher's area (yellow band, "Teacher's area · everyone can see this") across the top: slides (Google Slides links,
   PDFs and PowerPoint files), sticky notes, text, pen, and a Shapes picker (25 shapes and lines) with fill, outline
   weight and dashes, arrowheads, text and note colors, copy and paste, many selected at once, undo and redo
@@ -56,20 +74,16 @@ Teachers without the Teacher plan keep today's class page.
   Rows, Tables of 4, U-shape, Circle, then drag any desk; each class keeps its own seating. **Team desks**: students who
   share one desk.
 - Groups the teacher names (for example Stretch, On track, Building).
-- Left panel (teacher's desk): Hand out to (Whole class, groups), Find lessons (search, grade, Select, filter chips;
-  cards: Games, Live games, Teaching tools, then Lessons and lesson plans with + Build a lesson plan), Reading, Class
-  flow (brain break, note, timer, used right away), Board tools.
+- The Lessons drawer (the old left panel): Hand out to (Whole class, groups), Find lessons (search, grade, Select,
+  filter chips that wrap; cards in two columns: Games, Live games, Teaching tools, then Lessons and lesson plans with +
+  Build a lesson plan), Reading, Class flow (brain break, note, timer, used right away), Board tools.
 - **My desk** (the teacher's own desk on the board, under the teacher's area): the teacher drops or tap-places any lesson,
   lesson plan or tool there, even before the class has students, to try it (Play / Preview) and hand it out later (Hand
   out, then a desk, a group or Whole class; or drag the card there). Dragging works by touch too: a short hold or a move
-  out of the panel (a phone's strip still scrolls sideways), a ghost under the finger, the target outlined. Staged, not assigned: students never see it. Kept
+  out of the drawer (where the drawer floats over the board, picking a card closes it), a ghost under the finger, the target outlined. Staged, not assigned: students never see it. Kept
   per class. Whole class works with no students yet ("No students yet. Students who join will get it."). Details:
   docs/decisions.md "Homeroom: the teacher's desk".
-- Top bar: class switcher, tabs, Live dot, the plan pill (Today / Now with countdown / Time's up), +5 min and Next
-  during a plan, the Needs a look count, Today (today at a glance), Hands, the yellow Everyone to the Hub (was Everyone to Homeroom) / Bring
-  everyone to me, and the ⋯ menu (Arrange seats, join code, projector view, K-2 desks, Parents' view, Students draw on
-  the room, Show me around, End class).
-- **Students draw on the room** (⋯ menu, off by default): when on, students in See the room draw with a pen and erase
+- **Students draw on the room** (More, off by default): when on, students in See the room draw with a pen and erase
   their own lines anywhere outside other students' desks, the teacher's area and My desk; everyone in See the room sees
   them without names, the teacher's board shows whose (Remove, Clear students' drawings); never on the projector;
   locked while screens are paused or a desk is locked.
@@ -137,7 +151,8 @@ desks as homework; plans can be saved, copied to other sections, and planned for
 
 Built (docs/decisions.md "Homeroom: the day plan"): on a class's Homeroom the Oomba chat drafts the plan as a card
 (Use this plan, Use and start, Save plan, Saved plans, Copy to another class); without the AI a request still gets a
-simple starting plan. The plan pill sits in the top bar after the Live dot; the timer is held by the server, so the
+simple starting plan. The plan's parts, Start, +5 min, Next and Finish class are in the rail's Plan drawer, and while
+it runs the top row has the Now pill (part, minutes left, Next); the timer is held by the server, so the
 projector (Now and Next with the countdown) and the desks (a small Now line) show the same part. End class offers
 Finish class while a plan runs.
 
@@ -195,7 +210,7 @@ results page, and the 3 notes from the desk's sheet (the notebook, read only). R
 Classroom by the grade chosen.
 
 Built (docs/decisions.md "Homeroom: K-2 mode, absent and at home"): **K-2 mode** turns on by itself for a K, 1 or 2
-class (the ⋯ menu's K-2 desks: by grade, on or off; one student's own from the desk's menu): bigger targets and text, a
+class (More's K-2 desks: by grade, on or off; one student's own from the desk's menu): bigger targets and text, a
 picture with every label, Next up as one big card with Read to me and a big Start and the rest as picture tiles, Read to
 me on by default, Raise hand as three big pictures, a notebook that draws or types (Bold and a highlighter, no search or
 tabs to manage) and reading notes a six year old can do (a drawing, how they liked it, a word). **Absent and at home**:
@@ -212,7 +227,7 @@ handouts (title, the teacher's instructions, given and due dates, done or not ye
 it: Score's % right, Completion or Practice), the teacher's comments and stickers, "To catch up on" for handouts marked
 Missed while away, the books read with the reading routine and the quiz, and the child's notebook pages in that class's
 tab (K-2 drawings included). Never own tabs, other students, ranks, live class, hands, the hall pass, supports or
-attendance. The ⋯ menu's **Parents' view** turns it off or on per class (on by default). The notebook's top line, and the
+attendance. More's **Parents' view** turns it off or on per class (on by default). The notebook's top line, and the
 reading notes, add "Your grown-up can see the notes in your class tabs" when a grown-up is linked. Accounts a school made
 can't be linked to a family yet, so their grown-ups have no view.
 
@@ -222,11 +237,11 @@ Built (docs/decisions.md "Homeroom: onboarding, Needs a look, Oomba follow-ups")
 - **A first-run guide** the first time a teacher opens Homeroom (once per teacher, kept on the server): six calm coach
   marks beside the real things (Arrange seats, the teacher's area and its pen, handing out a lesson by tap or drag, My
   desk, Oomba for today's plan, Everyone to the Hub and the quick sign-in code), Next and Skip, never a layer over the
-  board, on phones, tablets and laptops; the ⋯ menu's **Show me around** opens it again. A class with no students starts
+  board, on phones, tablets and laptops; More's **Show me around** opens it again. A class with no students starts
   with "No students yet": the join code and Add students (Google Classroom from the Students tab).
 - **The student's intro card** the first time a student opens a desk: where things are, Raise hand, the notebook, "Your
   teacher can see your screen in the Hub"; in K-2 big pictures and Read to me on every line.
-- **Needs a look**: a calm list in Today at a glance and a small count chip in the top bar (never on the projector, never
+- **Needs a look**: a calm list in Today at a glance and a small count on the rail's Today button (never on the projector, never
   to students or parents, never ranked) of students who may need help now or this week, with the reason in plain words
   and a suggested action: stuck on the same handout (3 minutes, longer with extra time), a hand up 4 minutes, a question
   from home waiting an hour, several tries on a lesson plan still under half right, a reading quiz under 60 % on the
@@ -248,7 +263,7 @@ class, closed by End class). Those sign-ins end with class; the desk has "Not yo
 
 ## Aides and sub links (step 3c)
 
-- **Aides**: the ⋯ menu's Aides: an invite link (sent by the teacher's own email) or a teacher of the same school. Only
+- **Aides**: More's Aides: an invite link (sent by the teacher's own email) or a teacher of the same school. Only
   staff of the class's own school can be an aide (anyone else who opens the link gets a polite refusal page). An aide
   opens that class's Homeroom (an Aide chip in the top bar): desks and live status, hands and the hall pass, a look
   at a student's desk, comments and stickers, students' supports (to read). Never grades or grading, removing handouts,
@@ -257,7 +272,7 @@ class, closed by End class). Those sign-ins end with class; the desk has "Not yo
   renew: remove it or make a new link). Removed anytime. An aide who is not staff of
   the class's school is suspended, never deleted ("Suspended: not at this school", with Remove).
 - Aides see Absent and At home on the desks; subs take attendance (Absent, At home), logged for the teacher.
-- **Sub link for today**: from the ⋯ menu, a link for today or tomorrow, until the end of the school day or a set time
+- **Sub link for today**: from More, a link for today or tomorrow, until the end of the school day or a set time
   (24 hours at most), with an optional PIN and a note for the sub. No account. The sub sees the board, desks with first
   names, the plan pill (Start, Next, +5 min), hands and the hall pass, the projector view, the note, and "has supports"
   with what to act on. Never grades, progress, notebooks, Google Classroom, handing out, changing the class, the AI or

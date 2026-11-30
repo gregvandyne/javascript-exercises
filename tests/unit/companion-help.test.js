@@ -78,7 +78,7 @@ test('the help map: every linked page opens for a teacher (200), every button la
   for (const key of pages) {
     const p = H.pathOf(key, place);
     assert.ok(p && p.startsWith('/') && !p.includes(':'), key);
-    if (key === 'gclassroom' || key === 'live' || key.startsWith('grammar')) continue;   // turned on below when the feature is on
+    if (key === 'gclassroom' || key === 'live' || key === 'hub' || key.startsWith('grammar')) continue;   // turned on below when the feature is on
     const r = await as(u)(p);
     // makeSchool: a teacher with a school is sent on to the next step; still a real page, never a 404.
     assert.ok(r.status === 200 || (key === 'makeSchool' && r.status === 302) || (key === 'inviteTeacher' && r.status === 302 && /tab=people/.test(r.location)), `${key} ${p} -> ${r.status}`);
@@ -93,6 +93,17 @@ test('the help map: every linked page opens for a teacher (200), every button la
     for (const key of pages.filter(k => k.startsWith('grammar'))) assert.equal((await as(u)(H.pathOf(key, place))).status, 200, `${key} with Grammar Lab open`);
   } finally { Object.assign(config, { grammarLab: gl.on, grammarLabUsers: gl.users }); }
   Object.assign(config, { googleClassroom: prev.gc, liveClassroom: prev.live });
+  // The Hub (docs/decisions.md "Hub layout: rail, drawers and dock"): its how-tos only for a teacher it lets in; its page
+  // opens for them, and the steps name the rail and the dock
+  const hubPrev = { on: config.homeroom, users: config.homeroomUsers, testers: config.manipulativesUsers };
+  assert.match(H.howTo(u, 'hub-class', { lang: 'en' }).error || '', /not turned on/);
+  Object.assign(config, { homeroom: true, homeroomUsers: [u.username.toLowerCase()], manipulativesUsers: [...config.manipulativesUsers, u.username.toLowerCase()] });
+  try {
+    assert.equal((await as(u)(H.pathOf('hub', place))).status, 200, 'the Hub opens');
+    const hc = H.howTo(u, 'hub-class', { lang: 'en', page: { classId: place.cls.id } });
+    assert.match(hc.steps.join('\n'), new RegExp(`/class/${place.cls.id}/hub[\\s\\S]*\\*\\*Start class\\*\\*[\\s\\S]*dock[\\s\\S]*\\*\\*End class\\*\\*`));
+    assert.match(H.howTo(u, 'hub-seats', { lang: 'en', page: { classId: place.cls.id } }).steps.join('\n'), /\*\*Seats\*\* on the rail/);
+  } finally { Object.assign(config, { homeroom: hubPrev.on, homeroomUsers: hubPrev.users, manipulativesUsers: hubPrev.testers }); }
   // The router knows the Google Classroom page (on only with Google set up); its path is the class's own.
   assert.match(fs.readFileSync(path.join(ROOT, 'server/routes/gclassroom.js'), 'utf8'), /router\.get\('\/class\/:id\/google-classroom'/);
   // Labels: in every language, and used by the site's own code (a real button or tab).
