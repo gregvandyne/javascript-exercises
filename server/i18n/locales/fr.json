@@ -5448,7 +5448,7 @@
     },
     "companion-build": {
       "reply": {
-        "ask": "Trois petits choix et je te montre un plan. Rien n’est construit tant que tu ne le dis pas.",
+        "ask": "{n, plural, =1 {Un petit choix} =2 {Deux petits choix} other {Trois petits choix}} et je te montre un plan. Rien n’est construit tant que tu ne le dis pas.",
         "plan": "Voici le plan. Rien n’est encore construit : appuie sur Construire quand il te convient.",
         "building": "Je le construis maintenant. La carte ci-dessous montre chaque étape au fur et à mesure.",
         "change": "J’ai envoyé tes mots au Builder exactement comme tu les as écrits. La version {n} se construit sur la carte ci-dessous, et la version {prev} fonctionne toujours pendant que tu attends.",
@@ -5517,6 +5517,11 @@
         "fresh": "De nouveaux problèmes à chaque partie."
       },
       "tell": "Ce que je dirai au Builder",
+      "sends": {
+        "topic": "Thème :",
+        "where": "Où :",
+        "help": "Aide :"
+      },
       "build": "Construire",
       "change": "Modifier",
       "uses": "Utilise 1 des constructions du jour (il en reste {left})",
@@ -5568,6 +5573,7 @@
         "assign": "Assigner",
         "host": "Lancer en direct",
         "big": "Ouvrir dans Studio",
+        "bigShort": "Studio",
         "showBig": "Afficher dans l’aperçu"
       },
       "asg": {
@@ -9320,7 +9326,7 @@
       "lead": "Des jeux et des cours qui t’apprennent quelque chose. Choisis une matière, ou simplement un jeu.",
       "leadGames": "Des jeux qui t’apprennent quelque chose. Choisis une matière, ou simplement un jeu.",
       "leadStaff": "La même bibliothèque que vos élèves, avec des boutons pour assigner et animer en direct.",
-      "filters": "Filtrer les jeux",
+      "filters": "Filtrer les activités",
       "subject": "Matière",
       "subjects": {
         "all": "Tout",

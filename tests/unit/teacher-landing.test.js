@@ -114,7 +114,7 @@ test('under the questions: a box each for /parents and /teachers, in their own w
   assert.ok(faq.indexOf('lp-faq') < faq.indexOf('lp-doors'), 'after the questions');
 });
 
-test('the game pages (Learn and search), signed out: every link (Learn is the indexed hub grown-ups find too), no Play now; elsewhere Play now goes straight to Learn\'s games', async () => {
+test('the game pages (Learn and search), signed out: every link (Learn is the indexed hub grown-ups find too), and no Play now button on any page', async () => {
   const bar = h => /<header class="topbar">[\s\S]*?<\/header>/.exec(h)[0];
   for (const p of ['/learn', '/search']) {
     const b = bar((await call(null, p)).text);
@@ -125,9 +125,9 @@ test('the game pages (Learn and search), signed out: every link (Learn is the in
   for (const p of ['/read', '/safety']) {
     const b = bar((await call(null, p)).text);
     assert.match(b, /class="navlink" href="\/teachers"/, `${p}: every link`);
-    assert.match(b, /class="btn btn-hot playnow" href="\/learn#play"/, `${p}: Play now goes to Learn's games, not through the landing`);
+    assert.doesNotMatch(b, /playnow/, `${p}: no Play now button`);
   }
-  assert.match(bar((await call(null, '/es/parents')).text), /class="btn btn-hot playnow" href="\/es\/learn#play"/, 'in the page\'s language');
+  assert.doesNotMatch(bar((await call(null, '/es/parents')).text), /playnow/, 'in any language');
 });
 
 test('honest page: no prices on "/" (LANDING_SHOW_PRICE off), no ratings, reviews, testimonials or user counts', async () => {

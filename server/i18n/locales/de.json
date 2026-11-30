@@ -5449,7 +5449,7 @@
     },
     "companion-build": {
       "reply": {
-        "ask": "Drei kurze Antworten, dann zeige ich dir einen Plan. Gebaut wird erst, wenn du es sagst.",
+        "ask": "{n, plural, =1 {Eine kurze Antwort} =2 {Zwei kurze Antworten} other {Drei kurze Antworten}}, dann zeige ich dir einen Plan. Gebaut wird erst, wenn du es sagst.",
         "plan": "Hier ist der Plan. Noch ist nichts gebaut: Tippe auf Bauen, wenn er passt.",
         "building": "Ich baue es jetzt. Die Karte unten zeigt jeden Schritt, sobald er passiert.",
         "change": "Ich habe deine Worte genau so an den Builder geschickt, wie du sie geschrieben hast. Version {n} entsteht auf der Karte unten, und Version {prev} funktioniert weiter, solange du wartest.",
@@ -5518,6 +5518,11 @@
         "fresh": "Bei jedem Spiel gibt es neue Aufgaben."
       },
       "tell": "Was ich dem Builder sage",
+      "sends": {
+        "topic": "Thema:",
+        "where": "Wo:",
+        "help": "Hilfe:"
+      },
       "build": "Bauen",
       "change": "Ändern",
       "uses": "Verbraucht 1 der heutigen Bauvorgänge (noch {left})",
@@ -5569,6 +5574,7 @@
         "assign": "Zuweisen",
         "host": "Live starten",
         "big": "Im Studio öffnen",
+        "bigShort": "Studio",
         "showBig": "In der Vorschau zeigen"
       },
       "asg": {
@@ -9321,7 +9327,7 @@
       "lead": "Spiele und Kurse, bei denen du etwas lernst. Wähle ein Fach oder einfach ein Spiel.",
       "leadGames": "Spiele, bei denen du etwas lernst. Wähle ein Fach oder einfach ein Spiel.",
       "leadStaff": "Dieselbe Bibliothek, die Ihre Schüler sehen, mit Knöpfen zum Zuweisen und Live-Spielen.",
-      "filters": "Spiele filtern",
+      "filters": "Aktivitäten filtern",
       "subject": "Fach",
       "subjects": {
         "all": "Alle",

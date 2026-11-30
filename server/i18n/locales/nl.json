@@ -5449,7 +5449,7 @@
     },
     "companion-build": {
       "reply": {
-        "ask": "Drie snelle tikken en ik laat je een plan zien. Er wordt niets gebouwd tot jij het zegt.",
+        "ask": "{n, plural, =1 {Eén snelle tik} =2 {Twee snelle tikken} other {Drie snelle tikken}} en ik laat je een plan zien. Er wordt niets gebouwd tot jij het zegt.",
         "plan": "Hier is het plan. Het is nog niet gebouwd: tik op Bouw het als het klopt.",
         "building": "Ik bouw het nu. De kaart hieronder laat elke stap zien zodra die gebeurt.",
         "change": "Ik heb je woorden precies zo naar de Builder gestuurd als je ze schreef. Versie {n} wordt gebouwd op de kaart hieronder, en versie {prev} werkt nog terwijl je wacht.",
@@ -5518,6 +5518,11 @@
         "fresh": "Elke keer dat het gespeeld wordt nieuwe opgaven."
       },
       "tell": "Wat ik de Builder vertel",
+      "sends": {
+        "topic": "Onderwerp:",
+        "where": "Waar:",
+        "help": "Hulp:"
+      },
       "build": "Bouw het",
       "change": "Wijzigen",
       "uses": "Gebruikt 1 van de bouwbeurten van vandaag (nog {left})",
@@ -5569,6 +5574,7 @@
         "assign": "Toewijzen",
         "host": "Live starten",
         "big": "Openen in Studio",
+        "bigShort": "Studio",
         "showBig": "In de voorvertoning tonen"
       },
       "asg": {
@@ -9321,7 +9327,7 @@
       "lead": "Games en cursussen waar je iets van leert. Kies een vak, of gewoon een game.",
       "leadGames": "Games waar je iets van leert. Kies een vak, of gewoon een game.",
       "leadStaff": "Dezelfde bibliotheek die je leerlingen zien, met knoppen om toe te wijzen en live te spelen.",
-      "filters": "Games filteren",
+      "filters": "Activiteiten filteren",
       "subject": "Vak",
       "subjects": {
         "all": "Alles",

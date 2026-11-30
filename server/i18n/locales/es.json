@@ -5448,7 +5448,7 @@
     },
     "companion-build": {
       "reply": {
-        "ask": "Tres toques rápidos y te muestro un plan. No se construye nada hasta que tú lo digas.",
+        "ask": "{n, plural, =1 {Un toque rápido} =2 {Dos toques rápidos} other {Tres toques rápidos}} y te muestro un plan. No se construye nada hasta que tú lo digas.",
         "plan": "Aquí está el plan. Todavía no está construido: toca Constrúyelo cuando te parezca bien.",
         "building": "Lo estoy construyendo. La tarjeta de abajo muestra cada paso mientras ocurre.",
         "change": "Envié tus palabras al Builder tal como las escribiste. La versión {n} se está construyendo en la tarjeta de abajo, y la versión {prev} sigue funcionando mientras esperas.",
@@ -5517,6 +5517,11 @@
         "fresh": "Problemas nuevos cada vez que se juega."
       },
       "tell": "Lo que le diré al Builder",
+      "sends": {
+        "topic": "Tema:",
+        "where": "Dónde:",
+        "help": "Ayuda:"
+      },
       "build": "Constrúyelo",
       "change": "Cambiar",
       "uses": "Usa 1 de las construcciones de hoy (quedan {left})",
@@ -5568,6 +5573,7 @@
         "assign": "Asignar",
         "host": "Presentar en vivo",
         "big": "Abrir en Studio",
+        "bigShort": "Studio",
         "showBig": "Verla en la vista previa"
       },
       "asg": {
@@ -9320,7 +9326,7 @@
       "lead": "Juegos y cursos que enseñan algo. Elige una materia o simplemente un juego.",
       "leadGames": "Juegos que enseñan algo. Elige una materia o simplemente un juego.",
       "leadStaff": "La misma biblioteca que ven tus estudiantes, con botones para asignar y presentar en vivo.",
-      "filters": "Filtrar los juegos",
+      "filters": "Filtrar las actividades",
       "subject": "Materia",
       "subjects": {
         "all": "Todo",

@@ -705,7 +705,6 @@ export function learnPage(req, res, { landing = false } = {}) {
   // A card's "Subject · Grades" line: the subject the filters use (subjectOf: Sudoku is Math), the Learn grades.
   const meta = g => { const i = SHELF_INFO[g.slug]; const gr = shelfGrades(g.slug); return i ? t('learn.tab.meta', { subject: subjName(subjectOf(g)), grades: t('learn.grades', gr) }) : null; };
   const href = over => { const p = { ...f, ...over }; p.grade = gradeQ(p.grade); const qs = new URLSearchParams(Object.entries(p).filter(([, v]) => v)).toString(); return lp(req, '/learn') + (qs ? `?${qs}` : '') + '#filters'; };
-  const card = (href, emoji, name, short) => html`<li><a class="lp-hub panel" href="${lp(req, href)}"><span class="lp-hub-e" aria-hidden="true">${ico(emoji, { size: 32 })}</span><span>${el(t, 'span', name, {}, ' class="lp-hub-t"')}${el(t, 'span', short, {}, ' class="lp-hub-d"')}</span></a></li>`;
   const crumbs = [[t('nav.home'), '/'], [t('learn.index.crumb'), '/learn']];
   // Learn is a tab: signed in, it needs no breadcrumb ("Home" is another tab, or another first page, for them).
   const seenCrumbs = out ? crumbs : [];
@@ -795,16 +794,7 @@ export function learnPage(req, res, { landing = false } = {}) {
   // Live class games: first for staff (they host them) and for students in a class; under the learning games for
   // everyone else (a kid at home plays the learning games; live modes need a class).
   const liveFirst = staff || (!out && classesOf(u.id, 'student').length > 0);
-  // The subject pages are the subject chips' "More about…" pages; brain breaks (Play) and making a game (Build) are not
-  // Learn subjects, so they sit apart under "Also on Oomba". The age pages and the teacher/parent links are for visitors,
-  // staff and grown-ups (the signed-out page search engines see); a kid's Learn ends at the join door.
-  const subjectHub = h => SUBJECTS.some(x => x.hub === h.slug);
-  // A subject page whose name doesn't say its chip's name says both ("Thinking: Chess and strategy games").
-  const NAMED = ['thinking', 'code'];
-  const hubCard = h => { const sx = SUBJECTS.find(x => x.hub === h.slug);
-    if (!sx || !NAMED.includes(sx.key)) return card(`/learn/${h.slug}`, h.emoji, `learn.hubs.${h.key}.name`, `learn.hubs.${h.key}.short`);
-    return html`<li><a class="lp-hub panel" href="${lp(req, `/learn/${h.slug}`)}"><span class="lp-hub-e" aria-hidden="true">${ico(h.emoji, { size: 32 })}</span><span><span class="lp-hub-t">${t('learn.tab.hubNamed', { subject: subjName(sx.key), hub: t(`learn.hubs.${h.key}.name`) })}</span>${el(t, 'span', `learn.hubs.${h.key}.short`, {}, ' class="lp-hub-d"')}</span></a></li>`; };
-  const forVisitors = out || staff || isGrownup(u);
+  // A kid's Learn ends at the join door.
   const kidEnd = !out && !staff && !isGrownup(u);
   const liveSec = liveList.length ? html`<section class="lp-sec" id="live-games" aria-labelledby="live-games-h"><h2 id="live-games-h">${ico('📡', { size: 28 })} ${t('learn.tab.live')}</h2>
       <p class="small muted">${staff ? t('learn.tab.liveStaff') : t('learn.tab.liveText')}</p>${cards(liveList)}</section>` : '';
@@ -842,21 +832,17 @@ export function learnPage(req, res, { landing = false } = {}) {
         ${HOWS.filter(h => h !== 'live' || live).map(h => chip(f.how === h, href({ how: h }), howName(h), { solo: '🙂', two: '👥', live: '📡' }[h]))}
       </div>
     </form>`;
-  // Staff: the filters as before, always open. Everyone else: one quiet "Filter the games" line under the topic chips
+  // Staff: the filters as before, always open. Everyone else: one quiet "Filter the activities" line
   // that opens them (open while a filter is chosen, with Show all games to go back to the topics).
   const filters = staff ? filterForm : html`<details class="learn-filterbox"${asked ? raw(' open') : ''}>
       <summary><span class="lf-ico" aria-hidden="true">${ico('🔎', { size: 18 })}</span><span class="lf-t">${t('learn.tab.filters')}</span>${now.length ? html`<span class="lf-now">${now.join(' · ')}</span>` : ''}</summary>
       ${filterForm}
       ${asked ? html`<p class="learn-clear"><a href="${lp(req, '/learn')}${defGrade ? '?grade=any' : ''}">${ico('✕', { size: 16 })} ${t('learn.tab.clear')}</a></p>` : ''}
     </details>`;
-  const topicChips = !gridView && (topicSecs.length > 1 || favs.length) ? html`<nav class="chips scroll topic-chips" aria-label="${t('home.topics.label')}">
-      ${favs.length ? html`<a class="chip" href="#favorites-h">${ico('❤️', { size: 18 })}${t('home.rails.favorites')}</a>` : ''}
-      ${topicSecs.map(sec => html`<a class="chip" href="#sec-${sec.id}-h">${ico(sec.emoji, { size: 18 })}${t(sec.key)}</a>`)}
-    </nav>` : '';
   const heading = homeIntro ? html`<section class="home-intro" aria-labelledby="home-h1"><h1 id="home-h1"${fb('home.intro.heading')}>${t('home.intro.heading')}</h1><p${fb('home.intro.text')}>${t('home.intro.text')}</p>
       ${homeDoors(req)}
       ${live ? html`<div class="home-join"><a class="door door-join" href="/join" id="home-join"><span class="door-e">${ico('🎟️', { size: 40 })}</span><span class="door-t"><span class="door-h"${fb('live.entry.join')}>${t('live.entry.join')}</span><span class="door-s"${fb('live.entry.joinShort')}>${t('live.entry.joinShort')}</span></span><span class="door-go flip" aria-hidden="true">›</span></a></div>` : ''}
-      <ul class="chips home-subjects" aria-label="${t('teachers.subjects.h')}">${hubs.map(h => html`<li><a class="chip" href="${lp(req, `/learn/${h.slug}`)}"><span aria-hidden="true">${h.emoji}</span><span${fb(`learn.hubs.${h.key}.name`)}>${t(`learn.hubs.${h.key}.name`)}</span></a></li>`)}</ul></section>`
+</section>`
     : out ? html`<section class="lp-hero lp-hero-sm" aria-labelledby="lp-h1">
       ${el(t, 'h1', 'learn.index.h1', {}, ' id="lp-h1"')}
       ${el(t, 'p', 'learn.index.lead', {}, ' class="lead"')}
@@ -879,20 +865,12 @@ export function learnPage(req, res, { landing = false } = {}) {
     ${seenCrumbs.length && !homeIntro ? html`<nav class="crumbs small" aria-label="${t('learn.crumbs')}"><ol>${seenCrumbs.map(([name, p], i) => html`<li>${i < seenCrumbs.length - 1 ? html`<a href="${lp(req, p)}">${name}</a>` : html`<span aria-current="page">${name}</span>`}</li>`)}</ol></nav>` : ''}
     ${heading}
     <div id="play" class="learn-games-wrap">
-    ${topicChips}
     ${filters}
     ${gridView ? gridMarkup : topicMarkup}
     </div>
     ${kidEnd || homeIntro ? '' : joinDoor}
-    ${homeIntro ? '' : html`<section class="lp-sec" id="subjects" aria-labelledby="subj-h">${el(t, 'h2', 'learn.index.subjects', {}, ' id="subj-h"')}
-      <ul class="lp-hubs">${SUBJECTS.map(x => hubs.find(h => h.slug === x.hub)).filter(Boolean).map(hubCard)}</ul></section>
-    <section class="lp-sec" id="also" aria-labelledby="also-h"><h2 id="also-h">${t('learn.tab.also')}</h2>
-      <ul class="lp-hubs">${hubs.filter(h => !subjectHub(h)).map(hubCard)}</ul></section>`}
-    ${forVisitors && !homeIntro ? html`<section class="lp-sec" id="ages" aria-labelledby="ages-h">${el(t, 'h2', 'learn.index.ages', {}, ' id="ages-h"')}
-      <ul class="lp-hubs">${AGES.map(a => card(`/learn/${a.slug}`, a.emoji, `learn.ages.${a.key}.name`, `learn.ages.${a.key}.short`))}</ul></section>
-    <section class="lp-sec" id="who" aria-labelledby="who-h">${el(t, 'h2', 'learn.index.who', {}, ' id="who-h"')}
-      <ul class="chips lp-more"><li><a class="chip" href="${lp(req, '/teachers')}">${ico('🍎', { size: 18 })}${t('learn.teachersLink')}</a></li>
-        <li><a class="chip" href="${lp(req, '/parents')}">${ico('👪', { size: 18 })}${parentsLabel(t, 'learn.parentsLink')}</a></li></ul></section>` : ''}
+    ${'' /* The subject, "Also on Oomba", age and teachers/parents sections were removed (owner, Nov 30): the filter
+      above is the one way to narrow the games. The hub and age pages stay in the sitemap and the ItemList below. */}
     ${kidEnd ? joinDoor : ''}
   </div>`;
   const items = [...hubs.map(h => [`/learn/${h.slug}`, t(`learn.hubs.${h.key}.name`)]), ...AGES.map(a => [`/learn/${a.slug}`, t(`learn.ages.${a.key}.name`)])]
