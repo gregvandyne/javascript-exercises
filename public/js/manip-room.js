@@ -1229,10 +1229,30 @@ function printSheet() {
   const onKey = e => { if (e.key === 'Escape') { e.preventDefault(); shut(); } };
   document.addEventListener('keydown', onKey);
   box.querySelector('[data-printgo]').focus();
-  box.addEventListener('click', e => {
+  box.addEventListener('click', async e => {
     if (e.target.closest('[data-close]') || e.target === box) return shut();
     if (e.target.closest('[data-printgo]')) { const work = box.querySelector('[data-printwork]').checked; shut(); printNow(work); }
+    // The log is the server's copy of the board: what is on the screen is saved first (a text still being written, a
+    // change still waiting, a new room's first rekenrek never saved), then the download starts.
+    const log = e.target.closest('a[download]');
+    if (log && !log.dataset.ready) {
+      e.preventDefault();
+      await saveAllNow();
+      log.dataset.ready = '1'; log.click(); delete log.dataset.ready;
+    }
   });
+}
+/** Save every area this page has changed and not yet sent (the teacher's area always, while the room runs), waiting
+ *  for a save already on its way. A text being written is finished first. */
+async function saveAllNow() {
+  if (!R) return;
+  if (R.textEdit) commitText();
+  const wait = async A => { for (let i = 0; i < 40 && A.saving; i++) await new Promise(r => setTimeout(r, 50)); };
+  for (const A of [...R.areas.values()]) {
+    if (!A.editable || R.room.status !== 'active') continue;
+    if (A.key !== 't' && !A.saveTimer) continue;
+    await wait(A); clearTimeout(A.saveTimer); await saveNow(A.key);
+  }
 }
 /** Push a board (the ⋯ menu): "Push my board" sends the teacher's own area as it is right now (nothing saved first);
  *  an empty area says so, with a way to it. Then the saved boards for this tool, if any, and a link that opens the tool

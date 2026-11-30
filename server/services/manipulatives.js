@@ -818,23 +818,69 @@ export function moveCursor(u, id, { x, y, touch } = {}) {
 }
 
 // ---------------------------------------------------------------- summaries and the PDF export
-/** A board in a few plain lines (the teacher's dashboard and the PDF). */
+/** An area's state as the room page draws it (public/js/manip-room.js stateOf): an area never saved yet ('{}': a new
+ *  room's teacher's area, a square just joined) is the tool's usual start (a Rekenrek room starts with a rekenrek), and
+ *  the server's own keys (the deck's place, Push my board's key) are not on the board. -> object */
+export function asDrawn(tool, stateText) {
+  const raw = typeof stateText === 'string' ? json(stateText || '{}', null) : stateText;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return raw;
+  const o = { ...raw }; delete o[DECK_AT]; delete o[PUSH_KEYS];
+  return Object.keys(o).length || !toolOf(tool) ? o : newBoard(tool);
+}
+/** The task as the room's Print shows it (manip-room.js printTask): the deck's steps, else the teacher's sticky notes
+ *  (top to bottom) and texts on the teacher's area. -> [text] */
+export function printTaskOf(area) {
+  const o = area && typeof area === 'object' ? area : {}, steps = stepsOf(o);
+  if (steps.length) return steps.map(x => String(x.text || '').trim()).filter(Boolean);
+  const ann = o.__ann && typeof o.__ann === 'object' ? o.__ann : {};
+  return [...instructionNotes(ann.notes), ...(Array.isArray(ann.texts) ? ann.texts : []).map(x => String((x && x.text) || '').trim()).filter(Boolean)];
+}
+const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
+const listOf = (a, n = 12) => `${a.slice(0, n).join(', ')}${a.length > n ? `, ...` : ''}`;
+/** One object's state in words (the PDF, the dashboard): what the class sees on it. */
+function describe(x) {
+  const st = x.st && typeof x.st === 'object' ? x.st : {}, arr = v => (Array.isArray(v) ? v : []), n = v => (Number.isFinite(+v) ? +v : 0);
+  const hm = c => `${((Math.round(+c.h || 0) + 11) % 12) + 1}:${String(Math.round(+c.m || 0)).padStart(2, '0')}`;
+  const label = st.label && x.k !== 'clock' && x.k !== 'mat' ? `"${clipStr(String(st.label), 60)}" ` : '';
+  const out = (() => {
+    switch (x.k) {
+      case 'clock': return `${st.label ? `${st.label} ` : ''}${hm(st)}${st.start ? ` (tracking from ${hm(st.start)})` : ''}`;
+      case 'answer': return st.ans ? `"${clipStr(st.ans, 60)}"` : '(empty)';
+      case 'frac-eq': return `${clipStr(st.text || '', 60)}${st.ans ? ` = "${clipStr(st.ans, 30)}"` : ''}`;
+      case 'rekenreks': {
+        const rows = Math.max(1, Math.min(10, Math.round(n(st.rows) || 2))), counts = Array.from({ length: rows }, (_, i) => Math.max(0, Math.round(n(arr(st.counts)[i]))));
+        const total = counts.reduce((s, c) => s + c, 0);
+        return `showing ${total}${rows > 1 ? ` (${counts.map((c, i) => `row ${i + 1}: ${c}`).join(', ')})` : ''}, ${plural(rows, 'row')} of ${st.long ? 20 : 10} beads${st.covered ? ', covered' : ''}`;
+      }
+      case 'hundred-board': {
+        const p = arr(st.picked).map(v => (typeof v === 'object' && v ? v.n ?? v.v : v)).filter(v => v !== undefined && v !== null);
+        return `${p.length ? `${plural(p.length, 'square')} marked: ${listOf(p)}` : 'no squares marked'}${n(st.start) && n(st.start) !== 1 ? `, starting at ${n(st.start)}` : ''}${st.hidden ? ', numbers hidden' : ''}`;
+      }
+      case 'number-lines': {
+        const pts = arr(st.points).map(v => (typeof v === 'object' && v ? v.v ?? v.x : v)), js = arr(st.jumps);
+        return `from ${n(st.min)} to ${n(st.max)}${pts.length ? `, ${pts.length === 1 ? 'a point' : 'points'} at ${listOf(pts)}` : ''}${js.length ? `, ${plural(js.length, 'jump')}: ${listOf(js.map(j => `${n(j.a)} to ${n(j.b)}`), 6)}` : ''}`;
+      }
+      case 'bar-models': return arr(st.bars).slice(0, 8).map(b => `${clipStr(String((b && b.name) || 'Bar'), 30)}: ${arr(b && b.segs).map(sg => `${clipStr(String(sg.label || ''), 20)} ${n(sg.value)}`.trim()).join(', ')}`).join('; ') || 'no bars';
+      case 'xy-coordinate-board': { const p = arr(st.pts); return p.length ? `${p.length === 1 ? 'a point' : 'points'} at ${listOf(p.map(q2 => `(${n(q2.x)}, ${n(q2.y)})`))}` : 'no points'; }
+      case 'geoboard': { const b = arr(st.bands).length + (arr(st.band).length > 1 ? 1 : 0); return b ? plural(b, 'band') : 'no bands'; }
+      case 'fraction-circles': { const c = arr(st.circles); return `${plural(c.length, 'circle')}, ${plural(c.reduce((s, z) => s + arr(z && z.ps).length, 0), 'piece')}`; }
+      case 'ten-frame': case 'five-frame': case 'double-ten-frame': return `${n(st.n)} spaces`;
+      case 'mat': return st.label ? `"${clipStr(String(st.label), 60)}"` : '';
+      case 'pv-chart': return arr(st.cols).join(', ');
+      default: return Object.entries(st).filter(([k, v]) => k !== 'key' && v !== false && v !== null && v !== '' && !(Array.isArray(v) && !v.length)).slice(0, 4)
+        .map(([k, v]) => `${k} ${String(JSON.stringify(v)).slice(0, 40)}`).join(', ');
+    }
+  })();
+  return `${label}${out}`.trim();
+}
+/** A board in a few plain lines (the teacher's dashboard and the PDF). stateText: the board as text (or an object). */
 export function summarize(stateText) {
-  const o = json(stateText, null);
+  const o = typeof stateText === 'string' ? json(stateText, null) : stateText;
   if (!o || typeof o !== 'object') return ['The board could not be read.'];
   const lines = [];
   if (Array.isArray(o.objects) && o.objects.length) {
     const name = x => { const K = Object.values(OBJECTS).flat().find(k => k.k === x.k); return K ? K.name : 'Object'; };
-    const hm = c => `${((Math.round(+c.h || 0) + 11) % 12) + 1}:${String(Math.round(+c.m || 0)).padStart(2, '0')}`;
-    const what = x => {
-      const st = x.st || {};
-      if (x.k === 'clock') return `${st.label ? `${st.label} ` : ''}${hm(st)}${st.start ? ` (tracking from ${hm(st.start)})` : ''}`;
-      if (x.k === 'answer') return st.ans ? `"${clipStr(st.ans, 60)}"` : '(empty)';
-      if (x.k === 'frac-eq') return `${clipStr(st.text || '', 60)}${st.ans ? ` = "${clipStr(st.ans, 30)}"` : ''}`;
-      const rest = Object.entries(st).filter(([k]) => k !== 'key').slice(0, 4).map(([k, v]) => `${k} ${String(JSON.stringify(v)).slice(0, 40)}`).join(', ');
-      return rest;
-    };
-    for (const x of o.objects.slice(0, 16)) lines.push(`${name(x)}: ${what(x)}`);
+    for (const x of o.objects.slice(0, 16)) { const w = x ? describe(x) : ''; lines.push(w ? `${name(x || {})}: ${w}` : name(x || {})); }
     if (o.objects.length > 16) lines.push(`...and ${o.objects.length - 16} more objects.`);
   }
   if (Array.isArray(o.pieces)) {
@@ -845,15 +891,14 @@ export function summarize(stateText) {
       lines.push(`${o.pieces.length} pieces: ${[...counts].map(([l, n]) => `${n} x ${l}`).join(', ')}.`, `Combined value: ${Math.round(total * 1000) / 1000}.`);
     }
   } else if (!Array.isArray(o.objects)) {
-    const rest = Object.entries(o).filter(([k]) => !k.startsWith('__')).slice(0, 8).map(([k, v]) => `${k}: ${String(JSON.stringify(v)).slice(0, 110)}`);
-    lines.push(...(rest.length ? rest : ['Nothing on the board yet.']));
+    lines.push(...Object.entries(o).filter(([k]) => !k.startsWith('__')).slice(0, 8).map(([k, v]) => `${k}: ${String(JSON.stringify(v)).slice(0, 110)}`));
   }
   const ann = o.__ann || {};
   const notes = (Array.isArray(ann.notes) ? ann.notes : []).map(n => String(n.text || '').trim()).filter(Boolean);
   for (const n of notes) lines.push(`Note: ${n}`);
   for (const n of (Array.isArray(ann.texts) ? ann.texts : []).map(x => String(x.text || '').trim()).filter(Boolean)) lines.push(`Text: ${n}`);
   if (Array.isArray(ann.strokes) && ann.strokes.length) lines.push(`Pen marks: ${ann.strokes.length}.`);
-  return lines;
+  return lines.length ? lines : ['Nothing on the board yet.'];
 }
 // The PDF is plain text in Helvetica (WinAnsi): every character must be one byte, so others are mapped or folded.
 const WINANSI = { '€': 0x80, '‚': 0x82, 'ƒ': 0x83, '„': 0x84, '…': 0x85, '†': 0x86, '‡': 0x87, '‰': 0x89, 'Š': 0x8a, '‹': 0x8b, 'Œ': 0x8c, 'Ž': 0x8e,
@@ -906,12 +951,14 @@ export function exportPdf(u, id, { tz: zone = '' } = {}) {
   const v = teacherView(u, id); if (!v) return fail('notFound');
   const c = S.getClass(v.classId), tl = toolOf(v.tool);
   const tz = (S.isZone(zone) ? zone : null) || (c ? S.zoneOf(S.getSchool(c.school_id)) : null);
-  const blocks = v.students.length ? v.students.map(w => ({ heading: `${w.name}  (last saved ${stamp(w.updatedAt, tz)})`, lines: summarize(w.state) }))
+  // Every area as the room draws it (asDrawn): one never saved yet is the tool's usual start, as on the screen.
+  const blocks = v.students.length ? v.students.map(w => ({ heading: `${w.name}  (last saved ${stamp(w.updatedAt, tz)})`, lines: summarize(asDrawn(v.tool, w.state)) }))
     : [{ heading: 'No student work yet', lines: ['No student has joined or sent work in this session yet.'] }];
-  // The board first: the session's steps, as the class saw them (the teacher's export: every step), then the teacher's area.
-  const room = json(getSession(id).room || '{}', {}) || {}, steps = stepsOf(room);
-  blocks.unshift({ heading: 'Teacher\'s area', lines: summarize(getSession(id).room || '{}') });
-  if (steps.length) blocks.unshift({ heading: 'Steps', lines: steps.map((x, i) => `${i + 1}. ${x.text}`) });
+  // The board first, as the room's Print has it: the task (the deck's steps, every one: the teacher's export; else the
+  // teacher's notes and texts), then the teacher's area as it is now (the session's row, read fresh here).
+  const area = asDrawn(v.tool, getSession(v.id).room || '{}') || {}, steps = stepsOf(area), task = printTaskOf(area);
+  blocks.unshift({ heading: 'Teacher\'s area', lines: summarize(area) });
+  if (task.length) blocks.unshift({ heading: steps.length ? 'Steps' : 'Task', lines: task.map((x, i) => `${i + 1}. ${x}`) });
   const pdf = makePdf(`${v.title} - ${tl ? tl.name : v.tool} - ${v.className} - work log - started ${stamp(v.createdAt, tz)}`, blocks);
   audit(u.id, 'manip.export', v.id, { students: v.students.length });
   return ok({ pdf, filename: `manipulatives-${v.code.toLowerCase()}.pdf` });
