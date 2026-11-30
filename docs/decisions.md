@@ -19221,6 +19221,29 @@ Two reports from class 4B Math (a Rekenreks session).
 - Tests: tests/unit/manip-room-print-browser.test.js (the drag, Print with no work, Print with work and the log's time
   zone), tests/unit/manipulatives.test.js (the log: the board first, the time zone, a made-up zone).
 
+## Manipulatives: the work log has the board that is there (30 Nov)
+
+On staging after #774, the work log of a Rekenreks room said "Teacher's area: Nothing on the board yet." while a
+rekenrek and the text "Show 7 on the rekenrek." were on the teacher's area, and Print showed them. Print draws the page's
+own copy of the area; the log reads the server's (`manip_sessions.room`), and the two differed:
+- **A new room's area is never saved until it changes.** A room started without a board stores `'{}'`, and the page
+  draws the tool's start in its place (`stateOf`: `newBoard`, a rekenrek). The log summarized `'{}'`. The server now
+  reads every area as the page draws it (`asDrawn` in services/manipulatives.js: a never-saved area, a teacher's or a
+  just-joined square, is the tool's start; the deck's place and Push my board's key are left out).
+- **What was on the screen had not reached the server yet.** A text is saved when it is finished (it loses focus), and
+  any change half a second later. The Print sheet's "work log" link now finishes the text being written and saves the
+  teacher's area (and any square waiting to save) first, then starts the download (`saveAllNow` in manip-room.js).
+- **Words, not settings.** A tool's line was its raw state ("counts [7,0,...], covered false"). Each tool now says what is
+  on it: "Rekenrek: showing 7 (row 1: 5, row 2: 2), 2 rows of 10 beads", a hundred board's marked squares, a number
+  line's points and jumps, a bar model's parts, a grid's points, a geoboard's bands; a label ("Show 7") comes first.
+- **The task as Print has it.** The log's first block is the deck's steps ("Steps"), else the teacher's sticky notes and
+  texts ("Task"), the same list as the printout (`printTaskOf`, as `printTask` on the page).
+- The log stays English text (the teacher's record, never sent to the AI); no new page strings, so no locale changes.
+  Guidance: the Builder and the chat do not describe the log, so none changed; the lock was re-recorded.
+- Tests: tests/unit/manipulatives.test.js (a new room's area and square, a Rekenrek and a text saved through the room's
+  `POST .../area/t`, steps over the task, tools in words), tests/unit/manip-room-print-browser.test.js (a bead moved and
+  a text still being written, then the log's link at once: both are in the downloaded PDF).
+
 ## Builder in the chat: the plan card says what it sends (30 Nov)
 
 An audit on staging (e607a80f8) of "A quiz game on devices" -> "On their own" -> "Show me the plan" -> "Build it" found

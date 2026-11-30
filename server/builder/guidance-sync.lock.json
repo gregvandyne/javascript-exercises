@@ -997,7 +997,7 @@
    "public/js/manip-library.js": "219ab02fc74c0727",
    "public/js/manip-practice.js": "c8c63b976ceabfd0",
    "public/js/manip-pv.js": "352b6143ed7f1a5f",
-   "public/js/manip-room.js": "36d45c2ddebf7594",
+   "public/js/manip-room.js": "567cc65d59625a20",
    "public/js/manip-task-kit.js": "55d780baff9a1af1",
    "public/js/manip-task-list.js": "b3fbdae50ae17db2",
    "public/js/manip-task-play.js": "877ac6ca97858005",
@@ -1028,7 +1028,7 @@
    "server/services/manip-live.js": "284deee5474093e6",
    "server/services/manip-socket.js": "74d1df82a687fcc2",
    "server/services/manip-tasks.js": "deeb4edc51cc8d6d",
-   "server/services/manipulatives.js": "be7d07f59772e473"
+   "server/services/manipulatives.js": "3e384fd66af56f41"
   }
  }
 }
