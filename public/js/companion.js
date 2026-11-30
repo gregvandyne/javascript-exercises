@@ -115,13 +115,14 @@ function start() {
     changeLinks: x => (x.change && x.change.kind === 'class' ? openDashHtml(x) : x.change && x.change.kind === 'assign' ? `<a class="btn btn-sm oc-open" href="/class/${encodeURIComponent(x.change.classId)}?view=assigned">${ic('🎒', 16)} ${esc(L(`asg.${{ game: 'open', book: 'openBook' }[x.change.what] || 'openAll'}`))}</a>` : x.change && x.change.kind === 'book' ? openBookHtml(x) : via('changeLinks', x) || ''),
     extra: (x, c) => via('extra', x, c) || '',
     onAct: async (act, turn, btn) => { const r = await via('onAct', act, turn, btn); return r === undefined ? onAct(act, turn, btn) : r; },
-    onAnswer: (x, c) => { if (x.change && x.change.kind === 'dash') afterDash(x.change); if (x.change && x.change.kind === 'point') afterPoint(x.change); via('onAnswer', x, c); },
+    onAnswer: (x, c) => { if (x.change && x.change.kind === 'dash') afterDash(x.change); if (x.change && x.change.kind === 'point') afterPoint(x.change); afterHandouts(x.change); via('onAnswer', x, c); },
     onUndo: (r, id) => {
       const u = ((r && r.chat && r.chat.turns) || []).find(x => x.id === id);
       if (u && u.change && u.change.kind === 'point') { afterPoint(u.change); return; }
       // A class Oomba made, deleted: leave its own pages (they are gone with it).
       if (u && u.change && u.change.kind === 'class') { if (PAGE.classId === u.change.classId) location.href = '/teach?all=1'; return; }
       if (dash) { store.set('oc-hl', '[]'); location.reload(); return; }
+      if (u && u.change && u.change.kind === 'action' && HANDOUT_ACTS.includes(u.change.id)) afterHandouts({ ...u.change, id: 'undo' }, true);
       via('onUndo', r);
     },
     onQuote: q => via('onQuote', q),
@@ -830,6 +831,14 @@ function start() {
     } catch (e) { chat.showErr(e.message); return null; }
   }
   const handoffText = h => [h.title, h.brief, ...(h.facts || []).map(f => `${L(`hand.${f.k}`)}: ${f.v}`), h.grade ? `${L('hand.grade')}: ${h.grade}` : ''].filter(Boolean).join('\n');
+  // A hand-out or a Take back from the chat: the Hub's board and its Assigned drawer follow (public/js/homeroom.js listens:
+  // the hand-out's toast, the drawer opened after a Take back).
+  const HANDOUT_ACTS = ['handOut', 'takeBack'];
+  function afterHandouts(c, any = false) {
+    if (!c || c.kind !== 'action' || !(any || HANDOUT_ACTS.includes(c.id))) return;
+    const d = c.done || {};
+    document.dispatchEvent(new CustomEvent('oomba:handouts', { detail: { classId: d.classId || '', action: c.id, ...(d.to ? { to: d.to } : {}) } }));
+  }
   function afterDash(c) {
     if (!dash || c.classId !== PAGE.classId) return;
     store.set('oc-hl', JSON.stringify(c.ids || []));

@@ -16,7 +16,7 @@ import { canUse as hubOn } from './homeroom.js';
 export const PAGES = Object.freeze({
   classes: '/teach?all=1',
   class: '/class/:class',
-  // a class's Hub (every teacher Homeroom lets in: docs/decisions.md "The Hub is free for every teacher"): its rail (Lessons, Plan, Groups, Seats, Today, Supports) and
+  // a class's Hub (every teacher Homeroom lets in: docs/decisions.md "The Hub is free for every teacher"): its rail (Lessons, Assigned, Plan, Groups, Seats, Today, Supports) and
   // its dock (Start class, Sign-in code, Hands, End class...); docs/decisions.md "Hub layout: rail, drawers and dock"
   hub: '/class/:class/hub',
   classStudents: '/class/:class?tab=students',
@@ -156,6 +156,13 @@ export const HELP = Object.freeze({
     step('Open {link}.', 'hub', 'your class\'s Hub'),
     step('Tap {b:js.homeroom.hub.rail.today} on the rail for today\'s handouts, Needs a look and attendance.'),
     step('Tap {b:js.homeroom.hub.rail.supports} on the rail for each student\'s supports; tap a student to change theirs.'),
+  ] },
+  // The Assigned drawer (docs/decisions.md "Hub: the Assigned drawer"): what students have from the class now, with no
+  // students or nobody signed in too; Take back and Remove from class ask first.
+  'hub-assigned': { title: 'See or take back what\'s assigned', need: 'class', when: 'hub', steps: [
+    step('Open {link}.', 'hub', 'your class\'s Hub'),
+    step('Tap {b:js.homeroom.hub.rail.assigned} on the rail: everything students have from this class now, by Whole class, each group and each student, with due dates and how many are done.'),
+    step('Tap {b:js.homeroom.assigned.takeBack} on a handout and say yes: students lose it from their desks and their saved work stays. Lessons assigned in Overview have {b:js.homeroom.assigned.remove} instead.'),
   ] },
   // Teaching tools: where a teacher makes something new, and where it is afterwards (teachers have no Build page).
   'make-something': { title: 'Make an activity, worksheet or other material', steps: [

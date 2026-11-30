@@ -120,7 +120,7 @@ test('templates: every email renders with its approved subject and preview, no p
   assert.match(wl({}), /Make a class:/); assert.doesNotMatch(wl({}), /your class is ready/);
   assert.match(wl({ hasClass: true }), /Bring your students in:\*{0}.*your class is ready/); assert.doesNotMatch(wl({ hasClass: true }), /Make a class:/);
   assert.doesNotMatch(wl({}), /Google Classroom/); assert.match(wl({ classroom: true }), /Using Google Classroom\? Connect it from your class page/);
-  assert.doesNotMatch(wl({}), /Teaching tools|Manipulatives|manipulative/); assert.match(wl({ tools: true }), /The Manipulatives and Figures are available with the Teacher plan, so your trial opens them under Teaching tools in your top bar/);
+  assert.doesNotMatch(wl({}), /Teaching tools|Manipulatives|manipulative/); assert.match(wl({ tools: true }), /The Manipulatives and Figures are free for every teacher, under Teaching tools in your top bar/); assert.doesNotMatch(wl({ tools: true }), /Manipulatives and Figures are available with the Teacher plan/);
   assert.match(wl({ tools: true }), /Try a manipulative: .*18 tools and 300 K-8 tasks/);
   assert.match(wl({}), /Build a lesson from what you teach:/); assert.match(wl({}), /\/teach\/make\?utm_/, 'the welcome CTA is Turn a lesson into a game');
   // Welcome refresh (Nov 2026): what to do first, in order; the Hub and Ask Oomba only for a teacher who has them.
@@ -134,15 +134,16 @@ test('templates: every email renders with its approved subject and preview, no p
   assert.match(id(ALL), /Hands-on math:/); assert.doesNotMatch(id(ALL), /Review day:/); assert.match(id(ALL), /Ask Oomba, the chat/);
   assert.match(id(ALL), /Try the Manipulatives: .*\/manipulatives\?/); assert.match(id({}), /Story time:/);
   const en = f => T.renderTrial('ending', { trialEnd: end, features: f }).text;
-  assert.match(en(ALL), /the Manipulatives, Figures, the Oomba chat and more Builder messages/);
-  assert.match(en({ tools: true }), /the Manipulatives, Figures and more Builder messages/);
+  // The Manipulatives and Figures are free for every teacher (29 Nov): never a Teacher plan extra.
+  assert.match(en(ALL), /extras \(the Oomba chat and more Builder messages/); assert.match(en(ALL), /The Manipulatives and Figures stay free for every teacher/);
+  assert.match(en({ tools: true }), /extras, like more Builder messages/); assert.doesNotMatch(en(ALL), /extras \(the Manipulatives/);
   assert.match(en({}), /extras, like more Builder messages/); assert.doesNotMatch(en({}), /Manipulatives/);
   for (const f of [{}, ALL]) {
     assert.match(en(f), /stay either way/, 'classes, games and progress are kept with or without the plan');
     assert.match(en(f), /one yearly price for unlimited students/); assert.match(en(f), /invoice or purchase order/);
     assert.match(en(f), /Keep the Teacher plan: .*\/me\/settings\?.*#teacher-plan/);
   }
-  assert.match(T.renderTrial('ended', { features: ALL }).text, /Anything you already assigned keeps working for your students/);
+  assert.match(T.renderTrial('ended', { features: ALL }).text, /The Manipulatives and Figures stay free for every teacher, and anything you already assigned keeps working for your students/);
   assert.doesNotMatch(T.renderTrial('ended', {}).text, /Manipulatives/);
   assert.match(T.renderTrial('ended', {}).text, /Get the Teacher plan: .*\/trial\?/); assert.doesNotMatch(T.renderTrial('ended', {}).text, /Reactivate/);
   // The owner's naming (Nov 2026): a teacher's single game is a "lesson"; no teacher-facing "game" left in the copy.

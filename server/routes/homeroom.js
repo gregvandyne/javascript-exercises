@@ -626,7 +626,7 @@ router.post('/api/homeroom/:id/handouts', rateLimit('lesson-new', 120, 3600e3), 
     if (!r.ok) return hoFail(req, res, r);
     const also = await alsoPost(req, [r.classLesson]);
     const toast = r.students ? req.t('homeroom.handout.done', { title: r.title, count: r.students }) : req.t('homeroom.handout.forLater', { title: r.title });
-    return res.json({ ok: true, toast: also ? `${toast} · ${also}` : toast, ...HO.boardView(c, req.locale) });
+    return res.json({ ok: true, toast: also ? `${toast} · ${also}` : toast, also, ...HO.boardView(c, req.locale) });
   }
   // A Manipulatives tool (docs/decisions.md "Homeroom: watching desks and the full catalog"): its live room for the class.
   if (x.tool) {
@@ -643,7 +643,7 @@ router.post('/api/homeroom/:id/handouts', rateLimit('lesson-new', 120, 3600e3), 
     if (!r.ok) return hoFail(req, res, r);
     const also = await alsoPost(req, [r.classLesson]);
     const toast = r.students ? req.t('homeroom.handout.done', { title: r.title, count: r.students }) : req.t('homeroom.handout.forLater', { title: r.title });
-    return res.json({ ok: true, toast: also ? `${toast} · ${also}` : toast, ...HO.boardView(c, req.locale) });
+    return res.json({ ok: true, toast: also ? `${toast} · ${also}` : toast, also, ...HO.boardView(c, req.locale) });
   }
   // Grammar Lab (services/homeroom-handouts.js handOutGrammar): a unit, done when every topic in it is mastered.
   if (typeof x.grammar === 'string') {
@@ -651,7 +651,7 @@ router.post('/api/homeroom/:id/handouts', rateLimit('lesson-new', 120, 3600e3), 
     if (!r.ok) return hoFail(req, res, r);
     const also = await alsoPost(req, [r.classLesson]);
     const toast = r.students ? req.t('homeroom.handout.done', { title: r.title, count: r.students }) : req.t('homeroom.handout.forLater', { title: r.title });
-    return res.json({ ok: true, toast: also ? `${toast} · ${also}` : toast, ...HO.boardView(c, req.locale) });
+    return res.json({ ok: true, toast: also ? `${toast} · ${also}` : toast, also, ...HO.boardView(c, req.locale) });
   }
   if (x.lessonId) {
     const r = HL.handOutLesson(req.user, c, { lessonId: String(x.lessonId), to, order: String(x.order || 'in'), grade: String(x.grade || 'score'), dueAt: x.dueAt ? String(x.dueAt) : null, dueTime: x.dueTime ? String(x.dueTime) : null, tz: typeof x.tz === 'string' ? x.tz.slice(0, 64) : '' });
@@ -659,7 +659,7 @@ router.post('/api/homeroom/:id/handouts', rateLimit('lesson-new', 120, 3600e3), 
     const also = await alsoPost(req, r.classLessons);
     const toast = !r.students ? req.t('homeroom.handout.forLater', { title: r.lesson.title })
       : req.t(r.versions > 1 ? 'homeroom.lessons.handedOutVersions' : 'homeroom.lessons.handedOut', { title: r.lesson.title, count: r.students, versions: r.versions });
-    return res.json({ ok: true, toast: also ? `${toast} · ${also}` : toast, ...HO.boardView(c, req.locale) });
+    return res.json({ ok: true, toast: also ? `${toast} · ${also}` : toast, also, ...HO.boardView(c, req.locale) });
   }
   // One of the teacher's own Classroom lesson plans (the catalog's My library): assigned as the class page assigns it.
   if (x.planId) {
@@ -667,7 +667,7 @@ router.post('/api/homeroom/:id/handouts', rateLimit('lesson-new', 120, 3600e3), 
     if (!r.ok) return hoFail(req, res, r);
     const also = await alsoPost(req, [r.classLesson]);
     const toast = r.students ? req.t('homeroom.handout.done', { title: r.title, count: r.students }) : req.t('homeroom.handout.forLater', { title: r.title });
-    return res.json({ ok: true, toast: also ? `${toast} · ${also}` : toast, ...HO.boardView(c, req.locale) });
+    return res.json({ ok: true, toast: also ? `${toast} · ${also}` : toast, also, ...HO.boardView(c, req.locale) });
   }
   // (setId: one of the teacher's own activities, the game opening at that set: the catalog's My library)
   const r = HO.handOut(req.user, c, { gameId: String(x.gameId || ''), setId: x.setId ? String(x.setId) : '', t: req.t, to, instructions: typeof x.instructions === 'string' ? x.instructions : '', order: String(x.order || 'in'), grade: String(x.grade || 'completion'), dueAt: x.dueAt ? String(x.dueAt) : null, dueTime: x.dueTime ? String(x.dueTime) : null, tz: typeof x.tz === 'string' ? x.tz.slice(0, 64) : '' });
@@ -676,7 +676,7 @@ router.post('/api/homeroom/:id/handouts', rateLimit('lesson-new', 120, 3600e3), 
   const title = r.title || games.localizeGame(r.game, req.locale).title;
   // Whole class with no students yet: it waits for them (whoever joins gets it).
   const toast = r.students ? req.t('homeroom.handout.done', { title, count: r.students }) : req.t('homeroom.handout.forLater', { title });
-  res.json({ ok: true, toast: also ? `${toast} · ${also}` : toast, ...HO.boardView(c, req.locale) });
+  res.json({ ok: true, toast: also ? `${toast} · ${also}` : toast, also, ...HO.boardView(c, req.locale) });
 });
 /** "Also post to Google Classroom" (step 2c): each class lesson just made goes to the linked Classroom class through
  *  the same path as Classroom's Assign (gcAfterAssign: asked for, connected, the class's teacher, the sync limit; a

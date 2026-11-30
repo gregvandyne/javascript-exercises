@@ -156,6 +156,14 @@ test('five cards like a pricing page: Free, Basic, Family (recommended), Teacher
   assert.match(m, /5 extra Builder messages a month, shared by up to 4 children/);
   assert.match(m, /Play every game/); assert.match(m, /Build games with the free daily Builder messages/);
   assert.match(m, /A Teacher plan for each teacher: unlimited students and 300 AI builds a day for their classes/);
+  // The Hub is free for every teacher (30 Nov): in the Free card with the Manipulatives and Figures, never a Teacher
+  // plan feature; the Teacher card keeps its real extras (Ask Oomba, AI drafting, the builds, unlimited students).
+  const card = id => m.slice(m.indexOf(`id="plan-${id}"`), m.indexOf('</section>', m.indexOf(`id="plan-${id}"`)));
+  assert.match(card('free'), /For teachers: the Hub, the Manipulatives and Figures/);
+  assert.match(card('teacher'), /Ask Oomba and AI drafting in the Manipulatives and Figures/);
+  assert.doesNotMatch(card('teacher'), /the Hub/);
+  assert.match(r, /The Hub, the Manipulatives and Figures are free for every teacher\. A family plan adds extra Builder messages every month, and the Teacher plan adds Ask Oomba and AI drafting/);
+  assert.doesNotMatch(r, /Teacher plan adds the Hub|the Hub, Ask Oomba/);
   // The disclosed limits, tax and the policies.
   assert.match(m, /One child can use up to 4 extra messages a day\./);
   assert.match(m, /unusually expensive to run/);

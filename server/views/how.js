@@ -43,11 +43,12 @@ export const STEPS = {
     // The teaching tools: a Figures worksheet Oomba drafted in the chat (scripts/how-shots.js --only tools).
     { n: 's6', slug: 'tools-figures' },
   ],
-  // /teachers/live: a live game from the host's pick to the results (scripts/how-shots.js --only live).
+  // /teachers/live: a live game started in the class's Hub, from the Hub to the results (docs/decisions.md "Live games
+  // start in the Hub"; scripts/how-shots.js --only hub, then --only live for a student's question and the results).
   teachersLive: [
-    { n: 's1', slug: 'live-pick' },
-    { n: 's2', slug: 'live-lobby' },
-    { n: 's3', slug: 'live-join' },
+    { n: 's1', slug: 'hub-class' },
+    { n: 's2', slug: 'hub-pick' },
+    { n: 's3', slug: 'hub-live' },
     { n: 's4', slug: 'live-play' },
     { n: 's5', slug: 'live-results' },
   ],
@@ -55,7 +56,7 @@ export const STEPS = {
 /** The hero picture: a wide screen (desktop capture) and a phone (phone capture). /teachers shows the new tools
  *  (scripts/tools-shots.js): the Manipulatives board with Oomba on the laptop, a student's square in the teacher's live
  *  room on the phone; the others reuse their steps' files. */
-export const ART = { parents: { laptop: 'parents-build', phone: 'parents-play' }, teachers: { laptop: 'tools-board', phone: 'tools-student' }, teachersLive: { laptop: 'live-lobby', phone: 'live-play' } };
+export const ART = { parents: { laptop: 'parents-build', phone: 'parents-play' }, teachers: { laptop: 'tools-board', phone: 'tools-student' }, teachersLive: { laptop: 'hub-live', phone: 'live-play' } };
 
 /** The steps shown on this page for this request. */
 export const howStepList = (req, page) => STEPS[page].filter(s => (!s.when || s.when(req)) && have(s.slug));

@@ -218,7 +218,7 @@ test('team desks on a tablet: make a team, hand a game to it, the student sees "
   await page.waitForSelector('.hr-giveform');
   assert.match(await page.locator('.hr-giveok').textContent(), /2 desks/);
   await page.tap('.hr-giveok');
-  await page.waitForFunction(() => [...document.querySelectorAll('.toast')].some(x => /Maze Run/.test(x.textContent)));
+  await page.waitForFunction(() => [...document.querySelectorAll('.toast')].some(x => /Handed out to/.test(x.textContent)));
   // the team desk lists its handouts (the first two, then "+N more"): now one more
   assert.match(await page.locator('.hr-team .hr-more').textContent(), /\+3 more/);
   const ho = HO.boardView(cls).handouts.find(h => h.title === 'Maze Run');

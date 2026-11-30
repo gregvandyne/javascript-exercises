@@ -50,6 +50,26 @@ main.rm-main>#homeroom{flex:1 1 auto;min-height:0;display:flex;flex-direction:co
 .hr-panel .hr-gchip{min-height:40px;padding:4px 12px;font-size:14px}
 .hr-panel .hr-gedit{min-height:40px}
 .hr-panel .hr-soon{order:0}
+/* the Assigned drawer (public/js/homeroom-assigned.js): what students have now, by who, with Take back */
+.hr-aslead{margin:0}
+.hr-assec{display:flex;flex-direction:column;gap:6px}
+.hr-ash{display:flex;align-items:center;gap:8px;margin:6px 0 0;font-size:1rem;font-weight:800}
+.hr-ash .rm-dot{flex:none}
+.hr-asn{font-weight:700}
+.hr-aslist{display:flex;flex-direction:column;gap:6px;margin:0;padding:0}
+.hr-asrow{display:flex;align-items:flex-start;gap:10px;padding:10px 12px;border:2px solid var(--line);border-radius:14px;background:var(--card)}
+.hr-asico{flex:none;display:grid;place-items:center;width:32px;height:32px}
+.hr-asmain{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.hr-ast{overflow-wrap:anywhere}
+.hr-asins{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:var(--text)}
+.hr-asprog{font-weight:700;color:var(--accent-ink)}
+.hr-asact{flex:none;align-self:center;min-height:44px;min-width:44px}
+.hr-asov{padding-top:6px;border-top:1px solid var(--line)}
+.hr-asempty{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 8px;text-align:center;color:var(--muted)}
+.hr-asempty p{margin:0;max-width:30ch;font-weight:700}
+.hr-astoast span{text-align:start}
+/* (narrow: the button goes under the words, so the title and the progress keep the row's width) */
+@media (max-width:600px){.hr-asrow{flex-wrap:wrap}.hr-asmain{flex-basis:calc(100% - 42px)}.hr-asact{align-self:flex-start;margin-inline-start:42px}}
 /* the Supports drawer: each student, their supports in words */
 .hr-suplist{display:flex;flex-direction:column;gap:6px}
 .hr-supbtn{display:flex;flex-direction:column;align-items:flex-start;gap:4px;width:100%;min-height:52px;padding:8px 12px;border:2px solid var(--line);border-radius:14px;background:var(--card);color:var(--text);font:inherit;text-align:start;cursor:pointer}
@@ -75,6 +95,9 @@ main.rm-main>#homeroom{flex:1 1 auto;min-height:0;display:flex;flex-direction:co
 /* the buttons that may scroll (a phone, a tablet); Start class and End class sit after it, pinned */
 .hr-dockscroll{display:flex;align-items:center;gap:2px;flex:0 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;border-radius:18px}
 .hr-dockscroll::-webkit-scrollbar{display:none}
+/* (more to scroll: its end fades before the divider and the pinned button, so a half label reads as "scroll for more") */
+.hr-dockscroll.hr-dockmore{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent)}
+[dir="rtl"] .hr-dockscroll.hr-dockmore{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 36px),transparent)}
 [dir="rtl"] .hr-dock{left:84px;right:12px}
 .hr-dock:empty{display:none}
 .hr-dockb{flex:none;position:relative;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:72px;height:64px;padding:6px 10px;border:0;border-radius:16px;background:transparent;color:var(--text);font:700 13px/1.1 var(--font);white-space:nowrap;text-decoration:none;cursor:pointer}
@@ -123,6 +146,8 @@ main.rm-main>#homeroom{flex:1 1 auto;min-height:0;display:flex;flex-direction:co
 .hr-morewrap{position:relative}
 /* placed by public/js/popover-place.js (fixed, by its button, always inside the screen); this is where it starts */
 .hr-morewrap .rm-menu{position:fixed;right:auto;left:8px;top:8px;width:min(300px,calc(100vw - 16px));max-height:70vh;z-index:90}
+/* (an open More menu is what the teacher is using now: above the first-run guide's card, which never blocks a tap on it) */
+body:has(.hr-tour) .hr-morewrap .rm-menu{z-index:2420}
 .hr-menusoon{margin:6px 12px 4px;color:var(--muted)}
 
 /* the body (docs/decisions.md "Hub layout: rail, drawers and dock"): the rail, one drawer beside it, then the stage (the

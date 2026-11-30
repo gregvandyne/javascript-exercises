@@ -1,20 +1,24 @@
-// Tug of Math through the real sandboxed frame, in Crossword's classroom-widget look (docs/decisions.md "Tug of Math in
+// Tug of Math (removed from the site; played here as the platform admin, who may still open it) through the real sandboxed frame, in Crossword's classroom-widget look (docs/decisions.md "Tug of Math in
 // the classroom look"): the setup card (grade, players, the computer's level, time) and that it is remembered; a game against the computer answered with the keyboard and the keypad, to the results card and
 // BRB.gameOver; two players on one screen (landscape side by side, portrait with Red's half turned round) pulling the
 // rope each way until Blue pulls it past the line; the minus key only from grade 7; and the layout check
 // (tests/e2e/frame-fit.js) on phones, tablets, a desktop and a 1920 × 1080 smartboard, in Hebrew and in dark mode; the
 // look itself (the dotted board, the dark score bar, Crossword's buttons, light and dark) and the pause card.
 import { test, expect } from '@playwright/test';
-import { gameFrame, ownIp } from './helpers.js';
+import { gameFrame, ownIp, login, ADMIN } from './helpers.js';
 import { frameProblems, pageScrollsSideways } from './frame-fit.js';
 
 const T = (f, fn, ...a) => f.evaluate(([fn, a]) => window.__brbTest[fn](...a), [fn, a]);
 const state = f => T(f, 'state');
 
+// Tug of Math is off the site (services/game-focus.js REMOVED_GAMES, owner 25 Nov 2026), but nothing is deleted: a class
+// that has it assigned, and the platform admin, still open it (mayOpenHidden). So the game is played here as the admin.
+const signedIn = new WeakSet();
 async function open(page, url = '/play/tug-of-math') {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await ownIp(page);
+  if (!signedIn.has(page.context())) { await login(page, ADMIN.username, ADMIN.password); signedIn.add(page.context()); }
   await page.goto(url);
   const f = await gameFrame(page);
   await f.waitForFunction(() => window.__brbTest && window.__brbTest.answerOf, null, { timeout: 30000 });

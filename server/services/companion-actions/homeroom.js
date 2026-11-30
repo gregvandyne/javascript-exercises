@@ -37,6 +37,8 @@ function hubClass(u, ctx, ref) {
 /** The class again at the tap (still one the teacher may run the Hub for), or null. */
 const hub = (u, id) => { const c = S.getClass(id); return c && H.canUseClass(u, c) ? c : null; };
 const hubLink = (classId, t) => ({ href: `/class/${encodeURIComponent(classId)}/hub`, label: t('js.companion.act.homeroom.openHub') });
+/** The Hub with its Assigned drawer open (what students have now, with Take back). */
+const assignedLink = (classId, t) => ({ href: `/class/${encodeURIComponent(classId)}/hub?drawer=assigned`, label: t('js.companion.act.homeroom.seeAssigned') });
 const names = (classId, ids) => ids.map(id => studentName(classId, id)).filter(Boolean).join(', ');
 const list = v => (Array.isArray(v) ? v : typeof v === 'string' && v.trim() ? [v] : []);
 const yes = v => v === true || /^(yes|true|on|1)$/i.test(String(v ?? ''));
@@ -321,7 +323,7 @@ export default [
       const cls = (r.classLessons || [r.classLesson]).filter(Boolean).map(x => x.id);
       return { ok: true, landed: cls.length > 0 && cls.every(id => !!HO.handoutOf(c, id)), done: { classId: c.id, title: d.title, to: d.to }, undo: { classId: c.id, clId: cls[0] } };
     },
-    doneView: (u, d, t) => ({ lines: [t('js.companion.act.homeroom.hand.done', { title: d.title, who: whoLine(d.classId, d.to, t) })], links: [hubLink(d.classId, t)] }),
+    doneView: (u, d, t) => ({ lines: [t('js.companion.act.homeroom.hand.done', { title: d.title, who: whoLine(d.classId, d.to, t) })], links: [assignedLink(d.classId, t)] }),
     undo(u, d) {
       const c = hub(u, d.classId); if (!c) return { ok: false, code: 'notFound' };
       if (!HO.handoutOf(c, d.clId)) return { ok: true, skipped: 1 };
@@ -331,7 +333,8 @@ export default [
   },
 
   // POST /api/homeroom/:id/handouts/:clid/remove: HO.removeHandout from one desk (a placeholder) or every desk (students'
-  // work is kept). Undo hands it out again: L.assign brings the same assignment back with its work and its students
+  // work is kept). Never silent: the card is the question (Do it / Not now), and once done the Hub's Assigned drawer opens
+  // on what is left (public/js/homeroom.js 'oomba:handouts'; the card's See what's assigned). Undo hands it out again: L.assign brings the same assignment back with its work and its students
   // (a lesson's versions each), or L.setStudents puts the one desk back.
   {
     id: 'takeBack', area: AREA, risk: 'delete', warn: 'takeBack', undoable: true,
@@ -357,7 +360,7 @@ export default [
       const landed = d.sid ? !openNow(d.clId) || !(HO.boardView(c).desks[d.sid] || []).some(x => x.id === d.clId) : parts.every(x => !openNow(x.clId));
       return { ok: true, landed, done: { classId: c.id, title: d.title, sid: d.sid }, undo: { classId: c.id, parts, sid: d.sid } };
     },
-    doneView: (u, d, t) => ({ lines: [d.sid ? t('js.companion.act.homeroom.back.doneOne', { title: d.title, name: studentName(d.classId, d.sid) }) : t('js.companion.act.homeroom.back.doneAll', { title: d.title })], links: [hubLink(d.classId, t)] }),
+    doneView: (u, d, t) => ({ lines: [d.sid ? t('js.companion.act.homeroom.back.doneOne', { title: d.title, name: studentName(d.classId, d.sid) }) : t('js.companion.act.homeroom.back.doneAll', { title: d.title })], links: [assignedLink(d.classId, t)] }),
     undo(u, d) {
       const c = hub(u, d.classId); if (!c) return { ok: false, code: 'notFound' };
       let skipped = 0;

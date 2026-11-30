@@ -27,7 +27,7 @@ async function signedIn(browser, who, opts = {}) {
 }
 async function openRoom(page, body = {}) {
   const origin = new URL(page.url()).origin;
-  const r = await page.request.post('/api/live/sessions', { data: { audience: 'open', replace: true, pick: 'mode:battle', items: ITEMS, ...body }, headers: { Origin: origin } });
+  const r = await page.request.post('/api/live/sessions', { data: { audience: 'open', replace: true, pick: 'mode:board', items: ITEMS, ...body }, headers: { Origin: origin } });
   expect(r.status(), await r.text()).toBe(200);
   await page.goto((await r.json()).redirect);
   return (await page.locator('#lv-code').textContent()).replace(/\s/g, '');

@@ -361,10 +361,15 @@ test('Brain Board hosted from Homeroom: the layer, the class already chosen, the
   await T.page.waitForTimeout(800); await shot(T.page, 'host-dash-1366');
   await T.page.click('.hr-liveplayer [data-lg="min"]');
   await Pj.page.close();
-  // End from the pill: the game ends, the desk is back
-  await T.page.click('#hr-lgpill [data-lg="end"]');
+  // End from the open layer: the game ends, the desk is back; the layer still shows its host page, so its bar names the
+  // game as ended (never "Set up a live lesson" over the ended game's results)
+  await T.page.click('#hr-lgpill [data-lg="restore"]');
+  await T.page.click('.hr-liveplayer [data-lg="end"]');
   await T.page.click('dialog[open] [data-ob="ok"]');
   await T.page.waitForSelector('#hr-lgpill', { state: 'detached' });
+  await T.page.waitForFunction(() => / · Ended$/.test(document.querySelector('.hr-liveplayer [data-lgtitle]')?.textContent || ''), null, { timeout: 15000 });
+  assert.doesNotMatch(await T.page.textContent('.hr-liveplayer [data-lgtitle]'), /Set up a live lesson/);
+  await T.page.click('.hr-liveplayer [data-lg="min"]');
   assert.equal(LS.openForClass(cls.id), null);
   await A.page.waitForSelector('.hr-player', { state: 'detached', timeout: 20000 });
   await A.page.waitForSelector('#hd-lgbar', { state: 'detached', timeout: 15000 });

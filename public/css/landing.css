@@ -564,7 +564,7 @@ button{font:inherit;color:inherit}
 .lp-t-phone{width:150px;inset-inline-end:-14px;bottom:-40px;padding:6px;background:#141414;border:0;border-radius:24px;transform:rotate(2deg)}
 .lp-t-phone img{aspect-ratio:390/700;border-radius:18px;object-fit:cover;object-position:top}
 /* /teachers/live hero: the board with a phone either side of it (never over the board: its code, names and buttons
-   stay whole), the one-minute video under them. Phones: the board on its own row, the two phones under it. */
+   stay whole), the one-minute video under them. Phones: the board on its own row, the phones under it. */
 .lp-devices{max-width:1040px;margin:48px auto 0}
 .lp-devices-in{display:grid;grid-template-columns:clamp(84px,15%,150px) minmax(0,1fr) clamp(84px,15%,150px);grid-template-areas:"a board b";gap:clamp(12px,2vw,24px);align-items:end}
 .lp-devices-in>.lp-shot{grid-area:board}
@@ -575,8 +575,12 @@ button{font:inherit;color:inherit}
 .lp-phone-b{grid-area:b;transform:rotate(3deg)}
 .lp-devices figcaption{margin:26px auto 0;max-width:760px;text-align:center;display:grid;justify-items:center;gap:14px}
 .lp-devices .lp-playbtn{position:static;transform:none}
+/* One phone (the Hub running a live game, a student's question beside it): the board takes the rest of the width. */
+.lp-devices-in.lp-devices-one{grid-template-columns:minmax(0,1fr) clamp(96px,16%,160px);grid-template-areas:"board b"}
 @media (max-width:700px){
   .lp-devices-in{grid-template-columns:1fr 1fr;grid-template-areas:"board board" "a b";row-gap:18px}
+  .lp-devices-in.lp-devices-one{grid-template-columns:1fr;grid-template-areas:"board" "b"}
+  .lp-devices-one .lp-phone-b{justify-self:center}
   .lp-phone{width:min(132px,40vw);border-radius:20px;padding:5px}.lp-phone img{border-radius:15px}
   .lp-phone-a{justify-self:end}.lp-phone-b{justify-self:start}
 }

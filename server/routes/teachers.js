@@ -328,9 +328,10 @@ function classroomSection(req) {
  *  player (views/see-it.js videoLink; without script, the video file), or goes to the game's own page for the games anyone
  *  may try. Who may use a tool is still teacher-tools.js freeToolAccess (the Manipulatives, Figures: free for every
  *  teacher), toolAccess (Oomba) and homeroom.js canUse (the Hub).
- *  plan: a Teacher plan tool (the Hub), "Available with the Teacher plan" under its card, as on the homepage, whether
- *  or not paid plans are on for everyone yet; the line links to /plans only while that page is there. free: a tool free
- *  for every teacher (the Manipulatives and their rooms, Figures): "Free for every teacher", as on the homepage. No amount here: prices are on /plans only.
+ *  hub: the Hub, free for every teacher (docs/decisions.md "The Hub is free for every teacher"): "Free for every teacher.
+ *  Ask Oomba is part of the Teacher plan." (landing.plan.hub), as on the homepage. free: a tool free for every teacher
+ *  (the Manipulatives and their rooms, Figures): "Free for every teacher", as on the homepage. No amount here: prices
+ *  are on /plans only.
  *  Grammar Lab only while it is open to every visitor (compare.js grammarCompareOn, the gate /compare and "/" use). */
 const how = name => ({ name, src: `/img/how/${name}-d-1024.webp`, srcset: `/img/how/${name}-d-1024.webp 1024w, /img/how/${name}-d-2048.webp 2048w`, w: 1024, h: 640,
   dark: fs.existsSync(new URL(`${name}-dark-d-1024.webp`, HOW_DIR)) ? `/img/how/${name}-dark-d-1024.webp 1024w, /img/how/${name}-dark-d-2048.webp 2048w` : null,
@@ -350,7 +351,7 @@ export const TOOLS_PREVIEW = 6;
 /** id, icon, picture, and the words: k (own keys under teachers.tools.<id>) or h/p/alt keys of the homepage's.
  *  video: the tool's one-minute video (views/see-it.js VIDEOS) its card plays. */
 export const TOOL_CARDS = [
-  { id: 'hub', icon: '🏫', pic: hubShot(), h: 'landing.hub.kicker', p: 'landing.hub.lead', alt: 'landing.hub.shotAlt', plan: true, video: 'hub-promo',
+  { id: 'hub', icon: '🏫', pic: hubShot(), h: 'landing.hub.kicker', p: 'landing.hub.lead', alt: 'landing.hub.shotAlt', hub: true, video: 'hub-promo',
     staff: '/classes', open: 'teachers.tools.dash.open', can: u => H.canUse(u) },
   { id: 'board', icon: '🧮', pic: how('tools-board'), free: true, video: 'manipulatives', staff: '/manipulatives', can: u => !!freeToolAccess(u, config.manipulatives) },
   { id: 'room', icon: '📡', pic: how('tools-live'), free: true, video: 'room', staff: '/manipulatives', can: u => !!freeToolAccess(u, config.manipulatives) },
@@ -377,7 +378,6 @@ function toolsShowcase(req) {
   const t = req.t;
   const cards = toolCardsNow();
   if (!cards.length) return '';
-  const planLine = familiesOn(req) ? String(tHtml(t, 'landing.plan.on', { plans: '/plans' })) : String(tHtml(t, 'landing.plan.on', { plans: '/plans' })).replace(/<\/?a\b[^>]*>/g, '');
   const card = (c, i) => {
     const k = `teachers.tools.${c.id}`, hk = c.h || `${k}.h`, pk = c.p || `${k}.p`, ak = c.alt || `${k}.alt`, vars = c.vars ? c.vars(req) : {};
     const staff = !!req.user && !!c.can && c.can(req.user);
@@ -388,7 +388,7 @@ function toolsShowcase(req) {
     return html`<article class="lp-card lp-tool lp-s2" id="tool-${c.id}" style="--edge:${EDGES[i % EDGES.length]}">
       <div class="lp-pic">${toolPic(req, c, '(min-width: 1100px) 370px, (min-width: 1000px) 30vw, (min-width: 620px) 46vw, 92vw', { alt: t(ak) })}</div>
       <div class="lp-tx">${raw(`<h3${fb(t, hk)}>`)}${ico(c.icon, { size: 28, lazy: true })} ${t(hk, vars)}${raw('</h3>')}${el(t, 'p', pk, vars)}
-      ${c.plan ? html`<p class="lp-plan"${fb(t, 'landing.plan.on')}>${raw(planLine)}</p>` : c.free ? el(t, 'p', 'landing.plan.free', {}, ' class="lp-plan"') : ''}${link}</div>
+      ${c.hub ? el(t, 'p', 'landing.plan.hub', {}, ' class="lp-plan"') : c.free ? el(t, 'p', 'landing.plan.free', {}, ' class="lp-plan"') : ''}${link}</div>
     </article>`;
   };
   const first = cards.slice(0, TOOLS_PREVIEW), rest = cards.slice(TOOLS_PREVIEW);
@@ -536,7 +536,8 @@ router.get('/teachers/live', (req, res, next) => {
   const t = req.t, u = req.user;
   const langCount = availableLocales().length;
   const host = canHost(u), kid = !!u && !u.is_guest && !host;
-  // The way in: hosts go straight to /live; signed-out teachers sign in (or sign up as a grown-up while those pages are on,
+  // The way in: hosts go straight to /live, which opens their class's Hub with its live layer (services/live-start.js:
+  // "Which class?" for several, "Make a class" for none); signed-out teachers sign in (or sign up as a grown-up while those pages are on,
   // else set up their school on /teachers); a child's account is told to ask for the code.
   // (Signed out: the three-field teacher sign-up and the Quick game chooser, routes/quick-live.js. It used to be the
   // parents' sign-up, which made a parent account for a teacher.)
@@ -557,16 +558,17 @@ router.get('/teachers/live', (req, res, next) => {
       <p class="lp-meta"><span class="lp-chip lp-mode-players">${ico('👥', { size: 16 })} ${t('live.landing.best', { min: c.best[0], max: c.best[1] })}</span></p></div></article>`; };
   const mainBtn = kid ? html`<a class="lp-btn lp-btn-primary lp-btn-big" href="/join">${t('teachersLive.cta.join')}</a>`
     : html`<a class="lp-btn lp-btn-primary lp-btn-big" href="${hostHref}" data-cta="host">${t('teachersLive.cta.host')} ${ARROW}</a>`;
-  // The picture: the board with its code, a phone joining with that code and a phone answering (scripts/how-shots.js
-  // --only live), and under it the one-minute video (its description, for anyone who can't watch it, as the caption).
+  // The picture: the class's Hub running a live game, Share open with its code and QR (scripts/how-shots.js --only hub),
+  // one student's phone answering beside it (--only live), and under it the one-minute video (its description, for
+  // anyone who can't watch it, as the caption).
   const phone = (slug, cls) => (fs.existsSync(new URL(`${slug}-p-390.webp`, HOW_DIR)) ? html`<div class="lp-phone ${cls}">${raw(themedPicture({ scheme: shotScheme(req),
     img: { src: `/img/how/${slug}-p-390.webp`, srcset: `/img/how/${slug}-p-390.webp 390w, /img/how/${slug}-p-780.webp 780w`, sizes: '(min-width: 700px) 150px, 132px', width: 390, height: 844, alt: '', type: 'image/webp',
       dark: fs.existsSync(new URL(`${slug}-dark-p-390.webp`, HOW_DIR)) ? { srcset: `/img/how/${slug}-dark-p-390.webp 390w, /img/how/${slug}-dark-p-780.webp 780w` } : null } }))}</div>` : '');
-  const board = how('live-lobby');
+  const board = how('hub-live');
   const devices = board.ok() ? html`<figure class="lp-devices" id="demo"${hasDemo() ? raw(' aria-describedby="demo-note"') : ''}>
-      <div class="lp-devices-in" aria-hidden="true">
-        <div class="lp-shot">${toolPic(req, { pic: board }, '(min-width: 1040px) 700px, (min-width: 700px) 66vw, 92vw', { lazy: false })}</div>
-        ${phone('live-join', 'lp-phone-a')}${phone('live-play', 'lp-phone-b')}
+      <div class="lp-devices-in lp-devices-one" aria-hidden="true">
+        <div class="lp-shot">${toolPic(req, { pic: board }, '(min-width: 1040px) 820px, (min-width: 700px) 78vw, 92vw', { lazy: false })}</div>
+        ${phone('live-play', 'lp-phone-b')}
       </div>
       ${hasDemo() ? html`<figcaption>${videoLink(t, 'demo', html`<i aria-hidden="true"></i><span${fb(t, 'teachersLive.demo.h')}>${t('teachersLive.demo.h')}</span>`, 'lp-playbtn', t('teachersLive.demo.h'))}
       ${el(t, 'p', 'teachersLive.demo.note', {}, ' class="lp-small" id="demo-note"')}</figcaption>${videoDialog(t)}` : ''}

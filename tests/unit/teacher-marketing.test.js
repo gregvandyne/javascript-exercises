@@ -81,10 +81,11 @@ test('free and paid: no "always free" line on "/" or /teachers (the owner: "ever
     assert.doesNotMatch(s, AMOUNT, `${path}: no price amount (prices live on /plans only)`);
   }
   const tp = (await get('/teachers')).text;
-  assert.match(tp, /<p class="lp-small lp-center tt-note">The Classroom Dashboard comes with every class\. The Manipulatives, their live rooms and Figures are free for every teacher\. The Hub, Ask Oomba and AI drafting in the Manipulatives and Figures are available with the Teacher plan\.<\/p>/);
-  // Each Teacher plan tool says so under its card, as on the homepage, with the link to /plans while that page is on;
-  // the Manipulatives, their rooms and Figures are free for every teacher (29 Nov) and say that instead.
-  assert.equal((section(tp, 'tools').match(/<p class="lp-plan">Available with the <a href="\/plans">Teacher plan<\/a><\/p>/g) || []).length, 1, 'the Hub');
+  assert.match(tp, /<p class="lp-small lp-center tt-note">The Classroom Dashboard comes with every class\. The Hub, the Manipulatives, their live rooms and Figures are free for every teacher\. Ask Oomba and AI drafting in the Manipulatives and Figures are available with the Teacher plan\.<\/p>/);
+  // No tool card is a Teacher plan tool any more: the Hub is free for every teacher (30 Nov) and says so, naming Ask
+  // Oomba as the plan's part; the Manipulatives, their rooms and Figures are free for every teacher (29 Nov).
+  assert.equal((section(tp, 'tools').match(/Available with the/g) || []).length, 0, 'no Teacher plan card');
+  assert.equal((section(tp, 'tools').match(/<p class="lp-plan">Free for every teacher\. Ask Oomba is part of the Teacher plan\.<\/p>/g) || []).length, 1, 'the Hub');
   assert.equal((section(tp, 'tools').match(/<p class="lp-plan">Free for every teacher\. Drafting with AI is part of the Teacher plan\.<\/p>/g) || []).length, 3, 'the board, the room and Figures');
   // Paid plans on for everyone: the top bar's button and the hero's main button are the trial, in the same words.
   assert.match(tp, /<a class="lp-btn lp-btn-primary lp-btn-sm" href="\/signup\?trial=1" data-cta="trial" aria-label="Start free trial">/);
@@ -111,9 +112,10 @@ test('/teachers with paid plans off: no free line, no trial; the first button ma
     // The hero's main button and the top bar's: the teacher sign-up, in the same words (views/lp-shell.js teacherCta).
     assert.match(s, /<div class="lp-ctas"><a class="lp-btn lp-btn-primary lp-btn-big" href="\/signup\/for\/teacher" data-cta="signup" id="main-cta">Create a teacher account<\/a>/);
     assert.match(s, /<a class="lp-btn lp-btn-primary lp-btn-sm" href="\/signup\/for\/teacher" data-cta="signup" aria-label="Create a teacher account">/);
-    assert.match(s, /The Classroom Dashboard comes with every class\. The Manipulatives, their live rooms and Figures are free for every teacher\. The Hub, Ask Oomba and AI drafting in the Manipulatives and Figures are available with the Teacher plan\./);
+    assert.match(s, /The Classroom Dashboard comes with every class\. The Hub, the Manipulatives, their live rooms and Figures are free for every teacher\. Ask Oomba and AI drafting in the Manipulatives and Figures are available with the Teacher plan\./);
     assert.doesNotMatch(s, /being tried out/);
-    assert.match(section(s, 'tools'), /<p class="lp-plan">Available with the Teacher plan<\/p>/);
+    assert.match(section(s, 'tools'), /<p class="lp-plan">Free for every teacher\. Ask Oomba is part of the Teacher plan\.<\/p>/);
+    assert.doesNotMatch(section(s, 'tools'), /Available with the/);
     assert.doesNotMatch(section(s, 'tools'), /href="\/plans"/);
   } finally { config.billingPublic = was; }
 });
@@ -133,12 +135,12 @@ test('footer line: "Learn, play and build" on every page with the site footer, k
   for (const [c, line] of [['es', 'Aprende, juega y crea'], ['de', 'Lernen, spielen und bauen'], ['ja', 'まなぶ、あそぶ、つくる'], ['he', 'לומדים, משחקים ובונים']]) assert.equal(makeT(c)('layout.footer.tagline'), `© Oomba Academy · ${line}`, c);
 });
 
-test('/teachers/live: no "free" claims (title, description, lead, badges, buttons); the way in is "Host a live lesson"', async () => {
+test('/teachers/live: no "free" claims (title, description, lead, badges, buttons); the way in is "Host a live activity"', async () => {
   const s = (await get('/teachers/live')).text;
   const at = s.indexOf('<section class="lp-hero'), hero = s.slice(at, s.indexOf('</section>', at));
   assert.ok(at > 0);
-  assert.match(s, /<title>Oomba Live: live quiz lessons for your class · Oomba Academy<\/title>/);
-  assert.match(s, /<a class="lp-btn lp-btn-primary lp-btn-big" href="\/teachers\/host" data-cta="host">Host a live lesson <span class="lp-arrow/);
+  assert.match(s, /<title>Oomba Live: live quizzes for your class · Oomba Academy<\/title>/);
+  assert.match(s, /<a class="lp-btn lp-btn-primary lp-btn-big" href="\/teachers\/host" data-cta="host">Host a live activity <span class="lp-arrow/);
   assert.doesNotMatch(hero, /\bfree\b/i, 'hero: no free claim');
   assert.doesNotMatch(s, /Free for teachers|Host a free live|free live quiz|One free account/i);
   for (const c of ['es', 'fr', 'de', 'ja', 'zh-Hant']) { const t = makeT(c); assert.equal(t('teachersLive.badges.free'), 'teachersLive.badges.free', `${c}: the free badge is gone`); }

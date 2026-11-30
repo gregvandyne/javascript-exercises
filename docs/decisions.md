@@ -19437,9 +19437,74 @@ The owner decided that every teacher gets the Hub, Teacher plan or not.
   teacher not on HOMEROOM_USERS (docs/decisions.md "Live games start in the Hub").
 - **In the app** nothing says the Hub comes with the Teacher plan any more: the aides panel's lead dropped "don't need
   the Teacher plan", the Hub's chat action no longer names the plan, and docs/homeroom.md "Who gets it" says every
-  teacher. The marketing pages, /plans, /compare and pricing copy are another session's and still name the Hub as a
-  plan feature (plans.intro, plans.schools.intro, plans.teacher.li5, teachers.tools.plan, compare.rows.free.oombaPlans,
-  teachersLive.faq.a1 and a1NoCourses); the privacy page's info.privacy.hub.p1 ("a teacher with the Teacher plan")
-  needs the same change from whoever owns the legal pages.
+  teacher.
+- **The wording** (the owner approved updating all of it; follow-up of the same day). Nothing outside /teachers/live and
+  /teachers/host says the Hub needs the Teacher plan: /plans has the Hub in the Free card ("For teachers: the Hub, the
+  Manipulatives and Figures", plans.free.li4) and its intro, and the Teacher card keeps its real extras (Ask Oomba, AI
+  drafting, the daily AI builds, unlimited students; plans.teacher.li5, plans.schools.intro); /compare's free row, the
+  /teachers tools note and the Hub's card, and the homepage's Hub section and tour say "Free for every teacher. Ask
+  Oomba is part of the Teacher plan." (landing.plan.hub; Ask Oomba keeps "Available with the Teacher plan"); the school
+  welcome email, the team welcome and the trial emails say the Hub, the Manipulatives and Figures are free for every
+  teacher. /privacy's info.privacy.hub.p1 says every teacher has the Hub, with or without the Teacher plan, and that
+  the section applies the same way to every teacher's Hub; nothing else in it changed (LEGAL_UPDATED 2026-11-30;
+  docs/legal-review.md). /teachers/live and /teachers/host (teachersLive.*, quickLive.*) are the marketing session's,
+  rewritten there for the Hub flow. The two Hub videos (public/video/oomba-hub*.mp4) still end on "Available with the
+  Teacher plan" until they are rendered again (scripts/hub-video.mjs and hub-promo.mjs now say "Free for every
+  teacher.").
+- **e2e.** tests/e2e/fast-live.spec.js is the new fastest path: sign up, make a class, its Hub, a live activity (Brain
+  Board), Share (link, code and QR), students from outside the class join with the code under nicknames and answer
+  (20 teacher steps, 4 per student; tests/support/fast-live-flow.js). The specs that drove Question Battle and Tug of
+  Math Live (removed for good) now drive Brain Board (helpers.js boardPick): live, live-teams, live-cohost, live-touch,
+  app-dialogs, teacher-quick-wins, tts, classroom-fixes; remis-quiet-meadow uses Brain Board's page; live-cohost
+  opens the invite's own page (a co-host with no class gets "Make a class" at /live, so the landing's invite list is
+  out of their reach);
+  tug-of-math-live.spec.js is gone; tug-of-math.spec.js plays the game as the platform admin, who may still open it.
 - Tests: tests/unit/homeroom.test.js (on the list without a plan opens the Hub; the plan ending keeps it), homeroom-desk,
-  notebook.
+  notebook; plans, compare, teacher-landing, teacher-marketing, teacher-plan, teachers-parents-clean, privacy-hub,
+  legal, see-it-videos, team-welcome, trial-emails.
+
+## Hub: the Assigned drawer (30 Nov)
+
+The owner: "When I was in the hub and I assigned something without any students being there, I couldn't tell what had
+been assigned... it should be pretty easy to spot: hey, this is what you have assigned right now. And you should be able
+to unassign it." With no students there are no desks, so nothing on the board showed a handout.
+
+- **Rail**: Assigned, with a count, between Lessons and Plan (a teacher's rail; an aide's stays Plan, Today, Supports).
+  Its drawer (public/js/homeroom-assigned.js, the same drawer system, one at a time) lists everything students have from
+  the class now, with no students or nobody signed in too: Hub handouts by who (Whole class, each group in the Groups
+  drawer's order, then students by name; a group whose members changed since shows the students it went to), each with
+  its icon, title, how many have it ("For students who join" with nobody yet), the due date, the instructions in short
+  and progress (done, started, not started) from the board's desks; Manipulatives tools handed out (open practice, no
+  progress); then **Assigned in Overview**: class lessons assigned from the class page. A lesson plan's versions handed
+  out together are one row. The list is one pure function (public/js/homeroom-assigned-list.js), the same in the browser
+  and in tests, over the board's handouts (boardView now also gives each handout's students, `ids`, when it is not the
+  whole class). It follows every answer that carries the board's handouts, the board's poll and the live pulse.
+- **Take back** uses the existing POST /api/homeroom/:id/handouts/:clid/remove (every desk; the class's teachers only,
+  never an aide, sub or student); **Remove from class** uses the class page's own POST /api/class-lessons/:id/delete.
+  No new endpoint. Both ask first in the app's dialog: "Take back Time Master from Whole class? Students lose it from
+  their desks; their saved work stays." That is what happens: the class lesson is marked removed (lessons.js unassign),
+  its step_progress rows stay, and a lesson plan's versions go together. A Manipulatives tool just leaves the desks.
+- **Feedback on handing out**: every hand-out (a tap, a drag, Select, the chat) shows "Handed out to Whole class · See
+  what's assigned" (the toasts' style with a 44px button, like Undo in My library), whose button opens the drawer; it
+  shows whoever is in the class or signed in. The hand-out's answer carries the Google Classroom line apart (`also`) so it
+  follows the toast.
+- **Oomba**: howTo hub-assigned ("See or take back what's assigned"); the system prompt and the Hub's navigation
+  description name the drawer. The chat's takeBack was already a card the teacher confirms (never silent); its and
+  handOut's done cards link to the Hub with the drawer open (`?drawer=assigned`, which the page forgets), and on the Hub
+  the board follows a chat hand-out (the same toast) or Take back (the drawer opens on what is left).
+- Tests: tests/unit/hub-assigned.test.js (the list, Take back, Remove from class, who may), hub-assigned-browser.test.js.
+
+## Hub: staging recheck fixes (30 Nov)
+
+Three small fixes from a recheck on staging:
+
+- **The live layer after a game ends**: ending a live game from its open layer left the host page in the frame ("See
+  results now") under the title "Set up a live lesson". The layer's bar now says "<game> · Ended" while its frame shows
+  that game's host or results page, and "Set up a live lesson" again once it opens a setup page
+  (public/js/homeroom-livegame.js; homeroom-livegame-browser.test.js ends from the layer).
+- **The first-run guide and More**: a guide card could sit over the dock's open More menu at 1440 and take the tap on
+  Aides. While the guide is open, the More menu sits above it (public/css/homeroom.css), so a menu the teacher opened is
+  always usable; the guide stays where it was.
+- **The dock at 390**: the scrolling part already ended before the divider and the pinned Start class, but a label cut at
+  its edge (Projector) read as hidden behind Start class. Its end now fades while more is to scroll, and stops fading at
+  the end. Tests: tests/unit/hub-recheck-browser.test.js.
