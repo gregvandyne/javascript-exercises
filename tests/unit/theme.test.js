@@ -209,12 +209,24 @@ test('CSS: the dark colours live in exactly two identical blocks in app.css, and
   const light = props(blockAfter(app, '\n:root{'));
   for (const k of Object.keys(dark)) assert.ok(k in light, `${k} has a light value in :root too`);
   for (const k of ['--bg', '--card', '--text', '--muted', '--link', '--current', '--on-current', '--focus', '--danger', '--on-danger', '--warn-bg', '--warn-ink', '--bad-ink', '--viz-1', '--bar']) assert.ok(k in dark, `${k} is a dark token`);
+  // landing.css (the teacher site at "/", /teachers: views/lp-shell.js) is self-contained and does not load app.css
+  // (since the new homepage, #659), so it has its own token blocks, held to the same rule: two identical dark blocks.
+  const OWN_TOKENS = ['app.css', 'landing.css'];
   for (const f of fs.readdirSync(path.join(ROOT, 'public/css')).filter(f => f.endsWith('.css'))) {
     const n = (css(f).match(/prefers-color-scheme/g) || []).length;
-    assert.equal(n, f === 'app.css' ? 1 : 0, `${f}: no other prefers-color-scheme rules (use a token instead)`);
-    if (f !== 'app.css') assert.doesNotMatch(css(f), /\[data-theme/, `${f}: theme selectors only in the app.css token blocks`);
+    assert.equal(n, OWN_TOKENS.includes(f) ? 1 : 0, `${f}: no other prefers-color-scheme rules (use a token instead)`);
+    if (!OWN_TOKENS.includes(f)) assert.doesNotMatch(css(f), /\[data-theme/, `${f}: theme selectors only in the app.css token blocks`);
   }
   assert.equal((app.match(/\[data-theme/g) || []).length, 2, 'data-theme appears only in the two token blocks');
+  const lp = css('landing.css');
+  const lpSys = blockAfter(lp, '@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){');
+  const lpPicked = blockAfter(lp, '\n:root[data-theme="dark"]{');
+  assert.ok(lpSys && lpPicked, 'landing.css: both dark blocks exist');
+  assert.equal(lpSys.replace(/\s+/g, ' ').trim(), lpPicked.replace(/\s+/g, ' ').trim(), 'landing.css: the two dark blocks have the same body');
+  assert.equal(props(lpSys)['color-scheme'], 'dark');
+  const lpLight = props(blockAfter(lp, '\n:root{'));
+  for (const k of Object.keys(props(lpSys))) assert.ok(k in lpLight, `landing.css: ${k} has a light value in :root too`);
+  assert.equal((lp.match(/\[data-theme/g) || []).length, 2, 'landing.css: data-theme appears only in its two token blocks');
 });
 
 test('CSS: the text/background token pairs the CSS uses (listed in scripts/contrast.js) pass WCAG AA in both palettes', () => {
