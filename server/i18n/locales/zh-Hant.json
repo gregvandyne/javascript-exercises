@@ -1663,6 +1663,7 @@
       "phone": "手機",
       "tablet": "平板",
       "sideways": "橫向",
+      "laptop": "筆電",
       "reload": "重新載入",
       "emptyTitle": "你的遊戲會出現在這裡。",
       "emptyText": "把你的點子告訴小幫手就能開始。"
@@ -5494,12 +5495,13 @@
         "plan": "已規劃遊戲",
         "write": "正在撰寫遊戲",
         "play": "在手機、平板和筆電上試玩",
-        "scan": "安全檢查"
+        "scan": "安全檢查",
+        "fixing": "正在修正試玩時發現的地方，然後再試一次"
       },
       "usually": "這需要幾分鐘。你可以繼續聊天，或關閉這個頁面。",
       "vBuilding": "正在製作版本 {n}…",
       "vWorks": "等待期間版本 {n} 仍然可以使用。",
-      "tap": "點一下開始玩",
+      "playFull": "全螢幕遊玩 {title}",
       "previewOf": "{title} 的預覽",
       "line": {
         "version": "版本 {n}",
@@ -5530,12 +5532,12 @@
       },
       "changed": "改了什麼",
       "btn": {
-        "play": "玩",
+        "play": "全螢幕遊玩",
         "change": "修改",
         "assign": "指派",
         "host": "開始即時遊戲",
-        "big": "放大開啟",
-        "showBig": "放大顯示"
+        "big": "在 Studio 中開啟",
+        "showBig": "在預覽中顯示"
       },
       "asg": {
         "noClass": "你還沒有可以指派的班級。請先建立一個班級，再點一次「指派」。",
@@ -5570,8 +5572,8 @@
       "redone": "已修改：新的卡片在下方。",
       "answered": "已選擇：{list}",
       "retry": "再試一次",
-      "showingBig": "在左側放大顯示",
-      "showingBigAbove": "在上方的預覽中放大顯示",
+      "showingBig": "顯示在左側的預覽中",
+      "showingBigAbove": "顯示在上方的預覽中",
       "versions": "版本",
       "versionOf": "第 {n} 版，共 {total} 版",
       "olderShown": "正在顯示第 {n} 版。第 {newest} 版是最新的，修改會套用到那一版。",

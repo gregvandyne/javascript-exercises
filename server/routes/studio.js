@@ -354,7 +354,7 @@ router.get('/studio/:id', requireBuilder, (req, res) => {
       <section class="st-preview" aria-label="${t('studio.preview.label')}">
         <div class="st-prev-head">
           <div class="seg" role="group" aria-label="${t('studio.preview.size')}">
-            <button type="button" data-size="phone" aria-pressed="true">${ico('📱', { size: 18 })} ${t('studio.preview.phone')}</button><button type="button" data-size="tablet" aria-pressed="false">${t('studio.preview.tablet')}</button><button type="button" data-size="landscape" aria-pressed="false">↔️ ${t('studio.preview.sideways')}</button>
+            <button type="button" data-size="phone" aria-pressed="true">${ico('📱', { size: 18 })} ${t('studio.preview.phone')}</button><button type="button" data-size="tablet" aria-pressed="false">${t('studio.preview.tablet')}</button><button type="button" data-size="landscape" aria-pressed="false">↔️ ${t('studio.preview.sideways')}</button><button type="button" data-size="laptop" aria-pressed="false">${t('studio.preview.laptop')}</button>
           </div>
           <span class="st-prev-tools"><button class="btn btn-sm" type="button" id="st-reload">↻ ${t('studio.preview.reload')}</button><button class="btn btn-sm" type="button" id="st-full">⛶ ${t('play.fullScreen')}</button></span>
         </div>

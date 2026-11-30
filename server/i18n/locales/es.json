@@ -1663,6 +1663,7 @@
       "phone": "Teléfono",
       "tablet": "Tableta",
       "sideways": "Horizontal",
+      "laptop": "Portátil",
       "reload": "Recargar",
       "emptyTitle": "Tu juego aparecerá aquí.",
       "emptyText": "Cuéntale tu idea al Constructor para empezar."
@@ -5494,12 +5495,13 @@
         "plan": "Planeé el juego",
         "write": "Escribiendo el juego",
         "play": "Probándolo en un teléfono, una tableta y un portátil",
-        "scan": "Revisión de seguridad"
+        "scan": "Revisión de seguridad",
+        "fixing": "Arreglando algo que encontró la prueba y probando de nuevo"
       },
       "usually": "Esto tarda unos minutos. Puedes seguir conversando o cerrar esta página.",
       "vBuilding": "Construyendo la versión {n}…",
       "vWorks": "La versión {n} sigue funcionando mientras esperas.",
-      "tap": "Toca para jugar",
+      "playFull": "Jugar a {title} en pantalla completa",
       "previewOf": "Vista previa de {title}",
       "line": {
         "version": "Versión {n}",
@@ -5530,12 +5532,12 @@
       },
       "changed": "Qué cambió",
       "btn": {
-        "play": "Jugar",
+        "play": "Jugar en pantalla completa",
         "change": "Cambiar",
         "assign": "Asignar",
         "host": "Presentar en vivo",
-        "big": "Abrir en grande",
-        "showBig": "Verla en grande"
+        "big": "Abrir en Studio",
+        "showBig": "Verla en la vista previa"
       },
       "asg": {
         "noClass": "Todavía no tienes una clase a la que asignarlo. Crea una clase primero y vuelve a tocar Asignar.",
@@ -5570,8 +5572,8 @@
       "redone": "Cambiado: la tarjeta nueva está abajo.",
       "answered": "Elegido: {list}",
       "retry": "Intentar de nuevo",
-      "showingBig": "Se ve en grande a la izquierda",
-      "showingBigAbove": "Se ve en grande en la vista previa de arriba",
+      "showingBig": "Se ve en la vista previa de la izquierda",
+      "showingBigAbove": "Se ve en la vista previa de arriba",
       "versions": "Versiones",
       "versionOf": "Versión {n} de {total}",
       "olderShown": "Se muestra la versión {n}. La versión {newest} es la más reciente, y los cambios van a ella.",
