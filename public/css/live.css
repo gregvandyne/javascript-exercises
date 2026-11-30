@@ -574,6 +574,10 @@ body[data-lv-mode="doodle"] #toasts { inset-block-end: auto; inset-block-start: 
 [dir="rtl"] .lv-settings-landing.panel summary::before { content: '◂'; }
 .lv-settings-landing.panel[open] summary::before { content: '▾'; }
 .lv-wiz .su-nav[hidden] { display: none; }
+/* in the Hub's live layer (?in=hr: no site tab bar in the frame) the Back / Next bar sits on the frame's bottom edge,
+   not a tab bar's height above it with the list showing under it; it stays the form's last child, so at the end of the
+   page the last card sits whole above it */
+body.lv-inhr { --tabbar: 0px; }
 .lv-wiz .lv-recent-wrap[hidden] { display: none; }
 .lv-tabpanel > .lv-msg { border: 0; padding: 0; }
 

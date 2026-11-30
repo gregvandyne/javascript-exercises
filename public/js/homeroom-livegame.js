@@ -59,8 +59,8 @@ export function liveHost(opts) {
     el.className = 'hr-player hr-liveplayer'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', tl('layer'));
     el.innerHTML = `<div class="hr-playtop"><button type="button" class="btn hr-chunk hr-playback" data-lg="min" aria-label="${esc(tl('back'))}"><span class="flip" aria-hidden="true">←</span> <span class="hr-playbackt">${esc(tl('back'))}</span></button>
       <span class="hr-playt" dir="auto">${iconHtml('📡', { size: 20 })} <b data-lgtitle>${esc(tl('setup'))}</b></span><span class="hr-lgcount" data-lgcount></span>
-      <button type="button" class="btn btn-sm hr-chunk hr-lgshare" data-lg="share" aria-expanded="false" aria-controls="hr-lgsharebox" hidden>${iconHtml('🔗', { size: 16 })} ${esc(tl('share'))}</button>
-      <button type="button" class="btn btn-sm hr-chunk hr-lgend" data-lg="end" hidden>${iconHtml('⏹️', { size: 16 })} ${esc(tl('end'))}</button></div>
+      <button type="button" class="btn btn-sm hr-chunk hr-lgshare" data-lg="share" aria-label="${esc(tl('share'))}" aria-expanded="false" aria-controls="hr-lgsharebox" hidden>${iconHtml('🔗', { size: 16 })} <span class="hr-lgbtnt">${esc(tl('share'))}</span></button>
+      <button type="button" class="btn btn-sm hr-chunk hr-lgend" data-lg="end" aria-label="${esc(tl('end'))}" hidden>${iconHtml('⏹️', { size: 16 })} <span class="hr-lgbtnt">${esc(tl('end'))}</span></button></div>
       <div class="hr-lgsharebox" id="hr-lgsharebox" role="region" aria-labelledby="hr-lgshare-h" hidden></div>
       <iframe class="hr-playframe hr-liveframe" title="${esc(tl('layer'))}" allow="fullscreen; autoplay; microphone" allowfullscreen></iframe>`;
     frame = el.querySelector('iframe');

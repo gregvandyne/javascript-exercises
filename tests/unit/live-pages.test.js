@@ -138,7 +138,7 @@ test('/live in steps like the Builder setup: play, questions, who, open; one for
   assert.match(page, /<form class="lv-steps" id="lv-new" data-api="\/api\/live\/sessions" data-first="play"/);
   assert.match(page, /<section class="lv-wstep is-on" data-step="play"/, 'the first step shows before the script runs');
   assert.equal((page.match(/class="lv-wstep is-on"/g) || []).length, 1);
-  assert.match(page, /Step 1 of 4/); assert.match(page, /What do you want to play\?/); assert.match(page, /Who is playing\?/); assert.match(page, /Ready to open the room/);
+  assert.match(page, /Step 1 of 4/); assert.match(page, /Which live activity\?/); assert.match(page, /Who is playing\?/); assert.match(page, /Ready to open the room/);
   // every field still in the one form, and "Open the room" is its submit button (on the last step)
   const at = page.indexOf('<form class="lv-steps"'), form = page.slice(at, page.indexOf('</form>', at));
   for (const f of ['name="pick"', 'name="set"', 'name="audience"', 'name="maxPlayers"', 'name="teams"', 'type="submit"']) assert.ok(form.includes(f), f);

@@ -79,7 +79,7 @@ test('Build: picking a folder shows its games in place; the address, Back and a 
   assert.equal(new URL(page.url()).search, `?folder=${fun.id}`);
   assert.deepEqual(await current(page), [`f-${fun.id}`]);
   assert.equal(await page.locator('#shelf-main .shelf-game').count(), 2);
-  assert.match(await page.textContent('#shelf-main .shelf-head'), /2 lessons · Shared with Testy University/);
+  assert.match(await page.textContent('#shelf-main .shelf-head'), /2 activities · Shared with Testy University/);
   assert.equal(await page.locator('#shelf-main [data-reorder]').count(), 1, 'its games can be dragged into order');
   await shot(page, 'build-folder-1440');
   // A colleague's folder: read only, Copy to my folders.
@@ -108,7 +108,7 @@ test('class page: "Assigned to" first; a folder in place, with "Assign to <class
   const { ctx, page, errors } = await open(ana, `/class/${cls.id}`);
   assert.equal(await heading(page), 'Assigned to 4b math');
   assert.match(await page.textContent('#shelf-main'), new RegExp(g4.title));
-  for (const w of ['Build new lesson', 'Find Oomba lessons', 'My folders', 'Shared by colleagues', 'Activities students shared']) assert.ok((await page.textContent('.shelf-side')).includes(w), w);
+  for (const w of ['Build new activity', 'Find Oomba activities', 'My folders', 'Shared by colleagues', 'Activities students shared']) assert.ok((await page.textContent('.shelf-side')).includes(w), w);
   await shot(page, 'class-assigned-1440');
   await page.evaluate(() => { window.__stay = 1; });
   await page.click(`.shelf-item[data-shelf-key="f-${fun.id}"]`);

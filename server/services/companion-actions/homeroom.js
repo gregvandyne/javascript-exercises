@@ -69,17 +69,17 @@ function supportLines(s, t) {
 /** An official Oomba game the teacher may put on a desk (not hidden), by id, slug or words of its title. -> { g } | { error } */
 function officialGame(u, ctx, ref) {
   const r = String(ref || '').trim();
-  if (!r) return no('Say which lesson to hand out (searchGames finds Oomba lessons).');
+  if (!r) return no('Say which activity to hand out (searchGames finds Oomba activities).');
   const ok = g => !!g && g.source === 'seed' && !gameHidden(g) && HO.handable(u, g);
   const direct = G.getGame(r) || G.getGameBySlug(r);
-  if (direct) return ok(direct) ? { g: direct } : no('That lesson can\'t go on a desk from the Hub (only Oomba lessons that play on a desk).');
+  if (direct) return ok(direct) ? { g: direct } : no('That activity can\'t go on a desk from the Hub (only Oomba activities that play on a desk).');
   const all = G.listVisible(u, { official: true, order: 'plays', limit: 300 }).filter(ok);
   const title = g => fold(G.localizeGame(g, ctx.lang || 'en').title), en = g => fold(g.title);
   let hit = all.filter(g => title(g) === fold(r) || en(g) === fold(r));
   if (!hit.length) hit = all.filter(g => title(g).includes(fold(r)) || en(g).includes(fold(r)));
   if (hit.length === 1) return { g: hit[0] };
-  if (!hit.length) return no('No Oomba lesson that plays on a desk has that name: find it with searchGames first.');
-  return no(`More than one Oomba lesson fits: ${hit.slice(0, 6).map(g => `"${G.localizeGame(g, ctx.lang || 'en').title}"`).join(', ')}. Ask the teacher which one.`);
+  if (!hit.length) return no('No Oomba activity that plays on a desk has that name: find it with searchGames first.');
+  return no(`More than one Oomba activity fits: ${hit.slice(0, 6).map(g => `"${G.localizeGame(g, ctx.lang || 'en').title}"`).join(', ')}. Ask the teacher which one.`);
 }
 /** One of the teacher's own Hub lessons by its id or words of its title. -> { l } | { error } */
 function ownLesson(u, ctx, ref) {
@@ -296,8 +296,8 @@ export default [
   // the teacher's own lesson plans) to every desk, a group or one desk. Undo: HO.removeHandout (take it back; work kept).
   {
     id: 'handOut', area: AREA, risk: 'students', warn: 'screens', undoable: true,
-    label: 'Hand out an Oomba lesson (find it with searchGames) or one of the teacher\'s own Hub lesson plans to every desk, a group or one student (placeholder), with an optional due day.',
-    params: { classRef: CLASS_REF, game: P('The Oomba lesson: its id from searchGames, or its name.'), lesson: P('Instead of activity: one of the teacher\'s own Hub lesson plans, by its name.'), to: P('"everyone", a group\'s name, or a student placeholder like "[student 1]".'), due: P('The due day as YYYY-MM-DD, only when the teacher asked.') },
+    label: 'Hand out an Oomba activity (find it with searchGames) or one of the teacher\'s own Hub lesson plans to every desk, a group or one student (placeholder), with an optional due day.',
+    params: { classRef: CLASS_REF, game: P('The Oomba activity: its id from searchGames, or its name.'), lesson: P('Instead of activity: one of the teacher\'s own Hub lesson plans, by its name.'), to: P('"everyone", a group\'s name, or a student placeholder like "[student 1]".'), due: P('The due day as YYYY-MM-DD, only when the teacher asked.') },
     plan(u, ctx, p) {
       const w = hubClass(u, ctx, p.classRef); if (!w.c) return w;
       const due = dayParam(p.due);

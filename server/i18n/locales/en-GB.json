@@ -304,7 +304,7 @@
       "lastActivity": "Last activity",
       "noActivity": "none yet",
       "made": "{name} is ready. Add your students here, or share the class code with students who have their own account.",
-      "madeHub": "{name} is ready. Add your students here, then open the Hub and hand out your first lesson, live activity or maths tool."
+      "madeHub": "{name} is ready. Add your students here, then open the Hub and hand out your first activity, live activity or maths tool."
     },
     "people": {
       "grade": "Year",
@@ -384,7 +384,7 @@
     }
   },
   "teachers": {
-    "description": "Ad-free interactive lessons for ages 5 to 14 that run in any browser, Chromebooks too, plus maths manipulatives, a Classroom Dashboard and an AI Builder.",
+    "description": "Ad-free interactive activities for ages 5 to 14 that run in any browser, Chromebooks too, plus maths manipulatives, a Classroom Dashboard and an AI Builder.",
     "safe": {
       "li2google": "Students never type an email address. If your school uses Sign in with Google, we keep each student’s school Google email only to recognise their account. A student’s real name, if you add one, is seen only by your school’s staff."
     },
@@ -1011,8 +1011,8 @@
       }
     },
     "faq": {
-      "a1": "An interactive learning platform for ages 5 to 14. Teachers turn their own lesson plans into playable lessons with an AI Builder, run live class activities, and use ready-made courses in maths, computing and online safety.",
-      "a4": "Almost any lesson plan: paste the text, upload a PDF, a picture or a text file, or describe the topic and what your class should practise. The Builder uses your material as a reference and makes a playable lesson around it."
+      "a1": "An interactive learning platform for ages 5 to 14. Teachers turn their own lesson plans into playable activities with an AI Builder, run live class activities, and use ready-made courses in maths, computing and online safety.",
+      "a4": "Almost any lesson plan: paste the text, upload a PDF, a picture or a text file, or describe the topic and what your class should practise. The Builder uses your material as a reference and makes a playable activity around it."
     },
     "tools": {
       "h": "Every tool your class needs. In one place.",
@@ -1033,9 +1033,9 @@
       "h": "Live activities, a class dashboard, maths manipulatives and typing, in one place."
     },
     "hub": {
-      "lead": "One shared class board: your area at the front and a desk for every student, arranged the way your room really sits. Hand out lessons, live activities and maths tools, then see every desk at once.",
+      "lead": "One shared class board: your area at the front and a desk for every student, arranged the way your room really sits. Hand out activities, live activities and maths tools, then see every desk at once.",
       "f1": {
-        "p": "Tap a lesson, a live activity or a maths tool, then a desk, a group or the whole class. Or drag it there."
+        "p": "Tap an activity, a live activity or a maths tool, then a desk, a group or the whole class. Or drag it there."
       }
     },
     "ask": {
@@ -1046,7 +1046,7 @@
         "p": "Pick rows, tables of four, a U or a circle, or drag a desk to where it really sits. Groups keep their colours."
       },
       "s2": {
-        "p": "Tap a lesson, an activity or a maths tool, then a desk, a group or the whole class. Or drag it there."
+        "p": "Tap an activity, a live activity or a maths tool, then a desk, a group or the whole class. Or drag it there."
       }
     }
   },
@@ -1068,7 +1068,7 @@
       "practiced": "Practised (students)"
     },
     "lesson": {
-      "gameCodes": "{framework} standards this lesson practises"
+      "gameCodes": "{framework} standards this activity practises"
     }
   },
   "gclassroom": {
@@ -1271,7 +1271,7 @@
   },
   "schoolWelcome": {
     "email": {
-      "teachersText": "Teachers sign in and land on their Classroom page. Good first steps: open a class's Hub, hand out a lesson, a live activity or a maths tool to every desk, try a manipulative on the board, and ask Oomba to plan the day. The Hub, the Manipulatives and Figures are free for every teacher. Ask Oomba and AI drafting in the Manipulatives and Figures are available with the Teacher plan. The Classroom Dashboard is free for every class."
+      "teachersText": "Teachers sign in and land on their Classroom page. Good first steps: open a class's Hub, hand out an activity, a live activity or a maths tool to every desk, try a manipulative on the board, and ask Oomba to plan the day. The Hub, the Manipulatives and Figures are free for every teacher. Ask Oomba and AI drafting in the Manipulatives and Figures are available with the Teacher plan. The Classroom Dashboard is free for every class."
     }
   },
   "classes": {

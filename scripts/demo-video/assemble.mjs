@@ -65,7 +65,7 @@ function boardPhone(name, boardF, phoneF, ps, crop, cap) {
 // 2b. a phone types the code and joins: the game's names and the Share panel (code and QR)
 { const len = dur(`${C}/live-lobby-host.mp4`), g = gj.game, c = gj.card;
   // from the layer's bar (Share) down past the names in the room, across to the Share panel's right edge
-  const pl = gj.player, y0 = pl.y + 2, y1 = gj.names ? gj.names + 6 : Math.max(c.y + c.h + 10, g.y + 360), x0 = g.x - 14, crop = { x: x0, y: y0, w: c.x + c.w + 8 - x0, h: y1 - y0 };
+  const pl = gj.player, y0 = pl.y + 2, y1 = gj.names ? gj.names + 6 : c.y + c.h + 46, x0 = g.x - 14, crop = { x: x0, y: y0, w: c.x + c.w + 8 - x0, h: y1 - y0 };
   boardPhone('2b-join', `${C}/live-lobby-host.mp4`, `${C}/live-lobby-phone.mp4`, [[Math.max(0, len - D.join - 0.02), D.join]], crop, 'live2'); }
 // 2c. the teacher opens a tile, everyone answers, the team scores go up: the game on the host's page
 // (from just before the tile is picked to the new scores; the answer's still reveal card plays at double speed)

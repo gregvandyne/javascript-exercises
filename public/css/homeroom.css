@@ -1702,7 +1702,31 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
 .hr-lgsharecode p{margin:0}
 .hr-lgcode{font:900 2rem/1.1 var(--font);letter-spacing:.06em}
 .hr-lglink{width:100%;font-size:13px}
-@media (max-width:819px){.hr-lgsharebox{top:58px}}
+/* Copy link is the panel's primary button: .hr-chunk's card background would otherwise win over .btn-primary's, leaving
+   its dark text on a dark card in dark mode (the accent and on-accent tokens keep 4.5:1 in both themes) */
+.hr-lgsharebox .hr-chunk.btn-primary{background:var(--accent);border-color:var(--accent-press);color:var(--on-accent);box-shadow:0 3px 0 var(--accent-press)}
+.hr-lgsharebox .hr-chunk.btn-primary:hover{background:var(--accent-hover)}
+.hr-lgsharebox .hr-chunk.btn-primary:active{box-shadow:0 1px 0 var(--accent-press)}
+@media (max-width:819px){.hr-lgsharebox{top:66px}}
+/* a phone's bar (360 to 819): the count goes on its own line under the title, so neither ever runs under the other; the
+   title still wraps to two lines and ends in an ellipsis, the count too when even its line is short */
+@media (max-width:819px){
+  .hr-liveplayer .hr-playtop{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-content:center;column-gap:8px;row-gap:1px}
+  .hr-liveplayer .hr-playback{grid-area:1/1/3/2}
+  .hr-liveplayer .hr-playt{grid-area:1/2/2/3;min-width:0;align-self:end}
+  .hr-liveplayer .hr-lgcount{grid-area:2/2/3/3;min-width:0;overflow:hidden;text-overflow:ellipsis;font-size:12px;line-height:1.2;align-self:start}
+  .hr-liveplayer .hr-lgcount:empty{display:none}
+  .hr-liveplayer .hr-playt:has(~.hr-lgcount:empty){grid-row:1/3;align-self:center}
+  .hr-liveplayer .hr-lgshare{grid-area:1/3/3/4;margin:0}
+  .hr-liveplayer .hr-lgend{grid-area:1/4/3/5;margin:0}
+}
+/* (a phone: Share and End fold to their icons, as Back does; their names stay in aria-label; the title's own icon steps
+   aside for the words) */
+@media (max-width:600px){
+  .hr-liveplayer .hr-lgshare,.hr-liveplayer .hr-lgend{min-width:44px;padding:0 12px}
+  .hr-liveplayer .hr-lgbtnt{display:none}
+  .hr-liveplayer .hr-playt>.fx{display:none}
+}
 /* the live game's pill in the shared bar: on a short bar the game's name ends in an ellipsis while the count and End stay
    whole (public/js/class-views.js fit() watches the [data-cv-keep] count), then cv-pills makes the count "3/5", then
    cv-pillicon folds the pill to its icon and "3/5"; the full words are in its title and aria-label */

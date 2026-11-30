@@ -44,7 +44,7 @@ test('the old All my lessons address redirects to My library (Games) on the clas
   for (const p of [`/class/${w.cls.id}?view=library`, '/tools?view=library']) {
     const r = await as(w.ana)(p);
     assert.equal(r.status, 200, p);
-    assert.doesNotMatch(r.text, /All my lessons|All my games|data-shelf-key="all"|view=all/, p);
+    assert.doesNotMatch(r.text, /All my lessons|All my activities|All my games|data-shelf-key="all"|view=all/, p);
   }
   // A kid's Build (Study tools' My activities) has no My library, so All my games stays (its address too).
   const kid = auth.createUser({ username: `DropKid${Date.now() % 1e5}`, password: 'secret123' });

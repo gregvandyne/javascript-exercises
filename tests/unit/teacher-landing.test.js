@@ -110,7 +110,7 @@ test('under the questions: a box each for /parents and /teachers, in their own w
   const doors = [...faq.matchAll(/<a class="lp-card lp-door" href="([^"]+)">([\s\S]*?)<\/a>/g)];
   assert.deepEqual(doors.map(m => m[1]), ['/parents', '/teachers']);
   assert.match(doors[0][2], /For parents[\s\S]*<h3>Fun learning activities for kids 5–14, safe by design<\/h3>[\s\S]*No chat with strangers/);
-  assert.match(doors[1][2], /For teachers[\s\S]*<h3>Fun, interactive lessons your class will ask for<\/h3>[\s\S]*Sign in with Google/);
+  assert.match(doors[1][2], /For teachers[\s\S]*<h3>Fun, interactive activities your class will ask for<\/h3>[\s\S]*Sign in with Google/);
   assert.ok(faq.indexOf('lp-faq') < faq.indexOf('lp-doors'), 'after the questions');
 });
 
@@ -325,7 +325,7 @@ test('the tour and the videos as sent: six steps on real screens, each zoomed to
   const s = (await call(null, '/')).text;
   const tour = s.slice(s.indexOf('id="tour"'), s.indexOf('</section>', s.indexOf('id="tour"')));
   assert.deepEqual([...tour.matchAll(/<button type="button" class="lp-step" data-go="\d"[^>]*><i aria-hidden="true">\d<\/i><span>([^<]+)<\/span>/g)].map(m => m[1]),
-    ['Arrange seats', 'Hand out a lesson', 'Watch every desk', 'Answer hands', 'Ask Oomba', 'Finish class']);
+    ['Arrange seats', 'Hand out an activity', 'Watch every desk', 'Answer hands', 'Ask Oomba', 'Finish class']);
   for (const n of ['tour-seats', 'tour-handout', 'tour-watch', 'tour-hands', 'tour-oomba', 'tour-finish']) assert.ok(tour.includes(`/img/landing/${n}-1100.webp`), n);
   // Each step's camera (centre and width in % of the picture) and its one ring; no numbered dots on the picture.
   assert.equal([...tour.matchAll(/<div class="lp-tcam" data-cam="[\d.]+,[\d.]+,[\d.]+" style="--cx:[\d.]+;--cy:[\d.]+;--w:[\d.]+">/g)].length, 6);

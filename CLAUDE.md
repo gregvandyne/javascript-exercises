@@ -11,6 +11,9 @@ Oomba really does, so the two move in sync.
   - activities and kits: `canvas`, `kit`, `kit2`, `figures`, the manipulatives;
   - lessons and lesson plans: `seed-lessons`, `seed-library`, the lesson builder (`server/builder/lesson.js`);
   - what the chat can act on: chat actions and tools, assigning, the library and its folders, worksheets, the Hub.
+  - words: a playable thing is an "activity" for everyone, teachers included: never a "game", and never a "lesson";
+    "lesson plan" is only a lesson with steps (docs/decisions.md "Teachers say activities (30 Nov 2026)"). The chat's
+    vocabulary is activity, lesson plan, worksheet.
   - live games: they start only in a class's Hub (its live layer); /live and every Host live link redirect there
     (docs/decisions.md "Live games start in the Hub"), so guidance never sends a teacher to a Live page or tab.
   - the Hub is free for every teacher, but the Oomba chat is a Teacher plan feature (services/companion-settings.js

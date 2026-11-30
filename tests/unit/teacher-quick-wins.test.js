@@ -238,15 +238,15 @@ test('m. the Standards tab opens on the framework the class has work in; every c
 test('n. the lesson game picker lists Learn-shelf games under their subject first; "More games" is only the rest', async () => {
   const groups = siteGroups(en, [rumble, fractions, sumRacer, atlas, questRace].map(g => ({ id: g.id, title: g.title, icon: g.icon, slug: g.slug, source: 'seed' })));
   assert.deepEqual(groups.map(g => [g.label, g.games.map(x => x.title)]), [
-    ['Math games', ['Fraction Factory', 'Sum Racer']], ['Maps', ['Atlas Quest']], ['Live class lessons (you host them)', ['Quest Race']], ['More lessons', ['Ring Rumble']]]);
+    ['Math activities', ['Fraction Factory', 'Sum Racer']], ['Maps', ['Atlas Quest']], ['Live class activities (you host them)', ['Quest Race']], ['More activities', ['Ring Rumble']]]);
   // A player's own public game is never mistaken for an official one with the same slug.
-  assert.deepEqual(siteGroups(en, [{ id: 'x', title: 'Mine', slug: 'fraction-factory', source: 'builder' }]).map(g => g.label), ['More lessons']);
+  assert.deepEqual(siteGroups(en, [{ id: 'x', title: 'Mine', slug: 'fraction-factory', source: 'builder' }]).map(g => g.label), ['More activities']);
   const page = await req(ana, `/teach/lessons/${lesson.id}`);
   const select = /<select class="input" id="ns-g" name="gameId">[\s\S]*?<\/select>/.exec(page.text)[0];
-  const math = /<optgroup label="Math games">([\s\S]*?)<\/optgroup>/.exec(select)[1];
+  const math = /<optgroup label="Math activities">([\s\S]*?)<\/optgroup>/.exec(select)[1];
   assert.ok(math.includes('Fraction Factory') && math.includes('Sum Racer'));
-  assert.ok(select.indexOf('label="Math games"') < select.indexOf('label="More lessons"'));
-  assert.doesNotMatch(/<optgroup label="More lessons">([\s\S]*?)<\/optgroup>/.exec(select)[1], /Fraction Factory/);
+  assert.ok(select.indexOf('label="Math activities"') < select.indexOf('label="More activities"'));
+  assert.doesNotMatch(/<optgroup label="More activities">([\s\S]*?)<\/optgroup>/.exec(select)[1], /Fraction Factory/);
 });
 
 // ---------------------------------------------------------------- a. the "Make a new game" form

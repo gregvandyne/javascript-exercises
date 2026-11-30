@@ -100,7 +100,7 @@ test('the first-run guide at 1366, 820 and 390: six steps, Next and Skip, the bo
   IN.setSeen(teacher, 'tour', false);
   const { ctx, page, errors } = await open(teacher, `/class/${A.id}/hub`, LAPTOP);
   await page.waitForSelector('.hr-tourcard', { timeout: 8000 });
-  const want = ['Arrange seats like your room', "Your teacher's area", 'Hand out a lesson', 'My desk', "Ask Oomba for today's plan", 'Start class'];
+  const want = ['Arrange seats like your room', "Your teacher's area", 'Hand out an activity', 'My desk', "Ask Oomba for today's plan", 'Start class'];
   for (const [i, title] of want.entries()) {
     await page.waitForFunction(x => (document.querySelector('.hr-tourh')?.textContent || '').includes(x), title);
     assert.match(await page.locator('.hr-tourstep').innerText(), new RegExp(`${i + 1} of 6`));
@@ -273,7 +273,7 @@ test('Finish class: Oomba\'s follow-up card in the chat, names from the page; a 
   await T.page.waitForSelector('#oc .oc-follow .oc-fsug');
   const card = T.page.locator('#oc .oc-follow').last();
   const txt = await card.innerText();
-  assert.match(txt, /After class: a short follow-up[\s\S]*What went well[\s\S]*1 of \d handouts finished[\s\S]*1 student finished everything[\s\S]*parts done[\s\S]*Might need a look on \w+[\s\S]*Dev Shah[\s\S]*Ideas[\s\S]*Hand out a review lesson on \w+ to the \w+[\s\S]*group[\s\S]*Move unfinished work[\s\S]*Send a note to the class/);
+  assert.match(txt, /After class: a short follow-up[\s\S]*What went well[\s\S]*1 of \d handouts finished[\s\S]*1 student finished everything[\s\S]*parts done[\s\S]*Might need a look on \w+[\s\S]*Dev Shah[\s\S]*Ideas[\s\S]*Hand out a review activity on \w+ to the \w+[\s\S]*group[\s\S]*Move unfinished work[\s\S]*Send a note to the class/);
   await card.evaluate(el => el.scrollIntoView({ block: 'start' }));
   await settle(T.page); await shot(T.page, 'follow-1366');
   // a tap asks first; Cancel changes nothing

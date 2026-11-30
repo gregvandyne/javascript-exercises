@@ -17,7 +17,7 @@ test.describe('J2 teacher', () => {
     // Lessons
     await page.goto(`/class/${classId}?view=assigned`);
     await expect(page.locator('main h1')).toContainText(SMOKE.className);
-    await expect(page.locator('a[href*="/build/new?for=class"]').filter({ visible: true }).first(), 'the Lessons tab shows Build new lesson').toBeVisible();
+    await expect(page.locator('a[href*="/build/new?for=class"]').filter({ visible: true }).first(), 'the Activities tab shows Build new activity').toBeVisible();
     await step(page, testInfo, 'lessons tab');
 
     // Progress: the gradebook, or the empty state with its faded sample row when nothing is assigned yet

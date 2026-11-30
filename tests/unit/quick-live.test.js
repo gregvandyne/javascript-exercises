@@ -189,7 +189,7 @@ test('a guest activity\'s results: the host is told what is kept and offered "Ma
   LS.endSession(s.id, 'ended');
   const now = await call(`/live/results/${s.id}`, { user: teacher });
   assert.equal(now.status, 200);
-  assert.match(now.text, /id="lv-guest-note"/); assert.match(now.text, /This was a guest lesson\./); assert.match(now.text, /nothing went into a gradebook/);
+  assert.match(now.text, /id="lv-guest-note"/); assert.match(now.text, /This was a guest activity\./); assert.match(now.text, /nothing went into a gradebook/);
   assert.match(now.text, /<a class="btn btn-primary btn-wrap" id="lv-keep-scores" href="\/teach\/keep-scores">/);
   // after the 10 minutes in memory: the saved run keeps the questions and counts, and no player
   const run = q.get('SELECT * FROM live_runs WHERE id=?', s.id);

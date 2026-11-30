@@ -225,14 +225,14 @@ test('d. live game results: a column per saved class game with right/asked per s
 test('e. staff screens show the roster name with the name used in games beside it; students and the big screen never see a roster name', async () => {
   const gen = u => auth.getUser(u.id).display_name;
   assert.notEqual(gen(mia), 'Mia Realname');
-  const both = u => new RegExp(`<b dir="auto">${S.roster(cls.id).find(p => p.id === u.id).roster_name}</b> <span class="gname small muted" title="Name in lessons"><span class="sr-only">Name in lessons: </span><bdi>${gen(u)}</bdi></span></a>`);
+  const both = u => new RegExp(`<b dir="auto">${S.roster(cls.id).find(p => p.id === u.id).roster_name}</b> <span class="gname small muted" title="Name in activities"><span class="sr-only">Name in activities: </span><bdi>${gen(u)}</bdi></span></a>`);
   const book = await req(ana, `/class/${cls.id}/progress`);
   for (const u of [mia, leo, kim]) assert.match(book.text, both(u), u.username);
   assert.match(book.text, new RegExp(`<a href="/class/${cls.id}/student/${mia.id}"><b dir="auto">Mia Realname</b> <span class="gname`), 'the name links to the student\'s page');
   const lp = await req(ana, `/class/${cls.id}/progress/${cl.id}`);
   assert.match(lp.text, both(mia));
   // answers to review: the card carries both names (no link there)
-  assert.match(lp.text, new RegExp(`id="a-${ask.id}-${mia.id}">\\s*<div class="ac-head"><span class="pp">[\\s\\S]*?<b dir="auto">Mia Realname</b> <span class="gname small muted" title="Name in lessons"><span class="sr-only">Name in lessons: </span><bdi>${gen(mia)}</bdi>`));
+  assert.match(lp.text, new RegExp(`id="a-${ask.id}-${mia.id}">\\s*<div class="ac-head"><span class="pp">[\\s\\S]*?<b dir="auto">Mia Realname</b> <span class="gname small muted" title="Name in activities"><span class="sr-only">Name in activities: </span><bdi>${gen(mia)}</bdi>`));
   // the Standards tab's student picker
   const std = await req(ana, `/class/${cls.id}/standards?fw=ccss-math`);
   assert.equal(std.status, 200); assert.match(std.text, new RegExp(`>Mia Realname \\(${gen(mia)}\\)</option>`));
@@ -273,7 +273,7 @@ test('f. a student\'s page: work done, score and its items, late, standards, ans
   assert.match(m, /<h2 class="sp-name"><span class="sp-first" dir="auto">Mia<\/span><span class="sp-rest" dir="auto"> Realname<\/span><\/h2>/);
   assert.match(m, /<label class="chk sp-fullname"><input type="checkbox" id="sp-full"> Print the full name<\/label>/);
   assert.doesNotMatch(m, /id="sp-full"[^>]*checked/, 'first name only unless the teacher ticks the box');
-  assert.match(m, new RegExp(`<span class="noprint">Name in lessons: <bdi>${auth.getUser(mia.id).display_name}</bdi> · </span>`));
+  assert.match(m, new RegExp(`<span class="noprint">Name in activities: <bdi>${auth.getUser(mia.id).display_name}</bdi> · </span>`));
   assert.match(m, /<button class="btn btn-primary btn-sm" type="button" data-print>/);
   const css = fs.readFileSync(new URL('../../public/css/schools.css', import.meta.url), 'utf8');
   assert.match(css, /@media print\{[^@]*\.sp-page:not\(:has\(#sp-full:checked\)\) \.sp-rest\{display:none\}/, 'the print rule that hides the rest of the name');

@@ -151,11 +151,13 @@ export const tEn = makeT(DEFAULT_LOCALE);
 const tCache = new Map(CODES.map(c => [c, makeT(c)]));
 export const tFor = code => tCache.get(code) || tEn;
 
-// ---------------------------------------------------------------- teachers say lessons
-// docs/decisions.md "Teachers say lessons": a string that school staff and kids (or family grown-ups) share has a teacher
-// variant, the same key with TEACHER_SUFFIX (folders.allGames -> folders.allGamesForTeachers). School staff see the
-// variant wherever the key is used, on the server (req.t) and in the browser (the page's strings); everyone else sees
-// the key itself. Strings only teachers see are simply written with the teachers' words and need no variant.
+// ---------------------------------------------------------------- teachers' words
+// docs/decisions.md "Teachers say lessons" and "Teachers say activities (30 Nov 2026)": a string that school staff and
+// kids (or family grown-ups) share has a teacher variant, the same key with TEACHER_SUFFIX (folders.allGames ->
+// folders.allGamesForTeachers), in the teacher's register; it says "activity" for a playable thing, as everyone does now
+// ("lesson" until 30 Nov 2026). School staff see the variant wherever the key is used, on the server (req.t) and in the
+// browser (the page's strings); everyone else sees the key itself. Strings only teachers see are simply written with the
+// teachers' words and need no variant.
 export const TEACHER_SUFFIX = 'ForTeachers';
 /** t for school staff: each key's teacher variant when it has one. */
 export function teacherT(t) {
