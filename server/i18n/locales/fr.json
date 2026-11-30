@@ -4693,6 +4693,7 @@
         "needsNo": "Impossible d’ouvrir À regarder",
         "assign": "Une assignation est prête à vérifier",
         "assignNo": "Impossible d’assigner cela",
+        "assignPick": "J’ai listé tes activités enregistrées pour que tu choisisses",
         "boardMade": "A créé et vérifié un tableau ({n, plural, one {# élément} other {# éléments}})",
         "sheetMade": "A créé et vérifié une fiche ({n, plural, one {# question} other {# questions}})",
         "sheetNo": "N'a pas pu créer cette fiche",
@@ -4869,7 +4870,11 @@
         "openSheet": "Voir les fiches de la classe",
         "openBook": "Voir les livres de la classe",
         "openAll": "Voir ce qui est donné à la classe",
-        "whichSet": "Laquelle de tes activités ?"
+        "whichSet": "Laquelle de tes activités ?",
+        "setGrades": "(niveaux {g})",
+        "setGradesHere": "(niveaux {g}, déjà assigné)",
+        "setHere": "(déjà assigné)",
+        "already": "« {title} » est déjà assigné à cette classe, donc rien n’a été assigné deux fois."
       },
       "book": {
         "adding": "Ajout à votre livre",

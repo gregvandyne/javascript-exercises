@@ -4693,6 +4693,7 @@
         "needsNo": "無法打開「需要關心」",
         "assign": "準備好指派讓你確認",
         "assignNo": "無法指派",
+        "assignPick": "列出你儲存的活動供你選擇",
         "boardMade": "建立並檢查了一塊板({n} 項)",
         "sheetMade": "建立並檢查了一份學習單({n} 題)",
         "sheetNo": "無法建立這份學習單",
@@ -4869,7 +4870,11 @@
         "openSheet": "查看班級的學習單",
         "openBook": "查看班級的書",
         "openAll": "查看班級的指派",
-        "whichSet": "要用你的哪個活動？"
+        "whichSet": "要用你的哪個活動？",
+        "setGrades": "({g} 年級)",
+        "setGradesHere": "({g} 年級，已指派)",
+        "setHere": "(已指派)",
+        "already": "「{title}」已經指派給這個班級，所以沒有重複指派。"
       },
       "book": {
         "adding": "正在加入你的書",

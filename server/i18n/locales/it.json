@@ -4694,6 +4694,7 @@
         "needsNo": "Non sono riuscito ad aprire Da guardare",
         "assign": "Ho preparato un’assegnazione da controllare",
         "assignNo": "Non è stato possibile assegnarlo",
+        "assignPick": "Ho elencato le tue attività salvate tra cui scegliere",
         "boardMade": "Ha creato e controllato una lavagna ({n, plural, one {# cosa} other {# cose}})",
         "sheetMade": "Ha creato e controllato una scheda ({n, plural, one {# domanda} other {# domande}})",
         "sheetNo": "Non è riuscito a creare quella scheda",
@@ -4870,7 +4871,11 @@
         "openSheet": "Vedi le schede della classe",
         "openBook": "Vedi i libri della classe",
         "openAll": "Vedi i compiti della classe",
-        "whichSet": "Quale delle tue attività?"
+        "whichSet": "Quale delle tue attività?",
+        "setGrades": "(classi {g})",
+        "setGradesHere": "(classi {g}, già assegnato)",
+        "setHere": "(già assegnato)",
+        "already": "«{title}» è già assegnato a questa classe, quindi non è stato assegnato due volte."
       },
       "book": {
         "adding": "Aggiunta al tuo libro",

@@ -413,8 +413,11 @@ function start() {
     if (m) { const s = Math.round((Date.now() - m.t0) / 1000); bar.innerHTML = `<span class="oc-wave" aria-hidden="true">${[8, 14, 18, 10, 16, 6, 12].map(h => `<i style="height:${h}px"></i>`).join('')}</span><span>${esc(L('mic.listening'))}</span><small>${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')} · ${esc(L('mic.kept'))}</small>`; }
   }
   // ---------------------------------------------------------------- Oomba's answers
+  // A step that did not work (its kind ends in No: "Couldn't assign that") shows a warning, never a tick; the same rule
+  // as the server's (services/companion.js failedStep).
+  const failedStep = s => /No$/.test(String(s.k || ''));
   function stepsHtml(n) {
-    const rows = (n.steps || []).map(s => `<li>${ic('✓', 14)} <span>${esc(t(s.k === 'job' ? 'js.companion.job.step' : `js.companion.step.${s.k}`, { n: s.n || 0, q: s.q || '' }))}</span></li>`).join('');
+    const rows = (n.steps || []).map(s => `<li${failedStep(s) ? ' class="no"' : ''}>${ic(failedStep(s) ? '⚠️' : '✓', 14)} <span>${esc(t(s.k === 'job' ? 'js.companion.job.step' : `js.companion.step.${s.k}`, { n: s.n || 0, q: s.q || '' }))}</span></li>`).join('');
     const sum = t('js.companion.stepsSum', { n: (n.steps || []).length, s: Math.max(1, Math.round((n.ms || 0) / 1000)) });
     return (n.steps || []).length ? `<div class="oc-did"><ul>${rows}</ul><span class="oc-sum">${esc(sum)}</span></div>` : '';
   }
@@ -585,7 +588,7 @@ function start() {
     if (k.state !== 'open') { const o = k.options[k.chosen]; return `<div class="oc-ask done">${q ? `<p class="oc-askq">${esc(q)}</p>` : ''}${o ? `<p class="oc-state">${ic('✓', 16)} ${esc(o.label)}</p>` : ''}</div>`; }
     // An option that only says what the last button says ("Something else") is not shown twice (turns saved before the server dropped it).
     const same = o => String(o.label || '').toLowerCase().replace(/[\s.!?:;,"'()]+/g, '') === String(L('ask.other')).toLowerCase().replace(/[\s.!?:;,"'()]+/g, '');
-    const btns = k.options.map((o, i) => same(o) ? '' : `<button type="button" class="btn btn-sm oc-pickb" data-c="act" data-act="askPick" data-turn="${esc(x.id)}" data-v="${i}"><span dir="auto">${esc(o.label)}</span>${o.sub ? ` <small>${esc(t('js.companion.card.grade', { g: o.sub.replace(/^grade /, '') }))}</small>` : ''}${o.kindText ? ` <small>${esc(o.kindText)}${o.at ? ` · ${esc(new Date(o.at).toLocaleDateString(document.documentElement.lang || undefined, { month: 'short', day: 'numeric' }))}` : ''}</small>` : ''}</button>`).join('');
+    const btns = k.options.map((o, i) => same(o) ? '' : `<button type="button" class="btn btn-sm oc-pickb" data-c="act" data-act="askPick" data-turn="${esc(x.id)}" data-v="${i}"><span dir="auto">${esc(o.label)}</span>${o.grades || o.here ? ` <small>${esc(t(o.grades ? `js.companion.asg.${o.here ? 'setGradesHere' : 'setGrades'}` : 'js.companion.asg.setHere', { g: o.grades || '' }))}</small>` : ''}${o.sub ? ` <small>${esc(t('js.companion.card.grade', { g: o.sub.replace(/^grade /, '') }))}</small>` : ''}${o.kindText ? ` <small>${esc(o.kindText)}${o.at ? ` · ${esc(new Date(o.at).toLocaleDateString(document.documentElement.lang || undefined, { month: 'short', day: 'numeric' }))}` : ''}</small>` : ''}</button>`).join('');
     return `<div class="oc-ask" role="group"${q ? ` aria-label="${esc(q)}"` : ''}>${q ? `<p class="oc-askq">${esc(q)}</p>` : ''}<div class="oc-acts">${btns}<button type="button" class="btn btn-sm btn-ghost" data-c="act" data-act="askOther" data-turn="${esc(x.id)}">${esc(L('ask.other'))}</button></div></div>`;
   }
   // ---------------------------------------------------------------- the day plan (services/homeroom-plan.js)

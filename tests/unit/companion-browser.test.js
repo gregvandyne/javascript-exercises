@@ -45,7 +45,7 @@ const kids = ['Bouncy Owl', 'Jolly Dolphin', 'Lucky Gecko', 'Sunny Robin', 'Ada 
 const { importGame } = await import('../../scripts/import-game.js');
 const { seedOfficial } = await import('../../scripts/seed.js');
 const official = seedOfficial();
-for (const slug of ['fraction-factory', 'mistake-hunt']) if (!G.getGameBySlug(slug)) importGame(`seed-games/${slug}.html`, `seed-games/${slug}.json`, official.id);
+for (const slug of ['fraction-factory', 'mistake-hunt', 'time-master']) if (!G.getGameBySlug(slug)) importGame(`seed-games/${slug}.html`, `seed-games/${slug}.json`, official.id);
 const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 /** The stand-in AI: answers by the teacher's last words. */
@@ -88,7 +88,9 @@ function ai() {
         { type: 'text', text: '\n- Give sentence frames for retelling: "First... Then... At the end..."', citations: [{ type: 'web_search_result_location', url: urls[2], title: 'x', cited_text: 'x' }] },
         { type: 'text', text: '\n\n**On Oomba:** Story Library books have Read to me, so students can hear the book again on their own.' },
       ] };
-    } else r = text('Happy to help.');
+    } else if (/telling-time set/i.test(w)) r = n === 0 ? tool('askChoice', { question: 'Which set?', options: ['Recheck clocks set again (3-5)', 'Recheck KR clocks (3-5)'] }) : text('Which one?');
+    else if (/Quarter past/i.test(w)) r = n === 0 ? tool('assign', { kind: 'game', id: 'time-master', set: 'Quarter past' }) : text('None of your sets is called that.');
+    else r = text('Happy to help.');
     return { model: p.model, usage: { input_tokens: 5, output_tokens: 5 }, ...r };
   };
   return calls;
@@ -230,6 +232,37 @@ test('laptop: a lesson plan attached becomes a Builder hand-off; the Builder ope
     await page.waitForFunction(() => (document.getElementById('su-brief') || {}).value?.includes('number line'));
     assert.deepEqual(errors, []);
   } finally { config.companionBuild = wasBuild; await C.allSettled(); CO.reset(teacher); await ctx.close(); }
+});
+
+test('laptop: a step that did not work shows a warning, never a tick; the set picker says "(grades 3-5, already assigned)" in the app\'s words', { skip }, async () => {
+  ai();
+  const GSETS = await import('../../server/services/game-sets.js');
+  const SA = await import('../../server/services/set-assign.js');
+  const GF = await import('../../server/services/game-folders.js');
+  const g = G.getGameBySlug('time-master');
+  const a = GSETS.save(g.id, teacher.id, [{ b: '35', p: ['l2', 'l4'], n: 4, s: 12 }], null, 'time-master', { title: 'Recheck clocks set' });
+  GSETS.save(g.id, teacher.id, [{ b: '35', p: ['l2', 'l4'], n: 4, s: 50 }], null, 'time-master', { title: 'Recheck KR clocks' });
+  assert.ok(GF.assignGame(teacher, cls.id, g.id, { options: SA.setOptions(a.id), title: 'Recheck clocks set' }).ok);
+  const { ctx, page, errors } = await open(teacher, `/class/${cls.id}`);
+  try {
+    await page.locator('#oc-bubble').click();
+    await page.locator('#oc').waitFor();
+    await ask(page, 'Assign Quarter past');
+    await page.locator('.oc-did li.no').waitFor({ timeout: 15000 });
+    const li = page.locator('.oc-did li.no');
+    assert.match(await li.textContent(), /Couldn't assign that/);
+    const fx = await li.locator('.fx').first().getAttribute('data-fx');
+    await ask(page, 'What is a good telling-time set for this class?');
+    await page.locator('.oc-ask .oc-pickb').first().waitFor({ timeout: 15000 });
+    const okFx = await page.locator('.oc-did li:not(.no) .fx').last().getAttribute('data-fx');
+    assert.notEqual(fx, okFx, 'the failed step\'s icon is not the tick');
+    assert.equal(await page.locator('.oc-did li.no').count(), 1, 'the step that worked has no warning');
+    const btns = (await page.locator('.oc-ask .oc-pickb').allTextContents()).map(x => x.replace(/\s+/g, ' ').trim());
+    assert.deepEqual(btns, ['Recheck clocks set (grades 3-5, already assigned)', 'Recheck KR clocks (grades 3-5)']);
+    await noSideScroll(page);
+    await shot(page, 'k_steps_sets');
+    assert.deepEqual(errors, []);
+  } finally { await C.allSettled(); CO.reset(teacher); await ctx.close(); }
 });
 
 test('chat history: New chat keeps the chat; 🕘 lists it in the conversation\'s place; open it again; delete one (asked first)', { skip }, async () => {
