@@ -390,7 +390,8 @@ test('titles: a surname alone in the teacher\'s own titles never reaches the AI 
   assert.ok(b && b.title === 'Quillon maze', JSON.stringify((await H.lastBot(x)).note));
   // history: one more turn carries every earlier one
   c = await run(() => 'Sure.', 'Thanks');
-  assert.ok(c[0].messages.length > 6, 'the history went with it');
+  // (the app's own turns, like a Do it's change, go with the teacher's messages: "Chat trust fixes (30 Nov)")
+  assert.ok(c[0].messages.length >= 5 && /The app, not you/.test(JSON.stringify(c[0].messages)), 'the history went with it');
   const sent = H.sentToAi(all);
   assert.doesNotMatch(sent, /Quillon/, 'never to the AI, in any turn or tool result');
   // the teacher sees their words and titles as written

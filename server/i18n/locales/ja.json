@@ -16685,7 +16685,9 @@
     "left": "今日の Oomba の残り回数: {count}回",
     "kind": {
       "linear": "絵本",
-      "cyoa": "ゲームブック"
+      "cyoa": "ゲームブック",
+      "plain": "絵のない本",
+      "cyoaPlain": "絵のないゲームブック"
     },
     "steps": {
       "label": "ステップ",

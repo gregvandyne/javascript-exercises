@@ -75,6 +75,9 @@ export const THEMES = ['animals', 'space', 'sea', 'dinosaurs', 'castles', 'frien
  *  Only 'ai' ever spends a picture. A book made before this choice is 'ai'. */
 export const PICTURES = ['ai', 'own', 'none'];
 export const picturesOf = setup => (PICTURES.includes(setup && setup.pictures) ? setup.pictures : 'ai');
+/** The kind of book as the teacher reads it (the Check card, the editor, the print cover): a book with No pictures is
+ *  never called a picture book (the recheck on staging 1a767ee). -> an i18n key */
+export const kindKey = (kind, setup) => (picturesOf(setup) === 'none' ? (kind === 'cyoa' ? 'storybook.kind.cyoaPlain' : 'storybook.kind.plain') : (kind === 'cyoa' ? 'storybook.kind.cyoa' : 'storybook.kind.linear'));
 /** Oomba paints this book's pictures with the picture model ("Oomba paints them" and a picture model there): the story
  *  and the cast are then written free of the art kit (what each character is and how they look, where each picture
  *  happens), and the kit is only the stand-in drawing when painting falls back. */

@@ -229,7 +229,9 @@ export function addTurn(u, sid, key, { text = '', apply = null, mark = null, me 
       const a = (apply ? apply() : {}) || {};
       if (a.code) { out = fail(a.code); throw ROLLBACK; }
       if (me) turns.push({ id: uid(10), role: 'me', text: clip(me.text, s.textMax), at: now(), ...(me.meta ? { meta: me.meta } : {}) });
-      turns.push({ id: uid(10), role: 'oomba', text: withCorrection(text, a.correction, s.replyMax), at: now(), ...(a.change ? { change: a.change } : {}), ...(a.undo ? { undo: a.undo } : {}), ...(a.note ? { note: a.note } : {}), ...(a.verify ? { verify: a.verify } : {}) });
+      // from 'app': a turn the app wrote itself (a card's answer: its words are the app's, never the AI's; services/
+      // companion.js messagesFor tells the AI so). fix: the app's own correction after the words (withCorrection).
+      turns.push({ id: uid(10), role: 'oomba', from: 'app', text: withCorrection(text, a.correction, s.replyMax), at: now(), ...(a.correction ? { fix: a.correction } : {}), ...(a.change ? { change: a.change } : {}), ...(a.undo ? { undo: a.undo } : {}), ...(a.note ? { note: a.note } : {}), ...(a.verify ? { verify: a.verify } : {}) });
       q.run('UPDATE oomba_chats SET turns=?, updated_at=? WHERE id=?', JSON.stringify(trim(lim(s, u), turns)), now(), row.id);
       out = ok();
     })();
@@ -269,7 +271,8 @@ function setStep(id, attempt, step, t0) {
 const withCorrection = (reply, fix, max) => (fix ? `${clip(reply, Math.max(0, max - fix.length - 2)).trim()}\n\n${fix}`.trim() : clip(reply, max));
 /** Ends a job with Oomba's turn, in one transaction with apply(); an apply() that throws is rolled back and the turn
  *  ends as failed. apply() may also return verify (the check after writing, shown on the turn's card) and correction
- *  (said after Oomba's words when the write landed other than the AI was told). -> true if this attempt was still the
+ *  (said after Oomba's words when the write landed other than the AI was told), and from: 'app' when the words are the
+ *  app's own, not the AI's (a how-to's steps given instead of a held-back reply). -> true if this attempt was still the
  *  job's current one. */
 function finish(id, attempt, s, { reply = '', apply = null, failed = null }) {
   const end = (why, a) => {
@@ -277,7 +280,7 @@ function finish(id, attempt, s, { reply = '', apply = null, failed = null }) {
     const chat = q.get('SELECT * FROM oomba_chats WHERE id=?', r.chat_id); if (!chat) return false;
     const turns = parse(chat.turns, []);
     if (why) turns.push({ id: uid(10), role: 'oomba', text: '', failed: why, for: r.me_id, at: now() });
-    else turns.push({ id: uid(10), role: 'oomba', text: withCorrection(reply, a.correction, s.replyMax), at: now(), ...(a.change ? { change: a.change } : {}), ...(a.undo ? { undo: a.undo } : {}), ...(a.note ? { note: a.note } : {}), ...(a.verify ? { verify: a.verify } : {}) });
+    else turns.push({ id: uid(10), role: 'oomba', ...(a.from === 'app' ? { from: 'app' } : {}), text: withCorrection(reply, a.correction, s.replyMax), at: now(), ...(a.correction ? { fix: a.correction } : {}), ...(a.change ? { change: a.change } : {}), ...(a.undo ? { undo: a.undo } : {}), ...(a.note ? { note: a.note } : {}), ...(a.verify ? { verify: a.verify } : {}) });
     q.run('UPDATE oomba_chats SET turns=?, updated_at=? WHERE id=?', JSON.stringify(trim(lim(s, chat.owner_id), turns)), now(), chat.id);
     const steps = parse(r.steps, []), last = s.steps.length - 1;
     if (steps[last] === undefined || steps[last] === null) steps[last] = Math.max(0, now() - (r.started_at || now()));

@@ -16687,7 +16687,9 @@
     "left": "{count, plural, one {Resta # vez do Oomba hoje} other {Restam # vezes do Oomba hoje}}",
     "kind": {
       "linear": "Livro ilustrado",
-      "cyoa": "Escolha sua aventura"
+      "cyoa": "Escolha sua aventura",
+      "plain": "Livro sem imagens",
+      "cyoaPlain": "Escolha sua aventura, sem imagens"
     },
     "steps": {
       "label": "Etapas",

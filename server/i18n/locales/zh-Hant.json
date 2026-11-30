@@ -16685,7 +16685,9 @@
     "left": "今天還可以使用 Oomba {count} 次",
     "kind": {
       "linear": "繪本",
-      "cyoa": "自選冒險書"
+      "cyoa": "自選冒險書",
+      "plain": "沒有圖畫的書",
+      "cyoaPlain": "沒有圖畫的自選冒險書"
     },
     "steps": {
       "label": "步驟",

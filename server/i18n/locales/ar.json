@@ -16686,7 +16686,9 @@
     "left": "{count, plural, zero {لم يبق اليوم أي دور لـ Oomba} one {بقي اليوم دور واحد لـ Oomba} two {بقي اليوم دوران لـ Oomba} few {بقيت اليوم # أدوار لـ Oomba} many {بقي اليوم # دورًا لـ Oomba} other {بقي اليوم # دور لـ Oomba}}",
     "kind": {
       "linear": "كتاب مصور",
-      "cyoa": "اختر مغامرتك"
+      "cyoa": "اختر مغامرتك",
+      "plain": "كتاب بلا صور",
+      "cyoaPlain": "اختر مغامرتك بلا صور"
     },
     "steps": {
       "label": "الخطوات",

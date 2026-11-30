@@ -16686,7 +16686,9 @@
     "left": "{count, plural, one {Oggi ti resta # turno di Oomba} other {Oggi ti restano # turni di Oomba}}",
     "kind": {
       "linear": "Libro illustrato",
-      "cyoa": "Scegli la tua avventura"
+      "cyoa": "Scegli la tua avventura",
+      "plain": "Libro senza immagini",
+      "cyoaPlain": "Scegli la tua avventura, senza immagini"
     },
     "steps": {
       "label": "Passaggi",

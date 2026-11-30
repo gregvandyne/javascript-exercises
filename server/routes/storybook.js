@@ -55,7 +55,8 @@ function teacher(req, res, next) {
 }
 const nope = (req, res) => res.status(404).json({ error: req.t('errors.api.notFound') });
 const err = (req, res, status, code, extra = {}) => res.status(status).json({ error: req.t(`storybook.errors.${code}`, extra), code, ...extra });
-const kindName = (t, k) => t(k === 'cyoa' ? 'storybook.kind.cyoa' : 'storybook.kind.linear');
+// (a book with No pictures is never called a picture book: storybook.js kindKey)
+const kindName = (t, k, setup = null) => t(SB.kindKey(k, setup));
 const ago = (req, t0) => req.fmt.ago(t0);
 
 // ---------------------------------------------------------------- start and the setup steps
@@ -181,7 +182,7 @@ router.post('/api/library/make/check', teacher, rateLimit('storybook-check', 30,
   const need = SB.setupProblems(setup);
   const blocked = need ? null : await SB.screenSetup(setup, { t });
   res.json({ ok: !need && !blocked, setup, removed, need: need ? t(`storybook.errors.${need}`) : null, blocked: blocked ? blocked.message : null,
-    pics: setup.pics.length, left: SB.left(req.user), labels: { kind: kindName(t, setup.kind) } });
+    pics: setup.pics.length, left: SB.left(req.user), labels: { kind: kindName(t, setup.kind, setup) } });
 });
 router.post('/api/library/make/start', teacher, rateLimit('storybook-start', 12, 3600e3), async (req, res) => {
   const r = await SB.startBook(req.user, b(req).setup || {}, { t: req.t, lang: req.locale });
@@ -218,7 +219,7 @@ router.get('/library/make/:id', teacher, (req, res) => {
     <div class="sb-ehead">
       <div class="sb-etitle"><label class="sr-only" for="sb-title">${t('storybook.edit.titleLabel')}</label>
         <input class="input sb-title" id="sb-title" maxlength="${SB.LIMITS.title}" value="${bk.title}" placeholder="${t('storybook.untitled')}" dir="auto">
-        <span class="chip-s sb-kindchip">${kindName(t, row.kind)}</span><span class="small muted" id="sb-saved" role="status" aria-live="polite"></span></div>
+        <span class="chip-s sb-kindchip">${kindName(t, row.kind, SB.setupOf(row))}</span><span class="small muted" id="sb-saved" role="status" aria-live="polite"></span></div>
       <div class="sb-eacts">
         <a class="btn btn-sm" id="sb-preview" href="/library/made/${row.id}/read">${ico('👀', { size: 18 })} ${t('storybook.edit.preview')}</a>
         <a class="btn btn-sm" href="/library/made/${row.id}/print">${ico('🖨️', { size: 18 })} ${t('storybook.edit.print')}</a>
@@ -407,7 +408,7 @@ router.get('/library/made/:id/print', teacher, (req, res) => {
     <section class="sb-sheet sb-cover">
       ${order[0] ? html`<div class="sb-cover-art">${raw(SB.pictureHtml(row, bk, order[0], { decorative: true, t }))}</div>` : ''}
       <h1 dir="auto">${bk.title || t('storybook.untitled')}</h1>
-      <p class="sb-cover-kind">${kindName(t, bk.kind)}</p>
+      <p class="sb-cover-kind">${kindName(t, bk.kind, SB.setupOf(row))}</p>
       ${cyoa ? html`<p class="sb-cover-how">${t('storybook.print.how')}</p>` : ''}
       <p class="sb-cover-made small">${t('storybook.print.made')}</p>
     </section>

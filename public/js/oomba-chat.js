@@ -48,7 +48,7 @@ export const tuckStore = {
  *   removed), onSync(chat): a new copy of the conversation (a turn started or ended),
  *   working(chat) -> bool: a background job of the surface is still on its way (the panel keeps asking, every 1.5 s), start: 'open' | 'min' | 'closed',
  *   and for the site companion (public/js/companion.js): headExtra / aboveRow / toolsStart / toolsEnd / foot (html in the
- *   header and the message box), body() -> more fields for each message, meExtra(turn) -> html above a sent message,
+ *   header and the message box), body({ retry, text }) -> more fields for each message, meExtra(turn) -> html above a sent message,
  *   format(text, turn) -> Oomba's words as html (escaped by the surface), errText(code) -> a send error's words,
  *   alwaysBubble: the bubble shows whenever the panel is not open, bubbleHost: the element the bubble sits in }
  * -> { open, setMode, quote, refresh, send, state, root }
@@ -157,7 +157,7 @@ export function mountChat(o) {
       if (o.beforeSend) await o.beforeSend(text);   // the site companion: a page's own first step (a new worksheet is saved first)
       const url = o.url() || (o.ensure ? await o.ensure() : null);
       if (!url) throw new Error(t('js.oomba-chat.err.other'));
-      const r = await api(url, { method: 'POST', body: { text, ...(C.quote ? { quote: C.quote.ref } : {}), ...(retry ? { retry } : {}), ...(o.body ? o.body({ retry }) : {}), ...(extra || {}) } });
+      const r = await api(url, { method: 'POST', body: { text, ...(C.quote ? { quote: C.quote.ref } : {}), ...(retry ? { retry } : {}), ...(o.body ? o.body({ retry, text }) : {}), ...(extra || {}) } });
       if (!retry || C.el.input.value.trim() === text) { C.el.input.value = ''; store.set(draftKey, ''); autosize(); }
       C.quote = null; drawQuote(); if (o.onQuote) o.onQuote(null);
       took(r.chat);
