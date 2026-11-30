@@ -99,7 +99,7 @@ for (const [label, opts, dark] of RUNS) {
       await page.click('#oc-send');
       const card = page.locator('.oc-nav:not(.done)');
       await card.waitFor({ timeout: 15000 });
-      assert.match(await card.textContent(), new RegExp(`open the 3B ${tag} dashboard and do this there`));
+      assert.match(await card.textContent(), new RegExp(`open the 3B ${tag} class screen and do this there`));
       await noSideScroll(page);
       await shot(page, `go-there-${tag}`);
       await Promise.all([page.waitForURL(new RegExp(`/class/${one.cs[0].id}/dashboard`)), card.locator('[data-act="go"]').click()]);

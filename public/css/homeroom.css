@@ -30,7 +30,7 @@ main.rm-main>#homeroom{flex:1 1 auto;min-height:0;display:flex;flex-direction:co
 @media (max-width:1199px){.hr-drawer{width:320px}}
 /* narrow: the drawer floats over the board instead of pushing it */
 @media (max-width:899px){
-  .hr-drawer{position:absolute;z-index:75;top:0;bottom:0;inset-inline-start:92px;width:min(380px,calc(100% - 104px));box-shadow:var(--shadow-lg);padding-bottom:calc(var(--hr-dockroom) + 8px)}
+  .hr-drawer{position:absolute;z-index:75;top:0;inset-inline-start:92px;width:min(380px,calc(100% - 104px));box-shadow:var(--shadow-lg);bottom:var(--hr-dockroom);border-end-end-radius:var(--r-sm)}
   /* the pen's own bar (renderTools) above the zoom pill */
   .hr-penbar{left:8px;bottom:10px;max-width:calc(100% - 88px);flex-wrap:wrap;border-radius:26px;z-index:77}
   .hr.hr-toolon .hr-dock,.hr.hr-toolon .hr-zoom{display:none}

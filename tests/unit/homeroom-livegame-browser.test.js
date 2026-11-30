@@ -273,7 +273,9 @@ test('several at once: Select three, Hand out to a group, all three on those des
   assert.ok(await sideways(P.page) <= 0);
   await P.page.locator('.hr-csheet [data-msel="go"]').tap();
   await P.page.waitForSelector('#hr-givebar:not([hidden])');
-  await P.page.locator(`.hr-desk[data-sid="${dev.id}"]`).tap({ position: { x: 20, y: 20 } });
+  await P.page.waitForTimeout(300); await shot(P.page, 'select-390-picked');
+  // (the middle of the desk: beside the rail a phone's board is fitted smaller)
+  await P.page.locator(`.hr-desk[data-sid="${dev.id}"]`).tap();
   await P.page.waitForSelector('.hrm-form');
   await P.page.locator('.hrm-form .hr-giveok').tap();
   await P.page.waitForSelector('.hrm-form', { state: 'detached' });

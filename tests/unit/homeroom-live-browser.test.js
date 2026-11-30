@@ -241,6 +241,7 @@ test('phones: the board live and the desk with the hand menu and the hall pass, 
   assert.ok(await noSideways(E.page) <= 0);
   await shot(E.page, 'student-youre-next-phone');
   await T.page.click('#hr-rail [data-hrrail="today"]');
+  await T.page.click('#hr-dock [data-hrpanel="hands"]');   // (Hands, open since above, shuts too)
   await T.page.click(`.hr-desk[data-sid="${ada.id}"] .hr-lvchip`);
   await T.page.waitForSelector('.hr-look'); await T.page.waitForTimeout(600);
   assert.ok(await noSideways(T.page) <= 0, 'look panel');

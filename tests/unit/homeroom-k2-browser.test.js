@@ -257,9 +257,9 @@ test('the board: an Absent desk and an At home desk; Today\'s attendance; a ques
   assert.equal(fin.summary.absent, 1);
   for (const [vp, w, touch] of SIZES) {
     const T = await open(teacher, `/class/${cls.id}/hub`, vp, touch);
-    await T.page.waitForSelector('#hr-plan [data-hrplan]');
-    if (!(await T.page.locator('#hr-plan [data-hrplan="summary"]').count())) await T.page.click('#hr-plan [data-hrplan="menu"]');
-    await T.page.locator('[data-hrplan="summary"]').first().click();
+    // (the finished plan and its summary: the rail's Plan drawer)
+    await T.page.click('#hr-rail [data-hrrail="plan"]');
+    await T.page.locator('#hr-planmenu [data-hrplan="summary"]').click();
     await T.page.waitForSelector('.hr-sum');
     assert.match(await T.page.textContent('.hr-sum'), /1 absent[\s\S]*not counted as unfinished/);
     assert.ok(await noSideways(T.page) <= 1);

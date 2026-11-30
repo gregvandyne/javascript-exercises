@@ -134,6 +134,7 @@ export function planPill(ctx) {
       <h3 class="hr-pm-h" id="hr-pmh">${ic('🗓️', 20)} <span dir="auto">${esc(p.name || tp('title'))}</span> <span class="hr-pm-tot">${esc(minutes(x.plannedMin))}</span></h3>
       ${p.run && p.state !== 'finished' ? `<p class="hr-pm-behind${x.behindMin > 0 ? ' late' : ''}">${ic(x.behindMin > 0 ? '🐢' : '👍', 16)} ${esc(x.behindMin > 0 ? tp('behindLong', { count: x.behindMin }) : tp('onTimeLong'))}</p>` : ''}
       ${p.state === 'planned' ? `<p class="small muted hr-pm-note">${esc(tp('fromWeek'))}</p>` : ''}
+      ${p.state === 'finished' ? `<p class="hr-pm-empty">${ic('🏁', 18)} <span>${esc(tp('finished'))}</span></p>` : ''}
       <ol class="plain hr-pm-parts">${rows}</ol>
       <div class="hr-pm-acts">${acts}</div>${weekHtml(p.week)}
       <div class="hr-pm-foot">${RO ? '' : btn('btn btn-sm btn-ghost', 'data-hrplan="ask"', `${ic('💬', 16)} ${esc(tp('change'))}`)}${RO || ['running', 'done', 'planned'].includes(p.state) ? '' : btn('btn btn-sm btn-ghost', 'data-hrplan="clear"', esc(tp('clear')))}</div>
