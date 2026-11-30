@@ -108,8 +108,12 @@ test.describe('J5 build', () => {
       await page.waitForTimeout(800);
       if (await next.isVisible().catch(() => false) && await next.isEnabled().catch(() => false)) { await next.click(); await page.waitForTimeout(500); }
     }
-    await expect.poll(async () => (await body()).match(/(\d+) of (\d+) right/)?.slice(1).join('/'), { message: 'the end card: every problem right' })
-      .toMatch(/^(\d+)\/\1$/);
+    // On my own judges on Check and counts a problem once (owner, 29-30 Nov; Oomba Canvas 1.7.0): the one wrong
+    // Check on problem 1 makes it the only problem not right, and every other problem is right.
+    await expect.poll(async () => {
+      const m = (await body()).match(/(\d+) of (\d+) right/);
+      return m ? Number(m[2]) - Number(m[1]) : null;
+    }, { message: 'the end card: every problem right except the one with a wrong Check' }).toBe(1);
     await step(page, testInfo, 'played');
     expect(errors, 'no page errors while playing').toEqual([]);
   });
