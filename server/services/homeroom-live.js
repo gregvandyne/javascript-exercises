@@ -307,7 +307,7 @@ export function liveView(c, board = HO.boardView(c), at = now()) {
   const sv = HW.versionsOf(c, at), mv = HT.versionsOf(c), tools = new Map((board.tools || []).map(x => [x.id, x]));
   // Manipulatives practice sets handed out: watched like a tool (their own board in the player)
   for (const h of board.handouts || []) if (h.manip) tools.set(h.id, { tool: h.manip.slug, title: h.title, icon: h.icon });
-  const pre = { live, att, present: board.present || AT.presentToday(c.id, at) };
+  const pre = { live, att, present: board.present || AT.presentToday(c.id, at), signIns: HW.classSignIns(c, at) };
   for (const s of H.studentsOf(c.id)) {
     const b = m.get(s.id), cards = board.desks[s.id] || [];
     // Absent today: a dimmed desk, never Stuck, Not here or counted (docs/decisions.md "Homeroom: K-2 mode, absent and at
