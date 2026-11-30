@@ -803,7 +803,7 @@ const TOOLS_MORE = [
   { name: 'makeWorksheet', description: 'Make a Figures worksheet or test now, with its questions, in one step (the card opens it). Use it from any page for "a worksheet with ...", or to turn an attached lesson plan into a worksheet: put the plan\'s own problems in items. Each item is {"gen": "<generator id>"} or a figure question of your own: {"kind", "question", "data", "answerType": "number", "answerKey"} or {"kind", "question", "data", "answerType": "choice", "choices", "correct"}; for a question where students plot a point on a number line: {"plot": {"from", "to", "step", "at", "label"}, "question"}. Call figuresKinds first for the kinds, their data fields and the generators (unless this answer already did). The app checks every question (drawn to scale, answers worked out, the range and number kind the teacher asked for) and reads the worksheet back; nothing that cannot be drawn is swapped for another question. Report only what is under landed, and say each reason under notLanded in one line.', input_schema: { type: 'object', required: ['title', 'items'], properties: { title: str('A short title that matches the questions (their range, their topic).'), grade: str('K or 1 to 12.'), purpose: { type: 'string', enum: ['worksheet', 'test'] }, units: { type: 'string', enum: FC.UNITS }, items: { type: 'array', maxItems: 12, items: { type: 'object' } } } } },
   { name: 'figuresKinds', description: 'The Figures kinds (what each draws, its data fields, an example, its answerKey values) and the generators that fit a topic, for makeWorksheet. Read only.', input_schema: { type: 'object', required: ['topic'], properties: { topic: str('Topic words, like "number line" or "area of rectangles".'), grade: str('K or 1 to 12.') } } },
   { name: 'makeLesson', description: 'Draft a lesson plan with the library\'s Draft with AI and get it ready for the teacher to make: they see Make it and Not now on a card, and it is saved in their lessons only when they tap Make it (the card then opens it). Never say it is made or saved. Use it when the teacher asks to build, make or draft a lesson on a topic. The topic and grade must be in the teacher\'s own words: when they did not say the topic, ask (never guess it from earlier messages). Only games the teacher may use go in it (a game turned off right now never does). Not for finding one: use findLesson.', input_schema: { type: 'object', required: ['topic'], properties: { topic: str('The topic in the teacher\'s words.'), grade: str('K or 1 to 12.'), subject: str('math, ela, science...'), minutes: { type: 'integer' } } } },
-  { name: 'askChoice', description: 'Ask the teacher one short question with 2 to 5 tappable options (a decision or a missing detail: which class, which grade, which of two readings). Use it instead of asking a long question in words. The app adds "Something else" itself, so never include an option like it. Their tap comes back as their next message.', input_schema: { type: 'object', required: ['question', 'options'], properties: { question: str('One short question.'), options: { type: 'array', minItems: 2, maxItems: 5, items: { type: 'string' } } } } },
+  { name: 'askChoice', description: 'Ask the teacher one short question with 2 to 5 tappable options (a decision or a missing detail: which class, which grade, which of two readings). Use it instead of asking a long question in words. The app adds "Something else" itself, so never include an option like it. Their tap comes back as their next message. Never use it to offer the teacher\'s own saved activities or sets: call assign without set (it lists them on the app\'s own card, with the grades each is made for and which ones this class already has); options that are their saved activities become that card.', input_schema: { type: 'object', required: ['question', 'options'], properties: { question: str('One short question.'), options: { type: 'array', minItems: 2, maxItems: 5, items: { type: 'string' } } } } },
   // Oomba does it (services/companion-actions/): one tool and one confirm card for every other teacher action.
   { name: 'doAction', description: AC.toolDescription(), input_schema: AC.toolSchema() },
 ];
@@ -944,7 +944,7 @@ export function assignPlan(u, ctx, i) {
   // A draft the teacher built in the chat: the card's Assign shares it with this class first (companion-build.js).
   if (kind === 'game' && CB.needsShare(u, item.id, c.id)) return { plan: { ...plan, share: true, lang: ctx.lang || 'en' } };
   const tried = VC.dryRun(() => runAssign(u, plan));
-  if (!tried.ok) return { error: assignWhy(tried.code) };
+  if (!tried.ok) return { error: assignWhy(tried.code), code: tried.code };
   return { plan };
 }
 /** The grades a saved activity is made for, when the game makes them for a band (Time Master: K-2 or 3-5). -> [from, to] | null */
@@ -955,10 +955,50 @@ export function setGrades(slug, set) {
 }
 /** What an assign card's choice is for (chat audit 7b): the assign it continues, without the choice itself. */
 const assignIntent = (kind, i) => ({ tool: 'assign', input: { kind, id: String(i.id || ''), ...(i.set ? { set: String(i.set) } : {}), ...(i.classRef ? { classRef: String(i.classRef) } : {}), students: Array.isArray(i.students) ? i.students.slice(0, 30).map(String) : [], ...(i.due ? { due: String(i.due) } : {}) } });
-/** The card of a set game's saved activities (assign's offer): their titles as the teacher wrote them, each with its id. */
+/** The card of a set game's saved activities (assign's offer): their titles as the teacher wrote them, each with its id,
+ *  the grades it is made for (grades: "3-5") and whether the card's class has it assigned now (here: true). The card
+ *  says both in the app's own words in the teacher's language ("Recheck clocks set (grades 3-5, already assigned)"), never
+ *  the AI's: the recheck on staging f729722 showed the AI's "Recheck clocks set again (3-5)", "again" read as the
+ *  set's name. */
 function setAsk(ctx, offer, i) {
   const { set, ...rest } = i;
-  return { id: uid(10), kind: 'set', question: tFor(ctx.lang || 'en')('js.companion.asg.whichSet'), options: offer.activities.map(a => ({ label: a.shown || a.title, set: a.set })), intent: assignIntent('game', rest), page: ctx.page, lang: ctx.lang || 'en', state: 'open' };
+  const u = ctx.user, g = games.getGameBySlug(String(i.id || '')) || games.getGame(String(i.id || ''));
+  const c = u && g ? cardClass(u, ctx, i) : null;
+  const here = new Set(c ? classAssignedFor(u, ctx, [g.slug], c.id).map(x => x.set).filter(Boolean) : []);
+  const opt = a => { const s = g ? GSETS.get(g.id, a.set) : null, b = s ? setGrades(g.slug, s) : null; return { label: a.shown || a.title, set: a.set, ...(b ? { grades: bandText(b[0], b[1]) } : {}), ...(here.has(a.set) ? { here: true } : {}) }; };
+  return { id: uid(10), kind: 'set', question: tFor(ctx.lang || 'en')('js.companion.asg.whichSet'), options: offer.activities.map(opt), intent: assignIntent('game', rest), page: ctx.page, lang: ctx.lang || 'en', state: 'open' };
+}
+/** The class an assign card is for before its class is asked: the one named (its id or name), else the page's, else the
+ *  teacher's only one. -> the class | null */
+function cardClass(u, ctx, i) {
+  const mine = assignClassesOf(u), ref = String(i.classRef || '').trim();
+  if (ref) return mine.find(x => x.id === ref) || mine.find(x => fold(x.name) === fold(ref)) || null;
+  const pc = ctx.page && ctx.page.classId;
+  return (pc && mine.find(x => x.id === pc)) || (mine.length === 1 ? mine[0] : null);
+}
+/** The one saved activity whose whole title these words hold, such as a picker's label with a note after it ("Recheck
+ *  KR clocks (3-5)"); the longest when one title is part of another. -> the set | null */
+function heldSet(sets, words, ctx) {
+  const hit = sets.filter(x => x.title && wordsHave(ctx, words, x.title)).sort((a, b) => b.title.length - a.title.length);
+  return hit.length && hit.slice(1).every(x => fold(hit[0].title).includes(fold(x.title))) ? hit[0] : null;
+}
+/** An askChoice whose options are the teacher's own saved activities of one set game, each option naming one (with or
+ *  without the AI's note after it): the app's own set card instead (setAsk), so each set reads in the app's words and a
+ *  tap gives its Assign card at once, never another round through the AI (the recheck on staging f729722: a tap on the
+ *  AI's "Recheck KR clocks (3-5)" went back to the AI, whose first assign with that label failed). -> the card | null */
+function setChoice(ctx, opts) {
+  const u = ctx.user;
+  if (!u || opts.length < 2 || !S.isSchoolStaff(u)) return null;
+  for (const slug of GSETS.SET_GAMES.keys()) {
+    const g = games.getGameBySlug(slug);
+    if (!g || !SA.needsSet(g) || g.status !== 'published' || (gameHidden(g) && !mayOpenHidden(u, g))) continue;
+    const sets = GSETS.listMine(g.id, u.id, slug);
+    if (sets.length < 2) continue;
+    const hit = opts.map(o => heldSet(sets, o, ctx));
+    if (!hit.every(Boolean) || new Set(hit.map(x => x.id)).size !== hit.length) continue;
+    return setAsk(ctx, { game: games.localizeGame(g).title || g.title, activities: hit.map(x => ({ set: x.id, title: x.title, shown: clip(x.title, 80) })) }, { kind: 'game', id: slug });
+  }
+  return null;
 }
 /** Which of the teacher's saved sets they mean: by id or title (the AI's set), else the one their message names, else
  *  their only one. -> the set | null (several and none named: offered) */
@@ -966,7 +1006,7 @@ function pickSet(sets, ref, words, ctx = {}) {
   // (each title as written or as the AI saw it: titles go to the AI filtered, shared.js sameTitle)
   const r = String(ref || '').trim(), name = x => x.title || x.label;
   const one = f => { const h = sets.filter(f); return h.length === 1 ? h[0] : null; };
-  if (r) return sets.find(x => x.id === r) || sets.find(x => sameTitle(ctx, name(x), r)) || one(x => titleHas(ctx, name(x), r)) || one(x => titleFits(ctx, name(x), r));
+  if (r) return sets.find(x => x.id === r) || sets.find(x => sameTitle(ctx, name(x), r)) || one(x => titleHas(ctx, name(x), r)) || one(x => titleFits(ctx, name(x), r)) || heldSet(sets, r, ctx);
   const said = sets.filter(x => x.title && wordsHave(ctx, words, x.title));
   if (said.length === 1) return said[0];
   return sets.length === 1 ? sets[0] : null;
@@ -1283,6 +1323,9 @@ export function runTool(name, input, ctx) {
       const opts = (Array.isArray(i.options) ? i.options : []).map(o => clip(cleanText(u, String(o || ''), ctx.names), 80).trim()).filter(Boolean).filter(o => !isOtherOption(o)).filter((o, k, a) => a.indexOf(o) === k).slice(0, 5);
       if (opts.length < 2) return { result: { error: 'Give 2 to 5 options.' }, step: { k: 'askNo' } };
       if (ctx.out.ask && ctx.out.ask.intent) return { result: { shown: true, note: 'A card already asks this: do not repeat its options in words. Ask in one short sentence.' }, step: null };
+      // The teacher's own saved activities offered: the app's own set card (setChoice), with its own words on each one.
+      const sets = !ctx.out.ask && !ctx.out.assign ? setChoice(ctx, opts) : null;
+      if (sets) { ctx.out.ask = sets; return { result: { shown: true, askedWhich: true, note: 'The app shows its own card of these saved activities, with the grades each is made for and which ones this class already has; a tap gives that one\'s Assign card. Ask which one in one short sentence; do not repeat the titles. Nothing is assigned yet.' }, step: { k: 'assignPick', n: sets.options.length } }; }
       // The request it answers and its page go with the card: a tap after other turns is answered against this request.
       ctx.out.ask = { id: uid(10), question: clip(cleanText(u, String(i.question || ''), ctx.names), 200), options: opts.map(label => ({ label })), request: clip(ctx.text || '', 1000), page: ctx.page, lang: ctx.lang || 'en', state: 'open' };
       return { result: { shown: true, note: 'Do not repeat the options in words; the card shows them. Ask the question in one short sentence.' }, step: null };
@@ -1923,7 +1966,7 @@ export function appShown(x) {
   const st = v => CARD_STATE[v] || String(v || 'open');
   if (n.help && Array.isArray(n.help.steps) && n.help.steps.length) out.push(`Oomba's own how-to steps${n.help.title ? ` (${q1(n.help.title)})` : ''}, from the app's help (correct as given): ${n.help.steps.map((s, k) => `${k + 1}. ${clip(String(s).replace(/\n/g, ' '), 300)}`).join(' ')}`);
   if (n.ask && Array.isArray(n.ask.options)) {
-    const k = n.ask, opts = k.options.map(o => q1(o.label)).join(', ');
+    const k = n.ask, opts = k.options.map(o => `${q1(o.label)}${k.kind === 'set' && (o.grades || o.here) ? ` (${[o.grades ? `grades ${o.grades}` : '', o.here ? 'already assigned to the class' : ''].filter(Boolean).join(', ')})` : ''}`).join(', ');
     const chose = k.state === 'answered' && k.options[k.chosen] ? `; the teacher chose ${q1(k.options[k.chosen].label)}` : '';
     out.push(k.kind === 'set' ? `a card listing the teacher's saved activities to pick from (${k.options.length}): ${opts}${chose}${k.state === 'stale' ? '; out of date' : ''}` : `a card asking ${q1(k.question)} with the options ${opts}${chose}${k.state === 'stale' ? '; out of date' : ''}`);
   }
@@ -2217,6 +2260,17 @@ export function guardReply(reply, ctx) {
   const sayLines = [...new Set((ctx.out.says || []).filter(x => plain(x) && !['a', 'b', 'c', 'v'].filter(k => x[k] !== undefined).every(k => numIn(x[k]))).map(x => x.text))];
   return [...leads, out, ...sayLines].filter(Boolean).join(' ').replace(/\s+\n/g, '\n').trim();
 }
+/** A step that did not work ("Couldn't assign that"): its kind ends in No. The chat shows it with a warning, never a
+ *  tick (public/js/companion.js stepsHtml, the same rule). */
+export const failedStep = s => !!s && /No$/.test(String(s.k || ''));
+/** A tool's step into the answer's steps. A step that worked takes back the same tool's earlier failed steps in this
+ *  answer: a first try that failed and was then done right is not a failure (the recheck on staging f729722: "Couldn't
+ *  assign that" just above "Got an assignment ready for you to check"). of: each step's tool. */
+export function addStep(steps, step, tool, of = new WeakMap()) {
+  if (!failedStep(step)) for (let i = steps.length - 1; i >= 0; i--) if (failedStep(steps[i]) && of.get(steps[i]) === tool) steps.splice(i, 1);
+  of.set(step, tool);
+  steps.push(step);
+}
 async function answer({ user, text, said = '', meta, quote, history, step, turnId }) {
   // A book's first draft (Make my book) or a change the teacher picked the book for on a card: straight to the book's
   // own writer (the teacher's words are the request; nothing else to decide).
@@ -2249,7 +2303,7 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
   let useWeb = webOn(user, row) && !webBroken;
   const tools = () => (useWeb ? [...toolsFor(page, user), { ...SR.WEB_SEARCH_TOOL, max_uses: 3 }] : toolsFor(page, user));
   const msgs = messagesFor(history, text, meta, image, quote, names, page);
-  const steps = [];
+  const steps = [], stepTool = new WeakMap();
   const model = config.companionModel || config.builderModel;
   const t0 = Date.now();
   // Where the time goes (the owner's audit: 5 to 60 seconds): model calls and their time, tool time, prompt sizes.
@@ -2304,7 +2358,7 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
       }
       uses.forEach((tu, k) => {
         const r = outs[k];
-        if (r.step && !['unknown'].includes(r.step.k)) steps.push(r.step);
+        if (r.step && !['unknown'].includes(r.step.k)) addStep(steps, r.step, tu.name, stepTool);
         results.push({ type: 'tool_result', tool_use_id: tu.id, content: JSON.stringify(r.result).slice(0, 20000) });
       });
       perf.toolMs += Date.now() - tt;
@@ -2935,6 +2989,8 @@ function assignPick(u, row, turn, k, i) {
   const mark = state => ({ id: turn.id, fields: { note: { ...turn.note, ask: { ...k, state, ...(state === 'answered' ? { chosen: i } : {}) } } } });
   if (r.plan) return C.addTurn(u, SURFACE, KEY, { mark: mark('answered'), text: '', apply: () => ({ note: { assign: r.plan } }) });
   if (r.ask) return C.addTurn(u, SURFACE, KEY, { mark: mark('answered'), text: '', apply: () => ({ note: { ask: r.ask } }) });
+  // Already assigned to that class (the card says so on the set): said plainly, never "out of date", nothing twice.
+  if (r.code === 'alreadyAssigned' && o.set) return C.addTurn(u, SURFACE, KEY, { mark: mark('answered'), text: tt('js.companion.asg.already', { title: o.label }) });
   // The activity picked is not there any more: a fresh list of what is (even one), never a guess.
   const fresh = r.error && o.set ? freshSets(u, input) : null;
   if (fresh) return C.addTurn(u, SURFACE, KEY, { mark: mark('stale'), text: tt('js.companion.ask.stale'), apply: () => ({ note: { ask: setAsk(ctx, fresh, input) } }) });

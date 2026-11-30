@@ -124,7 +124,7 @@ test('1. a set picker: the AI\'s earlier answer is shown with the sets the card 
   await H.say(x, 'You didn\'t list my sets', page);
   let a = said(calls, 'assistant');
   assert.match(a, /Which one\?/);
-  assert.match(a, /a card listing the teacher's saved activities to pick from \(2\): \\?"(Clocks quarter past|Elapsed time warm up)\\?", \\?"(Clocks quarter past|Elapsed time warm up)\\?"/);
+  assert.match(a, /a card listing the teacher's saved activities to pick from \(2\): \\?"(Clocks quarter past|Elapsed time warm up)\\?" \(grades 3-5\), \\?"(Clocks quarter past|Elapsed time warm up)\\?" \(grades 3-5\)/);
   // the pick: the app's Assign card, then Assign: both reach the AI as the app's
   const at = card.note.ask.options.findIndex(o => o.label === 'Clocks quarter past');
   assert.equal((await H.act(x, card.id, 'askPick', String(at))).status, 200);

@@ -4693,6 +4693,7 @@
         "needsNo": "No pude abrir Revisar",
         "assign": "Preparé una asignación para que la revises",
         "assignNo": "No se pudo asignar",
+        "assignPick": "Listé tus actividades guardadas para que elijas",
         "boardMade": "Creó y comprobó un tablero ({n, plural, one {# elemento} other {# elementos}})",
         "sheetMade": "Creó y comprobó una hoja de trabajo ({n, plural, one {# pregunta} other {# preguntas}})",
         "sheetNo": "No pudo crear esa hoja de trabajo",
@@ -4869,7 +4870,11 @@
         "openSheet": "Ver las hojas de trabajo de la clase",
         "openBook": "Ver los libros de la clase",
         "openAll": "Ver lo asignado a la clase",
-        "whichSet": "¿Cuál de tus actividades?"
+        "whichSet": "¿Cuál de tus actividades?",
+        "setGrades": "(grados {g})",
+        "setGradesHere": "(grados {g}, ya asignado)",
+        "setHere": "(ya asignado)",
+        "already": "«{title}» ya está asignado a esta clase, así que no se asignó dos veces."
       },
       "book": {
         "adding": "Añadiendo a tu libro",

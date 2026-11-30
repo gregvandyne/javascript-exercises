@@ -972,7 +972,7 @@
    "server/services/companion-make.js": "f3c0c6f5b5a44894",
    "server/services/companion-settings.js": "aba1794d1562b000",
    "server/services/companion-tools.js": "5bdb5b0342310e3c",
-   "server/services/companion.js": "91761c1e7ca21723"
+   "server/services/companion.js": "d93ebb25b04daed8"
   },
   "chat-acts-on": {
    "server/routes/game-folders.js": "1f3b86ff5abb93be",

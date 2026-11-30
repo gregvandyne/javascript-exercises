@@ -5058,6 +5058,7 @@
         "needsNo": "Couldn't open Needs a look",
         "assign": "Got an assignment ready for you to check",
         "assignNo": "Couldn't assign that",
+        "assignPick": "Listed your saved activities to pick from",
         "boardMade": "Made and checked a board ({n, plural, one {# item} other {# items}})",
         "sheetMade": "Made and checked a worksheet ({n, plural, one {# question} other {# questions}})",
         "sheetNo": "Couldn't make that worksheet",
@@ -5240,7 +5241,11 @@
         "openSheet": "See the class's worksheets",
         "openBook": "See the class's books",
         "openAll": "See the class's assignments",
-        "whichSet": "Which of your activities?"
+        "whichSet": "Which of your activities?",
+        "setGrades": "(grades {g})",
+        "setGradesHere": "(grades {g}, already assigned)",
+        "setHere": "(already assigned)",
+        "already": "“{title}” is already assigned to this class, so nothing was assigned twice."
       },
       "book": {
         "adding": "Adding to your book",

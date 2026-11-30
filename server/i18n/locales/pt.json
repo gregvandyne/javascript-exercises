@@ -4694,6 +4694,7 @@
         "needsNo": "Não consegui abrir Dar uma olhada",
         "assign": "Preparei uma atribuição para você conferir",
         "assignNo": "Não foi possível atribuir",
+        "assignPick": "Listei suas atividades salvas para você escolher",
         "boardMade": "Criou e conferiu um quadro ({n, plural, one {# item} other {# itens}})",
         "sheetMade": "Criou e conferiu uma folha de atividades ({n, plural, one {# questão} other {# questões}})",
         "sheetNo": "Não conseguiu criar essa folha de atividades",
@@ -4870,7 +4871,11 @@
         "openSheet": "Ver as folhas de atividades da turma",
         "openBook": "Ver os livros da turma",
         "openAll": "Ver o que foi atribuído à turma",
-        "whichSet": "Qual das suas atividades?"
+        "whichSet": "Qual das suas atividades?",
+        "setGrades": "(anos {g})",
+        "setGradesHere": "(anos {g}, já atribuído)",
+        "setHere": "(já atribuído)",
+        "already": "“{title}” já está atribuído a esta turma, então nada foi atribuído duas vezes."
       },
       "book": {
         "adding": "Adicionando ao seu livro",

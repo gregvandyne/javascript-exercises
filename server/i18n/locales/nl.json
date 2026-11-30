@@ -4694,6 +4694,7 @@
         "needsNo": "Kon Even kijken niet openen",
         "assign": "Een toewijzing klaargezet om te controleren",
         "assignNo": "Dat kon niet worden toegewezen",
+        "assignPick": "Je opgeslagen activiteiten op een rij gezet om uit te kiezen",
         "boardMade": "Een bord gemaakt en gecontroleerd ({n, plural, one {# onderdeel} other {# onderdelen}})",
         "sheetMade": "Een werkblad gemaakt en gecontroleerd ({n, plural, one {# vraag} other {# vragen}})",
         "sheetNo": "Dat werkblad kon niet gemaakt worden",
@@ -4870,7 +4871,11 @@
         "openSheet": "Werkbladen van de klas bekijken",
         "openBook": "Boeken van de klas bekijken",
         "openAll": "Toewijzingen van de klas bekijken",
-        "whichSet": "Welke van je activiteiten?"
+        "whichSet": "Welke van je activiteiten?",
+        "setGrades": "(leerjaar {g})",
+        "setGradesHere": "(leerjaar {g}, al toegewezen)",
+        "setHere": "(al toegewezen)",
+        "already": "‘{title}’ is al aan deze klas toegewezen, dus er is niets dubbel toegewezen."
       },
       "book": {
         "adding": "Toevoegen aan je boek",

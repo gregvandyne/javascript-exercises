@@ -19031,3 +19031,32 @@ in tests/unit/companion-book-browser.test.js).
 aloud), the searchGames and findLesson descriptions (own sets by topic and grade, the class's assignments, readAloud).
 The chat-actions and seed-games notes still say what the guidance says; the lock was re-recorded with
 `npm run guidance:sync`. The Builder's guidance is unchanged: no game, kit or tool changed.
+
+## Chat steps and set labels (30 Nov)
+
+An auditor found two display issues on staging after #765 ("Chat trust fixes (30 Nov)"). Both were reproduced on the
+real chat path with the AI stand-in (tests/unit/companion-step-label.test.js; the browser part in
+tests/unit/companion-browser.test.js).
+
+1. **"✓ Couldn't assign that" above a working Assign card.** The set picker was the AI's own choice card (askChoice),
+   so a tap went back to the AI, which copied the label, note and all ("Recheck KR clocks (3-5)"), as the set: no set
+   had that name, so `assign` failed (`assignNo`), and its second try worked. Fixed where it starts:
+   - `pickSet` finds the one set whose whole title the words hold (`heldSet`), so a label with a note after it finds its
+     set the first time.
+   - A step that worked takes back the same tool's earlier failed steps in that answer (`addStep`): a first try that is
+     then done right is not a failure. A failure after it worked, or another tool's, stays.
+   - A step that did not work (its kind ends in No: `failedStep`, the same rule in `public/js/companion.js stepsHtml`)
+     shows the warning icon in the warning ink (`.oc-did li.no`), never a tick.
+2. **"Recheck clocks set again (3-5)".** The AI wrote it: "again" meant the class has the set assigned already
+   (`assignedToThisClass` from searchGames). The app's words are never "again". An askChoice whose options are each one of
+   the teacher's own saved activities of one set game becomes the app's own set card (`setChoice`, `setAsk`): each set's
+   title as written, then "(grades 3-5, already assigned)" or "(grades 3-5)" (`js.companion.asg.setGradesHere`,
+   `setGrades`, `setHere`, 12 locales; no en-GB override needed). "Already assigned" means assigned now to the class the
+   card is for (`classAssignedFor`). A tap on a set goes straight to its Assign card, without the AI; a tap on one the
+   class has says so plainly (`asg.already`), never "That list is out of date". The assign tool's own set card shows the
+   same, and the "assignPick" step now has words ("Listed your saved activities to pick from"; it showed its key before).
+
+**Builder and chat guidance.** The askChoice description says never to offer the teacher's saved activities with it
+(assign lists them on the app's card); the history the AI reads says which ones the class has. The chat-actions note
+still says what the guidance says; the lock was re-recorded with `npm run guidance:sync`. The Builder's guidance is
+unchanged.

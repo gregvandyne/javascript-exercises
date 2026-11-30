@@ -73,6 +73,7 @@ sup.oc-c{font-size:.7rem;font-weight:800;color:var(--link);margin-inline-start:1
 .oc-did ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px}
 .oc-did li{display:flex;gap:6px;align-items:flex-start}
 .oc-did li .fx{flex:none;margin-top:2px}
+.oc-did li.no{color:var(--warn-ink)}
 .oc-sum{font-weight:600;color:var(--muted);font-size:.8rem}
 
 /* Cards. */
