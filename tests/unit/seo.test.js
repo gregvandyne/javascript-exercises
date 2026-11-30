@@ -351,6 +351,9 @@ test('structured data: no Software App fields without a rating; game pages show 
   // and, since #720, Time Master K-5), so K–8.
   const math = (await get('/learn/math-games')).text;
   for (const w of ['addition', 'subtraction', 'multiplication', 'division', 'Grades K–8']) assert.ok(math.toLowerCase().includes(w.toLowerCase()), w);
+  // With Sum Racer on the page, the parts written about it show (its tracks, the classroom tip, its questions); with it
+  // hidden they don't, and the span is the visible activities' only (tests/unit/removed-games.test.js: K–5).
+  assert.match(math, /id="tracks"/); assert.match(math, /id="classroom"/); assert.match(math, /What math does Sum Racer cover\?/);
 });
 
 test('/teachers: honest privacy wording with Sign in with Google, and a call to action that matches what happens', async () => {
