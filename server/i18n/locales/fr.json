@@ -11194,7 +11194,13 @@
       "pickLead": "Les jeux en direct se lancent dans le Hub de ta classe. Choisis la classe qui joue.",
       "noneTitle": "Lancer un jeu en direct",
       "noneLead": "Les jeux en direct se lancent dans le Hub de ta classe, où tes élèves rejoignent la partie depuis leur bureau. Crée d’abord une classe, puis lance un jeu en direct depuis son Hub.",
-      "makeClass": "Créer une classe"
+      "makeClass": "Créer une classe",
+      "cohostTitle": "Co-animer une activité en direct",
+      "cohostLead": "Un collègue peut t’inviter à l’aider à animer une activité en direct dans sa classe. Tes invitations et les salles que tu aides à animer sont ici.",
+      "invitesHead": "Invitations à co-animer",
+      "roomsHead": "Salles que tu aides à animer",
+      "ownHead": "Ta propre classe",
+      "ownLead": "Pour animer ta propre activité en direct, crée d’abord une classe, puis lance-la depuis son Hub."
     }
   },
   "match": {

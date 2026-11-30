@@ -11195,7 +11195,13 @@
       "pickLead": "I giochi dal vivo partono dall’Hub della tua classe. Scegli la classe che gioca.",
       "noneTitle": "Avvia un gioco dal vivo",
       "noneLead": "I giochi dal vivo partono dall’Hub della tua classe, dove gli studenti si uniscono dal loro banco. Prima crea una classe, poi avvia un gioco dal vivo dal suo Hub.",
-      "makeClass": "Crea una classe"
+      "makeClass": "Crea una classe",
+      "cohostTitle": "Co-condurre un’attività dal vivo",
+      "cohostLead": "Un collega può invitarti ad aiutarlo a condurre un’attività dal vivo nella sua classe. Qui trovi i tuoi inviti e le stanze che aiuti a condurre.",
+      "invitesHead": "Inviti a co-condurre",
+      "roomsHead": "Stanze che aiuti a condurre",
+      "ownHead": "La tua classe",
+      "ownLead": "Per condurre una tua attività dal vivo, prima crea una classe, poi avviala dal suo Hub."
     }
   },
   "match": {

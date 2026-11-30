@@ -11196,7 +11196,13 @@
       "pickLead": "Os jogos ao vivo começam no Hub da sua turma. Escolha a turma que vai jogar.",
       "noneTitle": "Começar um jogo ao vivo",
       "noneLead": "Os jogos ao vivo começam no Hub da sua turma, onde os alunos entram pela própria mesa. Primeiro crie uma turma e depois comece um jogo ao vivo pelo Hub dela.",
-      "makeClass": "Criar uma turma"
+      "makeClass": "Criar uma turma",
+      "cohostTitle": "Ser coanfitrião de uma atividade ao vivo",
+      "cohostLead": "Um colega pode convidar você para ajudar a conduzir uma atividade ao vivo na turma dele. Seus convites e as salas que você ajuda a conduzir ficam aqui.",
+      "invitesHead": "Convites para ser coanfitrião",
+      "roomsHead": "Salas que você ajuda a conduzir",
+      "ownHead": "Sua própria turma",
+      "ownLead": "Para conduzir uma atividade ao vivo sua, primeiro crie uma turma e depois comece pelo Hub dela."
     }
   },
   "match": {
