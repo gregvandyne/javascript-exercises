@@ -384,17 +384,18 @@ test('/teachers/live: the Oomba Live page for teachers, linked from /teachers, i
   const page = await get('/teachers/live');
   assert.equal(page.status, 200);
   assert.equal((page.text.match(/<h1/g) || []).length, 1);
-  assert.match(page.text, /<h1 id="lp-h1" class="lp-h1">Live quiz lessons your whole class plays together<\/h1>/);
+  assert.match(page.text, /<h1 id="lp-h1" class="lp-h1">Start a live lesson from your class Hub<\/h1>/);
   // Signed out: the short teacher sign-up that goes straight on to hosting (routes/quick-live.js), never the parents'
   // sign-up and never a bare sign-in page.
   assert.match(page.text, /<a class="lp-btn lp-btn-primary lp-btn-big" href="\/teachers\/host" data-cta="host">[^<]+<span class="lp-arrow/, 'signed out: the teacher sign-up, then straight to hosting');
   assert.doesNotMatch(page.text, /grown-ups\/signup|href="\/login\?next=%2Flive"/);
   assert.match(page.text, /href="\/join"/);
   assert.match(page.text, /Up to 60 in a class room/);
-  // "Is Oomba Live free?", answered honestly: what costs nothing, what the Teacher plan adds; no amount, and a link to
-  // /plans only while paid plans are on for everyone.
+  // "Is Oomba Live free?", answered honestly: what costs nothing (the Hub too: docs/decisions.md "The Hub is free for
+  // every teacher"), what the Teacher plan adds; no amount, and a link to /plans only while paid plans are on for everyone.
   const liveFaq = /<section class="lp-sec lp-alt" id="faq"[\s\S]*?<\/section>/.exec(page.text)[0];
-  assert.match(liveFaq, /<h3>Is Oomba Live free\?<\/h3>[\s\S]*?cost nothing[\s\S]*?The optional Teacher plan adds the paid tools: the Hub, Ask Oomba, AI drafting in the Manipulatives and Figures, and a shared daily pool of AI builds\. The Manipulatives, their live rooms and Figures are free for every teacher\./);
+  assert.match(liveFaq, /<h3>Is Oomba Live free\?<\/h3>[\s\S]*?from your class Hub[\s\S]*?cost nothing[\s\S]*?The Hub, the Manipulatives, their live rooms and Figures are free for every teacher\. The optional Teacher plan adds Ask Oomba, AI drafting in the Manipulatives and Figures, and a shared daily pool of AI builds\./);
+  assert.doesNotMatch(liveFaq, /Teacher plan adds[^.]*the Hub/, 'the Hub is not a plan feature any more');
   assert.doesNotMatch(liveFaq, /href="\/plans"|\$\s?\d/);
   {
     const { config } = await import('../../server/config.js');
@@ -402,7 +403,7 @@ test('/teachers/live: the Oomba Live page for teachers, linked from /teachers, i
     try {
       Object.assign(config, { stripeApiKey: 'rk_test_fake', stripeWebhookSecret: 'whsec_fake_live', billingPublic: true });
       const on = (await get('/teachers/live')).text;
-      assert.match(on, /The optional <a href="\/plans">Teacher plan<\/a> adds the paid tools/);
+      assert.match(on, /The optional <a href="\/plans">Teacher plan<\/a> adds Ask Oomba/);
       assert.doesNotMatch(on, /\$\s?\d|\b119\b/);
     } finally { Object.assign(config, { stripeApiKey: keep.key, stripeWebhookSecret: keep.hook, billingPublic: keep.pub }); }
   }

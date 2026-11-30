@@ -11182,10 +11182,10 @@
   },
   "teachersLive": {
     "title": "Oomba Live: live quizlessen voor je klas",
-    "description": "Zet een live quizrace op het digibord. Leerlingen doen mee op elk apparaat met een code van 7 cijfers, zonder accounts, zonder typen en zonder reclame.",
+    "description": "Start een live quizles vanuit de Hub van je klas. Je leerlingen doen mee vanaf hun plek en iedereen anders met een code of QR, op elk apparaat en zonder reclame.",
     "kicker": "Oomba Live voor leerkrachten",
-    "h1": "Live quizlessen die je hele klas samen speelt",
-    "lead": "Zet de les op het bord. Leerlingen doen mee op hun eigen apparaat met een code van 7 cijfers en racen door je vragen, in elk vak en op elk niveau. Zonder reclame, en leerlingen typen alleen de code.",
+    "h1": "Start een live les vanuit de Hub van je klas",
+    "lead": "Open de Hub van je klas en start in een paar tikken een live quizles, in elk vak en op elk niveau. Je leerlingen tikken op Meedoen op hun plek, en iedereen anders doet mee met een code of QR. Zonder reclame, en je leerlingen hoeven niets te typen.",
     "demo": {
       "h": "Bekijk het in één minuut",
       "note": "Een video van één minuut met muziek en ondertiteling: een leraar opent een Brain Board over natuurwetenschappen, leerlingen doen mee op hun telefoon met een code en antwoorden in twee teams. Daarna beschrijft een kind een spel aan de Builder, die het maakt en speelt om te controleren of het werkt, en het kind speelt het. Tot slot een paar van de leerspellen."
@@ -11202,31 +11202,31 @@
       "join": "Doe je mee aan een spel? Typ hier de code"
     },
     "how": {
-      "h": "Van vragen naar resultaten in een paar minuten",
+      "h": "Van de Hub van je klas naar resultaten in een paar minuten",
       "lead": "Echte schermen van een liveles in een demoschool met verzonnen namen.",
       "s1": {
-        "h": "Kies een les en je vragen",
-        "p": "Kies Brain Board en dan de vragen: de vragenbank per vak en leeftijd (6 tot 14), je eigen set, een set van een collega of de vragen uit een van je lesplannen.",
-        "alt": "De eerste stap om een live les te leiden, ‘Wat wil je spelen?’: Brain Board, Would You Rather (live) en Atlas Quest, elk met het aantal spelers dat erbij past."
+        "h": "Open de Hub van je klas",
+        "p": "Druk in de Hub op Les starten. Je leerlingen loggen in op hun plek, en de Hub laat zien wie er is.",
+        "alt": "De Hub van een klas tijdens de les: het deel van de leerkracht, het bureau van de leerkracht, een plek voor elke leerling met hun lessen en bovenaan „Live, 5 van 5 hier”."
       },
       "s2": {
-        "h": "Laat de code op het bord zien",
-        "p": "Leerlingen gaan op hun apparaat naar de meedoenpagina en typen de code van 7 cijfers, of scannen de QR-code. Hun namen verschijnen zodra ze meedoen.",
-        "alt": "Het scherm van de beamer voordat de les begint: de lobby van Brain Board met een kaart voor elke leerling die meedoet, een grote code van 7 cijfers, een QR-code en hoeveel spelers er al zijn."
+        "h": "Start een live les",
+        "p": "Hij opent over de Hub, voor je klas. Kies Brain Board of een andere live les en dan de vragen: de vragenbank per vak en leeftijd (6 tot 14), je eigen set, een set van een collega of de vragen uit een van je lesplannen.",
+        "alt": "Een live les klaarzetten in de Hub, „Wat wil je spelen?”, met Brain Board gekozen voor de klas."
       },
       "s3": {
-        "h": "Leerlingen doen binnen seconden mee",
-        "p": "Geen app en geen account nodig voor een open ruimte. In een klasruimte doen je ingelogde leerlingen mee met hun eigen account.",
-        "alt": "De telefoon van een leerling op de meedoenpagina, met de code van 7 cijfers ingetypt."
+        "h": "Leerlingen doen mee met een tik of een code",
+        "p": "Leerlingen in de Hub tikken op Meedoen op hun plek, zonder code. Delen geeft een code van 7 cijfers, een link en een QR-code voor iedereen anders, zoals een gast of een andere klas, en de beamer toont ze ook.",
+        "alt": "De live les in de Hub: 5 van 5 doen mee, elke speler in de wachtruimte van Brain Board, en Delen open met een code van 7 cijfers, een QR-code en de link om mee te doen."
       },
       "s4": {
-        "h": "Iedereen antwoordt tegelijk",
+        "h": "Iedereen speelt samen",
         "p": "De vraag staat op het bord en de antwoordknoppen staan op elk apparaat. Hoe sneller een goed antwoord, hoe meer punten.",
         "alt": "Het scherm van een leerling tijdens een vraag: een natuurvraag van het Brain Board voor 100 punten, een timer en vier antwoordknoppen."
       },
       "s5": {
-        "h": "Zie wie wat weet",
-        "p": "Na elke vraag hoe de klas antwoordde, en aan het eind een resultatenpagina per vraag en per leerling.",
+        "h": "De resultaten komen in Voortgang",
+        "p": "Na elke vraag hoe de klas antwoordde, daarna resultaten per vraag en per leerling, bewaard in de Voortgang van je klas.",
         "alt": "Het scherm van de beamer met de antwoorden van de klas."
       }
     },
@@ -11276,7 +11276,7 @@
       "h": "Vanaf het begin voor kinderen gemaakt",
       "li1": "Leerlingen kunnen alleen de code typen: geen chat, geen zelfgekozen namen, geen reacties.",
       "li2": "In een open ruimte krijgt iedereen een vriendelijke verzonnen bijnaam, zoals Dappere Otter, nooit een echte naam.",
-      "li3": "Een klasruimte is alleen voor je eigen ingelogde leerlingen, en hun scores gaan naar je cijferboek.",
+      "li3": "Een live les in je Hub is alleen voor je eigen ingelogde leerlingen tot je de code deelt, en hun scores gaan naar je cijferboek.",
       "li4": "Codes stoppen als de les eindigt, en leerlingen kunnen alles met één tik aan je melden.",
       "link": "Lees meer op onze <a href=\"{safety}\">veiligheidspagina</a>."
     },
@@ -11295,16 +11295,16 @@
     "faq": {
       "h": "Vragen van leerkrachten over Oomba Live",
       "q1": "Is Oomba Live gratis?",
-      "a1": "Ja. Live lessen leiden, de startsets met vragen, je eigen sets en de resultaten kosten niets, en de kant-en-klare cursussen die je kunt geven en aan je leerlingen kunt geven ook niet: {courses}. Het optionele <a href=\"{plans}\">Leerkrachtabonnement</a> voegt de betaalde hulpmiddelen toe: de Hub, Vraag het Oomba, AI-ontwerpen in de Materialen en Figures en een gedeelde dagelijkse voorraad AI-builds. De Materialen, hun live ruimtes en Figures zijn gratis voor elke leerkracht.",
+      "a1": "Ja. Live lessen leiden vanuit de Hub van je klas, de startsets met vragen, je eigen sets en de resultaten kosten niets, en de kant-en-klare cursussen die je kunt geven en aan je leerlingen kunt geven ook niet: {courses}. De Hub, de Materialen, hun live ruimtes en Figures zijn gratis voor elke leerkracht. Het optionele <a href=\"{plans}\">Leerkrachtabonnement</a> voegt Vraag het Oomba, AI-ontwerpen in de Materialen en Figures en een gedeelde dagelijkse voorraad AI-builds toe.",
       "q2": "Hebben mijn leerlingen een account nodig?",
-      "a2": "Niet voor een open ruimte: leerlingen typen de code en krijgen een verzonnen bijnaam. In een klasruimte gebruiken ze de schoolaccounts die je voor ze hebt gemaakt, en hun scores gaan naar je cijferboek.",
+      "a2": "Je klas doet mee vanaf hun plek in de Hub, met de schoolaccounts die je voor ze hebt gemaakt, en hun scores gaan naar je cijferboek. Wie de code van je krijgt via Delen, doet mee zonder account en krijgt een verzonnen bijnaam.",
       "q3": "Hoeveel leerlingen kunnen meedoen?",
       "a3": "Tot {max} in een klasruimte. Een ruimte die open is voor iedereen met de code heeft plek voor maximaal {open} spelers als een ouder of andere volwassene het spel leidt, en maximaal {max} als een leerkracht dat doet.",
       "q4": "Kan ik mijn eigen vragen gebruiken?",
       "a4": "Ja, in elk vak en op elk niveau. Schrijf een set van maximaal {items} vragen met elk 2 tot 4 antwoorden, plak er een uit een spreadsheet, laat AI er een opstellen om te bewerken, of maak van de vragen in een van je lesplannen een live quiz.",
       "q5": "Wat hebben leerlingen nodig?",
-      "a5": "Elk apparaat met een actuele browser: Chromebooks, tablets, laptops of telefoons. Niets te installeren. Je toont de les op het bord vanaf je eigen computer.",
-      "a1NoCourses": "Ja. Live lessen leiden, de startsets met vragen, je eigen sets en de resultaten kosten niets. Het optionele <a href=\"{plans}\">Leerkrachtabonnement</a> voegt de betaalde hulpmiddelen toe: de Hub, Vraag het Oomba, AI-ontwerpen in de Materialen en Figures en een gedeelde dagelijkse voorraad AI-builds. De Materialen, hun live ruimtes en Figures zijn gratis voor elke leerkracht."
+      "a5": "Elk apparaat met een actuele browser: Chromebooks, tablets, laptops of telefoons. Niets te installeren. Je leidt de les vanuit de Hub van je klas en toont hem op het bord.",
+      "a1NoCourses": "Ja. Live lessen leiden vanuit de Hub van je klas, de startsets met vragen, je eigen sets en de resultaten kosten niets. De Hub, de Materialen, hun live ruimtes en Figures zijn gratis voor elke leerkracht. Het optionele <a href=\"{plans}\">Leerkrachtabonnement</a> voegt Vraag het Oomba, AI-ontwerpen in de Materialen en Figures en een gedeelde dagelijkse voorraad AI-builds toe."
     },
     "own": {
       "h": "Jouw vragen, op jouw manier",
@@ -13230,10 +13230,10 @@
     "host": {
       "title": "Nu een liveles leiden",
       "h": "Nu een liveles leiden",
-      "lead": "Maak een leerkrachtaccount, kies een les, en je leerlingen doen mee met een code. Geen leerlingaccounts, geen e-mailadres, en het is gratis.",
+      "lead": "Maak een leerkrachtaccount en een klas, en start dan een live les vanuit de Hub van je klas. Leerlingen doen mee vanaf hun plek, of met een code of QR. Geen e-mailadres nodig.",
       "step1": "Maak je lerarenaccount: drie vakjes.",
-      "step2": "Kies een les en de vragen.",
-      "step3": "Zet de code op het bord. Leerlingen doen mee op elk apparaat."
+      "step2": "Maak je klas en open de Hub ervan.",
+      "step3": "Start daar een live les. Leerlingen doen mee vanaf hun plek, of met de code of QR."
     },
     "signup": {
       "h": "Je lerarenaccount",
