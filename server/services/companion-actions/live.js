@@ -12,7 +12,7 @@ import { no, clean, whichClass, className, P, CLASS_REF } from './shared.js';
 import { canUseClass as hubFor } from '../homeroom.js';
 import { hubLive } from '../live-start.js';
 
-const OFF = 'Live games are not available here.';
+const OFF = 'Live activities are not available here.';
 const canTeach = (u, c) => !!c && !c.archived_at && S.teaches(u, c.id);
 /** The teacher's open room (one they host), or null. */
 const openRoom = u => { const s = LS.hostSession(u.id); return s && s.phase !== 'ended' && LS.roleOf(s, u.id) === 'host' ? s : null; };
@@ -21,7 +21,7 @@ function hostWhy(u, classId) {
   if (!LS.liveOn() || !A.canHost(u)) return OFF;
   if (classId && !canTeach(u, S.getClass(classId))) return 'That is not one of the teacher\'s classes any more.';
   const old = LS.hostSession(u.id);
-  if (old && old.phase !== 'ended') return 'The teacher has a live game open already: they end it (or go back to it in the class\'s Hub, where it is the live pill) first.';
+  if (old && old.phase !== 'ended') return 'The teacher has a live activity open already: they end it (or go back to it in the class\'s Hub, where it is the live pill) first.';
   return '';
 }
 // Live games start in the Hub (docs/decisions.md "Live games start in the Hub"): the card opens the class's Hub with the
@@ -37,10 +37,10 @@ export default [
   // nobody has started it; once the game has begun it is ended on the host page instead.
   {
     id: 'hostLive', area: 'live', risk: 'students', warn: 'host', undoable: true, dry: false,
-    label: 'Open a live game for a class (ready questions from the question bank; the class\'s students join from their desks in its Hub, or their class page). Live games start in the class\'s Hub: the card opens it there.',
+    label: 'Open a live activity for a class (ready questions from the question bank; the class\'s students join from their desks in its Hub, or their class page). Live activities start in the class\'s Hub: the card opens it there.',
     params: {
       classRef: CLASS_REF,
-      game: P('Optional: the live game, only when the teacher named one (the app says what is on offer).'),
+      game: P('Optional: the live activity, only when the teacher named one (the app says what is on offer).'),
       topic: P(`Optional: the question bank subject, mixed (the default) or one of ${SUBJECTS.join(', ')}.`),
       level: P(`Optional: the question bank level, one of ${LEVELS.join(', ')} (a6 is ages 6 to 7, a12 is 12 and up). Leave out for the class's grade.`),
     },
@@ -57,7 +57,7 @@ export default [
       const { mode, subject, level } = QL.quickPlan(u, w.c, { mode: p.game, subject: p.topic, level: p.level });
       return {
         data: { classId: w.c.id, pick: { mode, subject, level }, lang: ctx.lang || 'en' },
-        ai: `Open a live game for ${clean(ctx, w.c.name)}: ${mode}, ${subject}, level ${level}, ${QL.QUICK_COUNT} questions. The class's students join from their desks in the class's Hub (or their class page), and the card opens it in the Hub. Say "hosting a live game" (never a lesson): its results reach the class's Progress page only once it is played and ended, so never say they are saved or there now.`,
+        ai: `Open a live activity for ${clean(ctx, w.c.name)}: ${mode}, ${subject}, level ${level}, ${QL.QUICK_COUNT} questions. The class's students join from their desks in the class's Hub (or their class page), and the card opens it in the Hub. Say "hosting a live activity" (never a lesson): its results reach the class's Progress page only once it is played and ended, so never say they are saved or there now.`,
       };
     },
     check: (u, d) => hostWhy(u, d.classId),
@@ -87,14 +87,14 @@ export default [
   // The host page's End (classlive-sessions.js endSession; homeroom-livegame.js end): the teacher's own open room.
   {
     id: 'endLive', area: 'live', risk: 'students', warn: 'end', undoable: false, dry: false,
-    label: 'End the live game the teacher is hosting now (it ends on every screen in it; a game that was played keeps its results).',
+    label: 'End the live activity the teacher is hosting now (it ends on every screen in it; an activity that was played keeps its results).',
     params: {},
     plan(u, ctx) {
       if (!LS.liveOn() || !A.canHost(u)) return no(OFF);
-      const s = openRoom(u); if (!s) return no('The teacher has no live game open.');
-      return { data: { sid: s.id }, ai: `End the teacher's live game "${clean(ctx, s.title, 60)}" (${s.startedAt ? 'being played' : 'not started yet'}).` };
+      const s = openRoom(u); if (!s) return no('The teacher has no live activity open.');
+      return { data: { sid: s.id }, ai: `End the teacher's live activity "${clean(ctx, s.title, 60)}" (${s.startedAt ? 'being played' : 'not started yet'}).` };
     },
-    check(u, d) { const s = openRoom(u); return s && s.id === d.sid ? '' : 'That live game is not open any more.'; },
+    check(u, d) { const s = openRoom(u); return s && s.id === d.sid ? '' : 'That live activity is not open any more.'; },
     view(u, d, t) {
       const s = LS.get(d.sid);
       return { title: t('js.companion.act.live.end.ask', { title: s ? s.title : '' }), lines: s ? [t('js.companion.act.live.end.players', { count: s.seats.size })] : [] };
