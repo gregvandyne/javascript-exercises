@@ -75,3 +75,17 @@ export async function gameFrame(page) {
   await expect.poll(() => page.frames().some(f => f.url().includes('/frame/')), { timeout: 60_000, message: 'the game frame loads' }).toBe(true);
   return page.frames().find(f => f.url().includes('/frame/'));
 }
+
+/**
+ * Cards from earlier runs stay in the chat history, and the chat shows only its latest turns, so counting cards stops
+ * working once the history is full (a new card pushes an old one out). Instead: note the ids already on screen, then
+ * wait for one that is not among them. -> the Set of ids now; newest(): the locator of the first new one, or null.
+ */
+export async function idsIn(log, sel, attr) {
+  return new Set(await log.locator(sel).evaluateAll((els, a) => els.map(e => e.getAttribute(a)), attr));
+}
+export async function newId(log, sel, attr, seen) {
+  const ids = await log.locator(sel).evaluateAll((els, a) => els.map(e => e.getAttribute(a)), attr);
+  return ids.reverse().find(id => id && !seen.has(id)) || null;
+}
+export const byId = (log, sel, attr, id) => log.locator(`${sel}[${attr}="${String(id).replace(/["\\]/g, '\\$&')}"]`).first();

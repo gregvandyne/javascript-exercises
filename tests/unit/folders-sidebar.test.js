@@ -53,15 +53,19 @@ test('the sidebar renders for a teacher on Build and on the class page, the same
   assert.equal(build.status, 200); assert.match(build.vary, /X-Shelf/i);
   assert.match(build.text, /<div class="shelf" data-shelf>/);
   assert.match(build.text, /<a class="btn btn-primary shelf-go" href="\/build\/new" id="newgame">/, 'New game');
-  assert.match(build.text, /data-shelf-key="all" aria-current="true">[^]*?All my lessons<\/span><span class="n" aria-hidden="true">1<\/span>/, 'All my lessons, picked, with its count');
+  // No All my lessons for a teacher (the owner, 29 Nov: "that is what clicking into my library does now"; docs/decisions.md
+  // "My library: no All my lessons row, drag into collections (29 Nov)"): My library is picked, and is Build's list.
+  assert.match(build.text, /data-shelf-key="mylib" aria-current="true">[^]*?My library<\/span>/, 'My library, picked');
+  assert.doesNotMatch(build.text, /data-shelf-key="all"|All my lessons/);
   assert.match(build.text, new RegExp(`href="/build\\?folder=${fun.id}" data-shelf-key="f-${fun.id}"`));
   assert.match(build.text, /Shared by colleagues/); assert.match(build.text, new RegExp(`href="/build\\?folder=${benF.id}"`));
   assert.doesNotMatch(build.text, /Ben private/, "a colleague's folder that isn't shared");
   assert.match(build.text, /Make a lesson by chatting!/, 'the Builder line, compact (a teacher\'s words)');
   assert.match(build.text, /data-reorder="\/api\/game-folders\/order"/, 'folders can be dragged into order');
   assert.match(build.text, /<script type="module" src="\/js\/shelf\.js/);
-  // All my games: one's own game with Edit, Play, Assign and ⋯ (Save to folder, Rename, Delete).
-  assert.match(build.text, new RegExp(`data-id="${anaGame.id}"`)); assert.match(build.text, /data-rename/); assert.match(build.text, /data-delete/);
+  // My library: one's own game with ⋯ (Open, Edit, Rename, Delete).
+  assert.match(build.text, new RegExp(`<li class="ml-row" data-id="${anaGame.id}" data-kind="game"`)); assert.match(build.text, /data-rename/); assert.match(build.text, new RegExp(`data-api="/api/studio/${anaGame.id}/delete"`));
+  assert.match(build.text, new RegExp(`href="/studio/${anaGame.id}"`), 'Edit');
   const klass = await as(ana)(`/class/${cls.id}`);
   assert.equal(klass.status, 200);
   assert.match(klass.text, /<div class="shelf shelf-class" data-shelf id="lessons">/);
@@ -80,13 +84,16 @@ test('picking: ?folder= and ?view= in the address; X-Shelf answers the right sid
   assert.equal(r.status, 200); assert.equal(r.json.key, `f-${fun.id}`); assert.equal(r.json.href, `/build?folder=${fun.id}`);
   assert.match(r.json.html, /<h2 id="shelf-h" tabindex="-1" dir="auto">Fun Games<\/h2>/); assert.match(r.json.html, /Sum Sprint/); assert.match(r.json.html, /Map Hop/);
   assert.doesNotMatch(r.json.html, /shelf-side|<html/, 'only the right side');
+  // The old All my lessons address: My library's Games (a bookmark, or the sidebar's fetch, which follows it).
   const all = await as(ana)('/build?view=all', { headers: shelfOnly });
-  assert.equal(all.json.key, 'all'); assert.equal(all.json.href, '/build'); assert.match(all.json.html, /Ana Maze/);
+  assert.equal(all.status, 302); assert.equal(all.location, '/build?view=library&type=games');
+  const lib = await as(ana)(all.location, { headers: shelfOnly });
+  assert.equal(lib.json.key, 'mylib'); assert.equal(lib.json.href, '/build?view=library&type=games'); assert.match(lib.json.html, /Ana Maze/);
   const students = await as(ana)(`/class/${cls.id}?view=students`, { headers: shelfOnly });
   assert.equal(students.json.key, 'students'); assert.match(students.json.html, /Games students shared/);
   // A folder that is not yours and not shared with you: never shown (the default instead).
   const theirs = await as(ana)(`/build?folder=${benPrivate.id}`, { headers: shelfOnly });
-  assert.equal(theirs.json.key, 'all'); assert.doesNotMatch(theirs.json.html, /Ben private/);
+  assert.equal(theirs.json.key, 'mylib'); assert.doesNotMatch(theirs.json.html, /Ben private/);
 });
 
 test('the old folder page redirects to Build with the folder picked; one you cannot open is still not found', async () => {
