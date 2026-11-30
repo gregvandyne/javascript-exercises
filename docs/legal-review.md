@@ -3,7 +3,7 @@
 /terms, /refunds and /privacy (server/routes/info.js, text in `info.terms.*`, `info.refunds.*`, `info.privacy.*` and the
 reused `info.parents.*` sections) are on the site for everyone, also before `BILLING_PUBLIC`. They were made from the
 drafts terms.md, refunds.md and privacy-payments.md. The public text has no drafting markers; every marker from the
-drafts is listed here with what the page says today. **Last updated: 2026-11-29** (`LEGAL_UPDATED` in
+drafts is listed here with what the page says today. **Last updated: 2026-11-30** (`LEGAL_UPDATED` in
 server/routes/info.js; change it with every change to the text).
 
 ## Sign-off (2026-11-09)
@@ -839,6 +839,23 @@ Teacher plan": it says the Hub is the board a teacher uses to run a class, that 
 Teacher plan, and that the section applies the same way to every teacher's Hub. Nothing else in the section changed:
 what is kept, who sees it, what the AI sees and how long it is kept are the same for every teacher. Question 13 is now
 moot for the Hub itself (a plan ending no longer takes the Hub away). `LEGAL_UPDATED` moved to 2026-11-30.
+
+### Games are now called activities (2026-11-30, owner decision, wording only, lawyer review pending)
+
+- **Owner: yes, 2026-11-30 · Lawyer: not yet.** The owner renamed "games" to "activities" everywhere users read them.
+  On /terms, /privacy, /refunds and /compliance (`info.terms.*`, `info.privacy.*`, `info.refunds.*`, the reused
+  `info.parents.*` sections and `compliance.*`) every "game" that meant something played or built on Oomba now says
+  "activity" (section 6 is now "Activities you make: who owns them"), in all 13 languages. "Live games" are "live
+  activities". The "game engine" in section 6 is "the engine that runs activities", and "in-game money" is "money inside
+  activities". Two places that said "live activity" for what a child is doing right now (/privacy, what a linked
+  grown-up does not see; /terms section 2) now say "online activity", so they cannot be read as Oomba's live
+  activities.
+- Nothing about what is kept, who sees it, the licence, the checks or the AI changed: only the noun. The /compliance
+  page's research citations keep the papers' own titles ("Digital games...", "serious games").
+- `LEGAL_UPDATED` stays 2026-11-30 (it already moved that day for the Hub addendum above); `TRUST_UPDATED` moved to
+  2026-11-30 (/compliance changed).
+- For the lawyer: is a rename of the defined thing users make ("activities you make") in the licence section enough on
+  its own, or should section 6 say once that it covers what earlier versions called games?
 
 ### Comparison page naming Kahoot!, Classroomscreen, Brainingcamp: lawyer review pending (2026-11-22)
 
