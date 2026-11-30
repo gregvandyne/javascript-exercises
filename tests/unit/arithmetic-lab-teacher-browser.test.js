@@ -160,8 +160,10 @@ test('a student who answers every problem and leaves before See the score is don
     const right = BL.correctValues(BL.sheetFor(act, p));
     for (let n = 0; n < 60 && !(await f.locator('.feedback').count()); n++) {
       if (await f.locator('button.bring').count()) { await page.keyboard.press('Enter'); await page.waitForTimeout(250); continue; }
-      const box = await frame.evaluate(() => document.activeElement?.dataset?.box ?? '');
-      if (box) await page.keyboard.type(right[box]);
+      const [box, typed] = await frame.evaluate(() => [document.activeElement?.dataset?.box ?? '', document.activeElement?.value ?? '']);
+      // (Guided: a step waits for Check, Enter, once its box is typed in: owner, 29 Nov "wrong only on Check")
+      if (box && typed) await page.keyboard.press('Enter');
+      else if (box) await page.keyboard.type(right[box]);
       else await f.getByRole('button', { name: 'Check', exact: true }).click();
       await page.waitForTimeout(150);
     }

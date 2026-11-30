@@ -171,13 +171,15 @@ for (const c of CASES)
         assert.equal(await page.locator('.prompt').innerText(), f.prompt, `${p}: the question for ${f.id}`);
         const val = f.role === 'choice' ? choiceOf(f) : f.expect;
         await page.keyboard.type(val, { delay: 25 });
-        if (f.role === 'choice' && val.length < f.len) await page.keyboard.press('Enter');
+        // Guided: each field waits for Check, Enter (owner, 29 Nov "wrong only on Check")
+        await page.keyboard.press('Enter');
         await page.waitForTimeout(40);
         v[f.id] = val;
       }
       const w = M.buildWork(c.item.m, c.item.k, p, v, c.form);
       if (c.item.k === 'multiply') assert.ok((await page.locator('.amul').innerText()).includes('.'), `${p}: the parts and boxes show their points`);
-      await page.getByRole('button', { name: 'Check', exact: true }).click();
+      // (the last field's Check checks the problem)
+      if (!(await page.locator('.feedback').count())) await page.getByRole('button', { name: 'Check', exact: true }).click();
       assert.match(await page.locator('.feedback').innerText(), new RegExp(`Correct! ${w.title.replace(/[.×÷]/g, '.')} = ${w.answer.replace('.', '\\.')}`), `${p}`);
       assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'no sideways scroll');
       await page.locator('.feedback .btn-primary').click();

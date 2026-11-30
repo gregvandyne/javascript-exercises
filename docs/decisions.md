@@ -18672,3 +18672,64 @@ Tests: manip-explain.test.js (the owner's boards, a swap 6 + 1 and 3 + 4, every 
 every open task's solution read from its board, other right boards on number rods and the number line naming only
 numbers that are there); manip-explain-browser.test.js (Chromium: the owner's taps at phone 390, iPhone emulation, and
 1366, the card and Read to me; screenshots at CSS scale). No new strings (the task texts are English, like the library).
+
+## Arithmetic Lab: wrong only on Check (29 Nov)
+
+Owner (29 Nov, on an iPhone, a Guided 980 + 631 showing ✓ 1 ✗ 1): "Arithmetic lessons are too strict. A question should
+not be answered wrong until you select the check button. Right now, if you mistype something, it's counted as wrong
+automatically." And, for the same problem's last column: "Also entering the final digit is a bit weird. I am used to in
+this case to just writing 16 as the last step as opposed to entering the 6 and then typing in 1. Would it be possible to
+make both ways work?"
+
+- **Where it judged on input before.** Everything sat behind the `markNow` flag (on in Watch, Count up, Guided and in a
+  custom mix by default). The standard player (`pages/Player.svelte`): `enterDigit` judged each digit as it was typed
+  (and a lifted carry once it landed): a wrong one was marked, counted as a step fix and, through `wrongTry`, as the
+  problem's Wrong (decision 8.4), and the box stayed selected (so a right digit moved on and a wrong one did not); the
+  box's `wrongNow` mark and the question's "Not quite." (Guided and Count up) were worked out from what was typed. The
+  method player (`pages/MethodPlayer.svelte`: ladder, area model, partial products): `commit` judged a field as soon as
+  it had as many digits as its answer (or on Enter, Next, or Tab), with the same mark, prompt and count. There was no
+  judging on keyup or blur.
+- **Now typing never judges.** Typing, deleting, typing again, Clear and moving between boxes (tap, Tab) mark nothing,
+  count nothing, say nothing wrong (the live text included) and never show the answer. Only Check, or Enter (which is
+  Check), judges.
+- **Guided checks each step.** Moving on after a right digit only would give away which digits are wrong, so the step
+  being worked waits for Check (or Enter) whatever is in it: the question says "Press Check, or Enter." once it is typed
+  in. Boxes inside one step still go on by themselves (a product's digits; a carry still lifts as it is typed). Check
+  judges every step typed in and not yet judged: right, on to the next step (a bring-down still waits for Bring down);
+  wrong, its wrong digits are marked (never the right ones), the question says "Not quite." with the step's question, and
+  the student types over it and checks again. The last step's Check checks the problem (Correct!). The method player
+  does the same per field; its advice ("Try a friendly chunk like 10, 20 or 30 first") now comes on Check too, and a
+  second Check keeps the number. Enter on a box while a carry is still moving lands it at once and then checks.
+  `markNow` keeps its place in the flags code (saved sets and links are unchanged); its label is now "Check each step"
+  ("Each step waits for Check (or Enter), which marks a wrong digit."), in every language.
+- **Count up** marks nothing in its typed boxes either; its counts are judged by That's it, as before (a press, not
+  typing), and the problem by Check. **On my own** and **Prompted** go on after each digit, as before; Check judges.
+- **Counting.** A problem's first Check that finds something wrong (a Guided step's, or the whole problem's in any mode)
+  counts it in Wrong, once: a second wrong Check, or Show the answer, adds nothing, and the problem is not counted Right
+  later (decision 8.4's rule, now for every mode: before, On my own's first failed Check counted nothing, and a problem
+  put right after it counted Right). A problem typed wrong and put right before its first Check is right on the first
+  try. Stars, the ✓ / ✗ chips, "N to go", `BRB.setProgress`, `BRB.gameOver` and the score on Progress all come from the
+  same counts. A step fix (the `fixes:N` label) is now a Check that found a wrong step (Guided), or a wrong count.
+- **A last column's two digits, both ways.** Addition's last column, when it comes to 10 or more and there is no column
+  left of it (980 + 631: 9 + 6 + 1 = 16), has its tens written in the answer's box on its left (its own step, "Write the 1
+  you carried"). That step's box is there with the last column's (Build as you go), and the last column's step names it
+  (`Step.spill`, columns.ts). Typing a digit there waits for a second one: a second digit typed straight after the
+  first moves the first into the box on the left (1 then 6 makes 16, as written), but only when that box is empty;
+  6 here and then a tap (or Tab) into the box on the left and 1 works as before. One digit and Check is judged as typed.
+  Keyboard, keypad and touch all go through the same entry. In Guided its question adds "Type the whole sum here, or
+  its ones digit here and its tens digit in the box on the left." (all 12 of the game's languages; en-GB uses the
+  English). The cost: typing 6 then 1 straight, with no tap, now reads as 61 (two keys can't mean both); the 6 is seen
+  moving left, and nothing counts until Check. A last column of one digit goes on as before. Multiplication's last
+  product of a row already takes its two digits as written (13 typed in the tens box, its 1 moves left: decision of the
+  playthrough); its sum row's last column writes a small carry first, a different layout, left as it is. Subtraction
+  and division have no such step.
+- Rebuilt with `npm run build:box-by-box` (`build.mjs --check` passes); the seed imports the changed file as the game's
+  new version. No kit version changed.
+
+Tests: tests/unit/arithmetic-lab-check-only-browser.test.js (the production frame on a 390 phone, an iPhone 13 and a
+1280 desktop: a wrong digit put right before Check leaves Wrong at 0 and counts right, with the progress and the score;
+a wrong Check counts once and a second adds no more; Enter and the Check button both check; Guided, On my own, Count up
+and the ladder; 16 both ways with the keyboard and with the keypad by touch, a wrong 17 or 18 counted once on Check, a
+last column of one digit unchanged; the sheets: which steps spill). Updated for this decision (each Guided step checked
+with Enter, nothing marked before Check): arithmetic-lab-audit4-browser (8.4), arithmetic-lab-playthrough-browser,
+arithmetic-lab-teacher-browser, box-by-box-kinds, box-by-box-methods and box-by-box-decimal-area.

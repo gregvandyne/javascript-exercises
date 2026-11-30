@@ -281,16 +281,24 @@ async function open(item, phone) {
   await page.getByRole('button', { name: 'Start', exact: true }).click();
   return { page, ctx, errors };
 }
-/** Type each entry (a number into the field with the focus; '\n' is Enter). */
+/** Type each entry (a number into the field with the focus; '\n' is Enter), until the problem is checked. */
 async function type(page, keys) {
   for (const k of keys) {
+    if (await page.locator('.feedback').count()) break;
     if (k === '\n') await page.keyboard.press('Enter');
     else await page.keyboard.type(k);
     await page.waitForTimeout(30);
   }
 }
+/** Guided: every field waits for Check (Enter) before it goes on (owner, 29 Nov "wrong only on Check"): each entry
+ *  followed by Enter. */
+const checked = (keys) => keys.flatMap((k, i) => (k === '\n' || keys[i + 1] === '\n' ? [k] : [k, '\n']));
+/** Check, unless the last field's Check (Guided) already checked the problem. */
+async function check(page) {
+  if (!(await page.locator('.feedback').count())) await page.getByRole('button', { name: 'Check', exact: true }).click();
+}
 async function finish(page) {
-  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  await check(page);
   await page.locator('.feedback.right').waitFor();
   assert.match(await page.locator('.feedback').innerText(), /Correct!/);
   await page.getByRole('button', { name: 'See the score' }).click();
@@ -309,7 +317,7 @@ for (const { item, keys } of RUNS)
   for (const l of ['guided', 'onMyOwn'])
     test(`in Chromium: ${item.m} ${item.k === 'divide' ? 'division' : 'multiplication'}, ${l === 'guided' ? 'Guided' : 'On my own'}, one problem to Correct! and the score`, { skip, timeout: 60e3 }, async () => {
       const { page, ctx, errors } = await open({ ...item, l }, l === 'guided');
-      await type(page, keys);
+      await type(page, l === 'guided' ? checked(keys) : keys);
       assert.deepEqual(await finish(page), [{ won: true, score: 1 }], 'BRB.gameOver once, with the score');
       assert.deepEqual(errors, []);
       // the work fits the phone: the page itself never scrolls sideways
@@ -317,7 +325,7 @@ for (const { item, keys } of RUNS)
       await ctx.close();
     });
 
-test('in Chromium: Guided marks a wrong digit at once and Stuck? lights up; a second wrong Check shows a worked answer', { skip, timeout: 60e3 }, async () => {
+test('in Chromium: Guided marks a wrong digit on Check (never as it is typed) and Stuck? lights up; a second wrong Check shows a worked answer', { skip, timeout: 60e3 }, async () => {
   const { page, ctx, errors } = await open({ k: 'divide', p: [[945, 7]], l: 'guided', m: 'ladder' }, true);
   // (a number of groups that can't take another digit goes on by itself: 20 here, as 200 × 7 is more than 945, so an
   // impossible 200 can't be typed; 0 is the mistake to make)
@@ -329,6 +337,8 @@ test('in Chromium: Guided marks a wrong digit at once and Stuck? lights up; a se
   await page.getByRole('button', { name: /Stuck\?/ }).click();
   assert.match(await page.locator('.hint-box').innerText(), /friendly number of 7s/);
   await type(page, ['100', '\n', '710']);
+  assert.equal(await page.locator('.num.wrong').count(), 0, 'nothing is marked while typing');
+  await type(page, ['\n']);
   assert.equal(await page.locator('.num.wrong .sq.bad').count(), 1, 'only the 1 of 710 is marked');
   await ctx.close();
   // On my own: a wrong answer, Check twice, and the answer is worked one way, the changed fields shown
@@ -388,7 +398,8 @@ async function solve(page, method, kind, p, guided, what) {
     }
     if (guided) assert.equal(await page.locator('.prompt').innerText(), f.prompt, `${what}: the question for ${f.id}`);
     const val = f.role === 'choice' ? String(choiceOf(f)) : f.expect;
-    await type(page, f.role === 'choice' && val.length < f.len ? [val, '\n'] : [val]);
+    // (Guided: each field waits for Check, Enter)
+    await type(page, guided || (f.role === 'choice' && val.length < f.len) ? [val, '\n'] : [val]);
     v[f.id] = val;
   }
   return v;
@@ -420,7 +431,7 @@ for (const { k, m, p } of MULTI)
         const v = await solve(page, m, k, p[i], l === 'guided', what);
         assert.deepEqual(await shownParts(page, m, k), wantParts(m, k, p[i], v), `${what}: the widths or parts`);
         const w = M.buildWork(m, k, p[i], v);
-        await page.getByRole('button', { name: 'Check', exact: true }).click();
+        await check(page);
         assert.match(await page.locator('.feedback').innerText(), new RegExp(`Correct! ${w.title.replace(/[×÷]/, '.')} = ${L.showAnswer(w.answer)}`), what);
         await page.locator('.feedback .btn-primary').click();
       }
@@ -470,7 +481,7 @@ test('in Chromium: the area model (division) by its class code and in Practice: 
       if (entry === 'code') assert.deepEqual(pr, item.p[i], what);
       const v = await solve(page, 'area', 'divide', pr, true, what);
       assert.deepEqual(await shownParts(page, 'area', 'divide'), wantParts('area', 'divide', pr, v), `${what}: the widths`);
-      await page.getByRole('button', { name: 'Check', exact: true }).click();
+      await check(page);
       assert.match(await page.locator('.feedback').innerText(), /Correct!/, what);
       await page.locator('.feedback .btn-primary').click();
     }
@@ -481,22 +492,24 @@ test('in Chromium: the area model (division) by its class code and in Practice: 
   }
 });
 
-test('in Chromium: Guided advises against one section for all of 68 ÷ 2, and Next keeps it; 30 then 4 makes two sections', { skip, timeout: 60e3 }, async () => {
+test('in Chromium: Guided advises against one section for all of 68 ÷ 2 on Check, and Check again keeps it; 30 then 4 makes two sections', { skip, timeout: 60e3 }, async () => {
   const { page, ctx, errors } = await open({ k: 'divide', p: [[68, 2], [68, 2]], l: 'guided', m: 'area' }, true);
-  await type(page, ['34']);
+  // (Guided: the advice comes with Check, as a mistake would, never as it is typed)
+  await type(page, ['34', '\n']);
   assert.match(await page.locator('.prompt').innerText(), /Try a friendly chunk like 10, 20 or 30 first/);
   assert.equal(await page.locator('.num.wrong').count(), 0, 'advice, not a mistake');
-  await page.getByRole('button', { name: 'Next' }).click();
+  // Check again (Enter) keeps it
+  await type(page, ['\n']);
   assert.equal(await page.locator('.prompt').innerText(), 'The section’s area: what is 34 × 2?');
-  await type(page, ['68', '0', '34', '0']);
-  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  await type(page, checked(['68', '0', '34', '0']));
+  await check(page);
   assert.match(await page.locator('.feedback').innerText(), /Correct! 68 ÷ 2 = 34/);
   await page.locator('.feedback .btn-primary').click();
   // the second time: 30, then 4, a section each
-  await type(page, ['30', '60', '8', '4', '\n', '8', '0', '34', '0']);
+  await type(page, checked(['30', '60', '8', '4', '\n', '8', '0', '34', '0']));
   assert.deepEqual(await shownParts(page, 'area', 'divide'), ['30', '4']);
   assert.equal(await page.locator('.adiv .section').count(), 2);
-  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  await check(page);
   assert.match(await page.locator('.feedback').innerText(), /Correct! 68 ÷ 2 = 34/);
   assert.deepEqual(errors, []);
   await ctx.close();

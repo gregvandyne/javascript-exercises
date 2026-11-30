@@ -10,7 +10,7 @@
 //   - 8.3: a problem's field takes any number within the activity's limits (610 in a top range of 10 to 99), the range
 //     grows to take it in and says so, and a full field says why it takes no more digits;
 //   - 8.6: leaving a started set always asks first, typed in or not;
-//   - 8.4: Guided counts a wrong digit as the problem's wrong try (Wrong, and the score), the feedback as friendly;
+//   - 8.4: Guided counts a wrong digit, found by Check (owner, 29 Nov: never as it is typed), as the problem's wrong try;
 //   - Job 4: each settled problem reports its progress (BRB.setProgress), the last one before See the score.
 // Skipped with no Chromium.
 import test from 'node:test';
@@ -205,7 +205,8 @@ test('8.6: leaving a started set always asks first, before anything is typed too
   await g.ctx.close();
 });
 
-/** Type the problem's right digits, box by box, as Guided asks for them (Bring down when it asks), until it is checked. */
+/** Type the problem's right digits, box by box, as Guided asks for them, each step checked with Enter (Bring down when
+ *  it asks), until it is checked. */
 async function solve(g, sheet, { wrongFirst = false } = {}) {
   const right = L.correctValues(sheet);
   let wrong = wrongFirst;
@@ -215,14 +216,25 @@ async function solve(g, sheet, { wrongFirst = false } = {}) {
     const box = await g.frame.evaluate(() => document.activeElement?.dataset?.box ?? '');
     if (!box) { await g.page.waitForTimeout(150); if (await g.frame.getByRole('button', { name: 'Check', exact: true }).isEnabled().catch(() => false)) await g.frame.getByRole('button', { name: 'Check', exact: true }).click(); continue; }
     const d = right[box];
-    if (wrong) { wrong = false; await g.page.keyboard.type(String((Number(d) + 1) % 10)); await g.frame.locator('input.wrong').first().waitFor(); }
+    // (a wrong digit is marked on Check, never as it is typed: owner, 29 Nov "wrong only on Check")
+    if (wrong) {
+      wrong = false;
+      await g.page.keyboard.type(String((Number(d) + 1) % 10));
+      await g.page.waitForTimeout(150);
+      assert.equal(await g.frame.locator('input.wrong').count(), 0, 'nothing marked while typing');
+      assert.equal((await g.frame.locator('.chip.bad').innerText()).trim(), '0', 'nothing counted while typing');
+      await g.page.keyboard.press('Enter');
+      await g.frame.locator('input.wrong').first().waitFor();
+    }
     await g.page.keyboard.type(d);
     await g.page.waitForTimeout(150);
+    // each step waits for Check: Enter checks it
+    if ((await g.frame.evaluate(() => document.activeElement?.dataset?.box ?? '')) === box) { await g.page.keyboard.press('Enter'); await g.page.waitForTimeout(150); }
   }
   assert.fail('the problem was never checked');
 }
 
-test('8.4 and Job 4: Guided counts a wrong digit as the problem\'s wrong try; each problem reports its progress, the last before See the score', { skip, timeout: 120e3 }, async () => {
+test('8.4 and Job 4: Guided counts a wrong digit, on Check, as the problem\'s wrong try; each problem reports its progress, the last before See the score', { skip, timeout: 120e3 }, async () => {
   const item = { k: 'divide', p: [[84, 4], [96, 3]], l: 'guided' };
   const act = L.parseItem(item);
   const g = await openGame({ phone: false, set: item });

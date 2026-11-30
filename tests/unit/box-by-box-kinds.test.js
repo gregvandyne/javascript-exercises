@@ -47,8 +47,9 @@ async function open(item, phone = true) {
 /** The sheet the game works for a problem of this item (the same code, loaded in Node). */
 const sheetOf = (item, p) => L.sheetFor(L.parseItem(item), p);
 
-/** Work one problem as a student would: Guided, each box in the order the page asks for it (its question read first);
- *  On my own, every box from the start, each tapped and typed. The arrows are counted as they appear. */
+/** Work one problem as a student would: Guided, each box in the order the page asks for it (its question read first),
+ *  each step checked with Enter (it waits for Check: owner, 29 Nov "wrong only on Check"); On my own, every box from the
+ *  start, each tapped and typed. The arrows are counted as they appear. */
 async function work(page, sheet, guided, what) {
   const auto = new Set();
   if (guided) {
@@ -59,6 +60,7 @@ async function work(page, sheet, guided, what) {
         if (a?.dataset?.box && a.value === '') return a.dataset.box;
         // after a subtraction the page waits for Bring down (the button has the focus; Enter brings it down)
         if (a?.textContent?.trim() === 'Bring down') return 'down';
+        if (document.querySelector('.feedback')) return 'done';
         return a?.textContent?.trim() === 'Check' ? 'done' : null;
       }, null, { timeout: 5000 });
       const id = await h.jsonValue();
@@ -76,6 +78,11 @@ async function work(page, sheet, guided, what) {
       const lift = st.liftCarry?.ones === id ? String(L.boxOf(sheet, st.liftCarry.tens).digit) : '';
       await page.keyboard.type(lift + String(L.boxOf(sheet, id).digit), { delay: 30 });
       await page.waitForTimeout(20);
+      // a step's last box waits for Check: Enter checks it, and the page goes on
+      if (await page.evaluate((b) => document.activeElement?.dataset?.box === b, id)) {
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(20);
+      }
     }
   } else {
     for (const b of sheet.boxes) {
@@ -90,7 +97,8 @@ async function work(page, sheet, guided, what) {
   }
 }
 async function check(page, sheet, what) {
-  await page.getByRole('button', { name: 'Check', exact: true }).click();
+  // (Guided's last step's Check checks the problem too)
+  if (!(await page.locator('.feedback').count())) await page.getByRole('button', { name: 'Check', exact: true }).click();
   await page.locator('.feedback').waitFor();
   const fb = await page.locator('.feedback').innerText();
   assert.match(fb, /Correct!/, `${what}: ${fb}`);
@@ -177,6 +185,8 @@ test('in Chromium: a fraction simplified is right, on the phone keypad; a decima
     if (!id || L.boxOf(ds, id).digit === '.') break;
     await d.page.locator('.keypad').getByRole('button', { name: String(L.boxOf(ds, id).digit), exact: true }).click();
     await d.page.waitForTimeout(30);
+    // Guided: each step waits for Check (a tap on Check, as on a phone)
+    if (await d.page.evaluate((b) => document.activeElement?.dataset?.box === b, id)) await d.page.getByRole('button', { name: 'Check', exact: true }).click();
     await d.page.waitForFunction(() => (document.activeElement?.dataset?.box && document.activeElement.value === '') || document.activeElement?.textContent?.trim() === 'Bring down');
   }
   assert.match(await d.page.locator('.prompt').innerText(), /Write a decimal point after 745, then a 0/);
@@ -200,12 +210,13 @@ for (const [m, l] of [['ladder', 'guided'], ['area', 'onMyOwn'], ['area', 'guide
         const val = f.role === 'choice' ? String(f.countUp.choose.last ? Math.floor(f.countUp.choose.left / f.countUp.choose.divisor) : M.placeValueMultiple(f.countUp.choose.left, f.countUp.choose.divisor)) : f.expect;
         if (l !== 'guided') await page.locator(`input[data-field="${f.id}"]`).focus();
         await page.keyboard.type(val);
-        if (f.role === 'choice' && val.length < f.len) await page.keyboard.press('Enter');
+        // Guided: each field waits for Check (Enter); On my own, a short number of groups says it's done with Enter
+        if (l === 'guided' || (f.role === 'choice' && val.length < f.len)) await page.keyboard.press('Enter');
         await page.waitForTimeout(30);
         v[f.id] = val;
       }
       const w = M.buildWork(m, 'divide', p[i], v, 'fraction');
-      await page.getByRole('button', { name: 'Check', exact: true }).click();
+      if (!(await page.locator('.feedback').count())) await page.getByRole('button', { name: 'Check', exact: true }).click();
       assert.match(await page.locator('.feedback').innerText(), new RegExp(`Correct! ${p[i][0]} ÷ ${p[i][1]} = ${w.answer}`));
       await page.locator('.feedback .btn-primary').click();
     }
@@ -262,6 +273,9 @@ test('in Chromium: 400 − 167, Guided: each regrouping asked for in order, the 
     if (id === 'done') break;
     asked.push(await page.locator('.prompt').innerText());
     await page.keyboard.type(String(L.boxOf(sheet, id).digit));
+    // each step waits for Check (Enter); the last one checks the problem
+    if (id === 'a2') break;
+    await page.keyboard.press('Enter');
   }
   assert.deepEqual(asked, [
     '0 is less than 7, and there’s nothing to regroup in the tens. Go to the hundreds: cross out the 4 and write 3 over it.',
