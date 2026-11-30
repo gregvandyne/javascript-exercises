@@ -27,7 +27,9 @@ const LIVE = { ctrl: null, tries: 0, retry: 0, turnId: null, replaying: false, r
 const log = $('#st-log'), input = $('#st-input'), frame = $('#st-frame'), stage = $('#st-stage'), device = $('#st-device');
 let pro = false;
 try { pro = localStorage.getItem('brb-pro') === '1'; } catch { /* private mode */ }
-const SIZES = { phone: [390, 760], tablet: [820, 1100], landscape: [844, 390] };
+// The preview's sizes (the segmented control in routes/studio.js): the automatic playtest covers a laptop too, so the
+// Studio shows one (a 1280x800 screen, scaled to fit the stage like the others).
+const SIZES = { phone: [390, 760], tablet: [820, 1100], landscape: [844, 390], laptop: [1280, 800] };
 const VIS = { private: ['🔒', t('js.studio.vis.private')], family: ['🏠', t('js.studio.vis.family')], friends: ['👫', t('js.studio.vis.friends')], class: ['🎒', t('js.studio.vis.class', { count: 2 })], school: ['🏫', t('js.studio.vis.school')], public: ['🌍', t('js.studio.vis.public')] };
 /** A grown-up builder's 'friends' are their grown-up connections (S.grownup: set by the server for a grown-up's game). */
 const CONNECTIONS = ['🤝', t('js.studio.vis.connections')];
@@ -366,7 +368,7 @@ function playBlocked(er, retry) {
 // ---------------------------------------------------------------- preview
 let size = 'phone';
 try { size = localStorage.getItem('brb-prev-size') || 'phone'; } catch { /* ignore */ }
-if (!SIZES[size]) size = 'phone';
+if (!Object.hasOwn(SIZES, size)) size = 'phone';
 function fit() {
   const [w, h] = SIZES[size]; const r = stage.getBoundingClientRect();
   const k = Math.min((r.width - 28) / w, (r.height - 28) / h, 1);
@@ -374,7 +376,7 @@ function fit() {
   device.dataset.size = size;
   $$('[data-size]', $('.st-prev-head')).forEach(b => b.setAttribute('aria-pressed', String(b.dataset.size === size)));
 }
-$$('.st-prev-head [data-size]').forEach(b => b.addEventListener('click', () => { size = b.dataset.size; try { localStorage.setItem('brb-prev-size', size); } catch { /* ignore */ } fit(); }));
+$$('.st-prev-head [data-size]').forEach(b => b.addEventListener('click', () => { if (!Object.hasOwn(SIZES, b.dataset.size)) return; size = b.dataset.size; try { localStorage.setItem('brb-prev-size', size); } catch { /* ignore */ } fit(); }));
 if (window.ResizeObserver) new ResizeObserver(fit).observe(stage); else addEventListener('resize', fit);
 fit();
 let shownVersion = S.current ? S.current.id : null;   // the version in the preview frame now
@@ -2119,7 +2121,7 @@ else if (ask && !input.value) { input.value = ask.slice(0, 600); autosize(); inp
 //     live game...) send their fixed words through the chat too (POST /api/companion/build/studio), so every build
 //     shows in the one chat;
 //   - the big preview loads a new version once, when it lands (the live stream's version event, or, if the stream
-//     missed it, the chat's done card); the chat's cards for this game are compact ("Showing big on the left");
+//     missed it, the chat's done card); the chat's cards for this game are compact ("Showing in the preview on the left");
 //   - "Version 2 of 2" picks which version the big preview shows (the Builder still changes the newest).
 function versionPicker() {
   const list = [...(S.versions || [])].sort((a, b) => b.number - a.number), total = list.length;
@@ -2128,7 +2130,7 @@ function versionPicker() {
   return `<label class="sr-only" for="st-vsel">${E('js.studio.dock.versionLabel')}</label><select class="st-vsel" id="st-vsel" data-total="${total}">${opts}</select>`;
 }
 const numberOf = vid => { const v = (S.versions || []).find(x => x.id === vid); return v ? v.number : S.current ? S.current.number : 0; };
-/** Show one version big (the picker, or Show it big on an older card): its preview address is this viewer's own. */
+/** Show one version big (the picker, or Show in the preview on an older card): its preview address is this viewer's own. */
 // The picker and the preview stay in step (docs/decisions.md "Builder in the chat: audit 4 fixes"): the picker only
 // moves once the version is in the preview; a failed switch is tried once more, then the picker goes back to the
 // version shown and says so plainly. The safety line under the preview is the shown version's own.

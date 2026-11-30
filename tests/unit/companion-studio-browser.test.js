@@ -1,7 +1,7 @@
 // Oomba in Studio in a real browser (docs/decisions.md "Builder in the chat (phase 3): Oomba in Studio"): a teacher on
 // /studio/:id sees the Oomba chat docked where "Chat with the Builder" was ("Oomba · <title>", "Sees: Studio, version
 // N"), a change typed there builds version 2 and the big preview loads it exactly once, with the compact done card
-// ("Showing big on the left"); on a phone the chat is the usual bubble and sheet. A student's Studio is unchanged.
+// ("Showing in the preview on the left"); on a phone the chat is the usual bubble and sheet. A student's Studio is unchanged.
 // The chat's AI is a stand-in (services/companion.js hooks.create), the Builder a test provider.
 // STUDIO_SHOTS=<dir> saves pictures (1280x800 and 390x844, light and dark).
 import './_setup.js';
@@ -124,7 +124,7 @@ test('a teacher\'s Studio: the docked chat instead of the Builder column; a chan
       await p.waitForTimeout(1500);   // nothing loads it again (the stream's version event, the done card, the resync)
       assert.equal(await p.evaluate(() => window.__loads), 1, `${tag} ${scheme}: the big preview loaded version 2 once`);
       assert.deepEqual(sent, ['Make the slices bigger and add sixths.'], 'verbatim to this game\'s Builder');
-      assert.match(await p.textContent('.ocb-compact .ocb-big'), vp.width > 960 ? /Showing big on the left/ : /Showing big in the preview above/);
+      assert.match(await p.textContent('.ocb-compact .ocb-big'), vp.width > 960 ? /Showing in the preview on the left/ : /Showing in the preview above/);
       assert.equal(await p.locator('.ocb-compact .ocb-pv').count(), 0, 'no preview in the card');
       assert.equal(await p.locator('.ocb-compact [data-act="buildAssign"]').count(), 1);
       assert.equal(await p.locator('.ocb-compact a[href^="/live?game="]').count(), 1);
@@ -142,7 +142,7 @@ test('a teacher\'s Studio: the docked chat instead of the Builder column; a chan
         await p.frameLocator('#st-frame').locator('h1', { hasText: 'Fraction Pizza' }).waitFor({ timeout: 15000 });
         await p.waitForFunction(() => /Studio, version 1/.test(document.getElementById('oc-sees').textContent), null, { timeout: 10000 });
         assert.equal(await p.locator('.ocb-compact .ocb-big').count(), 0);
-        assert.equal(await p.locator('.ocb-compact [data-act="buildShow"]').count(), 1, 'Show it big on version 2\'s card');
+        assert.equal(await p.locator('.ocb-compact [data-act="buildShow"]').count(), 1, 'Show in the preview on version 2\'s card');
       }
       assert.deepEqual(errors, [], 'no page errors');
       await ctx.close();
@@ -165,4 +165,40 @@ test('a student\'s Studio is unchanged: the Builder column, no Oomba', { skip, t
   assert.ok(a < b, 'the chat on the left, as before');
   assert.deepEqual(errors, []);
   await ctx.close();
+});
+
+// The preview has a Laptop size (docs/decisions.md "Builder in the chat: the build card never goes back"): the
+// automatic playtest covers a laptop, so Studio shows one too, 1280x800 scaled to fit the stage, and it is remembered.
+test('Studio\'s preview has a Laptop size beside Phone, Tablet and Sideways, scaled to fit and remembered', { skip, timeout: 90000 }, async () => {
+  const teacher = teacherNow();
+  const g = gameOf(teacher);
+  for (const [vp, scheme] of [[{ width: 1280, height: 800 }, 'light'], [{ width: 390, height: 844 }, 'dark']]) {
+    const { ctx, page: p, errors } = await open(vp, scheme, teacher);
+    await p.goto(`${BASE}/studio/${g.id}`);
+    await p.waitForSelector('.st-prev-head [data-size="laptop"]');
+    assert.deepEqual(await p.$$eval('.st-prev-head [data-size]', els => els.map(e => e.dataset.size)), ['phone', 'tablet', 'landscape', 'laptop']);
+    assert.match(await p.textContent('.st-prev-head [data-size="laptop"]'), /Laptop/);
+    await p.click('.st-prev-head [data-size="laptop"]');
+    await p.waitForSelector('#st-device[data-size="laptop"]');
+    assert.equal(await p.getAttribute('.st-prev-head [data-size="laptop"]', 'aria-pressed'), 'true');
+    const fit = await p.evaluate(() => {
+      const d = document.getElementById('st-device'), s = document.getElementById('st-stage').getBoundingClientRect(), r = d.getBoundingClientRect();
+      return { s: [s.left, s.top, s.width, s.height], r: [r.left, r.top, r.width, r.height], k: d.style.getPropertyValue('--k'), w: d.style.getPropertyValue('--w'), h: d.style.getPropertyValue('--h'), inside: r.left >= s.left - 1 && r.right <= s.right + 1 && r.top >= s.top - 1 && r.bottom <= s.bottom + 1, ratio: r.width / r.height };
+    });
+    assert.equal(fit.w, '1280px'); assert.equal(fit.h, '800px');
+    assert.equal(fit.inside, true, `scaled to fit the stage ${JSON.stringify(fit)}`);
+    assert.ok(Math.abs(fit.ratio - 1.6) < 0.02, '16:10');
+    // the four buttons fit their row, nothing wider than the page
+    const over = await p.evaluate(() => [...document.querySelectorAll('.st-prev-head .seg button')].filter(b => b.scrollWidth > b.clientWidth + 1).map(b => b.dataset.size));
+    assert.deepEqual(over, [], 'no button text cut off');
+    assert.equal(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), true, 'no sideways scroll');
+    if (SHOTS) await shot(p, `studio-laptop-${vp.width}x${vp.height}-${scheme}`);
+    // remembered on the next visit
+    await p.reload(); await p.waitForSelector('#st-device[data-size="laptop"]');
+    // a stored size that is not one of them (or a name on Object's prototype) falls back to Phone
+    await p.evaluate(() => localStorage.setItem('brb-prev-size', 'toString'));
+    await p.reload(); await p.waitForSelector('#st-device[data-size="phone"]');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
 });

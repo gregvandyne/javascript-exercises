@@ -31,6 +31,7 @@
 .ocb-s.done{color:var(--text)}
 .ocb-s.now{color:var(--text);font-weight:800}
 .ocb-sd{flex:none;width:18px;text-align:center;font-weight:900}
+.ocb-snote{display:block;font-weight:400;color:var(--muted);font-size:.92em;line-height:1.35;margin-top:1px}
 .ocb-s.done .ocb-sd{color:var(--good,#1F9D63)}
 .ocb-s.now .ocb-sd{color:var(--accent-line);animation:ocpulse 1.4s ease-in-out infinite}
 .ocb-bar{height:4px;border-radius:999px;background:var(--card-2);overflow:hidden;margin-top:2px}
@@ -39,18 +40,26 @@
 @media (prefers-reduced-motion:reduce){.ocb-s.now .ocb-sd{animation:none}.ocb-bar i{transition:none}}
 
 .ocb-say{margin:0;font-size:.9rem;line-height:1.45}
-.ocb-pv{position:relative;width:100%;aspect-ratio:16/10;border-radius:12px;overflow:hidden;background:#fff;color-scheme:light;box-shadow:inset 0 0 0 1px var(--line)}
+.ocb-pv{position:relative;display:block;width:100%;aspect-ratio:16/10;border-radius:12px;overflow:hidden;background:#fff;color-scheme:light;box-shadow:inset 0 0 0 1px var(--line)}
+.ocb-pvgo{padding:0;border:0;margin:0;font:inherit;cursor:pointer}
+.ocb-pvgo:focus-visible{outline:3px solid var(--accent-line);outline-offset:3px}
 /* The frames live in one layer over the chat's log (public/js/companion-build.js frames()), so a redraw never reloads
    them: the layer is the log's box, clipped; each frame sits over its card's .ocb-pv box. */
 .ocb-layer{position:fixed;overflow:hidden;pointer-events:none;contain:layout paint}
-.ocb-pvl{position:absolute;border-radius:12px;overflow:hidden;background:#fff;color-scheme:light;pointer-events:auto}
+/* A still picture in the card: the frame never takes taps there (a tap reaches the card's own button below, a scroll
+   the chat); only full screen (or the whole window, .fill) plays it. */
+.ocb-pvl{position:absolute;border-radius:12px;overflow:hidden;background:#fff;color-scheme:light;pointer-events:none}
+.ocb-pvl:fullscreen,.ocb-pvl.fill{pointer-events:auto}
 .ocb-pvl[hidden]{display:none}
-.ocb-pvl iframe{position:absolute;inset:0;width:100%;height:100%;border:0;background:#fff;color-scheme:normal}
-.ocb-pvl:not(.playing) iframe{pointer-events:none}
+.ocb-pvl iframe{position:absolute;top:0;left:0;width:800px;height:500px;border:0;background:#fff;color-scheme:normal;transform:scale(var(--k,1));transform-origin:0 0}
+.ocb-pvl:fullscreen iframe,.ocb-pvl.fill iframe{width:100%;height:100%;transform:none}
 .ocb-pvl:fullscreen{border-radius:0}
-.ocb-tap{position:absolute;inset:auto auto 12px 50%;transform:translateX(-50%);display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:6px 16px;border:0;border-radius:999px;background:rgba(20,24,40,.82);color:#fff;font:inherit;font-weight:800;font-size:.9rem;cursor:pointer;box-shadow:0 2px 10px rgba(0,0,0,.25)}
-[dir="rtl"] .ocb-tap{transform:translateX(50%);inset:auto 50% 12px auto}
-.ocb-tap:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.ocb-close{position:absolute;top:8px;inset-inline-end:8px;display:inline-grid;place-items:center;width:40px;height:40px;border:0;border-radius:999px;background:rgba(20,24,40,.72);color:#fff;cursor:pointer;z-index:2}
+.ocb-close:focus-visible{outline:3px solid #fff;outline-offset:2px}
+/* Over the whole window where full screen is not possible (an iPhone): the layer covers the window, unclipped. */
+.ocb-layer.fill{contain:none;pointer-events:auto;background:#000}
+.ocb-pvl.fill{border-radius:0;box-shadow:none}
+.ocb-pvl.fill .ocb-close{top:max(8px,env(safe-area-inset-top));inset-inline-end:max(8px,env(safe-area-inset-right))}
 .ocb-over{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;padding:12px;text-align:center;background:rgba(20,24,40,.62);color:#fff}
 .ocb-over b{font-size:1rem}
 .ocb-over span{font-size:.82rem;opacity:.92}
@@ -92,3 +101,16 @@
 .mk-fig svg{display:block;width:100%;height:auto}
 .mk-undone{opacity:.8}
 @media (max-width:420px){.mk-fig{width:76px}}
+
+/* The done card's buttons (public/js/companion-build.js actsHtml): Play full screen across the card, then the others in
+   an even grid, never one alone on a row. Every button at least 44px tall. */
+.ocb-acts{display:flex;flex-direction:column;gap:6px;container-type:inline-size}
+.ocb-acts .btn{min-height:44px;justify-content:center;text-align:center}
+.ocb-acts .ocb-main{width:100%;font-size:.92rem}
+.ocb-more{display:grid;gap:6px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.ocb-more .btn{width:100%;min-width:0;padding-inline:8px;white-space:normal;line-height:1.15}
+.ocb-more.ocb-n1{grid-template-columns:minmax(0,1fr)}
+/* three: three tiles, the icon over the label, so a longer label wraps inside its own tile */
+.ocb-more.ocb-n3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.ocb-more.ocb-n3 .btn{flex-direction:column;gap:2px;padding-block:6px}
+@container (min-width:440px){.ocb-more.ocb-n4{grid-template-columns:repeat(4,minmax(0,1fr))}.ocb-more.ocb-n4 .btn{flex-direction:column;gap:2px;padding-block:6px}}

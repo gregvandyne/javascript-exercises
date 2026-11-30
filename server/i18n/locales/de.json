@@ -1664,6 +1664,7 @@
       "phone": "Handy",
       "tablet": "Tablet",
       "sideways": "Quer",
+      "laptop": "Laptop",
       "reload": "Neu laden",
       "emptyTitle": "Hier erscheint dein Spiel.",
       "emptyText": "Erzähl dem Baumeister deine Idee, um loszulegen."
@@ -5495,12 +5496,13 @@
         "plan": "Das Spiel geplant",
         "write": "Das Spiel wird geschrieben",
         "play": "Test auf Handy, Tablet und Laptop",
-        "scan": "Sicherheitsprüfung"
+        "scan": "Sicherheitsprüfung",
+        "fixing": "Etwas aus dem Test wird verbessert, dann wird noch einmal getestet"
       },
       "usually": "Das dauert ein paar Minuten. Du kannst weiter chatten oder diese Seite schließen.",
       "vBuilding": "Version {n} wird gebaut…",
       "vWorks": "Version {n} funktioniert weiter, solange du wartest.",
-      "tap": "Zum Spielen tippen",
+      "playFull": "{title} im Vollbild spielen",
       "previewOf": "Vorschau von {title}",
       "line": {
         "version": "Version {n}",
@@ -5531,12 +5533,12 @@
       },
       "changed": "Was sich geändert hat",
       "btn": {
-        "play": "Spielen",
+        "play": "Im Vollbild spielen",
         "change": "Ändern",
         "assign": "Zuweisen",
         "host": "Live starten",
-        "big": "Groß öffnen",
-        "showBig": "Groß zeigen"
+        "big": "Im Studio öffnen",
+        "showBig": "In der Vorschau zeigen"
       },
       "asg": {
         "noClass": "Du hast noch keine Klasse, der du es zuweisen kannst. Lege zuerst eine Klasse an und tippe dann noch einmal auf Zuweisen.",
@@ -5571,8 +5573,8 @@
       "redone": "Geändert: Die neue Karte ist unten.",
       "answered": "Gewählt: {list}",
       "retry": "Noch einmal versuchen",
-      "showingBig": "Groß links zu sehen",
-      "showingBigAbove": "Groß in der Vorschau oben zu sehen",
+      "showingBig": "Links in der Vorschau zu sehen",
+      "showingBigAbove": "Oben in der Vorschau zu sehen",
       "versions": "Versionen",
       "versionOf": "Version {n} von {total}",
       "olderShown": "Version {n} wird gezeigt. Version {newest} ist die neueste, und Änderungen gehen an sie.",

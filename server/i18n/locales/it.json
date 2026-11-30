@@ -1664,6 +1664,7 @@
       "phone": "Telefono",
       "tablet": "Tablet",
       "sideways": "Orizzontale",
+      "laptop": "Portatile",
       "reload": "Ricarica",
       "emptyTitle": "Il tuo gioco comparirà qui.",
       "emptyText": "Racconta la tua idea al Costruttore per iniziare."
@@ -5495,12 +5496,13 @@
         "plan": "Ho pianificato il gioco",
         "write": "Sto scrivendo il gioco",
         "play": "Prova su telefono, tablet e portatile",
-        "scan": "Controllo di sicurezza"
+        "scan": "Controllo di sicurezza",
+        "fixing": "Sto sistemando una cosa trovata nella prova, poi provo di nuovo"
       },
       "usually": "Ci vogliono alcuni minuti. Puoi continuare a chattare o chiudere questa pagina.",
       "vBuilding": "Versione {n} in costruzione…",
       "vWorks": "La versione {n} funziona ancora mentre aspetti.",
-      "tap": "Tocca per giocare",
+      "playFull": "Gioca a {title} a schermo intero",
       "previewOf": "Anteprima di {title}",
       "line": {
         "version": "Versione {n}",
@@ -5531,12 +5533,12 @@
       },
       "changed": "Cosa è cambiato",
       "btn": {
-        "play": "Gioca",
+        "play": "Gioca a schermo intero",
         "change": "Cambia",
         "assign": "Assegna",
         "host": "Avvia dal vivo",
-        "big": "Apri in grande",
-        "showBig": "Mostra in grande"
+        "big": "Apri in Studio",
+        "showBig": "Mostra nell’anteprima"
       },
       "asg": {
         "noClass": "Non hai ancora una classe a cui assegnarlo. Crea prima una classe, poi tocca di nuovo Assegna.",
@@ -5571,8 +5573,8 @@
       "redone": "Cambiato: la nuova scheda è qui sotto.",
       "answered": "Scelto: {list}",
       "retry": "Riprova",
-      "showingBig": "In grande a sinistra",
-      "showingBigAbove": "In grande nell’anteprima qui sopra",
+      "showingBig": "Nell’anteprima a sinistra",
+      "showingBigAbove": "Nell’anteprima qui sopra",
       "versions": "Versioni",
       "versionOf": "Versione {n} di {total}",
       "olderShown": "È mostrata la versione {n}. La versione {newest} è la più recente, e le modifiche vanno su quella.",
