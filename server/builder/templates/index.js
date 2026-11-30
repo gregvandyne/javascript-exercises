@@ -7,6 +7,7 @@
 // (Oomba.strings) in the 13 site languages.
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { kitTag, kitPackTag } from '../../services/kit.js';
 import { canvasTag } from '../../services/canvaskit.js';
@@ -34,6 +35,26 @@ export function withClassroomStyle(html) {
   const at = out.indexOf(CLASSROOM_MARKER);
   if (at < 0) return s;   // only inside the old block: nothing to do
   return out.slice(0, at) + classroomStyle() + out.slice(at + CLASSROOM_MARKER.length).replaceAll(CLASSROOM_MARKER, '');
+}
+
+/** The style 2 blocks that shipped before the current one (sha256 of the CSS between the <style> tags, trimmed, CRLF as
+ *  LF). A block that is exactly one of these is ours, unchanged, so the current block can take its place: same tokens and
+ *  classes, only fixes and additions (docs/decisions.md "Readable buttons and timer dropdowns in every Builder game").
+ *  Add the old block's hash here whenever classroom-style.css changes. */
+export const OLD_STYLE2_BLOCKS = new Set([
+  '9410bb6c7ff832ab42b4abeb281961c944dd50eda61f271ea9f4be2eca0d3084',   // 24 Nov 2026 (#570): pressed toggles lost their text on hover
+]);
+const ONE_BLOCK = /<style id="oomba-classroom-style">([\s\S]*?)<\/style>/;
+/** A game carrying an earlier shipped style 2 block, unchanged -> the same page with the current block; else null (style
+ *  1, no block, a block someone changed, or already current). Used where a version is played (activity-data.js
+ *  playedHtml: the stored version never changes) and where the Builder saves one (tools.js saveVersion). */
+export function refreshClassroomStyle(html) {
+  const s = String(html || '');
+  if (!s.includes('<style id="oomba-classroom-style">')) return null;
+  const m = ONE_BLOCK.exec(s); if (!m) return null;
+  const css = m[1].replace(/\r\n/g, '\n').trim();
+  if (!OLD_STYLE2_BLOCKS.has(crypto.createHash('sha256').update(css).digest('hex'))) return null;
+  return s.slice(0, m.index) + classroomStyle() + s.slice(m.index + m[0].length);
 }
 
 export const TEMPLATES = [

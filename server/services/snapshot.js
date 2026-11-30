@@ -16,6 +16,7 @@
 // locally and in the worker.
 import fs from 'node:fs';
 import { layoutProblems, canvasToEnd } from './layout-check.js';
+import { checkContrast } from './contrast-check.js';
 import { playToEnd, speedScript } from './playthrough-play.js';
 import os from 'node:os';
 import path from 'node:path';
@@ -391,6 +392,9 @@ async function autoplay({ page, frame, errors, kitWarnings, o, shape }) {
   const hostLog = () => page.evaluate(() => (window.__ap || []).slice(0, 200)).catch(() => []);
   await wait(o.titleMs || 1500);
   const s0 = await read(); await shot('title');
+  // The start screen's buttons and dropdowns, as they are, hovered and focused: text under WCAG contrast is a finding
+  // (contrast-check.js; at most 12 controls, well under a second).
+  const contrast = left() > 8000 ? await checkContrast(page, frame).catch(() => []) : [];
   // Start the game: the test hook, a Play-ish button, the biggest button, or the middle of the screen; then Enter.
   const target = await frame.evaluate(startTarget, PLAY_WORDS.source).catch(() => null);
   const started = target ? (target.hook ? 'hook' : target.label ? `tap:${target.label}` : 'tap') : 'none';
@@ -451,7 +455,7 @@ async function autoplay({ page, frame, errors, kitWarnings, o, shape }) {
   return {
     mode: 'autoplay', title, launches, started, startedAt, inputs: i, pressed, playMs: Date.now() - playFrom, ms: Date.now() - t0,
     errors: [...new Set(errors)].slice(0, 12), kitWarnings: [...new Set(kitWarnings)].slice(0, 6),
-    s0, s1, s2, readings, events, layout, layoutMs, fps: s2 && s2.raf ? Math.round(s2.raf / rafSecs) : null,
+    s0, s1, s2, readings, events, layout, layoutMs, contrast, fps: s2 && s2.raf ? Math.round(s2.raf / rafSecs) : null,
     shots: shots.map((s, k) => ({ at: s.at, t: s.t, ...(diffs ? diffs[k] : {}) })),
   };
 }

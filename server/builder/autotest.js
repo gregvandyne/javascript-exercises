@@ -136,7 +136,7 @@ export function buildReport(raw, o = {}) {
     started, startedHow: String(raw.started || 'none').slice(0, 40), input, scoreChanged, numbersChanged, scoring, frozen, blank,
     gameOver: overEvents.length || endScenes.length ? { at: firstOver, instant: instantOver } : null,
     errors: errors.length, scenes: scenes.slice(0, 8), fps, inputs: raw.inputs || 0, playSecs: Math.round((raw.playMs || 0) / 1000),
-    motion: { idle: round(idle), play: round(avgPlay), max: round(maxPlay) }, layout: layout.map(v => v.problems.length),
+    motion: { idle: round(idle), play: round(avgPlay), max: round(maxPlay) }, layout: layout.map(v => v.problems.length), contrast: (raw.contrast || []).length,
   };
   // The sizes the layout was checked at (snapshot.js LAYOUT_VIEWS keys), so a card can say where it was really played.
   Object.defineProperty(facts, 'views', { value: [...new Set((raw.layout || []).map(v => String((v && v.key) || '').replace(/:end$/, '')).filter(Boolean))], enumerable: false });
@@ -159,6 +159,10 @@ export function buildReport(raw, o = {}) {
   // e.g. "At 390px wide (phone portrait, 390x844): the buttons "Try new ones" and "Print worksheet" overlap." Layout
   // findings are hard ones, like before: they start a fix round, and the version is still saved.
   for (const v of layout) if (v.problems.length) add(`layout:${v.label}`, `At ${v.width}px wide (${v.label.toLowerCase()}, ${v.width}x${v.height}): ${v.problems.join('; ')}.`);
+  // Buttons whose words are hard to read on the start screen (snapshot.js, contrast-check.js): as they are, hovered or
+  // focused. A hard finding, like the layout ones: light words on a light fill vanish for the whole class.
+  const contrast = (raw.contrast || []).slice(0, 4).map(p => cleanNote(p, 180)).filter(Boolean);
+  if (contrast.length) add('contrast', `On the start screen: ${contrast.join('; ')}. Every button's text must stay readable in every state (normal, hover, focus, active, disabled): give each state's fill a text color from the matching --on-* token or --ink, never light words on a light fill.`);
   for (const w of (raw.kitWarnings || []).slice(0, 3)) add(`kit:${cleanNote(w, 40)}`, `Oomba Kit warning: ${q(w)}.`);
   // A classroom activity: the kit's self-test of its answer key (a hard problem: the same check refuses to save it).
   const canvas = canvasSelfTest(html);
@@ -195,7 +199,7 @@ const pct = x => `${Math.round(x * 100)}%`;
 
 function text(version, problems, seen) {
   const out = [
-    `[Automatic playtest from the platform, of version ${version || '?'}: it played the game for about 18 s like a kid would (arrow keys, WASD, space, Enter, taps across the screen, swipes, the game's own answer/move buttons, mouse movement), then checked the layout on a phone held upright (390 px wide), a desktop (1280 px), phone landscape and tablet portrait.]`,
+    `[Automatic playtest from the platform, of version ${version || '?'}: it played the game for about 18 s like a kid would (arrow keys, WASD, space, Enter, taps across the screen, swipes, the game's own answer/move buttons, mouse movement), then checked the layout on a phone held upright (390 px wide), a desktop (1280 px), phone landscape and tablet portrait, and that the start screen's buttons stay readable as they are, hovered and focused.]`,
     ...seen,
     problems.length ? `Problems found:\n- ${problems.join('\n- ')}` : 'No problems found.',
     problems.length ? 'Fix the real problems now with edit_game (or write_game for big ones), keeping everything that works. Judge each one against what this game is meant to be: some can be false alarms (a calm game with no score, a quiz or story waiting for an answer, a game played only by dragging). Skip those, and do not mention them. The platform plays the fixed version again by itself, so do not call playtest_game for this. Any question you already asked stays on screen: do not ask again. End with one short, honest sentence to the builder about what you fixed.' : '',

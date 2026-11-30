@@ -10,6 +10,7 @@
 // kit's own frozen file of the newest version (cleanProblem: its allow-list of fields), so nothing but data the kit reads
 // is ever saved.
 import { activityData, withActivityData, canvasVersion, canvasKit, canvasTag, selfTestHtml, CANVAS_PATH, CANVAS_LATEST } from '../services/canvaskit.js';
+import { refreshClassroomStyle } from './templates/index.js';
 
 /** The kit the panel saves on: always the newest one (canvaskit.js CANVAS_LATEST: 1.6.1 the day it ships). */
 export const PANEL_KIT = CANVAS_LATEST;
@@ -145,7 +146,10 @@ export function upgradeCanvas(html) {
  */
 const played = new Map();
 export function playedHtml(v) {
-  if (!v || !canvasVersion(v.html)) return v ? v.html : '';
+  if (!v) return '';
+  // A classroom game with an earlier shipped classroom style 2 block, unchanged, plays with the current block (readable
+  // buttons in every state: templates/index.js refreshClassroomStyle). The stored version is never changed.
+  if (!canvasVersion(v.html)) { let up = null; try { up = refreshClassroomStyle(v.html); } catch { up = null; } return up || v.html; }
   if (!played.has(v.id)) {
     if (played.size >= 500) played.delete(played.keys().next().value);
     let up = null; try { up = upgradeCanvas(v.html); } catch { up = null; }

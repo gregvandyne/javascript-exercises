@@ -349,6 +349,15 @@ Every classroom game looks like one family: the classroom dashboard's widgets on
   tools g-tools, memory g-class. Teams and categories use the team colors --a0 to --a5 (with --on-team text).
 - Buttons are pills: plain is an ink outline; "hot" is the one main action of a screen (green); "small" in the head bar
   and for settings; "big" on the board; "danger" to take something away; aria-pressed="true" turns a toggle dark.
+- Settings: an on/off setting is a toggle button with aria-pressed. A setting with more than two values (a timer or time
+  per question, the number of questions, rounds or teams, a difficulty, a goal) is a labelled dropdown, as the starters'
+  Timer, goal and teams: <label class="setting" for="timerSel"><span>Timer</span><select id="timerSel"></select></label>,
+  its choices from WORDS (every language), the CONFIG value one of them and chosen, kept until the page closes. Never a
+  button that cycles through values.
+- Readable in every state: every button's text stays readable normal, hovered, focused, pressed and disabled. The block
+  gives each fill its text color; a game's own style that changes a fill (a :hover, a pressed or a colored button)
+  sets the matching text color too (--ink, or the --on-* token of that fill), never light text on a light fill. The
+  playtest hovers and focuses every button on the start screen and reports text under 4.5:1 (3:1 for large text).
 - Colors are the block's tokens only: --ink and --muted (text), --card and --card2 (fills), --line, --green and
   --accent-ink (right, and green text), --coral (wrong), --spark (one highlight, with --on-spark text), --current and
   --on-current (the Now color), --on-green and --on-coral (text on those fills). Never a color code, never white or
@@ -371,9 +380,9 @@ Every classroom game looks like one family: the classroom dashboard's widgets on
 - Keys and focus: every action has a key (1-4 or A-D to answer, Enter or Space for next, F full screen, and the
   clicker's Page Down / arrows), listed in the keys line; focus moves to the main button of each new screen; keep the
   block's focus ring. Text on a colored fill uses its --on-* token, so it stays readable in light and dark.
-- Calm, for the teacher: one main action per screen, at most three buttons in a row, the settings (timer, teams, Edit)
-  small on the home card and never on the board during play, the keys line small at the bottom, no extra panels,
-  badges or pop-ups.
+- Calm, for the teacher: one main action per screen, at most three buttons in a row, the settings (the timer and teams
+  dropdowns, Edit) small on the home card and never on the board during play, the keys line small at the bottom, no
+  extra panels, badges or pop-ups.
 - (Unused in the classroom focus:) The Oomba Kit is the art direction:`;
 
 /** Each [arcade text, classroom text] pair is swapped exactly once in the body (checked when the module loads). */

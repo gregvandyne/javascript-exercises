@@ -19061,6 +19061,57 @@ tests/unit/companion-browser.test.js).
 still says what the guidance says; the lock was re-recorded with `npm run guidance:sync`. The Builder's guidance is
 unchanged.
 
+## Readable buttons and timer dropdowns in every Builder game (30 Nov)
+
+The owner, on a Builder quiz ("Rounding to the Nearest Ten"): the timer should be a dropdown, not a button that cycles,
+and hovering "Timer: 30 s" made its text vanish. Then: "Fix this for all games in the builder", and "make sure that these
+insights are being applied to all future builds".
+
+- **Where it was.** Not a kit: Oomba Canvas has no timer, and the Oomba Kit's HUD timer is a display. The start card,
+  Timer button and keys line are the Class Quiz starter (`server/builder/templates/classquiz.html`) and the games the
+  Builder makes from it or like it. The vanishing text was the shared classroom style 2 block
+  (`templates/classroom-style.css`): `button[aria-pressed="true"]` is dark with light text, and `button:hover` (more
+  specific) swapped in the light `--card2` fill but kept the light text, so every pressed toggle (Timer, Sound, Quiet
+  Stars' goal, Memory Match's teams, the spinner's "Take out each pick") went light on light under the pointer.
+- **The block.** A pressed toggle keeps a dark fill (light theme) or a bright one (dark theme) with its own text color
+  when hovered or pressed. The main button (`.hot`, `.go`) is a darker green, `--hot` #16804F with white (4.96:1; the
+  old #1F9D63 was 3.5:1, under 4.5:1 for its 17.6 px label on a phone), the same `--green` as before in dark mode,
+  and its hover and press keep their text color. New: `select` and `option` take the card and ink colors in light
+  and dark (and a `--card2` hover), and `.setting` lays out a label with its dropdown.
+- **The dropdowns.** Class Quiz: a `<select>` labelled Timer (Off, 10 s, 15 s, 20 s, 30 s, 45 s, 1 min, 90 s, 2 min, plus
+  `CONFIG.timer` when it is another time, chosen); the choice sets the time per question and is kept until the page
+  closes, as the toggle's was. Quiet Stars' goal and Memory Match's "Who is playing?" (4 values each, rows of pressed
+  buttons before) are dropdowns too. Words in all 12 languages (`timer`, `off`, `secs`, `mins`; the other two use
+  their existing words; en-GB uses English). A dropdown keeps its own keys (the games' shortcuts skip a focused select).
+- **Saved games.** The style block is copied into each game, so a fix reaches old games only by swapping it. Only one
+  style 2 block ever shipped (#570), so `templates/index.js refreshClassroomStyle` swaps a block that is exactly an
+  earlier shipped one (`OLD_STYLE2_BLOCKS`, by hash) for the current one: wherever a version is played
+  (`activity-data.js playedHtml`: the frame, live, print; the stored version never changes) and when the Builder saves
+  one (`tools.js saveVersion`). A block someone edited, and style 1 games (whose hover never changed the fill), are
+  left alone. A Timer that cycles is the game's own code, and saved teachers' games are never edited without them:
+  `node scripts/audit-builder-timers.js [db]` (read-only) counts current versions with a cycling setting by kind
+  (`classquiz-timer`, another `timer`, `other`) and by the look they carry, and lists their ids. The proposal for those:
+  a one-line note on the Studio's version list ("Ask the Builder: use a timer dropdown"), or the teacher asks the
+  Builder, which now knows the rule. Not done here.
+- **The rule for every future build.** `plan.js CONTROLS_RULE`, in every plan note: a setting with more than two values
+  is a labelled dropdown (`<label class="setting">`), never a button that cycles; an on/off one may be a toggle with
+  `aria-pressed`; every button's text stays readable normal, hovered, focused, pressed and disabled, never light on
+  light, and a `:hover` never changes a fill without its text color. The same in the classroom Look (`prompt.js`,
+  classroom focus only: the arcade prompt keeps its hash), the CANVAS RULES (`docs/canvas-api.md`, regenerated: the
+  kit draws every control, no timers of your own) and the Class Quiz, Quiet Stars and Memory Match briefs.
+- **The playtest checks it.** `server/services/contrast-check.js`: on the start screen, before the game starts, the
+  autoplay (`snapshot.js`) reads every visible button and dropdown with words on it as it is, hovered (the real
+  mouse) and focused, and flags text under 4.5:1 (3:1 for 24 px, or 18.66 px bold) against the solid background
+  behind it. At most 12 controls, transitions off while it reads, well under a second. Never pictures or emoji-only
+  buttons, hidden, `aria-hidden`, zero-size, off-screen or disabled ones, a fill on a picture or gradient, or the kits'
+  own parts (`.oc`, `ok-*`). `autotest.js` sends the finding to the Builder as a hard problem, like a layout one
+  ('On the start screen: the button "Timer: 30 s" is hard to read when hovered: its text is 1.1:1 ... (needs 4.5:1)').
+- **Chat.** No chat text describes the quiz timer; unchanged. `guidance-sync.json` notes updated, lock re-recorded.
+- Tests: `tests/unit/builder-contrast-check.test.js` (the check on fixtures, the old block flagged and the new one not,
+  every classroom starter clean at 1280 and 390 in light and dark, the Timer dropdown by keyboard and in 12 languages,
+  the goal and teams dropdowns, the play-time and save-time swap, the audit's classifier, the report to the Builder);
+  `builder-focus.test.js` uses the dropdowns.
+
 ## Oomba chat: wider on a computer, over the page (30 Nov)
 
 The owner: "You should be able to expand the width of the chat from here on desktop but make sure it goes over the top

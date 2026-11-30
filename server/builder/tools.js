@@ -25,7 +25,7 @@ import { ART2D_TEMPLATES, ART2D_WORLD_IDS, ART2D_CHARACTER_IDS, art2dWorld, art2
 import { planArt2d, playFor, isActivity, canvasActivity } from './plan.js';
 import { withActivityData } from '../services/canvaskit.js';
 import { upgradeCanvas } from './activity-data.js';
-import { withClassroomStyle } from './templates/index.js';
+import { withClassroomStyle, refreshClassroomStyle } from './templates/index.js';
 
 // Templates the Builder may start from with start_from_template: the 2D kit templates, world3d (its own 3D starter)
 // and oomba3d (the Kit 2 starter: a ready-made 3D world and hero, kit2.js), and the classroom activity starter "canvas"
@@ -128,6 +128,9 @@ export function toolbox(ctx) {
     if (typeof rawHtml !== 'string' || rawHtml.trim().length < 20) return { ok: false, forModel: 'The game was empty. Send the complete game document.' };
     // The classroom look (templates/classroom-style.css): a <!--CLASSROOM_STYLE--> marker becomes the current shared block.
     rawHtml = withClassroomStyle(rawHtml);
+    // ...and a game carrying an earlier shipped style 2 block, unchanged, gets the current one (readable buttons in every
+    // state; templates/index.js refreshClassroomStyle), as an older classroom activity moves to the newest Canvas below.
+    rawHtml = refreshClassroomStyle(rawHtml) || rawHtml;
     if (Buffer.byteLength(rawHtml) > MAX_GAME_BYTES) return { ok: false, forModel: 'The game is bigger than 2 MB. Make it smaller.' };
     if (planned) {
       const missing = art2dMissing(rawHtml, planned);

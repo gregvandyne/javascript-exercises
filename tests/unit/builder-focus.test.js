@@ -327,7 +327,7 @@ test('Class Quiz: a whole round by keys, a review of every answer, the missed on
   assert.equal((await e.state()).total, 2);
   assert.deepEqual(e.errors, []); await e.page.close();
   const t = await open('classquiz', 390, 844);
-  await t.page.click('#timerBtn'); assert.equal((await t.state()).timer, 10);
+  await t.page.selectOption('#timerSel', '10'); assert.equal((await t.state()).timer, 10);
   await t.page.evaluate(() => window.__brbTest.start());
   const sw = await t.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   assert.ok(sw <= 0, 'fits 390 px');
@@ -336,7 +336,7 @@ test('Class Quiz: a whole round by keys, a review of every answer, the missed on
 
 test('Memory Match: flip cards with keys and taps, pairs stay, teams take turns, the end lists every pair', { skip }, async () => {
   const { page, errors, state } = await open('classmemory');
-  await page.click('#who button:nth-child(2)');   // 2 teams
+  await page.selectOption('#who', '2');   // 2 teams
   await page.click('#go');
   let s = await state(); assert.equal(s.cards, 16); assert.equal(s.teams, 2);
   // a miss passes the turn
