@@ -11169,9 +11169,9 @@
       "next": "Volgende",
       "change": "Wijzigen",
       "play": {
-        "title": "Wat wil je spelen?",
+        "title": "Welke live-activiteit?",
         "hint": "Kies een activiteit. Je kunt alles nog veranderen voordat de kamer opengaat.",
-        "hintForTeachers": "Kies een les. Je kunt alles aanpassen voordat de ruimte opengaat."
+        "hintForTeachers": "Kies een activiteit. Je kunt alles aanpassen voordat de ruimte opengaat."
       },
       "questions": {
         "title": "Welke vragen?",

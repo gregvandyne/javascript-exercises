@@ -12475,9 +12475,9 @@
       "next": "Next",
       "change": "Change",
       "play": {
-        "title": "What do you want to play?",
+        "title": "Which live activity?",
         "hint": "Pick an activity. You can change anything before the room opens.",
-        "hintForTeachers": "Pick a lesson. You can change anything before the room opens."
+        "hintForTeachers": "Pick an activity. You can change anything before the room opens."
       },
       "questions": {
         "title": "Which questions?",

@@ -11169,9 +11169,9 @@
       "next": "Avanti",
       "change": "Cambia",
       "play": {
-        "title": "A cosa volete giocare?",
+        "title": "Quale attività dal vivo?",
         "hint": "Scegli un'attività. Puoi cambiare tutto prima di aprire la stanza.",
-        "hintForTeachers": "Scegli una lezione. Puoi cambiare tutto prima che la stanza si apra."
+        "hintForTeachers": "Scegli un'attività. Puoi cambiare tutto prima che la stanza si apra."
       },
       "questions": {
         "title": "Quali domande?",

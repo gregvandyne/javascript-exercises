@@ -11168,9 +11168,9 @@
       "next": "下一步",
       "change": "更改",
       "play": {
-        "title": "想玩什麼？",
+        "title": "哪個即時活動？",
         "hint": "選一個活動。開房間之前，什麼都可以改。",
-        "hintForTeachers": "選一個課程。房間開放前都可以修改。"
+        "hintForTeachers": "選一個活動。房間開放前都可以修改。"
       },
       "questions": {
         "title": "用哪些題目？",

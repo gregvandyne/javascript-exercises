@@ -11170,9 +11170,9 @@
       "next": "Próximo",
       "change": "Mudar",
       "play": {
-        "title": "O que vocês querem jogar?",
+        "title": "Qual atividade ao vivo?",
         "hint": "Escolha uma atividade. Você pode mudar tudo antes de abrir a sala.",
-        "hintForTeachers": "Escolha uma aula. Você pode mudar tudo antes de a sala abrir."
+        "hintForTeachers": "Escolha uma atividade. Você pode mudar tudo antes de a sala abrir."
       },
       "questions": {
         "title": "Quais perguntas?",

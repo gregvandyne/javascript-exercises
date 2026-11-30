@@ -11169,9 +11169,9 @@
       "next": "Weiter",
       "change": "Ändern",
       "play": {
-        "title": "Was wollt ihr spielen?",
+        "title": "Welche Live-Aktivität?",
         "hint": "Wähle eine Aktivität. Bevor der Raum aufgeht, kannst du alles noch ändern.",
-        "hintForTeachers": "Wählen Sie eine Lektion. Sie können alles ändern, bevor der Raum öffnet."
+        "hintForTeachers": "Wählen Sie eine Aktivität. Sie können alles ändern, bevor der Raum öffnet."
       },
       "questions": {
         "title": "Welche Fragen?",
