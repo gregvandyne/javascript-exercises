@@ -468,11 +468,21 @@ function renderSee() {
     : x.on ? `<div class="hd-see hd-seeon" role="status">${iconHtml('👀', { size: 20 })}<b>${esc(td('see.on'))}</b>${x.allowed ? btn('btn btn-sm hd-seestop', 'data-hdsee="stop"', esc(td('see.stop'))) : ''}</div>` : '';
   let el = $('hd-see');
   if (!el) { if (!html) return; el = document.createElement('div'); el.id = 'hd-see'; el.className = 'hd-seewrap'; root.appendChild(el); }
+  placeSee(el);
   if (el.dataset.h === html) return;
   const ask = !!x.ask && !(el.dataset.h || '').includes('hd-seeask');
   el.innerHTML = html; el.dataset.h = html; el.hidden = !html;
   if (ask) el.querySelector('[data-hdsee="allow"]')?.focus({ preventScroll: true });
 }
+/** The request and the indicator sit just above the dock, never over its buttons (audit 7c: it covered Library at
+ *  1024), whatever the dock's height (a phone, a K-2 desk, longer words); where the dock steps aside (a game on a
+ *  phone) they go back down to the bottom (the stylesheet's place). */
+function placeSee(el = $('hd-see')) {
+  if (!el) return;
+  const dock = root.querySelector('.hd-dock'), r = dock && dock.offsetParent !== null ? dock.getBoundingClientRect() : null;
+  el.style.bottom = r && r.height ? `${Math.max(16, Math.round(innerHeight - r.top + 10))}px` : '';
+}
+addEventListener('resize', () => placeSee());
 async function answerSee(v) {
   try {
     const r = await api(`/api/desk/${encodeURIComponent(D.classId)}/see`, { method: 'POST', body: { allow: v === 'allow' } });
@@ -709,8 +719,8 @@ const PL = gamePlayer({
   // While it is open the desk's own top bar steps aside: its Raise hand moves into the player's bar (one bar: Back, the
   // title, Raise hand), and on a phone the site's bars and the dock go too, so the game has the whole screen (hd-full).
   // (opened in place of another, as Join on the live game's banner does: the tool it replaced is not open any more)
-  onOpen: id => { root.classList.add('hd-playing', 'hd-gameplay'); document.body.classList.add('hd-full'); handTo(PL.slot()); const x = S.cards.find(c => c.id === id); if (x && x.tool) S.tool = id; else { S.tool = ''; if (PULSE) PULSE.pause(); } },
-  onClose: () => { root.classList.remove('hd-playing', 'hd-gameplay'); document.body.classList.remove('hd-full'); handTo(null); S.tool = ''; if (PULSE) PULSE.resume(); S.hv = ''; if (LGD) LGD.card(); poll(); },
+  onOpen: id => { root.classList.add('hd-playing', 'hd-gameplay'); document.body.classList.add('hd-full'); placeSee(); handTo(PL.slot()); const x = S.cards.find(c => c.id === id); if (x && x.tool) S.tool = id; else { S.tool = ''; if (PULSE) PULSE.pause(); } },
+  onClose: () => { root.classList.remove('hd-playing', 'hd-gameplay'); document.body.classList.remove('hd-full'); placeSee(); handTo(null); S.tool = ''; if (PULSE) PULSE.resume(); S.hv = ''; if (LGD) LGD.card(); poll(); },
 });
 // Live games inside Homeroom: while the class's live game runs, a banner with Join at the top of the desk (never opened
 // by itself); Join opens it in the player. The Library and See the room step aside for it, as the player needs.

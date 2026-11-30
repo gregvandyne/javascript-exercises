@@ -172,7 +172,12 @@ export const TASKS = [
           { t: 'counts', on: 'Rectangle 1', has: { [k1]: n }, say: `Use ${name(k1)} tiles on Rectangle 1.` },
           { t: 'area', on: 'Rectangle 2', n, not: [r1, c1], say: `On Rectangle 2, build a different rectangle that uses ${n} tiles.` }], box: { key: String(2 * (r1 + c1)), label: 'perimeter of Rectangle 1' } },
         hints: [`Both rectangles have area ${n}. Find another pair of numbers that multiply to ${n}: ${r2} × ${c2}.`, `Rectangle 1's perimeter: ${cc} + ${rr} + ${cc} + ${rr}.`, `Rectangle 1: ${2 * (r1 + c1)} units. Rectangle 2 (${r2} by ${c2}): ${2 * (r2 + c2)} units. Same area, different perimeter.`],
-        explain: `Both have area ${n} square units, but ${r1} by ${c1} has perimeter ${2 * (r1 + c1)} and ${r2} by ${c2} has ${2 * (r2 + c2)}. The longer and thinner, the bigger the perimeter.`,
+        // (Rectangle 2 is any other rectangle of n tiles: the explanation names the one the student built)
+        explain: `Both have area ${n} square units, but ${rr} by ${cc} has perimeter ${2 * (r1 + c1)} and a different rectangle, for example ${r2} by ${c2}, has ${2 * (r2 + c2)}. The longer and thinner, the bigger the perimeter.`,
+        explainFrom: board => {
+          const L = rectOf(tilesOf(board, 'Rectangle 2')); if (!L || L.rows * L.cols !== n) return null;
+          return `Both have area ${n} square units, but ${rr} by ${cc} has perimeter ${2 * (r1 + c1)} and ${L.rows} by ${L.cols} has ${2 * (L.rows + L.cols)}. The longer and thinner, the bigger the perimeter.`;
+        },
         solution: { board: solvedWith(setup, [...solid(fill(rr, cc, k1), matIn(o1)), ...solid(fill(r2, c2, k2), matIn(o2))]), box: String(2 * (r1 + c1)) },
       };
     }),
@@ -216,7 +221,12 @@ export const TASKS = [
         prompt: `Use exactly ${n} ${name(k)} tiles. Build a rectangle with both sides longer than 1 tile if you can; if you can't, build one long row. Can ${n} tiles make a rectangle with both sides longer than 1?`,
         setup, answer: { board: [{ t: 'area', n, minSide: can ? 2 : 1, say: can ? `Build a rectangle of ${n} tiles with at least 2 rows.` : `Build ${n} tiles as a rectangle.` }, { t: 'counts', has: { [k]: n }, say: `Use ${n} ${name(k)} tiles.` }], choice: { options: ['Yes', 'No'], correct: can ? 0 : 1, say: `Try 2 rows, 3 rows... Does ${n} share out evenly?` } },
         hints: [`Try 2 rows: do ${n} tiles share evenly into 2 rows? Then try 3 rows.`, can ? `${n} tiles do make equal rows of more than 1.` : `No number of rows from 2 up shares ${n} evenly.`, can ? `${r} rows of ${c}: yes.` : `Only 1 row of ${n} works: no.`],
-        explain: can ? `${n} = ${r} × ${c}, so ${n} tiles make a ${r} by ${c} rectangle.` : `${n} has no factor pair except 1 × ${n}, so only a strip 1 tile wide works.`,
+        // (several rectangles can be right: the explanation names the one the student built)
+        explain: can ? `${n} has a factor pair with both numbers bigger than 1, for example ${n} = ${r} × ${c}, so ${n} tiles make a rectangle like ${r} by ${c}.` : `${n} has no factor pair except 1 × ${n}, so only a strip 1 tile wide works.`,
+        explainFrom: !can ? undefined : board => {
+          const L = rectOf(tilesOf(board)); if (!L || L.rows * L.cols !== n) return null;
+          return `${n} = ${L.rows} × ${L.cols}, so ${n} tiles make a ${L.rows} by ${L.cols} rectangle.`;
+        },
         solution: { board: solvedWith(setup, solid(fill(r, c, k), matIn(setup.objects[0]))), choice: can ? 0 : 1 },
       };
     }),

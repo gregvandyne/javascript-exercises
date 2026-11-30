@@ -2463,7 +2463,27 @@
         "countHint": "每位學生 1 到 10 題。",
         "preview": "試試看"
       },
-      "endConfirmTools": "要為所有人結束課堂嗎？桌子和老師區域都會保持原樣。桌上的教具（{tools}）會移除，教室也會結束。"
+      "endConfirmTools": "要為所有人結束課堂嗎？桌子和老師區域都會保持原樣。桌上的教具（{tools}）會移除，教室也會結束。",
+      "att": {
+        "absent": "今天缺席",
+        "home": "在家"
+      },
+      "helpers": {
+        "aides": "助理",
+        "subMenu": "今天的代課連結",
+        "simpler": "更簡單的說法",
+        "supports": "輔助",
+        "deskMenu": "{name}:輔助和書桌"
+      },
+      "k2": {
+        "on": "開",
+        "off": "關"
+      },
+      "lib": {
+        "notMine": "我的圖書館裡的活動和教案會發到學生的桌上。請點一張桌子、一個小組或全班。",
+        "planEyebrow": "教案 · 來自 Classroom",
+        "planLead": "它會照 Classroom 裡的樣子到他們桌上：每個步驟依序進行，按教案的方式評分。"
+      }
     },
     "stories": {
       "needIdea": "先寫下你的點子（幾個字就夠了）。",
@@ -3901,6 +3921,17 @@
       "share": {
         "save": "另存為範本"
       },
+      "draft": {
+        "eta": {},
+        "step": {
+          "check": {},
+          "ai": {},
+          "build": {},
+          "save": {}
+        },
+        "err": {},
+        "fallback": {}
+      },
       "save": {
         "name": "範本名稱",
         "what": "範本是一個全新的起點：開啟它，或用它開啟教室，都會得到一份乾淨的副本。這個白板會邊做邊繼續儲存。",
@@ -3957,7 +3988,9 @@
       "endTitle": "要結束這個課堂嗎？",
       "endConfirm": "結束後，學生無法再修改自己的方格。之後可以用同一個代碼重新開啟教室。",
       "endConfirmHr": "這個工具會從所有桌上移除。學生的作品會保留。",
-      "pushNoKey": "請先在答案框中輸入答案，學生才能檢查自己的作答。"
+      "pushNoKey": "請先在答案框中輸入答案，學生才能檢查自己的作答。",
+      "teacherArea": "老師區",
+      "teacherAreaNote": "大家都看得到"
     },
     "figures-editor": {
       "undo": "復原",
@@ -6124,7 +6157,8 @@
         "stuck": "卡住了",
         "typing": "正在輸入",
         "working": "進行中",
-        "here": "在座位上"
+        "here": "在座位上",
+        "absent": "今天缺席"
       },
       "hand": {
         "question": "提問",
@@ -6229,10 +6263,22 @@
           "comingOff": "已移除 {name} 桌上的提示"
         },
         "toolNow": "正在開啟 · 自由練習",
-        "toolOn": "在桌上 · 自由練習"
+        "toolOn": "在桌上 · 自由練習",
+        "justIn": "剛登入",
+        "noInput": "{when}到,尚無活動"
       },
       "att": {
-        "lead": "標記今天誰在教室、誰缺席、誰在家學習。你只看得到標記為在場或用班級登入進來的學生的螢幕。缺席的座位不列入計算。"
+        "lead": "標記今天誰在教室、誰缺席、誰在家學習。你只看得到標記為在場或用班級登入進來的學生的螢幕。缺席的座位不列入計算。",
+        "title": "出缺席",
+        "counts": "在場 {here} · 缺席 {absent} · 在家 {home}",
+        "of": "{name}:在場、缺席或在家",
+        "here": "在場",
+        "absent": "今天缺席",
+        "home": "在家",
+        "hereShort": "在場",
+        "absentShort": "缺席",
+        "homeShort": "在家",
+        "nAbsent": "缺席 {count}"
       },
       "see": {
         "room": "{name} 在教室裡(班級登入,或標記為在場),所以你看得到螢幕。他的座位會顯示你看得到。",
@@ -6346,7 +6392,7 @@
         "oombaTitle": "請 Oomba 擬今天的計畫",
         "oombaText": "告訴 Oomba 你要教什麼,它會擬好計畫。在你點「使用這個計畫」之前,書桌上不會出現任何東西。",
         "goliveTitle": "大家來 Hub",
-        "goliveText": "在這裡開始上課。共用裝置上,學生打開 /hr,輸入 ⋯ 選單裡「學生登入」的快速登入代碼。"
+        "goliveText": "在這裡開始上課。共用裝置上,學生打開 /hr,輸入快速登入代碼。代碼在 ⋯ 選單的「學生登入」裡。"
       }
     },
     "homeroom-intro": {
@@ -6422,7 +6468,9 @@
         "task": "練習",
         "tool": "操作教具",
         "reading": "閱讀",
-        "mine": "我的桌子"
+        "mine": "我的桌子",
+        "activity": "活動",
+        "plan": "教案"
       },
       "addNote": "加上說明",
       "noteFor": "給 {title} 的說明",
@@ -6432,7 +6480,8 @@
       "anyOrder": "任意順序",
       "orderHint": "依序：照上面的順序一個接一個。",
       "cancel": "取消",
-      "put": "把 {count} 個放到座位"
+      "put": "把 {count} 個放到座位",
+      "planNote": "按教案的方式評分"
     },
     "homeroom-livedesk": {
       "label": "即時遊戲",
@@ -6488,8 +6537,8 @@
       "levelLonger": "這一關有 {n} 題，而不是 {base} 題：每答錯一題就多加一題，連續答對兩題才能過關。",
       "doneElsewhere": "你已經完成這個主題了。",
       "doneAdded": "共 {base} 題，再加上答錯多出的 {count, plural, other {# 題}}。",
-      "doneAddedRow": "共 {base} 題，再加上答錯多出的 {count, plural, other {# 題}}，以及為了連續答對兩題過關多出的 {extra, plural, other {# 題}}。",
-      "firstTry": "第一次就答對：{n}／{total}"
+      "firstTry": "第一次就答對：{n}／{total}",
+      "doneAddedRow": "共 {base} 題，再加上答錯多出的 {count, plural, other {# 題}}，以及為了連續答對兩題過關多出的 {extra, plural, other {# 題}}。"
     },
     "homeroom-helpers": {
       "aideEnds": "存取到 {day}",
@@ -6500,8 +6549,44 @@
       "aidesLead": "助理在這個班級的 Hub 幫忙。助理必須是你學校的教職員,不需要教師方案。除非你續期,存取權會在一年後結束。",
       "inviteMade": "把這個連結傳給你的助理。他會用自己在你學校的教職員帳號登入後打開。",
       "att": {
-        "hint": "在場表示在教室裡:直播課時你可以看到他的螢幕。缺席的座位不列入計算;作業會等他回來。"
-      }
+        "hint": "在場表示在教室裡:直播課時你可以看到他的螢幕。缺席的座位不列入計算;作業會等他回來。",
+        "today": "今天",
+        "here": "在場",
+        "absent": "今天缺席",
+        "home": "今天在家"
+      },
+      "k2": {
+        "desk": "低年級書桌",
+        "hint": "給年幼學生更大、更簡單的書桌。",
+        "on": "開",
+        "off": "關",
+        "classOn": "跟全班一樣(開)",
+        "classOff": "跟全班一樣(關)"
+      },
+      "supports": "輔助",
+      "supLead": "適用於 {name} 書桌上的每份作業。{name} 只會把它們看成好用的工具,絕不是標籤。",
+      "supLeadAide": "{name} 的輔助,由班級老師設定。只有老師能修改。",
+      "supPrivate": "同學永遠看不到輔助。代課老師只看到需要的部分,例如「朗讀」。",
+      "saveSupports": "儲存輔助",
+      "sup": {
+        "time": "延長時間",
+        "timeHint": "用於作業中有計時的部分,以及這張書桌上計畫的時鐘",
+        "off": "關",
+        "x150": "1.5 倍",
+        "x200": "2 倍",
+        "time150": "延長時間 1.5 倍",
+        "time200": "延長時間 2 倍",
+        "read": "朗讀",
+        "readHint": "喇叭按鈕會把指示唸出來",
+        "simple": "更簡單的說法",
+        "simpleHint": "顯示你為作業寫的更簡單說法",
+        "big": "放大文字",
+        "bigHint": "書桌和課程上的文字更大"
+      },
+      "handouts": "這張書桌上的作業",
+      "notebook": "筆記本",
+      "lookAt": "查看這張書桌",
+      "hasSupports": "{name} 有輔助:{what}"
     },
     "notebook": {
       "teacherReads": "每個班級的老師可以讀那個班級分頁裡的筆記。你自己的分頁維持私人。"
@@ -15785,8 +15870,6 @@
       "down": "將{name}下移",
       "libraryNote": "合集只用來整理你的遊戲。請在合集裡指派。",
       "libraryNoteForTeachers": "收藏只用來整理你的課程。請從收藏裡面指派。",
-      "allSub": "你製作的遊戲",
-      "allSubForTeachers": "你做的課程",
       "sharedSub": "已與你的學校共用",
       "newCollection": "新增合集",
       "collectionName": "合集名稱",
@@ -15797,9 +15880,7 @@
       "oombaForTeachers": "Oomba 課程",
       "oombaSub": "瀏覽所有 Oomba 遊戲",
       "oombaSubForTeachers": "瀏覽所有 Oomba 課程",
-      "collectionEmpty": "這個合集還是空的",
-      "allEmpty": "你還沒有製作任何遊戲。",
-      "allEmptyForTeachers": "你還沒做過課程。"
+      "collectionEmpty": "這個合集還是空的"
     },
     "liveOpenNow": "目前有一個即時遊戲開著：{title}。遊戲玩過並結束後，結果會顯示在這裡。",
     "liveOpenHost": "前往主持畫面",
@@ -16475,7 +16556,8 @@
       "care3": "這些條款只關於你匯出的圖形。Oomba Academy 的其他部分適用網站的服務條款。",
       "siteTerms": "閱讀網站的服務條款",
       "back": "回到圖形"
-    }
+    },
+    "plan": {}
   },
   "manip": {
     "errors": {
@@ -16914,7 +16996,10 @@
       "aideSuspended": "這位助理不是這所學校的教職員,所以無法續期。你可以移除他。",
       "watchAway": "標記為缺席或在家的學生永遠不會被觀看。",
       "noAsk": "老師現在沒有要求看你的螢幕。",
-      "noTools": "操作教具目前無法使用。"
+      "aideNotYet": "對方還沒接受邀請,所以沒有可以續期的。你可以移除邀請,或建立新的連結。",
+      "noTools": "操作教具目前無法使用。",
+      "noPlanHere": "這份教案無法在這個班級發放。",
+      "planInClass": "這份教案已經在這個班級裡。請到班級頁面修改。"
     },
     "live": "直播中",
     "desk": {
@@ -17143,7 +17228,18 @@
       "seeAll": "顯示全部（{count}）",
       "fewer": "顯示較少",
       "buildLesson": "製作課程",
-      "buildLessonText": "在 Builder 自己製作"
+      "buildLessonText": "在 Builder 自己製作",
+      "open": "尋找課程",
+      "search": "搜尋課程和工具",
+      "tools": "教學工具",
+      "none": "沒有符合的課程。試試其他字詞、科目或年級。",
+      "found": "{count, plural, other {找到 # 個課程和工具}}",
+      "allMine": "我的所有課程",
+      "shared": "與我共用",
+      "favorites": "我的最愛",
+      "hostLive": "直播主持",
+      "myDeskOnly": "我的書桌",
+      "toolLessons": "{tool}:練習課程"
     },
     "multi": {
       "select": "選取"
@@ -17158,7 +17254,9 @@
       "inviteText": "你會看到班級的座位和即時狀態、回應舉手和走廊通行證、查看學生的座位,並留下評語和貼紙。除非老師續期,你的存取權會在一年後結束,而且老師隨時可以移除你。"
     },
     "see": {
-      "asked": "已送出請求。學生允許後就會顯示螢幕。"
+      "asked": "已送出請求。學生允許後就會顯示螢幕。",
+      "inRoom": "學生在教室裡,螢幕已經看得到了。",
+      "allowed": "學生已經同意,螢幕已經看得到了。"
     }
   },
   "flash": {
@@ -17279,9 +17377,9 @@
       "colLast": "最後活動",
       "never": "還沒有活動",
       "unitsGiven": "{count, plural, other {已指派 # 個單元}}",
+      "progressLink": "查看 Grammar Lab 進度",
       "topicsGiven": "{count, plural, other {已指派 # 個主題}}",
-      "roomsGiven": "{count, plural, other {已指派 # 個校對室}}",
-      "progressLink": "查看 Grammar Lab 進度"
+      "roomsGiven": "{count, plural, other {已指派 # 個校對室}}"
     },
     "title": "Grammar Lab",
     "sub": "文法與寫作，一次學一項",
@@ -17382,8 +17480,8 @@
       "heading": "回顧你的題目",
       "firstTry": "第一次就答對",
       "fixed": "看提示後改對",
-      "fixedRetry": "再試一次後改對",
-      "none": "精通這個主題後就能回顧它的題目。"
+      "none": "精通這個主題後就能回顧它的題目。",
+      "fixedRetry": "再試一次後改對"
     },
     "roles": {
       "adjective": "形容詞",
@@ -17533,6 +17631,14 @@
       "rubricsGo": "做一個評分規準",
       "search": "沒有符合「{q}」的東西",
       "searchText": "試試其他字詞，或顯示全部。"
+    },
+    "drop": {
+      "added": "已加入 {folder}",
+      "already": "已在 {folder} 中",
+      "undo": "復原",
+      "undone": "已從 {folder} 移除",
+      "lifted": "已拿起 {title}。放到收藏上即可加入。",
+      "cancelled": "已放回原處，沒有任何變更。"
     }
   }
 }

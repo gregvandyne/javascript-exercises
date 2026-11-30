@@ -76,8 +76,11 @@ for (const [vp, scheme, label] of [[{ width: 1280, height: 800 }, 'light', 'lapt
     const { t, cls } = teacherNow();
     const g = gameOf(t, PLAIN, 'Farm Carry Stars');
     const { ctx, page: p, errors } = await open(vp, scheme, t);
+    // The old All my lessons address opens My library's Games, a teacher's Build list (docs/decisions.md "My library:
+    // no All my lessons row, drag into collections (29 Nov)"); Play is in the row's ⋯.
     await p.goto(`${BASE}/build?view=all`);
-    const card = p.locator(`li.shelf-game[data-id="${g.id}"]`);
+    await p.waitForURL(/view=library&type=games/);
+    const card = p.locator(`li.ml-row[data-id="${g.id}"]`);
     await card.waitFor();
     assert.equal(await card.locator(`a[href="/g/${g.slug}"]:has-text("Play")`).count(), 1, 'Play');
     const assign = card.locator(`a[href="/teach/assign?id=${g.id}"]`);

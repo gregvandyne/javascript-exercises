@@ -734,13 +734,16 @@ function renderGivebar() {
   // The groups and Whole class again in the bar, so they are one tap away wherever the panel is scrolled (a phone).
   const onMine = H.pick && H.staged.some(x => x.pick === H.pick.id);
   const chips = [...(H.pick && mineOnly(H.pick) ? [] : [btn('hr-gchip whole', 'data-hrto="all"', esc(th('ho.wholeClass'))), ...H.groups.filter(g => count(g)).map(g => btn('hr-gchip', `data-hrto="group:${esc(g.id)}" style="--gc:${esc(g.color)}"`, `<span class="rm-dot" style="--c:${esc(g.color)}"></span>${esc(groupName(g))}`))]),
-    ...(onMine || (H.pick && (H.pick.multi || H.pick.id.startsWith('R:') || H.pick.id.startsWith('T:task:') || H.pick.id.startsWith('T:gl:'))) ? [] : [btn('hr-gchip mine', 'data-hrto="me"', `${iconHtml('🧑‍🏫', { size: 14 })} ${esc(th('my.title'))}`)])].join('');
+    ...(onMine || (H.pick && (H.pick.multi || libPick(H.pick) || H.pick.id.startsWith('R:') || H.pick.id.startsWith('T:task:') || H.pick.id.startsWith('T:gl:'))) ? [] : [btn('hr-gchip mine', 'data-hrto="me"', `${iconHtml('🧑‍🏫', { size: 14 })} ${esc(th('my.title'))}`)])].join('');
   el.innerHTML = H.pick ? `<span class="hr-giveico" aria-hidden="true">${iconHtml(H.pick.icon, { size: 20 })}</span><span class="hr-givet"><b dir="auto">${esc(H.pick.title)}</b> <span>${esc(th(mineOnly(H.pick) ? 'my.tapMine' : onMine ? 'ho.tapWhere' : 'my.tapWhere'))}</span></span>
     <span class="hr-giveto">${chips}</span>${btn('btn btn-sm hr-chunk', 'data-hr="unpick"', esc(th('ho.cancel')))}` : '';
 }
 /** A pick that only goes on My desk (Figures: a teacher's tool); every Manipulatives tool ('T:manip:<slug>') and task
  *  ('T:task:<tool>/<key>') hands out. */
 const mineOnly = p => !!p && p.id.startsWith('T:') && !p.id.startsWith('T:manip:') && !p.id.startsWith('T:task:') && !p.id.startsWith('T:gl:');
+/** A pick from the catalog's My library that only goes on students' desks: an activity ('A:<set>') or a Classroom lesson
+ *  plan ('P:<lesson>'); a game of theirs is a game id, as everywhere. */
+const libPick = p => !!p && (p.id.startsWith('A:') || p.id.startsWith('P:'));
 const pickFrom = b => ({ id: b.dataset.hritem, icon: b.dataset.icon || '🎮', title: b.querySelector('.hr-itemt')?.textContent || '' });
 // ---------------------------------------------------------------- lessons (step 2b)
 const lessonOfPick = p => (p && p.id.startsWith('L:') ? H.lessons.find(l => l.id === p.id.slice(2)) || null : null);
@@ -793,6 +796,8 @@ function giveSheet(to) {
   if (to.kind === 'me' && p.id.startsWith('T:task:')) { toast(th('task.notMine')); return; }
   // a Grammar Lab unit (services/homeroom-handouts.js handOutGrammar): students work through it in Grammar Lab
   if (to.kind === 'me' && p.id.startsWith('T:gl:')) { toast(th('gl.notMine')); return; }
+  // My library's activities and lesson plans (services/homeroom-library.js): tried from My library, handed out here
+  if (to.kind === 'me' && libPick(p)) { toast(th('lib.notMine')); return; }
   if (to.kind === 'me') { stagePick(p); return; }
   if (mineOnly(p)) { toast(th('my.toolSoon')); return; }
   // a Manipulatives tool (docs/decisions.md "Homeroom: watching desks and the full catalog"): its live room for the class,
@@ -801,6 +806,9 @@ function giveSheet(to) {
   const task = p.id.startsWith('T:task:') ? p.id.slice(7) : '';
   const gl = p.id.startsWith('T:gl:') ? p.id.slice(5) : '';
   const reading = p.id.startsWith('R:');
+  // a Classroom lesson plan (My library): assigned as the class page assigns it, so it keeps its own steps and grading
+  const plan = p.id.startsWith('P:') ? p.id.slice(2) : '';
+  const setId = p.id.startsWith('A:') ? p.id.slice(2) : '';
   const who = whoLabel(to);
   // Whole class works with nobody in the class yet: it waits for whoever joins (the sheet says so).
   if (!who.n && to.kind !== 'all') { toast(th('ho.emptyGroup'), { bad: true }); return; }
@@ -819,13 +827,13 @@ function giveSheet(to) {
   const sh = sheet({
     title: `${p.icon} ${th('ho.title', { game: p.title, who: who.label })}`,
     onClose: () => { H.giving = false; renderGivebar(); },
-    content: `<form class="hr-giveform" novalidate><p class="hr-eyebrow">${esc(tool ? tw('toolEyebrow') : task ? th('task.eyebrow') : gl ? th('gl.eyebrow') : th(reading ? 'rd.eyebrow' : 'ho.eyebrow'))}</p><p class="small muted">${esc(tool ? tw('toolLead') : task ? th('task.lead') : gl ? th('gl.lead') : th(reading ? (p.id === 'R:' ? 'rd.leadAny' : 'rd.leadBook') : 'ho.lead'))}</p>${emptyNote(to, who)}<div class="hr-onetoolbox">${busyHtml()}</div>
+    content: `<form class="hr-giveform" novalidate><p class="hr-eyebrow">${esc(tool ? tw('toolEyebrow') : task ? th('task.eyebrow') : gl ? th('gl.eyebrow') : plan ? th('lib.planEyebrow') : th(reading ? 'rd.eyebrow' : 'ho.eyebrow'))}</p><p class="small muted">${esc(tool ? tw('toolLead') : task ? th('task.lead') : gl ? th('gl.lead') : plan ? th('lib.planLead') : th(reading ? (p.id === 'R:' ? 'rd.leadAny' : 'rd.leadBook') : 'ho.lead'))}</p>${emptyNote(to, who)}<div class="hr-onetoolbox">${busyHtml()}</div>
       ${task ? `<label class="hr-label" for="hr-tcount">${esc(th('task.count'))}</label><input class="input hr-tcount" id="hr-tcount" type="number" min="1" max="10" value="5" inputmode="numeric">
       <p class="small muted hr-seghint">${esc(th('task.countHint'))} <a href="/manipulatives#practice/${esc(task)}" target="_blank" rel="noopener">${esc(th('task.preview'))}</a></p>` : ''}
-      <label class="hr-label" for="hr-ins">${esc(th('ho.instructions'))}</label>
+      ${plan ? `${dueField('hrg')}${gcField(to)}` : `<label class="hr-label" for="hr-ins">${esc(th('ho.instructions'))}</label>
       <textarea class="input hr-ins" id="hr-ins" rows="3" maxlength="${max}" placeholder="${esc(th('ho.instructionsPh'))}"></textarea>
-      <p class="small muted hr-count" id="hr-inscount" aria-live="polite">${esc(th('ho.left', { count: max }))}</p>
-      ${tool ? '' : `<p class="hr-label" id="hrg-order">${esc(th('ho.order'))}</p>${seg('order', [['in', th('ho.inOrder')], ['any', th('ho.anyOrder')]], 'in')}
+      <p class="small muted hr-count" id="hr-inscount" aria-live="polite">${esc(th('ho.left', { count: max }))}</p>`}
+      ${tool || plan ? '' : `<p class="hr-label" id="hrg-order">${esc(th('ho.order'))}</p>${seg('order', [['in', th('ho.inOrder')], ['any', th('ho.anyOrder')]], 'in')}
       <p class="small muted hr-seghint" id="hr-orderhint">${esc(th('ho.inOrderHint'))}</p>
       <p class="hr-label" id="hrg-grade">${esc(th('ho.grade'))}</p>${seg('grade', [['score', th('ho.score')], ['completion', th('ho.completion')], ['none', th('ho.notGraded')]], task ? 'score' : 'completion')}
       <p class="small muted hr-seghint" id="hr-gradehint">${esc(th(task ? 'ho.taskScoreHint' : 'ho.completionHint'))}</p>
@@ -840,7 +848,9 @@ function giveSheet(to) {
   if (task) hints.score = 'taskScoreHint';
   if (reading) { hints.score = 'rdScoreHint'; hints.completion = 'rdCompletionHint'; f.querySelector('#hr-gradehint').textContent = th('ho.rdCompletionHint'); }
   if (tool) val.tool = tool;
-  const ins = f.querySelector('#hr-ins'), dueOf = wireDue(f);
+  const ins = f.querySelector('#hr-ins') || { value: '', focus() {}, addEventListener() {} }, dueOf = wireDue(f);
+  // (a lesson plan is due on a day: Classroom's due, with no time)
+  if (plan) { const tm = f.querySelector('.hr-duetime'); if (tm) tm.closest('label').hidden = true; }
   ins.addEventListener('input', () => { f.querySelector('#hr-inscount').textContent = th('ho.left', { count: Math.max(0, max - ins.value.length) }); });
   f.addEventListener('click', e => {
     const b = e.target.closest('[data-seg]');
@@ -867,7 +877,7 @@ function giveSheet(to) {
     const ok = f.querySelector('.hr-giveok'); ok.disabled = true;
     try {
       const common = tool ? { to, instructions: ins.value } : { to, instructions: ins.value, order: val.order, grade: val.grade, ...dueOf(), gcPost: gcPicked(f) };
-      const r = await api(api2('handouts'), { method: 'POST', body: tool ? { tool, ...common } : task ? { task, count: +f.querySelector('#hr-tcount').value || 5, ...common } : gl ? { grammar: gl, ...common } : reading ? { reading: true, bookId: p.id.slice(2), ...common } : { gameId: p.id, ...common } });
+      const r = await api(api2('handouts'), { method: 'POST', body: plan ? { planId: plan, to, dueAt: dueOf().dueAt || null, gcPost: gcPicked(f) } : setId ? { setId, ...common } : tool ? { tool, ...common } : task ? { task, count: +f.querySelector('#hr-tcount').value || 5, ...common } : gl ? { grammar: gl, ...common } : reading ? { reading: true, bookId: p.id.slice(2), ...common } : { gameId: p.id, ...common } });
       noteRecent(p.id); H.ho = hoOf(r); sh.close(); setPick(null); renderDesks(); toast(r.toast);
     } catch (err) { f.querySelector('#hr-giveerr').textContent = err.message; ok.disabled = false; }
   });

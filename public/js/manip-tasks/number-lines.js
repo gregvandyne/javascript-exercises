@@ -90,7 +90,15 @@ export const TASKS = [
         prompt: `On the 0 to 20 line, Jumps is on. Start at ${a} and land on ${b} in two jumps: jump to 10 first, then jump the rest. How far did you jump in all?`,
         setup, answer: { board: [{ t: 'chain', from: a, to: b, n: 2, dir: 1, say: `Tap ${a} to start, then make two jumps that land on ${b}.` }], box: { key: String(b - a), label: 'in all' } },
         hints: [`Tap ${a} to start. Then tap 10: that is a jump of ${10 - a}.`, `From 10, tap ${b}: that is a jump of ${b - 10}.`, `${10 - a} + ${b - 10} = ${b - a}. You jumped ${b - a} in all.`],
-        explain: `${a} + ${10 - a} = 10 and 10 + ${b - 10} = ${b}, so ${a} + ${b - a} = ${b}. Landing on 10 first splits one big jump into two easy ones.`,
+        // (the check takes any two forward jumps from a to b: the explanation names the student's own jumps)
+        explain: `${a} + ${b - a} = ${b}. For example, ${a} + ${10 - a} = 10 and 10 + ${b - 10} = ${b}: landing on 10 first splits one big jump into two easy ones.`,
+        explainFrom: board => {
+          const l = line(board), run = l ? chainOf(l.jumps) : [];
+          if (run.length !== 2 || !same(run[0].a, a) || !same(run[1].b, b)) return null;
+          const m = run[0].b;
+          if (same(m, 10)) return `${a} + ${10 - a} = 10 and 10 + ${b - 10} = ${b}, so ${a} + ${b - a} = ${b}. Landing on 10 first splits one big jump into two easy ones.`;
+          return `${a} + ${sn(m - a)} = ${sn(m)} and ${sn(m)} + ${sn(b - m)} = ${b}, so ${a} + ${b - a} = ${b}. Landing on 10 first splits one big jump into two easy ones.`;
+        },
         solution: { board: solved(setup, { chain: [a, 10, b] }), box: String(b - a) },
       };
     }),
@@ -190,7 +198,15 @@ export const TASKS = [
         prompt: `On the line in eighths, the dots show ${fr(a, 8)} and ${fr(b, 8)}. Put one more dot at a fraction between them.`,
         setup, answer: { board: [{ t: 'between', lo, hi, keep: [lo, hi], say: `Put a dot after ${fr(a, 8)} and before ${fr(b, 8)}.` }] },
         hints: [`Write both in eighths: ${fr(a, 8)} is ${a}/8 and ${fr(b, 8)} is ${b}/8.`, `Any eighth between ${a}/8 and ${b}/8 works, like ${a + 1}/8.`, `Tap the tick for ${a + 1}/8.`],
-        explain: `${fr(a, 8)} = ${a}/8 and ${fr(b, 8)} = ${b}/8, so ${a + 1}/8 is between them. Renaming in eighths shows the fractions in between.`,
+        // (any eighth in between is right: the explanation names the student's own dots)
+        explain: `${fr(a, 8)} = ${a}/8 and ${fr(b, 8)} = ${b}/8, so every eighth after ${a}/8 and before ${b}/8 is between them, for example ${a + 1}/8. Renaming in eighths shows the fractions in between.`,
+        explainFrom: board => {
+          const l = line(board); if (!l) return null;
+          const rest = uniq(l.points).filter(p => !same(p, lo) && !same(p, hi)).sort((x, y) => x - y), ks = rest.map(p => Math.round(p * 8));
+          if (!rest.length || rest.some((p, i) => !same(p * 8, ks[i]) || ks[i] <= a || ks[i] >= b)) return null;
+          const list = ks.map(k => `${k}/8`), said = list.length > 1 ? `${list.slice(0, -1).join(', ')} and ${list[list.length - 1]} are` : `${list[0]} is`;
+          return `${fr(a, 8)} = ${a}/8 and ${fr(b, 8)} = ${b}/8, so ${said} between them. Renaming in eighths shows the fractions in between.`;
+        },
         solution: { board: solved(setup, { points: [(a + 1) / 8] }) },
       };
     }),

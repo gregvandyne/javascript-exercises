@@ -2538,7 +2538,12 @@
         "countHint": "1 to 10 questions for each student.",
         "preview": "Preview it"
       },
-      "endConfirmTools": "End class for everyone? Desks and the teacher’s area stay as they are. Manipulatives on desks ({tools}) come off and their room ends."
+      "endConfirmTools": "End class for everyone? Desks and the teacher’s area stay as they are. Manipulatives on desks ({tools}) come off and their room ends.",
+      "lib": {
+        "notMine": "Activities and lesson plans from My library go on students' desks. Tap a desk, a group or Whole class.",
+        "planEyebrow": "Lesson plan · from Classroom",
+        "planLead": "It goes on their desks as it is in Classroom: every step in its order, graded as the plan says."
+      }
     },
     "stories": {
       "needIdea": "Write your idea first (a few words is enough).",
@@ -6796,7 +6801,9 @@
         "openRoom": "Open the room",
         "screenNote": "What they have open in Oomba, a few seconds behind. Never their notebook. Nothing is recorded.",
         "toolNow": "Open now · open practice",
-        "toolOn": "On their desk · open practice"
+        "toolOn": "On their desk · open practice",
+        "justIn": "Just signed in",
+        "noInput": "arrived {when}, no activity yet"
       },
       "readingBook": "Reading {title}",
       "readingPage": "p. {page}",
@@ -7340,7 +7347,7 @@
         "oombaTitle": "Ask Oomba for today's plan",
         "oombaText": "Tell Oomba what you are teaching. It drafts the plan, and nothing goes on desks until you tap Use this plan.",
         "goliveTitle": "Everyone to the Hub",
-        "goliveText": "Start class here. On shared devices students go to /hr and type the quick sign-in code from Students sign in in the ⋯ menu."
+        "goliveText": "Start class here. On shared devices, students go to /hr and type the quick sign-in code. You'll find it under Students sign in, in the ⋯ menu."
       }
     },
     "homeroom-intro": {
@@ -7470,7 +7477,9 @@
         "task": "Practice",
         "tool": "Manipulatives",
         "reading": "Reading",
-        "mine": "My desk"
+        "mine": "My desk",
+        "activity": "Activity",
+        "plan": "Lesson plan"
       },
       "addNote": "Add a note",
       "noteFor": "A note for {title}",
@@ -7480,7 +7489,8 @@
       "anyOrder": "Any order",
       "orderHint": "In order: one after another, as listed above.",
       "cancel": "Cancel",
-      "put": "Put {count} on desks"
+      "put": "Put {count} on desks",
+      "planNote": "Graded as the plan says"
     },
     "homeroom-livedesk": {
       "label": "Live game",
@@ -17234,8 +17244,6 @@
       "down": "Move {name} down",
       "libraryNote": "Collections only sort your games. Assign from inside one.",
       "libraryNoteForTeachers": "Collections only sort your lessons. Assign from inside one.",
-      "allSub": "Games you built",
-      "allSubForTeachers": "Lessons you built",
       "sharedSub": "Shared with your school",
       "newCollection": "New collection",
       "collectionName": "Collection name",
@@ -17246,9 +17254,7 @@
       "oombaForTeachers": "Oomba lessons",
       "oombaSub": "Browse every Oomba game",
       "oombaSubForTeachers": "Browse every Oomba lesson",
-      "collectionEmpty": "Nothing in this collection yet",
-      "allEmpty": "You haven't built a game yet.",
-      "allEmptyForTeachers": "You haven't built a lesson yet."
+      "collectionEmpty": "Nothing in this collection yet"
     },
     "liveOpenNow": "A live game is open now: {title}. Its results show here once it is played and ended.",
     "liveOpenHost": "Go to the host screen",
@@ -18453,7 +18459,10 @@
       "notThisSchool": "This invite is for staff of the class's school.",
       "aideSuspended": "This aide isn't staff of this school, so their access can't be renewed. You can remove them.",
       "watchAway": "Students marked Absent or At home are never watched.",
-      "noAsk": "Your teacher isn't asking to see your screen right now."
+      "noAsk": "Your teacher isn't asking to see your screen right now.",
+      "aideNotYet": "They haven't accepted the invite yet, so there's nothing to renew. You can remove the invite or make a new link.",
+      "noPlanHere": "That lesson plan can't be handed out in this class.",
+      "planInClass": "This lesson plan is already in this class. Change it on the class page."
     },
     "live": "Live",
     "desk": {
@@ -18868,7 +18877,9 @@
       "ended": "The live lesson ended."
     },
     "see": {
-      "asked": "Asked to see their screen. It shows once they allow it."
+      "asked": "Asked to see their screen. It shows once they allow it.",
+      "inRoom": "They're in the room, so their screen is already in view.",
+      "allowed": "They already said yes, so their screen is already in view."
     }
   },
   "flash": {
@@ -19238,6 +19249,14 @@
       "rubricsGo": "Make a rubric",
       "search": "Nothing matches “{q}”",
       "searchText": "Try other words, or show All."
+    },
+    "drop": {
+      "added": "Added to {folder}",
+      "already": "Already in {folder}",
+      "undo": "Undo",
+      "undone": "Taken out of {folder}",
+      "lifted": "{title} picked up. Drop it on a collection to add it.",
+      "cancelled": "Put back. Nothing changed."
     }
   }
 }

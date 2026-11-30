@@ -57,7 +57,8 @@ export const slugify = s => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '-').
 /** A task's id: '<tool slug>/<key>' (stable: the key never changes once the task ships). */
 export const taskId = (slug, task) => `${slug}/${task.key}`;
 export const SEED_MAX = 999999;
-/** A task's variation for a seed (a whole number 1..SEED_MAX): { id, seed, prompt, setup, answer, hints, explain, totals }. */
+/** A task's variation for a seed (a whole number 1..SEED_MAX): { id, seed, prompt, setup, answer, hints, explain,
+ *  explainFrom? (see explainOf), totals }. */
 export function variationOf(slug, task, seed) {
   const s = Math.max(1, Math.min(SEED_MAX, Math.floor(Number(seed)) || 1));
   const v = task.make(rngOf(taskId(slug, task), s));
@@ -175,10 +176,26 @@ export function boxMatches(box, typed) {
   return keys.some(k => answerMatches(String(k), a, opts));
 }
 /**
+ * The explanation the page shows (and reads aloud) after a Check (docs/decisions.md "Manipulatives: explanations match
+ * the student's boards"). It never states a fact about the student's work that is not on their board:
+ *   - a task whose right answers can differ (Way 2: any other split; a rectangle of any shape with that area; any
+ *     fraction between two others) builds it from the student's own board at Check, with v.explainFrom(board, work)
+ *     (-> text, or null when the board can't be read: then the general one);
+ *   - otherwise, and always after a wrong Check (all hints shown), v.explain: a general explanation, true of every right
+ *     answer, that names a concrete arrangement only as "For example, ...".
+ * correct: the Check's verdict (the server's, or the page's own offline).
+ */
+export function explainOf(v, work = {}, correct = false) {
+  const general = (v && typeof v.explain === 'string') ? v.explain : '';
+  if (!correct || !v || typeof v.explainFrom !== 'function') return general;
+  const board = work && work.board && typeof work.board === 'object' ? work.board : {};
+  try { const t = v.explainFrom(board, work || {}); return typeof t === 'string' && t.trim() ? t : general; } catch { return general; }
+}
+/**
  * Check a student's work on a variation. tool: the tool file's exports ({ conds: { type: (cond, board) -> bool } }).
  * work: { board (the board's state), box (what they typed), choice (the index they picked, or null) }.
  * -> { correct, partial (some parts right), parts: { board?, box?, choice? } (true / false each), feedback (one calm
- *    line: what to look at, never the answer) }
+ *    line: what to look at, never the answer), explain (explainOf: from the student's board when right) }
  */
 export function checkWork(tool, v, work = {}) {
   const a = v.answer || {}, parts = {};
@@ -202,7 +219,7 @@ export function checkWork(tool, v, work = {}) {
     if (!parts.choice && !miss) miss = i === null ? 'Pick an answer.' : (a.choice.say || 'Think again about which answer fits.');
   }
   const vals = Object.values(parts), correct = vals.length > 0 && vals.every(Boolean);
-  return { correct, partial: !correct && vals.some(Boolean), parts, feedback: correct ? '' : miss || 'Not yet.' };
+  return { correct, partial: !correct && vals.some(Boolean), parts, feedback: correct ? '' : miss || 'Not yet.', explain: explainOf(v, work, correct) };
 }
 
 // ---------------------------------------------------------------- what a variation must look like (the tests use it)
@@ -217,6 +234,7 @@ export function shapeProblems(v) {
   if (a.choice && (!Array.isArray(a.choice.options) || a.choice.options.length < 2 || !Number.isInteger(a.choice.correct) || !a.choice.options[a.choice.correct])) out.push('choice');
   if (!Array.isArray(v.hints) || v.hints.length < 2 || v.hints.length > 3 || v.hints.some(h => typeof h !== 'string' || h.length < 8)) out.push('hints');
   if (typeof v.explain !== 'string' || v.explain.length < 8) out.push('explain');
+  if (v.explainFrom !== undefined && typeof v.explainFrom !== 'function') out.push('explainFrom');
   if (!v.solution || typeof v.solution !== 'object') out.push('solution');
   const all = [v.prompt, ...(v.hints || []), v.explain, ...((a.choice && a.choice.options) || [])].join(' ');
   if (/[\u2014]/.test(all)) out.push('em dash');

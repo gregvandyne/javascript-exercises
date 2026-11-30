@@ -231,12 +231,17 @@ test('3. /build: a teacher\'s draft card has Play and Assign; Assign shares it w
   const x = world();
   const { g } = await realFirstBuild(x);
   assert.equal(g.status, 'draft');
-  const html = await (await get('/build?view=all', x.tc)).text();
-  const card = new RegExp(`<li class="mygame shelf-game" data-id="${g.id}"[\\s\\S]*?</li>`).exec(html);
+  // A teacher's Build lists it in My library (no All my lessons since the owner's 29 Nov request: docs/decisions.md "My
+  // library: no All my lessons row, drag into collections (29 Nov)"); the old address redirects there.
+  const old = await get('/build?view=all', x.tc);
+  assert.equal(old.status, 302); assert.equal(old.headers.get('location'), '/build?view=library&type=games');
+  const html = await (await get('/build?view=library&type=games', x.tc)).text();
+  const card = new RegExp(`<li class="ml-row" data-id="${g.id}"[\\s\\S]*?</li>`).exec(html);
   assert.ok(card, 'the card is on /build');
   assert.match(card[0], new RegExp(`href="/g/${g.slug}">[\\s\\S]*?Play`), 'Play opens its own page');
   assert.match(card[0], new RegExp(`href="/teach/assign\\?id=${g.id}"`), 'Assign');
-  assert.match(card[0], /Edit/);
+  assert.match(card[0], new RegExp(`<a class="ml-name" href="/studio/${g.id}"`), 'its title opens it in the Studio to edit');
+  assert.match(card[0], /data-rename/, 'Rename');
   // The owner plays the draft on its own page.
   assert.equal((await get(`/g/${g.slug}`, x.tc)).status, 200);
   // The Assign page says it shares it with the class picked first, and offers the class.

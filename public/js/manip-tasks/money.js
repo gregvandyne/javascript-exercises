@@ -142,7 +142,12 @@ export const TASKS = [
           { t: 'more', label: 'Way 2', than: 'Way 1', say: 'Way 2 needs more coins than Way 1.' }],
         box: { key: String(w1.length), keys: [String(w1.length), String(k1)], label: 'coins in Way 1' } },
         hints: [`Way 1: take the biggest coin that fits in ${A}¢, then the next, and so on.`, `Way 1 is ${listText(w1)}. For Way 2, trade one coin for smaller ones.`, `Way 1 uses ${w1.length} coins.`],
-        explain: `${listText(w1)} make ${A}¢ with ${w1.length} coins. Biggest coins first gives the fewest; any trade for smaller coins makes more.`,
+        // (Way 1 may use a half dollar: the explanation names the coins the student put on Way 1)
+        explain: `For example, ${listText(w1)} make ${A}¢ with ${w1.length} coins. Biggest coins first gives the fewest; any trade for smaller coins makes more.`,
+        explainFrom: board => {
+          const ps = scope(board, 'Way 1'); if (cents(ps) !== A) return null;
+          return `${listText(ps.map(p => p.kind))} make ${A}¢ with ${ps.length} coins. Biggest coins first gives the fewest; any trade for smaller coins makes more.`;
+        },
         solution: { board: solved(setup, { on: { 'Way 1': w1, 'Way 2': w2 } }), box: String(w1.length) },
       };
     }),
@@ -247,7 +252,12 @@ export const TASKS = [
           { t: 'total', label: F, n: A, say: `${F} should make ${A}¢.` }, { t: 'fewest', label: F, either: true, say: `${F}: start with the biggest coins you can.` }],
         choice: { options: labels, correct: f, say: 'Count the coins on each mat. Which is quicker to count and carry?' } },
         hints: [`${D}: ${plural(Math.floor(A / 10), 'dime')} and ${plural(A % 10, 'penny', 'pennies')}.`, `${F}: ${listText(few)}.`, `${F} uses ${few.length} coins and ${D} uses ${dp.length}: a shopkeeper likes fewer coins.`],
-        explain: `Both make ${A}¢, but ${F} uses ${few.length} coins and ${D} uses ${dp.length}. Fewer coins are quicker to count, so ${F} is better.`,
+        // (dimes and pennies can make A¢ in several ways: the explanation counts the coins on the student's mats)
+        explain: `Both make ${A}¢, but the fewest coins (${few.length}) are fewer than dimes and pennies can ever be (${dp.length} at the least). Fewer coins are quicker to count, so ${F} is better.`,
+        explainFrom: board => {
+          const f2 = scope(board, F), d2 = scope(board, D); if (cents(f2) !== A || cents(d2) !== A) return null;
+          return `Both make ${A}¢, but ${F} uses ${f2.length} coins and ${D} uses ${d2.length}. Fewer coins are quicker to count, so ${F} is better.`;
+        },
         solution: { board: solved(setup, { on: { [D]: dp, [F]: few } }), choice: f },
       };
     }),
@@ -361,7 +371,12 @@ export const TASKS = [
         setup, answer: { board: [{ t: 'total', n: C, say: `The coins and bills should be the change from $${pay}.00.` }, { t: 'fewest', either: true, say: 'Use the biggest bills and coins that fit first.' }],
           box: { key: String(few.length), keys: [String(few.length), String(fewestOf(C).length)], label: 'coins and bills' } },
         hints: [`The change is $${pay}.00 - ${money(P)} = ${money(C)}.`, 'Take the biggest bill or coin that fits, then the next biggest, and so on.', `${listText(few)}: ${plural(few.length, 'piece')}.`],
-        explain: `${money(C)} is ${listText(few)}: ${plural(few.length, 'piece')}. The biggest pieces first always gives the fewest.`,
+        // (a half dollar also counts: the explanation names the pieces the student put out)
+        explain: `For example, ${money(C)} is ${listText(few)}: ${plural(few.length, 'piece')}. The biggest pieces first always gives the fewest.`,
+        explainFrom: board => {
+          const ps = scope(board, ''); if (cents(ps) !== C) return null;
+          return `${money(C)} is ${listText(ps.map(p => p.kind))}: ${plural(ps.length, 'piece')}. The biggest pieces first always gives the fewest.`;
+        },
         solution: { board: solved(setup, { loose: few }), box: String(few.length) },
       };
     }),

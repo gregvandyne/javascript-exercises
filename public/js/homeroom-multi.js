@@ -12,8 +12,9 @@ import { dueField, wireDue } from '/js/homeroom-due.js';
 
 const tm = (k, v) => t(`js.homeroom-multi.${k}`, v);
 const btn = (cls, attrs, label) => `<button type="button" class="${cls}" ${attrs}>${label}</button>`;
-/** What kind a card is: game, lesson (a lesson plan), task (practice), tool (a Manipulatives tool), reading, mine (My desk only). */
-export const kindOf = id => (id.startsWith('L:') ? 'lesson' : id.startsWith('T:task:') ? 'task' : id.startsWith('T:gl:') ? 'grammar' : id.startsWith('T:manip:') ? 'tool' : id.startsWith('R:') ? 'reading' : id.startsWith('T:') ? 'mine' : 'game');
+/** What kind a card is: game, lesson (a lesson plan), activity and plan (My library's: an activity of a set game, a
+ *  Classroom lesson plan), task (practice), tool (a Manipulatives tool), reading, mine (My desk only). */
+export const kindOf = id => (id.startsWith('L:') ? 'lesson' : id.startsWith('A:') ? 'activity' : id.startsWith('P:') ? 'plan' : id.startsWith('T:task:') ? 'task' : id.startsWith('T:gl:') ? 'grammar' : id.startsWith('T:manip:') ? 'tool' : id.startsWith('R:') ? 'reading' : id.startsWith('T:') ? 'mine' : 'game');
 const defaultGrade = k => (k === 'task' || k === 'lesson' ? 'score' : 'completion');
 
 /**
@@ -67,11 +68,14 @@ export function multiSelect(ctx) {
   function bodyOf(x, to, common, per) {
     const k = kindOf(x.id), c = { to, instructions: per.ins || '' };
     if (k === 'tool') return { tool: x.id.slice(8), ...c };
+    // a Classroom lesson plan: its own steps and grading, a due day
+    if (k === 'plan') return { planId: x.id.slice(2), to, dueAt: common.due.dueAt || null, gcPost: common.gcPost };
     const g = { ...c, order: common.order, grade: per.grade || defaultGrade(k), ...common.due, gcPost: common.gcPost };
     if (k === 'task') return { task: x.id.slice(7), count: common.count, ...g };
     if (k === 'grammar') return { grammar: x.id.slice(5), ...g };
     if (k === 'reading') return { reading: true, bookId: x.id.slice(2), ...g };
     if (k === 'lesson') return { lessonId: x.id.slice(2), to, order: common.order, grade: per.grade || 'score', ...common.due, gcPost: common.gcPost };
+    if (k === 'activity') return { setId: x.id.slice(2), ...g };
     return { gameId: x.id, ...g };
   }
   /** Put them on the desks one after another (the order picked); -> how many went, and the first refusal. */
@@ -97,6 +101,7 @@ export function multiSelect(ctx) {
     if (!who.n && to.kind !== 'all') { toast(tm('emptyTarget'), { bad: true }); return; }
     const room = ctx.room(), tool = list.find(x => kindOf(x.id) === 'tool'), busyTool = tool && room && room.tool !== tool.id.slice(8) ? room : null;
     const gradeSel = x => { const k = kindOf(x.id); if (k === 'tool') return `<span class="small muted">${esc(tm('toolNote'))}</span>`;
+      if (k === 'plan') return `<span class="small muted">${esc(tm('planNote'))}</span>`;
       const v = defaultGrade(k), opts = [['score', tm('score')], ['completion', tm('completion')], ...(k === 'lesson' ? [] : [['none', tm('notGraded')]])];
       return `<label class="sr-only" for="hrm-g-${esc(x.id)}">${esc(tm('gradeFor', { title: x.title }))}</label><select class="input hrm-grade" id="hrm-g-${esc(x.id)}" data-mgrade="${esc(x.id)}">${opts.map(([o, l]) => `<option value="${o}"${o === v ? ' selected' : ''}>${esc(l)}</option>`).join('')}</select>`; };
     const sh = sheet({

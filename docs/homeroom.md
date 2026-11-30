@@ -253,7 +253,8 @@ class, closed by End class). Those sign-ins end with class; the desk has "Not yo
   opens that class's Homeroom (an Aide chip in the top bar): desks and live status, hands and the hall pass, a look
   at a student's desk, comments and stickers, students' supports (to read). Never grades or grading, removing handouts,
   groups or seating, planning with Oomba, billing, End class or notebooks. No Teacher plan needed. Access ends one year
-  after joining (the aides list shows the date; Renew gives another year). Removed anytime. An aide who is not staff of
+  after joining (the aides list shows the date; Renew gives another year; an invite nobody has taken yet has nothing to
+  renew: remove it or make a new link). Removed anytime. An aide who is not staff of
   the class's school is suspended, never deleted ("Suspended: not at this school", with Remove).
 - Aides see Absent and At home on the desks; subs take attendance (Absent, At home), logged for the teacher.
 - **Sub link for today**: from the ⋯ menu, a link for today or tomorrow, until the end of the school day or a set time
@@ -272,7 +273,8 @@ removed, never names. No photos of children. Calm UI. US spelling. No em dashes.
 1. Foundations: gate and flag, the board on the live room engine, desks and seating, quick sign-in, projector view,
    laptop and tablet layouts, Pause screens.
 2. Handouts and lesson plans: lesson handouts with instructions, lesson plans and the lesson plan builder, groups, teams,
-   order, grading choice, results into Progress and Google Classroom, comments and stickers.
+   order, grading choice, results into Progress and Google Classroom, comments and stickers (on Hub handouts and on work
+   assigned from Classroom that has a card of its own on the desk).
 3. Live class: live desks and cursors, hands and hall pass, supports, the day plan through the chat, aides and sub links.
 4. Student side: notebook, reading from the desk, K-2 mode, absent and at-home students, parents' view (all built).
 5. Beyond the day: week plans, due dates, copying plans (5a, built), onboarding, Needs a look and Oomba follow-ups (5b,

@@ -95,15 +95,24 @@ router.get('/api/game-folders/save', requireUser, (req, res) => {
 });
 // Any kind of item into a collection (docs/decisions.md "One My library (29 Nov)"; services/game-folders.js addItem): one
 // of one's own things, or one a colleague shared with one's school. { folderId, kind, id }. (Before /:id, which it would match.)
+// A row of My library dragged onto a collection comes here too (public/js/library-drop.js, docs/decisions.md "My library:
+// no All my lessons row, drag into collections (29 Nov)"): the answer names the collection for its "Added to <name>".
 router.post('/api/game-folders/items', requireUser, rateLimit('game-folder', 120, 3600e3), (req, res) => {
   const x = b(req), r = F.addItem(req.user, String(x.folderId || ''), String(x.kind || ''), String(x.id || ''));
-  r.ok ? res.json({ ok: true, already: !!r.already }) : fail(req, res, r);
+  r.ok ? res.json({ ok: true, already: !!r.already, folder: { id: r.folder.id, name: r.folder.name } }) : fail(req, res, r);
 });
 router.post('/api/game-folders/order', requireUser, rateLimit('game-folder-order', 600, 3600e3), (req, res) => { const r = F.orderFolders(req.user, b(req).ids); r.ok ? res.json({ ok: true }) : fail(req, res, r); });
 router.post('/api/game-folders', requireUser, rateLimit('game-folder', 120, 3600e3), (req, res) => {
   const r = F.createFolder(req.user, b(req).name);
   if (!r.ok) return fail(req, res, r);
   if (b(req).gameId) { const a = F.addGame(req.user, r.folder.id, b(req).gameId); if (!a.ok) return fail(req, res, a); return res.json({ ok: true, folder: { id: r.folder.id, name: r.folder.name }, toast: req.t('folders.savedTo', { folder: r.folder.name }) }); }
+  // A My library row dropped on "+ New collection" (library-drop.js): the new collection holds it. One the person may not
+  // put in a collection leaves no empty collection behind.
+  if (b(req).kind && b(req).id) {
+    const a = F.addItem(req.user, r.folder.id, String(b(req).kind), String(b(req).id));
+    if (!a.ok) { F.deleteFolder(req.user, r.folder.id); return fail(req, res, a); }
+    return res.json({ ok: true, folder: { id: r.folder.id, name: r.folder.name }, toast: req.t('myLibrary.drop.added', { folder: r.folder.name }) });
+  }
   res.json({ ok: true, redirect: backTo(req, r.folder.id) });
 });
 router.post('/api/game-folders/:id', requireUser, (req, res) => { const r = F.renameFolder(req.user, req.params.id, b(req).name); r.ok ? res.json({ ok: true }) : fail(req, res, r); });

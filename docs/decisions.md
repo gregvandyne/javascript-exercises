@@ -18470,6 +18470,209 @@ centre starts the set, six loads each (with the old screenshot it reached a list
 other screens (who's playing, the student's page, the teacher's list, a set under way) and Algebra Builder's have no
 button under another one; Algebra Builder's hidden Start again sits under Check on purpose (visibility hidden).
 
+## Audit 7c: Hub fixes (29 Nov)
+
+Audit 7c ran the Hub on staging at 301bdfb0 (29 Nov, 15:13 to 15:44 UTC). Privacy (watching, the notebook, cross-school
+aides) passed and is unchanged. Each fix has a test that fails on that commit (`tests/unit/homeroom-audit7c.test.js`,
+`tests/unit/homeroom-audit7c-browser.test.js`).
+
+1. Comments and stickers on Classroom-assigned work. `setFeedback` looked the card up with `handoutOf`, which only finds
+   Hub handouts, so a finished card assigned from the class page got 404 ("This Hub isn't available"). We chose to
+   support it rather than hide the button: `homeroom_feedback` is keyed by the class lesson (not by `homeroom_handouts`),
+   and the desk, the board and the Progress overview already read it by class lesson for every card. `feedbackTarget`
+   accepts a Hub handout or a Classroom lesson whose desk card is its own (one game, Manipulatives set, Grammar Lab or
+   Reading step: `classRows`, not a lesson page). Same rules: the class's teachers and aides, that student's desk,
+   finished work, the comment rules. The lesson page's note no longer needs a `homeroom_handouts` row (it shows only
+   the student's own note, which exists only where `setFeedback` allowed it). A Classroom lesson of several steps opens
+   the lesson page, has no card feedback, and the board never offered the button on it.
+2. Renew on an invite nobody has taken yet: `renew` only looked at active rows, so it said notFound. It now answers
+   `aideNotYet` (409, "They haven't accepted the invite yet... remove the invite or make a new link").
+3. A shared-device desk reloaded after End class: End class ends the class's device sessions, so the reload was a
+   signed-out request for the desk, which falls through to the site's 404 with the layout's "You were signed out".
+   `auth.js` now keeps which class an ended session was a device session of (`req.endedDevice`), and the desk's gate
+   sends exactly that case to `/hr?ended=1` (as the open desk already does from its poll). Any other signed-out visit
+   keeps the 404 (it never says whether a class exists), and so does an archived class. `homeroom-signin.test.js` had
+   pinned the old 404 for an ended shared-device session; those assertions now expect `/hr?ended=1` (Not you? Switch,
+   which deletes the session outright, still gets the 404; its own button already goes to `/hr#code`).
+4. "Working" and "last activity 60 minutes ago" for a student who had just signed in: `homeroom-pulse.js` sent
+   `idle: 3600` when the page had no input yet (a "never" written as an hour), and the server stored
+   `inputAt = at - 3,600,000`. The pulse now sends `idle: null`; the server keeps the input it already knew in this live
+   class, or 0 on a fresh start. `statusOf` says At desk (not Working) until the first input, and Look says "Just signed
+   in" (first 2 minutes) or "arrived ..., no activity yet" instead of a made-up last activity. A number still means
+   seconds since the last input.
+5. French (and every locale) desk panel: the strings were not hard-coded; the keys were missing from the locales, so they
+   fell back to English. Translated in all 11 locales: the desk panel (`js.homeroom-helpers` att, k2, supports, sup,
+   handouts, notebook, look), the catalog (`homeroom.catalog`: the search box and its filters), the teacher's area label
+   (`js.manip-room.teacherArea`, `teacherAreaNote`), and the board's attendance words and desk-menu labels
+   (`js.homeroom-live.att`, `js.homeroom.att`, `js.homeroom.helpers`, `js.homeroom.k2.on/off`); en-GB: Favourites. No
+   other hard-coded English was found in the Hub's scripts. Still untranslated (fallback to English, as before): about
+   570 other Hub keys per locale (the aides and sub-link sheets, "While you were out", reading, parents' view, the K-2
+   and ask-from-home parts of the desk, the selection toolbar's words). They need a translation pass of their own.
+6. "Your teacher can see your screen" sat at a fixed 16 px from the bottom, centred, over the dock (Library at 1024).
+   `homeroom-desk.js placeSee` puts it 10 px above the dock's measured top (any width, K-2, longer words) and back to
+   the bottom where the dock steps aside (a game on a phone).
+7. `/see` for a student already in view toasted "Asked to see their screen". The route now words the toast from the
+   result: in the room, or already allowed, "their screen is already in view".
+8. The selection toolbar (z-index 58) could sit under "While you were out" (65) at 1280. `place()` now moves it beside
+   the card (away from its side, so Hebrew and Arabic too), or below it when there is no room.
+9. `/hr` name buttons used `overflow-wrap: anywhere`, which broke "CosmicBeaver17" mid-word. Names now wrap only
+   between words; a word too wide shrinks to 70 %, then ends in an ellipsis with the full name as the button's title.
+10. Tour step 6 read "from Students sign in in the ⋯ menu". Reworded in every locale: "...type the quick sign-in code.
+    You'll find it under Students sign in, in the ⋯ menu."
+
+## Smoke: new cards by id, not by count (29 Nov)
+
+The chat shows only its latest turns, so once the smoke teacher's history was full (a day of staging runs), a new card
+pushed an old one out and counting cards stopped working: J2 waited for a question count that never rose and failed
+although Oomba had answered in 2 s; J7 waited the same way for the worksheet's done card. The smoke tests now note the
+ids already on screen and wait for a card with a new id (`helpers.js idsIn/newId/byId`, J5 build, J6/J7
+`make-in-chat.js`), and J2's question carries its own mark for the run. Tests only; the chat is unchanged.
+
+## My library: no All my lessons row, drag into collections (29 Nov)
+
+The owner, on an iPhone (a class's Lessons tab, My library): "Can we also get rid of the all my lessons folder since that
+is what clicking into my library does now." and "Can we also allow dragging and dropping lessons/activities into folders
+here?", then "Make sure dragging works on both mobile and desktop." The screenshot also showed "Changed 12 minu..." cut
+off and Oomba's bubble over the "Math" collection's count.
+
+- **No All my lessons (All my games).** Gone from the phone's Collections list and from a grown-up's or teacher's Build
+  sidebar: My library is that list. Build now opens on My library (routes/game-shelf.js `picked`); its game rows keep
+  what the Build card had that the library row lacked: the Builder's chips (building, ready, an update waiting, the
+  reviewer's note: studio.js `chips`), + Assign for one's published game or a draft with a saved version, Play for that
+  draft and Rename (build.js) in ⋯. Kids and students have no My library, so their Build keeps All my games. The old
+  address (`?view=all`, bookmarks and links already sent) answers 302 to My library's Games
+  (`?view=library&type=games`) on the class page and on Build (`shelfRedirect`); the sidebar's in-place fetch follows
+  it. The strings only that row used (`folders.phone.allSub`, `allEmpty` and their teacher forms) are removed.
+- **Drag into collections** (public/js/library-drop.js). Every row of My library (every kind) can be dropped on one of
+  one's own collections: the sidebar's folders on wider screens (`data-drop-folder`), the phone's Collections rows
+  (`data-ml-drop`), and "+ New collection" (`data-ml-drop-new`: it asks the name in the app's own dialog, then POST
+  /api/game-folders with `{ name, kind, id }` makes the collection holding it; an item that may not be collected leaves
+  no empty collection). A colleague's shared collection is never a target, and the server refuses it anyway (404). A
+  drop uses the collections' own add endpoint (POST /api/game-folders/items `{ folderId, kind, id }`, which now also
+  answers the collection's name): no duplicates ("Already in Math"), the count goes up in place, and "Added to Math"
+  comes with Undo (POST /api/game-folders/:id/items/delete). One pointer-events drag for every input, not HTML5 drag
+  and drop (Safari and Firefox each do their own, touch screens none): a mouse or trackpad drags after 5px; a finger or
+  pen holds still 400 ms first, so a tap still opens the row and a swipe still scrolls (a move before then ends it).
+  While held: the row fades, a small picture follows (kept on screen), every target is outlined and the one under the
+  pointer lights up; near the top or bottom edge (under the top bar, over the tab bar) the page scrolls, so the phone's
+  collections below a long list can be reached; the page does not scroll under the finger (a non-passive touchmove),
+  the row has `touch-action: pan-y`, `-webkit-touch-callout: none` and, on touch screens, `user-select: none`, and a
+  long press's context menu is stopped; Escape or letting go elsewhere puts it back. A screen reader hears "picked up"
+  and the result (the toasts' live region). Reordering inside a collection is untouched (those lists carry no
+  `data-ml-drag`; reorder.js and folder-drop.js as before). The keyboard's and screen reader's way stays ⋯ › Save to
+  collection; a Space / arrows / Enter drag was not added.
+- **Polish.** A row's meta line ("Changed 12 minutes ago") and subtitle wrap between words instead of ending in "...".
+  The phone's collection rows keep their end clear for the closed bubble (`[data-oc-lane]`: 76px at the inline end while
+  the bubble shows), and companion.js `dodge` leaves those rows be, so the bubble no longer sits on a count or chevron
+  (before, every row above was a link too, so it could not rise clear of them).
+
+Tests: tests/unit/library-drop.test.js (the redirects, a kid's All my games, rows' kind and id, own collections only as
+targets, every kind through the add endpoint, no duplicates, Undo, a shared collection refused, New collection) and
+tests/unit/library-drop-browser.test.js (a mouse drag at 1280 with the page scrolling up to the sidebar, Undo, twice
+is once, a click still opens; a pen; a shared collection never lights up; iPhone 13 touch: long press, scroll to the
+collections, drop, Undo, no scroll or selection while held; a tap opens; a swipe scrolls with no drag; New collection;
+Pixel 7 and a 1024 touch tablet; the meta line, the bubble and Hebrew dark at 390). The tests that expected the row
+(folders-phone, folders-sidebar and its browser test, teachers-say-lessons, companion-build-audit5/6 and the audit 5
+browser test, tests/e2e/shelf-card-buttons.spec.js) now expect My library and the redirect, citing this request. Not
+provable here: iOS Safari's own long-press behaviour (no WebKit); its CSS is checked in Chromium.
+
+## Hub catalog: My library section (29 Nov)
+
+The owner, on the Hub's catalog sheet: "Activities you've built should show here. Or maybe a My Library section here
+above the Lessons and Lesson plans." The catalog now has a **My library** section directly above "Lessons and lesson
+plans": the teacher's own things that the Hub can hand out, newest change first. It is drawn from the one My library
+(`services/my-library.js libraryOf`, PR #749), not a second list: `services/homeroom-library.js hubLibrary` narrows it to
+what a Hub handout supports, and `routes/homeroom.js catalogHtml` draws it with the same cards, the first four and
+"See all N" as every section.
+
+- **Included:** the teacher's own Builder games that can go on a desk (handed out as any game); their activities of the
+  set games (Arithmetic Lab, Time Master, Algebra Builder, Crossword, Mistake Hunt...), pick `A:<set>`, handed out as
+  that game opening at the activity (`homeroom-handouts.js handOut` with `setId`: the options the game's Assign page
+  sends, `chapter=<set>&lock=1`, the activity's own name on the desks; once per desk, beside the game's free play); their
+  Classroom lesson plans of the class's school, pick `P:<lesson>`, handed out as the class page assigns a lesson plan
+  (`handOutPlan`: `lessons.js assign` to exactly those students, a due day; desks show it as a lesson plan from
+  Classroom, every step in its order, and Classroom changes or removes it).
+- **Left out** (the Hub can't hand them out): Manipulatives boards (the Hub hands out a tool's live room, not a saved
+  board), Figures worksheets and tests (Figures is My desk only in the Hub), books the teacher made (Reading hands out
+  Story Library books), live quiz sets (hosted live, already under Live games), rubrics, and what colleagues share read
+  only (a colleague's lesson plan is copied first, then assigned). Hub lessons (the Hub's own lesson plans) stay where
+  they were, under Lessons and lesson plans.
+- **Tapping** a card does what the same kind does elsewhere in the catalog: the yellow bar asks where (a desk, a group,
+  a team or Whole class), then the hand-out sheet (a lesson plan's has only the due day, since the plan has its own steps
+  and grading). An activity or a lesson plan never goes on My desk (a toast says so). Select picks them like any card.
+- **Filters:** the search reads the title and what it is ("Arithmetic Lab activity · 10 problems"); the grade select
+  reads the game's grades where the shelf has them (none: every grade keeps it, as other cards without grades); the
+  chips: Games (games and activities), Lesson plans (lesson plans), My lessons (all of it), a subject chip (an
+  activity's game's subject). Nothing matching hides the section; a game in My library is not shown again under All my
+  lessons (the catalog shows each card once).
+- **Empty library:** the section is not there at all, like every empty section (no "make something" line: Lessons and
+  lesson plans right under it already has Build a lesson and Build a lesson plan).
+- The teacher's own things only; students never get the catalog; titles are the teacher's own words and nothing here
+  is sent to an AI. Strings: `js.homeroom.lib`, `js.homeroom-multi.kind.activity/plan`, `planNote`,
+  `homeroom.errors.noPlanHere/planInClass`, in all 12 locales; the section's title is `myLibrary.title`.
+- Tests: `tests/unit/hub-library.test.js`, `tests/unit/hub-library-browser.test.js` (iPhone 13 sheet, desktop dark,
+  tablet RTL).
+
+## Manipulatives: explanations match the student's boards (29 Nov)
+
+The owner, on an iPhone (oomba.ai, Hub, the practice task "Two ways to make a number" on Rekenreks): Way 1 was 1 + 6,
+Way 2 was 4 + 3, Check said Correct, and the card said "1 + 6 = 7 and 2 + 5 = 7. Moving a bead from one row to the
+other changes the parts, but the total stays 7." In the owner's words: **"The explanation here doesn't match what is on
+the rekenreks."**
+
+Why: a practice task's explanation (`explain`) is a template in the task's file (public/js/manip-tasks/<tool>.js),
+filled once per variation from the generator's own numbers, before the student does anything. Way 1 is fixed by the
+prompt (1 on the top row, so 1 + 6), but Way 2 is any other split; the template filled it with the generator's example
+(2 + 5, also the second hint's "like 2"). The card (manip-task-play.js) showed that text after any right Check, and
+Read to me read the same. It was never read from the boards, and not written by a teacher or the AI (the AI drafts
+make boards with steps; they have no explanations).
+
+The rule now, for every Manipulatives task with an explanation, in every tool:
+
+- **Never a false fact about the student's work.** A task whose right answers can differ has `explainFrom(board)`: at
+  a right Check the explanation is built from the board that was checked (manip-task-kit.js `explainOf`, kept with the
+  result, so moving beads afterwards changes nothing). The owner's boards now give "1 + 6 = 7 and 4 + 3 = 7. Moving
+  beads from one row to the other changes the parts, but the total stays 7."
+- **Otherwise a general explanation**, true of every right answer. Where it names an arrangement the student may have
+  built differently it says so: "For example, 1 + 6 = 7 and 2 + 5 = 7. ...". It is what shows when the board can't be
+  read, and after a wrong Check.
+- **Wrong answers:** the card shows the explanation only once every hint was shown (as before: the last hint already
+  shows the way), and then always the general one, never built from a board that was wrong. The Not yet line is
+  unchanged (what to look at, never the answer).
+- **Read to me** reads the card's text (one function, `whyText`, for both).
+- **AI drafts:** no explanation text exists there (sanitizeDraft builds items, answer keys and steps). The drafting
+  prompt now also says steps never describe what the students made or their answers, nor invent their numbers. The
+  privacy and screening rules (names, word checks) are unchanged.
+
+Checked, every tool's practice tasks (300; the ones whose board checks accept more than one board, then each
+explanation read by hand):
+
+| Tool | Task | Was | Now |
+|---|---|---|---|
+| Rekenreks | Two ways to make a number | Way 2 = the generator's split | from the boards |
+| Rekenreks | Make a number three ways | Way 2 = the generator's split | from the board |
+| Rekenreks | Subtract to the benchmark | "You took away 3 to reach 10" (how, not on the board) | "Taking away 3 reaches 10" |
+| Linking cubes | Build and break a number | Way 2's sticks | from the board |
+| Color tiles | Same area, different perimeter | Rectangle 2's sides | from the board |
+| Color tiles | Odd and even areas | the generator's rectangle (12: 2 by 6 or 3 by 4) | from the board |
+| Number rods | Rod staircase; Trains for a rod; Equivalence trains | the other trains | from the boards |
+| Money | Make an amount of cents; Make change challenge | the coins without a half dollar | the coins on the board |
+| Money | Two ways to pay | "Way 1 uses 7" (dimes and pennies can be more) | the coins counted on each mat |
+| Number lines | Jump to add | jumps via 10 (any two jumps pass) | the student's jumps |
+| Number lines | Fraction between fractions | the next eighth | the student's dot(s) |
+| Fraction circles | Decimal switch challenge | "3 pieces of 1/5" | "For example, ..." |
+| Fraction tiles | Percent tiles switch | the second row's tiles | "for example 4/10" |
+
+The other explanations state facts true of every right board (the sum, the number, a fact about the pieces), or the
+board's checks accept only one arrangement; they are unchanged. Two-color counters, base-ten blocks, place-value disks,
+bar models, algebra tiles, the xy board, the geoboard, pattern blocks, the hundred board and the clock needed nothing.
+The live room's Check my answers shows right or not only (no explanation).
+
+Tests: manip-explain.test.js (the owner's boards, a swap 6 + 1 and 3 + 4, every total and every split, a wrong Check,
+every open task's solution read from its board, other right boards on number rods and the number line naming only
+numbers that are there); manip-explain-browser.test.js (Chromium: the owner's taps at phone 390, iPhone emulation, and
+1366, the card and Read to me; screenshots at CSS scale). No new strings (the task texts are English, like the library).
+
 ## Arithmetic Lab: wrong only on Check (29 Nov)
 
 Owner (29 Nov, on an iPhone, a Guided 980 + 631 showing ✓ 1 ✗ 1): "Arithmetic lessons are too strict. A question should

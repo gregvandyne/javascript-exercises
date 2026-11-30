@@ -51,6 +51,8 @@ import { taskOf } from '../../public/js/manip-tasks.js';
 import { unitOf } from '../../public/js/homeroom-lesson-make.js';
 import * as GLA from './grammar-lab-assign.js';
 import * as GL from './grammar-lab.js';
+import * as SA from './set-assign.js';
+import { tEn } from '../i18n/index.js';
 
 const ok = (x = {}) => ({ ok: true, ...x });
 const fail = (code, x = {}) => ({ ok: false, code, ...x });
@@ -189,7 +191,8 @@ function gameInfo(cache, id, locale) {
   return cache.get(id);
 }
 /** Title as students see it: an Oomba game in their language, a teacher's own game by its name, a lesson by its own. */
-const titleOf = (r, g) => (r.hl || r.step_kind === 'story' ? r.title : g && g.source === 'seed' ? g.title : r.title || (g ? g.title : ''));
+// (an official game opening at one of the teacher's activities, chapter=<set>: the activity's own name, as Classroom names it)
+const titleOf = (r, g) => (r.hl || r.step_kind === 'story' || (r.title && /(^|&)chapter=s-/.test(r.options || '')) ? r.title : g && g.source === 'seed' ? g.title : r.title || (g ? g.title : ''));
 /** A lesson's card: how many of what ('words' for Crossword, 'cards' for Flashcards, else 'problems'). */
 const lessonOf = (r, g) => (r.hl ? { lesson: true, n: r.problems || 0, unit: unitOf(g && g.slug) } : {});
 /** step_progress for these handouts: Map 'clId:userId' -> row. */
@@ -322,15 +325,26 @@ export function feedbackFor(clId, userId) {
   const r = q.get('SELECT * FROM homeroom_feedback WHERE class_lesson_id=? AND user_id=?', String(clId || ''), String(userId || ''));
   return r ? { comment: r.comment, sticker: STICKERS[r.sticker] ? r.sticker : '', src: stickerSrc(r.sticker), at: r.updated_at } : null;
 }
+/** What a comment and sticker may go on (docs/decisions.md "Audit 7c: Hub fixes"): a Hub handout of this class, or
+ *  work assigned from Classroom that the desk shows as a card of its own (classRows: a lesson of one game, Manipulatives
+ *  set, Grammar Lab or Reading step). Both are class lessons (homeroom_feedback is keyed by class_lessons), so the desk,
+ *  the board and the lesson page show it the same way. A Classroom lesson of several steps opens the lesson page and has
+ *  no card feedback (the board offers no button on it). -> { class_lesson_id, lesson_id, cls? } | null */
+function feedbackTarget(c, clId) {
+  const h = handoutOf(c, clId); if (h) return h;
+  const id = String(clId || ''), r = id ? classRows(c.id).find(x => x.id === id) : null;
+  return r && !r.page ? { class_lesson_id: r.id, lesson_id: r.lesson_id, cls: true } : null;
+}
 /**
  * The teacher's comment and sticker on a student's finished handout: { comment (at most COMMENT_MAX, cleaned, the
  * site's word and personal-information rules), sticker (one of STICKERS or '') }; both empty removes it. Only on a
- * handout of this class that is on that student's desk and finished. The class's teachers only. -> { ok, feedback }
+ * handout of this class (or Classroom work with a card of its own: feedbackTarget) that is on that student's desk and
+ * finished. The class's teachers only. -> { ok, feedback }
  */
 export function setFeedback(u, c, clId, studentId, { comment = '', sticker = '' } = {}) {
   // (step 3c: an aide leaves comments and stickers too)
   if (!H.canHelp(u, c, ['aide'])) return fail(H.helperRole(u, c) ? 'forbidden' : 'notFound');
-  const h = handoutOf(c, clId); if (!h) return fail('notFound');
+  const h = feedbackTarget(c, clId); if (!h) return fail('notFound');
   const sid = String(studentId || '');
   if (!H.studentsOf(c.id).some(s => s.id === sid) || !L.assignedTo(h.class_lesson_id, sid)) return fail('notOnDesk');
   if (typeof comment !== 'string' || comment.trim().length > COMMENT_MAX) return fail('commentLong');
@@ -387,10 +401,11 @@ export function studentsFor(c, to) {
 export const openCount = classId => q.get('SELECT COUNT(*) n FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL WHERE h.class_id=?', classId).n;
 /** Students of the class who already have this game open in the class as free play (a handout, or one made in
  *  Classroom; a Homeroom lesson of the game is its own thing: services/homeroom-lessons.js checks those), among ids. */
-function alreadyHave(c, gameId, ids) {
+function alreadyHave(c, gameId, ids, setId = null) {
+  // (setId: one activity of a set game, which is its own thing beside the game's free play and its other activities)
   const open = q.all(`SELECT cl.id FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id AND l.kind='game' JOIN lesson_steps s ON s.lesson_id=l.id AND s.kind='game'
     LEFT JOIN homeroom_handouts h ON h.class_lesson_id=cl.id
-    WHERE cl.class_id=? AND cl.removed_at IS NULL AND s.game_id=? AND h.hr_lesson IS NULL`, c.id, gameId);
+    WHERE cl.class_id=? AND cl.removed_at IS NULL AND s.game_id=? AND h.hr_lesson IS NULL${setId ? ' AND s.options LIKE ?' : ''}`, c.id, gameId, ...(setId ? [`%chapter=${setId}%`] : []));
   if (!open.length) return [];
   const picks = L.picksIn(c.id);
   return ids.filter(id => open.some(r => !picks.has(r.id) || picks.get(r.id).has(id)));
@@ -400,7 +415,7 @@ function alreadyHave(c, gameId, ids) {
  * ('HH:MM', optional; needs dueAt), tz (the teacher's browser's zone, for a school without one) }.
  * The class's teachers only (the Homeroom gate). -> { ok, classLesson, handout } | { ok: false, code, count? }
  */
-export function handOut(u, c, { gameId, to, instructions = '', order = 'in', grade = 'completion', dueAt = null, dueTime = null, tz = '' } = {}) {
+export function handOut(u, c, { gameId, setId = '', to, instructions = '', order = 'in', grade = 'completion', dueAt = null, dueTime = null, tz = '', t = tEn } = {}) {
   if (!H.canUseClass(u, c)) return fail('notFound');
   const due = dueOf({ dueAt, dueTime, tz }); if (!due.ok) return due;
   if (!['in', 'any'].includes(order)) return fail('badOrder');
@@ -408,19 +423,26 @@ export function handOut(u, c, { gameId, to, instructions = '', order = 'in', gra
   if (typeof instructions !== 'string' || instructions.trim().length > INSTRUCTIONS_MAX) return fail('tooLong');
   const text = cleanInstructions(instructions);
   const bad = textProblem(text); if (bad) return fail(bad);
-  const g = games.getGame(String(gameId || ''));
+  // One of the teacher's own activities (a set of an official set game: the Hub catalog's My library,
+  // services/homeroom-library.js): that game opening at the set, with the options its Assign page sends.
+  const set = setId ? q.get('SELECT id, game_id, owner_id FROM game_sets WHERE id=?', String(setId)) : null;
+  if (setId && (!set || set.owner_id !== u.id)) return fail('pickGame');
+  const g = games.getGame(String(set ? set.game_id : gameId || ''));
   if (!handable(u, g)) return fail('pickGame');
+  const sa = set ? SA.setAssign(t, g, SA.setOptions(set.id)) : null;
+  if (set && !(sa && sa.what)) return fail('pickGame');
   const who = studentsFor(c, to); if (!who.ok) return who;
   if (openCount(c.id) >= HANDOUTS_MAX) return fail('tooManyHandouts');
-  const have = alreadyHave(c, g.id, who.all);
+  const have = alreadyHave(c, g.id, who.all, set ? set.id : null);
   if (have.length) return fail('alreadyOnDesk', { count: have.length });
-  const r = F.assignGame(u, c.id, g.id, { dueAt: dueAt || null, students: who.students, body: text, again: true });
+  const r = F.assignGame(u, c.id, g.id, { dueAt: dueAt || null, students: who.students, body: text, again: true,
+    ...(sa ? { options: sa.opts, title: sa.title, ...(sa.summary ? { summary: sa.summary } : {}) } : {}) });
   if (!r.ok) return r;
   q.run('INSERT INTO homeroom_handouts(class_lesson_id, class_id, in_order, grade, target, created_by, created_at) VALUES (?,?,?,?,?,?,?)',
     r.classLesson.id, c.id, order === 'in' ? 1 : 0, grade, who.target, u.id, now());
   setDue([r.classLesson.id], due);
-  audit(u.id, 'homeroom.handout', c.id, { classLesson: r.classLesson.id, game: g.slug || g.id, target: who.target, students: who.all.length, order, grade });
-  return ok({ classLesson: r.classLesson, game: g, students: who.all.length });
+  audit(u.id, 'homeroom.handout', c.id, { classLesson: r.classLesson.id, game: g.slug || g.id, ...(set ? { set: set.id } : {}), target: who.target, students: who.all.length, order, grade });
+  return ok({ classLesson: r.classLesson, game: g, students: who.all.length, ...(sa ? { title: sa.title } : {}) });
 }
 /**
  * Hand out Manipulatives practice (docs/decisions.md "Manipulatives: tasks you can practice and assign"): { tasks (task
@@ -475,6 +497,24 @@ export function handOutGrammar(u, c, { key, to, instructions = '', order = 'in',
   setDue([r.classLesson.id], due);
   audit(u.id, 'homeroom.handout', c.id, { classLesson: r.classLesson.id, grammar: key, n: r.n, target: who.target, students: who.all.length, order, grade });
   return ok({ classLesson: r.classLesson, title: r.title, n: r.n, students: who.all.length });
+}
+/**
+ * Hand out one of the teacher's own Classroom lesson plans (the Hub catalog's My library, services/homeroom-library.js):
+ * { lessonId, to, dueAt }. It is assigned as the class page assigns a lesson plan (services/lessons.js assign: their own,
+ * of the class's school, once in a class), to exactly these students, so desks show it as any lesson plan from Classroom
+ * (its card opens the lesson page, every step in its order; Classroom changes or removes it). A lesson plan has its own
+ * steps and grading, so there are no instructions, order or grading here, and its due is a day.
+ * -> { ok, classLesson, title, students } | { ok: false, code }
+ */
+export function handOutPlan(u, c, { lessonId, to, dueAt = null } = {}) {
+  if (!H.canUseClass(u, c)) return fail('notFound');
+  const l = L.getLesson(String(lessonId || ''));
+  if (!l || l.kind !== 'lesson' || l.archived_at || l.owner_id !== u.id || l.school_id !== c.school_id) return fail('noPlanHere');
+  const who = studentsFor(c, to); if (!who.ok) return who;
+  const r = L.assign(u, c.id, l.id, { dueAt: dueAt || null, students: who.students });
+  if (!r.ok) return fail(r.code === 'alreadyAssigned' ? 'planInClass' : r.code);
+  audit(u.id, 'homeroom.planHandout', c.id, { classLesson: r.classLesson.id, lesson: l.id, target: who.target, students: who.all.length });
+  return ok({ classLesson: r.classLesson, title: l.title, students: who.all.length });
 }
 export const handoutOf = (c, clId) => q.get(`SELECT h.*, cl.lesson_id FROM homeroom_handouts h JOIN class_lessons cl ON cl.id=h.class_lesson_id AND cl.removed_at IS NULL
   WHERE h.class_lesson_id=? AND h.class_id=?`, String(clId || ''), c.id) || null;
@@ -534,8 +574,9 @@ L.onLessonWait((u, cl, t) => {
 // ---------------------------------------------------------------- the teacher's note on the lesson page (step 2c)
 // A student opening their own finished handout's lesson page sees the comment and sticker their teacher left. Only
 // their own (never a classmate's).
+// (a Hub handout or work assigned from Classroom: feedbackTarget; only a comment the class's teachers left there exists)
 L.onLessonNote((u, cl) => {
-  if (!u || !cl || !q.get('SELECT 1 FROM homeroom_handouts WHERE class_lesson_id=?', cl.id)) return null;
+  if (!u || !cl) return null;
   const f = feedbackFor(cl.id, u.id);
   return f && (f.comment || f.src) ? f : null;
 });

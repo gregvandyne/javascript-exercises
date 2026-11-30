@@ -2464,7 +2464,27 @@
         "countHint": "De 1 a 10 perguntas para cada aluno.",
         "preview": "Experimentar"
       },
-      "endConfirmTools": "Encerrar a aula para todos? As carteiras e a área do professor ficam como estão. Os manipuláveis nas carteiras ({tools}) saem e a sala deles termina."
+      "endConfirmTools": "Encerrar a aula para todos? As carteiras e a área do professor ficam como estão. Os manipuláveis nas carteiras ({tools}) saem e a sala deles termina.",
+      "att": {
+        "absent": "Ausente hoje",
+        "home": "Em casa"
+      },
+      "helpers": {
+        "aides": "Auxiliares",
+        "subMenu": "Link do substituto para hoje",
+        "simpler": "Palavras mais simples",
+        "supports": "Apoios",
+        "deskMenu": "{name}: apoios e mesa"
+      },
+      "k2": {
+        "on": "Sim",
+        "off": "Não"
+      },
+      "lib": {
+        "notMine": "As atividades e os planos de aula de Minha biblioteca vão para as carteiras dos alunos. Toque numa carteira, num grupo ou em Turma inteira.",
+        "planEyebrow": "Plano de aula · do Classroom",
+        "planLead": "Ele chega às carteiras como está no Classroom: cada passo na sua ordem, avaliado como o plano diz."
+      }
     },
     "stories": {
       "needIdea": "Escreva sua ideia primeiro (poucas palavras bastam).",
@@ -3902,6 +3922,17 @@
       "share": {
         "save": "Salvar como modelo"
       },
+      "draft": {
+        "eta": {},
+        "step": {
+          "check": {},
+          "ai": {},
+          "build": {},
+          "save": {}
+        },
+        "err": {},
+        "fallback": {}
+      },
       "save": {
         "name": "Nome do modelo",
         "what": "Um modelo é um ponto de partida limpo: ao abrir, ou ao abrir uma sala com ele, você sempre recebe uma cópia nova. Este quadro continua sendo salvo enquanto você trabalha.",
@@ -3958,7 +3989,9 @@
       "endTitle": "Encerrar esta sessão?",
       "endConfirm": "Depois disso, os alunos não podem mudar os seus quadrados. Pode reabrir a sala mais tarde com o mesmo código.",
       "endConfirmHr": "A ferramenta sai de todas as carteiras. Os alunos mantêm o seu trabalho.",
-      "pushNoKey": "Escreva primeiro as respostas nas suas caixas de resposta para que os alunos possam verificar o trabalho."
+      "pushNoKey": "Escreva primeiro as respostas nas suas caixas de resposta para que os alunos possam verificar o trabalho.",
+      "teacherArea": "Área do professor",
+      "teacherAreaNote": "todos veem isto"
     },
     "figures-editor": {
       "undo": "Desfazer",
@@ -6125,7 +6158,8 @@
         "stuck": "Travado",
         "typing": "Digitando",
         "working": "Trabalhando",
-        "here": "Na mesa"
+        "here": "Na mesa",
+        "absent": "Ausente hoje"
       },
       "hand": {
         "question": "Pergunta",
@@ -6230,10 +6264,22 @@
           "comingOff": "Aviso tirado da mesa de {name}"
         },
         "toolNow": "Aberto agora · prática livre",
-        "toolOn": "Na carteira · prática livre"
+        "toolOn": "Na carteira · prática livre",
+        "justIn": "Acabou de entrar",
+        "noInput": "chegou {when}, ainda sem atividade"
       },
       "att": {
-        "lead": "Marque quem está presente na sala, ausente ou estudando em casa hoje. Você vê a tela de quem está marcado como Presente ou entrou pelo login da turma. Mesas ausentes ficam fora das contagens."
+        "lead": "Marque quem está presente na sala, ausente ou estudando em casa hoje. Você vê a tela de quem está marcado como Presente ou entrou pelo login da turma. Mesas ausentes ficam fora das contagens.",
+        "title": "Presença",
+        "counts": "{here} presentes · {absent} ausentes · {home} em casa",
+        "of": "{name}: presente, ausente ou em casa",
+        "here": "Presente",
+        "absent": "Ausente hoje",
+        "home": "Em casa",
+        "hereShort": "Presente",
+        "absentShort": "Ausente",
+        "homeShort": "Casa",
+        "nAbsent": "{count} ausentes"
       },
       "see": {
         "room": "{name} está na sala (login da turma, ou marcado como Presente), então você vê a tela. A mesa mostra que você pode ver.",
@@ -6347,7 +6393,7 @@
         "oombaTitle": "Peça ao Oomba o plano de hoje",
         "oombaText": "Conte ao Oomba o que você vai ensinar. Ele prepara o plano, e nada vai para as carteiras até você tocar em Usar este plano.",
         "goliveTitle": "Todos para o Hub",
-        "goliveText": "Comece a aula aqui. Em aparelhos compartilhados, os alunos vão a /hr e digitam o código de entrada rápida, em Entrada dos alunos no menu ⋯."
+        "goliveText": "Comece a aula aqui. Em aparelhos compartilhados, os alunos vão a /hr e digitam o código de entrada rápida. Ele fica em Entrada dos alunos, no menu ⋯."
       }
     },
     "homeroom-intro": {
@@ -6423,7 +6469,9 @@
         "task": "Prática",
         "tool": "Materiais manipuláveis",
         "reading": "Leitura",
-        "mine": "Minha mesa"
+        "mine": "Minha mesa",
+        "activity": "Atividade",
+        "plan": "Plano de aula"
       },
       "addNote": "Adicionar uma nota",
       "noteFor": "Uma nota para {title}",
@@ -6433,7 +6481,8 @@
       "anyOrder": "Qualquer ordem",
       "orderHint": "Em ordem: uma depois da outra, como acima.",
       "cancel": "Cancelar",
-      "put": "Colocar {count} nas mesas"
+      "put": "Colocar {count} nas mesas",
+      "planNote": "Avaliado como o plano diz"
     },
     "homeroom-livedesk": {
       "label": "Jogo ao vivo",
@@ -6489,8 +6538,8 @@
       "levelLonger": "Este nível teve {n} perguntas em vez de {base}: cada erro soma uma, e um nível termina com duas certas seguidas.",
       "doneElsewhere": "Você já terminou este tema.",
       "doneAdded": "São {base} perguntas, mais {count, plural, one {# por um erro} other {# por erros}}.",
-      "doneAddedRow": "São {base} perguntas, mais {count, plural, one {# por um erro} other {# por erros}} e {extra, plural, one {# para terminar um nível com duas certas seguidas} other {# para terminar níveis com duas certas seguidas}}.",
-      "firstTry": "{n} de {total} certas de primeira"
+      "firstTry": "{n} de {total} certas de primeira",
+      "doneAddedRow": "São {base} perguntas, mais {count, plural, one {# por um erro} other {# por erros}} e {extra, plural, one {# para terminar um nível com duas certas seguidas} other {# para terminar níveis com duas certas seguidas}}."
     },
     "homeroom-helpers": {
       "aideEnds": "Acesso até {day}",
@@ -6501,8 +6550,44 @@
       "aidesLead": "Um auxiliar ajuda no Hub desta turma. Precisa ser da equipe da sua escola e não precisa do plano Professor. O acesso termina depois de um ano, a menos que você renove.",
       "inviteMade": "Envie este link ao seu auxiliar. Ele abre com a própria conta de equipe da sua escola.",
       "att": {
-        "hint": "Presente significa na sala: você vê a tela na aula ao vivo. Mesas ausentes ficam fora das contagens; as tarefas esperam por eles."
-      }
+        "hint": "Presente significa na sala: você vê a tela na aula ao vivo. Mesas ausentes ficam fora das contagens; as tarefas esperam por eles.",
+        "today": "Hoje",
+        "here": "Presente",
+        "absent": "Ausente hoje",
+        "home": "Em casa hoje"
+      },
+      "k2": {
+        "desk": "Mesa da educação infantil ao 2º ano",
+        "hint": "Uma mesa maior e mais simples para alunos pequenos.",
+        "on": "Sim",
+        "off": "Não",
+        "classOn": "Como a turma (sim)",
+        "classOff": "Como a turma (não)"
+      },
+      "supports": "Apoios",
+      "supLead": "Valem para cada tarefa na mesa de {name}. {name} os vê como ferramentas úteis, nunca como um rótulo.",
+      "supLeadAide": "Os apoios de {name}, definidos pelo professor da turma. Só o professor os muda.",
+      "supPrivate": "Os colegas nunca veem os apoios. Um substituto vê só o que precisa, como \"Lê em voz alta\".",
+      "saveSupports": "Salvar apoios",
+      "sup": {
+        "time": "Tempo extra",
+        "timeHint": "Nas partes cronometradas de uma tarefa e no relógio do plano nesta mesa",
+        "off": "Não",
+        "x150": "1,5x",
+        "x200": "2x",
+        "time150": "Tempo extra 1,5x",
+        "time200": "Tempo extra 2x",
+        "read": "Leitura em voz alta",
+        "readHint": "Um botão de alto-falante lê as instruções em voz alta",
+        "simple": "Palavras mais simples",
+        "simpleHint": "Mostra a versão mais simples que você escreve para uma tarefa",
+        "big": "Texto maior",
+        "bigHint": "Texto maior na mesa e nas aulas"
+      },
+      "handouts": "Tarefas nesta mesa",
+      "notebook": "Caderno",
+      "lookAt": "Ver esta mesa",
+      "hasSupports": "{name} tem apoios: {what}"
     },
     "notebook": {
       "teacherReads": "O professor de cada turma pode ler as anotações da aba dessa turma. Suas próprias abas continuam privadas."
@@ -15787,8 +15872,6 @@
       "down": "Descer {name}",
       "libraryNote": "As coleções só organizam seus jogos. Atribua de dentro de uma.",
       "libraryNoteForTeachers": "As coleções só organizam suas aulas. Atribua de dentro de uma delas.",
-      "allSub": "Jogos que você criou",
-      "allSubForTeachers": "Aulas que você criou",
       "sharedSub": "Compartilhada com sua escola",
       "newCollection": "Nova coleção",
       "collectionName": "Nome da coleção",
@@ -15799,9 +15882,7 @@
       "oombaForTeachers": "Aulas da Oomba",
       "oombaSub": "Ver todos os jogos Oomba",
       "oombaSubForTeachers": "Ver todas as aulas da Oomba",
-      "collectionEmpty": "Esta coleção ainda está vazia",
-      "allEmpty": "Você ainda não criou nenhum jogo.",
-      "allEmptyForTeachers": "Você ainda não criou nenhuma aula."
+      "collectionEmpty": "Esta coleção ainda está vazia"
     },
     "liveOpenNow": "Há um jogo ao vivo aberto agora: {title}. Os resultados aparecem aqui quando ele for jogado e encerrado.",
     "liveOpenHost": "Ir para a tela do anfitrião",
@@ -16477,7 +16558,8 @@
       "care3": "Estes termos tratam das figuras que você exporta. O resto da Oomba Academy segue os termos do site.",
       "siteTerms": "Ler os termos do site",
       "back": "Voltar para Figuras"
-    }
+    },
+    "plan": {}
   },
   "manip": {
     "errors": {
@@ -16916,7 +16998,10 @@
       "aideSuspended": "Este auxiliar não é da equipe desta escola, então o acesso não pode ser renovado. Você pode removê-lo.",
       "watchAway": "Alunos marcados como Ausente ou Em casa nunca são observados.",
       "noAsk": "Seu professor não está pedindo para ver sua tela agora.",
-      "noTools": "Os materiais manipuláveis não estão disponíveis agora."
+      "aideNotYet": "O convite ainda não foi aceito, então não há nada para renovar. Você pode remover o convite ou criar um novo link.",
+      "noTools": "Os materiais manipuláveis não estão disponíveis agora.",
+      "noPlanHere": "Esse plano de aula não pode ser distribuído nesta turma.",
+      "planInClass": "Este plano de aula já está nesta turma. Altere-o na página da turma."
     },
     "live": "Ao vivo",
     "desk": {
@@ -17145,7 +17230,18 @@
       "seeAll": "Ver todos ({count})",
       "fewer": "Ver menos",
       "buildLesson": "Criar uma aula",
-      "buildLessonText": "Faça a sua no Builder"
+      "buildLessonText": "Faça a sua no Builder",
+      "open": "Encontrar aulas",
+      "search": "Pesquisar aulas e ferramentas",
+      "tools": "Ferramentas de ensino",
+      "none": "Nenhuma aula corresponde. Tente outra palavra, disciplina ou ano.",
+      "found": "{count, plural, one {# aula ou ferramenta encontrada} other {# aulas e ferramentas encontradas}}",
+      "allMine": "Todas as minhas aulas",
+      "shared": "Compartilhadas comigo",
+      "favorites": "Favoritos",
+      "hostLive": "Conduzir ao vivo",
+      "myDeskOnly": "Minha mesa",
+      "toolLessons": "{tool}: aulas de prática"
     },
     "multi": {
       "select": "Selecionar"
@@ -17160,7 +17256,9 @@
       "inviteText": "Você verá as mesas da turma e o status ao vivo, responderá mãos levantadas e o passe de corredor, olhará a mesa de um aluno e deixará comentários e adesivos. Seu acesso termina depois de um ano, a menos que o professor renove, e o professor pode remover você a qualquer momento."
     },
     "see": {
-      "asked": "Pedido enviado. A tela aparece quando o aluno permitir."
+      "asked": "Pedido enviado. A tela aparece quando o aluno permitir.",
+      "inRoom": "O aluno está na sala, então a tela já está à vista.",
+      "allowed": "O aluno já disse sim, então a tela já está à vista."
     }
   },
   "flash": {
@@ -17281,9 +17379,9 @@
       "colLast": "Última atividade",
       "never": "Ainda sem atividade",
       "unitsGiven": "{count, plural, one {# unidade atribuída} other {# unidades atribuídas}}",
+      "progressLink": "Ver o progresso no Grammar Lab",
       "topicsGiven": "{count, plural, one {# tema atribuído} other {# temas atribuídos}}",
-      "roomsGiven": "{count, plural, one {# sala de revisão atribuída} other {# salas de revisão atribuídas}}",
-      "progressLink": "Ver o progresso no Grammar Lab"
+      "roomsGiven": "{count, plural, one {# sala de revisão atribuída} other {# salas de revisão atribuídas}}"
     },
     "title": "Grammar Lab",
     "sub": "Gramática e escrita, uma habilidade de cada vez",
@@ -17384,8 +17482,8 @@
       "heading": "Reveja suas perguntas",
       "firstTry": "Certo de primeira",
       "fixed": "Corrigida depois de uma dica",
-      "fixedRetry": "Corrigida em outra tentativa",
-      "none": "Domine este tema para rever as perguntas."
+      "none": "Domine este tema para rever as perguntas.",
+      "fixedRetry": "Corrigida em outra tentativa"
     },
     "roles": {
       "adjective": "adjetivo",
@@ -17535,6 +17633,14 @@
       "rubricsGo": "Fazer uma rubrica",
       "search": "Nada corresponde a “{q}”",
       "searchText": "Tente outras palavras ou mostre Tudo."
+    },
+    "drop": {
+      "added": "Adicionado a {folder}",
+      "already": "Já está em {folder}",
+      "undo": "Desfazer",
+      "undone": "Retirado de {folder}",
+      "lifted": "{title} levantado. Solte-o numa coleção para o adicionar.",
+      "cancelled": "Devolvido ao lugar. Nada mudou."
     }
   }
 }

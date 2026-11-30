@@ -15,7 +15,7 @@ import { cleanText } from '../services/textfilter.js';
 import { REVIEW_REASONS } from '../services/chat.js';
 import { requireBuilder, getUser, isGrownup } from '../auth.js';
 import * as S from '../services/schools.js';
-import { shelf, shelfReply, shelfOn } from './game-shelf.js';
+import { shelf, shelfReply, shelfRedirect, shelfOn } from './game-shelf.js';
 import { rateLimit, allow } from '../services/ratelimit.js';
 import { sttEnabled, liveEnabled, transcribe, sniff, baseMime, MIMES, KINDS, SttError, clipSeconds, countedSeconds, RATE } from '../services/stt.js';
 import { consumeFallback } from '../services/stt-live.js';
@@ -279,9 +279,14 @@ router.get('/build', requireBuilder, (req, res) => {
   // students too (their own folders, as before); Assign is for school staff, sharing and colleagues' folders only come
   // with a school one is staff of. The picked folder is in the address (?folder=); public/js/shelf.js swaps the right
   // side in place.
-  const ctx = { kind: 'build', base: '/build', folders: true, staff, adult: shelfOn(req.user), mine, allCount: mine.length, status,
+  // My library's game rows on Build (a grown-up's or teacher's Build has no All my games now: docs/decisions.md "My
+  // library: no All my lessons row, drag into collections (29 Nov)") keep the Builder's news: building, ready, a question,
+  // an update waiting, the reviewer's note.
+  const chips = g => { const c = [buildChip(news.get(g.id), t), g.pending_version_id ? html`<span class="stchip warn">${ico('⏳', { size: 18 })} ${t('build.updateWaiting')}</span>` : ''];
+    return c.some(x => String(x)) || g.review_note ? html`<div class="mg-status ml-chips">${c}</div>${g.review_note ? html`<p class="mg-note">${ico('💬', { size: 18 })} ${t('game.reviewer', { note: g.review_note })}</p>` : ''}` : ''; };
+  const ctx = { kind: 'build', base: '/build', folders: true, staff, adult: shelfOn(req.user), mine, allCount: mine.length, status, chips,
     top: html`<p class="build-hero build-hero-compact"><b>${t('build.hero.heading')}</b> <span>${t('build.hero.text')}</span></p>` };
-  if (shelfReply(req, res, ctx)) return;
+  if (shelfRedirect(req, res, ctx) || shelfReply(req, res, ctx)) return;
   // School staff build lessons (build.titleForTeachers, docs/decisions.md "Teachers say lessons"); kids build games.
   const body = html`<div class="pagehead"><h1>${ico('🛠️', { size: 36 })} ${t('build.title')}</h1></div>${shelf(req, ctx)}`;
   page(req, res, { ...opts, body, scripts: ['/js/build.js', '/js/shelf.js'] });

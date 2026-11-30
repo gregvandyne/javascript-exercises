@@ -970,6 +970,9 @@ function prompt(tl, { grade, brief, task, current }) {
     'box: "answer" when students write an answer under the item, "build" when they build or set it themselves, "none" for something to look at or talk about.',
     'label: optional, at most 4 words (for example "Start" or "Problem 2"). Usually leave it out.',
     `steps: 1 to ${STEPS_MAX} short steps for the students, in order, one idea each, under 100 characters, for example "Write the time under each clock."`,
+    // (docs/decisions.md "Manipulatives: explanations match the student's boards": the app never states what a student
+    // made unless it reads it from their board, so the AI's words stay general)
+    'Steps are instructions and general explanations: never say what the students made or what their answers are, and never invent their numbers (no "you made 3 + 4").',
     'title: a short title for the board (under 60 characters).',
     `Answer with one JSON object and nothing else, shaped like {"title": "...", "steps": ["..."], "items": [{"box": "answer", ...the settings above...}]}. Use only the settings listed for this tool; numbers as numbers, lists as arrays${PT_HINT}.`,
     `<lesson>\n${brief}${task ? `\nBased on this library task: ${task}` : ''}\n</lesson>`,

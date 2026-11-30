@@ -11,6 +11,8 @@ const V = new URL(import.meta.url).search;
 let ctrl = null;
 // My library's ⋯ actions and a board's Start live (public/js/my-library.js), in the shelf and in the phone's library.
 import(`/js/my-library.js${V}`).catch(() => {});
+// My library's rows dragged onto a collection (public/js/library-drop.js), on wider screens and on a phone.
+if (document.querySelector('[data-ml-drag]') || document.getElementById('ml-drop')) import(`/js/library-drop.js${V}`).catch(() => {});
 
 const mainOf = () => $('#shelf-main', shelf);
 function mark(key) {

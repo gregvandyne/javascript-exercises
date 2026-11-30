@@ -2190,6 +2190,9 @@ a.cmap-row:hover .cmap-k{text-decoration:underline}
   .lib-sub{color:var(--muted);font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
   .lib-body>.lib-sub{display:block}
   .lib-n{flex:none;color:var(--muted);font-weight:700}
+  /* Oomba's closed bubble (56px, 14px from the end) sits over the end of these rows at rest: their count and chevron keep
+     clear of it (companion.js dodge leaves [data-oc-lane] rows be, as nothing on them is under it). */
+  body:has(#oc-bubble:not([hidden])) [data-oc-lane] .lib-item{padding-inline-end:76px}
   .lib-chev{flex:none;color:var(--muted)}
   [dir="rtl"] .lib-chev,[dir="rtl"] .lib-backarrow{transform:scaleX(-1)}
   .lib-add,.lib-add .lib-name{color:var(--link)}
@@ -2241,6 +2244,11 @@ a.ml-name:hover{text-decoration:underline}
 .ml-name:focus-visible{outline:3px solid var(--focus);outline-offset:2px;border-radius:4px}
 .ml-sub,.ml-meta{min-width:0;color:var(--muted);font-size:.9rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ml-sub{color:var(--text-2,var(--muted))}
+/* "Changed 12 minutes ago" (and "Arithmetic Lab activity · 10 problems") wrap between words rather than ending in
+   "12 minu..." at 390 (docs/decisions.md "My library:
+   no All my lessons row, drag into collections (29 Nov)"). */
+.ml-meta,.ml-sub{white-space:normal;overflow:visible;text-overflow:clip;overflow-wrap:break-word}
+.ml-chips{margin:2px 0 0;gap:4px}
 .ml-line{display:flex;align-items:center;justify-content:space-between;gap:4px 8px;flex-wrap:wrap;min-width:0}
 .ml-line>.ml-meta{flex:1 1 8em}
 .ml-tform{margin:0}
@@ -2263,6 +2271,20 @@ a.ml-name:hover{text-decoration:underline}
 .ml-newplan .form-err:empty{display:none}
 .ml-inlib{border-bottom:1px solid var(--line)}
 .ml-inlib .ml-list>li:last-child{border-bottom:0}
+/* Drag a row of My library onto a collection (public/js/library-drop.js): the row fades in place, .drop-ghost follows
+   the pointer, the collection under it lights up; while a drag is on, every collection that takes it is outlined. A long
+   press on a phone picks the row up, so it opens no callout and selects no text; a swipe still scrolls (pan-y). */
+[data-ml-drag]>.ml-row{touch-action:pan-y;-webkit-touch-callout:none}
+[data-ml-drag]>.ml-row a,[data-ml-drag]>.ml-row img{-webkit-touch-callout:none;-webkit-user-drag:none}
+@media (pointer:coarse){[data-ml-drag]>.ml-row{-webkit-user-select:none;user-select:none}}
+[data-ml-drag]>.ml-row.is-lifted{opacity:.45}
+body.is-ml-dragging :is([data-drop-folder],[data-ml-drop],[data-ml-drop-new]){box-shadow:inset 0 0 0 2px var(--line-2,var(--line));transition:background .12s,box-shadow .12s}
+body.is-ml-dragging :is([data-drop-folder],[data-ml-drop],[data-ml-drop-new]).is-drop{background:var(--accent-soft);color:var(--text);box-shadow:inset 0 0 0 3px var(--accent-line)}
+:is([data-ml-drop],[data-ml-drop-new]).is-dropped{animation:drop-pop .6s ease}
+.ml-undo{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap}
+.ml-undo button{min-height:44px;padding:0 16px;border:0;border-radius:999px;background:var(--bg);color:var(--text);font:800 .95rem var(--font);cursor:pointer}
+.ml-undo button:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){:is([data-ml-drop],[data-ml-drop-new]).is-dropped{animation:none}}
 @media (max-width:639px){
   .ml-bar{padding:12px 16px 0}
   .ml-types{padding:10px 16px 12px}

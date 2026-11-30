@@ -66,6 +66,11 @@ function onMat(b, label) {
   return rodsOf(b).filter(p => { const cx = p.x + p.w / 2, cy = p.y + p.h / 2; return cx >= r.x && cx <= r.x + r.w && cy >= r.y && cy <= r.y + r.h; });
 }
 const key = list => [...list].sort((x, y) => x - y).join(',');
+/** The trains on these mats as the student laid them, left to right ("3 + 5"), each adding to n; null when one can't be read. */
+function trainsOn(b, labels, n) {
+  const out = labels.map(l => onMat(b, l).sort((p, q) => p.x - q.x).map(p => p.n));
+  return out.every(t => t.length >= 2 && sum(t) === n) ? out.map(t => t.join(' + ')) : null;
+}
 const sum = l => l.reduce((s, n) => s + n, 0);
 export const conds = {
   /** The rods put out (on the whole board) are exactly these lengths, in any order. */
@@ -106,7 +111,12 @@ export const TASKS = [
           { t: 'mat', label: 'Way 2', n: 2, sum: n, say: `On Way 2, put two rods that are ${n} long together.` },
           { t: 'differ', labels: ['Way 1', 'Way 2'], say: 'Way 2 needs different rods from Way 1.' }] },
         hints: [`Put ${A(a)} on Way 1. Which rod fills the rest of the ${rod(n)}'s length?`, `${a} + ${n - a} = ${n}. For Way 2, try ${A(other[0])}.`, `${other[0]} + ${other[1]} = ${n} too: the ${rod(other[0])} and ${second(other[0], other[1])}.`],
-        explain: `${a} + ${n - a} = ${n} and ${other[0]} + ${other[1]} = ${n}. Every pair of rods as long as the ${rod(n)} is a way to make ${n}.`,
+        // (Way 2 is any other pair: the explanation names the student's own trains)
+        explain: `${a} + ${n - a} = ${n}, and so does another pair, for example ${other[0]} + ${other[1]} = ${n}. Every pair of rods as long as the ${rod(n)} is a way to make ${n}.`,
+        explainFrom: board => {
+          const ts = trainsOn(board, ['Way 1', 'Way 2'], n); if (!ts) return null;
+          return `${ts.map(t => `${t} = ${n}`).join(' and ')}. Every pair of rods as long as the ${rod(n)} is a way to make ${n}.`;
+        },
         solution: { board: solved(setup, { on: { 'Way 1': [a, n - a], 'Way 2': other } }) },
       };
     }),
@@ -124,7 +134,11 @@ export const TASKS = [
           { t: 'mat', label: 'Train 3', n: 2, sum: n, say: `Train 3: two rods that are ${n} long together.` },
           { t: 'differ', labels, say: 'Each train needs different rods.' }] },
         hints: [`Train 1: ${a} + ? = ${n}. The ${rod(n - a)} fits.`, `For the others, try ${rest.map(([x]) => A(x)).join(' and ')} first.`, `${rest.map(([x, y]) => `${x} + ${y}`).join(' and ')} also make ${n}.`],
-        explain: `${a} + ${n - a}, ${rest.map(([x, y]) => `${x} + ${y}`).join(' and ')}: three number sentences for ${n}. Lined up at both ends, each train is exactly as long.`,
+        explain: `Three different pairs, for example ${a} + ${n - a}, ${rest.map(([x, y]) => `${x} + ${y}`).join(' and ')}: three number sentences for ${n}. Lined up at both ends, each train is exactly as long.`,
+        explainFrom: board => {
+          const ts = trainsOn(board, labels, n); if (!ts) return null;
+          return `${ts[0]}, ${ts[1]} and ${ts[2]}: three number sentences for ${n}. Lined up at both ends, each train is exactly as long.`;
+        },
         solution: { board: solved(setup, { on: { 'Train 1': [a, n - a], 'Train 2': rest[0], 'Train 3': rest[1] } }) },
       };
     }),
@@ -355,7 +369,11 @@ export const TASKS = [
           { t: 'differ', labels: ['Train 1', 'Train 2'], say: 'Train 2 needs different rods from Train 1.' }],
         choice: { options, correct: yes ? 0 : 1, say: `Does ${c} + ${d} make ${n}?` } },
         hints: [`Try ${ps[0][0]} + ${ps[0][1]} on Train 1.`, `Then ${ps[1][0]} + ${ps[1][1]} on Train 2.`, `${c} + ${d} = ${c + d}, so ${yes ? 'yes, it matches' : `no, ${n} is needed`}.`],
-        explain: `${ps[0][0]} + ${ps[0][1]} = ${ps[1][0]} + ${ps[1][1]} = ${n}. ${c} + ${d} = ${c + d}${yes ? ', another train for ' + n : `, not ${n}`}.`,
+        explain: `Two different trains, for example ${ps[0][0]} + ${ps[0][1]} and ${ps[1][0]} + ${ps[1][1]}, are both ${n} long. ${c} + ${d} = ${c + d}${yes ? ', another train for ' + n : `, not ${n}`}.`,
+        explainFrom: board => {
+          const ts = trainsOn(board, ['Train 1', 'Train 2'], n); if (!ts) return null;
+          return `${ts[0]} = ${ts[1]} = ${n}. ${c} + ${d} = ${c + d}${yes ? ', another train for ' + n : `, not ${n}`}.`;
+        },
         solution: { board: solved(setup, { on: { 'Train 1': ps[0], 'Train 2': ps[1] } }), choice: yes ? 0 : 1 },
       };
     }),

@@ -99,11 +99,13 @@ export function addStaff(u, c, userId) {
   return ok({ aide: listFor(c).find(x => x.id === id) });
 }
 /** Renew an aide for another year from now (an ended aide too). Never a suspended aide or one who is not staff of the
- *  class's school now (they are suspended then). The class's teachers only. -> { ok, aide } */
+ *  class's school now (they are suspended then), nor an invite nobody has taken yet ('aideNotYet': there is no one to
+ *  renew; the teacher can remove it and make a new link). The class's teachers only. -> { ok, aide } */
 export function renew(u, c, aideId, at = now()) {
   const no = teacherOnly(u, c); if (no) return no;
-  const r = q.get("SELECT * FROM homeroom_aides WHERE id=? AND class_id=? AND status='active'", String(aideId || ''), c.id);
+  const r = q.get('SELECT * FROM homeroom_aides WHERE id=? AND class_id=?', String(aideId || ''), c.id);
   if (!r) return fail('notFound');
+  if (r.status !== 'active') return fail('aideNotYet');
   if (r.suspended || !staffOfSchool(r.user_id, c)) {
     if (!r.suspended) q.run("UPDATE homeroom_aides SET suspended='notAtSchool', suspended_at=? WHERE id=?", at, r.id);
     return fail('aideSuspended');
