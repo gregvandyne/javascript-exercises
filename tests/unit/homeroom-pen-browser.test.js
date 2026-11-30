@@ -142,7 +142,7 @@ test('the pen draws outside the teacher\'s area: saved, drawn again after a relo
     // Select pans again (a drag on the board moves the view, draws nothing)
     await page.click('[data-hrmode="move"]');
     const before = await page.evaluate(() => document.getElementById('hr-world').style.transform);
-    await drag(page, [{ x: 700, y: 700 }, { x: 760, y: 650 }]);
+    await drag(page, [{ x: 700, y: 520 }, { x: 760, y: 470 }]);
     assert.notEqual(await page.evaluate(() => document.getElementById('hr-world').style.transform), before, `${name}: panned`);
     assert.equal(area().ink.length, 2, name);
     assert.deepEqual(errors, [], name);
@@ -155,7 +155,10 @@ test('a phone: one finger draws anywhere at any zoom, two fingers pan and zoom w
   const chromium = browsers.find(b => b.name === 'chromium'); if (!chromium) return t.skip('needs Chromium');
   reset();
   const { ctx, page, errors } = await board(chromium.browser, IPHONE);
+  // (a phone: Board tools are in the rail's Lessons drawer, which steps aside once a tool is on)
+  await page.click('#hr-rail [data-hrrail="lessons"]');
   await page.click('[data-hrmode="pen"]');
+  await page.waitForSelector('#hr-panel', { state: 'hidden' });
   const z0 = await page.locator('#hr-zoom .rm-pct').textContent();
   const d = await box(page, '.hr-desk >> nth=1');
   await touch(ctx, page, ring(d, 14).map(p => [{ x: p.x, y: p.y }]));
@@ -181,8 +184,9 @@ test('the pen\'s bar on a phone: 44px icons inside the screen, not on each other
   const overlap = (a, b) => a.x < b.x + b.width - 0.5 && b.x < a.x + a.width - 0.5 && a.y < b.y + b.height - 0.5 && b.y < a.y + a.height - 0.5;
   for (const { name, browser } of browsers) {
     for (const w of [320, 375, 390, 430, 820, 1366]) {
-      const phone = w < 820, opts = phone ? { ...IPHONE, viewport: { width: w, height: 664 }, screen: { width: w, height: 844 } } : { viewport: { width: w, height: w === 820 ? 1180 : 768 } };
+      const phone = w < 900, opts = phone ? { ...IPHONE, viewport: { width: w, height: 664 }, screen: { width: w, height: 844 } } : { viewport: { width: w, height: w === 820 ? 1180 : 768 } };
       const { ctx, page, errors } = await board(browser, opts);
+      if (await page.getAttribute('#hr-rail [data-hrrail="lessons"]', 'aria-pressed') !== 'true') await page.click('#hr-rail [data-hrrail="lessons"]');
       await page.click('[data-hrmode="pen"]'); await page.waitForTimeout(250);
       const sel = phone ? '#hr-penbar' : '#hr-tools .hr-toolrow';
       assert.equal(await page.locator(sel).isVisible(), true, `${name} ${w}: the pen's controls`);
@@ -207,13 +211,13 @@ test('the pen\'s bar on a phone: 44px icons inside the screen, not on each other
         assert.ok(!overlap(r.bar, r.zoom), `${what}: clear of the zoom pill ${JSON.stringify([r.bar, r.zoom])}`);
         if (r.bubble) assert.ok(!overlap(r.bar, r.bubble), `${what}: clear of Oomba's button ${JSON.stringify([r.bar, r.bubble])}`);
         // its style button opens the sheet; Clear the pen is there
-        await page.click('#hr-penbar [data-hrpop]'); await page.waitForSelector('#hr-pop.hr-popsheet');
-        await page.click('#hr-pop [data-hrpop="close"]');
+        await page.click('#hr-penbar [data-hrpop]'); await page.waitForSelector(w < 820 ? '#hr-pop.hr-popsheet' : '#hr-pop:not([hidden])');
+        if (w < 820) await page.click('#hr-pop [data-hrpop="close"]'); else await page.click('#hr-penbar [data-hrpop]');
         assert.equal(await page.locator('#hr-penbar [data-hr="clearpen"]').count(), 1, what);
         if (w === 390) await shot(page, `after-${name}-390-pen`);
       } else if (w === 1366) await shot(page, `after-${name}-1366-pen-toolbar`);
       // Select: the bar goes
-      await page.click('#hr-tools [data-hrmode="move"]');
+      await page.click('[data-hrmode="move"]:visible');
       if (phone) assert.equal(await page.locator('#hr-penbar').isVisible(), false, `${what}: gone with Select`);
       assert.deepEqual(errors, [], what);
       await ctx.close();

@@ -45,6 +45,22 @@ body.dash-page .oc{top:0}
   body.oc-dragging{cursor:ew-resize;user-select:none}
   body.oc-dragging iframe{pointer-events:none}
 }
+/* The Hub (public/js/homeroom-hub.js sets body.oc-float while the Hub is on screen; docs/decisions.md "Hub layout: rail,
+   drawers and dock"): from 900px the panel floats over the board, rounded with a large shadow (the wide panel's look),
+   from the board's top to just above the Hub's dock (--oc-float-top, --oc-float-bottom, set by the Hub), and the page
+   never narrows for it. The handle still makes it wider. Every other page: unchanged. */
+body.oc-float .oc{z-index:80}   /* (over the Hub's floating drawer and dock on a tablet or a phone too) */
+/* (a phone or a tablet: the closed bubble, its pill and its tuck sit just above the Hub's dock, never over it) */
+@media (max-width:899px){
+  body.oc-float{--oc-bb:calc(var(--oc-float-bottom, 16px) - var(--oc-bottom))}
+  body.oc-float #oc-root>.oc-bubble.oc-pill{bottom:var(--oc-float-bottom, 16px)}
+}
+@media (min-width:900px){
+  body.oc-float.oc-on #main{margin-inline:0}
+  body.oc-float.oc-on .foot{margin-inline-end:0}
+  body.oc-float .oc{top:var(--oc-float-top,calc(var(--top) + 12px));bottom:var(--oc-float-bottom,16px);inset-inline-end:16px;width:var(--oc-w);max-width:calc(100vw - 32px);border:0;border-radius:var(--r);overflow:hidden;box-shadow:0 0 0 1px var(--line),0 16px 48px rgba(20,20,20,.28)}
+  body.oc-float .oc.oc-wide{width:var(--oc-wide)}
+}
 .lv-bar .oc-bubble .oc-mark{width:44px;height:44px}
 body.lv-projector .oc{top:0}
 .dash-w.oc-hl{box-shadow:0 0 0 4px var(--spark),0 0 0 9px color-mix(in srgb,var(--spark) 40%,transparent);transition:box-shadow .3s}

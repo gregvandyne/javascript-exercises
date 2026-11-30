@@ -60,6 +60,7 @@ test('iPhone 13: My library above Lessons and lesson plans, See all, the search 
   if (skip) return t.skip(skip);
   const T = await open({ ...pw.devices['iPhone 13'], colorScheme: 'light' });
   await T.page.evaluate(() => { const b = document.querySelector('[data-hr="catalog"]'), p = document.getElementById('hr-panel'); p.scrollLeft = b.offsetLeft - 20; });
+  await T.page.evaluate(() => { const b = document.querySelector('#hr-rail [data-hrrail="lessons"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });   // (the rail's Lessons drawer first)
   await T.page.locator('[data-hr="catalog"]').tap();
   await T.page.waitForSelector('.hr-csheet [data-cq]');
   const S = '.hr-csheet';

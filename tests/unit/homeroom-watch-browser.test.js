@@ -250,6 +250,7 @@ test('the catalog: search, subjects and grade on a laptop, the phone\'s sheet; a
   assert.match(await D.page.textContent('.hd-card:has-text("Color Tiles")').catch(() => 'Manipulatives'), /Manipulatives|Color Tiles/);
   // the phone: Find lessons opens the catalog in a sheet; a pick there shows the yellow bar
   const P = await open(teacher, `/class/${cls.id}/hub`, PHONE, true);
+  await P.page.evaluate(() => { const b = document.querySelector('#hr-rail [data-hrrail="lessons"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });   // (the rail's Lessons drawer first)
   await P.page.click('[data-hr="catalog"]');
   await P.page.waitForSelector('.hr-csheet [data-cq]');
   await P.page.fill('.hr-csheet [data-cq]', 'sum');

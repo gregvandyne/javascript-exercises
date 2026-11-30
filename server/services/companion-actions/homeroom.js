@@ -375,7 +375,7 @@ export default [
   // POST /api/homeroom/:id/needs { state: snooze }: off the list until the class's next school day. Undo as above.
   needsAction('needsSnooze', 'snooze', 'Snooze a student on Needs a look until the next school day ("Student A" from needsLook).'),
 
-  // POST /api/homeroom/:id/live { action: start }: H.setLive (Everyone to the Hub). Live class is in the database, but
+  // POST /api/homeroom/:id/live { action: start }: H.setLive (Start class). Live class is in the database, but
   // starting or ending it also clears what live class keeps in memory (homeroom-live.js, homeroom-watch.js onLive), so
   // no dry run: check() instead. Undo ends it.
   liveAction('startClass', 'start'),
@@ -471,7 +471,7 @@ function liveAction(id, action) {
   };
   return {
     id, area: AREA, risk: 'students', warn: 'live', undoable: start, dry: false,
-    label: start ? 'Start live class on the Hub (Everyone to the Hub): students\' desks are asked to come to the Hub.' : 'End live class on the Hub (End class): the class sign-in closes and shared devices are signed out.',
+    label: start ? 'Start live class on the Hub (Start class, on the dock): students\' desks are asked to come to the Hub.' : 'End live class on the Hub (End class, on the dock): the class sign-in closes and shared devices are signed out.',
     params: { classRef: CLASS_REF },
     plan(u, ctx, p) {
       const w = hubClass(u, ctx, p.classRef); if (!w.c) return w;

@@ -63,7 +63,8 @@ test('each address is the same page: the shared bar and the view area, that view
   }
   // each view's buttons in the bar
   const hr = await get(lane, `/class/${cls.id}/hub`);
-  assert.match(hr.text, /data-cv-acts="homeroom">.*data-hr="seats".*data-hr="menu"/s); assert.doesNotMatch(hr.text, /hr-top/);
+  // (the Hub's part of the bar: the plan's Now pill and the live status; its tools are on the rail and the dock)
+  assert.match(hr.text, /data-cv-acts="homeroom">.*id="hr-plan".*id="hr-live"/s); assert.match(hr.text, /id="hr-rail".*id="hr-dock"/s); assert.doesNotMatch(hr.text, /hr-top/);
   const room = await get(lane, `/class/${cls.id}`);
   // Classroom's bar: no Live button (Host a live game is in Homeroom's ⋯ menu); the Connections chip only (none here:
   // Google is off), so the bar is the switcher and the pill (docs/decisions.md "A calmer Classroom view on phones")
@@ -81,7 +82,7 @@ test('each address is the same page: the shared bar and the view area, that view
   assert.match(prog.text, /data-view="classroom"/); assert.match(prog.text, /<a href="\/class\/[^"]+" data-cv-go="classroom" aria-current="page">/);
   // in Spanish
   const es = await fetch(`${base}/class/${cls.id}/dashboard`, { headers: { cookie: `${cookieFor(lane.id)}; lang=es` } }).then(r => r.text());
-  assert.match(es, /Cambiar de clase/); assert.match(es, /data-cv-go="classroom"[^>]*>Clase</);
+  assert.match(es, /Cambiar de clase/); assert.match(es, /data-cv-go="classroom"[^>]*>Resumen</);
 });
 
 test('X-View: only the view, its buttons, styles, scripts at the page\'s own addresses and their strings', async () => {
@@ -92,7 +93,7 @@ test('X-View: only the view, its buttons, styles, scripts at the page\'s own add
   assert.equal(hr.json.view, 'homeroom');
   assert.match(hr.json.body, /id="hr-board"/); assert.match(hr.json.body, /id="page-data"/);
   assert.doesNotMatch(hr.json.body, /topbar|cv-bar|<html|companion/);
-  assert.match(hr.json.actions, /data-hr="seats"/);
+  assert.match(hr.json.actions, /id="hr-plan"[\s\S]*id="hr-live"/);
   assert.deepEqual(hr.json.scripts, [`/js/homeroom.js?v=${VERSION}`]);
   assert.match(hr.json.head, /\/css\/homeroom\.css\?v=/);
   assert.equal(hr.json.strings['js.homeroom.wholeClass'] !== undefined, true); assert.ok(hr.json.strings['js.board-ann.textPlaceholder'] !== undefined || Object.keys(hr.json.strings).some(k => k.startsWith('js.board-ann.')));
