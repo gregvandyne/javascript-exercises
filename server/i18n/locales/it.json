@@ -4563,6 +4563,8 @@
       "dashOf": "Bacheca di {name}",
       "newChat": "Nuova chat",
       "history": "Cronologia chat",
+      "resize": "Ridimensiona Oomba",
+      "resizeTip": "Trascina per allargare. Doppio clic per ripristinare.",
       "historyBack": "Torna alla chat",
       "historyEmpty": "Nessuna chat precedente. Quando inizi una nuova chat, quella di prima viene conservata qui.",
       "historyDelete": "Elimina questa chat",

@@ -19061,6 +19061,37 @@ tests/unit/companion-browser.test.js).
 still says what the guidance says; the lock was re-recorded with `npm run guidance:sync`. The Builder's guidance is
 unchanged.
 
+## Oomba chat: wider on a computer, over the page (30 Nov)
+
+The owner: "You should be able to expand the width of the chat from here on desktop but make sure it goes over the top
+of the page from here and does not compress the page." Until now the panel had one width on a computer: on most pages
+the page made room for it (`#main`'s end margin is `--oc-w`, 420px, 360px from 900 to 1100px), and in Studio it sat in
+its own grid column (340 to 420px) beside the preview.
+
+- **A handle.** From 961px (Studio's two-column breakpoint) the panel has a handle on its inner edge (the left; the
+  right in right to left): a thin strip with a small bar that turns Mint on hover and focus (companion.js `widen`,
+  companion.css `.oc-grip`). Dragging it widens the panel, from its usual width (the least) to 70% of the window or
+  900px, whichever is less. While dragging, iframes ignore the pointer so the game preview never swallows it.
+- **Over the page, never squeezing it.** At the usual width nothing changes. Wider, the panel gets `.oc-wide` and floats
+  over the page with a shadow; the page keeps the room it made for the usual width, so nothing under it reflows. On most
+  pages `#main`'s end margin stays `--oc-w`; in Studio the panel is positioned absolutely from the end of its column, so
+  the column, the preview and the game frame keep their size and place.
+- **Kept.** The width is kept for that teacher in that browser (localStorage `oc-width:<user id>`, read and written in
+  try/catch; blocked storage just forgets it), clamped to the window on every resize. A double-click on the handle, or
+  dragging it back to the usual width, forgets it.
+- **Keyboard and screen readers.** The handle is focusable, `role="separator"`, `aria-orientation="vertical"`, with
+  `aria-valuemin`, `aria-valuemax` and `aria-valuenow` in pixels. The arrow away from the panel widens it (20px, 100px
+  with Shift), the other narrows it; Home is the usual width, End the most. Its label is "Resize Oomba" with the tip
+  "Drag to widen. Double-click to reset." (`js.companion.resize`, `resizeTip`, 12 locales; no en-GB override needed).
+- **Phones and tablets** (under 961px): no handle, the panel exactly as before, even with a wide width kept.
+- Build card previews in the chat follow their boxes as it resizes with no change to companion-build.js: its
+  ResizeObserver on the log and its MutationObserver on the panel's style and class already call `sync()`.
+- Tests: companion-resize-browser (Studio at 1280: drag, preview unchanged, the 70% limit, reload, double-click; a
+  class page at 1440: keyboard, `#main` unchanged, the separator's attributes; right to left; 390 and 900px: no handle;
+  blocked storage).
+
+**Builder and chat guidance.** Unchanged: this is only the panel's layout, nothing the Builder or the chat says or does.
+
 ## Builder in the chat: the build card never goes back (30 Nov)
 
 The owner watched a "Rounding to the Nearest Ten Quiz" build card go back and forth between "Playtesting" and "Safety

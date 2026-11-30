@@ -4563,6 +4563,8 @@
       "dashOf": "Dashboard van {name}",
       "newChat": "Nieuwe chat",
       "history": "Chatgeschiedenis",
+      "resize": "Grootte van Oomba aanpassen",
+      "resizeTip": "Sleep om breder te maken. Dubbelklik om te herstellen.",
       "historyBack": "Terug naar de chat",
       "historyEmpty": "Nog geen eerdere chats. Als je een nieuwe chat begint, wordt de vorige hier bewaard.",
       "historyDelete": "Deze chat verwijderen",
