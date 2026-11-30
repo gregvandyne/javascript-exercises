@@ -2479,6 +2479,11 @@
       "k2": {
         "on": "Sim",
         "off": "Não"
+      },
+      "lib": {
+        "notMine": "As atividades e os planos de aula de Minha biblioteca vão para as carteiras dos alunos. Toque numa carteira, num grupo ou em Turma inteira.",
+        "planEyebrow": "Plano de aula · do Classroom",
+        "planLead": "Ele chega às carteiras como está no Classroom: cada passo na sua ordem, avaliado como o plano diz."
       }
     },
     "stories": {
@@ -6464,7 +6469,9 @@
         "task": "Prática",
         "tool": "Materiais manipuláveis",
         "reading": "Leitura",
-        "mine": "Minha mesa"
+        "mine": "Minha mesa",
+        "activity": "Atividade",
+        "plan": "Plano de aula"
       },
       "addNote": "Adicionar uma nota",
       "noteFor": "Uma nota para {title}",
@@ -6474,7 +6481,8 @@
       "anyOrder": "Qualquer ordem",
       "orderHint": "Em ordem: uma depois da outra, como acima.",
       "cancel": "Cancelar",
-      "put": "Colocar {count} nas mesas"
+      "put": "Colocar {count} nas mesas",
+      "planNote": "Avaliado como o plano diz"
     },
     "homeroom-livedesk": {
       "label": "Jogo ao vivo",
@@ -16991,7 +16999,9 @@
       "watchAway": "Alunos marcados como Ausente ou Em casa nunca são observados.",
       "noAsk": "Seu professor não está pedindo para ver sua tela agora.",
       "aideNotYet": "O convite ainda não foi aceito, então não há nada para renovar. Você pode remover o convite ou criar um novo link.",
-      "noTools": "Os materiais manipuláveis não estão disponíveis agora."
+      "noTools": "Os materiais manipuláveis não estão disponíveis agora.",
+      "noPlanHere": "Esse plano de aula não pode ser distribuído nesta turma.",
+      "planInClass": "Este plano de aula já está nesta turma. Altere-o na página da turma."
     },
     "live": "Ao vivo",
     "desk": {
