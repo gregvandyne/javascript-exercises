@@ -3714,7 +3714,7 @@
       "supD": {
         "watch": "Muestra cómo se hace cada uno y luego lo intentan.",
         "count": "Respuestas de los pasos con botones ▲ ▼, sin escribir.",
-        "guided": "Pasos abiertos, con hasta 3 pistas.",
+        "guided": "Pasos abiertos. Un paso correcto avanza solo y un error nunca cuenta.",
         "own": "Los pasos quedan ocultos hasta que los pidan."
       },
       "moreOptions": "Más opciones",
@@ -13653,7 +13653,7 @@
         },
         "guided": {
           "title": "Guiado",
-          "text": "Pasos abiertos, con hasta 3 pistas."
+          "text": "Pasos abiertos. Un paso correcto avanza solo y un error nunca cuenta."
         },
         "own": {
           "title": "Por su cuenta",

@@ -51,7 +51,7 @@ test.before(async () => {
 test.after(async () => { if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 
 test('a student who answers every problem and leaves before the end card is done, with the score; the teacher sees it', { skip, timeout: 180e3 }, async () => {
-  assert.equal(CANVAS_LATEST, '1.6.1');
+  assert.equal(CANVAS_LATEST, '1.7.0');
   const lesson = L.createLesson(teacher, school.id, { title: 'Barnyard Add-Up' }).lesson;
   const step = L.addStep(teacher, lesson.id, { kind: 'game', gameId: game.id, body: 'Play it' }).step;
   const cl = L.assign(teacher, cls.id, lesson.id, {}).classLesson;
@@ -69,7 +69,8 @@ test('a student who answers every problem and leaves before the end card is done
     // the keyboard only: the ones box, then the digits (the kit moves to the tens, then the hundreds)
     await f.locator('.oc-dbox[data-col="0"]').click();
     for (const d of String(p.a + p.b).split('').reverse()) await page.keyboard.press(d);
-    await f.locator('.oc-band .oc-primary').click();
+    // (1.7.0: Guided finishes a right answer by itself; the other modes and older kits wait for Check)
+    if (!/^Right!/.test(await f.locator('.oc-fb').textContent())) await f.locator('.oc-band .oc-primary').click();
     assert.match(await f.locator('.oc-fb').textContent(), /^Right!/, `problem ${n + 1}`);
     if (n === 0) {
       const r = await waitFor(x => x.label);

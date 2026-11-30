@@ -37,7 +37,7 @@ const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const ACTIVITY = P('Words of the saved activity\'s title as the teacher wrote them (findLesson yourActivities), or its set id.');
 const GAME = P('The game it is an activity of ("Arithmetic Lab", "Time Master"), only when the teacher said it.');
 const PROBLEMS = { type: 'integer', description: 'How many problems or questions it should have, only when the teacher asked for a number.' };
-const LEVEL = { type: 'string', enum: AL.LEVELS, description: 'Arithmetic Lab\'s mode, only when the teacher asked: watch (Watch), countUp (Count up), guided (Guided), onMyOwn (On my own).' };
+const LEVEL = { type: 'string', enum: AL.LEVELS, description: 'Arithmetic Lab\'s mode, only when the teacher asked: watch (Watch), countUp (Count up), guided (Guided: a right digit moves on by itself, a wrong one is only marked and never counts), onMyOwn (On my own: judged only on Check, each problem counted once).' };
 const PER_STUDENT = { type: 'boolean', description: 'true: a new set of problems for each student; false: everyone gets the same problems. Only when the teacher asked.' };
 const NEW_NAME = P('The new title, only when the teacher asked to rename it (never a student\'s name).');
 const LESSON = P('Words of the lesson plan\'s title as the teacher wrote them (findLesson lessonPlans).');

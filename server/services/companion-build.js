@@ -68,8 +68,9 @@ const chatRow = u => q.get('SELECT * FROM oomba_chats WHERE owner_id=? AND surfa
 export const QUESTIONS = Object.freeze(['kind', 'use', 'help']);
 export const OPTIONS = Object.freeze({ kind: ['game', 'lesson'], use: ['devices', 'board'], help: ['show', 'hints', 'own'] });
 export const ICONS = Object.freeze({ game: '🎮', lesson: '📋', devices: '💻', board: '🖥️', show: '👀', hints: '💡', own: '🎯' });
-/** "How much help?" -> the Builder's SUPPORTS levels (builder/plan.js): a worked example first (Watch), a hint after a
- *  wrong try (Guided), no hints (On my own). */
+/** "How much help?" -> the Builder's SUPPORTS levels (builder/plan.js): a worked example first (Watch), Guided (a right
+ *  step moves on by itself; a wrong try gets a tip, is only shown as not right yet and never counts), no hints and
+ *  judged only on Check (On my own). */
 export const HELP = Object.freeze({ show: ['watch'], hints: ['guided'], own: ['own'] });
 /** What the teacher's words already answered (English words; the AI's own fields fill in other languages). */
 export function answered(text) {

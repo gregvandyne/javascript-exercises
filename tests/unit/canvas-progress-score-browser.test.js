@@ -81,7 +81,8 @@ async function answer(f, page, tool) {
   const sum = tool === 'digits.sub' ? a - b : a + b;
   await f.locator('.oc-dbox[data-col="0"]').click();
   for (const d of String(sum).split('').reverse()) await page.keyboard.press(d);
-  await f.locator('.oc-band .oc-primary').click();
+  // (1.7.0: Guided finishes a right answer by itself; the other modes and older kits wait for Check)
+  if (!/^Right!/.test(await f.locator('.oc-fb').textContent())) await f.locator('.oc-band .oc-primary').click();
   assert.match(await f.locator('.oc-fb').textContent(), /^Right!/, text);
 }
 

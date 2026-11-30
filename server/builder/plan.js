@@ -709,7 +709,8 @@ export const CLASSROOM_NOTES = {
   scoreboard: 'A TEAM SCOREBOARD for the board: one big column per team (CONFIG.teams, labelled Team 1, Team 2... or CONFIG.labels such as colours or animals, never students\' names), + and - buttons and number keys (1 to 6 add, Shift with a number takes away), Undo and a reset that asks first.',
 };
 const q = s => JSON.stringify(String(s));
-const HELP_BRIEF = { watch: 'WATCH (the kit shows each worked answer first, then the student tries)', count: 'COUNT UP (step answers with ▲ ▼ buttons)', guided: 'GUIDED (the Steps panel open, step answers typed with the keypad)', own: 'ON MY OWN (the Steps panel closed until they open it)' };
+// The help modes as the kit runs them (docs/canvas-api.md, 1.7.0, the same as Arithmetic Lab): never built by hand.
+const HELP_BRIEF = { watch: 'WATCH (the kit shows each worked answer first, then the student tries)', count: 'COUNT UP (step answers with ▲ ▼ buttons)', guided: 'GUIDED (the Steps panel open; each right step or digit moves on by itself and a right answer finishes the problem, no Check or Enter; a wrong one is only marked Not yet and never counts)', own: 'ON MY OWN (the Steps panel closed until they open it; only Check judges, and a problem counts once)' };
 const PURPOSE_BRIEF = {
   screen: 'PRACTICE ON SCREEN (each student works through it on their device)',
   worksheet: 'A PRINTABLE WORKSHEET (the kit prints the questions with their figures, and the answer key on its own page)',
@@ -797,7 +798,8 @@ export function canvasActivity(plan, t = tEn) {
 const picked = plan => plan.characters.filter(c => c.from === 'pack').map(c => c.id);
 const who = id => { const c = setupCharacter(id); return c ? `${c.id} (${c.name})` : id; };
 /** A chat build's help (plan.help, the SUPPORTS levels), as the plan note says it for a game (not a Canvas activity). */
-const GAME_HELP = { watch: 'a worked example first, then they try one', count: 'counting up step by step', guided: 'a short hint after a wrong try, never the answer', own: 'no hints, like a quick check' };
+// (guided and own as Arithmetic Lab and the canvas kit run them: a game built by hand follows the same rules)
+const GAME_HELP = { watch: 'a worked example first, then they try one', count: 'counting up step by step', guided: 'each right step or digit moves on by itself with no Check or Enter, a wrong one is only shown as not right yet with a short hint (never the answer) and never counts as wrong', own: 'no hints, like a quick check: judged only when they press Check, each question counted once' };
 const PLAY_BRIEF = { live: 'LIVE (Oomba Live, a teacher or grown-up hosts)', screen: 'on one screen (not live)', solo: 'on my own (not live)' };
 /** One line for the transcript of later turns (builder/claude.js historyToMessages): what was pack and what was custom. */
 export function planBrief(plan) {

@@ -92,11 +92,11 @@ async function ptCanvas(o) {
         clearBtn() && clearBtn().click(); await sleep(20);
       }
       if (p) {
-        const sol = L.TOOLS[p.tool].solve(p);
+        const sol = L.TOOLS[p.tool].solve(p), before = T.state().right;
         if (!sol || !give(p, sol)) { out.why = { code: 'answer', text: `problem ${n}: its answer could not be given on screen`, n }; return out; }
         await sleep(30);
-        const before = T.state().right;
-        checkBtn().click(); await sleep(40);
+        // (Oomba Canvas 1.7.0, Guided: a column sum's right answer finishes the problem by itself, with no Check)
+        if (T.state().phase === 'work') { checkBtn().click(); await sleep(40); }
         const after = T.state();
         if (after.right !== before + 1) { out.why = { code: 'answer', text: `problem ${n}: the right answer was not accepted`, n }; return out; }
       } else {

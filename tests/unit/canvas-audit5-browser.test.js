@@ -22,6 +22,8 @@ const skip = !exe ? 'no Chromium on this machine' : false;
 const { frameDocument, frameCsp, SANDBOX } = await import('../../server/services/frame.js');
 const { vendorFile } = await import('../../server/services/snapshot.js');
 const { canvasTag, CANVAS_LATEST } = await import('../../server/services/canvaskit.js');
+// 1.6.1 as it shipped (1.7.0 changed Guided on purpose: tests/unit/canvas-guided-browser.test.js)
+const KIT = '1.6.1';
 let browser;
 test.after(async () => { if (browser) await browser.close(); });
 const HOST = 'http://game.invalid';
@@ -34,7 +36,7 @@ async function open(data, { init = {}, width = 1280, height = 900 } = {}) {
   const { chromium } = require('playwright');
   browser ||= await chromium.launch({ executablePath: exe, args: ['--no-sandbox'] });
   const ctx = await browser.newContext({ viewport: { width, height } });
-  const html = `<title>Barnyard Add-Up</title>\n${canvasTag()}\n<div id="oc-app"></div>\n<script type="application/json" id="oc-activity">\n${JSON.stringify(data)}\n</script>\n<script>Oc.activity(JSON.parse(document.getElementById('oc-activity').textContent));</script>`;
+  const html = `<title>Barnyard Add-Up</title>\n${canvasTag(KIT)}\n<div id="oc-app"></div>\n<script type="application/json" id="oc-activity">\n${JSON.stringify(data)}\n</script>\n<script>Oc.activity(JSON.parse(document.getElementById('oc-activity').textContent));</script>`;
   const doc = frameDocument(html, { user: { displayName: 'Jamie', avatar: 'x', lang: 'en', dir: 'ltr' }, game: { id: 'g', title: 'Barnyard Add-Up', url: `${HOST}/play/barnyard` }, save: {}, canSave: true, tts: { langs: [] }, ...init });
   const page = `<!doctype html><meta charset=utf-8><style>html,body{margin:0;height:100%}iframe{border:0;width:100%;height:100%}</style><iframe sandbox="${SANDBOX}" src="${HOST}/frame"></iframe>
 <script>window.__msgs = []; addEventListener('message', e => { if (e.data && e.data.brb === 1) window.__msgs.push(e.data); });</script>`;
@@ -70,7 +72,7 @@ const hintBtn = g => g.f.locator('.oc-band .oc-btn', { hasText: 'Hint' });
 const hintText = g => g.f.locator('.oc-hint p').textContent();
 const check = g => g.f.locator('.oc-band .oc-primary').click();
 
-test(`the latest kit is ${CANVAS_LATEST}`, () => { assert.equal(CANVAS_LATEST, '1.6.1'); });
+test(`the latest kit is ${CANVAS_LATEST}, and these tests pin 1.6.1`, () => { assert.equal(CANVAS_LATEST, '1.7.0'); assert.equal(KIT, '1.6.1'); });
 
 // ---------------------------------------------------------------- 1. credit as each problem is settled
 test('credit: BRB.setProgress after each settled problem (done / total / score), the last one before the end card', { skip, timeout: 90_000 }, async () => {

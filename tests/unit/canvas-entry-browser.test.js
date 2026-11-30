@@ -65,7 +65,9 @@ const next = async g => { await g.f.locator('.oc-band .oc-primary').click(); }; 
 const PROBLEMS = [{ tool: 'digits.add', a: 46, b: 38 }, { tool: 'digits.add', a: 478, b: 256 }, { tool: 'digits.add', a: 957, b: 868 }];
 // 1.6.1 keeps every 1.6.0 behaviour here; the two that changed on purpose (the box chosen after a right step box, the
 // order of the hints) are checked for each version (docs/decisions.md "Oomba Canvas 1.6.1: audit 5").
-for (const V of ['1.6.0', CANVAS_LATEST]) {
+// (1.7.0 changed Guided on purpose: a right box moves on and finishes by itself, a wrong one never counts. Its tests
+// are in tests/unit/canvas-guided-browser.test.js; these keep checking the two frozen kits they describe.)
+for (const V of ['1.6.0', '1.6.1']) {
   const vtest = (name, o, fn) => test(`${name} [${V}]`, o, fn);
   const openV = (data, o = {}) => open(data, { ...o, v: V });
   const WAYS = {
@@ -259,4 +261,4 @@ for (const V of ['1.6.0', CANVAS_LATEST]) {
     } finally { await g.close(); }
   });
 }
-test(`the latest kit is ${CANVAS_LATEST}`, () => { assert.equal(CANVAS_LATEST, '1.6.1'); });
+test(`the latest kit is ${CANVAS_LATEST}`, () => { assert.equal(CANVAS_LATEST, '1.7.0'); });

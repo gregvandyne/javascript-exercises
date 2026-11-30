@@ -151,9 +151,9 @@ test('the server runs the kit\'s own frozen file: an activity page passes, a bro
 });
 
 // ---------------------------------------------------------------- the frozen file
-test('Oomba Canvas 1.0.0 to 1.6.1: the hashes in canvaskit.js and canvas/SHIPPED.json match the files, and a fresh build makes the latest\'s bytes', async () => {
-  assert.deepEqual(Object.keys(CANVAS_VERSIONS), ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.4.1', '1.5.0', '1.6.0', '1.6.1']); assert.equal(CANVAS_LATEST, '1.6.1');
-  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(ROOT, 'canvas/SHIPPED.json'), 'utf8')).versions), ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.4.1', '1.5.0', '1.6.0', '1.6.1'], 'all nine are locked');
+test('Oomba Canvas 1.0.0 to 1.7.0: the hashes in canvaskit.js and canvas/SHIPPED.json match the files, and a fresh build makes the latest\'s bytes', async () => {
+  assert.deepEqual(Object.keys(CANVAS_VERSIONS), ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.4.1', '1.5.0', '1.6.0', '1.6.1', '1.7.0']); assert.equal(CANVAS_LATEST, '1.7.0');
+  assert.deepEqual(Object.keys(JSON.parse(fs.readFileSync(path.join(ROOT, 'canvas/SHIPPED.json'), 'utf8')).versions), ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.4.1', '1.5.0', '1.6.0', '1.6.1', '1.7.0'], 'all ten are locked');
   const shipped = JSON.parse(fs.readFileSync(path.join(ROOT, 'canvas/SHIPPED.json'), 'utf8')).versions;
   for (const [v, h] of Object.entries(CANVAS_VERSIONS)) {
     const f = fs.readFileSync(path.join(ROOT, 'public/vendor/oomba-canvas', v, 'oomba-canvas.js'));
@@ -256,7 +256,7 @@ test('Oomba Canvas 1.5.0 is the Crossword look: the dotted mint board, the probl
   // style only: 1.5.0's script is 1.4.1's but for its version, its header comment and its styles
   const js = v => fs.readFileSync(path.join(ROOT, 'public/vendor/oomba-canvas', v, 'oomba-canvas.js'), 'utf8').replace(/^\/\/ ---- style\.js[\s\S]*?(?=^\/\/ ---- teach\.js)/m, '').replace(/^\/\/ 1\.5\.0: .*\n(\/\/ .*\n)?/m, '').replace(/^\/\*! Oomba Canvas [\d.]+ /, '').replace(/const VERSION = '[\d.]+';/, '');
   assert.equal(js('1.5.0'), js('1.4.1'), 'no behavior changes');
-  assert.equal(canvasKit('1.5.0').version, '1.5.0'); assert.equal(canvasKit('1.6.0').version, '1.6.0'); assert.equal(canvasKit('1.6.1').version, '1.6.1');
+  assert.equal(canvasKit('1.5.0').version, '1.5.0'); assert.equal(canvasKit('1.6.0').version, '1.6.0'); assert.equal(canvasKit('1.6.1').version, '1.6.1'); assert.equal(canvasKit('1.7.0').version, '1.7.0');
 });
 test('Oomba Canvas 1.5.0 is byte-for-byte what shipped (1.6.0 is in new files): its manifest, and every file the manifest names', () => {
   const dir = path.join(ROOT, 'public/vendor/oomba-canvas/1.5.0'), h = b => `sha384-${crypto.createHash('sha384').update(b).digest('base64')}`;
@@ -414,13 +414,13 @@ test('the kit\'s colours are a copy of the site\'s tokens (light and dark)', () 
 test('the scanner admits exactly the pinned Oomba Canvas tag and refuses altered ones', () => {
   const page = tag => `<title>A</title>${tag}<div id="oc-app"></div><script>Oc.activity({})</script>`;
   // both pinned versions: a new activity pins 1.1.0, and every activity saved on 1.0.0 keeps working
-  for (const v of ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.4.1', '1.5.0', '1.6.0', '1.6.1']) {
+  for (const v of ['1.0.0', '1.1.0', '1.2.0', '1.3.0', '1.4.0', '1.4.1', '1.5.0', '1.6.0', '1.6.1', '1.7.0']) {
     const good = scanVersion(page(canvasTag(v)));
     assert.equal(good.status, 'pass', `${v}: ${JSON.stringify(good.issues)}`);
     assert.deepEqual(checkCanvas(page(canvasTag(v))).issues, [], v);
     assert.equal(canvasVersion(page(canvasTag(v))), v);
   }
-  assert.equal(canvasTag(), canvasTag('1.6.1'));
+  assert.equal(canvasTag(), canvasTag('1.7.0'));
   const swapped = canvasTag('1.0.0').replace(CANVAS_VERSIONS['1.0.0'], CANVAS_VERSIONS['1.1.0']);
   assert.equal(scanVersion(page(swapped)).status, 'fail', 'one version\'s file with the other\'s hash');
   const h = CANVAS_VERSIONS[CANVAS_LATEST];
@@ -438,4 +438,25 @@ test('the scanner admits exactly the pinned Oomba Canvas tag and refuses altered
     assert.equal(r.status, 'fail', b);
     assert.ok(r.issues.some(i => /^canvas_/.test(i.code) || i.code === 'external_script'), `${b}: ${JSON.stringify(r.issues)}`);
   }
+});
+
+// ---------------------------------------------------------------- 1.7.0: Guided moves on by itself (docs/decisions.md)
+test('Oomba Canvas 1.6.1 is byte-for-byte what shipped (1.7.0 is in new files): its manifest, and every file the manifest names', () => {
+  const dir = path.join(ROOT, 'public/vendor/oomba-canvas/1.6.1'), h = b => `sha384-${crypto.createHash('sha384').update(b).digest('base64')}`;
+  assert.equal(h(fs.readFileSync(path.join(dir, 'manifest.json'))), 'sha384-dMIzubP5ymMvUf7HxdYSObeObQVzFptPhCIXw5+OANV7J/vb/ooQI5jsbyPumhRN');
+  const m = JSON.parse(fs.readFileSync(path.join(dir, 'manifest.json'), 'utf8'));
+  assert.equal(m.version, '1.6.1');
+  for (const [f, want] of Object.entries(m.files)) assert.equal(h(fs.readFileSync(path.join(dir, f))), want, f);
+});
+test('1.7.0: the last column that takes its two digits either way (adding and multiplying); 1.6.1 has none', () => {
+  const P = (tool, a, b) => cleanProblem({ tool, a, b }).p;
+  assert.deepEqual(T('digits.add').spill(P('digits.add', 980, 631)), { col: 2, lead: 3 }, '9 + 6 + 1 = 16 in the hundreds');
+  assert.deepEqual(T('digits.add').spill(P('digits.add', 64, 58)), { col: 1, lead: 2 });
+  assert.equal(T('digits.add').spill(P('digits.add', 23, 45)), null, 'no box on the left: as before');
+  assert.deepEqual(T('digits.mul').spill(P('digits.mul', 47, 3)), { col: 1, lead: 2 });
+  assert.equal(T('digits.sub').spill(P('digits.sub', 503, 128)), null, 'subtraction has none');
+  assert.equal(canvasKit('1.6.1').logic.TOOLS['digits.add'].spill, undefined, '1.6.1 as it shipped');
+  assert.equal(canvasKit('1.7.0').logic.TOOLS['digits.add'].spill(P('digits.add', 980, 631)).lead, 3);
+  // the worked steps keep "Press Check." (Watch, Count up, On my own and the answer key read them); only Guided drops it
+  assert.deepEqual(T('digits.add').steps(P('digits.add', 64, 58)).slice(-1).map(s => s.k), ['pressCheck']);
 });

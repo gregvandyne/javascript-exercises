@@ -3715,7 +3715,7 @@
       "supD": {
         "watch": "Mostra come si fa ciascuno, poi gli studenti provano.",
         "count": "Risposte ai passaggi con i pulsanti ▲ ▼, senza scrivere.",
-        "guided": "Passaggi aperti, con fino a 3 suggerimenti.",
+        "guided": "Passaggi aperti. Un passaggio giusto va avanti da solo e un errore non conta mai.",
         "own": "I passaggi restano nascosti finché gli studenti non li chiedono."
       },
       "moreOptions": "Altre opzioni",
@@ -13654,7 +13654,7 @@
         },
         "guided": {
           "title": "Guidato",
-          "text": "Passi aperti, con fino a 3 aiuti."
+          "text": "Passaggi aperti. Un passaggio giusto va avanti da solo e un errore non conta mai."
         },
         "own": {
           "title": "Da solo",
