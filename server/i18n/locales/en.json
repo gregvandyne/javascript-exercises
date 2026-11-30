@@ -158,7 +158,8 @@
       "introLogin": "Sign in with your Oomba Academy name and password.",
       "signedOut": "You were signed out. Sign in again to carry on.",
       "moved": "Oomba Academy has a new address: {site}. Please sign in once more.",
-      "upgradeNotice": "You are playing as <b>{name}</b>. Everything you saved comes with you.",
+      "upgradeNotice": "You are playing as a guest on this device. Everything you saved comes with you.",
+      "guestNote": "You are playing as a guest on this device. <a href=\"{href}\"><b>Make a free account</b></a> to keep your progress.",
       "nameLabelSignup": "Pick a fun name",
       "nameLabelLogin": "Your Oomba Academy name",
       "namePlaceholder": "like RocketPanda",
@@ -233,7 +234,7 @@
   },
   "me": {
     "title": "Me",
-    "guestTag": "guest",
+    "guestHeading": "Guest on this device",
     "guestNotice": "You are a guest. <a href=\"{href}\"><b>Make a free account</b></a> to keep your games and progress on any device, build games and chat with friends.",
     "tiles": {
       "profile": "My profile",
@@ -1274,6 +1275,7 @@
     },
     "frameExpired": "This game link expired. Go back and press Play again.",
     "defaultPlayer": "Player",
+    "guestName": "Guest",
     "device": {
       "title": "This game needs a newer device or browser",
       "text": "Try it on a newer tablet or computer, or update the browser. There are lots of other games to play too!",

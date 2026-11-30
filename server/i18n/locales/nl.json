@@ -158,7 +158,8 @@
       "introLogin": "Log in met je Oomba Academy-naam en wachtwoord.",
       "signedOut": "Je bent uitgelogd. Log opnieuw in om verder te gaan.",
       "moved": "Oomba Academy heeft een nieuw adres: {site}. Log nog één keer in.",
-      "upgradeNotice": "Je speelt als <b>{name}</b>. Alles wat je hebt bewaard, gaat mee.",
+      "upgradeNotice": "Je speelt als gast op dit apparaat. Alles wat je hebt bewaard, gaat mee.",
+      "guestNote": "Je speelt als gast op dit apparaat. <a href=\"{href}\"><b>Maak een gratis account</b></a> om je voortgang te houden.",
       "nameLabelSignup": "Kies een leuke naam",
       "nameLabelLogin": "Je Oomba Academy-naam",
       "namePlaceholder": "bijvoorbeeld RocketPanda",
@@ -233,7 +234,7 @@
   },
   "me": {
     "title": "Ik",
-    "guestTag": "gast",
+    "guestHeading": "Gast op dit apparaat",
     "guestNotice": "Je bent een gast. <a href=\"{href}\"><b>Maak een gratis account</b></a> om je games en voortgang op elk apparaat te houden, games te bouwen en met vrienden te chatten.",
     "tiles": {
       "profile": "Mijn profiel",
@@ -1274,6 +1275,7 @@
     },
     "frameExpired": "Deze gamelink is verlopen. Ga terug en druk nog eens op Spelen.",
     "defaultPlayer": "Speler",
+    "guestName": "Gast",
     "device": {
       "title": "Voor dit spel heb je een nieuwer apparaat of een nieuwere browser nodig",
       "text": "Probeer het op een nieuwere tablet of computer, of werk de browser bij. Er zijn ook nog veel andere spellen!",

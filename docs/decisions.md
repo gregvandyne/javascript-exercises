@@ -19281,3 +19281,28 @@ class and find it again. Kids, students, grown-ups and the signed-out keep their
   oomba), a /tools page is a build page with its tab (pageOf keeps view; samePage compares it), and the how-to map has
   make-something, find-my-things and find-oomba-lessons.
 - Tests: tests/unit/tools-home.test.js.
+
+## Guests see Sign in, not a guest name (30 Nov)
+The owner, visiting signed out: the top bar showed an avatar and a made-up "Guest Falcon", which "makes it seem like you
+already have an account" and raises "am I logged in to someone else's account?". It should say Sign in.
+- **Why the name was there.** One tap on Play makes a guest (auth.js createGuest: a `users` row with `is_guest`, a
+  made-up "Guest <animal>" name and that animal's avatar, kept by the session cookie on this device) so saves,
+  favorites, course and Typing Zoo progress work from the first activity, and the sign-up later keeps the same row.
+  Nothing decided to show the name: the header simply drew `display_name` for anyone with a session.
+- **The header.** A guest's top bar is the signed-out one (views/layout.js, the `data-signin` button): "Sign in" to
+  /login, never the guest's name or animal, no account menu. On wide bars it reads "Sign in" in words, a pill, at every
+  width (where a signed-in name steps aside, the words stay); phones keep the round button and the tab bar's Sign in.
+  No separate Sign up button: the signed-out header has none, and /login links "Make a free account". Signed-in people
+  see exactly what they saw.
+- **What the guest sees instead of the name.** /login: "You are playing as a guest on this device. Make a free account
+  to keep your progress." (`auth.page.guestNote`; not "sign in": signing in to another account leaves the guest's saves
+  behind, only pending course wins move). /me: "Guest on this device" in place of the name and @name. The kid sign-up
+  for a guest: "You are playing as a guest on this device. Everything you saved comes with you." An activity is told
+  `BRB.user.displayName` "Guest" (`play.guestName`, in the player's language) for a guest, so a game never greets them
+  by a made-up name; the Builder's prompt says so. A two-player match shows a guest their own match nickname (what the
+  other player sees) rather than the made-up name.
+- **Left as it was.** Guest progress (the row, the cookie, saves, the upgrade keeping everything). The `display_name`
+  stays on the row (admin pages, reports). Oomba Live never used it: a guest joins with a picked nickname. There are no
+  leaderboards. The Oomba chat is for staff only and says nothing about guests or the header.
+- Tests: tests/unit/guest-sign-in.test.js, tests/unit/guest-sign-in-browser.test.js (1366 to 821 in en, de, fr, ru, and
+  390px).

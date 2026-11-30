@@ -454,7 +454,7 @@ router.get('/frame/:token', (req, res) => {
   // in its published version (never a preview of another version).
   const kind = setGame(g) ? g.slug : !preview && (canvasSetVersion(g) || {}).id === v.id ? gameSets.CANVAS_KIND : null;
   const init = {
-    user: { ...(u ? { displayName: u.display_name, avatar: u.avatar, isGuest: !!u.is_guest, character: characterOf(u) } : { displayName: t('play.defaultPlayer'), avatar: '🙂', isGuest: true }), lang, dir: localeInfo(lang).dir },
+    user: { ...(u ? { displayName: u.is_guest ? t('play.guestName') : u.display_name, avatar: u.avatar, isGuest: !!u.is_guest, character: characterOf(u) } : { displayName: t('play.defaultPlayer'), avatar: '🙂', isGuest: true }), lang, dir: localeInfo(lang).dir },
     // url: the game's own play page, for a game that shares a link to itself (BRB.gameUrl: a link with lesson
     // parameters, as Algebra Builder' activity links are). Never another page.
     game: { id: g.id, title: g.title, url: `${requestOrigin(req)}/play/${g.slug}` },

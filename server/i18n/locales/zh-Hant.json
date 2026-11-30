@@ -157,7 +157,8 @@
       "introLogin": "用你的 Oomba Academy 名字和密碼登入。",
       "signedOut": "你已被登出。請重新登入後繼續。",
       "moved": "Oomba Academy 有新網址了：{site}。請再登入一次。",
-      "upgradeNotice": "你現在以 <b>{name}</b> 的身分在玩。你存下來的東西都會一起帶過去。",
+      "upgradeNotice": "你現在是以訪客身分在這台裝置上玩。你存下來的東西都會一起帶過去。",
+      "guestNote": "你現在是以訪客身分在這台裝置上玩。<a href=\"{href}\"><b>建立免費帳號</b></a>，就能保留你的進度。",
       "nameLabelSignup": "取一個好玩的名字",
       "nameLabelLogin": "你的 Oomba Academy 名字",
       "namePlaceholder": "例如 RocketPanda",
@@ -232,7 +233,7 @@
   },
   "me": {
     "title": "我的",
-    "guestTag": "訪客",
+    "guestHeading": "這台裝置上的訪客",
     "guestNotice": "你現在是訪客。<a href=\"{href}\"><b>建立免費帳號</b></a>，就能在任何裝置上保留你的遊戲和進度，還能製作遊戲、和好友聊天。",
     "tiles": {
       "profile": "我的檔案",
@@ -1273,6 +1274,7 @@
     },
     "frameExpired": "這個遊戲連結已經過期了。請回上一頁，再按一次「開始玩」。",
     "defaultPlayer": "玩家",
+    "guestName": "訪客",
     "device": {
       "title": "這個遊戲需要更新的裝置或瀏覽器",
       "text": "請用比較新的平板或電腦試試看，或是更新瀏覽器。這裡還有很多其他遊戲可以玩喔！",

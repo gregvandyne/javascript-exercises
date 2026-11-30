@@ -158,7 +158,8 @@
       "introLogin": "Entre com seu nome e sua senha da Oomba Academy.",
       "signedOut": "Sua sessão foi encerrada. Entre de novo para continuar.",
       "moved": "A Oomba Academy tem um novo endereço: {site}. Entre mais uma vez, por favor.",
-      "upgradeNotice": "Você está jogando como <b>{name}</b>. Tudo o que você salvou vai junto.",
+      "upgradeNotice": "Você está jogando como convidado neste aparelho. Tudo o que você salvou vai junto.",
+      "guestNote": "Você está jogando como convidado neste aparelho. <a href=\"{href}\"><b>Crie uma conta grátis</b></a> para guardar seu progresso.",
       "nameLabelSignup": "Escolha um nome divertido",
       "nameLabelLogin": "Seu nome na Oomba Academy",
       "namePlaceholder": "tipo RocketPanda",
@@ -233,7 +234,7 @@
   },
   "me": {
     "title": "Eu",
-    "guestTag": "convidado",
+    "guestHeading": "Convidado neste aparelho",
     "guestNotice": "Você é um convidado. <a href=\"{href}\"><b>Crie uma conta grátis</b></a> para guardar seus jogos e seu progresso em qualquer aparelho, criar jogos e conversar com amigos.",
     "tiles": {
       "profile": "Meu perfil",
@@ -1274,6 +1275,7 @@
     },
     "frameExpired": "Este link do jogo expirou. Volte e toque em Jogar de novo.",
     "defaultPlayer": "Jogador",
+    "guestName": "Convidado",
     "device": {
       "title": "Este jogo precisa de um aparelho ou navegador mais novo",
       "text": "Experimente em um tablet ou computador mais novo, ou atualize o navegador. Tem muitos outros jogos para jogar também!",

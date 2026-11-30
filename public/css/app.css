@@ -1177,6 +1177,15 @@ ol.steps li{margin-bottom:var(--s2)}
   .topbar .me-btn .badge{top:-6px;inset-inline-start:auto;inset-inline-end:-8px}
   .topbar .topsearch-btn:focus-visible,.topbar .langpick > summary:focus-visible,.topbar .me-btn:focus-visible,.topbar .joinnow:focus-visible{border-radius:999px}
 }
+/* Signed out or a guest (views/layout.js data-signin): on wide bars "Sign in" in words, a pill with the search button's
+   edge, at every width where a signed-in name would step aside; phones keep the round 🙂 (their tab bar says Sign in). */
+@media (min-width:821px){
+  .topbar .me-btn[data-signin]{flex:none;padding-inline:14px;border:2px solid var(--edge);background:var(--card-2);white-space:nowrap}
+  .topbar .me-btn[data-signin]:hover{background:var(--hover)}
+  .topbar .me-btn[data-signin][aria-current]{background:var(--accent-soft)}
+  .topbar .me-btn[data-signin] .avatar{display:none}
+  .topbar:has([data-signin]) .me-btn[data-signin] .name{display:inline}
+}
 @media (min-width:1500px){.joinnow-out{display:inline-flex;width:auto;padding:0 14px;font-size:1rem}.joinnow-out .joinnow-t{position:static;width:auto;height:auto;overflow:visible;clip:auto}}
 /* An Oomba Live mode's card: a "Live" badge (top end of the cover) */
 .live-badge{position:absolute;z-index:2;inset-inline-end:8px;top:8px;padding:3px 9px;border-radius:999px;background:#d93a4a;color:#fff;font-size:.75rem;font-weight:900;letter-spacing:.02em;box-shadow:0 2px 0 rgba(0,0,0,.25)}

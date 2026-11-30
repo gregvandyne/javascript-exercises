@@ -183,7 +183,7 @@ export function view(m, s, after = 0, tr = null) {
   return {
     state: m.state, seat: s, n: m.events.length,
     ev: m.events.slice(Math.max(0, after | 0)),
-    me: { name: me ? me.display_name : nick(s) },
+    me: { name: me && !me.is_guest ? me.display_name : nick(s) },
     opp: opp ? { name: known ? opp.display_name : nick(other), character: known ? characterOf(opp) : m.looks[other], on: oppOn } : null,
     left: m.state === 'ended' && m.leftBy === other,
     ...(m.state === 'waiting' ? { code: s === 0 ? showCode(m.code) : '', waitingFor: m.invited ? (getUser(m.invited) || {}).display_name || '' : '' } : {}),

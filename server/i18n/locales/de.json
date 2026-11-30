@@ -158,7 +158,8 @@
       "introLogin": "Melde dich mit deinem Oomba-Academy-Namen und Passwort an.",
       "signedOut": "Du wurdest abgemeldet. Melde dich wieder an, um weiterzumachen.",
       "moved": "Oomba Academy hat eine neue Adresse: {site}. Bitte melde dich noch einmal an.",
-      "upgradeNotice": "Du spielst als <b>{name}</b>. Alles, was du gespeichert hast, kommt mit.",
+      "upgradeNotice": "Du spielst als Gast auf diesem Gerät. Alles, was du gespeichert hast, kommt mit.",
+      "guestNote": "Du spielst als Gast auf diesem Gerät. <a href=\"{href}\"><b>Mach dir ein kostenloses Konto</b></a>, damit dein Fortschritt erhalten bleibt.",
       "nameLabelSignup": "Such dir einen lustigen Namen aus",
       "nameLabelLogin": "Dein Oomba-Academy-Name",
       "namePlaceholder": "zum Beispiel RocketPanda",
@@ -233,7 +234,7 @@
   },
   "me": {
     "title": "Ich",
-    "guestTag": "Gast",
+    "guestHeading": "Gast auf diesem Gerät",
     "guestNotice": "Du bist ein Gast. <a href=\"{href}\"><b>Mach dir ein kostenloses Konto</b></a>, damit du deine Spiele und deinen Fortschritt auf jedem Gerät hast, Spiele bauen und mit Freunden chatten kannst.",
     "tiles": {
       "profile": "Mein Profil",
@@ -1274,6 +1275,7 @@
     },
     "frameExpired": "Dieser Spiel-Link ist abgelaufen. Geh zurück und drück noch mal auf Spielen.",
     "defaultPlayer": "Spieler",
+    "guestName": "Gast",
     "device": {
       "title": "Dieses Spiel braucht ein neueres Gerät oder einen neueren Browser",
       "text": "Probier es auf einem neueren Tablet oder Computer, oder aktualisiere den Browser. Es gibt auch viele andere Spiele!",
