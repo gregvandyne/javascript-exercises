@@ -2495,7 +2495,8 @@
           "seats": "座位",
           "today": "今天",
           "supports": "支援",
-          "oomba": "Oomba"
+          "oomba": "Oomba",
+          "assigned": "已發出"
         },
         "close": "關閉面板",
         "noChat": "你的帳號沒有開啟 Oomba 聊天。",
@@ -2514,6 +2515,34 @@
         "signin": "登入代碼",
         "projector": "投影",
         "more": "更多"
+      },
+      "assigned": {
+        "title": "已發出",
+        "lead": "學生現在從這個班級拿到的所有東西。",
+        "empty": "還沒有發出任何東西。在課程中點一個課程，再點一個座位、一個小組或全班。",
+        "overview": "在總覽中指派",
+        "overviewLead": "從班級頁面指派的。學生會在發出的東西之後在座位上看到。",
+        "someone": "部分學生",
+        "students": "{count} 位學生有",
+        "forLater": "給之後加入的學生",
+        "tool": "自由練習",
+        "done": "{count} 完成",
+        "started": "{count} 已開始",
+        "notStarted": "{count} 未開始",
+        "takeBack": "收回",
+        "takeBackLabel": "從{who}收回{title}",
+        "remove": "從班級移除",
+        "removeLabel": "從班級移除{title}",
+        "askTake": "要從{who}收回{title}嗎？",
+        "askTakeText": "會從學生的座位上消失；他們已儲存的作品會保留。",
+        "askToolText": "會從學生的座位上消失。",
+        "askRemove": "要從這個班級移除{title}嗎？",
+        "askRemoveText": "學生將不會再看到它。已儲存的作品會保留，再次指派時會回來。",
+        "removed": "已從班級移除。學生的作品會保留。",
+        "handedTo": "已發給{who}",
+        "handed": "已發出",
+        "see": "查看已發出的",
+        "count": "{count} 個活動"
       }
     },
     "stories": {
@@ -5305,7 +5334,8 @@
             "off": "要關閉 {class} 的家長檢視嗎？",
             "onDone": "{class} 的家長檢視已開啟。",
             "offDone": "{class} 的家長檢視已關閉。"
-          }
+          },
+          "seeAssigned": "查看已發出的"
         },
         "live": {
           "warn": {
@@ -6524,7 +6554,8 @@
       "shareCopy": "複製連結",
       "shareCopied": "已複製連結",
       "shareDesks": "你的學生仍然從自己的座位加入，不需要代碼。",
-      "shareClose": "關閉"
+      "shareClose": "關閉",
+      "ended": "{title} · 已結束"
     },
     "homeroom-multi": {
       "selected": "已選取 {count} 個",

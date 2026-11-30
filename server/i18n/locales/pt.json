@@ -2496,7 +2496,8 @@
           "seats": "Lugares",
           "today": "Hoje",
           "supports": "Apoios",
-          "oomba": "Oomba"
+          "oomba": "Oomba",
+          "assigned": "Distribuído"
         },
         "close": "Fechar painel",
         "noChat": "O chat do Oomba não está ativado na sua conta.",
@@ -2515,6 +2516,34 @@
         "signin": "Código de entrada",
         "projector": "Projetor",
         "more": "Mais"
+      },
+      "assigned": {
+        "title": "Distribuído",
+        "lead": "Tudo o que os alunos têm desta turma agora.",
+        "empty": "Nada distribuído ainda. Toque numa lição em Lições e depois numa carteira, num grupo ou em Turma toda.",
+        "overview": "Atribuído na Visão geral",
+        "overviewLead": "Atribuído pela página da turma. Os alunos veem na carteira depois do que foi distribuído.",
+        "someone": "Alguns alunos",
+        "students": "{count, plural, one {# aluno tem} other {# alunos têm}}",
+        "forLater": "Para os alunos que entrarem",
+        "tool": "Prática livre",
+        "done": "{count} concluído",
+        "started": "{count} começado",
+        "notStarted": "{count} não começado",
+        "takeBack": "Recolher",
+        "takeBackLabel": "Recolher {title} de {who}",
+        "remove": "Remover da turma",
+        "removeLabel": "Remover {title} da turma",
+        "askTake": "Recolher {title} de {who}?",
+        "askTakeText": "Os alunos deixam de ter isso na carteira; o trabalho salvo deles fica guardado.",
+        "askToolText": "Os alunos deixam de ter isso na carteira.",
+        "askRemove": "Remover {title} desta turma?",
+        "askRemoveText": "Os alunos não vão mais ver. O trabalho salvo fica guardado e volta se você atribuir de novo.",
+        "removed": "Removido da turma. O trabalho dos alunos fica guardado.",
+        "handedTo": "Distribuído para {who}",
+        "handed": "Distribuído",
+        "see": "Ver o que foi distribuído",
+        "count": "{count, plural, one {# atividade} other {# atividades}}"
       }
     },
     "stories": {
@@ -5306,7 +5335,8 @@
             "off": "Desligar a visão dos pais de {class}?",
             "onDone": "A visão dos pais de {class} está ligada.",
             "offDone": "A visão dos pais de {class} está desligada."
-          }
+          },
+          "seeAssigned": "Ver o que foi distribuído"
         },
         "live": {
           "warn": {
@@ -6525,7 +6555,8 @@
       "shareCopy": "Copiar link",
       "shareCopied": "Link copiado",
       "shareDesks": "Seus alunos continuam entrando pela própria mesa, sem código.",
-      "shareClose": "Fechar"
+      "shareClose": "Fechar",
+      "ended": "{title} · Encerrado"
     },
     "homeroom-multi": {
       "selected": "{count} selecionados",

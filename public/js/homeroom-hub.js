@@ -1,6 +1,6 @@
 // The Hub's layout for the teacher (docs/decisions.md "Hub layout: rail, drawers and dock"; docs/homeroom.md "The
 // board (teacher)"):
-//   - the rail down the start side: big labeled buttons (Lessons, Plan, Groups, Seats, Today, Supports), Oomba at its
+//   - the rail down the start side: big labeled buttons (Lessons, Assigned, Plan, Groups, Seats, Today, Supports), Oomba at its
 //     foot. Each opens ONE drawer beside the rail (the open one again, or its ✕, closes it); the drawer open is kept
 //     per teacher in this browser (localStorage hr-drawer:<user>). From 900px the drawer pushes the board, which keeps
 //     the rest of the width; narrower, it floats over the board (none open at first; a tap on the board closes it). An aide gets Plan, Today and Supports (read only).
@@ -19,6 +19,7 @@ const sv = (d, fill = false, size = 24) => `<svg class="hr-svg" width="${size}" 
 /** The rail's and the dock's pictures (stroke icons in the text's color: light and dark alike). */
 export const SVG = {
   lessons: sv('<rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/>'),
+  assigned: sv('<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 12l2 2 4-4"/>'),
   plan: sv('<rect x="4" y="5" width="16" height="15" rx="3"/><path d="M4 10h16M9 3v4M15 3v4"/>'),
   groups: sv('<circle cx="9" cy="8" r="3"/><circle cx="17" cy="9" r="2.5"/><path d="M3 19c0-3 3-5 6-5s6 2 6 5M15 15c3 0 5 1.5 5 4"/>'),
   seats: sv('<path d="M4 7h4l8 10h4M4 17h4l2.5-3M14 10l2-3h4"/>'),
@@ -45,7 +46,7 @@ const oombaMark = '<span class="hr-railoo" aria-hidden="true"><svg width="30" he
 export function hubLayout(ctx) {
   const root = document.getElementById('homeroom'), rail = document.getElementById('hr-rail'), stage = document.getElementById('hr-stage');
   if (!root || !rail || !stage) return null;
-  const KEYS = ctx.aide ? ['plan', 'today', 'supports'] : ['lessons', 'plan', 'groups', 'seats', 'today', 'supports'];
+  const KEYS = ctx.aide ? ['plan', 'today', 'supports'] : ['lessons', 'assigned', 'plan', 'groups', 'seats', 'today', 'supports'];
   const overlayMq = matchMedia('(max-width: 899px)');
   const key = `hr-drawer:${document.body.dataset.user || ''}`;
   const saved = { get: () => { try { return localStorage.getItem(key); } catch { return null; } }, set: v => { try { localStorage.setItem(key, v); } catch { /* this page only */ } } };
@@ -93,12 +94,12 @@ export function hubLayout(ctx) {
   });
   // Narrow: the drawer floats over the board; a tap on the board closes it.
   stage.addEventListener('pointerdown', e => { if (S.cur && overlayMq.matches && !e.target.closest('.hr-dock, .hr-fl, .hr-morewrap')) set(''); });
-  /** A count on a rail button (Today: Needs a look). */
-  function badge(k, n) {
+  /** A count on a rail button (Today: Needs a look; Assigned: what students have). label: what the count says. */
+  function badge(k, n, label = '') {
     const el = rail.querySelector(`[data-hrrail="${k}"] .hr-railn`); if (!el) return;
     el.hidden = !n; el.textContent = n ? String(n) : '';
     // (Today's count is Needs a look's: "Today, Needs a look: 2 students")
-    const b = el.closest('button'); b.setAttribute('aria-label', n ? `${tu(`rail.${k}`)}, ${tk('chip', { count: n })}` : tu(`rail.${k}`));
+    const b = el.closest('button'); b.setAttribute('aria-label', n ? `${tu(`rail.${k}`)}, ${label || tk('chip', { count: n })}` : tu(`rail.${k}`));
   }
 
   // ---------------------------------------------------------------- Oomba over the board

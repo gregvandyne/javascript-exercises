@@ -2555,7 +2555,8 @@
           "seats": "Seats",
           "today": "Today",
           "supports": "Supports",
-          "oomba": "Oomba"
+          "oomba": "Oomba",
+          "assigned": "Assigned"
         },
         "close": "Close panel",
         "noChat": "The Oomba chat isn't on for your account.",
@@ -2574,6 +2575,34 @@
         "signin": "Sign-in code",
         "projector": "Projector",
         "more": "More"
+      },
+      "assigned": {
+        "title": "Assigned",
+        "lead": "Everything students have from this class right now.",
+        "empty": "Nothing handed out yet. Tap a lesson in Lessons, then a desk, a group or Whole class.",
+        "overview": "Assigned in Overview",
+        "overviewLead": "Assigned from the class page. Students see them on their desks after the handouts.",
+        "someone": "Some students",
+        "students": "{count, plural, one {# student has it} other {# students have it}}",
+        "forLater": "For students who join",
+        "tool": "Open practice",
+        "done": "{count} done",
+        "started": "{count} started",
+        "notStarted": "{count} not started",
+        "takeBack": "Take back",
+        "takeBackLabel": "Take back {title} from {who}",
+        "remove": "Remove from class",
+        "removeLabel": "Remove {title} from class",
+        "askTake": "Take back {title} from {who}?",
+        "askTakeText": "Students lose it from their desks; their saved work stays.",
+        "askToolText": "Students lose it from their desks.",
+        "askRemove": "Remove {title} from this class?",
+        "askRemoveText": "Students won't see it anymore. Their saved work stays and comes back if you assign it again.",
+        "removed": "Removed from the class. Students' work is kept.",
+        "handedTo": "Handed out to {who}",
+        "handed": "Handed out",
+        "see": "See what's assigned",
+        "count": "{count, plural, one {# activity} other {# activities}}"
       }
     },
     "stories": {
@@ -5719,7 +5748,8 @@
             "off": "Turn off the parents' view of {class}?",
             "onDone": "The parents' view of {class} is on.",
             "offDone": "The parents' view of {class} is off."
-          }
+          },
+          "seeAssigned": "See what's assigned"
         },
         "live": {
           "warn": {
@@ -7537,7 +7567,8 @@
       "shareCopy": "Copy link",
       "shareCopied": "Link copied",
       "shareDesks": "Your students still join from their desks, with no code.",
-      "shareClose": "Close"
+      "shareClose": "Close",
+      "ended": "{title} · Ended"
     },
     "homeroom-multi": {
       "selected": "{count} selected",

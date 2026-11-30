@@ -2496,7 +2496,8 @@
           "seats": "Plaatsen",
           "today": "Vandaag",
           "supports": "Hulp",
-          "oomba": "Oomba"
+          "oomba": "Oomba",
+          "assigned": "Uitgedeeld"
         },
         "close": "Paneel sluiten",
         "noChat": "De Oomba-chat staat niet aan voor jouw account.",
@@ -2515,6 +2516,34 @@
         "signin": "Inlogcode",
         "projector": "Projector",
         "more": "Meer"
+      },
+      "assigned": {
+        "title": "Uitgedeeld",
+        "lead": "Alles wat leerlingen nu van deze klas hebben.",
+        "empty": "Nog niets uitgedeeld. Tik op een les bij Lessen en dan op een tafel, een groep of Hele klas.",
+        "overview": "Toegewezen in Overzicht",
+        "overviewLead": "Toegewezen op de klaspagina. Leerlingen zien het op hun tafel na wat is uitgedeeld.",
+        "someone": "Een paar leerlingen",
+        "students": "{count, plural, one {# leerling heeft het} other {# leerlingen hebben het}}",
+        "forLater": "Voor leerlingen die erbij komen",
+        "tool": "Vrij oefenen",
+        "done": "{count} klaar",
+        "started": "{count} begonnen",
+        "notStarted": "{count} niet begonnen",
+        "takeBack": "Terugnemen",
+        "takeBackLabel": "{title} terugnemen van {who}",
+        "remove": "Uit klas halen",
+        "removeLabel": "{title} uit de klas halen",
+        "askTake": "{title} terugnemen van {who}?",
+        "askTakeText": "Leerlingen hebben het niet meer op hun tafel; hun opgeslagen werk blijft bewaard.",
+        "askToolText": "Leerlingen hebben het niet meer op hun tafel.",
+        "askRemove": "{title} uit deze klas halen?",
+        "askRemoveText": "Leerlingen zien het niet meer. Hun opgeslagen werk blijft bewaard en komt terug als je het opnieuw toewijst.",
+        "removed": "Uit de klas gehaald. Het werk van de leerlingen blijft bewaard.",
+        "handedTo": "Uitgedeeld aan {who}",
+        "handed": "Uitgedeeld",
+        "see": "Bekijk wat is uitgedeeld",
+        "count": "{count, plural, one {# activiteit} other {# activiteiten}}"
       }
     },
     "stories": {
@@ -5306,7 +5335,8 @@
             "off": "Oudersweergave van {class} uitzetten?",
             "onDone": "De oudersweergave van {class} staat aan.",
             "offDone": "De oudersweergave van {class} staat uit."
-          }
+          },
+          "seeAssigned": "Bekijk wat is uitgedeeld"
         },
         "live": {
           "warn": {
@@ -6525,7 +6555,8 @@
       "shareCopy": "Link kopiëren",
       "shareCopied": "Link gekopieerd",
       "shareDesks": "Je leerlingen doen nog steeds mee vanaf hun tafel, zonder code.",
-      "shareClose": "Sluiten"
+      "shareClose": "Sluiten",
+      "ended": "{title} · Afgelopen"
     },
     "homeroom-multi": {
       "selected": "{count} geselecteerd",

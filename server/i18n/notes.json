@@ -1646,5 +1646,17 @@
   "js.companion.act.live.host.openHub": "Link on the Oomba chat card after it opened a live game: opens the class's Hub with the game.",
   "js.companion-build.btn.hostHub": "Button on the Oomba chat's build card for a live game, max ~20 chars.",
   "js.companion-build.btn.hostHubHint": "Tooltip of that button.",
-  "live.host.hrShare": "On the live host screen inside the Hub: people outside the class get the code from the Share button on the bar above. Share: the same word as js.homeroom-livegame.share."
+  "live.host.hrShare": "On the live host screen inside the Hub: people outside the class get the code from the Share button on the bar above. Share: the same word as js.homeroom-livegame.share.",
+  "js.homeroom.hub.rail.assigned": "The Hub's rail button (short, about 10 characters, under an icon in a 92px rail) that opens the drawer listing everything students currently have from the class (handed out in the Hub or assigned in Overview).",
+  "js.homeroom.assigned.title": "Title of the Hub's Assigned drawer (same idea as js.homeroom.hub.rail.assigned).",
+  "js.homeroom.assigned.empty": "Empty state of the Assigned drawer. \"Lessons\" and \"Whole class\" are the labels js.homeroom.hub.rail.lessons and js.homeroom.ho.wholeClass: use the same words.",
+  "js.homeroom.assigned.overview": "Heading of the class lessons assigned from the class page; \"Overview\" is the class tab homeroom.tabs.classroom: use the same word.",
+  "js.homeroom.assigned.students": "How many students have this activity on their desk now.",
+  "js.homeroom.assigned.takeBack": "Button on a handout row (short, about 12 characters): takes it off students' desks. Their saved work is kept.",
+  "js.homeroom.assigned.askTake": "Question in a confirm dialog. {title} is the activity's name, {who} is \"Whole class\", a group's name or students' names.",
+  "js.homeroom.assigned.handedTo": "Toast after handing out. {who} is \"Whole class\", a group's name or a student's name. A button \"See what's assigned\" follows it.",
+  "js.homeroom.assigned.see": "Button in the toast after handing out (short): opens the Assigned drawer.",
+  "js.homeroom.assigned.count": "Read by screen readers after the rail button's name: how many activities students have now. The owner's word is \"activity\".",
+  "js.companion.act.homeroom.seeAssigned": "Link on Oomba's card after it handed something out or took it back: opens the Hub with the Assigned drawer.",
+  "js.homeroom-livegame.ended": "The live lesson layer's title after the game ended while its results page still shows; {title} is the game's name."
 }
