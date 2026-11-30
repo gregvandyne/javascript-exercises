@@ -245,7 +245,7 @@ test('teacher and subject pages: one H1, real launch games only, links in the me
   // The home page's H1 is about the site, not the featured game.
   const home = await get('/');
   assert.equal((home.text.match(/<h1[\s>]/g) || []).length, 1);
-  assert.match(home.text, /<h1 id="home-h1">Fun, interactive learning games for kids<\/h1>/);
+  assert.match(home.text, /<h1 id="home-h1">Fun, interactive learning activities for kids<\/h1>/);
 });
 
 test('speed: signed-out pages compressed, signed-in ones not; versioned CSS and JS cached for a year', async () => {
@@ -330,8 +330,8 @@ test('structured data: no Software App fields without a rating; game pages show 
   assert.equal(sr.applicationCategory, undefined); assert.equal(sr.operatingSystem, undefined);
   assert.equal(sr.gamePlatform, 'Web browser');
   // Home › Learn › Math games › Sum Racer, signed out; signed in, the trail starts at Learn (Home is another tab).
-  assert.match(page, /<nav class="crumbs small"[^>]*><ol><li><a href="\/">Home<\/a><\/li><li><a href="\/learn">Learn<\/a><\/li><li><a href="\/learn\/math-games">Math games<\/a><\/li><li><span aria-current="page">Sum Racer<\/span>/);
-  assert.deepEqual(ofType(page, 'BreadcrumbList')[0].itemListElement.map(x => x.name), ['Home', 'Learn', 'Math games', 'Sum Racer']);
+  assert.match(page, /<nav class="crumbs small"[^>]*><ol><li><a href="\/">Home<\/a><\/li><li><a href="\/learn">Learn<\/a><\/li><li><a href="\/learn\/math-games">Math activities<\/a><\/li><li><span aria-current="page">Sum Racer<\/span>/);
+  assert.deepEqual(ofType(page, 'BreadcrumbList')[0].itemListElement.map(x => x.name), ['Home', 'Learn', 'Math activities', 'Sum Racer']);
   assert.match((await get('/g/sum-racer', { cookie: cookieOf(kid) })).text, /<nav class="crumbs small"[^>]*><ol><li><a href="\/learn">Learn<\/a><\/li><li><a href="\/learn\/math-games">/);
   assert.ok(page.includes('href="/learn/math-games"'), 'links to its subject page');
   assert.match(page, /What it practices:/);

@@ -155,7 +155,7 @@ test('the map: a "Start here" group, one icon style, Preview for staff, and the 
   const map = await get(r.location.replace(/#.*/, ''), kid);
   assert.match(map.text, /id="cmap-locked"[^>]*>.*Finish step 1 first:/s, 'the note names the step to finish');
   assert.doesNotMatch((await get('/courses/cs-quest', kid)).text, /id="cmap-locked"/, 'no note without the redirect');
-  assert.match(map.text, /<span class="cmap-k cmap-k2"><span class="cmap-kl">🎮 Game module<\/span><span class="cmap-gm" lang="en" dir="ltr">Sequences<\/span><\/span>/, 'label and chapter on two lines, no dangling dot');
+  assert.match(map.text, /<span class="cmap-k cmap-k2"><span class="cmap-kl">🎮 Activity module<\/span><span class="cmap-gm" lang="en" dir="ltr">Sequences<\/span><\/span>/, 'label and chapter on two lines, no dangling dot');
   assert.doesNotMatch(map.text, /class="coverart/, 'unit headers are emoji tiles, never a game cover');
   const admin = newUser({ role: 'admin' }); C.setBand(admin, csq, '1b');
   const am = await get('/courses/cs-quest', admin);
@@ -164,7 +164,7 @@ test('the map: a "Start here" group, one icon style, Preview for staff, and the 
 });
 
 test('subtitles keep "· grades 3–8" together; the en strings say "Math"', () => {
-  assert.equal(String(V.subLine('Computer science in four games · grades 3–8')), '<span class="sub-a">Computer science in four games</span> <span class="sub-b"><span class="sub-dot">· </span>grades 3–8</span>');
+  assert.equal(String(V.subLine('Computer science in four activities · grades 3–8')), '<span class="sub-a">Computer science in four activities</span> <span class="sub-b"><span class="sub-dot">· </span>grades 3–8</span>');
   assert.equal(String(V.subLine('No dot here')), 'No dot here');
   const en = JSON.parse(fs.readFileSync(path.join(ROOT, 'server/i18n/locales/en.json'), 'utf8'));
   assert.equal(en.courses.nq.sub, 'Math through the Numberworks · grades K–8');

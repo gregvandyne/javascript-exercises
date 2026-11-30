@@ -1,6 +1,6 @@
 // One My library in a real browser, on the real class page (docs/decisions.md "One My library (29 Nov)"). The owner's
 // case: a teacher whose class has an Arithmetic Lab activity assigned ("Assigned 1: Smoke test addition") opens My library
-// on a phone and finds it under Activities, marked ✓ Assigned. A board and a worksheet are under their own chips; the
+// on a phone and finds it under Sets (it was Activities), marked ✓ Assigned. A board and a worksheet are under their own chips; the
 // worksheet is assigned from the library (+ Assign) and the Assigned tab gains it. Wider screens: My library in the
 // sidebar, the chips swap the right side in place. Light and dark, Hebrew (right to left): no sideways scroll, 44px
 // targets. Every wait is on a real condition (a selector, the URL, the server's state), never a fixed sleep.
@@ -54,7 +54,7 @@ async function bigTargets(page, root, where) {
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true }) : null);
 const rowOf = (page, title) => page.locator('.lib .ml-row', { has: page.locator('.ml-name', { hasText: title }) });
 
-test('phone: the assigned Arithmetic Lab activity is in My library under Activities, ✓ Assigned', async t => {
+test('phone: the assigned Arithmetic Lab activity is in My library under Sets, ✓ Assigned', async t => {
   if (skip) return t.skip(skip);
   const { ctx, page, errors } = await open();
   await page.goto(`${base}/class/${w.cls.id}`);
@@ -67,12 +67,12 @@ test('phone: the assigned Arithmetic Lab activity is in My library under Activit
   await shot(page, 'phone-library');
   await noSideScroll(page, 'My library');
   await bigTargets(page, '.lib', 'My library');
-  await page.click('.lib .ml-types a.chip:has-text("Activities")');
+  await page.click('.lib .ml-types a.chip:has-text("Sets")');
   await page.waitForURL(/type=activities/);
-  await page.waitForSelector('.lib .ml-types a.chip.on:has-text("Activities")');
+  await page.waitForSelector('.lib .ml-types a.chip.on:has-text("Sets")');
   const row = rowOf(page, 'Smoke test addition');
   assert.equal(await row.count(), 1);
-  assert.match(await row.locator('.ml-sub').textContent(), /Arithmetic Lab activity · 10 problems/);
+  assert.match(await row.locator('.ml-sub').textContent(), /Arithmetic Lab set · 10 problems/);
   assert.match(await row.locator('.ml-toggle.is-on').textContent(), /✓\s*Assigned/);
   assert.equal(await page.locator('.lib .ml-list > .ml-row').count(), 1, 'only activities');
   await shot(page, 'phone-activities');
@@ -128,9 +128,9 @@ test('wider screens: My library in the sidebar, chips swap the right side in pla
   await page.click('.shelf-side a.shelf-item[data-shelf-key="mylib"]');
   await page.waitForSelector('#shelf-main[data-shelf-key="mylib"] .ml-list');
   await page.waitForURL(/view=library/);
-  await page.click('#shelf-main .ml-types a.chip:has-text("Activities")');
+  await page.click('#shelf-main .ml-types a.chip:has-text("Sets")');
   await page.waitForURL(/type=activities/);
-  await page.waitForSelector('#shelf-main .ml-types a.chip.on:has-text("Activities")');
+  await page.waitForSelector('#shelf-main .ml-types a.chip.on:has-text("Sets")');
   const row = page.locator('#shelf-main .ml-row', { has: page.locator('.ml-name', { hasText: 'Smoke test addition' }) });
   assert.match(await row.locator('.ml-toggle.is-on').textContent(), /Assigned/);
   await noSideScroll(page, 'desktop dark');

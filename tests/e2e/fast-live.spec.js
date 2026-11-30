@@ -91,7 +91,7 @@ test('who gets in: a child\'s account is never offered hosting; signed-out visit
   const r = await kid.goto('/teachers/host');
   expect(r.status()).toBe(200);
   await expect(kid.locator('#ql-signup')).toHaveCount(0);
-  await expect(kid.locator('main')).toContainText('Teachers host live games');
+  await expect(kid.locator('main')).toContainText('Teachers host live activities');
   await kid.goto('/live/quick');
   await expect.poll(() => new URL(kid.url()).pathname).toBe('/join');
   expect((await kid.request.post('/api/live/quick', { data: { mode: 'board' }, headers: { Origin: new URL(kid.url()).origin } })).status()).toBe(404);

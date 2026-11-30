@@ -325,7 +325,7 @@ test('the Builder: dinosaur words lead to Dino Valley; the T-Rex gets the honest
   const want = (text, version = null, state = {}) => K.wantsKit2(state, text, version);
   // the place: the general words, and each dinosaur's name
   for (const text of ['a dinosaur game', 'a dino maths adventure', 'count the dinosaurs', 'a prehistoric adventure', 'a jurassic jumping game', 'a game about a triceratops',
-    'find the stegosaurus', 'a parasaurolophus by the river', 'an apatosaurus adventure', 'a velociraptor race', 'a raptor game', 'dinosaurs in the forest', 'Make it a 3D game in the Dino Valley world.', 'dino-valley']) {
+    'find the stegosaurus', 'a parasaurolophus by the river', 'an apatosaurus adventure', 'a velociraptor race', 'a raptor game', 'dinosaurs in the forest', 'Make it a 3D activity in the Dino Valley world.', 'dino-valley']) {
     const p = want(text);
     assert.ok(p, `Kit 2: ${text}`); assert.equal(p.world, 'dino-valley', text); assert.equal(p.wantsCreature, false, text); assert.equal(p.missing, undefined, text);
     assert.ok(K.heroesOf('dino-valley').some(h => h.id === p.hero), `${text}: the hero is one this world has`);
@@ -357,7 +357,7 @@ test('the Builder: dinosaur words lead to Dino Valley; the T-Rex gets the honest
   assert.deepEqual([p.world, p.companion, p.missing], ['toy-town', undefined, 'stegosaurus']);
   p = want('change the hero to a t-rex', town);
   assert.deepEqual([p.world, p.hero, p.wantsCreature, p.changed], ['toy-town', 'knight', true, false]);
-  assert.equal(want('make it a prehistoric valley', town).world, 'dino-valley'); assert.equal(want('Make it a 3D game in the Dino Valley world.', town).world, 'dino-valley');
+  assert.equal(want('make it a prehistoric valley', town).world, 'dino-valley'); assert.equal(want('Make it a 3D activity in the Dino Valley world.', town).world, 'dino-valley');
   const valley = { html: K.kit2Starter({ world: 'dino-valley', hero: 'knight' }) };
   p = want('change the hero to a stegosaurus', valley);
   assert.deepEqual([p.world, p.hero, p.changed], ['dino-valley', 'stegosaurus', true]);

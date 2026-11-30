@@ -217,7 +217,7 @@ test('the Builder: sea places and sea animals choose this world; an animal is ne
   const K = await import('../../server/builder/kit2.js');
   const want = text => K.wantsKit2({}, text, null);
   for (const [text, hero] of [['a maths game under the sea', 'dolphin'], ['an underwater adventure', 'dolphin'], ['count the shells on the coral reef', 'dolphin'], ['a fish game on the coral reef', 'clownfish'], ['a sea turtle game in the ocean', 'turtle'],
-    ['swim through the ocean as a dolphin', 'dolphin'], ['Make it a 3D game in the Under the Sea world.', 'dolphin'], ['a 3D seahorse game', 'seahorse'], ['a 3D clownfish game', 'clownfish'], ['a shipwreck under the sea', 'dolphin']]) {
+    ['swim through the ocean as a dolphin', 'dolphin'], ['Make it a 3D activity in the Under the Sea world.', 'dolphin'], ['a 3D seahorse game', 'seahorse'], ['a 3D clownfish game', 'clownfish'], ['a shipwreck under the sea', 'dolphin']]) {
     const p = want(text);
     assert.ok(p, text); assert.deepEqual([p.world, p.hero], ['under-the-sea', hero], text); assert.ok(!p.missing, text);
   }

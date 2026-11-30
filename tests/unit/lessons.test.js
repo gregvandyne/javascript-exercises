@@ -178,7 +178,7 @@ test('class Lessons tab and editor: one assignment per class, rows open progress
   const c5 = S.createClass(ana, oak.id, { name: 'Ana 5C' }).class;
   const benClass = S.createClass(ben, oak.id, { name: 'Ben 6A' }).class;
   const benLesson = L.createLesson(ben, oak.id, { title: 'Ben shared lesson' }).lesson; L.updateLesson(ben, benLesson.id, { shared: true });
-  // a new class: the empty state is games (New game, Assign from my games, ready-made courses), no lesson tools
+  // a new class: the empty state is games (New game, Assign from my activities, ready-made courses), no lesson tools
   let r = await as(ana)(`/class/${c5.id}`);
   assert.match(r.text, /No lessons assigned yet/);
   assert.match(r.text, new RegExp(`href="/build/new\\?for=class&amp;class=${c5.id}"`), 'New game opens the Builder for this class (#431)');

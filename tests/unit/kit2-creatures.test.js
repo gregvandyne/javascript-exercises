@@ -215,7 +215,7 @@ test('the Builder: an animal that exists is used, one that does not gets the hon
   assert.deepEqual([p.world, p.hero, p.companion, p.wantsCreature], ['castle-quest', 'knight', 'shiba', false], '"a dog" is the shiba at the castle');
   p = want('a village game with my dog');
   assert.deepEqual([p.world, p.hero, p.companion], ['medieval-village', 'knight', 'husky'], 'and the husky in the village');
-  p = want('Make it a 3D game in the Medieval Village world. Use the 3D hero Pig.');
+  p = want('Make it a 3D activity in the Medieval Village world. Use the 3D hero Pig.');
   assert.deepEqual([p.world, p.hero, p.companion, p.by], ['medieval-village', 'knight', 'pig', 'chip'], 'a pig cannot be the hero: it comes along');
   assert.match(K.kit2Note(p), /The animal that comes along: pig \(Pig\), as CONFIG\.companion/);
   // an animal the chosen world does not have

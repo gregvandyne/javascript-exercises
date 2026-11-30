@@ -63,7 +63,7 @@ function world() {
   S.archiveClass(t1, Arch.id, true);
   return { k, oak, elm, t1: getUser(t1.id), A, B, Arch, O, kidA, kidB, kidNone, kidLeft, SA, EA, T2: getUser(T2.id), F, stranger, guest, kid };
 }
-/** A game set straight into a state (status/visibility/links), for the rule tests. classes: [[class, removedByTeacher?]]. */
+/** An activity set straight into a state (status/visibility/links), for the rule tests. classes: [[class, removedByTeacher?]]. */
 function mkGame(owner, vis, { status = 'published', classes = [], hidden = '', title } = {}) {
   const g = games.createGame(owner.id, { title: title || `${vis} ${status} ${Math.random().toString(36).slice(2, 7)}` });
   const v = games.addVersion(g.id, GOOD, { createdBy: owner.id, safetyStatus: 'pass' });
@@ -71,7 +71,7 @@ function mkGame(owner, vis, { status = 'published', classes = [], hidden = '', t
   for (const [c, removed] of classes) q.run('INSERT INTO game_classes(game_id, class_id, added_by, added_at, removed_by, removed_at) VALUES (?,?,?,?,?,?)', g.id, c.id, owner.id, Date.now(), removed ? owner.id : null, removed ? Date.now() : null);
   return fresh(g);
 }
-/** A game with one clean version, made by its owner (not published yet). */
+/** An activity with one clean version, made by its owner (not published yet). */
 function draft(owner, title = 'Draft', safetyStatus = 'pass') {
   const g = games.createGame(owner.id, { title });
   games.addVersion(g.id, GOOD, { createdBy: owner.id, safetyStatus });
@@ -105,7 +105,7 @@ test('THE rule: canView and visibleWhere agree for every viewer × game, before 
   checkMatrix(users, list, 'start');
   const [onlyA, both, takenOff, archived] = list;
   const sees = g => users.filter(u => u && games.canView(u, fresh(g))).map(u => u.id).sort();
-  // Who sees a game shared with 5A: the owner, 5A's students and teacher, and the school's admin. Nobody else.
+  // Who sees an activity shared with 5A: the owner, 5A's students and teacher, and the school's admin. Nobody else.
   assert.deepEqual(sees(onlyA), [O.id, kidA.id, SA.id, t1.id].sort());
   assert.deepEqual(sees(both), [O.id, kidA.id, kidB.id, SA.id, t1.id].sort());
   assert.deepEqual(sees(takenOff), [O.id], 'a teacher took it off 5B');
@@ -124,7 +124,7 @@ test('THE rule: canView and visibleWhere agree for every viewer × game, before 
   q.run('UPDATE schools SET archived_at=1 WHERE id=?', w.oak.id); checkMatrix(users, list, 'school archived');
   assert.deepEqual(sees(both), [O.id]);
   q.run('UPDATE schools SET archived_at=NULL WHERE id=?', w.oak.id);
-  // A teacher takes a game off a class.
+  // A teacher takes an activity off a class.
   assert.ok(S.removeClassGame(t1, A.id, both.id).ok); checkMatrix(users, list, '5A taken off');
   assert.equal(games.canView(kidA, fresh(both)), false); assert.equal(games.canView(kidB, fresh(both)), true);
   // A viewer is removed from the school (still marked as in the class only through history).
@@ -168,7 +168,7 @@ test("THE rule for 'family' (a grown-up builder's game): canView and visibleWher
 
 test('every listing respects it: rails, categories, profiles, playing now, favorites, search, builders, similar, friends', async () => {
   const w = world(); const { A, O, kidA, kidB, F } = w;
-  const cleo = w.kid('Cleo Class', A);   // a builder whose only game is a class game
+  const cleo = w.kid('Cleo Class', A);   // a builder whose only activity is a class activity
   const g = mkGame(cleo, 'class', { classes: [[A]], title: 'Zebra Dash Xq' });
   q.run('UPDATE games SET plays=999999 WHERE id=?', g.id);   // top of the popular rails
   const pubGame = mkGame(O, 'public', { title: 'Open Zebra Xq' });
@@ -190,7 +190,7 @@ test('every listing respects it: rails, categories, profiles, playing now, favor
   assert.ok(has(games.favorites(kidA, kidA.id))); assert.ok(!has(games.favorites(kidB, kidA.id))); assert.ok(!has(games.favorites(null, kidA.id)));
   // HTTP: home, search, the API, profiles.
   const slug = new RegExp(`/g/${g.slug}"`);
-  assert.match((await as(kidA)('/learn')).text, slug, 'a classmate gets it on Learn (Games by players)');
+  assert.match((await as(kidA)('/learn')).text, slug, 'a classmate gets it on Learn (Activities by players)');
   assert.doesNotMatch((await as(kidB)('/learn')).text, slug); assert.doesNotMatch((await as(null)('/')).text, slug);
   assert.match((await as(kidA)('/search?q=Zebra%20Dash%20Xq')).text, slug);
   assert.doesNotMatch((await as(kidB)('/search?q=Zebra%20Dash%20Xq')).text, slug); assert.doesNotMatch((await as(null)('/search?q=Zebra%20Dash%20Xq')).text, slug);
@@ -262,7 +262,7 @@ test('publishing: class needs at least one of my own live classes; school rules 
   assert.deepEqual(S.gameClassIds(g.id), [A.id], 'duplicates folded');
   assert.ok(S.removeClassGame(t1, A.id, g.id).ok);
   const blocked = await pub.publish(O, g.id, 'class', { classIds: [A.id, B.id] });
-  assert.equal(blocked.code, 'classRemoved'); assert.match(blocked.message, /took this game off 5A/);
+  assert.equal(blocked.code, 'classRemoved'); assert.match(blocked.message, /took this activity off 5A/);
   // Who gets the option: anyone in a live class (student or teacher), under either school setting; not without a class.
   assert.ok(!S.sharingOptions(kidNone).includes('class'));
   assert.deepEqual(S.sharingOptions(O), ['private', 'friends', 'class', 'school'], 'school accounts keep games in the school by default');
@@ -300,7 +300,7 @@ test('Studio APIs: publish and visibility take classIds; the state carries class
   // Switching away keeps the list (it only counts while visibility is 'class'), so it is pre-ticked next time.
   r = await st(`/api/studio/${g.id}/visibility`, { method: 'POST', body: { visibility: 'friends' } });
   assert.equal(r.json.state.game.visibility, 'friends'); assert.deepEqual(S.gameClassIds(g.id), [B.id]); assert.deepEqual(r.json.state.classShare.live, []);
-  assert.equal(games.canView(w.kidB, fresh(g)), false, 'the list does nothing while the game is friends-only');
+  assert.equal(games.canView(w.kidB, fresh(g)), false, 'the list does nothing while the activity is friends-only');
   // Update keeps the class list.
   await st(`/api/studio/${g.id}/visibility`, { method: 'POST', body: { visibility: 'class', classIds: [A.id, B.id] } });
   games.addVersion(g.id, GOOD.replace('win', 'coin'), { createdBy: O.id, safetyStatus: 'pass' });
@@ -405,13 +405,13 @@ test('lifecycle: leaving, moving, removal from the school, archive, class and ga
   assert.equal(games.canView(w.T2, fresh(tg)), true, 'a teacher can share with a class they teach');
   assert.ok(S.deleteClass(t1, staff.id).ok);
   assert.equal(q.get('SELECT COUNT(*) n FROM game_classes WHERE class_id=?', staff.id).n, 0); assert.equal(games.canView(w.T2, fresh(tg)), false);
-  // A game is deleted: links and any waiting request go.
+  // An activity is deleted: links and any waiting request go.
   const w2 = world();
   const dg = draft(w2.O, 'Delete me', 'flag');
   await pub.publish(w2.O, dg.id, 'class', { classIds: [w2.A.id] });
   games.deleteGame(dg.id);
   assert.equal(q.get('SELECT COUNT(*) n FROM game_classes WHERE game_id=?', dg.id).n, 0); assert.equal(fresh(dg).pending_visibility, '');
-  // A school account merged into the student's own account: games and class places move together, sharing goes on.
+  // A school account merged into the student's own account: activities and class places move together, sharing goes on.
   const max = w2.kid('Max Merge', w2.A);
   const mg = mkGame(max, 'class', { classes: [[w2.A]] });
   const own = createUser({ username: `MaxOwn${w2.k}`, password: 'secret123' });
@@ -429,11 +429,11 @@ test('lifecycle: leaving, moving, removal from the school, archive, class and ga
   assert.deepEqual(S.gameClassIds(lg.id), [w2.A.id]);
 });
 
-test('class pages: "Games from our class" for students, the Games tab for teachers, take off and put back (audited)', async () => {
+test('class pages: "Activities from our class" for students, the Games tab for teachers, take off and put back (audited)', async () => {
   const w = world(); const { A, B, O, kidA, kidB, t1 } = w;
   const g = mkGame(O, 'class', { classes: [[A]], title: 'Our Class Game' }), gB = mkGame(O, 'class', { classes: [[B]], title: 'Only Bee Game' });
   let r = await as(kidA)(`/class/${A.id}`);
-  assert.equal(r.status, 200); assert.match(r.text, /Games from our class/); assert.match(r.text, new RegExp(`/g/${g.slug}"`)); assert.doesNotMatch(r.text, new RegExp(gB.slug));
+  assert.equal(r.status, 200); assert.match(r.text, /Activities from our class/); assert.match(r.text, new RegExp(`/g/${g.slug}"`)); assert.doesNotMatch(r.text, new RegExp(gB.slug));
   r = await as(w.kidNone)(`/class/${A.id}`); assert.equal(r.status, 404);
   const empty = await as(kidB)(`/class/${B.id}`); assert.match(empty.text, new RegExp(`/g/${gB.slug}"`));
   r = await as(t1)(`/class/${A.id}?view=students`);
@@ -450,9 +450,9 @@ test('class pages: "Games from our class" for students, the Games tab for teache
   const row = q.get("SELECT * FROM audit_log WHERE action='class.game_remove' AND target=? ORDER BY created_at DESC", A.id);
   assert.equal(row.actor_id, t1.id); assert.deepEqual(JSON.parse(row.details), { game: g.id, owner: O.id });
   assert.equal((await pub.publish(O, g.id, 'class', { classIds: [A.id] })).code, 'classRemoved', "the owner can't put it back");
-  r = await as(t1)(`/class/${A.id}?view=students`); assert.match(r.text, /1 game taken off/); assert.match(r.text, /No games shared with this class yet/);
+  r = await as(t1)(`/class/${A.id}?view=students`); assert.match(r.text, /1 activity taken off/); assert.match(r.text, /No activities shared with this class yet/);
   r = await as(t1)(`/api/classes/${A.id}/games/${g.id}/restore`, { method: 'POST', body: {} });
-  // "Allow again" only lifts the block: the class does not get the game back until its owner chooses it again.
+  // "Allow again" only lifts the block: the class does not get the activity back until its owner chooses it again.
   assert.equal(r.status, 200); assert.equal(games.canView(kidA, fresh(g)), false, 'no audience grows without the owner');
   assert.ok(q.get("SELECT 1 FROM audit_log WHERE action='class.game_restore' AND target=?", A.id));
   assert.equal((await pub.publish(O, g.id, 'class', { classIds: [A.id] })).ok, true, 'the owner may pick it again');
@@ -460,13 +460,13 @@ test('class pages: "Games from our class" for students, the Games tab for teache
   assert.equal((await as(t1)(`/api/classes/${A.id}/games/${g.id}/restore`, { method: 'POST', body: {} })).status, 404, 'nothing to put back');
   // An archived class lists nothing.
   S.archiveClass(t1, A.id, true);
-  assert.match((await as(t1)(`/class/${A.id}?view=students`)).text, /No games shared with this class yet/);
+  assert.match((await as(t1)(`/class/${A.id}?view=students`)).text, /No activities shared with this class yet/);
   // The audit log shows names.
   const log = mod.auditLog(50).find(x => x.action === 'class.game_remove' && x.target === A.id);
   assert.match(log.targetLabel, /5A/); assert.match(log.detailsLabel, /game: Our Class Game · owner: @/);
 });
 
-test('"Shared with" on the game page: everyone sees their own classes and a count of the others; the owner sees all', async () => {
+test('"Shared with" on the activity page: everyone sees their own classes and a count of the others; the owner sees all', async () => {
   const w = world(); const { A, B, O, kidA, kidB, SA } = w;
   const g = mkGame(O, 'class', { classes: [[A], [B]], title: 'Shared With Game' });
   assert.deepEqual(games.classNamesFor(fresh(g), kidB), { names: ['5B'], others: 1 });
@@ -478,7 +478,7 @@ test('"Shared with" on the game page: everyone sees their own classes and a coun
   assert.match(r.text, /Shared with:/); assert.match(r.text, /<li dir="auto">5B<\/li>/); assert.doesNotMatch(r.text, />5A</); assert.match(r.text, /and 1 other class/);
   r = await as(O)(`/g/${g.slug}`); assert.match(r.text, />5A</); assert.match(r.text, />5B</); assert.match(r.text, /🎒 My classes/);
   assert.equal(games.classNamesFor(mkGame(O, 'public'), O), null);
-  assert.match(r.text, /Only the classes this game is shared with can open this link/);
+  assert.match(r.text, /Only the classes this activity is shared with can open this link/);
 });
 
 test('lessons: class games play only in their classes, the picker and the AI catalog, hand-in shares with the class', async () => {
@@ -497,13 +497,13 @@ test('lessons: class games play only in their classes, the picker and the AI cat
   assert.equal(r.status, 200);
   const drafted = r.json.redirect.split('/')[3].split('?')[0];
   assert.ok(!L.steps(drafted).some(x => x.game_id === g.id));
-  // The lesson editor: a colleague who can't open the game sees neither its title nor a link.
+  // The lesson editor: a colleague who can't open the activity sees neither its title nor a link.
   L.updateLesson(t1, lesson.id, { shared: true });
   r = await as(T2)(`/teach/lessons/${lesson.id}`);
   assert.equal(r.status, 200); assert.match(r.text, /A lesson you can&#39;t open|A lesson you can't open/, 'teachers say lesson (#621)'); assert.doesNotMatch(r.text, /Zorblax Quest/);
   assert.match((await as(t1)(`/teach/lessons/${lesson.id}`)).text, /Only the classes it&#39;s shared with can play it|Only the classes it's shared with can play it/);
   // Hand-in shares with the lesson's class (not the whole school), and adds the class to a class game's list.
-  const build = L.addStep(t1, lesson.id, { kind: 'build', body: 'make a game' }).step;
+  const build = L.addStep(t1, lesson.id, { kind: 'build', body: 'make an activity' }).step;
   const clB = L.assign(t1, B.id, lesson.id).classLesson, clA = L.assign(t1, A.id, lesson.id).classLesson;
   r = await as(O)(`/api/progress/${clB.id}/${build.id}/build`, { method: 'POST', body: {} });
   const gid = r.json.redirect.split('/')[2].split('?')[0];
@@ -518,7 +518,7 @@ test('lessons: class games play only in their classes, the picker and the AI cat
   await pub.publish(O, gid2, 'class', { classIds: [B.id] });
   r = await as(O)(`/api/progress/${clA.id}/${build.id}/hand-in`, { method: 'POST', body: {} });
   assert.equal(r.status, 200); assert.deepEqual(S.gameClassIds(gid2).sort(), [A.id, B.id].sort());
-  // The gradebook's "Open game" link shows only when the teacher can open the game.
+  // The gradebook's "Open game" link shows only when the teacher can open the activity.
   r = await as(t1)(`/class/${A.id}/progress/${clA.id}`); assert.match(r.text, new RegExp(`/g/${games.getGame(gid2).slug}"`));
   r = await as(w.SA)(`/class/${B.id}/progress/${clB.id}`); assert.match(r.text, new RegExp(`/g/${games.getGame(gid).slug}"`));
   q.run("UPDATE games SET visibility='private' WHERE id=?", gid);
@@ -558,7 +558,7 @@ test('audit log: class lists in details show as class names', async () => {
 
 test('settings and copy: the school settings hint, the share texts and labels exist for every level', async () => {
   const w = world();
-  assert.match((await as(w.SA)(`/school/${w.oak.slug}?tab=settings`)).text, /Students in a class can also share a game with just their classes\./);
+  assert.match((await as(w.SA)(`/school/${w.oak.slug}?tab=settings`)).text, /Students in a class can also share an activity with just their classes\./);
   const { visLabel } = await import('../../server/views/components.js');
   const { tEn } = await import('../../server/i18n/index.js');
   assert.equal(visLabel('class', tEn, 1), '🎒 My class'); assert.equal(visLabel('class', tEn, 3), '🎒 My classes');

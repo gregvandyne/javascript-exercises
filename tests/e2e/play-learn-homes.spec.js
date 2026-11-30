@@ -98,7 +98,7 @@ test('a teacher lands on the Classroom (their one class opens directly): hello, 
   await t.waitForURL(/\/live\/host\//);
   const sid = new URL(t.url()).pathname.split('/').pop();
   await t.goto('/teach?all=1');
-  await expect(t.locator(`#my-classes .classcard a.chip-s[href="/live/host/${sid}"]`)).toContainText('Live game now');
+  await expect(t.locator(`#my-classes .classcard a.chip-s[href="/live/host/${sid}"]`)).toContainText('Live activity now');
   await endOpen(t);
   await ctx.close();
   expect(await layoutProblems(browser, teacher, ['/teach?all=1'])).toEqual([]);
@@ -130,8 +130,8 @@ test('a student lands on Class: To do with progress and Continue, games from the
   await expect(go).toHaveText(/Start|Continue/);
   const href = await go.getAttribute('href');
   expect(href).toMatch(/^\/class\/[^/]+\/lessons\/[^/]+$/);
-  // Games from our class, and the way on to Learn and Read.
-  await expect(sec.locator('.ct-games h3')).toHaveText(/Games from our class/);
+  // Activities from our class, and the way on to Learn and Read.
+  await expect(sec.locator('.ct-games h3')).toHaveText(/Activities from our class/);
   await expect(s.locator('.ct-more a[href="/learn"]')).toBeVisible();
   await expect(s.locator('.ct-more a[href="/read"]')).toBeVisible();
   // No classmates' names on the page (only the class, the teacher and the student's own sign-in line).
@@ -147,7 +147,7 @@ test('a student lands on Class: To do with progress and Continue, games from the
   await expect(sec.locator('#class-live-join')).toHaveAttribute('href', `/join#${code}`);
   await s.reload();
   await expect(s.locator('#class-live')).toBeVisible();
-  await expect(s.locator('.ct-head')).toContainText('Live game now');
+  await expect(s.locator('.ct-head')).toContainText('Live activity now');
   expect(await layoutProblems(browser, student, ['/classes'])).toEqual([]);
   expect(await layoutProblems(browser, student, ['/classes'], 'he')).toEqual([]);
   await endOpen(t);

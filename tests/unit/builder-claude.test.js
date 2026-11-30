@@ -161,7 +161,7 @@ test('3D: the fixed 3D rules block is sent only for 3D; the Builder starts from 
   await runTurn({ user: u, gameId: g.id, text: 'thanks', emit: () => {} });
   assert.equal(requests.filter(x => x.body.stream).at(-1).body.system[1].text, THREE_D_RULES);
   const g2 = games.createGame(u.id, {});
-  script.push([{ type: 'text', text: 'What kind of game?' }]);
+  script.push([{ type: 'text', text: 'What kind of activity?' }]);
   await runTurn({ user: u, gameId: g2.id, text: 'a catching game with apples', emit: () => {} });
   const sys2 = requests.filter(x => x.body.stream).at(-1).body.system;
   assert.equal(sys2.length, 3); assert.ok(!sys2.some(b => b.text === THREE_D_RULES));
@@ -179,7 +179,7 @@ test('a picked 3D world: the KIT 2 RULES in place of the 3D RULES, the Kit 2 sta
     [{ type: 'text', text: 'Your 3D game is ready!' }],
   );
   const before = requests.length; const events = [];
-  const r = await runTurn({ user: u, gameId: g.id, text: 'Make it a 3D game in the Space Base world.\nUse the 3D hero Wizard.', emit: (n, d) => events.push([n, d]) });
+  const r = await runTurn({ user: u, gameId: g.id, text: 'Make it a 3D activity in the Space Base world.\nUse the 3D hero Wizard.', emit: (n, d) => events.push([n, d]) });
   assert.equal(r.ok, true, JSON.stringify(events.filter(e => e[0] === 'error')));
   const calls = requests.slice(before).filter(x => x.body.stream);
   assert.equal(calls.length, 4);
@@ -213,7 +213,7 @@ test('a picked 3D world: the KIT 2 RULES in place of the 3D RULES, the Kit 2 sta
   const later = requests.filter(x => x.body.stream).at(-1).body.system;
   assert.equal(later[1].text, KIT2_RULES); assert.ok(!later.some(b => b.text === THREE_D_RULES));
   const g2 = games.createGame(u.id, {});
-  script.push([{ type: 'text', text: 'What kind of game?' }]);
+  script.push([{ type: 'text', text: 'What kind of activity?' }]);
   await runTurn({ user: u, gameId: g2.id, text: 'a catching game with apples', emit: () => {} });
   const sys2 = requests.filter(x => x.body.stream).at(-1).body.system;
   assert.equal(sys2.length, 3); assert.ok(!sys2.some(b => b.text === KIT2_RULES || /^KIT 2 CHOICE/.test(b.text)));
@@ -623,7 +623,7 @@ test('CL-2 a reply with no tools goes on when a message is waiting', async () =>
 
 test('CL-3 after ask_user the loop goes on when the answer may be here: the ask_user result, then the message', async () => {
   const u = fuUser('FuKid3'); const g = games.createGame(u.id, {});
-  const ASK = { type: 'tool_use', name: 'ask_user', input: { question: 'What kind of game?', options: ['🧺 Catch', '🏃 Runner', '❓ Quiz'] } };
+  const ASK = { type: 'tool_use', name: 'ask_user', input: { question: 'What kind of activity?', options: ['🧺 Catch', '🏃 Runner', '❓ Quiz'] } };
   const { calls, events } = await fuTurn(u, g, 'hello', [[ASK], [{ type: 'text', text: 'A catch game it is!' }]], n => n === 'ask', 'a catch game');
   assert.equal(calls.length, 2);
   const last = calls[1].body.messages.at(-1);

@@ -66,10 +66,10 @@ test('each address is the same page: the shared bar and the view area, that view
   // (the Hub's part of the bar: the plan's Now pill and the live status; its tools are on the rail and the dock)
   assert.match(hr.text, /data-cv-acts="homeroom">.*id="hr-plan".*id="hr-live"/s); assert.match(hr.text, /id="hr-rail".*id="hr-dock"/s); assert.doesNotMatch(hr.text, /hr-top/);
   const room = await get(lane, `/class/${cls.id}`);
-  // Classroom's bar: no Live button (Host a live game is in Homeroom's ⋯ menu); the Connections chip only (none here:
+  // Classroom's bar: no Live button (Host a live activity is in Homeroom's ⋯ menu); the Connections chip only (none here:
   // Google is off), so the bar is the switcher and the pill (docs/decisions.md "A calmer Classroom view on phones")
   assert.match(room.text, /data-cv-acts="classroom"><\/div>/);
-  assert.doesNotMatch(room.text, new RegExp(`href="/live\\?class=${cls.id}"`), 'no Host a live game on the Classroom view');
+  assert.doesNotMatch(room.text, new RegExp(`href="/live\\?class=${cls.id}"`), 'no Host a live activity on the Classroom view');
   assert.doesNotMatch(room.text, /id="class-dash-link"/, 'Dashboard is in the pill');
   assert.doesNotMatch(room.text, /class="backlink"/, 'no My classes link: the switcher has All classes');
   assert.match(room.text, /<option value="" data-cv-href="\/teach\?all=1">All classes<\/option><\/select>/);
@@ -121,7 +121,7 @@ test('the Classroom view is calm: one small header line, Build and Find as two s
   // the class's name is the switcher's: no big title (one for screen readers), the school and the students on one line
   assert.match(view, /<div class="cv-classhead"><h1 class="sr-only">4B Math<\/h1><p class="small muted cv-classmeta"><span class="classschool">[\s\S]*Views Server Oak[\s\S]*<\/span> · 1 student<\/p><\/div>/);
   assert.doesNotMatch(view, /class="pagehead classhead"/);
-  // no Host a live game or Class dashboard tiles; Build new lesson and Find Oomba lessons as one row of small buttons
+  // no Host a live activity or Class dashboard tiles; Build new lesson and Find Oomba lessons as one row of small buttons
   assert.doesNotMatch(view, /class="classtiles|class="classtile/);
   const quick = [...view.matchAll(/<a class="btn btn-sm classquick-b" href="([^"]*)">[\s\S]*?<span>([^<]*)<\/span><\/a>/g)].map(m => [m[1].replace(/&amp;/g, '&'), m[2]]);
   assert.deepEqual(quick, [[`/build/new?for=class&class=${cls.id}`, 'Build new lesson'], [`/class/${cls.id}?tab=lessons&view=oomba`, 'Find Oomba lessons']]);
@@ -130,7 +130,7 @@ test('the Classroom view is calm: one small header line, Build and Find as two s
   // the X-View fragment is the same
   const x = await get(lane, `/class/${cls.id}`, { 'X-View': '1' });
   assert.match(x.json.body, /class="classquick"/); assert.doesNotMatch(x.json.body, /classtiles|class="backlink"/);
-  // Host a live game: in Homeroom's ⋯ menu (its page data has the address the tile had)
+  // Host a live activity: in Homeroom's ⋯ menu (its page data has the address the tile had)
   const hr = await get(lane, `/class/${cls.id}/hub`);
   const data = JSON.parse(hr.text.match(/<script type="application\/json" id="page-data">([\s\S]*?)<\/script>/)[1]);
   assert.equal(data.hostLive, `/live?class=${cls.id}`);
@@ -138,7 +138,7 @@ test('the Classroom view is calm: one small header line, Build and Find as two s
   cfg.liveClassroom = false;
   try {
     const off = await get(lane, `/class/${cls.id}/hub`);
-    assert.equal(JSON.parse(off.text.match(/<script type="application\/json" id="page-data">([\s\S]*?)<\/script>/)[1]).hostLive, '', 'live games off: no Host a live game');
+    assert.equal(JSON.parse(off.text.match(/<script type="application\/json" id="page-data">([\s\S]*?)<\/script>/)[1]).hostLive, '', 'live games off: no Host a live activity');
   } finally { cfg.liveClassroom = true; }
 });
 

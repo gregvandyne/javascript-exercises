@@ -138,7 +138,7 @@ test('the email: counts and links only, never a student\'s name or answer; every
   }
   const en = renderDigest({ ...u, lang: 'en' }, sum, anaSlot());
   assert.match(en.text, /1 lesson due this week/); assert.match(en.text, /1 answer waiting for review/);
-  assert.match(en.text, /1 student hasn't started yet/); assert.match(en.text, /1 live game in the last 7 days/); assert.match(en.text, /50% of the work/);
+  assert.match(en.text, /1 student hasn't started yet/); assert.match(en.text, /1 live activity in the last 7 days/); assert.match(en.text, /50% of the work/);
   assert.match(en.text, /1 class had nothing new/);
   assert.match(en.text, /^Hi Ana,/m);
 });

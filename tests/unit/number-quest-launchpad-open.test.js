@@ -145,8 +145,8 @@ test('the teacher page publishes every open street, with every count worked out 
   assert.equal(page.status, 200);
   assert.match(page.text, /<title>[^<]*grades K–8/);
   assert.match(page.text, /For teachers · grades K–8/);
-  assert.match(page.text, />69 steps</); assert.match(page.text, />3 streets · 21 units</); assert.match(page.text, />19 games</);
-  assert.match(page.text, /19 games carry the course/);
+  assert.match(page.text, />69 steps</); assert.match(page.text, />3 streets · 21 units</); assert.match(page.text, />19 activities</);
+  assert.match(page.text, /19 activities carry the course/);
   for (const title of ['Garden Count', 'Lily Hop', 'Crate Stacker', 'Balance Bridge', 'Rocket Supply', 'Shape Hunt', 'Kitchen Rush', 'Brain Board', 'Sum Racer', 'Quest Race', 'Fraction Factory', 'Data Detective']) assert.match(page.text, new RegExp(`<h3 lang="en" dir="ltr">${title}</h3>`), title);
   assert.match(page.text, /Launchpad · Welcome to the Gardens/); assert.match(page.text, /Launchpad · Unit 7 · The Measuring Meadow/);
   assert.match(page.text, /Explorer · Unit 1 · The Counting House/);

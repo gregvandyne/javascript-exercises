@@ -1,6 +1,6 @@
 // Oomba, the teaching companion in a real browser (docs/decisions.md "Oomba teaching companion"; public/js/companion.js
 // on public/js/oomba-chat.js). On a laptop: the bubble at the bottom right of a teacher page and at the end of the class
-// dashboard's layout bar; "a game for 3rd grade fractions" answers with game cards (Play, Host live, Assign); "add a 5
+// dashboard's layout bar; "an activity for 3rd grade fractions" answers with game cards (Play, Host live, Assign); "add a 5
 // minute timer and class jobs" shows a change to Apply, applies it (the timer changed, not doubled) and Undo puts it
 // back; a lesson plan attached becomes a Builder hand-off that opens the Builder with the brief filled in; a web answer
 // shows its sources ("Not on Oomba"); no bubble while a game plays or for a student. On an iPhone 13 (dark): the bubble
@@ -139,14 +139,14 @@ test('laptop: the bubble on a teacher page; game search cards; a web answer with
     await bubble.click();
     await page.locator('#oc').waitFor();
     assert.match(await page.locator('.oc-sub').textContent(), /Demo Class/);
-    await ask(page, 'Give me a game for 3rd grade fractions, 10 minutes');
+    await ask(page, 'Give me an activity for 3rd grade fractions, 10 minutes');
     await page.locator('.oc-card').first().waitFor({ timeout: 15000 });
     const card = page.locator('.oc-card').first();
     assert.match(await card.textContent(), /Fraction Factory/);
     assert.equal(await card.locator('a', { hasText: 'Play' }).getAttribute('href'), '/play/fraction-factory');
     assert.match(await card.locator('a', { hasText: 'Host live' }).getAttribute('href'), /^\/live\?game=.+&class=/);
     assert.match(await card.locator('a', { hasText: 'Assign' }).getAttribute('href'), /^\/teach\/assign\?id=/);
-    assert.match(await page.locator('.oc-did').first().textContent(), /Searched games/, 'the chat says game (#704-#706)');
+    assert.match(await page.locator('.oc-did').first().textContent(), /Searched activities/, 'the chat says activity (#704-#706, renamed from game)');
     await noSideScroll(page);
     await shot(page, 'b_games');
     // A book for a guided reading level: the library's grade bands, said as such, with Read and Assign.
@@ -273,7 +273,7 @@ test('chat history: New chat keeps the chat; 🕘 lists it in the conversation\'
     try {
       await page.locator('#oc-bubble').click();
       await page.locator('#oc:not([hidden])').waitFor();
-      await ask(page, 'Give me a game for 3rd grade fractions, 10 minutes');
+      await ask(page, 'Give me an activity for 3rd grade fractions, 10 minutes');
       await page.locator('.oc-card').first().waitFor({ timeout: 15000 });
       // New chat: no question, a fresh conversation.
       await page.click('#oc-new');
@@ -334,7 +334,7 @@ test('iPhone 13 (dark): the bubble above the tab bar, the panel a sheet with gam
     assert.equal(await page.locator('.tabbar').isVisible(), false, 'no tab bar over the chat');
     const vh = page.viewportSize().height;
     assert.ok(sheet.y + sheet.height >= vh - 40, `the sheet reaches the bottom (${sheet.y + sheet.height} of ${vh})`);
-    await ask(page, 'Give me a game for 3rd grade fractions, 10 minutes');
+    await ask(page, 'Give me an activity for 3rd grade fractions, 10 minutes');
     await page.locator('.oc-card').first().waitFor({ timeout: 15000 });
     await page.evaluate(() => { document.getElementById('oc-log').scrollTop = 0; });
     await noSideScroll(page);

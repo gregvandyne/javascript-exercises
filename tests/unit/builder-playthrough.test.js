@@ -1,7 +1,7 @@
 // "Played all the way through" (services/playthrough.js, services/playthrough-play.js): the Builder plays a version to
 // its end in a real browser, the way players get it. An Oomba Canvas activity is answered with its own worked answers
 // (every tool, one wrong answer and a hint first) through the results card, on a phone and on a desktop; a kit arcade
-// game is played level by level to its last results card and BRB.gameOver; a kit game that throws on level 2 and a
+// activity is played level by level to its last results card and BRB.gameOver; a kit game that throws on level 2 and a
 // free game that never ends fail with a clear reason. Then how a result reaches the model (autotest.js). The browser
 // tests are skipped when no Chromium is installed.
 import './_setup.js';
@@ -30,7 +30,7 @@ async function play(html, opts = {}) {
 test.before(() => { if (!skip) { config.snapshots = true; config.chromiumPath = exe; } });
 test.after(async () => { config.snapshots = false; config.chromiumPath = ''; await snapshot.closeBrowser(); });
 
-test('how each kind of game is played', async () => {
+test('how each kind of activity is played', async () => {
   assert.equal(pt.planFor((await templateHtml('canvas')).html).kind, 'canvas');
   assert.equal(pt.planFor((await templateHtml('runner')).html).kind, 'kit');
   assert.equal(pt.planFor('<script>BRB.gameOver({ won: true, score: 1 })</script>').kind, 'free');
@@ -92,7 +92,7 @@ test('a free game that never ends fails with a clear reason; one that ends with 
   const r = await play(never, { budgetMs: 9000 });
   assert.equal(r.ok, false); assert.equal(r.code, 'noend', JSON.stringify(r));
   assert.match(r.text, /never reached the end in \d+ s of play/);
-  assert.match(pt.blockedWords(r).message, /^The Builder couldn’t finish your game: it didn’t reach the end in \d+ seconds of play\. Ask the Builder to fix it, then publish again\.$/);
+  assert.match(pt.blockedWords(r).message, /^The Builder couldn’t finish your activity: it didn’t reach the end in \d+ seconds of play\. Ask the Builder to fix it, then publish again\.$/);
 
   const ends = FREE('<button id="go">Play</button><button id="fin" hidden>Finish</button>', 'go.onclick = () => { go.hidden = true; fin.hidden = false; }; fin.onclick = () => { BRB.score.submit(3); BRB.gameOver({ won: true, score: 3 }); fin.hidden = true; };');
   const ok = await play(ends, { budgetMs: 15_000 });

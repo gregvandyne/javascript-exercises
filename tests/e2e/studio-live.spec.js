@@ -105,7 +105,7 @@ test('LV-9 signed out: the stream says so once, the chat says the build keeps go
   const id = await newGame(page); void id;
   const seen = await routeLive(page, n => (n === 1 ? { events: [...hello(turnOf()), ...STEPS] } : { status: 401, json: { error: 'You were signed out.', signedOut: true } }));
   await page.reload();
-  await expect(page.locator('#st-log .msg.err')).toContainText('You were signed out. The Builder keeps working on your game: sign in again to see it.');
+  await expect(page.locator('#st-log .msg.err')).toContainText('You were signed out. The Builder keeps working on your activity: sign in again to see it.');
   await expect(page.locator('#st-log .msg.err button')).toHaveText('Sign in again');
   await expect(live(page)).toHaveCount(0);
   await expect(page.locator('.st-busy')).toHaveCount(0);
@@ -118,7 +118,7 @@ test('LV-10 a deleted game: the chat says the Builder stopped and the message bo
   await newGame(page);
   await routeLive(page, () => ({ status: 404, json: { error: 'not found' } }));
   await page.reload();
-  await expect(page.locator('#st-log .msg.err')).toHaveText('This game was deleted, so the Builder stopped.');
+  await expect(page.locator('#st-log .msg.err')).toHaveText('This activity was deleted, so the Builder stopped.');
   await expect(page.locator('#st-input')).toBeDisabled();
   await expect(page.locator('#st-send')).toBeDisabled();
 });

@@ -258,7 +258,7 @@ test('6 and 7. the ready notice for a build that ended while a page was open is 
   assert.equal(one.html, '', 'not for the game open in Studio');
   const r = await (await get('/api/companion/build/news', x.tc)).json();
   assert.equal(r.kind, 'ready');
-  assert.match(r.html, /Your (game|lesson) “⁨Regrouping Race⁩” is ready! <a href="\/studio\//);
+  assert.match(r.html, /Your (activity|lesson) “⁨Regrouping Race⁩” is ready! <a href="\/studio\//);
   assert.equal((await (await get('/api/companion/build/news', x.tc)).json()).html, '', 'told once');
   const page = await (await get('/teach', x.tc)).text();
   assert.doesNotMatch(page, /is ready!/, 'the next page does not tell it again');

@@ -169,7 +169,7 @@ test('courses answer the normal 404 for new visitors; a class with a course less
   q.run('UPDATE class_lessons SET removed_at=? WHERE id=?', Date.now(), r.classLesson.id);
 });
 
-test('the Builder’s start offers Classroom lesson and Classroom game only; an Arcade link falls back', async () => {
+test('the Builder’s start offers Classroom lesson and Classroom activity only; an Arcade link falls back', async () => {
   for (const who of [teacher, pupil, kid]) {
     const r = await get('/build/new', who);
     assert.equal(r.status, 200);
@@ -189,7 +189,7 @@ test('the landing page leads with the teaching tools: no course links, the tools
   assert.ok(r.text.includes('virtual manipulatives'));
   assert.ok(!r.text.includes('Fraction Factory') && !r.text.includes('<b>30+</b>'));
   assert.ok(r.text.indexOf('id="tools"') > 0 && r.text.includes('/img/landing/tool-crossword-'));
-  assert.match(r.text, /Word puzzles, math games and live class games, with no sign-up\./, 'Here to play? says what is left');
+  assert.match(r.text, /Word puzzles, math activities and live class activities, with no sign-up\./, 'Here to play? says what is left');
 });
 
 test('with ARCADE and COURSES on, everything is back', async () => {

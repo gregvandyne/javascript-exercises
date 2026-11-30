@@ -120,11 +120,11 @@ test('Find lessons: search first, chips that wrap, cards in groups (Games, Live,
   // the order, top to bottom: search, chips, then Games, Live games, Teaching tools, lessons and lesson plans
   const order = await T.page.$$eval(`${P} [data-catalog] > *`, l => l.map(x => x.dataset.csec || (x.matches('.hr-cfind') ? 'find' : '')).filter(Boolean));
   assert.deepEqual(order, ['find', 'games', 'live', 'tools', 'lessons']);
-  assert.match(await T.page.textContent(`${P} [data-csec="games"] .hr-cap`), /^Games$/);
+  assert.match(await T.page.textContent(`${P} [data-csec="games"] .hr-cap`), /^Activities$/);
   // the chips wrap, never cut off (the Lessons drawer; docs/decisions.md "Hub layout: rail, drawers and dock"): All,
   // Games, the subjects (Typing, not Coding), Live games...
   const chips = await T.page.$$eval(`${P} .hr-csubjects [data-csubj]:not([hidden])`, l => l.map(x => x.textContent.trim()));
-  for (const c of ['All', 'Games', 'Words', 'Typing', 'Live games', 'Teaching tools', 'Lesson plans']) assert.ok(chips.some(x => x.endsWith(c)), `chip ${c}: ${chips}`);
+  for (const c of ['All', 'Activities', 'Words', 'Typing', 'Live activities', 'Teaching tools', 'Lesson plans']) assert.ok(chips.some(x => x.endsWith(c)), `chip ${c}: ${chips}`);
   assert.ok(!chips.some(x => /Coding/.test(x)), 'Typing Zoo is under Typing');
   const cut = await T.page.$eval(`${P} .hr-csubjects`, el => { const r = el.getBoundingClientRect(); return [...el.querySelectorAll('[data-csubj]:not([hidden])')].filter(c => { const b = c.getBoundingClientRect(); return b.left < r.left - 1 || b.right > r.right + 1; }).length; });
   assert.equal(cut, 0, 'every chip whole');
@@ -362,13 +362,13 @@ test('Brain Board hosted from Homeroom: the layer, the class already chosen, the
   await T.page.click('.hr-liveplayer [data-lg="min"]');
   await Pj.page.close();
   // End from the open layer: the game ends, the desk is back; the layer still shows its host page, so its bar names the
-  // game as ended (never "Set up a live lesson" over the ended game's results)
+  // game as ended (never "Set up a live activity" over the ended game's results)
   await T.page.click('#hr-lgpill [data-lg="restore"]');
   await T.page.click('.hr-liveplayer [data-lg="end"]');
   await T.page.click('dialog[open] [data-ob="ok"]');
   await T.page.waitForSelector('#hr-lgpill', { state: 'detached' });
   await T.page.waitForFunction(() => / · Ended$/.test(document.querySelector('.hr-liveplayer [data-lgtitle]')?.textContent || ''), null, { timeout: 15000 });
-  assert.doesNotMatch(await T.page.textContent('.hr-liveplayer [data-lgtitle]'), /Set up a live lesson/);
+  assert.doesNotMatch(await T.page.textContent('.hr-liveplayer [data-lgtitle]'), /Set up a live activity/);
   await T.page.click('.hr-liveplayer [data-lg="min"]');
   assert.equal(LS.openForClass(cls.id), null);
   await A.page.waitForSelector('.hr-player', { state: 'detached', timeout: 20000 });
@@ -543,7 +543,7 @@ test('the invite on phones (390): nobody is moved; a banner with Join for as lon
   await LSwait(() => s.phase !== 'lobby', 'the game started');
   const C = await open(cleo, desk(), PHONE, { touch: true });
   await C.page.waitForSelector('#hd-lgbar [data-lgjoin]', { timeout: 15000 });
-  assert.match(await C.page.textContent('#hd-lgbar'), /Live game going on: Brain Board/);
+  assert.match(await C.page.textContent('#hd-lgbar'), /Live activity going on: Brain Board/);
   await C.page.waitForTimeout(3500);
   assert.equal(await C.page.locator('.hr-player').count(), 0, 'Cleo is not moved into the game');
   await bannerCalm(C.page);
@@ -586,7 +586,7 @@ test('the invite on phones (390): nobody is moved; a banner with Join for as lon
   await af.locator('dialog[open] [data-ob="ok"]').click();
   await A.page.waitForSelector('.hr-player', { state: 'detached', timeout: 15000 });
   await A.page.waitForSelector('#hd-lgbar:not(.hd-lgsmall) [data-lgjoin]', { timeout: 15000 });
-  assert.match(await A.page.textContent('#hd-lgbar'), /Live game going on: Brain Board/);
+  assert.match(await A.page.textContent('#hd-lgbar'), /Live activity going on: Brain Board/);
   // Back to my desk from the game: Ben's own game again, the banner over it
   await B.page.locator('.hr-player .hr-playback').tap();
   await B.page.waitForFunction(t0 => { const b = document.querySelector('.hr-player .hr-playt b'); return b && b.textContent === t0; }, benGame, { timeout: 15000 });

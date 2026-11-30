@@ -34,8 +34,8 @@ pt.hooks.run = async html => {
 };
 
 const GAME = '<title>Hop</title><canvas></canvas><script>BRB.gameOver({ won: true, score: 1 })</script>';
-const BLOCKED = 'The Builder couldn’t finish your game: it got stuck on level 2. Ask the Builder to fix it, then publish again.';
-const ASK = 'When you played my game all the way through, it got stuck on level 2. Please fix it so it can be played to the end.';
+const BLOCKED = 'The Builder couldn’t finish your activity: it got stuck on level 2. Ask the Builder to fix it, then publish again.';
+const ASK = 'When you played my activity all the way through, it got stuck on level 2. Please fix it so it can be played to the end.';
 let k = 0;
 const user = (o = {}) => auth.createUser({ username: `Pt${o.role === 'admin' ? 'Admin' : 'Kid'}${k++}`, password: 'secret12', ...o });
 const version = (g, html, o = {}) => games.addVersion(g.id, html, { createdBy: g.owner_id, safetyStatus: 'pass', ...o });
@@ -78,7 +78,7 @@ test('publishing is refused without a pass, with the plain reason and the fix-it
   // in another language the refusal is in that language
   const g2 = games.createGame(kid.id, { title: 'Hop 2' }); version(g2, GAME + 'BROKEN');
   const he = await publish(kid, g2.id, 'friends', { t: tFor('he') });
-  assert.match(he.message, /^הבנאי לא הצליח לסיים את המשחק שלכם: המשחק נתקע בשלב 2\./);
+  assert.match(he.message, /^הבנאי לא הצליח לסיים את הפעילות שלכם: המשחק נתקע בשלב 2\./);
 });
 
 test('a version made before the playthrough existed is played when it is published', async () => {
@@ -119,7 +119,7 @@ test('no browser free: refused with "try again in a minute", nothing stored; no 
   try {
     const r = await publish(kid, g.id, 'friends');
     assert.equal(r.state, 'unplayed'); assert.equal(r.code, 'playBusy'); assert.equal(r.ask, '');
-    assert.match(r.message, /couldn’t play your game all the way through just now\. Try again in a minute\./);
+    assert.match(r.message, /couldn’t play your activity all the way through just now\. Try again in a minute\./);
     assert.equal(games.getVersion(v.id).playthrough_status, '');
     pt.hooks.run = null;   // development and the unit tests: no browser here (BRB_SNAPSHOTS off)
     assert.equal(pt.available(), false);

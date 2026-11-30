@@ -318,7 +318,7 @@ const pick = (text, version = null, state = {}) => {
 test('engine choice: 3D stays 3D; a 2D request that names a world or an animal gets the 2D art', () => {
   // exactly what kit2.js chose before (tests/unit/builder-kit2.test.js has the full list)
   for (const [text, world] of [['a running game in a spooky forest', 'spooky-hollow'], ['a maths quiz in a medieval village', 'medieval-village'], ['a dinosaur game on the moon', 'space-base'], ['a pirate treasure game', 'pirate-cove'],
-    ['Make it a 3D game in the Castle Quest world.', 'castle-quest'], ['a 3D castle adventure', 'castle-quest'], ['a 3D game with a skeleton', 'castle-quest']]) {
+    ['Make it a 3D activity in the Castle Quest world.', 'castle-quest'], ['a 3D castle adventure', 'castle-quest'], ['a 3D game with a skeleton', 'castle-quest']]) {
     const p = pick(text); assert.ok(p.k2, text); assert.equal(p.k2.world, world, text); assert.equal(p.a2, null, text);
   }
   for (const [text, world, hero, force] of [
@@ -342,7 +342,7 @@ test('engine choice: 3D stays 3D; a 2D request that names a world or an animal g
   assert.deepEqual([pick('make it harder', cur).a2.by, pick('make it harder', cur).a2.world, pick('make it harder', cur).a2.hero, pick('make it harder', cur).a2.changed], ['game', 'pirate-cove', 'fox', false]);
   const moved = pick('Use the 2D world Space Base.', cur).a2; assert.deepEqual([moved.world, moved.hero, moved.changed], ['space-base', 'fox', true]);
   assert.equal(pick('change the hero to a wolf', cur).a2.hero, 'wolf');
-  assert.equal(pick('Make it a 3D game in the Space Base world.', cur).k2.by, 'chip', 'a 3D chip still moves a 2D game to 3D');
+  assert.equal(pick('Make it a 3D activity in the Space Base world.', cur).k2.by, 'chip', 'a 3D chip still moves a 2D game to 3D');
   const k2game = { html: T.loadTemplate('oomba3d', { world: 'castle-quest', hero: 'knight' }) };
   assert.equal(pick('Use the 2D world Pirate Cove.', k2game).k2.by, 'game', 'a 3D game stays 3D');
 });

@@ -1,7 +1,7 @@
 // The kit's live pack (kit/packs/live.js, Oomba.live) without a browser, the live-ready lint notes and the mock
 // Builder's "make it a live class game": solo play is unchanged, messages from the page become events, moves are
 // whole centimetres at most 10 a second and only on a change, interpolation draws 120 ms behind and snaps big jumps,
-// names come only from the roster, quiz answers carry the server-clock time. docs/kit-api.md "Live class games".
+// names come only from the roster, quiz answers carry the server-clock time. docs/kit-api.md "Live class activities".
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';

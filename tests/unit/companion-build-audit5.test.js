@@ -209,7 +209,8 @@ test('1. a published version is never replaced: a change after it is one new ver
   assert.match(games.getVersion(v1).html, /<title>Farm Carry Stars!<\/title>/);
 });
 
-const GAME_WORD = { en: /\bgames?\b/i, ar: /لعب|ألعاب/i, de: /Spiel/i, es: /juego/i, fr: /jeu/i, he: /משחק/i, it: /gioc/i, ja: /ゲーム/i, nl: /game/i, pt: /jogo/i, ru: /игр/i, 'zh-Hant': /遊戲/i };
+// Games are called activities since 30 Nov 2026 (the owner): the word a teacher sees for a game, in each locale.
+const GAME_WORD = { en: /\bactivit(y|ies)\b/i, ar: /نشاط|أنشط/i, de: /Aktivität/i, es: /actividad/i, fr: /activité/i, he: /פעילו/i, it: /attività/i, ja: /アクティビティ/i, nl: /activiteit/i, pt: /atividade/i, ru: /заняти/i, 'zh-Hant': /活動/i };
 const LESSON_WORD = { en: /lesson/i, ar: /درس/, de: /Lektion/, es: /lecci/, fr: /leçon/, he: /שיעור/, it: /lezion/, ja: /レッスン/, nl: /\bles\b/, pt: /aula/, ru: /урок/, 'zh-Hant': /課程/ };
 
 test('2. the ready notice says game to a teacher (it said lesson), in every locale', async () => {
@@ -217,7 +218,7 @@ test('2. the ready notice says game to a teacher (it said lesson), in every loca
   await realFirstBuild(x);
   const r = await (await get('/api/companion/build/news', x.tc)).json();
   assert.equal(r.kind, 'ready');
-  assert.match(r.html, /^Your game “⁨Farm Carry Stars⁩” is ready! <a href="\/studio\//);
+  assert.match(r.html, /^Your activity “⁨Farm Carry Stars⁩” is ready! <a href="\/studio\//);
   for (const lang of Object.keys(GAME_WORD)) {
     const tt = teacherT(tFor(lang));
     const ready = tt('layout.build.ready', { title: 'X', href: '/studio/x' }), many = tt('layout.build.many', { href: '/build' });
@@ -290,12 +291,12 @@ test('5. Studio says game for these games, in every locale', async () => {
   const cur = { html };
   const board = { html: html.replace(/"config"\s*:\s*\{/, '"config": { "board": true,') };
   const off = canvasLineState(cur, tFor('en'));
-  assert.equal(off.label, 'Game · results go to Progress'); assert.equal(off.game, true); assert.equal(off.button, '');
-  if (/"board"\s*:\s*true/.test(board.html)) assert.equal(canvasLineState(board, tFor('en')).label, 'Game · on the board');
+  assert.equal(off.label, 'Activity · results go to Progress'); assert.equal(off.game, true); assert.equal(off.button, '');
+  if (/"board"\s*:\s*true/.test(board.html)) assert.equal(canvasLineState(board, tFor('en')).label, 'Activity · on the board');
   config.arcade = true;
   try {
     assert.equal(canvasLineState(cur, tFor('en')).label, 'Classroom activity · results go to Progress', 'arcade on, not from the chat: as before');
-    assert.equal(canvasLineState(cur, tFor('en'), {}, { game: true }).label, 'Game · results go to Progress', 'a game made in the chat');
+    assert.equal(canvasLineState(cur, tFor('en'), {}, { game: true }).label, 'Activity · results go to Progress', 'a game made in the chat');
   } finally { config.arcade = false; }
   for (const lang of Object.keys(GAME_WORD)) {
     const t = tFor(lang);

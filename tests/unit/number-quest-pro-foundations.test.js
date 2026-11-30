@@ -583,9 +583,10 @@ test('while Pro is building, for everyone who is not the admin, every Number Que
   }
   assert.deepEqual(withPro.map(x => x[1]), [200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 200, 302, 404, 404, 200], 'the pages open (a locked step redirects to the map), and the Pro welcome is a 404');
   // The one piece of copy this build rewired to read the tiers from the data is, with Pro building, exactly the text main rendered.
+  // (Re-pinned 30 Nov 2026: games are called activities in this copy, "open for activities, laps and test-out".)
   T.setTierStatus('pro', 'building');
   const { createHash } = await import('node:crypto');
-  assert.equal(createHash('sha256').update(String(placementSection())).digest('hex'), '20324454343ee4e778f39d914495e9374bd3bf3cc8a677e92a61f2225bc92e53', 'the placement explainer and its K-8 matrix are character for character what main rendered (9edb96e7); re-pin only when that copy is changed on purpose');
+  assert.equal(createHash('sha256').update(String(placementSection())).digest('hex'), '71ac4b2c5825c077b6c2abc5c07e9937df9367102ec172d0892b06cf7b390afb', 'the placement explainer and its K-8 matrix are character for character what main rendered (9edb96e7); re-pin only when that copy is changed on purpose');
 });
 
 // ------------------------------------------------------------------------------------------------- the written record

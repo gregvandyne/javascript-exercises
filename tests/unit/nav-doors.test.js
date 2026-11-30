@@ -161,7 +161,7 @@ test('/learn is indexable and lists every subject and age page in its structured
   const map = (await call(null, '/sitemap.xml')).text;
   for (const h of HUBS) { assert.match(r.text, new RegExp(`/learn/${h.slug}"`), h.slug); assert.match(map, new RegExp(`/learn/${h.slug}</loc>`), h.slug); }
   for (const a of AGES) { assert.match(r.text, new RegExp(`/learn/${a.slug}"`), a.slug); assert.match(map, new RegExp(`/learn/${a.slug}</loc>`), a.slug); }
-  assert.match(r.text, /<title>Learning games by subject and age · Oomba Academy<\/title>/);
+  assert.match(r.text, /<title>Learning activities by subject and age · Oomba Academy<\/title>/);
   assert.match(r.text, /<link rel="canonical" href="[^"]*\/learn">/);
   assert.doesNotMatch(r.text, /<meta name="robots" content="noindex/);
   assert.equal((r.text.match(/<h1/g) || []).length, 1);
@@ -171,7 +171,7 @@ test('/learn is indexable and lists every subject and age page in its structured
   assert.equal((await call(null, '/es/learn')).status, 200);
 });
 
-test('"Using this in class?" on subject, age and game pages for signed-out visitors and guests only; "Make a game like this" for kids', async () => {
+test('"Using this in class?" on subject, age and game pages for signed-out visitors and guests only; "Make an activity like this" for kids', async () => {
   const pages = [`/learn/${HUBS[0].slug}`, `/learn/${AGES[0].slug}`, '/g/sum-racer'];
   for (const u of [null, auth.createGuest()]) {
     for (const p of pages) assert.match((await as(u)(p)).text, /Using this in class\? <a href="\/teachers">/, `${u ? 'guest' : 'signed out'} ${p}`);

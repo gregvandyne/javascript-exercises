@@ -77,7 +77,7 @@ test('BG-1 leave and come back: the leave line shows; Me and My games say Buildi
   await startBuild(page);
   const leave = live(page).locator('.stp-leave');
   await expect(leave).toBeVisible({ timeout: 12_000 });
-  await expect(leave).toHaveText('🌙 You can close this page or your computer, or sign out. The Oomba Builder keeps working on our server, and your game will be here when you come back.');
+  await expect(leave).toHaveText('🌙 You can close this page or your computer, or sign out. The Oomba Builder keeps working on our server, and your activity will be here when you come back.');
   const rows = await live(page).locator('li.stp-row').count();
   await page.goto('/me');
   await expect(page.locator('.metile-sub')).toHaveText('1 game building');

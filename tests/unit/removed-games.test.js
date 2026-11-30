@@ -1,5 +1,5 @@
 // Tug of Math and Question Battle taken off the site (owner, 25 Nov 2026; docs/decisions.md "Tug of Math and Question
-// Battle taken off"; services/game-focus.js REMOVED_GAMES): on no list (Learn, the class's Find Oomba games, the sitemap,
+// Battle taken off"; services/game-focus.js REMOVED_GAMES): on no list (Learn, the class's Find Oomba activities, the sitemap,
 // the age and subject pages), their pages say "not available right now", their Oomba Live modes are not offered and a
 // room in them cannot be opened, Quick game offers Brain Board in their place and the landing page's demo game is Brain
 // Board. Nothing is deleted: the platform admin and a class that has one assigned still open it. Whatever ARCADE says.
@@ -55,7 +55,7 @@ test('the list: both games, by default, whatever ARCADE says; REMOVED_GAMES repl
   assert.ok(!FOCUS.slugHidden('tug-of-math') && !FOCUS.slugHidden('question-battle'));
 });
 
-test('no list shows them: Learn, the class\'s Find Oomba games, the subject and age pages, the sitemap; their pages are closed', async () => {
+test('no list shows them: Learn, the class\'s Find Oomba activities, the subject and age pages, the sitemap; their pages are closed', async () => {
   for (const p of ['/learn', ...FOCUS.openHubs(HUBS).map(h => `/learn/${h.slug}`), ...AGES.map(h => `/learn/${h.slug}`)]) {
     const r = await get(p);
     if (r.status === 200) assert.doesNotMatch(r.text, NAMES, p);

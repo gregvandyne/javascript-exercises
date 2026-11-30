@@ -56,7 +56,7 @@ test('no session (a first visit or a search engine): "/" is the teacher landing 
     assert.match(r.text, /<meta name="robots" content="index, follow, max-image-preview:large">/);
     assert.match(r.text, new RegExp(`<link rel="canonical" href="${base}/">`));
     assert.match(r.text, /<title>Oomba Academy: the one classroom tool for everything<\/title>/);
-    assert.match(r.text, /<meta name="description" content="Live games, math manipulatives, worksheets, picture books, a class dashboard and an AI helper [^"]{40,}">/);
+    assert.match(r.text, /<meta name="description" content="Live activities, math manipulatives, worksheets, picture books, a class dashboard and an AI helper [^"]{40,}">/);
     assert.match(r.text, /<meta property="og:image" content="[^"]+\/og\/landing\.jpg">/);
     assert.match(r.text, /<meta name="twitter:card" content="summary_large_image">/);
     for (const lm of ['<header class="lp-bar"', '<main id="lp-main">', '<footer class="lp-foot">', '<nav class="lp-nav"']) assert.ok(r.text.includes(lm), lm);
@@ -109,7 +109,7 @@ test('under the questions: a box each for /parents and /teachers, in their own w
   const faq = /<section class="lp-sec lp-alt" id="faq"[\s\S]*?<\/section>/.exec(s)[0];
   const doors = [...faq.matchAll(/<a class="lp-card lp-door" href="([^"]+)">([\s\S]*?)<\/a>/g)];
   assert.deepEqual(doors.map(m => m[1]), ['/parents', '/teachers']);
-  assert.match(doors[0][2], /For parents[\s\S]*<h3>Fun learning games for kids 5–14, safe by design<\/h3>[\s\S]*No chat with strangers/);
+  assert.match(doors[0][2], /For parents[\s\S]*<h3>Fun learning activities for kids 5–14, safe by design<\/h3>[\s\S]*No chat with strangers/);
   assert.match(doors[1][2], /For teachers[\s\S]*<h3>Fun, interactive lessons your class will ask for<\/h3>[\s\S]*Sign in with Google/);
   assert.ok(faq.indexOf('lp-faq') < faq.indexOf('lp-doors'), 'after the questions');
 });

@@ -41,7 +41,7 @@ test('/teachers/host: signed out gets the three-field teacher sign-up, with no p
   for (const u of [kid, mia]) {
     const x = await call('/teachers/host', { user: u });
     assert.equal(x.status, 200); assert.doesNotMatch(x.text, /ql-signup|host-signup/);
-    assert.match(x.text, /Teachers host live games/); assert.match(x.text, /href="\/join"/);
+    assert.match(x.text, /Teachers host live activities/); assert.match(x.text, /href="\/join"/);
     assert.doesNotMatch(visible(x.text), SOLD);
   }
 });
@@ -162,7 +162,7 @@ test('the class card has no Quick game button any more ("My classes, simpler"); 
   const home = await call('/teach?all=1', { user: teacher });
   assert.doesNotMatch(home.text, /<form class="cc-quick"|⚡ Quick game/, 'no Quick game on the class card');
   // "A simpler teacher home": the card's buttons are its views; hosting is the Live tab (and Homeroom's ⋯ menu)
-  assert.doesNotMatch(home.text, new RegExp(`href="/live\\?class=${cls.id}"`), 'no Host a live game on the card');
+  assert.doesNotMatch(home.text, new RegExp(`href="/live\\?class=${cls.id}"`), 'no Host a live activity on the card');
   assert.doesNotMatch(home.text, /class="navlink" href="\/live"/, 'no Live tab: live games start in the Hub');
   const r = await call('/api/live/quick', { method: 'POST', user: teacher, body: { classId: cls.id, last: '1' } });
   assert.equal(r.status, 200, r.text);
@@ -182,7 +182,7 @@ test('the class card has no Quick game button any more ("My classes, simpler"); 
   LS.endSession(s.id, 'ended');
 });
 
-test('a guest game\'s results: the host is told what is kept and offered "Make a class to keep scores"; a class game is not', async () => {
+test('a guest activity\'s results: the host is told what is kept and offered "Make a class to keep scores"; a class game is not', async () => {
   const s = open(teacher, { mode: 'battle', audience: 'open', starter: 'bank:mixed:a8:5' });
   await call('/api/live/join', { method: 'POST', body: { code: s.code, asGuest: true } });
   s.startedAt = Date.now();   // the game was started (a room that never started is not kept)
@@ -256,7 +256,7 @@ test('the doors: "/", /teachers and /teachers/live send teachers to the teacher 
   const L = await import('../../server/routes/landing.js');
   const home = await call('/');
   assert.match(home.text, /<a class="lp-btn lp-btn-spark lp-btn-sm" href="\/teachers\/host" data-cta="host" id="lp-host-now">/, 'in the Live card');
-  assert.match(home.text, /Host a live lesson now/); assert.match(home.text, /<a class="lp-btn lp-btn-ghost lp-btn-sm" href="\/join" id="lp-join">Have a game code\? Join<\/a>/);
+  assert.match(home.text, /Host a live activity now/); assert.match(home.text, /<a class="lp-btn lp-btn-ghost lp-btn-sm" href="\/join" id="lp-join">Have an activity code\? Join<\/a>/);
   assert.doesNotMatch(visible(home.text), /\$\s?\d|\b119\b/, 'no price on "/"');
   assert.equal(L.HOST_NOW_URL, QL.HOST_URL);
   const t = await call('/teachers');
@@ -304,7 +304,7 @@ test('a staff account\'s password: 12 characters is not enough when it is only d
 test('a room open for one class: its card says so and leads back to it; no card offers a room ("A simpler teacher home")', async () => {
   const other = S.createClass(teacher, school.id, { name: 'Tia 6C' }).class;
   let home = await call('/teach', { user: teacher });
-  assert.doesNotMatch(home.text, /cc-live|href="\/live\?class=/, 'no Host a live game on the cards');
+  assert.doesNotMatch(home.text, /cc-live|href="\/live\?class=/, 'no Host a live activity on the cards');
   const r = await call('/api/live/quick', { method: 'POST', user: teacher, body: { classId: cls.id, last: '1' } });
   assert.equal(r.status, 200, r.text);
   home = await call('/teach', { user: teacher });

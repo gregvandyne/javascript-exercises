@@ -2,8 +2,8 @@
 // Studio: audit 5 fixes"), with the arcade side off as on the live site:
 //   - /build: a teacher's draft card has Play and Assign; Assign's page says it shares it with the class picked only,
 //     and its Assign shares it with that class (never public) and assigns it;
-//   - Studio, for a game made in the chat: no "Make it a live game" (a plain classroom game cannot be live, and an
-//     offer that only refuses is never shown), and an Oomba Canvas game says "Game · on the board" and "Edit game".
+//   - Studio, for a game made in the chat: no "Make it a live activity" (a plain classroom game cannot be live, and an
+//     offer that only refuses is never shown), and an Oomba Canvas game says "Activity · on the board" and "Edit game".
 // Laptop 1280x800 light and a 390 px phone dark.
 process.env.ARCADE = '0';
 await import('./_setup.js');
@@ -106,18 +106,18 @@ for (const [vp, scheme, label] of [[{ width: 1280, height: 800 }, 'light', 'lapt
     await p.goto(`${BASE}/studio/${plain.id}`);
     await p.frameLocator('#st-frame').locator('h1', { hasText: 'Farm Carry Stars' }).waitFor({ timeout: 15000 });
     await p.waitForFunction(() => document.getElementById('st-safety').textContent.trim().length > 0, null, { timeout: 15000 }); await p.waitForTimeout(400);
-    assert.equal(await p.locator('#st-livebtn').count(), 0, 'no "Make it a live game"');
+    assert.equal(await p.locator('#st-livebtn').count(), 0, 'no "Make it a live activity"');
     assert.doesNotMatch(await p.innerText('body'), /Live play is not available for classroom games yet/);
     assert.doesNotMatch(await p.textContent('.st-preview'), /Classroom activit|classroom game/i);
-    // An Oomba Canvas game (On the board): "Game · on the board" and "Edit game", never "Classroom activity".
+    // An Oomba Canvas game (On the board): "Activity · on the board" and "Edit game", never "Classroom activity".
     const { html } = await templateHtml('canvas');
     const boardHtml = html.replace(/"config"\s*:\s*\{/, '"config": { "board": true,');
     const canvas = gameOf(t, boardHtml, 'Carry on the board');
     await p.goto(`${BASE}/studio/${canvas.id}`);
     await p.waitForSelector('#st-acts .st-cap[data-kind="activity"]', { state: 'attached', timeout: 15000 });
     const cap = (await p.textContent('#st-acts .st-cap[data-kind="activity"]')).trim();
-    assert.match(cap, /^.{0,4}Game · (on the board|results go to Progress)$/);
-    assert.match(await p.textContent('#st-acts .st-editact'), /Edit game/);
+    assert.match(cap, /^.{0,4}Activity · (on the board|results go to Progress)$/);
+    assert.match(await p.textContent('#st-acts .st-editact'), /Edit activity/);
     assert.doesNotMatch(await p.textContent('#st-acts'), /Classroom activity|Edit lesson/);
     assert.equal(await p.locator('#st-livebtn').count(), 0, 'no live offer for a Canvas game either');
     assert.ok(await noScroll(p), 'no sideways scroll');

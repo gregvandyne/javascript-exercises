@@ -1,4 +1,4 @@
-// Drag a game onto a folder (docs/decisions.md "Drag a game onto a folder"), in a real browser: from Find Oomba games
+// Drag a game onto a folder (docs/decisions.md "Drag a game onto a folder"), in a real browser: from Find Oomba activities
 // and from a folder whose games can be put in order, a game dropped on one of my folders in the left column is saved
 // there and its count goes up, without a page load; the folder it came from keeps its order; a game already there is
 // not added twice; a shared folder (someone else's) takes no drop; a plain click still opens the game.
@@ -66,7 +66,7 @@ async function dragTo(page, from, to) {
   return lit;
 }
 
-test('Find Oomba games: drop a game on my folder saves it there, once', { skip }, async () => {
+test('Find Oomba activities: drop a game on my folder saves it there, once', { skip }, async () => {
   const { ctx, page, errors } = await open(ana, '/build?view=oomba');
   assert.match(await page.textContent('.shelf-drophint'), /Drag a lesson onto a folder/);
   await page.evaluate(() => { window.__stay = 1; });

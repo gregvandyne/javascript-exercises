@@ -324,6 +324,6 @@ test('6. the chat answers read-aloud from the game data: the prompt says so, and
   const x = H.world();
   const calls = H.standIn((p, i) => (i === 0 ? H.toolUse('searchGames', { topic: 'telling time' }) : 'Yes: Time Bot reads every line aloud.'));
   await H.say(x, 'Does Time Master read instructions aloud?', { type: 'teach' });
-  assert.match(calls[0].system, /never say you cannot confirm whether a game reads aloud/);
+  assert.match(calls[0].system, /never say you cannot confirm whether an activity reads aloud/);
   assert.match(H.resultOf(calls).games.find(g => g.id === 'time-master').readAloud, /every line/);
 });

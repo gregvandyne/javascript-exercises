@@ -123,7 +123,7 @@ test('animals and dinosaurs: none has shipped yet, and the Builder says so inste
 const want = (text, version = null, state = {}) => K.wantsKit2(state, text, version);
 test('engine choice: a new game uses Kit 2 when a world is picked, named or plainly described', () => {
   for (const [text, world, hero] of [
-    ['Make it a 3D game in the Castle Quest world.', 'castle-quest'],
+    ['Make it a 3D activity in the Castle Quest world.', 'castle-quest'],
     ['make a game in toy town', 'toy-town'],
     ['castle quest with skelly please', 'castle-quest', 'skelly'],
     ['a dinosaur game on the moon', 'space-base'],
@@ -137,17 +137,17 @@ test('engine choice: a new game uses Kit 2 when a world is picked, named or plai
     // Pirate Cove: pirates, treasure islands, ships and docks
     ['a pirate treasure game', 'pirate-cove'], ['a treasure island adventure', 'pirate-cove'], ['a maths game on a ship', 'pirate-cove'],
     ['count the barrels at the docks', 'pirate-cove'], ['find the pirate treasure chest', 'pirate-cove'], ['a treasure map game with a wizard', 'pirate-cove', 'mage'],
-    ['island hopping to share the treasure', 'pirate-cove'], ['Make it a 3D game in the Pirate Cove world.', 'pirate-cove'], ['a 3D pirate game', 'pirate-cove'],
+    ['island hopping to share the treasure', 'pirate-cove'], ['Make it a 3D activity in the Pirate Cove world.', 'pirate-cove'], ['a 3D pirate game', 'pirate-cove'],
     ['a pirate game in Castle Quest', 'castle-quest', 'captain-clank'], ['a game on a space ship', 'space-base'],
     // Wild Woods: forests, meadows, camping, rivers and waterfalls (a spooky forest stays Spooky Hollow, above)
     ['a maths game in the forest', 'wild-woods'], ['count the mushrooms in the woods', 'wild-woods'], ['a camping adventure', 'wild-woods'],
     ['a nature trail with a ranger', 'wild-woods', 'rogue'], ['jump across the river to the campfire', 'wild-woods'], ['a meadow full of flowers to count', 'wild-woods'],
-    ['a hiking game to the waterfall', 'wild-woods'], ['Make it a 3D game in the Wild Woods world.', 'wild-woods'], ['a 3D woodland game with a wizard', 'wild-woods', 'mage'],
+    ['a hiking game to the waterfall', 'wild-woods'], ['Make it a 3D activity in the Wild Woods world.', 'wild-woods'], ['a 3D woodland game with a wizard', 'wild-woods', 'mage'],
     ['a haunted forest', 'spooky-hollow'], ['a forest on the moon', 'space-base'],
     // Dino Valley: dinosaurs, by any of their names (another place named too keeps that place: the moon, above)
     ['a dinosaur game', 'dino-valley', 'triceratops'], ['a dino maths adventure', 'dino-valley'], ['a prehistoric adventure', 'dino-valley'], ['a jurassic jumping game', 'dino-valley'],
     ['dinosaurs in the forest', 'dino-valley'], ['a stegosaurus by the river', 'dino-valley', 'stegosaurus'], ['a velociraptor race', 'dino-valley', 'velociraptor'],
-    ['Make it a 3D game in the Dino Valley world.', 'dino-valley', 'barbarian'], ['a t-rex game', 'dino-valley', 'barbarian'],
+    ['Make it a 3D activity in the Dino Valley world.', 'dino-valley', 'barbarian'], ['a t-rex game', 'dino-valley', 'barbarian'],
   ]) {
     const p = want(text);
     assert.ok(p, `Kit 2: ${text}`); assert.equal(p.world, world, text);
@@ -178,7 +178,7 @@ test('engine choice: an existing game keeps its engine unless a world or charact
   const old = { html: '<title>Old</title><div id="game"></div><script>const CONFIG = { theme: "castle" };</script>' };
   assert.equal(want('make it a castle on the moon', old), null, 'a described place never moves an old-kit game');
   assert.equal(want('make it harder', old), null);
-  const moved = want('Make it a 3D game in the Space Base world.', old);
+  const moved = want('Make it a 3D activity in the Space Base world.', old);
   assert.equal(moved.by, 'chip'); assert.equal(moved.world, 'space-base');
   assert.equal(want('Use the 3D hero Skelly.', old).by, 'chip', 'a 3D hero chip is a Kit 2 pick too');
   assert.deepEqual([want('make it 3d with a knight', old).by, want('make it 3d with a knight', old).hero], ['name', 'knight'], 'a 3D request that names a character');
@@ -191,7 +191,7 @@ test('engine choice: an existing game keeps its engine unless a world or charact
   const world = want('move it to Toy Town', k2);
   assert.deepEqual([world.by, world.world, world.changed], ['name', 'toy-town', true]);
   // once the game is what was picked, the pick is done (the build's later steps see "this game is in ...")
-  assert.equal(want('Make it a 3D game in the Castle Quest world.', k2).by, 'game');
+  assert.equal(want('Make it a 3D activity in the Castle Quest world.', k2).by, 'game');
 });
 
 test('engine choice: the choice is remembered while the Builder still asks questions, and a classic pick drops it', () => {
@@ -425,7 +425,7 @@ test('mock: "a t-rex game on the moon" builds a Kit 2 game in Space Base, and sa
   t = await turn(u, g.id, 'make it harder');
   assert.equal(k2Read(current(g.id).html, 'steps'), 6);
   // another world: a new starter there, with what they made carried over
-  t = await turn(u, g.id, 'Make it a 3D game in the Toy Town world.');
+  t = await turn(u, g.id, 'Make it a 3D activity in the Toy Town world.');
   v = current(g.id);
   assert.deepEqual(K.kit2Of(v.html), { world: 'toy-town', version: '1.1.0', hero: 'mage' });
   assert.equal(k2Read(v.html, 'title'), 'Moon Hop'); assert.equal(k2Read(v.html, 'weather'), 'snow'); assert.equal(k2Read(v.html, 'steps'), 6); assert.equal(k2Read(v.html, 'outfit'), '#66C792');
@@ -535,7 +535,7 @@ test('mock: "a dinosaur game" builds a Kit 2 game in Dino Valley with a dinosaur
 
 test('mock: the chips build the picked world with the picked hero', async () => {
   const u = newUser(), g = games.createGame(u.id, { title: 'New game' });
-  const t = await turn(u, g.id, 'Make it a 3D game in the Spooky Hollow world.\nUse the 3D hero Captain Clank.');
+  const t = await turn(u, g.id, 'Make it a 3D activity in the Spooky Hollow world.\nUse the 3D hero Captain Clank.');
   assert.equal(t.of('version').length, 1);
   assert.deepEqual(K.kit2Of(current(g.id).html), { world: 'spooky-hollow', version: '1.0.0', hero: 'captain-clank' });
   assert.equal(games.getGame(g.id).title, 'Spooky Hollow');
@@ -592,7 +592,7 @@ test('mock: with no Kit 2 thing asked for, the game is an old-kit game, built an
   assert.equal(t.of('version').length, 1);
   assert.ok(!K.isKit2Game(current(g2.id).html) && V.isThreeGame(current(g2.id).html));
   // and a picked 3D world replaces an old-kit game with a new Kit 2 version (the old one stays in Versions)
-  t = await turn(u, g.id, 'Make it a 3D game in the Castle Quest world.');
+  t = await turn(u, g.id, 'Make it a 3D activity in the Castle Quest world.');
   assert.match(t.text, /old game stays in Versions/);
   assert.equal(current(g.id).number, 3); assert.ok(K.isKit2Game(current(g.id).html));
   assert.ok(usesKit(games.getVersion(games.listVersions(g.id).find(x => x.number === 2).id).html), 'version 2 is untouched');

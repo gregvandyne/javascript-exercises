@@ -1,13 +1,13 @@
 // J4, live (docs/smoke-test.md): the teacher hosts a Brain Board for the smoke class (from its Hub) and gets a join code; the
 // student joins with the code in their own browser; the teacher starts and ends it, and the class's Progress lists it
-// under Live games history. Ready questions from the question bank: nothing goes to an AI.
+// under Live activities history. Ready questions from the question bank: nothing goes to an AI.
 import { test, expect } from '@playwright/test';
 import { SMOKE, needAccounts, signIn, signedInPage, openClass, step } from './helpers.js';
 
 test.describe('J4 live', () => {
   needAccounts();
 
-  test('J4 teacher hosts a Brain Board, the student joins, the run is in Live games history', async ({ page, browser }, testInfo) => {
+  test('J4 teacher hosts a Brain Board, the student joins, the run is in Live activities history', async ({ page, browser }, testInfo) => {
     await signIn(page, SMOKE.teacher);
     const classId = await openClass(page);
 
@@ -64,11 +64,11 @@ test.describe('J4 live', () => {
       await kid.context().close();
     }
 
-    // The class's Progress: Live games history lists this run
+    // The class's Progress: Live activities history lists this run
     await page.goto(`/class/${classId}/progress`);
     const history = page.locator('#live-games');
     await expect(history).toBeVisible();
-    await expect(history.locator(`a[href="/live/results/${runId}"]`).first(), 'this Brain Board is in Live games history').toBeVisible();
+    await expect(history.locator(`a[href="/live/results/${runId}"]`).first(), 'this Brain Board is in Live activities history').toBeVisible();
     await history.scrollIntoViewIfNeeded();
     await step(page, testInfo, 'live games history');
   });

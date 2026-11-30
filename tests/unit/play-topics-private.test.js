@@ -1,7 +1,7 @@
 // Play by topic, My favorites, and no public games (docs/decisions.md "Play by topic, My favorites" and "No public games:
 // share with connections and classes"; Play is the Learn page now: "Learn and Read"). With ARCADE and PUBLIC_GAMES off
 // (the site's defaults): Learn is laid out by
-// topic (Math, Reading and words, Geography, Live class games, Strategy, Classroom tools) with no Popular / Top rated /
+// topic (Math, Reading and words, Geography, Live class activities, Strategy, Classroom tools) with no Popular / Top rated /
 // New rows, each kept game once; a signed-in player's favorites come first; nobody can share a game with everyone (the
 // server refuses 'public' and 'school' and the Studio doesn't offer them); a player's game that was public (or shared
 // with the school) before is on no list for
@@ -104,7 +104,7 @@ test('Learn is by topic: chips jump to the sections, each kept game once, no Pop
       assert.ok(r.text.includes(`href="#${sec}-h"`), `chip to ${sec}`);
       assert.deepEqual(cardSlugs(section(r.text, sec)).sort(), [...slugs].sort(), sec);
     }
-    for (const name of ['Math', 'Reading and words', 'Geography', 'Live class games', 'Strategy', 'Classroom tools']) assert.ok(r.text.includes(` ${name}</h2>`), name);
+    for (const name of ['Math', 'Reading and words', 'Geography', 'Live class activities', 'Strategy', 'Classroom tools']) assert.ok(r.text.includes(` ${name}</h2>`), name);
     assert.ok(!r.text.includes('id="sec-more-h"'), 'no leftover section: Typing Zoo is under Courses');
     assert.ok(r.text.includes('id="learn-course-typing"'));
   }
@@ -212,6 +212,6 @@ test('PUBLIC_GAMES on brings back the old rule and the option', async () => {
     assert.equal(G.canView(schoolmate, oldSchool), true);
     assert.ok(studioState(maker, oldPublic.id).publicGames);
     assert.equal((await req(`/g/${oldPublic.slug}`)).status, 200);
-    assert.ok((await req('/learn', stranger)).text.includes('id="players-h"'), 'Games by players is back');
+    assert.ok((await req('/learn', stranger)).text.includes('id="players-h"'), 'Activities by players is back');
   } finally { config.publicGames = false; }
 });
