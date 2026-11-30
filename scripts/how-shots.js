@@ -158,6 +158,12 @@ async function main() {
       app = await startApp({ ...env, MANIPULATIVES_USERS: 'msrivera', NODE_OPTIONS: `--import ${path.join(ROOT, 'scripts', 'how-ai-standin.mjs')}` });
       made.push(...await toolShots(shooter, ids));
     }
+    if (!only || only === 'hub') {
+      // The Hub (HOMEROOM, on for Ms. Rivera; its first-run guide left out): a live game started from inside it.
+      await stop(app);
+      app = await startApp({ ...env, HOMEROOM: '1', HOMEROOM_USERS: 'msrivera', HOMEROOM_ONBOARDING: '0' });
+      made.push(...await hubShots(shooter, ids));
+    }
     if (!only || only === 'parents') {
       // The same database, now with paid-plan pages on, for the family step.
       await stop(app);
@@ -555,6 +561,71 @@ async function liveShots({ person, shot }, ids) {
     made.push({ slug: 'live-results', kind: 'phone', png: await shot(p, 'live-results-phone', { names: true, focus: '#lv-details', offset: 12 }) });
     await p.context().close();
   }
+  for (const s of students) await s.p.context().close();
+  await host.context().close();
+  return made;
+}
+
+// ---------------------------------------------------------------- The Hub running a live game (/teachers/live)
+// hub-live: Ms. Rivera's Hub for her class with class started, a Brain Board opened from inside it (/live?mode=board
+// lands on the class's Hub with the live layer open: services/live-start.js), the five demo students joined from their
+// desks (Join on the desk's banner, no code), and Share open on the layer's bar: the join code, link and QR for anyone
+// outside the class (docs/decisions.md "Live games start in the Hub"). Desktop only (the phone picture beside it on the
+// share card is live-play). 1152 x 720 like live-lobby, so nothing at the foot is cut.
+async function hubShots({ person, shot }, ids) {
+  const made = [];
+  const dbg = process.env.HUB_DBG;
+  const host = await person('desk', 'MsRivera');
+  host.on('dialog', d => d.accept());
+  await host.setViewportSize({ width: 1152, height: 720 });
+  await host.goto(`/class/${ids.classId}/hub`);
+  await host.locator('#hr-dock').waitFor();
+  // No drawer open: the layer gets the board's whole width.
+  const open = host.locator('[data-hrrail][aria-pressed="true"]');
+  if (await open.count()) await open.first().click();
+  await host.locator('#hr-dock [data-hr="golive"]').click();
+  await host.locator('#hr-dock [data-hr="end"]').waitFor();
+  // The class at their desks (the Hub's "5 of 5 here").
+  const students = [];
+  for (const [rosterName, username] of STUDENTS) {
+    const p = await person('phone', username);
+    await p.goto(`/class/${ids.classId}/desk`);
+    students.push({ rosterName, p });
+  }
+  // The live game from inside the Hub, Brain Board picked: Next through the setup until the host screen.
+  await host.goto(`/live?mode=board&class=${ids.classId}`);
+  await host.waitForURL(/\/class\/[^/]+\/hub/);
+  await host.locator('.hr-liveplayer:not([hidden]) .hr-liveframe').waitFor();
+  const ui = host.frameLocator('.hr-liveframe');
+  await ui.locator('#lv-new').waitFor();
+  const framePath = () => host.evaluate(() => { try { return document.querySelector('.hr-liveframe').contentWindow.location.pathname; } catch { return ''; } });
+  for (let i = 0; i < 12 && !(await framePath()).startsWith('/live/host/'); i++) {
+    const next = ui.locator('#lv-nav [data-go="next"]');
+    if (await next.isVisible().catch(() => false)) await next.click(); else await ui.locator('#lv-new [type="submit"]:visible').first().click().catch(() => {});
+    await host.waitForTimeout(700);
+  }
+  if (!(await framePath()).startsWith('/live/host/')) throw new Error('hub: the live room did not open in the layer');
+  // Each student taps Join on the banner their desk shows.
+  for (const s of students) await s.p.locator('[data-lgjoin]').first().click({ timeout: 20_000 });
+  await host.locator('.hr-liveplayer [data-lgcount]', { hasText: String(STUDENTS.length) }).waitFor({ timeout: 30_000 });
+  // Share: the code, link and QR on the layer.
+  await host.locator('.hr-liveplayer [data-lg="share"]:not([hidden])').click();
+  await host.locator('#hr-lgsharebox:not([hidden]) [data-lgqr] svg').waitFor();
+  await host.waitForTimeout(2500);   // (the host screen reloads once on Share)
+  // The join link names the site, not this throwaway server (shot() does that for text, not for an input's value).
+  await host.evaluate(() => { const i = document.getElementById('hr-lglink'); if (i) i.value = i.value.replace(/^https?:\/\/[^/]+/, 'https://oomba.ai'); });
+  // The host screen scrolls inside the layer: scrolled the least it takes for no button or heading to sit across the
+  // picture's foot or the layer's top (at 1152 x 720 the Settings and Sound on buttons were cut in half at the foot).
+  const st = await host.evaluate(() => {
+    const f = document.querySelector('.hr-liveframe'), d = f.contentDocument, se = d.scrollingElement;
+    const fr = f.getBoundingClientRect(), h = Math.min(se.clientHeight, innerHeight - fr.top);   // (what shows of the frame)
+    const boxes = [...d.querySelectorAll('button, a.btn, h1, h2, h3, p, li, .lv-frame')].filter(e => e.offsetParent).map(e => { const r = e.getBoundingClientRect(); return [r.top + se.scrollTop, r.bottom + se.scrollTop]; });
+    for (let t = 0; t <= 120; t++) if (!boxes.some(([a, b]) => (a < t + h + 6 && b > t + h - 6) || (t && a < t + 4 && b > t - 4))) { se.scrollTop = t; return t; }
+    return -1;
+  });
+  if (st < 0) throw new Error('hub: no clean foot for the host screen');
+  if (dbg) await host.screenshot({ path: `${dbg}/k-final.png` });
+  made.push({ slug: 'hub-live', kind: 'desk', png: await shot(host, 'hub-live-desk', { names: true }) });
   for (const s of students) await s.p.context().close();
   await host.context().close();
   return made;
