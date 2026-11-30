@@ -11486,7 +11486,7 @@
       "usesQuestions": "Uses a question set",
       "questions": "Questions",
       "questionsLabel": "Question set (for quiz activities)",
-      "questionsLabelForTeachers": "Question set (for quiz lessons)",
+      "questionsLabelForTeachers": "Question set (for quiz activities)",
       "starters": "Starter sets",
       "mySets": "My question sets",
       "schoolSets": "Shared at my school",
@@ -12475,16 +12475,16 @@
       "next": "Next",
       "change": "Change",
       "play": {
-        "title": "What do you want to play?",
+        "title": "Which live activity?",
         "hint": "Pick an activity. You can change anything before the room opens.",
-        "hintForTeachers": "Pick a lesson. You can change anything before the room opens."
+        "hintForTeachers": "Pick an activity. You can change anything before the room opens."
       },
       "questions": {
         "title": "Which questions?",
         "ownTitle": "Set up the activity",
-        "ownTitleForTeachers": "Set up the lesson",
+        "ownTitleForTeachers": "Set up the activity",
         "hint": "Choose what the activity asks and how long it runs.",
-        "hintForTeachers": "Choose what the lesson asks and how long it runs."
+        "hintForTeachers": "Choose what the activity asks and how long it runs."
       },
       "who": {
         "title": "Who is playing?",

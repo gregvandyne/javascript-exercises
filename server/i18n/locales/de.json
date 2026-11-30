@@ -10180,7 +10180,7 @@
       "usesQuestions": "Nutzt ein Fragenset",
       "questions": "Fragen",
       "questionsLabel": "Fragenset (für Quizaktivitäten)",
-      "questionsLabelForTeachers": "Fragenset (für Quiz-Lektionen)",
+      "questionsLabelForTeachers": "Fragenset (für Quizaktivitäten)",
       "starters": "Startersets",
       "mySets": "Meine Fragensets",
       "schoolSets": "An meiner Schule geteilt",
@@ -11169,16 +11169,16 @@
       "next": "Weiter",
       "change": "Ändern",
       "play": {
-        "title": "Was wollt ihr spielen?",
+        "title": "Welche Live-Aktivität?",
         "hint": "Wähle eine Aktivität. Bevor der Raum aufgeht, kannst du alles noch ändern.",
-        "hintForTeachers": "Wählen Sie eine Lektion. Sie können alles ändern, bevor der Raum öffnet."
+        "hintForTeachers": "Wählen Sie eine Aktivität. Sie können alles ändern, bevor der Raum öffnet."
       },
       "questions": {
         "title": "Welche Fragen?",
         "ownTitle": "Aktivität einstellen",
-        "ownTitleForTeachers": "Die Lektion einrichten",
+        "ownTitleForTeachers": "Die Aktivität einrichten",
         "hint": "Wähle, was die Aktivität fragt und wie lange sie dauert.",
-        "hintForTeachers": "Wählen Sie, was die Lektion fragt und wie lange sie dauert."
+        "hintForTeachers": "Wählen Sie, was die Aktivität fragt und wie lange sie dauert."
       },
       "who": {
         "title": "Wer spielt mit?",

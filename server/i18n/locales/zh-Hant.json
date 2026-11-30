@@ -10179,7 +10179,7 @@
       "usesQuestions": "使用題組",
       "questions": "題目",
       "questionsLabel": "題組（用於問答活動）",
-      "questionsLabelForTeachers": "題組（用於測驗課程）",
+      "questionsLabelForTeachers": "題組（用於測驗活動）",
       "starters": "入門題組",
       "mySets": "我的題組",
       "schoolSets": "在我學校分享的題組",
@@ -11168,16 +11168,16 @@
       "next": "下一步",
       "change": "更改",
       "play": {
-        "title": "想玩什麼？",
+        "title": "哪個即時活動？",
         "hint": "選一個活動。開房間之前，什麼都可以改。",
-        "hintForTeachers": "選一個課程。房間開放前都可以修改。"
+        "hintForTeachers": "選一個活動。房間開放前都可以修改。"
       },
       "questions": {
         "title": "用哪些題目？",
         "ownTitle": "設定活動",
-        "ownTitleForTeachers": "設定課程",
+        "ownTitleForTeachers": "設定活動",
         "hint": "選擇活動要問什麼、玩多久。",
-        "hintForTeachers": "選擇課程要問什麼、進行多久。"
+        "hintForTeachers": "選擇活動要問什麼、進行多久。"
       },
       "who": {
         "title": "誰來玩？",

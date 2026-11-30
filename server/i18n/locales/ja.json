@@ -10179,7 +10179,7 @@
       "usesQuestions": "問題セットをつかう",
       "questions": "問題",
       "questionsLabel": "問題セット（クイズアクティビティ用）",
-      "questionsLabelForTeachers": "問題セット（クイズのレッスン用）",
+      "questionsLabelForTeachers": "問題セット（クイズのアクティビティ用）",
       "starters": "スターターセット",
       "mySets": "自分の問題セット",
       "schoolSets": "学校で共有されたセット",
@@ -11168,16 +11168,16 @@
       "next": "つぎへ",
       "change": "かえる",
       "play": {
-        "title": "なにであそぶ？",
+        "title": "どのライブアクティビティ？",
         "hint": "アクティビティをえらびます。部屋をひらくまで、なんでもかえられます。",
-        "hintForTeachers": "レッスンを選びます。部屋を開く前なら何でも変えられます。"
+        "hintForTeachers": "アクティビティを選びます。部屋を開く前なら何でも変えられます。"
       },
       "questions": {
         "title": "どの問題にする？",
         "ownTitle": "アクティビティのせってい",
-        "ownTitleForTeachers": "レッスンを準備する",
+        "ownTitleForTeachers": "アクティビティを準備する",
         "hint": "アクティビティで出すことと、時間をえらびます。",
-        "hintForTeachers": "レッスンで何を出題し、どれくらい続けるかを選びます。"
+        "hintForTeachers": "アクティビティで何を出題し、どれくらい続けるかを選びます。"
       },
       "who": {
         "title": "だれがあそぶ？",

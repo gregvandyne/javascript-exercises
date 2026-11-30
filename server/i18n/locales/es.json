@@ -10179,7 +10179,7 @@
       "usesQuestions": "Usa un conjunto de preguntas",
       "questions": "Preguntas",
       "questionsLabel": "Conjunto de preguntas (para actividades de preguntas)",
-      "questionsLabelForTeachers": "Conjunto de preguntas (para lecciones de cuestionario)",
+      "questionsLabelForTeachers": "Conjunto de preguntas (para actividades de cuestionario)",
       "starters": "Conjuntos iniciales",
       "mySets": "Mis conjuntos de preguntas",
       "schoolSets": "Compartidos en mi escuela",
@@ -11168,16 +11168,16 @@
       "next": "Siguiente",
       "change": "Cambiar",
       "play": {
-        "title": "¿A qué quieres jugar?",
+        "title": "¿Qué actividad en vivo?",
         "hint": "Elige una actividad. Puedes cambiar cualquier cosa antes de abrir la sala.",
-        "hintForTeachers": "Elige una lección. Puedes cambiarlo todo antes de que se abra la sala."
+        "hintForTeachers": "Elige una actividad. Puedes cambiarlo todo antes de que se abra la sala."
       },
       "questions": {
         "title": "¿Qué preguntas?",
         "ownTitle": "Prepara la actividad",
-        "ownTitleForTeachers": "Preparar la lección",
+        "ownTitleForTeachers": "Preparar la actividad",
         "hint": "Elige qué pregunta la actividad y cuánto dura.",
-        "hintForTeachers": "Elige qué pregunta la lección y cuánto dura."
+        "hintForTeachers": "Elige qué pregunta la actividad y cuánto dura."
       },
       "who": {
         "title": "¿Quién juega?",

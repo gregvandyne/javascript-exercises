@@ -10180,7 +10180,7 @@
       "usesQuestions": "Usa una serie di domande",
       "questions": "Domande",
       "questionsLabel": "Serie di domande (per i quiz)",
-      "questionsLabelForTeachers": "Set di domande (per le lezioni quiz)",
+      "questionsLabelForTeachers": "Set di domande (per le attività quiz)",
       "starters": "Serie di partenza",
       "mySets": "Le mie serie di domande",
       "schoolSets": "Condivise nella mia scuola",
@@ -11169,16 +11169,16 @@
       "next": "Avanti",
       "change": "Cambia",
       "play": {
-        "title": "A cosa volete giocare?",
+        "title": "Quale attività dal vivo?",
         "hint": "Scegli un'attività. Puoi cambiare tutto prima di aprire la stanza.",
-        "hintForTeachers": "Scegli una lezione. Puoi cambiare tutto prima che la stanza si apra."
+        "hintForTeachers": "Scegli un'attività. Puoi cambiare tutto prima che la stanza si apra."
       },
       "questions": {
         "title": "Quali domande?",
         "ownTitle": "Imposta l'attività",
-        "ownTitleForTeachers": "Prepara la lezione",
+        "ownTitleForTeachers": "Prepara l’attività",
         "hint": "Scegli cosa chiede l'attività e quanto dura.",
-        "hintForTeachers": "Scegli cosa chiede la lezione e quanto dura."
+        "hintForTeachers": "Scegli cosa chiede l’attività e quanto dura."
       },
       "who": {
         "title": "Chi gioca?",
