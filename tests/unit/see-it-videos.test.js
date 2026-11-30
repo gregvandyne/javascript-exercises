@@ -37,13 +37,18 @@ test('the overview and the four videos, their posters and captions are in public
   assert.ok(fs.statSync(new URL('../../public/video/oomba-hub.mp4', import.meta.url)).size < 8 * 1048576);
   const cues = fs.readFileSync(new URL('../../public/video/oomba-hub.en.vtt', import.meta.url), 'utf8').split('\n\n').slice(1);
   assert.ok(cues.length >= 15, `${cues.length} captions`);
-  assert.match(cues.at(-1), /The Hub\. Available with the Teacher plan\./);
+  assert.match(cues.at(-1), /The Hub\. Free for every teacher\./);
+  // the activities wording (owner, 30 Nov): no "game(s)" in the captions, and never the plan or a price
+  for (const c of [...cues]) { assert.doesNotMatch(c, /\bgames?\b/i, c); assert.doesNotMatch(c, /Teacher plan|\$\d/, c); }
+  assert.ok(cues.some(c => /Start a live activity without leaving the Hub\./.test(c)));
   // the promo: about a minute, under about 8 MB at 1080p, a caption for each headline and the end card
   assert.ok(fs.statSync(new URL('../../public/video/oomba-hub-promo.mp4', import.meta.url)).size < 8 * 1048576);
   const promo = fs.readFileSync(new URL('../../public/video/oomba-hub-promo.en.vtt', import.meta.url), 'utf8').split('\n\n').slice(1);
   assert.equal(promo.length, 7);
   assert.match(promo[0], /Every desk\. Live\./);
-  assert.match(promo.at(-1), /The one classroom tool for everything\. The Hub\. Available with the Teacher plan\./);
+  assert.match(promo.at(-1), /The one classroom tool for everything\. The Hub\. Free for every teacher\./);
+  assert.match(promo[4], /Live activities in one tap\./);
+  for (const c of promo) { assert.doesNotMatch(c, /\bgames?\b/i, c); assert.doesNotMatch(c, /Teacher plan|\$\d/, c); }
   // A listed video without its files is left out, never an empty player.
   assert.ok(VIDEOS.every(v => readyVideos().includes(v) || !videoFiles(v.id).every(f => fs.existsSync(new URL(`../../public/video/${f}`, import.meta.url)))));
 });

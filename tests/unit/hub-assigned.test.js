@@ -19,6 +19,8 @@ const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
 const HO = await import('../../server/services/homeroom-handouts.js');
 const HA = await import('../../server/services/homeroom-aides.js');
+const SR = await import('../../server/services/student-report.js');
+const LS = await import('../../server/services/lessons.js');
 const F = await import('../../server/services/game-folders.js');
 const games = await import('../../server/services/games.js');
 const HELP = await import('../../server/services/companion-help.js');
@@ -155,6 +157,78 @@ test('Take back: off every desk, the class lesson removed, students\' saved work
   assert.equal(d.status, 200, d.text);
   assert.ok(q.get('SELECT removed_at FROM class_lessons WHERE id=?', ov.id).removed_at);
   assert.deepEqual(listOf(cls).overview, []);
+});
+
+// What Take back and Remove from class promise ("Their work is kept, and it comes back if you hand it out again"):
+// the work stays findable (the student report lists it as Taken back or Removed, never a desk), and the same activity
+// handed out or assigned again brings back that class lesson with its work (services/lessons.js assignAgain).
+const gameLessons = (c, g) => q.all(`SELECT cl.id, cl.removed_at FROM class_lessons cl JOIN lesson_steps s ON s.lesson_id=cl.lesson_id AND s.kind='game'
+  WHERE cl.class_id=? AND s.game_id=?`, c.id, g.id);
+test('taken back and removed work stays in the student report, marked, and never on a desk', async () => {
+  const [tm] = gameLessons(cls, timeMaster), [ov] = gameLessons(cls, maps);
+  assert.ok(tm.removed_at && ov.removed_at);
+  done(ov.id, kids[0].id);
+  const rep = SR.studentReport(cls.id, kids[0].id);
+  const tb = rep.removed.find(x => x.id === tm.id), rm = rep.removed.find(x => x.id === ov.id);
+  assert.deepEqual([tb.title, tb.done, tb.total, tb.takenBack], ['Time Master', 1, 1, true]);
+  assert.deepEqual([rm.title, rm.done, rm.takenBack], ['Map Hop', 1, false]);
+  assert.equal(rep.lessons.some(x => x.cl.id === tm.id), false, 'not counted in Work done or the Score');
+  const page = await as(rivera)(`/class/${cls.id}/student/${kids[0].id}`);
+  assert.equal(page.status, 200);
+  assert.match(page.text, /Taken back or removed/);
+  assert.match(page.text, /Time Master<\/th>[\s\S]*?1\/1[\s\S]*?Taken back/);
+  assert.match(page.text, /Map Hop<\/th>[\s\S]*?Removed/);
+  const at = page.text.indexOf('id="sp-removed-h"'), sec = page.text.slice(at, page.text.indexOf('</table>', at));
+  assert.doesNotMatch(sec, /\u2014|\u2013/, 'no em or en dashes in the new lines');
+  // a student with no work on it has nothing listed; still only the class's staff see the report
+  assert.deepEqual(SR.studentReport(cls.id, kids[3].id).removed.map(x => x.id).filter(id => id === tm.id), []);
+  assert.equal((await as(other)(`/class/${cls.id}/student/${kids[0].id}`)).status, 404);
+  assert.equal((await as(kids[0])(`/class/${cls.id}/student/${kids[0].id}`)).status, 404);
+  for (const k of kids) assert.equal(HO.deskView(cls, k).some(x => x.id === tm.id || x.id === ov.id), false);
+});
+
+test('Take back, then hand the same activity out again: the same class lesson comes back with its work, no duplicate', async () => {
+  const [tm] = gameLessons(cls, timeMaster);
+  // another teacher may not hand it out here, and brings nothing back
+  assert.equal((await give(cls, { gameId: timeMaster.id, to: { kind: 'all' } }, other)).status, 404);
+  assert.ok(gameLessons(cls, timeMaster)[0].removed_at);
+  const r = await give(cls, { gameId: timeMaster.id, to: { kind: 'all' }, instructions: 'Finish the clocks.', order: 'any', grade: 'score' });
+  assert.equal(r.status, 200, r.text);
+  const all = gameLessons(cls, timeMaster);
+  assert.deepEqual(all.map(x => [x.id, x.removed_at]), [[tm.id, null]], 'the old class lesson, not a fresh one');
+  assert.equal(q.get('SELECT COUNT(*) n FROM step_progress WHERE class_lesson_id=?', tm.id).n, 2);
+  const it = listOf(cls).sections[0].items.find(x => x.title === 'Time Master');
+  assert.deepEqual(it.progress, { done: 1, started: 1, notStarted: 2 }, 'the work is back, not "4 not started"');
+  assert.match(it.instructions, /Finish the clocks/);
+  const h = q.get('SELECT in_order, grade, target FROM homeroom_handouts WHERE class_lesson_id=?', tm.id);
+  assert.deepEqual({ ...h }, { in_order: 0, grade: 'score', target: 'all' }, "this hand-out's settings");
+  assert.ok(HO.deskView(cls, kids[0]).some(x => x.id === tm.id));
+  assert.equal(SR.studentReport(cls.id, kids[0].id).removed.some(x => x.id === tm.id), false, 'back in the class, so no longer listed as taken back');
+  // while it is on the desks, the same activity for the same students is still refused (no second copy)
+  assert.equal((await give(cls, { gameId: timeMaster.id, to: { kind: 'all' } })).json.code, 'alreadyOnDesk');
+  // taken back again, then handed to one group: the same class lesson, for exactly them
+  assert.equal((await as(rivera)(`/api/homeroom/${cls.id}/handouts/${tm.id}/remove`, { body: {} })).status, 200);
+  const g = await give(cls, { gameId: timeMaster.id, to: { kind: 'group', id: stretch.id } });
+  assert.equal(g.status, 200, g.text);
+  assert.deepEqual(gameLessons(cls, timeMaster).map(x => x.id), [tm.id]);
+  assert.deepEqual(LS.studentsOfLesson(tm.id).sort(), [kids[0].id, kids[1].id].sort());
+});
+
+test('Remove from class, then assign the same activity again (Classroom, or the Hub): its work comes back', async () => {
+  const [ov] = gameLessons(cls, maps);
+  assert.ok(ov.removed_at);
+  const a = F.assignGame(rivera, cls.id, maps.id, {});
+  assert.ok(a.ok && a.restored && a.workBack, a.code);
+  assert.equal(a.classLesson.id, ov.id);
+  assert.deepEqual(gameLessons(cls, maps).map(x => [x.id, x.removed_at]), [[ov.id, null]]);
+  assert.deepEqual(listOf(cls).overview.map(x => x.title), ['Map Hop']);
+  // removed again, then handed out in the Hub: the same class lesson, now a handout
+  assert.equal((await as(rivera)(`/api/class-lessons/${ov.id}/delete`, { body: {} })).status, 200);
+  const r = await give(cls, { gameId: maps.id, to: { kind: 'desk', id: kids[0].id } });
+  assert.equal(r.status, 200, r.text);
+  assert.deepEqual(gameLessons(cls, maps).map(x => x.id), [ov.id]);
+  assert.ok(HO.handoutOf(cls, ov.id));
+  assert.equal(q.get('SELECT COUNT(*) n FROM step_progress WHERE class_lesson_id=?', ov.id).n, 1);
 });
 
 test('Oomba: the how-to, the chat\'s cards link to the drawer, the prompt names it', async () => {

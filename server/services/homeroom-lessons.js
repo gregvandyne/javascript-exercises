@@ -283,11 +283,11 @@ export function handOutLesson(u, c, { lessonId, to, order = 'in', grade = 'score
   const batch = uid(10), made = [];
   for (const [set, b] of buckets) {
     const students = who.target === 'all' && buckets.size === 1 ? [] : b.ids;
-    const r = F.assignGame(u, c.id, g.id, { dueAt: dueAt || null, students, body: l.instructions, again: true, options: `chapter=${set}&lock=1`, title: l.title });
+    // (a version of this lesson taken back before comes back with its students' work: services/lessons.js assignAgain)
+    const r = F.assignGame(u, c.id, g.id, { dueAt: dueAt || null, students, body: l.instructions, again: true, options: `chapter=${set}&lock=1`, title: l.title, restore: id => HO.hrLessonOf(id) === l.id });
     if (!r.ok) { for (const id of made) L.unassign(u, id); return r; }
     made.push(r.classLesson.id);
-    q.run('INSERT INTO homeroom_handouts(class_lesson_id, class_id, in_order, grade, target, created_by, created_at, hr_lesson, version, problems, batch) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
-      r.classLesson.id, c.id, order === 'in' ? 1 : 0, grade, who.target, u.id, now(), l.id, b.v ? b.v.label : '', countOf(l.slug, b.s || {}), batch);
+    HO.putHandout(r.classLesson.id, c.id, { in_order: order === 'in' ? 1 : 0, grade, target: who.target, created_by: u.id, hr_lesson: l.id, version: b.v ? b.v.label : '', problems: countOf(l.slug, b.s || {}), batch });
   }
   HO.setDue(made, due);
   audit(u.id, 'homeroom.lessonHandout', c.id, { lesson: l.id, game: g.slug, target: who.target, students: who.all.length, versions: buckets.size, order, grade });

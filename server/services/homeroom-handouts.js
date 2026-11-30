@@ -410,6 +410,18 @@ function alreadyHave(c, gameId, ids, setId = null) {
   const picks = L.picksIn(c.id);
   return ids.filter(id => open.some(r => !picks.has(r.id) || picks.get(r.id).has(id)));
 }
+/** A removed class lesson's Homeroom lesson (homeroom_handouts.hr_lesson), or '' (a plain handout, or work from Classroom). */
+export const hrLessonOf = clId => (q.get('SELECT hr_lesson FROM homeroom_handouts WHERE class_lesson_id=?', clId) || {}).hr_lesson || '';
+const HANDOUT_COLS = ['in_order', 'grade', 'target', 'created_by', 'problems', 'hr_lesson', 'version', 'batch'];
+/** Write a handout's row (homeroom_handouts) for a class lesson handed out now. One handed out before, taken back and
+ *  now brought back (lessons.js assignAgain) already has one: it is replaced by this hand-out's (order, grading, who,
+ *  when), and its simpler wording is dropped (the instructions are new). Feedback left on it stays. */
+export function putHandout(clId, classId, v) {
+  const row = { problems: 0, hr_lesson: null, version: '', batch: '', ...v };
+  q.run(`INSERT INTO homeroom_handouts(class_lesson_id, class_id, created_at, ${HANDOUT_COLS.join(', ')}) VALUES (?,?,?,${HANDOUT_COLS.map(() => '?').join(',')})
+    ON CONFLICT(class_lesson_id) DO UPDATE SET created_at=excluded.created_at, simple_body='', due_min=NULL, ${HANDOUT_COLS.map(k => `${k}=excluded.${k}`).join(', ')}`,
+  clId, classId, now(), ...HANDOUT_COLS.map(k => row[k]));
+}
 /**
  * Hand out a game: { gameId, to, instructions, order: 'in' | 'any', grade: 'score' | 'completion' | 'none', dueAt, dueTime
  * ('HH:MM', optional; needs dueAt), tz (the teacher's browser's zone, for a school without one) }.
@@ -435,14 +447,15 @@ export function handOut(u, c, { gameId, setId = '', to, instructions = '', order
   if (openCount(c.id) >= HANDOUTS_MAX) return fail('tooManyHandouts');
   const have = alreadyHave(c, g.id, who.all, set ? set.id : null);
   if (have.length) return fail('alreadyOnDesk', { count: have.length });
-  const r = F.assignGame(u, c.id, g.id, { dueAt: dueAt || null, students: who.students, body: text, again: true,
+  // The same game or set taken back (or removed from the class) before comes back with its students' work (restored),
+  // never a Homeroom lesson's version (services/homeroom-lessons.js brings those back itself).
+  const r = F.assignGame(u, c.id, g.id, { dueAt: dueAt || null, students: who.students, body: text, again: true, restore: id => !hrLessonOf(id),
     ...(sa ? { options: sa.opts, title: sa.title, ...(sa.summary ? { summary: sa.summary } : {}) } : {}) });
   if (!r.ok) return r;
-  q.run('INSERT INTO homeroom_handouts(class_lesson_id, class_id, in_order, grade, target, created_by, created_at) VALUES (?,?,?,?,?,?,?)',
-    r.classLesson.id, c.id, order === 'in' ? 1 : 0, grade, who.target, u.id, now());
+  putHandout(r.classLesson.id, c.id, { in_order: order === 'in' ? 1 : 0, grade, target: who.target, created_by: u.id });
   setDue([r.classLesson.id], due);
-  audit(u.id, 'homeroom.handout', c.id, { classLesson: r.classLesson.id, game: g.slug || g.id, ...(set ? { set: set.id } : {}), target: who.target, students: who.all.length, order, grade });
-  return ok({ classLesson: r.classLesson, game: g, students: who.all.length, ...(sa ? { title: sa.title } : {}) });
+  audit(u.id, 'homeroom.handout', c.id, { classLesson: r.classLesson.id, game: g.slug || g.id, ...(set ? { set: set.id } : {}), target: who.target, students: who.all.length, order, grade, ...(r.restored ? { restored: true } : {}) });
+  return ok({ classLesson: r.classLesson, game: g, students: who.all.length, ...(sa ? { title: sa.title } : {}), ...(r.restored ? { restored: true, workBack: !!r.workBack } : {}) });
 }
 /**
  * Hand out Manipulatives practice (docs/decisions.md "Manipulatives: tasks you can practice and assign"): { tasks (task
@@ -465,8 +478,7 @@ export function handOutTask(u, c, { tasks, count = 5, to, instructions = '', ord
   if (openCount(c.id) >= HANDOUTS_MAX) return fail('tooManyHandouts');
   const r = MT.makeAssignment(u, c, { tasks: pick.tasks, count: pick.n, students: who.students, dueAt: dueAt || null, body: text });
   if (!r.ok) return r;
-  q.run('INSERT INTO homeroom_handouts(class_lesson_id, class_id, in_order, grade, target, created_by, created_at, problems) VALUES (?,?,?,?,?,?,?,?)',
-    r.classLesson.id, c.id, order === 'in' ? 1 : 0, grade, who.target, u.id, now(), r.n);
+  putHandout(r.classLesson.id, c.id, { in_order: order === 'in' ? 1 : 0, grade, target: who.target, created_by: u.id, problems: r.n });
   setDue([r.classLesson.id], due);
   audit(u.id, 'homeroom.handout', c.id, { classLesson: r.classLesson.id, tasks: pick.tasks, n: r.n, target: who.target, students: who.all.length, order, grade });
   return ok({ classLesson: r.classLesson, title: r.title, n: r.n, students: who.all.length });
@@ -492,8 +504,7 @@ export function handOutGrammar(u, c, { key, to, instructions = '', order = 'in',
   if (openCount(c.id) >= HANDOUTS_MAX) return fail('tooManyHandouts');
   const r = GLA.assign(u, { classId: c.id, what: 'unit', unit: m[2], band: m[1], students: who.students, dueAt: dueAt || null, body: text });
   if (!r.ok) return r.code === 'noClass' ? fail('notFound') : r;
-  q.run('INSERT INTO homeroom_handouts(class_lesson_id, class_id, in_order, grade, target, created_by, created_at, problems) VALUES (?,?,?,?,?,?,?,?)',
-    r.classLesson.id, c.id, order === 'in' ? 1 : 0, grade, who.target, u.id, now(), r.n);
+  putHandout(r.classLesson.id, c.id, { in_order: order === 'in' ? 1 : 0, grade, target: who.target, created_by: u.id, problems: r.n });
   setDue([r.classLesson.id], due);
   audit(u.id, 'homeroom.handout', c.id, { classLesson: r.classLesson.id, grammar: key, n: r.n, target: who.target, students: who.all.length, order, grade });
   return ok({ classLesson: r.classLesson, title: r.title, n: r.n, students: who.all.length });

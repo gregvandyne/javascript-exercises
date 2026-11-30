@@ -2514,7 +2514,13 @@
         "startClass": "Commencer le cours",
         "signin": "Code de connexion",
         "projector": "Projecteur",
-        "more": "Plus"
+        "more": "Plus",
+        "planNote": {
+          "label": "Oomba, inclus dans la Formule Enseignant",
+          "text": "Oomba, votre assistant IA, est inclus dans la Formule Enseignant.",
+          "plans": "Voir les formules",
+          "close": "Fermer"
+        }
       },
       "assigned": {
         "title": "Distribué",
@@ -2534,11 +2540,11 @@
         "remove": "Retirer de la classe",
         "removeLabel": "Retirer {title} de la classe",
         "askTake": "Reprendre {title} à {who} ?",
-        "askTakeText": "Les élèves ne l’ont plus sur leur bureau ; leur travail enregistré est conservé.",
+        "askTakeText": "Il quitte leur bureau. Leur travail est conservé et revient si tu le distribues à nouveau.",
         "askToolText": "Les élèves ne l’ont plus sur leur bureau.",
         "askRemove": "Retirer {title} de cette classe ?",
-        "askRemoveText": "Les élèves ne le verront plus. Leur travail enregistré est conservé et revient si tu l’assignes à nouveau.",
-        "removed": "Retiré de la classe. Le travail des élèves est conservé.",
+        "askRemoveText": "Il quitte leur bureau. Leur travail est conservé et revient si tu l’assignes ou le distribues à nouveau.",
+        "removed": "Retiré de la classe. Le travail des élèves est conservé et revient si tu l’assignes à nouveau.",
         "handedTo": "Distribué à {who}",
         "handed": "Distribué",
         "see": "Voir ce qui est distribué",
@@ -9060,9 +9066,9 @@
         "name": "Activités de maths",
         "short": "Addition, soustraction, multiplication (tables) et division",
         "title": "Activités de maths gratuits : additions et tables",
-        "description": "Révisez additions, soustractions, tables de multiplication et divisions avec Sum Racer, un jeu de course de calcul gratuit du CP au CM2, à jouer à deux.",
+        "description": "Activités de maths gratuites pour les enfants, en classe et à la maison : sans publicité, dans le navigateur, sur Chromebook, tablette et TNI.",
         "h1": "Des activités de maths amusants pour les enfants",
-        "lead": "Sum Racer est une activité de calcul mental gratuit : chaque bonne réponse fait accélérer un kart devant les autres pilotes. Choisissez le circuit qui correspond à ce que votre classe apprend, des additions jusqu’à 10 aux tables de multiplication et à la division, et lancez une course rapide en début de séance. Il fonctionne dans le navigateur, sur Chromebook, tablette et TNI.",
+        "lead": "Des activités de maths courtes pour démarrer une séance ou pour quelques minutes à la maison. Elles fonctionnent toutes dans le navigateur, sur Chromebook, tablette et TNI.",
         "tracks": {
           "h": "Sept circuits : additions et soustractions jusqu’à 100, tables de multiplication jusqu’à 12, division",
           "li1": "Additions jusqu’à 10",
@@ -11194,7 +11200,13 @@
       "pickLead": "Les activités en direct se lancent dans le Hub de ta classe. Choisis la classe qui joue.",
       "noneTitle": "Lancer une activité en direct",
       "noneLead": "Les activités en direct se lancent dans le Hub de ta classe, où tes élèves rejoignent l’activité depuis leur bureau. Crée d’abord une classe, puis lance une activité en direct depuis son Hub.",
-      "makeClass": "Créer une classe"
+      "makeClass": "Créer une classe",
+      "cohostTitle": "Co-animer une activité en direct",
+      "cohostLead": "Un collègue peut t’inviter à l’aider à animer une activité en direct dans sa classe. Tes invitations et les salles que tu aides à animer sont ici.",
+      "invitesHead": "Invitations à co-animer",
+      "roomsHead": "Salles que tu aides à animer",
+      "ownHead": "Ta propre classe",
+      "ownLead": "Pour animer ta propre activité en direct, crée d’abord une classe, puis lance-la depuis son Hub."
     }
   },
   "match": {
@@ -11219,7 +11231,7 @@
     "lead": "Ouvrez le Hub de votre classe et lancez un quiz en direct en quelques clics, dans toutes les matières et à tous les niveaux. Vos élèves touchent Rejoindre sur leur pupitre, et les autres rejoignent avec un code ou un QR. Sans publicité, et vos élèves n’ont rien à taper.",
     "demo": {
       "h": "Tout voir en une minute",
-      "note": "Une vidéo d'une minute avec musique et sous-titres à l'écran : un enseignant ouvre un Brain Board en sciences, les élèves rejoignent sur leur téléphone avec un code et répondent en deux équipes, puis un enfant décrit une activité au Builder, qui le crée et y joue pour vérifier qu'il fonctionne, et l'enfant y joue. Pour finir, quelques activités d'apprentissage."
+      "note": "Une vidéo d'une minute avec musique et sous-titres à l'écran : un enseignant lance une activité en direct, un Brain Board, depuis le Hub de la classe et partage le code et le QR code ; les élèves rejoignent sur leur téléphone avec le code et un nom inventé et répondent en deux équipes. Puis un enfant décrit une activité au Builder, qui la crée et la teste pour vérifier qu'elle fonctionne, et l'enfant l'utilise. Pour finir, quelques activités d'apprentissage."
     },
     "badges": {
       "ads": "Sans publicité",
@@ -13235,7 +13247,12 @@
       "answers": "Réponses et commentaires récents",
       "feedback": "Commentaire de l’enseignant",
       "noAnswers": "Pas encore de réponses écrites.",
-      "noLive": "Pas encore d’activités en direct."
+      "noLive": "Pas encore d’activités en direct.",
+      "removedH": "Repris ou retiré",
+      "removedText": "N’est plus dans la classe, donc ni dans Travail fait ni dans le Score. Le travail est conservé et revient si tu le distribues ou l’assignes à nouveau.",
+      "removedWhen": "Statut",
+      "takenBack": "Repris",
+      "removed": "Retiré"
     },
     "dash": {
       "showNames": "Afficher les noms de la liste de classe",
@@ -17235,7 +17252,7 @@
       "forLater": "{title} est distribué à la classe. Les élèves qui la rejoindront le recevront.",
       "done": "{title} est sur {count, plural, one {# bureau} other {# bureaux}}.",
       "removedOne": "Retiré de ce bureau.",
-      "removedAll": "Retiré de tous les bureaux. Le travail des élèves est conservé."
+      "removedAll": "Retiré de tous les bureaux. Le travail des élèves est conservé et revient si vous le distribuez à nouveau."
     },
     "lessons": {
       "handedOut": "{title} est sur {count, plural, one {# bureau} other {# bureaux}}.",

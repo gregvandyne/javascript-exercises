@@ -2514,7 +2514,13 @@
         "startClass": "Empezar la clase",
         "signin": "Código de acceso",
         "projector": "Proyector",
-        "more": "Más"
+        "more": "Más",
+        "planNote": {
+          "label": "Oomba, parte del Plan Docente",
+          "text": "Oomba, tu asistente de IA, viene con el Plan Docente.",
+          "plans": "Ver planes",
+          "close": "Cerrar"
+        }
       },
       "assigned": {
         "title": "Asignado",
@@ -2534,11 +2540,11 @@
         "remove": "Quitar de la clase",
         "removeLabel": "Quitar {title} de la clase",
         "askTake": "¿Retirar {title} de {who}?",
-        "askTakeText": "Los estudiantes ya no lo tendrán en su pupitre; su trabajo guardado se conserva.",
+        "askTakeText": "Sale de sus pupitres. Su trabajo se conserva y vuelve si lo repartes otra vez.",
         "askToolText": "Los estudiantes ya no lo tendrán en su pupitre.",
         "askRemove": "¿Quitar {title} de esta clase?",
-        "askRemoveText": "Los estudiantes ya no lo verán. Su trabajo guardado se conserva y vuelve si lo asignas de nuevo.",
-        "removed": "Quitado de la clase. El trabajo de los estudiantes se conserva.",
+        "askRemoveText": "Sale de sus pupitres. Su trabajo se conserva y vuelve si lo asignas o lo repartes otra vez.",
+        "removed": "Quitado de la clase. El trabajo de los estudiantes se conserva y vuelve si lo asignas de nuevo.",
         "handedTo": "Repartido a {who}",
         "handed": "Repartido",
         "see": "Ver lo asignado",
@@ -9060,9 +9066,9 @@
         "name": "Actividades de matemáticas",
         "short": "Suma, resta, multiplicación (tablas de multiplicar) y división",
         "title": "Actividades de matemáticas gratis: sumas, restas y tablas",
-        "description": "Practique sumas, restas, tablas de multiplicar y divisiones con Sum Racer, un juego de carreras de matemáticas gratis de 1.º a 5.º grado, para dos jugadores.",
+        "description": "Actividades de matemáticas gratis para niños, en la escuela y en casa: sin anuncios, en el navegador, en Chromebooks, tabletas y en la pizarra digital.",
         "h1": "Actividades de matemáticas divertidos para niños",
-        "lead": "Sum Racer es una actividad gratis de cálculo mental: cada respuesta correcta hace que un kart adelante a los demás corredores. Elija la pista que corresponde a lo que su clase está aprendiendo, desde sumas hasta 10 hasta las tablas de multiplicar y la división, y haga una carrera rápida al inicio de la clase. Funciona en el navegador, en Chromebooks, tabletas y en la pizarra digital.",
+        "lead": "Actividades de matemáticas breves para empezar la clase o para unos minutos en casa. Todas funcionan en el navegador, en Chromebooks, tabletas y en la pizarra digital.",
         "tracks": {
           "h": "Siete pistas: sumas y restas hasta 100, tablas de multiplicar hasta el 12 y división",
           "li1": "Sumas hasta 10",
@@ -11194,7 +11200,13 @@
       "pickLead": "Las actividades en vivo empiezan en el Hub de tu clase. Elige la clase que va a jugar.",
       "noneTitle": "Empezar una actividad en vivo",
       "noneLead": "Las actividades en vivo empiezan en el Hub de tu clase, donde tus alumnos se unen desde su pupitre. Primero crea una clase y luego empieza una actividad en vivo desde su Hub.",
-      "makeClass": "Crear una clase"
+      "makeClass": "Crear una clase",
+      "cohostTitle": "Ser coanfitrión de una actividad en vivo",
+      "cohostLead": "Un colega puede invitarte a ayudar a dirigir una actividad en vivo en su clase. Aquí están tus invitaciones y las salas que ayudas a dirigir.",
+      "invitesHead": "Invitaciones para ser coanfitrión",
+      "roomsHead": "Salas que ayudas a dirigir",
+      "ownHead": "Tu propia clase",
+      "ownLead": "Para dirigir tu propia actividad en vivo, primero crea una clase y luego empiézala desde su Hub."
     }
   },
   "match": {
@@ -11219,7 +11231,7 @@
     "lead": "Abra el Hub de su clase e inicie un quiz en vivo en pocos toques, de cualquier materia y nivel. Sus alumnos tocan Entrar en sus pupitres, y cualquier otra persona entra con un código o QR. Sin anuncios, y sus alumnos no tienen que escribir nada.",
     "demo": {
       "h": "Míralo en un minuto",
-      "note": "Un video de un minuto con música y subtítulos en pantalla: un docente abre un Brain Board de Ciencias, los estudiantes se unen desde sus teléfonos con un código y responden en dos equipos; luego un niño describe una actividad al Builder, que lo crea y lo juega para comprobar que funciona, y el niño lo juega. Al final, algunos de las actividades de aprendizaje."
+      "note": "Un video de un minuto con música y subtítulos en pantalla: un docente inicia una actividad en vivo, un Brain Board, desde el Hub de la clase y comparte el código y el QR; los estudiantes se unen desde sus teléfonos con el código y un nombre inventado y responden en dos equipos. Luego un niño describe una actividad al Builder, que la crea y la prueba para comprobar que funciona, y el niño la usa. Al final, algunas de las actividades de aprendizaje."
     },
     "badges": {
       "ads": "Sin anuncios",
@@ -13235,7 +13247,12 @@
       "answers": "Respuestas y comentarios recientes",
       "feedback": "Comentario del docente",
       "noAnswers": "Aún no hay respuestas escritas.",
-      "noLive": "Aún no hay actividades en vivo."
+      "noLive": "Aún no hay actividades en vivo.",
+      "removedH": "Retirado o quitado",
+      "removedText": "Ya no está en la clase, así que no cuenta en Trabajo hecho ni en la Puntuación. El trabajo se conserva y vuelve si lo repartes o lo asignas otra vez.",
+      "removedWhen": "Estado",
+      "takenBack": "Retirado",
+      "removed": "Quitado"
     },
     "dash": {
       "showNames": "Mostrar nombres de la lista de clase",
@@ -17235,7 +17252,7 @@
       "forLater": "{title} está repartido a la clase. Quienes se unan lo recibirán.",
       "done": "{title} está en {count, plural, one {# pupitre} other {# pupitres}}.",
       "removedOne": "Quitado de ese pupitre.",
-      "removedAll": "Quitado de todos los pupitres. El trabajo de los estudiantes se conserva."
+      "removedAll": "Quitado de todos los pupitres. El trabajo de los estudiantes se conserva y vuelve si lo repartes otra vez."
     },
     "lessons": {
       "handedOut": "{title} está en {count, plural, one {# pupitre} other {# pupitres}}.",

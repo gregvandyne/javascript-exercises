@@ -16,7 +16,7 @@ import { canUse as hubOn } from './homeroom.js';
 export const PAGES = Object.freeze({
   classes: '/teach?all=1',
   class: '/class/:class',
-  // a class's Hub (every teacher Homeroom lets in: docs/decisions.md "The Hub is free for every teacher"): its rail (Lessons, Assigned, Plan, Groups, Seats, Today, Supports) and
+  // a class's Hub (every teacher Homeroom lets in: docs/decisions.md "The Hub is free for every teacher"; Oomba itself is the Teacher plan's): its rail (Lessons, Assigned, Plan, Groups, Seats, Today, Supports) and
   // its dock (Start class, Sign-in code, Hands, End class...); docs/decisions.md "Hub layout: rail, drawers and dock"
   hub: '/class/:class/hub',
   classStudents: '/class/:class?tab=students',
@@ -149,7 +149,7 @@ export const HELP = Object.freeze({
   ] },
   'hub-plan': { title: 'Plan the day in the Hub', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),
-    step('Tap {b:js.homeroom.hub.rail.plan} on the rail, then ask Oomba for today\'s plan.'),
+    step('Tap {b:js.homeroom.hub.rail.plan} on the rail, then ask Oomba for today\'s plan (Oomba is part of the Teacher plan).'),
     step('In the Plan drawer tap {b:js.homeroom-plan.start}. While it runs the top bar shows Now, the minutes left and Next; {b:js.homeroom-plan.finish} is in the Plan drawer.'),
   ] },
   'hub-today': { title: 'See today at a glance and supports', need: 'class', when: 'hub', steps: [
@@ -162,7 +162,7 @@ export const HELP = Object.freeze({
   'hub-assigned': { title: 'See or take back what\'s assigned', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),
     step('Tap {b:js.homeroom.hub.rail.assigned} on the rail: everything students have from this class now, by Whole class, each group and each student, with due dates and how many are done.'),
-    step('Tap {b:js.homeroom.assigned.takeBack} on a handout and say yes: students lose it from their desks and their saved work stays. Lessons assigned in Overview have {b:js.homeroom.assigned.remove} instead.'),
+    step('Tap {b:js.homeroom.assigned.takeBack} on a handout and say yes: it leaves their desks. Their work is kept, and it comes back if you hand it out again. Lessons assigned in Overview have {b:js.homeroom.assigned.remove} instead.'),
   ] },
   // Teaching tools: where a teacher makes something new, and where it is afterwards (teachers have no Build page).
   'make-something': { title: 'Make an activity, worksheet or other material', steps: [

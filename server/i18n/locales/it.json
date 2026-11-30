@@ -2515,7 +2515,13 @@
         "startClass": "Inizia la lezione",
         "signin": "Codice di accesso",
         "projector": "Proiettore",
-        "more": "Altro"
+        "more": "Altro",
+        "planNote": {
+          "label": "Oomba, incluso nel Piano Insegnante",
+          "text": "Oomba, il tuo aiutante IA, è incluso nel Piano Insegnante.",
+          "plans": "Vedi i piani",
+          "close": "Chiudi"
+        }
       },
       "assigned": {
         "title": "Assegnati",
@@ -2535,11 +2541,11 @@
         "remove": "Rimuovi dalla classe",
         "removeLabel": "Rimuovi {title} dalla classe",
         "askTake": "Riprendere {title} da {who}?",
-        "askTakeText": "Gli studenti non lo avranno più sul banco; il lavoro salvato resta.",
+        "askTakeText": "Sparisce dai loro banchi. Il loro lavoro resta salvato e torna se lo consegni di nuovo.",
         "askToolText": "Gli studenti non lo avranno più sul banco.",
         "askRemove": "Rimuovere {title} da questa classe?",
-        "askRemoveText": "Gli studenti non lo vedranno più. Il lavoro salvato resta e torna se lo assegni di nuovo.",
-        "removed": "Rimosso dalla classe. Il lavoro degli studenti resta salvato.",
+        "askRemoveText": "Sparisce dai loro banchi. Il loro lavoro resta salvato e torna se lo assegni o lo consegni di nuovo.",
+        "removed": "Rimosso dalla classe. Il lavoro degli studenti resta salvato e torna se lo assegni di nuovo.",
         "handedTo": "Distribuito a {who}",
         "handed": "Distribuito",
         "see": "Vedi cosa è assegnato",
@@ -9061,9 +9067,9 @@
         "name": "attività di matematica",
         "short": "Addizioni, sottrazioni, moltiplicazioni (tabelline) e divisioni",
         "title": "attività di matematica gratis: calcoli e tabelline",
-        "description": "Allenare addizioni, sottrazioni, tabelline e divisioni con Sum Racer, un gioco di matematica gratis per la scuola primaria, con gare a due giocatori.",
+        "description": "Attività di matematica gratuite per bambini, a scuola e a casa: senza pubblicità, nel browser, su Chromebook, tablet e sulla LIM.",
         "h1": "attività di matematica divertenti per bambini",
-        "lead": "Sum Racer è un'attività gratuita di calcolo: ogni risposta giusta fa sfrecciare un kart davanti agli altri. Scelga la pista adatta a ciò che la classe sta studiando, dalle addizioni fino a 10 alle tabelline e alle divisioni, e faccia una gara veloce a inizio lezione. Funziona nel browser, su Chromebook, tablet e sulla LIM.",
+        "lead": "Brevi attività di matematica per iniziare la lezione o per qualche minuto a casa. Funzionano tutte nel browser, su Chromebook, tablet e sulla LIM.",
         "tracks": {
           "h": "Sette piste: addizioni e sottrazioni fino a 100, tabelline fino al 12, divisioni",
           "li1": "Addizioni fino a 10",
@@ -11195,7 +11201,13 @@
       "pickLead": "Le attività dal vivo partono dall’Hub della tua classe. Scegli la classe che gioca.",
       "noneTitle": "Avvia un'attività dal vivo",
       "noneLead": "Le attività dal vivo partono dall’Hub della tua classe, dove gli studenti si uniscono dal loro banco. Prima crea una classe, poi avvia un’attività dal vivo dal suo Hub.",
-      "makeClass": "Crea una classe"
+      "makeClass": "Crea una classe",
+      "cohostTitle": "Co-condurre un’attività dal vivo",
+      "cohostLead": "Un collega può invitarti ad aiutarlo a condurre un’attività dal vivo nella sua classe. Qui trovi i tuoi inviti e le stanze che aiuti a condurre.",
+      "invitesHead": "Inviti a co-condurre",
+      "roomsHead": "Stanze che aiuti a condurre",
+      "ownHead": "La tua classe",
+      "ownLead": "Per condurre una tua attività dal vivo, prima crea una classe, poi avviala dal suo Hub."
     }
   },
   "match": {
@@ -11220,7 +11232,7 @@
     "lead": "Apri l’Hub della tua classe e avvia un quiz dal vivo in pochi tocchi, in qualsiasi materia e livello. I tuoi studenti toccano Entra sul loro banco, e chiunque altro entra con un codice o un QR. Senza pubblicità, e i tuoi studenti non devono scrivere nulla.",
     "demo": {
       "h": "Guardalo in un minuto",
-      "note": "Un video di un minuto con musica e sottotitoli: un insegnante apre un Brain Board di Scienze, gli studenti entrano dal telefono con un codice e rispondono in due squadre, poi un bambino descrive un'attività al Builder, che la crea e la prova per verificare che funzioni, e il bambino ci gioca. Infine, alcune delle attività educative."
+      "note": "Un video di un minuto con musica e sottotitoli: un insegnante avvia un'attività dal vivo, un Brain Board, dal Hub della classe e condivide il codice e il QR; gli studenti entrano dal telefono con il codice e un nome inventato e rispondono in due squadre. Poi un bambino descrive un'attività al Builder, che la crea e la prova per verificare che funzioni, e il bambino la usa. Infine, alcune delle attività educative."
     },
     "badges": {
       "ads": "Senza pubblicità",
@@ -13236,7 +13248,12 @@
       "answers": "Risposte e commenti recenti",
       "feedback": "Commento dell’insegnante",
       "noAnswers": "Ancora nessuna risposta scritta.",
-      "noLive": "Ancora nessuna attività dal vivo."
+      "noLive": "Ancora nessuna attività dal vivo.",
+      "removedH": "Ripreso o rimosso",
+      "removedText": "Non è più nella classe, quindi non conta in Lavoro svolto né nel Punteggio. Il lavoro resta salvato e torna se lo consegni o lo assegni di nuovo.",
+      "removedWhen": "Stato",
+      "takenBack": "Ripreso",
+      "removed": "Rimosso"
     },
     "dash": {
       "showNames": "Mostra i nomi dell’elenco della classe",
@@ -17236,7 +17253,7 @@
       "forLater": "{title} è distribuito alla classe. Chi si unisce lo riceverà.",
       "done": "{title} è su {count, plural, one {# banco} other {# banchi}}.",
       "removedOne": "Tolto da quel banco.",
-      "removedAll": "Tolto da tutti i banchi. Il lavoro degli studenti resta salvato."
+      "removedAll": "Tolto da tutti i banchi. Il lavoro degli studenti resta salvato e torna se lo consegni di nuovo."
     },
     "lessons": {
       "handedOut": "{title} è su {count, plural, one {# banco} other {# banchi}}.",

@@ -19463,6 +19463,25 @@ The owner decided that every teacher gets the Hub, Teacher plan or not.
   notebook; plans, compare, teacher-landing, teacher-marketing, teacher-plan, teachers-parents-clean, privacy-hub,
   legal, see-it-videos, team-welcome, trial-emails.
 
+## Hub: the Oomba note for staff without the Teacher plan (30 Nov)
+
+The owner: the Hub is free for every teacher, but the Oomba chat stays on the Teacher plan (or the staging tester list,
+MANIPULATIVES_USERS). Before this a teacher without the chat simply had no Oomba button at the rail's foot.
+
+- **Who** (services/companion-settings.js companionPlanNote): the same check that keeps the chat from them,
+  services/teacher-tools.js toolAccess(u) === 'plan' (school staff, not on the tester list, without the Teacher plan,
+  while paid plans are on for everyone: billingOn() and BILLING_PUBLIC), with COMPANION on and their school's Oomba
+  switch on. Plans off or not public: nothing, as before. Never aides (their rail has no Oomba), subs (no Hub page),
+  students or grown-ups.
+- **What** (public/js/homeroom-hub.js): a muted rail item in Oomba's place, the eyes greyed, labeled Oomba. A tap opens a
+  short note: "Oomba, your AI helper, comes with the Teacher plan." with See plans (/plans) and a close button. No price,
+  no other plan name, never a badge, a toast or opening by itself.
+- **Guidance**: the hub-plan how-to (companion-help.js), docs/homeroom.md and CLAUDE.md say Oomba is part of the Teacher
+  plan; the Hub's first-run guide skips its Oomba step for teachers without the chat, and the Plan drawer hides
+  "Plan today in the Oomba chat" for them (the rest of the drawer stays). The chat's own prompt is unchanged
+  (it only answers people who have it).
+- Tests: tests/unit/hub-oomba-note.test.js (who gets it) and hub-oomba-note-browser.test.js (the item and its note).
+
 ## Hub: the Assigned drawer (30 Nov)
 
 The owner: "When I was in the hub and I assigned something without any students being there, I couldn't tell what had
@@ -19493,6 +19512,38 @@ to unassign it." With no students there are no desks, so nothing on the board sh
   handOut's done cards link to the Hub with the drawer open (`?drawer=assigned`, which the page forgets), and on the Hub
   the board follows a chat hand-out (the same toast) or Take back (the drawer opens on what is left).
 - Tests: tests/unit/hub-assigned.test.js (the list, Take back, Remove from class, who may), hub-assigned-browser.test.js.
+
+## Hub: taken-back work comes back (30 Nov)
+
+Staging showed that Take back's promise ("their saved work stays") was not true where it counts: after Take back the
+step_progress rows were in the database but nowhere to be seen (the student report, Progress and progress.csv dropped
+the lesson, /class/:id/progress/:clid was a 404), and handing the same activity out again made a fresh class lesson
+("1 not started"), because a game, a set, Manipulatives practice and Grammar Lab work each make a hidden lesson of their
+own every time (lessons.js assign only brings back a removed class lesson of the same lesson, which a lesson plan has).
+
+- **The same activity comes back** (services/lessons.js assignAgain): handing out or assigning a one-step activity to a
+  class first looks for a removed class lesson of that class whose lesson has the same kind and one step of the same
+  kind, game, options and items (a set's options; Manipulatives tasks and count; a Grammar Lab snapshot), the newest
+  first, and restores it with lessons.js assign (students' work and all) instead of making a fresh one. Used by
+  game-folders.js assignGame (Hub game and set handouts, Assign on the class page, the chat), manip-tasks.js
+  makeAssignment and grammar-lab-assign.js assign. The lesson and step take the new title, summary and instructions;
+  dates and students are the new hand-out's (the list is replaced, so a different target is fine: students left out
+  keep their work, counted nowhere, until they get it again). The Hub's homeroom_handouts row is replaced by the new
+  hand-out's (order, grading, who; its simpler wording is dropped); feedback stays. A Homeroom lesson's versions come
+  back only for that lesson (hr_lesson), and a plain handout never takes one of them. A fresh class lesson is still made
+  when nothing matches: a different set or different options, other tasks or count, or a Grammar Lab snapshot whose
+  topics changed, because the old work was done on something else.
+- **Findable while it is out of the class**: the student report (/class/:id/student/:uid) lists "Taken back or removed"
+  under its lessons: each lesson no longer in the class with this student's work, its Work done (done/total), "Taken back"
+  (a Hub handout) or "Removed" and the day, never linked (its results page is for lessons in the class) and never on a
+  desk. Progress and progress.csv still show only what is in the class: listing removed work there would change every
+  figure that reads the gradebook (Work done, Score, late, rubric and quiz totals, digests, the Hub's overview), and the
+  student report is where a teacher looks at one student's work.
+- **The words**: Take back asks "Take back Crossword from Ava? It leaves their desks. Their work is kept, and it comes
+  back if you hand it out again."; Remove from class "It leaves their desks. Their work is kept, and it comes back if you
+  assign it or hand it out again."; the toasts say the same. Every locale, with notes.
+- Tests: tests/unit/hub-assigned.test.js (take back then hand out again, remove then assign again, the student report,
+  no duplicate class lessons, who may).
 
 ## Hub: staging recheck fixes (30 Nov)
 

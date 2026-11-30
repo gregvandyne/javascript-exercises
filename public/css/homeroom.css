@@ -17,6 +17,17 @@ main.rm-main>#homeroom{flex:1 1 auto;min-height:0;display:flex;flex-direction:co
 .hr-railn{position:absolute;top:4px;inset-inline-end:8px;min-width:20px;height:20px;padding:0 5px;border-radius:999px;background:var(--spark);color:#141414;font:900 11px/20px var(--font)}
 .hr-railoomba{flex:none;margin-top:8px}
 .hr-railoo{display:inline-grid;place-items:center;width:30px;height:30px}
+/* no chat (staff without the Teacher plan): a quiet Oomba in its place, greyed, and its short note (public/js/homeroom-hub.js) */
+.hr-railnote{color:var(--muted);font-weight:600}
+.hr-railnote .hr-railoo,.hr-oonote .hr-railoo{filter:grayscale(1);opacity:.5}
+.hr-railnote.on{background:var(--hover);color:var(--text)}
+.hr-pop.hr-oonote{display:flex;flex-direction:column;align-items:flex-start;gap:10px;width:min(320px,calc(100vw - 16px))}
+.hr-oonote[hidden]{display:none}
+.hr-oonoteh{display:flex;align-items:flex-start;gap:10px;width:100%}
+.hr-oonoteh .hr-railoo{flex:none;margin-top:7px}
+.hr-oonotet{flex:1;min-width:0;margin:0;padding-top:10px;line-height:1.4}
+.hr-oonoteh .hr-drx{margin:-4px -4px 0 0}
+.hr-oonotea{margin-inline-start:40px}
 .hr-svg{flex:none}
 /* one drawer beside the rail; the board keeps the rest of the width */
 .hr-drawer{flex:none;width:380px;max-width:calc(100vw - 92px);display:flex;flex-direction:column;gap:12px;padding:16px 18px 18px;background:var(--card);border-inline-end:1px solid var(--line);overflow-y:auto;overscroll-behavior:contain;cursor:default;z-index:68}

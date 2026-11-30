@@ -111,6 +111,13 @@ test('no page names a hidden game: /, /teachers, /teachers/live, /parents, every
     const m = RE.exec(text);
     assert.equal(m, null, `${lang}${p} names ${m && m[1]}: …${m ? text.slice(Math.max(0, m.index - 80), m.index + 40) : ''}…`);
   }
+  // The math page with Sum Racer hidden and Tug of Math removed: Time Master alone, so its grades (K–5), no word about
+  // Sum Racer in its copy, title, description or structured data, and none of Sum Racer's tracks, tips or questions.
+  const math = (await get('/learn/math-games')).text;
+  assert.match(math, /Grades K–5/);
+  assert.doesNotMatch(math, /Sum Racer|sum-racer|Tug of Math|tug-of-math/);
+  assert.doesNotMatch(math, /id="tracks"|id="classroom"/);
+  assert.match(math, /href="\/g\/time-master"/);
   // Both videos were re-recorded with only games that stay on the site, so they show with the arcade off.
   assert.match((await get('/parents')).text, /oomba-parents\.mp4/, 'the parents video shows');
   assert.match((await get('/teachers/live')).text, /oomba-demo\.mp4/, 'the live demo shows');

@@ -7,7 +7,8 @@ does most of this spec and the decisions it points to.
 
 Approved by the owner on 2026-11-25. Homeroom (now the Hub) is the place a teacher runs a class from: one big board, built on the
 Manipulatives live room, with a desk for every student placed where they really sit, a teacher's area across the top,
-and every Oomba lesson, tool and lesson plan on the teacher's desk as a handout. Planning runs through the Oomba chat.
+and every Oomba lesson, tool and lesson plan on the teacher's desk as a handout. Planning runs through the Oomba chat,
+for teachers who have it (the Teacher plan or the tester list, MANIPULATIVES_USERS).
 
 Words (docs/decisions.md "Teachers say lessons"): what teachers see calls a playable thing (a game) a **lesson** and a
 multi-step lesson, or one made in the lesson builder, a **lesson plan**. Students keep "game" on their desk. This spec
@@ -19,6 +20,9 @@ Clickable mockups (owner-approved look and behavior): the teacher's Homeroom, th
 
 - Every teacher (school staff), Teacher plan or not (docs/decisions.md "The Hub is free for every teacher"). Students
   never see plans or prices.
+- The Oomba chat stays a Teacher plan feature (services/companion-settings.js companionFor: the Teacher plan or the
+  tester list). Staff without it get a quiet greyed Oomba item at the rail's foot instead (docs/decisions.md "Hub: the
+  Oomba note for staff without the Teacher plan"); nothing in the Hub's guidance or help promises Oomba to them.
 - Behind the `HOMEROOM` flag until launch (`HOMEROOM_USERS` lets named accounts in, like `MANIPULATIVES_USERS`).
 
 ## A class's tabs
@@ -48,7 +52,10 @@ Teachers the Hub is not on for (HOMEROOM off, or not on HOMEROOM_USERS) keep tod
 - **Layout** (docs/decisions.md "Hub layout: rail, drawers and dock"; public/js/homeroom-hub.js):
   - Top row: class switcher, Overview | Hub | Class screen, then on the right only the day plan's Now pill ("Now: <part>
     · 6 min left · Next", while a plan runs) and the live status ("● Live · 24 min · 22 of 24 here").
-  - Rail (92px, Hub view only): Lessons, Assigned, Plan, Groups, Seats, Today, Supports, Oomba at its foot. Each opens one drawer
+  - Rail (92px, Hub view only): Lessons, Assigned, Plan, Groups, Seats, Today, Supports, Oomba at its foot (teachers
+    with the chat; school staff without the Teacher plan, only while plans are public, see a greyed Oomba item whose
+    short note says "Oomba, your AI helper, comes with the Teacher plan." with See plans and a close button; never a
+    badge, never opened by itself; aides and everyone else see nothing there). Each opens one drawer
     (380px) beside it; the open one again or its ✕ closes it; the drawer is kept per teacher in this browser. The board
     keeps the rest of the width; under 900px the drawer floats over the board. An aide's rail: Plan, Today, Supports.
   - Dock (floating, centered at the board's foot, the picture above the word): while live, Hands (count, yellow when up),
@@ -60,8 +67,9 @@ Teachers the Hub is not on for (HOMEROOM off, or not on HOMEROOM_USERS) keep tod
   - **Assigned** (docs/decisions.md "Hub: the Assigned drawer"): everything students have from the class now, with no
     students or nobody signed in too, its count on the rail. Hub handouts by who (Whole class, each group, then
     students), each with its icon, title, how many have it, the due date, the instructions in short and progress (done,
-    started, not started), and Take back (off every desk; their saved work stays); then "Assigned in Overview", the class
-    lessons assigned from the class page, with Remove from class. Both ask first in the app's dialog. Every hand-out (a
+    started, not started), and Take back (off every desk; their work is kept and comes back if the same activity is
+    handed out again); then "Assigned in Overview", the class lessons assigned from the class page, with Remove from
+    class. Both ask first in the app's dialog. Every hand-out (a
     tap, a drag, Select or the chat) says "Handed out to Whole class · See what's assigned", the button opening it.
   - More: Students sign in (while live), Aides, Sub link for today, K-2 desks, Parents' view, Students draw on the room,
     Show me around, Host a live lesson, and whatever did not fit in the dock.
@@ -148,6 +156,9 @@ ends; the projector view shows the game's host screen while it runs.
   Atlas Quest, Sudoku, Castle Clash puzzles; then Manipulatives and Figures; then Reading.
 
 ## The day's plan (through the Oomba chat only)
+
+The chat is for teachers with the Teacher plan (or on the tester list); for teachers without it the Hub's first-run
+guide skips its Oomba step.
 
 Oomba drafts parts in order (slides, work time with per-group versions, brain break, exit check); Use this plan puts
 handouts on desks. Changes are asked for in the chat. During class the pill shows Now, countdown and Next; it turns

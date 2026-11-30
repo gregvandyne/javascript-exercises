@@ -2515,7 +2515,13 @@
         "startClass": "Unterricht starten",
         "signin": "Anmeldecode",
         "projector": "Beamer",
-        "more": "Mehr"
+        "more": "Mehr",
+        "planNote": {
+          "label": "Oomba, Teil des Lehrkraft-Plans",
+          "text": "Oomba, Ihre KI-Hilfe, gehört zum Lehrkraft-Plan.",
+          "plans": "Pläne ansehen",
+          "close": "Schließen"
+        }
       },
       "assigned": {
         "title": "Verteilt",
@@ -2535,11 +2541,11 @@
         "remove": "Aus Klasse entfernen",
         "removeLabel": "{title} aus der Klasse entfernen",
         "askTake": "{title} von {who} zurücknehmen?",
-        "askTakeText": "Es verschwindet von den Tischen der Kinder; ihre gespeicherte Arbeit bleibt erhalten.",
+        "askTakeText": "Es verschwindet von ihren Tischen. Ihre Arbeit bleibt erhalten und kommt zurück, wenn du es wieder austeilst.",
         "askToolText": "Es verschwindet von den Tischen der Kinder.",
         "askRemove": "{title} aus dieser Klasse entfernen?",
-        "askRemoveText": "Die Kinder sehen es nicht mehr. Ihre gespeicherte Arbeit bleibt erhalten und kommt zurück, wenn du es wieder zuweist.",
-        "removed": "Aus der Klasse entfernt. Die Arbeit der Kinder bleibt erhalten.",
+        "askRemoveText": "Es verschwindet von ihren Tischen. Ihre Arbeit bleibt erhalten und kommt zurück, wenn du es wieder zuweist oder austeilst.",
+        "removed": "Aus der Klasse entfernt. Die Arbeit der Kinder bleibt erhalten und kommt zurück, wenn du es wieder zuweist.",
         "handedTo": "Ausgeteilt an {who}",
         "handed": "Ausgeteilt",
         "see": "Verteiltes ansehen",
@@ -9061,9 +9067,9 @@
         "name": "Matheaktivitäten",
         "short": "Addition, Subtraktion, Multiplikation (Einmaleins) und Division",
         "title": "Kostenlose Matheaktivitäten: Plus, Minus, Einmaleins",
-        "description": "Plus, Minus, Einmaleins und Geteilt üben mit Sum Racer, einem kostenlosen Mathe-Rennspiel für die 1. bis 5. Klasse, auch zu zweit.",
+        "description": "Kostenlose Mathe-Aktivitäten für Kinder, in der Schule und zu Hause: ohne Werbung, im Browser, auf Chromebooks, Tablets und an der digitalen Tafel.",
         "h1": "Matheaktivitäten für Kinder, die Spaß machen",
-        "lead": "Sum Racer ist eine kostenlose Aktivität fürs Kopfrechnen: Jede richtige Antwort lässt ein Kart an den anderen Fahrern vorbeiflitzen. Wählen Sie die Strecke, die zum aktuellen Stoff Ihrer Klasse passt, von Plus bis 10 bis zum Einmaleins und Teilen, und starten Sie die Stunde mit einem kurzen Rennen. Es läuft im Browser, auf Chromebooks, Tablets und an der digitalen Tafel.",
+        "lead": "Kurze Mathe-Aktivitäten für den Einstieg in die Stunde oder ein paar Minuten zu Hause. Jede läuft im Browser, auf Chromebooks, Tablets und an der digitalen Tafel.",
         "tracks": {
           "h": "Sieben Strecken: Plus und Minus bis 100, Einmaleins bis 12 und Teilen",
           "li1": "Plus bis 10",
@@ -11195,7 +11201,13 @@
       "pickLead": "Live-Aktivitäten starten im Hub deiner Klasse. Wähle die Klasse, die spielt.",
       "noneTitle": "Live-Aktivität starten",
       "noneLead": "Live-Aktivitäten starten im Hub deiner Klasse. Dort treten deine Schülerinnen und Schüler von ihren Plätzen aus bei. Lege zuerst eine Klasse an und starte dann eine Live-Aktivität in ihrem Hub.",
-      "makeClass": "Klasse anlegen"
+      "makeClass": "Klasse anlegen",
+      "cohostTitle": "Eine Live-Aktivität mitleiten",
+      "cohostLead": "Eine Kollegin oder ein Kollege kann dich einladen, eine Live-Aktivität in der eigenen Klasse mitzuleiten. Hier findest du deine Einladungen und die Räume, die du mitleitest.",
+      "invitesHead": "Einladungen zum Mitleiten",
+      "roomsHead": "Räume, die du mitleitest",
+      "ownHead": "Deine eigene Klasse",
+      "ownLead": "Für eine eigene Live-Aktivität lege zuerst eine Klasse an und starte sie dann in ihrem Hub."
     }
   },
   "match": {
@@ -11220,7 +11232,7 @@
     "lead": "Öffnen Sie den Hub Ihrer Klasse und starten Sie mit wenigen Klicks ein Live-Quiz, in jedem Fach und auf jedem Niveau. Ihre Kinder tippen an ihrem Platz auf Mitmachen, alle anderen machen mit Code oder QR mit. Ohne Werbung, und Ihre Kinder müssen nichts eintippen.",
     "demo": {
       "h": "In einer Minute erklärt",
-      "note": "Ein einminütiges Video mit Musik und Untertiteln: Eine Lehrkraft öffnet ein Brain Board in Naturwissenschaften, die Schüler treten mit einem Code auf ihren Handys bei und antworten in zwei Teams. Dann beschreibt ein Kind dem Builder eine Aktivität, der es baut und zur Kontrolle durchspielt, und das Kind spielt es. Zum Schluss einige der Lernaktivitäten."
+      "note": "Ein einminütiges Video mit Musik und Untertiteln: Eine Lehrkraft startet eine Live-Aktivität, ein Brain Board, aus dem Hub der Klasse und teilt Code und QR-Code; die Schüler treten mit dem Code und einem ausgedachten Namen auf ihren Handys bei und antworten in zwei Teams. Dann beschreibt ein Kind dem Builder eine Aktivität, der sie baut und zur Kontrolle durchspielt, und das Kind probiert sie aus. Zum Schluss einige der Lernaktivitäten."
     },
     "badges": {
       "ads": "Keine Werbung",
@@ -13236,7 +13248,12 @@
       "answers": "Neueste Antworten und Rückmeldungen",
       "feedback": "Rückmeldung der Lehrkraft",
       "noAnswers": "Noch keine schriftlichen Antworten.",
-      "noLive": "Noch keine Live-Aktivitäten."
+      "noLive": "Noch keine Live-Aktivitäten.",
+      "removedH": "Zurückgenommen oder entfernt",
+      "removedText": "Nicht mehr in der Klasse, daher nicht in „Erledigt“ oder der Punktzahl. Die Arbeit bleibt erhalten und kommt zurück, wenn du es wieder austeilst oder zuweist.",
+      "removedWhen": "Status",
+      "takenBack": "Zurückgenommen",
+      "removed": "Entfernt"
     },
     "dash": {
       "showNames": "Namen aus der Klassenliste zeigen",
@@ -17236,7 +17253,7 @@
       "forLater": "{title} ist an die Klasse ausgeteilt. Wer der Klasse beitritt, bekommt es.",
       "done": "{title} liegt auf {count, plural, one {# Tisch} other {# Tischen}}.",
       "removedOne": "Von diesem Tisch genommen.",
-      "removedAll": "Von allen Tischen entfernt. Die Arbeit der Kinder bleibt erhalten."
+      "removedAll": "Von allen Tischen entfernt. Die Arbeit der Kinder bleibt erhalten und kommt zurück, wenn Sie es wieder austeilen."
     },
     "lessons": {
       "handedOut": "{title} liegt auf {count, plural, one {# Tisch} other {# Tischen}}.",

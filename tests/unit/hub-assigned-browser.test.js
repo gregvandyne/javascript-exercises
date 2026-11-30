@@ -122,7 +122,7 @@ test('no students: hand out to Whole class, the toast says so, its button opens 
   const dlg = page.locator('dialog.ob-dialog[open]');
   await dlg.waitFor();
   assert.match(await dlg.innerText(), /Take back Time Master from Whole class\?/);
-  assert.match(await dlg.innerText(), /Students lose it from their desks; their saved work stays\./);
+  assert.match(await dlg.innerText(), /It leaves their desks\. Their work is kept, and it comes back if you hand it out again\./);
   await settle(page); await shot(page, 'assigned-confirm-1440');
   await dlg.locator('[data-ob="ok"]').click();
   await page.waitForSelector('#hr-dr-assigned .hr-asempty');

@@ -46,6 +46,8 @@ export function planPill(ctx) {
   const { D } = ctx;
   // An aide (step 3c) sees the plan and its timer but changes nothing: no Start, +5 min, Next, Finish, Clear or chat.
   const RO = !!ctx.readOnly;
+  // (no chat: staff without the Teacher plan; the rail's Oomba note explains it, so no "Plan today in the Oomba chat")
+  const CHAT = !!document.body.dataset.oc;
   // week: the menu's week strip (services/homeroom-week.js stripOf): the day open in it, and the day being swapped
   const P = { plan: D.plan || null, skew: D.plan ? Date.now() - D.plan.now : 0, busy: false, sig: '', timer: null, wkSel: null, wkSwap: null };
   const host = () => document.getElementById('hr-plan');
@@ -118,7 +120,7 @@ export function planPill(ctx) {
     const p = P.plan, x = tm();
     if (!p || p.state === 'none') {
       return `<div class="hr-pm-body"><p class="hr-pm-empty">${ic('🗓️', 20)} <span>${esc(tp('noPlan'))}</span></p>
-        ${RO ? '' : `<div class="hr-pm-acts">${btn('btn btn-primary', 'data-hrplan="ask"', `${ic('💬', 16)} ${esc(tp('planTodayChat'))}`)}</div>`}${p ? weekHtml(p.week) : ''}</div>`;
+        ${RO || !CHAT ? '' : `<div class="hr-pm-acts">${btn('btn btn-primary', 'data-hrplan="ask"', `${ic('💬', 16)} ${esc(tp('planTodayChat'))}`)}</div>`}${p ? weekHtml(p.week) : ''}</div>`;
     }
     const rows = p.parts.map((q, i) => {
       const done = p.run && (p.run.done || i < p.run.idx), now = p.state === 'running' && !x.done && i === x.idx;

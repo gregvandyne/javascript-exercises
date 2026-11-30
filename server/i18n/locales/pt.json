@@ -2515,7 +2515,13 @@
         "startClass": "Começar a aula",
         "signin": "Código de entrada",
         "projector": "Projetor",
-        "more": "Mais"
+        "more": "Mais",
+        "planNote": {
+          "label": "Oomba, parte do Plano Professor",
+          "text": "O Oomba, seu ajudante de IA, vem com o Plano Professor.",
+          "plans": "Ver planos",
+          "close": "Fechar"
+        }
       },
       "assigned": {
         "title": "Distribuído",
@@ -2535,11 +2541,11 @@
         "remove": "Remover da turma",
         "removeLabel": "Remover {title} da turma",
         "askTake": "Recolher {title} de {who}?",
-        "askTakeText": "Os alunos deixam de ter isso na carteira; o trabalho salvo deles fica guardado.",
+        "askTakeText": "Sai das carteiras deles. O trabalho fica guardado e volta se você entregar de novo.",
         "askToolText": "Os alunos deixam de ter isso na carteira.",
         "askRemove": "Remover {title} desta turma?",
-        "askRemoveText": "Os alunos não vão mais ver. O trabalho salvo fica guardado e volta se você atribuir de novo.",
-        "removed": "Removido da turma. O trabalho dos alunos fica guardado.",
+        "askRemoveText": "Sai das carteiras deles. O trabalho fica guardado e volta se você atribuir ou entregar de novo.",
+        "removed": "Removido da turma. O trabalho dos alunos fica guardado e volta se você atribuir de novo.",
         "handedTo": "Distribuído para {who}",
         "handed": "Distribuído",
         "see": "Ver o que foi distribuído",
@@ -9062,9 +9068,9 @@
         "name": "Atividades de matemática",
         "short": "Adição, subtração, multiplicação (tabuada) e divisão",
         "title": "Atividades de matemática grátis: contas e tabuada",
-        "description": "Treine adição, subtração, tabuada e divisão no Sum Racer, um jogo de corrida de matemática grátis do 1º ao 5º ano, com corridas para dois jogadores.",
+        "description": "Atividades de matemática grátis para crianças, na escola e em casa: sem anúncios, no navegador, em Chromebooks, tablets e na lousa digital.",
         "h1": "Atividades de matemática divertidos para crianças",
-        "lead": "Sum Racer é uma atividade grátis de fatos básicos de matemática: cada resposta certa faz o kart passar os outros corredores. Escolha a pista que combina com o que a turma está aprendendo, da adição até 10 às tabuadas e à divisão, e faça uma corrida rápida no começo da aula. Funciona no navegador, em Chromebooks, tablets e na lousa digital.",
+        "lead": "Atividades curtas de matemática para começar a aula ou para alguns minutos em casa. Todas funcionam no navegador, em Chromebooks, tablets e na lousa digital.",
         "tracks": {
           "h": "Sete pistas: adição e subtração até 100, tabuada até 12, divisão",
           "li1": "Adição até 10",
@@ -11196,7 +11202,13 @@
       "pickLead": "As atividades ao vivo começam no Hub da sua turma. Escolha a turma que vai jogar.",
       "noneTitle": "Começar uma atividade ao vivo",
       "noneLead": "As atividades ao vivo começam no Hub da sua turma, onde os alunos entram pela própria mesa. Primeiro crie uma turma e depois comece uma atividade ao vivo pelo Hub dela.",
-      "makeClass": "Criar uma turma"
+      "makeClass": "Criar uma turma",
+      "cohostTitle": "Ser coanfitrião de uma atividade ao vivo",
+      "cohostLead": "Um colega pode convidar você para ajudar a conduzir uma atividade ao vivo na turma dele. Seus convites e as salas que você ajuda a conduzir ficam aqui.",
+      "invitesHead": "Convites para ser coanfitrião",
+      "roomsHead": "Salas que você ajuda a conduzir",
+      "ownHead": "Sua própria turma",
+      "ownLead": "Para conduzir uma atividade ao vivo sua, primeiro crie uma turma e depois comece pelo Hub dela."
     }
   },
   "match": {
@@ -11221,7 +11233,7 @@
     "lead": "Abra o Hub da sua turma e comece um quiz ao vivo em poucos toques, de qualquer matéria e nível. Seus alunos tocam em Entrar nas mesas deles, e qualquer outra pessoa entra com um código ou QR. Sem anúncios, e seus alunos não precisam digitar nada.",
     "demo": {
       "h": "Veja em um minuto",
-      "note": "Um vídeo de um minuto com música e legendas na tela: um professor abre um Brain Board de Ciências, os alunos entram pelo celular com um código e respondem em duas equipes; depois uma criança descreve uma atividade ao Builder, que o cria e joga para conferir que funciona, e a criança joga. Por fim, alguns das atividades de aprendizagem."
+      "note": "Um vídeo de um minuto com música e legendas na tela: um professor inicia uma atividade ao vivo, um Brain Board, no Hub da turma e compartilha o código e o QR; os alunos entram pelo celular com o código e um nome inventado e respondem em duas equipes. Depois uma criança descreve uma atividade ao Builder, que a cria e testa para conferir que funciona, e a criança a usa. Por fim, algumas das atividades de aprendizagem."
     },
     "badges": {
       "ads": "Sem anúncios",
@@ -13237,7 +13249,12 @@
       "answers": "Respostas e comentários recentes",
       "feedback": "Comentário do professor",
       "noAnswers": "Ainda não há respostas escritas.",
-      "noLive": "Ainda não há atividades ao vivo."
+      "noLive": "Ainda não há atividades ao vivo.",
+      "removedH": "Recolhido ou removido",
+      "removedText": "Não está mais na turma, então não conta em Trabalho feito nem na Pontuação. O trabalho fica guardado e volta se você entregar ou atribuir de novo.",
+      "removedWhen": "Situação",
+      "takenBack": "Recolhido",
+      "removed": "Removido"
     },
     "dash": {
       "showNames": "Mostrar nomes da lista da turma",
@@ -17237,7 +17254,7 @@
       "forLater": "{title} foi distribuído para a turma. Quem entrar vai receber.",
       "done": "{title} está em {count, plural, one {# carteira} other {# carteiras}}.",
       "removedOne": "Tirado dessa carteira.",
-      "removedAll": "Removido de todas as carteiras. O trabalho dos alunos fica guardado."
+      "removedAll": "Removido de todas as carteiras. O trabalho dos alunos fica guardado e volta se você entregar de novo."
     },
     "lessons": {
       "handedOut": "{title} está em {count, plural, one {# carteira} other {# carteiras}}.",

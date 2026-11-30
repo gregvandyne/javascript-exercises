@@ -1,9 +1,12 @@
-// Oomba Live, frame by frame: the teacher picks Brain Board, Ages 10-11, an open room in two teams; a phone types the
-// code and joins (three more join off screen); the teacher opens a Science tile, everyone answers, the answer is revealed
-// and the team scores go up. Clips: live-pick, live-lobby(-host,-phone), live-game(-host,-phone), and live-game.json
-// (times, and where the board and the join code are on the host's page, for the crops in assemble.mjs).
-// The wizard is recorded in a window shaped like the band under the caption (1152 x 558, shown at 1920 x 930); the room
-// in a 1440 x 810 window at the same 5/3 scale, so assemble.mjs can crop the board and the code without blur.
+// Oomba Live in the class Hub, frame by frame: the teacher is in the class's Hub (the room of desks), opens More > Host a
+// live lesson, and the live layer opens on the setup (Brain Board, the class's level, two teams); the room opens in the
+// layer, Share shows the code and QR, a phone types the code and joins with a made-up name (three more join off screen);
+// the teacher opens a Science tile, everyone answers, the answer is revealed and the team scores go up.
+// Clips: live-pick, live-lobby(-host,-phone), live-game(-host,-phone), and live-game.json (times, and where the game and
+// the Share panel are on the Hub's page, for the crops in assemble.mjs).
+// The Hub (and the setup) is recorded in a window shaped like the band under the caption (1280 x 620 at 3/2, shown at
+// 1920 x 930); the room in a 1440 x 810 window at the same scale, so assemble.mjs can crop the game and the code.
+// The server needs the Hub on for DemoTeacher: HOMEROOM=1 HOMEROOM_USERS='*' (README).
 import { chromium } from 'playwright';
 import { launchOptions } from '../chromium.js';
 import fs from 'node:fs';
@@ -13,8 +16,8 @@ const B = process.env.LIVE_B || 'http://localhost:3350';
 const login = async (page, u, pw) => { await page.goto(B + '/login'); await page.fill('#username', u); await page.fill('#password', pw); await Promise.all([page.waitForURL(x => !x.pathname.startsWith('/login')), page.click('button[type=submit]')]); };
 const C = '/tmp/claude-0/demo2/clips';
 const br = await chromium.launch(launchOptions({ args: ['--use-gl=angle', '--ignore-gpu-blocklist'] }, { headless: true }));
-const K = 5 / 3;
-const hc = await br.newContext({ viewport: { width: 1152, height: 558 }, deviceScaleFactor: K, extraHTTPHeaders: { 'x-forwarded-for': '10.6.7.1' } });
+const K = 3 / 2, PW = 1280, PH = 620;
+const hc = await br.newContext({ viewport: { width: PW, height: PH }, deviceScaleFactor: K, extraHTTPHeaders: { 'x-forwarded-for': '10.6.7.1' } });
 await hc.addInitScript(() => {
   const fix = root => { const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT); for (let n; (n = w.nextNode());) if (/localhost:33\d\d/.test(n.nodeValue)) n.nodeValue = n.nodeValue.replace(/(https?:\/\/)?localhost:33\d\d/g, 'oomba.ai'); };
   document.addEventListener('DOMContentLoaded', () => { fix(document.body); new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => n.nodeType === 1 ? fix(n) : n.nodeType === 3 && fix(n.parentNode || document.body)))).observe(document.body, { childList: true, subtree: true, characterData: true }); });
@@ -38,34 +41,45 @@ const st = async p => { try { return await frameOf(p).evaluate(() => window.__br
 async function capUntil(cap, fn, max = 20) { for (let i = 0; i < max * 30; i++) { if (await fn()) return true; await cap.frame(); } log('capUntil timed out'); return false; }
 async function stepUntil(cap, fn, max = 20) { for (let i = 0; i < max * 30; i++) { if (await fn()) return true; await cap.stepAll(33.3); await new Promise(r => setTimeout(r, 30)); } log('stepUntil timed out'); return false; }
 
-// A) the teacher's picks: Brain Board, a level, an open room (guests with made-up names), two teams
-await host.goto(B + '/live'); await host.waitForLoadState('networkidle').catch(() => {});
+// A) the class Hub: More > Host a live lesson; the layer's setup (Brain Board picked; level and teams as this teacher
+// last set them: Ages 10-11, two teams), then Open the room
+await host.goto(B + '/live'); await host.waitForURL(/\/class\/[^/]+\/hub/, { timeout: 20000 });
+const HUB = new URL(host.url()); HUB.search = '';
+await host.goto(HUB.href); await host.waitForLoadState('networkidle').catch(() => {});
+const hostFrame = () => host.frames().find(f => /\/live(\/host\/|\?|$)/.test(new URL(f.url()).pathname + new URL(f.url()).search) && f !== host.mainFrame());
 let cap = new Capture([host], `${C}/tmp-pick`);
-await cap.advance(600); await cursorInit(host); await host.evaluate(() => window.scrollTo(0, 0)); await setCursor(host, 1152 * 0.62, 558 * 0.72);
-await cap.seconds(0.4);
-await glide(cap, host, host.locator('label:has(input[value="mode:board"])').first(), { sec: 0.5 }); await cap.seconds(0.25);
-// The host page is a few steps (game, questions, who can join, open): Next between them.
-const next = async () => { await glide(cap, host, host.locator('[data-go="next"]:visible').first(), { sec: 0.4 }); await cap.seconds(0.35); };
-await next();
-await glide(cap, host, host.locator('#lv-bank-level'), { sec: 0.45 }); await host.selectOption('#lv-bank-level', { label: 'Ages 10–11' }); await cap.seconds(0.35);
-await next();
-// Who can join: anyone with the code, as guests with safe made-up names (a class game is the signed-in class only).
-await glide(cap, host, host.locator('label:has(input[value="open"])').first(), { sec: 0.4 }); await host.check('input[value="open"]').catch(() => {}); await cap.seconds(0.2);
-await glide(cap, host, host.locator('label.lv-seg-opt:has(input[name="teams"][value="2"])').first(), { sec: 0.4 }); await cap.seconds(0.2);
-await next();
-const open = host.locator('button:has-text("Open the room")').first();
+await cap.advance(1500);
+// the first-visit tour and the Lessons drawer are put away (off camera)
+for (let i = 0; i < 3; i++) { const sk = host.locator('[data-tour="skip"]'); if (await sk.isVisible().catch(() => false)) await sk.click(); await cap.advance(200); }
+{ const x = host.locator('.hr-drx:visible').first(); if (await x.count()) await x.click().catch(() => {}); await cap.advance(600); }
+// the board's Fit is small in this window: two steps of its own zoom, so the desks and names read
+for (let i = 0; i < 2; i++) { await host.locator('button:text-is("+")').first().click().catch(e => log('zoom', e.message)); await cap.advance(400); }
+await host.evaluate(() => document.activeElement && document.activeElement.blur());   // no focus ring left on the zoom
+await cursorInit(host); await setCursor(host, PW * 0.62, PH * 0.55);
+await cap.seconds(0.5);
+await glide(cap, host, host.locator('#hr-dock [data-hr="menu"]'), { sec: 0.55 }); await cap.seconds(0.3);
+await glide(cap, host, host.locator('[data-hr="hostlive"]'), { sec: 0.45 });
+await capUntil(cap, async () => { const f = hostFrame(); return !!f && await f.locator('#lv-new').isVisible().catch(() => false); }, 20);
+await cap.seconds(0.5);
+const hf0 = hostFrame();
+const next = async () => { await glide(cap, host, hf0.locator('#lv-nav [data-go="next"]:visible'), { sec: 0.4 }); await cap.seconds(0.45); };
+await next(); await next(); await next();
+const open = hf0.locator('#lv-new [type="submit"]:visible').first();
 await glide(cap, host, open, { sec: 0.45, click: false }); await cap.seconds(0.15);
-cap.encode('live-pick', { host: [1920, 930] }); log('pick captured');
+cap.encode('live-pick', { host: [PW * K, PH * K] }); log('pick captured');
 await host.setViewportSize({ width: 1440, height: 810 });
 await open.click();
 // a room left open by an earlier run: end it and open this one (off camera)
-const again = host.locator('button:has-text("End it and open")');
-for (let i = 0; i < 20 && !/\/live\/(host|room|s)\//.test(host.url()); i++) { if (await again.isVisible().catch(() => false)) await again.click(); await new Promise(r => setTimeout(r, 250)); }
-await host.waitForURL(/\/live\/(host|room|s)\//, { timeout: 20000 });
+for (let i = 0; i < 40; i++) {
+  const f = hostFrame(); if (f && new URL(f.url()).pathname.startsWith('/live/host/')) break;
+  const again = f && f.locator('button:has-text("End it and open")'); if (again && await again.isVisible().catch(() => false)) await again.click();
+  await new Promise(r => setTimeout(r, 250));
+}
+const hf = hostFrame(); log('host', hf.url());
 cap = new Capture([host], `${C}/tmp-x`);
 await stepUntil(cap, async () => frameOf(host) && await st(host), 30);
 await cap.advance(1500);
-const code = (await host.locator('#lv-code').textContent()).replace(/\s/g, ''); log('code', code, host.url());
+await host.waitForSelector('.hr-liveplayer [data-lg="share"]:not([hidden])', { timeout: 20000 });
 
 // B) phones join
 const phones = [];
@@ -77,6 +91,15 @@ for (let i = 0; i < 4; i++) {
 const ph = phones[0];
 await ph.goto(B + '/join'); await ph.waitForLoadState('networkidle').catch(() => {});
 cap = new Capture([host, ph], `${C}/tmp-lobby`, phones.slice(1));
+// Share on the layer's bar: the join link, the code and a QR for anyone (guests get a safe made-up name)
+await cursorInit(host); await setCursor(host, 1440 * 0.6, 810 * 0.6);
+await cap.seconds(0.3);
+const shareB = host.locator('.hr-liveplayer [data-lg="share"]');
+await glide(cap, host, shareB, { sec: 0.5, click: false });
+await shareB.click(); await host.waitForSelector('#hr-lgsharebox:not([hidden]) [data-lgqr] svg', { timeout: 15000 });
+await host.evaluate(() => { const i = document.getElementById('hr-lglink'); if (i) i.value = i.value.replace(/^https?:\/\/localhost:33\d\d/, 'https://oomba.ai'); });
+{ const at = await host.evaluate(() => window.__cur); await cap.frames(9, i => setCursor(host, at.x, at.y, i / 9)); await setCursor(host, -200, -200); }
+const code = (await host.textContent('#hr-lgsharebox .hr-lgcode')).replace(/\s/g, ''); log('code', code);
 const joinOff = async p => {
   await p.goto(`${B}/join#${code}`); await p.click('#lv-join button[type=submit]');
   await p.locator('#lv-go').waitFor({ timeout: 10000 }); await Promise.all([p.waitForURL(/\/live\/play\//, { timeout: 20000 }).catch(() => {}), p.click('#lv-go')]);
@@ -94,18 +117,23 @@ await Promise.all([ph.waitForURL(/\/live\/play\//, { timeout: 20000 }).catch(() 
 await capUntil(cap, async () => !!(await st(ph)), 20);
 for (const p of phones.slice(2)) { await joinOff(p); await cap.seconds(0.5); }
 await cap.seconds(1.4);
-// where the code card and the game are on the host's page (css px), for the crops
+// where the Share panel and the game are on the Hub's page (css px), for the crops
 const boxes = await host.evaluate(() => {
   const r = e => { const b = e.getBoundingClientRect(); return { x: b.x, y: b.y, w: b.width, h: b.height }; };
-  let card = document.getElementById('lv-code'); while (card.parentElement && card.getBoundingClientRect().height < 300) card = card.parentElement;
-  return { card: r(card), game: r(document.querySelector('iframe')) };
+  const lf = document.querySelector('.hr-liveframe'), o = lf.getBoundingClientRect();
+  const g = r(lf.contentDocument.querySelector('iframe'));
+  // the bottom of the names in the room (the crop ends there, above the host's buttons under the Share panel)
+  let names = 0; try { const gd = lf.contentDocument.querySelector('iframe'), gi = gd.getBoundingClientRect(); for (const e of gd.contentDocument.querySelectorAll('body *')) { const b = e.getBoundingClientRect(); if (b.height && b.height < 80 && /Panda|Fox|Tiger|Otter|Hedgehog|Dolphin|Penguin|Koala/.test(e.textContent) && !e.children.length) names = Math.max(names, b.bottom + gi.y + o.y); } } catch { /* cross-origin */ }
+  return { card: r(document.getElementById('hr-lgsharebox')), player: r(document.querySelector('.hr-liveplayer')), game: { x: g.x + o.x, y: g.y + o.y, w: g.w, h: g.h }, names: Math.round(names) || null };
 });
-cap.encode('live-lobby', { host: [2400, 1350], phone: [780, 1688] }); log('lobby captured', JSON.stringify(boxes));
+cap.encode('live-lobby', { host: [1440 * K, Math.round(810 * K / 2) * 2], phone: [780, 1688] }); log('lobby captured', JSON.stringify(boxes));
 
 // C) the game: the teacher opens a Science tile, everyone answers, the answer shows and the team scores go up
+// the Share panel is closed (off camera) and the teacher starts the game
+await host.keyboard.press('Escape'); await host.waitForSelector('#hr-lgsharebox', { state: 'hidden' }).catch(() => {});
 cap = new Capture([host, ph], `${C}/tmp-game`, phones.slice(1));
 await cap.seconds(0.3);
-await host.locator('[data-lv-act="start"]:not([hidden])').click({ noWaitAfter: true });
+await hf.locator('[data-lv-act="start"]:not([hidden])').click({ noWaitAfter: true });
 await capUntil(cap, async () => { const s = await st(host); return s && s.canPick; }, 25);
 await cursorInit(host); await setCursor(host, 1440 * 0.55, 810 * 0.85);
 const M = { board: cap.n / 30 };
@@ -130,5 +158,5 @@ M.r = cap.n / 30; log('revealed at', M.r);
 await cap.seconds(5.5);
 M.end = cap.n / 30;
 fs.writeFileSync(`${C}/live-game.json`, JSON.stringify({ ...M, ...boxes, scale: K }));
-cap.encode('live-game', { host: [2400, 1350], phone: [780, 1688] }); log('game captured', M);
+cap.encode('live-game', { host: [1440 * K, Math.round(810 * K / 2) * 2], phone: [780, 1688] }); log('game captured', M);
 await br.close();

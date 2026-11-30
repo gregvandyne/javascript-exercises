@@ -2574,7 +2574,13 @@
         "startClass": "Start class",
         "signin": "Sign-in code",
         "projector": "Projector",
-        "more": "More"
+        "more": "More",
+        "planNote": {
+          "label": "Oomba, part of the Teacher plan",
+          "text": "Oomba, your AI helper, comes with the Teacher plan.",
+          "plans": "See plans",
+          "close": "Close"
+        }
       },
       "assigned": {
         "title": "Assigned",
@@ -2594,11 +2600,11 @@
         "remove": "Remove from class",
         "removeLabel": "Remove {title} from class",
         "askTake": "Take back {title} from {who}?",
-        "askTakeText": "Students lose it from their desks; their saved work stays.",
+        "askTakeText": "It leaves their desks. Their work is kept, and it comes back if you hand it out again.",
         "askToolText": "Students lose it from their desks.",
         "askRemove": "Remove {title} from this class?",
-        "askRemoveText": "Students won't see it anymore. Their saved work stays and comes back if you assign it again.",
-        "removed": "Removed from the class. Students' work is kept.",
+        "askRemoveText": "It leaves their desks. Their work is kept, and it comes back if you assign it or hand it out again.",
+        "removed": "Removed from the class. Students' work is kept, and it comes back if you assign it again.",
         "handedTo": "Handed out to {who}",
         "handed": "Handed out",
         "see": "See what's assigned",
@@ -10348,9 +10354,9 @@
         "name": "Math activities",
         "short": "Addition, subtraction, multiplication (times tables) and division",
         "title": "Free math activities: addition, subtraction, multiplication",
-        "description": "Practice addition, subtraction, multiplication and division facts in Sum Racer, a free math racing game for grades 1 to 5, with two-player races.",
+        "description": "Free math activities for kids at school and at home: no ads, in any browser, on Chromebooks, tablets and the classroom board.",
         "h1": "Fun math activities for kids",
-        "lead": "Sum Racer is a free math facts activity: every right answer speeds a kart past the other racers. Pick the track that matches what your class is learning, from addition to 10 up to the times tables and division, and run a quick race at the start of a lesson. It works in the browser, on Chromebooks, tablets and the classroom board.",
+        "lead": "Short math activities for the start of a lesson or a few minutes at home. Each one works in the browser, on Chromebooks, tablets and the classroom board.",
         "tracks": {
           "h": "Seven tracks: addition and subtraction to 100, multiplication (times tables) to 12, division",
           "li1": "Addition to 10",
@@ -12501,7 +12507,13 @@
       "pickLead": "Live activities start in your class's Hub. Pick the class that is playing.",
       "noneTitle": "Start a live activity",
       "noneLead": "Live activities start in your class's Hub, where your students join from their desks. Make a class first, then start a live activity from its Hub.",
-      "makeClass": "Make a class"
+      "makeClass": "Make a class",
+      "cohostTitle": "Co-host a live activity",
+      "cohostLead": "A colleague can invite you to help run a live activity in their class. Your invites and the rooms you help run are here.",
+      "invitesHead": "Invites to co-host",
+      "roomsHead": "Rooms you're helping run",
+      "ownHead": "Your own class",
+      "ownLead": "To run a live activity of your own, make a class first, then start it from the class's Hub."
     }
   },
   "match": {
@@ -12526,7 +12538,7 @@
     "lead": "Open your class Hub and start a live quiz in a few taps, on any subject and at any level. Your students tap Join on their desks, anyone else joins with a code or QR, and everyone plays together. No ads, and nothing for your students to type.",
     "demo": {
       "h": "See it in one minute",
-      "note": "A one-minute video with music and captions on screen: a teacher opens a Brain Board in Science, students join on their phones with a code and answer in two teams, then a child describes an activity to the Builder, which makes it and plays it to check it works, and the child plays it. Last, a few of the learning activities."
+      "note": "A one-minute video with music and captions on screen: a teacher starts a live activity, a Brain Board, from the class Hub and shares the code and QR; students join on their phones with the code and a made-up name and answer in two teams. Then a child describes an activity to the Builder, which makes it and plays it to check it works, and the child plays it. Last, a few of the learning activities."
     },
     "badges": {
       "ads": "No ads",
@@ -14607,7 +14619,12 @@
       "answers": "Recent answers and feedback",
       "feedback": "Teacher's feedback",
       "noAnswers": "No written answers yet.",
-      "noLive": "No live activities yet."
+      "noLive": "No live activities yet.",
+      "removedH": "Taken back or removed",
+      "removedText": "No longer in the class, so not in Work done or the Score. The work is kept, and it comes back if you hand it out or assign it again.",
+      "removedWhen": "Status",
+      "takenBack": "Taken back",
+      "removed": "Removed"
     },
     "dash": {
       "showNames": "Show class-list names",
@@ -18697,7 +18714,7 @@
       "forLater": "{title} is handed out to the class. Students who join will get it.",
       "done": "{title} is on {count, plural, one {# desk} other {# desks}}.",
       "removedOne": "Taken off that desk.",
-      "removedAll": "Removed from every desk. Students' work is kept."
+      "removedAll": "Removed from every desk. Students' work is kept, and it comes back if you hand it out again."
     },
     "lessons": {
       "handedOut": "{title} is on {count, plural, one {# desk} other {# desks}}.",

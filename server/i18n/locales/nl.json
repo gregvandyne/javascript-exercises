@@ -2515,7 +2515,13 @@
         "startClass": "Les starten",
         "signin": "Inlogcode",
         "projector": "Projector",
-        "more": "Meer"
+        "more": "Meer",
+        "planNote": {
+          "label": "Oomba, onderdeel van het Leerkracht-abonnement",
+          "text": "Oomba, je AI-hulp, hoort bij het Leerkracht-abonnement.",
+          "plans": "Abonnementen bekijken",
+          "close": "Sluiten"
+        }
       },
       "assigned": {
         "title": "Uitgedeeld",
@@ -2535,11 +2541,11 @@
         "remove": "Uit klas halen",
         "removeLabel": "{title} uit de klas halen",
         "askTake": "{title} terugnemen van {who}?",
-        "askTakeText": "Leerlingen hebben het niet meer op hun tafel; hun opgeslagen werk blijft bewaard.",
+        "askTakeText": "Het verdwijnt van hun tafel. Hun werk blijft bewaard en komt terug als je het opnieuw uitdeelt.",
         "askToolText": "Leerlingen hebben het niet meer op hun tafel.",
         "askRemove": "{title} uit deze klas halen?",
-        "askRemoveText": "Leerlingen zien het niet meer. Hun opgeslagen werk blijft bewaard en komt terug als je het opnieuw toewijst.",
-        "removed": "Uit de klas gehaald. Het werk van de leerlingen blijft bewaard.",
+        "askRemoveText": "Het verdwijnt van hun tafel. Hun werk blijft bewaard en komt terug als je het opnieuw toewijst of uitdeelt.",
+        "removed": "Uit de klas gehaald. Het werk van de leerlingen blijft bewaard en komt terug als je het opnieuw toewijst.",
         "handedTo": "Uitgedeeld aan {who}",
         "handed": "Uitgedeeld",
         "see": "Bekijk wat is uitgedeeld",
@@ -9061,9 +9067,9 @@
         "name": "Rekenactiviteiten",
         "short": "Plussommen, minsommen, tafels en deelsommen",
         "title": "Gratis rekenactiviteiten: plus, min en tafels",
-        "description": "Oefen plussommen, minsommen, tafels en deelsommen met Sum Racer, een gratis rekenspel met karts voor groep 3 t/m 7, met races voor twee spelers.",
+        "description": "Gratis rekenactiviteiten voor kinderen, op school en thuis: zonder reclame, in de browser, op Chromebooks, tablets en het digibord.",
         "h1": "Leuke rekenactiviteiten voor kinderen",
-        "lead": "Sum Racer is een gratis activiteit om sommen te oefenen: bij elk goed antwoord scheurt je kart langs de andere racers. Kies het circuit dat past bij wat je klas leert, van plussommen tot 10 tot de tafels en delen, en doe een snelle race aan het begin van de les. Het werkt in de browser, op Chromebooks, tablets en het digibord.",
+        "lead": "Korte rekenactiviteiten voor het begin van de les of een paar minuten thuis. Ze werken allemaal in de browser, op Chromebooks, tablets en het digibord.",
         "tracks": {
           "h": "Zeven circuits: plus en min tot 100, tafels tot en met 12, delen",
           "li1": "Plussommen tot 10",
@@ -11195,7 +11201,13 @@
       "pickLead": "Live-activiteiten start je in de Hub van je klas. Kies de klas die speelt.",
       "noneTitle": "Een live-activiteit starten",
       "noneLead": "Live-activiteiten start je in de Hub van je klas, waar je leerlingen meedoen vanaf hun tafel. Maak eerst een klas en start dan een live-activiteit vanuit de Hub.",
-      "makeClass": "Klas maken"
+      "makeClass": "Klas maken",
+      "cohostTitle": "Een live-activiteit mee leiden",
+      "cohostLead": "Een collega kan je uitnodigen om een live-activiteit in zijn of haar klas mee te leiden. Je uitnodigingen en de ruimtes die je mee leidt staan hier.",
+      "invitesHead": "Uitnodigingen om mee te leiden",
+      "roomsHead": "Ruimtes die je mee leidt",
+      "ownHead": "Je eigen klas",
+      "ownLead": "Wil je zelf een live-activiteit leiden? Maak eerst een klas en start die dan vanuit de Hub van de klas."
     }
   },
   "match": {
@@ -11220,7 +11232,7 @@
     "lead": "Open de Hub van je klas en start in een paar tikken een live quiz, in elk vak en op elk niveau. Je leerlingen tikken op Meedoen op hun plek, en iedereen anders doet mee met een code of QR. Zonder reclame, en je leerlingen hoeven niets te typen.",
     "demo": {
       "h": "Bekijk het in één minuut",
-      "note": "Een video van één minuut met muziek en ondertiteling: een leraar opent een Brain Board over natuurwetenschappen, leerlingen doen mee op hun telefoon met een code en antwoorden in twee teams. Daarna beschrijft een kind een activiteit aan de Builder, die het maakt en speelt om te controleren of het werkt, en het kind speelt het. Tot slot een paar van de leeractiviteiten."
+      "note": "Een video van één minuut met muziek en ondertiteling: een leraar start een live activiteit, een Brain Board, vanuit de Hub van de klas en deelt de code en de QR-code; leerlingen doen mee op hun telefoon met de code en een verzonnen naam en antwoorden in twee teams. Daarna beschrijft een kind een activiteit aan de Builder, die haar maakt en uitprobeert om te controleren of ze werkt, en het kind gebruikt haar. Tot slot een paar van de leeractiviteiten."
     },
     "badges": {
       "ads": "Geen reclame",
@@ -13236,7 +13248,12 @@
       "answers": "Recente antwoorden en feedback",
       "feedback": "Feedback van de leerkracht",
       "noAnswers": "Nog geen geschreven antwoorden.",
-      "noLive": "Nog geen live-activiteiten."
+      "noLive": "Nog geen live-activiteiten.",
+      "removedH": "Teruggenomen of weggehaald",
+      "removedText": "Niet meer in de klas, dus niet in Werk gedaan of de Score. Het werk blijft bewaard en komt terug als je het opnieuw uitdeelt of toewijst.",
+      "removedWhen": "Status",
+      "takenBack": "Teruggenomen",
+      "removed": "Weggehaald"
     },
     "dash": {
       "showNames": "Namen van de klassenlijst tonen",
@@ -17236,7 +17253,7 @@
       "forLater": "{title} is uitgedeeld aan de klas. Wie erbij komt, krijgt het.",
       "done": "{title} ligt op {count, plural, one {# tafel} other {# tafels}}.",
       "removedOne": "Van die tafel gehaald.",
-      "removedAll": "Van alle tafels gehaald. Het werk van de leerlingen blijft bewaard."
+      "removedAll": "Van alle tafels gehaald. Het werk van de leerlingen blijft bewaard en komt terug als je het weer uitdeelt."
     },
     "lessons": {
       "handedOut": "{title} ligt op {count, plural, one {# tafel} other {# tafels}}.",

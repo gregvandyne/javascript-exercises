@@ -1566,7 +1566,7 @@ function start() {
   PLAN = planPill({ D, H, viewEl, readOnly: AIDE, drawerEl: () => (HUB ? HUB.body('plan') : null), openDrawer: () => { if (HUB) HUB.set('plan', { focus: true }); } });
   renderChips(); renderTools(); renderZoom(); renderSeatbar(); renderLive(); renderWorld(); renderGivebar(); renderLessons(lessonCtx);
   // the rail, its drawers and the dock (public/js/homeroom-hub.js)
-  HUB = hubLayout({ aide: AIDE, chat: !AIDE && !!document.body.dataset.oc, onOpen: drawerOpened, onClose: drawerClosed, onLayout: () => { keepCenter(); renderMini(); renderDock(); },
+  HUB = hubLayout({ aide: AIDE, chat: !AIDE && !!document.body.dataset.oc, planNote: !AIDE && !document.body.dataset.oc ? D.oombaPlan || '' : '', onOpen: drawerOpened, onClose: drawerClosed, onLayout: () => { keepCenter(); renderMini(); renderDock(); },
     titles: { assigned: th('assigned.title'), plan: tpl('title'), groups: th('groupsTitle'), seats: th('arrange'), today: tlv('today.title'), supports: th('helpers.supports') } });
   // the Assigned drawer (public/js/homeroom-assigned.js): what students have now, with Take back; its count on the rail
   if (!AIDE && HUB) {
