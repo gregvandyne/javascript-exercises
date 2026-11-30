@@ -64,9 +64,13 @@ export const hubOfGame = slug => HUBS.find(h => h.games.includes(slug) && h.slug
 /** Games that count as learning resources in structured data (the rest are only VideoGame). */
 export const isLearningGame = slug => !!LEARNING[slug] && !LEARNING[slug].fun;
 
-/** The subject pages, in menu order. path: /learn/<slug>; key: locale key under learn.hubs.*; games: launch-game slugs. */
+/** The subject pages, in menu order. path: /learn/<slug>; key: locale key under learn.hubs.*; games: launch-game slugs.
+ *  about: the parts of a page's copy written about one activity ('tracks', 'tips', 'home', 'faq<n>'), shown only while
+ *  that activity is on the page: a hidden or removed one is never named or described (routes/teachers.js). The rest of
+ *  the copy (title, description, lead, the other questions) names no activity, so it stays true whatever is hidden. */
 export const HUBS = [
-  { slug: 'math-games', key: 'math', emoji: '➗', games: ['sum-racer', 'tug-of-math', 'time-master'], extra: 'tracks' },
+  { slug: 'math-games', key: 'math', emoji: '➗', games: ['sum-racer', 'tug-of-math', 'time-master'], extra: 'tracks',
+    about: { 'sum-racer': ['tracks', 'tips', 'home', 'faq1', 'faq2', 'faq4'] } },
   { slug: 'word-games', key: 'words', emoji: '🔤', games: ['word-trail', 'shark-plank', 'word-hunt', 'word-peek', 'crossword', 'flashcards', 'mistake-hunt', 'doodle-hoot'] },
   { slug: 'strategy-games', key: 'strategy', emoji: '♟️', games: ['castle-clash', 'connect-four', 'brick-drop', 'sudoku'] },
   { slug: 'music-games', key: 'music', emoji: '🎵', games: ['loop-lab', 'beat-lanes'] },
@@ -84,7 +88,7 @@ export const HUB_FAQ = { math: 4, words: 4, strategy: 5, music: 3, cs: 3, brainB
 export const HOME_TIPS = ['math', 'words', 'strategy', 'music'];
 export const TEACHER_FAQ = 9;
 /** Last change to the teacher and subject pages' text (sitemap lastmod). Change it with the text. */
-export const CONTENT_UPDATED = '2026-11-29';
+export const CONTENT_UPDATED = '2026-11-30';
 
 // ---------------------------------------------------------------------------------------------------- parents
 // The parent pages (routes/parents.js): /parents, the guides under /parents/<guide>, and the age pages

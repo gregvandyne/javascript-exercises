@@ -917,7 +917,10 @@ router.get('/learn/:hub', (req, res) => {
   const t = req.t; const k = `learn.hubs.${hub.key}`;
   const list = hub.games.map(launchGame).filter(Boolean);
   const path = `/learn/${hub.slug}`;
+  // The grade span is the visible activities' only (a hidden one's grades would widen it).
   const band = gradeBand(list.map(g => g.slug));
+  // Copy about an activity that is not on the page (hidden, removed, unpublished) is left out (learn.js HUBS about).
+  const off = new Set(Object.entries(hub.about || {}).filter(([slug]) => !list.some(g => g.slug === slug)).flatMap(([, parts]) => parts));
   const gameItem = g => html`<article class="panel lp-hubgame" aria-labelledby="g-${g.slug}">
       <a class="lp-hubgame-art" href="${lp(req, `/g/${g.slug}`)}" tabindex="-1" aria-hidden="true">${coverArt(g)}</a>
       <div class="lp-hubgame-text">
@@ -929,7 +932,7 @@ router.get('/learn/:hub', (req, res) => {
   const paidKey = n => (familiesOn(req) && t.has(`${k}.faq.a${n}paid`) ? `${k}.faq.a${n}paid` : `${k}.faq.a${n}`);
   // Questions, the "At home" paragraph and the make-a-game page's extra sections show in a language only once it has
   // them (t.own), so a translated page stays in one language, also in its FAQPage data; English shows them all.
-  const pairs = Array.from({ length: HUB_FAQ[hub.key] }, (_, i) => [`${k}.faq.q${i + 1}`, paidKey(i + 1)]).filter(([qk, ak]) => t.own(qk) && t.own(ak));
+  const pairs = Array.from({ length: HUB_FAQ[hub.key] }, (_, i) => [`${k}.faq.q${i + 1}`, paidKey(i + 1)]).filter(([qk, ak], i) => !off.has(`faq${i + 1}`) && t.own(qk) && t.own(ak));
   const faq = faqBlock(req, pairs, 'learn.faqHeading', { plans: '/plans', ai: lp(req, '/parents/ai-builder-safety') });
   const others = focus.openHubs(HUBS).filter(h => h !== hub);
   // Subject pages sit under the Learn tab (Home › Learn › Math games); signed in, Home is another tab, so it is left out.
@@ -943,11 +946,11 @@ router.get('/learn/:hub', (req, res) => {
       ${band ? html`<p class="lp-grades">${ico('🎒', { size: 18 })} ${el(t, 'span', 'learn.grades', band)}</p>` : ''}
     </section>
     ${hub.extra === 'builder' ? builder(req, t) : html`<section class="lp-sec" aria-label="${t('learn.gamesHeading')}">${list.length ? list.map(gameItem) : html`<p class="notice">${t('learn.noGames')}</p>`}</section>`}
-    ${hub.extra === 'tracks' && !focus.slugHidden('sum-racer') ? tracks(t) : ''}
+    ${hub.extra === 'tracks' && !off.has('tracks') ? tracks(t) : ''}
     ${hub.extra === 'cs' && !focus.coursesHidden() ? csTeaser(req, t) : ''}
     ${hub.key === 'words' && GLL.listedFor(req.user) && !isGrownup(req.user) ? glLearnCard({ t, staff: !signedOut(req.user) && isSchoolStaff(req.user), meta: GLL.metaLine(t) }) : ''}
-    <section class="panel" id="classroom" aria-labelledby="cls-h">${el(t, 'h2', 'learn.tipsHeading', {}, ' id="cls-h"')}${el(t, 'p', `${k}.tips`)}</section>
-    ${HOME_TIPS.includes(hub.key) && t.own(`${k}.home`) ? html`<section class="panel" id="home" aria-labelledby="home-h">${el(t, 'h2', 'learn.homeHeading', {}, ' id="home-h"')}${el(t, 'p', `${k}.home`)}</section>` : ''}
+    ${off.has('tips') ? '' : html`<section class="panel" id="classroom" aria-labelledby="cls-h">${el(t, 'h2', 'learn.tipsHeading', {}, ' id="cls-h"')}${el(t, 'p', `${k}.tips`)}</section>`}
+    ${HOME_TIPS.includes(hub.key) && !off.has('home') && t.own(`${k}.home`) ? html`<section class="panel" id="home" aria-labelledby="home-h">${el(t, 'h2', 'learn.homeHeading', {}, ' id="home-h"')}${el(t, 'p', `${k}.home`)}</section>` : ''}
     ${faq.markup}
     ${inClassLine(req)}
     <section class="lp-sec" aria-labelledby="more-h">${el(t, 'h2', 'learn.moreHeading', {}, ' id="more-h"')}
