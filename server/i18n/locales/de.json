@@ -85,7 +85,8 @@
     "classroom": "Klassenraum",
     "live": "Live",
     "tools": "Unterrichtswerkzeuge",
-    "toolsTab": "Werkzeuge"
+    "toolsTab": "Werkzeuge",
+    "study": "Lernwerkzeuge"
   },
   "errors": {
     "goHome": "Zur Startseite",
@@ -3207,7 +3208,7 @@
     },
     "live-join": {
       "signIn": "Anmelden",
-      "classCode": "Das ist ein Klassencode, kein Aktivitätscode! Klassencodes gibst du auf deiner Seite „Meine Klassen“ ein.",
+      "classCode": "Das ist ein Klassencode, kein Aktivitätscode! Klassencodes gibst du auf deiner Startseite unter „Einer Klasse beitreten“ ein.",
       "classCodeLink": "Meiner Klasse beitreten"
     },
     "live-play": {
@@ -7047,8 +7048,8 @@
       "moved": "{name} in {class} verschoben",
       "reprint": "Neue Anmeldekarten für die Klasse",
       "reprintConfirm": "{count, plural, one {Ein neues Passwort für # Schüler mit Schulkonto erstellen? Das alte Passwort funktioniert dann nicht mehr, und der Schüler wird abgemeldet.} other {Neue Passwörter für # Schüler mit Schulkonto erstellen? Die alten Passwörter funktionieren dann nicht mehr, und die Schüler werden abgemeldet.}}",
-      "joinCodeTextOn": "Die Schüler geben diesen Code auf ihrer Seite „Meine Klassen“ ein (Ich → Meine Klassen). Schüler mit einem Schulkonto von {school} sind sofort dabei; Schüler mit eigenem Konto bei Oomba Academy warten, bis Sie sie annehmen.",
-      "joinCodeTextOff": "Schüler mit einem Schulkonto von {school} geben diesen Code auf ihrer Seite „Meine Klassen“ ein und sind sofort dabei.",
+      "joinCodeTextOn": "Die Schüler geben diesen Code auf ihrer Startseite ein (Einer Klasse beitreten). Schüler mit einem Schulkonto von {school} sind sofort dabei; Schüler mit eigenem Konto bei Oomba Academy warten, bis Sie sie annehmen.",
+      "joinCodeTextOff": "Schüler mit einem Schulkonto von {school} geben diesen Code auf ihrer Startseite ein (Einer Klasse beitreten) und sind sofort dabei.",
       "noTeacher": "Diese Klasse hat noch keine Lehrkraft. Fügen Sie unten eine hinzu.",
       "removeTeacherConfirm": "{name} aus dieser Klasse entfernen? Die Klasse verschwindet dann aus „Meine Klassen“ von {name}.",
       "leave": "Diese Klasse verlassen",
@@ -17273,6 +17274,15 @@
         "pictures": "Deine Bilder, der Reihe nach",
         "usesPassword": "Gib dein Passwort ein",
         "usesGoogle": "Nutze Mit Google anmelden"
+      },
+      "mine": {
+        "pickTitle": "Welche Klasse?",
+        "pickLead": "Wähle deine Klasse, um deinen Platz zu öffnen.",
+        "liveNow": "Läuft gerade",
+        "none": "Deine Klasse hat noch keine Plätze",
+        "noneText": "Dein Platz erscheint hier, wenn deine Lehrkraft den Hub mit deiner Klasse nutzt.",
+        "home": "Zum Start",
+        "other": "Jemand anderes? Mit einem Klassencode anmelden"
       }
     },
     "handout": {
@@ -17865,5 +17875,125 @@
       "open": "Öffnen",
       "empty": "Hier ist noch nichts. Was du erstellst, erscheint hier, das Neueste zuerst."
     }
+  },
+  "kidHome": {
+    "hi": "Hallo, {name}!",
+    "todo": {
+      "title": "Zu erledigen",
+      "start": "Starten",
+      "keepGoing": "Weitermachen",
+      "allDone": "Alles erledigt!",
+      "allDoneText": "Gerade gibt es nichts zu tun. Super gemacht!"
+    },
+    "desk": {
+      "title": "Mein Platz",
+      "open": "Meinen Platz öffnen",
+      "onNow": "{class} läuft gerade",
+      "waiting": "Deine Lehrkraft wartet auf dich.",
+      "off": "Deine Klasse hat gerade keinen Unterricht. Dein Platz öffnet sich, wenn deine Lehrkraft den Unterricht startet."
+    },
+    "join": {
+      "title": "Bei einer Live-Aktivität mitmachen",
+      "hint": "Tippe den Code vom Bildschirm deiner Lehrkraft ein.",
+      "go": "Mitmachen"
+    },
+    "points": {
+      "period": "Punkte aus",
+      "p": {
+        "week": "Diese Woche",
+        "month": "Diesen Monat",
+        "year": "Dieses Schuljahr",
+        "all": "Insgesamt"
+      },
+      "in": {
+        "week": "{count, plural, one {Punkt diese Woche} other {Punkte diese Woche}}",
+        "month": "{count, plural, one {Punkt diesen Monat} other {Punkte diesen Monat}}",
+        "year": "{count, plural, one {Punkt dieses Schuljahr} other {Punkte dieses Schuljahr}}",
+        "all": "{count, plural, one {Punkt bisher} other {Punkte bisher}}"
+      },
+      "none": {
+        "week": "Diese Woche noch keine Punkte.",
+        "month": "Diesen Monat noch keine Punkte.",
+        "year": "Dieses Schuljahr noch keine Punkte.",
+        "all": "Noch keine Punkte."
+      },
+      "youGot": "Ein Punkt für {reason}",
+      "classGot": "Ein Klassenpunkt für {reason}"
+    },
+    "progress": {
+      "title": "Mein Fortschritt",
+      "done": "{done} von {total} Aktivitäten erledigt",
+      "score": "{pct} im Durchschnitt",
+      "workDone": "{pct} % der Arbeit erledigt"
+    },
+    "history": {
+      "title": "Verlauf",
+      "all": "Alle ansehen",
+      "fewer": "Weniger zeigen"
+    },
+    "links": {
+      "play": "Aktivitäten spielen",
+      "read": "Geschichten lesen"
+    }
+  },
+  "study": {
+    "lead": "Mach deine eigenen Aktivitäten und übe auf deine Art.",
+    "tabs": {
+      "make": "Machen",
+      "mine": "Meine Aktivitäten"
+    },
+    "build": {
+      "title": "Eine Aktivität bauen",
+      "text": "Erzähl dem Builder deine Idee. Er baut sie mit dir."
+    },
+    "cards": {
+      "story": {
+        "name": "Geschichten-Builder",
+        "desc": "Mach aus deiner Idee ein kurzes Geschichtenvideo mit Bildern und einer Stimme.",
+        "go": "Eine Geschichte machen"
+      },
+      "notebook": {
+        "name": "Mein Heft",
+        "desc": "Schreib Notizen und zeichne. Deine Lehrkraft kann es lesen.",
+        "go": "Mein Heft öffnen"
+      },
+      "flashcards": {
+        "desc": "Dreh Karten um, lerne Wörter und teste dich selbst.",
+        "go": "Mit Karten üben"
+      },
+      "crossword": {
+        "desc": "Löse ein Beispielrätsel oder tippe den Code deiner Lehrkraft ein.",
+        "go": "Ein Kreuzworträtsel lösen"
+      },
+      "mistakeHunt": {
+        "desc": "Finde und verbessere die Fehler in einem Beispieltext oder tippe den Code deiner Lehrkraft ein.",
+        "go": "Fehler suchen"
+      },
+      "manip": {
+        "desc": "Übe die Aufgaben deiner Lehrkraft mit Plättchen, Zählern und Bruchstreifen.",
+        "go": "Arbeitsmittel öffnen"
+      },
+      "algebra": {
+        "desc": "Löse Gleichungen mit Kacheln allein oder tippe den Code deiner Lehrkraft ein.",
+        "go": "Algebra üben"
+      },
+      "typing": {
+        "desc": "Tipp schneller, ein Tier nach dem anderen.",
+        "go": "Tippen üben"
+      }
+    },
+    "mine": {
+      "empty": "Noch nichts da. Bau eine Aktivität, dann erscheint sie hier.",
+      "draft": "Nur für dich",
+      "shared": "Mit deiner Klasse geteilt",
+      "published": "Veröffentlicht"
+    }
+  },
+  "kidMe": {
+    "character": "Meine Figur bearbeiten",
+    "friendsSub": "Chat und Freundescodes",
+    "favoritesSub": "Aktivitäten, die du magst",
+    "myClass": "Meine Klasse",
+    "settingsSub": "Chat, Sprache, Farben, Passwort"
   }
 }

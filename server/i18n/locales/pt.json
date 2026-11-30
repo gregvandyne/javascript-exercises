@@ -85,7 +85,8 @@
     "classroom": "Minha sala",
     "live": "Ao vivo",
     "tools": "Ferramentas de ensino",
-    "toolsTab": "Ferramentas"
+    "toolsTab": "Ferramentas",
+    "study": "Ferramentas de estudo"
   },
   "errors": {
     "goHome": "Ir para o início",
@@ -3207,7 +3208,7 @@
     },
     "live-join": {
       "signIn": "Entrar",
-      "classCode": "Esse é um código de turma, não de atividade! Códigos de turma vão na sua página Minhas turmas.",
+      "classCode": "Esse é um código de turma, não de atividade! Códigos de turma vão no seu Início, em Entrar em uma turma.",
       "classCodeLink": "Entrar na minha turma"
     },
     "live-play": {
@@ -7048,8 +7049,8 @@
       "moved": "{name} agora está em {class}",
       "reprint": "Novos cartões de acesso para a turma",
       "reprintConfirm": "{count, plural, one {Gerar uma nova senha para # aluno com conta da escola?} other {Gerar novas senhas para # alunos com contas da escola?}} As senhas antigas deixam de funcionar, e as sessões abertas são encerradas.",
-      "joinCodeTextOn": "Os alunos digitam este código na página Minhas turmas (Eu → Minhas turmas). Alunos com conta da escola {school} entram na hora; alunos com conta própria na Oomba Academy esperam a sua aprovação.",
-      "joinCodeTextOff": "Alunos com conta da escola {school} digitam este código na página Minhas turmas para entrar na hora.",
+      "joinCodeTextOn": "Os alunos digitam este código no Início deles (Entrar em uma turma). Quem tem conta escolar de {school} entra na hora; quem usa a própria conta da Oomba Academy espera você aprovar.",
+      "joinCodeTextOff": "Alunos com conta escolar de {school} digitam este código no Início deles (Entrar em uma turma) e entram na hora.",
       "noTeacher": "Esta turma ainda não tem professor. Adicione um abaixo.",
       "removeTeacherConfirm": "Tirar {name} desta turma? A turma sai da página Minhas turmas dessa pessoa.",
       "leave": "Sair desta turma",
@@ -17274,6 +17275,15 @@
         "pictures": "Suas figuras, em ordem",
         "usesPassword": "Digite sua senha",
         "usesGoogle": "Use Entrar com o Google"
+      },
+      "mine": {
+        "pickTitle": "Qual turma?",
+        "pickLead": "Escolha sua turma para abrir sua carteira.",
+        "liveNow": "Agora",
+        "none": "Sua turma ainda não tem carteiras",
+        "noneText": "Sua carteira aparece aqui quando seu professor usar o Hub com sua turma.",
+        "home": "Ir para o Início",
+        "other": "Outra pessoa? Entrar com um código de turma"
       }
     },
     "handout": {
@@ -17866,5 +17876,125 @@
       "open": "Abrir",
       "empty": "Ainda não há nada. O que você criar aparece aqui, do mais recente ao mais antigo."
     }
+  },
+  "kidHome": {
+    "hi": "Oi, {name}!",
+    "todo": {
+      "title": "Para fazer",
+      "start": "Começar",
+      "keepGoing": "Continuar",
+      "allDone": "Tudo feito!",
+      "allDoneText": "Não há nada para fazer agora. Muito bem!"
+    },
+    "desk": {
+      "title": "Minha carteira",
+      "open": "Abrir minha carteira",
+      "onNow": "{class} já começou",
+      "waiting": "Seu professor está esperando por você.",
+      "off": "Sua turma não começou. Sua carteira abre quando seu professor começar a aula."
+    },
+    "join": {
+      "title": "Entrar numa atividade ao vivo",
+      "hint": "Digite o código que aparece na tela do seu professor.",
+      "go": "Entrar"
+    },
+    "points": {
+      "period": "Pontos de",
+      "p": {
+        "week": "Esta semana",
+        "month": "Este mês",
+        "year": "Este ano letivo",
+        "all": "Desde o início"
+      },
+      "in": {
+        "week": "{count, plural, one {ponto esta semana} other {pontos esta semana}}",
+        "month": "{count, plural, one {ponto este mês} other {pontos este mês}}",
+        "year": "{count, plural, one {ponto este ano letivo} other {pontos este ano letivo}}",
+        "all": "{count, plural, one {ponto até agora} other {pontos até agora}}"
+      },
+      "none": {
+        "week": "Ainda não há pontos esta semana.",
+        "month": "Ainda não há pontos este mês.",
+        "year": "Ainda não há pontos este ano letivo.",
+        "all": "Ainda não há pontos."
+      },
+      "youGot": "Um ponto por {reason}",
+      "classGot": "Um ponto da turma por {reason}"
+    },
+    "progress": {
+      "title": "Meu progresso",
+      "done": "{done} de {total} atividades feitas",
+      "score": "{pct} de média",
+      "workDone": "{pct}% do trabalho feito"
+    },
+    "history": {
+      "title": "Histórico",
+      "all": "Ver tudo",
+      "fewer": "Ver menos"
+    },
+    "links": {
+      "play": "Jogar atividades",
+      "read": "Ler histórias"
+    }
+  },
+  "study": {
+    "lead": "Crie suas próprias atividades e pratique do seu jeito.",
+    "tabs": {
+      "make": "Criar",
+      "mine": "Minhas atividades"
+    },
+    "build": {
+      "title": "Criar uma atividade",
+      "text": "Conte sua ideia ao Builder. Ele cria com você."
+    },
+    "cards": {
+      "story": {
+        "name": "Criador de histórias",
+        "desc": "Transforme sua ideia num vídeo curto de história com imagens e uma voz.",
+        "go": "Criar uma história"
+      },
+      "notebook": {
+        "name": "Meu caderno",
+        "desc": "Escreva notas e desenhe. Seu professor pode ler.",
+        "go": "Abrir meu caderno"
+      },
+      "flashcards": {
+        "desc": "Vire cartões, aprenda palavras e teste a si mesmo.",
+        "go": "Praticar com cartões"
+      },
+      "crossword": {
+        "desc": "Resolva uma cruzadinha de exemplo ou digite o código que seu professor deu.",
+        "go": "Resolver uma cruzadinha"
+      },
+      "mistakeHunt": {
+        "desc": "Encontre e corrija os erros de um texto de exemplo ou digite o código do seu professor.",
+        "go": "Caçar erros"
+      },
+      "manip": {
+        "desc": "Pratique as tarefas do seu professor com blocos, fichas e barras de frações.",
+        "go": "Abrir Materiais manipuláveis"
+      },
+      "algebra": {
+        "desc": "Resolva equações com peças sozinho ou digite o código do seu professor.",
+        "go": "Praticar álgebra"
+      },
+      "typing": {
+        "desc": "Digite mais rápido, um animal de cada vez.",
+        "go": "Praticar digitação"
+      }
+    },
+    "mine": {
+      "empty": "Nada ainda. Crie uma atividade e ela aparece aqui.",
+      "draft": "Só você",
+      "shared": "Compartilhada com sua turma",
+      "published": "Publicada"
+    }
+  },
+  "kidMe": {
+    "character": "Editar meu personagem",
+    "friendsSub": "Chat e códigos de amigo",
+    "favoritesSub": "Atividades que você curtiu",
+    "myClass": "Minha turma",
+    "settingsSub": "Chat, idioma, cores, senha"
   }
 }

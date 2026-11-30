@@ -84,7 +84,8 @@
     "classroom": "教室",
     "live": "直播",
     "tools": "教學工具",
-    "toolsTab": "工具"
+    "toolsTab": "工具",
+    "study": "學習工具"
   },
   "errors": {
     "goHome": "回首頁",
@@ -3206,7 +3207,7 @@
     },
     "live-join": {
       "signIn": "登入",
-      "classCode": "這是班級代碼，不是活動代碼！班級代碼要輸入在「我的班級」頁面。",
+      "classCode": "這是班級代碼，不是活動代碼!班級代碼要在「首頁」的「加入班級」輸入。",
       "classCodeLink": "加入我的班級"
     },
     "live-play": {
@@ -7046,8 +7047,8 @@
       "moved": "已將 {name} 移到 {class}",
       "reprint": "重新產生全班的登入卡",
       "reprintConfirm": "{count, plural, other {要為 # 位使用學校帳號的學生產生新密碼嗎？}}舊密碼將會失效，他們也會被登出。",
-      "joinCodeTextOn": "學生在「我的班級」頁面（我的 → 我的班級）輸入這組代碼。擁有 {school} 學校帳號的學生會立即加入；使用自己 Oomba Academy 帳號的學生則需等你核准。",
-      "joinCodeTextOff": "擁有 {school} 學校帳號的學生在「我的班級」頁面輸入這組代碼，就能立即加入。",
+      "joinCodeTextOn": "學生在自己的「首頁」(加入班級)輸入這個代碼。有{school}學校帳號的學生會馬上加入;用自己 Oomba Academy 帳號的學生要等你核准。",
+      "joinCodeTextOff": "有{school}學校帳號的學生在自己的「首頁」(加入班級)輸入這個代碼，就會馬上加入。",
       "noTeacher": "這個班級還沒有老師，請在下方新增。",
       "removeTeacherConfirm": "要將 {name} 從這個班級移除嗎？這個班級會從對方的「我的班級」中消失。",
       "leave": "退出這個班級",
@@ -17272,6 +17273,15 @@
         "pictures": "你的圖案（依順序）",
         "usesPassword": "輸入你的密碼",
         "usesGoogle": "使用「以 Google 登入」"
+      },
+      "mine": {
+        "pickTitle": "哪一班?",
+        "pickLead": "選你的班級，打開你的書桌。",
+        "liveNow": "上課中",
+        "none": "你的班級還沒有書桌",
+        "noneText": "老師在班上使用 Hub 時，你的書桌就會出現在這裡。",
+        "home": "回首頁",
+        "other": "是別人嗎?用班級代碼登入"
       }
     },
     "handout": {
@@ -17864,5 +17874,125 @@
       "open": "開啟",
       "empty": "這裡還沒有東西。你做的東西會顯示在這裡，最新的在前面。"
     }
+  },
+  "kidHome": {
+    "hi": "嗨，{name}!",
+    "todo": {
+      "title": "待辦",
+      "start": "開始",
+      "keepGoing": "繼續",
+      "allDone": "全部完成!",
+      "allDoneText": "現在沒有要做的事。做得好!"
+    },
+    "desk": {
+      "title": "我的書桌",
+      "open": "打開我的書桌",
+      "onNow": "{class}正在上課",
+      "waiting": "老師在等你。",
+      "off": "現在沒有在上課。老師開始上課時，你的書桌就會打開。"
+    },
+    "join": {
+      "title": "加入即時活動",
+      "hint": "輸入老師螢幕上的代碼。",
+      "go": "加入"
+    },
+    "points": {
+      "period": "分數期間",
+      "p": {
+        "week": "本週",
+        "month": "本月",
+        "year": "本學年",
+        "all": "全部"
+      },
+      "in": {
+        "week": "{count, plural, other {分(本週)}}",
+        "month": "{count, plural, other {分(本月)}}",
+        "year": "{count, plural, other {分(本學年)}}",
+        "all": "{count, plural, other {分(到目前為止)}}"
+      },
+      "none": {
+        "week": "本週還沒有分數。",
+        "month": "本月還沒有分數。",
+        "year": "本學年還沒有分數。",
+        "all": "還沒有分數。"
+      },
+      "youGot": "因為{reason}得到 1 分",
+      "classGot": "全班因為{reason}得到 1 分"
+    },
+    "progress": {
+      "title": "我的進度",
+      "done": "完成 {done}／{total} 個活動",
+      "score": "平均 {pct}",
+      "workDone": "完成 {pct}% 的功課"
+    },
+    "history": {
+      "title": "紀錄",
+      "all": "看全部",
+      "fewer": "顯示較少"
+    },
+    "links": {
+      "play": "玩活動",
+      "read": "讀故事"
+    }
+  },
+  "study": {
+    "lead": "做你自己的活動，用你的方式練習。",
+    "tabs": {
+      "make": "製作",
+      "mine": "我的活動"
+    },
+    "build": {
+      "title": "做一個活動",
+      "text": "把你的點子告訴 Builder，它會和你一起做。"
+    },
+    "cards": {
+      "story": {
+        "name": "故事製作器",
+        "desc": "把你的點子變成有圖片和聲音的短故事影片。",
+        "go": "做一個故事"
+      },
+      "notebook": {
+        "name": "我的筆記本",
+        "desc": "寫筆記、畫畫。老師可以看。",
+        "go": "打開我的筆記本"
+      },
+      "flashcards": {
+        "desc": "翻卡片、學單字、考考自己。",
+        "go": "用卡片練習"
+      },
+      "crossword": {
+        "desc": "解一個範例填字遊戲，或輸入老師給你的代碼。",
+        "go": "玩填字遊戲"
+      },
+      "mistakeHunt": {
+        "desc": "找出並改正範例短文裡的錯誤，或輸入老師的代碼。",
+        "go": "找錯誤"
+      },
+      "manip": {
+        "desc": "用積木、計數片和分數條練習老師出的題目。",
+        "go": "打開操作教具"
+      },
+      "algebra": {
+        "desc": "自己用磁磚解方程式，或輸入老師的代碼。",
+        "go": "練習代數"
+      },
+      "typing": {
+        "desc": "跟著動物一關一關，打字越打越快。",
+        "go": "練習打字"
+      }
+    },
+    "mine": {
+      "empty": "還沒有。做一個活動，它就會出現在這裡。",
+      "draft": "只有你",
+      "shared": "和全班分享",
+      "published": "已發布"
+    }
+  },
+  "kidMe": {
+    "character": "修改我的角色",
+    "friendsSub": "聊天和好友代碼",
+    "favoritesSub": "你喜歡的活動",
+    "myClass": "我的班級",
+    "settingsSub": "聊天、語言、顏色、密碼"
   }
 }

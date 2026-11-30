@@ -85,7 +85,8 @@
     "classroom": "La mia classe",
     "live": "Live",
     "tools": "Strumenti didattici",
-    "toolsTab": "Strumenti"
+    "toolsTab": "Strumenti",
+    "study": "Strumenti di studio"
   },
   "errors": {
     "goHome": "Torna alla home",
@@ -3207,7 +3208,7 @@
     },
     "live-join": {
       "signIn": "Accedi",
-      "classCode": "Questo è un codice di classe, non un codice di attività! I codici di classe si scrivono nella pagina Le mie classi.",
+      "classCode": "Questo è un codice di classe, non un codice di attività! I codici di classe si scrivono nella tua Home, sotto Entra in una classe.",
       "classCodeLink": "Entra nella mia classe"
     },
     "live-play": {
@@ -7047,8 +7048,8 @@
       "moved": "{name} ora è in {class}",
       "reprint": "Nuove schede di accesso per la classe",
       "reprintConfirm": "{count, plural, one {Creare una nuova password per # studente con account scolastico? La vecchia password smetterà di funzionare e lo studente verrà disconnesso.} other {Creare nuove password per # studenti con account scolastico? Le vecchie password smetteranno di funzionare e gli studenti verranno disconnessi.}}",
-      "joinCodeTextOn": "Gli studenti scrivono questo codice nella pagina Le mie classi (Io → Le mie classi). Chi ha un account scolastico di {school} entra subito; chi ha un account personale di Oomba Academy aspetta la sua approvazione.",
-      "joinCodeTextOff": "Gli studenti con un account scolastico di {school} scrivono questo codice nella pagina Le mie classi ed entrano subito.",
+      "joinCodeTextOn": "Gli studenti scrivono questo codice nella loro Home (Entra in una classe). Chi ha un account scolastico di {school} entra subito; chi usa il proprio account Oomba Academy aspetta la tua approvazione.",
+      "joinCodeTextOff": "Gli studenti con un account scolastico di {school} scrivono questo codice nella loro Home (Entra in una classe) ed entrano subito.",
       "noTeacher": "Questa classe non ha ancora un insegnante. Ne aggiunga uno qui sotto.",
       "removeTeacherConfirm": "Togliere {name} da questa classe? La classe sparirà dalla pagina Le mie classi di {name}.",
       "leave": "Lascia questa classe",
@@ -17273,6 +17274,15 @@
         "pictures": "Le tue immagini, in ordine",
         "usesPassword": "Scrivi la tua password",
         "usesGoogle": "Usa Accedi con Google"
+      },
+      "mine": {
+        "pickTitle": "Quale classe?",
+        "pickLead": "Scegli la tua classe per aprire il tuo banco.",
+        "liveNow": "In corso",
+        "none": "La tua classe non ha ancora banchi",
+        "noneText": "Il tuo banco comparirà qui quando l’insegnante userà il Hub con la tua classe.",
+        "home": "Vai alla Home",
+        "other": "Qualcun altro? Entra con un codice di classe"
       }
     },
     "handout": {
@@ -17865,5 +17875,125 @@
       "open": "Apri",
       "empty": "Non c’è ancora niente. Quello che crei compare qui, dal più recente."
     }
+  },
+  "kidHome": {
+    "hi": "Ciao, {name}!",
+    "todo": {
+      "title": "Da fare",
+      "start": "Inizia",
+      "keepGoing": "Continua",
+      "allDone": "Tutto fatto!",
+      "allDoneText": "Per ora non c’è niente da fare. Ottimo lavoro!"
+    },
+    "desk": {
+      "title": "Il mio banco",
+      "open": "Apri il mio banco",
+      "onNow": "{class} è iniziata",
+      "waiting": "Il tuo insegnante ti sta aspettando.",
+      "off": "La tua classe non è ancora iniziata. Il tuo banco si apre quando l’insegnante inizia la lezione."
+    },
+    "join": {
+      "title": "Entra in un’attività dal vivo",
+      "hint": "Scrivi il codice che vedi sullo schermo dell’insegnante.",
+      "go": "Entra"
+    },
+    "points": {
+      "period": "Punti di",
+      "p": {
+        "week": "Questa settimana",
+        "month": "Questo mese",
+        "year": "Quest’anno scolastico",
+        "all": "Da sempre"
+      },
+      "in": {
+        "week": "{count, plural, one {punto questa settimana} other {punti questa settimana}}",
+        "month": "{count, plural, one {punto questo mese} other {punti questo mese}}",
+        "year": "{count, plural, one {punto quest’anno scolastico} other {punti quest’anno scolastico}}",
+        "all": "{count, plural, one {punto finora} other {punti finora}}"
+      },
+      "none": {
+        "week": "Ancora nessun punto questa settimana.",
+        "month": "Ancora nessun punto questo mese.",
+        "year": "Ancora nessun punto quest’anno scolastico.",
+        "all": "Ancora nessun punto."
+      },
+      "youGot": "Un punto per {reason}",
+      "classGot": "Un punto di classe per {reason}"
+    },
+    "progress": {
+      "title": "I miei progressi",
+      "done": "{done} attività fatte su {total}",
+      "score": "{pct} di media",
+      "workDone": "{pct}% del lavoro fatto"
+    },
+    "history": {
+      "title": "Cronologia",
+      "all": "Vedi tutto",
+      "fewer": "Mostra meno"
+    },
+    "links": {
+      "play": "Gioca alle attività",
+      "read": "Leggi storie"
+    }
+  },
+  "study": {
+    "lead": "Crea le tue attività ed esercitati a modo tuo.",
+    "tabs": {
+      "make": "Crea",
+      "mine": "Le mie attività"
+    },
+    "build": {
+      "title": "Crea un’attività",
+      "text": "Racconta la tua idea al Builder. La crea con te."
+    },
+    "cards": {
+      "story": {
+        "name": "Crea storie",
+        "desc": "Trasforma la tua idea in un breve video con immagini e una voce.",
+        "go": "Crea una storia"
+      },
+      "notebook": {
+        "name": "Il mio quaderno",
+        "desc": "Scrivi appunti e disegna. Il tuo insegnante può leggerlo.",
+        "go": "Apri il mio quaderno"
+      },
+      "flashcards": {
+        "desc": "Gira le carte, impara parole e mettiti alla prova.",
+        "go": "Esercitati con le carte"
+      },
+      "crossword": {
+        "desc": "Risolvi un cruciverba di esempio, o scrivi il codice che ti ha dato l’insegnante.",
+        "go": "Risolvi un cruciverba"
+      },
+      "mistakeHunt": {
+        "desc": "Trova e correggi gli errori in un testo di esempio, o scrivi il codice dell’insegnante.",
+        "go": "Caccia agli errori"
+      },
+      "manip": {
+        "desc": "Esercitati con le attività dell’insegnante usando blocchi, gettoni e strisce delle frazioni.",
+        "go": "Apri i materiali"
+      },
+      "algebra": {
+        "desc": "Risolvi equazioni con le tessere da solo, o scrivi il codice dell’insegnante.",
+        "go": "Esercitati in algebra"
+      },
+      "typing": {
+        "desc": "Scrivi più veloce alla tastiera, un animale alla volta.",
+        "go": "Esercitati a scrivere"
+      }
+    },
+    "mine": {
+      "empty": "Ancora niente. Crea un’attività e comparirà qui.",
+      "draft": "Solo tu",
+      "shared": "Condivisa con la tua classe",
+      "published": "Pubblicata"
+    }
+  },
+  "kidMe": {
+    "character": "Modifica il mio personaggio",
+    "friendsSub": "Chat e codici amico",
+    "favoritesSub": "Le attività che ti piacciono",
+    "myClass": "La mia classe",
+    "settingsSub": "Chat, lingua, colori, password"
   }
 }

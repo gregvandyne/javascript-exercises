@@ -85,7 +85,8 @@
     "classroom": "Classroom",
     "live": "Live",
     "tools": "Teaching tools",
-    "toolsTab": "Tools"
+    "toolsTab": "Tools",
+    "study": "Study tools"
   },
   "errors": {
     "goHome": "Go home",
@@ -3279,7 +3280,7 @@
     },
     "live-join": {
       "signIn": "Sign in",
-      "classCode": "That's a class code, not an activity code! Class codes go on your My classes page.",
+      "classCode": "That's a class code, not an activity code! Type class codes on your Home, under Join a class.",
       "classCodeLink": "Join my class"
     },
     "live-play": {
@@ -8003,8 +8004,8 @@
       "moved": "{name} moved to {class}",
       "reprint": "New login cards for the class",
       "reprintConfirm": "{count, plural, one {Make a new password for # student with a school account?} other {Make new passwords for # students with school accounts?}} Their old passwords stop working and they'll be signed out.",
-      "joinCodeTextOn": "Students type this code on their My classes page (Me → My classes). Students with a school account from {school} join straight away; students with their own Oomba Academy account wait for you to approve them.",
-      "joinCodeTextOff": "Students with a school account from {school} type this code on their My classes page to join straight away.",
+      "joinCodeTextOn": "Students type this code on their Home (Join a class). Students with a school account from {school} join straight away; students with their own Oomba Academy account wait for you to approve them.",
+      "joinCodeTextOff": "Students with a school account from {school} type this code on their Home (Join a class) to join straight away.",
       "noTeacher": "This class has no teacher yet. Add one below.",
       "removeTeacherConfirm": "Take {name} off this class? It leaves their My classes.",
       "leave": "Leave this class",
@@ -18734,6 +18735,15 @@
         "pictures": "Your pictures, in order",
         "usesPassword": "Type your password",
         "usesGoogle": "Use Sign in with Google"
+      },
+      "mine": {
+        "pickTitle": "Which class?",
+        "pickLead": "Pick your class to open your desk.",
+        "liveNow": "On now",
+        "none": "Your class has no desks yet",
+        "noneText": "Your desk shows up here when your teacher uses the Hub with your class.",
+        "home": "Go to Home",
+        "other": "Someone else? Sign in with a class code"
       }
     },
     "handout": {
@@ -19480,5 +19490,125 @@
       "open": "Open",
       "empty": "Nothing here yet. What you make shows up here, newest first."
     }
+  },
+  "kidHome": {
+    "hi": "Hi, {name}!",
+    "todo": {
+      "title": "To do",
+      "start": "Start",
+      "keepGoing": "Keep going",
+      "allDone": "All done!",
+      "allDoneText": "Nothing to do right now. Great work!"
+    },
+    "desk": {
+      "title": "My desk",
+      "open": "Open my desk",
+      "onNow": "{class} is on now",
+      "waiting": "Your teacher is waiting for you.",
+      "off": "Your class isn't on right now. Your desk opens when your teacher starts class."
+    },
+    "join": {
+      "title": "Join a live activity",
+      "hint": "Type the code on your teacher's screen.",
+      "go": "Join"
+    },
+    "points": {
+      "period": "Points from",
+      "p": {
+        "week": "This week",
+        "month": "This month",
+        "year": "This school year",
+        "all": "All time"
+      },
+      "in": {
+        "week": "{count, plural, one {point this week} other {points this week}}",
+        "month": "{count, plural, one {point this month} other {points this month}}",
+        "year": "{count, plural, one {point this school year} other {points this school year}}",
+        "all": "{count, plural, one {point so far} other {points so far}}"
+      },
+      "none": {
+        "week": "No points yet this week.",
+        "month": "No points yet this month.",
+        "year": "No points yet this school year.",
+        "all": "No points yet."
+      },
+      "youGot": "A point for {reason}",
+      "classGot": "A class point for {reason}"
+    },
+    "progress": {
+      "title": "My progress",
+      "done": "{done} of {total} activities done",
+      "score": "{pct} average score",
+      "workDone": "{pct}% of the work done"
+    },
+    "history": {
+      "title": "History",
+      "all": "See all",
+      "fewer": "Show fewer"
+    },
+    "links": {
+      "play": "Play activities",
+      "read": "Read stories"
+    }
+  },
+  "study": {
+    "lead": "Make your own activities, and practice your own way.",
+    "tabs": {
+      "make": "Make",
+      "mine": "My activities"
+    },
+    "build": {
+      "title": "Build an activity",
+      "text": "Tell the Builder your idea. It makes it with you."
+    },
+    "cards": {
+      "story": {
+        "name": "Story Builder",
+        "desc": "Turn your idea into a short story video with pictures and a voice.",
+        "go": "Make a story"
+      },
+      "notebook": {
+        "name": "My notebook",
+        "desc": "Write notes and draw. Your teacher can read it.",
+        "go": "Open my notebook"
+      },
+      "flashcards": {
+        "desc": "Flip cards, learn words and test yourself.",
+        "go": "Practice with cards"
+      },
+      "crossword": {
+        "desc": "Solve a sample crossword, or type the code your teacher gave you.",
+        "go": "Solve a crossword"
+      },
+      "mistakeHunt": {
+        "desc": "Find and fix the mistakes in a sample passage, or type your teacher's code.",
+        "go": "Hunt for mistakes"
+      },
+      "manip": {
+        "desc": "Practice the tasks your teacher made with blocks, counters and fraction bars.",
+        "go": "Open Manipulatives"
+      },
+      "algebra": {
+        "desc": "Solve equations with tiles on your own, or type your teacher's code.",
+        "go": "Practice algebra"
+      },
+      "typing": {
+        "desc": "Get faster at typing, one animal at a time.",
+        "go": "Practice typing"
+      }
+    },
+    "mine": {
+      "empty": "Nothing yet. Build an activity and it shows up here.",
+      "draft": "Only you",
+      "shared": "Shared with your class",
+      "published": "Published"
+    }
+  },
+  "kidMe": {
+    "character": "Edit my character",
+    "friendsSub": "Chat and friend codes",
+    "favoritesSub": "Activities you loved",
+    "myClass": "My class",
+    "settingsSub": "Chat, language, colors, password"
   }
 }
