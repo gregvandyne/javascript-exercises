@@ -84,7 +84,7 @@ h1{margin:0;font-size:76px;line-height:1.04;letter-spacing:-.035em;font-weight:8
 p{margin:22px 0 0;font-size:31px;color:#cfe9d9;font-weight:500}
 .word{display:block;margin:40px auto 0;height:28px;width:auto;color:#a8a596}
 .cta{display:inline-block;margin-top:34px;font-size:26px;font-weight:750;background:#66c792;color:#11140f;border-radius:999px;padding:14px 34px}
-</style></head><body><div><div class="logo">${BRAND.mark}</div><h1>${title}</h1><p>${sub}</p>${end ? '<span class="cta">oomba.ai/plans</span>' : BRAND.word}</div></body></html>`;
+</style></head><body><div><div class="logo">${BRAND.mark}</div><h1>${title}</h1><p>${sub}</p>${end ? '<span class="cta">oomba.ai/teachers</span>' : BRAND.word}</div></body></html>`;
 const capHtml = text => `<!doctype html><html><head><meta charset="utf-8"><style>${FONT}
 html,body{margin:0;width:${W}px;height:${CAP}px;overflow:hidden;background:#FBF6E6}
 body{display:flex;align-items:center;gap:16px;padding:0 34px;box-sizing:border-box;border-top:1.5px solid #E6DFC8;font-family:Brico,system-ui,sans-serif}
