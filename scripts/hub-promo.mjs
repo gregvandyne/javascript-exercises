@@ -89,6 +89,9 @@ async function seed(R) {
   });
   // Tables of 4: six tables, two rows of three (a full room that fits a 16:9 frame).
   H.saveSeats(T, cls, { preset: 'pods', seats: {} });
+  // every student is Here in the room today (taken by the teacher), so the board may show their screens (since #735 a
+  // screen is watched only in the room or when the student allows it: services/homeroom-watch.js seeOf)
+  { const AT = await import(R + 'server/services/homeroom-attendance.js'); for (const k of kids) AT.mark(T, cls, k.id, 'present'); }
   const L = await import(R + 'public/js/homeroom-seats.js');
   const at = L.layout('pods', kids.length);
   H.saveSeats(T, cls, { preset: 'pods', seats: Object.fromEntries(kids.map((k, i) => [k.id, at[i]])) });
@@ -492,10 +495,14 @@ async function film({ open, ctxs, errors, W0, BASE }) {
   await me.click('.hr-handsbtn').catch(() => {});
 
   // 4. The day plan's Now bar
-  const startBox = await boxOf('#hr-plan');
+  // (since #775 the plan is the rail's Plan drawer: Start there; the Now bar is in the top row, #hr-plan; then the
+  // Lessons drawer again, as the board was)
+  await me.click('[data-hrrail="plan"]'); await page.waitForSelector('#hr-planmenu [data-hrplan="start"]');
+  const startBox = await boxOf('#hr-planmenu [data-hrplan="start"]');
   mark('plan-go');
-  await me.click('#hr-plan [data-hrplan="start"]');
+  await me.click('#hr-planmenu [data-hrplan="start"]');
   await page.waitForFunction(() => /Now/.test(document.querySelector('#hr-plan')?.textContent || ''), null, { timeout: 10000 });
+  await me.click('[data-hrrail="lessons"]'); await page.waitForSelector('#hr-panel [data-csubj="live"]');
   mark('plan', frameOn(union(startBox, await boxOf('#hr-plan .hr-pp-run, #hr-plan .hr-pp-act', true)), 1.5, 900));
   await page.waitForTimeout(1200);
   await shoot('06-now', frameOn(await boxOf('#hr-plan .hr-pp-run, #hr-plan .hr-pp-act', true), 1.5, 900), 'Your day, on track.', { mint: 'on track.', place: 'bl' });
@@ -522,13 +529,13 @@ async function film({ open, ctxs, errors, W0, BASE }) {
   mark('lgbar');
   const join = mice.map(m => m.go('#hd-lgbar [data-lgjoin]', 'hover', undefined, true));
   await Promise.all(join); await page.waitForTimeout(3500);
-  await shoot('07-join', cams.mid, 'Games in one tap.', { mint: 'one tap.' });
+  await shoot('07-join', cams.mid, 'Live activities in one tap.', { mint: 'one tap.' });
   mark('join');
   await Promise.all(mice.map((m, i) => m.go('#hd-lgbar [data-lgjoin]', 'click', 60 + (i % 5) * 140, true)));
   await page.waitForFunction(() => /\b(2[0-4]) joined/.test(document.querySelector('#hr-lgpill')?.textContent || ''), null, { timeout: 30000 }).catch(() => {});
   mark('joined', frameOn(await boxOf('#hr-lgpill'), 1.8, 900));
   await page.waitForTimeout(4000);
-  await shoot('07b-joined', frameOn(await boxOf('#hr-lgpill'), 1.8, 900), 'Games in one tap.', { mint: 'one tap.' });
+  await shoot('07b-joined', frameOn(await boxOf('#hr-lgpill'), 1.8, 900), 'Live activities in one tap.', { mint: 'one tap.' });
 
   // 6. Ask Oomba
   mark('oomba-go');
@@ -603,7 +610,7 @@ const LINES = [
   ['Hand out anything.', 'anything.', 6, 9, 'bl'],
   ['Hands up, sorted.', 'sorted.', 9, 12, 'tl'],
   ['Your day, on track.', 'on track.', 12, 14, 'bl'],
-  ['Games in one tap.', 'one tap.', 15, 18, 'bl'],
+  ['Live activities in one tap.', 'one tap.', 15, 18, 'bl'],
   ['Just ask Oomba.', 'Oomba.', 18, 22, 'bl'],
 ];
 const END_LINE = 'The one classroom tool for everything. The Hub. Free for every teacher.';
