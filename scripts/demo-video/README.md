@@ -37,8 +37,8 @@ The recording scripts launch the pre-installed Chromium (`scripts/chromium.js`: 
      (live games start there: `server/services/live-start.js`): the Hub's room of desks, More > Host a live lesson, the
      layer's setup (Brain Board, the class's level, two teams), the room opening in the layer, Share (code and QR, so
      guests join with a made-up name), a phone joining, the teacher opening a tile, everyone answering and the team
-     scores. The live server needs the Hub on for DemoTeacher: add `HOMEROOM=1 HOMEROOM_USERS='*'` to its command. A room
-     left open by an earlier run is ended. Seed both data folders from the checkout you record from, so the games (and
+     scores. The live server needs the Hub on for DemoTeacher: add `HOMEROOM=1 HOMEROOM_USERS='*'` to its command. Restart
+     it before each run: a room still open from an earlier run opens as itself in the Hub instead of the setup. Seed both data folders from the checkout you record from, so the games (and
      their CSS) are the current ones
    - `DEMO_STUDIO=<id> node scripts/demo-video/rec-safety.mjs land` - sign-up with a made-up name, a friend code, the
      publish choices, recorded in the band's shape like the games (the sign-up form opens at its fields)
