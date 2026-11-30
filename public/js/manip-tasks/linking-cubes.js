@@ -109,7 +109,13 @@ export const TASKS = [
           { t: 'sticks', on: 'Way 1', sizes: [a, n - a], say: `On Way 1, make a stick of ${a} and a stick of ${n - a}.` },
           { t: 'twoSticks', on: 'Way 2', n, not: [a, n - a], say: `On Way 2, make two sticks that are ${n} in all, split a new way.` }] },
         hints: ['Drag a cube onto the mat, then tap the palette: the next cubes join it in a stick.', `Way 2: try a stick of ${b} and a stick of ${n - b}.`, `${a} + ${n - a} = ${n} and ${b} + ${n - b} = ${n}.`],
-        explain: `${a} and ${n - a} make ${n}, and so do ${b} and ${n - b}. However you break the stick, it is still ${n} cubes.`,
+        // (Way 2 is any other split: the explanation names the student's own sticks)
+        explain: `${a} and ${n - a} make ${n}, and so do other splits, for example ${b} and ${n - b}. However you break the stick, it is still ${n} cubes.`,
+        explainFrom: board => {
+          const two = sticksOf(cubesOf(board, 'Way 2')).sticks.map(s => s.length);
+          if (two.length !== 2 || two[0] + two[1] !== n) return null;
+          return `${a} and ${n - a} make ${n}, and so do ${two[0]} and ${two[1]}. However you break the stick, it is still ${n} cubes.`;
+        },
         solution: { board: solvedWith(setup, [...sticksOn(o1, [run(k1, a), run(k2, n - a)]), ...sticksOn(o2, [run(k1, b), run(k2, n - b)])]) },
       };
     }),

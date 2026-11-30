@@ -14,7 +14,7 @@ import { iconHtml } from '/js/icons.js';
 import { oombaMark } from '/js/oomba-chat.js';
 import { readAloud, stopReading } from '/js/tts.js';
 import { taskOf, variation, check } from '/js/manip-tasks.js';
-import { nextSeed, sigOf } from '/js/manip-task-kit.js';
+import { nextSeed, sigOf, explainOf } from '/js/manip-task-kit.js';
 import { boxesOf, bbox, WORLD } from '/js/manip-board.js';
 
 const tp = (k, v) => t(`js.manip-task-play.${k}`, v);
@@ -79,10 +79,14 @@ export function mountPractice(el, ctx, opts) {
     const acts = locked ? '' : `${btn('btn btn-primary mp-probcheck', `data-pp="check"${P.busy ? ' disabled' : ''}`, `${iconHtml('✓', { size: 18 })} ${esc(P.busy ? tp('checking') : tp('check'))}`)}${P.hints < P.v.hints.length ? btn('btn mp-probhint', `data-pp="hint" aria-label="${esc(tp('hint'))}"`, `${iconHtml('💡', { size: 18 })}<span class="mp-probbtnt"> ${esc(tp('hint'))}</span>`) : ''}`;
     return `${build}${box}${choice}<span class="mp-probacts">${acts}</span>`;
   }
+  /** The explanation (docs/decisions.md "Manipulatives: explanations match the student's boards"): after a right Check,
+   *  the one built from the board the student checked (manip-task-kit.js explainOf, kept with the result); else the
+   *  task's general one, which never claims to be about the student's answer. The card and Read to me use the same. */
+  const whyText = () => (P.result && P.result.correct && P.result.explain) || P.v.explain;
   function sayHtml() {
     const r = P.result, v = P.v, shown = v.hints.slice(0, P.hints), out = P.hints >= v.hints.length;
     const hints = shown.length ? `<ol class="mp-probhints">${shown.map((h, k) => `<li><b>${esc(tp('hintN', { n: k + 1 }))}</b> ${esc(h)}</li>`).join('')}</ol>` : '';
-    const explain = (r && r.correct) || out ? `<p class="mp-probexplain">${iconHtml('💡', { size: 18 })} ${esc(v.explain)}</p>` : '';
+    const explain = (r && r.correct) || out ? `<p class="mp-probexplain">${iconHtml('💡', { size: 18 })} ${esc(whyText())}</p>` : '';
     // a set: Next question once it is right, or every hint was shown
     const left = P.mode === 'set' ? [...P.set.marks].filter((m, k) => m === '-' && k !== P.i).length : 0;
     const next = P.mode === 'set' && ((r && r.correct) || out) ? `<p class="row mp-probnav">${btn('btn btn-primary', 'data-pp="next"', esc(left ? tp('next') : tp('finish')))}</p>` : '';
@@ -122,26 +126,27 @@ export function mountPractice(el, ctx, opts) {
   const work = () => ({ board: ctx.board(), box: P.typed, choice: P.picked });
   async function doCheck() {
     if (P.busy || (P.result && P.result.correct)) return;
-    const a = P.v.answer;
+    const a = P.v.answer, w = work();
     if (a.box && !P.typed.trim() && !a.board) { P.result = { correct: false, feedback: tp('typeFirst') }; draw(); el.querySelector('#mp-probbox')?.focus(); return; }
     P.busy = true; draw();
     let r = null;
     try {
       if (P.mode === 'set') {
-        r = await api(`/api/manipulatives/set/${encodeURIComponent(P.set.cl)}/${encodeURIComponent(P.set.step)}`, { method: 'POST', body: { i: P.i, action: 'check', work: work() } });
+        r = await api(`/api/manipulatives/set/${encodeURIComponent(P.set.cl)}/${encodeURIComponent(P.set.step)}`, { method: 'POST', body: { i: P.i, action: 'check', work: w } });
         Object.assign(P.set, { marks: r.marks, state: r.state, done: r.done, score: r.score });
         P.hints = r.hint; P.wrong = (r.state[P.i] || {}).w || 0;
       } else {
-        r = await api('/api/manipulatives/practice/check', { method: 'POST', body: { task: P.id, seed: P.v.seed, work: work(), first: !P.firstDone } });
+        r = await api('/api/manipulatives/practice/check', { method: 'POST', body: { task: P.id, seed: P.v.seed, work: w, first: !P.firstDone } });
         if (ctx.progress && r.progress) ctx.progress[P.id] = r.progress;
       }
     } catch (e) {
       // (solo practice without the server: the page's own check, the same rules; an assigned set always asks the server)
       if (P.mode === 'set') { P.busy = false; P.result = { correct: false, feedback: e.status === 409 ? tp('alreadyDone') : tp('offline') }; draw(); return; }
-      r = check(P.v, work());
+      r = check(P.v, w);
     }
     P.busy = false; P.firstDone = true;
-    P.result = { correct: !!r.correct, feedback: r.feedback || '' };
+    // (the explanation is read from the very board that was checked, w, not the board as it is later)
+    P.result = { correct: !!r.correct, feedback: r.feedback || '', explain: r.correct ? explainOf(P.v, w, true) : '' };
     if (!r.correct && P.mode === 'solo') { P.wrong += 1; P.hints = Math.min(P.v.hints.length, Math.max(P.hints, P.wrong)); }
     draw();
     el.querySelector(r.correct ? '.mp-probok' : '.mp-probno')?.scrollIntoView({ block: 'nearest' });
@@ -163,7 +168,7 @@ export function mountPractice(el, ctx, opts) {
     setGo(openIndex(P.i + 1));
   }
   function readIt() {
-    const v = P.v, extra = P.result && P.result.correct ? `${tp('correct')} ${v.explain}` : P.hints ? v.hints[P.hints - 1] : '';
+    const v = P.v, extra = P.result && P.result.correct ? `${tp('correct')} ${whyText()}` : P.hints ? v.hints[P.hints - 1] : '';
     readAloud({ text: [task().title, v.prompt, extra].filter(Boolean).join('. '), lang: 'en' });
   }
   el.addEventListener('click', e => {

@@ -339,7 +339,8 @@ export const TASKS = [
         setup, answer: { board: [{ t: 'total', u: Math.round(x * FC_WHOLE), say: `Build ${dec(x)} in all.` }, { t: 'mode', modes: ['dec'], say: 'Switch Labels under the board to Decimal.' }],
           choice: { ...ch, say: 'Look at the pieces you used: how many, and what size?' } },
         hints: ['Switch Labels to Decimal. Each piece in the palette now shows its decimal.', `${w ? 'Use the whole piece (1.0) for the 1, then ' : ''}${plural(n, `piece of ${dec(1 / d)}`, `pieces of ${dec(1 / d)}`)} ${n === 1 ? 'makes' : 'make'} ${dec(n / d)}.`, `${dec(x)} = ${right}.`],
-        explain: `${dec(x)} = ${right}. ${w ? 'One whole and ' : ''}${pieces(n, d)}, each ${dec(1 / d)}.`,
+        // (any pieces making the amount are right: the pieces are named as an example, not as the student's)
+        explain: `${dec(x)} = ${right}. For example, ${w ? 'one whole and ' : ''}${pieces(n, d)}, each ${dec(1 / d)}.`,
         solution: { board: solved(setup, [...(w ? [[1]] : []), of(n, d)], { mode: 'dec' }), choice: ch.correct },
       };
     }, false),
