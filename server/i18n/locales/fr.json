@@ -2478,6 +2478,11 @@
       "k2": {
         "on": "Activé",
         "off": "Désactivé"
+      },
+      "lib": {
+        "notMine": "Les activités et les plans de cours de Ma bibliothèque vont sur les pupitres des élèves. Touchez un pupitre, un groupe ou Toute la classe.",
+        "planEyebrow": "Plan de cours · de Classroom",
+        "planLead": "Il arrive sur leurs pupitres tel qu’il est dans Classroom : chaque étape dans son ordre, noté comme le plan le prévoit."
       }
     },
     "stories": {
@@ -6463,7 +6468,9 @@
         "task": "Exercice",
         "tool": "Matériel de manipulation",
         "reading": "Lecture",
-        "mine": "Mon bureau"
+        "mine": "Mon bureau",
+        "activity": "Activité",
+        "plan": "Plan de cours"
       },
       "addNote": "Ajouter une note",
       "noteFor": "Une note pour {title}",
@@ -6473,7 +6480,8 @@
       "anyOrder": "N’importe quel ordre",
       "orderHint": "Dans l’ordre : l’une après l’autre, comme ci-dessus.",
       "cancel": "Annuler",
-      "put": "Mettre {count} sur les bureaux"
+      "put": "Mettre {count} sur les bureaux",
+      "planNote": "Noté comme le plan le prévoit"
     },
     "homeroom-livedesk": {
       "label": "Jeu en direct",
@@ -16989,7 +16997,9 @@
       "watchAway": "Les élèves marqués Absent ou À la maison ne sont jamais observés.",
       "noAsk": "Ton enseignant ne demande pas à voir ton écran en ce moment.",
       "aideNotYet": "Cette personne n'a pas encore accepté l'invitation : il n'y a rien à renouveler. Vous pouvez retirer l'invitation ou créer un nouveau lien.",
-      "noTools": "Les manipulables ne sont pas disponibles pour le moment."
+      "noTools": "Les manipulables ne sont pas disponibles pour le moment.",
+      "noPlanHere": "Ce plan de cours ne peut pas être distribué dans cette classe.",
+      "planInClass": "Ce plan de cours est déjà dans cette classe. Modifiez-le sur la page de la classe."
     },
     "live": "En direct",
     "desk": {

@@ -2479,6 +2479,11 @@
       "k2": {
         "on": "Sì",
         "off": "No"
+      },
+      "lib": {
+        "notMine": "Le attività e i piani di lezione della Mia biblioteca vanno sui banchi degli studenti. Tocca un banco, un gruppo o Tutta la classe.",
+        "planEyebrow": "Piano di lezione · da Classroom",
+        "planLead": "Arriva sui loro banchi così com’è in Classroom: ogni passo nel suo ordine, valutato come dice il piano."
       }
     },
     "stories": {
@@ -6464,7 +6469,9 @@
         "task": "Esercizio",
         "tool": "Materiali manipolativi",
         "reading": "Lettura",
-        "mine": "La mia cattedra"
+        "mine": "La mia cattedra",
+        "activity": "Attività",
+        "plan": "Piano di lezione"
       },
       "addNote": "Aggiungi una nota",
       "noteFor": "Una nota per {title}",
@@ -6474,7 +6481,8 @@
       "anyOrder": "Qualsiasi ordine",
       "orderHint": "In ordine: una dopo l’altra, come sopra.",
       "cancel": "Annulla",
-      "put": "Metti {count} sui banchi"
+      "put": "Metti {count} sui banchi",
+      "planNote": "Valutato come dice il piano"
     },
     "homeroom-livedesk": {
       "label": "Gioco dal vivo",
@@ -16990,7 +16998,9 @@
       "watchAway": "Gli studenti segnati come Assente o A casa non vengono mai osservati.",
       "noAsk": "Il tuo insegnante non sta chiedendo di vedere il tuo schermo adesso.",
       "aideNotYet": "Non ha ancora accettato l'invito, quindi non c'è niente da rinnovare. Puoi togliere l'invito o creare un nuovo link.",
-      "noTools": "I materiali manipolativi non sono disponibili al momento."
+      "noTools": "I materiali manipolativi non sono disponibili al momento.",
+      "noPlanHere": "Questo piano di lezione non si può distribuire in questa classe.",
+      "planInClass": "Questo piano di lezione è già in questa classe. Modificalo nella pagina della classe."
     },
     "live": "In diretta",
     "desk": {

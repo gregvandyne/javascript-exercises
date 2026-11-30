@@ -2479,6 +2479,11 @@
       "k2": {
         "on": "Aan",
         "off": "Uit"
+      },
+      "lib": {
+        "notMine": "Activiteiten en lesplannen uit Mijn bibliotheek gaan naar de tafels van leerlingen. Tik op een tafel, een groep of Hele klas.",
+        "planEyebrow": "Lesplan · uit Classroom",
+        "planLead": "Het komt op hun tafels zoals het in Classroom staat: elke stap in zijn volgorde, beoordeeld zoals het plan zegt."
       }
     },
     "stories": {
@@ -6464,7 +6469,9 @@
         "task": "Oefenen",
         "tool": "Rekenmateriaal",
         "reading": "Lezen",
-        "mine": "Mijn bureau"
+        "mine": "Mijn bureau",
+        "activity": "Activiteit",
+        "plan": "Lesplan"
       },
       "addNote": "Notitie toevoegen",
       "noteFor": "Een notitie bij {title}",
@@ -6474,7 +6481,8 @@
       "anyOrder": "Willekeurige volgorde",
       "orderHint": "Op volgorde: de een na de ander, zoals hierboven.",
       "cancel": "Annuleren",
-      "put": "{count} op de tafels zetten"
+      "put": "{count} op de tafels zetten",
+      "planNote": "Beoordeeld zoals het plan zegt"
     },
     "homeroom-livedesk": {
       "label": "Live-spel",
@@ -16990,7 +16998,9 @@
       "watchAway": "Leerlingen met Afwezig of Thuis worden nooit bekeken.",
       "noAsk": "Je leerkracht vraagt nu niet om je scherm te zien.",
       "aideNotYet": "De uitnodiging is nog niet aangenomen, dus er valt niets te verlengen. Je kunt de uitnodiging verwijderen of een nieuwe link maken.",
-      "noTools": "De rekenmaterialen zijn nu niet beschikbaar."
+      "noTools": "De rekenmaterialen zijn nu niet beschikbaar.",
+      "noPlanHere": "Dit lesplan kan in deze klas niet worden uitgedeeld.",
+      "planInClass": "Dit lesplan staat al in deze klas. Wijzig het op de klaspagina."
     },
     "live": "Live",
     "desk": {

@@ -2478,6 +2478,11 @@
       "k2": {
         "on": "Sí",
         "off": "No"
+      },
+      "lib": {
+        "notMine": "Las actividades y los planes de clase de Mi biblioteca van a los pupitres de los alumnos. Toca un pupitre, un grupo o Toda la clase.",
+        "planEyebrow": "Plan de clase · de Classroom",
+        "planLead": "Llega a sus pupitres tal como está en Classroom: cada paso en su orden, calificado como dice el plan."
       }
     },
     "stories": {
@@ -6463,7 +6468,9 @@
         "task": "Práctica",
         "tool": "Manipulativos",
         "reading": "Lectura",
-        "mine": "Mi escritorio"
+        "mine": "Mi escritorio",
+        "activity": "Actividad",
+        "plan": "Plan de clase"
       },
       "addNote": "Añadir una nota",
       "noteFor": "Una nota para {title}",
@@ -6473,7 +6480,8 @@
       "anyOrder": "Cualquier orden",
       "orderHint": "En orden: una tras otra, como arriba.",
       "cancel": "Cancelar",
-      "put": "Poner {count} en los pupitres"
+      "put": "Poner {count} en los pupitres",
+      "planNote": "Calificado como dice el plan"
     },
     "homeroom-livedesk": {
       "label": "Juego en vivo",
@@ -16989,7 +16997,9 @@
       "watchAway": "Nunca se observa a los estudiantes marcados como Ausente o En casa.",
       "noAsk": "Tu docente no está pidiendo ver tu pantalla ahora.",
       "aideNotYet": "Todavía no ha aceptado la invitación, así que no hay nada que renovar. Puedes quitar la invitación o crear un enlace nuevo.",
-      "noTools": "Los manipulativos no están disponibles ahora."
+      "noTools": "Los manipulativos no están disponibles ahora.",
+      "noPlanHere": "Ese plan de clase no se puede repartir en esta clase.",
+      "planInClass": "Este plan de clase ya está en esta clase. Cámbialo en la página de la clase."
     },
     "live": "En vivo",
     "desk": {

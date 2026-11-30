@@ -7,6 +7,8 @@
 // (this browser's own list). On a phone the panel is a strip along the bottom, so its "Find lessons" opens the same
 // catalog in a sheet; tapping a card there picks it (the yellow bar then says where to tap) and closes the sheet.
 // Select (public/js/homeroom-multi.js) picks several cards at once: a bar under them says how many, and Hand out.
+// My library (server: services/homeroom-library.js) sits above Lessons and lesson plans: the teacher's own games,
+// activities ('A:<set>') and lesson plans ('P:<lesson>') that hand out, newest first, filtered like every other card.
 import { t, esc, sheet } from '/js/app.js';
 
 const tc = (k, v) => t(`js.homeroom-catalog.${k}`, v);
@@ -40,6 +42,8 @@ export function wireCatalog(root, { onPick = null, onSelect = null } = {}) {
     if (!subj) return true;
     const k = li.dataset.k;
     if (subj === 'recent') return li.dataset.recent === '1';
+    // My library's cards (data-lk: game, activity or plan) under the chip of their kind; all of them are My lessons
+    if (k === 'lib') { const lk = li.dataset.lk; return subj === 'mine' || (subj === 'games' && lk !== 'plan') || (subj === 'plans' && lk === 'plan') || (!!li.dataset.subject && li.dataset.subject === subj); }
     if (subj === 'games') return k === 'game';
     if (subj === 'live') return k === 'live';
     if (subj === 'tools') return k === 'tool' || k === 'task' || k === 'figures';
