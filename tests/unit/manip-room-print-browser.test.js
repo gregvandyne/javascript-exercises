@@ -199,3 +199,34 @@ test('Print with students: the board first, their squares only when ticked, the 
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('the work log has what is on the teacher\'s area now: a new room\'s rekenrek, a bead just moved and a text still being written', async t => {
+  if (skip) return t.skip(skip);
+  // A room started without a board (its area never saved: the page draws the tool's start), as in class 4B Math.
+  const c = S.createClass(boss, oak.id, { name: '4B Math log' }).class;
+  const s = M.createSession(boss, { classId: c.id, tool: 'rekenreks', title: 'Rekenreks' }).session;
+  const kid = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Cleo Clay' }).user.id); S.addToClass(boss, c.id, kid.id); assert.ok(M.join(kid, { code: s.code }).ok);
+  assert.equal(M.getSession(s.id).room, '{}');
+  const { ctx, page, errors } = await open(browser, boss, s.id, { timezoneId: 'America/New_York', acceptDownloads: true });
+  // Seven beads on the top row, then a text, still being written (not committed) when Print opens.
+  await page.click('.rm-area[data-key="t"] .mp-bead[data-r="0"][data-i="6"]');
+  await page.click('[data-rtool="text"]');
+  const box = await page.locator('.rm-area[data-key="t"] .rm-in').boundingBox();
+  await page.mouse.click(box.x + box.width * 0.85, box.y + box.height * 0.2);
+  await page.waitForSelector('.rm-area[data-key="t"] .mp-textin');
+  await page.keyboard.type('Show 7 on the rekenrek.');
+  await page.click('[data-rtool="menu"]'); await page.click('[data-rtool="print"]'); await page.waitForSelector('.rm-printsheet');
+  const [dl] = await Promise.all([page.waitForEvent('download'), page.click('.rm-printsheet a[download]')]);
+  const text = fs.readFileSync(await dl.path(), 'latin1');
+  assert.doesNotMatch(text, /Nothing on the board yet/);
+  assert.match(text, /Rekenrek: showing 7 \\\(row 1: 7, row 2: 0\\\)/);
+  assert.match(text, /Text: Show 7 on the rekenrek\./);
+  assert.match(text, /\(Task\) Tj\nT\* \(  1\. Show 7 on the rekenrek\.\) Tj/);
+  // The printout says the same.
+  await page.click('.rm-printsheet [data-close]');
+  await page.click('[data-rtool="menu"]'); await page.click('[data-rtool="print"]'); await page.waitForSelector('.rm-printsheet');
+  await page.evaluate(() => { window.print = () => {}; }); await page.click('[data-printgo]');
+  assert.deepEqual(await page.locator('#mpp .mpp-task li').allTextContents(), ['Show 7 on the rekenrek.']);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
