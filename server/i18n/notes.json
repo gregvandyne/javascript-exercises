@@ -1607,5 +1607,20 @@
   "info.privacy.hub.s10": "Privacy Policy, The Hub (legal text for adults: parents, guardians, school staff). Translate exactly; do not soften or add claims. Keep the <b> tags around the matching words, and keep \"Student A\" and \"[student 1]\" as they are (that is what our AI sees). Changes need the owner's sign-off and a new LEGAL_UPDATED.",
   "info.privacy.hub.p15": "Privacy Policy, The Hub (legal text for adults: parents, guardians, school staff). Translate exactly; do not soften or add claims. Keep the <b> tags around the matching words, and keep \"Student A\" and \"[student 1]\" as they are (that is what our AI sees). Changes need the owner's sign-off and a new LEGAL_UPDATED.",
   "info.privacy.hub.p16": "Privacy Policy, The Hub (legal text for adults: parents, guardians, school staff). Translate exactly; do not soften or add claims. Keep the <b> tags around the matching words, and keep \"Student A\" and \"[student 1]\" as they are (that is what our AI sees). Changes need the owner's sign-off and a new LEGAL_UPDATED.",
-  "info.privacy.companion.p2": "Privacy Policy (legal text for adults). Translate exactly; keep \"[student 1]\" as it is (a placeholder our AI sees instead of a name)."
+  "info.privacy.companion.p2": "Privacy Policy (legal text for adults). Translate exactly; keep \"[student 1]\" as it is (a placeholder our AI sees instead of a name).",
+  "toolsHome.lead": "Teaching tools (/tools, school staff only): the line under the page title. The Hub is the class page where a teacher hands things out; keep \"Hub\" as the site calls it in your language.",
+  "toolsHome.tabs.make": "Teaching tools: the first of three tabs (Make, My library, Find Oomba lessons), where a teacher makes something new. One short word, max ~12 chars.",
+  "toolsHome.build.title": "Teaching tools, Make tab: the big first card that opens the AI Builder. Max ~40 chars.",
+  "toolsHome.build.text": "Teaching tools, Make tab: the Builder card's line. \"The Builder\" is the AI helper's name as elsewhere on the site.",
+  "toolsHome.cards.figures.go": "Button on a tool card (Teaching tools, Make tab), max ~24 chars. Each card has one button that opens that tool's maker.",
+  "toolsHome.cards.manip.go": "Button on the Manipulatives card, max ~24 chars: opens the virtual math manipulatives (a \"board\" is one workspace of a tool).",
+  "toolsHome.cards.crossword.go": "Button on the Crossword card, max ~24 chars.",
+  "toolsHome.cards.mistakeHunt.go": "Button on the Mistake Hunt card, max ~24 chars: a passage is the text students proofread.",
+  "toolsHome.cards.typing.go": "Button on the Typing Zoo card, max ~24 chars.",
+  "toolsHome.cards.flashcards.go": "Button on the Flashcards card, max ~24 chars.",
+  "toolsHome.recent.seeAll": "Link at the top of My library's preview on Teaching tools: opens the My library tab. Short, max ~14 chars.",
+  "toolsHome.recent.open": "Button on a row of My library's preview: opens that thing. One short word.",
+  "js.companion.nav.toolsMake": "Oomba chat's \"I'll open {page} and do this there\" card: the page is Teaching tools (its Make tab). Same words as nav.tools.",
+  "js.companion.nav.toolsLibrary": "Oomba chat's Go there card: the page is the My library tab of Teaching tools. Same words as myLibrary.title.",
+  "js.companion.nav.toolsOomba": "Oomba chat's Go there card: the page is the Find Oomba lessons tab of Teaching tools. Same words as folders.findOombaForTeachers."
 }

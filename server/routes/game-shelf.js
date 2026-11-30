@@ -59,7 +59,8 @@ const liveOnly = g => { if (!g || g.source !== 'seed') return false; const lg = 
 /**
  * ctx: { kind: 'build' | 'class', base: the page's address, c (the class), folders: show folders (bool), staff: may
  * assign (bool), assigned / students: { count, pane() } (the class page), status(g): a Build card's status chips,
- * gc: the Google Classroom button, top: markup over the right side (Build's "Make your own game by chatting") }.
+ * gc: the Google Classroom button, top: markup over the right side (Build's "Make your own game by chatting"),
+ * tabs: the page's own tabs have Find Oomba (Teaching tools, routes/tools-home.js), so the left column leaves it out }.
  * -> the picked item: { key, view } | { key, folder, own }
  */
 function picked(req, ctx, mine, shared) {
@@ -320,7 +321,7 @@ function side(req, ctx, sel, mine, shared) {
     ${top}
     <nav class="shelf-nav" aria-label="${ctx.kind === 'build' ? t('folders.myGamesFolders') : t('folders.sideClass')}">
       <ul class="shelf-group${ctx.kind === 'class' ? ' shelf-cltop' : ''}">${first.map(it => html`<li>${item(req, ctx, sel, it)}</li>`)}
-        ${oombaOn(ctx) ? html`<li>${item(req, ctx, sel, { key: 'oomba', href: `${ctx.base}?view=oomba`, icon: 'find', name: t('folders.findOomba') })}</li>` : ''}
+        ${oombaOn(ctx) && !ctx.tabs ? html`<li>${item(req, ctx, sel, { key: 'oomba', href: `${ctx.base}?view=oomba`, icon: 'find', name: t('folders.findOomba') })}</li>` : ''}
         ${ctx.kind === 'class' && ctx.staff ? html`<li>${item(req, ctx, sel, { key: 'library', href: `/read?class=${ctx.c.id}`, icon: 'book', name: t('library.findStories') })}</li>` : ''}</ul>
       ${ctx.folders ? html`<p class="shelf-lab" id="shelf-lab-mine">${t('folders.title')}</p>
       ${mine.length ? html`<ul class="shelf-group" aria-labelledby="shelf-lab-mine"${mine.length > 1 ? html` data-reorder="/api/game-folders/order" data-moved="${movedTpl(t)}" aria-describedby="shelf-order"` : ''}>${mine.map(f => html`<li data-id="${f.id}">${item(req, ctx, sel, fItem(f), { grip: mine.length > 1, drop: f.id })}</li>`)}</ul>

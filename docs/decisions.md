@@ -19221,3 +19221,31 @@ four small things in the build flow.
   refused; the summary equals the plan the Builder got, on the board too, never a name), tests/unit/
   companion-build-browser.test.js (the pick survives a reload with Show me the plan ready, the summary, and Open in
   Studio on one line at a 360px chat in English, German, Russian and French).
+
+## Teaching tools holds Build and My library (30 Nov)
+
+The owner approved folding the "Build" page into "Teaching tools" for school staff: one place to make something for a
+class and find it again. Kids, students, grown-ups and the signed-out keep their own Build tab and /build unchanged.
+
+- **The bars.** A teacher's top bar is Classroom · Teaching tools · Live (no Build); the phone's tab bar is Classroom ·
+  Tools · Live · Me. "Teaching tools" is too long for a quarter of a 360px tab bar in German, Russian or French
+  ("Unterrichtswerkzeuge"), so the phone keeps its short "Tools" (nav.toolsTab). Teaching tools is there for every staff
+  member, whatever FIGURES says, since it holds the Builder too; the account menu no longer carries it on phones.
+- **/tools** (routes/tools-home.js) has a title, one lead line and three tabs, each its own address: Make (/tools),
+  My library (/tools?view=library) and Find Oomba lessons (/tools?view=oomba). Make has "Build your own activity or
+  lesson" (the Builder's setup steps, /build/new), a card per tool with its own way in (Figures: /figures/worksheets/new;
+  Manipulatives: /manipulatives; Crossword, Mistake Hunt, Typing Zoo, Flashcards: the game, whose first screen has its
+  own maker; none opens straight into it from an address), and a preview of My library (search, type chips, the newest
+  five with Open and Assign, See all). My library and Find Oomba lessons are Build's shelf itself (studio.js
+  buildShelfCtx, game-shelf.js), at base /tools, so filters, search and collections work as before; Find Oomba is a tab
+  there, not a second item in the left column, and public/js/shelf.js keeps the tabs in step when it swaps the side.
+- **Nothing breaks.** /build redirects staff to /tools with its query kept (?view=library&type=..., ?view=oomba...,
+  ?folder=); /teach/lessons, a retired lesson's folder and /build/folders/:id open My library. /build/new, /build/save
+  and /studio/:id stay. Studio's back link reads "← My library" for staff; /teach's "Lesson Folder" is "My library"; /me's
+  Make a lesson and My library point at /tools. Figures and the Manipulatives lose their "Teaching tools" strip of
+  sub-tabs for a plain "← Teaching tools" back link.
+- **The Oomba chat** sends teachers to Teaching tools: its system prompt says where things are (and never to say Build
+  page, Lesson Folder or My games), proposeNavigation and findMyPages take pageType teaching-tools (make, library,
+  oomba), a /tools page is a build page with its tab (pageOf keeps view; samePage compares it), and the how-to map has
+  make-something, find-my-things and find-oomba-lessons.
+- Tests: tests/unit/tools-home.test.js.
