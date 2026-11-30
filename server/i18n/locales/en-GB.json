@@ -35,8 +35,8 @@
     },
     "focus": {
       "tools": "Classroom tools",
-      "more": "More games",
-      "players": "Games by players"
+      "more": "More activities",
+      "players": "Activities by players"
     },
     "topics": {
       "label": "Topics",
@@ -52,12 +52,12 @@
   "info": {
     "parents": {
       "stored": {
-        "p1": "Own accounts keep a made-up name, a password (stored scrambled) and what your child does here: the games they make, their chats with the Builder and any pictures or files they add, saves, scores, ratings, favourites, friends, chat messages, a profile photo if they upload one, and settings such as language and theme. Guest play keeps a made-up name, saves, scores, ratings and favourites."
+        "p1": "Own accounts keep a made-up name, a password (stored scrambled) and what your child does here: the activities they make, their chats with the Builder and any pictures or files they add, saves, scores, ratings, favourites, friends, chat messages, a profile photo if they upload one, and settings such as language and theme. Guest play keeps a made-up name, saves, scores, ratings and favourites."
       }
     },
     "terms": {
       "accounts": {
-        "li1": "<b>Guest:</b> for anyone who wants to play. Made with one tap on a game. Keeps a made-up name, saves, scores, ratings and favourites."
+        "li1": "<b>Guest:</b> for anyone who wants to play. Made with one tap on an activity. Keeps a made-up name, saves, scores, ratings and favourites."
       },
       "plans": {
         "li16": "<b>Paying:</b> by card online, or by invoice (a purchase order is fine). Invoices are due <b>30 days</b> after they are sent (net 30) and can be paid by card, bank transfer or ACH, or by cheque (email us for the mailing address).",
@@ -80,7 +80,7 @@
     },
     "privacy": {
       "hub": {
-        "p3": "While a class is live, the teacher's board shows each student's status (such as Working, Stuck or Done), their pointer and what they have open on their desk: a small picture a game draws of itself every few seconds, a maths tool's board, a practice question and what they typed, the page of a book, or their working-out pad. \"Typing\" only means a key or the screen was touched in the last 10 seconds. We never record keystrokes."
+        "p3": "While a class is live, the teacher's board shows each student's status (such as Working, Stuck or Done), their pointer and what they have open on their desk: a small picture an activity draws of itself every few seconds, a maths tool's board, a practice question and what they typed, the page of a book, or their working-out pad. \"Typing\" only means a key or the screen was touched in the last 10 seconds. We never record keystrokes."
       }
     }
   },
@@ -88,8 +88,8 @@
     "like": "Favourite",
     "stats": {},
     "unavailable": {
-      "title": "This game isn’t available right now",
-      "text": "It may come back later. Learn has more games and puzzles to try.",
+      "title": "This activity isn’t available right now",
+      "text": "It may come back later. Learn has more activities and puzzles to try.",
       "play": "Go to Learn"
     },
     "shareText": {
@@ -104,7 +104,7 @@
     }
   },
   "profile": {
-    "favorites": "Favourite games",
+    "favorites": "Favourite activities",
     "noFavorites": "No favourites yet."
   },
   "studio": {
@@ -123,7 +123,7 @@
   "builder": {
     "refusals": {
       "selfharm": {
-        "suggestion": "I am here to build a happy game with you whenever you want, like a cosy puppy who collects stars."
+        "suggestion": "I am here to build a happy activity with you whenever you want, like a cosy puppy who collects stars."
       },
       "scary": {
         "suggestion": "How about a silly, friendly ghost who collects sweets?"
@@ -215,7 +215,7 @@
       "shareHint": "Tell it to the other player. They tap Play online in {title} and type it in.",
       "waitingFor": "Waiting for {name} to say yes…",
       "cancel": "Cancel",
-      "ended": "This online game has ended."
+      "ended": "This online activity has ended."
     },
     "live-sets": {
       "grade": "Year or level (optional)",
@@ -291,8 +291,8 @@
   "favorites": {
     "title": "My favourites",
     "emptyTitle": "No favourites yet",
-    "emptyText": "Tap ❤️ Favourite on any game and it will wait for you here.",
-    "emptyAction": "Find games"
+    "emptyText": "Tap ❤️ Favourite on any activity and it will wait for you here.",
+    "emptyAction": "Find activities"
   },
   "school": {
     "class": {
@@ -304,7 +304,7 @@
       "lastActivity": "Last activity",
       "noActivity": "none yet",
       "made": "{name} is ready. Add your students here, or share the class code with students who have their own account.",
-      "madeHub": "{name} is ready. Add your students here, then open the Hub and hand out your first lesson, live game or maths tool."
+      "madeHub": "{name} is ready. Add your students here, then open the Hub and hand out your first lesson, live activity or maths tool."
     },
     "people": {
       "grade": "Year",
@@ -332,7 +332,7 @@
     },
     "emailInvite": {
       "mail": {
-        "what": "Oomba Academy is the one classroom tool for everything: live games, maths manipulatives, worksheets, picture books, a class dashboard and an AI helper, with one login, one class list and one plan."
+        "what": "Oomba Academy is the one classroom tool for everything: live activities, maths manipulatives, worksheets, picture books, a class dashboard and an AI helper, with one login, one class list and one plan."
       }
     }
   },
@@ -377,7 +377,7 @@
   },
   "seo": {
     "home": {
-      "description": "Free, ad-free learning games for kids aged 5 to 14: maths, reading, chess and music. Play in any browser, and build your own games with an AI Builder."
+      "description": "Free, ad-free learning activities for kids aged 5 to 14: maths, reading, chess and music. Play in any browser, and build your own activities with an AI Builder."
     },
     "games": {
       "sum-racer": "Sum Racer: maths racing game for kids"
@@ -394,7 +394,7 @@
     },
     "faq": {
       "q5": "What ages and year groups is it for?",
-      "a5": "Oomba Academy is made for ages 5 to 14, roughly Reception to Year 9. Games such as Word Hunt, which reads a word aloud when you tap it, suit the youngest players. Number Quest, the maths course, runs from about age 5 to age 14, and CS Quest and Cyber Defenders start in Year 4.",
+      "a5": "Oomba Academy is made for ages 5 to 14, roughly Reception to Year 9. Activities such as Word Hunt, which reads a word aloud when you tap it, suit the youngest players. Number Quest, the maths course, runs from about age 5 to age 14, and CS Quest and Cyber Defenders start in Year 4.",
       "a4google": "Students never type an email address, and we never ask for their age or home address. If your school uses Sign in with Google, we keep each student’s school Google email only to recognise their account. There are no ads and no tracking cookies. Our <a href=\"{href}\">privacy notice</a> lists exactly what we keep."
     },
     "setup": {
@@ -427,7 +427,7 @@
         "p": "Timers, jobs, check-ins and maths tools for your whole class day, on one screen."
       }
     },
-    "lead": "Live games, maths manipulatives, worksheets, picture books, typing, geography, a class dashboard and an AI helper for ages 5 to 14, with one login and one class list. It all runs in the browser, on Chromebooks too.",
+    "lead": "Live activities, maths manipulatives, worksheets, picture books, typing, geography, a class dashboard and an AI helper for ages 5 to 14, with one login and one class list. It all runs in the browser, on Chromebooks too.",
     "tools": {
       "board": {
         "h": "Maths manipulatives with Oomba"
@@ -439,10 +439,10 @@
     },
     "how": {
       "s1": {
-        "alt": "The Classroom home for Ms. Rivera: three classes and two answers waiting, buttons for this week’s summary and a live lesson, and the teaching loop card with Plan, Play, Check and Feedback."
+        "alt": "The Classroom home for Ms. Rivera: three classes and two answers waiting, buttons for this week’s summary and a live activity, and the teaching loop card with Plan, Play, Check and Feedback."
       },
       "s5": {
-        "alt": "The class Progress tab: links to the courses and the live lessons history, a Download (CSV) button, the answers waiting for review and the gradebook table with each student’s steps done in each lesson plan."
+        "alt": "The class Progress tab: links to the courses and the live activities history, a Download (CSV) button, the answers waiting for review and the gradebook table with each student’s steps done in each lesson plan."
       },
       "s6": {
         "h": "Teach with the tools",
@@ -466,11 +466,11 @@
     },
     "hubs": {
       "math": {
-        "name": "Maths games",
-        "title": "Free maths games: addition, subtraction, multiplication",
+        "name": "Maths activities",
+        "title": "Free maths activities: addition, subtraction, multiplication",
         "description": "Practise addition, subtraction, multiplication and division facts in Sum Racer, a free math racing game for grades 1 to 5, with two-player races.",
-        "h1": "Fun maths games for kids",
-        "lead": "Sum Racer is a free maths facts game: every right answer speeds a kart past the other racers. Pick the track that matches what your class is learning, from addition to 10 up to the times tables and division, and run a quick race at the start of a lesson. It works in the browser, on Chromebooks, tablets and the classroom board.",
+        "h1": "Fun maths activities for kids",
+        "lead": "Sum Racer is a free maths facts activity: every right answer speeds a kart past the other racers. Pick the track that matches what your class is learning, from addition to 10 up to the times tables and division, and run a quick race at the start of a lesson. It works in the browser, on Chromebooks, tablets and the classroom board.",
         "tracks": {
           "p": "Students can also pick exactly which times tables to practise."
         },
@@ -483,7 +483,7 @@
       },
       "music": {
         "faq": {
-          "a1": "No. Both games use colours and timing, not written notes.",
+          "a1": "No. Both activities use colours and timing, not written notes.",
           "a3": "No. Everything happens in the browser, with colours and timing instead of written notes."
         }
       },
@@ -497,7 +497,7 @@
         }
       },
       "cs": {
-        "name": "Computer science games",
+        "name": "Computer science activities",
         "short": "Code, data, networks and how computers work",
         "program": {
           "link": "CS Quest for teachers"
@@ -510,7 +510,7 @@
         "h": "Skills they practise"
       },
       "a10": {
-        "abcya": "Outgrowing ABCya? Its games are for nursery to Year 7. Oomba Academy is made for ages 5 to 14."
+        "abcya": "Outgrowing ABCya? Its activities are for nursery to Year 7. Oomba Academy is made for ages 5 to 14."
       },
       "a8": {
         "fit": {
@@ -518,15 +518,15 @@
         }
       },
       "a5": {
-        "lead": "Between 5 and 7, most kids are still learning to read. These games read their words aloud, or use numbers, music and pictures, so a young child can play with a grown-up close by at first. Number Quest, our maths course, starts at about age 5; our other full courses start at about age 8 (Year 4).",
+        "lead": "Between 5 and 7, most kids are still learning to read. These activities read their words aloud, or use numbers, music and pictures, so a young child can play with a grown-up close by at first. Number Quest, our maths course, starts at about age 5; our other full courses start at about age 8 (Year 4).",
         "faq": {
-          "a3": "One is. Number Quest, our maths course, starts at about age 5: its Launchpad street is for ages 5 to 7, and its games read every instruction aloud. CS Quest and Cyber Defenders start at about age 8 (Year 4)."
+          "a3": "One is. Number Quest, our maths course, starts at about age 5: its Launchpad street is for ages 5 to 7, and its activities read every instruction aloud. CS Quest and Cyber Defenders start at about age 8 (Year 4)."
         }
       }
     },
     "index": {
-      "description": "Free learning games for kids aged 5 to 14, by subject (maths, words, strategy, music, brain breaks, making games) and by age. Play in the browser, at school or at home.",
-      "lead": "Free games for ages 5 to 14 that play in the browser. Pick a subject or an age to see which games fit and what they practise."
+      "description": "Free learning activities for kids aged 5 to 14, by subject (maths, words, strategy, music, brain breaks, making activities) and by age. Play in the browser, at school or at home.",
+      "lead": "Free activities for ages 5 to 14 that play in the browser. Pick a subject or an age to see which activities fit and what they practise."
     },
     "tab": {
       "subjects": {
@@ -538,12 +538,12 @@
     }
   },
   "parents": {
-    "description": "Fun learning games for kids 5–14 that play in the browser: maths, words, chess and music. No ads, no stranger chat, and kids can build their own games.",
-    "lead": "Oomba Academy is a website of short learning games that kids play right in the browser: maths races, word puzzles, chess and music. When they’re ready, they can make their own games by describing them to our AI Builder.",
+    "description": "Fun learning activities for kids 5–14 that play in the browser: maths, words, chess and music. No ads, no stranger chat, and kids can build their own activities.",
+    "lead": "Oomba Academy is a website of short learning activities that kids play right in the browser: maths races, word puzzles, chess and music. When they’re ready, they can make their own activities by describing them to our AI Builder.",
     "how": {
       "s2": {
         "p": "Maths, reading, logic and music games run right in the browser on phones, tablets, Chromebooks and computers. Kids can try one without signing up.",
-        "alt": "Sudoku, a number puzzle, in the middle of a game: a Tiny 4×4 grid with some numbers filled in, and big number buttons with Undo, Erase, Notes, Hint and Check."
+        "alt": "Sudoku, a number puzzle, in the middle of an activity: a Tiny 4×4 grid with some numbers filled in, and big number buttons with Undo, Erase, Notes, Hint and Check."
       },
       "s1": {
         "alt": "The Oomba Academy sign-up page, step 1 of 2, “Make a free account”, with the made-up name PixelPanda typed in and a hidden password. It asks only for a fun name and a password."
@@ -554,14 +554,14 @@
     },
     "home": {
       "h": "At home and for home education",
-      "li4": "Building a game together at the weekend",
+      "li4": "Building an activity together at the weekend",
       "li7": "Maths, reading and music for home education"
     },
     "faq": {
-      "a10": "What kids do on a screen matters as much as how long. Short games that practise a skill, and making something of their own, are a good kind. Set your own limits with your device’s tools. <a href=\"{screen}\">Read our screen-time guide</a>."
+      "a10": "What kids do on a screen matters as much as how long. Short activities that practise a skill, and making something of their own, are a good kind. Set your own limits with your device’s tools. <a href=\"{screen}\">Read our screen-time guide</a>."
     },
     "screen": {
-      "lead": "There’s no perfect number of minutes. What kids do on a screen, who they do it with and what it pushes them towards matter just as much. This checklist helps you judge any game or app, including ours.",
+      "lead": "There’s no perfect number of minutes. What kids do on a screen, who they do it with and what it pushes them towards matter just as much. This checklist helps you judge any activity or app, including ours.",
       "check": {
         "li6": "<b>Making or scrolling:</b> does your child solve, practise or make something, or mostly watch?"
       },
@@ -573,7 +573,7 @@
   },
   "research": {
     "use": {
-      "li1": "Use a game alongside your lesson, not in place of it: a short round to practise what you just taught."
+      "li1": "Use an activity alongside your lesson, not in place of it: a short round to practise what you just taught."
     }
   },
   "compliance": {
@@ -585,13 +585,13 @@
     }
   },
   "compare": {
-    "title": "How Oomba compares: games, a class dashboard and maths tools in one place",
-    "description": "Oomba Academy beside three other classroom tools, by classroom need: live games, a class dashboard, virtual maths manipulatives, worksheets and an AI teaching companion.",
-    "lead": "Oomba Academy puts learning games, a class dashboard, maths manipulatives, worksheets and a teaching companion in one place.",
+    "title": "How Oomba compares: activities, a class dashboard and maths tools in one place",
+    "description": "Oomba Academy beside three other classroom tools, by classroom need: live activities, a class dashboard, virtual maths manipulatives, worksheets and an AI teaching companion.",
+    "lead": "Oomba Academy puts learning activities, a class dashboard, maths manipulatives, worksheets and a teaching companion in one place.",
     "rows": {
       "games": {
-        "oomba": "Learning games for maths, reading, logic and music, and live class games on the big screen.",
-        "oombaNoLive": "Learning games for maths, reading, logic and music."
+        "oomba": "Learning activities for maths, reading, logic and music, and live class activities on the big screen.",
+        "oombaNoLive": "Learning activities for maths, reading, logic and music."
       },
       "manip": {
         "need": "Virtual maths manipulatives"
@@ -601,7 +601,7 @@
       }
     },
     "why": {
-      "l1": "Games, a class dashboard and maths tools with one sign-in."
+      "l1": "Activities, a class dashboard and maths tools with one sign-in."
     },
     "grammar": {
       "h": "Grammar practice, side by side",
@@ -693,15 +693,15 @@
   "match": {
     "err": {
       "signIn": "Sign in to play online.",
-      "notOnline": "This game can't be played online.",
+      "notOnline": "This activity can't be played online.",
       "notFound": "That code doesn't work. Check it and try again.",
       "gone": "That invite has ended.",
-      "tooMany": "You have too many online games going. Finish one first.",
+      "tooMany": "You have too many online activities going. Finish one first.",
       "codeLength": "Match codes have 6 letters and numbers.",
       "ownCode": "That's your own code! Tell it to the other player.",
-      "notPlaying": "This game isn't going right now.",
+      "notPlaying": "This activity isn't going right now.",
       "bad": "That move couldn't be sent.",
-      "full": "This game is too long to go on."
+      "full": "This activity is too long to go on."
     }
   },
   "teachersLive": {
@@ -747,7 +747,7 @@
     },
     "before": {
       "h": "Before you start",
-      "gamesOk": "All four games are published. Try one signed out on a student device: /play/robo-route.",
+      "gamesOk": "All four activities are published. Try one signed out on a student device: /play/robo-route.",
       "gamesMissing": "Not published yet: {games}. Lessons that use them show a note until they are.",
       "liveOn": "Live hosting is on: warm-ups and exit tickets can run as a live room.",
       "liveOff": "Live hosting is off on this site: use \"Show questions on the projector\" instead.",
@@ -769,7 +769,7 @@
       "warmup": "Start warm-up (live)",
       "projector": "Show questions on the projector",
       "wyr": "Start Would You Rather (live)",
-      "game": "Open game at this chapter",
+      "game": "Open activity at this chapter",
       "exitLive": "Host exit ticket live",
       "review": "Host review live",
       "exitProjector": "Exit ticket on the projector",
@@ -816,7 +816,7 @@
     },
     "lesson": {
       "openPlan": "Open plan",
-      "preview": "Preview game"
+      "preview": "Preview activity"
     },
     "paths": {
       "h": "Paths",
@@ -852,7 +852,7 @@
       "afterAsk": "Then",
       "bigIdea": "Big idea",
       "play": "Play",
-      "game": "Game",
+      "game": "Activity",
       "levelN": "level {n}",
       "levelsN": "{count, plural, one {# level} other {# levels}}",
       "starter": "Starter",
@@ -896,7 +896,7 @@
       "title": "CS Quest",
       "tagline": "Computer science for grades 3-8",
       "counts": "{lessons} lessons in {units} units",
-      "lead": "Each lesson is one 45-minute period: Do Now, a projector demo, a game chapter in pairs, a short discussion and an exit ticket.",
+      "lead": "Each lesson is one 45-minute period: Do Now, a projector demo, an activity chapter in pairs, a short discussion and an exit ticket.",
       "inLibrary": "{count, plural, one {# lesson of this band in your library} other {# lessons of this band in your library}}",
       "coverage": "Coverage map",
       "footer": "Lessons you add are your copies: edit them freely.",
@@ -980,7 +980,7 @@
         "practiced": "Practised"
       },
       "legend": {
-        "practiced": "Practised: students who finished a step tagged with the standard (a game played, a question answered, a build handed in). It means they did the activity, not mastery."
+        "practiced": "Practised: students who finished a step tagged with the standard (an activity played, a question answered, a build handed in). It means they did the activity, not mastery."
       },
       "csvCols": {
         "practiced": "Practised (students)"
@@ -1004,8 +1004,8 @@
   "landing": {
     "hero": {
       "kicker": "For teachers · ages 5 to 14",
-      "lead": "Live games, maths manipulatives, worksheets, picture books, a class dashboard and an AI helper. One login, one class list, one plan.",
-      "collageAlt": "Real screens from Oomba Academy: a class dashboard, fraction tiles on a maths board, a worksheet with figures drawn to scale, the picture book library and a live class game."
+      "lead": "Live activities, maths manipulatives, worksheets, picture books, a class dashboard and an AI helper. One login, one class list, one plan.",
+      "collageAlt": "Real screens from Oomba Academy: a class dashboard, fraction tiles on a maths board, a worksheet with figures drawn to scale, the picture book library and a live class activity."
     },
     "courses": {
       "nq": {
@@ -1013,11 +1013,11 @@
       },
       "cs": {
         "tag": "Computing · ages 8 to 14",
-        "p": "A full programme a teacher with no computing background can run: 45-minute lessons, each with a plan, a game chapter, a live warm-up and an exit ticket. CSTA levels 1B and 2."
+        "p": "A full programme a teacher with no computing background can run: 45-minute lessons, each with a plan, an activity chapter, a live warm-up and an exit ticket. CSTA levels 1B and 2."
       }
     },
     "faq": {
-      "a1": "An interactive learning platform for ages 5 to 14. Teachers turn their own lesson plans into playable lessons with an AI Builder, run live class lessons, and use ready-made courses in maths, computing and online safety.",
+      "a1": "An interactive learning platform for ages 5 to 14. Teachers turn their own lesson plans into playable lessons with an AI Builder, run live class activities, and use ready-made courses in maths, computing and online safety.",
       "a4": "Almost any lesson plan: paste the text, upload a PDF, a picture or a text file, or describe the topic and what your class should practise. The Builder uses your material as a reference and makes a playable lesson around it."
     },
     "tools": {
@@ -1028,20 +1028,20 @@
       "tools": "Teaching tools"
     },
     "focus": {
-      "play": "Word puzzles, maths games and live class games, with no sign-up.",
-      "faqA1": "A teaching platform for Reception to Year 9: a class dashboard to run the day, virtual maths manipulatives, figures drawn to scale, puzzle builders like Crossword, live class lessons and a Story Library. Teachers can also turn their own lesson plans into playable lessons with an AI Builder."
+      "play": "Word puzzles, maths activities and live class activities, with no sign-up.",
+      "faqA1": "A teaching platform for Reception to Year 9: a class dashboard to run the day, virtual maths manipulatives, figures drawn to scale, puzzle builders like Crossword, live class activities and a Story Library. Teachers can also turn their own lesson plans into playable lessons with an AI Builder."
     },
     "meta": {
-      "description": "Live games, maths manipulatives, worksheets, picture books, a class dashboard and an AI helper for K-8 teachers. One login, one class list, one plan.",
-      "imageAlt": "Oomba Academy: live games, maths manipulatives, worksheets, picture books and a class dashboard in one place."
+      "description": "Live activities, maths manipulatives, worksheets, picture books, a class dashboard and an AI helper for K-8 teachers. One login, one class list, one plan.",
+      "imageAlt": "Oomba Academy: live activities, maths manipulatives, worksheets, picture books and a class dashboard in one place."
     },
     "one": {
-      "h": "Live games, a class dashboard, maths manipulatives and typing, in one place."
+      "h": "Live activities, a class dashboard, maths manipulatives and typing, in one place."
     },
     "hub": {
-      "lead": "One shared class board: your area at the front and a desk for every student, arranged the way your room really sits. Hand out lessons, live games and maths tools, then see every desk at once.",
+      "lead": "One shared class board: your area at the front and a desk for every student, arranged the way your room really sits. Hand out lessons, live activities and maths tools, then see every desk at once.",
       "f1": {
-        "p": "Tap a lesson, a live game or a maths tool, then a desk, a group or the whole class. Or drag it there."
+        "p": "Tap a lesson, a live activity or a maths tool, then a desk, a group or the whole class. Or drag it there."
       }
     },
     "ask": {
@@ -1052,7 +1052,7 @@
         "p": "Pick rows, tables of four, a U or a circle, or drag a desk to where it really sits. Groups keep their colours."
       },
       "s2": {
-        "p": "Tap a lesson, a game or a maths tool, then a desk, a group or the whole class. Or drag it there."
+        "p": "Tap a lesson, an activity or a maths tool, then a desk, a group or the whole class. Or drag it there."
       }
     }
   },
@@ -1067,7 +1067,7 @@
       "practiced": "Practised"
     },
     "legend": {
-      "sources": "Covered by: the assigned lesson plans tagged with the standard (or with a step or a Learn lesson that practises it), live lessons that asked about it (Tug of Math Live at its grade, question sets whose questions carry the code) and the courses your students are in.",
+      "sources": "Covered by: the assigned lesson plans tagged with the standard (or with a step or a Learn lesson that practises it), live activities that asked about it (Tug of Math Live at its grade, question sets whose questions carry the code) and the courses your students are in.",
       "practiced": "Practised: students who finished an activity that practises the standard. It means they did it, not mastery."
     },
     "csvCols": {
@@ -1261,7 +1261,7 @@
     }
   },
   "publish": {
-    "noPublic": "Games can be shared with your friends and your classes, not with everyone.",
+    "noPublic": "Activities can be shared with your friends and your classes, not with everyone.",
     "liveConnectionsClasses": "Shared with your friends and your classes! Only they and you can play it."
   },
   "vis": {
@@ -1277,11 +1277,11 @@
   },
   "schoolWelcome": {
     "email": {
-      "teachersText": "Teachers sign in and land on their Classroom page. Good first steps: open a class's Hub, hand out a lesson, a live game or a maths tool to every desk, try a manipulative on the board, and ask Oomba to plan the day. The Hub, Ask Oomba, the Manipulatives and Figures are available with the Teacher plan. The Classroom Dashboard is free for every class."
+      "teachersText": "Teachers sign in and land on their Classroom page. Good first steps: open a class's Hub, hand out a lesson, a live activity or a maths tool to every desk, try a manipulative on the board, and ask Oomba to plan the day. The Hub, Ask Oomba, the Manipulatives and Figures are available with the Teacher plan. The Classroom Dashboard is free for every class."
     }
   },
   "classes": {
-    "welcome": "You're in {name}! The games your teacher gives you show up here.",
+    "welcome": "You're in {name}! The activities your teacher gives you show up here.",
     "welcomeDesk": "You're in {name}! Tap My desk to see what your teacher hands out."
   },
   "play": {
