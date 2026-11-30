@@ -94,7 +94,8 @@ export function tour(ctx) {
   }
   function start() {
     stop({ save: false });
-    S.steps = [ctx.students() ? 'seats' : 'empty', 'area', 'handout', 'mydesk', 'oomba', 'golive'];
+    // (the Oomba step only for teachers who have the chat: the guide never promises Oomba to staff without the Teacher plan)
+    S.steps = [ctx.students() ? 'seats' : 'empty', 'area', 'handout', 'mydesk', ...(document.body.dataset.oc ? ['oomba'] : []), 'golive'];
     S.i = 0;
     S.ring = document.createElement('div'); S.ring.className = 'hr-tourring'; S.ring.setAttribute('aria-hidden', 'true');
     S.el = document.createElement('div'); S.el.className = 'hr-tour'; S.el.id = 'hr-tour';

@@ -1666,5 +1666,9 @@
   "js.homeroom.assigned.see": "Button in the toast after handing out (short): opens the Assigned drawer.",
   "js.homeroom.assigned.count": "Read by screen readers after the rail button's name: how many activities students have now. The owner's word is \"activity\".",
   "js.companion.act.homeroom.seeAssigned": "Link on Oomba's card after it handed something out or took it back: opens the Hub with the Assigned drawer.",
-  "js.homeroom-livegame.ended": "The live lesson layer's title after the game ended while its results page still shows; {title} is the game's name."
+  "js.homeroom-livegame.ended": "The live lesson layer's title after the game ended while its results page still shows; {title} is the game's name.",
+  "js.homeroom.hub.planNote.label": "Screen-reader name of the greyed Oomba item at the foot of the Hub's rail, shown only to school staff who do not have the Teacher plan. Use your language's name for the Teacher plan (as in plans.trial.title). No price, no other plan names.",
+  "js.homeroom.hub.planNote.text": "The one-sentence note that opens when a teacher taps that greyed Oomba item. Calm and friendly, never pushy: it only says the AI helper comes with the Teacher plan. Use your language's name for the Teacher plan (as in plans.trial.title); keep \"Oomba\" as is.",
+  "js.homeroom.hub.planNote.plans": "Link button in that note that goes to the plans page. Short (about 15 characters).",
+  "js.homeroom.hub.planNote.close": "Screen-reader label of the note's ✕ button that closes it."
 }

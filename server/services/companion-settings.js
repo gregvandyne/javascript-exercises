@@ -49,6 +49,11 @@ export function settingsFor(u) {
 /** May this account use Oomba, the teaching companion? The Teacher plan rule (services/teacher-tools.js toolAccess:
  *  'yes' only, never the plan page), the COMPANION switch, and their school's own switch. */
 export const companionFor = u => !!config.companion && !!u && toolAccess(u) === 'yes' && settingsFor(u).on;
+/** School staff who would have Oomba with the Teacher plan but do not have it (toolAccess 'plan': staff without the
+ *  plan, not on the tester list, while paid plans are on for everyone, the same rule that keeps the chat from them),
+ *  with the COMPANION switch and their school's switch on. The Hub's rail then shows a quiet "comes with the Teacher plan"
+ *  item where Oomba would be (public/js/homeroom-hub.js). Never while plans are off or not public: nothing, as before. */
+export const companionPlanNote = u => !!config.companion && !!u && toolAccess(u) === 'plan' && settingsFor(u).on;
 
 /**
  * A school admin saves the section. input: { on, web, retentionDays, keep, send, steps, perHour } (strings or numbers;

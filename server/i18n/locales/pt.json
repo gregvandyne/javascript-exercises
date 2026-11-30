@@ -2515,7 +2515,13 @@
         "startClass": "Começar a aula",
         "signin": "Código de entrada",
         "projector": "Projetor",
-        "more": "Mais"
+        "more": "Mais",
+        "planNote": {
+          "label": "Oomba, parte do Plano Professor",
+          "text": "O Oomba, seu ajudante de IA, vem com o Plano Professor.",
+          "plans": "Ver planos",
+          "close": "Fechar"
+        }
       },
       "assigned": {
         "title": "Distribuído",

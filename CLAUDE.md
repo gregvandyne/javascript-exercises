@@ -13,6 +13,9 @@ Oomba really does, so the two move in sync.
   - what the chat can act on: chat actions and tools, assigning, the library and its folders, worksheets, the Hub.
   - live games: they start only in a class's Hub (its live layer); /live and every Host live link redirect there
     (docs/decisions.md "Live games start in the Hub"), so guidance never sends a teacher to a Live page or tab.
+  - the Hub is free for every teacher, but the Oomba chat is a Teacher plan feature (services/companion-settings.js
+    companionFor). Hub guidance and help a teacher without the chat can read never promise Oomba: where they say "ask
+    Oomba", say it is part of the Teacher plan (the chat's own prompt only answers people who have it).
 - The guidance: `server/builder/*-rules.js` (generated from the `docs/*-api.md` builder sections), `plan.js`
   (HELP_BRIEF, the briefs), `prompt.js`, and the chat's system prompt and tool descriptions
   (`server/services/companion*.js`, `companion-actions/`).

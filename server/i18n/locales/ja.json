@@ -2514,7 +2514,13 @@
         "startClass": "授業を始める",
         "signin": "サインインコード",
         "projector": "プロジェクター",
-        "more": "その他"
+        "more": "その他",
+        "planNote": {
+          "label": "Oomba（教員プランに含まれます）",
+          "text": "AIのお手伝い Oomba は、教員プランで使えます。",
+          "plans": "プランを見る",
+          "close": "とじる"
+        }
       },
       "assigned": {
         "title": "配布中",
