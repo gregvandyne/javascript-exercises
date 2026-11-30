@@ -1,5 +1,5 @@
 // The game-type step of /build/new in a real browser, for a teacher and for a kid, on the tracks of "Make a game: three
-// tracks" (docs/decisions.md): Classroom game shows only the classroom kinds and Arcade game only the games, with no tabs
+// tracks" (docs/decisions.md): Classroom activity shows only the classroom kinds and Arcade game only the games, with no tabs
 // to cross over, and switching tracks lets go of a kind picked in the other; a classroom type skips the steps it has no
 // use for (a survey: 2D or 3D, world, characters and what it teaches) and the progress counts only the steps left; the
 // plan lists only those. No sideways scroll on a desktop or an iPhone.
@@ -47,7 +47,7 @@ async function open({ teacher, kind = null, ...ctxOpts }) {
   await page.goto(`${BASE}/build/new`); await track(page, kind);
   return { ctx, page, errors };
 }
-/** From the first screen: pick a track (Classroom game or Arcade game, or the one already picked) and Help me choose. */
+/** From the first screen: pick a track (Classroom activity or Arcade game, or the one already picked) and Help me choose. */
 async function track(page, kind) {
   if (kind) await page.click(`.su-kind[data-kind="${kind}"]`);
   await page.click('#su-guide');
@@ -61,7 +61,7 @@ const screen = page => page.$eval('.su-screen:not([hidden])', el => el.dataset.s
 const noScroll = page => page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth);
 
 for (const [label, opts] of [['desktop', { viewport: { width: 1280, height: 800 } }], ['iPhone', devices['iPhone 13'] ? { ...devices['iPhone 13'], defaultBrowserType: undefined } : { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }]]) {
-  test(`teacher, ${label}: Classroom game shows the classroom kinds, Arcade game the games; a survey skips to the extras and the plan lists two steps`, { skip }, async () => {
+  test(`teacher, ${label}: Classroom activity shows the classroom kinds, Arcade game the games; a survey skips to the extras and the plan lists two steps`, { skip }, async () => {
     const { ctx, page, errors } = await open({ teacher: true, kind: 'classgame', ...opts });
     assert.equal(await tabsShown(page), 0, 'no tabs to cross over');
     assert.deepEqual(await visibleCards(page), ['quiet', 'categories', 'survey', 'bingo', 'flashcards', 'exitticket', 'spinner', 'scoreboard', 'quiz', 'word', 'memory', 'else']);
@@ -84,16 +84,16 @@ for (const [label, opts] of [['desktop', { viewport: { width: 1280, height: 800 
     assert.match(await page.textContent('.su-screen[data-screen="extras"] .su-count'), /Step 3 of 3/);
     await page.fill('#su-notes', 'about our school trip'); await next(page);
     assert.equal(await screen(page), 'plan');
-    assert.deepEqual(await page.$$eval('#su-rows dt', d => d.map(x => x.textContent)), ['Game type', 'How it is played', 'Extras']);
+    assert.deepEqual(await page.$$eval('#su-rows dt', d => d.map(x => x.textContent)), ['Activity type', 'How it is played', 'Extras']);
     await page.waitForFunction(() => document.getElementById('su-told').textContent.length > 5 && document.getElementById('su-told').textContent !== '…');
-    assert.equal(await page.textContent('#su-told'), 'Here is my game plan. Kind of game: Class survey. We play it together on one screen. about our school trip.');
+    assert.equal(await page.textContent('#su-told'), 'Here is my activity plan. Kind of activity: Class survey. We play it together on one screen. about our school trip.');
     await page.click('#su-plan [data-go="back"], .su-screen[data-screen="plan"] [data-go="back"]');
     assert.equal(await screen(page), 'extras', 'Back skips the same steps');
     assert.deepEqual(errors, []); await ctx.close();
   });
 }
 
-test('kid: starts on Arcade game with the games in today\'s order; Classroom game has the kid-suitable classroom types; bingo skips to "How will it be played?"', { skip }, async () => {
+test('kid: starts on Arcade game with the games in today\'s order; Classroom activity has the kid-suitable classroom types; bingo skips to "How will it be played?"', { skip }, async () => {
   const { ctx, page, errors } = await open({ teacher: false, viewport: { width: 390, height: 844 } });
   assert.equal(await tabsShown(page), 0, 'no tabs to cross over');
   assert.deepEqual(await visibleCards(page), ['adventure', 'runner', 'catch', 'quiz', 'memory', 'word', 'duel', 'board', 'else']);

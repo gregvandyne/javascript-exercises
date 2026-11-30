@@ -122,9 +122,9 @@ test('a student in one class: "My class" says which, with nothing to tick', asyn
 });
 
 test('a classmate finds it on the class page and plays it; nobody else can see it', async ({ browser }) => {
-  // Ben (5B): "Games from our class", and the game page says who it is shared with
+  // Ben (5B): "Activities from our class", and the game page says who it is shared with
   await ben.goto(cls5B);
-  const section = ben.locator('section:has(h2:has-text("Games from our class"))');
+  const section = ben.locator('section:has(h2:has-text("Activities from our class"))');
   const card = section.locator(`a.gcard[href="/g/${game.slug}"]`);
   await expect(card).toBeVisible();
   // inside the class's own section every game is a class game, so the "Class only" tag is left off there
@@ -134,7 +134,7 @@ test('a classmate finds it on the class page and plays it; nobody else can see i
   await expect(ben.locator('.sharedwith')).toContainText('Shared with:');
   await expect(ben.locator('.sharedwith li')).toHaveText(['5B']);
   await ben.locator('#sharebtn').click();
-  await expect(ben.locator('.sheet .notice')).toContainText('🎒 Only the classes this game is shared with can open this link.');
+  await expect(ben.locator('.sheet .notice')).toContainText('🎒 Only the classes this activity is shared with can open this link.');
   await ben.locator('.sheet .close').click();
   const play = await ben.goto(`/play/${game.slug}`);
   expect(play.status()).toBe(200);
@@ -142,7 +142,7 @@ test('a classmate finds it on the class page and plays it; nobody else can see i
 
   // Cleo (Art Club only): not on her class page, not at its address, not in search or on Home
   await cleo.goto(clsArt);
-  await expect(cleo.locator('section:has(h2:has-text("Games from our class")) a.gcard')).toHaveCount(1);   // her own game only
+  await expect(cleo.locator('section:has(h2:has-text("Activities from our class")) a.gcard')).toHaveCount(1);   // her own game only
   await expect(cleo.locator(`a[href="/g/${game.slug}"]`)).toHaveCount(0);
   expect((await cleo.goto(`/g/${game.slug}`)).status()).toBe(404);
   await expect(cleo.locator('main')).toContainText("isn't shared with you");

@@ -175,7 +175,7 @@ test('a world limits who is in it (said on the card), "Coming soon" groups canno
   // castle a dinosaur is simply an animal of another world; the zebra is still a 2D sprite only
   assert.doesNotMatch(await page.locator('.su-group[data-group="dinosaurs"] h2').textContent(), /Coming soon/);
   assert.equal(await card('triceratops').isDisabled(), true); assert.equal(await card('triceratops').locator('.su-desc').textContent(), 'Not in Castle Quest yet');
-  assert.equal(await card('zebra').isDisabled(), true); assert.equal(await card('zebra').locator('.su-desc').textContent(), 'Only in 2D games so far');
+  assert.equal(await card('zebra').isDisabled(), true); assert.equal(await card('zebra').locator('.su-desc').textContent(), 'Only in 2D activities so far');
   await card('fox').click(); assert.equal(await card('fox').getAttribute('aria-pressed'), 'true');
   // back to another world: the fox does not live there, so it is taken out again
   await page.click('.su-screen:not([hidden]) [data-go="back"]');
@@ -299,14 +299,14 @@ test('keyboard only: through the steps to the plan; the plan marks custom rows; 
   await page.setInputFiles('#su-file', { name: 'drawing.png', mimeType: 'image/png', buffer: Buffer.from([0x89, 0x50, 0x4e, 0x47]) });
   assert.equal(await page.locator('#su-files li').count(), 1, 'a picture is not taken here');
   await next(page);
-  await page.waitForFunction(() => /Here is my game plan/.test(document.querySelector('#su-told').textContent));
+  await page.waitForFunction(() => /Here is my activity plan/.test(document.querySelector('#su-told').textContent));
   const rows = await page.evaluate(() => [...document.querySelectorAll('.su-row')].map(r => [r.querySelector('dt').textContent, r.querySelector('.su-val').textContent, !!r.querySelector('.su-scratch'), r.querySelector('.su-change').getAttribute('aria-label')]));
   assert.deepEqual(rows, [
-    ['Game type', 'a maze', true, 'Change: Game type'], ['Look', '3D world', false, 'Change: Look'], ['World', 'Toy Town', false, 'Change: World'],
+    ['Activity type', 'a maze', true, 'Change: Activity type'], ['Look', '3D world', false, 'Change: Look'], ['World', 'Toy Town', false, 'Change: World'],
     ['Characters', 'Wizard', false, 'Change: Characters'], ['How it is played', 'On my own', false, 'Change: How it is played'], ['It teaches', 'Builder decides', false, 'Change: It teaches'], ['Extras', '1 file · add a secret door', false, 'Change: Extras'],
   ]);
   assert.equal(await page.textContent('.su-row .su-scratch'), 'Made from scratch');
-  assert.equal(await page.textContent('#su-told'), 'Here is my game plan. Kind of game: a maze. Make it 3D. World: Toy Town. In it: Wizard. It is played on my own. Use the file I added. add a secret door.');
+  assert.equal(await page.textContent('#su-told'), 'Here is my activity plan. Kind of activity: a maze. Make it 3D. World: Toy Town. In it: Wizard. It is played on my own. Use the file I added. add a secret door.');
   // Change goes to that step and comes straight back
   await page.click('[data-change="world"]'); await page.waitForSelector('.su-screen[data-screen="world"]:not([hidden])');
   await page.click('.su-pick[data-step="world"][data-id="castle-quest"]'); await next(page);
@@ -319,7 +319,7 @@ test('keyboard only: through the steps to the plan; the plan marks custom rows; 
   assert.equal(first.uploads.length, 1); assert.equal(first.uploads[0].name, 'words.txt');
   const k = kit2.kit2Of(games.getVersion(games.getGame(id).current_version_id).html);
   assert.equal(`${k.world} ${k.hero}`, 'castle-quest mage');
-  await page.waitForFunction(() => /Here is my game plan/.test(document.querySelector('#st-log').textContent));
+  await page.waitForFunction(() => /Here is my activity plan/.test(document.querySelector('#st-log').textContent));
   await ctx.close();
 });
 
@@ -355,7 +355,7 @@ test('iPhone, 2D, "Select all" on Sea: the game draws the dolphin and the other 
   assert.deepEqual(picked, SEA, 'Select all picks all 23 sea animals in 2D, none taken out');
   assert.equal(await page.textContent('.su-pick[data-step="chars"][data-id="dolphin"] .su-desc'), 'You play as this one');
   await next(page); await next(page); await page.click('.su-screen:not([hidden]) [data-go="skip"]'); await next(page);
-  await page.waitForFunction(() => /Here is my game plan/.test(document.querySelector('#su-told').textContent));
+  await page.waitForFunction(() => /Here is my activity plan/.test(document.querySelector('#su-told').textContent));
   await Promise.all([page.waitForURL(/\/studio\/[\w-]+$/), page.click('#su-open')]);
   const id = page.url().split('/').pop();
   await runner.idle(id);
@@ -396,7 +396,7 @@ async function openTeacher(width, height = 844) {
   return { ctx, page };
 }
 for (const width of [390, 1280]) {
-  test(`at ${width} wide "Classroom lesson", "Classroom game" and "Arcade game" are the same height, their pictures too, and there are no topic chips`, { skip }, async () => {
+  test(`at ${width} wide "Classroom lesson", "Classroom activity" and "Arcade game" are the same height, their pictures too, and there are no topic chips`, { skip }, async () => {
     const { ctx, page } = await openTeacher(width);
     const m = await page.evaluate(() => {
       const r = el => el.getBoundingClientRect(), cards = [...document.querySelectorAll('.su-kind')], pics = [...document.querySelectorAll('.su-kpic')];
@@ -574,7 +574,7 @@ for (const width of [390, 1280]) {
   });
 }
 
-test('three tracks: Classroom game shows only the classroom kinds, Arcade game only the games, and no tabs to cross over', { skip }, async () => {
+test('three tracks: Classroom activity shows only the classroom kinds, Arcade game only the games, and no tabs to cross over', { skip }, async () => {
   const { ctx, page } = await openTeacher(1280);
   const shown = () => page.$$eval('.su-screen[data-screen="type"] .su-card[data-tgroup]', els => [...new Set(els.filter(e => !e.hidden).map(e => e.dataset.tgroup))]);
   await page.click('.su-kind[data-kind="classgame"]');

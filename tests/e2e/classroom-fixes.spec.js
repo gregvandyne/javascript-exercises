@@ -101,7 +101,7 @@ test('a student waiting on the class page sees the live game open, and codes typ
   await expect(kid.locator('#class-live-join')).toHaveAttribute('href', `/join#${code}`);
   // My classes and Home say so too
   await kid.goto('/classes');
-  await expect(kid.locator('.classcard').first()).toContainText('Live game now');
+  await expect(kid.locator('.classcard').first()).toContainText('Live activity now');
   // '/' is the student's Class tab; their Learn page has the banner too.
   await kid.goto('/');
   expect(new URL(kid.url()).pathname).toBe('/classes');

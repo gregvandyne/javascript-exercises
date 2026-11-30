@@ -152,7 +152,7 @@ test('engineFor: the plan decides the engine, not the words; without a plan the 
   assert.equal(plan.art2dFor({}, p3, null), null, 'a 3D plan has no 2D art');
   // their own 3D world: never a ready-made one, and the 3D rules are on
   const st3 = {}; assert.equal(plan.engineFor(st3, plan.normalisePlan({ look: '3d', world: custom('a castle made of cheese') }), 'a castle', null), null); assert.equal(st3.wants3d, true);
-  assert.equal(plan.engineFor({}, null, 'Make it a 3D game in the Castle Quest world.', null).world, 'castle-quest');
+  assert.equal(plan.engineFor({}, null, 'Make it a 3D activity in the Castle Quest world.', null).world, 'castle-quest');
 });
 
 test('what the model reads: pack choices by id (used as given), custom ones marked and built from scratch', () => {
@@ -244,9 +244,9 @@ test('/build/new: the start, seven steps, every live world with a Preview, group
   assert.match(h, /id="su-direct" data-for="both">I’ll just describe it</, 'the bypass');
   assert.match(h, /id="su-skipall" hidden>Skip to the Builder</);
   assert.deepEqual([...h.matchAll(/data-screen="([\w-]+)"/g)].map(m => m[1]), ['start', 'lesson', 'use', 'help', 'type', 'look', 'world', 'chars', 'play', 'learn', 'extras', 'plan']);
-  for (const q of ['What kind of game?', '2D or 3D?', 'Where does it happen?', 'Who is in it?', 'How will it be played?', 'What should it teach?', 'Anything to add?', 'Here is your game plan']) assert.ok(h.includes(q), q);
+  for (const q of ['What kind of activity?', '2D or 3D?', 'Where does it happen?', 'Who is in it?', 'How will it be played?', 'What should it teach?', 'Anything to add?', 'Here is your activity plan']) assert.ok(h.includes(q), q);
   // the plan's heading names an activity or a game; the page's script picks one from the kind chosen
-  assert.match(h, /<h1 id="su-h-plan" tabindex="-1" data-game="Here is your game plan" data-activity="Here is your activity plan">/);
+  assert.match(h, /<h1 id="su-h-plan" tabindex="-1" data-game="Here is your activity plan" data-activity="Here is your activity plan">/);
   assert.match(fs.readFileSync(path.join(ROOT, 'public/js/buildsetup.js'), 'utf8'), /S\.kind === 'activity' \? h\.dataset\.activity : h\.dataset\.game/);
   // seven arcade steps, the activity's three after "What are you making?" (your lesson, how students will use it, how
   // much help: only "Your lesson" can be skipped) and the plan
@@ -313,12 +313,12 @@ test('the bypass and an old game are as before: an empty game with nothing sent,
 test('POST /api/build/plan: the sentence for the summary, made from the choices; nothing stored', async () => {
   const r = await kid('/api/build/plan', { method: 'POST', body: { files: 1, plan: { type: pack('adventure'), look: '3d', world: pack('castle-quest'), characters: [pack('knight'), pack('fox'), custom('a penguin chef')], learn: [{ id: 'math' }], notes: 'Make it tricky' } } });
   assert.equal(r.status, 200);
-  assert.equal(r.json.text, 'Here is my game plan. Kind of game: Adventure. Make it 3D. World: Castle Quest. In it: Knight, Fox, and a penguin chef. It teaches: Math. Use the file I added. Make it tricky.');
+  assert.equal(r.json.text, 'Here is my activity plan. Kind of activity: Adventure. Make it 3D. World: Castle Quest. In it: Knight, Fox, and a penguin chef. It teaches: Math. Use the file I added. Make it tricky.');
   assert.deepEqual(r.json.custom, ['character']); assert.equal(r.json.engine, 'kit2'); assert.equal(r.json.world, 'castle-quest');
   assert.deepEqual((await kid('/api/build/plan', { method: 'POST', body: { plan: {} } })).json, { plan: null, text: '', custom: [], engine: 'open' });
   assert.equal((await client()('/api/build/plan', { method: 'POST', body: {} })).status, 401);
   // in the reader's language, with our own names for pack choices
-  assert.equal(plan.planSentence(plan.normalisePlan({ look: '3d', world: pack('castle-quest') }), tFor('fr')), 'Voici le plan de mon jeu. Fais-le en 3D. Monde : Château Aventure.'.replace('Château Aventure', tFor('fr')('studio.worlds.names.castle-quest')));
+  assert.equal(plan.planSentence(plan.normalisePlan({ look: '3d', world: pack('castle-quest') }), tFor('fr')), 'Voici le plan de mon activité. Fais-le en 3D. Monde : Château Aventure.'.replace('Château Aventure', tFor('fr')('studio.worlds.names.castle-quest')));
 });
 
 // ---------------------------------------------------------------- the hand-off and the Builder
@@ -328,11 +328,11 @@ test('hand-off: world + 3D builds a Kit 2 game in that world with that hero and 
   assert.equal(b.status, 202, JSON.stringify(b.body));
   const first = b.chat[0];
   assert.equal(first.role, 'user');
-  assert.equal(first.text, 'Here is my game plan. Kind of game: Adventure. Make it 3D. World: Castle Quest. In it: Knight and Fox. It teaches: Math.', 'the message is the plan\'s own sentence, not what the page sent');
+  assert.equal(first.text, 'Here is my activity plan. Kind of activity: Adventure. Make it 3D. World: Castle Quest. In it: Knight and Fox. It teaches: Math.', 'the message is the plan\'s own sentence, not what the page sent');
   assert.deepEqual(first.plan, { v: 1, type: pack('adventure'), look: '3d', world: pack('castle-quest'), characters: [pack('knight'), pack('fox')], learn: [{ id: 'math' }], notes: '' });
   assert.deepEqual(turns.lastEnded(b.id).request.plan, first.plan, 'and it is on the build\'s row (a restart carries it on)');
   assert.deepEqual(kit2.kit2Of(b.html), { world: 'castle-quest', version: kit2.worldById('castle-quest').version, hero: 'knight', companion: 'fox' });
-  assert.ok(!b.chat.some(m => (m.events || []).some(e => e[0] === 'ask' && /kind of game|hero/i.test(e[1].question))), 'the setup questions are not asked again');
+  assert.ok(!b.chat.some(m => (m.events || []).some(e => e[0] === 'ask' && /kind of activity|hero/i.test(e[1].question))), 'the setup questions are not asked again');
   assert.doesNotMatch(said(b.chat), /not in our packs/);
   // every world, in 3D, lands in that world
   for (const w of ['wild-woods', 'pirate-cove']) { const x = await build(await signup(`Setup${w.replace(/\W/g, '')}`), { plan: { look: '3d', world: pack(w) } }); assert.equal(kit2.kit2Of(x.html).world, w); }
@@ -358,7 +358,7 @@ test('hand-off: 2D keeps today\'s 2D build (the world is carried along); custom 
   assert.equal(games.getVersion(many.game.current_version_id).safety_status, 'pass');
   const cat = await build(await signup('SetupCatch'), { plan: { type: pack('catch'), look: '2d', world: pack('wild-woods'), characters: [pack('zebra')] } });
   assert.deepEqual([art2d.art2dOf(cat.html).world, art2d.art2dOf(cat.html).hero], ['wild-woods', 'zebra']);
-  assert.ok(!flat.chat.some(m => (m.events || []).some(e => e[0] === 'ask' && /kind of game|hero|learn/i.test(e[1].question))));
+  assert.ok(!flat.chat.some(m => (m.events || []).some(e => e[0] === 'ask' && /kind of activity|hero|learn/i.test(e[1].question))));
 
   const own = await build(await signup('SetupOwn'), { plan: { look: '3d', world: custom('a castle made of cheese') } });
   assert.equal(kit2.isKit2Game(own.html), false, 'their own world is never passed off as a ready-made one (the words say "castle")');

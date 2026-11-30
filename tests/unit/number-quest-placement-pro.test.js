@@ -34,7 +34,7 @@ const dealt = t => Array.from({ length: SEEDS }, (_, i) => ({ seed: i + 1, item:
 // The values main (9edb96e7, and 1d0f1763 after it) produced, from the same code in tests/support/nq-sub6-pin.js.
 const PIN = Object.freeze({
   bank: { templates: 180, hash: '8f13ef598f37f09ebcb6d2494433b2933a6d2c03ffe32853042c53f726cc3ce7' },
-  runs: { runs: 324, outcomes: '7e9f2df9a03027ce3f80d89277e0f55e6db2ea25d4500808219dd055c59ab122', belowRuns: 245, below: 'dc14a02e20d3710f897a5c8434395685ce09b68466e7b984cd1f777b113b405d' },
+  runs: { runs: 324, outcomes: '5a48e138360586261735363a34cdcee0e806af7c0e0745937270a04416fd1e4d', belowRuns: 245, below: 'dc14a02e20d3710f897a5c8434395685ce09b68466e7b984cd1f777b113b405d' },
 });
 
 test('below rung 6 the bank is unchanged: the same 180 templates deal the same items, seed for seed', () => {

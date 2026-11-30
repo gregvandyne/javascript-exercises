@@ -93,12 +93,12 @@ export const HELP = Object.freeze({
     step('Open {link}.', 'classAssigned', 'the lessons you assigned'),
     step('Open the lesson and set {b:lessons.assign.due}, then tap {b:lessons.assign.button}.'),
   ] },
-  'host-live': { title: 'Start a live game', when: 'live', steps: [
-    step('Open {link}. Live games start in your class\'s Hub: it opens with the live game ready to set up.', 'live', 'Start a live game'),
+  'host-live': { title: 'Start a live activity', when: 'live', steps: [
+    step('Open {link}. Live activities start in your class\'s Hub: it opens with the live activity ready to set up.', 'live', 'Start a live activity'),
     step('In the Hub, it is also {b:homeroom.catalog.hostAny} in the {b:js.homeroom.hub.rail.lessons} drawer, or {b:js.homeroom.hostLive} under More.'),
-    step('Pick the game and its questions, then open the room. Your students join from their desks, with no code.'),
+    step('Pick the activity and its questions, then open the room. Your students join from their desks, with no code.'),
     step('To let someone outside the class join, like a guest presenter or another class, tap {b:js.homeroom-livegame.share} for the join link and QR code.'),
-    step('Results are on the class\'s Overview, under Progress, in Live games history.'),
+    step('Results are on the class\'s Overview, under Progress, in Live activities history.'),
   ] },
   progress: { title: 'See progress and the gradebook', need: 'class', go: 'progress', steps: [
     step('Open {link}.', 'progress', 'your class\'s Progress tab'),

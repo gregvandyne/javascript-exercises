@@ -282,7 +282,7 @@ test('f. a student\'s page: work done, score and its items, late, standards, ans
   assert.match(m, /<span class="sp-stat-v"><span dir="ltr">81%<\/span><\/span><span class="sp-stat-l">Score<\/span><span class="small muted"><span dir="ltr">25\/31<\/span>/);
   // what the score is made of: each item with its type and points, and the total
   const score = /<section class="panel" id="score"[\s\S]*?<\/section>/.exec(m)[0];
-  for (const [title, kind, pts] of [['Exit ticket', 'Quiz', '4/5'], ['Explain', 'Rubric', '12/16'], ['Class game', 'Live lesson', '9/10']]) {
+  for (const [title, kind, pts] of [['Exit ticket', 'Quiz', '4/5'], ['Explain', 'Rubric', '12/16'], ['Class game', 'Live activity', '9/10']]) {
     assert.match(score, new RegExp(`<th scope="row" dir="auto">${title}</th><td data-label="Type"><span aria-hidden="true">[^<]+</span> ${kind}</td><td data-label="Points"><span class="gb-num" dir="ltr">${pts}</span>`), title);
   }
   assert.match(score, /<tfoot><tr><th scope="row" colspan="2">Score<\/th><td><b dir="ltr">81%<\/b> <span class="small muted" dir="ltr">25\/31<\/span>/);

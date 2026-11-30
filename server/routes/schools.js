@@ -178,10 +178,10 @@ router.get('/admin/schools/:id/delete', requireAdmin, (req, res) => {
     [c.assignments, html`${plural(c.assignments, 'assigned lesson')} in classes`],
     [c.progress, html`${plural(c.progress, 'progress and gradebook row')}`],
     [c.rubrics, html`${plural(c.rubrics, 'rubric')}`],
-    [c.gameShares, html`${plural(c.gameShares, 'game shared with a class', 'games shared with classes')} (the games stay)`],
+    [c.gameShares, html`${plural(c.gameShares, 'activity shared with a class', 'activities shared with classes')} (the activities stay)`],
     [c.invites, html`${plural(c.invites, 'invite')} (Google and staff)`],
     [c.dashboards, html`${plural(c.dashboards, 'classroom dashboard row')} with their pictures, checks and passes`],
-    [c.liveRuns, html`${plural(c.liveRuns, 'Oomba Live game')} played in its classes, with their scores`],
+    [c.liveRuns, html`${plural(c.liveRuns, 'Oomba Live activity')} played in its classes, with their scores`],
     [c.googleClassroom, html`${plural(c.googleClassroom, 'Google Classroom link')} (nothing is changed at Google)`],
     [c.billingRows, html`${plural(c.billingRows, 'billing row')} (invoice requests, seats, plan asks, grants)`],
   ].filter(([n]) => n > 0);

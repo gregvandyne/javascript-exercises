@@ -5,7 +5,7 @@
 //      Grammar Lab topic of audit 3 (Identifying Adjectives) still assigns;
 //   2. the privacy filter: a surname that is a common English word is not taken out on its own ("4b math test",
 //      "Test 881 Assign"); a first name, a full name and any other surname still are;
-//   3. a live game that ended with nobody in it is in the class's Live games history ("Ended, no one joined");
+//   3. a live game that ended with nobody in it is in the class's Live activities history ("Ended, no one joined");
 //   4. a lesson plan made on a class page takes the class's grade;
 //   5. a board's read-back lists its items' labels; a board made in the chat has Undo; the rounds a board takes;
 //   6. a search for a lesson plan returns lesson plans; a game is only ever offered as a game;
@@ -190,18 +190,18 @@ test('2. in the chat: the rename and the activity title reach the AI as typed; t
 });
 
 // ---------------------------------------------------------------- 3. a live game that nobody joined
-test('3. a class live game ended with nobody in it is in the Live games history ("Ended, no one joined"), not in scores or the gradebook', async () => {
+test('3. a class live game ended with nobody in it is in the Live activities history ("Ended, no one joined"), not in scores or the gradebook', async () => {
   const x = H.world();
   if (!LS.liveOn()) return;
   const r = QL.openQuick(x.teacher, x.A, QL.quickPlan(x.teacher, x.A, {}), 'en');
   assert.equal(r.ok, true);
   const s = LS.hostSession(x.teacher.id);
-  assert.match(await html(`/class/${x.A.id}/progress`, x.tc), /A live game is open now/);
+  assert.match(await html(`/class/${x.A.id}/progress`, x.tc), /A live activity is open now/);
   LS.endSession(s.id, 'ended');
   const run = q.get('SELECT * FROM live_runs WHERE id=?', s.id);
   assert.ok(run, 'the run is kept'); assert.equal(run.class_id, x.A.id); assert.equal(run.players, 0);
   const page = await html(`/class/${x.A.id}/progress`, x.tc);
-  assert.doesNotMatch(page, /No live games with this class yet/);
+  assert.doesNotMatch(page, /No live activities with this class yet/);
   assert.match(page, /Ended, no one joined/);
   assert.ok(!page.includes(`/live/results/${s.id}`), 'no results page to open');
   assert.equal(SC.classLive(x.A.id).runs.some(y => y.id === s.id), false, 'not a gradebook column');
@@ -276,8 +276,8 @@ test('6. findLesson for a lesson plan: lesson plans under lessonPlans; a game is
   assert.deepEqual(r.lessonPlans, []);
   for (const g of r.catalog) assert.equal(g.type, 'game');
   assert.match(r.note, /no lesson plan/i);
-  assert.match(r.note, /never offer a game as a lesson plan/i);
-  assert.match(calls[0].system, /never offer a game as the closest lesson plan/i);
+  assert.match(r.note, /never offer an activity as a lesson plan/i);
+  assert.match(calls[0].system, /never offer an activity as the closest lesson plan/i);
 });
 
 // ---------------------------------------------------------------- 7. where an answer's time goes

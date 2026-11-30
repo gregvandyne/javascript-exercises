@@ -1,6 +1,6 @@
 // The Studio on a 390 px phone: "🧮 Edit lesson" opens the Activity panel inline under it (an accordion, not a sheet)
 // and closes it again, with unsaved changes still held back; the row under it ("🎮 Make it an arcade game" and the live
-// button) on one line, the live button plain "📡 Make it a live game" when not live and Spark yellow "📡 Live game" when
+// button) on one line, the live button plain "📡 Make it a live activity" when not live and Spark yellow "📡 Live game" when
 // live; and Full screen without the Fullscreen API (iPhone Safari): the preview covers the window, ✕ and Esc leave it.
 import { test, expect } from '@playwright/test';
 import { teacherSignup, templateGame } from './helpers.js';
@@ -34,7 +34,7 @@ test.describe('the Studio on a phone', () => {
     // the row: two equal buttons, one line, the live one plain
     const arcade = page.locator('#st-btnrow [data-act="canvas-switch"]'), live = page.locator('#st-livebtn');
     await expect(arcade).toHaveText('Make it an arcade game'); await icon(arcade, 'video-game');
-    await expect(live).toHaveText('Make it a live game'); await icon(live, 'satellite-antenna');
+    await expect(live).toHaveText('Make it a live activity'); await icon(live, 'satellite-antenna');
     await expect(live).toHaveAttribute('data-act', 'make-live');
     expect(await live.evaluate(el => getComputedStyle(el).backgroundColor)).toBe(WHITE);
     const [a0, l0] = [await box(page, '#st-btnrow [data-act="canvas-switch"]'), await box(page, '#st-livebtn')];
@@ -105,7 +105,7 @@ test.describe('the Studio on a phone', () => {
     await teacherSignup(page);
     await templateGame(page);
     const live = page.locator('#st-livebtn');
-    await expect(live).toHaveText('Make it a live game'); await icon(live, 'satellite-antenna');
+    await expect(live).toHaveText('Make it a live activity'); await icon(live, 'satellite-antenna');
     expect(await live.evaluate(el => getComputedStyle(el).backgroundColor)).toBe(WHITE);
     await live.click();   // the fixed Builder message (the mock Builder makes it live-ready)
     await expect(live).toHaveText('Live game', { timeout: 90_000 }); await icon(live, 'satellite-antenna');

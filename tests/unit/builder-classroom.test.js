@@ -166,7 +166,7 @@ test('what the model reads for each classroom type: its starter, its own note, t
 test('POST /api/build/plan and the first build: a teacher\'s survey starts from the survey starter; a kid cannot ask for one', async () => {
   const t = await teacher.c('/api/build/plan', { method: 'POST', body: { plan: { type: pack('survey'), look: '3d', world: pack('castle-quest') } } });
   assert.equal(t.status, 200); assert.equal(t.json.engine, 'classroom'); assert.deepEqual(t.json.plan.type, pack('survey')); assert.equal(t.json.plan.world, null);
-  assert.equal(t.json.text, 'Here is my game plan. Kind of game: Class survey.');
+  assert.equal(t.json.text, 'Here is my activity plan. Kind of activity: Class survey.');
   const k = await kid.c('/api/build/plan', { method: 'POST', body: { plan: { type: pack('survey'), notes: 'about lunch' } } });
   assert.equal(k.json.plan.type, null, 'a kid\'s plan drops the teacher-only type');
   const build = async (c, p) => {

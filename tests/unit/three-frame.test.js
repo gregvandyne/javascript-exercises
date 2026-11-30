@@ -108,7 +108,7 @@ test('no WebGL 2: the same message (English fallback when no text was given)', {
   // Without deviceText (e.g. the screenshot worker) the SDK says it in English.
   const doc = frameDocument(html, { user: { lang: 'en' }, game: { id: 'g', title: 'T' }, save: {}, canSave: false });
   assert.match(doc, /"device":\{"webgl2":true,"importmap":true\}/);
-  assert.match(fs.readFileSync(path.join(ROOT, 'public/sdk/brb-sdk.js'), 'utf8'), /This game needs a newer device or browser/);
+  assert.match(fs.readFileSync(path.join(ROOT, 'public/sdk/brb-sdk.js'), 'utf8'), /This activity needs a newer device or browser/);
 });
 
 test('a lost 3D picture that does not come back shows the message; it goes away when the picture returns', { skip, timeout: 90_000 }, async () => {

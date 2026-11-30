@@ -69,8 +69,8 @@ test('parent pages: indexed, own canonical, one H1, unique titles and descriptio
       assert.deepEqual([buf.readUInt16BE(i + 7), buf.readUInt16BE(i + 5)], [1200, 630], `${img} is 1200x630`);
     }
   }
-  assert.match((await get('/parents')).text, /<title>Safe learning games for kids 5–14 · Oomba Academy<\/title>/, 'no "free" in the title (docs/decisions.md "Teachers and Parents pages: lead with the new tools, no \'always free\'")');
-  assert.match((await get('/learn/games-for-10-and-11-year-olds')).text, /<h1 id="lp-h1"><span aria-hidden="true">🚀<\/span> Learning games for 10 and 11 year olds<\/h1>/);
+  assert.match((await get('/parents')).text, /<title>Safe learning activities for kids 5–14 · Oomba Academy<\/title>/, 'no "free" in the title (docs/decisions.md "Teachers and Parents pages: lead with the new tools, no \'always free\'")');
+  assert.match((await get('/learn/games-for-10-and-11-year-olds')).text, /<h1 id="lp-h1"><span aria-hidden="true">🚀<\/span> Learning activities for 10 and 11 year olds<\/h1>/);
   assert.equal((await get('/parents/nope')).status, 404);
   assert.equal((await get('/learn/games-for-99-year-olds')).status, 404);
 });
@@ -170,7 +170,7 @@ test('calls to action and links: sign up, try a game, teachers; menu, footer, ho
   const par = (await get('/parents')).text;
   assert.match(par, /<a class="btn btn-primary btn-big" href="\/signup\/kid">Let your child sign up<\/a>/);
   // (text reads icons back as their emoji: the raw page draws the Oomba play icon, never a raw ▶.)
-  assert.match(par, /href="\/play\/sum-racer" rel="nofollow">▶️ Try a game now, no sign-up/);
+  assert.match(par, /href="\/play\/sum-racer" rel="nofollow">▶️ Try an activity now, no sign-up/);
   assert.match((await get('/parents')).raw, /href="\/play\/sum-racer" rel="nofollow"><svg class="fx fx-oo" data-fx="play-button"/);
   assert.match(par, /href="\/teachers">Oomba Academy for teachers<\/a>/);
   for (const p of [...AGE_PAGES, ...GUIDES, '/learn/make-a-game']) assert.ok(par.includes(`href="${p}"`), `/parents links ${p}`);
@@ -248,7 +248,7 @@ test('the AI guide lists every rule and everything the AI sees; titles fit; repo
   // The parent pages end with a next step.
   for (const p of ['/parents', ...GUIDES]) {
     const m = main((await get(p)).text);
-    assert.ok(m.lastIndexOf('Seen enough? Try a game with your child now.') > m.indexOf('id="faq"'), `${p}: a call to action after the questions`);
+    assert.ok(m.lastIndexOf('Seen enough? Try an activity with your child now.') > m.indexOf('id="faq"'), `${p}: a call to action after the questions`);
     assert.ok(m.lastIndexOf('href="/signup/kid"') > m.indexOf('id="faq"'), `${p}: start free after the questions`);
   }
   // Screen-time guide: photos are named, honestly.

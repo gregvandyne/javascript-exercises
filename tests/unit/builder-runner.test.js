@@ -612,7 +612,7 @@ test('RUN-28 the Builder state survives a hand-off: the resumed attempt does not
   process.env.BRB_MOCK_DELAY_MS = '30';
   const u = newUser(); const g = newGame(u);
   const w = watch(g.id, u.id);
-  await runner.submit({ user: u, game: g, text: 'hi', t: tEn });   // the building blocks: "What kind of game?"
+  await runner.submit({ user: u, game: g, text: 'hi', t: tEn });   // the building blocks: "What kind of activity?"
   await until(() => w.of('text').length > 0, 4000, 'the first words');
   runner.handOff();
   process.env.BRB_MOCK_DELAY_MS = '0';

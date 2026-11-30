@@ -297,7 +297,7 @@ test('a Builder game made live-ready in the Studio (mock Builder), shared with t
   test.setTimeout(240_000);
   const kid = await signedIn(browser, STUDENT);
   const game = await templateGame(kid);
-  await expect(kid.locator('#st-livebtn[data-act="make-live"]')).toHaveText('Make it a live game');
+  await expect(kid.locator('#st-livebtn[data-act="make-live"]')).toHaveText('Make it a live activity');
   await kid.click('#st-livebtn[data-act="make-live"]');
   await expect(kid.locator('#st-live-cap')).toContainText('Publish it so a teacher or grown-up can host it live', { timeout: 60_000 });   // a kid never hosts
   await expect(kid.locator('#st-livebtn')).toHaveText('Live game'); await expect(kid.locator('#st-livebtn :is(img.fx[src*="/satellite-antenna"], svg.fx[data-fx*="satellite-antenna"])')).toHaveCount(1);
@@ -347,7 +347,7 @@ test('phone 360px and right to left: the join card, the play page and the code f
 });
 
 // A full Quest Race room: 39 bots and the player make 40, the game's cap since #141 (docs/live-capacity.md); a 41st seat
-// is refused as "This game is full".
+// is refused as "This activity is full".
 test('a full room (39 bot seats moving and a low-tier device): positions arrive, the crowd stays within its draw-call budget', async ({ browser, baseURL, request }) => {
   test.setTimeout(180_000);
   const host = await signedIn(browser, TEACHER);
@@ -368,7 +368,7 @@ test('a full room (39 bot seats moving and a low-tier device): positions arrive,
   // The room is full now: a 41st player is told so, with the number.
   const late = await (await browser.newContext()).newPage(); await ownIp(late);
   await late.goto(`/join#${code}`); await late.click('#lv-join button[type=submit]');
-  await expect(late.locator('#lv-err')).toHaveText('This game is full (40 players).');
+  await expect(late.locator('#lv-err')).toHaveText('This activity is full (40 players).');
   await late.context().close();
   await me.goto(me.url() + '?okTier=low');
   const f = await liveFrame(me, s => s.started3d);
@@ -388,7 +388,7 @@ test('a full room (39 bot seats moving and a low-tier device): positions arrive,
   for (const p of [me, host]) await p.context().close();
 });
 
-test('entry points: "Host a live game" on the class page, "Join a game" for signed-out visitors', async ({ browser }) => {
+test('entry points: "Host a live activity" on the class page, "Join a game" for signed-out visitors', async ({ browser }) => {
   const host = await signedIn(browser, TEACHER);
   await host.goto('/live?in=hr');
   const classId = await host.locator('#lv-class option').first().getAttribute('value');

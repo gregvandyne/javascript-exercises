@@ -152,7 +152,7 @@ test('ask, plan, building and done cards on a laptop and a phone, light and dark
       // 2. plan
       await page.click('.ocb-ask [data-act="buildPlan"]');
       await page.waitForSelector('.ocb-plan:not(.done) textarea.ocb-told');
-      assert.match(await page.textContent('.ocb-plan:not(.done) .oc-hsub'), /Game plan · Grade 4 · On their devices · Hints when stuck/);
+      assert.match(await page.textContent('.ocb-plan:not(.done) .oc-hsub'), /Activity plan · Grade 4 · On their devices · Hints when stuck/);
       assert.match(await page.textContent('.ocb-plan:not(.done) .ocb-uses'), /Uses 1 of today's builds \(\d+ left\)/);
       await show(page, '.ocb-plan:not(.done)');
       w = await wide(page); assert.equal(w.sideways, false); assert.deepEqual(w.over, []);
@@ -403,7 +403,7 @@ test('the done card\'s buttons: Play full screen across the card, the rest in an
     assert.match(L.mainText, /Play full screen/);
     assert.ok(L.mainW >= L.actsW - 1, 'Play full screen is as wide as the card');
     assert.ok(L.mainH >= 44);
-    assert.deepEqual(L.btns.map(b => b.t.replace(/^\W+/u, '')).filter(t => t !== 'Start a live game'), ['Change', 'Assign', 'Open in Studio'], 'Start a live game (to the class\'s Hub) only where the game can be live');
+    assert.deepEqual(L.btns.map(b => b.t.replace(/^\W+/u, '')).filter(t => t !== 'Start a live activity'), ['Change', 'Assign', 'Open in Studio'], 'Start a live activity (to the class\'s Hub) only where the game can be live');
     for (const b of L.btns) { assert.ok(b.h >= 44, `${b.t}: 44px tall`); assert.equal(b.cut, false, `${b.t}: not cut off`); }
     assert.ok(L.rows.every(r => r.length > 1) || L.btns.length === 1, `no button alone on a row: ${JSON.stringify(L.rows)}`);
     assert.equal(new Set(L.btns.map(b => b.w)).size, 1, 'equal widths');

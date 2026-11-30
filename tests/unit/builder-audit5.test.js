@@ -168,7 +168,7 @@ test('1. the chat\'s On their own devices plan for regrouping addition is the ca
   assert.match(note, /do not call start_from_template/, 'a chat build starts with the canvas starter loaded');
   assert.match(note, /stars and sound are built in: never say you cannot/);
   assert.match(P.planBrief(plan), /CLASS GAME/, 'later turns know it too ("add a star reward")');
-  assert.match(P.planSentence(plan, tEn), /^Here is my game plan\./);
+  assert.match(P.planSentence(plan, tEn), /^Here is my activity plan\./);
   // the plan as the runner keeps it (read again after a restart): the same
   assert.deepEqual(P.normalisePlan(JSON.parse(JSON.stringify(plan))), plan);
   // the board was already the activity; a topic that is not column arithmetic stays the class game kind (#713)
@@ -176,7 +176,7 @@ test('1. the chat\'s On their own devices plan for regrouping addition is the ca
   assert.equal(P.normalisePlan(CB.builderPlan({ ...card, topic: 'the water cycle' }, 'A water cycle game')).kind, undefined);
 });
 
-test('1. Studio\'s Classroom game for column arithmetic is the canvas game too; a kind the teacher picked is kept', () => {
+test('1. Studio\'s Classroom activity for column arithmetic is the canvas game too; a kind the teacher picked is kept', () => {
   const studio = P.normalisePlan({ type: null, look: null, world: null, characters: [], learn: [{ text: 'subtraction with borrowing' }], play: 'solo' });
   assert.equal(studio.kind, 'activity'); assert.equal(studio.game, true); assert.equal(studio.chat, undefined);
   const typed = P.normalisePlan({ type: { from: 'custom', text: 'a farm game' }, learn: [{ id: 'math' }], notes: 'two-digit addition with regrouping' });

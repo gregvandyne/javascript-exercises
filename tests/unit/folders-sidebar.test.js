@@ -70,7 +70,7 @@ test('the sidebar renders for a teacher on Build and on the class page, the same
   assert.equal(klass.status, 200);
   assert.match(klass.text, /<div class="shelf shelf-class" data-shelf id="lessons">/);
   assert.match(klass.text, /id="cl-newgame">[^]*?Build new lesson/);
-  for (const w of ['Assigned to Ana 5C', 'Find Oomba lessons', 'My folders', 'New folder', 'Shared by colleagues', 'Games students shared']) assert.ok(klass.text.includes(w), w);
+  for (const w of ['Assigned to Ana 5C', 'Find Oomba lessons', 'My folders', 'New folder', 'Shared by colleagues', 'Activities students shared']) assert.ok(klass.text.includes(w), w);
   assert.match(klass.text, new RegExp(`href="/class/${cls.id}\\?folder=${fun.id}"`)); assert.match(klass.text, new RegExp(`href="/class/${cls.id}\\?view=students"`));
   // Nothing assigned yet: the first folder is picked, with Assign to the class and Assign all.
   assert.match(klass.text, new RegExp(`data-shelf-key="f-${fun.id}" aria-current="true"`));
@@ -90,7 +90,7 @@ test('picking: ?folder= and ?view= in the address; X-Shelf answers the right sid
   const lib = await as(ana)(all.location, { headers: shelfOnly });
   assert.equal(lib.json.key, 'mylib'); assert.equal(lib.json.href, '/tools?view=library&type=games'); assert.match(lib.json.html, /Ana Maze/);
   const students = await as(ana)(`/class/${cls.id}?view=students`, { headers: shelfOnly });
-  assert.equal(students.json.key, 'students'); assert.match(students.json.html, /Games students shared/);
+  assert.equal(students.json.key, 'students'); assert.match(students.json.html, /Activities students shared/);
   // A folder that is not yours and not shared with you: never shown (the default instead).
   const theirs = await as(ana)(`/tools?folder=${benPrivate.id}`, { headers: shelfOnly });
   assert.equal(theirs.json.key, 'mylib'); assert.doesNotMatch(theirs.json.html, /Ben private/);
@@ -163,15 +163,15 @@ test("students and kids: never a teacher's folders or Assign; on Build their own
     assert.ok(F.addGame(who, own.id, o1.id).ok); assert.ok(F.addGame(who, own.id, mineGame.id).ok);
     const b = await as(who)('/build');
     assert.equal(b.status, 200); assert.match(b.text, /id="newgame"/);
-    assert.match(b.text, /All my games/); assert.match(b.text, /My folders/); assert.match(b.text, /New folder/);
+    assert.match(b.text, /All my activities/); assert.match(b.text, /My folders/); assert.match(b.text, /New folder/);
     assert.match(b.text, new RegExp(`href="/build\\?folder=${own.id}"`)); assert.match(b.text, /data-reorder="\/api\/game-folders\/order"/, 'drag to reorder');
     assert.match(b.text, new RegExp(`href="/build/save\\?id=${mineGame.id}">📁 Save to folder`));
-    assert.doesNotMatch(b.text, /Fun Games|Shared by colleagues|Grade 4 math|\/teach\/assign|Find Oomba games/, "no teacher's folders, no colleagues, no Assign, no Find Oomba games on All");
+    assert.doesNotMatch(b.text, /Fun Games|Shared by colleagues|Grade 4 math|\/teach\/assign|Find Oomba activities/, "no teacher's folders, no colleagues, no Assign, no Find Oomba activities on All");
     // Their own folder: its games, Remove from folder, Save to another folder, drag; still no assign or share.
     const f = await as(who)(`/build?folder=${own.id}`, { headers: shelfOnly });
     assert.equal(f.json.key, `f-${own.id}`); assert.match(f.json.html, /Sum Sprint/);
     assert.match(f.json.html, new RegExp(`/api/game-folders/${own.id}/games/${o1.id}/delete`)); assert.match(f.json.html, /Save to another folder/);
-    assert.match(f.json.html, new RegExp(`data-reorder="/api/game-folders/${own.id}/order"`)); assert.match(f.json.html, /Find Oomba games/, 'as on the old folder page');
+    assert.match(f.json.html, new RegExp(`data-reorder="/api/game-folders/${own.id}/order"`)); assert.match(f.json.html, /Find Oomba activities/, 'as on the old folder page');
     assert.doesNotMatch(f.json.html, /\/teach\/assign|assign-folder|Assign|\/share"|Share with|Stop sharing/);
     assert.equal((await as(who)(`/build/folders/${own.id}`)).location, `/build?folder=${own.id}`);
     // A teacher's folder stays out of reach, by address or API.
@@ -185,7 +185,7 @@ test("students and kids: never a teacher's folders or Assign; on Build their own
   }
 });
 
-test('Find Oomba games opens on the right of the class page: the side item, one strip of filters, and the games', async () => {
+test('Find Oomba activities opens on the right of the class page: the side item, one strip of filters, and the games', async () => {
   // Two official Learn games (owned by Oomba Academy, on the learn shelf, with a subject and grades in learn.js).
   const off = q.get("SELECT * FROM users WHERE username='OombaAcademy'") || createUser({ username: 'OombaAcademy', password: 'secret123', role: 'admin' });
   const official = (slug, title) => { const g = made(off, { title, seed: true }); q.run("UPDATE games SET slug=?, shelf='learn', status='published', visibility='public' WHERE id=?", slug, g.id); return games.getGame(g.id); };

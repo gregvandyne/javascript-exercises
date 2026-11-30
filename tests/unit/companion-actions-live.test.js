@@ -29,11 +29,11 @@ const room = x => { const s = LS.hostSession(x.teacher.id); return s && s.phase 
 // ---------------------------------------------------------------- live games
 test('hostLive: a card first, no room before the tap; Do it opens the quick room for the class; Undo closes it while nobody started it', async () => {
   const x = H.world();
-  const c = await H.ask(x, 'hostLive', { topic: 'science' }, undefined, 'Start a live game with my class');
+  const c = await H.ask(x, 'hostLive', { topic: 'science' }, undefined, 'Start a live activity with my class');
   assert.equal(c.r.waitingForTeacher, true, JSON.stringify(c.r));
   assert.match(c.r.what, /Room 12 Owls/); assert.match(c.r.what, /science/);
   assert.equal(c.card.state, 'open'); assert.equal(c.card.undoable, true);
-  assert.match(c.card.title, /Start a live game for Room 12 Owls/);
+  assert.match(c.card.title, /Start a live activity for Room 12 Owls/);
   assert.match(c.card.warn, /Students will see this/);
   assert.ok(c.card.lines.some(l => /Science/.test(l)), JSON.stringify(c.card.lines));
   assert.equal(room(x), null, 'no room before the tap');
@@ -43,7 +43,7 @@ test('hostLive: a card first, no room before the tap; Do it opens the quick room
   assert.ok(done.change.links.some(l => l.href === `/live/host/${s.id}` && l.primary));
   assert.match(done.change.lines[0], /students join from their class page/);
   // A second one while it is open: refused before any card.
-  await H.refused(x, 'hostLive', {}, /live game open already/);
+  await H.refused(x, 'hostLive', {}, /live activity open already/);
   await H.undo(x, done.id);
   assert.equal(LS.get(s.id).phase, 'ended');
   assert.equal(room(x), null);
@@ -59,7 +59,7 @@ test('hostLive: Undo refuses once the game has started; endLive ends it (a card 
   const r = await H.post('/api/companion/chat/undo', { turnId: done.id }, x.tc);
   assert.equal(r.status, 400);
   assert.ok(room(x), 'a game being played is not ended by Undo');
-  const e = await H.ask(x, 'endLive', {}, { type: 'teach' }, 'End the live game');
+  const e = await H.ask(x, 'endLive', {}, { type: 'teach' }, 'End the live activity');
   assert.equal(e.r.waitingForTeacher, true, JSON.stringify(e.r));
   assert.match(e.card.warn, /ends on every screen/); assert.equal(e.card.undoable, false);
   assert.match(e.card.lines[0], /Nobody has joined yet/);
@@ -68,7 +68,7 @@ test('hostLive: Undo refuses once the game has started; endLive ends it (a card 
   assert.equal(room(x), null); assert.equal(LS.get(s.id).phase, 'ended');
   assert.equal(ended.change.canUndo, false);
   assert.ok(ended.change.links.some(l => l.href === `/live/results/${s.id}`));
-  await H.refused(x, 'endLive', {}, /no live game open/, { type: 'teach' });
+  await H.refused(x, 'endLive', {}, /no live activity open/, { type: 'teach' });
 });
 
 test('hostLive: hidden games are never offered (Brain Board while Quest Race and Question Battle are hidden)', async () => {
@@ -91,7 +91,7 @@ test('hostLive and endLive refusals end "Nothing was changed."', async () => {
   await H.refused(x, 'hostLive', { topic: 'astrology' }, /no such subject/);
   await H.refused(x, 'hostLive', { level: 'a99' }, /no such level/);
   await H.refused(x, 'hostLive', { classRef: 'Room 20 Bears' }, /not one of the teacher's classes/, { type: 'teach' });
-  await H.refused(x, 'endLive', {}, /no live game open/);
+  await H.refused(x, 'endLive', {}, /no live activity open/);
   config.liveClassroom = false;
   try { await H.refused(x, 'hostLive', {}, /not available/); } finally { config.liveClassroom = true; }
   assert.equal(room(x), null);
@@ -228,14 +228,14 @@ test('pushToScreens and endPush: an official game that is not hidden, or an appr
   done = await H.doIt(x, c.bot);
   assert.equal(on(), 0); assert.equal(done.change.canUndo, false);
   await H.refused(x, 'endPush', {}, /Nothing sent today/);
-  await H.refused(x, 'pushToScreens', { send: 'game', title: 'No Such Game Anywhere' }, /No official game|No game has that title/);
+  await H.refused(x, 'pushToScreens', { send: 'game', title: 'No Such Game Anywhere' }, /No official activity|No game has that title/);
   // A hidden game (ARCADE off) is never sent.
   const was = config.arcade;
   config.arcade = false;
   try {
     const hid = games.getGameBySlug('shark-plank');
     assert.ok(hid && gameHidden(hid));
-    await H.refused(x, 'pushToScreens', { send: 'game', title: hid.title }, /No official game|No game has that title/);
+    await H.refused(x, 'pushToScreens', { send: 'game', title: hid.title }, /No official activity|No game has that title/);
     assert.equal(on(), 0);
   } finally { config.arcade = was; }
 });

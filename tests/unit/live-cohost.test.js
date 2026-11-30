@@ -469,7 +469,7 @@ test('audit: the run\'s log is saved only for runs that had a co-host, with clas
   const kick = rows.find(r => r.action === 'kick');
   assert.equal(kick.actor_id, teacher2.id); assert.equal(kick.target_user, leo.id);
   assert.equal(rows.find(r => r.action === 'invited').other_id, teacher2.id);
-  // the saved run shows "Who ran this game"
+  // the saved run shows "Who ran this activity"
   const page = await call(`/live/results/nope-${s.id}`, { user: teacher });
   assert.equal(page.status, 404);
   LS._all().delete(s.id);

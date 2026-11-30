@@ -76,7 +76,7 @@ test('a browser without import maps gets the friendly device message instead of 
   const box = frame.locator('#brb-device');
   await expect(box).toBeVisible({ timeout: 15_000 });
   await expect(box).toHaveAttribute('role', 'alert');
-  await expect(box).toContainText('This game needs a newer device or browser');
+  await expect(box).toContainText('This activity needs a newer device or browser');
   await expect(box).toContainText('update the browser');
   // A 2D game in the same browser is not affected.
   await templateGame(page, { template: 'catch' });

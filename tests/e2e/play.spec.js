@@ -73,7 +73,7 @@ test('a game that keeps reloading itself is stopped with a message after two tri
   await page.waitForTimeout(12_000);
   const box = page.locator('.game-stopped');
   await expect(box).toBeVisible();
-  await expect(box).toContainText('This game stopped working.');
+  await expect(box).toContainText('This activity stopped working.');
   await expect(box.locator('button')).toHaveText('Start again');
   const n = loads; await page.waitForTimeout(3000);
   expect(loads, 'no more loads once stopped').toBe(n);

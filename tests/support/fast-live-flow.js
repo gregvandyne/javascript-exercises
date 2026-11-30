@@ -42,9 +42,9 @@ export async function firstLiveGame(browser, base, { start = '/teachers', name =
   const type = async (sel, text, label) => { await host.locator(sel).pressSequentially(text, { delay: typeDelay }); teacher.push(`type: ${label}`); };
   const tap = async (loc, label) => { await loc.click(); teacher.push(`tap: ${label}`); };
 
-  // 1. The way in: "Host a live game now", then the three-field teacher sign-up.
+  // 1. The way in: "Host a live activity now", then the three-field teacher sign-up.
   await host.goto(start);
-  await Promise.all([host.waitForURL(/\/teachers\/host/), tap(host.locator('#lp-host-now, #host-now').first(), 'Host a live game now')]);
+  await Promise.all([host.waitForURL(/\/teachers\/host/), tap(host.locator('#lp-host-now, #host-now').first(), 'Host a live activity now')]);
   await host.locator('#ql-signup').waitFor();
   mark('signupPage');
   await type('#ql-name', name, 'your name');
@@ -60,12 +60,12 @@ export async function firstLiveGame(browser, base, { start = '/teachers', name =
   await Promise.all([host.waitForURL(/\/class\/[^/?]+\?tab=students/), tap(host.locator('form[data-api="/api/classes"] button[type=submit]'), 'Make the class')]);
   const classId = new URL(host.url()).pathname.split('/')[2];
   mark('classMade');
-  // 3. The class's Hub (free for every teacher), then its live layer: More, Host a live lesson.
+  // 3. The class's Hub (free for every teacher), then its live layer: More, Start a live activity.
   await Promise.all([host.waitForURL(/\/class\/[^/]+\/hub/), tap(host.locator('a[data-cv-go="homeroom"]').first(), 'Hub')]);
   await host.locator('[data-hr="menu"]').waitFor();
   mark('hub');
   await tap(host.locator('[data-hr="menu"]'), 'More');
-  await tap(host.locator('[data-hr="hostlive"]'), 'Host a live lesson');
+  await tap(host.locator('[data-hr="hostlive"]'), 'Start a live activity');
   await host.locator('.hr-liveplayer:not([hidden]) .hr-liveframe').waitFor();
   const ui = host.frameLocator('.hr-liveframe');
   await ui.locator('#lv-new').waitFor();

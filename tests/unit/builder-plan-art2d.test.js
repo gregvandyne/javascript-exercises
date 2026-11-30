@@ -191,7 +191,7 @@ test('the model refuses every time: the server starts the game itself with all 2
   assert.equal(v.safety_status, 'pass'); assert.equal(v.notes, 'Started with the characters you picked');
   const reply = loadChat(id).messages.at(-1);
   assert.equal(reply.role, 'assistant');
-  assert.match(reply.text, /(^|\n\n)I started your game with the characters you picked\.$/, 'one short line, last');
+  assert.match(reply.text, /(^|\n\n)I started your activity with the characters you picked\.$/, 'one short line, last');
   assert.match(loadChat(id).messages.filter(m => m.role === 'assistant').map(m => m.text).join(' '), /Sorry, I could not build it\./);
   assert.ok(loadChat(id).messages.some(m => m.role === 'assistant' && (m.events || []).some(e => e[0] === 'version' && e[1].number === 1)), 'the version shows in the chat like any other');
   // a catching game in the plan: the fallback is the catching game

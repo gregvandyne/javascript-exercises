@@ -241,7 +241,7 @@ test('a change: only the pages Oomba touched change, the teacher\'s edits made m
 
 // ---------------------------------------------------------------- what is sent, screened first
 test('screening a book: real people get the book\'s own words (not the Builder\'s "in games")', async () => {
-  SB.hooks.screen = async () => ({ ok: false, category: 'real_people', message: 'I can’t put real people in games. Let’s invent a brand-new character!' });
+  SB.hooks.screen = async () => ({ ok: false, category: 'real_people', message: 'I can’t put real people in activities. Let’s invent a brand-new character!' });
   try {
     const r = await SB.screenSetup({ source: 'ai', about: 'a book about a soccer player', story: '', files: [] });
     assert.equal(r.category, 'real_people');

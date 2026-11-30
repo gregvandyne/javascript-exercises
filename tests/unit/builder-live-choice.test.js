@@ -4,7 +4,7 @@
 //   game or a ready-made 3D world cannot be live; what the model reads for each answer (planNote, planBrief, the sentence);
 //   state.wantsLive from the plan; the live-or-closed question never asked again once the plan answered it; the Studio's
 //   line (Ready to host live / Publish it / Live but needs a fix / not live) from GET /api/studio/:id and, in Chromium on a
-//   desktop and an iPhone, its live button ("📡 Live game" in Spark yellow, or a plain "📡 Make it a live game"); kids
+//   desktop and an iPhone, its live button ("📡 Live activity" in Spark yellow, or a plain "📡 Make it a live activity"); kids
 //   never get Host.
 // LIVE_CHOICE_SHOTS=<dir> saves pictures of the step and of each line. The browser parts are skipped without Chromium.
 process.env.BRB_DB = ':memory:';
@@ -119,7 +119,7 @@ test('what the model reads for each answer: planNote, planBrief and the sentence
   assert.match(plan.planBrief(plan.normalisePlan({ type: pack('quiz'), play: 'solo' })), /played on my own \(not live\)/);
   assert.doesNotMatch(plan.planBrief(plan.normalisePlan({ type: pack('quiz') })), /played/);
   // the sentence, in every language: Live names Oomba Live (so the Builder's own words check agrees), the others never do
-  assert.equal(plan.planSentence(plan.normalisePlan({ type: pack('quiz'), play: 'screen' })), 'Here is my game plan. Kind of game: Quiz. We play it together on one screen.');
+  assert.equal(plan.planSentence(plan.normalisePlan({ type: pack('quiz'), play: 'screen' })), 'Here is my activity plan. Kind of activity: Quiz. We play it together on one screen.');
   for (const code of CODES) {
     const t = tFor(code);
     assert.equal(asksForLive(t('buildSetup.say.playlive')), true, `${code} live`);
@@ -137,7 +137,7 @@ test('what the model reads for each answer: planNote, planBrief and the sentence
 test('state.wantsLive comes from the plan: Live sets it (the LIVE RULES go with every turn), one screen or on my own clears it', () => {
   for (const [play, want] of [['live', true], ['screen', false], ['solo', false]]) {
     const st = { wantsLive: !want }, p = plan.normalisePlan({ type: pack('quiz'), play });
-    plan.engineFor(st, p, 'Here is my game plan.', null);
+    plan.engineFor(st, p, 'Here is my activity plan.', null);
     assert.equal(!!st.wantsLive, want, play); assert.equal(wantsLive(st, '', null), want, play);
     assert.deepEqual(st.play, { how: play, type: 'quiz' });
   }
@@ -208,7 +208,7 @@ test('/build/new: the step for a teacher and a kid, and /api/build/plan carries 
   assert.deepEqual(dt.not, plan.LIVE_NOT); assert.equal(dt.kit2, 'kit2');
   assert.equal(dt.why.kit2, "The ready-made 3D worlds can't be played live yet."); assert.ok(dt.why.board && dt.why.survey && dt.why.exitticket);
   const r = await teach.c('/api/build/plan', { method: 'POST', body: { plan: { type: pack('quiz'), play: 'live' } } });
-  assert.equal(r.json.plan.play, 'live'); assert.equal(r.json.text, 'Here is my game plan. Kind of game: Quiz. Play it live with my class or group on Oomba Live.');
+  assert.equal(r.json.plan.play, 'live'); assert.equal(r.json.text, 'Here is my activity plan. Kind of activity: Quiz. Play it live with my class or group on Oomba Live.');
   const s = await teach.c('/api/build/plan', { method: 'POST', body: { plan: { type: pack('survey'), play: 'live' } } });
   assert.equal(s.json.plan.play, 'screen', 'a survey is never live');
   const kk = await kid.c('/api/build/plan', { method: 'POST', body: { plan: { type: pack('bingo') } } });
@@ -242,7 +242,7 @@ test('the Studio\'s live line from GET /api/studio/:id: each state, the reason w
     assert.equal((await L(G.publish.id)).line, 'publish', who);
     const fix = await L(G.fix.id);
     assert.equal(fix.line, 'fix'); assert.equal(fix.issue, "it doesn't say when it is ready");
-    assert.equal(fix.fixAsk, "Fix the live part of this game for Oomba Live so a teacher or grown-up can host it: it doesn't say when it is ready.");
+    assert.equal(fix.fixAsk, "Fix the live part of this activity for Oomba Live so a teacher or grown-up can host it: it doesn't say when it is ready.");
     assert.equal(asksForLive(fix.fixAsk), true, 'Fix it sends the live rules');
     const off = await L(G.off.id);
     assert.equal(off.line, 'off'); assert.equal(off.why, ''); assert.equal(asksForLive(off.ask), true);
@@ -282,7 +282,7 @@ const clipped = page => page.$$eval('.su-screen:not([hidden]) .su-desc, .su-scre
 for (const [label, opts] of VIEWS) {
   test(`the step in Chromium, teacher, ${label}: a quiz starts on Live; a survey's Live is greyed out with its reason; the plan says so`, { skip }, async () => {
     const { ctx, page, errors } = await pageFor(teach.c, opts);
-    // a teacher starts on Classroom activity: Classroom game (its kinds include quiz, decisions.md "Make a game: three tracks"), then "Help me choose"
+    // a teacher starts on Classroom activity: Classroom activity (its kinds include quiz, decisions.md "Make a game: three tracks"), then "Help me choose"
     await page.goto(`${BASE}/build/new`); await page.click('.su-kind[data-kind="classgame"]'); await page.click('#su-guide');
     await page.click('.su-pick[data-step="type"][data-id="quiz"]');
     for (let i = 0; i < 4; i++) await next(page);   // past 2D or 3D, world, characters
@@ -305,9 +305,9 @@ for (const [label, opts] of VIEWS) {
     await page.click('.su-pick[data-step="play"][data-id="solo"]'); await next(page);
     assert.equal(await shown(page), 'extras'); assert.match(await page.textContent('.su-screen[data-screen="extras"] .su-count'), /Step 3 of 3/);
     await next(page); assert.equal(await shown(page), 'plan');
-    assert.deepEqual(await page.$$eval('#su-rows dt', d => d.map(x => x.textContent)), ['Game type', 'How it is played', 'Extras']);
+    assert.deepEqual(await page.$$eval('#su-rows dt', d => d.map(x => x.textContent)), ['Activity type', 'How it is played', 'Extras']);
     await page.waitForFunction(() => { const t = document.getElementById('su-told').textContent; return t.length > 5 && t !== '…'; });
-    assert.equal(await page.textContent('#su-told'), 'Here is my game plan. Kind of game: Class survey. It is played on my own.');
+    assert.equal(await page.textContent('#su-told'), 'Here is my activity plan. Kind of activity: Class survey. It is played on my own.');
     assert.deepEqual(errors, []); await ctx.close();
   });
 
@@ -352,8 +352,8 @@ for (const [label, opts] of VIEWS) {
       };
       const YELLOW = 'rgb(255, 210, 63)';   // --spark, the Publish button's yellow
       const host = await line(G.host.id);
-      if (who === 'teacher') { assert.deepEqual([host.line, host.text, host.act, host.tag, host.cap], ['host', '📡 Live game', 'host-live', 'A', '📡 Ready to host live']); }
-      else { assert.deepEqual([host.line, host.text, host.act, host.tag, host.cap], ['host', '📡 Live game', 'live-info', 'BUTTON', '📡 A teacher or grown-up can host this live'], 'a kid never gets Host'); }
+      if (who === 'teacher') { assert.deepEqual([host.line, host.text, host.act, host.tag, host.cap], ['host', '📡 Live activity', 'host-live', 'A', '📡 Ready to host live']); }
+      else { assert.deepEqual([host.line, host.text, host.act, host.tag, host.cap], ['host', '📡 Live activity', 'live-info', 'BUTTON', '📡 A teacher or grown-up can host this live'], 'a kid never gets Host'); }
       assert.equal(host.live, true); assert.equal(host.bg, YELLOW);
       assert.equal(await page.$$eval('a[href^="/live?game="]', a => a.length), who === 'teacher' ? 1 : 0);
       const box = await page.$eval('#st-acts', el => { const r = el.getBoundingClientRect(); return [r.left, r.right]; });
@@ -361,17 +361,17 @@ for (const [label, opts] of VIEWS) {
       if (SHOTS) await page.locator('.st-preview, #st-acts').last().screenshot({ path: `${SHOTS}/studio-host-${who}-${label}.png` });
       const pub = await line(G.publish.id);
       assert.equal(pub.cap, who === 'teacher' ? '📡 Publish it to host it live' : '📡 Publish it so a teacher or grown-up can host it live');
-      assert.deepEqual([pub.text, pub.act, pub.live], ['📡 Live game', 'live-publish', true]);
+      assert.deepEqual([pub.text, pub.act, pub.live], ['📡 Live activity', 'live-publish', true]);
       if (SHOTS) await page.locator('#st-acts').screenshot({ path: `${SHOTS}/studio-publish-${who}-${label}.png` });
       const fix = await line(G.fix.id);
-      assert.equal(fix.cap, "📡 Live, but needs a fix: it doesn't say when it is ready"); assert.deepEqual([fix.text, fix.act, fix.live], ['📡 Live game', 'fix-live', true]);
+      assert.equal(fix.cap, "📡 Live, but needs a fix: it doesn't say when it is ready"); assert.deepEqual([fix.text, fix.act, fix.live], ['📡 Live activity', 'fix-live', true]);
       if (SHOTS) await page.locator('#st-acts').screenshot({ path: `${SHOTS}/studio-fix-${who}-${label}.png` });
       const off = await line(G.off.id);
-      assert.deepEqual([off.text, off.act, off.live, off.cap], ['📡 Make it a live game', 'make-live', false, null]);
+      assert.deepEqual([off.text, off.act, off.live, off.cap], ['📡 Make it a live activity', 'make-live', false, null]);
       assert.notEqual(off.bg, YELLOW);
       assert.equal(await page.$$eval('#st-acts', b => b[0].textContent.includes('Not a live game')), false, 'no "Not a live game" chip any more');
       if (SHOTS) await page.locator('#st-acts').screenshot({ path: `${SHOTS}/studio-off-${who}-${label}.png` });
-      // Where it cannot be live (a ready-made 3D world): no "Make it a live game" at all, never an offer that only says
+      // Where it cannot be live (a ready-made 3D world): no "Make it a live activity" at all, never an offer that only says
       // why not (docs/decisions.md "Builder in the chat and Studio: audit 5 fixes"); before, the button said why.
       await page.goto(`${BASE}/studio/${G.kit2.id}`); await page.waitForSelector('#st-frame');
       await page.waitForFunction(() => document.getElementById('st-safety').textContent.trim().length > 0, null, { timeout: 15000 }); await page.waitForTimeout(400);

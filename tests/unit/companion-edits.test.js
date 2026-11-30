@@ -290,7 +290,7 @@ test('a Builder game from the Classroom home: found by its title, a card with th
   const card = bot.note.build;
   assert.equal(card.state, 'change');
   assert.equal(card.title, 'Farm Sums'); assert.equal(card.words, words); assert.equal(card.version, 1);
-  assert.equal(bot.text, 'This is your game “Farm Sums”. Check your words on the card, then tap Send to the Builder. Nothing changes until you do.');
+  assert.equal(bot.text, 'This is your activity “Farm Sums”. Check your words on the card, then tap Send to the Builder. Nothing changes until you do.');
   assert.equal(results(calls)[0].confirm, true);
   assert.equal(sentBuilder.length, 0, 'nothing sent before the tap');
   assert.equal(q.get('SELECT COUNT(*) n FROM oomba_jobs WHERE owner_id=?', x.teacher.id).n, 0);
@@ -332,7 +332,7 @@ test('a Builder game: several fit (a pick card, then the confirm card); Not now 
   const c2 = H.standIn((p, i) => (i === 0 ? H.toolUse('changeGame', { game: 'bear count' }) : 'Not found.'));
   await H.say(x, 'Change the bear count game', { type: 'teach' });
   const r = results(c2)[0];
-  assert.match(r.error, /None of the teacher's own games built in the Builder has that name/);
+  assert.match(r.error, /None of the teacher's own activities built in the Builder has that name/);
   assert.ok(!r.error.includes('Bear Count'));
   assert.equal(games.listVersions(theirs.id).length, 1);
 });

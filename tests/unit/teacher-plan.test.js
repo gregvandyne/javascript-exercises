@@ -210,7 +210,7 @@ test('trial lifecycle: trialing (full plan) → trial_will_end notice → a card
   assert.equal(usage.allowanceFor(y.kids[0]).source, 'free');
   assert.equal(SC.classesOf(y.teacher.id, 'teacher').length, 1, 'the class is still there');
   assert.equal(SC.members(y.s.id, 'student').length, 2, 'and its students');
-  assert.match(inbox(y.teacher.id).at(-1), /free trial has ended\. Your classes, students and their games are all still here/);
+  assert.match(inbox(y.teacher.id).at(-1), /free trial has ended\. Your classes, students and their activities are all still here/);
   assert.equal(audits('billing.trial.ended', `teacher:${y.teacher.id}`).length, 1);
   // Back on /trial: the trial is used, so it offers the paid plan (card) instead.
   const page = decode((await call(y.who, '/trial')).text);

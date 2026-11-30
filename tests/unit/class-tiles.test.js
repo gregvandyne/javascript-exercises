@@ -1,5 +1,5 @@
 // The class page on phones (docs/decisions.md "Action tiles on the class page, on phones"): a 2×2 grid of tiles under the
-// class header (Host a live game, Class dashboard, Build new game, Find Oomba games), shown only where today's buttons
+// class header (Host a live activity, Class dashboard, Build new activity, Find Oomba activities), shown only where today's buttons
 // show; the Games tab leads to the assigned games; the Assigned and Find chips leave the chip row on phones; the
 // Google Classroom button moves into the Assigned card's head on phones. Phones vs wider screens is CSS only, so the
 // tests check the markup and that the stylesheets hide and show the right things below 640px.
@@ -28,12 +28,12 @@ const c = S.createClass(teacher, school.id, { name: '4b math', grade: '4' }).cla
 
 const tilesOf = text => { const m = text.match(/<div class="classtiles[^"]*">([\s\S]*?)<\/div>/); return m ? [...m[1].matchAll(/<a class="classtile([^"]*)" href="([^"]*)">[\s\S]*?<span class="classtile-l">([^<]*)<\/span><\/a>/g)].map(x => ({ hot: x[1].includes('is-hot'), href: x[2].replace(/&amp;/g, '&'), label: x[3] })) : []; };
 
-test('class page: four tiles with the same links as the buttons they stand in for, Host a live game first', async () => {
+test('class page: four tiles with the same links as the buttons they stand in for, Host a live activity first', async () => {
   const text = await get(teacher, `/class/${c.id}`);
   const tiles = tilesOf(text);
-  assert.deepEqual(tiles.map(x => x.href), [`/live?class=${c.id}`, `/class/${c.id}/dashboard`, `/build/new?for=class&class=${c.id}`, `/class/${c.id}?tab=lessons&view=oomba`], 'Find Oomba games stays on the class');
-  assert.deepEqual(tiles.map(x => x.label), ['Host a live lesson', 'Class screen', 'Build new lesson', 'Find Oomba lessons']);
-  assert.deepEqual(tiles.map(x => x.hot), [true, false, false, false], 'only Host a live game is the green one');
+  assert.deepEqual(tiles.map(x => x.href), [`/live?class=${c.id}`, `/class/${c.id}/dashboard`, `/build/new?for=class&class=${c.id}`, `/class/${c.id}?tab=lessons&view=oomba`], 'Find Oomba activities stays on the class');
+  assert.deepEqual(tiles.map(x => x.label), ['Host a live activity', 'Class screen', 'Build new lesson', 'Find Oomba lessons']);
+  assert.deepEqual(tiles.map(x => x.hot), [true, false, false, false], 'only Host a live activity is the green one');
   // The buttons and chip they replace on phones are still in the page (wider screens show them).
   assert.match(text, /id="class-dash-link"/); assert.match(text, /href="\/live\?class=/); assert.match(text, /id="cl-newgame"/);
   // The tiles sit above the tabs.
@@ -47,7 +47,7 @@ test('the Games tab leads to the assigned games; Assigned and Find are in the ch
   assert.match(games, /<div class="shelf shelf-class" data-shelf/);
   const top = games.match(/<ul class="shelf-group shelf-cltop">([\s\S]*?)<\/ul>/);
   assert.ok(top, 'the class shelf marks its first group');
-  assert.match(top[1], /data-shelf-key="assigned"/); assert.match(top[1], new RegExp(`href="/class/${c.id}\\?view=oomba" data-shelf-key="oomba"`), 'Find Oomba games opens on the right');
+  assert.match(top[1], /data-shelf-key="assigned"/); assert.match(top[1], new RegExp(`href="/class/${c.id}\\?view=oomba" data-shelf-key="oomba"`), 'Find Oomba activities opens on the right');
   assert.match(games, /<h2 id="shelf-h"[^>]*>Assigned to 4b math<\/h2>/, '?view=assigned opens the assigned games');
   // Build's shelf is untouched.
   assert.doesNotMatch(await get(teacher, '/build'), /shelf-class|shelf-cltop/);

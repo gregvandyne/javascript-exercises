@@ -241,7 +241,7 @@ test('a game that is not published becomes a text step "game not available yet" 
   } finally { q.run("UPDATE games SET status='published' WHERE slug IN ('data-detective', 'quest-race')"); }
 });
 
-test('a copy made while its game was unpublished: once the game is out, Switch on the game turns those text steps into game steps in place', () => {
+test('a copy made while its game was unpublished: once the game is out, Switch on the activity turns those text steps into game steps in place', () => {
   q.run("UPDATE games SET status='draft' WHERE slug IN ('packet-post', 'quest-race')");
   let lesson;
   try {

@@ -84,7 +84,7 @@ test('the four path buttons add the right lessons (Core 10 = 1.2 1.3 2.1 2.2 3.1
   }
 });
 
-test('/teach/cs-quest/:key: the plan page with the buttons (Start warm-up (live), Show questions on the projector, Open game at this chapter, Assign to class, Assign unit..., Host exit ticket live, Print, Printables, Reset to the CS Quest version, band switch), the 40-minute and block rows', async () => {
+test('/teach/cs-quest/:key: the plan page with the buttons (Start warm-up (live), Show questions on the projector, Open activity at this chapter, Assign to class, Assign unit..., Host exit ticket live, Print, Printables, Reset to the CS Quest version, band switch), the 40-minute and block rows', async () => {
   const p = await as(ana)(`/teach/cs-quest/${KEY}`);
   assert.equal(p.status, 200);
   for (const s of ['I can', 'CS Quest · CSTA 1B/2', 'Do Now', 'Show questions on the projector', 'Assign to class', 'Assign unit...', 'Print', 'Printables', 'Short period (40 min)', 'Block (80-90 min)', 'Explore (projector script)', 'Say this', 'Sub plan', 'Unplugged twin', 'Exit ticket', 'Switch to Grades 6-8', 'every school day', 'twice a week']) assert.ok(p.text.includes(s), `plan page has "${s}"`);
@@ -92,7 +92,7 @@ test('/teach/cs-quest/:key: the plan page with the buttons (Start warm-up (live)
   for (const sheet of ['exit-half', 'unplugged', 'sub-plan']) assert.ok(p.text.includes(`?sheet=${sheet}`), sheet);
   for (const sheet of ['planning-sheet', 'etiquette-card']) assert.ok(!p.text.includes(`?sheet=${sheet}`), `${sheet} is a unit 7 sheet`);
   assert.match(p.text, /data-open-details/, 'the Assign buttons open their form');
-  assert.match(p.text, /Students type this if the game asks for it/, 'the quest code is labeled');
+  assert.match(p.text, /Students type this if the activity asks for it/, 'the quest code is labeled');
   // add, then the Reset button appears and the editor shows the banner
   const add = await as(ana)(`/api/lessons/from-template/${KEY}`, { method: 'POST', body: { schoolId: oak.id } });
   assert.equal(add.status, 200);
@@ -147,7 +147,7 @@ test('/teach/cs-quest/coverage (+ ?print=1): the coverage map from coverage()', 
 test('/teachers/cs-quest (public, indexed): the promise, the Byte Crew try-it buttons, units, paths with Core 10 (no Builder) first, FAQ, JSON-LD educationalAlignment, no prices, no child names', async () => {
   const r = await fetch(base + '/teachers/cs-quest'); const text = await r.text();
   assert.equal(r.status, 200);
-  for (const s of ['CS Quest', 'What you get', 'The four games', 'Seven units', 'Four paths', 'Core 10 (no Builder)', 'What you can honestly say', 'Do lessons need a school?', 'headphones', 'educationalAlignment', 'CSTA K-12 Computer Science Standards 2017', '1B-AP-10']) assert.ok(text.includes(s), s);
+  for (const s of ['CS Quest', 'What you get', 'The four activities', 'Seven units', 'Four paths', 'Core 10 (no Builder)', 'What you can honestly say', 'Do lessons need a school?', 'headphones', 'educationalAlignment', 'CSTA K-12 Computer Science Standards 2017', '1B-AP-10']) assert.ok(text.includes(s), s);
   assert.ok(text.indexOf('Core 10 (no Builder)') < text.indexOf('CS Ed Week'));
   assert.ok(!/\$\s?\d|per month|per seat|€/.test(text), 'no prices');
   assert.ok(!/noindex/.test(text), 'indexed');

@@ -8,7 +8,7 @@
 //     your notes into a lesson linked (a tab of their own);
 //   - Share: the join link (/join#<code>) and its QR for the game's host; before it, only the class's students join;
 //     after it, anyone with the code (a guest, another school's account), and players see nicknames only;
-//   - results: Back goes to the class's Overview > Progress (Live games history), New game to the class's Hub flow.
+//   - results: Back goes to the class's Overview > Progress (Live activities history), New game to the class's Hub flow.
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -113,7 +113,7 @@ test('no class: "Make a class" first, never a 404 and never a room outside a cla
   for (const p of ['/live', '/live?mode=board', '/live?game=x', '/live?in=hr']) {
     const r = await as(nova)(p);
     assert.equal(r.status, 200, p);
-    assert.match(r.text, /Start a live game/);
+    assert.match(r.text, /Start a live activity/);
     assert.match(r.text, /<a class="btn btn-primary btn-big" id="lv-make-class" href="\/teach\?new=class">/);
     assert.doesNotMatch(r.text, /id="lv-new"/, 'no setup form');
   }
@@ -188,7 +188,7 @@ test('Share: the join link and QR for anyone; before it only the class joins, af
   LS.endSession(s.id);
 });
 
-test('results: Back goes to the class\'s Overview > Progress (Live games history), New game to the class\'s Hub flow', async () => {
+test('results: Back goes to the class\'s Overview > Progress (Live activities history), New game to the class\'s Hub flow', async () => {
   const r = LS.createSession(reyes, { mode: 'board', audience: 'class', classId: cls.id, starter: 'bank:board:a8:math+science', replace: true });
   assert.ok(r.ok, r.code);
   const s = r.session;

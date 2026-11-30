@@ -52,21 +52,21 @@ test('the Classroom: hello, class cards with what needs attention and their butt
   assert.doesNotMatch(card('Homes 4B'), /All caught up/);
   assert.match(card('Homes 5A'), /✅ All caught up/);
   // "A simpler teacher home": the card's buttons are the class's views (no Homeroom without the Homeroom gate); no Open
-  // class, Assign a game or Host a live game.
+  // class, Assign a game or Host a live activity.
   const views = c => [...card(c).matchAll(/<a class="btn btn-sm cc-view" href="([^"]+)" data-view="([^"]+)">[^<]*<span>([^<]+)<\/span><\/a>/g)].map(m => [m[1], m[2], m[3]]);
   assert.deepEqual(views('Homes 4B'), [[`/class/${busy.id}`, 'classroom', 'Overview'], [`/class/${busy.id}/dashboard`, 'dashboard', 'Class screen']]);
   assert.deepEqual(views('Homes 5A'), [[`/class/${quiet.id}`, 'classroom', 'Overview'], [`/class/${quiet.id}/dashboard`, 'dashboard', 'Class screen']]);
-  for (const gone of ['Assign a game', 'Open class', 'Host a live game', 'cc-live']) assert.ok(!card('Homes 4B').includes(gone), `gone from the card: ${gone}`);
+  for (const gone of ['Assign an activity', 'Open class', 'Host a live activity', 'cc-live']) assert.ok(!card('Homes 4B').includes(gone), `gone from the card: ${gone}`);
   // Nothing below the classes any more: courses, live games and brain breaks are on Learn; Quick game is gone from the cards.
   for (const gone of ['id="teach-courses"', 'id="teach-live"', 'id="brain-breaks"', 'id="teach-all-games"', 'href="/learn">📚 Open Learn', 'data-quick=', '⚡ Quick game', 'class="panel schoolcard"', 'id="teacher-plan"']) assert.ok(!r.text.includes(gone), `gone: ${gone}`);
   assert.ok(r.text.indexOf('</section>', r.text.indexOf('id="my-classes"')) > r.text.lastIndexOf('class="panel classcard'), 'the classes end the page');
-  // One button at the top: My library (Teaching tools). The tools row, This week's summary and Host a live game are gone.
+  // One button at the top: My library (Teaching tools). The tools row, This week's summary and Host a live activity are gone.
   const at = r.text.indexOf('class="pagehead th-head"'), top = r.text.slice(at, r.text.indexOf('class="panel tl tl-compact"', at));
   assert.deepEqual([...top.matchAll(/<a class="btn[^"]*" href="([^"]+)"/g)].map(m => m[1]), ['/tools?view=library']);
   assert.match(top, /<a class="btn btn-primary" href="\/tools\?view=library" id="teach-folder">📁 My library<\/a>/);
   // (the teaching loop's card, on in this file, keeps its own step links)
   const mine = top + r.text.slice(r.text.indexOf('id="my-classes"'));
-  for (const gone of ['teachtools', 'id="teach-summary"', 'id="teach-host"', 'id="teach-make"', 'My games and folders', 'Make a game']) assert.ok(!mine.includes(gone), `gone: ${gone}`);
+  for (const gone of ['teachtools', 'id="teach-summary"', 'id="teach-host"', 'id="teach-make"', 'My activities and folders', 'Make a game']) assert.ok(!mine.includes(gone), `gone: ${gone}`);
   // + New class: a tile in the class grid, after the classes.
   const grid = r.text.slice(r.text.indexOf('class="classgrid th-classes"'), r.text.indexOf('</section>', r.text.indexOf('class="classgrid th-classes"')));
   assert.ok(grid.indexOf('<b>Homes 5A</b>') < grid.indexOf('class="th-newclass"') && grid.includes('id="nc-n"'), 'New class');
@@ -84,12 +84,12 @@ test('the Classroom while a class\'s live room is open: its card\'s chip leads b
   const made = await post('/api/live/sessions', teacher, { pick: 'mode:battle', items, audience: 'class', classId: busy.id, replace: true });
   assert.equal(made.status, 200, JSON.stringify(made.json));
   r = await get('/teach', teacher);
-  assert.match(r.text, new RegExp(`<a class="chip-s good" href="/live/host/${made.json.sid}">📡 Live lesson now</a>`));
-  assert.equal([...r.text.matchAll(/Live lesson now/g)].length, 1, 'only on the card of the class the room is for');
+  assert.match(r.text, new RegExp(`<a class="chip-s good" href="/live/host/${made.json.sid}">📡 Live activity now</a>`));
+  assert.equal([...r.text.matchAll(/Live activity now/g)].length, 1, 'only on the card of the class the room is for');
   assert.doesNotMatch(cards(r.text), hostBtn);
   LS.endSession(made.json.sid, 'ended');
   r = await get('/teach', teacher);
-  assert.doesNotMatch(r.text, /Live lesson now/);
+  assert.doesNotMatch(r.text, /Live activity now/);
 });
 
 test('the School tab of a school\'s own admin has no back link (it is a first tab); the platform admin\'s has one to Schools', async () => {
@@ -109,7 +109,7 @@ test('the Class tab: To do with due date, progress, next step and Start; games; 
   assert.match(todo, /role="progressbar"[^>]*aria-valuemax="1" aria-valuenow="0"/);
   assert.match(todo, /0 of 1 done · <bdi>Next: Word Hunt<\/bdi>/);
   assert.match(todo, new RegExp(`href="/class/${busy.id}/lessons/[^"]+">▶ Start`));
-  assert.match(r.text, /Games from our class/);
+  assert.match(r.text, /Activities from our class/);
   assert.match(r.text, /id="class-live"/); assert.doesNotMatch(r.text, /ct-pick/);
   for (const bad of ['Zed Classmatename', 'Hello, ']) assert.ok(!r.text.includes(bad), bad);
   assert.doesNotMatch(r.text, PRICE);
@@ -183,8 +183,8 @@ test('the Me page: My school for a school\'s admin (to /school), not for a teach
 test('what My classes no longer lists is still a tap away: Learn has the courses (Assign), live games (Host live) and brain breaks; Learn and Read are in the account menu', async () => {
   const l = await get('/learn', teacher); assert.equal(l.status, 200);
   for (const href of ['/teach/cs-quest', '/teach/cyber-defenders']) assert.ok(l.text.includes(`href="${href}"`), `Learn: ${href}`);
-  assert.match(l.text, /href="\/live\?mode=[a-z-]+"/, 'Learn: Host live on the live class games');
-  assert.match(l.text, /href="\/learn\/brain-break-games"/, 'Learn: the brain break games page');
+  assert.match(l.text, /href="\/live\?mode=[a-z-]+"/, 'Learn: Host live on the live class activities');
+  assert.match(l.text, /href="\/learn\/brain-break-games"/, 'Learn: the brain break activities page');
   // Teachers' bars are Classroom · Build · Live: Learn and Read are in the account menu
   const menu = l.text.slice(l.text.indexOf('<details class="acctpick"'), l.text.indexOf('</details>', l.text.indexOf('<details class="acctpick"')));
   assert.match(menu, /<div class="acct-tiles">\s*<a href="\/learn" aria-current="page"><span class="acct-tile-e" aria-hidden="true">💡<\/span>Learn<\/a>/, 'Learn is a tile in the account menu, marked on /learn');

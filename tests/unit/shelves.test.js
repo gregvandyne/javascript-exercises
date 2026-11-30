@@ -125,7 +125,7 @@ test('Learn (\'/\' and /learn) is every open game by topic, from both shelves, e
     if (openLearn.includes('typing-zoo')) { assert.ok(!listed.includes('typing-zoo'), `${who}: Typing Zoo not in the rows`); assert.match(s, /id="learn-course-typing"/, `${who}: Typing Zoo in Courses`); }
     assert.equal(hero(s), undefined, `${who}: no hero (it would show one game twice)`);
     for (const id of ['featured', 'popular', 'rated', 'new', 'two', 'from-learn', 'keep', 'playing']) assert.doesNotMatch(s, new RegExp(`id="${id}-h"`), `${who}: no #${id}`);
-    assert.deepEqual(slugsIn(section(s, 'sec-live')).sort(), Object.keys(LIVE_GAMES).sort(), `${who}: the live modes under Live class games`);
+    assert.deepEqual(slugsIn(section(s, 'sec-live')).sort(), Object.keys(LIVE_GAMES).sort(), `${who}: the live modes under Live class activities`);
     assert.deepEqual(slugsIn(section(s, 'sec-tools')).sort(), ['popcorn-hush', 'quiet-bounce', 'remis-quiet-meadow'], `${who}: the noise meters under Classroom tools`);
   }
   for (const u of [null, kid, mum, teacher]) {
@@ -145,7 +145,7 @@ test('a game page: the Learn tab is current and Back goes to Learn, for a game f
   }
 });
 
-test('players\' games (any kind) are on Learn under Games by players, signed in only; never a child\'s name signed out', async () => {
+test('players\' games (any kind) are on Learn under Activities by players, signed in only; never a child\'s name signed out', async () => {
   const mk = (title, category) => {
     const g = G.createGame(kid.id, { title, description: 'A test game.', icon: '🧪', cover: 'mint', category });
     const v = G.addVersion(g.id, '<!doctype html><p>hi</p>', { createdBy: kid.id });
@@ -207,20 +207,20 @@ test('Learn: the filtered grid gives each game its subject and grades; courses f
   // Courses: compact cards (the whole head opens the course, the units behind a tap); "Courses" until a kid begins one.
   assert.match(s, /<h2 id="courses-h">📚 Courses<\/h2>/); assert.match(s, /id="course-cs-quest-go"/);
   assert.match(s, /<a class="course-head" href="\/courses\/cs-quest">/);
-  assert.match(s, /<details class="course-units"><summary>See the 4 games<\/summary>/);
+  assert.match(s, /<details class="course-units"><summary>See the 4 activities<\/summary>/);
   assert.ok(s.indexOf('id="course-cs-quest-go"') < s.indexOf('id="sec-'), 'courses before the games');
   // No topic chips (owner, Nov 30): the filters are one quiet line that opens (closed by default), then the games.
   assert.doesNotMatch(s, /topic-chips/);
   assert.match(s, /<details class="learn-filterbox">\s*<summary>/, 'the filters closed until asked for');
   assert.ok(s.indexOf('learn-filterbox') < s.indexOf('id="sec-'), 'filters, then the games');
-  // A kid who is not in a class: the topics in their order (Live class games after Geography), then the join door.
+  // A kid who is not in a class: the topics in their order (Live class activities after Geography), then the join door.
   assert.ok(s.indexOf('id="sec-math-h"') < s.indexOf('id="sec-live-h"'), 'learning topics before live games (not in a class)');
   assert.ok(s.indexOf('id="sec-live-h"') < s.indexOf('id="learn-join"'), 'the join door under the games');
   assert.match(s, /id="learn-join" href="\/join"|href="\/join" id="learn-join"/);
-  assert.match(s, /Got a game code from your teacher\?/);
+  assert.match(s, /Got an activity code from your teacher\?/);
   assert.doesNotMatch(s, /id="learn-library"|href="\/library"/, 'no Books door: Read is its own tab');
   // A course card has the same "Subject · Grades" line as the game cards (and its description without the grades).
-  assert.match(s, /<p>Computer science in four games<\/p><p class="gmeta course-meta">Coding · Grades 3–8<\/p>/);
+  assert.match(s, /<p>Computer science in four activities<\/p><p class="gmeta course-meta">Coding · Grades 3–8<\/p>/);
   // No subject, "Also on Oomba", age or teachers/parents sections (owner, Nov 30). A kid's Learn ends at the join door.
   assert.doesNotMatch(s, /id="subjects"|id="also"|id="ages"|id="who"/);
   const main = s.slice(s.indexOf('<main'), s.indexOf('</main>'));
@@ -239,7 +239,7 @@ test('Learn: the filtered grid gives each game its subject and grades; courses f
   assert.doesNotMatch((await get('/learn', mum)).text, /id="learn-join"/);
   // Signed out: the indexed page keeps its heading, lead, structured data (every subject and age page in its ItemList); "Courses".
   const out = await get('/learn', null);
-  assert.match(out.text, /<h1 id="lp-h1">Learning games by subject and age<\/h1>/);
+  assert.match(out.text, /<h1 id="lp-h1">Learning activities by subject and age<\/h1>/);
   assert.match(out.text, /<meta name="robots" content="index/); assert.match(out.text, /<link rel="canonical" href="[^"]*\/learn">/);
   assert.match(out.text, /"@type":"CollectionPage"/);
   for (const h of L.HUBS) assert.match(out.text, new RegExp(`/learn/${h.slug}"`), h.slug);
@@ -258,10 +258,10 @@ test('Learn filters: plain links (no script needed), exactly the games that fit,
   assert.deepEqual(listed.sort(), [...openLearn, ...PLAY].filter(x => subjOf(x) === 'math').sort());
   assert.ok(!listed.includes('sudoku'), 'Sudoku is Strategy, not Math (the owner, 29 Nov)');
   assert.match(math, /<details class="learn-filterbox" open>/, 'a filter chosen: the filters stay open');
-  assert.match(math, /<p class="learn-clear"><a href="\/learn">[\s\S]*?Show all games<\/a>/, 'and a way back to the topics');
+  assert.match(math, /<p class="learn-clear"><a href="\/learn">[\s\S]*?Show all activities<\/a>/, 'and a way back to the topics');
   assert.doesNotMatch(math, /topic-chips|id="sec-/, 'the filtered grid, not the topics (one navigation at a time)');
   assert.match(math, /<a class="chip on" href="\/learn\?subject=math#filters" rel="nofollow" aria-current="true">/);
-  assert.match(math, /<a href="\/learn\/math-games">More about Math games/);
+  assert.match(math, /<a href="\/learn\/math-games">More about Math activities/);
   assert.match(math, /<meta name="robots" content="noindex/);
   assert.match(math, /id="course-number-quest-go"/); assert.doesNotMatch(math, /id="course-cs-quest-go"/, 'only the math course');
   // A grade alone narrows the topics (a game with no grades fits every grade).
@@ -276,7 +276,7 @@ test('Learn filters: plain links (no script needed), exactly the games that fit,
   const live = (await get('/learn?how=live', kid)).text;
   assert.deepEqual(slugsIn(live).filter(x => LEARN.includes(x)).sort(), Object.keys(LIVE_GAMES).sort());
   const none = (await get('/learn?subject=music&grade=K', kid)).text;
-  assert.match(none, /No games match these filters yet\./);
+  assert.match(none, /No activities match these filters yet\./);
   // Unknown values are ignored, never echoed.
   const bad = (await get('/learn?subject=%3Cb%3E&grade=99&how=x', kid)).text;
   assert.doesNotMatch(bad, /<b>/); assert.match(bad, /<a class="chip on" href="\/learn#filters"/);
@@ -306,7 +306,7 @@ test('staff see Assign, Host live and Try it on Learn; kids, students, grown-ups
     assert.match(s, /href="\/live\?mode=quest-race">📡 Host live<\/a>/);
     assert.doesNotMatch(s, /href="\/teach\/assign\?game=quest-race"/, 'a live mode is hosted, not assigned');
     assert.match(s, /<a class="lcard-try" href="\/play\/sum-racer">▶ Try it<\/a>/);
-    // Live class games: Host live only, no Try it (the owner took it off them, 25 Nov 2026).
+    // Live class activities: Host live only, no Try it (the owner took it off them, 25 Nov 2026).
     for (const acts of s.match(/<div class="lcard-acts">[\s\S]*?<\/div>/g).filter(a => a.includes('/live?mode='))) assert.doesNotMatch(acts, /▶ Try it/, acts);
     // One main button per card (Host live for a live mode, else Assign), Try it as a small link.
     for (const acts of s.match(/<div class="lcard-acts">[\s\S]*?<\/div>/g)) assert.equal((acts.match(/class="btn /g) || []).length, 1, acts);
@@ -334,7 +334,7 @@ test('no prices on Learn (or \'/\', or Read), for anyone', async () => {
 });
 
 // ---------------------------------------------------------------- Assign a game
-test('assign a game: a teacher assigns Sum Racer to their class; the student gets the lesson; nobody else can', async () => {
+test('assign an activity: a teacher assigns Sum Racer to their class; the student gets the lesson; nobody else can', async () => {
   const cid = klass.id;
   const page = await get('/teach/assign?game=sum-racer', teacher);
   assert.equal(page.status, 200);

@@ -1,5 +1,5 @@
 // The Studio with the mock Builder: chips -> game -> edit -> version history restore -> Friends -> Public review ->
-// admin approval -> Home; then "Update live game": strangers keep the old version until the update is approved.
+// admin approval -> Home; then "Update live activity": strangers keep the old version until the update is approved.
 import { test, expect } from '@playwright/test';
 import { signup, uniq, adminPage, adminApprove, studioState, publishFromStudio } from './helpers.js';
 
@@ -88,11 +88,11 @@ test('build with the mock Builder, edit, restore, publish, review, update', asyn
   await anon.goto(`/search?q=${encodeURIComponent(title)}`);
   await expect(anon.locator(`#results a[href="/g/${slug}"]`).first()).toBeVisible();
 
-  // Update flow: another edit, then "Update live game". Public -> reviewed; players keep version 3 meanwhile.
+  // Update flow: another edit, then "Update live activity". Public -> reviewed; players keep version 3 meanwhile.
   await page.reload();
   await say(page, 'Add a second level');
   await expect(page.locator('#st-log .ev.version').last()).toContainText('Version 4 is ready');
-  await expect(page.locator('#st-publish')).toHaveText(/Update live game/);
+  await expect(page.locator('#st-publish')).toHaveText(/Update live activity/);
   await page.locator('#st-live [data-act="update"]').click();
   await page.locator('.sheet #upd-go').click();
   await expect(page.locator('#st-live')).toContainText('Version 4 is waiting for a quick safety check');

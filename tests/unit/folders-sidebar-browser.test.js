@@ -108,7 +108,7 @@ test('class page: "Assigned to" first; a folder in place, with "Assign to <class
   const { ctx, page, errors } = await open(ana, `/class/${cls.id}`);
   assert.equal(await heading(page), 'Assigned to 4b math');
   assert.match(await page.textContent('#shelf-main'), new RegExp(g4.title));
-  for (const w of ['Build new lesson', 'Find Oomba lessons', 'My folders', 'Shared by colleagues', 'Games students shared']) assert.ok((await page.textContent('.shelf-side')).includes(w), w);
+  for (const w of ['Build new lesson', 'Find Oomba lessons', 'My folders', 'Shared by colleagues', 'Activities students shared']) assert.ok((await page.textContent('.shelf-side')).includes(w), w);
   await shot(page, 'class-assigned-1440');
   await page.evaluate(() => { window.__stay = 1; });
   await page.click(`.shelf-item[data-shelf-key="f-${fun.id}"]`);
@@ -128,7 +128,7 @@ test('class page: "Assigned to" first; a folder in place, with "Assign to <class
   assert.ok(F.assignmentOf(cls.id, g1.id), 'assigned');
   // Games students shared: in place too.
   await page.click('.shelf-item[data-shelf-key="students"]');
-  await page.waitForFunction(() => document.querySelector('#shelf-h').textContent.trim() === 'Games students shared');
+  await page.waitForFunction(() => document.querySelector('#shelf-h').textContent.trim() === 'Activities students shared');
   assert.deepEqual(errors, []); await ctx.close();
   // A class with nothing assigned opens on the first folder.
   const e = await open(ana, `/class/${empty.id}`);

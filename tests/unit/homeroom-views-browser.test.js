@@ -270,7 +270,7 @@ test('the shared bar fits at 390, 820, 1024 and 1366 on every view (and live): n
   } finally { H.setLive(teacher, cls2, 'end'); }
 });
 
-test('Classroom on a phone is calm: no Live button, Build and Find in one row, Oomba clear of the switch; All classes; Host a live game in Homeroom\'s ⋯ menu', { timeout: 120000 }, async t => {
+test('Classroom on a phone is calm: no Live button, Build and Find in one row, Oomba clear of the switch; All classes; Host a live activity in Homeroom\'s ⋯ menu', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   const { ctx, page, errors } = await open(`/class/${cls.id}`, { viewport: { width: 390, height: 844 }, touch: true });
   await shown(page, 'classroom'); await page.waitForTimeout(300);
@@ -290,12 +290,12 @@ test('Classroom on a phone is calm: no Live button, Build and Find in one row, O
   // All classes (the switcher's last option): the list of classes
   await page.selectOption('#hr-class', { label: 'All classes' });
   await page.waitForURL(/\/teach\?all=1$/);
-  // Homeroom's ⋯ menu: Host a live game, the address the tile had, opened in Homeroom's layer
+  // Homeroom's ⋯ menu: Host a live activity, the address the tile had, opened in Homeroom's layer
   await page.goto(`${BASE}/class/${cls.id}/hub`); await page.waitForSelector('.hr-desk');
   await page.click('[data-hr="menu"]');
   const host = page.locator('#hr-menu a[data-hr="hostlive"]');
   assert.equal(await host.getAttribute('href'), `/live?class=${cls.id}`);
-  assert.equal((await host.textContent()).trim(), 'Host a live lesson');
+  assert.equal((await host.textContent()).trim(), 'Start a live activity');
   await shot(page, 'phone-homeroom-menu');
   // (it opens inside Homeroom: the live host pages in a layer over the board, the address stays: docs/decisions.md
   // "Homeroom: live games inside Homeroom, a simpler Find lessons")

@@ -340,11 +340,11 @@ export const DEFAULT_WELCOME = `Hi {name}! 👋
 Welcome to Oomba Academy! I'm Greg from the Oomba team, and I'm so glad you're here.
 
 Here are a few fun things to try:
-• Learn: games for math, words, typing and maps. Try Typing Zoo, Sudoku or chess puzzles.
+• Learn: activities for math, words, typing and maps. Try Typing Zoo, Sudoku or chess puzzles.
 • Read: pick a picture book. Read it on your own, or tap Read to me.
-• Build: tap Build, tell the Builder your idea, and it makes a game for you to play.
+• Build: tap Build, tell the Builder your idea, and it makes an activity for you to play.
 
-In a class? Your teacher hands out work to your desk in the Hub, and you can join live games like Brain Board with a code.
+In a class? Your teacher hands out work to your desk in the Hub, and you can join live activities like Brain Board with a code.
 
 Got a question, or something that felt confusing? Just write back here. I read every message!
 
@@ -354,13 +354,13 @@ export const DEFAULT_WELCOME_GROWNUP = `Hi {name}! 👋
 Welcome to Oomba Academy! I'm Greg from the Oomba team, and I wanted to say hello personally.
 
 A few things your family can try:
-• Learn: learning games by topic, from math and words to typing (Typing Zoo) and geography (Atlas Quest).
+• Learn: learning activities by topic, from math and words to typing (Typing Zoo) and geography (Atlas Quest).
 • Read: the picture-book library, with Read to me and a few questions at the end.
-• Build: your child describes a game idea in their own words, and our AI Builder makes it, ready to play.
+• Build: your child describes an activity idea in their own words, and our AI Builder makes it, ready to play.
 
 From your Family page you can add your kids or link the accounts they already have. It shows which children are linked to you, and if our team ever writes to your child, you get a copy.
 
-Kids sign up with a made-up name and no email, every game is checked, and there are no ads. Our Safety page explains how we keep kids safe: oomba.ai/safety
+Kids sign up with a made-up name and no email, every activity is checked, and there are no ads. Our Safety page explains how we keep kids safe: oomba.ai/safety
 
 Any questions about how it works or keeping kids safe? Just reply here. A real person reads every message.
 
@@ -372,7 +372,7 @@ Welcome to Oomba Academy, the one classroom tool for everything! I'm Greg from t
 Here's what to do first:
 • Make a class. Students join with its code or a printed login card, no emails needed.
 • Open the Hub, your class board with a desk for every student.
-• Hand something out: a lesson, a live game or a math tool, to one desk or the whole class.
+• Hand something out: a lesson, a live activity or a math tool, to one desk or the whole class.
 • Try a manipulative: 18 tools and 300 K-8 tasks, each with a how-to video.
 • Ask Oomba to plan your day or make a worksheet in Figures.
 

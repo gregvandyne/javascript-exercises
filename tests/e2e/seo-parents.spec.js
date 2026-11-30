@@ -69,16 +69,16 @@ test('parent pages: structured data in the browser, the calls to action, and the
   // The old grown-ups page: a 301 to /parents (billing is off in this run, so no Family accounts section yet).
   const r = await page.request.get('/grown-ups?x=1', { maxRedirects: 0 });
   expect(r.status()).toBe(301); expect(r.headers().location).toBe('/parents?x=1#families');
-  // "Try a game now" opens a game without signing up; "Let your child sign up" opens the kids' sign-up.
+  // "Try an activity now" opens a game without signing up; "Let your child sign up" opens the kids' sign-up.
   await page.goto('/parents');
   // Once at the top, and again after the questions at the end.
   await expect(page.getByRole('link', { name: 'Let your child sign up' })).toHaveCount(2);
   for (const l of await page.getByRole('link', { name: 'Let your child sign up' }).all()) await expect(l).toHaveAttribute('href', '/signup/kid');
-  // The age pages sit in the folded "Games for every age" panel: open it, then follow one.
+  // The age pages sit in the folded "Activities for every age" panel: open it, then follow one.
   await page.locator('section#ages > details > summary').click();
   await page.locator('a.lp-hub[href="/learn/games-for-8-and-9-year-olds"]').click();
   await expect(page).toHaveURL(/\/learn\/games-for-8-and-9-year-olds$/);
-  await expect(page.locator('h1')).toContainText('Learning games for 8 and 9 year olds');
+  await expect(page.locator('h1')).toContainText('Learning activities for 8 and 9 year olds');
   await page.goto('/parents/ai-builder-safety'); await page.goto('/parents/safety-and-screen-time');
   expect(errors).toEqual([]);
 });

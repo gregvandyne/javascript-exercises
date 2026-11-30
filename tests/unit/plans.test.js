@@ -154,7 +154,7 @@ test('five cards like a pricing page: Free, Basic, Family (recommended), Teacher
   // What each gives, in plain words, with the counts from the settings.
   assert.match(m, /2 extra Builder messages a month/);
   assert.match(m, /5 extra Builder messages a month, shared by up to 4 children/);
-  assert.match(m, /Play every game/); assert.match(m, /Build games with the free daily Builder messages/);
+  assert.match(m, /Play every activity/); assert.match(m, /Build activities with the free daily Builder messages/);
   assert.match(m, /A Teacher plan for each teacher: unlimited students and 300 AI builds a day for their classes/);
   // The Hub is free for every teacher (30 Nov): in the Free card with the Manipulatives and Figures, never a Teacher
   // plan feature; the Teacher card keeps its real extras (Ask Oomba, AI drafting, the builds, unlimited students).

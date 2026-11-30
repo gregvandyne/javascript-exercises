@@ -167,7 +167,7 @@ test('the key layouts: jump chips, cards with labels, the name filter, the folde
   const course = page.locator('details.coursepanel').first();
   await expect(course).not.toHaveAttribute('open', '');
   await expect(course.locator('summary')).toContainText(`0 of ${NAMES.length} started`);
-  // Games tab (first): the action tiles over the tabs (Host a live game, Class dashboard, Build new game, Find Oomba
+  // Games tab (first): the action tiles over the tabs (Host a live activity, Class dashboard, Build new activity, Find Oomba
   // games) in two columns; the header's buttons, the Build button and the Assigned and Find chips give way to them; the
   // folder chips wrap; no lesson tools
   await page.goto(`/class/${cls}`);

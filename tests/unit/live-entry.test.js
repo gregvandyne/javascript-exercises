@@ -40,7 +40,7 @@ test('every built-in live mode is a live game, with its mode and a solo game tha
 });
 
 test('a live mode\'s card says Live and opens its game page; the page leads with joining, hosting and solo practice', async () => {
-  // The live modes are on Learn ("Live class games"); '/' is the same Learn page (Play and Learn are one page now).
+  // The live modes are on Learn ("Live class activities"); '/' is the same Learn page (Play and Learn are one page now).
   const home = await (await get('/learn')).text();
   assert.match(home, /class="gcard gcard-live" href="\/g\/(quest-race|question-battle|brain-board|would-you-rather-live|atlas-quest-live)"/);
   assert.match(home, /class="live-badge"/);
@@ -63,7 +63,7 @@ test('a live mode\'s card says Live and opens its game page; the page leads with
   assert.match(other, /id="playbtn"/);
 });
 
-test('a teacher gets "Host a live game" with the mode picked', async () => {
+test('a teacher gets "Host a live activity" with the mode picked', async () => {
   const page = await (await get('/g/would-you-rather-live', teacher)).text();
   assert.match(page, /href="\/live\?mode=wyr" id="hostlive"/);
 });

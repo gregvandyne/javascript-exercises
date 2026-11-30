@@ -60,7 +60,7 @@ export default {
           { li: "**Bring your students in:** your class is ready. Share its join code, or type your students' names to print login cards. No student emails needed.", when: 'hasClass' },
           { li: "**Make a class:** it takes a minute. Share its join code, or type your students' names to print login cards. No student emails needed.", unless: 'hasClass' },
           // The Hub (welcome refresh): the class's shared board, when this teacher can open it.
-          { li: '**Open the Hub:** your shared class board, with a desk for every student. Tap a lesson, a live game or a math tool, then a desk, a group or the whole class to hand it out.', when: 'hub' },
+          { li: '**Open the Hub:** your shared class board, with a desk for every student. Tap a lesson, a live activity or a math tool, then a desk, a group or the whole class to hand it out.', when: 'hub' },
           // update (Nov 2026): the Builder no longer turns a lesson into a game you can host live (its classroom games
           // are played on the board or on each device; "Classroom focus"). "Turn a lesson into a game" (/teach/make) is
           // the path that matches these words: paste or upload a lesson, Oomba drafts questions, you check them, then

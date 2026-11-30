@@ -49,7 +49,7 @@ const pupil = S.createSchoolAccount(head, oak.id, { rosterName: 'Tools Pupil' })
 const kid = auth.createUser({ username: 'ToolsKid', password: 'rainbow-77' });
 const mum = auth.createUser({ username: 'ToolsMum', password: 'a-long-password-1', accountType: 'grownup' }); F.ensureFamily(mum);
 
-// The four games Make links to, as the site has them (official games, published).
+// The four activities Make links to, as the site has them (official games, published).
 for (const [slug, title] of [['crossword', 'Crossword'], ['mistake-hunt', 'Mistake Hunt'], ['typing-zoo', 'Typing Zoo'], ['flashcards', 'Flashcards']]) {
   if (games.getGameBySlug(slug)) continue;
   const g = games.createGame(boss.id, { title, source: 'seed', slug });
@@ -107,9 +107,9 @@ test('Make: the title, lead, three tabs (Make current), the Builder card, one ca
     ['mistakeHunt', 'Mistake Hunt', '/play/mistake-hunt', 'Make a passage'],
     ['typing', 'Typing Zoo', '/play/typing-zoo', 'Make a typing lesson'],
     ['flashcards', 'Flashcards', '/play/flashcards', 'Make flashcards'],
-    ['liveQuestions', 'Live game questions', '/live/sets', 'My question sets'],
+    ['liveQuestions', 'Live activity questions', '/live/sets', 'My question sets'],
   ]);
-  // Live game questions: My question sets, and Turn your notes into a lesson (docs/decisions.md "Live games start in the Hub")
+  // Live activity questions: My question sets, and Turn your notes into a lesson (docs/decisions.md "Live games start in the Hub")
   assert.match(r.text, /data-tool="liveQuestions">[\s\S]*?<a class="tls-more small" href="\/teach\/make">Turn your notes into a lesson<\/a><\/article>/);
   // Each card's way in opens for a teacher.
   for (const [, , href] of cards) assert.equal((await get(teacher, href)).status, 200, href);
@@ -124,7 +124,7 @@ test('Make: My library\'s preview (search, type chips, the newest few with Open 
   assert.match(lib, /<form class="tls-lib-q" method="get" action="\/tools" role="search"><input type="hidden" name="view" value="library">/);
   assert.match(lib, /<a class="tls-seeall" href="\/tools\?view=library">See all<\/a>/);
   assert.match(lib, /<a class="chip on" href="\/tools\?view=library">All<\/a>/);
-  assert.match(lib, /href="\/tools\?view=library&amp;type=games">Games</);
+  assert.match(lib, /href="\/tools\?view=library&amp;type=games">Activities</);
   const rows = [...lib.matchAll(/<li class="tls-row"/g)];
   assert.ok(rows.length >= 3 && rows.length <= 5, `${rows.length} rows`);
   assert.match(lib, /Tools game 7/);
@@ -184,7 +184,7 @@ test('Studio says "← My library" for teachers (My games for kids); /teach says
   const g = made(teacher, 'Back link');
   assert.match((await get(teacher, `/studio/${g.id}`)).text, /<a class="backlink" href="\/tools\?view=library"><span class="flip" aria-hidden="true">←<\/span> My library<\/a>/);
   const k = made(kid, 'Kid back');
-  assert.match((await get(kid, `/studio/${k.id}`)).text, /<a class="backlink" href="\/build"><span class="flip" aria-hidden="true">←<\/span> My games<\/a>/);
+  assert.match((await get(kid, `/studio/${k.id}`)).text, /<a class="backlink" href="\/build"><span class="flip" aria-hidden="true">←<\/span> My activities<\/a>/);
   const teach = await get(teacher, '/teach');
   assert.match(teach.text, /<a class="btn btn-primary" href="\/tools\?view=library" id="teach-folder">[\s\S]*?My library<\/a>/);
   assert.doesNotMatch(teach.text, /Lesson Folder/);

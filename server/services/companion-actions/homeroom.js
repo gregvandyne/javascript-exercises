@@ -297,7 +297,7 @@ export default [
   {
     id: 'handOut', area: AREA, risk: 'students', warn: 'screens', undoable: true,
     label: 'Hand out an Oomba lesson (find it with searchGames) or one of the teacher\'s own Hub lesson plans to every desk, a group or one student (placeholder), with an optional due day.',
-    params: { classRef: CLASS_REF, game: P('The Oomba lesson: its id from searchGames, or its name.'), lesson: P('Instead of game: one of the teacher\'s own Hub lesson plans, by its name.'), to: P('"everyone", a group\'s name, or a student placeholder like "[student 1]".'), due: P('The due day as YYYY-MM-DD, only when the teacher asked.') },
+    params: { classRef: CLASS_REF, game: P('The Oomba lesson: its id from searchGames, or its name.'), lesson: P('Instead of activity: one of the teacher\'s own Hub lesson plans, by its name.'), to: P('"everyone", a group\'s name, or a student placeholder like "[student 1]".'), due: P('The due day as YYYY-MM-DD, only when the teacher asked.') },
     plan(u, ctx, p) {
       const w = hubClass(u, ctx, p.classRef); if (!w.c) return w;
       const due = dayParam(p.due);

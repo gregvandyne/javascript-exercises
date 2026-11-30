@@ -47,7 +47,7 @@ test('the section lists the teacher\'s lesson plan, Arithmetic Lab activity and 
   assert.deepEqual(list.map(x => x.id), [`P:${made.plan}`, `A:${made.activity}`, made.game.id, `A:${cross}`], 'each with the pick id its handout takes');
   const act = list[1];
   assert.equal(act.title, 'Smoke test addition', 'the teacher\'s own title');
-  assert.equal(act.kindLine, 'Arithmetic Lab activity · 10 problems', 'what it is: My library\'s own line');
+  assert.equal(act.kindLine, 'Arithmetic Lab set · 10 problems', 'what it is: My library\'s own line');
   assert.equal(act.grades, undefined, 'Arithmetic Lab has no grades on the shelf: every grade keeps it');
   assert.deepEqual(list[3].grades, { from: 2, to: 8 }, 'a Crossword: its game\'s grades');
   assert.equal(list[3].subject, 'words', 'and its subject, for the subject chips');
@@ -74,7 +74,7 @@ test('the catalog shows My library directly above Lessons and lesson plans, with
   const card = id => { const i = sec.indexOf(`data-hritem="${id}"`); assert.ok(i > 0, `card ${id}`); return sec.slice(sec.lastIndexOf('<li', i), sec.indexOf('</li>', i)); };
   const act = card(`A:${made.activity}`);
   assert.match(act, /data-k="lib" data-lk="activity"/, 'the chips read its kind');
-  assert.match(act, /data-q="smoke test addition arithmetic lab activity · 10 problems activity"/, 'the search reads its title and what it is');
+  assert.match(act, /data-q="smoke test addition arithmetic lab set · 10 problems activity"/, 'the search reads its title and what it is');
   assert.doesNotMatch(act, /data-gf=/);
   assert.match(card(`A:${cross}`), /data-gf="2" data-gt="8"/, 'the grade select reads a game\'s grades');
   assert.match(act, /class="hr-item hr-give hr-ccard"/, 'the same card as every other handout');

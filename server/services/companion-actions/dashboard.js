@@ -70,13 +70,13 @@ const checkLines = (d, t) => [...(d.question ? [d.question] : []), d.kind === 'c
 /** An official game the class's students can open (not hidden: game-focus.js), by words of its title. -> { g } | { error } */
 function gameFor(u, c, ctx, words) {
   const w = String(words || '').trim();
-  if (!w) return no('Say which game.');
+  if (!w) return no('Say which activity.');
   const fits = games.search(u, { text: w.slice(0, 60), limit: 40 }).filter(g => isOfficial(g) && !gameHidden(g) && D.pushableGame(c, g));
   const exact = fits.filter(g => fold(g.title) === fold(w));
   const hit = exact.length ? exact : fits.filter(g => fold(g.title).includes(fold(w)));
   if (hit.length === 1) return { g: hit[0] };
-  if (!hit.length) return no(fits.length ? `No game has that title. Close: ${fits.slice(0, 8).map(g => `"${clean(ctx, g.title, 60)}"`).join(', ')}.` : 'No official game the class can open has that name (a game that is switched off on the site cannot be sent).');
-  return no(`More than one game fits: ${hit.slice(0, 8).map(g => `"${clean(ctx, g.title, 60)}"`).join(', ')}. Ask the teacher which one.`);
+  if (!hit.length) return no(fits.length ? `No activity has that title. Close: ${fits.slice(0, 8).map(g => `"${clean(ctx, g.title, 60)}"`).join(', ')}.` : 'No official activity the class can open has that name (an activity that is switched off on the site cannot be sent).');
+  return no(`More than one activity fits: ${hit.slice(0, 8).map(g => `"${clean(ctx, g.title, 60)}"`).join(', ')}. Ask the teacher which one.`);
 }
 /** One of the class's approved links (the dashboard's Links), by words of its title. -> { l } | { error } */
 function linkFor(c, ctx, words) {
@@ -91,7 +91,7 @@ function linkFor(c, ctx, words) {
   return no(hit.length ? `More than one link fits: ${list(hit)}. Ask the teacher which one.` : `No link of the class has that name. The class has: ${list(all)}.`);
 }
 // Words of a title (pushToScreens, endPush share the param, so one description).
-const TITLE = P('Words of the title as the teacher wrote them: the game or link to send, or the thing sent to take off.');
+const TITLE = P('Words of the title as the teacher wrote them: the activity or link to send, or the thing sent to take off.');
 const pushOpen = (c, id) => !!q.get('SELECT 1 FROM dash_pushes WHERE id=? AND class_id=? AND ended_at IS NULL', String(id || ''), c.id);
 
 export default [
@@ -204,8 +204,8 @@ export default [
   // one; or one of the class's approved links). Undo ends the push (D.endPush) while it is still on.
   {
     id: 'pushToScreens', area: 'dashboard', risk: 'students', warn: 'screens', undoable: true,
-    label: 'Send an official game, or one of the class\'s approved links, to the students\' screens of a class dashboard.',
-    params: { classRef: CLASS_REF, send: { type: 'string', enum: ['game', 'link'], description: 'game (the default) or link.' }, title: TITLE },
+    label: 'Send an official activity, or one of the class\'s approved links, to the students\' screens of a class dashboard.',
+    params: { classRef: CLASS_REF, send: { type: 'string', enum: ['game', 'link'], description: 'activity (the default) or link.' }, title: TITLE },
     plan(u, ctx, p) {
       const w = dashClass(u, ctx, p.classRef); if (!w.c) return w;
       const kind = p.send === 'link' ? 'link' : 'game';
@@ -233,7 +233,7 @@ export default [
   // POST /api/dash/:id/pushes/:pid/end: D.endPush (one of today's pushes still on the students' screens).
   {
     id: 'endPush', area: 'dashboard', risk: 'students', warn: 'off', undoable: false,
-    label: 'Take something sent today (a game, a link, a lesson, a live game) off the students\' screens of a class dashboard.',
+    label: 'Take something sent today (an activity, a link, a lesson, a live activity) off the students\' screens of a class dashboard.',
     params: { classRef: CLASS_REF, title: TITLE },
     plan(u, ctx, p) {
       const w = dashClass(u, ctx, p.classRef); if (!w.c) return w;

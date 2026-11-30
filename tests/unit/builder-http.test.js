@@ -182,7 +182,7 @@ test('HTTP-9/11: Restore and Save version wait while the Builder works (409); de
     const res = await owner(`/api/studio/${id}/chat`, { method: 'POST', body: { text: 'Make it harder' }, raw: true });
     assert.equal((await owner(`/api/studio/${id}`)).json.busy, true);
     let r = await owner(`/api/studio/${id}/restore`, { method: 'POST', body: { versionId: v1.id } });
-    assert.equal(r.status, 409); assert.equal(r.json.error, 'The Builder is working on this game right now. Try again when it’s done.');
+    assert.equal(r.status, 409); assert.equal(r.json.error, 'The Builder is working on this activity right now. Try again when it’s done.');
     r = await owner(`/api/studio/${id}/save`, { method: 'POST', body: { note: 'mine' } }); assert.equal(r.status, 409);
     r = await owner(`/api/studio/${id}/delete`, { method: 'POST', body: {} }); assert.equal(r.status, 200);
     release();
@@ -370,7 +370,7 @@ test('HTTP-8 limits: at most 8 streams per game (liveBusy), and 40 connects a mi
   const open = [];
   for (let i = 0; i < 8; i++) { const w = liveOf(kid, id); await w.opened; assert.equal(w.status, 200); open.push(w); }
   const ninth = liveOf(kid, id); await ninth.opened;
-  assert.equal(ninth.status, 429); assert.equal(ninth.json.error, 'This game is open in too many tabs. Close some and try again.');
+  assert.equal(ninth.status, 429); assert.equal(ninth.json.error, 'This activity is open in too many tabs. Close some and try again.');
   for (const w of open) w.close();
   await until(() => live.counts(id, kidId).game === 0, 2000, 'the streams to close');
   let n = 9, last;
@@ -391,14 +391,14 @@ test('HTTP-10 lists and the one-time note: Building… while it runs, then Ready
   try {
     await build(kid, id); await gate.started;
     let r = await kid('/build'); assert.match(r.text, /🛠️ Building…/);
-    r = await kid('/me'); assert.match(r.text, /<span class="metile-sub">1 game building<\/span>/);
+    r = await kid('/me'); assert.match(r.text, /<span class="metile-sub">1 activity building<\/span>/);
     gate.open.resolve(); await idleGame(id);
   } finally { realBuilder(); }
   let r = await kid('/build');
   assert.match(r.text, /✨ Ready/); assert.doesNotMatch(r.text, /Building…/);
-  assert.match(r.text, /class="notice good pagenote" role="status">✨ Your game “⁨Fox Hop⁩” is ready! <a href="\/studio\/[^"]+">Open it<\/a>/);
+  assert.match(r.text, /class="notice good pagenote" role="status">✨ Your activity “⁨Fox Hop⁩” is ready! <a href="\/studio\/[^"]+">Open it<\/a>/);
   r = await kid('/build'); assert.match(r.text, /✨ Ready/); assert.doesNotMatch(r.text, /is ready!/, 'the note shows once');
-  r = await kid('/me'); assert.match(r.text, /1 game ready/);
+  r = await kid('/me'); assert.match(r.text, /1 activity ready/);
   await kid(`/studio/${id}`);   // the owner opens the Studio: seen
   r = await kid('/build'); assert.doesNotMatch(r.text, /✨ Ready/);
   // An admin's build in the child's game: no note for the child.
@@ -612,7 +612,7 @@ test('publish, share and update a live game; public updates wait for review whil
   // go public: waits for review (no API key) while friends keep playing
   r = await owner(`/api/studio/${gameId}/visibility`, { method: 'POST', body: { visibility: 'public' } });
   assert.equal(r.json.state.pending.number, r.json.state.live.number); assert.equal(games.getGame(gameId).visibility, 'friends');
-  // edit again, then Update live game: friends get it now AND the public request moves to the new version
+  // edit again, then Update live activity: friends get it now AND the public request moves to the new version
   await (await owner(`/api/studio/${gameId}/chat`, { method: 'POST', body: { text: 'make it easier' }, raw: true })).text();
   const before = games.getGame(gameId);
   r = await owner(`/api/studio/${gameId}/update`, { method: 'POST', body: {} });
@@ -660,7 +660,7 @@ test('starter (seed) games cannot be deleted, even by an admin', async () => {
   q.run("UPDATE users SET role='admin' WHERE username=?", 'HttpStranger');
   try {
     const r = await stranger(`/api/studio/${seed.id}/delete`, { method: 'POST', body: {} });
-    assert.equal(r.status, 400); assert.match(r.json.error, /Starter games/);
+    assert.equal(r.status, 400); assert.match(r.json.error, /Starter activities/);
     assert.notEqual(games.getGame(seed.id).status, 'deleted');
   } finally { q.run("UPDATE users SET role='player' WHERE username=?", 'HttpStranger'); }
 });

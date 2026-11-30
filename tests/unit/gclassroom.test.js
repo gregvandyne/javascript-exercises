@@ -904,7 +904,7 @@ test('announcements: only the template\'s fixed words and the teacher\'s note, n
   config.liveClassroom = true;
   try {
     assert.equal((await (await ann({ template: 'live', code: '7654321' })).json()).code, 'noLiveGame');
-    assert.match(await pageOf(c, tc), /No live lesson is open for this class right now/);
+    assert.match(await pageOf(c, tc), /No live activity is open for this class right now/);
     const sess = { id: 'gc-test-live', phase: 'lobby', audience: 'class', classId: c.id, code: '1234567', host: { userId: teacher.id }, seats: new Map(), cohosts: new Map() };
     LS._all().set(sess.id, sess);
     try {
@@ -915,7 +915,7 @@ test('announcements: only the template\'s fixed words and the teacher\'s note, n
       assert.match(pg, /Join at http:\/\/127\.0\.0\.1:\d+\/join#1234567 with the code 1234567/);
       r = await ann({ template: 'live', code: '7654321', note: "Let's go!" });
       assert.equal(r.status, 200);
-      assert.equal(last().body.text, `🎮 A live game is starting now! Join at ${base}/join#1234567 with the code 1234567.\n\nLet's go!`);
+      assert.equal(last().body.text, `🎮 A live activity is starting now! Join at ${base}/join#1234567 with the code 1234567.\n\nLet's go!`);
     } finally { LS._all().delete(sess.id); }
   } finally { config.liveClassroom = false; }
   // The log keeps the template and the length, never the text.

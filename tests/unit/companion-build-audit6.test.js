@@ -2,12 +2,12 @@
 // Run the way the live site runs: the arcade side off (ARCADE=0), and the REAL Builder (builder/claude.js) against a
 // fake Messages API whose screening classifier (the non-streamed call) answers what each test says. The chat's own AI is
 // a stand-in (services/companion.js hooks.create).
-//   1. "Make it a live game" for a game made in the Builder is never sent to its Builder (live play stays hidden for
+//   1. "Make it a live activity" for a game made in the Builder is never sent to its Builder (live play stays hidden for
 //      these games): the app says it is not available yet and suggests Oomba Live's Brain Board; nothing offers it (the
 //      done card has no Host live, Oomba's prompt says so); the screening classifier's "chat" no longer refuses the
 //      app's own live words, while real chat between players is still refused;
 //   2. a build the safety check stopped is over for the AI too: the next answer is told nothing is building;
-//   3. "I'll just describe it" (Classroom activity) makes "My new game" with no saved starter, not listed until built,
+//   3. "I'll just describe it" (Classroom activity) makes "My new activity" with no saved starter, not listed until built,
 //      and its first build is Version 1 on the canvas.
 process.env.ARCADE = '0';
 await import('./_setup.js');
@@ -141,7 +141,7 @@ async function built(x) {
   return { g: games.getGame(g.id), job: turn.note.jobs.find(j => j.kind === 'game') };
 }
 
-test('1. "Make it a live game" is never sent to the Builder; the app says live play is not available and suggests Brain Board', async () => {
+test('1. "Make it a live activity" is never sent to the Builder; the app says live play is not available and suggests Brain Board', async () => {
   const x = world();
   const { g, job } = await built(x);
   assert.equal(job.state, 'done'); assert.equal(job.game.ok, true);
@@ -154,17 +154,17 @@ test('1. "Make it a live game" is never sent to the Builder; the app says live p
   // Typed in the chat docked in Studio (the audit): the AI calls changeGame; the app answers, nothing reaches the Builder.
   const page = { type: 'game', gameId: g.id };
   standIn((p, i) => (i === 0 ? uses('changeGame', { game: 'last' }) : 'Making it live now!'));
-  await say(x, 'Make it a live game', page);
+  await say(x, 'Make it a live activity', page);
   const bot = await lastBot(x.tc);
   assert.equal(bot.text, tFor('en')('js.companion-build.reply.noLiveBoard', { title: 'Fruit Market Subtraction' }));
-  assert.match(bot.text, /^Live play isn’t available yet for games made in the Builder/);
+  assert.match(bot.text, /^Live play isn’t available yet for activities made in the Builder/);
   assert.match(bot.text, /Oomba Live: Brain Board with questions on the same topic/);
   assert.doesNotMatch(bot.text, /Making it live/);
   assert.ok(!((bot.note && bot.note.jobs) || []).length, 'no build card');
   await settle(g.id);
   assert.equal(turnsOf(g.id), before, 'no Builder build started'); assert.equal(games.listVersions(g.id).length, versions);
   // The rule is in Oomba's prompt: never offer live play for these games.
-  assert.match(seen.at(-1).system, /Live play: games made in the Builder cannot be played live yet\. Never offer to make one live/);
+  assert.match(seen.at(-1).system, /Live play: activities made in the Builder cannot be played live yet\. Never offer to make one live/);
   // Another language: the AI's own reading (live: true) is enough.
   standIn((p, i) => (i === 0 ? uses('changeGame', { game: 'last', live: true }) : 'ok'));
   await say(x, 'Mach daraus ein Spiel, das die ganze Klasse gleichzeitig spielt', page);
@@ -192,7 +192,7 @@ test('1. "Make it a live game" is never sent to the Builder; the app says live p
 });
 
 test('1. what counts as a live request (and what never does)', () => {
-  for (const s of ['Make it a live game', 'make this a live class game please', 'Turn it into a live game', 'Can we host it live?', 'add a multiplayer mode', 'Make this a live class game with Oomba Live', 'Let us play it together']) assert.equal(CB.asksLive(s), true, s);
+  for (const s of ['Make it a live activity', 'make this a live class game please', 'Turn it into a live game', 'Can we host it live?', 'add a multiplayer mode', 'Make this a live class game with Oomba Live', 'Let us play it together']) assert.equal(CB.asksLive(s), true, s);
   for (const s of ['Add a level about where penguins live', 'Give the player 3 lives', 'Make the numbers bigger', 'Add a timer', 'deliver the fruit faster']) assert.equal(CB.asksLive(s), false, s);
   for (const c of CODES) {
     const t = tFor(c);
@@ -208,7 +208,7 @@ test('1. the screening classifier: live play is not chat; real chat between play
   assert.match(SC.CLASSIFIER_SYSTEM, /playing together is not chat/);
   // The live site's case: the word rules never refused it; the model did (category chat). Now the app's own live words
   // are not refused for chat, in every language, while every other category still is.
-  assert.equal(SC.prefilter('Make it a live game'), null); assert.equal(SC.mockClassify('Make it a live game'), null);
+  assert.equal(SC.prefilter('Make it a live activity'), null); assert.equal(SC.mockClassify('Make it a live activity'), null);
   screenOf = () => 'chat';
   for (const c of CODES) {
     for (const k of ['js.studio.liveLine.make', 'live.entry.studioAskText']) {
@@ -217,12 +217,12 @@ test('1. the screening classifier: live play is not chat; real chat between play
     }
   }
   screenOf = () => 'violence';
-  assert.equal((await SC.screenInput('Make it a live game', { model: true })).ok, false, 'another category from the model still refuses');
+  assert.equal((await SC.screenInput('Make it a live activity', { model: true })).ok, false, 'another category from the model still refuses');
   // Real chat is refused as before (and "chat between players" now by the word rules too).
   screenOf = () => 'chat';
   assert.equal((await SC.screenInput('Let the players send each other notes during the game', { model: true })).category, 'chat');
   screenOf = () => null;
-  for (const s of ['Make it a live game with chat between players', 'players can chat with each other', 'add a chat room', 'chat with other players online']) {
+  for (const s of ['Make it a live activity with chat between players', 'players can chat with each other', 'add a chat room', 'chat with other players online']) {
     const r = await SC.screenInput(s, { model: true });
     assert.equal(r.ok, false, s); assert.equal(r.category, 'chat', s);
   }
@@ -267,13 +267,13 @@ test('2. how a card stands, for the AI', () => {
   assert.equal(CB.jobsNote(null), '');
 });
 
-test('3. "I\'ll just describe it" (Classroom activity): "My new game", no saved starter, not listed until built; its first build is Version 1', async () => {
+test('3. "I\'ll just describe it" (Classroom activity): "My new activity", no saved starter, not listed until built; its first build is Version 1', async () => {
   const x = world();
   const r = await post('/api/studio/new', { describe: 'activity' }, x.tc);
   assert.equal(r.status, 200, await r.clone().text());
   const { id } = await r.json();
   const g = games.getGame(id);
-  assert.equal(g.title, 'My new game', 'named as every new game is (it was "Classroom activity")');
+  assert.equal(g.title, 'My new activity', 'named as every new game is (it was "Classroom activity")');
   assert.equal(g.current_version_id, null, 'no starter saved as a version'); assert.equal(games.listVersions(id).length, 0);
   assert.deepEqual(loadChat(id).state.start, { kind: 'activity', chat: true });
   // A teacher's Build list is My library's (docs/decisions.md "My library: no All my lessons row, drag into collections
@@ -301,10 +301,10 @@ test('3. "I\'ll just describe it" (Classroom activity): "My new game", no saved 
   assert.match(await (await get('/tools?view=library&type=games', x.tc)).text(), new RegExp(`data-id="${id}"`), 'listed once built');
   // The other doors are as before: an empty arcade-style game, and the canvas template itself (Studio's own starters).
   const plain = await (await post('/api/studio/new', {}, x.tc)).json();
-  assert.equal(games.getGame(plain.id).title, 'My new game'); assert.equal(loadChat(plain.id).state.start, undefined);
+  assert.equal(games.getGame(plain.id).title, 'My new activity'); assert.equal(loadChat(plain.id).state.start, undefined);
   // In the teacher's language.
   const de = await post('/api/studio/new?lang=de', { describe: 'activity' }, `${x.tc}; brb_lang=de`);
-  assert.equal(games.getGame((await de.json()).id).title, 'Mein neues Spiel');
+  assert.equal(games.getGame((await de.json()).id).title, 'Meine neue Aktivität');
 });
 
 test('strings: the new words in the 12 full locales, translated, no em dashes', () => {

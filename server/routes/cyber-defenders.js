@@ -83,7 +83,7 @@ function trickPackBody(req, cat) {
     <p>Cyber Defenders · the offline Trick Inbox. Cut out the cards, mix them up, and sort them as a class: which are tricks, which are safe, and what is the right move for each? The answers are on the last page — teachers only.</p></div>
     <div class="cdt-card-grid">${raw((pack.cards || []).map(card).join(''))}</div>
     <section class="cdt-key"><h2>${ico('🔑', { size: 28 })} Answer key (teachers only)</h2><ol>${raw(key)}</ol>
-    <p class="small muted" lang="en" dir="ltr">The calm routine for every trick: do not reply, do not tap, tell a trusted adult. Cards are the Trick Inbox game's own messages — the same ones students meet in Unit 4 and the boss round.</p></section></div>`;
+    <p class="small muted" lang="en" dir="ltr">The calm routine for every trick: do not reply, do not tap, tell a trusted adult. Cards are the Trick Inbox activity's own messages — the same ones students meet in Unit 4 and the boss round.</p></section></div>`;
 }
 
 router.get('/teachers/cyber-defenders', (req, res) => {

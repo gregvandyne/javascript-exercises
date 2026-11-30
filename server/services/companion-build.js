@@ -113,7 +113,7 @@ export function startTool(i, ctx) {
   if (i.tool === 'figures') return { result: { error: 'Make the worksheet yourself with makeWorksheet (figuresKinds first): it is made now, checked and opened from the card.' }, step: { k: 'briefNo' } };
   if (i.tool === 'manipulatives') return { result: { error: 'Make the board yourself with makeBoard: it is made now, checked and opened from the card.' }, step: { k: 'briefNo' } };
   const words = clip(String(ctx.text || ''), 2000).trim();
-  if (words.length < 6) return { result: { error: 'Ask the teacher in one short question what the game should practice. Nothing was built.' }, step: { k: 'briefNo' } };
+  if (words.length < 6) return { result: { error: 'Ask the teacher in one short question what the activity should practice. Nothing was built.' }, step: { k: 'briefNo' } };
   const said = answered(words);
   const kind = said.kind || (i.what === 'lessonPlan' ? 'lesson' : i.what === 'game' ? 'game' : null);
   if (kind === 'lesson' && said.kind === 'lesson') return { result: { error: 'The teacher asked for a lesson plan: make it with makeLesson. Nothing was built.' }, step: { k: 'briefNo' } };
@@ -494,41 +494,41 @@ export function changeTool(i, ctx) {
     else if (here) g = here;
     else {
       const mine = games.myGames(u.id, 8, { started: true }).filter(x => x.source !== 'seed');
-      const theirs = mine.length ? ` Their games: ${mine.map(x => `"${titleOf(u, x.title, names)}"`).join(', ')}.` : ' They have no games built in the Builder yet: offer to make one with startBuild.';
-      return { result: { error: `${asked ? 'None of the teacher\'s own games built in the Builder has that name.' : 'Say which game.'}${theirs} A saved activity of a game like Arithmetic Lab is changed with doAction editActivity, a lesson plan with doAction editLessonPlan. Nothing was sent.` }, step: { k: 'briefNo' } };
+      const theirs = mine.length ? ` Their activities: ${mine.map(x => `"${titleOf(u, x.title, names)}"`).join(', ')}.` : ' They have no activities built in the Builder yet: offer to make one with startBuild.';
+      return { result: { error: `${asked ? 'None of the teacher\'s own activities built in the Builder has that name.' : 'Say which activity.'}${theirs} A saved set in an activity like Arithmetic Lab is changed with doAction editActivity, a lesson plan with doAction editLessonPlan. Nothing was sent.` }, step: { k: 'briefNo' } };
     }
   }
   if (asksLive(words, i.live) && liveHidden(g.gameId)) {
     ctx.out.buildReply = noLiveText(u, titleOf(u, g.title, names), t);
-    return { result: { sent: false, liveUnavailable: true, game: titleOf(u, g.title, names), note: 'Live play is not available yet for games made in the Builder, so nothing was sent to its Builder and the game is unchanged. The app says so in its own words and suggests Oomba Live (Brain Board) for whole-class play. Never say it is being made live.' }, step: { k: 'briefNo' } };
+    return { result: { sent: false, liveUnavailable: true, game: titleOf(u, g.title, names), note: 'Live play is not available yet for activities made in the Builder, so nothing was sent to its Builder and the activity is unchanged. The app says so in its own words and suggests Oomba Live (Brain Board) for whole-class play. Never say it is being made live.' }, step: { k: 'briefNo' } };
   }
   const jobs = (ctx.out.jobs ||= []);
-  if (jobs.some(j => j.kind === 'game' && j.gameId === g.gameId)) return { result: { error: 'This message already went to that game.' }, step: { k: 'briefNo' } };
+  if (jobs.some(j => j.kind === 'game' && j.gameId === g.gameId)) return { result: { error: 'This message already went to that activity.' }, step: { k: 'briefNo' } };
   if (jobs.length >= J.LIMITS.PER_ANSWER || J.liveCount(u.id) + jobs.length >= J.LIMITS.QUEUE_MAX) return { result: { error: 'The teacher already has many things being made: ask them to send this again once some cards are done. Nothing was sent.' }, step: { k: 'briefNo' } };
   const job = changeJob(g, words, ctx.lang);
   jobs.push(job);
   ctx.out.buildReply = t('js.companion-build.reply.change', { n: job.base + 1, prev: job.base || 1 });
-  return { result: { sent: true, game: titleOf(u, g.title, names), note: 'The teacher\'s words went to that game\'s Builder exactly as written. A new version is being built; the card shows it. Say it in one short sentence, never that it is done.' }, step: { k: 'job', q: clip(titleOf(u, g.title, names), 40) } };
+  return { result: { sent: true, game: titleOf(u, g.title, names), note: 'The teacher\'s words went to that activity\'s Builder exactly as written. A new version is being built; the card shows it. Say it in one short sentence, never that it is done.' }, step: { k: 'job', q: clip(titleOf(u, g.title, names), 40) } };
 }
 /** A game found from another page: the confirm card (one) or the pick card (several). Nothing is sent yet. */
 function anywhere(u, ctx, hits, words, i, t, names) {
-  if (ctx.out.build) return { result: { error: 'One game card per answer. Nothing was sent.' }, step: { k: 'briefNo' } };
+  if (ctx.out.build) return { result: { error: 'One activity card per answer. Nothing was sent.' }, step: { k: 'briefNo' } };
   const lang = ctx.lang || 'en';
   if (hits.length > 1) {
     ctx.out.build = { id: uid(10), state: 'gamePick', lang, words, live: i.live === true, games: hits.map(g => ({ id: g.id, title: clip(g.title, 120), version: turns.newestVersion(g.id) || 0 })) };
     ctx.out.buildReply = t('js.companion-build.reply.pickGame');
-    return { result: { sent: false, askedWhich: true, games: ctx.out.build.games.map(x => clip(titleOf(u, x.title, names), 120)), note: 'Several of the teacher\'s games fit: the card asks which one, then shows the change before anything is sent. The app says so in its own words.' }, step: { k: 'which' } };
+    return { result: { sent: false, askedWhich: true, games: ctx.out.build.games.map(x => clip(titleOf(u, x.title, names), 120)), note: 'Several of the teacher\'s activities fit: the card asks which one, then shows the change before anything is sent. The app says so in its own words.' }, step: { k: 'which' } };
   }
   const g = hits[0];
   if (asksLive(words, i.live) && liveHidden(g.id)) {
     ctx.out.buildReply = noLiveText(u, titleOf(u, g.title, names), t);
-    return { result: { sent: false, liveUnavailable: true, game: titleOf(u, g.title, names), note: 'Live play is not available yet for games made in the Builder, so nothing was sent and the game is unchanged. Never say it is being made live.' }, step: { k: 'briefNo' } };
+    return { result: { sent: false, liveUnavailable: true, game: titleOf(u, g.title, names), note: 'Live play is not available yet for activities made in the Builder, so nothing was sent and the activity is unchanged. Never say it is being made live.' }, step: { k: 'briefNo' } };
   }
   ctx.out.build = confirmCard(u, g, words, lang);
   // (Oomba's words go back to the AI with the history: the title filtered there; the card has it as written)
   const aiName = clip(titleOf(u, g.title, names), 120);
   ctx.out.buildReply = t('js.companion-build.reply.confirm', { title: aiName });
-  return { result: { sent: false, confirm: true, game: aiName, version: ctx.out.build.version, note: 'Nothing is sent yet: the card shows the game and the teacher\'s words, and their tap on Send to the Builder sends them, as written, for a new version. The app says so in its own words; never say it is changed.' }, step: { k: 'brief', q: 'builder' } };
+  return { result: { sent: false, confirm: true, game: aiName, version: ctx.out.build.version, note: 'Nothing is sent yet: the card shows the activity and the teacher\'s words, and their tap on Send to the Builder sends them, as written, for a new version. The app says so in its own words; never say it is changed.' }, step: { k: 'brief', q: 'builder' } };
 }
 const confirmCard = (u, g, words, lang) => ({ id: uid(10), state: 'change', lang, gameId: g.id, title: clip(g.title, 120), words, version: turns.newestVersion(g.id) || 0 });
 /** A game picked on the pick card: its confirm card (nothing is sent yet). */
@@ -812,13 +812,13 @@ export const TOOL_NAMES = Object.freeze(['changeGame']);
 const str = d => ({ type: 'string', description: d });
 export const START_TOOL = Object.freeze({
   name: 'startBuild',
-  description: 'Build a game or classroom activity right here in the chat (the Builder builds it, checked for safety, playtested and safety scanned). Call it when the teacher asks to make, build or create a game or activity. Nothing is built yet: the card asks the teacher only what they did not say (a quick tap each) and shows a plan; only their Build it tap builds. Pass only what the teacher said; leave a field out when they did not say it. Never for a worksheet (makeWorksheet), a board (makeBoard) or a lesson plan (makeLesson).',
+  description: 'Build an activity or classroom activity right here in the chat (the Builder builds it, checked for safety, playtested and safety scanned). Call it when the teacher asks to make, build or create an activity or classroom activity. Nothing is built yet: the card asks the teacher only what they did not say (a quick tap each) and shows a plan; only their Build it tap builds. Pass only what the teacher said; leave a field out when they did not say it. Never for a worksheet (makeWorksheet), a board (makeBoard) or a lesson plan (makeLesson).',
   input_schema: { type: 'object', properties: { title: str('A short title, no names.'), grade: str('K or 1 to 12, only when said.'), topic: str('What students practice, in the teacher\'s words.'), what: { type: 'string', enum: ['game', 'lessonPlan'], description: 'Only when the teacher said it.' }, where: { type: 'string', enum: ['devices', 'board'], description: 'Only when the teacher said it: each student on a device, or the whole class on the board.' }, help: { type: 'string', enum: ['show', 'hints', 'own'], description: 'Only when the teacher said it: a worked example first, hints when stuck, or no hints.' } } },
 });
 export const CHANGE_TOOL = Object.freeze({
   name: 'changeGame',
-  description: 'Send the teacher\'s message, exactly as they wrote it, to the Builder of one of their own games, to change it ("make it harder", "add a timer to the regrouping game"), from any page. A game made in this chat (or open in Studio) gets it at once; any other game of theirs is found by its title and the teacher confirms on a card first (a pick card when several fit). You never rewrite their words. Not for a new game (startBuild), and not for a saved activity of a game like Arithmetic Lab (doAction editActivity).',
-  input_schema: { type: 'object', required: ['game'], properties: { game: str('The game\'s title as the teacher wrote it (or as listed under "Games made in this chat"), or "last" for the newest made in this chat.'), live: { type: 'boolean', description: 'true only when the message asks to make the game a live game, played by the whole class at once, or to host it live (in any language). Leave out otherwise.' } } },
+  description: 'Send the teacher\'s message, exactly as they wrote it, to the Builder of one of their own activities, to change it ("make it harder", "add a timer to the regrouping activity"), from any page. An activity made in this chat (or open in Studio) gets it at once; any other activity of theirs is found by its title and the teacher confirms on a card first (a pick card when several fit). You never rewrite their words. Not for a new activity (startBuild), and not for a saved set in an activity like Arithmetic Lab (doAction editActivity).',
+  input_schema: { type: 'object', required: ['game'], properties: { game: str('The activity\'s title as the teacher wrote it (or as listed under "Activities made in this chat"), or "last" for the newest made in this chat.'), live: { type: 'boolean', description: 'true only when the message asks to make the activity a live activity, played by the whole class at once, or to host it live (in any language). Leave out otherwise.' } } },
 });
 /** The tools for this teacher: the chat's startBuild and changeGame instead of the hand-off. */
 export const toolsFor = (u, list) => (on(u) ? [...list.map(x => (x.name === 'startBuild' ? START_TOOL : x)), CHANGE_TOOL] : list);
@@ -831,14 +831,14 @@ export function systemExtra(u, page = null) {
   const hidden = [...(here ? [here.gameId] : []), ...list.map(x => x.gameId)].some(liveHidden);
   return [
     '',
-    'Building in the chat (this overrides the hand-off rule above): a game or classroom activity is built right here. For a new one call startBuild: the card asks only what the teacher\'s words did not say (one quick tap per question; their picks stay on the card), then shows a plan with what it will tell the Builder (their words, the topic, the grade, where they play and the help), and nothing is built until the teacher taps Build it. Never say "Open the Builder". Call a teacher\'s playable thing a game here, a lesson with steps a lesson plan, and a printable one a worksheet.',
+    'Building in the chat (this overrides the hand-off rule above): an activity or classroom activity is built right here. For a new one call startBuild: the card asks only what the teacher\'s words did not say (one quick tap per question; their picks stay on the card), then shows a plan with what it will tell the Builder (their words, the topic, the grade, where they play and the help), and nothing is built until the teacher taps Build it. Never say "Open the Builder". Call a teacher\'s playable thing an activity here, a lesson with steps a lesson plan, and a printable one a worksheet.',
     // The card as it is (docs/decisions.md "Builder in the chat: the build card never goes back"): so Oomba never
     // describes buttons or a way to play that the card does not have.
-    'The build card: while it builds, its steps (Checked your message for safety, Planned the game, Writing the game, Playtesting on a phone, a tablet and a laptop, Safety scan) only move forward; when the playtest finds something the Builder fixes it and tests again under Playtesting, which is normal and says nothing about safety. The finished card shows the game as a still picture: a tap on it, or its Play full screen button, plays it full screen; Open in Studio (on a narrow chat its button reads just Studio) opens it in Studio (Phone, Tablet, Sideways and Laptop views). Never tell the teacher to tap to play inside the card or to "open it big".',
-    here ? `Studio: the teacher has their game "${titleOf(u, here.title)}" (id ${here.gameId}, version ${here.version}) open in Studio, its big preview beside this chat. A message that asks to change this game (its rules, look, questions, levels, sounds, a fix) goes to changeGame, which sends it to this game's Builder exactly as written: never startBuild for it, and never rewrite it. To assign it, call assign with kind "game" and its id.` : '',
-    list.length ? `Games made in this chat (newest first): ${list.map(x => `"${titleOf(u, x.title)}" (id ${x.gameId}, version ${x.version})`).join('; ')}. A message that asks to change one of them goes to changeGame; to assign one, call assign with kind "game" and its id.` : '',
-    'Any other game the teacher built in the Builder can be changed from this page too: call changeGame with its title words; the app finds it and the teacher confirms on a card.',
+    'The build card: while it builds, its steps (Checked your message for safety, Planned the activity, Writing the activity, Playtesting on a phone, a tablet and a laptop, Safety scan) only move forward; when the playtest finds something the Builder fixes it and tests again under Playtesting, which is normal and says nothing about safety. The finished card shows the activity as a still picture: a tap on it, or its Play full screen button, plays it full screen; Open in Studio (on a narrow chat its button reads just Studio) opens it in Studio (Phone, Tablet, Sideways and Laptop views). Never tell the teacher to tap to play inside the card or to "open it big".',
+    here ? `Studio: the teacher has their activity "${titleOf(u, here.title)}" (id ${here.gameId}, version ${here.version}) open in Studio, its big preview beside this chat. A message that asks to change this activity (its rules, look, questions, levels, sounds, a fix) goes to changeGame, which sends it to this activity's Builder exactly as written: never startBuild for it, and never rewrite it. To assign it, call assign with kind "game" and its id.` : '',
+    list.length ? `Activities made in this chat (newest first): ${list.map(x => `"${titleOf(u, x.title)}" (id ${x.gameId}, version ${x.version})`).join('; ')}. A message that asks to change one of them goes to changeGame; to assign one, call assign with kind "game" and its id.` : '',
+    'Any other activity the teacher built in the Builder can be changed from this page too: call changeGame with its title words; the app finds it and the teacher confirms on a card.',
     list.length || here ? (running.length ? `Building right now: ${running.map(x => `version ${x.n} of "${titleOf(u, x.title)}"`).join('; ')}. Nothing else is building.` : 'Building right now: nothing. Every build in this chat is over (a build the safety check stopped made nothing); never say one is still building.') : '',
-    hidden ? 'Live play: games made in the Builder cannot be played live yet. Never offer to make one live or to host it live, and never say one is being made live. When the teacher asks for it, call changeGame with live: true (the app answers that it is not available yet and sends nothing to the Builder); for the whole class playing together, suggest Oomba Live: Brain Board with questions on the same topic (doAction hostLive when they ask for it).' : '',
+    hidden ? 'Live play: activities made in the Builder cannot be played live yet. Never offer to make one live or to host it live, and never say one is being made live. When the teacher asks for it, call changeGame with live: true (the app answers that it is not available yet and sends nothing to the Builder); for the whole class playing together, suggest Oomba Live: Brain Board with questions on the same topic (doAction hostLive when they ask for it).' : '',
   ].filter(x => x !== null).join('\n');
 }

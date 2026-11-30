@@ -150,7 +150,7 @@ test('pages: school console for admins, teacher pages for teachers, student clas
   assert.equal((await as(boss)('/admin/schools')).status, 200); assert.equal((await as(head)('/admin/schools')).status, 404);
   r = await as(rivera)('/teach'); assert.equal(r.status, 200); assert.match(r.text, /Web Class/);
   assert.equal((await as(kid)('/teach')).status, 404);
-  r = await as(rivera)(`/class/${c.id}`); assert.match(r.text, /classtabs/); assert.match(r.text, /classtabs[^]*?<span aria-hidden="true"><svg class="fx fx-oo" data-fx="video-game"[^>]*><use href="\/icons\/oomba\/games\.svg[^"]*"\/><\/svg><\/span> Games<\/a>/, 'Games is the first tab (its icon, the Oomba games icon)');
+  r = await as(rivera)(`/class/${c.id}`); assert.match(r.text, /classtabs/); assert.match(r.text, /classtabs[^]*?<span aria-hidden="true"><svg class="fx fx-oo" data-fx="video-game"[^>]*><use href="\/icons\/oomba\/games\.svg[^"]*"\/><\/svg><\/span> Games<\/a>/, 'Activities is the first tab (its icon, the Oomba games icon)');
   r = await as(rivera)(`/class/${c.id}?tab=students`); assert.match(r.text, new RegExp(c.join_code)); assert.match(r.text, /New school accounts/);
   r = await as(rivera)(`/class/${c.id}?tab=settings`); assert.match(r.text, /Class details/); assert.match(r.text, /Archive this class/);
   assert.equal((await as(kid)(`/class/${c.id}`)).status, 404, 'not in the class yet');
@@ -165,7 +165,7 @@ test('pages: school console for admins, teacher pages for teachers, student clas
   const reqId = S.pendingRequests(c.id)[0].id;
   assert.equal((await as(elmTeacher)(`/api/join-requests/${reqId}/approve`, { method: 'POST', body: { rosterName: 'Web Kid' } })).status, 404);
   r = await as(rivera)(`/api/join-requests/${reqId}/approve`, { method: 'POST', body: { rosterName: 'Wendy Kidd' } }); assert.equal(r.status, 200);
-  r = await as(kid)(`/class/${c.id}`); assert.equal(r.status, 200); assert.match(r.text, /No games assigned yet/);
+  r = await as(kid)(`/class/${c.id}`); assert.equal(r.status, 200); assert.match(r.text, /No activities assigned yet/);
   assert.doesNotMatch(r.text, /Wendy Kidd|Lia Park|Omar Diaz/, 'students never see real names');
   assert.match((await as(rivera)(`/class/${c.id}?tab=students`)).text, /Wendy Kidd/);
   // nav: school people get a Classes tab
@@ -441,7 +441,7 @@ test('welcomes: a class just made on My classes says what to do next; a student\
   assert.doesNotMatch((await as(rivera)(r.json.redirect)).text, /id="class-made"/, 'not once it has students');
   // The student: "You're in" on their first day, with the class name only (never their real name), then no more.
   const mine = await as(pupil)(`/class/${cid}`);
-  assert.match(mine.text, /id="class-welcome"/); assert.match(mine.text, /You&#39;re in Welcome Room! The games your teacher gives you show up here\.|You're in Welcome Room! The games your teacher gives you show up here\./);
+  assert.match(mine.text, /id="class-welcome"/); assert.match(mine.text, /You&#39;re in Welcome Room! The activities your teacher gives you show up here\.|You're in Welcome Room! The activities your teacher gives you show up here\./);
   assert.doesNotMatch(mine.text.match(/id="class-welcome"[^]*?<\/p>/)[0], /Real Name Kid/);
   q.run('UPDATE class_members SET joined_at=? WHERE class_id=? AND user_id=?', Date.now() - 2 * 864e5, cid, pupil.id);
   assert.doesNotMatch((await as(pupil)(`/class/${cid}`)).text, /id="class-welcome"/);

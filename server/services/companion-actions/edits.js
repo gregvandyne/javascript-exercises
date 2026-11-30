@@ -35,7 +35,7 @@ import { no, fold, titleOf, termsOf, fitsWords, madeIn, ownPlans, idsOfToken, P,
 const AREA = 'edits';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const ACTIVITY = P('Words of the saved activity\'s title as the teacher wrote them (findLesson yourActivities), or its set id.');
-const GAME = P('The game it is an activity of ("Arithmetic Lab", "Time Master"), only when the teacher said it.');
+const GAME = P('The activity it is a saved set of ("Arithmetic Lab", "Time Master"), only when the teacher said it.');
 const PROBLEMS = { type: 'integer', description: 'How many problems or questions it should have, only when the teacher asked for a number.' };
 const LEVEL = { type: 'string', enum: AL.LEVELS, description: 'Arithmetic Lab\'s mode, only when the teacher asked: watch (Watch), countUp (Count up), guided (Guided: a right digit moves on by itself, a wrong one is only marked and never counts), onMyOwn (On my own: judged only on Check, each problem counted once).' };
 const PER_STUDENT = { type: 'boolean', description: 'true: a new set of problems for each student; false: everyone gets the same problems. Only when the teacher asked.' };
@@ -216,13 +216,13 @@ export default [
   // (game-sets.js rename). Undo: the set as it was, while it is still as Oomba left it.
   {
     id: 'editActivity', area: AREA, risk: 'normal', undoable: true,
-    label: 'Change one of the teacher\'s saved activities of a game like Arithmetic Lab or Time Master (from any page): how many problems, Arithmetic Lab\'s mode, a new set for each student, or its name. Pass only what the teacher asked to change.',
+    label: 'Change one of the teacher\'s saved sets in an activity like Arithmetic Lab or Time Master (from any page): how many problems, Arithmetic Lab\'s mode, a new set for each student, or its name. Pass only what the teacher asked to change.',
     params: { activity: ACTIVITY, game: GAME, problems: PROBLEMS, level: LEVEL, perStudent: PER_STUDENT, newTitle: NEW_NAME },
     plan(u, ctx, p) {
       let all = activities(u);
       const gw = fold(p.game || '');
       if (gw) { const of = all.filter(x => fold(x.game).includes(gw) || gw.includes(fold(x.game)) || fold(x.slug.replace(/-/g, ' ')).includes(gw)); if (of.length) all = of; }
-      if (!all.length) return no('The teacher has no saved activities of their own (an activity of another teacher is theirs only). Offer to make one, or to look for a game.');
+      if (!all.length) return no('The teacher has no saved sets of their own (a set of another teacher is theirs only). Offer to make one, or to look for an activity.');
       let hits = matches(ctx, all, p.activity);
       if (!hits.length && !String(p.activity || '').trim() && all.length === 1) hits = all;
       if (!hits.length) return no(`None of the teacher's saved activities has that name (only their own can be changed). Theirs: ${listOf(ctx, all)}.`);
@@ -323,7 +323,7 @@ export default [
         }
         if (!Object.keys(step.to).length) step = null;
       } else if (p.minutes !== undefined || p.stepTitle) return no('Say which step (its number) to change.');
-      if (!changes.length) return no('Say what to change: the title, grade or subject, or a step\'s minutes or title. Anything else (its steps\' games or questions) is changed on the lesson plan\'s own page.');
+      if (!changes.length) return no('Say what to change: the title, grade or subject, or a step\'s minutes or title. Anything else (its steps\' activities or questions) is changed on the lesson plan\'s own page.');
       const data = { lessonId: l.id, title: l.title, from: { title: l.title, grade: l.grade || '', subject: l.subject || '' }, to, step, changes, classes: L.assignedClasses(l.id).filter(a => !a.archived_at).length };
       return { data, ai: `Change the lesson plan "${titleOf(ctx, l.title, 60)}": ${changes.map(aiLine(ctx)).join('; ')}.` };
     },

@@ -99,7 +99,7 @@ test('shellFor: every role\'s tab keys, in order, the same with paid-plan pages 
     }
   }
   // Plans off: Classroom · Teaching tools · Me for teachers and school admins (docs/decisions.md "Teaching tools holds
-  // Build and My library"; no Live: "Live games start in the Hub"); five for everyone else, as with plans on (above).
+  // Build and My library"; no Live: "Live activities start in the Hub"); five for everyone else, as with plans on (above).
   assert.equal(shellFor(mum, req).tabs.length, 5); assert.equal(shellFor(head, req).tabs.length, 3); assert.equal(shellFor(teacher, req).tabs.length, 3);
   assert.equal(shellFor(pupil, req).tabs.length, 5); assert.equal(shellFor(kid, req).tabs.length, 5); assert.equal(shellFor(null, req).tabs.length, 5);
   assert.equal(shellFor(boss, req).tabs.length, 5);

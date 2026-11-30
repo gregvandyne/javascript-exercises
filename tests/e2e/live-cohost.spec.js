@@ -117,7 +117,7 @@ test('invite -> accept -> the co-host pauses -> the host sees who did it -> the 
   expect(await mia.locator('body').innerText()).not.toContain('Tom Teacher');
   expect(await host.locator('body').innerText()).not.toContain('Tom Teacher');
   // Tom's phone, 360 px: the activity line and the chip; then Arabic, dark (it takes over his Teacher view)
-  await expect(tom.page.locator('#lv-dash-activity')).toContainText('paused the game');
+  await expect(tom.page.locator('#lv-dash-activity')).toContainText('paused the activity');
   expect(await tom.page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
   await shot(tom.page, 'cohost-phone-360');
   const ar = await (await browser.newContext({ viewport: PHONE, locale: 'ar', colorScheme: 'dark' })).newPage();

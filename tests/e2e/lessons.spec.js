@@ -1,5 +1,5 @@
 // Games end to end (games, not lessons): a teacher saves an Oomba game to a new folder, assigns it to their class from the
-// folder with a due date; the class page has Games first; a student sees it under Assigned games and opens it to play.
+// folder with a due date; the class page has Games first; a student sees it under Assigned activities and opens it to play.
 import { test, expect } from '@playwright/test';
 import { uniq, login, adminPage } from './helpers.js';
 
@@ -37,7 +37,7 @@ test('a teacher saves a game to a folder and assigns it; a student sees it and o
   await Promise.all([t.waitForURL(/\/class\//), t.click('#ag-go')]);
   await expect(t.locator('#lessons')).toContainText('Sum Racer');
   await expect(t.locator('#lessons')).toContainText('Due');
-  // the class page: Games first, New game and Assign from my games, no lesson tools
+  // the class page: Games first, New game and Assign from my activities, no lesson tools
   await expect(t.locator('nav.classtabs a').first()).toContainText('Games');
   await expect(t.locator('#cl-newgame')).toBeVisible();
   await expect(t.locator('body')).not.toContainText('Draft with AI');
@@ -46,7 +46,7 @@ test('a teacher saves a game to a folder and assigns it; a student sees it and o
   const sctx = await browser.newContext(); const s = await sctx.newPage();
   await login(s, scard.user, scard.pass);
   await s.goto('/classes'); await s.click('.classcard');
-  await expect(s.locator('body')).toContainText('Assigned games');
+  await expect(s.locator('body')).toContainText('Assigned activities');
   await s.click('a.cl-main:has-text("Sum Racer")');
   await expect(s.locator('h1')).toHaveText('Sum Racer');
   await expect(s.locator('a[href^="/play/"]')).toHaveCount(1);

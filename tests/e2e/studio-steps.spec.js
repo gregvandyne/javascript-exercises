@@ -169,7 +169,7 @@ test('the AI path: rounds, thinking, the plan as plain text, playtest, fix, toke
   await expect(sum).toContainText('How the AI did this · 14 steps');
   await sum.click();
   const card = page.locator('.stp[data-state="done"]').last();
-  for (const s of ['Round 1: planned how to build it', 'Wrote the game code', '120 lines', 'Round 3: looked at the pictures', '2 pictures · 1 problem found',
+  for (const s of ['Round 1: planned how to build it', 'Wrote the activity code', '120 lines', 'Round 3: looked at the pictures', '2 pictures · 1 problem found',
     'Made changes to fix the problems', '2 changes', 'Safety program: all clear · saved as version 2',
     'The AI read 48,210 tokens and wrote 6,320.', 'The AI worked in 5 rounds.']) await expect(card).toContainText(s);
   // The game title keeps its own direction (bidi isolates) inside the sentence.
@@ -232,7 +232,7 @@ test('the live card, fed step by step: thinking is a chip, "Just now" lines, a l
   await expect(cur.locator('.stp-th')).toHaveText('🤔 thought first');
   await push('step', { i: 3, key: 'write' }); await push('stepinfo', { i: 3, plan: 'A fox and a dragon', l: 40 });
   await expect(cur.locator('.stp-plan')).toHaveText('Plan: A fox and a dragon');
-  await expect(page.locator('.st-busy')).toContainText('Writing the game code · 40 lines');
+  await expect(page.locator('.st-busy')).toContainText('Writing the activity code · 40 lines');
   await push('step', { i: 4, key: 'name', title: 'Fox Hop', icon: '🦊' });
   await push('step', { i: 5, key: 'check', st: 'flag', v: 1, k: 2 });
   await push('stepinfo', { i: 3, ok: false });          // late: marks row 3, not the newest
@@ -298,7 +298,7 @@ test('a long AI step shows "Did you know?" facts; a dropped connection says the 
   // Nobody here knows whether the write finished: it keeps its present wording, with no ✓. Tapping it shows the plan.
   const write = live.locator('li.stp-row[data-step="write"]');
   await expect(write).toHaveAttribute('data-state', 'paused');
-  await expect(write).toContainText('Writing the game code');
+  await expect(write).toContainText('Writing the activity code');
   await expect(write).not.toContainText('✓');
   await write.locator('button.stp-line').click();
   await expect(write.locator('.stp-plan')).toContainText('A fox who hops');

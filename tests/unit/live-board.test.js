@@ -139,5 +139,5 @@ test('Hero of Sunvale is for fun, not for class: never hosted to a class room, l
   assert.equal(page.status, 200);
   assert.doesNotMatch(page.text, /Hero of Sunvale/);
   assert.match(page.text, /value="mode:board"/, 'Brain Board is offered');
-  assert.doesNotMatch(page.text, /No live-ready games here yet/);
+  assert.doesNotMatch(page.text, /No live-ready activities here yet/);
 });

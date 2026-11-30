@@ -7,8 +7,8 @@
 //   4. the change card's link is named for what was assigned; the AI is told to use the class's full name;
 //   5. the Studio's header is read again when a version lands (never "Nothing built yet" after a build);
 //   6. a Figures worksheet page carries its worksheet, so the first paint is its real title and questions;
-//   7. the Builder hand-off opens on Classroom game (&kind=classgame, a plain '&'), and the brief is the first message;
-//   8. one vocabulary in the chat: game, lesson plan, worksheet.
+//   7. the Builder hand-off opens on Classroom activity (&kind=classgame, a plain '&'), and the brief is the first message;
+//   8. one vocabulary in the chat: activity, lesson plan, worksheet (games were renamed activities).
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -113,29 +113,29 @@ test('3. hostLive: the card says results come once it is played; the class\'s Pr
   const t = tFor('en');
   // teachers read the same words as everyone: no "live lessons" variant any more
   assert.equal(t.has('folders.liveHistoryNoneForTeachers'), false);
-  assert.match(t('folders.liveHistoryNone'), /No live games/);
+  assert.match(t('folders.liveHistoryNone'), /No live activities/);
   const before = await html(`/class/${x.A.id}/progress`, x.tc);
-  if (LS.liveOn()) assert.match(before, /No live games with this class yet/);
+  if (LS.liveOn()) assert.match(before, /No live activities with this class yet/);
   assert.doesNotMatch(before, /live lessons/i);
   if (!LS.liveOn()) return;
   const c = await H.ask(x, 'hostLive', {}, undefined, 'Host Brain Board with my class');
-  assert.match(c.r.what, /hosting a live game/); assert.match(c.r.what, /only once it is played and ended/);
+  assert.match(c.r.what, /hosting a live activity/); assert.match(c.r.what, /only once it is played and ended/);
   const done = await H.doIt(x, c.bot);
-  assert.ok(done.change.lines.some(l => /once the game is played and ended/.test(l)), JSON.stringify(done.change.lines));
+  assert.ok(done.change.lines.some(l => /once the activity is played and ended/.test(l)), JSON.stringify(done.change.lines));
   assert.ok(done.change.links.some(l => l.href === `/class/${x.A.id}/progress#live-games`));
   const s = LS.hostSession(x.teacher.id);
   assert.equal(s.classId, x.A.id);
-  // open now: its trace, with the way back to the host screen, and no "No live games" line
+  // open now: its trace, with the way back to the host screen, and no "No live activities" line
   const open = await html(`/class/${x.A.id}/progress`, x.tc);
-  assert.match(open, /A live game is open now/); assert.ok(open.includes(`/live/host/${s.id}`));
-  assert.doesNotMatch(open, /No live games with this class yet/);
+  assert.match(open, /A live activity is open now/); assert.ok(open.includes(`/live/host/${s.id}`));
+  assert.doesNotMatch(open, /No live activities with this class yet/);
   // played and ended: saved for the class, listed with its results
   s.startedAt = Date.now() - 60e3;
   LS.endSession(s.id, 'ended');
   const run = q.get('SELECT id, class_id FROM live_runs WHERE id=?', s.id);
   assert.ok(run, 'a played game is saved'); assert.equal(run.class_id, x.A.id);
   const after = await html(`/class/${x.A.id}/progress`, x.tc);
-  assert.ok(after.includes(`/live/results/${s.id}`)); assert.doesNotMatch(after, /A live game is open now/);
+  assert.ok(after.includes(`/live/results/${s.id}`)); assert.doesNotMatch(after, /A live activity is open now/);
 });
 
 test('3. endLive on a game nobody played: the card says it has no results', async () => {
@@ -143,7 +143,7 @@ test('3. endLive on a game nobody played: the card says it has no results', asyn
   if (!LS.liveOn()) return;
   const r = QL.openQuick(x.teacher, x.A, QL.quickPlan(x.teacher, x.A, {}), 'en');
   assert.equal(r.ok, true);
-  const e = await H.ask(x, 'endLive', {}, { type: 'teach' }, 'End the live game');
+  const e = await H.ask(x, 'endLive', {}, { type: 'teach' }, 'End the live activity');
   const done = await H.doIt(x, e.bot);
   assert.ok(done.change.lines.some(l => /Nobody played it, so it has no results/.test(l)), JSON.stringify(done.change.lines));
 });
@@ -151,7 +151,7 @@ test('3. endLive on a game nobody played: the card says it has no results', asyn
 // ---------------------------------------------------------------- 4. the card's link, the class's full name
 test('4. the change card\'s link is named for what was assigned (game, lesson plan, worksheet, book)', async () => {
   const t = tFor('en');
-  assert.equal(assignedLink('c1', t, 'game').label, "See the class's games");
+  assert.equal(assignedLink('c1', t, 'game').label, "See the class's activities");
   assert.equal(assignedLink('c1', t, 'lesson').label, "See the class's lesson plans");
   assert.equal(assignedLink('c1', t, 'sheet').label, "See the class's worksheets");
   assert.equal(assignedLink('c1', t, 'book').label, "See the class's books");
@@ -176,23 +176,24 @@ test('4. the change card\'s link is named for what was assigned (game, lesson pl
   assert.ok(d2.change.links.some(l => l.label === "See the class's lesson plans"), JSON.stringify(d2.change.links));
 });
 
-test('4 and 8. the system prompt: the class\'s full name, and one vocabulary (game, lesson plan, worksheet)', async () => {
+test('4 and 8. the system prompt: the class\'s full name, and one vocabulary (activity, lesson plan, worksheet)', async () => {
   const x = H.world();
   const calls = H.standIn(() => 'Hello!');
   await H.say(x, 'Hi', { type: 'teach' });
   const sys = typeof calls[0].system === 'string' ? calls[0].system : JSON.stringify(calls[0].system);
   assert.match(sys, /name a class by its full name/); assert.match(sys, /never shortened to the words the teacher typed/);
-  assert.match(sys, /A "game" is one playable thing/); assert.match(sys, /A "lesson plan" is/); assert.match(sys, /A "worksheet" is/);
-  assert.match(sys, /Never call a game a "lesson"/);
+  assert.match(sys, /An "activity" is one playable thing/); assert.match(sys, /A "lesson plan" is/); assert.match(sys, /A "worksheet" is/);
+  assert.match(sys, /Never call an activity a "lesson"/);
+  assert.match(sys, /never call it a "game"/); assert.match(sys, /is a "set" to the teacher/);
   assert.doesNotMatch(sys, /call a single playable thing .* a "lesson"/);
   // the chat's own card strings
   const t = tFor('en');
-  assert.match(t('js.companion.hello'), /a game, a book, a worksheet/);
-  assert.equal(t('js.companion.idea.game.label'), 'Find a game');
-  assert.match(t('js.companion.step.games', { q: 'x' }), /^Searched games/);
+  assert.match(t('js.companion.hello'), /an activity, a book, a worksheet/);
+  assert.equal(t('js.companion.idea.game.label'), 'Find an activity');
+  assert.match(t('js.companion.step.games', { q: 'x' }), /^Searched activities/);
   assert.match(t('js.companion.act.assignments.lesson.ask', { title: 'A', class: 'B' }), /lesson plan/);
   assert.equal(t('js.companion.made.open.lesson'), 'Open the lesson plan');
-  assert.equal(t('js.companion.hand.builder'), 'Game in the Builder');
+  assert.equal(t('js.companion.hand.builder'), 'Activity in the Builder');
 });
 
 // ---------------------------------------------------------------- 5. the Studio header after a build
@@ -227,7 +228,7 @@ test('6. a Figures worksheet page carries the worksheet: its title and questions
 });
 
 // ---------------------------------------------------------------- 7. the Builder hand-off
-test('7. startBuild: the card opens the Builder on Classroom game (&kind=classgame, a plain "&"); the brief is kept whole', async () => {
+test('7. startBuild: the card opens the Builder on Classroom activity (&kind=classgame, a plain "&"); the brief is kept whole', async () => {
   const x = H.world();
   // The hand-off card is what a teacher gets with building in the chat off (docs/decisions.md "Builder in the chat
   // (phase 2)": with it on, startBuild makes the ask card instead).
@@ -243,11 +244,11 @@ test('7. startBuild: the card opens the Builder on Classroom game (&kind=classga
   assert.equal(h.brief, brief, 'the brief word for word');
   const r = await (await H.act(x, bot.id, 'handoff')).json();
   assert.equal(r.handoff.href, h.href);
-  // the page starts on Classroom game, not Classroom lesson
+  // the page starts on Classroom activity, not Classroom lesson
   assert.equal(firstKind({ teacher: true, forClass: true, asked: 'classgame' }), 'classgame');
   const page = await html(h.href, x.tc);
   assert.match(page, /id="su-brief"/);
-  assert.match(page, /"canvas":\{"kind":"classgame"/, 'the setup starts on Classroom game');
+  assert.match(page, /"canvas":\{"kind":"classgame"/, 'the setup starts on Classroom activity');
   // the browser: the hand-off lands in the brief box (not the activity's lesson box), and the brief is the first message
   const cjs = read('public/js/companion.js');
   assert.match(cjs, /location\.pathname === '\/build\/new' \? 'su-brief'/);
@@ -266,7 +267,7 @@ test('7. the runner: a game plan\'s told (the brief) is the first Builder messag
   assert.match(read('public/js/buildsetup.js'), /told, \.\.\.\(S\.brief \? \{ brief: true \} : \{\}\)/);
   assert.match(src, /if \(plan\) text = told \? scrub\(told/);
   assert.ok(R.submit);
-  // the system prompt's hand-off line: a game, opened on Classroom game
+  // the system prompt's hand-off line: a game, opened on Classroom activity
   const sys = CO.TOOLS ? JSON.stringify(CO.TOOLS) : '';
-  if (sys) assert.match(sys, /it opens on Classroom game/);
+  if (sys) assert.match(sys, /it opens on Classroom activity/);
 });

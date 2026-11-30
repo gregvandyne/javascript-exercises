@@ -429,11 +429,11 @@
       emo.style.cssText = 'font-size:56px;line-height:1.1';
       var h = document.createElement('h2');
       h.textContent = lost ? (typeof DEV.lostTitle === 'string' && DEV.lostTitle ? DEV.lostTitle : 'Oops, the 3D picture stopped')
-        : (typeof DEV.title === 'string' && DEV.title ? DEV.title : 'This game needs a newer device or browser');
+        : (typeof DEV.title === 'string' && DEV.title ? DEV.title : 'This activity needs a newer device or browser');
       h.style.cssText = 'margin:12px 0 8px;font:800 26px/1.15 system-ui,sans-serif';
       var p = document.createElement('p');
       p.textContent = lost ? (typeof DEV.lostText === 'string' && DEV.lostText ? DEV.lostText : 'Tap Try again to start it over.')
-        : (typeof DEV.text === 'string' && DEV.text ? DEV.text : 'Try it on a newer tablet or computer, or update the browser. There are lots of other games to play too!');
+        : (typeof DEV.text === 'string' && DEV.text ? DEV.text : 'Try it on a newer tablet or computer, or update the browser. There are lots of other activities to play too!');
       p.style.cssText = 'margin:0;font:600 18px/1.4 system-ui,sans-serif;color:#55607a';
       card.appendChild(emo); card.appendChild(h); card.appendChild(p);
       if (lost) {

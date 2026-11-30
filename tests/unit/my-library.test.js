@@ -33,7 +33,7 @@ test('a teacher who made one of each kind sees every kind, newest change first, 
   // The owner's case: the Arithmetic Lab activity is there, with the teacher's own title and what it is.
   assert.equal(by.activity.id, made.activity);
   assert.equal(by.activity.title, 'Smoke test addition');
-  assert.equal(by.activity.subtitle, 'Arithmetic Lab activity · 10 problems');
+  assert.equal(by.activity.subtitle, 'Arithmetic Lab set · 10 problems');
   assert.equal(by.activity.openHref, `/play/arithmetic-lab?chapter=${made.activity}&lock=1`);
   assert.equal(by.activity.editHref, '/play/arithmetic-lab?mode=assign');
   assert.deepEqual(by.activity.cover, { gameId: made.lab.id, slug: 'arithmetic-lab' });

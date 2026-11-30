@@ -41,7 +41,7 @@ test('the top of /teach: one My library button to Teaching tools, nothing else',
     const top = r.text.slice(r.text.indexOf('class="pagehead th-head"'), r.text.indexOf('id="my-classes"'));
     assert.deepEqual([...top.matchAll(/<a class="btn[^"]*" href="([^"]+)"[^>]*>/g)].map(m => m[1]), ['/tools?view=library']);
     assert.match(top, /<a class="btn btn-primary" href="\/tools\?view=library" id="teach-folder">📁 My library<\/a>/);
-    for (const gone of ["This week's summary", 'Host a live game', 'Assign a game', 'Open class', 'Make a game', 'Turn a lesson into a game', 'My games and folders']) assert.ok(!r.text.includes(gone), `gone: ${gone}`);
+    for (const gone of ["This week's summary", 'Host a live activity', 'Assign a game', 'Open class', 'Make a game', 'Turn a lesson into a game', 'My activities and folders']) assert.ok(!r.text.includes(gone), `gone: ${gone}`);
   }
 });
 
@@ -68,10 +68,10 @@ test('class cards: Homeroom, Classroom and Dashboard for a teacher who passes th
   assert.equal((await get(`/class/${classes[pat.id][0].id}/hub`, pat)).status, 404, 'no Homeroom without the gate');
 });
 
-test('what left /teach is still reachable: the summary, the Live tab, Teaching tools (staff\'s /build); /build says "Build a game" to a kid', async () => {
+test('what left /teach is still reachable: the summary, the Live tab, Teaching tools (staff\'s /build); /build says "Build an activity" to a kid', async () => {
   assert.equal((await get('/teach/summary', pat)).status, 200);
   assert.match((await get('/me', pat)).text, /href="\/teach\/summary"/, "This week's summary is on the Me page");
-  if (config.liveClassroom) assert.match((await get('/teach', pat)).text, /href="\/live"/, 'Host a live game: the Live tab');
+  if (config.liveClassroom) assert.match((await get('/teach', pat)).text, /href="\/live"/, 'Host a live activity: the Live tab');
   assert.equal((await get('/build', pat)).status, 302, 'staff: /build is Teaching tools');
   assert.match((await get('/tools', pat)).text, /<h1>Teaching tools<\/h1>/);
   const k = await get('/build', kid); assert.equal(k.status, 200);

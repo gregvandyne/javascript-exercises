@@ -99,7 +99,7 @@ test('Also played: a Learn game played on the student\'s own shows on the class 
   assert.equal(sp.status, 200);
   assert.match(sp.text, /id="sp-also"/); assert.match(sp.text, /Own best: 8\/8/);
   const sl = await call(`/class/${cls.id}/student/${leo.id}`, { user: teacher });
-  assert.match(sl.text, /No Learn games played on their own in this class yet/);
+  assert.match(sl.text, /No Learn activities played on their own in this class yet/);
   // staff only: the student, another class's teacher
   assert.equal((await call(`/class/${cls.id}/progress`, { user: mia })).status, 404);
   assert.equal((await call(`/class/${cls.id}/student/${mia.id}`, { user: mia })).status, 404);
