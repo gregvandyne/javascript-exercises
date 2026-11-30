@@ -73,7 +73,7 @@
       "id": "chat-actions",
       "watch": ["server/services/companion*.js", "server/services/companion-actions/**"],
       "guidance": ["server/services/companion.js (the system prompt and TOOLS)", "server/services/companion-*.js and companion-actions/*.js (each tool's description)"],
-      "note": "The system prompt and each tool's description say what the chat does. The build card line: steps only go forward, a still picture that plays full screen, Play full screen and Open in Studio."
+      "note": "The system prompt and each tool's description say what the chat does. The build card line: steps only go forward, a still picture that plays full screen, Play full screen and Open in Studio (just Studio on a narrow chat). startBuild: the card asks only what the words did not say, picks stay on the card, the plan says the topic, grade, where and help it sends. Teachers go to Teaching tools."
     },
     {
       "id": "chat-acts-on",

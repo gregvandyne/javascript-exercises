@@ -64,7 +64,7 @@ test('a new teacher: the card near the top of /teach, nothing ticked, links to t
   assert.match(c, /class="tl-mstep is-next"><span class="tl-tick"[^]*?Plan/, 'Plan is next');
   assert.doesNotMatch(c, /teach\.loop\.home\.makeClass|Make your first class/, 'they have a class');
   // Games, not lessons: Plan is Build (games and folders) and the Builder.
-  for (const href of ['/build', '/build/new', `/class/${cls.id}/progress`, `/class/${cls.id}/progress#to-review`]) assert.ok(c.includes(`href="${href}"`), href);
+  for (const href of ['/tools?view=library', '/build/new', `/class/${cls.id}/progress`, `/class/${cls.id}/progress#to-review`]) assert.ok(c.includes(`href="${href}"`), href);
   assert.doesNotMatch(c, /\/teach\/lessons|Draft with AI|Lesson library/, 'no lesson library or lesson drafting');
   assert.ok(!c.includes(`/class/${cls.id}/standards`), 'no Standards link (taken off 12 Nov 2026)');
   assert.match(c, /data-api="\/api\/teach\/loop\/hide"/);

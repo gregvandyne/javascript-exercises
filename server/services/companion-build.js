@@ -127,7 +127,8 @@ export function startTool(i, ctx) {
     id: uid(10), state: 'ask', lang: ctx.lang || 'en',
     title: clip(scrub(String(i.title || ''), names).text, 80).trim(),
     grade: gradeOf(i.grade) || gradeIn(words), topic, words,
-    pick, asked: QUESTIONS.filter(k => !pick[k] && !(k === 'use' && pick.kind === 'lesson')),
+    // a lesson plan needs only that answer (the card asks nothing else once it is picked)
+    pick, asked: QUESTIONS.filter(k => !pick[k] && !(k !== 'kind' && pick.kind === 'lesson')),
   };
   if (!card.asked.length) {
     if (pick.kind === 'lesson') return { result: { error: 'The teacher asked for a lesson plan: make it with makeLesson. Nothing was built.' }, step: { k: 'briefNo' } };
@@ -137,10 +138,27 @@ export function startTool(i, ctx) {
     return { result: { planShown: true, built: false, note: 'Nothing is built yet: the plan card is shown and the teacher taps Build it. The app says so in its own words.' }, step: { k: 'brief', q: 'builder' } };
   }
   ctx.out.build = card;
-  ctx.out.buildReply = t('js.companion-build.reply.ask');
-  return { result: { askedFirst: true, built: false, questions: card.asked, note: 'Nothing is built yet: the card asks the teacher a few quick taps first, then shows the plan. The app says so in its own words.' }, step: { k: 'brief', q: 'builder' } };
+  const n = shownCount(card);
+  ctx.out.buildReply = t('js.companion-build.reply.ask', { n });
+  return { result: { askedFirst: true, built: false, questions: card.asked, note: `Nothing is built yet: the card asks the teacher ${n === 1 ? 'one quick question' : `${n} quick questions`} (only what their words did not say), then shows the plan. The app says so in its own words.` }, step: { k: 'brief', q: 'builder' } };
 }
-/** The plan card's own fields: a title, what students do (from the choices only) and the builds left today. */
+/** How many questions an ask card shows (public/js/companion-build.js askHtml draws the same ones): those the teacher's
+ *  words did not answer; once a lesson plan is picked, only that one. Its count is the one the reply says ("One quick
+ *  tap", "Two quick taps"...), so the words always match the card (docs/decisions.md "Builder in the chat: the plan
+ *  card says what it sends"). */
+export const shownQuestions = card => (card.asked || []).filter(k => !(k !== 'kind' && card.pick && card.pick.kind === 'lesson'));
+export const shownCount = card => shownQuestions(card).length;
+/** What goes to the Builder with the teacher's words, read back from the very plan builderPlan makes (so the plan card's
+ *  "What I'll tell the Builder" can never say something else): the topic (scrubbed of names on the card), the grade,
+ *  where they play and the help, as the card's own keys. */
+export function sendsOf(card) {
+  const plan = builderPlan(card, card.words || '');
+  const topic = plan.kind === 'activity' ? (plan.topic && plan.topic.text) || '' : ((plan.learn || [])[0] || {}).text || '';
+  const help = Object.keys(HELP).find(k => HELP[k][0] === (plan.help || [])[0]) || '';
+  return { topic, grade: plan.grade || '', use: plan.played === 'board' ? 'board' : 'devices', help };
+}
+/** The plan card's own fields: a title, what students do (from the choices only), what goes to the Builder with the
+ *  words (sendsOf) and the builds left today. */
 function planOf(u, card) {
   const t = tFor(card.lang), p = card.pick;
   const does = [
@@ -150,7 +168,7 @@ function planOf(u, card) {
     t(p.use === 'board' ? 'js.companion-build.does.boardRun' : 'js.companion-build.does.feedback'),
     t('js.companion-build.does.fresh'),
   ].slice(0, 5);
-  return { state: 'plan', title: card.title || (card.topic ? clip(card.topic.charAt(0).toUpperCase() + card.topic.slice(1), 80) : t('studio.newGameTitle')), does, left: turnsLeft(u.id) };
+  return { state: 'plan', title: card.title || (card.topic ? clip(card.topic.charAt(0).toUpperCase() + card.topic.slice(1), 80) : t('studio.newGameTitle')), does, sends: sendsOf(card), left: turnsLeft(u.id) };
 }
 /** The Builder's plan for a card (builder/plan.js), with the teacher's words as the first message (told, sent as they
  *  are) and chat: true (the starter is not a saved version, so the first build is Version 1: tools.js draft).
@@ -188,9 +206,18 @@ function markNote(u, row, turnId, note) {
   return C.current(u, SURFACE, KEY);
 }
 const busyChat = row => !!q.get("SELECT 1 FROM oomba_turns WHERE chat_id=? AND status IN ('queued','running','interrupted')", row.id);
+/** A pick on an open ask card (value "use:devices"), kept on the card's own turn so it survives a reload; no new turn. */
+function pickSave(u, row, turn, card, value) {
+  const [k, o] = String(value || '').split(':');
+  if (!card.asked || !card.asked.includes(k) || !OPTIONS[k].includes(o)) return { ok: false, code: 'notFound' };
+  // a pick that lands after Show me the plan (a quick tap, then the plan) changes nothing: the plan already has it
+  if (card.state !== 'ask') return C.current(u, SURFACE, KEY);
+  return markNote(u, row, turn.id, { ...turn.note, build: { ...card, pick: { ...card.pick, [k]: o } } });
+}
 /**
- * A tap on a build card. act: buildPlan (value: JSON { kind, use, help }: Show me the plan), buildGo (value: the words
- * for the Builder: Build it), buildRedo (Change on the plan card: the choices again). -> the conversation | fail.
+ * A tap on a build card. act: buildPick (value: "question:option", kept on the card), buildPlan (value: JSON { kind,
+ * use, help }: Show me the plan), buildGo (value: the words for the Builder: Build it), buildRedo (Change on the plan
+ * card: the choices again). -> the conversation | fail.
  */
 export function act(u, turnId, a, value = '', lang = '') {
   if (!companionFor(u)) return { ok: false, code: 'notFound' };
@@ -201,6 +228,8 @@ export function act(u, turnId, a, value = '', lang = '') {
     return a === 'buildAssign' ? assignStart(u, row, turn, String(value || ''), lang) : againAct(u, row, turn, String(value || ''));
   }
   if (!card) return { ok: false, code: 'notFound' };
+  // a pick only changes its own card (in one transaction, like every write to the turns), so it may land while Oomba answers
+  if (a === 'buildPick') return pickSave(u, row, turn, card, value);
   if (busyChat(row)) return { ok: false, code: 'chatBusy' };
   const t = tFor(card.lang || 'en');
   if (a === 'buildClass') return classPicked(u, turn, card, String(value || ''));
@@ -225,7 +254,8 @@ export function act(u, turnId, a, value = '', lang = '') {
   if (a === 'buildRedo') {
     if (card.state !== 'plan') return { ok: false, code: 'notFound' };
     const again = { ...card, id: uid(10), state: 'ask', asked: [...QUESTIONS] };
-    return C.addTurn(u, SURFACE, KEY, { mark: { id: turn.id, fields: { note: { ...turn.note, build: { ...card, state: 'redone' } } } }, text: t('js.companion-build.reply.ask'), apply: () => ({ note: { build: again } }) });
+    delete again.sends;
+    return C.addTurn(u, SURFACE, KEY, { mark: { id: turn.id, fields: { note: { ...turn.note, build: { ...card, state: 'redone' } } } }, text: t('js.companion-build.reply.ask', { n: shownCount(again) }), apply: () => ({ note: { build: again } }) });
   }
   if (a === 'buildGo') return buildGo(u, row, turn, card, String(value || ''), t);
   return { ok: false, code: 'notFound' };
@@ -782,7 +812,7 @@ export const TOOL_NAMES = Object.freeze(['changeGame']);
 const str = d => ({ type: 'string', description: d });
 export const START_TOOL = Object.freeze({
   name: 'startBuild',
-  description: 'Build a game or classroom activity right here in the chat (the Builder builds it, checked for safety, playtested and safety scanned). Call it when the teacher asks to make, build or create a game or activity. Nothing is built yet: the card asks the teacher a few quick taps and shows a plan; only their Build it tap builds. Pass only what the teacher said; leave a field out when they did not say it. Never for a worksheet (makeWorksheet), a board (makeBoard) or a lesson plan (makeLesson).',
+  description: 'Build a game or classroom activity right here in the chat (the Builder builds it, checked for safety, playtested and safety scanned). Call it when the teacher asks to make, build or create a game or activity. Nothing is built yet: the card asks the teacher only what they did not say (a quick tap each) and shows a plan; only their Build it tap builds. Pass only what the teacher said; leave a field out when they did not say it. Never for a worksheet (makeWorksheet), a board (makeBoard) or a lesson plan (makeLesson).',
   input_schema: { type: 'object', properties: { title: str('A short title, no names.'), grade: str('K or 1 to 12, only when said.'), topic: str('What students practice, in the teacher\'s words.'), what: { type: 'string', enum: ['game', 'lessonPlan'], description: 'Only when the teacher said it.' }, where: { type: 'string', enum: ['devices', 'board'], description: 'Only when the teacher said it: each student on a device, or the whole class on the board.' }, help: { type: 'string', enum: ['show', 'hints', 'own'], description: 'Only when the teacher said it: a worked example first, hints when stuck, or no hints.' } } },
 });
 export const CHANGE_TOOL = Object.freeze({
@@ -801,10 +831,10 @@ export function systemExtra(u, page = null) {
   const hidden = [...(here ? [here.gameId] : []), ...list.map(x => x.gameId)].some(liveHidden);
   return [
     '',
-    'Building in the chat (this overrides the hand-off rule above): a game or classroom activity is built right here. For a new one call startBuild: the card asks a few quick taps, then shows a plan, and nothing is built until the teacher taps Build it. Never say "Open the Builder". Call a teacher\'s playable thing a game here, a lesson with steps a lesson plan, and a printable one a worksheet.',
+    'Building in the chat (this overrides the hand-off rule above): a game or classroom activity is built right here. For a new one call startBuild: the card asks only what the teacher\'s words did not say (one quick tap per question; their picks stay on the card), then shows a plan with what it will tell the Builder (their words, the topic, the grade, where they play and the help), and nothing is built until the teacher taps Build it. Never say "Open the Builder". Call a teacher\'s playable thing a game here, a lesson with steps a lesson plan, and a printable one a worksheet.',
     // The card as it is (docs/decisions.md "Builder in the chat: the build card never goes back"): so Oomba never
     // describes buttons or a way to play that the card does not have.
-    'The build card: while it builds, its steps (Checked your message for safety, Planned the game, Writing the game, Playtesting on a phone, a tablet and a laptop, Safety scan) only move forward; when the playtest finds something the Builder fixes it and tests again under Playtesting, which is normal and says nothing about safety. The finished card shows the game as a still picture: a tap on it, or its Play full screen button, plays it full screen; Open in Studio opens it in Studio (Phone, Tablet, Sideways and Laptop views). Never tell the teacher to tap to play inside the card or to "open it big".',
+    'The build card: while it builds, its steps (Checked your message for safety, Planned the game, Writing the game, Playtesting on a phone, a tablet and a laptop, Safety scan) only move forward; when the playtest finds something the Builder fixes it and tests again under Playtesting, which is normal and says nothing about safety. The finished card shows the game as a still picture: a tap on it, or its Play full screen button, plays it full screen; Open in Studio (on a narrow chat its button reads just Studio) opens it in Studio (Phone, Tablet, Sideways and Laptop views). Never tell the teacher to tap to play inside the card or to "open it big".',
     here ? `Studio: the teacher has their game "${titleOf(u, here.title)}" (id ${here.gameId}, version ${here.version}) open in Studio, its big preview beside this chat. A message that asks to change this game (its rules, look, questions, levels, sounds, a fix) goes to changeGame, which sends it to this game's Builder exactly as written: never startBuild for it, and never rewrite it. To assign it, call assign with kind "game" and its id.` : '',
     list.length ? `Games made in this chat (newest first): ${list.map(x => `"${titleOf(u, x.title)}" (id ${x.gameId}, version ${x.version})`).join('; ')}. A message that asks to change one of them goes to changeGame; to assign one, call assign with kind "game" and its id.` : '',
     'Any other game the teacher built in the Builder can be changed from this page too: call changeGame with its title words; the app finds it and the teacher confirms on a card.',

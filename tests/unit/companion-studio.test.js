@@ -175,7 +175,7 @@ test('a teacher\'s Studio has the docked chat instead of the Builder column; a k
   // Publish, Save, Versions, Settings, Share and the safety line stay.
   for (const id of ['st-publish', 'st-save', 'st-history', 'st-settings', 'st-share', 'st-safety', 'st-frame']) assert.match(h, new RegExp(`id="${id}"`), id);
   // Another studio page (the games list) and someone else's game: no bubble.
-  assert.equal(dataOc(await (await get('/build', x.tc)).text())?.type, 'build', '/build is not a studio page');
+  assert.equal(dataOc(await (await get('/tools', x.tc)).text())?.type, 'build', 'Teaching tools (staff\'s /build) is not a studio page');
   // A kid: no Oomba, the Builder column as it always was.
   const r = await post('/api/studio/new', {}, x.kc);
   const url = (await r.json()).url;

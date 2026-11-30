@@ -9,6 +9,7 @@ import { page, notFound, VERSION } from '../views/layout.js';
 import { requireUser, requireBuilder } from '../auth.js';
 import { rateLimit } from '../services/ratelimit.js';
 import * as S from '../services/schools.js';
+import { libraryHref } from '../services/teacher-tools.js';
 import * as L from '../services/lessons.js';
 import * as games from '../services/games.js';
 import * as F from '../services/game-folders.js';
@@ -43,9 +44,11 @@ const playHref = (u, g) => (g.published_version_id || g.source === 'seed' ? `/g/
  *  class), else Build; with the folder picked in the sidebar when there is one. */
 function backTo(req, folderId = '') {
   const c = b(req).classId ? S.getClass(String(b(req).classId)) : null;
-  const base = c && S.canManageClass(req.user, c) ? `/class/${c.id}` : '/build';
-  return folderId ? `${base}?folder=${encodeURIComponent(folderId)}` : base;
+  if (c && S.canManageClass(req.user, c)) return folderId ? `/class/${c.id}?folder=${encodeURIComponent(folderId)}` : `/class/${c.id}`;
+  return libraryHref(req.user, folderId ? `folder=${encodeURIComponent(folderId)}` : '');
 }
+/** The way back to one's things: My library (Teaching tools) for school staff, Build for everyone else. */
+const homeBack = req => (S.isSchoolStaff(req.user) ? { href: '/tools?view=library', label: req.t('myLibrary.title') } : { href: '/build', label: req.t('nav.build') });
 
 // The folder page is now the sidebar on Build (docs/decisions.md "Folders in a sidebar, on Build and the class page"):
 // its old address (in emails, bookmarks and links already sent) opens Build with that folder picked. A folder this
@@ -53,7 +56,7 @@ function backTo(req, folderId = '') {
 router.get('/build/folders/:id', requireBuilder, (req, res) => {
   const f = F.getFolder(req.params.id);
   if (!f || !F.canSee(req.user, f)) return notFound(req, res);
-  res.redirect(302, `/build?folder=${encodeURIComponent(f.id)}`);
+  res.redirect(302, libraryHref(req.user, `folder=${encodeURIComponent(f.id)}`));
 });
 
 /** "Save to folder": the person's folders, each with Add or (already there) Remove, and a new folder made with the game in it. */
@@ -73,9 +76,9 @@ router.get('/build/save', requireUser, (req, res) => {
       <label for="gs-name">${ico('➕', { size: 18 })} ${t('folders.new')}</label>
       <div class="row"><input class="input grow" id="gs-name" name="name" maxlength="60" placeholder="${t('folders.namePlaceholder')}" required>
       <button class="btn" type="submit">${t('folders.newWithGame')}</button></div></form>
-    <p class="row"><a class="btn btn-ghost" href="${playHref(u, g)}">▶ ${t('game.play')}</a><a class="btn btn-ghost" href="/build">${ico('🛠️', { size: 18 })} ${t('nav.build')}</a></p>
+    <p class="row"><a class="btn btn-ghost" href="${playHref(u, g)}">▶ ${t('game.play')}</a><a class="btn btn-ghost" href="${homeBack(req).href}">${ico('🛠️', { size: 18 })} ${homeBack(req).label}</a></p>
   </section>`;
-  page(req, res, { title: t('folders.saveTitle', { game: gl.title }), active: 'build', back: '/build', backLabel: t('nav.build'), body, head: CSS });
+  page(req, res, { title: t('folders.saveTitle', { game: gl.title }), active: 'build', back: homeBack(req).href, backLabel: homeBack(req).label, body, head: CSS });
 });
 
 /** The "Save to folder" pop-up (public/js/folder-save.js): the game, the person's folders (which already hold it), and
@@ -201,7 +204,7 @@ router.get('/teach/assign', requireUser, (req, res) => {
       : html`<p class="muted">${t('teach.assign.none')}</p><p><a class="btn" href="/teach">${t('nav.classroom')}</a></p>`}
     <p class="row"><a class="btn" href="${playHref(u, g0)}">▶ ${t('learn.tab.try')}</a><a class="btn btn-ghost" href="/build/save?id=${g0.id}">${ico('📁', { size: 18 })} ${t('folders.save')}</a></p>
   </section>`;
-  page(req, res, { title: t('teach.assign.title', { game: g.title }), active: 'teach', back: pre ? `/class/${pre}` : '/build', backLabel: pre ? t('nav.classroom') : t('nav.build'), body, head: CSS });
+  page(req, res, { title: t('teach.assign.title', { game: g.title }), active: 'teach', back: pre ? `/class/${pre}` : homeBack(req).href, backLabel: pre ? t('nav.classroom') : homeBack(req).label, body, head: CSS });
 });
 router.post('/api/teach/assign-game', requireUser, rateLimit('lesson-new', 120, 3600e3), async (req, res) => {
   const u = req.user, { game, gameId, classId, dueAt } = b(req);

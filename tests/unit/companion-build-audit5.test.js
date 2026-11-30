@@ -233,9 +233,9 @@ test('3. /build: a teacher\'s draft card has Play and Assign; Assign shares it w
   assert.equal(g.status, 'draft');
   // A teacher's Build lists it in My library (no All my lessons since the owner's 29 Nov request: docs/decisions.md "My
   // library: no All my lessons row, drag into collections (29 Nov)"); the old address redirects there.
-  const old = await get('/build?view=all', x.tc);
-  assert.equal(old.status, 302); assert.equal(old.headers.get('location'), '/build?view=library&type=games');
-  const html = await (await get('/build?view=library&type=games', x.tc)).text();
+  const old = await get('/tools?view=all', x.tc);
+  assert.equal(old.status, 302); assert.equal(old.headers.get('location'), '/tools?view=library&type=games');
+  const html = await (await get('/tools?view=library&type=games', x.tc)).text();
   const card = new RegExp(`<li class="ml-row" data-id="${g.id}"[\\s\\S]*?</li>`).exec(html);
   assert.ok(card, 'the card is on /build');
   assert.match(card[0], new RegExp(`href="/g/${g.slug}">[\\s\\S]*?Play`), 'Play opens its own page');

@@ -3,7 +3,7 @@
 // Learn page since Play and Learn became one, docs/decisions.md "Learn and Read"), parent
 // and teacher straight to their page in the home page's language, each counted by a beacon (POST /go/<door>; a daily
 // total, people only); the wide top bar is Home · Build · (Plans) · Parents · Teachers ·
-// Sign in · ▶ Play now. Kids, students, teachers and grown-ups with an account see none of it.
+// Sign in. No ▶ Play now button. Kids, students, teachers and grown-ups with an account see none of it.
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -67,7 +67,7 @@ test('signed out and as a guest: the promise, then three doors (kid first, the b
     const at = k => home.indexOf(k);
     assert.ok(at('id="home-h1"') < at('class="doors"') && at('class="doors"') < at('class="rail'), `${who}: heading, doors, then the games`);
     assert.equal(home.match(/\bid="play"/g).length, 1, `${who}: one #play on the page`);
-    assert.ok(at('class="doors"') < at('<div id="play" class="learn-games-wrap">') && at('id="play"') < at('topic-chips') && at('id="play"') < at('class="rail'), `${who}: #play starts at the topic chips, above the rows`);
+    assert.ok(at('class="doors"') < at('<div id="play" class="learn-games-wrap">') && at('id="play"') < at('class="rail'), `${who}: #play starts above the rows`);
     assert.doesNotMatch(d, /\$\d|€\d|£\d|plan/i, 'no prices or plan names on the doors');
   }
 });
@@ -109,7 +109,7 @@ test('parent and teacher doors link the home page\'s own language pages (crawlab
   const es = (await call(null, '/es')).text;
   assert.deepEqual(hrefs(doors(es)), ['#play', '/es/parents', '/es/teachers'], 'a crawlable link to its own language\'s pages');
   assert.doesNotMatch(doors(es), /nofollow/);
-  assert.match(es, /class="btn btn-hot playnow" href="\/es#play" data-count="\/go\/play"/, 'Play now: this language\'s home page, at the games');
+  assert.doesNotMatch(es, /class="btn btn-hot playnow"/, 'no Play now button in the top bar');
 });
 
 test('door clicks are counted: one daily total per door, people only, never cached or indexed', async () => {
@@ -164,7 +164,6 @@ test('a translated home page shows its own doors; until a language has them, its
   assert.match(d, /<span class="door-h">Ich bin ein Kind – los geht’s<\/span><span class="door-s">Keine Anmeldung nötig<\/span>/);
   assert.match(d, /<span class="door-h">Ich bin Elternteil<\/span>/); assert.match(d, /<span class="door-h">Ich bin Lehrkraft<\/span>/);
   assert.deepEqual(hrefs(d), ['#play', '/de/parents', '/de/teachers'], 'parent and teacher doors stay in German');
-  assert.match(de, /class="btn btn-hot playnow" href="\/de#play" data-count="\/go\/play"><span aria-hidden="true">▶<\/span> <span class="playnow-t">Jetzt spielen<\/span>/);
   // A language without the door words yet (simulated): never English doors, the words it has stand in.
   await withoutKeys('de', ['home.doors', 'nav.playNow'], async () => {
     const gap = (await call(null, '/de')).text;
@@ -173,29 +172,27 @@ test('a translated home page shows its own doors; until a language has them, its
     assert.doesNotMatch(g, /lang="en"|I’m a|No sign-up|aria-label/, 'no English words, labels or small lines');
     assert.match(g, /🎮<\/span><span class="door-t"><span class="door-h">Spielen<\/span><\/span>/);
     assert.match(g, /Für Eltern/); assert.match(g, /Für Lehrkräfte/);
-    // The top bar's Play now borrows "Play" too.
-    assert.match(gap, /class="btn btn-hot playnow"[^>]*><span aria-hidden="true">▶<\/span> <span class="playnow-t">Spielen<\/span>/);
   });
   assert.doesNotMatch(doors((await call(null, '/de')).text), /Für Eltern/, 'the words are back');
 });
 
-test('the wide top bar, signed out and as a guest: Learn · Read · Build · Parents · Teachers, then Sign in and ▶ Play now (Plans in the footer)', async () => {
+test('the wide top bar, signed out and as a guest: Learn · Read · Build · Parents · Teachers, then Sign in, and no Play now button (Plans in the footer)', async () => {
   for (const [who, u] of [['signed out', null], ['guest', auth.createGuest()]]) {
     const page = (await call(u, '/safety')).text;
     assert.deepEqual(hrefs(topnav(page)), ['/learn', '/read', '/build', '/parents', '/teachers'], who);
     assert.match((/<footer class="foot">[\s\S]*?<\/footer>/.exec(page) || [''])[0], /<a href="\/plans">Plans<\/a>/, `${who}: Plans in the footer`);
-    assert.match(page, /class="me-btn" href="\/(login|me)"[\s\S]*?<\/a>\s*<a class="btn btn-hot playnow" href="\/#play" data-count="\/go\/play"><span aria-hidden="true">▶<\/span> <span class="playnow-t">Play now<\/span><\/a>\s*<\/header>/, `${who}: Play now ends the bar`);
+    assert.doesNotMatch(page, /class="btn btn-hot playnow"/, `${who}: no Play now button in the top bar`);
     assert.match(page, /<form class="topsearch" role="search"/, `${who}: the search field stays`);
   }
   // A kid keeps their menu (Friends in it; search is the field) and no Play now.
   const k = (await call(kid(), '/safety')).text;
   assert.deepEqual(hrefs(topnav(k)), ['/learn', '/read', '/build', '/friends']);
   assert.doesNotMatch(k, /class="btn btn-hot playnow"/);
-  // Plans off (billing not public): no Plans for anyone, the doors and Play now unchanged.
+  // Plans off (billing not public): no Plans for anyone, the doors unchanged.
   config.stripeApiKey = '';
   const off = (await call(null, '/')).text;
   assert.deepEqual(hrefs(topnav(off)), ['/learn', '/read', '/build', '/parents', '/teachers']);
   assert.doesNotMatch(off, /href="\/plans"/);
   assert.deepEqual(hrefs(doors(off)), ['#play', '/parents', '/teachers']);
-  assert.match(off, /class="btn btn-hot playnow" href="\/#play" data-count="\/go\/play"/);
+  assert.doesNotMatch(off, /class="btn btn-hot playnow"/);
 });

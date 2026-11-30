@@ -76,7 +76,7 @@ test('teacher pages: nothing touches', async ({ browser }) => {
   // Every class tab, one lesson's progress and the student view, Build with folders, a folder, Save to folder, Assign,
   // the editor, the teaching courses and the live start page (school-teacher-mobile.spec.js checks them at 360 px too).
   expect(await checkPages(browser, state, ['/teach?all=1', cls, `${cls}?tab=students`, `${cls}?tab=settings`, `${cls}/progress`, lesson, preview, `${cls}/standards`,
-    '/build', folder, '/build/save?game=sum-racer', '/teach/assign?game=sum-racer', editor, '/teach/cs-quest', '/teach/cs-quest/coverage', '/teach/cyber-defenders', `/live?class=${cls.split('/').pop()}`, '/live/sets'])).toEqual([]);
+    '/tools', '/tools?view=library', '/tools?view=oomba', folder, '/build/save?game=sum-racer', '/teach/assign?game=sum-racer', editor, '/teach/cs-quest', '/teach/cs-quest/coverage', '/teach/cyber-defenders', `/live?class=${cls.split('/').pop()}`, '/live/sets'])).toEqual([]);
 });
 
 test('admin pages: nothing touches', async ({ browser }) => {

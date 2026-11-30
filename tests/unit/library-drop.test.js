@@ -31,13 +31,17 @@ const inMath = () => q.all('SELECT kind, game_id id FROM game_folder_items WHERE
 test('the old All my lessons address redirects to My library (Games) on the class page and Build; kids keep All my games', async () => {
   const cls = await as(w.ana)(`/class/${w.cls.id}?view=all`);
   assert.equal(cls.status, 302); assert.equal(cls.location, `/class/${w.cls.id}?view=library&type=games`);
+  // A teacher's Build is Teaching tools (docs/decisions.md "Teaching tools holds Build and My library"): /build?view=all
+  // goes there, and there to My library's Games.
   const build = await as(w.ana)('/build?view=all');
-  assert.equal(build.status, 302); assert.equal(build.location, '/build?view=library&type=games');
+  assert.equal(build.status, 302); assert.equal(build.location, '/tools?view=all');
+  const tools = await as(w.ana)('/tools?view=all');
+  assert.equal(tools.status, 302); assert.equal(tools.location, '/tools?view=library&type=games');
   // The sidebar's in-place fetch follows it to the same list.
   const sh = await fetch(`${base}/build?view=all`, { headers: { cookie: cookieOf(w.ana.id), 'X-Shelf': '1' } }).then(r => r.json());
-  assert.equal(sh.key, 'mylib'); assert.equal(sh.href, '/build?view=library&type=games'); assert.match(sh.html, /Planet Hop/);
+  assert.equal(sh.key, 'mylib'); assert.equal(sh.href, '/tools?view=library&type=games'); assert.match(sh.html, /Planet Hop/);
   // The landing list: no All my lessons item anywhere, on either screen.
-  for (const p of [`/class/${w.cls.id}?view=library`, '/build']) {
+  for (const p of [`/class/${w.cls.id}?view=library`, '/tools?view=library']) {
     const r = await as(w.ana)(p);
     assert.equal(r.status, 200, p);
     assert.doesNotMatch(r.text, /All my lessons|All my games|data-shelf-key="all"|view=all/, p);

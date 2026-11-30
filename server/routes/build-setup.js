@@ -332,7 +332,7 @@ router.get('/build/new', requireBuilder, (req, res) => {
     <textarea id="su-brief" hidden maxlength="${MAX_INPUT}" aria-hidden="true" tabindex="-1"></textarea>
   </div>
   ${jsonData('page-data', setupData(t, { teacher, forClass, kind }))}`;
-  page(req, res, { title: t('buildSetup.title'), active: 'build', back: forClass ? `/class/${forClass.id}` : '/build', backLabel: forClass ? forClass.name : t('nav.build'), body, mid: true, bodyClass: 'setup-page',
+  page(req, res, { title: t('buildSetup.title'), active: 'build', back: forClass ? `/class/${forClass.id}` : S.isSchoolStaff(req.user) ? '/tools' : '/build', backLabel: forClass ? forClass.name : t(S.isSchoolStaff(req.user) ? 'nav.tools' : 'nav.build'), body, mid: true, bodyClass: 'setup-page',
     head: raw(`<link rel="stylesheet" href="/css/studio.css?v=${VERSION}"><link rel="stylesheet" href="/css/build-setup.css?v=${VERSION}">`), scripts: ['/js/buildsetup.js'], });
 });
 

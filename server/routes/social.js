@@ -9,6 +9,7 @@ import { requireAccount, requireBuilder, getUserByName, getUser, isOfficialOldNa
 import { rateLimit } from '../services/ratelimit.js';
 import * as friends from '../services/friends.js';
 import { noFriendsAccount } from '../services/schools.js';
+import { libraryHref } from '../services/teacher-tools.js';
 import * as chat from '../services/chat.js';
 import * as games from '../services/games.js';
 import * as presence from '../services/presence.js';
@@ -192,7 +193,7 @@ router.get('/u/:username', (req, res) => {
     <div class="stat"><b>${f.num(stats.games)}</b>${t('profile.stats.games', { count: stats.games })}</div>
   </div>
   <section aria-labelledby="built-h"><h2 id="built-h">${ico('🛠️', { size: 28 })} ${t('profile.gamesBy', { name: p.display_name })}</h2>
-    ${built.length ? cardGrid(built, {}) : emptyState({ emoji: '🧱', title: t('profile.noGames'), text: isMe ? t('profile.noGamesMe') : '', action: isMe ? { href: '/build', label: t('home.empty.action') } : null })}
+    ${built.length ? cardGrid(built, {}) : emptyState({ emoji: '🧱', title: t('profile.noGames'), text: isMe ? t('profile.noGamesMe') : '', action: isMe ? { href: libraryHref(req.user), label: t('home.empty.action') } : null })}
   </section>
   <section aria-labelledby="fav-h" style="margin-top:28px"><h2 id="fav-h">${ico('❤️', { size: 28 })} ${t('profile.favorites')}</h2>
     ${favs.length ? cardGrid(favs, {}) : html`<p class="muted">${t('profile.noFavorites')}</p>`}

@@ -9,7 +9,6 @@
 //        Without it a page is noindex: new pages stay out of search results until they opt in.
 import { html, raw, esc, jsonData } from './html.js';
 import { ico } from './icon.js';
-import { freeToolAccess } from '../services/teacher-tools.js';
 import { companionFor } from '../services/companion-settings.js';
 import { avatar, BRAND, wordmark, appMark } from './components.js';
 import { accountKind, STAFF_PASSWORD_MIN, isGrownup, longPasswordKind } from '../auth.js';
@@ -31,8 +30,9 @@ const NAV = [
   ['build', '/build', '🛠️'],
   ['friends', '/friends', '👫'],
 ];
-/** School staff's "Teaching tools": the Figures menu (/figures), which also links to the other tools a teacher may open. */
-const TOOLS = Object.freeze(['tools', '/figures', '🧰']);
+/** School staff's "Teaching tools" (/tools, routes/tools-home.js): Make (the Builder and each tool), My library and Find
+ *  Oomba lessons, in place of a Build tab (docs/decisions.md "Teaching tools holds Build and My library"). */
+const TOOLS = Object.freeze(['tools', '/tools', '🧰']);
 export const VERSION = Date.now().toString(36); // cache-buster per boot
 
 /** Grown-up accounts, school staff and the platform admin: the readers of /terms, /refunds and the billing parts of
@@ -85,14 +85,15 @@ export function landingFor(u) {
  * admin's account menu. The first matching row wins:
  *   signed out or a guest   Learn · Read · Build · Grown-ups · Sign in   (top: Learn · Read · Build · Parents · Teachers)
  *   grown-up                Family · Learn · Read · Build · Account      (top: the same without Account)
- *   school staff            Classroom · Build · (Tools) · (Live) · Me    (top: the same without Me; a school admin's
- *                                                                          School is in the account menu)
+ *   school staff            Classroom · Tools · (Live) · Me              (top: Classroom · Teaching tools · (Live); a
+ *                                                                          school admin's School is in the account menu)
  *   platform admin          Learn · Read · Build · Schools · Me
  *   student                 Class · Learn · Read · Build · Me            (top: the same with Friends, without Me)
  *   kid                     Learn · Read · Build · Friends · Me          (top: the same without Me)
  * Live (📡 /live, hosting) is there only while Oomba Live is on (liveOn). With STORY_BUILDER=1 every signed-in shell also
  * has Stories (🌙, /stories) after Build in the top bar; the phone's tab bar keeps five tabs at most, so where Stories
- * would make six it is in the account menu on phones instead (storiesInMenu), as staff's Teaching tools are.
+ * would make six it is in the account menu on phones instead (storiesInMenu). Staff have no Build tab: Teaching tools
+ * holds it (Make, My library, Find Oomba lessons); everyone else keeps Build.
  */
 export function shellFor(u) {
   const [, , build, friends] = NAV;
@@ -118,19 +119,14 @@ export function shellFor(u) {
     return { role: 'grownup', ...phone(top, ['account', '/family/account', '⚙️']), top, meHref: '/family/account' };
   }
   if (isSchoolStaff(u)) {
-    // Classroom · Build · Teaching tools · Live: no Learn or Play for staff (docs/decisions.md "Teachers' top bar:
-    // Classroom, Build, Live" and "Figures opens to all teachers"). Teaching tools (/figures) is there while FIGURES is
-    // on (see tools below). The phone's tab bar takes it while it has room (five tabs at most, as for every other role); with the Story
-    // Builder on as well it is in the account menu instead (toolsInMenu).
-    // Teaching tools (services/teacher-tools.js freeToolAccess): for every school staff member (Figures and the
-    // Manipulatives are free for teachers); not while FIGURES=0.
-    const tools = freeToolAccess(u, config.figures) ? [TOOLS] : [];
-    const head = [classroom, build, ...tools, ...stories];
+    // Classroom · Teaching tools · Live: no Learn, Play or Build for staff (docs/decisions.md "Teachers' top bar:
+    // Classroom, Build, Live" and "Teaching tools holds Build and My library"). Teaching tools (/tools) holds the Builder,
+    // every tool, My library and Find Oomba lessons, so it is there for every staff member, whatever FIGURES says. At
+    // most four tabs and Me, so the phone's tab bar always has room for it ("Tools", nav.toolsTab, under its icon).
+    const head = [classroom, TOOLS, ...stories];
     const top = [...head, ...live];
-    const roomy = [...top, me].length <= 5;
-    const tabs = roomy ? [...top, me] : [...top.filter(x => x !== TOOLS), me];
     // A school admin: School is in the account menu (accountMenu); otherwise the teacher's bars.
-    return { role: adminSchools(u).length > 0 ? 'schoolAdmin' : 'teacher', tabs, top, meHref: '/me', toolsInMenu: tools.length > 0 && !roomy };
+    return { role: adminSchools(u).length > 0 ? 'schoolAdmin' : 'teacher', tabs: [...top, me], top, meHref: '/me' };
   }
   if (isPlatformAdmin(u)) {
     // No Friends tab: the platform admin is staff, and staff have no friends (services/schools.js noFriendsAccount).
@@ -158,6 +154,8 @@ export function currentTab(shell, active) {
   if (active === 'home' || active === 'search' || active === 'play') return has('learn') ? 'learn' : active;
   if (active === 'classes') return ['classroom', 'class', 'schools'].find(has) || active;
   if (active === 'live') return has('live') ? 'live' : has('classroom') ? 'classroom' : active;
+  // Staff have no Build tab: the Builder's pages (Studio, the setup steps, a folder) are Teaching tools for them.
+  if (active === 'build') return has('build') ? 'build' : has('tools') ? 'tools' : active;
   // A school admin's School is in the account menu behind the avatar: on the school pages, Me is current.
   if (active === 'school') return has('school') ? 'school' : has('me') ? 'me' : active;
   return active;
@@ -213,7 +211,7 @@ export const plansInMenu = (u, req) => legalReader(u) && familiesOn(req);
  */
 export function accountMenu(req, { shell, name, badge, active, unread = 0 }) {
   const t = tReq(req); const u = req.user;
-  if (shell.role === 'teacher' || shell.role === 'schoolAdmin') return staffMenu(req, { name, badge, active, unread, tools: !!shell.toolsInMenu });
+  if (shell.role === 'teacher' || shell.role === 'schoolAdmin') return staffMenu(req, { name, badge, active, unread });
   const storiesKey = tabKey(t, 'stories');
   const grownup = shell.role === 'grownup';
   const settingsHref = grownup ? '/family/account' : '/me/settings';
@@ -248,7 +246,7 @@ export function accountMenu(req, { shell, name, badge, active, unread = 0 }) {
  * (a school admin), Plans (plansInMenu), Settings and Sign out, and the theme as one Auto / Light / Dark switch at the
  * bottom (plain links, as in themeLinks, so it works with no JavaScript; app.js switches at once).
  */
-function staffMenu(req, { name, badge, active, unread, tools = false }) {
+function staffMenu(req, { name, badge, active, unread }) {
   const t = tReq(req); const u = req.user;
   const en = key => (t.own(key) ? '' : raw(' lang="en" dir="ltr"'));
   const school = (schoolsOf(u.id)[0] || {}).name || '';
@@ -267,7 +265,6 @@ function staffMenu(req, { name, badge, active, unread, tools = false }) {
         <a href="/read" ${here('/read') ? raw('aria-current="page"') : ''}${en(readKey)}><span class="acct-tile-e" aria-hidden="true">${ico('📚', { size: 32 })}</span>${t(readKey)}</a>
       </div>
       <ul class="acct-list acct-links">
-        ${tools ? item('/figures', '🧰', t(tabKey(t, 'tools')), { attr: en(tabKey(t, 'tools')), cls: 'acct-phone' }) : ''}
         ${admin ? item('/school', '🏛️', t('me.tiles.school')) : ''}
         ${plansInMenu(u, req) ? item('/plans', '⭐', t(plansKey), { attr: en(plansKey) }) : ''}
         ${item('/me/settings', '⚙️', t('me.settings.title'))}
@@ -309,23 +306,16 @@ export function layout(req, { title = '', active = null, body = '', scripts = []
   // The platform admin: games waiting for the team's review count on Me (the way to /admin).
   if (u && u.role === 'admin' && badges.review) badges.me = (badges.me || 0) + badges.review;
   const badge = k => (badges[k] ? html`<span class="badge" aria-label="${t('layout.badgeNew', { count: badges[k] })}">${badges[k] > 9 ? '9+' : badges[k]}</span>` : '');
-  const playKey = t.own('nav.playNow') ? 'nav.playNow' : 'home.hero.play';
-  // Straight to the games: where '/' is the landing (signed out), that is the Learn page, so the landing never flashes
-  // on the way; else the home page's game rows.
-  const playTab = gamesHome(u);
-  const playHref = (req.pathLocale && localizable(playTab) ? localeUrl(playTab, req.pathLocale) : playTab) + '#play';
-  // The game pages (Learn and search), signed out, where the games have their own page (the landing is at '/'): no Play
-  // now (they are on the games). Learn is also the indexed hub grown-ups find, so the bar keeps Parents and Teachers.
-  const playPage = out && playTab !== '/' && currentTab(shell, active) === 'learn';
-  const playNow = out && !playPage ? html`<a class="btn btn-hot playnow" href="${playHref}" data-count="/go/play"${t.own(playKey) ? '' : raw(' lang="en"')}><span aria-hidden="true">▶</span> <span class="playnow-t">${t(playKey)}</span></a>` : '';
+  // No "Play now" button in the top bar (the owner's call, Nov 30): kids reach the games from the home page's doors
+  // and the Learn tab.
   // Oomba Live: "Join a game" on every page for anyone who might be given a code (not school staff or the platform admin,
   // who host). Signed in
-  // it is a round 🎟️ button on narrow bars and grows its words on wide ones; signed out (the bar also has "Play now") it
+  // it is a round 🎟️ button on narrow bars and grows its words on wide ones; signed out it
   // shows on wide screens only, and phones get the big door on the home page.
   const joinNow = !staff && shell.role !== 'admin' && liveOn() ? html`<a class="btn joinnow${out ? ' joinnow-out' : ''}" href="/join" aria-label="${t('live.entry.join')}">${ico('🎟️', { size: 22 })}<span class="joinnow-t" aria-hidden="true">${t('live.entry.join')}</span></a>` : '';
   const act = currentTab(shell, active);
   // The sign-in page, signed out: no Learn, Read, Build, Parents, Teachers or Sign in in the top bar (it is the page
-  // they would lead away from); the logo, search, language and Play now stay.
+  // they would lead away from); the logo, search and language stay.
   const quiet = signinPage && out;
   const signIn = t('layout.signIn');
   const cur = k => (k === act || (k === 'grownups' && GROWNUP_PAGES.includes(act)) ? raw('aria-current="page"') : '');
@@ -352,7 +342,7 @@ export function layout(req, { title = '', active = null, body = '', scripts = []
     </nav>`}
     ${langPicker(req)}
     ${quiet ? '' : u && !out ? accountMenu(req, { shell, name: myName, badge, active: !!cur(grownup ? 'account' : 'me'), unread: badges.me || 0 }) : html`<a class="me-btn" href="${meHref}" ${cur('me')} aria-label="${u ? t('layout.meLabel', { name: myName }) : signIn}">${u ? avatar(u, 38) : html`<span class="avatar" style="--s:38px;--c:var(--hover)" aria-hidden="true">🙂</span>`}<span class="name">${u ? myName : signIn}</span>${badge('me')}</a>`}
-    ${joinNow}${playNow}
+    ${joinNow}
   </header>
   <nav class="tabbar" aria-label="${t('layout.mainNav')}">
     ${shell.tabs.slice(0, -1).map(tab)}
@@ -458,6 +448,12 @@ export function companionPage(req, { bare = false, companion = null, scripts = [
   const fs = /^\/figures\/worksheets\/([A-Za-z0-9_-]{1,64})$/.exec(p);
   if (fs && fs[1] !== 'new') return { type: 'figures-sheet', sheetId: fs[1] };
   if (/^\/manip/.test(p)) return { type: 'tools' };
+  // Teaching tools (/tools): the Builder and the tools (Make), My library and Find Oomba lessons. A 'build' page, with
+  // the tab open (services/companion.js pageOf keeps it; a folder is part of My library).
+  if (p === '/tools') {
+    const v = String((req.query || {}).view || ''), lib = v === 'library' || v === 'all' || !!(req.query || {}).folder;
+    return { type: 'build', view: v === 'oomba' ? 'oomba' : lib ? 'library' : 'make' };
+  }
   const bk = /^\/library\/make\/([A-Za-z0-9_-]{6,40})$/.exec(p);
   if (bk) return { type: 'book', bookId: bk[1] };
   // a class's Homeroom: the day plan's tools there (checked again on the server: services/companion.js pageOf)
@@ -476,7 +472,7 @@ function buildNews(t, u) {
   if (!list.length) return '';
   markNotified(list.map(n => n.id));
   const one = list.length === 1 ? list[0] : null;
-  const msg = one ? tHtml(t, `layout.build.${one.kind}`, { title: `\u2068${one.title}\u2069`, href: `/studio/${one.gameId}` }) : tHtml(t, 'layout.build.many', { href: '/build' });
+  const msg = one ? tHtml(t, `layout.build.${one.kind}`, { title: `\u2068${one.title}\u2069`, href: `/studio/${one.gameId}` }) : tHtml(t, 'layout.build.many', { href: isSchoolStaff(u) ? '/tools?view=library' : '/build' });
   const emo = { ready: '✨', question: '💬', stopped: '⚠️' }[one ? one.kind : 'ready'] || '✨';
   return html`<p class="notice ${one && one.kind === 'stopped' ? 'warn' : 'good'} pagenote" role="status">${ico(emo, { size: 20 })} ${msg}</p>`;
 }

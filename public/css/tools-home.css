@@ -1,0 +1,62 @@
+/* Teaching tools (/tools, server/routes/tools-home.js): the title and its three tabs, Make's Builder card and tool cards,
+   and My library's preview. Site tokens only (app.css), so light and dark come with them. My library and Find Oomba
+   lessons are Build's shelf (studio.css, app.css). */
+.tls-head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:20px}
+.tls-title{flex:1 1 320px;min-width:0}
+.tls-title h1{margin:0;font-size:2.4rem;font-weight:800;letter-spacing:-.02em;line-height:1.1}
+.tls-lead{margin:6px 0 0;font-size:1.06rem;color:var(--text-2)}
+.tls-tabs{background:var(--card);border-width:1px;padding:4px}
+.tls-tabs>a{font-size:1rem;padding:0 18px}
+
+.tls-make{margin-bottom:20px}
+.tls-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:18px}
+.tls-tool,.tls-build{border-radius:var(--r);box-shadow:var(--shadow);padding:20px;display:flex;flex-direction:column;gap:10px;min-width:0}
+.tls-tool{background:var(--card)}
+.tls-name{margin:0;font-size:1.25rem;font-weight:800;letter-spacing:-.01em;line-height:1.2}
+.tls-desc{margin:0;font-size:.95rem;line-height:1.45;color:var(--text-2);flex-grow:1}
+.tls-go{align-self:flex-start;white-space:normal;text-align:center;line-height:1.2}
+.tls-ico{width:48px;height:48px;border-radius:14px;display:flex;align-items:center;justify-content:center;color:var(--brand-ink)}
+.tls-ico-mint{background:var(--brand-mint)}
+.tls-ico-spark{background:var(--brand-spark)}
+.tls-ico-soft{background:var(--accent-soft);color:var(--text)}
+.tls-ico-bad{background:var(--bad-bg);color:var(--text)}
+.tls-ico-sparksoft{background:var(--spark-soft);color:var(--text)}
+/* The Builder's card: twice as wide, Ink with Cream words in both themes (with a hairline, so it shows on a dark page). */
+.tls-build{grid-column:span 2;flex-direction:row;align-items:center;gap:20px;background:var(--brand-ink);color:var(--brand-cream);text-decoration:none;box-shadow:var(--shadow),inset 0 0 0 1px var(--line)}
+.tls-build:hover{text-decoration:none;box-shadow:var(--shadow-lg),inset 0 0 0 1px var(--line)}
+.tls-build:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+.tls-build-plus{width:68px;height:68px;border-radius:50%;background:var(--brand-spark);box-shadow:0 4px 0 var(--spark-press);color:var(--brand-ink);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.tls-build-t{display:flex;flex-direction:column;gap:6px;min-width:0}
+.tls-build-d{font-size:.95rem;line-height:1.45;color:var(--brand-cream);opacity:.9}
+
+.tls-lib{display:flex;flex-direction:column;gap:12px;padding:22px 26px}
+.tls-lib-head{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+.tls-lib-head h2{margin:0;font-size:1.5rem;font-weight:800;flex-grow:1}
+.tls-lib-q{flex:0 1 340px;min-width:0}
+.tls-lib-q .input{min-height:44px;border-radius:999px;padding:0 16px}
+.tls-seeall{font-weight:700;color:var(--link)}
+.tls-chips{display:flex;gap:8px;flex-wrap:wrap}
+.tls-chips .chip{min-height:40px;font-size:.9rem;padding:0 14px}
+.tls-rows{list-style:none;margin:0;padding:0}
+.tls-row{display:flex;align-items:center;gap:16px;padding:14px 0;border-top:1px solid var(--line)}
+.tls-row .ml-cover{flex-shrink:0}
+.tls-row-t{flex:1 1 0;min-width:0;display:flex;flex-direction:column;gap:2px}
+.tls-row-name{font-weight:800;font-size:1.06rem;color:var(--text);overflow-wrap:anywhere}
+.tls-row-sub{font-size:.9rem;color:var(--muted)}
+.tls-row-acts{display:flex;gap:8px;flex-shrink:0}
+.tls-none{margin:0}
+
+@media (max-width:1100px){.tls-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media (max-width:640px){
+  .tls-title h1{font-size:1.9rem}
+  .tls-tabs{max-width:100%}
+  .tls-grid{grid-template-columns:minmax(0,1fr);gap:14px}
+  .tls-build{grid-column:auto;padding:18px;gap:14px}
+  .tls-build-plus{width:56px;height:56px}
+  .tls-tool{padding:16px}
+  .tls-lib{padding:18px 16px}
+  .tls-lib-q{flex:1 1 100%;order:3}
+  .tls-row{flex-wrap:wrap;gap:12px}
+  .tls-row-acts{width:100%}
+  .tls-row-acts .btn{flex:1}
+}

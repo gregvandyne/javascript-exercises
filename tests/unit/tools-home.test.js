@@ -1,0 +1,228 @@
+// Teaching tools (docs/decisions.md "Teaching tools holds Build and My library"): school staff's /tools has three tabs
+// (Make, My library, Find Oomba lessons); Make has the Builder's card, one card per tool with its own way in and a
+// preview of My library; My library and Find Oomba lessons are Build's shelf at /tools. Staff have no Build tab and every
+// old Build address (and /teach/lessons, Lesson Folder, Studio's back link) leads here with its query kept; kids,
+// students, grown-ups and the signed-out keep Build.
+import './_setup.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+const { createApp } = await import('../../server/app.js');
+const auth = await import('../../server/auth.js');
+const S = await import('../../server/services/schools.js');
+const games = await import('../../server/services/games.js');
+const F = await import('../../server/services/family.js');
+const { shellFor } = await import('../../server/views/layout.js');
+const { tabOf } = await import('../../server/routes/tools-home.js');
+const { libraryHref } = await import('../../server/services/teacher-tools.js');
+const RL = await import('../../server/services/ratelimit.js');
+const { deicon } = await import('../support/deicon.js');
+const { tFor, CODES } = await import('../../server/i18n/index.js');
+const { q } = await import('../../server/db.js');
+/** A game of this person's with a saved version (Build lists a game once something was built in it). */
+function made(owner, title, at = null) {
+  const g = games.createGame(owner.id, { title });
+  games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: owner.id, safetyStatus: 'pass' });
+  if (at) q.run('UPDATE games SET updated_at=? WHERE id=?', at, g.id);
+  return games.getGame(g.id);
+}
+
+let server, base;
+test.before(async () => { server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r)); base = `http://127.0.0.1:${server.address().port}`; });
+test.after(() => server.close());
+test.beforeEach(() => RL._reset());
+const cookieFor = id => { let c = ''; auth.startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+async function get(u, path, headers = {}) {
+  const r = await fetch(base + path, { headers: { ...(u ? { cookie: cookieFor(u.id) } : {}), ...headers }, redirect: 'manual' });
+  const raw = await r.text();
+  return { status: r.status, text: deicon(raw), location: r.headers.get('location'), type: r.headers.get('content-type') || '' };
+}
+const topnav = s => (/<nav class="topnav"[\s\S]*?<\/nav>/.exec(s) || [''])[0];
+const tabbar = s => (/<nav class="tabbar"[\s\S]*?<\/nav>/.exec(s) || [''])[0];
+const navHrefs = s => [...s.matchAll(/class="navlink" href="([^"]+)"/g)].map(m => m[1]);
+const tabHrefs = s => [...s.matchAll(/class="tab" href="([^"]+)"/g)].map(m => m[1]);
+
+const boss = auth.createUser({ username: 'ToolsBoss', password: 'boss-password-1', role: 'admin' });
+const oak = S.createSchool(boss, { name: 'Tools Oak' }).school;
+const head = S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Head', role: 'admin' }).user;
+const teacher = auth.getUser(S.createSchoolAccount(head, oak.id, { rosterName: 'Mr Tools', role: 'teacher' }).user.id);
+const pupil = S.createSchoolAccount(head, oak.id, { rosterName: 'Tools Pupil' }).user;
+const kid = auth.createUser({ username: 'ToolsKid', password: 'rainbow-77' });
+const mum = auth.createUser({ username: 'ToolsMum', password: 'a-long-password-1', accountType: 'grownup' }); F.ensureFamily(mum);
+
+// The four games Make links to, as the site has them (official games, published).
+for (const [slug, title] of [['crossword', 'Crossword'], ['mistake-hunt', 'Mistake Hunt'], ['typing-zoo', 'Typing Zoo'], ['flashcards', 'Flashcards']]) {
+  if (games.getGameBySlug(slug)) continue;
+  const g = games.createGame(boss.id, { title, source: 'seed', slug });
+  const v = games.addVersion(g.id, '<title>x</title><p>x</p><script>1</script>', { createdBy: boss.id, safetyStatus: 'pass' });
+  q.run("UPDATE games SET status='published', visibility='public', published_version_id=? WHERE id=?", v.id, g.id);
+}
+
+test('the teacher\'s bars: Classroom · Teaching tools · Live, no Build; the phone keeps "Tools"; Teaching tools opens /tools', async () => {
+  for (const who of [teacher, head]) {
+    const s = shellFor(auth.getUser(who.id));
+    assert.deepEqual(s.top.map(([k]) => k), ['classroom', 'tools', 'live']);
+    assert.deepEqual(s.tabs.map(([k]) => k), ['classroom', 'tools', 'live', 'me']);
+    assert.equal(s.top.find(([k]) => k === 'tools')[1], '/tools');
+  }
+  const r = await get(teacher, '/teach');
+  assert.deepEqual(navHrefs(topnav(r.text)), ['/teach', '/tools', '/live']);
+  assert.match(topnav(r.text), />Teaching tools</);
+  assert.doesNotMatch(topnav(r.text) + tabbar(r.text), /href="\/build"/);
+  assert.deepEqual(tabHrefs(tabbar(r.text)).slice(0, 3), ['/teach', '/tools', '/live']);
+  assert.match(tabbar(r.text), /<span class="tab-t">Tools<\/span>/);
+  // Teaching tools is current on its own pages, the tools' pages and the Builder's (Studio, the setup steps).
+  for (const p of ['/tools', '/tools?view=library', '/figures', '/build/new']) assert.match(topnav((await get(teacher, p)).text), /href="\/tools" aria-current="page"/, p);
+});
+
+test('kids, students, grown-ups and the signed-out keep their own Build tab and /build', async () => {
+  for (const who of [kid, pupil, mum]) {
+    const s = shellFor(auth.getUser(who.id));
+    assert.ok(s.top.some(([k, h]) => k === 'build' && h === '/build'), who.username);
+    assert.ok(!s.top.some(([k]) => k === 'tools'));
+  }
+  assert.ok(shellFor(null).top.some(([k]) => k === 'build'));
+  const r = await get(kid, '/build');
+  assert.equal(r.status, 200);
+  assert.match(topnav(r.text), /href="\/build" aria-current="page"/);
+  // /tools is staff's: anyone else is sent to Build, with the query kept.
+  assert.equal((await get(kid, '/tools')).location, '/build');
+  assert.equal((await get(kid, '/tools?view=library&type=books')).location, '/build?view=library&type=books');
+  assert.equal((await get(mum, '/build?view=library')).status, 200);
+});
+
+test('Make: the title, lead, three tabs (Make current), the Builder card, one card per tool with its own way in', async () => {
+  const r = await get(teacher, '/tools');
+  assert.equal(r.status, 200);
+  assert.match(r.text, /<h1>Teaching tools<\/h1>/);
+  assert.match(r.text, /Make something for your class, then hand it out in the Hub or assign it\./);
+  const tabs = [...r.text.matchAll(/<a href="([^"]+)" data-tools-tab="(\w+)"( aria-current="page")?>([^<]+)</g)].map(m => [m[2], m[1], m[4], !!m[3]]);
+  assert.deepEqual(tabs, [['make', '/tools', 'Make', true], ['library', '/tools?view=library', 'My library', false], ['oomba', '/tools?view=oomba', 'Find Oomba lessons', false]]);
+  assert.match(r.text, /<a class="tls-build" href="\/build\/new">[\s\S]*Build your own activity or lesson[\s\S]*Describe it, paste a lesson plan or upload a PDF\. The Builder makes it and you can keep changing it\./);
+  const cards = [...r.text.matchAll(/<article class="tls-tool" data-tool="(\w+)">[\s\S]*?<h3 class="tls-name" dir="auto">([^<]+)<\/h3>[\s\S]*?<a class="btn btn-primary tls-go" href="([^"]+)">([^<]+)<\/a>/g)].map(m => [m[1], m[2], m[3], m[4]]);
+  assert.deepEqual(cards, [
+    ['figures', 'Figures', '/figures/worksheets/new', 'Make a worksheet'],
+    ['manip', 'Manipulatives', '/manipulatives', 'Open a board'],
+    ['crossword', 'Crossword', '/play/crossword', 'Make a crossword'],
+    ['mistakeHunt', 'Mistake Hunt', '/play/mistake-hunt', 'Make a passage'],
+    ['typing', 'Typing Zoo', '/play/typing-zoo', 'Make a typing lesson'],
+    ['flashcards', 'Flashcards', '/play/flashcards', 'Make flashcards'],
+  ]);
+  // Each card's way in opens for a teacher.
+  for (const [, , href] of cards) assert.equal((await get(teacher, href)).status, 200, href);
+});
+
+test('Make: My library\'s preview (search, type chips, the newest few with Open and Assign, See all)', async () => {
+  const empty = await get(teacher, '/tools');
+  assert.match(empty.text, /<section class="panel tls-lib"[\s\S]*Nothing here yet\./);
+  for (let i = 1; i <= 7; i++) made(teacher, `Tools game ${i}`, Date.now() - (10 - i) * 60e3);
+  const r = await get(teacher, '/tools');
+  const lib = (/<section class="panel tls-lib"[\s\S]*?<\/section>/.exec(r.text) || [''])[0];
+  assert.match(lib, /<form class="tls-lib-q" method="get" action="\/tools" role="search"><input type="hidden" name="view" value="library">/);
+  assert.match(lib, /<a class="tls-seeall" href="\/tools\?view=library">See all<\/a>/);
+  assert.match(lib, /<a class="chip on" href="\/tools\?view=library">All<\/a>/);
+  assert.match(lib, /href="\/tools\?view=library&amp;type=games">Games</);
+  const rows = [...lib.matchAll(/<li class="tls-row"/g)];
+  assert.ok(rows.length >= 3 && rows.length <= 5, `${rows.length} rows`);
+  assert.match(lib, /Tools game 7/);
+  assert.doesNotMatch(lib, /Tools game 1</, 'only the newest few');
+  assert.match(lib, /class="btn" href="\/studio\/[^"]+">Open<span class="sr-only">: Tools game 7/);
+});
+
+test('My library and Find Oomba lessons: Build\'s shelf at /tools, with its filters, search and collections', async () => {
+  const lib = await get(teacher, '/tools?view=library&type=games&q=Tools');
+  assert.equal(lib.status, 200);
+  assert.match(lib.text, /data-tools-tab="library" aria-current="page"/);
+  assert.match(lib.text, /<div class="shelf" data-shelf/);
+  assert.match(lib.text, /<form class="ml-bar" method="get" action="\/tools"/);
+  assert.match(lib.text, /value="Tools"/);
+  assert.match(lib.text, /<a class="chip on" href="\/tools\?view=library&amp;type=games&amp;q=Tools"/);
+  assert.match(lib.text, /href="\/build\/new" id="newgame"/, 'New lesson is there');
+  assert.doesNotMatch(lib.text, /data-shelf-key="oomba"/, 'Find Oomba is a tab, not a second link in the side');
+  assert.match(lib.text, /<script[^>]+src="\/js\/shelf\.js/);
+  const oo = await get(teacher, '/tools?view=oomba&subject=math');
+  assert.match(oo.text, /data-tools-tab="oomba" aria-current="page"/);
+  assert.match(oo.text, /data-shelf-key="oomba"/);
+  assert.match(oo.text, /<form class="oomba-bar" method="get" action="\/tools"/);
+  // The shelf's in-place swap (public/js/shelf.js, X-Shelf) answers from /tools too.
+  const sw = await get(teacher, '/tools?view=oomba', { 'X-Shelf': '1' });
+  assert.match(sw.type, /json/);
+  assert.equal(JSON.parse(sw.text).key, 'oomba');
+  assert.equal(tabOf({ folder: 'x' }), 'library');
+  assert.equal(tabOf({ view: 'all' }), 'library');
+  assert.equal(tabOf({}), 'make');
+});
+
+test('redirects: /build and its views, /teach/lessons, a folder, with the query kept', async () => {
+  const cases = [
+    ['/build', '/tools'],
+    ['/build?view=library', '/tools?view=library'],
+    ['/build?view=library&type=boards&q=frac&n=120', '/tools?view=library&type=boards&q=frac&n=120'],
+    ['/build?view=oomba&subject=math&grade=3', '/tools?view=oomba&subject=math&grade=3'],
+    ['/build?folder=abc', '/tools?folder=abc'],
+    ['/teach/lessons', '/tools?view=library&type=plans'],
+  ];
+  for (const [from, to] of cases) {
+    const r = await get(teacher, from);
+    assert.equal(r.status, 302, from);
+    assert.equal(r.location, to, from);
+  }
+  assert.equal((await get(teacher, '/tools?view=all')).location, '/tools?view=library&type=games', 'All my games is My library\'s Games');
+  // /build/new and /build/save keep working.
+  assert.equal((await get(teacher, '/build/new')).status, 200);
+  const g = made(teacher, 'Saved game');
+  assert.equal((await get(teacher, `/build/save?id=${g.id}`)).status, 200);
+  assert.equal(libraryHref(teacher, 'type=boards'), '/tools?view=library&type=boards');
+  assert.equal(libraryHref(kid, 'type=boards'), '/build?view=library&type=boards');
+  assert.equal(libraryHref(kid), '/build');
+});
+
+test('Studio says "← My library" for teachers (My games for kids); /teach says My library; /me points at Teaching tools', async () => {
+  const g = made(teacher, 'Back link');
+  assert.match((await get(teacher, `/studio/${g.id}`)).text, /<a class="backlink" href="\/tools\?view=library"><span class="flip" aria-hidden="true">←<\/span> My library<\/a>/);
+  const k = made(kid, 'Kid back');
+  assert.match((await get(kid, `/studio/${k.id}`)).text, /<a class="backlink" href="\/build"><span class="flip" aria-hidden="true">←<\/span> My games<\/a>/);
+  const teach = await get(teacher, '/teach');
+  assert.match(teach.text, /<a class="btn btn-primary" href="\/tools\?view=library" id="teach-folder">[\s\S]*?My library<\/a>/);
+  assert.doesNotMatch(teach.text, /Lesson Folder/);
+  const me = await get(teacher, '/me');
+  assert.match(me.text, /<a class="btn" href="\/tools">[\s\S]*?Make a lesson<\/a>/);
+  assert.match(me.text, /href="\/tools\?view=library"/);
+  assert.doesNotMatch(me.text, /href="\/build"/);
+});
+
+test('Figures and Manipulatives lead back with "← Teaching tools" (no sub-tabs)', async () => {
+  for (const p of ['/figures', '/manipulatives', '/figures/worksheets/new']) {
+    const r = await get(teacher, p);
+    assert.match(r.text, /<a class="backlink fg-back" href="\/tools"><span class="flip" aria-hidden="true">←<\/span> Teaching tools<\/a>/, p);
+    assert.doesNotMatch(r.text, /class="fg-tools"/, p);
+  }
+});
+
+test('every language has Teaching tools\' words, with no dashes', () => {
+  const keys = ['toolsHome.lead', 'toolsHome.tabs.make', 'toolsHome.build.title', 'toolsHome.build.text', 'toolsHome.recent.seeAll', 'toolsHome.recent.open', 'toolsHome.recent.empty',
+    ...['figures', 'manip', 'crossword', 'mistakeHunt', 'typing', 'flashcards'].flatMap(c => [`toolsHome.cards.${c}.desc`, `toolsHome.cards.${c}.go`]),
+    'js.companion.nav.toolsMake', 'js.companion.nav.toolsLibrary', 'js.companion.nav.toolsOomba'];
+  for (const code of CODES.filter(c => c !== 'en-GB')) {
+    const t = tFor(code);
+    for (const k of keys) { assert.ok(t.own(k), `${code} ${k}`); assert.doesNotMatch(t(k), /[\u2013\u2014]/, `${code} ${k}`); }
+  }
+});
+
+test('the Oomba chat sends teachers to Teaching tools: its tabs as Go there targets, the page and its tab, the how-to steps', async () => {
+  const CO = await import('../../server/services/companion.js');
+  const H = await import('../../server/services/companion-help.js');
+  assert.deepEqual(CO.navTargets(teacher, 'teaching-tools').map(x => x.id), ['make', 'library', 'oomba']);
+  assert.deepEqual(CO.navTargets(kid, 'teaching-tools'), [], 'staff only');
+  assert.deepEqual(['make', 'library', 'oomba'].map(id => CO.navTarget(teacher, 'teaching-tools', id).href), ['/tools', '/tools?view=library', '/tools?view=oomba']);
+  assert.deepEqual(CO.navTarget(teacher, 'teaching-tools', 'library').page, { type: 'build', view: 'library' });
+  assert.deepEqual(CO.pageOf(teacher, { type: 'build', view: 'library' }), { type: 'build', view: 'library' });
+  assert.ok(CO.samePage({ type: 'build', view: 'library' }, CO.pageOf(teacher, { type: 'build', view: 'library' })));
+  assert.ok(!CO.samePage({ type: 'build', view: 'library' }, { type: 'build', view: 'make' }), 'each tab is its own page');
+  assert.equal(CO.pageOf(kid, { type: 'build', view: 'library' }).view, undefined);
+  for (const k of ['tools', 'myLibrary', 'findOomba']) assert.equal((await get(teacher, H.PAGES[k])).status, 200, k);
+  for (const task of ['make-something', 'find-my-things', 'find-oomba-lessons']) assert.ok(H.TASKS.includes(task), task);
+  const tool = CO.TOOLS.find(x => x.name === 'proposeNavigation');
+  assert.ok(tool.input_schema.properties.pageType.enum.includes('teaching-tools'));
+  // Oomba never names the old places to a teacher.
+  for (const x of CO.TOOLS) assert.doesNotMatch(x.description, /Lesson Folder|Build page|Build tab/, x.name);
+});

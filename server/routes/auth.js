@@ -472,7 +472,9 @@ router.get('/me', auth.requireUser, (req, res) => {
     // My school: where a school's admins manage it (/school: its overview, or a pick of their schools). Teachers who
     // don't run a school have no school pages.
     myschool,
-    ['🛠️', t('me.tiles.games'), '/build', gamesSub],
+    // School staff: their things are Teaching tools' My library (docs/decisions.md "Teaching tools holds Build and My
+    // library"); everyone else's are on Build.
+    isSchoolStaff(u) ? ['🛠️', t('myLibrary.title'), '/tools?view=library', gamesSub] : ['🛠️', t('me.tiles.games'), '/build', gamesSub],
     // Staff (teachers, school admins, the platform admin) have no friends and no friends' chat: their one inbox is the
     // Oomba team's messages.
     !noFriends && ['👫', t('me.tiles.friends'), '/friends', nb_.requests ? t('me.tiles.requests', { count: nb_.requests }) : ''],

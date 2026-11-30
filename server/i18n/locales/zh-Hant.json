@@ -56,7 +56,7 @@
       "question": "小幫手有個關於「{title}」的問題。<a href=\"{href}\">打開看看</a>",
       "stopped": "「{title}」還沒做完就停下來了。<a href=\"{href}\">打開來繼續做</a>",
       "many": "你有幾個遊戲收到小幫手的新消息。<a href=\"{href}\">看看我的遊戲</a>",
-      "manyForTeachers": "你有幾個遊戲收到 Builder 的新消息。<a href=\"{href}\">看看課程資料夾</a>"
+      "manyForTeachers": "你有幾個遊戲收到 Builder 的新消息。<a href=\"{href}\">看看我的資料庫</a>"
     },
     "shortPasswordGrownup": "密碼少於 {min} 個字元。請<a href=\"{href}\">改用較長的密碼</a>。"
   },
@@ -4838,7 +4838,10 @@
         "class": "{name}",
         "sheet": "「{name}」",
         "board": "{name}板子",
-        "book": "「{name}」這本書"
+        "book": "「{name}」這本書",
+        "toolsMake": "教學工具",
+        "toolsLibrary": "我的資料庫",
+        "toolsOomba": "尋找 Oomba 課程"
       },
       "which": {
         "dashboard": "哪個班級的儀表板?",
@@ -5433,7 +5436,7 @@
     },
     "companion-build": {
       "reply": {
-        "ask": "點三下，我就給你看計畫。你說好之前，什麼都不會製作。",
+        "ask": "{n, plural, =1 {點一下} =2 {點兩下} other {點三下}}，我就給你看計畫。你說好之前，什麼都不會製作。",
         "plan": "計畫在這裡。還沒有製作：看起來沒問題就點「製作」。",
         "building": "正在製作。下方卡片會即時顯示每個步驟。",
         "change": "我把你的話原封不動地交給了 Builder。版本 {n} 正在下方卡片中製作，等待期間版本 {prev} 仍然可以使用。",
@@ -5502,6 +5505,11 @@
         "fresh": "每次玩都有新的題目。"
       },
       "tell": "我會告訴 Builder 的話",
+      "sends": {
+        "topic": "主題：",
+        "where": "地點：",
+        "help": "協助："
+      },
       "build": "製作",
       "change": "修改",
       "uses": "使用今天 1 次製作次數（還剩 {left} 次）",
@@ -5553,6 +5561,7 @@
         "assign": "指派",
         "host": "開始即時遊戲",
         "big": "在 Studio 中開啟",
+        "bigShort": "Studio",
         "showBig": "在預覽中顯示"
       },
       "asg": {
@@ -9296,7 +9305,7 @@
       "lead": "能學到東西的遊戲和課程。選一個科目，或直接選一個遊戲。",
       "leadGames": "能學到東西的遊戲。選一個科目，或直接選一個遊戲。",
       "leadStaff": "和學生看到的是同一個遊戲庫，另有指派和直播主持的按鈕。",
-      "filters": "篩選遊戲",
+      "filters": "篩選活動",
       "subject": "科目",
       "subjects": {
         "all": "全部",
@@ -12386,7 +12395,6 @@
       "classesN": "{count, plural, other {# 個班級}}",
       "waitingN": "{count, plural, other {# 個回答待看}}",
       "caughtUp": "都處理好了",
-      "lessonFolder": "課程資料夾",
       "openClass": "開啟班級",
       "openLive": "開啟即時課程",
       "schoolReady": "{school} 已準備就緒，你是學校管理員。在下方建立你的第一個班級並加入學生，然後打開它的 Hub 發下你的第一堂課。我們會在 1 個上課日內審查你的學校，並寄給你一份簡短指南。",
@@ -15771,7 +15779,7 @@
     "deleteConfirmForTeachers": "要刪除資料夾「{name}」嗎？裡面的課程不會被刪除。",
     "emptyTitle": "這個資料夾是空的",
     "emptyText": "在「創作」或任何遊戲頁面用 📁 存到資料夾，把遊戲存到這裡。",
-    "emptyTextForTeachers": "在「創作」或任何課程頁面用 📁 存到資料夾，把課程存到這裡。",
+    "emptyTextForTeachers": "在我的資料庫或任何課程頁面用 📁 存到資料夾，把課程存到這裡。",
     "findOomba": "尋找 Oomba 遊戲",
     "findOombaForTeachers": "尋找 Oomba 課程",
     "oombaGame": "Oomba 遊戲",
@@ -15831,7 +15839,7 @@
     "classEmptyText": "建立一個遊戲，或從你的資料夾或 Oomba 的遊戲中指派。",
     "classEmptyTextForTeachers": "做一個課程，或從你的資料夾或 Oomba 課程裡指派一個。",
     "myGamesFolders": "我的遊戲和資料夾",
-    "myGamesFoldersForTeachers": "課程資料夾",
+    "myGamesFoldersForTeachers": "我的資料庫",
     "assignNote": "學生會在班級頁面看到它。他們的分數在班級的「已指派的遊戲」分頁。",
     "assignNoteForTeachers": "學生會在班級頁面看到。他們的得分在班級的「已指派的課程」分頁。",
     "errors": {
@@ -17670,6 +17678,47 @@
       "undone": "已從 {folder} 移除",
       "lifted": "已拿起 {title}。放到收藏上即可加入。",
       "cancelled": "已放回原處，沒有任何變更。"
+    }
+  },
+  "toolsHome": {
+    "lead": "為你的班級做點東西，然後在 Hub 發下去或指派出去。",
+    "tabs": {
+      "make": "製作"
+    },
+    "build": {
+      "title": "自己做活動或課程",
+      "text": "描述它、貼上教案或上傳 PDF。小幫手會做出來，你也可以繼續修改。"
+    },
+    "cards": {
+      "figures": {
+        "desc": "圖形精確的學習單和測驗，線上或紙本都可以。",
+        "go": "做學習單"
+      },
+      "manip": {
+        "desc": "算盤、十進位積木、分數條等等。建立任務並展示出來。",
+        "go": "開啟白板"
+      },
+      "crossword": {
+        "desc": "輸入你的詞語和提示，Oomba 會排好格子。",
+        "go": "做填字遊戲"
+      },
+      "mistakeHunt": {
+        "desc": "一段藏著錯誤的文章，讓學生找出並改正。",
+        "go": "做一篇文章"
+      },
+      "typing": {
+        "desc": "你自己的打字課和計時測驗。",
+        "go": "做打字課"
+      },
+      "flashcards": {
+        "desc": "一疊可以翻面、配對和測驗的卡片。",
+        "go": "做字卡"
+      }
+    },
+    "recent": {
+      "seeAll": "查看全部",
+      "open": "開啟",
+      "empty": "這裡還沒有東西。你做的東西會顯示在這裡，最新的在前面。"
     }
   }
 }

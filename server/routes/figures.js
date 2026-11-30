@@ -43,9 +43,8 @@ import * as F from '../services/figures.js';
 import * as FS from '../services/figures-steps.js';
 import * as CO from '../services/companion.js';
 import * as CT from '../services/companion-tools.js';
-import { canHost as manipHost } from '../services/manipulatives.js';
 import * as S from '../services/schools.js';
-import { planLink } from '../services/teacher-tools.js';
+import { planLink, libraryHref } from '../services/teacher-tools.js';
 import { requireUser } from '../auth.js';
 import { ico } from '../views/icon.js';
 import { decodeData, SOON } from '../../public/js/figures-catalog.js';
@@ -85,12 +84,11 @@ const CSS = raw(`<link rel="stylesheet" href="/css/figures.css?v=${VERSION}">`);
 const CHAT_CSS = raw(`<link rel="stylesheet" href="/css/figures.css?v=${VERSION}">`);
 const kindName = (t, id) => t(`figures.kinds.${id}.name`);
 const subjName = (t, s) => t(`figures.subjects.${s}`);
-/** "Teaching tools: Manipulatives · Figures", only for someone who can open both (Manipulatives keeps its tester list). */
-export function teachingTools(req, current) {
-  const u = req.user;
-  if (!(manipHost(u) && F.canMake(u))) return '';
-  const t = req.t, a = (href, k, label) => html`<a class="fg-tool${current === k ? ' on' : ''}" href="${href}"${current === k ? raw(' aria-current="page"') : ''}>${label}</a>`;
-  return html`<nav class="fg-tools" aria-label="${t('figures.tools.label')}"><span class="fg-tools-l">${t('figures.tools.label')}</span>${a('/manipulatives', 'manip', t('figures.tools.manipulatives'))}${a('/figures', 'figures', t('figures.tools.figures'))}${a(`/build?view=library&type=${current === 'figures' ? 'worksheets' : 'boards'}`, 'library', t('myLibrary.title'))}</nav>`;
+/** "← Teaching tools" on every Figures and Manipulatives page, for school staff: back to the landing (routes/tools-home.js),
+ *  which has every tool and My library (docs/decisions.md "Teaching tools holds Build and My library"). */
+export function teachingTools(req) {
+  if (!S.isSchoolStaff(req.user)) return '';
+  return html`<a class="backlink fg-back" href="/tools"><span class="flip" aria-hidden="true">←</span> ${req.t('nav.tools')}</a>`;
 }
 /** "Describe what you need" for a teacher without the Teacher plan: drafting with AI is the plan's (services/figures.js
  *  canDraft); building by hand (the links under it) stays free. The button goes to /plans while that page is there. */
@@ -145,7 +143,7 @@ router.get('/figures', (req, res) => {
             <p class="fgd-priv">${ico('🔒', { size: 16 })} ${t('figures.menu.privacy')}</p>
           </form>` : planBox(req, u)}
           <p class="fgd-scratch"><a href="/figures/worksheets/new">${t('figures.menu.scratch')}</a> · <a href="/figures/tests/new">${t('figures.menu.blankTest')}</a></p></section>
-        <section class="panel fg-minebox"><h2>${t('figures.menu.mine')}</h2>${readyNotes}${mine}<p class="small fg-seeall"><a href="/build?view=library&amp;type=worksheets">${t('myLibrary.seeAll')}</a></p></section>
+        <section class="panel fg-minebox"><h2>${t('figures.menu.mine')}</h2>${readyNotes}${mine}<p class="small fg-seeall"><a href="${libraryHref(u, 'type=worksheets')}">${t('myLibrary.seeAll')}</a></p></section>
       </div>
       <div class="fg-filters">
         <div class="chips fg-tabs" role="group" aria-label="${t('figures.menu.subjects')}">${tab('all', t('figures.menu.all'))}${F.SUBJECTS.map(s => tab(s, subjName(t, s)))}${SOON.map(s => tab(s, subjName(t, s), true))}</div>

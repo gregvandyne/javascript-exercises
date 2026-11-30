@@ -209,10 +209,10 @@ test('Learn: the filtered grid gives each game its subject and grades; courses f
   assert.match(s, /<a class="course-head" href="\/courses\/cs-quest">/);
   assert.match(s, /<details class="course-units"><summary>See the 4 games<\/summary>/);
   assert.ok(s.indexOf('id="course-cs-quest-go"') < s.indexOf('id="sec-'), 'courses before the games');
-  // Topic chips jump to each section's heading; the filters are one quiet line that opens (closed by default).
-  assert.match(s, /<nav class="chips scroll topic-chips" aria-label="Topics">[\s\S]*?href="#sec-math-h"/);
+  // No topic chips (owner, Nov 30): the filters are one quiet line that opens (closed by default), then the games.
+  assert.doesNotMatch(s, /topic-chips/);
   assert.match(s, /<details class="learn-filterbox">\s*<summary>/, 'the filters closed until asked for');
-  assert.ok(s.indexOf('topic-chips') < s.indexOf('learn-filterbox') && s.indexOf('learn-filterbox') < s.indexOf('id="sec-'), 'chips, filters, then the games');
+  assert.ok(s.indexOf('learn-filterbox') < s.indexOf('id="sec-'), 'filters, then the games');
   // A kid who is not in a class: the topics in their order (Live class games after Geography), then the join door.
   assert.ok(s.indexOf('id="sec-math-h"') < s.indexOf('id="sec-live-h"'), 'learning topics before live games (not in a class)');
   assert.ok(s.indexOf('id="sec-live-h"') < s.indexOf('id="learn-join"'), 'the join door under the games');
@@ -221,36 +221,30 @@ test('Learn: the filtered grid gives each game its subject and grades; courses f
   assert.doesNotMatch(s, /id="learn-library"|href="\/library"/, 'no Books door: Read is its own tab');
   // A course card has the same "Subject · Grades" line as the game cards (and its description without the grades).
   assert.match(s, /<p>Computer science in four games<\/p><p class="gmeta course-meta">Coding · Grades 3–8<\/p>/);
-  // Subject pages in chip order, named like their chip; brain breaks and make a game (Build) apart, under "Also on Oomba".
-  const subj = section(s, 'subjects'), also = s.slice(s.indexOf('id="also"'));
-  assert.deepEqual([...subj.matchAll(/href="\/learn\/([a-z-]+)"/g)].map(m => m[1]), L.SUBJECTS.filter(x => x.hub).map(x => x.hub));
-  assert.match(subj, /Thinking: Chess and strategy games/); assert.match(subj, /Coding: Computer science games/);
-  assert.doesNotMatch(subj, /brain-break-games|make-a-game/);
-  assert.match(also, /<h2 id="also-h">Also on Oomba<\/h2>/); assert.match(also, /href="\/learn\/brain-break-games"/); assert.match(also, /href="\/learn\/make-a-game"/);
-  // A kid's Learn ends at the join door: no age pages, no marketing links for teachers and parents.
+  // No subject, "Also on Oomba", age or teachers/parents sections (owner, Nov 30). A kid's Learn ends at the join door.
+  assert.doesNotMatch(s, /id="subjects"|id="also"|id="ages"|id="who"/);
   const main = s.slice(s.indexOf('<main'), s.indexOf('</main>'));
   assert.doesNotMatch(main, /id="ages"|id="who"|href="\/teachers"|href="\/parents"/, 'visitor content is for the signed out (the footer keeps its links)');
-  assert.ok(s.indexOf('id="learn-join"') > s.indexOf('id="also"'), 'the join door ends a kid\'s Learn');
+  assert.ok(s.indexOf('id="learn-join"') > s.indexOf('id="sec-'), 'the join door ends a kid\'s Learn');
   C.setBand(kid, C.getCourse('cs-quest'), '1b');
   assert.match((await get('/learn', kid)).text, /<h2 id="courses-h">📚 My courses<\/h2>/, 'My courses once begun');
   // A student in a class: live class games first. A grown-up: Join is in their top bar, not a kid's door on Learn.
   const st = (await get('/learn', pupil)).text;
   assert.doesNotMatch(st, /id="ages"|id="who"/, 'nor a student\'s');
-  for (const u of [teacher, mum]) assert.match((await get('/learn', u)).text, /id="ages"[\s\S]*id="who"/, 'staff and grown-ups keep them');
+  for (const u of [teacher, mum]) assert.doesNotMatch((await get('/learn', u)).text, /id="ages"|id="who"/, 'nor staff and grown-ups');
   assert.ok(st.indexOf('id="sec-live-h"') > 0 && st.indexOf('id="sec-live-h"') < st.indexOf('id="sec-math-h"'), 'live first in a class');
   assert.ok((await get('/learn?how=solo', pupil)).text.indexOf('id="learn-games"') > 0);
   const stGrid = (await get('/learn?subject=math', pupil)).text;
   assert.ok(stGrid.indexOf('id="live-games"') > 0 && stGrid.indexOf('id="live-games"') < stGrid.indexOf('id="learn-games"'), 'live first in a class, filtered too');
   assert.doesNotMatch((await get('/learn', mum)).text, /id="learn-join"/);
-  // Signed out: the indexed page keeps its heading, lead, structured data, every subject and age page; "Courses".
+  // Signed out: the indexed page keeps its heading, lead, structured data (every subject and age page in its ItemList); "Courses".
   const out = await get('/learn', null);
   assert.match(out.text, /<h1 id="lp-h1">Learning games by subject and age<\/h1>/);
   assert.match(out.text, /<meta name="robots" content="index/); assert.match(out.text, /<link rel="canonical" href="[^"]*\/learn">/);
   assert.match(out.text, /"@type":"CollectionPage"/);
-  for (const h of L.HUBS) assert.match(out.text, new RegExp(`href="/learn/${h.slug}"`), h.slug);
-  for (const a of L.AGES) assert.match(out.text, new RegExp(`href="/learn/${a.slug}"`), a.slug);
-  assert.match(out.text, /id="who"[\s\S]*href="\/teachers"/);
-  assert.ok(out.text.indexOf('id="learn-join"') < out.text.indexOf('id="subjects"'), 'signed out, the join door comes under the games');
+  for (const h of L.HUBS) assert.match(out.text, new RegExp(`/learn/${h.slug}"`), h.slug);
+  for (const a of L.AGES) assert.match(out.text, new RegExp(`/learn/${a.slug}"`), a.slug);
+  assert.doesNotMatch(out.text, /id="subjects"|id="also"|id="ages"|id="who"/);
   assert.match(out.text, /<h2 id="courses-h">📚 Courses<\/h2>/);
   assert.ok(slugsIn(out.text).every(x => G.getGameBySlug(x).source === 'seed'), 'only official games signed out');
 });

@@ -57,7 +57,7 @@
       "question": "The Builder has a question about “{title}”. <a href=\"{href}\">Open it</a>",
       "stopped": "“{title}” stopped before it was finished. <a href=\"{href}\">Open it to carry on</a>",
       "many": "Some of your games have news from the Builder. <a href=\"{href}\">See My games</a>",
-      "manyForTeachers": "Some of your games have news from the Builder. <a href=\"{href}\">See your Lesson Folder</a>"
+      "manyForTeachers": "Some of your games have news from the Builder. <a href=\"{href}\">See My library</a>"
     },
     "shortPasswordGrownup": "Your password is shorter than {min} characters. Please <a href=\"{href}\">choose a longer one</a>."
   },
@@ -5208,7 +5208,10 @@
         "class": "{name}",
         "sheet": "“{name}”",
         "board": "the {name} board",
-        "book": "the book “{name}”"
+        "book": "the book “{name}”",
+        "toolsMake": "Teaching tools",
+        "toolsLibrary": "My library",
+        "toolsOomba": "Find Oomba lessons"
       },
       "which": {
         "dashboard": "Which class's dashboard?",
@@ -5847,7 +5850,7 @@
     },
     "companion-build": {
       "reply": {
-        "ask": "Three quick taps and I'll show you a plan. Nothing is built until you say so.",
+        "ask": "{n, plural, =1 {One quick tap} =2 {Two quick taps} other {Three quick taps}} and I'll show you a plan. Nothing is built until you say so.",
         "plan": "Here is the plan. It isn't built yet: tap Build it when it looks right.",
         "building": "Building it now. The card below shows each step as it happens.",
         "change": "I sent your words to the Builder exactly as you wrote them. Version {n} is building on the card below, and version {prev} still works while you wait.",
@@ -5916,6 +5919,11 @@
         "fresh": "A fresh set of problems each time it is played."
       },
       "tell": "What I'll tell the Builder",
+      "sends": {
+        "topic": "Topic:",
+        "where": "Where:",
+        "help": "Help:"
+      },
       "build": "Build it",
       "change": "Change",
       "uses": "Uses 1 of today's builds ({left} left)",
@@ -5967,6 +5975,7 @@
         "assign": "Assign",
         "host": "Host live",
         "big": "Open in Studio",
+        "bigShort": "Studio",
         "showBig": "Show in the preview"
       },
       "asg": {
@@ -10603,7 +10612,7 @@
       "lead": "Games and courses that teach something. Pick a subject, or just pick a game.",
       "leadGames": "Games that teach something. Pick a subject, or just pick a game.",
       "leadStaff": "The same library your students see, with buttons to assign and host.",
-      "filters": "Filter the games",
+      "filters": "Filter the activities",
       "subject": "Subject",
       "subjects": {
         "all": "All",
@@ -12950,7 +12959,6 @@
       "classesN": "{count, plural, one {# class} other {# classes}}",
       "waitingN": "{count, plural, one {# answer waiting} other {# answers waiting}}",
       "caughtUp": "All caught up",
-      "lessonFolder": "Lesson Folder",
       "openClass": "Open class",
       "openLive": "Open live lesson",
       "schoolReady": "{school} is ready, and you're its school admin. Make your first class below and add your students, then open its Hub to hand out your first lesson. We'll look over your school within 1 school day and email you a short guide.",
@@ -17143,7 +17151,7 @@
     "deleteConfirmForTeachers": "Delete the folder “{name}”? Its lessons are not deleted.",
     "emptyTitle": "This folder is empty",
     "emptyText": "Save games here with 📁 Save to folder, on Build or on any game's page.",
-    "emptyTextForTeachers": "Save lessons here with 📁 Save to folder, on Build or on any lesson's page.",
+    "emptyTextForTeachers": "Save lessons here with 📁 Save to folder, in My library or on any lesson's page.",
     "findOomba": "Find Oomba games",
     "findOombaForTeachers": "Find Oomba lessons",
     "oombaGame": "Oomba game",
@@ -17203,7 +17211,7 @@
     "classEmptyText": "Build a game, or assign one from your folders or Oomba's games.",
     "classEmptyTextForTeachers": "Build a lesson, or assign one from your folders or Oomba's lessons.",
     "myGamesFolders": "My games and folders",
-    "myGamesFoldersForTeachers": "Lesson Folder",
+    "myGamesFoldersForTeachers": "My library",
     "assignNote": "Students see it on their class page. Their scores are on the class's Assigned games tab.",
     "assignNoteForTeachers": "Students see it on their class page. Their scores are on the class's Assigned lessons tab.",
     "errors": {
@@ -19286,6 +19294,47 @@
       "undone": "Taken out of {folder}",
       "lifted": "{title} picked up. Drop it on a collection to add it.",
       "cancelled": "Put back. Nothing changed."
+    }
+  },
+  "toolsHome": {
+    "lead": "Make something for your class, then hand it out in the Hub or assign it.",
+    "tabs": {
+      "make": "Make"
+    },
+    "build": {
+      "title": "Build your own activity or lesson",
+      "text": "Describe it, paste a lesson plan or upload a PDF. The Builder makes it and you can keep changing it."
+    },
+    "cards": {
+      "figures": {
+        "desc": "Worksheets and tests with exact figures, online or on paper.",
+        "go": "Make a worksheet"
+      },
+      "manip": {
+        "desc": "Rekenreks, base-ten blocks, fraction strips and more. Build tasks and show them.",
+        "go": "Open a board"
+      },
+      "crossword": {
+        "desc": "Type your words and clues. Oomba builds the grid.",
+        "go": "Make a crossword"
+      },
+      "mistakeHunt": {
+        "desc": "A passage with hidden mistakes for students to find and fix.",
+        "go": "Make a passage"
+      },
+      "typing": {
+        "desc": "Your own typing lessons and timed tests.",
+        "go": "Make a typing lesson"
+      },
+      "flashcards": {
+        "desc": "A deck of cards to flip, match and quiz.",
+        "go": "Make flashcards"
+      }
+    },
+    "recent": {
+      "seeAll": "See all",
+      "open": "Open",
+      "empty": "Nothing here yet. What you make shows up here, newest first."
     }
   }
 }

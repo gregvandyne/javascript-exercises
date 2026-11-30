@@ -278,7 +278,7 @@ test('3. "I\'ll just describe it" (Classroom activity): "My new game", no saved 
   assert.deepEqual(loadChat(id).state.start, { kind: 'activity', chat: true });
   // A teacher's Build list is My library's (docs/decisions.md "My library: no All my lessons row, drag into collections
   // (29 Nov)").
-  const list = await (await get('/build?view=library&type=games', x.tc)).text();
+  const list = await (await get('/tools?view=library&type=games', x.tc)).text();
   assert.doesNotMatch(list, new RegExp(`data-id="${id}"`), 'not a draft on /build until something is built');
   assert.doesNotMatch(list, /Classroom activity/);
   // The first message (typed in Studio, or by the chat docked there) builds an activity on the canvas starter, as a
@@ -298,7 +298,7 @@ test('3. "I\'ll just describe it" (Classroom activity): "My new game", no saved 
   assert.equal(loadChat(id).state.canvas, true);
   const first = loadChat(id).messages.find(m => m.role === 'user');
   assert.equal(first.text, 'A game about adding fractions with pizza slices for grade 5', 'the teacher\'s words, as they are');
-  assert.match(await (await get('/build?view=library&type=games', x.tc)).text(), new RegExp(`data-id="${id}"`), 'listed once built');
+  assert.match(await (await get('/tools?view=library&type=games', x.tc)).text(), new RegExp(`data-id="${id}"`), 'listed once built');
   // The other doors are as before: an empty arcade-style game, and the canvas template itself (Studio's own starters).
   const plain = await (await post('/api/studio/new', {}, x.tc)).json();
   assert.equal(games.getGame(plain.id).title, 'My new game'); assert.equal(loadChat(plain.id).state.start, undefined);

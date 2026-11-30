@@ -19220,3 +19220,64 @@ Two reports from class 4B Math (a Rekenreks session).
   was re-recorded with `npm run guidance:sync`.
 - Tests: tests/unit/manip-room-print-browser.test.js (the drag, Print with no work, Print with work and the log's time
   zone), tests/unit/manipulatives.test.js (the log: the board first, the time zone, a made-up zone).
+
+## Builder in the chat: the plan card says what it sends (30 Nov)
+
+An audit on staging (e607a80f8) of "A quiz game on devices" -> "On their own" -> "Show me the plan" -> "Build it" found
+four small things in the build flow.
+
+- **The count matches the card.** The reply said "Three quick taps" over a card with one question (what and where were
+  in the words, so only "How much help?" was left). `reply.ask` now takes the count of the questions the card shows
+  (`shownCount`: the asked ones, only "What should I make?" once a lesson plan is picked; askHtml draws the same):
+  "One quick tap", "Two quick taps" or "Three quick taps" (12 locales, an ICU plural with `=1`/`=2`). Change on a plan
+  card asks all three again and says three. Found on the way: when the AI said a lesson plan (`what`), the card was left with no question it would show; startBuild now sends that to makeLesson.
+- **Picks are kept on the card's turn.** A pick was only in the page (`S.picks`), so a reload lost it and left Show me
+  the plan disabled. Each tap now also sends `buildPick` ("help:own"): the server writes it into the card's own
+  `pick` on its turn (markNote, one transaction, no new turn; only a question the card asks, only while it asks; a pick
+  that lands after Show me the plan changes nothing). A reload draws it picked and Show me the plan ready.
+- **"What I'll tell the Builder" says everything it sends.** The box held only the teacher's words; the topic, grade
+  and help went to the Builder in the plan (planNote's Teaches, Grade and Help lines) without being shown. The plan
+  card now carries `sends`, read back from the very plan `builderPlan` makes (`sendsOf`: the topic, the grade, where
+  they play and the help), so the summary and what is sent cannot differ, and lists it above the words (Topic:, the
+  grade, Where:, Help:; kept on the sent card). The topic is the card's, already scrubbed of students' names; nothing
+  new goes to any AI.
+- **Open in Studio stays on one line.** In a tile about 100px wide "Open in Studio" wrapped. The label now has a short
+  form, `btn.bigShort` ("Studio"; "Estúdio", "Студия", "スタジオ", "סטודיו", "الاستوديو"), shown by a container query on the
+  button itself when the full one would wrap (under 150px for a tile with the icon over the label, under 180px with the
+  icon beside it: the longest full label, Russian, is about 132px). The full "Open in Studio" stays the button's name
+  for a screen reader; the ↗️ icon and the short name keep it clear where it goes.
+- **Guidance.** Oomba's system prompt and the startBuild description say the card asks only what the words did not
+  say, picks stay on it, and the plan says the topic, grade, where and help it sends; the build card line says Open in
+  Studio reads just Studio on a narrow chat. The chat-actions note and lock were re-recorded (`npm run guidance:sync`).
+- Tests: tests/unit/companion-build.test.js (the count, one, two and three, in German and Japanese too; picks kept and
+  refused; the summary equals the plan the Builder got, on the board too, never a name), tests/unit/
+  companion-build-browser.test.js (the pick survives a reload with Show me the plan ready, the summary, and Open in
+  Studio on one line at a 360px chat in English, German, Russian and French).
+
+## Teaching tools holds Build and My library (30 Nov)
+
+The owner approved folding the "Build" page into "Teaching tools" for school staff: one place to make something for a
+class and find it again. Kids, students, grown-ups and the signed-out keep their own Build tab and /build unchanged.
+
+- **The bars.** A teacher's top bar is Classroom · Teaching tools · Live (no Build); the phone's tab bar is Classroom ·
+  Tools · Live · Me. "Teaching tools" is too long for a quarter of a 360px tab bar in German, Russian or French
+  ("Unterrichtswerkzeuge"), so the phone keeps its short "Tools" (nav.toolsTab). Teaching tools is there for every staff
+  member, whatever FIGURES says, since it holds the Builder too; the account menu no longer carries it on phones.
+- **/tools** (routes/tools-home.js) has a title, one lead line and three tabs, each its own address: Make (/tools),
+  My library (/tools?view=library) and Find Oomba lessons (/tools?view=oomba). Make has "Build your own activity or
+  lesson" (the Builder's setup steps, /build/new), a card per tool with its own way in (Figures: /figures/worksheets/new;
+  Manipulatives: /manipulatives; Crossword, Mistake Hunt, Typing Zoo, Flashcards: the game, whose first screen has its
+  own maker; none opens straight into it from an address), and a preview of My library (search, type chips, the newest
+  five with Open and Assign, See all). My library and Find Oomba lessons are Build's shelf itself (studio.js
+  buildShelfCtx, game-shelf.js), at base /tools, so filters, search and collections work as before; Find Oomba is a tab
+  there, not a second item in the left column, and public/js/shelf.js keeps the tabs in step when it swaps the side.
+- **Nothing breaks.** /build redirects staff to /tools with its query kept (?view=library&type=..., ?view=oomba...,
+  ?folder=); /teach/lessons, a retired lesson's folder and /build/folders/:id open My library. /build/new, /build/save
+  and /studio/:id stay. Studio's back link reads "← My library" for staff; /teach's "Lesson Folder" is "My library"; /me's
+  Make a lesson and My library point at /tools. Figures and the Manipulatives lose their "Teaching tools" strip of
+  sub-tabs for a plain "← Teaching tools" back link.
+- **The Oomba chat** sends teachers to Teaching tools: its system prompt says where things are (and never to say Build
+  page, Lesson Folder or My games), proposeNavigation and findMyPages take pageType teaching-tools (make, library,
+  oomba), a /tools page is a build page with its tab (pageOf keeps view; samePage compares it), and the how-to map has
+  make-something, find-my-things and find-oomba-lessons.
+- Tests: tests/unit/tools-home.test.js.

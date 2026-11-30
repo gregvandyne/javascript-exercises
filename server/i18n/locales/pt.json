@@ -57,7 +57,7 @@
       "question": "O Construtor tem uma pergunta sobre “{title}”. <a href=\"{href}\">Abra o jogo</a>",
       "stopped": "“{title}” parou antes de terminar. <a href=\"{href}\">Abra para continuar</a>",
       "many": "Alguns dos seus jogos têm novidades do Construtor. <a href=\"{href}\">Ver Meus jogos</a>",
-      "manyForTeachers": "O Construtor tem novidades sobre alguns dos seus jogos. <a href=\"{href}\">Ver a Pasta de aulas</a>"
+      "manyForTeachers": "O Construtor tem novidades sobre alguns dos seus jogos. <a href=\"{href}\">Ver Minha biblioteca</a>"
     },
     "shortPasswordGrownup": "A senha tem menos de {min} caracteres. Por favor, <a href=\"{href}\">escolha uma senha mais longa</a>."
   },
@@ -4839,7 +4839,10 @@
         "class": "{name}",
         "sheet": "“{name}”",
         "board": "o quadro {name}",
-        "book": "o livro “{name}”"
+        "book": "o livro “{name}”",
+        "toolsMake": "Ferramentas de ensino",
+        "toolsLibrary": "Minha biblioteca",
+        "toolsOomba": "Encontrar aulas Oomba"
       },
       "which": {
         "dashboard": "O painel de qual turma?",
@@ -5434,7 +5437,7 @@
     },
     "companion-build": {
       "reply": {
-        "ask": "Três toques rápidos e eu te mostro um plano. Nada é construído até você dizer.",
+        "ask": "{n, plural, =1 {Um toque rápido} =2 {Dois toques rápidos} other {Três toques rápidos}} e eu te mostro um plano. Nada é construído até você dizer.",
         "plan": "Aqui está o plano. Ainda não foi construído: toque em Construir quando estiver bom.",
         "building": "Estou construindo agora. O cartão abaixo mostra cada etapa enquanto acontece.",
         "change": "Enviei suas palavras ao Builder exatamente como você escreveu. A versão {n} está sendo construída no cartão abaixo, e a versão {prev} continua funcionando enquanto você espera.",
@@ -5503,6 +5506,11 @@
         "fresh": "Problemas novos a cada vez que é jogado."
       },
       "tell": "O que vou dizer ao Builder",
+      "sends": {
+        "topic": "Tema:",
+        "where": "Onde:",
+        "help": "Ajuda:"
+      },
       "build": "Construir",
       "change": "Mudar",
       "uses": "Usa 1 das construções de hoje (restam {left})",
@@ -5554,6 +5562,7 @@
         "assign": "Atribuir",
         "host": "Apresentar ao vivo",
         "big": "Abrir no Estúdio",
+        "bigShort": "Estúdio",
         "showBig": "Ver na pré-visualização"
       },
       "asg": {
@@ -9298,7 +9307,7 @@
       "lead": "Jogos e cursos que ensinam alguma coisa. Escolha uma matéria ou só um jogo.",
       "leadGames": "Jogos que ensinam alguma coisa. Escolha uma matéria ou só um jogo.",
       "leadStaff": "A mesma biblioteca que seus alunos veem, com botões para passar atividades e conduzir ao vivo.",
-      "filters": "Filtrar os jogos",
+      "filters": "Filtrar as atividades",
       "subject": "Matéria",
       "subjects": {
         "all": "Tudo",
@@ -12388,7 +12397,6 @@
       "classesN": "{count, plural, one {# turma} other {# turmas}}",
       "waitingN": "{count, plural, one {# resposta à espera} other {# respostas à espera}}",
       "caughtUp": "Tudo em dia",
-      "lessonFolder": "Pasta de aulas",
       "openClass": "Abrir a turma",
       "openLive": "Abrir a aula ao vivo",
       "schoolReady": "{school} está pronta, e você é o administrador da escola. Crie sua primeira turma abaixo e adicione seus alunos, depois abra o Hub dela para distribuir sua primeira lição. Vamos analisar sua escola em até 1 dia letivo e enviar um guia curto por e-mail.",
@@ -15773,7 +15781,7 @@
     "deleteConfirmForTeachers": "Apagar a pasta “{name}”? As aulas dela não são apagadas.",
     "emptyTitle": "Esta pasta está vazia",
     "emptyText": "Guarda jogos aqui com 📁 Guardar numa pasta, em Criar ou na página de qualquer jogo.",
-    "emptyTextForTeachers": "Guarde aulas aqui com 📁 Guardar numa pasta, em Criar ou na página de qualquer aula.",
+    "emptyTextForTeachers": "Guarde aulas aqui com 📁 Guardar numa pasta, em Minha biblioteca ou na página de qualquer aula.",
     "findOomba": "Encontrar jogos Oomba",
     "findOombaForTeachers": "Encontrar aulas Oomba",
     "oombaGame": "Jogo Oomba",
@@ -15833,7 +15841,7 @@
     "classEmptyText": "Cria um jogo, ou atribui um das tuas pastas ou dos jogos da Oomba.",
     "classEmptyTextForTeachers": "Crie uma aula ou atribua uma das suas pastas ou das aulas da Oomba.",
     "myGamesFolders": "Os meus jogos e pastas",
-    "myGamesFoldersForTeachers": "Pasta de aulas",
+    "myGamesFoldersForTeachers": "Minha biblioteca",
     "assignNote": "Os alunos veem-no na página da turma. As pontuações estão no separador Jogos atribuídos da turma.",
     "assignNoteForTeachers": "Os alunos veem na página da turma. As pontuações ficam na aba Aulas atribuídas da turma.",
     "errors": {
@@ -17672,6 +17680,47 @@
       "undone": "Retirado de {folder}",
       "lifted": "{title} levantado. Solte-o numa coleção para o adicionar.",
       "cancelled": "Devolvido ao lugar. Nada mudou."
+    }
+  },
+  "toolsHome": {
+    "lead": "Crie algo para sua turma e depois distribua no Hub ou atribua.",
+    "tabs": {
+      "make": "Criar"
+    },
+    "build": {
+      "title": "Crie sua própria atividade ou aula",
+      "text": "Descreva, cole um plano de aula ou envie um PDF. O Construtor faz e você pode continuar mudando."
+    },
+    "cards": {
+      "figures": {
+        "desc": "Fichas e provas com figuras exatas, online ou no papel.",
+        "go": "Criar uma ficha"
+      },
+      "manip": {
+        "desc": "Ábacos, blocos de base dez, tiras de frações e mais. Crie tarefas e mostre.",
+        "go": "Abrir um quadro"
+      },
+      "crossword": {
+        "desc": "Digite suas palavras e dicas. A Oomba monta a grade.",
+        "go": "Criar palavras cruzadas"
+      },
+      "mistakeHunt": {
+        "desc": "Um texto com erros escondidos para os alunos encontrarem e corrigirem.",
+        "go": "Criar um texto"
+      },
+      "typing": {
+        "desc": "Suas próprias aulas de digitação e testes cronometrados.",
+        "go": "Criar uma aula de digitação"
+      },
+      "flashcards": {
+        "desc": "Um baralho de cartões para virar, combinar e revisar.",
+        "go": "Criar cartões"
+      }
+    },
+    "recent": {
+      "seeAll": "Ver tudo",
+      "open": "Abrir",
+      "empty": "Ainda não há nada. O que você criar aparece aqui, do mais recente ao mais antigo."
     }
   }
 }

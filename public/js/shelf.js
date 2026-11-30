@@ -28,6 +28,14 @@ function mark(key) {
     if (a.left < n.left) nav.scrollLeft -= n.left - a.left + pad; else if (a.right > n.right) nav.scrollLeft += a.right - n.right + pad;
   }
 }
+/** Teaching tools' tabs (server/routes/tools-home.js): Find Oomba lessons is current on its side, My library on every
+ *  other (the library and its collections). */
+function markTab(key) {
+  for (const a of $$('[data-tools-tab]')) {
+    const on = a.dataset.toolsTab === (key === 'oomba' ? 'oomba' : 'library');
+    if (on) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+  }
+}
 /** Lists in the new side that can be dragged into order (public/js/reorder.js, the same copy app.js loads). */
 function wire(root) { if (root.querySelector('[data-reorder]')) import(`/js/reorder.js${V}`).then(m => m.wireAll(root)).catch(() => {}); }
 
@@ -42,6 +50,7 @@ async function show(href, { push = true } = {}) {
     const r = await res.json();
     main.innerHTML = r.html; main.dataset.shelfKey = r.key; main.dataset.href = r.href;
     mark(r.key);
+    markTab(r.key);
     if (push) history.pushState({ shelf: r.key }, '', r.href);
     wire(main);
     const h = $('#shelf-h', main), say = $('#shelf-say', shelf);

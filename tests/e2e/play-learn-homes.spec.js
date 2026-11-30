@@ -84,10 +84,10 @@ test('a teacher lands on the Classroom (their one class opens directly): hello, 
   await expect(t.locator('#nc-n')).toHaveCount(1);   // New class is still here
   // Nothing below the classes (courses, live games and brain breaks are on Learn), and no Quick game on the cards.
   for (const gone of ['#teach-courses', '#teach-live', '#brain-breaks', '#teach-all-games', 'form.cc-quick', '.schoolcard', '#teacher-plan']) await expect(t.locator(gone)).toHaveCount(0);
-  // One button at the top: Lesson Folder (/build); no tools row. New class is a tile in the class grid.
+  // One button at the top: My library (Teaching tools); no tools row. New class is a tile in the class grid.
   await expect(t.locator('.teachtools')).toHaveCount(0);
-  await expect(t.locator('#teach-folder')).toHaveAttribute('href', '/build');
-  await expect(t.locator('#teach-folder')).toContainText('Lesson Folder');
+  await expect(t.locator('#teach-folder')).toHaveAttribute('href', '/tools?view=library');
+  await expect(t.locator('#teach-folder')).toContainText('My library');
   await expect(t.locator('#my-classes .th-classes .th-newclass summary')).toBeVisible();
   expect(await t.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   // A live room open for the class shows on its card (the host's own link to the room).

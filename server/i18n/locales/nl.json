@@ -57,7 +57,7 @@
       "question": "De Bouwer heeft een vraag over “{title}”. <a href=\"{href}\">Open hem</a>",
       "stopped": "“{title}” is gestopt voordat hij af was. <a href=\"{href}\">Open hem om verder te gaan</a>",
       "many": "De Bouwer heeft nieuws over een paar van je games. <a href=\"{href}\">Bekijk Mijn games</a>",
-      "manyForTeachers": "De Bouwer heeft nieuws over een paar van je games. <a href=\"{href}\">Bekijk de Lessenmap</a>"
+      "manyForTeachers": "De Bouwer heeft nieuws over een paar van je games. <a href=\"{href}\">Bekijk Mijn bibliotheek</a>"
     },
     "shortPasswordGrownup": "Het wachtwoord is korter dan {min} tekens. <a href=\"{href}\">Kies een langer wachtwoord</a>."
   },
@@ -4839,7 +4839,10 @@
         "class": "{name}",
         "sheet": "‘{name}’",
         "board": "het bord {name}",
-        "book": "het boek ‘{name}’"
+        "book": "het boek ‘{name}’",
+        "toolsMake": "Lesmiddelen",
+        "toolsLibrary": "Mijn bibliotheek",
+        "toolsOomba": "Oomba-lessen zoeken"
       },
       "which": {
         "dashboard": "Het dashboard van welke klas?",
@@ -5434,7 +5437,7 @@
     },
     "companion-build": {
       "reply": {
-        "ask": "Drie snelle tikken en ik laat je een plan zien. Er wordt niets gebouwd tot jij het zegt.",
+        "ask": "{n, plural, =1 {Eén snelle tik} =2 {Twee snelle tikken} other {Drie snelle tikken}} en ik laat je een plan zien. Er wordt niets gebouwd tot jij het zegt.",
         "plan": "Hier is het plan. Het is nog niet gebouwd: tik op Bouw het als het klopt.",
         "building": "Ik bouw het nu. De kaart hieronder laat elke stap zien zodra die gebeurt.",
         "change": "Ik heb je woorden precies zo naar de Builder gestuurd als je ze schreef. Versie {n} wordt gebouwd op de kaart hieronder, en versie {prev} werkt nog terwijl je wacht.",
@@ -5503,6 +5506,11 @@
         "fresh": "Elke keer dat het gespeeld wordt nieuwe opgaven."
       },
       "tell": "Wat ik de Builder vertel",
+      "sends": {
+        "topic": "Onderwerp:",
+        "where": "Waar:",
+        "help": "Hulp:"
+      },
       "build": "Bouw het",
       "change": "Wijzigen",
       "uses": "Gebruikt 1 van de bouwbeurten van vandaag (nog {left})",
@@ -5554,6 +5562,7 @@
         "assign": "Toewijzen",
         "host": "Live starten",
         "big": "Openen in Studio",
+        "bigShort": "Studio",
         "showBig": "In de voorvertoning tonen"
       },
       "asg": {
@@ -9297,7 +9306,7 @@
       "lead": "Games en cursussen waar je iets van leert. Kies een vak, of gewoon een game.",
       "leadGames": "Games waar je iets van leert. Kies een vak, of gewoon een game.",
       "leadStaff": "Dezelfde bibliotheek die je leerlingen zien, met knoppen om toe te wijzen en live te spelen.",
-      "filters": "Games filteren",
+      "filters": "Activiteiten filteren",
       "subject": "Vak",
       "subjects": {
         "all": "Alles",
@@ -12387,7 +12396,6 @@
       "classesN": "{count, plural, one {# klas} other {# klassen}}",
       "waitingN": "{count, plural, one {# antwoord wacht} other {# antwoorden wachten}}",
       "caughtUp": "Alles bijgewerkt",
-      "lessonFolder": "Lessenmap",
       "openClass": "Klas openen",
       "openLive": "Liveles openen",
       "schoolReady": "{school} staat klaar en jij bent de schoolbeheerder. Maak hieronder je eerste klas en voeg je leerlingen toe, open dan de Hub om je eerste les uit te delen. We bekijken je school binnen 1 schooldag en mailen je een korte handleiding.",
@@ -15772,7 +15780,7 @@
     "deleteConfirmForTeachers": "De map ‘{name}’ verwijderen? De lessen erin worden niet verwijderd.",
     "emptyTitle": "Deze map is leeg",
     "emptyText": "Bewaar hier spellen met 📁 Bewaren in map, bij Bouwen of op de pagina van elk spel.",
-    "emptyTextForTeachers": "Bewaar hier lessen met 📁 Bewaren in map, bij Bouwen of op de pagina van elke les.",
+    "emptyTextForTeachers": "Bewaar hier lessen met 📁 Bewaren in map, in Mijn bibliotheek of op de pagina van elke les.",
     "findOomba": "Oomba-spellen zoeken",
     "findOombaForTeachers": "Oomba-lessen zoeken",
     "oombaGame": "Oomba-spel",
@@ -15832,7 +15840,7 @@
     "classEmptyText": "Bouw een spel, of wijs er een toe uit je mappen of de spellen van Oomba.",
     "classEmptyTextForTeachers": "Bouw een les, of wijs er een toe uit je mappen of de Oomba-lessen.",
     "myGamesFolders": "Mijn spellen en mappen",
-    "myGamesFoldersForTeachers": "Lessenmap",
+    "myGamesFoldersForTeachers": "Mijn bibliotheek",
     "assignNote": "Leerlingen zien het op hun klaspagina. Hun scores staan op het tabblad Toegewezen spellen van de klas.",
     "assignNoteForTeachers": "Leerlingen zien hem op hun klaspagina. Hun scores staan op het tabblad Toegewezen lessen van de klas.",
     "errors": {
@@ -17671,6 +17679,47 @@
       "undone": "Uit {folder} gehaald",
       "lifted": "{title} opgepakt. Laat het los op een verzameling om het toe te voegen.",
       "cancelled": "Teruggezet. Er is niets veranderd."
+    }
+  },
+  "toolsHome": {
+    "lead": "Maak iets voor je klas en deel het daarna uit in de Hub of wijs het toe.",
+    "tabs": {
+      "make": "Maken"
+    },
+    "build": {
+      "title": "Maak je eigen activiteit of les",
+      "text": "Beschrijf het, plak een lesplan of upload een pdf. De Bouwer maakt het en je kunt het blijven aanpassen."
+    },
+    "cards": {
+      "figures": {
+        "desc": "Werkbladen en toetsen met exacte figuren, online of op papier.",
+        "go": "Werkblad maken"
+      },
+      "manip": {
+        "desc": "Rekenrekken, MAB-blokjes, breukstroken en meer. Maak opdrachten en laat ze zien.",
+        "go": "Bord openen"
+      },
+      "crossword": {
+        "desc": "Typ je woorden en aanwijzingen. Oomba bouwt het rooster.",
+        "go": "Kruiswoordpuzzel maken"
+      },
+      "mistakeHunt": {
+        "desc": "Een tekst met verstopte fouten die leerlingen zoeken en verbeteren.",
+        "go": "Tekst maken"
+      },
+      "typing": {
+        "desc": "Je eigen typlessen en getimede toetsen.",
+        "go": "Typles maken"
+      },
+      "flashcards": {
+        "desc": "Een stapel kaarten om om te draaien, te koppelen en te overhoren.",
+        "go": "Flitskaarten maken"
+      }
+    },
+    "recent": {
+      "seeAll": "Alles zien",
+      "open": "Openen",
+      "empty": "Nog niets hier. Wat je maakt, komt hier te staan, het nieuwste eerst."
     }
   }
 }

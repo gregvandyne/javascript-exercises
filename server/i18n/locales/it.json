@@ -57,7 +57,7 @@
       "question": "Il Costruttore ha una domanda su “{title}”. <a href=\"{href}\">Aprilo</a>",
       "stopped": "“{title}” si è fermato prima di essere finito. <a href=\"{href}\">Aprilo per continuare</a>",
       "many": "Il Costruttore ha novità su alcuni dei tuoi giochi. <a href=\"{href}\">Vai a I miei giochi</a>",
-      "manyForTeachers": "Il Costruttore ha novità su alcuni dei tuoi giochi. <a href=\"{href}\">Vai alla Cartella delle lezioni</a>"
+      "manyForTeachers": "Il Costruttore ha novità su alcuni dei tuoi giochi. <a href=\"{href}\">Vai alla mia libreria</a>"
     },
     "shortPasswordGrownup": "La password ha meno di {min} caratteri. È meglio <a href=\"{href}\">sceglierne una più lunga</a>."
   },
@@ -4839,7 +4839,10 @@
         "class": "{name}",
         "sheet": "«{name}»",
         "board": "la tavola {name}",
-        "book": "il libro «{name}»"
+        "book": "il libro «{name}»",
+        "toolsMake": "Strumenti didattici",
+        "toolsLibrary": "La mia libreria",
+        "toolsOomba": "Trova lezioni Oomba"
       },
       "which": {
         "dashboard": "La bacheca di quale classe?",
@@ -5434,7 +5437,7 @@
     },
     "companion-build": {
       "reply": {
-        "ask": "Tre tocchi veloci e ti mostro un piano. Non si costruisce niente finché non lo dici tu.",
+        "ask": "{n, plural, =1 {Un tocco veloce} =2 {Due tocchi veloci} other {Tre tocchi veloci}} e ti mostro un piano. Non si costruisce niente finché non lo dici tu.",
         "plan": "Ecco il piano. Non è ancora costruito: tocca Costruiscilo quando ti sembra giusto.",
         "building": "Lo sto costruendo. La scheda qui sotto mostra ogni passaggio mentre succede.",
         "change": "Ho mandato le tue parole al Builder esattamente come le hai scritte. La versione {n} si sta costruendo nella scheda qui sotto, e la versione {prev} funziona ancora mentre aspetti.",
@@ -5503,6 +5506,11 @@
         "fresh": "Problemi nuovi ogni volta che si gioca."
       },
       "tell": "Cosa dirò al Builder",
+      "sends": {
+        "topic": "Argomento:",
+        "where": "Dove:",
+        "help": "Aiuto:"
+      },
       "build": "Costruiscilo",
       "change": "Cambia",
       "uses": "Usa 1 delle costruzioni di oggi (ne restano {left})",
@@ -5554,6 +5562,7 @@
         "assign": "Assegna",
         "host": "Avvia dal vivo",
         "big": "Apri in Studio",
+        "bigShort": "Studio",
         "showBig": "Mostra nell’anteprima"
       },
       "asg": {
@@ -9297,7 +9306,7 @@
       "lead": "Giochi e corsi che insegnano qualcosa. Scegli una materia, o semplicemente un gioco.",
       "leadGames": "Giochi che insegnano qualcosa. Scegli una materia, o semplicemente un gioco.",
       "leadStaff": "La stessa biblioteca che vedono i tuoi studenti, con i pulsanti per assegnare e condurre dal vivo.",
-      "filters": "Filtra i giochi",
+      "filters": "Filtra le attività",
       "subject": "Materia",
       "subjects": {
         "all": "Tutti",
@@ -12387,7 +12396,6 @@
       "classesN": "{count, plural, one {# classe} other {# classi}}",
       "waitingN": "{count, plural, one {# risposta in attesa} other {# risposte in attesa}}",
       "caughtUp": "Tutto in pari",
-      "lessonFolder": "Cartella delle lezioni",
       "openClass": "Apri la classe",
       "openLive": "Apri la lezione dal vivo",
       "schoolReady": "{school} è pronta e tu ne sei l'amministratore. Crea qui sotto la tua prima classe e aggiungi gli studenti, poi apri il suo Hub per distribuire la tua prima lezione. Esamineremo la tua scuola entro 1 giorno di scuola e ti invieremo una breve guida via email.",
@@ -15772,7 +15780,7 @@
     "deleteConfirmForTeachers": "Eliminare la cartella «{name}»? Le sue lezioni non vengono eliminate.",
     "emptyTitle": "Questa cartella è vuota",
     "emptyText": "Salva qui i giochi con 📁 Salva in una cartella, in Crea o sulla pagina di qualsiasi gioco.",
-    "emptyTextForTeachers": "Salva qui le lezioni con 📁 Salva in una cartella, in Crea o sulla pagina di qualsiasi lezione.",
+    "emptyTextForTeachers": "Salva qui le lezioni con 📁 Salva in una cartella, nella mia libreria o sulla pagina di qualsiasi lezione.",
     "findOomba": "Trova giochi Oomba",
     "findOombaForTeachers": "Trova lezioni Oomba",
     "oombaGame": "Gioco Oomba",
@@ -15832,7 +15840,7 @@
     "classEmptyText": "Crea un gioco, oppure assegnane uno dalle tue cartelle o dai giochi di Oomba.",
     "classEmptyTextForTeachers": "Crea una lezione, oppure assegnane una dalle tue cartelle o dalle lezioni di Oomba.",
     "myGamesFolders": "I miei giochi e cartelle",
-    "myGamesFoldersForTeachers": "Cartella delle lezioni",
+    "myGamesFoldersForTeachers": "La mia libreria",
     "assignNote": "Gli alunni lo vedono sulla pagina della loro classe. I loro punteggi sono nella scheda Giochi assegnati della classe.",
     "assignNoteForTeachers": "Gli studenti la vedono nella pagina della classe. I loro punteggi sono nella scheda Lezioni assegnate della classe.",
     "errors": {
@@ -17671,6 +17679,47 @@
       "undone": "Tolto da {folder}",
       "lifted": "{title} preso. Rilascialo su una raccolta per aggiungerlo.",
       "cancelled": "Rimesso al suo posto. Non è cambiato nulla."
+    }
+  },
+  "toolsHome": {
+    "lead": "Crea qualcosa per la tua classe, poi distribuiscilo nell’Hub o assegnalo.",
+    "tabs": {
+      "make": "Crea"
+    },
+    "build": {
+      "title": "Crea la tua attività o lezione",
+      "text": "Descrivila, incolla un piano di lezione o carica un PDF. Il Costruttore la crea e puoi continuare a modificarla."
+    },
+    "cards": {
+      "figures": {
+        "desc": "Schede e verifiche con figure esatte, online o su carta.",
+        "go": "Crea una scheda"
+      },
+      "manip": {
+        "desc": "Pallottolieri, blocchi in base dieci, strisce delle frazioni e altro. Crea attività e mostrale.",
+        "go": "Apri una lavagna"
+      },
+      "crossword": {
+        "desc": "Scrivi le parole e gli indizi. Oomba costruisce la griglia.",
+        "go": "Crea un cruciverba"
+      },
+      "mistakeHunt": {
+        "desc": "Un testo con errori nascosti che gli studenti trovano e correggono.",
+        "go": "Crea un testo"
+      },
+      "typing": {
+        "desc": "Le tue lezioni di dattilografia e prove a tempo.",
+        "go": "Crea una lezione di dattilografia"
+      },
+      "flashcards": {
+        "desc": "Un mazzo di carte da girare, abbinare e ripassare.",
+        "go": "Crea flashcard"
+      }
+    },
+    "recent": {
+      "seeAll": "Vedi tutto",
+      "open": "Apri",
+      "empty": "Non c’è ancora niente. Quello che crei compare qui, dal più recente."
     }
   }
 }

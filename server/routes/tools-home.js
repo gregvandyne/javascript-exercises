@@ -1,0 +1,128 @@
+// Teaching tools (/tools): the one place school staff make things, in place of a Build tab (docs/decisions.md "Teaching
+// tools holds Build and My library"). The teacher's top bar is Classroom · Teaching tools · Live (views/layout.js
+// shellFor); kids, students, grown-ups and the signed-out keep their own Build tab and /build.
+//   GET /tools                     Make: "Build your own activity or lesson" (the Builder's setup steps, /build/new), one
+//                                  card per tool with its own way in, and a preview of My library (search, the type
+//                                  chips, the newest few with Open and Assign, See all)
+//   GET /tools?view=library&...    My library: the shelf exactly as Build drew it (routes/game-shelf.js, the same context:
+//                                  routes/studio.js buildShelfCtx), its filters, search and collections (?folder=) kept
+//   GET /tools?view=oomba&...      Find Oomba lessons: the shelf's Find Oomba side, its filters kept
+// The tab is in the address, so a reload, Back and a shared link keep it; the shelf's own links (public/js/shelf.js)
+// swap its right side in place and keep the tabs in step. /build (and its views) redirect here for staff
+// (routes/studio.js), and /teach/lessons opens My library (routes/lessons.js).
+import { Router } from 'express';
+import { html, raw } from '../views/html.js';
+import { ico } from '../views/icon.js';
+import { page, VERSION } from '../views/layout.js';
+import { coverArt } from '../views/components.js';
+import { requireUser } from '../auth.js';
+import * as S from '../services/schools.js';
+import * as ML from '../services/my-library.js';
+import * as games from '../services/games.js';
+import * as M from '../services/manipulatives.js';
+import { freeToolAccess } from '../services/teacher-tools.js';
+import { slugHidden } from '../services/game-focus.js';
+import { config } from '../config.js';
+import { buildShelfCtx } from './studio.js';
+import { shelf, shelfRedirect, shelfReply } from './game-shelf.js';
+import { toSchoolStep } from './figures.js';
+
+export const router = Router();
+
+/** Who has Teaching tools: school staff (everyone else keeps Build). */
+export const toolsHomeFor = u => !!u && !u.is_guest && !u.banned && S.isSchoolStaff(u);
+/** The tab an address opens: Make, My library (its list and its collections) or Find Oomba lessons. */
+export function tabOf(query = {}) {
+  const v = String(query.view || '');
+  if (v === 'oomba') return 'oomba';
+  return v === 'library' || v === 'all' || query.folder ? 'library' : 'make';
+}
+
+// The tools' small pictures (24px line icons in Ink, on a tile of their own color; the mockup's).
+const SVG = {
+  figures: '<path d="M4 20L18 6v14z"/><path d="M14 20v-4h4"/>',
+  manip: '<path d="M3 8h18M3 16h18"/><circle cx="7" cy="8" r="2" fill="currentColor"/><circle cx="11" cy="8" r="2" fill="currentColor"/><circle cx="7" cy="16" r="2" fill="currentColor"/>',
+  crossword: '<rect x="3" y="3" width="6" height="6"/><rect x="9" y="3" width="6" height="6"/><rect x="9" y="9" width="6" height="6"/><rect x="9" y="15" width="6" height="6"/><rect x="15" y="9" width="6" height="6"/>',
+  mistakeHunt: '<path d="M4 7h10M4 12h16M4 17h8"/><circle cx="18" cy="17" r="3"/>',
+  typing: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
+  flashcards: '<rect x="3" y="7" width="14" height="12" rx="2"/><path d="M7 4h12a2 2 0 012 2v9"/>',
+  plus: '<path d="M12 5v14M5 12h14"/>',
+};
+const svg = (k, size = 26) => raw(`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${k === 'plus' ? 3 : 2.2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${SVG[k]}</svg>`);
+
+/**
+ * The tools on Make, each with its own way in (the create entry point each tool already has):
+ *   Figures        /figures/worksheets/new (the worksheet builder, as the Figures menu's "Start from scratch")
+ *   Manipulatives  /manipulatives (its boards; a new board starts there)
+ *   Crossword, Mistake Hunt, Typing Zoo, Flashcards: the game itself (/play/<slug>), whose first screen has its own
+ *                  "Make your own" builder for teachers (Make a crossword, Make a passage set, Write a lesson, Make a
+ *                  set: BRB.canMake). None of them opens straight into its builder from an address.
+ * A tool is left out where its switch is off (FIGURES=0, MANIPULATIVES=0) or the game is hidden (services/game-focus.js).
+ */
+function toolCards(req) {
+  const t = req.t, u = req.user;
+  const game = slug => { const g = games.getGameBySlug(slug); return g && !slugHidden(slug) ? games.localizeGame(g, req.locale).title : null; };
+  const list = [
+    freeToolAccess(u, config.figures) && { key: 'figures', name: t('figures.tools.figures'), href: '/figures/worksheets/new', tile: 'mint' },
+    M.canHost(u) && { key: 'manip', name: t('figures.tools.manipulatives'), href: '/manipulatives', tile: 'spark' },
+    ...[['crossword', 'crossword', 'soft'], ['mistakeHunt', 'mistake-hunt', 'bad'], ['typing', 'typing-zoo', 'sparksoft'], ['flashcards', 'flashcards', 'soft']]
+      .map(([key, slug, tile]) => { const name = game(slug); return name && { key, name, href: `/play/${slug}`, tile }; }),
+  ].filter(Boolean);
+  return list.map(c => html`<article class="tls-tool" data-tool="${c.key}">
+      <span class="tls-ico tls-ico-${c.tile}">${svg(c.key)}</span>
+      <h3 class="tls-name" dir="auto">${c.name}</h3>
+      <p class="tls-desc">${t(`toolsHome.cards.${c.key}.desc`)}</p>
+      <a class="btn btn-primary tls-go" href="${c.href}">${t(`toolsHome.cards.${c.key}.go`)}</a></article>`);
+}
+
+/** My library's preview on Make: its search and type chips (both open the My library tab), the newest few things with
+ *  Open and Assign (its own Assign page, or the thing's page, which has its Assign), and See all. */
+function libraryPreview(req) {
+  const t = req.t, u = req.user;
+  const r = ML.libraryOf(u, { type: 'all', limit: 5, t, locale: req.locale });
+  const libHref = type => (type && type !== 'all' ? `/tools?view=library&type=${encodeURIComponent(type)}` : '/tools?view=library');
+  const cover = it => (it.kind === 'game' ? coverArt(it.row, 'ml-thumb', { draft: !it.readOnly && !it.row.published_version_id })
+    : it.kind === 'activity' ? coverArt({ source: 'seed', slug: it.row.slug, icon: it.row.icon, cover: it.row.cover }, 'ml-thumb')
+      : html`<span class="ml-ico ml-k-${it.kind}">${ico(it.icon, { size: 30 })}</span>`);
+  const row = it => html`<li class="tls-row" data-kind="${it.kind}">
+      <a class="ml-cover" href="${it.openHref}" tabindex="-1" aria-hidden="true">${cover(it)}</a>
+      <span class="tls-row-t"><a class="tls-row-name" href="${it.openHref}" dir="auto">${it.title}</a><span class="tls-row-sub" dir="auto">${[it.subtitle, t('myLibrary.changed', { when: req.fmt.ago(it.updatedAt) })].filter(Boolean).join(' · ')}</span></span>
+      <span class="tls-row-acts"><a class="btn" href="${it.openHref}">${t('toolsHome.recent.open')}<span class="sr-only">: ${it.title}</span></a>${it.assignable ? html`<a class="btn btn-primary" href="${it.assignHref || it.openHref}">${t('folders.assign')}<span class="sr-only">: ${it.title}</span></a>` : ''}</span></li>`;
+  return html`<section class="panel tls-lib" aria-labelledby="tls-lib-h">
+    <div class="tls-lib-head"><h2 id="tls-lib-h">${t('myLibrary.title')}</h2>
+      <form class="tls-lib-q" method="get" action="/tools" role="search"><input type="hidden" name="view" value="library">
+        <label class="sr-only" for="tls-q">${t('myLibrary.search')}</label>
+        <input class="input" id="tls-q" type="search" name="q" placeholder="${t('myLibrary.search')}" autocomplete="off" enterkeyhint="search"></form>
+      <a class="tls-seeall" href="/tools?view=library">${t('toolsHome.recent.seeAll')}</a></div>
+    <div class="chips tls-chips" role="group" aria-label="${t('myLibrary.filters')}">${r.filters.map(f => html`<a class="chip${f.key === 'all' ? ' on' : ''}" href="${libHref(f.key)}">${t(`myLibrary.types.${f.key}`)}</a>`)}</div>
+    ${r.items.length ? html`<ul class="tls-rows">${r.items.map(row)}</ul>` : html`<p class="muted tls-none">${t('toolsHome.recent.empty')}</p>`}
+  </section>`;
+}
+
+router.get('/tools', requireUser, (req, res) => {
+  const t = req.t, u = req.user;
+  if (!toolsHomeFor(u)) {
+    // A teacher account with no school yet: the sign-up's school step, as the tools themselves (routes/figures.js).
+    if (toSchoolStep(req, res)) return;
+    const qs = new URLSearchParams(Object.entries(req.query).filter(([, v]) => typeof v === 'string')).toString();
+    return res.redirect(302, qs ? `/build?${qs}` : '/build');
+  }
+  const tab = tabOf(req.query);
+  const tabs = [['make', '/tools', t('toolsHome.tabs.make')], ['library', '/tools?view=library', t('myLibrary.title')], ['oomba', '/tools?view=oomba', t('folders.findOomba')]];
+  const head = html`<div class="tls-head"><div class="tls-title"><h1>${t('nav.tools')}</h1><p class="tls-lead">${t('toolsHome.lead')}</p></div>
+    <nav class="seg tls-tabs" aria-label="${t('nav.tools')}">${tabs.map(([k, href, label]) => html`<a href="${href}" data-tools-tab="${k}"${k === tab ? raw(' aria-current="page"') : ''}>${label}</a>`)}</nav></div>`;
+  const css = raw(`<link rel="stylesheet" href="/css/studio.css?v=${VERSION}"><link rel="stylesheet" href="/css/tools-home.css?v=${VERSION}">`);
+  const opts = { title: t('nav.tools'), active: 'tools', head: css };
+  if (tab === 'make') {
+    const body = html`${head}
+      <section class="tls-make" aria-label="${t('toolsHome.tabs.make')}"><div class="tls-grid">
+        <a class="tls-build" href="/build/new"><span class="tls-build-plus">${svg('plus', 32)}</span><span class="tls-build-t"><span class="tls-name">${t('toolsHome.build.title')}</span><span class="tls-build-d">${t('toolsHome.build.text')}</span></span></a>
+        ${toolCards(req)}</div></section>
+      ${libraryPreview(req)}`;
+    return page(req, res, { ...opts, body });
+  }
+  // My library and Find Oomba lessons: Build's shelf, at this address (its links and forms stay on /tools).
+  const ctx = { ...buildShelfCtx(req, '/tools'), tabs: true };
+  if (shelfRedirect(req, res, ctx) || shelfReply(req, res, ctx)) return;
+  page(req, res, { ...opts, body: html`${head}${shelf(req, ctx)}`, scripts: ['/js/build.js', '/js/shelf.js'] });
+});
