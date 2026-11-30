@@ -966,7 +966,7 @@
    "server/services/companion-actions/made.js": "be1dd268ca3e59f7",
    "server/services/companion-actions/shared.js": "205ada42ad62dd2d",
    "server/services/companion-book.js": "6827cca280eefd97",
-   "server/services/companion-build.js": "dbd89e58b0d1c5db",
+   "server/services/companion-build.js": "6529cf3e3aa622ae",
    "server/services/companion-games.js": "12a3d55c70aa7468",
    "server/services/companion-help.js": "a85b7b76f423db64",
    "server/services/companion-make.js": "f3c0c6f5b5a44894",

@@ -19188,3 +19188,36 @@ scan" and worried that it meant a safety problem, or a glitch. It meant neither.
 - Tests: tests/unit/companion-build.test.js (the repair loop, step by step, and the high-water mark),
   tests/unit/companion-build-browser.test.js (the card through a repair loop, the still picture playing full screen, the
   buttons at a 360px and a 560px chat), tests/unit/companion-studio-browser.test.js (the Laptop size).
+
+## Builder in the chat: the plan card says what it sends (30 Nov)
+
+An audit on staging (e607a80f8) of "A quiz game on devices" -> "On their own" -> "Show me the plan" -> "Build it" found
+four small things in the build flow.
+
+- **The count matches the card.** The reply said "Three quick taps" over a card with one question (what and where were
+  in the words, so only "How much help?" was left). `reply.ask` now takes the count of the questions the card shows
+  (`shownCount`: the asked ones, only "What should I make?" once a lesson plan is picked; askHtml draws the same):
+  "One quick tap", "Two quick taps" or "Three quick taps" (12 locales, an ICU plural with `=1`/`=2`). Change on a plan
+  card asks all three again and says three. Found on the way: when the AI said a lesson plan (`what`), the card was left with no question it would show; startBuild now sends that to makeLesson.
+- **Picks are kept on the card's turn.** A pick was only in the page (`S.picks`), so a reload lost it and left Show me
+  the plan disabled. Each tap now also sends `buildPick` ("help:own"): the server writes it into the card's own
+  `pick` on its turn (markNote, one transaction, no new turn; only a question the card asks, only while it asks; a pick
+  that lands after Show me the plan changes nothing). A reload draws it picked and Show me the plan ready.
+- **"What I'll tell the Builder" says everything it sends.** The box held only the teacher's words; the topic, grade
+  and help went to the Builder in the plan (planNote's Teaches, Grade and Help lines) without being shown. The plan
+  card now carries `sends`, read back from the very plan `builderPlan` makes (`sendsOf`: the topic, the grade, where
+  they play and the help), so the summary and what is sent cannot differ, and lists it above the words (Topic:, the
+  grade, Where:, Help:; kept on the sent card). The topic is the card's, already scrubbed of students' names; nothing
+  new goes to any AI.
+- **Open in Studio stays on one line.** In a tile about 100px wide "Open in Studio" wrapped. The label now has a short
+  form, `btn.bigShort` ("Studio"; "Estúdio", "Студия", "スタジオ", "סטודיו", "الاستوديو"), shown by a container query on the
+  button itself when the full one would wrap (under 150px for a tile with the icon over the label, under 180px with the
+  icon beside it: the longest full label, Russian, is about 132px). The full "Open in Studio" stays the button's name
+  for a screen reader; the ↗️ icon and the short name keep it clear where it goes.
+- **Guidance.** Oomba's system prompt and the startBuild description say the card asks only what the words did not
+  say, picks stay on it, and the plan says the topic, grade, where and help it sends; the build card line says Open in
+  Studio reads just Studio on a narrow chat. The chat-actions note and lock were re-recorded (`npm run guidance:sync`).
+- Tests: tests/unit/companion-build.test.js (the count, one, two and three, in German and Japanese too; picks kept and
+  refused; the summary equals the plan the Builder got, on the board too, never a name), tests/unit/
+  companion-build-browser.test.js (the pick survives a reload with Show me the plan ready, the summary, and Open in
+  Studio on one line at a 360px chat in English, German, Russian and French).

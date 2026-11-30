@@ -5834,7 +5834,7 @@
     },
     "companion-build": {
       "reply": {
-        "ask": "Three quick taps and I'll show you a plan. Nothing is built until you say so.",
+        "ask": "{n, plural, =1 {One quick tap} =2 {Two quick taps} other {Three quick taps}} and I'll show you a plan. Nothing is built until you say so.",
         "plan": "Here is the plan. It isn't built yet: tap Build it when it looks right.",
         "building": "Building it now. The card below shows each step as it happens.",
         "change": "I sent your words to the Builder exactly as you wrote them. Version {n} is building on the card below, and version {prev} still works while you wait.",
@@ -5903,6 +5903,11 @@
         "fresh": "A fresh set of problems each time it is played."
       },
       "tell": "What I'll tell the Builder",
+      "sends": {
+        "topic": "Topic:",
+        "where": "Where:",
+        "help": "Help:"
+      },
       "build": "Build it",
       "change": "Change",
       "uses": "Uses 1 of today's builds ({left} left)",
@@ -5954,6 +5959,7 @@
         "assign": "Assign",
         "host": "Host live",
         "big": "Open in Studio",
+        "bigShort": "Studio",
         "showBig": "Show in the preview"
       },
       "asg": {
