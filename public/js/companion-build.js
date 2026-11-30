@@ -189,7 +189,9 @@ function lineOf(g) {
 }
 /** Host live, only for a game that can be played live: live play for games made in the Builder stays hidden for now
  *  (the server's card says live: true only when it can be; docs/decisions.md "Builder in the chat and Studio: audit 6"). */
-const hostBtn = j => (j.game && j.game.live === true ? `<a class="btn btn-sm" href="/live?game=${encodeURIComponent(j.gameId)}">${ic('📡', 16)} ${esc(L('btn.host'))}</a>` : '');
+// (live games start in the class's Hub: /live?game= takes the teacher there with it ready; docs/decisions.md "Live games
+// start in the Hub")
+const hostBtn = j => (j.game && j.game.live === true ? `<a class="btn btn-sm" href="/live?game=${encodeURIComponent(j.gameId)}" title="${esc(L('btn.hostHubHint'))}">${ic('📡', 16)} ${esc(L('btn.hostHub'))}</a>` : '');
 /** The done card's buttons: the one main action across the card, then the others in an even grid (2 side by side, 3 as
  *  three tiles, 4 as two rows of two, or one row of four on a wide chat), so no button is ever left alone on a row
  *  (the owner, 30 Nov 2026: "Open big" wrapped alone onto a second row). */

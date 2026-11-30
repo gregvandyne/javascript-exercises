@@ -7,7 +7,7 @@
 // LIVE_SHOTS=<dir> saves the screenshots.
 import { test, expect } from '@playwright/test';
 import path from 'node:path';
-import { login, ownIp, liveStep, openLiveRoom, autoAnswer, answerDialog } from './helpers.js';
+import { login, ownIp, liveStep, answerDialog, hostInHub } from './helpers.js';
 import { frameProblems, pageScrollsSideways } from './frame-fit.js';
 
 const SHOTS = process.env.LIVE_SHOTS || '';
@@ -70,24 +70,17 @@ test('a live room: host and four players on phones, two teams, keypads and keybo
   // a room another test left open (a failed one) is ended first, so this one starts clean
   const mine = await (await host.request.get('/api/live/mine')).json();
   if (mine.sid) { await host.goto(mine.host); await host.locator('#lv-controls [data-lv-act="end"]:not([hidden])').click(); await answerDialog(host); await expect.poll(async () => (await (await host.request.get('/api/live/mine')).json()).sid || null).toBe(null); }
-  // the landing: Tug of Math with its grade (sample questions) and length; no teams row, no question set
-  await host.goto('/live');
-  await host.locator('label.lv-pick', { has: host.locator('input[value="mode:tug"]') }).click();
-  await liveStep(host, 'questions');
-  await expect(host.locator('#lv-tug-opts')).toBeVisible();
-  await expect(host.locator('#lv-sets')).toBeHidden();
-  await expect(host.locator('#lv-teams-landing')).toBeHidden();
-  await host.selectOption('#lv-tug-grade', '2');
-  await expect(host.locator('#lv-tug-sample')).toContainText(/[+−]/);
-  await host.selectOption('#lv-tug-len', '120');
-  await liveStep(host, 'who');
-  await host.locator('input[name="audience"][value="open"]').check();
-  // DemoTeacher may still host a game an earlier spec left open (tts.spec.js): "Replace it?" yes, as a teacher starting
-  // a new game would answer (Playwright's default answer is no, which goes back to that old game).
-  await autoAnswer(host);
-  await openLiveRoom(host);
-  await host.waitForURL(/\/live\/host\//);
-  const code = (await host.locator('#lv-code').textContent()).replace(/\s/g, '');
+  // the setup, in the class's Hub layer (docs/decisions.md "Live games start in the Hub"): Tug of Math with its grade
+  // (sample questions) and length; no teams row, no question set. Share gives the code to the players (guests).
+  const { code } = await hostInHub(host, 'mode=tug', async ui => {
+    await liveStep(ui, 'questions');
+    await expect(ui.locator('#lv-tug-opts')).toBeVisible();
+    await expect(ui.locator('#lv-sets')).toBeHidden();
+    await expect(ui.locator('#lv-teams-landing')).toBeHidden();
+    await ui.locator('#lv-tug-grade').selectOption('2');
+    await expect(ui.locator('#lv-tug-sample')).toContainText(/[+−]/);
+    await ui.locator('#lv-tug-len').selectOption('120');
+  });
   await expect(host.locator('#lv-controls [data-lv-act="next"]')).toHaveCount(0);
   const ps = [];
   for (let i = 0; i < 4; i++) ps.push(await player(browser, code));

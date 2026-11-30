@@ -479,11 +479,12 @@ test('the invite on phones (390): nobody is moved; a banner with Join for as lon
   assert.ok(s && s.mode === 'board' && s.audience === 'class');
   const host = T.page.frameLocator('.hr-liveframe');
   await host.locator('#lv-joinbox').waitFor();
-  // the host screen in Homeroom: students tap Join on their desks; the code stays, small, for anyone not in Homeroom
+  // the host screen in Homeroom: students tap Join on their desks; no code here (one place for it: the layer's Share,
+  // docs/decisions.md "Live games start in the Hub")
   assert.match(await host.locator('.lv-hrjoin').innerText(), /tap Join on their desks/);
-  assert.equal(await host.locator('#lv-joinbox.is-hr').count(), 1);
-  const qr = await host.locator('#lv-qr').boundingBox();
-  assert.ok(qr.width <= 100, `a small QR (${qr.width})`);
+  assert.equal(await host.locator('#lv-joinbox.is-hr.is-hrnocode').count(), 1);
+  assert.equal(await host.locator('#lv-qr').isVisible(), false, 'no QR in the layer');
+  assert.match(await host.locator('#lv-hrshare').innerText(), /Use Share at the top/);
   // neither is moved: both see the banner, and Ben's open game is still there
   for (const X of [A, B]) {
     await X.page.waitForSelector('#hd-lgbar [data-lgjoin]', { timeout: 15000 });
@@ -649,9 +650,12 @@ test('every Live games card opens the game\'s own board while the class joins, n
   await T.ctx.close();
 });
 
-test('the standalone /live pages are as before outside Homeroom: chrome, no framing', { timeout: 60000 }, async t => {
+test('the /live pages outside Homeroom\'s frame: chrome, no framing; /live itself goes to the Hub (docs/decisions.md "Live games start in the Hub")', { timeout: 60000 }, async t => {
   if (skip) return t.skip(skip);
-  const T = await open(teacher, `/live?mode=board&class=${cls.id}`, LAPTOP);
+  const H0 = await open(teacher, `/live?mode=board&class=${cls.id}`, LAPTOP);
+  await H0.page.waitForURL(/\/class\/[^/]+\/hub/);
+  await H0.ctx.close();
+  const T = await open(teacher, `/live?mode=board&class=${cls.id}&in=hr`, LAPTOP);
   await T.page.waitForSelector('#lv-new');
   assert.ok(await T.page.locator('footer.foot').count() >= 1, 'the site footer');
   const r = await T.page.evaluate(async () => { const x = await fetch(location.href); return { csp: x.headers.get('content-security-policy'), xfo: x.headers.get('x-frame-options') }; });

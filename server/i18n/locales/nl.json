@@ -5319,7 +5319,8 @@
             "done": "Het livespel voor {class} is open: leerlingen doen mee via hun klaspagina.",
             "open": "Het scherm voor de spelleider openen",
             "results": "De resultaten komen op de voortgangspagina van de klas zodra het spel gespeeld en beëindigd is.",
-            "progress": "Voortgang van de klas bekijken"
+            "progress": "Voortgang van de klas bekijken",
+            "openHub": "Openen in de Hub"
           },
           "end": {
             "ask": "Het livespel “{title}” stoppen?",
@@ -5594,7 +5595,9 @@
         "host": "Live starten",
         "big": "Openen in Studio",
         "bigShort": "Studio",
-        "showBig": "In de voorvertoning tonen"
+        "showBig": "In de voorvertoning tonen",
+        "hostHub": "Een livespel starten",
+        "hostHubHint": "Livespellen start je in de Hub van je klas"
       },
       "asg": {
         "noClass": "Je hebt nog geen klas om het aan toe te wijzen. Maak eerst een klas en tik dan opnieuw op Toewijzen.",
@@ -6513,7 +6516,16 @@
       "joinedOf": "{count} van {total} in de Hub doen mee",
       "notYet": "Nog niet mee",
       "inGame": "In {title}",
-      "notSelect": "Live-lessen start je, je deelt ze niet uit. Zet Selecteren uit om er een te starten."
+      "notSelect": "Live-lessen start je, je deelt ze niet uit. Zet Selecteren uit om er een te starten.",
+      "share": "Delen",
+      "shareTitle": "Anderen laten meedoen",
+      "shareText": "Iedereen met deze link of code kan meedoen, ook mensen buiten de klas, zoals een gastspreker of een andere klas. Spelers zien alleen bijnamen.",
+      "shareCode": "Of ga naar {at} en typ de code",
+      "shareLink": "Link om mee te doen",
+      "shareCopy": "Link kopiëren",
+      "shareCopied": "Link gekopieerd",
+      "shareDesks": "Je leerlingen doen nog steeds mee vanaf hun tafel, zonder code.",
+      "shareClose": "Sluiten"
     },
     "homeroom-multi": {
       "selected": "{count} geselecteerd",
@@ -6618,7 +6630,7 @@
       "aideSuspended": "Opgeschort: niet op deze school",
       "renew": "Verlengen",
       "renewAide": "{name} met een jaar verlengen",
-      "aidesLead": "Een assistent helpt in de Hub van deze klas. Die moet bij het personeel van je school horen en heeft het Leerkrachtabonnement niet nodig. De toegang stopt na een jaar, tenzij je hem verlengt.",
+      "aidesLead": "Een assistent helpt in de Hub van deze klas. Die moet bij het personeel van je school horen. De toegang stopt na een jaar, tenzij je hem verlengt.",
       "inviteMade": "Stuur deze link naar je assistent. Die opent hem ingelogd met een eigen personeelsaccount van je school.",
       "att": {
         "hint": "Aanwezig betekent in het lokaal: je ziet het scherm tijdens de live les. Afwezige tafels tellen niet mee; hun opdrachten wachten op hen.",
@@ -10109,7 +10121,8 @@
       "read": "Vraag voorlezen",
       "away": "{count} niet verbonden",
       "startEmpty": "Er doet nog niemand mee. Toch starten?",
-      "startAnyway": "Toch starten"
+      "startAnyway": "Toch starten",
+      "hrShare": "Doet er iemand van buiten de klas mee? Gebruik Delen bovenaan."
     },
     "landing": {
       "title": "Een livespel leiden",
@@ -11144,6 +11157,13 @@
         "who": "Wie mag meedoen",
         "teams": "Teams"
       }
+    },
+    "start": {
+      "pickTitle": "Welke klas?",
+      "pickLead": "Livespellen start je in de Hub van je klas. Kies de klas die speelt.",
+      "noneTitle": "Een livespel starten",
+      "noneLead": "Livespellen start je in de Hub van je klas, waar je leerlingen meedoen vanaf hun tafel. Maak eerst een klas en start dan een livespel vanuit de Hub.",
+      "makeClass": "Klas maken"
     }
   },
   "match": {
@@ -17757,6 +17777,11 @@
       "flashcards": {
         "desc": "Een stapel kaarten om om te draaien, te koppelen en te overhoren.",
         "go": "Flitskaarten maken"
+      },
+      "liveQuestions": {
+        "name": "Vragen voor livespellen",
+        "desc": "Vragensets voor de livespellen die je in de Hub start. Maak ze zelf, of laat Oomba ze opstellen uit je aantekeningen.",
+        "go": "Mijn vragensets"
       }
     },
     "recent": {

@@ -5319,7 +5319,8 @@
             "done": "Das Live-Spiel für {class} ist offen: Die Kinder treten über ihre Klassenseite bei.",
             "open": "Spielleitung öffnen",
             "results": "Die Ergebnisse kommen auf die Fortschrittsseite der Klasse, sobald das Spiel gespielt und beendet ist.",
-            "progress": "Fortschritt der Klasse ansehen"
+            "progress": "Fortschritt der Klasse ansehen",
+            "openHub": "Im Hub öffnen"
           },
           "end": {
             "ask": "Das Live-Spiel „{title}“ beenden?",
@@ -5594,7 +5595,9 @@
         "host": "Live starten",
         "big": "Im Studio öffnen",
         "bigShort": "Studio",
-        "showBig": "In der Vorschau zeigen"
+        "showBig": "In der Vorschau zeigen",
+        "hostHub": "Live-Spiel starten",
+        "hostHubHint": "Live-Spiele starten im Hub deiner Klasse"
       },
       "asg": {
         "noClass": "Du hast noch keine Klasse, der du es zuweisen kannst. Lege zuerst eine Klasse an und tippe dann noch einmal auf Zuweisen.",
@@ -6513,7 +6516,16 @@
       "joinedOf": "{count} von {total} im Hub dabei",
       "notYet": "Noch nicht dabei",
       "inGame": "In {title}",
-      "notSelect": "Live-Lektionen werden geleitet, nicht ausgeteilt. Schalten Sie Auswählen aus, um eine zu starten."
+      "notSelect": "Live-Lektionen werden geleitet, nicht ausgeteilt. Schalten Sie Auswählen aus, um eine zu starten.",
+      "share": "Teilen",
+      "shareTitle": "Andere mitspielen lassen",
+      "shareText": "Alle mit diesem Link oder Code können mitspielen, auch Personen außerhalb der Klasse, zum Beispiel ein Gast oder eine andere Klasse. Alle sehen nur Spitznamen.",
+      "shareCode": "Oder gehe auf {at} und gib den Code ein",
+      "shareLink": "Link zum Beitreten",
+      "shareCopy": "Link kopieren",
+      "shareCopied": "Link kopiert",
+      "shareDesks": "Deine Klasse tritt weiter von den Plätzen aus bei, ohne Code.",
+      "shareClose": "Schließen"
     },
     "homeroom-multi": {
       "selected": "{count} ausgewählt",
@@ -6618,7 +6630,7 @@
       "aideSuspended": "Ausgesetzt: nicht an dieser Schule",
       "renew": "Verlängern",
       "renewAide": "{name} um ein Jahr verlängern",
-      "aidesLead": "Eine Hilfskraft hilft im Hub dieser Klasse. Sie muss zum Personal deiner Schule gehören und braucht den Lehrkraft-Tarif nicht. Ihr Zugang endet nach einem Jahr, wenn du ihn nicht verlängerst.",
+      "aidesLead": "Eine Hilfskraft hilft im Hub dieser Klasse. Sie muss zum Personal deiner Schule gehören. Ihr Zugang endet nach einem Jahr, wenn du ihn nicht verlängerst.",
       "inviteMade": "Schick diesen Link an deine Hilfskraft. Sie öffnet ihn angemeldet mit ihrem eigenen Mitarbeiterkonto deiner Schule.",
       "att": {
         "hint": "Da heißt im Raum: Du siehst den Bildschirm im Live-Unterricht. Abwesende Plätze zählen nicht mit; ihre Aufgaben warten auf sie.",
@@ -10109,7 +10121,8 @@
       "read": "Frage vorlesen",
       "away": "{count} getrennt",
       "startEmpty": "Es ist noch niemand beigetreten. Trotzdem starten?",
-      "startAnyway": "Trotzdem starten"
+      "startAnyway": "Trotzdem starten",
+      "hrShare": "Spielt jemand außerhalb der Klasse mit? Nutze oben Teilen."
     },
     "landing": {
       "title": "Live-Spiel leiten",
@@ -11144,6 +11157,13 @@
         "who": "Wer darf mitspielen",
         "teams": "Teams"
       }
+    },
+    "start": {
+      "pickTitle": "Welche Klasse?",
+      "pickLead": "Live-Spiele starten im Hub deiner Klasse. Wähle die Klasse, die spielt.",
+      "noneTitle": "Live-Spiel starten",
+      "noneLead": "Live-Spiele starten im Hub deiner Klasse. Dort treten deine Schülerinnen und Schüler von ihren Plätzen aus bei. Lege zuerst eine Klasse an und starte dann ein Live-Spiel in ihrem Hub.",
+      "makeClass": "Klasse anlegen"
     }
   },
   "match": {
@@ -17757,6 +17777,11 @@
       "flashcards": {
         "desc": "Ein Kartenstapel zum Umdrehen, Zuordnen und Abfragen.",
         "go": "Karteikarten erstellen"
+      },
+      "liveQuestions": {
+        "name": "Fragen für Live-Spiele",
+        "desc": "Fragensets für die Live-Spiele, die du im Hub startest. Erstelle eigene oder lass Oomba sie aus deinen Notizen entwerfen.",
+        "go": "Meine Fragensets"
       }
     },
     "recent": {

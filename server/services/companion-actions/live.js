@@ -9,6 +9,8 @@ import * as A from '../classlive-access.js';
 import * as QL from '../quick-live.js';
 import { SUBJECTS, LEVELS } from '../../live/bank/index.js';
 import { no, clean, whichClass, className, P, CLASS_REF } from './shared.js';
+import { canUseClass as hubFor } from '../homeroom.js';
+import { hubLive } from '../live-start.js';
 
 const OFF = 'Live games are not available here.';
 const canTeach = (u, c) => !!c && !c.archived_at && S.teaches(u, c.id);
@@ -19,10 +21,15 @@ function hostWhy(u, classId) {
   if (!LS.liveOn() || !A.canHost(u)) return OFF;
   if (classId && !canTeach(u, S.getClass(classId))) return 'That is not one of the teacher\'s classes any more.';
   const old = LS.hostSession(u.id);
-  if (old && old.phase !== 'ended') return 'The teacher has a live game open already: they end it (or go back to it at /live) first.';
+  if (old && old.phase !== 'ended') return 'The teacher has a live game open already: they end it (or go back to it in the class\'s Hub, where it is the live pill) first.';
   return '';
 }
-const hostLink = (sid, t) => ({ href: `/live/host/${encodeURIComponent(sid)}`, label: t('js.companion.act.live.host.open'), primary: true });
+// Live games start in the Hub (docs/decisions.md "Live games start in the Hub"): the card opens the class's Hub with the
+// game's layer open (its host screen), where the class has a Hub for this teacher; else the host screen itself.
+const hostLink = (u, classId, sid, t) => {
+  const c = S.getClass(classId);
+  return c && hubFor(u, c) ? { href: hubLive(c.id), label: t('js.companion.act.live.host.openHub'), primary: true } : { href: `/live/host/${encodeURIComponent(sid)}`, label: t('js.companion.act.live.host.open'), primary: true };
+};
 
 export default [
   // POST /api/live/quick: QL.openQuick (the bank's questions by subject and level; the modes of QL.quickModes(), which
@@ -30,7 +37,7 @@ export default [
   // nobody has started it; once the game has begun it is ended on the host page instead.
   {
     id: 'hostLive', area: 'live', risk: 'students', warn: 'host', undoable: true, dry: false,
-    label: 'Open a quick live game for a class (ready questions from the question bank; the class\'s students join from their class page).',
+    label: 'Open a live game for a class (ready questions from the question bank; the class\'s students join from their desks in its Hub, or their class page). Live games start in the class\'s Hub: the card opens it there.',
     params: {
       classRef: CLASS_REF,
       game: P('Optional: the live game, only when the teacher named one (the app says what is on offer).'),
@@ -50,7 +57,7 @@ export default [
       const { mode, subject, level } = QL.quickPlan(u, w.c, { mode: p.game, subject: p.topic, level: p.level });
       return {
         data: { classId: w.c.id, pick: { mode, subject, level }, lang: ctx.lang || 'en' },
-        ai: `Open a quick live game for ${clean(ctx, w.c.name)}: ${mode}, ${subject}, level ${level}, ${QL.QUICK_COUNT} questions. The class's students join from their class page. Say "hosting a live game" (never a lesson): its results reach the class's Progress page only once it is played and ended, so never say they are saved or there now.`,
+        ai: `Open a live game for ${clean(ctx, w.c.name)}: ${mode}, ${subject}, level ${level}, ${QL.QUICK_COUNT} questions. The class's students join from their desks in the class's Hub (or their class page), and the card opens it in the Hub. Say "hosting a live game" (never a lesson): its results reach the class's Progress page only once it is played and ended, so never say they are saved or there now.`,
       };
     },
     check: (u, d) => hostWhy(u, d.classId),
@@ -65,7 +72,7 @@ export default [
     },
     // Chat audit 3: the Progress page said "No live games" after this; a room's results are saved when it is played and
     // ended (classlive-results.js save), and the page shows an open room meanwhile. The card says so.
-    doneView: (u, d, t) => ({ lines: [t('js.companion.act.live.host.done', { class: className(d.classId) }), t('js.companion.act.live.host.results')], links: [hostLink(d.sid, t), { href: `/class/${encodeURIComponent(d.classId)}/progress#live-games`, label: t('js.companion.act.live.host.progress') }] }),
+    doneView: (u, d, t) => ({ lines: [t('js.companion.act.live.host.done', { class: className(d.classId) }), t('js.companion.act.live.host.results')], links: [hostLink(u, d.classId, d.sid, t), { href: `/class/${encodeURIComponent(d.classId)}/progress#live-games`, label: t('js.companion.act.live.host.progress') }] }),
     // Only a room nobody has started yet: a game being played is ended on the host page.
     undo(u, d) {
       const s = LS.get(d.sid);

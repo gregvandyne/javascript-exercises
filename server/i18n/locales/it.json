@@ -5319,7 +5319,8 @@
             "done": "Il gioco dal vivo di {class} è aperto: gli studenti entrano dalla pagina della loro classe.",
             "open": "Apri lo schermo di chi conduce",
             "results": "I risultati vanno nella pagina Progressi della classe quando il gioco è stato giocato e chiuso.",
-            "progress": "Vedi i progressi della classe"
+            "progress": "Vedi i progressi della classe",
+            "openHub": "Apri nell’Hub"
           },
           "end": {
             "ask": "Chiudere il gioco dal vivo “{title}”?",
@@ -5594,7 +5595,9 @@
         "host": "Avvia dal vivo",
         "big": "Apri in Studio",
         "bigShort": "Studio",
-        "showBig": "Mostra nell’anteprima"
+        "showBig": "Mostra nell’anteprima",
+        "hostHub": "Avvia un gioco dal vivo",
+        "hostHubHint": "I giochi dal vivo partono dall’Hub della tua classe"
       },
       "asg": {
         "noClass": "Non hai ancora una classe a cui assegnarlo. Crea prima una classe, poi tocca di nuovo Assegna.",
@@ -6513,7 +6516,16 @@
       "joinedOf": "{count} collegati su {total} nell’Hub",
       "notYet": "Non ancora entrato",
       "inGame": "In {title}",
-      "notSelect": "Le lezioni dal vivo si conducono, non si distribuiscono. Disattiva Seleziona per avviarne una."
+      "notSelect": "Le lezioni dal vivo si conducono, non si distribuiscono. Disattiva Seleziona per avviarne una.",
+      "share": "Condividi",
+      "shareTitle": "Fai unire altre persone",
+      "shareText": "Chiunque abbia questo link o codice può unirsi, anche chi non è della classe, come un ospite o un’altra classe. I giocatori vedono solo soprannomi.",
+      "shareCode": "Oppure vai su {at} e scrivi il codice",
+      "shareLink": "Link per unirsi",
+      "shareCopy": "Copia link",
+      "shareCopied": "Link copiato",
+      "shareDesks": "I tuoi studenti si uniscono sempre dal loro banco, senza codice.",
+      "shareClose": "Chiudi"
     },
     "homeroom-multi": {
       "selected": "{count} selezionati",
@@ -6618,7 +6630,7 @@
       "aideSuspended": "Sospeso: non è di questa scuola",
       "renew": "Rinnova",
       "renewAide": "Rinnova {name} per un altro anno",
-      "aidesLead": "Un assistente aiuta nell'Hub di questa classe. Deve far parte del personale della tua scuola e non ha bisogno del piano Insegnante. L'accesso termina dopo un anno se non lo rinnovi.",
+      "aidesLead": "Un assistente aiuta nell'Hub di questa classe. Deve far parte del personale della tua scuola. L'accesso termina dopo un anno se non lo rinnovi.",
       "inviteMade": "Invia questo link al tuo assistente. Lo apre con il proprio account del personale della tua scuola.",
       "att": {
         "hint": "Presente significa in aula: vedi il suo schermo durante la lezione dal vivo. I banchi assenti non contano; i compiti li aspettano.",
@@ -10109,7 +10121,8 @@
       "read": "Leggi la domanda",
       "away": "{count} scollegati",
       "startEmpty": "Non è ancora entrato nessuno. Iniziare lo stesso?",
-      "startAnyway": "Inizia lo stesso"
+      "startAnyway": "Inizia lo stesso",
+      "hrShare": "Si unisce qualcuno fuori dalla classe? Usa Condividi in alto."
     },
     "landing": {
       "title": "Guida una partita dal vivo",
@@ -11144,6 +11157,13 @@
         "who": "Chi può entrare",
         "teams": "Squadre"
       }
+    },
+    "start": {
+      "pickTitle": "Quale classe?",
+      "pickLead": "I giochi dal vivo partono dall’Hub della tua classe. Scegli la classe che gioca.",
+      "noneTitle": "Avvia un gioco dal vivo",
+      "noneLead": "I giochi dal vivo partono dall’Hub della tua classe, dove gli studenti si uniscono dal loro banco. Prima crea una classe, poi avvia un gioco dal vivo dal suo Hub.",
+      "makeClass": "Crea una classe"
     }
   },
   "match": {
@@ -17757,6 +17777,11 @@
       "flashcards": {
         "desc": "Un mazzo di carte da girare, abbinare e ripassare.",
         "go": "Crea flashcard"
+      },
+      "liveQuestions": {
+        "name": "Domande per i giochi dal vivo",
+        "desc": "Serie di domande per i giochi dal vivo che avvii dall’Hub. Creane di tue, o lascia che Oomba le prepari dai tuoi appunti.",
+        "go": "Le mie serie di domande"
       }
     },
     "recent": {

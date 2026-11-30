@@ -9,7 +9,7 @@
 import { test, expect } from '@playwright/test';
 import path from 'node:path';
 import WebSocket from 'ws';
-import { login, ownIp, templateGame, uniq, liveStep, openLiveRoom, autoAnswer } from './helpers.js';
+import { login, ownIp, templateGame, uniq, liveStep, autoAnswer, hostInHub } from './helpers.js';
 
 const SHOTS = process.env.LIVE_SHOTS || '';
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, `${name}.png`) }); };
@@ -152,16 +152,16 @@ test('Question Battle from the landing page: questions on the projector, answers
   test.setTimeout(180_000);
   const host = await signedIn(browser, TEACHER);
   // The maths starter (questions the test can answer): since #120 the landing's default is the mixed question bank.
-  await host.goto('/live?mode=battle&starter=math-8');
-  await expect(host.locator('input[name="pick"][value="mode:battle"]')).toBeChecked();
-  await expect(host.locator('#lv-sets')).toBeVisible();
-  await expect(host.locator('#lv-set')).toHaveValue('starter:math-8');
-  await liveStep(host, 'who');
-  await host.locator('input[name="audience"][value="open"]').check();
+  // The room opens in the class's Hub layer (docs/decisions.md "Live games start in the Hub"); Share gives the code to
+  // the two players (guests from outside the class); then the host screen drives it.
+  const { code } = await hostInHub(host, 'mode=battle&starter=math-8', async ui => {
+    await expect(ui.locator('input[name="pick"][value="mode:battle"]')).toBeChecked();
+    await expect(ui.locator('#lv-sets')).toBeVisible();
+    await expect(ui.locator('#lv-set')).toHaveValue('starter:math-8');
+    await liveStep(ui, 'who');
+    await expect(ui.locator('input[name="audience"][value="open"]')).toHaveCount(0);
+  });
   await autoAnswer(host);
-  await openLiveRoom(host);
-  await host.waitForURL(/\/live\/host\//);
-  const code = (await host.locator('#lv-code').textContent()).replace(/\s/g, '');
   const a = await player(browser, code), b = await player(browser, code);
   const [fa, fb] = [await liveFrame(a), await liveFrame(b)];
   await liveFrame(host);
@@ -188,7 +188,7 @@ test('Question Battle from the landing page: questions on the projector, answers
 test('class room: only the class\'s signed-in students, shown by account name; their scores are kept for the class', async ({ browser }) => {
   test.setTimeout(180_000);
   const host = await signedIn(browser, TEACHER);
-  await host.goto('/live');
+  await host.goto('/live?in=hr');
   const classId = await host.locator('#lv-class option').first().getAttribute('value');
   const code = await openRoom(host, { pick: 'mode:battle', items: ITEMS.slice(0, 2), audience: 'class', classId });
   await expect(host.locator('.lv-joinbox')).toContainText('Sign in first');
@@ -304,7 +304,7 @@ test('a Builder game made live-ready in the Studio (mock Builder), shared with t
   await sheet.locator('#vis-go').click();
   await expect(kid.locator('#vis-go')).toHaveCount(0);
   const host = await signedIn(browser, TEACHER);
-  await host.goto('/live');
+  await host.goto('/live?in=hr');
   const classId = await host.locator('#lv-class option').first().getAttribute('value');
   await expect(host.locator(`input[name="pick"][value="game:${game.id}"]`)).toHaveCount(1);   // listed under "Shared with my classes"
   const code = await openRoom(host, { pick: `game:${game.id}`, audience: 'class', classId });
@@ -385,7 +385,7 @@ test('a full room (39 bot seats moving and a low-tier device): positions arrive,
 
 test('entry points: "Host a live game" on the class page, "Join a game" for signed-out visitors', async ({ browser }) => {
   const host = await signedIn(browser, TEACHER);
-  await host.goto('/live');
+  await host.goto('/live?in=hr');
   const classId = await host.locator('#lv-class option').first().getAttribute('value');
   await host.goto(`/class/${classId}`);
   await expect(host.locator(`.classacts a[href="/live?class=${classId}"]`)).toBeVisible();

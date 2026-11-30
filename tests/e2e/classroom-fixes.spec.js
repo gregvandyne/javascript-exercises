@@ -38,13 +38,13 @@ test('an old open room: the landing says what is open and asks; End it opens the
   await endOpen(t);
   const cls = await demoClass(t);
   // a first room (Atlas), left open (the tab "closed")
-  await t.goto(`/live?class=${cls}`);
+  await t.goto(`/live?class=${cls}&in=hr`);
   await t.locator('label.lv-pick', { has: t.locator('input[value="mode:atlas"]') }).click();
   await openLiveRoom(t);
   await t.waitForURL(/\/live\/host\//);
   const firstHost = t.url();
   // Tug picked from the class: its grade is the class's (Grade 4), not Grade 3
-  await t.goto(`/live?class=${cls}`);
+  await t.goto(`/live?class=${cls}&in=hr`);
   await t.locator('label.lv-pick', { has: t.locator('input[value="mode:tug"]') }).click();
   await liveStep(t, 'questions');
   await expect(t.locator('#lv-tug-grade')).toHaveValue('4');
@@ -95,7 +95,7 @@ test('a student waiting on the class page sees the live game open, and codes typ
   await kid.goto(`/class/${cls}`);
   await expect(kid.locator('#class-live')).toBeHidden();
   // the teacher opens a class room: the class page shows it without a reload (it checks every few seconds)
-  await t.goto(`/live?class=${cls}`);
+  await t.goto(`/live?class=${cls}&in=hr`);
   await t.locator('label.lv-pick', { has: t.locator('input[value="mode:wyr"]') }).click();
   await openLiveRoom(t);
   await t.waitForURL(/\/live\/host\//);

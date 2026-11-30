@@ -16,7 +16,7 @@ import { canUse as hubOn } from './homeroom.js';
 export const PAGES = Object.freeze({
   classes: '/teach?all=1',
   class: '/class/:class',
-  // a class's Hub (Teacher plan teachers Homeroom lets in): its rail (Lessons, Plan, Groups, Seats, Today, Supports) and
+  // a class's Hub (every teacher Homeroom lets in: docs/decisions.md "The Hub is free for every teacher"): its rail (Lessons, Plan, Groups, Seats, Today, Supports) and
   // its dock (Start class, Sign-in code, Hands, End class...); docs/decisions.md "Hub layout: rail, drawers and dock"
   hub: '/class/:class/hub',
   classStudents: '/class/:class?tab=students',
@@ -26,6 +26,8 @@ export const PAGES = Object.freeze({
   dashboard: '/class/:class/dashboard',
   progress: '/class/:class/progress',
   gclassroom: '/class/:class/google-classroom',
+  // /live takes the teacher to their class's Hub with the live layer open ("Which class?" with several, "Make a class"
+  // with none): live games start in the Hub (docs/decisions.md "Live games start in the Hub")
   live: '/live',
   school: '/school/:school',
   schoolPeople: '/school/:school?tab=people',
@@ -91,10 +93,12 @@ export const HELP = Object.freeze({
     step('Open {link}.', 'classAssigned', 'the lessons you assigned'),
     step('Open the lesson and set {b:lessons.assign.due}, then tap {b:lessons.assign.button}.'),
   ] },
-  'host-live': { title: 'Host a live lesson', when: 'live', steps: [
-    step('Open {link}.', 'live', 'Host a live lesson'),
-    step('Pick a lesson and your class, then start it.'),
-    step('Students join with the code on the big screen.'),
+  'host-live': { title: 'Start a live game', when: 'live', steps: [
+    step('Open {link}. Live games start in your class\'s Hub: it opens with the live game ready to set up.', 'live', 'Start a live game'),
+    step('In the Hub, it is also {b:homeroom.catalog.hostAny} in the {b:js.homeroom.hub.rail.lessons} drawer, or {b:js.homeroom.hostLive} under More.'),
+    step('Pick the game and its questions, then open the room. Your students join from their desks, with no code.'),
+    step('To let someone outside the class join, like a guest presenter or another class, tap {b:js.homeroom-livegame.share} for the join link and QR code.'),
+    step('Results are on the class\'s Overview, under Progress, in Live games history.'),
   ] },
   progress: { title: 'See progress and the gradebook', need: 'class', go: 'progress', steps: [
     step('Open {link}.', 'progress', 'your class\'s Progress tab'),

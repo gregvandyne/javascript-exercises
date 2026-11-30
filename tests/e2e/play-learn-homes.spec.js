@@ -92,7 +92,7 @@ test('a teacher lands on the Classroom (their one class opens directly): hello, 
   expect(await t.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBe(0);
   // A live room open for the class shows on its card (the host's own link to the room).
   await endOpen(t);
-  await t.goto(`/live?class=${cls}`);
+  await t.goto(`/live?class=${cls}&in=hr`);
   await t.locator('label.lv-pick', { has: t.locator('input[value="mode:wyr"]') }).click();
   await openLiveRoom(t);
   await t.waitForURL(/\/live\/host\//);
@@ -138,7 +138,7 @@ test('a student lands on Class: To do with progress and Continue, games from the
   await expect(s.locator('main')).not.toContainText('Classmates');
   // The teacher opens a class room: the banner appears without a reload.
   const cls = href.split('/')[2];
-  await t.goto(`/live?class=${cls}`);
+  await t.goto(`/live?class=${cls}&in=hr`);
   await t.locator('label.lv-pick', { has: t.locator('input[value="mode:wyr"]') }).click();
   await openLiveRoom(t);
   await t.waitForURL(/\/live\/host\//);

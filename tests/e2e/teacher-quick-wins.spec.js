@@ -64,7 +64,7 @@ async function schoolOf(t) {
 
 test('e. a class live game keeps the typed code through sign-in; p. Start with nobody in the room asks first', async ({ browser }) => {
   const host = await signedIn(browser, TEACHER);
-  await host.goto('/live');
+  await host.goto('/live?in=hr');
   const classId = await host.locator('#lv-class option').first().getAttribute('value');
   const origin = new URL(host.url()).origin;
   const r = await host.request.post('/api/live/sessions', { data: { audience: 'class', classId, replace: true, pick: 'mode:battle', items: [{ q: 'What is 2 + 2?', choices: ['4', '5'], answer: 0, secs: 20 }] }, headers: { Origin: origin } });

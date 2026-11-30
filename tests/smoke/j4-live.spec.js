@@ -1,4 +1,4 @@
-// J4, live (docs/smoke-test.md): the teacher hosts a quick Brain Board for the smoke class and gets a join code; the
+// J4, live (docs/smoke-test.md): the teacher hosts a Brain Board for the smoke class (from its Hub) and gets a join code; the
 // student joins with the code in their own browser; the teacher starts and ends it, and the class's Progress lists it
 // under Live games history. Ready questions from the question bank: nothing goes to an AI.
 import { test, expect } from '@playwright/test';
@@ -7,17 +7,32 @@ import { SMOKE, needAccounts, signIn, signedInPage, openClass, step } from './he
 test.describe('J4 live', () => {
   needAccounts();
 
-  test('J4 teacher hosts a quick Brain Board, the student joins, the run is in Live games history', async ({ page, browser }, testInfo) => {
+  test('J4 teacher hosts a Brain Board, the student joins, the run is in Live games history', async ({ page, browser }, testInfo) => {
     await signIn(page, SMOKE.teacher);
     const classId = await openClass(page);
 
-    // Quick lesson for the class: Brain Board, then Open the room
-    await page.goto(`/live/quick?class=${classId}`);
-    const board = page.locator('#ql-quick input[name="mode"][value="board"]');
-    await expect(board, 'Brain Board is a quick lesson').toHaveCount(1);
-    if (!(await board.isChecked())) await page.locator('#ql-quick label.ql-opt').filter({ has: board }).click();
-    await step(page, testInfo, 'quick lesson');
-    await Promise.all([page.waitForURL(/\/live\/host\/[^/?#]+/), page.click('#ql-go')]);
+    // Brain Board for the class. Live games start in the class's Hub (docs/decisions.md "Live games start in the Hub"):
+    // /live?mode=board&class= opens the Hub with its live layer, or, where the Hub is not on for this teacher, the setup
+    // page itself. Either way: Next until the room opens, then the host screen on its own, as before.
+    await page.goto(`/live?mode=board&class=${classId}`);
+    const inHub = /\/class\/[^/]+\/hub/.test(new URL(page.url()).pathname);
+    const ui = inHub ? page.frameLocator('.hr-liveframe') : page;
+    await ui.locator('#lv-new').waitFor({ timeout: 60_000 });
+    await expect(ui.locator('input[name="pick"][value="mode:board"]'), 'Brain Board is picked').toBeChecked();
+    await step(page, testInfo, inHub ? 'live layer in the hub' : 'live setup');
+    const hostPath = () => (inHub ? page.evaluate(() => { try { return document.querySelector('.hr-liveframe').contentWindow.location.pathname; } catch { return ''; } }) : new URL(page.url()).pathname);
+    await expect.poll(async () => {
+      if ((await hostPath()).startsWith('/live/host/')) return true;
+      const replace = ui.locator('#lv-open-replace');
+      if (await replace.isVisible().catch(() => false)) await replace.click();
+      else {
+        const next = ui.locator('#lv-nav [data-go="next"]');
+        if (await next.isVisible().catch(() => false)) await next.click(); else await ui.locator('#lv-new button[type=submit]:visible').first().click().catch(() => {});
+      }
+      return false;
+    }, { timeout: 90_000, intervals: [800] }).toBe(true);
+    await page.goto((await hostPath()).replace(/\/dash\/?$/, ''));
+    await page.waitForURL(/\/live\/host\/[^/?#]+/);
     const runId = new URL(page.url()).pathname.split('/').pop();
     await expect(page.locator('#lv-code')).toBeVisible();
     const code = (await page.locator('#lv-code').textContent()).replace(/\s/g, '');

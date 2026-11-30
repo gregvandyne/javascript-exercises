@@ -114,6 +114,7 @@ import { hasModel } from '../builder/anthropic.js';
 import { canHost as liveCanHost } from '../services/classlive-access.js';
 import { liveOn } from '../services/classlive-sessions.js';
 import { requestOrigin } from '../services/frame.js';
+import { qrSvg } from '../services/qr.js';
 import * as SI from '../services/homeroom-signin.js';
 import { signinView } from './homeroom-signin.js';
 import * as S from '../services/schools.js';
@@ -773,6 +774,13 @@ router.get('/api/homeroom/:id/livegame', rateLimit('homeroom-state', 3000, 3600e
 router.post('/api/homeroom/:id/livegame/end', rateLimit('homeroom-live', 600, 3600e3), (req, res) => {
   const r = LG.end(req.homeroomClass, req.user);
   send(req, res, r.ok ? { ...r, toast: req.t('homeroom.livegame.ended') } : r);
+});
+// Share: the join link and QR for anyone (docs/decisions.md "Live games start in the Hub"); its host or a co-host.
+router.post('/api/homeroom/:id/livegame/share', rateLimit('homeroom-live', 600, 3600e3), (req, res) => {
+  const r = LG.share(req.homeroomClass, req.user);
+  if (!r.ok) return fail(req, res, r.code);
+  const origin = requestOrigin(req), url = `${origin}/join#${r.code}`;
+  res.json({ ok: true, sid: r.sid, code: r.code, url, at: `${origin.replace(/^https?:\/\//, '')}/join`, qr: qrSvg(url, { title: req.t('live.host.qrLabel') }) });
 });
 router.post('/api/desk/:id/livegame', rateLimit('homeroom-livegame-join', 300, 3600e3), (req, res) => send(req, res, LG.join(req.homeroomClass, req.user, req.locale)));
 

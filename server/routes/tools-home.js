@@ -1,5 +1,5 @@
 // Teaching tools (/tools): the one place school staff make things, in place of a Build tab (docs/decisions.md "Teaching
-// tools holds Build and My library"). The teacher's top bar is Classroom · Teaching tools · Live (views/layout.js
+// tools holds Build and My library"). The teacher's top bar is Classroom · Teaching tools (views/layout.js
 // shellFor); kids, students, grown-ups and the signed-out keep their own Build tab and /build.
 //   GET /tools                     Make: "Build your own activity or lesson" (the Builder's setup steps, /build/new), one
 //                                  card per tool with its own way in, and a preview of My library (search, the type
@@ -21,6 +21,8 @@ import * as ML from '../services/my-library.js';
 import * as games from '../services/games.js';
 import * as M from '../services/manipulatives.js';
 import { freeToolAccess } from '../services/teacher-tools.js';
+import { liveOn } from '../services/classlive-sessions.js';
+import { canHost as liveCanHost } from '../services/classlive-access.js';
 import { slugHidden } from '../services/game-focus.js';
 import { config } from '../config.js';
 import { buildShelfCtx } from './studio.js';
@@ -46,6 +48,7 @@ const SVG = {
   mistakeHunt: '<path d="M4 7h10M4 12h16M4 17h8"/><circle cx="18" cy="17" r="3"/>',
   typing: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
   flashcards: '<rect x="3" y="7" width="14" height="12" rx="2"/><path d="M7 4h12a2 2 0 012 2v9"/>',
+  liveQuestions: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1.1-1.5 2.2"/><path d="M12 17h.01"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
 };
 const svg = (k, size = 26) => raw(`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${k === 'plus' ? 3 : 2.2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${SVG[k]}</svg>`);
@@ -57,6 +60,9 @@ const svg = (k, size = 26) => raw(`<svg width="${size}" height="${size}" viewBox
  *   Crossword, Mistake Hunt, Typing Zoo, Flashcards: the game itself (/play/<slug>), whose first screen has its own
  *                  "Make your own" builder for teachers (Make a crossword, Make a passage set, Write a lesson, Make a
  *                  set: BRB.canMake). None of them opens straight into its builder from an address.
+ *   Live game questions  /live/sets (My question sets) and /teach/make (Turn your notes into a lesson): live games
+ *                  start in a class's Hub, so their questions are made here (docs/decisions.md "Live games start in the
+ *                  Hub"). Only while Oomba Live is on.
  * A tool is left out where its switch is off (FIGURES=0, MANIPULATIVES=0) or the game is hidden (services/game-focus.js).
  */
 function toolCards(req) {
@@ -67,12 +73,13 @@ function toolCards(req) {
     M.canHost(u) && { key: 'manip', name: t('figures.tools.manipulatives'), href: '/manipulatives', tile: 'spark' },
     ...[['crossword', 'crossword', 'soft'], ['mistakeHunt', 'mistake-hunt', 'bad'], ['typing', 'typing-zoo', 'sparksoft'], ['flashcards', 'flashcards', 'soft']]
       .map(([key, slug, tile]) => { const name = game(slug); return name && { key, name, href: `/play/${slug}`, tile }; }),
+    liveOn() && liveCanHost(u) && { key: 'liveQuestions', name: t('toolsHome.cards.liveQuestions.name'), href: '/live/sets', tile: 'spark', more: { href: '/teach/make', label: t('live.make.title') } },
   ].filter(Boolean);
   return list.map(c => html`<article class="tls-tool" data-tool="${c.key}">
       <span class="tls-ico tls-ico-${c.tile}">${svg(c.key)}</span>
       <h3 class="tls-name" dir="auto">${c.name}</h3>
       <p class="tls-desc">${t(`toolsHome.cards.${c.key}.desc`)}</p>
-      <a class="btn btn-primary tls-go" href="${c.href}">${t(`toolsHome.cards.${c.key}.go`)}</a></article>`);
+      <a class="btn btn-primary tls-go" href="${c.href}">${t(`toolsHome.cards.${c.key}.go`)}</a>${c.more ? html`<a class="tls-more small" href="${c.more.href}">${c.more.label}</a>` : ''}</article>`);
 }
 
 /** My library's preview on Make: its search and type chips (both open the My library tab), the newest few things with

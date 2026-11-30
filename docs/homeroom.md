@@ -17,14 +17,13 @@ Clickable mockups (owner-approved look and behavior): the teacher's Homeroom, th
 
 ## Who gets it
 
-- Teacher plan only. Other teachers see a short preview on their class page that links to /plans (prices appear only
-  on /plans). Students never see plans or prices. If a plan ends, desks stay readable; live class and new handouts
-  turn off.
+- Every teacher (school staff), Teacher plan or not (docs/decisions.md "The Hub is free for every teacher"). Students
+  never see plans or prices.
 - Behind the `HOMEROOM` flag until launch (`HOMEROOM_USERS` lets named accounts in, like `MANIPULATIVES_USERS`).
 
 ## A class's tabs
 
-For Teacher plan teachers a class has three tabs, in this order:
+For its teachers a class has three tabs, in this order:
 
 - **Overview** (was Classroom; only its label changed: the view's id `classroom`, its routes `/class/<id>` and their
   addresses stay, so links and saved state keep working): the calm, simple overview over weeks. One column per handout (lesson plan, lesson, quiz, reading, own
@@ -40,7 +39,7 @@ The three are one page with three views (docs/decisions.md "Homeroom: one page, 
 switcher, the three tabs, the view's own buttons) and switching that never loads the page again. A lesson opened from
 Homeroom (My desk, a student's handout card) plays in a layer over the board or the desk.
 
-Teachers without the Teacher plan keep today's class page.
+Teachers the Hub is not on for (HOMEROOM off, or not on HOMEROOM_USERS) keep today's class page.
 
 ## The board (teacher)
 
@@ -190,7 +189,7 @@ portrait); on the desk it is the dock's Notebook. Own tabs and a tab per class, 
 a checklist, four highlighters, saved by itself. Notes under a handout card on the desk open its page in the class's
 tab, named after it. "Each class's teacher can read the notes in that class's tab. Your own tabs stay private." at the
 top. The class's teachers read that class's tab from a desk's menu (Notebook), read only, with the Hub open to them for
-the class (the flag, HOMEROOM_USERS, the Teacher plan); never the student's own tabs or another class's tab; aides, subs
+the class (the flag, HOMEROOM_USERS); never the student's own tabs or another class's tab; aides, subs
 and the platform admin never. No AI reads it. Each tab keeps its kind so parents can later see the class
 tabs only.
 
@@ -267,7 +266,7 @@ class, closed by End class). Those sign-ins end with class; the desk has "Not yo
   staff of the class's own school can be an aide (anyone else who opens the link gets a polite refusal page). An aide
   opens that class's Homeroom (an Aide chip in the top bar): desks and live status, hands and the hall pass, a look
   at a student's desk, comments and stickers, students' supports (to read). Never grades or grading, removing handouts,
-  groups or seating, planning with Oomba, billing, End class or notebooks. No Teacher plan needed. Access ends one year
+  groups or seating, planning with Oomba, billing, End class or notebooks. Access ends one year
   after joining (the aides list shows the date; Renew gives another year; an invite nobody has taken yet has nothing to
   renew: remove it or make a new link). Removed anytime. An aide who is not staff of
   the class's school is suspended, never deleted ("Suspended: not at this school", with Remove).

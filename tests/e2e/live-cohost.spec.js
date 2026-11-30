@@ -37,7 +37,7 @@ async function secondTeacher(browser, rosterName = 'Tom Teacher') {
 }
 /** Tia's class room for the Demo Class (Question Battle). -> code */
 async function classRoom(host) {
-  await host.goto('/live');
+  await host.goto('/live?in=hr');
   const classId = await host.locator('#lv-class option').first().getAttribute('value');
   const origin = new URL(host.url()).origin;
   const r = await host.request.post('/api/live/sessions', { data: { pick: 'mode:battle', items: ITEMS, audience: 'class', classId, replace: true }, headers: { Origin: origin } });
@@ -70,7 +70,7 @@ async function inviteFromProjector(host, name) {
   await expect(host.locator('#lv-cohosts-list')).toContainText(name);
 }
 async function accept(page, sid) {
-  await page.goto('/live');
+  await page.goto('/live?in=hr');
   await expect(page.locator(`[data-lv-cohost-invite="${sid}"]`)).toBeVisible();
   await page.locator(`[data-lv-cohost-invite="${sid}"] a`).click();
   await page.waitForURL(new RegExp(`/live/cohost/${sid}`));

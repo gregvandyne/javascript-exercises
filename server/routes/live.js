@@ -2,7 +2,8 @@
 //   /join                 one join page: a 7-digit live code here, a 6-character class code goes on to the class flow
 //                         (routes/google.js), unchanged. Mounted before googleRoutes.
 //   /api/live/join        a code -> a seat token (no cookie, no account, no database row for a guest)
-//   /live                 the host's landing: pick a game or mode, questions, who can join
+//   /live                 the setup (pick a game or mode, questions, the class) in the Hub's live layer (?in=hr);
+//                         on its own, the class's Hub with the layer open (services/live-start.js)
 //   /live/host/:sid       the projector page; /live/play/:sid the player's page; /live/frame/:token the game frame
 //   /live/results/:id     results (from memory for 10 minutes, then what was saved), .csv for saved runs
 //   /live/sets            question sets; /api/live/sets... their API
@@ -55,6 +56,7 @@ import { audit } from '../db.js';
 import * as VC from '../services/verify-change.js';
 import { draftQuestions, draftFromLesson, LESSON, KINDS as SET_AI_KINDS } from '../services/set-ai.js';
 import * as focus from '../services/game-focus.js';
+import * as LST from '../services/live-start.js';
 
 export const router = Router();
 const LOBBY_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../live/lobby.html');
@@ -116,7 +118,7 @@ router.post('/api/live/join', on, async (req, res) => {
   if (!s) { LS.joinMiss(key); return err(404, 'notFound'); }
   // "Play as a guest" in a class (or family) room: those rooms seat signed-in players as themselves, so say so rather
   // than seating them as themselves anyway.
-  if (req.body && req.body.asGuest && s.audience !== 'open' && req.user && !req.user.is_guest) return err(400, 'onlyYou');
+  if (req.body && req.body.asGuest && s.audience !== 'open' && !s.shared && req.user && !req.user.is_guest) return err(400, 'onlyYou');
   const r = LS.join(s, req.user, { asGuest: !!(req.body && req.body.asGuest), useMine: !!(req.body && req.body.useMine), lang: req.locale });
   if (!r.ok) {
     const status = { signIn: 401, notMember: 403, removed: 403, takenDown: 404, locked: 409, full: 409, ended: 410 }[r.code] || 400;
@@ -124,7 +126,7 @@ router.post('/api/live/join', on, async (req, res) => {
     if (r.code === 'full') return reply(409, { error: req.t('live.join.full', { max: s.settings.maxPlayers }), code: 'full', max: s.settings.maxPlayers });
     return err(status, r.code, r.code === 'signIn' ? { login: '/login?next=%2Fjoin' } : {});
   }
-  return reply(200, { sid: s.id, tok: r.token, ...seatInfo(s, r.seat), audience: s.audience, nameMode: s.nameMode, title: s.title, again: r.again, canReroll: !r.seat.everConnected && s.nameMode !== 'accounts' && !r.seat.ownAvatar, play: `/live/play/${s.id}` });
+  return reply(200, { sid: s.id, tok: r.token, ...seatInfo(s, r.seat), audience: s.audience, nameMode: s.nameMode, title: s.title, again: r.again, canReroll: !r.seat.everConnected && LS.mayReroll(s, r.seat), play: `/live/play/${s.id}` });
 });
 
 router.post('/api/live/reroll', on, (req, res) => {
@@ -158,6 +160,18 @@ const modeOpen = (u, mode) => { const slug = A.MODES[mode]; if (!focus.slugHidde
 const officialReady = () => games.listVisible(null, { official: true, limit: 100 }).filter(g => !Object.values(A.MODES).includes(g.slug));
 router.get('/live', on, requireAnyAccount, hostOnly, (req, res) => {
   const t = req.t, u = req.user;
+  // Live games start in the Hub (docs/decisions.md "Live games start in the Hub"; services/live-start.js): /live on its
+  // own goes to the class's Hub with the live layer open and the game kept, or asks "Which class?", or says "Make a
+  // class" first. The Hub's layer (?in=hr, then the frame's cookie) is the setup page. Never a 404: old links work.
+  const family = isGrownup(u) && familiesOn(req) && !!familyOfOwner(u.id);
+  const inHub = !!req.hrEmbed || req.query.in === 'hr';
+  const to = inHub ? (S.classesOf(u.id, 'teacher').length || family ? null : { none: true }) : LST.startFor(u, req.query, { family });
+  if (to && to.go) { noStore(res); return res.redirect(302, to.go); }
+  if (to) {
+    noStore(res);
+    return page(req, res, { title: t(to.pick ? 'live.start.pickTitle' : 'live.start.noneTitle'), active: 'live', mid: true, head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`,
+      body: V.startBody(req, { pick: to.pick && to.pick.map(c => ({ ...c, students: S.roster(c.id).filter(m => m.role === 'student').length })), hub: c => LST.hubLive(c.id, req.query), make: S.isSchoolStaff(u) ? '/teach?new=class' : '/signup/teacher/school' }) });
+  }
   const ready = list => list.filter(g => g.published_version_id && C.gameReady(g)).map(g => { const c = C.liveCheck(g.published_version_id); return { id: g.id, icon: g.icon, title: g.title, quiz: c.quiz, teams: !!c.teams, cap: A.capacityFor({ slug: g.slug, declared: c.maxPlayers }) }; });
   const mine = games.myGames(u.id, 200).filter(g => g.status === 'published' && !g.hidden_reason);
   const teaching = S.classesOf(u.id, 'teacher');
@@ -189,14 +203,13 @@ router.get('/live', on, requireAnyAccount, hostOnly, (req, res) => {
   };
   // From a lesson's "Host live": the class comes from the class lesson.
   if (pre.clId && !pre.classId) { const cl = L.getClassLesson(pre.clId); if (cl) pre.classId = cl.class_id; }
-  const family = isGrownup(u) && familiesOn(req) && !!familyOfOwner(u.id);
   noStore(res);
   // Opened from a class (its "Host a live game" or a lesson): a way back to it, and its name under the heading.
   const forClass = pre.classId ? teaching.find(c => c.id === pre.classId) : null;
   // In steps like the Builder's setup (/build/new): its stylesheet for the shared look (progress, cards, Back / Next).
   page(req, res, { title: t('live.landing.title'), active: 'live', mid: true, head: `<link rel="stylesheet" href="/css/build-setup.css?v=${VERSION}"><link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, scripts: ['/js/live-sets.js'],
     ...(forClass ? { back: `/class/${forClass.id}`, backLabel: forClass.name } : {}),
-    body: V.landingBody(req, { forClass, modes, groups, sets: SETS.listFor(u), starters, classes: teaching, family, pre, recent: R.hostRuns(u.id, 8), maxPlayers: A.maxPlayersFor(u, 'open', null) === 30 ? 30 : config.liveMaxPlayers, origin: requestOrigin(req),
+    body: V.landingBody(req, { forClass, inHub, modes, groups, sets: SETS.listFor(u), starters, classes: teaching, family, pre, recent: R.hostRuns(u.id, 8), maxPlayers: A.maxPlayersFor(u, 'open', null) === 30 ? 30 : config.liveMaxPlayers, origin: requestOrigin(req),
       prefs: ST.loadPrefs(u.id), teamsOn: LS.teamsOn(), bank: pickerFor(req.locale), wyr: wyrPicker(req), atlas: atlasPicker(req), tug: LS.teamsOn() && modeOpen(u, 'tug') ? tugPicker(req) : null, doodle: doodlePicker(req),
       cohost: { invites: CH.invitesFor(u).map(x => ({ sid: x.s.id, title: x.s.title, from: x.from })), on: CH.cohostingFor(u).map(x => ({ sid: x.id, title: x.title })) } }) });
 });
@@ -410,7 +423,11 @@ router.get('/live/host/:sid', on, requireAnyAccount, (req, res) => {
       gcAnnounce: role === 'host' ? gcLiveAnnounce(req, s) : '',
       // Inside Homeroom (its layer or its projector view: routes/homeroom-liveembed.js): the class's students join from
       // their desks by themselves, so the join box says so and keeps the code small, for anyone not in Homeroom
-      inHr: !!req.hrEmbed && s.audience === 'class' }), scripts: ['/js/live-host.js'] });
+      inHr: !!req.hrEmbed && s.audience === 'class',
+      // One place for the code in the Hub (docs/decisions.md "Live games start in the Hub"): the layer's Share. The
+      // layer's host screen shows no code; the projector view (?proj=1) shows it once the game is shared, for the
+      // people outside the class in the room.
+      hrCode: !!req.hrEmbed && req.query.proj === '1' && !!s.shared, hrLayer: !!req.hrEmbed && req.query.proj !== '1' }), scripts: ['/js/live-host.js'] });
 });
 
 // ---------------------------------------------------------------- the teacher's dashboard (part 3)
@@ -639,13 +656,16 @@ router.get('/live/results/:id', on, requireAnyAccount, (req, res) => {
   const common = { presets, homework: config.liveHomework && S.isStaff(u), sayTeams: LS.teamsOn(), classes: config.liveHomework ? S.classesOf(u.id, 'teacher') : [],
     // A guest game's results say what is kept; staff who may make a class are offered "Make a class to keep scores".
     keepScores: S.schoolsOf(u.id).some(x => x.role !== 'student' && S.canCreateClass(u, x.id)) };
+  // Back to the class (its Overview > Progress, "Live games history"), never /live: a class run's results are the class's
+  // (docs/decisions.md "Live games start in the Hub"). Only for someone who teaches the class.
+  const backTo = classId => { const c = classId && S.getClass(classId); return c && S.teaches(u, c.id) ? { back: `/class/${c.id}/progress#live-games`, backLabel: c.name } : {}; };
   const tier = memTier(s, u);
   if (tier) {
     const sum = s.summary, limited = tier !== 'full';
     const rn = limited ? new Map() : rosterNames(u, s.classId), withRoster = p => ({ ...p, roster: (sum.userOf && rn.get(sum.userOf.get(p.seat))) || '' });
     // part 4: a limited controller (not a teacher of the class) gets the class-safe part only (no student details, no CSV)
-    return page(req, res, { title: t('live.results.title'), head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, scripts: ['/js/live-results.js'],
-      body: V.resultsBody(req, { ...common, id, title: sum.title, mode: sum.mode, players: limited ? [] : sum.players.map(withRoster), playerCount: sum.players.length, items: sum.items, teams: sum.teams, scoring: sum.scoring, guests: sum.guests, nicks: nicksFor(req.locale), nameMode: sum.nameMode,
+    return page(req, res, { title: t('live.results.title'), ...backTo(s.classId), head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, scripts: ['/js/live-results.js'],
+      body: V.resultsBody(req, { ...common, id, classId: s.classId, title: sum.title, mode: sum.mode, players: limited ? [] : sum.players.map(withRoster), playerCount: sum.players.length, items: sum.items, teams: sum.teams, scoring: sum.scoring, guests: sum.guests, nicks: nicksFor(req.locale), nameMode: sum.nameMode,
         csv: s.startedAt && !limited ? `/live/results/${id}.csv` : null, gradebook: !!(s.clId && s.stepId && s.audience === 'class'), still: LS.lingering(s), quiz: !!s.quiz, setId: s.setId,
         againRun: s.audience === 'class' && sum.teams.length > 0, limited, guestRun: s.audience === 'open', hostActs: s.host.userId === u.id, runLog: tier === 'full' && s.cohostEver ? memLog(req, s) : [], logZone: zoneOfClass(s.classId) }) });
   }
@@ -654,8 +674,8 @@ router.get('/live/results/:id', on, requireAnyAccount, (req, res) => {
   const rn = rosterNames(u, p.run.class_id);
   const players = p.scores.map(r => ({ name: r.display_name || r.username, roster: rn.get(r.user_id) || '', score: r.score, bonus: r.bonus, team: r.team, marks: r.marks, correct: r.correct, answered: r.answered, help: r.answered >= 3 && r.correct / r.answered < 0.5 ? 'lowScore' : '' }));
   const teams = p.teams ? p.teams.list.map(x => ({ ...x, score: p.teams.scoring === 'sum' ? x.sum : x.avg })) : [];
-  page(req, res, { title: t('live.results.title'), head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, scripts: ['/js/live-results.js'],
-    body: V.resultsBody(req, { ...common, id, title: p.run.title, mode: p.run.mode, players, items: p.items, teams, scoring: p.teams ? p.teams.scoring : null, guests: p.run.guests, saved: true, csv: `/live/results/${id}.csv`, nameMode: 'accounts', guestRun: p.run.audience === 'open',
+  page(req, res, { title: t('live.results.title'), ...backTo(p.run.class_id), head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, scripts: ['/js/live-results.js'],
+    body: V.resultsBody(req, { ...common, id, classId: p.run.class_id, title: p.run.title, mode: p.run.mode, players, items: p.items, teams, scoring: p.teams ? p.teams.scoring : null, guests: p.run.guests, saved: true, csv: `/live/results/${id}.csv`, nameMode: 'accounts', guestRun: p.run.audience === 'open',
       quiz: p.run.scored_by === 'server' || p.items.some(it => R.asItem(it)), setId: p.run.set_id, againRun: !!(p.run.class_id && teams.length),
       runLog: R.runLog(p.run).map(x => ({ at: x.at, text: logText(req, x, presets, p.teams ? p.teams.list : []) })), logZone: zoneOfClass(p.run.class_id) }) });
 });
@@ -721,7 +741,8 @@ function resultsCsv(req, res, id) {
 const setErr = (req, res, r) => res.status(r.code === 'notFound' ? 404 : 400).json({ error: req.t(`live.api.set.${r.code}`, { n: (r.at || 0) + 1 }), code: r.code, ...(r.at !== undefined ? { at: r.at } : {}) });
 router.get('/live/sets', on, requireAnyAccount, hostOnly, (req, res) => {
   noStore(res);
-  page(req, res, { title: req.t('live.sets.title'), active: 'live', back: '/live', head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, body: V.setsBody(req, { sets: SETS.listFor(req.user) }), scripts: ['/js/live-sets.js'] });
+  // (back to Teaching tools, where its card is: /live itself goes to a class's Hub now)
+  page(req, res, { title: req.t('live.sets.title'), active: 'live', back: S.isSchoolStaff(req.user) ? '/tools' : isGrownup(req.user) ? '/family' : '/', head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, body: V.setsBody(req, { sets: SETS.listFor(req.user) }), scripts: ['/js/live-sets.js'] });
 });
 router.get('/api/live/sets', on, requireAnyAccount, hostOnly, (req, res) => res.json(SETS.listFor(req.user)));
 router.get('/api/live/sets/:id', on, requireAnyAccount, hostOnly, (req, res) => {

@@ -23,6 +23,19 @@ const tl = (k, v) => t(`js.homeroom-livegame.${k}`, v);
 const tdk = (k, v) => t(`js.homeroom-livedesk.${k}`, v);
 const withIn = href => { const [p, h] = [href.split('#')[0], href.includes('#') ? href.slice(href.indexOf('#')) : '']; return `${p}${p.includes('?') ? '&' : '?'}in=hr${h}`; };
 const chanOf = classId => { try { return new BroadcastChannel(`hr-lg:${classId}`); } catch { return null; } };
+/**
+ * Live games start in the Hub (docs/decisions.md "Live games start in the Hub"): /live elsewhere on the site comes to the
+ * class's Hub as ?live=<its preselect> ("mode=board", "game=<id>", '1' for none; services/live-start.js). -> the setup
+ * page to open in the layer, for this class, with only what /live may preselect.
+ */
+export const LIVE_KEEP = ['game', 'mode', 'cl', 'step', 'starter', 'set'];
+export function liveHref(param, classId) {
+  let src; try { src = new URLSearchParams(String(param || '')); } catch { src = new URLSearchParams(); }
+  const p = new URLSearchParams();
+  for (const k of LIVE_KEEP) { const v = src.get(k); if (v) p.set(k, v.slice(0, 200)); }
+  p.set('class', classId);
+  return `/live?${p}`;
+}
 /** Where a frame of ours is now ('' when it left this site or could not load). */
 const pathOf = f => { try { return f.contentWindow.location.pathname || ''; } catch { return ''; } };
 
@@ -35,13 +48,17 @@ export function liveHost(opts) {
   const url = p => `/api/homeroom/${encodeURIComponent(opts.classId)}/${p}`;
   let game = null, el = null, frame = null, onDash = false, proj = null, timer = null, busy = false;
   const ch = chanOf(opts.classId);
+  // (the first poll: a game already running opens as itself, not a new setup; services/live-start.js ?live=)
+  let polled; const firstPoll = new Promise(r => { polled = r; });
   function layer() {
     if (el) return el;
     el = document.createElement('div');
     el.className = 'hr-player hr-liveplayer'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', tl('layer'));
     el.innerHTML = `<div class="hr-playtop"><button type="button" class="btn hr-chunk hr-playback" data-lg="min" aria-label="${esc(tl('back'))}"><span class="flip" aria-hidden="true">←</span> <span class="hr-playbackt">${esc(tl('back'))}</span></button>
       <span class="hr-playt" dir="auto">${iconHtml('📡', { size: 20 })} <b data-lgtitle>${esc(tl('setup'))}</b></span><span class="hr-lgcount" data-lgcount></span>
+      <button type="button" class="btn btn-sm hr-chunk hr-lgshare" data-lg="share" aria-expanded="false" aria-controls="hr-lgsharebox" hidden>${iconHtml('🔗', { size: 16 })} ${esc(tl('share'))}</button>
       <button type="button" class="btn btn-sm hr-chunk hr-lgend" data-lg="end" hidden>${iconHtml('⏹️', { size: 16 })} ${esc(tl('end'))}</button></div>
+      <div class="hr-lgsharebox" id="hr-lgsharebox" role="region" aria-labelledby="hr-lgshare-h" hidden></div>
       <iframe class="hr-playframe hr-liveframe" title="${esc(tl('layer'))}" allow="fullscreen; autoplay; microphone" allowfullscreen></iframe>`;
     frame = el.querySelector('iframe');
     frame.addEventListener('load', loaded);
@@ -82,7 +99,39 @@ export function liveHost(opts) {
     try { const r = await api(url('livegame/end'), { method: 'POST', body: {} }); toast(r.toast); game = null; pill(); paint(); if (el && el.hidden) close(); }
     catch (e) { toast(e.message, { bad: true }); } finally { busy = false; }
   }
-  function act(k) { if (k === 'min') minimize(); else if (k === 'end') endGame(); else if (k === 'restore') restore(); }
+  /**
+   * Share (docs/decisions.md "Live games start in the Hub"): the game's join link, its code and a QR code for anyone,
+   * also people outside the class (a guest presenter, a combined class). The class's students still join from their
+   * desks. The first Share opens the game to the code (services/homeroom-livegame.js share).
+   */
+  async function share(on = true) {
+    if (!el) return;
+    const box = el.querySelector('#hr-lgsharebox'), btn = el.querySelector('[data-lg="share"]');
+    if (!on || !game) { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); return; }
+    if (busy) return;
+    busy = true;
+    try {
+      const r = await api(url('livegame/share'), { method: 'POST', body: {} });
+      if (game) game.shared = true;
+      box.innerHTML = `<div class="hr-lgsharehead"><h2 class="hr-lgshareh" id="hr-lgshare-h">${iconHtml('🔗', { size: 20 })} ${esc(tl('shareTitle'))}</h2><button type="button" class="hr-drx" data-lg="unshare" aria-label="${esc(tl('shareClose'))}"><span aria-hidden="true">✕</span></button></div>
+        <p class="small">${esc(tl('shareText'))}</p>
+        <div class="hr-lgsharebody"><div class="hr-lgqr" data-lgqr>${r.qr}</div>
+          <div class="hr-lgsharecode"><p class="small muted">${esc(tl('shareCode', { at: r.at }))}</p><p class="hr-lgcode" dir="ltr" translate="no">${esc(String(r.code).replace(/^(\d{3})(\d{4})$/, '$1 $2'))}</p>
+            <label class="sr-only" for="hr-lglink">${esc(tl('shareLink'))}</label><input class="input hr-lglink" id="hr-lglink" dir="ltr" readonly value="${esc(r.url)}">
+            <button type="button" class="btn btn-primary btn-sm hr-chunk" data-lg="copy">${iconHtml('📋', { size: 16 })} ${esc(tl('shareCopy'))}</button></div></div>
+        <p class="small muted">${esc(tl('shareDesks'))}</p>`;
+      box.hidden = false; btn.setAttribute('aria-expanded', 'true');
+      box.querySelector('[data-lg="copy"]').focus({ preventScroll: true });
+    } catch (e) { toast(e.message, { bad: true }); } finally { busy = false; }
+  }
+  async function copyLink() {
+    const inp = el && el.querySelector('#hr-lglink'); if (!inp) return;
+    try { await navigator.clipboard.writeText(inp.value); toast(tl('shareCopied')); } catch { inp.select(); }
+  }
+  function act(k) {
+    if (k === 'min') minimize(); else if (k === 'end') endGame(); else if (k === 'restore') restore();
+    else if (k === 'share') share(el.querySelector('#hr-lgsharebox').hidden); else if (k === 'unshare') share(false); else if (k === 'copy') copyLink();
+  }
   // "3 joined of 5 in Homeroom" (of the class's students on their desks or in it), or "3 joined" while players from
   // outside Homeroom (a code) are in it too
   const joined = g => (g.here && g.players === (g.in || []).length ? tl('joinedOf', { count: g.players, total: g.here }) : tl('joined', { count: g.players }));
@@ -104,6 +153,8 @@ export function liveHost(opts) {
       el.querySelector('[data-lgtitle]').textContent = game ? game.title : tl('setup');
       el.querySelector('[data-lgcount]').textContent = game ? joined(game) : '';
       el.querySelector('[data-lg="end"]').hidden = !(game && game.host);
+      el.querySelector('[data-lg="share"]').hidden = !(game && game.ctl);
+      if (!game) share(false);
     }
   }
   // (on a phone the bar is full: the pill floats at the top of the board, as the plan pill does)
@@ -138,6 +189,7 @@ export function liveHost(opts) {
         pill(); paint(); swap();
       } catch { /* next time */ }
     }
+    polled();
     timer = setTimeout(poll, game || el ? 3000 : 15000);
   }
   /** The projector has the game's host screen: the layer shows the Teacher view; gone again: the host screen. */
@@ -158,7 +210,9 @@ export function liveHost(opts) {
   }, true);
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
   poll();
-  return { open, paint, escape: () => { if (el && !el.hidden) { minimize(); return true; } return false; }, current: () => game, frame: () => frame };
+  /** open() once the class's game is known (at most a few seconds): ?live= on arrival. */
+  const openSoon = href => Promise.race([firstPoll, new Promise(r => setTimeout(r, 4000))]).then(() => open(href));
+  return { open, openSoon, paint, share, escape: () => { if (el && !el.hidden) { const box = el.querySelector('#hr-lgsharebox'); if (box && !box.hidden) { share(false); return true; } minimize(); return true; } return false; }, current: () => game, frame: () => frame };
 }
 
 /**
@@ -255,16 +309,18 @@ export function liveDesk(opts) {
 /** The projector view: the game's host screen over the page while it runs (for its host). */
 export function liveProjector({ classId }) {
   const ch = chanOf(classId);
-  let sid = null, el = null;
+  let sid = null, el = null, key = '';
   const say = () => { if (ch) ch.postMessage({ t: 'proj', sid }); };
   function apply(lg) {
     const next = lg && lg.host ? lg.sid : null;
-    if (next === sid) return;
-    sid = next;
+    // (shared from the layer: the host screen again, now with the join code for people outside the class)
+    const k = next ? `${next}:${lg.shared ? 1 : 0}` : '';
+    if (k === key) return;
+    key = k; sid = next;
     if (el) { el.remove(); el = null; }
     if (sid) {
       el = document.createElement('div'); el.className = 'hr-projlive';
-      el.innerHTML = `<iframe class="hr-projliveframe" title="${esc(lg.title)}" allow="fullscreen; autoplay" allowfullscreen src="${esc(withIn(lg.host))}"></iframe>`;
+      el.innerHTML = `<iframe class="hr-projliveframe" title="${esc(lg.title)}" allow="fullscreen; autoplay" allowfullscreen src="${esc(withIn(`${lg.host}?proj=1`))}"></iframe>`;
       document.body.appendChild(el);
     }
     document.body.classList.toggle('hr-projlivebody', !!sid);

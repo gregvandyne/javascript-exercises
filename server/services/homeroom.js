@@ -4,8 +4,8 @@
 // and the teacher's groups. Handouts and plans come later; quick sign-in is services/homeroom-signin.js (step 1c).
 //
 // Who gets it (gate): HOMEROOM on (off by default: off means nobody, the platform admin included, as MANIPULATIVES=0),
-// then the platform admin, or school staff whose username is in HOMEROOM_USERS ('*': every teacher) and who have the
-// Teacher plan (services/teacher-plan.js teacherPlan: their own plan or a grant, a trial included, or a school seat).
+// then the platform admin, or school staff whose username is in HOMEROOM_USERS ('*': every teacher), Teacher plan or not
+// (docs/decisions.md "The Hub is free for every teacher").
 // Never a guest, a banned account, a grown-up's account or a student. A class's Homeroom: one of its own teachers (or the
 // platform admin), the class not archived. Everyone else gets the normal 404 and sees today's class page unchanged.
 //
@@ -27,7 +27,6 @@ import { q, now, audit } from '../db.js';
 import { config } from '../config.js';
 import { isGrownup, getUser } from '../auth.js';
 import * as S from './schools.js';
-import { teacherPlan } from './teacher-plan.js';
 import { cleanState, textProblem, LIMITS } from './manipulatives.js';
 import { cleanShapes, SHAPES_MAX, PALETTE, noteStyle, textStyle, strokeStyle, fracX, fracY } from '../../public/js/board-shapes.js';
 import { cleanInk } from '../../public/js/homeroom-ink.js';
@@ -48,11 +47,9 @@ export const onList = u => !!u && (config.homeroomUsers.includes('*') || config.
 export function canUse(u) {
   if (!on() || !u || u.is_guest || u.banned || isGrownup(u)) return false;
   if (S.isPlatformAdmin(u)) return true;
-  if (!S.isSchoolStaff(u) || !onList(u)) return false;
-  // Testers (MANIPULATIVES_USERS, the same list that gives them the Oomba chat: teacher-tools.js isTester) need no plan,
-  // so the Hub can be checked on a site without billing, like staging (the owner, 29 Nov).
-  if (config.manipulativesUsers.includes(String(u.username || '').toLowerCase())) return true;
-  return !!teacherPlan(u.id).entitled;
+  // The Hub is free for every teacher (docs/decisions.md "The Hub is free for every teacher"): school staff on the
+  // HOMEROOM_USERS list, Teacher plan or not (the plan's testers' bypass is no longer needed). Never students.
+  return S.isSchoolStaff(u) && onList(u);
 }
 /** May this account open this class's Homeroom? Its own teachers (and the platform admin); never an archived class. */
 export function canUseClass(u, c) {
@@ -256,7 +253,7 @@ export const switchable = u => S.classesOf(u.id, 'teacher').filter(c => !c.archi
 
 // ---------------------------------------------------------------- the student desk and live class (step 1b)
 // A class has Homeroom for its students when the flag is on, the class isn't archived, and at least one of its own
-// teachers may use Homeroom (canUse: the list and the Teacher plan, or the platform admin). Students never see why not:
+// teachers may use Homeroom (canUse: school staff on the list, or the platform admin). Students never see why not:
 // anyone else gets the site's 404. A desk is only for the class's own active students.
 const teacherIds = classId => q.all("SELECT user_id FROM class_members WHERE class_id=? AND role='teacher' AND status='active'", classId).map(r => r.user_id);
 /** Does this class have Homeroom (for its students)? */

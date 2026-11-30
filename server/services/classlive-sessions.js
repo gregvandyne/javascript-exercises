@@ -247,6 +247,9 @@ export function createSession(host, opts = {}) {
     // user ids), their names (to adults only), the activity line and the run's audit trail
     owner: host.id, cohosts: new Map(), invites: new Map(), refs: new Map([[host.id, 0]]), refSeq: 0, names: new Map(),
     acts: [], actSeq: 0, log: [], cohostEver: false, lastChange: {}, projBy: null, ctlGoneAt: t, endCtl: null,
+    // shared: a class room its host shared from the Hub (services/homeroom-livegame.js share): anyone with the code joins
+    // too, and players see nicknames only (docs/decisions.md "Live games start in the Hub")
+    shared: false,
     createdAt: t, endsAt: t + config.liveHours * 3600e3, startedAt: null, endedAt: null, why: null,
     audience, nameMode: A.nameMode(host, audience, classId), mode, quiz, official: !!h.official,
     gameId: game.id, versionId: h.versionId, setId, classId, clId, stepId,
@@ -304,12 +307,13 @@ export const VIEWS = ['player', 'projector', 'dash'];
  */
 export function nameFor(s, seat, view = 'player') {
   const mode = (s.settings && s.settings.names) || 'names';
-  if (view === 'dash' || mode === 'names') return seatName(s, seat);
+  // (a shared room: players from outside the class are in it, so only the Teacher view shows account names)
+  if (view === 'dash' || (mode === 'names' && !s.shared)) return seatName(s, seat);
   if (view === 'projector' && mode === 'hidden') return '';
   return seat.nick;
 }
 /** wel.nameMode / ros.nameMode for a view: 'accounts' when that view gets account names. */
-export const nameModeFor = (s, view = 'player') => (s.nameMode === 'accounts' && (view === 'dash' || ((s.settings && s.settings.names) || 'names') === 'names') ? 'accounts' : 'nicknames');
+export const nameModeFor = (s, view = 'player') => (s.nameMode === 'accounts' && (view === 'dash' || (!s.shared && ((s.settings && s.settings.names) || 'names') === 'names')) ? 'accounts' : 'nicknames');
 export const tuple = (s, seat, view = 'player') => P.playerTuple(seat, nameFor(s, seat, view));
 export const roster = (s, view = 'player') => [...s.seats.values()].map(seat => tuple(s, seat, view));
 /** A name-carrying message (pj, pu) for one seat: built once per view, each connection gets its own view's string. */
@@ -344,7 +348,7 @@ export function join(s, user, { asGuest = false, useMine = false, lang = 'en' } 
   if (!open(s)) return { ok: false, code: 'ended' };
   // A removed account stays removed, even when it asks to play as a guest (its own sign-in is still on the request).
   if (user && !user.is_guest && s.banned.has(user.id)) return { ok: false, code: 'removed' };
-  const u = user && !user.is_guest && !user.banned && !(asGuest && s.audience === 'open') ? user : null;
+  const u = user && !user.is_guest && !user.banned && !(asGuest && (s.audience === 'open' || s.shared)) ? user : null;
   const ok = A.joinCheck(s, u);
   if (!ok.ok) return ok;
   if (u && s.banned.has(u.id)) return { ok: false, code: 'removed' };
@@ -430,8 +434,11 @@ export function setSupport(s, seat, { time = 100, read = false, simple = false, 
 const accOut = seat => (seat.acc ? { time: seat.acc.time, read: seat.acc.read, simple: seat.acc.simple } : { time: 100, read: false, simple: false });
 
 /** A new nickname and avatar, before the player has entered (connected) for the first time. -> the seat or null. */
+/** May this seat pick another made-up name? Rooms that show made-up names, and in a class room shared from the Hub
+ *  (docs/decisions.md "Live games start in the Hub") the players from outside the class (a guest, another account). */
+export const mayReroll = (s, seat) => !!seat && !seat.ownAvatar && (s.nameMode !== 'accounts' || (!!s.shared && seat.kind !== 'student'));
 export function reroll(s, seat) {
-  if (!open(s) || !seat || seat.everConnected || s.nameMode === 'accounts' || seat.ownAvatar) return null;
+  if (!open(s) || !seat || seat.everConnected || !mayReroll(s, seat)) return null;
   if (!N.mayReroll(seat.nonce)) return null;
   s.nicksUsed.delete(seat.nick);
   seat.nick = N.pickNick(s.nicksUsed); s.nicksUsed.add(seat.nick);

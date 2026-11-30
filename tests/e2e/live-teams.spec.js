@@ -381,7 +381,7 @@ test('game settings: 2 questions, accuracy only, never a leaderboard; remembered
   await expect(a.locator('.lv-me-team-rank')).toContainText(/Place \d of \d/);         // the team's place stays
   await act(host, 'end');
   // remembered on the landing
-  await host.goto('/live');
+  await host.goto('/live?in=hr');
   await liveStep(host, 'open');
   await host.locator('#lv-settings-landing > summary').click();
   await expect(host.locator('#lv-ls-points')).toHaveValue('accuracy');
@@ -460,7 +460,7 @@ test('class teams: the editor on the class page, "Use last teams" in a class lob
   test.setTimeout(180_000);
   const host = await signedIn(browser, TEACHER);
   await autoAnswer(host);
-  await host.goto('/live');
+  await host.goto('/live?in=hr');
   const classId = await host.locator('#lv-class option').first().getAttribute('value');
   await host.goto(`/class/${classId}/progress`);
   await host.click('#lv-class-teams-open');

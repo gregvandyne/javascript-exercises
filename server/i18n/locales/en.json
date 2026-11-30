@@ -5732,7 +5732,8 @@
             "done": "The live game for {class} is open: students join from their class page.",
             "open": "Open the host screen",
             "results": "Its results go on the class's Progress page once the game is played and ended.",
-            "progress": "See the class's Progress"
+            "progress": "See the class's Progress",
+            "openHub": "Open it in the Hub"
           },
           "end": {
             "ask": "End the live game “{title}”?",
@@ -6007,7 +6008,9 @@
         "host": "Host live",
         "big": "Open in Studio",
         "bigShort": "Studio",
-        "showBig": "Show in the preview"
+        "showBig": "Show in the preview",
+        "hostHub": "Start a live game",
+        "hostHubHint": "Live games start in your class's Hub"
       },
       "asg": {
         "noClass": "You have no class to assign it to yet. Make a class first, then tap Assign again.",
@@ -7045,7 +7048,7 @@
       "aideSince": "Aide since {day}",
       "inviteUntil": "Invite open until {day}",
       "removeAide": "Remove {name}",
-      "aidesLead": "An aide helps in this class's Hub. They must be staff of your school and don't need the Teacher plan. Their access ends after a year unless you renew it.",
+      "aidesLead": "An aide helps in this class's Hub. They must be staff of your school. Their access ends after a year unless you renew it.",
       "aideCan": "Can see desks and live status, answer hands and the hall pass, look at a student's desk, and leave comments and stickers.",
       "aideCannot": "Can't change grades or grading, remove handouts, edit groups or seating, plan with Oomba, see billing, end class or read notebooks.",
       "noAides": "No aides yet.",
@@ -7525,7 +7528,16 @@
       "joinedOf": "{count} joined of {total} in the Hub",
       "notYet": "Not joined yet",
       "inGame": "In {title}",
-      "notSelect": "Live lessons are hosted, not handed out. Turn off Select to host one."
+      "notSelect": "Live lessons are hosted, not handed out. Turn off Select to host one.",
+      "share": "Share",
+      "shareTitle": "Let others join",
+      "shareText": "Anyone with this link or code can join, also people outside the class, like a guest presenter or another class. Players see nicknames only.",
+      "shareCode": "Or go to {at} and type the code",
+      "shareLink": "Join link",
+      "shareCopy": "Copy link",
+      "shareCopied": "Link copied",
+      "shareDesks": "Your students still join from their desks, with no code.",
+      "shareClose": "Close"
     },
     "homeroom-multi": {
       "selected": "{count} selected",
@@ -11415,7 +11427,8 @@
       "read": "Read question",
       "away": "{count} disconnected",
       "startEmpty": "Nobody has joined yet. Start anyway?",
-      "startAnyway": "Start anyway"
+      "startAnyway": "Start anyway",
+      "hrShare": "Someone outside the class joining? Use Share at the top."
     },
     "landing": {
       "title": "Host a live game",
@@ -12450,6 +12463,13 @@
         "who": "Who can join",
         "teams": "Teams"
       }
+    },
+    "start": {
+      "pickTitle": "Which class?",
+      "pickLead": "Live games start in your class's Hub. Pick the class that is playing.",
+      "noneTitle": "Start a live game",
+      "noneLead": "Live games start in your class's Hub, where your students join from their desks. Make a class first, then start a live game from its Hub.",
+      "makeClass": "Make a class"
     }
   },
   "match": {
@@ -19372,6 +19392,11 @@
       "flashcards": {
         "desc": "A deck of cards to flip, match and quiz.",
         "go": "Make flashcards"
+      },
+      "liveQuestions": {
+        "name": "Live game questions",
+        "desc": "Question sets for the live games you start in the Hub. Make your own, or let Oomba draft them from your notes.",
+        "go": "My question sets"
       }
     },
     "recent": {

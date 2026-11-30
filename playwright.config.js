@@ -53,6 +53,9 @@ export default defineConfig({
       // Course slide decks: the two fixtures (tests/e2e/course-flow.spec.js).
       BRB_COURSE_DIR: 'tests/fixtures/course',
       TTS_ENABLED: '1', TTS_PROVIDER: 'mock', TTS_API_KEY: '', REPORTS_TO_HIDE: '3', TRUST_PROXY: '1',
+      // Live games start in the Hub (docs/decisions.md "Live games start in the Hub"; the Hub is free for every teacher):
+      // the Hub on for DemoTeacher, so the live specs start their games in the class's Hub layer.
+      HOMEROOM: process.env.HOMEROOM || '1', HOMEROOM_USERS: process.env.HOMEROOM_USERS || 'demoteacher',
       // Co-host handoff after 3 s instead of 2 minutes, so live-cohost.spec.js can watch it happen.
       LIVE_HANDOFF_SECS: process.env.LIVE_HANDOFF_SECS || '3',
       // The teacher landing page at "/" (server/routes/landing.js) is off here: the specs written for the signed-out home

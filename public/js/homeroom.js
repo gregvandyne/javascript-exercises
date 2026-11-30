@@ -65,7 +65,7 @@ import { dueField, wireDue, dueLabel, afterDue } from '/js/homeroom-due.js';
 import { helpers as helpersOf } from '/js/homeroom-helpers.js';
 import { bookPicker } from '/js/homeroom-reading.js';
 import { wireCatalog, catalogSheet, noteRecent } from '/js/homeroom-catalog.js';
-import { liveHost } from '/js/homeroom-livegame.js';
+import { liveHost, liveHref } from '/js/homeroom-livegame.js';
 import { multiSelect } from '/js/homeroom-multi.js';
 import { tour } from '/js/homeroom-tour.js';
 import { hubLayout, fitDock, SVG } from '/js/homeroom-hub.js';
@@ -1579,11 +1579,22 @@ function start() {
   // The minimap sits outside the board: a press on it moves the view there.
   $('hr-mini').addEventListener('pointerdown', e => { if (!e.target.closest('.rm-mini')) return; const p = miniPoint(e, world()), s = size(); H.view.x = s.w / 2 - p.x * H.view.z; H.view.y = s.h / 2 - p.y * H.view.z; applyView(); });
   if (D.hostLive && !AIDE) LGH = liveHost({ classId: D.classId, stage: $('hr-stage') || board.parentElement, slot: () => document.getElementById('hr-plan'), desks: () => [...worldEl.querySelectorAll('.hr-desk[data-sid]')], away: () => H.away, closeMenu: () => { if (H.menuOpen) { H.menuOpen = false; renderMenu(); } } });
+  // Live games start in the Hub (docs/decisions.md "Live games start in the Hub"): /live elsewhere on the site comes here
+  // as ?live=<what was picked>; the layer opens with it preselected (or the game running now), and the address forgets it.
+  let liveAsked = false;
+  if (LGH) {
+    const sp = new URLSearchParams(location.search);
+    if (sp.has('live')) {
+      const lv = sp.get('live'); sp.delete('live'); liveAsked = true;
+      try { history.replaceState(history.state, '', `${location.pathname}${sp.toString() ? `?${sp}` : ''}${location.hash}`); } catch { /* the address keeps it */ }
+      LGH.openSoon(liveHref(lv, D.classId));
+    }
+  }
   PL.sync();   // a game the address names (#play=<card>): open over the board
   if (!AIDE) HLP.notes();   // what a sub did, until Got it
   // the first-run guide (once per teacher; the ⋯ menu's Show me around opens it again), after the board found its fit
   TOUR = tour({ D, students: () => H.students.length, away: () => H.away });
-  if (D.tour && !AIDE && !PL.current()) setTimeout(() => { if (!H.away) TOUR.start(); }, 900);
+  if (D.tour && !AIDE && !PL.current() && !liveAsked) setTimeout(() => { if (!H.away) TOUR.start(); }, 900);
   // (another class: the shared bar's switcher, public/js/class-views.js)
   viewEl?.addEventListener('cv:hide', away);
   // (the Oomba chat floats over the board on the Hub only: public/css/companion.css body.oc-float)

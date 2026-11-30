@@ -22,6 +22,7 @@ const H = await import('../../server/services/homeroom.js');
 const HW = await import('../../server/services/homeroom-watch.js');
 const SI = await import('../../server/services/homeroom-signin.js');
 const SB = await import('../../server/services/homeroom-sub.js');
+const HV = await import('../../server/services/homeroom-live.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
 
@@ -168,6 +169,44 @@ test('8: the selection toolbar stays clear of "While you were out" at 1280 (and 
     assert.deepEqual(errors, []);
     await ctx.close();
   }
+});
+
+// Staging recheck of the Hub layout (#775): the Hands panel opened under "While you were out", so a click on Answered hit
+// Got it; at 390 the floating drawer covered the card. Panels from the dock sit above the card (public/css/homeroom.css
+// .hr-fl); a floating drawer hides the card until it closes.
+test('8b: Hands opens above "While you were out" (Answered is clickable, 1440); at 390 an open drawer hides the card', { timeout: 120000 }, async t => {
+  if (skip) return t.skip(skip);
+  const made = SB.createLink(teacher, cls, { day: 'today' }); assert.ok(made.ok || made.code, made.code);
+  const link = q.get('SELECT * FROM homeroom_sub_links WHERE class_id=? ORDER BY rowid DESC LIMIT 1', cls.id);
+  SB.log(link, 'live:start'); SB.log(link, 'hand:answer');
+  H.setLive(teacher, cls, 'start');
+  assert.ok(HV.raiseHand(bo, cls, 'question').ok);
+  try {
+    const { ctx, page, errors } = await open(cookieOf(teacher.id), `/class/${cls.id}/hub`, { width: 1440, height: 900 });
+    await page.waitForSelector('.hr-outnote');
+    await page.click('[data-hrpanel="hands"]');
+    const answered = page.locator('#hr-flpanel:not([hidden]) [data-hrhand^="answer:"]').first();
+    await answered.waitFor();
+    const r = await answered.boundingBox(), c = await page.locator('#hr-outnotes').boundingBox();
+    assert.ok(overlap(r, c), `the case that was found: Answered (${JSON.stringify(r)}) is where the card is (${JSON.stringify(c)})`);
+    assert.ok(await page.evaluate(([x, y]) => !!document.elementFromPoint(x, y)?.closest('[data-hrhand^="answer:"]'), [r.x + r.width / 2, r.y + r.height / 2]), 'Answered is on top, not the card');
+    await shot(page, 'hands-over-outnote-1440');
+    await answered.click();
+    await page.waitForFunction(() => !document.querySelector('#hr-flpanel [data-hrhand^="answer:"]'));
+    assert.equal(await page.locator('.hr-outnote').count(), 1, 'Got it was not clicked: the card is still there');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+    // 390: a drawer floats over the board; the card waits behind it and is back when the drawer closes
+    const P = await open(cookieOf(teacher.id), `/class/${cls.id}/hub`, { width: 390, height: 844 });
+    await P.page.waitForSelector('.hr-outnote');
+    await P.page.click('#hr-rail [data-hrrail="today"]');
+    await P.page.waitForSelector('#hr-dr-today:not([hidden])');
+    assert.equal(await P.page.isVisible('#hr-outnotes'), false, 'the card is hidden under an open drawer');
+    await shot(P.page, 'drawer-outnote-390');
+    await P.page.click('#hr-dr-today [data-hrdrx]');
+    await P.page.waitForSelector('#hr-outnotes', { state: 'visible' });
+    await P.ctx.close();
+  } finally { HV.lowerHand(bo, cls); H.setLive(teacher, cls, 'end'); }
 });
 
 test('9: /hr name buttons keep names whole at 1024 and 390', { timeout: 120000 }, async t => {

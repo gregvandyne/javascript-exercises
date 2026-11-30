@@ -85,12 +85,13 @@ export function landingFor(u) {
  * admin's account menu. The first matching row wins:
  *   signed out or a guest   Learn · Read · Build · Grown-ups · Sign in   (top: Learn · Read · Build · Parents · Teachers)
  *   grown-up                Family · Learn · Read · Build · Account      (top: the same without Account)
- *   school staff            Classroom · Tools · (Live) · Me              (top: Classroom · Teaching tools · (Live); a
- *                                                                          school admin's School is in the account menu)
+ *   school staff            Classroom · Tools · Me                       (top: Classroom · Teaching tools; a school
+ *                                                                          admin's School is in the account menu)
  *   platform admin          Learn · Read · Build · Schools · Me
  *   student                 Class · Learn · Read · Build · Me            (top: the same with Friends, without Me)
  *   kid                     Learn · Read · Build · Friends · Me          (top: the same without Me)
- * Live (📡 /live, hosting) is there only while Oomba Live is on (liveOn). With STORY_BUILDER=1 every signed-in shell also
+ * Staff have no Live: live games start in a class's Hub (docs/decisions.md "Live games start in the Hub"); /live takes
+ * them there. Kids and students join from Join a game and their desks, as before. With STORY_BUILDER=1 every signed-in shell also
  * has Stories (🌙, /stories) after Build in the top bar; the phone's tab bar keeps five tabs at most, so where Stories
  * would make six it is in the account menu on phones instead (storiesInMenu). Staff have no Build tab: Teaching tools
  * holds it (Make, My library, Find Oomba lessons); everyone else keeps Build.
@@ -100,7 +101,6 @@ export function shellFor(u) {
   const learn = ['learn', '/learn', '💡'];
   const read = ['read', '/read', '📚'];
   const classroom = ['classroom', '/teach', '🍎'];
-  const live = liveOn() ? [['live', '/live', '📡']] : [];
   const me = ['me', '/me', '🙂'];
   // The Story Builder (routes/stories.js) for everyone signed in, only while STORY_BUILDER is on.
   const stories = config.storyBuilder ? [['stories', '/stories', '🌙']] : [];
@@ -119,12 +119,12 @@ export function shellFor(u) {
     return { role: 'grownup', ...phone(top, ['account', '/family/account', '⚙️']), top, meHref: '/family/account' };
   }
   if (isSchoolStaff(u)) {
-    // Classroom · Teaching tools · Live: no Learn, Play or Build for staff (docs/decisions.md "Teachers' top bar:
-    // Classroom, Build, Live" and "Teaching tools holds Build and My library"). Teaching tools (/tools) holds the Builder,
-    // every tool, My library and Find Oomba lessons, so it is there for every staff member, whatever FIGURES says. At
-    // most four tabs and Me, so the phone's tab bar always has room for it ("Tools", nav.toolsTab, under its icon).
-    const head = [classroom, TOOLS, ...stories];
-    const top = [...head, ...live];
+    // Classroom · Teaching tools: no Learn, Play or Build for staff (docs/decisions.md "Teachers' top bar: Classroom,
+    // Build, Live" and "Teaching tools holds Build and My library"), and no Live: live games start in a class's Hub
+    // (docs/decisions.md "Live games start in the Hub"). Teaching tools (/tools) holds the Builder, every tool, My
+    // library and Find Oomba lessons, so it is there for every staff member, whatever FIGURES says. At most four tabs
+    // and Me, so the phone's tab bar always has room for it ("Tools", nav.toolsTab, under its icon).
+    const top = [classroom, TOOLS, ...stories];
     // A school admin: School is in the account menu (accountMenu); otherwise the teacher's bars.
     return { role: adminSchools(u).length > 0 ? 'schoolAdmin' : 'teacher', tabs: [...top, me], top, meHref: '/me' };
   }

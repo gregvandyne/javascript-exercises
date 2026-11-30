@@ -1,7 +1,7 @@
 // Homeroom, step 1a (docs/homeroom.md; services/homeroom.js, routes/homeroom.js, public/js/homeroom-seats.js):
 //   - the gate: HOMEROOM off hides it from everyone (the platform admin too); on, it answers the platform admin and the
-//     class's own teachers on HOMEROOM_USERS ('*': everyone) who have the Teacher plan; a teacher without the plan, one
-//     not on the list, a teacher of another class, a school admin who doesn't teach it and every student get the normal
+//     class's own teachers on HOMEROOM_USERS ('*': everyone), Teacher plan or not ("The Hub is free for every
+//     teacher"); a teacher not on the list, a teacher of another class, a school admin who doesn't teach it and every student get the normal
 //     404, and their class page is unchanged (no Homeroom | Classroom | Dashboard row);
 //   - seating: presets, saving and loading per class, validation (unknown students dropped, bad places and presets
 //     refused), new students seated without moving anyone, a student who leaves losing their desk;
@@ -63,10 +63,12 @@ test('the gate: flag off hides Homeroom from everyone, the platform admin too', 
   } finally { gateOn(); }
 });
 
-test('the gate: flag on + allowlist + Teacher plan; the class\'s own teachers only; never students', async () => {
+test('the gate: flag on + allowlist (no Teacher plan needed); the class\'s own teachers only; never students', async () => {
   assert.equal(H.canUseClass(rivera, cls), true);
   assert.equal(H.canUseClass(boss, cls), true, 'the platform admin passes');
-  assert.equal(H.canUse(noPlan), false, 'on the list but no Teacher plan');
+  // The Hub is free for every teacher (docs/decisions.md): on the list without a Teacher plan is enough
+  assert.equal(H.canUse(noPlan), true, 'on the list, no Teacher plan: the Hub opens');
+  assert.equal(H.canUseClass(noPlan, cls), true, 'a co-teacher of the class without a plan');
   assert.equal(H.canUse(offList), false, 'Teacher plan but not on the list');
   assert.equal(H.canUseClass(other, cls), false, 'a teacher of another class');
   assert.equal(H.canUseClass(other, otherCls), true);
@@ -83,32 +85,29 @@ test('the gate: flag on + allowlist + Teacher plan; the class\'s own teachers on
   // The class page: the Homeroom | Classroom | Dashboard row for her, nothing new for anyone else.
   const classPage = await as(rivera)(`/class/${cls.id}`);
   assert.match(classPage.text, /class="hr-tabs"/); assert.match(classPage.text, new RegExp(`href="/class/${cls.id}/hub"`));
-  for (const u of [noPlan, head, kids[0]]) {
+  // a staff member without a plan opens the Hub of their class
+  const free = await as(noPlan)(`/class/${cls.id}/hub`);
+  assert.equal(free.status, 200); assert.match(free.text, /\/js\/homeroom\.js/);
+  assert.doesNotMatch(free.text.replace(/<script[\s\S]*?<\/script>/g, ''), /Teacher plan/, 'no plan notice in the Hub');
+  for (const u of [offList, head, kids[0]]) {
     assert.equal((await as(u)(`/class/${cls.id}/hub`)).status, 404, u.username);
     assert.equal((await as(u)(`/api/homeroom/${cls.id}/groups`, { body: { groups: [] } })).status, 404, u.username);
+    if (u === offList) continue;   // (not in the class: its page is not theirs either)
     const r = await as(u)(`/class/${cls.id}`);
     assert.equal(r.status, 200); assert.doesNotMatch(r.text, /class="hr-tabs"|\/hub"/, u.username);
   }
   assert.equal((await as(other)(`/class/${cls.id}/hub`)).status, 404);
   assert.equal((await as(null)(`/class/${cls.id}/hub`)).status, 404);
-  // '*' lets every Teacher plan teacher in (still not one without the plan).
+  // '*' lets every teacher in, with a plan or without; never a student.
   gateOn(['*']);
-  try { assert.equal(H.canUse(offList), true); assert.equal(H.canUse(noPlan), false); } finally { gateOn(); }
+  try { assert.equal(H.canUse(offList), true); assert.equal(H.canUse(noPlan), true); assert.equal(H.canUse(kids[0]), false); } finally { gateOn(); }
   // An archived class: no Homeroom.
   q.run('UPDATE classrooms SET archived_at=1 WHERE id=?', otherCls.id);
   try { assert.equal(H.canUseClass(other, S.getClass(otherCls.id)), false); } finally { q.run('UPDATE classrooms SET archived_at=NULL WHERE id=?', otherCls.id); }
-  // The plan ends: Homeroom goes with it.
-  // A tester (MANIPULATIVES_USERS) on the list needs no Teacher plan; off the list, or not staff, still no.
-  const was = config.manipulativesUsers;
-  try {
-    config.manipulativesUsers = [...was, noPlan.username.toLowerCase(), kids[0].username.toLowerCase()];
-    assert.equal(H.canUse(noPlan), true, 'a tester without a plan');
-    assert.equal(H.canUse(kids[0]), false, 'never a student, tester list or not');
-    config.homeroomUsers = config.homeroomUsers.filter(n => n !== noPlan.username.toLowerCase());
-    assert.equal(H.canUse(noPlan), false, 'a tester still needs the Homeroom list');
-  } finally { config.manipulativesUsers = was; gateOn(); }
+  // The plan ends: the Hub stays. Off the list it is still closed, plan or not.
   const ending = staff('Ms Ending'); const sub = TOOLS.givePlan(ending.id); config.homeroomUsers.push(ending.username.toLowerCase());
-  assert.equal(H.canUse(ending), true); TOOLS.endPlan(sub); assert.equal(H.canUse(ending), false);
+  assert.equal(H.canUse(ending), true); TOOLS.endPlan(sub); assert.equal(H.canUse(ending), true, 'the plan ended: the Hub stays');
+  try { config.homeroomUsers = config.homeroomUsers.filter(n => n !== noPlan.username.toLowerCase()); assert.equal(H.canUse(noPlan), false, 'off the list'); } finally { gateOn(); }
 });
 
 test('seating: presets lay out every desk with no overlaps (names above them included), below the teacher\'s desk', () => {
@@ -149,8 +148,8 @@ test('seating: saved and loaded per class; only that class\'s teachers; bad inpu
     const bad = await as(rivera)(`/api/homeroom/${cls.id}/seats`, { body });
     assert.equal(bad.status, 400, JSON.stringify(body)); assert.ok(bad.json.error);
   }
-  // Another class's teacher, a co-teacher without the plan, a student: 404, nothing saved.
-  for (const u of [other, noPlan, kids[1]]) assert.equal((await as(u)(`/api/homeroom/${cls.id}/seats`, { body: { seats: { [kids[0].id]: { x: 0, y: 700 } } } })).status, 404);
+  // Another class's teacher, a teacher not on the list, a student: 404, nothing saved.
+  for (const u of [other, offList, kids[1]]) assert.equal((await as(u)(`/api/homeroom/${cls.id}/seats`, { body: { seats: { [kids[0].id]: { x: 0, y: 700 } } } })).status, 404);
   assert.deepEqual(H.roomOf(cls.id).seats[kids[0].id], { x: 1235, y: 2001 });
 
   // A new student gets a free desk without moving anyone; a student who leaves loses theirs (and their group).

@@ -46,7 +46,7 @@ test('/teachers/host: signed out gets the three-field teacher sign-up, with no p
   }
 });
 
-test('the sign-up makes a staff account in a school of one: it can host, has no friends or chat, and lands on the chooser', async () => {
+test('the sign-up makes a staff account in a school of one: it can host, has no friends or chat, and goes on to start a live game in a class', async () => {
   const r = await signup({ name: 'Ms Rivera', username: 'RiveraQuick', tz: 'America/Chicago' });
   assert.equal(r.status, 200, r.text); assert.equal(r.json.redirect, '/live/quick');
   const u = auth.getUserByName('RiveraQuick');
@@ -59,11 +59,14 @@ test('the sign-up makes a staff account in a school of one: it can host, has no 
   assert.ok(S.isStaff(u)); assert.ok(noFriendsAccount(u), 'staff have no friends and no chat');
   const A = await import('../../server/services/classlive-access.js');
   assert.ok(A.canHost(u));
-  // signed in: the cookie opens the chooser
+  // signed in: /live/quick goes on to /live, which says "Make a class" first (docs/decisions.md "Live games start in
+  // the Hub": nobody hosts outside a class, and there is no Quick game page)
   const cookie = r.headers.getSetCookie().map(c => c.split(';')[0]).join('; ');
   const quick = await call('/live/quick', { cookie });
-  assert.equal(quick.status, 200); assert.match(quick.text, /id="ql-quick"/);
-  assert.doesNotMatch(visible(quick.text), SOLD);
+  assert.equal(quick.status, 302); assert.equal(quick.headers.get('location'), '/live');
+  const live = await call('/live', { cookie });
+  assert.equal(live.status, 200); assert.match(live.text, /id="lv-make-class" href="\/teach\?new=class"/);
+  assert.doesNotMatch(visible(live.text), SOLD);
   assert.ok(q.get("SELECT 1 FROM audit_log WHERE action='user.signup' AND actor_id=? AND details LIKE '%quick-live%'", u.id), 'the sign-up is in the audit log');
 });
 
@@ -101,22 +104,16 @@ test('the sign-up shares the sign-up limit of its address: the 31st account in a
   assert.match(over.json.error, /sign-?ups|accounts|later|slow/i);
 });
 
-test('/live/quick: only for people who can host; a class of another teacher is a 404; the last pick is preselected', async () => {
+test('/live/quick: only for people who can host; no Quick game page any more, on to /live (the class kept); the quick pick is kept', async () => {
   assert.equal((await call('/live/quick')).headers.get('location'), '/teachers/host');
   assert.equal((await call('/live/quick', { user: guest })).headers.get('location'), '/teachers/host');
   for (const u of [kid, mia]) { const x = await call('/live/quick', { user: u }); assert.equal(x.status, 302); assert.equal(x.headers.get('location'), '/join'); }
   const r = await call('/live/quick', { user: teacher });
-  assert.equal(r.status, 200);
-  assert.match(r.text, /name="mode" value="battle" checked/); assert.match(r.text, /name="level" value="a8" checked/); assert.match(r.text, /name="subject" value="mixed" checked/);
-  assert.match(r.text, /Anyone with the code can join/);
-  assert.doesNotMatch(r.text, /name="classId"/);
-  assert.equal((await call(`/live/quick?class=${cls2.id}`, { user: teacher })).status, 404, 'another teacher\'s class');
-  assert.equal((await call('/live/quick?class=nope', { user: teacher })).status, 404);
-  const mine = await call(`/live/quick?class=${cls.id}`, { user: teacher });
-  assert.equal(mine.status, 200); assert.match(mine.text, new RegExp(`name="classId" value="${cls.id}"`)); assert.match(mine.text, /For Tia 6A\. Only students of this class can join/);
+  assert.equal(r.status, 302); assert.equal(r.headers.get('location'), '/live');
+  assert.equal((await call(`/live/quick?class=${cls2.id}`, { user: teacher })).headers.get('location'), '/live', 'another teacher\'s class is not kept');
+  assert.equal((await call('/live/quick?class=nope', { user: teacher })).headers.get('location'), '/live');
+  assert.equal((await call(`/live/quick?class=${cls.id}`, { user: teacher })).headers.get('location'), `/live?class=${cls.id}`);
   ST.saveQuickPref(teacher.id, { mode: 'quest-race', subject: 'science', level: 'a12' });
-  const again = await call('/live/quick', { user: teacher });
-  assert.match(again.text, /name="mode" value="quest-race" checked/); assert.match(again.text, /name="level" value="a12" checked/); assert.match(again.text, /name="subject" value="science" checked/);
   // the settings a host starts a game with never wipe the quick pick
   ST.savePrefs(teacher.id, { settings: {}, teams: null });
   assert.deepEqual(ST.loadPrefs(teacher.id).quick, { mode: 'quest-race', subject: 'science', level: 'a12' });
@@ -166,7 +163,7 @@ test('the class card has no Quick game button any more ("My classes, simpler"); 
   assert.doesNotMatch(home.text, /<form class="cc-quick"|⚡ Quick game/, 'no Quick game on the class card');
   // "A simpler teacher home": the card's buttons are its views; hosting is the Live tab (and Homeroom's ⋯ menu)
   assert.doesNotMatch(home.text, new RegExp(`href="/live\\?class=${cls.id}"`), 'no Host a live game on the card');
-  assert.match(home.text, /href="\/live"/, 'the Live tab is in the nav');
+  assert.doesNotMatch(home.text, /class="navlink" href="\/live"/, 'no Live tab: live games start in the Hub');
   const r = await call('/api/live/quick', { method: 'POST', user: teacher, body: { classId: cls.id, last: '1' } });
   assert.equal(r.status, 200, r.text);
   const s = LS.get(r.json.sid);
@@ -264,7 +261,7 @@ test('the doors: "/", /teachers and /teachers/live send teachers to the teacher 
   assert.equal(L.HOST_NOW_URL, QL.HOST_URL);
   const t = await call('/teachers');
   assert.match(t.text, /<a class="lp-btn lp-btn-ghost lp-btn-big" href="\/teachers\/host" id="host-now" data-cta="host">/);
-  assert.match((await call('/teachers', { user: teacher })).text, /href="\/live\/quick" id="host-now"/);
+  assert.match((await call('/teachers', { user: teacher })).text, /href="\/live" id="host-now"/);
   assert.doesNotMatch((await call('/teachers', { user: kid })).text, /id="host-now"/, 'a child is not offered hosting');
   const tl = await call('/teachers/live');
   assert.match(tl.text, /<a class="lp-btn lp-btn-primary lp-btn-big" href="\/teachers\/host" data-cta="host">Host a [^<]*live lesson <span class="lp-arrow/);

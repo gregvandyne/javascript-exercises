@@ -44,13 +44,13 @@ export function boardView(c, u) {
   const inIds = seats.filter(x => x.conn && x.userId && kids.has(x.userId)).map(x => x.userId);
   const isIn = new Set(inIds), waiting = atDesks(c.id).filter(id => kids.has(id) && !isIn.has(id));
   return { sid: s.id, title: s.title, icon: iconOf(s), phase: s.phase, players: seats.filter(x => x.conn).length,
-    in: inIds, here: inIds.length + waiting.length, waiting, host: role === 'host', ctl: !!role };
+    in: inIds, here: inIds.length + waiting.length, waiting, host: role === 'host', ctl: !!role, shared: !!s.shared };
 }
 /** The projector: the game's title, and its host screen's address only for its host or a co-host (their own sign-in). */
 export function projectorView(c, u) {
   const s = gameOf(c); if (!s) return null;
   const role = u ? LS.roleOf(s, u.id) : null;
-  return { sid: s.id, title: s.title, icon: iconOf(s), ...(role ? { host: `/live/host/${s.id}` } : {}) };
+  return { sid: s.id, title: s.title, icon: iconOf(s), shared: !!s.shared, ...(role ? { host: `/live/host/${s.id}` } : {}) };
 }
 /** A desk: the game to join (title, icon, and whether it is still in its lobby; the seat comes from join). Nothing
  *  opens by itself: the desk shows a banner with Join while the game runs. */
@@ -66,6 +66,16 @@ export function join(c, u, lang = 'en') {
   const r = LS.join(s, u, { lang });
   if (!r.ok) return { ok: false, code: r.code === 'full' ? 'liveFull' : r.code === 'locked' ? 'liveLocked' : 'noLiveGame' };
   return { ok: true, sid: s.id, tok: r.token, play: `/live/play/${s.id}` };
+}
+/** Share (docs/decisions.md "Live games start in the Hub"): its host or a co-host opens the class's game to anyone with
+ *  its code or link (a guest presenter, a combined class), with the same 7-digit code and QR as the host screen. The
+ *  class's students still join from their desks; players see nicknames from now on (the roster is sent again).
+ *  -> { ok, sid, code } | { ok: false, code } */
+export function share(c, u) {
+  const s = gameOf(c);
+  if (!s || !u || !LS.roleOf(s, u.id)) return { ok: false, code: 'notFound' };
+  if (!s.shared) { s.shared = true; LS.broadcastRoster(s); }
+  return { ok: true, sid: s.id, code: s.code };
 }
 /** Its host ends it from the board's pill (the same end as the host page's End). */
 export function end(c, u) {

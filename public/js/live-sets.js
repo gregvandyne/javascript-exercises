@@ -51,7 +51,7 @@ if (form) {
       for (const x of boxes) x.disabled = (!x.checked && on >= 6) || (x.checked && on <= 2);
     }
     const aud = (form.querySelector('input[name="audience"]:checked') || {}).value;
-    if (cls) cls.closest('.field').hidden = aud !== 'class';
+    if (cls && cls.closest('.field')) cls.closest('.field').hidden = aud !== 'class';
     // part 3: quiz-only settings only for picks that use questions; how teams score only when teams are on;
     // "names" (account names) only in a class room
     for (const el of form.querySelectorAll('#lv-settings-landing .lv-quiz-only')) el.hidden = !quiz;
@@ -166,7 +166,8 @@ function steps(form, sync) {
   let cur = form.dataset.first || 'play';
   if (!order().includes(cur)) cur = 'who';
   const text = el => (el ? el.textContent.replace(/\s+/g, ' ').trim() : '');
-  const chosen = sel => (sel && sel.selectedOptions[0] ? text(sel.selectedOptions[0]) : '');
+  // (in the Hub's layer the class is fixed: a hidden field with its name)
+  const chosen = sel => (sel && sel.selectedOptions && sel.selectedOptions[0] ? text(sel.selectedOptions[0]) : (sel && sel.dataset.name) || '');
   // The check before opening: one line per choice, in the words the host picked them in.
   const review = () => {
     const p = picked(), row = k => form.querySelector(`[data-row="${k}"]`), val = (k, v) => { const d = form.querySelector(`[data-val="${k}"]`); if (d) d.textContent = v; };
@@ -252,7 +253,7 @@ if (editor) {
         <p class="err form-err" id="lv-set-err" role="alert"></p>
         <div class="lv-controls"><button class="btn btn-primary" type="submit">${esc(t('js.live-sets.save'))}</button>
         ${set.id ? `<button class="btn" type="button" id="lv-set-archive">${esc(t('js.live-sets.archive'))}</button>` : ''}
-        <a class="btn" href="/live">${esc(t('js.live-sets.done'))}</a></div>
+        <a class="btn" href="/live/sets">${esc(t('js.live-sets.done'))}</a></div>
       </form>`;
     const list = $('lv-qlist');
     (set.items && set.items.length ? set.items : [blank()]).forEach(it => list.append(question(it)));
