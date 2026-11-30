@@ -4478,6 +4478,7 @@
     "oomba-chat": {
       "title": "Oomba",
       "minimize": "最小化",
+      "tuck": "Oombaを最小化",
       "close": "Oombaを閉じる",
       "inputLabel": "Oombaへのメッセージ",
       "send": "送信",

@@ -4,6 +4,10 @@
 // - Laptops and tablets (900 px and wider): a panel docked on the right below the top bar; the page narrows beside it
 //   (body.oc-on). Phones: a sheet above the tab bar with Minimize and Close; minimized it is the round Oomba bubble at the
 //   bottom right, with a dot when Oomba answered meanwhile. Escape minimizes. Closing while Oomba answers minimizes.
+// - The bubble is anchored at the bottom right and never moves on its own (the owner, 30 Nov 2026). Its small Minimize
+//   button (and the panel's own Minimize) make it a small "Oomba" pill in the corner, kept for this teacher in this
+//   browser (localStorage oc-tuck:<user>); a tap on the pill opens the chat as it was (the conversation and the words in
+//   the box stay) and the round bubble is back after it. A fresh browser starts with the round bubble.
 // - Each message is a job on the server: the page sends it and asks how it is going every 2 s, so a refresh or a closed
 //   tab loses nothing. While it runs, Oomba's bubble is the progress card: the surface's steps (done, now, to come, with
 //   their times) and an estimate ("Usually about 30 seconds · 0:12 so far").
@@ -26,6 +30,12 @@ const SEND_ERRORS = ['names', 'words', 'personal', 'brief', 'chatBusy', 'otherBu
 export const mmss = ms => { const s = Math.max(0, Math.round(ms / 1000)); return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; };
 const store = { get: k => { try { return sessionStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { sessionStorage.setItem(k, v); } catch { /* no storage */ } } };
 const wide = () => window.matchMedia('(min-width: 900px)').matches;
+/** Minimized to the pill, per teacher in this browser (never the default; a blocked storage just forgets it). */
+const tuckKey = () => `oc-tuck:${(document.body && document.body.dataset.user) || ''}`;
+export const tuckStore = {
+  get: () => { try { return localStorage.getItem(tuckKey()) === '1'; } catch { return false; } },
+  set: on => { try { if (on) localStorage.setItem(tuckKey(), '1'); else localStorage.removeItem(tuckKey()); } catch { /* private window: this page only */ } },
+};
 
 /**
  * Mount the panel. o: {
@@ -60,11 +70,15 @@ export function mountChat(o) {
           <button class="btn btn-primary oc-send" type="submit" id="oc-send">${esc(t('js.oomba-chat.send'))}</button></div>
         ${o.foot || `<p class="oc-private">${iconHtml('🔒', { size: 14 })} ${esc(o.privacy || t('js.oomba-chat.private'))}</p>`}
       </form></aside>
-    <button type="button" class="oc-bubble" id="oc-bubble" hidden aria-label="${esc(t('js.oomba-chat.reopen'))}">${oombaMark(56, true)}<span class="oc-dot" hidden></span></button>`;
+    <button type="button" class="oc-bubble" id="oc-bubble" hidden aria-label="${esc(t('js.oomba-chat.reopen'))}">${oombaMark(56, true)}<span class="oc-pill-t" aria-hidden="true">${esc(t('js.oomba-chat.title'))}</span><span class="oc-dot" hidden></span></button>
+    <button type="button" class="oc-tuck" id="oc-tuck" hidden aria-label="${esc(t('js.oomba-chat.tuck'))}" title="${esc(t('js.oomba-chat.tuck'))}"><span class="oc-minbar" aria-hidden="true"></span></button>`;
   document.body.appendChild(root);
   if (o.bubbleHost) o.bubbleHost.appendChild(root.querySelector('#oc-bubble'));
   const $ = id => root.querySelector(`#${id}`) || document.getElementById(id);
-  C.el = { panel: $('oc'), log: $('oc-log'), form: $('oc-form'), input: $('oc-in'), send: $('oc-send'), err: $('oc-err'), quote: $('oc-quote'), bubble: $('oc-bubble') };
+  C.el = { panel: $('oc'), log: $('oc-log'), form: $('oc-form'), input: $('oc-in'), send: $('oc-send'), err: $('oc-err'), quote: $('oc-quote'), bubble: $('oc-bubble'), tuck: $('oc-tuck') };
+  // Minimize to the pill: only a bubble of its own in the corner (not one in a page's bar, o.bubbleHost).
+  const canTuck = !o.bubbleHost;
+  C.tucked = canTuck && tuckStore.get();
   if (o.alwaysBubble) C.el.bubble.hidden = false;
   const draftKey = `oc-draft:${o.id}`;
   C.el.input.value = store.get(draftKey) || '';
@@ -77,6 +91,7 @@ export function mountChat(o) {
     store.set(`oc:${o.id}`, mode);
     C.el.panel.hidden = mode !== 'open';
     C.el.bubble.hidden = o.alwaysBubble ? mode === 'open' : mode !== 'min';
+    drawTuck();
     if (mode === 'open') C.unread = false;
     C.el.bubble.querySelector('.oc-dot').hidden = !C.unread;
     C.el.bubble.setAttribute('aria-label', t(C.unread ? 'js.oomba-chat.reopenNew' : 'js.oomba-chat.reopen'));
@@ -87,6 +102,17 @@ export function mountChat(o) {
     if (was !== mode && o.onMode) o.onMode(mode);
   }
   const open = () => setMode('open');
+  /** The round bubble, or the small pill when minimized; the bubble's Minimize button beside the round one. */
+  function drawTuck() {
+    const pill = canTuck && C.tucked;
+    C.el.bubble.classList.toggle('oc-pill', pill);
+    C.el.tuck.hidden = !canTuck || pill || C.el.bubble.hidden;
+  }
+  function tuck(on, { focus = false } = {}) {
+    if (!canTuck) return;
+    C.tucked = !!on; tuckStore.set(C.tucked); drawTuck();
+    if (focus && !C.el.bubble.hidden) C.el.bubble.focus();
+  }
   function autosize() { const i = C.el.input; i.style.height = 'auto'; i.style.height = `${Math.min(140, i.scrollHeight + 4)}px`; }
   function scrollDown() { const l = C.el.log; l.scrollTop = l.scrollHeight; }
   function showErr(msg) { C.el.err.textContent = msg; C.el.err.hidden = !msg; }
@@ -246,7 +272,7 @@ export function mountChat(o) {
   root.addEventListener('click', e => {
     const b = e.target.closest('[data-c]'); if (!b) return;
     const k = b.dataset.c, id = b.dataset.id, turn = C.chat.turns.find(x => x.id === id);
-    if (k === 'min') return setMode('min');
+    if (k === 'min') { tuck(true); return setMode('min'); }
     if (k === 'close') return setMode('closed');
     if (k === 'unquote') { C.quote = null; drawQuote(); if (o.onQuote) o.onQuote(null); C.el.input.focus(); return; }
     if (k === 'chip') { C.el.input.value = b.dataset.text; autosize(); C.el.input.focus(); return; }
@@ -258,7 +284,8 @@ export function mountChat(o) {
     if (k === 'act' && o.onAct) { const tt = C.chat.turns.find(x => x.id === b.dataset.turn); b.disabled = true; Promise.resolve(o.onAct(b.dataset.act, tt, b)).then(r => { if (r && r.chat) took(r.chat); }).finally(() => { b.disabled = false; }); }
   });
   C.el.panel.addEventListener('keydown', e => { if (e.key === 'Escape') { e.preventDefault(); setMode('min'); } });
-  C.el.bubble.onclick = () => setMode('open');
+  C.el.bubble.onclick = () => { if (C.tucked) tuck(false); setMode('open'); };
+  C.el.tuck.onclick = () => tuck(true, { focus: true });
   C.el.form.onsubmit = e => { e.preventDefault(); send(C.el.input.value); };
   C.el.input.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); send(C.el.input.value); } });
   C.el.input.addEventListener('input', () => { autosize(); store.set(draftKey, C.el.input.value); });
@@ -271,5 +298,6 @@ export function mountChat(o) {
     // Only when the teacher hasn't opened or closed it meanwhile (a tap while the conversation was loading wins).
     if (start !== 'closed' && !C.touched) setMode(start, { focus: false, user: false });
   });
-  return { open, setMode, quote, send, refresh: () => load(), took, state: () => C, render: () => render(), root, showErr };
+  drawTuck();
+  return { open, setMode, quote, send, refresh: () => load(), took, state: () => C, render: () => render(), root, showErr, tuck };
 }

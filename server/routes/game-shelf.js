@@ -550,7 +550,7 @@ const libItem = (req, { href, emo, name, sub, count, countKey = 'folders.gamesN'
 /** The library list: the library itself, one's collections (each takes a row dropped on it, as + New collection does),
  *  then From others (read only: never a drop). No "All my lessons" row: My library above is that list (docs/decisions.md
  *  "My library: no All my lessons row, drag into collections (29 Nov)"). The collections' rows keep their end clear for
- *  Oomba's closed bubble on a phone (data-oc-lane, app.css; companion.js dodge leaves them be). */
+ *  Oomba's closed bubble on a phone (data-oc-lane, app.css). */
 function libList(req, ctx, mine, shared) {
   const t = req.t, c = ctx.c, base = ctx.base;
   const fHref = f => `${base}?folder=${encodeURIComponent(f.id)}`;
