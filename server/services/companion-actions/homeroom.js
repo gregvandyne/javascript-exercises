@@ -1,7 +1,7 @@
 // Oomba's action cards for a class's Hub (it used to be called Homeroom; registry: ./index.js; helpers: ./shared.js;
 // strings: js.companion.act.homeroom.*). Each calls the same service as the Hub's own route (routes/homeroom.js), never a
 // copy of it, and only on a class the teacher may run the Hub for (services/homeroom.js canUseClass: the Hub on, the
-// teacher on its list with the Teacher plan, one of the class's own teachers, not archived).
+// teacher on its list, Teacher plan or not, one of the class's own teachers, not archived).
 //
 // Privacy: students are only "[student N]" placeholders (or everyone), Needs a look's students only its "Student A"
 // placeholders (homeroom-look.js forAi). The AI is told counts and what was asked, never a name, never a student's work,
@@ -31,7 +31,7 @@ const NEEDS_STUDENT = P('The student as Needs a look gave them (needsLook), like
 /** The class, only one the teacher may run the Hub for; the Hub off for them: the reason. -> { c } | { ask } | { error } */
 function hubClass(u, ctx, ref) {
   if (!H.on()) return no('The Hub is turned off on this site, so this can\'t be done.');
-  if (!H.canUse(u)) return no('The Hub is not turned on for this teacher\'s account (it needs the Hub for their account and the Teacher plan), so this can\'t be done from the chat.');
+  if (!H.canUse(u)) return no('The Hub is not turned on for this teacher\'s account (the Hub is not on for their account yet), so this can\'t be done from the chat.');
   return whichClass(u, ctx, ref, { fit: c => H.canUseClass(u, c) });
 }
 /** The class again at the tap (still one the teacher may run the Hub for), or null. */

@@ -126,7 +126,7 @@ router.post('/api/live/join', on, async (req, res) => {
     if (r.code === 'full') return reply(409, { error: req.t('live.join.full', { max: s.settings.maxPlayers }), code: 'full', max: s.settings.maxPlayers });
     return err(status, r.code, r.code === 'signIn' ? { login: '/login?next=%2Fjoin' } : {});
   }
-  return reply(200, { sid: s.id, tok: r.token, ...seatInfo(s, r.seat), audience: s.audience, nameMode: s.nameMode, title: s.title, again: r.again, canReroll: !r.seat.everConnected && s.nameMode !== 'accounts' && !r.seat.ownAvatar, play: `/live/play/${s.id}` });
+  return reply(200, { sid: s.id, tok: r.token, ...seatInfo(s, r.seat), audience: s.audience, nameMode: s.nameMode, title: s.title, again: r.again, canReroll: !r.seat.everConnected && LS.mayReroll(s, r.seat), play: `/live/play/${s.id}` });
 });
 
 router.post('/api/live/reroll', on, (req, res) => {
@@ -170,7 +170,7 @@ router.get('/live', on, requireAnyAccount, hostOnly, (req, res) => {
   if (to) {
     noStore(res);
     return page(req, res, { title: t(to.pick ? 'live.start.pickTitle' : 'live.start.noneTitle'), active: 'live', mid: true, head: `<link rel="stylesheet" href="/css/live.css?v=${VERSION}">`,
-      body: V.startBody(req, { pick: to.pick, hub: c => LST.hubLive(c.id, req.query), make: S.isSchoolStaff(u) ? '/teach?new=class' : '/signup/teacher/school' }) });
+      body: V.startBody(req, { pick: to.pick && to.pick.map(c => ({ ...c, students: S.roster(c.id).filter(m => m.role === 'student').length })), hub: c => LST.hubLive(c.id, req.query), make: S.isSchoolStaff(u) ? '/teach?new=class' : '/signup/teacher/school' }) });
   }
   const ready = list => list.filter(g => g.published_version_id && C.gameReady(g)).map(g => { const c = C.liveCheck(g.published_version_id); return { id: g.id, icon: g.icon, title: g.title, quiz: c.quiz, teams: !!c.teams, cap: A.capacityFor({ slug: g.slug, declared: c.maxPlayers }) }; });
   const mine = games.myGames(u.id, 200).filter(g => g.status === 'published' && !g.hidden_reason);
@@ -423,7 +423,11 @@ router.get('/live/host/:sid', on, requireAnyAccount, (req, res) => {
       gcAnnounce: role === 'host' ? gcLiveAnnounce(req, s) : '',
       // Inside Homeroom (its layer or its projector view: routes/homeroom-liveembed.js): the class's students join from
       // their desks by themselves, so the join box says so and keeps the code small, for anyone not in Homeroom
-      inHr: !!req.hrEmbed && s.audience === 'class' }), scripts: ['/js/live-host.js'] });
+      inHr: !!req.hrEmbed && s.audience === 'class',
+      // One place for the code in the Hub (docs/decisions.md "Live games start in the Hub"): the layer's Share. The
+      // layer's host screen shows no code; the projector view (?proj=1) shows it once the game is shared, for the
+      // people outside the class in the room.
+      hrCode: !!req.hrEmbed && req.query.proj === '1' && !!s.shared, hrLayer: !!req.hrEmbed && req.query.proj !== '1' }), scripts: ['/js/live-host.js'] });
 });
 
 // ---------------------------------------------------------------- the teacher's dashboard (part 3)

@@ -1645,5 +1645,6 @@
   "toolsHome.cards.liveQuestions.go": "Button on that card, max ~22 chars.",
   "js.companion.act.live.host.openHub": "Link on the Oomba chat card after it opened a live game: opens the class's Hub with the game.",
   "js.companion-build.btn.hostHub": "Button on the Oomba chat's build card for a live game, max ~20 chars.",
-  "js.companion-build.btn.hostHubHint": "Tooltip of that button."
+  "js.companion-build.btn.hostHubHint": "Tooltip of that button.",
+  "live.host.hrShare": "On the live host screen inside the Hub: people outside the class get the code from the Share button on the bar above. Share: the same word as js.homeroom-livegame.share."
 }

@@ -50,7 +50,7 @@ export function boardView(c, u) {
 export function projectorView(c, u) {
   const s = gameOf(c); if (!s) return null;
   const role = u ? LS.roleOf(s, u.id) : null;
-  return { sid: s.id, title: s.title, icon: iconOf(s), ...(role ? { host: `/live/host/${s.id}` } : {}) };
+  return { sid: s.id, title: s.title, icon: iconOf(s), shared: !!s.shared, ...(role ? { host: `/live/host/${s.id}` } : {}) };
 }
 /** A desk: the game to join (title, icon, and whether it is still in its lobby; the seat comes from join). Nothing
  *  opens by itself: the desk shows a banner with Join while the game runs. */

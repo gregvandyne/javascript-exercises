@@ -6630,7 +6630,7 @@
       "aideSuspended": "Ausgesetzt: nicht an dieser Schule",
       "renew": "Verlängern",
       "renewAide": "{name} um ein Jahr verlängern",
-      "aidesLead": "Eine Hilfskraft hilft im Hub dieser Klasse. Sie muss zum Personal deiner Schule gehören und braucht den Lehrkraft-Tarif nicht. Ihr Zugang endet nach einem Jahr, wenn du ihn nicht verlängerst.",
+      "aidesLead": "Eine Hilfskraft hilft im Hub dieser Klasse. Sie muss zum Personal deiner Schule gehören. Ihr Zugang endet nach einem Jahr, wenn du ihn nicht verlängerst.",
       "inviteMade": "Schick diesen Link an deine Hilfskraft. Sie öffnet ihn angemeldet mit ihrem eigenen Mitarbeiterkonto deiner Schule.",
       "att": {
         "hint": "Da heißt im Raum: Du siehst den Bildschirm im Live-Unterricht. Abwesende Plätze zählen nicht mit; ihre Aufgaben warten auf sie.",
@@ -10121,7 +10121,8 @@
       "read": "Frage vorlesen",
       "away": "{count} getrennt",
       "startEmpty": "Es ist noch niemand beigetreten. Trotzdem starten?",
-      "startAnyway": "Trotzdem starten"
+      "startAnyway": "Trotzdem starten",
+      "hrShare": "Spielt jemand außerhalb der Klasse mit? Nutze oben Teilen."
     },
     "landing": {
       "title": "Live-Spiel leiten",

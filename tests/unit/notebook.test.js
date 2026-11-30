@@ -220,14 +220,15 @@ test('scoping: own class tab only; never own tabs or another class\'s; no Hub ac
   // the service the same way, and the search and print of the view have only what was sent
   assert.equal(NB.forTeacher(rivera, zoe.id).code, 'forbidden', 'no class: nothing');
   assert.ok(NB.forTeacher(rivera, zoe.id, cls.id).tabs.every(t => t.kind === 'class' && t.classId === cls.id));
-  // no Hub for the viewer: off the HOMEROOM_USERS list, without the Teacher plan, the flag off
+  // no Hub for the viewer: off the HOMEROOM_USERS list, the flag off (the Teacher plan is not needed: "The Hub is free
+  // for every teacher")
   const nora = staff('Ms Nora'), plan = TOOLS.givePlan(nora.id);
   S.addToClass(boss, cls.id, nora.id, 'teacher');
   assert.equal((await as(nora)(`/api/notebook/of/${zoe.id}?class=${cls.id}`)).status, 403, 'a co-teacher not on the list');
   config.homeroomUsers.push(nora.username.toLowerCase());
   assert.equal((await as(nora)(`/api/notebook/of/${zoe.id}?class=${cls.id}`)).status, 200, 'on the list, with the plan');
   TOOLS.endPlan(plan);
-  assert.equal((await as(nora)(`/api/notebook/of/${zoe.id}?class=${cls.id}`)).status, 403, 'the Teacher plan ended');
+  assert.equal((await as(nora)(`/api/notebook/of/${zoe.id}?class=${cls.id}`)).status, 200, 'the Teacher plan ended: the Hub stays');
   config.homeroom = false;
   assert.equal((await as(rivera)(`/api/notebook/of/${zoe.id}?class=${cls.id}`)).status, 403, 'the Hub off');
   config.homeroom = true;

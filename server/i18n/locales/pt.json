@@ -6630,7 +6630,7 @@
       "aideSuspended": "Suspenso: não é desta escola",
       "renew": "Renovar",
       "renewAide": "Renovar {name} por mais um ano",
-      "aidesLead": "Um auxiliar ajuda no Hub desta turma. Precisa ser da equipe da sua escola e não precisa do plano Professor. O acesso termina depois de um ano, a menos que você renove.",
+      "aidesLead": "Um auxiliar ajuda no Hub desta turma. Precisa ser da equipe da sua escola. O acesso termina depois de um ano, a menos que você renove.",
       "inviteMade": "Envie este link ao seu auxiliar. Ele abre com a própria conta de equipe da sua escola.",
       "att": {
         "hint": "Presente significa na sala: você vê a tela na aula ao vivo. Mesas ausentes ficam fora das contagens; as tarefas esperam por eles.",
@@ -10122,7 +10122,8 @@
       "read": "Ler pergunta",
       "away": "{count} desconectados",
       "startEmpty": "Ninguém entrou ainda. Começar mesmo assim?",
-      "startAnyway": "Começar mesmo assim"
+      "startAnyway": "Começar mesmo assim",
+      "hrShare": "Alguém de fora da turma vai entrar? Use Compartilhar no topo."
     },
     "landing": {
       "title": "Conduzir um jogo ao vivo",

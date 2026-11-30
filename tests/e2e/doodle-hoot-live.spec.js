@@ -10,7 +10,7 @@
 // drawing so far, the host's own "Someone said it!", and Remove on the drawer. LIVE_SHOTS=<dir> saves screenshots.
 import { test, expect } from '@playwright/test';
 import path from 'node:path';
-import { login, ownIp, liveStep, openLiveRoom, autoAnswer } from './helpers.js';
+import { login, ownIp, liveStep, autoAnswer, hostInHub } from './helpers.js';
 import { frameProblems, pageScrollsSideways } from './frame-fit.js';
 
 const SHOTS = process.env.LIVE_SHOTS || '';
@@ -64,24 +64,22 @@ async function spellByTaps(f, word) {
     await f.locator(`.dh-tray .dh-tile[data-i="${i}"]`).tap();
   }
 }
+// The room opens in the class's Hub layer (docs/decisions.md "Live games start in the Hub"); Share gives the code to the
+// players (guests from outside the class), then the host screen drives it. -> the code
 async function openRoom(host, { rounds = '1', secs = '60', tiles = false } = {}) {
   await login(host, TEACHER.username, TEACHER.password);
-  await host.goto('/live?in=hr');
-  await host.locator('label.lv-pick', { has: host.locator('input[value="mode:doodle"]') }).click();
-  await liveStep(host, 'questions');
-  await expect(host.locator('#lv-doodle-opts')).toBeVisible();
-  await expect(host.locator('#lv-sets')).toBeHidden();
-  await expect(host.locator('#lv-teams-landing')).toBeHidden();
-  await host.selectOption('#lv-doodle-lang', 'en'); await host.selectOption('#lv-doodle-level', '1');
-  await expect(host.locator('#lv-doodle-sample')).toContainText('·');
-  await host.selectOption('#lv-doodle-rounds', rounds); await host.selectOption('#lv-doodle-secs', secs);
-  await expect(host.locator('#lv-doodle-guess')).toHaveValue('0');   // typing unless the host picks tiles
-  await host.selectOption('#lv-doodle-guess', tiles ? '1' : '0');
-  await liveStep(host, 'who');
-  await host.locator('input[name="audience"][value="open"]').check();
-  await openLiveRoom(host);
-  await host.waitForURL(/\/live\/host\//);
-  return (await host.locator('#lv-code').textContent()).replace(/\s/g, '');
+  const { code } = await hostInHub(host, 'mode=doodle', async ui => {
+    await liveStep(ui, 'questions');
+    await expect(ui.locator('#lv-doodle-opts')).toBeVisible();
+    await expect(ui.locator('#lv-sets')).toBeHidden();
+    await expect(ui.locator('#lv-teams-landing')).toBeHidden();
+    await ui.locator('#lv-doodle-lang').selectOption('en'); await ui.locator('#lv-doodle-level').selectOption('1');
+    await expect(ui.locator('#lv-doodle-sample')).toContainText('·');
+    await ui.locator('#lv-doodle-rounds').selectOption(rounds); await ui.locator('#lv-doodle-secs').selectOption(secs);
+    await expect(ui.locator('#lv-doodle-guess')).toHaveValue('0');   // typing unless the host picks tiles
+    await ui.locator('#lv-doodle-guess').selectOption(tiles ? '1' : '0');
+  });
+  return code;
 }
 
 test('a family room: two players in different places draw and spell, a reload mid-turn, the end and the results', async ({ browser }) => {
@@ -93,7 +91,7 @@ test('a family room: two players in different places draw and spell, a reload mi
   const code = await openRoom(host);
   // the join box: the link to share (the code in the address's #) and Play too; Start waits for two players
   await expect(host.locator('#lv-copy-link')).toHaveAttribute('data-url', new RegExp(`/join#${code}$`));
-  await expect(host.locator('#lv-play-too')).toHaveAttribute('href', new RegExp(`/join#${code}$`));
+  // (a class room, shared from the Hub: no Play too, which is for open rooms)
   await expect(host.locator('#lv-controls [data-lv-act="next"]')).toHaveCount(0);
   await expect(host.locator('#lv-teamsbox')).toHaveCount(0);
   await expect(host.locator('#lv-controls [data-lv-act="start"]')).toBeDisabled();

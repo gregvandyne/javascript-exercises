@@ -49,6 +49,12 @@
 .lv-joinbox.is-hr .lv-bigcode, .lv-joinbox.is-hr.is-small .lv-bigcode { font-size: 1.5rem; }
 .lv-joinbox.is-hr .lv-joinat { font-size: .85rem; color: var(--muted); }
 .lv-joinbox.is-hr .lv-joinlinks { justify-content: flex-start; }
+/* in the Hub the code has one place, the layer's Share (docs/decisions.md "Live games start in the Hub"): no QR, code
+   or join link here until the game is shared (then on the projector view only); the count stays */
+.lv-joinbox.is-hrnocode .lv-qr, .lv-joinbox.is-hrnocode .lv-label, .lv-joinbox.is-hrnocode .lv-bigcode, .lv-joinbox.is-hrnocode .lv-joinat,
+.lv-joinbox.is-hrnocode #lv-hide-code, .lv-joinbox.is-hrnocode .lv-joinlinks { display: none; }
+.lv-joinbox.is-hrnocode .lv-codebox { grid-column: 1 / -1; }
+.lv-hrshare { grid-column: 1 / -1; margin: 0; }
 /* Copy join link and Play too (every mode); Doodle Hoot Live's "2 players needed" and "N hid this drawing" */
 .lv-joinlinks { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-block-start: 4px; }
 .lv-joinbox.is-small .lv-joinlinks { display: none; }

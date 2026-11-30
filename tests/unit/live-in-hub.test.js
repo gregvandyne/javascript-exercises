@@ -97,7 +97,13 @@ test('several classes: "Which class?", each going to its Hub with the preselect;
   assert.match(r.text, /<h1>[\s\S]*?Which class\?<\/h1>/);
   const links = [...r.text.matchAll(/<a class="lv-aud lv-classpick-a" href="([^"]+)">/g)].map(m => m[1].replace(/&amp;/g, '&'));
   assert.deepEqual(links, [hub(k1, 'mode=board'), hub(k2, 'mode=board')]);
-  assert.match(r.text, /Kim A[\s\S]*?4[\s\S]*?Kim B/);
+  // unambiguous: the grade as a grade, and how many students (as My classes says it)
+  assert.match(r.text, /Kim A<\/span><span class="small muted lv-classpick-g" dir="auto">Grade 4 · 0 students<\/span>/);
+  assert.match(r.text, /Kim B<\/span><span class="small muted lv-classpick-g" dir="auto">0 students<\/span>/);
+  // K is Kindergarten
+  const V = await import('../../server/views/live.js');
+  const { tFor } = await import('../../server/i18n/index.js');
+  assert.match(String(V.startBody({ t: tFor('en') }, { pick: [{ id: 'x', name: 'Bees', grade: 'K', students: 1 }] })), /Kindergarten · 1 student</);
   assert.equal((await as(kim)(`/live?class=${k2.id}&game=g9`)).location, hub(k2, 'game=g9'));
   // a class that is not theirs is not picked
   assert.equal((await as(kim)(`/live?class=${cls.id}`)).status, 200);
@@ -147,6 +153,12 @@ test('Share: the join link and QR for anyone; before it only the class joins, af
   // nobody else shares it: another teacher (not the class's), a student
   assert.equal((await as(kim)(`${C}/livegame/share`, { body: {} })).status, 404);
   assert.equal((await as(ada)(`${C}/livegame/share`, { body: {} })).status, 404);
+  // one place for the code in the Hub: the layer's host screen shows none (Share says so), nor the projector before Share
+  const FR = { 'sec-fetch-dest': 'iframe' };
+  const box = t => (/<section class="lv-joinbox[^"]*"/.exec(t) || [''])[0];
+  const layerHost = await as(reyes)(`/live/host/${s.id}?in=hr`, { headers: FR });
+  assert.match(box(layerHost.text), /is-hr is-hrnocode/); assert.match(layerHost.text, /id="lv-hrshare">Someone outside the class joining\? Use Share at the top\./);
+  assert.match(box((await as(reyes)(`/live/host/${s.id}?proj=1&in=hr`, { headers: FR })).text), /is-hrnocode/);
   const sh = await as(reyes)(`${C}/livegame/share`, { body: {} });
   assert.equal(sh.status, 200, sh.text);
   assert.equal(sh.json.code, s.code);
@@ -155,9 +167,15 @@ test('Share: the join link and QR for anyone; before it only the class joins, af
   assert.match(sh.json.qr, /^<svg[\s\S]*<\/svg>$/);
   assert.equal(s.shared, true);
   assert.equal((await as(reyes)(`${C}/livegame`)).json.game.shared, true);
+  // shared: the projector view shows the code for the people outside the class in the room; the layer still does not
+  const proj = await as(reyes)(`/live/host/${s.id}?proj=1&in=hr`, { headers: FR });
+  assert.doesNotMatch(box(proj.text), /is-hrnocode/); assert.doesNotMatch(proj.text, /id="lv-hrshare"/);
+  assert.match(box((await as(reyes)(`/live/host/${s.id}?in=hr`, { headers: FR })).text), /is-hrnocode/);
+  assert.equal((await as(reyes)(`${C}/state`)).json.livegame.shared, true, 'the projector view is told, and opens the host screen again');
   // after: a guest and another account join with the code; the class's student still joins from the desk
   const g = await as(null)('/api/live/join', { body: { code: s.code } });
   assert.equal(g.status, 200, g.text);
+  assert.equal(g.json.canReroll, true, 'a guest gets a made-up name and may pick another, as in an open room');
   const o = await as(outsider)('/api/live/join', { body: { code: s.code } });
   assert.equal(o.status, 200, o.text);
   assert.equal((await as(ada)(`/api/desk/${cls.id}/livegame`, { body: {} })).status, 200);

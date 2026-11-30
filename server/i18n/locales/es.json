@@ -6629,7 +6629,7 @@
       "aideSuspended": "Suspendido: no es de esta escuela",
       "renew": "Renovar",
       "renewAide": "Renovar a {name} por otro año",
-      "aidesLead": "Un ayudante colabora en el Hub de esta clase. Debe ser personal de tu escuela y no necesita el plan Docente. Su acceso termina después de un año, salvo que lo renueves.",
+      "aidesLead": "Un ayudante colabora en el Hub de esta clase. Debe ser personal de tu escuela. Su acceso termina después de un año, salvo que lo renueves.",
       "inviteMade": "Envía este enlace a tu ayudante. Lo abre con su propia cuenta de personal de tu escuela.",
       "att": {
         "hint": "Presente significa en el aula: ves su pantalla en la clase en vivo. Los pupitres ausentes no cuentan; sus tareas los esperan.",
@@ -10120,7 +10120,8 @@
       "read": "Leer pregunta",
       "away": "{count} desconectados",
       "startEmpty": "Todavía no ha entrado nadie. ¿Empezar de todos modos?",
-      "startAnyway": "Empezar de todos modos"
+      "startAnyway": "Empezar de todos modos",
+      "hrShare": "¿Se une alguien de fuera de la clase? Usa Compartir arriba."
     },
     "landing": {
       "title": "Dirigir un juego en vivo",

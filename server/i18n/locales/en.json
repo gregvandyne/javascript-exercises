@@ -7048,7 +7048,7 @@
       "aideSince": "Aide since {day}",
       "inviteUntil": "Invite open until {day}",
       "removeAide": "Remove {name}",
-      "aidesLead": "An aide helps in this class's Hub. They must be staff of your school and don't need the Teacher plan. Their access ends after a year unless you renew it.",
+      "aidesLead": "An aide helps in this class's Hub. They must be staff of your school. Their access ends after a year unless you renew it.",
       "aideCan": "Can see desks and live status, answer hands and the hall pass, look at a student's desk, and leave comments and stickers.",
       "aideCannot": "Can't change grades or grading, remove handouts, edit groups or seating, plan with Oomba, see billing, end class or read notebooks.",
       "noAides": "No aides yet.",
@@ -11427,7 +11427,8 @@
       "read": "Read question",
       "away": "{count} disconnected",
       "startEmpty": "Nobody has joined yet. Start anyway?",
-      "startAnyway": "Start anyway"
+      "startAnyway": "Start anyway",
+      "hrShare": "Someone outside the class joining? Use Share at the top."
     },
     "landing": {
       "title": "Host a live game",

@@ -5,6 +5,7 @@
 // (docs/live-protocol.md "Page hooks").
 import { html, raw, jsonData } from './html.js';
 import { ico } from './icon.js';
+import { gradeLabel } from './components.js';
 import { appMark, wordmark, BRAND } from './brand.js';
 import { qrSvg } from '../services/qr.js';
 import { EMOTES, HOST_ACTIONS, SAY_MAX, BONUS_REASONS, ADD_SECS, EXTRA_TIME } from '../services/classlive-protocol.js';
@@ -230,7 +231,7 @@ export function playBody(req, { sid, title, nicks, open = true } = {}) {
 const phaseText = t => ({ lobby: t('live.play.waiting'), loading: t('live.play.loading'), countdown: t('live.play.countdown'), playing: '', paused: t('live.play.paused'), between: t('live.play.between'), ended: t('live.play.ended') });
 
 /** /live/host/:sid: the projector page. Code, QR, address, roster, controls, the game's host view. */
-export function hostBody(req, { s, origin, token, nicks, classSignIn, teamsOn = false, hasLast = false, ctl = null, gcAnnounce = '', inHr = false }) {
+export function hostBody(req, { s, origin, token, nicks, classSignIn, teamsOn = false, hasLast = false, ctl = null, gcAnnounce = '', inHr = false, hrCode = false, hrLayer = false }) {
   const t = req.t;
   // part 4: the controller on this page ({ role, tier, cohosts: the feature is on for this room })
   const me = ctl || { role: 'host', tier: 'full', cohosts: false };
@@ -245,8 +246,9 @@ export function hostBody(req, { s, origin, token, nicks, classSignIn, teamsOn = 
   const control = a => html`<button class="btn lv-act lv-act-${a}${a === 'start' || a === 'next' ? ' btn-primary' : a === 'end' ? ' btn-danger' : ''}" type="button" data-lv-act="${a}" aria-keyshortcuts="${keys[a]}"${['resume', 'unlock', 'pause', 'next', 'skip', 'clear'].includes(a) ? raw(' hidden') : ''}${a === 'end' ? raw(` data-confirm="${t(me.role === 'cohost' ? 'live.cohost.endConfirm' : 'live.host.endConfirm')}"`) : ''}${a === 'clear' ? raw(` data-confirm="${t('live.host.clearConfirm')}"`) : ''}>${label(a)}</button>`;
   return html`<div class="lv lv-host" data-lv-page="host" data-sid="${s.id}">
   <header class="lv-bar"><a class="btn btn-sm" href="/live"><span class="flip" aria-hidden="true">←</span> ${t('layout.back')}</a><span class="lv-markhome" aria-hidden="true">${appMark()}</span><span class="lv-title">${s.title}</span><span class="lv-livedot">${t('homeroom.live')}</span></header>
-  <section class="lv-joinbox${inHr ? ' is-hr' : ''}" id="lv-joinbox">
+  <section class="lv-joinbox${inHr ? ' is-hr' : ''}${inHr && !hrCode ? ' is-hrnocode' : ''}" id="lv-joinbox">
     ${inHr ? html`<p class="lv-hrjoin">${ico('🏠', { size: 22 })} <span>${t('live.host.hrJoin')}</span></p>` : ''}
+    ${inHr && hrLayer ? html`<p class="small muted lv-hrshare" id="lv-hrshare">${t('live.host.hrShare')}</p>` : ''}
     <div class="lv-qr" id="lv-qr">${raw(qrSvg(joinUrl, { title: t('live.host.qrLabel') }))}</div>
     <div class="lv-codebox">
       <p class="lv-label">${inHr ? t('live.host.hrFallback') : t('live.host.code')}</p>
@@ -470,11 +472,14 @@ export function dashBody(req, { s, token, nicks, presets, saveSupport = false, c
  */
 export function startBody(req, { pick = null, make = '/teach?new=class', hub = () => '#' }) {
   const t = req.t;
+  // "Grade 4 · 12 students" (as My classes says it); K is Kindergarten
+  const grade = g => (String(g || '').trim().toUpperCase() === 'K' ? t('learn.tab.gradeK') : gradeLabel(t, g));
+  const classMeta = c => [grade(c.grade), Number.isInteger(c.students) ? t('school.class.studentsN', { count: c.students }) : ''].filter(Boolean).join(' · ');
   if (pick) {
     return html`<div class="lv lv-start" data-lv-page="start-pick">
   <h1>${ico('📡', { size: 32 })} ${t('live.start.pickTitle')}</h1>
   <p class="lead">${t('live.start.pickLead')}</p>
-  <ul class="lv-auds lv-classpick" id="lv-classpick">${pick.map(c => html`<li><a class="lv-aud lv-classpick-a" href="${hub(c)}"><span class="lv-aud-e" aria-hidden="true">${ico('🍎', { size: 28 })}</span><span class="lv-aud-t"><span dir="auto">${c.name}</span>${c.grade ? html`<span class="small muted lv-classpick-g" dir="auto">${c.grade}</span>` : ''}</span></a></li>`)}</ul>
+  <ul class="lv-auds lv-classpick" id="lv-classpick">${pick.map(c => html`<li><a class="lv-aud lv-classpick-a" href="${hub(c)}"><span class="lv-aud-e" aria-hidden="true">${ico('🍎', { size: 28 })}</span><span class="lv-aud-t"><span dir="auto">${c.name}</span>${classMeta(c) ? html`<span class="small muted lv-classpick-g" dir="auto">${classMeta(c)}</span>` : ''}</span></a></li>`)}</ul>
 </div>`;
   }
   return html`<div class="lv lv-start empty" data-lv-page="start-none">

@@ -3,7 +3,7 @@
 // Tug of Math Live: a multi-digit answer typed by tapping is exactly the digits tapped ("Right! Pull!").
 // Would You Rather Live: tapping the second card votes for the second card.
 import { test, expect } from '@playwright/test';
-import { login, ownIp, liveStep, openLiveRoom, answerDialog } from './helpers.js';
+import { login, ownIp, liveStep, answerDialog, hostInHub } from './helpers.js';
 
 const frameOf = page => page.frames().find(x => /\/live\/frame\//.test(x.url()));
 async function liveFrame(page, key) {
@@ -18,21 +18,12 @@ async function liveFrame(page, key) {
 const state = f => f.evaluate(() => window.__brbTest.state());
 function solve(e) { const OP = { add: '+', sub: '-', mul: '*', div: '/', lp: '(', rp: ')' }; return Function(`return ${e.map(x => (typeof x === 'number' ? `(${x})` : OP[x])).join('')}`)(); }
 
+// Live games start in the Hub (docs/decisions.md "Live games start in the Hub"): the room opens in the class's Hub
+// layer, Share gives the code to the phones (players outside the class, as guests), then the host screen drives it.
 async function hostRoom(browser, mode, setup = async () => {}) {
   const host = await (await browser.newContext({ viewport: { width: 1920, height: 1080 } })).newPage();
   await login(host, 'DemoTeacher', 'demo-pass-123');
-  await host.goto('/live?in=hr');
-  await host.locator('label.lv-pick', { has: host.locator(`input[value="mode:${mode}"]`) }).click();
-  await liveStep(host, 'questions');
-  await setup(host);
-  await liveStep(host, 'who');
-  await host.locator('input[name="audience"][value="open"]').check();
-  await openLiveRoom(host);
-  // an earlier test's room still open: end it and open this one
-  const replace = host.locator('#lv-open-replace');
-  await Promise.race([host.waitForURL(/\/live\/host\//), replace.waitFor()]);
-  if (await replace.isVisible()) { await replace.click(); await host.waitForURL(/\/live\/host\//); }
-  const code = (await host.locator('#lv-code').textContent()).replace(/\s/g, '');
+  const { code } = await hostInHub(host, `mode=${mode}`, async ui => { await liveStep(ui, 'questions'); await setup(ui); });
   return { host, code };
 }
 /** End the teacher's open live game (the next test, here or in another spec, starts clean). */
@@ -58,7 +49,7 @@ async function phone(browser, code) {
 
 test('Tug of Math Live: multi-digit answers tapped on a phone keypad are right', async ({ browser }) => {
   test.setTimeout(150_000);
-  const { host, code } = await hostRoom(browser, 'tug', async h => { await h.selectOption('#lv-tug-grade', '4'); });
+  const { host, code } = await hostRoom(browser, 'tug', async ui => { await ui.locator('#lv-tug-grade').selectOption('4'); });
   const ps = [await phone(browser, code), await phone(browser, code)];
   const f = await liveFrame(ps[0], 'tugLive'); await liveFrame(ps[1], 'tugLive');
   await host.locator('#lv-controls [data-lv-act="start"]:not([hidden])').click();

@@ -4,8 +4,7 @@
 // the desks and their live status, hands and the hall pass, a look at a student's desk, comments and stickers, a
 // student's supports (to read, not change). An aide never changes grades or grading, removes handouts, edits groups or
 // seating, plans with the AI, sees billing, ends class or reads a notebook: those services ask canUseClass (the class's
-// own teachers), and the routes refuse an aide with 403. The aide needs no Teacher plan: the class has Homeroom through
-// its own teacher's (services/homeroom.js classHasHomeroom). The teacher removes an aide at any time.
+// own teachers), and the routes refuse an aide with 403. The aide is let in through the class's own teacher's Hub (services/homeroom.js classHasHomeroom). The teacher removes an aide at any time.
 //
 // Who can be an aide: staff of the class's own school (an active school_members row of that school, not a student, on
 // an adult staff account: auth.js accountKind 'staff'), never a student, a grown-up (family) account, a guest, a banned

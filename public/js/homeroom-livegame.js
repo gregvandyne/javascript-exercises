@@ -309,16 +309,18 @@ export function liveDesk(opts) {
 /** The projector view: the game's host screen over the page while it runs (for its host). */
 export function liveProjector({ classId }) {
   const ch = chanOf(classId);
-  let sid = null, el = null;
+  let sid = null, el = null, key = '';
   const say = () => { if (ch) ch.postMessage({ t: 'proj', sid }); };
   function apply(lg) {
     const next = lg && lg.host ? lg.sid : null;
-    if (next === sid) return;
-    sid = next;
+    // (shared from the layer: the host screen again, now with the join code for people outside the class)
+    const k = next ? `${next}:${lg.shared ? 1 : 0}` : '';
+    if (k === key) return;
+    key = k; sid = next;
     if (el) { el.remove(); el = null; }
     if (sid) {
       el = document.createElement('div'); el.className = 'hr-projlive';
-      el.innerHTML = `<iframe class="hr-projliveframe" title="${esc(lg.title)}" allow="fullscreen; autoplay" allowfullscreen src="${esc(withIn(lg.host))}"></iframe>`;
+      el.innerHTML = `<iframe class="hr-projliveframe" title="${esc(lg.title)}" allow="fullscreen; autoplay" allowfullscreen src="${esc(withIn(`${lg.host}?proj=1`))}"></iframe>`;
       document.body.appendChild(el);
     }
     document.body.classList.toggle('hr-projlivebody', !!sid);

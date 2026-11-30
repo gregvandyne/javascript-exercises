@@ -64,8 +64,14 @@ test('the desk: a student of a Homeroom class gets it; another class, a class wi
 
   assert.equal((await as(otherKid)(`/class/${cls.id}/desk`)).status, 404, 'a student of another class');
   assert.equal((await as(otherKid)(`/class/${otherCls.id}/desk`)).status, 200, 'their own class has Homeroom too');
-  assert.equal((await as(plainKid)(`/class/${plainCls.id}/desk`)).status, 404, 'their teacher has no Teacher plan');
-  assert.doesNotMatch((await as(plainKid)(`/class/${plainCls.id}`)).text, /\/desk"/, 'no link without Homeroom');
+  // The Hub is free for every teacher (docs/decisions.md): their teacher has no Teacher plan, and the desk is there
+  assert.equal((await as(plainKid)(`/class/${plainCls.id}/desk`)).status, 200, 'their teacher has no Teacher plan: the desk still opens');
+  // a teacher off the HOMEROOM_USERS list: no desk, no link
+  config.homeroomUsers = config.homeroomUsers.filter(n => n !== noPlan.username.toLowerCase());
+  try {
+    assert.equal((await as(plainKid)(`/class/${plainCls.id}/desk`)).status, 404, 'their teacher is not on the list');
+    assert.doesNotMatch((await as(plainKid)(`/class/${plainCls.id}`)).text, /\/desk"/, 'no link without Homeroom');
+  } finally { gateOn(); }
   for (const u of [rivera, other, boss, null]) assert.equal((await as(u)(`/class/${cls.id}/desk`)).status, 404, u ? u.username : 'signed out');
   assert.equal((await as(kids[0])(`/api/desk/${cls.id}/state`)).status, 200);
   assert.equal((await as(otherKid)(`/api/desk/${cls.id}/state`)).status, 404);

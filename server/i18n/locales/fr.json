@@ -6629,7 +6629,7 @@
       "aideSuspended": "Suspendu : pas dans cette école",
       "renew": "Renouveler",
       "renewAide": "Renouveler {name} pour un an",
-      "aidesLead": "Un assistant aide dans le Hub de cette classe. Il doit faire partie du personnel de votre école et n'a pas besoin de l'offre Enseignant. Son accès prend fin après un an, sauf si vous le renouvelez.",
+      "aidesLead": "Un assistant aide dans le Hub de cette classe. Il doit faire partie du personnel de votre école. Son accès prend fin après un an, sauf si vous le renouvelez.",
       "inviteMade": "Envoyez ce lien à votre assistant. Il l'ouvre connecté à son propre compte du personnel de votre école.",
       "att": {
         "hint": "Présent signifie dans la salle : vous voyez son écran pendant le cours en direct. Les bureaux des absents ne sont pas comptés ; leurs documents les attendent.",
@@ -10120,7 +10120,8 @@
       "read": "Lire la question",
       "away": "{count} déconnecté(s)",
       "startEmpty": "Personne n’a encore rejoint la partie. Lancer quand même ?",
-      "startAnyway": "Lancer quand même"
+      "startAnyway": "Lancer quand même",
+      "hrShare": "Quelqu’un hors de la classe veut rejoindre ? Utilise Partager en haut."
     },
     "landing": {
       "title": "Animer une partie en direct",

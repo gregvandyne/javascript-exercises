@@ -145,6 +145,48 @@ export async function openLiveRoom(page) {
   await liveStep(page, 'open');
   await page.locator('#lv-new button[type=submit]').click();
 }
+/**
+ * Live games start in the Hub (docs/decisions.md "Live games start in the Hub"). The signed-in teacher opens /live?<qs>
+ * (?mode=board, ?game=<id>...), which lands on their class's Hub with the live layer open and the game picked;
+ * setup(ui) fills the setup page in the layer's frame (ui: a FrameLocator, used like a page: ui.locator(...)); the room
+ * opens (an earlier room of theirs is replaced); Share on the layer gives the join code for players outside the class.
+ * Then the host screen itself (/live/host/<sid>) opens in this tab, so a spec drives the game's controls as before.
+ * -> { code, sid, classId }
+ */
+export async function hostInHub(host, qs, setup = async () => {}) {
+  // a room this teacher left open (an earlier spec): ended first, so the layer opens on a new setup, not on that game
+  const mine = await (await host.request.get('/api/live/mine')).json();
+  if (mine.sid) {
+    await host.goto(mine.host);
+    await host.locator('#lv-controls [data-lv-act="end"]:not([hidden])').click();
+    await answerDialog(host);
+    await expect.poll(async () => (await (await host.request.get('/api/live/mine')).json()).sid || null).toBe(null);
+  }
+  await host.goto(`/live?${qs}`);
+  await host.waitForURL(/\/class\/[^/]+\/hub/);
+  const classId = new URL(host.url()).pathname.split('/')[2];
+  await host.locator('.hr-liveplayer:not([hidden]) .hr-liveframe').waitFor();
+  const ui = host.frameLocator('.hr-liveframe');
+  await ui.locator('#lv-new').waitFor();
+  await setup(ui);
+  await openLiveRoom(ui);
+  const path = () => host.evaluate(() => { try { return document.querySelector('.hr-liveframe').contentWindow.location.pathname; } catch { return ''; } });
+  // an earlier room of this teacher's still open: "Replace it?" yes, as a teacher starting a new game would answer
+  await expect.poll(async () => {
+    if ((await path()).startsWith('/live/host/')) return true;
+    const replace = ui.locator('#lv-open-replace');
+    if (await replace.isVisible().catch(() => false)) { await replace.click(); await ui.locator('dialog.ob-dialog[open] [data-ob="ok"]').click({ timeout: 2000 }).catch(() => {}); }
+    return false;
+  }, { timeout: 45_000 }).toBe(true);
+  const sid = (await path()).split('/')[3];
+  await host.locator('.hr-liveplayer [data-lg="share"]:not([hidden])').click({ timeout: 20_000 });
+  const link = await host.locator('#hr-lglink').inputValue({ timeout: 10_000 });
+  const code = link.split('#')[1];
+  expect(code).toMatch(/^\d{7}$/);
+  await host.goto(`/live/host/${sid}`);
+  await expect(host.locator('#lv-code')).toHaveText(/\d{3}\s?\d{4}/);
+  return { code, sid, classId };
+}
 /** A teacher's lesson made through the API, for the specs that test the lesson editor (ready-made course copies use it;
  *  there is no lesson library page any more: games, not lessons). -> the editor's URL */
 export async function newLesson(page, title, classId = '') {

@@ -19403,8 +19403,12 @@ and no hosting outside a class.
   with none, "Make a class" first. Never a 404. /live/quick and /teachers/host for a host go on to /live: there is no
   Quick game page any more. The layer's own setup page (?in=hr, then the frame's cookie) and the host, Teacher view and
   results pages are unchanged.
-- **Teachers without the Hub** (no Teacher plan, or HOMEROOM off) still get the setup page at /live, for their class
-  only; a grown-up's family game is the same. Nobody hosts outside a class or a family.
+- **Teachers without the Hub** (HOMEROOM off, or not on HOMEROOM_USERS; every teacher has it otherwise: "The Hub is
+  free for every teacher") still get the setup page at /live, for their class only; a grown-up's family game is the
+  same. Nobody hosts outside a class or a family.
+- **One place for the code in the Hub.** The layer's host screen shows no QR, code or join link (only "Someone outside
+  the class joining? Use Share at the top"); the projector view (?proj=1) shows them once the game is shared, for the
+  people outside the class in the room, and opens the host screen again when Share is used.
 - **No "Anyone with the code" in the setup page.** In the Hub the class is fixed. While a game runs, Share on the layer's
   bar (public/js/homeroom-livegame.js; POST /api/homeroom/:id/livegame/share, its host or a co-host) shows the room's
   own join link (/join#<code>), its 7-digit code and QR code. Sharing opens the class's room to anyone with the code (a
@@ -19420,3 +19424,22 @@ and no hosting outside a class.
   Hub, and the build card's button reads "Start a live game".
 - Tests: tests/unit/live-in-hub.test.js, tests/unit/live-in-hub-browser.test.js, nav-roles, tools-home,
   homeroom-livegame.
+
+## The Hub is free for every teacher (30 Nov)
+
+The owner decided that every teacher gets the Hub, Teacher plan or not.
+
+- **The gate** (services/homeroom.js canUse): school staff, whenever HOMEROOM is on and they pass HOMEROOM_USERS (both
+  gates stay), and the platform admin. No Teacher plan, so the testers' bypass (MANIPULATIVES_USERS, from #745) is gone
+  from the Hub's gate. Never students, guests or grown-ups' accounts. canUseClass still asks for one of the class's own
+  teachers (an aide or a sub goes through its own gate). A plan that ends no longer takes the Hub with it.
+- **/live** goes to the Hub for every teacher; the class-only setup page at /live is left only for HOMEROOM off or a
+  teacher not on HOMEROOM_USERS (docs/decisions.md "Live games start in the Hub").
+- **In the app** nothing says the Hub comes with the Teacher plan any more: the aides panel's lead dropped "don't need
+  the Teacher plan", the Hub's chat action no longer names the plan, and docs/homeroom.md "Who gets it" says every
+  teacher. The marketing pages, /plans, /compare and pricing copy are another session's and still name the Hub as a
+  plan feature (plans.intro, plans.schools.intro, plans.teacher.li5, teachers.tools.plan, compare.rows.free.oombaPlans,
+  teachersLive.faq.a1 and a1NoCourses); the privacy page's info.privacy.hub.p1 ("a teacher with the Teacher plan")
+  needs the same change from whoever owns the legal pages.
+- Tests: tests/unit/homeroom.test.js (on the list without a plan opens the Hub; the plan ending keeps it), homeroom-desk,
+  notebook.

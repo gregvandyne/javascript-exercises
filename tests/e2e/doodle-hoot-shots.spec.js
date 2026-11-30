@@ -8,7 +8,7 @@
 import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 import path from 'node:path';
-import { login, ownIp, gameFrame, liveStep, openLiveRoom } from './helpers.js';
+import { login, ownIp, gameFrame, liveStep, hostInHub } from './helpers.js';
 import { frameProblems, pageScrollsSideways } from './frame-fit.js';
 
 const DIR = process.env.DOODLE_SHOTS || '';
@@ -65,16 +65,13 @@ test('live: every view at every size, light and dark', async ({ browser }) => {
   const hctx = await browser.newContext({ viewport: { width: 1366, height: 768 } });
   const host = await hctx.newPage();
   await login(host, TEACHER.username, TEACHER.password);
-  await host.goto('/live?in=hr');
-  await host.locator('label.lv-pick', { has: host.locator('input[value="mode:doodle"]') }).click();
-  await liveStep(host, 'questions');
-  await host.selectOption('#lv-doodle-level', '3'); await host.selectOption('#lv-doodle-rounds', '2'); await host.selectOption('#lv-doodle-secs', '100');
-  await liveStep(host, 'who');
-  await host.locator('input[name="audience"][value="open"]').check();
-  await snap(host, null, 'landing', [1366, 768]);
-  await openLiveRoom(host);
-  await host.waitForURL(/\/live\/host\//);
-  const code = (await host.locator('#lv-code').textContent()).replace(/\s/g, '');
+  // the setup in the class's Hub layer (docs/decisions.md "Live games start in the Hub"); Share gives the code
+  const { code } = await hostInHub(host, 'mode=doodle', async ui => {
+    await liveStep(ui, 'questions');
+    await ui.locator('#lv-doodle-level').selectOption('3'); await ui.locator('#lv-doodle-rounds').selectOption('2'); await ui.locator('#lv-doodle-secs').selectOption('100');
+    await liveStep(ui, 'who');
+    await snap(host, null, 'landing', [1366, 768]);
+  });
   const a = await player(browser, code), b = await player(browser, code);
   const hf = await liveFrame(host), fa = await liveFrame(a), fb = await liveFrame(b);
   await host.locator('#lv-controls [data-lv-act="start"]:not([hidden])').click();

@@ -434,8 +434,11 @@ export function setSupport(s, seat, { time = 100, read = false, simple = false, 
 const accOut = seat => (seat.acc ? { time: seat.acc.time, read: seat.acc.read, simple: seat.acc.simple } : { time: 100, read: false, simple: false });
 
 /** A new nickname and avatar, before the player has entered (connected) for the first time. -> the seat or null. */
+/** May this seat pick another made-up name? Rooms that show made-up names, and in a class room shared from the Hub
+ *  (docs/decisions.md "Live games start in the Hub") the players from outside the class (a guest, another account). */
+export const mayReroll = (s, seat) => !!seat && !seat.ownAvatar && (s.nameMode !== 'accounts' || (!!s.shared && seat.kind !== 'student'));
 export function reroll(s, seat) {
-  if (!open(s) || !seat || seat.everConnected || s.nameMode === 'accounts' || seat.ownAvatar) return null;
+  if (!open(s) || !seat || seat.everConnected || !mayReroll(s, seat)) return null;
   if (!N.mayReroll(seat.nonce)) return null;
   s.nicksUsed.delete(seat.nick);
   seat.nick = N.pickNick(s.nicksUsed); s.nicksUsed.add(seat.nick);

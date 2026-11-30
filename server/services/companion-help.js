@@ -16,7 +16,7 @@ import { canUse as hubOn } from './homeroom.js';
 export const PAGES = Object.freeze({
   classes: '/teach?all=1',
   class: '/class/:class',
-  // a class's Hub (Teacher plan teachers Homeroom lets in): its rail (Lessons, Plan, Groups, Seats, Today, Supports) and
+  // a class's Hub (every teacher Homeroom lets in: docs/decisions.md "The Hub is free for every teacher"): its rail (Lessons, Plan, Groups, Seats, Today, Supports) and
   // its dock (Start class, Sign-in code, Hands, End class...); docs/decisions.md "Hub layout: rail, drawers and dock"
   hub: '/class/:class/hub',
   classStudents: '/class/:class?tab=students',

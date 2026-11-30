@@ -6630,7 +6630,7 @@
       "aideSuspended": "Opgeschort: niet op deze school",
       "renew": "Verlengen",
       "renewAide": "{name} met een jaar verlengen",
-      "aidesLead": "Een assistent helpt in de Hub van deze klas. Die moet bij het personeel van je school horen en heeft het Leerkrachtabonnement niet nodig. De toegang stopt na een jaar, tenzij je hem verlengt.",
+      "aidesLead": "Een assistent helpt in de Hub van deze klas. Die moet bij het personeel van je school horen. De toegang stopt na een jaar, tenzij je hem verlengt.",
       "inviteMade": "Stuur deze link naar je assistent. Die opent hem ingelogd met een eigen personeelsaccount van je school.",
       "att": {
         "hint": "Aanwezig betekent in het lokaal: je ziet het scherm tijdens de live les. Afwezige tafels tellen niet mee; hun opdrachten wachten op hen.",
@@ -10121,7 +10121,8 @@
       "read": "Vraag voorlezen",
       "away": "{count} niet verbonden",
       "startEmpty": "Er doet nog niemand mee. Toch starten?",
-      "startAnyway": "Toch starten"
+      "startAnyway": "Toch starten",
+      "hrShare": "Doet er iemand van buiten de klas mee? Gebruik Delen bovenaan."
     },
     "landing": {
       "title": "Een livespel leiden",

@@ -30,6 +30,8 @@ main.rm-main>#homeroom{flex:1 1 auto;min-height:0;display:flex;flex-direction:co
 @media (max-width:1199px){.hr-drawer{width:320px}}
 /* narrow: the drawer floats over the board instead of pushing it */
 @media (max-width:899px){
+  /* (while a drawer floats open, "While you were out" waits behind it: hidden, back when the drawer closes) */
+  .hr:has(.hr-drawer:not([hidden])) .hr-outnotes{display:none}
   .hr-drawer{position:absolute;z-index:75;top:0;inset-inline-start:92px;width:min(380px,calc(100% - 104px));box-shadow:var(--shadow-lg);bottom:var(--hr-dockroom);border-end-end-radius:var(--r-sm)}
   /* the pen's own bar (renderTools) above the zoom pill */
   .hr-penbar{left:8px;bottom:10px;max-width:calc(100% - 88px);flex-wrap:wrap;border-radius:26px;z-index:77}
@@ -886,7 +888,9 @@ button.hr-tname:hover{background:var(--hover)}
 .hr-count{display:inline-grid;place-items:center;min-width:22px;height:22px;margin-inline-start:6px;padding:0 6px;border-radius:999px;background:var(--spark);color:#141414;font:900 12px var(--font)}
 .hr-chunk.on .hr-count{background:var(--spark);color:#141414}
 /* the floating panels under the top bar: ✋ Hands and 📊 Today */
-.hr-fl{position:absolute;inset-inline-end:12px;top:12px;z-index:60;width:min(340px,calc(100% - 24px));max-height:calc(100% - 100px);overflow:auto;padding:14px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--card);box-shadow:var(--shadow-lg);display:flex;flex-direction:column;gap:8px}
+/* (above "While you were out" (.hr-outnotes, 65) and the dock (64), under the drawer (68): a panel opened from the dock
+   is never under the card, so a tap on its buttons never lands on the card's Got it) */
+.hr-fl{position:absolute;inset-inline-end:12px;top:12px;z-index:67;width:min(340px,calc(100% - 24px));max-height:calc(100% - 100px);overflow:auto;padding:14px;border:1px solid var(--line);border-radius:var(--r-lg);background:var(--card);box-shadow:var(--shadow-lg);display:flex;flex-direction:column;gap:8px}
 .hr-fl[hidden]{display:none}
 .hr-flhead{display:flex;align-items:center;gap:8px}
 .hr-flhead h2{flex:1;margin:0;font-size:1.05rem;display:flex;align-items:center;gap:6px}
