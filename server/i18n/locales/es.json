@@ -2514,7 +2514,13 @@
         "startClass": "Empezar la clase",
         "signin": "Código de acceso",
         "projector": "Proyector",
-        "more": "Más"
+        "more": "Más",
+        "planNote": {
+          "label": "Oomba, parte del Plan Docente",
+          "text": "Oomba, tu asistente de IA, viene con el Plan Docente.",
+          "plans": "Ver planes",
+          "close": "Cerrar"
+        }
       },
       "assigned": {
         "title": "Asignado",

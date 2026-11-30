@@ -2515,7 +2515,13 @@
         "startClass": "Inizia la lezione",
         "signin": "Codice di accesso",
         "projector": "Proiettore",
-        "more": "Altro"
+        "more": "Altro",
+        "planNote": {
+          "label": "Oomba, incluso nel Piano Insegnante",
+          "text": "Oomba, il tuo aiutante IA, è incluso nel Piano Insegnante.",
+          "plans": "Vedi i piani",
+          "close": "Chiudi"
+        }
       },
       "assigned": {
         "title": "Assegnati",

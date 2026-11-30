@@ -2515,7 +2515,13 @@
         "startClass": "Les starten",
         "signin": "Inlogcode",
         "projector": "Projector",
-        "more": "Meer"
+        "more": "Meer",
+        "planNote": {
+          "label": "Oomba, onderdeel van het Leerkracht-abonnement",
+          "text": "Oomba, je AI-hulp, hoort bij het Leerkracht-abonnement.",
+          "plans": "Abonnementen bekijken",
+          "close": "Sluiten"
+        }
       },
       "assigned": {
         "title": "Uitgedeeld",

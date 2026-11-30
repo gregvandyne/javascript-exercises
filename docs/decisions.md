@@ -19463,6 +19463,24 @@ The owner decided that every teacher gets the Hub, Teacher plan or not.
   notebook; plans, compare, teacher-landing, teacher-marketing, teacher-plan, teachers-parents-clean, privacy-hub,
   legal, see-it-videos, team-welcome, trial-emails.
 
+## Hub: the Oomba note for staff without the Teacher plan (30 Nov)
+
+The owner: the Hub is free for every teacher, but the Oomba chat stays on the Teacher plan (or the staging tester list,
+MANIPULATIVES_USERS). Before this a teacher without the chat simply had no Oomba button at the rail's foot.
+
+- **Who** (services/companion-settings.js companionPlanNote): the same check that keeps the chat from them,
+  services/teacher-tools.js toolAccess(u) === 'plan' (school staff, not on the tester list, without the Teacher plan,
+  while paid plans are on for everyone: billingOn() and BILLING_PUBLIC), with COMPANION on and their school's Oomba
+  switch on. Plans off or not public: nothing, as before. Never aides (their rail has no Oomba), subs (no Hub page),
+  students or grown-ups.
+- **What** (public/js/homeroom-hub.js): a muted rail item in Oomba's place, the eyes greyed, labeled Oomba. A tap opens a
+  short note: "Oomba, your AI helper, comes with the Teacher plan." with See plans (/plans) and a close button. No price,
+  no other plan name, never a badge, a toast or opening by itself.
+- **Guidance**: the hub-plan how-to (companion-help.js), docs/homeroom.md and CLAUDE.md say Oomba is part of the Teacher
+  plan; the Hub's first-run guide skips its Oomba step for teachers without the chat. The chat's own prompt is unchanged
+  (it only answers people who have it).
+- Tests: tests/unit/hub-oomba-note.test.js (who gets it) and hub-oomba-note-browser.test.js (the item and its note).
+
 ## Hub: the Assigned drawer (30 Nov)
 
 The owner: "When I was in the hub and I assigned something without any students being there, I couldn't tell what had

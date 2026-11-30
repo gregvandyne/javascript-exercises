@@ -968,9 +968,9 @@
    "server/services/companion-book.js": "6827cca280eefd97",
    "server/services/companion-build.js": "6529cf3e3aa622ae",
    "server/services/companion-games.js": "12a3d55c70aa7468",
-   "server/services/companion-help.js": "d859beca91a677b1",
+   "server/services/companion-help.js": "8649c2ac87215b46",
    "server/services/companion-make.js": "f3c0c6f5b5a44894",
-   "server/services/companion-settings.js": "aba1794d1562b000",
+   "server/services/companion-settings.js": "e6b492827e2d42f3",
    "server/services/companion-tools.js": "5bdb5b0342310e3c",
    "server/services/companion.js": "5a55b5da9955eac8"
   },

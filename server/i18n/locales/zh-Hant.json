@@ -2514,7 +2514,13 @@
         "startClass": "開始上課",
         "signin": "登入代碼",
         "projector": "投影",
-        "more": "更多"
+        "more": "更多",
+        "planNote": {
+          "label": "Oomba，教師方案的一部分",
+          "text": "Oomba 是你的 AI 小幫手，包含在教師方案中。",
+          "plans": "查看方案",
+          "close": "關閉"
+        }
       },
       "assigned": {
         "title": "已發出",
