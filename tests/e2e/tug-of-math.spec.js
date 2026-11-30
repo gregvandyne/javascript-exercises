@@ -13,11 +13,12 @@ const state = f => T(f, 'state');
 
 // Tug of Math is off the site (services/game-focus.js REMOVED_GAMES, owner 25 Nov 2026), but nothing is deleted: a class
 // that has it assigned, and the platform admin, still open it (mayOpenHidden). So the game is played here as the admin.
+const signedIn = new WeakSet();
 async function open(page, url = '/play/tug-of-math') {
   const errors = [];
   page.on('pageerror', e => errors.push(e.message));
   await ownIp(page);
-  await login(page, ADMIN.username, ADMIN.password);
+  if (!signedIn.has(page.context())) { await login(page, ADMIN.username, ADMIN.password); signedIn.add(page.context()); }
   await page.goto(url);
   const f = await gameFrame(page);
   await f.waitForFunction(() => window.__brbTest && window.__brbTest.answerOf, null, { timeout: 30000 });

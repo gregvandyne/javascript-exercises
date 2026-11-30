@@ -50,7 +50,7 @@ export default [
       const modes = QL.quickModes();
       if (!modes.length) return no(OFF);
       const has = v => typeof v === 'string' && v.trim();
-      if (has(p.game) && !modes.includes(p.game)) return no(`That game is not on offer for a live game from the chat. On offer: ${modes.join(', ')}.`);
+      if (has(p.game) && !modes.includes(p.game)) return no(`That activity is not on offer for a live activity from the chat. On offer: ${modes.join(', ')}.`);
       if (has(p.topic) && p.topic !== 'mixed' && !SUBJECTS.includes(p.topic)) return no(`The question bank has no such subject. It has: mixed, ${SUBJECTS.join(', ')}.`);
       if (has(p.level) && !LEVELS.includes(p.level)) return no(`The question bank has no such level. It has: ${LEVELS.join(', ')}.`);
       const why = hostWhy(u, w.c.id); if (why) return no(why);

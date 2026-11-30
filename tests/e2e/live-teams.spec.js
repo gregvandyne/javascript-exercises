@@ -268,7 +268,7 @@ test('the teacher\'s dashboard on a phone: answered status, live bars, needs hel
   const a = await player(browser, code), fr = await player(browser, code, { locale: 'fr-FR' }), ar = await player(browser, code, { locale: 'ar', viewport: { width: 360, height: 740 } });
   // the QR dialog
   await act(host, 'dash');
-  await expect(host.locator('#lv-dash-qr svg')).toBeVisible();
+  await expect(host.locator('#lv-dash-qr svg[role="img"]')).toBeVisible();
   await shot(host, 'teacher-view-qr');
   await host.locator('#lv-dash-qr button[type=submit]').click();
   // the dashboard: same teacher, a phone; a student scanning it gets nothing

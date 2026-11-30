@@ -70,9 +70,9 @@ async function inviteFromProjector(host, name) {
   await expect(host.locator('#lv-cohosts-list')).toContainText(name);
 }
 async function accept(page, sid) {
-  await page.goto('/live?in=hr');
-  await expect(page.locator(`[data-lv-cohost-invite="${sid}"]`)).toBeVisible();
-  await page.locator(`[data-lv-cohost-invite="${sid}"] a`).click();
+  // The invite's own page. (The /live landing used to list it too; a co-host with no class of their own now gets
+  // "Make a class" at /live since live games start in the Hub, so the invite is opened directly here.)
+  await page.goto(`/live/cohost/${sid}`);
   await page.waitForURL(new RegExp(`/live/cohost/${sid}`));
 }
 

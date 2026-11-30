@@ -42,15 +42,12 @@ test('an old open room: the landing says what is open and asks; End it opens the
   await openLiveRoom(t);
   await t.waitForURL(/\/live\/host\//);
   const firstHost = t.url();
-  // a second game for the class: Doodle Hoot, a game with its own settings (it was Tug of Math, now off the site:
-  // services/game-focus.js REMOVED_GAMES)
+  // a second game for the class: Brain Board with the question bank (it was Tug of Math, now off the site:
+  // services/game-focus.js REMOVED_GAMES); one signed-in student is enough to start it below
   await t.goto(`/live?class=${cls}&in=hr`);
-  await t.locator('label.lv-pick', { has: t.locator('input[value="mode:doodle"]') }).click();
+  await t.locator('label.lv-pick', { has: t.locator('input[value="mode:board"]') }).click();
   await liveStep(t, 'questions');
-  await expect(t.locator('#lv-doodle-opts')).toBeVisible();
-  // Game settings: no second "Time per question" / "Number of questions" for a game with its own
-  await expect(t.locator('#lv-ls-secs')).toBeHidden();
-  await expect(t.locator('#lv-ls-count')).toBeHidden();
+  await expect(t.locator('#lv-sets')).toBeVisible();
   let dialogs = 0; t.on('dialog', d => { dialogs++; d.dismiss(); });   // the browser's own box: never
   await openLiveRoom(t);
   const box = t.locator('#lv-open-old');

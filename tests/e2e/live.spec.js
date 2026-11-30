@@ -185,7 +185,7 @@ test('Brain Board from the Hub: tiles picked on the projector, questions on devi
   }
   await act(host, 'end');                                            // asks first (accepted above)
   await host.waitForURL(/\/live\/results\//);
-  await expect(host.locator('.lv-table tbody tr').first()).toContainText('1');
+  await expect(host.locator('.lv-table tbody')).toContainText('2 of 2 right');           // a: both right (b: both wrong)
   for (const p of [a, b, host]) await p.context().close();
 });
 
