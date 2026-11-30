@@ -55,11 +55,13 @@ test.before(async () => {
   try { browser = await launch(); } catch { skip = 'needs Chromium'; return; }
   server = createApp().listen(0); await new Promise(r => server.once('listening', r));
   BASE = `http://127.0.0.1:${server.address().port}`;
-  // The chat's AI: decides which card (as the real one does from the words); after a tool, a short reply.
+  // The chat's AI: decides which card (as the real one does from the teacher's words); after a tool, a short reply.
+  // Since #765 the app's own earlier turns reach the AI as notes in the user role, joined to the new message ("Change
+  // the words if you like", "the app made the change"), so it decides from the teacher's newest words: the last line.
   CO.hooks.create = async params => {
     const last = params.messages.at(-1);
     const after = Array.isArray(last.content) && last.content.some(c => c.type === 'tool_result');
-    const said = JSON.stringify(last);
+    const said = typeof last.content === 'string' ? last.content.split('\n').at(-1) : JSON.stringify(last);
     const first = /change|add \d/i.test(said) ? uses('changeItem', { kind: /worksheet/i.test(said) ? 'sheet' : 'board', item: /place value/i.test(said) ? 'place value' : 'area' })
       : /worksheet|test/i.test(said) ? uses('makeWorksheet', {}) : uses('makeBoard', {});
     return { model: params.model, usage: { input_tokens: 1, output_tokens: 1 }, ...(after ? { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Sure!' }] } : first) };
