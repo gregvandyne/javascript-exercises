@@ -26,7 +26,8 @@
 // they are reading, their doodle pad, and their cursor on the board. While class is live it is allowed only for:
 //   - 'room': a student in the room. Either every desk session of theirs seen in the last SEEN_MS was opened through the
 //     class's own quick sign-in (the class code or QR on the board, then their password, picture password or Google:
-//     sessions.class_device = the class, opened today in the school's time zone and not ended; End class ends them), or
+//     sessions.class_device = the class, opened today in the school's time zone and not ended; End class ends them),
+//     or, with no desk seen lately (closed, or not opened yet), such a session of theirs is still on (classSignIns), or
 //     the class's teacher marked them Here in the room today (services/homeroom-attendance.js 'present');
 //   - 'allowed': any other student who said Allow on their desk to the teacher's request, for this live class only
 //     (until End class, a new live class, or Stop sharing on their desk; kept in memory only).
@@ -83,20 +84,32 @@ export function noteDesk(c, sid, sessionId, at = now()) {
   for (const [k, v] of s) if (at - v.at > SEEN_MS) s.delete(k);
   return room;
 }
-/** Every desk session of this student seen lately came from the class's sign-in (and there is one). */
-function signedInHere(c, sid, at) {
-  const s = desks.get(c.id)?.get(sid); if (!s) return false;
+/** The students of this class with a class-sign-in session opened today and still on (the class code or QR at /hr, with
+ *  a password, a picture password or Google: services/homeroom-signin.js markDevice), whether or not their desk is open.
+ *  One query for the whole class. -> Set of student ids */
+export function classSignIns(c, at = now()) {
+  const zone = AT.zoneFor(c), day = AT.localDay(zone, at), out = new Set();
+  for (const r of q.all('SELECT user_id, created_at FROM sessions WHERE class_device=? AND expires_at>?', c.id, at)) if (AT.localDay(zone, r.created_at) === day) out.add(r.user_id);
+  return out;
+}
+/** In the room by the class sign-in: every desk session of this student seen lately came from it; or, with no desk
+ *  open (nothing seen lately: the desk closed, or not opened yet after /hr), they signed in with it today and that
+ *  session is still on (the auditor's 08:55 /hr sign-in read "didn't sign in with the class sign-in" at 08:56 because
+ *  only open desks counted). A desk seen lately on another session (at home, a normal sign-in) still says no. */
+function signedInHere(c, sid, at, signIns) {
+  const s = desks.get(c.id)?.get(sid);
   let any = false;
-  for (const v of s.values()) { if (at - v.at > SEEN_MS) continue; if (!v.room) return false; any = true; }
-  return any;
+  if (s) for (const v of s.values()) { if (at - v.at > SEEN_MS) continue; if (!v.room) return false; any = true; }
+  return any || (signIns || classSignIns(c, at)).has(sid);
 }
 const consentOf = (c, live) => { let x = consents.get(c.id); if (!x || x.since !== live.since) { x = { since: live.since, m: new Map() }; consents.set(c.id, x); } return x.m; };
 /** How this student may be watched now: 'room' | 'allowed' (watched) or 'none' | 'asked' | 'declined' | 'never' (not).
- *  pre: what a caller already read for the whole class ({ live, att: AT.marksToday, present: AT.presentToday }). */
+ *  pre: what a caller already read for the whole class ({ live, att: AT.marksToday, present: AT.presentToday,
+ *  signIns: classSignIns }). */
 export function seeOf(c, sid, at = now(), pre = null) {
   const live = pre ? pre.live : H.liveOf(c.id);
   if (!live || (pre ? pre.att[sid] : AT.statusOf(c.id, sid, at))) return 'never';
-  if ((pre ? pre.present[sid] : AT.presentOf(c.id, sid, at)) || signedInHere(c, sid, at)) return 'room';
+  if ((pre ? pre.present[sid] : AT.presentOf(c.id, sid, at)) || signedInHere(c, sid, at, pre && pre.signIns)) return 'room';
   const x = consentOf(c, live).get(sid);
   return x ? x.state : 'none';
 }

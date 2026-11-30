@@ -18873,3 +18873,45 @@ wrong steps and digits never counted, 16 both ways, the held 1 after 1.5 s and o
 Guided fraction Check; On my own judged only on Check and counted once; 1.6.1 unchanged), the 1.7.0 parts of
 canvas-kit.test.js (the spill column, 1.6.1's folder locked), guidance-sync.test.js, and the version lines in
 builder-canvas, builder-activity-panel, builder-figures, the progress browser tests and tests/e2e/canvas-kit.spec.js.
+
+## Audit recheck: small fixes (30 Nov)
+
+An auditor re-checked staging at f4e39a2 and found five small things. Each is fixed where it starts.
+
+- **The book maker's words hint (all 12 languages).** In the Oomba chat's book card, the "Your story" step's hint
+  (`storybook.chat.contextUpload`) said "attach it as a file with the paperclip (pictures too)", and "Your ideas"
+  (`contextAi`) said "attach files and pictures". The card shows one hint for every picture choice
+  (`companion-book.js viewOf`), so with No pictures it still offered pictures, which that book then leaves out. Both
+  hints now say only "attach it as a file" or "attach files", which is true for every picture choice. Attachments are
+  unchanged: with "I'll add my own" a picture attached with the paperclip still goes in. (The other fix would be a No
+  pictures hint picked in `viewOf`. That needs a change in `companion*.js`, which another branch was changing at the
+  time, so this fix changes only the strings.)
+- **Typing Zoo, Write a lesson, 390 px.** "Saved!" and its class code were drawn under the form, below the fold on a
+  phone. Now they scroll into view (`block: 'nearest'`, smooth unless motion is reduced), and the note is
+  `role="status"`, so a screen reader announces it. Focus stays in the form, so pressing Enter in the name box still
+  saves again.
+- **The Hub's Look and the class sign-in.** `homeroom-watch.js seeOf` counted the class sign-in only through desk
+  polls: "in the room" meant every desk session seen in the last 30 s came from it. With the desk closed, a student who
+  had just signed in through /hr had no desk polls, so Look said they "didn't sign in with the class sign-in today".
+  Now, when no desk of theirs has been seen lately, a class-device session opened today that is still on also counts
+  (`classSignIns`, one query per class; the board's pulse reads it once for the whole class). That covers every
+  student sign-in route that marks one: /hr with a password or a picture password (`markDevice`), and Google from /hr
+  (`markGoogleDevice`, through the Google callback). A desk seen lately on another session (a normal sign-in, at home)
+  still says no, as before. So does a class sign-in from another day or one that has ended (End class, the
+  window's end, a new picture password).
+- **Manipulatives: no "Testing" label.** The home page's "Testing: only you can see this" (`js.manip.home.testing`) was
+  left over from before #743 and #750 made the Manipulatives and Figures free for every teacher. Nothing on the page is
+  for testers only (AI drafting is the Teacher plan's, with its own tag), so the label and its string are gone.
+- **Time Master's opening screen called /api/tts twice.** `voiceCheck` asked `BRB.aiVoiceCheck` about two lines
+  (`tb.hi`, `q.read`), and the SDK sends one check request per line. Every registered line gets the same answer (the
+  game, the language and its switch), so it now asks about `tb.hi` only. Read-aloud is unchanged.
+- **Builder and chat guidance.** None of these changes what a game, kit or tool does as the Builder or chat describe
+  it (the guidance never mentions the voice check, the save note or the label), so the notes stand. The lock was
+  re-recorded with `npm run guidance:sync`.
+
+Tests: tests/unit/audit-recheck.test.js (the hints in every locale file and through `viewOf` in every language; Look
+after /hr sign-ins by password, picture password and Google with the desk closed, a normal sign-in and a desk open
+elsewhere still not counted, another day's sign-in and End class; no Testing string), and
+tests/unit/audit-recheck-browser.test.js at 390 and 1280 (Typing Zoo's code and "Saved!" on screen in the real game
+frame; no Testing label for a teacher who is not a tester; Time Master's opening screen sends one voice check and still
+reads aloud).

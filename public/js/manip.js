@@ -4,7 +4,8 @@
 // A board is one JSON object: the tool's own state, plus __ann { notes, strokes } (sticky notes and pen marks, their
 // places as fractions of the board so they land in the same spot on any screen). Every change goes through change(),
 // which keeps the undo history and draws the board again.
-// Hosts (teachers testing it) save boards with share codes, run sessions and draft with AI; students only see their
+// Hosts (every teacher: free since #743 and #750) save boards with share codes, run sessions and draft with AI (the
+// Teacher plan's: DRAFT_PLAN below). Nothing here is for testers only, so no page says "Testing". Students only see their
 // own square in a session's room. Chrome strings are i18n keys (js.manip.*); tool names, tool help and the task library are
 // English data (public/js/manip-data.js, public/js/manip-tasks.js).
 import { t, api, toast, esc, pageData, ask, sheet } from '/js/app.js';
@@ -2247,7 +2248,7 @@ async function liveRoom(id, joinFirst) {
 function home() {
   clear(); V = null;
   if (!HOST) return studentHome();
-  ROOT.innerHTML = `<div class="pagehead"><h1>${iconHtml('🧮', { size: 36 })} ${esc(t('js.manip.home.title'))}</h1><span class="mp-tag">${esc(t('js.manip.home.testing'))}</span></div>
+  ROOT.innerHTML = `<div class="pagehead"><h1>${iconHtml('🧮', { size: 36 })} ${esc(t('js.manip.home.title'))}</h1></div>
     <p class="mp-lead">${esc(t('js.manip.home.lead', { n: Object.values(TASKS).reduce((s, l) => s + l.length, 0) }))}</p>
     <section class="panel mp-boards" aria-label="${esc(t('js.manip.boards.title'))}"><h2>${iconHtml('🗂️', { size: 28 })} ${esc(t('js.manip.boards.title'))}</h2><div id="mp-boardlist"></div></section>
     <div class="mp-homegrid">

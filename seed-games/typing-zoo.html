@@ -772,7 +772,10 @@ function showWriter(id) {
       if (!r || !r.id) { $('wErr').textContent = t('saveErr'); return; }
       ownSets = ownSets.filter(o => o.id !== r.id).concat([{ id: r.id, title: item.t, label: '', code: codeOf(r.id), items: [item] }]);
       const link = BRBx.gameUrl ? `${BRBx.gameUrl}?chapter=${r.id}&lock=1` : '';
-      $('wDone').innerHTML = `<div class="note" style="margin-top:14px"><b>${esc(t('savedH'))}</b> <span class="code" dir="ltr">${esc(codeOf(r.id))}</span>
+      // "Saved!" and its code appear under the form, below the fold on a phone (audit recheck, 390 px): bring them into
+      // view where the eye is, and say them to a screen reader (role status; focus stays in the form for Enter to save again)
+      requestAnimationFrame(() => { const n = $('wDone').firstElementChild; if (n && n.scrollIntoView) n.scrollIntoView({ block: 'nearest', behavior: calmMotion() ? 'auto' : 'smooth' }); });
+      $('wDone').innerHTML = `<div class="note" role="status" style="margin-top:14px"><b>${esc(t('savedH'))}</b> <span class="code" dir="ltr">${esc(codeOf(r.id))}</span>
         <p class="muted" style="margin:.4em 0">${esc(t('codeHow'))}</p>
         <div class="actions" style="justify-content:flex-start">
           <button type="button" class="btn" data-own="try" data-id="${esc(r.id)}">▶ ${esc(t('tryBtn'))}</button>

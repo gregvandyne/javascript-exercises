@@ -47,12 +47,14 @@
   homeBtn.addEventListener('click', function () { sfx('tap'); stopTimer(); if (S.band && !S.set && S.screen !== 'map') showMap(S.band); else showTitle(); });
 
   // VOICE.ok: the AI voice reads this game's lines in this language (BRB.aiVoiceCheck). Until then, and when it never
-  // does, nothing is spoken and no speaker button shows: the pictures, icons and big targets carry K-2.
+  // does, nothing is spoken and no speaker button shows: the pictures, icons and big targets carry K-2. One line is
+  // asked about: the SDK sends one POST /api/tts (check) per line, and every check of a registered line answers the same
+  // (the game, the language and its switch), so a second line only made the opening screen call /api/tts twice.
   var VOICE = { ok: false, asked: false };
   function voiceCheck() {
     if (VOICE.asked || !B.aiVoiceCheck) return;
     VOICE.asked = true;
-    try { Promise.resolve(B.aiVoiceCheck([said('tb.hi'), said('q.read')], { lang: LANG })).then(function (ok) { VOICE.ok = !!ok; document.documentElement.dataset.voice = ok ? 'on' : 'off'; paintHear(); }, function () { /* no voice */ }); } catch (e) { /* no voice */ }
+    try { Promise.resolve(B.aiVoiceCheck([said('tb.hi')], { lang: LANG })).then(function (ok) { VOICE.ok = !!ok; document.documentElement.dataset.voice = ok ? 'on' : 'off'; paintHear(); }, function () { /* no voice */ }); } catch (e) { /* no voice */ }
   }
   var SPOKEN = [];   // every line spoken (the tests read it)
   var botEls = [];
