@@ -6554,7 +6554,8 @@
       "shareCopy": "Copier le lien",
       "shareCopied": "Lien copié",
       "shareDesks": "Tes élèves rejoignent toujours depuis leur bureau, sans code.",
-      "shareClose": "Fermer"
+      "shareClose": "Fermer",
+      "ended": "{title} · Terminé"
     },
     "homeroom-multi": {
       "selected": "{count} sélectionnés",

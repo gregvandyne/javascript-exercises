@@ -6554,7 +6554,8 @@
       "shareCopy": "複製連結",
       "shareCopied": "已複製連結",
       "shareDesks": "你的學生仍然從自己的座位加入，不需要代碼。",
-      "shareClose": "關閉"
+      "shareClose": "關閉",
+      "ended": "{title} · 已結束"
     },
     "homeroom-multi": {
       "selected": "已選取 {count} 個",

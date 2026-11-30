@@ -7567,7 +7567,8 @@
       "shareCopy": "Copy link",
       "shareCopied": "Link copied",
       "shareDesks": "Your students still join from their desks, with no code.",
-      "shareClose": "Close"
+      "shareClose": "Close",
+      "ended": "{title} · Ended"
     },
     "homeroom-multi": {
       "selected": "{count} selected",

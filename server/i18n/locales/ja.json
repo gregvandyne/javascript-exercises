@@ -6554,7 +6554,8 @@
       "shareCopy": "リンクをコピー",
       "shareCopied": "リンクをコピーしました",
       "shareDesks": "クラスの生徒はこれまでどおり自分の席から参加します。コードはいりません。",
-      "shareClose": "閉じる"
+      "shareClose": "閉じる",
+      "ended": "{title} · 終了"
     },
     "homeroom-multi": {
       "selected": "{count}件選択",

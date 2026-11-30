@@ -47,6 +47,9 @@ const pathOf = f => { try { return f.contentWindow.location.pathname || ''; } ca
 export function liveHost(opts) {
   const url = p => `/api/homeroom/${encodeURIComponent(opts.classId)}/${p}`;
   let game = null, el = null, frame = null, onDash = false, proj = null, timer = null, busy = false;
+  // the game last running here: once it ends, the layer still shows its host page ("See results now"), so its bar says
+  // "<game> · Ended" until the frame goes to a setup page again (never "Set up a live lesson" over an ended game)
+  let lastTitle = '';
   const ch = chanOf(opts.classId);
   // (the first poll: a game already running opens as itself, not a new setup; services/live-start.js ?live=)
   let polled; const firstPoll = new Promise(r => { polled = r; });
@@ -83,7 +86,7 @@ export function liveHost(opts) {
   function open(href) {
     if (opts.closeMenu) opts.closeMenu();
     if (game && game.ctl) { restore(); return; }
-    layer(); frame.src = withIn(href); el.querySelector('[data-lgtitle]').textContent = tl('setup'); show();
+    lastTitle = ''; layer(); frame.src = withIn(href); el.querySelector('[data-lgtitle]').textContent = tl('setup'); show();
   }
   function restore() {
     if (!game) return;
@@ -149,8 +152,10 @@ export function liveHost(opts) {
       const h = `<button type="button" class="hr-lgopen" data-lg="restore" title="${esc(`${tl('pill', { title: game.title })} · ${n}`)}" aria-label="${esc(`${tl('restore', { title: game.title })}, ${n}`)}">${iconHtml(game.icon || '📡', { size: 18 })}<span class="hr-lgname"><b data-cv-keep>${esc(tl('pill', { title: game.title }))}</b> <span class="hr-lgn" data-cv-keep>${esc(n)}</span><span class="hr-lgnum" data-cv-keep aria-hidden="true">${esc(short)}</span></span></button>${game.host ? `<button type="button" class="hr-lgx" data-lg="end" title="${esc(tl('endTitle', { title: game.title }))}" aria-label="${esc(tl('endTitle', { title: game.title }))}">${iconHtml('⏹️', { size: 14 })}<span class="hr-lgxt"> ${esc(tl('end'))}</span></button>` : ''}`;
       if (p.innerHTML !== h) p.innerHTML = h;
     }
+    if (game) lastTitle = game.title;
     if (el) {
-      el.querySelector('[data-lgtitle]').textContent = game ? game.title : tl('setup');
+      const endedHere = !game && lastTitle && /^\/live\/(host|results)\//.test(pathOf(frame));
+      el.querySelector('[data-lgtitle]').textContent = game ? game.title : endedHere ? tl('ended', { title: lastTitle }) : tl('setup');
       el.querySelector('[data-lgcount]').textContent = game ? joined(game) : '';
       el.querySelector('[data-lg="end"]').hidden = !(game && game.host);
       el.querySelector('[data-lg="share"]').hidden = !(game && game.ctl);

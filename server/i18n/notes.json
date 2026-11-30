@@ -1657,5 +1657,6 @@
   "js.homeroom.assigned.handedTo": "Toast after handing out. {who} is \"Whole class\", a group's name or a student's name. A button \"See what's assigned\" follows it.",
   "js.homeroom.assigned.see": "Button in the toast after handing out (short): opens the Assigned drawer.",
   "js.homeroom.assigned.count": "Read by screen readers after the rail button's name: how many activities students have now. The owner's word is \"activity\".",
-  "js.companion.act.homeroom.seeAssigned": "Link on Oomba's card after it handed something out or took it back: opens the Hub with the Assigned drawer."
+  "js.companion.act.homeroom.seeAssigned": "Link on Oomba's card after it handed something out or took it back: opens the Hub with the Assigned drawer.",
+  "js.homeroom-livegame.ended": "The live lesson layer's title after the game ended while its results page still shows; {title} is the game's name."
 }

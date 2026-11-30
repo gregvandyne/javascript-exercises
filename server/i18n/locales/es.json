@@ -6554,7 +6554,8 @@
       "shareCopy": "Copiar enlace",
       "shareCopied": "Enlace copiado",
       "shareDesks": "Tus alumnos siguen uniéndose desde su pupitre, sin código.",
-      "shareClose": "Cerrar"
+      "shareClose": "Cerrar",
+      "ended": "{title} · Terminado"
     },
     "homeroom-multi": {
       "selected": "{count} seleccionadas",

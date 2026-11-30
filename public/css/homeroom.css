@@ -95,6 +95,9 @@ main.rm-main>#homeroom{flex:1 1 auto;min-height:0;display:flex;flex-direction:co
 /* the buttons that may scroll (a phone, a tablet); Start class and End class sit after it, pinned */
 .hr-dockscroll{display:flex;align-items:center;gap:2px;flex:0 1 auto;min-width:0;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;scrollbar-width:none;border-radius:18px}
 .hr-dockscroll::-webkit-scrollbar{display:none}
+/* (more to scroll: its end fades before the divider and the pinned button, so a half label reads as "scroll for more") */
+.hr-dockscroll.hr-dockmore{-webkit-mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to right,#000 calc(100% - 36px),transparent)}
+[dir="rtl"] .hr-dockscroll.hr-dockmore{-webkit-mask-image:linear-gradient(to left,#000 calc(100% - 36px),transparent);mask-image:linear-gradient(to left,#000 calc(100% - 36px),transparent)}
 [dir="rtl"] .hr-dock{left:84px;right:12px}
 .hr-dock:empty{display:none}
 .hr-dockb{flex:none;position:relative;display:inline-flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-width:72px;height:64px;padding:6px 10px;border:0;border-radius:16px;background:transparent;color:var(--text);font:700 13px/1.1 var(--font);white-space:nowrap;text-decoration:none;cursor:pointer}
@@ -143,6 +146,8 @@ main.rm-main>#homeroom{flex:1 1 auto;min-height:0;display:flex;flex-direction:co
 .hr-morewrap{position:relative}
 /* placed by public/js/popover-place.js (fixed, by its button, always inside the screen); this is where it starts */
 .hr-morewrap .rm-menu{position:fixed;right:auto;left:8px;top:8px;width:min(300px,calc(100vw - 16px));max-height:70vh;z-index:90}
+/* (an open More menu is what the teacher is using now: above the first-run guide's card, which never blocks a tap on it) */
+body:has(.hr-tour) .hr-morewrap .rm-menu{z-index:2420}
 .hr-menusoon{margin:6px 12px 4px;color:var(--muted)}
 
 /* the body (docs/decisions.md "Hub layout: rail, drawers and dock"): the rail, one drawer beside it, then the stage (the

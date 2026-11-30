@@ -19474,3 +19474,18 @@ to unassign it." With no students there are no desks, so nothing on the board sh
   handOut's done cards link to the Hub with the drawer open (`?drawer=assigned`, which the page forgets), and on the Hub
   the board follows a chat hand-out (the same toast) or Take back (the drawer opens on what is left).
 - Tests: tests/unit/hub-assigned.test.js (the list, Take back, Remove from class, who may), hub-assigned-browser.test.js.
+
+## Hub: staging recheck fixes (30 Nov)
+
+Three small fixes from a recheck on staging:
+
+- **The live layer after a game ends**: ending a live game from its open layer left the host page in the frame ("See
+  results now") under the title "Set up a live lesson". The layer's bar now says "<game> · Ended" while its frame shows
+  that game's host or results page, and "Set up a live lesson" again once it opens a setup page
+  (public/js/homeroom-livegame.js; homeroom-livegame-browser.test.js ends from the layer).
+- **The first-run guide and More**: a guide card could sit over the dock's open More menu at 1440 and take the tap on
+  Aides. While the guide is open, the More menu sits above it (public/css/homeroom.css), so a menu the teacher opened is
+  always usable; the guide stays where it was.
+- **The dock at 390**: the scrolling part already ended before the divider and the pinned Start class, but a label cut at
+  its edge (Projector) read as hidden behind Start class. Its end now fades while more is to scroll, and stops fading at
+  the end. Tests: tests/unit/hub-recheck-browser.test.js.

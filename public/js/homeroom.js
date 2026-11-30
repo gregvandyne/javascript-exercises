@@ -598,6 +598,14 @@ function dockItems() {
   return items;
 }
 const projectorHref = () => `/class/${encodeURIComponent(D.classId)}/hub/projector`;
+/** A phone's dock scrolls sideways before the pinned Start class or End class: while more is to come, its end fades
+ *  out (a label cut by the edge reads as "more this way", never as a button hidden behind Start class). */
+function dockEdge() {
+  const sc = document.querySelector('#hr-dock .hr-dockscroll'); if (!sc) return;
+  const more = sc.scrollWidth - sc.clientWidth - Math.abs(sc.scrollLeft) > 2;
+  sc.classList.toggle('hr-dockmore', more);
+  if (!sc.dataset.edge) { sc.dataset.edge = '1'; sc.addEventListener('scroll', dockEdge, { passive: true }); }
+}
 function renderDock() {
   const el = $('hr-dock'); if (!el) return;
   const items = dockItems(), foldable = items.filter(x => x.fold).sort((a, b) => a.fold - b.fold);
@@ -622,6 +630,7 @@ function renderDock() {
   const sig = JSON.stringify([items.map(x => x.k), el.parentElement ? el.parentElement.clientWidth : 0, H.live && [H.live.paused, H.live.bring]]);
   if (sig === H.dockSig) draw(H.dockFold);
   else { H.dockSig = sig; H.dockFold = fitDock(el, draw, foldable.length); if (HUB) HUB.layout({ quiet: true }); }
+  dockEdge();
   if (H.menuOpen) renderMenu();
 }
 let liveHtml = '';

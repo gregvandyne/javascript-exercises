@@ -6554,7 +6554,8 @@
       "shareCopy": "Скопировать ссылку",
       "shareCopied": "Ссылка скопирована",
       "shareDesks": "Ваши ученики по-прежнему присоединяются со своих парт, без кода.",
-      "shareClose": "Закрыть"
+      "shareClose": "Закрыть",
+      "ended": "{title} · Завершено"
     },
     "homeroom-multi": {
       "selected": "Выбрано: {count}",

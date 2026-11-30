@@ -6555,7 +6555,8 @@
       "shareCopy": "انسخ الرابط",
       "shareCopied": "تم نسخ الرابط",
       "shareDesks": "ما زال طلابك ينضمون من مقاعدهم، دون رمز.",
-      "shareClose": "إغلاق"
+      "shareClose": "إغلاق",
+      "ended": "{title} · انتهى"
     },
     "homeroom-multi": {
       "selected": "تم تحديد {count}",

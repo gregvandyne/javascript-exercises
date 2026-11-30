@@ -6555,7 +6555,8 @@
       "shareCopy": "העתקת הקישור",
       "shareCopied": "הקישור הועתק",
       "shareDesks": "התלמידים שלכם עדיין מצטרפים מהשולחן שלהם, בלי קוד.",
-      "shareClose": "סגירה"
+      "shareClose": "סגירה",
+      "ended": "{title} · הסתיים"
     },
     "homeroom-multi": {
       "selected": "נבחרו: {count}",
