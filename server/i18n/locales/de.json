@@ -16686,7 +16686,9 @@
     "left": "{count, plural, one {Heute noch # Oomba-Runde} other {Heute noch # Oomba-Runden}}",
     "kind": {
       "linear": "Bilderbuch",
-      "cyoa": "Entscheide-selbst-Abenteuer"
+      "cyoa": "Entscheide-selbst-Abenteuer",
+      "plain": "Buch ohne Bilder",
+      "cyoaPlain": "Entscheide-selbst-Abenteuer ohne Bilder"
     },
     "steps": {
       "label": "Schritte",

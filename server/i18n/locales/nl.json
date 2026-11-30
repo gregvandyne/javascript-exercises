@@ -16686,7 +16686,9 @@
     "left": "{count, plural, one {Nog # Oomba-beurt vandaag} other {Nog # Oomba-beurten vandaag}}",
     "kind": {
       "linear": "Prentenboek",
-      "cyoa": "Kies-je-eigen-avontuur"
+      "cyoa": "Kies-je-eigen-avontuur",
+      "plain": "Boek zonder plaatjes",
+      "cyoaPlain": "Kies-je-eigen-avontuur zonder plaatjes"
     },
     "steps": {
       "label": "Stappen",

@@ -104,7 +104,7 @@ function start() {
     stepText: (k, state) => t(`js.companion.prog.${k}.${state === 'done' ? 'done' : 'now'}`),
     quoteText: q => (q.text ? t('js.companion.quoteN', { n: q.n, text: q.text }) : t('js.companion.questionN', { n: q.n })),
     beforeSend: () => via('ensure'),
-    body: () => { S.sent = true; stopMic({ cancel: true }); const bk = bookMode(); return { page: pageNow(), ...(via('body') || {}), ...(S.file ? { file: S.file.id } : {}), ...(bk ? { book: bk } : {}) }; },
+    body: (o = {}) => { S.sent = true; stopMic({ cancel: true }); const bk = bookFor(o.text); return { page: pageNow(), ...(via('body') || {}), ...(S.file ? { file: S.file.id } : {}), ...(bk ? { book: bk } : {}) }; },
     errText: code => (['slow', 'fileGone'].includes(code) ? L(`err.${code}`) : null),
     meExtra: x => (x.meta && x.meta.file ? `<span class="oc-file">${ic(x.meta.file.kind === 'image' ? '🖼️' : '📄', 18)} ${esc(x.meta.file.name)}${x.meta.file.pages ? ` <small>${esc(t('js.companion.pages', { n: x.meta.file.pages }))}</small>` : ''}</span>` : ''),
     format: (text, x) => `${x.note && x.note.steps ? stepsHtml(x.note) : ''}${formatText(named(text, x))}`,
@@ -783,6 +783,11 @@ function start() {
   const bookMode = () => { const x = bookTurn(); return x && S.bookOff !== x.note.book.id ? x.note.book.id : null; };
   const pageKeyOf = p => [p.type || 'other', p.classId || p.bookId || p.sheetId || p.boardId || p.gameId || ''].filter(Boolean).join(':');
   const bookHere = () => { const id = bookMode(); return id && bookTurn().note.book.page === pageKeyOf(pageNow()) ? id : null; };
+  // The book's id goes with a message only when the book flow takes it (the server's own rule: companion.js bookTakes,
+  // BOOK_TALK the same words): on the page where it was set up, or words clearly about the book. Anywhere else the
+  // message is the normal chat's and carries no book (the recheck on staging 1a767ee: every page sent "book").
+  const BOOK_TALK = /\b(?:my|the|this|our|that)\s+(?:picture\s+)?(?:book|story|adventure)\b|\b(?:livre|histoire|libro|cuento|historia|storia|buch|geschichte|boek|verhaal|livro|hist[oó]ria)\b|книг|истори|ספר|סיפור|كتاب|قصة|絵本|物語|故事/iu;
+  const bookFor = text => bookHere() || (bookMode() && BOOK_TALK.test(String(text || '')) ? bookMode() : null);
   function drawBookMode() {
     const el = $('oc-bookmode'); if (!el) return;
     const id = bookHere();

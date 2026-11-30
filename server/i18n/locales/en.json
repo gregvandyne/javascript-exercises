@@ -18107,7 +18107,9 @@
     "left": "{count, plural, one {# Oomba turn left today} other {# Oomba turns left today}}",
     "kind": {
       "linear": "Picture book",
-      "cyoa": "Choose-your-own-adventure"
+      "cyoa": "Choose-your-own-adventure",
+      "plain": "Book with no pictures",
+      "cyoaPlain": "Choose-your-own-adventure with no pictures"
     },
     "steps": {
       "label": "Steps",

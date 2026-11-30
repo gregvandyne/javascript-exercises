@@ -263,3 +263,40 @@ test('laptop: a book made in the past, changed from another page: a choice card 
     assert.deepEqual(errors.filter(e => !/Permissions check failed/i.test(e)), []);
   } finally { await settle(); CO.reset(u); await ctx.close(); }
 });
+
+// docs/decisions.md "Chat trust fixes (30 Nov)": No pictures is never "Picture book" on the Check card; the book's id goes
+// with a message only when the book flow takes it (on its own page, or words about the book), never from any page.
+test('laptop: No pictures says "Book with no pictures" on the Check card; another page sends the book only with words about it', { skip }, async () => {
+  const u = teacher('Nora Plain');
+  ai();
+  const { ctx, page, errors } = await open(u, '/read', LAPTOP);
+  const sent = [];
+  page.on('request', r => { if (r.method() === 'POST' && /\/api\/companion\/chat$/.test(new URL(r.url()).pathname)) sent.push(JSON.parse(r.postData() || '{}')); });
+  try {
+    await page.click('#lb-make');
+    await bookCard(page).waitFor({ timeout: 15000 });
+    await pick(page, 'Have AI make one'); await pick(page, 'Picture book'); await pick(page, 'Grade 2'); await pick(page, 'Short');
+    await pick(page, 'Early reader'); await pick(page, 'Animals'); await pick(page, 'No pictures');
+    await say(page, 'A shy hedgehog learns to share apples with the other animals in the woods.');
+    const check = page.locator('.oc-bcheck').last();
+    await check.locator('[data-act="bookStart"]:not([disabled])').waitFor({ timeout: 15000 });
+    assert.match(await check.textContent(), /Kind of book\s*Book with no pictures/);
+    assert.doesNotMatch(await check.textContent(), /Kind of book\s*Picture book/);
+    assert.equal(typeof sent.at(-1).book, 'string', 'on the page where it was set up: into the book');
+    // another page: words about the book still go into it; anything else is the normal chat's, with no book
+    await page.goto(`${BASE}/teach?all=1`);
+    if (!(await page.locator('#oc:not([hidden])').isVisible())) await page.click('#oc-bubble');
+    await page.locator('.oc-bcheck').last().waitFor({ timeout: 15000 });
+    sent.length = 0;
+    await say(page, 'Add a puddle scene to my book, please.');
+    await page.locator('.oc-msg.bot', { hasText: 'Added to your book.' }).last().waitFor({ timeout: 15000 });
+    assert.equal(typeof sent.at(-1).book, 'string', 'words about the book carry it');
+    await page.locator('.oc-bcheck [data-act="bookStart"]:not([disabled])').last().waitFor({ timeout: 15000 });
+    await say(page, 'What is a dashboard?');
+    await page.locator('.oc-msg.bot', { hasText: 'Okay.' }).last().waitFor({ timeout: 15000 });
+    assert.equal(sent.at(-1).text, 'What is a dashboard?');
+    assert.equal(sent.at(-1).book, undefined, 'any other message: no book id');
+    await noSideScroll(page);
+    assert.deepEqual(errors.filter(e => !/Permissions check failed/i.test(e)), []);
+  } finally { await settle(); CO.reset(u); await ctx.close(); }
+});

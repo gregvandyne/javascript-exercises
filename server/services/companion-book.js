@@ -248,7 +248,8 @@ const ICON = { upload: '📝', ai: '🪄', linear: '📖', cyoa: '🔀', 'p:ai':
 /** The labels of one answer, in the teacher's language (the page's own words). */
 function labelOf(t, s, k, v) {
   if (k === 'source') return t(v === 'upload' ? 'storybook.start.upload' : 'storybook.start.ai');
-  if (k === 'kind') return t(s.source === 'upload' ? (v === 'cyoa' ? 'storybook.options.turn' : 'storybook.options.keep') : s.source === 'ai' ? (v === 'cyoa' ? 'storybook.options.cyoa' : 'storybook.options.illustrated') : `storybook.kind.${v}`);
+  // (No pictures chosen: the kind says so, never "Picture book": SB.kindKey)
+  if (k === 'kind') return t(s.pictures === 'none' && s.source !== 'upload' ? SB.kindKey(v, s) : s.source === 'upload' ? (v === 'cyoa' ? 'storybook.options.turn' : 'storybook.options.keep') : s.source === 'ai' ? (v === 'cyoa' ? 'storybook.options.cyoa' : 'storybook.options.illustrated') : `storybook.kind.${v}`);
   if (k === 'grade') return t(`storybook.grades.${String(v).replace('-', '')}`);
   if (k === 'length') return t(`storybook.lengths.${v}`);
   if (k === 'endings') return t('js.storybook-setup.endingsN', { count: +v });
@@ -304,7 +305,7 @@ export function viewOf(d, t) {
       const none = t('js.storybook-setup.none');
       out.rows = [
         { part: 'source', label: t('js.storybook-setup.sum.start'), value: labelOf(t, x, 'source', x.source) },
-        { part: 'kind', label: t('js.storybook-setup.sum.kind'), value: t(`storybook.kind.${x.kind}`) },
+        { part: 'kind', label: t('js.storybook-setup.sum.kind'), value: t(SB.kindKey(x.kind, x)) },
         { part: 'options', label: t('js.storybook-setup.sum.options'), value: opts },
         ...(x.source === 'upload' ? [{ part: 'words', label: t('js.storybook-setup.sum.story'), text: x.story || '', none }] : []),
         { part: 'words', label: t(x.source === 'upload' ? 'js.storybook-setup.sum.notes' : 'js.storybook-setup.sum.about'), text: x.about || '', none },

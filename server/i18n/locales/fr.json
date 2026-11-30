@@ -16685,7 +16685,9 @@
     "left": "{count, plural, one {# tour d'Oomba restant aujourd'hui} other {# tours d'Oomba restants aujourd'hui}}",
     "kind": {
       "linear": "Album illustré",
-      "cyoa": "Histoire dont tu es le héros"
+      "cyoa": "Histoire dont tu es le héros",
+      "plain": "Livre sans images",
+      "cyoaPlain": "Histoire dont tu es le héros, sans images"
     },
     "steps": {
       "label": "Étapes",

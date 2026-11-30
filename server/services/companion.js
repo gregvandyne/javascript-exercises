@@ -323,7 +323,7 @@ export function searchGames({ topic = '', grade = null, subject = '', standard =
     score += hits * 2 + named;
     if (Number.isFinite(+minutes) && +minutes > 0) score += Math.abs(m.minutes - +minutes) <= 5 ? 2 : 0;
     out.push({ score, item: { id: m.slug, gameId: row.id, title: row.title, grades: gradesFor(m, range),
-      subject: m.subject, standards: m.standards.slice(0, 4), minutes: m.minutes, live: !!m.live, summary: clip(String(row.description || '').split(/(?<=[.!?])\s/)[0], 160) } });
+      subject: m.subject, standards: m.standards.slice(0, 4), minutes: m.minutes, live: !!m.live, readAloud: m.aloud || 'nothing: it does not read aloud', summary: clip(String(row.description || '').split(/(?<=[.!?])\s/)[0], 160) } });
   }
   return out.sort((a, b) => b.score - a.score).slice(0, 6).map(x => x.item);
 }
@@ -778,7 +778,7 @@ const str = (description, extra = {}) => ({ type: 'string', description, ...extr
 const TOOLS_BASE = Object.freeze([
   { name: 'explainOomba', description: 'What Oomba Academy offers teachers and what you (Oomba) can and cannot do. Use it when the teacher asks how something on the site works.', input_schema: { type: 'object', properties: { topic: str('What they asked about, in a few words.') } } },
   { name: 'getPageContext', description: 'The page the teacher has open: its kind, the class (id, grade, subject, number of students: never names) and, on a class dashboard, the current layout with its widgets (ids, types, sizes, safe settings) and the widget library.', input_schema: { type: 'object', properties: {} } },
-  { name: 'searchGames', description: 'Search Oomba\'s official games by topic, grade, subject, standard (CCSS id like 3.NF.A.1) and minutes. Returns ids you can show as cards, and, when the teacher has Grammar Lab, its units and topics on the same topic words (assign them with kind "grammar").', input_schema: { type: 'object', properties: { topic: str('Topic words, like "fractions" or "telling time".'), grade: str('K or 1 to 12, or a band like K-2 or 3-5 (on a class page with none asked: the class\'s grade). Cards name the grades asked.'), subject: str('math, ela, science, social studies, computer science.'), standard: str('A standard id, optional.'), minutes: { type: 'integer', description: 'About how long, optional.' }, live: { type: 'boolean', description: 'Only live class games.' } } } },
+  { name: 'searchGames', description: 'Search Oomba\'s official games by topic, grade, subject, standard (CCSS id like 3.NF.A.1) and minutes. Returns ids you can show as cards, each game\'s readAloud (what it reads aloud to students), the teacher\'s own saved activities of these games for the grades (yourActivities, by topic and grade, not only by name) and what the class open now already has assigned of them (assignedToThisClass), and, when the teacher has Grammar Lab, its units and topics on the same topic words (assign them with kind "grammar").', input_schema: { type: 'object', properties: { topic: str('Topic words, like "fractions" or "telling time".'), grade: str('K or 1 to 12, or a band like K-2 or 3-5 (on a class page with none asked: the class\'s grade). Cards name the grades asked.'), subject: str('math, ela, science, social studies, computer science.'), standard: str('A standard id, optional.'), minutes: { type: 'integer', description: 'About how long, optional.' }, live: { type: 'boolean', description: 'Only live class games.' } } } },
   { name: 'searchBooks', description: 'Search the Story Library (free picture books with Read to me and 3 questions). It sorts books by US grade (K, 1, 2, 3, 4-5), not guided reading level: pass readingLevel (A to Z) and it maps it to grades.', input_schema: { type: 'object', properties: { words: str('Topic words, like "animals".'), grade: str('K or 1 to 5.'), readingLevel: str('A guided reading level A to Z, optional.') } } },
   { name: 'searchLessons', description: 'Search ready-made lessons (CS Quest), Figures worksheet generators (printable math and science questions with drawn figures) and dashboard layout templates.', input_schema: { type: 'object', properties: { topic: str('Topic words.'), grade: str('K or 1 to 12.') } } },
   { name: 'proposeDashboardChange', description: 'Propose a change to the class dashboard the teacher has open. Nothing changes until the teacher taps Apply on the card. Prefer changing a widget already on the layout over adding a second of the same type. There is no way to make a new kind of widget: if none fits, suggest existing widgets or a combination.', input_schema: { type: 'object', required: ['changes'], properties: { layoutId: str('The layout to change; the one on screen when left out.'), changes: { type: 'array', items: { type: 'object', required: ['op'], properties: { op: { type: 'string', enum: ['set', 'add', 'remove'] }, widgetId: str('For set and remove.'), type: str('For add: a widget type from the library.'), settings: { type: 'object', description: 'Only number, switch and choice settings, like {"minutes": 5}.' }, allowDuplicate: { type: 'boolean' } } } } } } },
@@ -797,7 +797,7 @@ const TOOLS_MORE = [
   { name: 'howTo', description: `How to do something on Oomba Academy that you cannot do yourself: the real steps, with links to the teacher's own pages and the buttons' real names. Show the steps as a numbered list exactly as given (links and bold kept; translate the plain words only). Tasks: ${H.TASKS.join(', ')}.`, input_schema: { type: 'object', required: ['task'], properties: { task: { type: 'string', enum: H.TASKS } } } },
   { name: 'createClass', description: 'Make a new class for the teacher (they are its teacher; no students are added). The teacher sees "Create class ...?" with Create and Not now; nothing is made until they tap Create, and Undo deletes it while it has no students. Use it when they ask for a class, a test class or a practice class. When they did not say a name, use "Test class" for a test or practice class.', input_schema: { type: 'object', properties: { name: str('The class name, short, no student names.'), grade: str('K or 1 to 12, optional.'), school: str('The school\'s name, only when the teacher is at more than one.') } } },
   { name: 'assign', description: 'Assign a game, a Story Library book or (when findLesson lists Grammar Lab) a Grammar Lab unit or topic to one of the teacher\'s classes, to the whole class or to some of its students, optionally due on a day, when the teacher asks ("assign Word Hunt to 4B, due Friday", "give [student 1] and [student 2] the fractions game"). Use the id of a game from searchGames or a book from searchBooks (search first when you have none). A game that opens at the teacher\'s own activity or set (Arithmetic Lab, Algebra Builder, Crossword, Atlas Quest, Mistake Hunt) is assigned with one of their saved ones: pass set (findLesson lists them as yourActivities; with none named, assign lists them to offer). The teacher sees "Assign ... to <class>?" with Assign and Not now: nothing is assigned until they tap Assign, and Undo takes it off the class again. When the teacher has several classes and did not say which, the app asks them.', input_schema: { type: 'object', required: ['kind', 'id'], properties: { kind: { type: 'string', enum: ['game', 'book', 'grammar'] }, id: str('The game\'s id (searchGames or findLesson), the book\'s id (searchBooks), or a Grammar Lab id (findLesson).'), classRef: str('The class: its id or its name as the teacher wrote it. Leave out to use the page\'s class or ask.'), students: { type: 'array', maxItems: 30, items: { type: 'string' }, description: 'Only for some students: the placeholders exactly as written, like [student 1]. Leave out for the whole class.' }, due: str('The due day as YYYY-MM-DD, only when the teacher gave one (work out the date from today).'), set: str('For a game that opens at the teacher\'s own activity or set: its id or title (findLesson yourActivities, or the list assign gave).') } } },
-  { name: 'findLesson', description: 'Find a game or lesson plan the teacher names ("assign Sum Racer", "where is Identifying Adjectives", "the regrouping lesson plan"): their own lesson plans (lessonPlans, assigned with doAction assignLesson), their saved activities of games like Arithmetic Lab (yourActivities, assigned with assign and set), their own game folders, the class\'s assignments, Oomba\'s games (with games that are turned off right now) and, when the teacher has it, Grammar Lab units and topics. Each result says its type. Use it whenever the teacher names one, before saying it is not on Oomba. Its result says what to tell the teacher.', input_schema: { type: 'object', required: ['name'], properties: { name: str('The lesson\'s name as the teacher wrote it.'), classRef: str('A class id or name, optional.') } } },
+  { name: 'findLesson', description: 'Find a game or lesson plan the teacher names ("assign Sum Racer", "where is Identifying Adjectives", "the regrouping lesson plan"): their own lesson plans (lessonPlans, assigned with doAction assignLesson), their saved activities of games like Arithmetic Lab (yourActivities, assigned with assign and set: by their name, or every one made for the class\'s grades of a game the words name by its topic, like "telling time"), their own game folders, the class\'s assignments (by title, or of a game the words name by its topic), Oomba\'s games (with games that are turned off right now) and, when the teacher has it, Grammar Lab units and topics. Each result says its type. Use it whenever the teacher names one, before saying it is not on Oomba. Its result says what to tell the teacher.', input_schema: { type: 'object', required: ['name'], properties: { name: str('The lesson\'s name as the teacher wrote it.'), classRef: str('A class id or name, optional.') } } },
   { name: 'classProgress', description: 'A class\'s progress report, read only, in counts: each assignment (how many finished, started, not started, late, answers to read), Needs a look reasons, Grammar Lab and course progress where there is some. Students are placeholders like "Student A" (the page shows the names): never guess a name, never rank or compare students. Use it when the teacher asks how a class is doing or for a progress report.', input_schema: { type: 'object', properties: { classRef: str('The class id or name; the page\'s class (or the only one) when left out.') } } },
   { name: 'makeBoard', description: `Get a Manipulatives board ready for the teacher to make: the teacher sees Make it and Not now on a card, and it is saved in their My boards only when they tap Make it (the card then opens it). Use it for "set up a board showing 245", "a number line board for halves", and only when the teacher asked for a board. The app checks every item with the tool's own rules and reads the board back: its result says what it will show (willHave) or why nothing could be made. Never say the board is made or saved. If nothing could be made, say why in one line and offer the closest thing the tool can show. Tools (one item each):\n${CM.boardCatalog()}`, input_schema: { type: 'object', required: ['tool', 'items'], properties: { tool: { type: 'string', enum: CM.BOARD_TOOL_LIST }, title: str('A short title, under 60 characters.'), steps: { type: 'array', items: { type: 'string' }, description: '1 to 4 short steps for the students.' }, items: { type: 'array', items: { type: 'object' }, description: 'Items in the tool\'s own settings, like {"value": 245, "box": "none"} (box: "answer", "build" or "none").' } } } },
   { name: 'makeWorksheet', description: 'Make a Figures worksheet or test now, with its questions, in one step (the card opens it). Use it from any page for "a worksheet with ...", or to turn an attached lesson plan into a worksheet: put the plan\'s own problems in items. Each item is {"gen": "<generator id>"} or a figure question of your own: {"kind", "question", "data", "answerType": "number", "answerKey"} or {"kind", "question", "data", "answerType": "choice", "choices", "correct"}; for a question where students plot a point on a number line: {"plot": {"from", "to", "step", "at", "label"}, "question"}. Call figuresKinds first for the kinds, their data fields and the generators (unless this answer already did). The app checks every question (drawn to scale, answers worked out, the range and number kind the teacher asked for) and reads the worksheet back; nothing that cannot be drawn is swapped for another question. Report only what is under landed, and say each reason under notLanded in one line.', input_schema: { type: 'object', required: ['title', 'items'], properties: { title: str('A short title that matches the questions (their range, their topic).'), grade: str('K or 1 to 12.'), purpose: { type: 'string', enum: ['worksheet', 'test'] }, units: { type: 'string', enum: FC.UNITS }, items: { type: 'array', maxItems: 12, items: { type: 'object' } } } } },
@@ -1187,7 +1187,12 @@ export function runTool(name, input, ctx) {
       // Grammar Lab units and topics on the same words, for a teacher it lets in ("practice for commas"): the class's
       // grade band first, then the one the teacher asked for.
       const gl = CM.mayGrammar(u) && String(i.topic || '').trim() ? glFound(u, String(i.topic), ctx, i.grade) : [];
-      return { result: { games: list.map(({ gameId, ...g }) => g), ...(gl.length ? { grammarLab: gl.map(x => ({ id: glId(x), what: x.what, title: x.title, band: x.band })), grammarLabNote: 'Grammar Lab fits too: offer the unit or topic for the class\'s grade band. To assign it, call assign with kind "grammar" and its id.' } : {}) }, step: { k: 'games', n: list.length, q: [i.grade ? `grade ${i.grade}` : '', i.topic || i.subject || '', i.standard || ''].filter(Boolean).join(' · ').slice(0, 60) } };
+      // The teacher's own saved activities and this class's assignments of these games, by topic, game and grade (the
+      // recheck on staging 1a767ee: "no saved telling-time sets of yours" while "Recheck clocks set" was on 4R's page).
+      const slugs = [...new Set([...list.map(g => g.id), ...setGamesFor(`${i.topic || ''} ${i.subject || ''}`)])];
+      const mine = ownSetsFor(u, ctx, slugs, gradesAsked(ctx, i.grade)), here = classAssignedFor(u, ctx, slugs);
+      const ownNote = mine.length || here.length ? 'yourActivities are the teacher\'s own saved activities of these games for these grades, and assignedToThisClass what the class open now already has assigned of them: name them first in a recommendation (assign a saved activity with assign kind "game", its id and set; say when the class already has one). Never say the teacher has none of their own when these list some.' : '';
+      return { result: { games: list.map(({ gameId, ...g }) => g), ...(mine.length ? { yourActivities: mine } : {}), ...(here.length ? { assignedToThisClass: here } : {}), ...(ownNote ? { ownNote } : {}), ...(gl.length ? { grammarLab: gl.map(x => ({ id: glId(x), what: x.what, title: x.title, band: x.band })), grammarLabNote: 'Grammar Lab fits too: offer the unit or topic for the class\'s grade band. To assign it, call assign with kind "grammar" and its id.' } : {}) }, step: { k: 'games', n: list.length, q: [i.grade ? `grade ${i.grade}` : '', i.topic || i.subject || '', i.standard || ''].filter(Boolean).join(' · ').slice(0, 60) } };
     }
     case 'searchBooks': {
       const r = searchBooks(i);
@@ -1620,6 +1625,9 @@ function findLessonTool(i, ctx) {
   // a set game (Arithmetic Lab's "Test 881 Assign"): what the assign tools can take, each labelled with its type.
   const plans = lessonPlansFor(u, name0, ctx);
   const acts = activitiesFor(u, name0, ctx);
+  // The class's own assignments of the games these words name by topic too (not only by the assignment's title)
+  const onClass = classAssignedFor(u, ctx, [...new Set([...setGamesFor(name0), ...catalog.map(g => g.id)])], cls.c ? cls.c.id : ctx.page.classId || null);
+  for (const a of onClass) if (!f.assigned.some(x => fold(x.title) === fold(a.title))) f.assigned.push({ title: a.title, kind: 'game', game: a.game, ...(a.set ? { set: a.set } : {}), ...(a.grades ? { grades: a.grades } : {}) });
   const found = catalog.length + f.mine.length + f.assigned.length + f.hidden.length + f.grammarLab.length + plans.length + acts.length;
   if (found) ctx.out.found = true;
   // Asked for a lesson plan by name: only a lesson plan is one (never a game offered as "the closest match").
@@ -1645,15 +1653,69 @@ function lessonPlansFor(u, words, ctx) {
  *  by the activity's title, or every one of a game the words name ("Arithmetic Lab"). */
 function activitiesFor(u, words, ctx) {
   const out = [], w = fold(words);
+  // By the game's own topic too ("telling time" is Time Master's), only the ones made for this class's grades (#764)
+  const byTopic = new Set(setGamesFor(words)), range = gradesAsked(ctx, null);
   for (const slug of GSETS.SET_GAMES.keys()) {
     const g = games.getGameBySlug(slug);
     if (!g || !SA.needsSet(g) || g.status !== 'published' || (gameHidden(g) && !mayOpenHidden(u, g))) continue;
     const gt = games.localizeGame(g).title || g.title, named = w.includes(fold(gt)) || w.includes(fold(slug.replace(/-/g, ' ')));
     for (const x of GSETS.listMine(g.id, u.id, slug)) {
       const t = x.title || x.label;
-      if (named || sameTitle(ctx, t, words) || (w.length >= 3 && titleHas(ctx, t, words, 3)) || (x.title && titleFits(ctx, x.title, words))) out.push({ type: 'saved activity', game: gt, id: slug, set: x.id, title: titleText(u, t, ctx.names), label: x.label });
+      const byName = named || sameTitle(ctx, t, words) || (w.length >= 3 && titleHas(ctx, t, words, 3)) || (x.title && titleFits(ctx, x.title, words));
+      if (byName || (byTopic.has(slug) && setFits(slug, x, range))) { const b = setGrades(slug, x); out.push({ type: 'saved activity', game: gt, id: slug, set: x.id, title: titleText(u, t, ctx.names), label: x.label, ...(b ? { grades: bandText(b[0], b[1]) } : {}) }); }
       if (out.length >= 8) return out;
     }
+  }
+  return out;
+}
+/** The set games whose own topic, title or slug the words name (by topic, not the set's name: the recheck on staging
+ *  1a767ee, "a good telling-time set" missed "Recheck clocks set"). -> [slug] */
+export function setGamesFor(words) {
+  const terms = termsOf(words); if (!terms.length) return [];
+  return [...GSETS.SET_GAMES.keys()].filter(slug => {
+    const m = GAMES_META.find(x => x.slug === slug), g = games.getGameBySlug(slug);
+    const hay = fold(`${g ? g.title : ''} ${slug.replace(/-/g, ' ')} ${m ? m.topics.join(' ') : ''}`);
+    return terms.some(t => hay.includes(t) || hay.includes(t.replace(/s$/, '')));
+  });
+}
+/** The grades a grade or band asked for, else the page's class's grade. -> [lo, hi] | null */
+const gradesAsked = (ctx, grade) => gradeRange(grade) || (ctx.page && ctx.page.classId ? gradeRange((S.getClass(ctx.page.classId) || {}).grade) : null);
+/** Does a saved activity made for a band fit these grades (one with no band fits any)? */
+const setFits = (slug, set, range) => { const b = setGrades(slug, set); return !b || !range || (range[0] <= b[1] && range[1] >= b[0]); };
+/** The teacher's own saved activities of these set games that fit the grades (#764's grade filter: a K-2 set is never
+ *  offered for a grade 4 class), each with what the assign tool takes. -> [{ type, game, id, set, title, grades? }] */
+export function ownSetsFor(u, ctx, slugs, range = null) {
+  const out = [];
+  for (const slug of slugs) {
+    const g = games.getGameBySlug(slug);
+    if (!g || !SA.needsSet(g) || g.status !== 'published' || (gameHidden(g) && !mayOpenHidden(u, g))) continue;
+    const gt = games.localizeGame(g).title || g.title;
+    for (const x of GSETS.listMine(g.id, u.id, slug)) {
+      if (!setFits(slug, x, range)) continue;
+      const b = setGrades(slug, x);
+      out.push({ type: 'saved activity', game: gt, id: slug, set: x.id, title: titleText(u, x.title || x.label, ctx.names), ...(x.label ? { label: x.label } : {}), ...(b ? { grades: bandText(b[0], b[1]) } : {}) });
+      if (out.length >= 8) return out;
+    }
+  }
+  return out;
+}
+/** What the page's class has assigned now of these games (its own assignments: a set's name, the game, its grades),
+ *  so a recommendation names them ("Recheck clocks set" is already this class's). -> [{ title, game, id, set?, grades? }] */
+export function classAssignedFor(u, ctx, slugs, cid = ctx.page && ctx.page.classId) {
+  const c = cid ? S.getClass(cid) : null;
+  if (!c || !slugs.length || !(S.canManageClass(u, c))) return [];
+  const rows = q.all(`SELECT cl.id, l.title, g.id gid, g.slug, s.options FROM class_lessons cl JOIN lessons l ON l.id=cl.lesson_id
+    JOIN lesson_steps s ON s.lesson_id=l.id AND s.kind='game' JOIN games g ON g.id=s.game_id
+    WHERE cl.class_id=? AND cl.removed_at IS NULL ORDER BY cl.assigned_at DESC LIMIT 200`, c.id);
+  const out = [], seen = new Set();
+  for (const r of rows) {
+    if (!slugs.includes(r.slug) || seen.has(r.id)) continue;
+    seen.add(r.id);
+    const setId = (/(?:^|&)chapter=(s-[a-z0-9]{10})(?:&|$)/.exec(String(r.options || '')) || [])[1] || '';
+    const set = setId ? GSETS.get(r.gid, setId) : null, b = set ? setGrades(r.slug, set) : null;
+    const g = games.getGame(r.gid);
+    out.push({ title: titleText(u, r.title, ctx.names), game: g ? games.localizeGame(g).title || g.title : r.slug, id: r.slug, ...(set ? { set: set.id } : {}), ...(b ? { grades: bandText(b[0], b[1]) } : {}) });
+    if (out.length >= 8) break;
   }
   return out;
 }
@@ -1803,9 +1865,11 @@ function system(u, lang, page, settings) {
     // KR's), carried over from an earlier message on KR's page.
     ...(page.classId ? [`This page is one class's own page: that class is grade ${(S.getClass(page.classId) || {}).grade || 'not set'}. "My class", "this class", "my students" and any request that names no other class mean this class: use its own grade (or the band it is in, like K-2 or 3-5) for searches, activities and anything you say about its students. Earlier messages marked [Sent on another class's page] were about a different class: never carry that class's grade, ages or activities over to this one.`] : []),
     'Never pretend: if you could not find something on Oomba, say so.',
+    'Read aloud: each game searchGames or findLesson returns says what it reads aloud (readAloud, from the game\'s own data; spoken with the site\'s AI voice where it reads the language). Answer from it plainly; never say you cannot confirm whether a game reads aloud.',
     VC.RULE,
     'Another page: when a request needs a page the teacher is not on (their class dashboard, a class, a Figures worksheet, a Manipulatives board), call proposeNavigation (findMyPages first when you need ids). Never tell the teacher to open it and ask again: the app opens it when they tap Go there and carries the request.',
     'Questions: when you need a decision or a missing detail, call askChoice with 2 to 5 short options instead of asking in a long sentence.',
+    'The app\'s own results: "[The app, not you, then showed ...]" and "[With this answer the app itself showed ...]" are Oomba Academy\'s own cards and steps (book cards and "Added to your book", how-to steps, pickers listing the teacher\'s sets, Assign cards, changes it made and read back). They are verified and they are not your words: never retract them, never doubt them or call them unchecked, never say an earlier answer did not show what they list. When the teacher says something is wrong, first check it against these results; correct only your own claims, and say plainly what the app shows.',
     'Earlier answers: "[Shown with this answer, in order: ...]" after one of your earlier answers lists what it showed, in order, with ids. "The first one you suggested" is the first of the latest such list: assign it when it can be assigned (as the list says how); when it cannot, say so plainly and offer the ones in the list that can. Never say you cannot find something the list shows.',
     ...(SB.canMake(u) ? [
       'Books (the book maker: a picture book or a choose-your-own-adventure, every page illustrated): when the teacher asks for a book, a story or an adventure, or to turn their own story into one, call makeBook with only what they said. The card asks the rest, then shows exactly what will be sent; nothing is made until they tap Make my book. Never write a book in the chat. Students\' names and work never go into a book.',
@@ -1838,6 +1902,52 @@ export function shownNote(n) {
   if (n.makeAsk) list.push(`Manipulatives board ${q1(n.makeAsk.title)} ${n.makeAsk.state === 'made' ? 'that the teacher made (assign with doAction assignBoard)' : 'that was offered but not made (the teacher did not tap Make it): it cannot be assigned'}`);
   return list.length ? `\n[Shown with this answer, in order: ${list.map((x, k) => `${k + 1}. ${x}`).join('; ')}.]` : '';
 }
+/** Was this turn's text written by the app itself, not by the AI (the recheck on staging 1a767ee: the AI "corrected"
+ *  "Added to your book", the how-to's class code steps and a picker card's sets as if they were its own unchecked
+ *  words)? A turn says so (from: 'app': oomba-chat.js addTurn, a card's answer; answer: a how-to's steps given instead
+ *  of a held-back reply, a build card's words, a plain question asked back). A turn from before turns said so: every AI
+ *  answer has its steps in its note, a card's answer never. */
+export const appMade = x => !!x && x.role === 'oomba' && (x.from === 'app' || (x.from === undefined && !(x.note && Array.isArray(x.note.steps))));
+const BOOK_STATE = {
+  source: 'asking how to start', kind: 'asking what kind of book', grade: 'asking the grade', length: 'asking the length', endings: 'asking the endings',
+  level: 'asking the reading level', theme: 'asking the theme', pictures: 'asking about pictures', context: 'waiting for the teacher\'s words or files',
+  check: 'at Check: the teacher\'s words are in the book draft, and the card shows exactly what will be sent; nothing is made until they tap Make my book',
+  started: 'started: the teacher tapped Make my book and the book is being written', cancelled: 'stopped by the teacher', moved: 'replaced by the newer book card below it',
+};
+const CARD_STATE = { open: 'waiting for the teacher', answered: 'answered', stale: 'out of date', declined: 'Not now was tapped', assigned: 'Assign was tapped', done: 'done', failed: 'did not work', created: 'created', denied: 'not allowed', applied: 'applied', made: 'made' };
+/** What a turn's cards and results showed, as the app made and checked them (never the AI's words): a picker's options,
+ *  a book card's answers and state, a how-to's steps, an Assign card, a change made and read back. -> [lines] */
+export function appShown(x) {
+  const n = (x && x.note) || {}, out = [];
+  const q1 = v => `"${clip(String(v || '').replace(/["\n]/g, ' '), 80)}"`;
+  const st = v => CARD_STATE[v] || String(v || 'open');
+  if (n.help && Array.isArray(n.help.steps) && n.help.steps.length) out.push(`Oomba's own how-to steps${n.help.title ? ` (${q1(n.help.title)})` : ''}, from the app's help (correct as given): ${n.help.steps.map((s, k) => `${k + 1}. ${clip(String(s).replace(/\n/g, ' '), 300)}`).join(' ')}`);
+  if (n.ask && Array.isArray(n.ask.options)) {
+    const k = n.ask, opts = k.options.map(o => q1(o.label)).join(', ');
+    const chose = k.state === 'answered' && k.options[k.chosen] ? `; the teacher chose ${q1(k.options[k.chosen].label)}` : '';
+    out.push(k.kind === 'set' ? `a card listing the teacher's saved activities to pick from (${k.options.length}): ${opts}${chose}${k.state === 'stale' ? '; out of date' : ''}` : `a card asking ${q1(k.question)} with the options ${opts}${chose}${k.state === 'stale' ? '; out of date' : ''}`);
+  }
+  if (n.book && n.book.setup) {
+    let known = [];
+    try { known = BK.viewOf(n.book, tFor('en')).known || []; } catch { known = []; }
+    out.push(`the book maker's card: ${BOOK_STATE[n.book.state] || n.book.state}${known.length ? `; chosen so far: ${known.map(q1).join(', ')}` : ''}`);
+  }
+  if (n.bookNone) out.push('the book maker found none of the teacher\'s books for that');
+  if (n.bookDelete) out.push(`a Delete / Keep card for the book ${q1(n.bookDelete.title)} (${st(n.bookDelete.state)})`);
+  if (n.assign) { const a = n.assign; out.push(`an Assign card: ${a.kind === 'book' ? 'book' : a.kind === 'grammar' ? 'Grammar Lab' : 'game'} ${q1(a.title)}${a.optTitle && a.optTitle !== a.title ? ` (${q1(a.optTitle)})` : ''} to one class${a.students && a.students.length ? `, ${a.students.length} student(s)` : ', the whole class'}${a.due ? `, due ${a.due}` : ''} (${st(a.state)})`); }
+  if (n.action) out.push(`a card to ${String(n.action.action || 'do it').replace(/([A-Z])/g, ' $1').toLowerCase()} (${st(n.action.state)})`);
+  if (n.nav) out.push(`a Go there card for a ${n.nav.pageType || 'page'} page`);
+  if (n.classNew) out.push(`a Create class card (${st(n.classNew.state)})`);
+  if (n.proposal) out.push(`a dashboard change card (${st(n.proposal.state)})`);
+  const c = x && x.change;
+  if (c) {
+    const what = c.kind === 'assign' ? `assigned ${q1(c.title)}${c.students ? ` to ${c.students} student(s)` : ' to the class'}` : c.kind === 'made' ? `made ${q1(c.title)}` : c.kind === 'class' ? 'made the class' : c.kind === 'book' ? 'changed the book' : `made the change (${c.kind})`;
+    out.push(`the app ${what}${x.verify && x.verify.ok === false ? ', but it did not all land (the card says what did)' : ' and read it back: it is done'}${c.undone ? '; then the teacher undid it' : ''}`);
+  }
+  return out;
+}
+/** The note after an answer: what the app showed and checked with it. */
+const appShownNote = x => { const l = appShown(x); return l.length ? `\n[With this answer the app itself showed (verified, not your words; never retract or doubt it): ${l.join('; ')}.]` : ''; };
 /** The conversation as the AI sees it: earlier turns' words, and the new message with its file and page. */
 const quoted = (q, words) => (q ? `(About question ${q.n}${q.text ? `: "${q.text}"` : ''}) ${words}` : words);
 /** An earlier message sent on another class's page than the one open now: said, with that class's grade (never its
@@ -1852,11 +1962,26 @@ function messagesFor(history, text, meta, image, quote = null, names = [], page 
   const out = [];
   const add = (role, content) => { if (out.length && out[out.length - 1].role === role && typeof content === 'string' && typeof out[out.length - 1].content === 'string') out[out.length - 1].content += `\n${content}`; else out.push({ role, content }); };
   for (const x of history) {
-    if (x.role === 'me') add('user', `${quoted(x.quote, x.text)}${x.meta && x.meta.file ? `\n[Attached earlier: ${x.meta.file.kind === 'image' ? 'a picture' : `"${x.meta.file.name}", file id ${x.meta.file.id}`}]` : ''}${otherClassNote(x, page)}`);
+    // The teacher's words for a book being set up went into the book, never to the AI: only that they were sent.
+    if (x.role === 'me' && x.meta && x.meta.book) add('user', '[The teacher sent words for the book being set up; they went into the book draft, not to you.]');
+    else if (x.role === 'me') add('user', `${quoted(x.quote, x.text)}${x.meta && x.meta.file ? `\n[Attached earlier: ${x.meta.file.kind === 'image' ? 'a picture' : `"${x.meta.file.name}", file id ${x.meta.file.id}`}]` : ''}${otherClassNote(x, page)}`);
+    // A turn the app wrote itself (a card's answer, a book card, a how-to's steps, a picker): the app's verified
+    // result, said as such, never as the AI's own words (the recheck on staging 1a767ee: the AI took them back).
+    else if (appMade(x)) {
+      const fix = x.fix && String(x.text || '').endsWith(x.fix) ? x.fix : '';
+      const words = String(x.text || '').slice(0, String(x.text || '').length - fix.length).trim();
+      const said = [words ? `its words: "${words}"` : '', ...appShown(x), fix ? `its correction: "${fix}"` : ''].filter(Boolean);
+      if (said.length) add('user', AC_aiTitle(names, `[The app, not you, then showed the teacher (Oomba Academy's own verified result; never retract or doubt it): ${said.join('; ')}.]${CB.jobsNote(x.note)}${CT.jobsNote(x.note)}${shownNote(x.note)}`));
+    }
     // a game card's build as it stands now (companion-build.js jobsNote: done, stopped, or still building)
     // (with what it showed, in order: chat audit 7b, "assign the first one you suggested"; the app's notes name the
-    // teacher's own games and things: their titles filtered like a message, AC_aiTitle)
-    else if (x.text) add('assistant', `${x.text}${AC_aiTitle(names, `${CB.jobsNote(x.note)}${CT.jobsNote(x.note)}${shownNote(x.note)}`)}`);
+    // teacher's own games and things: their titles filtered like a message, AC_aiTitle; the app's own correction after
+    // the words is said as the app's)
+    else if (x.text || appShown(x).length) {
+      const fix = x.fix && String(x.text || '').endsWith(x.fix) ? x.fix : '';
+      const words = String(x.text || '').slice(0, String(x.text || '').length - fix.length).trim();
+      add('assistant', `${words || '(cards only)'}${AC_aiTitle(names, `${fix ? `\n[The app's own correction after your words: "${fix}"]` : ''}${CB.jobsNote(x.note)}${CT.jobsNote(x.note)}${shownNote(x.note)}${appShownNote(x)}`)}`);
+    }
   }
   const file = meta && meta.file;
   const note = file ? (file.kind === 'image' ? (image ? '[The teacher attached this picture.]' : '[The teacher attached a picture that is no longer kept.]') : `[The teacher attached "${file.name}" (${file.pages || 1} pages), file id ${file.id}: read it with readUpload.]`) : '';
@@ -2037,14 +2162,14 @@ export function planFallback(user, meta, text) {
     if (!n) return null;
     if (w && !r.week.name) r.week.name = w.week.name || '';
     const card = HW.newWeekCard(c, r, lang, { how: r.how, ...(r.savedFrom ? { from: r.savedFrom } : {}) });
-    return { reply: t(`js.companion.plan.fb.${r.how}`, { name: r.savedFrom ? r.savedFrom.name : '' }), apply: () => ({ note: { steps: [{ k: 'week', n, q: clip(r.week.name, 40) }], ms: 0, cards: [], week: card } }) };
+    return { reply: t(`js.companion.plan.fb.${r.how}`, { name: r.savedFrom ? r.savedFrom.name : '' }), apply: () => ({ from: 'app', note: { steps: [{ k: 'week', n, q: clip(r.week.name, 40) }], ms: 0, cards: [], week: card } }) };
   }
   const d = latestPlan(user, c.id);
   const r = HP.fallbackDraft(user, c, text, { lang, draft: d && d.plan });
   if (!r.plan.parts.length) return null;
   if (d && r.how !== 'saved' && r.how !== 'start') r.plan.name = d.plan.name || r.plan.name;
   const card = HP.newCard(c, r, lang, { how: r.how, ...(r.savedFrom ? { from: r.savedFrom } : {}) });
-  return { reply: t(`js.companion.plan.fb.${r.how}`, { name: r.savedFrom ? r.savedFrom.name : '' }), apply: () => ({ note: { steps: [{ k: r.how === 'saved' ? 'planSaved' : 'plan', n: r.plan.parts.length, q: clip(r.savedFrom ? r.savedFrom.name : r.plan.name, 40) }], ms: 0, cards: [], plan: card } }) };
+  return { reply: t(`js.companion.plan.fb.${r.how}`, { name: r.savedFrom ? r.savedFrom.name : '' }), apply: () => ({ from: 'app', note: { steps: [{ k: r.how === 'saved' ? 'planSaved' : 'plan', n: r.plan.parts.length, q: clip(r.savedFrom ? r.savedFrom.name : r.plan.name, 40) }], ms: 0, cards: [], plan: card } }) };
 }
 /** A bare "build a lesson" or "assign it" with nothing to go on: one plain question, no AI, nothing guessed. -> an
  *  answer | null */
@@ -2053,7 +2178,7 @@ const BARE_ASSIGN = /^\s*(?:please\s+)?assign\s+(?:it|this|that|them|one)\s*(?:p
 export function quickAnswer(user, text, meta, history = []) {
   if (meta && (meta.file || meta._bookFirst || meta._bookTarget)) return null;
   const lang = (meta && meta.lang) || 'en', t = tFor(lang), w = String(text || '');
-  const done = reply => ({ reply, apply: () => ({ note: { steps: [{ k: 'askBack' }], ms: 0, cards: [] } }) });
+  const done = reply => ({ reply, apply: () => ({ from: 'app', note: { steps: [{ k: 'askBack' }], ms: 0, cards: [] } }) });
   const m = BARE_BUILD.exec(w);
   if (m) return done(t(`js.companion.ask.${/worksheet/i.test(m[1]) ? 'sheetTopic' : /board/i.test(m[1]) ? 'boardTopic' : 'lessonTopic'}`));
   if (BARE_ASSIGN.test(w)) {
@@ -2202,8 +2327,11 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
   const fin = finalText(res && res.content, ctx, web);
   dropMain(ctx, fin);
   let reply = guardReply(cleanText(user, fin.text, names), ctx);
+  // The words are the app's own, not the AI's (a build card's words, a how-to's steps given instead of a held-back
+  // reply): the turn says so (from: 'app'), and the AI later reads them as the app's verified result (messagesFor).
+  let appWords = false;
   // A build card or a change sent to a game's Builder: the app's own words say what happens (nothing is built yet).
-  if (ctx.out.buildReply) reply = ctx.out.buildReply;
+  if (ctx.out.buildReply) { reply = ctx.out.buildReply; appWords = true; }
   // A reply cut off twice may stop mid-sentence while earlier steps did land: the app's own words say where the truth is.
   if (cutShort) reply = `${reply.trim()}${reply.trim() ? '\n\n' : ''}My answer was cut short. The cards below show exactly what was done; anything not on them was not done.`;
   const points = ctx.out.points || [];
@@ -2212,15 +2340,17 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
   // The chat's own check (search.js chatTextOk; the recheck on staging f4e39a2 held back every class code answer with
   // the Builder's textOk): a reply that really must be held back gives the app's own steps when a how-to gave them, else
   // a plain line that keeps the cards; never "couldn't answer".
-  if (!SR.chatTextOk(reply)) { log('warn', 'companion reply held back', { turn: turnId, page: page.type }); reply = heldBack(user, ctx, hasCard, names); }
-  const note = { steps: steps.slice(0, 16), ms: Date.now() - t0, perf, cards: fin.cards, ...(fin.sources.length ? { sources: fin.sources } : {}), ...(ctx.out.proposal ? { proposal: ctx.out.proposal } : {}), ...(ctx.out.handoff ? { handoff: ctx.out.handoff } : {}),
+  if (!SR.chatTextOk(reply)) { log('warn', 'companion reply held back', { turn: turnId, page: page.type }); reply = heldBack(user, ctx, hasCard, names); appWords = true; }
+  // help: the how-to's own steps this answer used (Oomba's help, checked): the AI later reads them as the app's, never
+  // as words of its own to doubt (the recheck on staging 1a767ee: "I gave the class code steps without checking them").
+  const note = { steps: steps.slice(0, 16), ms: Date.now() - t0, perf, cards: fin.cards, ...(ctx.out.help ? { help: { title: clip(ctx.out.help.title || '', 120), steps: ctx.out.help.steps.slice(0, 12).map(x => clip(x, 400)) } } : {}), ...(fin.sources.length ? { sources: fin.sources } : {}), ...(ctx.out.proposal ? { proposal: ctx.out.proposal } : {}), ...(ctx.out.handoff ? { handoff: ctx.out.handoff } : {}),
     ...(ctx.out.manip ? { manip: ctx.out.manip } : {}), ...(ctx.out.pick ? { pick: ctx.out.pick, lang } : {}), ...(ctx.out.nav ? { nav: ctx.out.nav } : {}), ...(ctx.out.ask ? { ask: ctx.out.ask.request || ctx.out.ask.intent ? ctx.out.ask : { ...ctx.out.ask, request: clip(ctx.text || '', 1000), page: ctx.page, lang } } : {}), ...(ctx.out.assign ? { assign: ctx.out.assign } : {}), ...(ctx.out.action ? { action: ctx.out.action } : {}), ...(ctx.out.classNew ? { classNew: ctx.out.classNew } : {}),
     ...(ctx.out.book ? { book: ctx.out.book } : {}), ...(ctx.out.bookNone ? { bookNone: true } : {}), ...(ctx.out.bookRef ? { bookRef: ctx.out.bookRef } : {}), ...(ctx.out.bookDelete ? { bookDelete: ctx.out.bookDelete } : {}), ...(ctx.out.plan ? { plan: ctx.out.plan } : {}), ...(ctx.out.week ? { week: ctx.out.week } : {}), ...(ctx.out.who ? { who: ctx.out.who } : {}), ...(ctx.out.build ? { build: ctx.out.build } : {}), ...(ctx.out.makeAsk ? { makeAsk: ctx.out.makeAsk } : {}), ...(ctx.out.make ? { make: ctx.out.make } : {}) };
   log('info', 'companion answered', { turn: turnId, ms: note.ms, steps: steps.length, web: web.searches, page: page.type, calls: perf.calls, modelMs: perf.modelMs, toolMs: perf.toolMs, sys: perf.sys, tools: perf.tools });
   if (ctx.out.manip) audit(user.id, 'manip.chat', ctx.out.manip.tool, { changed: true });
   const fig = ctx.out.figures;
   return {
-    reply, apply: () => withLater(withJobs(applyAll())),
+    reply, apply: () => { const o = withLater(withJobs(applyAll())); return appWords ? { ...o, from: 'app' } : o; },
   };
   /** The jobs this answer started (several makes): created here, in the engine's transaction with Oomba's turn, each
    *  with its card in the note; they start once it has committed (services/oomba-jobs.js). */
@@ -2977,7 +3107,8 @@ function bookWords(u, body) {
 export const pageKey = p => { const x = p || {}; return [x.type || 'other', x.classId || x.bookId || x.sheetId || x.boardId || x.gameId || ''].filter(Boolean).join(':'); };
 // A message that is clearly about the book being set up, in any of the site's languages: "my book", "the story",
 // "this adventure", or the word for book or story in another language.
-const BOOK_TALK = /\b(?:my|the|this|our|that)\s+(?:picture\s+)?(?:book|story|adventure)\b|\b(?:livre|histoire|libro|cuento|historia|storia|buch|geschichte|boek|verhaal|livro|hist[oó]ria)\b|книг|истори|ספר|סיפור|كتاب|قصة|絵本|物語|故事/iu;
+// (the client sends the book's id by the same words: public/js/companion.js BOOK_TALK, kept equal by a test)
+export const BOOK_TALK = /\b(?:my|the|this|our|that)\s+(?:picture\s+)?(?:book|story|adventure)\b|\b(?:livre|histoire|libro|cuento|historia|storia|buch|geschichte|boek|verhaal|livro|hist[oó]ria)\b|книг|истори|ספר|סיפור|كتاب|قصة|絵本|物語|故事/iu;
 /** Do these words go into the book being set up (the recheck on staging f4e39a2: a book left at its check caught the
  *  next message on any page, "Adding to your book")? Only when its card is the chat's newest turn and the teacher is on
  *  the page where it was set up, or when the words are clearly about the book. Anything else goes to the normal chat,

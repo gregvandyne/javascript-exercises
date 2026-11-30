@@ -18975,3 +18975,59 @@ with the AI stand-in and fixed where it starts (tests/unit/companion-recheck.tes
 assign result's note and the searchGames grade description (a band, cards name the grades asked). The chat-actions
 group's note still says what the guidance says; the lock was re-recorded with `npm run guidance:sync`. The Builder's
 guidance is unchanged.
+
+## Chat trust fixes (30 Nov)
+
+An auditor re-checked the Oomba chat on staging after #764 ("Chat recheck fixes (30 Nov)"). Each item was reproduced on
+the real chat path with the AI stand-in and fixed where it starts (tests/unit/companion-trust.test.js; the browser part
+in tests/unit/companion-book-browser.test.js).
+
+1. **The chat took back correct turns it did not write (highest priority).** In one answer it said "Added to your book"
+   was wrong (the draft really was at Check), that it "gave the class code steps without checking them" (they were the
+   how-to's own steps) and that its earlier reply "didn't list" the sets (the picker card listed them). The cause was how
+   the history is built for the AI (`companion.js messagesFor`): every Oomba turn went in as the AI's own assistant text,
+   a card's answer included, and a turn with a card but no words was left out, so the AI saw words it had not written and
+   never saw what the cards showed. Now:
+   - A turn says who wrote its words. `oomba-chat.js addTurn` (every card's answer: Added to your book, a picker's
+     Assign card, Do it, Assign) marks it `from: 'app'`; an answer whose words are the app's (a how-to's steps given
+     instead of a held-back reply, a build card's words, a plain question asked back, the Hub's fallback plans) returns
+     `from: 'app'` too. A turn from before this is the app's when its note has no steps (every AI answer has them).
+     The app's correction after the AI's words is kept apart (`fix`).
+   - The app's turns reach the AI as what they are: "[The app, not you, then showed the teacher (Oomba Academy's own
+     verified result; never retract or doubt it): its words ...; the book maker's card: at Check ...]", with the
+     teacher's messages, never as the AI's text (`appMade`, `appShown`). The AI's own answers keep their words and say
+     what the app showed with them: a picker's options and the choice, a book card's answers and state, the how-to's
+     steps the answer used (kept with the answer as `note.help`), an Assign card, a change made and read back.
+   - The system prompt says these are verified and not the AI's words: never retract or doubt them, never say an
+     earlier answer did not show what they list; when the teacher says something is wrong, check against them and
+     correct only its own claims.
+   - The teacher's words for a book being set up went into the book and, until now, also into the chat's history:
+     the AI now gets only that words went into the book draft.
+2. **The class's own set was missed.** On Room 4R's page "What's a good telling-time set for this class?" got "I don't
+   see any saved telling-time sets of yours yet", though "Recheck clocks set" (grades 3-5) was assigned to 4R: the
+   search matched the set's name only. Now `searchGames` returns the teacher's own saved activities of the games it
+   found or whose topic the words name (`setGamesFor`, by topic, game and grade; `ownSetsFor`), only the ones made for
+   the grade asked or the class's grade (#764's filter, `setFits`), and what the class open now already has assigned of
+   them (`classAssignedFor`: title, game, set, grades); its note says to name them first and never to say there are
+   none. `findLesson` finds them by topic too, and the class's assignments of those games.
+3. **Old picker cards.** A set picked on an old picker card that is not assigned to this class (assigned to another class,
+   or nowhere; a card from before cards kept their page, which asks the class first) gives a working Assign card for the
+   card's own class, and Assign assigns it. The tests prove it; no fix was needed. A set the class already has is not
+   offered again.
+4. **The client sent the book's id from every page.** `public/js/companion.js` sends it only when the book flow takes
+   the message, by the server's rule (`bookTakes`): the card is the newest turn and the teacher is on the page where it
+   was set up, or the words are about the book (`BOOK_TALK`, the same words both sides, kept equal by a test). The chat
+   engine now gives `body()` the words (`oomba-chat.js`).
+5. **"Kind of book: Picture book" with No pictures.** The Check card, the answers so far, the setup page's check, the
+   editor's chip and the print cover name the kind with the pictures chosen (`storybook.js kindKey`): "Book with no
+   pictures" or "Choose-your-own-adventure with no pictures" (`storybook.kind.plain`, `cyoaPlain`, 12 locales).
+6. **Read-aloud.** The chat said it "can't confirm" Time Master reads instructions aloud. Each game in
+   `companion-games.js` now says what it reads aloud (`aloud`), from its own data: its notes and its code (BRB.speak, the
+   kit's say, the kit how-to card's Read to me). The test walks every game against its seed both ways. `searchGames`
+   gives it as `readAloud` ("nothing: it does not read aloud" for the rest), and the prompt says to answer from it,
+   never "can't confirm".
+
+**Builder and chat guidance.** The chat's guidance changed with it: the system prompt (the app's own results, read
+aloud), the searchGames and findLesson descriptions (own sets by topic and grade, the class's assignments, readAloud).
+The chat-actions and seed-games notes still say what the guidance says; the lock was re-recorded with
+`npm run guidance:sync`. The Builder's guidance is unchanged: no game, kit or tool changed.
