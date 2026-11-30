@@ -56,6 +56,12 @@ export const CANVAS_VERSIONS = Object.freeze({
   // ✓ ✗ ⭐ chips named. Same data as 1.6.0 (nothing new to write). Older activities move to it when saved from the
   // Activity panel.
   '1.6.1': 'sha384-avTlb7CXYHwa6k4Ti5bPx0Wm5b9gTK9+55IWQ58Xs3w2jHnD3QUn8XdZa08mZ+fq',
+  // 1.7.0: Guided and On my own as in Arithmetic Lab (docs/decisions.md "Oomba Canvas 1.7.0: Guided moves on by
+  // itself"): in Guided a right step box or answer digit moves on by itself and a right answer finishes the problem, a
+  // wrong one is only marked Not yet and never counts; every other mode judges only on Check, and a problem counts
+  // once (its first wrong Check, never Right later); the last column's 16 typed either way. Same data as 1.6.1.
+  // Older activities keep their pinned version and move to it when saved from the Activity panel.
+  '1.7.0': 'sha384-+3/QmvRfKDL9YXSlEMwB97UECqjfLgk6sDFvdHVKk0kv4lzo5CNVXglWp4l0enOs',
 });
 /** The newest version in CANVAS_VERSIONS (by number, never by the order the lines are in). Every new activity starts on it
  *  (canvasTag(), the CANVAS RULES), and an older one moves to it when it is saved again (activity-data.js upgradeCanvas):

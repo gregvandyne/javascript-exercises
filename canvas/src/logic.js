@@ -306,6 +306,14 @@ const colTool = tool => {
     },
     /** 1.6.1: the columns that get a carry (adding and multiplying), the new leading column too: 64 + 58 -> [1, 2]. */
     carriesTo: p => (tool === 'digits.sub' ? [] : columnsOf(tool, p.a, p.b).filter(c => c.out > 0).map(c => c.i + 1)),
+    /** 1.7.0: the last column's two digits typed either way (Arithmetic Lab, #758): adding and multiplying, the top
+     *  column of the numbers when the answer has a box on its left ({ col, lead }; 980 + 631 -> { col: 2, lead: 3 }),
+     *  so 1 then 6 typed there makes 16 as written. Else null (subtraction, or no box on the left). */
+    spill(p) {
+      if (tool === 'digits.sub') return null;
+      const n = tool === 'digits.mul' ? digitsOf(p.a).length : Math.max(digitsOf(p.a).length, digitsOf(p.b).length);
+      return n >= 1 && t.cols(p) > n ? { col: n - 1, lead: n } : null;
+    },
     task: p => (p.story ? { text: p.story.replace(/\{a\}/g, String(p.a)).replace(/\{b\}/g, String(p.b)) } : { k: tool === 'digits.add' ? 'addTask' : tool === 'digits.sub' ? 'subTask' : 'mulTask', v: { a: p.a, b: p.b } }),
     ask: () => ({ k: 'digQ', v: {} }),
     gen(rnd, o) {

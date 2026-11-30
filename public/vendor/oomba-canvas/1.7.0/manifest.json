@@ -1,0 +1,11 @@
+{
+  "name": "oomba-canvas",
+  "version": "1.7.0",
+  "files": {
+    "oomba-canvas.js": "sha384-+3/QmvRfKDL9YXSlEMwB97UECqjfLgk6sDFvdHVKk0kv4lzo5CNVXglWp4l0enOs",
+    "oomba-canvas.css": "sha384-xGrz3ecXMJptjKnsXbt1XF/E+11o1a907t6l+tuTE62kPJ95mkU5tpInCzpdwp6A",
+    "fonts/bricolage-latin.woff2": "sha384-X/jaeJ4W5GX6njFPEfUBZdJHzn5fubPkE+9LDSLSmoJRUtrBMlRU1+5BAHszUiNB",
+    "fonts/bricolage-latin-ext.woff2": "sha384-Ot7IlVGIs2pRGgA5YgE5tJccM1wkGm5cs2e1qkPHXBwCUMF/C0NVXdFYEsrbfv9x",
+    "fonts/OFL.txt": "sha384-JA+iC+Ed3rNRZpoSVhqXkEYWz/2PvbVwINTmNcnUvukL6sqylA/l3Z7FoBpydUJd"
+  }
+}

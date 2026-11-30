@@ -1,5 +1,6 @@
 // Oomba Canvas in a browser: the activity starter's fraction bars, built with taps and checked, reach the end card and
-// report once with BRB.gameOver({ won, score }); a wrong Check lights "Stuck?" and a second one shows the worked answer.
+// report once with BRB.gameOver({ won, score }); a wrong Check lights Hint and a second one shows the worked answer.
+// 1.7.0: in Guided a wrong Check never counts; On my own counts it once.
 // The kit loads from the site's /vendor folder with its pinned tag (SRI), as a game's frame loads it.
 import { test, expect } from '@playwright/test';
 import { canvasTag } from '../../server/services/canvaskit.js';
@@ -9,7 +10,7 @@ const page$ = (base, activity, v) => `<!doctype html><html><head><meta charset="
 ${canvasTag(v).replace('src="/', `src="${base}/`)}</head><body><div id="oc-app"></div><script type="application/json" id="oc-activity">${JSON.stringify(activity)}</script>
 <script>Oc.activity(JSON.parse(document.getElementById('oc-activity').textContent));</script></body></html>`;
 
-test('fraction bars: build each answer, Check, and gameOver fires once with the score', async ({ page, baseURL }) => {
+test('fraction bars: build each answer, Check, and gameOver fires once with the score (Guided: a wrong Check never counts)', async ({ page, baseURL }) => {
   const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto('/health');
   await page.setContent(page$(baseURL, { config: { support: 'guided' }, task: { title: 'Equivalent fractions', say: 'Make each fraction.' },
@@ -19,11 +20,12 @@ test('fraction bars: build each answer, Check, and gameOver fires once with the 
   for (let i = 0; i < 4; i++) await page.click('.oc-tray .oc-tile[aria-label="1/8"]');
   await page.click('.oc-primary');
   await expect(page.locator('.oc-fb.oc-try')).toContainText('Not enough yet.');
-  await expect(page.locator('.oc-btns .oc-btn').nth(1)).toHaveText(/Stuck\?/);
+  await expect(page.locator('.oc-btns .oc-btn').nth(1)).toHaveClass(/oc-lit/);
   for (let i = 0; i < 2; i++) await page.click('.oc-tray .oc-tile[aria-label="1/8"]');
   await page.click('.oc-primary');
   await expect(page.locator('.oc-fb.oc-good')).toContainText('Right!');
   await expect(page.locator('.oc-ok')).toHaveText('✓ 1');
+  await expect(page.locator('.oc-no')).toHaveText('✗ 0');
   await page.click('.oc-primary');   // Next
   // 1/2 from sixths: drag three sixths onto the bar
   const bar = page.locator('.oc-barwrap');

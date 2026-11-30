@@ -3795,7 +3795,7 @@
       "supD": {
         "watch": "Shows how each one is done, then students try.",
         "count": "Step answers with ▲ ▼ buttons, no typing.",
-        "guided": "Steps open, with up to 3 hints.",
+        "guided": "Steps open. A right step moves on by itself, and a slip never counts.",
         "own": "Steps stay hidden until students ask."
       },
       "moreOptions": "More options",
@@ -15027,7 +15027,7 @@
         },
         "guided": {
           "title": "Guided",
-          "text": "Steps open, with up to 3 hints."
+          "text": "Steps open. A right step moves on by itself, and a slip never counts."
         },
         "own": {
           "title": "On my own",

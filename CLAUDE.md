@@ -1,0 +1,23 @@
+# Oomba Academy: notes for agents
+
+## Builder and chat guidance
+
+The Builder (Studio) and the Oomba chat build and change things from written guidance. It must always match what
+Oomba really does, so the two move in sync.
+
+- Any change to how one of these behaves must say, in its PR, whether the Builder or Oomba chat guidance needs
+  updating, and update it in the same PR:
+  - core games: `seed-games`, `tools`;
+  - activities and kits: `canvas`, `kit`, `kit2`, `figures`, the manipulatives;
+  - lessons and lesson plans: `seed-lessons`, `seed-library`, the lesson builder (`server/builder/lesson.js`);
+  - what the chat can act on: chat actions and tools, assigning, the library and its folders, worksheets, the Hub.
+- The guidance: `server/builder/*-rules.js` (generated from the `docs/*-api.md` builder sections), `plan.js`
+  (HELP_BRIEF, the briefs), `prompt.js`, and the chat's system prompt and tool descriptions
+  (`server/services/companion*.js`, `companion-actions/`).
+- Never build by hand, in a game or in the guidance, behaviour that contradicts the shared one (for example the help
+  modes: Guided moves on by itself and never counts a wrong digit; On my own judges only on Check).
+- The guard: `tests/unit/guidance-sync.test.js` fails when a watched source changes. Check the guidance named for its
+  group in `server/builder/guidance-sync.json`, update the group's note if the guidance now says something else, then
+  run `npm run guidance:sync`.
+
+Decisions and their reasons are in `docs/decisions.md`.

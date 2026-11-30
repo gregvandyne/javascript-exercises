@@ -1,0 +1,91 @@
+{
+  "_": "The Builder and Oomba chat guidance guard (scripts/guidance-sync.js, tests/unit/guidance-sync.test.js, docs/decisions.md \"Builder and chat guidance stay in sync\"). Each group: the sources it watches (globs from the repo root; skip: globs left out), the guidance that describes them, and a one-line note of what that guidance says. When a watched file changes, check the guidance still matches (update it in the same PR), update the note if it now says something else, then run npm run guidance:sync.",
+  "groups": [
+    {
+      "id": "canvas-kit",
+      "watch": ["canvas/src/**", "canvas/SHIPPED.json"],
+      "guidance": ["docs/canvas-api.md builder:rules (node scripts/build-canvas-rules.js -> server/builder/canvas-rules.js)", "server/builder/plan.js HELP_BRIEF", "server/services/companion.js (the help modes line)"],
+      "note": "Oomba Canvas 1.7.0: Guided moves on by itself on a right step or digit and finishes a right answer with no Check; a wrong one is only marked Not yet and never counts. Other modes judge only on Check, a problem counts once, the last column takes 16 either way. Never hand-build step checking."
+    },
+    {
+      "id": "oomba-kit",
+      "watch": ["kit/src/**", "kit/packs/**", "kit/SHIPPED.json"],
+      "guidance": ["docs/kit-api.md builder sections (npm run kit-rules -> server/builder/kit-rules.js)", "server/builder/prompt.js"],
+      "note": "KIT RULES: every arcade game is built on the Oomba Kit with its characters, props, levels and controls, the kit tag pinned."
+    },
+    {
+      "id": "kit2",
+      "watch": ["kit2/**"],
+      "skip": ["kit2/demo/**", "kit2/README.md"],
+      "guidance": ["docs/kit2-api.md (npm run kit2-rules -> server/builder/kit2-catalog.js)", "server/builder/kit2.js", "server/builder/prompt.js"],
+      "note": "Kit 2 (Oomba3D): the newest shipped version of each world is offered for new games; saved games keep the version they name."
+    },
+    {
+      "id": "figures",
+      "watch": ["figures/src/**", "figures/SHIPPED.json"],
+      "guidance": ["docs/figures-api.md builder:rules (node scripts/build-figure-rules.js -> server/builder/figure-rules.js)", "server/services/companion.js (the Formats line)", "server/services/companion-tools.js (makeWorksheet)"],
+      "note": "FIGURE RULES: figures are drawn by Oomba Figures from data, never by hand; a figure question checks a number or a choice; Figures has no column addition or regrouping box."
+    },
+    {
+      "id": "tool-arithmetic-lab",
+      "watch": ["tools/box-by-box/src/**", "tools/box-by-box/build.mjs"],
+      "guidance": ["docs/canvas-api.md builder:rules (the help modes)", "server/builder/plan.js HELP_BRIEF and GAME_HELP", "server/services/companion.js (the help modes line)", "server/services/companion-actions/edits.js (LEVEL)"],
+      "note": "Arithmetic Lab is the reference for column arithmetic: Guided judges each digit as typed (right moves on, wrong is marked and never counts, Correct! with no Check); On my own and the rest judge only on Check and count a problem once; 16 either way in the last column."
+    },
+    {
+      "id": "tool-algebra-builder",
+      "watch": ["tools/algebra-builder/src/**", "tools/algebra-builder/build.mjs", "tools/algebra-builder/index.html"],
+      "guidance": ["server/services/companion.js (searchGames, findLesson, assign, the editActivity line)"],
+      "note": "Algebra Builder is an Oomba game the chat finds, recommends and assigns; the chat says only what its tools return."
+    },
+    {
+      "id": "tool-time-master",
+      "watch": ["tools/time-master/src/**", "tools/time-master/build.mjs"],
+      "guidance": ["server/services/companion.js (the editActivity line)", "server/services/companion-actions/edits.js (editActivity)"],
+      "note": "Time Master's saved activities are changed from the chat with doAction editActivity, like Arithmetic Lab's."
+    },
+    {
+      "id": "tool-jungle-cup",
+      "watch": ["tools/jungle-cup/src/**", "tools/jungle-cup/build.mjs"],
+      "guidance": ["server/services/companion.js (searchGames, assign)"],
+      "note": "Jungle Cup is an Oomba game the chat finds, recommends and assigns."
+    },
+    {
+      "id": "seed-games",
+      "watch": ["seed-games/*.html", "seed-games/*.json"],
+      "skip": ["seed-games/arithmetic-lab.html", "seed-games/algebra-builder.html", "seed-games/time-master.html", "seed-games/jungle-cup.html"],
+      "guidance": ["server/services/companion.js (searchGames, findLesson, assign and their lines in the system prompt)", "server/builder/prompt.js (what the Builder says the core games do)"],
+      "note": "The chat recommends and assigns only games its search returns, by what each game's own data says it does; a game built from a tool is watched with its tool."
+    },
+    {
+      "id": "builder-starters",
+      "watch": ["server/builder/templates/**", "starter/**"],
+      "guidance": ["server/builder/prompt.js", "server/builder/catalog.js", "server/builder/plan.js (the type briefs)"],
+      "note": "The Builder starts each game kind from its starter (start_from_template) and edits its data; the briefs in plan.js describe what each starter does."
+    },
+    {
+      "id": "lessons",
+      "watch": ["seed-lessons/**/*.json", "seed-lessons/**/*.md", "seed-library/*.json", "server/builder/lesson.js", "server/services/lessons.js", "server/services/lesson-ai.js", "server/services/lesson-draft.js", "server/services/lesson-templates.js", "server/routes/lessons.js"],
+      "guidance": ["server/builder/lesson.js (the lesson builder's own prompt)", "server/services/companion.js (makeLesson, findLesson, the Words and Finding lines)", "server/services/companion-actions/edits.js (editLessonPlan)"],
+      "note": "A lesson plan is a lesson with steps (read, play, build), made in the lesson builder, by makeLesson or on the Hub; CS Quest and the seed lessons are found with searchLessons and findLesson."
+    },
+    {
+      "id": "chat-actions",
+      "watch": ["server/services/companion*.js", "server/services/companion-actions/**"],
+      "guidance": ["server/services/companion.js (the system prompt and TOOLS)", "server/services/companion-*.js and companion-actions/*.js (each tool's description)"],
+      "note": "The chat's guidance is its system prompt and each tool's description: a new or changed action updates its own description, and the system prompt when it changes what the chat offers."
+    },
+    {
+      "id": "chat-acts-on",
+      "watch": ["server/services/set-assign.js", "server/services/game-sets.js", "server/services/game-folders.js", "server/services/library.js", "server/services/my-library.js", "server/services/library-suggest.js", "server/services/homeroom-library.js", "server/services/classlive-sets.js", "server/services/figures.js", "server/services/canvas-print.js", "server/routes/library.js", "server/routes/game-folders.js", "server/routes/library-suggest.js"],
+      "guidance": ["server/services/companion.js (assign, findLesson, the Offers line)", "server/services/companion-actions/*.js (assignments, shared, made, edits)", "server/services/companion-tools.js (makeWorksheet, changeItem)"],
+      "note": "Assigning, the library and its folders, saved sets and worksheets: the chat offers to assign only what the assign tools take, and changes what the teacher made through doAction, changeItem and changeGame."
+    },
+    {
+      "id": "manipulatives",
+      "watch": ["server/services/manip*.js", "public/js/manip*.js", "public/js/manip-tasks/**", "docs/manip-practice-tasks.md"],
+      "guidance": ["server/services/companion-tools.js (makeBoard, changeItem)", "server/services/companion-make.js", "server/services/manipulatives.js (the board drafter prompt)", "server/services/manip-chat.js workflowRules (changeBoard on a board page)"],
+      "note": "Boards are made and changed in the chat by makeBoard, changeItem and changeBoard, drafted and checked by the board's own drafter; steps stay general and never say what students made (#757), explanations come from the checked board."
+    }
+  ]
+}

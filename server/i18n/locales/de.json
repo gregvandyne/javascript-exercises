@@ -3715,7 +3715,7 @@
       "supD": {
         "watch": "Zeigt, wie jede Aufgabe gelöst wird, dann probieren die Schüler.",
         "count": "Antworten mit den Tasten ▲ ▼, ohne Tippen.",
-        "guided": "Schritte offen, mit bis zu 3 Tipps.",
+        "guided": "Schritte offen. Ein richtiger Schritt geht von selbst weiter, ein Fehler zählt nie.",
         "own": "Schritte bleiben verborgen, bis Schüler sie öffnen."
       },
       "moreOptions": "Weitere Optionen",
@@ -13654,7 +13654,7 @@
         },
         "guided": {
           "title": "Mit Hilfe",
-          "text": "Schritte offen, mit bis zu 3 Tipps."
+          "text": "Schritte offen. Ein richtiger Schritt geht von selbst weiter, ein Fehler zählt nie."
         },
         "own": {
           "title": "Allein",

@@ -18756,3 +18756,70 @@ stepped aside, #546).
 - New string `js.oomba-chat.tuck` in the 12 locales (en-GB "Minimise Oomba"). Tests: companion-anchor-browser (1280 and
   390, right to left, blocked storage); companion-audit7b-browser 5 now checks the bubble stays in place as the page
   scrolls and covers nothing at the page's end.
+
+## Oomba Canvas 1.7.0: Guided moves on by itself; Builder and chat guidance stay in sync (30 Nov)
+
+The owner: "Make sure that changes to games are always checked against the oomba chat to make sure it has the latest
+guidance and knowledge on how to build things. For example, the builder should know that this is how guided should be
+built moving forward." And: "Moving forward you need to assess whether a change to a core game/activity/lesson or
+general oomba functionality requires an update to the builder, as well. These should always move in sync!" The Guided
+spec is Arithmetic Lab's ("Arithmetic Lab: wrong only on Check" (#758), and the Guided change on
+`claude/al-guided-flow`): no Check or Enter after each step, a wrong input never counts as a wrong answer, and the last
+column takes its full total either way.
+
+- **The kit (Oomba Canvas 1.7.0, new files; 1.0.0 to 1.6.1 stay byte for byte, with a lock test for 1.6.1's folder).**
+  Guided: a step box is judged when it is full and an answer digit as it is typed; a right one moves on along the
+  student's path (1.6.1's path), and a right answer finishes the problem (Right!, stars) with no Check, so a column sum
+  has no "Press Check." step in Guided. A wrong one is marked Not yet with a kind line ("Look again at this column:
+  Tens.") and stays chosen to type over. Nothing wrong counts in Guided: not ✗, Wrong, the stars, `BRB.setProgress` or
+  `gameOver`; a Guided Check on a column sum only marks, and on another tool (a fraction bar) a wrong Check adds nothing
+  to ✗ (a second one still shows the worked answer, which is not counted right). An Enter within 0.7 s
+  of the automatic Right! is ignored, so habit does not skip past it. Before, 1.6.0 to 1.6.1 counted a wrong step box
+  as a Not yet in every mode.
+- **Every other mode (On my own, Watch, Count up) judges only on Check** (or Enter, or Count up's ✓ on a step): a full
+  step box is no longer judged as it is typed (it goes on along the path, judging nothing), and a step box is help: a
+  wrong one is marked and never counts. **A problem counts once**: its first wrong Check counts it in ✗ and Wrong; a
+  second wrong Check (the worked answer) adds nothing, and put right after that it is not counted Right (1.6.1 counted
+  every wrong Check in ✗, Wrong only after the second, and a problem right on the second try as Right). The count is
+  kept in the save (`cw`) and across a switch of help mode.
+- **The last column, either way.** Adding and multiplying, when the answer has a box left of the top column
+  (`TOOLS[...].spill`): a digit typed there waits for a second one, and a second digit straight after it moves the
+  first into the empty box on the left (980 + 631: 1 then 6 makes 16 as written); 6, then a tap, Tab or ← into the box
+  on the left and 1 works as before. In Guided only the first of the two digits waits (a right 6 moves on at once, any
+  other wrong digit is marked at once), and the wait ends after 1.5 s, on Enter or on moving away, with the digit then
+  marked; a digit typed next in that box still makes 16. Keyboard, keypad and touch.
+- **Versions.** `CANVAS_LATEST` (and so the starter's tag, `PANEL_KIT` and the CANVAS RULES line) is 1.7.0. No new
+  data: 1.6.1 data plays unchanged. Saved activities keep their pinned tag; one saved from the Activity panel moves to
+  1.7.0, and (audit 6) an older activity plays on 1.7.0 wherever it is played when its self-test takes the data, so
+  teachers' saved activities get the new Guided without being rebuilt. `canvas-entry-browser` and
+  `canvas-audit5-browser` keep testing the frozen kits they describe (1.6.0, 1.6.1). The Builder's playthrough before
+  publish (`services/playthrough-play.js`) presses Check only when the problem is still open (a Guided column sum has
+  finished by itself).
+- **The guidance.** The CANVAS RULES (docs/canvas-api.md builder:rules, regenerated) gain a help modes line: what
+  Watch, Count up, Guided and On my own do, that a problem counts once and the last column takes 16, and never to write
+  code that checks steps, moves on, counts tries or asks for Check after each step. `plan.js` HELP_BRIEF (activities)
+  and GAME_HELP (games built by hand) describe the same Guided and On my own. The chat's system prompt has a help modes
+  line (so it never promises a mode that works another way), editActivity's level says what Guided and On my own do,
+  and the Studio's and Activity panel's Guided line is "Steps open. A right step moves on by itself, and a slip never
+  counts." in all 12 languages (en-GB uses the English).
+- **The guard.** `server/builder/guidance-sync.json` groups what the guidance describes (the canvas kit, the Oomba Kit,
+  Kit 2, Figures, each tool, the seed games, the Builder's starters, lessons and lesson plans, the chat's actions and
+  what they act on: assigning, the library and folders, sets and worksheets, and the manipulatives), each with the
+  guidance that covers it and a one-line note of what that guidance says. `guidance-sync.lock.json` keeps a hash of
+  every watched file (sha256 with CRLF as LF; node_modules, dist, build and maps never read; a seed game built from a
+  tool is watched as its tool). `tests/unit/guidance-sync.test.js` fails with "X changed: check the builder guidance
+  in Y still matches, then run `npm run guidance:sync`", and checks every tool and seed game is in a group. Groups,
+  not files: the guard is a nudge to review, and re-recording is one command. CLAUDE.md (new) says every such PR
+  states whether the Builder or chat guidance changes and updates it in the same PR; `.github/pull_request_template.md`
+  (new) asks it.
+- **Audit (guidance that disagreed with what shipped).** Fixed: the chat's changeBoard guidance on a board page
+  (`manip-chat.js` workflowRules) lacked #757's rule that steps never say what students made (the drafter had it);
+  the chat's Formats line said Figures has no column addition without saying what to offer (now Arithmetic Lab or a
+  Builder classroom activity); GAME_HELP's Guided ("a short hint after a wrong try") and HELP_BRIEF said nothing of
+  how a wrong try counts. Left as they are: the chat build card's "Hints when stuck: A tip after a wrong try, never
+  the answer." (true, if short); docs/canvas-api.md's older version notes describe those versions.
+Tests: tests/unit/canvas-guided-browser.test.js (1.7.0 in the production frame: Guided at 1280 and 390 with the keypad,
+wrong steps and digits never counted, 16 both ways, the held 1 after 1.5 s and on Enter, the 0.7 s Enter guard, a
+Guided fraction Check; On my own judged only on Check and counted once; 1.6.1 unchanged), the 1.7.0 parts of
+canvas-kit.test.js (the spill column, 1.6.1's folder locked), guidance-sync.test.js, and the version lines in
+builder-canvas, builder-activity-panel, builder-figures, the progress browser tests and tests/e2e/canvas-kit.spec.js.

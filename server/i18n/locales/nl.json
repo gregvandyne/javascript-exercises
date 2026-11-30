@@ -3715,7 +3715,7 @@
       "supD": {
         "watch": "Laat zien hoe elke opgave gaat, daarna proberen leerlingen het.",
         "count": "Antwoorden met de knoppen ▲ ▼, zonder typen.",
-        "guided": "Stappen open, met tot 3 hints.",
+        "guided": "Stappen open. Een goede stap gaat vanzelf verder, een fout telt nooit mee.",
         "own": "Stappen blijven verborgen tot leerlingen ze vragen."
       },
       "moreOptions": "Meer opties",
@@ -13654,7 +13654,7 @@
         },
         "guided": {
           "title": "Met hulp",
-          "text": "Stappen open, met tot 3 tips."
+          "text": "Stappen open. Een goede stap gaat vanzelf verder, een fout telt nooit mee."
         },
         "own": {
           "title": "Zelf",

@@ -3714,7 +3714,7 @@
       "supD": {
         "watch": "Montre comment faire chacun, puis les élèves essaient.",
         "count": "Réponses des étapes avec les boutons ▲ ▼, sans taper.",
-        "guided": "Étapes ouvertes, avec jusqu'à 3 indices.",
+        "guided": "Étapes ouvertes. Une étape juste passe toute seule à la suite, une erreur ne compte jamais.",
         "own": "Les étapes restent cachées jusqu'à ce que les élèves les demandent."
       },
       "moreOptions": "Plus d'options",
@@ -13653,7 +13653,7 @@
         },
         "guided": {
           "title": "Guidé",
-          "text": "Étapes visibles, avec jusqu’à 3 indices."
+          "text": "Étapes ouvertes. Une étape juste passe toute seule à la suite, une erreur ne compte jamais."
         },
         "own": {
           "title": "Tout seul",

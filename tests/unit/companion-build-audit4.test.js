@@ -145,7 +145,7 @@ test('3. On their own devices builds the class game kind; On the board the class
   assert.equal(p.play, 'solo'); assert.equal(p.chat, true); assert.equal(p.grade, '4'); assert.deepEqual(p.help, ['guided']);
   assert.deepEqual(p.learn, [{ text: 'the water cycle' }]);
   assert.equal(sent.at(-1).text, 'Make a grade 4 game about the water cycle', 'the teacher\'s words, word for word');
-  assert.match(planNote(p), /Grade: 4/); assert.match(planNote(p), /a short hint after a wrong try/);
+  assert.match(planNote(p), /Grade: 4/); assert.match(planNote(p), /a short hint \(never the answer\) and never counts as wrong/);
   assert.match(planNote(p), /ON MY OWN \(one player on one device\)/);
   // Studio calls it a game: no "Classroom activity" line, and "Make it a live game" is a message, not "can't be live".
   const st = studioState(x.teacher, dev.g.id);

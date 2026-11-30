@@ -28,6 +28,12 @@
 // box chosen next follows the path the student is on (a step box, then its column's answer box, then the next step;
 // answer box after answer box when they skip the steps), and the box with the keyboard focus is the one typed into;
 // the ✓ ✗ ⭐ chips are named for screen readers and on hover ("Not yet. 2").
+// 1.7.0: Guided and On my own as in Arithmetic Lab (docs/decisions.md "Oomba Canvas 1.7.0: Guided moves on by itself").
+// Guided: a right step box or answer digit moves on by itself, with no Check or Enter, and a right answer finishes the
+// problem; a wrong one is only marked Not yet and never counts (not in ✗, Wrong or the stars). Every other mode judges
+// only on Check (or Enter): typing never marks, counts or moves on by what is right. A problem counts once: its first
+// Check that finds it wrong counts it in ✗ and Wrong, and it is not counted Right later. The last column's two digits
+// either way (980 + 631: 1 then 6 there makes 16; or 6, then 1 in the box on its left).
 import { TOOLS, SUPPORTS, PURPOSES, MAX_COUNT, MAX_PROBLEMS, deal, selfTest, seeded, manipulativeOf, cleanProblem, numText, themeOf } from './logic.js';
 import { sheet } from './sheet.js';
 import { WORDS, wordsFor } from './words.js';
@@ -35,7 +41,7 @@ import { CSS } from './style.js';
 import { teachControls } from './teach.js';
 import { worksheets } from './sets.js';
 
-const VERSION = '1.6.1';
+const VERSION = '1.7.0';
 const SAVE_KEY = 'oc-progress-v1';
 const IDLE_MS = 45000;
 
@@ -190,6 +196,9 @@ export function activity(input) {
     notYet: saved && Number.isInteger(saved.ny) && saved.ny >= 0 ? saved.ny : 0, miss: 0, hinted: false, focus: null, badCol: null, stepBad: null,
     // 1.6.1: the hints shown for the problem on screen (each press shows one not shown yet)
     hintSeen: [],
+    // 1.7.0: spill (the last column's first digit, waiting for a second: { c, d }), counted (the problem on screen was
+    // counted wrong at a Check: never again, and never Right later; kept in the save as cw, its index)
+    spill: null, counted: false,
   };
   function dealSet(resume) {
     S.set = S.ws && !S.ws.link ? deal({ ...A, problems: S.ws.items, gen: null, config: { ...cfg, fresh: false } }, { seed: S.seed }) : deal(A, { seed: S.seed, seen: S.seen });
@@ -198,7 +207,7 @@ export function activity(input) {
     for (const p of S.set) { const k = TOOLS[p.tool].key(p); if (!S.seen.includes(k)) S.seen.push(k); }
   }
   // (a worksheet a teacher opened here is not their place in the activity: nothing is kept for it)
-  const save = (extra = {}) => !(S.ws && !S.ws.link) && call(() => B().storage && B().storage.set(SAVE_KEY, { sig, seed: S.seed, seen: S.seen.slice(-200), i: S.i, right: S.right, wrong: S.wrong, st: S.phase === 'work' ? S.st : null, ...(S.shown.length ? { sh: S.shown } : {}), stars: S.stars, ny: S.notYet, ...extra }));
+  const save = (extra = {}) => !(S.ws && !S.ws.link) && call(() => B().storage && B().storage.set(SAVE_KEY, { sig, seed: S.seed, seen: S.seen.slice(-200), i: S.i, right: S.right, wrong: S.wrong, st: S.phase === 'work' ? S.st : null, ...(S.shown.length ? { sh: S.shown } : {}), stars: S.stars, ny: S.notYet, ...(S.counted && S.phase === 'work' ? { cw: S.i } : {}), ...extra }));
 
   // ---- one problem
   const P = () => S.set[S.i];
@@ -207,6 +216,7 @@ export function activity(input) {
     const p = P(), t = Tool();
     S.st = resumeSt && typeof resumeSt === 'object' ? resumeSt : t.start(p); S.tries = 0; S.phase = 'work'; S.hintN = 0; S.stuck = false; S.sel = null; S.idle = Date.now(); S.revealed = false; S.byTeacher = false;
     S.miss = 0; S.hinted = false; S.focus = null; S.badCol = null; S.stepBad = null; S.hintSeen = [];
+    S.spill = null; S.counted = !!resumeSt && !!saved && saved.cw === S.i;
     const steps = stepList(p); S.stepVal = steps.map(() => null); S.stepDone = steps.map(() => false);
     el.hint.hidden = true; el.fb.textContent = ''; el.fb.className = 'oc-fb';
     if (p.tool === 'figure.number') S.sel = 'fig';
@@ -219,8 +229,13 @@ export function activity(input) {
   function stepList(p) {
     const own = ownSteps[p.tool];
     if (Array.isArray(own) && own.length) return own.slice(0, 6).map(s => ({ text: String(s).slice(0, 160) }));
-    return TOOLS[p.tool].steps(p);
+    const kit = TOOLS[p.tool].steps(p);
+    // 1.7.0: Guided finishes a column sum by itself once its answer is right, so it has no "Press Check." step
+    return live() && p.tool.startsWith('digits.') ? kit.filter(s => s.k !== 'pressCheck') : kit;
   }
+  /** 1.7.0: Guided judges as the student types (a right box moves on, a wrong one is only marked); every other mode
+   *  waits for Check. */
+  const live = () => support === 'guided';
   /** 1.6.0: the digits carried, by column, for the steps done so far (adding and multiplying, the kit's own steps):
    *  the digit boxes show each one small over its column, as on paper. */
   function carries(p) {
@@ -254,7 +269,8 @@ export function activity(input) {
     if (el.modes) for (const b of el.modes.children) b.setAttribute('aria-pressed', String(b.dataset.mode === m));
     if (el.sup) el.sup.textContent = T(m);
     S.stepsOpen = m !== 'own';
-    if (S.phase === 'work') begin(null); else paint();
+    // (1.7.0: a problem already counted wrong stays counted in the new mode)
+    if (S.phase === 'work') { const was = S.counted; begin(null); S.counted = was; } else paint();
   }
 
   function paint() {
@@ -281,7 +297,7 @@ export function activity(input) {
     const ae = document.activeElement, hadFocus = !!ae && ae !== document.body && (el.work.contains(ae) || el.steps.contains(ae));
     el.work.dataset.tool = p.tool;
     el.work.textContent = '';
-    el.work.append(VIEWS[p.tool](p, S.st, { locked: S.phase !== 'work' || S.watching, set, rich, T, lang, guide: support !== 'own', select: sel => { S.sel = sel; if (sel && coarse()) keypad(true); paint(); }, sel: S.sel, bad: S.badCol, carry: carries(p), carryTo: carryTo(p) }));
+    el.work.append(VIEWS[p.tool](p, S.st, { locked: S.phase !== 'work' || S.watching, set, rich, T, lang, guide: support !== 'own', select: sel => { if (sel !== S.sel) dropSpill(); S.sel = sel; if (sel && coarse()) keypad(true); paint(); }, sel: S.sel, bad: S.badCol, carry: carries(p), carryTo: carryTo(p) }));
     paintSteps();
     if (hadFocus) { const b = selBox(); if (b && !b.disabled) call(() => b.focus({ preventScroll: true })); }
     if (TC) {
@@ -304,7 +320,8 @@ export function activity(input) {
       return;
     }
     const steps = stepList(p), now = steps.findIndex((s, i) => s.ans !== undefined && !S.stepDone[i]);
-    const at = now >= 0 ? now : Math.max(0, steps.findIndex(s => s.k === 'pressCheck'));
+    const pc = steps.findIndex(s => s.k === 'pressCheck');
+    const at = now >= 0 ? now : pc >= 0 ? pc : live() && P().tool.startsWith('digits.') && !(Array.isArray(ownSteps[P().tool]) && ownSteps[P().tool].length) ? steps.length - 1 : 0;
     const allDone = S.phase === 'done' && S.lastOk;
     el.stepsToggle.textContent = T(S.stepsOpen ? 'hideSteps' : 'showSteps'); el.stepsToggle.setAttribute('aria-expanded', String(S.stepsOpen));
     el.steps.hidden = !S.stepsOpen;
@@ -322,32 +339,37 @@ export function activity(input) {
   function stepBox(i, s, done) {
     const v = S.stepVal[i], selected = S.sel === `step:${i}`;
     const box = h('button', { type: 'button', class: `oc-box${selected ? ' oc-sel' : ''}${S.stepBad === i ? ' oc-bad' : ''}`, 'data-step': i, 'aria-label': `${T('box')} ${i + 1}${S.stepBad === i ? `: ${T('notYet')}` : ''}`, 'aria-pressed': String(selected), disabled: done || S.phase !== 'work' || S.watching, dir: 'ltr',
-      onclick: () => { S.sel = `step:${i}`; if (support !== 'count' && coarse()) keypad(true); paint(); } }, v === null ? '' : String(v));
+      onclick: () => { dropSpill(); S.sel = `step:${i}`; if (support !== 'count' && coarse()) keypad(true); paint(); } }, v === null ? '' : String(v));
     if (support !== 'count' || done) return h('span', { class: 'oc-ans' }, box);
     const bump = d => { S.stepVal[i] = Math.max(0, Math.min(999, (S.stepVal[i] || 0) + d)); sfx('click'); paintSteps(); };
     return h('span', { class: 'oc-ans' }, h('button', { type: 'button', class: 'oc-btn oc-sm', 'aria-label': T('down'), onclick: () => bump(-1) }, '▼'), box,
       h('button', { type: 'button', class: 'oc-btn oc-sm', 'aria-label': T('up'), onclick: () => bump(1) }, '▲'),
       h('button', { type: 'button', class: 'oc-btn oc-sm oc-primary', 'aria-label': T('check'), onclick: () => stepCheck(i) }, '✓'));
   }
-  /** A step box is checked as soon as it has as many digits as its answer (or by Check). 1.6.0: a wrong one says so,
-   *  kindly, and is marked; it counts as a Not yet (the ✗ chip, and the problem's stars) but never uses up a Check,
-   *  and the hints turn to that step's column. The next right step box is chosen by itself. */
+  /** The box chosen after step box i: 1.6.1, the guided order on paper: a column's step, then that column's answer box
+   *  when it is still empty ("Ones: 4 + 8 = 12", then write the 2), then the next step (it was the next step box
+   *  straight away, so the ones digit typed next went into the Tens step). Else the next step box, else the first empty
+   *  answer box, so the answer can be typed straight away. */
+  function afterStep(i) {
+    const steps = stepList(P()), s = steps[i];
+    const nx = steps.findIndex((x, j) => j > i && x.ans !== undefined && !S.stepDone[j]);
+    const ans = S.st && Array.isArray(S.st.ans) ? S.st.ans : null, empty = c => !!ans && c >= 0 && c < ans.length && (ans[c] === null || ans[c] === undefined);
+    const own = Number.isInteger(s.col) && empty(s.col) ? `col:${s.col}` : null, first = ans ? ans.findIndex((x, c) => empty(c)) : -1;
+    return support === 'count' ? null : own || (nx >= 0 ? `step:${nx}` : first >= 0 ? `col:${first}` : null);
+  }
+  /** A step box is judged: in Guided as soon as it has as many digits as its answer (1.7.0: in the other modes only by
+   *  Check, Enter, or Count up's ✓). A right one is done and the next box is chosen by itself. A wrong one says so,
+   *  kindly, and is marked, and the hints turn to that step's column. 1.7.0: steps are help, so a wrong step box never
+   *  counts (not in ✗, Wrong or the stars; 1.6.0 to 1.6.1 counted it as a Not yet) and never uses up a Check. */
   function stepCheck(i) {
     const steps = stepList(P()), s = steps[i]; if (!s || s.ans === undefined || S.stepVal[i] === null) return;
     if (S.stepVal[i] === s.ans) {
       S.stepDone[i] = true; S.stepBad = null; sfx('coin');
-      const nx = steps.findIndex((x, j) => j > i && x.ans !== undefined && !S.stepDone[j]);
-      // 1.6.1: the guided order on paper: a column's step, then that column's answer box when it is still empty ("Ones:
-      // 4 + 8 = 12", then write the 2), then the next step (it was the next step box straight away, so the ones digit
-      // typed next went into the Tens step). Else the next step box, else the first empty answer box, so the answer
-      // can be typed straight away.
-      const ans = S.st && Array.isArray(S.st.ans) ? S.st.ans : null, empty = c => !!ans && c >= 0 && c < ans.length && (ans[c] === null || ans[c] === undefined);
-      const own = Number.isInteger(s.col) && empty(s.col) ? `col:${s.col}` : null, first = ans ? ans.findIndex((x, c) => empty(c)) : -1;
-      S.sel = support === 'count' ? null : own || (nx >= 0 ? `step:${nx}` : first >= 0 ? `col:${first}` : null);
+      S.sel = afterStep(i);
       if (S.focus === s.col) S.focus = null;
       if (S.fbStep) { S.fbStep = false; feedback('', ''); }
     } else {
-      S.stepBad = i; S.notYet++; S.miss++; S.stuck = true; S.focus = Number.isInteger(s.col) ? s.col : S.focus; S.hintN = 0; S.fbStep = true;
+      S.stepBad = i; S.stuck = true; S.focus = Number.isInteger(s.col) ? s.col : S.focus; S.hintN = 0; S.fbStep = true;
       const f = document.createDocumentFragment(); f.append(h('b', {}, T('notYet')), ' ', T('fbStep', { n: S.stepVal[i] }));
       feedback('try', f); save();
     }
@@ -371,31 +393,75 @@ export function activity(input) {
       const want = String(s.ans).length, full = S.stepBad === i || (S.stepVal[i] !== null && String(S.stepVal[i]).length >= want);
       const cur = S.stepVal[i] === null || (full && d !== null) ? '' : String(S.stepVal[i]);
       const nx = d === null ? (S.stepVal[i] === null ? '' : String(S.stepVal[i]).slice(0, -1)) : (cur + d).slice(-3);
-      S.stepVal[i] = nx === '' ? null : +nx; S.stepBad = null;
-      if (d !== null && nx.length >= want) stepCheck(i); else paint();
+      S.stepVal[i] = nx === '' ? null : +nx; S.stepBad = null; S.spill = null;
+      // 1.7.0: only Guided judges a full step box as it is typed; elsewhere it goes on along the path, judging nothing
+      if (d !== null && nx.length >= want) { if (live()) stepCheck(i); else { S.sel = afterStep(i) || S.sel; paint(); } } else paint();
       return;
     }
     if (S.sel.startsWith('col:') && S.st && Array.isArray(S.st.ans)) {
       // one digit a box; the next box to the left is chosen by itself (1.6.0: in the same paint, so no digit is lost)
-      const c = +S.sel.slice(4), ans = S.st.ans.slice();
-      ans[c] = d; if (S.badCol === c) S.badCol = null;
+      const p = P(), t = Tool(), c = +S.sel.slice(4), ans = S.st.ans.slice(), sp = t.spill ? t.spill(p) : null;
+      const want = live() ? t.solve(p).ans : null, empty = k => ans[k] === null || ans[k] === undefined;
+      const rightAt = k => (want[k] === null || want[k] === undefined ? !ans[k] : ans[k] === want[k]);
+      const held = S.spill; S.spill = null;
+      let wrote = [c];
+      if (d !== null && held && held.c === c && sp && c === sp.col && empty(sp.lead)) {
+        // 1.7.0: a second digit typed straight after the first in the last column: the first moves into the empty box
+        // on its left, so 1 then 6 makes 16 as written (Arithmetic Lab, #758)
+        ans[sp.lead] = held.d; ans[c] = d; wrote = [sp.lead, c];
+      } else {
+        ans[c] = d;
+        // 1.7.0: the last column's first digit waits there for a second one (the box on its left empty). In Guided only
+        // when it is not the column's own digit but is the first of the two (980 + 631: the 1 of 16)
+        if (d !== null && sp && c === sp.col && empty(sp.lead) && (!live() || (!rightAt(c) && d === want[sp.lead]))) {
+          const hold = S.spill = { c, d }; if (S.badCol === c) S.badCol = null;
+          // (Guided: with nothing after it, the wait ends after 1.5 s and the digit is marked; a digit typed next in
+          // the same box still makes 16)
+          if (live()) setTimeout(() => { if (S.spill === hold) { markHeld(); paint(); } }, 1500);
+          set({ ans }); return;
+        }
+      }
+      for (const k of wrote) if (S.badCol === k) S.badCol = null;
+      // 1.7.0: Guided judges each digit as it is typed. A wrong one is marked Not yet and stays chosen, to type over;
+      // it never counts. A right one goes on along the path, and a right answer finishes the problem (no Check).
+      if (d !== null && live()) {
+        const bad = wrote.find(k => !rightAt(k));
+        if (bad !== undefined) {
+          S.badCol = bad; S.sel = `col:${bad}`; S.stuck = true; S.focus = bad; S.hintN = 0; S.fbCol = true;
+          const f = document.createDocumentFragment(); f.append(h('b', {}, T('notYet')), ' ', T('fbCol', { place: ['ones', 'tens', 'hundreds', 'thousands', 'tenThousands'][bad] || 'ones' }));
+          feedback('try', f); set({ ans }); return;
+        }
+        if (S.fbCol) { S.fbCol = false; feedback('', ''); }
+      }
       // 1.6.1: the next box on the path the student is on. They did this column's step: the next column's step box,
       // when it is not done yet (its line asks for the carry: "Tens: 6 + 5 + 1 carried = ?"). Else the next answer box
       // to the left (the ones, then the tens, then the hundreds: never diverted into a step box).
       if (d !== null) {
-        const steps = stepList(P()), done = steps.findIndex((x, j) => x.col === c && S.stepDone[j]);
-        const nx = done >= 0 && support !== 'count' && (support !== 'own' || S.stepsOpen) ? steps.findIndex((x, j) => x.col === c + 1 && x.ans !== undefined && !S.stepDone[j]) : -1;
-        if (nx >= 0) S.sel = `step:${nx}`; else if (c + 1 < ans.length) S.sel = `col:${c + 1}`;
+        const c0 = wrote[0], steps = stepList(p), done = steps.findIndex((x, j) => x.col === c0 && S.stepDone[j]);
+        const nx = done >= 0 && support !== 'count' && (support !== 'own' || S.stepsOpen) ? steps.findIndex((x, j) => x.col === c0 + 1 && x.ans !== undefined && !S.stepDone[j]) : -1;
+        if (nx >= 0) S.sel = `step:${nx}`; else if (c0 + 1 < ans.length) S.sel = `col:${c0 + 1}`;
       }
       set({ ans });
+      if (d !== null && live() && t.check(p, S.st).ok) { doCheck(); S.autoAt = Date.now(); }
     }
+  }
+  /** 1.7.0: the student moved to another box while the last column's first digit waited for a second: it stays where
+   *  it is (in Guided it is judged now, and marked when it is not that column's digit). */
+  function dropSpill() { const sp = S.spill; if (sp) { markHeld(); S.spill = null; } }
+  /** 1.7.0, Guided: the last column's waiting digit is marked Not yet when it is not that column's digit (it still
+   *  waits for a second digit in the same box until the student moves away). */
+  function markHeld() {
+    const sp = S.spill; if (!sp || !live() || S.phase !== 'work' || !S.st || !Array.isArray(S.st.ans) || S.st.ans[sp.c] === Tool().solve(P()).ans[sp.c]) return;
+    S.badCol = sp.c; S.focus = sp.c; S.stuck = true; S.hintN = 0; S.fbCol = true;
+    const f = document.createDocumentFragment(); f.append(h('b', {}, T('notYet')), ' ', T('fbCol', { place: ['ones', 'tens', 'hundreds', 'thousands', 'tenThousands'][sp.c] || 'ones' }));
+    feedback('try', f);
   }
   /** A new state for the manipulative (a move). */
   function set(st) { if (S.phase !== 'work' || S.watching) return; S.st = st; S.idle = Date.now(); sfx('click'); save(); paint(); }
   /** Clear: the answer and (1.6.0) every step box not done yet; the steps already right stay right. */
   function clear() {
     if (S.phase !== 'work' || S.watching) return;
-    S.st = Tool().start(P()); S.sel = null; S.badCol = null; S.stepBad = null; S.fbStep = false;
+    S.st = Tool().start(P()); S.sel = null; S.badCol = null; S.stepBad = null; S.fbStep = false; S.spill = null; S.fbCol = false;
     S.stepVal = S.stepVal.map((v, i) => (S.stepDone[i] ? v : null));
     feedback('', ''); save(); paint();
   }
@@ -441,21 +507,35 @@ export function activity(input) {
       }
       return;
     }
+    // 1.7.0: Guided judges a column sum's digits as they are typed and never counts a wrong one, so its Check does not
+    // either: it marks the box that is not right yet, says so, and uses up no try
+    if (!r.ok && live() && p.tool.startsWith('digits.')) {
+      S.stuck = true; S.hintN = 0; S.fbCol = true;
+      if (Number.isInteger(r.col)) { S.focus = r.col; S.badCol = r.col; S.sel = `col:${r.col}`; }
+      const f = document.createDocumentFragment(); f.append(h('b', {}, T('notYet')), ' ', r.hint ? rich(r.hint.k, r.hint.v) : '');
+      feedback('try', f); paint(); return;
+    }
     S.tries++;
     if (r.ok) {
       const n = starsNow();
-      S.right++; S.phase = 'done'; S.lastOk = true; S.stars[S.i] = n; S.badCol = null; sfx(n === 3 ? 'powerup' : 'coin');
+      // 1.7.0: a problem counts once: counted wrong at a Check, it is not counted Right later (its stars still show)
+      if (!S.counted) S.right++; S.phase = 'done'; S.lastOk = true; S.stars[S.i] = n; S.badCol = null; sfx(n === 3 ? 'powerup' : 'coin');
       const cheer = TH && TH.cheers.length ? TH.cheers[S.i % TH.cheers.length] : '';
       const f = document.createDocumentFragment(); f.append(h('b', {}, T('right')), ' ', h('span', { class: 'oc-starrow', role: 'img', 'aria-label': T('starsN', { n }) }, starText(n)), cheer ? ` ${cheer}` : '');
       feedback('good', f);
       call(() => { if (!reduced() && B().fx && B().fx.pop) B().fx.pop(el.work); });
     } else if (S.tries < 2) {
-      S.stuck = true; S.wrongMoves = 0; S.notYet++; S.miss++; S.hintN = 0;
+      S.stuck = true; S.wrongMoves = 0; S.hintN = 0; if (!live()) S.miss++;
+      // 1.7.0: the first Check that finds it wrong counts it in ✗ and Wrong, once (1.6.1 counted every wrong Check in ✗,
+      // and Wrong only after the second); never in Guided, where nothing counts against them
+      if (!S.counted && !live()) { S.counted = true; S.notYet++; S.wrong++; }
       if (Number.isInteger(r.col)) { S.focus = r.col; S.badCol = r.col; }
       const f = document.createDocumentFragment(); f.append(h('b', {}, T('notYet')), ' ', r.hint ? rich(r.hint.k, r.hint.v) : '', ' ', T('tryAgain'));
       feedback('try', f);
     } else {
-      S.wrong++; S.notYet++; S.phase = 'done'; S.lastOk = false; S.stars[S.i] = 0; S.badCol = null; reveal(p);
+      // (the worked answer shown: not counted right; in Guided not in ✗ either)
+      if (!S.counted) { S.counted = true; S.wrong++; if (!live()) S.notYet++; }
+      S.phase = 'done'; S.lastOk = false; S.stars[S.i] = 0; S.badCol = null; reveal(p);
       feedback('shown', rich('shown'));
     }
     save({ i: S.phase === 'done' ? S.i + 1 : S.i });
@@ -637,11 +717,14 @@ export function activity(input) {
   };
   addEventListener('keydown', e => {
     if (e.ctrlKey || e.metaKey || e.altKey) return;
+    // 1.7.0: an Enter typed within 0.7 s of Guided finishing a problem by itself is habit, not Next: it does not skip
+    // past the Right! (the focus is on Next by then)
+    if (e.key === 'Enter' && Date.now() - (S.autoAt || 0) < 700) { e.preventDefault(); return; }
     const fb = (/^[0-9]$/.test(e.key) || e.key === 'Backspace' || e.key === 'Delete' || e.key === '.' || e.key === ',') ? focusedBox() : null;
-    if (fb && fb !== S.sel) S.sel = fb;
+    if (fb && fb !== S.sel) { dropSpill(); S.sel = fb; }
     if ((e.key === 'ArrowLeft' || e.key === 'ArrowRight') && S.sel && S.sel.startsWith('col:') && S.phase === 'work' && !S.watching) {
       const c = +S.sel.slice(4) + (e.key === 'ArrowLeft' ? 1 : -1), n = S.st && Array.isArray(S.st.ans) ? S.st.ans.length : 0;
-      if (c >= 0 && c < n) { e.preventDefault(); S.sel = `col:${c}`; const keep = document.activeElement; paint(); if (keep && keep !== document.body && !document.contains(keep)) { const b = selBox(); if (b) call(() => b.focus({ preventScroll: true })); } }
+      if (c >= 0 && c < n) { e.preventDefault(); dropSpill(); S.sel = `col:${c}`; const keep = document.activeElement; paint(); if (keep && keep !== document.body && !document.contains(keep)) { const b = selBox(); if (b) call(() => b.focus({ preventScroll: true })); } }
       return;
     }
     // Enter on a box checks (a step box with digits in it: that step; else the answer), so the keyboard alone can play
@@ -649,6 +732,7 @@ export function activity(input) {
       const at = focusedBox(); if (!at) return;
       e.preventDefault();
       const i = at.startsWith('step:') ? +at.slice(5) : -1;
+      if (S.spill && at === `col:${S.spill.c}` && live()) { markHeld(); paint(); return; }
       if (i >= 0 && S.stepVal[i] !== null && !S.stepDone[i]) stepCheck(i); else doCheck();
       return;
     }
@@ -675,7 +759,7 @@ export function activity(input) {
   // 1.6.0: giveUp() is the platform's way through a set without knowing its answers (the layout check of the end card:
   // services/layout-check.js canvasToEnd): the worked answer of the problem on screen, as after a second wrong Check
   // (no stars, not right). An empty Check is no longer a try, so pressing Check twice no longer does it.
-  const giveUp = () => { if (S.phase !== 'work' || !el.end.hidden) return false; if (S.watching) { S.watching = false; } S.tries = 2; S.wrong++; S.notYet++; S.phase = 'done'; S.lastOk = false; S.stars[S.i] = 0; reveal(P()); feedback('shown', rich('shown')); save({ i: S.i + 1 }); progress(); paint(); return true; };
+  const giveUp = () => { if (S.phase !== 'work' || !el.end.hidden) return false; if (S.watching) { S.watching = false; } S.tries = 2; if (!S.counted) { S.counted = true; S.wrong++; S.notYet++; } S.phase = 'done'; S.lastOk = false; S.stars[S.i] = 0; reveal(P()); feedback('shown', rich('shown')); save({ i: S.i + 1 }); progress(); paint(); return true; };
   call(() => { window.__brbTest = { state: api.state, start() {}, giveUp }; });
   return api;
 }

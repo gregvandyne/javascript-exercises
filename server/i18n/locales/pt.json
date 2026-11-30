@@ -3715,7 +3715,7 @@
       "supD": {
         "watch": "Mostra como se faz cada um, depois os alunos tentam.",
         "count": "Respostas dos passos com os botões ▲ ▼, sem digitar.",
-        "guided": "Passos abertos, com até 3 dicas.",
+        "guided": "Passos abertos. Um passo certo avança sozinho, e um erro nunca conta.",
         "own": "Os passos ficam escondidos até os alunos pedirem."
       },
       "moreOptions": "Mais opções",
@@ -13655,7 +13655,7 @@
         },
         "guided": {
           "title": "Com ajuda",
-          "text": "Passos abertos, com até 3 dicas."
+          "text": "Passos abertos. Um passo certo avança sozinho, e um erro nunca conta."
         },
         "own": {
           "title": "Sozinho",

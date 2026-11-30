@@ -1,4 +1,4 @@
-# Oomba Canvas API (1.6.1)
+# Oomba Canvas API (1.7.0)
 
 Oomba Canvas is the kit for **classroom activities**: a hands-on canvas where each student drags, builds and checks,
 one problem at a time, with steps and hints. It is separate from the Oomba Kit (`kit/`, arcade games) and Kit 2
@@ -20,7 +20,7 @@ An activity is one small page: the kit's pinned tag, an `oc-app` element, the ac
 
 ```html
 <title>Equivalent fractions</title>
-<script src="/vendor/oomba-canvas/1.6.1/oomba-canvas.js" integrity="sha384-…" crossorigin="anonymous"></script>
+<script src="/vendor/oomba-canvas/1.7.0/oomba-canvas.js" integrity="sha384-…" crossorigin="anonymous"></script>
 <div id="oc-app"></div>
 <script type="application/json" id="oc-activity">
 { "config": { "lang": "en", "support": "count", "supports": ["count", "guided"], "count": 5, "fresh": true, "board": false },
@@ -55,6 +55,19 @@ The data is JSON so the platform can read it: the Builder's self-test runs on it
   Not yet but never uses up a Check. Check with nothing in the answer reads a step box that has digits in it; "Nothing
   is there yet" only when nothing is anywhere, and that is not a try. Clear empties the answer and every step box not
   done. Typing in a full step box starts it again (8 then 9 is 9). Tapping the box already chosen keeps it chosen.
+- 1.7.0, the help modes judge as in Arithmetic Lab (docs/decisions.md "Oomba Canvas 1.7.0: Guided moves on by
+  itself"). **Guided**: a step box is judged as soon as it is full and an answer digit as soon as it is typed; a right
+  one moves on to the next box by itself, and a right answer finishes the problem (Right!, stars), with no Check or
+  Enter (a column sum has no "Press Check." step there). A wrong one is only marked Not yet, with a kind line, and
+  stays chosen to type over: it never counts (not in ✗, Wrong or the stars), and a Guided Check on a column sum does
+  not count either. **On my own, Watch and Count up**: typing never marks, counts or moves on by what is right; only
+  Check (or Enter, or Count up's ✓ on a step) judges. A step box is help: a wrong one is marked and never counts. **A
+  problem counts once**: its first Check that finds it wrong counts it in ✗ and Wrong (a second wrong Check, which
+  shows the worked answer, adds nothing), and put right after that it is not counted Right (its stars still show).
+  **The last column, either way**: adding and multiplying, when the answer has a box left of the top column (980 +
+  631), a digit typed there waits for a second: 1 then 6 makes 16 as written (the 1 moves into the box on the left),
+  and 6, then a tap (or Tab, ←) into the box on the left and 1, works as before. In Guided the wait is only for the
+  first digit of the column's two (a right 6 moves on at once).
 - 1.6.0, column sums: the hints use the problem's own digits, for the column of the last mistake (else the first box
   not right yet): a nudge ("Ones: Add 6 + 8. Is it 10 or more?"), the worked line ("Ones: 6 + 8 = 14. Write 4 and
   carry 1 to the next column (Tens)."), then the next column's. A digit carried shows small over its column once its
@@ -108,8 +121,9 @@ CANVAS RULES (Oomba Canvas: this build is a classroom activity, or the builder a
 - The skill: every problem must practise exactly what the builder asked for. "Regrouping", "carrying", "exchanging" or "borrowing": every column problem regroups (gen "regroup": "some"; "in both columns" or "every column": "all"; "without regrouping": "none"); fixed problems the same, checked one by one (for addition, the ones digits add up to 10 or more). Keep the number of digits they asked for (gen "digits"); "bigger numbers" or "harder" means larger numbers with the same number of digits (raise gen "lo" and "hi" inside that size, e.g. digits 2, lo 50, hi 99), never more digits unless they ask ("three-digit", "into the hundreds"). Say what was asked in a top-level "skill" block: { "regroup": "some" | "all" | "none", "digits": 2 }. The platform checks every problem against their words and that block, and lists each one that does not fit: fix the data, then finish.
 - Start: start_from_template "canvas" (the classroom activity starter; it is allowed even though the tool list names only the arcade starters). Then make it theirs with edit_game on the oc-activity JSON block only: it must stay valid JSON (double quotes, no comments, no trailing commas). Change the <title> to match task.title.
 - Phones and desktops: it works at 390px phone and 1280px desktop. The kit lays itself out for both; never add fixed widths for buttons (or any CSS that sizes the kit's own parts).
-- Keep it editable in the Studio's Activity panel: the teacher changes the problems, the help, the set size and what it is for there, and the panel rewrites only the oc-activity JSON block. So everything the activity is lives in that one block: never a second copy of the problems in code, never problems made by a script, and the page calls exactly Oc.activity(JSON.parse(document.getElementById('oc-activity').textContent)). New activities use Oomba Canvas 1.6.1, the starter's tag: keep that tag exactly as it is.
+- Keep it editable in the Studio's Activity panel: the teacher changes the problems, the help, the set size and what it is for there, and the panel rewrites only the oc-activity JSON block. So everything the activity is lives in that one block: never a second copy of the problems in code, never problems made by a script, and the page calls exactly Oc.activity(JSON.parse(document.getElementById('oc-activity').textContent)). New activities use Oomba Canvas 1.7.0, the starter's tag: keep that tag exactly as it is.
 - The data: config { lang: the language the builder writes in, supports: the help modes the activity offers, a list of "watch" | "count" | "guided" | "own" in that order (exactly the ones the builder chose; with more than one, students switch between them), support: where it starts (the first of supports), count: problems in a set (1 to 12), fresh: true (a new set per student from gen), board: true only when it is played on the board together, purpose: what it is for, exactly the setup's choice, a list of "screen" (practice on screen) | "worksheet" (a printable worksheet) | "generator" (a question generator) (leave it out for practice on screen only) }; task { title (short), say (one short sentence read aloud) }; problems: a list, or gen: one generator for a fresh set per student (use gen whenever the topic suits one); steps / hints: only to replace the kit's own lines for a tool, { "<tool>": ["line", ...] } (up to 6 steps, 1 to 3 hints, short, in the builder's language). The kit writes each problem's own line, question, steps and hints in every language: leave steps and hints empty unless they asked for something special.
+- Help modes (config.supports; the kit runs them, never build your own): Watch shows the worked answer first, then the student tries. Count up: step answers with ▲ ▼ and a ✓ per step. Guided: the Steps panel open; a right step box or answer digit moves on by itself and a right answer finishes the problem, with no Check or Enter; a wrong one is only marked Not yet and never counts as wrong. On my own: the steps hidden until they open them; only Check (or Enter) judges, never typing, in every mode but Guided. A problem counts once: its first wrong Check counts it wrong, and it is not counted right later. The last column of a column sum takes its whole total either way (980 + 631: 1 then 6 there makes 16). Never write code that checks steps, moves on, counts tries or asks for Check after each step, and never ask for a different Guided or On my own in the data: say in one short sentence what the kit does.
 - Tools (values: whole numbers, or fractions as [n, d]):
   fractions.equiv { from: [n, d], to: D } make n/d out of 1/D pieces (D must be a multiple of d); tray: [other piece sizes] optional. gen { dens: [2, 3, 4], mult: [2, 3] }
   fractions.shade { n, d } shade n of d parts. gen { dens }
@@ -216,6 +230,11 @@ a version that could be shared or published, and the automatic playtest (`server
   activity also plays on the newest kit wherever it is played, when that kit's self-test takes its data (only the
   served kit tag differs; the stored version keeps its own page), and the total of `BRB.setProgress` is kept with the
   step's score, so the teacher's Score counts a finished set (1 point a problem).
+- **1.7.0**: Guided moves on by itself and never counts a wrong box; every other mode judges only on Check; a problem
+  counts once; the last column's two digits either way (docs/decisions.md "Oomba Canvas 1.7.0: Guided moves on by
+  itself"). No new data: 1.6.1 data works unchanged. 1.0.0 to 1.6.1 stay byte for byte; the scanner admits all ten
+  tags. New activities start on 1.7.0, one saved from the Activity panel moves to it, and (audit 6) an older activity
+  plays on it wherever it is played when its self-test takes the data.
 - Read-aloud speaks the fixed `task.say` line only.
 
 ## Teacher controls (1.3.0)
