@@ -1131,7 +1131,7 @@
       },
       "hub": {
         "h": "L’Hub",
-        "p1": "L'Hub è la lavagna che un insegnante con il Piano Insegnante usa per gestire una classe. Ogni studente vi ha un banco. Questa sezione spiega che cosa conserva l'Hub, chi può vederlo, che cosa vede la nostra IA e per quanto tempo lo conserviamo. Vale anche tutto il resto di questa informativa. Per gli account scolastici, è la scuola a decidere su queste informazioni (vedi «Dati dei bambini»).",
+        "p1": "L'Hub è la lavagna che un insegnante usa per gestire una classe. Ogni insegnante ce l'ha, con o senza il Piano Insegnante, e questa sezione vale allo stesso modo per l'Hub di ogni insegnante. Ogni studente vi ha un banco. Questa sezione spiega che cosa conserva l'Hub, chi può vederlo, che cosa vede la nostra IA e per quanto tempo lo conserviamo. Vale anche tutto il resto di questa informativa. Per gli account scolastici, è la scuola a decidere su queste informazioni (vedi «Dati dei bambini»).",
         "s1": "Che cosa conserva l'Hub",
         "li1": "<b>L'aula:</b> dove si trova ogni banco, i gruppi a cui l'insegnante dà un nome e chi c'è in ciascuno, i banchi di squadra e ciò che l'insegnante mette nella propria area.",
         "li2": "<b>Il lavoro assegnato:</b> che cosa è stato assegnato, a chi e per quando, e i progressi e i risultati di ogni studente, come per qualsiasi compito della classe, con un breve commento o un adesivo che un insegnante o un assistente aggiunge a un lavoro finito.",
@@ -8456,7 +8456,7 @@
     "title": "Piani e prezzi",
     "description": "I piani di Oomba Academy: Gratis, Basic, Famiglia, Insegnante e Scuola. Giocare a tutti i giochi è sempre gratis.",
     "heading": "Piani",
-    "intro": "Giocare a tutti i giochi è gratis, e anche creare con i messaggi gratuiti giornalieri al Costruttore. I materiali manipolativi e Figures sono gratuiti per ogni insegnante. Un piano famiglia aggiunge messaggi extra al Costruttore ogni mese, e il piano Insegnante aggiunge l’Hub, Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures.",
+    "intro": "Giocare a tutti i giochi è gratis, e anche creare con i messaggi gratuiti giornalieri al Costruttore. L’Hub, i materiali manipolativi e Figures sono gratuiti per ogni insegnante. Un piano famiglia aggiunge messaggi extra al Costruttore ogni mese, e il piano Insegnante aggiunge Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures.",
     "interval": {
       "label": "Periodo di fatturazione",
       "month": "Mensile",
@@ -8484,7 +8484,8 @@
       "li1": "Gioca a tutti i giochi",
       "li2": "Crea giochi con i messaggi gratuiti giornalieri al Costruttore",
       "li3": "Nessuna carta richiesta",
-      "start": "Inizia gratis"
+      "start": "Inizia gratis",
+      "li4": "Per gli insegnanti: l’Hub, i materiali manipolativi e Figures"
     },
     "basic": {
       "name": "Base",
@@ -8533,7 +8534,7 @@
       "title": "Piani scuola",
       "description": "Oomba Academy per le scuole: il piano Insegnante per ciascuno dei tuoi insegnanti, un prezzo per insegnante all'anno, con carta o fattura.",
       "heading": "Oomba Academy per le scuole",
-      "intro": "Le scuole acquistano il piano Insegnante per i loro insegnanti: l’Hub, Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures, a un prezzo per insegnante all’anno, con studenti illimitati e nessun costo per studente. I materiali manipolativi e Figures sono gratuiti per ogni insegnante.",
+      "intro": "Le scuole acquistano il piano Insegnante per i loro insegnanti: Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures, a un prezzo per insegnante all’anno, con studenti illimitati e nessun costo per studente. L’Hub, i materiali manipolativi e Figures sono gratuiti per ogni insegnante.",
       "what": {
         "h": "Cosa riceve una scuola",
         "p1": "Gli amministratori della scuola vedono il piano e assegnano i posti agli insegnanti nella scheda Fatturazione della scuola. Le famiglie non vedono mai nulla della classe."
@@ -8590,7 +8591,7 @@
       "li4": "Disdetta in qualsiasi momento",
       "start": "Inizia la prova gratuita",
       "manage": "Il mio piano Insegnante",
-      "li5": "L’Hub, Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures"
+      "li5": "Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures"
     },
     "trial": {
       "title": "Piano Insegnante",
@@ -8993,7 +8994,7 @@
         "open": "Apri Le mie classi"
       },
       "watch": "Guarda il video di un minuto",
-      "plan": "La bacheca di classe è inclusa in ogni classe. I materiali manipolativi, le loro stanze dal vivo e Figures sono gratuiti per ogni insegnante. L’Hub, Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures sono disponibili con il piano Insegnante.",
+      "plan": "La bacheca di classe è inclusa in ogni classe. L’Hub, i materiali manipolativi, le loro stanze dal vivo e Figures sono gratuiti per ogni insegnante. Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures sono disponibili con il piano Insegnante.",
       "try": "Provalo",
       "more": "Mostra tutti i {count} strumenti",
       "less": "Mostra meno",
@@ -9917,8 +9918,8 @@
       },
       "free": {
         "need": "Un’opzione gratuita",
-        "oomba": "Tutti i giochi, le sue classi, le lezioni, il registro dei voti e la bacheca di classe sono gratuiti. I materiali manipolativi e Figures sono gratuiti per ogni insegnante. Le bozze con l’IA fanno parte del piano Insegnante.",
-        "oombaPlans": "Tutti i giochi, le sue classi, le lezioni, il registro dei voti e la bacheca di classe sono gratuiti. I materiali manipolativi e Figures sono gratuiti per ogni insegnante. Il piano Insegnante aggiunge l’Hub, Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures: <a href=\"{plans}\">veda i piani</a>."
+        "oomba": "Tutti i giochi, le sue classi, le lezioni, il registro dei voti e la bacheca di classe sono gratuiti. L’Hub, i materiali manipolativi e Figures sono gratuiti per ogni insegnante. Le bozze con l’IA fanno parte del piano Insegnante.",
+        "oombaPlans": "Tutti i giochi, le sue classi, le lezioni, il registro dei voti e la bacheca di classe sono gratuiti. L’Hub, i materiali manipolativi e Figures sono gratuiti per ogni insegnante. Il piano Insegnante aggiunge Chiedi a Oomba e le bozze con l’IA nei materiali manipolativi e in Figures: <a href=\"{plans}\">veda i piani</a>."
       }
     },
     "why": {
@@ -12314,7 +12315,8 @@
     },
     "plan": {
       "on": "Disponibile con il <a href=\"{plans}\">piano Insegnante</a>",
-      "free": "Gratuito per ogni insegnante. Le bozze con l’IA fanno parte del piano Insegnante."
+      "free": "Gratuito per ogni insegnante. Le bozze con l’IA fanno parte del piano Insegnante.",
+      "hub": "Gratuito per ogni insegnante. Chiedi a Oomba fa parte del piano Insegnante."
     },
     "hub": {
       "kicker": "L’Hub",
@@ -13340,7 +13342,7 @@
       "step3": "Aggiungi gli studenti: incolla i nomi, uno per riga. Ognuno riceve una tessera di accesso da stampare.",
       "step4": "Controlla le regole della scuola nella scheda Impostazioni. La chat tra studenti è disattivata, a meno che tu non la attivi.",
       "teachersH": "Come iniziano i tuoi insegnanti",
-      "teachersText": "Gli insegnanti accedono e arrivano alla pagina La mia classe. Buoni primi passi: aprire l'Hub di una classe, distribuire a ogni banco una lezione, un gioco dal vivo o uno strumento di matematica, provare un manipolabile alla lavagna e chiedere a Oomba di pianificare la giornata. L'Hub, Chiedi a Oomba e le bozze con l'IA nei manipolabili e in Figures sono disponibili con il piano Insegnante. I manipolabili e Figures sono gratuiti per ogni insegnante. La dashboard di classe è gratuita per ogni classe.",
+      "teachersText": "Gli insegnanti accedono e arrivano alla pagina La mia classe. Buoni primi passi: aprire l'Hub di una classe, distribuire a ogni banco una lezione, un'attività dal vivo o uno strumento di matematica, provare un manipolabile alla lavagna e chiedere a Oomba di pianificare la giornata. L'Hub, i manipolabili e Figures sono gratuiti per ogni insegnante. Chiedi a Oomba e le bozze con l'IA nei manipolabili e in Figures sono disponibili con il piano Insegnante. La dashboard di classe è gratuita per ogni classe.",
       "google": "Se la tua scuola usa Google Classroom, gli insegnanti possono collegarlo dalla pagina della classe per importare gli elenchi degli studenti e rimandare i voti.",
       "help": "Domande? Rispondi pure a questa email. Ti risponde una persona vera, di solito entro un giorno di scuola.",
       "bye": "Benvenuto a bordo,",

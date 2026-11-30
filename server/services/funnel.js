@@ -31,9 +31,10 @@ export const FUNNELS = Object.freeze([
     ['landing.view', 'Landing views'], ['landing.trial', 'Start free trial'], ['landing.signup', 'Create a teacher account'], ['landing.play', 'Just Play'],
     ['landing.how', 'See how it works'], ['landing.pricing', 'Plans & pricing'], ['landing.host', 'Host a live game now']] },
   // A first live game (routes/quick-live.js): the short teacher sign-up page, the accounts it made, the rooms the
-  // "Quick game" chooser and the class cards' one tap opened. Totals, not a funnel of people.
+  // old "Quick game" chooser and one-tap API opened (POST /api/live/quick; no page calls it any more: live games start
+  // in the Hub). Totals, not a funnel of people.
   { key: 'quick', title: 'First live game (Host a live game now)', tally: true, steps: [
-    ['quick.view', 'Sign-up page views (signed out)'], ['quick.signup', 'Teacher accounts made'], ['quick.room', 'Quick game rooms opened']] },
+    ['quick.view', 'Sign-up page views (signed out)'], ['quick.signup', 'Teacher accounts made'], ['quick.room', 'Rooms opened through POST /api/live/quick']] },
 ]);
 export const STEPS = Object.freeze(FUNNELS.flatMap(f => f.steps.map(s => s[0])));
 const KNOWN = new Set(STEPS);

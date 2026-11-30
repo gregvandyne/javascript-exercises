@@ -142,7 +142,7 @@ router.get('/plans', on, async (req, res) => {
   const cards = [
     card({ id: 'free', name: T('plans.free.name'), tagline: T('plans.free.tagline'),
       price: html`<p class="plan-price"><span class="amt" dir="ltr">${new Intl.NumberFormat(localeInfo(req.locale || DEFAULT_LOCALE).intl || 'en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }).format(0)}</span></p><p class="small muted plan-sub">${T('plans.free.forever')}</p>`,
-      list: [T('plans.free.li1'), T('plans.free.li2'), T('plans.free.li3')], button: mine === 'free' ? '' : freeBtn, current: mine === 'free' }),
+      list: [T('plans.free.li1'), T('plans.free.li2'), T('plans.free.li4'), T('plans.free.li3')], button: mine === 'free' ? '' : freeBtn, current: mine === 'free' }),
     card({ id: 'basic', name: T('plans.basic.name'), tagline: T('plans.basic.tagline'), price: priceOf('basic'),
       list: [T('plans.basic.li1'), T('plans.extra', { extra: lim.basic.extra }), T('plans.basic.li3'), T('plans.cancel')], button: buyBtn('basic'), current: mine === 'basic' }),
     card({ id: 'family', name: T('plans.family.name'), tagline: T('plans.family.tagline', { max: lim.family.maxChildren }), price: priceOf('family'), recommended: buyer,

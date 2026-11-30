@@ -962,7 +962,7 @@
    "server/services/companion-actions/edits.js": "666c2fd194ba6c8d",
    "server/services/companion-actions/homeroom.js": "699d3dd0ed5e9819",
    "server/services/companion-actions/index.js": "cc65694643b4f216",
-   "server/services/companion-actions/live.js": "edc52f7c4f598756",
+   "server/services/companion-actions/live.js": "ac1ec63dc3bdfc8a",
    "server/services/companion-actions/made.js": "be1dd268ca3e59f7",
    "server/services/companion-actions/shared.js": "205ada42ad62dd2d",
    "server/services/companion-book.js": "6827cca280eefd97",

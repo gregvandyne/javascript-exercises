@@ -61,7 +61,9 @@ test('/teachers: the removed sections are gone; the new tools lead, with real sc
   assert.match(tools, /<summary class="lp-btn lp-btn-ghost"><span class="lp-howmore-o">Show all 11 tools<\/span>/);
   assert.match(tools, /The Hub[\s\S]*Math manipulatives with Oomba[\s\S]*Live manipulatives[\s\S]*Classroom Dashboard/);
   assert.match(tools, /<a class="lp-more" href="\/video\/oomba-manipulatives\.mp4" data-video="\/video\/oomba-manipulatives\.mp4"[^>]*>Watch the one-minute video/, 'a visitor plays the tool\'s video');
-  assert.match(tools, /Available with the <a href="\/plans">Teacher plan<\/a>/, 'the Teacher plan tools are not sold as free');
+  // The Hub is free for every teacher (30 Nov); its card names Ask Oomba as the Teacher plan's part, so nothing paid is sold as free.
+  assert.match(tools, /<p class="lp-plan">Free for every teacher\. Ask Oomba is part of the Teacher plan\.<\/p>/, 'the Hub: free, Ask Oomba with the plan');
+  assert.doesNotMatch(tools, /Available with the/);
   assert.doesNotMatch(tools, /Grammar Lab/, 'Grammar Lab only while it is open to every visitor');
   // The one "free": the Manipulatives, their rooms and Figures are free for every teacher (docs/decisions.md
   // "Manipulatives and Figures free for every teacher (29 Nov)"); nothing else is called free.

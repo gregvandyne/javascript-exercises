@@ -833,6 +833,13 @@ Questions for the lawyer:
 13. When the Teacher plan ends, the parents' view and desks follow the Hub's access rules, but nothing is deleted. Is
     that fine to state as is?
 
+Addendum (2026-11-30; owner decision "The Hub is free for every teacher"; LAWYER REVIEW PENDING). The Hub no longer
+needs the Teacher plan (services/homeroom.js `canUse`), so `info.privacy.hub.p1` no longer says "a teacher with the
+Teacher plan": it says the Hub is the board a teacher uses to run a class, that every teacher has it with or without the
+Teacher plan, and that the section applies the same way to every teacher's Hub. Nothing else in the section changed:
+what is kept, who sees it, what the AI sees and how long it is kept are the same for every teacher. Question 13 is now
+moot for the Hub itself (a plan ending no longer takes the Hub away). `LEGAL_UPDATED` moved to 2026-11-30.
+
 ### Comparison page naming Kahoot!, Classroomscreen, Brainingcamp: lawyer review pending (2026-11-22)
 
 `/compare` ("How Oomba compares", server/routes/compare.js) is a public, indexable page for teachers that names three

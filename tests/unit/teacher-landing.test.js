@@ -296,22 +296,26 @@ test('the screenshots: every one at 1x and 2x WebP with its size, in the repo, a
   assert.match((await call(null, '/', { headers: { cookie: 'theme=light' } })).text, /<html lang="en" dir="ltr" data-theme="light"[\s\S]*<a href="\?theme=light" rel="nofollow" aria-current="true">/);
 });
 
-test('the Teacher plan: the Hub, Ask Oomba and the tour say so (a link to /plans); the Manipulatives and Figures say they are free for every teacher (29 Nov); nothing else does', async () => {
+test('the Teacher plan: Ask Oomba says so (a link to /plans); the Hub and its tour say they are free for every teacher (30 Nov); the Manipulatives and Figures too (29 Nov); nothing else does', async () => {
   const { config } = await import('../../server/config.js');
   const paid = on => { config.stripeApiKey = on ? 'rk_test_fake' : ''; config.stripeWebhookSecret = on ? 'whsec_fake_l' : ''; config.billingPublic = on; };
   try {
     paid(true);
     const s = (await call(null, '/')).text;
     const tags = s.match(/<p class="lp-plan">Available with the <a href="\/plans">Teacher plan<\/a><\/p>/g) || [];
-    assert.equal(tags.length, 3, 'the Hub, Ask Oomba and the tour');
-    for (const id of ['hub', 'ask', 'tour']) { const sec = s.slice(s.indexOf(`id="${id}"`), s.indexOf('</section>', s.indexOf(`id="${id}"`))); assert.match(sec, /Available with the <a href="\/plans">Teacher plan<\/a>/, id); }
+    assert.equal(tags.length, 1, 'Ask Oomba');
+    const sec = id => s.slice(s.indexOf(`id="${id}"`), s.indexOf('</section>', s.indexOf(`id="${id}"`)));
+    assert.match(sec('ask'), /Available with the <a href="\/plans">Teacher plan<\/a>/, 'ask');
+    // The Hub is free for every teacher (docs/decisions.md "The Hub is free for every teacher")
+    for (const id of ['hub', 'tour']) { assert.match(sec(id), /<p class="lp-plan">Free for every teacher\. Ask Oomba is part of the Teacher plan\.<\/p>/, id); assert.doesNotMatch(sec(id), /Available with the/, id); }
     const tools = s.slice(s.indexOf('id="tools"'), s.indexOf('</section>', s.indexOf('id="tools"')));
     const cards = tools.split('<article').slice(1);
     assert.deepEqual(cards.map(c => /Available with the/.test(c)), [false, false, false, false, false, false, false, false, false, false], 'no tool card is a Teacher plan tool');
     assert.deepEqual(cards.map(c => /<p class="lp-plan">Free for every teacher\. Drafting with AI is part of the Teacher plan\.<\/p>/.test(c)), [true, true, false, false, false, false, false, false, false, false], 'the Manipulatives and Figures are free for every teacher');
     paid(false);
     const off = (await call(null, '/')).text;
-    assert.equal((off.match(/<p class="lp-plan">Available with the <a href="\/plans">Teacher plan<\/a><\/p>/g) || []).length, 3, 'with paid plans off too: always the Teacher plan');
+    assert.equal((off.match(/<p class="lp-plan">Available with the <a href="\/plans">Teacher plan<\/a><\/p>/g) || []).length, 1, 'with paid plans off too: always the Teacher plan on Ask Oomba');
+    assert.equal((off.match(/<p class="lp-plan">Free for every teacher\. Ask Oomba is part of the Teacher plan\.<\/p>/g) || []).length, 2, 'the Hub and its tour');
     assert.equal((off.match(/<p class="lp-plan">Free for every teacher\. Drafting with AI is part of the Teacher plan\.<\/p>/g) || []).length, 2);
     assert.doesNotMatch(off, /Being tried out in a few classrooms now/);
   } finally { paid(false); }

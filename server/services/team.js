@@ -376,7 +376,7 @@ Here's what to do first:
 • Try a manipulative: 18 tools and 300 K-8 tasks, each with a how-to video.
 • Ask Oomba to plan your day or make a worksheet in Figures.
 
-The Hub, Ask Oomba, the Manipulatives and Figures are available with the Teacher plan. The Classroom Dashboard is free for every class.
+The Hub, the Manipulatives and Figures are free for every teacher. Ask Oomba is part of the Teacher plan. The Classroom Dashboard is free for every class.
 
 Would a quick demo or a training session for you or your staff help? Reply here with a couple of times that work and I'll set it up.
 

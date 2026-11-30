@@ -1131,7 +1131,7 @@
       },
       "hub": {
         "h": "The Hub",
-        "p1": "The Hub is the board a teacher with the Teacher plan uses to run a class. Each student has a desk on it. This section covers what the Hub keeps, who can see it, what our AI sees and how long we keep it. Everything else in this policy also applies. For school accounts, the school directs this information (see \"Children's data\").",
+        "p1": "The Hub is the board a teacher uses to run a class. Every teacher has it, with or without the Teacher plan, and this section applies the same way to every teacher's Hub. Each student has a desk on it. This section covers what the Hub keeps, who can see it, what our AI sees and how long we keep it. Everything else in this policy also applies. For school accounts, the school directs this information (see \"Children's data\").",
         "s1": "What the Hub keeps",
         "li1": "<b>The room:</b> where each desk sits, the groups the teacher names and who is in each one, team desks, and what the teacher puts in the teacher's area.",
         "li2": "<b>Work handed out:</b> what was handed out, to whom and when it is due, and each student's progress and results, as for any class assignment, with a short comment or sticker a teacher or aide adds to finished work.",
@@ -9429,7 +9429,7 @@
     "title": "Plans and prices",
     "description": "Oomba Academy plans: Free, Basic, Family, Teacher and School. Playing every game is always free.",
     "heading": "Plans",
-    "intro": "Playing every game is free, and so is building with the free daily Builder messages. The Manipulatives and Figures are free for every teacher. A family plan adds extra Builder messages every month, and the Teacher plan adds the Hub, Ask Oomba and AI drafting in the Manipulatives and Figures.",
+    "intro": "Playing every game is free, and so is building with the free daily Builder messages. The Hub, the Manipulatives and Figures are free for every teacher. A family plan adds extra Builder messages every month, and the Teacher plan adds Ask Oomba and AI drafting in the Manipulatives and Figures.",
     "interval": {
       "label": "Billing period",
       "month": "Monthly",
@@ -9457,7 +9457,8 @@
       "li1": "Play every game",
       "li2": "Build games with the free daily Builder messages",
       "li3": "No card needed",
-      "start": "Start free"
+      "start": "Start free",
+      "li4": "For teachers: the Hub, the Manipulatives and Figures"
     },
     "basic": {
       "name": "Basic",
@@ -9506,7 +9507,7 @@
       "title": "School plans",
       "description": "Oomba Academy for schools: the Teacher plan for each of your teachers, at one price per teacher a year, paid by card or invoice.",
       "heading": "Oomba Academy for schools",
-      "intro": "Schools buy the Teacher plan for their teachers: the Hub, Ask Oomba and AI drafting in the Manipulatives and Figures, at one price per teacher a year, with unlimited students and no per-student charge. The Manipulatives and Figures are free for every teacher.",
+      "intro": "Schools buy the Teacher plan for their teachers: Ask Oomba and AI drafting in the Manipulatives and Figures, at one price per teacher a year, with unlimited students and no per-student charge. The Hub, the Manipulatives and Figures are free for every teacher.",
       "what": {
         "h": "What a school gets",
         "p1": "School admins see the plan and give the seats to teachers on the school's Billing tab. Families never see anything from class."
@@ -9563,7 +9564,7 @@
       "li4": "Cancel anytime",
       "start": "Start free trial",
       "manage": "My Teacher plan",
-      "li5": "The Hub, Ask Oomba and AI drafting in the Manipulatives and Figures"
+      "li5": "Ask Oomba and AI drafting in the Manipulatives and Figures"
     },
     "trial": {
       "title": "Teacher plan",
@@ -10280,7 +10281,7 @@
         "open": "Open My classes"
       },
       "watch": "Watch the one-minute video",
-      "plan": "The Classroom Dashboard comes with every class. The Manipulatives, their live rooms and Figures are free for every teacher. The Hub, Ask Oomba and AI drafting in the Manipulatives and Figures are available with the Teacher plan.",
+      "plan": "The Classroom Dashboard comes with every class. The Hub, the Manipulatives, their live rooms and Figures are free for every teacher. Ask Oomba and AI drafting in the Manipulatives and Figures are available with the Teacher plan.",
       "try": "Try it",
       "more": "Show all {count} tools",
       "less": "Show fewer",
@@ -11223,8 +11224,8 @@
       },
       "free": {
         "need": "A free option",
-        "oomba": "Every game, your classes, lessons, the gradebook and the Classroom Dashboard are free. The Manipulatives and Figures are free for every teacher. Drafting with AI is part of the Teacher plan.",
-        "oombaPlans": "Every game, your classes, lessons, the gradebook and the Classroom Dashboard are free. The Manipulatives and Figures are free for every teacher. The Teacher plan adds the Hub, Ask Oomba and AI drafting in the Manipulatives and Figures: <a href=\"{plans}\">see the plans</a>."
+        "oomba": "Every game, your classes, lessons, the gradebook and the Classroom Dashboard are free. The Hub, the Manipulatives and Figures are free for every teacher. Drafting with AI is part of the Teacher plan.",
+        "oombaPlans": "Every game, your classes, lessons, the gradebook and the Classroom Dashboard are free. The Hub, the Manipulatives and Figures are free for every teacher. The Teacher plan adds Ask Oomba and AI drafting in the Manipulatives and Figures: <a href=\"{plans}\">see the plans</a>."
       }
     },
     "why": {
@@ -13780,7 +13781,8 @@
     },
     "plan": {
       "on": "Available with the <a href=\"{plans}\">Teacher plan</a>",
-      "free": "Free for every teacher. Drafting with AI is part of the Teacher plan."
+      "free": "Free for every teacher. Drafting with AI is part of the Teacher plan.",
+      "hub": "Free for every teacher. Ask Oomba is part of the Teacher plan."
     },
     "hub": {
       "kicker": "The Hub",
@@ -14711,7 +14713,7 @@
       "step3": "Add your students: paste their names, one per line. Each one gets a printable login card.",
       "step4": "Check your school's rules on the Settings tab. Chat between students is off unless you turn it on.",
       "teachersH": "How your teachers start",
-      "teachersText": "Teachers sign in and land on their Classroom page. Good first steps: open a class's Hub, hand out a lesson, a live game or a math tool to every desk, try a manipulative on the board, and ask Oomba to plan the day. The Hub, Ask Oomba and AI drafting in the Manipulatives and Figures are available with the Teacher plan. The Manipulatives and Figures are free for every teacher. The Classroom Dashboard is free for every class.",
+      "teachersText": "Teachers sign in and land on their Classroom page. Good first steps: open a class's Hub, hand out a lesson, a live activity or a math tool to every desk, try a manipulative on the board, and ask Oomba to plan the day. The Hub, the Manipulatives and Figures are free for every teacher. Ask Oomba and AI drafting in the Manipulatives and Figures are available with the Teacher plan. The Classroom Dashboard is free for every class.",
       "google": "If your school uses Google Classroom, teachers can connect it from their class page to bring in their rosters and send grades back.",
       "help": "Questions? Just reply to this email. A real person answers, usually within one school day.",
       "bye": "Welcome aboard,",
