@@ -15862,8 +15862,6 @@
       "down": "將{name}下移",
       "libraryNote": "合集只用來整理你的遊戲。請在合集裡指派。",
       "libraryNoteForTeachers": "收藏只用來整理你的課程。請從收藏裡面指派。",
-      "allSub": "你製作的遊戲",
-      "allSubForTeachers": "你做的課程",
       "sharedSub": "已與你的學校共用",
       "newCollection": "新增合集",
       "collectionName": "合集名稱",
@@ -15874,9 +15872,7 @@
       "oombaForTeachers": "Oomba 課程",
       "oombaSub": "瀏覽所有 Oomba 遊戲",
       "oombaSubForTeachers": "瀏覽所有 Oomba 課程",
-      "collectionEmpty": "這個合集還是空的",
-      "allEmpty": "你還沒有製作任何遊戲。",
-      "allEmptyForTeachers": "你還沒做過課程。"
+      "collectionEmpty": "這個合集還是空的"
     },
     "liveOpenNow": "目前有一個即時遊戲開著：{title}。遊戲玩過並結束後，結果會顯示在這裡。",
     "liveOpenHost": "前往主持畫面",
@@ -17625,6 +17621,14 @@
       "rubricsGo": "做一個評分規準",
       "search": "沒有符合「{q}」的東西",
       "searchText": "試試其他字詞，或顯示全部。"
+    },
+    "drop": {
+      "added": "已加入 {folder}",
+      "already": "已在 {folder} 中",
+      "undo": "復原",
+      "undone": "已從 {folder} 移除",
+      "lifted": "已拿起 {title}。放到收藏上即可加入。",
+      "cancelled": "已放回原處，沒有任何變更。"
     }
   }
 }

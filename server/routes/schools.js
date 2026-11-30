@@ -22,7 +22,7 @@ import { tFor, LOCALES, CODES } from '../i18n/index.js';
 import { audit } from '../db.js';
 import { cleanName } from '../services/textfilter.js';
 import { assignedPane, studentLessonsPanel, dueChip } from './lessons.js';
-import { shelf, shelfReply } from './game-shelf.js';
+import { shelf, shelfReply, shelfRedirect } from './game-shelf.js';
 import { classTeamsSection } from './progress.js';
 import * as P from '../services/progress.js';
 import * as L from '../services/lessons.js';
@@ -1085,7 +1085,7 @@ function teacherClass(req, res, c) {
   // Teams for live games live on the Students tab (owner, 18 Nov 2026), next to the roster they are made from.
   const teams = tab === 'students' ? classTeamsSection(req, c) : { html: '', scripts: [] };
   const gamesCtx = tab === 'lessons' ? gamesShelfCtx(req, c, people) : null;
-  if (gamesCtx && shelfReply(req, res, gamesCtx)) return;
+  if (gamesCtx && (shelfRedirect(req, res, gamesCtx) || shelfReply(req, res, gamesCtx))) return;
   // Just made on My classes (?made=1, POST /api/classes): a welcome line saying what to do next, the Hub when it is open
   // for this class. Only while the class still has no students.
   const made = req.query.made === '1' && !people.some(p => p.role === 'student')

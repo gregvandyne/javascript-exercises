@@ -15863,8 +15863,6 @@
       "down": "{name} omlaag",
       "libraryNote": "Collecties ordenen alleen je spellen. Wijs toe vanuit een collectie.",
       "libraryNoteForTeachers": "Collecties ordenen alleen je lessen. Wijs toe vanuit een collectie.",
-      "allSub": "Spellen die je hebt gebouwd",
-      "allSubForTeachers": "Lessen die je hebt gebouwd",
       "sharedSub": "Gedeeld met je school",
       "newCollection": "Nieuwe collectie",
       "collectionName": "Naam van de collectie",
@@ -15875,9 +15873,7 @@
       "oombaForTeachers": "Oomba-lessen",
       "oombaSub": "Bekijk alle Oomba-spellen",
       "oombaSubForTeachers": "Bekijk alle Oomba-lessen",
-      "collectionEmpty": "Deze collectie is nog leeg",
-      "allEmpty": "Je hebt nog geen spel gebouwd.",
-      "allEmptyForTeachers": "Je hebt nog geen les gebouwd."
+      "collectionEmpty": "Deze collectie is nog leeg"
     },
     "liveOpenNow": "Er is nu een livespel open: {title}. De resultaten staan hier zodra het gespeeld en beëindigd is.",
     "liveOpenHost": "Naar het hostscherm",
@@ -17626,6 +17622,14 @@
       "rubricsGo": "Een rubric maken",
       "search": "Niets past bij ‘{q}’",
       "searchText": "Probeer andere woorden, of toon Alles."
+    },
+    "drop": {
+      "added": "Toegevoegd aan {folder}",
+      "already": "Staat al in {folder}",
+      "undo": "Ongedaan maken",
+      "undone": "Uit {folder} gehaald",
+      "lifted": "{title} opgepakt. Laat het los op een verzameling om het toe te voegen.",
+      "cancelled": "Teruggezet. Er is niets veranderd."
     }
   }
 }

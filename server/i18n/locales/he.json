@@ -15864,8 +15864,6 @@
       "down": "הזזת {name} למטה",
       "libraryNote": "אוספים רק ממיינים את המשחקים שלך. מקצים מתוך אוסף.",
       "libraryNoteForTeachers": "אוספים רק ממיינים את השיעורים שלכם. מקצים מתוך אוסף.",
-      "allSub": "משחקים שבנית",
-      "allSubForTeachers": "שיעורים שבניתם",
       "sharedSub": "משותף עם בית הספר שלך",
       "newCollection": "אוסף חדש",
       "collectionName": "שם האוסף",
@@ -15876,9 +15874,7 @@
       "oombaForTeachers": "שיעורים של Oomba",
       "oombaSub": "עיון בכל משחקי Oomba",
       "oombaSubForTeachers": "עיון בכל השיעורים של Oomba",
-      "collectionEmpty": "האוסף הזה עדיין ריק",
-      "allEmpty": "עדיין לא בנית משחק.",
-      "allEmptyForTeachers": "עדיין לא בניתם שיעור."
+      "collectionEmpty": "האוסף הזה עדיין ריק"
     },
     "liveOpenNow": "משחק חי פתוח עכשיו: {title}. התוצאות שלו יופיעו כאן אחרי שישחקו בו והוא יסתיים.",
     "liveOpenHost": "למסך המנחה",
@@ -17627,6 +17623,14 @@
       "rubricsGo": "ליצור מחוון",
       "search": "שום דבר לא מתאים ל„{q}”",
       "searchText": "נסו מילים אחרות, או הציגו הכול."
+    },
+    "drop": {
+      "added": "נוסף לאוסף {folder}",
+      "already": "כבר נמצא באוסף {folder}",
+      "undo": "ביטול",
+      "undone": "הוצא מהאוסף {folder}",
+      "lifted": "{title} הורם. שחררו אותו על אוסף כדי להוסיף אותו.",
+      "cancelled": "הוחזר למקומו. שום דבר לא השתנה."
     }
   }
 }

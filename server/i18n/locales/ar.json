@@ -15863,8 +15863,6 @@
       "down": "انقل {name} لأسفل",
       "libraryNote": "المجموعات ترتّب ألعابك فقط. أسند الألعاب من داخل مجموعة.",
       "libraryNoteForTeachers": "المجموعات ترتّب دروسك فقط. أسند من داخل مجموعة.",
-      "allSub": "ألعاب صنعتها",
-      "allSubForTeachers": "دروس صنعتها",
       "sharedSub": "مشتركة مع مدرستك",
       "newCollection": "مجموعة جديدة",
       "collectionName": "اسم المجموعة",
@@ -15875,9 +15873,7 @@
       "oombaForTeachers": "دروس Oomba",
       "oombaSub": "تصفّح كل ألعاب Oomba",
       "oombaSubForTeachers": "تصفّح كل دروس Oomba",
-      "collectionEmpty": "هذه المجموعة فارغة حتى الآن",
-      "allEmpty": "لم تصنع أي لعبة بعد.",
-      "allEmptyForTeachers": "لم تصنع أي درس بعد."
+      "collectionEmpty": "هذه المجموعة فارغة حتى الآن"
     },
     "liveOpenNow": "لعبة مباشرة مفتوحة الآن: {title}. تظهر نتائجها هنا بعد لعبها وإنهائها.",
     "liveOpenHost": "الذهاب إلى شاشة المضيف",
@@ -17626,6 +17622,14 @@
       "rubricsGo": "اصنع سلم تقدير",
       "search": "لا شيء يطابق «{q}»",
       "searchText": "جرّب كلمات أخرى، أو اعرض الكل."
+    },
+    "drop": {
+      "added": "أُضيف إلى {folder}",
+      "already": "موجود بالفعل في {folder}",
+      "undo": "تراجع",
+      "undone": "أُخرج من {folder}",
+      "lifted": "تم التقاط {title}. أفلته على مجموعة لإضافته.",
+      "cancelled": "أُعيد إلى مكانه. لم يتغير شيء."
     }
   }
 }

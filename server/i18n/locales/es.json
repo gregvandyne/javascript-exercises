@@ -15862,8 +15862,6 @@
       "down": "Bajar {name}",
       "libraryNote": "Las colecciones solo ordenan tus juegos. Asigna desde dentro de una.",
       "libraryNoteForTeachers": "Las colecciones solo ordenan tus lecciones. Asigna desde dentro de una.",
-      "allSub": "Juegos que has creado",
-      "allSubForTeachers": "Lecciones que creaste",
       "sharedSub": "Compartida con tu escuela",
       "newCollection": "Nueva colección",
       "collectionName": "Nombre de la colección",
@@ -15874,9 +15872,7 @@
       "oombaForTeachers": "Lecciones de Oomba",
       "oombaSub": "Ver todos los juegos de Oomba",
       "oombaSubForTeachers": "Explorar todas las lecciones de Oomba",
-      "collectionEmpty": "Esta colección aún está vacía",
-      "allEmpty": "Todavía no has creado ningún juego.",
-      "allEmptyForTeachers": "Todavía no has creado ninguna lección."
+      "collectionEmpty": "Esta colección aún está vacía"
     },
     "liveOpenNow": "Hay un juego en directo abierto ahora: {title}. Sus resultados aparecen aquí cuando se juega y se termina.",
     "liveOpenHost": "Ir a la pantalla del anfitrión",
@@ -17625,6 +17621,14 @@
       "rubricsGo": "Hacer una rúbrica",
       "search": "Nada coincide con «{q}»",
       "searchText": "Prueba con otras palabras o muestra Todo."
+    },
+    "drop": {
+      "added": "Añadido a {folder}",
+      "already": "Ya está en {folder}",
+      "undo": "Deshacer",
+      "undone": "Quitado de {folder}",
+      "lifted": "{title} levantado. Suéltalo en una colección para añadirlo.",
+      "cancelled": "Devuelto a su sitio. No cambió nada."
     }
   }
 }

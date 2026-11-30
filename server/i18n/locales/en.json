@@ -17236,8 +17236,6 @@
       "down": "Move {name} down",
       "libraryNote": "Collections only sort your games. Assign from inside one.",
       "libraryNoteForTeachers": "Collections only sort your lessons. Assign from inside one.",
-      "allSub": "Games you built",
-      "allSubForTeachers": "Lessons you built",
       "sharedSub": "Shared with your school",
       "newCollection": "New collection",
       "collectionName": "Collection name",
@@ -17248,9 +17246,7 @@
       "oombaForTeachers": "Oomba lessons",
       "oombaSub": "Browse every Oomba game",
       "oombaSubForTeachers": "Browse every Oomba lesson",
-      "collectionEmpty": "Nothing in this collection yet",
-      "allEmpty": "You haven't built a game yet.",
-      "allEmptyForTeachers": "You haven't built a lesson yet."
+      "collectionEmpty": "Nothing in this collection yet"
     },
     "liveOpenNow": "A live game is open now: {title}. Its results show here once it is played and ended.",
     "liveOpenHost": "Go to the host screen",
@@ -19243,6 +19239,14 @@
       "rubricsGo": "Make a rubric",
       "search": "Nothing matches “{q}”",
       "searchText": "Try other words, or show All."
+    },
+    "drop": {
+      "added": "Added to {folder}",
+      "already": "Already in {folder}",
+      "undo": "Undo",
+      "undone": "Taken out of {folder}",
+      "lifted": "{title} picked up. Drop it on a collection to add it.",
+      "cancelled": "Put back. Nothing changed."
     }
   }
 }
