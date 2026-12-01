@@ -830,7 +830,10 @@ function renderGivebar() {
   const onMine = H.pick && H.staged.some(x => x.pick === H.pick.id);
   const chips = [...(H.pick && mineOnly(H.pick) ? [] : [btn('hr-gchip whole', 'data-hrto="all"', esc(th('ho.wholeClass'))), ...H.groups.filter(g => count(g)).map(g => btn('hr-gchip', `data-hrto="group:${esc(g.id)}" style="--gc:${esc(g.color)}"`, `<span class="rm-dot" style="--c:${esc(g.color)}"></span>${esc(groupName(g))}`))]),
     ...(onMine || (H.pick && (H.pick.multi || libPick(H.pick) || H.pick.id.startsWith('R:') || H.pick.id.startsWith('T:task:') || H.pick.id.startsWith('T:gl:'))) ? [] : [btn('hr-gchip mine', 'data-hrto="me"', `${iconHtml('🧑‍🏫', { size: 14 })} ${esc(th('my.title'))}`)])].join('');
-  if (H.pick && !AIDE && (H.pick.id.startsWith('T:manip:') || (H.pick.id === 'T:figures' && D.figures)) && !onMine && !H.pick.multi) { el.classList.add('hr-givetool'); el.innerHTML = toolBarHtml(chips); return; }
+  const toolPick = !!(H.pick && !AIDE && (H.pick.id.startsWith('T:manip:') || (H.pick.id === 'T:figures' && D.figures)) && !onMine && !H.pick.multi);
+  // a tool picked: its own bar offers Start with my class, so the drawer's Whole class chip and its hint step aside
+  $('homeroom')?.classList.toggle('hr-toolpick', toolPick && !el.hidden);
+  if (toolPick) { el.classList.add('hr-givetool'); el.innerHTML = toolBarHtml(chips); return; }
   el.classList.remove('hr-givetool');
   el.innerHTML = H.pick ? `<span class="hr-giveico" aria-hidden="true">${iconHtml(H.pick.icon, { size: 20 })}</span><span class="hr-givet"><b dir="auto">${esc(H.pick.title)}</b> <span>${esc(th(mineOnly(H.pick) ? 'my.tapMine' : onMine ? 'ho.tapWhere' : 'my.tapWhere'))}</span></span>
     <span class="hr-giveto">${chips}</span>${btn('btn btn-sm hr-chunk', 'data-hr="unpick"', esc(th('ho.cancel')))}` : '';
