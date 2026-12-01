@@ -318,17 +318,24 @@ const termsOf = s => fold(s).split(' ').filter(w => w.length > 1 && !STOP.has(w)
 export function searchGames({ topic = '', grade = null, subject = '', standard = '', minutes = null, live = null } = {}, user = null) {
   const range = gradeRange(grade), g = range ? range[0] : null, terms = termsOf(`${topic} ${subject}`), std = String(standard || '').trim().toUpperCase();
   const out = [];
+  const open = slug => { const row = games.getGameBySlug(slug); return row && row.status === 'published' && !(gameHidden(row) && !mayOpenHidden(user, row)) ? row : null; };
   for (const m of GAMES_META) {
-    const row = games.getGameBySlug(m.slug);
-    if (!row || row.status !== 'published' || (gameHidden(row) && !mayOpenHidden(user, row))) continue;   // hidden (game-focus.js)
+    // One card per activity (the owner, 1 Dec 2026): an activity with a live version beside it ("Atlas Quest" and
+    // "atlas-quest-live") is one item, the regular one, that can also be played live (liveId, liveGameId); the live
+    // version's own words count toward it. Open in Hub hosts the live version; Play and Assign use the regular one.
+    const base = m.live && m.slug.endsWith('-live') ? GAMES_META.find(x => x.slug === m.slug.slice(0, -5)) : null;
+    if (base && open(base.slug)) continue;
+    const twinM = !m.live ? GAMES_META.find(x => x.live && x.slug === `${m.slug}-live`) : null, twin = twinM ? open(twinM.slug) : null;
+    const row = open(m.slug);
+    if (!row) continue;   // hidden (game-focus.js), or not published
     let score = 0;
     // The grades it fits: its own here, widened to its Learn shelf's band (learn.js SHELF_INFO, what the shelf shows), so
     // a grade the shelf offers it for always finds it (chat audit 7b).
     const sh = SHELF_INFO[m.slug], lo = sh ? Math.min(m.grades[0], sh.from) : m.grades[0], hi = sh ? Math.max(m.grades[1], sh.to) : m.grades[1];
     if (range) { if (range[1] < lo - 1 || range[0] > hi + 1) continue; score += range[0] <= hi && range[1] >= lo ? 3 : 1; }
     if (std) { const hit = m.standards.some(x => x.toUpperCase().startsWith(std) || std.startsWith(x.toUpperCase())); if (hit) score += 4; }
-    if (live === true && !m.live) continue;
-    const hay = fold(`${row.title} ${m.subject} ${m.topics.join(' ')} ${row.tags || ''} ${m.standards.join(' ')}`);
+    if (live === true && !m.live && !twin) continue;
+    const hay = fold(`${row.title} ${m.subject} ${m.topics.join(' ')} ${row.tags || ''} ${m.standards.join(' ')}${twin ? ` ${twin.title} ${twinM.topics.join(' ')}` : ''}`);
     const hits = terms.filter(t => hay.includes(t) || hay.includes(t.replace(/s$/, ''))).length;
     if (terms.length && !hits && !(std && score >= 4)) continue;
     // A topic word in its title counts a little more (Time Master before Kitchen Rush for telling time).
@@ -336,7 +343,7 @@ export function searchGames({ topic = '', grade = null, subject = '', standard =
     score += hits * 2 + named;
     if (Number.isFinite(+minutes) && +minutes > 0) score += Math.abs(m.minutes - +minutes) <= 5 ? 2 : 0;
     out.push({ score, item: { id: m.slug, gameId: row.id, title: row.title, grades: gradesFor(m, range),
-      subject: m.subject, standards: m.standards.slice(0, 4), minutes: m.minutes, live: !!m.live, readAloud: m.aloud || 'nothing: it does not read aloud', summary: clip(String(row.description || '').split(/(?<=[.!?])\s/)[0], 160) } });
+      subject: m.subject, standards: m.standards.slice(0, 4), minutes: m.minutes, live: !!m.live, ...(twin ? { alsoLive: 'yes: it can also be played live with the class, hosted from the Hub (its live version is one card with it)', liveId: twinM.slug, liveGameId: twin.id } : {}), readAloud: m.aloud || 'nothing: it does not read aloud', summary: clip(String(row.description || '').split(/(?<=[.!?])\s/)[0], 160) } });
   }
   return out.sort((a, b) => b.score - a.score).slice(0, 6).map(x => x.item);
 }
@@ -1247,7 +1254,7 @@ const EXPLAIN = [
   'Class codes: each class has a join code on its Students tab. Students type it on their Home (Join a class, or Join another class at the bottom). Students with a school account from that school join straight away, with nothing to approve; only students who use their own Oomba Academy account send a join request that the teacher approves on the Students tab (and only where the school allows own accounts). For the exact steps call howTo with class-code; doAction newJoinCode makes a new code.',
   'What students see (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)"): students and kids have three tabs, Home, Study tools and Me (no search, no Learn or Read tabs, no Join in the top bar). Signing in, /classes and / take them to Home. Home: To do (open work assigned to them in every class, soonest due first, Start), My desk (in a class with the Hub: dark with Open my desk while the teacher has started class in the Hub, greyed with "Your class isn\'t on right now" otherwise), Join a live activity (the class\'s own students join a live activity from their desk, with no code, from the Join banner on Home ("Your teacher started a live activity!", shown while their class has one running), or by typing a code here under Join a live activity on Home or through Learn\'s "Join an activity" door; guests have no student Home: guests and anyone outside the class use the Share link, the QR code, or the code at /join; there is no Join in their top bar), My points (their own Class screen points for This week, This month, This school year or All time and their own latest awards; one line for what the whole class earned together; the class goal bar, which counts whole-class points earned since the goal was set), My progress (activities done and average score per class, from the gradebook), History (finished work with its score), and small Play activities and Read stories links. Study tools: Build an activity (the Builder), My activities (what they built; old /build links open it) and the tools students can already use: Flashcards, Crossword, Mistake Hunt, Algebra Builder and Typing Zoo while each activity is turned on, My notebook (students in a class with the Hub), Manipulatives (only when one of their teachers has Manipulatives) and Story Builder (only while the Story Builder is turned on); teacher tools never show there. Me: their picture, Edit my character, Friends, My favorites, My class, Settings (chat on or off, language, appearance, password) and Sign out. The class sign-in page /hr takes a student who is already signed in straight to their desk (or asks which class); a shared device that is not signed in uses the class code. For the steps call howTo with student-home, student-study or student-me; to see one student\'s Home for a class call classProgress with student.',
   'You cannot: see students\' names, answers or work; grade or message students; invite people; change school settings; make a new kind of dashboard widget; change the dashboard\'s layout without the teacher\'s tap. For these, call howTo and give its steps.',
-  'Assign cards and Open in Hub (docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec 2026)"): every Assign of a worksheet, a board\'s practice, an activity, a saved activity or a lesson plan is ONE card where the teacher picks who gets it (the whole class, a group or some students) and an optional due day, then taps Assign or Cancel. Cancel takes the card out of the chat: a card that is gone was cancelled, so never say it is waiting. You only ever know how many students got something, never who. A worksheet, board or activity card also has Open in Hub, which uses it in a class\'s Hub (show a worksheet on the class screen, start a saved board with the class, hand it out, keep it on My desk, host live): tell the teacher to tap it rather than send them to another page.',
+  'Assign cards and Open in Hub (docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec 2026)"): every Assign of a worksheet, a board\'s practice, an activity, a saved activity or a lesson plan is ONE card where the teacher picks who gets it (the whole class, a group or some students) and an optional due day, then taps Assign or Cancel. Cancel takes the card out of the chat: a card that is gone was cancelled, so never say it is waiting. You only ever know how many students got something, never who. A worksheet, board or activity card also has Open in Hub, which uses it in a class\'s Hub (show a worksheet on the class screen, start a saved board with the class, hand it out, keep it on My desk, host live): tell the teacher to tap it rather than send them to another page. An Oomba activity\'s card (docs/decisions.md "Chat: activity cards, Play, Open in Hub, Assign (1 Dec 2026)") has Play (a preview), Open in Hub (Host live where it can be live, and Hand out) and Assign (that same Assign card); there is no Host live button on it any more. One card per activity: an activity with a live version (searchGames alsoLive, such as Atlas Quest) is one card that says "Can be played live", and its Open in Hub hosts the live version while Play and Assign use the regular one, so show it once, never both. A live-only activity (live: true) has Open in Hub with Host live only, and no Assign.',
   'Privacy: students\' names are taken out of messages and uploads (each name becomes a placeholder like [student 1], so a point can go to the right student without the name ever reaching the AI); audio from the microphone is never kept; a school admin can turn Oomba or its web search off and set how long chats are kept.',
 ].join('\n');
 /** Grammar Lab as the AI may offer it (only for a teacher it lets in: grammar-lab-access.js mayAssignGrammarLab). */
@@ -1293,7 +1300,8 @@ export function runTool(name, input, ctx) {
     }
     case 'searchGames': {
       const list = searchGames(i, u);
-      for (const g of list) ctx.seen.set(`game:${g.id}`, { kind: 'game', ...g });
+      // (a card marker with the live version's id is the same one card)
+      for (const g of list) { const it = { kind: 'game', ...g }; ctx.seen.set(`game:${g.id}`, it); if (g.liveId) ctx.seen.set(`game:${g.liveId}`, it); }
       ctx.lastList = list.map(g => `game:${g.id}`);
       // Grammar Lab units and topics on the same words, for a teacher it lets in ("practice for commas"): the class's
       // grade band first, then the one the teacher asked for.
@@ -1732,7 +1740,7 @@ function findLessonTool(i, ctx) {
   for (const x of off) {
     lead(ctx, CM.hiddenLine(t, x), `off:${x.id}`);
     (ctx.out.offTitles ||= []).push(x.title);
-    for (const c of CM.closestOpen(x.id)) { const g = searchGames({}).find(y => y.id === c.id) || null; if (g) { ctx.seen.set(`game:${g.id}`, { kind: 'game', ...g }); closest.push({ id: g.id, title: g.title, sameTopic: c.shared }); } }
+    for (const c of CM.closestOpen(x.id)) { const g = searchGames({}).find(y => y.id === c.id || y.liveId === c.id) || null; if (g) { ctx.seen.set(`game:${g.id}`, { kind: 'game', ...g }); closest.push({ id: g.id, title: g.title, sameTopic: c.shared }); } }
   }
   for (const gl of f.grammarLab) ctx.seen.set(`gl:${glId(gl)}`, gl);
   // Chat audit 4: the teacher's own lesson plans (one made in this chat a moment ago too) and their saved activities of
@@ -1991,7 +1999,7 @@ function system(u, lang, page, settings) {
     // Chat audit 3 (owner): one vocabulary in every reply and card: activity, lesson plan, worksheet (the owner, 2026-11-30:
     // games are now called activities everywhere).
     'Words: say exactly three words for what teachers use. An "activity" is one playable thing on Oomba (an Oomba activity such as Sum Racer, an activity the teacher or a student built, a live activity, a classroom activity); never call it a "game". A "lesson plan" is a lesson with several steps (read, play, build steps), made in the lesson builder, by makeLesson or on the Hub. A "worksheet" is a Figures worksheet or test. Never call an activity a "lesson", and never call a lesson plan an "activity". What the tools call a saved activity (the teacher\'s own problems saved in Arithmetic Lab, Time Master and similar) is a "set" to the teacher (My library lists them under Sets). When the teacher asks for a lesson plan, offer only lesson plans a tool returned; never offer an activity as the closest lesson plan (an activity is offered only as an activity, called an activity). Tools and markers keep their own names ([[game:<id>]], [[lesson:<id>]], searchGames, findLesson). Call the class page where a teacher runs class (the "homeroom" page type) "the Hub", or "Hub" where a label is short (its tab). On the Hub, Start class, the sign-in code, Hands, Pause screens, Look, Projector and End class are on the dock at the foot of the board (End class is never in a menu); the rail down the side opens one drawer at a time: Activities (hand out: just one search box, never chips or a grade menu (describe it as one search box, without talking about filters); the search finds by name, subject, grade such as "grade 3" or "3rd", and kind such as live, tools or manipulatives, my, lesson plan or grammar, every word together, like "math grade 3"; its My library part lists what the teacher made that the Hub can use: their activities and sets, lesson plans and quiz sets, which hand out or host live, and their saved Manipulatives boards and Figures worksheets and tests, which open with Open), Assigned (everything students have from the class now, by Whole class, group and student, even with no students or nobody signed in, with Take back on each handout and Remove from class on lessons assigned in Overview), Plan (the day plan and the week), Groups, Seats (Arrange seats), Today (today at a glance, Needs a look, attendance) and Supports; the rest of the class\'s settings (Aides, Sub link, K-2 desks, Parents\' view) are in the dock\'s More. Teaching tools on the board: tapping a Manipulatives tool in Activities offers Start with my class (the board becomes that tool\'s live room, teacher view, and every desk gets it, each student in their own square; the projector shows the teacher\'s area), or a group or a desk as before; while the room runs the dock has the tool\'s name (Switch tool, Full page), Hands, Bring everyone to me, the steps, More (the room\'s settings) and End, back to desks (it asks first, takes the tool off every desk and keeps everyone\'s work); Switch tool opens Activities, and a Manipulatives tool or a saved board tapped there while the room runs shows its bar over the room: Start with my class asks first (to end the running tool and start the new one, or to load the board into the teacher\'s area), and Hand out still gives it to a group. Tapping Figures offers Show on my screen: one of the teacher\'s worksheets one question at a time on the board and the projector, with Show answer and Hand out. For how-to steps use howTo (hub-class, hub-handout, hub-tool-start, hub-assigned, hub-seats, hub-groups, hub-plan, hub-today). When the teacher asks what is handed out or assigned, or to take something back, point them to the Assigned drawer (howTo hub-assigned); the takeBack card asks first, and once done the Assigned drawer shows what is left. A class\'s tabs read Overview, Hub, Class screen: call the class\'s overview over weeks (gradebook, progress, its lesson plans) Overview, never the Classroom tab, and the class dashboard (its display screen for the room, the dashboard tools here) the Class screen, never the dashboard (Classroom is the teacher\'s home for all their classes, and Google Classroom is Google\'s); it used to be called Homeroom, so never say Homeroom to the teacher.',
-    'Live activities start in the class\'s Hub: the Activities drawer\'s Start a live activity card (or More, then Start a live activity) opens the live layer there, and every Host live link (an activity card\'s, the build card\'s, a lesson\'s) takes the teacher to their class\'s Hub with the activity ready (with several classes it asks which; with none, they make a class first). There is no Live tab, no Quick activity and no "Anyone with the code": while a live activity runs, Share on its layer gives a join link and QR code that anyone can use, like a guest presenter or another class. The class\'s own students join from their desk (no code), from the Join banner on Home, or by typing a code under Join a live activity on Home or through Learn\'s "Join an activity" door. Guests and anyone outside the class use the Share link, the QR code, or the code at /join. Results are on the class\'s Overview, under Progress, in Live activities history. For the steps use howTo host-live; to take the teacher there use proposeNavigation with pageType homeroom.',
+    'Live activities start in the class\'s Hub: the Activities drawer\'s Start a live activity card (or More, then Start a live activity) opens the live layer there, and every Host live (in an activity card\'s or a build card\'s Open in Hub, a lesson\'s Host live link) takes the teacher to their class\'s Hub with the activity ready (with several classes it asks which; with none, they make a class first). There is no Live tab, no Quick activity and no "Anyone with the code": while a live activity runs, Share on its layer gives a join link and QR code that anyone can use, like a guest presenter or another class. The class\'s own students join from their desk (no code), from the Join banner on Home, or by typing a code under Join a live activity on Home or through Learn\'s "Join an activity" door. Guests and anyone outside the class use the Share link, the QR code, or the code at /join. Results are on the class\'s Overview, under Progress, in Live activities history. For the steps use howTo host-live; to take the teacher there use proposeNavigation with pageType homeroom.',
     'Classes: name a class by its full name as the tools and "The page now" give it (className, with its subject when it has one), never shortened to the words the teacher typed (a grade and a letter alone).',
     'Students\' names are never sent to you: a placeholder like "[student 1]" stands where one was (the same number is the same student in this chat; a plain "[student]" is someone Oomba cannot give points to). Never ask for, guess or repeat a student\'s name, and never ask for students\' work, answers or photos of people.',
     'Points: when the teacher asks to give a point to a student or the whole class, call givePoint (target "class" or the placeholder exactly as written, and the reason). The card in the chat shows who got it, with Undo, or a short choice when something is unclear. In your answer say it briefly ("Done!" only when the result shows it landed, or "Pick on the card"), never the placeholder. If the teacher named someone who is not a placeholder, that person is not one of their students: say so calmly and give nothing. The dashboard gives one point at a time: when the teacher asks for several, pass count (the app says so first). A class with no students gets no point: givePoint says so at once.',
@@ -2236,7 +2244,7 @@ export function finalText(content, ctx, web) {
   const cards = [];
   text = text.replace(/\[\[(game|book|lesson|gen):([A-Za-z0-9_.-]{1,64})\]\]/g, (m, kind, id) => {
     const it = ctx.seen.get(`${kind}:${id}`);
-    if (it && cards.length < 4 && !cards.some(c => c.kind === kind && c.id === id)) cards.push(it);
+    if (it && cards.length < 4 && !cards.includes(it) && !cards.some(c => c.kind === kind && c.id === id)) cards.push(it);
     return '';
   });
   if (!cards.length && ctx.lastList && !ctx.out.proposal && !ctx.out.handoff && !ctx.out.plan && !ctx.out.week) for (const k of ctx.lastList.slice(0, 3)) cards.push(ctx.seen.get(k));
@@ -2253,7 +2261,9 @@ export function finalText(content, ctx, web) {
 }
 /** What a card carries to the page (ids, titles, safe facts and links). */
 function cardOf(it) {
-  if (it.kind === 'game') return { kind: 'game', id: it.id, title: it.title, grades: it.grades, standards: it.standards, minutes: it.minutes, live: it.live, summary: it.summary, cover: `/covers/${it.id}.jpg`, play: `/play/${it.id}`, host: `/live?game=${it.gameId}`, assign: `/teach/assign?id=${it.gameId}` };
+  // (Play, Open in Hub, Assign: the chat's own Assign card for Assign, and for Open in Hub the regular one to hand out
+  // and the live one to host; docs/decisions.md "Chat: activity cards, Play, Open in Hub, Assign (1 Dec 2026)")
+  if (it.kind === 'game') return { kind: 'game', id: it.id, gameId: it.gameId, title: it.title, grades: it.grades, standards: it.standards, minutes: it.minutes, live: it.live, ...(it.liveGameId ? { liveGameId: it.liveGameId, canLive: true } : {}), summary: it.summary, cover: `/covers/${it.id}.jpg`, play: `/play/${it.id}`, host: `/live?game=${it.liveGameId || it.gameId}`, assign: `/teach/assign?id=${it.gameId}` };
   if (it.kind === 'book') return { kind: 'book', id: it.id, title: it.title, grade: it.grade, pages: it.pages, cover: it.cover, read: `/library/${it.id}/read`, assign: `/library/${it.id}/assign` };
   if (it.kind === 'lesson') return { kind: 'lesson', id: it.id, title: it.title, grades: it.grades, href: '/teach/cs-quest' };
   return { kind: 'gen', id: it.id, title: it.question, grades: it.grades, subject: it.subject, href: '/figures' };
@@ -2852,7 +2862,7 @@ export function deletePast(u, id) {
 
 /** A tap on a card. act: 'apply' | 'decline' (a dashboard proposal), 'handoff' (the teacher opens a hand-off), 'pick'
  *  (a point's choice card: value is the class, the student or the reason). */
-export function act(u, turnId, a, value = '') {
+export function act(u, turnId, a, value = '', lang = '') {
   if (!companionFor(u)) return { ok: false, code: 'notFound' };
   const row = chatRow(u); if (!row) return { ok: false, code: 'notFound' };
   const turns = parse(row.turns, []);
@@ -2879,6 +2889,7 @@ export function act(u, turnId, a, value = '') {
   if (a === 'askPick') return askPick(u, row, turn, value);
   if (a === 'create' || a === 'createNo') return createAct(u, row, turn, a);
   if (a === 'assign' || a === 'assignNo') return assignAct(u, row, turn, a, value);
+  if (a === 'cardAssign') return cardAssign(u, row, turn, value, lang);
   if (a === 'makeDo' || a === 'makeNo') return makeAct(u, row, turn, a);
   if (a === 'actionDo' || a === 'actionNo') return actionAct(u, row, turn, a, value);
   if (a === 'bookDelete' || a === 'bookKeep') return deleteAct(u, row, turn, a);
@@ -3105,6 +3116,31 @@ function assignPick(u, row, turn, k, i) {
   const fresh = r.error && o.set ? freshSets(u, input) : null;
   if (fresh) return C.addTurn(u, SURFACE, KEY, { mark: mark('stale'), text: tt('js.companion.ask.stale'), apply: () => ({ note: { ask: setAsk(ctx, fresh, input) } }) });
   return C.addTurn(u, SURFACE, KEY, { mark: mark('stale'), text: tt('js.companion.ask.staleNone') });
+}
+/**
+ * Assign on an activity's card (docs/decisions.md "Chat: activity cards, Play, Open in Hub, Assign (1 Dec 2026)"): the
+ * chat's one Assign card for that activity (who, a due day, Assign and Cancel), without the AI, as assign would give it;
+ * for the page's class (value: "<card id> <class id>"), else the teacher's only one, else the class asked on a card. A
+ * game assigned with one of the teacher's saved activities asks which one first; one that can't be assigned says why in
+ * plain words. Nothing is assigned until the teacher taps Assign on the card.
+ */
+function cardAssign(u, row, turn, value, lang) {
+  const [id, classId] = String(value || '').split(' ');
+  const card = (turn.note.cards || []).find(c => c && c.kind === 'game' && c.id === id);
+  if (!card) return { ok: false, code: 'notFound' };
+  const l = lang || u.lang || 'en', tt = tFor(l);
+  const ctx = { user: u, page: pageOf(u, classId ? { type: 'class', classId } : null), lang: l, names: studentNames(u), seen: new Map(), links: new Set(), out: {}, meta: {}, who: chatWho(u, row), text: '' };
+  const g = card.gameId ? games.getGame(card.gameId) : null;
+  if (g) ctx.seen.set(`game:${id}`, { kind: 'game', id, gameId: g.id });
+  const input = { kind: 'game', id };
+  // (an activity assigned with one of the teacher's own saved activities, and they have none yet: what to do first)
+  if (g && SA.needsSet(g) && !GSETS.listMine(g.id, u.id, g.slug).length) return C.addTurn(u, SURFACE, KEY, { text: tt('js.companion.asg.cardNeedsSet', { title: card.title || '' }) });
+  const r = assignPlan(u, ctx, input);
+  if (r.plan) return C.addTurn(u, SURFACE, KEY, { text: '', apply: () => ({ note: { assign: r.plan } }) });
+  if (r.ask) return C.addTurn(u, SURFACE, KEY, { text: '', apply: () => ({ note: { ask: r.ask } }) });
+  if (r.offer) return C.addTurn(u, SURFACE, KEY, { text: '', apply: () => ({ note: { ask: setAsk(ctx, r.offer, input) } }) });
+  if (r.code === 'alreadyAssigned') return C.addTurn(u, SURFACE, KEY, { text: tt('js.companion.asg.already', { title: card.title || '' }) });
+  return C.addTurn(u, SURFACE, KEY, { text: tt('js.companion.asg.cardNo', { title: card.title || '' }) });
 }
 /** A set game's saved activities now, as assign offers them. -> offer | null (none, or not a set game) */
 function freshSets(u, input) {

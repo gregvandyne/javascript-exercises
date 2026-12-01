@@ -86,7 +86,9 @@ export function hubUse(ctx) {
     }
     if (kind === 'game') {
       if (how === 'live') { usedMade('game', id); ctx.hostLive(id); return; }
-      if (how === 'hand') { if (!ref) { toast(tu('notHere'), { bad: true }); return; } usedMade('game', id); ctx.setPick({ id, icon: ref.icon || '🎮', title }); return; }
+      // (an Oomba activity from a chat card is not in My library: its card in the drawer's catalog hands it out)
+      const cat = !ref && ctx.panel ? [...ctx.panel.querySelectorAll('[data-hritem]')].find(b => b.dataset.hritem === id) : null;
+      if (how === 'hand') { if (!ref && !cat) { toast(tu('notHere'), { bad: true }); return; } if (ref) usedMade('game', id); ctx.setPick({ id, icon: (ref && ref.icon) || (cat && cat.dataset.icon) || '🎮', title: title || (cat ? cat.querySelector('.hr-itemt')?.textContent || '' : '') }); return; }
     }
   }
   const valid = (kind, how) => !!KIND[kind] && /^(show|hand|keep|start|full|live)$/.test(how);

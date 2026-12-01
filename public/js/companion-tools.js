@@ -164,7 +164,7 @@ function doneHtml(x, j, head) {
   // (deleted since: the card says so, its buttons kept in place but off)
   if (it.ok && !it.undone && isGone(it.kind, it.id)) {
     const off = (icon, label) => `<button type="button" class="btn btn-sm" disabled>${ic(icon, 16)} ${esc(label)}</button>`;
-    return `<div class="oc-made ocb-game ocb-done mk-job mk-done mk-gone" data-mk-done="${esc(j.id)}" data-mk-gone="${esc(it.kind)}:${esc(it.id)}">${head}<p class="oc-hsub" role="status">${ic('🗑️', 14)} ${esc(L('deleted'))}</p><div class="oc-acts ocb-acts">${off('↗️', L(`btn.open.${it.kind}`)).replace('class="btn btn-sm', 'class="btn btn-sm ocb-main')}<div class="ocb-more ocb-n3">${off('🏫', t('js.companion-assign.hub.btn'))}${off('🎒', L('btn.assign'))}${off('✏️', L('btn.change'))}</div></div></div>`;
+    return `<div class="oc-made ocb-game ocb-done mk-job mk-done mk-gone" data-mk-done="${esc(j.id)}" data-mk-gone="${esc(it.kind)}:${esc(it.id)}">${head}<p class="oc-hsub" role="status">${ic('🗑️', 14)} ${esc(L('deleted'))}</p><div class="oc-acts ocb-acts">${off('↗️', L(`btn.open.${it.kind}`)).replace('class="btn btn-sm', 'class="btn btn-sm ocb-main')}<div class="ocb-more ocb-n3">${off('🏫', L('btn.hub'))}${off('🎒', L('btn.assign'))}${off('✏️', L('btn.change'))}</div></div></div>`;
   }
   const change = `<button type="button" class="btn btn-sm" data-c="act" data-act="mkChange" data-turn="${esc(x.id)}" data-v="${esc(j.id)}">${ic('✏️', 16)} ${esc(L('btn.change'))}</button>`;
   if (!it.ok) return `<div class="oc-made oc-made-no mk-job mk-done" role="note">${say}${head}<div class="oc-acts">${change}</div></div>`;

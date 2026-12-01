@@ -1,6 +1,6 @@
 // Oomba, the teaching companion in a real browser (docs/decisions.md "Oomba teaching companion"; public/js/companion.js
 // on public/js/oomba-chat.js). On a laptop: the bubble at the bottom right of a teacher page and at the end of the class
-// dashboard's layout bar; "an activity for 3rd grade fractions" answers with game cards (Play, Host live, Assign); "add a 5
+// dashboard's layout bar; "an activity for 3rd grade fractions" answers with game cards (Play, Open in Hub, Assign); "add a 5
 // minute timer and class jobs" shows a change to Apply, applies it (the timer changed, not doubled) and Undo puts it
 // back; a lesson plan attached becomes a Builder hand-off that opens the Builder with the brief filled in; a web answer
 // shows its sources ("Not on Oomba"); no bubble while a game plays or for a student. On an iPhone 13 (dark): the bubble
@@ -144,8 +144,17 @@ test('laptop: the bubble on a teacher page; game search cards; a web answer with
     const card = page.locator('.oc-card').first();
     assert.match(await card.textContent(), /Fraction Factory/);
     assert.equal(await card.locator('a', { hasText: 'Play' }).getAttribute('href'), '/play/fraction-factory');
-    assert.match(await card.locator('a', { hasText: 'Host live' }).getAttribute('href'), /^\/live\?game=.+&class=/);
-    assert.match(await card.locator('a', { hasText: 'Assign' }).getAttribute('href'), /^\/teach\/assign\?id=/);
+    // (Play, Open in Hub, Assign: docs/decisions.md "Chat: activity cards, Play, Open in Hub, Assign (1 Dec 2026)")
+    assert.equal(await card.locator('a', { hasText: 'Host live' }).count(), 0, 'no Host live button: it is in Open in Hub');
+    await card.locator('button[data-hub="toggle"]', { hasText: 'Open in Hub' }).click();
+    await card.locator('.oc-hubmenu .oc-hubc[data-how="hand"]').waitFor({ timeout: 5000 });
+    assert.equal(await card.locator('.oc-hubmenu .oc-hubc[data-how="live"]').count(), 0, 'not a live activity: Hand out only');
+    await card.locator('button[data-hub="toggle"]').click();
+    await card.locator('button[data-act="cardAssign"]', { hasText: 'Assign' }).click();
+    await page.locator('#oc-log .oc-asg').waitFor({ timeout: 10000 });
+    assert.match(await page.locator('#oc-log .oc-asg').textContent(), /Fraction Factory/);
+    await page.locator('#oc-log .oc-asg button[data-act="assignNo"]').click();
+    await page.waitForFunction(() => !document.querySelector('#oc-log .oc-asg'), null, { timeout: 10000 });
     assert.match(await page.locator('.oc-did').first().textContent(), /Searched activities/, 'the chat says activity (#704-#706, renamed from game)');
     await noSideScroll(page);
     await shot(page, 'b_games');
