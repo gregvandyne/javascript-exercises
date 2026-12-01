@@ -1650,6 +1650,10 @@
     flashShareSet: function (set, cls, on) { return shareAsk('set', set, cls, on); },
     flashShareHide: function (set, cls, hidden) { return shareAsk('hide', set, cls, hidden); },
     canAssign: INIT.canAssign === true,
+    // The student path (docs/sdk.md "Who's playing"): true for a signed-in student, a game opened from a student's lesson
+    // step or Hub handout, and the Studio's "As a student". A game with a "Who's playing? I'm a student / I'm a teacher"
+    // chooser then opens at the student's screen and never offers the teacher's path. False: the chooser stays.
+    asStudent: INIT.asStudent === true,
     // Atlas Quest's door: "Host live" starts the game's live version (a grown-up who may host while Oomba Live is on;
     // false: hide it). hostLive() asks the play page, which goes there only after a tap.
     canHostLive: INIT.hostLive === true,

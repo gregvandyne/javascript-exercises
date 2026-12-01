@@ -689,6 +689,14 @@ export function canManageStudent(u, schoolId, studentId) {
  *  the School tab and /school (routes/schools.js). */
 export const adminSchools = u => (u ? q.all("SELECT s.id, s.name, s.slug FROM school_members m JOIN schools s ON s.id=m.school_id WHERE m.user_id=? AND m.status='active' AND m.role='admin' AND s.archived_at IS NULL ORDER BY s.name COLLATE NOCASE", u.id) : []);
 export const isStaff = u => !!u && (isPlatformAdmin(u) || !!q.get("SELECT 1 FROM school_members WHERE user_id=? AND status='active' AND role!='student'", u.id));
+/** A signed-in school student (docs/decisions.md "Games: a student never gets the teacher path (1 Dec 2026)"): a school
+ *  account, or a student of a school or a class, who is not staff anywhere, not a grown-up and did not sign up as a
+ *  teacher. Games with a "Who's playing?" chooser take them straight to the student path (BRB.asStudent), and their
+ *  teacher-only setup (saving a set) is refused (routes/games.js). A guest, a signed-out player, a teacher, a family
+ *  grown-up and a kid with no school are not: for them the chooser stays. */
+export const isStudentViewer = u => !!u && !u.is_guest && !u.banned && u.account_type !== 'grownup' && u.signup_as !== 'teacher' && !isStaff(u)
+  && (!!u.managed_school || !!q.get("SELECT 1 FROM school_members WHERE user_id=? AND status='active' AND role='student'", u.id)
+    || !!q.get("SELECT 1 FROM class_members WHERE user_id=? AND status='active' AND role='student'", u.id));
 
 // ---------------------------------------------------------------- staff never have friends or chat
 /** Is this a grown-up who works (or worked) with children here: the platform admin, or anyone who is or has been a

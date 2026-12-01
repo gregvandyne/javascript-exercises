@@ -3,9 +3,10 @@
 	// Arithmetic Lab. Opened with an activity (a student link, or a lesson step) it goes straight to the player for it
 	// (Player for the standard algorithms, MethodPlayer for the ladder, area models and partial products);
 	// otherwise it asks who's playing: a teacher goes on to their list of activities, a student to a class code or
-	// practicing alone.
+	// practicing alone. On the student path (BRB.asStudent: a signed-in student, a lesson step or a Hub handout) it never
+	// asks: the student's own screen comes first, and the teacher's screens are out of reach (lib/nav.svelte.ts).
 	import { nav, go, goBack, show } from '$lib/nav.svelte';
-	import { assignFirst, openedSet } from '$lib/oomba';
+	import { assignFirst, openedSet, studentOnly } from '$lib/oomba';
 	import { parseItem, kindInfo } from '$lib/logic';
 	import { adopt } from '$lib/activities.svelte';
 	import Home from './pages/Home.svelte';
@@ -25,7 +26,7 @@
 		nav.view = p
 			? { name: 'play', activity: p, title: kindInfo(p.kind).title, from: 'link', setId: opened.id, mine: opened.mine, item: opened.item }
 			: { name: 'invalid' };
-	} else if (assignFirst()) nav.view = { name: 'home' };
+	} else if (assignFirst() && !studentOnly()) nav.view = { name: 'home' };
 
 	function editOwn() {
 		const v = nav.view;
@@ -61,7 +62,7 @@
 					? { label: t('ui.backPractice'), onclick: goBack }
 					: nav.view.from === 'code'
 						? { label: t('ui.back'), onclick: goBack }
-						: nav.view.mine
+						: nav.view.mine && !studentOnly()
 							? { label: t('ui.editThis'), onclick: editOwn }
 							: undefined}
 			fresh={nav.view.practice ? () => practiceProblems(nav.view.practice!.kind, nav.view.practice!.hard, nav.view.practice!.numbers, nav.view.practice!.method) : undefined}
