@@ -574,9 +574,13 @@
       var it = qs.items && C.cleanItem(qs.items[0]);
       if (it) return playSet(it, qs.id);
     }
-    if (B.params && B.params.mode === 'assign' && B.canAssign) return showEditor(null);
+    if (B.params && B.params.mode === 'assign' && B.canAssign && !studentOnly()) return showEditor(null);
     showTitle();
   }
+  /** The student path only (BRB.asStudent: a signed-in student, or the game opened from a student's lesson step or Hub
+   *  handout; docs/sdk.md "Who's playing"): the title has no Who's playing? and no I'm a teacher, just the levels and
+   *  the class code, and the set maker and My worksheets are out of reach. */
+  function studentOnly() { return B.asStudent === true; }
   function showMissing() {
     var c = screen('missing');
     botSays(c, [{ k: 'tb.hi' }], 'think');
@@ -592,10 +596,11 @@
     right.appendChild(el('h2', '', t('title')));
     right.appendChild(el('p', 'tm-sub', t('ui.tag')));
     botSays(right, [{ k: 'tb.hi' }], 'talk');
-    right.appendChild(el('h3', '', t('ui.who')));
-    right.appendChild(bigBtn('🎒', t('ui.student'), t('ui.studentSub'), function () { sfx('tap'); if (S.band) showMap(S.band); else showBands(); }, 'tm-student'));
-    right.appendChild(bigBtn('🍎', t('ui.teacher'), t('ui.teacherSub'), function () { sfx('tap'); showEditor(null); }, 'tm-teacher'));
-    if (B.canListSets && B.mySets) right.appendChild(bigBtn('📚', t('ed.mine'), t('ed.mineSub'), function () { sfx('tap'); showSheets(); }, 'tm-sheets'));
+    var student = studentOnly();
+    if (!student) right.appendChild(el('h3', '', t('ui.who')));
+    right.appendChild(bigBtn('🎒', t(student ? 'ui.levels' : 'ui.student'), t('ui.studentSub'), function () { sfx('tap'); if (S.band) showMap(S.band); else showBands(); }, 'tm-student'));
+    if (!student) right.appendChild(bigBtn('🍎', t('ui.teacher'), t('ui.teacherSub'), function () { sfx('tap'); showEditor(null); }, 'tm-teacher'));
+    if (!student && B.canListSets && B.mySets) right.appendChild(bigBtn('📚', t('ed.mine'), t('ed.mineSub'), function () { sfx('tap'); showSheets(); }, 'tm-sheets'));
     if (B.canFindSet !== false) drawCode(right);
     top.appendChild(right); c.appendChild(top);
     focusTop();
@@ -1567,6 +1572,7 @@
   // ---------------------------------------------------------------- the teacher's editor (a set: band, parts, counts)
   var ED = null;
   function showEditor(from) {
+    if (studentOnly()) return showTitle();   // (the set maker is the teacher's path)
     // from: one of the teacher's saved sets ({ id, title, items }) to edit, or null for a new one
     var it = from && C.cleanItem(from.items && from.items[0]);
     ED = ED && !from && ED.keep ? ED : { item: it || { b: S.band || '35', p: C.levels(S.band || '35'), n: 0, s: 0 }, id: from ? from.id : null, title: from ? from.title || '' : '', saved: !!from };
@@ -1719,6 +1725,7 @@
   }
   /** My worksheets: the teacher's saved sets (BRB.mySets), to open, play or delete (asked on the page itself, never in a browser dialog). */
   function showSheets() {
+    if (studentOnly()) return showTitle();
     var c = screen('sheets', true);
     var top = el('div', 'tm-top'); top.appendChild(el('h2', '', t('ed.mine'))); top.appendChild(btn('tm-btn', t('ui.back'), function () { sfx('tap'); showTitle(); }, 'tm-back'));
     c.appendChild(top);

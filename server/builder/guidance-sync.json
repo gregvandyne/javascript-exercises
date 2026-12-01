@@ -30,19 +30,19 @@
       "id": "tool-arithmetic-lab",
       "watch": ["tools/box-by-box/src/**", "tools/box-by-box/build.mjs"],
       "guidance": ["docs/canvas-api.md builder:rules (the help modes)", "server/builder/plan.js HELP_BRIEF and GAME_HELP", "server/services/companion.js (the help modes line)", "server/services/companion-actions/edits.js (LEVEL)"],
-      "note": "Arithmetic Lab is the reference for column arithmetic: Guided judges each digit as typed (right moves on, wrong is marked and never counts, Correct! with no Check); On my own and the rest judge only on Check and count a problem once; 16 either way in the last column."
+      "note": "Arithmetic Lab is the reference for column arithmetic: Guided judges each digit as typed (right moves on, wrong is marked and never counts, Correct! with no Check); On my own and the rest judge only on Check and count a problem once; 16 either way in the last column. A student (BRB.asStudent) opens at the student screen, never Who is playing."
     },
     {
       "id": "tool-algebra-builder",
       "watch": ["tools/algebra-builder/src/**", "tools/algebra-builder/build.mjs", "tools/algebra-builder/index.html"],
       "guidance": ["server/services/companion.js (searchGames, findLesson, assign, the editActivity line)"],
-      "note": "Algebra Builder is an Oomba game the chat finds, recommends and assigns; the chat says only what its tools return."
+      "note": "Algebra Builder is an Oomba game the chat finds, recommends and assigns; the chat says only what its tools return. A student (BRB.asStudent) opens at the student screen, never Who is playing."
     },
     {
       "id": "tool-time-master",
       "watch": ["tools/time-master/src/**", "tools/time-master/build.mjs"],
       "guidance": ["server/services/companion.js (the editActivity line)", "server/services/companion-actions/edits.js (editActivity)"],
-      "note": "Time Master's saved activities are changed from the chat with doAction editActivity, like Arithmetic Lab's."
+      "note": "Time Master's saved activities are changed from the chat with doAction editActivity, like Arithmetic Lab's. A student (BRB.asStudent) gets Levels and the class code, never I'm a teacher."
     },
     {
       "id": "tool-jungle-cup",
@@ -73,7 +73,7 @@
       "id": "chat-actions",
       "watch": ["server/services/companion*.js", "server/services/companion-actions/**"],
       "guidance": ["server/services/companion.js (the system prompt and TOOLS)", "server/services/companion-*.js and companion-actions/*.js (each tool's description)"],
-      "note": "Prompt and tools say what the chat does; routes and labels checked (companion-knowledge test). Build card: Play full screen, Studio, Open in Hub. Hub: dock, drawer, board tools, files, hub-* how-tos. Words: activity, set, lesson plan, worksheet. Student-* how-tos (desk, missing work). One Assign card. Activity cards: Play, Open in Hub, Assign. Live set up in the chat card. Names setting how-to."
+      "note": "Prompt and tools say what the chat does; routes and labels checked (companion-knowledge test). Build card: Play full screen, Studio, Open in Hub. Hub: dock, drawer, board tools, files, hub-* how-tos. Words: activity, set, lesson plan, worksheet. Student-* how-tos. One Assign card. Activity cards: Play, Open in Hub, Assign. Live set up in the chat. Held only if unsafe. Lead lines said once."
     },
     {
       "id": "chat-acts-on",

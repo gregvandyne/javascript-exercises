@@ -6,6 +6,7 @@
 	import { prettyText, readProblem, type Activity } from '$lib/algebra';
 	import type { Start } from '$lib/settings';
 	import { go, goBack } from '$lib/nav.svelte';
+	import { studentOnly } from '$lib/oomba';
 
 	let { type, p, start, live, from }: { type: Activity; p: string; start: Start; live: boolean; from: 'link' | 'setup' } =
 		$props();
@@ -34,7 +35,7 @@
 		<h1>This link doesn’t have a problem we can build</h1>
 		<p>{problem.reason}</p>
 		<p>Ask your teacher for the link again.</p>
-		<button type="button" class="btn-ghost" onclick={() => go({ name: 'home' })}>Make a problem</button>
+		{#if !studentOnly()}<button type="button" class="btn-ghost" onclick={() => go({ name: 'home' })}>Make a problem</button>{/if}
 	</main>
 {/if}
 

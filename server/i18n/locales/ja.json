@@ -7101,7 +7101,9 @@
           "hand": "配る",
           "handText": "クラス全員、グループ、または一部の机に。",
           "live": "ライブで進める",
-          "liveText": "クラスの画面でみんなで遊びます。"
+          "liveText": "クラスの画面でみんなで遊びます。",
+          "screen": "自分の画面に映す",
+          "screenText": "Hubで自分の画面に開き、教室の音の大きさだけを聞き取ります。録音はしません。"
         }
       }
     },
@@ -17748,7 +17750,10 @@
       "favorites": "お気に入り",
       "hostLive": "ライブで進める",
       "myDeskOnly": "わたしの机",
-      "toolLessons": "{tool}:練習のアクティビティ"
+      "toolLessons": "{tool}:練習のアクティビティ",
+      "quiet": "しずかゲーム",
+      "quietTag": "自分の画面に映す",
+      "quietKind": "音量メーター"
     },
     "multi": {
       "select": "選択"

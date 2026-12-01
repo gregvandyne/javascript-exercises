@@ -29,6 +29,7 @@ type Brb = {
 	storage?: { get: (k: string) => unknown; set: (k: string, v: unknown) => void };
 	user?: { isGuest?: boolean };
 	canAssign?: boolean;
+	asStudent?: boolean;
 	assign?: (query: string) => boolean;
 	gameUrl?: string | null;
 	copy?: (what: string | Blob) => Promise<boolean> | null;
@@ -135,6 +136,15 @@ export function keep(key: string, value: unknown) {
 
 /** In a preview (no published game, so no links). */
 export const isPreview = () => !brb()?.gameUrl;
+/** The student path only (BRB.asStudent: a signed-in student, or the game opened from a student's lesson step or Hub
+ *  handout): no "Who's playing?" chooser and no way to the teacher's screens (docs/sdk.md "Who's playing"). */
+export const studentOnly = () => {
+	try {
+		return brb()?.asStudent === true;
+	} catch {
+		return false;
+	}
+};
 /** Whether this player can save a set (signed in, not a guest, not a preview). */
 export const canSaveSets = () => !!brb()?.saveQuestionSet && !!brb()?.gameUrl && brb()?.user?.isGuest !== true;
 /** Save the set (a new one, or the teacher's own one again): its code, or why not. */

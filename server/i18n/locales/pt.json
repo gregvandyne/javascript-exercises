@@ -7102,7 +7102,9 @@
           "hand": "Distribuir",
           "handText": "A turma toda, um grupo ou algumas mesas.",
           "live": "Conduzir ao vivo",
-          "liveText": "Jogar na tela da turma com todos."
+          "liveText": "Jogar na tela da turma com todos.",
+          "screen": "Mostrar na minha tela",
+          "screenText": "Abre na sua tela no Hub e só capta o nível de barulho da sala. Nada é gravado."
         }
       }
     },
@@ -17750,7 +17752,10 @@
       "favorites": "Favoritos",
       "hostLive": "Conduzir ao vivo",
       "myDeskOnly": "Minha mesa",
-      "toolLessons": "{tool}: atividades de prática"
+      "toolLessons": "{tool}: atividades de prática",
+      "quiet": "Jogos do silêncio",
+      "quietTag": "Mostrar na minha tela",
+      "quietKind": "Medidor de barulho"
     },
     "multi": {
       "select": "Selecionar"

@@ -1,8 +1,8 @@
 <script lang="ts">
 	// A student's way in: the class code their teacher gave them (it opens the teacher's question set), or practicing
 	// on their own: an activity and a level, then a fresh set of problems, never the same ones as last time.
-	import { goBack, go } from '$lib/nav.svelte';
-	import { findSet, isPreview, keep, load } from '$lib/oomba';
+	import { goBack, go, nav } from '$lib/nav.svelte';
+	import { findSet, isPreview, keep, load, studentOnly } from '$lib/oomba';
 	import { LEVELS, SET_SIZE, practiceSet, type Level } from '$lib/practice';
 	import { ACTIVITIES } from '$lib/activities';
 	import type { Activity } from '$lib/algebra';
@@ -51,7 +51,8 @@
 <div class="page">
 	<button type="button" class="brand" onclick={goBack}><Logo size={28} /> Algebra Builder</button>
 	<header class="bar">
-		<button type="button" class="btn-ghost back" onclick={goBack}>← Back</button>
+		<!-- (on the student path with nothing before it there is no Back: the chooser is not theirs) -->
+		{#if nav.back.length || !studentOnly()}<button type="button" class="btn-ghost back" onclick={goBack}>← Back</button>{/if}
 		<h1>Let’s build some algebra</h1>
 	</header>
 

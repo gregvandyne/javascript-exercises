@@ -7101,7 +7101,9 @@
           "hand": "發下去",
           "handText": "全班、一個小組或幾張桌子。",
           "live": "現場主持",
-          "liveText": "在班級螢幕上和大家一起玩。"
+          "liveText": "在班級螢幕上和大家一起玩。",
+          "screen": "在我的螢幕上顯示",
+          "screenText": "會在 Hub 中你的螢幕上開啟，只偵測教室有多吵，不會錄下任何聲音。"
         }
       }
     },
@@ -17748,7 +17750,10 @@
       "favorites": "我的最愛",
       "hostLive": "直播主持",
       "myDeskOnly": "我的書桌",
-      "toolLessons": "{tool}:練習活動"
+      "toolLessons": "{tool}:練習活動",
+      "quiet": "安靜遊戲",
+      "quietTag": "在我的螢幕上顯示",
+      "quietKind": "噪音計"
     },
     "multi": {
       "select": "選取"

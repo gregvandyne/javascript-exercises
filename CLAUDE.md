@@ -33,6 +33,11 @@ Oomba really does, so the two move in sync.
     assign from the chat is one card where the teacher picks who (Whole class, a group, some students) and a due day;
     Cancel takes the card away; names never reach the AI. Build cards have Open in Hub; guidance points there instead of
     sending a teacher to another page to use a build with the class.
+  - students never get the teacher path (docs/decisions.md "Games: a student never gets the teacher path (1 Dec
+    2026)"): a game with a "Who's playing? I'm a student / I'm a teacher" chooser (Arithmetic Lab, Algebra Builder,
+    Time Master) reads `BRB.asStudent` (a signed-in student, a lesson step or Hub handout) and opens at the student's
+    screen with no way to the teacher's; the server refuses a student's set saving there. A new game with such a
+    chooser does the same.
 - The guidance: `server/builder/*-rules.js` (generated from the `docs/*-api.md` builder sections), `plan.js`
   (HELP_BRIEF, the briefs), `prompt.js`, and the chat's system prompt and tool descriptions
   (`server/services/companion*.js`, `companion-actions/`).

@@ -1577,6 +1577,9 @@ const PL = gamePlayer({
   // and the full catalog"; a desk's look opens that tool's live room as its host the same way: lk:<session>)
   find: id => {
     if (/^lk:[A-Za-z0-9_-]{1,40}$/.test(id)) return { href: `/manipulatives#live/${id.slice(3)}`, title: tw('roomTitle'), icon: '🧮' };
+    // a quiet game (a classroom noise meter) on the teacher's own screen: its play page, which listens after a tap there
+    // (docs/decisions.md "Hub: the quiet games on my screen")
+    if (/^quiet:[a-z0-9-]{1,40}$/.test(id)) { const c = document.querySelector(`[data-hrquiet="${id.slice(6)}"]`); return { href: `/play/${id.slice(6)}`, title: c ? c.querySelector('.hr-itemt')?.textContent || '' : '', icon: (c && c.dataset.icon) || '🤫' }; }
     // a game's door (Atlas Quest's Live games card: Play, Host live, Build a lesson), opened to try, never assigned
     if (/^door:[a-z0-9-]{1,40}$/.test(id)) { const c = document.querySelector(`[data-hrdoor="${id.slice(5)}"]`); return c ? { href: `/play/${id.slice(5)}`, title: c.querySelector('.hr-itemt')?.textContent || '', icon: c.dataset.icon || '🎮', badge: th('my.previewNote') } : null; }
     // (a card from My desk is a preview: nothing is assigned or saved, and the bar says so)
@@ -1586,6 +1589,16 @@ const PL = gamePlayer({
   // the door's Host live: this class's live layer (public/js/homeroom-livegame.js), the class already chosen
   hostLive: mode => { if (LGH) LGH.open(`/live?mode=${encodeURIComponent(mode)}&class=${encodeURIComponent(D.classId)}`); },
 });
+// A quiet game's card (Show on my screen): over the board, full screen from its own bar; never handed out.
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-hrquiet]');
+  if (!b || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault(); e.stopPropagation();
+  if (b.closest('.hr-cselecting')) { toast(th('liveNotSelect')); return; }
+  b.closest('.sheet-bg')?.querySelector('.close')?.click();
+  if (HUB && HUB.overlay() && HUB.cur()) HUB.set('', { save: false });
+  PL.open(`quiet:${b.dataset.hrquiet}`);
+}, true);
 // A Live games card that opens a game's door (Atlas Quest): the game over the board, where its first screen asks what
 // for (Play, Host live, Build a lesson). Not while selecting several (a door can't be handed out).
 document.addEventListener('click', e => {
@@ -1720,7 +1733,7 @@ function start() {
     document.addEventListener('oomba:live', e => { const d = e.detail || {}; if (!d.classId || d.classId === D.classId) LGH.refresh(); });
   }
   // Open in Hub from the chat (?use=, 'oomba:hub') and My library's new builds, New first (public/js/homeroom-use.js)
-  if (!AIDE) hubUse({ classId: D.classId, panel: $('hr-panel'), aide: AIDE, setPick: p => { if (HUB && !HUB.overlay()) HUB.set('lessons', { save: false }); setPick(p); }, toolStart, stage: pick => stagePick({ id: pick }),
+  if (!AIDE) hubUse({ classId: D.classId, panel: $('hr-panel'), aide: AIDE, quiet: slug => PL.open(`quiet:${slug}`), setPick: p => { if (HUB && !HUB.overlay()) HUB.set('lessons', { save: false }); setPick(p); }, toolStart, stage: pick => stagePick({ id: pick }),
     hostLive: id => { if (LGH) { liveAsked = true; LGH.openSoon(liveHref(`game=${id}`, D.classId)); } else toast(th('lib.noLive'), { bad: true }); } });
   PL.sync();   // a game the address names (#play=<card>): open over the board
   if (!AIDE) HLP.notes();   // what a sub did, until Got it

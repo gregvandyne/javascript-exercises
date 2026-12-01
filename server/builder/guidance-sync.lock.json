@@ -279,7 +279,7 @@
   },
   "tool-arithmetic-lab": {
    "tools/box-by-box/build.mjs": "0324d2a7d2a59ec2",
-   "tools/box-by-box/src/App.svelte": "f9de15a1d26300c5",
+   "tools/box-by-box/src/App.svelte": "9c8c4c8d8fcc7ee8",
    "tools/box-by-box/src/app.css": "13bcd8f45fa08356",
    "tools/box-by-box/src/i18n/ar.json": "751c4e32b29fed18",
    "tools/box-by-box/src/i18n/de.json": "4ac80514b939f7f4",
@@ -316,9 +316,9 @@
    "tools/box-by-box/src/lib/logic.ts": "76ee3a3f53a911fd",
    "tools/box-by-box/src/lib/methods.ts": "4f242ae4ddea5540",
    "tools/box-by-box/src/lib/name.ts": "8f5e4c43a53792de",
-   "tools/box-by-box/src/lib/nav.svelte.ts": "51932dd039c1eb75",
+   "tools/box-by-box/src/lib/nav.svelte.ts": "bc38cabe689c0176",
    "tools/box-by-box/src/lib/numbers.ts": "e7d0d95dcbc1b850",
-   "tools/box-by-box/src/lib/oomba.ts": "f560b9c324a696cb",
+   "tools/box-by-box/src/lib/oomba.ts": "a52eebc5eaa8c29d",
    "tools/box-by-box/src/lib/practice.ts": "558b0e4f14686f24",
    "tools/box-by-box/src/lib/qr.ts": "bf2900f590b7147e",
    "tools/box-by-box/src/lib/speech.ts": "f4c7eb9f59160acc",
@@ -330,12 +330,12 @@
    "tools/box-by-box/src/pages/Player.svelte": "251ad664e6109e0a",
    "tools/box-by-box/src/pages/Sheets.svelte": "f4d6ef557590c216",
    "tools/box-by-box/src/pages/Start.svelte": "16812bd899859355",
-   "tools/box-by-box/src/pages/Student.svelte": "55352cdc2cadcc0c"
+   "tools/box-by-box/src/pages/Student.svelte": "1adbbfe0572e20a4"
   },
   "tool-algebra-builder": {
    "tools/algebra-builder/build.mjs": "7dfe2e0c66e08890",
    "tools/algebra-builder/index.html": "661de70aa1518001",
-   "tools/algebra-builder/src/App.svelte": "ebdf899ca05e4f1e",
+   "tools/algebra-builder/src/App.svelte": "d0063dead7984851",
    "tools/algebra-builder/src/app.css": "45867a8034e75fdc",
    "tools/algebra-builder/src/lib/Activity.svelte": "3b596844e25155ab",
    "tools/algebra-builder/src/lib/ActivityPicture.svelte": "84c4dbcf2988866b",
@@ -351,8 +351,8 @@
    "tools/algebra-builder/src/lib/hints.ts": "4215e6359d369ed7",
    "tools/algebra-builder/src/lib/mat.ts": "412a9364814cbe2a",
    "tools/algebra-builder/src/lib/math.ts": "69479853b47d7e1b",
-   "tools/algebra-builder/src/lib/nav.svelte.ts": "e4f871537f85491d",
-   "tools/algebra-builder/src/lib/oomba.ts": "01e941507a239042",
+   "tools/algebra-builder/src/lib/nav.svelte.ts": "f4aeb0228fcf9f08",
+   "tools/algebra-builder/src/lib/oomba.ts": "b882cbd4a0e5966f",
    "tools/algebra-builder/src/lib/practice.ts": "03e99bac9b1cf8eb",
    "tools/algebra-builder/src/lib/qr.ts": "bf2900f590b7147e",
    "tools/algebra-builder/src/lib/settings.ts": "77877717dced9304",
@@ -360,15 +360,15 @@
    "tools/algebra-builder/src/pages/About.svelte": "2122d8eed8b94095",
    "tools/algebra-builder/src/pages/Home.svelte": "dc1c466163e13105",
    "tools/algebra-builder/src/pages/MySets.svelte": "fb5cb5c73ad26433",
-   "tools/algebra-builder/src/pages/Play.svelte": "643170a48fbb669b",
+   "tools/algebra-builder/src/pages/Play.svelte": "7739f96a28fb29ad",
    "tools/algebra-builder/src/pages/SetBuilder.svelte": "c7031ec228e87135",
-   "tools/algebra-builder/src/pages/SetPlay.svelte": "ba951fba6e8ab9d9",
+   "tools/algebra-builder/src/pages/SetPlay.svelte": "d2177acd18af5122",
    "tools/algebra-builder/src/pages/Start.svelte": "f64a38ae11e34edd",
-   "tools/algebra-builder/src/pages/Student.svelte": "7030acfba269e1a4"
+   "tools/algebra-builder/src/pages/Student.svelte": "00fe32a1b738cbed"
   },
   "tool-time-master": {
    "tools/time-master/build.mjs": "5ff8c81caab63114",
-   "tools/time-master/src/app.js": "5d52224b8712dd1a",
+   "tools/time-master/src/app.js": "36d82aebc9c95775",
    "tools/time-master/src/art.js": "fc05e2e36f41a52b",
    "tools/time-master/src/core.js": "3eddca03b5dd4da2",
    "tools/time-master/src/i18n/ar.json": "076e216041d252fa",
@@ -969,11 +969,11 @@
    "server/services/companion-book.js": "6827cca280eefd97",
    "server/services/companion-build.js": "69955771e8ff5cd1",
    "server/services/companion-games.js": "12a3d55c70aa7468",
-   "server/services/companion-help.js": "74d6dbaa188d0e6d",
-   "server/services/companion-make.js": "f3c0c6f5b5a44894",
+   "server/services/companion-help.js": "dbcf41bb6102c121",
+   "server/services/companion-make.js": "6e5009781da02e9c",
    "server/services/companion-settings.js": "7f7fa612b47a17e9",
    "server/services/companion-tools.js": "773929420c76107f",
-   "server/services/companion.js": "0e69cdb76178c82d"
+   "server/services/companion.js": "105e61067ff90ad6"
   },
   "chat-acts-on": {
    "server/routes/game-folders.js": "ed1e9a6685a15b62",

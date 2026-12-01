@@ -188,7 +188,9 @@ test('the teacher: Choose a book, hand it out, the board\'s step, Today, the 3 n
   for (let p = 1; p <= 3; p++) HR.progress(kids[3], cls, dev.id, { page: p });
   HR.handOutReading(teacher, cls, { bookId: '', to: { kind: 'all' }, title: 'Read a book' });
   await page.reload(); await page.waitForSelector('.hr-desk .hr-rdc');
-  assert.match(await page.locator(`.hr-desk[data-sid="${kids[3].id}"] .hr-rdc`).first().textContent(), /Reading p\. 3/);
+  // (the tile lists what is not done newest first (homeroom.js deskFirst), so "Read a book", handed out after, comes before
+  // Dev's book: his book's own card says where he is)
+  assert.match(await page.locator(`.hr-desk[data-sid="${kids[3].id}"] .hr-rdc`, { hasText: bookB.title }).first().textContent(), /Reading p\. 3/);
   assert.match(await page.locator(`.hr-desk[data-sid="${kids[0].id}"]`).textContent(), /Done/);
   await shot(page, 'teacher-board-1366');
   // Today at a glance: each Reading handout's students, alphabetical, with their step and score

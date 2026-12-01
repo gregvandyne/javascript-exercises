@@ -8051,7 +8051,9 @@
           "hand": "Hand out",
           "handText": "Pick the whole class, a group or some desks.",
           "live": "Host live",
-          "liveText": "Play it on the class screen with everyone."
+          "liveText": "Play it on the class screen with everyone.",
+          "screen": "Show on my screen",
+          "screenText": "It opens on your screen in the Hub and hears only how loud the room is. Nothing is recorded."
         }
       }
     },
@@ -19358,7 +19360,10 @@
       "seeAll": "See all {count}",
       "fewer": "Show fewer",
       "buildLesson": "Build an activity",
-      "buildLessonText": "Make your own in the Builder"
+      "buildLessonText": "Make your own in the Builder",
+      "quiet": "Quiet games",
+      "quietTag": "Show on my screen",
+      "quietKind": "Noise meter"
     },
     "studentDraw": {
       "savedOn": "Students can draw on the room",

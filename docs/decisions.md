@@ -20087,6 +20087,82 @@ something like that. You should also be able to add these to your library."
   My library, pruning, account deletion), tests/unit/hub-files-browser.test.js (drop a PDF, pages, class screen, Add to
   my library and open again; Upload from your computer with a Word file and a picture; PowerPoint and a wrong type).
 
+## Chat: the app's lead line said once (1 Dec 2026)
+
+The owner asked the Oomba chat about a student's progress in a class with no students. The reply said it twice: "4B
+Math has no students yet, so there's no progress to report. This class has no students yet, so there's no progress to
+show for Johnny or anyone else. I also never see students' names. Once students are added, ..." The first sentence is
+the app's own lead line (services/companion.js `lead()`, shown before Oomba's answer); the tool's note said "The app
+already said so first", and the model restated it anyway.
+- **The lead stays; the restatement goes.** The lead is the app's accurate, translated fact. After the answer, guardReply
+  runs `withoutRestated` (services/companion-make.js) for each lead shown in the same reply: an answer sentence that
+  only states the same fact again is taken out. Per lead kind, in the answer's language (all 12 locales) or English:
+  `empty` (classProgress and givePoint in a class with no students): the class has no students; `noWork`: nothing
+  assigned yet; `count`: points go one at a time; `off:<id>`: that activity (named by its title) is turned off.
+- **Conservative.** Never taken out: a list item, a link, a question, a sentence over 220 characters, or one with words
+  that add something (once, when, add, invite, open, tap, ask, code, try, similar, instead, and the same in each
+  language). So "Once students are added, ask about a student and I'll show their progress." and the steps stay. An
+  answer with no lead is never touched. The older rule stays as it was: an `off:` or `count` lead is left out when the
+  English answer already says it (that check runs first; a lead it keeps is never dropped by the new one).
+- **Notes.** The tool notes and the prompt's Points and Progress lines now say "The app already said so in its own line
+  above your answer: do not repeat or rephrase it" instead of "The app already said so first".
+- **Hidden names, only when it matters.** The prompt's names line: say that students' names are hidden only when it
+  clears up a misunderstanding (the teacher expects Oomba to know, find or say a student by name), in a few words, once;
+  never volunteered. The scrub and the placeholders are unchanged.
+- No new strings. Tests: tests/unit/companion-lead-once.test.js (the owner's case, noWork, points in an empty class,
+  answers in Spanish, German, Japanese and French, a turned-off activity, answers left untouched, every lead kind kept).
+
+## Games: a student never gets the teacher path (1 Dec 2026)
+
+Staging QA: a teacher handed Arithmetic Lab out from the Hub; the student's desk opened `/play/arithmetic-lab?lesson=…&in=hr`
+and the game landed on "Who's playing? I'm a student / I'm a teacher", so a signed-in student was offered the teacher's
+Set up. Root cause: the game chose its first screen from its own launch data only (a question set's link, or an
+Assign button's `mode=assign`); a plain handout or assignment of the game carries neither, and the frame told the game
+nothing about who was playing, so it always asked.
+- **The frame says so: `BRB.asStudent`** (docs/sdk.md "Who's playing"). routes/games.js sets `INIT.asStudent` for a
+  signed-in student (services/schools.js `isStudentViewer`: a school account, or a student of a school or a class who is
+  not staff anywhere, not a grown-up and did not sign up as a teacher), for any game opened from a student's lesson step
+  (an assignment, or a Hub handout: the play page's token carries `as`), for a game inside Homeroom (`?in=hr`) opened by
+  anyone who is not a teacher or a grown-up, and for the Studio's "As a student". A guest, a signed-out player, a teacher
+  (previewing too, the Hub's board included) and a family grown-up keep the chooser: for them it is a real question.
+- **The games with the chooser follow it.** Arithmetic Lab (tools/box-by-box), Algebra Builder (tools/algebra-builder)
+  and Time Master (tools/time-master) open at the student's own screen (a class code, or practising alone; Time Master's
+  title shows Levels and the class code, no Who's playing? and no I'm a teacher). Their navigation (lib/nav.svelte.ts;
+  Time Master's showEditor and showSheets) turns every teacher screen (the chooser, the activities list, the editor,
+  the set builder, My worksheets) into the student's screen, and the student's Back is gone when there is nothing
+  before it, so no button leads to the teacher's path. Every other game was walked: the "Make your own" games
+  (Crossword, Word Hunt, Atlas Quest, Flashcards, Typing Zoo) were already gated by `BRB.canMake` on the server, Mistake
+  Hunt's teacher tools by `BRB.proofAi`, and a classroom activity's by `BRB.canTeach`; Footy Tycoon's "Who's playing?" is
+  team names.
+- **The server agrees.** In those three games a student's `POST /api/games/:id/sets` and the "My worksheets" calls
+  answer 403 `notAllowed` (routes/games.js `CHOOSER_GAMES`), and `BRB.canSaveSet` is false for them; assigning was
+  already school staff only (`BRB.canAssign`, `mode=assign`).
+- **Guidance.** CLAUDE.md, the prompt's Assign cards line, the assign-game and hub-handout how-tos, the Builder's
+  prompt (no chooser of its own; BRB.asStudent), docs/sdk.md. Tests: tests/unit/student-path.test.js (the frame's flag,
+  the refusals), tests/unit/student-path-browser.test.js (each of the three games handed out from the Hub to a student,
+  in Chromium: the student's screen, never the teacher's; the chooser kept for a teacher and a signed-out player).
+
+## Hub: the quiet games on my screen (1 Dec 2026)
+
+The owner: "Just allow them to open any of the quiet games in the hub." The quiet games are the classroom noise meters
+(services/mic-games.js MIC_GAMES: Remi's Quiet Meadow, Quiet Bounce, Popcorn Hush). Assign stays as it is.
+- **In the Hub.** The Activities drawer lists them under Teaching tools, Quiet games, each with "Show on my screen"
+  (routes/homeroom.js deskLists `quiet`, the card `data-hrquiet`). A tap opens the game's own play page over the board in
+  the Hub's game layer (public/js/homeroom-player.js, `quiet:<slug>`), on the teacher's own screen: never handed out,
+  never on a student's device. Full screen is the play page's own; on the class screen, the teacher's Hub is what the
+  room sees (the projector view does not run it: a second screen would be a second microphone).
+- **The microphone stays where mic-games.js keeps it.** Only the play page listens, after the teacher's tap, for how loud
+  the room is, one number at a time to the game; nothing is recorded, stored or sent. The game frame inside stays opaque
+  with `microphone=()`, exactly as before. What changed is the Hub page's own header, for the class's teachers only:
+  `microphone=(self)` (mic-games.js MIC_POLICY), so it may pass the microphone on to the same-site play page in its game
+  layer (`allow="microphone"`); the Hub itself never asks for it. Teacher-plan teachers already had `microphone=(self)` on
+  the Hub (the chat's tap to speak); an aide's or a substitute's Hub page keeps the site's `microphone=()`.
+- **The chat.** A quiet game's card (searchGames `quiet`) has Open in Hub with one choice, Show on my screen (the
+  Open in Hub path's how `screen`: public/js/homeroom-use.js opens it in place or via ?use=game:<slug>:screen); still no
+  Hand out. The prompt and the hub-quiet how-to say so.
+- Tests: tests/unit/hub-quiet-browser.test.js (each of the three opens in the Hub's layer as its play page; the Hub's
+  header, the play page's and the game frame's: the microphone on the play page only; the chat card).
+
 ## Chat knowledge audit (1 Dec 2026)
 
 The owner: "Make sure that the oomba chat is fully up to date on how the app works and is configured." Teachers use the
@@ -20117,7 +20193,8 @@ canUse, aides and sub links), and the limits (chat attachments, Hub files).
   Hub files, Arithmetic Lab and Algebra Builder handed out, the activity cards (Play, Open in Hub, Assign; Atlas Quest's
   live version), live setup in the chat, the names setting, the Class screen tabs, the students' Home, Study tools and
   Me, the class goal from zero, the Builder's timer dropdowns (Builder guidance), the SEO tool pages (not chat
-  guidance). Left as it is: "Oomba Live: Brain Board" in the build card's no-live reply (still the app's own words).
+  guidance), and, after merging main, the quiet games' Show on my screen (hub-quiet, now in the prompt's Hub how-to
+  list), a student never getting the teacher path (now also in student-desk) and the lead line said once. Left as it is: "Oomba Live: Brain Board" in the build card's no-live reply (still the app's own words).
 - **The guard.** tests/unit/companion-knowledge.test.js: every page a how-to links to, and every address the guidance
   names in words (/hr, /join, /home...), is a GET route the server declares (read from server/routes); every UI name
   the guidance writes in plain words after tap or before tab, drawer, card, button, widget, scoreboard or menu is a real
