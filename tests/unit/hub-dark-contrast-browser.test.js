@@ -110,6 +110,9 @@ for (const scheme of ['dark', 'light']) {
       const D = await open(kids[0], `/class/${cls.id}/desk`, vp, scheme);
       await D.page.waitForSelector('#hd-lgbar [data-lgjoin]', { timeout: 15000 });
       await readable(D.page, ['#hd-lgbar [data-lgjoin]'], `${tag} desk Join`);
+      // green in both themes (the owner chose it, 1 Dec 2026): the accent face, the same as --accent
+      const face = await D.page.evaluate(() => { const b = document.querySelector('#hd-lgbar [data-lgjoin]'), a = document.createElement('i'); a.style.color = 'var(--accent)'; document.body.append(a); const want = getComputedStyle(a).color; a.remove(); return [getComputedStyle(b).backgroundColor, want]; });
+      assert.equal(face[0], face[1], `${tag}: Join is green`);
       // hovered: the accent face, and Ink on it
       await D.page.hover('#hd-lgbar [data-lgjoin]'); await D.page.waitForTimeout(250);
       const [hov] = await contrasts(D.page, '#hd-lgbar [data-lgjoin]');

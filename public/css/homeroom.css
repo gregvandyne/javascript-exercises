@@ -156,8 +156,11 @@ main.rm-main>#homeroom{flex:1 1 auto;min-height:0;display:flex;flex-direction:co
    face, which wins over .btn-primary's accent, so its text follows the card too: --text, the same Ink as --on-accent in
    light mode, Cream in dark (on-accent's Ink on the dark card was 1.1:1). Hovered, it takes .btn-primary's accent face
    and so on-accent's Ink again. */
-.hr-chunk.btn-primary{color:var(--text)}
-.hr-chunk.btn-primary:not(.on,[aria-pressed="true"]):hover{color:var(--on-accent)}
+/* A primary chunk (Join, Allow, Hand out, Print cards, Next, ...) is the green accent pill in both themes (the owner chose
+   green, 1 Dec 2026), Ink on --accent (8.9:1); the tool bar's Start with my class keeps its own black (.hr-startboard). */
+.hr-chunk.btn-primary{background:var(--accent);border-color:var(--accent-press);color:var(--on-accent);box-shadow:0 3px 0 var(--accent-press)}
+.hr-chunk.btn-primary:not(.on,[aria-pressed="true"],.hr-startboard,:disabled):hover{background:var(--accent-hover);color:var(--on-accent)}
+.hr-chunk.btn-primary:active{box-shadow:0 1px 0 var(--accent-press)}
 .hr-chunk[aria-pressed="true"],.hr-chunk.on{background:var(--text);border-color:var(--text);color:var(--card);box-shadow:0 3px 0 #000}
 .hr-morewrap{position:relative}
 /* placed by public/js/popover-place.js (fixed, by its button, always inside the screen); this is where it starts */
