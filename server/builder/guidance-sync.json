@@ -73,7 +73,7 @@
       "id": "chat-actions",
       "watch": ["server/services/companion*.js", "server/services/companion-actions/**"],
       "guidance": ["server/services/companion.js (the system prompt and TOOLS)", "server/services/companion-*.js and companion-actions/*.js (each tool's description)"],
-      "note": "Prompt and tools say what the chat does. Build card: steps, Play full screen, Studio, Open in Hub; startBuild asks only what is missing. Hub: dock, drawer, board tools, hub-* how-tos. Words: activity, set, lesson plan, worksheet. Class goals. Student-* how-tos. One Assign card. Activity cards: Play, Open in Hub, Assign. Live starts in the Hub; its setup is asked in the chat card. Answers held only if unsafe."
+      "note": "Prompt and tools say what the chat does. Build card: steps, Play full screen, Studio, Open in Hub; startBuild asks only what is missing. Hub: dock, drawer, board tools, hub-* how-tos. Words: activity, set, lesson plan, worksheet. Class goals. Student-* how-tos. One Assign card. Activity cards: Play, Open in Hub, Assign. Live: set up in the chat card, opens in the Hub. Answers held only if unsafe."
     },
     {
       "id": "chat-acts-on",

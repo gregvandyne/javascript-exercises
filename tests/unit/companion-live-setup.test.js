@@ -163,7 +163,7 @@ test('the room opens in the class\'s Hub with no setup layer; the Hub\'s own lay
   // The chat's activity cards: Open in Hub's Host live is the chat's own setup card, never the Hub's setup layer.
   const ca = fs.readFileSync('public/js/companion-assign.js', 'utf8');
   assert.match(ca, /h === 'live' && item\.turn \? `data-c="act" data-act="hostLiveCard"/);
-  assert.match(cj, /noHand: liveOnly, turn: x\.id \}/);
+  assert.match(cj, /noHand: liveOnly \|\| !!c\.noHand, turn: x\.id \}/);
 });
 
 test('Host live on an activity card: the setup card at once, for that activity; one that cannot be played live says so', async () => {
