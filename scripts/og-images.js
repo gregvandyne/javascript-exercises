@@ -1,5 +1,5 @@
 // Share pictures (Open Graph / Twitter cards, 1200x630) for the home page, /teachers, the parent pages and each launch
-// game: public/og/site.jpg, teachers.jpg, teachers-live.jpg, teachers-host.jpg, plans.jpg, parents.jpg, parents-<guide>.jpg, ages-<min>-<max>.jpg, research.jpg, compliance.jpg and <slug>.jpg. Built from the brand (server/views/brand.js, the
+// game: public/og/site.jpg, teachers.jpg, teachers-live.jpg, teachers-host.jpg, teachers-manipulatives.jpg, teachers-figures.jpg, teachers-class-screen.jpg, plans.jpg, parents.jpg, parents-<guide>.jpg, ages-<min>-<max>.jpg, research.jpg, compliance.jpg and <slug>.jpg. Built from the brand (server/views/brand.js, the
 // Bricolage font, the brand colors) and the launch games' cover screenshots (public/covers, `npm run covers`); the teacher
 // cards show the real screens of the teaching tools instead (public/img/how, `npm run how-shots`). No prices on any card.
 // Never made for a game a child built: those pages are not indexed and show no share picture.
@@ -70,6 +70,11 @@ const CARDS = [
     { file: 'teachers.jpg', kicker: 'For teachers', h1: 'One screen to run your class. Games to make it stick.', pills: ['Class dashboards', 'Math manipulatives', 'Live games'], lap: 'dash-teacher', phone: 'dash-student', url: 'oomba.ai/teachers' },
     { file: 'teachers-live.jpg', kicker: 'Live activities in the Hub', h1: 'Start a live activity from your class Hub. Everyone plays together.', pills: ['Code or QR', 'Any device', 'Grades K–8'], h1Size: 46, lap: 'hub-live', phone: 'live-play', side: true, url: 'oomba.ai/teachers/live' },
     { file: 'teachers-host.jpg', kicker: 'Host a live activity', h1: 'Open your class Hub, start a live activity, play together.', pills: ['Code or QR', 'Any device', 'Grades K–8'], h1Size: 50, lap: 'hub-pick', phone: 'live-play', side: true, url: 'oomba.ai/teachers/host' },
+    // The public tool pages (routes/teachers.js toolPage): what each tool's page leads with, the tool on a laptop and a
+    // student's (or the teacher's) phone beside it.
+    { file: 'teachers-manipulatives.jpg', kicker: 'Free for every teacher', h1: 'Hands-on math tools on the board and every desk.', pills: ['Base ten', 'Fraction bars', 'Live rooms'], h1Size: 50, lap: 'tools-live', phone: 'tools-student', side: true, url: 'oomba.ai/teachers/manipulatives' },
+    { file: 'teachers-figures.jpg', kicker: 'Free for every teacher', h1: 'Worksheets and tests with figures drawn to scale.', pills: ['Answer keys', 'Print or assign'], h1Size: 46, lap: 'tools-figures', phone: 'tools-figures', side: true, url: 'oomba.ai/teachers/figures' },
+    { file: 'teachers-class-screen.jpg', kicker: 'Comes with every class', h1: 'Your class dashboard on the board.', pills: ['Timers', 'The schedule', 'Class jobs'], lap: 'dash-teacher', phone: 'dash-student', side: true, url: 'oomba.ai/teachers/class-screen' },
     { file: 'plans.jpg', kicker: 'Plans for teachers and schools', h1: 'Free for every class. More when you want it.', pills: ['Free plan', 'Teacher plan', 'Schools and districts'], lap: 'teachers-gradebook', phone: 'teachers-student', url: 'oomba.ai/plans' },
   ].map(c => ({ file: c.file, html: page(`<div class="card screens"><div>${brand()}<span class="kicker">${esc(c.kicker)}</span><h1${c.h1Size ? ` style="font-size:${c.h1Size}px"` : ''}>${esc(c.h1)}</h1><div class="pills">${c.pills.map(p => `<span>${esc(p)}</span>`).join('')}</div></div>
     <div class="shots${c.side ? ' side' : ''}"><img class="lap" src="${how(c.lap, 'desk')}" alt=""><img class="ph" src="${how(c.phone, 'phone')}" alt=""></div><p class="url">${esc(c.url)}</p></div>`) })),

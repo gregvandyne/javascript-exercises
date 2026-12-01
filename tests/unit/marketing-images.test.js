@@ -89,12 +89,13 @@ test('the screenshots come in the page\'s theme: the Hub\'s dark capture on the 
   assert.match(fs.readFileSync(path.join(ROOT, 'public/js/app.js'), 'utf8'), /source\[data-scheme="dark"\]/);
 });
 
-test('the share pictures: /teachers/live and /teachers/host have their own, /plans too while it is public', async () => {
+test('the share pictures: /teachers/live, /teachers/host and the tool pages have their own, /plans too while it is public', async () => {
   assert.match(await get('/teachers/live'), /<meta property="og:image" content="[^"]*\/og\/teachers-live\.jpg">/);
   assert.match(await get('/teachers/host'), /<meta property="og:image" content="[^"]*\/og\/teachers-host\.jpg">/);
+  for (const slug of ['manipulatives', 'figures', 'class-screen']) assert.match(await get(`/teachers/${slug}`), new RegExp(`<meta property="og:image" content="[^"]*/og/teachers-${slug}\\.jpg">`), slug);
   paid(true);
   assert.match(await get('/plans'), /<meta property="og:image" content="[^"]*\/og\/plans\.jpg">/);
-  for (const f of ['teachers', 'teachers-live', 'teachers-host', 'plans']) {
+  for (const f of ['teachers', 'teachers-live', 'teachers-host', 'teachers-manipulatives', 'teachers-figures', 'teachers-class-screen', 'plans']) {
     const file = path.join(ROOT, 'public/og', `${f}.jpg`);
     assert.ok(fs.existsSync(file), f);
     assert.ok(fs.statSync(file).size < 200 * 1024, `${f}.jpg under 200 KB`);
