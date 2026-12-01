@@ -20216,3 +20216,6 @@ canUse, aides and sub links), and the limits (chat attachments, Hub files).
   the guidance writes in plain words after tap or before tab, drawer, card, button, widget, scoreboard or menu is a real
   en.json label as teachers see it; the stale names above stay out; the student-view and settings how-tos exist. On the
   guidance before this audit it fails on "Points for each student" and "lesson library". No new strings.
+
+## Chat: quiet games can be assigned; no reminders of earlier cards (1 Dec 2026)
+A staging recheck found Oomba saying Popcorn Hush "can't be handed out to students or hosted live" while its card offers Assign (the owner kept Assign for the quiet games). It also tacked on "If you still want the live quiz, use the card above" from an earlier turn. The prompt now says the quiet games are never handed out but can still be assigned, and that Oomba answers only the current question, never reminding the teacher of an earlier card or offer unless they ask.
