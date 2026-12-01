@@ -208,8 +208,14 @@ export function classRoom(ctx) {
     // (the bubble also moves without telling: minimized to its pill it slides to just above the dock once the Hub has
     // laid out again; the staging recheck of #822 found the pill over the strip's end. So measure again every second
     // while the room shows: a few rectangles, the variables written only when they change)
-    clearInterval(S.insetI); S.insetI = setInterval(inset, 1000);
+    clearInterval(S.insetI); clearTimeout(S.refitT); S.insetI = setInterval(inset, 1000);
     if (window.ResizeObserver) { const o = new ResizeObserver(inset); o.observe(dock); o.observe(el); S.hostObs.push(o); }
+    // (the room's width changes with the drawer, not the window: fit the dock again then, so a narrow room gets the
+    // compact dock at once. The staging recheck of #826 found it re-fitted only on the next redraw. The room's size
+    // never depends on the dock's contents, so this can't loop.)
+    if (window.ResizeObserver) { let w = 0, q = 0; const o = new ResizeObserver(es => { const nw = Math.round(es[0].contentRect.width); if (nw === w) return; w = nw; cancelAnimationFrame(q); q = requestAnimationFrame(() => renderDock()); clearTimeout(S.refitT); S.refitT = setTimeout(renderDock, 450); }); o.observe(el); S.hostObs.push(o); }
+    // (the dock itself slides to its new width after the drawer: fit it again once it has stopped)
+    dock.addEventListener('transitionend', e => { if (e.target === dock) renderDock(); });
     if (ctx.onShow) ctx.onShow();
   }
   function hide({ quiet = false } = {}) {
