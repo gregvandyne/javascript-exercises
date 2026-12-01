@@ -20164,3 +20164,41 @@ The owner: "Just allow them to open any of the quiet games in the hub." The quie
   Hand out. The prompt and the hub-quiet how-to say so.
 - Tests: tests/unit/hub-quiet-browser.test.js (each of the three opens in the Hub's layer as its play page; the Hub's
   header, the play page's and the game frame's: the microphone on the play page only; the chat card).
+
+## Chat knowledge audit (1 Dec 2026)
+
+The owner: "Make sure that the oomba chat is fully up to date on how the app works and is configured." Teachers use the
+Oomba chat to learn the app and to troubleshoot, including what their students see. Its knowledge (the system prompt,
+explainOomba, the tools' descriptions, the how-tos in services/companion-help.js) was checked against the app as the
+code renders it today: the teacher pages (Classroom, a class's Overview with Activities, Progress, Students and
+Settings, the Hub, the Class screen, Teaching tools, Settings) and the student pages (Home, Study tools, Me, the desk,
+/hr, /classes and / to Home), the labels in en.json, the plan and role gates (toolAccess, companionFor, the Hub's
+canUse, aides and sub links), and the limits (chat attachments, Hub files).
+- **Stale, fixed.** "the Points for each student scoreboard" (no such label: the Scoreboard widget, "Points for: Each
+  student"); a board or lesson plan made in the chat "saved in their My boards" or "their lessons", and doAction's
+  "their lesson library" (there is no lesson library: My library, Boards or Lesson plans); explainOomba's "Oomba Live
+  (host an activity for the whole class)" and "classroom dashboards" (live activities start in a class's Hub; the
+  Class screen), and the prompt's "change their classroom dashboard". explainOomba no longer repeats the prompt's What
+  students see paragraph.
+- **Missing, added.** explainOomba: who gets what (every teacher: the Hub, the Manipulatives, Figures, classes, live
+  activities; the Teacher plan or a school plan's seat: Ask Oomba, AI drafting, the daily AI builds, unlimited students;
+  school admins, co-teachers, aides, sub links) and the limits (a chat attachment: PDF of 10 pages, .docx, .txt or .md,
+  5 MB, from builder/lesson.js FILE_LIMITS; a Hub file 10 MB). The prompt's Where things are names the Live activity
+  questions card. New how-tos: student-desk (the desk, its dock, Raise hand, the notebook button and how a teacher reads
+  a notebook), student-missing (why a student can't find their work or class: To do is open work assigned to them, Hub
+  handouts are there too, the greyed desk, the class code, a new password), oomba-settings ("Hide my students' names in
+  Oomba's answers" on Settings, and the school's Oomba switches), class-screen (Projector, Edit screen, Eyes up, Push to
+  students; no date or clock in its header), live-questions (My question sets) and hub-helpers (the dock's More: Aides,
+  Sub link for today, K-2 desks, Parents' view, Students draw on the room). student-me says a guest's top bar shows
+  Sign in. The prompt points to them.
+- **Checked and right.** The Hub (search-only drawer, Start with my class, Show on my screen, saved boards, the dock),
+  Hub files, Arithmetic Lab and Algebra Builder handed out, the activity cards (Play, Open in Hub, Assign; Atlas Quest's
+  live version), live setup in the chat, the names setting, the Class screen tabs, the students' Home, Study tools and
+  Me, the class goal from zero, the Builder's timer dropdowns (Builder guidance), the SEO tool pages (not chat
+  guidance), and, after merging main, the quiet games' Show on my screen (hub-quiet, now in the prompt's Hub how-to
+  list), a student never getting the teacher path (now also in student-desk) and the lead line said once. Left as it is: "Oomba Live: Brain Board" in the build card's no-live reply (still the app's own words).
+- **The guard.** tests/unit/companion-knowledge.test.js: every page a how-to links to, and every address the guidance
+  names in words (/hr, /join, /home...), is a GET route the server declares (read from server/routes); every UI name
+  the guidance writes in plain words after tap or before tab, drawer, card, button, widget, scoreboard or menu is a real
+  en.json label as teachers see it; the stale names above stay out; the student-view and settings how-tos exist. On the
+  guidance before this audit it fails on "Points for each student" and "lesson library". No new strings.
