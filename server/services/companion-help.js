@@ -141,7 +141,7 @@ export const HELP = Object.freeze({
   // and no grade menu; it finds by name, subject, grade and kind, every word together.
   'hub-handout': { title: 'Find and hand out an activity in the Hub', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),
-    step('Tap {b:js.homeroom.hub.rail.lessons} on the rail. It has one search box and no filters: type a name, a subject (math), a grade (grade 3, 3rd or g3), or live, tools, my, board or lesson plan. Every word must match, like math grade 3. My library there has what you made: your activities, sets, lesson plans and quiz sets, and your saved boards and worksheets, which open with {b:myLibrary.act.open}.'),
+    step('Tap {b:js.homeroom.hub.rail.lessons} on the rail. It has just one search box: type a name, a subject (math), a grade (grade 3, 3rd or g3), or live, tools, my, board or lesson plan. Every word must match, like math grade 3. My library there has what you made: your activities, sets, lesson plans and quiz sets, and your saved boards and worksheets, which open with {b:myLibrary.act.open}.'),
     step('Tap an activity, then a desk, a group or {b:js.homeroom.ho.wholeClass}, or drag it there. {b:homeroom.multi.select} picks several at once.'),
   ] },
   'hub-seats': { title: 'Arrange seats in the Hub', need: 'class', when: 'hub', steps: [
