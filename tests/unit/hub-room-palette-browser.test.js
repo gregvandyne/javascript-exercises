@@ -103,6 +103,13 @@ test('the room\'s palette is never under the room dock or the chat bubble: 1280 
     // (with the drawer open at 1024 the dock's middle fits without scrolling: Bring everyone to me was half under More)
     if (tag === '1024-drawer') assert.equal(await page.evaluate(() => { const sc = document.querySelector('#hr-roomdock .hr-dockscroll'); return sc.scrollWidth <= sc.clientWidth + 2 || JSON.stringify([sc.scrollWidth, sc.clientWidth, [...sc.children].map(e => (e.dataset.rd || e.dataset.hr || e.className) + ':' + Math.round(e.getBoundingClientRect().width)), document.getElementById('hr-roomdock').getBoundingClientRect().width]); }), true, `${tag}: the dock's middle fits`);
     if (under) assert.ok(under.scRight <= under.moreLeft + 1, `${tag}: the dock's scrolling part ends before More (${JSON.stringify(under)})`);
+    // (the dock narrows with nothing the observers or transitionend see: on staging at 1024 the drawer left it
+    // unfitted. The once-a-second check fits it again)
+    if (tag === '1280') {
+      await page.evaluate(() => { document.getElementById('hr-roomdock').style.maxWidth = '560px'; });
+      await page.waitForFunction(() => { const sc = document.querySelector('#hr-roomdock .hr-dockscroll'); return sc && sc.scrollWidth <= sc.clientWidth + 2; }, null, { timeout: 2500 });
+      await page.evaluate(() => { document.getElementById('hr-roomdock').style.maxWidth = ''; });
+    }
     const hits = await paletteHits(page);
     assert.ok(hits.length >= 8, `${tag}: the palette's items (${hits.length})`);
     assert.deepEqual(hits.filter(h => !h.endsWith(': top')), [], `${tag}: every palette item on top`);

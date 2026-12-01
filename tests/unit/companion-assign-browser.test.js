@@ -309,3 +309,18 @@ test('Open in Hub stays on one line in the card\'s grid: English, German and Fre
     }
   }
 });
+
+test('an Oomba activity\'s card, Open in Hub, Hand out: the Hub opens with it picked in the yellow bar (not in My library)', { timeout: 120000 }, async t => {
+  if (skip) return t.skip(skip);
+  const { seed } = await import('../../scripts/seed.js');
+  seed({ quiet: true });
+  const w = world();
+  const g = q.get("SELECT id, title FROM games WHERE slug='fraction-factory' AND status='published'");
+  if (!g) return t.skip('Fraction Factory is not seeded here');
+  const { ctx, page, errors } = await pageFor({ width: 1280, height: 860 }, w, `/class/${w.cls.id}/hub?use=${encodeURIComponent(`game:${g.id}:hand`)}`);
+  await page.waitForSelector('#hr-givebar:not([hidden])', { timeout: 20000 });
+  assert.match(await page.locator('#hr-givebar').textContent(), /Fraction Factory/);
+  assert.equal(await page.locator('.toast-bad, .toast.bad').count(), 0, 'no "not here"');
+  assert.deepEqual(errors.filter(e => !/ResizeObserver/.test(e)), [], 'no page errors');
+  await ctx.close();
+});

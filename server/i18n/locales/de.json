@@ -4836,7 +4836,8 @@
         "read": "Lesen",
         "open": "Öffnen",
         "lessonKind": "CS-Quest-Stunde",
-        "genKind": "Figures-Arbeitsblatt"
+        "genKind": "Figures-Arbeitsblatt",
+        "alsoLive": "Auch live spielbar"
       },
       "dash": {
         "set": "ändern: {what}",
@@ -4983,7 +4984,9 @@
         "setGrades": "(Klassen {g})",
         "setGradesHere": "(Klassen {g}, schon zugewiesen)",
         "setHere": "(schon zugewiesen)",
-        "already": "„{title}“ ist dieser Klasse schon zugewiesen, darum wurde nichts doppelt zugewiesen."
+        "already": "„{title}“ ist dieser Klasse schon zugewiesen, darum wurde nichts doppelt zugewiesen.",
+        "cardNo": "„{title}“ kann hier nicht zugewiesen werden, daher wurde nichts zugewiesen. Frag mich, und ich sage dir, warum.",
+        "cardNeedsSet": "Um „{title}“ zuzuweisen, erstelle zuerst eine eigene Aktivität darin: Tippe auf Spielen, erstelle eine und speichere sie. Tippe dann noch einmal auf Zuweisen."
       },
       "book": {
         "adding": "Zu deinem Buch hinzufügen",
@@ -6939,7 +6942,8 @@
           "sheet": "Öffnen"
         },
         "assign": "Zuweisen",
-        "undo": "Rückgängig"
+        "undo": "Rückgängig",
+        "hub": "Im Hub"
       },
       "undoneLine": "Version {n} wurde mit Rückgängig zurückgenommen.",
       "line": "{count, plural, one {Version {n} · # Aufgabe · {keyed} mit Lösung} other {Version {n} · # Aufgaben · {keyed} mit Lösung}}",

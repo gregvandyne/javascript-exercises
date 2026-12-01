@@ -96,6 +96,7 @@ export const HELP = Object.freeze({
   'host-live': { title: 'Start a live activity', when: 'live', steps: [
     step('Open {link}. Live activities start in your class\'s Hub: it opens with the live activity ready to set up.', 'live', 'Start a live activity'),
     step('In the Hub, it is also {b:homeroom.catalog.hostAny} in the {b:js.homeroom.hub.rail.lessons} drawer, or {b:js.homeroom.hostLive} under More.'),
+    step('From an activity\'s card here in the chat: tap {b:js.companion-assign.hub.btn}, then {b:js.companion-assign.hub.game.live}.'),
     step('Pick the activity and its questions, then open the room. Your students join from their desk (no code), from the Join banner on their {b:nav.home}, or by typing a code under {b:kidHome.join.title} on {b:nav.home} or through Learn\'s {b:live.entry.join} door.'),
     step('Guests and anyone outside the class, like a guest presenter or another class, use the {b:js.homeroom-livegame.share} link, the QR code, or the code at /join.'),
     step('Results are on the class\'s Overview, under Progress, in Live activities history.'),

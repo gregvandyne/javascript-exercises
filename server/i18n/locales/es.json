@@ -4835,7 +4835,8 @@
         "read": "Leer",
         "open": "Abrir",
         "lessonKind": "Clase de CS Quest",
-        "genKind": "Hoja de Figures"
+        "genKind": "Hoja de Figures",
+        "alsoLive": "Se puede jugar en vivo"
       },
       "dash": {
         "set": "cambiarlo: {what}",
@@ -4982,7 +4983,9 @@
         "setGrades": "(grados {g})",
         "setGradesHere": "(grados {g}, ya asignado)",
         "setHere": "(ya asignado)",
-        "already": "«{title}» ya está asignado a esta clase, así que no se asignó dos veces."
+        "already": "«{title}» ya está asignado a esta clase, así que no se asignó dos veces.",
+        "cardNo": "No se puede asignar «{title}» desde aquí, así que no se asignó nada. Pregúntame y te digo por qué.",
+        "cardNeedsSet": "Para asignar «{title}», primero crea tu propia actividad en él: toca Jugar, crea una y guárdala. Después toca Asignar otra vez."
       },
       "book": {
         "adding": "Añadiendo a tu libro",
@@ -6938,7 +6941,8 @@
           "sheet": "Abrirla"
         },
         "assign": "Asignar",
-        "undo": "Deshacer"
+        "undo": "Deshacer",
+        "hub": "En el Hub"
       },
       "undoneLine": "La versión {n} se retiró con Deshacer.",
       "line": "{count, plural, one {Versión {n} · # elemento · {keyed} con respuesta} other {Versión {n} · # elementos · {keyed} con respuesta}}",

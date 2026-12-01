@@ -5,7 +5,7 @@
 //   - the page the message was sent from (the server checks it again), an attachment (a lesson plan's text, or a
 //     picture without people), web search on or off for this chat, and the microphone (tap to start, tap to stop; the
 //     words land in the box to edit; audio isn't kept);
-//   - Oomba's answers: the steps it took, game and book cards (Play, Host live, Assign), sources from the web ("Not on
+//   - Oomba's answers: the steps it took, activity and book cards (Play, Open in Hub, Assign; Read, Assign), sources from the web ("Not on
 //     Oomba"), a dashboard change to Apply (then Undo), and a hand-off card that opens the Builder or Figures with the
 //     brief filled in (the teacher presses the final button there), and a point given to a student or the whole class
 //     (the names are filled in by the server for this page only; the AI never sees them), with Undo, or a short choice
@@ -488,7 +488,7 @@ function start() {
     const n = x.note; if (!n) return '';
     const parts = [];
     if (!x.text && n.steps) parts.push(stepsHtml(n));
-    if (n.cards && n.cards.length) parts.push(`<div class="oc-cards">${n.cards.map(cardHtml).join('')}</div>`);
+    if (n.cards && n.cards.length) parts.push(`<div class="oc-cards">${n.cards.map(c => cardHtml(c, x)).join('')}</div>`);
     if (n.sources && n.sources.length) parts.push(webHtml(n.sources));
     if (n.proposal) parts.push(proposalHtml(x, n.proposal));
     if (n.handoff) parts.push(handoffHtml(x, n.handoff));
@@ -514,8 +514,19 @@ function start() {
   }
   const meta = list => `<div class="oc-meta">${list.filter(Boolean).map(m => `<span>${esc(m)}</span>`).join('')}</div>`;
   const link = (href, text, primary = false) => `<a class="btn btn-sm${primary ? ' btn-primary' : ''}" href="${esc(href)}">${esc(text)}</a>`;
-  function cardHtml(c) {
-    if (c.kind === 'game') return `<div class="oc-card"><img src="${esc(c.cover)}" alt="" width="64" height="64" loading="lazy"><div class="oc-b"><h4>${esc(c.title)}</h4>${meta([t('js.companion.card.grade', { g: c.grades }), ...(c.standards || []).slice(0, 3), t('js.companion.card.minutes', { n: c.minutes }), c.live ? L('card.live') : ''])}<p>${esc(c.summary || '')}</p><div class="oc-acts">${link(c.play, L('card.play'), true)}${link(`${c.host}${PAGE.classId ? `&class=${encodeURIComponent(PAGE.classId)}` : ''}`, L('card.host'))}${link(c.assign, L('card.assign'))}</div></div></div>`;
+  /** An activity's card (docs/decisions.md "Chat: activity cards, Play, Open in Hub, Assign (1 Dec 2026)"): Play (a
+   *  preview), Open in Hub (its choices under the card: Host live where it can be live, the live version when it has one,
+   *  and Hand out) and Assign (the chat's one Assign card, public/js/companion-assign.js). One card per activity: one
+   *  with a live version says so ("Can be played live"). A live-only activity has no Hand out and no Assign. */
+  function gameCardHtml(c, x) {
+    const liveOnly = !!c.live && !c.liveGameId, key = `${x ? x.id : ''}:g:${c.id}`;
+    const hub = c.gameId && x ? CAS.hubMenuHtml(key, { kind: 'game', id: c.gameId, live: !!(c.live || c.liveGameId), liveId: c.liveGameId || '', noHand: liveOnly }) : '';
+    const asg = !liveOnly && x ? `<button type="button" class="btn btn-sm" data-c="act" data-act="cardAssign" data-turn="${esc(x.id)}" data-v="${esc(`${c.id} ${PAGE.classId || ''}`.trim())}">${ic('🎒', 16)} ${esc(L('card.assign'))}</button>` : '';
+    const open = c.gameId && x ? CAS.hubBtnHtml(key) : link(`${c.host}${PAGE.classId ? `&class=${encodeURIComponent(PAGE.classId)}` : ''}`, L('card.host'));
+    return `<div class="oc-card oc-gcard"><img src="${esc(c.cover)}" alt="" width="64" height="64" loading="lazy"><div class="oc-b"><h4>${esc(c.title)}</h4>${meta([t('js.companion.card.grade', { g: c.grades }), ...(c.standards || []).slice(0, 3), t('js.companion.card.minutes', { n: c.minutes }), c.liveGameId ? L('card.alsoLive') : c.live ? L('card.live') : ''])}<p>${esc(c.summary || '')}</p><div class="oc-acts">${link(c.play, L('card.play'), true)}${open}${asg}</div>${hub}</div></div>`;
+  }
+  function cardHtml(c, x) {
+    if (c.kind === 'game') return gameCardHtml(c, x);
     if (c.kind === 'book') return `<div class="oc-card book">${c.cover ? `<img src="${esc(c.cover)}" alt="" width="54" height="68" loading="lazy">` : `<span class="oc-ico">${ic('📚', 32)}</span>`}<div class="oc-b"><h4>${esc(c.title)}</h4>${meta([t('js.companion.card.grade', { g: c.grade }), t('js.companion.pages', { n: c.pages })])}<div class="oc-acts">${link(c.read, L('card.read'), true)}${link(c.assign, L('card.assign'))}</div></div></div>`;
     return `<div class="oc-card"><span class="oc-ico">${ic(c.kind === 'lesson' ? '📝' : '🧮', 32)}</span><div class="oc-b"><h4>${esc(c.title)}</h4>${meta([L(c.kind === 'lesson' ? 'card.lessonKind' : 'card.genKind'), c.grades ? t('js.companion.card.grade', { g: c.grades }) : ''])}<div class="oc-acts">${link(c.href, L('card.open'), true)}</div></div></div>`;
   }
@@ -818,7 +829,7 @@ function start() {
     }
     if (act === 'rebrief') { const box = $('oc-in'); box.value = L('hand.changeText'); box.dispatchEvent(new Event('input')); box.focus(); return null; }
     try {
-      const r = await api('/api/companion/chat/act', { method: 'POST', body: { turnId: turn.id, act, ...(act === 'pick' && btn ? { pick: btn.dataset.v } : {}), ...((act === 'askPick' || act === 'actionDo' || act === 'assign' || act === 'jobRetry' || /^(book|plan|follow)[A-Z]/.test(act)) && btn && btn.dataset.v !== undefined ? { value: btn.dataset.v } : {}) } });
+      const r = await api('/api/companion/chat/act', { method: 'POST', body: { turnId: turn.id, act, ...(act === 'pick' && btn ? { pick: btn.dataset.v } : {}), ...((act === 'askPick' || act === 'actionDo' || act === 'assign' || act === 'cardAssign' || act === 'jobRetry' || /^(book|plan|follow)[A-Z]/.test(act)) && btn && btn.dataset.v !== undefined ? { value: btn.dataset.v } : {}) } });
       if (act === 'bookStart' && r.chat) { chat.took(r.chat); return null; }
       // A book deleted from the chat: its card on this page goes; on its own page, back to the books.
       if (act === 'bookDelete' && turn.note && turn.note.bookDelete) {

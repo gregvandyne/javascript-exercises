@@ -5199,7 +5199,8 @@
         "read": "Read",
         "open": "Open",
         "lessonKind": "CS Quest lesson",
-        "genKind": "Figures worksheet"
+        "genKind": "Figures worksheet",
+        "alsoLive": "Can be played live"
       },
       "dash": {
         "set": "change it: {what}",
@@ -5352,7 +5353,9 @@
         "setGrades": "(grades {g})",
         "setGradesHere": "(grades {g}, already assigned)",
         "setHere": "(already assigned)",
-        "already": "“{title}” is already assigned to this class, so nothing was assigned twice."
+        "already": "“{title}” is already assigned to this class, so nothing was assigned twice.",
+        "cardNo": "“{title}” can't be assigned from here, so nothing was assigned. Ask me and I'll tell you why.",
+        "cardNeedsSet": "To assign “{title}”, first make your own activity in it: tap Play, make one and save it. Then tap Assign again."
       },
       "book": {
         "adding": "Adding to your book",
@@ -7888,7 +7891,8 @@
           "sheet": "Open it"
         },
         "assign": "Assign",
-        "undo": "Undo"
+        "undo": "Undo",
+        "hub": "Open in Hub"
       },
       "undoneLine": "Version {n} was taken back with Undo.",
       "line": "{count, plural, one {Version {n} · # item · {keyed} with answer keys} other {Version {n} · # items · {keyed} with answer keys}}",

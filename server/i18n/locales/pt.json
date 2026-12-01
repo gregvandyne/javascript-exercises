@@ -4836,7 +4836,8 @@
         "read": "Ler",
         "open": "Abrir",
         "lessonKind": "Aula do CS Quest",
-        "genKind": "Folha do Figures"
+        "genKind": "Folha do Figures",
+        "alsoLive": "Pode ser jogado ao vivo"
       },
       "dash": {
         "set": "mudar: {what}",
@@ -4983,7 +4984,9 @@
         "setGrades": "(anos {g})",
         "setGradesHere": "(anos {g}, já atribuído)",
         "setHere": "(já atribuído)",
-        "already": "“{title}” já está atribuído a esta turma, então nada foi atribuído duas vezes."
+        "already": "“{title}” já está atribuído a esta turma, então nada foi atribuído duas vezes.",
+        "cardNo": "Não dá para atribuir “{title}” daqui, então nada foi atribuído. Pergunte e eu explico o porquê.",
+        "cardNeedsSet": "Para atribuir “{title}”, primeiro crie sua própria atividade nele: toque em Jogar, crie uma e salve. Depois toque em Atribuir de novo."
       },
       "book": {
         "adding": "Adicionando ao seu livro",
@@ -6939,7 +6942,8 @@
           "sheet": "Abrir"
         },
         "assign": "Atribuir",
-        "undo": "Desfazer"
+        "undo": "Desfazer",
+        "hub": "No Hub"
       },
       "undoneLine": "A versão {n} foi retirada com Desfazer.",
       "line": "{count, plural, one {Versão {n} · # item · {keyed} com resposta} other {Versão {n} · # itens · {keyed} com resposta}}",

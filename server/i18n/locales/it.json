@@ -4836,7 +4836,8 @@
         "read": "Leggi",
         "open": "Apri",
         "lessonKind": "Lezione CS Quest",
-        "genKind": "Scheda Figures"
+        "genKind": "Scheda Figures",
+        "alsoLive": "Si può giocare dal vivo"
       },
       "dash": {
         "set": "modificarlo: {what}",
@@ -4983,7 +4984,9 @@
         "setGrades": "(classi {g})",
         "setGradesHere": "(classi {g}, già assegnato)",
         "setHere": "(già assegnato)",
-        "already": "«{title}» è già assegnato a questa classe, quindi non è stato assegnato due volte."
+        "already": "«{title}» è già assegnato a questa classe, quindi non è stato assegnato due volte.",
+        "cardNo": "Non posso assegnare «{title}» da qui, quindi non è stato assegnato nulla. Chiedimelo e ti dico perché.",
+        "cardNeedsSet": "Per assegnare «{title}», crea prima una tua attività al suo interno: tocca Gioca, creane una e salvala. Poi tocca di nuovo Assegna."
       },
       "book": {
         "adding": "Aggiunta al tuo libro",
@@ -6939,7 +6942,8 @@
           "sheet": "Aprila"
         },
         "assign": "Assegna",
-        "undo": "Annulla"
+        "undo": "Annulla",
+        "hub": "Nel Hub"
       },
       "undoneLine": "La versione {n} è stata ritirata con Annulla.",
       "line": "{count, plural, one {Versione {n} · # elemento · {keyed} con soluzione} other {Versione {n} · # elementi · {keyed} con soluzione}}",
