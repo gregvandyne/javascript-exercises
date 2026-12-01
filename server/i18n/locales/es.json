@@ -6725,7 +6725,9 @@
       "supNone": "Sin apoyos"
     },
     "notebook": {
-      "teacherReads": "El docente de cada clase puede leer las notas de la pestaña de esa clase. Tus propias pestañas son privadas."
+      "teacherReads": "El docente de cada clase puede leer las notas de la pestaña de esa clase. Tus propias pestañas son privadas.",
+      "tuck": "Hacer pequeño el botón del cuaderno",
+      "untuck": "Mostrar el botón del cuaderno"
     },
     "companion-tools": {
       "reply": {
@@ -13576,7 +13578,7 @@
         "text": "Tira el dado, avanza y responde"
       },
       "quiet": {
-        "title": "Juego del silencio",
+        "title": "Actividad del silencio",
         "text": "El cielo se llena de estrellas mientras la clase está en silencio"
       },
       "categories": {

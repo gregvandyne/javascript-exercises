@@ -6726,7 +6726,9 @@
       "supNone": "Sem apoios"
     },
     "notebook": {
-      "teacherReads": "O professor de cada turma pode ler as anotações da aba dessa turma. Suas próprias abas continuam privadas."
+      "teacherReads": "O professor de cada turma pode ler as anotações da aba dessa turma. Suas próprias abas continuam privadas.",
+      "tuck": "Diminuir o botão do caderno",
+      "untuck": "Mostrar o botão do caderno"
     },
     "companion-tools": {
       "reply": {
@@ -13578,7 +13580,7 @@
         "text": "Jogue o dado, ande e responda"
       },
       "quiet": {
-        "title": "Jogo do silêncio",
+        "title": "Atividade do silêncio",
         "text": "O céu se enche de estrelas enquanto a sala está em silêncio"
       },
       "categories": {

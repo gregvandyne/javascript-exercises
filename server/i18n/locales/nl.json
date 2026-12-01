@@ -6726,7 +6726,9 @@
       "supNone": "Geen hulp"
     },
     "notebook": {
-      "teacherReads": "De leerkracht van elke klas kan de notities in het tabblad van die klas lezen. Je eigen tabbladen blijven privé."
+      "teacherReads": "De leerkracht van elke klas kan de notities in het tabblad van die klas lezen. Je eigen tabbladen blijven privé.",
+      "tuck": "Schriftknop klein maken",
+      "untuck": "Schriftknop tonen"
     },
     "companion-tools": {
       "reply": {
@@ -13577,7 +13579,7 @@
         "text": "Gooi, loop en geef antwoord"
       },
       "quiet": {
-        "title": "Stiltespel",
+        "title": "Stilteactiviteit",
         "text": "De lucht vult zich met sterren zolang de klas stil is"
       },
       "categories": {

@@ -6726,7 +6726,9 @@
       "supNone": "Keine Hilfen"
     },
     "notebook": {
-      "teacherReads": "Die Lehrkraft jeder Klasse kann die Notizen im Tab dieser Klasse lesen. Deine eigenen Tabs bleiben privat."
+      "teacherReads": "Die Lehrkraft jeder Klasse kann die Notizen im Tab dieser Klasse lesen. Deine eigenen Tabs bleiben privat.",
+      "tuck": "Heft-Knopf klein machen",
+      "untuck": "Heft-Knopf zeigen"
     },
     "companion-tools": {
       "reply": {
@@ -13577,7 +13579,7 @@
         "text": "Würfle, zieh und antworte"
       },
       "quiet": {
-        "title": "Leisespiel",
+        "title": "Leise-Aktivität",
         "text": "Der Himmel füllt sich mit Sternen, solange es in der Klasse leise ist"
       },
       "categories": {

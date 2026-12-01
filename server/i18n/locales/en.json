@@ -6444,7 +6444,9 @@
         "highlight": "Highlight",
         "placeholder": "Write here, or tap Draw.",
         "padFull": "Your drawing is full. Clear it to draw again."
-      }
+      },
+      "tuck": "Make the notebook button small",
+      "untuck": "Show the notebook button"
     },
     "homeroom-desk": {
       "grammarKind": "Grammar Lab · {done}/{count} mastered",
@@ -14948,7 +14950,7 @@
         "text": "Roll, move and answer"
       },
       "quiet": {
-        "title": "Quiet game",
+        "title": "Quiet activity",
         "text": "Stars fill the sky while the room is quiet"
       },
       "categories": {

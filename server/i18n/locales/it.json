@@ -6726,7 +6726,9 @@
       "supNone": "Nessun supporto"
     },
     "notebook": {
-      "teacherReads": "L'insegnante di ogni classe può leggere gli appunti della scheda di quella classe. Le tue schede restano private."
+      "teacherReads": "L'insegnante di ogni classe può leggere gli appunti della scheda di quella classe. Le tue schede restano private.",
+      "tuck": "Rimpicciolisci il pulsante del quaderno",
+      "untuck": "Mostra il pulsante del quaderno"
     },
     "companion-tools": {
       "reply": {
@@ -13577,7 +13579,7 @@
         "text": "Tira il dado, muoviti e rispondi"
       },
       "quiet": {
-        "title": "Gioco del silenzio",
+        "title": "Attività del silenzio",
         "text": "Il cielo si riempie di stelle finché la classe è in silenzio"
       },
       "categories": {

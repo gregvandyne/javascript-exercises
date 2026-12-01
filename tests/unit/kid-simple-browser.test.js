@@ -185,3 +185,23 @@ test('the teacher\'s points widget shows the class goal and Set a class goal; th
   await shot(page, 'dashboard-goal-sheet-desktop');
   await ctx.close();
 });
+
+test('the notebook button: 44px and see-through on a phone, solid when focused; minimized to a slim tab, remembered for this person', async t => {
+  if (skip) return t.skip(skip);
+  const { ctx, page } = await open(maya, '/home', 'phone');
+  await page.waitForSelector('#nb-btn');
+  const b = await page.locator('#nb-btn').evaluate(e => { const r = e.getBoundingClientRect(); return { w: r.width, h: r.height, op: getComputedStyle(e).opacity }; });
+  assert.deepEqual([b.w, b.h, b.op], [44, 44, '0.7'], 'small and see-through while it waits');
+  await page.locator('#nb-btn').focus();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('#nb-btn')).opacity === '1', null, { timeout: 2000 });   // solid with focus (after its short fade)
+  await page.click('#nb-tuck');
+  assert.ok(await page.locator('#nb-btn.nb-mini').isVisible(), 'a slim tab at the edge');
+  assert.equal(await page.locator('#nb-tuck').isVisible(), false);
+  assert.match(await page.locator('#nb-btn').getAttribute('aria-label'), /Show the notebook button/);
+  await page.reload({ waitUntil: 'networkidle' });
+  assert.ok(await page.locator('#nb-btn.nb-mini').isVisible(), 'remembered after a reload');
+  await page.click('#nb-btn');
+  assert.equal(await page.locator('#nb-btn.nb-mini').count(), 0, 'a tap on the tab brings the button back');
+  assert.equal(await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('nb-tuck:'))), false);
+  await ctx.close();
+});

@@ -173,14 +173,14 @@ function resultsHtml(qs) {
 export function isOpen() { return !!S.el && !S.el.hidden; }
 function show() {
   S.el.hidden = false; document.body.classList.add('nb-on');
-  if (S.btn) { S.btn.hidden = true; S.btn.setAttribute('aria-expanded', 'true'); }
+  if (S.btn) { S.btn.hidden = true; S.btn.setAttribute('aria-expanded', 'true'); drawTuck(); }
   for (const b of document.querySelectorAll('[data-nb-open]')) b.setAttribute('aria-expanded', 'true');
 }
 export function close() {
   if (!S.el || S.el.hidden) return;
   flush(); S.draw = null;
   S.el.hidden = true; document.body.classList.remove('nb-on');
-  if (S.btn) { S.btn.hidden = !!document.querySelector('[data-nb-open]'); S.btn.setAttribute('aria-expanded', 'false'); }
+  if (S.btn) { S.btn.hidden = !!document.querySelector('[data-nb-open]'); S.btn.setAttribute('aria-expanded', 'false'); drawTuck(); }
   for (const b of document.querySelectorAll('[data-nb-open]')) b.setAttribute('aria-expanded', 'false');
   const back = S.opener && S.opener.isConnected ? S.opener : (S.btn && !S.btn.hidden ? S.btn : null);
   if (back) back.focus();
@@ -371,18 +371,46 @@ function findIn(ed, qs) {
 }
 
 // ---------------------------------------------------------------- the corner button (a student's page)
+// Minimize, as the Oomba chat's bubble does (public/js/oomba-chat.js tuck, oc-tuck:<user>): a small round button at the
+// corner button's top makes it a slim tab at the screen's edge; a tap on the tab brings the button back. Remembered for
+// this person in this browser (nb-tuck:<user>); a private window keeps it for this page only.
+const tuckKey = () => `nb-tuck:${(document.body && document.body.dataset.user) || ''}`;
+export const nbTuckStore = {
+  get: () => { try { return localStorage.getItem(tuckKey()) === '1'; } catch { return false; } },
+  set: on => { try { if (on) localStorage.setItem(tuckKey(), '1'); else localStorage.removeItem(tuckKey()); } catch { /* this page only */ } },
+};
+function drawTuck() {
+  if (!S.btn || !S.tuck) return;
+  const tucked = !!S.tucked;
+  S.btn.classList.toggle('nb-mini', tucked);
+  const label = tucked ? tn('untuck') : tn('open');
+  S.btn.setAttribute('aria-label', label); S.btn.title = label;
+  S.tuck.hidden = S.btn.hidden || tucked;
+  document.body.classList.toggle('nb-tucked', tucked);
+}
+function tuck(on, { focus = false } = {}) {
+  S.tucked = !!on; nbTuckStore.set(S.tucked); drawTuck();
+  if (focus && S.btn && !S.btn.hidden) S.btn.focus();
+}
 function corner() {
   mount();
   const b = document.createElement('button');
   b.type = 'button'; b.className = 'nb-btn'; b.id = 'nb-btn';
   b.setAttribute('aria-label', tn('open')); b.title = tn('open'); b.setAttribute('aria-controls', 'nb'); b.setAttribute('aria-expanded', 'false');
   b.innerHTML = ic('📝', 30);
-  b.addEventListener('click', () => openMine());
-  document.body.appendChild(b);
-  S.btn = b;
+  // A tap on the slim tab brings the button back; a tap on the button opens the notebook.
+  b.addEventListener('click', () => { if (S.tucked) tuck(false, { focus: true }); else openMine(); });
+  const m = document.createElement('button');
+  m.type = 'button'; m.className = 'nb-tuck'; m.id = 'nb-tuck';
+  m.setAttribute('aria-label', tn('tuck')); m.title = tn('tuck');
+  m.innerHTML = '<span class="nb-minbar" aria-hidden="true"></span>';
+  m.addEventListener('click', () => tuck(true, { focus: true }));
+  document.body.appendChild(b); document.body.appendChild(m);
+  S.btn = b; S.tuck = m; S.tucked = nbTuckStore.get();
   document.body.classList.add('nb-has');
   // A page with its own Notebook button (the desk's dock) keeps the corner free.
   if (document.querySelector('[data-nb-open]')) b.hidden = true;
+  drawTuck();
   document.addEventListener('click', e => { const o = e.target.closest('[data-nb-open]'); if (o) { if (isOpen() && !S.ro) close(); else openMine(); } });
   window.addEventListener('notebook:open', async e => {
     const d = (e && e.detail) || {};
