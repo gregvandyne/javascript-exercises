@@ -161,7 +161,7 @@ test('pages: school console for admins, teacher pages for teachers, student clas
   assert.equal((await as(head)(r.json.redirect)).status, 404, 'cards are for their creator only');
   // a student joins with their own account; the teacher approves with a real name
   r = await as(kid)('/api/classes/join', { method: 'POST', body: { code: c.join_code } }); assert.equal(r.json && r.json.state, 'pending', r.text);
-  r = await as(kid)('/classes'); assert.match(r.text, /Waiting for your teacher/);
+  r = await as(kid)('/home'); assert.match(r.text, /Waiting for your teacher/);
   const reqId = S.pendingRequests(c.id)[0].id;
   assert.equal((await as(elmTeacher)(`/api/join-requests/${reqId}/approve`, { method: 'POST', body: { rosterName: 'Web Kid' } })).status, 404);
   r = await as(rivera)(`/api/join-requests/${reqId}/approve`, { method: 'POST', body: { rosterName: 'Wendy Kidd' } }); assert.equal(r.status, 200);
@@ -169,7 +169,7 @@ test('pages: school console for admins, teacher pages for teachers, student clas
   assert.doesNotMatch(r.text, /Wendy Kidd|Lia Park|Omar Diaz/, 'students never see real names');
   assert.match((await as(rivera)(`/class/${c.id}?tab=students`)).text, /Wendy Kidd/);
   // nav: school people get a Classes tab
-  assert.equal((await as(kid)('/')).location, '/classes', 'a student\'s \'/\' is their Class tab'); assert.equal((await as(rivera)('/')).location, '/teach', 'a teacher\'s is Classroom');
+  assert.equal((await as(kid)('/')).location, '/home', 'a student\'s \'/\' is their Home'); assert.equal((await as(rivera)('/')).location, '/teach', 'a teacher\'s is Classroom');
   assert.match((await as(kid)('/learn')).text, /class="tab" href="\/classes"/); assert.match((await as(rivera)('/learn')).text, /class="tab" href="\/teach"/);
   assert.doesNotMatch((await as(createUser({ username: 'NoSchoolKid', password: 'secret123' }))('/')).text, /href="\/classes"[^>]*class="tab"|class="tab" href="\/classes"/);
 });
@@ -198,7 +198,7 @@ test('school page and class flows: who teaches a new class, adding staff, duplic
   r = await as(head)(`/api/schools/${oak.id}/staff`, { method: 'POST', body: { account: 'existing', rosterName: 'Ms Own', role: 'teacher', username: 'MsOwnAccount' } });
   assert.equal(r.status, 200); assert.match(r.json.toast, /Invite sent to @MsOwnAccount/); assert.equal(S.membership(oak.id, own.id), null, 'not staff yet');
   assert.match((await as(head)(`/school/${oak.slug}?tab=people`)).text, /Invited, waiting[\s\S]*@MsOwnAccount/);
-  assert.match((await as(own)('/classes')).text, /wants to add you as Teacher/);
+  assert.match((await as(own)('/home')).text, /wants to add you as Teacher/);
   assert.equal((await as(rivera)(`/api/staff-invites/${oak.id}/accept`, { method: 'POST' })).status, 404, 'only the invited person can accept');
   r = await as(own)(`/api/staff-invites/${oak.id}/accept`, { method: 'POST' });
   assert.equal(r.status, 200, r.text); assert.equal(r.json.redirect, '/teach');
@@ -406,9 +406,9 @@ test('review fixes: teachers cannot take over staff accounts, wording and links,
   const tAcc = S.createSchoolAccount(boss, pine.id, { rosterName: 'Login Teacher', role: 'teacher' }), sAcc = S.createSchoolAccount(boss, pine.id, { rosterName: 'Login Kid' });
   createUser({ username: 'PlainPlayer', password: 'secret123' });
   assert.equal(await login(tAcc.username, tAcc.password), '/teach');
-  assert.equal(await login(sAcc.username, sAcc.password), '/classes');
+  assert.equal(await login(sAcc.username, sAcc.password), '/home');
   assert.equal(await login('PlatformBoss', 'secret123'), '/admin');
-  assert.equal(await login('PlainPlayer', 'secret123'), '/');
+  assert.equal(await login('PlainPlayer', 'secret123'), '/home');
   assert.equal(await login(tAcc.username, tAcc.password, '/g/x'), '/g/x');
   assert.equal(await login(tAcc.username, tAcc.password, '//evil.example'), '/teach');
   assert.equal(await login(tAcc.username, tAcc.password, '/'), '/teach', 'next=/ (from the sign-up page) is no preference');

@@ -92,18 +92,19 @@ test('a student\'s desk and To do, and a kid\'s /build, say "activity" (games we
   reset();
   const desk = await call(`/class/${cls.id}/desk`, { user: mia });
   assert.equal(desk.status, 200);
-  assert.match(visible(desk.text), /Skip to the activities/); assert.match(visible(desk.text), /Search activities or builders/);
+  assert.match(visible(desk.text), /Skip to the activities/);   // (no search in a student's bar now)
   assert.doesNotMatch(visible(desk.text), /Search lessons|Lesson Folder/);
-  const todo = await call('/classes', { user: mia });
+  // Their Home (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)"): To do and the Play activities link.
+  const todo = await call('/home', { user: mia });
   assert.equal(todo.status, 200);
   const t = visible(todo.text);
-  assert.match(t, /Activities from our class/); assert.match(t, /Build an activity and share it with your class/);
+  assert.match(t, /To do/); assert.match(t, /Play activities/);
   assert.doesNotMatch(t, /Oomba lessons|lesson plan|Live lesson/i);
   const page = await call(`/class/${cls.id}`, { user: mia });
   assert.match(visible(page.text), /Assigned activities/); assert.doesNotMatch(visible(page.text), /Assigned lessons|Find Oomba lessons/);
-  const build = await call('/build', { user: kid });
-  const kb = visible(build.text);
-  assert.match(kb, /Build an activity/); assert.match(kb, /New activity/); assert.match(kb, /Make your own activity by chatting!/);
+  // A kid's Build is Study tools (Make, and My activities).
+  const kb = visible((await call('/study', { user: kid })).text) + visible((await call('/study/mine', { user: kid })).text);
+  assert.match(kb, /Build an activity/); assert.match(kb, /New activity/); assert.match(kb, /My activities/);
   assert.doesNotMatch(kb, /lesson/i);
   // a family grown-up and a teacher both read "Live activity" now (it was Live game and Live lesson)
   assert.equal(I.tEn('live.host.title'), 'Live activity');

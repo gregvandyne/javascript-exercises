@@ -7,7 +7,7 @@ import { Router } from 'express';
 import crypto from 'node:crypto';
 import { html, raw } from '../views/html.js';
 import { ico } from '../views/icon.js';
-import { page, notFound, VERSION } from '../views/layout.js';
+import { page, notFound, VERSION, shellFor, kidShell, HOME } from '../views/layout.js';
 import { avatar, emptyState, gradeLabel, BRAND, appMark, notYou, coverArt, cardGrid, jumpNav, nameFilter } from '../views/components.js';
 import { ADMIN_BODY, ADMIN_CSS } from '../views/admin-ui.js';
 import { requireUser, requireAdmin, getUserByName, accountKind, isRetiredName } from '../auth.js';
@@ -1115,7 +1115,7 @@ function studentClass(req, res, c) {
   ${studentGamesPanel(req, c, teachers)}
   <div class="cols2"><section class="panel"><h2>${ico('🍎', { size: 28 })} ${t('school.class.teachers')}</h2><ul class="plain chips-list">${teachers.map(p => html`<li class="pp">${avatar(p, 28)} ${nameOf(p)}</li>`)}</ul></section>
   <section class="panel"><h2>${ico('👫', { size: 28 })} ${t('classes.classmates', { count: classmates.length })}</h2>${classmates.length ? html`<ul class="plain chips-list">${classmates.map(p => html`<li class="pp">${avatar(p, 28)} ${p.display_name}</li>`)}</ul>` : ''}</section></div>`;
-  page(req, res, { title: c.name, active: 'classes', body, head: CSS, back: '/classes', backLabel: t('nav.classes'), scripts: liveOn() ? ['/js/class-live.js'] : [] });
+  page(req, res, { title: c.name, active: 'classes', body, head: CSS, back: HOME, backLabel: t('nav.home'), scripts: liveOn() ? ['/js/class-live.js'] : [] });
 }
 
 /** "My points" on a student's class page (docs/decisions.md "Dashboard points: reasons, whole-class points, the
@@ -1151,7 +1151,7 @@ export function myPointsPanel(req, c) {
 /** A class's open live room, for its students: "Your teacher started a live game · Join now" (to /join with the code in
  *  the #fragment). The page checks again every few seconds (class-live.js), so a student waiting here sees it appear. */
 const liveRoomOf = c => { const s = liveOn() ? openForClass(c.id) : null; return s && s.phase !== 'ended' ? { title: s.title, code: s.code } : null; };
-function classLiveBanner(req, c, n = 0) {
+export function classLiveBanner(req, c, n = 0) {
   // The first banner on a page has the ids class-live.js and the tests know; more (one per class on the Class tab) get -n.
   const t = req.t, r = liveRoomOf(c), x = n ? `-${n}` : '';
   return html`<div class="notice good class-live" id="class-live${x}" data-class="${c.id}" role="status" aria-live="polite"${r ? '' : raw(' hidden')}>
@@ -1356,6 +1356,9 @@ function classSection(req, c, i, many) {
 }
 router.get('/classes', requireUser, (req, res) => {
   const t = req.t; const u = req.user;
+  // Students and kids: their Home has To do, My desk and joining a class (docs/decisions.md "Students: Home, Study
+  // tools, Me (30 Nov)"); a ?code= from a class's join link goes along.
+  if (kidShell(shellFor(u))) { const i = req.originalUrl.indexOf('?'); return res.redirect(302, `${HOME}${i >= 0 ? req.originalUrl.slice(i) : ''}`); }
   const mine = S.classesOf(u.id, 'student'), waiting = S.myPendingRequests(u.id);
   // Staff work from their own My classes, and the platform admin from Schools, unless they are also a student somewhere.
   if (!mine.length && !waiting.length) {

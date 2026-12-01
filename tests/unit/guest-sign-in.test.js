@@ -24,7 +24,7 @@ async function get(u, path, { lang } = {}) {
   const r = await fetch(base + path, { headers: cookie ? { cookie } : {}, redirect: 'manual' });
   return { status: r.status, text: deicon(await r.text()), location: r.headers.get('location') };
 }
-const topbar = s => (/<header class="topbar">[\s\S]*?<\/header>/.exec(s) || [''])[0];
+const topbar = s => (/<header class="topbar[^"]*">[\s\S]*?<\/header>/.exec(s) || [''])[0];
 const tabbar = s => (/<nav class="tabbar"[\s\S]*?<\/nav>/.exec(s) || [''])[0];
 const signInBtn = s => (/<a class="me-btn" href="([^"]+)" data-signin[^>]*>[\s\S]*?<\/a>/.exec(topbar(s)) || [])[0] || '';
 
@@ -54,11 +54,11 @@ test('a guest\'s header: Sign in, no guest name, no animal, no account menu; the
   assert.match(signInBtn(de.text), /<span class="name">Anmelden<\/span>/);
 });
 
-test('a signed-in kid keeps the avatar and name in the account menu, no Sign in button', async () => {
+test('a signed-in kid keeps their avatar on the Me tab, no Sign in button', async () => {
+  // (Me is a tab with their avatar for kids and students: docs/decisions.md "Students: Home, Study tools, Me (30 Nov)")
   const kid = auth.createUser({ username: 'SignInKid', password: 'rainbow-77', avatar: '🦊' });
   const bar = topbar((await get(kid, '/learn')).text);
-  assert.match(bar, /<summary class="me-btn" aria-label="Me: SignInKid">/);
-  assert.match(bar, /<span class="name">SignInKid<\/span>/);
+  assert.match(bar, /<a class="navlink" href="\/me" ><span class="emo"><span class="avatar"[^>]*>🦊<\/span><\/span>Me(?:<span class="badge"[^<]*<\/span>)?<\/a>/);
   assert.doesNotMatch(bar, /data-signin/);
   assert.match(tabbar((await get(kid, '/learn')).text), /href="\/me"/);
 });

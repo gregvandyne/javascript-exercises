@@ -70,9 +70,13 @@ export function landingFor(u) {
   // A school admin lands on their School, unless they are its only staff member (a solo teacher: the Classroom home).
   if (isSchoolStaff(u)) return adminSchools(u).length && !soloSchoolAdmin(u) ? '/school' : '/teach';
   if (isPlatformAdmin(u)) return null;
-  if (inAnySchool(u)) return '/classes';
-  return null;
+  // Students and kids: their Home (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)").
+  return HOME;
 }
+/** Students' and kids' Home (routes/kid-home.js): To do, My desk, Join a live activity, My points, progress, history. */
+export const HOME = '/home';
+/** Is this shell a student's or a kid's (Home · Study tools · Me)? */
+export const kidShell = shell => !!shell && (shell.role === 'student' || shell.role === 'kid');
 
 /**
  * The menus for one person (docs/decisions.md "Navigation shells", "A quieter top bar" and "Learn and Read": one Learn
@@ -88,8 +92,11 @@ export function landingFor(u) {
  *   school staff            Classroom · Tools · Me                       (top: Classroom · Teaching tools; a school
  *                                                                          admin's School is in the account menu)
  *   platform admin          Learn · Read · Build · Schools · Me
- *   student                 Class · Learn · Read · Build · Me            (top: the same with Friends, without Me)
- *   kid                     Learn · Read · Build · Friends · Me          (top: the same without Me)
+ *   student                 Home · Study tools · Me                      (top: the same; docs/decisions.md "Students:
+ *   kid                     Home · Study tools · Me                       Home, Study tools, Me (30 Nov)")
+ * Students and kids: big labelled tabs on phone and desktop, no search, no account menu (Me is a tab) and no Join in the
+ * bar (Join a live activity is on Home); Learn and Read are reached from Home, Friends from Me, Stories and the Builder
+ * from Study tools.
  * Staff have no Live: live games start in a class's Hub (docs/decisions.md "Live games start in the Hub"); /live takes
  * them there. Kids and students join from Join a game and their desks, as before. With STORY_BUILDER=1 every signed-in shell also
  * has Stories (🌙, /stories) after Build in the top bar; the phone's tab bar keeps five tabs at most, so where Stories
@@ -97,7 +104,7 @@ export function landingFor(u) {
  * holds it (Make, My library, Find Oomba lessons); everyone else keeps Build.
  */
 export function shellFor(u) {
-  const [, , build, friends] = NAV;
+  const [, , build] = NAV;
   const learn = ['learn', '/learn', '💡'];
   const read = ['read', '/read', '📚'];
   const classroom = ['classroom', '/teach', '🍎'];
@@ -133,14 +140,9 @@ export function shellFor(u) {
     const top = [learn, read, build, ...stories, ['schools', '/admin/schools', '🏫']];
     return { role: 'admin', ...phone(top, me), top, meHref: '/me' };
   }
-  // A teacher who left their school is an ordinary account again, but still has no friends (noFriendsAccount).
-  const fr = noFriendsAccount(u) ? [] : [friends];
-  if (inAnySchool(u)) {
-    const head = [['class', '/classes', '🏫'], learn, read, build, ...stories];
-    return { role: 'student', ...phone(head, me), top: [...head, ...fr], meHref: '/me' };
-  }
-  const top = [learn, read, build, ...stories, ...fr];
-  return { role: 'kid', ...phone(top, me), top, meHref: '/me' };
+  // Students (in a school) and kids: Home · Study tools · Me, the same on phone and desktop.
+  const kidTabs = [['home', HOME, '🏠'], ['study', '/study', '🧰'], me];
+  return { role: inAnySchool(u) ? 'student' : 'kid', tabs: kidTabs, top: kidTabs, meHref: '/me', storiesInMenu: false };
 }
 /** Where a signed-out visitor's games are: /learn where '/' is the teacher landing page (routes/landing.js, on unless
  *  LANDING_AT_ROOT=0), else '/' (which shows the Learn page). */
@@ -151,6 +153,14 @@ export const gamesHome = u => (!u && process.env.LANDING_AT_ROOT !== '0' ? '/lea
  *  Grown-ups. */
 export function currentTab(shell, active) {
   const has = k => shell.tabs.some(([x]) => x === k) || shell.top.some(([x]) => x === k);
+  // Students and kids: the activity and reading pages and the class pages are under Home, the Builder's and Stories
+  // under Study tools, Friends and settings under Me.
+  if (kidShell(shell)) {
+    if (['home', 'search', 'play', 'learn', 'read', 'classes', 'live'].includes(active)) return 'home';
+    if (['build', 'stories', 'study'].includes(active)) return 'study';
+    if (['friends', 'me', 'account'].includes(active)) return 'me';
+    return active;
+  }
   if (active === 'home' || active === 'search' || active === 'play') return has('learn') ? 'learn' : active;
   if (active === 'classes') return ['classroom', 'class', 'schools'].find(has) || active;
   if (active === 'live') return has('live') ? 'live' : has('classroom') ? 'classroom' : active;
@@ -298,7 +308,8 @@ export function layout(req, { title = '', active = null, body = '', scripts = []
   const badges = u ? { ...navBadges(u) } : { friends: 0 };
   // Staff have no Friends tab and no friends: unread Oomba team messages count on Me (/me links to that inbox).
   // Students have Friends in the top bar but not in their tab bar: theirs count on Me too.
-  if (staff || shell.role === 'admin' || shell.role === 'student') badges.me = (badges.me || 0) + (badges.friends || 0);
+  // Students and kids have Friends under Me: theirs count on Me as well.
+  if (staff || shell.role === 'admin' || kidShell(shell)) badges.me = (badges.me || 0) + (badges.friends || 0);
   // Grown-ups have no Friends tab (and no chat): connection requests count on Family (/family links to them).
   // Their only chat is the Oomba team thread (/chat/OombaAcademy, linked from /family): its unread messages count there too.
   // A child's "Ask my grown-up" (services/sparks.js) counts there too until the grown-up sees it on /family.
@@ -312,7 +323,9 @@ export function layout(req, { title = '', active = null, body = '', scripts = []
   // who host). Signed in
   // it is a round 🎟️ button on narrow bars and grows its words on wide ones; signed out it
   // shows on wide screens only, and phones get the big door on the home page.
-  const joinNow = !staff && shell.role !== 'admin' && liveOn() ? html`<a class="btn joinnow${out ? ' joinnow-out' : ''}" href="/join" aria-label="${t('live.entry.join')}">${ico('🎟️', { size: 22 })}<span class="joinnow-t" aria-hidden="true">${t('live.entry.join')}</span></a>` : '';
+  // Students and kids join on their Home (Join a live activity), never from the bar.
+  const kids = kidShell(shell);
+  const joinNow = !staff && shell.role !== 'admin' && !kids && liveOn() ? html`<a class="btn joinnow${out ? ' joinnow-out' : ''}" href="/join" aria-label="${t('live.entry.join')}">${ico('🎟️', { size: 22 })}<span class="joinnow-t" aria-hidden="true">${t('live.entry.join')}</span></a>` : '';
   const act = currentTab(shell, active);
   // The sign-in page, signed out: no Learn, Read, Build, Parents, Teachers or Sign in in the top bar (it is the page
   // they would lead away from); the logo, search and language stay.
@@ -331,19 +344,19 @@ export function layout(req, { title = '', active = null, body = '', scripts = []
   };
   const nav = chromeless ? '' : html`
   <a class="skip" href="#main">${t('layout.skip')}</a>
-  <header class="topbar">
+  <header class="topbar${kids ? ' kidbar' : ''}">
     <a class="logo" href="/" aria-label="${BRAND}">${appMark()}<span class="logo-lockup" dir="ltr" aria-hidden="true">${wordmark()}<span class="logo-sub">Academy</span></span></a>
-    <form class="topsearch" role="search" action="/search" method="get">
+    ${kids ? '' : html`<form class="topsearch" role="search" action="/search" method="get">
       <span class="ico" aria-hidden="true">${ico('🔎', { size: 18 })}</span>
       <label class="sr-only" for="topq">${t('layout.search.label')}</label>
       <input id="topq" name="q" type="search" placeholder="${t('layout.search.placeholder')}" data-short="${t('nav.search')}" autocomplete="off" value="${active === 'search' ? (req.query.q || '') : ''}">
     </form>
-    <a class="topsearch-btn" href="/search" aria-label="${t('layout.search.label')}">${ico('🔎', { size: 22 })}</a>
+    <a class="topsearch-btn" href="/search" aria-label="${t('layout.search.label')}">${ico('🔎', { size: 22 })}</a>`}
     ${quiet ? '' : html`<nav class="topnav" aria-label="${t('layout.mainNav')}">
-      ${shell.top.map(([k, href, emo]) => { const l = label(k); return html`<a class="navlink" href="${href}" ${cur(k)}${l.attr}><span class="emo" aria-hidden="true">${ico(emo, { size: 28 })}</span>${t(l.key)}${badge(k)}</a>`; })}
+      ${shell.top.map(([k, href, emo]) => { const l = label(k); return html`<a class="navlink" href="${href}" ${cur(k)}${l.attr}>${k === 'me' ? html`<span class="emo">${avatar(u, 30)}</span>` : html`<span class="emo" aria-hidden="true">${ico(emo, { size: 28 })}</span>`}${t(l.key)}${badge(k)}</a>`; })}
     </nav>`}
     ${langPicker(req)}
-    ${quiet ? '' : u && !out ? accountMenu(req, { shell, name: myName, badge, active: !!cur(grownup ? 'account' : 'me'), unread: badges.me || 0 }) : html`<a class="me-btn" href="${meHref}" data-signin ${req.path === '/me' ? '' : cur('me')} aria-label="${signIn}"><span class="avatar" style="--s:38px;--c:var(--hover)" aria-hidden="true">🙂</span><span class="name">${signIn}</span></a>`}
+    ${quiet || kids ? '' : u && !out ? accountMenu(req, { shell, name: myName, badge, active: !!cur(grownup ? 'account' : 'me'), unread: badges.me || 0 }) : html`<a class="me-btn" href="${meHref}" data-signin ${req.path === '/me' ? '' : cur('me')} aria-label="${signIn}"><span class="avatar" style="--s:38px;--c:var(--hover)" aria-hidden="true">🙂</span><span class="name">${signIn}</span></a>`}
     ${joinNow}
   </header>
   <nav class="tabbar" aria-label="${t('layout.mainNav')}">

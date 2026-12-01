@@ -127,7 +127,7 @@ test('skipped: a guest keeping their progress and a kid on their way to a page g
   const li = await call(null, '/login');
   assert.equal(chooser(li.text), ''); assert.match(li.text, /data-api="\/api\/auth\/login"/);
   // Signed in: no question, home as before.
-  assert.equal((await call(kid(), '/signup')).location, '/');
+  assert.equal((await call(kid(), '/signup')).location, '/home');
   assert.equal((await call(grownup(), '/signup')).location, '/family');
 });
 

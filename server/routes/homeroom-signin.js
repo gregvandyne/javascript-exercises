@@ -164,9 +164,38 @@ function codeClass(req, res) {
   return { c, code };
 }
 
+/** A signed-in student's desks (the classes they are a student in that have the Hub): live ones first. */
+export function desksOf(u) {
+  return S.classesOf(u.id, 'student').map(c => S.getClass(c.id)).filter(c => H.canUseDesk(u, c))
+    .map(c => ({ c, live: !!H.liveOf(c.id) })).sort((a, z) => Number(z.live) - Number(a.live));
+}
+/**
+ * /hr for someone already signed in as a student (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)"): never
+ * the class-code screen (signing in there would sign them out). One desk (or the only live one): straight to it;
+ * several: which class; none: a calm line and Home. "Someone else?" (?switch=1) still opens the code screen, for a
+ * shared device. -> true when it answered.
+ */
+function signedInStudent(req, res, u) {
+  if (!u || req.query.switch === '1' || !S.classesOf(u.id, 'student').length) return false;
+  const t = req.t, desks = desksOf(u), live = desks.filter(d => d.live);
+  if (desks.length === 1 || live.length === 1) { res.redirect(302, `/class/${(live[0] || desks[0]).c.id}/desk`); return true; }
+  const other = html`<p class="small hs-other"><a href="/hr?switch=1">${t('homeroom.signin.mine.other')}</a></p>`;
+  const body = desks.length
+    ? html`<h1 class="hs-h">${t('homeroom.signin.mine.pickTitle')}</h1><p class="hs-lead">${t('homeroom.signin.mine.pickLead')}</p>
+      <ul class="plain hs-mine">${desks.map(d => html`<li><a class="btn btn-primary hs-big hs-minego" href="/class/${d.c.id}/desk">${ico('🎒', { size: 22 })} <bdi>${d.c.name}</bdi>${d.live ? html` <span class="hs-minelive">${t('homeroom.signin.mine.liveNow')}</span>` : ''}</a></li>`)}</ul>`
+    : html`<h1 class="hs-h">${t('homeroom.signin.mine.none')}</h1><p class="hs-lead">${t('homeroom.signin.mine.noneText')}</p><p><a class="btn btn-primary hs-big" href="/home">${t('homeroom.signin.mine.home')}</a></p>`;
+  page(req, res, {
+    title: t('homeroom.signin.pageTitle'), bare: true, bodyClass: 'hs-page', head: raw(`${CSS()}<link rel="stylesheet" href="/css/kid-home.css?v=${VERSION}">`),
+    body: html`<div class="hs" id="hs"><header class="hs-top"><span class="hs-brand" aria-hidden="true">${wordmark()}</span><span class="hs-grow"></span></header>
+      <div class="hs-main"><div class="hs-step hs-mine-step" id="hs-mine">${body}${other}</div></div></div>`,
+  });
+  return true;
+}
+
 router.get('/hr', on, (req, res) => {
   const t = req.t, u = req.user && !req.user.is_guest ? req.user : null;
   res.set({ 'X-Robots-Tag': 'noindex, nofollow', 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' });
+  if (signedInStudent(req, res, u)) return;
   const pics = SI.PICTURES.map(p => ({ key: p.key, html: iconHtml(p.emoji, { size: 64 }), name: t(`homeroom.signin.pics.${p.key}`) }));
   page(req, res, {
     title: t('homeroom.signin.pageTitle'), bare: true, bodyClass: 'hs-page', head: CSS(), scripts: ['/js/homeroom-signin.js'],

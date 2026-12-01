@@ -12,7 +12,7 @@ const NEW_PW = 'sunflower-42';
 test('the first-sign-in card: on every page until OK, fixed words only (no adult-typed text), and only while madeOn', async () => {
   const g = grownup('GrownupTyped');
   const { child } = await make(g);
-  for (const p of ['/', '/me', '/build', '/friends']) {
+  for (const p of ['/home', '/me', '/study', '/friends']) {
     const r = await as(child)(p);
     assert.match(r.text, /<section class="notice pagenote madecard"/, p);
     assert.match(r.text, /A grown-up made this account for you\./);
@@ -20,17 +20,17 @@ test('the first-sign-in card: on every page until OK, fixed words only (no adult
     assert.doesNotMatch(r.text, /GrownupTyped/i, `${p}: never the adult's name`);
   }
   config.parentMadeChildren = false;
-  assert.doesNotMatch((await as(child)('/')).text, /madecard/);
+  assert.doesNotMatch((await as(child)('/home')).text, /madecard/);
   assert.equal((await as(child)('/api/me/family/made-seen', { method: 'POST', body: {} })).status, 404);
   config.parentMadeChildren = true;
   // A self-signed-up kid never sees it, and can't answer it.
   const self = kid();
-  assert.doesNotMatch((await as(self)('/')).text, /madecard/);
+  assert.doesNotMatch((await as(self)('/home')).text, /madecard/);
   assert.equal((await as(self)('/api/me/family/made-seen', { method: 'POST', body: {} })).status, 404);
   // OK: gone for good.
   assert.equal((await as(child)('/api/me/family/made-seen', { method: 'POST', body: {} })).status, 200);
   assert.ok(auth.getUser(child.id).made_note_seen_at);
-  assert.doesNotMatch((await as(child)('/')).text, /madecard/);
+  assert.doesNotMatch((await as(child)('/home')).text, /madecard/);
 });
 
 test('Me › For grown-ups on a made account: what the grown-up sees, Unlink and Report each asking for a new password', async () => {
@@ -71,7 +71,7 @@ test('Report on a made account: new password, every other sign-in ends, this dev
   const tok = F.requestToken(famOf(g).id, child.id);
   assert.equal((await as(g)(`/api/family/children/${tok}/switch`, { method: 'POST', body: { childPassword: NEW_PW, password: PW } })).status, 404);
   // With the link gone, the card is gone too.
-  assert.doesNotMatch((await call(r.cookie, '/')).text, /madecard/);
+  assert.doesNotMatch((await call(r.cookie, '/home')).text, /madecard/);
   // The family can't make another account while the report is open.
   assert.equal((await as(g)('/api/family/children/new', { method: 'POST', body: { username: 'Brandnewbie', newPassword: KID_PW, newConfirm: KID_PW, ack: '1', guardian: '1', password: PW } })).status, 409);
 });
@@ -121,9 +121,9 @@ test('the grown-up resets a made child\'s password: kid rules, step-up, sign-out
   assert.deepEqual(JSON.parse(audits('family.child.password_reset', child.id).at(-1).details), { child: child.id });
   for (const a of q.all('SELECT details FROM audit_log WHERE target=?', child.id)) assert.doesNotMatch(a.details, new RegExp(NEW_PW));
   // Told once, on the next page after signing in again.
-  const first = await as(auth.getUser(child.id))('/');
+  const first = await as(auth.getUser(child.id))('/home');
   assert.match(first.text, /Your grown-up gave your account a new password\./);
-  assert.doesNotMatch((await as(auth.getUser(child.id))('/')).text, /gave your account a new password/);
+  assert.doesNotMatch((await as(auth.getUser(child.id))('/home')).text, /gave your account a new password/);
   // A code-linked child's password can't be reset this way.
   const coded = kid(); const ctok = await linkByCode(g, coded);
   assert.equal((await as(g)(`/api/family/children/${ctok}/password`, { method: 'POST', body: { newPassword: NEW_PW, newConfirm: NEW_PW, password: PW } })).status, 404);
@@ -133,7 +133,7 @@ test('one list: the card names every GROWNUP_SEES category, and "What we keep" c
   const en = i18n.dictionary('en');
   assert.deepEqual(F.GROWNUP_SEES, ['extras', 'games', 'chats', 'uploads', 'saves', 'scores', 'friends', 'messages', 'photo', 'signins']);
   const g = grownup(); const { child, token } = await make(g);
-  const card = (await as(child)('/')).text;
+  const card = (await as(child)('/home')).text;
   for (const c of F.GROWNUP_SEES) assert.ok(card.includes(en[`me.family.made.sees.${c}`]), c);
   const kept = F.keptCounts(child.id);
   for (const c of F.GROWNUP_SEES) assert.ok(c in kept, c);

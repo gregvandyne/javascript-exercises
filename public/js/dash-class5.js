@@ -463,6 +463,22 @@ export const awardDay = (at, intl, tz) => { try { return new Intl.DateTimeFormat
 /** The calm line for what happened in Google Classroom after a point (the point itself is always saved). */
 export const gcLine = (W, g) => (!g ? '' : g.pending ? W.gcPending : g.ok ? W.gcPosted : g.code === 'notOnClassroom' ? W.gcNotOnClassroom
   : g.code === 'tooManyAnnouncements' ? W.gcTooMany : ['reconnect', 'needsScope', 'notConnected'].includes(g.code) ? W.gcReconnect : W.gcFailed);
+/** The class goal (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)"): its reward, a bar and "n of target",
+ *  or "Goal reached!". Shown to the teacher, on the projector and on students' screens; never a name but the reward. */
+function drawGoal(box, g, W, ctx = {}) {
+  // "6 of 20 whole-class points since Mon, Nov 30": a goal counts from when it was set, so it never reads as the
+  // widget's Whole-class points total.
+  const of = x => fill(W.goalOf, { n: x.n, target: x.target, day: x.since ? awardDay(x.since, ctx.intl, ctx.tz) : '' });
+  box.textContent = '';
+  box.hidden = !g;
+  if (!g) return;
+  const head = el('p', 'dw5-goalh'); head.append(icon(g.reached ? '🎉' : '🏆'), typed('span', 'dw5-goaln', fill(W.goalLine, { name: g.name })));
+  const bar = el('div', 'dw5-goalbar'); bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', String(g.target)); bar.setAttribute('aria-valuenow', String(g.n));
+  bar.setAttribute('aria-label', of(g));
+  const fillEl = el('span'); fillEl.style.width = `${Math.round((100 * g.n) / Math.max(1, g.target))}%`; bar.appendChild(fillEl);
+  box.append(head, bar, el('p', 'dw5-goalof', g.reached ? W.goalDone : of(g)));
+}
+
 export function points(body, s, ctx) {
   const W = ctx.type.words;
   body.classList.add('dw-points', 'dw5');
@@ -480,7 +496,8 @@ export function points(body, s, ctx) {
     const all = el('p', 'dw5-classtot dw5-allmine');
     const tot = el('p', 'dw5-classtot');
     me.append(lab, n);
-    body.append(me, why, cls, all, tot);
+    const goal = el('div', 'dw5-goal');
+    body.append(me, why, cls, all, tot, goal);
     const draw = live => {
       const p = ((live || ctx.live()).points) || { mine: 0, r: {}, total: 0 };
       const clsN = (p.cls && p.cls.n) || 0;
@@ -488,7 +505,8 @@ export function points(body, s, ctx) {
       chips(why, p.r);
       cls.textContent = ''; cls.append(icon('🎉'), el('span', null, fill(W.classPoints, { n: clsN })));
       all.textContent = ''; all.append(icon('⭐'), el('span', null, fill(W.allMineN, { n: (p.mine || 0) + clsN })));
-      tot.textContent = fill(W.classTotal, { n: p.total || 0 });
+      tot.textContent = fill(W.studentsTotal || W.classTotal, { n: p.total || 0 });
+      drawGoal(goal, p.goal, W, ctx);
     };
     draw();
     return { live: draw };
@@ -500,9 +518,11 @@ export function points(body, s, ctx) {
   const total = el('p', 'dw5-classtot dw5-stutot');
   clsBox.append(clsLine, clsWhy, total);
   top.appendChild(clsBox);
+  // The class goal: on the projector too (it names a reward, never a student).
+  const goalBox = el('div', 'dw5-goal');
   const list = el('ul', 'dw5-plist dw-scroll dw-private');
   const hidden = el('p', 'dw-public small muted', W.hidden);
-  body.append(top, list, hidden);
+  body.append(top, goalBox, list, hidden);
   let last = null, sig = '';
   const cur = () => (ctx.live().points) || { list: [], total: 0, cls: { n: 0, r: {} }, recent: [], gc: { show: false } };
   const done = (r, msg) => {
@@ -537,9 +557,12 @@ export function points(body, s, ctx) {
     clsLine.textContent = ''; total.textContent = '';
     if (got) {
       clsLine.append(icon('🎉'), el('span', null, fill(W.classPoints, { n: (p.cls && p.cls.n) || 0 })));
-      total.append(icon('🏆'), el('span', null, fill(W.classTotal, { n: p.total || 0 })));
+      // Every student's own points added up (never the whole-class points, which the line above and the goal count).
+      total.append(icon('🏆'), el('span', null, fill(W.studentsTotal || W.classTotal, { n: p.total || 0 })));
     }
     chips(clsWhy, p.cls && p.cls.r);
+    drawGoal(goalBox, got ? p.goal : null, W, ctx);
+    goalB.querySelector('.dw5-bt').textContent = p.goal ? W.goalEdit : W.goalSet;
     list.textContent = '';
     if (!got) list.appendChild(el('li', 'dw-empty dw-loading', W.loading));
     else if (!p.list.length) list.appendChild(el('li', 'dw-empty', W.nobody));
@@ -561,9 +584,31 @@ export function points(body, s, ctx) {
   // Three buttons fit the smallest scoreboard: Start again (rare, and it clears everything) is in the Recent sheet.
   const foot = el('div', 'dw-row dw-foot dw-private');
   const allB = ibtn('🎉', W.awardAll, 'btn btn-sm btn-primary'), undo = ibtn('↶', W.undo, 'btn btn-sm'), recentB = ibtn('🕘', W.recent, 'btn btn-sm');
+  // The class goal's button: Set a class goal, or Change goal once there is one (a small sheet: the reward, the target,
+  // Save, Mark as reached, Remove goal). Not on the projector (dw-private).
+  const goalB = ibtn('🎯', W.goalSet, 'btn btn-sm dw-private dw5-goalbtn');
+  const goalRow = el('div', 'dw-row dw5-goalrow dw-private'); goalRow.appendChild(goalB);
   foot.append(allB, undo, recentB);
+  if (!ctx.editing) body.appendChild(goalRow);
   if (!ctx.editing) body.appendChild(foot);
   allB.addEventListener('click', () => give('class', W.everyone));
+  goalB.addEventListener('click', () => {
+    const g = cur().goal;
+    const sh = ctx.sheet({ title: g ? W.goalEdit : W.goalSet, content: `<form class="dw5-goalform" novalidate>
+      <p class="small muted">${ctx.esc(W.goalHint)}</p>
+      <label class="field"><span>${ctx.esc(W.goalName)}</span><input class="input" name="name" maxlength="40" required dir="auto" autocomplete="off" placeholder="${ctx.esc(W.goalNameEx)}" value="${ctx.esc(g ? g.name : '')}"></label>
+      <label class="field"><span>${ctx.esc(W.goalTarget)}</span><input class="input" name="target" type="number" inputmode="numeric" min="1" max="999" required value="${g ? g.target : 20}"></label>
+      <p class="err" role="alert" aria-live="polite"></p>
+      <div class="dw-row dw5-goalacts"><button class="btn btn-primary" type="submit">${ctx.esc(W.goalSave)}</button>${g ? `<button class="btn" type="button" data-goal="reached"${g.reached ? ' disabled' : ''}>${ctx.esc(W.goalReached)}</button><button class="btn" type="button" data-goal="clear">${ctx.esc(W.goalClear)}</button>` : ''}</div></form>` });
+    const f = sh.el.querySelector('form');
+    f.querySelector('input')?.focus();
+    const go = async (goal, extra = {}) => {
+      const r = await ctx.act('/points', { action: 'goal', goal, ...extra });
+      if (r) { sh.close(); ctx.live().points = r; sig = ''; draw(); ctx.say(goal === 'clear' ? W.goalCleared : goal === 'reached' ? W.goalDone : W.goalSaved); }
+    };
+    f.addEventListener('submit', e => { e.preventDefault(); go('set', { name: f.name.value, target: Number(f.target.value) }); });
+    sh.el.addEventListener('click', e => { const b = e.target.closest('[data-goal]'); if (b) go(b.dataset.goal); });
+  });
   undo.addEventListener('click', async () => {
     if (!last) return;
     const r = await ctx.act('/points', { action: 'undo', ...last });

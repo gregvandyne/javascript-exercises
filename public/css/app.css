@@ -239,6 +239,13 @@ a:not([class]):focus-visible{outline-offset:1px;border-radius:4px}
   @media (max-width:400px){.tab{font-size:.72rem}}
   body{padding-bottom:calc(var(--tabbar) + env(safe-area-inset-bottom))}
 }
+/* Students' and kids' bar (views/layout.js kidShell; docs/decisions.md "Students: Home, Study tools, Me (30 Nov)"):
+   Home, Study tools and Me as big labelled tabs, a compact language button, no search, no Join. Labels never collapse. */
+.kidbar .topnav{gap:8px}
+.kidbar .navlink{min-height:52px;padding:0 20px;font-size:1.1rem}
+.kidbar .navlink .emo{display:inline-flex!important}
+.kidbar .navlink .avatar{box-shadow:0 0 0 2px var(--bar)}
+@media (max-width:820px){.kidbar .langpick{margin-inline-start:auto}.kidbar ~ .tabbar .tab{font-size:.85rem}}
 .wrap{max-width:1240px;margin:0 auto;padding:20px 16px 48px}
 .wrap.narrow{max-width:720px}
 .wrap.mid{max-width:980px}

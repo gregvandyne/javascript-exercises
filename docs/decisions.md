@@ -19585,3 +19585,68 @@ Homeroom's lesson builder, the Lesson plans tabs).
   drawer and Teaching tools' Find Oomba activities tab, and nothing tells it teachers say lesson for an activity.
 - Students' and families' words are unchanged. Tests: tests/unit/teachers-say-lessons.test.js and the tests that read
   these labels.
+## Students: Home, Study tools, Me (30 Nov)
+
+The owner, from staging screenshots: too many top-level places for a child (Class, Learn, Read, Build, Friends, search,
+language, the profile and Join a game), a /classes page that repeats per class, a desk link that signed students out,
+a very long Me page and grown-up wording. The owner approved mockups of two main pages, then the build.
+
+- **The bars** (views/layout.js shellFor, kidShell): students (in a school) and kids have **Home · Study tools · Me**,
+  big labelled tabs on phone and desktop that never shrink to icons. No search, no account menu (Me is a tab; the theme
+  and settings are one tap deeper on Me's Settings), no Join in the bar, a compact language button. Read and Learn are
+  reached from Home, Friends from Me, the Builder and Stories from Study tools. Grown-ups, staff, the platform admin and
+  the signed-out are unchanged. currentTab puts the activity, reading and class pages under Home, the Builder's under
+  Study tools and Friends under Me.
+- **Home** (/home, routes/kid-home.js): '/', sign-in and /classes (its ?code= kept) go there. In order: **To do**
+  (services/progress.js toDoFor across every class, merged, soonest due first; the class is named only with two or more
+  classes; Start or Keep going; "All done!" when empty), **My desk** (only in a class with the Hub: dark with Open my desk
+  while the class is live, greyed with "Your class isn't on right now" otherwise), **Join a live activity** (the live
+  code box, on Home only, while Oomba Live is on; a class's live banner as before), **My points** (services/dash.js
+  pointsPeriod: their OWN points, the ones given to them, for This week (from Monday), This month, This school year
+  (from 1 August: the app has no terms; awards are kept a year) or All time, This week by default; one line for what the
+  whole class earned together in that period ("Your class earned 8 points together this week"), never a row per award;
+  their own latest awards, a reason given more than once on one day as one row ("Teamwork ×3"), five at most; and the
+  class goal bar), **My progress** (per class,
+  from the gradebook's own rules: open activities finished, and the Score as an average when anything is scored),
+  **History** (finished assigned work, newest first, with its Score or Done; See all), and small Play activities and
+  Read stories links. Joining a class (the waiting list, Join a class, Join another class) moved here from /classes.
+  Nothing new is tracked: every part reads what the gradebook, points, assignments and the Hub already keep. From the
+  mockups, the per-activity pictures in To do are the activity's kind (an activity, a story or lesson steps), since an
+  assignment keeps no picture of its own; everything else has a real source (the class goal is the one new thing).
+  Study tools' My activities says how many activities are building or ready, as Me's tile did.
+- **Class goals** (the one new thing; services/dash.js goalAction, goalView; migration 0155): on the Class screen's
+  points widget a teacher sets one goal per class, a short reward ("a movie afternoon") and a number of whole-class
+  points (1 to 999); Change goal, Mark as reached and Remove goal. The owner's call (1 Dec): a new goal starts at 0 and
+  counts only the whole-class points earned after it was set; everyone's existing points stay. Changing only the reward
+  or the target keeps the count; a goal set after one was removed or reached starts at 0 again; Start again sets it to 0
+  with the points. It never counts students' own points. Every place says what it counts: "6 of 20 whole-class points
+  since Mon, Nov 30", so it never looks like it disagrees with the widget's "Whole-class points" total; the widget's sum of
+  every student's own points reads "Students' own points" (it said "Class total"). The reward goes through the site's
+  text filter and may not name a student of the class (their Oomba or roster names) or a chat placeholder. The projector
+  and students' screens show it in the widget, and Home shows it in My points. The Oomba chat sets or clears it (doAction
+  setClassGoal, clearClassGoal, with Undo), has a class-goal how-to, and uses the same definitions.
+- **Study tools** (/study, routes/study.js): the students' counterpart of Teaching tools, its look and tabs: **Make**
+  (Build an activity, the Builder's own setup steps and screening as they are; then only tools students can already use
+  today, with no new student versions: Story Builder only while STORY_BUILDER is on, My notebook where the notebook is
+  allowed, Flashcards, Crossword, Mistake Hunt, Manipulatives only for a student whose teacher has it (roleOf
+  'student'), Algebra Builder and Typing Zoo while each activity is on) and a preview of **My activities** (/study/mine:
+  Build's shelf and folders). /build and its views send students and kids to /study/mine with the query kept; Studio's
+  Back says My activities. All five tools the owner asked about made it in: each already has a student side (a sample
+  or a class code: Crossword, Mistake Hunt; practice on one's own: Algebra Builder; teacher-made tasks: Manipulatives;
+  a kid's own story: Story Builder). Teacher-only tools (Figures, making sets, live question sets) stay in Teaching tools.
+- **Me** (/me for students and kids): their picture and name (the username small, no "@"), Edit my character (the
+  designer on its own page, /me/character), the grown-ups' link code (kids, as before), Friends (with chat; requests and
+  new messages counted, and on the Me tab), My favorites, My class (each class page, where its dashboard is), Settings
+  (chat on or off and Sign in with Google moved there, with language, appearance and password) and Sign out. No
+  "Signed in as / Not you?" lines on Home or Me.
+- **/hr**: a student already signed in never sees the class-code screen that would sign them out: one desk (or the only
+  live one) opens straight away, several ask which class, none says so with Home. "Someone else? Sign in with a class
+  code" (?switch=1) keeps the shared-device path; a device that nobody is signed in on uses the code as before.
+- **Oomba chat** (CLAUDE.md): the system prompt describes the student view and its conditions; how-tos student-home,
+  student-study, student-me and class-goal; class-code says students join on Home; classProgress with a student
+  placeholder reads that student's Home for the teacher's own class (To do, desk, points, goal), never a name.
+- Tests: tests/unit/kid-home.test.js (the bars per role, To do merged across classes, the desk states, Join, points by
+  period, progress and history, /classes, /hr, /build, Study tools' tools and conditions, Me), class-goal.test.js,
+  companion-student-view.test.js; the nav and role tests moved to the new bars; kid-simple-browser.test.js checks the
+  pages in Chromium at 1440 and 390 (light and dark: the tabs' words show, no sideways scroll, 44px targets) and saves
+  screenshots with KIDSHOTS=<dir>.

@@ -85,7 +85,8 @@
     "classroom": "Klaslokaal",
     "live": "Live",
     "tools": "Lesmiddelen",
-    "toolsTab": "Lesmiddelen"
+    "toolsTab": "Lesmiddelen",
+    "study": "Leertools"
   },
   "errors": {
     "goHome": "Naar de start",
@@ -3207,7 +3208,7 @@
     },
     "live-join": {
       "signIn": "Inloggen",
-      "classCode": "Dat is een klascode, geen activiteitcode! Klascodes typ je op je pagina Mijn klassen.",
+      "classCode": "Dat is een klascode, geen activiteitcode! Klascodes typ je op je Start, bij Doe mee met een klas.",
       "classCodeLink": "Naar mijn klas"
     },
     "live-play": {
@@ -5409,6 +5410,15 @@
             "done": "“{title}” naar de schermen van {class} gestuurd.",
             "endAsk": "“{title}” van de schermen van {class} halen?",
             "ended": "“{title}” van de schermen van {class} gehaald."
+          },
+          "goal": {
+            "ask": "Het klasdoel van {class} instellen?",
+            "reachedAsk": "Het klasdoel van {class} markeren als gehaald?",
+            "clearAsk": "Het klasdoel van {class} weghalen?",
+            "line": "{name}: {target} klaspunten",
+            "done": "Het klasdoel van {class} is {name}, bij {target} klaspunten.",
+            "reachedDone": "Het klasdoel van {class} is gehaald: {name}.",
+            "cleared": "Klasdoel van {class} weggehaald."
           }
         },
         "edits": {
@@ -7038,8 +7048,8 @@
       "moved": "{name} verplaatst naar {class}",
       "reprint": "Nieuwe inlogkaarten voor de klas",
       "reprintConfirm": "{count, plural, one {Een nieuw wachtwoord maken voor # leerling met een schoolaccount? Het oude wachtwoord werkt dan niet meer en de leerling wordt uitgelogd.} other {Nieuwe wachtwoorden maken voor # leerlingen met een schoolaccount? De oude wachtwoorden werken dan niet meer en de leerlingen worden uitgelogd.}}",
-      "joinCodeTextOn": "Leerlingen typen deze code op hun pagina Mijn klassen (Ik → Mijn klassen). Leerlingen met een schoolaccount van {school} doen meteen mee; leerlingen met een eigen Oomba Academy-account wachten tot jij ze goedkeurt.",
-      "joinCodeTextOff": "Leerlingen met een schoolaccount van {school} typen deze code op hun pagina Mijn klassen en doen meteen mee.",
+      "joinCodeTextOn": "Leerlingen typen deze code op hun Start (Doe mee met een klas). Leerlingen met een schoolaccount van {school} doen meteen mee; leerlingen met een eigen Oomba Academy-account wachten tot jij ze goedkeurt.",
+      "joinCodeTextOff": "Leerlingen met een schoolaccount van {school} typen deze code op hun Start (Doe mee met een klas) en doen meteen mee.",
       "noTeacher": "Deze klas heeft nog geen leerkracht. Voeg er hieronder een toe.",
       "removeTeacherConfirm": "{name} van deze klas halen? Dan staat de klas niet meer bij Mijn klassen van {name}.",
       "leave": "Deze klas verlaten",
@@ -14433,7 +14443,22 @@
         "allMineSum": "Mijn eigen {mine} + die van de hele klas {cls}",
         "allMineN": "Al mijn punten: {n}",
         "justMe": "Alleen ik",
-        "wholeClass": "Hele klas"
+        "wholeClass": "Hele klas",
+        "goalSet": "Klasdoel instellen",
+        "goalEdit": "Doel wijzigen",
+        "goalHint": "Kies een beloning en hoeveel klaspunten de klas nodig heeft. Iedereen ziet het, ook op het digibord.",
+        "goalName": "Beloning",
+        "goalNameEx": "een filmmiddag",
+        "goalTarget": "Klaspunten om te halen",
+        "goalSave": "Doel opslaan",
+        "goalReached": "Markeren als gehaald",
+        "goalClear": "Doel weghalen",
+        "goalLine": "Klasdoel: {name}",
+        "goalOf": "{n} van {target} klaspunten sinds {day}",
+        "goalDone": "Doel gehaald!",
+        "goalSaved": "Het klasdoel is opgeslagen.",
+        "goalCleared": "Het klasdoel is weggehaald.",
+        "studentsTotal": "Eigen punten van leerlingen: {n}"
       },
       "fractions": {
         "name": "Breuken",
@@ -15749,7 +15774,10 @@
       "feedNotCalendar": "Dat adres is geen agendabestand (.ics). Kijk of het het iCal-adres is en niet de webpagina van de agenda.",
       "feedUnreachable": "We konden die agenda niet bereiken. Controleer het adres en of de agenda gedeeld is, en probeer het opnieuw.",
       "pdf_tooBig": "Deze pdf is te groot. De grens is 10 MB.",
-      "pdf_badType": "Dit bestand is geen pdf."
+      "pdf_badType": "Dit bestand is geen pdf.",
+      "goalName": "Typ een korte beloning, zoals een filmmiddag. Geen namen of persoonlijke gegevens.",
+      "goalTarget": "Kies een aantal punten van 1 tot 999.",
+      "goalNone": "Er is nog geen klasdoel."
     },
     "tools": {
       "send": "Naar de klas sturen",
@@ -17247,6 +17275,15 @@
         "pictures": "Jouw plaatjes, op volgorde",
         "usesPassword": "Typ je wachtwoord",
         "usesGoogle": "Gebruik Inloggen met Google"
+      },
+      "mine": {
+        "pickTitle": "Welke klas?",
+        "pickLead": "Kies je klas om je tafel te openen.",
+        "liveNow": "Nu bezig",
+        "none": "Je klas heeft nog geen tafels",
+        "noneText": "Je tafel komt hier als je leraar de Hub met je klas gebruikt.",
+        "home": "Naar Start",
+        "other": "Iemand anders? Inloggen met een klascode"
       }
     },
     "handout": {
@@ -17839,5 +17876,133 @@
       "open": "Openen",
       "empty": "Nog niets hier. Wat je maakt, komt hier te staan, het nieuwste eerst."
     }
+  },
+  "kidHome": {
+    "hi": "Hoi, {name}!",
+    "todo": {
+      "title": "Te doen",
+      "start": "Beginnen",
+      "keepGoing": "Verder",
+      "allDone": "Alles klaar!",
+      "allDoneText": "Er is nu niets te doen. Goed gedaan!"
+    },
+    "desk": {
+      "title": "Mijn tafel",
+      "open": "Mijn tafel openen",
+      "onNow": "{class} is nu bezig",
+      "waiting": "Je leraar wacht op je.",
+      "off": "Je klas is nu niet bezig. Je tafel gaat open als je leraar de les begint."
+    },
+    "join": {
+      "title": "Meedoen met een live activiteit",
+      "hint": "Typ de code van het scherm van je leraar.",
+      "go": "Meedoen"
+    },
+    "points": {
+      "period": "Punten van",
+      "p": {
+        "week": "Deze week",
+        "month": "Deze maand",
+        "year": "Dit schooljaar",
+        "all": "Altijd"
+      },
+      "in": {
+        "week": "{count, plural, one {punt deze week} other {punten deze week}}",
+        "month": "{count, plural, one {punt deze maand} other {punten deze maand}}",
+        "year": "{count, plural, one {punt dit schooljaar} other {punten dit schooljaar}}",
+        "all": "{count, plural, one {punt tot nu toe} other {punten tot nu toe}}"
+      },
+      "none": {
+        "week": "Nog geen punten deze week.",
+        "month": "Nog geen punten deze maand.",
+        "year": "Nog geen punten dit schooljaar.",
+        "all": "Nog geen punten."
+      },
+      "youGot": "Een punt voor {reason}",
+      "cls": {
+        "week": "{count, plural, one {Je klas heeft deze week samen # punt gehaald.} other {Je klas heeft deze week samen # punten gehaald.}}",
+        "month": "{count, plural, one {Je klas heeft deze maand samen # punt gehaald.} other {Je klas heeft deze maand samen # punten gehaald.}}",
+        "year": "{count, plural, one {Je klas heeft dit schooljaar samen # punt gehaald.} other {Je klas heeft dit schooljaar samen # punten gehaald.}}",
+        "all": "{count, plural, one {Je klas heeft tot nu toe samen # punt gehaald.} other {Je klas heeft tot nu toe samen # punten gehaald.}}"
+      },
+      "times": "{reason} ×{count}",
+      "today": "Vandaag",
+      "yesterday": "Gisteren"
+    },
+    "progress": {
+      "title": "Mijn voortgang",
+      "done": "{done} van {total} activiteiten klaar",
+      "score": "{pct} gemiddeld",
+      "workDone": "{pct}% van het werk klaar"
+    },
+    "history": {
+      "title": "Geschiedenis",
+      "all": "Alles bekijken",
+      "fewer": "Minder tonen"
+    },
+    "links": {
+      "play": "Activiteiten spelen",
+      "read": "Verhalen lezen"
+    }
+  },
+  "study": {
+    "lead": "Maak je eigen activiteiten en oefen op jouw manier.",
+    "tabs": {
+      "make": "Maken",
+      "mine": "Mijn activiteiten"
+    },
+    "build": {
+      "title": "Een activiteit bouwen",
+      "text": "Vertel de Builder je idee. Die maakt het samen met jou."
+    },
+    "cards": {
+      "story": {
+        "name": "Verhalenmaker",
+        "desc": "Maak van je idee een korte verhaalvideo met plaatjes en een stem.",
+        "go": "Een verhaal maken"
+      },
+      "notebook": {
+        "name": "Mijn schrift",
+        "desc": "Schrijf aantekeningen en teken. Je leraar kan het lezen.",
+        "go": "Mijn schrift openen"
+      },
+      "flashcards": {
+        "desc": "Draai kaarten om, leer woorden en test jezelf.",
+        "go": "Oefenen met kaarten"
+      },
+      "crossword": {
+        "desc": "Los een voorbeeldpuzzel op, of typ de code van je leraar.",
+        "go": "Een kruiswoordpuzzel oplossen"
+      },
+      "mistakeHunt": {
+        "desc": "Zoek en verbeter de fouten in een voorbeeldtekst, of typ de code van je leraar.",
+        "go": "Fouten zoeken"
+      },
+      "manip": {
+        "desc": "Oefen de opdrachten van je leraar met blokjes, fiches en breukstroken.",
+        "go": "Manipulatieven openen"
+      },
+      "algebra": {
+        "desc": "Los zelf vergelijkingen op met tegels, of typ de code van je leraar.",
+        "go": "Algebra oefenen"
+      },
+      "typing": {
+        "desc": "Typ sneller, één dier tegelijk.",
+        "go": "Typen oefenen"
+      }
+    },
+    "mine": {
+      "empty": "Nog niets. Bouw een activiteit en die komt hier.",
+      "draft": "Alleen jij",
+      "shared": "Gedeeld met je klas",
+      "published": "Gepubliceerd"
+    }
+  },
+  "kidMe": {
+    "character": "Mijn figuur aanpassen",
+    "friendsSub": "Chat en vriendcodes",
+    "favoritesSub": "Activiteiten die je leuk vindt",
+    "myClass": "Mijn klas",
+    "settingsSub": "Chat, taal, kleuren, wachtwoord"
   }
 }

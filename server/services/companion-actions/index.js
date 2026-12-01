@@ -79,7 +79,7 @@ export function toolSchema() {
   for (const id of actionIds()) for (const [k, v] of Object.entries(registry[id].params)) if (!props[k]) props[k] = v;
   return { type: 'object', required: ['action'], properties: { action: { type: 'string', enum: actionIds() }, params: { type: 'object', description: 'The action\'s params (see each action).', properties: props } } };
 }
-const whyFor = code => ({ alreadyAssigned: 'The class already has it assigned.', badDate: 'That day is not a date.', notFound: 'That is not there any more, or the teacher may not change it.', className: 'That name cannot be used.' }[code] || 'It could not be done.');
+const whyFor = code => ({ alreadyAssigned: 'The class already has it assigned.', badDate: 'That day is not a date.', notFound: 'That is not there any more, or the teacher may not change it.', className: 'That name cannot be used.', goalName: 'That reward cannot be used: a few plain words, never a student or personal details.', goalTarget: 'The points must be a whole number from 1 to 999.' }[code] || 'It could not be done.');
 /** What a doAction call would do, checked (permissions in plan(), then a dry run). -> { plan, ai } | { ask } | { error } */
 export function planAction(u, ctx, id, params) {
   const a = Object.hasOwn(registry, String(id || '')) ? registry[id] : null;

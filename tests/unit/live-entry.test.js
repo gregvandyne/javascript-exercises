@@ -68,12 +68,15 @@ test('a teacher gets "Host a live activity" with the mode picked', async () => {
   assert.match(page, /href="\/live\?mode=wyr" id="hostlive"/);
 });
 
-test('"Join a game" is in the top bar for players (Play has no second, big Join door signed in), and not for school staff', async () => {
-  const kidHome = await (await get('/', kid)).text();
-  assert.match(kidHome, /class="btn joinnow" href="\/join"/);
-  assert.doesNotMatch(kidHome, /class="home-join-in"|id="home-join"/, 'signed in, no big Join door at the top of Learn (the games come first)');
-  const kidGame = await (await get('/g/sum-racer', kid)).text();
-  assert.match(kidGame, /class="btn joinnow" href="\/join"/, 'on every page');
+test('"Join a game" is in the top bar for grown-ups and the signed out; kids and students join on their Home; not for school staff', async () => {
+  // Kids and students: Join a live activity on Home, never in the bar (docs/decisions.md "Students: Home, Study tools,
+  // Me (30 Nov)").
+  const kidHome = await (await get('/home', kid)).text();
+  assert.match(kidHome, /<form class="kh-joinform" action="\/join" method="get">/);
+  assert.doesNotMatch(kidHome, /class="btn joinnow/);
+  const kidLearn = await (await get('/learn', kid)).text();
+  assert.doesNotMatch(kidLearn, /class="home-join-in"|id="home-join"/, 'signed in, no big Join door at the top of Learn (the activities come first)');
+  assert.doesNotMatch(await (await get('/g/sum-racer', kid)).text(), /class="btn joinnow/, 'not in a kid\'s bar on any page');
   const out = await (await get('/')).text();
   assert.match(out, /class="btn joinnow joinnow-out" href="\/join"/);
   for (const p of ['/learn', '/read']) {

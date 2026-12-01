@@ -254,4 +254,54 @@ export default [
     },
     doneView: (u, d, t) => ({ lines: [t('js.companion.act.dashboard.push.ended', { title: d.title, class: className(d.classId) })], links: [dashLink(d.classId, t)] }),
   },
+  // POST /api/dash/:id/points { action: goal }: D.goalAction (the class goal on the points widget: a reward and a number
+  // of whole-class points; students see it on Home and the projector shows it). The reward never carries a student.
+  {
+    id: 'setClassGoal', area: 'dashboard', risk: 'normal', undoable: true,
+    label: 'Set or change the class goal on a class dashboard\'s points: a short reward (like "a movie afternoon") and how many whole-class points the class needs. Students see it on their Home and the projector shows it. Also marks the goal reached (reached: true).',
+    params: { classRef: CLASS_REF, name: P('The reward in a few words, as the teacher wrote it (never a student). Leave out to keep the current one.'), target: { type: 'integer', description: 'Whole-class points to reach, 1 to 999. Leave out to keep the current one.' }, reached: { type: 'boolean', description: 'true: mark the current goal reached.' } },
+    plan(u, ctx, p) {
+      const w = dashClass(u, ctx, p.classRef); if (!w.c) return w;
+      const cur = D.goalRaw(w.c);
+      if (p.reached === true) {
+        if (!cur) return no('That class has no goal yet. Nothing was changed.');
+        return { data: { classId: w.c.id, reached: true, name: cur.name, target: cur.target }, ai: `Mark the class goal "${clean(ctx, cur.name, 40)}" of ${clean(ctx, w.c.name)} reached.` };
+      }
+      const name = String(p.name ?? (cur ? cur.name : '')).trim(), target = p.target === undefined || p.target === null || p.target === '' ? (cur ? cur.target : null) : Number(p.target);
+      if (!name) return no('Ask the teacher for the reward (a few words, like "a movie afternoon"). Nothing was changed.');
+      if (!Number.isInteger(target) || target < 1 || target > D.GOAL_TARGET_MAX) return no('Ask the teacher how many whole-class points the class needs (1 to 999). Nothing was changed.');
+      return { data: { classId: w.c.id, name: name.slice(0, D.GOAL_NAME_MAX), target }, ai: `Set the class goal of ${clean(ctx, w.c.name)}: "${clean(ctx, name, 40)}" at ${target} whole-class points.` };
+    },
+    view: (u, d, t) => ({ title: t(d.reached ? 'js.companion.act.dashboard.goal.reachedAsk' : 'js.companion.act.dashboard.goal.ask', { class: className(d.classId) }), lines: [t('js.companion.act.dashboard.goal.line', { name: d.name, target: d.target })] }),
+    run(u, d) {
+      const c = own(u, d.classId); if (!c) return { ok: false, code: 'notFound' };
+      const before = D.goalRaw(c);
+      const r = d.reached ? D.goalAction(u, c, { action: 'reached' }) : D.goalAction(u, c, { action: 'set', name: d.name, target: d.target });
+      if (r.error) return { ok: false, code: r.error };
+      const g = D.goalView(c);
+      return { ok: true, landed: !!g && (d.reached ? g.reached : g.target === d.target), done: { classId: c.id, name: g ? g.name : d.name, target: d.target, reached: !!d.reached }, undo: { classId: c.id, goal: before } };
+    },
+    doneView: (u, d, t) => ({ lines: [t(d.reached ? 'js.companion.act.dashboard.goal.reachedDone' : 'js.companion.act.dashboard.goal.done', { name: d.name, target: d.target, class: className(d.classId) })], links: [dashLink(d.classId, t)] }),
+    undo(u, d) { const c = own(u, d.classId); if (!c) return { ok: false, code: 'notFound' }; D.restoreGoal(c, d.goal); return { ok: true, skipped: 0 }; },
+  },
+  {
+    id: 'clearClassGoal', area: 'dashboard', risk: 'normal', undoable: true,
+    label: 'Remove the class goal from a class dashboard\'s points.',
+    params: { classRef: CLASS_REF },
+    plan(u, ctx, p) {
+      const w = dashClass(u, ctx, p.classRef); if (!w.c) return w;
+      const cur = D.goalRaw(w.c);
+      if (!cur) return no('That class has no goal. Nothing was changed.');
+      return { data: { classId: w.c.id, name: cur.name }, ai: `Remove the class goal "${clean(ctx, cur.name, 40)}" of ${clean(ctx, w.c.name)}.` };
+    },
+    view: (u, d, t) => ({ title: t('js.companion.act.dashboard.goal.clearAsk', { class: className(d.classId) }), lines: [d.name] }),
+    run(u, d) {
+      const c = own(u, d.classId); if (!c) return { ok: false, code: 'notFound' };
+      const before = D.goalRaw(c);
+      const r = D.goalAction(u, c, { action: 'clear' }); if (r.error) return { ok: false, code: r.error };
+      return { ok: true, landed: !D.goalView(c), done: { classId: c.id, name: d.name }, undo: { classId: c.id, goal: before } };
+    },
+    doneView: (u, d, t) => ({ lines: [t('js.companion.act.dashboard.goal.cleared', { class: className(d.classId) })], links: [dashLink(d.classId, t)] }),
+    undo(u, d) { const c = own(u, d.classId); if (!c) return { ok: false, code: 'notFound' }; D.restoreGoal(c, d.goal); return { ok: true, skipped: 0 }; },
+  },
 ];

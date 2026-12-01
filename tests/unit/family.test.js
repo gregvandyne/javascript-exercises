@@ -103,7 +103,7 @@ test('grown-up sign-up: 12+ characters, the parent-or-guardian box, a friend cod
   // A child is never sent to a family page.
   const k = kid();
   li = await call(null, '/api/auth/login', { method: 'POST', body: { username: k.username, password: 'rainbow-77', next: '/family' } });
-  assert.equal(li.json.redirect, '/');
+  assert.equal(li.json.redirect, '/home', 'their own Home');
 });
 
 test('grown-up sign-up from a guest makes a new account (the guest stays a guest); a signed-in kid must sign out first', async () => {
@@ -543,7 +543,7 @@ test('grown-up pages only show what a grown-up can use: the Builder, but no prof
   // Kids still get them all.
   const kp = await as(kid())(`/g/${gm.slug}`);
   assert.match(kp.text, /href="\/u\//); assert.match(kp.text, /id="likebtn"/); assert.match(kp.text, /id="rate"/);
-  assert.match((await as(kid())('/')).text, /href="\/me\/settings#language"/);
+  assert.match((await as(kid())('/home')).text, /href="\/me\/settings#language"/);
 });
 
 test('the child\'s panel: a safety line next to the code; an English fallback is marked as English', async () => {
@@ -581,11 +581,12 @@ test('grown-up sign-up in German: the translated sign-in name label and hint, no
   assert.equal((await call(null, '/grown-ups/login?plan=family&interval=year')).location, '/login?next=%2Ffamily%3Fplan%3Dfamily%26interval%3Dyear');
 });
 
-test('/me: a kid\'s "For grown-ups" card comes first, above the tiles, and says the code lasts 24 hours', async () => {
+test('/me: a kid\'s "For grown-ups" card comes first, above the list, and says the code lasts 24 hours', async () => {
   const k = kid();
   const me = (await as(k)('/me')).text;
-  const card = me.indexOf('id="grownups"'), tiles = me.indexOf('class="metiles"'), settings = me.indexOf('class="mesettings"');
-  assert.ok(card > 0 && tiles > 0 && card < tiles && card < settings, 'the card is above the tiles and the settings');
+  // (a kid's short Me: docs/decisions.md "Students: Home, Study tools, Me (30 Nov)")
+  const card = me.indexOf('id="grownups"'), tiles = me.indexOf('class="me-list"');
+  assert.ok(card > 0 && tiles > 0 && card < tiles, 'the card is above the list (Friends, My favorites, Settings)');
   assert.equal(me.split('id="grownups"').length, 2, 'only once');
   assert.match(me, /It works once, for 24 hours\./);
   assert.doesNotMatch(me, /1 hour/);

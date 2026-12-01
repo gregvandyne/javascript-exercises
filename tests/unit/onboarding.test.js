@@ -328,7 +328,7 @@ test('the trial: /trial (signed out) runs the teacher steps and comes back to /t
 test('who may be on the teacher steps: never a kid\'s own account, a grown-up or a school-made account', async () => {
   const k = auth.createUser({ username: uname('NotTeach'), password: 'rainbow-77' });
   const kc = cookieFor(k.id);
-  for (const p of ['/signup/teacher/school', '/signup/teacher/school?how=create', '/signup/teacher/classes', '/signup/teacher/classroom']) assert.equal(loc(await get(p, kc)), '/', p);
+  for (const p of ['/signup/teacher/school', '/signup/teacher/school?how=create', '/signup/teacher/classes', '/signup/teacher/classroom']) assert.equal(loc(await get(p, kc)), '/home', p);   // their own Home
   assert.equal((await post('/api/onboarding/school', { how: 'create', school: 'Sneaky', name: 'Me Me' }, kc)).status, 409);
   assert.equal(S.schoolsOf(k.id).length, 0, 'a kid never makes themselves a school admin');
   assert.equal((await post('/api/onboarding/teacher', { username: uname('Tx'), password: PW, confirm: PW, adult: '1' }, kc)).status, 409, 'signed in: no second account');

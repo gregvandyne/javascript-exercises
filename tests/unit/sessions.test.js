@@ -186,19 +186,21 @@ test('sign out everywhere ends every session, this one too', async () => {
   assert.equal((await (await post('/api/auth/logout', { next: '//evil.example' }, cookieFor(u.id))).json()).redirect, '/');
 });
 
-test('"Not you? Sign out" for students in a class, a plain Sign out on an own account\'s Me page', async () => {
+test('"Not you? Sign out" on a student\'s class pages; Home and Me have none, and Me\'s Sign out goes to the sign-in page for a school account', async () => {
+  // (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)": no "Signed in as" lines on Home or Me; Sign out is on Me)
   const notYou = /<form class="notyou small" data-api="\/api\/auth\/logout"><input type="hidden" name="next" value="\/login">/;
   const kc = cookieFor(kid.id);
-  for (const path of ['/classes', `/class/${cls.id}`, '/me']) assert.match(await (await get(path, kc)).text(), notYou, `school student: ${path}`);
-  assert.match(await (await get('/me', kc)).text(), /Not you\? Sign out/);
-  // an own account that joined the class with a code: the same shared device, so the same line on the class pages
+  assert.match(await (await get(`/class/${cls.id}`, kc)).text(), notYou, 'school student: the class page');
+  for (const path of ['/home', '/me']) assert.doesNotMatch(await (await get(path, kc)).text(), /Not you\?|Signed in as/, `school student: ${path}`);
+  assert.match(await (await get('/me', kc)).text(), /<form class="me-out" data-api="\/api\/auth\/logout" data-next="\/login"><button class="btn" type="submit" id="me-signout">/);
+  // an own account that joined the class with a code: the same shared device, so the same line on the class page
   const ownKid = auth.createUser({ username: 'OwnClassKid', password: 'blue-otter-42' });
   S.addMember(teacher, school.id, ownKid.id, 'student'); S.addToClass(teacher, cls.id, ownKid.id);
   const oc = cookieFor(ownKid.id);
-  for (const path of ['/classes', `/class/${cls.id}`]) assert.match(await (await get(path, oc)).text(), /Signed in as <b><bdi>OwnClassKid<\/bdi><\/b>\./, `own account in a class: ${path}`);
+  assert.match(await (await get(`/class/${cls.id}`, oc)).text(), /Signed in as <b><bdi>OwnClassKid<\/bdi><\/b>\./, 'own account in a class: the class page');
   const meOwn = await (await get('/me', oc)).text();
   assert.doesNotMatch(meOwn, /Not you\?/, 'their own Me page just says Sign out');
-  assert.match(meOwn, /<input type="hidden" name="next" value="\/"><button class="notyou-btn" type="submit">Sign out<\/button>/);
+  assert.match(meOwn, /data-next="\/"><button class="btn" type="submit" id="me-signout">/);
   // teachers don't get it on their class pages
   assert.doesNotMatch(await (await get(`/class/${cls.id}`, cookieFor(teacher.id))).text(), /class="notyou/);
 });
@@ -209,16 +211,16 @@ function clock() { mock.timers.enable({ apis: ['Date'], now: Date.now() }); retu
 
 test('school students: signed out after 1 hour without activity', async () => {
   const tick = clock(); const c = cookieFor(kid.id);
-  tick(59 * MIN); assert.equal((await visit('/classes', c)).status, 200, '59 minutes idle: still in');
+  tick(59 * MIN); assert.equal((await visit('/home', c)).status, 200, '59 minutes idle: still in');
   tick(59 * MIN); assert.equal((await me(c)).username, kid.username, 'opening that page was activity');
   tick(2 * MIN);
-  const r = await visit('/classes', c);
-  assert.equal(r.status, 302); assert.equal(r.headers.get('location'), '/login?next=%2Fclasses&signedout=1', 'pages go to sign-in and come back');
+  const r = await visit('/home', c);
+  assert.equal(r.status, 302); assert.equal(r.headers.get('location'), '/login?next=%2Fhome&signedout=1', 'pages go to sign-in and come back');
   assert.ok(cleared(r, 'brb_session'), 'the stale cookie is dropped');
   assert.equal(await me(c), null);
   const api = await post('/api/progress/x/y/done', {}, c);
   assert.equal(api.status, 401); assert.deepEqual(await api.json(), { error: 'You were signed out. Please sign in again.', signedOut: true });
-  const login = await (await get('/login?next=%2Fclasses&signedout=1')).text();
+  const login = await (await get('/login?next=%2Fhome&signedout=1')).text();
   assert.match(login, /<p class="notice warn" role="status">You were signed out\. Sign in again to carry on\.<\/p>/);
 });
 
@@ -233,7 +235,7 @@ test('"you were signed out" is said once, on whatever page comes next', async ()
 
 test('school students: 10 hours at most, however active', async () => {
   const tick = clock(); const c = cookieFor(kid.id);
-  for (let i = 0; i < 19; i++) { tick(30 * MIN); assert.equal((await visit('/classes', c)).status, 200, `active at ${(i + 1) / 2} h`); }
+  for (let i = 0; i < 19; i++) { tick(30 * MIN); assert.equal((await visit('/home', c)).status, 200, `active at ${(i + 1) / 2} h`); }
   tick(31 * MIN); assert.equal(await me(c), null, 'over 10 hours');
   const studio = await get('/build', c);
   assert.equal(studio.status, 302); assert.equal(studio.headers.get('location'), '/login?next=%2Fbuild&signedout=1', 'not the sign-up page');
@@ -248,14 +250,14 @@ test('the server decides what keeps a sign-in awake: opening pages and changing 
     ['a fetch of an API', () => get('/api/me', c)],
     ['live counts without the background header', () => get('/api/live?ids=x', c)],
     ['an API that does not exist', () => get('/api/nothing-here', c)],
-    ['a page fetched by a script', () => get('/classes', c, { 'sec-fetch-dest': 'empty', 'sec-fetch-mode': 'cors' })],
-    ['the game frame', () => get('/classes', c, { 'sec-fetch-dest': 'iframe', 'sec-fetch-mode': 'navigate' })],
+    ['a page fetched by a script', () => get('/home', c, { 'sec-fetch-dest': 'empty', 'sec-fetch-mode': 'cors' })],
+    ['the game frame', () => get('/home', c, { 'sec-fetch-dest': 'iframe', 'sec-fetch-mode': 'navigate' })],
     ['anything marked background', () => post('/api/me/theme', { theme: 'dark' }, c, { 'x-brb-background': '1' })],
   ];
   for (const [what, call] of quiet) { tick(2 * MIN); await call(); assert.equal(lastActive(c), start, what); }
-  tick(2 * MIN); await visit('/classes', c); assert.equal(lastActive(c), Date.now(), 'opening a page');
+  tick(2 * MIN); await visit('/home', c); assert.equal(lastActive(c), Date.now(), 'opening a page');
   tick(2 * MIN); await post('/api/me/theme', { theme: 'light' }, c); assert.equal(lastActive(c), Date.now(), 'changing something');
-  tick(2 * MIN); assert.equal(await bareGet('/classes', c), 200); assert.equal(lastActive(c), Date.now(), 'a page from a browser that sends no fetch headers');
+  tick(2 * MIN); assert.equal(await bareGet('/home', c), 200); assert.equal(lastActive(c), Date.now(), 'a page from a browser that sends no fetch headers');
   tick(2 * MIN); await bareGet('/api/me', c); assert.equal(lastActive(c), Date.now() - 2 * MIN, 'but not an API read');
 });
 
@@ -278,9 +280,9 @@ test('a game left running does not keep a school student signed in; playing does
 test('activity is written at most once a minute per session', async () => {
   const tick = clock(); const c = cookieFor(kid.id);
   const first = lastActive(c);
-  for (let i = 0; i < 5; i++) { tick(10e3); await visit('/classes', c); }
+  for (let i = 0; i < 5; i++) { tick(10e3); await visit('/home', c); }
   assert.equal(lastActive(c), first, 'requests within the minute do not write');
-  tick(15e3); await visit('/classes', c);
+  tick(15e3); await visit('/home', c);
   assert.equal(lastActive(c), Date.now(), 'after a minute it is written');
 });
 
@@ -331,7 +333,7 @@ test('after a sign-in ends on a shared device, the next child goes to their own 
   const ended = cookieOf(left, 'brb_ended'); assert.ok(ended, 'the device remembers whose sign-in ended');
   // someone else signs in: their own home, and the note is gone
   const b = await login(other.username, other.password, ended);
-  assert.equal(b.redirect, '/classes'); assert.ok(cleared(b.r, 'brb_ended'));
+  assert.equal(b.redirect, '/home'); assert.ok(cleared(b.r, 'brb_ended'));
   // the same child: back to the page
   assert.equal((await login(kid.username, kidCard.password, ended)).redirect, page);
   // the session was ended from another device (sign out everywhere, a new password): the same child comes back
@@ -341,11 +343,11 @@ test('after a sign-in ends on a shared device, the next child goes to their own 
   // a session already swept (nobody knows whose): own home, to be safe
   const swept = cookieFor(kid.id); q.run('DELETE FROM sessions WHERE id=?', sidOf(swept));
   const left3 = await visit(page, swept);
-  assert.equal((await login(kid.username, kidCard.password, cookieOf(left3, 'brb_ended'))).redirect, '/classes');
+  assert.equal((await login(kid.username, kidCard.password, cookieOf(left3, 'brb_ended'))).redirect, '/home');
   // the old session cookie sent with the sign-in itself (it ends in that same request)
   const stale = cookieFor(kid.id); tick(2 * HOUR);
   const c2 = await login(other.username, other.password, stale);
-  assert.equal(c2.redirect, '/classes'); assert.ok(cleared(c2.r, 'brb_ended'), 'the note set in that request is cleared again');
+  assert.equal(c2.redirect, '/home'); assert.ok(cleared(c2.r, 'brb_ended'), 'the note set in that request is cleared again');
   // nothing ended on this device: ?next= works as always
   assert.equal((await login(other.username, other.password)).redirect, page);
 });

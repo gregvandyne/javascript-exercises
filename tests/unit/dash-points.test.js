@@ -222,8 +222,8 @@ test('the student\'s "My points": their own points and the class\'s on their cla
   // Ben's card shows his own.
   const bcard = await (await get(`/class/${x.c.id}`, x.bc)).text();
   assert.match(bcard, /id="mp-mine"><b>7<\/b>/); assert.match(bcard, /class="mp-tn"><b>9<\/b>/, 'Ben: his 7 and the class\'s 2'); assert.doesNotMatch(bcard.slice(bcard.indexOf('id="my-points"')), /Kindness <b>2/);
-  // The Classes tab links to it.
-  assert.match(await (await get('/classes', x.ac)).text(), new RegExp(`href="/class/${x.c.id}#my-points"[^>]*>[\\s\\S]{0,200}My points: 3`));
+  // Home's My points has them (theirs and the class's, this week; docs/decisions.md "Students: Home, Study tools, Me").
+  assert.match(await (await get('/home', x.ac)).text(), /<span class="kh-big" id="kh-pts-n">\d+<\/span>/);
   // The teacher's own class page has no student card.
   assert.doesNotMatch(await (await get(`/class/${x.c.id}`, x.tc)).text(), /id="my-points"/);
 });

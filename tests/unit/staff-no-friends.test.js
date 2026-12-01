@@ -259,8 +259,8 @@ test('an account that stops being staff: a teacher who leaves stays closed; one 
   assert.equal(friends.addByCode(fresh(left), f.friend_code).error, STAFF_TEXT);
   assert.equal((await as(left)('/api/friends')).status, 403);
   assert.equal(friends.codeOf(fresh(left)), null);
-  for (const p of ['/me', '/', '/play']) assert.equal(/href="\/friends"/.test((await as(left)(p)).text), false, `${p}: no Friends tab or tile for a former teacher`);
-  assert.ok(/href="\/friends"/.test((await as(f)('/')).text), 'a child keeps the Friends tab');
+  for (const p of ['/me', '/home', '/learn']) assert.equal(/href="\/friends"/.test((await as(left)(p)).text), false, `${p}: no Friends row for a former teacher`);
+  assert.ok(/href="\/friends"/.test((await as(f)('/me')).text), 'a child keeps Friends (on Me)');
   // marked "added by mistake" by the school admin (a child added as staff): an ordinary account again
   const mistake = mk('KidByMistake'); const oldCode = mistake.friend_code;
   friends.addByCode(mistake, f.friend_code); friends.accept(f, mistake.id);
@@ -406,7 +406,7 @@ test('a child who accepts a staff invite: warned before Accept, and the school a
   // The prompt says what accepting costs, in the text and again as the Accept button's confirm question
   const warn = tEn('school.invite.warn');
   assert.match(warn, /no friends and no chat/); assert.match(warn, /friend code/);
-  const prompt = await as(child)('/classes');
+  const prompt = await as(child)('/home');
   assert.ok(prompt.text.includes('id="my-invites"')); assert.ok(inPage(prompt.text, warn));
   assert.match(prompt.text, new RegExp(`data-api="/api/staff-invites/${oak.id}/accept" data-confirm="[^"]+"`));
   // The child accepts all the same: friends and code go at once

@@ -1295,5 +1295,25 @@
     "catalog": {
       "favorites": "Favourites"
     }
+  },
+  "study": {
+    "lead": "Make your own activities, and practise your own way.",
+    "cards": {
+      "flashcards": {
+        "go": "Practise with cards"
+      },
+      "manip": {
+        "desc": "Practise the tasks your teacher made with blocks, counters and fraction bars."
+      },
+      "algebra": {
+        "go": "Practise algebra"
+      },
+      "typing": {
+        "go": "Practise typing"
+      }
+    }
+  },
+  "kidMe": {
+    "settingsSub": "Chat, language, colours, password"
   }
 }

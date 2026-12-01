@@ -1695,6 +1695,20 @@ input.dt-orgtitle::placeholder{color:var(--muted)}
 .dw5-clspts,.dw5-allmine{justify-content:center}
 .dw5-allmine{font-weight:800}
 .dw5-ric{font-size:1.5rem;line-height:1}
+/* The class goal (a reward, a bar, "n of target"): teacher, projector and student screens alike. */
+.dw5-goal{padding:6px 10px;border-radius:var(--r-sm);background:var(--card-2);margin:4px 0}
+.dw5-goal[hidden]{display:none}
+.dw5-goalh{display:flex;align-items:center;gap:6px;margin:0;font-weight:800;font-size:clamp(.9rem,min(6cqh,4cqi),1.1rem);min-width:0}
+.dw5-goaln{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.dw5-goalbar{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin:4px 0 2px}
+.dw5-goalbar>span{display:block;height:100%;background:var(--spark)}
+.dw5-goalof{margin:0;font-size:.85rem;color:var(--text-2);font-weight:700}
+.dash-projector .dw-points .dw5-goal{text-align:center}
+.dash-projector .dw-points .dw5-goalh{justify-content:center;font-size:clamp(1rem,min(9cqh,5cqi),1.8rem)}
+.dash-projector .dw-points .dw5-goalbar{height:16px}
+.dw5-goalrow{justify-content:flex-end}
+.dw5-goalform .field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-weight:700}
+.dw5-goalacts{flex-wrap:wrap;gap:8px}
 .dw5-gc{margin-top:var(--s3);padding:12px 14px;border-radius:var(--r-sm);background:var(--card-2)}
 .dw5-gc p{margin:4px 0 0}
 .dw5-gcl{display:flex;align-items:center;gap:10px;font-weight:700;min-height:44px}

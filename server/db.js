@@ -1716,6 +1716,11 @@ export const MIGRATIONS = [
     CREATE TABLE IF NOT EXISTS chat_item_versions (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
       kind TEXT NOT NULL, item_id TEXT NOT NULL, n INTEGER NOT NULL, job_id TEXT, title TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL);
     CREATE UNIQUE INDEX IF NOT EXISTS chat_item_versions_n ON chat_item_versions(kind, item_id, n);`],
+  // A class goal on the points widget (services/dash.js pointsGoal; docs/decisions.md "Students: Home, Study tools, Me
+  // (30 Nov)"): JSON { name, target, base, at, reached } or ''. name: a short reward the teacher typed (the text filter,
+  // never a student's name); target: whole-class points to reach; base: the class's points when it was set (progress
+  // counts from there); reached: when the teacher marked it reached (0 until then).
+  ['0155_dash_class_goal', `ALTER TABLE dash_class ADD COLUMN goal TEXT NOT NULL DEFAULT '';`],
 ];
 
 /** 0151 (also services/homeroom-aides.js): the end of an aide's term that starts at `at`, the same day one year later

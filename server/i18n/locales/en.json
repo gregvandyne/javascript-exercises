@@ -85,7 +85,8 @@
     "classroom": "Classroom",
     "live": "Live",
     "tools": "Teaching tools",
-    "toolsTab": "Tools"
+    "toolsTab": "Tools",
+    "study": "Study tools"
   },
   "errors": {
     "goHome": "Go home",
@@ -3279,7 +3280,7 @@
     },
     "live-join": {
       "signIn": "Sign in",
-      "classCode": "That's a class code, not an activity code! Class codes go on your My classes page.",
+      "classCode": "That's a class code, not an activity code! Type class codes on your Home, under Join a class.",
       "classCodeLink": "Join my class"
     },
     "live-play": {
@@ -5822,6 +5823,15 @@
             "done": "Sent “{title}” to the screens of {class}.",
             "endAsk": "Take “{title}” off the screens of {class}?",
             "ended": "Took “{title}” off the screens of {class}."
+          },
+          "goal": {
+            "ask": "Set the class goal for {class}?",
+            "reachedAsk": "Mark the class goal of {class} as reached?",
+            "clearAsk": "Remove the class goal from {class}?",
+            "line": "{name}: {target} whole-class points",
+            "done": "The class goal of {class} is {name}, at {target} whole-class points.",
+            "reachedDone": "The class goal of {class} is reached: {name}.",
+            "cleared": "Removed the class goal from {class}."
           }
         },
         "edits": {
@@ -7994,8 +8004,8 @@
       "moved": "{name} moved to {class}",
       "reprint": "New login cards for the class",
       "reprintConfirm": "{count, plural, one {Make a new password for # student with a school account?} other {Make new passwords for # students with school accounts?}} Their old passwords stop working and they'll be signed out.",
-      "joinCodeTextOn": "Students type this code on their My classes page (Me → My classes). Students with a school account from {school} join straight away; students with their own Oomba Academy account wait for you to approve them.",
-      "joinCodeTextOff": "Students with a school account from {school} type this code on their My classes page to join straight away.",
+      "joinCodeTextOn": "Students type this code on their Home (Join a class). Students with a school account from {school} join straight away; students with their own Oomba Academy account wait for you to approve them.",
+      "joinCodeTextOff": "Students with a school account from {school} type this code on their Home (Join a class) to join straight away.",
       "noTeacher": "This class has no teacher yet. Add one below.",
       "removeTeacherConfirm": "Take {name} off this class? It leaves their My classes.",
       "leave": "Leave this class",
@@ -15804,7 +15814,22 @@
         "allMineSum": "My own {mine} + the whole class's {cls}",
         "allMineN": "All my points: {n}",
         "justMe": "Just me",
-        "wholeClass": "Whole class"
+        "wholeClass": "Whole class",
+        "goalSet": "Set a class goal",
+        "goalEdit": "Change goal",
+        "goalHint": "Pick a reward and how many whole-class points the class needs. Everyone sees it, also on the projector.",
+        "goalName": "Reward",
+        "goalNameEx": "a movie afternoon",
+        "goalTarget": "Whole-class points to reach",
+        "goalSave": "Save goal",
+        "goalReached": "Mark as reached",
+        "goalClear": "Remove goal",
+        "goalLine": "Class goal: {name}",
+        "goalOf": "{n} of {target} whole-class points since {day}",
+        "goalDone": "Goal reached!",
+        "goalSaved": "The class goal is saved.",
+        "goalCleared": "The class goal is removed.",
+        "studentsTotal": "Students' own points: {n}"
       },
       "fractions": {
         "name": "Fractions",
@@ -17120,7 +17145,10 @@
       "feedNotCalendar": "That address isn't a calendar (.ics) file. Check it's the iCal address, not the calendar's web page.",
       "feedUnreachable": "We couldn't reach that calendar. Check the address and that the calendar is shared, then try again.",
       "pdf_tooBig": "That PDF is too big. The limit is 10 MB.",
-      "pdf_badType": "That file isn't a PDF."
+      "pdf_badType": "That file isn't a PDF.",
+      "goalName": "Type a short reward, like a movie afternoon. No names or personal details.",
+      "goalTarget": "Pick a number of points from 1 to 999.",
+      "goalNone": "There is no class goal yet."
     },
     "tools": {
       "send": "Send to students",
@@ -18708,6 +18736,15 @@
         "pictures": "Your pictures, in order",
         "usesPassword": "Type your password",
         "usesGoogle": "Use Sign in with Google"
+      },
+      "mine": {
+        "pickTitle": "Which class?",
+        "pickLead": "Pick your class to open your desk.",
+        "liveNow": "On now",
+        "none": "Your class has no desks yet",
+        "noneText": "Your desk shows up here when your teacher uses the Hub with your class.",
+        "home": "Go to Home",
+        "other": "Someone else? Sign in with a class code"
       }
     },
     "handout": {
@@ -19454,5 +19491,133 @@
       "open": "Open",
       "empty": "Nothing here yet. What you make shows up here, newest first."
     }
+  },
+  "kidHome": {
+    "hi": "Hi, {name}!",
+    "todo": {
+      "title": "To do",
+      "start": "Start",
+      "keepGoing": "Keep going",
+      "allDone": "All done!",
+      "allDoneText": "Nothing to do right now. Great work!"
+    },
+    "desk": {
+      "title": "My desk",
+      "open": "Open my desk",
+      "onNow": "{class} is on now",
+      "waiting": "Your teacher is waiting for you.",
+      "off": "Your class isn't on right now. Your desk opens when your teacher starts class."
+    },
+    "join": {
+      "title": "Join a live activity",
+      "hint": "Type the code on your teacher's screen.",
+      "go": "Join"
+    },
+    "points": {
+      "period": "Points from",
+      "p": {
+        "week": "This week",
+        "month": "This month",
+        "year": "This school year",
+        "all": "All time"
+      },
+      "in": {
+        "week": "{count, plural, one {point this week} other {points this week}}",
+        "month": "{count, plural, one {point this month} other {points this month}}",
+        "year": "{count, plural, one {point this school year} other {points this school year}}",
+        "all": "{count, plural, one {point so far} other {points so far}}"
+      },
+      "none": {
+        "week": "No points yet this week.",
+        "month": "No points yet this month.",
+        "year": "No points yet this school year.",
+        "all": "No points yet."
+      },
+      "youGot": "A point for {reason}",
+      "cls": {
+        "week": "{count, plural, one {Your class earned # point together this week.} other {Your class earned # points together this week.}}",
+        "month": "{count, plural, one {Your class earned # point together this month.} other {Your class earned # points together this month.}}",
+        "year": "{count, plural, one {Your class earned # point together this school year.} other {Your class earned # points together this school year.}}",
+        "all": "{count, plural, one {Your class earned # point together so far.} other {Your class earned # points together so far.}}"
+      },
+      "times": "{reason} ×{count}",
+      "today": "Today",
+      "yesterday": "Yesterday"
+    },
+    "progress": {
+      "title": "My progress",
+      "done": "{done} of {total} activities done",
+      "score": "{pct} average score",
+      "workDone": "{pct}% of the work done"
+    },
+    "history": {
+      "title": "History",
+      "all": "See all",
+      "fewer": "Show fewer"
+    },
+    "links": {
+      "play": "Play activities",
+      "read": "Read stories"
+    }
+  },
+  "study": {
+    "lead": "Make your own activities, and practice your own way.",
+    "tabs": {
+      "make": "Make",
+      "mine": "My activities"
+    },
+    "build": {
+      "title": "Build an activity",
+      "text": "Tell the Builder your idea. It makes it with you."
+    },
+    "cards": {
+      "story": {
+        "name": "Story Builder",
+        "desc": "Turn your idea into a short story video with pictures and a voice.",
+        "go": "Make a story"
+      },
+      "notebook": {
+        "name": "My notebook",
+        "desc": "Write notes and draw. Your teacher can read it.",
+        "go": "Open my notebook"
+      },
+      "flashcards": {
+        "desc": "Flip cards, learn words and test yourself.",
+        "go": "Practice with cards"
+      },
+      "crossword": {
+        "desc": "Solve a sample crossword, or type the code your teacher gave you.",
+        "go": "Solve a crossword"
+      },
+      "mistakeHunt": {
+        "desc": "Find and fix the mistakes in a sample passage, or type your teacher's code.",
+        "go": "Hunt for mistakes"
+      },
+      "manip": {
+        "desc": "Practice the tasks your teacher made with blocks, counters and fraction bars.",
+        "go": "Open Manipulatives"
+      },
+      "algebra": {
+        "desc": "Solve equations with tiles on your own, or type your teacher's code.",
+        "go": "Practice algebra"
+      },
+      "typing": {
+        "desc": "Get faster at typing, one animal at a time.",
+        "go": "Practice typing"
+      }
+    },
+    "mine": {
+      "empty": "Nothing yet. Build an activity and it shows up here.",
+      "draft": "Only you",
+      "shared": "Shared with your class",
+      "published": "Published"
+    }
+  },
+  "kidMe": {
+    "character": "Edit my character",
+    "friendsSub": "Chat and friend codes",
+    "favoritesSub": "Activities you loved",
+    "myClass": "My class",
+    "settingsSub": "Chat, language, colors, password"
   }
 }

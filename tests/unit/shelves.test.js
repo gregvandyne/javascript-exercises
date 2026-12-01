@@ -114,7 +114,8 @@ test('the migration backfills an older database, and a re-import writes the shel
 /** The game slugs in the topic sections of a Learn page, in order. */
 const topicSlugs = s => [...s.matchAll(/id="(sec-[a-z]+)-h"/g)].map(m => m[1]).flatMap(id => slugsIn(section(s, id)));
 test('Learn (\'/\' and /learn) is every open game by topic, from both shelves, each once; no hero or Popular rows; /play answers 301 to /learn', async () => {
-  for (const [u, path] of [[null, '/'], [kid, '/'], [null, '/learn'], [kid, '/learn'], [mum, '/learn'], [pupil, '/learn'], [boss, '/']]) {
+  // (a kid's '/' is their Home: docs/decisions.md "Students: Home, Study tools, Me (30 Nov)")
+  for (const [u, path] of [[null, '/'], [null, '/learn'], [kid, '/learn'], [mum, '/learn'], [pupil, '/learn'], [boss, '/']]) {
     const s = (await get(path, u)).text;
     const who = `${path} ${u ? u.username : 'signed out'}`;
     const listed = topicSlugs(s);
@@ -140,7 +141,8 @@ test('a game page: the Learn tab is current and Back goes to Learn, for a game f
   for (const slug of ['jungle-cup', 'sum-racer', 'crossword']) for (const u of [kid, null]) {
     const s = (await get(`/g/${slug}`, u)).text;
     assert.match(s, /<a class="backlink" href="\/learn"><span class="flip" aria-hidden="true">←<\/span> Learn<\/a>/, slug);
-    assert.match(s, /<a class="tab" href="\/learn" aria-current="page">/, `${slug}: the Learn tab`);
+    // (a kid has no Learn tab: their Home is current, Learn is reached from it)
+    assert.match(s, u ? /<a class="tab" href="\/home" aria-current="page">/ : /<a class="tab" href="\/learn" aria-current="page">/, `${slug}: the Learn tab (Home for a kid)`);
     assert.doesNotMatch(s, /href="\/play"/, `${slug}: nothing links to the old /play`);
   }
 });

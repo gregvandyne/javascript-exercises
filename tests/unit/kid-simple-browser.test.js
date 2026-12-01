@@ -1,0 +1,174 @@
+// Students: Home, Study tools, Me in a real browser (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)"), at
+// 1440 (desktop) and 390 (phone), light and dark: the big labelled tabs (labels shown, never icons alone), no sideways
+// scroll, tap targets of 44px or more, Home's parts (To do across two classes, My desk dark while live and greyed
+// otherwise, Join a live activity, My points with the class goal, My progress, History), All done, Study tools, Me,
+// Edit my character, /hr's class picker, and the teacher's points widget with its class goal. KIDSHOTS=<dir> also saves
+// screenshots there. Skipped with no Chromium.
+import './_setup.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+
+const { config } = await import('../../server/config.js');
+config.anthropicKey = '';
+const { q } = await import('../../server/db.js');
+const { createApp } = await import('../../server/app.js');
+const { seed } = await import('../../scripts/seed.js');
+const { createUser, startSession, getUser } = await import('../../server/auth.js');
+const S = await import('../../server/services/schools.js');
+const H = await import('../../server/services/homeroom.js');
+const D = await import('../../server/services/dash.js');
+const L = await import('../../server/services/lessons.js');
+const P = await import('../../server/services/progress.js');
+const G = await import('../../server/services/games.js');
+const GF = await import('../../server/services/game-folders.js');
+
+let pw = null; try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* not installed */ } }
+const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
+const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p));
+async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
+let browser = null, skip = !pw ? 'needs Playwright' : false;
+const SHOTS = process.env.KIDSHOTS || '';
+if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
+
+seed({ quiet: true });
+const boss = createUser({ username: 'KsbBoss', password: 'secret123', role: 'admin' });
+const oak = S.createSchool(boss, { name: 'Maple Grove School' }).school;
+// The school's own time zone, so every page dates things the same way (with none set the class screen uses the device's).
+S.updateSchool(boss, oak.id, { settings: { timeZone: 'America/New_York' } });
+const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Rivera', role: 'teacher' }).user.id);
+Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
+const maths = S.createClass(boss, oak.id, { name: 'Maths 4B', grade: '4', teacherId: teacher.id }).class;
+const reading = S.createClass(boss, oak.id, { name: 'Reading Club', grade: '4', teacherId: teacher.id }).class;
+const mk = (roster, shown, avatar = '🦊') => { const r = S.createSchoolAccount(boss, oak.id, { rosterName: roster }); q.run('UPDATE users SET display_name=?, avatar=?, color=? WHERE id=?', shown, avatar, '#2f6bff', r.user.id); return getUser(r.user.id); };
+const maya = mk('Maya Test', 'Maya'), sam = mk('Sam Test', 'Sam', '🐢');
+for (const c of [maths, reading]) S.addToClass(boss, c.id, maya.id, 'student');
+S.addToClass(boss, maths.id, sam.id, 'student');
+const kid = createUser({ username: 'KsbKid', password: 'rainbow-77', avatar: '🐙' });
+// Work: three activities across both classes (due at different days), one finished with a score.
+const day = n => Date.now() + n * 864e5;
+const give = (c, slug, due) => { const g = G.getGameBySlug(slug); const r = GF.assignGame(teacher, c.id, g.id, { dueAt: new Date(day(due)).toISOString().slice(0, 10) }); assert.ok(r.ok, slug); };
+give(maths, 'fraction-factory', 0); give(reading, 'word-hunt', 3); give(maths, 'sum-racer', 6); give(maths, 'garden-count', -2);
+const done = L.classPlan(maths.id).flatMap(g => g.lessons).find(cl => /Garden/.test(cl.title));
+const step = L.steps(done.lesson_id)[0];
+P.gameScore(maya, done.id, step.id, 9, '', false, 10);
+q.run("UPDATE step_progress SET status='done' WHERE class_lesson_id=? AND user_id=?", done.id, maya.id);
+// Points and the class goal.
+for (const [user, reason] of [[maya.id, 'teamwork'], ['class', 'effort'], [maya.id, 'creative'], ['class', 'kind']]) D.pointsAction(teacher, S.getClass(maths.id), { action: 'award', user, reason });
+D.goalAction(teacher, S.getClass(maths.id), { action: 'set', name: 'a movie afternoon', target: 20 });
+for (let i = 0; i < 6; i++) D.pointsAction(teacher, S.getClass(maths.id), { action: 'award', user: 'class', reason: 'teamwork' });
+D.createLayout(teacher, S.getClass(maths.id), { name: 'Points', widgets: [{ id: 'pts', type: 'score', x: 0, y: 0, w: 6, h: 5, s: { mode: 'students' } }] });
+const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+
+let server, BASE;
+test.before(async () => {
+  if (skip) return;
+  try { browser = await launch(); } catch { skip = 'needs Chromium'; return; }
+  server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
+  BASE = `http://127.0.0.1:${server.address().port}`;
+});
+test.after(async () => { if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
+
+const SIZES = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };
+async function open(who, path, size, { dark = false } = {}) {
+  const ctx = await browser.newContext({ viewport: SIZES[size], deviceScaleFactor: 2, colorScheme: dark ? 'dark' : 'light', hasTouch: size === 'phone', isMobile: size === 'phone' });
+  await ctx.addCookies([{ name: cookieOf(who.id).split('=')[0], value: cookieOf(who.id).split('=')[1], url: BASE }]);
+  const page = await ctx.newPage();
+  const r = await page.goto(BASE + path, { waitUntil: 'networkidle' });
+  return { ctx, page, status: r.status() };
+}
+async function shot(page, name) {
+  if (!SHOTS) return;
+  // The phone's fixed tab bar sits at the end of a full-page picture, not over the middle of it.
+  await page.addStyleTag({ content: 'body{position:relative}.tabbar{position:absolute!important;bottom:0!important}' });
+  await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: true });
+}
+/** The checks every student page passes: no sideways scroll; the three tabs with their words showing; 44px targets. */
+async function common(page, size, label) {
+  const m = await page.evaluate(() => ({ sw: document.documentElement.scrollWidth, cw: document.documentElement.clientWidth }));
+  assert.ok(m.sw <= m.cw + 1, `${label}: no sideways scroll (${m.sw} > ${m.cw})`);
+  const bar = size === 'phone' ? '.tabbar .tab' : '.topnav .navlink';
+  const tabs = await page.$$eval(bar, els => els.map(e => { const r = e.getBoundingClientRect(), t = e.querySelector('.tab-t') || e; return { text: e.textContent.trim(), w: r.width, h: r.height, shown: getComputedStyle(t).display !== 'none' && t.getBoundingClientRect().width > 0 }; }));
+  assert.deepEqual(tabs.map(x => x.text.replace(/\d+$/, '').replace(/^[^\p{L}]+/u, '').trim()), ['Home', 'Study tools', 'Me'], `${label}: the tabs (the avatar before Me)`);
+  for (const x of tabs) { assert.ok(x.shown, `${label}: ${x.text}'s words show`); assert.ok(x.h >= 44 && x.w >= 44, `${label}: ${x.text} is ${x.w}x${x.h}`); }
+  const small = await page.$$eval('main a.btn, main button.btn, main .tls-go, main .me-row, main .kh-start', els => els.filter(e => { const r = e.getBoundingClientRect(); return r.width > 0 && (r.height < 44 || r.width < 44); }).map(e => `${e.textContent.trim().slice(0, 30)} ${Math.round(e.getBoundingClientRect().height)}`));
+  assert.deepEqual(small, [], `${label}: every button 44px or more`);
+  assert.equal(await page.$('.topsearch, .joinnow, [data-acctpick]'), null, `${label}: no search, Join or account menu in the bar`);
+}
+
+test('Home at 1440 and 390: To do across two classes, the desk greyed then live, Join, My points with the goal, progress and history', async t => {
+  if (skip) return t.skip(skip);
+  for (const size of ['desktop', 'phone']) {
+    const { ctx, page, status } = await open(maya, '/home', size);
+    assert.equal(status, 200);
+    await common(page, size, `home ${size}`);
+    assert.equal(await page.locator('#todo .kh-item').count(), 3, 'three open activities, merged');
+    assert.equal(await page.locator('#todo .kh-tag').first().textContent().then(x => x.trim()), 'Maths 4B', 'each named with its class (two classes)');
+    assert.ok(await page.locator('#my-desk.is-off').isVisible(), 'the desk greyed: class not live');
+    assert.ok(await page.locator('#kh-code').isVisible(), 'Join a live activity');
+    assert.match(await page.locator('#my-points').textContent(), /Your class earned 8 points together this week[\s\S]*Class goal: a movie afternoon[\s\S]*6 of 20 whole-class points since /);
+    assert.equal(await page.locator('#kh-pts-n').textContent(), '2', 'her own points only');
+    assert.equal(await page.locator('#kh-awards li').count(), 2, 'her own awards only');
+    assert.ok(await page.locator('#my-progress').isVisible()); assert.ok(await page.locator('#history').isVisible());
+    await shot(page, `home-notlive-${size}`);
+    await ctx.close();
+  }
+  H.setLive(teacher, S.getClass(maths.id), 'start');
+  try {
+    for (const size of ['desktop', 'phone']) {
+      const { ctx, page } = await open(maya, '/home', size);
+      assert.ok(await page.locator('#my-desk.is-live').isVisible(), 'live: dark, Open my desk');
+      const bg = await page.locator('#my-desk').evaluate(e => getComputedStyle(e).backgroundColor);
+      assert.equal(bg, 'rgb(20, 20, 20)', 'the dark card');
+      await shot(page, `home-live-${size}`);
+      await ctx.close();
+    }
+    const { ctx, page } = await open(maya, '/home', 'phone', { dark: true });
+    await common(page, 'phone', 'home phone dark');
+    await shot(page, 'home-live-phone-dark');
+    await ctx.close();
+  } finally { H.setLive(teacher, S.getClass(maths.id), 'end'); }
+  // The points filter: This month.
+  const { ctx, page } = await open(maya, '/home?points=month#my-points', 'desktop');
+  assert.equal(await page.locator('.kh-period a[aria-current="true"]').textContent(), 'This month');
+  await ctx.close();
+});
+
+test('All done, a kid with no class, Study tools, My activities, Me, Edit my character and /hr\'s picker at 1440 and 390', async t => {
+  if (skip) return t.skip(skip);
+  const calm = mk('Calm Test', 'Leo', '🦁');
+  S.addToClass(boss, reading.id, calm.id, 'student');
+  const wh = L.classPlan(reading.id).flatMap(g => g.lessons)[0];
+  for (const s of L.steps(wh.lesson_id)) q.run("INSERT INTO step_progress(class_lesson_id, step_id, user_id, status, started_at, updated_at) VALUES (?,?,?,'done',?,?) ON CONFLICT DO NOTHING", wh.id, s.id, calm.id, Date.now(), Date.now());   // nothing open for Leo
+  const pages = [[calm, '/home', 'home-empty'], [kid, '/home', 'home-kid'], [maya, '/study', 'study'], [maya, '/study/mine', 'study-mine'], [maya, '/me', 'me'], [maya, '/me/character', 'me-character'], [maya, '/hr', 'hr-picker']];
+  for (const [who, path, name] of pages) for (const size of ['desktop', 'phone']) {
+    const { ctx, page, status } = await open(who, path, size);
+    assert.equal(status, 200, `${name} ${size}`);
+    if (name !== 'hr-picker') await common(page, size, `${name} ${size}`);
+    if (name === 'home-empty') assert.match(await page.locator('#todo').textContent(), /All done!/);
+    if (name === 'study') for (const k of ['flashcards', 'crossword', 'mistakeHunt', 'algebra', 'typing']) assert.ok(await page.locator(`[data-tool="${k}"]`).isVisible(), k);
+    if (name === 'hr-picker') assert.equal(await page.locator('.hs-minego').count(), 2, 'two desks: which class');
+    if (name === 'me') assert.deepEqual(await page.$$eval('.me-row .me-rt > span', els => els.map(e => e.textContent)), ['Friends', 'My favorites', 'My class', 'My class', 'Settings']);
+    await shot(page, `${name}-${size}`);
+    await ctx.close();
+  }
+});
+
+test('the teacher\'s points widget shows the class goal and Set a class goal; the projector shows the goal', async t => {
+  if (skip) return t.skip(skip);
+  const { ctx, page, status } = await open(teacher, `/class/${maths.id}/dashboard`, 'desktop');
+  const home = await open(maya, '/home', 'desktop');
+  const since = (await home.page.locator('#my-points .kh-goalh').textContent()).match(/since (.+)$/)[1].trim();
+  await home.ctx.close();
+  assert.equal(status, 200);
+  await page.waitForSelector('.dw5-goal:not([hidden])', { timeout: 10000 });
+  assert.match(await page.locator('.dw5-goal').first().textContent(), /Class goal: a movie afternoon[\s\S]*6 of 20 whole-class points since /);
+  assert.ok((await page.locator('.dw5-goal').first().textContent()).includes(`since ${since}`), `the same day as Home (${since})`);
+  assert.match(await page.locator('.dw-points').first().textContent(), /Whole-class points: 8[\s\S]*Students' own points: 2/, 'the widget\'s numbers agree with Home');
+  assert.ok(await page.locator('.dw5-goalbtn').first().isVisible(), 'Change goal for the teacher');
+  await shot(page, 'dashboard-goal-desktop');
+  await page.locator('.dw5-goalbtn').first().click();
+  await page.waitForSelector('.dw5-goalform');
+  await shot(page, 'dashboard-goal-sheet-desktop');
+  await ctx.close();
+});

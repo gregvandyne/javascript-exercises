@@ -16,6 +16,7 @@ import { REVIEW_REASONS } from '../services/chat.js';
 import { requireBuilder, getUser, isGrownup } from '../auth.js';
 import * as S from '../services/schools.js';
 import { shelf, shelfReply, shelfRedirect, shelfOn } from './game-shelf.js';
+import { studyFor } from './study.js';
 import { rateLimit, allow } from '../services/ratelimit.js';
 import { sttEnabled, liveEnabled, transcribe, sniff, baseMime, MIMES, KINDS, SttError, clipSeconds, countedSeconds, RATE } from '../services/stt.js';
 import { consumeFallback } from '../services/stt-live.js';
@@ -301,6 +302,12 @@ router.get('/build', requireBuilder, (req, res) => {
     const qs = new URLSearchParams(Object.entries(req.query).filter(([, v]) => typeof v === 'string')).toString();
     return res.redirect(302, qs ? `/tools?${qs}` : '/tools');
   }
+  // Students and kids: Study tools holds what they make (routes/study.js; docs/decisions.md "Students: Home, Study tools,
+  // Me (30 Nov)"): /build opens My activities there, its query (?folder=, ?view=) kept.
+  if (studyFor(req.user)) {
+    const qs = new URLSearchParams(Object.entries(req.query).filter(([, v]) => typeof v === 'string')).toString();
+    return res.redirect(302, qs ? `/study/mine?${qs}` : '/study/mine');
+  }
   const opts = { title: t('nav.build'), active: 'build', head: raw(`<link rel="stylesheet" href="/css/studio.css?v=${VERSION}">`), scripts: ['/js/build.js'] };
   const ctx = buildShelfCtx(req);
   if (shelfRedirect(req, res, ctx) || shelfReply(req, res, ctx)) return;
@@ -309,9 +316,10 @@ router.get('/build', requireBuilder, (req, res) => {
   page(req, res, { ...opts, body, scripts: ['/js/build.js', '/js/shelf.js'] });
 });
 
-/** Studio's Back link: "← My library" (Teaching tools' My library tab) for school staff, "← My games" (Build) for
- *  everyone else. */
-const studioBack = req => (S.isSchoolStaff(req.user) ? { back: '/tools?view=library', backLabel: req.t('myLibrary.title') } : { back: '/build', backLabel: req.t('home.rails.mine') });
+/** Studio's Back link: "← My library" (Teaching tools' My library tab) for school staff, "← My activities" (Study
+ *  tools) for students and kids, "← My games" (Build) for everyone else. */
+const studioBack = req => (S.isSchoolStaff(req.user) ? { back: '/tools?view=library', backLabel: req.t('myLibrary.title') }
+  : studyFor(req.user) ? { back: '/study/mine', backLabel: req.t('study.tabs.mine') } : { back: '/build', backLabel: req.t('home.rails.mine') });
 router.get('/studio/:id', requireBuilder, (req, res) => {
   const t = req.t;
   const g = loadEditable(req, res, { api: false }); if (!g) return;

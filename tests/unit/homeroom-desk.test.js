@@ -129,7 +129,7 @@ test('live class: only the class\'s teachers change it; students only read it; i
 
 test('the prompt\'s script: on every page for students with a Homeroom class, not on the desk, not for others', async () => {
   H.saveSeats(rivera, cls, { seats: {} });   // the class has a Homeroom room
-  assert.match((await as(kids[0])('/classes')).text, /\/js\/homeroom-notify\.js/);
+  assert.match((await as(kids[0])('/home')).text, /\/js\/homeroom-notify\.js/);
   assert.match((await as(kids[0])('/me')).text, /\/js\/homeroom-notify\.js/);
   assert.doesNotMatch((await as(kids[0])(`/class/${cls.id}/desk`)).text, /homeroom-notify/);
   assert.doesNotMatch((await as(plainKid)('/classes')).text, /homeroom-notify/, 'no Homeroom room in their class');

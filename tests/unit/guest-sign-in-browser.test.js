@@ -97,11 +97,12 @@ test('390px: the round button and the tab bar\'s Sign in; Me works for a guest',
   await ctx.close();
 });
 
-test('a signed-in kid keeps the avatar and name (desktop) and the Me tab (390px)', async t => {
+test('a signed-in kid keeps their avatar on the Me tab (desktop and 390px)', async t => {
   if (skip) return t.skip(skip);
+  // (Me is a tab with their avatar for kids: docs/decisions.md "Students: Home, Study tools, Me (30 Nov)")
   const d = await open(kid, '/learn', 1366);
   assert.equal(await d.page.locator('.topbar [data-signin]').count(), 0);
-  assert.equal((await d.page.locator('.topbar summary.me-btn .name').innerText()).trim(), 'BrowserKid');
+  assert.equal((await d.page.locator('.topbar .navlink[href="/me"]').innerText()).replace(/[^A-Za-z]/g, ''), 'Me');
   await shot(d.page, 'kid-1366');
   await d.ctx.close();
   const p = await open(kid, '/learn', 390);

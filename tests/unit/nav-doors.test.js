@@ -74,11 +74,11 @@ test('signed out and guests get the same doors: Grown-ups tab, no Friends, Paren
   }
 });
 
-test('a kid with an account keeps their tab bar (Friends, Me) and no grown-up doors; plans off hides Plans for everyone', async () => {
+test('a kid with an account keeps their tab bar (Home, Study tools, Me) and no grown-up doors; plans off hides Plans for everyone', async () => {
   const k = kid();
-  const home = await as(k)('/');
+  const home = await as(k)('/home');
   const order = [...tabbar(home.text).matchAll(/class="tab" href="([^"]+)"/g)].map(m => m[1]);
-  assert.deepEqual(order, ['/learn', '/read', '/build', '/friends', '/me']);
+  assert.deepEqual(order, ['/home', '/study', '/me'], 'docs/decisions.md "Students: Home, Study tools, Me (30 Nov)"');
   assert.doesNotMatch(topnav(home.text), /href="\/(parents|teachers)"/);
   assert.doesNotMatch(home.text, /class="home-intro"/);
   assert.doesNotMatch(footer(home.text), /href="\/teachers"/);
@@ -151,7 +151,8 @@ test('/build is the Builder for a grown-up too (docs/decisions.md "Grown-ups can
   assert.match(r.text, /noindex/);
   assert.equal((await as(g)('/api/studio/new', { method: 'POST', body: {} })).status, 200);
   assert.match((await call(null, '/build')).location, /^\/signup\?next=%2Fbuild/);
-  assert.equal((await as(kid())('/build')).status, 200);
+  // A kid's Build is Study tools' My activities (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)").
+  assert.equal((await as(kid())('/build')).location, '/study/mine');
 });
 
 test('/learn is indexable and lists every subject and age page in its structured data and the sitemap', async () => {
