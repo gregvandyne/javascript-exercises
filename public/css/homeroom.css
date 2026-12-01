@@ -1941,3 +1941,6 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
   .hr-cracts .btn{flex:1 1 0;justify-content:center;flex-direction:column;gap:2px;line-height:1.1;padding:4px;min-height:48px;font-size:12px}
   .hr-fsq{font-size:18px}
 }
+/* A Manipulatives tool or Figures picked (its bar: Start with my class or Show on my screen): the drawer's Whole class
+   chip and the tap hint step aside (public/js/homeroom.js renderGivebar). */
+.hr-toolpick #hr-groupchips [data-hrto="all"],.hr-toolpick #hr-givehint{display:none}
