@@ -205,3 +205,98 @@ test('the notebook button: 44px and see-through on a phone, solid when focused; 
   assert.equal(await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('nb-tuck:'))), false);
   await ctx.close();
 });
+
+// docs/decisions.md "Students' Home: second recheck (1 Dec)": on a phone the notebook button (and its minimize control)
+// rests over the bottom corner of the screen; the Join row keeps a gutter there, so Join is never under it, on first
+// load, scrolled to, or resting right at the button's height.
+test('Home on a phone: Join is never under the notebook button or its minimize control', async t => {
+  if (skip) return t.skip(skip);
+  for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
+    const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 2, hasTouch: true, isMobile: true });
+    await ctx.addCookies([{ name: cookieOf(maya.id).split('=')[0], value: cookieOf(maya.id).split('=')[1], url: BASE }]);
+    const page = await ctx.newPage();
+    await page.goto(BASE + '/home', { waitUntil: 'networkidle' });
+    await page.waitForSelector('#nb-btn');
+    const check = async label => {
+      const r = await page.evaluate(() => {
+        const j = document.querySelector('.kh-joinrow button'), code = document.querySelector('#kh-code'), b = j.getBoundingClientRect();
+        const boxes = ['#nb-btn', '#nb-tuck'].map(s => document.querySelector(s)).filter(e => e && e.getClientRects().length).map(e => e.getBoundingClientRect());
+        const over = (a, c) => a.left < c.right && c.left < a.right && a.top < c.bottom && c.top < a.bottom;
+        const inView = b.top >= 0 && b.bottom <= innerHeight;
+        const hit = inView ? document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2) : null;
+        return { inView, hit: !inView || !!(hit && (hit === j || j.contains(hit))), clear: boxes.every(x => !over(b, x) && !over(code.getBoundingClientRect(), x)), n: boxes.length };
+      });
+      assert.equal(r.n, 2, `${label}: the button and its minimize control are there`);
+      assert.ok(r.hit, `${label}: the Join button is what a tap at its center reaches`);
+      assert.ok(r.clear, `${label}: neither Join nor the code box is under the notebook button`);
+      return r;
+    };
+    await check(`${vp.width} first load`);
+    await page.locator('.kh-joinrow button').scrollIntoViewIfNeeded();
+    assert.ok((await check(`${vp.width} scrolled to it`)).inView);
+    // The worst place: Join resting at exactly the button's height.
+    await page.evaluate(() => { const j = document.querySelector('.kh-joinrow button').getBoundingClientRect(), n = document.querySelector('#nb-btn').getBoundingClientRect(); window.scrollTo({ top: scrollY + j.bottom - n.bottom, behavior: 'instant' }); });
+    assert.ok((await check(`${vp.width} level with the button`)).inView);
+    if (SHOTS && vp.width === 390) await page.screenshot({ path: `${SHOTS}/home-join-phone-390.png` });
+    await ctx.close();
+  }
+});
+
+// The scoreboard (Students) with a class goal at 1280x1000, in a short widget under another (the auditor's layout): a
+// class of three shows every row with no More; a class of sixteen shows as many whole rows as fit, with More for the
+// rest; clearing the goal gives the list its room at once, and setting it again takes it back.
+const tiny = S.createClass(boss, oak.id, { name: 'Trio', grade: '4', teacherId: teacher.id }).class;
+for (let i = 0; i < 3; i++) S.addToClass(boss, tiny.id, mk(`Trio${i} Test`, `Trio ${i}`).id, 'student');
+const full = S.createClass(boss, oak.id, { name: 'Full House', grade: '4', teacherId: teacher.id }).class;
+for (let i = 0; i < 16; i++) S.addToClass(boss, full.id, mk(`Full${i} Test`, `Full ${i}`).id, 'student');
+for (const c of [tiny, full]) {
+  D.goalAction(teacher, S.getClass(c.id), { action: 'set', name: 'a movie afternoon', target: 20 });
+  D.createLayout(teacher, S.getClass(c.id), { name: 'Points', widgets: [{ id: 'dice1', type: 'dice', x: 0, y: 0, w: 8, h: 3, s: {} }, { id: 'pts', type: 'score', x: 0, y: 3, w: 8, h: 3, s: { mode: 'students' } }] });
+}
+async function board(c) {
+  const lap = await open(teacher, `/class/${c.id}/dashboard`, 'laptop');
+  await lap.page.waitForSelector('.dw5-goal:not([hidden])', { timeout: 10000 });
+  await lap.page.waitForSelector('.dw5-prow');
+  await lap.page.waitForTimeout(300);
+  return lap;
+}
+/** The scoreboard's list: how many rows show whole, whether More shows, and the room left under it above the foot. */
+const listState = page => page.evaluate(() => {
+  const l = document.querySelector('.dw5-plist'), lr = l.getBoundingClientRect(), rows = [...l.querySelectorAll('.dw5-prow')].map(r => r.getBoundingClientRect());
+  const foot = document.querySelector('.dw-points .dw-foot').getBoundingClientRect(), more = l.closest('.dash-wb').moreBtn;
+  const next = rows.find(r => r.bottom > lr.bottom + 0.5);
+  return { whole: rows.filter(r => r.top >= lr.top - 0.5 && r.bottom <= lr.bottom + 0.5).length, more: !!more && !more.hidden,
+    room: foot.top - lr.bottom, nextBelow: next ? next.bottom - lr.bottom : 0, listBottom: lr.bottom, footTop: foot.top };
+});
+test('the scoreboard at 1280x1000 with a goal: three students all show with no More; sixteen show as many as fit, with More', async t => {
+  if (skip) return t.skip(skip);
+  const a = await board(tiny);
+  let s = await listState(a.page);
+  assert.equal(s.whole, 3, `all three rows show (${JSON.stringify(s)})`);
+  assert.equal(s.more, false, 'no More');
+  assert.ok(s.listBottom <= s.footTop + 1, 'the list ends above the foot');
+  if (SHOTS) await a.page.screenshot({ path: `${SHOTS}/scoreboard-3-laptop-1280.png` });
+  await a.ctx.close();
+
+  const b = await board(full);
+  s = await listState(b.page);
+  assert.ok(s.whole >= 2 && s.whole < 16, `some whole rows show (${JSON.stringify(s)})`);
+  assert.equal(s.more, true, 'More for the rest');
+  // As many as fit: the next row needs more than the room left above the foot (the column's 8px gap aside).
+  assert.ok(s.nextBelow > s.room - 8 + 0.5, `the next row could not fit (${JSON.stringify(s)})`);
+  const before = s.whole;
+  if (SHOTS) await b.page.screenshot({ path: `${SHOTS}/scoreboard-16-laptop-1280.png` });
+  await b.page.locator('.dw5-goalbtn').click();
+  await b.page.locator('[data-goal="clear"]').click();
+  await b.page.waitForSelector('.dw5-goal[hidden]', { state: 'attached' });
+  await b.page.waitForFunction(n => { const l = document.querySelector('.dw5-plist'), lr = l.getBoundingClientRect(); return [...l.querySelectorAll('.dw5-prow')].filter(r => r.getBoundingClientRect().bottom <= lr.bottom + 0.5).length > n; }, before, { timeout: 5000 });
+  await b.page.locator('.dw5-goalbtn').click();
+  await b.page.fill('.dw5-goalform input[name="name"]', 'a movie afternoon');
+  await b.page.locator('.dw5-goalform button[type="submit"]').click();
+  await b.page.waitForSelector('.dw5-goal:not([hidden])');
+  await b.page.waitForTimeout(300);
+  s = await listState(b.page);
+  assert.equal(s.whole, before, 'the same rows as before with the goal back');
+  assert.ok(s.listBottom <= s.footTop + 1);
+  await b.ctx.close();
+});

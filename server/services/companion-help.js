@@ -96,7 +96,7 @@ export const HELP = Object.freeze({
   'host-live': { title: 'Start a live activity', when: 'live', steps: [
     step('Open {link}. Live activities start in your class\'s Hub: it opens with the live activity ready to set up.', 'live', 'Start a live activity'),
     step('In the Hub, it is also {b:homeroom.catalog.hostAny} in the {b:js.homeroom.hub.rail.lessons} drawer, or {b:js.homeroom.hostLive} under More.'),
-    step('Pick the activity and its questions, then open the room. Your students join from their desks, with no code.'),
+    step('Pick the activity and its questions, then open the room. Your students on a class desk join from the desk, with no code; anyone else types the code on {b:nav.home} in {b:kidHome.join.title}, or through Learn\'s {b:live.entry.join} door.'),
     step('To let someone outside the class join, like a guest presenter or another class, tap {b:js.homeroom-livegame.share} for the join link and QR code.'),
     step('Results are on the class\'s Overview, under Progress, in Live activities history.'),
   ] },
@@ -185,7 +185,7 @@ export const HELP = Object.freeze({
     step('Students have three tabs: {b:nav.home}, {b:nav.study} and {b:nav.me}. Signing in takes them to {b:nav.home}.'),
     step('{b:kidHome.todo.title}: everything open and assigned to them in all their classes, soonest due first, with {b:kidHome.todo.start}. It says {b:kidHome.todo.allDone} when nothing is left. Work that opens later, or that you gave to other students, is not there.'),
     step('{b:kidHome.desk.title}: only in a class with the Hub. It is dark with {b:kidHome.desk.open} once you tap Start class in the class\'s Hub; until then it is greyed out with "Your class isn\'t on right now".'),
-    step('{b:kidHome.join.title}: where students type the code of a live activity on their {b:nav.home}. Learn has a Join door too ({b:learn.tab.joinH} {b:live.entry.join}); neither is in their top bar.'),
+    step('{b:kidHome.join.title}: students on a class desk join a live activity from the desk, with no code. Anyone else types the code in {b:kidHome.join.title} on their {b:nav.home}, or through Learn\'s {b:live.entry.join} door. Neither is in their top bar.'),
     step('{b:dash.w.score.mine}: their own points from the Class screen (the ones given to them) for {b:kidHome.points.p.week}, {b:kidHome.points.p.month}, {b:kidHome.points.p.year} or {b:kidHome.points.p.all}, one line for what the whole class earned together, and the class goal, which counts the whole-class points earned since it was set (so it can be lower than the scoreboard\'s Whole-class points total).'),
     step('{b:kidHome.progress.title} shows how many open activities they finished and their average score, from the class\'s progress page; {b:kidHome.history.title} lists finished work with its score.'),
     step('{b:kidHome.links.play} and {b:kidHome.links.read} at the bottom open the activities and the Story Library.'),

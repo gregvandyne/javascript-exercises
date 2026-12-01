@@ -94,8 +94,10 @@ test('"Why can\'t my students see the Crossword?" and "Where do students join a 
   await reset(t1);
   const c2 = standIn(p => (p.messages.length === 1 ? ['howTo', { task: 'student-home' }] : null), 'On Home.');
   await ask(t1, 'Where do students join a live activity?');
-  assert.match(sys(c2[0]), /Join a live activity \(where students type a live code; Learn also has a "Join an activity" door/);
-  assert.match(results(c2).at(-1).steps.join('\n'), /\*\*Join a live activity\*\*: where students type the code of a live activity on their \*\*Home\*\*\. Learn has a Join door too/);
+  assert.match(sys(c2[0]), /Join a live activity \(students on a class desk join a live activity from the desk, with no code; anyone else types the live code here on Home or through Learn's "Join an activity" door/);
+  const join = results(c2).at(-1).steps.find(x => /Join a live activity/.test(x));
+  assert.match(join, /^\d+\. \*\*Join a live activity\*\*: students on a class desk join a live activity from the desk, with no code\. Anyone else types the code in \*\*Join a live activity\*\* on their \*\*Home\*\*, or through Learn's \*\*Join an activity\*\* door\./);
+  assert.doesNotMatch(join, /don't need a code/);
   await reset(t1);
 });
 
@@ -129,7 +131,7 @@ test('the chat dates things as the screens do: the goal\'s "since" in the school
   const calls = standIn(p => { const m = /\[student \d+\]/.exec(userText(p)); return p.messages.length === 1 && m ? ['classProgress', { student: m[0] }] : null; }, 'Okay.');
   await ask(t1, 'What does Ava Applewood see on her Home?');
   const r = results(calls).at(-1);
-  assert.equal(r.home.classGoal.since, '2026-11-30', 'the school\'s day, not UTC\'s 2026-12-01');
+  assert.equal(r.home.classGoal.since, 'Mon, Nov 30', 'the school\'s day as the screens write it, not UTC\'s Dec 1 and never an ISO date');
   assert.ok(r.home.toDo.every(x => x.due === '2026-12-04'), 'a due date is its own calendar day in any time zone');
   await reset(t1);
   D.goalAction(t1, c, { action: 'clear' });

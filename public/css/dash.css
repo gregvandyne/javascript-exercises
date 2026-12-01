@@ -1696,7 +1696,9 @@ input.dt-orgtitle::placeholder{color:var(--muted)}
 .dw5-allmine{font-weight:800}
 .dw5-ric{font-size:1.5rem;line-height:1}
 /* The class goal (a reward, a bar, "n of target"): teacher, projector and student screens alike. */
-.dw5-goal{padding:6px 10px;border-radius:var(--r-sm);background:var(--card-2);margin:4px 0}
+/* No margin of its own: the widget's column already spaces its parts (the margin added to that gap took 8px from the
+   scoreboard's list, which at 1280x1000 cut a class of three to one row, behind More, over empty space). */
+.dw5-goal{padding:5px 10px;border-radius:var(--r-sm);background:var(--card-2);margin:0}
 .dw5-goal[hidden]{display:none}
 .dw5-goalh{display:flex;align-items:center;gap:6px;margin:0;font-weight:800;font-size:clamp(.9rem,min(6cqh,4cqi),1.1rem);min-width:0}
 .dw5-goaln{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}

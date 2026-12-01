@@ -97,7 +97,7 @@ test('the corner button on a normal page, then the notebook: tabs, typing, bold,
       const r = document.getElementById('nb-btn').getBoundingClientRect(), bar = document.querySelector('.tabbar'), br = bar && getComputedStyle(bar).display !== 'none' ? bar.getBoundingClientRect() : null;
       return { w: r.width, h: r.height, right: innerWidth - r.right, bottom: innerHeight - r.bottom, aboveBar: !br || r.bottom <= br.top, scroll: document.documentElement.scrollWidth - innerWidth, bg: getComputedStyle(document.getElementById('nb-btn')).backgroundColor };
     });
-    assert.equal(b.w, 64); assert.ok(b.right >= 12 && b.right <= 20, `${name}: bottom right (${b.right})`); assert.ok(b.aboveBar, `${name}: above the tab bar`);
+    assert.equal(b.w, vp.width <= 600 ? 44 : 64, `${name}: 44px on a phone, 64px wider (docs/decisions.md "Students' Home: recheck fixes (1 Dec)")`); assert.ok(b.right >= 12 && b.right <= 20, `${name}: bottom right (${b.right})`); assert.ok(b.aboveBar, `${name}: above the tab bar`);
     assert.ok(b.scroll <= 0, `${name}: nothing sideways`);
     assert.equal(b.bg, 'rgb(102, 199, 146)', 'green (Mint)');
     await shot(page, `corner-${name}`);

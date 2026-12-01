@@ -19675,3 +19675,28 @@ From the auditor's recheck of "Students: Home, Study tools, Me (30 Nov)" on stag
   chat's guidance names the two kinds. tests/unit/classroom-kind-names.test.js pins Studio's label per kind in every
   language. (The landing page's Builder tour picture is an old screenshot that still shows "Classroom game", a Build tab
   and "Search lessons"; the marketing pages own it.)
+
+## Students' Home: second recheck (1 Dec)
+
+From the auditor's second recheck of #799 on staging:
+
+- **Join and the notebook button**: on a phone (390x844 and 360x740) the round notebook button and its minimize control
+  rest over the bottom corner of the screen, and on first load the Join button sat under them (Home's Join card ends
+  just above the tab bar, so the room at the end of the page did not help). The Join row keeps a gutter on that side
+  (48px on a phone, 64px up to 820px wide, only while the button is there), so Join and the code box are never under
+  the button at any scroll. Minimizing is unchanged. kid-simple-browser.test.js checks with elementFromPoint at Join's
+  center on first load, scrolled to it, and resting level with the button.
+- **The scoreboard's list**: at 1280x1000 with a goal, in a short scoreboard under another widget, a class of three
+  showed one row behind More over empty space. snapRows measured right (two rows of 48px need 102px and the list had
+  100px), but the class goal's own 4px margins were added to the widget column's gap and took the room. The goal box
+  has no margin of its own now (and 1px less padding), so the rows fit. snapRows also watches the parts beside a list
+  (the goal shown or cleared, the top row wrapping), so the list is cut again whenever its room changes. The browser
+  test: three students all show with no More; sixteen show as many whole rows as fit, with More; clearing the goal
+  shows more rows at once and setting it again brings back the same cut.
+- **The chat's words**: one student's Home read for the teacher gives the goal's "since" as the screens write it ("Mon,
+  Nov 30", in the school's time zone and the teacher's language), never an ISO date. Where students join: students on a
+  class desk join a live activity from the desk, with no code; anyone else types the code in Join a live activity on
+  Home or through Learn's "Join an activity" door (the student-home and host-live how-tos and the prompt say it so).
+- **Classroom lesson in Studio**: classroom-kind-names-browser.test.js seeds a canvas activity directly (no Builder AI)
+  and checks Studio's line reads "Classroom lesson · results go to Progress", and "Classroom activity · on the board"
+  for one on the board.
