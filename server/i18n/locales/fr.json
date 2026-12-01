@@ -2553,9 +2553,11 @@
       },
       "tool": {
         "start": "Commencer avec ma classe",
-        "startLead": "Votre tableau devient la salle et chaque bureau la reçoit. Ou touchez un bureau, ou distribuez à un groupe.",
-        "orHand": "ou touchez un bureau, ou distribuez à",
-        "openFull": "Ouvrir en pleine page",
+        "startLead": "Votre tableau devient la salle et chaque bureau la reçoit.",
+        "handOut": "Distribuer",
+        "handOutTo": "Distribuer à",
+        "tapDesk": "ou touchez un bureau sur le tableau",
+        "fullPage": "Pleine page",
         "figShow": "Afficher sur mon écran",
         "figLead": "Affichez une de vos fiches sur l'écran de la classe, une question à la fois."
       }

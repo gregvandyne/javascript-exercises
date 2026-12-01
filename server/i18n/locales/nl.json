@@ -2554,9 +2554,11 @@
       },
       "tool": {
         "start": "Starten met mijn klas",
-        "startLead": "Je bord wordt de ruimte en elk tafeltje krijgt het. Of tik op een tafeltje, of deel het uit aan een groep.",
-        "orHand": "of tik op een tafeltje, of deel uit aan",
-        "openFull": "Hele pagina openen",
+        "startLead": "Je bord wordt de ruimte en elk tafeltje krijgt het.",
+        "handOut": "Uitdelen",
+        "handOutTo": "Uitdelen aan",
+        "tapDesk": "of tik op een tafeltje op het bord",
+        "fullPage": "Hele pagina",
         "figShow": "Op mijn scherm tonen",
         "figLead": "Toon een van je werkbladen op het klasscherm, één vraag tegelijk."
       }

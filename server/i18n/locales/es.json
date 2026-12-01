@@ -2553,9 +2553,11 @@
       },
       "tool": {
         "start": "Empezar con mi clase",
-        "startLead": "Tu pizarra se convierte en la sala y cada pupitre la recibe. O toca un pupitre, o repártela a un grupo.",
-        "orHand": "o toca un pupitre, o reparte a",
-        "openFull": "Abrir página completa",
+        "startLead": "Tu pizarra se convierte en la sala y cada pupitre la recibe.",
+        "handOut": "Repartir",
+        "handOutTo": "Repartir a",
+        "tapDesk": "o toca un pupitre en la pizarra",
+        "fullPage": "Página completa",
         "figShow": "Mostrar en mi pantalla",
         "figLead": "Muestra una de tus hojas de trabajo en la pantalla de la clase, una pregunta a la vez."
       }
