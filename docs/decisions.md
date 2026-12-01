@@ -19973,7 +19973,9 @@ searchGames and findLesson give (such as "Atlas Quest"):
   Hub (the build cards' own, public/js/companion-assign.js hubMenuHtml) opens its choices under the card, Host live
   first where the activity can be live, then Hand out. Off the class's Hub it opens the Hub with
   `?use=game:<id>:<how>`; on it, it does it in place. Hand out of an Oomba activity, which is not in My library, picks
-  it from the drawer's catalog (public/js/homeroom-use.js). Assign (act `cardAssign`, services/companion.js
+  it from the drawer's catalog (public/js/homeroom-use.js); an activity not on the Learn shelf (Arithmetic Lab, Algebra
+  Builder: the drawer lists the teacher's saved activities of it instead) has no Hand out, so no Open in Hub, on its card (searchGames
+  `handOut: false`; the recheck round 15 found Hand out landing on "That isn't in this class's Hub"). Assign (act `cardAssign`, services/companion.js
   cardAssign) gives the chat's one Assign card for it, without the AI: the page's class, else the teacher's only one,
   else the class is asked on a card. An activity assigned with one of the teacher's own saved activities (Atlas Quest)
   with none saved yet says to make one first; one that can't be assigned says so in plain words.

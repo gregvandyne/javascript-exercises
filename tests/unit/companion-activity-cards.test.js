@@ -17,6 +17,7 @@ const S = await import('../../server/services/schools.js');
 const G = await import('../../server/services/games.js');
 const CO = await import('../../server/services/companion.js');
 const C = await import('../../server/services/oomba-chat.js');
+const GS = await import('../../server/services/game-sets.js');
 
 seed({ quiet: true });
 let server, base;
@@ -94,6 +95,31 @@ test('the card: Open in Hub hosts the live version, Assign first asks for a save
   assert.equal((await act(x.tc, bot.id, 'cardAssign', `word-hunt ${x.A.id}`)).status, 404);
 });
 
+test('Atlas Quest, exactly (the owner, 1 Dec 2026): Open in Hub hosts the live flat-map challenge; Play previews and Assign assigns the individual globe version', async t => {
+  if (!published(atlas()) || !published(atlasLive())) return t.skip('Atlas Quest is not seeded here');
+  const x = world();
+  standIn((p, i) => (i === 0 ? toolUse('searchGames', { topic: 'countries' }) : 'Try this:\n[[game:atlas-quest-live]]'));
+  await say(x, 'a geography activity', { type: 'class', classId: x.A.id });
+  const bot = await lastBot(x.tc);
+  const c = (bot.note.cards || []).find(y => y.kind === 'game');
+  assert.equal(c.id, 'atlas-quest');
+  // Open in Hub's Host live: the live version (public/js/companion.js gives Open in Hub liveId: c.liveGameId)
+  assert.equal(c.liveGameId, atlasLive().id); assert.equal(atlasLive().slug, 'atlas-quest-live');
+  assert.equal(c.host, `/live?game=${atlasLive().id}`);
+  // Play: the individual version; Open in Hub's Hand out and Assign: the individual version too
+  assert.equal(c.play, '/play/atlas-quest'); assert.equal(c.gameId, atlas().id);
+  assert.notEqual(atlas().id, atlasLive().id);
+  // Assign, with one saved activity of the teacher's in it: the Assign card for the individual version
+  const r0 = GS.save(atlas().id, x.teacher.id, [{ t: 'Western Europe', r: 'eu', q: [['map', 'FR'], ['cap', 'DE']], a: [], h: true }], null, 'atlas-quest');
+  assert.ok(r0.ok !== false, JSON.stringify(r0));
+  standIn(() => { throw new Error('the AI is not asked'); });
+  assert.equal((await act(x.tc, bot.id, 'cardAssign', `atlas-quest ${x.A.id}`)).status, 200);
+  const card = await lastBot(x.tc);
+  assert.ok(card.note && card.note.assign, JSON.stringify(card).slice(0, 600));
+  assert.equal(card.note.assign.itemId, atlas().id, 'Assign: the individual globe version, never the live one');
+  assert.equal(card.note.assign.state, 'open');
+});
+
 test('Assign on an activity\'s card: the chat\'s one Assign card for the page\'s class, nothing assigned; no class page and two classes: which class', async t => {
   const wh = G.getGameBySlug('word-hunt');
   if (!published(wh)) return t.skip('Word Hunt is not seeded here');
@@ -115,4 +141,13 @@ test('Assign on an activity\'s card: the chat\'s one Assign card for the page\'s
   assert.equal(r2.status, 200);
   const which = await lastBot(x.tc);
   assert.equal(which.note.ask.state, 'open'); assert.deepEqual(which.note.ask.options.map(o => o.classRef).sort(), [x.A.id, x.B.id].sort());
+});
+
+test('an activity the Hub\'s drawer does not list on its own (Arithmetic Lab: its saved activities are) has no Hand out on its card', t => {
+  const al = G.getGameBySlug('arithmetic-lab');
+  if (!published(al)) return t.skip('Arithmetic Lab is not seeded here');
+  const hit = CO.searchGames({ topic: 'arithmetic lab' }).find(x => x.id === 'arithmetic-lab');
+  assert.ok(hit); assert.equal(hit.handOut, false);
+  // Learn shelf activities can be handed out (the recheck: Time Master and Sudoku pick in the Hub)
+  for (const slug of ['time-master', 'atlas-quest']) { const g = G.getGameBySlug(slug); if (!published(g)) continue; const h = CO.searchGames({ topic: G.localizeGame(g).title }).find(x => x.id === slug); assert.ok(h, slug); assert.equal(h.handOut, undefined, slug); }
 });
