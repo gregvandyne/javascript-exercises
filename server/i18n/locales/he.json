@@ -6946,7 +6946,8 @@
       },
       "undoneLine": "גרסה {n} בוטלה.",
       "line": "{count, plural, one {גרסה {n} · פריט אחד · {keyed} עם תשובה} other {גרסה {n} · # פריטים · {keyed} עם תשובה}}",
-      "changeText": "ב\"{title}\", "
+      "changeText": "ב\"{title}\", ",
+      "deleted": "הפריט הזה נמחק."
     },
     "homeroom-figscreen": {
       "label": "דף עבודה במסך הכיתה",

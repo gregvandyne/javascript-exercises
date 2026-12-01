@@ -6945,7 +6945,8 @@
       },
       "undoneLine": "Версия {n} отменена.",
       "line": "{count, plural, one {Версия {n} · # элемент · с ответом: {keyed}} few {Версия {n} · # элемента · с ответом: {keyed}} many {Версия {n} · # элементов · с ответом: {keyed}} other {Версия {n} · # элемента · с ответом: {keyed}}}",
-      "changeText": "В «{title}» "
+      "changeText": "В «{title}» ",
+      "deleted": "Это было удалено."
     },
     "homeroom-figscreen": {
       "label": "Лист заданий на экране класса",

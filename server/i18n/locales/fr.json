@@ -6945,7 +6945,8 @@
       },
       "undoneLine": "La version {n} a été retirée avec Annuler.",
       "line": "{count, plural, one {Version {n} · # élément · {keyed} avec réponse} other {Version {n} · # éléments · {keyed} avec réponse}}",
-      "changeText": "Dans « {title} », "
+      "changeText": "Dans « {title} », ",
+      "deleted": "Cet élément a été supprimé."
     },
     "homeroom-figscreen": {
       "label": "Fiche sur l'écran de la classe",

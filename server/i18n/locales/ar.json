@@ -6946,7 +6946,8 @@
       },
       "undoneLine": "تم التراجع عن النسخة {n}.",
       "line": "{count, plural, one {النسخة {n} · عنصر واحد · {keyed} بإجابة} other {النسخة {n} · # عناصر · {keyed} بإجابة}}",
-      "changeText": "في \"{title}\"، "
+      "changeText": "في \"{title}\"، ",
+      "deleted": "تم حذف هذا العنصر."
     },
     "homeroom-figscreen": {
       "label": "ورقة عمل على شاشة الصف",

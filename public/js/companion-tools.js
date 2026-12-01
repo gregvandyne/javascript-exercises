@@ -27,7 +27,15 @@ const TOOLS = MANIP_TOOLS.map(x => x.slug);
 const toolName = slug => (MANIP_TOOLS.find(x => x.slug === slug) || {}).name || slug;
 const ICON = { board: '🧮', sheet: '📐', test: '📝' };
 
-const S = { chat: null, picks: new Map(), told: new Map(), live: new Map(), items: new Map(), asked: new Set(), timer: null, skew: 0, pend: new Set(), made: new Set() };
+const S = { chat: null, picks: new Map(), told: new Map(), live: new Map(), items: new Map(), asked: new Set(), timer: null, skew: 0, pend: new Set(), made: new Set(), gone: new Set(), wait: new Map() };
+// A read that failed is asked again later, each time twice as long (3 s up to a minute), never every tick; a board or a
+// sheet that is gone (404: deleted since) is never asked for again and its card says so (staging recheck).
+const BACKOFF = [3e3, 60e3];
+/** May key be asked now? (not while it waits after a failure) */
+const due = key => { const w = S.wait.get(key); return !w || Date.now() >= w.at; };
+function failed(key) { const n = ((S.wait.get(key) || {}).n || 0) + 1; S.wait.set(key, { n, at: Date.now() + Math.min(BACKOFF[1], BACKOFF[0] * 2 ** (n - 1)) }); }
+/** The board or the sheet this card made was deleted (its read came back 404). */
+export const isGone = (kind, id) => S.gone.has(`${kind}:${id}`);
 export const isKind = k => !!KINDS[k];
 /** The chat panel (oomba-chat.js mountChat), once mounted. */
 export function setChat(chat) {
@@ -153,6 +161,11 @@ function previewHtml(it) {
 function doneHtml(x, j, head) {
   const it = j.item;
   const say = `<p class="ocb-say" dir="auto">${esc(it.say || '')}</p>`;
+  // (deleted since: the card says so, its buttons kept in place but off)
+  if (it.ok && !it.undone && isGone(it.kind, it.id)) {
+    const off = (icon, label) => `<button type="button" class="btn btn-sm" disabled>${ic(icon, 16)} ${esc(label)}</button>`;
+    return `<div class="oc-made ocb-game ocb-done mk-job mk-done mk-gone" data-mk-done="${esc(j.id)}" data-mk-gone="${esc(it.kind)}:${esc(it.id)}">${head}<p class="oc-hsub" role="status">${ic('🗑️', 14)} ${esc(L('deleted'))}</p><div class="oc-acts ocb-acts">${off('↗️', L(`btn.open.${it.kind}`)).replace('class="btn btn-sm', 'class="btn btn-sm ocb-main')}<div class="ocb-more ocb-n3">${off('🏫', t('js.companion-assign.hub.btn'))}${off('🎒', L('btn.assign'))}${off('✏️', L('btn.change'))}</div></div></div>`;
+  }
   const change = `<button type="button" class="btn btn-sm" data-c="act" data-act="mkChange" data-turn="${esc(x.id)}" data-v="${esc(j.id)}">${ic('✏️', 16)} ${esc(L('btn.change'))}</button>`;
   if (!it.ok) return `<div class="oc-made oc-made-no mk-job mk-done" role="note">${say}${head}<div class="oc-acts">${change}</div></div>`;
   if (it.undone) return `<div class="oc-made mk-job mk-done mk-undone" role="note">${head}<p class="oc-hsub">${ic('↩️', 14)} ${esc(L('undoneLine', { n: it.version }))}</p></div>`;
@@ -212,25 +225,29 @@ async function poll() {
     // a build that finished while this page watched it: the Hub's drawer shows it at once, New (public/js/oomba-made.js)
     if (j.state === 'queued' || j.state === 'running') S.pend.add(j.id);
     else if (j.state === 'done' && S.pend.has(j.id) && !S.made.has(j.id) && j.item && j.item.ok && j.item.id && (!j.mk || j.mk.mode !== 'change')) { S.made.add(j.id); noteMade(j.item.kind === 'board' ? 'board' : 'worksheet', j.item.id); }
-    if (j.state === 'queued' || j.state === 'running') {
+    if ((j.state === 'queued' || j.state === 'running') && due(`job:${j.id}`)) {
       try {
         const r = await api(`/api/companion/tools/job/${encodeURIComponent(j.id)}`, { background: true });
         if (r.now) S.skew = r.now - Date.now();
         S.live.set(j.id, r);
         const box = S.chat.root.querySelector(`[data-mk-steps="${CSS.escape(j.id)}"]`); if (box) box.innerHTML = stepsHtml(r.rows);
         const line = S.chat.root.querySelector(`[data-mk-eta="${CSS.escape(j.id)}"]`); if (line) line.textContent = etaLine(j, r);
-      } catch { /* the next tick asks again */ }
+        S.wait.delete(`job:${j.id}`);
+      } catch { failed(`job:${j.id}`); }
     }
     if (j.state === 'done' && j.item && j.item.ok && !j.item.undone) await item(j.item);
   }
 }
 async function item(it) {
   const key = `${it.kind}:${it.id}:${it.version}`;
-  if (S.items.has(key) || S.asked.has(key)) return;
+  if (S.items.has(key) || S.asked.has(key) || isGone(it.kind, it.id) || !due(key)) return;
   S.asked.add(key);
   try {
     const r = await api(`/api/companion/tools/item/${encodeURIComponent(it.kind)}/${encodeURIComponent(it.id)}`, { background: true });
-    S.items.set(key, r);
+    S.items.set(key, r); S.wait.delete(key);
     if (S.chat) S.chat.render();
-  } catch { S.asked.delete(key); }
+  } catch (e) {
+    S.asked.delete(key);
+    if (e && e.status === 404) { S.gone.add(`${it.kind}:${it.id}`); if (S.chat) S.chat.render(); } else failed(key);
+  }
 }

@@ -6946,7 +6946,8 @@
       },
       "undoneLine": "A versão {n} foi retirada com Desfazer.",
       "line": "{count, plural, one {Versão {n} · # item · {keyed} com resposta} other {Versão {n} · # itens · {keyed} com resposta}}",
-      "changeText": "Em “{title}”, "
+      "changeText": "Em “{title}”, ",
+      "deleted": "Isto foi excluído."
     },
     "homeroom-figscreen": {
       "label": "Ficha no ecrã da turma",

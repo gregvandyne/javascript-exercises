@@ -884,7 +884,9 @@ main.rm-main .fg-back{margin-bottom:0}
    in the Hub's dock (public/js/homeroom-classroom.js presses the room's own buttons), so the room's bar is hidden (still
    there to be pressed) and its menus open above the dock. The palette is a slim column of compact tiles: the "Add a ..."
    items behind one Add tile (the Hub names it: data-hradd, and makes it focusable so a tap opens it), the tools as a
-   grid of icons (their names kept for screen readers), the zoom and the map at the bottom right. Every target 40px+. */
+   grid of icons (their names kept for screen readers), the zoom and the map at the bottom right. Every target 40px+.
+   Under 900px the palette is a strip at the bottom, kept clear of what the Hub puts over the frame: the Hub sets
+   --hub-inset-b (its dock), --hub-inset-r and --hub-inset-l (the chat's bubble) on this page's root. */
 .mp-onhub #rm-bar{position:absolute!important;visibility:hidden!important;height:0!important;padding:0!important;overflow:hidden!important}
 .mp-onhub #rm{--rm-bar-h:0px!important}
 .mp-onhub .rm-menu,.mp-onhub .rm-handlist{top:auto!important;bottom:104px!important;right:16px!important;max-height:calc(100% - 120px)!important}
@@ -916,13 +918,13 @@ main.rm-main .fg-back{margin-bottom:0}
   .mp-onhub .rm-minifloat{right:12px!important;bottom:160px!important;top:auto!important}
 }
 @media (max-width:899px){
-  .mp-onhub .rm-pal{position:fixed!important;top:auto!important;padding:6px!important;bottom:6px!important;left:6px!important;right:6px!important;display:flex;align-items:center;gap:6px;overflow-x:auto!important;overflow-y:visible!important}
+  .mp-onhub .rm-pal{position:fixed!important;top:auto!important;padding:6px!important;bottom:calc(6px + var(--hub-inset-b, 0px))!important;left:calc(6px + var(--hub-inset-l, 0px))!important;right:calc(6px + var(--hub-inset-r, 0px))!important;display:flex;align-items:center;gap:6px;overflow-x:auto!important;overflow-y:visible!important}
   .mp-onhub .rm-pal .mp-palette{flex-direction:row!important;margin:0!important;flex:none!important}
   .mp-onhub .rm-pal .mp-pal{width:auto!important}
   .mp-onhub .rm-pal .mp-pal.piece>span:not(.mp-sw){display:none}
   .mp-onhub .rm-pal .mp-palette[data-hradd]::before{content:"+ " attr(data-hradd)}
-  .mp-onhub .rm-pal .mp-palette[data-hradd]:is(:hover,:focus-within){position:fixed;left:6px;right:6px;bottom:70px;flex-direction:column!important;padding:6px;background:var(--card);border-radius:14px;box-shadow:var(--shadow-lg)}
+  .mp-onhub .rm-pal .mp-palette[data-hradd]:is(:hover,:focus-within){position:fixed;left:calc(6px + var(--hub-inset-l, 0px));right:calc(6px + var(--hub-inset-r, 0px));bottom:calc(70px + var(--hub-inset-b, 0px));flex-direction:column!important;padding:6px;background:var(--card);border-radius:14px;box-shadow:var(--shadow-lg)}
   .mp-onhub .rm-pal .mp-toolsrow{display:flex!important;flex:none;margin:0!important}
   .mp-onhub .rm-minifloat{top:12px!important}
-  .mp-onhub .rm-menu,.mp-onhub .rm-handlist{bottom:70px!important;right:8px!important}
+  .mp-onhub .rm-menu,.mp-onhub .rm-handlist{bottom:calc(70px + var(--hub-inset-b, 0px))!important;right:8px!important}
 }

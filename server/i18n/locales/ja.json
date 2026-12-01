@@ -6945,7 +6945,8 @@
       },
       "undoneLine": "バージョン {n} は元に戻しました。",
       "line": "{count, plural, other {バージョン {n} · # 問 · 解答あり {keyed}}}",
-      "changeText": "「{title}」で、"
+      "changeText": "「{title}」で、",
+      "deleted": "これは削除されました。"
     },
     "homeroom-figscreen": {
       "label": "クラスの画面のワークシート",

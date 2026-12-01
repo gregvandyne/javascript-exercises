@@ -7895,7 +7895,8 @@
       },
       "undoneLine": "Version {n} was taken back with Undo.",
       "line": "{count, plural, one {Version {n} · # item · {keyed} with answer keys} other {Version {n} · # items · {keyed} with answer keys}}",
-      "changeText": "In “{title}”, "
+      "changeText": "In “{title}”, ",
+      "deleted": "This was deleted."
     },
     "homeroom-figscreen": {
       "label": "Worksheet on the class screen",

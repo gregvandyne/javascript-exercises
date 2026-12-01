@@ -6945,7 +6945,8 @@
       },
       "undoneLine": "La versión {n} se retiró con Deshacer.",
       "line": "{count, plural, one {Versión {n} · # elemento · {keyed} con respuesta} other {Versión {n} · # elementos · {keyed} con respuesta}}",
-      "changeText": "En «{title}», "
+      "changeText": "En «{title}», ",
+      "deleted": "Esto se eliminó."
     },
     "homeroom-figscreen": {
       "label": "Hoja de trabajo en la pantalla de la clase",

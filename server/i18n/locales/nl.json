@@ -6946,7 +6946,8 @@
       },
       "undoneLine": "Versie {n} is teruggedraaid met Ongedaan maken.",
       "line": "{count, plural, one {Versie {n} · # onderdeel · {keyed} met antwoord} other {Versie {n} · # onderdelen · {keyed} met antwoord}}",
-      "changeText": "In ‘{title}’, "
+      "changeText": "In ‘{title}’, ",
+      "deleted": "Dit is verwijderd."
     },
     "homeroom-figscreen": {
       "label": "Werkblad op het klasscherm",

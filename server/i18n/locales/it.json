@@ -6946,7 +6946,8 @@
       },
       "undoneLine": "La versione {n} è stata ritirata con Annulla.",
       "line": "{count, plural, one {Versione {n} · # elemento · {keyed} con soluzione} other {Versione {n} · # elementi · {keyed} con soluzione}}",
-      "changeText": "In «{title}», "
+      "changeText": "In «{title}», ",
+      "deleted": "Questo elemento è stato eliminato."
     },
     "homeroom-figscreen": {
       "label": "Scheda sullo schermo della classe",

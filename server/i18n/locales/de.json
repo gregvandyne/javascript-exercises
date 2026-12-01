@@ -6946,7 +6946,8 @@
       },
       "undoneLine": "Version {n} wurde mit Rückgängig zurückgenommen.",
       "line": "{count, plural, one {Version {n} · # Aufgabe · {keyed} mit Lösung} other {Version {n} · # Aufgaben · {keyed} mit Lösung}}",
-      "changeText": "In „{title}“ "
+      "changeText": "In „{title}“ ",
+      "deleted": "Das wurde gelöscht."
     },
     "homeroom-figscreen": {
       "label": "Arbeitsblatt auf dem Klassenbildschirm",
