@@ -358,6 +358,8 @@ function seed5() {
   // Whole-class points with the longest reasons (their chips sit over the list).
   q.run('DELETE FROM dash_class_points WHERE class_id=?', C.id);
   for (const r of ['example', 'participation', 'brave', 'leadership']) D.pointsAction(T, C, { action: 'award', user: 'class', reason: r });
+  // A class goal with a long reward (the scoreboard's goal and its Change goal button take room on every screen).
+  D.goalAction(T, C, { action: 'set', name: 'Popcorn und ein Film am Freitagnachmittag', target: 40 });
   kids.slice(0, 8).forEach((k, i) => D.setMood(k, C, i % 5));
 }
 await new Promise(r => setTimeout(r, 30));

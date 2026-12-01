@@ -300,3 +300,28 @@ test('the scoreboard at 1280x1000 with a goal: three students all show with no M
   assert.ok(s.listBottom <= s.footTop + 1);
   await b.ctx.close();
 });
+
+test('the Class screen\'s top bar has no date or clock (1280x800 and a phone): Trio with Dice and the Scoreboard', async t => {
+  if (skip) return t.skip(skip);
+  for (const [size, vp] of [['1280', { width: 1280, height: 800 }], ['390', SIZES.phone]]) {
+    const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 2, hasTouch: size === '390', isMobile: size === '390' });
+    await ctx.addCookies([{ name: cookieOf(teacher.id).split('=')[0], value: cookieOf(teacher.id).split('=')[1], url: BASE }]);
+    const page = await ctx.newPage();
+    await page.goto(`${BASE}/class/${tiny.id}/dashboard`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('.dw5-prow');
+    await page.waitForTimeout(300);
+    const bar = await page.evaluate(() => ({ clock: !!document.querySelector('#dash-now, #dash-date, .dash-now, .dash-date'), text: (document.querySelector('#dash-top') || document.body).textContent }));
+    assert.equal(bar.clock, false, `no date or clock in the bar (${size})`);
+    assert.doesNotMatch(bar.text, /\d{1,2}:\d{2}|\b[AP]M\b/, size);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/classscreen-header-${size}.png` });
+    if (size === '1280') {
+      // the buttons sit right-aligned, with no gap left where the date and clock were; none in Projector either
+      const gap = await page.evaluate(() => Math.round(document.querySelector('.dash-acts').getBoundingClientRect().right - document.getElementById('dash-edit').getBoundingClientRect().right));
+      assert.ok(gap <= 4, `Edit screen at the bar's right end (${gap}px)`);
+      await page.click('#dash-projector');
+      await page.waitForFunction(() => document.body.classList.contains('dash-projector'));
+      assert.equal(await page.evaluate(() => !!document.querySelector('#dash-now, #dash-date, .dash-now, .dash-date')), false, 'none in Projector');
+    }
+    await ctx.close();
+  }
+});

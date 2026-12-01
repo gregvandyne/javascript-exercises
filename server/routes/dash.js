@@ -130,21 +130,18 @@ function dashPage(req, res, c, role) {
       <button class="btn btn-sm" type="button" id="dash-projector" aria-pressed="false" aria-label="${t('dash.top.projector')}">${ico('📽️', { size: 18 })} <span class="dash-btnt">${t('dash.top.projector')}</span></button>
       <button class="btn btn-sm" type="button" id="dash-edit" aria-label="${t('dash.top.edit')}">${ico('✏️', { size: 18 })} <span class="dash-btnt">${t('dash.top.edit')}</span></button>`;
     // A Homeroom teacher: the dashboard is one view of a page with Homeroom and Classroom (routes/homeroom-views.js).
-    // Its top bar's buttons, the date and the clock go into the shared bar (the class switcher there names the class;
-    // the class's name shows again in Projector, where the switcher and the pill are hidden). Edit mode's bar is unchanged.
+    // Its top bar's buttons go into the shared bar, right-aligned (the class switcher there names the class; the class's
+    // name shows again in Projector, where the switcher and the pill are hidden). No date or clock in the bar: a Clock
+    // widget on the board is the teacher's choice. Edit mode's bar is unchanged.
     views = markView(req, c, 'dashboard', html`<div class="dash-acts" id="dash-top">
       <h1 class="dash-class cv-projname">${c.name}</h1>
-      <span class="dash-date" id="dash-date"></span>
       <span class="dash-grow"></span>
-      <span class="dash-now" id="dash-now" aria-hidden="true"></span>
       ${buttons}</div>`);
     top = views ? '' : html`<header class="dash-top" id="dash-top">
       <a class="dash-logo" href="/class/${c.id}" aria-label="${t('dash.top.backClass')}">${wordmark()}</a>
       <span class="dash-sep" aria-hidden="true"></span>
       <h1 class="dash-class">${c.name}</h1>
-      <span class="dash-date" id="dash-date"></span>
       <span class="dash-grow"></span>
-      <span class="dash-now" id="dash-now" aria-hidden="true"></span>
       ${buttons}
     </header>`;
     top = html`${top}<header class="dash-top dash-edithead" id="dash-edithead" hidden>

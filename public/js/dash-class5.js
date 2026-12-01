@@ -471,8 +471,15 @@ function drawGoal(box, g, W, ctx = {}) {
   const of = x => fill(W.goalOf, { n: x.n, target: x.target, day: x.since ? awardDay(x.since, ctx.intl, ctx.tz) : '' });
   box.textContent = '';
   box.hidden = !g;
+  box.removeAttribute('title');
   if (!g) return;
-  const head = el('p', 'dw5-goalh'); head.append(icon(g.reached ? '🎉' : '🏆'), typed('span', 'dw5-goaln', fill(W.goalLine, { name: g.name })));
+  // On a short widget (dash.css, the scoreboard's short widgets) the line is only the reward ("Class goal:" goes, the
+  // 🏆 and the bar say it) and "6/20" stands in for the "of" line; the box's title says both whole.
+  const [pre, post = ''] = String(W.goalLine).split('{name}');
+  const name = el('span', 'dw5-goaln');
+  name.append(el('span', 'dw5-goalpre', pre), typed('span', 'dw5-goalr', g.name), el('span', 'dw5-goalpre', post));
+  const head = el('p', 'dw5-goalh'); head.append(icon(g.reached ? '🎉' : '🏆'), name, el('span', 'dw5-goalnum', g.reached ? '' : `${g.n}/${g.target}`));
+  box.title = `${fill(W.goalLine, { name: g.name })}. ${g.reached ? W.goalDone : of(g)}`;
   const bar = el('div', 'dw5-goalbar'); bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', String(g.target)); bar.setAttribute('aria-valuenow', String(g.n));
   bar.setAttribute('aria-label', of(g));
   const fillEl = el('span'); fillEl.style.width = `${Math.round((100 * g.n) / Math.max(1, g.target))}%`; bar.appendChild(fillEl);
@@ -494,10 +501,14 @@ export function points(body, s, ctx) {
     const why = el('ul', 'dw5-why');
     const cls = el('p', 'dw5-classtot dw5-clspts');
     const all = el('p', 'dw5-classtot dw5-allmine');
-    const tot = el('p', 'dw5-classtot');
+    const tot = el('p', 'dw5-classtot dw5-stutot');
     me.append(lab, n);
     const goal = el('div', 'dw5-goal');
-    body.append(me, why, cls, all, tot, goal);
+    // The class's part in one row that wraps (the whole-class points, every student's own points together, the goal),
+    // as on the teacher's screen, so a short widget holds it all.
+    const top = el('div', 'dw5-ptop dw5-stop');
+    top.append(cls, tot, goal);
+    body.append(me, why, all, top);
     const draw = live => {
       const p = ((live || ctx.live()).points) || { mine: 0, r: {}, total: 0 };
       const clsN = (p.cls && p.cls.n) || 0;
@@ -517,12 +528,13 @@ export function points(body, s, ctx) {
   const clsWhy = el('ul', 'dw5-why dw5-clswhy');
   const total = el('p', 'dw5-classtot dw5-stutot');
   clsBox.append(clsLine, clsWhy, total);
-  top.appendChild(clsBox);
-  // The class goal: on the projector too (it names a reward, never a student).
+  // The class goal: on the projector too (it names a reward, never a student). In the top row with the class's points
+  // and Set a class goal / Change goal: the row wraps, so each part keeps inside the widget at every size.
   const goalBox = el('div', 'dw5-goal');
+  top.append(clsBox, goalBox);
   const list = el('ul', 'dw5-plist dw-scroll dw-private');
   const hidden = el('p', 'dw-public small muted', W.hidden);
-  body.append(top, goalBox, list, hidden);
+  body.append(top, list, hidden);
   let last = null, sig = '';
   const cur = () => (ctx.live().points) || { list: [], total: 0, cls: { n: 0, r: {} }, recent: [], gc: { show: false } };
   const done = (r, msg) => {
@@ -562,7 +574,8 @@ export function points(body, s, ctx) {
     }
     chips(clsWhy, p.cls && p.cls.r);
     drawGoal(goalBox, got ? p.goal : null, W, ctx);
-    goalB.querySelector('.dw5-bt').textContent = p.goal ? W.goalEdit : W.goalSet;
+    // (its words go on a short widget, dash.css: the title keeps them)
+    goalB.querySelector('.dw5-bt').textContent = goalB.title = p.goal ? W.goalEdit : W.goalSet;
     list.textContent = '';
     if (!got) list.appendChild(el('li', 'dw-empty dw-loading', W.loading));
     else if (!p.list.length) list.appendChild(el('li', 'dw-empty', W.nobody));

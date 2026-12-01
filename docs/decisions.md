@@ -19700,3 +19700,26 @@ From the auditor's second recheck of #799 on staging:
 - **Classroom lesson in Studio**: classroom-kind-names-browser.test.js seeds a canvas activity directly (no Builder AI)
   and checks Studio's line reads "Classroom lesson · results go to Progress", and "Classroom activity · on the board"
   for one on the board.
+
+## Join wording and the scoreboard's top row (1 Dec)
+
+- **Where students join a live activity (the chat)**: a guest has no student Home, and a class's own students can type
+  a code too. The prompt and the student-home and host-live how-tos now say: your students join from their desk (no
+  code), from the Join banner on Home (routes/schools.js classLiveBanner, "Your teacher started a live activity!" with
+  Join now), or by typing a code under Join a live activity on Home or through Learn's "Join an activity" door; guests
+  and anyone outside the class use the Share link, the QR code, or the code at /join.
+- **The scoreboard's top row**: on layout default-18 a student's Scoreboard put "Students' own points: 23" about 25px
+  outside the widget (since the goal and the own-points line came to students' screens). The top row now holds the
+  whole-class points, the students' own points, the class goal and, for the teacher, Set a class goal / Change goal; it
+  wraps, and every part can shrink. On a student's screen it sits under All my points, centred. On a short widget
+  (container height up to 270px: the smallest sizes) the goal is its reward and its bar with "6/20" (the box's title
+  gives "Class goal: ..." and the "of" line whole), Change goal is its icon (its title keeps the words), a student's
+  points sit beside "My points" and their reason chips go (Home lists them), and the projector's class points are on
+  one line. The reward's line wraps instead of ending in "…". The dash-fit check now seeds a class goal with a long
+  reward, so the goal is checked on every screen and size.
+- **No date or clock in the Class screen's top bar** (the owner: clutter): the teacher's bar (the shared bar in the
+  class views and the Class screen's own header) and the projector no longer show "Monday, November 30" and "11:40 PM";
+  Stickers, Projector and Edit screen sit right-aligned. A Clock widget on the board stays the teacher's choice. The
+  bar's fitting (class-views.js fit) loses its "no clock" step (cv-noclock). A student's own screen keeps its clock.
+  kid-simple-browser.test.js checks the bar at 1280x800 (and in Projector) and on a phone, with screenshots
+  classscreen-header-1280.png and classscreen-header-390.png.
