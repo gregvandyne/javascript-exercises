@@ -20075,7 +20075,9 @@ something like that. You should also be able to add these to your library."
   upload, keep, removal and showing is audited (hub.file, hub.file_kept, hub.file_removed, homeroom.present_file).
 - **My library.** Add to my library keeps it (kept = 1): it is listed in My library in the Activities drawer (with its
   kind: PDF, Picture, Word file), in every class, and opens over the board from there. The files not kept are the newest
-  12 per teacher; older ones go (never the one on a class screen). At most 200 kept.
+  12 per teacher; older ones go (never the one on a class screen). At most 200 kept. A kept file's bar has Remove (asked
+  first): the file goes for good, from My library in every class and off any class screen showing it (the staging
+  recheck of #836; hub-files.js remove). The page counter says nothing until the PDF's own page count is known.
 - **PowerPoint, Keynote, OpenDocument: saved as a PDF (the owner: "Save as PDF for now").** The Render image has no
   LibreOffice and the service runs on the starter plan (512 MB), so converting decks on the server (best fidelity) would
   mean a bigger image and plan or a worker, and a browser-only PowerPoint renderer draws real decks poorly (theme fonts,

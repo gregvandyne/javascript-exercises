@@ -4,7 +4,7 @@
 // pages), with Show on class screen (the projector shows the same page: homeroom-present.js kind 'file'), Add to my
 // library (then it is in My library in the drawer, in every class, and opens again from there) and Close. A PowerPoint
 // file is asked for as a PDF (Save as, PDF), which keeps every slide's look. Nothing is sent anywhere but this site.
-import { t, esc, api, toast } from '/js/app.js';
+import { t, esc, api, toast, ask } from '/js/app.js';
 import { iconHtml } from '/js/icons.js';
 import { drawFile, fileUrl } from '/js/hub-file-view.js';
 import { stepPage } from '/js/dash-pdf.js';
@@ -64,13 +64,13 @@ export function hubFiles(ctx) {
         ${S.showing ? `<span class="hr-crlive"><i aria-hidden="true"></i>${esc(tf('onScreen'))}</span>` : ''}
         <span class="hr-cracts">
           <button type="button" class="btn hr-chunk" data-hf="screen" aria-pressed="${S.showing}">${iconHtml('📺', { size: 18 })}<span>${esc(tf(S.showing ? 'stopScreen' : 'showScreen'))}</span></button>
-          ${f.kept ? `<span class="hr-fkept">${iconHtml('✓', { size: 16 })} ${esc(tf('inLibrary'))}</span>` : `<button type="button" class="btn hr-chunk" data-hf="keep">${iconHtml('📚', { size: 18 })}<span>${esc(tf('addLibrary'))}</span></button>`}
+          ${f.kept ? `<span class="hr-fkept">${iconHtml('✓', { size: 16 })} ${esc(tf('inLibrary'))}</span><button type="button" class="btn hr-chunk" data-hf="remove">${iconHtml('🗑️', { size: 18 })}<span>${esc(tf('remove'))}</span></button>` : `<button type="button" class="btn hr-chunk" data-hf="keep">${iconHtml('📚', { size: 18 })}<span>${esc(tf('addLibrary'))}</span></button>`}
           <button type="button" class="btn hr-chunk hr-crend" data-hf="close">${iconHtml('✕', { size: 18 })}<span>${esc(tf('close'))}</span></button>
         </span></div>
       <div class="hr-fvbody"><div class="hr-fvbox" data-hfbox></div>
         ${pdf ? `<div class="hr-fsnav hr-fvnav">
           <button type="button" class="btn hr-chunk" data-hf="prev"${S.page > 1 ? '' : ' disabled'}><span class="flip" aria-hidden="true">←</span> ${esc(tf('back'))}</button>
-          <span class="hr-fvpage" aria-live="polite">${esc(tf('pageOf', { page: S.page, pages: S.pages }))}</span>
+          <span class="hr-fvpage" aria-live="polite">${S.pages ? esc(tf('pageOf', { page: S.page, pages: S.pages })) : ''}</span>
           <button type="button" class="btn btn-primary hr-chunk" data-hf="next"${S.page < S.pages ? '' : ' disabled'}>${esc(tf('next'))} <span class="flip" aria-hidden="true">→</span></button>
         </div>` : ''}</div>`;
   }
@@ -91,7 +91,7 @@ export function hubFiles(ctx) {
   function open(f, o = {}) {
     if (!f || !f.id) return;
     const was = S.f && S.f.id;
-    S.f = { ...f }; S.page = o.page || 1; S.pages = 1; S.showing = !!o.showing || (S.showing && was === f.id);
+    S.f = { ...f }; S.page = o.page || 1; S.pages = 0; S.showing = !!o.showing || (S.showing && was === f.id);
     if (!S.el) {
       S.el = document.createElement('div'); S.el.className = 'hr-croom hr-filescreen'; S.el.setAttribute('role', 'region'); S.el.setAttribute('aria-label', tf('label'));
       S.el.addEventListener('click', onClick);
@@ -123,6 +123,14 @@ export function hubFiles(ctx) {
     else if (k === 'screen') {
       if (S.showing) { if (await present({ stop: true })) { S.showing = false; render({ redraw: false }); } }
       else if (await present({ fileId: S.f.id, page: S.page })) { S.showing = true; render({ redraw: false }); toast(tf('shown')); }
+    } else if (k === 'remove') {
+      // Remove from My library: the file goes for good, and off the class screen wherever it shows (the server)
+      const f = S.f;
+      if (!(await ask({ title: tf('removeTitle', { title: f.title }), text: tf('removeText'), ok: tf('remove'), danger: true }))) return;
+      try {
+        await api(`${base}/files/${encodeURIComponent(f.id)}`, { method: 'POST', body: { action: 'remove' } });
+        S.showing = false; close(); toast(tf('removed', { title: f.title })); if (ctx.onLibrary) ctx.onLibrary();
+      } catch (err) { toast(err.message, { bad: true }); }
     } else if (k === 'keep') {
       try { const r = await api(`${base}/files/${encodeURIComponent(S.f.id)}`, { method: 'POST', body: { keep: true } }); S.f.kept = !!r.file.kept; render({ redraw: false }); toast(tf('kept')); if (ctx.onLibrary) ctx.onLibrary(); } catch (err) { toast(err.message, { bad: true }); }
     }

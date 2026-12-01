@@ -8080,7 +8080,11 @@
       "close": "Close",
       "back": "Back",
       "next": "Next",
-      "pageOf": "Page {page} of {pages}"
+      "pageOf": "Page {page} of {pages}",
+      "remove": "Remove",
+      "removeTitle": "Remove “{title}”?",
+      "removeText": "It leaves My library in every class, and the class screen if it shows there. This can't be undone.",
+      "removed": "Removed “{title}”."
     }
   },
   "favorites": {
