@@ -610,6 +610,7 @@ function dockEdge() {
   if (!sc.dataset.edge) { sc.dataset.edge = '1'; sc.addEventListener('scroll', dockEdge, { passive: true }); }
 }
 function renderDock() {
+  try { if (CR && CR.on()) CR.renderDock(); } catch { /* before the room is set up */ }   // the class's tool room dock shows the Hub's Hands too (homeroom-classroom.js)
   const el = $('hr-dock'); if (!el) return;
   const items = dockItems(), foldable = items.filter(x => x.fold).sort((a, b) => a.fold - b.fold);
   const draw = fold => {
@@ -1596,7 +1597,7 @@ function start() {
   // becomes the class's tool room (opened again here when one runs), or shows a Figures worksheet
   if (!AIDE) {
     CR = classRoom({ stage: $('hr-stage'), classId: D.classId, phone, projectorHref: projectorHref(), live: () => !!H.live, tools: () => H.ho.tools || [],
-      onHo: r => { H.ho = hoOf(r); renderDesks(); }, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, refresh: () => pollHandouts(),
+      onHo: r => { H.ho = hoOf(r); renderDesks(); }, hubHands: () => { const st = LV.dockState(); return { n: st.hands, on: st.handsOn, open: st.handsOpen }; }, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, refresh: () => pollHandouts(),
       labels: { signin: tu('signin'), projector: tu('projector'), more: tu('more'), startClass: tu('startClass'), endClass: th('endClass') } });
     CR.sync();
     FS = figuresOnScreen({ stage: $('hr-stage'), classId: D.classId, className: D.className || '', present: D.present || null, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, onHanded: () => pollHandouts() });

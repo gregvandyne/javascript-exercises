@@ -1930,6 +1930,7 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
   .hr-croom{position:fixed;inset:0 0 84px;z-index:1000}
   .hr-croom.hr-figscreen{bottom:0}
   .hr-roomdock{position:fixed;left:6px;right:6px;bottom:8px;z-index:1001;max-width:none;width:auto;margin:0}
+  .hr-inroom #hr-flpanel{position:fixed;z-index:1002;top:auto;bottom:96px;max-height:calc(100% - 120px)}
   .hr-rdchip{padding:0 8px;font-size:13px;height:40px}
   .hr-roomdock .hr-dockb{min-width:58px;padding:6px 4px;font-size:11.5px;white-space:normal;text-align:center}
   .hr-roomdock .hr-docksep{margin:0 3px}
