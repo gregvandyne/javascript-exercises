@@ -1724,6 +1724,11 @@ export const MIGRATIONS = [
   // Hub: Figures on the class screen (docs/decisions.md "Hub: Start with my class"; services/homeroom-present.js).
   // homeroom_rooms.present: JSON { ws, item, ans, by, at } (the teacher's worksheet, its question, the answer shown) or ''.
   ['0156_homeroom_present', `ALTER TABLE homeroom_rooms ADD COLUMN present TEXT NOT NULL DEFAULT '';`],
+  // The sitemap's lastmod for an official activity (routes/seo.js gameLastmod): games.content_at is when the seed import
+  // last changed its page's words (title, description, translations, icon, cover, tags); the HTML's own changes are its
+  // published version's created_at. NULL until the words change. The seed runs on every boot, so updated_at was the
+  // last boot for every launch activity, never its real last change (scripts/import-game.js now leaves it alone).
+  ['0157_games_content_at', `ALTER TABLE games ADD COLUMN content_at INTEGER;`],
 ];
 
 /** 0151 (also services/homeroom-aides.js): the end of an aide's term that starts at `at`, the same day one year later
