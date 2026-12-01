@@ -1,6 +1,6 @@
 // J3, assign and play (docs/smoke-test.md): the teacher assigns the official game Arithmetic Lab (always on, also with
 // ARCADE off) to the smoke class as a one-problem activity, reusing the assignment an earlier run made; the student
-// sees it in To do (or, once done in an earlier run, under the class's assigned games), opens it and answers the problem;
+// sees it in To do on Home (or, once done in an earlier run, under the class's assigned games), opens it and answers the problem;
 // the teacher's Progress for that assignment shows the student as started or done.
 import { test, expect } from '@playwright/test';
 import { SMOKE, needAccounts, signIn, signedInPage, openClass, gameFrame, step } from './helpers.js';
@@ -53,10 +53,12 @@ test.describe('J3 assign and play', () => {
     // Student: To do, then the game
     const kid = await signedInPage(browser, testInfo, SMOKE.student);
     try {
-      if (!/\/classes/.test(kid.url())) await kid.goto('/classes');
-      const todo = kid.locator(`section[aria-labelledby="ct-${classId}-todo"]`);
-      await expect(todo, 'the smoke class has a To do card').toBeVisible();
-      await step(kid, testInfo, 'student classes');
+      // Students land on Home (/home), whose To do merges every class's open work (docs/decisions.md "Students: Home,
+      // Study tools, Me").
+      if (!/\/home/.test(kid.url())) await kid.goto('/home');
+      const todo = kid.locator('section#todo');
+      await expect(todo, 'the student\'s Home has a To do card').toBeVisible();
+      await step(kid, testInfo, 'student home');
       if ((await todo.innerText()).includes(ACTIVITY)) {
         testInfo.annotations.push({ type: 'note', description: 'The student saw the activity in To do' });
       } else {
