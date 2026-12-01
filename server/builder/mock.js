@@ -460,7 +460,7 @@ const CANVAS_CHIPS = ['Make it harder', 'Add a number line step', 'Make it an ar
 async function buildCanvas(ctx, m) {
   const p = ctx.plan, t = tFor(ctx.locale || 'en'), data = canvasActivity(p, t), title = data.task.title;
   m.built = true;
-  await say(ctx, `Here is my plan: a classroom activity${p.grade ? ` for grade ${p.grade}` : ''}. Students practise ${p.topic ? topicLabel(p.topic, t) : 'equivalent fractions'}, one problem at a time, with steps and up to 3 hints. Building it now…\n\n`);
+  await say(ctx, `Here is my plan: a classroom lesson${p.grade ? ` for grade ${p.grade}` : ''}. Students practise ${p.topic ? topicLabel(p.topic, t) : 'equivalent fractions'}, one problem at a time, with steps and up to 3 hints. Building it now…\n\n`);
   ctx.tools.exec('set_game', { title, icon: '🧮', description: 'A classroom activity: build it, check it, one step at a time.', category: 'learning', tags: ['activity', p.tool || 'canvas'], players: 1, cover: 'mint' });
   const s = await ctx.tools.exec('start_from_template', { template: 'canvas', notes: 'Started your classroom activity' });
   if (!s.ok) { await say(ctx, 'Hmm, I could not start the activity. Ask me again!'); return; }

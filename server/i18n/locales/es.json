@@ -1896,15 +1896,15 @@
       "handIn": "Entregar"
     },
     "canvasLine": {
-      "activity": "Actividad de clase · los resultados van a Progreso",
+      "activity": "Lección de clase · los resultados van a Progreso",
       "board": "Actividad de clase · en la pizarra",
       "game": "Actividad · los resultados van a Progreso",
       "gameBoard": "Actividad · en la pizarra",
       "arcade": "Juego arcade · hecho para tu clase",
       "toArcade": "Hazlo un juego arcade",
       "toArcadeAsk": "Mejor hazlo un juego arcade: un juego de preguntas, de correr o de atrapar con los mismos problemas.",
-      "toCanvas": "Hazlo una actividad de clase",
-      "toCanvasAsk": "Mejor hazlo una actividad de clase: un lienzo práctico con las mismas preguntas, pasos y pistas."
+      "toCanvas": "Hazlo una lección de clase",
+      "toCanvasAsk": "Mejor hazlo una lección de clase: un lienzo práctico con las mismas preguntas, pasos y pistas."
     },
     "activity": {
       "note": "Panel de actividad: {what}",
@@ -1928,7 +1928,7 @@
       "errors": {
         "busy": "El Builder está trabajando en esta actividad. Guarda cuando termine.",
         "changed": "Ahora hay una versión más nueva. Ábrela y vuelve a hacer tus cambios.",
-        "notActivity": "Esta versión no es una actividad de clase.",
+        "notActivity": "Esta versión no es una lección de clase.",
         "data": "No se pudieron leer los datos de esta actividad.",
         "problems": "Añade al menos un problema.",
         "problem": "El kit no puede crear el problema {n}.",
@@ -6725,7 +6725,9 @@
       "supNone": "Sin apoyos"
     },
     "notebook": {
-      "teacherReads": "El docente de cada clase puede leer las notas de la pestaña de esa clase. Tus propias pestañas son privadas."
+      "teacherReads": "El docente de cada clase puede leer las notas de la pestaña de esa clase. Tus propias pestañas son privadas.",
+      "tuck": "Hacer pequeño el botón del cuaderno",
+      "untuck": "Mostrar el botón del cuaderno"
     },
     "companion-tools": {
       "reply": {
@@ -13209,7 +13211,7 @@
       "score": "Puntos obtenidos de los puntos posibles: cuestionarios (1 punto por pregunta), actividades en vivo que diriges para un paso de un plan de clase (1 punto por pregunta, la mejor ronda) y trabajos que puntúas con una rúbrica (sus puntos). Los trabajos más grandes cuentan más. Lo que no está hecho o aún no está puntuado queda fuera; sin nada puntuado se muestra –. Toca una puntuación para ver de qué se compone.",
       "late": "Trabajo que aún falta después de la fecha de entrega. «Hecho con retraso» significa que se terminó después de la fecha de entrega.",
       "names": "El nombre gris debajo del nombre de un alumno es el que tiene en las actividades y en la pantalla de la clase.",
-      "scoreGames": "Las actividades que indican cuántos problemas tiene una serie (actividades de clase, Arithmetic Lab) cuentan 1 punto por problema, de la mejor serie terminada del alumno."
+      "scoreGames": "Las actividades que indican cuántos problemas tiene una serie (lecciones de clase, Arithmetic Lab) cuentan 1 punto por problema, de la mejor serie terminada del alumno."
     },
     "live": {
       "title": "Resultados de las actividades en vivo",
@@ -13576,7 +13578,7 @@
         "text": "Tira el dado, avanza y responde"
       },
       "quiet": {
-        "title": "Juego del silencio",
+        "title": "Actividad del silencio",
         "text": "El cielo se llena de estrellas mientras la clase está en silencio"
       },
       "categories": {
@@ -13670,7 +13672,7 @@
         "board": "Este funciona en una pantalla para toda la sala.",
         "survey": "Las respuestas de la encuesta se quedan en este dispositivo y nunca se envían, así que no se juega en vivo.",
         "exitticket": "Un ticket de salida se queda en un dispositivo. Para las respuestas de cada estudiante, usa un paso de pregunta en una lección de clase.",
-        "canvas": "Las actividades de clase aún no se pueden jugar en directo.",
+        "canvas": "Las lecciones de clase aún no se pueden jugar en directo.",
         "plain": "La actividad en directo aún no está disponible para las actividades de clase. Muéstrala en la pizarra o compártela para que cada uno juegue en su dispositivo."
       }
     },
@@ -13740,7 +13742,8 @@
         "worksheet": "Los alumnos lo usan en papel: una ficha para imprimir con su solucionario.",
         "both": "Los alumnos lo usan en sus propios dispositivos y en papel."
       },
-      "fresh": "Crea un conjunto nuevo de preguntas siempre que se pueda."
+      "fresh": "Crea un conjunto nuevo de preguntas siempre que se pueda.",
+      "classroomLesson": "Este es mi plan: una lección de clase."
     },
     "flatNote": "En 2D, por ahora solo las actividades de carrera y de atrapar pueden usar nuestros mundos y personajes. En las otras actividades el Constructor usa su estilo clásico.",
     "typeGroups": {

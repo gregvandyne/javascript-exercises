@@ -1706,7 +1706,7 @@ input.dt-orgtitle::placeholder{color:var(--muted)}
 .dash-projector .dw-points .dw5-goal{text-align:center}
 .dash-projector .dw-points .dw5-goalh{justify-content:center;font-size:clamp(1rem,min(9cqh,5cqi),1.8rem)}
 .dash-projector .dw-points .dw5-goalbar{height:16px}
-.dw5-goalrow{justify-content:flex-end}
+.dw5-goalbtn{flex:none;align-self:flex-start}
 .dw5-goalform .field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-weight:700}
 .dw5-goalacts{flex-wrap:wrap;gap:8px}
 .dw5-gc{margin-top:var(--s3);padding:12px 14px;border-radius:var(--r-sm);background:var(--card-2)}

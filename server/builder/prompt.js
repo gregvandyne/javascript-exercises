@@ -719,7 +719,7 @@ ${withTags(KIT_LIVE_RULES_SOURCE)}`;
 // ---- Classroom activities (Oomba Canvas, docs/canvas-api.md) -------------------------------------------------------
 // The CANVAS RULES: a separate fixed block (generated from docs/canvas-api.md into canvas-rules.js), sent only for canvas
 // builds: a setup plan that chose "Classroom activity", a game whose current version is an activity, or the Studio's
-// fixed "Make it a classroom activity" message. SYSTEM_PROMPT and TOOLS never change for it, so every arcade build keeps
+// fixed "Make it a classroom lesson" message. SYSTEM_PROMPT and TOOLS never change for it, so every arcade build keeps
 // the same cached prefix (tests/unit/builder-canvas.test.js).
 export const CANVAS_RULES = `${CANVAS_RULES_SOURCE}
 - The pinned kit tag (start_from_template "canvas" puts it in; never change it): ${canvasTag()}`;

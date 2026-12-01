@@ -585,11 +585,11 @@ export function points(body, s, ctx) {
   const foot = el('div', 'dw-row dw-foot dw-private');
   const allB = ibtn('🎉', W.awardAll, 'btn btn-sm btn-primary'), undo = ibtn('↶', W.undo, 'btn btn-sm'), recentB = ibtn('🕘', W.recent, 'btn btn-sm');
   // The class goal's button: Set a class goal, or Change goal once there is one (a small sheet: the reward, the target,
-  // Save, Mark as reached, Remove goal). Not on the projector (dw-private).
+  // Save, Mark as reached, Remove goal), in the top row. Not on the projector (dw-private).
   const goalB = ibtn('🎯', W.goalSet, 'btn btn-sm dw-private dw5-goalbtn');
-  const goalRow = el('div', 'dw-row dw5-goalrow dw-private'); goalRow.appendChild(goalB);
   foot.append(allB, undo, recentB);
-  if (!ctx.editing) body.appendChild(goalRow);
+  // In the top row beside the class's points, so it never takes room from (or sits over) the list of students.
+  if (!ctx.editing) top.appendChild(goalB);
   if (!ctx.editing) body.appendChild(foot);
   allB.addEventListener('click', () => give('class', W.everyone));
   goalB.addEventListener('click', () => {

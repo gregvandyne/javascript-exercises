@@ -558,7 +558,7 @@ function changeSend(u, row, turn, card, yes) {
   });
 }
 /**
- * A Studio button's fixed Builder message (Fix it, Make it a live game, Make it a classroom activity, Carry on
+ * A Studio button's fixed Builder message (Fix it, Make it a live game, Make it a classroom lesson, Carry on
  * building), with the chat docked in Studio: it goes into the one chat as the teacher's message and straight to this
  * game's Builder as a change job, without the AI in between (the same words Studio sends; the Builder screens them).
  * -> the conversation | fail.

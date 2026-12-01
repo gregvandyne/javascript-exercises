@@ -83,7 +83,7 @@ test('the guidance says how Guided and On my own behave now, and never to hand-b
   assert.match(note, /GUIDED \(the Steps panel open; each right step or digit moves on by itself/);
   assert.match(note, /ON MY OWN \(the Steps panel closed until they open it; only Check judges, and a problem counts once\)/);
   const chat = fs.readFileSync(path.join(ROOT, 'server/services/companion.js'), 'utf8');
-  assert.match(chat, /Help modes, the same in Arithmetic Lab and Builder classroom activities \(Oomba Canvas\): Guided judges each step or digit as it is typed/);
+  assert.match(chat, /Help modes, the same in Arithmetic Lab and the Builder\\'s Oomba Canvas activities \(a Classroom lesson on each student\\'s device, or a Classroom activity on the board\): Guided judges each step or digit as it is typed/);
   const edits = fs.readFileSync(path.join(ROOT, 'server/services/companion-actions/edits.js'), 'utf8');
   assert.match(edits, /guided \(Guided: a right digit moves on by itself, a wrong one is only marked and never counts\)/);
   for (const t of [CANVAS_RULES, chat.match(/'Help modes, the same[^\n]*/)[0]]) assert.ok(!/\u2014/.test(t), 'no em dashes');

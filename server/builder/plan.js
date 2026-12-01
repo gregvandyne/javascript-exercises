@@ -394,7 +394,7 @@ export function normalisePlan(raw, { forKid = false } = {}) {
     v: PLAN_VERSION, type, look: LOOKS.includes(raw.look) ? raw.look : null, world: choice(raw.world, WORLD_IDS),
     characters, learn, notes: clean(raw.notes, LIMITS.notes),
   };
-  // Made from a class (?for=class): only that it was, never which class (the Studio offers "Make it a classroom activity").
+  // Made from a class (?for=class): only that it was, never which class (the Studio offers "Make it a classroom lesson").
   if (raw.forClass === true) plan.forClass = true;
   // A first build from the Oomba chat (services/companion-build.js builderPlan; docs/decisions.md "Builder in the chat:
   // audit 4 fixes"): chat (its starter is a draft until the first save, tools.js), the class's grade and the help the
@@ -525,7 +525,9 @@ export const topicLabel = (topic, t = tEn) => (!topic ? '' : topic.id ? t(`build
 export function planSentence(plan, t = tEn, { files = 0 } = {}) {
   const loc = t.locale || 'en', out = [t('buildSetup.say.start')];
   if (isActivity(plan)) {
-    out[0] = t(plan.game ? 'buildSetup.say.start' : 'buildSetup.say.activity');   // "Here is my plan: a classroom activity." (a class game: "Here is my game plan.")
+    // "Here is my plan: a classroom lesson." (the canvas on each student's device), "...: a classroom activity." (played
+    // together on the board), "Here is my game plan." (a class game): the Builder's two classroom names, kept apart.
+    out[0] = t(plan.game ? 'buildSetup.say.start' : plan.played === 'board' && usesOf(plan).includes('screen') ? 'buildSetup.say.activity' : 'buildSetup.say.classroomLesson');
     if (plan.grade) out.push(plan.grade === 'K' ? t('buildSetup.say.gradeK') : t('buildSetup.say.grade', { grade: plan.grade }));
     if (plan.topic) out.push(t('buildSetup.say.practise', { topic: topicLabel(plan.topic, t) }));
     // how students use it (an older plan's "On the board" on screen still says so, and paper too if it had a

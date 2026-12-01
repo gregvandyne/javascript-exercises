@@ -19601,7 +19601,7 @@ a very long Me page and grown-up wording. The owner approved mockups of two main
   (services/progress.js toDoFor across every class, merged, soonest due first; the class is named only with two or more
   classes; Start or Keep going; "All done!" when empty), **My desk** (only in a class with the Hub: dark with Open my desk
   while the class is live, greyed with "Your class isn't on right now" otherwise), **Join a live activity** (the live
-  code box, on Home only, while Oomba Live is on; a class's live banner as before), **My points** (services/dash.js
+  code box, while Oomba Live is on, never in the bar; Learn keeps its "Join an activity" door; a class's live banner as before), **My points** (services/dash.js
   pointsPeriod: their OWN points, the ones given to them, for This week (from Monday), This month, This school year
   (from 1 August: the app has no terms; awards are kept a year) or All time, This week by default; one line for what the
   whole class earned together in that period ("Your class earned 8 points together this week"), never a row per award;
@@ -19650,3 +19650,28 @@ a very long Me page and grown-up wording. The owner approved mockups of two main
   companion-student-view.test.js; the nav and role tests moved to the new bars; kid-simple-browser.test.js checks the
   pages in Chromium at 1440 and 390 (light and dark: the tabs' words show, no sideways scroll, 44px targets) and saves
   screenshots with KIDSHOTS=<dir>.
+
+## Students' Home: recheck fixes (1 Dec)
+
+From the auditor's recheck of "Students: Home, Study tools, Me (30 Nov)" on staging:
+
+- **The chat's dates**: when one student's Home is read for the teacher, the class goal's "since" is the day in the
+  school's time zone (services/dash.js dayOf), as every screen shows it; a due date stays its stored calendar day (a due
+  date is kept as 00:00 UTC meaning "this date", and every screen shows it that way).
+- **The notebook button**: Home ends with room under the round notebook button, and on a laptop whose margin is
+  narrower than the button it keeps a gutter for it, so nothing sits under it at the end of the page.
+- **Where students join**: the chat and the student-home how-to say students type a live code on Home, and that Learn
+  also has its "Join an activity" door (it stays); neither is in their top bar.
+- **The tabs**: every student page marks the right tab (Home for activities, reading, classes and the desk; Study
+  tools for making; Me for friends, favorites, chat and settings); tests/unit/kid-home.test.js checks each.
+- **The scoreboard**: Set a class goal / Change goal sits in the widget's top row beside the class's points, so the list
+  of students never has a row under it (at 1280x1000 with a goal the last student showed half hidden).
+- **Classroom lesson and Classroom activity** (the owner keeps both names): a Classroom lesson is the Builder's
+  hands-on canvas that each student works through on their own device (results go to Progress); a Classroom activity is
+  for the whole room on the board. Studio said "Classroom activity · results go to Progress" and "Make it a classroom
+  activity" for the canvas; it now says "Classroom lesson · results go to Progress" and "Make it a classroom lesson", and
+  keeps "Classroom activity · on the board" for a canvas played on the board. The plan's first sentence, the canvas's
+  "can't be played live yet" line, the not-a-canvas error and the gradebook's score help follow, in every language; the
+  chat's guidance names the two kinds. tests/unit/classroom-kind-names.test.js pins Studio's label per kind in every
+  language. (The landing page's Builder tour picture is an old screenshot that still shows "Classroom game", a Build tab
+  and "Search lessons"; the marketing pages own it.)

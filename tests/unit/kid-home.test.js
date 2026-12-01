@@ -228,3 +228,10 @@ test('Me: a short page (picture, name, Edit my character, Friends, My favorites,
   // Staff and grown-ups keep their Me pages.
   assert.match((await get('/me', teacher)).text, /class="panel metile"/);
 });
+
+test('the tabs on every student page: Home for activities, reading, classes and the desk; Study tools for making; Me for friends and settings', async () => {
+  const cur = async p => [...(((await get(p, kid)).text).match(/<nav class="tabbar"[\s\S]*?<\/nav>/) || [''])[0].matchAll(/class="tab" href="([^"]+)" aria-current="page"/g)].map(m => m[1]);
+  const want = { '/home': '/home', '/learn': '/home', '/read': '/home', '/search?q=a': '/home', '/study': '/study', '/study/mine': '/study', '/build/new': '/study',
+    '/me': '/me', '/me/character': '/me', '/me/settings': '/me', '/friends': '/me', '/favorites': '/me', '/chat': '/me' };
+  for (const [p, tab] of Object.entries(want)) assert.deepEqual(await cur(p), [tab], p);
+});

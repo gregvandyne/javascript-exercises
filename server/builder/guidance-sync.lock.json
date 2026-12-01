@@ -966,13 +966,13 @@
    "server/services/companion-actions/made.js": "be1dd268ca3e59f7",
    "server/services/companion-actions/shared.js": "205ada42ad62dd2d",
    "server/services/companion-book.js": "6827cca280eefd97",
-   "server/services/companion-build.js": "e604d9fd8d062c9c",
+   "server/services/companion-build.js": "81c741806a83e89c",
    "server/services/companion-games.js": "12a3d55c70aa7468",
-   "server/services/companion-help.js": "72fbc4d43ec6a04c",
+   "server/services/companion-help.js": "c772b11e055cbc83",
    "server/services/companion-make.js": "f3c0c6f5b5a44894",
    "server/services/companion-settings.js": "e6b492827e2d42f3",
    "server/services/companion-tools.js": "5bdb5b0342310e3c",
-   "server/services/companion.js": "6f72a2ad1663205a"
+   "server/services/companion.js": "31fc577e62b34fe1"
   },
   "chat-acts-on": {
    "server/routes/game-folders.js": "ed1e9a6685a15b62",

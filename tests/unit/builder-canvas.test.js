@@ -83,7 +83,7 @@ test('the plan for the model: SETUP CHOICES name the canvas tool and its generat
   const note = plan.planNote(p);
   assert.match(note, /CLASSROOM ACTIVITY on Oomba Canvas/); assert.match(note, /start_from_template "canvas"/); assert.match(note, /"tool":"fractions\.equiv"/);
   assert.match(note, /never write a checker of your own|never add the kit/i);
-  assert.equal(plan.planSentence(p, tFor('en')), 'Here is my plan: a classroom activity. For grade 4. Practice: Equivalent fractions. Students use it on their own devices. Help: Guided.');
+  assert.equal(plan.planSentence(p, tFor('en')), 'Here is my plan: a classroom lesson. For grade 4. Practice: Equivalent fractions. Students use it on their own devices. Help: Guided.');
   assert.doesNotMatch(plan.planSentence(p, tFor('en')) + note, /4B|CanvasTeacher/, 'never the class name or the teacher');
   const st = {}; assert.equal(plan.engineFor(st, p, '', null), null);
   assert.equal(st.canvas, true); assert.equal(st.fromClass, true); assert.equal(st.wantsLive, undefined);
@@ -220,7 +220,7 @@ test('POST /api/build/plan and the first build: an activity plan builds an Oomba
   assert.equal(chat.state.canvas, true);
   // the Studio's line: an activity, results to Progress, and the switch to an arcade game (a fixed message)
   const st = (await teacher.c(`/api/studio/${g.json.id}`)).json;
-  assert.deepEqual(st.canvasLine, { kind: 'activity', label: 'Classroom activity · results go to Progress', button: 'Make it an arcade game', ask: tFor('en')('studio.canvasLine.toArcadeAsk') });
+  assert.deepEqual(st.canvasLine, { kind: 'activity', label: 'Classroom lesson · results go to Progress', button: 'Make it an arcade game', ask: tFor('en')('studio.canvasLine.toArcadeAsk') });
   assert.match(st.liveClass ? st.liveClass.why : 'Classroom activities can\'t be played live yet.', /can't be played live yet/);
   // "I know what I want" with Classroom activity: the activity starter
   const d = await teacher.c('/api/studio/new', { method: 'POST', body: { template: 'canvas' } });

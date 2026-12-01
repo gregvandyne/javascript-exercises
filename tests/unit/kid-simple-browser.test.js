@@ -44,6 +44,8 @@ const mk = (roster, shown, avatar = '🦊') => { const r = S.createSchoolAccount
 const maya = mk('Maya Test', 'Maya'), sam = mk('Sam Test', 'Sam', '🐢');
 for (const c of [maths, reading]) S.addToClass(boss, c.id, maya.id, 'student');
 S.addToClass(boss, maths.id, sam.id, 'student');
+// A full class, so the scoreboard's list has to scroll (its last row must never sit under anything).
+for (let i = 0; i < 14; i++) S.addToClass(boss, maths.id, mk(`Kid${i} Test`, `Kid ${i}`).id, 'student');
 const kid = createUser({ username: 'KsbKid', password: 'rainbow-77', avatar: '🐙' });
 // Work: three activities across both classes (due at different days), one finished with a score.
 const day = n => Date.now() + n * 864e5;
@@ -69,7 +71,7 @@ test.before(async () => {
 });
 test.after(async () => { if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
 
-const SIZES = { desktop: { width: 1440, height: 900 }, phone: { width: 390, height: 844 } };
+const SIZES = { desktop: { width: 1440, height: 900 }, laptop: { width: 1280, height: 1000 }, phone: { width: 390, height: 844 } };
 async function open(who, path, size, { dark = false } = {}) {
   const ctx = await browser.newContext({ viewport: SIZES[size], deviceScaleFactor: 2, colorScheme: dark ? 'dark' : 'light', hasTouch: size === 'phone', isMobile: size === 'phone' });
   await ctx.addCookies([{ name: cookieOf(who.id).split('=')[0], value: cookieOf(who.id).split('=')[1], url: BASE }]);
@@ -167,8 +169,39 @@ test('the teacher\'s points widget shows the class goal and Set a class goal; th
   assert.match(await page.locator('.dw-points').first().textContent(), /Whole-class points: 8[\s\S]*Students' own points: 2/, 'the widget\'s numbers agree with Home');
   assert.ok(await page.locator('.dw5-goalbtn').first().isVisible(), 'Change goal for the teacher');
   await shot(page, 'dashboard-goal-desktop');
+  // At 1280x1000 the goal button is in the top row, never over the list: the list ends above the buttons at its foot.
+  const lap = await open(teacher, `/class/${maths.id}/dashboard`, 'laptop');
+  await lap.page.waitForSelector('.dw5-goal:not([hidden])', { timeout: 10000 });
+  const r = await lap.page.evaluate(() => { const b = s => document.querySelector(s).getBoundingClientRect(); return { list: b('.dw5-plist'), foot: b('.dw-points .dw-foot'), goal: b('.dw5-goalbtn') }; });
+  assert.ok(r.list.bottom <= r.foot.top + 1, `the list ends above the foot (${r.list.bottom} > ${r.foot.top})`);
+  assert.ok(r.goal.bottom <= r.list.top + 1, 'the goal button is above the list');
+  await lap.page.locator('.dw5-plist').evaluate(e => { e.scrollTop = e.scrollHeight; });
+  const last = await lap.page.evaluate(() => { const l = document.querySelector('.dw5-plist'), rows = l.querySelectorAll('.dw5-prow'); const a = rows[rows.length - 1].getBoundingClientRect(), b = l.getBoundingClientRect(); return a.bottom <= b.bottom + 1; });
+  assert.ok(last, 'the last student row shows whole once scrolled');
+  if (SHOTS) await lap.page.screenshot({ path: `${SHOTS}/dashboard-goal-laptop.png` });
+  await lap.ctx.close();
   await page.locator('.dw5-goalbtn').first().click();
   await page.waitForSelector('.dw5-goalform');
   await shot(page, 'dashboard-goal-sheet-desktop');
+  await ctx.close();
+});
+
+test('the notebook button: 44px and see-through on a phone, solid when focused; minimized to a slim tab, remembered for this person', async t => {
+  if (skip) return t.skip(skip);
+  const { ctx, page } = await open(maya, '/home', 'phone');
+  await page.waitForSelector('#nb-btn');
+  const b = await page.locator('#nb-btn').evaluate(e => { const r = e.getBoundingClientRect(); return { w: r.width, h: r.height, op: getComputedStyle(e).opacity }; });
+  assert.deepEqual([b.w, b.h, b.op], [44, 44, '0.7'], 'small and see-through while it waits');
+  await page.locator('#nb-btn').focus();
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('#nb-btn')).opacity === '1', null, { timeout: 2000 });   // solid with focus (after its short fade)
+  await page.click('#nb-tuck');
+  assert.ok(await page.locator('#nb-btn.nb-mini').isVisible(), 'a slim tab at the edge');
+  assert.equal(await page.locator('#nb-tuck').isVisible(), false);
+  assert.match(await page.locator('#nb-btn').getAttribute('aria-label'), /Show the notebook button/);
+  await page.reload({ waitUntil: 'networkidle' });
+  assert.ok(await page.locator('#nb-btn.nb-mini').isVisible(), 'remembered after a reload');
+  await page.click('#nb-btn');
+  assert.equal(await page.locator('#nb-btn.nb-mini').count(), 0, 'a tap on the tab brings the button back');
+  assert.equal(await page.evaluate(() => Object.keys(localStorage).some(k => k.startsWith('nb-tuck:'))), false);
   await ctx.close();
 });

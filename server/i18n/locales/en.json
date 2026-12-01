@@ -1897,15 +1897,15 @@
       "handIn": "Hand in"
     },
     "canvasLine": {
-      "activity": "Classroom activity · results go to Progress",
+      "activity": "Classroom lesson · results go to Progress",
       "board": "Classroom activity · on the board",
       "game": "Activity · results go to Progress",
       "gameBoard": "Activity · on the board",
       "arcade": "Arcade game · made for your class",
       "toArcade": "Make it an arcade game",
       "toArcadeAsk": "Make it an arcade game instead: a quiz, running or catching game that asks the same problems.",
-      "toCanvas": "Make it a classroom activity",
-      "toCanvasAsk": "Make it a classroom activity instead: a hands-on canvas with the same questions, steps and hints."
+      "toCanvas": "Make it a classroom lesson",
+      "toCanvasAsk": "Make it a classroom lesson instead: a hands-on canvas with the same questions, steps and hints."
     },
     "activity": {
       "note": "Activity panel: {what}",
@@ -1929,7 +1929,7 @@
       "errors": {
         "busy": "The Builder is working on this activity. Save when it has finished.",
         "changed": "There is a newer version now. Open it, then make your changes again.",
-        "notActivity": "This version is not a classroom activity.",
+        "notActivity": "This version is not a classroom lesson.",
         "data": "This activity's data could not be read.",
         "problems": "Add at least one problem.",
         "problem": "Problem {n} is not one the kit can make.",
@@ -6444,7 +6444,9 @@
         "highlight": "Highlight",
         "placeholder": "Write here, or tap Draw.",
         "padFull": "Your drawing is full. Clear it to draw again."
-      }
+      },
+      "tuck": "Make the notebook button small",
+      "untuck": "Show the notebook button"
     },
     "homeroom-desk": {
       "grammarKind": "Grammar Lab · {done}/{count} mastered",
@@ -14581,7 +14583,7 @@
       "score": "Points earned out of points possible: quizzes (1 point a question), live activities you host for a lesson plan step (1 point a question, the best round) and work you score with a rubric (its points). Bigger pieces of work count for more. Work that is not done or not scored yet is left out, so a student with nothing scored shows –. Tap a score to see what makes it up.",
       "late": "Work still missing after the due date. \"Done late\" means it was finished after the due date.",
       "names": "The grey name under a student's name is the one they have in activities and on the class screen.",
-      "scoreGames": "Activities that say how many problems a set has (classroom activities, Arithmetic Lab) count 1 point a problem, from the student's best finished set."
+      "scoreGames": "Activities that say how many problems a set has (classroom lessons, Arithmetic Lab) count 1 point a problem, from the student's best finished set."
     },
     "live": {
       "title": "Live activity results",
@@ -14948,7 +14950,7 @@
         "text": "Roll, move and answer"
       },
       "quiet": {
-        "title": "Quiet game",
+        "title": "Quiet activity",
         "text": "Stars fill the sky while the room is quiet"
       },
       "categories": {
@@ -15042,7 +15044,7 @@
         "board": "This one runs on one screen for the whole room.",
         "survey": "Survey answers stay on this device and are never sent, so it isn't played live.",
         "exitticket": "An exit ticket stays on one device. For each student's answers, use a question step in a class lesson.",
-        "canvas": "Classroom activities can't be played live yet.",
+        "canvas": "Classroom lessons can't be played live yet.",
         "plain": "Live play is not available for classroom activities yet. Show it on the board, or share it so everyone plays on their own device."
       }
     },
@@ -15112,7 +15114,8 @@
         "worksheet": "Students use it on paper: a printable worksheet with an answer key.",
         "both": "Students use it on their own devices and on paper."
       },
-      "fresh": "Make a fresh set of questions whenever possible."
+      "fresh": "Make a fresh set of questions whenever possible.",
+      "classroomLesson": "Here is my plan: a classroom lesson."
     },
     "flatNote": "Only running and catching games can use our worlds and characters in 2D so far. For other kinds of activity the Builder uses its classic look.",
     "typeGroups": {

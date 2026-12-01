@@ -10,6 +10,27 @@
 .nb-btn:active{transform:translateY(2px);box-shadow:0 2px 0 var(--accent-press),0 6px 16px rgba(20,20,20,.2)}
 .nb-btn:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
 .nb-btn[hidden],.nb[hidden]{display:none}
+/* Minimize, as the Oomba chat's bubble does (oomba-chat.css .oc-tuck): a small round button at the corner button's top
+   (44px to tap: the ring round the 28px circle) makes the button a slim tab at the screen's edge; a tap on the tab
+   brings it back (public/js/notebook.js tuck). */
+.nb-tuck{position:fixed;z-index:46;inset-inline-end:calc(16px + 64px - 22px);bottom:calc(var(--nb-bottom) + 16px + 64px - 22px);width:28px;height:28px;padding:0;border:2px solid var(--line);border-radius:50%;background:var(--card);color:var(--text-2);box-shadow:0 2px 8px rgba(20,20,20,.18);cursor:pointer;display:grid;place-items:center}
+.nb-tuck::after{content:"";position:absolute;inset:-9px;border-radius:50%}
+.nb-tuck:hover{background:var(--hover);color:var(--text)}
+.nb-tuck:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.nb-tuck[hidden]{display:none}
+.nb-minbar{display:inline-block;width:12px;height:3px;border-radius:2px;background:currentColor}
+.nb-btn.nb-mini{inset-inline-end:0;width:32px;height:56px;place-content:center;background:var(--accent);opacity:1;border-radius:0;border-start-start-radius:14px;border-end-start-radius:14px;box-shadow:0 4px 14px rgba(20,20,20,.18)}
+.nb-btn.nb-mini>*,.nb-btn.nb-mini svg,.nb-btn.nb-mini img{width:20px!important;height:20px!important;margin:0}
+.nb-btn.nb-mini:active{transform:none}
+.nb-btn.nb-mini::after{content:"";position:absolute;inset-block:0;inset-inline:-12px 0}   /* 44px to tap */
+/* Phones: a smaller button (44px, still a full tap) that is see-through while it waits, and solid on hover, focus or
+   touch, so it hides less of the page. */
+@media (max-width:600px){
+  .nb-btn:not(.nb-mini){width:44px;height:44px;opacity:.7;transition:opacity .15s}
+  .nb-btn:not(.nb-mini) svg,.nb-btn:not(.nb-mini) img{width:22px;height:22px}
+  .nb-btn:hover,.nb-btn:focus-visible,.nb-btn:active,.nb-btn:focus{opacity:1}
+  .nb-tuck{inset-inline-end:calc(16px + 44px - 20px);bottom:calc(var(--nb-bottom) + 16px + 44px - 20px)}
+}
 /* the "Your class is in Homeroom" prompt keeps clear of the corner button */
 
 .nb{position:fixed;z-index:85;inset-inline-end:12px;top:calc(var(--top) + 8px);bottom:12px;width:min(460px,calc(100vw - 24px));display:flex;flex-direction:column;min-height:0;background:var(--card);color:var(--text);border:2px solid var(--line);border-radius:var(--r);box-shadow:0 16px 48px rgba(20,20,20,.22);overflow:hidden}

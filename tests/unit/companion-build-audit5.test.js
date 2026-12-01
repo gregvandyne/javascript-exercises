@@ -295,7 +295,7 @@ test('5. Studio says game for these games, in every locale', async () => {
   if (/"board"\s*:\s*true/.test(board.html)) assert.equal(canvasLineState(board, tFor('en')).label, 'Activity · on the board');
   config.arcade = true;
   try {
-    assert.equal(canvasLineState(cur, tFor('en')).label, 'Classroom activity · results go to Progress', 'arcade on, not from the chat: as before');
+    assert.equal(canvasLineState(cur, tFor('en')).label, 'Classroom lesson · results go to Progress', 'arcade on, not from the chat: as before');
     assert.equal(canvasLineState(cur, tFor('en'), {}, { game: true }).label, 'Activity · results go to Progress', 'a game made in the chat');
   } finally { config.arcade = false; }
   for (const lang of Object.keys(GAME_WORD)) {

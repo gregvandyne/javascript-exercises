@@ -104,7 +104,7 @@ test('the edited first message: sent instead of the sentence, the plan and its L
   assert.equal(long.chat[0].text.length, agent.MAX_INPUT);
   // an empty edit: the sentence
   const empty = await first({ plan: { ...base, told: '   ' } });
-  assert.match(empty.chat[0].text, /^Here is my plan: a classroom activity\./);
+  assert.match(empty.chat[0].text, /^Here is my plan: a classroom lesson\./);
 });
 
 test('an edited first message that fails screening is refused with the usual message; the model never sees it', async () => {

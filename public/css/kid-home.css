@@ -105,3 +105,8 @@ a.kh-t:hover{text-decoration:none}
 .hs-minego{white-space:normal;text-align:center}
 .hs-minelive{font-size:.85rem;font-weight:800;padding:2px 10px;border-radius:999px;background:var(--brand-ink);color:var(--brand-cream)}
 .hs-other a{display:inline-flex;align-items:center;min-height:44px;font-weight:700}
+/* The notebook's round button (public/css/notebook.css .nb-btn: 64px, fixed at the bottom corner; body.nb-has while it
+   is there): Home keeps clear of it. The page ends with room under it, so its last row scrolls out from under the
+   button; on a laptop where the margin beside the page is narrower than the button, the page keeps a gutter for it. */
+body.nb-has .kh{padding-bottom:96px}
+@media (min-width:821px) and (max-width:1440px){body.nb-has .kh{padding-inline-end:80px}}
