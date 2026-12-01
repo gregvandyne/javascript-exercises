@@ -7113,7 +7113,7 @@
     "homeroom-files": {
       "label": "Je bestand",
       "dropHere": "Loslaten om het hier te openen",
-      "dropKinds": "PDF's, afbeeldingen en Word-bestanden. Sla PowerPoint eerst op als PDF.",
+      "dropKinds": "PDF's, afbeeldingen en Word-bestanden. Sla PowerPoint of Keynote eerst op als PDF.",
       "opening": "{name} wordt geopend…",
       "failed": "Dat bestand ging niet open. Probeer het opnieuw.",
       "tooBig": "Dat bestand is te groot. Bestanden mogen tot 10 MB zijn.",
@@ -17778,9 +17778,11 @@
         "tooBig": "Dat bestand is te groot. Bestanden mogen tot 10 MB zijn.",
         "badType": "Dit soort bestand kan niet open in de Hub. Je kunt PDF's, afbeeldingen (PNG, JPEG, GIF, WebP) en Word-bestanden (.docx) openen.",
         "oldOffice": "Dat is een ouder Office-bestand. Open het in Word of PowerPoint en sla het op als PDF (Bestand, Opslaan als, PDF). Sleep de PDF daarna hierheen.",
-        "pptx": "Wil je PowerPoint-dia's hier tonen? Sla de presentatie dan eerst op als PDF (in PowerPoint: Bestand, Opslaan als, PDF) en sleep de PDF hierheen. Elke dia blijft er hetzelfde uitzien.",
+        "pptx": "Sla het in PowerPoint op als PDF (Bestand → Opslaan als → PDF) en sleep het daarna hierheen. Elke dia blijft er hetzelfde uitzien.",
         "macro": "Dat bestand bevat macro's, dus het kan hier niet open. Sla het op als PDF (Bestand, Opslaan als, PDF) en sleep de PDF hierheen.",
-        "tooMany": "Mijn bibliotheek is vol. Verwijder een bestand dat je niet meer nodig hebt en probeer het opnieuw."
+        "tooMany": "Mijn bibliotheek is vol. Verwijder een bestand dat je niet meer nodig hebt en probeer het opnieuw.",
+        "keynote": "Sla het in Keynote op als PDF (Archief → Exporteer naar → PDF) en sleep het daarna hierheen. Elke dia blijft er hetzelfde uitzien.",
+        "odf": "Sla het eerst op als PDF (in LibreOffice: Bestand → Exporteren als PDF) en sleep het daarna hierheen."
       },
       "upload": "Uploaden vanaf je computer",
       "uploadHint": "Of sleep een bestand naar de Hub: PDF's, afbeeldingen en Word-bestanden openen hier.",

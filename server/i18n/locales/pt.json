@@ -7113,7 +7113,7 @@
     "homeroom-files": {
       "label": "Seu arquivo",
       "dropHere": "Solte para abrir aqui",
-      "dropKinds": "PDFs, imagens e arquivos do Word. Para PowerPoint, salve primeiro como PDF.",
+      "dropKinds": "PDFs, imagens e arquivos do Word. Para PowerPoint ou Keynote, salve primeiro como PDF.",
       "opening": "Abrindo {name}…",
       "failed": "Esse arquivo não abriu. Tente de novo.",
       "tooBig": "Esse arquivo é grande demais. Os arquivos podem ter até 10 MB.",
@@ -17779,9 +17779,11 @@
         "tooBig": "Esse arquivo é grande demais. Os arquivos podem ter até 10 MB.",
         "badType": "Esse tipo de arquivo não abre no Hub. Você pode abrir PDFs, imagens (PNG, JPEG, GIF, WebP) e arquivos do Word (.docx).",
         "oldOffice": "Esse é um arquivo antigo do Office. Abra-o no Word ou no PowerPoint e salve como PDF (Arquivo, Salvar como, PDF). Depois solte o PDF aqui.",
-        "pptx": "Para mostrar slides do PowerPoint aqui, salve primeiro a apresentação como PDF (no PowerPoint: Arquivo, Salvar como, PDF) e depois solte o PDF aqui. Cada slide mantém sua aparência.",
+        "pptx": "Salve como PDF no PowerPoint (Arquivo → Salvar como → PDF) e depois solte aqui. Cada slide mantém sua aparência.",
         "macro": "Esse arquivo tem macros, então não pode abrir aqui. Salve-o como PDF (Arquivo, Salvar como, PDF) e solte o PDF aqui.",
-        "tooMany": "Minha biblioteca está cheia. Remova um arquivo de que você não precisa mais e tente de novo."
+        "tooMany": "Minha biblioteca está cheia. Remova um arquivo de que você não precisa mais e tente de novo.",
+        "keynote": "Salve como PDF no Keynote (Arquivo → Exportar para → PDF) e depois solte aqui. Cada slide mantém sua aparência.",
+        "odf": "Salve primeiro como PDF (no LibreOffice: Arquivo → Exportar como PDF) e depois solte aqui."
       },
       "upload": "Enviar do seu computador",
       "uploadHint": "Ou solte um arquivo no Hub: PDFs, imagens e arquivos do Word abrem aqui.",

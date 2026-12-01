@@ -7112,7 +7112,7 @@
     "homeroom-files": {
       "label": "Votre fichier",
       "dropHere": "Déposez pour l’ouvrir ici",
-      "dropKinds": "PDF, images et fichiers Word. Pour PowerPoint, enregistrez d’abord en PDF.",
+      "dropKinds": "PDF, images et fichiers Word. Pour PowerPoint ou Keynote, enregistrez d’abord en PDF.",
       "opening": "Ouverture de {name}…",
       "failed": "Ce fichier ne s’est pas ouvert. Veuillez réessayer.",
       "tooBig": "Ce fichier est trop volumineux. Les fichiers peuvent faire jusqu’à 10 Mo.",
@@ -17777,9 +17777,11 @@
         "tooBig": "Ce fichier est trop volumineux. Les fichiers peuvent faire jusqu’à 10 Mo.",
         "badType": "Ce type de fichier ne peut pas s’ouvrir dans le Hub. Vous pouvez ouvrir des PDF, des images (PNG, JPEG, GIF, WebP) et des fichiers Word (.docx).",
         "oldOffice": "C’est un ancien fichier Office. Ouvrez-le dans Word ou PowerPoint et enregistrez-le en PDF (Fichier, Enregistrer sous, PDF), puis déposez le PDF ici.",
-        "pptx": "Pour afficher des diapositives PowerPoint ici, enregistrez d’abord la présentation en PDF (dans PowerPoint : Fichier, Enregistrer sous, PDF), puis déposez le PDF ici. Chaque diapositive garde son apparence.",
+        "pptx": "Enregistrez-le en PDF dans PowerPoint (Fichier → Enregistrer sous → PDF), puis déposez-le ici. Chaque diapositive garde son apparence.",
         "macro": "Ce fichier contient des macros, il ne peut donc pas s’ouvrir ici. Enregistrez-le en PDF (Fichier, Enregistrer sous, PDF) et déposez le PDF ici.",
-        "tooMany": "Ma bibliothèque est pleine. Supprimez un fichier dont vous n’avez plus besoin, puis réessayez."
+        "tooMany": "Ma bibliothèque est pleine. Supprimez un fichier dont vous n’avez plus besoin, puis réessayez.",
+        "keynote": "Enregistrez-le en PDF dans Keynote (Fichier → Exporter vers → PDF), puis déposez-le ici. Chaque diapositive garde son apparence.",
+        "odf": "Enregistrez-le d’abord en PDF (dans LibreOffice : Fichier → Exporter au format PDF), puis déposez-le ici."
       },
       "upload": "Importer depuis votre ordinateur",
       "uploadHint": "Ou déposez un fichier sur le Hub : les PDF, les images et les fichiers Word s’ouvrent ici.",
