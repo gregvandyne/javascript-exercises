@@ -19874,6 +19874,17 @@ From the auditor's second recheck of #799 on staging:
   'oomba:made' and remembers it in this browser (public/js/oomba-made.js); the Hub reads GET /api/homeroom/:id/library
   (the cards' markup from the page's own renderer) on that event and when the tab comes back, and puts what was just
   made first with a yellow New tag until it is first used.
+- **Staging recheck (1 Dec 2026): picks while a room runs, a board saved after load, the bubble over the room.**
+  - While the class's tool room runs, a Manipulatives tool or a saved board picked in Activities (also after the room
+    dock's chip, Switch tool) shows its yellow bar over the room (.hr-giveroom: z-index above .hr-croom; on a phone it is
+    fixed at the top, and the drawer, sheets and toasts sit over the room too). Start with my class goes through the
+    room's ask-first swap: another tool asks to end the running one, a board of the running tool asks "Load ...?".
+    Hand out keeps the groups and My desk; the "or tap a desk" hint is left out because the desks are under the room
+    (a desk can't be tapped until End, back to desks). Every other pick keeps its bar hidden while the room runs.
+  - Open in Hub for a board, worksheet or activity the Hub's library doesn't list yet reads
+    GET /api/homeroom/:id/library again once before saying "That isn't in this class's Hub".
+  - The Oomba bubble, its pill and (on a phone) the open panel stay over the room; --oc-float-bottom follows the
+    room's dock, so the bubble sits above it on a phone and the pill sits above it on a computer, clear of End.
 
 ## Public pages for the Manipulatives, Figures and the Class screen (1 Dec 2026)
 

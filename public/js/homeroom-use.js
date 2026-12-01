@@ -65,7 +65,11 @@ export function hubUse(ctx) {
   async function use(kind, id, how) { await act(kind, id, how); tag(); }
   async function act(kind, id, how) {
     if (!S.items) await refresh();
-    const ref = (S.items || []).find(x => x.kind === KIND[kind] && x.ref === id);
+    const find = () => (S.items || []).find(x => x.kind === KIND[kind] && x.ref === id);
+    let ref = find();
+    // (made or saved after the library was read: read it again, once, before saying it isn't here; a read already
+    // under way may predate it, so this one waits for it and asks afresh)
+    if (!ref && id) { if (S.busy) await S.busy; await refresh(); ref = find(); }
     const title = ref ? ref.title : '';
     if (kind === 'sheet') {
       if (how === 'show') { ctx.toolStart({ id: `W:${id}`, icon: '📐', title }); return; }
