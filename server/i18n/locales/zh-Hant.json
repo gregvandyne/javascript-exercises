@@ -7108,6 +7108,27 @@
     "homeroom-use": {
       "new": "新",
       "notHere": "這個班級的 Hub 裡沒有它。請到「我的資料庫」找找。"
+    },
+    "homeroom-files": {
+      "label": "你的檔案",
+      "dropHere": "放開即可在這裡開啟",
+      "dropKinds": "PDF、圖片和 Word 檔案。PowerPoint 或 Keynote 請先存成 PDF。",
+      "opening": "正在開啟 {name}…",
+      "failed": "檔案沒有開啟，請再試一次。",
+      "tooBig": "這個檔案太大了。檔案最大可到 10 MB。",
+      "loading": "載入中…",
+      "cantDraw": "無法顯示這個檔案。試試看存成 PDF。",
+      "onScreen": "在班級螢幕上",
+      "showScreen": "在班級螢幕上顯示",
+      "stopScreen": "停止顯示",
+      "shown": "現在已顯示在班級螢幕上。",
+      "addLibrary": "加入我的資料庫",
+      "inLibrary": "已在我的資料庫",
+      "kept": "已加入我的資料庫。之後可以從活動抽屜再次開啟。",
+      "close": "關閉",
+      "back": "上一頁",
+      "next": "下一頁",
+      "pageOf": "第 {page} 頁，共 {pages} 頁"
     }
   },
   "favorites": {
@@ -17748,7 +17769,28 @@
     },
     "rail": "Hub 面板",
     "closePanel": "關閉面板",
-    "dock": "課堂控制"
+    "dock": "課堂控制",
+    "files": {
+      "err": {
+        "notFound": "這個檔案不在這裡。",
+        "empty": "這個檔案是空的。",
+        "tooBig": "這個檔案太大了。檔案最大可到 10 MB。",
+        "badType": "這種檔案無法在 Hub 開啟。你可以開啟 PDF、圖片（PNG、JPEG、GIF、WebP）和 Word 檔案（.docx）。",
+        "oldOffice": "這是舊版的 Office 檔案。請用 Word 或 PowerPoint 開啟，另存成 PDF（檔案、另存新檔、PDF），再把 PDF 拖放到這裡。",
+        "pptx": "請在 PowerPoint 中存成 PDF（檔案 → 另存新檔 → PDF），再拖放到這裡。每張投影片都會保持原樣。",
+        "macro": "這個檔案含有巨集，所以無法在這裡開啟。請另存成 PDF（檔案、另存新檔、PDF），再把 PDF 拖放到這裡。",
+        "tooMany": "我的資料庫已滿。請移除一個不再需要的檔案，然後再試一次。",
+        "keynote": "請在 Keynote 中存成 PDF（檔案 → 輸出為 → PDF），再拖放到這裡。每張投影片都會保持原樣。",
+        "odf": "請先存成 PDF（在 LibreOffice 中：檔案 → 匯出為 PDF），再拖放到這裡。"
+      },
+      "upload": "從你的電腦上傳",
+      "uploadHint": "或把檔案拖放到 Hub：PDF、圖片和 Word 檔案會在這裡開啟。",
+      "kind": {
+        "pdf": "PDF",
+        "image": "圖片",
+        "docx": "Word 檔案"
+      }
+    }
   },
   "flash": {
     "results": {

@@ -18,6 +18,7 @@ import { roomLayout, layoutOf } from '/js/manip-data.js';
 import { boxesOf, bbox } from '/js/manip-board.js';
 import { nowNextHtml } from '/js/homeroom-plan.js';
 import { liveProjector } from '/js/homeroom-livegame.js';
+import { drawFile, fileUrl } from '/js/hub-file-view.js';
 
 const D = pageData();
 const box = document.getElementById('hr-projarea'), dot = document.getElementById('hr-live'), sign = document.getElementById('hr-projsign');
@@ -54,7 +55,7 @@ function show(st) {
   if ('area' in st) { area = st.area || {}; areaV++; }
   // (a version alone: the page has it already)
   if ('room' in st) room = !st.room ? null : st.room.state !== undefined ? st.room : room && room.v === st.room.v ? room : null;
-  if ('present' in st) present = !st.present ? null : st.present.svg !== undefined ? st.present : present && present.v === st.present.v ? present : null;
+  if ('present' in st) present = !st.present ? null : (st.present.svg !== undefined || st.present.kind) ? st.present : present && present.v === st.present.v ? present : null;
   drawMain();
   v = st.v;
 }
@@ -86,7 +87,12 @@ function drawMain() {
   const key = present ? `p${present.v}` : room ? `r${room.v}:${M ? 1 : 0}` : `a${areaV}`;
   if (key === drawn) return;
   drawn = key;
-  if (present) box.innerHTML = `<div class="hr-projfig"><div class="hr-projrbar">${iconHtml('📐', { size: 30 })}<span dir="auto">${esc(present.title)}</span></div><div class="hr-fsbody">${questionHtml(present, { big: true })}</div></div>`;
+  // a teacher's own file (services/hub-files.js): its page, as big as the screen
+  if (present && present.file) {
+    const ic = { pdf: '📄', image: '🖼️', docx: '📝' }[present.kind] || '📄';
+    box.innerHTML = `<div class="hr-projfig hr-projfile"><div class="hr-projrbar">${iconHtml(ic, { size: 30 })}<span dir="auto">${esc(present.title)}</span></div><div class="hr-projfilebox"></div></div>`;
+    drawFile(box.querySelector('.hr-projfilebox'), { kind: present.kind, url: fileUrl(D.classId, present.file), page: present.page, title: present.title }).catch(() => { drawn = ''; });
+  } else if (present) box.innerHTML = `<div class="hr-projfig"><div class="hr-projrbar">${iconHtml('📐', { size: 30 })}<span dir="auto">${esc(present.title)}</span></div><div class="hr-fsbody">${questionHtml(present, { big: true })}</div></div>`;
   else if (room) { box.innerHTML = roomHtml(room); requestAnimationFrame(fitRoom); }
   else { box.innerHTML = areaHtml(area, { mode: 'contain' }); requestAnimationFrame(() => fitAreas(box)); }
 }

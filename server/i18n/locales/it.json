@@ -7109,6 +7109,27 @@
     "homeroom-use": {
       "new": "Nuovo",
       "notHere": "Non è nel Hub di questa classe. Cercalo in La mia libreria."
+    },
+    "homeroom-files": {
+      "label": "Il tuo file",
+      "dropHere": "Rilascia per aprirlo qui",
+      "dropKinds": "PDF, immagini e file Word. Per PowerPoint o Keynote, salvalo prima come PDF.",
+      "opening": "Apertura di {name}…",
+      "failed": "Il file non si è aperto. Riprova.",
+      "tooBig": "Questo file è troppo grande. I file possono arrivare fino a 10 MB.",
+      "loading": "Caricamento…",
+      "cantDraw": "Questo file non può essere mostrato. Prova a salvarlo come PDF.",
+      "onScreen": "Sullo schermo della classe",
+      "showScreen": "Mostra sullo schermo della classe",
+      "stopScreen": "Smetti di mostrare",
+      "shown": "Ora si vede sullo schermo della classe.",
+      "addLibrary": "Aggiungi a La mia libreria",
+      "inLibrary": "In La mia libreria",
+      "kept": "Aggiunto a La mia libreria. Si riapre dal cassetto Attività.",
+      "close": "Chiudi",
+      "back": "Indietro",
+      "next": "Avanti",
+      "pageOf": "Pagina {page} di {pages}"
     }
   },
   "favorites": {
@@ -17749,7 +17770,28 @@
     },
     "rail": "Pannelli dell’Hub",
     "closePanel": "Chiudi il pannello",
-    "dock": "Comandi della classe"
+    "dock": "Comandi della classe",
+    "files": {
+      "err": {
+        "notFound": "Questo file non è qui.",
+        "empty": "Questo file è vuoto.",
+        "tooBig": "Questo file è troppo grande. I file possono arrivare fino a 10 MB.",
+        "badType": "Questo tipo di file non si può aprire nell’Hub. Puoi aprire PDF, immagini (PNG, JPEG, GIF, WebP) e file Word (.docx).",
+        "oldOffice": "È un file Office di una versione precedente. Aprilo in Word o PowerPoint e salvalo come PDF (File, Salva con nome, PDF), poi trascina qui il PDF.",
+        "pptx": "Salvalo come PDF in PowerPoint (File → Salva con nome → PDF), poi trascinalo qui. Ogni diapositiva mantiene il suo aspetto.",
+        "macro": "Questo file contiene macro, quindi non si può aprire qui. Salvalo come PDF (File, Salva con nome, PDF) e trascina qui il PDF.",
+        "tooMany": "La mia libreria è piena. Rimuovi un file che non ti serve più, poi riprova.",
+        "keynote": "Salvalo come PDF in Keynote (Archivio → Esporta come → PDF), poi trascinalo qui. Ogni diapositiva mantiene il suo aspetto.",
+        "odf": "Salvalo prima come PDF (in LibreOffice: File → Esporta nel formato PDF), poi trascinalo qui."
+      },
+      "upload": "Carica dal tuo computer",
+      "uploadHint": "Oppure trascina un file sull’Hub: PDF, immagini e file Word si aprono qui.",
+      "kind": {
+        "pdf": "PDF",
+        "image": "Immagine",
+        "docx": "File Word"
+      }
+    }
   },
   "flash": {
     "results": {

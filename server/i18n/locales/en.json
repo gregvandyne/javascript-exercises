@@ -8058,6 +8058,27 @@
     "homeroom-use": {
       "new": "New",
       "notHere": "That isn’t in this class’s Hub. Look for it in My library."
+    },
+    "homeroom-files": {
+      "label": "Your file",
+      "dropHere": "Drop to open it here",
+      "dropKinds": "PDFs, pictures and Word files. For PowerPoint or Keynote, save it as a PDF first.",
+      "opening": "Opening {name}…",
+      "failed": "That file didn't open. Please try again.",
+      "tooBig": "That file is too big. Files can be up to 10 MB.",
+      "loading": "Loading…",
+      "cantDraw": "This file can't be shown. Try saving it as a PDF.",
+      "onScreen": "On the class screen",
+      "showScreen": "Show on class screen",
+      "stopScreen": "Stop showing",
+      "shown": "It shows on the class screen now.",
+      "addLibrary": "Add to my library",
+      "inLibrary": "In my library",
+      "kept": "Added to My library. It opens again from the Activities drawer.",
+      "close": "Close",
+      "back": "Back",
+      "next": "Next",
+      "pageOf": "Page {page} of {pages}"
     }
   },
   "favorites": {
@@ -19363,7 +19384,28 @@
     },
     "rail": "Hub panels",
     "closePanel": "Close panel",
-    "dock": "Class controls"
+    "dock": "Class controls",
+    "files": {
+      "err": {
+        "notFound": "That file isn't here.",
+        "empty": "That file is empty.",
+        "tooBig": "That file is too big. Files can be up to 10 MB.",
+        "badType": "That kind of file can't open in the Hub. You can open PDFs, pictures (PNG, JPEG, GIF, WebP) and Word files (.docx).",
+        "oldOffice": "That's an older Office file. Open it in Word or PowerPoint and save it as a PDF (File, Save as, PDF), then drop the PDF here.",
+        "pptx": "Save it as PDF in PowerPoint (File → Save as → PDF), then drop it here. Every slide keeps its look.",
+        "macro": "That file has macros, so it can't open here. Save it as a PDF (File, Save as, PDF) and drop the PDF here.",
+        "tooMany": "My library is full. Remove a file you no longer need, then try again.",
+        "keynote": "Save it as PDF in Keynote (File → Export To → PDF), then drop it here. Every slide keeps its look.",
+        "odf": "Save it as PDF first (File → Export as PDF in LibreOffice), then drop it here."
+      },
+      "upload": "Upload from your computer",
+      "uploadHint": "Or drop a file on the Hub: PDFs, pictures and Word files open here.",
+      "kind": {
+        "pdf": "PDF",
+        "image": "Picture",
+        "docx": "Word file"
+      }
+    }
   },
   "flash": {
     "results": {

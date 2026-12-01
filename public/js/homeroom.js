@@ -72,6 +72,7 @@ import { hubLayout, fitDock, SVG } from '/js/homeroom-hub.js';
 import { assignedDrawer } from '/js/homeroom-assigned.js';
 import { classRoom } from '/js/homeroom-classroom.js';
 import { figuresOnScreen } from '/js/homeroom-figscreen.js';
+import { hubFiles } from '/js/homeroom-files.js';
 import { hubUse } from '/js/homeroom-use.js';
 import { usedMade } from '/js/oomba-made.js';
 import { AREA, DESK, TEAM_DESK, TEAM_MAX, PRESETS, GROUP_COLORS, GROUPS_MAX, GROUP_NAME_MAX, FRAME, layout, clampSeat, boardSize, frameOf, cleanFrame, tdeskOf, seatsTop } from '/js/homeroom-seats.js';
@@ -1604,7 +1605,7 @@ const MS = multiSelect({ api2: path => api2(path), setPick: p => setPick(p), who
   onClosed: () => { H.giving = false; renderGivebar(); } });
 // Live games inside Homeroom (public/js/homeroom-livegame.js): hosted in a layer over the board, folded into a pill.
 let LGH = null;
-let PLAN = null, TOUR = null, HUB = null, AS = null, CR = null, FS = null;
+let PLAN = null, TOUR = null, HUB = null, AS = null, CR = null, FS = null, HFI = null;
 /** The dock's Look: who is at their desk now, a tap looks at their screen (homeroom-live.js look(); the student's
  *  desk shows that the teacher is looking, as when their desk is tapped). */
 function lookPicker() {
@@ -1648,7 +1649,10 @@ function start() {
       onHo: r => { H.ho = hoOf(r); renderDesks(); }, onShow: () => { if (HUB) HUB.layout({ quiet: true }); renderGivebar(); }, hubHands: () => { const st = LV.dockState(); return { n: st.hands, on: st.handsOn, open: st.handsOpen }; }, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, refresh: () => pollHandouts(),
       labels: { signin: tu('signin'), projector: tu('projector'), more: tu('more'), startClass: tu('startClass'), endClass: th('endClass') } });
     CR.sync();
-    FS = figuresOnScreen({ stage: $('hr-stage'), classId: D.classId, className: D.className || '', present: D.present || null, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, onHanded: () => pollHandouts() });
+    FS = figuresOnScreen({ stage: $('hr-stage'), classId: D.classId, className: D.className || '', present: D.present && D.present.ws ? D.present : null, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, onHanded: () => pollHandouts() });
+    // a teacher's own files: dropped on the Hub or Upload from your computer (public/js/homeroom-files.js); My library
+    // reads its files again once one is added (public/js/homeroom-use.js listens)
+    HFI = hubFiles({ stage: $('hr-stage'), root: $('homeroom'), classId: D.classId, present: D.present && D.present.file ? D.present : null, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, onLibrary: () => document.dispatchEvent(new CustomEvent('oomba:made', { detail: { kind: 'file' } })) });
   }
   // the Assigned drawer (public/js/homeroom-assigned.js): what students have now, with Take back; its count on the rail
   if (!AIDE && HUB) {
