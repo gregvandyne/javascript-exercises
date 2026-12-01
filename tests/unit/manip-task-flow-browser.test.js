@@ -22,6 +22,7 @@ const { startSession, getUser, createUser } = await import('../../server/auth.js
 const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
 const HO = await import('../../server/services/homeroom-handouts.js');
+const AT = await import('../../server/services/homeroom-attendance.js');
 const { TASKS, isPractice, idOf, variation } = await import('../../public/js/manip-tasks.js');
 const { sigOf } = await import('../../public/js/manip-task-kit.js');
 const { answer, fit, wait } = await import('./_manip-flow/common.js');
@@ -161,6 +162,9 @@ for (const slug of tools) {
     if (skip) return t.skip(skip);
     const kid = kids[1], picks = list.slice(0, 5).map(x => idOf(slug, x));
     H.setLive(teacher, cls, 'start');
+    // in the room (marked Here): look shows only the screen of a student in the room or who said Allow
+    // (services/homeroom-watch.js seeOf; docs/decisions.md "Hub privacy: aides, notebooks, watching")
+    assert.ok(AT.mark(teacher, cls, kid.id, 'present').ok);
     const r = HO.handOutTask(teacher, cls, { tasks: picks, count: 1, to: { kind: 'desk', id: kid.id }, grade: 'score' });
     assert.ok(r.ok, r.code);
     assert.equal(r.n, 5);
