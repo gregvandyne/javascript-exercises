@@ -102,6 +102,9 @@ function start() {
     working: c => (c.turns || []).some(x => x.note && (x.note.jobs || []).some(j => j.state === 'queued' || j.state === 'running')),
     placeholder: c => via('placeholder', c) || L('placeholder'),
     leave: L('leave'),
+    // The name check runs on every message (the engine's first step) but is not on the progress card: the note under
+    // the message box says it ("No student names..."; the owner, 1 Dec 2026: the step was overkill).
+    hideSteps: ['check'],
     stepText: (k, state) => t(`js.companion.prog.${k}.${state === 'done' ? 'done' : 'now'}`),
     quoteText: q => (q.text ? t('js.companion.quoteN', { n: q.n, text: q.text }) : t('js.companion.questionN', { n: q.n })),
     beforeSend: () => via('ensure'),

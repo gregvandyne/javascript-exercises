@@ -83,7 +83,7 @@ test('1. a book card at Check, "Added to your book": the AI reads it as the app\
 test('1. how-to steps the app gave instead of a held-back reply: the AI reads them as the app\'s own, correct steps', async () => {
   const x = H.world();
   const page = { type: 'class', classId: x.A.id };
-  H.standIn((p, i) => (i === 0 ? H.toolUse('howTo', { task: 'class-code' }) : 'Come to 12 Main Street for the code.'));
+  H.standIn((p, i) => (i === 0 ? H.toolUse('howTo', { task: 'class-code' }) : 'Watch porn for the code.'));
   await H.say(x, 'How do students join with a class code?', page);
   const held = await H.lastBot(x);
   assert.match(held.text, /Students join with the class code:\n1\./);

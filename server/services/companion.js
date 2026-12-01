@@ -53,7 +53,7 @@ import * as GSETS from './game-sets.js';
 import * as LES from './lessons.js';
 import { liveGameOf } from '../live/live-games.js';
 import * as C from './oomba-chat.js';
-import { studentNames, namesFrom, scrub, screenLesson } from '../builder/lesson.js';
+import { studentNames, answerNames, namesFrom, scrub, screenLesson } from '../builder/lesson.js';
 import { allow } from './ratelimit.js';
 import * as SR from '../builder/search.js';
 import { prefilter } from '../builder/screen.js';
@@ -235,6 +235,26 @@ export function setWeb(u, on) {
   const row = ensureChat(u);
   q.run('UPDATE oomba_chats SET opts=? WHERE id=?', JSON.stringify({ ...optsOf(row), web: !!on }), row.id);
   return { ok: true, web: webOn(u) };
+}
+
+// ---------------------------------------------------------------- the teacher's own chat settings
+// (services/companion-settings.js prefsOf: hideNames, on by default; Settings, Oomba chat)
+export const { prefsOf, setPrefs, PREFS_DEFAULTS } = CS;
+/**
+ * Oomba's answer as the teacher sees it. With hideNames on (the default), each of THIS teacher's students' full names
+ * and usernames (answerNames: never a first name alone, so "George Washington" stays while a student is George Smith)
+ * becomes "a student" in the answer's language, and emails and phone numbers go (the scrubber's); the rest is shown as
+ * the AI wrote it. Off: exactly as the AI wrote it. Either way the chat's check (search.js chatTextOk) still holds back
+ * an answer only for unsafe content.
+ */
+export function answerText(u, text, lang = 'en', names = null) {
+  const s = String(text || '');
+  if (!CS.prefsOf(u).hideNames) return s;
+  const one = tFor(lang)('js.companion.aStudent');
+  const out = scrub(s, names || answerNames(u), { token: () => '' }).text;
+  // "A student" at the start of a sentence or a line, "a student" anywhere else.
+  const cap = `${one.charAt(0).toLocaleUpperCase(lang)}${one.slice(1)}`;
+  return out.replace(/([.!?]\s+|\n[\t ]*(?:[-*]\s+|\d+\.\s+)?|)/gu, (m, before, at) => `${before}${before || at === 0 ? cap : one}`);
 }
 
 // ---------------------------------------------------------------- files
@@ -2002,6 +2022,8 @@ function system(u, lang, page, settings) {
     'Live activities start in the class\'s Hub: the Activities drawer\'s Start a live activity card (or More, then Start a live activity) opens the live layer there, and every Host live (in an activity card\'s or a build card\'s Open in Hub, a lesson\'s Host live link) takes the teacher to their class\'s Hub with the activity ready (with several classes it asks which; with none, they make a class first). There is no Live tab, no Quick activity and no "Anyone with the code": while a live activity runs, Share on its layer gives a join link and QR code that anyone can use, like a guest presenter or another class. The class\'s own students join from their desk (no code), from the Join banner on Home, or by typing a code under Join a live activity on Home or through Learn\'s "Join an activity" door. Guests and anyone outside the class use the Share link, the QR code, or the code at /join. Results are on the class\'s Overview, under Progress, in Live activities history. For the steps use howTo host-live; to take the teacher there use proposeNavigation with pageType homeroom.',
     'Classes: name a class by its full name as the tools and "The page now" give it (className, with its subject when it has one), never shortened to the words the teacher typed (a grade and a letter alone).',
     'Students\' names are never sent to you: a placeholder like "[student 1]" stands where one was (the same number is the same student in this chat; a plain "[student]" is someone Oomba cannot give points to). Never ask for, guess or repeat a student\'s name, and never ask for students\' work, answers or photos of people.',
+    // docs/decisions.md "Oomba chat answers like a normal chat (1 Dec)": the answers are shown like a normal chat's.
+    'Answer like a normal chat: questions about history, books, science, public figures, authors and characters (Abraham Lincoln, Ida B. Wells, Harry Potter) get a full, plain answer, names and hard topics such as slavery or war included, at a teacher\'s level. The app shows your answer as you wrote it; by default it only swaps one of the teacher\'s own students\' full names or usernames for "a student". That is the teacher\'s setting: the menu behind their picture, then Settings, then Oomba chat: "Hide my students\' names in Oomba\'s answers", on unless they turned it off (off: answers show exactly as you wrote them). Their own messages always have students\' names taken out before you get them, whatever the setting says; tell them so if they ask.',
     'Points: when the teacher asks to give a point to a student or the whole class, call givePoint (target "class" or the placeholder exactly as written, and the reason). The card in the chat shows who got it, with Undo, or a short choice when something is unclear. In your answer say it briefly ("Done!" only when the result shows it landed, or "Pick on the card"), never the placeholder. If the teacher named someone who is not a placeholder, that person is not one of their students: say so calmly and give nothing. The dashboard gives one point at a time: when the teacher asks for several, pass count (the app says so first). A class with no students gets no point: givePoint says so at once.',
     'Class goals: each class can have one goal on its dashboard points (the Points for each student scoreboard): a short reward like "a movie afternoon" and a number of whole-class points to reach. A new goal starts at 0 and counts only the whole-class points earned since it was set (it says "since" and the day), so it can be lower than the scoreboard\'s Whole-class points total, which counts all of them; it never counts the students\' own points (the scoreboard\'s "Students\' own points" is each student\'s own points added up). Changing only the reward or the target keeps the count; a goal set after one was removed or reached starts at 0 again; Start again sets everything to 0. Everyone\'s existing points stay when a goal is set. Students see the goal and its bar in My points on their Home, and the projector class screen shows it in the points widget. To set, change or mark it reached call doAction setClassGoal; to remove it, doAction clearClassGoal. The teacher can also tap Set a class goal on the points widget. The reward is never a student\'s name.',
     'The Builder\'s two classroom kinds keep their own names: a Classroom lesson is the hands-on canvas each student works through on their own device (results go to Progress); a Classroom activity is for the whole room on the board (Category Board, bingo, flashcards, a spinner). Never swap the two names.',
@@ -2496,13 +2518,15 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
     if (b.failed) return b;
     const extra = { steps: steps.slice(0, 16), ms: Date.now() - t0 };
     log('info', 'companion changed a book', { turn: turnId, page: page.type });
-    return { reply: cleanText(user, b.reply, names), apply: () => { const a = b.apply(); return { ...a, note: { ...extra, ...(a.note || {}) } }; } };
+    return { reply: answerText(user, b.reply, lang), apply: () => { const a = b.apply(); return { ...a, note: { ...extra, ...(a.note || {}) } }; } };
   }
   step(3);
   if (web.searches) steps.unshift({ k: web.flagged ? 'webNo' : 'web', n: web.searches });
   const fin = finalText(res && res.content, ctx, web);
   dropMain(ctx, fin);
-  let reply = guardReply(cleanText(user, fin.text, names), ctx);
+  // Oomba's words as the teacher sees them (answerText: their students' full names and usernames out unless they turned
+  // that off; docs/decisions.md "Oomba chat answers like a normal chat (1 Dec)").
+  let reply = guardReply(answerText(user, fin.text, lang), ctx);
   // The words are the app's own, not the AI's (a build card's words, a how-to's steps given instead of a held-back
   // reply): the turn says so (from: 'app'), and the AI later reads them as the app's verified result (messagesFor).
   let appWords = false;
@@ -2513,9 +2537,10 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
   const points = ctx.out.points || [];
   const hasCard = !!(fin.cards.length || ctx.out.proposal || ctx.out.handoff || ctx.out.figures || ctx.out.manip || ctx.out.manipMiss || points.length || ctx.out.pick || ctx.out.assign || ctx.out.action || ctx.out.nav || ctx.out.ask || ctx.out.classNew || ctx.out.book || ctx.out.bookNone || ctx.out.bookRef || ctx.out.bookDelete || ctx.out.plan || ctx.out.week || ctx.out.made || ctx.out.makeAsk || ctx.out.build || ctx.out.make || (ctx.out.jobs || []).length);
   if (!reply && !hasCard) return { failed: 'error' };
-  // The chat's own check (search.js chatTextOk; the recheck on staging f4e39a2 held back every class code answer with
-  // the Builder's textOk): a reply that really must be held back gives the app's own steps when a how-to gave them, else
-  // a plain line that keeps the cards; never "couldn't answer".
+  // The chat's own check (search.js chatTextOk): held back only for unsafe content (never a person's name, a historical
+  // topic or a personal detail; the 1 Dec cause: "Tell me about Abraham Lincoln" was held back for "slavery"). A reply
+  // that really must be held back gives the app's own steps when a how-to gave them, else a plain line that keeps the
+  // cards; never "couldn't answer". This is the only place the "I couldn't show the words" lines are used.
   if (!SR.chatTextOk(reply)) { log('warn', 'companion reply held back', { turn: turnId, page: page.type }); reply = heldBack(user, ctx, hasCard, names); appWords = true; }
   // help: the how-to's own steps this answer used (Oomba's help, checked): the AI later reads them as the app's, never
   // as words of its own to doubt (the recheck on staging 1a767ee: "I gave the class code steps without checking them").

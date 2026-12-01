@@ -22,6 +22,7 @@ import { publicHost } from '../site.js';
 import { loginGoogle, googleNotice, loginJoinLink, meGooglePanel, noPasswordText } from './google.js';
 import { meFamilyPanel, nextFor } from './family.js';
 import { digestPanel } from './digest.js';
+import { oombaChatPanel } from '../views/companion-settings.js';
 import * as funnel from '../services/funnel.js';
 import * as courses from '../services/courses.js';
 import { countable } from '../services/traffic.js';
@@ -441,6 +442,8 @@ router.get(SETTINGS_PATH, auth.requireUser, (req, res) => {
   const sections = [
     plan && ['billing', '🍎', t('me.settings.billing'), raw(plan)],
     kids && ['chat-sec', '💬', t('me.chat.heading'), chatPanel(req)],
+    // A teacher's own Oomba chat settings (views/companion-settings.js; '' without the chat).
+    ['oomba-chat-sec', '💬', t('companion.prefs.heading'), oombaChatPanel(req)],
     ['language-sec', '🌐', t('me.language.heading'), languagePanel(req)],
     ['appearance-sec', '🎨', t('me.theme.heading'), appearancePanel(req)],
     // Plans (adults only, while paid-plan pages are on): also in the account menu behind the avatar.
