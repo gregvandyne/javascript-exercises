@@ -7131,7 +7131,11 @@
       "close": "Schließen",
       "back": "Zurück",
       "next": "Weiter",
-      "pageOf": "Seite {page} von {pages}"
+      "pageOf": "Seite {page} von {pages}",
+      "remove": "Entfernen",
+      "removeTitle": "„{title}“ entfernen?",
+      "removeText": "Die Datei verschwindet in jeder Klasse aus Meine Bibliothek und vom Klassenbildschirm, falls sie dort gezeigt wird. Das lässt sich nicht rückgängig machen.",
+      "removed": "„{title}“ entfernt."
     }
   },
   "favorites": {

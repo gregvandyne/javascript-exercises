@@ -7130,7 +7130,11 @@
       "close": "Cerrar",
       "back": "Atrás",
       "next": "Siguiente",
-      "pageOf": "Página {page} de {pages}"
+      "pageOf": "Página {page} de {pages}",
+      "remove": "Quitar",
+      "removeTitle": "¿Quitar «{title}»?",
+      "removeText": "Sale de Mi biblioteca en todas las clases y de la pantalla de la clase si se muestra allí. No se puede deshacer.",
+      "removed": "Se quitó «{title}»."
     }
   },
   "favorites": {

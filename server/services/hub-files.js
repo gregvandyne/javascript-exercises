@@ -149,6 +149,10 @@ export function remove(u, id) {
   const p = fileOf(id);
   if (!u || !p || p.owner_id !== u.id) return fail('notFound');
   D.dropPicture(p.id);
+  // (off every class screen that shows it: homeroom-present.js, kind 'file')
+  for (const r of q.all("SELECT class_id, present FROM homeroom_rooms WHERE present LIKE ?", `%${p.id}%`)) {
+    try { if (JSON.parse(r.present).file === p.id) q.run("UPDATE homeroom_rooms SET present='' WHERE class_id=?", r.class_id); } catch { /* not JSON: left as it is */ }
+  }
   audit(u.id, 'hub.file_removed', p.class_id, { file: p.id });
   return ok();
 }

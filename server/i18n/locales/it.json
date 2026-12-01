@@ -7131,7 +7131,11 @@
       "close": "Chiudi",
       "back": "Indietro",
       "next": "Avanti",
-      "pageOf": "Pagina {page} di {pages}"
+      "pageOf": "Pagina {page} di {pages}",
+      "remove": "Rimuovi",
+      "removeTitle": "Rimuovere «{title}»?",
+      "removeText": "Esce da La mia libreria in tutte le classi e dallo schermo della classe, se è mostrato lì. Non si può annullare.",
+      "removed": "«{title}» rimosso."
     }
   },
   "favorites": {

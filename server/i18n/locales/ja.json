@@ -7130,7 +7130,11 @@
       "close": "閉じる",
       "back": "戻る",
       "next": "次へ",
-      "pageOf": "{page} / {pages}ページ"
+      "pageOf": "{page} / {pages}ページ",
+      "remove": "削除",
+      "removeTitle": "「{title}」を削除しますか？",
+      "removeText": "すべてのクラスのマイライブラリから消え、クラス画面に表示中ならそこからも消えます。元に戻せません。",
+      "removed": "「{title}」を削除しました。"
     }
   },
   "favorites": {
