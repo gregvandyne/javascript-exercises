@@ -593,3 +593,19 @@ button{font:inherit;color:inherit}
 .lp-pair .lp-small{margin-top:16px}
 .lp-band h2{font-size:20px;letter-spacing:-.01em}
 .lp-band>div>p{color:#B8B3A1;font-size:16px;margin-top:4px;max-width:46em}
+/* The tools' own pages (/teachers/manipulatives, /teachers/figures, /teachers/class-screen; routes/teachers.js toolPage):
+   the hero's one screen, a second screen alone or with a phone, numbered steps and the other tools as link cards. */
+.lp-tp-hero{max-width:1000px}
+.lp-devices-in.lp-tp-solo{grid-template-columns:minmax(0,1fr);grid-template-areas:"board";max-width:880px;margin:0 auto}
+.lp-tp-steps{display:grid;gap:14px;counter-reset:none}
+@media (min-width:860px){.lp-tp-steps{grid-template-columns:repeat(3,1fr)}}
+.lp-tp-steps li{display:flex;flex-direction:column;gap:12px;padding:20px 22px}
+.lp-tp-steps p{color:var(--text-2)}
+.lp-tp-n{display:inline-grid;place-items:center;width:36px;height:36px;border-radius:50%;background:var(--mint);color:#141414;font-weight:800}
+.lp-tp-who{margin:24px auto 0;max-width:46em}
+.lp-tp-more{display:grid;gap:12px;max-width:900px;margin:0 auto}
+@media (min-width:760px){.lp-tp-more{grid-template-columns:repeat(3,1fr)}}
+.lp-tp-more a{display:flex;align-items:center;gap:12px;padding:16px 18px;font-weight:700;line-height:1.3;color:var(--text);text-decoration:none;height:100%}
+.lp-tp-more a>*{flex:none}
+.lp-tp-more .lp-tp-name{flex:1 1 auto;min-width:0}
+.lp-tp-more a:hover .lp-tp-name{text-decoration:underline}

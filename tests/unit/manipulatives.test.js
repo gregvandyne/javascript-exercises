@@ -100,12 +100,18 @@ test('hidden: signed out, students of no class and grown-ups get the normal 404;
 });
 
 test('no link to it anywhere: menus, the home page, the sitemap and robots.txt', async () => {
-  for (const p of ['/sitemap.xml', '/robots.txt']) assert.doesNotMatch((await as(boss)(p)).text, /manipulatives/i, p);
+  // The tool's own address, that is: its public page for teachers, /teachers/manipulatives (docs/decisions.md "Public
+  // pages for the Manipulatives, Figures and the Class screen (1 Dec 2026)"), is in the sitemap and the footer.
+  const TOOL = /(?:\/\/[^/<"]+|[\s:"'`])\/manipulatives/i;
+  for (const p of ['/sitemap.xml', '/robots.txt']) assert.doesNotMatch((await as(boss)(p)).text, TOOL, p);
+  assert.match((await as(boss)('/sitemap.xml')).text, /\/teachers\/manipulatives<\/loc>/);
   // The teacher pages show the tool's video ("See it in action", server/views/see-it.js, approved by the owner on
   // 22 Nov 2026) but never link into the tool.
   // Since #542 (869bc7dba) the /teachers cards link the tool for staff who can already open it, and only for them:
   // visitors get its video. Since #743/#750 (29 Nov) every school teacher can open it, so the teacher gets the link too.
-  const LINK = /<(?:a|link|form)\b[^>]*(?:href|action)="[^"]*\/manipulatives/i; // links only: the icon sprite /icons/oomba/manipulatives.svg is not a link
+  // links into the tool only: the icon sprite /icons/oomba/manipulatives.svg is not a link, and /teachers/manipulatives is
+  // the public page about it.
+  const LINK = /<(?:a|link|form)\b[^>]*(?:href|action)="(?:https?:\/\/[^/"]+)?\/manipulatives(?:[/?#"])/i;
   const w = world();
   for (const who of [null, w.T, boss]) for (const p of ['/', '/teachers']) {
     const text = (await as(who)(p)).text, label = `${p} for ${who ? who.username : 'signed out'}`;
@@ -114,7 +120,7 @@ test('no link to it anywhere: menus, the home page, the sitemap and robots.txt',
   }
   // No path to it in the layout, the SEO code or the sitemap (a comment naming the tool is fine: layout.js explains the
   // Teaching tools menu, which every teacher has since #743).
-  for (const f of ['server/views/layout.js', 'server/seo.js', 'server/routes/seo.js']) assert.doesNotMatch(fs.readFileSync(path.join(ROOT, f), 'utf8'), /\/manipulatives/i, f);
+  for (const f of ['server/views/layout.js', 'server/seo.js', 'server/routes/seo.js']) assert.doesNotMatch(fs.readFileSync(path.join(ROOT, f), 'utf8'), /['"`]\/manipulatives/i, f);
 });
 
 test('live sessions belong to a teacher and one of their classes; only that class\'s students join, the code alone grants nothing', async () => {

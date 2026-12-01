@@ -1,7 +1,7 @@
 // /robots.txt and /sitemap.xml (server/seo.js has the rules). Registered before the session: no cookie, no database
 // write, the same answer for everyone.
 //
-// The sitemap lists only what may be indexed: the home page, /teachers, /research, /compliance, /compare, the /learn/* subject and age pages, the courses while
+// The sitemap lists only what may be indexed: the home page, /teachers, its tool pages (/teachers/<tool>), /research, /compliance, /compare, the /learn/* subject and age pages, the courses while
 // they are on (Grammar Lab while it is open to every visitor), the official launch games
 // that are live and public (visibleWhere(null), source='seed', owned by the official account), /safety, /parents and
 // its guides, the legal pages, /sdk/ and, once paid plans are public, /plans. Never a profile, a class, or a game a child made.
@@ -13,7 +13,7 @@ import { q } from '../db.js';
 import { visibleWhere, NOT_COURSE } from '../services/games.js';
 import { OFFICIAL } from '../auth.js';
 import { esc } from '../views/html.js';
-import { HUBS, AGES, PARENT_GUIDES, CONTENT_UPDATED } from '../learn.js';
+import { HUBS, AGES, PARENT_GUIDES, CONTENT_UPDATED, TOOL_PAGES, TOOL_PAGES_UPDATED } from '../learn.js';
 import { LEGAL_UPDATED } from './info.js';
 import { billingOn } from '../services/stripe.js';
 import { legacyHosts, hostOnly } from '../site.js';
@@ -68,6 +68,8 @@ export function sitemapEntries() {
     { path: '/', langs: landingAtRoot() ? langsWithKey('landing.hero.h1') : langsWithKey('home.intro.heading'), lastmod: landingAtRoot() || !newest ? CONTENT_UPDATED : day(newest), images: landingAtRoot() ? ['/og/landing.jpg'] : ['/og/site.jpg'] },
     { path: '/teachers', langs: langsWithKey('teachers.h1'), lastmod: CONTENT_UPDATED, images: ['/og/teachers.jpg'] },
     ...(liveOn() ? [{ path: '/teachers/live', langs: langsWithKey('teachersLive.h1'), lastmod: CONTENT_UPDATED, images: [fs.existsSync(new URL('../../public/og/teachers-live.jpg', import.meta.url)) ? '/og/teachers-live.jpg' : '/og/teachers.jpg'] }] : []),
+    // The teaching tools' public pages (routes/teachers.js toolPage), while each tool is on; never the tools' own addresses.
+    ...TOOL_PAGES.filter(p => !p.flag || config[p.flag]).map(p => ({ path: `/teachers/${p.slug}`, langs: langsWithKey(`teachers.${p.key}.h1`), lastmod: TOOL_PAGES_UPDATED, images: ['/og/teachers.jpg'] })),
     // The CS Quest program page (routes/cs-quest.js): English-first copy under teachers.cs.*, so hreflang lists only the languages that have it.
     ...(courses ? [{ path: '/teachers/cs-quest', langs: langsWithKey('teachers.cs.h1'), lastmod: CONTENT_UPDATED, images: [fs.existsSync(new URL('../../public/og/teachers-cs-quest.jpg', import.meta.url)) ? '/og/teachers-cs-quest.jpg' : '/og/teachers.jpg'] }] : []),
     // The Number Quest program page (routes/number-quest.js): English-first copy under teachers.nq.*.
