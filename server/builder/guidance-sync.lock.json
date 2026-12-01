@@ -969,11 +969,11 @@
    "server/services/companion-book.js": "6827cca280eefd97",
    "server/services/companion-build.js": "69955771e8ff5cd1",
    "server/services/companion-games.js": "12a3d55c70aa7468",
-   "server/services/companion-help.js": "29f959bfda087107",
+   "server/services/companion-help.js": "2c36f0277cdb47b9",
    "server/services/companion-make.js": "f3c0c6f5b5a44894",
    "server/services/companion-settings.js": "7f7fa612b47a17e9",
    "server/services/companion-tools.js": "773929420c76107f",
-   "server/services/companion.js": "0874f7b6016f6943"
+   "server/services/companion.js": "8b84ae21519589c4"
   },
   "chat-acts-on": {
    "server/routes/game-folders.js": "ed1e9a6685a15b62",
@@ -984,7 +984,7 @@
    "server/services/figures.js": "2ebbb58a49a2cfbb",
    "server/services/game-folders.js": "074b583ba265c85f",
    "server/services/game-sets.js": "085bca6d8f401818",
-   "server/services/homeroom-library.js": "798fab5a82c1ddc0",
+   "server/services/homeroom-library.js": "262c64f08ff54a20",
    "server/services/library-suggest.js": "9d294b38c472424e",
    "server/services/library.js": "7fd8efae3557c138",
    "server/services/my-library.js": "4178290ea9009dde",

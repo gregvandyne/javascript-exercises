@@ -1,0 +1,181 @@
+// Hub: open your own files, in the browser (docs/decisions.md "Hub: open your own files (1 Dec 2026)"): a PDF dropped on
+// the Hub opens over the board (a drop target while dragging; Back and Next through its pages), Show on class screen puts
+// the same page on the projector, Add to my library lists it in the Activities drawer, where it opens again; a Word file
+// picked with Upload from your computer draws in its sandboxed frame; a picture opens; a PowerPoint file and a wrong
+// type say what to do. HUBFILES_SHOTS=<dir> saves screenshots.
+import './_setup.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+
+const { config } = await import('../../server/config.js');
+config.anthropicKey = '';
+const { createApp } = await import('../../server/app.js');
+const { createUser, startSession, getUser } = await import('../../server/auth.js');
+const S = await import('../../server/services/schools.js');
+const H = await import('../../server/services/homeroom.js');
+const TOOLS = await import('./_tools-plan.js');
+TOOLS.plansOn();
+
+let pw = null; try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* */ } }
+const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
+const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p) && fs.statSync(p).isFile());
+async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
+let browser = null, skip = !pw ? 'needs Playwright' : false;
+const SHOTS = process.env.HUBFILES_SHOTS || '';
+
+const boss = createUser({ username: 'HfbBoss', password: 'secret123', role: 'admin' });
+const oak = S.createSchool(boss, { name: 'Files Browser Oak' }).school;
+const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms File', role: 'teacher' }).user.id);
+TOOLS.givePlan(teacher.id);
+Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
+const cls = S.createClass(boss, oak.id, { name: 'Room 3F', teacherId: teacher.id }).class;
+for (const n of ['Ada', 'Ben']) { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); }
+H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+
+let server, BASE;
+test.before(async () => {
+  if (skip) return;
+  try { browser = await launch(); } catch { skip = 'needs Chromium'; return; }
+  server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
+  BASE = `http://127.0.0.1:${server.address().port}`;
+});
+test.after(async () => { if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
+
+/** A real PDF: pages with one line of big text each. */
+function pdfOf(lines) {
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', ''], kids = [];
+  objs.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');   // 3
+  for (const l of lines) {
+    const content = `BT /F1 48 Tf 72 400 Td (${l}) Tj ET`;
+    objs.push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Contents ${objs.length} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`);
+    kids.push(`${objs.length} 0 R`);
+  }
+  objs[1] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${kids.length} >>`;
+  let out = '%PDF-1.4\n'; const offs = [];
+  objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const x = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map(n => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+}
+/** A real zip (stored entries, with their CRCs). */
+function zipOf(files) {
+  const locals = [], centrals = []; let off = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const nb = Buffer.from(name), data = Buffer.from(text), crc = zlib.crc32(data);
+    const l = Buffer.alloc(30); l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(20, 4); l.writeUInt32LE(crc, 14); l.writeUInt32LE(data.length, 18); l.writeUInt32LE(data.length, 22); l.writeUInt16LE(nb.length, 26);
+    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt32LE(crc, 16); c.writeUInt32LE(data.length, 20); c.writeUInt32LE(data.length, 24); c.writeUInt16LE(nb.length, 28); c.writeUInt32LE(off, 42);
+    locals.push(l, nb, data); centrals.push(c, nb); off += 30 + nb.length + data.length;
+  }
+  const cd = Buffer.concat(centrals), e = Buffer.alloc(22);
+  e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(centrals.length / 2, 8); e.writeUInt16LE(centrals.length / 2, 10); e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(off, 16);
+  return Buffer.concat([...locals, cd, e]);
+}
+const DOCX = zipOf({
+  '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+  '_rels/.rels': '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+  'word/document.xml': '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Unit plan: fractions</w:t></w:r></w:p><w:p><w:r><w:t>Day one: halves and quarters.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>',
+});
+const PPTX = zipOf({ '[Content_Types].xml': '<Types/>', 'ppt/presentation.xml': '<p:presentation/>' });
+const PNG = (() => { const raw = Buffer.from([0, 0x2e, 0x8b, 0x57]); const chunk = (type, data) => { const t = Buffer.from(type), len = Buffer.alloc(4), crc = Buffer.alloc(4); len.writeUInt32BE(data.length); crc.writeUInt32BE(zlib.crc32(Buffer.concat([t, data]))); return Buffer.concat([len, t, data, crc]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(1, 0); ihdr.writeUInt32BE(1, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]); })();
+
+async function pageFor(vp = { width: 1280, height: 820 }) {
+  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1 });
+  const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(`${BASE}/class/${cls.id}/hub`);
+  await page.waitForSelector('#hr-stage');
+  return { ctx, page, errors };
+}
+/** Drag a file in over the Hub and drop it (the drop target shows while dragging). */
+async function dropFile(page, buf, name, type) {
+  const dt = await page.evaluateHandle(({ b64, name, type }) => { const d = new DataTransfer(); const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); d.items.add(new File([bytes], name, { type })); return d; }, { b64: buf.toString('base64'), name, type });
+  await page.dispatchEvent('#homeroom', 'dragenter', { dataTransfer: dt });
+  await page.waitForSelector('.hr-filedrop', { timeout: 3000 });
+  const tgt = await page.locator('.hr-filedrop').innerText();
+  await page.dispatchEvent('#homeroom', 'drop', { dataTransfer: dt });
+  return tgt;
+}
+/** The Activities drawer open (it may be open already). */
+const drawer = async page => { if (!(await page.isVisible('#hr-panel [data-cq]'))) await page.click('#hr-rail [data-hrrail="lessons"]'); await page.waitForSelector('#hr-panel [data-cq]', { state: 'visible' }); };
+const shot = async (page, n) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `${n}.png`) }); } };
+
+test('a PDF dropped on the Hub opens over the board; Next and Back; Show on class screen; Add to my library, then it opens again from the drawer', { timeout: 120000 }, async t => {
+  if (skip) return t.skip(skip);
+  const { ctx, page, errors } = await pageFor();
+  const tgt = await dropFile(page, pdfOf(['Slide one: halves', 'Slide two: quarters', 'Slide three: eighths']), 'Fractions deck.pdf', 'application/pdf');
+  assert.match(tgt, /Drop to open it here/);
+  await page.waitForSelector('.hr-filescreen .hfv-page', { timeout: 20000 });
+  assert.equal(await page.locator('.hr-filedrop').count(), 0, 'the drop target goes');
+  assert.match(await page.locator('.hr-filescreen .hr-crt').innerText(), /Fractions deck\.pdf/);
+  await page.waitForFunction(() => /Page 1 of 3/.test(document.querySelector('.hr-fvpage')?.textContent || ''), null, { timeout: 10000 });
+  const box = await page.locator('.hr-filescreen .hfv-page').boundingBox();
+  assert.ok(box.width > 400 && box.height > 250, `the page is big (${box.width}x${box.height})`);
+  await shot(page, 'pdf-open');
+  await page.click('[data-hf="next"]');
+  await page.waitForFunction(() => /Page 2 of 3/.test(document.querySelector('.hr-fvpage')?.textContent || ''));
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => /Page 3 of 3/.test(document.querySelector('.hr-fvpage')?.textContent || ''));
+  assert.equal(await page.locator('[data-hf="next"]').isDisabled(), true);
+  await page.click('[data-hf="prev"]');
+  await page.waitForFunction(() => /Page 2 of 3/.test(document.querySelector('.hr-fvpage')?.textContent || ''));
+  // Show on class screen: the projector shows the same page
+  await page.click('[data-hf="screen"]');
+  await page.waitForSelector('.hr-filescreen .hr-crlive');
+  const proj = await ctx.newPage();
+  await proj.goto(`${BASE}/class/${cls.id}/hub/projector`);
+  await proj.waitForSelector('.hr-projfile .hfv-page', { timeout: 20000 });
+  assert.match(await proj.locator('.hr-projfile .hr-projrbar').innerText(), /Fractions deck\.pdf/);
+  await proj.screenshot({ path: SHOTS ? path.join(SHOTS, 'projector-pdf.png') : path.join('/tmp', 'hubfiles-proj.png') });
+  await proj.close();
+  // Add to my library: in the drawer's My library, and it opens again from there
+  await page.click('[data-hf="keep"]');
+  await page.waitForSelector('.hr-fkept');
+  await page.click('[data-hf="close"]');
+  assert.equal(await page.locator('.hr-filescreen').count(), 0);
+  await drawer(page);
+  await page.waitForSelector('#hr-panel [data-csec="library"] [data-hrfile]', { timeout: 15000 });
+  await shot(page, 'library');
+  await page.click('#hr-panel [data-csec="library"] [data-hrfile]');
+  await page.waitForSelector('.hr-filescreen .hfv-page', { timeout: 20000 });
+  assert.match(await page.locator('.hr-filescreen .hr-fkept').innerText(), /In my library/);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('Upload from your computer: a Word file draws in its sandboxed frame; a picture opens; PowerPoint and a wrong type say what to do', { timeout: 120000 }, async t => {
+  if (skip) return t.skip(skip);
+  const { ctx, page, errors } = await pageFor();
+  await drawer(page);
+  const up = page.locator('#hr-panel [data-hrupload]');
+  await up.waitFor();
+  assert.match(await up.innerText(), /Upload from your computer/);
+  const choose = async (buf, name, type) => { const [fc] = await Promise.all([page.waitForEvent('filechooser'), up.click()]); await fc.setFiles({ name, mimeType: type, buffer: buf }); };
+  await choose(DOCX, 'Unit plan.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
+  await page.waitForSelector('.hr-filescreen iframe.hfv-doc', { timeout: 20000 });
+  const fr = page.frameLocator('.hr-filescreen iframe.hfv-doc');
+  await fr.locator('text=Unit plan: fractions').waitFor({ timeout: 15000 });
+  assert.equal(await page.locator('.hr-filescreen iframe.hfv-doc').getAttribute('sandbox'), 'allow-same-origin', 'no scripts in the frame');
+  await shot(page, 'docx-open');
+  await page.click('[data-hf="close"]');
+  // a picture
+  await dropFile(page, PNG, 'map.png', 'image/png');
+  await page.waitForSelector('.hr-filescreen img.hfv-img', { timeout: 15000 });
+  await page.click('[data-hf="close"]');
+  // PowerPoint: save it as a PDF first; a wrong type: what works
+  await drawer(page);
+  await choose(PPTX, 'Deck.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
+  await page.waitForSelector('.toast.bad', { timeout: 10000 });
+  assert.match(await page.locator('.toast.bad').last().innerText(), /save the deck as a PDF/i);
+  await dropFile(page, Buffer.from('just some text'), 'notes.txt', 'text/plain');
+  await page.waitForFunction(() => [...document.querySelectorAll('.toast.bad')].some(x => /can't open in the Hub/.test(x.textContent)), null, { timeout: 10000 });
+  assert.equal(await page.locator('.hr-filescreen').count(), 0, 'nothing opened');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

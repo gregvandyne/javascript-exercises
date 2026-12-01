@@ -20007,3 +20007,45 @@ disagreed: "Why can't algebra builder and arithmetic lab be handed out in the hu
   Test: tests/unit/hub-hand-oomba.test.js (each activity of the list is in the drawer or has no Hand out; Arithmetic Lab
   and Algebra Builder handed out to a student, whose desk opens it).
 
+
+## Hub: open your own files (1 Dec 2026)
+
+The owner: "Make sure that you can also drag and drop PowerPoint slides, pdfs, word docs, etc into the hub and then open
+them in there. Also, there should be a button in the side bar under activities that says upload from your computer or
+something like that. You should also be able to add these to your library."
+- **Getting a file in.** Drop it anywhere on the Hub (a "Drop to open it here" target shows while a file is dragged in;
+  a file dropped elsewhere on the page never opens in the browser instead), or tap **Upload from your computer** at the
+  top of the Activities drawer, under its search (with a line saying what opens). The class's teachers only (never an
+  aide or a substitute). public/js/homeroom-files.js; POST /api/homeroom/:id/files (raw body, the name in X-File-Name).
+- **What opens, from its bytes** (services/hub-files.js sniff; never the name or the browser's type): PDF (its header),
+  pictures (PNG, JPEG, GIF, WebP by signature; never SVG, which can carry scripts), Word .docx (a zip with
+  word/document.xml). Refused with words that say what to do: a PowerPoint deck (.pptx: "save the deck as a PDF first";
+  see below), older Office files (.doc, .ppt), files with macros (vbaProject.bin: .docm, .pptm), anything else (what
+  works), empty, over 10 MB (checked before the body is read, and again).
+- **The viewer** (public/js/hub-file-view.js), over the board like Figures on the class screen: the file's name, Show on
+  class screen, Add to my library, Close; a PDF one page at a time fitted in the space, with Back and Next (and the arrow
+  keys), "Page 2 of 12". Everything is drawn here with self-hosted code, never an outside viewer: pdf.js (the Class
+  Board's, public/vendor/pdfjs; no PDF scripts, forms or links), a picture as it is, a Word file with docx-preview 0.4.1
+  and JSZip 3.10.2 (public/vendor/docx-preview, Apache-2.0 and MIT) drawn into a frame sandboxed with no scripts, a CSP
+  that fetches nothing, and links, scripts, frames, forms and event attributes stripped after drawing.
+- **The class screen.** Show on class screen keeps { file, page, by, at } in homeroom_rooms.present (as a Figures
+  worksheet: homeroom-present.js), and the projector (homeroom-projector.js) draws the same page large; Back and Next
+  move it. Stop showing (or Close) takes it off.
+- **Who sees a file** (GET /api/homeroom/:id/files/:fid, sandboxed, never cached): its owner, in any of their classes;
+  while the owner shows it on a class's screen, that class's teachers, aides and a substitute in the Hub or on the
+  projector; never a student's device (the Hub's gate lets none in), never another teacher otherwise, never an AI.
+- **Stored like the Class Board's PDFs**: a dash_pictures row with use 'hub' (migration 0159 adds title, kind, kept) and
+  the file <dataDir>/dash-pictures/<id>.file, so account deletion (dash.js forgetUser) and school deletion take it; each
+  upload, keep, removal and showing is audited (hub.file, hub.file_kept, hub.file_removed, homeroom.present_file).
+- **My library.** Add to my library keeps it (kept = 1): it is listed in My library in the Activities drawer (with its
+  kind: PDF, Picture, Word file), in every class, and opens over the board from there. The files not kept are the newest
+  12 per teacher; older ones go (never the one on a class screen). At most 200 kept.
+- **PowerPoint: saved as a PDF for now (option C).** The Render image has no LibreOffice and the service runs on the
+  starter plan (512 MB), so converting decks on the server (best fidelity) means a bigger image and plan or a worker: the
+  owner's call. A browser-only PowerPoint renderer draws real decks poorly (theme fonts, SmartArt, charts, layouts). Saving
+  as a PDF keeps every slide exactly as PowerPoint draws it, so the Hub asks for that, in so many words, until the owner
+  picks.
+- **Oomba** explains it (the prompt's "Your own files in the Hub" line; the hub-files how-to) and never sees a file.
+- Tests: tests/unit/hub-files.test.js (sniffing, upload limits, owner-only fetch, the class screen's access while shown,
+  My library, pruning, account deletion), tests/unit/hub-files-browser.test.js (drop a PDF, pages, class screen, Add to
+  my library and open again; Upload from your computer with a Word file and a picture; PowerPoint and a wrong type).

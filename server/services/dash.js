@@ -1509,9 +1509,10 @@ export function savePicture(u, c, bytes, { use = 'bg' } = {}) {
   audit(u.id, 'dash.picture', c.id, { picture: id, bytes: clean.length, use: kind });
   return { id };
 }
-function dropPicture(id) {
+export function dropPicture(id) {
   try { fs.unlinkSync(picFile(id)); } catch { /* already gone */ }
   try { fs.unlinkSync(pdfFile(id)); } catch { /* not a PDF, or already gone */ }
+  try { fs.unlinkSync(hubFile(id)); } catch { /* not a Hub file, or already gone */ }
   q.run('DELETE FROM dash_pictures WHERE id=?', id);
   // A screen that used it goes back to the plain background.
   const plain = JSON.stringify(DEFAULT_BG), mine = JSON.stringify({ kind: 'pic', id });
@@ -1554,6 +1555,8 @@ export { PhotoError };
 // can fetch it: never another teacher (a co-teacher of the class included), never a student or a school admin. Never
 // sent to an AI or anywhere else, never shown on a student screen (the widget is TEACHER_ONLY). The page being shown
 // is not stored: nothing about a PDF is kept but the file itself.
+/** A file a teacher opened in the Hub (services/hub-files.js): <id>.file, whatever its kind. */
+export const hubFile = id => path.join(PIC_DIR(), `${String(id).replace(/[^A-Za-z0-9_-]/g, '')}.file`);
 export const pdfFile = id => path.join(PIC_DIR(), `${String(id).replace(/[^A-Za-z0-9_-]/g, '')}.pdf`);
 export const PDF_MAX_BYTES = 10 * 1024 * 1024;
 export const PDFS_KEPT = 12;

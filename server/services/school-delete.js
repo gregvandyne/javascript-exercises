@@ -25,7 +25,7 @@ import { q, tx, audit } from '../db.js';
 import { getSchool, settingsOf, classDeleted } from './schools.js';
 import { unlinkAll } from './family.js';
 import { currentLivemode } from './stripe.js';
-import { picFile, pdfFile } from './dash.js';
+import { picFile, pdfFile, hubFile } from './dash.js';
 
 const marks = ids => ids.map(() => '?').join(',');
 /** DELETE FROM table WHERE col IN (ids); nothing to do for no ids. -> rows removed */
@@ -144,7 +144,7 @@ export function deleteSchool(by, schoolId) {
     // Ids and counts only: never the school's name, its domains or anyone's name.
     audit(by.id, 'school.delete', s, { classes: classIds.length, members: counts.school_members, schoolAccounts: schoolAccounts.length });
   });
-  // A dash_pictures row is a picture (<id>.jpg) or a Class Board PDF (<id>.pdf): both files go.
-  for (const id of pictureIds) for (const f of [picFile(id), pdfFile(id)]) { try { fs.unlinkSync(f); } catch { /* already gone, or not this kind */ } }
+  // A dash_pictures row is a picture (<id>.jpg), a Class Board PDF (<id>.pdf) or a Hub file (<id>.file): every file goes.
+  for (const id of pictureIds) for (const f of [picFile(id), pdfFile(id), hubFile(id)]) { try { fs.unlinkSync(f); } catch { /* already gone, or not this kind */ } }
   return { ok: true, counts };
 }

@@ -1,0 +1,150 @@
+// Hub: a teacher's own files (docs/decisions.md "Hub: open your own files (1 Dec 2026)"). The owner: "Make sure that you
+// can also drag and drop PowerPoint slides, pdfs, word docs, etc into the hub and then open them in there. Also, there
+// should be a button in the side bar under activities that says upload from your computer [...]. You should also be able
+// to add these to your library."
+//
+// A file dropped on the Hub (or picked with Upload from your computer) is stored like the Class Board's PDFs: a
+// dash_pictures row with use 'hub' (so account and school deletion take it: dash.js forgetUser, school-delete.js) and
+// the file <dataDir>/dash-pictures/<id>.file. What it is comes from its bytes, never its name or the browser's type:
+//   - pdf: the "%PDF-" header (dash.js isPdf);
+//   - image: PNG, JPEG, GIF or WebP by their signatures (never SVG: it can carry scripts);
+//   - docx: a zip with word/document.xml and no macros (vbaProject.bin: a .docm is refused).
+// A PowerPoint file (.pptx, .ppt) is not opened here yet: the teacher is asked to save it as a PDF first (Save as, PDF),
+// which keeps every slide as PowerPoint draws it. Anything else is refused with what works. At most 10 MB.
+//
+// Who sees a file: its owner, and, while the owner shows it on the class screen (homeroom-present.js, kind 'file'), the
+// class's projector and the class's other teachers in the Hub. Never a student's own device, never another teacher
+// otherwise, never an AI, never an outside viewer: the Hub draws PDFs with the self-hosted pdf.js, images as they are, and
+// Word files with the self-hosted docx-preview in a sandboxed frame (no scripts run). The owner keeps a file in My library
+// (kept); the files not kept are the newest UNKEPT_MAX, older ones go.
+import fs from 'node:fs';
+import { q, now, uid, audit } from '../db.js';
+import * as D from './dash.js';
+import * as H from './homeroom.js';
+import { presentOf } from './homeroom-present.js';
+
+export const MAX_BYTES = D.PDF_MAX_BYTES;   // 10 MB, as the Class Board's PDFs
+export const UNKEPT_MAX = 12;
+export const KEPT_MAX = 200;
+export const KINDS = ['pdf', 'image', 'docx'];
+const ok = (x = {}) => ({ ok: true, ...x });
+const fail = code => ({ ok: false, code });
+
+/** The names of a zip's files, from its central directory (no file is unpacked). -> [name] | null (not a zip) */
+export function zipNames(b) {
+  if (!Buffer.isBuffer(b) || b.length < 22 || b.readUInt32LE(0) !== 0x04034b50) return null;
+  // the end of central directory record: within the last 64 KB + 22 bytes
+  let e = -1;
+  for (let i = b.length - 22; i >= Math.max(0, b.length - 65557); i--) if (b.readUInt32LE(i) === 0x06054b50) { e = i; break; }
+  if (e < 0) return null;
+  const count = b.readUInt16LE(e + 10), start = b.readUInt32LE(e + 16);
+  if (start >= b.length) return null;
+  const names = [];
+  let p = start;
+  for (let n = 0; n < count && n < 5000; n++) {
+    if (p + 46 > b.length || b.readUInt32LE(p) !== 0x02014b50) return null;
+    const nl = b.readUInt16LE(p + 28), xl = b.readUInt16LE(p + 30), cl = b.readUInt16LE(p + 32);
+    if (p + 46 + nl > b.length) return null;
+    names.push(b.toString('utf8', p + 46, p + 46 + nl));
+    p += 46 + nl + xl + cl;
+  }
+  return names;
+}
+const IMAGE_SIGS = [
+  ['image/png', b => b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]))],
+  ['image/jpeg', b => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff],
+  ['image/gif', b => b.length > 6 && /^GIF8[79]a$/.test(b.toString('latin1', 0, 6))],
+  ['image/webp', b => b.length > 12 && b.toString('latin1', 0, 4) === 'RIFF' && b.toString('latin1', 8, 12) === 'WEBP'],
+];
+/**
+ * What a file is, from its bytes. -> { kind, mime } | { code } where code is: badType (not one that opens here),
+ * macro (a Word or PowerPoint file with macros), pptx (a PowerPoint file: save it as a PDF), tooBig, empty.
+ */
+export function sniff(b) {
+  if (!Buffer.isBuffer(b) || !b.length) return { code: 'empty' };
+  if (b.length > MAX_BYTES) return { code: 'tooBig' };
+  if (D.isPdf(b)) return { kind: 'pdf', mime: 'application/pdf' };
+  for (const [mime, is] of IMAGE_SIGS) if (is(b)) return { kind: 'image', mime };
+  // the old binary Office files (.doc, .ppt, .xls): an OLE container
+  if (b.length > 8 && b.subarray(0, 8).equals(Buffer.from([0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1]))) return { code: 'oldOffice' };
+  const names = zipNames(b);
+  if (names) {
+    const has = n => names.includes(n);
+    const macros = names.some(n => /(^|\/)vbaProject\.bin$/i.test(n) || /(^|\/)vbaData\.xml$/i.test(n));
+    if (has('ppt/presentation.xml')) return { code: macros ? 'macro' : 'pptx' };
+    if (has('word/document.xml')) return macros ? { code: 'macro' } : { kind: 'docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+  }
+  return { code: 'badType' };
+}
+/** A file's name as the teacher sees it: no control characters, no angle brackets or slashes, at most 120 characters. */
+export function cleanTitle(name) {
+  const s = String(name || '').replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/[\\/]+/g, ' ').replace(/\s+/g, ' ').trim();
+  return s.slice(0, 120);
+}
+const MIME = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+/** The type a stored file is served as (an image's own, from its bytes again). */
+export function mimeOf(pic) {
+  if (pic.kind === 'image') { try { const fd = fs.openSync(D.hubFile(pic.id), 'r'); const buf = Buffer.alloc(16); fs.readSync(fd, buf, 0, 16, 0); fs.closeSync(fd); for (const [m, is] of IMAGE_SIGS) if (is(buf)) return m; } catch { /* gone */ } return 'application/octet-stream'; }
+  return MIME[pic.kind] || 'application/octet-stream';
+}
+/** May this person open the Hub here as its teacher (the class's own teachers, as the Hub page itself)? */
+const staffHere = (u, c) => !!u && !!c && !u.is_guest && H.canUseClass(u, c);
+
+/**
+ * Store a file a teacher dropped on the Hub (or picked) for this class. -> { ok, file } | { ok: false, code }
+ * (code: notFound, empty, tooBig, badType, oldOffice, pptx, macro, tooMany)
+ */
+export function saveFile(u, c, bytes, name = '') {
+  if (!staffHere(u, c) || u.role === 'student') return fail('notFound');
+  const s = sniff(bytes);
+  if (s.code) return fail(s.code);
+  const id = uid(16), title = cleanTitle(name) || s.kind.toUpperCase();
+  fs.mkdirSync(D.PIC_DIR(), { recursive: true });
+  fs.writeFileSync(D.hubFile(id), bytes);
+  q.run("INSERT INTO dash_pictures(id, owner_id, class_id, bytes, created_at, use, title, kind, kept) VALUES (?,?,?,?,?,'hub',?,?,0)", id, u.id, c.id, bytes.length, now(), title, s.kind);
+  // the files not kept: the newest UNKEPT_MAX (never the one on the class screen now)
+  const shown = (presentOf(c.id) || {}).file || '';
+  const old = q.all("SELECT id FROM dash_pictures WHERE owner_id=? AND use='hub' AND kept=0 ORDER BY created_at DESC, rowid DESC", u.id).slice(UNKEPT_MAX);
+  for (const p of old) if (p.id !== shown) D.dropPicture(p.id);
+  audit(u.id, 'hub.file', c.id, { file: id, kind: s.kind, bytes: bytes.length });
+  return ok({ file: viewOf(fileOf(id)) });
+}
+export const fileOf = id => { const p = D.getPicture(id); return p && p.use === 'hub' ? p : null; };
+/** A file as the Hub lists it. */
+export const viewOf = p => (p ? { id: p.id, title: p.title || '', kind: p.kind, kept: !!p.kept, bytes: p.bytes, at: p.created_at } : null);
+
+/**
+ * May this request fetch this file in class c's Hub (role: the Hub gate's: teacher, aide or sub)? Its owner, always (a
+ * file in My library opens in any of their classes). While its owner shows it on c's class screen: the class's own
+ * teachers, aides and a substitute in the Hub or on its projector. Never a student's device (the gate lets none in).
+ */
+export function canSee(viewer, pic, c = null, role = '') {
+  if (!pic || pic.use !== 'hub') return false;
+  if (viewer && !viewer.is_guest && viewer.id === pic.owner_id) return true;
+  if (!c || !['teacher', 'aide', 'sub'].includes(role)) return false;
+  const p = presentOf(c.id);
+  return !!p && p.file === pic.id && p.by === pic.owner_id;
+}
+
+/** My library's files: the teacher's kept ones, newest first. */
+export function listMine(u) {
+  if (!u) return [];
+  return q.all("SELECT * FROM dash_pictures WHERE owner_id=? AND use='hub' AND kept=1 ORDER BY created_at DESC, rowid DESC LIMIT ?", u.id, KEPT_MAX).map(viewOf);
+}
+/** Add to My library (or take out of it): the owner only. -> { ok, file } */
+export function keep(u, id, on = true) {
+  const p = fileOf(id);
+  if (!u || !p || p.owner_id !== u.id) return fail('notFound');
+  if (on && !p.kept && q.get("SELECT COUNT(*) n FROM dash_pictures WHERE owner_id=? AND use='hub' AND kept=1", u.id).n >= KEPT_MAX) return fail('tooMany');
+  q.run('UPDATE dash_pictures SET kept=? WHERE id=?', on ? 1 : 0, p.id);
+  audit(u.id, on ? 'hub.file_kept' : 'hub.file_unkept', p.class_id, { file: p.id });
+  return ok({ file: viewOf(fileOf(p.id)) });
+}
+/** Delete one of the owner's files (and stop showing it, wherever it shows). */
+export function remove(u, id) {
+  const p = fileOf(id);
+  if (!u || !p || p.owner_id !== u.id) return fail('notFound');
+  D.dropPicture(p.id);
+  audit(u.id, 'hub.file_removed', p.class_id, { file: p.id });
+  return ok();
+}

@@ -1,0 +1,145 @@
+// Hub: open your own files (docs/decisions.md "Hub: open your own files (1 Dec 2026)"; server: services/hub-files.js).
+// A teacher drops a file on the Hub (a clear "Drop to open it here" while dragging) or picks one with Upload from your
+// computer in the Activities drawer: a PDF, a picture or a Word file opens over the board (Back and Next for a PDF's
+// pages), with Show on class screen (the projector shows the same page: homeroom-present.js kind 'file'), Add to my
+// library (then it is in My library in the drawer, in every class, and opens again from there) and Close. A PowerPoint
+// file is asked for as a PDF (Save as, PDF), which keeps every slide's look. Nothing is sent anywhere but this site.
+import { t, esc, api, toast } from '/js/app.js';
+import { iconHtml } from '/js/icons.js';
+import { drawFile, fileUrl } from '/js/hub-file-view.js';
+import { stepPage } from '/js/dash-pdf.js';
+
+const tf = (k, v) => t(`js.homeroom-files.${k}`, v);
+export const MAX_BYTES = 10 * 1024 * 1024;
+export const ACCEPT = '.pdf,.png,.jpg,.jpeg,.gif,.webp,.docx,.pptx,.ppt,.doc,application/pdf,image/png,image/jpeg,image/gif,image/webp';
+const ICON = { pdf: '📄', image: '🖼️', docx: '📝' };
+export const iconOf = kind => ICON[kind] || '📄';
+
+/** ctx: { stage, root (#homeroom), classId, present (the page's), drawer(k), onLibrary() } -> { pick(), open(file), on() } */
+export function hubFiles(ctx) {
+  const S = { el: null, f: null, page: 1, pages: 1, showing: false, busy: false };
+  const base = `/api/homeroom/${encodeURIComponent(ctx.classId)}`;
+
+  // ---------------------------------------------------------------- uploading
+  async function upload(file) {
+    if (!file) return;
+    if (file.size > MAX_BYTES) { toast(tf('tooBig'), { bad: true }); return; }
+    if (S.busy) return; S.busy = true;
+    toast(tf('opening', { name: file.name || '' }), { ms: 1800 });
+    try {
+      const res = await fetch(`${base}/files`, { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(file.name || '') }, body: file });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.error || tf('failed'));
+      ctx.drawer('');
+      open(data.file);
+    } catch (e) { toast(e.message || tf('failed'), { bad: true }); } finally { S.busy = false; }
+  }
+  /** Upload from your computer: the file picker. */
+  function pick() {
+    const inp = document.createElement('input'); inp.type = 'file'; inp.accept = ACCEPT; inp.hidden = true;
+    inp.addEventListener('change', () => { const f = inp.files && inp.files[0]; inp.remove(); upload(f); });
+    document.body.appendChild(inp); inp.click();
+  }
+
+  // ---------------------------------------------------------------- dropping a file on the Hub
+  const hasFiles = e => !!e.dataTransfer && [...(e.dataTransfer.types || [])].includes('Files');
+  let depth = 0, drop = null;
+  const dropOn = on => {
+    if (on && !drop) { drop = document.createElement('div'); drop.className = 'hr-filedrop'; drop.setAttribute('role', 'status'); drop.innerHTML = `<div class="hr-filedropin">${iconHtml('📂', { size: 48 })}<b>${esc(tf('dropHere'))}</b><span>${esc(tf('dropKinds'))}</span></div>`; ctx.root.appendChild(drop); }
+    if (!on && drop) { drop.remove(); drop = null; depth = 0; }
+  };
+  ctx.root.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); depth++; dropOn(true); });
+  ctx.root.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
+  ctx.root.addEventListener('dragleave', e => { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) dropOn(false); });
+  ctx.root.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); dropOn(false); const f = e.dataTransfer.files && e.dataTransfer.files[0]; upload(f); });
+  // (a file dropped anywhere else on the page never opens it in the browser instead)
+  window.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
+  window.addEventListener('drop', e => { if (hasFiles(e) && !ctx.root.contains(e.target)) e.preventDefault(); });
+
+  // ---------------------------------------------------------------- the file over the board
+  function bar() {
+    const f = S.f, pdf = f.kind === 'pdf';
+    return `<div class="hr-crbar">
+        <span class="hr-crt">${iconHtml(iconOf(f.kind), { size: 22 })}<b dir="auto">${esc(f.title)}</b></span>
+        ${S.showing ? `<span class="hr-crlive"><i aria-hidden="true"></i>${esc(tf('onScreen'))}</span>` : ''}
+        <span class="hr-cracts">
+          <button type="button" class="btn hr-chunk" data-hf="screen" aria-pressed="${S.showing}">${iconHtml('📺', { size: 18 })}<span>${esc(tf(S.showing ? 'stopScreen' : 'showScreen'))}</span></button>
+          ${f.kept ? `<span class="hr-fkept">${iconHtml('✓', { size: 16 })} ${esc(tf('inLibrary'))}</span>` : `<button type="button" class="btn hr-chunk" data-hf="keep">${iconHtml('📚', { size: 18 })}<span>${esc(tf('addLibrary'))}</span></button>`}
+          <button type="button" class="btn hr-chunk hr-crend" data-hf="close">${iconHtml('✕', { size: 18 })}<span>${esc(tf('close'))}</span></button>
+        </span></div>
+      <div class="hr-fvbody"><div class="hr-fvbox" data-hfbox></div>
+        ${pdf ? `<div class="hr-fsnav hr-fvnav">
+          <button type="button" class="btn hr-chunk" data-hf="prev"${S.page > 1 ? '' : ' disabled'}><span class="flip" aria-hidden="true">←</span> ${esc(tf('back'))}</button>
+          <span class="hr-fvpage" aria-live="polite">${esc(tf('pageOf', { page: S.page, pages: S.pages }))}</span>
+          <button type="button" class="btn btn-primary hr-chunk" data-hf="next"${S.page < S.pages ? '' : ' disabled'}>${esc(tf('next'))} <span class="flip" aria-hidden="true">→</span></button>
+        </div>` : ''}</div>`;
+  }
+  async function render({ redraw = true } = {}) {
+    if (!S.el || !S.f) return;
+    const box0 = S.el.querySelector('[data-hfbox]');
+    const keepBox = !redraw && box0;
+    if (keepBox) { const b = document.createElement('div'); b.innerHTML = bar(); S.el.querySelector('.hr-crbar').replaceWith(b.firstElementChild); const nav = b.querySelector('.hr-fvnav'); const old = S.el.querySelector('.hr-fvnav'); if (nav && old) old.replaceWith(nav); return; }
+    S.el.innerHTML = bar();
+    const box = S.el.querySelector('[data-hfbox]');
+    box.innerHTML = `<p class="hr-fvwait"><span class="oc-pulse" aria-hidden="true"></span> ${esc(tf('loading'))}</p>`;
+    try {
+      const r = await drawFile(box, { kind: S.f.kind, url: fileUrl(ctx.classId, S.f.id), page: S.page, title: S.f.title });
+      if (r.pages !== S.pages) { S.pages = r.pages; render({ redraw: false }); }
+    } catch { box.innerHTML = `<p class="hr-emptynote">${esc(tf('cantDraw'))}</p>`; }
+  }
+  /** Open one of my files over the board. f: { id, title, kind, kept }; o.page, o.showing (it is on the class screen). */
+  function open(f, o = {}) {
+    if (!f || !f.id) return;
+    const was = S.f && S.f.id;
+    S.f = { ...f }; S.page = o.page || 1; S.pages = 1; S.showing = !!o.showing || (S.showing && was === f.id);
+    if (!S.el) {
+      S.el = document.createElement('div'); S.el.className = 'hr-croom hr-filescreen'; S.el.setAttribute('role', 'region'); S.el.setAttribute('aria-label', tf('label'));
+      S.el.addEventListener('click', onClick);
+      ctx.stage.appendChild(S.el); ctx.root.classList.add('hr-infile');
+    }
+    // (another file while one shows on the class screen: the class screen follows)
+    if (S.showing && was && was !== f.id) present({ fileId: f.id, page: 1 });
+    render();
+  }
+  function close() {
+    if (S.showing) present({ stop: true });
+    S.el?.remove(); S.el = null; S.f = null; S.showing = false;
+    ctx.root.classList.remove('hr-infile');
+  }
+  async function present(body) {
+    try { await api(`${base}/present`, { method: 'POST', body }); return true; } catch (e) { toast(e.message, { bad: true }); return false; }
+  }
+  async function go(step) {
+    const p = stepPage(S.page, step, S.pages); if (p === S.page) return;
+    S.page = p; render();
+    if (S.showing) present({ fileId: S.f.id, page: p });
+  }
+  async function onClick(e) {
+    const b = e.target.closest('[data-hf]'); if (!b || !S.f) return;
+    const k = b.dataset.hf;
+    if (k === 'next') go(1);
+    else if (k === 'prev') go(-1);
+    else if (k === 'close') close();
+    else if (k === 'screen') {
+      if (S.showing) { if (await present({ stop: true })) { S.showing = false; render({ redraw: false }); } }
+      else if (await present({ fileId: S.f.id, page: S.page })) { S.showing = true; render({ redraw: false }); toast(tf('shown')); }
+    } else if (k === 'keep') {
+      try { const r = await api(`${base}/files/${encodeURIComponent(S.f.id)}`, { method: 'POST', body: { keep: true } }); S.f.kept = !!r.file.kept; render({ redraw: false }); toast(tf('kept')); if (ctx.onLibrary) ctx.onLibrary(); } catch (err) { toast(err.message, { bad: true }); }
+    }
+  }
+  document.addEventListener('keydown', e => {
+    if (!S.el || !S.f || S.f.kind !== 'pdf' || e.target.closest('input, textarea, select, [contenteditable]')) return;
+    if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); go(1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
+  });
+  // My library's files (the drawer): open again; the drawer's Upload from your computer
+  document.addEventListener('click', e => {
+    const up = e.target.closest('[data-hrupload]'); if (up) { e.preventDefault(); pick(); return; }
+    const fb = e.target.closest('[data-hrfile]'); if (!fb) return;
+    e.preventDefault(); ctx.drawer('');
+    open({ id: fb.dataset.hrfile, title: fb.dataset.title || fb.textContent.trim(), kind: fb.dataset.kind, kept: true });
+  });
+  // shown on the class screen when the page opened (a reload): open it again here
+  if (ctx.present && ctx.present.file) open({ id: ctx.present.file, title: ctx.present.title, kind: ctx.present.kind, kept: !!ctx.present.kept }, { page: ctx.present.page, showing: true });
+  return { pick, open, upload, on: () => !!S.el };
+}

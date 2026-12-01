@@ -20,6 +20,7 @@ import * as ML from './my-library.js';
 import * as HO from './homeroom-handouts.js';
 import * as games from './games.js';
 import { SHELF_INFO } from '../learn.js';
+import * as HF from './hub-files.js';
 
 /** The library kinds the Hub lists, and their pick ids (a board, a worksheet and a quiz set are not picked: they open
  *  or host live, so their id is only a key). */
@@ -34,11 +35,15 @@ const MAX = 200;
  *    grades? ({ from, to }), updatedAt, and for a board, worksheet or quiz set: ref (its own id), openHref, tool? }].
  */
 export function hubLibrary(u, c, { t, locale = 'en' } = {}) {
-  if (!ML.hasLibrary(u) || !c) return [];
+  if (!c) return [];
+  // the teacher's own files kept in My library (services/hub-files.js): they open over the board, in any class
+  const files = HF.listMine(u).map(f => ({ id: `F:${f.id}`, kind: 'file', icon: f.kind === 'image' ? '🖼️' : f.kind === 'docx' ? '📝' : '📄', title: f.title,
+    kindLine: t ? t(`homeroom.files.kind.${f.kind}`) : f.kind, sub: `${t ? t(`homeroom.files.kind.${f.kind}`) : f.kind} file ${f.kind} upload`, updatedAt: f.at, file: { id: f.id, kind: f.kind } }));
+  if (!ML.hasLibrary(u)) return files;
   const opts = { limit: MAX, shared: false, ...(t ? { t } : {}), locale };
   const gameOk = new Map();
   const handable = id => { if (!gameOk.has(id)) gameOk.set(id, HO.handable(u, games.getGame(id))); return gameOk.get(id); };
-  const out = [];
+  const out = [...files];
   for (const kind of HUB_KINDS) {
     for (const it of ML.libraryOf(u, { ...opts, type: kind }).items) {
       if (it.readOnly) continue;
