@@ -1726,11 +1726,12 @@ function start() {
     if (sp.has('live')) {
       const lv = sp.get('live'); sp.delete('live'); liveAsked = true;
       try { history.replaceState(history.state, '', `${location.pathname}${sp.toString() ? `?${sp}` : ''}${location.hash}`); } catch { /* the address keeps it */ }
-      // (?live=room: the Oomba chat opened the room, already set up: its pill, never the setup layer)
-      if (lv === ROOM_ONLY) LGH.refresh(); else LGH.openSoon(liveHref(lv, D.classId));
+      // (?live=room: the Oomba chat opened the room, already set up: its host room, never the setup layer)
+      if (lv === ROOM_ONLY) LGH.room(); else LGH.openSoon(liveHref(lv, D.classId));
     }
-    // The Oomba chat opened a room for this class (public/js/companion.js 'oomba:live'): its pill now, the chat undisturbed.
-    document.addEventListener('oomba:live', e => { const d = e.detail || {}; if (!d.classId || d.classId === D.classId) LGH.refresh(); });
+    // The Oomba chat opened a room for this class, or its Open it in the Hub was tapped here (public/js/companion.js
+    // 'oomba:live'): the host room in the layer; the chat minimizes first (homeroom-livegame.js show, 'oomba:yield').
+    document.addEventListener('oomba:live', e => { const d = e.detail || {}; if (!d.classId || d.classId === D.classId) LGH.room(); });
   }
   // Open in Hub from the chat (?use=, 'oomba:hub') and My library's new builds, New first (public/js/homeroom-use.js)
   if (!AIDE) hubUse({ classId: D.classId, panel: $('hr-panel'), aide: AIDE, quiet: slug => PL.open(`quiet:${slug}`), setPick: p => { if (HUB && !HUB.overlay()) HUB.set('lessons', { save: false }); setPick(p); }, toolStart, stage: pick => stagePick({ id: pick }),

@@ -5396,7 +5396,7 @@
             "share": "Mi clase y cualquiera con el código",
             "own": "Esta actividad hace sus propias preguntas.",
             "doneHub": "La actividad en vivo de {class} está abierta en su Hub: los estudiantes se unen desde sus pupitres.",
-            "pill": "Toca En vivo arriba en el Hub para ver quién se unió y empezar.",
+            "pill": "La sala del anfitrión se abre en el Hub. La pastilla En vivo de arriba la vuelve a abrir.",
             "shared": "Cualquiera con el código también puede unirse: Compartir en el Hub muestra el código y el código QR.",
             "cannot": "Esa actividad no se puede hacer en vivo desde el chat. Pídeme una de las actividades en vivo."
           }

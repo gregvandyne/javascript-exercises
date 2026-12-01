@@ -221,10 +221,12 @@ export function liveHost(opts) {
   poll();
   /** open() once the class's game is known (at most a few seconds): ?live= on arrival. */
   const openSoon = href => Promise.race([firstPoll, new Promise(r => setTimeout(r, 4000))]).then(() => open(href));
-  /** A room opened elsewhere (the Oomba chat's live setup, ?live=room): asked for now, so its pill shows at once; the
-   *  layer stays closed (no setup over the chat). */
+  /** A room opened elsewhere (the Oomba chat's live setup, ?live=room, its Open it in the Hub): asked for now, then its
+   *  host room in the layer (never the setup: the room is already set up). show() makes the chat step aside first
+   *  ('oomba:yield'), so the layer never sits beside or under the open chat (the staging recheck, 1 Dec 2026). */
   const refresh = () => poll();
-  return { open, openSoon, refresh, paint, share, escape: () => { if (el && !el.hidden) { const box = el.querySelector('#hr-lgsharebox'); if (box && !box.hidden) { share(false); return true; } minimize(); return true; } return false; }, current: () => game, frame: () => frame };
+  const room = async () => { await poll(); if (game && game.ctl) restore(); };
+  return { open, openSoon, refresh, room, paint, share, escape: () => { if (el && !el.hidden) { const box = el.querySelector('#hr-lgsharebox'); if (box && !box.hidden) { share(false); return true; } minimize(); return true; } return false; }, current: () => game, frame: () => frame };
 }
 
 /**

@@ -5397,7 +5397,7 @@
             "share": "Meine Klasse und alle mit dem Code",
             "own": "Diese Aktivität stellt ihre eigenen Fragen.",
             "doneHub": "Die Live-Aktivität für {class} ist in ihrem Hub geöffnet: Die Schülerinnen und Schüler machen von ihrem Platz aus mit.",
-            "pill": "Tippen Sie oben im Hub auf Live, um zu sehen, wer dabei ist, und zu starten.",
+            "pill": "Der Host-Raum öffnet sich im Hub. Die Live-Pille oben öffnet ihn wieder.",
             "shared": "Auch alle mit dem Code können mitmachen: Teilen im Hub zeigt den Code und den QR-Code.",
             "cannot": "Diese Aktivität kann nicht aus dem Chat live gestartet werden. Bitten Sie mich stattdessen um eine der Live-Aktivitäten."
           }
