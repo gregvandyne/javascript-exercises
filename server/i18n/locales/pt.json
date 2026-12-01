@@ -9495,12 +9495,12 @@
       "s3": {
         "h": "Descreva, jogue, mude",
         "p": "A criança digita uma ideia com as próprias palavras. O Construtor pode fazer uma pergunta com ideias para tocar e responder, e então cria uma primeira versão que dá para jogar na hora. A criança decide o que mudar (“deixe mais difícil”) e recebe uma nova versão; cada mudança fica salva, então dá para voltar atrás.",
-        "alt": "O chat do Construtor da Oomba Academy: a criança pediu “Make it harder”, e o Construtor responde que a versão 2 de Star Catch está pronta, com uma pequena lista de coisas para testar."
+        "alt": "O chat do Construtor da Oomba Academy: a criança pediu “Make it harder”, e o Construtor responde que a versão 2 do seu Category Board está pronta e marcada como “Safe”, com uma pequena lista de coisas para testar."
       },
       "s4": {
         "h": "Privado até a criança decidir compartilhar",
-        "p": "Atividades novas são privadas. A criança pode compartilhar com amigos, e uma atividade para todos é verificado primeiro pelo Claude, com a nossa equipe olhando qualquer um sobre o qual ele tenha dúvida.",
-        "alt": "A janela “Publish your game” com três opções: Only me, Friends e Everyone, que diz que todos podem achar e jogar a atividade depois de uma verificação rápida de segurança."
+        "p": "Atividades novas são privadas. A criança pode compartilhar uma com os amigos, e só os amigos dela podem jogar. Cada versão que o Construtor faz passa antes por uma verificação de segurança.",
+        "alt": "A janela “Publish your activity” com duas opções: Only me e Friends, que diz que só a criança e os amigos dela na Oomba Academy podem jogar."
       },
       "s5": {
         "h": "Amigos só com um código",

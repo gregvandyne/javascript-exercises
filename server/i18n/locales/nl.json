@@ -9494,12 +9494,12 @@
       "s3": {
         "h": "Beschrijf het, speel het, verander het",
         "p": "Je kind typt een idee in eigen woorden. De Bouwer stelt misschien een vraag met ideeën om op te tikken, en bouwt dan een eerste versie die je kind meteen kan spelen. Je kind bepaalt wat er anders moet (“maak het moeilijker”) en krijgt een nieuwe versie; elke aanpassing wordt bewaard, dus je kind kan altijd terug.",
-        "alt": "De chat met de Bouwer van Oomba Academy: het kind heeft gevraagd “Maak het moeilijker”, en de Bouwer antwoordt dat versie 2 van Star Catch klaar is, met een kort lijstje dingen om te proberen."
+        "alt": "De chat met de Bouwer van Oomba Academy: het kind heeft gevraagd “Maak het moeilijker”, en de Bouwer antwoordt dat versie 2 van zijn Category Board klaar is en als veilig gemarkeerd, met een kort lijstje dingen om te proberen."
       },
       "s4": {
         "h": "Privé, tot je kind zelf iets deelt",
-        "p": "Nieuwe activiteiten zijn privé. Je kind kan ze delen met vrienden, en een activiteit voor iedereen wordt eerst gecontroleerd door Claude. Twijfelt Claude, dan kijkt ons team ernaar.",
-        "alt": "Het venster “Publiceer je activiteit” met drie keuzes: Alleen ik, Vrienden en Iedereen. Bij Iedereen staat dat iedereen de activiteit kan vinden en spelen na een korte veiligheidscontrole."
+        "p": "Nieuwe activiteiten zijn privé. Je kind kan er een delen met zijn vrienden, en alleen die vrienden kunnen hem spelen. Elke versie die de Bouwer maakt, krijgt eerst een veiligheidscontrole.",
+        "alt": "Het venster “Publiceer je activiteit” met twee keuzes: Alleen ik en Vrienden. Bij Vrienden staat dat alleen je kind en zijn vrienden op Oomba Academy de activiteit kunnen spelen."
       },
       "s5": {
         "h": "Vrienden alleen met een code",
