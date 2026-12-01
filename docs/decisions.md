@@ -19935,3 +19935,39 @@ searchGames and findLesson give (such as "Atlas Quest"):
   New strings `js.companion.card.alsoLive`, `js.companion.asg.cardNo`, `js.companion.asg.cardNeedsSet` in all 13
   locales. Tests: tests/unit/companion-activity-cards.test.js, companion-browser.test.js (the card's buttons),
   companion-assign-browser.test.js (Hand out of an Oomba activity in the Hub).
+
+## Chat: live setup in the chat (1 Dec 2026)
+
+The owner tapped Host live on an activity card in the Oomba chat on a phone: the Hub opened and its live setup ("Set up
+a live activity", Step 2 of 3 "Who is playing?") came up as a layer squeezed beside the chat, with the chat's input and
+footer under its Back and Next. The owner: "When I press host live, it takes me to the hub but the process for getting
+started is super wonky. Maybe we can just answer these questions in the chat?" And then: the setup sliding out over the
+chat is the disruptive part, so nothing should slide out when the action comes from the chat.
+- **The chat asks the setup questions itself.** doAction `hostLive` (services/companion-actions/live.js) is one card
+  (public/js/companion-live.js) with a few short steps of chips: which live activity (only when none was named), its
+  questions (the question bank's subject, level and number, or one of the teacher's ready question sets; an activity
+  that makes its own questions skips this), who is playing (the class when the teacher has several, the class only or
+  also anyone with the code, Most players up to the activity's own cap), teams (Off, 2, 3 or 4, and how they score;
+  only where the activity has teams), then the answers with Open the room and Cancel. The AI fills in only what the
+  teacher said (`game`, `gameId`, `topic`, `level`, `players`, `teams`, `scoring`); the card has the rest. Every word
+  and option comes from the server in the teacher's language.
+- **The same room as the Hub's form.** The form's field reading moved from routes/live.js to services/live-setup.js
+  (`sessionOpts`, `bankChoice`, `ownStarter`, `modeOpen`; the route re-exports them). The card's answers are read into
+  the form's own fields (`chatBody`, checked against the card's menu: only offered activities and sets, players 2 to
+  the cap, teams 0 or 2 to 4, scoring avg or sum, the teacher's own classes) and opened with `sessionOpts` and
+  `LS.createSession`, with the teacher's remembered settings as the form sends them (`formSettings`). A bad answer
+  leaves the card open (`liveSetup`: "Answer each question on the card first.") and opens nothing. "Anyone with the
+  code" is the Hub's Share (services/homeroom-livegame.js share). The teams chips stop at 4 on the card; the form's
+  teams row keeps 2 to 6.
+- **Host live on an activity card** (Open in Hub, then Host live; #830) is act `hostLiveCard` (services/companion.js):
+  the same setup card for that activity at once, without the AI; an activity that can't be played live says so.
+- **Opens in the Hub with no setup layer.** The done card's Open in the Hub is `/class/<id>/hub?live=room`: the Hub
+  shows the room's Live pill and opens no layer (public/js/homeroom.js `ROOM_ONLY`); on that class's Hub the chat's
+  `oomba:live` event does it in place and the chat stays open.
+- **No live layer over the chat.** The Hub's own Host live keeps its setup wizard, but opening the live layer sends
+  `oomba:yield` first and the chat minimizes (public/js/homeroom-livegame.js show, public/js/companion.js); on a phone
+  the bubble and its tuck are hidden while the layer is open (public/css/companion.css), so they never cover its Back
+  and Next. Back to the Hub brings them back.
+- **Guidance.** The prompt's live line ("Hosting live from the chat"), hostLive's description and params, the host-live
+  how-to (action hostLive). New strings `js.companion.act.live.setup.*` and `js.companion.err.liveSetup` in all 12
+  locales (en-GB uses en). Tests: tests/unit/companion-live-setup.test.js.

@@ -16,6 +16,9 @@ Oomba really does, so the two move in sync.
     vocabulary is activity, lesson plan, worksheet.
   - live games: they start only in a class's Hub (its live layer); /live and every Host live link redirect there
     (docs/decisions.md "Live games start in the Hub"), so guidance never sends a teacher to a Live page or tab.
+    From the chat, hostLive's card asks the setup questions itself (activity, questions, who can join, most players,
+    teams, scoring) and opens the room in the Hub with no setup layer; the Hub's live layer never covers the open chat
+    (docs/decisions.md "Chat: live setup in the chat (1 Dec 2026)").
   - the Hub is free for every teacher, but the Oomba chat is a Teacher plan feature (services/companion-settings.js
     companionFor). Hub guidance and help a teacher without the chat can read never promise Oomba: where they say "ask
     Oomba", say it is part of the Teacher plan (the chat's own prompt only answers people who have it).
