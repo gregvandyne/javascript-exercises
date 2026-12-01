@@ -33,6 +33,7 @@ const HT = await import('../../server/services/homeroom-tools.js');
 const M = await import('../../server/services/manipulatives.js');
 const L = await import('../../server/services/lessons.js');
 const MT = await import('../../server/services/manip-tasks.js');
+const AT = await import('../../server/services/homeroom-attendance.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
 
@@ -189,6 +190,9 @@ test('M1: on a phone the player is the whole screen under one bar, and the board
 test('M3 and M4: a set assigned from Manipulatives on the desk and the board; look shows its board and question, nothing after Back', { timeout: 280000 }, async t => {
   if (skip) return t.skip(skip);
   H.setLive(teacher, cls, 'start');
+  // Ada is in the room (marked Here): look shows only the screen of a student in the room or who said Allow
+  // (services/homeroom-watch.js seeOf; docs/decisions.md "Hub privacy: aides, notebooks, watching")
+  assert.ok(AT.mark(teacher, cls, ada.id, 'present').ok);
   const a = MT.assign(teacher, { classId: cls.id, tasks: ['pattern-blocks/cover-the-hexagon'], count: 2 });
   assert.ok(a.ok, a.code);
   const T = await open(teacher, board(), LAPTOP);
