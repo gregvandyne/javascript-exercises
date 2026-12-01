@@ -42,6 +42,17 @@ const hostLink = (u, classId, sid, t) => {
   const c = S.getClass(classId);
   return c && hubFor(u, c) ? { href: `/class/${encodeURIComponent(c.id)}/hub?live=room`, label: t('js.companion.act.live.host.openHub'), primary: true } : { href: `/live/host/${encodeURIComponent(sid)}`, label: t('js.companion.act.live.host.open'), primary: true };
 };
+/** The room's setup as the done card says it: "Brain Board · A bit of everything · Ages 6–7", then "Most players: 10"
+ *  and the teams (read back from the room when it was opened). */
+function setupLines(st, t) {
+  if (!st) return [];
+  const bank = pickerFor(t.locale || 'en');
+  const subj = st.subject ? (st.subject === 'mixed' ? bank.mixed : (bank.subjects.find(x => x.id === st.subject) || {}).name || '') : '';
+  const lvl = st.level ? (bank.levels.find(x => x.id === st.level) || {}).name || '' : '';
+  const first = [st.title, subj, lvl, st.count ? `${t('live.bankUi.count')}: ${st.count}` : ''].filter(Boolean).join(' · ');
+  const second = [`${t('live.landing.maxPlayers')}: ${st.max}`, st.teams ? `${t('live.team.heading')}: ${st.teams} · ${t(st.scoring === 'sum' ? 'live.team.scoringSum' : 'live.team.scoringAvg')}` : ''].filter(Boolean).join(' · ');
+  return [first, second].filter(Boolean);
+}
 const has = v => (typeof v === 'string' && v.trim() !== '') || typeof v === 'number';
 
 export default [
@@ -148,13 +159,17 @@ export default [
       // Remembered for next time, as the form remembers it (where the questions came from; a quick room's pick).
       if (r.body.set) { try { ST.saveBankPref(u.id, { set: r.body.set, subject: r.body.bankSubject, level: r.body.bankLevel, count: r.body.bankCount, ...(r.body.bankBoard ? { board: r.body.bankBoard } : {}) }); } catch { /* not important */ } }
       const back = LS.get(o.session.id);
-      return { ok: true, landed: !!back && back.phase !== 'ended' && back.classId === r.c.id, done: { classId: r.c.id, sid: o.session.id, hub: !!hubFor(u, r.c), share: !!r.share }, undo: { sid: o.session.id } };
+      return { ok: true, landed: !!back && back.phase !== 'ended' && back.classId === r.c.id, done: { classId: r.c.id, sid: o.session.id, hub: !!hubFor(u, r.c), share: !!r.share,
+        // (what the room was made with, read back from the room itself: the card's lines say it, so the teacher sees the
+        // room has their picks; the staging recheck, 1 Dec 2026)
+        setup: { title: back ? back.title : '', ...(r.body.set === 'bank' ? { subject: r.body.bankSubject, level: r.body.bankLevel, ...(r.pick.mode === 'board' ? {} : { count: r.body.bankCount }) } : {}),
+          max: back ? back.settings.maxPlayers : r.body.maxPlayers, teams: back && back.teams && back.teams.on ? back.teams.n : 0, scoring: back && back.teams && back.teams.on ? back.teams.scoring : null } }, undo: { sid: o.session.id } };
     },
     // Chat audit 3: a room's results are saved when it is played and ended (classlive-results.js save), and the
     // Progress page shows an open room meanwhile. The card says so, and where the room is now.
     doneView: (u, d, t) => {
       const hub = d.hub && hubFor(u, S.getClass(d.classId));
-      return { lines: [t(hub ? 'js.companion.act.live.setup.doneHub' : 'js.companion.act.live.host.done', { class: className(d.classId) }), ...(hub ? [t('js.companion.act.live.setup.pill')] : []), ...(d.share ? [t('js.companion.act.live.setup.shared')] : []), t('js.companion.act.live.host.results')],
+      return { lines: [t(hub ? 'js.companion.act.live.setup.doneHub' : 'js.companion.act.live.host.done', { class: className(d.classId) }), ...setupLines(d.setup, t), ...(hub ? [t('js.companion.act.live.setup.pill')] : []), ...(d.share ? [t('js.companion.act.live.setup.shared')] : []), t('js.companion.act.live.host.results')],
         links: [hostLink(u, d.classId, d.sid, t), { href: `/class/${encodeURIComponent(d.classId)}/progress#live-games`, label: t('js.companion.act.live.host.progress') }] };
     },
     // Only a room nobody has started yet: a game being played is ended on the host page.

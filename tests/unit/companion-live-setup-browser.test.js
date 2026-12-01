@@ -43,7 +43,7 @@ CO.hooks.create = async p => {
   const last = p.messages.at(-1);
   const fresh = last.role === 'user' && (typeof last.content === 'string' || last.content.some(c => c.type === 'text'));
   const words = JSON.stringify(last.content);
-  const r = fresh && /host a live/i.test(words) ? { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu_live', name: 'doAction', input: { action: 'hostLive', params: {} } }] }
+  const r = fresh && /host a live/i.test(words) ? { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'tu_live', name: 'doAction', input: { action: 'hostLive', params: /quiz/i.test(words) ? { game: 'board', topic: 'math', level: 'a10', players: '40' } : {} } }] }
     : { stop_reason: 'end_turn', content: [{ type: 'text', text: 'Answer the questions on the card, then tap Open the room.' }] };
   return { model: p.model, usage: { input_tokens: 5, output_tokens: 5 }, ...r };
 };
@@ -71,7 +71,7 @@ async function phone() {
 }
 const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: path.join(SHOTS, name) }); };
 
-test('phone: the chat asks the live setup on its card and opens the room in the Hub with no layer; the chat stays open', { skip, timeout: 120000 }, async () => {
+test('phone: the chat asks the live setup on its card and opens the room in the Hub: its host room, never the wizard; the chat steps aside', { skip, timeout: 120000 }, async () => {
   const { ctx, page, errors } = await phone();
   await page.goto(`${BASE}/class/${cls.id}/hub`);
   await page.waitForSelector('#oc:not([hidden])', { timeout: 15000 });
@@ -99,12 +99,12 @@ test('phone: the chat asks the live setup on its card and opens the room in the 
   // No sideways scroll on the phone.
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1));
   await page.locator('.oc-lv [data-act="actionDo"]').last().click();
-  await page.waitForFunction(() => !!document.getElementById('hr-lgpill'), null, { timeout: 15000 });
+  // The host room (never the setup wizard) opens in the Hub's layer and the chat steps aside (the staging recheck).
+  await page.waitForSelector('.hr-liveplayer:not([hidden])', { timeout: 15000 });
   const s = LS.hostSession(teacher.id);
   assert.ok(s && s.classId === cls.id && s.teams.on && s.teams.n === 2, 'the room as set up');
-  // No live layer slid out; the chat is still open.
-  assert.equal(await page.locator('.hr-liveplayer:not([hidden])').count(), 0, 'no layer');
-  assert.ok(await page.evaluate(() => document.body.classList.contains('oc-on')), 'the chat stays open');
+  await page.waitForFunction(sid => (document.querySelector('.hr-liveframe')?.getAttribute('src') || '').startsWith(`/live/host/${sid}`), s.id, { timeout: 10000 });
+  await page.waitForFunction(() => !document.body.classList.contains('oc-on'), null, { timeout: 5000 });
   await shot(page, 'chat-live-setup-done-phone.png');
   assert.deepEqual(errors, []);
   LS.endSession(s.id, 'ended');
@@ -120,5 +120,59 @@ test('phone: the Hub\'s own live layer with the chat open: the chat minimizes fi
   assert.equal(bubble, 'none', 'no bubble over the layer on a phone');
   await shot(page, 'hub-live-layer-chat-minimized-phone.png');
   assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+// Staging recheck (1 Dec 2026): "host a live quiz" on a phone in the class's Hub. The Ready summary must read exactly
+// the picks (it read "Math · Ages 10–11 · 40" for A bit of everything, Ages 6–7, 10 players), the room must be made
+// with them, and Open the room on the Hub must open the host layer with the chat minimized; "Open it in the Hub" works.
+test('phone, on the Hub: the summary is the picks, the room uses them, and the host layer opens with the chat minimized', { skip, timeout: 120000 }, async () => {
+  const { ctx, page, errors } = await phone();
+  await page.goto(`${BASE}/class/${cls.id}/hub`);
+  await page.waitForSelector('#oc:not([hidden])', { timeout: 15000 });
+  const taps = []; page.on('request', r => { if (r.url().endsWith('/api/companion/chat/act') && r.method() === 'POST') { try { const b = JSON.parse(r.postData() || '{}'); if (b.act === 'actionDo') taps.push(JSON.parse(b.value)); } catch { /* */ } } });
+  await page.fill('#oc-in', 'host a live quiz');
+  await page.keyboard.press('Enter');
+  const card = () => page.locator('.oc-lv').last();
+  await card().waitFor({ timeout: 15000 });
+  const step = async () => card().getAttribute('data-lvstep');
+  const tapChip = async (k, v) => { await card().locator(`[data-olv="${k}"][data-v="${v}"]`).tap(); assert.equal(await card().locator(`[data-olv="${k}"][data-v="${v}"]`).getAttribute('aria-pressed'), 'true', `${k}=${v} picked`); };
+  const next = async () => card().locator('[data-olv="next"]').tap();
+  if (await step() === 'play') { await tapChip('pick', 'mode:board'); await next(); }
+  assert.equal(await step(), 'questions');
+  await tapChip('subject', 'mixed'); await tapChip('level', 'a6');
+  await next();
+  assert.equal(await step(), 'who');
+  await tapChip('max', '10');
+  await next();
+  if (await step() === 'teams') { await tapChip('teams', '0'); await next(); }
+  assert.equal(await step(), 'ready');
+  const summary = await card().locator('.oc-lvrows').innerText();
+  assert.match(summary, /A bit of everything · Ages 6/, summary);
+  assert.doesNotMatch(summary, /Math|Ages 10/, summary);
+  assert.match(summary, /Most players\s+10\b/, summary);
+  await shot(page, 'chat-live-ready-picks-phone.png');
+  await card().locator('[data-act="actionDo"]').click();
+  // The host layer opens by itself; the chat steps aside (minimized, its bubble hidden on a phone).
+  await page.waitForSelector('.hr-liveplayer:not([hidden])', { timeout: 15000 });
+  await page.waitForFunction(() => !document.body.classList.contains('oc-on'), null, { timeout: 5000 });
+  assert.equal(await page.evaluate(() => { const b = document.querySelector('#oc-root>.oc-bubble'); return b ? getComputedStyle(b).display : 'none'; }), 'none');
+  const s = LS.hostSession(teacher.id);
+  assert.ok(s && s.classId === cls.id, 'the room is open');
+  assert.equal(s.settings.maxPlayers, 10, 'the room has the picked most players');
+  assert.equal(taps.length, 1);
+  assert.equal(taps[0].subject, 'mixed'); assert.equal(taps[0].level, 'a6'); assert.equal(taps[0].max, 10);
+  // The chat's done card says what the room was made with: the picks, read back from the room.
+  const chat = await page.evaluate(async () => (await (await fetch('/api/companion/chat')).json()).chat);
+  const lines = chat.turns.at(-1).change.lines.join('\n');
+  assert.match(lines, /A bit of everything · Ages 6/); assert.match(lines, /Most players: 10\b/);
+  await shot(page, 'chat-live-host-layer-phone.png');
+  // Back to the Hub, then the chat's "Open it in the Hub": the host layer again.
+  await page.locator('.hr-liveplayer [data-lg="min"]').click();
+  await page.locator('#oc-root>.oc-bubble').click();
+  await page.locator('#oc a[href*="/hub?live=room"]').last().click();
+  await page.waitForSelector('.hr-liveplayer:not([hidden])', { timeout: 10000 });
+  assert.deepEqual(errors, []);
+  LS.endSession(s.id, 'ended');
   await ctx.close();
 });
