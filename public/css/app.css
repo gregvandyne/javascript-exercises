@@ -2006,6 +2006,30 @@ a.cmap-row:hover .cmap-k{text-decoration:underline}
 .shelf-game .mg-actions{display:flex;flex-direction:column;gap:8px;align-items:stretch}
 .shelf-game .mg-row{display:flex;gap:8px;justify-content:flex-end;align-items:center;flex-wrap:wrap}
 .shelf-game .mg-row svg{flex:none}
+/* The rows fit their own list, not the window (the owner, 1 Dec 2026: with the Oomba chat docked on a 1440 screen the
+   class page's rows were squeezed until "Rounding to the Nearest Ten" broke a letter or two a line). Two causes: the
+   actions' column took all it wanted and left the title almost nothing, and h3's overflow-wrap:anywhere let the title
+   shrink to one letter. Now the title never breaks inside a word (break-word only splits a word longer than the line),
+   keeps at least 12rem beside the buttons, and where the list is narrow (the chat open, a tablet) Play, Assign and ⋯
+   drop under the title, left-aligned, on a line of their own; narrower still they take the row's whole width. The phone
+   rules below (max-width:820px) still win on a phone. */
+.shelf-games,.ml-list{container:rows / inline-size}
+.shelf-game .mg-body h3,.shelf-game .mg-body h3 a{overflow-wrap:break-word;word-break:normal}
+.mygame.shelf-game{grid-template-columns:72px minmax(12rem,1fr) auto}
+.mygame.shelf-game:has(> .gfo-grip){grid-template-columns:32px 72px minmax(12rem,1fr) auto}
+@container rows (max-width:767px){
+  .mygame.shelf-game{grid-template-columns:72px minmax(0,1fr);row-gap:10px}
+  .mygame.shelf-game:has(> .gfo-grip){grid-template-columns:32px 72px minmax(0,1fr)}
+  .shelf-game .mg-actions{grid-column:-2/-1}
+  .shelf-game .mg-row{justify-content:flex-start}
+}
+@container rows (max-width:599px){
+  .shelf-game .mg-actions{grid-column:1/-1}
+  /* a button wider than the line wraps its label (still 44px tall at least) rather than run off the row */
+  .shelf-game .mg-row>.btn,.shelf-game .mg-row>.shelf-pop{flex:0 1 auto;min-width:0}
+  .shelf-game .mg-row>.btn,.shelf-game .mg-row>.shelf-pop>summary.btn{white-space:normal;text-align:center;line-height:1.2;padding-block:6px}
+  .shelf-game .mg-row>.shelf-menu{flex:none}
+}
 .shelf-done{display:inline-flex;align-items:center;justify-content:center;gap:4px;min-height:44px;padding:0 14px;border-radius:999px;background:var(--ok-bg);color:var(--text);font-weight:800;white-space:nowrap}
 .shelf-menu,.shelf-pop{position:relative}
 .shelf-more{min-width:44px;padding:0 10px;color:var(--text)}
@@ -2300,6 +2324,17 @@ body.is-ml-dragging :is([data-drop-folder],[data-ml-drop],[data-ml-drop-new]).is
   .ml-thumb.coverart{--art:1.35rem}
   .ml-none{padding:8px 16px 16px}
   .ml-foot{padding:12px 16px}
+}
+/* The toggle (Assign, Start live) and ⋯ are one group (game-shelf.js mlRow), centred in the row, the same 44px height.
+   Where the list is narrow (a phone, the Oomba chat open) a row with a toggle puts the group under the text,
+   left-aligned and still together, so the title keeps the row's width; a row with only ⋯ (or ↑/↓) keeps it at the end. */
+.ml-acts>.ml-tform{display:flex}
+/* the title wraps between words (two lines at most) beside the group, never mid-word and never cut to "Word detectives: s…" */
+.ml-name{white-space:normal;overflow-wrap:break-word;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2}
+@container rows (max-width:519px){
+  .ml-row:has(.ml-toggle){grid-template-columns:auto minmax(0,1fr);row-gap:8px}
+  .ml-row:has(.ml-toggle):has(>.gfo-grip){grid-template-columns:auto auto minmax(0,1fr)}
+  .ml-row:has(.ml-toggle)>.ml-acts{grid-column:-2/-1;justify-content:flex-start;flex-wrap:wrap}
 }
 
 /* ---- Folders: drag to reorder (public/js/reorder.js) and Save to folder in a pop-up (public/js/folder-save.js). */
