@@ -178,17 +178,24 @@ export function classRoom(ctx) {
   // ---------------------------------------------------------------- start, end
   /** Start with my class: the tool on every desk (its room), then the board becomes the room. Another tool's room on
    *  every desk asks first, and is taken off (ended, work kept) before this one starts. */
+  // p.fromBoard: one of the teacher's saved boards (docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec 2026)"):
+  // the room starts with it in the teacher's area (services/homeroom-tools.js handOutTool fromBoard); a room of this tool
+  // that runs already has its teacher's area replaced, so that is asked first.
   async function start(p) {
     const slug = p.id.replace(/^T:manip:/, ''), run = ctx.tools().find(x => !x.ids && x.tool !== slug) || null;
     if (run && !(await ask({ title: tt('swapTitle', { next: p.title }), text: tt('swapText', { tool: run.title, next: p.title }), ok: tt('swapOk', { next: p.title }) }))) return;
+    const same = p.fromBoard ? ctx.tools().find(x => x.tool === slug && x.open) || null : null;
+    if (same && !(await ask({ title: tt('loadTitle', { board: p.title }), text: tt('loadText', { tool: same.title, board: p.title }), ok: tt('loadOk') }))) return;
     try {
       if (run) { S.gone.add(run.session); ctx.onHo(await api(api2(`handouts/${encodeURIComponent(run.id)}/remove`), { method: 'POST', body: {} })); }
       let x = wholeOf(slug);
-      if (!x) {
+      if (!x || p.fromBoard) {
         // (the same tool already on every desk becomes the board's, its room and squares kept: homeroom-tools.js)
-        const r = await api(api2('handouts'), { method: 'POST', body: { tool: slug, to: { kind: 'all' }, instructions: '', board: true } });
+        const r = await api(api2('handouts'), { method: 'POST', body: { tool: slug, to: { kind: 'all' }, instructions: '', board: true, ...(p.fromBoard ? { fromBoard: p.fromBoard } : {}) } });
         ctx.onHo(r); x = wholeOf(slug); toast(r.toast);
       }
+      // (a room already on the board shows the board it was given afresh)
+      if (x && p.fromBoard && S.x && S.x.session === x.session) hide({ quiet: true });
       if (x) { ctx.drawer(''); S.gone.delete(x.session); show(x, { fit: true }); }
     } catch (e) { toast(e.message, { bad: true }); }
   }

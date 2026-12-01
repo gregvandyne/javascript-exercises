@@ -90,7 +90,8 @@ Teachers the Hub is not on for (HOMEROOM off, or not on HOMEROOM_USERS) keep tod
 - The Lessons drawer (the old left panel; Activities on the rail): Hand out to (Whole class, groups), Find lessons
   (one search box and Select, no filter chips or grade menu: the search finds by name, subject, grade and kind, like
   "math grade 3", "live", "tools", "my", "lesson plan"; docs/decisions.md "Hub: the Lessons drawer is search only";
-  My library lists everything the teacher made that the Hub can use, saved boards and worksheets with Open;
+  My library lists everything the teacher made that the Hub can use, a saved board or a worksheet picked like a
+  teaching tool, and a build the Oomba chat just made first with a New tag until it is used;
   cards in two columns: Games, Live games, Teaching tools, then Lessons and lesson plans with + Build a lesson plan),
   Reading, Class flow (brain break, note, timer, used right away), Board tools.
 - **My desk** (the teacher's own desk on the board, under the teacher's area): the teacher drops or tap-places any lesson,
@@ -152,6 +153,12 @@ ends; the projector view shows the game's host screen while it runs.
   desks come back. The projector shows the room's teacher's area. A group or a single desk gets a tool as before.
 - **Figures, Show on my screen**: one of the teacher's worksheets, one question at a time, full size on the board and
   the projector, with Show answer and Hand out (Assign to class).
+- **Saved boards and worksheets** (docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec 2026)"): a saved board
+  in My library gets a tool's bar (Start with my class, Hand out, Full page); Start with my class opens its tool's room
+  with the board in the teacher's area, its steps as the room's deck (services/manipulatives.js loadBoard; a room that
+  runs asks first). A worksheet gets Show on my screen, Hand out (Figures' Assign, to these students) and My desk.
+- **Open in Hub from the Oomba chat**: a build card's Open in Hub does the same from the chat, in place on the class's
+  Hub ('oomba:hub'), else the Hub opens with ?use=<kind>:<id>:<how> (public/js/homeroom-use.js).
 
 ## Handouts, lessons and lesson plans
 

@@ -226,10 +226,11 @@ test('My library: saved boards and a worksheet with the activity, See all, Open,
   await T.page.click(`${L} [data-cseeall]`);
   const every = (await cards(T.page, L)).map(x => x.t);
   for (const x of ['How Many Beads?', 'Place Value Disks', 'Two-Color Counters', 'Angles in triangles', 'Comet Count']) assert.ok(every.includes(x), `${x} in ${every}`);
-  // each with its kind's label, and Open on a board goes to the board
-  const card = `${L} a[data-board="${beads}"]`;
-  assert.equal(await T.page.getAttribute(card, 'href'), `/manipulatives#board/${beads}`);
-  assert.match(await T.page.textContent(card), /How Many Beads\?.*Board · Rekenrek.*Open/s);
+  // each with its kind's label; a board is picked like a teaching tool, its Full page the board's own page
+  // (docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec 2026)")
+  const card = `${L} [data-hritem="B:${beads}"]`;
+  assert.equal(await T.page.getAttribute(card, 'data-full'), `/manipulatives#board/${beads}`);
+  assert.match(await T.page.textContent(card), /How Many Beads\?.*Board · Rekenrek/s);
   assert.equal(await T.page.getAttribute(card, 'data-tool'), 'rekenreks');
   await T.page.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), card);
   await shot(T.page, '1280-library');
@@ -245,10 +246,12 @@ test('My library: saved boards and a worksheet with the activity, See all, Open,
   assert.ok((await find('worksheet')).includes('Angles in triangles'));
   assert.ok((await find('my board')).length === 3, 'every word: my boards');
   await search(T.page, P, 'board'); await shot(T.page, '1280-search-board');
-  // a tap on Open goes to the board
+  // a tap picks it: the tool bar, Start with my class and its Full page
   await search(T.page, P, 'beads');
-  await Promise.all([T.page.waitForURL(/\/manipulatives/), T.page.click(card)]);
-  assert.match(T.page.url(), new RegExp(`/manipulatives#board/${beads}$`));
+  await T.page.click(card);
+  await T.page.waitForSelector('#hr-givebar [data-hr="toolstart"]');
+  assert.equal(await T.page.getAttribute('#hr-givebar .hr-givefull', 'href'), `/manipulatives#board/${beads}`);
+  await T.page.click('#hr-givebar [data-hr="unpick"]');
   assert.deepEqual(T.errors, []);
   await T.ctx.close();
   // the phone's sheet: the same cards, found the same way

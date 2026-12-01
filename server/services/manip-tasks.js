@@ -139,14 +139,14 @@ export function makeAssignment(u, c, { tasks, count, students = [], dueAt = null
 }
 const day = v => { if (v === null || v === undefined || v === '') return null; const s = String(v); return /^\d{4}-\d{2}-\d{2}$/.test(s) && Number.isFinite(Date.parse(`${s}T00:00:00Z`)) ? s : undefined; };
 /** Assign from the Manipulatives page (the whole class): { classId, tasks, count, opensAt, dueAt }. */
-export function assign(u, { classId, tasks, count, opensAt = null, dueAt = null } = {}) {
+export function assign(u, { classId, tasks, count, opensAt = null, dueAt = null, students = [] } = {}) {
   if (!M.canHost(u)) return fail('notFound');
   const c = S.getClass(String(classId || ''));
   if (!canAssignTo(u, c)) return fail('noClass');
   const o = day(opensAt), d = day(dueAt);
   if (o === undefined || d === undefined) return fail('badDate');
   if (o && d && d < o) return fail('dueBeforeOpen');
-  return makeAssignment(u, c, { tasks, count, dueAt: d, opensAt: o });
+  return makeAssignment(u, c, { tasks, count, dueAt: d, opensAt: o, students: Array.isArray(students) ? students : [] });
 }
 /** The set's lesson page link for a student (the Manipulatives page opens it). */
 export const hrefOf = (clId, stepId) => `/manipulatives#set/${encodeURIComponent(clId)}/${encodeURIComponent(stepId)}`;

@@ -1958,3 +1958,6 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
 /* A Manipulatives tool or Figures picked (its bar: Start with my class or Show on my screen): the drawer's Whole class
    chip and the tap hint step aside (public/js/homeroom.js renderGivebar). */
 .hr-toolpick #hr-groupchips [data-hrto="all"],.hr-toolpick #hr-givehint{display:none}
+/* A build the Oomba chat just made, first in My library until it is first used (public/js/homeroom-use.js). */
+.hr-cc[data-made] .hr-ccard{box-shadow:inset 0 0 0 3px #FFD23F}
+.hr-ctag.hr-newtag{background:#FFD23F;color:#141414}

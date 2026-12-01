@@ -2486,7 +2486,12 @@
       "lib": {
         "notMine": "我的圖書館裡的活動和教案會發到學生的桌上。請點一張桌子、一個小組或全班。",
         "planEyebrow": "教案 · 來自「總覽」",
-        "planLead": "它會照「總覽」裡的樣子到他們桌上：每個步驟依序進行，按教案的方式評分。"
+        "planLead": "它會照「總覽」裡的樣子到他們桌上：每個步驟依序進行，按教案的方式評分。",
+        "boardNotMine": "儲存的板子會發到學生桌上，或和全班一起開始。「完整頁面」會為你開啟。",
+        "sheetTitle": "要發下「{title}」嗎？",
+        "sheetText": "會以作業發給 {who}。可以在「已指派」收回。",
+        "sheetOk": "發下去",
+        "noLive": "目前無法在這裡開始現場活動。"
       },
       "hub": {
         "rail": {
@@ -4885,7 +4890,17 @@
         "planFull": "那天的計畫已經滿了。請先拿掉一個部分。",
         "needText": "請先寫幾個字。",
         "areaFull": "老師區已經有 12 張便條了。請先移除一張。",
-        "already": "這已經做好了。"
+        "already": "這已經做好了。",
+        "alreadyAssigned": "這個班級已經有這項指派，所以沒有重複指派。",
+        "someStudents": "書會指派給全班。請選「全班」。",
+        "badTarget": "這個小組已不在這個班級。請重新選擇。",
+        "emptyGroup": "這個小組目前沒有人。請選別的小組。",
+        "notInClass": "你選的學生有人已不在這個班級。請重新選擇。",
+        "noStudents": "請至少選一位學生。",
+        "tooMany": "一張卡片選不了這麼多學生。請選全班或一個小組。",
+        "badDate": "這個日期不存在。請選別的日期。",
+        "publishFirst": "這個活動還沒有分享給這個班級。",
+        "notAssigned": "無法指派，所以沒有任何變更。"
       },
       "quoteN": "第 {n} 題:{text}",
       "questionN": "第 {n} 題",
@@ -5453,7 +5468,8 @@
           "assign": "指派",
           "gradeShort": "{g} 年級",
           "cannot": "現在無法修改，所以沒有任何改變。"
-        }
+        },
+        "cancel": "取消"
       },
       "job": {
         "started": "{count, plural, other {正在製作中：完成後，下方的卡片會自動顯示內容。}}",
@@ -6976,7 +6992,109 @@
       "add": "新增",
       "chipLabel": "{tool}:切換工具、完整頁面等",
       "roomLabel": "{tool},全班一起",
-      "dockLabel": "{tool}控制項"
+      "dockLabel": "{tool}控制項",
+      "loadTitle": "要載入「{board}」嗎？",
+      "loadText": "{tool} 正在和全班使用。你儲存的板子 {board} 會取代你區域裡現在的內容。學生的方格不會變。",
+      "loadOk": "載入我的板子"
+    },
+    "companion-assign": {
+      "title": "指派「{title}」",
+      "kind": {
+        "sheet": "學習單",
+        "test": "測驗",
+        "board": "教具練習",
+        "lesson": "教案",
+        "game": "活動",
+        "book": "書",
+        "grammar": "Grammar Lab"
+      },
+      "questions": "{count} 題",
+      "who": {
+        "q": "給誰？",
+        "all": "全部 {count} 位學生",
+        "class": "全班",
+        "group": "{name}（{count} 位學生）",
+        "some": "{count} 位學生",
+        "noGroup": "你選的小組"
+      },
+      "seg": {
+        "all": "全班",
+        "allN": "{count} 位學生",
+        "group": "一個小組",
+        "groupN": "{count} 個小組",
+        "some": "選擇學生",
+        "any": "{count} 人中選",
+        "picked": "已選 {count} 人"
+      },
+      "group": {
+        "q": "哪個小組？"
+      },
+      "students": {
+        "q": "哪些學生？",
+        "find": "搜尋學生"
+      },
+      "unnamed": "小組",
+      "due": {
+        "q": "截止日",
+        "optional": "（可不填）",
+        "none": "不設截止日",
+        "pick": "選一天"
+      },
+      "class": {
+        "q": "哪個班級？"
+      },
+      "see": {
+        "lead": "學生會看到：",
+        "who": "{class} 的{who}。",
+        "after": "按下「指派」前不會指派任何東西。"
+      },
+      "bookWhole": "書會指派給全班。",
+      "gcWhole": "Google Classroom 只接受全班作業，所以這份不會發布到那裡。",
+      "share": "還沒有分享給 {class}。按「指派」只會分享給 {class}（不會分享給所有人），然後指派。",
+      "assign": "指派",
+      "cancel": "取消",
+      "err": {
+        "pickGroup": "請先選一個小組。",
+        "pickStudents": "請至少選一位學生。",
+        "pickDay": "請選一天，或選「不設截止日」。"
+      },
+      "done": {
+        "title": "已指派給 {class} 的{who}",
+        "all": "全班",
+        "due": "截止：{day}",
+        "see": "在「已指派」查看"
+      },
+      "hub": {
+        "btn": "在 Hub 開啟",
+        "in": "在 {class} 的 Hub",
+        "noClass": "請先建立班級：每個班級都有自己的 Hub。",
+        "sheet": {
+          "show": "在我的螢幕上顯示",
+          "showText": "全班一次看到一題，答案會先藏起來。",
+          "hand": "發下去",
+          "handText": "全班、一個小組或幾張桌子。",
+          "keep": "留著稍後用",
+          "keepText": "會放在 Hub 的「我的桌子」上。"
+        },
+        "board": {
+          "start": "和全班一起開始",
+          "startText": "你的板子會變成教室，每張桌子都會收到。",
+          "hand": "發下去",
+          "handText": "給一個小組或幾張桌子，在工具的教室裡。",
+          "full": "完整頁面",
+          "fullText": "在專屬頁面開啟這塊板子。"
+        },
+        "game": {
+          "hand": "發下去",
+          "handText": "全班、一個小組或幾張桌子。",
+          "live": "現場主持",
+          "liveText": "在班級螢幕上和大家一起玩。"
+        }
+      }
+    },
+    "homeroom-use": {
+      "new": "新",
+      "notHere": "這個班級的 Hub 裡沒有它。請到「我的資料庫」找找。"
     }
   },
   "favorites": {
@@ -17245,7 +17363,8 @@
       "noTools": "操作教具目前無法使用。",
       "noPlanHere": "這份教案無法在這個班級發放。",
       "planInClass": "這份教案已經在這個班級裡。請到班級頁面修改。",
-      "emptySheet": "這份學習單還沒有題目。"
+      "emptySheet": "這份學習單還沒有題目。",
+      "noBoard": "這塊儲存的板子已經不在了，或屬於其他工具。"
     },
     "live": "直播中",
     "desk": {

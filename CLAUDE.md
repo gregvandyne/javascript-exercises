@@ -26,6 +26,10 @@ Oomba really does, so the two move in sync.
     my class makes the board its live room and puts it on every desk, its controls in the dock, End, back to desks to
     finish; Figures' Show on my screen shows a worksheet one question at a time. Guidance never sends a teacher to a
     separate page to show a tool to the class.
+  - the chat's Assign card and Open in Hub (docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec 2026)"): every
+    assign from the chat is one card where the teacher picks who (Whole class, a group, some students) and a due day;
+    Cancel takes the card away; names never reach the AI. Build cards have Open in Hub; guidance points there instead of
+    sending a teacher to another page to use a build with the class.
 - The guidance: `server/builder/*-rules.js` (generated from the `docs/*-api.md` builder sections), `plan.js`
   (HELP_BRIEF, the briefs), `prompt.js`, and the chat's system prompt and tool descriptions
   (`server/services/companion*.js`, `companion-actions/`).

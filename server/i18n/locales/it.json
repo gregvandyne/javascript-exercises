@@ -2487,7 +2487,12 @@
       "lib": {
         "notMine": "Le attività e i piani di lezione della Mia biblioteca vanno sui banchi degli studenti. Tocca un banco, un gruppo o Tutta la classe.",
         "planEyebrow": "Piano di lezione · da Panoramica",
-        "planLead": "Arriva sui loro banchi così com’è in Panoramica: ogni passo nel suo ordine, valutato come dice il piano."
+        "planLead": "Arriva sui loro banchi così com’è in Panoramica: ogni passo nel suo ordine, valutato come dice il piano.",
+        "boardNotMine": "Una lavagna salvata va sui banchi o inizia con la classe. Pagina intera la apre per te.",
+        "sheetTitle": "Distribuire «{title}»?",
+        "sheetText": "Va a {who} come compito. Puoi ritirarlo da Assegnati.",
+        "sheetOk": "Distribuisci",
+        "noLive": "Le attività dal vivo non possono iniziare qui ora."
       },
       "hub": {
         "rail": {
@@ -4886,7 +4891,17 @@
         "planFull": "Il piano di quel giorno è pieno. Togli prima una parte.",
         "needText": "Scrivi prima qualche parola.",
         "areaFull": "L’area dell’insegnante ha già 12 note. Togline prima una.",
-        "already": "È già fatto."
+        "already": "È già fatto.",
+        "alreadyAssigned": "Questa classe lo ha già assegnato, quindi non è stato assegnato due volte.",
+        "someStudents": "Un libro va a tutta la classe. Scegli Tutta la classe.",
+        "badTarget": "Quel gruppo non è più in questa classe. Scegli di nuovo.",
+        "emptyGroup": "Quel gruppo ora è vuoto. Scegline un altro.",
+        "notInClass": "Uno studente scelto non è più in questa classe. Scegli di nuovo.",
+        "noStudents": "Scegli almeno uno studente.",
+        "tooMany": "Troppi studenti per una scheda. Scegli Tutta la classe o un gruppo.",
+        "badDate": "Quella data non esiste. Scegline un’altra.",
+        "publishFirst": "Questa attività non è ancora condivisa con la classe.",
+        "notAssigned": "Non è stato possibile assegnarlo, quindi non è cambiato nulla."
       },
       "quoteN": "Domanda {n}: {text}",
       "questionN": "Domanda {n}",
@@ -5454,7 +5469,8 @@
           "assign": "Assegna",
           "gradeShort": "Classe {g}",
           "cannot": "Non si può modificare ora, quindi non è stato cambiato nulla."
-        }
+        },
+        "cancel": "Annulla"
       },
       "job": {
         "started": "{count, plural, one {Lo sto preparando ora: la sua scheda qui sotto si completa quando è pronto.} other {Li sto preparando ora: le # schede qui sotto si completano quando sono pronti.}}",
@@ -6977,7 +6993,109 @@
       "add": "Aggiungi",
       "chipLabel": "{tool}: cambia strumento, pagina intera e altro",
       "roomLabel": "{tool} con tutta la classe",
-      "dockLabel": "Comandi di {tool}"
+      "dockLabel": "Comandi di {tool}",
+      "loadTitle": "Caricare «{board}»?",
+      "loadText": "{tool} è in corso con la classe. La lavagna salvata {board} sostituisce quello che c’è ora nella tua area. I riquadri degli studenti restano come sono.",
+      "loadOk": "Carica la mia lavagna"
+    },
+    "companion-assign": {
+      "title": "Assegna «{title}»",
+      "kind": {
+        "sheet": "Scheda",
+        "test": "Verifica",
+        "board": "Esercizi con materiali",
+        "lesson": "Piano di lezione",
+        "game": "Attività",
+        "book": "Libro",
+        "grammar": "Grammar Lab"
+      },
+      "questions": "{count, plural, one {# domanda} other {# domande}}",
+      "who": {
+        "q": "Chi lo riceve?",
+        "all": "{count, plural, one {L’unico studente} other {Tutti i # studenti}}",
+        "class": "Tutta la classe",
+        "group": "{name}, {count, plural, one {# studente} other {# studenti}}",
+        "some": "{count, plural, one {# studente} other {# studenti}}",
+        "noGroup": "il gruppo che scegli"
+      },
+      "seg": {
+        "all": "Tutta la classe",
+        "allN": "{count, plural, one {# studente} other {# studenti}}",
+        "group": "Un gruppo",
+        "groupN": "{count, plural, one {# gruppo} other {# gruppi}}",
+        "some": "Scegli studenti",
+        "any": "tra {count}",
+        "picked": "{count} scelti"
+      },
+      "group": {
+        "q": "Quale gruppo?"
+      },
+      "students": {
+        "q": "Quali studenti?",
+        "find": "Cerca uno studente"
+      },
+      "unnamed": "Gruppo",
+      "due": {
+        "q": "Scadenza",
+        "optional": "(facoltativa)",
+        "none": "Senza scadenza",
+        "pick": "Scegli un giorno"
+      },
+      "class": {
+        "q": "Quale classe?"
+      },
+      "see": {
+        "lead": "Gli studenti lo vedranno:",
+        "who": "{who} in {class}.",
+        "after": "Non si assegna nulla finché non premi Assegna."
+      },
+      "bookWhole": "Un libro va a tutta la classe.",
+      "gcWhole": "Google Classroom accetta solo compiti per tutta la classe, quindi questo non verrà pubblicato lì.",
+      "share": "Non è ancora condiviso con {class}. Assegna lo condivide solo con {class} (mai con tutti), poi lo assegna.",
+      "assign": "Assegna",
+      "cancel": "Annulla",
+      "err": {
+        "pickGroup": "Prima scegli un gruppo.",
+        "pickStudents": "Scegli almeno uno studente.",
+        "pickDay": "Scegli un giorno o Senza scadenza."
+      },
+      "done": {
+        "title": "Assegnato a {who} in {class}",
+        "all": "tutta la classe",
+        "due": "Scadenza: {day}",
+        "see": "Vedi in Assegnati"
+      },
+      "hub": {
+        "btn": "Nel Hub",
+        "in": "Nel Hub di {class}",
+        "noClass": "Prima crea una classe: ogni classe ha il suo Hub.",
+        "sheet": {
+          "show": "Mostra sul mio schermo",
+          "showText": "La classe vede una domanda alla volta. Le risposte restano nascoste.",
+          "hand": "Distribuisci",
+          "handText": "Tutta la classe, un gruppo o alcuni banchi.",
+          "keep": "Tienilo per dopo",
+          "keepText": "Aspetta sulla Mia scrivania nel Hub."
+        },
+        "board": {
+          "start": "Inizia con la mia classe",
+          "startText": "La tua lavagna diventa la stanza e ogni banco la riceve.",
+          "hand": "Distribuisci",
+          "handText": "A un gruppo o ad alcuni banchi, nella stanza dello strumento.",
+          "full": "Pagina intera",
+          "fullText": "Apri la lavagna nella sua pagina."
+        },
+        "game": {
+          "hand": "Distribuisci",
+          "handText": "Tutta la classe, un gruppo o alcuni banchi.",
+          "live": "Conduci dal vivo",
+          "liveText": "Giocarla sullo schermo della classe con tutti."
+        }
+      }
+    },
+    "homeroom-use": {
+      "new": "Nuovo",
+      "notHere": "Non è nel Hub di questa classe. Cercalo in La mia libreria."
     }
   },
   "favorites": {
@@ -17246,7 +17364,8 @@
       "noTools": "I materiali manipolativi non sono disponibili al momento.",
       "noPlanHere": "Questo piano di lezione non si può distribuire in questa classe.",
       "planInClass": "Questo piano di lezione è già in questa classe. Modificalo nella pagina della classe.",
-      "emptySheet": "Questa scheda non ha ancora domande."
+      "emptySheet": "Questa scheda non ha ancora domande.",
+      "noBoard": "Quella lavagna salvata non c’è più, o è di un altro strumento."
     },
     "live": "In diretta",
     "desk": {

@@ -73,7 +73,7 @@
       "id": "chat-actions",
       "watch": ["server/services/companion*.js", "server/services/companion-actions/**"],
       "guidance": ["server/services/companion.js (the system prompt and TOOLS)", "server/services/companion-*.js and companion-actions/*.js (each tool's description)"],
-      "note": "Prompt and tools say what the chat does. Build card: steps go forward, Play full screen, Open in Studio; startBuild asks only what is missing. Teaching tools; Hub: dock, search-only drawer, board tools, hub-* how-tos. Words: activity (never game or lesson), set, lesson plan, worksheet. Live activities start in the Hub. Class goals: setClassGoal, clearClassGoal. Student view: student-* how-tos."
+      "note": "Prompt and tools say what the chat does. Build card: steps forward, Play full screen, Studio, Open in Hub; startBuild asks only what is missing. Hub: dock, search-only drawer, board tools, hub-* how-tos. Words: activity, set, lesson plan, worksheet. Live starts in the Hub. Class goals. Student view: student-* how-tos. One Assign card (who, due day, Cancel)."
     },
     {
       "id": "chat-acts-on",
@@ -85,7 +85,7 @@
       "id": "manipulatives",
       "watch": ["server/services/manip*.js", "public/js/manip*.js", "public/js/manip-tasks/**", "docs/manip-practice-tasks.md"],
       "guidance": ["server/services/companion-tools.js (makeBoard, changeItem)", "server/services/companion-make.js", "server/services/manipulatives.js (the board drafter prompt)", "server/services/manip-chat.js workflowRules (changeBoard on a board page)"],
-      "note": "Boards are made and changed in the chat by makeBoard, changeItem and changeBoard, drafted and checked by the board's own drafter; steps stay general and never say what students made (#757), explanations come from the checked board."
+      "note": "Boards are made and changed in the chat by makeBoard, changeItem and changeBoard, drafted and checked by the board's own drafter; steps stay general and never say what students made (#757), explanations come from the checked board. A saved board starts with the class in the Hub loaded into the room's teacher's area (Open in Hub, the drawer's tool bar)."
     }
   ]
 }

@@ -81,6 +81,7 @@ import * as J from './oomba-jobs.js';
 import * as CB from './companion-build.js';
 import * as CT from './companion-tools.js';
 import * as SA from './set-assign.js';
+import * as CA from './companion-assign.js';
 import { ownPlans, fitsWords, madeIn, termsOf as namingWords, aiTitle as AC_aiTitle, sameTitle, titleHas, titleFits, wordsHave } from './companion-actions/shared.js';
 
 export const SURFACE = 'companion';
@@ -813,7 +814,7 @@ const TOOLS_MORE = [
   { name: 'proposeNavigation', description: 'When the request needs a page the teacher is not on (their class dashboard, a class, a Figures worksheet, a Manipulatives board, or a tab of Teaching tools: pageType teaching-tools with id make to make something new with the Builder or a tool, library for My library (everything they made, with its collections), oomba for Find Oomba activities; pageType homeroom is a class\'s Hub: the day plan, week plans, Needs a look, simpler wording and the Assigned drawer (what students have now, Take back) are there), offer to open it and do the request there: the teacher sees "I\'ll open <page> and do this there" with Go there and Not now, and once that page opens the same request continues by itself. Never tell the teacher to go there and ask again. Leave id out when you do not know which one: the app asks the teacher to pick when there are several.', input_schema: { type: 'object', required: ['pageType'], properties: { pageType: { type: 'string', enum: NAV_TYPES }, id: str('The class, worksheet or board id (from findMyPages), when you know it.'), request: str('The teacher\'s request to carry out there, in their own words (when it was not their last message).') } } },
   { name: 'howTo', description: `How to do something on Oomba Academy that you cannot do yourself: the real steps, with links to the teacher's own pages and the buttons' real names. Show the steps as a numbered list exactly as given (links and bold kept; translate the plain words only). Tasks: ${H.TASKS.join(', ')}.`, input_schema: { type: 'object', required: ['task'], properties: { task: { type: 'string', enum: H.TASKS } } } },
   { name: 'createClass', description: 'Make a new class for the teacher (they are its teacher; no students are added). The teacher sees "Create class ...?" with Create and Not now; nothing is made until they tap Create, and Undo deletes it while it has no students. Use it when they ask for a class, a test class or a practice class. When they did not say a name, use "Test class" for a test or practice class.', input_schema: { type: 'object', properties: { name: str('The class name, short, no student names.'), grade: str('K or 1 to 12, optional.'), school: str('The school\'s name, only when the teacher is at more than one.') } } },
-  { name: 'assign', description: 'Assign an activity, a Story Library book or (when findLesson lists Grammar Lab) a Grammar Lab unit or topic to one of the teacher\'s classes, to the whole class or to some of its students, optionally due on a day, when the teacher asks ("assign Word Hunt to 4B, due Friday", "give [student 1] and [student 2] the fractions activity"). Use the id of an activity from searchGames or a book from searchBooks (search first when you have none). An activity that opens at the teacher\'s own activity or set (Arithmetic Lab, Algebra Builder, Crossword, Atlas Quest, Mistake Hunt) is assigned with one of their saved ones: pass set (findLesson lists them as yourActivities; with none named, assign lists them to offer). The teacher sees "Assign ... to <class>?" with Assign and Not now: nothing is assigned until they tap Assign, and Undo takes it off the class again. When the teacher has several classes and did not say which, the app asks them.', input_schema: { type: 'object', required: ['kind', 'id'], properties: { kind: { type: 'string', enum: ['game', 'book', 'grammar'] }, id: str('The activity\'s id (searchGames or findLesson), the book\'s id (searchBooks), or a Grammar Lab id (findLesson).'), classRef: str('The class: its id or its name as the teacher wrote it. Leave out to use the page\'s class or ask.'), students: { type: 'array', maxItems: 30, items: { type: 'string' }, description: 'Only for some students: the placeholders exactly as written, like [student 1]. Leave out for the whole class.' }, due: str('The due day as YYYY-MM-DD, only when the teacher gave one (work out the date from today).'), set: str('For an activity that opens at the teacher\'s own activity or set: its id or title (findLesson yourActivities, or the list assign gave).') } } },
+  { name: 'assign', description: 'Assign an activity, a Story Library book or (when findLesson lists Grammar Lab) a Grammar Lab unit or topic to one of the teacher\'s classes, to the whole class or to some of its students, optionally due on a day, when the teacher asks ("assign Word Hunt to 4B, due Friday", "give [student 1] and [student 2] the fractions activity"). Use the id of an activity from searchGames or a book from searchBooks (search first when you have none). An activity that opens at the teacher\'s own activity or set (Arithmetic Lab, Algebra Builder, Crossword, Atlas Quest, Mistake Hunt) is assigned with one of their saved ones: pass set (findLesson lists them as yourActivities; with none named, assign lists them to offer). The teacher sees the Assign card (Who gets it: Whole class, A group or Pick students; a due day; Assign and Cancel), starting with the students and day you passed: they may change who and when on the card, nothing is assigned until they tap Assign, and Undo takes it off the class again. Cancel takes the card away. When the teacher has several classes and did not say which, the app asks them.', input_schema: { type: 'object', required: ['kind', 'id'], properties: { kind: { type: 'string', enum: ['game', 'book', 'grammar'] }, id: str('The activity\'s id (searchGames or findLesson), the book\'s id (searchBooks), or a Grammar Lab id (findLesson).'), classRef: str('The class: its id or its name as the teacher wrote it. Leave out to use the page\'s class or ask.'), students: { type: 'array', maxItems: 30, items: { type: 'string' }, description: 'Only for some students: the placeholders exactly as written, like [student 1]. Leave out for the whole class.' }, due: str('The due day as YYYY-MM-DD, only when the teacher gave one (work out the date from today).'), set: str('For an activity that opens at the teacher\'s own activity or set: its id or title (findLesson yourActivities, or the list assign gave).') } } },
   { name: 'findLesson', description: 'Find an activity or lesson plan the teacher names ("assign Sum Racer", "where is Identifying Adjectives", "the regrouping lesson plan"): their own lesson plans (lessonPlans, assigned with doAction assignLesson), their saved sets in activities like Arithmetic Lab (yourActivities, assigned with assign and set: by their name, or every one made for the class\'s grades of an activity the words name by its topic, like "telling time"), their own activity folders, the class\'s assignments (by title, or of an activity the words name by its topic), Oomba\'s activities (with activities that are turned off right now) and, when the teacher has it, Grammar Lab units and topics. Each result says its type. Use it whenever the teacher names one, before saying it is not on Oomba. Its result says what to tell the teacher.', input_schema: { type: 'object', required: ['name'], properties: { name: str('The lesson\'s name as the teacher wrote it.'), classRef: str('A class id or name, optional.') } } },
   { name: 'classProgress', description: 'A class\'s progress report, read only, in counts: each assignment (how many finished, started, not started, late, answers to read), Needs a look reasons, Grammar Lab and course progress where there is some. Students are placeholders like "Student A" (the page shows the names): never guess a name, never rank or compare students. Use it when the teacher asks how a class is doing or for a progress report. With student (a placeholder like [student 1]): what that one student sees on their Home for the class, read only (their To do, My desk open or greyed, their points this week and the class goal), for "what does [student 1] see on Home" or "what\'s on [student 1]\'s To do".', input_schema: { type: 'object', properties: { classRef: str('The class id or name; the page\'s class (or the only one) when left out.'), student: str('Optional: one student placeholder exactly as written, like [student 1].') } } },
   { name: 'makeBoard', description: `Get a Manipulatives board ready for the teacher to make: the teacher sees Make it and Not now on a card, and it is saved in their My boards only when they tap Make it (the card then opens it). Use it for "set up a board showing 245", "a number line board for halves", and only when the teacher asked for a board. The app checks every item with the tool's own rules and reads the board back: its result says what it will show (willHave) or why nothing could be made. Never say the board is made or saved. If nothing could be made, say why in one line and offer the closest thing the tool can show. Tools (one item each):\n${CM.boardCatalog()}`, input_schema: { type: 'object', required: ['tool', 'items'], properties: { tool: { type: 'string', enum: CM.BOARD_TOOL_LIST }, title: str('A short title, under 60 characters.'), steps: { type: 'array', items: { type: 'string' }, description: '1 to 4 short steps for the students.' }, items: { type: 'array', items: { type: 'object' }, description: 'Items in the tool\'s own settings, like {"value": 245, "box": "none"} (box: "answer", "build" or "none").' } } } },
@@ -1045,19 +1046,57 @@ function runAssign(u, p) {
   if (p.students.length) return { ok: false, code: 'someStudents' };
   return LIB.assignStory(u, p.classId, p.itemId, { dueAt });
 }
-/** Assign on the card: assigned now, read back (the class's assignment as saved), with Undo. */
-function assignAct(u, row, turn, a, shared = false) {
-  const p = turn.note.assign;
-  if (!p || p.state !== 'open') return { ok: false, code: 'notFound' };
-  if (a === 'assignNo') return markNote(u, row, turn.id, { ...turn.note, assign: { ...p, state: 'declined' } });
-  if (!shared && !allow(`asg-chat:${u.id}`, 120, 3600e3)) return { ok: false, code: 'slow' };
+/** Cancel on an assign or action card (docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec 2026)"): the card
+ *  goes from the chat entirely, never "Not done". A turn the app made for the card alone goes with it (oomba-chat.js
+ *  removeTurn), so the AI's history never sees it; an answer of the AI's keeps its words and loses only the card. */
+function cancelCard(u, row, turn, field) {
+  const { [field]: _gone, ...rest } = turn.note || {};
+  const alone = appMade(turn) && !String(turn.text || '').trim() && !Object.keys(rest).length && !turn.change;
+  if (alone) return C.removeTurn(u, SURFACE, KEY, turn.id, x => !!(x.note && x.note[field] && x.note[field].state === 'open'));
+  return markNote(u, row, turn.id, rest);
+}
+/** After Assign: the card's own turn (the app's, holding the card alone) goes, so the done card stands in its place. */
+function dropDone(u, turn, field, r) {
+  const { [field]: _gone, ...rest } = turn.note || {};
+  if (!r || !r.ok || !appMade(turn) || String(turn.text || '').trim() || Object.keys(rest).length || turn.change) return r;
+  const d = C.removeTurn(u, SURFACE, KEY, turn.id, x => !!(x.note && x.note[field] && x.note[field].state !== 'open'));
+  return d.ok ? d : r;
+}
+/** The class a card's tap names: the card's own, or one of its class menu's (checked again: still one the teacher may
+ *  assign to). -> the class | null */
+function tapClass(u, p, classId) {
+  const own = p.classId || (p.data && p.data.classId);
+  if (classId && classId !== own && !(p.classes || []).some(x => x.id === classId)) return null;
+  const id = classId || own;
+  const c = assignClassesOf(u).find(x => x.id === id) || null;
+  return c && CA.mayTarget(u, c) ? c : null;
+}
+/** Who and when, as the change card and the AI's history keep it: ids and counts only, never names. */
+const whoOf = (who, due) => ({ to: { kind: who.kind, n: who.n, ...(who.group ? { group: who.group } : {}) }, ids: who.students, due: due || null });
+/** Assign on the card: who and when from the tap ({ to, due, classId }: services/companion-assign.js), checked again;
+ *  assigned now, read back (the class's assignment as saved), with Undo. A tap that would not work changes nothing:
+ *  the card stays, and says why (already assigned, an empty group, a book for some students). */
+function assignAct(u, row, turn, a, value = '', shared = false) {
+  const p0 = turn.note.assign;
+  if (!p0 || p0.state !== 'open') return { ok: false, code: 'notFound' };
+  if (a === 'assignNo') return cancelCard(u, row, turn, 'assign');
+  let p = p0;
+  if (!shared) {
+    const tap = CA.readTap(value, p0), c = tapClass(u, p0, tap.classId);
+    if (!c) return { ok: false, code: 'notFound' };
+    const who = CA.checkTap(c, tap); if (!who.ok) return { ok: false, code: who.code };
+    if (p0.kind === 'book' && who.students.length) return { ok: false, code: 'someStudents' };
+    p = { ...p0, classId: c.id, className: clip(c.name, 80), students: who.students, due: who.due || '', who: whoOf(who, who.due).to, ...(p0.share !== undefined || p0.kind === 'game' ? { share: CB.needsShare(u, p0.itemId, c.id) } : {}) };
+    if (!p.share) { const tried = VC.dryRun(() => runAssign(u, p)); if (!tried.ok) return { ok: false, code: ['alreadyAssigned', 'someStudents', 'badDate', 'publishFirst'].includes(tried.code) ? tried.code : 'notAssigned' }; }
+    if (!allow(`asg-chat:${u.id}`, 120, 3600e3)) return { ok: false, code: 'slow' };
+  }
   // A game built in the chat, not shared with the class yet: shared with it first (publish.js's checks), or the plain
   // reason why not (companion-build.js shareForAssign).
   if (p.share && !shared && CB.needsShare(u, p.itemId, p.classId)) {
-    return CB.shareForAssign(u, p).then(s => (s.ok ? assignAct(u, row, turn, a, true)
-      : C.addTurn(u, SURFACE, KEY, { mark: { id: turn.id, fields: { note: { ...turn.note, assign: { ...p, state: 'declined' } } } }, text: s.message, apply: () => ({}) })));
+    return CB.shareForAssign(u, p).then(s => (s.ok ? assignAct(u, row, { ...turn, note: { ...turn.note, assign: p } }, a, '', true)
+      : C.addTurn(u, SURFACE, KEY, { mark: { id: turn.id, fields: { note: { ...turn.note, assign: { ...p0, state: 'failed' } } } }, text: s.message, apply: () => ({}) })));
   }
-  return C.addTurn(u, SURFACE, KEY, {
+  return dropDone(u, turn, 'assign', C.addTurn(u, SURFACE, KEY, {
     mark: { id: turn.id, fields: { note: { ...turn.note, assign: { ...p, state: 'assigned' } } } }, text: '',
     apply: () => {
       const r = runAssign(u, p);
@@ -1068,30 +1107,41 @@ function assignAct(u, row, turn, a, shared = false) {
       const landed = !!cl && !cl.removed_at && cl.class_id === p.classId && who.length === p.students.length && p.students.every(x => who.includes(x));
       audit(u.id, 'companion.assign', p.classId, { kind: p.kind, item: p.itemId, students: p.students.length, due: !!p.due });
       if (!landed) return { code: 'error', verify: { ok: false, landed: 0, notLanded: [{ code: 'other' }] } };
-      return { verify: { ok: true, landed: 1, notLanded: [] }, change: { kind: 'assign', what: p.kind, classId: p.classId, className: p.className, title: p.title, students: p.students.length, due: cl.due_at || null, clId: cl.id }, undo: { kind: 'assign', clId: cl.id } };
+      const to = p.who || { kind: p.students.length ? 'students' : 'all', n: p.students.length };
+      return { verify: { ok: true, landed: 1, notLanded: [] }, change: { kind: 'assign', what: p.kind, classId: p.classId, className: p.className, title: p.title, students: p.students.length, to, ids: p.students, due: cl.due_at || null, clId: cl.id }, undo: { kind: 'assign', clId: cl.id } };
     },
-  });
+  }));
 }
 /** Do it on an action's card (services/companion-actions/): checked again in a dry run with what the teacher typed on
  *  the card (new students' names: sent with the tap, never to the AI, never kept in the chat), then done with the same
  *  service as the page's route in the engine's transaction, read back, with Undo where the action has one. A tap that
- *  would not work changes nothing and the card says why. */
+ *  would not work changes nothing and the card says why. An assign action (target: its card is the Assign card) takes
+ *  who and when from the tap, as assignAct does. */
 function actionAct(u, row, turn, a, value) {
-  const p = turn.note.action;
+  let p = turn.note.action;
   if (!p || p.state !== 'open') return { ok: false, code: 'notFound' };
-  if (a === 'actionNo') return markNote(u, row, turn.id, { ...turn.note, action: { ...p, state: 'declined' } });
+  if (a === 'actionNo') return cancelCard(u, row, turn, 'action');
+  if (AC.isTarget(p)) {
+    const tap = CA.readTap(value, { students: p.data.students, due: p.data.due }), c = tapClass(u, p, tap.classId);
+    if (!c) return { ok: false, code: 'notFound' };
+    const who = CA.checkTap(c, tap); if (!who.ok) return { ok: false, code: who.code };
+    p = { ...p, data: { ...p.data, classId: c.id, students: who.students, due: who.due, who: whoOf(who, who.due) } };
+    const tried = AC.tryRun(u, p);
+    if (!tried.ok) return { ok: false, code: ['alreadyAssigned', 'badDate', 'notInClass'].includes(tried.code) ? tried.code : 'notAssigned' };
+    value = '';
+  }
   if (!allow(`act-chat:${u.id}`, 120, 3600e3)) return { ok: false, code: 'slow' };
   const tried = AC.tryAction(u, p, value);
   if (tried.fail === 'needText') return { ok: false, code: 'needText' };
   if (tried.fail) return markNote(u, row, turn.id, { ...turn.note, action: { ...p, state: 'failed', why: tried.fail, ...(tried.count ? { count: tried.count } : {}) } });
-  const finish = sent => C.addTurn(u, SURFACE, KEY, {
+  const finish = sent => { const r = C.addTurn(u, SURFACE, KEY, {
     mark: { id: turn.id, fields: { note: { ...turn.note, action: { ...p, state: 'done' } } } }, text: '',
     apply: () => {
       const r = AC.runAction(u, p, value, sent);
       audit(u.id, 'companion.action', (p.data && p.data.classId) || '', { action: p.action, ok: !r.code });
       return r;
     },
-  });
+  }); return AC.isTarget(p) ? dropDone(u, turn, 'action', r) : r; };
   // An action that posts outside the site (Google Classroom): the call is made now, awaited, and only then is the change
   // written and read back; a call that did not work leaves the card "Not done" and nothing is changed here.
   if (AC.sends(p)) {
@@ -1197,6 +1247,7 @@ const EXPLAIN = [
   'Class codes: each class has a join code on its Students tab. Students type it on their Home (Join a class, or Join another class at the bottom). Students with a school account from that school join straight away, with nothing to approve; only students who use their own Oomba Academy account send a join request that the teacher approves on the Students tab (and only where the school allows own accounts). For the exact steps call howTo with class-code; doAction newJoinCode makes a new code.',
   'What students see (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)"): students and kids have three tabs, Home, Study tools and Me (no search, no Learn or Read tabs, no Join in the top bar). Signing in, /classes and / take them to Home. Home: To do (open work assigned to them in every class, soonest due first, Start), My desk (in a class with the Hub: dark with Open my desk while the teacher has started class in the Hub, greyed with "Your class isn\'t on right now" otherwise), Join a live activity (the class\'s own students join a live activity from their desk, with no code, from the Join banner on Home ("Your teacher started a live activity!", shown while their class has one running), or by typing a code here under Join a live activity on Home or through Learn\'s "Join an activity" door; guests have no student Home: guests and anyone outside the class use the Share link, the QR code, or the code at /join; there is no Join in their top bar), My points (their own Class screen points for This week, This month, This school year or All time and their own latest awards; one line for what the whole class earned together; the class goal bar, which counts whole-class points earned since the goal was set), My progress (activities done and average score per class, from the gradebook), History (finished work with its score), and small Play activities and Read stories links. Study tools: Build an activity (the Builder), My activities (what they built; old /build links open it) and the tools students can already use: Flashcards, Crossword, Mistake Hunt, Algebra Builder and Typing Zoo while each activity is turned on, My notebook (students in a class with the Hub), Manipulatives (only when one of their teachers has Manipulatives) and Story Builder (only while the Story Builder is turned on); teacher tools never show there. Me: their picture, Edit my character, Friends, My favorites, My class, Settings (chat on or off, language, appearance, password) and Sign out. The class sign-in page /hr takes a student who is already signed in straight to their desk (or asks which class); a shared device that is not signed in uses the class code. For the steps call howTo with student-home, student-study or student-me; to see one student\'s Home for a class call classProgress with student.',
   'You cannot: see students\' names, answers or work; grade or message students; invite people; change school settings; make a new kind of dashboard widget; change the dashboard\'s layout without the teacher\'s tap. For these, call howTo and give its steps.',
+  'Assign cards and Open in Hub (docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec 2026)"): every Assign of a worksheet, a board\'s practice, an activity, a saved activity or a lesson plan is ONE card where the teacher picks who gets it (the whole class, a group or some students) and an optional due day, then taps Assign or Cancel. Cancel takes the card out of the chat: a card that is gone was cancelled, so never say it is waiting. You only ever know how many students got something, never who. A worksheet, board or activity card also has Open in Hub, which uses it in a class\'s Hub (show a worksheet on the class screen, start a saved board with the class, hand it out, keep it on My desk, host live): tell the teacher to tap it rather than send them to another page.',
   'Privacy: students\' names are taken out of messages and uploads (each name becomes a placeholder like [student 1], so a point can go to the right student without the name ever reaching the AI); audio from the microphone is never kept; a school admin can turn Oomba or its web search off and set how long chats are kept.',
 ].join('\n');
 /** Grammar Lab as the AI may offer it (only for a teacher it lets in: grammar-lab-access.js mayAssignGrammarLab). */
@@ -2043,7 +2094,7 @@ export function appShown(x) {
   if (n.proposal) out.push(`a dashboard change card (${st(n.proposal.state)})`);
   const c = x && x.change;
   if (c) {
-    const what = c.kind === 'assign' ? `assigned ${q1(c.title)}${c.students ? ` to ${c.students} student(s)` : ' to the class'}` : c.kind === 'made' ? `made ${q1(c.title)}` : c.kind === 'class' ? 'made the class' : c.kind === 'book' ? 'changed the book' : `made the change (${c.kind})`;
+    const what = c.kind === 'assign' ? `assigned ${q1(c.title)}${c.to && c.to.kind === 'group' ? ` to a group of ${c.to.n} student(s)` : c.students ? ` to ${c.students} student(s)` : ' to the class'}${c.due ? ', with a due day' : ''}` : c.kind === 'made' ? `made ${q1(c.title)}` : c.kind === 'class' ? 'made the class' : c.kind === 'book' ? 'changed the book' : `made the change (${c.kind})`;
     out.push(`the app ${what}${x.verify && x.verify.ok === false ? ', but it did not all land (the card says what did)' : ' and read it back: it is done'}${c.undone ? '; then the teacher undid it' : ''}`);
   }
   return out;
@@ -2827,7 +2878,7 @@ export function act(u, turnId, a, value = '') {
   if (a === 'go' || a === 'notNow') return navAct(u, row, turn, a);
   if (a === 'askPick') return askPick(u, row, turn, value);
   if (a === 'create' || a === 'createNo') return createAct(u, row, turn, a);
-  if (a === 'assign' || a === 'assignNo') return assignAct(u, row, turn, a);
+  if (a === 'assign' || a === 'assignNo') return assignAct(u, row, turn, a, value);
   if (a === 'makeDo' || a === 'makeNo') return makeAct(u, row, turn, a);
   if (a === 'actionDo' || a === 'actionNo') return actionAct(u, row, turn, a, value);
   if (a === 'bookDelete' || a === 'bookKeep') return deleteAct(u, row, turn, a);

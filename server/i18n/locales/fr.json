@@ -2486,7 +2486,12 @@
       "lib": {
         "notMine": "Les activités et les plans de cours de Ma bibliothèque vont sur les pupitres des élèves. Touchez un pupitre, un groupe ou Toute la classe.",
         "planEyebrow": "Plan de cours · de la vue d’ensemble",
-        "planLead": "Il arrive sur leurs pupitres tel qu’il est dans la vue d’ensemble : chaque étape dans son ordre, noté comme le plan le prévoit."
+        "planLead": "Il arrive sur leurs pupitres tel qu’il est dans la vue d’ensemble : chaque étape dans son ordre, noté comme le plan le prévoit.",
+        "boardNotMine": "Un tableau enregistré va sur les bureaux des élèves ou commence avec la classe. Pleine page l’ouvre pour vous.",
+        "sheetTitle": "Distribuer « {title} » ?",
+        "sheetText": "Il va à {who} comme devoir. Vous pouvez le reprendre depuis Assigné.",
+        "sheetOk": "Distribuer",
+        "noLive": "Les activités en direct ne peuvent pas démarrer ici pour le moment."
       },
       "hub": {
         "rail": {
@@ -4885,7 +4890,17 @@
         "planFull": "Le plan de ce jour est plein. Retirez d’abord une partie.",
         "needText": "Écrivez d’abord quelques mots.",
         "areaFull": "L’espace de l’enseignant a déjà 12 notes. Retirez-en une d’abord.",
-        "already": "C’est déjà fait."
+        "already": "C’est déjà fait.",
+        "alreadyAssigned": "Cette classe l’a déjà, rien n’a donc été assigné deux fois.",
+        "someStudents": "Un livre va à toute la classe. Choisissez Toute la classe.",
+        "badTarget": "Ce groupe n’est plus dans cette classe. Choisissez à nouveau.",
+        "emptyGroup": "Ce groupe est vide pour le moment. Choisissez-en un autre.",
+        "notInClass": "Un élève choisi n’est plus dans cette classe. Choisissez à nouveau.",
+        "noStudents": "Choisissez au moins un élève.",
+        "tooMany": "Trop d’élèves pour une carte. Choisissez Toute la classe ou un groupe.",
+        "badDate": "Cette date n’existe pas. Choisissez-en une autre.",
+        "publishFirst": "Cette activité n’est pas encore partagée avec cette classe.",
+        "notAssigned": "Impossible de l’assigner : rien n’a changé."
       },
       "quoteN": "Question {n} : {text}",
       "questionN": "Question {n}",
@@ -5453,7 +5468,8 @@
           "assign": "Donner",
           "gradeShort": "Niveau {g}",
           "cannot": "Ce n’est pas possible pour l’instant, donc rien n’a été modifié."
-        }
+        },
+        "cancel": "Annuler"
       },
       "job": {
         "started": "{count, plural, one {En cours de création : sa carte ci-dessous se remplit dès que c’est prêt.} other {En cours de création : les # cartes ci-dessous se remplissent dès que c’est prêt.}}",
@@ -6976,7 +6992,109 @@
       "add": "Ajouter",
       "chipLabel": "{tool} : changer d'outil, pleine page et plus",
       "roomLabel": "{tool} avec toute la classe",
-      "dockLabel": "Commandes de {tool}"
+      "dockLabel": "Commandes de {tool}",
+      "loadTitle": "Charger « {board} » ?",
+      "loadText": "{tool} tourne avec votre classe. Votre tableau enregistré {board} remplace ce qui est dans votre zone. Les cases des élèves ne changent pas.",
+      "loadOk": "Charger mon tableau"
+    },
+    "companion-assign": {
+      "title": "Assigner « {title} »",
+      "kind": {
+        "sheet": "Fiche",
+        "test": "Contrôle",
+        "board": "Exercices de manipulation",
+        "lesson": "Plan de cours",
+        "game": "Activité",
+        "book": "Livre",
+        "grammar": "Grammar Lab"
+      },
+      "questions": "{count, plural, one {# question} other {# questions}}",
+      "who": {
+        "q": "Qui le reçoit ?",
+        "all": "{count, plural, one {L’élève} other {Les # élèves}}",
+        "class": "Toute la classe",
+        "group": "{name}, {count, plural, one {# élève} other {# élèves}}",
+        "some": "{count, plural, one {# élève} other {# élèves}}",
+        "noGroup": "le groupe choisi"
+      },
+      "seg": {
+        "all": "Toute la classe",
+        "allN": "{count, plural, one {# élève} other {# élèves}}",
+        "group": "Un groupe",
+        "groupN": "{count, plural, one {# groupe} other {# groupes}}",
+        "some": "Choisir des élèves",
+        "any": "parmi {count}",
+        "picked": "{count} choisis"
+      },
+      "group": {
+        "q": "Quel groupe ?"
+      },
+      "students": {
+        "q": "Quels élèves ?",
+        "find": "Trouver un élève"
+      },
+      "unnamed": "Groupe",
+      "due": {
+        "q": "Date limite",
+        "optional": "(facultatif)",
+        "none": "Sans date",
+        "pick": "Choisir un jour"
+      },
+      "class": {
+        "q": "Quelle classe ?"
+      },
+      "see": {
+        "lead": "Les élèves le verront :",
+        "who": "{who} en {class}.",
+        "after": "Rien n’est assigné tant que vous n’appuyez pas sur Assigner."
+      },
+      "bookWhole": "Un livre va à toute la classe.",
+      "gcWhole": "Google Classroom ne prend que les devoirs pour toute la classe : celui-ci n’y sera pas publié.",
+      "share": "Ce n’est pas encore partagé avec {class}. Assigner le partage seulement avec {class} (jamais avec tout le monde), puis l’assigne.",
+      "assign": "Assigner",
+      "cancel": "Annuler",
+      "err": {
+        "pickGroup": "Choisissez d’abord un groupe.",
+        "pickStudents": "Choisissez au moins un élève.",
+        "pickDay": "Choisissez un jour, ou Sans date."
+      },
+      "done": {
+        "title": "Assigné à {who} en {class}",
+        "all": "toute la classe",
+        "due": "Pour le {day}",
+        "see": "Voir dans Assigné"
+      },
+      "hub": {
+        "btn": "Dans le Hub",
+        "in": "Dans le Hub de {class}",
+        "noClass": "Créez d’abord une classe : chaque classe a son Hub.",
+        "sheet": {
+          "show": "Afficher sur mon écran",
+          "showText": "La classe voit une question à la fois. Les réponses restent cachées.",
+          "hand": "Distribuer",
+          "handText": "Toute la classe, un groupe ou quelques bureaux.",
+          "keep": "Garder pour plus tard",
+          "keepText": "Il attend sur Mon bureau dans le Hub."
+        },
+        "board": {
+          "start": "Commencer avec ma classe",
+          "startText": "Votre tableau devient la salle et chaque bureau le reçoit.",
+          "hand": "Distribuer",
+          "handText": "À un groupe ou quelques bureaux, dans la salle de l’outil.",
+          "full": "Pleine page",
+          "fullText": "Ouvrir le tableau sur sa propre page."
+        },
+        "game": {
+          "hand": "Distribuer",
+          "handText": "Toute la classe, un groupe ou quelques bureaux.",
+          "live": "Animer en direct",
+          "liveText": "Y jouer sur l’écran de la classe avec tout le monde."
+        }
+      }
+    },
+    "homeroom-use": {
+      "new": "Nouveau",
+      "notHere": "Ce n’est pas dans le Hub de cette classe. Cherchez dans Ma bibliothèque."
     }
   },
   "favorites": {
@@ -17245,7 +17363,8 @@
       "noTools": "Les manipulables ne sont pas disponibles pour le moment.",
       "noPlanHere": "Ce plan de cours ne peut pas être distribué dans cette classe.",
       "planInClass": "Ce plan de cours est déjà dans cette classe. Modifiez-le sur la page de la classe.",
-      "emptySheet": "Cette fiche n'a pas encore de questions."
+      "emptySheet": "Cette fiche n'a pas encore de questions.",
+      "noBoard": "Ce tableau enregistré n’existe plus, ou il est pour un autre outil."
     },
     "live": "En direct",
     "desk": {

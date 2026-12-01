@@ -86,5 +86,7 @@ export function figuresOnScreen(ctx) {
     else if (k === 'give') handOut();
   }
   if (ctx.present) show(ctx.present);
-  return { start, show, on: () => !!S.el };
+  /** One worksheet on the class screen at once (a W:<id> pick, the chat's Open in Hub), from its first question. */
+  const showSheet = id => send({ worksheetId: String(id), item: 0, showAnswer: false });
+  return { start, show, showSheet, on: () => !!S.el };
 }

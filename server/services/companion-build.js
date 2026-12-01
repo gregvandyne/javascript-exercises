@@ -330,22 +330,23 @@ function classesFor(u, g) {
   const mine = new Set(S.shareableClasses(u.id).map(c => c.id));
   return all.filter(c => mine.has(c.id));
 }
-function assignCard(u, g, c, lang) {
-  // (the card shows the game's and the class's names as written: audit 7b follow-up)
-  return { id: uid(10), kind: 'game', itemId: g.id, title: clip(g.title, 120), classId: c.id, className: clip(c.name, 80), students: [], due: '', state: 'open', lang, ...(needsShare(u, g.id, c.id) ? { share: true } : {}) };
+function assignCard(u, g, c, lang, list = []) {
+  // (the card shows the game's and the class's names as written: audit 7b follow-up; several classes: its class menu)
+  const classes = list.length > 1 ? list.slice(0, 12).map(x => ({ id: x.id, name: clip(x.name, 80), ...(needsShare(u, g.id, x.id) ? { share: true } : {}) })) : [];
+  return { id: uid(10), kind: 'game', itemId: g.id, title: clip(g.title, 120), classId: c.id, className: clip(c.name, 80), students: [], due: '', state: 'open', lang, ...(needsShare(u, g.id, c.id) ? { share: true } : {}), ...(classes.length ? { classes } : {}) };
 }
 function assignStart(u, row, turn, jobId, pageLang = '') {
   const got = doneJob(u, turn, jobId); if (!got || !got.j.game.ok) return { ok: false, code: 'notFound' };
   const lang = pageLang || u.lang || 'en', t = tFor(lang);
   const list = classesFor(u, got.g);
   if (!list.length) return C.addTurn(u, SURFACE, KEY, { text: t('js.companion-build.asg.noClass'), apply: () => ({}) });
-  if (list.length === 1) return assignTurn(u, got.g, list[0], lang);
-  const pick = { id: uid(10), state: 'classPick', lang, gameId: got.g.id, title: clip(got.g.title, 120), classes: list.slice(0, 8).map(c => ({ id: c.id, name: clip(c.name, 80) })) };
-  return C.addTurn(u, SURFACE, KEY, { text: t('js.companion-build.asg.which'), apply: () => ({ note: { build: pick } }) });
+  return assignTurn(u, got.g, list[0], lang, null, list);
 }
-function assignTurn(u, g, c, lang, mark = null) {
-  const t = tFor(lang), p = assignCard(u, g, c, lang);
-  return C.addTurn(u, SURFACE, KEY, { mark, text: p.share ? t('js.companion-build.asg.share', { class: aiTitle(studentNames(u), p.className) }) : '', apply: () => ({ note: { assign: p } }) });
+/** The Assign card (docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec 2026)"), with no message of its own:
+ *  a game that isn't shared with the class yet says so on the card itself (share). */
+function assignTurn(u, g, c, lang, mark = null, list = []) {
+  const p = assignCard(u, g, c, lang, list);
+  return C.addTurn(u, SURFACE, KEY, { mark, text: '', apply: () => ({ note: { assign: p } }) });
 }
 function classPicked(u, turn, card, classId) {
   if (card.state !== 'classPick' || !(card.classes || []).some(c => c.id === classId)) return { ok: false, code: 'notFound' };
@@ -835,7 +836,7 @@ export function systemExtra(u, page = null) {
     // The card as it is (docs/decisions.md "Builder in the chat: the build card never goes back"): so Oomba never
     // describes buttons or a way to play that the card does not have.
     'The build card: while it builds, its steps (Checked your message for safety, Planned the activity, Writing the activity, Playtesting on a phone, a tablet and a laptop, Safety scan) only move forward; when the playtest finds something the Builder fixes it and tests again under Playtesting, which is normal and says nothing about safety. The finished card shows the activity as a still picture: a tap on it, or its Play full screen button, plays it full screen; Open in Studio (on a narrow chat its button reads just Studio) opens it in Studio (Phone, Tablet, Sideways and Laptop views). Never tell the teacher to tap to play inside the card or to "open it big".',
-    here ? `Studio: the teacher has their activity "${titleOf(u, here.title)}" (id ${here.gameId}, version ${here.version}) open in Studio, its big preview beside this chat. A message that asks to change this activity (its rules, look, questions, levels, sounds, a fix) goes to changeGame, which sends it to this activity's Builder exactly as written: never startBuild for it, and never rewrite it. To assign it, call assign with kind "game" and its id.` : '',
+    here ? `Studio: the teacher has their activity "${titleOf(u, here.title)}" (id ${here.gameId}, version ${here.version}) open in Studio, its big preview beside this chat. A message that asks to change this activity (its rules, look, questions, levels, sounds, a fix) goes to changeGame, which sends it to this activity's Builder exactly as written: never startBuild for it, and never rewrite it. To assign it, call assign with kind "game" and its id (the Assign card asks who and when). Its done card has Open in Hub (hand it out in a class\'s Hub, or host it live where it can be live).` : '',
     list.length ? `Activities made in this chat (newest first): ${list.map(x => `"${titleOf(u, x.title)}" (id ${x.gameId}, version ${x.version})`).join('; ')}. A message that asks to change one of them goes to changeGame; to assign one, call assign with kind "game" and its id.` : '',
     'Any other activity the teacher built in the Builder can be changed from this page too: call changeGame with its title words; the app finds it and the teacher confirms on a card.',
     list.length || here ? (running.length ? `Building right now: ${running.map(x => `version ${x.n} of "${titleOf(u, x.title)}"`).join('; ')}. Nothing else is building.` : 'Building right now: nothing. Every build in this chat is over (a build the safety check stopped made nothing); never say one is still building.') : '',

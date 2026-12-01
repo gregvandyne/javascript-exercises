@@ -181,12 +181,14 @@ test('2. Assign on the done card shares the draft with that class, then assigns 
   const card = await lastBot(x.tc);
   const p = card.note.assign;
   assert.equal(p.kind, 'game'); assert.equal(p.itemId, g.id); assert.equal(p.classId, x.A.id); assert.equal(p.share, true);
-  assert.match(card.text, /isn't shared with 4b math yet/);
+  // (no message of its own: the Assign card itself says it is shared with the class first, public/js/companion-assign.js)
+  assert.equal(card.text, '');
   assert.equal(games.getGame(g.id).status, 'draft', 'nothing shared before the teacher taps Assign');
-  // Not now: nothing shared.
+  // Cancel: nothing shared, and the card is gone from the chat.
   const no = await tapChat(x, card.id, 'assignNo');
   assert.equal(no.status, 200);
   assert.equal(games.getGame(g.id).status, 'draft');
+  assert.equal((await chatOf(x.tc)).turns.some(t => t.id === card.id), false);
   // Assign: shared with that class only, then assigned (the class lesson).
   await tap(x, turn.id, 'buildAssign', job.id);
   const card2 = await lastBot(x.tc);
@@ -203,27 +205,25 @@ test('2. Assign on the done card shares the draft with that class, then assigns 
   assert.equal(CB.needsShare(x.teacher, g.id, x.A.id), false);
 });
 
-test('2. several classes: which class first; a refused publish says why and assigns nothing', async () => {
+test('2. several classes: the card\'s class menu; a refused publish says why and assigns nothing', async () => {
   const x = world({ classes: 2 }); script = 'write';
   const { g, turn, job } = await buildIt(x);
   await tap(x, turn.id, 'buildAssign', job.id);
-  const pick = await lastBot(x.tc);
-  assert.equal(pick.note.build.state, 'classPick');
-  assert.deepEqual(pick.note.build.classes.map(c => c.name), ['4b math', '5a math']);
-  assert.equal((await tap(x, pick.id, 'buildClass', 'nope')).status, 404);
-  const r = await tap(x, pick.id, 'buildClass', x.classes[1].id);
-  assert.equal(r.status, 200, await r.clone().text());
+  // One Assign card, its class menu holding both classes (docs/decisions.md "Chat: one Assign card, Open in Hub")
   const card = await lastBot(x.tc);
-  assert.equal(card.note.assign.classId, x.classes[1].id); assert.equal(card.note.assign.className, '5a math');
+  assert.equal(card.note.assign.state, 'open');
+  assert.deepEqual(card.note.assign.classes.map(c => c.name), ['4b math', '5a math']);
+  // a class not on the menu is not taken
+  assert.equal((await tapChat(x, card.id, 'assign', JSON.stringify({ to: { kind: 'all', ids: [] }, due: '', classId: 'nope' }))).status, 404);
   // The publish rules refuse (the safety scan found something): the plain reason, nothing shared or assigned.
   q.run("UPDATE game_versions SET safety_status='fail' WHERE id=?", games.getGame(g.id).current_version_id);
-  const yes = await tapChat(x, card.id, 'assign');
+  const yes = await tapChat(x, card.id, 'assign', JSON.stringify({ to: { kind: 'all', ids: [] }, due: '', classId: x.classes[1].id }));
   assert.equal(yes.status, 200, await yes.clone().text());
   const said = await lastBot(x.tc);
   assert.match(said.text, /I couldn't share it with the class, so nothing was assigned\. This version has something we cannot share yet/);
   assert.equal(games.getGame(g.id).status, 'draft');
   assert.equal(q.get('SELECT COUNT(*) n FROM class_lessons WHERE class_id IN (?,?)', x.classes[0].id, x.classes[1].id).n, 0);
-  assert.equal((await chatOf(x.tc)).turns.find(t => t.id === card.id).note.assign.state, 'declined');
+  assert.equal((await chatOf(x.tc)).turns.find(t => t.id === card.id).note.assign.state, 'failed');
 });
 
 test('4. a change the Builder saved nothing for: what the Builder said, and Try again once', async () => {

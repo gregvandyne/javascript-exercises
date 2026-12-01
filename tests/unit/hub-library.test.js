@@ -95,18 +95,18 @@ test('the catalog shows My library directly above Lessons and lesson plans, with
   const at = id => sec.indexOf(`data-hritem="${id}"`);
   assert.ok(at(`A:${made.activity}`) < at(`P:${made.plan}`) && at(`P:${made.plan}`) < at(made.game.id) && at(made.game.id) < at(`A:${cross}`), 'newest first in the markup too');
   for (const left of [made.book, made.rubric, benGame.id, benSet]) assert.ok(!sec.includes(left));
-  // a saved board and a worksheet: cards that open their own page (Open), with their kind's label and icon; the board
-  // carries its id and tool (for a later Start on my board); the search reads the tool's name
-  const opener = href => { const i = sec.indexOf(`href="${href}"`); assert.ok(i > 0, href); return sec.slice(sec.lastIndexOf('<li', i), sec.indexOf('</li>', i)); };
-  const board = opener(`/manipulatives#board/${made.board}`);
+  // a saved board and a worksheet: picked like a teaching tool (docs/decisions.md "Chat: one Assign card, Open in Hub
+  // (1 Dec 2026)"): B:<board> with its tool and Full page (Start with my class loads it), W:<worksheet> (Show on my
+  // screen, Hand out, My desk); the search reads the tool's name
+  const board = card(`B:${made.board}`);
   assert.match(board, /data-k="lib" data-lk="board"/);
-  assert.match(board, /class="hr-item hr-ccard hr-opencard"/);
-  assert.match(board, new RegExp(`data-board="${made.board}" data-tool="base-ten-blocks"`));
+  assert.match(board, /class="hr-item hr-give hr-ccard"/);
+  assert.match(board, new RegExp(`data-tool="base-ten-blocks" data-full="/manipulatives#board/${made.board}"`));
   assert.match(board, /data-q="place value warm-up board · base ten blocks board base ten blocks"/);
-  assert.match(board, /Board · Base Ten Blocks/); assert.match(board, />Open</);
-  assert.doesNotMatch(board, /data-hritem/, 'a board is not handed out from here');
-  const sheet = opener(`/figures/worksheets/${made.worksheet}`);
+  assert.match(board, /Board · Base Ten Blocks/);
+  const sheet = card(`W:${made.worksheet}`);
   assert.match(sheet, /data-lk="worksheet"/); assert.match(sheet, /Worksheet · 1 question/);
+  assert.match(sheet, new RegExp(`data-full="/figures/worksheets/${made.worksheet}"`));
   // a quiz set: hosted live with the class when it is ready, else its page
   assert.ok(sec.includes(`set%3A${made.quiz}`) || sec.includes(`/live/sets#${made.quiz}`), 'the quiz set');
   // the kind words the search reads for each library kind
