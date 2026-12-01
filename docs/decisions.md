@@ -20086,3 +20086,33 @@ something like that. You should also be able to add these to your library."
 - Tests: tests/unit/hub-files.test.js (sniffing, upload limits, owner-only fetch, the class screen's access while shown,
   My library, pruning, account deletion), tests/unit/hub-files-browser.test.js (drop a PDF, pages, class screen, Add to
   my library and open again; Upload from your computer with a Word file and a picture; PowerPoint and a wrong type).
+
+## Games: a student never gets the teacher path (1 Dec 2026)
+
+Staging QA: a teacher handed Arithmetic Lab out from the Hub; the student's desk opened `/play/arithmetic-lab?lesson=…&in=hr`
+and the game landed on "Who's playing? I'm a student / I'm a teacher", so a signed-in student was offered the teacher's
+Set up. Root cause: the game chose its first screen from its own launch data only (a question set's link, or an
+Assign button's `mode=assign`); a plain handout or assignment of the game carries neither, and the frame told the game
+nothing about who was playing, so it always asked.
+- **The frame says so: `BRB.asStudent`** (docs/sdk.md "Who's playing"). routes/games.js sets `INIT.asStudent` for a
+  signed-in student (services/schools.js `isStudentViewer`: a school account, or a student of a school or a class who is
+  not staff anywhere, not a grown-up and did not sign up as a teacher), for any game opened from a student's lesson step
+  (an assignment, or a Hub handout: the play page's token carries `as`), for a game inside Homeroom (`?in=hr`) opened by
+  anyone who is not a teacher or a grown-up, and for the Studio's "As a student". A guest, a signed-out player, a teacher
+  (previewing too, the Hub's board included) and a family grown-up keep the chooser: for them it is a real question.
+- **The games with the chooser follow it.** Arithmetic Lab (tools/box-by-box), Algebra Builder (tools/algebra-builder)
+  and Time Master (tools/time-master) open at the student's own screen (a class code, or practising alone; Time Master's
+  title shows Levels and the class code, no Who's playing? and no I'm a teacher). Their navigation (lib/nav.svelte.ts;
+  Time Master's showEditor and showSheets) turns every teacher screen (the chooser, the activities list, the editor,
+  the set builder, My worksheets) into the student's screen, and the student's Back is gone when there is nothing
+  before it, so no button leads to the teacher's path. Every other game was walked: the "Make your own" games
+  (Crossword, Word Hunt, Atlas Quest, Flashcards, Typing Zoo) were already gated by `BRB.canMake` on the server, Mistake
+  Hunt's teacher tools by `BRB.proofAi`, and a classroom activity's by `BRB.canTeach`; Footy Tycoon's "Who's playing?" is
+  team names.
+- **The server agrees.** In those three games a student's `POST /api/games/:id/sets` and the "My worksheets" calls
+  answer 403 `notAllowed` (routes/games.js `CHOOSER_GAMES`), and `BRB.canSaveSet` is false for them; assigning was
+  already school staff only (`BRB.canAssign`, `mode=assign`).
+- **Guidance.** CLAUDE.md, the prompt's Assign cards line, the assign-game and hub-handout how-tos, the Builder's
+  prompt (no chooser of its own; BRB.asStudent), docs/sdk.md. Tests: tests/unit/student-path.test.js (the frame's flag,
+  the refusals), tests/unit/student-path-browser.test.js (each of the three games handed out from the Hub to a student,
+  in Chromium: the student's screen, never the teacher's; the chooser kept for a teacher and a signed-out player).

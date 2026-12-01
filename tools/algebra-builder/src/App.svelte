@@ -2,7 +2,9 @@
 	// Algebra Builder: the screens the original app had as pages, and Oomba's question sets. Opened with a problem (an
 	// activity link or a lesson step) it goes straight to that problem, as the original's student links did; opened
 	// with a question set's link, straight to its first question; otherwise it asks who's playing: a teacher goes on to
-	// the gallery of activities, a student to a class code or practising alone.
+	// the gallery of activities, a student to a class code or practising alone. On the student path (BRB.asStudent: a
+	// signed-in student, a lesson step or a Hub handout) it never asks: the student's own screen comes first, and the
+	// teacher's screens are out of reach (lib/nav.svelte.ts).
 	import { nav } from '$lib/nav.svelte';
 	import { openedSet, openedWith } from '$lib/oomba';
 	import Home from './pages/Home.svelte';
