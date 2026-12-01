@@ -1671,11 +1671,20 @@ input.dt-orgtitle::placeholder{color:var(--muted)}
 .dw5-jnames{list-style:none;margin:6px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:8px}
 .dw5-jname.btn{min-height:44px;max-width:100%;overflow-wrap:anywhere}
 /* points for each student */
-.dw5-ptop{flex:none;display:flex;align-items:center;gap:var(--s2)}
+/* The top row: the class's points (whole-class, then every student's own together), the class goal and, for the
+   teacher, Set a class goal / Change goal. It wraps (the goal takes a line of its own when the row is narrow) and
+   every part can shrink, so nothing in it leaves the widget at any layout or size. */
+.dw5-ptop{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:var(--s2);min-width:0}
+.dw5-ptop>.dw5-goal{flex:1 1 20em;min-width:0}
+/* A student's screen: the row is centred under their own points. */
+.dw5-stop{justify-content:center;column-gap:var(--s3);row-gap:var(--s2)}
+.dw5-stop>.dw5-classtot{min-width:0;overflow-wrap:anywhere}
+.dw5-stop>.dw5-goal{flex-basis:100%}
 .dw5-classtot{margin:0;display:flex;align-items:center;gap:var(--s2);font-weight:800;color:var(--text-2);font-size:clamp(.9rem,min(7cqh,4.4cqi),1.3rem)}
 .dw5-classbig{color:var(--text);font-size:clamp(1.1rem,min(12cqh,6cqi),2.2rem)}
 .dash-projector .dw-points .dw5-classbig{flex-direction:column;font-size:clamp(1.4rem,min(22cqh,10cqi),4rem);margin:auto;text-align:center}
-.dash-projector .dw-points .dw5-ptop{flex:1 1 auto}
+.dash-projector .dw-points .dw5-ptop{flex:1 1 auto;flex-direction:column;flex-wrap:nowrap;align-items:stretch;justify-content:center}
+.dash-projector .dw-points .dw5-ptop>.dw5-goal{flex:none}
 .dw5-plist{margin:0;padding:0;list-style:none;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,17em),1fr));align-content:start;gap:6px}
 .dw5-prow{display:flex;border-radius:var(--r-sm)}
 .dw5-pbtn.btn{flex:1 1 auto;min-width:0;min-height:48px;justify-content:flex-start;gap:var(--s2);padding:4px 6px 4px 12px;border-radius:var(--r-sm);background:var(--card-2);box-shadow:none;font-weight:700}
@@ -1701,14 +1710,17 @@ input.dt-orgtitle::placeholder{color:var(--muted)}
 .dw5-goal{padding:5px 10px;border-radius:var(--r-sm);background:var(--card-2);margin:0}
 .dw5-goal[hidden]{display:none}
 .dw5-goalh{display:flex;align-items:center;gap:6px;margin:0;font-weight:800;font-size:clamp(.9rem,min(6cqh,4cqi),1.1rem);min-width:0}
-.dw5-goaln{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.dw5-goaln{min-width:0;flex:0 1 auto;overflow-wrap:anywhere}
+/* "6/20": only where the "of" line is hidden (a short widget, below). */
+.dw5-goalnum{display:none;flex:none;margin-inline-start:auto;color:var(--text-2);font-variant-numeric:tabular-nums}
+.dw5-goalnum:empty{display:none!important}
 .dw5-goalbar{height:10px;border-radius:99px;background:var(--line);overflow:hidden;margin:4px 0 2px}
 .dw5-goalbar>span{display:block;height:100%;background:var(--spark)}
 .dw5-goalof{margin:0;font-size:.85rem;color:var(--text-2);font-weight:700}
 .dash-projector .dw-points .dw5-goal{text-align:center}
 .dash-projector .dw-points .dw5-goalh{justify-content:center;font-size:clamp(1rem,min(9cqh,5cqi),1.8rem)}
 .dash-projector .dw-points .dw5-goalbar{height:16px}
-.dw5-goalbtn{flex:none;align-self:flex-start}
+.dw5-goalbtn{flex:none;align-self:flex-start;margin-inline-start:auto}
 .dw5-goalform .field{display:flex;flex-direction:column;gap:4px;margin-bottom:12px;font-weight:700}
 .dw5-goalacts{flex-wrap:wrap;gap:8px}
 .dw5-gc{margin-top:var(--s3);padding:12px 14px;border-radius:var(--r-sm);background:var(--card-2)}
@@ -1725,6 +1737,24 @@ input.dt-orgtitle::placeholder{color:var(--muted)}
 .dw5-why{margin:0;padding:0;list-style:none;display:flex;flex-wrap:wrap;justify-content:center;gap:6px;flex:none}
 .dw5-chip{display:inline-flex;align-items:center;gap:6px;min-height:30px;padding:0 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent-ink);font-weight:700;font-size:.9rem}
 .dw-points>.dw5-classtot{justify-content:center;flex:none}
+/* A short scoreboard (the smallest sizes, at 3 rows): the goal is the reward and its bar, with "6/20" for the "of" line
+   (the box's title says it whole), and Change goal is its icon (its title keeps the words); a student's own points sit beside their label and their reasons' chips go (Home
+   lists them); the projector's class points are on one line. A phone's widgets grow with their content instead. */
+@container (max-height:270px){
+  .dw-points .dw5-goal{padding:2px 8px}
+  .dw-points .dw5-goalh{font-size:.85rem}
+  .dw-points .dw5-goalof,.dw-points .dw5-goalpre{display:none}
+  .dw-points .dw5-goalbtn .dw5-bt{display:none}
+  .dw-points .dw5-goalnum{display:inline}
+  .dw-points .dw5-goalbar{height:6px;margin:2px 0 3px}
+  .dw-points .dw5-mine{flex-direction:row;align-items:baseline;justify-content:center;flex-wrap:wrap;column-gap:var(--s2);flex:none}
+  .dw-points .dw5-big{font-size:clamp(1.6rem,min(20cqh,14cqi),3rem)}
+  .dw-points>.dw5-why{display:none}
+  .dash-projector .dw-points .dw5-classbig{flex-direction:row}
+  .dash-projector .dw-points .dw5-clsline{font-size:clamp(1.2rem,min(14cqh,7cqi),2.6rem)}
+  .dash-projector .dw-points .dw5-goalbar{height:10px}
+  .dash-projector .dw-points .dw5-goalh{font-size:clamp(.9rem,min(8cqh,4.5cqi),1.4rem)}
+}
 .dw5-reasons{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,9.5em),1fr));gap:var(--s2);margin-top:var(--s2)}
 .dw5-reason{min-height:56px;justify-content:flex-start;text-align:start;white-space:normal;gap:8px}
 /* mood check-in */

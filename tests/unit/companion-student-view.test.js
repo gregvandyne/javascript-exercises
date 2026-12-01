@@ -94,9 +94,11 @@ test('"Why can\'t my students see the Crossword?" and "Where do students join a 
   await reset(t1);
   const c2 = standIn(p => (p.messages.length === 1 ? ['howTo', { task: 'student-home' }] : null), 'On Home.');
   await ask(t1, 'Where do students join a live activity?');
-  assert.match(sys(c2[0]), /Join a live activity \(students on a class desk join a live activity from the desk, with no code; anyone else types the live code here on Home or through Learn's "Join an activity" door/);
+  assert.match(sys(c2[0]), /Join a live activity \(the class's own students join a live activity from their desk, with no code, from the Join banner on Home \("Your teacher started a live activity!", shown while their class has one running\), or by typing a code here under Join a live activity on Home or through Learn's "Join an activity" door; guests have no student Home: guests and anyone outside the class use the Share link, the QR code, or the code at \/join/);
+  assert.doesNotMatch(sys(c2[0]), /anyone else types/);
   const join = results(c2).at(-1).steps.find(x => /Join a live activity/.test(x));
-  assert.match(join, /^\d+\. \*\*Join a live activity\*\*: students on a class desk join a live activity from the desk, with no code\. Anyone else types the code in \*\*Join a live activity\*\* on their \*\*Home\*\*, or through Learn's \*\*Join an activity\*\* door\./);
+  assert.match(join, /^\d+\. \*\*Join a live activity\*\*: your students join a live activity from their desk \(no code\), from the Join banner on their \*\*Home\*\* \(\*\*Join now\*\*\), or by typing a code under \*\*Join a live activity\*\* on \*\*Home\*\* or through Learn's \*\*Join an activity\*\* door\. Guests have no student \*\*Home\*\*: guests and anyone outside the class use the \*\*Share\*\* link, the QR code, or the code at \/join\./);
+  assert.doesNotMatch(join, /[Aa]nyone else types/);
   assert.doesNotMatch(join, /don't need a code/);
   await reset(t1);
 });
