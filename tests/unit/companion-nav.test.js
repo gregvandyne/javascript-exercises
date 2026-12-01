@@ -217,3 +217,13 @@ test('askChoice: a compact card with 2 to 5 options (names taken out); a tap com
     assert.equal((await chatOf(u)).turns.at(-1).note.ask, undefined);
   } finally { await reset(u); }
 });
+
+test('greeting line: every day of a year gives a real second line, never a negative key', async () => {
+  const { greeting } = await import('../../public/js/companion-greet.js');
+  const t = k => k;
+  for (let d = 0; d < 366; d++) {
+    const date = new Date(2026, 0, 1 + d, 9);
+    const { line } = greeting(t, date, 'Greg');
+    assert.match(line, /^js\.companion-greet\.line[0-2]$/, `${date.toDateString()}: ${line}`);
+  }
+});
