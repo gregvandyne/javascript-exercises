@@ -1865,14 +1865,23 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
    public/js/homeroom-figscreen.js). A tool's choices in the yellow bar; the class's tool room filling the board region
    (no bar above it: its controls are in the dock, .hr-roomdock, in the Hub's own dock's place); a Figures worksheet on
    the class screen. */
-.hr-givebar.hr-givetool{align-items:flex-start;flex-wrap:wrap;row-gap:8px}
-.hr-givetool .hr-givet{flex:1 1 260px}
+.hr-givebar.hr-givetool{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:10px;padding:12px 14px}
+.hr-gtrow{display:flex;align-items:center;gap:10px;min-width:0}
+.hr-givetool .hr-givet{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.hr-givetool .hr-givet b{font-size:17px}
 .hr-givetool .hr-givet>span{display:block;font-weight:600;font-size:14px;color:#4a4636}
-.hr-givechoice{display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:1 1 100%;order:3}
+.hr-givetool .hr-givecancel{margin-inline-start:auto;flex:none}
+.hr-givechoice{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+.hr-givechoice .hr-chunk{margin:0;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
 .hr-givebar .hr-startboard{margin:0;background:#141414;color:#FFFDF2;border-color:#141414;box-shadow:0 3px 0 #000}
-.hr-giveor{font-size:14px;color:#4a4636;margin-inline-start:6px}
-.hr-givefull{margin-inline-start:auto;font-weight:800;font-size:14px;color:#141414;text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;gap:4px;min-height:40px}
-.hr-givetool .hr-givecancel{order:2;margin-inline-start:0}
+.hr-givebar .hr-gthand.on{background:#FFE98A;border-color:#141414;box-shadow:0 3px 0 #141414}
+.hr-gtcaret{font-size:.8em}
+.hr-givefull{text-decoration:none}
+.hr-gtpanel{background:#FFFDF2;border:2px solid #E8D88A;border-radius:14px;padding:10px 12px;min-width:0}
+.hr-gtto{margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#6b5a00}
+.hr-gtchips{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-width:0}
+.hr-gtpanel .hr-giveto{flex-wrap:wrap;gap:8px}
+.hr-gthint{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:#4a4636}
 .hr-croom{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;background:var(--bg)}
 .hr-crframe{flex:1 1 auto;min-height:0;width:100%;border:0;display:block;background:var(--bg)}
 .hr-inroom #hr-mini,.hr-inroom #hr-zoom,.hr-inroom .hr-seatbar,.hr-inroom #hr-givebar,.hr-inroom #hr-penbar,.hr-infig #hr-mini,.hr-infig #hr-zoom,.hr-infig .hr-seatbar,.hr-infig #hr-penbar{display:none!important}
@@ -1920,13 +1929,18 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
 .hr-projfig .hr-fschoices{font-size:26px}
 .hr-projfig .hr-fsans{font-size:28px}
 @media (max-width:819px){
-  .hr-givebar.hr-givetool{flex-wrap:wrap}
-  .hr-givetool .hr-givet{max-width:none;white-space:normal;flex:1 1 0}
+  /* a phone: Start runs the full width, then Hand out and an icon-only Full page (its name in aria-label) */
+  .hr-givebar.hr-givetool{flex-wrap:nowrap;gap:8px;padding:10px}
+  .hr-givetool .hr-givet{max-width:none;white-space:normal;overflow:visible;flex:1 1 0}
   .hr-givetool .hr-givet>span{display:block;font-size:13px}
-  .hr-givechoice .hr-giveto{flex:1 1 100%}
-  .hr-givetool .hr-startboard{flex:1 1 100%;justify-content:center}
-  .hr-givetool .hr-giveor{margin:0}
-  .hr-givefull{margin-inline-start:0}
+  .hr-givetool .hr-givet b{font-size:16px}
+  .hr-givechoice .hr-startboard{flex:1 1 0;min-width:0}
+  .hr-gtho .hr-startboard{flex:1 1 100%}
+  .hr-gtho .hr-gthand{flex:1 1 0;min-width:0}
+  .hr-givefull{flex:none;width:48px;padding:0}
+  .hr-gtfull{display:none}
+  .hr-gtpanel .hr-giveto{flex:1 1 100%;flex-wrap:wrap;overflow:visible}
+  .hr-gthint{flex:1 1 100%;font-size:13px}
   .hr-croom{position:fixed;inset:0 0 84px;z-index:1000}
   .hr-croom.hr-figscreen{bottom:0}
   .hr-roomdock{position:fixed;left:6px;right:6px;bottom:8px;z-index:1001;max-width:none;width:auto;margin:0}

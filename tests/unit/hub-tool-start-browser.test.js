@@ -7,7 +7,10 @@
 //     desk and the desks come back; a reload while the room runs opens it again;
 //   - the projector shows the room's teacher's area while it runs;
 //   - Figures, Show on my screen: a worksheet one question at a time, Next and Show answer, and the projector the same;
-//   - the search finds Manipulatives tools by "math", and its sticky row covers the cards scrolled under it.
+//   - the search finds Manipulatives tools by "math", and its sticky row covers the cards scrolled under it;
+//   - the tool bar's two rows (the tool, its sentence and Cancel; Start with my class, Hand out, Full page), Hand out's
+//     panel (Hand out to: the groups and My desk, or tap a desk) opening and closing, a desk tap still handing out, and
+//     no overflow on a phone (360, 390, 430: Start full width, then Hand out and an icon-only Full page).
 // HUBTOOL_SHOTS=<dir> saves screenshots there. Skipped with no Chromium.
 import './_setup.js';
 import test from 'node:test';
@@ -46,6 +49,8 @@ Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLower
 const cls = S.createClass(boss, oak.id, { name: 'Room 7', teacherId: teacher.id }).class;
 const kids = ['Ada', 'Ben', 'Cal'].map(n => { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); return getUser(u.id); });
 H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+const groups = H.roomOf(cls.id).groups;
+assert.ok(H.saveGroups(teacher, cls, { groups, members: Object.fromEntries(kids.map((k, i) => [k.id, groups[i % groups.length].id])) }).ok);
 const ws = Fig.createWorksheet(teacher, { title: 'Angles today', grade: '4' });
 for (const k of ['rectangle', 'angles']) assert.ok(Fig.addItem(teacher, ws.id, Fig.starterItem(k)).ok);
 const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
@@ -58,8 +63,8 @@ test.before(async () => {
   BASE = `http://127.0.0.1:${server.address().port}`;
 });
 test.after(async () => { if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
-async function open(viewport, url = `/class/${cls.id}/hub`) {
-  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+async function open(viewport, url = `/class/${cls.id}/hub`, deviceScaleFactor = 1) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor });
   const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(`${BASE}${url}`);
@@ -80,11 +85,12 @@ test('Start with my class: the board becomes the room, every desk gets it, the d
   assert.ok(await page.isVisible('#hr-panel [data-hritem="T:manip:rekenreks"]'), '"math rekenreks" finds Rekenreks');
   await page.fill('#hr-panel [data-cq]', 'base ten');
   await page.click('#hr-panel [data-hritem="T:manip:base-ten-blocks"]');
-  // the choice: Start with my class, a group or My desk (no Whole class chip), Open full page
+  // the choice: Start with my class, Hand out (a group or My desk, no Whole class chip), Full page
   await page.waitForSelector('#hr-givebar [data-hr="toolstart"]');
-  assert.equal(await page.locator('#hr-givebar .hr-gchip.whole').count(), 0, 'no Whole class chip for a tool');
   assert.equal(await page.isVisible('#hr-groupchips [data-hrto="all"]'), false, 'the drawer\'s Whole class chip steps aside too');
   assert.equal(await page.isVisible('#hr-givehint'), false, 'and its tap hint');
+  await page.click('#hr-givebar [data-hr="handout"]');
+  assert.equal(await page.locator('#hr-givebar .hr-gchip.whole').count(), 0, 'no Whole class chip for a tool');
   assert.ok(await page.isVisible('#hr-givebar [data-hrto="me"]'), 'My desk');
   assert.equal(await page.getAttribute('#hr-givebar .hr-givefull', 'href'), '/manipulatives#base-ten-blocks');
   await shot(page, 'choice');
@@ -223,6 +229,121 @@ test('the search row stays on top of the cards it scrolls over, in the drawer an
       return pts.map(([x, y]) => { const el = document.elementFromPoint(x, y); return el && el.closest('.hr-ccard, .hr-cc') ? 'card' : 'ok'; });
     }, box);
     assert.deepEqual(hits, ['ok', 'ok', 'ok', 'ok', 'ok'], `${vp.width}: no card shows around the search row`);
+    await ctx.close();
+  }
+});
+
+test('the tool bar: two rows, Hand out opens the groups and My desk, a desk tap hands out, no overflow on a phone', { timeout: 240000 }, async t => {
+  if (skip) return t.skip(skip);
+  // (a phone: the drawer's Find activities sheet)
+  const pickPhone = async (page, id, q) => {
+    if (!(await page.isVisible('#hr-panel [data-hr="catalog"]'))) await page.click('#hr-rail [data-hrrail="lessons"]');
+    await page.click('#hr-panel [data-hr="catalog"]'); await page.waitForSelector('.hr-csheet .hr-cfind');
+    await page.fill('.hr-csheet [data-cq]', q); await page.click(`.hr-csheet [data-hritem="${id}"]`);
+    await page.waitForSelector('#hr-givebar:not([hidden]) [data-hr="toolstart"]');
+  };
+  const pickTool = async (page, id, q) => { await drawerOpen(page); await page.fill('#hr-panel [data-cq]', q); await page.click(`#hr-panel [data-hritem="${id}"]`); await page.waitForSelector('#hr-givebar:not([hidden]) [data-hr="toolstart"]'); };
+  const rows = page => page.evaluate(() => {
+    const bar = document.getElementById('hr-givebar'), top = el => el ? Math.round(el.getBoundingClientRect().top) : null;
+    const choice = bar.querySelector('.hr-givechoice');
+    return {
+      title: top(bar.querySelector('.hr-givet b')), cancel: top(bar.querySelector('[data-hr="unpick"]')),
+      start: top(bar.querySelector('[data-hr="toolstart"]')), hand: top(bar.querySelector('[data-hr="handout"]')), full: top(bar.querySelector('.hr-givefull')),
+      lead: bar.querySelector('.hr-givet > span').textContent.trim(), between: [...choice.childNodes].filter(n => n.nodeType === 3 && n.textContent.trim()).length + choice.querySelectorAll(':scope > span').length,
+    };
+  });
+  const SHOTDIR = process.env.HUBTOOL_SHOTS2 || '';
+  const shot2 = async (page, name) => { if (!SHOTDIR) return; fs.mkdirSync(SHOTDIR, { recursive: true }); await page.screenshot({ path: path.join(SHOTDIR, `${name}.png`) }); };
+  // a laptop: row 1 the tool, its one sentence and Cancel; row 2 Start with my class, Hand out, Full page, nothing between
+  {
+    const { ctx, page, errors } = await open({ width: 1280, height: 800 }, undefined, 2);
+    await page.waitForSelector('#hr-dock .hr-dockb');
+    await pickTool(page, 'T:manip:rekenreks', 'rekenreks');
+    const r = await rows(page);
+    assert.equal(r.lead, 'Your board becomes the room and every desk gets it.');
+    assert.ok(r.start > r.title + 10 && r.start > r.cancel + 10, 'the buttons sit under the title row');
+    assert.ok(Math.abs(r.start - r.hand) < 3 && Math.abs(r.start - r.full) < 3, 'Start, Hand out and Full page on one row');
+    assert.equal(r.between, 0, 'no text between the buttons');
+    assert.match(await page.textContent('#hr-givebar [data-hr="handout"]'), /Hand out/);
+    assert.match(await page.textContent('#hr-givebar .hr-givefull'), /Full page/);
+    assert.equal(await page.getAttribute('#hr-givebar .hr-givefull', 'href'), '/manipulatives#rekenreks');
+    assert.doesNotMatch(await page.textContent('#hr-givebar'), /or tap a desk/, 'the hint waits for Hand out');
+    // Hand out closed: no group chips or My desk in the bar
+    assert.equal(await page.getAttribute('#hr-givebar [data-hr="handout"]', 'aria-expanded'), 'false');
+    assert.equal(await page.locator('#hr-givebar [data-hrto]').count(), 0);
+    await shot2(page, 'tool-1280-closed');
+    // Hand out opens the panel: Hand out to, the groups, My desk and the hint; no Whole class chip
+    await page.click('#hr-givebar [data-hr="handout"]');
+    await page.waitForSelector('#hr-givebar .hr-gtpanel');
+    assert.equal(await page.getAttribute('#hr-givebar [data-hr="handout"]', 'aria-expanded'), 'true');
+    assert.match(await page.textContent('#hr-givebar .hr-gtto'), /Hand out to/);
+    for (const g of groups) assert.ok(await page.isVisible(`#hr-givebar [data-hrto="group:${g.id}"]`), `the ${g.id} chip`);
+    assert.ok(await page.isVisible('#hr-givebar [data-hrto="me"]'), 'My desk');
+    assert.equal(await page.locator('#hr-givebar [data-hrto="all"]').count(), 0, 'no Whole class chip');
+    assert.match(await page.textContent('#hr-givebar .hr-gtpanel'), /or tap a desk on the board/);
+    await shot2(page, 'tool-1280-handout');
+    // it closes again, and it shuts when the pick changes
+    await page.click('#hr-givebar [data-hr="handout"]');
+    await page.waitForSelector('#hr-givebar .hr-gtpanel', { state: 'detached' });
+    await page.click('#hr-givebar [data-hr="handout"]');
+    await page.waitForSelector('#hr-givebar .hr-gtpanel');
+    await page.fill('#hr-panel [data-cq]', 'base ten');
+    await page.click('#hr-panel [data-hritem="T:manip:base-ten-blocks"]');
+    await page.waitForFunction(() => /Base Ten/.test(document.querySelector('#hr-givebar .hr-givet b')?.textContent || ''));
+    assert.equal(await page.locator('#hr-givebar .hr-gtpanel').count(), 0, 'a new pick starts closed');
+    // a desk tap still hands out (the sheet, then Put on desks)
+    await page.click(`.hr-desk[data-sid="${kids[1].id}"]`, { position: { x: 40, y: 30 } });
+    await page.waitForSelector('.hr-giveform');
+    await page.click('.hr-giveok');
+    await page.waitForSelector('.toast');
+    const given = HT.storedOf(cls.id).find(x => x.tool === 'base-ten-blocks');
+    assert.ok(given && given.students.includes(kids[1].id), 'handed out to the desk tapped');
+    assert.ok(HT.removeTool(teacher, cls, given.id).ok);
+    // Figures: Show on my screen and Full page, no Hand out
+    await pickTool(page, 'T:figures', 'figures');
+    assert.equal(await page.locator('#hr-givebar [data-hr="handout"]').count(), 0, 'Figures has no Hand out');
+    assert.match(await page.textContent('#hr-givebar [data-hr="toolstart"]'), /Show on my screen/);
+    assert.equal(await page.getAttribute('#hr-givebar .hr-givefull', 'href'), '/figures');
+    await shot2(page, 'figures-1280');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  }
+  // a phone: Start the full width, then Hand out and an icon-only Full page (named); nothing runs off the edge
+  for (const width of [360, 390, 430]) {
+    const { ctx, page, errors } = await open({ width, height: 844 }, undefined, 2);
+    await page.waitForSelector('#hr-dock', { state: 'attached' });
+    await pickPhone(page, 'T:manip:rekenreks', 'rekenreks');
+    await page.waitForTimeout(300);
+    const fits = () => page.evaluate(() => {
+      const bar = document.getElementById('hr-givebar'), b = bar.getBoundingClientRect();
+      const out = [...bar.querySelectorAll('*')].filter(el => { const r = el.getBoundingClientRect(); return r.width && (r.right > b.right + 1 || r.left < b.left - 1); }).map(el => el.className || el.tagName);
+      return { out, page: document.documentElement.scrollWidth <= innerWidth, inside: b.right <= innerWidth && b.left >= 0, wide: bar.scrollWidth <= bar.clientWidth };
+    });
+    let f = await fits();
+    assert.deepEqual(f, { out: [], page: true, inside: true, wide: true }, `${width}: the bar fits`);
+    const box = sel => page.locator(`#hr-givebar ${sel}`).boundingBox();
+    const [start, hand, full, choice] = await Promise.all([box('[data-hr="toolstart"]'), box('[data-hr="handout"]'), box('.hr-givefull'), box('.hr-givechoice')]);
+    assert.ok(start.width > choice.width - 4, `${width}: Start runs the full width`);
+    assert.ok(hand.y > start.y + 10 && Math.abs(hand.y - full.y) < 3, `${width}: then Hand out and Full page on one row`);
+    assert.ok(full.width < 60, `${width}: Full page is an icon`);
+    assert.equal(await page.isVisible('#hr-givebar .hr-gtfull'), false);
+    assert.equal(await page.getAttribute('#hr-givebar .hr-givefull', 'aria-label'), 'Full page');
+    if (width === 390) await shot2(page, 'tool-390-closed');
+    await page.click('#hr-givebar [data-hr="handout"]');
+    await page.waitForSelector('#hr-givebar .hr-gtpanel');
+    await page.waitForTimeout(200);
+    f = await fits();
+    assert.deepEqual(f, { out: [], page: true, inside: true, wide: true }, `${width}: the bar fits with Hand out open`);
+    assert.ok(await page.isVisible('#hr-givebar [data-hrto="me"]'));
+    if (width === 390) {
+      await shot2(page, 'tool-390-handout');
+      await pickPhone(page, 'T:figures', 'figures');
+      await page.waitForTimeout(200);
+      f = await fits();
+      assert.deepEqual(f, { out: [], page: true, inside: true, wide: true }, '390: Figures fits');
+      await shot2(page, 'figures-390');
+    }
+    assert.deepEqual(errors, []);
     await ctx.close();
   }
 });

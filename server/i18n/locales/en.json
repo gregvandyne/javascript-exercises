@@ -2613,9 +2613,11 @@
       },
       "tool": {
         "start": "Start with my class",
-        "startLead": "Your board becomes the room and every desk gets it. Or tap a desk, or hand it out to a group.",
-        "orHand": "or tap a desk, or hand out to",
-        "openFull": "Open full page",
+        "startLead": "Your board becomes the room and every desk gets it.",
+        "handOut": "Hand out",
+        "handOutTo": "Hand out to",
+        "tapDesk": "or tap a desk on the board",
+        "fullPage": "Full page",
         "figShow": "Show on my screen",
         "figLead": "Show one of your worksheets on the class screen, one question at a time."
       }

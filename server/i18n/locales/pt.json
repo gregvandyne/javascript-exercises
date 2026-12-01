@@ -2554,9 +2554,11 @@
       },
       "tool": {
         "start": "Começar com a minha turma",
-        "startLead": "O seu quadro vira a sala e cada mesa recebe a ferramenta. Ou toque numa mesa, ou entregue a um grupo.",
-        "orHand": "ou toque numa mesa, ou entregue a",
-        "openFull": "Abrir página inteira",
+        "startLead": "O seu quadro vira a sala e cada mesa recebe a ferramenta.",
+        "handOut": "Entregar",
+        "handOutTo": "Entregar para",
+        "tapDesk": "ou toque numa mesa no quadro",
+        "fullPage": "Página inteira",
         "figShow": "Mostrar no meu ecrã",
         "figLead": "Mostre uma das suas fichas no ecrã da turma, uma pergunta de cada vez."
       }
