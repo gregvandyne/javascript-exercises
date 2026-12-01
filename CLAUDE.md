@@ -38,6 +38,9 @@ Oomba really does, so the two move in sync.
   (`server/services/companion*.js`, `companion-actions/`).
 - Never build by hand, in a game or in the guidance, behaviour that contradicts the shared one (for example the help
   modes: Guided moves on by itself and never counts a wrong digit; On my own judges only on Check).
+- The chat's knowledge is checked against the code by `tests/unit/companion-knowledge.test.js` (docs/decisions.md "Chat
+  knowledge audit (1 Dec 2026)"): how-to links and addresses named in the guidance are real routes, and the UI names it
+  writes in plain words are real en.json labels. Prefer a how-to over growing the system prompt.
 - The guard: `tests/unit/guidance-sync.test.js` fails when a watched source changes. Check the guidance named for its
   group in `server/builder/guidance-sync.json`, update the group's note if the guidance now says something else, then
   run `npm run guidance:sync`.

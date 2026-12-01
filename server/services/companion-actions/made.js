@@ -150,7 +150,7 @@ export default [
   // as it was made and in no class.
   {
     id: 'duplicateLesson', area: AREA, risk: 'normal', undoable: true,
-    label: 'Make a copy of one of the teacher\'s own lessons (in their lesson library, next to it).',
+    label: 'Make a copy of one of the teacher\'s own lesson plans (in My library, next to it).',
     params: { lesson: LESSON },
     plan(u, ctx, p) {
       const l = ownIn(ctx, ownLessons(u), p.lesson, 'lesson'); if (!l.it) return l;

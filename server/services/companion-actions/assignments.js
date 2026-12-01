@@ -130,7 +130,7 @@ export default [
   // students). Undo: L.unassign (the work is kept).
   {
     id: 'assignLesson', area: 'assignments', risk: 'normal', undoable: true, target: true,
-    label: 'Assign one of the teacher\'s OWN lesson plans (their lesson library, by its title) to a class or some of its students, with a due day or an open day when they gave one. Activities and books: use assign.',
+    label: 'Assign one of the teacher\'s OWN lesson plans (in My library, by its title) to a class or some of its students, with a due day or an open day when they gave one. Activities and books: use assign.',
     params: { classRef: CLASS_REF, lesson: P('Words of the lesson\'s title as the teacher wrote them.'), due: DUE, opens: OPENS, students: STUDENTS },
     plan(u, ctx, p) {
       const w = whichClass(u, ctx, p.classRef); if (!w.c) return w;
