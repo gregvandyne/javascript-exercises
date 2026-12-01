@@ -1897,15 +1897,15 @@
       "handIn": "Entregar"
     },
     "canvasLine": {
-      "activity": "Atividade de sala · os resultados vão para Progresso",
-      "board": "Atividade de sala · na lousa",
+      "activity": "Aula em turma · os resultados vão para Progresso",
+      "board": "Atividade de turma · na lousa",
       "game": "Atividade · os resultados vão para Progresso",
       "gameBoard": "Atividade · na lousa",
       "arcade": "Jogo arcade · feito para a sua turma",
       "toArcade": "Transformar em jogo arcade",
       "toArcadeAsk": "Transforme em jogo arcade: um quiz, jogo de corrida ou de pegar com os mesmos problemas.",
-      "toCanvas": "Transformar em atividade de sala",
-      "toCanvasAsk": "Transforme em atividade de sala: uma tela de manipular com as mesmas perguntas, passos e dicas."
+      "toCanvas": "Transformar em aula em turma",
+      "toCanvasAsk": "Transforme em aula em turma: uma tela de manipular com as mesmas perguntas, passos e dicas."
     },
     "activity": {
       "note": "Painel da atividade: {what}",
@@ -1929,7 +1929,7 @@
       "errors": {
         "busy": "O Builder está trabalhando nesta atividade. Salve quando ele terminar.",
         "changed": "Agora existe uma versão mais nova. Abra-a e faça suas mudanças de novo.",
-        "notActivity": "Esta versão não é uma atividade de sala de aula.",
+        "notActivity": "Esta versão não é uma aula em turma.",
         "data": "Não foi possível ler os dados desta atividade.",
         "problems": "Adicione pelo menos um problema.",
         "problem": "O kit não consegue criar o problema {n}.",
@@ -13211,7 +13211,7 @@
       "score": "Pontos obtidos dos pontos possíveis: questionários (1 ponto por pergunta), atividades ao vivo que você conduz para um passo de um plano de aula (1 ponto por pergunta, a melhor rodada) e trabalhos que você pontua com uma rubrica (os pontos dela). Trabalhos maiores contam mais. O que não está feito ou ainda não foi pontuado fica de fora; sem nada pontuado aparece –. Toque numa pontuação para ver de que é feita.",
       "late": "Trabalho que ainda falta depois da data de entrega. “Feito com atraso” quer dizer terminado depois da data de entrega.",
       "names": "O nome cinza embaixo do nome de um aluno é o que ele tem nas atividades e na tela da turma.",
-      "scoreGames": "Atividades que dizem quantos problemas um conjunto tem (atividades de sala de aula, Arithmetic Lab) contam 1 ponto por problema, do melhor conjunto terminado do aluno."
+      "scoreGames": "Atividades que dizem quantos problemas um conjunto tem (aulas em turma, Arithmetic Lab) contam 1 ponto por problema, do melhor conjunto terminado do aluno."
     },
     "live": {
       "title": "Resultados das atividades ao vivo",
@@ -13672,7 +13672,7 @@
         "board": "Este funciona em uma tela para a sala toda.",
         "survey": "As respostas da pesquisa ficam neste aparelho e nunca são enviadas, então ela não é jogada ao vivo.",
         "exitticket": "Um bilhete de saída fica em um aparelho. Para as respostas de cada aluno, use uma etapa de pergunta em uma aula da turma.",
-        "canvas": "As atividades de sala ainda não podem ser jogadas ao vivo.",
+        "canvas": "As aulas em turma ainda não podem ser jogadas ao vivo.",
         "plain": "A atividade ao vivo ainda não está disponível para atividades de turma. Mostre no quadro ou compartilhe para que cada um jogue no próprio dispositivo."
       }
     },
@@ -13742,7 +13742,8 @@
         "worksheet": "Os alunos usam no papel: uma ficha para imprimir com gabarito.",
         "both": "Os alunos usam nos próprios aparelhos e no papel."
       },
-      "fresh": "Crie um novo conjunto de perguntas sempre que possível."
+      "fresh": "Crie um novo conjunto de perguntas sempre que possível.",
+      "classroomLesson": "Este é o meu plano: uma aula em turma."
     },
     "flatNote": "Em 2D, por enquanto só as atividades de corrida e de pegar podem usar nossos mundos e personagens. Nos outras atividades o Construtor usa o visual clássico.",
     "typeGroups": {

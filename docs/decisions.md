@@ -19666,3 +19666,12 @@ From the auditor's recheck of "Students: Home, Study tools, Me (30 Nov)" on stag
   tools for making; Me for friends, favorites, chat and settings); tests/unit/kid-home.test.js checks each.
 - **The scoreboard**: Set a class goal / Change goal sits in the widget's top row beside the class's points, so the list
   of students never has a row under it (at 1280x1000 with a goal the last student showed half hidden).
+- **Classroom lesson and Classroom activity** (the owner keeps both names): a Classroom lesson is the Builder's
+  hands-on canvas that each student works through on their own device (results go to Progress); a Classroom activity is
+  for the whole room on the board. Studio said "Classroom activity · results go to Progress" and "Make it a classroom
+  activity" for the canvas; it now says "Classroom lesson · results go to Progress" and "Make it a classroom lesson", and
+  keeps "Classroom activity · on the board" for a canvas played on the board. The plan's first sentence, the canvas's
+  "can't be played live yet" line, the not-a-canvas error and the gradebook's score help follow, in every language; the
+  chat's guidance names the two kinds. tests/unit/classroom-kind-names.test.js pins Studio's label per kind in every
+  language. (The landing page's Builder tour picture is an old screenshot that still shows "Classroom game", a Build tab
+  and "Search lessons"; the marketing pages own it.)

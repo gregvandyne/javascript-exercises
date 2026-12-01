@@ -1897,15 +1897,15 @@
       "handIn": "Inleveren"
     },
     "canvasLine": {
-      "activity": "Klasactiviteit · resultaten gaan naar Voortgang",
+      "activity": "Klasles · resultaten gaan naar Voortgang",
       "board": "Klasactiviteit · op het bord",
       "game": "Activiteit · resultaten gaan naar Voortgang",
       "gameBoard": "Activiteit · op het bord",
       "arcade": "Arcadespel · gemaakt voor je klas",
       "toArcade": "Maak er een arcadespel van",
       "toArcadeAsk": "Maak er toch een arcadespel van: een quiz-, ren- of vangspel met dezelfde opgaven.",
-      "toCanvas": "Maak er een klasactiviteit van",
-      "toCanvasAsk": "Maak er toch een klasactiviteit van: een werkvlak met dezelfde vragen, stappen en tips."
+      "toCanvas": "Maak er een klasles van",
+      "toCanvasAsk": "Maak er toch een klasles van: een werkvlak met dezelfde vragen, stappen en tips."
     },
     "activity": {
       "note": "Activiteitenpaneel: {what}",
@@ -1929,7 +1929,7 @@
       "errors": {
         "busy": "De Builder werkt aan deze activiteit. Sla op als hij klaar is.",
         "changed": "Er is nu een nieuwere versie. Open die en maak je wijzigingen opnieuw.",
-        "notActivity": "Deze versie is geen klasactiviteit.",
+        "notActivity": "Deze versie is geen klasles.",
         "data": "De gegevens van deze activiteit konden niet worden gelezen.",
         "problems": "Voeg minstens één opgave toe.",
         "problem": "Opgave {n} kan de kit niet maken.",
@@ -13210,7 +13210,7 @@
       "score": "Behaalde punten van de mogelijke punten: quizzen (1 punt per vraag), live-activiteiten die je voor een stap van een lesplan leidt (1 punt per vraag, de beste ronde) en werk dat je met een rubric beoordeelt (de punten ervan). Groter werk telt zwaarder. Werk dat niet af of nog niet beoordeeld is, telt niet mee; zonder beoordeling staat er –. Tik op een score om te zien waaruit die bestaat.",
       "late": "Werk dat na de inleverdatum nog ontbreekt. ‘Te laat af’ betekent: afgerond na de inleverdatum.",
       "names": "De grijze naam onder de naam van een leerling is de naam die die leerling in activiteiten en op het klassenscherm heeft.",
-      "scoreGames": "Activiteiten die zeggen hoeveel opgaven een set heeft (klasactiviteiten, Arithmetic Lab) tellen 1 punt per opgave, uit de beste afgemaakte set van de leerling."
+      "scoreGames": "Activiteiten die zeggen hoeveel opgaven een set heeft (klaslessen, Arithmetic Lab) tellen 1 punt per opgave, uit de beste afgemaakte set van de leerling."
     },
     "live": {
       "title": "Resultaten van live-activiteiten",
@@ -13671,7 +13671,7 @@
         "board": "Dit draait op één scherm voor de hele klas.",
         "survey": "Antwoorden van de enquête blijven op dit apparaat en worden nooit verstuurd, dus hij wordt niet live gespeeld.",
         "exitticket": "Een exitkaart blijft op één apparaat. Voor de antwoorden van elke leerling gebruik je een vraagstap in een klasles.",
-        "canvas": "Klasactiviteiten kunnen nog niet live gespeeld worden.",
+        "canvas": "Klaslessen kunnen nog niet live gespeeld worden.",
         "plain": "Live spelen kan nog niet bij klasactiviteiten. Laat het op het bord zien, of deel het zodat iedereen op een eigen apparaat speelt."
       }
     },
@@ -13741,7 +13741,8 @@
         "worksheet": "Leerlingen gebruiken het op papier: een werkblad om af te drukken, met antwoordblad.",
         "both": "Leerlingen gebruiken het op hun eigen apparaat en op papier."
       },
-      "fresh": "Maak waar het kan een nieuwe set vragen."
+      "fresh": "Maak waar het kan een nieuwe set vragen.",
+      "classroomLesson": "Dit is mijn plan: een klasles."
     },
     "flatNote": "In 2D kunnen voorlopig alleen ren- en vangactiviteiten onze werelden en figuren gebruiken. Bij andere activiteiten gebruikt de Bouwer zijn klassieke uiterlijk.",
     "typeGroups": {

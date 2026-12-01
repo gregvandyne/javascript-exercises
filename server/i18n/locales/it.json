@@ -1897,15 +1897,15 @@
       "handIn": "Consegna"
     },
     "canvasLine": {
-      "activity": "Attività di classe · i risultati vanno in Progressi",
+      "activity": "Lezione in classe · i risultati vanno in Progressi",
       "board": "Attività di classe · alla lavagna",
       "game": "Attività · i risultati vanno in Progressi",
       "gameBoard": "Attività · alla lavagna",
       "arcade": "Gioco arcade · fatto per la tua classe",
       "toArcade": "Rendilo un gioco arcade",
       "toArcadeAsk": "Fallo diventare un gioco arcade: un quiz, un gioco di corsa o di presa con gli stessi problemi.",
-      "toCanvas": "Fallo diventare un'attività di classe",
-      "toCanvasAsk": "Fallo diventare un'attività di classe: uno spazio da manipolare con le stesse domande, gli stessi passi e aiuti."
+      "toCanvas": "Fallo diventare una lezione in classe",
+      "toCanvasAsk": "Fallo diventare una lezione in classe: uno spazio da manipolare con le stesse domande, gli stessi passi e aiuti."
     },
     "activity": {
       "note": "Pannello attività: {what}",
@@ -1929,7 +1929,7 @@
       "errors": {
         "busy": "Il Builder sta lavorando a questa attività. Salvi quando ha finito.",
         "changed": "Ora c'è una versione più recente. La apra e rifaccia le sue modifiche.",
-        "notActivity": "Questa versione non è un'attività di classe.",
+        "notActivity": "Questa versione non è una lezione in classe.",
         "data": "Non è stato possibile leggere i dati di questa attività.",
         "problems": "Aggiunga almeno un problema.",
         "problem": "Il kit non può creare il problema {n}.",
@@ -13210,7 +13210,7 @@
       "score": "Punti ottenuti sui punti possibili: quiz (1 punto a domanda), attività dal vivo che conduci per un passo di un piano di lezione (1 punto a domanda, il turno migliore) e lavori che valuti con una rubrica (i suoi punti). I lavori più grandi contano di più. Ciò che non è fatto o non è ancora valutato resta fuori; senza niente di valutato compare –. Tocca un punteggio per vedere da cosa è composto.",
       "late": "Lavoro che manca ancora dopo la scadenza. «Fatto in ritardo» vuol dire finito dopo la scadenza.",
       "names": "Il nome grigio sotto il nome di uno studente è quello che ha nelle attività e sullo schermo della classe.",
-      "scoreGames": "Le attività che dicono quanti problemi ha una serie (attività di classe, Arithmetic Lab) contano 1 punto per problema, dalla migliore serie finita dello studente."
+      "scoreGames": "Le attività che dicono quanti problemi ha una serie (lezioni in classe, Arithmetic Lab) contano 1 punto per problema, dalla migliore serie finita dello studente."
     },
     "live": {
       "title": "Risultati delle attività dal vivo",
@@ -13671,7 +13671,7 @@
         "board": "Questo funziona su un solo schermo per tutta la stanza.",
         "survey": "Le risposte del sondaggio restano su questo dispositivo e non vengono mai inviate, quindi non si gioca dal vivo.",
         "exitticket": "Un biglietto di uscita resta su un solo dispositivo. Per le risposte di ogni studente, usa un passo con domanda in una lezione di classe.",
-        "canvas": "Le attività di classe non si possono ancora giocare dal vivo.",
+        "canvas": "Le lezioni in classe non si possono ancora giocare dal vivo.",
         "plain": "L'attività dal vivo non è ancora disponibile per le attività di classe. Mostrala alla lavagna o condividila perché ognuno giochi sul proprio dispositivo."
       }
     },
@@ -13741,7 +13741,8 @@
         "worksheet": "Gli alunni lo usano su carta: una scheda da stampare con le soluzioni.",
         "both": "Gli alunni lo usano sui loro dispositivi e su carta."
       },
-      "fresh": "Crea una nuova serie di domande quando possibile."
+      "fresh": "Crea una nuova serie di domande quando possibile.",
+      "classroomLesson": "Ecco il mio piano: una lezione in classe."
     },
     "flatNote": "In 2D, per ora solo le attività di corsa e di presa possono usare i nostri mondi e personaggi. Nelle altre attività il Costruttore usa il suo aspetto classico.",
     "typeGroups": {
@@ -13765,7 +13766,7 @@
         "text": "Uno spazio da manipolare: gli alunni trascinano, costruiscono e controllano, un passo alla volta, con aiuti. I risultati vanno in Progressi."
       },
       "classgame": {
-        "title": "attività di classe",
+        "title": "Attività di classe",
         "text": "Per tutta la classe, alla lavagna: tabellone a categorie, tombola, flashcard, attività del silenzio, ruota, segnapunti."
       },
       "arcade": {

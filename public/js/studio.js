@@ -223,11 +223,11 @@ function waitingText() {
 // activity's owner) opens the Activity panel right below it, as an accordion (public/js/activity-panel/); then one row
 // of two equal buttons, the same on a desktop:
 //   - the activity switch (a fixed Builder message): "🎮 Make it an arcade game", or, for an arcade game made from a
-//     class, "🧮 Make it a classroom activity";
+//     class, "🧮 Make it a classroom lesson";
 //   - the live button: "📡 Live game" (Spark, the Publish yellow) when the game is live, doing the one thing to do next
 //     (Host it, Publish it, or Fix it); "📡 Make it a live game" (plain) when not, which sends the fixed message; none
 //     at all where this game cannot be live (liveClass.offer false).
-// A small line under the row says where it stands ("Classroom activity · results go to Progress", "Ready to host live").
+// A small line under the row says where it stands ("Classroom lesson · results go to Progress", "Ready to host live").
 function renderActs() {
   const C = S.canvasLine, L = S.liveClass;
   let box = $('#st-acts');

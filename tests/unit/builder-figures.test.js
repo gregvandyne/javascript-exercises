@@ -101,8 +101,8 @@ test('purpose: normalised (missing is Practice on screen, unknown dropped, setup
   assert.deepEqual(plan.normalisePlan({ kind: 'activity', purpose: [] }).purpose, ['screen'], 'never empty');
   assert.deepEqual(plan.normalisePlan({ kind: 'activity', purpose: 'worksheet' }).purpose, ['worksheet']);
   const p = plan.normalisePlan({ kind: 'activity', topic: { text: 'Forces on a ramp' }, purpose: ['screen', 'worksheet', 'generator'], grade: '8' });
-  assert.equal(plan.planSentence(p, tFor('en')), 'Here is my plan: a classroom activity. For grade 8. Practice: Forces on a ramp. Students use it on their own devices and on paper. Help: Guided. Make a fresh set of questions whenever possible.');
-  assert.equal(plan.planSentence(p0, tFor('en')), 'Here is my plan: a classroom activity. Practice: Fractions. Students use it on their own devices. Help: Guided.', 'the default promises no paper and no fresh sets (older plans read as before)');
+  assert.equal(plan.planSentence(p, tFor('en')), 'Here is my plan: a classroom lesson. For grade 8. Practice: Forces on a ramp. Students use it on their own devices and on paper. Help: Guided. Make a fresh set of questions whenever possible.');
+  assert.equal(plan.planSentence(p0, tFor('en')), 'Here is my plan: a classroom lesson. Practice: Fractions. Students use it on their own devices. Help: Guided.', 'the default promises no paper and no fresh sets (older plans read as before)');
   assert.match(plan.planSentence(p, tFor('fr')), /sur leurs propres appareils et sur papier/); assert.match(plan.planSentence(p, tFor('he')), /במכשירים שלהם ועל דף/);
   const note = plan.planNote(p);
   assert.match(note, /config\.purpose \["screen","worksheet","generator"\]/); assert.match(note, /give a generator \("gen"\)/); assert.match(note, /Never build printing of your own/);
@@ -151,7 +151,7 @@ test('the four-step setup: each choice of "How will students use it?" -> the pur
     assert.deepEqual([p.purpose, p.played], [purpose, played], `${use}: kept as sent`);
     assert.deepEqual(plan.usesOf(p), use, `${use}: read back as the same uses`);
     const text = plan.planSentence(p, tFor('en')), note = plan.planNote(p), data = plan.canvasActivity(p, tFor('en'));
-    assert.equal(text, `Here is my plan: a classroom activity. Practice: Adding. ${says} Help: Guided. Make a fresh set of questions whenever possible.`);
+    assert.equal(text, `Here is my plan: a classroom lesson. Practice: Adding. ${says} Help: Guided. Make a fresh set of questions whenever possible.`);
     // a generator whenever possible, and what to do when none fits (the kit refuses "generator" without "gen")
     assert.match(note, new RegExp(`config\\.purpose ${JSON.stringify(purpose).replace(/[[\]]/g, '\\$&')}`));
     assert.match(note, /Fresh sets whenever possible: give a generator \("gen"\) when the problems allow one/); assert.match(note, /leave "generator" out of config\.purpose/);

@@ -1897,15 +1897,15 @@
       "handIn": "Abgeben"
     },
     "canvasLine": {
-      "activity": "Klassenaktivität · Ergebnisse gehen in den Fortschritt",
+      "activity": "Unterrichtsstunde · Ergebnisse gehen in den Fortschritt",
       "board": "Klassenaktivität · an der Tafel",
       "game": "Aktivität · Ergebnisse gehen in den Fortschritt",
       "gameBoard": "Aktivität · an der Tafel",
       "arcade": "Arcade-Spiel · für deine Klasse gemacht",
       "toArcade": "Zum Arcade-Spiel machen",
       "toArcadeAsk": "Mach lieber ein Arcade-Spiel daraus: ein Quiz-, Lauf- oder Fangspiel mit denselben Aufgaben.",
-      "toCanvas": "Eine Klassenaktivität daraus machen",
-      "toCanvasAsk": "Mach lieber eine Klassenaktivität daraus: eine Arbeitsfläche mit denselben Fragen, Schritten und Tipps."
+      "toCanvas": "Eine Unterrichtsstunde daraus machen",
+      "toCanvasAsk": "Mach lieber eine Unterrichtsstunde daraus: eine Arbeitsfläche mit denselben Fragen, Schritten und Tipps."
     },
     "activity": {
       "note": "Aktivitätsbereich: {what}",
@@ -1929,7 +1929,7 @@
       "errors": {
         "busy": "Der Builder arbeitet an dieser Aktivität. Speichern Sie, wenn er fertig ist.",
         "changed": "Es gibt jetzt eine neuere Version. Öffnen Sie sie und machen Sie Ihre Änderungen noch einmal.",
-        "notActivity": "Diese Version ist keine Klassenaktivität.",
+        "notActivity": "Diese Version ist keine Unterrichtsstunde.",
         "data": "Die Daten dieser Aktivität konnten nicht gelesen werden.",
         "problems": "Fügen Sie mindestens eine Aufgabe hinzu.",
         "problem": "Aufgabe {n} kann das Kit nicht erstellen.",
@@ -13210,7 +13210,7 @@
       "score": "Erreichte von möglichen Punkten: Quiz (1 Punkt pro Frage), Live-Aktivitäten, die Sie für einen Schritt eines Unterrichtsplans leiten (1 Punkt pro Frage, die beste Runde), und Arbeiten, die Sie mit einem Bewertungsraster bewerten (dessen Punkte). Größere Arbeiten zählen mehr. Was nicht erledigt oder noch nicht bewertet ist, bleibt außen vor; ohne Bewertung steht dort –. Tippen Sie auf eine Punktzahl, um zu sehen, woraus sie sich ergibt.",
       "late": "Arbeit, die nach dem Fälligkeitsdatum noch fehlt. „Verspätet erledigt“ heißt: nach dem Fälligkeitsdatum fertig geworden.",
       "names": "Der graue Name unter dem Namen eines Kindes ist der Name, den es in Aktivitäten und auf dem Klassenbildschirm hat.",
-      "scoreGames": "Aktivitäten, die sagen, wie viele Aufgaben eine Runde hat (Unterrichtsaktivitäten, Arithmetic Lab), zählen 1 Punkt pro Aufgabe, aus der besten beendeten Runde des Kindes."
+      "scoreGames": "Aktivitäten, die sagen, wie viele Aufgaben eine Runde hat (Unterrichtsstunden, Arithmetic Lab), zählen 1 Punkt pro Aufgabe, aus der besten beendeten Runde des Kindes."
     },
     "live": {
       "title": "Ergebnisse der Live-Aktivitäten",
@@ -13671,7 +13671,7 @@
         "board": "Das läuft auf einem Bildschirm für den ganzen Raum.",
         "survey": "Umfrage-Antworten bleiben auf diesem Gerät und werden nie gesendet, darum wird sie nicht live gespielt.",
         "exitticket": "Ein Exit-Ticket bleibt auf einem Gerät. Für die Antworten jedes Kindes nimm einen Frageschritt in einer Klassenstunde.",
-        "canvas": "Klassenaktivitäten können noch nicht live gespielt werden.",
+        "canvas": "Unterrichtsstunden können noch nicht live gespielt werden.",
         "plain": "Live-Aktivität gibt es für Klassenaktivitäten noch nicht. Zeig sie an der Tafel oder teile sie, damit alle auf ihrem eigenen Gerät spielen."
       }
     },
@@ -13741,7 +13741,8 @@
         "worksheet": "Die Kinder nutzen es auf Papier: ein Arbeitsblatt zum Drucken mit Lösungsseite.",
         "both": "Die Kinder nutzen es auf ihren eigenen Geräten und auf Papier."
       },
-      "fresh": "Mach wann immer möglich einen neuen Satz Aufgaben."
+      "fresh": "Mach wann immer möglich einen neuen Satz Aufgaben.",
+      "classroomLesson": "Hier ist mein Plan: eine Unterrichtsstunde."
     },
     "flatNote": "In 2D können bisher nur Lauf- und Fangspiele unsere Welten und Figuren zeigen. Bei anderen Aktivitäten nimmt der Baumeister sein klassisches Aussehen.",
     "typeGroups": {

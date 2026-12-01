@@ -41,7 +41,7 @@ test.describe('the Studio on a phone', () => {
     expect(a0.top).toBe(l0.top);
     expect(Math.abs(a0.width - l0.width)).toBeLessThan(1.5);
     await expect(page.locator('#st-acts')).not.toContainText('Not a live game');
-    await expect(page.locator('#st-actcap')).toContainText('Classroom activity · results go to Progress');
+    await expect(page.locator('#st-actcap')).toContainText('Classroom lesson · results go to Progress');
 
     // open: the panel is right under the button, in the page (not a sheet), and the row moves down
     await edit.click();

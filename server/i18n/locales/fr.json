@@ -1896,15 +1896,15 @@
       "handIn": "Rendre"
     },
     "canvasLine": {
-      "activity": "Activité de classe · les résultats vont dans Progrès",
+      "activity": "Leçon en classe · les résultats vont dans Progrès",
       "board": "Activité de classe · au tableau",
       "game": "Activité · les résultats vont dans Progrès",
       "gameBoard": "Activité · au tableau",
       "arcade": "Jeu d’arcade · fait pour ta classe",
       "toArcade": "En faire un jeu d’arcade",
       "toArcadeAsk": "Fais-en plutôt un jeu d’arcade : un quiz, un jeu de course ou d’attrape qui pose les mêmes problèmes.",
-      "toCanvas": "En faire une activité de classe",
-      "toCanvasAsk": "Fais-en plutôt une activité de classe : un espace de manipulation avec les mêmes questions, étapes et indices."
+      "toCanvas": "En faire une leçon en classe",
+      "toCanvasAsk": "Fais-en plutôt une leçon en classe : un espace de manipulation avec les mêmes questions, étapes et indices."
     },
     "activity": {
       "note": "Panneau d'activité : {what}",
@@ -1928,7 +1928,7 @@
       "errors": {
         "busy": "Le Builder travaille sur cette activité. Enregistrez quand il a fini.",
         "changed": "Il y a maintenant une version plus récente. Ouvrez-la, puis refaites vos changements.",
-        "notActivity": "Cette version n'est pas une activité de classe.",
+        "notActivity": "Cette version n'est pas une leçon en classe.",
         "data": "Les données de cette activité n'ont pas pu être lues.",
         "problems": "Ajoutez au moins un problème.",
         "problem": "Le kit ne peut pas créer le problème {n}.",
@@ -13209,7 +13209,7 @@
       "score": "Points obtenus sur les points possibles : les quiz (1 point par question), les activités en direct que vous animez pour une étape d’un plan de cours (1 point par question, la meilleure manche) et les travaux que vous notez avec une grille (ses points). Les travaux plus importants comptent davantage. Ce qui n’est pas fait ou pas encore noté est laissé de côté ; sans rien de noté, on voit –. Touchez un score pour voir de quoi il est fait.",
       "late": "Travail encore manquant après la date limite. « Fait en retard » veut dire terminé après la date limite.",
       "names": "Le nom en gris sous le nom d’un élève est celui qu’il a dans les activités et sur l’écran de la classe.",
-      "scoreGames": "Les activités qui indiquent combien de problèmes compte une série (activités de classe, Arithmetic Lab) comptent 1 point par problème, d'après la meilleure série terminée de l'élève."
+      "scoreGames": "Les activités qui indiquent combien de problèmes compte une série (leçons en classe, Arithmetic Lab) comptent 1 point par problème, d'après la meilleure série terminée de l'élève."
     },
     "live": {
       "title": "Résultats des activités en direct",
@@ -13670,7 +13670,7 @@
         "board": "Celui-ci tourne sur un seul écran pour toute la salle.",
         "survey": "Les réponses du sondage restent sur cet appareil et ne sont jamais envoyées, donc il ne se joue pas en direct.",
         "exitticket": "Un ticket de sortie reste sur un seul appareil. Pour les réponses de chaque élève, utilise une étape question dans une leçon de classe.",
-        "canvas": "Les activités de classe ne se jouent pas encore en direct.",
+        "canvas": "Les leçons en classe ne se jouent pas encore en direct.",
         "plain": "L'activité en direct n'est pas encore disponible pour les activités de classe. Affiche-la au tableau, ou partage-la pour que chacun joue sur son appareil."
       }
     },
@@ -13740,7 +13740,8 @@
         "worksheet": "Les élèves l’utilisent sur papier : une fiche à imprimer avec son corrigé.",
         "both": "Les élèves l’utilisent sur leurs propres appareils et sur papier."
       },
-      "fresh": "Crée une nouvelle série de questions dès que possible."
+      "fresh": "Crée une nouvelle série de questions dès que possible.",
+      "classroomLesson": "Voici mon plan : une leçon en classe."
     },
     "flatNote": "En 2D, seuls les activités de course et d’attrape peuvent utiliser nos mondes et nos personnages pour l’instant. Pour les autres activités, le Constructeur garde son style classique.",
     "typeGroups": {

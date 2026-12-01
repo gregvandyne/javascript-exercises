@@ -237,10 +237,12 @@ export function liveClassState(user, g, cur, t, state = {}) {
 }
 
 /**
- * The Studio's classroom activity line (docs/decisions.md "Classroom activity vs Arcade game"): for a version that is an
- * Oomba Canvas activity, "Classroom activity · results go to Progress" (or "· on the board") and "Make it an arcade
- * game"; for an arcade game that came from a class's setup steps (state.fromClass), "Make it a classroom activity".
- * Each switch is a fixed Builder message in the builder's language (prompt.js wantsCanvas knows them), like "Make it live".
+ * The Studio's classroom line (docs/decisions.md "Classroom activity vs Arcade game"; the two names, "Students' Home:
+ * recheck fixes (1 Dec)"): for a version that is an Oomba Canvas activity, "Classroom lesson · results go to Progress"
+ * (the hands-on canvas each student works through, the Builder's Classroom lesson) or "Classroom activity · on the board"
+ * (the whole room), and "Make it an arcade game"; for an arcade game that came from a class's setup steps
+ * (state.fromClass), "Make it a classroom lesson". Each switch is a fixed Builder message in the builder's language
+ * (prompt.js wantsCanvas knows them), like "Make it live".
  */
 export function canvasLineState(cur, t, state = {}, { game = false } = {}) {
   if (canvasVersion(cur.html)) {
