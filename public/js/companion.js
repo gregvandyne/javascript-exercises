@@ -518,7 +518,7 @@ function start() {
    *  preview), Open in Hub (its choices under the card: Host live where it can be live, the live version when it has one,
    *  and Hand out) and Assign (the chat's one Assign card, public/js/companion-assign.js). One card per activity: one
    *  with a live version says so ("Can be played live"). A live-only activity has no Hand out and no Assign; one the Hub's drawer does not list on its own
-   *  (noHand: Arithmetic Lab, handed out there as the teacher's saved activities) has no Hand out. */
+   *  (noHand: a classroom tool such as Popcorn Hush, a noise meter for the teacher's screen) has no Hand out. */
   function gameCardHtml(c, x) {
     const liveOnly = !!c.live && !c.liveGameId, key = `${x ? x.id : ''}:g:${c.id}`;
     // (nothing to do in the Hub: no Hand out and no live version, so no Open in Hub)

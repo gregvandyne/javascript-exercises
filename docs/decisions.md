@@ -19973,9 +19973,9 @@ searchGames and findLesson give (such as "Atlas Quest"):
   Hub (the build cards' own, public/js/companion-assign.js hubMenuHtml) opens its choices under the card, Host live
   first where the activity can be live, then Hand out. Off the class's Hub it opens the Hub with
   `?use=game:<id>:<how>`; on it, it does it in place. Hand out of an Oomba activity, which is not in My library, picks
-  it from the drawer's catalog (public/js/homeroom-use.js); an activity not on the Learn shelf (Arithmetic Lab, Algebra
-  Builder: the drawer lists the teacher's saved activities of it instead) has no Hand out, so no Open in Hub, on its card (searchGames
-  `handOut: false`; the recheck round 15 found Hand out landing on "That isn't in this class's Hub"). Assign (act `cardAssign`, services/companion.js
+  it from the drawer's catalog (public/js/homeroom-use.js). Arithmetic Lab and Algebra Builder, off the Learn shelf,
+  are in the drawer and handed out too (see "Hub: every Oomba activity hands out" below); only a classroom tool
+  (Popcorn Hush, searchGames `handOut: false`) has no Hand out, so no Open in Hub. Assign (act `cardAssign`, services/companion.js
   cardAssign) gives the chat's one Assign card for it, without the AI: the page's class, else the teacher's only one,
   else the class is asked on a card. An activity assigned with one of the teacher's own saved activities (Atlas Quest)
   with none saved yet says to make one first; one that can't be assigned says so in plain words.
@@ -19988,3 +19988,22 @@ searchGames and findLesson give (such as "Atlas Quest"):
   New strings `js.companion.card.alsoLive`, `js.companion.asg.cardNo`, `js.companion.asg.cardNeedsSet` in all 13
   locales. Tests: tests/unit/companion-activity-cards.test.js, companion-browser.test.js (the card's buttons),
   companion-assign-browser.test.js (Hand out of an Oomba activity in the Hub).
+
+## Hub: every Oomba activity hands out (1 Dec 2026)
+
+The staging recheck of #830 found Open in Hub, Hand out on Arithmetic Lab's chat card landing on "That isn't in this
+class's Hub": the Hub's Activities drawer listed only the Learn shelf's games, and Arithmetic Lab and Algebra Builder
+are on the Play shelf (their Learn and Study tools doors open them). #831 took Hand out off their cards; the owner
+disagreed: "Why can't algebra builder and arithmetic lab be handed out in the hub? We should be able to do that too."
+- **The drawer lists them.** routes/homeroom.js deskLists adds every Oomba activity of the chat's list
+  (services/companion-games.js GAMES_META) that isn't on the Learn shelf, under its subject with its grades, handed out
+  like any other: tap it, then a desk, a group or Whole class. The student's desk opens the same activity
+  (/play/<slug>) as Learn does. Not the classroom tools (learn.js CLASS_TOOLS: the noise meters are for the teacher's
+  screen) and not the live-only activities (hosted live instead).
+- **The chat's cards.** Arithmetic Lab and Algebra Builder have Open in Hub with Hand out again; only a classroom tool
+  (Popcorn Hush) has `handOut: false` and no Open in Hub.
+- **What else hit "That isn't in this class's Hub".** Every activity of the chat's list was walked: only Arithmetic Lab,
+  Algebra Builder (now listed) and Popcorn Hush (a classroom tool, no Hand out) were missing from the drawer.
+  Test: tests/unit/hub-hand-oomba.test.js (each activity of the list is in the drawer or has no Hand out; Arithmetic Lab
+  and Algebra Builder handed out to a student, whose desk opens it).
+
