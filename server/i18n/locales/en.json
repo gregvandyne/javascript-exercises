@@ -5253,7 +5253,17 @@
         "planFull": "That day's plan is full. Take a part out first.",
         "needText": "Write a few words first.",
         "areaFull": "The teacher's area has 12 notes. Remove one first.",
-        "already": "That one is done already."
+        "already": "That one is done already.",
+        "alreadyAssigned": "This class already has it assigned, so nothing was assigned twice.",
+        "someStudents": "A book goes to the whole class. Pick Whole class.",
+        "badTarget": "That group isn’t in this class any more. Pick again.",
+        "emptyGroup": "Nobody is in that group right now. Pick another group.",
+        "notInClass": "A student you picked isn’t in this class any more. Pick again.",
+        "noStudents": "Pick at least one student.",
+        "tooMany": "That’s more students than one card takes. Pick Whole class or a group.",
+        "badDate": "That due date isn’t a real day. Pick another one.",
+        "publishFirst": "That activity isn’t shared with this class yet.",
+        "notAssigned": "It couldn’t be assigned, so nothing changed."
       },
       "quoteN": "Question {n}: {text}",
       "questionN": "Question {n}",
@@ -5865,7 +5875,8 @@
           "assign": "Assign it",
           "gradeShort": "Grade {g}",
           "cannot": "That can’t be changed right now, so nothing was changed."
-        }
+        },
+        "cancel": "Cancel"
       },
       "job": {
         "started": "{count, plural, one {It is being made now: its card below fills in when it is ready.} other {They are being made now: the # cards below fill in when they are ready.}}",
@@ -7925,6 +7936,74 @@
       "chipLabel": "{tool}: Switch tool, Full page and more",
       "roomLabel": "{tool} with the whole class",
       "dockLabel": "{tool} controls"
+    },
+    "companion-assign": {
+      "title": "Assign “{title}”",
+      "kind": {
+        "sheet": "Worksheet",
+        "test": "Test",
+        "board": "Manipulatives practice",
+        "lesson": "Lesson plan",
+        "game": "Activity",
+        "book": "Book",
+        "grammar": "Grammar Lab"
+      },
+      "questions": "{count, plural, one {# question} other {# questions}}",
+      "who": {
+        "q": "Who gets it?",
+        "all": "{count, plural, one {The # student} other {All # students}}",
+        "class": "The whole class",
+        "group": "{name}, {count, plural, one {# student} other {# students}}",
+        "some": "{count, plural, one {# student} other {# students}}",
+        "noGroup": "the group you pick"
+      },
+      "seg": {
+        "all": "Whole class",
+        "allN": "{count, plural, one {# student} other {# students}}",
+        "group": "A group",
+        "groupN": "{count, plural, one {# group} other {# groups}}",
+        "some": "Pick students",
+        "any": "any of {count}",
+        "picked": "{count} picked"
+      },
+      "group": {
+        "q": "Which group?"
+      },
+      "students": {
+        "q": "Which students?",
+        "find": "Find a student"
+      },
+      "unnamed": "Group",
+      "due": {
+        "q": "Due date",
+        "optional": "(optional)",
+        "none": "No due date",
+        "pick": "Pick a day"
+      },
+      "class": {
+        "q": "Which class?"
+      },
+      "see": {
+        "lead": "Students will see this:",
+        "who": "{who} in {class}.",
+        "after": "Nothing is assigned until you press Assign."
+      },
+      "bookWhole": "A book goes to the whole class.",
+      "gcWhole": "Google Classroom only takes whole-class assignments, so this one won’t be posted there.",
+      "share": "It isn’t shared with {class} yet. Assign shares it with {class} only (never with everyone), then assigns it.",
+      "assign": "Assign",
+      "cancel": "Cancel",
+      "err": {
+        "pickGroup": "Pick a group first.",
+        "pickStudents": "Pick at least one student.",
+        "pickDay": "Pick a day, or choose No due date."
+      },
+      "done": {
+        "title": "Assigned to {who} in {class}",
+        "all": "the whole class",
+        "due": "Due {day}",
+        "see": "See it in Assigned"
+      }
     }
   },
   "favorites": {

@@ -81,6 +81,7 @@ import * as J from './oomba-jobs.js';
 import * as CB from './companion-build.js';
 import * as CT from './companion-tools.js';
 import * as SA from './set-assign.js';
+import * as CA from './companion-assign.js';
 import { ownPlans, fitsWords, madeIn, termsOf as namingWords, aiTitle as AC_aiTitle, sameTitle, titleHas, titleFits, wordsHave } from './companion-actions/shared.js';
 
 export const SURFACE = 'companion';
@@ -1045,19 +1046,57 @@ function runAssign(u, p) {
   if (p.students.length) return { ok: false, code: 'someStudents' };
   return LIB.assignStory(u, p.classId, p.itemId, { dueAt });
 }
-/** Assign on the card: assigned now, read back (the class's assignment as saved), with Undo. */
-function assignAct(u, row, turn, a, shared = false) {
-  const p = turn.note.assign;
-  if (!p || p.state !== 'open') return { ok: false, code: 'notFound' };
-  if (a === 'assignNo') return markNote(u, row, turn.id, { ...turn.note, assign: { ...p, state: 'declined' } });
-  if (!shared && !allow(`asg-chat:${u.id}`, 120, 3600e3)) return { ok: false, code: 'slow' };
+/** Cancel on an assign or action card (docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec 2026)"): the card
+ *  goes from the chat entirely, never "Not done". A turn the app made for the card alone goes with it (oomba-chat.js
+ *  removeTurn), so the AI's history never sees it; an answer of the AI's keeps its words and loses only the card. */
+function cancelCard(u, row, turn, field) {
+  const { [field]: _gone, ...rest } = turn.note || {};
+  const alone = appMade(turn) && !String(turn.text || '').trim() && !Object.keys(rest).length && !turn.change;
+  if (alone) return C.removeTurn(u, SURFACE, KEY, turn.id, x => !!(x.note && x.note[field] && x.note[field].state === 'open'));
+  return markNote(u, row, turn.id, rest);
+}
+/** After Assign: the card's own turn (the app's, holding the card alone) goes, so the done card stands in its place. */
+function dropDone(u, turn, field, r) {
+  const { [field]: _gone, ...rest } = turn.note || {};
+  if (!r || !r.ok || !appMade(turn) || String(turn.text || '').trim() || Object.keys(rest).length || turn.change) return r;
+  const d = C.removeTurn(u, SURFACE, KEY, turn.id, x => !!(x.note && x.note[field] && x.note[field].state !== 'open'));
+  return d.ok ? d : r;
+}
+/** The class a card's tap names: the card's own, or one of its class menu's (checked again: still one the teacher may
+ *  assign to). -> the class | null */
+function tapClass(u, p, classId) {
+  const own = p.classId || (p.data && p.data.classId);
+  if (classId && classId !== own && !(p.classes || []).some(x => x.id === classId)) return null;
+  const id = classId || own;
+  const c = assignClassesOf(u).find(x => x.id === id) || null;
+  return c && CA.mayTarget(u, c) ? c : null;
+}
+/** Who and when, as the change card and the AI's history keep it: ids and counts only, never names. */
+const whoOf = (who, due) => ({ to: { kind: who.kind, n: who.n, ...(who.group ? { group: who.group } : {}) }, ids: who.students, due: due || null });
+/** Assign on the card: who and when from the tap ({ to, due, classId }: services/companion-assign.js), checked again;
+ *  assigned now, read back (the class's assignment as saved), with Undo. A tap that would not work changes nothing:
+ *  the card stays, and says why (already assigned, an empty group, a book for some students). */
+function assignAct(u, row, turn, a, value = '', shared = false) {
+  const p0 = turn.note.assign;
+  if (!p0 || p0.state !== 'open') return { ok: false, code: 'notFound' };
+  if (a === 'assignNo') return cancelCard(u, row, turn, 'assign');
+  let p = p0;
+  if (!shared) {
+    const tap = CA.readTap(value, p0), c = tapClass(u, p0, tap.classId);
+    if (!c) return { ok: false, code: 'notFound' };
+    const who = CA.checkTap(c, tap); if (!who.ok) return { ok: false, code: who.code };
+    if (p0.kind === 'book' && who.students.length) return { ok: false, code: 'someStudents' };
+    p = { ...p0, classId: c.id, className: clip(c.name, 80), students: who.students, due: who.due || '', who: whoOf(who, who.due).to, ...(p0.share !== undefined || p0.kind === 'game' ? { share: CB.needsShare(u, p0.itemId, c.id) } : {}) };
+    if (!p.share) { const tried = VC.dryRun(() => runAssign(u, p)); if (!tried.ok) return { ok: false, code: ['alreadyAssigned', 'someStudents', 'badDate', 'publishFirst'].includes(tried.code) ? tried.code : 'notAssigned' }; }
+    if (!allow(`asg-chat:${u.id}`, 120, 3600e3)) return { ok: false, code: 'slow' };
+  }
   // A game built in the chat, not shared with the class yet: shared with it first (publish.js's checks), or the plain
   // reason why not (companion-build.js shareForAssign).
   if (p.share && !shared && CB.needsShare(u, p.itemId, p.classId)) {
-    return CB.shareForAssign(u, p).then(s => (s.ok ? assignAct(u, row, turn, a, true)
-      : C.addTurn(u, SURFACE, KEY, { mark: { id: turn.id, fields: { note: { ...turn.note, assign: { ...p, state: 'declined' } } } }, text: s.message, apply: () => ({}) })));
+    return CB.shareForAssign(u, p).then(s => (s.ok ? assignAct(u, row, { ...turn, note: { ...turn.note, assign: p } }, a, '', true)
+      : C.addTurn(u, SURFACE, KEY, { mark: { id: turn.id, fields: { note: { ...turn.note, assign: { ...p0, state: 'failed' } } } }, text: s.message, apply: () => ({}) })));
   }
-  return C.addTurn(u, SURFACE, KEY, {
+  return dropDone(u, turn, 'assign', C.addTurn(u, SURFACE, KEY, {
     mark: { id: turn.id, fields: { note: { ...turn.note, assign: { ...p, state: 'assigned' } } } }, text: '',
     apply: () => {
       const r = runAssign(u, p);
@@ -1068,30 +1107,41 @@ function assignAct(u, row, turn, a, shared = false) {
       const landed = !!cl && !cl.removed_at && cl.class_id === p.classId && who.length === p.students.length && p.students.every(x => who.includes(x));
       audit(u.id, 'companion.assign', p.classId, { kind: p.kind, item: p.itemId, students: p.students.length, due: !!p.due });
       if (!landed) return { code: 'error', verify: { ok: false, landed: 0, notLanded: [{ code: 'other' }] } };
-      return { verify: { ok: true, landed: 1, notLanded: [] }, change: { kind: 'assign', what: p.kind, classId: p.classId, className: p.className, title: p.title, students: p.students.length, due: cl.due_at || null, clId: cl.id }, undo: { kind: 'assign', clId: cl.id } };
+      const to = p.who || { kind: p.students.length ? 'students' : 'all', n: p.students.length };
+      return { verify: { ok: true, landed: 1, notLanded: [] }, change: { kind: 'assign', what: p.kind, classId: p.classId, className: p.className, title: p.title, students: p.students.length, to, ids: p.students, due: cl.due_at || null, clId: cl.id }, undo: { kind: 'assign', clId: cl.id } };
     },
-  });
+  }));
 }
 /** Do it on an action's card (services/companion-actions/): checked again in a dry run with what the teacher typed on
  *  the card (new students' names: sent with the tap, never to the AI, never kept in the chat), then done with the same
  *  service as the page's route in the engine's transaction, read back, with Undo where the action has one. A tap that
- *  would not work changes nothing and the card says why. */
+ *  would not work changes nothing and the card says why. An assign action (target: its card is the Assign card) takes
+ *  who and when from the tap, as assignAct does. */
 function actionAct(u, row, turn, a, value) {
-  const p = turn.note.action;
+  let p = turn.note.action;
   if (!p || p.state !== 'open') return { ok: false, code: 'notFound' };
-  if (a === 'actionNo') return markNote(u, row, turn.id, { ...turn.note, action: { ...p, state: 'declined' } });
+  if (a === 'actionNo') return cancelCard(u, row, turn, 'action');
+  if (AC.isTarget(p)) {
+    const tap = CA.readTap(value, { students: p.data.students, due: p.data.due }), c = tapClass(u, p, tap.classId);
+    if (!c) return { ok: false, code: 'notFound' };
+    const who = CA.checkTap(c, tap); if (!who.ok) return { ok: false, code: who.code };
+    p = { ...p, data: { ...p.data, classId: c.id, students: who.students, due: who.due, who: whoOf(who, who.due) } };
+    const tried = AC.tryRun(u, p);
+    if (!tried.ok) return { ok: false, code: ['alreadyAssigned', 'badDate', 'notInClass'].includes(tried.code) ? tried.code : 'notAssigned' };
+    value = '';
+  }
   if (!allow(`act-chat:${u.id}`, 120, 3600e3)) return { ok: false, code: 'slow' };
   const tried = AC.tryAction(u, p, value);
   if (tried.fail === 'needText') return { ok: false, code: 'needText' };
   if (tried.fail) return markNote(u, row, turn.id, { ...turn.note, action: { ...p, state: 'failed', why: tried.fail, ...(tried.count ? { count: tried.count } : {}) } });
-  const finish = sent => C.addTurn(u, SURFACE, KEY, {
+  const finish = sent => { const r = C.addTurn(u, SURFACE, KEY, {
     mark: { id: turn.id, fields: { note: { ...turn.note, action: { ...p, state: 'done' } } } }, text: '',
     apply: () => {
       const r = AC.runAction(u, p, value, sent);
       audit(u.id, 'companion.action', (p.data && p.data.classId) || '', { action: p.action, ok: !r.code });
       return r;
     },
-  });
+  }); return AC.isTarget(p) ? dropDone(u, turn, 'action', r) : r; };
   // An action that posts outside the site (Google Classroom): the call is made now, awaited, and only then is the change
   // written and read back; a call that did not work leaves the card "Not done" and nothing is changed here.
   if (AC.sends(p)) {
@@ -2043,7 +2093,7 @@ export function appShown(x) {
   if (n.proposal) out.push(`a dashboard change card (${st(n.proposal.state)})`);
   const c = x && x.change;
   if (c) {
-    const what = c.kind === 'assign' ? `assigned ${q1(c.title)}${c.students ? ` to ${c.students} student(s)` : ' to the class'}` : c.kind === 'made' ? `made ${q1(c.title)}` : c.kind === 'class' ? 'made the class' : c.kind === 'book' ? 'changed the book' : `made the change (${c.kind})`;
+    const what = c.kind === 'assign' ? `assigned ${q1(c.title)}${c.to && c.to.kind === 'group' ? ` to a group of ${c.to.n} student(s)` : c.students ? ` to ${c.students} student(s)` : ' to the class'}${c.due ? ', with a due day' : ''}` : c.kind === 'made' ? `made ${q1(c.title)}` : c.kind === 'class' ? 'made the class' : c.kind === 'book' ? 'changed the book' : `made the change (${c.kind})`;
     out.push(`the app ${what}${x.verify && x.verify.ok === false ? ', but it did not all land (the card says what did)' : ' and read it back: it is done'}${c.undone ? '; then the teacher undid it' : ''}`);
   }
   return out;
@@ -2827,7 +2877,7 @@ export function act(u, turnId, a, value = '') {
   if (a === 'go' || a === 'notNow') return navAct(u, row, turn, a);
   if (a === 'askPick') return askPick(u, row, turn, value);
   if (a === 'create' || a === 'createNo') return createAct(u, row, turn, a);
-  if (a === 'assign' || a === 'assignNo') return assignAct(u, row, turn, a);
+  if (a === 'assign' || a === 'assignNo') return assignAct(u, row, turn, a, value);
   if (a === 'makeDo' || a === 'makeNo') return makeAct(u, row, turn, a);
   if (a === 'actionDo' || a === 'actionNo') return actionAct(u, row, turn, a, value);
   if (a === 'bookDelete' || a === 'bookKeep') return deleteAct(u, row, turn, a);

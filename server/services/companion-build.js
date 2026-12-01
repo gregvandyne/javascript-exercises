@@ -330,22 +330,23 @@ function classesFor(u, g) {
   const mine = new Set(S.shareableClasses(u.id).map(c => c.id));
   return all.filter(c => mine.has(c.id));
 }
-function assignCard(u, g, c, lang) {
-  // (the card shows the game's and the class's names as written: audit 7b follow-up)
-  return { id: uid(10), kind: 'game', itemId: g.id, title: clip(g.title, 120), classId: c.id, className: clip(c.name, 80), students: [], due: '', state: 'open', lang, ...(needsShare(u, g.id, c.id) ? { share: true } : {}) };
+function assignCard(u, g, c, lang, list = []) {
+  // (the card shows the game's and the class's names as written: audit 7b follow-up; several classes: its class menu)
+  const classes = list.length > 1 ? list.slice(0, 12).map(x => ({ id: x.id, name: clip(x.name, 80), ...(needsShare(u, g.id, x.id) ? { share: true } : {}) })) : [];
+  return { id: uid(10), kind: 'game', itemId: g.id, title: clip(g.title, 120), classId: c.id, className: clip(c.name, 80), students: [], due: '', state: 'open', lang, ...(needsShare(u, g.id, c.id) ? { share: true } : {}), ...(classes.length ? { classes } : {}) };
 }
 function assignStart(u, row, turn, jobId, pageLang = '') {
   const got = doneJob(u, turn, jobId); if (!got || !got.j.game.ok) return { ok: false, code: 'notFound' };
   const lang = pageLang || u.lang || 'en', t = tFor(lang);
   const list = classesFor(u, got.g);
   if (!list.length) return C.addTurn(u, SURFACE, KEY, { text: t('js.companion-build.asg.noClass'), apply: () => ({}) });
-  if (list.length === 1) return assignTurn(u, got.g, list[0], lang);
-  const pick = { id: uid(10), state: 'classPick', lang, gameId: got.g.id, title: clip(got.g.title, 120), classes: list.slice(0, 8).map(c => ({ id: c.id, name: clip(c.name, 80) })) };
-  return C.addTurn(u, SURFACE, KEY, { text: t('js.companion-build.asg.which'), apply: () => ({ note: { build: pick } }) });
+  return assignTurn(u, got.g, list[0], lang, null, list);
 }
-function assignTurn(u, g, c, lang, mark = null) {
-  const t = tFor(lang), p = assignCard(u, g, c, lang);
-  return C.addTurn(u, SURFACE, KEY, { mark, text: p.share ? t('js.companion-build.asg.share', { class: aiTitle(studentNames(u), p.className) }) : '', apply: () => ({ note: { assign: p } }) });
+/** The Assign card (docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec 2026)"), with no message of its own:
+ *  a game that isn't shared with the class yet says so on the card itself (share). */
+function assignTurn(u, g, c, lang, mark = null, list = []) {
+  const p = assignCard(u, g, c, lang, list);
+  return C.addTurn(u, SURFACE, KEY, { mark, text: '', apply: () => ({ note: { assign: p } }) });
 }
 function classPicked(u, turn, card, classId) {
   if (card.state !== 'classPick' || !(card.classes || []).some(c => c.id === classId)) return { ok: false, code: 'notFound' };

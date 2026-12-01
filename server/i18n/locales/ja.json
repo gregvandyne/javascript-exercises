@@ -4883,7 +4883,17 @@
         "planFull": "その日の計画はいっぱいです。先に1つ外してください。",
         "needText": "先にひとこと書いてください。",
         "areaFull": "先生のエリアにはもうメモが12個あります。先に1つ消してください。",
-        "already": "それはもう済んでいます。"
+        "already": "それはもう済んでいます。",
+        "alreadyAssigned": "このクラスにはもう出しているので、二重には出していません。",
+        "someStudents": "本はクラス全員に出します。「クラス全員」を選んでください。",
+        "badTarget": "そのグループはもうこのクラスにありません。選び直してください。",
+        "emptyGroup": "そのグループには今だれもいません。別のグループを選んでください。",
+        "notInClass": "選んだ生徒のうち、もうこのクラスにいない人がいます。選び直してください。",
+        "noStudents": "生徒を1人以上選んでください。",
+        "tooMany": "1枚のカードには多すぎます。クラス全員かグループを選んでください。",
+        "badDate": "その日付はありません。別の日を選んでください。",
+        "publishFirst": "そのアクティビティはまだこのクラスと共有されていません。",
+        "notAssigned": "出せなかったので、何も変わっていません。"
       },
       "quoteN": "問題{n}: {text}",
       "questionN": "問題{n}",
@@ -5451,7 +5461,8 @@
           "assign": "出す",
           "gradeShort": "{g} 年",
           "cannot": "今は変えられないため、何も変えていません。"
-        }
+        },
+        "cancel": "キャンセル"
       },
       "job": {
         "started": "{count, plural, other {いま作っています。できあがると下のカードに表示されます。}}",
@@ -6975,6 +6986,74 @@
       "chipLabel": "{tool}: ツールの切り替え、全画面など",
       "roomLabel": "クラス全員で{tool}",
       "dockLabel": "{tool}の操作"
+    },
+    "companion-assign": {
+      "title": "「{title}」を出す",
+      "kind": {
+        "sheet": "ワークシート",
+        "test": "テスト",
+        "board": "教具の練習",
+        "lesson": "授業プラン",
+        "game": "アクティビティ",
+        "book": "本",
+        "grammar": "Grammar Lab"
+      },
+      "questions": "{count}問",
+      "who": {
+        "q": "誰に出しますか？",
+        "all": "全員（{count}人）",
+        "class": "クラス全員",
+        "group": "{name}（{count}人）",
+        "some": "{count}人",
+        "noGroup": "選んだグループ"
+      },
+      "seg": {
+        "all": "クラス全員",
+        "allN": "{count}人",
+        "group": "グループ",
+        "groupN": "{count}グループ",
+        "some": "生徒を選ぶ",
+        "any": "{count}人から",
+        "picked": "{count}人選択"
+      },
+      "group": {
+        "q": "どのグループ？"
+      },
+      "students": {
+        "q": "どの生徒？",
+        "find": "生徒を探す"
+      },
+      "unnamed": "グループ",
+      "due": {
+        "q": "期限",
+        "optional": "（任意）",
+        "none": "期限なし",
+        "pick": "日を選ぶ"
+      },
+      "class": {
+        "q": "どのクラス？"
+      },
+      "see": {
+        "lead": "生徒に表示されます：",
+        "who": "{class}の{who}。",
+        "after": "「出す」を押すまで何も出されません。"
+      },
+      "bookWhole": "本はクラス全員に出します。",
+      "gcWhole": "Google Classroom にはクラス全員の課題しか投稿できないため、これは投稿されません。",
+      "share": "まだ{class}と共有されていません。「出す」を押すと{class}だけに共有して（全員にではなく）から出します。",
+      "assign": "出す",
+      "cancel": "キャンセル",
+      "err": {
+        "pickGroup": "先にグループを選んでください。",
+        "pickStudents": "生徒を1人以上選んでください。",
+        "pickDay": "日を選ぶか「期限なし」を選んでください。"
+      },
+      "done": {
+        "title": "{class}の{who}に出しました",
+        "all": "クラス全員",
+        "due": "期限：{day}",
+        "see": "「出した課題」で見る"
+      }
     }
   },
   "favorites": {

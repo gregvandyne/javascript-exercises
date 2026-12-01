@@ -537,26 +537,28 @@ function assignStart(u, row, turn, jobId, lang) {
   if (kind === 'board' && !MT.practiceOf(got.it.tool).length) return C.addTurn(u, SURFACE, KEY, { text: t('js.companion-tools.asg.noTasks', { tool: toolName(got.it.tool) }), apply: () => ({}) });
   const list = GF.assignClasses(u).filter(fitOf(u, kind));
   if (!list.length) return C.addTurn(u, SURFACE, KEY, { text: t('js.companion-tools.asg.noClass'), apply: () => ({}) });
-  if (list.length === 1) return actionTurn(u, row, kind, got.it, list[0], lang);
-  const names = studentNames(u);
-  const pick = { id: uid(10), kind, state: 'classPick', lang, itemId: got.it.id, title: clip(titleText(u, got.it.title, names), 120), classes: list.slice(0, 8).map(c => ({ id: c.id, name: clip(titleText(u, c.name, names), 80) })) };
-  return C.addTurn(u, SURFACE, KEY, { text: t('js.companion-tools.asg.which'), apply: () => ({ note: { make: pick } }) });
+  return actionTurn(u, row, kind, got.it, list, lang);
 }
+/** A class picked on an older card ("Which class?", before the Assign card had its class menu): its Assign card. */
 function classPicked(u, turn, card, classId) {
   if (card.state !== 'classPick' || !(card.classes || []).some(c => c.id === classId)) return { ok: false, code: 'notFound' };
   const it = itemsOf(u, card.kind).find(x => x.id === card.itemId), c = GF.assignClasses(u).filter(fitOf(u, card.kind)).find(x => x.id === classId);
   if (!it || !c) return { ok: false, code: 'notFound' };
-  return actionTurn(u, chatRow(u), card.kind, it, c, card.lang || 'en', markCard(turn, { ...card, state: 'classPicked', picked: classId }));
+  return actionTurn(u, chatRow(u), card.kind, it, [c], card.lang || 'en', markCard(turn, { ...card, state: 'classPicked', picked: classId }));
 }
-/** The confirm card: the doAction card of assignWorksheet / assignBoard (companion-actions/assignments.js), checked in a
- *  dry run as any action card; only its Do it assigns. A board assigns its tool's practice tasks (the card lists them). */
-function actionTurn(u, row, kind, it, c, lang, mark = null) {
-  const t = tFor(lang);
+/** The Assign card (docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec 2026)"): the doAction card of
+ *  assignWorksheet / assignBoard (companion-actions/assignments.js), checked in a dry run as any action card, shown as
+ *  the chat's one Assign card: who gets it, a due day, Assign and Cancel, with no message of its own. Several classes:
+ *  the card's class menu (classes), the first one picked. A board assigns its tool's practice tasks (the card lists
+ *  them). */
+function actionTurn(u, row, kind, it, list, lang, mark = null) {
+  const t = tFor(lang), c = list[0];
   const ctx = { user: u, lang, names: studentNames(u), page: { type: 'other' }, history: parse(row && row.turns, []) };
   const tasks = kind === 'board' ? MT.practiceOf(it.tool).slice(0, 3).map(x => x.title) : null;
   const r = kind === 'board' ? AC.planAction(u, ctx, 'assignBoard', { classRef: c.id, board: it.id, tasks }) : AC.planAction(u, ctx, 'assignWorksheet', { classRef: c.id, worksheet: it.id });
   if (r.error || r.ask) return C.addTurn(u, SURFACE, KEY, { mark, text: t('js.companion-tools.asg.cannot', { why: String(r.error || '').replace(/ Nothing was changed\.$/, '') }), apply: () => ({}) });
-  return C.addTurn(u, SURFACE, KEY, { mark, text: t('js.companion-tools.asg.confirm'), apply: () => ({ note: { action: r.plan } }) });
+  const classes = list.length > 1 ? list.slice(0, 12).map(x => ({ id: x.id, name: clip(x.name, 80) })) : [];
+  return C.addTurn(u, SURFACE, KEY, { mark, text: '', apply: () => ({ note: { action: { ...r.plan, ...(classes.length ? { classes } : {}) } } }) });
 }
 
 // ---------------------------------------------------------------- the card's live view

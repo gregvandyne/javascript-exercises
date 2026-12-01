@@ -1,6 +1,6 @@
 // Oomba does it: the framework (docs/decisions.md "Oomba does it: one confirm card for any teacher action";
 // services/companion-actions/index.js). One doAction tool listing every registered action; refusals say "Nothing was
-// changed."; one action per answer; Not now does nothing; a used card does nothing; the registry checks each action.
+// changed."; one action per answer; Cancel does nothing but take the card away; a used card does nothing; the registry checks each action.
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -42,7 +42,7 @@ test('refusals: not their class, an unknown action, nothing to change; several c
   assert.deepEqual(w.bot.note.ask.options.map(o => o.label).sort(), ['Room 12 Owls', 'Room 14 Foxes']);
 });
 
-test('one action per answer; Not now changes nothing; a used card does nothing', async () => {
+test('one action per answer; Cancel changes nothing and takes the card away; a used card does nothing', async () => {
   const x = H.world();
   const calls = H.standIn((p, i) => (i === 0 ? { stop_reason: 'tool_use', content: [{ type: 'tool_use', id: 'a1', name: 'doAction', input: { action: 'renameClass', params: { name: 'Owls One' } } }, { type: 'tool_use', id: 'a2', name: 'doAction', input: { action: 'renameClass', params: { name: 'Owls Two' } } }] } : 'Tap Do it.'));
   await H.say(x, 'Rename my class twice', { type: 'dashboard', classId: x.A.id });
@@ -53,7 +53,8 @@ test('one action per answer; Not now changes nothing; a used card does nothing',
   assert.equal(bot.note.action.state, 'open');
   assert.equal(S.getClass(x.A.id).name, 'Room 12 Owls', 'nothing before the tap');
   assert.equal((await H.act(x, bot.id, 'actionNo')).status, 200);
-  assert.equal((await H.lastBot(x)).note.action.state, 'declined');
+  // Cancel takes the card away (docs/decisions.md "Chat: one Assign card, Open in Hub"), the AI's words stay
+  assert.equal((await H.lastBot(x)).note.action, undefined);
   assert.equal(S.getClass(x.A.id).name, 'Room 12 Owls');
   assert.equal((await H.act(x, bot.id, 'actionDo')).status, 404);
 });

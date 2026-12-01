@@ -4884,7 +4884,17 @@
         "planFull": "O plano desse dia está cheio. Tire uma parte primeiro.",
         "needText": "Escreva algumas palavras primeiro.",
         "areaFull": "A área do professor já tem 12 notas. Tire uma primeiro.",
-        "already": "Isso já foi feito."
+        "already": "Isso já foi feito.",
+        "alreadyAssigned": "Esta turma já tem isso atribuído, então nada foi atribuído duas vezes.",
+        "someStudents": "Um livro vai para a turma toda. Escolha Turma toda.",
+        "badTarget": "Esse grupo não está mais nesta turma. Escolha de novo.",
+        "emptyGroup": "Esse grupo está vazio agora. Escolha outro.",
+        "notInClass": "Um aluno escolhido não está mais nesta turma. Escolha de novo.",
+        "noStudents": "Escolha pelo menos um aluno.",
+        "tooMany": "São alunos demais para um cartão. Escolha Turma toda ou um grupo.",
+        "badDate": "Essa data não existe. Escolha outra.",
+        "publishFirst": "Essa atividade ainda não está compartilhada com esta turma.",
+        "notAssigned": "Não foi possível atribuir, então nada mudou."
       },
       "quoteN": "Pergunta {n}: {text}",
       "questionN": "Pergunta {n}",
@@ -5452,7 +5462,8 @@
           "assign": "Atribuir",
           "gradeShort": "Ano {g}",
           "cannot": "Isso não pode ser mudado agora, então nada foi mudado."
-        }
+        },
+        "cancel": "Cancelar"
       },
       "job": {
         "started": "{count, plural, one {Está sendo feito agora: o cartão abaixo se completa quando estiver pronto.} other {Estão sendo feitos agora: os # cartões abaixo se completam quando estiverem prontos.}}",
@@ -6976,6 +6987,74 @@
       "chipLabel": "{tool}: trocar ferramenta, página inteira e mais",
       "roomLabel": "{tool} com a turma toda",
       "dockLabel": "Controlos de {tool}"
+    },
+    "companion-assign": {
+      "title": "Atribuir “{title}”",
+      "kind": {
+        "sheet": "Ficha",
+        "test": "Teste",
+        "board": "Prática com manipuláveis",
+        "lesson": "Plano de aula",
+        "game": "Atividade",
+        "book": "Livro",
+        "grammar": "Grammar Lab"
+      },
+      "questions": "{count, plural, one {# pergunta} other {# perguntas}}",
+      "who": {
+        "q": "Quem recebe?",
+        "all": "{count, plural, one {O # aluno} other {Todos os # alunos}}",
+        "class": "A turma toda",
+        "group": "{name}, {count, plural, one {# aluno} other {# alunos}}",
+        "some": "{count, plural, one {# aluno} other {# alunos}}",
+        "noGroup": "o grupo que você escolher"
+      },
+      "seg": {
+        "all": "Turma toda",
+        "allN": "{count, plural, one {# aluno} other {# alunos}}",
+        "group": "Um grupo",
+        "groupN": "{count, plural, one {# grupo} other {# grupos}}",
+        "some": "Escolher alunos",
+        "any": "de {count}",
+        "picked": "{count} escolhidos"
+      },
+      "group": {
+        "q": "Qual grupo?"
+      },
+      "students": {
+        "q": "Quais alunos?",
+        "find": "Procurar aluno"
+      },
+      "unnamed": "Grupo",
+      "due": {
+        "q": "Prazo",
+        "optional": "(opcional)",
+        "none": "Sem prazo",
+        "pick": "Escolher dia"
+      },
+      "class": {
+        "q": "Qual turma?"
+      },
+      "see": {
+        "lead": "Os alunos vão ver:",
+        "who": "{who} em {class}.",
+        "after": "Nada é atribuído até você tocar em Atribuir."
+      },
+      "bookWhole": "Um livro vai para a turma toda.",
+      "gcWhole": "O Google Classroom só aceita tarefas para a turma toda, então esta não será publicada lá.",
+      "share": "Ainda não está compartilhado com {class}. Atribuir compartilha só com {class} (nunca com todos) e depois atribui.",
+      "assign": "Atribuir",
+      "cancel": "Cancelar",
+      "err": {
+        "pickGroup": "Escolha um grupo primeiro.",
+        "pickStudents": "Escolha pelo menos um aluno.",
+        "pickDay": "Escolha um dia ou Sem prazo."
+      },
+      "done": {
+        "title": "Atribuído a {who} em {class}",
+        "all": "a turma toda",
+        "due": "Prazo: {day}",
+        "see": "Ver em Atribuídos"
+      }
     }
   },
   "favorites": {

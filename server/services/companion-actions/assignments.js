@@ -39,6 +39,8 @@ function undoAssignment(u, d) {
 }
 /** Who and when, for a card: the whole class or some students, the open day, the due day. */
 const whoLines = (t, d) => [d.students ? t('js.companion.asg.some', { count: d.students }) : t('js.companion.asg.all'), d.opens ? t('js.companion.act.assignments.due.opens', { day: fmtDay(d.opens, t) }) : '', d.due ? t('js.companion.asg.due', { day: fmtDay(d.due, t) }) : ''].filter(Boolean);
+/** Who and when on an assign action's change card (the chat's Assign card): ids and counts, never names. */
+const whoDone = d => (d.who ? { to: d.who.to, ids: d.who.ids || [], className: className(d.classId) } : {});
 const workLink = (d, t) => ({ href: `/class/${encodeURIComponent(d.classId)}/progress/${encodeURIComponent(d.clId)}`, label: t('js.companion.act.assignments.seeWork') });
 /** The order of an assignment's list on the class page (its unit's, or the lessons outside a unit), as L.reorderAssignment sees it. */
 function listOf(clId) {
@@ -127,7 +129,7 @@ export default [
   // POST /api/lessons/:id/assign: L.assign (one of the teacher's own lessons, its days, the whole class or some
   // students). Undo: L.unassign (the work is kept).
   {
-    id: 'assignLesson', area: 'assignments', risk: 'normal', undoable: true,
+    id: 'assignLesson', area: 'assignments', risk: 'normal', undoable: true, target: true,
     label: 'Assign one of the teacher\'s OWN lesson plans (their lesson library, by its title) to a class or some of its students, with a due day or an open day when they gave one. Activities and books: use assign.',
     params: { classRef: CLASS_REF, lesson: P('Words of the lesson\'s title as the teacher wrote them.'), due: DUE, opens: OPENS, students: STUDENTS },
     plan(u, ctx, p) {
@@ -142,11 +144,12 @@ export default [
       };
     },
     view: (u, d, t) => ({ title: t('js.companion.act.assignments.lesson.ask', { title: d.title, class: className(d.classId) }), lines: whoLines(t, { ...d, students: d.students.length }) }),
+    asg: (u, d, t) => ({ what: 'lesson', title: d.title, sub: t('js.companion-assign.kind.lesson') }),
     run(u, d) {
       const r = L.assign(u, d.classId, d.lessonId, { opensAt: d.opens, dueAt: d.due, students: d.students });
       if (!r.ok) return r;
       const cl = r.classLesson;
-      return { ok: true, landed: assignedOk(cl.id, d.classId, d.students) && isoDay(cl.due_at) === d.due && isoDay(cl.opens_at) === d.opens, done: { classId: d.classId, clId: cl.id, title: d.title, students: d.students.length, due: d.due, opens: d.opens }, undo: { clId: cl.id } };
+      return { ok: true, landed: assignedOk(cl.id, d.classId, d.students) && isoDay(cl.due_at) === d.due && isoDay(cl.opens_at) === d.opens, done: { classId: d.classId, clId: cl.id, title: d.title, students: d.students.length, due: d.due, opens: d.opens, ...whoDone(d) }, undo: { clId: cl.id } };
     },
     doneView: (u, d, t) => ({ lines: [t('js.companion.act.assignments.lesson.done', { title: d.title, class: className(d.classId) }), ...whoLines(t, d)], links: [workLink(d, t), assignedLink(d.classId, t, 'lesson')] }),
     undo: undoAssignment,
@@ -155,7 +158,7 @@ export default [
   // POST /api/figures/worksheets/:id/assign: FS.assignWorksheet (a lesson with the worksheet's questions as they are
   // now, assigned to a class the teacher teaches). Undo: L.unassign of that assignment (the lesson stays in their library).
   {
-    id: 'assignWorksheet', area: 'assignments', risk: 'students', warn: 'students', undoable: true,
+    id: 'assignWorksheet', area: 'assignments', risk: 'students', warn: 'students', undoable: true, target: true,
     label: 'Assign one of the teacher\'s Figures worksheets or tests (its title words, or its id from findMyPages kind figures-sheet; on a worksheet\'s page, that one) to a class they teach, with a due day or an open day when they gave one.',
     params: { classRef: CLASS_REF, worksheet: P('Words of the worksheet\'s title, or its id (findMyPages, makeWorksheet). Leave out on the worksheet\'s own page.'), due: DUE, opens: OPENS },
     plan(u, ctx, p) {
@@ -166,23 +169,25 @@ export default [
       const w = whichClass(u, ctx, p.classRef, { fit: c => !c.archived_at && S.teaches(u, c.id) }); if (!w.c) return w;
       const days = daysOf(p); if (days.error) return days;
       const title = ws.it.title || tFor(ctx.lang)('figures.sheet.untitled');
-      return { data: { classId: w.c.id, sheetId: ws.it.id, title, ...days }, ai: `Assign the worksheet "${clean(ctx, title)}" (${snap.items.length} questions) to ${clean(ctx, w.c.name)}${days.opens ? `, opens ${days.opens}` : ''}${days.due ? `, due ${days.due}` : ''}.` };
+      return { data: { classId: w.c.id, sheetId: ws.it.id, title, n: snap.items.length, purpose: ws.it.purpose === 'test' ? 'test' : 'worksheet', ...days, students: [] }, ai: `Assign the worksheet "${clean(ctx, title)}" (${snap.items.length} questions) to ${clean(ctx, w.c.name)}${days.opens ? `, opens ${days.opens}` : ''}${days.due ? `, due ${days.due}` : ''}.` };
     },
-    view: (u, d, t) => ({ title: t('js.companion.act.assignments.sheet.ask', { title: d.title, class: className(d.classId) }), lines: whoLines(t, { ...d, students: 0 }) }),
+    view: (u, d, t) => ({ title: t('js.companion.act.assignments.sheet.ask', { title: d.title, class: className(d.classId) }), lines: whoLines(t, { ...d, students: (d.students || []).length }) }),
+    asg: (u, d, t) => ({ what: 'sheet', title: d.title, sub: [t(d.purpose === 'test' ? 'js.companion-assign.kind.test' : 'js.companion-assign.kind.sheet'), d.n ? t('js.companion-assign.questions', { count: d.n }) : ''].filter(Boolean).join(' · ') }),
     run(u, d) {
-      const r = FS.assignWorksheet(u, d.sheetId, d.classId, { opensAt: d.opens, dueAt: d.due });
+      const students = d.students || [];
+      const r = FS.assignWorksheet(u, d.sheetId, d.classId, { opensAt: d.opens, dueAt: d.due, students });
       if (!r.ok) return r;
       const cl = r.classLesson;
-      return { ok: true, landed: assignedOk(cl.id, d.classId, []) && isoDay(cl.due_at) === d.due, done: { classId: d.classId, clId: cl.id, title: d.title, due: d.due, opens: d.opens }, undo: { clId: cl.id } };
+      return { ok: true, landed: assignedOk(cl.id, d.classId, students) && isoDay(cl.due_at) === d.due, done: { classId: d.classId, clId: cl.id, title: d.title, due: d.due, opens: d.opens, students: students.length, ...whoDone(d) }, undo: { clId: cl.id } };
     },
-    doneView: (u, d, t) => ({ lines: [t('js.companion.act.assignments.sheet.done', { title: d.title, class: className(d.classId) }), ...whoLines(t, { ...d, students: 0 })], links: [workLink(d, t), assignedLink(d.classId, t, 'sheet')] }),
+    doneView: (u, d, t) => ({ lines: [t('js.companion.act.assignments.sheet.done', { title: d.title, class: className(d.classId) }), ...whoLines(t, { ...d, students: d.students || 0 })], links: [workLink(d, t), assignedLink(d.classId, t, 'sheet')] }),
     undo: undoAssignment,
   },
 
   // POST /api/manipulatives/assign: MT.assign (practice tasks of one Manipulatives tool, a count of questions each, to a
   // class). The board says which tool; the teacher names the tasks. Undo: L.unassign of that assignment.
   {
-    id: 'assignBoard', area: 'assignments', risk: 'students', warn: 'students', undoable: true,
+    id: 'assignBoard', area: 'assignments', risk: 'students', warn: 'students', undoable: true, target: true,
     label: 'Assign practice on a Manipulatives board\'s tool to a class: 1 to 6 of the tool\'s practice tasks (by their titles), a count of questions of each, with a due day or an open day when given. The board: its title words or id (findMyPages kind manip); on a board\'s page, that one. Without tasks the result lists them.',
     params: { classRef: CLASS_REF, board: P('Words of the board\'s title, or its id. Leave out on the board\'s own page.'), tasks: { type: 'array', maxItems: 6, items: { type: 'string' }, description: 'Practice tasks of the board\'s tool, by their titles.' }, count: { type: 'integer', description: 'Questions of each task (1 to 10), only when the teacher said.' }, due: DUE, opens: OPENS },
     plan(u, ctx, p) {
@@ -206,20 +211,25 @@ export default [
       const w = whichClass(u, ctx, p.classRef, { fit: c => MT.canAssignTo(u, c) }); if (!w.c) return w;
       const days = daysOf(p); if (days.error) return days;
       const titles = pick.tasks.map(id => all.find(x => x.id === id).title);
-      return { data: { classId: w.c.id, board: b.it.title, tool: b.it.tool, tasks: pick.tasks, count: pick.n, ...days }, ai: `Assign ${pick.n} questions each of ${names(titles.map(title => ({ title })))} (${tool}, from the board "${clean(ctx, b.it.title)}") to ${clean(ctx, w.c.name)}${days.opens ? `, opens ${days.opens}` : ''}${days.due ? `, due ${days.due}` : ''}.` };
+      return { data: { classId: w.c.id, board: b.it.title, tool: b.it.tool, tasks: pick.tasks, count: pick.n, ...days, students: [] }, ai: `Assign ${pick.n} questions each of ${names(titles.map(title => ({ title })))} (${tool}, from the board "${clean(ctx, b.it.title)}") to ${clean(ctx, w.c.name)}${days.opens ? `, opens ${days.opens}` : ''}${days.due ? `, due ${days.due}` : ''}.` };
     },
     view(u, d, t) {
       const all = MT.practiceOf(d.tool), tool = (toolOf(d.tool) || {}).name || d.tool;
       return { title: t('js.companion.act.assignments.practice.ask', { title: d.board, class: className(d.classId) }),
-        lines: [t('js.companion.act.assignments.practice.tasks', { tool, tasks: d.tasks.map(id => (all.find(x => x.id === id) || {}).title || id).join(', ') }), t('js.companion.act.assignments.practice.count', { count: d.count }), ...whoLines(t, { ...d, students: 0 })] };
+        lines: [t('js.companion.act.assignments.practice.tasks', { tool, tasks: d.tasks.map(id => (all.find(x => x.id === id) || {}).title || id).join(', ') }), t('js.companion.act.assignments.practice.count', { count: d.count }), ...whoLines(t, { ...d, students: (d.students || []).length })] };
+    },
+    asg(u, d, t) {
+      const all = MT.practiceOf(d.tool), tool = (toolOf(d.tool) || {}).name || d.tool;
+      return { what: 'board', title: d.board, sub: [t('js.companion-assign.kind.board'), t('js.companion.act.assignments.practice.tasks', { tool, tasks: d.tasks.map(id => (all.find(x => x.id === id) || {}).title || id).join(', ') }), t('js.companion.act.assignments.practice.count', { count: d.count })].join(' · ') };
     },
     run(u, d) {
-      const r = MT.assign(u, { classId: d.classId, tasks: d.tasks, count: d.count, opensAt: d.opens, dueAt: d.due });
+      const students = d.students || [];
+      const r = MT.assign(u, { classId: d.classId, tasks: d.tasks, count: d.count, opensAt: d.opens, dueAt: d.due, students });
       if (!r.ok) return r;
       const cl = r.classLesson;
-      return { ok: true, landed: assignedOk(cl.id, d.classId, []) && r.n === d.count * d.tasks.length, done: { classId: d.classId, clId: cl.id, title: r.title, n: r.n, due: d.due, opens: d.opens }, undo: { clId: cl.id } };
+      return { ok: true, landed: assignedOk(cl.id, d.classId, students) && r.n === d.count * d.tasks.length, done: { classId: d.classId, clId: cl.id, title: r.title, n: r.n, due: d.due, opens: d.opens, students: students.length, ...whoDone(d) }, undo: { clId: cl.id } };
     },
-    doneView: (u, d, t) => ({ lines: [t('js.companion.act.assignments.practice.done', { title: d.title, class: className(d.classId), count: d.n }), ...whoLines(t, { ...d, students: 0 })], links: [workLink(d, t), assignedLink(d.classId, t)] }),
+    doneView: (u, d, t) => ({ lines: [t('js.companion.act.assignments.practice.done', { title: d.title, class: className(d.classId), count: d.n }), ...whoLines(t, { ...d, students: d.students || 0 })], links: [workLink(d, t), assignedLink(d.classId, t)] }),
     undo: undoAssignment,
   },
 

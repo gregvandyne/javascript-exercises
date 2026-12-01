@@ -101,7 +101,11 @@ export function cardView(u, p, t) {
   const a = registry[p.action]; if (!a) return null;
   let v = { title: '', lines: [] };
   try { if (p.state === 'open') v = a.view(u, p.data, t); } catch { v = { title: '', lines: [] }; }
-  return { id: p.id, action: p.action, state: p.state, risk: p.risk, title: v.title, lines: v.lines || [], ...(v.value !== undefined ? { value: v.value } : {}),
+  // An assign action's card is the Assign card (public/js/companion.js asgHtml): what it is, for which class, who and
+  // when the AI asked for (ids and a day only), and the class menu's classes.
+  let asg = null;
+  try { if (p.state === 'open' && a.target && a.asg) asg = { ...a.asg(u, p.data, t), classId: p.data.classId, students: p.data.students || [], due: p.data.due || '', classes: p.classes || [] }; } catch { asg = null; }
+  return { id: p.id, action: p.action, state: p.state, risk: p.risk, title: v.title, lines: v.lines || [], ...(asg ? { asg } : {}), ...(v.value !== undefined ? { value: v.value } : {}),
     ...(a.warn && p.risk !== 'normal' ? { warn: t(`js.companion.act.${a.area}.warn.${a.warn}`) } : {}), ...(a.input ? { input: a.input } : {}), undoable: !!a.undoable,
     ...(p.why ? { why: t(`js.companion.act.why.${p.why}`, { count: p.count || 0 }) } : {}) };
 }
@@ -128,6 +132,15 @@ export function runAction(u, p, value, sent) {
   if (!r || !r.ok) return { code: r && r.code === 'notFound' ? 'notFound' : 'error', verify: { ok: false, landed: 0, notLanded: [{ code: 'gone' }] } };
   if (!r.landed) return { code: 'error', verify: { ok: false, landed: 0, notLanded: [{ code: 'other' }] } };
   return { verify: { ok: true, landed: 1, notLanded: [] }, change: { kind: 'action', id: a.id, done: r.done }, ...(r.undo && a.undo ? { undo: { kind: 'action', id: a.id, ...r.undo } } : {}) };
+}
+/** Is this an assign action whose card is the chat's one Assign card (target: who and when come with the tap,
+ *  services/companion-assign.js)? */
+export const isTarget = p => !!(p && registry[p.action] && registry[p.action].target);
+/** An assign action's tap checked in a dry run as it would run. -> { ok } | { ok: false, code } (the service's own code) */
+export function tryRun(u, p) {
+  const a = registry[p.action]; if (!a) return { ok: false, code: 'other' };
+  const r = VC.dryRun(() => a.run(u, p.data, '', { dry: true }));
+  return r && r.ok ? { ok: true } : { ok: false, code: (r && r.code) || 'other' };
 }
 /** Does this card's action reach outside the site (send())? */
 export const sends = p => !!(p && registry[p.action] && registry[p.action].send);

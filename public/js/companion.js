@@ -30,6 +30,7 @@ import { greeting } from '/js/companion-greet.js';
 import { formatText, copyText } from '/js/oomba-text.js';
 import * as CBD from '/js/companion-build.js';
 import * as CTD from '/js/companion-tools.js';
+import * as CAS from '/js/companion-assign.js';
 
 const raw = document.body.dataset.oc;
 const PAGE = raw ? (() => { try { return JSON.parse(raw); } catch { return null; } })() : null;
@@ -111,8 +112,8 @@ function start() {
     // Copy on each answer: its words as clean text (links as "words (address)", steps numbered).
     copyText: x => copyText(x.text, location.origin),
     note: x => noteHtml(x) + (via('note', x) || ''),
-    change: x => (x.change && x.change.kind === 'point' ? pointHtml(x) : x.change && x.change.kind === 'class' ? classDoneHtml(x) : x.change && x.change.kind === 'assign' ? assignDoneHtml(x) : x.change && x.change.kind === 'action' ? actionDoneHtml(x) : x.change && x.change.kind === 'dash' ? changeHtml(x) : x.change && x.change.kind === 'book' ? bookChangeHtml(x) : via('change', x) || changeHtml(x)),
-    changeLinks: x => (x.change && x.change.kind === 'class' ? openDashHtml(x) : x.change && x.change.kind === 'assign' ? `<a class="btn btn-sm oc-open" href="/class/${encodeURIComponent(x.change.classId)}?view=assigned">${ic('🎒', 16)} ${esc(L(`asg.${{ game: 'open', book: 'openBook' }[x.change.what] || 'openAll'}`))}</a>` : x.change && x.change.kind === 'book' ? openBookHtml(x) : via('changeLinks', x) || ''),
+    change: x => (x.change && x.change.kind === 'point' ? pointHtml(x) : x.change && x.change.kind === 'class' ? classDoneHtml(x) : x.change && x.change.kind === 'assign' ? CAS.doneHtml(x.change) : x.change && x.change.kind === 'action' && asgDone(x.change) ? CAS.doneHtml(asgDone(x.change)) : x.change && x.change.kind === 'action' ? actionDoneHtml(x) : x.change && x.change.kind === 'dash' ? changeHtml(x) : x.change && x.change.kind === 'book' ? bookChangeHtml(x) : via('change', x) || changeHtml(x)),
+    changeLinks: x => (x.change && x.change.kind === 'class' ? openDashHtml(x) : x.change && x.change.kind === 'assign' ? CAS.seeHtml(x.change) : x.change && x.change.kind === 'action' && asgDone(x.change) ? CAS.seeHtml(asgDone(x.change)) : x.change && x.change.kind === 'book' ? openBookHtml(x) : via('changeLinks', x) || ''),
     extra: (x, c) => via('extra', x, c) || '',
     onAct: async (act, turn, btn) => { const r = await via('onAct', act, turn, btn); return r === undefined ? onAct(act, turn, btn) : r; },
     onAnswer: (x, c) => { if (x.change && x.change.kind === 'dash') afterDash(x.change); if (x.change && x.change.kind === 'point') afterPoint(x.change); afterHandouts(x.change); via('onAnswer', x, c); },
@@ -130,6 +131,8 @@ function start() {
     onSync: c => { if (S.sent) { S.sent = false; setFile(null); } drawBookMode(c); autoCheck(c); via('onSync', c); },
   });
   ref.chat = chat;
+  // The Assign card's own controls (who, a group, students, the due day, the class menu): public/js/companion-assign.js
+  CAS.wire(chat.root, () => chat.render());
   /** "Sees: <page>" in the header, with the whole of it as the line's title and label. */
   function seesText() {
     const b = document.getElementById('oc-sees'); if (!b) return;
@@ -605,13 +608,15 @@ function start() {
   }
   // Assign from the chat (services/companion.js assignPlan): "Assign <what> to <class>?" with Assign and Not now. Nothing
   // is assigned until Assign; the change card after it is the assignment as saved, read back, with Undo.
-  const asgWho = (n, due) => [n ? t('js.companion.asg.some', { count: n }) : L('asg.all'), due ? t('js.companion.asg.due', { day: fmtDay(due) }) : ''].filter(Boolean).join(' · ');
-  const fmtDay = d => { const v = typeof d === 'number' ? new Date(d * 1000) : new Date(`${d}T12:00:00Z`); return Number.isFinite(v.getTime()) ? v.toLocaleDateString(document.documentElement.lang || undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : ''; };
+  // Assign from the chat (services/companion.js assignPlan, a Builder activity's Assign): the one Assign card
+  // (public/js/companion-assign.js): who gets it, a due day, Assign and Cancel. Nothing is assigned until Assign; the
+  // change card after it is the assignment as saved, read back, with Undo. Cancel takes the card away.
   function assignHtml(x, p) {
-    if (p.state !== 'open') return `<div class="oc-change oc-cls done"><p class="oc-state">${ic(p.state === 'assigned' ? '✓' : '➖', 16)} ${esc(L(p.state === 'assigned' ? 'asg.assigned' : 'asg.declined'))}</p></div>`;
-    return `<div class="oc-change oc-cls"><p>${ic(p.kind === 'book' ? '📚' : '🎮', 20)} <b dir="auto">${esc(t('js.companion.asg.ask', { title: p.title, class: p.className }))}</b></p><p class="oc-hsub">${esc(asgWho(p.students.length, p.due))}</p><div class="oc-acts"><button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="assign" data-turn="${esc(x.id)}">${ic('✓', 16)} ${esc(L('asg.assign'))}</button><button type="button" class="btn btn-sm" data-c="act" data-act="assignNo" data-turn="${esc(x.id)}">${esc(L('asg.notNow'))}</button></div></div>`;
+    if (p.state !== 'open') return `<div class="oc-change oc-cls done"><p class="oc-state">${ic(p.state === 'assigned' ? '✓' : '⚠️', 16)} ${esc(L(p.state === 'assigned' ? 'asg.assigned' : 'asg.declined'))}</p></div>`;
+    return CAS.cardHtml(x, { what: p.kind, title: p.title, classId: p.classId, className: p.className, students: p.students || [], due: p.due || '', classes: p.classes || [], share: !!p.share, bookOnly: p.kind === 'book' }, { act: 'assign', no: 'assignNo', pageClass: PAGE.classId || '' });
   }
-  const assignDoneHtml = x => `<p>${ic('🎒', 18)} <b dir="auto">${esc(t('js.companion.asg.done', { title: x.change.title, class: x.change.className }))}</b></p><p class="oc-hsub">${esc(asgWho(x.change.students, x.change.due))}</p>`;
+  /** An assign action's change card as the Assign card's done card shows it (its who and when). */
+  const asgDone = c => (c && c.done && c.done.to ? { ...c.done, due: c.done.due || null } : null);
   // Oomba does it (services/companion-actions/): any other teacher action is one card, dressed by the server in the
   // teacher's language with the names (for this page only): what will happen, a one-line warning for children's
   // accounts, deletes, students' screens or posts outside the site, and Do it / Not now. Add students has a box for the
@@ -624,10 +629,11 @@ function start() {
       const done = p.state === 'done';
       return `<div class="oc-change oc-cls done"><p class="oc-state">${ic(done ? '✓' : p.state === 'failed' ? '⚠️' : '➖', 16)} ${esc(L(`act.${done ? 'done' : p.state === 'failed' ? 'failed' : 'declined'}`))}</p>${p.why ? `<p class="oc-hsub">${esc(p.why)}</p>` : ''}</div>`;
     }
+    if (p.asg) return CAS.cardHtml(x, p.asg, { act: 'actionDo', no: 'actionNo', pageClass: PAGE.classId || '' });
     const id = esc(x.id);
     const box = p.input === 'list' ? `<label class="oc-actin"><span>${esc(L('act.namesLabel'))}</span><textarea class="input" id="oc-act-${id}" rows="5" maxlength="2000" autocomplete="off" spellcheck="false" dir="auto">${esc(actDrafts.get(x.id) || '')}</textarea><small>${esc(L('act.namesHint'))}</small></label>`
       : p.input === 'one' ? `<label class="oc-actin"><span>${esc(L('act.nameLabel'))}</span><input class="input" id="oc-act-${id}" maxlength="60" autocomplete="off" dir="auto" value="${esc(actDrafts.has(x.id) ? actDrafts.get(x.id) : p.value || '')}"></label>` : '';
-    return `<div class="oc-change oc-cls oc-act"><p>${ic(ACT_ICON[p.action] || '✨', 20)} <b dir="auto">${esc(p.title)}</b></p>${(p.lines || []).map(l => `<p class="oc-hsub" dir="auto">${esc(l)}</p>`).join('')}${p.warn ? `<p class="oc-hsub oc-actwarn">${ic('⚠️', 14)} ${esc(p.warn)}</p>` : ''}${p.undoable ? '' : `<p class="oc-hsub">${esc(L('act.noUndo'))}</p>`}${box}<div class="oc-acts"><button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="actionDo" data-turn="${id}">${ic('✓', 16)} ${esc(L('act.do'))}</button><button type="button" class="btn btn-sm" data-c="act" data-act="actionNo" data-turn="${id}">${esc(L('act.notNow'))}</button></div></div>`;
+    return `<div class="oc-change oc-cls oc-act"><p>${ic(ACT_ICON[p.action] || '✨', 20)} <b dir="auto">${esc(p.title)}</b></p>${(p.lines || []).map(l => `<p class="oc-hsub" dir="auto">${esc(l)}</p>`).join('')}${p.warn ? `<p class="oc-hsub oc-actwarn">${ic('⚠️', 14)} ${esc(p.warn)}</p>` : ''}${p.undoable ? '' : `<p class="oc-hsub">${esc(L('act.noUndo'))}</p>`}${box}<div class="oc-acts"><button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="actionDo" data-turn="${id}">${ic('✓', 16)} ${esc(L('act.do'))}</button><button type="button" class="btn btn-sm" data-c="act" data-act="actionNo" data-turn="${id}">${esc(L('act.cancel'))}</button></div></div>`;
   }
   const actionDoneHtml = x => { const c = x.change, [first, ...rest] = c.lines || []; return `<p>${ic(ACT_ICON[c.id] || '✓', 18)} <b dir="auto">${esc(first || L('act.done'))}</b></p>${rest.map(l => `<p class="oc-hsub" dir="auto">${esc(l)}</p>`).join('')}${(c.links || []).length ? `<div class="oc-acts">${c.links.map(k => `<a class="btn btn-sm${k.primary ? ' btn-primary' : ''} oc-open" href="${esc(k.href)}">${esc(k.label)}</a>`).join('')}</div>` : ''}`; };
   // Beside its Undo: Open its dashboard (Go there, so the panel opens there too; a plain link once used).
@@ -783,8 +789,12 @@ function start() {
       if (!v || !v.trim()) return null;
       btn.dataset.v = v.trim().slice(0, 60);
     }
-    // An action card's box (Add students: the names; a join request: the name for the class list) goes with the tap only.
-    if (act === 'actionDo' && btn) {
+    // The Assign card: who and when go with the tap (public/js/companion-assign.js); a card not filled in says what's missing.
+    if ((act === 'assign' || (act === 'actionDo' && turn.note && turn.note.action && turn.note.action.asg)) && btn) {
+      const v = CAS.tapValue(turn.id);
+      if (v && typeof v === 'object') { if (!CAS.cardErr(turn.id, v.why)) chat.showErr(v.why); return null; }
+      btn.dataset.v = v;
+    } else if (act === 'actionDo' && btn) {
       const box = document.getElementById(`oc-act-${turn.id}`), p = turn.note && turn.note.action;
       if (box && p && p.input === 'list' && !box.value.trim()) { box.focus(); chat.showErr(L('act.namesFirst')); return null; }
       btn.dataset.v = box ? box.value.slice(0, 2000) : '';
@@ -805,7 +815,7 @@ function start() {
     }
     if (act === 'rebrief') { const box = $('oc-in'); box.value = L('hand.changeText'); box.dispatchEvent(new Event('input')); box.focus(); return null; }
     try {
-      const r = await api('/api/companion/chat/act', { method: 'POST', body: { turnId: turn.id, act, ...(act === 'pick' && btn ? { pick: btn.dataset.v } : {}), ...((act === 'askPick' || act === 'actionDo' || act === 'jobRetry' || /^(book|plan|follow)[A-Z]/.test(act)) && btn && btn.dataset.v !== undefined ? { value: btn.dataset.v } : {}) } });
+      const r = await api('/api/companion/chat/act', { method: 'POST', body: { turnId: turn.id, act, ...(act === 'pick' && btn ? { pick: btn.dataset.v } : {}), ...((act === 'askPick' || act === 'actionDo' || act === 'assign' || act === 'jobRetry' || /^(book|plan|follow)[A-Z]/.test(act)) && btn && btn.dataset.v !== undefined ? { value: btn.dataset.v } : {}) } });
       if (act === 'bookStart' && r.chat) { chat.took(r.chat); return null; }
       // A book deleted from the chat: its card on this page goes; on its own page, back to the books.
       if (act === 'bookDelete' && turn.note && turn.note.bookDelete) {
@@ -828,7 +838,7 @@ function start() {
         return null;
       }
       return r;
-    } catch (e) { chat.showErr(e.message); return null; }
+    } catch (e) { if (!((act === 'assign' || act === 'actionDo') && CAS.cardErr(turn.id, e.message))) chat.showErr(e.message); return null; }
   }
   const handoffText = h => [h.title, h.brief, ...(h.facts || []).map(f => `${L(`hand.${f.k}`)}: ${f.v}`), h.grade ? `${L('hand.grade')}: ${h.grade}` : ''].filter(Boolean).join('\n');
   // A hand-out or a Take back from the chat: the Hub's board and its Assigned drawer follow (public/js/homeroom.js listens:

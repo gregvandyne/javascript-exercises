@@ -96,7 +96,7 @@ test('"assign Word Hunt to Room 12, due Friday": a card, nothing assigned until 
   assert.equal(openAssignments(x.A).length, 0, 'taken off the class');
 });
 
-test('some students; several classes and none named: the app asks which; Not now assigns nothing; already assigned is refused', async () => {
+test('some students; several classes and none named: the app asks which; Cancel assigns nothing and takes the card away; already assigned is refused', async () => {
   const x = world();
   // [student 1] = Maya: only she gets it.
   standIn((p, i) => (i === 0 ? toolUse('assign', { kind: 'game', id: 'word-hunt', students: ['[student 1]'] }) : 'Tap Assign.'));
@@ -122,7 +122,9 @@ test('some students; several classes and none named: the app asks which; Not now
   assert.equal(bot.note.assign.classId, x.B.id);
   await act(x.tc, bot.id, 'assignNo');
   assert.equal(openAssignments(x.B).length, 0);
-  assert.equal((await lastBot(x.tc)).note.assign.state, 'declined');
+  // Cancel takes the card away (docs/decisions.md "Chat: one Assign card, Open in Hub"): the AI's own words stay
+  const left = (await chatOf(x.tc)).turns.find(t => t.id === bot.id);
+  assert.ok(left && !(left.note && left.note.assign), 'the card is gone, never "Not assigned"');
 });
 
 test('refused: a live-only game, a game that needs the teacher\'s own questions, a class that is not theirs', async () => {

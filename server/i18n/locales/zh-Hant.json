@@ -4883,7 +4883,17 @@
         "planFull": "那天的計畫已經滿了。請先拿掉一個部分。",
         "needText": "請先寫幾個字。",
         "areaFull": "老師區已經有 12 張便條了。請先移除一張。",
-        "already": "這已經做好了。"
+        "already": "這已經做好了。",
+        "alreadyAssigned": "這個班級已經有這項指派，所以沒有重複指派。",
+        "someStudents": "書會指派給全班。請選「全班」。",
+        "badTarget": "這個小組已不在這個班級。請重新選擇。",
+        "emptyGroup": "這個小組目前沒有人。請選別的小組。",
+        "notInClass": "你選的學生有人已不在這個班級。請重新選擇。",
+        "noStudents": "請至少選一位學生。",
+        "tooMany": "一張卡片選不了這麼多學生。請選全班或一個小組。",
+        "badDate": "這個日期不存在。請選別的日期。",
+        "publishFirst": "這個活動還沒有分享給這個班級。",
+        "notAssigned": "無法指派，所以沒有任何變更。"
       },
       "quoteN": "第 {n} 題:{text}",
       "questionN": "第 {n} 題",
@@ -5451,7 +5461,8 @@
           "assign": "指派",
           "gradeShort": "{g} 年級",
           "cannot": "現在無法修改，所以沒有任何改變。"
-        }
+        },
+        "cancel": "取消"
       },
       "job": {
         "started": "{count, plural, other {正在製作中：完成後，下方的卡片會自動顯示內容。}}",
@@ -6975,6 +6986,74 @@
       "chipLabel": "{tool}:切換工具、完整頁面等",
       "roomLabel": "{tool},全班一起",
       "dockLabel": "{tool}控制項"
+    },
+    "companion-assign": {
+      "title": "指派「{title}」",
+      "kind": {
+        "sheet": "學習單",
+        "test": "測驗",
+        "board": "教具練習",
+        "lesson": "教案",
+        "game": "活動",
+        "book": "書",
+        "grammar": "Grammar Lab"
+      },
+      "questions": "{count} 題",
+      "who": {
+        "q": "給誰？",
+        "all": "全部 {count} 位學生",
+        "class": "全班",
+        "group": "{name}（{count} 位學生）",
+        "some": "{count} 位學生",
+        "noGroup": "你選的小組"
+      },
+      "seg": {
+        "all": "全班",
+        "allN": "{count} 位學生",
+        "group": "一個小組",
+        "groupN": "{count} 個小組",
+        "some": "選擇學生",
+        "any": "{count} 人中選",
+        "picked": "已選 {count} 人"
+      },
+      "group": {
+        "q": "哪個小組？"
+      },
+      "students": {
+        "q": "哪些學生？",
+        "find": "搜尋學生"
+      },
+      "unnamed": "小組",
+      "due": {
+        "q": "截止日",
+        "optional": "（可不填）",
+        "none": "不設截止日",
+        "pick": "選一天"
+      },
+      "class": {
+        "q": "哪個班級？"
+      },
+      "see": {
+        "lead": "學生會看到：",
+        "who": "{class} 的{who}。",
+        "after": "按下「指派」前不會指派任何東西。"
+      },
+      "bookWhole": "書會指派給全班。",
+      "gcWhole": "Google Classroom 只接受全班作業，所以這份不會發布到那裡。",
+      "share": "還沒有分享給 {class}。按「指派」只會分享給 {class}（不會分享給所有人），然後指派。",
+      "assign": "指派",
+      "cancel": "取消",
+      "err": {
+        "pickGroup": "請先選一個小組。",
+        "pickStudents": "請至少選一位學生。",
+        "pickDay": "請選一天，或選「不設截止日」。"
+      },
+      "done": {
+        "title": "已指派給 {class} 的{who}",
+        "all": "全班",
+        "due": "截止：{day}",
+        "see": "在「已指派」查看"
+      }
     }
   },
   "favorites": {

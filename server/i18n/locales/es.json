@@ -4883,7 +4883,17 @@
         "planFull": "El plan de ese día está lleno. Quita una parte primero.",
         "needText": "Escribe unas palabras primero.",
         "areaFull": "La zona del docente ya tiene 12 notas. Quita una primero.",
-        "already": "Eso ya está hecho."
+        "already": "Eso ya está hecho.",
+        "alreadyAssigned": "Esta clase ya lo tiene asignado, así que no se asignó dos veces.",
+        "someStudents": "Un libro va a toda la clase. Elige Toda la clase.",
+        "badTarget": "Ese grupo ya no está en esta clase. Vuelve a elegir.",
+        "emptyGroup": "Ese grupo está vacío ahora. Elige otro.",
+        "notInClass": "Un estudiante elegido ya no está en esta clase. Vuelve a elegir.",
+        "noStudents": "Elige al menos un estudiante.",
+        "tooMany": "Son demasiados estudiantes para una tarjeta. Elige Toda la clase o un grupo.",
+        "badDate": "Esa fecha no existe. Elige otra.",
+        "publishFirst": "Esa actividad aún no está compartida con esta clase.",
+        "notAssigned": "No se pudo asignar, así que no cambió nada."
       },
       "quoteN": "Pregunta {n}: {text}",
       "questionN": "Pregunta {n}",
@@ -5451,7 +5461,8 @@
           "assign": "Asignar",
           "gradeShort": "Grado {g}",
           "cannot": "Eso no se puede cambiar ahora, así que no se cambió nada."
-        }
+        },
+        "cancel": "Cancelar"
       },
       "job": {
         "started": "{count, plural, one {Se está haciendo ahora: su tarjeta de abajo se completa cuando esté lista.} other {Se están haciendo ahora: las # tarjetas de abajo se completan cuando estén listas.}}",
@@ -6975,6 +6986,74 @@
       "chipLabel": "{tool}: cambiar herramienta, página completa y más",
       "roomLabel": "{tool} con toda la clase",
       "dockLabel": "Controles de {tool}"
+    },
+    "companion-assign": {
+      "title": "Asignar «{title}»",
+      "kind": {
+        "sheet": "Hoja de trabajo",
+        "test": "Prueba",
+        "board": "Práctica con manipulativos",
+        "lesson": "Plan de clase",
+        "game": "Actividad",
+        "book": "Libro",
+        "grammar": "Grammar Lab"
+      },
+      "questions": "{count, plural, one {# pregunta} other {# preguntas}}",
+      "who": {
+        "q": "¿Quién lo recibe?",
+        "all": "{count, plural, one {El # estudiante} other {Los # estudiantes}}",
+        "class": "Toda la clase",
+        "group": "{name}, {count, plural, one {# estudiante} other {# estudiantes}}",
+        "some": "{count, plural, one {# estudiante} other {# estudiantes}}",
+        "noGroup": "el grupo que elijas"
+      },
+      "seg": {
+        "all": "Toda la clase",
+        "allN": "{count, plural, one {# estudiante} other {# estudiantes}}",
+        "group": "Un grupo",
+        "groupN": "{count, plural, one {# grupo} other {# grupos}}",
+        "some": "Elegir estudiantes",
+        "any": "de {count}",
+        "picked": "{count} elegidos"
+      },
+      "group": {
+        "q": "¿Qué grupo?"
+      },
+      "students": {
+        "q": "¿Qué estudiantes?",
+        "find": "Buscar estudiante"
+      },
+      "unnamed": "Grupo",
+      "due": {
+        "q": "Fecha de entrega",
+        "optional": "(opcional)",
+        "none": "Sin fecha",
+        "pick": "Elegir día"
+      },
+      "class": {
+        "q": "¿Qué clase?"
+      },
+      "see": {
+        "lead": "Lo verán los estudiantes:",
+        "who": "{who} en {class}.",
+        "after": "No se asigna nada hasta que pulses Asignar."
+      },
+      "bookWhole": "Un libro se asigna a toda la clase.",
+      "gcWhole": "Google Classroom solo admite tareas para toda la clase, así que esta no se publicará allí.",
+      "share": "Aún no está compartido con {class}. Asignar lo comparte solo con {class} (nunca con todos) y luego lo asigna.",
+      "assign": "Asignar",
+      "cancel": "Cancelar",
+      "err": {
+        "pickGroup": "Elige un grupo primero.",
+        "pickStudents": "Elige al menos un estudiante.",
+        "pickDay": "Elige un día o Sin fecha."
+      },
+      "done": {
+        "title": "Asignado a {who} en {class}",
+        "all": "toda la clase",
+        "due": "Entrega: {day}",
+        "see": "Verlo en Asignado"
+      }
     }
   },
   "favorites": {

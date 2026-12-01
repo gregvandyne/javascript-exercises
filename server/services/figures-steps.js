@@ -60,7 +60,7 @@ export const classesFor = u => (F.canMake(u) && S.isStaff(u) ? S.classesOf(u.id,
  * step (the snapshot), assigned with its dates. showAnswers: answers and worked lines after the due date (needs one).
  * -> { ok, lesson, classLesson, step } | { ok: false, code }
  */
-export function assignWorksheet(u, worksheetId, classId, { opensAt = null, dueAt = null, showAnswers = false } = {}) {
+export function assignWorksheet(u, worksheetId, classId, { opensAt = null, dueAt = null, showAnswers = false, students = [] } = {}) {
   if (!F.canMake(u)) return fail('notFound');
   const snap = snapshot(u, worksheetId); if (!snap.ok) return snap;
   const c = S.getClass(String(classId || ''));
@@ -75,9 +75,9 @@ export function assignWorksheet(u, worksheetId, classId, { opensAt = null, dueAt
     if (!made.ok) throw Object.assign(new Error('lesson'), { r: made });
     const step = L.addFiguresStep(u, made.lesson.id, { title: w.title, setId: w.id, items: snap.items, ofVersion: w.of_version, showAnswers });
     if (!step.ok) throw Object.assign(new Error('step'), { r: step });
-    const a = L.assign(u, c.id, made.lesson.id, { opensAt: o === null ? null : new Date(o).toISOString().slice(0, 10), dueAt: d === null ? null : new Date(d).toISOString().slice(0, 10) });
+    const a = L.assign(u, c.id, made.lesson.id, { opensAt: o === null ? null : new Date(o).toISOString().slice(0, 10), dueAt: d === null ? null : new Date(d).toISOString().slice(0, 10), students: Array.isArray(students) ? students : [] });
     if (!a.ok) throw Object.assign(new Error('assign'), { r: a });
-    audit(u.id, 'figures.assign', c.id, { worksheet: w.id, lesson: made.lesson.id, items: snap.items.length, show: !!showAnswers });
+    audit(u.id, 'figures.assign', c.id, { worksheet: w.id, lesson: made.lesson.id, items: snap.items.length, show: !!showAnswers, ...(Array.isArray(students) && students.length ? { students: students.length } : {}) });
     return ok({ lesson: made.lesson, classLesson: a.classLesson, step: step.step });
   }); } catch (e) { if (e && e.r) return e.r; throw e; }
 }

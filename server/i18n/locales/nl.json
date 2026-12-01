@@ -4884,7 +4884,17 @@
         "planFull": "Het plan voor die dag is vol. Haal eerst een deel weg.",
         "needText": "Schrijf eerst een paar woorden.",
         "areaFull": "Het deel van de leraar heeft al 12 notities. Haal er eerst een weg.",
-        "already": "Dat is al gedaan."
+        "already": "Dat is al gedaan.",
+        "alreadyAssigned": "Deze klas heeft het al, dus er is niets dubbel toegewezen.",
+        "someStudents": "Een boek gaat naar de hele klas. Kies Hele klas.",
+        "badTarget": "Die groep zit niet meer in deze klas. Kies opnieuw.",
+        "emptyGroup": "Er zit nu niemand in die groep. Kies een andere.",
+        "notInClass": "Een gekozen leerling zit niet meer in deze klas. Kies opnieuw.",
+        "noStudents": "Kies minstens één leerling.",
+        "tooMany": "Te veel leerlingen voor één kaart. Kies Hele klas of een groep.",
+        "badDate": "Die datum bestaat niet. Kies een andere.",
+        "publishFirst": "Die activiteit is nog niet gedeeld met deze klas.",
+        "notAssigned": "Het kon niet worden toegewezen, dus er is niets veranderd."
       },
       "quoteN": "Vraag {n}: {text}",
       "questionN": "Vraag {n}",
@@ -5452,7 +5462,8 @@
           "assign": "Toewijzen",
           "gradeShort": "Groep {g}",
           "cannot": "Dat kan nu niet worden gewijzigd, dus er is niets gewijzigd."
-        }
+        },
+        "cancel": "Annuleren"
       },
       "job": {
         "started": "{count, plural, one {Wordt nu gemaakt: de kaart hieronder vult zich zodra het klaar is.} other {Worden nu gemaakt: de # kaarten hieronder vullen zich zodra ze klaar zijn.}}",
@@ -6976,6 +6987,74 @@
       "chipLabel": "{tool}: ander hulpmiddel, hele pagina en meer",
       "roomLabel": "{tool} met de hele klas",
       "dockLabel": "Bediening van {tool}"
+    },
+    "companion-assign": {
+      "title": "“{title}” toewijzen",
+      "kind": {
+        "sheet": "Werkblad",
+        "test": "Toets",
+        "board": "Oefenen met materialen",
+        "lesson": "Lesplan",
+        "game": "Activiteit",
+        "book": "Boek",
+        "grammar": "Grammar Lab"
+      },
+      "questions": "{count, plural, one {# vraag} other {# vragen}}",
+      "who": {
+        "q": "Wie krijgt het?",
+        "all": "{count, plural, one {De # leerling} other {Alle # leerlingen}}",
+        "class": "De hele klas",
+        "group": "{name}, {count, plural, one {# leerling} other {# leerlingen}}",
+        "some": "{count, plural, one {# leerling} other {# leerlingen}}",
+        "noGroup": "de groep die je kiest"
+      },
+      "seg": {
+        "all": "Hele klas",
+        "allN": "{count, plural, one {# leerling} other {# leerlingen}}",
+        "group": "Een groep",
+        "groupN": "{count, plural, one {# groep} other {# groepen}}",
+        "some": "Kies leerlingen",
+        "any": "uit {count}",
+        "picked": "{count} gekozen"
+      },
+      "group": {
+        "q": "Welke groep?"
+      },
+      "students": {
+        "q": "Welke leerlingen?",
+        "find": "Zoek een leerling"
+      },
+      "unnamed": "Groep",
+      "due": {
+        "q": "Inleverdatum",
+        "optional": "(niet verplicht)",
+        "none": "Geen datum",
+        "pick": "Kies een dag"
+      },
+      "class": {
+        "q": "Welke klas?"
+      },
+      "see": {
+        "lead": "Leerlingen zien dit:",
+        "who": "{who} in {class}.",
+        "after": "Er wordt niets toegewezen tot je op Toewijzen drukt."
+      },
+      "bookWhole": "Een boek gaat naar de hele klas.",
+      "gcWhole": "Google Classroom neemt alleen opdrachten voor de hele klas, dus deze komt daar niet.",
+      "share": "Het is nog niet gedeeld met {class}. Toewijzen deelt het alleen met {class} (nooit met iedereen) en wijst het dan toe.",
+      "assign": "Toewijzen",
+      "cancel": "Annuleren",
+      "err": {
+        "pickGroup": "Kies eerst een groep.",
+        "pickStudents": "Kies minstens één leerling.",
+        "pickDay": "Kies een dag, of Geen datum."
+      },
+      "done": {
+        "title": "Toegewezen aan {who} in {class}",
+        "all": "de hele klas",
+        "due": "Inleveren: {day}",
+        "see": "Bekijk bij Toegewezen"
+      }
     }
   },
   "favorites": {

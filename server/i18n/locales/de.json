@@ -4884,7 +4884,17 @@
         "planFull": "Der Plan für diesen Tag ist voll. Nehmen Sie zuerst einen Teil heraus.",
         "needText": "Schreiben Sie zuerst ein paar Wörter.",
         "areaFull": "Im Bereich der Lehrkraft sind schon 12 Notizen. Entfernen Sie zuerst eine.",
-        "already": "Das ist schon erledigt."
+        "already": "Das ist schon erledigt.",
+        "alreadyAssigned": "Die Klasse hat es schon zugewiesen, darum wurde nichts doppelt zugewiesen.",
+        "someStudents": "Ein Buch geht an die ganze Klasse. Wähle Ganze Klasse.",
+        "badTarget": "Diese Gruppe gibt es in der Klasse nicht mehr. Wähle neu.",
+        "emptyGroup": "In dieser Gruppe ist gerade niemand. Wähle eine andere.",
+        "notInClass": "Ein gewähltes Kind ist nicht mehr in der Klasse. Wähle neu.",
+        "noStudents": "Wähle mindestens ein Kind.",
+        "tooMany": "Das sind zu viele Kinder für eine Karte. Wähle Ganze Klasse oder eine Gruppe.",
+        "badDate": "Dieses Datum gibt es nicht. Wähle ein anderes.",
+        "publishFirst": "Diese Aktivität ist noch nicht mit der Klasse geteilt.",
+        "notAssigned": "Es ließ sich nicht zuweisen, darum hat sich nichts geändert."
       },
       "quoteN": "Frage {n}: {text}",
       "questionN": "Frage {n}",
@@ -5452,7 +5462,8 @@
           "assign": "Zuweisen",
           "gradeShort": "Klasse {g}",
           "cannot": "Das lässt sich gerade nicht ändern, daher wurde nichts geändert."
-        }
+        },
+        "cancel": "Abbrechen"
       },
       "job": {
         "started": "{count, plural, one {Wird gerade erstellt: Die Karte unten füllt sich, sobald es fertig ist.} other {Werden gerade erstellt: Die # Karten unten füllen sich, sobald sie fertig sind.}}",
@@ -6976,6 +6987,74 @@
       "chipLabel": "{tool}: Werkzeug wechseln, ganze Seite und mehr",
       "roomLabel": "{tool} mit der ganzen Klasse",
       "dockLabel": "Steuerung für {tool}"
+    },
+    "companion-assign": {
+      "title": "„{title}“ zuweisen",
+      "kind": {
+        "sheet": "Arbeitsblatt",
+        "test": "Test",
+        "board": "Übung mit Anschauungsmaterial",
+        "lesson": "Unterrichtsplan",
+        "game": "Aktivität",
+        "book": "Buch",
+        "grammar": "Grammar Lab"
+      },
+      "questions": "{count, plural, one {# Frage} other {# Fragen}}",
+      "who": {
+        "q": "Wer bekommt es?",
+        "all": "{count, plural, one {Das # Kind} other {Alle # Kinder}}",
+        "class": "Die ganze Klasse",
+        "group": "{name}, {count, plural, one {# Kind} other {# Kinder}}",
+        "some": "{count, plural, one {# Kind} other {# Kinder}}",
+        "noGroup": "die Gruppe, die du wählst"
+      },
+      "seg": {
+        "all": "Ganze Klasse",
+        "allN": "{count, plural, one {# Kind} other {# Kinder}}",
+        "group": "Eine Gruppe",
+        "groupN": "{count, plural, one {# Gruppe} other {# Gruppen}}",
+        "some": "Kinder wählen",
+        "any": "aus {count}",
+        "picked": "{count} gewählt"
+      },
+      "group": {
+        "q": "Welche Gruppe?"
+      },
+      "students": {
+        "q": "Welche Kinder?",
+        "find": "Kind suchen"
+      },
+      "unnamed": "Gruppe",
+      "due": {
+        "q": "Fällig am",
+        "optional": "(freiwillig)",
+        "none": "Ohne Termin",
+        "pick": "Tag wählen"
+      },
+      "class": {
+        "q": "Welche Klasse?"
+      },
+      "see": {
+        "lead": "Das sehen die Kinder:",
+        "who": "{who} in {class}.",
+        "after": "Erst mit Zuweisen wird etwas zugewiesen."
+      },
+      "bookWhole": "Ein Buch geht an die ganze Klasse.",
+      "gcWhole": "Google Classroom nimmt nur Aufgaben für die ganze Klasse, darum wird diese dort nicht gepostet.",
+      "share": "Es ist noch nicht mit {class} geteilt. Zuweisen teilt es nur mit {class} (nie mit allen) und weist es dann zu.",
+      "assign": "Zuweisen",
+      "cancel": "Abbrechen",
+      "err": {
+        "pickGroup": "Wähle zuerst eine Gruppe.",
+        "pickStudents": "Wähle mindestens ein Kind.",
+        "pickDay": "Wähle einen Tag oder Ohne Termin."
+      },
+      "done": {
+        "title": "Zugewiesen: {who} in {class}",
+        "all": "die ganze Klasse",
+        "due": "Fällig am {day}",
+        "see": "Unter Zugewiesen ansehen"
+      }
     }
   },
   "favorites": {
