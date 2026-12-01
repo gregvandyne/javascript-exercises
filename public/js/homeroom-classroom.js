@@ -197,11 +197,15 @@ export function classRoom(ctx) {
     // (the bubble moves when the chat opens, closes or tucks; the dock and the board change size)
     const oc = document.getElementById('oc-root');
     if (oc) { const o = new MutationObserver(inset); o.observe(oc, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] }); S.hostObs.push(o); }
+    // (the bubble also moves without telling: minimized to its pill it slides to just above the dock once the Hub has
+    // laid out again; the staging recheck of #822 found the pill over the strip's end. So measure again every second
+    // while the room shows: a few rectangles, the variables written only when they change)
+    clearInterval(S.insetI); S.insetI = setInterval(inset, 1000);
     if (window.ResizeObserver) { const o = new ResizeObserver(inset); o.observe(dock); o.observe(el); S.hostObs.push(o); }
     if (ctx.onShow) ctx.onShow();
   }
   function hide({ quiet = false } = {}) {
-    for (const o of [...S.obs, ...S.hostObs]) o.disconnect(); S.obs = []; S.hostObs = [];
+    for (const o of [...S.obs, ...S.hostObs]) o.disconnect(); S.obs = []; S.hostObs = []; clearInterval(S.insetI);
     S.el?.remove(); S.dock?.remove();
     const was = S.x; S.el = S.dock = S.x = null; S.menu = false;
     document.getElementById('homeroom')?.classList.remove('hr-inroom');
