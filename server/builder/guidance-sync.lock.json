@@ -970,10 +970,10 @@
    "server/services/companion-build.js": "69955771e8ff5cd1",
    "server/services/companion-games.js": "12a3d55c70aa7468",
    "server/services/companion-help.js": "0f9e6fcf68542311",
-   "server/services/companion-make.js": "f3c0c6f5b5a44894",
+   "server/services/companion-make.js": "6e5009781da02e9c",
    "server/services/companion-settings.js": "7f7fa612b47a17e9",
    "server/services/companion-tools.js": "773929420c76107f",
-   "server/services/companion.js": "76d4b78c1d10aa7e"
+   "server/services/companion.js": "5ec71231820a9cf4"
   },
   "chat-acts-on": {
    "server/routes/game-folders.js": "ed1e9a6685a15b62",

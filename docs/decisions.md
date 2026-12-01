@@ -20086,3 +20086,28 @@ something like that. You should also be able to add these to your library."
 - Tests: tests/unit/hub-files.test.js (sniffing, upload limits, owner-only fetch, the class screen's access while shown,
   My library, pruning, account deletion), tests/unit/hub-files-browser.test.js (drop a PDF, pages, class screen, Add to
   my library and open again; Upload from your computer with a Word file and a picture; PowerPoint and a wrong type).
+
+## Chat: the app's lead line said once (1 Dec 2026)
+
+The owner asked the Oomba chat about a student's progress in a class with no students. The reply said it twice: "4B
+Math has no students yet, so there's no progress to report. This class has no students yet, so there's no progress to
+show for Johnny or anyone else. I also never see students' names. Once students are added, ..." The first sentence is
+the app's own lead line (services/companion.js `lead()`, shown before Oomba's answer); the tool's note said "The app
+already said so first", and the model restated it anyway.
+- **The lead stays; the restatement goes.** The lead is the app's accurate, translated fact. After the answer, guardReply
+  runs `withoutRestated` (services/companion-make.js) for each lead shown in the same reply: an answer sentence that
+  only states the same fact again is taken out. Per lead kind, in the answer's language (all 12 locales) or English:
+  `empty` (classProgress and givePoint in a class with no students): the class has no students; `noWork`: nothing
+  assigned yet; `count`: points go one at a time; `off:<id>`: that activity (named by its title) is turned off.
+- **Conservative.** Never taken out: a list item, a link, a question, a sentence over 220 characters, or one with words
+  that add something (once, when, add, invite, open, tap, ask, code, try, similar, instead, and the same in each
+  language). So "Once students are added, ask about a student and I'll show their progress." and the steps stay. An
+  answer with no lead is never touched. The older rule stays as it was: an `off:` or `count` lead is left out when the
+  English answer already says it (that check runs first; a lead it keeps is never dropped by the new one).
+- **Notes.** The tool notes and the prompt's Points and Progress lines now say "The app already said so in its own line
+  above your answer: do not repeat or rephrase it" instead of "The app already said so first".
+- **Hidden names, only when it matters.** The prompt's names line: say that students' names are hidden only when it
+  clears up a misunderstanding (the teacher expects Oomba to know, find or say a student by name), in a few words, once;
+  never volunteered. The scrub and the placeholders are unchanged.
+- No new strings. Tests: tests/unit/companion-lead-once.test.js (the owner's case, noWork, points in an empty class,
+  answers in Spanish, German, Japanese and French, a turned-off activity, answers left untouched, every lead kind kept).
