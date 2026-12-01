@@ -19913,3 +19913,25 @@ Traditional Chinese page for the class dashboard searches.
   `teachers.screenPage.*` in all 13 locales (scripts/i18n-add-tool-pages.mjs; en-GB only where it differs: maths,
   colour). Every language address is indexable with the full hreflang set; en-GB is listed only where its heading
   differs (the Manipulatives), as everywhere else (server/seo.js `langsWithKey`). Test: tests/unit/seo-tool-pages.test.js.
+
+## Chat: activity cards, Play, Open in Hub, Assign (1 Dec 2026)
+
+The owner approved this (relayed by the session that merges and releases). The chat's activity cards, the ones
+searchGames and findLesson give (such as "Atlas Quest"):
+- **Buttons: Play, Open in Hub, Assign.** Play stays a preview (/play/<slug>). Host live is gone from the card: Open in
+  Hub (the build cards' own, public/js/companion-assign.js hubMenuHtml) opens its choices under the card, Host live
+  first where the activity can be live, then Hand out. Off the class's Hub it opens the Hub with
+  `?use=game:<id>:<how>`; on it, it does it in place. Hand out of an Oomba activity, which is not in My library, picks
+  it from the drawer's catalog (public/js/homeroom-use.js). Assign (act `cardAssign`, services/companion.js
+  cardAssign) gives the chat's one Assign card for it, without the AI: the page's class, else the teacher's only one,
+  else the class is asked on a card. An activity assigned with one of the teacher's own saved activities (Atlas Quest)
+  with none saved yet says to make one first; one that can't be assigned says so in plain words.
+- **One card per activity.** An activity with a live version beside it (atlas-quest and atlas-quest-live) is one
+  search item, the regular one, with `alsoLive`, `liveId` and `liveGameId`; the live version's title and topics count
+  toward it, and a card marker with either id shows that one card. The card says "Can be played live". Open in Hub's
+  Host live hosts the live version; Play and Assign use the regular one. A live-only activity (Brain Board) keeps
+  `live: true`: Open in Hub with Host live only, and no Assign.
+- **Guidance.** The prompt's Assign cards line and the live line say so; the host-live how-to has the chat card's way.
+  New strings `js.companion.card.alsoLive`, `js.companion.asg.cardNo`, `js.companion.asg.cardNeedsSet` in all 13
+  locales. Tests: tests/unit/companion-activity-cards.test.js, companion-browser.test.js (the card's buttons),
+  companion-assign-browser.test.js (Hand out of an Oomba activity in the Hub).

@@ -43,7 +43,8 @@ test('1a. every official Learn game (learn.js SHELF_INFO) is in the chat\'s game
     if (!g || g.status !== 'published') continue;   // not seeded here
     const title = games.localizeGame(g).title;
     for (const grade of [band.from, band.to]) {
-      const hit = CO.searchGames({ topic: title, grade: gradeOf(grade) }).find(x => x.id === slug);
+      // (a live version is found as the one card of its activity: docs/decisions.md "Chat: activity cards")
+      const hit = CO.searchGames({ topic: title, grade: gradeOf(grade) }).find(x => x.id === slug || x.liveId === slug);
       assert.ok(hit, `${slug} ("${title}") at grade ${gradeOf(grade)}`);
     }
   }

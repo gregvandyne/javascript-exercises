@@ -130,7 +130,8 @@ const HUB_CHOICES = { sheet: ['show', 'hand', 'keep'], board: ['start', 'hand', 
 const HUB_ICON = { show: '📺', hand: '🎒', keep: '📌', start: '✦', full: '⤢', live: '📡' };
 /** The button in a build card's grid ("Open in Hub", one line). */
 export const hubBtnHtml = key => `<button type="button" class="btn btn-sm ocb-hub${hubOpen.has(key) ? ' on' : ''}" data-hub="toggle" data-key="${esc(key)}" aria-expanded="${hubOpen.has(key)}">${ic('🏫', 16)} <span>${esc(L('hub.btn'))}</span></button>`;
-/** The choices under the grid, while open. item: { kind: 'sheet' | 'board' | 'game', id, live? } */
+/** The choices under the grid, while open. item: { kind: 'sheet' | 'board' | 'game', id, live?, liveId? (a game's live
+ *  version, hosted instead of it: one chat card per activity), noHand? (a live-only game: Host live only) } */
 export function hubMenuHtml(key, item) {
   if (!hubOpen.has(key)) return '';
   const here = pageClassOf();
@@ -139,9 +140,10 @@ export function hubMenuHtml(key, item) {
   if (!list.length) return `<div class="oc-hubmenu"><p class="oc-hsub">${esc(L('hub.noClass'))}</p></div>`;
   const cur = list.find(c => c.id === hubPick.get(key)) || list[0];
   const menu = list.length > 1 ? `<label class="oc-asgclass"><span>${esc(L('class.q'))}</span><select class="input" data-hub="class" data-key="${esc(key)}">${list.map(c => `<option value="${esc(c.id)}"${c.id === cur.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>` : '';
-  const hows = HUB_CHOICES[item.kind].filter(h => h !== 'live' || item.live);
+  // (a game that can be live: Host live first, the reason Open in Hub is on an activity's card)
+  const hows = (item.kind === 'game' && item.live ? ['live', 'hand'] : HUB_CHOICES[item.kind]).filter(h => (h !== 'live' || item.live) && !(h === 'hand' && item.noHand));
   return `<div class="oc-hubmenu" role="group" aria-label="${esc(L('hub.in', { class: cur.name }))}"><p class="oc-hubh">${ic('🏫', 16)} <b dir="auto">${esc(L('hub.in', { class: cur.name }))}</b></p>${menu}
-    ${hows.map(h => `<button type="button" class="oc-hubc" data-hub="go" data-key="${esc(key)}" data-kind="${esc(item.kind)}" data-id="${esc(item.id)}" data-how="${h}" data-class="${esc(cur.id)}"><span class="oc-hubi" aria-hidden="true">${ic(HUB_ICON[h], 22)}</span><span class="oc-hubt"><b>${esc(L(`hub.${item.kind}.${h}`))}</b><span>${esc(L(`hub.${item.kind}.${h}Text`))}</span></span></button>`).join('')}</div>`;
+    ${hows.map(h => `<button type="button" class="oc-hubc" data-hub="go" data-key="${esc(key)}" data-kind="${esc(item.kind)}" data-id="${esc(h === 'live' && item.liveId ? item.liveId : item.id)}" data-how="${h}" data-class="${esc(cur.id)}"><span class="oc-hubi" aria-hidden="true">${ic(HUB_ICON[h], 22)}</span><span class="oc-hubt"><b>${esc(L(`hub.${item.kind}.${h}`))}</b><span>${esc(L(`hub.${item.kind}.${h}Text`))}</span></span></button>`).join('')}</div>`;
 }
 function hubClasses() {
   if (hubList || hubClasses.asked) return; hubClasses.asked = true;
