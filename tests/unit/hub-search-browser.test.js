@@ -4,7 +4,10 @@
 //     teacher's activities and lesson plans); the search finds by title and also by subject ("math"), grade ("grade 3",
 //     "3rd", "g3"), kind ("live", "manipulatives", "tools", "my", "lesson plan"), every word together ("math grade 2");
 //     a word nothing has says what to try;
-//   - phone (390): the sheet has the same search and no chips; "live" and "lesson plan" find theirs.
+//   - phone (390): the sheet has the same search and no chips; "live" and "lesson plan" find theirs;
+//   - My library lists everything the teacher made that the Hub can use (docs/decisions.md "Hub: My library lists
+//     everything"): saved Manipulatives boards (Open goes to the board) and a worksheet beside the activity, See all
+//     with more than four; "beads", "rekenrek", "board", "counters" and "worksheet" find them.
 // HUBSEARCH_SHOTS=<dir> saves screenshots there. Skipped with no Chromium.
 import './_setup.js';
 import test from 'node:test';
@@ -23,6 +26,8 @@ const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
 const HL = await import('../../server/services/homeroom-lessons.js');
 const games = await import('../../server/services/games.js');
+const MB = await import('../../server/services/manipulatives.js');
+const Fig = await import('../../server/services/figures.js');
 const M = await import('../../public/js/homeroom-lesson-make.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
@@ -83,7 +88,7 @@ async function open(viewport, { touch = false } = {}) {
 }
 const sideways = page => page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
 // the cards showing: title, kind and grades
-const cards = (page, sel) => page.$$eval(`${sel} [data-catalog] .hr-cc:not([hidden])`, l => l.filter(x => x.offsetParent).map(x => ({ t: x.querySelector('.hr-itemt').textContent.trim(), k: x.dataset.k, gf: x.dataset.gf === undefined ? null : +x.dataset.gf, gt: x.dataset.gt === undefined ? null : +x.dataset.gt, s: x.dataset.subject || '' })));
+const cards = (page, sel) => page.$$eval(`${sel.includes('data-csec') ? sel : `${sel} [data-catalog]`} .hr-cc:not([hidden])`, l => l.filter(x => x.offsetParent).map(x => ({ t: x.querySelector('.hr-itemt').textContent.trim(), k: x.dataset.k, gf: x.dataset.gf === undefined ? null : +x.dataset.gf, gt: x.dataset.gt === undefined ? null : +x.dataset.gt, s: x.dataset.subject || '' })));
 const titles = async (page, sel) => (await cards(page, sel)).map(x => x.t);
 async function search(page, sel, text) { await page.fill(`${sel} [data-cq]`, text); await page.waitForTimeout(60); return cards(page, sel); }
 
@@ -199,4 +204,61 @@ test('phone (390): the sheet has the search and no chips; "live", "lesson plan" 
   assert.ok(await sideways(T.page) <= 0);
   assert.deepEqual(T.errors, []);
   await T.ctx.close();
+});
+
+test('My library: saved boards and a worksheet with the activity, See all, Open, and the search finds them', { timeout: 240000 }, async t => {
+  if (skip) return t.skip(skip);
+  config.figures = true;
+  const t0 = Date.now();
+  for (const [i, [tool, title]] of [['rekenreks', 'How Many Beads?'], ['place-value-disks', 'Place Value Disks'], ['two-color-counters', 'Two-Color Counters']].entries()) {
+    const b = MB.saveBoard(teacher, { tool, title, state: {} });
+    assert.ok(b.board, JSON.stringify(b));
+    q.run('UPDATE manip_boards SET created_at=?, updated_at=? WHERE id=?', t0 - i * 1000, t0 - i * 1000, b.board.id);
+  }
+  const ws = Fig.createWorksheet(teacher, { title: 'Angles in triangles', items: [Fig.starterItem(Fig.KINDS[0].id)] });
+  assert.ok(ws && ws.id, 'a worksheet');
+  const beads = q.get("SELECT id FROM manip_boards WHERE owner_id=? AND title='How Many Beads?'", teacher.id).id;
+  const T = await open({ width: 1280, height: 800 });
+  const P = '#hr-panel', L = `${P} [data-csec="library"]`;
+  const lib = await cards(T.page, L);
+  assert.equal(lib.length, 4, `its first four: ${lib.map(x => x.t)}`);
+  assert.equal(await T.page.isVisible(`${L} [data-cseeall]`), true, 'See all');
+  await T.page.click(`${L} [data-cseeall]`);
+  const every = (await cards(T.page, L)).map(x => x.t);
+  for (const x of ['How Many Beads?', 'Place Value Disks', 'Two-Color Counters', 'Angles in triangles', 'Comet Count']) assert.ok(every.includes(x), `${x} in ${every}`);
+  // each with its kind's label, and Open on a board goes to the board
+  const card = `${L} a[data-board="${beads}"]`;
+  assert.equal(await T.page.getAttribute(card, 'href'), `/manipulatives#board/${beads}`);
+  assert.match(await T.page.textContent(card), /How Many Beads\?.*Board · Rekenrek.*Open/s);
+  assert.equal(await T.page.getAttribute(card, 'data-tool'), 'rekenreks');
+  await T.page.evaluate(s => document.querySelector(s).scrollIntoView({ block: 'center' }), card);
+  await shot(T.page, '1280-library');
+  // the search finds them by title, tool and kind
+  const find = async w => (await search(T.page, P, w)).map(x => x.t);
+  const bd = await find('beads');
+  assert.ok(bd.includes('How Many Beads?') && !bd.includes('Place Value Disks'), `beads: ${bd}`);
+  assert.ok((await find('rekenrek')).includes('How Many Beads?'));
+  const boards = await find('board');
+  for (const x of ['How Many Beads?', 'Place Value Disks', 'Two-Color Counters']) assert.ok(boards.includes(x), `board: ${boards}`);
+  assert.ok(!boards.includes('Comet Count') && !boards.includes('Angles in triangles'), `board: ${boards}`);
+  assert.ok((await find('counters')).includes('Two-Color Counters'));
+  assert.ok((await find('worksheet')).includes('Angles in triangles'));
+  assert.ok((await find('my board')).length === 3, 'every word: my boards');
+  await search(T.page, P, 'board'); await shot(T.page, '1280-search-board');
+  // a tap on Open goes to the board
+  await search(T.page, P, 'beads');
+  await Promise.all([T.page.waitForURL(/\/manipulatives/), T.page.click(card)]);
+  assert.match(T.page.url(), new RegExp(`/manipulatives#board/${beads}$`));
+  assert.deepEqual(T.errors, []);
+  await T.ctx.close();
+  // the phone's sheet: the same cards, found the same way
+  const Ph = await open({ width: 390, height: 844 }, { touch: true });
+  await Ph.page.locator('[data-hr="catalog"]').tap();
+  await Ph.page.waitForSelector('.hr-csheet [data-cq]');
+  const got = (await search(Ph.page, '.hr-csheet', 'rekenrek')).map(x => x.t);
+  assert.ok(got.includes('How Many Beads?'), got);
+  await Ph.page.evaluate(() => document.activeElement && document.activeElement.blur()); await Ph.page.waitForTimeout(400);
+  await shot(Ph.page, '390-search-rekenrek');
+  assert.ok(await sideways(Ph.page) <= 0);
+  await Ph.ctx.close();
 });

@@ -7,26 +7,31 @@
 //     game can go on a desk; pick id 'A:<set id>', handed out as that game opening at the set (HO.handOut with setId:
 //     the lesson options a game's Assign page sends, chapter=<set>&lock=1);
 //   - plan: their own Classroom lesson plans of this class's school; pick id 'P:<lesson id>', handed out as the class
-//     page assigns one (HO.handOutPlan: services/lessons.js assign, to these students, with a due day).
-// Left out, because the Hub can't hand them out: Manipulatives boards (the Hub hands out a tool's live room, not a saved
-// board), Figures worksheets and tests (Figures is on My desk only in the Hub), books the teacher made (Reading hands out
-// Story Library books), live quiz sets (hosted live: they are under Live games already), rubrics, and what colleagues
-// share read only (a colleague's lesson plan is copied first, then assigned).
+//     page assigns one (HO.handOutPlan: services/lessons.js assign, to these students, with a due day);
+//   - board: their saved Manipulatives boards (docs/decisions.md "Hub: My library lists everything (1 Dec)"). The Hub has
+//     no hand-out of a saved board (it hands out a tool's live room, under Teaching tools), so the card opens the board
+//     (openHref, /manipulatives#board/<id>); tool is the board's tool, for its name in the search;
+//   - worksheet: their Figures worksheets and tests: the card opens it (the Hub hands Figures out only on My desk);
+//   - quiz: their live quiz sets: hosted live with the class (routes/homeroom.js), or opened when it isn't ready.
+// Left out: books the teacher made (Reading hands out Story Library books), rubrics, and what colleagues share read
+// only (a colleague's lesson plan is copied first, then assigned).
 // Titles are the teacher's own words; nothing here is sent to an AI. Students never get a catalog (the Hub's own gate).
 import * as ML from './my-library.js';
 import * as HO from './homeroom-handouts.js';
 import * as games from './games.js';
 import { SHELF_INFO } from '../learn.js';
 
-/** The library kinds the Hub hands out, and their pick ids. */
-export const HUB_KINDS = ['game', 'activity', 'plan'];
-export const pickOf = it => (it.kind === 'activity' ? `A:${it.id}` : it.kind === 'plan' ? `P:${it.id}` : it.id);
+/** The library kinds the Hub lists, and their pick ids (a board, a worksheet and a quiz set are not picked: they open
+ *  or host live, so their id is only a key). */
+export const HUB_KINDS = ['game', 'activity', 'board', 'worksheet', 'plan', 'quiz'];
+export const OPEN_KINDS = ['board', 'worksheet', 'quiz'];
+export const pickOf = it => (it.kind === 'activity' ? `A:${it.id}` : it.kind === 'plan' ? `P:${it.id}` : OPEN_KINDS.includes(it.kind) ? `${it.kind}:${it.id}` : it.id);
 const MAX = 200;
 
 /**
  * The teacher's library items the Hub can hand out in this class, newest change first:
  * [{ id (the pick id), kind, icon, title, kindLine (what it is: the library's own line), sub (search words), subject?,
- *    grades? ({ from, to }), updatedAt }].
+ *    grades? ({ from, to }), updatedAt, and for a board, worksheet or quiz set: ref (its own id), openHref, tool? }].
  */
 export function hubLibrary(u, c, { t, locale = 'en' } = {}) {
   if (!ML.hasLibrary(u) || !c) return [];
@@ -42,8 +47,9 @@ export function hubLibrary(u, c, { t, locale = 'en' } = {}) {
       if (kind === 'plan' && it.schoolId !== c.school_id) continue;
       const slug = kind === 'activity' && it.cover ? it.cover.slug : '';
       const info = slug ? SHELF_INFO[slug] : null;
-      out.push({ id: pickOf(it), kind, icon: it.icon, title: it.title, kindLine: it.subtitle, sub: `${it.subtitle} ${kind}`,
-        ...(info ? { subject: info.subject, grades: { from: info.from, to: info.to } } : {}), updatedAt: it.updatedAt });
+      out.push({ id: pickOf(it), kind, icon: it.icon, title: it.title, kindLine: it.subtitle, sub: `${it.subtitle} ${kind}${it.tool ? ` ${it.tool.replace(/-/g, ' ')}` : ''}`,
+        ...(info ? { subject: info.subject, grades: { from: info.from, to: info.to } } : {}), updatedAt: it.updatedAt,
+        ...(OPEN_KINDS.includes(kind) ? { ref: it.id, openHref: it.openHref, ...(it.tool ? { tool: it.tool } : {}) } : {}) });
     }
   }
   return out.sort((a, b) => b.updatedAt - a.updatedAt || (a.id < b.id ? 1 : -1));

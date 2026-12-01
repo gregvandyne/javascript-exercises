@@ -67,10 +67,12 @@ test('iPhone 13: My library above Lessons and lesson plans, See all, the search 
   const order = await sections(T.page, S);
   assert.equal(order.indexOf('library') + 1, order.indexOf('lessons'), `My library right above Lessons and lesson plans (${order})`);
   assert.equal((await T.page.textContent(`${S} [data-csec="library"] .hr-cap`)).trim(), 'My library');
-  // the first four, newest first, then See all 5 (as every section)
-  assert.deepEqual(await shown(T.page, S, 'library'), ['Fractions on a number line', 'Smoke test addition', 'Planet Hop', 'Comet Count']);
+  // the first four, newest first, then See all 8 (as every section): everything in My library the Hub can use (the quiz
+  // set, the lesson plan, the worksheet, the board, the activity and the three games; docs/decisions.md "Hub: My library
+  // lists everything")
+  assert.deepEqual(await shown(T.page, S, 'library'), ['Capital cities', 'Fractions on a number line', 'Angles in triangles', 'Place value warm-up']);
   const more = T.page.locator(`${S} [data-csec="library"] [data-cseeall]`);
-  assert.equal((await more.textContent()).trim(), 'See all 5');
+  assert.equal((await more.textContent()).trim(), 'See all 8');
   await T.page.evaluate(() => document.activeElement && document.activeElement.blur());
   // (the sheet scrolled so the section's header sits just under the search, which stays on top)
   await T.page.evaluate(s => { const cap = document.querySelector(`${s} [data-csec="library"] .hr-cap`), find = document.querySelector(`${s} .hr-cfind`);
@@ -79,7 +81,7 @@ test('iPhone 13: My library above Lessons and lesson plans, See all, the search 
   await T.page.waitForTimeout(300);
   await shot(T.page, 'phone-light', SHOT);
   await more.tap();
-  assert.equal((await shown(T.page, S, 'library')).length, 5, 'See all shows them all');
+  assert.equal((await shown(T.page, S, 'library')).length, 8, 'See all shows them all');
   assert.ok(await sideways(T.page) <= 0, 'no sideways scroll');
   // the search: the activity found, the rest of the section hidden; a word nothing has hides the section
   await T.page.fill(`${S} [data-cq]`, 'smoke');
@@ -114,6 +116,7 @@ test('desktop dark: the panel\'s catalog, the same order; Select hands out the l
   const P = '#hr-panel';
   const order = await sections(T.page, P);
   assert.equal(order.indexOf('library') + 1, order.indexOf('lessons'), `${order}`);
+  await T.page.click(`${P} [data-csec="library"] [data-cseeall]`);
   assert.ok((await shown(T.page, P, 'library')).includes('Smoke test addition'));
   await T.page.locator(`${P} [data-csec="library"]`).scrollIntoViewIfNeeded(); await T.page.waitForTimeout(300);
   await shot(T.page, 'desktop-dark');

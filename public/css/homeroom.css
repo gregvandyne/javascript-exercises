@@ -1653,7 +1653,7 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
 .hr-cselecting .hr-give .hr-ccheck{display:grid;place-items:center;position:absolute;top:8px;inset-inline-end:8px;width:26px;height:26px;border-radius:999px;border:2px solid var(--line);background:var(--card);font:900 13px var(--font);color:var(--on-accent)}
 .hr-cselecting .hr-give.hr-csel{border-color:var(--accent-line);background:var(--accent-soft)}
 .hr-cselecting .hr-give.hr-csel .hr-ccheck{background:var(--accent-line);border-color:var(--accent-line)}
-.hr-cselecting .hr-livecard,.hr-cselecting .hr-buildcard{opacity:.5}
+.hr-cselecting .hr-livecard,.hr-cselecting .hr-buildcard,.hr-cselecting .hr-opencard{opacity:.5}
 .hr-cselecting .hr-lrow .hr-lmore{display:none}
 .hr-cselbar{position:sticky;bottom:-12px;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:10px;border-radius:16px;background:#FFF6CF;color:#141414;box-shadow:var(--shadow-lg)}
 .hr-cselbar[hidden]{display:none}

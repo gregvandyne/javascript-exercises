@@ -288,6 +288,13 @@ function deskLists(req) {
   // My library (services/homeroom-library.js): what the teacher made that the Hub hands out, newest first
   const library = HLIB.hubLibrary(u, req.homeroomClass, { t, locale: req.locale });
   for (const x of library) if (x.subject && !subjects.some(y => y.key === x.subject)) delete x.subject;
+  // a saved board or a worksheet opens (the Hub can't hand one out); a quiz set ready to host is hosted live with the
+  // class, as under Live activities; one that isn't opens its page (docs/decisions.md "Hub: My library lists everything")
+  const ready = host ? new Set(SETS.listFor(u).mine.filter(x => x.ready).map(x => x.id)) : new Set();
+  for (const x of library) {
+    if (x.kind === 'quiz' && ready.has(x.ref)) x.live = `/live?set=${encodeURIComponent(`set:${x.ref}`)}&class=${cls}`;
+    else if (x.openHref) x.href = x.openHref;
+  }
   return { mine, folders, shared, favorites, oomba, live, subjects, more, tools, tasks, figures, grammar, library };
 }
 const gradeLabel = (t, g) => (!g ? '' : g.from === g.to ? (g.from ? t('learn.tab.gradeN', { n: g.from }) : t('learn.tab.gradeK')) : t('learn.grades', { from: g.from ? String(g.from) : 'K', to: g.to ? String(g.to) : 'K' }));
@@ -305,6 +312,9 @@ const row = (t, x, k, kindLine = '') => {
   const inner = html`<span class="hr-ico" aria-hidden="true">${ico(x.icon, { size: 28 })}</span><span class="hr-ctext"><span class="hr-itemt"${x.lang ? raw(` lang="${x.lang}"`) : ''} dir="auto">${x.title}</span>${line ? html`<span class="hr-ckind">${line}</span>` : ''}</span>`;
   if (x.door) return html`<li${data}><button type="button" class="hr-item hr-ccard hr-livecard" data-hrdoor="${x.door}" data-icon="${x.icon}">${inner}<span class="hr-ctag">${ico('📡', { size: 14 })} ${t('homeroom.catalog.hostLive')}</span></button></li>`;
   if (x.live) return html`<li${data}><button type="button" class="hr-item hr-ccard hr-livecard" data-hrlive="${x.live}" data-icon="${x.icon}">${inner}<span class="hr-ctag">${ico('📡', { size: 14 })} ${t('homeroom.catalog.hostLive')}</span></button></li>`;
+  // a card that opens its own page (My library's saved boards and worksheets). A saved board's tool and id are on it
+  // (data-board, data-tool) for a later "Start on my board" beside Open.
+  if (x.href) return html`<li${data}><a class="hr-item hr-ccard hr-opencard" href="${x.href}"${x.kind === 'board' ? raw(` data-board="${esc(x.ref)}" data-tool="${esc(x.tool || '')}"`) : ''}>${inner}<span class="hr-ctag">${t('myLibrary.act.open')}</span></a></li>`;
   return html`<li${data}><button type="button" class="hr-item hr-give hr-ccard" data-hritem="${x.id}" data-icon="${x.icon}" aria-pressed="false">${inner}${x.mineOnly ? html`<span class="hr-ctag">${t('homeroom.catalog.myDeskOnly')}</span>` : ''}<span class="hr-ccheck" aria-hidden="true"></span></button></li>`;
 };
 /** A row of the panel's own short lists (Reading, Class flow): an item that hands out, or one that is used right away. */
@@ -344,7 +354,11 @@ function catalogHtml(req, lists) {
   const mineWords = `my mine own ${t('homeroom.catalog.mine')} ${t('homeroom.catalog.allMine')} ${t('myLibrary.title')}`;
   const planWords = `lesson plan plans ${t('homeroom.catalog.plans')} ${t('homeroom.panel.myLessons')}`;
   const toolWords = `teaching tools tool manipulatives ${t('homeroom.catalog.tools')} ${t('homeroom.catalog.kind.tool')}`;
-  const kw = { subj: subjWords, game: gameWords, mine: mineWords, lib: `${mineWords} ${gameWords}`, plan: planWords, libPlan: `${mineWords} ${planWords}`,
+  const libWords = { game: `${mineWords} ${gameWords}`, activity: `${mineWords} ${gameWords} set sets ${t('myLibrary.types.activities')}`, plan: `${mineWords} ${planWords}`,
+    board: `${mineWords} board boards ${t('myLibrary.types.boards')} manipulatives ${t('homeroom.catalog.kind.tool')}`,
+    worksheet: `${mineWords} worksheet worksheets test tests figures ${t('myLibrary.types.worksheets')}`,
+    quiz: `${mineWords} quiz quizzes quiz set live ${t('myLibrary.types.quizzes')}` };
+  const kw = { subj: subjWords, game: gameWords, mine: mineWords, lib: libWords, plan: planWords,
     live: `live ${t('homeroom.catalog.live')} ${t('homeroom.catalog.kind.live')} ${t('homeroom.catalog.hostLive')}`,
     tool: toolWords, task: `${toolWords} practice ${t('homeroom.catalog.kind.practice')}`, figures: toolWords,
     grammar: `grammar ${t('grammarLab.title')} ${t('homeroom.catalog.kind.grammar', { count: 1 })}`,

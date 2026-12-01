@@ -90,6 +90,7 @@ Teachers the Hub is not on for (HOMEROOM off, or not on HOMEROOM_USERS) keep tod
 - The Lessons drawer (the old left panel; Activities on the rail): Hand out to (Whole class, groups), Find lessons
   (one search box and Select, no filter chips or grade menu: the search finds by name, subject, grade and kind, like
   "math grade 3", "live", "tools", "my", "lesson plan"; docs/decisions.md "Hub: the Lessons drawer is search only";
+  My library lists everything the teacher made that the Hub can use, saved boards and worksheets with Open;
   cards in two columns: Games, Live games, Teaching tools, then Lessons and lesson plans with + Build a lesson plan),
   Reading, Class flow (brain break, note, timer, used right away), Board tools.
 - **My desk** (the teacher's own desk on the board, under the teacher's area): the teacher drops or tap-places any lesson,

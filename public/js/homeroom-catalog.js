@@ -72,7 +72,7 @@ export function wireCatalog(root, { onPick = null, onSelect = null } = {}) {
   const textOf = li => {
     let x = texts.get(li); if (x !== undefined) return x;
     const k = li.dataset.k, lk = li.dataset.lk;
-    const kind = k === 'lib' ? kw[lk === 'plan' ? 'libPlan' : 'lib'] : k === 'build' ? kw.mine : kw[k];
+    const kind = k === 'lib' ? (kw.lib || {})[lk] || kw.mine : k === 'build' ? kw.mine : kw[k];
     x = norm([li.dataset.q || li.textContent, kind, li.dataset.subject && kw.subj ? kw.subj[li.dataset.subject] : '', li.dataset.recent ? kw.recent : ''].filter(Boolean).join(' '));
     texts.set(li, x); return x;
   };
