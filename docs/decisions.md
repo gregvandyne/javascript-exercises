@@ -20116,3 +20116,24 @@ nothing about who was playing, so it always asked.
   prompt (no chooser of its own; BRB.asStudent), docs/sdk.md. Tests: tests/unit/student-path.test.js (the frame's flag,
   the refusals), tests/unit/student-path-browser.test.js (each of the three games handed out from the Hub to a student,
   in Chromium: the student's screen, never the teacher's; the chooser kept for a teacher and a signed-out player).
+
+## Hub: the quiet games on my screen (1 Dec 2026)
+
+The owner: "Just allow them to open any of the quiet games in the hub." The quiet games are the classroom noise meters
+(services/mic-games.js MIC_GAMES: Remi's Quiet Meadow, Quiet Bounce, Popcorn Hush). Assign stays as it is.
+- **In the Hub.** The Activities drawer lists them under Teaching tools, Quiet games, each with "Show on my screen"
+  (routes/homeroom.js deskLists `quiet`, the card `data-hrquiet`). A tap opens the game's own play page over the board in
+  the Hub's game layer (public/js/homeroom-player.js, `quiet:<slug>`), on the teacher's own screen: never handed out,
+  never on a student's device. Full screen is the play page's own; on the class screen, the teacher's Hub is what the
+  room sees (the projector view does not run it: a second screen would be a second microphone).
+- **The microphone stays where mic-games.js keeps it.** Only the play page listens, after the teacher's tap, for how loud
+  the room is, one number at a time to the game; nothing is recorded, stored or sent. The game frame inside stays opaque
+  with `microphone=()`, exactly as before. What changed is the Hub page's own header, for the class's teachers only:
+  `microphone=(self)` (mic-games.js MIC_POLICY), so it may pass the microphone on to the same-site play page in its game
+  layer (`allow="microphone"`); the Hub itself never asks for it. Teacher-plan teachers already had `microphone=(self)` on
+  the Hub (the chat's tap to speak); an aide's or a substitute's Hub page keeps the site's `microphone=()`.
+- **The chat.** A quiet game's card (searchGames `quiet`) has Open in Hub with one choice, Show on my screen (the
+  Open in Hub path's how `screen`: public/js/homeroom-use.js opens it in place or via ?use=game:<slug>:screen); still no
+  Hand out. The prompt and the hub-quiet how-to say so.
+- Tests: tests/unit/hub-quiet-browser.test.js (each of the three opens in the Hub's layer as its play page; the Hub's
+  header, the play page's and the game frame's: the microphone on the play page only; the chat card).

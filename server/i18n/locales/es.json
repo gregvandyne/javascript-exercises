@@ -7101,7 +7101,9 @@
           "hand": "Repartir",
           "handText": "Toda la clase, un grupo o algunos pupitres.",
           "live": "Dirigir en vivo",
-          "liveText": "Jugarla en la pantalla de la clase con todos."
+          "liveText": "Jugarla en la pantalla de la clase con todos.",
+          "screen": "Mostrar en mi pantalla",
+          "screenText": "Se abre en tu pantalla en el Hub y solo capta cuánto ruido hay en el aula. No se graba nada."
         }
       }
     },
@@ -17748,7 +17750,10 @@
       "favorites": "Favoritas",
       "hostLive": "Dirigir en vivo",
       "myDeskOnly": "Mi pupitre",
-      "toolLessons": "{tool}: actividades de práctica"
+      "toolLessons": "{tool}: actividades de práctica",
+      "quiet": "Juegos del silencio",
+      "quietTag": "Mostrar en mi pantalla",
+      "quietKind": "Medidor de ruido"
     },
     "multi": {
       "select": "Seleccionar"

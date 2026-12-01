@@ -528,12 +528,13 @@ function start() {
    *  preview), Open in Hub (its choices under the card: Host live where it can be live, the live version when it has one,
    *  and Hand out) and Assign (the chat's one Assign card, public/js/companion-assign.js). One card per activity: one
    *  with a live version says so ("Can be played live"). A live-only activity has no Hand out and no Assign; one the Hub's drawer does not list on its own
-   *  (noHand: a classroom tool such as Popcorn Hush, a noise meter for the teacher's screen) has no Hand out. */
+   *  (noHand: a quiet game, a classroom noise meter) has no Hand out: its Open in Hub shows it on the teacher's own screen. */
   function gameCardHtml(c, x) {
     const liveOnly = !!c.live && !c.liveGameId, key = `${x ? x.id : ''}:g:${c.id}`;
     // (nothing to do in the Hub: no Hand out and no live version, so no Open in Hub)
-    const inHub = !!(c.gameId && x) && !(c.noHand && !c.live && !c.liveGameId);
-    const hub = inHub ? CAS.hubMenuHtml(key, { kind: 'game', id: c.gameId, live: !!(c.live || c.liveGameId), liveId: c.liveGameId || '', noHand: liveOnly || !!c.noHand, turn: x.id }) : '';
+    // (a quiet game, a classroom noise meter: Open in Hub shows it on the teacher's own screen, never handed out)
+    const inHub = !!(c.gameId && x) && (!!c.quiet || !(c.noHand && !c.live && !c.liveGameId));
+    const hub = inHub ? CAS.hubMenuHtml(key, c.quiet ? { kind: 'game', id: c.id, screen: true, turn: x.id } : { kind: 'game', id: c.gameId, live: !!(c.live || c.liveGameId), liveId: c.liveGameId || '', noHand: liveOnly || !!c.noHand, turn: x.id }) : '';
     const asg = !liveOnly && x ? `<button type="button" class="btn btn-sm" data-c="act" data-act="cardAssign" data-turn="${esc(x.id)}" data-v="${esc(`${c.id} ${PAGE.classId || ''}`.trim())}">${ic('🎒', 16)} ${esc(L('card.assign'))}</button>` : '';
     const open = inHub ? CAS.hubBtnHtml(key) : c.gameId && x ? '' : link(`${c.host}${PAGE.classId ? `&class=${encodeURIComponent(PAGE.classId)}` : ''}`, L('card.host'));
     return `<div class="oc-card oc-gcard"><img src="${esc(c.cover)}" alt="" width="64" height="64" loading="lazy"><div class="oc-b"><h4>${esc(c.title)}</h4>${meta([t('js.companion.card.grade', { g: c.grades }), ...(c.standards || []).slice(0, 3), t('js.companion.card.minutes', { n: c.minutes }), c.liveGameId ? L('card.alsoLive') : c.live ? L('card.live') : ''])}<p>${esc(c.summary || '')}</p><div class="oc-acts">${link(c.play, L('card.play'), true)}${open}${asg}</div>${hub}</div></div>`;

@@ -151,6 +151,14 @@ export const HELP = Object.freeze({
     step('Tap {b:js.homeroom-files.showScreen} to put the same page on the class screen, and {b:js.homeroom-files.stopScreen} when you are done. Only you see your file otherwise; it never goes to students\' devices.'),
     step('Tap {b:js.homeroom-files.addLibrary} to keep it: it is then in My library in the {b:js.homeroom.hub.rail.lessons} drawer, in every class, and opens again from there.'),
   ] },
+  // The quiet games, on the teacher's own screen (docs/decisions.md "Hub: the quiet games on my screen (1 Dec 2026)").
+  'hub-quiet': { title: 'Show a quiet game (a noise meter) on your screen in the Hub', need: 'class', when: 'hub', steps: [
+    step('Open {link}.', 'hub', 'your class\'s Hub'),
+    step('Tap {b:js.homeroom.hub.rail.lessons} on the rail and type quiet (or the game\'s name: Remi\'s Quiet Meadow, Quiet Bounce or Popcorn Hush). They are under {b:homeroom.catalog.tools}, {b:homeroom.catalog.quiet}.'),
+    step('Tap one ({b:homeroom.catalog.quietTag}): it opens over the board on your screen, never on students\' devices. Tap Full screen in it to fill the screen, or put the Hub on the projector.'),
+    step('Tap the game\'s own Start to let it listen: the browser asks for the microphone once. It hears only how loud the room is, on this screen; nothing is recorded or sent.'),
+    step('From an Oomba chat card for one of them: tap {b:js.companion-assign.hub.btn}, then {b:js.companion-assign.hub.game.screen}.'),
+  ] },
   'hub-handout': { title: 'Find and hand out an activity in the Hub', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),
     step('Tap {b:js.homeroom.hub.rail.lessons} on the rail. It has just one search box: type a name, a subject (math), a grade (grade 3, 3rd or g3), or live, tools, my, board or lesson plan. Every word must match, like math grade 3. My library there has what you made: your activities, sets, lesson plans and quiz sets, and your saved boards and worksheets. Something just made in Oomba shows first with a {b:js.homeroom-use.new} tag. A saved board or a worksheet works like a teaching tool: tap it for {b:js.homeroom.tool.start} (a board) or {b:js.homeroom.tool.figShow} (a worksheet), {b:js.homeroom.tool.handOut} or {b:js.homeroom.tool.fullPage}.'),
