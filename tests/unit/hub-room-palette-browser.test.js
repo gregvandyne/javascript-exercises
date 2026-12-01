@@ -93,6 +93,9 @@ test('the room\'s palette is never under the room dock or the chat bubble: 1280 
     await page.waitForTimeout(pill ? 1600 : 800);
     // (the cases this is about: the strip with the dock over the frame's bottom, and the bubble beside it on a phone)
     if (drawer && vp.width === 1280) assert.ok(await f.evaluate(() => innerWidth < 900), `${tag}: the room is narrow, its palette a strip`);
+    // (the dock's More stays in view, never cut off by its scrolling middle: the staging recheck of #822, 1024 with the drawer)
+    const more = await page.evaluate(() => { const b = document.querySelector('#hr-roomdock [data-rd="more"]'); if (!b) return 'none'; const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, h = document.elementFromPoint(x, y); return h && b.contains(h) ? 'top' : `hidden:${h && (h.id || h.className)}`; });
+    assert.equal(more, 'top', `${tag}: the dock's More in view`);
     const hits = await paletteHits(page);
     assert.ok(hits.length >= 8, `${tag}: the palette's items (${hits.length})`);
     assert.deepEqual(hits.filter(h => !h.endsWith(': top')), [], `${tag}: every palette item on top`);
