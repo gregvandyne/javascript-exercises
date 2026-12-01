@@ -144,7 +144,7 @@ export const HELP = Object.freeze({
   'hub-files': { title: 'Open your own file (PDF, slides, Word, a picture) in the Hub', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),
     step('Drag a file from your computer onto the Hub and drop it, or tap {b:js.homeroom.hub.rail.lessons} on the rail and then {b:homeroom.files.upload}. PDFs, pictures and Word files (.docx) open, up to 10 MB.'),
-    step('For PowerPoint slides, save the deck as a PDF first (in PowerPoint: File, Save as, PDF), then drop the PDF: every slide keeps its look. Use {b:js.homeroom-files.next} and {b:js.homeroom-files.back} (or the arrow keys) to move through the slides.'),
+    step('For PowerPoint or Keynote slides, save the deck as a PDF first (PowerPoint: File, Save as, PDF; Keynote: File, Export To, PDF), then drop the PDF: every slide keeps its look. Use {b:js.homeroom-files.next} and {b:js.homeroom-files.back} (or the arrow keys) to move through the slides.'),
     step('Tap {b:js.homeroom-files.showScreen} to put the same page on the class screen, and {b:js.homeroom-files.stopScreen} when you are done. Only you see your file otherwise; it never goes to students\' devices.'),
     step('Tap {b:js.homeroom-files.addLibrary} to keep it: it is then in My library in the {b:js.homeroom.hub.rail.lessons} drawer, in every class, and opens again from there.'),
   ] },

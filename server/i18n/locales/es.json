@@ -7097,6 +7097,27 @@
     "homeroom-use": {
       "new": "Nuevo",
       "notHere": "No está en el Hub de esta clase. Búscalo en Mi biblioteca."
+    },
+    "homeroom-files": {
+      "label": "Tu archivo",
+      "dropHere": "Suéltalo para abrirlo aquí",
+      "dropKinds": "PDF, imágenes y archivos de Word. Para PowerPoint, guárdalo primero como PDF.",
+      "opening": "Abriendo {name}…",
+      "failed": "Ese archivo no se abrió. Vuelve a intentarlo.",
+      "tooBig": "Ese archivo es demasiado grande. Los archivos pueden ocupar hasta 10 MB.",
+      "loading": "Cargando…",
+      "cantDraw": "Este archivo no se puede mostrar. Prueba a guardarlo como PDF.",
+      "onScreen": "En la pantalla de la clase",
+      "showScreen": "Mostrar en la pantalla de la clase",
+      "stopScreen": "Dejar de mostrar",
+      "shown": "Ahora se ve en la pantalla de la clase.",
+      "addLibrary": "Añadir a Mi biblioteca",
+      "inLibrary": "En Mi biblioteca",
+      "kept": "Añadido a Mi biblioteca. Se vuelve a abrir desde el cajón de Actividades.",
+      "close": "Cerrar",
+      "back": "Atrás",
+      "next": "Siguiente",
+      "pageOf": "Página {page} de {pages}"
     }
   },
   "favorites": {
@@ -17737,7 +17758,26 @@
     },
     "rail": "Paneles del Hub",
     "closePanel": "Cerrar panel",
-    "dock": "Controles de la clase"
+    "dock": "Controles de la clase",
+    "files": {
+      "err": {
+        "notFound": "Ese archivo no está aquí.",
+        "empty": "Ese archivo está vacío.",
+        "tooBig": "Ese archivo es demasiado grande. Los archivos pueden ocupar hasta 10 MB.",
+        "badType": "Ese tipo de archivo no se puede abrir en el Hub. Puedes abrir PDF, imágenes (PNG, JPEG, GIF, WebP) y archivos de Word (.docx).",
+        "oldOffice": "Es un archivo de Office antiguo. Ábrelo en Word o PowerPoint y guárdalo como PDF (Archivo, Guardar como, PDF); luego suelta el PDF aquí.",
+        "pptx": "Para mostrar diapositivas de PowerPoint aquí, primero guarda la presentación como PDF (en PowerPoint: Archivo, Guardar como, PDF) y luego suelta el PDF aquí. Cada diapositiva conserva su aspecto.",
+        "macro": "Ese archivo tiene macros, así que no se puede abrir aquí. Guárdalo como PDF (Archivo, Guardar como, PDF) y suelta el PDF aquí.",
+        "tooMany": "Mi biblioteca está llena. Quita un archivo que ya no necesites y vuelve a intentarlo."
+      },
+      "upload": "Subir desde tu computadora",
+      "uploadHint": "O suelta un archivo en el Hub: los PDF, las imágenes y los archivos de Word se abren aquí.",
+      "kind": {
+        "pdf": "PDF",
+        "image": "Imagen",
+        "docx": "Archivo de Word"
+      }
+    }
   },
   "flash": {
     "results": {

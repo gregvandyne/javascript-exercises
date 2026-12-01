@@ -20019,7 +20019,7 @@ something like that. You should also be able to add these to your library."
   aide or a substitute). public/js/homeroom-files.js; POST /api/homeroom/:id/files (raw body, the name in X-File-Name).
 - **What opens, from its bytes** (services/hub-files.js sniff; never the name or the browser's type): PDF (its header),
   pictures (PNG, JPEG, GIF, WebP by signature; never SVG, which can carry scripts), Word .docx (a zip with
-  word/document.xml). Refused with words that say what to do: a PowerPoint deck (.pptx: "save the deck as a PDF first";
+  word/document.xml). Refused with words that say what to do: a PowerPoint, Keynote or OpenDocument file (save it as a PDF;
   see below), older Office files (.doc, .ppt), files with macros (vbaProject.bin: .docm, .pptm), anything else (what
   works), empty, over 10 MB (checked before the body is read, and again).
 - **The viewer** (public/js/hub-file-view.js), over the board like Figures on the class screen: the file's name, Show on
@@ -20040,11 +20040,12 @@ something like that. You should also be able to add these to your library."
 - **My library.** Add to my library keeps it (kept = 1): it is listed in My library in the Activities drawer (with its
   kind: PDF, Picture, Word file), in every class, and opens over the board from there. The files not kept are the newest
   12 per teacher; older ones go (never the one on a class screen). At most 200 kept.
-- **PowerPoint: saved as a PDF for now (option C).** The Render image has no LibreOffice and the service runs on the
-  starter plan (512 MB), so converting decks on the server (best fidelity) means a bigger image and plan or a worker: the
-  owner's call. A browser-only PowerPoint renderer draws real decks poorly (theme fonts, SmartArt, charts, layouts). Saving
-  as a PDF keeps every slide exactly as PowerPoint draws it, so the Hub asks for that, in so many words, until the owner
-  picks.
+- **PowerPoint, Keynote, OpenDocument: saved as a PDF (the owner: "Save as PDF for now").** The Render image has no
+  LibreOffice and the service runs on the starter plan (512 MB), so converting decks on the server (best fidelity) would
+  mean a bigger image and plan or a worker, and a browser-only PowerPoint renderer draws real decks poorly (theme fonts,
+  SmartArt, charts, layouts). A dropped .pptx, Keynote (.key) or .odp/.odt file says how to save it as a PDF in that app
+  (File → Save as → PDF; Keynote: File → Export To → PDF; LibreOffice: File → Export as PDF), which keeps every slide
+  exactly as it was drawn. A server converter comes later only with the owner's explicit OK.
 - **Oomba** explains it (the prompt's "Your own files in the Hub" line; the hub-files how-to) and never sees a file.
 - Tests: tests/unit/hub-files.test.js (sniffing, upload limits, owner-only fetch, the class screen's access while shown,
   My library, pruning, account deletion), tests/unit/hub-files-browser.test.js (drop a PDF, pages, class screen, Add to

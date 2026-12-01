@@ -68,6 +68,8 @@ test('what a file is comes from its bytes, never its name', () => {
   assert.equal(HF.sniff(DOCM).code, 'macro');
   assert.equal(HF.sniff(zipOf(['ppt/presentation.xml', 'ppt/vbaProject.bin'])).code, 'macro');
   assert.equal(HF.sniff(OLE).code, 'oldOffice');
+  assert.equal(HF.sniff(zipOf(['Index/Document.iwa', 'Data/a.png'])).code, 'keynote');
+  assert.equal(HF.sniff(zipOf(['mimetype', 'META-INF/manifest.xml', 'content.xml'])).code, 'odf');
   assert.equal(HF.sniff(SVG).code, 'badType', 'never an SVG');
   assert.equal(HF.sniff(Buffer.from('MZ\x90\x00 not a document')).code, 'badType');
   assert.equal(HF.sniff(zipOf(['a.txt'])).code, 'badType', 'a zip that is not a Word file');

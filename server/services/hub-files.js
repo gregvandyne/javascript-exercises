@@ -9,8 +9,9 @@
 //   - pdf: the "%PDF-" header (dash.js isPdf);
 //   - image: PNG, JPEG, GIF or WebP by their signatures (never SVG: it can carry scripts);
 //   - docx: a zip with word/document.xml and no macros (vbaProject.bin: a .docm is refused).
-// A PowerPoint file (.pptx, .ppt) is not opened here yet: the teacher is asked to save it as a PDF first (Save as, PDF),
-// which keeps every slide as PowerPoint draws it. Anything else is refused with what works. At most 10 MB.
+// A PowerPoint, Keynote or OpenDocument file is not opened here (the owner, 1 Dec 2026: "Save as PDF for now"): the
+// teacher is asked to save it as a PDF first, which keeps every slide as it was drawn. Anything else is refused with what
+// works. At most 10 MB.
 //
 // Who sees a file: its owner, and, while the owner shows it on the class screen (homeroom-present.js, kind 'file'), the
 // class's projector and the class's other teachers in the Hub. Never a student's own device, never another teacher
@@ -73,6 +74,9 @@ export function sniff(b) {
     const macros = names.some(n => /(^|\/)vbaProject\.bin$/i.test(n) || /(^|\/)vbaData\.xml$/i.test(n));
     if (has('ppt/presentation.xml')) return { code: macros ? 'macro' : 'pptx' };
     if (has('word/document.xml')) return macros ? { code: 'macro' } : { kind: 'docx', mime: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
+    // Keynote (its Index of .iwa files) and OpenDocument (.odp, .odt, ...: a manifest and content.xml): save as PDF too
+    if (names.some(n => /^Index\/.*\.iwa$/.test(n)) || has('Index.zip')) return { code: 'keynote' };
+    if (has('META-INF/manifest.xml') && has('content.xml')) return { code: 'odf' };
   }
   return { code: 'badType' };
 }

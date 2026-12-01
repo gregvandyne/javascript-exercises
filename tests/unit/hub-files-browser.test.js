@@ -172,7 +172,7 @@ test('Upload from your computer: a Word file draws in its sandboxed frame; a pic
   await drawer(page);
   await choose(PPTX, 'Deck.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
   await page.waitForSelector('.toast.bad', { timeout: 10000 });
-  assert.match(await page.locator('.toast.bad').last().innerText(), /save the deck as a PDF/i);
+  assert.match(await page.locator('.toast.bad').last().innerText(), /Save it as PDF in PowerPoint/);
   await dropFile(page, Buffer.from('just some text'), 'notes.txt', 'text/plain');
   await page.waitForFunction(() => [...document.querySelectorAll('.toast.bad')].some(x => /can't open in the Hub/.test(x.textContent)), null, { timeout: 10000 });
   assert.equal(await page.locator('.hr-filescreen').count(), 0, 'nothing opened');

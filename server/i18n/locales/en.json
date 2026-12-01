@@ -8051,7 +8051,7 @@
     "homeroom-files": {
       "label": "Your file",
       "dropHere": "Drop to open it here",
-      "dropKinds": "PDFs, pictures and Word files. For PowerPoint, save it as a PDF first.",
+      "dropKinds": "PDFs, pictures and Word files. For PowerPoint or Keynote, save it as a PDF first.",
       "opening": "Opening {name}…",
       "failed": "That file didn't open. Please try again.",
       "tooBig": "That file is too big. Files can be up to 10 MB.",
@@ -19381,9 +19381,11 @@
         "tooBig": "That file is too big. Files can be up to 10 MB.",
         "badType": "That kind of file can't open in the Hub. You can open PDFs, pictures (PNG, JPEG, GIF, WebP) and Word files (.docx).",
         "oldOffice": "That's an older Office file. Open it in Word or PowerPoint and save it as a PDF (File, Save as, PDF), then drop the PDF here.",
-        "pptx": "To show PowerPoint slides here, save the deck as a PDF first (in PowerPoint: File, Save as, PDF), then drop the PDF here. Every slide keeps its look.",
+        "pptx": "Save it as PDF in PowerPoint (File → Save as → PDF), then drop it here. Every slide keeps its look.",
         "macro": "That file has macros, so it can't open here. Save it as a PDF (File, Save as, PDF) and drop the PDF here.",
-        "tooMany": "My library is full. Remove a file you no longer need, then try again."
+        "tooMany": "My library is full. Remove a file you no longer need, then try again.",
+        "keynote": "Save it as PDF in Keynote (File → Export To → PDF), then drop it here. Every slide keeps its look.",
+        "odf": "Save it as PDF first (File → Export as PDF in LibreOffice), then drop it here."
       },
       "upload": "Upload from your computer",
       "uploadHint": "Or drop a file on the Hub: PDFs, pictures and Word files open here.",
