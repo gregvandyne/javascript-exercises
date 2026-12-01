@@ -218,12 +218,18 @@ test('askChoice: a compact card with 2 to 5 options (names taken out); a tap com
   } finally { await reset(u); }
 });
 
-test('greeting line: every day of a year gives a real second line, never a negative key', async () => {
+test('greeting line: every day of a year gives a real second line, never a negative key, and a title en.json has', async () => {
   const { greeting } = await import('../../public/js/companion-greet.js');
   const t = k => k;
+  const en = JSON.parse(fs.readFileSync(new URL('../../server/i18n/locales/en.json', import.meta.url), 'utf8'))['js']['companion-greet'];
   for (let d = 0; d < 366; d++) {
-    const date = new Date(2026, 0, 1 + d, 9);
-    const { line } = greeting(t, date, 'Greg');
-    assert.match(line, /^js\.companion-greet\.line[0-2]$/, `${date.toDateString()}: ${line}`);
+    // One hour in each part of the day (night, morning, afternoon, evening), with and without a name.
+    for (const hour of [2, 9, 14, 19]) for (const name of ['Greg', '']) {
+      const date = new Date(2026, 0, 1 + d, hour);
+      const { title, line } = greeting(t, date, name);
+      assert.match(line, /^js\.companion-greet\.line[0-2]$/, `${date.toString()}: ${line}`);
+      const key = title.replace('js.companion-greet.', '');
+      assert.equal(typeof en[key], 'string', `${date.toString()} ${name || 'no name'}: ${title} is missing from en.json`);
+    }
   }
 });
