@@ -18,6 +18,7 @@ practice and assign").
 | Checking an assigned set (marks, score, done) | `server/services/progress.js` `manipFor`, `manipAnswer` |
 | Homeroom handout of a task | `server/services/homeroom-handouts.js` `handOutTask` |
 | Unit tests (50 seeds of every practice task; 200 for the wording) | `tests/unit/manip-task-variations.test.js` |
+| Every question answerable: 2000 seeds of every task, the key passes the checker and the board can make it (on the grid, on the ticks, dots far enough apart to tap) | `tests/unit/manip-task-solvable.test.js` |
 | Browser run-through (every task solo, a set of 5 in Homeroom) | `tests/unit/manip-task-flow-browser.test.js` |
 | Per-tool "how to build the answer" for the run-through | `tests/unit/_manip-flow/<slug>.js` (+ `common.js`) |
 | The piece tools' board reading (sticks, rows and columns, shapes) and hands (drag to a place, drop beside a piece) | `public/js/manip-tasks/piece-grid.js`, `tests/unit/_manip-flow/pieces.js` |
@@ -120,7 +121,12 @@ itself only when the server can't be reached). An assigned set is always checked
   `CONVERTED`.
 - `tests/unit/manip-task-flow-browser.test.js` runs every tool with a helper file:
   `MANIP_FLOW_TOOLS=<slug> node --test tests/unit/manip-task-flow-browser.test.js` (one tool at a time keeps it under
-  the 280 s limit; `MANIP_FLOW_SHOTS=<dir>` saves screenshots at 1366, 820 and 390).
+  the 280 s limit; `MANIP_FLOW_SHOTS=<dir>` saves screenshots at 1366, 820 and 390). The page picks each solo
+  question's seed at random, and a failure names it (`number-lines/temperature-line seed 212119: not right ...`):
+  `MANIP_FLOW_SEED=<task id>=<seed>[,...]` replays it (the first question of that task gets that seed). Then answer it
+  by hand: if the right answer is not accepted on the page, the task or the tool is wrong, not the helper.
+- `tests/unit/manip-task-solvable.test.js` covers what the page can make: add a check to its `unreachable` when a tool
+  can only make some boards (a grid's range, a line's ticks).
 - Write `tests/unit/_manip-flow/<slug>.js` exporting `build(ui, v)`: build `v.solution` through the real UI, as a
   student would. `ui.scope` is the page or the Homeroom player's frame; `ui.page` is for the mouse. `common.js` has
   `palette(ui, 'Add Rod')`, `wheel(ui, piece, 'break' | 'delete' | ...)`, `dragTo(ui, from, to)`, `fit(ui)`, `wait`;

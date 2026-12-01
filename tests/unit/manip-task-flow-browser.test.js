@@ -33,6 +33,9 @@ const HELPERS = path.join(import.meta.dirname, '_manip-flow');
 const SLUGS = (process.env.MANIP_FLOW_TOOLS || '').split(',').map(s => s.trim()).filter(Boolean);
 const tools = (SLUGS.length ? SLUGS : Object.keys(TASKS).filter(s => fs.existsSync(path.join(HELPERS, `${s}.js`)))).filter(s => (TASKS[s] || []).some(isPractice));
 const SHOTS = process.env.MANIP_FLOW_SHOTS || '';
+// The page picks each solo question's seed at random (kit nextSeed); a failure names it ("<task id> seed 614397").
+// MANIP_FLOW_SEED=<task id>=<seed>[,...] replays one: the first question of that task gets that seed.
+const FORCE = Object.fromEntries((process.env.MANIP_FLOW_SEED || '').split(',').map(s => s.trim().split('=')).filter(([k, s]) => k && +s > 0).map(([k, s]) => [k, +s]));
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.png` }) : null);
 
 let pw = null; try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* not installed */ } }
@@ -62,6 +65,16 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 async function open(who, p, viewport, touch = false) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch });
   const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  if (Object.keys(FORCE).length) {
+    await ctx.addInitScript(force => {
+      const r = Math.random, used = new Set();
+      Math.random = () => {
+        const id = decodeURIComponent(location.hash).replace(/^#practice\//, '');
+        if (force[id] && !used.has(id) && /nextSeed/.test(new Error().stack)) { used.add(id); return (force[id] - 0.5) / 999999; }
+        return r();
+      };
+    }, FORCE);
+  }
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(BASE + p);
   return { ctx, page, errors };

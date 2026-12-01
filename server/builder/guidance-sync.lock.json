@@ -991,7 +991,7 @@
    "server/services/set-assign.js": "fc5575c4c442af7c"
   },
   "manipulatives": {
-   "docs/manip-practice-tasks.md": "b0bd172086a83088",
+   "docs/manip-practice-tasks.md": "a25325ca8d530d60",
    "public/js/manip-board.js": "984422af624a8beb",
    "public/js/manip-chat.js": "226a131f017a54ec",
    "public/js/manip-data.js": "6f884f9fff4e7be7",
@@ -1021,9 +1021,9 @@
    "public/js/manip-tasks/place-value-disks.js": "64a21d4eac56ef50",
    "public/js/manip-tasks/rekenreks.js": "251e5f439d649816",
    "public/js/manip-tasks/two-color-counters.js": "8fefb56be54cd06d",
-   "public/js/manip-tasks/xy-coordinate-board.js": "9315d29fc44c7e2c",
+   "public/js/manip-tasks/xy-coordinate-board.js": "87185cc4db6536a0",
    "public/js/manip-wheel.js": "cc95a5a4b2a23c23",
-   "public/js/manip.js": "9882647b260d75e7",
+   "public/js/manip.js": "22b6b1dc21cee5dd",
    "server/services/manip-chat.js": "1c4a33316ab38852",
    "server/services/manip-drafts.js": "0153f8d510fc3128",
    "server/services/manip-live.js": "284deee5474093e6",

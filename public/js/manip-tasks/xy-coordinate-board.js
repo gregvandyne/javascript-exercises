@@ -295,7 +295,8 @@ export const TASKS = [
     'Plot two points level with each other. Find the up-and-down line that would swap them, and plot a point on it.',
     'The mirror line is x = 5, halfway between. Points on the line stay fixed under reflection.',
     R => {
-      let a, b; do { a = R.int(0, 11); b = R.int(a + 2, 12); } while ((a + b) % 2);
+      // (b stays on the 0 to 12 grid: a = 11 would make it 13; every other seed keeps its numbers)
+      let a, b; do { a = R.int(0, 11); b = R.int(a + 2, 12); } while ((a + b) % 2 || b > 12);
       const y = R.int(0, 12), m = (a + b) / 2, py = R.pick([0, 1, 2, 3, 9, 10, 11, 12].filter(v => v !== y)), setup = gridBoard({});
       return {
         prompt: `Plot (${a}, ${y}) and (${b}, ${y}). Where is the up-and-down mirror line that would swap them? Plot a point on that line, then type its rule: x = ?`,
