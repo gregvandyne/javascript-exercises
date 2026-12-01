@@ -65,7 +65,7 @@ import { dueField, wireDue, dueLabel, afterDue } from '/js/homeroom-due.js';
 import { helpers as helpersOf } from '/js/homeroom-helpers.js';
 import { bookPicker } from '/js/homeroom-reading.js';
 import { wireCatalog, catalogSheet, noteRecent } from '/js/homeroom-catalog.js';
-import { liveHost, liveHref } from '/js/homeroom-livegame.js';
+import { liveHost, liveHref, ROOM_ONLY } from '/js/homeroom-livegame.js';
 import { multiSelect } from '/js/homeroom-multi.js';
 import { tour } from '/js/homeroom-tour.js';
 import { hubLayout, fitDock, SVG } from '/js/homeroom-hub.js';
@@ -1713,8 +1713,11 @@ function start() {
     if (sp.has('live')) {
       const lv = sp.get('live'); sp.delete('live'); liveAsked = true;
       try { history.replaceState(history.state, '', `${location.pathname}${sp.toString() ? `?${sp}` : ''}${location.hash}`); } catch { /* the address keeps it */ }
-      LGH.openSoon(liveHref(lv, D.classId));
+      // (?live=room: the Oomba chat opened the room, already set up: its pill, never the setup layer)
+      if (lv === ROOM_ONLY) LGH.refresh(); else LGH.openSoon(liveHref(lv, D.classId));
     }
+    // The Oomba chat opened a room for this class (public/js/companion.js 'oomba:live'): its pill now, the chat undisturbed.
+    document.addEventListener('oomba:live', e => { const d = e.detail || {}; if (!d.classId || d.classId === D.classId) LGH.refresh(); });
   }
   // Open in Hub from the chat (?use=, 'oomba:hub') and My library's new builds, New first (public/js/homeroom-use.js)
   if (!AIDE) hubUse({ classId: D.classId, panel: $('hr-panel'), aide: AIDE, setPick: p => { if (HUB && !HUB.overlay()) HUB.set('lessons', { save: false }); setPick(p); }, toolStart, stage: pick => stagePick({ id: pick }),

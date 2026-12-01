@@ -57,6 +57,9 @@ import * as VC from '../services/verify-change.js';
 import { draftQuestions, draftFromLesson, LESSON, KINDS as SET_AI_KINDS } from '../services/set-ai.js';
 import * as focus from '../services/game-focus.js';
 import * as LST from '../services/live-start.js';
+import { modeOpen, bankChoice, sessionOpts } from '../services/live-setup.js';
+// (the landing form's fields -> a room's options: services/live-setup.js, which the Oomba chat's live setup uses too)
+export { bankChoice, ownStarter, sessionOpts } from '../services/live-setup.js';
 
 export const router = Router();
 const LOBBY_FILE = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../live/lobby.html');
@@ -154,9 +157,6 @@ router.post('/api/live/report', on, (req, res) => {
 });
 
 // ---------------------------------------------------------------- /live: the host's landing
-/** A built-in mode whose official game is hidden (ARCADE off, services/game-focus.js: Quest Race) is offered only to a
- *  host whose class has that game assigned, and to the platform admin. */
-const modeOpen = (u, mode) => { const slug = A.MODES[mode]; if (!focus.slugHidden(slug)) return true; return focus.mayOpenHidden(u, games.getGameBySlug(slug)); };
 const officialReady = () => games.listVisible(null, { official: true, limit: 100 }).filter(g => !Object.values(A.MODES).includes(g.slug));
 router.get('/live', on, requireAnyAccount, hostOnly, (req, res) => {
   const t = req.t, u = req.user;
@@ -238,16 +238,6 @@ export function starterPre(id) {
   return STARTERS.includes(s) ? { id: s, kind: 'fixed', mode: s === 'board' ? 'board' : null } : null;
 }
 
-/** The question bank part of the landing form -> a bank starter id (server/live/bank/index.js parseBankId). A board
- *  (Brain Board) takes the ticked subjects, anything else one subject (or mixed) and a number of questions. */
-export function bankChoice(b, pick) {
-  const level = BANK_LEVELS.includes(String(b.bankLevel)) ? String(b.bankLevel) : 'a8';
-  const board = String(pick || '') === 'mode:board';
-  const subs = [].concat(b.bankBoard ?? []).map(String).filter(x => BANK_SUBJECTS.includes(x));
-  const subject = b.bankSubject === 'mixed' || BANK_SUBJECTS.includes(String(b.bankSubject)) ? String(b.bankSubject) : 'mixed';
-  const count = BANK_COUNTS.includes(+b.bankCount) ? +b.bankCount : 10;
-  return { board, level, subject, count, subs: [...new Set(subs)].slice(0, 6) };
-}
 /** The Would You Rather Live and Atlas Quest Live options on the landing (their own questions, no question set). */
 const wyrPicker = req => ({ topics: WYR.topicsFor(req.locale), counts: WYR.COUNTS, secs: WYR.SECS });
 const atlasPicker = req => {
@@ -274,59 +264,6 @@ const doodlePicker = req => {
   return { langs: DOO.LANGS.map(id => ({ id, name: LANG_NAMES[id] || id })), lang: DOO.langFor(req.locale), levels: DOO.LEVELS.map(v => ({ v, name: names[v - 1] || String(v) })),
     rounds: DOO.ROUNDS, secs: DOO.SECS, samples };
 };
-const many = v => [].concat(v ?? []).map(String);
-/** The landing form's Would You Rather Live / Atlas Quest Live fields -> their starter id. */
-export const ownStarter = (b, mode) => (mode === 'wyr'
-  ? WYR.makeId({ topics: many(b.wyrTopic), count: +b.wyrCount || 10, secs: +b.wyrSecs || 15 })
-  : ATL.makeId({ region: String(b.atlasRegion || 'world'), level: String(b.atlasLevel || 'easy'), kinds: many(b.atlasKind), count: +b.atlasCount || 10, secs: +b.atlasSecs || 20 }));
-const bankStarter = (b, pick) => { const c = bankChoice(b, pick); return c.board ? `bank:board:${c.level}:${(c.subs.length >= 2 ? c.subs : BANK_SUBJECTS.slice(0, 5)).join('+')}` : `bank:${c.subject}:${c.level}:${c.count}`; };
-
-/** The landing's form ({ pick: 'mode:<id>'|'game:<id>', set: 'starter:<id>'|'set:<id>', audience, classId, ... }) or
- *  the same as JSON fields ({ mode, gameId, setId, starter, items, ... }). */
-function sessionOpts(b, req) {
-  const o = { audience: String(b.audience || 'open'), classId: b.classId ? String(b.classId) : null, clId: b.clId ? String(b.clId) : null, stepId: b.stepId ? String(b.stepId) : null,
-    maxPlayers: Number.isInteger(+b.maxPlayers) && +b.maxPlayers > 0 ? +b.maxPlayers : null, replace: b.replace === true || b.replace === '1', lang: req.locale };
-  const pick = String(b.pick || '');
-  if (pick.startsWith('mode:')) o.mode = pick.slice(5);
-  else if (pick.startsWith('game:')) { o.mode = 'game'; o.gameId = pick.slice(5); }
-  else { o.mode = b.mode ? String(b.mode) : null; o.gameId = b.gameId ? String(b.gameId) : null; }
-  const set = String(b.set || '');
-  if (set === 'bank') o.starter = bankStarter(b, pick);
-  else if (set.startsWith('starter:')) o.starter = set.slice(8);
-  else if (set.startsWith('set:')) o.setId = set.slice(4);
-  if (b.setId) o.setId = String(b.setId);
-  if (b.starter) o.starter = String(b.starter);
-  if (Array.isArray(b.items)) o.items = b.items;
-  // Would You Rather Live and Atlas Quest Live make their own questions: never a set, a starter or typed items.
-  if (A.OWN_QUESTIONS.has(o.mode)) {
-    const own = b.starter && String(b.starter).startsWith(`${o.mode}:`) ? String(b.starter) : ownStarter(b, o.mode);
-    o.starter = own; delete o.setId; delete o.items;
-  }
-  // Tug of Math Live: its grade and length (the landing's fields, or a starter id); the server makes the questions.
-  if (o.mode === 'tug') {
-    o.starter = b.starter && TUG.parseId(String(b.starter)) ? String(b.starter) : TUG.makeId({ grade: +b.tugGrade || 3, len: b.tugLen === undefined || b.tugLen === '' ? 90 : +b.tugLen });
-    delete o.setId; delete o.items;
-  }
-  // Doodle Hoot Live: the word language, level, rounds, drawing time and guessing (the landing's fields, or a starter id).
-  if (o.mode === 'doodle') {
-    o.starter = b.starter && DOO.parseId(String(b.starter)) ? String(b.starter)
-      : DOO.makeId({ lang: DOO.LANGS.includes(String(b.doodleLang)) ? String(b.doodleLang) : DOO.langFor(req.locale), lvl: +b.doodleLevel || 1, rounds: +b.doodleRounds || 2, secs: +b.doodleSecs || 80, tiles: String(b.doodleTiles) === '1' });
-    delete o.setId; delete o.items;
-  }
-  // Game settings: a JSON object, or the landing form's flat fields (classlive-settings checks every value).
-  const flat = Object.fromEntries(Object.keys(ST.KEYS).filter(k => b[k] !== undefined).map(k => [k, b[k]]));
-  o.settings = b.settings && typeof b.settings === 'object' && !Array.isArray(b.settings) ? b.settings : flat;
-  // The landing's late-join box doesn't know the audience: open rooms keep locking at start (the host can still allow
-  // late joiners in the room's settings).
-  if (o.audience === 'open' && o.settings === flat) delete o.settings.late;
-  // Teams: { n, scoring, presets } (JSON) or the form's teams (0 = off, 2-6) and scoring.
-  const tn = b.teams && typeof b.teams === 'object' ? +b.teams.n : +[].concat(b.teams ?? '').pop();
-  if (Number.isInteger(tn) && tn >= 2 && tn <= 6) {
-    const sc = b.teams && typeof b.teams === 'object' ? b.teams.scoring : [].concat(b.scoring ?? '').pop();
-    o.teams = { n: tn, scoring: sc === 'sum' ? 'sum' : 'avg', ...(b.teams && Array.isArray(b.teams.presets) ? { presets: b.teams.presets.map(Number) } : {}) };
-  }
-  return o;
-}
 /** "Play the missed questions again" and "Play again with these teams" (a saved class run): the run's game, audience,
  *  class, settings and teams; the questions (missed: accuracy under 100 %, lowest first, at most 20) or the team plan.
  *  -> { ok, opts } | { ok: false, status, code } */
