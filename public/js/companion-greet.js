@@ -20,5 +20,5 @@ export function greeting(t, date = new Date(), name = '', line = '') {
   const key = keys[seed % keys.length];
   const n = String(name || '').trim();
   const title = t(`js.companion-greet.${key}${n ? '' : 'Plain'}`, n ? { name: n } : {});
-  return { key, title, line: line || t(`js.companion-greet.line${(seed >> 4) % 3}`) };
+  return { key, title, line: line || t(`js.companion-greet.line${(seed >>> 4) % 3}`) };
 }
