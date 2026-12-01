@@ -85,6 +85,8 @@ test('the room\'s palette is never under the room dock or the chat bubble: 1280 
     await page.goto(`${BASE}/class/${cls.id}/hub`);
     await page.waitForSelector('#hr-roomdock [data-rd="end"]', { timeout: 15000 });
     if (drawer) { await page.click('#hr-rail [data-hrrail="lessons"]'); await page.waitForSelector('#hr-panel [data-cq]', { state: 'visible' }); }
+    // (the dock fits again as soon as the drawer narrows the room, not on a later redraw: the staging recheck of #826)
+    if (tag === '1024-drawer') await page.waitForFunction(() => { const sc = document.querySelector('#hr-roomdock .hr-dockscroll'); return sc && sc.scrollWidth <= sc.clientWidth + 2; }, null, { timeout: 1200 });
     const f = page.frames().find(x => x.url().includes('host=hub'));
     await f.waitForSelector('#rm-pal .mp-palette[data-hradd]', { timeout: 15000 });
     if (vp.width < 820) await page.waitForSelector('#oc-bubble:not([hidden])', { timeout: 15000 });
