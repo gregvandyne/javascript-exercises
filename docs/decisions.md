@@ -19786,3 +19786,46 @@ From the auditor's second recheck of #799 on staging:
   data-board and data-tool for a later "Start on my board" beside Open. A worksheet's card opens the worksheet.
 - **The search** finds them by title, the board's tool ("rekenrek", "counters"), and kind words ("board", "worksheet",
   "test", "quiz", "set", "my"), in English and the page's language (data-ckw's lib words per kind).
+
+## Hub: Start with my class (1 Dec)
+
+- **The owner: a teaching tool opened from the Hub must be the same experience as in Manipulatives, not a screen inside
+  a screen, and opening it puts it on everyone's desk.** Tapping a Manipulatives tool in the Activities drawer offers
+  **Start with my class** (and, as before, a group, a desk by tapping it, or My desk; Open full page opens the tool's
+  page). There is no Whole class chip for a tool: Start with my class is Whole class. It hands the tool out to Whole
+  class through the existing route (services/homeroom-tools.js handOutTool: the class's one live room, its card on every
+  desk, each student in their own square, live through the room's socket), and the Hub's board region becomes that room,
+  teacher view: /manipulatives?in=hr&host=hub#live/<session> in a frame filling the board (public/js/homeroom-classroom.js).
+  The handout is marked as the board's (board: true on its homeroom_rooms.tools item): a tool handed out to Whole class
+  from the hand-out sheet stays on the desks without taking over the board, as before, and Start with my class on that
+  same tool makes its handout the board's (the same room, its squares kept).
+  It is the room itself, full size, with its palette and zoom; nothing in public/js/manip.js or manip-room.js changed.
+- **No bar above the room (owner, v3).** The route flag host=hub gives the page body.mp-onhub (routes/manipulatives.js),
+  and public/css/manipulatives.css hides the room's own bar (still there to be pressed), opens its menus above the dock,
+  and makes the palette slim: compact tiles, the "Add a ..." items behind one Add tile, the tools as a grid of icons,
+  the zoom and map at the bottom right, every target at least 40px. The room's controls are in the Hub's dock, which
+  presses the room's own buttons through the same-origin frame: the tool's chip (live dot and name: Switch tool, Full
+  page, and what does not fit), Hands with how many are up, Bring everyone to me, the room's steps when it has 2+, More
+  (the room's ⋯ menu, its End session hidden), Start class or End class, and **End, back to desks** pinned at the end.
+  Each part of the room's page the dock reads is looked up every time, and a dock item whose part is missing is left
+  out (the selectors are listed at the top of homeroom-classroom.js); the hands count is the digits in the room's own
+  label, in any script.
+- **The view** is fitted to the room's teacher's area on start, and every time on a phone, with the room's own wheel
+  (Ctrl+wheel zooms around a point, a plain wheel pans: manip.js wheelMove), so no hook was needed.
+- **Ending.** End, back to desks asks first, then takes the tool off every desk through the existing remove route (its
+  room ends; everyone's work is kept, as for any ended room) and the desks come back. A second tool started while one
+  runs asks first and swaps (one room per class). The layer opens again when the Hub loads while a whole-class tool
+  room runs, and closes by itself when the room ends anywhere else (End class, End session on the Manipulatives page).
+- **The projector** shows the room's teacher's area large and read-only (services/homeroom-tools.js classRoomView: no
+  deck position, no answer keys, never a student's square), drawn by the tool's own code (manip.js readOnlyBoard).
+- **Figures on the class screen.** Figures has no live room, so the honest equivalent: tapping Figures offers **Show on
+  my screen**, a picker of the teacher's own worksheets and tests, and the board region shows one question at a time,
+  full size, with Back, Next, Show answer (the teacher's), Hand out (Figures' own Assign to class, asked first, no dates)
+  and Close, back to desks. What is shown is kept with the class (homeroom_rooms.present, migration 0156;
+  services/homeroom-present.js), so a reload shows it again and the projector shows the same question large: the figure
+  as a student may see it (the parts the teacher hid left out, its data-* attributes removed), the answer only once the
+  teacher shows it.
+- **Search:** every Manipulatives tool and its practice carries the subject math, so "math" (and the page's word for it)
+  finds them. The drawer's sticky search row now covers the scroll box's padding above and beside it, in the drawer and
+  in the phone's sheet, so no card shows around it.
+- The chat: the prompt's Hub paragraph, Where things are, and a new how-to, hub-tool-start.

@@ -878,3 +878,51 @@ main.rm-main .fg-back{margin-bottom:0}
   .mp-inhr .mp-probc:not(.open) .mp-probok,.mp-inhr .mp-probc:not(.open) .mp-probno{padding:4px 8px;font-size:.9rem;display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden}
   .mp-inhr .mp-probc.open{position:absolute;left:0;right:0;top:0;z-index:40;max-height:calc(100vh - 24px);overflow:auto;box-shadow:var(--shadow-lg)}
 }
+
+/* The class's live room as its host inside the Hub (?in=hr&host=hub: body.mp-onhub; docs/decisions.md "Hub: Start with
+   my class"). The room fills the Hub's board and its controls (Hands, Bring everyone to me, the ⋯ menu, the steps) are
+   in the Hub's dock (public/js/homeroom-classroom.js presses the room's own buttons), so the room's bar is hidden (still
+   there to be pressed) and its menus open above the dock. The palette is a slim column of compact tiles: the "Add a ..."
+   items behind one Add tile (the Hub names it: data-hradd, and makes it focusable so a tap opens it), the tools as a
+   grid of icons (their names kept for screen readers), the zoom and the map at the bottom right. Every target 40px+. */
+.mp-onhub #rm-bar{position:absolute!important;visibility:hidden!important;height:0!important;padding:0!important;overflow:hidden!important}
+.mp-onhub #rm{--rm-bar-h:0px!important}
+.mp-onhub .rm-menu,.mp-onhub .rm-handlist{top:auto!important;bottom:104px!important;right:16px!important;max-height:calc(100% - 120px)!important}
+.mp-onhub .rm-menu-foot{display:none!important}
+.mp-onhub .rm-banner{top:12px!important}
+.mp-onhub .rm-pal .mp-cap,.mp-onhub .rm-pal .rm-palhow{display:none!important}
+.mp-onhub .rm-pal .mp-palette{display:flex!important;flex-direction:column!important;gap:6px!important;margin:0 0 8px!important;overflow:visible!important}
+.mp-onhub .rm-pal .mp-pal{width:100%!important;min-height:44px!important;height:44px;padding:0 8px!important;gap:8px!important;font-size:14px!important;line-height:1!important;white-space:nowrap!important;justify-content:flex-start!important;flex:none!important}
+.mp-onhub .rm-pal .mp-pal>span:not(.mp-sw):not(.mp-plus){overflow:hidden;text-overflow:ellipsis}
+.mp-onhub .rm-pal .mp-swv{min-width:32px;height:30px;font-size:.72rem}
+.mp-onhub .rm-pal .mp-palette[data-hradd]{position:relative;height:44px;border-radius:12px;outline:0}
+.mp-onhub .rm-pal .mp-palette[data-hradd]:focus-visible::before{outline:3px solid var(--focus,#1E88E5);outline-offset:2px}
+.mp-onhub .rm-pal .mp-palette[data-hradd]::before{content:"+ " attr(data-hradd) "  \25BE";display:flex;align-items:center;height:44px;padding:0 12px;border:2px dashed var(--line);border-radius:12px;font:800 14px var(--font);white-space:pre;cursor:pointer;color:var(--text)}
+.mp-onhub .rm-pal .mp-palette[data-hradd]>.mp-pal.add{display:none!important}
+.mp-onhub .rm-pal .mp-palette[data-hradd]:is(:hover,:focus-within){z-index:5;height:auto}
+.mp-onhub .rm-pal .mp-palette[data-hradd]:is(:hover,:focus-within)>.mp-pal.add{display:flex!important;position:relative;width:100%!important;background:var(--card)}
+.mp-onhub .rm-pal .mp-toolsrow{display:grid!important;grid-template-columns:repeat(3,40px);gap:6px!important;margin:4px 0 0!important;justify-content:space-between}
+.mp-onhub .rm-pal .mp-toolsrow .mp-tbtn{font-size:0!important;gap:0!important;width:40px!important;height:40px;min-height:40px!important;padding:0!important;justify-content:center!important;min-width:0!important}
+.mp-onhub .rm-pal .mp-toolsrow .mp-tbtn>span{position:absolute!important;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.mp-onhub .rm-pal .mp-toolsrow .mp-tglyph{font-size:17px}
+.mp-onhub .rm-pal .mp-toolsrow .rm-phoneonly{display:none!important}
+.mp-onhub .rm-pal .rm-settings{margin-top:8px}
+.mp-onhub .rm-pal .rm-settings .mp-set>span{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+.mp-onhub .rm-pal .rm-settings select{min-height:40px;font-size:13px}
+@media (min-width:900px){
+  .mp-onhub .rm-pal{width:160px!important;padding:8px!important;top:12px!important;left:12px!important;max-height:calc(100% - 112px)!important;overflow:visible!important}
+  .mp-onhub .rm-pal .mp-palette[data-hradd]:is(:hover,:focus-within){position:absolute;left:0;top:0;width:248px;padding:4px;background:var(--card);border-radius:14px;box-shadow:var(--shadow-lg)}
+  .mp-onhub .rm-zoomdesk{left:auto!important;right:12px!important;bottom:104px!important}
+  .mp-onhub .rm-minifloat{right:12px!important;bottom:160px!important;top:auto!important}
+}
+@media (max-width:899px){
+  .mp-onhub .rm-pal{position:fixed!important;top:auto!important;padding:6px!important;bottom:6px!important;left:6px!important;right:6px!important;display:flex;align-items:center;gap:6px;overflow-x:auto!important;overflow-y:visible!important}
+  .mp-onhub .rm-pal .mp-palette{flex-direction:row!important;margin:0!important;flex:none!important}
+  .mp-onhub .rm-pal .mp-pal{width:auto!important}
+  .mp-onhub .rm-pal .mp-pal.piece>span:not(.mp-sw){display:none}
+  .mp-onhub .rm-pal .mp-palette[data-hradd]::before{content:"+ " attr(data-hradd)}
+  .mp-onhub .rm-pal .mp-palette[data-hradd]:is(:hover,:focus-within){position:fixed;left:6px;right:6px;bottom:70px;flex-direction:column!important;padding:6px;background:var(--card);border-radius:14px;box-shadow:var(--shadow-lg)}
+  .mp-onhub .rm-pal .mp-toolsrow{display:flex!important;flex:none;margin:0!important}
+  .mp-onhub .rm-minifloat{top:12px!important}
+  .mp-onhub .rm-menu,.mp-onhub .rm-handlist{bottom:70px!important;right:8px!important}
+}

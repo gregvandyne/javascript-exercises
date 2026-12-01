@@ -144,6 +144,15 @@ export const HELP = Object.freeze({
     step('Tap {b:js.homeroom.hub.rail.lessons} on the rail. It has just one search box: type a name, a subject (math), a grade (grade 3, 3rd or g3), or live, tools, my, board or lesson plan. Every word must match, like math grade 3. My library there has what you made: your activities, sets, lesson plans and quiz sets, and your saved boards and worksheets, which open with {b:myLibrary.act.open}.'),
     step('Tap an activity, then a desk, a group or {b:js.homeroom.ho.wholeClass}, or drag it there. {b:homeroom.multi.select} picks several at once.'),
   ] },
+  // Teaching tools on the board (docs/decisions.md "Hub: Start with my class"): a Manipulatives tool started with the whole
+  // class makes the board its live room (every desk gets it); its controls are in the dock; Figures shows a worksheet.
+  'hub-tool-start': { title: 'Use a teaching tool with the whole class in the Hub', need: 'class', when: 'hub', steps: [
+    step('Open {link}.', 'hub', 'your class\'s Hub'),
+    step('Tap {b:js.homeroom.hub.rail.lessons} on the rail, find a Manipulatives tool (type tools or its name) and tap it. Tap {b:js.homeroom.tool.start}: your board becomes the tool\'s room and every desk gets it, each student in their own square. To give it to a group or one desk instead, tap that group or desk.'),
+    step('The dock at the foot of the board runs the room: the tool\'s name ({b:js.homeroom-classroom.switchTool} and {b:js.homeroom-classroom.fullPage}), {b:js.homeroom-classroom.hands}, {b:js.homeroom-classroom.bring}, the steps when the board has them, and {b:js.homeroom.hub.more} for the room\'s settings. The projector shows your teacher\'s area.'),
+    step('When you are done, tap {b:js.homeroom-classroom.endBack} and say yes: the tool leaves every desk, everyone\'s work is saved, and the desks come back.'),
+    step('For Figures, tap it and then {b:js.homeroom.tool.figShow}, pick a worksheet, and go through it with Next. {b:js.homeroom-figscreen.showAnswer} shows the answer on the projector too; {b:js.homeroom-figscreen.handOut} gives it to every desk to answer.'),
+  ] },
   'hub-seats': { title: 'Arrange seats in the Hub', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),
     step('Tap {b:js.homeroom.hub.rail.seats} on the rail down the side.'),

@@ -2550,6 +2550,14 @@
         "handed": "Distribué",
         "see": "Voir ce qui est distribué",
         "count": "{count, plural, one {# activité} other {# activités}}"
+      },
+      "tool": {
+        "start": "Commencer avec ma classe",
+        "startLead": "Votre tableau devient la salle et chaque bureau la reçoit. Ou touchez un bureau, ou distribuez à un groupe.",
+        "orHand": "ou touchez un bureau, ou distribuez à",
+        "openFull": "Ouvrir en pleine page",
+        "figShow": "Afficher sur mon écran",
+        "figLead": "Affichez une de vos fiches sur l'écran de la classe, une question à la fois."
       }
     },
     "stories": {
@@ -6912,6 +6920,53 @@
       "undoneLine": "La version {n} a été retirée avec Annuler.",
       "line": "{count, plural, one {Version {n} · # élément · {keyed} avec réponse} other {Version {n} · # éléments · {keyed} avec réponse}}",
       "changeText": "Dans « {title} », "
+    },
+    "homeroom-figscreen": {
+      "label": "Fiche sur l'écran de la classe",
+      "pickTitle": "Afficher une fiche sur votre écran",
+      "pickLead": "La classe voit une question à la fois, en grand. Les réponses restent cachées jusqu'à ce que vous les montriez.",
+      "none": "Vous n'avez pas encore de fiche Figures avec des questions.",
+      "make": "Créer une fiche dans Figures",
+      "untitled": "Fiche sans titre",
+      "questionsN": "{count, plural, one {# question} other {# questions}}",
+      "onScreen": "Sur l'écran de la classe",
+      "questionOf": "Question {i} sur {n}",
+      "back": "Retour",
+      "next": "Suivant",
+      "showAnswer": "Montrer la réponse",
+      "hideAnswer": "Cacher la réponse",
+      "answer": "Réponse : {answer}",
+      "handOut": "Distribuer",
+      "handTitle": "Distribuer {title} ?",
+      "handText": "Toute la classe {class} la reçoit pour répondre sur son appareil. Pas de date limite et les réponses restent cachées ; modifiez cela dans Figures.",
+      "handOk": "Distribuer",
+      "handed": "Distribuée à {class}",
+      "fullPage": "Pleine page",
+      "close": "Fermer, retour aux bureaux"
+    },
+    "homeroom-classroom": {
+      "switchTool": "Changer d'outil",
+      "fullPage": "Pleine page",
+      "hands": "Mains",
+      "handsN": "Mains · {n}",
+      "bring": "Rassembler tout le monde",
+      "bringShort": "Rassembler",
+      "steps": "Étapes",
+      "stepBack": "Étape précédente",
+      "stepNext": "Étape suivante",
+      "endBack": "Terminer, retour aux bureaux",
+      "endShort": "Terminer",
+      "endTitle": "Terminer {tool} pour tout le monde ?",
+      "endText": "{tool} quitte tous les bureaux et votre tableau revient aux bureaux. Le travail de chacun est enregistré.",
+      "endOk": "Terminer pour tout le monde",
+      "swapTitle": "Commencer {next} à la place ?",
+      "swapText": "{tool} est sur tous les bureaux. Commencer {next} le retire des bureaux et le termine. Le travail de chacun est enregistré.",
+      "swapOk": "Commencer {next}",
+      "ended": "{tool} est terminé. Retour aux bureaux.",
+      "add": "Ajouter",
+      "chipLabel": "{tool} : changer d'outil, pleine page et plus",
+      "roomLabel": "{tool} avec toute la classe",
+      "dockLabel": "Commandes de {tool}"
     }
   },
   "favorites": {
@@ -17179,7 +17234,8 @@
       "aideNotYet": "Cette personne n'a pas encore accepté l'invitation : il n'y a rien à renouveler. Vous pouvez retirer l'invitation ou créer un nouveau lien.",
       "noTools": "Les manipulables ne sont pas disponibles pour le moment.",
       "noPlanHere": "Ce plan de cours ne peut pas être distribué dans cette classe.",
-      "planInClass": "Ce plan de cours est déjà dans cette classe. Modifiez-le sur la page de la classe."
+      "planInClass": "Ce plan de cours est déjà dans cette classe. Modifiez-le sur la page de la classe.",
+      "emptySheet": "Cette fiche n'a pas encore de questions."
     },
     "live": "En direct",
     "desk": {

@@ -2550,6 +2550,14 @@
         "handed": "配りました",
         "see": "配布中を見る",
         "count": "{count}件のアクティビティ"
+      },
+      "tool": {
+        "start": "クラスと始める",
+        "startLead": "ボードがそのルームになり、すべての机に配られます。または机をタップするか、グループに配ります。",
+        "orHand": "または机をタップ、または配布先:",
+        "openFull": "全画面で開く",
+        "figShow": "自分の画面に表示",
+        "figLead": "ワークシートを1問ずつクラスの画面に表示します。"
       }
     },
     "stories": {
@@ -6912,6 +6920,53 @@
       "undoneLine": "バージョン {n} は元に戻しました。",
       "line": "{count, plural, other {バージョン {n} · # 問 · 解答あり {keyed}}}",
       "changeText": "「{title}」で、"
+    },
+    "homeroom-figscreen": {
+      "label": "クラスの画面のワークシート",
+      "pickTitle": "ワークシートを画面に表示",
+      "pickLead": "クラスには1問ずつ大きく表示されます。答えは表示するまで隠れたままです。",
+      "none": "問題のあるFiguresのワークシートはまだありません。",
+      "make": "Figuresでワークシートを作る",
+      "untitled": "無題のワークシート",
+      "questionsN": "{count, plural, other {#問}}",
+      "onScreen": "クラスの画面に表示中",
+      "questionOf": "問題 {i} / {n}",
+      "back": "戻る",
+      "next": "次へ",
+      "showAnswer": "答えを表示",
+      "hideAnswer": "答えを隠す",
+      "answer": "答え: {answer}",
+      "handOut": "配布",
+      "handTitle": "{title}を配布しますか?",
+      "handText": "{class}の全員が自分の端末で答えられるように受け取ります。締め切りはなく、答えは隠れたままです。変更はFiguresで行えます。",
+      "handOk": "配布",
+      "handed": "{class}に配布しました",
+      "fullPage": "全画面",
+      "close": "閉じて机に戻る"
+    },
+    "homeroom-classroom": {
+      "switchTool": "ツールを切り替え",
+      "fullPage": "全画面",
+      "hands": "挙手",
+      "handsN": "挙手 · {n}",
+      "bring": "全員を自分のところへ",
+      "bringShort": "集める",
+      "steps": "ステップ",
+      "stepBack": "前のステップ",
+      "stepNext": "次のステップ",
+      "endBack": "終了して机に戻る",
+      "endShort": "終了",
+      "endTitle": "全員の{tool}を終了しますか?",
+      "endText": "{tool}はすべての机から外れ、ボードは机の表示に戻ります。全員の作業は保存されます。",
+      "endOk": "全員分を終了",
+      "swapTitle": "代わりに{next}を始めますか?",
+      "swapText": "{tool}は今すべての机にあります。{next}を始めると机から外れて終了します。全員の作業は保存されます。",
+      "swapOk": "{next}を始める",
+      "ended": "{tool}は終了しました。机の表示に戻ります。",
+      "add": "追加",
+      "chipLabel": "{tool}: ツールの切り替え、全画面など",
+      "roomLabel": "クラス全員で{tool}",
+      "dockLabel": "{tool}の操作"
     }
   },
   "favorites": {
@@ -17179,7 +17234,8 @@
       "aideNotYet": "まだ招待を受けていないため、更新できるものはありません。招待を取り消すか、新しいリンクを作れます。",
       "noTools": "操作教材は今は使えません。",
       "noPlanHere": "この授業計画はこのクラスでは配れません。",
-      "planInClass": "この授業計画はすでにこのクラスにあります。クラスのページで変更してください。"
+      "planInClass": "この授業計画はすでにこのクラスにあります。クラスのページで変更してください。",
+      "emptySheet": "そのワークシートにはまだ問題がありません。"
     },
     "live": "ライブ",
     "desk": {

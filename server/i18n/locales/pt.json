@@ -2551,6 +2551,14 @@
         "handed": "Distribuído",
         "see": "Ver o que foi distribuído",
         "count": "{count, plural, one {# atividade} other {# atividades}}"
+      },
+      "tool": {
+        "start": "Começar com a minha turma",
+        "startLead": "O seu quadro vira a sala e cada mesa recebe a ferramenta. Ou toque numa mesa, ou entregue a um grupo.",
+        "orHand": "ou toque numa mesa, ou entregue a",
+        "openFull": "Abrir página inteira",
+        "figShow": "Mostrar no meu ecrã",
+        "figLead": "Mostre uma das suas fichas no ecrã da turma, uma pergunta de cada vez."
       }
     },
     "stories": {
@@ -6913,6 +6921,53 @@
       "undoneLine": "A versão {n} foi retirada com Desfazer.",
       "line": "{count, plural, one {Versão {n} · # item · {keyed} com resposta} other {Versão {n} · # itens · {keyed} com resposta}}",
       "changeText": "Em “{title}”, "
+    },
+    "homeroom-figscreen": {
+      "label": "Ficha no ecrã da turma",
+      "pickTitle": "Mostrar uma ficha no seu ecrã",
+      "pickLead": "A turma vê uma pergunta de cada vez, em tamanho grande. As respostas ficam escondidas até as mostrar.",
+      "none": "Ainda não tem fichas do Figures com perguntas.",
+      "make": "Criar uma ficha no Figures",
+      "untitled": "Ficha sem título",
+      "questionsN": "{count, plural, one {# pergunta} other {# perguntas}}",
+      "onScreen": "No ecrã da turma",
+      "questionOf": "Pergunta {i} de {n}",
+      "back": "Voltar",
+      "next": "Seguinte",
+      "showAnswer": "Mostrar resposta",
+      "hideAnswer": "Esconder resposta",
+      "answer": "Resposta: {answer}",
+      "handOut": "Entregar",
+      "handTitle": "Entregar {title}?",
+      "handText": "Todos em {class} recebem a ficha para responder no seu dispositivo. Não tem data de entrega e as respostas ficam escondidas; mude isso no Figures.",
+      "handOk": "Entregar",
+      "handed": "Entregue a {class}",
+      "fullPage": "Página inteira",
+      "close": "Fechar, voltar às mesas"
+    },
+    "homeroom-classroom": {
+      "switchTool": "Trocar ferramenta",
+      "fullPage": "Página inteira",
+      "hands": "Mãos",
+      "handsN": "Mãos · {n}",
+      "bring": "Trazer todos até mim",
+      "bringShort": "Trazer até mim",
+      "steps": "Passos",
+      "stepBack": "Passo anterior",
+      "stepNext": "Passo seguinte",
+      "endBack": "Terminar, voltar às mesas",
+      "endShort": "Terminar",
+      "endTitle": "Terminar {tool} para todos?",
+      "endText": "{tool} sai de todas as mesas e o seu quadro volta às mesas. O trabalho de todos fica guardado.",
+      "endOk": "Terminar para todos",
+      "swapTitle": "Começar {next} em vez disso?",
+      "swapText": "{tool} está agora em todas as mesas. Começar {next} tira-a das mesas e termina-a. O trabalho de todos fica guardado.",
+      "swapOk": "Começar {next}",
+      "ended": "{tool} terminou. De volta às mesas.",
+      "add": "Adicionar",
+      "chipLabel": "{tool}: trocar ferramenta, página inteira e mais",
+      "roomLabel": "{tool} com a turma toda",
+      "dockLabel": "Controlos de {tool}"
     }
   },
   "favorites": {
@@ -17181,7 +17236,8 @@
       "aideNotYet": "O convite ainda não foi aceito, então não há nada para renovar. Você pode remover o convite ou criar um novo link.",
       "noTools": "Os materiais manipuláveis não estão disponíveis agora.",
       "noPlanHere": "Esse plano de aula não pode ser distribuído nesta turma.",
-      "planInClass": "Este plano de aula já está nesta turma. Altere-o na página da turma."
+      "planInClass": "Este plano de aula já está nesta turma. Altere-o na página da turma.",
+      "emptySheet": "Essa ficha ainda não tem perguntas."
     },
     "live": "Ao vivo",
     "desk": {

@@ -2551,6 +2551,14 @@
         "handed": "Distribuito",
         "see": "Vedi cosa è assegnato",
         "count": "{count, plural, one {# attività} other {# attività}}"
+      },
+      "tool": {
+        "start": "Inizia con la mia classe",
+        "startLead": "La tua lavagna diventa la stanza e ogni banco lo riceve. Oppure tocca un banco o distribuiscilo a un gruppo.",
+        "orHand": "oppure tocca un banco, o distribuisci a",
+        "openFull": "Apri a pagina intera",
+        "figShow": "Mostra sul mio schermo",
+        "figLead": "Mostra una delle tue schede sullo schermo della classe, una domanda alla volta."
       }
     },
     "stories": {
@@ -6913,6 +6921,53 @@
       "undoneLine": "La versione {n} è stata ritirata con Annulla.",
       "line": "{count, plural, one {Versione {n} · # elemento · {keyed} con soluzione} other {Versione {n} · # elementi · {keyed} con soluzione}}",
       "changeText": "In «{title}», "
+    },
+    "homeroom-figscreen": {
+      "label": "Scheda sullo schermo della classe",
+      "pickTitle": "Mostra una scheda sul tuo schermo",
+      "pickLead": "La classe vede una domanda alla volta, a tutto schermo. Le risposte restano nascoste finché non le mostri.",
+      "none": "Non hai ancora schede di Figures con domande.",
+      "make": "Crea una scheda in Figures",
+      "untitled": "Scheda senza titolo",
+      "questionsN": "{count, plural, one {# domanda} other {# domande}}",
+      "onScreen": "Sullo schermo della classe",
+      "questionOf": "Domanda {i} di {n}",
+      "back": "Indietro",
+      "next": "Avanti",
+      "showAnswer": "Mostra risposta",
+      "hideAnswer": "Nascondi risposta",
+      "answer": "Risposta: {answer}",
+      "handOut": "Distribuisci",
+      "handTitle": "Distribuire {title}?",
+      "handText": "Tutti in {class} la ricevono da completare sul proprio dispositivo. Non ha scadenza e le risposte restano nascoste; cambialo in Figures.",
+      "handOk": "Distribuisci",
+      "handed": "Distribuita a {class}",
+      "fullPage": "Pagina intera",
+      "close": "Chiudi, torna ai banchi"
+    },
+    "homeroom-classroom": {
+      "switchTool": "Cambia strumento",
+      "fullPage": "Pagina intera",
+      "hands": "Mani",
+      "handsN": "Mani · {n}",
+      "bring": "Porta tutti da me",
+      "bringShort": "Porta da me",
+      "steps": "Passaggi",
+      "stepBack": "Passaggio precedente",
+      "stepNext": "Passaggio successivo",
+      "endBack": "Termina, torna ai banchi",
+      "endShort": "Termina",
+      "endTitle": "Terminare {tool} per tutti?",
+      "endText": "{tool} esce da tutti i banchi e la lavagna torna ai banchi. Il lavoro di tutti viene salvato.",
+      "endOk": "Termina per tutti",
+      "swapTitle": "Iniziare {next} invece?",
+      "swapText": "{tool} è ora su tutti i banchi. Iniziare {next} lo toglie dai banchi e lo termina. Il lavoro di tutti viene salvato.",
+      "swapOk": "Inizia {next}",
+      "ended": "{tool} è terminato. Di nuovo ai banchi.",
+      "add": "Aggiungi",
+      "chipLabel": "{tool}: cambia strumento, pagina intera e altro",
+      "roomLabel": "{tool} con tutta la classe",
+      "dockLabel": "Comandi di {tool}"
     }
   },
   "favorites": {
@@ -17180,7 +17235,8 @@
       "aideNotYet": "Non ha ancora accettato l'invito, quindi non c'è niente da rinnovare. Puoi togliere l'invito o creare un nuovo link.",
       "noTools": "I materiali manipolativi non sono disponibili al momento.",
       "noPlanHere": "Questo piano di lezione non si può distribuire in questa classe.",
-      "planInClass": "Questo piano di lezione è già in questa classe. Modificalo nella pagina della classe."
+      "planInClass": "Questo piano di lezione è già in questa classe. Modificalo nella pagina della classe.",
+      "emptySheet": "Questa scheda non ha ancora domande."
     },
     "live": "In diretta",
     "desk": {

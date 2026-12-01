@@ -219,10 +219,13 @@ test('the catalog: search, subjects and grade on a laptop, the phone\'s sheet; a
   const k = await T.page.$$eval('#hr-panel [data-cgroup^="s-"] .hr-items > li:not([hidden]) .hr-itemt', l => l.map(x => x.textContent.trim()));
   assert.ok(!k.includes('Atlas Quest') && !k.includes('Sum Racer'), `Kindergarten: ${k}`);
   await T.page.fill('#hr-cq', '');
-  // a tool from the catalog to Whole class (the sheet: the teacher's words)
+  // a tool from the catalog to Whole class (the sheet: the teacher's words). The yellow bar offers a tool Start with my
+  // class in place of a Whole class chip (docs/decisions.md "Hub: Start with my class"); the drawer's Whole class still
+  // hands it out through the sheet, leaving the board as it is.
   await T.page.fill('#hr-cq', 'color tiles');
   await T.page.click('[data-hritem="T:manip:color-tiles"]');
-  await T.page.click('.hr-givebar [data-hrto="all"]');
+  assert.equal(await T.page.locator('.hr-givebar [data-hrto="all"]').count(), 0);
+  await T.page.click('#hr-groupchips [data-hrto="all"]');
   await T.page.waitForSelector('.hr-giveform');
   assert.equal(await T.page.locator('.hr-giveform [data-seg="grade"]').count(), 0, 'a tool: open practice');
   await T.page.fill('#hr-ins', 'Make a 3 by 4 rectangle.');

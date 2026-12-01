@@ -96,9 +96,13 @@ router.get('/manipulatives', (req, res) => {
   const embed = req.query.in === 'hr' && req.headers['sec-fetch-dest'] === 'iframe';
   if (embed) { res.set('Content-Security-Policy', String(res.get('Content-Security-Policy') || '').replace("frame-ancestors 'none'", "frame-ancestors 'self'")); res.removeHeader('X-Frame-Options'); }
   // "← Teaching tools" for school staff (routes/figures.js teachingTools), and the way to these boards in My library.
+  // (and ?host=hub: the class's room opened as its host filling the Hub's board, its controls in the Hub's dock: the room's
+  // own bar is hidden and its palette made slim, public/css/manipulatives.css .mp-onhub; docs/decisions.md "Hub: Start
+  // with my class")
+  const onHub = embed && req.query.host === 'hub';
   const tools = embed ? '' : teachingTools(req);
   page(req, res, {
-    title: t('manip.title'), active: null, head: tools ? raw(`${CSS}<link rel="stylesheet" href="/css/figures.css?v=${VERSION}">`) : CSS, scripts: ['/js/manip.js'], i18n: ['js.manip-room', 'js.manip-chat', 'js.board-ann', 'js.manip-task-play', 'js.manip-task-list'], bodyClass: embed ? 'manip-page mp-inhr' : 'manip-page', ...(embed ? { bare: true } : {}),
+    title: t('manip.title'), active: null, head: tools ? raw(`${CSS}<link rel="stylesheet" href="/css/figures.css?v=${VERSION}">`) : CSS, scripts: ['/js/manip.js'], i18n: ['js.manip-room', 'js.manip-chat', 'js.board-ann', 'js.manip-task-play', 'js.manip-task-list'], bodyClass: embed ? `manip-page mp-inhr${onHub ? ' mp-onhub' : ''}` : 'manip-page', ...(embed ? { bare: true } : {}),
     body: html`${tools}${embed ? '' : libLink(req)}${jsonData('page-data', { role: req.manipRole, uid: req.user.id, ...(embed ? { embed: 'hr' } : {}), ...(req.manipRole === 'host' && !M.canDraft(req.user) ? { draftPlan: { href: planLink(req.user, M.on()) || '' } } : {}) })}
       <div id="manip" class="manip" data-role="${req.manipRole}"><p class="muted">${t('manip.loading')}</p></div>`,
   });

@@ -1721,6 +1721,9 @@ export const MIGRATIONS = [
   // never a student's name); target: whole-class points to reach; base: the class's points when it was set (progress
   // counts from there); reached: when the teacher marked it reached (0 until then).
   ['0155_dash_class_goal', `ALTER TABLE dash_class ADD COLUMN goal TEXT NOT NULL DEFAULT '';`],
+  // Hub: Figures on the class screen (docs/decisions.md "Hub: Start with my class"; services/homeroom-present.js).
+  // homeroom_rooms.present: JSON { ws, item, ans, by, at } (the teacher's worksheet, its question, the answer shown) or ''.
+  ['0156_homeroom_present', `ALTER TABLE homeroom_rooms ADD COLUMN present TEXT NOT NULL DEFAULT '';`],
 ];
 
 /** 0151 (also services/homeroom-aides.js): the end of an aide's term that starts at `at`, the same day one year later

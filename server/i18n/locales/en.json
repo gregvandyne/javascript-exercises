@@ -2610,6 +2610,14 @@
         "handed": "Handed out",
         "see": "See what's assigned",
         "count": "{count, plural, one {# activity} other {# activities}}"
+      },
+      "tool": {
+        "start": "Start with my class",
+        "startLead": "Your board becomes the room and every desk gets it. Or tap a desk, or hand it out to a group.",
+        "orHand": "or tap a desk, or hand out to",
+        "openFull": "Open full page",
+        "figShow": "Show on my screen",
+        "figLead": "Show one of your worksheets on the class screen, one question at a time."
       }
     },
     "stories": {
@@ -7868,6 +7876,53 @@
       "undoneLine": "Version {n} was taken back with Undo.",
       "line": "{count, plural, one {Version {n} · # item · {keyed} with answer keys} other {Version {n} · # items · {keyed} with answer keys}}",
       "changeText": "In “{title}”, "
+    },
+    "homeroom-figscreen": {
+      "label": "Worksheet on the class screen",
+      "pickTitle": "Show a worksheet on your screen",
+      "pickLead": "The class sees one question at a time, full size. Answers stay hidden until you show them.",
+      "none": "You have no Figures worksheets with questions yet.",
+      "make": "Make a worksheet in Figures",
+      "untitled": "Untitled worksheet",
+      "questionsN": "{count, plural, one {# question} other {# questions}}",
+      "onScreen": "On the class screen",
+      "questionOf": "Question {i} of {n}",
+      "back": "Back",
+      "next": "Next",
+      "showAnswer": "Show answer",
+      "hideAnswer": "Hide answer",
+      "answer": "Answer: {answer}",
+      "handOut": "Hand out",
+      "handTitle": "Hand out {title}?",
+      "handText": "Everyone in {class} gets it to answer on their device. It has no due date and its answers stay hidden; change that in Figures.",
+      "handOk": "Hand out",
+      "handed": "Handed out to {class}",
+      "fullPage": "Full page",
+      "close": "Close, back to desks"
+    },
+    "homeroom-classroom": {
+      "switchTool": "Switch tool",
+      "fullPage": "Full page",
+      "hands": "Hands",
+      "handsN": "Hands · {n}",
+      "bring": "Bring everyone to me",
+      "bringShort": "Bring to me",
+      "steps": "Steps",
+      "stepBack": "Step back",
+      "stepNext": "Next step",
+      "endBack": "End, back to desks",
+      "endShort": "End",
+      "endTitle": "End {tool} for everyone?",
+      "endText": "{tool} comes off every desk and your board goes back to the desks. Everyone's work is saved.",
+      "endOk": "End for everyone",
+      "swapTitle": "Start {next} instead?",
+      "swapText": "{tool} is on every desk now. Starting {next} takes it off the desks and ends it. Everyone's work is saved.",
+      "swapOk": "Start {next}",
+      "ended": "{tool} has ended. Back to the desks.",
+      "add": "Add",
+      "chipLabel": "{tool}: Switch tool, Full page and more",
+      "roomLabel": "{tool} with the whole class",
+      "dockLabel": "{tool} controls"
     }
   },
   "favorites": {
@@ -18640,7 +18695,8 @@
       "noAsk": "Your teacher isn't asking to see your screen right now.",
       "aideNotYet": "They haven't accepted the invite yet, so there's nothing to renew. You can remove the invite or make a new link.",
       "noPlanHere": "That lesson plan can't be handed out in this class.",
-      "planInClass": "This lesson plan is already in this class. Change it on the class page."
+      "planInClass": "This lesson plan is already in this class. Change it on the class page.",
+      "emptySheet": "That worksheet has no questions yet."
     },
     "live": "Live",
     "desk": {
