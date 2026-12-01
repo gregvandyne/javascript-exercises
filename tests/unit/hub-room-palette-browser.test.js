@@ -96,6 +96,11 @@ test('the room\'s palette is never under the room dock or the chat bubble: 1280 
     // (the dock's More stays in view, never cut off by its scrolling middle: the staging recheck of #822, 1024 with the drawer)
     const more = await page.evaluate(() => { const b = document.querySelector('#hr-roomdock [data-rd="more"]'); if (!b) return 'none'; const r = b.getBoundingClientRect(), x = r.left + r.width / 2, y = r.top + r.height / 2, h = document.elementFromPoint(x, y); return h && b.contains(h) ? 'top' : `hidden:${h && (h.id || h.className)}`; });
     assert.equal(more, 'top', `${tag}: the dock's More in view`);
+    // (and nothing in the dock runs under More: the staging recheck of #824 found Bring everyone to me under it)
+    const under = await page.evaluate(() => { const m = document.querySelector('#hr-roomdock [data-rd="more"]'), sc = document.querySelector('#hr-roomdock .hr-dockscroll'); if (!m || !sc) return null; const M = m.getBoundingClientRect(), S = sc.getBoundingClientRect(); return { scRight: Math.round(S.right), moreLeft: Math.round(M.left), cls: [...document.querySelectorAll('#hr-roomdock > *')].map(e => `${e.className}:${Math.round(e.getBoundingClientRect().left)}-${Math.round(e.getBoundingClientRect().right)}`).join(' | ') }; });
+    // (with the drawer open at 1024 the dock's middle fits without scrolling: Bring everyone to me was half under More)
+    if (tag === '1024-drawer') assert.equal(await page.evaluate(() => { const sc = document.querySelector('#hr-roomdock .hr-dockscroll'); return sc.scrollWidth <= sc.clientWidth + 2 || JSON.stringify([sc.scrollWidth, sc.clientWidth, [...sc.children].map(e => (e.dataset.rd || e.dataset.hr || e.className) + ':' + Math.round(e.getBoundingClientRect().width)), document.getElementById('hr-roomdock').getBoundingClientRect().width]); }), true, `${tag}: the dock's middle fits`);
+    if (under) assert.ok(under.scRight <= under.moreLeft + 1, `${tag}: the dock's scrolling part ends before More (${JSON.stringify(under)})`);
     const hits = await paletteHits(page);
     assert.ok(hits.length >= 8, `${tag}: the palette's items (${hits.length})`);
     assert.deepEqual(hits.filter(h => !h.endsWith(': top')), [], `${tag}: every palette item on top`);
