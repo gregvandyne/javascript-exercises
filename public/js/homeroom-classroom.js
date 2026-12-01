@@ -113,7 +113,16 @@ export function classRoom(ctx) {
     if (S.compact === 2 && over()) { S.compact = 3; S.dock.innerHTML = dockHtml(S.compact); }
     S.dock.classList.toggle('hr-rdicons', S.compact > 2);
     if (f) S.dock.querySelector(`[data-rd="${f}"], [data-hr="${f}"]`)?.focus();
+    S.fitW = S.dock.clientWidth;
     inset();
+  }
+  /** Every second while the room shows (see show): fit the dock again when its width moved since the last fit, or its
+   *  middle still runs under More. The staging recheck of #827 found the dock unfitted at 1024 after the drawer opened,
+   *  though a window resize fixed it at once: neither the observer nor transitionend caught the dock's last width. */
+  function tick() {
+    const sc = S.dock?.querySelector('.hr-dockscroll');
+    if (S.dock && (S.dock.clientWidth !== S.fitW || (sc && S.compact < 3 && sc.scrollWidth > sc.clientWidth + 2))) renderDock();
+    else inset();
   }
 
   // ---------------------------------------------------------------- what sits over the frame
@@ -208,7 +217,7 @@ export function classRoom(ctx) {
     // (the bubble also moves without telling: minimized to its pill it slides to just above the dock once the Hub has
     // laid out again; the staging recheck of #822 found the pill over the strip's end. So measure again every second
     // while the room shows: a few rectangles, the variables written only when they change)
-    clearInterval(S.insetI); clearTimeout(S.refitT); S.insetI = setInterval(inset, 1000);
+    clearInterval(S.insetI); clearTimeout(S.refitT); S.insetI = setInterval(tick, 1000);
     if (window.ResizeObserver) { const o = new ResizeObserver(inset); o.observe(dock); o.observe(el); S.hostObs.push(o); }
     // (the room's width changes with the drawer, not the window: fit the dock again then, so a narrow room gets the
     // compact dock at once. The staging recheck of #826 found it re-fitted only on the next redraw. The room's size
