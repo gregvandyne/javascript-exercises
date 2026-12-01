@@ -45,19 +45,27 @@ router.get('/robots.txt', (req, res) => {
 });
 
 const day = ms => new Date(ms).toISOString().slice(0, 10);
-/** Official launch games that anyone may open now, most played first. */
-export const launchGames = () => q.all(`SELECT g.slug, g.l10n, g.updated_at, g.published_at FROM games g JOIN users u ON u.id=g.owner_id
+/** Official launch games that anyone may open now, most played first. version_at: when the published page's HTML was
+ *  made (a new version only when it changed); content_at: when its words last changed (scripts/import-game.js). */
+export const launchGames = () => q.all(`SELECT g.slug, g.l10n, g.updated_at, g.published_at, g.content_at,
+  (SELECT v.created_at FROM game_versions v WHERE v.id=g.published_version_id) version_at FROM games g JOIN users u ON u.id=g.owner_id
   WHERE ${visibleWhere(null).sql}${NOT_COURSE()} AND g.source='seed' AND u.username=? ORDER BY g.featured DESC, g.plays DESC, g.slug`, ...visibleWhere(null).params, OFFICIAL);
+/** An activity page's real last change, as a time: its published HTML or its words, whichever is later; else when it
+ *  was first published. Never updated_at: the seed touched that on every boot, so every activity looked new each
+ *  deploy. 0 when nothing is known (the entry then takes the stable CONTENT_UPDATED). */
+export const gameChangedAt = g => Math.max(g.version_at || 0, g.content_at || 0) || g.published_at || 0;
+/** The sitemap's lastmod for an activity page: its real last change, or the site's stable content date. */
+export const gameLastmod = g => { const at = gameChangedAt(g); return at ? day(at) : CONTENT_UPDATED; };
 
 /** Every indexable page: { path, langs, lastmod, images }. */
 export function sitemapEntries() {
   const list = launchGames();
   // The courses only while COURSES is on, and the subject pages that still have a game (services/game-focus.js).
   const courses = !coursesHidden();
-  const newest = list.reduce((m, g) => Math.max(m, g.updated_at || 0, g.published_at || 0), 0);
+  const newest = list.reduce((m, g) => Math.max(m, gameChangedAt(g)), 0);
   const out = [
     // "/" is the teacher landing page for search engines (routes/landing.js); its words are under landing.*.
-    { path: '/', langs: landingAtRoot() ? langsWithKey('landing.hero.h1') : langsWithKey('home.intro.heading'), lastmod: landingAtRoot() ? CONTENT_UPDATED : newest ? day(newest) : null, images: landingAtRoot() ? ['/og/landing.jpg'] : ['/og/site.jpg'] },
+    { path: '/', langs: landingAtRoot() ? langsWithKey('landing.hero.h1') : langsWithKey('home.intro.heading'), lastmod: landingAtRoot() || !newest ? CONTENT_UPDATED : day(newest), images: landingAtRoot() ? ['/og/landing.jpg'] : ['/og/site.jpg'] },
     { path: '/teachers', langs: langsWithKey('teachers.h1'), lastmod: CONTENT_UPDATED, images: ['/og/teachers.jpg'] },
     ...(liveOn() ? [{ path: '/teachers/live', langs: langsWithKey('teachersLive.h1'), lastmod: CONTENT_UPDATED, images: [fs.existsSync(new URL('../../public/og/teachers-live.jpg', import.meta.url)) ? '/og/teachers-live.jpg' : '/og/teachers.jpg'] }] : []),
     // The CS Quest program page (routes/cs-quest.js): English-first copy under teachers.cs.*, so hreflang lists only the languages that have it.
@@ -72,9 +80,10 @@ export function sitemapEntries() {
     ...openHubs(HUBS).map(h => ({ path: `/learn/${h.slug}`, langs: langsWithKey(`learn.hubs.${h.key}.h1`), lastmod: CONTENT_UPDATED })),
     ...list.map(g => {
       let l10n = {}; try { l10n = JSON.parse(g.l10n || '{}') || {}; } catch { /* none */ }
-      return { path: `/g/${g.slug}`, langs: Object.keys(l10n), lastmod: day(Math.max(g.updated_at || 0, g.published_at || 0)), images: [`/covers/${g.slug}.jpg`] };
+      return { path: `/g/${g.slug}`, langs: Object.keys(l10n), lastmod: gameLastmod(g), images: [`/covers/${g.slug}.jpg`] };
     }),
-    { path: '/safety', langs: langsWithKey('info.safety.heading') },
+    // Static pages without a date of their own take the site's stable content date, never the time of the request.
+    { path: '/safety', langs: langsWithKey('info.safety.heading'), lastmod: CONTENT_UPDATED },
     // For teachers and schools (routes/trust.js): the research behind learning games, and privacy and compliance.
     { path: '/research', langs: langsWithKey('research.h1'), lastmod: TRUST_UPDATED, images: ['/og/research.jpg'] },
     { path: '/compliance', langs: langsWithKey('compliance.h1'), lastmod: TRUST_UPDATED, images: ['/og/compliance.jpg'] },
@@ -84,8 +93,8 @@ export function sitemapEntries() {
     ...PARENT_GUIDES.map(g => ({ path: `/parents/${g.slug}`, langs: langsWithKey(`parents.${g.key}.h1`), lastmod: CONTENT_UPDATED, images: [`/og/parents-${g.slug}.jpg`] })),
     ...AGES.map(a => ({ path: `/learn/${a.slug}`, langs: langsWithKey(`learn.ages.${a.key}.h1`), lastmod: CONTENT_UPDATED, images: [`/og/ages-${a.min}-${a.max}.jpg`] })),
     { path: '/privacy', lastmod: LEGAL_UPDATED }, { path: '/terms', lastmod: LEGAL_UPDATED }, { path: '/refunds', lastmod: LEGAL_UPDATED },
-    { path: '/sdk/' },
-    ...(billingOn() && config.billingPublic ? [{ path: '/plans', images: ['/og/plans.jpg'] }, { path: '/plans/schools', images: ['/og/plans.jpg'] }] : []),
+    { path: '/sdk/', lastmod: CONTENT_UPDATED },
+    ...(billingOn() && config.billingPublic ? [{ path: '/plans', lastmod: CONTENT_UPDATED, images: ['/og/plans.jpg'] }, { path: '/plans/schools', lastmod: CONTENT_UPDATED, images: ['/og/plans.jpg'] }] : []),
   ];
   return out;
 }
