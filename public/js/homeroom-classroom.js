@@ -61,10 +61,11 @@ export function classRoom(ctx) {
     const rn = b ? (digitsIn(b.textContent) || 0) : 0, n = rn + (hub.n || 0);
     const on = n > 0 || (!!b && b.classList.contains('on'));
     const label = n ? tt('handsN', { n }) : tt('hands');
+    const shown = S.compact > 2 ? (n ? String(n) : '') : label;   // (icons only: just the count)
     const useHub = hub.n > 0 || !b;
     return useHub
-      ? `<button type="button" class="hr-dockb hr-handsbtn${on ? ' hot' : ''}${hub.open ? ' on' : ''}" data-hrpanel="hands" aria-expanded="${!!hub.open}" aria-label="${esc(label)}">${SVG.hands}<span class="hr-dockt">${esc(label)}</span></button>`
-      : db('hands', SVG.hands, label, ` hr-handsbtn${on ? ' hot' : ''}`, `aria-label="${esc(b.getAttribute('aria-label') || b.textContent.trim() || label)}"`);
+      ? `<button type="button" class="hr-dockb hr-handsbtn${on ? ' hot' : ''}${hub.open ? ' on' : ''}" data-hrpanel="hands" aria-expanded="${!!hub.open}" aria-label="${esc(label)}">${SVG.hands}<span class="hr-dockt">${esc(shown)}</span></button>`
+      : db('hands', SVG.hands, shown, ` hr-handsbtn${on ? ' hot' : ''}`, `aria-label="${esc(b.getAttribute('aria-label') || b.textContent.trim() || label)}"`);
   }
   function stepsItem() {
     const d = doc(), box = d && d.querySelector('#rm-bar .rm-steps'); if (!box) return '';
@@ -85,7 +86,7 @@ export function classRoom(ctx) {
     const x = S.x, phone = compact > 1, menu = roomBtn('menu'), hub = hubItems();
     const chip = `<button type="button" class="hr-rdchip" data-rd="chip" aria-haspopup="true" aria-expanded="${S.menu}" aria-label="${esc(tt('chipLabel', { tool: x.title }))}"><i class="hr-rddot" aria-hidden="true"></i>${iconHtml(x.icon, { size: 16 })}${phone ? '' : `<span class="hr-rdname" dir="auto">${esc(x.title)}</span>`}<span aria-hidden="true">▾</span></button>`;
     const small = ctx.phone();
-    const bring = roomBtn('bring') ? db('bring', SVG.bring, phone ? tt('bringShort') : tt('bring'), '', `aria-label="${esc(tt('bring'))}"`) : '';
+    const bring = roomBtn('bring') ? db('bring', SVG.bring, compact ? tt('bringShort') : tt('bring'), '', `aria-label="${esc(tt('bring'))}"`) : '';
     const more = menu ? db('more', SVG.more, ctx.labels.more, menu.getAttribute('aria-expanded') === 'true' ? ' on' : '', `aria-haspopup="true" aria-expanded="${menu.getAttribute('aria-expanded') === 'true'}"`) : '';
     // (More is never in the part that can scroll sideways: it stays in view beside it, the staging recheck of #822
     // found it cut off at 1024 with the drawer open)
@@ -106,6 +107,11 @@ export function classRoom(ctx) {
     const h = dockHtml(S.compact);
     if (S.dock.innerHTML !== h) S.dock.innerHTML = h;
     while (S.compact < 2 && over()) { S.compact++; S.dock.innerHTML = dockHtml(S.compact); }
+    // (still too narrow, e.g. 1024 with the drawer open: Hands and Bring everyone to me show only their icons, Hands
+    // with its count; their full names stay as their labels for screen readers. The recheck of #824 found Bring half
+    // under More there.)
+    if (S.compact === 2 && over()) { S.compact = 3; S.dock.innerHTML = dockHtml(S.compact); }
+    S.dock.classList.toggle('hr-rdicons', S.compact > 2);
     if (f) S.dock.querySelector(`[data-rd="${f}"], [data-hr="${f}"]`)?.focus();
     inset();
   }

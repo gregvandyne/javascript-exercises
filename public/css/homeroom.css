@@ -1900,6 +1900,8 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
    over the room, Start with my class asking before it swaps the tool or loads the board; public/js/homeroom.js) */
 .hr-inroom #hr-givebar.hr-giveroom{z-index:1003}
 .hr-roomdock{z-index:65}
+.hr-roomdock.hr-rdicons .hr-dockscroll .hr-dockb{min-width:48px}
+.hr-roomdock.hr-rdicons .hr-dockscroll [data-rd="bring"] .hr-dockt{display:none}
 .hr-rdchip{flex:none;display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 12px;border-radius:999px;border:2px solid #E8D88A;background:#FFF6CF;color:#141414;font:800 14px var(--font);cursor:pointer;max-width:220px;white-space:nowrap}
 .hr-rdname{overflow:hidden;text-overflow:ellipsis}
 .hr-rddot{flex:none;width:9px;height:9px;border-radius:50%;background:#E53935;box-shadow:0 0 0 3px rgba(229,57,53,.2)}
