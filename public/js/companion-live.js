@@ -16,17 +16,31 @@ import { esc } from '/js/app.js';
 import { iconHtml } from '/js/icons.js';
 
 const ic = (e, size = 18) => iconHtml(e, { size });
-const sel = new Map();   // turn id -> { step, a: the answers so far }
+const sel = new Map();   // the card's id -> { step, a: the answers so far }
+const keyOf = new Map(); // turn id -> the card's id
 let redraw = () => {};
 
+// The answers are kept by the card's own id (the action's plan id, p.id: the same card however the chat is drawn
+// again), and for this tab in sessionStorage, so a redraw or a reload never puts the card's defaults back in place of
+// what the teacher picked (the staging recheck, 1 Dec 2026: the Ready summary read the defaults, not the picks).
+const KEYS = ['classId', 'pick', 'set', 'subject', 'level', 'count', 'max', 'teams', 'scoring', 'share'];
+const saved = key => { try { const v = JSON.parse(sessionStorage.getItem(`oc-lv:${key}`) || 'null'); return v && typeof v === 'object' && v.a ? v : null; } catch { return null; } };
+const save = (key, s) => { try { sessionStorage.setItem(`oc-lv:${key}`, JSON.stringify(s)); } catch { /* this page only */ } };
 /** The card's answers, made once from its defaults (what the AI or the activity card filled in). */
-function stateOf(id, f) {
-  if (!sel.has(id)) {
-    const d = f.def || {};
-    sel.set(id, { step: 0, a: { classId: (f.classes || [])[0] ? f.classes[0].v : '', pick: d.pick, set: d.set || 'bank', subject: d.subject || 'mixed', level: d.level, count: d.count || 10, max: d.max, teams: d.teams || 0, scoring: d.scoring || 'avg', share: d.share ? 1 : 0 } });
+function stateOf(key, f) {
+  if (!sel.has(key)) {
+    const d = f.def || {}, back = saved(key);
+    const a = { classId: (f.classes || [])[0] ? f.classes[0].v : '', pick: d.pick, set: d.set || 'bank', subject: d.subject || 'mixed', level: d.level, count: d.count || 10, max: d.max, teams: d.teams || 0, scoring: d.scoring || 'avg', share: d.share ? 1 : 0 };
+    if (back) for (const k of KEYS) if (back.a[k] !== undefined) a[k] = back.a[k];
+    sel.set(key, { step: back && Number.isInteger(back.step) ? back.step : 0, a });
   }
-  return sel.get(id);
+  return sel.get(key);
 }
+/** The answers as sent with Open the room: the Ready summary is drawn from exactly these. */
+const answers = (f, a) => {
+  const p = pickOf(f, a);
+  return { ...(a.classId ? { classId: a.classId } : {}), pick: p ? p.v : a.pick, set: a.set, subject: a.subject, level: a.level, count: +a.count, max: +a.max, teams: p && p.teams ? +a.teams : 0, scoring: a.scoring, share: +a.share === 1 };
+};
 const pickOf = (f, a) => (f.picks || []).find(p => p.v === a.pick) || (f.picks || [])[0] || null;
 /** The steps this card asks now (they follow the activity picked). */
 function stepsOf(f, a) {
@@ -44,7 +58,8 @@ const nameOf = (list, v) => ((list || []).find(o => String(o.v) === String(v)) |
 
 /** The card (x: the turn; p: the dressed action card with p.form). */
 export function cardHtml(x, p) {
-  const f = p.form, id = x.id, s = stateOf(id, f), a = s.a, w = f.words || {};
+  const f = p.form, id = x.id, key = p.id || id, s = stateOf(key, f), a = s.a, w = f.words || {};
+  keyOf.set(id, key);
   const steps = stepsOf(f, a);
   if (s.step >= steps.length) s.step = steps.length - 1;
   const k = steps[s.step], pick = pickOf(f, a);
@@ -65,12 +80,13 @@ export function cardHtml(x, p) {
     body = chips(id, 'teams', f.teams, a.teams, w.teams);
     if (+a.teams) body += chips(id, 'scoring', f.scoring, a.scoring, w.scoring);
   } else {
-    // Ready: the answers, each one a step back to change it.
+    // Ready: the answers exactly as Open the room sends them (answers()).
+    const v = answers(f, a);
     const rows = [[w.play, pick ? pick.label : ''],
-      ...(pick && pick.ask ? [[w.source, a.set === 'bank' ? [nameOf(f.subjects, a.subject), nameOf(f.levels, a.level), ...(pick.v === 'mode:board' ? [] : [String(a.count)])].filter(Boolean).join(' · ') : nameOf(f.sets, a.set)]] : pick ? [[w.source, w.own]] : []),
-      ...((f.classes || []).length ? [[w.cls, nameOf(f.classes, a.classId)]] : []),
-      [w.join, nameOf(f.join, a.share)], [w.max, String(a.max || '')],
-      ...(pick && pick.teams ? [[w.teams, +a.teams ? `${a.teams} · ${nameOf(f.scoring, a.scoring)}` : nameOf(f.teams, 0)]] : [])];
+      ...(pick && pick.ask ? [[w.source, v.set === 'bank' ? [nameOf(f.subjects, v.subject), nameOf(f.levels, v.level), ...(pick.v === 'mode:board' ? [] : [String(v.count)])].filter(Boolean).join(' · ') : nameOf(f.sets, v.set)]] : pick ? [[w.source, w.own]] : []),
+      ...((f.classes || []).length ? [[w.cls, nameOf(f.classes, v.classId)]] : []),
+      [w.join, nameOf(f.join, v.share ? 1 : 0)], [w.max, String(v.max || '')],
+      ...(pick && pick.teams ? [[w.teams, v.teams ? `${v.teams} · ${nameOf(f.scoring, v.scoring)}` : nameOf(f.teams, 0)]] : [])];
     body = `<p class="oc-asgq">${esc(w.ready)}</p><dl class="oc-lvrows">${rows.map(([dt, dd]) => `<div><dt>${esc(dt)}</dt><dd dir="auto">${esc(dd)}</dd></div>`).join('')}</dl>`;
   }
   const n = s.step + 1, total = steps.length;
@@ -87,11 +103,10 @@ export function cardHtml(x, p) {
     <div class="oc-acts">${back}${go}<button type="button" class="btn btn-sm" data-c="act" data-act="actionNo" data-turn="${esc(id)}">${esc(p.cancel || '')}</button></div></div>`;
 }
 
-/** The tap's value: the answers as JSON (the server checks every one). */
-export function tapValue(turnId) {
-  const s = sel.get(turnId); if (!s) return '';
-  const a = s.a;
-  return JSON.stringify({ ...(a.classId ? { classId: a.classId } : {}), pick: a.pick, set: a.set, subject: a.subject, level: a.level, count: +a.count, max: +a.max, teams: +a.teams, scoring: a.scoring, share: +a.share === 1 });
+/** The tap's value: the answers as JSON (the server checks every one); '' when the card was never drawn here. */
+export function tapValue(turnId, form) {
+  const key = keyOf.get(turnId) || turnId, s = sel.get(key); if (!s || !form) return '';
+  return JSON.stringify(answers(form, s.a));
 }
 /** The card's own error line. -> whether the card is there */
 export function cardErr(turnId, msg) {
@@ -105,12 +120,13 @@ export function wire(root, draw) {
   redraw = draw;
   root.addEventListener('click', e => {
     const b = e.target.closest('button[data-olv]'); if (!b) return;
-    const s = sel.get(b.dataset.turn); if (!s) return;
+    const key = keyOf.get(b.dataset.turn) || b.dataset.turn, s = sel.get(key); if (!s) return;
     const k = b.dataset.olv;
     if (k === 'next') s.step += 1;
     else if (k === 'back') s.step = Math.max(0, s.step - 1);
     else if (['pick', 'set', 'subject', 'level', 'count', 'classId', 'share', 'max', 'teams', 'scoring'].includes(k)) s.a[k] = ['count', 'max', 'teams', 'share'].includes(k) ? +b.dataset.v : b.dataset.v;
     else return;
+    save(key, s);
     redraw();
     // (keyboard and screen readers: the focus stays on the card)
     const card = root.querySelector(`[data-lvcard="${CSS.escape(b.dataset.turn)}"]`);

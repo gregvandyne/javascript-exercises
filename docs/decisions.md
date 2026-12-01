@@ -20033,8 +20033,8 @@ chat is the disruptive part, so nothing should slide out when the action comes f
 - **Host live on an activity card** (Open in Hub, then Host live; #830) is act `hostLiveCard` (services/companion.js):
   the same setup card for that activity at once, without the AI; an activity that can't be played live says so.
 - **Opens in the Hub with no setup layer.** The done card's Open in the Hub is `/class/<id>/hub?live=room`: the Hub
-  shows the room's Live pill and opens no layer (public/js/homeroom.js `ROOM_ONLY`); on that class's Hub the chat's
-  `oomba:live` event does it in place and the chat stays open.
+  opens the room's host room in its live layer, never the setup (public/js/homeroom.js `ROOM_ONLY`, homeroom-livegame.js
+  `room()`); on that class's Hub the chat's `oomba:live` event does it in place (see the recheck below).
 - **No live layer over the chat.** The Hub's own Host live keeps its setup wizard, but opening the live layer sends
   `oomba:yield` first and the chat minimizes (public/js/homeroom-livegame.js show, public/js/companion.js); on a phone
   the bubble and its tuck are hidden while the layer is open (public/css/companion.css), so they never cover its Back
@@ -20164,6 +20164,20 @@ The owner: "Just allow them to open any of the quiet games in the hub." The quie
   Hand out. The prompt and the hub-quiet how-to say so.
 - Tests: tests/unit/hub-quiet-browser.test.js (each of the three opens in the Hub's layer as its play page; the Hub's
   header, the play page's and the game frame's: the microphone on the play page only; the chat card).
+
+**Staging recheck (1 Dec 2026).** On a phone in a class's Hub, after Open the room the room was made (the Live pill
+showed it) but the chat stayed over the Hub, no host room opened, and the chat's "Open it in the Hub" did nothing on
+the Hub page (it only asked for the pill again). Now Open the room on that class's Hub, and Open it in the Hub there,
+open the room's host room in the Hub's live layer at once; showing the layer makes the chat minimize (`oomba:yield`)
+and on a phone its bubble hides, as for the Hub's own Host live. From another page, Open it in the Hub goes to
+`?live=room`, which opens the host room the same way (the chat waits minimized). The same recheck saw a Ready summary
+with the card's defaults ("Math · Ages 10–11 · 40") rather than the picks (A bit of everything, Ages 6–7, 10 players).
+It did not happen again in a phone browser with the #835 code; the summary and Open the room's answers were already the
+same state, so the room had what the summary showed. To rule it out: the card's answers are kept by the card's own id
+(its plan id, not the turn's) and in sessionStorage for the tab, the Ready summary is drawn from exactly the answers
+Open the room sends (companion-live.js `answers()`), and the done card reads back what the room was made with (the
+activity, its questions, Most players and teams, from the room itself). Test: tests/unit/companion-live-setup-browser.test.js
+(phone: the picks in the summary, in the room and on the done card; the host layer open and the chat minimized).
 
 ## Chat knowledge audit (1 Dec 2026)
 

@@ -824,7 +824,7 @@ function start() {
       if (v && typeof v === 'object') { if (!CAS.cardErr(turn.id, v.why)) chat.showErr(v.why); return null; }
       btn.dataset.v = v;
     } else if (act === 'actionDo' && btn && turn.note && turn.note.action && turn.note.action.form) {
-      btn.dataset.v = CLV.tapValue(turn.id);
+      btn.dataset.v = CLV.tapValue(turn.id, turn.note.action.form);
     } else if (act === 'actionDo' && btn) {
       const box = document.getElementById(`oc-act-${turn.id}`), p = turn.note && turn.note.action;
       if (box && p && p.input === 'list' && !box.value.trim()) { box.focus(); chat.showErr(L('act.namesFirst')); return null; }
@@ -880,8 +880,9 @@ function start() {
     const d = c.done || {};
     document.dispatchEvent(new CustomEvent('oomba:handouts', { detail: { classId: d.classId || '', action: c.id, ...(d.to ? { to: d.to } : {}) } }));
   }
-  // A live activity opened from the chat: the Hub on this page shows it at once (its Live pill: public/js/homeroom.js
-  // listens), and Open in the Hub on another page keeps the chat open there; on this class's Hub it opens nothing more.
+  // A live activity opened from the chat: on that class's Hub the host room opens at once in the Hub's live layer and the
+  // chat minimizes (public/js/homeroom.js listens; the staging recheck, 1 Dec 2026). Open it in the Hub does the same
+  // there, and on another page opens the Hub with ?live=room (the host room; the chat waits minimized).
   function afterLive(c) {
     if (!c || c.kind !== 'action' || c.id !== 'hostLive' || !c.done) return;
     document.dispatchEvent(new CustomEvent('oomba:live', { detail: { classId: c.done.classId || '' } }));
@@ -890,7 +891,7 @@ function start() {
     const a = e.target.closest && e.target.closest('#oc a[href*="/hub?live=room"]'); if (!a || e.button > 0 || e.metaKey || e.ctrlKey) return;
     const m = /\/class\/([^/]+)\/hub/.exec(a.getAttribute('href') || ''), here = m && pageNow().type === 'homeroom' && pageNow().classId === decodeURIComponent(m[1]);
     if (here) { e.preventDefault(); document.dispatchEvent(new CustomEvent('oomba:live', { detail: { classId: pageNow().classId } })); return; }
-    store.set('oc:companion', 'open');
+    store.set('oc:companion', 'min');
   }, true);
   function afterDash(c) {
     if (!dash || c.classId !== PAGE.classId) return;

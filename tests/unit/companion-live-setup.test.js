@@ -5,7 +5,7 @@
 //   - the form's limits hold (the activity's player cap, teams off or 2 to 4, scoring avg or sum, only what the card
 //     offers): a bad answer leaves the card open and opens nothing;
 //   - teacher only: a student, another teacher's class and a teacher without the chat get nothing;
-//   - the room opens in the class's Hub with no setup layer (?live=room: the Live pill), and the Hub's own layer makes
+//   - the room opens in the class's Hub with no setup layer (?live=room: its host room in the Hub's layer), and the Hub's own layer makes
 //     the chat step aside (never a layer over or beside the open chat);
 //   - Host live on a search card gives this card at once, for that activity only.
 // Harness: tests/unit/_companion-actions-harness.js.
@@ -54,6 +54,9 @@ test('the card asks the setup questions; Open the room opens the same room the H
   assert.equal(chat.settings.maxPlayers, tap.max);
   assert.deepEqual({ on: chat.teams.on, n: chat.teams.n, scoring: chat.teams.scoring }, { on: true, n: 3, scoring: 'sum' });
   assert.ok(done.change.lines.some(l => /students join/.test(l)));
+  // The done card reads back what the room was made with (the staging recheck: the teacher sees their own picks).
+  assert.ok(done.change.lines.some(l => /· Science · Ages 10/.test(l) && /Number of questions: 15/.test(l)), JSON.stringify(done.change.lines));
+  assert.ok(done.change.lines.some(l => l.includes(`Most players: ${tap.max}`) && /Teams: 3 · Total points/.test(l)), JSON.stringify(done.change.lines));
   const fromChat = setupOf(chat);
   LS.endSession(chat.id, 'ended');
   // The Hub's setup form, the same answers (its fields as views/live.js posts them).
@@ -150,12 +153,12 @@ test('the room opens in the class\'s Hub with no setup layer; the Hub\'s own lay
     assert.equal(hub.status, 200);
     endAll(x);
   } finally { config.homeroom = was.homeroom; config.homeroomUsers = was.users; }
-  // The Hub: ?live=room shows the room's pill and never opens the setup layer (liveHref, /live?...) for it; the chat's
+  // The Hub: ?live=room opens the room's host room and never the setup layer (liveHref, /live?...) for it; the chat's
   // 'oomba:live' does the same; opening the layer (the Hub's own Host live) sends 'oomba:yield' first, and the chat
   // minimizes; on a phone the bubble stays out of the layer's way.
   const hr = fs.readFileSync('public/js/homeroom.js', 'utf8'), lg = fs.readFileSync('public/js/homeroom-livegame.js', 'utf8');
   const cj = fs.readFileSync('public/js/companion.js', 'utf8'), css = fs.readFileSync('public/css/companion.css', 'utf8');
-  assert.match(hr, /if \(lv === ROOM_ONLY\) LGH\.refresh\(\); else LGH\.openSoon\(liveHref\(lv, D\.classId\)\);/);
+  assert.match(hr, /if \(lv === ROOM_ONLY\) LGH\.room\(\); else LGH\.openSoon\(liveHref\(lv, D\.classId\)\);/);
   assert.match(hr, /addEventListener\('oomba:live'/);
   assert.match(lg, /function show\(\) \{ document\.dispatchEvent\(new CustomEvent\('oomba:yield'/);
   assert.match(cj, /addEventListener\('oomba:yield', \(\) => \{ if \(chat\.state\(\)\.mode === 'open' && !docked\(\)\) chat\.setMode\('min'/);

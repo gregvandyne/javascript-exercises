@@ -5396,7 +5396,7 @@
             "share": "Ma classe et toute personne qui a le code",
             "own": "Cette activité pose ses propres questions.",
             "doneHub": "L’activité en direct de {class} est ouverte dans son Hub : les élèves la rejoignent depuis leur bureau.",
-            "pill": "Touchez En direct en haut du Hub pour voir qui a rejoint et lancer.",
+            "pill": "La salle de l’hôte s’ouvre dans le Hub. La pastille En direct en haut la rouvre.",
             "shared": "Toute personne qui a le code peut aussi la rejoindre : Partager dans le Hub affiche le code et le code QR.",
             "cannot": "Cette activité ne peut pas être lancée en direct depuis le chat. Demandez-moi plutôt l’une des activités en direct."
           }
