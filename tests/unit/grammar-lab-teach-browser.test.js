@@ -42,7 +42,7 @@ const sessionCookie = id => { let c = ''; auth.startSession({ append: (k, v) => 
 async function shot(page, name) { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, fullPage: false }); }
 async function noSideScroll(page, where) {
   const w = await page.evaluate(() => [document.documentElement.scrollWidth, document.documentElement.clientWidth,
-    [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1 && !e.closest('.gbwrap, .glt-wrap, .rail-track, .hr-csubjects, .tabs')).slice(0, 4).map(e => `${e.tagName}.${e.className}`).join(' ')]);
+    [...document.querySelectorAll('body *')].filter(e => e.getBoundingClientRect().right > document.documentElement.clientWidth + 1 && !e.closest('.gbwrap, .glt-wrap, .rail-track, .tabs')).slice(0, 4).map(e => `${e.tagName}.${e.className}`).join(' ')]);
   assert.ok(w[0] <= w[1] + 1, `${where}: no sideways scroll (${w[0]} > ${w[1]}: ${w[2]})`);
 }
 async function pageAs(user, { width, height = 860, dark = false } = {}) {

@@ -201,12 +201,12 @@ test('Algebra Builder and Crossword builders on a tablet; the builder full scree
   // The phone: the builder is the whole screen, one column, no sideways scroll.
   const P = await open(teacher, `/class/${cls.id}/hub`, { width: 390, height: 844 }, true);
   await P.page.waitForSelector('.hr-desk');
-  // lesson plans are in Find lessons (the phone's sheet): its Lesson plans chip, tap one, the yellow bar offers Whole
+  // lesson plans are in Find lessons (the phone's sheet): a search for "lesson plan", tap one, the yellow bar offers Whole
   // class and the groups
   await P.page.evaluate(() => { const b = document.querySelector('[data-hr="catalog"]'), p = document.getElementById('hr-panel'); p.scrollLeft = b.offsetLeft - 20; });
   await P.page.evaluate(() => { const b = document.querySelector('#hr-rail [data-hrrail="lessons"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });   // (the rail's Lessons drawer first)
   await P.page.tap('[data-hr="catalog"]');
-  await P.page.tap('.hr-csheet [data-csubj="plans"]');
+  await P.page.fill('.hr-csheet [data-cq]', 'lesson plan');
   await P.page.locator('.hr-csheet [data-hritem^="L:"]').first().tap();
   await P.page.waitForSelector('#hr-givebar:not([hidden])');
   assert.ok(await noSideways(P.page));
@@ -214,7 +214,7 @@ test('Algebra Builder and Crossword builders on a tablet; the builder full scree
   await P.page.tap('[data-hr="unpick"]');
   await P.page.evaluate(() => { const b = document.querySelector('#hr-rail [data-hrrail="lessons"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });   // (the rail's Lessons drawer first)
   await P.page.tap('[data-hr="catalog"]');
-  await P.page.tap('.hr-csheet [data-csubj="plans"]');
+  await P.page.fill('.hr-csheet [data-cq]', 'lesson plan');
   await P.page.tap('.hr-csheet [data-hr="build"]');
   await P.page.tap('[data-lbgame="arithmetic-lab"]');
   await P.page.waitForFunction(() => !!document.querySelector('#hrl-paper .cwp'));
@@ -285,7 +285,7 @@ test('Flashcards: the teacher builds a lesson on a phone, hands it to a desk, th
   await P.page.evaluate(() => { const b = document.querySelector('[data-hr="catalog"]'), p = document.getElementById('hr-panel'); p.scrollLeft = b.offsetLeft - 20; });
   await P.page.evaluate(() => { const b = document.querySelector('#hr-rail [data-hrrail="lessons"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });   // (the rail's Lessons drawer first)
   await P.page.tap('[data-hr="catalog"]');
-  await P.page.tap('.hr-csheet [data-csubj="plans"]');
+  await P.page.fill('.hr-csheet [data-cq]', 'lesson plan');
   await P.page.tap('.hr-csheet [data-hr="build"]');
   await P.page.tap('[data-lbgame="flashcards"]');
   await P.page.waitForSelector('[data-lbt="0"]');

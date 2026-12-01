@@ -87,11 +87,10 @@ test('iPhone 13: My library above Lessons and lesson plans, See all, the search 
   assert.ok(await T.page.isHidden(`${S} [data-hritem="P:${made.plan}"]`));
   await T.page.fill(`${S} [data-cq]`, 'zzqx');
   assert.ok(await T.page.isHidden(`${S} [data-csec="library"]`), 'no match: the section hides like the others');
-  // the Lesson plans chip: the lesson plan, not the activity
-  await T.page.fill(`${S} [data-cq]`, '');
-  await T.page.locator(`${S} [data-csubj="plans"]`).tap();
+  // a search for "lesson plan": the lesson plan, not the activity
+  await T.page.fill(`${S} [data-cq]`, 'lesson plan');
   assert.deepEqual(await shown(T.page, S, 'library'), ['Fractions on a number line']);
-  await T.page.locator(`${S} [data-csubj=""]`).tap();
+  await T.page.fill(`${S} [data-cq]`, '');
   // tap the activity: the sheet closes and the yellow bar asks where; Whole class; the hand-out sheet; on the desks
   await T.page.fill(`${S} [data-cq]`, 'smoke');
   await T.page.locator(`${S} [data-hritem="A:${made.activity}"]`).tap();

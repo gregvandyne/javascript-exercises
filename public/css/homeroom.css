@@ -54,8 +54,7 @@ main.rm-main>#homeroom{flex:1 1 auto;min-height:0;display:flex;flex-direction:co
   .hr-railb{width:64px;min-height:60px;font-size:11.5px;gap:4px}
   .hr-drawer{inset-inline-start:72px;width:calc(100% - 72px);padding:12px 14px}
 }
-/* the Lessons drawer: the filters wrap (never cut off), the catalog's cards in two readable columns */
-.hr-panel .hr-csubjects{flex-wrap:wrap;overflow:visible}
+/* the Lessons drawer: the catalog's cards in two readable columns */
 .hr-panel .hr-cgrid,.hr-panel .hr-catalog:not(.hr-cbusy) .hr-csec{grid-template-columns:repeat(2,minmax(0,1fr))}
 .hr-panel .hr-ccard{min-height:96px}
 .hr-panel .hr-gchip{min-height:40px;padding:4px 12px;font-size:14px}
@@ -1604,18 +1603,14 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
 .hd-seen{display:flex;align-items:center;gap:6px;margin:2px 0 6px;font-size:13px;font-weight:700;color:var(--muted)}
 @media (max-width:819px){.hr-playnote span{display:none}}
 
-/* ---- Find lessons (docs/decisions.md "Homeroom: live games inside Homeroom, a simpler Find lessons"): search first, one
-   row of filter chips that scrolls sideways, then cards in a grid (laptop: in the panel; phone: a sheet). */
+/* ---- Find activities (docs/decisions.md "Homeroom: live games inside Homeroom, a simpler Find lessons" and "Hub: the
+   Lessons drawer is search only"): the search box and Select, then cards in a grid (laptop: in the panel; phone: a sheet). */
 .hr-catalog{display:flex;flex-direction:column;gap:8px;min-width:0;flex:none}
 .hr-catalog>*,.hr-csec>*,.hr-cgroup>*{flex:none}
 .hr-cfind{display:flex;flex-direction:column;gap:8px;position:sticky;top:-12px;z-index:3;background:var(--card);padding:4px 0 8px;margin-top:4px}
 .hr-cfrow{display:flex;gap:6px;min-width:0;align-items:center}
 .hr-cq{min-height:44px;width:100%}
-.hr-cg{min-height:40px;flex:1 1 auto;width:auto;min-width:0;padding-inline:8px}
-.hr-csubjects{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -2px;padding:2px;-webkit-overflow-scrolling:touch}
-.hr-csubjects::-webkit-scrollbar{display:none}
-.hr-csubj,.hr-cselect{flex:none;min-height:40px;font-size:13px;white-space:nowrap}
-.hr-cselect{flex:none;border-style:dashed}
+.hr-cselect{flex:none;min-height:40px;font-size:13px;white-space:nowrap;border-style:dashed}
 .hr-cselect[aria-pressed="true"]{background:var(--spark-soft);color:var(--text);border-style:solid}
 .hr-csec{display:flex;flex-direction:column;gap:8px}
 .hr-csec>.hr-cap{margin:6px 0 0}

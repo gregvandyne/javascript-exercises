@@ -19723,3 +19723,25 @@ From the auditor's second recheck of #799 on staging:
   bar's fitting (class-views.js fit) loses its "no clock" step (cv-noclock). A student's own screen keeps its clock.
   kid-simple-browser.test.js checks the bar at 1280x800 (and in Projector) and on a phone, with screenshots
   classscreen-header-1280.png and classscreen-header-390.png.
+
+## Hub: the Lessons drawer is search only (1 Dec)
+
+- **The owner: remove every filter button from the Hub's Activities drawer and keep only the search box.** Gone: the
+  category chips (All, Recent, Activities, each subject, Live activities, Teaching tools, Grammar Lab, My activities,
+  Lesson plans) and the "Any grade" menu. Kept: the search box, Select, Hand out to (Whole class and the groups) and the
+  "Tap an activity, then a desk..." hint. With nothing searched the drawer is what All was: the parts under their
+  headers (Activities, Live activities, Teaching tools, Grammar Lab, My library, Activities and lesson plans), each its
+  first four with See all, the recently handed out first.
+- **The search reaches everything the filters did**, on the same data (routes/homeroom.js catalogHtml puts the words of
+  each kind, in English and the page's language, on the catalog as data-ckw; public/js/homeroom-catalog.js parseQuery
+  and wordFits match). A card fits when every word of the query fits (AND). A word fits when it is in the card's title
+  (and its data-q: subject, tool category, practice standard), or in the words of its kind (activity, live, teaching
+  tools / tool / manipulatives, practice, grammar, my / mine, lesson plan), its subject ("math", "words", "maps",
+  "typing", "thinking", and their names on the page) or "recent" when it was handed out lately. A grade said as "grade
+  3", "gr 3", "g3", "3rd", "3rd grade", "grade k", "kindergarten", the page's own "Grade {n}" ("3 年生", "Grado 3"), or
+  a bare number up to 12, fits a card whose grade range covers it (or whose title says it); a card with no grades does
+  not fit a grade. A short Latin word (1 or 2 letters) has to start a word ("my" finds My activities, not "dummy").
+- **The placeholder** is "Search by name, subject or grade" (short enough to fit the drawer and the phone's sheet in
+  every language: hub-search-browser.test.js measures it); Select sits under the search box. A search that finds
+  nothing says what to try: a name, a subject like Math, a grade like Grade 3, or live, tools, my or lesson plan.
+- The chat: the prompt's Hub paragraph and a new how-to, hub-handout, describe the search-only drawer.

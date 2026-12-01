@@ -150,7 +150,7 @@ test('a teacher from Homeroom Games and Live games: the door (Play, Host live, B
   await T.page.click('.hr-player [data-hrplayer="close"]');
   await T.page.waitForSelector('.hr-player', { state: 'detached' });
   // Live games: the card opens the same door over the board, and Host live the live layer for this class
-  await T.page.click(`${P} [data-csubj="live"]`);
+  await T.page.fill(`${P} [data-cq]`, 'live');
   await T.page.click(liveCard);
   await T.page.waitForSelector('.hr-player .hr-playframe[src*="/play/atlas-quest"]');
   f = await gameFrame(T.page);

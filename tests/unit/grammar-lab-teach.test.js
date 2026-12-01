@@ -182,10 +182,10 @@ test('a unit, a topic and a room: assigned to a class, a student or a group, don
     const topicCard = desk.find(x => x.id === topicCl.id);
     assert.ok(topicCard && topicCard.done, 'the topic assigned in Classroom shows on the desk, done');
     assert.equal(HO.handOutGrammar(tess, T2, { key: 'k-2/nope', to: { kind: 'all' } }).ok, false);
-    // The Hub's Find lessons catalog lists the units (a Grammar Lab chip and section), and its API hands one out.
+    // The Hub's Find lessons catalog lists the units (a Grammar Lab section; a search for "grammar" finds them), and its API hands one out.
     const hub = await get(`/class/${T2.id}/hub`, tess);
     assert.equal(hub.status, 200);
-    assert.match(hub.text, /data-hritem="T:gl:k-2\/commas"/); assert.match(hub.text, /data-csubj="grammar"/); assert.match(hub.text, /data-csec="grammar"/);
+    assert.match(hub.text, /data-hritem="T:gl:k-2\/commas"/); assert.match(hub.text, /data-ckw="[^"]*&quot;grammar&quot;:&quot;grammar Grammar Lab/); assert.doesNotMatch(hub.text, /data-csubj=/); assert.match(hub.text, /data-csec="grammar"/);
     const api = await post(`/api/homeroom/${T2.id}/handouts`, tess, { grammar: 'k-2/capital-letters', to: { kind: 'desk', id: lee.id }, order: 'in', grade: 'completion' });
     assert.equal(api.status, 200, api.text); assert.match(api.json.toast, /Capital Letters/);
     // Una (not let in) gets no Grammar Lab in her catalog, and her hand-out is refused.
