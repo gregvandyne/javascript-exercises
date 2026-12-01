@@ -16,6 +16,10 @@ export function importGame(htmlPath, metaPath, ownerId) {
   const report = scanVersion(html);
   if (report.status === 'fail') throw new Error(`${meta.title}: safety scan failed: ${report.issues.map(i => i.message).join('; ')}`);
   let g = games.getGameBySlug(meta.slug);
+  // What the game's page shows, before and after: the seed runs on every boot, so a game is only "changed" (updated_at,
+  // and content_at for the sitemap's lastmod: routes/seo.js) when its page, its words or its translations really are.
+  const PAGE = 'SELECT title, description, icon, cover, category, tags, orientation, players_max, l10n FROM games WHERE id=?';
+  const before = g ? JSON.stringify(q.get(PAGE, g.id)) : null, prevUpdated = g ? g.updated_at : null;
   const fields = { title: meta.title, description: meta.description, icon: meta.icon, cover: meta.cover, category: meta.category, tags: meta.tags, orientation: meta.orientation || 'any', players_max: meta.players_max || 1 };
   if (!g) g = games.createGame(ownerId, { ...fields, slug: meta.slug, source: 'seed' });
   else games.updateMeta(g.id, fields);
@@ -28,8 +32,11 @@ export function importGame(htmlPath, metaPath, ownerId) {
   if (!cur || cur.html !== html) v = games.addVersion(g.id, html, { notes: meta.notes ? 'Imported. ' + meta.notes.slice(0, 300) : 'Imported', createdBy: ownerId, safetyStatus: report.status, safetyReport: report });
   // Seed games are reviewed by the team: mark approved and publish publicly.
   q.run("UPDATE game_versions SET review_status='approved', review_report=? WHERE id=?", JSON.stringify({ verdict: 'allowed', by: 'seed-import' }), v.id);
-  q.run("UPDATE games SET visibility='public', status='published', published_version_id=?, pending_version_id=NULL, featured=?, course_only=?, shelf=?, age_rating=?, published_at=COALESCE(published_at, ?), updated_at=? WHERE id=?",
-    v.id, meta.hero ? 2 : meta.featured ? 1 : 0, meta.course_only ? 1 : 0, meta.shelf === 'learn' || meta.shelf === 'play' ? meta.shelf : '', meta.age_rating || 'everyone', now(), now(), g.id);
+  const wordsChanged = before === null || JSON.stringify(q.get(PAGE, g.id)) !== before;
+  const changed = wordsChanged || v !== cur;
+  q.run("UPDATE games SET visibility='public', status='published', published_version_id=?, pending_version_id=NULL, featured=?, course_only=?, shelf=?, age_rating=?, published_at=COALESCE(published_at, ?), updated_at=?, content_at=CASE WHEN ? THEN ? ELSE content_at END WHERE id=?",
+    v.id, meta.hero ? 2 : meta.featured ? 1 : 0, meta.course_only ? 1 : 0, meta.shelf === 'learn' || meta.shelf === 'play' ? meta.shelf : '', meta.age_rating || 'everyone', now(),
+    changed ? now() : prevUpdated, wordsChanged ? 1 : 0, now(), g.id);
   audit(ownerId, 'game.import', g.id, { version: v.number });
   return games.getGame(g.id);
 }

@@ -20,6 +20,8 @@ import { plansOn } from '../services/teacher-tools.js';
 import { familiesOn } from '../services/family.js';
 import { ico } from './icon.js';
 import * as focus from '../services/game-focus.js';
+import { config } from '../config.js';
+import { TOOL_PAGES } from '../learn.js';
 
 /** Where "Just Play" goes: the games for kids, no sign-up. */
 export const JUST_PLAY_URL = '/learn';
@@ -118,6 +120,7 @@ export function lpFooter(req, { path = '/', langs = null, trademarks = '' } = {}
       <a class="lp-pref" href="${PREFERRED_SOURCE_URL}" rel="noopener" data-cta="preferred-source">${ico('⭐', { size: 18 })}${t('landing.footer.preferredSource')}</a></div>
     <nav aria-labelledby="ft-t"><h2 id="ft-t">${t('landing.footer.teachers')}</h2><ul>
       <li><a href="${lp('/teachers')}">${t('landing.footer.guide')}</a></li>
+      ${TOOL_PAGES.filter(p => !p.flag || config[p.flag]).map(p => html`<li><a href="${lp(`/teachers/${p.slug}`)}"${fb(`teachers.toolPages.${p.name}`)}>${t(`teachers.toolPages.${p.name}`)}</a></li>`)}
       ${courseLinks ? html`<li><a href="${lp('/teachers/cs-quest')}">${t('landing.courses.cs.name')}</a></li>
       <li><a href="/teachers/number-quest">${t('landing.courses.nq.name')}</a></li>
       <li><a href="/teachers/cyber-defenders">${t('landing.courses.cd.name')}</a></li>` : ''}

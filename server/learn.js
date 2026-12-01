@@ -90,6 +90,19 @@ export const TEACHER_FAQ = 9;
 /** Last change to the teacher and subject pages' text (sitemap lastmod). Change it with the text. */
 export const CONTENT_UPDATED = '2026-11-30';
 
+/** The public pages for three teaching tools (routes/teachers.js toolPage; docs/decisions.md "Public pages for the
+ *  Manipulatives, Figures and the Class screen (1 Dec 2026)"): /teachers/<slug>, the words under teachers.<key>.*, the
+ *  short name under teachers.toolPages.<name>. flag: the config switch the tool needs (the page is a 404 and out of the
+ *  sitemap while it is off); the Class screen comes with every class, so it has none. The tools themselves stay at
+ *  their own signed-in addresses. */
+export const TOOL_PAGES = [
+  { slug: 'manipulatives', key: 'manipPage', name: 'manip', icon: '🧮', flag: 'manipulatives' },
+  { slug: 'figures', key: 'figuresPage', name: 'figures', icon: '📐', flag: 'figures' },
+  { slug: 'class-screen', key: 'screenPage', name: 'screen', icon: '🖥️', flag: null },
+];
+/** Last change to those pages' text (sitemap lastmod). Change it with the text. */
+export const TOOL_PAGES_UPDATED = '2026-12-01';
+
 // ---------------------------------------------------------------------------------------------------- parents
 // The parent pages (routes/parents.js): /parents, the guides under /parents/<guide>, and the age pages
 // /learn/games-for-…. Same rule as above: only official launch games, looked up through canView. Ring Rumble (fighting),

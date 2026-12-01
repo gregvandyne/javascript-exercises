@@ -152,6 +152,12 @@ main.rm-main>#homeroom{flex:1 1 auto;min-height:0;display:flex;flex-direction:co
 .hr-grow{flex:1}
 .hr-chunk{min-height:44px;border:2px solid var(--line);border-radius:999px;background:var(--card);box-shadow:0 3px 0 var(--line);font-weight:800;white-space:nowrap}
 .hr-chunk:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line)}
+/* A primary chunk (btn btn-primary hr-chunk: the desk's Join and Allow, Hand out, Next, Print...) keeps the chunk's card
+   face, which wins over .btn-primary's accent, so its text follows the card too: --text, the same Ink as --on-accent in
+   light mode, Cream in dark (on-accent's Ink on the dark card was 1.1:1). Hovered, it takes .btn-primary's accent face
+   and so on-accent's Ink again. */
+.hr-chunk.btn-primary{color:var(--text)}
+.hr-chunk.btn-primary:not(.on,[aria-pressed="true"]):hover{color:var(--on-accent)}
 .hr-chunk[aria-pressed="true"],.hr-chunk.on{background:var(--text);border-color:var(--text);color:var(--card);box-shadow:0 3px 0 #000}
 .hr-morewrap{position:relative}
 /* placed by public/js/popover-place.js (fixed, by its button, always inside the screen); this is where it starts */
@@ -203,7 +209,8 @@ body:has(.hr-tour) .hr-morewrap .rm-menu{z-index:2420}
 .hr-seatlead{flex:1 1 100%}
 .hr-seathint{flex:1 1 100%;color:var(--muted);font-weight:600}
 .hr-seatbar .hr-chunk{min-height:44px}
-.hr-seatbar .hr-done{background:var(--accent-press);border-color:var(--accent-press);color:#fff;box-shadow:0 3px 0 var(--accent-ink)}
+/* (Done on the Leaf face: on-accent's Ink is 5.3:1 on it in both themes, where white was 3.5:1) */
+.hr-seatbar .hr-done{background:var(--accent-press);border-color:var(--accent-press);color:var(--on-accent);box-shadow:0 3px 0 var(--accent-ink)}
 /* the zoom pill and the minimap sit above the dock */
 .hr-zoom{left:12px;bottom:var(--hr-dockroom)}
 .hr-mini{right:96px;bottom:var(--hr-dockroom)}

@@ -15,6 +15,7 @@ export const PAIRS = [
   ['--muted', ['--bg', '--card', '--card-2', '--bar', '--hover', '--accent-soft', '--bad-bg'], TEXT, 'hints, captions'],
   ['--link', ['--bg', '--card', '--card-2', '--bar', '--hover', '--accent-soft', '--ok-bg', '--warn-bg', '--bad-bg', '--spark-soft'], TEXT, 'links, accent text (also inside notices)'],
   ['--on-accent', ['--accent', '--accent-hover', '--spark', '--spark-hover'], TEXT, 'primary buttons, badges'],
+  ['--on-accent', ['--accent-press'], TEXT, "the Hub's Done and Make a team on the Leaf face (Arrange seats)"],
   ['--on-current', ['--current'], TEXT, 'current nav item, pressed chips'],
   ['--accent-ink', ['--accent-soft'], TEXT, 'tags'],
   ['--ok', ['--bg', '--card', '--card-2', '--ok-bg', '--accent-soft'], TEXT, 'success text, the ✓ of a Studio step'],
