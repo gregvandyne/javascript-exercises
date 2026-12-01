@@ -79,7 +79,7 @@ export function cardHtml(x, p) {
     ? `<button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="actionDo" data-turn="${esc(id)}">${ic('📡', 16)} ${esc(w.open)}</button>`
     : `<button type="button" class="btn btn-sm btn-primary" data-olv="next" data-turn="${esc(id)}">${esc(w.next)}</button>`;
   return `<div class="oc-change oc-cls oc-act oc-asg oc-lv" data-lvcard="${esc(id)}" data-lvstep="${esc(k)}"><p class="oc-asgh">${ic('📡', 20)} <b dir="auto">${esc(p.title)}</b></p>
-    ${(p.lines || []).length && k !== 'ready' ? `<p class="oc-hsub" dir="auto">${esc(p.lines[0])}</p>` : ''}
+    ${(p.lines || []).length && !s.step ? `<p class="oc-hsub" dir="auto">${esc(p.lines[0])}</p>` : ''}
     <p class="oc-hsub oc-lvstep">${esc(String(w.step || '').replace('{n}', n).replace('{total}', total))}</p>
     ${body}
     ${k === 'ready' && p.warn ? `<p class="oc-hsub oc-actwarn">${ic('⚠️', 14)} ${esc(p.warn)}</p>` : ''}
@@ -114,6 +114,8 @@ export function wire(root, draw) {
     redraw();
     // (keyboard and screen readers: the focus stays on the card)
     const card = root.querySelector(`[data-lvcard="${CSS.escape(b.dataset.turn)}"]`);
+    // (the card drawn again: its top in view, so the step's question is what shows first on a phone)
+    if (card) card.scrollIntoView({ block: 'start' });
     const again = card && (card.querySelector(`button[data-olv="${CSS.escape(k)}"][aria-pressed="true"]`) || card.querySelector('[data-olv="next"], [data-act="actionDo"]'));
     if (again) again.focus({ preventScroll: true });
   });

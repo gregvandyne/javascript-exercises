@@ -35,6 +35,8 @@ import * as CLV from '/js/companion-live.js';
 
 const raw = document.body.dataset.oc;
 const PAGE = raw ? (() => { try { return JSON.parse(raw); } catch { return null; } })() : null;
+/** The Hub's live layer is open on a phone: the chat stays minimized (public/css/companion.css hides its bubble). */
+const yieldNow = () => document.body.classList.contains('hr-liveopen') && matchMedia('(max-width: 819px)').matches;
 const store = { get: (k, s = sessionStorage) => { try { return s.getItem(k); } catch { return null; } }, set: (k, v, s = sessionStorage) => { try { if (v === null) s.removeItem(k); else s.setItem(k, v); } catch { /* no storage */ } } };
 const L = k => t(`js.companion.${k}`);
 const ic = (e, size = 18) => iconHtml(e, { size });
@@ -128,7 +130,7 @@ function start() {
       via('onUndo', r);
     },
     onQuote: q => via('onQuote', q),
-    onMode: m => { if (m !== 'open') stopMic(); if (m !== 'open' && docked()) setTimeout(() => chat.setMode('open', { focus: false, user: false }), 0); via('onMode', m); },
+    onMode: m => { if (m !== 'open') stopMic(); if (m === 'open' && yieldNow()) setTimeout(() => chat.setMode('min', { focus: false, user: false }), 0); if (m !== 'open' && docked()) setTimeout(() => chat.setMode('open', { focus: false, user: false }), 0); via('onMode', m); },
     onSync: c => { if (S.sent) { S.sent = false; setFile(null); } drawBookMode(c); autoCheck(c); via('onSync', c); },
   });
   ref.chat = chat;
@@ -139,6 +141,7 @@ function start() {
   // The Hub's live layer (public/js/homeroom-livegame.js) never slides over the open chat: when the teacher opens it
   // there (the Hub's own Host live, the Live pill), the chat steps aside first, minimized (docs/decisions.md "Chat: live
   // setup in the chat (1 Dec 2026)").
+  // (and on a phone, a chat that opens by itself while the layer is open, as it was on the last page, waits minimized)
   document.addEventListener('oomba:yield', () => { if (chat.state().mode === 'open' && !docked()) chat.setMode('min', { focus: false, user: false }); });
   /** "Sees: <page>" in the header, with the whole of it as the line's title and label. */
   function seesText() {
