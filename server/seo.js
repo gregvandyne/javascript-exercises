@@ -4,7 +4,7 @@
 // path, … }, and privateNoindex() adds an X-Robots-Tag: noindex, nofollow header to every private area (profiles,
 // Studio, classes, schools, families, sign-in, search, play, pictures of players and kids' games). So a new page can
 // never be indexed by accident, and children's profiles, names, unpublished games and chats never are.
-// Indexed: the home page, /teachers, the /learn/* subject and age pages, official launch games (/g/<slug> with
+// Indexed: the home page, /teachers (and its tool pages, /teachers/<tool>), the /learn/* subject and age pages, official launch games (/g/<slug> with
 // source='seed'), /safety, /parents and its guides (/parents/<guide>), the legal pages, /sdk/, and the plans pages once paid plans are public.
 //
 // Languages: the site picks a language from ?lang=, the cookie, the account, then Accept-Language. A search engine has
@@ -16,7 +16,7 @@ import { config } from './config.js';
 import { CODES, DEFAULT_LOCALE, availableCodes, localeInfo, tFor, dictionary } from './i18n/index.js';
 import { esc } from './views/html.js';
 import { BRAND } from './views/brand.js';
-import { HUBS, AGES, PARENT_GUIDES } from './learn.js';
+import { HUBS, AGES, PARENT_GUIDES, TOOL_PAGES } from './learn.js';
 
 export const OG_W = 1200, OG_H = 630;
 /** Kids aged 5 to 14, kindergarten to grade 8 (docs/decisions.md): the site's audience, in structured data. */
@@ -32,8 +32,9 @@ export const segOf = code => code.toLowerCase();
 const BY_SEG = new Map(CODES.map(c => [segOf(c), c]));
 const HUB_RE = [...HUBS, ...AGES].map(h => h.slug).join('|');
 const GUIDE_RE = PARENT_GUIDES.map(g => g.slug).join('|');
+const TOOL_RE = TOOL_PAGES.map(p => p.slug).join('|');
 /** Pages that have an address per language. */
-const LOCALIZED = new RegExp(`^/(?:|teachers(?:/live|/cs-quest)?|learn(?:/(?:${HUB_RE}))?|g/[a-z0-9-]+|safety|research|compliance|compare|parents(?:/(?:${GUIDE_RE}))?)$`);
+const LOCALIZED = new RegExp(`^/(?:|teachers(?:/live|/cs-quest|/(?:${TOOL_RE}))?|learn(?:/(?:${HUB_RE}))?|g/[a-z0-9-]+|safety|research|compliance|compare|parents(?:/(?:${GUIDE_RE}))?)$`);
 export const localizable = p => LOCALIZED.test(p);
 /** '/teachers' in a language: English is the plain address (and x-default), others get /<code> in front. */
 export const localeUrl = (path, code) => (code === DEFAULT_LOCALE ? path : `/${segOf(code)}${path === '/' ? '' : path}`);

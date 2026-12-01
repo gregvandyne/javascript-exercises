@@ -68,7 +68,7 @@ test('sitemap.xml: public pages and live launch games with lastmod and hreflang;
   for (const p of PUBLIC) assert.ok(locs.includes(p), `lists ${p}`);
   for (const slug of ['sum-racer', 'word-hunt', 'hero-of-sunvale']) assert.ok(locs.includes(`/g/${slug}`), slug);
   assert.ok(locs.includes('/es/g/sum-racer'), 'a translated game is listed per language');
-  for (const bad of [kidPublic.slug, 'kid-private-game', 'kid-class-game', kid.username, guest.username, '/u/', '/play/', '/search', '/class']) {
+  for (const bad of [kidPublic.slug, 'kid-private-game', 'kid-class-game', kid.username, guest.username, '/u/', '/play/', '/search', '/class/', '/classes']) {
     assert.ok(!r.text.includes(bad), `never lists ${bad}`);
   }
   // Every <url> is well formed; lastmod is a date; alternates carry x-default.

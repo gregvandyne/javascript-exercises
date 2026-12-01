@@ -19874,3 +19874,31 @@ From the auditor's second recheck of #799 on staging:
   'oomba:made' and remembers it in this browser (public/js/oomba-made.js); the Hub reads GET /api/homeroom/:id/library
   (the cards' markup from the page's own renderer) on that event and when the tab comes back, and puts what was just
   made first with a yellow New tag until it is first used.
+
+## Public pages for the Manipulatives, Figures and the Class screen (1 Dec 2026)
+
+The owner approved three Search Console follow-ups: real sitemap dates, public pages for the two teaching tools, and a
+Traditional Chinese page for the class dashboard searches.
+- **Sitemap lastmod.** The seed re-imports every launch activity on each boot and set `updated_at` to now, so every
+  /g/<slug> lastmod was the last deploy. scripts/import-game.js now changes `updated_at` only when the page changed, and
+  sets `games.content_at` (migration 0157) when its words change (title, description, translations, icon, cover,
+  tags). routes/seo.js `gameLastmod`: the later of the published version's `created_at` and `content_at`, else
+  `published_at`, else `CONTENT_UPDATED`. /safety, /sdk/ and /plans take `CONTENT_UPDATED`; the legal and trust dates
+  are untouched. Test: tests/unit/sitemap-lastmod.test.js.
+- **The pages.** /teachers/manipulatives, /teachers/figures and /teachers/class-screen (learn.js `TOOL_PAGES`,
+  routes/teachers.js `toolPage`), in the teacher site's design, following /teachers/live: hero with a real screen,
+  three features, a second screen (with a student's phone where there is one) and the tool's one-minute video, how it
+  works, who can use it, three questions (FAQPage), the other tools' pages, the last call. JSON-LD: WebPage, FAQPage,
+  BreadcrumbList (no SoftwareApplication: no rating or offer). Share picture: /og/teachers.jpg for now. In the sitemap
+  and the teacher site's footer while the tool's switch is on (Figures and the Manipulatives: `config.figures`,
+  `config.manipulatives`; the Class screen has none). The tools keep their own addresses: /manipulatives is still the
+  404 signed out, /figures the sign-in page, a class's screen private; the pages link into a tool only for someone who
+  can open it, everyone else gets "Get started" (the teacher site's trial or sign-up, words without "free") and Sign
+  in. No prices.
+- **Names.** The product's: the Class screen (formerly the Dashboard), next to Overview and the Hub; the page's title
+  and heading say "class dashboard" because that is what teachers search for (zh-Hant 班級儀表板, the Class screen
+  班級螢幕). The URL is /teachers/class-screen, the tab's name.
+- **Languages.** Words under `teachers.toolPages.*`, `teachers.manipPage.*`, `teachers.figuresPage.*`,
+  `teachers.screenPage.*` in all 13 locales (scripts/i18n-add-tool-pages.mjs; en-GB only where it differs: maths,
+  colour). Every language address is indexable with the full hreflang set; en-GB is listed only where its heading
+  differs (the Manipulatives), as everywhere else (server/seo.js `langsWithKey`). Test: tests/unit/seo-tool-pages.test.js.
