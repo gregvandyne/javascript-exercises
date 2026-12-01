@@ -205,7 +205,8 @@ test('the play page: the browser\'s Back asks; Keep going stays, Leave the set g
   await p3.goto(`${BASE}/g/arithmetic-lab`);
   await p3.goto(BASE + '/play/arithmetic-lab');
   const f3 = p3.frameLocator('#gameframe');
-  await f3.getByRole('button', { name: /I’m a student/ }).click();
+  // (a signed-in student lands on the student's screen: no Who's playing?, docs/decisions.md "Games: a student never
+  // gets the teacher path (1 Dec 2026)")
   await f3.getByRole('button', { name: 'Start practicing ▸' }).click();
   await f3.getByRole('button', { name: 'Start', exact: true }).click();
   await p3.waitForFunction(() => window.oombaGuarded());

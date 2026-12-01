@@ -17,12 +17,15 @@ const fail = code => ({ ok: false, code });
 const json = (s, d) => { try { const v = JSON.parse(s); return v ?? d; } catch { return d; } };
 const ID_RE = /^[A-Za-z0-9_-]{1,40}$/;
 
-/** What the class shows now: { ws, item, ans, by, at } or null. */
+/** What the class shows now: a worksheet { ws, item, ans, by, at }, a teacher's own file { file, page, by, at }
+ *  (services/hub-files.js: docs/decisions.md "Hub: open your own files (1 Dec 2026)"), or null. */
 export function presentOf(classId) {
   const r = q.get('SELECT present FROM homeroom_rooms WHERE class_id=?', classId);
   const p = r && r.present ? json(r.present, null) : null;
-  return p && typeof p === 'object' && ID_RE.test(String(p.ws || '')) ? p : null;
+  return p && typeof p === 'object' && (ID_RE.test(String(p.ws || '')) || ID_RE.test(String(p.file || ''))) ? p : null;
 }
+/** A teacher's own Hub file, if it is still theirs: its dash_pictures row. */
+const fileRow = (id, by) => q.get("SELECT id, owner_id, title, kind, kept FROM dash_pictures WHERE id=? AND owner_id=? AND use='hub'", String(id || ''), String(by || '')) || null;
 function write(classId, p) {
   const t = now();
   q.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', classId, JSON.stringify(DEFAULT_GROUPS), t, t);
@@ -41,9 +44,20 @@ function sheetOf(p) {
  * body: { worksheetId, item, showAnswer } | { stop: true }. -> { ok, present: viewOf(...) | null } | { ok: false, code }
  */
 export function setPresent(u, c, body = {}, { lang = 'en' } = {}) {
-  if (!H.canUseClass(u, c) || !F.canMake(u)) return fail('notFound');
+  if (!H.canUseClass(u, c)) return fail('notFound');
   if (body.stop === true) { write(c.id, null); return ok({ present: null }); }
   const cur = presentOf(c.id);
+  // A teacher's own file (a PDF's page, a picture, a Word file): { fileId, page }. Only its owner shows it.
+  if (body.fileId !== undefined || (cur && cur.file && body.worksheetId === undefined && Number.isInteger(body.page))) {
+    const id = body.fileId !== undefined ? String(body.fileId || '') : cur.file;
+    if (!ID_RE.test(id) || !fileRow(id, u.id)) return fail('notFound');
+    const same = cur && cur.file === id;
+    const page = Number.isInteger(body.page) ? Math.min(9999, Math.max(1, body.page)) : same ? Math.max(1, cur.page | 0) : 1;
+    write(c.id, { file: id, page, by: u.id, at: now() });
+    if (!same) audit(u.id, 'homeroom.present_file', c.id, { file: id });
+    return ok({ present: viewOf(c.id, null, { lang }) });
+  }
+  if (!F.canMake(u)) return fail('notFound');
   const ws = body.worksheetId !== undefined ? String(body.worksheetId || '') : cur ? cur.ws : '';
   if (!ID_RE.test(ws) || !F.ownWorksheet(u, ws)) return fail('notFound');
   const items = F.itemsOf(ws);
@@ -64,6 +78,13 @@ export function setPresent(u, c, body = {}, { lang = 'en' } = {}) {
  */
 export function viewOf(classId, have = null, { lang = 'en' } = {}) {
   const p = presentOf(classId); if (!p) return null;
+  // a teacher's own file: what it is and the page shown (the file itself: GET /hub/files/<id>?class=<class>)
+  if (p.file) {
+    const v = `f:${p.file}:${p.page | 0}:${p.at}`;
+    if (have !== null && String(have) === v) return { file: p.file, v };
+    const f = fileRow(p.file, p.by); if (!f) return null;
+    return { file: f.id, title: f.title || '', kind: f.kind, kept: !!f.kept, page: Math.max(1, p.page | 0), v };
+  }
   const v = `${p.ws}:${p.item}:${p.ans ? 1 : 0}:${p.at}`;
   if (have !== null && String(have) === v) return { ws: p.ws, v };
   const s = sheetOf(p); if (!s) return null;

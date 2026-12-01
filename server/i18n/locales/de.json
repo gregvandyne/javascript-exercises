@@ -7109,6 +7109,27 @@
     "homeroom-use": {
       "new": "Neu",
       "notHere": "Das ist nicht im Hub dieser Klasse. Suche es in Meine Bibliothek."
+    },
+    "homeroom-files": {
+      "label": "Deine Datei",
+      "dropHere": "Loslassen, um sie hier zu öffnen",
+      "dropKinds": "PDFs, Bilder und Word-Dateien. PowerPoint oder Keynote speicherst du zuerst als PDF.",
+      "opening": "{name} wird geöffnet…",
+      "failed": "Die Datei hat sich nicht geöffnet. Bitte versuche es noch einmal.",
+      "tooBig": "Diese Datei ist zu groß. Dateien dürfen bis zu 10 MB groß sein.",
+      "loading": "Wird geladen…",
+      "cantDraw": "Diese Datei kann nicht angezeigt werden. Speichere sie am besten als PDF.",
+      "onScreen": "Auf dem Klassenbildschirm",
+      "showScreen": "Auf dem Klassenbildschirm zeigen",
+      "stopScreen": "Nicht mehr zeigen",
+      "shown": "Sie ist jetzt auf dem Klassenbildschirm zu sehen.",
+      "addLibrary": "Zu „Meine Bibliothek“ hinzufügen",
+      "inLibrary": "In „Meine Bibliothek“",
+      "kept": "Zu „Meine Bibliothek“ hinzugefügt. Sie öffnet sich wieder über die Schublade „Aktivitäten“.",
+      "close": "Schließen",
+      "back": "Zurück",
+      "next": "Weiter",
+      "pageOf": "Seite {page} von {pages}"
     }
   },
   "favorites": {
@@ -17749,7 +17770,28 @@
     },
     "rail": "Hub-Bereiche",
     "closePanel": "Bereich schließen",
-    "dock": "Unterrichtssteuerung"
+    "dock": "Unterrichtssteuerung",
+    "files": {
+      "err": {
+        "notFound": "Diese Datei ist nicht hier.",
+        "empty": "Diese Datei ist leer.",
+        "tooBig": "Diese Datei ist zu groß. Dateien dürfen bis zu 10 MB groß sein.",
+        "badType": "Diese Art von Datei lässt sich im Hub nicht öffnen. Du kannst PDFs, Bilder (PNG, JPEG, GIF, WebP) und Word-Dateien (.docx) öffnen.",
+        "oldOffice": "Das ist eine ältere Office-Datei. Öffne sie in Word oder PowerPoint und speichere sie als PDF (Datei, Speichern unter, PDF). Zieh dann das PDF hierher.",
+        "pptx": "Speichere sie in PowerPoint als PDF (Datei → Speichern unter → PDF) und zieh sie dann hierher. Jede Folie behält ihr Aussehen.",
+        "macro": "Diese Datei enthält Makros und kann deshalb hier nicht geöffnet werden. Speichere sie als PDF (Datei, Speichern unter, PDF) und zieh das PDF hierher.",
+        "tooMany": "Meine Bibliothek ist voll. Entferne eine Datei, die du nicht mehr brauchst, und versuche es dann noch einmal.",
+        "keynote": "Speichere sie in Keynote als PDF (Ablage → Exportieren → PDF) und zieh sie dann hierher. Jede Folie behält ihr Aussehen.",
+        "odf": "Speichere sie zuerst als PDF (in LibreOffice: Datei → Als PDF exportieren) und zieh sie dann hierher."
+      },
+      "upload": "Von deinem Computer hochladen",
+      "uploadHint": "Oder zieh eine Datei auf den Hub: PDFs, Bilder und Word-Dateien öffnen sich hier.",
+      "kind": {
+        "pdf": "PDF",
+        "image": "Bild",
+        "docx": "Word-Datei"
+      }
+    }
   },
   "flash": {
     "results": {

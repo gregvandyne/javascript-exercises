@@ -88,6 +88,7 @@ export const HELP = Object.freeze({
     step('Open {link}.', 'classLessons', 'your class\'s Activities tab'),
     step('Tap {b:folders.findOomba} and pick an activity.'),
     step('Tap {b:lessons.assign.button}. You can set {b:lessons.assign.due}.'),
+    step('Students open Arithmetic Lab, Algebra Builder and Time Master at their own screen (a class code, or practice on their own), never Who is playing or I am a teacher. To give them your own problems, assign one of your saved activities.'),
   ] },
   'due-dates': { title: 'Set or change a due date', need: 'class', action: 'changeDue', steps: [
     step('Open {link}.', 'classAssigned', 'the activities and lesson plans you assigned'),
@@ -142,10 +143,18 @@ export const HELP = Object.freeze({
   ] },
   // The Activities drawer (docs/decisions.md "Hub: the Lessons drawer is search only"): one search box, no filter chips
   // and no grade menu; it finds by name, subject, grade and kind, every word together.
+  // A teacher's own files in the Hub (docs/decisions.md "Hub: open your own files (1 Dec 2026)").
+  'hub-files': { title: 'Open your own file (PDF, slides, Word, a picture) in the Hub', need: 'class', when: 'hub', steps: [
+    step('Open {link}.', 'hub', 'your class\'s Hub'),
+    step('Drag a file from your computer onto the Hub and drop it, or tap {b:js.homeroom.hub.rail.lessons} on the rail and then {b:homeroom.files.upload}. PDFs, pictures and Word files (.docx) open, up to 10 MB.'),
+    step('For PowerPoint or Keynote slides, save the deck as a PDF first (PowerPoint: File, Save as, PDF; Keynote: File, Export To, PDF), then drop the PDF: every slide keeps its look. Use {b:js.homeroom-files.next} and {b:js.homeroom-files.back} (or the arrow keys) to move through the slides.'),
+    step('Tap {b:js.homeroom-files.showScreen} to put the same page on the class screen, and {b:js.homeroom-files.stopScreen} when you are done. Only you see your file otherwise; it never goes to students\' devices.'),
+    step('Tap {b:js.homeroom-files.addLibrary} to keep it: it is then in My library in the {b:js.homeroom.hub.rail.lessons} drawer, in every class, and opens again from there.'),
+  ] },
   'hub-handout': { title: 'Find and hand out an activity in the Hub', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),
     step('Tap {b:js.homeroom.hub.rail.lessons} on the rail. It has just one search box: type a name, a subject (math), a grade (grade 3, 3rd or g3), or live, tools, my, board or lesson plan. Every word must match, like math grade 3. My library there has what you made: your activities, sets, lesson plans and quiz sets, and your saved boards and worksheets. Something just made in Oomba shows first with a {b:js.homeroom-use.new} tag. A saved board or a worksheet works like a teaching tool: tap it for {b:js.homeroom.tool.start} (a board) or {b:js.homeroom.tool.figShow} (a worksheet), {b:js.homeroom.tool.handOut} or {b:js.homeroom.tool.fullPage}.'),
-    step('Tap an activity, then a desk, a group or {b:js.homeroom.ho.wholeClass}, or drag it there. {b:homeroom.multi.select} picks several at once. Every Oomba activity is there, Arithmetic Lab and Algebra Builder too (type their name or math).'),
+    step('Tap an activity, then a desk, a group or {b:js.homeroom.ho.wholeClass}, or drag it there. {b:homeroom.multi.select} picks several at once. Every Oomba activity is there, Arithmetic Lab and Algebra Builder too (type their name or math). A student opens Arithmetic Lab, Algebra Builder or Time Master at their own screen, never Who is playing or I am a teacher.'),
     step('From an activity\'s card in this chat: tap {b:js.companion-assign.hub.btn}, then {b:js.companion-assign.hub.game.hand}: the Hub opens with it picked, ready for a desk, a group or {b:js.homeroom.ho.wholeClass}.'),
   ] },
   // Teaching tools on the board (docs/decisions.md "Hub: Start with my class"): a Manipulatives tool started with the whole

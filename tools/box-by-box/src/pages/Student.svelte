@@ -3,8 +3,8 @@
 	// A student's way in: the class code their teacher gave them (it opens the teacher's activity), or practicing on
 	// their own: long division or multiplication, how hard, and how much help; then a fresh set every time.
 	import { NAME_HERE as NAME } from '$lib/i18n';
-	import { go, goBack } from '$lib/nav.svelte';
-	import { findSet, isPreview, load, store } from '$lib/oomba';
+	import { go, goBack, nav } from '$lib/nav.svelte';
+	import { findSet, isPreview, load, store, studentOnly } from '$lib/oomba';
 	import { DECIMAL_METHODS, parseItem, kindInfo, KINDS, type Kind, type Level, type Numbers } from '$lib/logic';
 	import { HARDS, HELPS, NUMBER_KINDS, SET_SIZE, practiceActivity, type Hard } from '$lib/practice';
 	import { methodOr, methodsFor, type Method } from '$lib/methods';
@@ -72,7 +72,8 @@
 <div class="page">
 	<button type="button" class="brand" onclick={goBack}><Logo size={28} /> {NAME}</button>
 	<header class="bar">
-		<button type="button" class="btn-ghost back" onclick={goBack}>{t('ui.back')}</button>
+		<!-- (on the student path with nothing before it there is no Back: the chooser is not theirs) -->
+		{#if nav.back.length || !studentOnly()}<button type="button" class="btn-ghost back" onclick={goBack}>{t('ui.back')}</button>{/if}
 		<h1>{t('ui.student.title')}</h1>
 	</header>
 

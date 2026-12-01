@@ -20042,3 +20042,77 @@ chat is the disruptive part, so nothing should slide out when the action comes f
 - **Guidance.** The prompt's live line ("Hosting live from the chat"), hostLive's description and params, the host-live
   how-to (action hostLive). New strings `js.companion.act.live.setup.*` and `js.companion.err.liveSetup` in all 12
   locales (en-GB uses en). Tests: tests/unit/companion-live-setup.test.js.
+
+
+## Hub: open your own files (1 Dec 2026)
+
+The owner: "Make sure that you can also drag and drop PowerPoint slides, pdfs, word docs, etc into the hub and then open
+them in there. Also, there should be a button in the side bar under activities that says upload from your computer or
+something like that. You should also be able to add these to your library."
+- **Getting a file in.** Drop it anywhere on the Hub (a "Drop to open it here" target shows while a file is dragged in;
+  a file dropped elsewhere on the page never opens in the browser instead), or tap **Upload from your computer** at the
+  top of the Activities drawer, under its search (with a line saying what opens). The class's teachers only (never an
+  aide or a substitute). public/js/homeroom-files.js; POST /api/homeroom/:id/files (raw body, the name in X-File-Name).
+- **What opens, from its bytes** (services/hub-files.js sniff; never the name or the browser's type): PDF (its header),
+  pictures (PNG, JPEG, GIF, WebP by signature; never SVG, which can carry scripts), Word .docx (a zip with
+  word/document.xml). Refused with words that say what to do: a PowerPoint, Keynote or OpenDocument file (save it as a PDF;
+  see below), older Office files (.doc, .ppt), files with macros (vbaProject.bin: .docm, .pptm), anything else (what
+  works), empty, over 10 MB (checked before the body is read, and again).
+- **The viewer** (public/js/hub-file-view.js), over the board like Figures on the class screen: the file's name, Show on
+  class screen, Add to my library, Close; a PDF one page at a time fitted in the space, with Back and Next (and the arrow
+  keys), "Page 2 of 12". Everything is drawn here with self-hosted code, never an outside viewer: pdf.js (the Class
+  Board's, public/vendor/pdfjs; no PDF scripts, forms or links), a picture as it is, a Word file with docx-preview 0.4.1
+  and JSZip 3.10.2 (public/vendor/docx-preview, Apache-2.0 and MIT) drawn into a frame sandboxed with no scripts, a CSP
+  that fetches nothing, and links, scripts, frames, forms and event attributes stripped after drawing.
+- **The class screen.** Show on class screen keeps { file, page, by, at } in homeroom_rooms.present (as a Figures
+  worksheet: homeroom-present.js), and the projector (homeroom-projector.js) draws the same page large; Back and Next
+  move it. Stop showing (or Close) takes it off.
+- **Who sees a file** (GET /api/homeroom/:id/files/:fid, sandboxed, never cached): its owner, in any of their classes;
+  while the owner shows it on a class's screen, that class's teachers, aides and a substitute in the Hub or on the
+  projector; never a student's device (the Hub's gate lets none in), never another teacher otherwise, never an AI.
+- **Stored like the Class Board's PDFs**: a dash_pictures row with use 'hub' (migration 0159 adds title, kind, kept) and
+  the file <dataDir>/dash-pictures/<id>.file, so account deletion (dash.js forgetUser) and school deletion take it; each
+  upload, keep, removal and showing is audited (hub.file, hub.file_kept, hub.file_removed, homeroom.present_file).
+- **My library.** Add to my library keeps it (kept = 1): it is listed in My library in the Activities drawer (with its
+  kind: PDF, Picture, Word file), in every class, and opens over the board from there. The files not kept are the newest
+  12 per teacher; older ones go (never the one on a class screen). At most 200 kept.
+- **PowerPoint, Keynote, OpenDocument: saved as a PDF (the owner: "Save as PDF for now").** The Render image has no
+  LibreOffice and the service runs on the starter plan (512 MB), so converting decks on the server (best fidelity) would
+  mean a bigger image and plan or a worker, and a browser-only PowerPoint renderer draws real decks poorly (theme fonts,
+  SmartArt, charts, layouts). A dropped .pptx, Keynote (.key) or .odp/.odt file says how to save it as a PDF in that app
+  (File → Save as → PDF; Keynote: File → Export To → PDF; LibreOffice: File → Export as PDF), which keeps every slide
+  exactly as it was drawn. A server converter comes later only with the owner's explicit OK.
+- **Oomba** explains it (the prompt's "Your own files in the Hub" line; the hub-files how-to) and never sees a file.
+- Tests: tests/unit/hub-files.test.js (sniffing, upload limits, owner-only fetch, the class screen's access while shown,
+  My library, pruning, account deletion), tests/unit/hub-files-browser.test.js (drop a PDF, pages, class screen, Add to
+  my library and open again; Upload from your computer with a Word file and a picture; PowerPoint and a wrong type).
+
+## Games: a student never gets the teacher path (1 Dec 2026)
+
+Staging QA: a teacher handed Arithmetic Lab out from the Hub; the student's desk opened `/play/arithmetic-lab?lesson=…&in=hr`
+and the game landed on "Who's playing? I'm a student / I'm a teacher", so a signed-in student was offered the teacher's
+Set up. Root cause: the game chose its first screen from its own launch data only (a question set's link, or an
+Assign button's `mode=assign`); a plain handout or assignment of the game carries neither, and the frame told the game
+nothing about who was playing, so it always asked.
+- **The frame says so: `BRB.asStudent`** (docs/sdk.md "Who's playing"). routes/games.js sets `INIT.asStudent` for a
+  signed-in student (services/schools.js `isStudentViewer`: a school account, or a student of a school or a class who is
+  not staff anywhere, not a grown-up and did not sign up as a teacher), for any game opened from a student's lesson step
+  (an assignment, or a Hub handout: the play page's token carries `as`), for a game inside Homeroom (`?in=hr`) opened by
+  anyone who is not a teacher or a grown-up, and for the Studio's "As a student". A guest, a signed-out player, a teacher
+  (previewing too, the Hub's board included) and a family grown-up keep the chooser: for them it is a real question.
+- **The games with the chooser follow it.** Arithmetic Lab (tools/box-by-box), Algebra Builder (tools/algebra-builder)
+  and Time Master (tools/time-master) open at the student's own screen (a class code, or practising alone; Time Master's
+  title shows Levels and the class code, no Who's playing? and no I'm a teacher). Their navigation (lib/nav.svelte.ts;
+  Time Master's showEditor and showSheets) turns every teacher screen (the chooser, the activities list, the editor,
+  the set builder, My worksheets) into the student's screen, and the student's Back is gone when there is nothing
+  before it, so no button leads to the teacher's path. Every other game was walked: the "Make your own" games
+  (Crossword, Word Hunt, Atlas Quest, Flashcards, Typing Zoo) were already gated by `BRB.canMake` on the server, Mistake
+  Hunt's teacher tools by `BRB.proofAi`, and a classroom activity's by `BRB.canTeach`; Footy Tycoon's "Who's playing?" is
+  team names.
+- **The server agrees.** In those three games a student's `POST /api/games/:id/sets` and the "My worksheets" calls
+  answer 403 `notAllowed` (routes/games.js `CHOOSER_GAMES`), and `BRB.canSaveSet` is false for them; assigning was
+  already school staff only (`BRB.canAssign`, `mode=assign`).
+- **Guidance.** CLAUDE.md, the prompt's Assign cards line, the assign-game and hub-handout how-tos, the Builder's
+  prompt (no chooser of its own; BRB.asStudent), docs/sdk.md. Tests: tests/unit/student-path.test.js (the frame's flag,
+  the refusals), tests/unit/student-path-browser.test.js (each of the three games handed out from the Hub to a student,
+  in Chromium: the student's screen, never the teacher's; the chooser kept for a teacher and a signed-out player).
