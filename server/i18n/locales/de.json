@@ -7102,7 +7102,9 @@
           "hand": "Austeilen",
           "handText": "Die ganze Klasse, eine Gruppe oder einzelne Tische.",
           "live": "Live leiten",
-          "liveText": "Auf dem Klassenbildschirm mit allen spielen."
+          "liveText": "Auf dem Klassenbildschirm mit allen spielen.",
+          "screen": "Auf meinem Bildschirm zeigen",
+          "screenText": "Es öffnet sich auf deinem Bildschirm im Hub und hört nur, wie laut es im Raum ist. Nichts wird aufgenommen."
         }
       }
     },
@@ -17749,7 +17751,10 @@
       "favorites": "Favoriten",
       "hostLive": "Live leiten",
       "myDeskOnly": "Mein Platz",
-      "toolLessons": "{tool}: Übungsaktivitäten"
+      "toolLessons": "{tool}: Übungsaktivitäten",
+      "quiet": "Leise-Spiele",
+      "quietTag": "Auf meinem Bildschirm zeigen",
+      "quietKind": "Lautstärkemesser"
     },
     "multi": {
       "select": "Auswählen"

@@ -7102,7 +7102,9 @@
           "hand": "Uitdelen",
           "handText": "De hele klas, een groep of een paar tafels.",
           "live": "Live leiden",
-          "liveText": "Speel het met iedereen op het klasscherm."
+          "liveText": "Speel het met iedereen op het klasscherm.",
+          "screen": "Op mijn scherm tonen",
+          "screenText": "Het opent op jouw scherm in de Hub en hoort alleen hoe luid het in de klas is. Er wordt niets opgenomen."
         }
       }
     },
@@ -17749,7 +17751,10 @@
       "favorites": "Favorieten",
       "hostLive": "Live leiden",
       "myDeskOnly": "Mijn tafel",
-      "toolLessons": "{tool}: oefenactiviteiten"
+      "toolLessons": "{tool}: oefenactiviteiten",
+      "quiet": "Stiltespellen",
+      "quietTag": "Op mijn scherm tonen",
+      "quietKind": "Geluidsmeter"
     },
     "multi": {
       "select": "Selecteren"
