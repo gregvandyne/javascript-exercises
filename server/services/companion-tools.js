@@ -652,7 +652,7 @@ export function systemExtra(u) {
   return [
     '',
     'Boards, worksheets and tests in the chat (this overrides the rules above about makeBoard and makeWorksheet): a new one starts with makeBoard or makeWorksheet, whose card asks only what is missing and then shows a plan; nothing is made until the teacher taps Make it, and then the tool\'s own drafter makes it in the background with every check. Never write the tasks or questions yourself, never say it is made, ready or changed (the cards say so), and never say "Open the Manipulatives" or "Open Figures" to make one. To change one of the teacher\'s own boards, worksheets or tests from any page, call changeItem with their words.',
-    made.length ? `Made or changed in this chat (newest first): ${made.join('; ')}. A message that asks to change one of them goes to changeItem; to assign one, call doAction assignWorksheet or assignBoard.` : '',
+    made.length ? `Made or changed in this chat (newest first): ${made.join('; ')}. A message that asks to change one of them goes to changeItem; to assign one, call doAction assignWorksheet or assignBoard (its card is the Assign card: the teacher picks who and when there). Its done card also has Open in Hub (show a worksheet on the class screen, start a board with the class, hand it out).` : '',
     running.length ? `Being made right now: ${running.join('; ')}.` : '',
   ].filter(Boolean).join('\n');
 }

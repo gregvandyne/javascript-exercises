@@ -19829,3 +19829,48 @@ From the auditor's second recheck of #799 on staging:
   finds them. The drawer's sticky search row now covers the scroll box's padding above and beside it, in the drawer and
   in the phone's sheet, so no card shows around it.
 - The chat: the prompt's Hub paragraph, Where things are, and a new how-to, hub-tool-start.
+
+
+## Chat: one Assign card, Open in Hub (1 Dec 2026)
+
+- **The owner approved one Assign card for every build in the Oomba chat** (Figures worksheets, a Manipulatives board's
+  practice, Builder activities, saved activities, lesson plans): the title, what it is and the class; **Who gets it?**
+  as Whole class (N students) / A group (N groups) / Pick students (any of N), with the class's groups or its students
+  (a search box, checkboxes, each one's group dot); **Due date (optional)**: No due date / Pick a day; the line
+  "Students will see this: <who> in <class>. Nothing is assigned until you press Assign."; then Assign and Cancel. The
+  separate "Check it, then press Do it" message is gone. Several classes: a class menu in the card (the old "Which
+  class?" card only finishes cards made before).
+- **Checked on the server.** The tap sends { to: { kind: all | group | students, ids }, due, classId }
+  (services/companion-assign.js): the class must be the card's (or on its menu) and one the teacher manages, a group one
+  of the class's groups and not empty (it becomes its members as they are now, as homeroom-handouts.js studentsFor
+  makes a hand-out's group), students current students of the class, the day a real day. A tap that would not work
+  changes nothing: the card stays and says why (already assigned, an empty group, a book for some students). The note
+  under the card says Google Classroom takes only whole-class assignments when a group or students are picked. Undo
+  removes exactly the assignment that tap made.
+- **Names never reach the AI.** The roster comes from GET /api/companion/assign-targets/:classId (staff who manage the
+  class only, the class APIs' homeroom-state limiter; groups: id, name, color, count, member ids; students: id and the
+  name the teacher sees, nothing else). The chat's turns keep ids and counts; the AI's history says how many, never who.
+  The done card ("Assigned to 3 students in 4B Math", the title and due day, the names, See it in Assigned, Undo) gets
+  the names from that roster, in the browser.
+- **Cancel takes the card away entirely** (oomba-chat.js removeTurn): a card turn the app made for the card alone goes
+  from the chat and from the AI's history; an AI answer keeps its words and loses only the card. After Assign the card's
+  own turn gives way to the done card. This is shared by every action card (doAction): their Not now is now Cancel,
+  with the same removal. Other cards (Make it, Create, dashboard Apply) keep Not now.
+- **Open in Hub on build cards.** The worksheet and board done cards take the activity card's grid (Open it across,
+  then Open in Hub, Assign, Change), the activity card has Open in Hub in place of Host live (Host live is one of its
+  choices where the activity can run live). "Open in Hub" stays on one line (shorter wording in some languages). The
+  choices: a worksheet, Show on my screen / Hand out / Keep it for later (My desk); a board, Start with my class / Hand
+  out / Full page; an activity, Hand out / Host live. Show on my screen for a board was left out: the Hub has no room
+  that only the class screen shows, and Start with my class already puts the board on the class screen. On the class's
+  Hub the chat sends 'oomba:hub' and the Hub does it in place; anywhere else it opens /class/<id>/hub?use=<kind>:<id>:<how>,
+  read once on load like ?live= (public/js/homeroom-use.js). The class is the page's, else a class menu.
+- **Start with my class from a saved board** (the owner's decision): its tool's room opens with the board in the
+  teacher's area, pieces, mats, charts and notes fitted as a session started from a board is, its steps as the room's
+  deck (services/manipulatives.js loadBoard; homeroom-tools.js handOutTool fromBoard). Only the teacher's own board of
+  that tool; a room of that tool that runs is asked about first (ask()). manip.js and manip-room.js are unchanged.
+  In the Activities drawer a saved board (B:<id>) and a worksheet (W:<id>) are picked like a teaching tool, with the
+  tool bar's Full page from the pick.
+- **New builds show in the drawer at once.** When a build finishes while the chat watches it, the chat says
+  'oomba:made' and remembers it in this browser (public/js/oomba-made.js); the Hub reads GET /api/homeroom/:id/library
+  (the cards' markup from the page's own renderer) on that event and when the tab comes back, and puts what was just
+  made first with a yellow New tag until it is first used.

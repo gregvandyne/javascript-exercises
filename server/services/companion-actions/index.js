@@ -8,7 +8,7 @@
 //   back), so a card is shown only for something that would work. A refusal is plain words that end "Nothing was changed."
 // - The card (note.action) says what will happen in the teacher's language, with a one-line warning for a change that
 //   makes children's accounts, deletes or takes something away, reaches students' screens or posts outside the site, and
-//   Do it / Not now. Only Do it (act 'actionDo', services/companion.js actionAct) changes anything: tryAction() checks it
+//   Do it / Cancel (Cancel takes the card out of the chat: services/companion.js cancelCard). Only Do it (act 'actionDo', services/companion.js actionAct) changes anything: tryAction() checks it
 //   again in a dry run with what the teacher typed on the card, runAction() calls the SAME service as the page's route in
 //   the engine's transaction and reads it back (verify), with Undo (undoAction) where the action has one.
 // - Privacy: students' names never go to the AI. New names are typed on the card and sent with the tap only; existing
@@ -72,7 +72,7 @@ export const actionIds = () => Object.keys(registry);
 /** The doAction tool's description: one line per action. */
 export function toolDescription() {
   const lines = actionIds().map(id => { const a = registry[id]; return `- ${id} (${Object.keys(a.params).join(', ')}): ${a.label}`; });
-  return `Do a teacher action for the teacher, after they tap Do it on a card. Nothing changes until then: the app checks it first (the same rules as the page), and the card says what will happen. One action per answer. Students are only ever placeholders like [student 1]; never pass, ask for or guess a name. Actions:\n${lines.join('\n')}`;
+  return `Do a teacher action for the teacher, after they tap Do it on a card. Nothing changes until then: the app checks it first (the same rules as the page), and the card says what will happen; Cancel takes the card away. An assign action (assignLesson, assignWorksheet, assignBoard) is the Assign card: the teacher picks who gets it and the due day on the card. One action per answer. Students are only ever placeholders like [student 1]; never pass, ask for or guess a name. Actions:\n${lines.join('\n')}`;
 }
 export function toolSchema() {
   const props = {};
