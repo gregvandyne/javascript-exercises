@@ -132,7 +132,7 @@ function start() {
   });
   ref.chat = chat;
   // The Assign card's own controls (who, a group, students, the due day, the class menu): public/js/companion-assign.js
-  CAS.wire(chat.root, () => chat.render());
+  CAS.wire(chat.root, () => chat.render(), chat);
   /** "Sees: <page>" in the header, with the whole of it as the line's title and label. */
   function seesText() {
     const b = document.getElementById('oc-sees'); if (!b) return;

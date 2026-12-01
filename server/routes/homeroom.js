@@ -462,7 +462,7 @@ router.get('/class/:id/hub', (req, res) => {
         <div class="cv-acts cv-acts-homeroom hr" data-cv-acts="homeroom">${acts}</div></header>
       <div class="cv-views"><section class="cv-view cv-view-homeroom" data-cv-view="homeroom" aria-label="${t('homeroom.tabs.homeroom')}">${board}</section></div></div>` : board;
   page(req, res, {
-    title: t('homeroom.pageTitle', { class: c.name }), active: 'classes', bodyClass: aide ? 'hr-page cv-page cv-on-homeroom hr-aidepage' : 'hr-page', scripts: ['/js/homeroom.js'], i18n: ['js.manip-room', 'js.manip', 'js.board-ann', 'js.homeroom-watch', 'js.homeroom-catalog', 'js.homeroom-figscreen', 'js.homeroom-classroom', 'js.homeroom-livegame', 'js.homeroom-multi', 'js.homeroom-signin-panel', 'js.homeroom-lessons', 'js.homeroom-live', 'js.homeroom-plan', 'js.homeroom-helpers', 'js.notebook', 'js.homeroom-reading', 'js.homeroom-due', 'js.homeroom-look'],
+    title: t('homeroom.pageTitle', { class: c.name }), active: 'classes', bodyClass: aide ? 'hr-page cv-page cv-on-homeroom hr-aidepage' : 'hr-page', scripts: ['/js/homeroom.js'], i18n: ['js.homeroom-use', 'js.manip-room', 'js.manip', 'js.board-ann', 'js.homeroom-watch', 'js.homeroom-catalog', 'js.homeroom-figscreen', 'js.homeroom-classroom', 'js.homeroom-livegame', 'js.homeroom-multi', 'js.homeroom-signin-panel', 'js.homeroom-lessons', 'js.homeroom-live', 'js.homeroom-plan', 'js.homeroom-helpers', 'js.notebook', 'js.homeroom-reading', 'js.homeroom-due', 'js.homeroom-look'],
     head: raw(`<link rel="stylesheet" href="/css/manipulatives.css?v=${VERSION}"><link rel="stylesheet" href="/css/homeroom.css?v=${VERSION}">${aide ? `<link rel="stylesheet" href="/css/class-views.css?v=${VERSION}">` : ''}`),
     body: html`${jsonData('page-data', { classId: c.id, className: c.name, role: aide ? 'aide' : 'teacher', room, libraryGrade: HR.libraryGrade(c.grade), live: H.liveOf(c.id), handouts: HO.boardView(c, req.locale), instructionsMax: HO.INSTRUCTIONS_MAX,
       gc: aide ? false : gcCanPost(req, c), stickers: Object.keys(HO.STICKERS).map(k => ({ k, src: HO.stickerSrc(k), label: t(`homeroom.stickers.${k}`) })), commentMax: HO.COMMENT_MAX,
@@ -667,7 +667,7 @@ const hoFail = (req, res, r) => res.status(STATUS[r.code] || 400).json({ error: 
 router.get('/api/homeroom/:id/library', rateLimit('homeroom-state', 3000, 3600e3), (req, res) => {
   if (req.hrRole !== 'teacher') return fail(req, res, 'notFound');
   const items = libraryFor(req);
-  res.json({ items: items.map(x => ({ id: x.id, kind: x.kind, ref: x.ref || x.id.replace(/^[AP]:/, ''), title: x.title })), html: String(librarySectionHtml(req.t, items, seeAllHtml(req.t))) });
+  res.json({ items: items.map(x => ({ id: x.id, kind: x.kind, ref: x.ref || x.id.replace(/^[AP]:/, ''), title: x.title, icon: x.icon, ...(x.tool ? { tool: x.tool } : {}) })), html: String(librarySectionHtml(req.t, items, seeAllHtml(req.t))) });
 });
 router.get('/api/homeroom/:id/handouts', rateLimit('homeroom-state', 3000, 3600e3), (req, res) => res.json(HO.boardView(req.homeroomClass, req.locale)));
 router.post('/api/homeroom/:id/handouts', rateLimit('lesson-new', 120, 3600e3), async (req, res) => {

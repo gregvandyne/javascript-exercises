@@ -2486,7 +2486,12 @@
       "lib": {
         "notMine": "Les activités et les plans de cours de Ma bibliothèque vont sur les pupitres des élèves. Touchez un pupitre, un groupe ou Toute la classe.",
         "planEyebrow": "Plan de cours · de la vue d’ensemble",
-        "planLead": "Il arrive sur leurs pupitres tel qu’il est dans la vue d’ensemble : chaque étape dans son ordre, noté comme le plan le prévoit."
+        "planLead": "Il arrive sur leurs pupitres tel qu’il est dans la vue d’ensemble : chaque étape dans son ordre, noté comme le plan le prévoit.",
+        "boardNotMine": "Un tableau enregistré va sur les bureaux des élèves ou commence avec la classe. Pleine page l’ouvre pour vous.",
+        "sheetTitle": "Distribuer « {title} » ?",
+        "sheetText": "Il va à {who} comme devoir. Vous pouvez le reprendre depuis Assigné.",
+        "sheetOk": "Distribuer",
+        "noLive": "Les activités en direct ne peuvent pas démarrer ici pour le moment."
       },
       "hub": {
         "rail": {
@@ -6987,7 +6992,10 @@
       "add": "Ajouter",
       "chipLabel": "{tool} : changer d'outil, pleine page et plus",
       "roomLabel": "{tool} avec toute la classe",
-      "dockLabel": "Commandes de {tool}"
+      "dockLabel": "Commandes de {tool}",
+      "loadTitle": "Charger « {board} » ?",
+      "loadText": "{tool} tourne avec votre classe. Votre tableau enregistré {board} remplace ce qui est dans votre zone. Les cases des élèves ne changent pas.",
+      "loadOk": "Charger mon tableau"
     },
     "companion-assign": {
       "title": "Assigner « {title} »",
@@ -7055,7 +7063,38 @@
         "all": "toute la classe",
         "due": "Pour le {day}",
         "see": "Voir dans Assigné"
+      },
+      "hub": {
+        "btn": "Dans le Hub",
+        "in": "Dans le Hub de {class}",
+        "noClass": "Créez d’abord une classe : chaque classe a son Hub.",
+        "sheet": {
+          "show": "Afficher sur mon écran",
+          "showText": "La classe voit une question à la fois. Les réponses restent cachées.",
+          "hand": "Distribuer",
+          "handText": "Toute la classe, un groupe ou quelques bureaux.",
+          "keep": "Garder pour plus tard",
+          "keepText": "Il attend sur Mon bureau dans le Hub."
+        },
+        "board": {
+          "start": "Commencer avec ma classe",
+          "startText": "Votre tableau devient la salle et chaque bureau le reçoit.",
+          "hand": "Distribuer",
+          "handText": "À un groupe ou quelques bureaux, dans la salle de l’outil.",
+          "full": "Pleine page",
+          "fullText": "Ouvrir le tableau sur sa propre page."
+        },
+        "game": {
+          "hand": "Distribuer",
+          "handText": "Toute la classe, un groupe ou quelques bureaux.",
+          "live": "Animer en direct",
+          "liveText": "Y jouer sur l’écran de la classe avec tout le monde."
+        }
       }
+    },
+    "homeroom-use": {
+      "new": "Nouveau",
+      "notHere": "Ce n’est pas dans le Hub de cette classe. Cherchez dans Ma bibliothèque."
     }
   },
   "favorites": {
@@ -17324,7 +17363,8 @@
       "noTools": "Les manipulables ne sont pas disponibles pour le moment.",
       "noPlanHere": "Ce plan de cours ne peut pas être distribué dans cette classe.",
       "planInClass": "Ce plan de cours est déjà dans cette classe. Modifiez-le sur la page de la classe.",
-      "emptySheet": "Cette fiche n'a pas encore de questions."
+      "emptySheet": "Cette fiche n'a pas encore de questions.",
+      "noBoard": "Ce tableau enregistré n’existe plus, ou il est pour un autre outil."
     },
     "live": "En direct",
     "desk": {

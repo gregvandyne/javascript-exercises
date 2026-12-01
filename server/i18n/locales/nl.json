@@ -2487,7 +2487,12 @@
       "lib": {
         "notMine": "Activiteiten en lesplannen uit Mijn bibliotheek gaan naar de tafels van leerlingen. Tik op een tafel, een groep of Hele klas.",
         "planEyebrow": "Lesplan · uit Overzicht",
-        "planLead": "Het komt op hun tafels zoals het in Overzicht staat: elke stap in zijn volgorde, beoordeeld zoals het plan zegt."
+        "planLead": "Het komt op hun tafels zoals het in Overzicht staat: elke stap in zijn volgorde, beoordeeld zoals het plan zegt.",
+        "boardNotMine": "Een bewaard bord gaat naar de tafels of start met je klas. Hele pagina opent het voor jou.",
+        "sheetTitle": "“{title}” uitdelen?",
+        "sheetText": "Het gaat als opdracht naar {who}. Je kunt het terugnemen bij Toegewezen.",
+        "sheetOk": "Uitdelen",
+        "noLive": "Live activiteiten kunnen hier nu niet starten."
       },
       "hub": {
         "rail": {
@@ -6988,7 +6993,10 @@
       "add": "Toevoegen",
       "chipLabel": "{tool}: ander hulpmiddel, hele pagina en meer",
       "roomLabel": "{tool} met de hele klas",
-      "dockLabel": "Bediening van {tool}"
+      "dockLabel": "Bediening van {tool}",
+      "loadTitle": "“{board}” laden?",
+      "loadText": "{tool} loopt met je klas. Je bewaarde bord {board} komt in de plaats van wat nu in jouw deel staat. De vakken van leerlingen blijven zoals ze zijn.",
+      "loadOk": "Mijn bord laden"
     },
     "companion-assign": {
       "title": "“{title}” toewijzen",
@@ -7056,7 +7064,38 @@
         "all": "de hele klas",
         "due": "Inleveren: {day}",
         "see": "Bekijk bij Toegewezen"
+      },
+      "hub": {
+        "btn": "Naar de Hub",
+        "in": "In de Hub van {class}",
+        "noClass": "Maak eerst een klas: elke klas heeft een eigen Hub.",
+        "sheet": {
+          "show": "Op mijn scherm tonen",
+          "showText": "De klas ziet één vraag tegelijk. Antwoorden blijven verborgen.",
+          "hand": "Uitdelen",
+          "handText": "De hele klas, een groep of een paar tafels.",
+          "keep": "Bewaren voor later",
+          "keepText": "Het wacht op Mijn bureau in de Hub."
+        },
+        "board": {
+          "start": "Starten met mijn klas",
+          "startText": "Je bord wordt de ruimte en elke tafel krijgt het.",
+          "hand": "Uitdelen",
+          "handText": "Aan een groep of een paar tafels, in de ruimte van het hulpmiddel.",
+          "full": "Hele pagina",
+          "fullText": "Open het bord op een eigen pagina."
+        },
+        "game": {
+          "hand": "Uitdelen",
+          "handText": "De hele klas, een groep of een paar tafels.",
+          "live": "Live leiden",
+          "liveText": "Speel het met iedereen op het klasscherm."
+        }
       }
+    },
+    "homeroom-use": {
+      "new": "Nieuw",
+      "notHere": "Dat staat niet in de Hub van deze klas. Zoek het in Mijn bibliotheek."
     }
   },
   "favorites": {
@@ -17325,7 +17364,8 @@
       "noTools": "De rekenmaterialen zijn nu niet beschikbaar.",
       "noPlanHere": "Dit lesplan kan in deze klas niet worden uitgedeeld.",
       "planInClass": "Dit lesplan staat al in deze klas. Wijzig het op de klaspagina.",
-      "emptySheet": "Dat werkblad heeft nog geen vragen."
+      "emptySheet": "Dat werkblad heeft nog geen vragen.",
+      "noBoard": "Dat bewaarde bord is er niet meer, of het hoort bij een ander hulpmiddel."
     },
     "live": "Live",
     "desk": {

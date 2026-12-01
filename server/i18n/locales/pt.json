@@ -2487,7 +2487,12 @@
       "lib": {
         "notMine": "As atividades e os planos de aula de Minha biblioteca vão para as carteiras dos alunos. Toque numa carteira, num grupo ou em Turma inteira.",
         "planEyebrow": "Plano de aula · da Visão geral",
-        "planLead": "Ele chega às carteiras como está na Visão geral: cada passo na sua ordem, avaliado como o plano diz."
+        "planLead": "Ele chega às carteiras como está na Visão geral: cada passo na sua ordem, avaliado como o plano diz.",
+        "boardNotMine": "Um quadro salvo vai para as mesas ou começa com a turma. Página inteira abre para você.",
+        "sheetTitle": "Distribuir “{title}”?",
+        "sheetText": "Vai para {who} como tarefa. Você pode recolher em Atribuídos.",
+        "sheetOk": "Distribuir",
+        "noLive": "Atividades ao vivo não podem começar aqui agora."
       },
       "hub": {
         "rail": {
@@ -6988,7 +6993,10 @@
       "add": "Adicionar",
       "chipLabel": "{tool}: trocar ferramenta, página inteira e mais",
       "roomLabel": "{tool} com a turma toda",
-      "dockLabel": "Controlos de {tool}"
+      "dockLabel": "Controlos de {tool}",
+      "loadTitle": "Carregar “{board}”?",
+      "loadText": "{tool} está aberto com sua turma. Seu quadro salvo {board} substitui o que está na sua área agora. Os quadros dos alunos ficam como estão.",
+      "loadOk": "Carregar meu quadro"
     },
     "companion-assign": {
       "title": "Atribuir “{title}”",
@@ -7056,7 +7064,38 @@
         "all": "a turma toda",
         "due": "Prazo: {day}",
         "see": "Ver em Atribuídos"
+      },
+      "hub": {
+        "btn": "No Hub",
+        "in": "No Hub de {class}",
+        "noClass": "Crie uma turma primeiro: cada turma tem seu Hub.",
+        "sheet": {
+          "show": "Mostrar na minha tela",
+          "showText": "A turma vê uma pergunta por vez. As respostas ficam escondidas.",
+          "hand": "Distribuir",
+          "handText": "A turma toda, um grupo ou algumas mesas.",
+          "keep": "Guardar para depois",
+          "keepText": "Fica esperando em Minha mesa no Hub."
+        },
+        "board": {
+          "start": "Começar com minha turma",
+          "startText": "Seu quadro vira a sala e cada mesa recebe.",
+          "hand": "Distribuir",
+          "handText": "Para um grupo ou algumas mesas, na sala da ferramenta.",
+          "full": "Página inteira",
+          "fullText": "Abrir o quadro na própria página."
+        },
+        "game": {
+          "hand": "Distribuir",
+          "handText": "A turma toda, um grupo ou algumas mesas.",
+          "live": "Conduzir ao vivo",
+          "liveText": "Jogar na tela da turma com todos."
+        }
       }
+    },
+    "homeroom-use": {
+      "new": "Novo",
+      "notHere": "Isso não está no Hub desta turma. Procure em Minha biblioteca."
     }
   },
   "favorites": {
@@ -17326,7 +17365,8 @@
       "noTools": "Os materiais manipuláveis não estão disponíveis agora.",
       "noPlanHere": "Esse plano de aula não pode ser distribuído nesta turma.",
       "planInClass": "Este plano de aula já está nesta turma. Altere-o na página da turma.",
-      "emptySheet": "Essa ficha ainda não tem perguntas."
+      "emptySheet": "Essa ficha ainda não tem perguntas.",
+      "noBoard": "Esse quadro salvo não existe mais, ou é de outra ferramenta."
     },
     "live": "Ao vivo",
     "desk": {

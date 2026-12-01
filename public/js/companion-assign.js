@@ -16,6 +16,7 @@ const ic = (e, size = 18) => iconHtml(e, { size });
 const rosters = new Map();   // classId -> { data } | { wait: Promise } | { failed: true }
 const sel = new Map();       // turn id -> the card's picks { kind, group, ids: Set, due, dueOn, q, classId }
 let redraw = () => {};
+let chatRef = null;          // the chat panel (oomba-chat.js), tucked away when the Hub takes over
 
 /** The roster of one class (once per page), then the chat drawn again. -> the roster | null (still coming) */
 export function roster(classId) {
@@ -149,17 +150,20 @@ function hubClasses() {
 /** Go: in place on that class's Hub, else the Hub opened with it. */
 function hubGo(b) {
   const cid = b.dataset.class, kind = b.dataset.kind, id = b.dataset.id, how = b.dataset.how;
+  // (the chat steps down to its bar, so the board, the class screen or the yellow bar is in view)
   if (location.pathname === `/class/${cid}/hub` && document.getElementById('homeroom')) {
     hubOpen.delete(b.dataset.key); redraw();
+    if (chatRef) chatRef.setMode('min', { focus: false });
     document.dispatchEvent(new CustomEvent('oomba:hub', { detail: { classId: cid, kind, id, how } }));
     return;
   }
+  try { sessionStorage.setItem('oc:companion', 'min'); } catch { /* the chat opens as it was */ }
   location.href = `/class/${encodeURIComponent(cid)}/hub?use=${encodeURIComponent(`${kind}:${id}:${how}`)}`;
 }
 
 /** The card's own controls (not taps that reach the server): who, a group, students, the search, the due day, the class. */
-export function wire(root, draw) {
-  redraw = draw;
+export function wire(root, draw, chat = null) {
+  redraw = draw; chatRef = chat;
   const again = () => { const f = document.activeElement; const keep = f && f.dataset && f.dataset.asg === 'find' ? { turn: f.dataset.turn, at: f.selectionStart } : null; draw();
     if (keep) { const el = root.querySelector(`[data-asg="find"][data-turn="${CSS.escape(keep.turn)}"]`); if (el) { el.focus(); try { el.setSelectionRange(keep.at, keep.at); } catch { /* not a text field */ } } } };
   root.addEventListener('click', e => {

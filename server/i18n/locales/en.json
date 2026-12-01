@@ -2546,7 +2546,12 @@
       "lib": {
         "notMine": "Activities and lesson plans from My library go on students' desks. Tap a desk, a group or Whole class.",
         "planEyebrow": "Lesson plan · from Overview",
-        "planLead": "It goes on their desks as it is in Overview: every step in its order, graded as the plan says."
+        "planLead": "It goes on their desks as it is in Overview: every step in its order, graded as the plan says.",
+        "boardNotMine": "A saved board goes on students’ desks, or starts with your class. Full page opens it for you.",
+        "sheetTitle": "Hand out “{title}”?",
+        "sheetText": "It goes to {who} as an assignment. You can take it back from Assigned.",
+        "sheetOk": "Hand out",
+        "noLive": "Live activities can’t start here right now."
       },
       "hub": {
         "rail": {
@@ -7937,7 +7942,10 @@
       "add": "Add",
       "chipLabel": "{tool}: Switch tool, Full page and more",
       "roomLabel": "{tool} with the whole class",
-      "dockLabel": "{tool} controls"
+      "dockLabel": "{tool} controls",
+      "loadTitle": "Load “{board}”?",
+      "loadText": "{tool} is running with your class. Your saved board “{board}” takes the place of what is in your area now. Students’ squares stay as they are.",
+      "loadOk": "Load my board"
     },
     "companion-assign": {
       "title": "Assign “{title}”",
@@ -8005,7 +8013,38 @@
         "all": "the whole class",
         "due": "Due {day}",
         "see": "See it in Assigned"
+      },
+      "hub": {
+        "btn": "Open in Hub",
+        "in": "In {class}’s Hub",
+        "noClass": "Make a class first: each class has its own Hub.",
+        "sheet": {
+          "show": "Show on my screen",
+          "showText": "The class sees one question at a time. Answers stay hidden.",
+          "hand": "Hand out",
+          "handText": "Pick the whole class, a group or some desks.",
+          "keep": "Keep it for later",
+          "keepText": "It waits on My desk in the Hub."
+        },
+        "board": {
+          "start": "Start with my class",
+          "startText": "Your board becomes the room and every desk gets it.",
+          "hand": "Hand out",
+          "handText": "To a group or some desks, in its tool’s room.",
+          "full": "Full page",
+          "fullText": "Open the board on its own page."
+        },
+        "game": {
+          "hand": "Hand out",
+          "handText": "Pick the whole class, a group or some desks.",
+          "live": "Host live",
+          "liveText": "Play it on the class screen with everyone."
+        }
       }
+    },
+    "homeroom-use": {
+      "new": "New",
+      "notHere": "That isn’t in this class’s Hub. Look for it in My library."
     }
   },
   "favorites": {
@@ -18779,7 +18818,8 @@
       "aideNotYet": "They haven't accepted the invite yet, so there's nothing to renew. You can remove the invite or make a new link.",
       "noPlanHere": "That lesson plan can't be handed out in this class.",
       "planInClass": "This lesson plan is already in this class. Change it on the class page.",
-      "emptySheet": "That worksheet has no questions yet."
+      "emptySheet": "That worksheet has no questions yet.",
+      "noBoard": "That saved board isn’t here any more, or it is for another tool."
     },
     "live": "Live",
     "desk": {

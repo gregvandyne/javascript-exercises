@@ -2487,7 +2487,12 @@
       "lib": {
         "notMine": "Le attività e i piani di lezione della Mia biblioteca vanno sui banchi degli studenti. Tocca un banco, un gruppo o Tutta la classe.",
         "planEyebrow": "Piano di lezione · da Panoramica",
-        "planLead": "Arriva sui loro banchi così com’è in Panoramica: ogni passo nel suo ordine, valutato come dice il piano."
+        "planLead": "Arriva sui loro banchi così com’è in Panoramica: ogni passo nel suo ordine, valutato come dice il piano.",
+        "boardNotMine": "Una lavagna salvata va sui banchi o inizia con la classe. Pagina intera la apre per te.",
+        "sheetTitle": "Distribuire «{title}»?",
+        "sheetText": "Va a {who} come compito. Puoi ritirarlo da Assegnati.",
+        "sheetOk": "Distribuisci",
+        "noLive": "Le attività dal vivo non possono iniziare qui ora."
       },
       "hub": {
         "rail": {
@@ -6988,7 +6993,10 @@
       "add": "Aggiungi",
       "chipLabel": "{tool}: cambia strumento, pagina intera e altro",
       "roomLabel": "{tool} con tutta la classe",
-      "dockLabel": "Comandi di {tool}"
+      "dockLabel": "Comandi di {tool}",
+      "loadTitle": "Caricare «{board}»?",
+      "loadText": "{tool} è in corso con la classe. La lavagna salvata {board} sostituisce quello che c’è ora nella tua area. I riquadri degli studenti restano come sono.",
+      "loadOk": "Carica la mia lavagna"
     },
     "companion-assign": {
       "title": "Assegna «{title}»",
@@ -7056,7 +7064,38 @@
         "all": "tutta la classe",
         "due": "Scadenza: {day}",
         "see": "Vedi in Assegnati"
+      },
+      "hub": {
+        "btn": "Nel Hub",
+        "in": "Nel Hub di {class}",
+        "noClass": "Prima crea una classe: ogni classe ha il suo Hub.",
+        "sheet": {
+          "show": "Mostra sul mio schermo",
+          "showText": "La classe vede una domanda alla volta. Le risposte restano nascoste.",
+          "hand": "Distribuisci",
+          "handText": "Tutta la classe, un gruppo o alcuni banchi.",
+          "keep": "Tienilo per dopo",
+          "keepText": "Aspetta sulla Mia scrivania nel Hub."
+        },
+        "board": {
+          "start": "Inizia con la mia classe",
+          "startText": "La tua lavagna diventa la stanza e ogni banco la riceve.",
+          "hand": "Distribuisci",
+          "handText": "A un gruppo o ad alcuni banchi, nella stanza dello strumento.",
+          "full": "Pagina intera",
+          "fullText": "Apri la lavagna nella sua pagina."
+        },
+        "game": {
+          "hand": "Distribuisci",
+          "handText": "Tutta la classe, un gruppo o alcuni banchi.",
+          "live": "Conduci dal vivo",
+          "liveText": "Giocarla sullo schermo della classe con tutti."
+        }
       }
+    },
+    "homeroom-use": {
+      "new": "Nuovo",
+      "notHere": "Non è nel Hub di questa classe. Cercalo in La mia libreria."
     }
   },
   "favorites": {
@@ -17325,7 +17364,8 @@
       "noTools": "I materiali manipolativi non sono disponibili al momento.",
       "noPlanHere": "Questo piano di lezione non si può distribuire in questa classe.",
       "planInClass": "Questo piano di lezione è già in questa classe. Modificalo nella pagina della classe.",
-      "emptySheet": "Questa scheda non ha ancora domande."
+      "emptySheet": "Questa scheda non ha ancora domande.",
+      "noBoard": "Quella lavagna salvata non c’è più, o è di un altro strumento."
     },
     "live": "In diretta",
     "desk": {

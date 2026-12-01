@@ -2486,7 +2486,12 @@
       "lib": {
         "notMine": "我的圖書館裡的活動和教案會發到學生的桌上。請點一張桌子、一個小組或全班。",
         "planEyebrow": "教案 · 來自「總覽」",
-        "planLead": "它會照「總覽」裡的樣子到他們桌上：每個步驟依序進行，按教案的方式評分。"
+        "planLead": "它會照「總覽」裡的樣子到他們桌上：每個步驟依序進行，按教案的方式評分。",
+        "boardNotMine": "儲存的板子會發到學生桌上，或和全班一起開始。「完整頁面」會為你開啟。",
+        "sheetTitle": "要發下「{title}」嗎？",
+        "sheetText": "會以作業發給 {who}。可以在「已指派」收回。",
+        "sheetOk": "發下去",
+        "noLive": "目前無法在這裡開始現場活動。"
       },
       "hub": {
         "rail": {
@@ -6987,7 +6992,10 @@
       "add": "新增",
       "chipLabel": "{tool}:切換工具、完整頁面等",
       "roomLabel": "{tool},全班一起",
-      "dockLabel": "{tool}控制項"
+      "dockLabel": "{tool}控制項",
+      "loadTitle": "要載入「{board}」嗎？",
+      "loadText": "{tool} 正在和全班使用。你儲存的板子 {board} 會取代你區域裡現在的內容。學生的方格不會變。",
+      "loadOk": "載入我的板子"
     },
     "companion-assign": {
       "title": "指派「{title}」",
@@ -7055,7 +7063,38 @@
         "all": "全班",
         "due": "截止：{day}",
         "see": "在「已指派」查看"
+      },
+      "hub": {
+        "btn": "在 Hub 開啟",
+        "in": "在 {class} 的 Hub",
+        "noClass": "請先建立班級：每個班級都有自己的 Hub。",
+        "sheet": {
+          "show": "在我的螢幕上顯示",
+          "showText": "全班一次看到一題，答案會先藏起來。",
+          "hand": "發下去",
+          "handText": "全班、一個小組或幾張桌子。",
+          "keep": "留著稍後用",
+          "keepText": "會放在 Hub 的「我的桌子」上。"
+        },
+        "board": {
+          "start": "和全班一起開始",
+          "startText": "你的板子會變成教室，每張桌子都會收到。",
+          "hand": "發下去",
+          "handText": "給一個小組或幾張桌子，在工具的教室裡。",
+          "full": "完整頁面",
+          "fullText": "在專屬頁面開啟這塊板子。"
+        },
+        "game": {
+          "hand": "發下去",
+          "handText": "全班、一個小組或幾張桌子。",
+          "live": "現場主持",
+          "liveText": "在班級螢幕上和大家一起玩。"
+        }
       }
+    },
+    "homeroom-use": {
+      "new": "新",
+      "notHere": "這個班級的 Hub 裡沒有它。請到「我的資料庫」找找。"
     }
   },
   "favorites": {
@@ -17324,7 +17363,8 @@
       "noTools": "操作教具目前無法使用。",
       "noPlanHere": "這份教案無法在這個班級發放。",
       "planInClass": "這份教案已經在這個班級裡。請到班級頁面修改。",
-      "emptySheet": "這份學習單還沒有題目。"
+      "emptySheet": "這份學習單還沒有題目。",
+      "noBoard": "這塊儲存的板子已經不在了，或屬於其他工具。"
     },
     "live": "直播中",
     "desk": {

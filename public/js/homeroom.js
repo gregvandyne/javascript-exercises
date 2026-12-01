@@ -72,6 +72,8 @@ import { hubLayout, fitDock, SVG } from '/js/homeroom-hub.js';
 import { assignedDrawer } from '/js/homeroom-assigned.js';
 import { classRoom } from '/js/homeroom-classroom.js';
 import { figuresOnScreen } from '/js/homeroom-figscreen.js';
+import { hubUse } from '/js/homeroom-use.js';
+import { usedMade } from '/js/oomba-made.js';
 import { AREA, DESK, TEAM_DESK, TEAM_MAX, PRESETS, GROUP_COLORS, GROUPS_MAX, GROUP_NAME_MAX, FRAME, layout, clampSeat, boardSize, frameOf, cleanFrame, tdeskOf, seatsTop } from '/js/homeroom-seats.js';
 
 const D = pageData();
@@ -831,8 +833,9 @@ function renderGivebar() {
   // The groups and Whole class again in the bar, so they are one tap away wherever the panel is scrolled (a phone).
   const onMine = H.pick && H.staged.some(x => x.pick === H.pick.id);
   const chips = [...(H.pick && mineOnly(H.pick) ? [] : [btn('hr-gchip whole', 'data-hrto="all"', esc(th('ho.wholeClass'))), ...H.groups.filter(g => count(g)).map(g => btn('hr-gchip', `data-hrto="group:${esc(g.id)}" style="--gc:${esc(g.color)}"`, `<span class="rm-dot" style="--c:${esc(g.color)}"></span>${esc(groupName(g))}`))]),
-    ...(onMine || (H.pick && (H.pick.multi || libPick(H.pick) || H.pick.id.startsWith('R:') || H.pick.id.startsWith('T:task:') || H.pick.id.startsWith('T:gl:'))) ? [] : [btn('hr-gchip mine', 'data-hrto="me"', `${iconHtml('🧑‍🏫', { size: 14 })} ${esc(th('my.title'))}`)])].join('');
-  const toolPick = !!(H.pick && !AIDE && (H.pick.id.startsWith('T:manip:') || (H.pick.id === 'T:figures' && D.figures)) && !onMine && !H.pick.multi);
+    ...(onMine || (H.pick && (H.pick.multi || libPick(H.pick) || H.pick.id.startsWith('R:') || H.pick.id.startsWith('T:task:') || H.pick.id.startsWith('T:gl:') || H.pick.id.startsWith('B:'))) ? [] : [btn('hr-gchip mine', 'data-hrto="me"', `${iconHtml('🧑‍🏫', { size: 14 })} ${esc(th('my.title'))}`)])].join('');
+  // (a saved board B:<id> and a worksheet W:<id> from My library or the chat's Open in Hub get a tool's bar too)
+  const toolPick = !!(H.pick && !AIDE && (H.pick.id.startsWith('T:manip:') || H.pick.id.startsWith('B:') || ((H.pick.id === 'T:figures' || H.pick.id.startsWith('W:')) && D.figures)) && !onMine && !H.pick.multi);
   // a tool picked: its own bar offers Start with my class, so the drawer's Whole class chip and its hint step aside
   $('homeroom')?.classList.toggle('hr-toolpick', toolPick && !el.hidden);
   if (toolPick) { el.classList.add('hr-givetool'); el.innerHTML = toolBarHtml(chips); return; }
@@ -847,24 +850,46 @@ function renderGivebar() {
 // and has no Hand out. Hand out's panel is local state (H.handOpen), shut again when the pick changes. A pick may carry
 // its own Full page link (p.full: a saved board, /manipulatives#board/<id>).
 const tt = (k, v) => t(`js.homeroom.tool.${k}`, v);
+// (chat-assign-hub: a saved board B:<id> starts with my class loaded with it; a worksheet W:<id> is Show on my screen
+// with a Hand out of its own, the Whole class chip kept: docs/decisions.md "Chat: one Assign card, Open in Hub")
 function toolBarHtml(chips) {
-  const p = H.pick, fig = p.id === 'T:figures', slug = p.id.startsWith('T:manip:') ? p.id.slice(8) : '';
+  const p = H.pick, sheetPick = p.id.startsWith('W:'), fig = p.id === 'T:figures' || sheetPick, slug = p.id.startsWith('T:manip:') ? p.id.slice(8) : p.tool || '';
   const href = p.full || (fig ? '/figures' : `/manipulatives#${slug}`);
-  // (Start with my class is Whole class for a tool: no Whole class chip)
-  const some = chips.replace(/<button[^>]*hr-gchip whole[^>]*>[\s\S]*?<\/button>/, '');
-  const open = !fig && !!H.handOpen;
+  // (Start with my class is Whole class for a tool: no Whole class chip; a worksheet keeps it)
+  const some = sheetPick ? chips : chips.replace(/<button[^>]*hr-gchip whole[^>]*>[\s\S]*?<\/button>/, '');
+  const hands = !fig || sheetPick, open = hands && !!H.handOpen;
   const full = tt('fullPage');
   return `<div class="hr-gtrow"><span class="hr-giveico" aria-hidden="true">${iconHtml(p.icon, { size: 20 })}</span>
     <span class="hr-givet"><b dir="auto">${esc(p.title)}</b> <span>${esc(tt(fig ? 'figLead' : 'startLead'))}</span></span>
     ${btn('btn btn-sm hr-chunk hr-givecancel', 'data-hr="unpick"', esc(th('ho.cancel')))}</div>
-    <div class="hr-givechoice${fig ? '' : ' hr-gtho'}">
+    <div class="hr-givechoice${hands ? ' hr-gtho' : ''}">
       ${btn('btn btn-primary hr-chunk hr-startboard', 'data-hr="toolstart"', `${iconHtml(fig ? '📺' : '✦', { size: 18 })} ${esc(tt(fig ? 'figShow' : 'start'))}`)}
-      ${fig ? '' : btn(`btn hr-chunk hr-gthand${open ? ' on' : ''}`, `data-hr="handout" aria-expanded="${open}" aria-controls="hr-gtpanel"`, `${iconHtml('👥', { size: 18 })} <span>${esc(tt('handOut'))}</span> <span class="hr-gtcaret" aria-hidden="true">${open ? '▴' : '▾'}</span>`)}
+      ${!hands ? '' : btn(`btn hr-chunk hr-gthand${open ? ' on' : ''}`, `data-hr="handout" aria-expanded="${open}" aria-controls="hr-gtpanel"`, `${iconHtml('👥', { size: 18 })} <span>${esc(tt('handOut'))}</span> <span class="hr-gtcaret" aria-hidden="true">${open ? '▴' : '▾'}</span>`)}
       <a class="btn hr-chunk hr-givefull" href="${esc(href)}" target="_blank" rel="noopener" aria-label="${esc(full)}">${iconHtml('⤢', { size: 16 })} <span class="hr-gtfull">${esc(full)}</span></a>
     </div>${open ? `<div class="hr-gtpanel" id="hr-gtpanel" role="group" aria-labelledby="hr-gtto">
       <p class="hr-gtto" id="hr-gtto">${esc(tt('handOutTo'))}</p>
       <div class="hr-gtchips"><span class="hr-giveto">${some}</span><span class="hr-gthint">${iconHtml('👆', { size: 16 })} ${esc(tt('tapDesk'))}</span></div>
     </div>` : ''}`;
+}
+/** Start with my class / Show on my screen for a pick: a tool's room (a saved board B:<id> loaded into it), Figures'
+ *  worksheet list, or one worksheet W:<id> on the class screen. */
+function toolStart(p) {
+  if (p.id === 'T:figures') { FS.start(); return; }
+  if (p.id.startsWith('W:')) { usedMade('worksheet', p.id.slice(2)); FS.showSheet(p.id.slice(2)); return; }
+  if (p.id.startsWith('B:')) { usedMade('board', p.id.slice(2)); CR.start({ ...p, id: `T:manip:${p.tool}`, fromBoard: p.id.slice(2) }); return; }
+  CR.start(p);
+}
+/** Hand out a worksheet (W:<id>) to Whole class, a group or a desk: assigned as the worksheet's own Assign does
+ *  (POST /api/figures/worksheets/:id/assign, with these students), asked first. */
+async function sheetHand(p, to) {
+  const who = whoLabel(to);
+  if (!who.n && to.kind !== 'all') { toast(th('ho.emptyGroup'), { bad: true }); return; }
+  if (!(await ask({ title: th('lib.sheetTitle', { title: p.title }), text: th('lib.sheetText', { who: who.label }), ok: th('lib.sheetOk') }))) return;
+  const ids = to.kind === 'all' ? [] : to.kind === 'group' ? H.students.filter(s => H.members[s.id] === to.id).map(s => s.id) : to.kind === 'team' ? (teamById(to.id) || { members: [] }).members : [to.id];
+  try {
+    await api(`/api/figures/worksheets/${encodeURIComponent(p.id.slice(2))}/assign`, { method: 'POST', body: { classId: D.classId, students: ids } });
+    noteRecent(p.id); usedMade('worksheet', p.id.slice(2)); setPick(null); handed(to, {}); pollHandouts();
+  } catch (err) { toast(err.message, { bad: true }); }
 }
 /** A pick that only goes on My desk (Figures: a teacher's tool); every Manipulatives tool ('T:manip:<slug>') and task
  *  ('T:task:<tool>/<key>') hands out. */
@@ -872,7 +897,7 @@ const mineOnly = p => !!p && p.id.startsWith('T:') && !p.id.startsWith('T:manip:
 /** A pick from the catalog's My library that only goes on students' desks: an activity ('A:<set>') or a Classroom lesson
  *  plan ('P:<lesson>'); a game of theirs is a game id, as everywhere. */
 const libPick = p => !!p && (p.id.startsWith('A:') || p.id.startsWith('P:'));
-const pickFrom = b => ({ id: b.dataset.hritem, icon: b.dataset.icon || '🎮', title: b.querySelector('.hr-itemt')?.textContent || '', ...(b.dataset.full ? { full: b.dataset.full } : {}) });
+const pickFrom = b => ({ id: b.dataset.hritem, icon: b.dataset.icon || '🎮', title: b.querySelector('.hr-itemt')?.textContent || '', ...(b.dataset.full ? { full: b.dataset.full } : {}), ...(b.dataset.tool ? { tool: b.dataset.tool } : {}) });
 // ---------------------------------------------------------------- lessons (step 2b)
 const lessonOfPick = p => (p && p.id.startsWith('L:') ? H.lessons.find(l => l.id === p.id.slice(2)) || null : null);
 const lessonCtx = {
@@ -933,11 +958,15 @@ function giveSheet(to) {
   if (to.kind === 'me' && p.id.startsWith('T:gl:')) { toast(th('gl.notMine')); return; }
   // My library's activities and lesson plans (services/homeroom-library.js): tried from My library, handed out here
   if (to.kind === 'me' && libPick(p)) { toast(th('lib.notMine')); return; }
+  // a saved board (B:<id>) goes on students' desks or starts with the class; a worksheet (W:<id>) is assigned
+  if (to.kind === 'me' && p.id.startsWith('B:')) { toast(th('lib.boardNotMine')); return; }
+  if (p.id.startsWith('W:') && to.kind !== 'me') { sheetHand(p, to); return; }
   if (to.kind === 'me') { stagePick(p); return; }
   if (mineOnly(p)) { toast(th('my.toolSoon')); return; }
   // a Manipulatives tool (docs/decisions.md "Homeroom: watching desks and the full catalog"): its live room for the class,
   // open practice (no order, grade or due day), the teacher's words on the card
-  const tool = p.id.startsWith('T:manip:') ? p.id.slice(8) : '';
+  const tool = p.id.startsWith('T:manip:') ? p.id.slice(8) : p.id.startsWith('B:') ? p.tool || '' : '';
+  const fromBoard = p.id.startsWith('B:') ? p.id.slice(2) : '';
   const task = p.id.startsWith('T:task:') ? p.id.slice(7) : '';
   const gl = p.id.startsWith('T:gl:') ? p.id.slice(5) : '';
   const reading = p.id.startsWith('R:');
@@ -1012,8 +1041,8 @@ function giveSheet(to) {
     const ok = f.querySelector('.hr-giveok'); ok.disabled = true;
     try {
       const common = tool ? { to, instructions: ins.value } : { to, instructions: ins.value, order: val.order, grade: val.grade, ...dueOf(), gcPost: gcPicked(f) };
-      const r = await api(api2('handouts'), { method: 'POST', body: plan ? { planId: plan, to, dueAt: dueOf().dueAt || null, gcPost: gcPicked(f) } : setId ? { setId, ...common } : tool ? { tool, ...common } : task ? { task, count: +f.querySelector('#hr-tcount').value || 5, ...common } : gl ? { grammar: gl, ...common } : reading ? { reading: true, bookId: p.id.slice(2), ...common } : { gameId: p.id, ...common } });
-      noteRecent(p.id); H.ho = hoOf(r); sh.close(); setPick(null); renderDesks(); handed(to, r);
+      const r = await api(api2('handouts'), { method: 'POST', body: plan ? { planId: plan, to, dueAt: dueOf().dueAt || null, gcPost: gcPicked(f) } : setId ? { setId, ...common } : tool ? { tool, ...(fromBoard ? { fromBoard } : {}), ...common } : task ? { task, count: +f.querySelector('#hr-tcount').value || 5, ...common } : gl ? { grammar: gl, ...common } : reading ? { reading: true, bookId: p.id.slice(2), ...common } : { gameId: p.id, ...common } });
+      noteRecent(p.id); usedMade(fromBoard ? 'board' : 'game', fromBoard || p.id); H.ho = hoOf(r); sh.close(); setPick(null); renderDesks(); handed(to, r);
     } catch (err) { f.querySelector('#hr-giveerr').textContent = err.message; ok.disabled = false; }
   });
   requestAnimationFrame(() => ins.focus());
@@ -1032,7 +1061,7 @@ function giveClick(e) {
   if (item) { if (H.drag && H.drag.dropped) { H.drag = null; return true; } const p = pickFrom(item); setPick(H.pick && H.pick.id === p.id ? null : p); return true; }
   if (e.target.closest('[data-hr="unpick"]')) { setPick(null); return true; }
   if (e.target.closest('[data-hr="handout"]') && H.pick) { H.handOpen = !H.handOpen; renderGivebar(); $('hr-givebar').querySelector('[data-hr="handout"]')?.focus(); return true; }
-  if (e.target.closest('[data-hr="toolstart"]') && H.pick) { const p = H.pick; setPick(null); if (p.id === 'T:figures') FS.start(); else CR.start(p); return true; }
+  if (e.target.closest('[data-hr="toolstart"]') && H.pick) { const p = H.pick; setPick(null); toolStart(p); return true; }
   const sc = e.target.closest('[data-hrstaged]');
   if (sc && H.drag && H.drag.dropped) { H.drag = null; return true; }
   if (sc && !H.pick) { stagedMenu(sc.dataset.hrstaged); return true; }
@@ -1679,6 +1708,9 @@ function start() {
       LGH.openSoon(liveHref(lv, D.classId));
     }
   }
+  // Open in Hub from the chat (?use=, 'oomba:hub') and My library's new builds, New first (public/js/homeroom-use.js)
+  if (!AIDE) hubUse({ classId: D.classId, panel: $('hr-panel'), aide: AIDE, setPick: p => { if (HUB && !HUB.overlay()) HUB.set('lessons', { save: false }); setPick(p); }, toolStart, stage: pick => stagePick({ id: pick }),
+    hostLive: id => { if (LGH) { liveAsked = true; LGH.openSoon(liveHref(`game=${id}`, D.classId)); } else toast(th('lib.noLive'), { bad: true }); } });
   PL.sync();   // a game the address names (#play=<card>): open over the board
   if (!AIDE) HLP.notes();   // what a sub did, until Got it
   // the first-run guide (once per teacher; the ⋯ menu's Show me around opens it again), after the board found its fit

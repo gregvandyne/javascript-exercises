@@ -2487,7 +2487,12 @@
       "lib": {
         "notMine": "Aktivitäten und Unterrichtspläne aus Meiner Bibliothek kommen auf die Tische der Kinder. Tippe auf einen Tisch, eine Gruppe oder Ganze Klasse.",
         "planEyebrow": "Unterrichtsplan · aus dem Überblick",
-        "planLead": "Er kommt so auf ihre Tische, wie er im Überblick ist: jeder Schritt in seiner Reihenfolge, bewertet, wie der Plan es sagt."
+        "planLead": "Er kommt so auf ihre Tische, wie er im Überblick ist: jeder Schritt in seiner Reihenfolge, bewertet, wie der Plan es sagt.",
+        "boardNotMine": "Eine gespeicherte Tafel geht an die Tische der Kinder oder startet mit der Klasse. Ganze Seite öffnet sie für dich.",
+        "sheetTitle": "„{title}“ austeilen?",
+        "sheetText": "Es geht als Aufgabe an {who}. Unter Zugewiesen kannst du es zurücknehmen.",
+        "sheetOk": "Austeilen",
+        "noLive": "Live-Aktivitäten können hier gerade nicht starten."
       },
       "hub": {
         "rail": {
@@ -6988,7 +6993,10 @@
       "add": "Hinzufügen",
       "chipLabel": "{tool}: Werkzeug wechseln, ganze Seite und mehr",
       "roomLabel": "{tool} mit der ganzen Klasse",
-      "dockLabel": "Steuerung für {tool}"
+      "dockLabel": "Steuerung für {tool}",
+      "loadTitle": "„{board}“ laden?",
+      "loadText": "{tool} läuft mit deiner Klasse. Deine gespeicherte Tafel {board} ersetzt, was jetzt in deinem Bereich ist. Die Felder der Kinder bleiben, wie sie sind.",
+      "loadOk": "Meine Tafel laden"
     },
     "companion-assign": {
       "title": "„{title}“ zuweisen",
@@ -7056,7 +7064,38 @@
         "all": "die ganze Klasse",
         "due": "Fällig am {day}",
         "see": "Unter Zugewiesen ansehen"
+      },
+      "hub": {
+        "btn": "Im Hub",
+        "in": "Im Hub von {class}",
+        "noClass": "Lege zuerst eine Klasse an: Jede Klasse hat ihren eigenen Hub.",
+        "sheet": {
+          "show": "Auf meinem Bildschirm zeigen",
+          "showText": "Die Klasse sieht eine Frage nach der anderen. Antworten bleiben verdeckt.",
+          "hand": "Austeilen",
+          "handText": "Die ganze Klasse, eine Gruppe oder einzelne Tische.",
+          "keep": "Für später aufheben",
+          "keepText": "Es wartet im Hub auf meinem Tisch."
+        },
+        "board": {
+          "start": "Mit meiner Klasse starten",
+          "startText": "Deine Tafel wird zum Raum, und jeder Tisch bekommt sie.",
+          "hand": "Austeilen",
+          "handText": "An eine Gruppe oder einzelne Tische, im Raum des Werkzeugs.",
+          "full": "Ganze Seite",
+          "fullText": "Die Tafel auf ihrer eigenen Seite öffnen."
+        },
+        "game": {
+          "hand": "Austeilen",
+          "handText": "Die ganze Klasse, eine Gruppe oder einzelne Tische.",
+          "live": "Live leiten",
+          "liveText": "Auf dem Klassenbildschirm mit allen spielen."
+        }
       }
+    },
+    "homeroom-use": {
+      "new": "Neu",
+      "notHere": "Das ist nicht im Hub dieser Klasse. Suche es in Meine Bibliothek."
     }
   },
   "favorites": {
@@ -17325,7 +17364,8 @@
       "noTools": "Die Arbeitsmittel sind gerade nicht verfügbar.",
       "noPlanHere": "Dieser Unterrichtsplan kann in dieser Klasse nicht ausgeteilt werden.",
       "planInClass": "Dieser Unterrichtsplan ist schon in dieser Klasse. Ändere ihn auf der Klassenseite.",
-      "emptySheet": "Dieses Arbeitsblatt hat noch keine Fragen."
+      "emptySheet": "Dieses Arbeitsblatt hat noch keine Fragen.",
+      "noBoard": "Diese gespeicherte Tafel gibt es nicht mehr, oder sie gehört zu einem anderen Werkzeug."
     },
     "live": "Live",
     "desk": {

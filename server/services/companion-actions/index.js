@@ -104,7 +104,7 @@ export function cardView(u, p, t) {
   // An assign action's card is the Assign card (public/js/companion.js asgHtml): what it is, for which class, who and
   // when the AI asked for (ids and a day only), and the class menu's classes.
   let asg = null;
-  try { if (p.state === 'open' && a.target && a.asg) asg = { ...a.asg(u, p.data, t), classId: p.data.classId, students: p.data.students || [], due: p.data.due || '', classes: p.classes || [] }; } catch { asg = null; }
+  try { if (p.state === 'open' && a.target && a.asg) asg = { ...a.asg(u, p.data, t), classId: p.data.classId, className: (S.getClass(p.data.classId) || {}).name || '', students: p.data.students || [], due: p.data.due || '', classes: p.classes || [] }; } catch { asg = null; }
   return { id: p.id, action: p.action, state: p.state, risk: p.risk, title: v.title, lines: v.lines || [], ...(asg ? { asg } : {}), ...(v.value !== undefined ? { value: v.value } : {}),
     ...(a.warn && p.risk !== 'normal' ? { warn: t(`js.companion.act.${a.area}.warn.${a.warn}`) } : {}), ...(a.input ? { input: a.input } : {}), undoable: !!a.undoable,
     ...(p.why ? { why: t(`js.companion.act.why.${p.why}`, { count: p.count || 0 }) } : {}) };

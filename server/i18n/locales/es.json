@@ -2486,7 +2486,12 @@
       "lib": {
         "notMine": "Las actividades y los planes de clase de Mi biblioteca van a los pupitres de los alumnos. Toca un pupitre, un grupo o Toda la clase.",
         "planEyebrow": "Plan de clase · de Resumen",
-        "planLead": "Llega a sus pupitres tal como está en Resumen: cada paso en su orden, calificado como dice el plan."
+        "planLead": "Llega a sus pupitres tal como está en Resumen: cada paso en su orden, calificado como dice el plan.",
+        "boardNotMine": "Un tablero guardado va a los pupitres o empieza con tu clase. Página completa lo abre para ti.",
+        "sheetTitle": "¿Repartir «{title}»?",
+        "sheetText": "Va a {who} como tarea. Puedes retirarla desde Asignado.",
+        "sheetOk": "Repartir",
+        "noLive": "Las actividades en vivo no pueden empezar aquí ahora."
       },
       "hub": {
         "rail": {
@@ -6987,7 +6992,10 @@
       "add": "Añadir",
       "chipLabel": "{tool}: cambiar herramienta, página completa y más",
       "roomLabel": "{tool} con toda la clase",
-      "dockLabel": "Controles de {tool}"
+      "dockLabel": "Controles de {tool}",
+      "loadTitle": "¿Cargar «{board}»?",
+      "loadText": "{tool} está en marcha con tu clase. Tu tablero guardado {board} reemplaza lo que hay ahora en tu zona. Los cuadros de los estudiantes no cambian.",
+      "loadOk": "Cargar mi tablero"
     },
     "companion-assign": {
       "title": "Asignar «{title}»",
@@ -7055,7 +7063,38 @@
         "all": "toda la clase",
         "due": "Entrega: {day}",
         "see": "Verlo en Asignado"
+      },
+      "hub": {
+        "btn": "En el Hub",
+        "in": "En el Hub de {class}",
+        "noClass": "Crea primero una clase: cada clase tiene su Hub.",
+        "sheet": {
+          "show": "Mostrar en mi pantalla",
+          "showText": "La clase ve una pregunta a la vez. Las respuestas quedan ocultas.",
+          "hand": "Repartir",
+          "handText": "Toda la clase, un grupo o algunos pupitres.",
+          "keep": "Guardar para después",
+          "keepText": "Espera en Mi escritorio del Hub."
+        },
+        "board": {
+          "start": "Empezar con mi clase",
+          "startText": "Tu tablero se vuelve la sala y cada pupitre lo recibe.",
+          "hand": "Repartir",
+          "handText": "A un grupo o algunos pupitres, en la sala de su herramienta.",
+          "full": "Página completa",
+          "fullText": "Abrir el tablero en su propia página."
+        },
+        "game": {
+          "hand": "Repartir",
+          "handText": "Toda la clase, un grupo o algunos pupitres.",
+          "live": "Dirigir en vivo",
+          "liveText": "Jugarla en la pantalla de la clase con todos."
+        }
       }
+    },
+    "homeroom-use": {
+      "new": "Nuevo",
+      "notHere": "No está en el Hub de esta clase. Búscalo en Mi biblioteca."
     }
   },
   "favorites": {
@@ -17324,7 +17363,8 @@
       "noTools": "Los manipulativos no están disponibles ahora.",
       "noPlanHere": "Ese plan de clase no se puede repartir en esta clase.",
       "planInClass": "Este plan de clase ya está en esta clase. Cámbialo en la página de la clase.",
-      "emptySheet": "Esa hoja de trabajo todavía no tiene preguntas."
+      "emptySheet": "Esa hoja de trabajo todavía no tiene preguntas.",
+      "noBoard": "Ese tablero guardado ya no está, o es de otra herramienta."
     },
     "live": "En vivo",
     "desk": {
