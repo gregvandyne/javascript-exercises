@@ -10800,12 +10800,12 @@
       "s3": {
         "h": "Describe it, play it, change it",
         "p": "Your child types an idea in their own words. The Builder may ask a question with tap-to-answer ideas, then builds a first version they can play straight away. They decide what to change (“make it harder”) and get a new version; each change is saved, so they can go back.",
-        "alt": "The Oomba Academy Builder chat: the child has asked “Make it harder”, and the Builder answers that version 2 of Star Catch is ready, with a short list of things to try."
+        "alt": "The Oomba Academy Builder chat: the child has asked “Make it harder”, and the Builder answers that version 2 of their Category Board is ready and marked Safe, with a short list of things to try."
       },
       "s4": {
         "h": "Private until they choose to share",
-        "p": "New activities are private. Your child can share with friends, and an activity for everyone is checked by Claude first, with our team looking at any it’s unsure about.",
-        "alt": "The “Publish your activity” window with three choices: Only me, Friends, and Everyone, which says everyone can find and play it after a quick safety check."
+        "p": "New activities are private. Your child can share one with their friends, and only their friends can play it. Every version the Builder makes gets a safety check first.",
+        "alt": "The “Publish your activity” window with two choices: Only me, and Friends, which says only your child and their friends on Oomba Academy can play it."
       },
       "s5": {
         "h": "Friends only with a code",

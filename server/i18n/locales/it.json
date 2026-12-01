@@ -9494,12 +9494,12 @@
       "s3": {
         "h": "Descrivilo, giocalo, cambialo",
         "p": "Vostro figlio o figlia scrive un'idea con parole sue. Il Costruttore può fare una domanda con idee da toccare per rispondere, poi crea una prima versione da giocare subito. Decide cosa cambiare (“rendilo più difficile”) e riceve una nuova versione; ogni modifica viene salvata, così si può tornare indietro.",
-        "alt": "La chat del Builder di Oomba Academy: il bambino ha chiesto “Make it harder”, e il Builder risponde che la versione 2 di Star Catch è pronta, con un breve elenco di cose da provare."
+        "alt": "La chat del Builder di Oomba Academy: il bambino ha chiesto “Make it harder”, e il Builder risponde che la versione 2 del suo Category Board è pronta e segnata come “Safe”, con un breve elenco di cose da provare."
       },
       "s4": {
         "h": "Privato finché non decidono di condividere",
-        "p": "Le nuove attività sono private. Vostro figlio o figlia può condividerli con gli amici, e un'attività per tutti viene prima controllata da Claude, mentre il nostro team verifica quelli su cui ha dei dubbi.",
-        "alt": "La finestra “Publish your game” con tre scelte: Only me, Friends ed Everyone, che dice che tutti possono trovarlo e giocarci dopo un rapido controllo di sicurezza."
+        "p": "Le nuove attività sono private. Vostro figlio o figlia può condividerne una con i suoi amici, e solo i suoi amici possono giocarci. Ogni versione che fa il Builder passa prima un controllo di sicurezza.",
+        "alt": "La finestra “Publish your activity” con due scelte: Only me e Friends, che dice che solo vostro figlio o figlia e i suoi amici su Oomba Academy possono giocarci."
       },
       "s5": {
         "h": "Amici solo con un codice",

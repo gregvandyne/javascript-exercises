@@ -9494,12 +9494,12 @@
       "s3": {
         "h": "Beschreiben, spielen, ändern",
         "p": "Ihr Kind tippt eine Idee mit eigenen Worten ein. Der Baumeister stellt vielleicht eine Frage mit Ideen zum Antippen und baut dann eine erste Version, die sofort spielbar ist. Ihr Kind entscheidet, was sich ändern soll („mach es schwerer“), und bekommt eine neue Version; jede Änderung wird gespeichert, sodass es zurückgehen kann.",
-        "alt": "Der Chat mit dem Baumeister von Oomba Academy: Das Kind hat „Mach es schwerer“ geschrieben, und der Baumeister antwortet, dass Version 2 von Star Catch fertig ist, mit einer kurzen Liste von Dingen zum Ausprobieren."
+        "alt": "Der Chat mit dem Baumeister von Oomba Academy: Das Kind hat „Mach es schwerer“ geschrieben, und der Baumeister antwortet, dass Version 2 seines Category Board fertig und als sicher markiert ist, mit einer kurzen Liste von Dingen zum Ausprobieren."
       },
       "s4": {
         "h": "Privat, bis Ihr Kind es teilen möchte",
-        "p": "Neue Aktivitäten sind privat. Ihr Kind kann sie mit Freunden teilen, und eine Aktivität für alle prüft zuerst Claude; bei Aktivitäten, bei denen Claude unsicher ist, schaut unser Team nach.",
-        "alt": "Das Fenster „Gib deine Aktivität frei“ mit drei Möglichkeiten: Nur ich, Freunde und Alle; bei „Alle“ steht, dass jeder die Aktivität nach einer kurzen Sicherheitsprüfung finden und spielen kann."
+        "p": "Neue Aktivitäten sind privat. Ihr Kind kann eine Aktivität mit seinen Freunden teilen, und nur diese Freunde können sie spielen. Jede Version, die der Baumeister macht, wird zuerst auf Sicherheit geprüft.",
+        "alt": "Das Fenster „Gib deine Aktivität frei“ mit zwei Möglichkeiten: Nur ich und Freunde; bei Freunde steht, dass nur Ihr Kind und seine Freunde auf Oomba Academy die Aktivität spielen können."
       },
       "s5": {
         "h": "Freunde nur mit einem Code",

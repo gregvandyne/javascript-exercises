@@ -278,14 +278,19 @@ async function parentShots({ person, shot }) {
 
   if (ONLY_SLUG && ['parents-start', 'parents-play'].includes(ONLY_SLUG)) return made;
   // 3 + 4. The Builder: idea -> chips -> version 1 -> "Make it harder" -> version 2; then the share sheet (not confirmed).
+  // A kid's way in (views/layout.js shellFor: Home · Study tools · Me): Study tools, "Build an activity" (/build/new),
+  // "What are you making?". With ARCADE off (as on the live site) a kid is offered Classroom lesson and Classroom
+  // activity (routes/build-setup.js setupKinds), and Classroom activity is the one that starts picked for them
+  // (firstKind: a kid's Arcade falls back to it): a whole-room board, here a quiz board a child makes and shares.
   {
     const desk = await person('desk', 'PixelPanda');
-    await desk.goto('/build');
-    await desk.click('#newgame'); await desk.locator('.su-kind', { hasText: 'Arcade game' }).click();   // New game, an arcade game (not a classroom lesson)
+    await desk.goto('/study');
+    await Promise.all([desk.waitForURL(/\/build\/new/), desk.click('a.tls-build')]);
+    await desk.locator('.su-kind[data-kind="classgame"]').click();
     await Promise.all([desk.waitForURL(/\/studio\//), desk.click('#su-direct')]);   // then "I'll just describe it"
     const studio = desk.url();
     await idle(desk);
-    await say(desk, 'a game where a panda catches falling stars');
+    await say(desk, 'a quiz board about space for me and my friends');
     for (let i = 0; i < 6 && !(await desk.locator('#st-log .ev.version').count()); i++) {
       const chip = desk.locator('#st-log .qchips:not(.used) .chip').first();
       if (!(await chip.count())) break;
