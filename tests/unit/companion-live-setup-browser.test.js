@@ -64,7 +64,7 @@ async function phone() {
   const [name, value] = cookieOf(teacher.id).split('=');
   await ctx.addCookies([{ name, value, url: BASE }]);
   // the chat open (as after a tap on its bubble), the Hub's first-run guide seen
-  await ctx.addInitScript(() => { try { sessionStorage.setItem('oc:companion', 'open'); localStorage.setItem('hr-tour-done', '1'); } catch { /* */ } });
+  await ctx.addInitScript(() => { if (window.top !== window) return; try { sessionStorage.setItem('oc:companion', 'open'); localStorage.setItem('hr-tour-done', '1'); } catch { /* */ } });
   const page = await ctx.newPage();
   const errors = []; page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error' && !/favicon|404|Failed to load resource/.test(m.text())) errors.push(m.text()); });
   return { ctx, page, errors };
