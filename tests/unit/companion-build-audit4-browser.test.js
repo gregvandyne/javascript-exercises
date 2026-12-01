@@ -124,7 +124,7 @@ test('a change built while on another page: the ready notice once, the card\'s V
     // Assign: the assign card (the class is the teacher's only one), saying it shares it with the class first.
     await p.locator('.ocb-done').last().locator('[data-act="buildAssign"]').click();
     await p.waitForSelector('.oc-cls [data-act="assign"]', { timeout: 15000 });
-    assert.match(await p.textContent('#oc'), /isn't shared with 4b math yet/);
+    assert.match(await p.textContent('#oc'), /isn.t shared with 4b math yet/);
     assert.equal(games.getGame(g.id).status, 'draft', 'nothing shared before Assign');
     await p.click('.oc-cls [data-act="assign"]');
     await p.waitForFunction(() => /Assigned|assigned/.test(document.getElementById('oc').textContent), null, { timeout: 15000 });

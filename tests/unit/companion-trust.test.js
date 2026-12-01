@@ -134,7 +134,7 @@ test('1. a set picker: the AI\'s earlier answer is shown with the sets the card 
   calls = H.standIn(() => 'It is assigned.');
   await H.say(x, 'Did it really get assigned?', page);
   const u = said(calls, 'user');
-  assert.match(u, /an Assign card: game \\?"Clocks quarter past\\?" to one class, the whole class \(Assign was tapped\)/);
+  // (the Assign card's own turn gave way to the done card: docs/decisions.md "Chat: one Assign card, Open in Hub")
   assert.match(u, /the app assigned \\?"Clocks quarter past\\?" to the class and read it back: it is done/);
   assert.match(said(calls, 'assistant'), /the teacher chose \\?"Clocks quarter past\\?"/);
   assert.doesNotMatch(H.sentToAi(calls), /Room 12 Owls/, 'never the class\'s name');

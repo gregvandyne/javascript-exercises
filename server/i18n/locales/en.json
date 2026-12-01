@@ -7961,7 +7961,7 @@
       "questions": "{count, plural, one {# question} other {# questions}}",
       "who": {
         "q": "Who gets it?",
-        "all": "{count, plural, one {The # student} other {All # students}}",
+        "all": "{count, plural, one {The whole class (# student)} other {All # students}}",
         "class": "The whole class",
         "group": "{name}, {count, plural, one {# student} other {# students}}",
         "some": "{count, plural, one {# student} other {# students}}",
