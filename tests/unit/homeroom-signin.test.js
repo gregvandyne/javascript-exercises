@@ -236,6 +236,12 @@ test('grade K to 2: school accounts start with picture passwords ("ask" until ma
   assert.equal(cards.status, 200);
   const page = await as(rivera)(cards.json.redirect);
   assert.match(page.text, /Bea Long/); assert.equal([...page.text.matchAll(/hs-cardpicname/g)].length, 3);
+  assert.match(page.text, /Picture passwords show only here and now/, 'picture cards: the once warning');
+  // a class with typed passwords only: no picture password on any card, so no "show only here and now" warning
+  const typed = await as(rivera)(`/api/homeroom/${cls.id}/signin/cards`, { body: {} });
+  assert.equal(typed.status, 200);
+  const tp = await as(rivera)(typed.json.redirect);
+  assert.match(tp.text, /hs-carduses/); assert.doesNotMatch(tp.text, /Picture passwords show only here and now/);
   assert.equal((await grid(code)).json.students[0].how, 'picture');
   await signin(rivera, kinder, 'close');
 });
