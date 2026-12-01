@@ -195,8 +195,9 @@ function mlMenu(req, ctx, it, lib, { folder = null, own = false } = {}) {
     it.actions.archive ? act('archive', html`${ico('🗑️', { size: 18 })} ${t('myLibrary.act.archive')}`, html` data-confirm="${deleteAsk(t, it, lib)}" data-done="${t('myLibrary.archived', { title: it.title })}"`, true) : '',
   ]);
 }
-/** One row: cover or icon, title, what it is, when it changed (or whose it is), the toggle, ⋯. In reorder mode (a
- *  collection on a phone), ↑/↓ in place of ⋯. */
+/** One row: cover or icon, title, what it is, when it changed (or whose it is), then the toggle (Assign, Start live) and ⋯
+ *  together as one group (.ml-acts), centred in the row and the same height; where the row is narrow the group drops
+ *  under the text (app.css, a container query on the list). In reorder mode (a collection on a phone), ↑/↓ in place of ⋯. */
 function mlRow(req, ctx, it, lib, { folder = null, own = false, grip = false, moves = '' } = {}) {
   const t = req.t;
   const cover = it.kind === 'game' ? coverArt(it.row, 'ml-thumb', { draft: !it.readOnly && !it.row.published_version_id })
@@ -209,8 +210,8 @@ function mlRow(req, ctx, it, lib, { folder = null, own = false, grip = false, mo
     <a class="ml-cover" href="${it.openHref}" tabindex="-1" aria-hidden="true">${cover}</a>
     <div class="ml-body"><a class="ml-name" href="${it.openHref}" dir="auto">${it.title}</a>
       <span class="ml-sub" dir="auto">${it.subtitle}</span>${ctx.chips && it.kind === 'game' && !it.readOnly ? ctx.chips(it.row) : ''}
-      <div class="ml-line"><span class="ml-meta" dir="auto">${meta}</span>${toggle}</div></div>
-    <div class="ml-acts">${moves || mlMenu(req, ctx, it, lib, { folder, own })}</div></li>`;
+      <div class="ml-line"><span class="ml-meta" dir="auto">${meta}</span></div></div>
+    <div class="ml-acts">${toggle}${moves || mlMenu(req, ctx, it, lib, { folder, own })}</div></li>`;
 }
 /** What the rows need once per list (one query each, never one per row): the teacher's collections, the classes each
  *  book is shared with, the classes each lesson plan is in, the classes a book may be shared with. */

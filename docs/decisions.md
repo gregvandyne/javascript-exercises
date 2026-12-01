@@ -19724,6 +19724,31 @@ From the auditor's second recheck of #799 on staging:
   kid-simple-browser.test.js checks the bar at 1280x800 (and in Projector) and on a phone, with screenshots
   classscreen-header-1280.png and classscreen-header-390.png.
 
+## Activity rows fit their list, not the window (1 Dec)
+
+- **The squeeze** (the owner, a 1440 screen with the Oomba chat docked): a folder's row on the class page read "Roundi /
+  ng to / the / Neares / t Ten". The page made room for the chat as it should (#main narrower by --oc-w); the row did
+  not cope. Its grid gave the actions column (Play, Assign to <class>, ⋯) all it wanted and the title the rest, and h3's
+  overflow-wrap:anywhere let the title's minimum be one letter. The rows only changed shape at the phone breakpoint
+  (max-width:820px, the window), never for a narrow list on a wide window.
+- **Now** (app.css): .shelf-games and .ml-list are size containers ("rows"). A row title wraps only between words
+  (break-word splits nothing but a word longer than the line) and keeps at least 12rem beside the buttons. Under 768px
+  of list, Play, Assign and ⋯ go under the title on their own line, left-aligned with it; under 600px they start under
+  the cover and a button wider than the line wraps its label (still 44px). The phone rules still win on a phone. The
+  sidebar stays 260px (it was never 400px; it does not need to shrink at 1280 to 1680).
+- **Not floated**: the Overview keeps reserving the chat's room rather than floating the chat over the page as the Hub
+  does (body.oc-float). With the rows responsive it reads well at 1280, 1440 and 1680 with the chat docked, and floating
+  would cover the rows' buttons. A chat dragged wider still floats over the page, as before.
+- **My library's buttons** (the owner: Start live or Assign sat lower than ⋯, on the last text line): the toggle moved
+  out of the text into the row's action group with ⋯ (game-shelf.js mlRow, .ml-acts): one group, the same 44px height,
+  centred in the row. Under 520px of list (a phone, the chat open) a row with a toggle puts the group under the text,
+  left-aligned and together; a row with only ⋯ (or ↑/↓) keeps it at the end. Titles wrap between words, two lines at
+  most, instead of ending in "…".
+- tests/unit/overview-chat-rows-browser.test.js checks 1280, 1440 and 1680 with the chat closed, docked and dragged
+  wider (no word broken inside, no sideways scroll, 44px row buttons, room for the title) on the folder, My library,
+  Assigned to and Find Oomba activities, and My library's group (equal centres and heights, centred; under the text on
+  a phone). Chat guidance: unchanged (the chat says nothing about how a row is laid out).
+
 ## Hub: the Lessons drawer is search only (1 Dec)
 
 - **The owner: remove every filter button from the Hub's Activities drawer and keep only the search box.** Gone: the
