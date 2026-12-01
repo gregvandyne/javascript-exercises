@@ -19913,3 +19913,54 @@ Traditional Chinese page for the class dashboard searches.
   `teachers.screenPage.*` in all 13 locales (scripts/i18n-add-tool-pages.mjs; en-GB only where it differs: maths,
   colour). Every language address is indexable with the full hreflang set; en-GB is listed only where its heading
   differs (the Manipulatives), as everywhere else (server/seo.js `langsWithKey`). Test: tests/unit/seo-tool-pages.test.js.
+
+## Oomba chat answers like a normal chat (1 Dec)
+
+The owner, from production on a phone: "Tell me about Abraham Lincoln" searched the Story Library and the activities,
+then said "I couldn't show the words I wrote with this, but the cards below are what I found." And the progress card's
+"Took out students' names" step was overkill: the note under the message box already says "No student names, work or
+photos of people, please. We remove any we find." The rule now: "we make our best effort to anonymise the student name
+from the entry but after that if it passes the check we return what is outputted. This should behave like a normal chat
+for teachers."
+- **The cause.** Not a name detector. The chat's own check (`search.js chatTextOk`, from "Chat recheck fixes") still ran
+  the Builder's keyword screen for children's game ideas (`screen.js mockClassify`), whose 'hate' rule matches
+  "slavery", "racism", "genocide", "Holocaust"; its 'drugs' and 'gambling' rules match "alcohol", "wine", "lottery". Any
+  answer about Lincoln says slavery, so it was held back. Names never held it ('real_people' and 'copyright' were never
+  among the held categories). Reproduced in tests/unit/companion-normal-chat.test.js with a stand-in Lincoln answer.
+- **Input (unchanged).** Every message has the teacher's own students' names (every part of a name, usernames, Google
+  Classroom names waiting), emails, phone numbers and links taken out before the AI gets it (`tokenize`, `scrub`), and
+  the engine's first step checks the words again. This is a privacy rule, not a setting.
+- **Output.** `chatTextOk` is now `chatUnsafe`: held back only for really unsafe content: rude words and slurs (the
+  rude-word list without its topic words: Nazi, Hitler, sex, suicide, heroin...), explicit sexual words, telling
+  someone to hurt themselves, abuse of a group, and the AI's instructions leaking ("system prompt", "ignore previous
+  instructions"). Never for a person's name (public figures, authors, book characters, historical people, lesser-known
+  ones like Bass Reeves or Ida B. Wells), an ordinary capitalised word, a hard topic, or a personal detail (the scrubber
+  takes emails and phone numbers out of the answer; a street address or a handle no longer holds it). The "I couldn't
+  show the words" lines (`heldBack`) appear only for that genuine safety hold. The Builder keeps `textOk` and its
+  screen unchanged.
+- **Students' names in answers** (`companion.js answerText`, `lesson.js answerNames`). Only THIS teacher's students
+  (the classes they teach, and every class of a school they run), and only a full name (a roster or display name of
+  two or more words, first and last together) or a username. Never one word of a name on its own: a student called
+  George Smith leaves "George Washington" whole, one called Lincoln Park leaves "Abraham Lincoln" whole; a username that
+  is a single plain word and also a word of a student's name ("george") counts as a first name. The name becomes
+  "a student" in the answer's language (`js.companion.aStudent`; "A student" at the start of a sentence or a line), and
+  the rest of the answer is shown. Never the whole answer held for a name.
+- **The teacher's setting.** Settings (the menu behind their picture, /me/settings), "Oomba chat": "Hide my students'
+  names in Oomba's answers", on by default (`companion.prefs.*`, views/companion-settings.js `oombaChatPanel`, POST
+  /api/companion/prefs). Off: answers show exactly as the AI wrote them, apart from the safety check. Its help says the
+  teacher's own messages always have students' names taken out before they go to the AI, whatever it says. Stored per
+  teacher in `oomba_prefs` (migration 0158: JSON `{ hideNames }`), so it outlives New chat (the web search switch is
+  per conversation); it goes with the account (account-delete.js, and ON DELETE CASCADE). Changes are audited
+  (`companion.prefs`).
+- **The chat's guidance** (companion.js system prompt, after the names line): answer like a normal chat (history,
+  books, science, public figures, hard topics at a teacher's level); the app shows the answer as written and by default
+  only swaps a student's full name or username for "a student"; where the setting is and that input is always cleaned.
+  `npm run guidance:sync` re-recorded.
+- **The progress card.** The companion's card shows Oomba is thinking, Looking things up, Writing the answer. The
+  engine still runs its 'check' step first (services/oomba-chat.js); the chat mounts the shared panel with
+  `hideSteps: ['check']` (public/js/oomba-chat.js leaves those rows out and marks the first shown step current while a
+  hidden one runs). `js.companion.prog.check` went from all 12 locales. The Figures and storybook surfaces keep theirs.
+- Tests: tests/unit/companion-normal-chat.test.js (the cause, Lincoln in full, Bass Reeves and Ida B. Wells, a roster
+  name swapped with the rest intact, a shared first name left whole, unsafe still held, the setting both ways and on
+  Settings, the card in every locale); companion-recheck and companion-trust now hold back an unsafe reply instead of an
+  address; figures-chat-browser counts three steps.

@@ -4813,10 +4813,6 @@
       },
       "stepsSum": "{n, plural, one {# etapa} other {# etapas}} · {s} s",
       "prog": {
-        "check": {
-          "now": "Removendo os nomes dos alunos",
-          "done": "Removeu os nomes dos alunos"
-        },
         "ai": {
           "now": "O Oomba está pensando",
           "done": "O Oomba pensou"
@@ -5514,7 +5510,8 @@
       "held": {
         "plain": "Não consegui mostrar a resposta que escrevi, então aqui vai uma nota simples. Pergunte de novo com outras palavras ou peça-me os passos, por exemplo: \"Como os alunos entram na minha turma?\"",
         "cards": "Não consegui mostrar o texto que escrevi com isto, mas os cartões abaixo são o que encontrei."
-      }
+      },
+      "aStudent": "um aluno"
     },
     "companion-greet": {
       "morning": "Bom dia, {name}",
@@ -17119,6 +17116,13 @@
         "bounds": "Escolha um número de {min} a {max}.",
         "sendKeep": "Escolha um número de {min} a {max}: não mais que as mensagens guardadas."
       }
+    },
+    "prefs": {
+      "heading": "Chat do Oomba",
+      "hideNames": "Ocultar os nomes dos meus alunos nas respostas do Oomba",
+      "hideNamesHint": "Ligado: se o nome completo ou o nome de usuário de um dos seus alunos aparecer em uma resposta, o Oomba mostra “um aluno” no lugar. Desligado: as respostas aparecem exatamente como o Oomba as escreveu. Em ambos os casos, os nomes dos seus alunos são sempre retirados das suas próprias mensagens antes de irem para a IA.",
+      "saved": "Salvo",
+      "save": "Salvar"
     }
   },
   "storybook": {

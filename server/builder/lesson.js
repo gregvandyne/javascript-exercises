@@ -97,15 +97,48 @@ const fold = s => String(s || '').normalize('NFC').replace(/\s+/g, ' ').trim();
  *  of each student, and the roster name of each Google Classroom student still waiting to join. */
 export function studentNames(user) {
   if (!user || user.is_guest) return [];
-  const classes = new Map(S.classesOf(user.id, 'teacher').map(c => [c.id, c]));
-  const schools = S.schoolsOf(user.id);
-  for (const s of schools) if (s.role === 'admin') for (const c of S.classesOfSchool(s.id)) classes.set(c.id, c);
+  const { classes, schools } = classesFor(user);
   const raw = new Set();
   for (const id of [...classes.keys()].slice(0, 200)) {
     for (const r of S.roster(id)) if (r.role === 'student') for (const v of [r.roster_name, r.display_name, r.username]) if (v) raw.add(fold(v));
     for (const r of q.all("SELECT roster_name FROM gc_pending WHERE class_id=? AND roster_name!=''", id)) raw.add(fold(r.roster_name));
   }
   return withKeep(namesFrom([...raw]), [...[...classes.values()].map(c => c.name), ...schools.map(s => s.name)]);
+}
+/** The classes studentNames reads (the teacher's own, and every class of a school they run) and their schools. */
+function classesFor(user) {
+  const classes = new Map(S.classesOf(user.id, 'teacher').map(c => [c.id, c]));
+  const schools = S.schoolsOf(user.id);
+  for (const s of schools) if (s.role === 'admin') for (const c of S.classesOfSchool(s.id)) classes.set(c.id, c);
+  return { classes, schools };
+}
+/**
+ * The names taken out of the Oomba chat's ANSWERS (services/companion.js answerText; docs/decisions.md "Oomba chat
+ * answers like a normal chat (1 Dec)"): only a student's full name (a roster or display name of two or more words, first
+ * and last together) and their username, never one word of a name on its own. A first name alone is everywhere in an
+ * ordinary answer ("George Washington" while a student is George Smith; "Lincoln" while a student is Lincoln Park), so
+ * it stays; the teacher's own message still has every part of a name taken out before the AI gets it (studentNames).
+ * A username that is a single plain word and also a word of a student's name ("george") is a first name too, and stays.
+ * The same students as studentNames, the same `keep` (class and school names stay whole). -> [{ name, strict: false }]
+ */
+export function answerNames(user) {
+  if (!user || user.is_guest) return [];
+  const { classes, schools } = classesFor(user);
+  const full = new Set(), users = new Set(), words = new Set();
+  const many = v => fold(v).split(/\s+/u).filter(p => /\p{L}/u.test(p)).length >= 2;
+  const name = v => { if (!v) return; for (const w of fold(v).toLocaleLowerCase().split(/[\s-]+/u)) words.add(w); if (many(v)) full.add(fold(v)); };
+  for (const id of [...classes.keys()].slice(0, 200)) {
+    for (const r of S.roster(id)) {
+      if (r.role !== 'student') continue;
+      name(r.roster_name); name(r.display_name);
+      if (r.username) users.add(fold(r.username));
+    }
+    for (const r of q.all("SELECT roster_name FROM gc_pending WHERE class_id=? AND roster_name!=''", id)) name(r.roster_name);
+  }
+  for (const u of users) if (/[^\p{L}]/u.test(u) || !words.has(u.toLocaleLowerCase())) full.add(u);
+  const out = [...new Map([...full].filter(n => [...n].length >= 2).map(n => [n.toLocaleLowerCase(), { name: n, strict: false }])).values()]
+    .sort((a, b) => b.name.length - a.name.length).slice(0, 20000);
+  return withKeep(out, [...[...classes.values()].map(c => c.name), ...schools.map(s => s.name)]);
 }
 /**
  * Names -> the same names carrying `keep`: the teacher's class and school names, which scrub leaves whole even when a

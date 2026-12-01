@@ -21,6 +21,7 @@
 //   POST /api/companion/chats/:id/open     a past chat is the conversation again (the open one goes to the history)
 //   POST /api/companion/chats/:id/delete   a past chat (and its files) deleted for good
 //   POST /api/companion/web                web search on or off for this conversation ({ on })
+//   POST /api/companion/prefs              the teacher's own chat settings ({ hideNames }; Settings, Oomba chat)
 //   POST /api/companion/file?name=         a lesson plan or document (raw body): its text, scrubbed (builder/lesson.js)
 //   POST /api/companion/image?name=        a picture (raw JPEG, made in the browser): checked (no people) and kept a day
 //   POST /api/companion/transcribe         speech to text (raw audio, X-Clip-Ms): the words for the box; audio never kept
@@ -104,6 +105,7 @@ router.post('/api/companion/chats/:id/open', may, rateLimit('companion-act', 300
 });
 router.post('/api/companion/chats/:id/delete', may, rateLimit('companion-act', 300, 3600e3), (req, res) => { const r = CO.deletePast(req.user, req.params.id); return r.ok ? res.json({ ok: true }) : fail(req, res, r); });
 router.post('/api/companion/web', may, (req, res) => res.json(CO.setWeb(req.user, !!body(req).on)));
+router.post('/api/companion/prefs', may, rateLimit('companion-act', 300, 3600e3), (req, res) => { const r = CO.setPrefs(req.user, { hideNames: body(req).hideNames }); return r.ok ? res.json(r) : fail(req, res, r); });
 
 // A lesson plan or worksheet: the Builder's "Your lesson" reader and rules (builder/lesson.js), the same limits (5 MB, a
 // PDF of at most 10 pages, no scans, 20 files a day shared with the Builder). The file is read in memory and let go;

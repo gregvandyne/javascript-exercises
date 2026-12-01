@@ -4812,10 +4812,6 @@
       },
       "stepsSum": "{n, plural, one {# étape} other {# étapes}} · {s} s",
       "prog": {
-        "check": {
-          "now": "Retire les noms des élèves",
-          "done": "A retiré les noms des élèves"
-        },
         "ai": {
           "now": "Oomba réfléchit",
           "done": "Oomba a réfléchi"
@@ -5513,7 +5509,8 @@
       "held": {
         "plain": "Je n'ai pas pu afficher la réponse que j'ai écrite, alors voici une simple note. Reposez la question autrement, ou demandez-moi les étapes, par exemple : « Comment les élèves rejoignent-ils ma classe ? »",
         "cards": "Je n'ai pas pu afficher le texte que j'ai écrit avec ceci, mais les cartes ci-dessous sont ce que j'ai trouvé."
-      }
+      },
+      "aStudent": "un élève"
     },
     "companion-greet": {
       "morning": "Bonjour, {name}",
@@ -17117,6 +17114,13 @@
         "bounds": "Choisis un nombre de {min} à {max}.",
         "sendKeep": "Choisis un nombre de {min} à {max} : pas plus que les messages conservés."
       }
+    },
+    "prefs": {
+      "heading": "Chat Oomba",
+      "hideNames": "Masquer les noms de mes élèves dans les réponses d’Oomba",
+      "hideNamesHint": "Activé : si le nom complet ou le nom d’utilisateur d’un de vos élèves figure dans une réponse, Oomba affiche « un élève » à la place. Désactivé : les réponses s’affichent exactement comme Oomba les a écrites. Dans les deux cas, les noms de vos élèves sont toujours retirés de vos propres messages avant qu’ils ne soient envoyés à l’IA.",
+      "saved": "Enregistré",
+      "save": "Enregistrer"
     }
   },
   "storybook": {
