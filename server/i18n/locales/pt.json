@@ -6414,6 +6414,14 @@
         "declined": "{name} disse Agora não. A tela continua privada.",
         "askBtn": "Pedir para ver a tela",
         "askAgain": "Pedir de novo"
+      },
+      "asks": {
+        "title": "De casa",
+        "lead": "Perguntas que os alunos enviaram de casa.",
+        "titleAny": "Perguntas",
+        "leadAny": "Perguntas que os alunos enviaram para você.",
+        "notLive": "As mãos levantadas e o passe de corredor voltam quando a aula estiver ao vivo.",
+        "done": "Respondida"
       }
     },
     "homeroom-plan": {

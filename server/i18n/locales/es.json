@@ -6413,6 +6413,14 @@
         "declined": "{name} dijo Ahora no. Su pantalla sigue privada.",
         "askBtn": "Pedir ver su pantalla",
         "askAgain": "Pedir de nuevo"
+      },
+      "asks": {
+        "title": "Desde casa",
+        "lead": "Preguntas que los estudiantes enviaron desde casa.",
+        "titleAny": "Preguntas",
+        "leadAny": "Preguntas que te enviaron los estudiantes.",
+        "notLive": "Las manos levantadas y el pase de pasillo vuelven cuando la clase está en marcha.",
+        "done": "Respondida"
       }
     },
     "homeroom-plan": {

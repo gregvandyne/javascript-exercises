@@ -6414,6 +6414,14 @@
         "declined": "{name} zei Nu niet. Het scherm blijft privé.",
         "askBtn": "Vragen om het scherm te zien",
         "askAgain": "Opnieuw vragen"
+      },
+      "asks": {
+        "title": "Van thuis",
+        "lead": "Vragen die leerlingen van thuis hebben gestuurd.",
+        "titleAny": "Vragen",
+        "leadAny": "Vragen die leerlingen je hebben gestuurd.",
+        "notLive": "Handen en de gangpas komen terug zodra de les loopt.",
+        "done": "Beantwoord"
       }
     },
     "homeroom-plan": {
