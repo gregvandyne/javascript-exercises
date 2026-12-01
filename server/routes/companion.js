@@ -66,7 +66,7 @@ router.post('/api/companion/chat/act', may, rateLimit('companion-act', 300, 3600
   const v = typeof b.pick === 'string' ? b.pick : typeof b.value === 'string' || typeof b.value === 'number' ? String(b.value) : '';
   // (a follow-up's note to the class is the teacher's own words: up to its 300 characters; an action card's typed
   // words, the new students' names of Add students, up to 2000: never sent to the AI)
-  const r = await CO.act(req.user, b.turnId, String(b.act || ''), v.slice(0, b.act === 'followNote' ? 300 : b.act === 'actionDo' || b.act === 'assign' ? 12000 : 64));
+  const r = await CO.act(req.user, b.turnId, String(b.act || ''), v.slice(0, b.act === 'followNote' ? 300 : b.act === 'actionDo' || b.act === 'assign' ? 12000 : 64), req.locale || 'en');
   return r.ok ? res.json({ ok: true, ...(r.chat ? { chat: shown(req, r.chat) } : {}), ...(r.handoff ? { handoff: r.handoff } : {}), ...(r.href ? { href: r.href } : {}), ...(r.text ? { text: r.text } : {}), ...(r.answers ? { answers: r.answers } : {}), ...('plan' in r ? { plan: r.plan, classId: r.classId } : {}), ...(r.toast ? { toast: r.toast } : {}), ...(r.preview ? { preview: r.preview } : {}) }) : fail(req, res, r);
 });
 // The Assign card's roster (services/companion-assign.js targetsOf): one class's groups (id, name, color, count, member

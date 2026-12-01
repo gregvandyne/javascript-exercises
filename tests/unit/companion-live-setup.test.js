@@ -160,9 +160,10 @@ test('the room opens in the class\'s Hub with no setup layer; the Hub\'s own lay
   assert.match(lg, /function show\(\) \{ document\.dispatchEvent\(new CustomEvent\('oomba:yield'/);
   assert.match(cj, /addEventListener\('oomba:yield', \(\) => \{ if \(chat\.state\(\)\.mode === 'open' && !docked\(\)\) chat\.setMode\('min'/);
   assert.match(css, /body\.hr-liveopen #oc-root>\.oc-bubble/);
-  // The chat's activity cards: Host live is the chat's own card now, never a link to the setup layer.
-  assert.match(cj, /data-act="hostLiveCard"/);
-  assert.doesNotMatch(cj, /link\(`\$\{c\.host\}/);
+  // The chat's activity cards: Open in Hub's Host live is the chat's own setup card, never the Hub's setup layer.
+  const ca = fs.readFileSync('public/js/companion-assign.js', 'utf8');
+  assert.match(ca, /h === 'live' && item\.turn \? `data-c="act" data-act="hostLiveCard"/);
+  assert.match(cj, /noHand: liveOnly, turn: x\.id \}/);
 });
 
 test('Host live on an activity card: the setup card at once, for that activity; one that cannot be played live says so', async () => {

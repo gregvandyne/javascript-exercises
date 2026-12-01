@@ -4839,7 +4839,8 @@
         "read": "読む",
         "open": "開く",
         "lessonKind": "CS Questの授業",
-        "genKind": "Figuresのプリント"
+        "genKind": "Figuresのプリント",
+        "alsoLive": "ライブでも遊べます"
       },
       "dash": {
         "set": "変更: {what}",
@@ -4987,7 +4988,9 @@
         "setGrades": "({g}年生)",
         "setGradesHere": "({g}年生、出題済み)",
         "setHere": "(出題済み)",
-        "already": "「{title}」はこのクラスにもう出しているので、二重には出していません。"
+        "already": "「{title}」はこのクラスにもう出しているので、二重には出していません。",
+        "cardNo": "「{title}」はここから割り当てられないため、何も割り当てていません。理由は私に聞いてください。",
+        "cardNeedsSet": "「{title}」を割り当てるには、まずその中で自分のアクティビティを作ってください。「遊ぶ」をタップし、作成して保存します。そのあともう一度「課題にする」をタップしてください。"
       },
       "book": {
         "adding": "本に追加中",
@@ -6952,7 +6955,8 @@
           "sheet": "開く"
         },
         "assign": "配布する",
-        "undo": "元に戻す"
+        "undo": "元に戻す",
+        "hub": "Hubで開く"
       },
       "undoneLine": "バージョン {n} は元に戻しました。",
       "line": "{count, plural, other {バージョン {n} · # 問 · 解答あり {keyed}}}",

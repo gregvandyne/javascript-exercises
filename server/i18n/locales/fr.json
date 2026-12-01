@@ -4839,7 +4839,8 @@
         "read": "Lire",
         "open": "Ouvrir",
         "lessonKind": "Cours CS Quest",
-        "genKind": "Fiche Figures"
+        "genKind": "Fiche Figures",
+        "alsoLive": "Peut se jouer en direct"
       },
       "dash": {
         "set": "le modifier : {what}",
@@ -4987,7 +4988,9 @@
         "setGrades": "(niveaux {g})",
         "setGradesHere": "(niveaux {g}, déjà assigné)",
         "setHere": "(déjà assigné)",
-        "already": "« {title} » est déjà assigné à cette classe, donc rien n’a été assigné deux fois."
+        "already": "« {title} » est déjà assigné à cette classe, donc rien n’a été assigné deux fois.",
+        "cardNo": "Impossible d’attribuer « {title} » d’ici : rien n’a été attribué. Demandez-moi et je vous explique pourquoi.",
+        "cardNeedsSet": "Pour attribuer « {title} », créez d’abord votre propre activité dedans : touchez Jouer, créez-en une et enregistrez-la. Puis touchez à nouveau Attribuer."
       },
       "book": {
         "adding": "Ajout à votre livre",
@@ -6952,7 +6955,8 @@
           "sheet": "L’ouvrir"
         },
         "assign": "Donner à la classe",
-        "undo": "Annuler"
+        "undo": "Annuler",
+        "hub": "Dans le Hub"
       },
       "undoneLine": "La version {n} a été retirée avec Annuler.",
       "line": "{count, plural, one {Version {n} · # élément · {keyed} avec réponse} other {Version {n} · # éléments · {keyed} avec réponse}}",

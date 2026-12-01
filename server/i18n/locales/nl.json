@@ -4840,7 +4840,8 @@
         "read": "Lezen",
         "open": "Openen",
         "lessonKind": "CS Quest-les",
-        "genKind": "Figures-werkblad"
+        "genKind": "Figures-werkblad",
+        "alsoLive": "Kan ook live gespeeld worden"
       },
       "dash": {
         "set": "aanpassen: {what}",
@@ -4988,7 +4989,9 @@
         "setGrades": "(leerjaar {g})",
         "setGradesHere": "(leerjaar {g}, al toegewezen)",
         "setHere": "(al toegewezen)",
-        "already": "‘{title}’ is al aan deze klas toegewezen, dus er is niets dubbel toegewezen."
+        "already": "‘{title}’ is al aan deze klas toegewezen, dus er is niets dubbel toegewezen.",
+        "cardNo": "‘{title}’ kan hier niet worden toegewezen, dus er is niets toegewezen. Vraag het me en ik vertel je waarom.",
+        "cardNeedsSet": "Om ‘{title}’ toe te wijzen, maak je er eerst een eigen activiteit in: tik op Spelen, maak er een en sla die op. Tik daarna opnieuw op Toewijzen."
       },
       "book": {
         "adding": "Toevoegen aan je boek",
@@ -6953,7 +6956,8 @@
           "sheet": "Openen"
         },
         "assign": "Opgeven",
-        "undo": "Ongedaan maken"
+        "undo": "Ongedaan maken",
+        "hub": "Naar de Hub"
       },
       "undoneLine": "Versie {n} is teruggedraaid met Ongedaan maken.",
       "line": "{count, plural, one {Versie {n} · # onderdeel · {keyed} met antwoord} other {Versie {n} · # onderdelen · {keyed} met antwoord}}",

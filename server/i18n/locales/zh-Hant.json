@@ -4839,7 +4839,8 @@
         "read": "閱讀",
         "open": "開啟",
         "lessonKind": "CS Quest 課程",
-        "genKind": "Figures 學習單"
+        "genKind": "Figures 學習單",
+        "alsoLive": "也可以即時進行"
       },
       "dash": {
         "set": "修改:{what}",
@@ -4987,7 +4988,9 @@
         "setGrades": "({g} 年級)",
         "setGradesHere": "({g} 年級，已指派)",
         "setHere": "(已指派)",
-        "already": "「{title}」已經指派給這個班級，所以沒有重複指派。"
+        "already": "「{title}」已經指派給這個班級，所以沒有重複指派。",
+        "cardNo": "無法從這裡指派「{title}」，因此沒有指派任何內容。問我，我會告訴你原因。",
+        "cardNeedsSet": "要指派「{title}」，請先在其中建立你自己的活動：點選「開始玩」，建立一個並儲存。然後再點一次「指派」。"
       },
       "book": {
         "adding": "正在加入你的書",
@@ -6952,7 +6955,8 @@
           "sheet": "打開"
         },
         "assign": "指派",
-        "undo": "復原"
+        "undo": "復原",
+        "hub": "在 Hub 開啟"
       },
       "undoneLine": "第 {n} 版已復原。",
       "line": "{count, plural, other {第 {n} 版 · # 項 · {keyed} 項有解答}}",
