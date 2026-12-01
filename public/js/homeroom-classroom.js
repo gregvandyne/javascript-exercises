@@ -52,11 +52,19 @@ export function classRoom(ctx) {
 
   // ---------------------------------------------------------------- the dock
   const db = (k, icon, label, extra = '', attrs = '') => `<button type="button" class="hr-dockb${extra}" data-rd="${k}" ${attrs}>${icon}<span class="hr-dockt">${esc(label)}</span></button>`;
+  /** Hands: the room's raised hands plus the class's own (Ask my teacher, sent from a desk inside the room, reaches
+   *  the Hub's Hands, homeroom-live.js), one count. It opens the Hub's Hands panel when the class has any, else the
+   *  room's own hands list. */
   function handsItem() {
-    const b = roomBtn('hands'); if (!b) return '';
-    const n = digitsIn(b.textContent), on = n ? n > 0 : b.classList.contains('on');
-    const label = on && n ? tt('handsN', { n }) : tt('hands');
-    return db('hands', SVG.hands, label, ` hr-handsbtn${on ? ' hot' : ''}`, `aria-label="${esc(b.getAttribute('aria-label') || b.textContent.trim() || label)}"`);
+    const b = roomBtn('hands'), hub = (ctx.hubHands && ctx.hubHands()) || { n: 0, on: false, open: false };
+    if (!b && !hub.on) return '';
+    const rn = b ? (digitsIn(b.textContent) || 0) : 0, n = rn + (hub.n || 0);
+    const on = n > 0 || (!!b && b.classList.contains('on'));
+    const label = n ? tt('handsN', { n }) : tt('hands');
+    const useHub = hub.n > 0 || !b;
+    return useHub
+      ? `<button type="button" class="hr-dockb hr-handsbtn${on ? ' hot' : ''}${hub.open ? ' on' : ''}" data-hrpanel="hands" aria-expanded="${!!hub.open}" aria-label="${esc(label)}">${SVG.hands}<span class="hr-dockt">${esc(label)}</span></button>`
+      : db('hands', SVG.hands, label, ` hr-handsbtn${on ? ' hot' : ''}`, `aria-label="${esc(b.getAttribute('aria-label') || b.textContent.trim() || label)}"`);
   }
   function stepsItem() {
     const d = doc(), box = d && d.querySelector('#rm-bar .rm-steps'); if (!box) return '';
@@ -203,7 +211,8 @@ export function classRoom(ctx) {
     if (k === 'switch') { renderDock(); ctx.drawer('lessons'); return; }
     if (k === 'end') end();
   }
-  document.addEventListener('click', e => { if (S.menu && S.dock && !S.dock.contains(e.target)) { S.menu = false; renderDock(); } });
+  // A click inside the dock (even on a button the dock just redrew, so no longer in it) never closes the chip's menu.
+  document.addEventListener('click', e => { if (S.menu && S.dock && !S.dock.contains(e.target) && !(e.target.closest && e.target.closest('[data-rd]'))) { S.menu = false; renderDock(); } });
   window.addEventListener('resize', () => renderDock());
   return { start, sync, renderDock, on: () => !!S.el, cur: () => S.x };
 }

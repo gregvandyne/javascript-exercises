@@ -119,6 +119,21 @@ test('Start with my class: the board becomes the room, every desk gets it, the d
   await f.waitForSelector('#rm-menu .rm-menu');
   assert.equal(await f.isVisible('#rm-menu .rm-menu-foot'), false);
   await page.click('#hr-roomdock [data-rd="more"]');
+  // the tool chip's menu opens (staging recheck of #809: it closed on the same click) and closes again
+  await page.click('#hr-roomdock [data-rd="chip"]');
+  await page.waitForSelector('#hr-roomdock .hr-rdpop [data-rd="switch"]', { timeout: 5000 });
+  assert.equal(await page.getAttribute('#hr-roomdock [data-rd="chip"]', 'aria-expanded'), 'true');
+  await page.click('#hr-roomdock [data-rd="chip"]');
+  await page.waitForFunction(() => !document.querySelector('#hr-roomdock .hr-rdpop'));
+  // a desk's Ask my teacher reaches the Hub's Hands: the room dock counts it and opens the Hub's Hands panel
+  q.run('INSERT INTO homeroom_asks(id, class_id, user_id, kind, text, at) VALUES (?,?,?,?,?,?)', 'htask1', cls.id, kids[1].id, 'help', '', Date.now());
+  await page.waitForSelector('#hr-roomdock [data-hrpanel="hands"]', { timeout: 30000 });
+  assert.match(await page.textContent('#hr-roomdock [data-hrpanel="hands"]'), /2/, 'the room hand and the desk question, one count');
+  await page.click('#hr-roomdock [data-hrpanel="hands"]');
+  await page.waitForSelector('#hr-flpanel:not([hidden])', { timeout: 5000 });
+  assert.ok(await page.isVisible('#hr-flpanel'), 'the Hands panel shows over the room');
+  q.run('UPDATE homeroom_asks SET answered_at=? WHERE id=?', Date.now(), 'htask1');
+  await page.click('#hr-flpanel .hr-flclose');
   // a board with steps: the dock gets the room's Back, Step n of N and Next
   const sess = MB.getSession(x.session), rst = JSON.parse(sess.room || '{}');
   rst.__steps = [{ id: 's1', text: 'Show 34 with rods and units' }, { id: 's2', text: 'Now show 43' }];
