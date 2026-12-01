@@ -186,6 +186,9 @@ function start() {
     x.rowWatch?.disconnect(); x.rowKids = kids;
     x.rowWatch = new ResizeObserver(() => { const b = x.closest('.dash-wb'); if (b) scrolly(b); });
     for (const c of kids) x.rowWatch.observe(c);
+    // The parts beside the list too (the scoreboard's class goal shown or cleared, its top row wrapping): they change the
+    // list's room while the widget keeps its size.
+    for (const c of x.parentElement ? x.parentElement.children : []) if (c !== x) x.rowWatch.observe(c);
   };
   const scrolly = (b, snap = true) => {
     if (snap) for (const x of b.querySelectorAll('.dw-scroll')) { snapRows(x); watchRows(x); }

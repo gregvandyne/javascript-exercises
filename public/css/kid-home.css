@@ -110,3 +110,9 @@ a.kh-t:hover{text-decoration:none}
    button; on a laptop where the margin beside the page is narrower than the button, the page keeps a gutter for it. */
 body.nb-has .kh{padding-bottom:96px}
 @media (min-width:821px) and (max-width:1440px){body.nb-has .kh{padding-inline-end:80px}}
+/* On a phone or tablet the button rests over the bottom corner of the screen, whatever the page shows there: the Join
+   row keeps a gutter under it, so Join (and its code box) is never under the button or its minimize control, on first
+   load or scrolled. (The 64px button and its control reach about 86px from the screen's edge; on a phone the 44px one
+   about 77px with its tap area, and the card's own padding covers the rest.) */
+@media (max-width:820px){body.nb-has .kh-joinrow{padding-inline-end:64px}}
+@media (max-width:600px){body.nb-has .kh-joinrow{padding-inline-end:48px}}
