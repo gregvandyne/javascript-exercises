@@ -2551,6 +2551,14 @@
         "handed": "Ausgeteilt",
         "see": "Verteiltes ansehen",
         "count": "{count, plural, one {# Aktivität} other {# Aktivitäten}}"
+      },
+      "tool": {
+        "start": "Mit meiner Klasse starten",
+        "startLead": "Deine Tafel wird zum Raum und jeder Platz bekommt es. Oder tippe auf einen Platz oder teile es an eine Gruppe aus.",
+        "orHand": "oder tippe auf einen Platz, oder austeilen an",
+        "openFull": "Ganze Seite öffnen",
+        "figShow": "Auf meinem Bildschirm zeigen",
+        "figLead": "Zeige eines deiner Arbeitsblätter auf dem Klassenbildschirm, eine Frage nach der anderen."
       }
     },
     "stories": {
@@ -6913,6 +6921,53 @@
       "undoneLine": "Version {n} wurde mit Rückgängig zurückgenommen.",
       "line": "{count, plural, one {Version {n} · # Aufgabe · {keyed} mit Lösung} other {Version {n} · # Aufgaben · {keyed} mit Lösung}}",
       "changeText": "In „{title}“ "
+    },
+    "homeroom-figscreen": {
+      "label": "Arbeitsblatt auf dem Klassenbildschirm",
+      "pickTitle": "Ein Arbeitsblatt auf deinem Bildschirm zeigen",
+      "pickLead": "Die Klasse sieht eine Frage nach der anderen, groß. Die Antworten bleiben verborgen, bis du sie zeigst.",
+      "none": "Du hast noch keine Figures-Arbeitsblätter mit Fragen.",
+      "make": "Ein Arbeitsblatt in Figures erstellen",
+      "untitled": "Arbeitsblatt ohne Titel",
+      "questionsN": "{count, plural, one {# Frage} other {# Fragen}}",
+      "onScreen": "Auf dem Klassenbildschirm",
+      "questionOf": "Frage {i} von {n}",
+      "back": "Zurück",
+      "next": "Weiter",
+      "showAnswer": "Antwort zeigen",
+      "hideAnswer": "Antwort verbergen",
+      "answer": "Antwort: {answer}",
+      "handOut": "Austeilen",
+      "handTitle": "{title} austeilen?",
+      "handText": "Alle in {class} bekommen es zum Beantworten auf ihrem Gerät. Es hat kein Abgabedatum und die Antworten bleiben verborgen; ändere das in Figures.",
+      "handOk": "Austeilen",
+      "handed": "An {class} ausgeteilt",
+      "fullPage": "Ganze Seite",
+      "close": "Schließen, zurück zu den Plätzen"
+    },
+    "homeroom-classroom": {
+      "switchTool": "Werkzeug wechseln",
+      "fullPage": "Ganze Seite",
+      "hands": "Hände",
+      "handsN": "Hände · {n}",
+      "bring": "Alle zu mir holen",
+      "bringShort": "Zu mir holen",
+      "steps": "Schritte",
+      "stepBack": "Schritt zurück",
+      "stepNext": "Nächster Schritt",
+      "endBack": "Beenden, zurück zu den Plätzen",
+      "endShort": "Beenden",
+      "endTitle": "{tool} für alle beenden?",
+      "endText": "{tool} verschwindet von allen Plätzen und deine Tafel zeigt wieder die Plätze. Die Arbeit aller wird gespeichert.",
+      "endOk": "Für alle beenden",
+      "swapTitle": "Stattdessen {next} starten?",
+      "swapText": "{tool} ist gerade auf allen Plätzen. {next} zu starten nimmt es von den Plätzen und beendet es. Die Arbeit aller wird gespeichert.",
+      "swapOk": "{next} starten",
+      "ended": "{tool} ist beendet. Zurück zu den Plätzen.",
+      "add": "Hinzufügen",
+      "chipLabel": "{tool}: Werkzeug wechseln, ganze Seite und mehr",
+      "roomLabel": "{tool} mit der ganzen Klasse",
+      "dockLabel": "Steuerung für {tool}"
     }
   },
   "favorites": {
@@ -17180,7 +17235,8 @@
       "aideNotYet": "Die Einladung wurde noch nicht angenommen, also gibt es nichts zu verlängern. Sie können die Einladung entfernen oder einen neuen Link erstellen.",
       "noTools": "Die Arbeitsmittel sind gerade nicht verfügbar.",
       "noPlanHere": "Dieser Unterrichtsplan kann in dieser Klasse nicht ausgeteilt werden.",
-      "planInClass": "Dieser Unterrichtsplan ist schon in dieser Klasse. Ändere ihn auf der Klassenseite."
+      "planInClass": "Dieser Unterrichtsplan ist schon in dieser Klasse. Ändere ihn auf der Klassenseite.",
+      "emptySheet": "Dieses Arbeitsblatt hat noch keine Fragen."
     },
     "live": "Live",
     "desk": {

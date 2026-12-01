@@ -1607,7 +1607,7 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
    Lessons drawer is search only"): the search box and Select, then cards in a grid (laptop: in the panel; phone: a sheet). */
 .hr-catalog{display:flex;flex-direction:column;gap:8px;min-width:0;flex:none}
 .hr-catalog>*,.hr-csec>*,.hr-cgroup>*{flex:none}
-.hr-cfind{display:flex;flex-direction:column;gap:8px;position:sticky;top:-12px;z-index:3;background:var(--card);padding:4px 0 8px;margin-top:4px}
+.hr-cfind{display:flex;flex-direction:column;gap:8px;position:sticky;top:-16px;z-index:5;background:var(--card);padding:8px 18px 10px;margin:0 -18px;isolation:isolate;box-shadow:0 1px 0 var(--line)}
 .hr-cfrow{display:flex;gap:6px;min-width:0;align-items:center}
 .hr-cq{min-height:44px;width:100%}
 .hr-cselect{flex:none;min-height:40px;font-size:13px;white-space:nowrap;border-style:dashed}
@@ -1660,7 +1660,8 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
 .hr-cselt{display:flex;flex-direction:column;flex:1 1 120px;min-width:0}
 .hr-csheet .hr-cselbar{bottom:0}
 .hr-csheet .hr-catalog{gap:10px}
-.hr-csheet .hr-cfind{top:0}
+/* (the sticky search row covers the scroll box's padding above and beside it too, so no card shows around it) */
+.hr-csheet .hr-cfind{top:-22px;margin-inline:-20px;padding:14px 20px 8px}
 .hr-csheet .hr-cgrid,.hr-csheet .hr-catalog:not(.hr-cbusy) .hr-csec{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .hr-csheet .hr-ccard{min-height:120px}
 @media (max-width:819px){
@@ -1859,3 +1860,83 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
 .hd-seeacts{display:flex;flex-wrap:wrap;gap:8px}
 .hr-lksee{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;border-radius:14px;background:var(--accent-soft,#FFF6CF);color:var(--text)}
 .hr-lksee p{margin:0;flex:1 1 220px}
+
+/* ---- teaching tools on the board (docs/decisions.md "Hub: Start with my class"; public/js/homeroom-classroom.js,
+   public/js/homeroom-figscreen.js). A tool's choices in the yellow bar; the class's tool room filling the board region
+   (no bar above it: its controls are in the dock, .hr-roomdock, in the Hub's own dock's place); a Figures worksheet on
+   the class screen. */
+.hr-givebar.hr-givetool{align-items:flex-start;flex-wrap:wrap;row-gap:8px}
+.hr-givetool .hr-givet{flex:1 1 260px}
+.hr-givetool .hr-givet>span{display:block;font-weight:600;font-size:14px;color:#4a4636}
+.hr-givechoice{display:flex;align-items:center;flex-wrap:wrap;gap:8px;flex:1 1 100%;order:3}
+.hr-givebar .hr-startboard{margin:0;background:#141414;color:#FFFDF2;border-color:#141414;box-shadow:0 3px 0 #000}
+.hr-giveor{font-size:14px;color:#4a4636;margin-inline-start:6px}
+.hr-givefull{margin-inline-start:auto;font-weight:800;font-size:14px;color:#141414;text-decoration:underline;text-underline-offset:3px;display:inline-flex;align-items:center;gap:4px;min-height:40px}
+.hr-givetool .hr-givecancel{order:2;margin-inline-start:0}
+.hr-croom{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;background:var(--bg)}
+.hr-crframe{flex:1 1 auto;min-height:0;width:100%;border:0;display:block;background:var(--bg)}
+.hr-inroom #hr-mini,.hr-inroom #hr-zoom,.hr-inroom .hr-seatbar,.hr-inroom #hr-givebar,.hr-inroom #hr-penbar,.hr-infig #hr-mini,.hr-infig #hr-zoom,.hr-infig .hr-seatbar,.hr-infig #hr-penbar{display:none!important}
+.hr-inroom #hr-dock:not(.hr-roomdock){display:none}
+.hr-roomdock{z-index:65}
+.hr-rdchip{flex:none;display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 12px;border-radius:999px;border:2px solid #E8D88A;background:#FFF6CF;color:#141414;font:800 14px var(--font);cursor:pointer;max-width:220px;white-space:nowrap}
+.hr-rdname{overflow:hidden;text-overflow:ellipsis}
+.hr-rddot{flex:none;width:9px;height:9px;border-radius:50%;background:#E53935;box-shadow:0 0 0 3px rgba(229,57,53,.2)}
+.hr-rdpop{position:absolute;inset-inline-start:6px;bottom:calc(100% + 8px);display:flex;flex-direction:column;gap:2px;padding:6px;min-width:220px;z-index:3}
+.hr-rdmi{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:transparent;color:var(--text);font:700 15px var(--font);text-decoration:none;cursor:pointer;text-align:start}
+.hr-rdmi:hover{background:var(--hover)}
+.hr-rdmi svg{width:20px;height:20px}
+.hr-rdsteps{flex:none;display:inline-flex;align-items:center;gap:4px;padding:0 6px}
+.hr-rdstep{width:44px;height:44px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--text);font:800 16px var(--font);cursor:pointer}
+.hr-rdstep:disabled{opacity:.4;cursor:default}
+.hr-rdstepnow{font-size:13px;white-space:nowrap}
+.hr-crbar{flex:none;display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 12px;background:#FFF6CF;border-bottom:2px solid #E8D88A;color:#141414}
+.hr-crt{display:inline-flex;align-items:center;gap:8px;font-size:18px;min-width:120px;flex:0 1 auto}
+.hr-crt b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hr-crlive{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:13px;padding:4px 10px;border-radius:999px;background:#FFFDF2;border:1px solid #E8D88A;white-space:nowrap}
+.hr-crlive i{width:9px;height:9px;border-radius:50%;background:#E53935;box-shadow:0 0 0 3px rgba(229,57,53,.2)}
+.hr-cracts{margin-inline-start:auto;display:flex;gap:8px;flex:none}
+.hr-cracts .btn{margin:0;min-height:42px;background:#FFFDF2;color:#141414;border-color:#E8D88A;box-shadow:0 3px 0 #E8D88A;display:inline-flex;align-items:center;gap:6px}
+.hr-cracts .hr-crend{background:#141414;color:#FFFDF2;border-color:#141414;box-shadow:0 3px 0 #000}
+.hr-croom.hr-figscreen{bottom:96px;background:var(--card)}
+.hr-fsbody{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px 24px;overflow:auto}
+.hr-fsq{margin:0;font-size:22px;font-weight:700;text-align:center;max-width:900px}
+.hr-fsn{display:block;font-size:14px;font-weight:800;color:var(--muted)}
+.hr-fsfig{flex:1 1 0;min-height:160px;width:100%;display:flex;justify-content:center;align-items:center}
+.hr-fsfig svg{height:100%;width:auto;max-width:100%;max-height:100%;min-height:0;background:#fff;border-radius:12px}
+.hr-fschoices{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 20px;margin:0;padding:0;list-style:none;font-size:18px;font-weight:700}
+.hr-fsans{margin:0;font-size:20px;font-weight:800;padding:6px 14px;border-radius:12px;background:#E8F6EC;color:#14532d}
+.hr-fsnav{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.hr-fsnav .btn{margin:0}
+.hr-fslist{display:grid;gap:8px;margin:8px 0;padding:0;list-style:none}
+.hr-fsitem{width:100%;justify-content:flex-start;gap:8px;margin:0}
+.hr-fsitemt{flex:1;min-width:0;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* the projector: the class's tool room (its teacher's area) or a Figures question, as big as the screen */
+.hr-projroom,.hr-projfig{position:relative;width:100%;height:100%;display:flex;flex-direction:column;border-radius:18px;border:3px solid #141414;overflow:hidden;background:var(--card)}
+.hr-projrbar{flex:none;display:flex;align-items:center;gap:12px;min-height:60px;padding:0 18px;background:#FFF6CF;border-bottom:2px solid #E8D88A;font-size:26px;font-weight:800;color:#141414}
+.hr-projrbar small{margin-inline-start:auto;font-size:16px;font-weight:700;color:#5b5644}
+.hr-projrin{position:relative;flex:1;min-height:0;overflow:hidden}
+.hr-projrin .hr-mscreen{position:absolute;left:0;top:0;transform-origin:0 0}
+.hr-projfig .hr-fsq{font-size:30px}
+.hr-projfig .hr-fschoices{font-size:26px}
+.hr-projfig .hr-fsans{font-size:28px}
+@media (max-width:819px){
+  .hr-givebar.hr-givetool{flex-wrap:wrap}
+  .hr-givetool .hr-givet{max-width:none;white-space:normal;flex:1 1 0}
+  .hr-givetool .hr-givet>span{display:block;font-size:13px}
+  .hr-givechoice .hr-giveto{flex:1 1 100%}
+  .hr-givetool .hr-startboard{flex:1 1 100%;justify-content:center}
+  .hr-givetool .hr-giveor{margin:0}
+  .hr-givefull{margin-inline-start:0}
+  .hr-croom{position:fixed;inset:0 0 84px;z-index:1000}
+  .hr-croom.hr-figscreen{bottom:0}
+  .hr-roomdock{position:fixed;left:6px;right:6px;bottom:8px;z-index:1001;max-width:none;width:auto;margin:0}
+  .hr-rdchip{padding:0 8px;font-size:13px;height:40px}
+  .hr-roomdock .hr-dockb{min-width:58px;padding:6px 4px;font-size:11.5px;white-space:normal;text-align:center}
+  .hr-roomdock .hr-docksep{margin:0 3px}
+  .hr-crbar{flex-wrap:wrap;gap:6px;padding:6px 8px;min-height:0}
+  .hr-crt{flex:1 1 0}
+  .hr-crlive{font-size:11px;padding:3px 8px}
+  .hr-cracts{flex:1 1 100%;margin:0}
+  .hr-cracts .btn{flex:1 1 0;justify-content:center;flex-direction:column;gap:2px;line-height:1.1;padding:4px;min-height:48px;font-size:12px}
+  .hr-fsq{font-size:18px}
+}

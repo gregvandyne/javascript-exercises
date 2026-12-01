@@ -143,6 +143,16 @@ in the top bar ("Live: Brain Board 14 joined", End) while the teacher works on t
 Brain Board"; students are brought into the game on their desks by themselves (no code) and back to their desk when it
 ends; the projector view shows the game's host screen while it runs.
 
+## Teaching tools on the board
+
+- **Start with my class** (docs/decisions.md "Hub: Start with my class"): a Manipulatives tool tapped in the Activities
+  drawer can start with the whole class. It goes on every desk (its live room, each student in their own square) and the
+  Hub's board becomes that room, teacher view, full size; its controls (Hands, Bring everyone to me, the steps, the
+  room's ⋯ menu, End, back to desks) are in the dock. End, back to desks takes it off every desk (work kept) and the
+  desks come back. The projector shows the room's teacher's area. A group or a single desk gets a tool as before.
+- **Figures, Show on my screen**: one of the teacher's worksheets, one question at a time, full size on the board and
+  the projector, with Show answer and Hand out (Assign to class).
+
 ## Handouts, lessons and lesson plans
 
 - A **lesson** handout (a game, to students) is free play with optional instructions. A **lesson plan** is exact: built

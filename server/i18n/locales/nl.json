@@ -2551,6 +2551,14 @@
         "handed": "Uitgedeeld",
         "see": "Bekijk wat is uitgedeeld",
         "count": "{count, plural, one {# activiteit} other {# activiteiten}}"
+      },
+      "tool": {
+        "start": "Starten met mijn klas",
+        "startLead": "Je bord wordt de ruimte en elk tafeltje krijgt het. Of tik op een tafeltje, of deel het uit aan een groep.",
+        "orHand": "of tik op een tafeltje, of deel uit aan",
+        "openFull": "Hele pagina openen",
+        "figShow": "Op mijn scherm tonen",
+        "figLead": "Toon een van je werkbladen op het klasscherm, één vraag tegelijk."
       }
     },
     "stories": {
@@ -6913,6 +6921,53 @@
       "undoneLine": "Versie {n} is teruggedraaid met Ongedaan maken.",
       "line": "{count, plural, one {Versie {n} · # onderdeel · {keyed} met antwoord} other {Versie {n} · # onderdelen · {keyed} met antwoord}}",
       "changeText": "In ‘{title}’, "
+    },
+    "homeroom-figscreen": {
+      "label": "Werkblad op het klasscherm",
+      "pickTitle": "Een werkblad op je scherm tonen",
+      "pickLead": "De klas ziet één vraag tegelijk, groot. Antwoorden blijven verborgen tot je ze toont.",
+      "none": "Je hebt nog geen Figures-werkbladen met vragen.",
+      "make": "Maak een werkblad in Figures",
+      "untitled": "Werkblad zonder titel",
+      "questionsN": "{count, plural, one {# vraag} other {# vragen}}",
+      "onScreen": "Op het klasscherm",
+      "questionOf": "Vraag {i} van {n}",
+      "back": "Terug",
+      "next": "Volgende",
+      "showAnswer": "Antwoord tonen",
+      "hideAnswer": "Antwoord verbergen",
+      "answer": "Antwoord: {answer}",
+      "handOut": "Uitdelen",
+      "handTitle": "{title} uitdelen?",
+      "handText": "Iedereen in {class} krijgt het om op het eigen apparaat te beantwoorden. Er is geen inleverdatum en de antwoorden blijven verborgen; pas dat aan in Figures.",
+      "handOk": "Uitdelen",
+      "handed": "Uitgedeeld aan {class}",
+      "fullPage": "Hele pagina",
+      "close": "Sluiten, terug naar de tafels"
+    },
+    "homeroom-classroom": {
+      "switchTool": "Ander hulpmiddel",
+      "fullPage": "Hele pagina",
+      "hands": "Handen",
+      "handsN": "Handen · {n}",
+      "bring": "Iedereen naar mij halen",
+      "bringShort": "Naar mij halen",
+      "steps": "Stappen",
+      "stepBack": "Vorige stap",
+      "stepNext": "Volgende stap",
+      "endBack": "Stoppen, terug naar de tafels",
+      "endShort": "Stoppen",
+      "endTitle": "{tool} voor iedereen stoppen?",
+      "endText": "{tool} gaat van elk tafeltje en je bord toont weer de tafels. Ieders werk wordt bewaard.",
+      "endOk": "Voor iedereen stoppen",
+      "swapTitle": "In plaats daarvan {next} starten?",
+      "swapText": "{tool} staat nu op elk tafeltje. {next} starten haalt het van de tafels en stopt het. Ieders werk wordt bewaard.",
+      "swapOk": "{next} starten",
+      "ended": "{tool} is gestopt. Terug naar de tafels.",
+      "add": "Toevoegen",
+      "chipLabel": "{tool}: ander hulpmiddel, hele pagina en meer",
+      "roomLabel": "{tool} met de hele klas",
+      "dockLabel": "Bediening van {tool}"
     }
   },
   "favorites": {
@@ -17180,7 +17235,8 @@
       "aideNotYet": "De uitnodiging is nog niet aangenomen, dus er valt niets te verlengen. Je kunt de uitnodiging verwijderen of een nieuwe link maken.",
       "noTools": "De rekenmaterialen zijn nu niet beschikbaar.",
       "noPlanHere": "Dit lesplan kan in deze klas niet worden uitgedeeld.",
-      "planInClass": "Dit lesplan staat al in deze klas. Wijzig het op de klaspagina."
+      "planInClass": "Dit lesplan staat al in deze klas. Wijzig het op de klaspagina.",
+      "emptySheet": "Dat werkblad heeft nog geen vragen."
     },
     "live": "Live",
     "desk": {

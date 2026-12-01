@@ -134,6 +134,8 @@ import * as AT from '../services/homeroom-attendance.js';
 import * as PV from '../services/homeroom-parents.js';
 import * as MK from '../services/homeroom-marks.js';
 import * as HT from '../services/homeroom-tools.js';
+import * as HPR from '../services/homeroom-present.js';
+import * as FG from '../services/figures.js';
 import * as HW from '../services/homeroom-watch.js';
 import * as F from '../services/game-folders.js';
 import { SUBJECTS, SHELF_INFO, shelfGrades } from '../learn.js';
@@ -276,10 +278,11 @@ function deskLists(req) {
   for (const g of live) if (g.subject && !subjects.some(x => x.key === g.subject)) g.subject = 'more';
   const more = oomba.some(g => g.subject === 'more');
   const manip = freeToolAccess(u, config.manipulatives) === 'yes';   // free for every teacher (teacher-tools.js)
-  const tools = manip ? MANIP_TOOLS.map(tl => ({ id: `T:manip:${tl.slug}`, icon: tl.emoji, title: tl.name, cat: tl.cat, grades: gradesOf(tl.grades), gradesText: tl.grades })) : [];
+  // (every Manipulatives tool and its practice is math: manip-data.js CATS; the search finds them by "math" too)
+  const tools = manip ? MANIP_TOOLS.map(tl => ({ id: `T:manip:${tl.slug}`, icon: tl.emoji, title: tl.name, cat: tl.cat, grades: gradesOf(tl.grades), gradesText: tl.grades, subject: 'math' })) : [];
   // each tool's practice tasks as lessons (docs/decisions.md "Manipulatives: tasks you can practice and assign"): a task
   // hands out N questions, each student their own variations
-  const tasks = manip ? practiceTasks().map(x => ({ id: `T:task:${x.id}`, icon: MANIP_TOOLS.find(tl => tl.slug === x.slug).emoji, title: x.task.title, tool: x.slug, grades: { from: gradeNum(x.task.grade), to: gradeNum(x.task.grade) }, ccss: x.task.ccss })) : [];
+  const tasks = manip ? practiceTasks().map(x => ({ id: `T:task:${x.id}`, icon: MANIP_TOOLS.find(tl => tl.slug === x.slug).emoji, title: x.task.title, tool: x.slug, grades: { from: gradeNum(x.task.grade), to: gradeNum(x.task.grade) }, ccss: x.task.ccss, subject: 'math' })) : [];
   const figures = freeToolAccess(u, config.figures) === 'yes' ? [{ id: 'T:figures', icon: '📐', title: t('homeroom.panel.figures'), mineOnly: true }] : [];
   // Grammar Lab's units (behind GRAMMAR_LAB, for a teacher it lets in: services/grammar-lab-assign.js), by band: each
   // hands out like a Manipulatives task, a graded class assignment that is done when every topic in it is mastered.
@@ -349,7 +352,7 @@ function catalogHtml(req, lists) {
   // The search box is the only filter (docs/decisions.md "Hub: the Lessons drawer is search only"): beside a card's own
   // words (title and data-q), each query word may name what kind it is, its subject or a grade. The words for each
   // kind, in English and the page's language, ride on the catalog (data-ckw); public/js/homeroom-catalog.js reads them.
-  const subjWords = Object.fromEntries([...L.subjects.map(x => [x.key, `${x.key} ${t(`learn.tab.subjects.${x.key}`)}`]), ['more', t('homeroom.catalog.moreGames')]]);
+  const subjWords = Object.fromEntries([['math', `math maths ${t('learn.tab.subjects.math')}`], ...L.subjects.map(x => [x.key, `${x.key} ${t(`learn.tab.subjects.${x.key}`)}`]), ['more', t('homeroom.catalog.moreGames')]]);
   const gameWords = `activity activities game games ${t('homeroom.catalog.games')} ${lessonKind}`;
   const mineWords = `my mine own ${t('homeroom.catalog.mine')} ${t('homeroom.catalog.allMine')} ${t('myLibrary.title')}`;
   const planWords = `lesson plan plans ${t('homeroom.catalog.plans')} ${t('homeroom.panel.myLessons')}`;
@@ -437,10 +440,12 @@ router.get('/class/:id/hub', (req, res) => {
         <div class="cv-acts cv-acts-homeroom hr" data-cv-acts="homeroom">${acts}</div></header>
       <div class="cv-views"><section class="cv-view cv-view-homeroom" data-cv-view="homeroom" aria-label="${t('homeroom.tabs.homeroom')}">${board}</section></div></div>` : board;
   page(req, res, {
-    title: t('homeroom.pageTitle', { class: c.name }), active: 'classes', bodyClass: aide ? 'hr-page cv-page cv-on-homeroom hr-aidepage' : 'hr-page', scripts: ['/js/homeroom.js'], i18n: ['js.manip-room', 'js.manip', 'js.board-ann', 'js.homeroom-watch', 'js.homeroom-catalog', 'js.homeroom-livegame', 'js.homeroom-multi', 'js.homeroom-signin-panel', 'js.homeroom-lessons', 'js.homeroom-live', 'js.homeroom-plan', 'js.homeroom-helpers', 'js.notebook', 'js.homeroom-reading', 'js.homeroom-due', 'js.homeroom-look'],
+    title: t('homeroom.pageTitle', { class: c.name }), active: 'classes', bodyClass: aide ? 'hr-page cv-page cv-on-homeroom hr-aidepage' : 'hr-page', scripts: ['/js/homeroom.js'], i18n: ['js.manip-room', 'js.manip', 'js.board-ann', 'js.homeroom-watch', 'js.homeroom-catalog', 'js.homeroom-figscreen', 'js.homeroom-classroom', 'js.homeroom-livegame', 'js.homeroom-multi', 'js.homeroom-signin-panel', 'js.homeroom-lessons', 'js.homeroom-live', 'js.homeroom-plan', 'js.homeroom-helpers', 'js.notebook', 'js.homeroom-reading', 'js.homeroom-due', 'js.homeroom-look'],
     head: raw(`<link rel="stylesheet" href="/css/manipulatives.css?v=${VERSION}"><link rel="stylesheet" href="/css/homeroom.css?v=${VERSION}">${aide ? `<link rel="stylesheet" href="/css/class-views.css?v=${VERSION}">` : ''}`),
     body: html`${jsonData('page-data', { classId: c.id, className: c.name, role: aide ? 'aide' : 'teacher', room, libraryGrade: HR.libraryGrade(c.grade), live: H.liveOf(c.id), handouts: HO.boardView(c, req.locale), instructionsMax: HO.INSTRUCTIONS_MAX,
       gc: aide ? false : gcCanPost(req, c), stickers: Object.keys(HO.STICKERS).map(k => ({ k, src: HO.stickerSrc(k), label: t(`homeroom.stickers.${k}`) })), commentMax: HO.COMMENT_MAX,
+      // Hub: a Figures worksheet on the class screen (services/homeroom-present.js), shown again after a reload
+      present: aide ? null : HPR.viewOf(c.id, null, { lang: req.locale }), figures: !aide && FG.canMake(u),
       lessons: aide ? [] : HL.listMine(u, req.locale), staged: aide ? [] : HS.stagedFor(u, c, req.locale, t), stagedMax: HS.STAGED_MAX, lessonGames: aide ? [] : HL.lessonGames(u, req.locale), lessonsMax: HL.LESSONS_MAX, titleMax: HL.TITLE_MAX, ai: !aide && hasModel() && liveCanHost(u),
       // the ⋯ menu's Host a live game (the Classroom view no longer has one; docs/decisions.md "A calmer Classroom view on phones")
       hostLive: !aide && !c.archived_at && liveOn() && liveCanHost(u) ? `/live?class=${c.id}` : '',
@@ -648,7 +653,7 @@ router.post('/api/homeroom/:id/handouts', rateLimit('lesson-new', 120, 3600e3), 
   }
   // A Manipulatives tool (docs/decisions.md "Homeroom: watching desks and the full catalog"): its live room for the class.
   if (x.tool) {
-    const r = HT.handOutTool(req.user, c, { tool: String(x.tool), to, instructions: typeof x.instructions === 'string' ? x.instructions : '' });
+    const r = HT.handOutTool(req.user, c, { tool: String(x.tool), to, instructions: typeof x.instructions === 'string' ? x.instructions : '', board: x.board === true });
     if (!r.ok) return hoFail(req, res, r);
     const title = (HT.boardList(c).find(y => y.id === r.item.id) || {}).title || '';
     const n = to && to.kind === 'all' ? H.studentsOf(c.id).length : HO.studentsFor(c, to).all.length;
@@ -721,6 +726,12 @@ router.post('/api/homeroom/:id/handouts/:clid/grade', rateLimit('homeroom-grade'
 // the class's teachers (the gate above); nothing a student reads carries it.
 const stagedOut = req => ({ staged: HS.stagedFor(req.user, req.homeroomClass, req.locale, req.t) });
 router.get('/api/homeroom/:id/staged', rateLimit('homeroom-state', 3000, 3600e3), (req, res) => res.json(stagedOut(req)));
+// Hub: a Figures worksheet on the class screen (services/homeroom-present.js): { worksheetId, item, showAnswer } | { stop }.
+router.post('/api/homeroom/:id/present', rateLimit('homeroom-present', 1200, 3600e3), (req, res) => {
+  const x = body(req), r = HPR.setPresent(req.user, req.homeroomClass, { stop: x.stop === true, ...(x.worksheetId !== undefined ? { worksheetId: String(x.worksheetId) } : {}), ...(Number.isInteger(x.item) ? { item: x.item } : {}), ...(typeof x.showAnswer === 'boolean' ? { showAnswer: x.showAnswer } : {}) }, { lang: req.locale });
+  if (!r.ok) return fail(req, res, r.code);
+  res.json(r);
+});
 router.post('/api/homeroom/:id/staged', rateLimit('homeroom-staged', 600, 3600e3), (req, res) => {
   const x = body(req), c = req.homeroomClass;
   if (x.action === 'remove') {
@@ -808,9 +819,9 @@ router.post('/api/desk/:id/livegame', rateLimit('homeroom-livegame-join', 300, 3
 router.get('/class/:id/hub/projector', (req, res) => {
   const t = req.t, c = req.homeroomClass, u = req.user;
   page(req, res, {
-    title: t('homeroom.projector.title', { class: c.name }), bare: true, bodyClass: 'hr-projpage', scripts: ['/js/homeroom-projector.js'], i18n: ['js.homeroom-area', 'js.homeroom-plan'],
+    title: t('homeroom.projector.title', { class: c.name }), bare: true, bodyClass: 'hr-projpage', scripts: ['/js/homeroom-projector.js'], i18n: ['js.homeroom-area', 'js.homeroom-plan', 'js.homeroom-figscreen'],
     head: raw(`<link rel="stylesheet" href="/css/manipulatives.css?v=${VERSION}"><link rel="stylesheet" href="/css/homeroom.css?v=${VERSION}">`),
-    body: html`${jsonData('page-data', { classId: c.id, state: { ...H.boardState(c.id), signin: signinView(req, c.id), plan: HP.publicView(c), livegame: LG.projectorView(c, req.hrRole === 'sub' ? null : u) } })}
+    body: html`${jsonData('page-data', { classId: c.id, state: { ...H.boardState(c.id), signin: signinView(req, c.id), plan: HP.publicView(c), livegame: LG.projectorView(c, req.hrRole === 'sub' ? null : u), room: HT.classRoomView(c), present: HPR.viewOf(c.id, null, { lang: req.locale }) } })}
     <div class="hr-proj" id="hr-proj">
       <header class="hr-projtop"><h1 class="hr-projname" dir="auto">${c.name}</h1><span class="hr-livedot" id="hr-live"${H.liveOf(c.id) ? '' : raw(' hidden')}>${t('homeroom.live')}</span><div class="hr-projplan" id="hr-projplan" hidden></div></header>
       <div class="hr-projmain"><div class="hr-projarea" id="hr-projarea"></div>
@@ -825,7 +836,10 @@ router.get('/class/:id/hub/projector', (req, res) => {
 // changed since sc, the code the page last saw).
 router.get('/api/homeroom/:id/state', rateLimit('homeroom-state', 3000, 3600e3), (req, res) => {
   const id = req.homeroomClass.id, si = SI.signinOf(id);
-  res.json({ ...H.boardState(id, req.query.v), signin: signinView(req, id, { qr: !si.open || String(req.query.sc || '') !== si.code }), plan: HP.publicView(req.homeroomClass), livegame: LG.projectorView(req.homeroomClass, req.hrRole === 'sub' ? null : req.user) });
+  // (the class's tool room and a Figures worksheet on the class screen: drawn again only when they changed, rv and pv)
+  const has = k => (req.query[k] === undefined ? null : String(req.query[k]));
+  res.json({ ...H.boardState(id, req.query.v), signin: signinView(req, id, { qr: !si.open || String(req.query.sc || '') !== si.code }), plan: HP.publicView(req.homeroomClass), livegame: LG.projectorView(req.homeroomClass, req.hrRole === 'sub' ? null : req.user),
+    room: HT.classRoomView(req.homeroomClass, has('rv')), present: HPR.viewOf(id, has('pv'), { lang: req.locale }) });
 });
 
 // ---------------------------------------------------------------- the student desk

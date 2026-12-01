@@ -22,6 +22,10 @@ Oomba really does, so the two move in sync.
   - the Hub's Activities drawer (the Lessons drawer) has one search box and no filter chips or grade menu
     (docs/decisions.md "Hub: the Lessons drawer is search only"): guidance says to search by name, subject, grade
     ("grade 3", "3rd") or kind (live, tools, my, lesson plan), never to tap a chip or pick a grade.
+  - teaching tools on the Hub's board (docs/decisions.md "Hub: Start with my class"): a Manipulatives tool's Start with
+    my class makes the board its live room and puts it on every desk, its controls in the dock, End, back to desks to
+    finish; Figures' Show on my screen shows a worksheet one question at a time. Guidance never sends a teacher to a
+    separate page to show a tool to the class.
 - The guidance: `server/builder/*-rules.js` (generated from the `docs/*-api.md` builder sections), `plan.js`
   (HELP_BRIEF, the briefs), `prompt.js`, and the chat's system prompt and tool descriptions
   (`server/services/companion*.js`, `companion-actions/`).

@@ -70,6 +70,8 @@ import { multiSelect } from '/js/homeroom-multi.js';
 import { tour } from '/js/homeroom-tour.js';
 import { hubLayout, fitDock, SVG } from '/js/homeroom-hub.js';
 import { assignedDrawer } from '/js/homeroom-assigned.js';
+import { classRoom } from '/js/homeroom-classroom.js';
+import { figuresOnScreen } from '/js/homeroom-figscreen.js';
 import { AREA, DESK, TEAM_DESK, TEAM_MAX, PRESETS, GROUP_COLORS, GROUPS_MAX, GROUP_NAME_MAX, FRAME, layout, clampSeat, boardSize, frameOf, cleanFrame, tdeskOf, seatsTop } from '/js/homeroom-seats.js';
 
 const D = pageData();
@@ -266,6 +268,7 @@ function renderDesks() {
   }
   for (const tm of H.teams) { const el = worldEl.querySelector(`.hr-team[data-team="${CSS.escape(tm.id)}"]`); if (el) el.innerHTML = teamInner(tm); }
   if (AS) AS.render();   // the Assigned drawer and its count follow the board's handouts
+  if (CR) CR.sync();   // the class's tool room on the board follows them too (homeroom-classroom.js)
   LV.paint();
   if (LGH) LGH.paint();
 }
@@ -632,6 +635,7 @@ function renderDock() {
   else { H.dockSig = sig; H.dockFold = fitDock(el, draw, foldable.length); if (HUB) HUB.layout({ quiet: true }); }
   dockEdge();
   if (H.menuOpen) renderMenu();
+  if (CR) CR.renderDock();
 }
 let liveHtml = '';
 const LIVE_TOAST = { start: 'started', bring: 'bringing', back: 'backToDesks', pause: 'paused', resume: 'resumed', end: 'ended' };
@@ -825,8 +829,27 @@ function renderGivebar() {
   const onMine = H.pick && H.staged.some(x => x.pick === H.pick.id);
   const chips = [...(H.pick && mineOnly(H.pick) ? [] : [btn('hr-gchip whole', 'data-hrto="all"', esc(th('ho.wholeClass'))), ...H.groups.filter(g => count(g)).map(g => btn('hr-gchip', `data-hrto="group:${esc(g.id)}" style="--gc:${esc(g.color)}"`, `<span class="rm-dot" style="--c:${esc(g.color)}"></span>${esc(groupName(g))}`))]),
     ...(onMine || (H.pick && (H.pick.multi || libPick(H.pick) || H.pick.id.startsWith('R:') || H.pick.id.startsWith('T:task:') || H.pick.id.startsWith('T:gl:'))) ? [] : [btn('hr-gchip mine', 'data-hrto="me"', `${iconHtml('🧑‍🏫', { size: 14 })} ${esc(th('my.title'))}`)])].join('');
+  if (H.pick && !AIDE && (H.pick.id.startsWith('T:manip:') || (H.pick.id === 'T:figures' && D.figures)) && !onMine && !H.pick.multi) { el.classList.add('hr-givetool'); el.innerHTML = toolBarHtml(chips); return; }
+  el.classList.remove('hr-givetool');
   el.innerHTML = H.pick ? `<span class="hr-giveico" aria-hidden="true">${iconHtml(H.pick.icon, { size: 20 })}</span><span class="hr-givet"><b dir="auto">${esc(H.pick.title)}</b> <span>${esc(th(mineOnly(H.pick) ? 'my.tapMine' : onMine ? 'ho.tapWhere' : 'my.tapWhere'))}</span></span>
     <span class="hr-giveto">${chips}</span>${btn('btn btn-sm hr-chunk', 'data-hr="unpick"', esc(th('ho.cancel')))}` : '';
+}
+// A teaching tool's choices in the yellow bar (docs/decisions.md "Hub: Start with my class"): a Manipulatives tool starts
+// with the whole class (the board becomes its live room, every desk gets it: public/js/homeroom-classroom.js) or hands out
+// to a group, a desk (a tap on it) or My desk as before; Figures shows a worksheet on the class screen
+// (public/js/homeroom-figscreen.js). Open full page opens the tool's own page.
+const tt = (k, v) => t(`js.homeroom.tool.${k}`, v);
+function toolBarHtml(chips) {
+  const p = H.pick, fig = p.id === 'T:figures', slug = p.id.slice(8);
+  // (Start with my class is Whole class for a tool: no Whole class chip)
+  const some = chips.replace(/<button[^>]*hr-gchip whole[^>]*>[\s\S]*?<\/button>/, '');
+  return `<span class="hr-giveico" aria-hidden="true">${iconHtml(p.icon, { size: 20 })}</span>
+    <span class="hr-givet"><b dir="auto">${esc(p.title)}</b> <span>${esc(tt(fig ? 'figLead' : 'startLead'))}</span></span>
+    <span class="hr-givechoice">
+      ${btn('btn btn-primary hr-chunk hr-startboard', 'data-hr="toolstart"', `${iconHtml(fig ? '📺' : '✦', { size: 18 })} ${esc(tt(fig ? 'figShow' : 'start'))}`)}
+      ${fig ? '' : `<span class="hr-giveor">${esc(tt('orHand'))}</span><span class="hr-giveto">${some}</span>`}
+      <a class="hr-givefull" href="${fig ? '/figures' : `/manipulatives#${esc(slug)}`}" target="_blank" rel="noopener">${iconHtml('⤢', { size: 16 })} ${esc(tt('openFull'))}</a>
+    </span>${btn('btn btn-sm hr-chunk hr-givecancel', 'data-hr="unpick"', esc(th('ho.cancel')))}`;
 }
 /** A pick that only goes on My desk (Figures: a teacher's tool); every Manipulatives tool ('T:manip:<slug>') and task
  *  ('T:task:<tool>/<key>') hands out. */
@@ -993,6 +1016,7 @@ function giveClick(e) {
   const item = e.target.closest('[data-hritem]');
   if (item) { if (H.drag && H.drag.dropped) { H.drag = null; return true; } const p = pickFrom(item); setPick(H.pick && H.pick.id === p.id ? null : p); return true; }
   if (e.target.closest('[data-hr="unpick"]')) { setPick(null); return true; }
+  if (e.target.closest('[data-hr="toolstart"]') && H.pick) { const p = H.pick; setPick(null); if (p.id === 'T:figures') FS.start(); else CR.start(p); return true; }
   const sc = e.target.closest('[data-hrstaged]');
   if (sc && H.drag && H.drag.dropped) { H.drag = null; return true; }
   if (sc && !H.pick) { stagedMenu(sc.dataset.hrstaged); return true; }
@@ -1531,7 +1555,7 @@ const MS = multiSelect({ api2: path => api2(path), setPick: p => setPick(p), who
   onClosed: () => { H.giving = false; renderGivebar(); } });
 // Live games inside Homeroom (public/js/homeroom-livegame.js): hosted in a layer over the board, folded into a pill.
 let LGH = null;
-let PLAN = null, TOUR = null, HUB = null, AS = null;
+let PLAN = null, TOUR = null, HUB = null, AS = null, CR = null, FS = null;
 /** The dock's Look: who is at their desk now, a tap looks at their screen (homeroom-live.js look(); the student's
  *  desk shows that the teacher is looking, as when their desk is tapped). */
 function lookPicker() {
@@ -1568,6 +1592,15 @@ function start() {
   // the rail, its drawers and the dock (public/js/homeroom-hub.js)
   HUB = hubLayout({ aide: AIDE, chat: !AIDE && !!document.body.dataset.oc, planNote: !AIDE && !document.body.dataset.oc ? D.oombaPlan || '' : '', onOpen: drawerOpened, onClose: drawerClosed, onLayout: () => { keepCenter(); renderMini(); renderDock(); },
     titles: { assigned: th('assigned.title'), plan: tpl('title'), groups: th('groupsTitle'), seats: th('arrange'), today: tlv('today.title'), supports: th('helpers.supports') } });
+  // Start with my class and Figures on the class screen (docs/decisions.md "Hub: Start with my class"): the board
+  // becomes the class's tool room (opened again here when one runs), or shows a Figures worksheet
+  if (!AIDE) {
+    CR = classRoom({ stage: $('hr-stage'), classId: D.classId, phone, projectorHref: projectorHref(), live: () => !!H.live, tools: () => H.ho.tools || [],
+      onHo: r => { H.ho = hoOf(r); renderDesks(); }, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, refresh: () => pollHandouts(),
+      labels: { signin: tu('signin'), projector: tu('projector'), more: tu('more'), startClass: tu('startClass'), endClass: th('endClass') } });
+    CR.sync();
+    FS = figuresOnScreen({ stage: $('hr-stage'), classId: D.classId, className: D.className || '', present: D.present || null, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, onHanded: () => pollHandouts() });
+  }
   // the Assigned drawer (public/js/homeroom-assigned.js): what students have now, with Take back; its count on the rail
   if (!AIDE && HUB) {
     AS = assignedDrawer({ D, H, api2: path => api2(path), groupName, onBoard: r => { H.ho = hoOf(r); renderDesks(); },

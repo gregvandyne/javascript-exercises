@@ -2550,6 +2550,14 @@
         "handed": "已發出",
         "see": "查看已發出的",
         "count": "{count} 個活動"
+      },
+      "tool": {
+        "start": "與我的班級開始",
+        "startLead": "你的白板會變成這個教室,每張書桌都會收到。或點選一張書桌,或發給一個小組。",
+        "orHand": "或點選書桌,或發給",
+        "openFull": "開啟完整頁面",
+        "figShow": "在我的螢幕上顯示",
+        "figLead": "在班級螢幕上顯示你的一份學習單,一次一題。"
       }
     },
     "stories": {
@@ -6912,6 +6920,53 @@
       "undoneLine": "第 {n} 版已復原。",
       "line": "{count, plural, other {第 {n} 版 · # 項 · {keyed} 項有解答}}",
       "changeText": "在「{title}」中，"
+    },
+    "homeroom-figscreen": {
+      "label": "班級螢幕上的學習單",
+      "pickTitle": "在你的螢幕上顯示學習單",
+      "pickLead": "全班一次看到一題,以大尺寸顯示。答案在你顯示前都會隱藏。",
+      "none": "你還沒有含題目的 Figures 學習單。",
+      "make": "在 Figures 建立學習單",
+      "untitled": "未命名學習單",
+      "questionsN": "{count, plural, other {# 題}}",
+      "onScreen": "在班級螢幕上",
+      "questionOf": "第 {i} 題,共 {n} 題",
+      "back": "上一題",
+      "next": "下一題",
+      "showAnswer": "顯示答案",
+      "hideAnswer": "隱藏答案",
+      "answer": "答案:{answer}",
+      "handOut": "發下去",
+      "handTitle": "要發下{title}嗎?",
+      "handText": "{class}的每個人都會收到,在自己的裝置上作答。沒有繳交期限,答案保持隱藏;可在 Figures 中變更。",
+      "handOk": "發下去",
+      "handed": "已發給{class}",
+      "fullPage": "完整頁面",
+      "close": "關閉,回到書桌"
+    },
+    "homeroom-classroom": {
+      "switchTool": "切換工具",
+      "fullPage": "完整頁面",
+      "hands": "舉手",
+      "handsN": "舉手 · {n}",
+      "bring": "讓大家都來看我",
+      "bringShort": "來看我",
+      "steps": "步驟",
+      "stepBack": "上一步",
+      "stepNext": "下一步",
+      "endBack": "結束,回到書桌",
+      "endShort": "結束",
+      "endTitle": "要為所有人結束{tool}嗎?",
+      "endText": "{tool}會從每張書桌移除,你的白板會回到書桌。大家的作品都會儲存。",
+      "endOk": "為所有人結束",
+      "swapTitle": "改為開始{next}?",
+      "swapText": "{tool}現在在每張書桌上。開始{next}會把它從書桌移除並結束。大家的作品都會儲存。",
+      "swapOk": "開始{next}",
+      "ended": "{tool}已結束。回到書桌。",
+      "add": "新增",
+      "chipLabel": "{tool}:切換工具、完整頁面等",
+      "roomLabel": "{tool},全班一起",
+      "dockLabel": "{tool}控制項"
     }
   },
   "favorites": {
@@ -17179,7 +17234,8 @@
       "aideNotYet": "對方還沒接受邀請,所以沒有可以續期的。你可以移除邀請,或建立新的連結。",
       "noTools": "操作教具目前無法使用。",
       "noPlanHere": "這份教案無法在這個班級發放。",
-      "planInClass": "這份教案已經在這個班級裡。請到班級頁面修改。"
+      "planInClass": "這份教案已經在這個班級裡。請到班級頁面修改。",
+      "emptySheet": "這份學習單還沒有題目。"
     },
     "live": "直播中",
     "desk": {
