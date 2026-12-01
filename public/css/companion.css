@@ -309,3 +309,8 @@ sup.oc-c{font-size:.7rem;font-weight:800;color:var(--link);margin-inline-start:1
 .oc-fdone span{flex:1;min-width:0}
 .oc-fdone small{flex:none;padding:2px 8px;border-radius:999px;background:var(--card-2)}
 .oc-jobs{display:flex;flex-direction:column;gap:8px}
+/* A class's pages (Overview, Hub, Class screen): the open panel runs over the class bar (.cv-bar, sticky at z-index 80),
+   never under it (the owner, 1 Dec 2026: "Oomba chat slides below the Classroom Hub Class screen bar. It should slide
+   over the top"). Still under toasts (90), sheets (84 and up stay over it only where they are opened from the panel's
+   page, which closes the panel's way) and the Hub's popovers (95). */
+body:has(.cv-bar) .oc{z-index:82}
