@@ -94,7 +94,9 @@ async function solve(ui, helper, v, { wrong = false } = {}) {
   if (!wrong) await helper.build(ui, v);
   await answer(ui, v, { wrong });
   await ui.scope.locator('[data-pp="check"]').click();
-  await ui.scope.locator('.mp-probok, .mp-probno').first().waitFor({ timeout: 10000 });
+  try { await ui.scope.locator('.mp-probok, .mp-probno').first().waitFor({ timeout: 10000 }); } catch {
+    throw new Error(`${v.id} seed ${v.seed}: no answer to Check in 10 s | ${v.prompt}`);
+  }
   const said = await ui.scope.locator('.mp-probsay').textContent();
   if (!wrong && !(await ui.scope.locator('.mp-probok').count())) {
     const kinds = await ui.scope.locator('#mp-content .mp-piece').evaluateAll(l => l.map(e => e.dataset.kind).join(','));

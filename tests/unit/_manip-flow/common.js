@@ -11,8 +11,16 @@ export async function answer(ui, v, { wrong = false } = {}) {
     const k = String(s.box), bad = /^\d+(\.\d+)?$/.test(k.replace(/,/g, '')) ? String(Number(k.replace(/,/g, '')) + 1) : 'not it';
     await ui.scope.locator('#mp-probbox').fill(wrong ? bad : k);
   }
-  if (a.choice && !wrong) await ui.scope.locator(`[data-pc="${s.choice}"]`).click();
-  if (a.choice && wrong && !a.box) await ui.scope.locator(`[data-pc="${(s.choice + 1) % a.choice.options.length}"]`).click();
+  if (a.choice && !wrong) await pick(ui, s.choice);
+  if (a.choice && wrong && !a.box) await pick(ui, (s.choice + 1) % a.choice.options.length);
+}
+/** Pick a choice and see it picked (a tap lost while the board settles after a drag is tapped again). */
+async function pick(ui, i) {
+  const c = ui.scope.locator(`[data-pc="${i}"]`);
+  for (let t = 0; t < 3; t++) {
+    await c.click();
+    try { await ui.scope.locator(`[data-pc="${i}"][aria-checked="true"]`).waitFor({ timeout: 1500 }); return; } catch { /* tap again */ }
+  }
 }
 /** A palette button by the start of its label ("Add Rod", "Cover", "Regroup"). */
 export const palette = (ui, start) => ui.scope.locator(`#mp-palette [data-pal][aria-label^="${start}"]`).first();
@@ -36,13 +44,21 @@ export async function dragTo(ui, from, to) {
   await m.up();
   await wait(ui, 250);
 }
+/** Is this spot of an element (fx, fy: fractions of its box) on screen and the top thing there, also on the page around
+ *  the Homeroom player's frame (the desk's "Your teacher can see your screen" sits over the frame's bottom)? */
+export async function isFree(ui, el, fx = 0.5, fy = 0.5) {
+  const inner = await el.evaluate((e, [x, y]) => { const r = e.getBoundingClientRect(), h = document.elementFromPoint(r.left + x * r.width, r.top + y * r.height); return !!h && e.contains(h); }, [fx, fy]);
+  if (!inner || ui.scope === ui.page) return inner;
+  const b = await el.boundingBox(); if (!b) return false;
+  return ui.page.evaluate(([x, y]) => { const h = document.elementFromPoint(x, y); return !!h && h.tagName === 'IFRAME'; }, [b.x + fx * b.width, b.y + fy * b.height]);
+}
 /**
  * Tap a spot of an element (fx, fy: fractions of its box), as a student would: on screen and not under anything. When
  * the spot is off screen or covered (a phone or tablet's bottom bar over a grid that a long hint list pushed down), the
  * element is scrolled to the middle first; tapping through the bar would leave the page.
  */
 export async function tapIn(ui, el, fx, fy) {
-  const free = () => el.evaluate((e, [x, y]) => { const r = e.getBoundingClientRect(), h = document.elementFromPoint(r.left + x * r.width, r.top + y * r.height); return !!h && e.contains(h); }, [fx, fy]);
+  const free = () => isFree(ui, el, fx, fy);
   if (!(await free())) { await el.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await wait(ui, 80); }
   if (!(await free())) throw new Error(`tap: the spot (${fx.toFixed(2)}, ${fy.toFixed(2)}) is covered`);
   const b = await el.boundingBox();

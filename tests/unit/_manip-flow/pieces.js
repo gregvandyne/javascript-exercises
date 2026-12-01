@@ -2,7 +2,7 @@
 // file): add a piece from the palette, drag a piece to a place on the plane (an object's own spot, or flush beside
 // another piece so it snaps), and the hold-to-edit wheel's Delete and Flip. A piece added from the palette goes right
 // after the last one placed (manip-board.js nextPieceSpot), so a row needs one drag for its first piece only.
-import { wait, palette } from './common.js';
+import { wait, palette, isFree } from './common.js';
 
 /** The pieces on the board (the newest last). */
 export const pieces = (ui, kind = null) => ui.scope.locator(`#mp-content .mp-piece${kind ? `[data-kind="${kind}"]` : ''}:not(.locked)`);
@@ -42,8 +42,16 @@ export async function dropBeside(ui, piece, other, dir = 'right') {
 }
 /** A wheel item on a piece (right-click opens the hold-to-edit wheel): 'delete', 'flip'... */
 export async function wheelDo(ui, piece, k) {
+  const item = ui.scope.locator(`.mp-wheel .mp-wbtn[data-wk="${k}"]`);
   await piece.click({ button: 'right' });
-  await ui.scope.locator(`.mp-wheel .mp-wbtn[data-wk="${k}"]`).click();
+  if (!(await isFree(ui, item))) {
+    // (the wheel opened under something, as the desk's "Your teacher can see your screen": close it, piece to the middle)
+    await ui.page.keyboard.press('Escape'); await wait(ui, 60);
+    await piece.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await wait(ui, 80);
+    await piece.click({ button: 'right' });
+    if (!(await isFree(ui, item))) throw new Error(`wheel: ${k} is covered`);
+  }
+  await item.click();
   await wait(ui, 90);
   if (await ui.scope.locator('.mp-wheel').count()) { await ui.page.keyboard.press('Escape'); await wait(ui, 60); }
 }
