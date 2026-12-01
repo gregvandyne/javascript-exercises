@@ -165,8 +165,8 @@ test('4. the change card\'s link is named for what was assigned (game, lesson pl
   const res = await H.act(x, bot.id, 'assign'); assert.equal(res.status, 200, await res.clone().text());
   const done = await H.lastBot(x);
   assert.equal(done.change.kind, 'assign'); assert.equal(done.change.what, 'game');
-  const js = read('public/js/companion.js');
-  assert.match(js, /x\.change\.what/);
+  // (the chat's one Assign card's done card links to the class's Hub, its Assigned drawer: public/js/companion-assign.js)
+  assert.match(read('public/js/companion-assign.js'), /hub\?drawer=assigned/);
   // a lesson plan assigned with the action card: the lesson plans link
   const lesson = L.createLesson(x.teacher, x.s.id, { title: 'Fractions day' }).lesson;
   L.addStep(x.teacher, lesson.id, { kind: 'text', title: 'Read', body: 'Read the page.', minutes: 5 });

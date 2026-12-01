@@ -12,6 +12,8 @@
 import { t, api, esc } from '/js/app.js';
 import { iconHtml } from '/js/icons.js';
 import * as BUS from '/js/oomba-bus.js';
+import { hubBtnHtml, hubMenuHtml } from '/js/companion-assign.js';
+import { noteMade } from '/js/oomba-made.js';
 
 const L = (k, v) => t(`js.companion-build.${k}`, v);
 /** Studio with Oomba (docs/decisions.md "Builder in the chat (phase 3)"): the game open in Studio, whose big preview is
@@ -24,7 +26,7 @@ const OPTIONS = { kind: ['game', 'lesson'], use: ['devices', 'board'], help: ['s
 const ROWS = ['safe', 'plan', 'write', 'play', 'scan'];
 const POLL_MS = 1500;
 
-const S = { chat: null, picks: new Map(), told: new Map(), live: new Map(), seen: new Map(), pv: new Map(), asked: new Set(), timer: null,
+const S = { chat: null, picks: new Map(), told: new Map(), live: new Map(), seen: new Map(), pv: new Map(), asked: new Set(), timer: null, pend: new Set(), made: new Set(),
   // the done card's Versions: each game's versions (newest first), and the version a card shows (job id -> version id)
   vers: new Map(), cardV: new Map(), states: new Map(), newsAt: 0, fill: null };
 /** The chat panel (oomba-chat.js mountChat), once mounted. */
@@ -218,7 +220,9 @@ function doneHtml(x, j, head) {
   const changed = (g.changed || []).length ? `<div class="ocb-changed"><b>${esc(L('changed'))}</b><ul>${g.changed.map(c => `<li dir="auto">${esc(c)}</li>`).join('')}</ul></div>` : '';
   const playBtn = `<button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="buildPlay" data-turn="${esc(x.id)}" data-v="${esc(pvKey(j.gameId, vid))}">${ic('▶️', 16)} ${esc(L('btn.play'))}</button>`;
   const assign = g.ok ? `<button type="button" class="btn btn-sm" data-c="act" data-act="buildAssign" data-turn="${esc(x.id)}" data-v="${esc(j.id)}">${ic('🎒', 16)} ${esc(L('btn.assign'))}</button>` : '';
-  const acts = actsHtml(playBtn, [change, assign, g.ok ? hostBtn(j) : '', big]);
+  // (Open in Hub: Hand out, and Host live where it can run live, in its choices under the grid: companion-assign.js)
+  const key = `${x.id}:${j.id}`;
+  const acts = actsHtml(playBtn, [change, assign, g.ok ? hubBtnHtml(key) : '', big]) + (g.ok ? hubMenuHtml(key, { kind: 'game', id: j.gameId, live: !!(j.game && j.game.live === true) }) : '');
   const line = vid === g.versionId ? `<p class="ocb-line">${g.ok ? ic('✓', 14) : ic('⚠️', 14)} ${esc(lineOf(g))}</p>` : `<p class="ocb-line">${ic('🕘', 14)} ${esc(L('olderShown', { n: shownN, newest: g.number }))}</p>`;
   return `<div class="oc-made ocb-game ocb-done${g.ok ? '' : ' ocb-warn'}" data-ocb-done="${esc(j.id)}">${say}${head}${previewHtml(j.gameId, vid, j.title)}${vpick}${line}${changed}${acts}</div>`;
 }
@@ -287,6 +291,9 @@ async function poll() {
   if (!S.chat || document.hidden) return;
   const list = gameJobs();
   for (const { j } of list) {
+    // a new activity that finished while this page watched it: the Hub's drawer shows it at once (public/js/oomba-made.js)
+    if (j.state === 'queued' || j.state === 'running') S.pend.add(j.id);
+    else if (j.state === 'done' && S.pend.has(j.id) && !S.made.has(j.id) && j.game && j.game.ok && j.mode !== 'change' && j.gameId) { S.made.add(j.id); noteMade('game', j.gameId); }
     if ((j.state === 'queued' || j.state === 'running') && j.gameId) {
       try {
         const r = await api(`/api/companion/build/${encodeURIComponent(j.gameId)}`, { background: true });
