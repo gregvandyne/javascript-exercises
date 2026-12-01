@@ -77,8 +77,8 @@ async function paletteHits(page) {
 test('the room\'s palette is never under the room dock or the chat bubble: 1280 and 1024 with the drawer open and closed, 390, 360', { timeout: 240000 }, async t => {
   if (skip) return t.skip(skip);
   const run = HT.handOutTool(teacher, cls, { tool: 'base-ten-blocks', to: { kind: 'all' }, board: true }); assert.ok(run.ok);
-  const cases = [[{ width: 1280, height: 800 }, true, '1280-drawer'], [{ width: 1280, height: 800 }, false, '1280'], [{ width: 1024, height: 768 }, true, '1024-drawer'], [{ width: 1024, height: 768 }, false, '1024'], [{ width: 390, height: 844 }, false, '390'], [{ width: 360, height: 740 }, false, '360']];
-  for (const [vp, drawer, tag] of cases) {
+  const cases = [[{ width: 1280, height: 800 }, true, '1280-drawer'], [{ width: 1280, height: 800 }, false, '1280'], [{ width: 1024, height: 768 }, true, '1024-drawer'], [{ width: 1024, height: 768 }, false, '1024'], [{ width: 390, height: 844 }, false, '390'], [{ width: 360, height: 740 }, false, '360'], [{ width: 1024, height: 768 }, true, '1024-drawer-pill', true], [{ width: 390, height: 844 }, false, '390-pill', true]];
+  for (const [vp, drawer, tag, pill] of cases) {
     const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: SHOTS ? 2 : 1 });
     const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
     const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e.stack || e)));
@@ -88,7 +88,9 @@ test('the room\'s palette is never under the room dock or the chat bubble: 1280 
     const f = page.frames().find(x => x.url().includes('host=hub'));
     await f.waitForSelector('#rm-pal .mp-palette[data-hradd]', { timeout: 15000 });
     if (vp.width < 820) await page.waitForSelector('#oc-bubble:not([hidden])', { timeout: 15000 });
-    await page.waitForTimeout(800);
+    // (the chat bubble minimized to its pill: the staging recheck of #822 found the pill over the strip's end)
+    if (pill) { await page.waitForSelector('#oc-tuck:not([hidden])', { timeout: 15000 }); await page.click('#oc-tuck'); await page.waitForSelector('#oc-bubble.oc-pill:not([hidden])', { timeout: 5000 }); }
+    await page.waitForTimeout(pill ? 1600 : 800);
     // (the cases this is about: the strip with the dock over the frame's bottom, and the bubble beside it on a phone)
     if (drawer && vp.width === 1280) assert.ok(await f.evaluate(() => innerWidth < 900), `${tag}: the room is narrow, its palette a strip`);
     const hits = await paletteHits(page);
