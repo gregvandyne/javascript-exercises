@@ -83,6 +83,8 @@ test('Start with my class: the board becomes the room, every desk gets it, the d
   // the choice: Start with my class, a group or My desk (no Whole class chip), Open full page
   await page.waitForSelector('#hr-givebar [data-hr="toolstart"]');
   assert.equal(await page.locator('#hr-givebar .hr-gchip.whole').count(), 0, 'no Whole class chip for a tool');
+  assert.equal(await page.isVisible('#hr-groupchips [data-hrto="all"]'), false, 'the drawer\'s Whole class chip steps aside too');
+  assert.equal(await page.isVisible('#hr-givehint'), false, 'and its tap hint');
   assert.ok(await page.isVisible('#hr-givebar [data-hrto="me"]'), 'My desk');
   assert.equal(await page.getAttribute('#hr-givebar .hr-givefull', 'href'), '/manipulatives#base-ten-blocks');
   await shot(page, 'choice');
