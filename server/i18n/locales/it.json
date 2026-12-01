@@ -4898,7 +4898,8 @@
         "tooMany": "Troppi studenti per una scheda. Scegli Tutta la classe o un gruppo.",
         "badDate": "Quella data non esiste. Scegline un’altra.",
         "publishFirst": "Questa attività non è ancora condivisa con la classe.",
-        "notAssigned": "Non è stato possibile assegnarlo, quindi non è cambiato nulla."
+        "notAssigned": "Non è stato possibile assegnarlo, quindi non è cambiato nulla.",
+        "liveSetup": "Rispondi prima a ogni domanda della scheda."
       },
       "quoteN": "Domanda {n}: {text}",
       "questionN": "Domanda {n}",
@@ -5389,6 +5390,16 @@
             "done": "L'attività dal vivo “{title}” è chiusa.",
             "results": "Vedi i risultati",
             "notPlayed": "Nessuno l’ha giocato, quindi non ha risultati."
+          },
+          "setup": {
+            "askAny": "Avviare un’attività dal vivo?",
+            "only": "Solo la mia classe",
+            "share": "La mia classe e chiunque abbia il codice",
+            "own": "Questa attività crea le proprie domande.",
+            "doneHub": "L’attività dal vivo di {class} è aperta nel suo Hub: gli studenti partecipano dal loro banco.",
+            "pill": "Tocca Dal vivo in alto nell’Hub per vedere chi è entrato e iniziare.",
+            "shared": "Può partecipare anche chiunque abbia il codice: Condividi nell’Hub mostra il codice e il codice QR.",
+            "cannot": "Questa attività non si può avviare dal vivo dalla chat. Chiedimi invece una delle attività dal vivo."
           }
         },
         "dashboard": {

@@ -141,9 +141,11 @@ export function hubMenuHtml(key, item) {
   const cur = list.find(c => c.id === hubPick.get(key)) || list[0];
   const menu = list.length > 1 ? `<label class="oc-asgclass"><span>${esc(L('class.q'))}</span><select class="input" data-hub="class" data-key="${esc(key)}">${list.map(c => `<option value="${esc(c.id)}"${c.id === cur.id ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select></label>` : '';
   // (a game that can be live: Host live first, the reason Open in Hub is on an activity's card)
+  // (an activity card's Host live, item.turn: the live setup in the chat itself, its own card, never the Hub's setup layer;
+  // docs/decisions.md "Chat: live setup in the chat (1 Dec 2026)")
   const hows = (item.kind === 'game' && item.live ? ['live', 'hand'] : HUB_CHOICES[item.kind]).filter(h => (h !== 'live' || item.live) && !(h === 'hand' && item.noHand));
   return `<div class="oc-hubmenu" role="group" aria-label="${esc(L('hub.in', { class: cur.name }))}"><p class="oc-hubh">${ic('🏫', 16)} <b dir="auto">${esc(L('hub.in', { class: cur.name }))}</b></p>${menu}
-    ${hows.map(h => `<button type="button" class="oc-hubc" data-hub="go" data-key="${esc(key)}" data-kind="${esc(item.kind)}" data-id="${esc(h === 'live' && item.liveId ? item.liveId : item.id)}" data-how="${h}" data-class="${esc(cur.id)}"><span class="oc-hubi" aria-hidden="true">${ic(HUB_ICON[h], 22)}</span><span class="oc-hubt"><b>${esc(L(`hub.${item.kind}.${h}`))}</b><span>${esc(L(`hub.${item.kind}.${h}Text`))}</span></span></button>`).join('')}</div>`;
+    ${hows.map(h => `<button type="button" class="oc-hubc" ${h === 'live' && item.turn ? `data-c="act" data-act="hostLiveCard" data-turn="${esc(item.turn)}" data-v="${esc(`${item.liveId || item.id}|${cur.id}|${document.documentElement.lang || 'en'}`)}"` : 'data-hub="go"'} data-key="${esc(key)}" data-kind="${esc(item.kind)}" data-id="${esc(h === 'live' && item.liveId ? item.liveId : item.id)}" data-how="${h}" data-class="${esc(cur.id)}"><span class="oc-hubi" aria-hidden="true">${ic(HUB_ICON[h], 22)}</span><span class="oc-hubt"><b>${esc(L(`hub.${item.kind}.${h}`))}</b><span>${esc(L(`hub.${item.kind}.${h}Text`))}</span></span></button>`).join('')}</div>`;
 }
 function hubClasses() {
   if (hubList || hubClasses.asked) return; hubClasses.asked = true;

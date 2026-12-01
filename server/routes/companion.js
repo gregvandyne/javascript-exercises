@@ -44,7 +44,7 @@ export const router = Router();
 const body = req => (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body) ? req.body : {});
 const STATUS = { notFound: 404, chatBusy: 409, otherBusy: 409, slow: 429, fileGone: 410, cap: 429 };
 // (the day plan's card: services/homeroom-plan.js)
-const CODES = ['alreadyAssigned', 'someStudents', 'badTarget', 'emptyGroup', 'notInClass', 'noStudents', 'tooMany', 'badDate', 'publishFirst', 'notAssigned', 'words', 'personal', 'brief', 'chatBusy', 'otherBusy', 'notFound', 'slow', 'fileGone', 'cap', 'planRunning', 'needName', 'planName', 'tooManyPlans', 'noPlan', 'tooManyHandouts', 'weekPast', 'pastDay', 'planFull', 'needText', 'areaFull', 'already'];
+const CODES = ['alreadyAssigned', 'someStudents', 'badTarget', 'emptyGroup', 'notInClass', 'noStudents', 'tooMany', 'badDate', 'publishFirst', 'notAssigned', 'words', 'personal', 'brief', 'chatBusy', 'otherBusy', 'notFound', 'slow', 'fileGone', 'cap', 'planRunning', 'needName', 'planName', 'tooManyPlans', 'noPlan', 'tooManyHandouts', 'weekPast', 'pastDay', 'planFull', 'needText', 'areaFull', 'already', 'liveSetup'];
 const fail = (req, res, r) => res.status(STATUS[r.code] || 400).json({ error: req.t(`js.companion.err.${CODES.includes(r.code) ? r.code : 'other'}`), code: r.code });
 /** Only for Teacher plan staff: anyone else gets a 404 before anything is read. */
 /** The conversation as the page shows it: a point's card with the student's and the class's names and the reason's

@@ -29,6 +29,8 @@ const chanOf = classId => { try { return new BroadcastChannel(`hr-lg:${classId}`
  * page to open in the layer, for this class, with only what /live may preselect.
  */
 export const LIVE_KEEP = ['game', 'mode', 'cl', 'step', 'starter', 'set'];
+/** ?live=room: a room the Oomba chat opened, already set up: the Hub shows its pill and opens no layer. */
+export const ROOM_ONLY = 'room';
 export function liveHref(param, classId) {
   let src; try { src = new URLSearchParams(String(param || '')); } catch { src = new URLSearchParams(); }
   const p = new URLSearchParams();
@@ -77,7 +79,9 @@ export function liveHost(opts) {
     if (/^\/live(\/|$)/.test(p)) { if (/^\/live\/results\//.test(p)) { game = null; pill(); } return; }
     close();
   }
-  function show() { layer().hidden = false; document.body.classList.add('hr-liveopen'); el.querySelector('.hr-playback').focus({ preventScroll: true }); pill(); }
+  // (the Oomba chat steps aside first: the layer never slides over it or squeezes beside it; public/js/companion.js
+  // listens for 'oomba:yield'. docs/decisions.md "Chat: live setup in the chat (1 Dec 2026)")
+  function show() { document.dispatchEvent(new CustomEvent('oomba:yield', { detail: { from: 'live' } })); layer().hidden = false; document.body.classList.add('hr-liveopen'); el.querySelector('.hr-playback').focus({ preventScroll: true }); pill(); }
   /** Back to Homeroom: the game keeps running in the frame; the pill says so. */
   function minimize() { if (!el) return; if (!game) { close(); return; } el.hidden = true; document.body.classList.remove('hr-liveopen'); pill(); }
   function close() { if (el) el.remove(); el = null; frame = null; onDash = false; document.body.classList.remove('hr-liveopen'); pill(); }
@@ -217,7 +221,10 @@ export function liveHost(opts) {
   poll();
   /** open() once the class's game is known (at most a few seconds): ?live= on arrival. */
   const openSoon = href => Promise.race([firstPoll, new Promise(r => setTimeout(r, 4000))]).then(() => open(href));
-  return { open, openSoon, paint, share, escape: () => { if (el && !el.hidden) { const box = el.querySelector('#hr-lgsharebox'); if (box && !box.hidden) { share(false); return true; } minimize(); return true; } return false; }, current: () => game, frame: () => frame };
+  /** A room opened elsewhere (the Oomba chat's live setup, ?live=room): asked for now, so its pill shows at once; the
+   *  layer stays closed (no setup over the chat). */
+  const refresh = () => poll();
+  return { open, openSoon, refresh, paint, share, escape: () => { if (el && !el.hidden) { const box = el.querySelector('#hr-lgsharebox'); if (box && !box.hidden) { share(false); return true; } minimize(); return true; } return false; }, current: () => game, frame: () => frame };
 }
 
 /**

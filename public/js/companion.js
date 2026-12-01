@@ -31,9 +31,12 @@ import { formatText, copyText } from '/js/oomba-text.js';
 import * as CBD from '/js/companion-build.js';
 import * as CTD from '/js/companion-tools.js';
 import * as CAS from '/js/companion-assign.js';
+import * as CLV from '/js/companion-live.js';
 
 const raw = document.body.dataset.oc;
 const PAGE = raw ? (() => { try { return JSON.parse(raw); } catch { return null; } })() : null;
+/** The Hub's live layer is open on a phone: the chat stays minimized (public/css/companion.css hides its bubble). */
+const yieldNow = () => document.body.classList.contains('hr-liveopen') && matchMedia('(max-width: 819px)').matches;
 const store = { get: (k, s = sessionStorage) => { try { return s.getItem(k); } catch { return null; } }, set: (k, v, s = sessionStorage) => { try { if (v === null) s.removeItem(k); else s.setItem(k, v); } catch { /* no storage */ } } };
 const L = k => t(`js.companion.${k}`);
 const ic = (e, size = 18) => iconHtml(e, { size });
@@ -119,7 +122,7 @@ function start() {
     changeLinks: x => (x.change && x.change.kind === 'class' ? openDashHtml(x) : x.change && x.change.kind === 'assign' ? CAS.seeHtml(x.change) : x.change && x.change.kind === 'action' && asgDone(x.change) ? CAS.seeHtml(asgDone(x.change)) : x.change && x.change.kind === 'book' ? openBookHtml(x) : via('changeLinks', x) || ''),
     extra: (x, c) => via('extra', x, c) || '',
     onAct: async (act, turn, btn) => { const r = await via('onAct', act, turn, btn); return r === undefined ? onAct(act, turn, btn) : r; },
-    onAnswer: (x, c) => { if (x.change && x.change.kind === 'dash') afterDash(x.change); if (x.change && x.change.kind === 'point') afterPoint(x.change); afterHandouts(x.change); via('onAnswer', x, c); },
+    onAnswer: (x, c) => { if (x.change && x.change.kind === 'dash') afterDash(x.change); if (x.change && x.change.kind === 'point') afterPoint(x.change); afterHandouts(x.change); afterLive(x.change); via('onAnswer', x, c); },
     onUndo: (r, id) => {
       const u = ((r && r.chat && r.chat.turns) || []).find(x => x.id === id);
       if (u && u.change && u.change.kind === 'point') { afterPoint(u.change); return; }
@@ -130,12 +133,19 @@ function start() {
       via('onUndo', r);
     },
     onQuote: q => via('onQuote', q),
-    onMode: m => { if (m !== 'open') stopMic(); if (m !== 'open' && docked()) setTimeout(() => chat.setMode('open', { focus: false, user: false }), 0); via('onMode', m); },
+    onMode: m => { if (m !== 'open') stopMic(); if (m === 'open' && yieldNow()) setTimeout(() => chat.setMode('min', { focus: false, user: false }), 0); if (m !== 'open' && docked()) setTimeout(() => chat.setMode('open', { focus: false, user: false }), 0); via('onMode', m); },
     onSync: c => { if (S.sent) { S.sent = false; setFile(null); } drawBookMode(c); autoCheck(c); via('onSync', c); },
   });
   ref.chat = chat;
   // The Assign card's own controls (who, a group, students, the due day, the class menu): public/js/companion-assign.js
   CAS.wire(chat.root, () => chat.render(), chat);
+  // The live setup's own chips and Back / Next (public/js/companion-live.js)
+  CLV.wire(chat.root, () => chat.render());
+  // The Hub's live layer (public/js/homeroom-livegame.js) never slides over the open chat: when the teacher opens it
+  // there (the Hub's own Host live, the Live pill), the chat steps aside first, minimized (docs/decisions.md "Chat: live
+  // setup in the chat (1 Dec 2026)").
+  // (and on a phone, a chat that opens by itself while the layer is open, as it was on the last page, waits minimized)
+  document.addEventListener('oomba:yield', () => { if (chat.state().mode === 'open' && !docked()) chat.setMode('min', { focus: false, user: false }); });
   /** "Sees: <page>" in the header, with the whole of it as the line's title and label. */
   function seesText() {
     const b = document.getElementById('oc-sees'); if (!b) return;
@@ -523,7 +533,7 @@ function start() {
     const liveOnly = !!c.live && !c.liveGameId, key = `${x ? x.id : ''}:g:${c.id}`;
     // (nothing to do in the Hub: no Hand out and no live version, so no Open in Hub)
     const inHub = !!(c.gameId && x) && !(c.noHand && !c.live && !c.liveGameId);
-    const hub = inHub ? CAS.hubMenuHtml(key, { kind: 'game', id: c.gameId, live: !!(c.live || c.liveGameId), liveId: c.liveGameId || '', noHand: liveOnly || !!c.noHand }) : '';
+    const hub = inHub ? CAS.hubMenuHtml(key, { kind: 'game', id: c.gameId, live: !!(c.live || c.liveGameId), liveId: c.liveGameId || '', noHand: liveOnly || !!c.noHand, turn: x.id }) : '';
     const asg = !liveOnly && x ? `<button type="button" class="btn btn-sm" data-c="act" data-act="cardAssign" data-turn="${esc(x.id)}" data-v="${esc(`${c.id} ${PAGE.classId || ''}`.trim())}">${ic('🎒', 16)} ${esc(L('card.assign'))}</button>` : '';
     const open = inHub ? CAS.hubBtnHtml(key) : c.gameId && x ? '' : link(`${c.host}${PAGE.classId ? `&class=${encodeURIComponent(PAGE.classId)}` : ''}`, L('card.host'));
     return `<div class="oc-card oc-gcard"><img src="${esc(c.cover)}" alt="" width="64" height="64" loading="lazy"><div class="oc-b"><h4>${esc(c.title)}</h4>${meta([t('js.companion.card.grade', { g: c.grades }), ...(c.standards || []).slice(0, 3), t('js.companion.card.minutes', { n: c.minutes }), c.liveGameId ? L('card.alsoLive') : c.live ? L('card.live') : ''])}<p>${esc(c.summary || '')}</p><div class="oc-acts">${link(c.play, L('card.play'), true)}${open}${asg}</div>${hub}</div></div>`;
@@ -647,6 +657,7 @@ function start() {
       return `<div class="oc-change oc-cls done"><p class="oc-state">${ic(done ? '✓' : p.state === 'failed' ? '⚠️' : '➖', 16)} ${esc(L(`act.${done ? 'done' : p.state === 'failed' ? 'failed' : 'declined'}`))}</p>${p.why ? `<p class="oc-hsub">${esc(p.why)}</p>` : ''}</div>`;
     }
     if (p.asg) return CAS.cardHtml(x, p.asg, { act: 'actionDo', no: 'actionNo', pageClass: PAGE.classId || '' });
+    if (p.form && p.form.kind === 'live') return CLV.cardHtml(x, { ...p, cancel: L('act.cancel') });
     const id = esc(x.id);
     const box = p.input === 'list' ? `<label class="oc-actin"><span>${esc(L('act.namesLabel'))}</span><textarea class="input" id="oc-act-${id}" rows="5" maxlength="2000" autocomplete="off" spellcheck="false" dir="auto">${esc(actDrafts.get(x.id) || '')}</textarea><small>${esc(L('act.namesHint'))}</small></label>`
       : p.input === 'one' ? `<label class="oc-actin"><span>${esc(L('act.nameLabel'))}</span><input class="input" id="oc-act-${id}" maxlength="60" autocomplete="off" dir="auto" value="${esc(actDrafts.has(x.id) ? actDrafts.get(x.id) : p.value || '')}"></label>` : '';
@@ -811,6 +822,8 @@ function start() {
       const v = CAS.tapValue(turn.id);
       if (v && typeof v === 'object') { if (!CAS.cardErr(turn.id, v.why)) chat.showErr(v.why); return null; }
       btn.dataset.v = v;
+    } else if (act === 'actionDo' && btn && turn.note && turn.note.action && turn.note.action.form) {
+      btn.dataset.v = CLV.tapValue(turn.id);
     } else if (act === 'actionDo' && btn) {
       const box = document.getElementById(`oc-act-${turn.id}`), p = turn.note && turn.note.action;
       if (box && p && p.input === 'list' && !box.value.trim()) { box.focus(); chat.showErr(L('act.namesFirst')); return null; }
@@ -832,7 +845,7 @@ function start() {
     }
     if (act === 'rebrief') { const box = $('oc-in'); box.value = L('hand.changeText'); box.dispatchEvent(new Event('input')); box.focus(); return null; }
     try {
-      const r = await api('/api/companion/chat/act', { method: 'POST', body: { turnId: turn.id, act, ...(act === 'pick' && btn ? { pick: btn.dataset.v } : {}), ...((act === 'askPick' || act === 'actionDo' || act === 'assign' || act === 'cardAssign' || act === 'jobRetry' || /^(book|plan|follow)[A-Z]/.test(act)) && btn && btn.dataset.v !== undefined ? { value: btn.dataset.v } : {}) } });
+      const r = await api('/api/companion/chat/act', { method: 'POST', body: { turnId: turn.id, act, ...(act === 'pick' && btn ? { pick: btn.dataset.v } : {}), ...((act === 'askPick' || act === 'actionDo' || act === 'hostLiveCard' || act === 'assign' || act === 'cardAssign' || act === 'jobRetry' || /^(book|plan|follow)[A-Z]/.test(act)) && btn && btn.dataset.v !== undefined ? { value: btn.dataset.v } : {}) } });
       if (act === 'bookStart' && r.chat) { chat.took(r.chat); return null; }
       // A book deleted from the chat: its card on this page goes; on its own page, back to the books.
       if (act === 'bookDelete' && turn.note && turn.note.bookDelete) {
@@ -855,7 +868,7 @@ function start() {
         return null;
       }
       return r;
-    } catch (e) { if (!((act === 'assign' || act === 'actionDo') && CAS.cardErr(turn.id, e.message))) chat.showErr(e.message); return null; }
+    } catch (e) { if (!((act === 'assign' || act === 'actionDo') && (CAS.cardErr(turn.id, e.message) || CLV.cardErr(turn.id, e.message)))) chat.showErr(e.message); return null; }
   }
   const handoffText = h => [h.title, h.brief, ...(h.facts || []).map(f => `${L(`hand.${f.k}`)}: ${f.v}`), h.grade ? `${L('hand.grade')}: ${h.grade}` : ''].filter(Boolean).join('\n');
   // A hand-out or a Take back from the chat: the Hub's board and its Assigned drawer follow (public/js/homeroom.js listens:
@@ -866,6 +879,18 @@ function start() {
     const d = c.done || {};
     document.dispatchEvent(new CustomEvent('oomba:handouts', { detail: { classId: d.classId || '', action: c.id, ...(d.to ? { to: d.to } : {}) } }));
   }
+  // A live activity opened from the chat: the Hub on this page shows it at once (its Live pill: public/js/homeroom.js
+  // listens), and Open in the Hub on another page keeps the chat open there; on this class's Hub it opens nothing more.
+  function afterLive(c) {
+    if (!c || c.kind !== 'action' || c.id !== 'hostLive' || !c.done) return;
+    document.dispatchEvent(new CustomEvent('oomba:live', { detail: { classId: c.done.classId || '' } }));
+  }
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('#oc a[href*="/hub?live=room"]'); if (!a || e.button > 0 || e.metaKey || e.ctrlKey) return;
+    const m = /\/class\/([^/]+)\/hub/.exec(a.getAttribute('href') || ''), here = m && pageNow().type === 'homeroom' && pageNow().classId === decodeURIComponent(m[1]);
+    if (here) { e.preventDefault(); document.dispatchEvent(new CustomEvent('oomba:live', { detail: { classId: pageNow().classId } })); return; }
+    store.set('oc:companion', 'open');
+  }, true);
   function afterDash(c) {
     if (!dash || c.classId !== PAGE.classId) return;
     store.set('oc-hl', JSON.stringify(c.ids || []));
