@@ -2554,9 +2554,11 @@
       },
       "tool": {
         "start": "Inizia con la mia classe",
-        "startLead": "La tua lavagna diventa la stanza e ogni banco lo riceve. Oppure tocca un banco o distribuiscilo a un gruppo.",
-        "orHand": "oppure tocca un banco, o distribuisci a",
-        "openFull": "Apri a pagina intera",
+        "startLead": "La tua lavagna diventa la stanza e ogni banco lo riceve.",
+        "handOut": "Distribuisci",
+        "handOutTo": "Distribuisci a",
+        "tapDesk": "oppure tocca un banco sulla lavagna",
+        "fullPage": "Pagina intera",
         "figShow": "Mostra sul mio schermo",
         "figLead": "Mostra una delle tue schede sullo schermo della classe, una domanda alla volta."
       }

@@ -2554,9 +2554,11 @@
       },
       "tool": {
         "start": "Mit meiner Klasse starten",
-        "startLead": "Deine Tafel wird zum Raum und jeder Platz bekommt es. Oder tippe auf einen Platz oder teile es an eine Gruppe aus.",
-        "orHand": "oder tippe auf einen Platz, oder austeilen an",
-        "openFull": "Ganze Seite öffnen",
+        "startLead": "Deine Tafel wird zum Raum und jeder Platz bekommt es.",
+        "handOut": "Austeilen",
+        "handOutTo": "Austeilen an",
+        "tapDesk": "oder tippe auf einen Platz auf der Tafel",
+        "fullPage": "Ganze Seite",
         "figShow": "Auf meinem Bildschirm zeigen",
         "figLead": "Zeige eines deiner Arbeitsblätter auf dem Klassenbildschirm, eine Frage nach der anderen."
       }

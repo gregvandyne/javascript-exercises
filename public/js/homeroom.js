@@ -813,6 +813,8 @@ async function groupsClick(e) {
 // With a mouse or a pen the game can also be dragged there. Then the sheet: instructions, order, grading, due day.
 const api2 = path => `/api/homeroom/${encodeURIComponent(D.classId)}/${path}`;
 function setPick(p) {
+  // (Hand out's panel in a tool's bar shuts when the pick changes)
+  if (!p || !H.pick || p.id !== H.pick.id) H.handOpen = false;
   H.pick = p;
   for (const b of document.querySelectorAll('[data-hritem]')) b.setAttribute('aria-pressed', String(!!p && b.dataset.hritem === p.id));
   $('homeroom').classList.toggle('hr-picking', !!p);
@@ -838,22 +840,31 @@ function renderGivebar() {
   el.innerHTML = H.pick ? `<span class="hr-giveico" aria-hidden="true">${iconHtml(H.pick.icon, { size: 20 })}</span><span class="hr-givet"><b dir="auto">${esc(H.pick.title)}</b> <span>${esc(th(mineOnly(H.pick) ? 'my.tapMine' : onMine ? 'ho.tapWhere' : 'my.tapWhere'))}</span></span>
     <span class="hr-giveto">${chips}</span>${btn('btn btn-sm hr-chunk', 'data-hr="unpick"', esc(th('ho.cancel')))}` : '';
 }
-// A teaching tool's choices in the yellow bar (docs/decisions.md "Hub: Start with my class"): a Manipulatives tool starts
-// with the whole class (the board becomes its live room, every desk gets it: public/js/homeroom-classroom.js) or hands out
-// to a group, a desk (a tap on it) or My desk as before; Figures shows a worksheet on the class screen
-// (public/js/homeroom-figscreen.js). Open full page opens the tool's own page.
+// A teaching tool's choices in the yellow bar (docs/decisions.md "Hub: Start with my class"), two rows: the tool, one
+// sentence and Cancel; then Start with my class (the board becomes its live room, every desk gets it:
+// public/js/homeroom-classroom.js), Hand out (a panel under the bar: the groups and My desk; a tap on a desk still hands
+// out) and Full page (the tool's own page). Figures shows a worksheet on the class screen (public/js/homeroom-figscreen.js)
+// and has no Hand out. Hand out's panel is local state (H.handOpen), shut again when the pick changes. A pick may carry
+// its own Full page link (p.full: a saved board, /manipulatives#board/<id>).
 const tt = (k, v) => t(`js.homeroom.tool.${k}`, v);
 function toolBarHtml(chips) {
-  const p = H.pick, fig = p.id === 'T:figures', slug = p.id.slice(8);
+  const p = H.pick, fig = p.id === 'T:figures', slug = p.id.startsWith('T:manip:') ? p.id.slice(8) : '';
+  const href = p.full || (fig ? '/figures' : `/manipulatives#${slug}`);
   // (Start with my class is Whole class for a tool: no Whole class chip)
   const some = chips.replace(/<button[^>]*hr-gchip whole[^>]*>[\s\S]*?<\/button>/, '');
-  return `<span class="hr-giveico" aria-hidden="true">${iconHtml(p.icon, { size: 20 })}</span>
+  const open = !fig && !!H.handOpen;
+  const full = tt('fullPage');
+  return `<div class="hr-gtrow"><span class="hr-giveico" aria-hidden="true">${iconHtml(p.icon, { size: 20 })}</span>
     <span class="hr-givet"><b dir="auto">${esc(p.title)}</b> <span>${esc(tt(fig ? 'figLead' : 'startLead'))}</span></span>
-    <span class="hr-givechoice">
+    ${btn('btn btn-sm hr-chunk hr-givecancel', 'data-hr="unpick"', esc(th('ho.cancel')))}</div>
+    <div class="hr-givechoice${fig ? '' : ' hr-gtho'}">
       ${btn('btn btn-primary hr-chunk hr-startboard', 'data-hr="toolstart"', `${iconHtml(fig ? '📺' : '✦', { size: 18 })} ${esc(tt(fig ? 'figShow' : 'start'))}`)}
-      ${fig ? '' : `<span class="hr-giveor">${esc(tt('orHand'))}</span><span class="hr-giveto">${some}</span>`}
-      <a class="hr-givefull" href="${fig ? '/figures' : `/manipulatives#${esc(slug)}`}" target="_blank" rel="noopener">${iconHtml('⤢', { size: 16 })} ${esc(tt('openFull'))}</a>
-    </span>${btn('btn btn-sm hr-chunk hr-givecancel', 'data-hr="unpick"', esc(th('ho.cancel')))}`;
+      ${fig ? '' : btn(`btn hr-chunk hr-gthand${open ? ' on' : ''}`, `data-hr="handout" aria-expanded="${open}" aria-controls="hr-gtpanel"`, `${iconHtml('👥', { size: 18 })} <span>${esc(tt('handOut'))}</span> <span class="hr-gtcaret" aria-hidden="true">${open ? '▴' : '▾'}</span>`)}
+      <a class="btn hr-chunk hr-givefull" href="${esc(href)}" target="_blank" rel="noopener" aria-label="${esc(full)}">${iconHtml('⤢', { size: 16 })} <span class="hr-gtfull">${esc(full)}</span></a>
+    </div>${open ? `<div class="hr-gtpanel" id="hr-gtpanel" role="group" aria-labelledby="hr-gtto">
+      <p class="hr-gtto" id="hr-gtto">${esc(tt('handOutTo'))}</p>
+      <div class="hr-gtchips"><span class="hr-giveto">${some}</span><span class="hr-gthint">${iconHtml('👆', { size: 16 })} ${esc(tt('tapDesk'))}</span></div>
+    </div>` : ''}`;
 }
 /** A pick that only goes on My desk (Figures: a teacher's tool); every Manipulatives tool ('T:manip:<slug>') and task
  *  ('T:task:<tool>/<key>') hands out. */
@@ -861,7 +872,7 @@ const mineOnly = p => !!p && p.id.startsWith('T:') && !p.id.startsWith('T:manip:
 /** A pick from the catalog's My library that only goes on students' desks: an activity ('A:<set>') or a Classroom lesson
  *  plan ('P:<lesson>'); a game of theirs is a game id, as everywhere. */
 const libPick = p => !!p && (p.id.startsWith('A:') || p.id.startsWith('P:'));
-const pickFrom = b => ({ id: b.dataset.hritem, icon: b.dataset.icon || '🎮', title: b.querySelector('.hr-itemt')?.textContent || '' });
+const pickFrom = b => ({ id: b.dataset.hritem, icon: b.dataset.icon || '🎮', title: b.querySelector('.hr-itemt')?.textContent || '', ...(b.dataset.full ? { full: b.dataset.full } : {}) });
 // ---------------------------------------------------------------- lessons (step 2b)
 const lessonOfPick = p => (p && p.id.startsWith('L:') ? H.lessons.find(l => l.id === p.id.slice(2)) || null : null);
 const lessonCtx = {
@@ -1020,6 +1031,7 @@ function giveClick(e) {
   const item = e.target.closest('[data-hritem]');
   if (item) { if (H.drag && H.drag.dropped) { H.drag = null; return true; } const p = pickFrom(item); setPick(H.pick && H.pick.id === p.id ? null : p); return true; }
   if (e.target.closest('[data-hr="unpick"]')) { setPick(null); return true; }
+  if (e.target.closest('[data-hr="handout"]') && H.pick) { H.handOpen = !H.handOpen; renderGivebar(); $('hr-givebar').querySelector('[data-hr="handout"]')?.focus(); return true; }
   if (e.target.closest('[data-hr="toolstart"]') && H.pick) { const p = H.pick; setPick(null); if (p.id === 'T:figures') FS.start(); else CR.start(p); return true; }
   const sc = e.target.closest('[data-hrstaged]');
   if (sc && H.drag && H.drag.dropped) { H.drag = null; return true; }
