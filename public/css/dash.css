@@ -19,7 +19,6 @@ body.dash-page{padding-bottom:0}
 .dash-logo .wordmark{width:92px;height:auto}
 .dash-sep{width:2px;height:28px;background:var(--line)}
 .dash-class{font-size:1.25rem;margin:0;line-height:1.2}
-.dash-date{color:var(--muted);font-weight:600}
 .dash-now{font-size:1.85rem;font-weight:800;font-variant-numeric:tabular-nums;padding:0 var(--s2)}
 .dash-me{display:flex;align-items:center;gap:var(--s2);font-weight:700}
 .dash-count{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:26px;padding:0 6px;border-radius:999px;background:var(--current);color:var(--on-current);font-size:.8rem}
@@ -226,7 +225,6 @@ body.dash-page{padding-bottom:0}
 /* ---------- projector mode: full screen, bigger type, no mouse when idle ---------- */
 .dash-projector .dash{padding:var(--s4) 24px;font-size:1.15rem}
 .dash-projector .dash-class{font-size:1.6rem}
-.dash-projector .dash-now{font-size:2.4rem}
 .dash-projector .dash-wt{font-size:1.1rem}
 .dash-projector .dash-wicon{width:36px;height:36px;font-size:1.2rem}
 .dash-projector .dash-top .btn,.dash-projector .dash-foot .btn,.dash-projector .dash-foot .chip{font-size:1.05rem;min-height:52px}
@@ -597,7 +595,7 @@ a.dw-tile:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
 @media (max-width:719px){
   .dash{padding:var(--s3) var(--s4);gap:var(--s3)}
   .dash-top,.dash-foot{border-radius:var(--r);padding:var(--s2) var(--s3)}
-  .dash-sep,.dash-date{display:none}
+  .dash-sep{display:none}
   .dash-class{font-size:1.05rem;flex:1 1 140px}
   .dash-now{font-size:1.3rem}
   .dash-myname{display:none}

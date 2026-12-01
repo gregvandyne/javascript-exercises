@@ -137,7 +137,7 @@ function start() {
 
   // Every button in the bar whole, at every width (public/css/class-views.css): the view's buttons on screen are
   // measured, and when one does not fit (a live class, a longer language, a narrow window) the bar drops their words
-  // (cv-icons), then the clock (cv-noclock), then a button the ⋯ menu also has (cv-fold, Arrange seats), then gives the
+  // (cv-icons), then a button the ⋯ menu also has (cv-fold, Arrange seats), then gives the
   // pill a row of its own (cv-two; under 1024 px it always has). Before all of these, Homeroom's Arrange seats loses its word
   // (cv-short: the ⋯ menu also has it), so the day plan pill (public/js/homeroom-plan.js) and the other buttons keep theirs.
   // The Hub's pills (the day plan's, the live game's: public/js/homeroom-livegame.js) shrink first, their words ending in
@@ -148,14 +148,14 @@ function start() {
   // then the plan's Next goes to its menu and End shows its icon (cv-bare: the Oomba chat open on a 1024 px laptop). On a laptop the bar stays one row, the Oomba chat open beside it or not.
   // Again after a resize (the window's or the bar's: the chat opening narrows the page), a view change and any change to
   // the bar's buttons (Homeroom's live buttons come and go).
-  const TIGHT = ['cv-short', 'cv-icons', 'cv-noclock', 'cv-fold', 'cv-pills', 'cv-slim', 'cv-lean', 'cv-snug', 'cv-pillicon', 'cv-bare', 'cv-two'], twoRows = matchMedia('(max-width: 1023px)');
+  const TIGHT = ['cv-short', 'cv-icons', 'cv-fold', 'cv-pills', 'cv-slim', 'cv-lean', 'cv-snug', 'cv-pillicon', 'cv-bare', 'cv-two'], twoRows = matchMedia('(max-width: 1023px)');
   function overflows() {
     const a = acts(cur);
     if (bar.scrollWidth > bar.clientWidth + 1) return true;
     if (!a || !a.getClientRects().length) return false;
     if (a.scrollWidth > a.clientWidth + 1) return true;
     const r = a.getBoundingClientRect();
-    for (const el of a.querySelectorAll('button, a, select, summary, .dash-now, .hr-livedot, .hr-livestat')) {
+    for (const el of a.querySelectorAll('button, a, select, summary, .hr-livedot, .hr-livestat')) {
       const b = el.getBoundingClientRect();
       if (b.width && (b.left < r.left - 1 || b.right > r.right + 1)) return true;
     }

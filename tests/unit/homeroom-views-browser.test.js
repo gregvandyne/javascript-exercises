@@ -224,7 +224,7 @@ test('the shared bar: same place and height on every view at 1366 x 768, 1000 x 
 // clips) or by the window, and nothing scrolls inside the row.
 const clippedInBar = page => page.evaluate(() => {
   const bar = document.getElementById('cv-bar'), out = [];
-  for (const el of bar.querySelectorAll('button, a, select, summary, .dash-now, .hr-livedot')) {
+  for (const el of bar.querySelectorAll('button, a, select, summary, .hr-livedot')) {
     const r = el.getBoundingClientRect();
     if (!r.width || !el.getClientRects().length || getComputedStyle(el).visibility === 'hidden') continue;
     let l = 0, rt = innerWidth;

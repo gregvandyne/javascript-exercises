@@ -1102,10 +1102,11 @@ function start() {
     return new Promise((ok, bad) => c.toBlob(b => (b ? ok(b) : bad(new Error('no blob'))), 'image/jpeg', 0.82));
   }
 
-  // ---------------------------------------------------------------- the clock in the top bar, the date, tickers
-  const nowEl = $('#dash-now'), dateEl = $('#dash-date');
-  const hm = new Intl.DateTimeFormat(INTL, { hour: 'numeric', minute: '2-digit', timeZone: TZ }), long = new Intl.DateTimeFormat(INTL, { weekday: 'long', month: 'long', day: 'numeric', timeZone: TZ });
-  const tick = () => { const d = new Date(); if (nowEl) nowEl.textContent = hm.format(d); if (dateEl) dateEl.textContent = long.format(d); for (const f of tickers.values()) f(d); };
+  // ---------------------------------------------------------------- the clock in a student's top bar, tickers
+  // (the teacher's bar has no date or clock: a Clock widget on the board is the teacher's choice)
+  const nowEl = $('#dash-now');
+  const hm = new Intl.DateTimeFormat(INTL, { hour: 'numeric', minute: '2-digit', timeZone: TZ });
+  const tick = () => { const d = new Date(); if (nowEl) nowEl.textContent = hm.format(d); for (const f of tickers.values()) f(d); };
   setInterval(tick, 1000);
 
   // ---------------------------------------------------------------- live state (every few seconds while in view)

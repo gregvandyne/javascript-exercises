@@ -19717,3 +19717,9 @@ From the auditor's second recheck of #799 on staging:
   points sit beside "My points" and their reason chips go (Home lists them), and the projector's class points are on
   one line. The reward's line wraps instead of ending in "…". The dash-fit check now seeds a class goal with a long
   reward, so the goal is checked on every screen and size.
+- **No date or clock in the Class screen's top bar** (the owner: clutter): the teacher's bar (the shared bar in the
+  class views and the Class screen's own header) and the projector no longer show "Monday, November 30" and "11:40 PM";
+  Stickers, Projector and Edit screen sit right-aligned. A Clock widget on the board stays the teacher's choice. The
+  bar's fitting (class-views.js fit) loses its "no clock" step (cv-noclock). A student's own screen keeps its clock.
+  kid-simple-browser.test.js checks the bar at 1280x800 (and in Projector) and on a phone, with screenshots
+  classscreen-header-1280.png and classscreen-header-390.png.

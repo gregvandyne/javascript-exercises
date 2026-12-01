@@ -20,7 +20,7 @@
 .cv-acts{display:none;align-items:center;flex-wrap:nowrap;gap:8px;flex:1 1 auto;min-width:0;
   /* every button whole, at every width: under 1024 px the pill takes a row of its own (below); on a narrow window the
      buttons lose their words first, and public/js/class-views.js fit() measures the buttons on screen and, when they
-     still do not fit (a live class, a longer language), drops more words (cv-icons), then the clock (cv-noclock), then a
+     still do not fit (a live class, a longer language), drops more words (cv-icons), then a
      button the ⋯ menu also has (cv-fold), then gives the pill its own row at any width (cv-two). Nothing is ever cut off or scrolls sideways; the scroll below
      is only a last guard (room for the buttons' shadows) */
   overflow-x:auto;overflow-y:hidden;scrollbar-width:none;padding:4px 2px 6px;margin:-4px -2px -6px}
@@ -35,15 +35,12 @@
 /* the Connections chip as tall as the class switcher next to it */
 .cv-acts-classroom .cx-chip{min-height:46px;padding-inline:14px;font-size:.9375rem}
 .cv-acts-classroom .classacts{display:flex;flex-wrap:nowrap;align-items:center;justify-content:flex-end;gap:8px;margin:0;flex:1 0 auto}
-/* the dashboard's buttons, its date and its clock (its edit mode hides them and shows its own bar under this one) */
+/* the dashboard's buttons, right-aligned (its edit mode hides them and shows its own bar under this one) */
 .dash-acts{display:flex;align-items:center;justify-content:flex-end;gap:8px 12px;flex:1 1 auto;min-width:0}
 .dash-acts>*{flex:none}
 .dash-acts[hidden]{display:none}
-.dash-acts .dash-now{font-size:1.5rem;line-height:1;padding:0 4px}
-.dash-acts .dash-date{flex:0 1 auto;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
 .dash-acts .dash-grow{flex:1 1 0;min-width:0}
 .cv-projname{display:none}
-@media (max-width:1279px){.dash-acts .dash-date{display:none}}
 @media (max-width:1099px){
   .cv-acts .hr-hidephone,.dash-acts .dash-btnt{display:none}
   .cv-bar{gap:8px}
@@ -54,10 +51,9 @@
 /* live on a laptop: Arrange seats keeps its icon (it is in the ⋯ menu too) so the bar stays one row */
 @media (max-width:1500px){.cv-acts-homeroom.hr-islive [data-hr="seats"] .hr-hidephone{display:none}}
 /* fit() (public/js/class-views.js): the buttons on screen still do not fit. Icons only (every button keeps its name in
-   aria-label, and Arrange seats is in the ⋯ menu too), then no clock (the dashboard's clock widget still shows it) */
-.cv-bar.cv-icons .cv-acts :is(.hr-hidephone,.hr-sparkt,.cv-btnt,.dash-btnt,.dash-date,.cx-name){display:none}
+   aria-label, and Arrange seats is in the ⋯ menu too) */
+.cv-bar.cv-icons .cv-acts :is(.hr-hidephone,.hr-sparkt,.cv-btnt,.dash-btnt,.cx-name){display:none}
 .cv-bar.cv-icons .cv-acts .btn{padding-inline:10px}
-.cv-bar.cv-noclock .dash-acts .dash-now{display:none}
 /* then a button that is in the ⋯ menu too steps out of the bar (Arrange seats), and the switcher gives the buttons room */
 .cv-bar.cv-fold .cv-acts [data-cv-fold]{display:none}
 .cv-bar.cv-fold .cv-acts{max-width:calc(100% - 96px)}
@@ -135,7 +131,6 @@ body.cv-on-homeroom main#main>.cv,body.cv-on-homeroom .cv-views,body.cv-on-homer
 body.cv-page.dash-projector{--top:0px;--tabbar:0px;padding-bottom:0}
 body.cv-page.dash-projector .topbar,body.cv-page.dash-projector .tabbar,body.cv-page.dash-projector .cv-nav{display:none}
 body.cv-page.dash-projector .cv-projname{display:block;font-size:1.6rem;margin:0 auto 0 8px}
-body.cv-page.dash-projector .dash-acts .dash-now{font-size:2.2rem}
 
 /* ---- tablets and phones (and cv-two at any width): the switcher and the view's buttons on one row, the pill under
    them (the same two rows on every view, so the bar keeps its height when the view changes) */
@@ -163,7 +158,6 @@ body.cv-page.dash-projector .dash-acts .dash-now{font-size:2.2rem}
   .cv-acts .hr-grow{display:none}
   .cv-acts .hr-sparkt,.cv-acts .cv-btnt{display:none}
   .cv-acts .hr-livebtns{display:flex}
-  .dash-acts .dash-now{display:none}
 }
 /* the smallest phones: the pill's three words fit (360 px) */
 @media (max-width:400px){.cv-bar .hr-tabs a{padding:0 4px;min-width:0}}
