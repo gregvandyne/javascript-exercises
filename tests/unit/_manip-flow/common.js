@@ -36,5 +36,17 @@ export async function dragTo(ui, from, to) {
   await m.up();
   await wait(ui, 250);
 }
+/**
+ * Tap a spot of an element (fx, fy: fractions of its box), as a student would: on screen and not under anything. When
+ * the spot is off screen or covered (a phone or tablet's bottom bar over a grid that a long hint list pushed down), the
+ * element is scrolled to the middle first; tapping through the bar would leave the page.
+ */
+export async function tapIn(ui, el, fx, fy) {
+  const free = () => el.evaluate((e, [x, y]) => { const r = e.getBoundingClientRect(), h = document.elementFromPoint(r.left + x * r.width, r.top + y * r.height); return !!h && e.contains(h); }, [fx, fy]);
+  if (!(await free())) { await el.evaluate(e => e.scrollIntoView({ block: 'center', behavior: 'instant' })); await wait(ui, 80); }
+  if (!(await free())) throw new Error(`tap: the spot (${fx.toFixed(2)}, ${fy.toFixed(2)}) is covered`);
+  const b = await el.boundingBox();
+  await ui.page.mouse.click(b.x + fx * b.width, b.y + fy * b.height);
+}
 /** The board's Fit (so everything is on screen before taps and drags). */
 export const fit = async ui => { await ui.scope.locator('[data-view="fit"]').first().click(); await wait(ui, 200); };

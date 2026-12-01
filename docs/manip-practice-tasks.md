@@ -129,7 +129,8 @@ itself only when the server can't be reached). An assigned set is always checked
   can only make some boards (a grid's range, a line's ticks).
 - Write `tests/unit/_manip-flow/<slug>.js` exporting `build(ui, v)`: build `v.solution` through the real UI, as a
   student would. `ui.scope` is the page or the Homeroom player's frame; `ui.page` is for the mouse. `common.js` has
-  `palette(ui, 'Add Rod')`, `wheel(ui, piece, 'break' | 'delete' | ...)`, `dragTo(ui, from, to)`, `fit(ui)`, `wait`;
+  `palette(ui, 'Add Rod')`, `wheel(ui, piece, 'break' | 'delete' | ...)`, `dragTo(ui, from, to)`, `tapIn(ui, el, fx, fy)` (a tap on
+  a spot that is on screen and not under the tablet's bottom bar), `fit(ui)`, `wait`;
   `answer(ui, v)` fills the box and the choice for you. Pieces carry `data-kind`; objects `data-oid` (the setup's ids
   stay the same on the page). Tasks answered only in the box or the choices need nothing in `build`.
 - The card says which question it shows: `#mp-prob[data-task][data-seed]` (the test makes the same variation).

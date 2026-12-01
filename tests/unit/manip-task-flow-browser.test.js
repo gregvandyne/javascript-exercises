@@ -102,6 +102,15 @@ async function solve(ui, helper, v, { wrong = false } = {}) {
   }
   assert.ok(await ui.scope.locator(wrong ? '.mp-probno' : '.mp-probok').count(), `${v.id}: ${said}`);
 }
+/** After a wrong Check: build it and answer it right, Check: Correct (else an error naming the task and its seed). */
+async function again(ui, helper, v) {
+  await ui.scope.locator('[data-pp="check"]').waitFor();
+  await helper.build(ui, v); await answer(ui, v);
+  await ui.scope.locator('[data-pp="check"]').click();
+  try { await ui.scope.locator('.mp-probok').waitFor({ timeout: 10000 }); } catch {
+    throw new Error(`${v.id} seed ${v.seed}: not right after a wrong try: ${await ui.scope.locator('.mp-probsay').textContent()} | ${v.prompt}`);
+  }
+}
 const results = [];
 
 for (const slug of tools) {
@@ -137,10 +146,7 @@ for (const slug of tools) {
       assert.ok(await s.page.locator('.mp-probhints li').count() >= 1, `${id}: a hint after a wrong check`);
       if (SHOTS && i === 0) await shot(s.page, `${slug}-notyet-1366`);
       // and right after all: Correct
-      await s.page.locator('[data-pp="check"]').waitFor();
-      await helper.build(ui, v); await answer(ui, v);
-      await s.page.click('[data-pp="check"]');
-      await s.page.locator('.mp-probok').waitFor({ timeout: 10000 });
+      await again(ui, helper, v);
       // Back to tasks
       await s.page.click('.mp-probside [data-pp="back"]');
       await s.page.waitForSelector('.mp-tlist');
@@ -180,10 +186,14 @@ for (const slug of tools) {
     assert.ok(AT.mark(teacher, cls, kid.id, 'present').ok);
     const r = HO.handOutTask(teacher, cls, { tasks: picks, count: 1, to: { kind: 'desk', id: kid.id }, grade: 'score' });
     assert.ok(r.ok, r.code);
+    // pass or fail, the set goes and the room ends: a set left unfinished would lock the next tool's ("Finish the ones
+    // before it first") and fail every test after this one
+    const opened = [];
+    t.after(async () => { H.setLive(teacher, cls, 'end'); HO.removeHandout(teacher, cls, r.classLesson.id); for (const x of opened) await x.ctx.close().catch(() => {}); });
     assert.equal(r.n, 5);
-    const T = await open(teacher, `/class/${cls.id}/hub`, LAPTOP);
+    const T = await open(teacher, `/class/${cls.id}/hub`, LAPTOP); opened.push(T);
     await T.page.waitForSelector('.hr-desk[data-sid]');
-    const D = await open(kid, `/class/${cls.id}/desk`, TABLET, true);
+    const D = await open(kid, `/class/${cls.id}/desk`, TABLET, true); opened.push(D);
     await D.page.click(`.hd-card:has-text("${r.title}")`);
     await D.page.waitForSelector('.hr-playframe');
     const f = D.page.frameLocator('.hr-playframe'), ui = { scope: f, page: D.page };
@@ -194,7 +204,7 @@ for (const slug of tools) {
     await solve(ui, helper, v, { wrong: true });
     assert.ok(await f.locator('.mp-probhints li').count() >= 1);
     if (SHOTS) await shot(D.page, `${slug}-hr-desk-notyet-820`);
-    await helper.build(ui, v); await answer(ui, v); await f.locator('[data-pp="check"]').click(); await f.locator('.mp-probok').waitFor();
+    await again(ui, helper, v);
     // the teacher's board: the student's board and the problem, live in look
     await T.page.click(`.hr-desk[data-sid="${kid.id}"]`, { position: { x: 40, y: 30 } });
     await T.page.waitForSelector('.hr-lkscreen[data-kind="tool"] .hr-sprob', { timeout: 30000 });
@@ -229,9 +239,6 @@ for (const slug of tools) {
     await T.page.waitForTimeout(700);
     if (SHOTS) await shot(T.page, `${slug}-hr-teacher-score-1366`);
     for (const x of [T, D]) assert.deepEqual(x.errors, []);
-    H.setLive(teacher, cls, 'end');
-    HO.removeHandout(teacher, cls, r.classLesson.id);
-    for (const x of [T, D]) await x.ctx.close();
   });
 }
 test('teachers: the task list with notes, Preview and Assign (the dialog), and a task handed out from Homeroom\'s catalog', { timeout: 280000 }, async t => {
