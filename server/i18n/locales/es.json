@@ -14453,7 +14453,7 @@
         "goalReached": "Marcar como lograda",
         "goalClear": "Quitar meta",
         "goalLine": "Meta de la clase: {name}",
-        "goalOf": "{n} de {target} puntos de clase",
+        "goalOf": "{n} de {target} puntos de clase desde el {day}",
         "goalDone": "¡Meta lograda!",
         "goalSaved": "La meta de la clase está guardada.",
         "goalCleared": "La meta de la clase se quitó.",

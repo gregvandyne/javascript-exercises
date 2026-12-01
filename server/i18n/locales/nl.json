@@ -14454,7 +14454,7 @@
         "goalReached": "Markeren als gehaald",
         "goalClear": "Doel weghalen",
         "goalLine": "Klasdoel: {name}",
-        "goalOf": "{n} van {target} klaspunten",
+        "goalOf": "{n} van {target} klaspunten sinds {day}",
         "goalDone": "Doel gehaald!",
         "goalSaved": "Het klasdoel is opgeslagen.",
         "goalCleared": "Het klasdoel is weggehaald.",

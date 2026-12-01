@@ -34,6 +34,8 @@ if (SHOTS) fs.mkdirSync(SHOTS, { recursive: true });
 seed({ quiet: true });
 const boss = createUser({ username: 'KsbBoss', password: 'secret123', role: 'admin' });
 const oak = S.createSchool(boss, { name: 'Maple Grove School' }).school;
+// The school's own time zone, so every page dates things the same way (with none set the class screen uses the device's).
+S.updateSchool(boss, oak.id, { settings: { timeZone: 'America/New_York' } });
 const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Rivera', role: 'teacher' }).user.id);
 Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
 const maths = S.createClass(boss, oak.id, { name: 'Maths 4B', grade: '4', teacherId: teacher.id }).class;
@@ -104,7 +106,7 @@ test('Home at 1440 and 390: To do across two classes, the desk greyed then live,
     assert.equal(await page.locator('#todo .kh-tag').first().textContent().then(x => x.trim()), 'Maths 4B', 'each named with its class (two classes)');
     assert.ok(await page.locator('#my-desk.is-off').isVisible(), 'the desk greyed: class not live');
     assert.ok(await page.locator('#kh-code').isVisible(), 'Join a live activity');
-    assert.match(await page.locator('#my-points').textContent(), /Your class earned 8 points together this week[\s\S]*Class goal: a movie afternoon[\s\S]*8 of 20 whole-class points/);
+    assert.match(await page.locator('#my-points').textContent(), /Your class earned 8 points together this week[\s\S]*Class goal: a movie afternoon[\s\S]*6 of 20 whole-class points since /);
     assert.equal(await page.locator('#kh-pts-n').textContent(), '2', 'her own points only');
     assert.equal(await page.locator('#kh-awards li').count(), 2, 'her own awards only');
     assert.ok(await page.locator('#my-progress').isVisible()); assert.ok(await page.locator('#history').isVisible());
@@ -155,9 +157,13 @@ test('All done, a kid with no class, Study tools, My activities, Me, Edit my cha
 test('the teacher\'s points widget shows the class goal and Set a class goal; the projector shows the goal', async t => {
   if (skip) return t.skip(skip);
   const { ctx, page, status } = await open(teacher, `/class/${maths.id}/dashboard`, 'desktop');
+  const home = await open(maya, '/home', 'desktop');
+  const since = (await home.page.locator('#my-points .kh-goalh').textContent()).match(/since (.+)$/)[1].trim();
+  await home.ctx.close();
   assert.equal(status, 200);
   await page.waitForSelector('.dw5-goal:not([hidden])', { timeout: 10000 });
-  assert.match(await page.locator('.dw5-goal').first().textContent(), /Class goal: a movie afternoon[\s\S]*8 of 20 whole-class points/);
+  assert.match(await page.locator('.dw5-goal').first().textContent(), /Class goal: a movie afternoon[\s\S]*6 of 20 whole-class points since /);
+  assert.ok((await page.locator('.dw5-goal').first().textContent()).includes(`since ${since}`), `the same day as Home (${since})`);
   assert.match(await page.locator('.dw-points').first().textContent(), /Whole-class points: 8[\s\S]*Students' own points: 2/, 'the widget\'s numbers agree with Home');
   assert.ok(await page.locator('.dw5-goalbtn').first().isVisible(), 'Change goal for the teacher');
   await shot(page, 'dashboard-goal-desktop');

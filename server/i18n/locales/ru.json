@@ -14453,7 +14453,7 @@
         "goalReached": "Отметить как достигнутую",
         "goalClear": "Убрать цель",
         "goalLine": "Цель класса: {name}",
-        "goalOf": "{n} из {target} общих очков",
+        "goalOf": "{n} из {target} общих очков с {day}",
         "goalDone": "Цель достигнута!",
         "goalSaved": "Цель класса сохранена.",
         "goalCleared": "Цель класса убрана.",

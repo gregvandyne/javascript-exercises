@@ -150,7 +150,7 @@ test('My points: this week by default, the period chips, their own points, the c
   assert.match(p, /<span class="kh-big" id="kh-pts-n">1<\/span><span><b>point this week<\/b>/, 'their own point only, never a classmate\'s');
   assert.match(p, /Your class earned 2 points together this week\./, 'the whole class\'s points in one line');
   assert.match(p, /<a href="\/home\?points=week#my-points" aria-current="true">This week<\/a><a href="\/home\?points=month#my-points">This month<\/a><a href="\/home\?points=year#my-points">This school year<\/a><a href="\/home\?points=all#my-points">All time<\/a>/);
-  assert.match(p, /Class goal: a movie afternoon[\s\S]*2 of 10 whole-class points/, 'the goal: the class\'s whole-class points, as on the class screen');
+  assert.match(p, /Class goal: a movie afternoon[\s\S]*1 of 10 whole-class points since \w{3}, \w{3} \d+/, 'the goal: whole-class points since it was set, and says so');
   assert.match(p, /A point for Teamwork/); assert.doesNotMatch(p, /Hard work|Kindness/, 'no row per whole-class award');
   assert.doesNotMatch(p, /Focus|Zed/, 'never another student\'s points');
   // An older award: in This month or All time, not This week (unless the month started this week).

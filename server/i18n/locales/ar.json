@@ -14454,7 +14454,7 @@
         "goalReached": "حدّده كمُحقَّق",
         "goalClear": "احذف الهدف",
         "goalLine": "هدف الصف: {name}",
-        "goalOf": "{n} من {target} نقطة للصف",
+        "goalOf": "{n} من {target} نقطة للصف منذ {day}",
         "goalDone": "تحقق الهدف!",
         "goalSaved": "تم حفظ هدف الصف.",
         "goalCleared": "تم حذف هدف الصف.",

@@ -44,23 +44,29 @@ test('migration 0155 adds the goal to dash_class, after 0154', () => {
   assert.ok(q.all('PRAGMA table_info(dash_class)').some(c => c.name === 'goal'));
 });
 
-test('the teacher sets a goal; progress is the class\'s whole-class points (the widget\'s number); change, reached, clear; students and the projector read it', async () => {
+test('a new goal starts at 0 and counts whole-class points since it was set; change keeps the count, a new one restarts; students and the projector read it', async () => {
   const x = school();
-  await award(x, 'class');
+  await award(x, 'class'); await award(x, x.a.id);    // points before the goal: they stay, and the goal does not count them
   let r = await goal(x, { goal: 'set', name: '  a movie   afternoon ', target: 4 });
   assert.equal(r.status, 200);
   let v = await r.json();
-  assert.deepEqual(v.goal, { name: 'a movie afternoon', target: 4, n: 1, reached: false });
-  assert.equal(v.goal.n, v.cls.n, 'the same number as "Whole-class points" on the widget');
+  const { since, ...rest } = v.goal;
+  assert.deepEqual(rest, { name: 'a movie afternoon', target: 4, n: 0, reached: false }, 'starts at 0');
+  assert.ok(since > Date.now() - 60e3, 'it knows when it was set (the "since" day)');
+  assert.equal(v.cls.n, 1, 'the whole-class points stay');
   await award(x, 'class'); await award(x, x.a.id);    // a student's own point does not count toward the class goal
-  assert.deepEqual(D.goalView(x.c), { name: 'a movie afternoon', target: 4, n: 2, reached: false });
+  assert.equal(D.goalView(x.c).n, 1);
   // The student's own view carries it (Home's My points, the student's dashboard widget).
   assert.deepEqual(D.pointsMine(x.c, x.a.id).goal, D.goalView(x.c));
   // Change the reward only: progress keeps counting from when it was set.
-  v = await (await goal(x, { goal: 'set', name: 'extra recess', target: 4 })).json();
-  assert.equal(v.goal.name, 'extra recess'); assert.equal(v.goal.n, 2);
+  // Only the reward or the target changes: the count stays.
+  v = await (await goal(x, { goal: 'set', name: 'extra recess', target: 3 })).json();
+  assert.equal(v.goal.name, 'extra recess'); assert.equal(v.goal.n, 1); assert.equal(v.goal.since, since);
   await award(x, 'class'); await award(x, 'class'); await award(x, 'class');
-  assert.deepEqual(D.goalView(x.c), { name: 'extra recess', target: 4, n: 4, reached: true }, 'reached by points, never past the target');
+  assert.equal(D.goalView(x.c).n, 3); assert.equal(D.goalView(x.c).reached, true, 'reached by points, never past the target');
+  // A goal set after one was reached: a new goal, from 0.
+  v = await (await goal(x, { goal: 'set', name: 'a class picnic', target: 5 })).json();
+  assert.equal(v.goal.n, 0); assert.equal(v.goal.reached, false);
   // Marked reached by hand; then cleared.
   const y = school();
   await goal(y, { goal: 'set', name: 'a class picnic', target: 50 });
@@ -68,7 +74,11 @@ test('the teacher sets a goal; progress is the class\'s whole-class points (the 
   assert.equal((await (await goal(y, { goal: 'clear' })).json()).goal, null);
   assert.equal(D.goalView(y.c), null);
   assert.equal((await goal(y, { goal: 'reached' })).status, 400, 'no goal to mark');
-  // Start again: the class's points, and so the goal, back to zero.
+  // After it is removed, a new goal starts at 0 too.
+  await award(x, 'class');
+  await goal(x, { goal: 'clear' }); await goal(x, { goal: 'set', name: 'a picnic', target: 5 });
+  assert.equal(D.goalView(x.c).n, 0);
+  // Start again: the class's points, and so the goal, back to zero; it counts on from there.
   await award(x, 'class');
   await post(`/api/dash/${x.c.id}/points`, { action: 'reset' }, x.tc);
   assert.equal(D.goalView(x.c).n, 0);
@@ -118,7 +128,7 @@ test('the widget draws the goal on the projector side (not private) and the goal
   assert.match(fn, /ibtn\('🎯', W\.goalSet, 'btn btn-sm dw-private dw5-goalbtn'\)/);
   const W = JSON.parse(fs.readFileSync('server/i18n/locales/en.json', 'utf8')).dash.w.score;
   for (const k of ['goalSet', 'goalEdit', 'goalLine', 'goalOf', 'goalDone', 'studentsTotal']) assert.ok(W[k], k);
-  assert.match(W.goalOf, /whole-class points/, 'the goal says what it counts');
+  assert.match(W.goalOf, /whole-class points since \{day\}/, 'the goal says what it counts and since when');
   assert.match(fn, /fill\(W\.studentsTotal \|\| W\.classTotal, \{ n: p\.total/, 'the students\' own points added up, said as such');
 });
 

@@ -14453,7 +14453,7 @@
         "goalReached": "達成にする",
         "goalClear": "目標を消す",
         "goalLine": "クラスの目標:{name}",
-        "goalOf": "クラスポイント{target}中{n}",
+        "goalOf": "{day}からのクラスポイント {target}中{n}",
         "goalDone": "目標達成!",
         "goalSaved": "クラスの目標を保存しました。",
         "goalCleared": "クラスの目標を消しました。",

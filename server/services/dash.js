@@ -1747,6 +1747,8 @@ const trimHistory = c => {
 export function pointsAction(u, c, { action, user, reason } = {}) {
   if (action === 'reset') {
     tx(() => { for (const t of ['dash_points', 'dash_class_points', 'dash_point_awards']) q.run(`DELETE FROM ${t} WHERE class_id=?`, c.id); });
+    // The goal's count goes back to zero with the points it counted.
+    const g = goalOf(c); if (g) saveGoal(c, { ...g, base: 0 });
     return pointsAll(c, u);
   }
   if (!['award', 'undo'].includes(action)) return { error: 'kind' };
@@ -1782,8 +1784,10 @@ export function pointsAction(u, c, { action, user, reason } = {}) {
 
 // ---- the class goal (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)")
 // One optional goal per class on the points widget: a short reward ("a movie afternoon") and a number of whole-class
-// points to reach. Progress is the class's whole-class points, the same number the widget shows as "Whole-class points"
-// (never the students' own points; Start again sets it back to zero). The teacher sets, changes, marks reached or clears it; students see it on Home and
+// points to reach. A new goal starts at zero and counts the whole-class points earned since it was set (base: the
+// class's whole-class points then), never the students' own points; it says "since <day>", so it never looks like it
+// disagrees with the widget's "Whole-class points" total. Changing only its reward or target keeps the count; a goal set
+// after one was cleared or reached starts at zero again; Start again sets it to zero. The teacher sets, changes, marks reached or clears it; students see it on Home and
 // the projector shows it in the widget. The name goes through the site's text filter and never carries a student's name.
 export const GOAL_NAME_MAX = 40;
 export const GOAL_TARGET_MAX = 999;
@@ -1792,11 +1796,12 @@ const goalOf = c => { try { const g = JSON.parse((q.get('SELECT goal FROM dash_c
 export const goalRaw = c => goalOf(c);
 export const restoreGoal = (c, g) => saveGoal(c, g && g.name && g.target ? g : null);
 const saveGoal = (c, g) => q.run(`INSERT INTO dash_class(class_id, goal) VALUES (?,?) ON CONFLICT(class_id) DO UPDATE SET goal=excluded.goal`, c.id, g ? JSON.stringify(g) : '');
-/** What everyone sees of the goal: null, or { name, target, n (points toward it, at most target), reached }. */
+/** What everyone sees of the goal: null, or { name, target, n (whole-class points since it was set, at most target),
+ *  since (when it was set), reached }. */
 export function goalView(c) {
   const g = goalOf(c); if (!g) return null;
-  const n = classPoints(c).n;
-  return { name: g.name, target: g.target, n: Math.min(n, g.target), reached: !!g.reached || n >= g.target };
+  const n = Math.max(0, classPoints(c).n - (g.base || 0));
+  return { name: g.name, target: g.target, n: Math.min(n, g.target), since: g.at || 0, reached: !!g.reached || n >= g.target };
 }
 /** Does this text name one of the class's students (their Oomba name or a word of their roster name)? */
 function namesStudent(c, text) {
@@ -1809,7 +1814,8 @@ function namesStudent(c, text) {
   });
 }
 /**
- * The teacher: action set ({ name, target }: a new goal, or a change to the one there), reached (mark it reached), clear. -> the teacher's view, or { error: 'goalName' | 'goalTarget' |
+ * The teacher: action set ({ name, target }: a new goal, counting from zero; or a change to the reward or target of
+ * the one there, which keeps its count; a goal already reached is replaced by a new one), reached (mark it reached), clear. -> the teacher's view, or { error: 'goalName' | 'goalTarget' |
  * 'goalNone' | 'kind' }.
  */
 export function goalAction(u, c, { action, name, target } = {}) {
@@ -1825,8 +1831,8 @@ export function goalAction(u, c, { action, name, target } = {}) {
   if (!clean.ok || !clean.value || /\[\s*student/i.test(clean.value) || namesStudent(c, clean.value)) return { error: 'goalName' };
   const n = Number(target);
   if (!Number.isInteger(n) || n < 1 || n > GOAL_TARGET_MAX) return { error: 'goalTarget' };
-  const changedTarget = !g || g.target !== n;
-  saveGoal(c, { name: clean.value, target: n, at: g ? g.at : now(), reached: g && !changedTarget ? g.reached || 0 : 0 });
+  const cur = goalView(c), fresh = !g || !cur || cur.reached;
+  saveGoal(c, fresh ? { name: clean.value, target: n, base: classPoints(c).n, at: now(), reached: 0 } : { ...g, name: clean.value, target: n });
   audit(u ? u.id : null, 'dash.goal', c.id, { action, target: n });
   return pointsAll(c, u);
 }

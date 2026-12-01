@@ -15825,7 +15825,7 @@
         "goalReached": "Mark as reached",
         "goalClear": "Remove goal",
         "goalLine": "Class goal: {name}",
-        "goalOf": "{n} of {target} whole-class points",
+        "goalOf": "{n} of {target} whole-class points since {day}",
         "goalDone": "Goal reached!",
         "goalSaved": "The class goal is saved.",
         "goalCleared": "The class goal is removed.",

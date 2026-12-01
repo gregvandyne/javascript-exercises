@@ -14455,7 +14455,7 @@
         "goalReached": "Marcar como alcançada",
         "goalClear": "Remover meta",
         "goalLine": "Meta da turma: {name}",
-        "goalOf": "{n} de {target} pontos da turma",
+        "goalOf": "{n} de {target} pontos da turma desde {day}",
         "goalDone": "Meta alcançada!",
         "goalSaved": "A meta da turma foi salva.",
         "goalCleared": "A meta da turma foi removida.",

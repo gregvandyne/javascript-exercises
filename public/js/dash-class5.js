@@ -465,15 +465,18 @@ export const gcLine = (W, g) => (!g ? '' : g.pending ? W.gcPending : g.ok ? W.gc
   : g.code === 'tooManyAnnouncements' ? W.gcTooMany : ['reconnect', 'needsScope', 'notConnected'].includes(g.code) ? W.gcReconnect : W.gcFailed);
 /** The class goal (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)"): its reward, a bar and "n of target",
  *  or "Goal reached!". Shown to the teacher, on the projector and on students' screens; never a name but the reward. */
-function drawGoal(box, g, W) {
+function drawGoal(box, g, W, ctx = {}) {
+  // "6 of 20 whole-class points since Mon, Nov 30": a goal counts from when it was set, so it never reads as the
+  // widget's Whole-class points total.
+  const of = x => fill(W.goalOf, { n: x.n, target: x.target, day: x.since ? awardDay(x.since, ctx.intl, ctx.tz) : '' });
   box.textContent = '';
   box.hidden = !g;
   if (!g) return;
   const head = el('p', 'dw5-goalh'); head.append(icon(g.reached ? '🎉' : '🏆'), typed('span', 'dw5-goaln', fill(W.goalLine, { name: g.name })));
   const bar = el('div', 'dw5-goalbar'); bar.setAttribute('role', 'progressbar'); bar.setAttribute('aria-valuemin', '0'); bar.setAttribute('aria-valuemax', String(g.target)); bar.setAttribute('aria-valuenow', String(g.n));
-  bar.setAttribute('aria-label', fill(W.goalOf, { n: g.n, target: g.target }));
+  bar.setAttribute('aria-label', of(g));
   const fillEl = el('span'); fillEl.style.width = `${Math.round((100 * g.n) / Math.max(1, g.target))}%`; bar.appendChild(fillEl);
-  box.append(head, bar, el('p', 'dw5-goalof', g.reached ? W.goalDone : fill(W.goalOf, { n: g.n, target: g.target })));
+  box.append(head, bar, el('p', 'dw5-goalof', g.reached ? W.goalDone : of(g)));
 }
 
 export function points(body, s, ctx) {
@@ -503,7 +506,7 @@ export function points(body, s, ctx) {
       cls.textContent = ''; cls.append(icon('🎉'), el('span', null, fill(W.classPoints, { n: clsN })));
       all.textContent = ''; all.append(icon('⭐'), el('span', null, fill(W.allMineN, { n: (p.mine || 0) + clsN })));
       tot.textContent = fill(W.studentsTotal || W.classTotal, { n: p.total || 0 });
-      drawGoal(goal, p.goal, W);
+      drawGoal(goal, p.goal, W, ctx);
     };
     draw();
     return { live: draw };
@@ -558,7 +561,7 @@ export function points(body, s, ctx) {
       total.append(icon('🏆'), el('span', null, fill(W.studentsTotal || W.classTotal, { n: p.total || 0 })));
     }
     chips(clsWhy, p.cls && p.cls.r);
-    drawGoal(goalBox, got ? p.goal : null, W);
+    drawGoal(goalBox, got ? p.goal : null, W, ctx);
     goalB.querySelector('.dw5-bt').textContent = p.goal ? W.goalEdit : W.goalSet;
     list.textContent = '';
     if (!got) list.appendChild(el('li', 'dw-empty dw-loading', W.loading));

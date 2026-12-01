@@ -14453,7 +14453,7 @@
         "goalReached": "Marquer comme atteint",
         "goalClear": "Retirer l’objectif",
         "goalLine": "Objectif de classe : {name}",
-        "goalOf": "{n} points de classe sur {target}",
+        "goalOf": "{n} points de classe sur {target} depuis le {day}",
         "goalDone": "Objectif atteint !",
         "goalSaved": "L’objectif de classe est enregistré.",
         "goalCleared": "L’objectif de classe est retiré.",

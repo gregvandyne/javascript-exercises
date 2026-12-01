@@ -14454,7 +14454,7 @@
         "goalReached": "Als erreicht markieren",
         "goalClear": "Ziel entfernen",
         "goalLine": "Klassenziel: {name}",
-        "goalOf": "{n} von {target} Klassenpunkten",
+        "goalOf": "{n} von {target} Klassenpunkten seit {day}",
         "goalDone": "Ziel erreicht!",
         "goalSaved": "Das Klassenziel ist gespeichert.",
         "goalCleared": "Das Klassenziel ist entfernt.",

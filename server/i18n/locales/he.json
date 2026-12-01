@@ -14455,7 +14455,7 @@
         "goalReached": "לסמן שהושג",
         "goalClear": "להסיר יעד",
         "goalLine": "יעד כיתתי: {name}",
-        "goalOf": "{n} מתוך {target} נקודות כיתה",
+        "goalOf": "{n} מתוך {target} נקודות כיתה מאז {day}",
         "goalDone": "היעד הושג!",
         "goalSaved": "היעד הכיתתי נשמר.",
         "goalCleared": "היעד הכיתתי הוסר.",

@@ -19616,12 +19616,15 @@ a very long Me page and grown-up wording. The owner approved mockups of two main
   Study tools' My activities says how many activities are building or ready, as Me's tile did.
 - **Class goals** (the one new thing; services/dash.js goalAction, goalView; migration 0155): on the Class screen's
   points widget a teacher sets one goal per class, a short reward ("a movie afternoon") and a number of whole-class
-  points (1 to 999); Change goal, Mark as reached and Remove goal. Progress is the class's whole-class points, exactly the
-  widget's "Whole-class points" number (never the students' own points; Start again sets it to zero). The widget's
-  third number, the sum of every student's own points, now says so: "Students' own points" (it said "Class total"). The reward goes through the site's text filter and may not name a student of the
-  class (their Oomba or roster names) or a chat placeholder. The projector and students' screens show it in the widget,
-  and Home shows it in My points. The Oomba chat sets or clears it (doAction setClassGoal, clearClassGoal, with Undo) and
-  has a class-goal how-to.
+  points (1 to 999); Change goal, Mark as reached and Remove goal. The owner's call (1 Dec): a new goal starts at 0 and
+  counts only the whole-class points earned after it was set; everyone's existing points stay. Changing only the reward
+  or the target keeps the count; a goal set after one was removed or reached starts at 0 again; Start again sets it to 0
+  with the points. It never counts students' own points. Every place says what it counts: "6 of 20 whole-class points
+  since Mon, Nov 30", so it never looks like it disagrees with the widget's "Whole-class points" total; the widget's sum of
+  every student's own points reads "Students' own points" (it said "Class total"). The reward goes through the site's
+  text filter and may not name a student of the class (their Oomba or roster names) or a chat placeholder. The projector
+  and students' screens show it in the widget, and Home shows it in My points. The Oomba chat sets or clears it (doAction
+  setClassGoal, clearClassGoal, with Undo), has a class-goal how-to, and uses the same definitions.
 - **Study tools** (/study, routes/study.js): the students' counterpart of Teaching tools, its look and tabs: **Make**
   (Build an activity, the Builder's own setup steps and screening as they are; then only tools students can already use
   today, with no new student versions: Story Builder only while STORY_BUILDER is on, My notebook where the notebook is
