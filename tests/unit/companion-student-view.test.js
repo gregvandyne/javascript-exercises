@@ -94,8 +94,8 @@ test('"Why can\'t my students see the Crossword?" and "Where do students join a 
   await reset(t1);
   const c2 = standIn(p => (p.messages.length === 1 ? ['howTo', { task: 'student-home' }] : null), 'On Home.');
   await ask(t1, 'Where do students join a live activity?');
-  assert.match(sys(c2[0]), /Join a live activity \(the only place students type a live code/);
-  assert.match(results(c2).at(-1).steps.join('\n'), /\*\*Join a live activity\*\*: where students type the code of a live activity\. It is only on \*\*Home\*\*/);
+  assert.match(sys(c2[0]), /Join a live activity \(where students type a live code; Learn also has a "Join an activity" door/);
+  assert.match(results(c2).at(-1).steps.join('\n'), /\*\*Join a live activity\*\*: where students type the code of a live activity on their \*\*Home\*\*\. Learn has a Join door too/);
   await reset(t1);
 });
 
@@ -117,4 +117,20 @@ test('"Why is the desk greyed out?" and "How do students see the class goal?": t
   assert.equal(D.goalView(S.getClass(mine.id)), null, 'nothing set before the tap');
   assert.ok(results(c3).length);
   await reset(t1);
+});
+
+test('the chat dates things as the screens do: the goal\'s "since" in the school\'s time zone, a due date as its stored day', async () => {
+  // 10:42 PM on Mon 30 Nov in New York is already 1 Dec in UTC: every screen says "since Mon, Nov 30".
+  S.updateSchool(boss, oak.id, { settings: { timeZone: 'America/New_York' } });
+  const c = S.getClass(mine.id);
+  D.goalAction(t1, c, { action: 'set', name: 'a pajama day', target: 30 });
+  D.restoreGoal(c, { ...D.goalRaw(c), at: Date.UTC(2026, 11, 1, 3, 42) });
+  q.run('UPDATE class_lessons SET due_at=? WHERE class_id=?', Date.UTC(2026, 11, 4), mine.id);   // due Fri 4 Dec (a stored day)
+  const calls = standIn(p => { const m = /\[student \d+\]/.exec(userText(p)); return p.messages.length === 1 && m ? ['classProgress', { student: m[0] }] : null; }, 'Okay.');
+  await ask(t1, 'What does Ava Applewood see on her Home?');
+  const r = results(calls).at(-1);
+  assert.equal(r.home.classGoal.since, '2026-11-30', 'the school\'s day, not UTC\'s 2026-12-01');
+  assert.ok(r.home.toDo.every(x => x.due === '2026-12-04'), 'a due date is its own calendar day in any time zone');
+  await reset(t1);
+  D.goalAction(t1, c, { action: 'clear' });
 });
