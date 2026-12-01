@@ -43,7 +43,7 @@ export function digitsIn(s) {
  * -> { start(pick), sync(), on(), cur(), renderDock() }
  */
 export function classRoom(ctx) {
-  const S = { el: null, x: null, dock: null, obs: [], menu: false, fitted: false, gone: new Set(), compact: false };
+  const S = { el: null, x: null, dock: null, obs: [], hostObs: [], menu: false, fitted: false, gone: new Set(), compact: false };
   const api2 = p => `/api/homeroom/${encodeURIComponent(ctx.classId)}/${p}`;
   /** The tool started with the whole class from here (board) whose room is open (one per class). */
   const wholeOf = slug => ctx.tools().find(x => !x.ids && x.board && x.open && (!slug || x.tool === slug)) || null;
@@ -105,6 +105,39 @@ export function classRoom(ctx) {
     if (S.dock.innerHTML !== h) S.dock.innerHTML = h;
     while (S.compact < 2 && over()) { S.compact++; S.dock.innerHTML = dockHtml(S.compact); }
     if (f) S.dock.querySelector(`[data-rd="${f}"], [data-hr="${f}"]`)?.focus();
+    inset();
+  }
+
+  // ---------------------------------------------------------------- what sits over the frame
+  /** The room's palette is never under the dock or the chat's bubble (staging recheck of the room): a narrow room
+   *  (under 900px: a drawer open beside it, a tablet, a phone) has its palette as a strip at its bottom, and the dock
+   *  (and on a phone the bubble, just above the dock) can sit over it. The frame is told how far to keep clear, in its
+   *  own pixels: --hub-inset-b (the dock's height over its bottom), --hub-inset-r and --hub-inset-l (the bubble and its
+   *  tuck beside the strip); public/css/manipulatives.css .mp-onhub lifts and narrows the strip by them. */
+  let insetQ = 0;
+  function inset() { if (!insetQ) insetQ = requestAnimationFrame(() => { insetQ = 0; insetNow(); }); }
+  function insetNow() {
+    const fr = S.el && S.el.querySelector('iframe'), d = doc(); if (!fr || !d) return;
+    const F = fr.getBoundingClientRect(), root = d.documentElement; if (!root || !root.style || !F.width) return;
+    const vis = el => el && !el.hidden && el.getClientRects().length ? el.getBoundingClientRect() : null;
+    const across = r => r && r.left < F.right && r.right > F.left;
+    const D = vis(S.dock);
+    const b = D && across(D) && D.top < F.bottom - 1 && D.bottom > F.top ? Math.ceil(F.bottom - D.top) + 6 : 0;
+    let l = 0, r = 0;
+    const pal = d.getElementById('rm-pal');
+    if (pal && d.defaultView.innerWidth < 900) {
+      // (the strip's band, as it sits once lifted: its own bottom gap is 6px)
+      const bot = F.bottom - b - 6, top = bot - (pal.offsetHeight || 56);
+      for (const el of [document.getElementById('oc-bubble'), document.getElementById('oc-tuck')]) {
+        const B = vis(el); if (!B || !across(B) || B.top >= bot || B.bottom <= top) continue;
+        if (B.left + B.width / 2 > F.left + F.width / 2) r = Math.max(r, Math.ceil(F.right - B.left) + 6);
+        else l = Math.max(l, Math.ceil(B.right - F.left) + 6);
+      }
+    }
+    for (const [k, v] of [['b', b], ['r', r], ['l', l]]) {
+      const now = `${v}px`;
+      if (root.style.getPropertyValue(`--hub-inset-${k}`) !== now) root.style.setProperty(`--hub-inset-${k}`, now);
+    }
   }
 
   // ---------------------------------------------------------------- the frame
@@ -142,7 +175,8 @@ export function classRoom(ctx) {
       // (and when the room shows it ended, ended elsewhere: the board asks for its handouts now, and the layer follows)
       let told = false;
       watch(d, '#rm-bar', () => { renderDock(); if (!told && d.querySelector('#rm-bar .mp-tag.bad') && ctx.refresh) { told = true; ctx.refresh(); } });
-      watch(d, '#rm-pal', () => markAdd(d));
+      watch(d, '#rm-pal', () => { markAdd(d); inset(); });
+      inset();
       // the teacher's area fills the view once the room is drawn: on start, and every time on a phone
       const fit = (n = 0) => { if (!S.el) return; const a = d.querySelector('.rm-area[data-key="t"]'); if (!a || !a.getBoundingClientRect().width) { if (n < 40) setTimeout(() => fit(n + 1), 250); return; } setTimeout(fitArea, 300); };
       if (!S.fitted || ctx.phone()) { S.fitted = true; fit(); }
@@ -160,10 +194,14 @@ export function classRoom(ctx) {
     dock.addEventListener('click', onClick); ctx.stage.appendChild(dock);
     document.getElementById('homeroom')?.classList.add('hr-inroom');
     S.el = el; S.dock = dock; renderDock();
+    // (the bubble moves when the chat opens, closes or tucks; the dock and the board change size)
+    const oc = document.getElementById('oc-root');
+    if (oc) { const o = new MutationObserver(inset); o.observe(oc, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] }); S.hostObs.push(o); }
+    if (window.ResizeObserver) { const o = new ResizeObserver(inset); o.observe(dock); o.observe(el); S.hostObs.push(o); }
     if (ctx.onShow) ctx.onShow();
   }
   function hide({ quiet = false } = {}) {
-    for (const o of S.obs) o.disconnect(); S.obs = [];
+    for (const o of [...S.obs, ...S.hostObs]) o.disconnect(); S.obs = []; S.hostObs = [];
     S.el?.remove(); S.dock?.remove();
     const was = S.x; S.el = S.dock = S.x = null; S.menu = false;
     document.getElementById('homeroom')?.classList.remove('hr-inroom');

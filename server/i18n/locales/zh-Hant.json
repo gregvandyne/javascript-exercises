@@ -6945,7 +6945,8 @@
       },
       "undoneLine": "第 {n} 版已復原。",
       "line": "{count, plural, other {第 {n} 版 · # 項 · {keyed} 項有解答}}",
-      "changeText": "在「{title}」中，"
+      "changeText": "在「{title}」中，",
+      "deleted": "這個項目已被刪除。"
     },
     "homeroom-figscreen": {
       "label": "班級螢幕上的學習單",
