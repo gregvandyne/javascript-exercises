@@ -145,7 +145,8 @@ export const HELP = Object.freeze({
   'hub-handout': { title: 'Find and hand out an activity in the Hub', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),
     step('Tap {b:js.homeroom.hub.rail.lessons} on the rail. It has just one search box: type a name, a subject (math), a grade (grade 3, 3rd or g3), or live, tools, my, board or lesson plan. Every word must match, like math grade 3. My library there has what you made: your activities, sets, lesson plans and quiz sets, and your saved boards and worksheets. Something just made in Oomba shows first with a {b:js.homeroom-use.new} tag. A saved board or a worksheet works like a teaching tool: tap it for {b:js.homeroom.tool.start} (a board) or {b:js.homeroom.tool.figShow} (a worksheet), {b:js.homeroom.tool.handOut} or {b:js.homeroom.tool.fullPage}.'),
-    step('Tap an activity, then a desk, a group or {b:js.homeroom.ho.wholeClass}, or drag it there. {b:homeroom.multi.select} picks several at once.'),
+    step('Tap an activity, then a desk, a group or {b:js.homeroom.ho.wholeClass}, or drag it there. {b:homeroom.multi.select} picks several at once. Every Oomba activity is there, Arithmetic Lab and Algebra Builder too (type their name or math).'),
+    step('From an activity\'s card in this chat: tap {b:js.companion-assign.hub.btn}, then {b:js.companion-assign.hub.game.hand}: the Hub opens with it picked, ready for a desk, a group or {b:js.homeroom.ho.wholeClass}.'),
   ] },
   // Teaching tools on the board (docs/decisions.md "Hub: Start with my class"): a Manipulatives tool started with the whole
   // class makes the board its live room (every desk gets it); its controls are in the dock; Figures shows a worksheet.

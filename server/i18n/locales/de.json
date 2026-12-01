@@ -4813,10 +4813,6 @@
       },
       "stepsSum": "{n, plural, one {# Schritt} other {# Schritte}} · {s} s",
       "prog": {
-        "check": {
-          "now": "Namen von Schülerinnen und Schülern werden entfernt",
-          "done": "Namen von Schülerinnen und Schülern entfernt"
-        },
         "ai": {
           "now": "Oomba denkt nach",
           "done": "Oomba hat nachgedacht"
@@ -5528,7 +5524,8 @@
       "held": {
         "plain": "Ich konnte meine Antwort nicht anzeigen, deshalb hier nur ein kurzer Hinweis. Frag bitte noch einmal mit anderen Worten oder frag mich nach den Schritten, zum Beispiel: „Wie treten Schüler meiner Klasse bei?“",
         "cards": "Ich konnte meinen Text dazu nicht anzeigen, aber die Karten unten zeigen, was ich gefunden habe."
-      }
+      },
+      "aStudent": "ein Kind"
     },
     "companion-greet": {
       "morning": "Guten Morgen, {name}",
@@ -17133,6 +17130,13 @@
         "bounds": "Wähle eine Zahl von {min} bis {max}.",
         "sendKeep": "Wähle eine Zahl von {min} bis {max}: nicht mehr als die gespeicherten Nachrichten."
       }
+    },
+    "prefs": {
+      "heading": "Oomba-Chat",
+      "hideNames": "Namen meiner Schüler in Oombas Antworten ausblenden",
+      "hideNamesHint": "An: Steht der vollständige Name oder Benutzername eines deiner Schüler in einer Antwort, zeigt Oomba stattdessen „ein Kind“. Aus: Antworten erscheinen genau so, wie Oomba sie geschrieben hat. In beiden Fällen werden die Namen deiner Schüler immer aus deinen eigenen Nachrichten entfernt, bevor sie an die KI gehen.",
+      "saved": "Gespeichert",
+      "save": "Speichern"
     }
   },
   "storybook": {

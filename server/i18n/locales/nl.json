@@ -4813,10 +4813,6 @@
       },
       "stepsSum": "{n, plural, one {# stap} other {# stappen}} · {s} s",
       "prog": {
-        "check": {
-          "now": "Namen van leerlingen weghalen",
-          "done": "Namen van leerlingen weggehaald"
-        },
         "ai": {
           "now": "Oomba denkt na",
           "done": "Oomba heeft nagedacht"
@@ -5528,7 +5524,8 @@
       "held": {
         "plain": "Ik kon het antwoord dat ik schreef niet tonen, dus hier een korte notitie. Vraag het opnieuw in andere woorden, of vraag me om de stappen, bijvoorbeeld: \"Hoe komen leerlingen in mijn klas?\"",
         "cards": "Ik kon de tekst die ik hierbij schreef niet tonen, maar de kaarten hieronder zijn wat ik vond."
-      }
+      },
+      "aStudent": "een leerling"
     },
     "companion-greet": {
       "morning": "Goedemorgen, {name}",
@@ -17133,6 +17130,13 @@
         "bounds": "Kies een getal van {min} tot {max}.",
         "sendKeep": "Kies een getal van {min} tot {max}: niet meer dan de bewaarde berichten."
       }
+    },
+    "prefs": {
+      "heading": "Oomba-chat",
+      "hideNames": "Namen van mijn leerlingen verbergen in de antwoorden van Oomba",
+      "hideNamesHint": "Aan: staat de volledige naam of gebruikersnaam van een van je leerlingen in een antwoord, dan toont Oomba daar „een leerling”. Uit: antwoorden verschijnen precies zoals Oomba ze schreef. In beide gevallen worden de namen van je leerlingen altijd uit je eigen berichten gehaald voordat ze naar de AI gaan.",
+      "saved": "Opgeslagen",
+      "save": "Opslaan"
     }
   },
   "storybook": {

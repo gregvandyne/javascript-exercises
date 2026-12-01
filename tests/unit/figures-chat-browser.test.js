@@ -110,9 +110,11 @@ test('on a laptop: describe on the menu, the progress card, a refresh mid-draft,
     stand.hold();
     await page.fill('#oc-in', 'Area and perimeter of rectangles for grade 4, 8 questions, a couple of word problems');
     await page.press('#oc-in', 'Enter');
-    // The chat is open beside the builder with the progress card: four steps, an estimate, "you can close this page".
+    // The chat is open beside the builder with the progress card: three steps (the names check runs but is not shown;
+    // docs/decisions.md "Oomba chat answers like a normal chat (1 Dec)"), an estimate, "you can close this page".
     await page.waitForSelector('#oc:not([hidden]) .oc-steps li.cur');
-    assert.equal(await page.locator('.oc-steps li').count(), 4);
+    assert.equal(await page.locator('.oc-steps li').count(), 3);
+    assert.doesNotMatch(await page.textContent('.oc-steps'), /students. names/);
     assert.match(await page.textContent('.oc-steps li.cur'), /Oomba is thinking/);
     assert.match(await page.textContent('.oc-eta'), /about 15 seconds · \d:\d\d so far/);
     assert.match(await page.textContent('#oc-sees'), /Untitled|Area|worksheet/i, 'Sees: this worksheet');

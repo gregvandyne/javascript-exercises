@@ -1729,6 +1729,10 @@ export const MIGRATIONS = [
   // published version's created_at. NULL until the words change. The seed runs on every boot, so updated_at was the
   // last boot for every launch activity, never its real last change (scripts/import-game.js now leaves it alone).
   ['0157_games_content_at', `ALTER TABLE games ADD COLUMN content_at INTEGER;`],
+  // A teacher's own Oomba chat settings (services/companion.js prefsOf; docs/decisions.md "Oomba chat answers like a
+  // normal chat (1 Dec)"): JSON { hideNames } (their students' names taken out of Oomba's answers; on by default). One row
+  // per teacher, made on their first change; it outlives New chat. Goes with the account.
+  ['0158_oomba_prefs', `CREATE TABLE IF NOT EXISTS oomba_prefs (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, prefs TEXT NOT NULL DEFAULT '{}', updated_at INTEGER NOT NULL);`],
 ];
 
 /** 0151 (also services/homeroom-aides.js): the end of an aide's term that starts at `at`, the same day one year later

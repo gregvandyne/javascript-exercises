@@ -21,3 +21,17 @@ export function companionSettings(req, s) {
     <div class="savebar"><button class="btn btn-primary" type="submit">${t('school.save')}</button></div>
   </form></section>`;
 }
+
+/** A teacher's own Oomba chat settings (Settings, "Oomba chat"; services/companion-settings.js prefsOf, posted to
+ *  /api/companion/prefs): "Hide my students' names in Oomba's answers", on by default. Its help says the teacher's own
+ *  messages always have students' names taken out before the AI gets them. '' for anyone without the chat. */
+export function oombaChatPanel(req) {
+  const t = req.t, u = req.user;
+  if (!u || u.is_guest || !CS.companionFor(u)) return '';
+  const on = CS.prefsOf(u).hideNames;
+  return html`<section class="panel" id="oomba-chat" aria-labelledby="ocp-h"><h2 id="ocp-h"><span aria-hidden="true">💬</span> ${t('companion.prefs.heading')}</h2>
+    <form class="stack settingsform" data-api="/api/companion/prefs" data-reload data-toast="${t('companion.prefs.saved')}" novalidate>
+      <div class="field"><label for="ocp-hide">${t('companion.prefs.hideNames')}</label><select class="input" id="ocp-hide" name="hideNames" aria-describedby="ocp-hide-hint"><option value="1" ${selected(on)}>${t('school.settings.yes')}</option><option value="0" ${selected(!on)}>${t('school.settings.no')}</option></select><span class="hint" id="ocp-hide-hint">${t('companion.prefs.hideNamesHint')}</span></div>
+      <div class="savebar"><button class="btn btn-primary" type="submit">${t('companion.prefs.save')}</button></div>
+    </form></section>`;
+}

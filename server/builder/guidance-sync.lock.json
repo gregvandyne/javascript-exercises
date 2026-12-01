@@ -948,7 +948,7 @@
    "seed-library/bloom.json": "13f787606a357f48",
    "seed-library/classics.json": "6e1353421c19cdd3",
    "seed-library/storyweaver.json": "d30f19708bd0ed4c",
-   "server/builder/lesson.js": "70618b92d01dc0f8",
+   "server/builder/lesson.js": "8b02eded1a78a532",
    "server/routes/lessons.js": "7e0a56f2640ed3bd",
    "server/services/lesson-ai.js": "156d1e8f61c54393",
    "server/services/lesson-draft.js": "55191292aa218504",
@@ -969,11 +969,11 @@
    "server/services/companion-book.js": "6827cca280eefd97",
    "server/services/companion-build.js": "69955771e8ff5cd1",
    "server/services/companion-games.js": "12a3d55c70aa7468",
-   "server/services/companion-help.js": "b8b90b85db31c763",
+   "server/services/companion-help.js": "88a1a185098dab62",
    "server/services/companion-make.js": "f3c0c6f5b5a44894",
-   "server/services/companion-settings.js": "e6b492827e2d42f3",
+   "server/services/companion-settings.js": "7f7fa612b47a17e9",
    "server/services/companion-tools.js": "773929420c76107f",
-   "server/services/companion.js": "e8d11c3124f9cd0c"
+   "server/services/companion.js": "e053a97920aabdaa"
   },
   "chat-acts-on": {
    "server/routes/game-folders.js": "ed1e9a6685a15b62",

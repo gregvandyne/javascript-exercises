@@ -50,7 +50,8 @@ export const tuckStore = {
  *   and for the site companion (public/js/companion.js): headExtra / aboveRow / toolsStart / toolsEnd / foot (html in the
  *   header and the message box), body({ retry, text }) -> more fields for each message, meExtra(turn) -> html above a sent message,
  *   format(text, turn) -> Oomba's words as html (escaped by the surface), errText(code) -> a send error's words,
- *   alwaysBubble: the bubble shows whenever the panel is not open, bubbleHost: the element the bubble sits in }
+ *   alwaysBubble: the bubble shows whenever the panel is not open, bubbleHost: the element the bubble sits in,
+ *   hideSteps: step keys the progress card leaves out (they still run) }
  * -> { open, setMode, quote, refresh, send, state, root }
  */
 export function mountChat(o) {
@@ -195,9 +196,13 @@ export function mountChat(o) {
     return `<b>${esc(base)}</b> <span>· ${esc(t('js.oomba-chat.eta.soFar', { time: mmss(el) }))}</span>`;
   }
   function progress() {
-    const p = C.chat.pending, names = p.names || [];
+    const p = C.chat.pending, names = p.names || [], hide = o.hideSteps || [];
+    // A step the surface keeps off the card (hideSteps; the site companion's name check: the note under the message box
+    // says it, the owner, 1 Dec 2026) still runs; while it does, the first step shown is the current one.
+    const cur = names.findIndex((k, i) => i >= p.step && !hide.includes(k));
     const rows = names.map((k, i) => {
-      const state = i < p.step ? 'done' : i === p.step ? 'cur' : 'todo';
+      if (hide.includes(k)) return '';
+      const state = i === cur ? 'cur' : i < p.step ? 'done' : 'todo';
       const mark = state === 'done' ? iconHtml('✓', { size: 16 }) : state === 'cur' ? '<span class="oc-pulse" aria-hidden="true"></span>' : '<span class="oc-todo" aria-hidden="true"></span>';
       const ms = state === 'done' && typeof p.steps[i + 1] === 'number' ? p.steps[i + 1] - (p.steps[i] || 0) : null;
       const label = o.stepText ? o.stepText(k, state) : t(`js.oomba-chat.step.${k}.${state === 'done' ? 'done' : 'now'}`);

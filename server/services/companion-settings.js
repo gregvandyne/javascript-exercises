@@ -4,7 +4,7 @@
 // conversations are kept and how much Oomba may do, always within BOUNDS (a value outside them is refused, never
 // clamped silently). Teachers in no school (the platform admin, testers) get DEFAULTS. A teacher in several schools gets
 // the strictest of them: off anywhere is off, and each number is the smallest.
-import { q, audit } from '../db.js';
+import { q, audit, now } from '../db.js';
 import { config } from '../config.js';
 import * as S from './schools.js';
 import { toolAccess } from './teacher-tools.js';
@@ -78,4 +78,27 @@ export function save(by, schoolId, input = {}) {
   q.run('UPDATE schools SET settings=? WHERE id=?', JSON.stringify(all), s.id);
   audit(by.id, 'companion.settings', s.id, next);
   return { ok: true, settings: next };
+}
+
+// ---------------------------------------------------------------- a teacher's own chat settings
+// docs/decisions.md "Oomba chat answers like a normal chat (1 Dec)": one row per teacher in oomba_prefs (it outlives New
+// chat, unlike the conversation's own web switch), set on Settings, Oomba chat (routes/auth.js oombaChatPanel).
+// hideNames (on unless the teacher turned it off): their students' full names and usernames are taken out of Oomba's
+// answers (services/companion.js answerText). It is only about the answers: what the teacher types always has their
+// students' names taken out before the AI gets it, whatever this says (a privacy rule, never a setting).
+export const PREFS_DEFAULTS = Object.freeze({ hideNames: true });
+export function prefsOf(u) {
+  const r = u && !u.is_guest ? q.get('SELECT prefs FROM oomba_prefs WHERE user_id=?', u.id) : null;
+  const p = parse(r && r.prefs);
+  return { hideNames: typeof p.hideNames === 'boolean' ? p.hideNames : PREFS_DEFAULTS.hideNames };
+}
+/** input: { hideNames } (true/false, '1'/'0'). -> { ok: true, prefs } | notFound */
+export function setPrefs(u, input = {}) {
+  if (!u || u.is_guest) return { ok: false, code: 'notFound' };
+  const next = prefsOf(u);
+  const v = input.hideNames;
+  if (v !== undefined) next.hideNames = !(v === false || v === 0 || v === '0' || v === 'false' || v === 'off');
+  q.run('INSERT INTO oomba_prefs(user_id, prefs, updated_at) VALUES (?,?,?) ON CONFLICT(user_id) DO UPDATE SET prefs=excluded.prefs, updated_at=excluded.updated_at', u.id, JSON.stringify(next), now());
+  audit(u.id, 'companion.prefs', u.id, next);
+  return { ok: true, prefs: next };
 }

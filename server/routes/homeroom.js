@@ -138,7 +138,8 @@ import * as HPR from '../services/homeroom-present.js';
 import * as FG from '../services/figures.js';
 import * as HW from '../services/homeroom-watch.js';
 import * as F from '../services/game-folders.js';
-import { SUBJECTS, SHELF_INFO, shelfGrades } from '../learn.js';
+import { SUBJECTS, SHELF_INFO, shelfGrades, CLASS_TOOLS } from '../learn.js';
+import { GAMES_META } from '../services/companion-games.js';
 import { openSubjects, slugHidden } from '../services/game-focus.js';
 import { liveGameOf } from '../live/live-games.js';
 import { TOOLS as MANIP_TOOLS, CATS as MANIP_CATS } from '../../public/js/manip-data.js';
@@ -265,6 +266,17 @@ function deskLists(req) {
     // a live-only game (Brain Board, Would You Rather Live, Atlas Quest Live, Quest Race...): hosted inside Homeroom
     // (docs/decisions.md "Homeroom: live games inside Homeroom, a simpler Find lessons"), the class already chosen
     else { const lg = liveGameOf(g); if (lg && !lg.play && host && !slugHidden(g.slug)) { const door = doors[g.slug]; live.push({ ...gameItem(g), subject: info.subject, grades, ...(door ? { title: title(door), door: door.slug } : { live: `/live?mode=${lg.mode}&class=${cls}` }) }); } }
+  }
+  // Oomba's other activities that aren't on the Learn shelf (Arithmetic Lab, Algebra Builder: the owner, 1 Dec 2026, "We
+  // should be able to [hand them out] too"): listed and handed out like the Learn games, the student's desk opening
+  // the same activity (/play/<slug>). The chat's activity cards offer Hand out for each of them (services/companion.js
+  // searchGames handOut). Not the classroom tools (the noise meters are for the teacher's screen) nor live-only ones.
+  for (const m of GAMES_META) {
+    if (m.live || CLASS_TOOLS.includes(m.slug)) continue;
+    const g = games.getGameBySlug(m.slug);
+    if (!g || seen.has(g.id) || g.status !== 'published' || g.source !== 'seed' || !HO.handable(u, g)) continue;
+    seen.add(g.id);
+    oomba.push({ ...gameItem(g), subject: SHELF_INFO[m.slug] ? SHELF_INFO[m.slug].subject : m.subject, grades: { from: m.grades[0], to: m.grades[1] } });
   }
   if (host) {
     // the teacher's own live question sets (and the school's shared ones): the landing opens with the set picked

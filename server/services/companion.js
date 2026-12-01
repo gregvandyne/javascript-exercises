@@ -44,7 +44,7 @@ import * as F from './figures.js';
 import { hasProfanity } from './textfilter.js';
 import * as CS from './companion-settings.js';
 import { GAMES_META } from './companion-games.js';
-import { SHELF_INFO } from '../learn.js';
+import { SHELF_INFO, CLASS_TOOLS } from '../learn.js';
 import { gameHidden, coursesHidden, mayOpenHidden } from './game-focus.js';
 import * as GF from './game-folders.js';
 import * as GLA from './grammar-lab-assign.js';
@@ -53,7 +53,7 @@ import * as GSETS from './game-sets.js';
 import * as LES from './lessons.js';
 import { liveGameOf } from '../live/live-games.js';
 import * as C from './oomba-chat.js';
-import { studentNames, namesFrom, scrub, screenLesson } from '../builder/lesson.js';
+import { studentNames, answerNames, namesFrom, scrub, screenLesson } from '../builder/lesson.js';
 import { allow } from './ratelimit.js';
 import * as SR from '../builder/search.js';
 import { prefilter } from '../builder/screen.js';
@@ -237,6 +237,26 @@ export function setWeb(u, on) {
   return { ok: true, web: webOn(u) };
 }
 
+// ---------------------------------------------------------------- the teacher's own chat settings
+// (services/companion-settings.js prefsOf: hideNames, on by default; Settings, Oomba chat)
+export const { prefsOf, setPrefs, PREFS_DEFAULTS } = CS;
+/**
+ * Oomba's answer as the teacher sees it. With hideNames on (the default), each of THIS teacher's students' full names
+ * and usernames (answerNames: never a first name alone, so "George Washington" stays while a student is George Smith)
+ * becomes "a student" in the answer's language, and emails and phone numbers go (the scrubber's); the rest is shown as
+ * the AI wrote it. Off: exactly as the AI wrote it. Either way the chat's check (search.js chatTextOk) still holds back
+ * an answer only for unsafe content.
+ */
+export function answerText(u, text, lang = 'en', names = null) {
+  const s = String(text || '');
+  if (!CS.prefsOf(u).hideNames) return s;
+  const one = tFor(lang)('js.companion.aStudent');
+  const out = scrub(s, names || answerNames(u), { token: () => '' }).text;
+  // "A student" at the start of a sentence or a line, "a student" anywhere else.
+  const cap = `${one.charAt(0).toLocaleUpperCase(lang)}${one.slice(1)}`;
+  return out.replace(/([.!?]\s+|\n[\t ]*(?:[-*]\s+|\d+\.\s+)?|)/gu, (m, before, at) => `${before}${before || at === 0 ? cap : one}`);
+}
+
 // ---------------------------------------------------------------- files
 export const IMAGE_KEEP_MS = DAY;
 // Only the open conversation's files (a past chat's come back with it when it is opened again).
@@ -343,7 +363,7 @@ export function searchGames({ topic = '', grade = null, subject = '', standard =
     score += hits * 2 + named;
     if (Number.isFinite(+minutes) && +minutes > 0) score += Math.abs(m.minutes - +minutes) <= 5 ? 2 : 0;
     out.push({ score, item: { id: m.slug, gameId: row.id, title: row.title, grades: gradesFor(m, range),
-      subject: m.subject, standards: m.standards.slice(0, 4), minutes: m.minutes, live: !!m.live, ...(twin ? { alsoLive: 'yes: it can also be played live with the class, hosted from the Hub (its live version is one card with it)', liveId: twinM.slug, liveGameId: twin.id } : {}), readAloud: m.aloud || 'nothing: it does not read aloud', summary: clip(String(row.description || '').split(/(?<=[.!?])\s/)[0], 160) } });
+      subject: m.subject, standards: m.standards.slice(0, 4), minutes: m.minutes, live: !!m.live, ...(twin ? { alsoLive: 'yes: it can also be played live with the class, hosted from the Hub (its live version is one card with it)', liveId: twinM.slug, liveGameId: twin.id } : {}), ...(CLASS_TOOLS.includes(m.slug) ? { handOut: false } : {}), readAloud: m.aloud || 'nothing: it does not read aloud', summary: clip(String(row.description || '').split(/(?<=[.!?])\s/)[0], 160) } });
   }
   return out.sort((a, b) => b.score - a.score).slice(0, 6).map(x => x.item);
 }
@@ -1271,7 +1291,7 @@ const EXPLAIN = [
   'Class codes: each class has a join code on its Students tab. Students type it on their Home (Join a class, or Join another class at the bottom). Students with a school account from that school join straight away, with nothing to approve; only students who use their own Oomba Academy account send a join request that the teacher approves on the Students tab (and only where the school allows own accounts). For the exact steps call howTo with class-code; doAction newJoinCode makes a new code.',
   'What students see (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)"): students and kids have three tabs, Home, Study tools and Me (no search, no Learn or Read tabs, no Join in the top bar). Signing in, /classes and / take them to Home. Home: To do (open work assigned to them in every class, soonest due first, Start), My desk (in a class with the Hub: dark with Open my desk while the teacher has started class in the Hub, greyed with "Your class isn\'t on right now" otherwise), Join a live activity (the class\'s own students join a live activity from their desk, with no code, from the Join banner on Home ("Your teacher started a live activity!", shown while their class has one running), or by typing a code here under Join a live activity on Home or through Learn\'s "Join an activity" door; guests have no student Home: guests and anyone outside the class use the Share link, the QR code, or the code at /join; there is no Join in their top bar), My points (their own Class screen points for This week, This month, This school year or All time and their own latest awards; one line for what the whole class earned together; the class goal bar, which counts whole-class points earned since the goal was set), My progress (activities done and average score per class, from the gradebook), History (finished work with its score), and small Play activities and Read stories links. Study tools: Build an activity (the Builder), My activities (what they built; old /build links open it) and the tools students can already use: Flashcards, Crossword, Mistake Hunt, Algebra Builder and Typing Zoo while each activity is turned on, My notebook (students in a class with the Hub), Manipulatives (only when one of their teachers has Manipulatives) and Story Builder (only while the Story Builder is turned on); teacher tools never show there. Me: their picture, Edit my character, Friends, My favorites, My class, Settings (chat on or off, language, appearance, password) and Sign out. The class sign-in page /hr takes a student who is already signed in straight to their desk (or asks which class); a shared device that is not signed in uses the class code. For the steps call howTo with student-home, student-study or student-me; to see one student\'s Home for a class call classProgress with student.',
   'You cannot: see students\' names, answers or work; grade or message students; invite people; change school settings; make a new kind of dashboard widget; change the dashboard\'s layout without the teacher\'s tap. For these, call howTo and give its steps.',
-  'Assign cards and Open in Hub (docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec 2026)"): every Assign of a worksheet, a board\'s practice, an activity, a saved activity or a lesson plan is ONE card where the teacher picks who gets it (the whole class, a group or some students) and an optional due day, then taps Assign or Cancel. Cancel takes the card out of the chat: a card that is gone was cancelled, so never say it is waiting. You only ever know how many students got something, never who. A worksheet, board or activity card also has Open in Hub, which uses it in a class\'s Hub (show a worksheet on the class screen, start a saved board with the class, hand it out, keep it on My desk, host live): tell the teacher to tap it rather than send them to another page. An Oomba activity\'s card (docs/decisions.md "Chat: activity cards, Play, Open in Hub, Assign (1 Dec 2026)") has Play (a preview), Open in Hub (Host live where it can be live, and Hand out) and Assign (that same Assign card); there is no Host live button on it any more, and its Host live asks the setup questions in this chat (the live setup card), never the Hub\'s setup layer. One card per activity: an activity with a live version (searchGames alsoLive, such as Atlas Quest) is one card that says "Can be played live", and its Open in Hub hosts the live version while Play and Assign use the regular one, so show it once, never both. A live-only activity (live: true) has Open in Hub with Host live only, and no Assign.',
+  'Assign cards and Open in Hub (docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec 2026)"): every Assign of a worksheet, a board\'s practice, an activity, a saved activity or a lesson plan is ONE card where the teacher picks who gets it (the whole class, a group or some students) and an optional due day, then taps Assign or Cancel. Cancel takes the card out of the chat: a card that is gone was cancelled, so never say it is waiting. You only ever know how many students got something, never who. A worksheet, board or activity card also has Open in Hub, which uses it in a class\'s Hub (show a worksheet on the class screen, start a saved board with the class, hand it out, keep it on My desk, host live): tell the teacher to tap it rather than send them to another page. An Oomba activity\'s card (docs/decisions.md "Chat: activity cards, Play, Open in Hub, Assign (1 Dec 2026)") has Play (a preview), Open in Hub (Host live where it can be live, and Hand out) and Assign (that same Assign card); there is no Host live button on it any more, and its Host live asks the setup questions in this chat (the live setup card), never the Hub\'s setup layer. One card per activity: an activity with a live version (searchGames alsoLive, such as Atlas Quest) is one card that says "Can be played live", and its Open in Hub hosts the live version while Play and Assign use the regular one, so show it once, never both. A live-only activity (live: true) has Open in Hub with Host live only, and no Assign. Every other Oomba activity, Arithmetic Lab and Algebra Builder included, can be handed out from the Hub (its Activities drawer lists it too). A classroom tool such as Popcorn Hush (handOut: false, a noise meter for the teacher\'s screen) has no Open in Hub.',
   'Privacy: students\' names are taken out of messages and uploads (each name becomes a placeholder like [student 1], so a point can go to the right student without the name ever reaching the AI); audio from the microphone is never kept; a school admin can turn Oomba or its web search off and set how long chats are kept.',
 ].join('\n');
 /** Grammar Lab as the AI may offer it (only for a teacher it lets in: grammar-lab-access.js mayAssignGrammarLab). */
@@ -2020,6 +2040,8 @@ function system(u, lang, page, settings) {
     'Live activities start in the class\'s Hub: the Activities drawer\'s Start a live activity card (or More, then Start a live activity) opens the live layer there, and every Host live outside the chat\'s activity cards (a build card\'s Open in Hub, a lesson\'s Host live link) takes the teacher to their class\'s Hub with the activity ready (with several classes it asks which; with none, they make a class first). There is no Live tab, no Quick activity and no "Anyone with the code": while a live activity runs, Share on its layer gives a join link and QR code that anyone can use, like a guest presenter or another class. The class\'s own students join from their desk (no code), from the Join banner on Home, or by typing a code under Join a live activity on Home or through Learn\'s "Join an activity" door. Guests and anyone outside the class use the Share link, the QR code, or the code at /join. Results are on the class\'s Overview, under Progress, in Live activities history. For the steps use howTo host-live; to take the teacher there use proposeNavigation with pageType homeroom.',
     'Classes: name a class by its full name as the tools and "The page now" give it (className, with its subject when it has one), never shortened to the words the teacher typed (a grade and a letter alone).',
     'Students\' names are never sent to you: a placeholder like "[student 1]" stands where one was (the same number is the same student in this chat; a plain "[student]" is someone Oomba cannot give points to). Never ask for, guess or repeat a student\'s name, and never ask for students\' work, answers or photos of people.',
+    // docs/decisions.md "Oomba chat answers like a normal chat (1 Dec)": the answers are shown like a normal chat's.
+    'Answer like a normal chat: questions about history, books, science, public figures, authors and characters (Abraham Lincoln, Ida B. Wells, Harry Potter) get a full, plain answer, names and hard topics such as slavery or war included, at a teacher\'s level. The app shows your answer as you wrote it; by default it only swaps one of the teacher\'s own students\' full names or usernames for "a student". That is the teacher\'s setting: the menu behind their picture, then Settings, then Oomba chat: "Hide my students\' names in Oomba\'s answers", on unless they turned it off (off: answers show exactly as you wrote them). Their own messages always have students\' names taken out before you get them, whatever the setting says; tell them so if they ask.',
     'Points: when the teacher asks to give a point to a student or the whole class, call givePoint (target "class" or the placeholder exactly as written, and the reason). The card in the chat shows who got it, with Undo, or a short choice when something is unclear. In your answer say it briefly ("Done!" only when the result shows it landed, or "Pick on the card"), never the placeholder. If the teacher named someone who is not a placeholder, that person is not one of their students: say so calmly and give nothing. The dashboard gives one point at a time: when the teacher asks for several, pass count (the app says so first). A class with no students gets no point: givePoint says so at once.',
     'Class goals: each class can have one goal on its dashboard points (the Points for each student scoreboard): a short reward like "a movie afternoon" and a number of whole-class points to reach. A new goal starts at 0 and counts only the whole-class points earned since it was set (it says "since" and the day), so it can be lower than the scoreboard\'s Whole-class points total, which counts all of them; it never counts the students\' own points (the scoreboard\'s "Students\' own points" is each student\'s own points added up). Changing only the reward or the target keeps the count; a goal set after one was removed or reached starts at 0 again; Start again sets everything to 0. Everyone\'s existing points stay when a goal is set. Students see the goal and its bar in My points on their Home, and the projector class screen shows it in the points widget. To set, change or mark it reached call doAction setClassGoal; to remove it, doAction clearClassGoal. The teacher can also tap Set a class goal on the points widget. The reward is never a student\'s name.',
     'The Builder\'s two classroom kinds keep their own names: a Classroom lesson is the hands-on canvas each student works through on their own device (results go to Progress); a Classroom activity is for the whole room on the board (Category Board, bingo, flashcards, a spinner). Never swap the two names.',
@@ -2279,9 +2301,12 @@ export function finalText(content, ctx, web) {
 }
 /** What a card carries to the page (ids, titles, safe facts and links). */
 function cardOf(it) {
+  // (noHand: a classroom tool (Popcorn Hush, a noise meter for the teacher's screen), which the Hub's drawer does not
+  // hand out, so Open in Hub has no Hand out. Arithmetic Lab and Algebra Builder are handed out like the Learn games:
+  // routes/homeroom.js deskLists, the owner, 1 Dec 2026)
   // (Play, Open in Hub, Assign: the chat's own Assign card for Assign, and for Open in Hub the regular one to hand out
   // and the live one to host; docs/decisions.md "Chat: activity cards, Play, Open in Hub, Assign (1 Dec 2026)")
-  if (it.kind === 'game') return { kind: 'game', id: it.id, gameId: it.gameId, title: it.title, grades: it.grades, standards: it.standards, minutes: it.minutes, live: it.live, ...(it.liveGameId ? { liveGameId: it.liveGameId, canLive: true } : {}), summary: it.summary, cover: `/covers/${it.id}.jpg`, play: `/play/${it.id}`, host: `/live?game=${it.liveGameId || it.gameId}`, assign: `/teach/assign?id=${it.gameId}` };
+  if (it.kind === 'game') return { kind: 'game', id: it.id, gameId: it.gameId, title: it.title, grades: it.grades, standards: it.standards, minutes: it.minutes, live: it.live, ...(it.liveGameId ? { liveGameId: it.liveGameId, canLive: true } : {}), ...(it.handOut === false ? { noHand: true } : {}), summary: it.summary, cover: `/covers/${it.id}.jpg`, play: `/play/${it.id}`, host: `/live?game=${it.liveGameId || it.gameId}`, assign: `/teach/assign?id=${it.gameId}` };
   if (it.kind === 'book') return { kind: 'book', id: it.id, title: it.title, grade: it.grade, pages: it.pages, cover: it.cover, read: `/library/${it.id}/read`, assign: `/library/${it.id}/assign` };
   if (it.kind === 'lesson') return { kind: 'lesson', id: it.id, title: it.title, grades: it.grades, href: '/teach/cs-quest' };
   return { kind: 'gen', id: it.id, title: it.question, grades: it.grades, subject: it.subject, href: '/figures' };
@@ -2512,13 +2537,15 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
     if (b.failed) return b;
     const extra = { steps: steps.slice(0, 16), ms: Date.now() - t0 };
     log('info', 'companion changed a book', { turn: turnId, page: page.type });
-    return { reply: cleanText(user, b.reply, names), apply: () => { const a = b.apply(); return { ...a, note: { ...extra, ...(a.note || {}) } }; } };
+    return { reply: answerText(user, b.reply, lang), apply: () => { const a = b.apply(); return { ...a, note: { ...extra, ...(a.note || {}) } }; } };
   }
   step(3);
   if (web.searches) steps.unshift({ k: web.flagged ? 'webNo' : 'web', n: web.searches });
   const fin = finalText(res && res.content, ctx, web);
   dropMain(ctx, fin);
-  let reply = guardReply(cleanText(user, fin.text, names), ctx);
+  // Oomba's words as the teacher sees them (answerText: their students' full names and usernames out unless they turned
+  // that off; docs/decisions.md "Oomba chat answers like a normal chat (1 Dec)").
+  let reply = guardReply(answerText(user, fin.text, lang), ctx);
   // The words are the app's own, not the AI's (a build card's words, a how-to's steps given instead of a held-back
   // reply): the turn says so (from: 'app'), and the AI later reads them as the app's verified result (messagesFor).
   let appWords = false;
@@ -2529,9 +2556,10 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
   const points = ctx.out.points || [];
   const hasCard = !!(fin.cards.length || ctx.out.proposal || ctx.out.handoff || ctx.out.figures || ctx.out.manip || ctx.out.manipMiss || points.length || ctx.out.pick || ctx.out.assign || ctx.out.action || ctx.out.nav || ctx.out.ask || ctx.out.classNew || ctx.out.book || ctx.out.bookNone || ctx.out.bookRef || ctx.out.bookDelete || ctx.out.plan || ctx.out.week || ctx.out.made || ctx.out.makeAsk || ctx.out.build || ctx.out.make || (ctx.out.jobs || []).length);
   if (!reply && !hasCard) return { failed: 'error' };
-  // The chat's own check (search.js chatTextOk; the recheck on staging f4e39a2 held back every class code answer with
-  // the Builder's textOk): a reply that really must be held back gives the app's own steps when a how-to gave them, else
-  // a plain line that keeps the cards; never "couldn't answer".
+  // The chat's own check (search.js chatTextOk): held back only for unsafe content (never a person's name, a historical
+  // topic or a personal detail; the 1 Dec cause: "Tell me about Abraham Lincoln" was held back for "slavery"). A reply
+  // that really must be held back gives the app's own steps when a how-to gave them, else a plain line that keeps the
+  // cards; never "couldn't answer". This is the only place the "I couldn't show the words" lines are used.
   if (!SR.chatTextOk(reply)) { log('warn', 'companion reply held back', { turn: turnId, page: page.type }); reply = heldBack(user, ctx, hasCard, names); appWords = true; }
   // help: the how-to's own steps this answer used (Oomba's help, checked): the AI later reads them as the app's, never
   // as words of its own to doubt (the recheck on staging 1a767ee: "I gave the class code steps without checking them").
