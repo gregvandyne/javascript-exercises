@@ -43,6 +43,10 @@ export const PAGES = Object.freeze({
   grammarLab: '/courses/grammar-lab',
   grammarTeach: '/teach/grammar-lab',
   grammarProgress: '/class/:class/grammar-lab',
+  // the teacher's own Settings (the menu behind their picture): Oomba chat, language, appearance, password
+  settings: '/me/settings',
+  // My question sets for live activities (Teaching tools' Live activity questions card)
+  liveSets: '/live/sets',
 });
 
 // Steps. In text: {link} is the step's page (its words in link), {b:<locale key>} a button or tab's label in bold.
@@ -203,6 +207,15 @@ export const HELP = Object.freeze({
     step('Tap {b:js.homeroom.hub.rail.assigned} on the rail: everything students have from this class now, by Whole class, each group and each student, with due dates and how many are done.'),
     step('Tap {b:js.homeroom.assigned.takeBack} on a handout and say yes: it leaves their desks. Their work is kept, and it comes back if you hand it out again. Lessons assigned in Overview have {b:js.homeroom.assigned.remove} instead.'),
   ] },
+  // The dock's More (public/js/homeroom.js): the class's helpers and the Hub's own settings. Aides: Plan, Today and
+  // Supports read only, never Start or End class (docs/decisions.md "Hub layout: rail, drawers and dock").
+  'hub-helpers': { title: 'Add an aide, make a sub link, and the Hub\'s other settings', need: 'class', when: 'hub', steps: [
+    step('Open {link}.', 'hub', 'your class\'s Hub'),
+    step('Tap {b:js.homeroom.hub.more} in the dock at the foot of the board.'),
+    step('{b:js.homeroom.helpers.aides}: add an aide. An aide sees the Plan, Today and Supports drawers, read only, and cannot start or end class.'),
+    step('{b:js.homeroom.helpers.subMenu}: a link for a substitute that works for one school day, with your note for them.'),
+    step('Also there: {b:js.homeroom.k2.menu} (simpler desks for young students), {b:js.homeroom.parents.menu}, {b:js.homeroom.draw.menu} and {b:js.homeroom.tourMenu}.'),
+  ] },
   // Teaching tools: where a teacher makes something new, and where it is afterwards (teachers have no Build page).
   'make-something': { title: 'Make an activity, worksheet or other material', steps: [
     step('Open {link}.', 'tools', 'Teaching tools'),
@@ -237,6 +250,25 @@ export const HELP = Object.freeze({
   'student-me': { title: 'Students\' Me page and the class sign-in', steps: [
     step('{b:nav.me}: their picture and name, {b:kidMe.character}, {b:me.tiles.friends}, {b:me.tiles.favorites}, {b:kidMe.myClass} and {b:me.tiles.settings} (chat, language, appearance, password), and {b:me.signOut.button}.'),
     step('On the class sign-in page, a student who is already signed in goes straight to their desk, or picks the class when they have several. A shared device that nobody is signed in on still uses the class code; {b:homeroom.signin.mine.other} switches.'),
+    step('Someone playing without an account is a guest on that device: their top bar shows {b:layout.signIn}, never a name.'),
+  ] },
+  // The student's desk in a class with the Hub (routes/homeroom.js the desk, public/js/homeroom-desk.js, notebook.js).
+  'student-desk': { title: 'What students see on their desk (classes with the Hub)', steps: [
+    step('Students open their desk with {b:kidHome.desk.open} on their {b:nav.home} once you tap Start class in the Hub, or from the class sign-in page. It shows what you handed out, with due days, in order or in any order.'),
+    step('The desk\'s dock: {b:homeroom.desk.myDesk}, {b:homeroom.desk.teacherArea}, {b:homeroom.desk.library}, {b:homeroom.desk.room} and {b:homeroom.desk.notebook}. There is a pad for doodles and working out.'),
+    step('While class is live they have {b:js.homeroom-desk.hand.raise} (a question, help or the hall pass), which you see under Hands in the dock. Bring to me shows every desk your area; Pause screens shows {b:js.homeroom-desk.eyes}.'),
+    step('{b:study.cards.notebook.name}: the notebook button at the bottom right of their pages (on the desk, the dock\'s last button); they can make it small. To read a student\'s notebook, in your class\'s Hub tap the student\'s name on their desk (or tap them in {b:js.homeroom.hub.rail.supports}), then {b:js.homeroom-helpers.notebook}.'),
+    step('Supports you set (extra time, read aloud, simpler wording, bigger text) show on that student\'s desk as tools, never as a label.'),
+    step('Arithmetic Lab, Algebra Builder and Time Master open straight at the student\'s screen from a handout or an assignment: a signed-in student never sees Who\'s playing? or I\'m a teacher.'),
+  ] },
+  // Troubleshooting what a student sees (kid-home.js todoAcross: open work assigned to them; the desk; the class code).
+  'student-missing': { title: 'When a student can\'t find their work or their class', steps: [
+    step('Not in their {b:kidHome.todo.title}? It lists only work that is open now and assigned to them. Work that opens later, or that you gave to other students or a group they are not in, is not there. Check the class\'s {b:school.classTabs.games} tab in Overview.'),
+    step('Handed out in the Hub? It is on their desk and in To do. One handed out in order opens only once the one before it is done. The Hub\'s {b:js.homeroom.hub.rail.assigned} drawer shows who has it.'),
+    step('Desk greyed out? It opens once you tap Start class in the class\'s Hub.'),
+    step('Not in your class yet? They type the class code on their {b:nav.home} under {b:classes.join}. The code and any join requests are on the class\'s {b:school.classTabs.students} tab in Overview.'),
+    step('Forgot their password? On the {b:school.classTabs.students} tab tap {b:school.people.reset} beside them (a new login card), or {b:school.class.reprint} for everyone.'),
+    step('A tool missing from {b:nav.study}? Each tool shows only while it is turned on, and Manipulatives only when one of their teachers has it.'),
   ] },
   // The class goal on the Class screen's points (services/dash.js goalAction; the chat: doAction setClassGoal).
   'class-goal': { title: 'Set a class goal for points', need: 'class', go: 'dashboard', steps: [
@@ -244,6 +276,26 @@ export const HELP = Object.freeze({
     step('On the points (each student) widget, tap {b:dash.w.score.goalSet}.'),
     step('Type the reward and how many whole-class points the class needs, then tap {b:dash.w.score.goalSave}. Later: {b:dash.w.score.goalReached} or {b:dash.w.score.goalClear}.'),
     step('Students see it in {b:dash.w.score.mine} on their {b:nav.home}, and the projector shows it.'),
+  ] },
+  // The Class screen (routes/dash.js): no date or clock in its header (#803); clock widgets stay.
+  'class-screen': { title: 'Use the Class screen on the projector', need: 'class', go: 'dashboard', steps: [
+    step('Open {link}.', 'dashboard', 'your class\'s Class screen'),
+    step('Tap {b:dash.top.projector} to show it full screen. Tap {b:dash.top.edit} to add widgets (a timer, a clock, the scoreboard, a checklist and more), move them or pick a background, then tap {b:dash.top.done}.'),
+    step('{b:js.dash.eyes} pauses every student\'s screen for a moment. {b:js.dash.push.title} sends an activity, a live activity, a lesson or an approved link to their screens.'),
+    step('Its header has no date or clock: add a clock or timer widget to show the time.'),
+  ] },
+  // A teacher's own Oomba chat settings (views/companion-settings.js oombaChatPanel) and the school's (companionSettings).
+  'oomba-settings': { title: 'Hide students\' names in Oomba\'s answers, and other Oomba settings', steps: [
+    step('Open {link} (the menu behind your picture, then {b:me.tiles.settings}).', 'settings', 'your Settings'),
+    step('Under {b:companion.prefs.heading}, set {b:companion.prefs.hideNames} and tap {b:companion.prefs.save}. On (the default): a student\'s full name or username in an answer shows as "a student". Off: answers show exactly what Oomba wrote.'),
+    step('Either way, your own messages always have your students\' names taken out before Oomba gets them.'),
+    step('A school admin turns Oomba and its web search on or off for the whole school, and sets how long chats are kept, on {link} under {b:companion.settings.title}.', 'schoolSettings', 'your school\'s Settings tab'),
+  ] },
+  // Live activity questions (routes/tools-home.js liveQuestions card; routes/live.js /live/sets).
+  'live-questions': { title: 'Make your own questions for a live activity', when: 'live', steps: [
+    step('Open {link}. It is also the {b:toolsHome.cards.liveQuestions.name} card on Teaching tools\' {b:toolsHome.tabs.make}.', 'liveSets', 'My question sets'),
+    step('Tap {b:live.sets.new}, or {b:live.sets.fromLesson} to have Oomba draft questions from your notes (on the card: {b:live.make.title}).'),
+    step('When you start a live activity, in the Oomba chat\'s card or in your class\'s Hub, pick your set under its questions.'),
   ] },
   'find-books': { title: 'Find a book for the class', steps: [
     step('Open {link}.', 'library', 'the Story Library'),

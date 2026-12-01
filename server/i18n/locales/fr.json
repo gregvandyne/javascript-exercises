@@ -7130,7 +7130,11 @@
       "close": "Fermer",
       "back": "Retour",
       "next": "Suivant",
-      "pageOf": "Page {page} sur {pages}"
+      "pageOf": "Page {page} sur {pages}",
+      "remove": "Retirer",
+      "removeTitle": "Retirer « {title} » ?",
+      "removeText": "Il quitte Ma bibliothèque dans toutes les classes, et l’écran de la classe s’il y est affiché. Impossible d’annuler.",
+      "removed": "« {title} » retiré."
     }
   },
   "favorites": {

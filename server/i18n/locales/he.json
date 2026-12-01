@@ -7131,7 +7131,11 @@
       "close": "לסגור",
       "back": "הקודם",
       "next": "הבא",
-      "pageOf": "עמוד {page} מתוך {pages}"
+      "pageOf": "עמוד {page} מתוך {pages}",
+      "remove": "הסרה",
+      "removeTitle": "להסיר את ”{title}”?",
+      "removeText": "הקובץ יוסר מהספרייה שלי בכל הכיתות, ומהמסך של הכיתה אם הוא מוצג שם. אי אפשר לבטל את זה.",
+      "removed": "”{title}” הוסר."
     }
   },
   "favorites": {

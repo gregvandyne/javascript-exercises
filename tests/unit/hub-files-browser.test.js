@@ -109,12 +109,15 @@ const shot = async (page, n) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: 
 test('a PDF dropped on the Hub opens over the board; Next and Back; Show on class screen; Add to my library, then it opens again from the drawer', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   const { ctx, page, errors } = await pageFor();
+  // (the page counter never says "Page 1 of 1" before the PDF's own count is known)
+  await page.evaluate(() => { window.__pages = []; new MutationObserver(() => { const e = document.querySelector('.hr-fvpage'); if (e && e.textContent) window.__pages.push(e.textContent); }).observe(document.body, { subtree: true, childList: true, characterData: true }); });
   const tgt = await dropFile(page, pdfOf(['Slide one: halves', 'Slide two: quarters', 'Slide three: eighths']), 'Fractions deck.pdf', 'application/pdf');
   assert.match(tgt, /Drop to open it here/);
   await page.waitForSelector('.hr-filescreen .hfv-page', { timeout: 20000 });
   assert.equal(await page.locator('.hr-filedrop').count(), 0, 'the drop target goes');
   assert.match(await page.locator('.hr-filescreen .hr-crt').innerText(), /Fractions deck\.pdf/);
   await page.waitForFunction(() => /Page 1 of 3/.test(document.querySelector('.hr-fvpage')?.textContent || ''), null, { timeout: 10000 });
+  assert.deepEqual((await page.evaluate(() => window.__pages)).filter(x => /of 1$/.test(x)), [], 'never "Page 1 of 1" first');
   const box = await page.locator('.hr-filescreen .hfv-page').boundingBox();
   assert.ok(box.width > 400 && box.height > 250, `the page is big (${box.width}x${box.height})`);
   await shot(page, 'pdf-open');
@@ -145,6 +148,18 @@ test('a PDF dropped on the Hub opens over the board; Next and Back; Show on clas
   await page.click('#hr-panel [data-csec="library"] [data-hrfile]');
   await page.waitForSelector('.hr-filescreen .hfv-page', { timeout: 20000 });
   assert.match(await page.locator('.hr-filescreen .hr-fkept').innerText(), /In my library/);
+  // Remove (asked first): gone from My library, and off the class screen where it showed
+  await page.click('[data-hf="screen"]');
+  await page.waitForSelector('.hr-filescreen .hr-crlive');
+  await page.click('[data-hf="remove"]');
+  await page.waitForSelector('.ob-dialog', { timeout: 5000 });
+  assert.match(await page.locator('.ob-dialog').innerText(), /Remove “Fractions deck\.pdf”\?/);
+  await page.locator('.ob-dialog').getByRole('button', { name: 'Remove' }).click();
+  await page.waitForSelector('.hr-filescreen', { state: 'detached' });
+  const st = await page.evaluate(async cid => (await fetch(`/api/homeroom/${cid}/state`)).json(), cls.id);
+  assert.equal(st.present, null, 'off the class screen');
+  await drawer(page);
+  await page.waitForFunction(() => !document.querySelector('#hr-panel [data-csec="library"] [data-hrfile]'), null, { timeout: 15000 });
   assert.deepEqual(errors, []);
   await ctx.close();
 });

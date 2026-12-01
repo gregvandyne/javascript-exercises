@@ -7131,7 +7131,11 @@
       "close": "Sluiten",
       "back": "Terug",
       "next": "Volgende",
-      "pageOf": "Pagina {page} van {pages}"
+      "pageOf": "Pagina {page} van {pages}",
+      "remove": "Verwijderen",
+      "removeTitle": "‘{title}’ verwijderen?",
+      "removeText": "Het verdwijnt uit Mijn bibliotheek in elke klas, en van het klasscherm als het daar te zien is. Dit kan niet ongedaan worden gemaakt.",
+      "removed": "‘{title}’ verwijderd."
     }
   },
   "favorites": {

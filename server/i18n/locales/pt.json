@@ -7131,7 +7131,11 @@
       "close": "Fechar",
       "back": "Voltar",
       "next": "Próxima",
-      "pageOf": "Página {page} de {pages}"
+      "pageOf": "Página {page} de {pages}",
+      "remove": "Remover",
+      "removeTitle": "Remover “{title}”?",
+      "removeText": "Ele sai de Minha biblioteca em todas as turmas e da tela da turma, se estiver sendo mostrado lá. Não dá para desfazer.",
+      "removed": "“{title}” removido."
     }
   },
   "favorites": {

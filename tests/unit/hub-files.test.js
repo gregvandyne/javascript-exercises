@@ -148,6 +148,13 @@ test('shown on the class screen: the class\'s projector fetches it while it show
   assert.equal((await get(kid, `/api/homeroom/${A.id}/files/${file.id}`)).status, 404, 'a student\'s device never');
   await post(lane, `/api/homeroom/${A.id}/present`, { stop: true });
   assert.equal((await get(other, `/api/homeroom/${A.id}/files/${file.id}`)).status, 404, 'not shown: the owner only');
+  // removed while it shows: off the class screen too
+  const again = await (await upload(lane, A, PDF, 'Shown.pdf')).json();
+  await post(lane, `/api/homeroom/${A.id}/present`, { fileId: again.file.id });
+  assert.equal((await (await get(lane, `/api/homeroom/${A.id}/state`)).json()).present.file, again.file.id);
+  assert.equal((await post(lane, `/api/homeroom/${A.id}/files/${again.file.id}`, { action: 'remove' })).status, 200);
+  assert.equal((await (await get(lane, `/api/homeroom/${A.id}/state`)).json()).present, null, 'off the class screen');
+  assert.equal(q.get('SELECT present FROM homeroom_rooms WHERE class_id=?', A.id).present, '');
 });
 
 test('deleting the account takes the teacher\'s files with it', async () => {
