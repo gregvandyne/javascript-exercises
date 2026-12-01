@@ -714,7 +714,8 @@ function toolPage(req, res, next, page) {
     path, langKey: `${k}.h1`, title, description, main,
     here: { faq: '#faq' },
     seo: {
-      index: true, path, langs: seo.langsWithKey(`${k}.h1`), image: '/og/teachers.jpg', imageAlt: title,
+      // Its own share picture (scripts/og-images.js teachers-<slug>.jpg) when it has been made, else /teachers'.
+      index: true, path, langs: seo.langsWithKey(`${k}.h1`), image: fsOg(`teachers-${page.slug}`) ? `/og/teachers-${page.slug}.jpg` : '/og/teachers.jpg', imageAlt: title,
       jsonld: [seo.graph([
         { '@type': 'WebPage', '@id': url, url, name: title, description, inLanguage: req.locale, isPartOf: { '@id': seo.abs(req, '/#website') }, publisher: { '@id': seo.orgId(req) },
           audience: { '@type': 'EducationalAudience', educationalRole: 'teacher' }, ...(hero.ok() ? { primaryImageOfPage: seo.abs(req, hero.src) } : {}) },
