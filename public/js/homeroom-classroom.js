@@ -87,13 +87,15 @@ export function classRoom(ctx) {
     const small = ctx.phone();
     const bring = roomBtn('bring') ? db('bring', SVG.bring, phone ? tt('bringShort') : tt('bring'), '', `aria-label="${esc(tt('bring'))}"`) : '';
     const more = menu ? db('more', SVG.more, ctx.labels.more, menu.getAttribute('aria-expanded') === 'true' ? ' on' : '', `aria-haspopup="true" aria-expanded="${menu.getAttribute('aria-expanded') === 'true'}"`) : '';
-    const items = [handsItem(), bring, stepsItem(), ...(compact ? [] : [hub.signin, hub.projector]), more].filter(Boolean);
+    // (More is never in the part that can scroll sideways: it stays in view beside it, the staging recheck of #822
+    // found it cut off at 1024 with the drawer open)
+    const items = [handsItem(), bring, stepsItem(), ...(compact ? [] : [hub.signin, hub.projector])].filter(Boolean);
     const end = `<button type="button" class="hr-dockend hr-rdend" data-rd="end">${SVG.end}<span>${esc(small ? tt('endShort') : tt('endBack'))}</span></button>`;
     const pop = S.menu ? `<div class="hr-rdpop panel" role="menu">
         <button type="button" class="hr-rdmi" role="menuitem" data-rd="switch">${iconHtml('🔁', { size: 18 })} ${esc(tt('switchTool'))}</button>
         <a class="hr-rdmi" role="menuitem" href="/manipulatives#live/${esc(x.session)}" target="_blank" rel="noopener">${iconHtml('⤢', { size: 18 })} ${esc(tt('fullPage'))}</a>
         ${compact ? `${hub.signin ? `<button type="button" class="hr-rdmi" role="menuitem" data-hr="signin">${SVG.signin} ${esc(ctx.labels.signin)}</button>` : ''}<a class="hr-rdmi" role="menuitem" href="${esc(ctx.projectorHref)}" target="_blank" rel="noopener">${SVG.projector} ${esc(ctx.labels.projector)}</a>${phone ? `<button type="button" class="hr-rdmi" role="menuitem" data-hr="${ctx.live() ? 'end' : 'golive'}">${ctx.live() ? SVG.end : SVG.start} ${esc(ctx.live() ? ctx.labels.endClass : ctx.labels.startClass)}</button>` : ''}` : ''}</div>` : '';
-    return `${chip}<span class="hr-docksep" aria-hidden="true"></span><div class="hr-dockscroll">${items.join('')}</div><span class="hr-docksep" aria-hidden="true"></span>${phone ? '' : hub.cls}${end}${pop}`;
+    return `${chip}<span class="hr-docksep" aria-hidden="true"></span><div class="hr-dockscroll">${items.join('')}</div>${more}<span class="hr-docksep" aria-hidden="true"></span>${phone ? '' : hub.cls}${end}${pop}`;
   }
   function renderDock() {
     if (!S.dock || !S.x) return;
