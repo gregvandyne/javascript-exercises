@@ -12,6 +12,8 @@
 import { t, api, esc } from '/js/app.js';
 import { iconHtml } from '/js/icons.js';
 import { TOOLS as MANIP_TOOLS } from '/js/manip-data.js';
+import { hubBtnHtml, hubMenuHtml } from '/js/companion-assign.js';
+import { noteMade } from '/js/oomba-made.js';
 
 const L = (k, v) => t(`js.companion-tools.${k}`, v);
 const ic = (e, size = 18) => iconHtml(e, { size });
@@ -25,7 +27,7 @@ const TOOLS = MANIP_TOOLS.map(x => x.slug);
 const toolName = slug => (MANIP_TOOLS.find(x => x.slug === slug) || {}).name || slug;
 const ICON = { board: '🧮', sheet: '📐', test: '📝' };
 
-const S = { chat: null, picks: new Map(), told: new Map(), live: new Map(), items: new Map(), asked: new Set(), timer: null, skew: 0 };
+const S = { chat: null, picks: new Map(), told: new Map(), live: new Map(), items: new Map(), asked: new Set(), timer: null, skew: 0, pend: new Set(), made: new Set() };
 export const isKind = k => !!KINDS[k];
 /** The chat panel (oomba-chat.js mountChat), once mounted. */
 export function setChat(chat) {
@@ -158,7 +160,11 @@ function doneHtml(x, j, head) {
   const assign = `<button type="button" class="btn btn-sm" data-c="act" data-act="mkAssign" data-turn="${esc(x.id)}" data-v="${esc(j.id)}">${ic('🎒', 16)} ${esc(L('btn.assign'))}</button>`;
   const undo = `<button type="button" class="btn btn-sm btn-ghost" data-c="act" data-act="mkUndo" data-turn="${esc(x.id)}" data-v="${esc(j.id)}">↩ ${esc(L('btn.undo'))}</button>`;
   const line = `<p class="ocb-line">${ic('✓', 14)} ${esc(L('line', { n: it.version, count: it.n, keyed: it.keyed }))}</p>`;
-  return `<div class="oc-made ocb-game ocb-done mk-job mk-done" data-mk-done="${esc(j.id)}">${say}${head}${previewHtml(it)}${line}<div class="oc-acts">${open}${assign}${change}${undo}</div></div>`;
+  // The build card's grid (as an activity's, public/js/companion-build.js actsHtml): Open it across, then Open in Hub,
+  // Assign and Change as three tiles; Undo under them. Open in Hub's choices open under the grid (companion-assign.js).
+  const key = `${x.id}:${j.id}`;
+  const acts = `<div class="oc-acts ocb-acts">${open.replace('class="btn btn-sm', 'class="btn btn-sm ocb-main')}<div class="ocb-more ocb-n3">${hubBtnHtml(key)}${assign}${change}</div>${hubMenuHtml(key, { kind: it.kind, id: it.id })}<div class="mk-undo">${undo}</div></div>`;
+  return `<div class="oc-made ocb-game ocb-done mk-job mk-done" data-mk-done="${esc(j.id)}">${say}${head}${previewHtml(it)}${line}${acts}</div>`;
 }
 
 // ---------------------------------------------------------------- taps
@@ -203,6 +209,9 @@ export async function onAct(act, turn, btn) {
 async function poll() {
   if (!S.chat || document.hidden) return;
   for (const { j } of myJobs()) {
+    // a build that finished while this page watched it: the Hub's drawer shows it at once, New (public/js/oomba-made.js)
+    if (j.state === 'queued' || j.state === 'running') S.pend.add(j.id);
+    else if (j.state === 'done' && S.pend.has(j.id) && !S.made.has(j.id) && j.item && j.item.ok && j.item.id && (!j.mk || j.mk.mode !== 'change')) { S.made.add(j.id); noteMade(j.item.kind === 'board' ? 'board' : 'worksheet', j.item.id); }
     if (j.state === 'queued' || j.state === 'running') {
       try {
         const r = await api(`/api/companion/tools/job/${encodeURIComponent(j.id)}`, { background: true });

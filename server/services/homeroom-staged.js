@@ -17,6 +17,7 @@ import * as H from './homeroom.js';
 import * as HO from './homeroom-handouts.js';
 import * as HL from './homeroom-lessons.js';
 import * as games from './games.js';
+import * as F from './figures.js';
 import { codeOf } from './game-sets.js';
 import { freeToolAccess } from './teacher-tools.js';
 import { DEFAULT_GROUPS } from '../../public/js/homeroom-seats.js';
@@ -27,7 +28,7 @@ const fail = code => ({ ok: false, code });
 const json = (s, d) => { try { const v = JSON.parse(s); return v ?? d; } catch { return d; } };
 /** At most this many items on a teacher's desk (per class). */
 export const STAGED_MAX = 24;
-export const KINDS = ['game', 'lesson', 'tool'];
+export const KINDS = ['game', 'lesson', 'tool', 'sheet'];
 /** The tools a teacher can put on their desk to open (handing tools out comes next, as in the panel). */
 export const TOOLS = {
   manipulatives: { icon: '🧮', href: '/manipulatives', on: () => config.manipulatives },
@@ -65,6 +66,13 @@ function viewOf(u, x, locale, t) {
     return { id: x.id, kind: 'lesson', ref: l.id, pick: `L:${l.id}`, title: l.title, icon: g.icon || '📄', lesson: true,
       href: g.slug && set ? `/play/${encodeURIComponent(g.slug)}?chapter=${encodeURIComponent(set)}&lock=1` : null, code: set ? codeOf(set) : '' };
   }
+  // One of the teacher's own Figures worksheets ('sheet', docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec
+  // 2026)": Keep it for later from the chat's Open in Hub): kept for its owner only, picked again as W:<id>.
+  if (x.kind === 'sheet') {
+    const w = toolOk(u, 'figures') && x.by === u.id ? F.ownWorksheet(u, String(x.ref)) : null;
+    if (!w) return null;
+    return { id: x.id, kind: 'sheet', ref: w.id, pick: `W:${w.id}`, title: w.title || (t ? t('figures.sheet.untitled') : ''), icon: w.purpose === 'test' ? '📝' : '📐', href: `/figures/worksheets/${encodeURIComponent(w.id)}`, tool: true };
+  }
   // One Manipulatives tool ('manip:<slug>', docs/decisions.md "Homeroom: watching desks and the full catalog"): it opens
   // in the player over the board exactly as its own page does, and it can be handed out (services/homeroom-tools.js).
   const mt = /^manip:([a-z0-9-]{1,40})$/.exec(String(x.ref));
@@ -86,6 +94,7 @@ export function stagedFor(u, c, locale = 'en', t = null) {
 export function parsePick(pick) {
   const p = String(pick || '');
   if (p.startsWith('L:')) return { kind: 'lesson', ref: p.slice(2) };
+  if (p.startsWith('W:')) return { kind: 'sheet', ref: p.slice(2) };
   if (p.startsWith('T:')) return { kind: 'tool', ref: p.slice(2) };
   return { kind: 'game', ref: p };
 }
@@ -99,10 +108,10 @@ export function stage(u, c, { kind, ref, pick } = {}) {
   if (!KINDS.includes(want.kind) || !want.ref) return fail('badStage');
   const item = { id: `d${Math.random().toString(36).slice(2, 10)}`, kind: want.kind, ref: want.ref.slice(0, 64), by: u.id, at: now() };
   const view = viewOf(u, item, 'en', null);
-  if (!view) return fail(want.kind === 'lesson' ? 'noLesson' : want.kind === 'tool' ? 'badStage' : 'pickGame');
+  if (!view) return fail(want.kind === 'lesson' ? 'noLesson' : want.kind === 'tool' || want.kind === 'sheet' ? 'badStage' : 'pickGame');
   item.ref = view.ref;
   const list = storedOf(c.id);
-  const have = list.find(x => x.kind === item.kind && x.ref === item.ref && (item.kind !== 'lesson' || x.by === u.id));
+  const have = list.find(x => x.kind === item.kind && x.ref === item.ref && (!['lesson', 'sheet'].includes(item.kind) || x.by === u.id));
   if (have) return ok({ item: have, already: true });
   if (list.length >= STAGED_MAX) return fail('deskFull');
   write(c.id, [...list, item]);

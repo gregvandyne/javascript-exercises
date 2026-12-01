@@ -146,6 +146,7 @@ import { practiceTasks } from '../../public/js/manip-tasks.js';
 import * as NL from '../services/homeroom-look.js';
 import * as IN from '../services/homeroom-intro.js';
 import * as SETS from '../services/classlive-sets.js';
+import * as M from '../services/manipulatives.js';
 import * as LG from '../services/homeroom-livegame.js';
 import { offerFollowUp } from '../services/companion.js';
 import { companionPlanNote } from '../services/companion-settings.js';
@@ -288,18 +289,40 @@ function deskLists(req) {
   // hands out like a Manipulatives task, a graded class assignment that is done when every topic in it is mastered.
   const grammar = GLA.canAssignTo(u, req.homeroomClass) ? GLAB.bands().flatMap(b => GLAB.pathwaysOf(b.id).map(p => ({ id: `T:gl:${b.id}/${p.id}`, icon: '🔤', title: p.title, lang: 'en', band: b.id,
     grades: { from: b.id === 'k-2' ? 0 : Number(b.id.split('-')[0]), to: Number(b.id.split('-')[1]) }, sub: `grammar ${t('grammarLab.title')} ${t('grammarLab.band', { grades: b.grades })}`, n: p.topics.length }))) : [];
-  // My library (services/homeroom-library.js): what the teacher made that the Hub hands out, newest first
-  const library = HLIB.hubLibrary(u, req.homeroomClass, { t, locale: req.locale });
-  for (const x of library) if (x.subject && !subjects.some(y => y.key === x.subject)) delete x.subject;
-  // a saved board or a worksheet opens (the Hub can't hand one out); a quiz set ready to host is hosted live with the
-  // class, as under Live activities; one that isn't opens its page (docs/decisions.md "Hub: My library lists everything")
-  const ready = host ? new Set(SETS.listFor(u).mine.filter(x => x.ready).map(x => x.id)) : new Set();
-  for (const x of library) {
-    if (x.kind === 'quiz' && ready.has(x.ref)) x.live = `/live?set=${encodeURIComponent(`set:${x.ref}`)}&class=${cls}`;
-    else if (x.openHref) x.href = x.openHref;
-  }
+  const library = libraryFor(req, { subjects, host });
   return { mine, folders, shared, favorites, oomba, live, subjects, more, tools, tasks, figures, grammar, library };
 }
+/**
+ * My library's cards (services/homeroom-library.js), newest first, as the catalog shows them: the server's page and
+ * GET /api/homeroom/:id/library (a build the chat just made shows at once: docs/decisions.md "Chat: one Assign card,
+ * Open in Hub (1 Dec 2026)"). A quiz set ready to host is hosted live with the class; a saved board is picked like a
+ * teaching tool (B:<board>, its tool: Start with my class loads it, Hand out, Full page), a worksheet too (W:<sheet>:
+ * Show on my screen, Hand out, My desk), each where the teacher may use that tool here; anything else that can't be
+ * handed out opens its page (docs/decisions.md "Hub: My library lists everything").
+ */
+function libraryFor(req, { subjects = null, host = null } = {}) {
+  const u = req.user, t = req.t, c = req.homeroomClass, cls = encodeURIComponent(c.id);
+  const library = HLIB.hubLibrary(u, c, { t, locale: req.locale });
+  if (subjects) for (const x of library) if (x.subject && !subjects.some(y => y.key === x.subject)) delete x.subject;
+  const live = host === null ? liveOn() && liveCanHost(u) && !c.archived_at : host;
+  const ready = live ? new Set(SETS.listFor(u).mine.filter(x => x.ready).map(x => x.id)) : new Set();
+  const boards = freeToolAccess(u, config.manipulatives) === 'yes' && M.canHostClass(u, c), sheets = freeToolAccess(u, config.figures) === 'yes';
+  for (const x of library) {
+    if (x.kind === 'quiz' && ready.has(x.ref)) x.live = `/live?set=${encodeURIComponent(`set:${x.ref}`)}&class=${cls}`;
+    else if (x.kind === 'board' && boards && x.tool) { x.id = `B:${x.ref}`; x.full = x.openHref; }
+    else if (x.kind === 'worksheet' && sheets) { x.id = `W:${x.ref}`; x.full = x.openHref; }
+    else if (x.openHref) x.href = x.openHref;
+  }
+  return library;
+}
+/** My library's section of the catalog (catalogHtml, and the drawer's refresh: GET /api/homeroom/:id/library). */
+function librarySectionHtml(t, library, seeAll) {
+  const lib = (library || []).map(x => ({ ...x, lk: x.kind }));
+  return lib.length ? html`<section class="hr-csec" data-csec="library"><h2 class="hr-cap">${t('myLibrary.title')}</h2>${catGroup(t, 'library', html`📚 ${t('myLibrary.title')}`, lib, 'lib', x => x.kindLine)}${seeAll}</section>` : '';
+}
+const catCards = (t, list, k, kind) => html`<ul class="hr-items hr-cgrid">${list.map(x => row(t, x, k, typeof kind === 'function' ? kind(x) : kind))}</ul>`;
+const catGroup = (t, key, label, list, k, kind = '', { head = false } = {}) => (list.length ? html`<div class="hr-cgroup" data-cgroup="${key}"${head ? raw(' data-keephead') : ''}><h3 class="hr-csum"><span dir="auto">${label}</span><span class="hr-ccount" data-ccount>${list.length}</span></h3>${catCards(t, list, k, kind)}</div>` : '');
+const seeAllHtml = t => html`<button type="button" class="hr-seeall" data-cseeall hidden data-all="${t('homeroom.catalog.seeAll', { count: 2 }).replace('2', '{n}')}" data-fewer="${t('homeroom.catalog.fewer')}"></button>`;
 const gradeLabel = (t, g) => (!g ? '' : g.from === g.to ? (g.from ? t('learn.tab.gradeN', { n: g.from }) : t('learn.tab.gradeK')) : t('learn.grades', { from: g.from ? String(g.from) : 'K', to: g.to ? String(g.to) : 'K' }));
 const searchText = (...parts) => parts.filter(Boolean).join(' ').toLowerCase();
 /**
@@ -318,7 +341,7 @@ const row = (t, x, k, kindLine = '') => {
   // a card that opens its own page (My library's saved boards and worksheets). A saved board's tool and id are on it
   // (data-board, data-tool) for a later "Start on my board" beside Open.
   if (x.href) return html`<li${data}><a class="hr-item hr-ccard hr-opencard" href="${x.href}"${x.kind === 'board' ? raw(` data-board="${esc(x.ref)}" data-tool="${esc(x.tool || '')}"`) : ''}>${inner}<span class="hr-ctag">${t('myLibrary.act.open')}</span></a></li>`;
-  return html`<li${data}><button type="button" class="hr-item hr-give hr-ccard" data-hritem="${x.id}" data-icon="${x.icon}" aria-pressed="false">${inner}${x.mineOnly ? html`<span class="hr-ctag">${t('homeroom.catalog.myDeskOnly')}</span>` : ''}<span class="hr-ccheck" aria-hidden="true"></span></button></li>`;
+  return html`<li${data}><button type="button" class="hr-item hr-give hr-ccard" data-hritem="${x.id}" data-icon="${x.icon}"${x.tool && x.kind === 'board' ? raw(` data-tool="${esc(x.tool)}"`) : ''}${x.full ? raw(` data-full="${esc(x.full)}"`) : ''} aria-pressed="false">${inner}${x.mineOnly ? html`<span class="hr-ctag">${t('homeroom.catalog.myDeskOnly')}</span>` : ''}<span class="hr-ccheck" aria-hidden="true"></span></button></li>`;
 };
 /** A row of the panel's own short lists (Reading, Class flow): an item that hands out, or one that is used right away. */
 const plainRow = x => (!x.id ? html`<li class="hr-item hr-later"><span class="hr-ico" aria-hidden="true">${ico(x.icon, { size: 18 })}</span><span class="hr-itemt" dir="auto">${x.title}</span></li>`
@@ -332,9 +355,8 @@ const plainRow = x => (!x.id ? html`<li class="hr-item hr-later"><span class="hr
  */
 function catalogHtml(req, lists) {
   const t = req.t, L = lists;
-  const cards = (list, k, kind) => html`<ul class="hr-items hr-cgrid">${list.map(x => row(t, x, k, typeof kind === 'function' ? kind(x) : kind))}</ul>`;
-  const group = (key, label, list, k, kind = '', { head = false } = {}) => (list.length ? html`<div class="hr-cgroup" data-cgroup="${key}"${head ? raw(' data-keephead') : ''}><h3 class="hr-csum"><span dir="auto">${label}</span><span class="hr-ccount" data-ccount>${list.length}</span></h3>${cards(list, k, kind)}</div>` : '');
-  const seeAll = html`<button type="button" class="hr-seeall" data-cseeall hidden data-all="${t('homeroom.catalog.seeAll', { count: 2 }).replace('2', '{n}')}" data-fewer="${t('homeroom.catalog.fewer')}"></button>`;
+  const group = (key, label, list, k, kind = '', o = {}) => catGroup(t, key, label, list, k, kind, o);
+  const seeAll = seeAllHtml(t);
   const subjName = key => (key === 'more' ? t('homeroom.catalog.moreGames') : t(`learn.tab.subjects.${key}`));
   const gameKind = x => subjName(x.subject);
   const bySubject = [...L.subjects.map(x => group(`s-${x.key}`, html`${x.emoji} ${t(`learn.tab.subjects.${x.key}`)}`, L.oomba.filter(g => g.subject === x.key).map(g => ({ ...g, sub: t(`learn.tab.subjects.${g.subject}`) })), 'game', gameKind)),
@@ -378,7 +400,7 @@ function catalogHtml(req, lists) {
     ${L.live.length ? html`<section class="hr-csec" data-csec="live"><h2 class="hr-cap">${t('homeroom.catalog.live')}</h2>${group('live', html`📡 ${t('homeroom.catalog.liveLead')}`, L.live, 'live', liveKind)}${seeAll}</section>` : ''}
     ${L.tools.length || L.figures.length ? html`<section class="hr-csec" data-csec="tools"><h2 class="hr-cap" data-ctools>${t('homeroom.catalog.tools')}</h2>${byCat}${taskGroups}${L.figures.length ? group('figures', html`📐 ${t('homeroom.panel.figures')}`, L.figures, 'figures') : ''}${seeAll}</section>` : ''}
     ${(L.grammar || []).length ? html`<section class="hr-csec" data-csec="grammar"><h2 class="hr-cap">${t('grammarLab.title')}</h2>${glGroups}${seeAll}</section>` : ''}
-    ${lib.length ? html`<section class="hr-csec" data-csec="library"><h2 class="hr-cap">${t('myLibrary.title')}</h2>${group('library', html`📚 ${t('myLibrary.title')}`, lib, 'lib', x => x.kindLine)}${seeAll}</section>` : ''}
+    ${librarySectionHtml(t, L.library, seeAll)}
     <section class="hr-csec" data-csec="lessons"><h2 class="hr-cap">${t('homeroom.catalog.lessons')}</h2>
       ${L.mine.length ? group('mine', html`🧑‍🏫 ${t('homeroom.catalog.allMine')}`, L.mine, 'mine', lessonKind) : ''}
       ${L.folders.map((f, i) => group(`f-${i}`, html`📁 ${f.name}`, f.items, 'mine', lessonKind))}
@@ -640,6 +662,13 @@ router.post('/api/homeroom/:id/see', rateLimit('homeroom-see-t', 600, 3600e3), (
 // (lesson-new, 120 an hour). Errors that name a count (alreadyOnDesk) say how many desks.
 const HO_ERR = { pickGame: 'homeroom.errors.pickGame', publishFirst: 'homeroom.errors.publishFirst', badDate: 'homeroom.errors.badDate' };
 const hoFail = (req, res, r) => res.status(STATUS[r.code] || 400).json({ error: req.t(HO_ERR[r.code] || `homeroom.errors.${r.code}`, { count: r.count || 0, tool: r.tool || '' }), code: r.code });
+// My library's cards now (a build the chat just made: public/js/homeroom.js puts it first with a New tag): the cards'
+// markup from the same renderer as the page's, and what each is.
+router.get('/api/homeroom/:id/library', rateLimit('homeroom-state', 3000, 3600e3), (req, res) => {
+  if (req.hrRole !== 'teacher') return fail(req, res, 'notFound');
+  const items = libraryFor(req);
+  res.json({ items: items.map(x => ({ id: x.id, kind: x.kind, ref: x.ref || x.id.replace(/^[AP]:/, ''), title: x.title })), html: String(librarySectionHtml(req.t, items, seeAllHtml(req.t))) });
+});
 router.get('/api/homeroom/:id/handouts', rateLimit('homeroom-state', 3000, 3600e3), (req, res) => res.json(HO.boardView(req.homeroomClass, req.locale)));
 router.post('/api/homeroom/:id/handouts', rateLimit('lesson-new', 120, 3600e3), async (req, res) => {
   const x = body(req), c = req.homeroomClass;
@@ -653,7 +682,7 @@ router.post('/api/homeroom/:id/handouts', rateLimit('lesson-new', 120, 3600e3), 
   }
   // A Manipulatives tool (docs/decisions.md "Homeroom: watching desks and the full catalog"): its live room for the class.
   if (x.tool) {
-    const r = HT.handOutTool(req.user, c, { tool: String(x.tool), to, instructions: typeof x.instructions === 'string' ? x.instructions : '', board: x.board === true });
+    const r = HT.handOutTool(req.user, c, { tool: String(x.tool), to, instructions: typeof x.instructions === 'string' ? x.instructions : '', board: x.board === true, fromBoard: typeof x.fromBoard === 'string' && x.fromBoard ? x.fromBoard.slice(0, 40) : null });
     if (!r.ok) return hoFail(req, res, r);
     const title = (HT.boardList(c).find(y => y.id === r.item.id) || {}).title || '';
     const n = to && to.kind === 'all' ? H.studentsOf(c.id).length : HO.studentsFor(c, to).all.length;
