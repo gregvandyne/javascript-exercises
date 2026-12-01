@@ -127,11 +127,12 @@ const hubPick = new Map();   // key -> the class picked on its menu
 let hubList = null;          // the teacher's Hub classes ([{ id, name }]), once asked
 const pageClassOf = () => { try { const p = JSON.parse(document.body.dataset.oc || 'null'); return p && p.classId ? { id: p.classId, name: p.name || '' } : null; } catch { return null; } };
 const HUB_CHOICES = { sheet: ['show', 'hand', 'keep'], board: ['start', 'hand', 'full'], game: ['hand', 'live'] };
-const HUB_ICON = { show: '📺', hand: '🎒', keep: '📌', start: '✦', full: '⤢', live: '📡' };
+const HUB_ICON = { show: '📺', hand: '🎒', keep: '📌', start: '✦', full: '⤢', live: '📡', screen: '📺' };
 /** The button in a build card's grid ("Open in Hub", one line). */
 export const hubBtnHtml = key => `<button type="button" class="btn btn-sm ocb-hub${hubOpen.has(key) ? ' on' : ''}" data-hub="toggle" data-key="${esc(key)}" aria-expanded="${hubOpen.has(key)}">${ic('🏫', 16)} <span>${esc(L('hub.btn'))}</span></button>`;
 /** The choices under the grid, while open. item: { kind: 'sheet' | 'board' | 'game', id, live?, liveId? (a game's live
- *  version, hosted instead of it: one chat card per activity), noHand? (a live-only game: Host live only) } */
+ *  version, hosted instead of it: one chat card per activity), noHand? (a live-only game: Host live only), screen? (a
+ *  quiet game: Show on my screen only, id its slug) } */
 export function hubMenuHtml(key, item) {
   if (!hubOpen.has(key)) return '';
   const here = pageClassOf();
@@ -143,7 +144,8 @@ export function hubMenuHtml(key, item) {
   // (a game that can be live: Host live first, the reason Open in Hub is on an activity's card)
   // (an activity card's Host live, item.turn: the live setup in the chat itself, its own card, never the Hub's setup layer;
   // docs/decisions.md "Chat: live setup in the chat (1 Dec 2026)")
-  const hows = (item.kind === 'game' && item.live ? ['live', 'hand'] : HUB_CHOICES[item.kind]).filter(h => (h !== 'live' || item.live) && !(h === 'hand' && item.noHand));
+  // (a quiet game, a noise meter: Show on my screen only, its id the game's slug)
+  const hows = item.screen ? ['screen'] : (item.kind === 'game' && item.live ? ['live', 'hand'] : HUB_CHOICES[item.kind]).filter(h => (h !== 'live' || item.live) && !(h === 'hand' && item.noHand));
   return `<div class="oc-hubmenu" role="group" aria-label="${esc(L('hub.in', { class: cur.name }))}"><p class="oc-hubh">${ic('🏫', 16)} <b dir="auto">${esc(L('hub.in', { class: cur.name }))}</b></p>${menu}
     ${hows.map(h => `<button type="button" class="oc-hubc" ${h === 'live' && item.turn ? `data-c="act" data-act="hostLiveCard" data-turn="${esc(item.turn)}" data-v="${esc(`${item.liveId || item.id}|${cur.id}|${document.documentElement.lang || 'en'}`)}"` : 'data-hub="go"'} data-key="${esc(key)}" data-kind="${esc(item.kind)}" data-id="${esc(h === 'live' && item.liveId ? item.liveId : item.id)}" data-how="${h}" data-class="${esc(cur.id)}"><span class="oc-hubi" aria-hidden="true">${ic(HUB_ICON[h], 22)}</span><span class="oc-hubt"><b>${esc(L(`hub.${item.kind}.${h}`))}</b><span>${esc(L(`hub.${item.kind}.${h}Text`))}</span></span></button>`).join('')}</div>`;
 }

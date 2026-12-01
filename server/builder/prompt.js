@@ -281,6 +281,10 @@ export const CLASSROOM_RULES_FOCUS = `CLASSROOM RULES (every new game: a classro
   in the page's memory only, never saved or sent). A teacher's file or worksheet becomes content-list lines. Printing a
   worksheet, a class code or saving question sets is not for plain classroom games: a lesson that should print a
   worksheet or make practice questions is an Oomba Canvas lesson (the CANVAS RULES).
+- Never a "Who's playing? I'm a student / I'm a teacher" chooser: students open a game from their desk or an
+  assignment and must never be offered a teacher's path. A game that needs to know reads BRB.asStudent (true for a
+  signed-in student and for a game opened from a student's lesson step or Hub handout) and then shows only what
+  students do; a teacher's controls in a classroom activity are the kit's own (BRB.canTeach).
 - The shared block: a starter's <!--CLASSROOM_STYLE--> is already replaced by its <style id="oomba-classroom-style">
   block. Keep that block exactly as it is. A game you write with write_game puts the marker <!--CLASSROOM_STYLE--> on
   the line after its <title> and the platform puts in the current block when it saves. The game's own <style> comes

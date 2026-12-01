@@ -7101,7 +7101,9 @@
           "hand": "Distribuer",
           "handText": "Toute la classe, un groupe ou quelques bureaux.",
           "live": "Animer en direct",
-          "liveText": "Y jouer sur l’écran de la classe avec tout le monde."
+          "liveText": "Y jouer sur l’écran de la classe avec tout le monde.",
+          "screen": "Afficher sur mon écran",
+          "screenText": "Il s’ouvre sur votre écran dans le Hub et ne capte que le niveau sonore de la salle. Rien n’est enregistré."
         }
       }
     },
@@ -17748,7 +17750,10 @@
       "favorites": "Favoris",
       "hostLive": "Animer en direct",
       "myDeskOnly": "Mon pupitre",
-      "toolLessons": "{tool} : activités d'entraînement"
+      "toolLessons": "{tool} : activités d'entraînement",
+      "quiet": "Jeux du silence",
+      "quietTag": "Afficher sur mon écran",
+      "quietKind": "Sonomètre"
     },
     "multi": {
       "select": "Sélectionner"

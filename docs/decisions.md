@@ -20111,3 +20111,54 @@ already said so first", and the model restated it anyway.
   never volunteered. The scrub and the placeholders are unchanged.
 - No new strings. Tests: tests/unit/companion-lead-once.test.js (the owner's case, noWork, points in an empty class,
   answers in Spanish, German, Japanese and French, a turned-off activity, answers left untouched, every lead kind kept).
+
+## Games: a student never gets the teacher path (1 Dec 2026)
+
+Staging QA: a teacher handed Arithmetic Lab out from the Hub; the student's desk opened `/play/arithmetic-lab?lesson=…&in=hr`
+and the game landed on "Who's playing? I'm a student / I'm a teacher", so a signed-in student was offered the teacher's
+Set up. Root cause: the game chose its first screen from its own launch data only (a question set's link, or an
+Assign button's `mode=assign`); a plain handout or assignment of the game carries neither, and the frame told the game
+nothing about who was playing, so it always asked.
+- **The frame says so: `BRB.asStudent`** (docs/sdk.md "Who's playing"). routes/games.js sets `INIT.asStudent` for a
+  signed-in student (services/schools.js `isStudentViewer`: a school account, or a student of a school or a class who is
+  not staff anywhere, not a grown-up and did not sign up as a teacher), for any game opened from a student's lesson step
+  (an assignment, or a Hub handout: the play page's token carries `as`), for a game inside Homeroom (`?in=hr`) opened by
+  anyone who is not a teacher or a grown-up, and for the Studio's "As a student". A guest, a signed-out player, a teacher
+  (previewing too, the Hub's board included) and a family grown-up keep the chooser: for them it is a real question.
+- **The games with the chooser follow it.** Arithmetic Lab (tools/box-by-box), Algebra Builder (tools/algebra-builder)
+  and Time Master (tools/time-master) open at the student's own screen (a class code, or practising alone; Time Master's
+  title shows Levels and the class code, no Who's playing? and no I'm a teacher). Their navigation (lib/nav.svelte.ts;
+  Time Master's showEditor and showSheets) turns every teacher screen (the chooser, the activities list, the editor,
+  the set builder, My worksheets) into the student's screen, and the student's Back is gone when there is nothing
+  before it, so no button leads to the teacher's path. Every other game was walked: the "Make your own" games
+  (Crossword, Word Hunt, Atlas Quest, Flashcards, Typing Zoo) were already gated by `BRB.canMake` on the server, Mistake
+  Hunt's teacher tools by `BRB.proofAi`, and a classroom activity's by `BRB.canTeach`; Footy Tycoon's "Who's playing?" is
+  team names.
+- **The server agrees.** In those three games a student's `POST /api/games/:id/sets` and the "My worksheets" calls
+  answer 403 `notAllowed` (routes/games.js `CHOOSER_GAMES`), and `BRB.canSaveSet` is false for them; assigning was
+  already school staff only (`BRB.canAssign`, `mode=assign`).
+- **Guidance.** CLAUDE.md, the prompt's Assign cards line, the assign-game and hub-handout how-tos, the Builder's
+  prompt (no chooser of its own; BRB.asStudent), docs/sdk.md. Tests: tests/unit/student-path.test.js (the frame's flag,
+  the refusals), tests/unit/student-path-browser.test.js (each of the three games handed out from the Hub to a student,
+  in Chromium: the student's screen, never the teacher's; the chooser kept for a teacher and a signed-out player).
+
+## Hub: the quiet games on my screen (1 Dec 2026)
+
+The owner: "Just allow them to open any of the quiet games in the hub." The quiet games are the classroom noise meters
+(services/mic-games.js MIC_GAMES: Remi's Quiet Meadow, Quiet Bounce, Popcorn Hush). Assign stays as it is.
+- **In the Hub.** The Activities drawer lists them under Teaching tools, Quiet games, each with "Show on my screen"
+  (routes/homeroom.js deskLists `quiet`, the card `data-hrquiet`). A tap opens the game's own play page over the board in
+  the Hub's game layer (public/js/homeroom-player.js, `quiet:<slug>`), on the teacher's own screen: never handed out,
+  never on a student's device. Full screen is the play page's own; on the class screen, the teacher's Hub is what the
+  room sees (the projector view does not run it: a second screen would be a second microphone).
+- **The microphone stays where mic-games.js keeps it.** Only the play page listens, after the teacher's tap, for how loud
+  the room is, one number at a time to the game; nothing is recorded, stored or sent. The game frame inside stays opaque
+  with `microphone=()`, exactly as before. What changed is the Hub page's own header, for the class's teachers only:
+  `microphone=(self)` (mic-games.js MIC_POLICY), so it may pass the microphone on to the same-site play page in its game
+  layer (`allow="microphone"`); the Hub itself never asks for it. Teacher-plan teachers already had `microphone=(self)` on
+  the Hub (the chat's tap to speak); an aide's or a substitute's Hub page keeps the site's `microphone=()`.
+- **The chat.** A quiet game's card (searchGames `quiet`) has Open in Hub with one choice, Show on my screen (the
+  Open in Hub path's how `screen`: public/js/homeroom-use.js opens it in place or via ?use=game:<slug>:screen); still no
+  Hand out. The prompt and the hub-quiet how-to say so.
+- Tests: tests/unit/hub-quiet-browser.test.js (each of the three opens in the Hub's layer as its play page; the Hub's
+  header, the play page's and the game frame's: the microphone on the play page only; the chat card).

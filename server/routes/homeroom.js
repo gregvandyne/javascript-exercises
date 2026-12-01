@@ -144,6 +144,7 @@ import * as HW from '../services/homeroom-watch.js';
 import * as F from '../services/game-folders.js';
 import { SUBJECTS, SHELF_INFO, shelfGrades, CLASS_TOOLS } from '../learn.js';
 import { GAMES_META } from '../services/companion-games.js';
+import { MIC_GAMES, MIC_POLICY, micGame } from '../services/mic-games.js';
 import { openSubjects, slugHidden } from '../services/game-focus.js';
 import { liveGameOf } from '../live/live-games.js';
 import { TOOLS as MANIP_TOOLS, CATS as MANIP_CATS } from '../../public/js/manip-data.js';
@@ -307,9 +308,13 @@ function deskLists(req) {
   const grammar = GLA.canAssignTo(u, req.homeroomClass) ? GLAB.bands().flatMap(b => GLAB.pathwaysOf(b.id).map(p => ({ id: `T:gl:${b.id}/${p.id}`, icon: '🔤', title: p.title, lang: 'en', band: b.id,
     grades: { from: b.id === 'k-2' ? 0 : Number(b.id.split('-')[0]), to: Number(b.id.split('-')[1]) }, sub: `grammar ${t('grammarLab.title')} ${t('grammarLab.band', { grades: b.grades })}`, n: p.topics.length }))) : [];
   const library = libraryFor(req, { subjects, host });
+  // The quiet games (the classroom noise meters: services/mic-games.js MIC_GAMES; the owner, 1 Dec 2026: "Just allow
+  // them to open any of the quiet games in the hub"): opened on the teacher's own screen in the Hub's game layer, never
+  // handed out. Their play page listens there, as anywhere (the game frame never does).
+  const quiet = [...MIC_GAMES].map(slug => games.getGameBySlug(slug)).filter(g => g && micGame(g) && !slugHidden(g.slug)).map(g => ({ id: `Q:${g.slug}`, quiet: g.slug, icon: g.icon || '🤫', title: title(g), sub: `quiet noise meter classroom ${t('homeroom.catalog.quiet')}` }));
   // Upload from your computer (a teacher's own files: services/hub-files.js): the class's teachers, never an aide
   const upload = H.canUseClass(u, req.homeroomClass);
-  return { mine, folders, shared, favorites, oomba, live, subjects, more, tools, tasks, figures, grammar, library, upload };
+  return { mine, folders, shared, favorites, oomba, live, subjects, more, tools, tasks, figures, grammar, library, quiet, upload };
 }
 /**
  * My library's cards (services/homeroom-library.js), newest first, as the catalog shows them: the server's page and
@@ -355,6 +360,8 @@ const row = (t, x, k, kindLine = '') => {
   const g = x.grades || null, data = raw(` class="hr-cc" data-k="${k}"${x.lk ? ` data-lk="${esc(x.lk)}"` : ''} data-q="${esc(searchText(x.title, x.sub))}"${x.subject ? ` data-subject="${esc(x.subject)}"` : ''}${g ? ` data-gf="${g.from}" data-gt="${g.to}"` : ''}`);
   const line = [kindLine, g ? gradeLabel(t, g) : ''].filter(Boolean).join(' · ');
   const inner = html`<span class="hr-ico" aria-hidden="true">${ico(x.icon, { size: 28 })}</span><span class="hr-ctext"><span class="hr-itemt"${x.lang ? raw(` lang="${x.lang}"`) : ''} dir="auto">${x.title}</span>${line ? html`<span class="hr-ckind">${line}</span>` : ''}</span>`;
+  // a quiet game (a classroom noise meter): Show on my screen, in the Hub's game layer (public/js/homeroom.js)
+  if (x.quiet) return html`<li${data}><button type="button" class="hr-item hr-ccard hr-opencard" data-hrquiet="${x.quiet}" data-icon="${x.icon}">${inner}<span class="hr-ctag">${ico('📺', { size: 14 })} ${t('homeroom.catalog.quietTag')}</span></button></li>`;
   if (x.door) return html`<li${data}><button type="button" class="hr-item hr-ccard hr-livecard" data-hrdoor="${x.door}" data-icon="${x.icon}">${inner}<span class="hr-ctag">${ico('📡', { size: 14 })} ${t('homeroom.catalog.hostLive')}</span></button></li>`;
   if (x.live) return html`<li${data}><button type="button" class="hr-item hr-ccard hr-livecard" data-hrlive="${x.live}" data-icon="${x.icon}">${inner}<span class="hr-ctag">${ico('📡', { size: 14 })} ${t('homeroom.catalog.hostLive')}</span></button></li>`;
   // a teacher's own file kept in My library (services/hub-files.js): opens over the board (public/js/homeroom-files.js)
@@ -420,7 +427,7 @@ function catalogHtml(req, lists) {
     </div>
     ${L.oomba.length ? html`<section class="hr-csec" data-csec="games"><h2 class="hr-cap">${t('homeroom.catalog.games')}</h2>${bySubject}${seeAll}</section>` : ''}
     ${L.live.length ? html`<section class="hr-csec" data-csec="live"><h2 class="hr-cap">${t('homeroom.catalog.live')}</h2>${group('live', html`📡 ${t('homeroom.catalog.liveLead')}`, L.live, 'live', liveKind)}${seeAll}</section>` : ''}
-    ${L.tools.length || L.figures.length ? html`<section class="hr-csec" data-csec="tools"><h2 class="hr-cap" data-ctools>${t('homeroom.catalog.tools')}</h2>${byCat}${taskGroups}${L.figures.length ? group('figures', html`📐 ${t('homeroom.panel.figures')}`, L.figures, 'figures') : ''}${seeAll}</section>` : ''}
+    ${L.tools.length || L.figures.length || (L.quiet || []).length ? html`<section class="hr-csec" data-csec="tools"><h2 class="hr-cap" data-ctools>${t('homeroom.catalog.tools')}</h2>${byCat}${taskGroups}${L.figures.length ? group('figures', html`📐 ${t('homeroom.panel.figures')}`, L.figures, 'figures') : ''}${(L.quiet || []).length ? group('quiet', html`🤫 ${t('homeroom.catalog.quiet')}`, L.quiet, 'tool', t('homeroom.catalog.quietKind')) : ''}${seeAll}</section>` : ''}
     ${(L.grammar || []).length ? html`<section class="hr-csec" data-csec="grammar"><h2 class="hr-cap">${t('grammarLab.title')}</h2>${glGroups}${seeAll}</section>` : ''}
     ${librarySectionHtml(t, L.library, seeAll)}
     <section class="hr-csec" data-csec="lessons"><h2 class="hr-cap">${t('homeroom.catalog.lessons')}</h2>
@@ -439,6 +446,9 @@ function catalogHtml(req, lists) {
 
 router.get('/class/:id/hub', (req, res) => {
   const t = req.t, c = req.homeroomClass, u = req.user, aide = req.hrRole === 'aide';
+  // The class's teachers: this page may pass the microphone to a quiet game's own play page in its game layer ('self',
+  // never '*'; the game frame inside keeps microphone=(); docs/decisions.md "Hub: the quiet games on my screen").
+  if (req.hrRole === 'teacher') res.set('Permissions-Policy', MIC_POLICY);
   const room = H.roomOf(c.id);
   // The shared bar's Hub part (routes/homeroom-views.js; docs/decisions.md "Hub layout: rail, drawers and dock"): only
   // the day plan's Now pill (public/js/homeroom-plan.js) and the live status ("Live · 24 min · 22 of 24 here"). Every
