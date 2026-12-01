@@ -240,7 +240,9 @@ async function main() {
   await run('tool-figures', async () => { const { ctx, page } = await open(`/figures/worksheets/${ws.id}`); await page.waitForTimeout(3000); await snap(page, 'tool-figures'); await ctx.close(); });
   await run('tool-dash', async () => { const { ctx, page } = await open(`/class/${cls.id}/dashboard`, { time: MORNING }); await page.waitForTimeout(3000); await snap(page, 'tool-dash'); await ctx.close(); });
   await run('tool-library', async () => { const { ctx, page } = await open('/library'); await page.waitForTimeout(2500); await snap(page, 'tool-library'); await ctx.close(); });
-  await run('tool-build', async () => { const { ctx, page } = await open('/build'); await page.waitForTimeout(1500); await page.locator('text=New lesson').first().click().catch(() => {}); await page.waitForTimeout(3000); await snap(page, 'tool-build'); await ctx.close(); });
+  // The Builder's first step, "What are you making?" (routes/build-setup.js /build/new, what Teaching tools' "Build your
+  // own activity or lesson" opens): its kinds side by side, the first one picked.
+  await run('tool-build', async () => { const { ctx, page } = await open('/build/new'); await page.locator('.su-kind').first().waitFor(); await page.waitForTimeout(2500); await snap(page, 'tool-build'); await ctx.close(); });
   for (const s of ['atlas-quest', 'typing-zoo', 'mistake-hunt', 'crossword', 'brain-board', 'flashcards']) {
     await run('tool-' + s, async () => {
       const { ctx, page } = await open(`/g/${s}`);
