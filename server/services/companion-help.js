@@ -16,7 +16,7 @@ import { canUse as hubOn } from './homeroom.js';
 export const PAGES = Object.freeze({
   classes: '/teach?all=1',
   class: '/class/:class',
-  // a class's Hub (every teacher Homeroom lets in: docs/decisions.md "The Hub is free for every teacher"; Oomba itself is the Teacher plan's): its rail (Lessons, Assigned, Plan, Groups, Seats, Today, Supports) and
+  // a class's Hub (every teacher Homeroom lets in: docs/decisions.md "The Hub is free for every teacher"; Oomba itself is the Teacher plan's): its rail (Activities, Assigned, Plan, Groups, Seats, Today, Supports; Activities is search only) and
   // its dock (Start class, Sign-in code, Hands, End class...); docs/decisions.md "Hub layout: rail, drawers and dock"
   hub: '/class/:class/hub',
   classStudents: '/class/:class?tab=students',
@@ -136,6 +136,13 @@ export const HELP = Object.freeze({
     step('Tap {b:js.homeroom.hub.startClass} in the dock at the foot of the board: every desk is asked to come to the Hub.'),
     step('Students on shared devices sign in at /hr with the code: tap {b:js.homeroom.hub.signin} in the dock to show it.'),
     step('While class runs the dock has Hands, Pause screens, Bring to me, Look and Projector. When class is over, tap {b:js.homeroom.endClass} at the end of the dock.'),
+  ] },
+  // The Activities drawer (docs/decisions.md "Hub: the Lessons drawer is search only"): one search box, no filter chips
+  // and no grade menu; it finds by name, subject, grade and kind, every word together.
+  'hub-handout': { title: 'Find and hand out an activity in the Hub', need: 'class', when: 'hub', steps: [
+    step('Open {link}.', 'hub', 'your class\'s Hub'),
+    step('Tap {b:js.homeroom.hub.rail.lessons} on the rail. It has one search box and no filters: type a name, a subject (math), a grade (grade 3, 3rd or g3), or live, tools, my, board or lesson plan. Every word must match, like math grade 3. My library there has what you made: your activities, sets, lesson plans and quiz sets, and your saved boards and worksheets, which open with {b:myLibrary.act.open}.'),
+    step('Tap an activity, then a desk, a group or {b:js.homeroom.ho.wholeClass}, or drag it there. {b:homeroom.multi.select} picks several at once.'),
   ] },
   'hub-seats': { title: 'Arrange seats in the Hub', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),

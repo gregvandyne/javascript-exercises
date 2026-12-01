@@ -1,7 +1,7 @@
 // Homeroom: live games inside Homeroom, a simpler Find lessons, several at once, in a real browser (docs/decisions.md
 // "Homeroom: live games inside Homeroom, a simpler Find lessons"):
-//   - Find lessons: search first, one row of chips, cards in a grid in groups (Games, Live games, Teaching tools, then
-//     the teacher's lessons and lesson plans at the bottom), See all, a chip's grid, a tool's practice by tool; tap a
+//   - Find lessons: the search only (no chips), cards in a grid in groups (Games, Live games, Teaching tools, then
+//     the teacher's lessons and lesson plans at the bottom), See all, a search's grid, a tool's practice by tool; tap a
 //     card then a desk hands it out; on a phone the sheet, and a finger still drags a card onto a desk (390);
 //   - several at once: Select, three cards, Hand out to a group: all three on those desks in the order picked (laptop and
 //     390); a selection dragged onto a desk goes there with the defaults;
@@ -112,22 +112,17 @@ const cardsOf = sid => { const v = HO.boardView(cls); return (v.desks[sid] || []
 const visibleTitles = (page, sel) => page.$$eval(`${sel} .hr-cc:not([hidden]) .hr-itemt`, l => l.filter(x => x.offsetParent).map(x => ({ r: x.getBoundingClientRect(), t: x.textContent.trim() })).sort((a, b) => Math.round(a.r.top / 20) - Math.round(b.r.top / 20) || a.r.left - b.r.left).map(x => x.t));
 
 // ---------------------------------------------------------------- Find lessons
-test('Find lessons: search first, chips that wrap, cards in groups (Games, Live, Teaching tools, then lessons), See all, a chip, tap a card then a desk', { timeout: 280000 }, async t => {
+test('Find lessons: the search only, cards in groups (Games, Live, Teaching tools, then lessons), See all, a search, tap a card then a desk', { timeout: 280000 }, async t => {
   if (skip) return t.skip(skip);
   const T = await open(teacher, board(), LAPTOP);
   await T.page.waitForSelector('.hr-desk[data-sid]');
   const P = '#hr-panel';
-  // the order, top to bottom: search, chips, then Games, Live games, Teaching tools, lessons and lesson plans
+  // the order, top to bottom: the search, then Games, Live games, Teaching tools, lessons and lesson plans
   const order = await T.page.$$eval(`${P} [data-catalog] > *`, l => l.map(x => x.dataset.csec || (x.matches('.hr-cfind') ? 'find' : '')).filter(Boolean));
   assert.deepEqual(order, ['find', 'games', 'live', 'tools', 'lessons']);
   assert.match(await T.page.textContent(`${P} [data-csec="games"] .hr-cap`), /^Activities$/);
-  // the chips wrap, never cut off (the Lessons drawer; docs/decisions.md "Hub layout: rail, drawers and dock"): All,
-  // Games, the subjects (Typing, not Coding), Live games...
-  const chips = await T.page.$$eval(`${P} .hr-csubjects [data-csubj]:not([hidden])`, l => l.map(x => x.textContent.trim()));
-  for (const c of ['All', 'Activities', 'Words', 'Typing', 'Live activities', 'Teaching tools', 'Lesson plans']) assert.ok(chips.some(x => x.endsWith(c)), `chip ${c}: ${chips}`);
-  assert.ok(!chips.some(x => /Coding/.test(x)), 'Typing Zoo is under Typing');
-  const cut = await T.page.$eval(`${P} .hr-csubjects`, el => { const r = el.getBoundingClientRect(); return [...el.querySelectorAll('[data-csubj]:not([hidden])')].filter(c => { const b = c.getBoundingClientRect(); return b.left < r.left - 1 || b.right > r.right + 1; }).length; });
-  assert.equal(cut, 0, 'every chip whole');
+  // no filter chips and no grade menu (docs/decisions.md "Hub: the Lessons drawer is search only")
+  assert.equal(await T.page.locator(`${P} [data-csubj], ${P} [data-cg]`).count(), 0, 'the search only');
   // cards: an icon, a name, what it is; nothing to expand; empty groups are not there (no "Lessons you build show here")
   assert.match(await T.page.textContent(`${P} [data-cgroup="s-typing"] .hr-ckind`), /Typing · Grades 1/);
   assert.equal(await T.page.locator(`${P} .hr-empty`).count(), 0);
@@ -141,14 +136,19 @@ test('Find lessons: search first, chips that wrap, cards in groups (Games, Live,
   await T.page.click(`${g0} [data-cseeall]`);
   assert.ok((await visibleTitles(T.page, g0)).length > 4, 'See all');
   await T.page.waitForTimeout(200); await shot(T.page, 'find-1366');
-  // a chip: one grid of what fits, no group headers
-  await T.page.click(`${P} [data-csubj="live"]`);
+  // a kind searched: one grid of what fits, no group headers
+  await T.page.fill('#hr-cq', 'live');
   const live = await visibleTitles(T.page, P);
   assert.ok(live.includes('Brain Board') && live.includes('Would You Rather Live') && !live.includes('Sum Racer'), `live: ${live}`);
-  await T.page.click(`${P} [data-csubj="tools"]`);
+  await T.page.fill('#hr-cq', 'tools');
   const tools = await visibleTitles(T.page, P);
   assert.ok(tools.includes('Base Ten Blocks') && !tools.includes('Sum Racer'));
-  await T.page.click(`${P} [data-csubj=""]`);
+  // Typing Zoo is under Typing, not Coding
+  await T.page.fill('#hr-cq', 'typing');
+  assert.ok((await visibleTitles(T.page, P)).includes('Typing Zoo'));
+  await T.page.fill('#hr-cq', 'coding');
+  assert.ok(!(await visibleTitles(T.page, P)).includes('Typing Zoo'));
+  await T.page.fill('#hr-cq', '');
   // search: a tool, then its practice (by tool, then task)
   await T.page.fill('#hr-cq', 'base ten');
   const found = await visibleTitles(T.page, P);
@@ -161,9 +161,11 @@ test('Find lessons: search first, chips that wrap, cards in groups (Games, Live,
   assert.match(await T.page.locator('#sheet-title').innerText(), /Sudoku for Cleo/);
   await T.page.click('.hr-giveok'); await T.page.waitForSelector('.toast');
   assert.ok(cardsOf(cleo.id).some(x => x.title === 'Sudoku'));
-  // recently handed out: Recent shows it, and it is first in its group next time
+  // recently handed out: it is first in its group next time, and a search for "recent" finds it
   await T.page.reload(); await T.page.waitForSelector('.hr-desk[data-sid]');
-  assert.equal(await T.page.isVisible(`${P} [data-csubj="recent"]`), true);
+  await T.page.fill('#hr-cq', 'recent');
+  assert.ok((await visibleTitles(T.page, P)).includes('Sudoku'), 'recent');
+  await T.page.fill('#hr-cq', '');
   const firstGame = (await visibleTitles(T.page, `${P} [data-csec="games"]`))[0];
   assert.equal(firstGame, 'Sudoku', 'the one used last comes first');
   assert.ok(await sideways(T.page) <= 0);
@@ -174,7 +176,7 @@ test('Find lessons: search first, chips that wrap, cards in groups (Games, Live,
   await T.ctx.close();
 });
 
-test('Find lessons on a phone (390): the sheet, chips in one row, cards in a grid; a tap then a desk; a finger drags a card onto a desk', { timeout: 280000 }, async t => {
+test('Find lessons on a phone (390): the sheet, the search only, cards in a grid; a tap then a desk; a finger drags a card onto a desk', { timeout: 280000 }, async t => {
   if (skip) return t.skip(skip);
   const T = await open(teacher, board(), PHONE, { touch: true });
   await T.page.waitForSelector('.hr-desk[data-sid]');
@@ -183,8 +185,7 @@ test('Find lessons on a phone (390): the sheet, chips in one row, cards in a gri
   await T.page.locator('[data-hr="catalog"]').tap();
   await T.page.waitForSelector('.hr-csheet [data-cq]');
   const S = '.hr-csheet';
-  const rowH = await T.page.$eval(`${S} .hr-csubjects`, el => el.getBoundingClientRect().height);
-  assert.ok(rowH < 52, `one row of chips (${rowH})`);
+  assert.equal(await T.page.locator(`${S} [data-csubj], ${S} [data-cg]`).count(), 0, 'no chips or grade menu');
   // two cards side by side, each a big target
   const [a, b] = await T.page.$$eval(`${S} [data-cgroup="m-0"] .hr-cc:not([hidden]) .hr-ccard`, l => l.slice(0, 2).map(x => { const r = x.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; }));
   assert.ok(Math.abs(a.y - b.y) < 2 && b.x > a.x, 'two in a row');
@@ -307,7 +308,7 @@ test('Brain Board hosted from Homeroom: the layer, the class already chosen, the
   const T = await open(teacher, board(), LAPTOP);
   await T.page.waitForSelector('.hr-desk[data-sid]');
   const url0 = T.page.url();
-  await T.page.click('#hr-panel [data-csubj="live"]');
+  await T.page.fill('#hr-panel [data-cq]', 'live');
   await T.page.click('#hr-panel [data-hrlive*="mode=board"]');
   await T.page.waitForSelector('.hr-liveplayer:not([hidden]) .hr-liveframe');
   await inFrame(T.page);
@@ -408,7 +409,7 @@ test('Would You Rather Live from the ⋯ menu-free catalog on a phone; a desk on
   await T.page.evaluate(() => { const b = document.querySelector('[data-hr="catalog"]'), p = document.getElementById('hr-panel'); p.scrollLeft = b.offsetLeft - 20; });
   await T.page.evaluate(() => { const b = document.querySelector('#hr-rail [data-hrrail="lessons"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });   // (the rail's Lessons drawer first)
   await T.page.locator('[data-hr="catalog"]').tap();
-  await T.page.locator('.hr-csheet [data-csubj="live"]').tap();
+  await T.page.fill('.hr-csheet [data-cq]', 'live');
   await T.page.locator('.hr-csheet [data-hrlive*="mode=wyr"]').tap();
   await T.page.waitForSelector('.hr-liveplayer:not([hidden]) .hr-liveframe');
   assert.equal(await T.page.locator('.hr-csheet').count(), 0, 'the sheet closed');
@@ -476,7 +477,7 @@ test('the invite on phones (390): nobody is moved; a banner with Join for as lon
   await T.page.evaluate(() => { const b = document.querySelector('[data-hr="catalog"]'), p = document.getElementById('hr-panel'); p.scrollLeft = b.offsetLeft - 20; });
   await T.page.evaluate(() => { const b = document.querySelector('#hr-rail [data-hrrail="lessons"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });   // (the rail's Lessons drawer first)
   await T.page.locator('[data-hr="catalog"]').tap();
-  await T.page.locator('.hr-csheet [data-csubj="live"]').tap();
+  await T.page.fill('.hr-csheet [data-cq]', 'live');
   await T.page.locator('.hr-csheet [data-hrlive*="mode=board"]').tap();
   await T.page.waitForSelector('.hr-liveplayer:not([hidden]) .hr-liveframe');
   await startFromLanding(T.page);
@@ -617,7 +618,7 @@ test('every Live games card opens the game\'s own board while the class joins, n
     await T.page.evaluate(() => { const b = document.querySelector('[data-hr="catalog"]'), p = document.getElementById('hr-panel'); p.scrollLeft = b.offsetLeft - 20; });
     await T.page.evaluate(() => { const b = document.querySelector('#hr-rail [data-hrrail="lessons"]'); if (b && b.getAttribute('aria-pressed') !== 'true') b.click(); });   // (the rail's Lessons drawer first)
     await T.page.locator('[data-hr="catalog"]').tap();
-    await T.page.locator('.hr-csheet [data-csubj="live"]').tap();
+    await T.page.fill('.hr-csheet [data-cq]', 'live');
     await T.page.locator(`.hr-csheet [data-hrlive*="mode=${mode}"]`).tap();
     await T.page.waitForSelector('.hr-liveplayer:not([hidden]) .hr-liveframe');
     await startFromLanding(T.page);

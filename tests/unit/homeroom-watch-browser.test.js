@@ -211,14 +211,14 @@ test('the catalog: search, subjects and grade on a laptop, the phone\'s sheet; a
   await T.page.waitForTimeout(300);
   await shot(T.page, 'catalog-search-1366');
   await T.page.fill('#hr-cq', '');
-  await T.page.click('[data-csubj="words"]');
+  // (no chips or grade menu: the search finds by subject and grade too)
+  await T.page.fill('#hr-cq', 'words');
   const words = await T.page.$$eval('#hr-panel .hr-items > li:not([hidden]) .hr-itemt', l => l.map(x => x.textContent.trim()));
   assert.ok(words.includes('Word Hunt') && !words.includes('Sum Racer'));
-  await T.page.click('[data-csubj=""]');
-  await T.page.selectOption('#hr-cg', '0');
+  await T.page.fill('#hr-cq', 'kindergarten');
   const k = await T.page.$$eval('#hr-panel [data-cgroup^="s-"] .hr-items > li:not([hidden]) .hr-itemt', l => l.map(x => x.textContent.trim()));
   assert.ok(!k.includes('Atlas Quest') && !k.includes('Sum Racer'), `Kindergarten: ${k}`);
-  await T.page.selectOption('#hr-cg', '');
+  await T.page.fill('#hr-cq', '');
   // a tool from the catalog to Whole class (the sheet: the teacher's words)
   await T.page.fill('#hr-cq', 'color tiles');
   await T.page.click('[data-hritem="T:manip:color-tiles"]');

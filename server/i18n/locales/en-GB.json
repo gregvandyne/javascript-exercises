@@ -1293,7 +1293,8 @@
   },
   "homeroom": {
     "catalog": {
-      "favorites": "Favourites"
+      "favorites": "Favourites",
+      "none": "No activities match. Try a name, a subject like Maths, a grade like Grade 3, or words like live, tools, my or lesson plan."
     }
   },
   "study": {

@@ -232,8 +232,8 @@ export { homeroomTabs } from './homeroom-views.js';
 //   - Teaching tools: every Manipulatives tool, by its category (services/homeroom-tools.js: the tool's own live room),
 //     and Figures (a teacher's worksheet maker: on My desk to open; its worksheets reach students as a lesson plan);
 //   - My lesson plans and Reading as before (public/js/homeroom-lessons.js, the Story Library).
-// One search box over all of it and the subject chips and grade of Find Oomba lessons; on a phone the bottom strip opens
-// the same catalog in a sheet (public/js/homeroom-catalog.js).
+// One search box over all of it (title, subject, grade and kind words; no chips or grade menu); on a phone the bottom
+// strip opens the same catalog in a sheet (public/js/homeroom-catalog.js).
 const gradeNum = g => (g === 'K' ? 0 : Number(g));
 const gradesOf = str => { const m = /^(K|\d)\s*-\s*(K|\d)$/.exec(String(str || '')); return m ? { from: gradeNum(m[1]), to: gradeNum(m[2]) } : null; };
 function deskLists(req) {
@@ -288,6 +288,13 @@ function deskLists(req) {
   // My library (services/homeroom-library.js): what the teacher made that the Hub hands out, newest first
   const library = HLIB.hubLibrary(u, req.homeroomClass, { t, locale: req.locale });
   for (const x of library) if (x.subject && !subjects.some(y => y.key === x.subject)) delete x.subject;
+  // a saved board or a worksheet opens (the Hub can't hand one out); a quiz set ready to host is hosted live with the
+  // class, as under Live activities; one that isn't opens its page (docs/decisions.md "Hub: My library lists everything")
+  const ready = host ? new Set(SETS.listFor(u).mine.filter(x => x.ready).map(x => x.id)) : new Set();
+  for (const x of library) {
+    if (x.kind === 'quiz' && ready.has(x.ref)) x.live = `/live?set=${encodeURIComponent(`set:${x.ref}`)}&class=${cls}`;
+    else if (x.openHref) x.href = x.openHref;
+  }
   return { mine, folders, shared, favorites, oomba, live, subjects, more, tools, tasks, figures, grammar, library };
 }
 const gradeLabel = (t, g) => (!g ? '' : g.from === g.to ? (g.from ? t('learn.tab.gradeN', { n: g.from }) : t('learn.tab.gradeK')) : t('learn.grades', { from: g.from ? String(g.from) : 'K', to: g.to ? String(g.to) : 'K' }));
@@ -295,9 +302,9 @@ const searchText = (...parts) => parts.filter(Boolean).join(' ').toLowerCase();
 /**
  * One card of the catalog (docs/decisions.md "Homeroom: live games inside Homeroom, a simpler Find lessons"): its icon
  * big, its name (two lines at most), and a short line saying what it is and for which grades. k: what kind it is (game,
- * live, tool, task, figures, mine), which the filter chips read. A card that hands out is a [data-hritem] button (tap
- * it, then a desk; or drag it there; in Select mode, tap several); a live game is a [data-hrlive] button that hosts it
- * in a layer over the board (public/js/homeroom-livegame.js).
+ * live, tool, task, figures, mine, lib, grammar), which the search reads with the card's subject and grades. A card
+ * that hands out is a [data-hritem] button (tap it, then a desk; or drag it there; in Select mode, tap several); a live
+ * game is a [data-hrlive] button that hosts it in a layer over the board (public/js/homeroom-livegame.js).
  */
 const row = (t, x, k, kindLine = '') => {
   const g = x.grades || null, data = raw(` class="hr-cc" data-k="${k}"${x.lk ? ` data-lk="${esc(x.lk)}"` : ''} data-q="${esc(searchText(x.title, x.sub))}"${x.subject ? ` data-subject="${esc(x.subject)}"` : ''}${g ? ` data-gf="${g.from}" data-gt="${g.to}"` : ''}`);
@@ -305,17 +312,20 @@ const row = (t, x, k, kindLine = '') => {
   const inner = html`<span class="hr-ico" aria-hidden="true">${ico(x.icon, { size: 28 })}</span><span class="hr-ctext"><span class="hr-itemt"${x.lang ? raw(` lang="${x.lang}"`) : ''} dir="auto">${x.title}</span>${line ? html`<span class="hr-ckind">${line}</span>` : ''}</span>`;
   if (x.door) return html`<li${data}><button type="button" class="hr-item hr-ccard hr-livecard" data-hrdoor="${x.door}" data-icon="${x.icon}">${inner}<span class="hr-ctag">${ico('📡', { size: 14 })} ${t('homeroom.catalog.hostLive')}</span></button></li>`;
   if (x.live) return html`<li${data}><button type="button" class="hr-item hr-ccard hr-livecard" data-hrlive="${x.live}" data-icon="${x.icon}">${inner}<span class="hr-ctag">${ico('📡', { size: 14 })} ${t('homeroom.catalog.hostLive')}</span></button></li>`;
+  // a card that opens its own page (My library's saved boards and worksheets). A saved board's tool and id are on it
+  // (data-board, data-tool) for a later "Start on my board" beside Open.
+  if (x.href) return html`<li${data}><a class="hr-item hr-ccard hr-opencard" href="${x.href}"${x.kind === 'board' ? raw(` data-board="${esc(x.ref)}" data-tool="${esc(x.tool || '')}"`) : ''}>${inner}<span class="hr-ctag">${t('myLibrary.act.open')}</span></a></li>`;
   return html`<li${data}><button type="button" class="hr-item hr-give hr-ccard" data-hritem="${x.id}" data-icon="${x.icon}" aria-pressed="false">${inner}${x.mineOnly ? html`<span class="hr-ctag">${t('homeroom.catalog.myDeskOnly')}</span>` : ''}<span class="hr-ccheck" aria-hidden="true"></span></button></li>`;
 };
 /** A row of the panel's own short lists (Reading, Class flow): an item that hands out, or one that is used right away. */
 const plainRow = x => (!x.id ? html`<li class="hr-item hr-later"><span class="hr-ico" aria-hidden="true">${ico(x.icon, { size: 18 })}</span><span class="hr-itemt" dir="auto">${x.title}</span></li>`
   : html`<li><button type="button" class="hr-item hr-give" data-hritem="${x.id}" data-icon="${x.icon}" aria-pressed="false"><span class="hr-ico" aria-hidden="true">${ico(x.icon, { size: 18 })}</span><span class="hr-itemt" dir="auto">${x.title}</span></button></li>`);
 /**
- * The catalog's markup: search first, a grade, one row of filter chips that scrolls sideways (All, Recent, Games, each
- * subject, Live games, Teaching tools, My lessons, Lesson plans), Select (several at once), then the cards. With All on,
- * the cards are in groups under plain headers (Games by subject, Live games, Teaching tools by category and each tool's
- * practice, then the teacher's own lessons and lesson plans at the bottom), each showing its first few with See all;
- * a chip or a search shows one grid of what fits. Empty groups are never shown; a Build a lesson card ends the list.
+ * The catalog's markup: the search box and Select (several at once), then the cards; no filter chips and no grade menu
+ * (the search finds by title, subject, grade and kind). With nothing searched, the cards are in parts under plain
+ * headers (Activities by subject, Live activities, Teaching tools by category and each tool's practice, then the
+ * teacher's own activities and lesson plans at the bottom), each showing its first few with See all; a search shows one
+ * grid of what fits. Empty groups are never shown; a Build an activity card ends the list.
  */
 function catalogHtml(req, lists) {
   const t = req.t, L = lists;
@@ -336,23 +346,28 @@ function catalogHtml(req, lists) {
   const glGroups = glBands.map(bid => group(`gl-${bid}`, html`🔤 ${t('grammarLab.band', { grades: (GLAB.band(bid) || {}).grades || bid })}`, L.grammar.filter(x => x.band === bid), 'grammar', x => t('homeroom.catalog.kind.grammar', { count: x.n }), { head: true }));
   const lib = (L.library || []).map(x => ({ ...x, lk: x.kind }));
   const total = lib.length + (L.grammar || []).length + L.mine.length + L.oomba.length + L.tools.length + L.tasks.length + L.figures.length + L.favorites.length + L.folders.reduce((n, f) => n + f.items.length, 0) + L.shared.reduce((n, f) => n + f.items.length, 0);
-  const hasMine = lib.length || L.mine.length || L.folders.length || L.shared.length || L.favorites.length;
-  const chips = [{ key: '', label: t('learn.tab.subjects.all') }, { key: 'recent', label: t('homeroom.catalog.recent'), emoji: '🕘', hidden: true },
-    ...(L.oomba.length ? [{ key: 'games', label: t('homeroom.catalog.games'), emoji: '🎮' }] : []),
-    ...L.subjects.map(x => ({ key: x.key, label: t(`learn.tab.subjects.${x.key}`), emoji: x.emoji })),
-    ...(L.live.length ? [{ key: 'live', label: t('homeroom.catalog.live'), emoji: '📡' }] : []),
-    ...(L.tools.length ? [{ key: 'tools', label: t('homeroom.catalog.tools'), emoji: '🧮' }] : []),
-    ...((L.grammar || []).length ? [{ key: 'grammar', label: t('grammarLab.title'), emoji: '🔤' }] : []),
-    ...(hasMine ? [{ key: 'mine', label: t('homeroom.catalog.mine'), emoji: '🧑‍🏫' }] : []),
-    { key: 'plans', label: t('homeroom.catalog.plans'), emoji: '📄' }];
-  return html`<div class="hr-catalog" data-catalog>
+  // The search box is the only filter (docs/decisions.md "Hub: the Lessons drawer is search only"): beside a card's own
+  // words (title and data-q), each query word may name what kind it is, its subject or a grade. The words for each
+  // kind, in English and the page's language, ride on the catalog (data-ckw); public/js/homeroom-catalog.js reads them.
+  const subjWords = Object.fromEntries([...L.subjects.map(x => [x.key, `${x.key} ${t(`learn.tab.subjects.${x.key}`)}`]), ['more', t('homeroom.catalog.moreGames')]]);
+  const gameWords = `activity activities game games ${t('homeroom.catalog.games')} ${lessonKind}`;
+  const mineWords = `my mine own ${t('homeroom.catalog.mine')} ${t('homeroom.catalog.allMine')} ${t('myLibrary.title')}`;
+  const planWords = `lesson plan plans ${t('homeroom.catalog.plans')} ${t('homeroom.panel.myLessons')}`;
+  const toolWords = `teaching tools tool manipulatives ${t('homeroom.catalog.tools')} ${t('homeroom.catalog.kind.tool')}`;
+  const libWords = { game: `${mineWords} ${gameWords}`, activity: `${mineWords} ${gameWords} set sets ${t('myLibrary.types.activities')}`, plan: `${mineWords} ${planWords}`,
+    board: `${mineWords} board boards ${t('myLibrary.types.boards')} manipulatives ${t('homeroom.catalog.kind.tool')}`,
+    worksheet: `${mineWords} worksheet worksheets test tests figures ${t('myLibrary.types.worksheets')}`,
+    quiz: `${mineWords} quiz quizzes quiz set live ${t('myLibrary.types.quizzes')}` };
+  const kw = { subj: subjWords, game: gameWords, mine: mineWords, lib: libWords, plan: planWords,
+    live: `live ${t('homeroom.catalog.live')} ${t('homeroom.catalog.kind.live')} ${t('homeroom.catalog.hostLive')}`,
+    tool: toolWords, task: `${toolWords} practice ${t('homeroom.catalog.kind.practice')}`, figures: toolWords,
+    grammar: `grammar ${t('grammarLab.title')} ${t('homeroom.catalog.kind.grammar', { count: 1 })}`,
+    recent: `recent ${t('homeroom.catalog.recent')}` };
+  return html`<div class="hr-catalog" data-catalog data-ckw="${JSON.stringify(kw)}" data-cgrade="${t('learn.tab.gradeN', { n: '{n}' })}" data-cgradek="${t('learn.tab.gradeK')}">
     <div class="hr-cfind" role="search">
       <label class="sr-only" for="hr-cq">${t('homeroom.catalog.search')}</label>
       <input class="input hr-cq" id="hr-cq" type="search" data-cq placeholder="${t('homeroom.catalog.search')}" autocomplete="off">
-      <div class="hr-cfrow"><label class="sr-only" for="hr-cg">${t('learn.tab.grade')}</label>
-        <select class="input hr-cg" id="hr-cg" data-cg>${[['', t('learn.tab.gradeAny')], ...['K', '1', '2', '3', '4', '5', '6', '7', '8'].map(g => [String(gradeNum(g)), g === 'K' ? t('learn.tab.gradeK') : t('learn.tab.gradeN', { n: g })])].map(([v, l]) => html`<option value="${v}">${l}</option>`)}</select>
-        <button type="button" class="chip hr-cselect" data-cselect aria-pressed="false">${ico('☑️', { size: 14 })} ${t('homeroom.multi.select')}</button></div>
-      <div class="hr-csubjects" role="group" aria-label="${t('homeroom.catalog.filters')}">${chips.map(x => html`<button type="button" class="chip hr-csubj${x.key ? '' : ' on'}" data-csubj="${x.key}" aria-pressed="${x.key ? 'false' : 'true'}"${x.hidden ? raw(' hidden') : ''}>${x.emoji ? html`<span aria-hidden="true">${x.emoji}</span> ` : ''}${x.label}</button>`)}</div>
+      <div class="hr-cfrow"><button type="button" class="chip hr-cselect" data-cselect aria-pressed="false">${ico('☑️', { size: 14 })} ${t('homeroom.multi.select')}</button></div>
       <p class="small muted hr-cnone" data-cnone hidden>${t('homeroom.catalog.none')}</p>
       <p class="sr-only" aria-live="polite" data-cstatus data-one="${t('homeroom.catalog.found', { count: 1 })}" data-many="${t('homeroom.catalog.found', { count: 2 }).replace('2', '{n}')}"></p>
     </div>
@@ -368,7 +383,7 @@ function catalogHtml(req, lists) {
       ${L.favorites.length ? group('fav', html`❤️ ${t('homeroom.catalog.favorites')}`, L.favorites, 'mine', lessonKind) : ''}
       <div class="hr-cgroup" data-cgroup="plans" data-plans><h3 class="hr-csum"><span>📄 ${t('homeroom.panel.myLessons')}</span><span class="hr-ccount" data-ccount></span></h3><div id="hr-lessons" class="hr-lessons"></div></div>
       ${seeAll}
-      <ul class="hr-items hr-cgrid hr-cend"><li class="hr-cc hr-cbuild" data-k="build"><a class="hr-item hr-ccard hr-buildcard" href="/build/new"><span class="hr-ico hr-buildico" aria-hidden="true">+</span><span class="hr-ctext"><span class="hr-itemt">${t('homeroom.catalog.buildLesson')}</span><span class="hr-ckind">${t('homeroom.catalog.buildLessonText')}</span></span></a></li></ul>
+      <ul class="hr-items hr-cgrid hr-cend"><li class="hr-cc hr-cbuild" data-k="build" data-q="${searchText(t('homeroom.catalog.buildLesson'), t('homeroom.catalog.buildLessonText'))}"><a class="hr-item hr-ccard hr-buildcard" href="/build/new"><span class="hr-ico hr-buildico" aria-hidden="true">+</span><span class="hr-ctext"><span class="hr-itemt">${t('homeroom.catalog.buildLesson')}</span><span class="hr-ckind">${t('homeroom.catalog.buildLessonText')}</span></span></a></li></ul>
     </section>
     <div class="hr-cselbar" data-cselbar hidden role="status"></div>
     <span hidden data-ctotal="${total}"></span>

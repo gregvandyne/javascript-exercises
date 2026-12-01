@@ -19,6 +19,9 @@ Oomba really does, so the two move in sync.
   - the Hub is free for every teacher, but the Oomba chat is a Teacher plan feature (services/companion-settings.js
     companionFor). Hub guidance and help a teacher without the chat can read never promise Oomba: where they say "ask
     Oomba", say it is part of the Teacher plan (the chat's own prompt only answers people who have it).
+  - the Hub's Activities drawer (the Lessons drawer) has one search box and no filter chips or grade menu
+    (docs/decisions.md "Hub: the Lessons drawer is search only"): guidance says to search by name, subject, grade
+    ("grade 3", "3rd") or kind (live, tools, my, lesson plan), never to tap a chip or pick a grade.
 - The guidance: `server/builder/*-rules.js` (generated from the `docs/*-api.md` builder sections), `plan.js`
   (HELP_BRIEF, the briefs), `prompt.js`, and the chat's system prompt and tool descriptions
   (`server/services/companion*.js`, `companion-actions/`).

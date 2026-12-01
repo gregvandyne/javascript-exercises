@@ -19748,3 +19748,41 @@ From the auditor's second recheck of #799 on staging:
   wider (no word broken inside, no sideways scroll, 44px row buttons, room for the title) on the folder, My library,
   Assigned to and Find Oomba activities, and My library's group (equal centres and heights, centred; under the text on
   a phone). Chat guidance: unchanged (the chat says nothing about how a row is laid out).
+
+## Hub: the Lessons drawer is search only (1 Dec)
+
+- **The owner: remove every filter button from the Hub's Activities drawer and keep only the search box.** Gone: the
+  category chips (All, Recent, Activities, each subject, Live activities, Teaching tools, Grammar Lab, My activities,
+  Lesson plans) and the "Any grade" menu. Kept: the search box, Select, Hand out to (Whole class and the groups) and the
+  "Tap an activity, then a desk..." hint. With nothing searched the drawer is what All was: the parts under their
+  headers (Activities, Live activities, Teaching tools, Grammar Lab, My library, Activities and lesson plans), each its
+  first four with See all, the recently handed out first.
+- **The search reaches everything the filters did**, on the same data (routes/homeroom.js catalogHtml puts the words of
+  each kind, in English and the page's language, on the catalog as data-ckw; public/js/homeroom-catalog.js parseQuery
+  and wordFits match). A card fits when every word of the query fits (AND). A word fits when it is in the card's title
+  (and its data-q: subject, tool category, practice standard), or in the words of its kind (activity, live, teaching
+  tools / tool / manipulatives, practice, grammar, my / mine, lesson plan), its subject ("math", "words", "maps",
+  "typing", "thinking", and their names on the page) or "recent" when it was handed out lately. A grade said as "grade
+  3", "gr 3", "g3", "3rd", "3rd grade", "grade k", "kindergarten", the page's own "Grade {n}" ("3 年生", "Grado 3"), or
+  a bare number up to 12, fits a card whose grade range covers it (or whose title says it); a card with no grades does
+  not fit a grade. A short Latin word (1 or 2 letters) has to start a word ("my" finds My activities, not "dummy").
+- **The placeholder** is "Search by name, subject or grade" (short enough to fit the drawer and the phone's sheet in
+  every language: hub-search-browser.test.js measures it); Select sits under the search box. A search that finds
+  nothing says what to try: a name, a subject like Math, a grade like Grade 3, or live, tools, my or lesson plan.
+- The chat: the prompt's Hub paragraph and a new how-to, hub-handout, describe the search-only drawer.
+
+## Hub: My library lists everything (1 Dec)
+
+- **The owner: the Activities drawer's My library showed only Builder activities**, while the teacher's saved
+  Manipulatives boards ("How Many Beads?" on Rekenreks, Place Value Disks, Two-Color Counters) were in Teaching tools,
+  My library. The drawer's My library (services/homeroom-library.js hubLibrary) now reads the same source as that tab
+  (services/my-library.js libraryOf) for every kind the Hub can use: Builder activities, sets, lesson plans of the
+  class's school, quiz sets, saved Manipulatives boards, and Figures worksheets and tests (books and rubrics stay out;
+  so do colleagues' read-only things). Each card has the library's own kind line and icon ("Board · Rekenreks"), newest
+  first, its first four with See all as every part.
+- **Tapping**: activities, sets and lesson plans hand out as before; a quiz set ready to host is hosted live with the
+  class (as under Live activities), else it opens its page. The Hub has no hand-out of a saved board (it hands out a
+  tool's live room, under Teaching tools), so a board's card is Open, to /manipulatives#board/<id>; it carries
+  data-board and data-tool for a later "Start on my board" beside Open. A worksheet's card opens the worksheet.
+- **The search** finds them by title, the board's tool ("rekenrek", "counters"), and kind words ("board", "worksheet",
+  "test", "quiz", "set", "my"), in English and the page's language (data-ckw's lib words per kind).
