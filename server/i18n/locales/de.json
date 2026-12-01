@@ -4901,7 +4901,8 @@
         "tooMany": "Das sind zu viele Kinder für eine Karte. Wähle Ganze Klasse oder eine Gruppe.",
         "badDate": "Dieses Datum gibt es nicht. Wähle ein anderes.",
         "publishFirst": "Diese Aktivität ist noch nicht mit der Klasse geteilt.",
-        "notAssigned": "Es ließ sich nicht zuweisen, darum hat sich nichts geändert."
+        "notAssigned": "Es ließ sich nicht zuweisen, darum hat sich nichts geändert.",
+        "liveSetup": "Beantworten Sie zuerst jede Frage auf der Karte."
       },
       "quoteN": "Frage {n}: {text}",
       "questionN": "Frage {n}",
@@ -5390,6 +5391,16 @@
             "done": "Die Live-Aktivität „{title}“ ist beendet.",
             "results": "Ergebnisse ansehen",
             "notPlayed": "Niemand hat es gespielt, also gibt es keine Ergebnisse."
+          },
+          "setup": {
+            "askAny": "Eine Live-Aktivität starten?",
+            "only": "Nur meine Klasse",
+            "share": "Meine Klasse und alle mit dem Code",
+            "own": "Diese Aktivität stellt ihre eigenen Fragen.",
+            "doneHub": "Die Live-Aktivität für {class} ist in ihrem Hub geöffnet: Die Schülerinnen und Schüler machen von ihrem Platz aus mit.",
+            "pill": "Tippen Sie oben im Hub auf Live, um zu sehen, wer dabei ist, und zu starten.",
+            "shared": "Auch alle mit dem Code können mitmachen: Teilen im Hub zeigt den Code und den QR-Code.",
+            "cannot": "Diese Aktivität kann nicht aus dem Chat live gestartet werden. Bitten Sie mich stattdessen um eine der Live-Aktivitäten."
           }
         },
         "dashboard": {

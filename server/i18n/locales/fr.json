@@ -4900,7 +4900,8 @@
         "tooMany": "Trop d’élèves pour une carte. Choisissez Toute la classe ou un groupe.",
         "badDate": "Cette date n’existe pas. Choisissez-en une autre.",
         "publishFirst": "Cette activité n’est pas encore partagée avec cette classe.",
-        "notAssigned": "Impossible de l’assigner : rien n’a changé."
+        "notAssigned": "Impossible de l’assigner : rien n’a changé.",
+        "liveSetup": "Répondez d’abord à chaque question de la carte."
       },
       "quoteN": "Question {n} : {text}",
       "questionN": "Question {n}",
@@ -5389,6 +5390,16 @@
             "done": "L’activité en direct « {title} » est terminé.",
             "results": "Voir les résultats",
             "notPlayed": "Personne n’y a joué, donc il n’a pas de résultats."
+          },
+          "setup": {
+            "askAny": "Lancer une activité en direct ?",
+            "only": "Seulement ma classe",
+            "share": "Ma classe et toute personne qui a le code",
+            "own": "Cette activité pose ses propres questions.",
+            "doneHub": "L’activité en direct de {class} est ouverte dans son Hub : les élèves la rejoignent depuis leur bureau.",
+            "pill": "Touchez En direct en haut du Hub pour voir qui a rejoint et lancer.",
+            "shared": "Toute personne qui a le code peut aussi la rejoindre : Partager dans le Hub affiche le code et le code QR.",
+            "cannot": "Cette activité ne peut pas être lancée en direct depuis le chat. Demandez-moi plutôt l’une des activités en direct."
           }
         },
         "dashboard": {

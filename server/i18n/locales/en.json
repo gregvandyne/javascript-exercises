@@ -5270,7 +5270,8 @@
         "tooMany": "That’s more students than one card takes. Pick Whole class or a group.",
         "badDate": "That due date isn’t a real day. Pick another one.",
         "publishFirst": "That activity isn’t shared with this class yet.",
-        "notAssigned": "It couldn’t be assigned, so nothing changed."
+        "notAssigned": "It couldn’t be assigned, so nothing changed.",
+        "liveSetup": "Answer each question on the card first."
       },
       "quoteN": "Question {n}: {text}",
       "questionN": "Question {n}",
@@ -5803,6 +5804,16 @@
             "done": "Ended the live activity “{title}”.",
             "results": "See the results",
             "notPlayed": "Nobody played it, so it has no results."
+          },
+          "setup": {
+            "askAny": "Start a live activity?",
+            "only": "Only my class",
+            "share": "My class and anyone with the code",
+            "own": "This activity makes its own questions.",
+            "doneHub": "The live activity for {class} is open in its Hub: students join from their desks.",
+            "pill": "Tap the Live pill at the top of the Hub to see who joined and start.",
+            "shared": "Anyone with the code can join too: Share in the Hub shows the code and QR code.",
+            "cannot": "That activity can’t be hosted live from the chat. Ask me to host one of the live activities instead."
           }
         },
         "dashboard": {

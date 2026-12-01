@@ -4901,7 +4901,8 @@
         "tooMany": "São alunos demais para um cartão. Escolha Turma toda ou um grupo.",
         "badDate": "Essa data não existe. Escolha outra.",
         "publishFirst": "Essa atividade ainda não está compartilhada com esta turma.",
-        "notAssigned": "Não foi possível atribuir, então nada mudou."
+        "notAssigned": "Não foi possível atribuir, então nada mudou.",
+        "liveSetup": "Responda primeiro a cada pergunta do cartão."
       },
       "quoteN": "Pergunta {n}: {text}",
       "questionN": "Pergunta {n}",
@@ -5390,6 +5391,16 @@
             "done": "A atividade ao vivo “{title}” foi encerrado.",
             "results": "Ver os resultados",
             "notPlayed": "Ninguém jogou, então não há resultados."
+          },
+          "setup": {
+            "askAny": "Começar uma atividade ao vivo?",
+            "only": "Só a minha turma",
+            "share": "A minha turma e qualquer pessoa com o código",
+            "own": "Esta atividade faz as suas próprias perguntas.",
+            "doneHub": "A atividade ao vivo de {class} está aberta no Hub: os alunos entram a partir das suas mesas.",
+            "pill": "Toque em Ao vivo no topo do Hub para ver quem entrou e começar.",
+            "shared": "Qualquer pessoa com o código também pode entrar: Partilhar no Hub mostra o código e o código QR.",
+            "cannot": "Essa atividade não pode ser feita ao vivo a partir do chat. Peça-me antes uma das atividades ao vivo."
           }
         },
         "dashboard": {

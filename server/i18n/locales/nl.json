@@ -4901,7 +4901,8 @@
         "tooMany": "Te veel leerlingen voor één kaart. Kies Hele klas of een groep.",
         "badDate": "Die datum bestaat niet. Kies een andere.",
         "publishFirst": "Die activiteit is nog niet gedeeld met deze klas.",
-        "notAssigned": "Het kon niet worden toegewezen, dus er is niets veranderd."
+        "notAssigned": "Het kon niet worden toegewezen, dus er is niets veranderd.",
+        "liveSetup": "Beantwoord eerst elke vraag op de kaart."
       },
       "quoteN": "Vraag {n}: {text}",
       "questionN": "Vraag {n}",
@@ -5390,6 +5391,16 @@
             "done": "De live-activiteit “{title}” is gestopt.",
             "results": "De uitslag bekijken",
             "notPlayed": "Niemand heeft het gespeeld, dus er zijn geen resultaten."
+          },
+          "setup": {
+            "askAny": "Een live-activiteit starten?",
+            "only": "Alleen mijn klas",
+            "share": "Mijn klas en iedereen met de code",
+            "own": "Deze activiteit maakt haar eigen vragen.",
+            "doneHub": "De live-activiteit voor {class} staat open in de Hub: leerlingen doen mee vanaf hun tafel.",
+            "pill": "Tik bovenaan in de Hub op Live om te zien wie meedoet en te starten.",
+            "shared": "Iedereen met de code kan ook meedoen: Delen in de Hub toont de code en de QR-code.",
+            "cannot": "Die activiteit kan niet live vanuit de chat. Vraag me liever om een van de live-activiteiten."
           }
         },
         "dashboard": {
