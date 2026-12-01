@@ -142,3 +142,12 @@ test('Assign on an activity\'s card: the chat\'s one Assign card for the page\'s
   const which = await lastBot(x.tc);
   assert.equal(which.note.ask.state, 'open'); assert.deepEqual(which.note.ask.options.map(o => o.classRef).sort(), [x.A.id, x.B.id].sort());
 });
+
+test('an activity the Hub\'s drawer does not list on its own (Arithmetic Lab: its saved activities are) has no Hand out on its card', t => {
+  const al = G.getGameBySlug('arithmetic-lab');
+  if (!published(al)) return t.skip('Arithmetic Lab is not seeded here');
+  const hit = CO.searchGames({ topic: 'arithmetic lab' }).find(x => x.id === 'arithmetic-lab');
+  assert.ok(hit); assert.equal(hit.handOut, false);
+  // Learn shelf activities can be handed out (the recheck: Time Master and Sudoku pick in the Hub)
+  for (const slug of ['time-master', 'atlas-quest']) { const g = G.getGameBySlug(slug); if (!published(g)) continue; const h = CO.searchGames({ topic: G.localizeGame(g).title }).find(x => x.id === slug); assert.ok(h, slug); assert.equal(h.handOut, undefined, slug); }
+});
