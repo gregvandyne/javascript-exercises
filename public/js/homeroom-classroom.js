@@ -39,7 +39,7 @@ export function digitsIn(s) {
  * ctx: { stage (#hr-stage), classId, phone(), tools() (the board's tool handouts, services/homeroom-tools.js boardList),
  *        onHo(r) (a hand-out answer: the board's handouts), drawer(k), live() (the Hub's live class), projectorHref,
  *        refresh() (ask for the board's handouts now), labels: { signin, projector, more, startClass, endClass } (the Hub's
- *        own dock words) }
+ *        own dock words), onShow() (the room opened or closed: the chat's bubble and the yellow bar follow) }
  * -> { start(pick), sync(), on(), cur(), renderDock() }
  */
 export function classRoom(ctx) {
@@ -160,12 +160,14 @@ export function classRoom(ctx) {
     dock.addEventListener('click', onClick); ctx.stage.appendChild(dock);
     document.getElementById('homeroom')?.classList.add('hr-inroom');
     S.el = el; S.dock = dock; renderDock();
+    if (ctx.onShow) ctx.onShow();
   }
   function hide({ quiet = false } = {}) {
     for (const o of S.obs) o.disconnect(); S.obs = [];
     S.el?.remove(); S.dock?.remove();
     const was = S.x; S.el = S.dock = S.x = null; S.menu = false;
     document.getElementById('homeroom')?.classList.remove('hr-inroom');
+    if (was && ctx.onShow) ctx.onShow();
     if (!quiet && was) toast(tt('ended', { tool: was.title }));
   }
   /** The board's handouts changed (its poll, a hand-out, End class): the room layer follows the class's room. */

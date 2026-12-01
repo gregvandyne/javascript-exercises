@@ -838,6 +838,9 @@ function renderGivebar() {
   const toolPick = !!(H.pick && !AIDE && (H.pick.id.startsWith('T:manip:') || H.pick.id.startsWith('B:') || ((H.pick.id === 'T:figures' || H.pick.id.startsWith('W:')) && D.figures)) && !onMine && !H.pick.multi);
   // a tool picked: its own bar offers Start with my class, so the drawer's Whole class chip and its hint step aside
   $('homeroom')?.classList.toggle('hr-toolpick', toolPick && !el.hidden);
+  // (while the class's tool room runs, a Manipulatives tool or a saved board picked shows its bar over the room:
+  // homeroom.css .hr-inroom #hr-givebar.hr-giveroom; any other pick waits for the desks to come back)
+  el.classList.toggle('hr-giveroom', toolPick && (H.pick.id.startsWith('T:manip:') || H.pick.id.startsWith('B:')));
   if (toolPick) { el.classList.add('hr-givetool'); el.innerHTML = toolBarHtml(chips); return; }
   el.classList.remove('hr-givetool');
   el.innerHTML = H.pick ? `<span class="hr-giveico" aria-hidden="true">${iconHtml(H.pick.icon, { size: 20 })}</span><span class="hr-givet"><b dir="auto">${esc(H.pick.title)}</b> <span>${esc(th(mineOnly(H.pick) ? 'my.tapMine' : onMine ? 'ho.tapWhere' : 'my.tapWhere'))}</span></span>
@@ -857,6 +860,7 @@ function toolBarHtml(chips) {
   const href = p.full || (fig ? '/figures' : `/manipulatives#${slug}`);
   // (Start with my class is Whole class for a tool: no Whole class chip; a worksheet keeps it)
   const some = sheetPick ? chips : chips.replace(/<button[^>]*hr-gchip whole[^>]*>[\s\S]*?<\/button>/, '');
+  // (while the class's tool room runs the desks are under it: Hand out's panel has the groups and My desk, no tap hint)
   const hands = !fig || sheetPick, open = hands && !!H.handOpen;
   const full = tt('fullPage');
   return `<div class="hr-gtrow"><span class="hr-giveico" aria-hidden="true">${iconHtml(p.icon, { size: 20 })}</span>
@@ -868,7 +872,7 @@ function toolBarHtml(chips) {
       <a class="btn hr-chunk hr-givefull" href="${esc(href)}" target="_blank" rel="noopener" aria-label="${esc(full)}">${iconHtml('⤢', { size: 16 })} <span class="hr-gtfull">${esc(full)}</span></a>
     </div>${open ? `<div class="hr-gtpanel" id="hr-gtpanel" role="group" aria-labelledby="hr-gtto">
       <p class="hr-gtto" id="hr-gtto">${esc(tt('handOutTo'))}</p>
-      <div class="hr-gtchips"><span class="hr-giveto">${some}</span><span class="hr-gthint">${iconHtml('👆', { size: 16 })} ${esc(tt('tapDesk'))}</span></div>
+      <div class="hr-gtchips"><span class="hr-giveto">${some}</span>${CR && CR.on() ? '' : `<span class="hr-gthint">${iconHtml('👆', { size: 16 })} ${esc(tt('tapDesk'))}</span>`}</div>
     </div>` : ''}`;
 }
 /** Start with my class / Show on my screen for a pick: a tool's room (a saved board B:<id> loaded into it), Figures'
@@ -1641,7 +1645,7 @@ function start() {
   // becomes the class's tool room (opened again here when one runs), or shows a Figures worksheet
   if (!AIDE) {
     CR = classRoom({ stage: $('hr-stage'), classId: D.classId, phone, projectorHref: projectorHref(), live: () => !!H.live, tools: () => H.ho.tools || [],
-      onHo: r => { H.ho = hoOf(r); renderDesks(); }, hubHands: () => { const st = LV.dockState(); return { n: st.hands, on: st.handsOn, open: st.handsOpen }; }, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, refresh: () => pollHandouts(),
+      onHo: r => { H.ho = hoOf(r); renderDesks(); }, onShow: () => { if (HUB) HUB.layout({ quiet: true }); renderGivebar(); }, hubHands: () => { const st = LV.dockState(); return { n: st.hands, on: st.handsOn, open: st.handsOpen }; }, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, refresh: () => pollHandouts(),
       labels: { signin: tu('signin'), projector: tu('projector'), more: tu('more'), startClass: tu('startClass'), endClass: th('endClass') } });
     CR.sync();
     FS = figuresOnScreen({ stage: $('hr-stage'), classId: D.classId, className: D.className || '', present: D.present || null, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, onHanded: () => pollHandouts() });

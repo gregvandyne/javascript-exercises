@@ -55,6 +55,17 @@ body.oc-float .oc{z-index:80}   /* (over the Hub's floating drawer and dock on a
   body.oc-float{--oc-bb:calc(var(--oc-float-bottom, 16px) - var(--oc-bottom))}
   body.oc-float #oc-root>.oc-bubble.oc-pill{bottom:var(--oc-float-bottom, 16px)}
 }
+/* (the class's tool room on the board, public/js/homeroom-classroom.js: the bubble, its pill and the panel over the room
+   (a phone lifts it to z-index 1000) and the yellow bar picked on it; the bubble stays clear of the room's dock, as it
+   does of the Hub's: --oc-float-bottom follows whichever dock shows) */
+body.oc-float:has(#homeroom.hr-inroom) .oc-bubble{z-index:67}
+body.oc-float:has(#homeroom.hr-inroom) .oc-tuck{z-index:68}
+body.oc-float:has(#homeroom.hr-inroom) #oc-root>.oc-bubble.oc-pill{bottom:var(--oc-float-bottom, 16px)}   /* (wider than the dock's gap) */
+@media (max-width:819px){
+  body.oc-float:has(#homeroom.hr-inroom) .oc-bubble{z-index:1004}
+  body.oc-float:has(#homeroom.hr-inroom) .oc-tuck{z-index:1005}
+  body.oc-float:has(#homeroom.hr-inroom) .oc{z-index:1006}
+}
 @media (min-width:900px){
   body.oc-float.oc-on #main{margin-inline:0}
   body.oc-float.oc-on .foot{margin-inline-end:0}

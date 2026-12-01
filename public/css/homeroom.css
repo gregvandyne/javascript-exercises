@@ -1884,8 +1884,11 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
 .hr-gthint{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:#4a4636}
 .hr-croom{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;background:var(--bg)}
 .hr-crframe{flex:1 1 auto;min-height:0;width:100%;border:0;display:block;background:var(--bg)}
-.hr-inroom #hr-mini,.hr-inroom #hr-zoom,.hr-inroom .hr-seatbar,.hr-inroom #hr-givebar,.hr-inroom #hr-penbar,.hr-infig #hr-mini,.hr-infig #hr-zoom,.hr-infig .hr-seatbar,.hr-infig #hr-penbar{display:none!important}
+.hr-inroom #hr-mini,.hr-inroom #hr-zoom,.hr-inroom .hr-seatbar,.hr-inroom #hr-givebar:not(.hr-giveroom),.hr-inroom #hr-penbar,.hr-infig #hr-mini,.hr-infig #hr-zoom,.hr-infig .hr-seatbar,.hr-infig #hr-penbar{display:none!important}
 .hr-inroom #hr-dock:not(.hr-roomdock){display:none}
+/* (a Manipulatives tool or a saved board picked while the room runs, from Activities or the dock's Switch tool: its bar
+   over the room, Start with my class asking before it swaps the tool or loads the board; public/js/homeroom.js) */
+.hr-inroom #hr-givebar.hr-giveroom{z-index:1003}
 .hr-roomdock{z-index:65}
 .hr-rdchip{flex:none;display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 12px;border-radius:999px;border:2px solid #E8D88A;background:#FFF6CF;color:#141414;font:800 14px var(--font);cursor:pointer;max-width:220px;white-space:nowrap}
 .hr-rdname{overflow:hidden;text-overflow:ellipsis}
@@ -1945,6 +1948,12 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
   .hr-croom.hr-figscreen{bottom:0}
   .hr-roomdock{position:fixed;left:6px;right:6px;bottom:8px;z-index:1001;max-width:none;width:auto;margin:0}
   .hr-inroom #hr-flpanel{position:fixed;z-index:1002;top:auto;bottom:96px;max-height:calc(100% - 120px)}
+  .hr-inroom #hr-givebar.hr-giveroom{position:fixed;top:8px;max-height:calc(100% - 112px);overflow-y:auto}
+  /* (the dock's Switch tool opens Activities over the room, and its Find activities sheet, a hand-out's sheet and the
+     toasts show over it too) */
+  .hr-inroom .hr-drawer{z-index:1002}
+  body:has(#homeroom.hr-inroom) .sheet-bg{z-index:1007}
+  body:has(#homeroom.hr-inroom) .toasts{z-index:1008}
   .hr-rdchip{padding:0 8px;font-size:13px;height:40px}
   .hr-roomdock .hr-dockb{min-width:58px;padding:6px 4px;font-size:11.5px;white-space:normal;text-align:center}
   .hr-roomdock .hr-docksep{margin:0 3px}

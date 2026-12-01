@@ -30,6 +30,7 @@ const HT = await import('../../server/services/homeroom-tools.js');
 const MB = await import('../../server/services/manipulatives.js');
 const LIVE = await import('../../server/services/manip-live.js');
 const Fig = await import('../../server/services/figures.js');
+const { newBoard } = await import('../../public/js/manip-board.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
 
@@ -346,4 +347,86 @@ test('the tool bar: two rows, Hand out opens the groups and My desk, a desk tap 
     assert.deepEqual(errors, []);
     await ctx.close();
   }
+});
+
+// The staging recheck of #815: while the class's tool room runs, a saved board or another tool picked in Activities (or
+// after the dock's Switch tool) shows its yellow bar over the room, and Start with my class asks first (Load ...? for a
+// board of the running tool, the swap for another tool); the Oomba bubble and its pill stay tappable over the room,
+// clear of the room dock's End. At 1280 and 390. HUBROOM_SHOTS=<dir> saves the bar over the room.
+test('while a room runs: a saved board or another tool picked shows its bar over the room, Start asks first; the chat bubble stays on top', { timeout: 280000 }, async t => {
+  if (skip) return t.skip(skip);
+  const ROOMSHOTS = process.env.HUBROOM_SHOTS || '';
+  const shot3 = async (page, name) => { if (!ROOMSHOTS) return; fs.mkdirSync(ROOMSHOTS, { recursive: true }); await page.screenshot({ path: path.join(ROOMSHOTS, `${name}.png`) }); };
+  const r0 = MB.saveBoard(teacher, { tool: 'base-ten-blocks', title: 'Tens and ones today', state: JSON.stringify(newBoard('base-ten-blocks')) });
+  assert.ok(r0.ok, JSON.stringify(r0));
+  const bid = r0.board.id;
+  // (what is on top at an element's center: the element itself, or something inside it)
+  const onTop = (page, sel) => page.evaluate(s => { const el = document.querySelector(s); if (!el) return 'missing'; const r = el.getBoundingClientRect(); const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2); return hit && (hit === el || el.contains(hit)) ? 'top' : hit ? `${hit.tagName}.${hit.className}` : 'none'; }, sel);
+  const overlap = (page, a, b) => page.evaluate(([x, y]) => { const p = document.querySelector(x)?.getBoundingClientRect(), q2 = document.querySelector(y)?.getBoundingClientRect(); return !!p && !!q2 && p.left < q2.right && q2.left < p.right && p.top < q2.bottom && q2.top < p.bottom; }, [a, b]);
+  const confirmAsk = async (page, re) => { await page.waitForSelector('dialog[open] [data-ob="ok"]', { timeout: 10000 }); assert.match(await page.textContent('dialog[open]'), re); await page.click('dialog[open] [data-ob="ok"]'); };
+  for (const [vp, tag] of [[{ width: 1280, height: 800 }, '1280'], [{ width: 390, height: 844 }, '390']]) {
+    for (const x of HT.boardList(cls)) HT.removeTool(teacher, cls, x.id);
+    const run = HT.handOutTool(teacher, cls, { tool: 'base-ten-blocks', to: { kind: 'all' }, board: true }); assert.ok(run.ok);
+    q.run('UPDATE manip_sessions SET room=? WHERE id=?', JSON.stringify({ v: 2, objects: [] }), run.session.id);
+    const { ctx, page, errors } = await open(vp, undefined, 2);
+    await page.waitForSelector('#hr-roomdock [data-rd="end"]', { timeout: 15000 });
+    await page.waitForTimeout(600);
+    // (d) the chat's bubble is on top of the room, clear of End; minimized, its pill too
+    await page.waitForSelector('#oc-bubble:not([hidden])', { timeout: 15000 });
+    assert.equal(await onTop(page, '#oc-bubble'), 'top', `${tag}: the bubble is on top over the room`);
+    assert.equal(await overlap(page, '#oc-bubble', '#hr-roomdock .hr-rdend'), false, `${tag}: the bubble clear of End`);
+    assert.equal(await onTop(page, '#hr-roomdock .hr-rdend'), 'top', `${tag}: End still on top`);
+    if (await page.isVisible('#oc-tuck')) {
+      await page.click('#oc-tuck');
+      await page.waitForSelector('#oc-bubble.oc-pill');
+      assert.equal(await onTop(page, '#oc-bubble'), 'top', `${tag}: the pill is on top over the room`);
+      assert.equal(await overlap(page, '#oc-bubble', '#hr-roomdock .hr-rdend'), false, `${tag}: the pill clear of End`);
+      await page.evaluate(() => { try { for (const k of Object.keys(localStorage)) if (k.startsWith('oc-tuck')) localStorage.removeItem(k); } catch { /* */ } });
+    }
+    // (a) a saved board of the running tool, picked: the bar over the room; Start asks Load ...?, then the board is the teacher's area
+    const pickIn = async (id, qs) => {
+      if (vp.width >= 820) { await drawerOpen(page); await page.fill('#hr-panel [data-cq]', qs); await page.click(`#hr-panel [data-hritem="${id}"]`); return; }
+      await page.click('#hr-panel [data-hr="catalog"]'); await page.waitForSelector('.hr-csheet .hr-cfind');
+      await page.fill('.hr-csheet [data-cq]', qs); await page.click(`.hr-csheet [data-hritem="${id}"]`);
+    };
+    const switchTool = async () => {
+      await page.click('#hr-roomdock [data-rd="chip"]');
+      await page.click('#hr-roomdock .hr-rdpop [data-rd="switch"]');
+      await page.waitForSelector(vp.width >= 820 ? '#hr-panel [data-cq]' : '#hr-panel [data-hr="catalog"]', { state: 'visible', timeout: 5000 });
+    };
+    if (vp.width >= 820) await pickIn(`B:${bid}`, 'tens and ones today'); else { await switchTool(); await pickIn(`B:${bid}`, 'tens and ones today'); }
+    await page.waitForSelector('#hr-givebar:not([hidden]) [data-hr="toolstart"]', { state: 'visible', timeout: 5000 });
+    assert.equal(await onTop(page, '#hr-givebar [data-hr="toolstart"]'), 'top', `${tag}: the board's Start with my class is on top of the room`);
+    assert.match(await page.textContent('#hr-givebar .hr-givet b'), /Tens and ones today/);
+    // Hand out still opens its groups over the room (no tap-a-desk hint: the desks are under the room)
+    await page.click('#hr-givebar [data-hr="handout"]');
+    await page.waitForSelector('#hr-givebar .hr-gtpanel');
+    assert.equal(await onTop(page, `#hr-givebar [data-hrto="group:${groups[0].id}"]`), 'top');
+    assert.equal(await page.locator('#hr-givebar .hr-gthint').count(), 0, 'no tap-a-desk hint over the room');
+    await page.waitForTimeout(300);
+    await shot3(page, `bar-over-room-board-${tag}`);
+    await page.click('#hr-givebar [data-hr="handout"]');
+    await page.click('#hr-givebar [data-hr="toolstart"]');
+    await confirmAsk(page, /Load “Tens and ones today”\?/);
+    await page.waitForFunction(sid => { const f = document.querySelector('.hr-crframe'); return !!f && f.src.includes(sid); }, run.session.id, { timeout: 15000 });
+    await page.waitForFunction(() => document.getElementById('hr-givebar')?.hidden, null, { timeout: 5000 });
+    assert.ok((JSON.parse(MB.getSession(run.session.id).room || '{}').objects || []).some(o => o.k === 'pv-chart'), `${tag}: the board is in the teacher's area`);
+    // (b) Switch tool, another tool picked: the bar over the room; Start asks to end the running tool, then swaps
+    await page.waitForSelector('#hr-roomdock [data-rd="chip"]', { timeout: 15000 });
+    await switchTool();
+    await pickIn('T:manip:rekenreks', 'rekenreks');
+    await page.waitForSelector('#hr-givebar:not([hidden]) [data-hr="toolstart"]', { state: 'visible', timeout: 5000 });
+    assert.equal(await onTop(page, '#hr-givebar [data-hr="toolstart"]'), 'top', `${tag}: after Switch tool the bar is on top of the room`);
+    await page.waitForTimeout(300);
+    await shot3(page, `bar-over-room-switch-${tag}`);
+    await page.click('#hr-givebar [data-hr="toolstart"]');
+    await confirmAsk(page, /Base Ten Blocks/);
+    await page.waitForFunction(() => /Rekenreks/i.test(document.querySelector('#hr-roomdock .hr-rdchip')?.getAttribute('aria-label') || ''), null, { timeout: 20000 });
+    assert.equal(wholeTool().tool, 'rekenreks', `${tag}: the room swapped`);
+    assert.equal(MB.getSession(run.session.id).status, 'ended', `${tag}: the old room ended`);
+    assert.equal(await onTop(page, '#oc-bubble'), 'top', `${tag}: the bubble still on top`);
+    assert.deepEqual(errors.filter(e => !/ResizeObserver/.test(e)), [], `${tag}: no page errors`);
+    await ctx.close();
+  }
+  for (const x of HT.boardList(cls)) HT.removeTool(teacher, cls, x.id);
 });

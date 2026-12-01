@@ -138,7 +138,8 @@ export function hubLayout(ctx) {
   if (ocBtn) new MutationObserver(() => { const on = document.body.classList.contains('oc-on'); ocBtn.setAttribute('aria-pressed', String(on)); ocBtn.classList.toggle('on', on); layout(); }).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   /** Where the floating chat goes: from the board's top to just above the dock (public/css/companion.css). */
   function layout({ quiet = false } = {}) {
-    const st = stage.getBoundingClientRect(), dock = document.getElementById('hr-dock');
+    // (while the class's tool room runs, its dock: public/js/homeroom-classroom.js)
+    const st = stage.getBoundingClientRect(), dock = document.getElementById('hr-roomdock') || document.getElementById('hr-dock');
     const d = dock && !dock.hidden && dock.getClientRects().length ? dock.getBoundingClientRect() : null;
     document.body.style.setProperty('--oc-float-top', `${Math.max(0, Math.round(st.top + 12))}px`);
     document.body.style.setProperty('--oc-float-bottom', `${Math.max(12, Math.round(innerHeight - (d ? d.top : st.bottom) + 12))}px`);

@@ -262,6 +262,33 @@ test('a saved board in the drawer: the tool bar, Start with my class loads it; a
   await ctx.close();
 });
 
+test('Open in Hub for a board saved after the Hub read its library: read again, then started (staging recheck of #815)', { timeout: 120000 }, async t => {
+  if (skip) return t.skip(skip);
+  const w = world();
+  const first = M.saveBoard(w.t, { tool: 'rekenreks', title: 'Count to 20', state: JSON.stringify(newBoard('rekenreks')) });
+  assert.ok(first.ok);
+  const { ctx, page, errors } = await pageFor({ width: 1280, height: 860 }, w, `/class/${w.cls.id}/hub`);
+  await page.waitForSelector('#hr-dock .hr-dockb');
+  // the Hub reads its library (as after something made in the chat), then a board is saved elsewhere
+  const read = page.waitForResponse(r => r.url().endsWith(`/api/homeroom/${w.cls.id}/library`));
+  await page.evaluate(() => document.dispatchEvent(new CustomEvent('oomba:made')));
+  await read;
+  const r = M.saveBoard(w.t, { tool: 'base-ten-blocks', title: 'Saved just now', state: JSON.stringify(newBoard('base-ten-blocks')) });
+  assert.ok(r.ok);
+  await page.evaluate(([cid, bid]) => document.dispatchEvent(new CustomEvent('oomba:hub', { detail: { classId: cid, kind: 'board', id: bid, how: 'start' } })), [w.cls.id, r.board.id]);
+  await page.waitForFunction(() => document.getElementById('homeroom')?.classList.contains('hr-inroom'), null, { timeout: 20000 });
+  assert.equal(await page.locator('.toast', { hasText: /isn.t in this class/ }).count(), 0, 'no "isn\'t in this class\'s Hub" toast');
+  const x = HT.boardList(w.cls).find(y => !y.ids && y.tool === 'base-ten-blocks');
+  assert.ok(x && x.open, 'its tool\'s room runs');
+  // a board that is not the teacher's still says so
+  const other = world();
+  const theirs = M.saveBoard(other.t, { tool: 'base-ten-blocks', title: 'Not mine', state: JSON.stringify(newBoard('base-ten-blocks')) });
+  await page.evaluate(([cid, bid]) => document.dispatchEvent(new CustomEvent('oomba:hub', { detail: { classId: cid, kind: 'board', id: bid, how: 'hand' } })), [w.cls.id, theirs.board.id]);
+  await page.waitForSelector('.toast >> text=/isn.t in this class/', { timeout: 10000 });
+  assert.deepEqual(errors.filter(e => !/ResizeObserver/.test(e)), []);
+  await ctx.close();
+});
+
 test('Open in Hub stays on one line in the card\'s grid: English, German and French, 1280 and 390', { timeout: 300000 }, async t => {
   if (skip) return t.skip(skip);
   for (const lang of ['de', 'fr']) {
