@@ -6956,6 +6956,8 @@
       "asks": {
         "title": "From home",
         "lead": "Questions students sent from home.",
+        "titleAny": "Questions",
+        "leadAny": "Questions students sent you.",
         "notLive": "Hands and the hall pass come back when class is live.",
         "done": "Answered"
       },

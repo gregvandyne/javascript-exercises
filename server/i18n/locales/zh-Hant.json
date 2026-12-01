@@ -6413,6 +6413,14 @@
         "declined": "{name} 選了「現在不要」。螢幕維持私人。",
         "askBtn": "請求看他的螢幕",
         "askAgain": "再問一次"
+      },
+      "asks": {
+        "title": "來自家裡",
+        "lead": "學生在家傳來的問題。",
+        "titleAny": "問題",
+        "leadAny": "學生傳給你的問題。",
+        "notLive": "上課開始後，舉手和走廊通行證會回來。",
+        "done": "已回覆"
       }
     },
     "homeroom-plan": {

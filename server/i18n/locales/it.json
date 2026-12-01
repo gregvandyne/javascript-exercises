@@ -6414,6 +6414,14 @@
         "declined": "{name} ha detto Non ora. Lo schermo resta privato.",
         "askBtn": "Chiedi di vedere lo schermo",
         "askAgain": "Chiedi di nuovo"
+      },
+      "asks": {
+        "title": "Da casa",
+        "lead": "Domande che gli studenti hanno inviato da casa.",
+        "titleAny": "Domande",
+        "leadAny": "Domande che ti hanno inviato gli studenti.",
+        "notLive": "Le mani alzate e il permesso di uscita tornano quando la lezione è in corso.",
+        "done": "Risposta data"
       }
     },
     "homeroom-plan": {

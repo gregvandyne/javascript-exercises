@@ -6414,6 +6414,14 @@
         "declined": "{name} hat Jetzt nicht gesagt. Der Bildschirm bleibt privat.",
         "askBtn": "Bildschirm ansehen anfragen",
         "askAgain": "Erneut fragen"
+      },
+      "asks": {
+        "title": "Von zu Hause",
+        "lead": "Fragen, die Schülerinnen und Schüler von zu Hause geschickt haben.",
+        "titleAny": "Fragen",
+        "leadAny": "Fragen, die Ihnen Schülerinnen und Schüler geschickt haben.",
+        "notLive": "Handzeichen und der Flurpass kommen zurück, sobald der Unterricht läuft.",
+        "done": "Beantwortet"
       }
     },
     "homeroom-plan": {

@@ -6413,6 +6413,14 @@
         "declined": "{name} a répondu Pas maintenant. Son écran reste privé.",
         "askBtn": "Demander à voir son écran",
         "askAgain": "Redemander"
+      },
+      "asks": {
+        "title": "Depuis la maison",
+        "lead": "Questions envoyées par les élèves depuis la maison.",
+        "titleAny": "Questions",
+        "leadAny": "Questions que les élèves vous ont envoyées.",
+        "notLive": "Les mains levées et le laissez-passer reviennent quand la classe est en cours.",
+        "done": "Répondu"
       }
     },
     "homeroom-plan": {

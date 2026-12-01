@@ -206,11 +206,14 @@ export function liveBoard(ctx) {
       <span class="hr-hacts">${h.kind === 'bathroom' ? `${btn('btn btn-sm', `data-hrhand="notNow:${esc(h.id)}"`, esc(tl('hands.notNow')))}${btn('btn btn-sm btn-primary', `data-hrhand="pass:${esc(h.id)}"`, esc(p.out ? tl('hands.putInLine') : tl('hands.givePass')))}`
         : btn('btn btn-sm btn-primary', `data-hrhand="answer:${esc(h.id)}"`, esc(tl('hands.answered')))}</span></li>`).join('');
     const left = p.out ? Math.round((p.out.at + p.minutes * 60e3 - (Date.now() - skew())) / 1000) : 0;
-    const home = asks().map(x => `<li class="hr-hrow hr-askrow"><span class="hr-hwho"><b><bdi>${esc(x.name)}</bdi></b> <span class="hr-hkind k-home">${iconHtml('🏠', { size: 16 })} ${esc(tl('att.home'))}</span> <span class="hr-hkind k-${esc(x.kind)}">${iconHtml(x.kind === 'help' ? '🆘' : '💬', { size: 16 })} ${esc(kindLabel(x.kind))}</span>${x.text ? `<span class="hr-asktext" dir="auto">${esc(x.text)}</span>` : ''}</span>
+    // "At home" only for a student marked at home today; a question sent from a desk (or from inside a live room) while
+    // class isn't started is not from home, so it gets no place label and the list is just Questions
+    const all = asks(), atHome = x => ctx.att(x.sid) === 'home', allHome = all.length > 0 && all.every(atHome);
+    const home = all.map(x => `<li class="hr-hrow hr-askrow"><span class="hr-hwho"><b><bdi>${esc(x.name)}</bdi></b> ${atHome(x) ? `<span class="hr-hkind k-home">${iconHtml('🏠', { size: 16 })} ${esc(tl('att.home'))}</span> ` : ''}<span class="hr-hkind k-${esc(x.kind)}">${iconHtml(x.kind === 'help' ? '🆘' : '💬', { size: 16 })} ${esc(kindLabel(x.kind))}</span>${x.text ? `<span class="hr-asktext" dir="auto">${esc(x.text)}</span>` : ''}</span>
       <span class="hr-hacts">${btn('btn btn-sm btn-primary', `data-hrask="${esc(x.id)}"`, esc(tl('hands.answered')))}</span></li>`).join('');
     return `<header class="hr-flhead"><h2 id="hr-flh">${iconHtml('✋', { size: 20 })} ${esc(tl('hands.title'))}</h2>${btn('iconbtn hr-flclose', `data-hrpanel="" aria-label="${esc(tl('close'))}"`, iconHtml('✖️', { size: 16 }))}</header>
       ${rows ? `<ol class="plain hr-hlist">${rows}</ol>` : live() ? `<p class="small muted">${esc(tl('hands.none'))}</p>` : ''}
-      ${home ? `<h3 class="hr-flsub">${iconHtml('🏠', { size: 18 })} ${esc(tl('asks.title'))}</h3><p class="small muted">${esc(tl('asks.lead'))}</p><ol class="plain hr-hlist">${home}</ol>` : ''}
+      ${home ? `<h3 class="hr-flsub">${iconHtml(allHome ? '🏠' : '💬', { size: 18 })} ${esc(tl(allHome ? 'asks.title' : 'asks.titleAny'))}</h3><p class="small muted">${esc(tl(allHome ? 'asks.lead' : 'asks.leadAny'))}</p><ol class="plain hr-hlist">${home}</ol>` : ''}
       ${live() ? '' : `<p class="small muted">${esc(tl('asks.notLive'))}</p>`}
       ${live() ? `<h3 class="hr-flsub">${iconHtml('🚻', { size: 18 })} ${esc(tl('pass.title'))}</h3>
       ${p.out ? `<div class="hr-pout${left <= 0 ? ' over' : ''}"><span><b><bdi>${esc(p.out.name)}</bdi></b> <span class="hr-pclock" id="hr-pclock">${esc(passClock(p))}</span></span>${btn('btn btn-sm btn-primary', `data-hrhand="back:${esc(p.out.id)}"`, esc(tl('pass.isBack', { name: p.out.name })))}</div>` : `<p class="small muted">${esc(tl('pass.nobody'))}</p>`}

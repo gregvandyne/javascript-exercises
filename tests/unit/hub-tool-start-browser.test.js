@@ -134,6 +134,10 @@ test('Start with my class: the board becomes the room, every desk gets it, the d
   await page.click('#hr-roomdock [data-hrpanel="hands"]');
   await page.waitForSelector('#hr-flpanel:not([hidden])', { timeout: 5000 });
   assert.ok(await page.isVisible('#hr-flpanel'), 'the Hands panel shows over the room');
+  // a question from a desk while class isn't started is not "from home": no At home label, the list is just Questions
+  assert.equal(await page.locator('#hr-flpanel .hr-askrow .k-home').count(), 0, 'no At home label for a student not marked at home');
+  assert.match(await page.textContent('#hr-flpanel'), /Questions/);
+  assert.doesNotMatch(await page.textContent('#hr-flpanel'), /From home/);
   q.run('UPDATE homeroom_asks SET answered_at=? WHERE id=?', Date.now(), 'htask1');
   await page.click('#hr-flpanel .hr-flclose');
   // a board with steps: the dock gets the room's Back, Step n of N and Next
