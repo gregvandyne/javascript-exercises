@@ -77,7 +77,7 @@ import { boardFiles } from '/js/homeroom-boardfiles.js';
 import { wireQuietGames } from '/js/quiet-games.js';
 import { hubUse } from '/js/homeroom-use.js';
 import { usedMade } from '/js/oomba-made.js';
-import { AREA, DESK, TEAM_DESK, TEAM_MAX, PRESETS, GROUP_COLORS, GROUPS_MAX, GROUP_NAME_MAX, FRAME, layout, clampSeat, boardSize, frameOf, cleanFrame, tdeskOf, seatsTop } from '/js/homeroom-seats.js';
+import { AREA, BOARD, DESK, TEAM_DESK, TEAM_MAX, PRESETS, GROUP_COLORS, GROUPS_MAX, GROUP_NAME_MAX, FRAME, layout, clampSeat, boardSize, frameOf, cleanFrame, tdeskOf, seatsTop } from '/js/homeroom-seats.js';
 
 const D = pageData();
 // An aide (step 3c; docs/decisions.md "Homeroom: supports, aides and sub links"): the same board to watch and help, with
@@ -137,7 +137,20 @@ const nameOfId = sid => (H.students.find(s => s.id === sid) || {}).name || '';
 const teamNames = tm => tm.members.map(nameOfId).filter(Boolean).join(', ');
 
 // ---------------------------------------------------------------- the board
-const world = () => boardSize(H.seats, H.teams, H.frame);
+/** The board: its desks and the teacher's area, grown to hold everything drawn or put on it with room to spare, so a
+ *  pen line, a shape or a note goes anywhere and never meets a wall (up to BOARD.maxW x BOARD.maxH, as the server keeps). */
+const GROW = 400;
+function world() {
+  const w = boardSize(H.seats, H.teams, H.frame); let x = 0, y = 0;
+  for (const p of boardStuff()) { if (p.x > x) x = p.x; if (p.y > y) y = p.y; }
+  return { w: Math.min(BOARD.maxW, Math.max(w.w, Math.ceil(x + GROW))), h: Math.min(BOARD.maxH, Math.max(w.h, Math.ceil(y + GROW))) };
+}
+/** The board's size follows what is on it (world()): the page, the pen lines' layer and the minimap. */
+function sizeWorld() {
+  const w = world(); worldEl.style.width = `${w.w}px`; worldEl.style.height = `${w.h}px`;
+  const el = $('hr-ink'); if (el && +el.getAttribute('width') !== w.w || el && +el.getAttribute('height') !== w.h) { el.setAttribute('width', w.w); el.setAttribute('height', w.h); el.setAttribute('viewBox', `0 0 ${w.w} ${w.h}`); }
+  return w;
+}
 const tdesk = () => tdeskOf(H.frame);
 function areaInner() { return `<div class="rm-in hr-areain">${ed.html()}</div>`; }
 /** The board's handouts view as the server sent it (services/homeroom-handouts.js boardView), every part kept. */
@@ -308,7 +321,7 @@ function placeFrame() {
   if (body) Object.assign(body.style, { left: `${AREA.x - f.x}px`, top: `${AREA.y - f.y}px` });
   if (my) Object.assign(my.style, { left: `${td.x}px`, top: `${td.y}px` });
   const ns = worldEl.querySelector('.hr-nostudents'); if (ns) Object.assign(ns.style, { left: `${f.x}px`, top: `${td.y + td.h + 46}px`, width: `${f.w}px` });
-  const w = world(); worldEl.style.width = `${w.w}px`; worldEl.style.height = `${w.h}px`;
+  sizeWorld();
   ed.renderSel(); renderMini();
 }
 function renderArea() {
@@ -318,7 +331,7 @@ function renderArea() {
 /** The pen lines drawn elsewhere on the board (public/js/homeroom-ink.js), over the desks, in board pixels. */
 function renderInk() {
   const el = $('hr-ink'); if (!el) return;
-  const w = world(); el.setAttribute('width', w.w); el.setAttribute('height', w.h); el.setAttribute('viewBox', `0 0 ${w.w} ${w.h}`);
+  sizeWorld();
   el.innerHTML = inkSvg(H.ink);
   MK.render();
 }
@@ -442,8 +455,8 @@ function inArea(cx, cy, pad = 0) {
 /** A point anywhere on the board, as fractions of the default area from its top left (notes, text and shapes go
  *  anywhere: docs/decisions.md "Homeroom: touch drag, eraser, resizable area, the whole board"). */
 function boardFrac(cx, cy) { const p = onBoard(cx, cy); return { x: (p.x - AREA.x) / AREA.w, y: (p.y - AREA.y) / AREA.h }; }
-/** A point on the board, in board pixels, kept inside the board. */
-function onBoard(cx, cy) { const p = toWorld(cx, cy), w = world(); return { x: Math.round(clamp(p.x, 0, w.w) * 10) / 10, y: Math.round(clamp(p.y, 0, w.h) * 10) / 10 }; }
+/** A point on the board, in board pixels, kept inside the largest board (it grows to hold it, world()). */
+function onBoard(cx, cy) { const p = toWorld(cx, cy); return { x: Math.round(clamp(p.x, 0, BOARD.maxW) * 10) / 10, y: Math.round(clamp(p.y, 0, BOARD.maxH) * 10) / 10 }; }
 // The pen anywhere on the board (docs/decisions.md "Homeroom: the pen anywhere on the board"): a line started outside
 // the teacher's area is board ink (public/js/homeroom-ink.js), one undo step like any other change.
 function inkStart(p) {
@@ -498,7 +511,7 @@ function eraserCursor(e) {
 /** Back to Select after a note, a text or a shape is placed (the pen stays on until Select or Escape). */
 function backToSelect() { H.mode = 'move'; board.classList.remove('inking', 'hr-penon', 'hr-eraseon'); worldEl.querySelector('.hr-area')?.classList.remove('drawing'); renderTools(); }
 const ed = areaEditor({ H, AREA, board, stage: $('hr-stage') || board?.parentElement, worldEl, zoom: () => H.view.z, remember, forget, snapshot, queueSave, renderArea, undo, redo,
-  bounds: () => { const w = world(); return { x0: -AREA.x, y0: -AREA.y, x1: w.w - AREA.x, y1: w.h - AREA.y }; },
+  bounds: () => ({ x0: -AREA.x, y0: -AREA.y, x1: BOARD.maxW - AREA.x, y1: BOARD.maxH - AREA.y }),
   framePx: () => ({ x: H.frame.x - AREA.x, y: H.frame.y - AREA.y, w: H.frame.w, h: H.frame.h }),
   renderPanel: () => renderTools(), setMode: m => setMode(m, { on: true }),
   areaPt: (cx, cy) => { const p = toWorld(cx, cy); return { x: p.x - AREA.x, y: p.y - AREA.y }; } });
@@ -1360,7 +1373,41 @@ function down(e) {
   H.gesture = { kind: 'pan', sx: e.clientX, sy: e.clientY, x0: H.view.x, y0: H.view.y, moved: false, desk: desk && !H.seatsOpen ? desk : null };
   board.setPointerCapture(e.pointerId);
 }
-function move(e) {
+function move(e) { moveNow(e); follow(e); }
+// Dragging something (or drawing a shape, a pen line or a marquee) near the board's edge moves the board along, so
+// it can be taken anywhere without letting go (the board grows to hold it, world()).
+const FOLLOW_EDGE = 56, FOLLOW_SPEED = 16;
+let edge = null;   // { e: the last pointer move, raf }
+const following = () => (ed.dragging() || ['shape', 'ink', 'bink'].includes(H.gesture && H.gesture.kind)) && H.pointers.size < 2;
+function edgeStep(cx, cy) {
+  const r = board.getBoundingClientRect(), v = (d, lo, hi) => (d < lo + FOLLOW_EDGE ? (lo + FOLLOW_EDGE - d) / FOLLOW_EDGE : d > hi - FOLLOW_EDGE ? -(d - (hi - FOLLOW_EDGE)) / FOLLOW_EDGE : 0);
+  const top = r.top, bottom = r.bottom - 88;   // (above the bottom bar)
+  let vx = Math.round(Math.max(-1, Math.min(1, v(cx, r.left, r.right))) * FOLLOW_SPEED), vy = Math.round(Math.max(-1, Math.min(1, v(cy, top, bottom))) * FOLLOW_SPEED);
+  // never past the board's top or left edge, nor past the largest board
+  if (vx > 0) vx = Math.max(0, Math.min(vx, 40 - H.view.x)); if (vy > 0) vy = Math.max(0, Math.min(vy, 40 - H.view.y));
+  if (vx < 0) vx = Math.min(0, Math.max(vx, r.width - 40 - BOARD.maxW * H.view.z - H.view.x)); if (vy < 0) vy = Math.min(0, Math.max(vy, r.height - 40 - BOARD.maxH * H.view.z - H.view.y));
+  return [vx, vy];
+}
+function follow(e) {
+  if (!following()) { if (edge) { cancelAnimationFrame(edge.raf); edge = null; } return; }
+  const last = { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey, pointerType: e.pointerType, target: e.target };
+  if (edge) { edge.e = last; return; }
+  edge = { e: last, raf: 0 };
+  const tick = () => {
+    if (!edge) return;
+    if (!following()) { edge = null; return; }
+    const [vx, vy] = edgeStep(edge.e.clientX, edge.e.clientY);
+    if (vx || vy) {
+      H.view.x += vx; H.view.y += vy; applyView();
+      ed.shiftStart(vx, vy);
+      if (H.gesture && H.gesture.sx != null && !ed.dragging()) { H.gesture.sx += vx; H.gesture.sy += vy; }
+      moveNow(edge.e); sizeWorld();
+    }
+    edge.raf = requestAnimationFrame(tick);
+  };
+  edge.raf = requestAnimationFrame(tick);
+}
+function moveNow(e) {
   if (H.pointers.has(e.pointerId)) H.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (H.mode === 'erase' && e.pointerType !== 'touch') eraserCursor(e);
   ed.hoverAt(e);
