@@ -20272,7 +20272,7 @@ able to add them anywhere to the hub, zoom in, and navigate the doc."
   projector's area). Its pages open only for the file's owner; another teacher of the class sees its name and "Only the
   teacher who added this file can open it". The file rules are unchanged (hub-files.js canSee). Removing the file (Open
   big, Remove) takes its objects off every board.
-- **A phone.** Zoomed out, the bar and handles keep a size a finger can use (--bfk, 1/zoom), each bar never wider than
+- **A phone.** Zoomed out, the bar and handles keep a size a finger can use (--bfk; since "a file's bar fits the file" below, the bar no wider than its file), each bar never wider than
   the board and slid back on from its edges; on a narrow screen the bar shows the file's icon instead of its name.
 - Tests: tests/unit/hub-boardfiles-browser.test.js (dropped where dropped; Next, Back, arrow keys; moved and resized,
   the same after a reload; more pixels at 200%; the class screen follows; taken off; a phone's bar on the screen at a
@@ -20326,3 +20326,28 @@ first).
   last point, and "Show as a table"), on the tool and on the student's page.
 - **Deleting.** Account delete removes the student's readings, the teacher's passages and scale; a class leaving or a
   school delete removes the class's readings (school-delete.js BY_CLASS).
+## Hub: no wall, the board follows a drag, Delete with Undo, a file's bar fits it (2 Dec 2026)
+
+The owner (with screenshots of the Hub's board): "you cannot move it once it's placed. when you are clicked on to resize
+you should also be able to move it and the screen should scroll with your movement. Also, when your clicked on, you
+should be able to hit delete for it to go away with an option to undo." Then: "there is a wall for when you try to draw
+or add shapes ... You should be able to do this anywhere on the board", and "the tool bar over the top of the document
+resizes funny".
+- **No wall.** The board was as big as its desks and the teacher's area; a class with no desks yet ended a little under
+  the teacher's desk, and a pen line, a shape or a drag stopped there (a shape pushed against it would not move).
+  Drawing, placing and dragging now reach the largest board the server keeps (BOARD.maxW x BOARD.maxH, as OBJ_FRAC and
+  cleanInk already allowed), and the board grows to hold what is on it with 400 pixels to spare (homeroom.js world(),
+  sizeWorld()).
+- **The board follows.** Dragging an object, pulling a handle, drawing a shape, a pen line or a selection box near the
+  board's edge (56 pixels; above the bottom bar) moves the board along while the pointer stays there, and what is held
+  keeps up with the pointer (homeroom.js follow(); homeroom-board.js dragging(), shiftStart()). Never past the board's
+  top or left edge.
+- **Delete with Undo.** The Delete button, Delete or Backspace show "1 deleted" with Undo for 5 seconds (the same message
+  as the class room's, manip-wheel.js undoToast; no new words). Undo only undoes while nothing else changed since.
+- **A file's bar fits the file.** It used to keep the same size on the screen at every zoom, so zoomed out it was far
+  wider than its file. Now it is never wider on the screen than the file is: its name gives way to the file's icon first,
+  then the bar shrinks, down to buttons still easy to press (95%, about 30 pixels), centered over a file smaller than that,
+  and still wholly on the board (homeroom-boardfiles.js fitBars). The handles keep their finger size (--bfh).
+- Tests: tests/unit/homeroom-board-browser.test.js (no wall with no desks: a pen line and a shape past the old end, the
+  board grew; a shape held at the edge moves further than the pointer did while the board follows; Delete, then Undo),
+  tests/unit/hub-boardfiles-browser.test.js (a laptop zoomed out and in: the bar over its file, no wider than it).

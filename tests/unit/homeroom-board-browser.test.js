@@ -229,6 +229,81 @@ test('the dock\'s More opens fully inside the screen: phone, a narrow window (wr
   }
 });
 
+// A class with no desks yet: its board used to end a little under the teacher's desk (a wall for the pen and shapes).
+const empty4 = S.createClass(boss, oak.id, { name: '4E Empty', teacherId: teacher.id }).class;
+const resetE = () => H.saveArea(teacher, empty4, { __ann: { notes: [], texts: [], strokes: [] }, shapes: [] });
+const areaE = () => H.roomOf(empty4.id).area;
+async function openE(browser, viewport = { width: 1366, height: 768 }) {
+  const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1 });
+  const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(`${BASE}/class/${empty4.id}/hub`); await page.waitForSelector('.hr-area'); await page.waitForTimeout(400);
+  const toScreen = (bx, by) => page.evaluate(([x, y]) => { const w = document.getElementById('hr-world'); const r = w.getBoundingClientRect(), z = r.width / w.offsetWidth; return { x: r.left + x * z, y: r.top + y * z }; }, [bx, by]);
+  const worldH = () => page.evaluate(() => { return document.getElementById('hr-world').offsetHeight; });
+  return { ctx, page, errors, toScreen, worldH };
+}
+
+test('no wall: with no desks yet, a pen line and a shape go below where the board used to end, and the board grows', { timeout: 120000 }, async t => {
+  if (skip) return t.skip(skip);
+  resetE();
+  const { ctx, page, errors, toScreen, worldH } = await openE(browsers[0].browser, { width: 1366, height: 900 });
+  const h0 = await worldH();
+  // zoom out so the old end of the board is on the screen with room under it
+  // pan so the old end of the board is on the screen with room under it (a drag on the empty board pans it)
+  await page.click('[data-hr="zout"]'); await page.waitForTimeout(150);
+  let end = await toScreen(1200, h0); const vh = 900;
+  const bd = await page.locator('#hr-board').boundingBox(), px = bd.x + 30;
+  if (end.y > vh - 380) { await drag(page, { x: px, y: vh - 200 }, { x: px, y: vh - 200 - (end.y - (vh - 420)) }, 6); await page.waitForTimeout(150); end = await toScreen(1200, h0); }
+  const y = Math.min(vh - 220, end.y + 60);
+  assert.ok(y > end.y + 20, `room under the old end of the board (end ${Math.round(end.y)}, line ${Math.round(y)})`);
+  await page.click('[data-hrmode="pen"]');
+  await drag(page, { x: end.x - 100, y }, { x: end.x + 100, y: y + 30 }, 10);
+  await until(() => (areaE().ink || []).length === 1, 'board ink saved');
+  const maxY = Math.max(...areaE().ink[0].pts.map(p => p.y));
+  assert.ok(maxY > h0 + 20, `the line goes past the old end (${maxY} > ${h0})`);
+  await page.click('[data-hrmode="shape"]'); await page.click('#hr-pop [data-hrshape="rect"]');
+  await drag(page, { x: end.x + 160, y: y - 10 }, { x: end.x + 260, y: y + 40 });
+  await until(() => (areaE().shapes || []).length === 1, 'shape saved');
+  const s = areaE().shapes[0], y2 = 40 + Math.max(s.y, s.y2) * 380;
+  assert.ok(y2 > h0 + 20, `the shape goes past the old end (${Math.round(y2)} > ${h0})`);
+  assert.ok(await worldH() > h0, 'the board grew to hold them');
+  await shot(page, 'no-wall');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('a shape dragged to the edge of the screen: the board follows it; deleted with the Delete key, then Undo brings it back', { timeout: 120000 }, async t => {
+  if (skip) return t.skip(skip);
+  resetE();
+  const { ctx, page, errors, toScreen } = await openE(browsers[0].browser);
+  await page.click('[data-hrmode="shape"]'); await page.click('#hr-pop [data-hrshape="rect"]');
+  const bx = await page.locator('#hr-board').boundingBox(), a = { x: bx.x + bx.width * 0.45, y: bx.y + bx.height * 0.45 };
+  await drag(page, a, { x: a.x + 120, y: a.y + 90 });
+  await until(() => (areaE().shapes || []).length === 1, 'shape saved');
+  const s0 = { ...areaE().shapes[0] };
+  const bb = await page.locator('#hr-board').boundingBox(), view0 = await page.evaluate(() => document.getElementById('hr-world').getBoundingClientRect().top);
+  // press inside it and hold it near the right edge of the board for a moment
+  const m = { x: a.x + 60, y: a.y + 45 };
+  await page.mouse.move(m.x, m.y); await page.mouse.down();
+  await page.mouse.move(bb.x + bb.width - 10, m.y, { steps: 10 });
+  await page.waitForTimeout(700);
+  await page.mouse.move(bb.x + bb.width - 12, m.y);
+  await page.mouse.up();
+  const zoom = await page.evaluate(() => { const w = document.getElementById('hr-world'); return w.getBoundingClientRect().width / w.offsetWidth; });
+  const moved = (bb.x + bb.width - 12 - m.x) / zoom / 1560;
+  await until(() => areaE().shapes[0] && areaE().shapes[0].x > s0.x + moved + 0.05, `moved further than the pointer did (${areaE().shapes[0].x} vs ${s0.x + moved})`);
+  assert.ok(Math.abs(await page.evaluate(() => document.getElementById('hr-world').getBoundingClientRect().top) - view0) < 2, 'the board did not move up or down');
+  // still selected: Delete, then Undo
+  await page.keyboard.press('Delete');
+  await until(() => areaE().shapes.length === 0, 'deleted');
+  await page.waitForSelector('.mp-undo:not([hidden]) .mp-undobtn');
+  await shot(page, 'deleted-undo');
+  await page.click('.mp-undo .mp-undobtn');
+  await until(() => areaE().shapes.length === 1, 'back after Undo');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('the server keeps a sticky note\'s and a text box\'s width and height, within limits', () => {
   const r = H.saveArea(teacher, cls, { __ann: { notes: [{ id: 'n1', text: 'Hi', x: 0.1, y: 0.1, w: 300, h: 150 }, { id: 'n2', text: '', x: 0.2, y: 0.2, w: 9999, h: 1 }, { id: 'n3', text: 'old', x: 0.3, y: 0.3 }],
     texts: [{ id: 'x1', text: 'Hello', x: 0.5, y: 0.5, w: 400, h: 90 }], strokes: [] }, shapes: [] });

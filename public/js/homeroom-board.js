@@ -19,6 +19,7 @@ import { t, esc, toast } from '/js/app.js';
 import { textSizeButton } from '/js/board-ann.js';
 import { TEXT_BOX } from '/js/manip-board.js';
 import { NOTE_BOX, TEXT_NEW } from '/js/homeroom-seats.js';
+import { undoToast } from '/js/manip-wheel.js';
 import * as B from '/js/board-shapes.js';
 import { selToolsHtml, popHtml, pickerHtml, tb } from '/js/homeroom-board-ui.js';
 
@@ -354,6 +355,9 @@ export function areaEditor(ctx) {
     H.ann.notes = H.ann.notes.filter(n => !gone.has(`note:${n.id}`)); H.ann.texts = H.ann.texts.filter(n => !gone.has(`text:${n.id}`));
     H.shapes = H.shapes.filter(n => !gone.has(`shape:${n.id}`)); H.ann.strokes = H.ann.strokes.filter(n => !gone.has(`stroke:${n.id}`));
     H.sels = H.sels.filter(s => !gone.has(`${s.k}:${s.id}`)); ctx.renderArea(); ctx.queueSave();
+    // "1 deleted" with Undo, for a few seconds (it undoes only while nothing else changed since)
+    const mark = H.hist.length;
+    undoToast(tm('selDeleted', { n: list.length }), tm('undo'), () => { if (H.hist.length === mark) ctx.undo(); });
   }
   /** Type in the selected note or text, in place; the caret at (cx, cy) when given, else at the end of its words. */
   function startEdit(cx = null, cy = null, { fresh = false } = {}) {
@@ -693,6 +697,10 @@ export function areaEditor(ctx) {
     try { ctx.board.setPointerCapture(e.pointerId); } catch { /* gone */ }
     e.preventDefault(); return true;
   }
+  /** Dragging, resizing or drawing a marquee: the page moves the board when the pointer nears its edge (follow). */
+  const dragging = () => !!g && (g.kind === 'drag' || g.kind === 'resize' || g.kind === 'marquee');
+  /** The board moved by (vx, vy) screen pixels under a still pointer: what is dragged keeps up with the pointer. */
+  function shiftStart(vx, vy) { if (g && g.sx != null) { g.sx += vx; g.sy += vy; } }
   function moveBy(s, o, o0, b0, mx, my) {
     if (typed(s)) { o.x = (b0.x + mx) / W; o.y = (b0.y + my) / HH; const el = elOf(s); if (el) { el.style.left = `${o.x * 100}%`; el.style.top = `${o.y * 100}%`; } }
     else if (s.k === 'shape') Object.assign(o, { x: o0.x + mx / W, x2: o0.x2 + mx / W, y: o0.y + my / HH, y2: o0.y2 + my / HH });
@@ -832,6 +840,6 @@ export function areaEditor(ctx) {
   // a press outside a popover closes it
   document.addEventListener('pointerdown', e => { if (H.pop && !e.target.closest('#hr-pop, [data-hrpop], [data-hrmode="shape"]')) closePop(); }, true);
 
-  return { html, renderSel, place, down, move, up, click, key, clear, finishEdit, add, selectNew, find, redrawSvg, normalize, hoverAt, onCopy, onPaste, closePop, openPop, shiftBelow,
+  return { html, dragging, shiftStart, renderSel, place, down, move, up, click, key, clear, finishEdit, add, selectNew, find, redrawSvg, normalize, hoverAt, onCopy, onPaste, closePop, openPop, shiftBelow,
     shapeStart, shapeMove, shapeEnd, penStart, penMove, penEnd, values, pasteButton };
 }
