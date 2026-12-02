@@ -168,3 +168,68 @@ test('chart dates: every point up to five, else five spread evenly with the firs
   const axis = h.match(/<div class="xaxis"[^>]*>(.*?)<\/div>/)[1];
   assert.deepEqual([...axis.matchAll(/<span>(.*?)<\/span>/g)].map(m => m[1]), ['D0: 50', 'D2', 'D3', 'D5', 'D6: 56']);
 });
+
+// ---------------------------------------------------------------- passages by level, Try next (docs/decisions.md
+// "Reading fluency: starter passages, Try next, passages by level (2 Dec 2026)")
+const P = (id, grade, extra = {}) => ({ id, title: id, levels: C.cleanPassageLevels({ grade }), ...extra });
+const numbersAt = (accuracy, wcpm) => ({ accuracy, wcpm, wpm: wcpm, attempted: 100, seconds: 60, errors: Math.round((1 - accuracy) * 100), selfCorrections: 0 });
+const FALL = Date.UTC(2026, 9, 1);
+
+test('level groups: Guided Reading and DRA by level, ATOS by whole grade, Lexile by hundreds (BR alone)', () => {
+  assert.deepEqual(C.levelGroup('fp', 'm'), { key: 'M', from: 'M', grade: 2.6 });
+  assert.equal(C.levelGroup('dra', '28').key, '28');
+  assert.deepEqual(C.levelGroup('atos', '3.6'), { key: '3', from: '3.0', to: '3.9', grade: 3 });
+  assert.deepEqual((({ key, from, to }) => ({ key, from, to }))(C.levelGroup('lexile', '650L')), { key: '600', from: '600L', to: '699L' });
+  assert.equal(C.levelGroup('lexile', 'BR').key, 'BR');
+  assert.equal(C.levelGroup('fp', '?'), null);
+});
+
+test('grouping: easiest first on the scale, own passages before starters, not levelled last, the suggested level marked', () => {
+  const ps = [P('star-n', 3, { starter: true }), P('own-o', 3.3), P('own-n', 3), P('star-m', 2.6, { starter: true }), { id: 'loose', title: 'loose', levels: null }];
+  const g = C.groupPassages(ps, 'fp', { suggest: 'N' });
+  assert.deepEqual(g.map(x => [x.key, x.suggested, x.passages.map(p => p.id)]), [['M', false, ['star-m']], ['N', true, ['own-n', 'star-n']], ['O', false, ['own-o']], ['', false, ['loose']]]);
+  // the same passages on Lexile: by hundreds
+  assert.deepEqual(C.groupPassages(ps, 'lexile').map(x => x.from), ['500L', '600L', '']);
+  // nothing suggested without a level; an empty list is fine
+  assert.ok(C.groupPassages(ps, 'atos').every(x => !x.suggested));
+  assert.deepEqual(C.groupPassages([], 'fp'), []);
+});
+
+test('starting point: the class grade moved on through the year; the nearest unread passages to a level', () => {
+  assert.equal(C.startingGrade('3', FALL), 3);
+  assert.equal(C.startingGrade('K', Date.UTC(2027, 0, 10)), 0.3);
+  assert.equal(C.startingGrade('2', Date.UTC(2027, 3, 1)), 2.6);
+  assert.equal(C.startingGrade('', FALL), null);
+  const ps = [P('a', 2.6), P('b', 3), P('c', 3.3)];
+  assert.deepEqual(C.passagesNear(ps, 'fp', 'N', []), { exact: true, passages: [ps[1]] });
+  // read already: the nearest level's instead, said not exact
+  const near = C.passagesNear(ps, 'fp', 'N', ['b']);
+  assert.equal(near.exact, false); assert.deepEqual(near.passages.map(p => p.id), ['c'], 'O (3.3) is nearer N (3.0) than M (2.6)');
+});
+
+test('Try next: harder at 95%+ with WCPM at the norm, easier below 90%, the instructional level at 90 to 94%', () => {
+  const ps = [P('m', 2.6, { starter: true }), P('n', 3), P('o-star', 3.3, { starter: true }), P('o-own', 3.3), P('p', 3.6)];
+  const here = ps[1].levels, base = { passage: here, grade: 3, at: FALL, scale: 'fp', passages: ps, current: 'n' };
+  // grade 3 in the fall: the norm is 83 WCPM
+  const up = C.tryNext({ ...base, numbers: numbersAt(0.97, 90) });
+  assert.equal(up.kind, 'harder'); assert.equal(up.level, 'O', 'the next level up, not two');
+  assert.equal(up.passage.id, 'o-own', 'the teacher\'s own passage before a starter');
+  assert.equal(C.tryNext({ ...base, numbers: numbersAt(0.97, 90), read: ['o-own'] }).passage.id, 'o-star', 'one the student has not read');
+  assert.equal(C.tryNext({ ...base, numbers: numbersAt(0.97, 90), read: ['o-own', 'o-star'] }).passage, null, 'none: the page says so');
+  const down = C.tryNext({ ...base, numbers: numbersAt(0.86, 60) });
+  assert.equal(down.kind, 'easier'); assert.equal(down.level, 'M'); assert.equal(down.passage.id, 'm');
+  assert.equal(C.tryNext({ ...base, numbers: numbersAt(0.8, 40) }).level, 'M', 'below 85% too: the next level down');
+  for (const acc of [0.9, 0.92, 0.94]) assert.deepEqual(C.tryNext({ ...base, numbers: numbersAt(acc, 90) }), { kind: 'instructional', level: 'N', passage: null, edge: false });
+  // accurate but slow: stay and build speed (no step)
+  assert.equal(C.tryNext({ ...base, numbers: numbersAt(0.98, 40) }).kind, 'practice');
+  // no norm for the grade (kindergarten): accuracy alone, as studentLevel moves
+  assert.equal(C.tryNext({ ...base, grade: 0, passage: C.cleanPassageLevels({ grade: 0.5 }), numbers: numbersAt(1, 20) }).kind, 'harder');
+  // the next level on every scale, named by its group
+  const on = scale => C.tryNext({ ...base, scale, numbers: numbersAt(0.97, 90) }).group;
+  assert.equal(on('dra').from, '34'); assert.deepEqual([on('atos').from, on('atos').to], ['4.0', '4.9']); assert.equal(on('lexile').from, '700L');
+  // the ends of a scale; nothing without numbers or a passage level
+  assert.equal(C.tryNext({ ...base, passage: C.cleanPassageLevels({ grade: 8 }), grade: 8, numbers: numbersAt(1, 200) }).edge, true);
+  assert.equal(C.tryNext({ ...base, passage: C.cleanPassageLevels({ grade: 0 }), grade: 0, numbers: numbersAt(0.5, 10) }).edge, true);
+  assert.equal(C.tryNext({ ...base, passage: null, numbers: numbersAt(0.97, 90) }).kind, null);
+  assert.equal(C.tryNext({ ...base, numbers: null }).kind, null);
+});

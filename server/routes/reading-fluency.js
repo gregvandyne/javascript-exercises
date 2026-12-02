@@ -2,6 +2,8 @@
 //   GET    /teach/reading-fluency[?class=&student=]   the tool: pick a student and a passage, hand the device over (Start,
 //                                                     Recording, Done), then review the marks, the numbers and the level
 //   GET    /api/reading-fluency/passages              the teacher's passages
+//   GET    /api/reading-fluency/starters              the starter passages (read-only, the same for every teacher)
+//   POST   /api/reading-fluency/starters/:id/copy     Make a copy: a starter as the teacher's own passage, to edit
 //   POST   /api/reading-fluency/passages              add one { title, text, source, fileName } (the text, never the file)
 //   PATCH  /api/reading-fluency/passages/:id          { title, text }
 //   DELETE /api/reading-fluency/passages/:id
@@ -55,7 +57,7 @@ router.get(PAGE, on, requireUser, (req, res, next) => {
   const want = { classId: typeof req.query.class === 'string' ? req.query.class : '', studentId: typeof req.query.student === 'string' ? req.query.student : '' };
   const pc = classes.find(c => c.id === want.classId), ps = pc && pc.students.find(s => s.id === want.studentId);
   const data = {
-    classes, passages: RF.passagesOf(u), scale: RF.scaleOf(u), scales: SCALES, asr: asrAssets(), ai: hasModel(), pdfjs: PDFJS, v: VERSION,
+    classes, passages: RF.passagesOf(u), starters: RF.startersFor(u), scale: RF.scaleOf(u), scales: SCALES, asr: asrAssets(), ai: hasModel(), pdfjs: PDFJS, v: VERSION,
     pick: { classId: pc ? pc.id : classes.length === 1 ? classes[0].id : '', studentId: ps ? ps.id : '' }, limits: { words: RF.LIMITS.words, title: RF.LIMITS.title },
   };
   res.set({ 'Content-Security-Policy': fluencyCsp(), 'Permissions-Policy': FLUENCY_POLICY, 'Cache-Control': 'no-store' });
@@ -71,6 +73,8 @@ router.get(PAGE, on, requireUser, (req, res, next) => {
 });
 
 router.get('/api/reading-fluency/passages', on, api, (req, res) => res.json({ ok: true, passages: RF.passagesOf(req.user) }));
+router.get('/api/reading-fluency/starters', on, api, (req, res) => res.json({ ok: true, starters: RF.startersFor(req.user) }));
+router.post('/api/reading-fluency/starters/:id/copy', on, api, (req, res) => reply(req, res, RF.copyStarter(req.user, req.params.id)));
 router.post('/api/reading-fluency/passages', on, api, (req, res) => reply(req, res, RF.addPassage(req.user, req.body || {})));
 router.patch('/api/reading-fluency/passages/:id', on, api, (req, res) => reply(req, res, RF.updatePassage(req.user, req.params.id, req.body || {})));
 router.delete('/api/reading-fluency/passages/:id', on, api, (req, res) => reply(req, res, RF.removePassage(req.user, req.params.id)));

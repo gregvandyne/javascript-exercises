@@ -7193,7 +7193,8 @@
         "removeAsk": "要移除這篇文章嗎？",
         "removeText": "已經用它完成的朗讀會保留結果。",
         "countTyped": "{count} 個字詞。",
-        "countImported": "大約 {count} 個字詞。這是估計值：請和紙本核對。"
+        "countImported": "大約 {count} 個字詞。這是估計值：請和紙本核對。",
+        "preview": "顯示內文"
       },
       "file": {
         "empty": "這個檔案裡沒有文字。",
@@ -7318,6 +7319,46 @@
         "title": "Oomba 聽不到朗讀。",
         "text": "請檢查麥克風後再試一次。",
         "again": "再試一次"
+      },
+      "starter": {
+        "badge": "入門文章",
+        "copy": "建立副本",
+        "copied": "已複製到你的文章。你可以修改這份副本。",
+        "readOnly": "內建的入門文章：所有老師都相同，且為唯讀。建立副本即可修改。"
+      },
+      "group": {
+        "label": "{scale}：{level}",
+        "range": "{from} 至 {to}",
+        "suggested": "建議",
+        "unlevelled": "尚未分級"
+      },
+      "suggest": {
+        "last": "{name} 上次的估計程度（{scale}）：{level}",
+        "start": "還沒有朗讀紀錄。{grade} 年級的起始程度（{scale}）：{level}",
+        "closest": "{level} 還沒有文章；這些是最接近的。",
+        "none": "{level} 附近沒有 {name} 還沒讀過的文章。請新增一篇。"
+      },
+      "credit": {
+        "book": "出自《{book}》",
+        "by": "作者：{names}",
+        "illustrated": "繪者：{names}",
+        "translated": "譯者：{names}",
+        "publicDomain": "公有領域",
+        "source": "來源",
+        "adapted": "已改編（刪節）。",
+        "edited": "已改編（刪節並編輯）。"
+      },
+      "next": {
+        "title": "下一步：",
+        "harder": "試試更難的文章：{level}（{scale}）。",
+        "easier": "試試更簡單的文章：{level}（{scale}）。",
+        "instructional": "這是教學程度（{scale} {level}）。繼續在這個程度朗讀。",
+        "practice": "很準確，但速度低於年級常模。留在 {level}（{scale}），練習流暢朗讀。",
+        "harderEdge": "這已經是 {scale} 量表的最高程度。",
+        "easierEdge": "這已經是 {scale} 量表的最低程度。",
+        "start": "下一次朗讀《{title}》",
+        "why": "程度 {level}（{scale}）",
+        "none": "{level} 沒有 {name} 還沒讀過的文章。請新增一篇，或建立入門文章的副本並修改。"
       }
     }
   },

@@ -7194,7 +7194,8 @@
         "removeAsk": "Rimuovere questo testo?",
         "removeText": "Le letture già fatte con questo testo mantengono i loro risultati.",
         "countTyped": "{count, plural, one {# parola} other {# parole}}.",
-        "countImported": "Circa {count, plural, one {# parola} other {# parole}}. È una stima: controllala con la copia cartacea."
+        "countImported": "Circa {count, plural, one {# parola} other {# parole}}. È una stima: controllala con la copia cartacea.",
+        "preview": "Mostra il testo"
       },
       "file": {
         "empty": "Questo file non contiene testo.",
@@ -7319,6 +7320,46 @@
         "title": "Oomba non è riuscito a sentire la lettura.",
         "text": "Controlla il microfono e riprova.",
         "again": "Riprova"
+      },
+      "starter": {
+        "badge": "Iniziale",
+        "copy": "Crea una copia",
+        "copied": "Copiato nei tuoi testi. Puoi modificare questa copia.",
+        "readOnly": "Un testo iniziale incluso: uguale per tutti gli insegnanti e di sola lettura. Crea una copia per modificarlo."
+      },
+      "group": {
+        "label": "{scale}: {level}",
+        "range": "da {from} a {to}",
+        "suggested": "Consigliato",
+        "unlevelled": "Ancora senza livello"
+      },
+      "suggest": {
+        "last": "Ultimo livello stimato di {name} ({scale}): {level}",
+        "start": "Ancora nessuna lettura. Livello di partenza per la classe {grade} ({scale}): {level}",
+        "closest": "Ancora niente a {level}; questi sono i più vicini.",
+        "none": "Nessun testo vicino a {level} che {name} non abbia letto. Aggiungine uno."
+      },
+      "credit": {
+        "book": "Da «{book}»",
+        "by": "di {names}",
+        "illustrated": "illustrato da {names}",
+        "translated": "tradotto da {names}",
+        "publicDomain": "Pubblico dominio",
+        "source": "Fonte",
+        "adapted": "Adattato (accorciato).",
+        "edited": "Adattato (accorciato e modificato)."
+      },
+      "next": {
+        "title": "Prossimo passo:",
+        "harder": "Prova un testo più difficile: {level} ({scale}).",
+        "easier": "Prova un testo più facile: {level} ({scale}).",
+        "instructional": "Questo è il livello di apprendimento ({scale} {level}). Continua a leggere a questo livello.",
+        "practice": "Preciso, ma sotto la norma di velocità della classe. Resta a {level} ({scale}) ed esercitati a leggere in modo scorrevole.",
+        "harderEdge": "Questo è già il livello più alto della scala {scale}.",
+        "easierEdge": "Questo è già il livello più basso della scala {scale}.",
+        "start": "Leggi «{title}» come prossimo",
+        "why": "Livello {level} ({scale})",
+        "none": "Nessun testo a {level} che {name} non abbia ancora letto. Aggiungine uno, oppure copia un testo iniziale e modificalo."
       }
     }
   },

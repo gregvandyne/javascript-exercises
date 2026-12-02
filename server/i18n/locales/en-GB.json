@@ -294,6 +294,12 @@
       },
       "season": {
         "fall": "autumn"
+      },
+      "group": {
+        "unlevelled": "Not levelled yet"
+      },
+      "next": {
+        "practice": "Accurate, but under the grade norm for speed. Stay at {level} ({scale}) and practise reading smoothly."
       }
     }
   },
