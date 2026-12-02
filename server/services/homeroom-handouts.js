@@ -39,7 +39,7 @@ import * as SUP from './homeroom-supports.js';
 import { PLAYED_ENOUGH } from './progress.js';
 import { textProblem } from './manipulatives.js';
 import { liveGameOf } from '../live/live-games.js';
-import { gameHidden, mayOpenHidden } from './game-focus.js';
+import { gameHidden, mayOpenHidden, unlisted } from './game-focus.js';
 import * as HR from './homeroom-reading.js';
 import * as LIB from './library.js';
 import * as AT from './homeroom-attendance.js';
@@ -118,6 +118,10 @@ export function handable(u, g) {
   const lg = g.source === 'seed' ? liveGameOf(g) : null;
   return !(lg && !lg.play);
 }
+/** Is this game in the Hub's lists (the Activities drawer, its phone sheet, My library, suggestions)? A game it can hand
+ *  out, but a hidden official game only when one of the teacher's classes has it assigned: the platform admin may hand
+ *  one out (handable) and open it, but it is not listed for them (game-focus.js mayListHidden). */
+export const listable = (u, g) => handable(u, g) && !unlisted(u, g);
 
 // ---------------------------------------------------------------- reading
 /** The class's open handouts in the order they were handed out, each with its game step (or a Reading handout's story

@@ -11,15 +11,16 @@ import * as FS from './figures-steps.js';
 import * as F from './figures.js';
 import * as games from './games.js';
 import { draftLesson } from './lesson-ai.js';
-import { gameHidden, mayOpenHidden } from './game-focus.js';
+import { unlisted } from './game-focus.js';
 import { liveGameOf } from '../live/live-games.js';
 
 /** May a drafted lesson step use this game for this teacher? Published, not an official game hidden right now (unless
- *  the teacher may open it anyway: game-focus.js mayOpenHidden), and not an Oomba Live game hosted live only (it can't
- *  be a step students play on their own). Chat audit 3: a plan used Sum Racer while the chat said it was off. */
+ *  one of the teacher's classes has it assigned: game-focus.js mayListHidden, never for being the platform admin), and
+ *  not an Oomba Live game hosted live only (it can't be a step students play on their own). Chat audit 3: a plan used
+ *  Sum Racer while the chat said it was off. */
 export function stepGameOk(u, g) {
   if (!g || g.status !== 'published') return false;
-  if (gameHidden(g) && !mayOpenHidden(u, g)) return false;
+  if (unlisted(u, g)) return false;
   const lg = liveGameOf(g);
   return !(lg && !lg.play);
 }

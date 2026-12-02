@@ -46,7 +46,7 @@ import * as F from './game-folders.js';
 import * as SA from './set-assign.js';
 import { canHost as liveCanHost } from './classlive-access.js';
 import { liveOn } from './classlive-sessions.js';
-import { gameHidden, mayOpenHidden } from './game-focus.js';
+import { gameHidden, mayListHidden, unlisted } from './game-focus.js';
 import { liveGameOf } from '../live/live-games.js';
 import { TOOLS } from '../../public/js/manip-data.js';
 
@@ -115,7 +115,7 @@ const SPECS = {
   game: {
     rows(u, { ids, cur, limit }) {
       const a = afterSql('game', cur, 'g.updated_at', 'g.id');
-      if (ids) return q.all(`SELECT g.*, g.updated_at at FROM games g WHERE g.id IN (${placeholders(ids)}) AND g.status!='deleted'`, ...ids).filter(g => games.canView(u, g));
+      if (ids) return q.all(`SELECT g.*, g.updated_at at FROM games g WHERE g.id IN (${placeholders(ids)}) AND g.status!='deleted'`, ...ids).filter(g => games.canView(u, g) && !unlisted(u, g));
       // A game nothing was built in yet is not a draft to list (Build's rule: games.myGames started).
       return q.all(`SELECT g.*, g.updated_at at FROM games g WHERE g.owner_id=? AND g.status!='deleted' AND g.source!='seed'
         AND (g.current_version_id IS NOT NULL OR EXISTS (SELECT 1 FROM builder_turns bt WHERE bt.game_id=g.id))${a.sql} ORDER BY g.updated_at DESC, g.id DESC LIMIT ?`, u.id, ...a.params, limit);
@@ -149,9 +149,10 @@ const SPECS = {
         const b = json(h.base, {}); if (b && b.set) hr.add(b.set);
         for (const v of json(h.versions, [])) if (v && v.set) hr.add(v.set);
       }
-      // A hidden official game (ARCADE off, services/game-focus.js) only for a teacher who may still open it (once per game).
-      const open = new Map(), mayOpen = r => { if (!open.has(r.game_id)) open.set(r.game_id, !gameHidden({ source: 'seed', slug: r.slug }) || mayOpenHidden(u, { id: r.game_id })); return open.get(r.game_id); };
-      return rows.filter(r => !hr.has(r.id) && mayOpen(r));
+      // A hidden official game (ARCADE off, services/game-focus.js) only for a teacher whose class has it assigned
+      // (mayListHidden: not the platform admin for being one), once per game.
+      const listed = new Map(), isListed = r => { if (!listed.has(r.game_id)) listed.set(r.game_id, !gameHidden({ source: 'seed', slug: r.slug }) || mayListHidden(u, { id: r.game_id })); return listed.get(r.game_id); };
+      return rows.filter(r => !hr.has(r.id) && isListed(r));
     },
     item(u, r, { t, locale }) {
       const items = json(r.items, []); if (!Array.isArray(items) || !items.length) return null;
