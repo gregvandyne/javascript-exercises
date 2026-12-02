@@ -15,6 +15,18 @@
 // Every threshold here is a starting guess, to tune on real classroom readings.
 
 // ---------------------------------------------------------------- words
+/** A passage imported from a file: its first line is its title when it looks like one (a short line with no sentence
+ *  ending, with the passage after it); that line then leaves the text the student reads. -> { title, text } (title ''
+ *  when the first line is not a title: the caller uses the file's name). */
+export function titleFromText(text) {
+  const lines = String(text || '').replace(/\r\n?/g, '\n').split('\n');
+  const i = lines.findIndex(l => l.trim()); if (i < 0) return { title: '', text: '' };
+  const first = lines[i].replace(/\s+/g, ' ').trim(), rest = lines.slice(i + 1).join('\n').trim();
+  const n = first.split(' ').length;
+  const looks = n <= 10 && first.length <= 80 && !/[.,;:!?…]["'”’)\]]*$/.test(first) && /\p{L}/u.test(first) && countWords(rest) >= 5;
+  return looks ? { title: first, text: rest } : { title: '', text: String(text || '').trim() };
+}
+
 const EDGE_PUNCTUATION = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu;
 
 /** The passage's words as the teacher counts them on paper, in order: whitespace-separated, edge punctuation stripped,
@@ -96,6 +108,15 @@ export function lcsLength(a, b) {
 export const similarity = (a, b) => (a.length + b.length === 0 ? 0 : (2 * lcsLength(a, b)) / (a.length + b.length));
 /** Below this the transcript does not sound like the passage the teacher chose (the page says so). */
 export const SAME_PASSAGE_FLOOR = 0.35;
+/** Too little was heard to score a reading (an empty transcript, or a word or two from a silent room or a broken
+ *  microphone): at least MIN_HEARD words, and at least one for every 1 / HEARD_PER_SECOND seconds of reading (about
+ *  12 words a minute, under any real reader's pace). Nothing is scored or saved then (docs/decisions.md "Reading
+ *  fluency: no reading heard, no score (2 Dec 2026)"). */
+export const MIN_HEARD = 3, HEARD_PER_SECOND = 0.2;
+export function heardEnough(words, seconds) {
+  const n = (Array.isArray(words) ? words : []).filter(w => w && String(w.text || '').replace(EDGE_PUNCTUATION, '').trim()).length;
+  return n >= Math.max(MIN_HEARD, Math.floor((+seconds || 0) * HEARD_PER_SECOND));
+}
 /** How much the transcript sounds like the passage, 0..1, over the part the student reached. */
 export function passageMatch(transcriptText, passageText) {
   const heard = tokenize(transcriptText), words = tokenize(passageText);
@@ -377,10 +398,18 @@ export function studentLevel({ passage, numbers, grade = null, at = Date.now(), 
 const escXml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /**
  * One small line chart, drawn the way the site's other small charts are (routes/admin.js sparkline): an SVG polyline in
- * the text colour, a caption, the first and last point under it, and the same numbers as a table under "Show as a
+ * the text colour, a caption, dates under it (axisPoints: up to five, the first and last with their values), and the same numbers as a table under "Show as a
  * table". points: [{ label (a short date), value (number) }], oldest first. words: { title, summary, aria, table, when,
  * value } (already in the reader's language). fmt: a value as text. -> HTML (a string) or '' with no points.
  */
+/** Which points get a date under a chart: every one up to AXIS_LABELS, else that many spread evenly, the first and the
+ *  last always (as the site's other charts label their start, middle and end). */
+export const AXIS_LABELS = 5;
+export function axisPoints(n) {
+  if (n <= 0) return [];
+  if (n <= AXIS_LABELS) return [...Array(n).keys()];
+  return [...new Set(Array.from({ length: AXIS_LABELS }, (_, k) => Math.round(k * (n - 1) / (AXIS_LABELS - 1))))];
+}
 export function lineChart(points, words, fmt = v => String(Math.round(v)), { min = null, max = null } = {}) {
   const pts = (points || []).filter(p => Number.isFinite(p.value));
   if (!pts.length) return '';
@@ -393,7 +422,7 @@ export function lineChart(points, words, fmt = v => String(Math.round(v)), { min
   const first = pts[0], last = pts[pts.length - 1];
   return `<figure class="panel rf-chart"><figcaption><b>${escXml(words.title)}</b> <span class="small muted">${escXml(words.summary)}</span></figcaption>`
     + `<svg viewBox="-4 0 ${w + 8} ${h}" preserveAspectRatio="none" role="img" aria-label="${escXml(words.aria)}">${line}${dots}</svg>`
-    + `<div class="xaxis" aria-hidden="true"><span>${escXml(first.label)}: ${escXml(fmt(first.value))}</span><span>${escXml(last.label)}: ${escXml(fmt(last.value))}</span></div>`
+    + `<div class="xaxis" aria-hidden="true">${axisPoints(pts.length).map(i => `<span>${escXml(pts[i].label)}${i === 0 || i === pts.length - 1 ? `: ${escXml(fmt(pts[i].value))}` : ''}</span>`).join('')}</div>`
     + `<details><summary>${escXml(words.table)}</summary><div class="tblwrap"><table class="tbl small"><thead><tr><th>${escXml(words.when)}</th><th>${escXml(words.value)}</th></tr></thead><tbody>`
     + pts.slice().reverse().map(p => `<tr><td>${escXml(p.label)}</td><td dir="ltr">${escXml(fmt(p.value))}</td></tr>`).join('')
     + '</tbody></table></div></details></figure>';

@@ -106,6 +106,26 @@ test('flag on: the page for a class\'s teacher, with the microphone and the spee
   assert.match(tools.text, /data-tool="readingFluency"[\s\S]*href="\/teach\/reading-fluency"/, 'the Teaching tools card');
 });
 
+test('the speech model\'s worker runs under the page\'s CSP (a worker takes its own response\'s), the site\'s elsewhere and with the flag off', async () => {
+  const SITE = (await import('../../server/app.js')).SITE_CSP;
+  try {
+    on(true);
+    for (const p of ['/js/reading-fluency-worker.js', `/js/reading-fluency-worker.js?v=1`]) {
+      const w = await call(null)(p);
+      assert.equal(w.status, 200, p); assert.match(w.headers.get('content-type'), /javascript/);
+      const csp = w.headers.get('content-security-policy');
+      assert.match(csp, /script-src 'self' 'wasm-unsafe-eval'/, p); assert.match(csp, /worker-src 'self'/, p);
+      assert.ok(!/huggingface|jsdelivr|unpkg|cdnjs/.test(csp), 'no CDN or model hub');
+    }
+    // every other script, page and the rest keep the site's CSP exactly
+    for (const p of ['/js/reading-fluency.js', '/js/reading-fluency-worklet.js', '/js/app.js', '/css/reading-fluency.css', '/tools']) {
+      assert.equal((await call(teacher)(p)).headers.get('content-security-policy'), SITE, p);
+    }
+    on(false);
+    assert.equal((await call(null)('/js/reading-fluency-worker.js')).headers.get('content-security-policy'), SITE, 'flag off: the site\'s');
+  } finally { on(true); }
+});
+
 test('who: a class teacher and a school admin; never an aide, another teacher, a student or a kid', async () => {
   on(true);
   const kid = createUser({ username: 'RfKid', password: 'secret123' });
@@ -231,9 +251,20 @@ test('AI resting, off or failing: the numbers still come from the app\'s own mar
     const bad = (await call(teacher)('/api/reading-fluency/readings', { body })).json.reading;
     assert.equal(bad.ai, 'failed'); assert.ok(bad.numbers);
   } finally { RF.hooks.create = null; config.anthropicKey = ''; }
-  // no transcript at all (no speech model): the whole passage counted as read, no marks, the teacher marks by hand
-  const none = (await call(teacher)('/api/reading-fluency/readings', { body: { ...body, transcript: [] } })).json.reading;
-  assert.equal(none.ai, 'notranscript'); assert.deepEqual(none.marks, []); assert.equal(none.attempted, 15);
+  // nothing heard (no transcript, or a word or two from a silent room): no score, nothing saved, a plain message
+  const before = (await call(teacher)(`/api/reading-fluency/history/${cls.id}/${pupil.id}`)).json.readings.length;
+  RF.hooks.create = async () => { throw new Error('the AI is never asked'); };
+  try {
+    for (const transcript of [[], [{ text: 'you', start: 1, end: 1.2 }], [{ text: 'Thank', start: 1, end: 1.2 }, { text: 'you.', start: 1.2, end: 1.5 }, { text: '...', start: 2, end: 2.1 }]]) {
+      const r = await call(teacher)('/api/reading-fluency/readings', { body: { ...body, seconds: 8, transcript } });
+      assert.equal(r.status, 422, JSON.stringify(transcript)); assert.equal(r.json.code, 'noTranscript');
+      assert.match(r.json.error, /couldn't hear the reading/);
+    }
+    // a long recording with only a handful of words is not a reading either (8 words in 60 seconds)
+    const few = body.transcript.slice(0, 8);
+    assert.equal((await call(teacher)('/api/reading-fluency/readings', { body: { ...body, seconds: 60, transcript: few } })).json.code, 'noTranscript');
+  } finally { RF.hooks.create = null; }
+  assert.equal((await call(teacher)(`/api/reading-fluency/history/${cls.id}/${pupil.id}`)).json.readings.length, before, 'nothing saved');
   assert.equal((await call(teacher)('/api/reading-fluency/readings', { body: { ...body, seconds: 0 } })).json.code, 'badTime');
   assert.equal((await call(teacher)('/api/reading-fluency/readings', { body: { ...body, studentId: other.id } })).json.code, 'notStudent');
 });

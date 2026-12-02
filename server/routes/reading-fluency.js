@@ -35,8 +35,12 @@ export const fluencyCsp = () => SITE_CSP.replace("script-src 'self'", "script-sr
 /** This page's Permissions-Policy: the site's, with the microphone for this page only (never '*'). */
 export const FLUENCY_POLICY = 'camera=(), microphone=(self), geolocation=(), payment=(), interest-cohort=()';
 const PDFJS = '/vendor/pdfjs/4.10.38';
-const STATUS = { notFound: 404, notStudent: 404, noPassage: 404, badTime: 400, emptyText: 400, tooLong: 413, usedText: 409, badScale: 400, tooMany: 429 };
+const STATUS = { notFound: 404, notStudent: 404, noPassage: 404, badTime: 400, emptyText: 400, tooLong: 413, usedText: 409, badScale: 400, tooMany: 429, noTranscript: 422 };
 
+/** The speech model's worker runs under its own response's CSP, not the page's: it gets the page's (compiling the
+ *  model's WebAssembly) while the tool is on, and the site's otherwise (app.js mounts this before the static files). */
+export const WORKER = '/js/reading-fluency-worker.js';
+export const workerCsp = (req, res, next) => { if (RF.fluencyOn()) res.set('Content-Security-Policy', fluencyCsp()); next(); };
 /** Off: step aside (the site's 404). On: the rest of the route decides. */
 const on = (req, res, next) => next(RF.fluencyOn() ? undefined : 'route');
 const fail = (req, res, r) => res.status(STATUS[r.code] || 400).json({ error: req.t(`fluency.errors.${STATUS[r.code] ? r.code : 'notFound'}`), code: r.code });

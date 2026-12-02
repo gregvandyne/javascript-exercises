@@ -99,7 +99,7 @@ function setup() {
     ${p ? passageCard(p) : ''}
     <p class="small rf-model" id="rf-model" data-state="${S.model}">${esc(modelLine())}</p>
     <p class="small muted">${esc(t('js.reading-fluency.setup.privacy'))}</p>
-    <div class="rf-row"><button class="btn btn-primary btn-lg" type="button" id="rf-go"${c && s && p ? '' : ' disabled'}>${esc(t('js.reading-fluency.setup.handOver'))}</button></div>
+    <div class="rf-row"><button class="btn btn-primary btn-lg" type="button" id="rf-go"${c && s && p && S.model !== 'none' ? '' : ' disabled'}>${esc(t('js.reading-fluency.setup.handOver'))}</button></div>
   </section>
   <section class="rf-history" id="rf-history" aria-live="polite"></section>`;
   root.querySelector('#rf-class').onchange = e => { S.classId = e.target.value; S.studentId = ''; S.history = null; setup(); };
@@ -138,7 +138,7 @@ async function loadHistory() {
   const rows = S.history.slice().reverse();
   box.innerHTML = `<h2>${esc(t('js.reading-fluency.history.title', { name: s.name }))}</h2>
     ${rows.length ? `<div class="rf-charts">${S.charts}</div><div class="tblwrap"><table class="tbl rf-table"><thead><tr><th scope="col">${esc(t('js.reading-fluency.history.when'))}</th><th scope="col">${esc(t('js.reading-fluency.history.passage'))}</th><th scope="col">${esc(t('js.reading-fluency.n.wcpm'))}</th><th scope="col">${esc(t('js.reading-fluency.n.accuracy'))}</th><th scope="col">${esc(t('js.reading-fluency.history.level', { scale: t(`js.reading-fluency.scale.${S.scale}`) }))}</th><th scope="col"><span class="sr-only">${esc(t('js.reading-fluency.history.open'))}</span></th></tr></thead>
-      <tbody>${rows.map(r => { const lv = levelFor(r); return `<tr><td>${esc(new Date(r.readAt).toLocaleDateString())}</td><td dir="auto">${esc(r.passageTitle)}</td><td dir="ltr">${r.numbers ? num(r.numbers.wcpm) : '–'}</td><td dir="ltr">${r.numbers ? pct(r.numbers.accuracy) : '–'}</td><td>${lv.level ? esc(lv.level) : '–'}</td><td><button class="btn btn-sm" type="button" data-open="${esc(r.id)}">${esc(t('js.reading-fluency.history.open'))}</button></td></tr>`; }).join('')}</tbody></table></div>
+      <tbody>${rows.map(r => { const lv = levelFor(r); const lab = k => ` data-label="${esc(k)}"`; return `<tr><td class="rf-t-when">${esc(new Date(r.readAt).toLocaleDateString())}</td><td class="rf-t-passage" dir="auto">${esc(r.passageTitle)}</td><td${lab(t('js.reading-fluency.n.wcpm'))}><span dir="ltr">${r.numbers ? num(r.numbers.wcpm) : '–'}</span></td><td${lab(t('js.reading-fluency.n.accuracy'))}><span dir="ltr">${r.numbers ? pct(r.numbers.accuracy) : '–'}</span></td><td${lab(t('js.reading-fluency.history.level', { scale: t(`js.reading-fluency.scale.${S.scale}`) }))}>${lv.level ? esc(lv.level) : '–'}</td><td class="rf-t-open"><button class="btn btn-sm" type="button" data-open="${esc(r.id)}">${esc(t('js.reading-fluency.history.open'))}</button></td></tr>`; }).join('')}</tbody></table></div>
       <p class="small muted">${esc(t('js.reading-fluency.level.estimateNote'))}</p>`
       : `<p class="muted">${esc(t('js.reading-fluency.history.none'))}</p>`}`;
   box.querySelectorAll('[data-open]').forEach(b => { b.onclick = () => { const r = S.history.find(x => x.id === b.dataset.open); if (r) review(r, null); }; });
@@ -203,11 +203,13 @@ async function extractFile(file) {
   const titleOf = () => name.replace(/\.[^.]+$/, '').replace(/[_]+/g, ' ').replace(/\s+/g, ' ').trim();
   if (!file.size) throw new Error(t('js.reading-fluency.file.empty'));
   if (file.size > PDF_MAX_BYTES) throw new Error(t('js.reading-fluency.file.tooBig'));
-  if (file.type === 'application/pdf' || lower.endsWith('.pdf')) return { kind: 'pdf', title: titleOf(), text: await pdfText(file) };
+  // the title: the text's first line when it looks like one (it then leaves the passage), else the file's name
+  const titled = (kind, raw) => { const r = C.titleFromText(raw); return { kind, title: r.title || titleOf(), text: r.title ? r.text : raw }; };
+  if (file.type === 'application/pdf' || lower.endsWith('.pdf')) return titled('pdf', await pdfText(file));
   if ((file.type || '').startsWith('text/') || /\.(txt|text|md)$/.test(lower)) {
     const text = tidy(await file.text());
     if (!C.countWords(text)) throw new Error(t('js.reading-fluency.file.empty'));
-    return { kind: 'text', title: titleOf(), text };
+    return titled('text', text);
   }
   throw new Error(t('js.reading-fluency.file.unsupported'));
 }
@@ -296,10 +298,19 @@ async function record(ctx) {
       const out = await work;
       closeStage();
       if (out.error) { setup(); toast(out.error, { bad: true }); return; }
+      if (out.unheard) return unheard(ctx);
       S.history = null;
       review(out.reading, out.session);
     };
   };
+}
+/** Nothing was heard: say so plainly, and offer the reading again (the student's Start screen) or the teacher's page. */
+function unheard(ctx) {
+  const st = stageEl(`<div class="rf-card" role="alert"><p class="rf-big">${esc(t('js.reading-fluency.unheard.title'))}</p><p>${esc(t('js.reading-fluency.unheard.text'))}</p>
+    <button class="btn btn-primary" type="button" id="rf-again" data-focus>${esc(t('js.reading-fluency.unheard.again'))}</button>
+    <button class="rf-teacher-link" type="button" id="rf-unheard-back">${esc(t('js.reading-fluency.student.teacherBack'))}</button></div>`);
+  st.querySelector('#rf-again').onclick = () => handover(ctx);
+  st.querySelector('#rf-unheard-back').onclick = () => { closeStage(); setup(); };
 }
 function micProblem(e) {
   const kind = e && e.name === 'NotAllowedError' ? 'blocked' : e && e.name === 'NotFoundError' ? 'none' : e && e.name === 'NotReadableError' ? 'busy' : 'other';
@@ -322,6 +333,9 @@ async function analyse(ctx, capture, tapSeconds) {
     if (ready) { try { transcript = await transcriber.transcribe(samples, rate); } catch { modelState = 'failed'; } } else modelState = 'failed';
   }
   samples = null;   // dropped: the transcript is made, the sound is gone
+  // nothing (or a word or two) heard: no score, nothing saved (docs/decisions.md "Reading fluency: no reading heard, no
+  // score (2 Dec 2026)")
+  if (!C.heardEnough(transcript.words, seconds)) return { unheard: true };
   try {
     const r = await api('/api/reading-fluency/readings', { method: 'POST', body: { ...ctx, seconds, transcript: transcript.words.map(w => ({ text: w.text, start: w.start, end: w.end })) } });
     return { reading: r.reading, session: { heard: r.heard || {}, transcriptText: transcript.text, match: r.match, modelState } };
@@ -350,7 +364,6 @@ function review(reading, session) {
       ${reading.ai !== 'ok' && reading.markedBy !== 'teacher' ? `<p class="notice warn rf-ai-off">${esc(t(`js.reading-fluency.ai.${reading.ai || 'failed'}`))} ${esc(t('js.reading-fluency.ai.numbersStill'))}</p>` : ''}
       ${reading.aiNote && aiOk ? `<div class="rf-note"><b>${esc(t('js.reading-fluency.review.note'))}</b><p dir="auto">${esc(reading.aiNote)}</p></div>` : ''}
       ${session && session.match !== undefined && session.match < C.SAME_PASSAGE_FLOOR && session.transcriptText ? `<p class="notice warn">${esc(t('js.reading-fluency.review.otherPassage', { title: reading.passageTitle }))}</p>` : ''}
-      ${session && session.modelState === 'failed' ? `<p class="notice warn">${esc(t('js.reading-fluency.model.failedReading'))}</p>` : ''}
       <h3>${esc(t('js.reading-fluency.review.marksTitle'))}</h3>
       <p class="small">${esc(t(R.setEnd ? 'js.reading-fluency.review.tapEnd' : 'js.reading-fluency.review.tapHelp'))}</p>
       <p class="small rf-legend"><span class="rf-w rf-e">${esc(t('js.reading-fluency.review.legendError'))}</span> <span class="rf-w rf-sc">${esc(t('js.reading-fluency.review.legendSc'))}</span> <span class="rf-w rf-unread">${esc(t('js.reading-fluency.review.legendUnread'))}</span></p>

@@ -21,7 +21,8 @@
       "tooLong": "Dieser Text ist zu lang (höchstens 2.000 Wörter).",
       "usedText": "Kinder haben diesen Text schon gelesen, deshalb kann er nicht mehr geändert werden. Speichern Sie ihn als neuen Text.",
       "badScale": "Wählen Sie eine Skala aus der Liste.",
-      "tooMany": "Zu viele auf einmal. Versuchen Sie es später noch einmal."
+      "tooMany": "Zu viele auf einmal. Versuchen Sie es später noch einmal.",
+      "noTranscript": "Oomba konnte das Vorlesen nicht hören. Prüfen Sie das Mikrofon und versuchen Sie es noch einmal."
     },
     "chart": {
       "wcpm": "Richtige Wörter pro Minute",
@@ -68,12 +69,11 @@
         "handOver": "An das Kind übergeben"
       },
       "model": {
-        "none": "Die Spracherkennung ist hier nicht installiert. Sie können eine Lesung trotzdem stoppen und die Fehler von Hand markieren.",
+        "none": "Die Spracherkennung ist hier nicht installiert, daher können Lesungen nicht ausgewertet werden.",
         "idle": "Die Spracherkennung lädt beim Start.",
-        "loading": "Spracherkennung wird geladen: {pct} %. Beim ersten Mal werden etwa 40 MB geladen, danach startet sie sofort.",
+        "loading": "Spracherkennung wird geladen: {pct} %. Beim ersten Mal werden etwa 55 MB geladen, danach startet sie sofort.",
         "ready": "Die Spracherkennung ist bereit.",
-        "failed": "Die Spracherkennung konnte nicht laden. Sie können eine Lesung trotzdem stoppen und die Fehler von Hand markieren.",
-        "failedReading": "Die Spracherkennung hat bei dieser Lesung nicht funktioniert, deshalb ist nichts markiert. Tippen Sie auf die Wörter, die das Kind verpasst hat."
+        "failed": "Die Spracherkennung konnte nicht laden. Laden Sie die Seite neu, um es noch einmal zu versuchen."
       },
       "passage": {
         "add": "Text hinzufügen",
@@ -153,8 +153,7 @@
         "resting": "Oomba ruht sich aus, deshalb sind die KI-Markierung und das Leseniveau gerade nicht verfügbar.",
         "limit": "Sie haben das KI-Limit für heute erreicht, deshalb sind die KI-Markierung und das Leseniveau nicht verfügbar.",
         "failed": "Die KI-Markierung und das Leseniveau sind für diese Lesung nicht verfügbar.",
-        "notranscript": "Es wurde nichts erkannt, deshalb gibt es keine automatischen Markierungen.",
-        "numbersStill": "Tempo, richtige Wörter pro Minute und Genauigkeit kommen trotzdem aus dem Abgleich der App. Tippen Sie auf Wörter, um die Markierungen zu korrigieren."
+        "numbersStill": "Tempo, richtige Wörter pro Minute und Genauigkeit kommen aus dem Abgleich der App mit dem Gehörten. Tippen Sie auf Wörter, um die Markierungen zu korrigieren."
       },
       "mic": {
         "title": "Das Mikrofon hat sich nicht geöffnet",
@@ -219,6 +218,11 @@
         "lexile": "Lexile",
         "atos": "ATOS",
         "dra": "DRA"
+      },
+      "unheard": {
+        "title": "Oomba konnte das Vorlesen nicht hören.",
+        "text": "Prüfen Sie das Mikrofon und versuchen Sie es noch einmal.",
+        "again": "Noch einmal"
       }
     }
   }

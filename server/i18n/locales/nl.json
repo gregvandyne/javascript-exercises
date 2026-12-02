@@ -7164,12 +7164,11 @@
         "handOver": "Geef aan de leerling"
       },
       "model": {
-        "none": "Spraakherkenning is hier niet geïnstalleerd. Je kunt een leesbeurt toch timen en de fouten zelf markeren.",
+        "none": "Spraakherkenning is hier niet geïnstalleerd, dus leesbeurten kunnen niet worden beoordeeld.",
         "idle": "Spraakherkenning laadt als je begint.",
-        "loading": "Spraakherkenning laden: {pct}%. De eerste keer wordt ongeveer 40 MB gedownload; daarna start hij meteen.",
+        "loading": "Spraakherkenning laden: {pct}%. De eerste keer wordt ongeveer 55 MB gedownload; daarna start hij meteen.",
         "ready": "Spraakherkenning is klaar.",
-        "failed": "Spraakherkenning kon niet laden. Je kunt een leesbeurt toch timen en de fouten zelf markeren.",
-        "failedReading": "Spraakherkenning werkte niet bij deze leesbeurt, dus er is niets gemarkeerd. Tik op de woorden die de leerling miste."
+        "failed": "Spraakherkenning kon niet laden. Laad de pagina opnieuw om het nog eens te proberen."
       },
       "passage": {
         "add": "Tekst toevoegen",
@@ -7249,8 +7248,7 @@
         "resting": "Oomba rust even, dus markeren met AI en het leesniveau zijn nu niet beschikbaar.",
         "limit": "Je hebt de AI-limiet van vandaag bereikt, dus markeren met AI en het leesniveau zijn niet beschikbaar.",
         "failed": "Markeren met AI en het leesniveau zijn niet beschikbaar voor deze leesbeurt.",
-        "notranscript": "Er is niets omgezet, dus er zijn geen automatische markeringen.",
-        "numbersStill": "Het tempo, de goede woorden per minuut en de nauwkeurigheid komen nog steeds uit de vergelijking van de app zelf. Tik op woorden om de markeringen te verbeteren."
+        "numbersStill": "Het tempo, de goede woorden per minuut en de nauwkeurigheid komen uit de vergelijking van de app met wat er gehoord is. Tik op woorden om de markeringen te verbeteren."
       },
       "mic": {
         "title": "De microfoon ging niet open",
@@ -7315,6 +7313,11 @@
         "lexile": "Lexile",
         "atos": "ATOS",
         "dra": "DRA"
+      },
+      "unheard": {
+        "title": "Oomba kon het voorlezen niet horen.",
+        "text": "Controleer de microfoon en probeer het opnieuw.",
+        "again": "Opnieuw proberen"
       }
     }
   },
@@ -18570,7 +18573,8 @@
       "tooLong": "Die tekst is te lang (hoogstens 2.000 woorden).",
       "usedText": "Leerlingen hebben deze tekst al gelezen, dus de tekst kan niet meer veranderen. Sla hem op als nieuwe tekst.",
       "badScale": "Kies een schaal uit de lijst.",
-      "tooMany": "Te veel tegelijk. Probeer het later opnieuw."
+      "tooMany": "Te veel tegelijk. Probeer het later opnieuw.",
+      "noTranscript": "Oomba kon het voorlezen niet horen. Controleer de microfoon en probeer het opnieuw."
     },
     "chart": {
       "wcpm": "Goede woorden per minuut",

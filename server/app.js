@@ -84,7 +84,7 @@ import { router as companionToolsRoutes } from './routes/companion-tools.js';
 import { router as passwordResetRoutes } from './routes/password-reset.js';
 import { router as kidHomeRoutes } from './routes/kid-home.js';
 import { router as studyRoutes } from './routes/study.js';
-import { router as readingFluencyRoutes } from './routes/reading-fluency.js';
+import { router as readingFluencyRoutes, WORKER as FLUENCY_WORKER, workerCsp as fluencyWorkerCsp } from './routes/reading-fluency.js';
 import { pathLocale, privateNoindex } from './seo.js';
 import { compressPublicPages, staticAssets, versionedCache } from './services/compress.js';
 import { canonicalRedirect, hostCheckRoute, HOST_CHECK_PATH } from './domain.js';
@@ -228,6 +228,7 @@ export function createApp() {
   });
   app.use('/vendor', express.static(path.join(ROOT, 'public/vendor'), { index: false, immutable: true, maxAge: '365d', setHeaders: res => res.set({ 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' }) }));
   app.use('/css', staticAssets(path.join(ROOT, 'public/css')));
+  app.get(FLUENCY_WORKER, fluencyWorkerCsp);   // the speech model's worker: the reading fluency page's CSP (routes/reading-fluency.js)
   app.use('/js', staticAssets(path.join(ROOT, 'public/js')));
   // redirect: false: a folder of files under public/ (public/teachers/ holds the Spot the Trick PDF) never answers its own
   // bare address. Otherwise /teachers would be sent to /teachers/, which pathLocale sends back to /teachers: a loop.

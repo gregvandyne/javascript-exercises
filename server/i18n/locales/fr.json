@@ -7163,12 +7163,11 @@
         "handOver": "Passer à l’élève"
       },
       "model": {
-        "none": "La reconnaissance vocale n’est pas installée ici. Vous pouvez quand même chronométrer une lecture et noter les erreurs à la main.",
+        "none": "La reconnaissance vocale n’est pas installée ici : les lectures ne peuvent donc pas être évaluées.",
         "idle": "La reconnaissance vocale se charge au démarrage.",
-        "loading": "Chargement de la reconnaissance vocale : {pct} %. La première fois, environ 40 Mo sont téléchargés ; ensuite elle démarre tout de suite.",
+        "loading": "Chargement de la reconnaissance vocale : {pct} %. La première fois, environ 55 Mo sont téléchargés ; ensuite elle démarre tout de suite.",
         "ready": "La reconnaissance vocale est prête.",
-        "failed": "La reconnaissance vocale n’a pas pu se charger. Vous pouvez quand même chronométrer une lecture et noter les erreurs à la main.",
-        "failedReading": "La reconnaissance vocale n’a pas fonctionné pour cette lecture, rien n’a donc été noté. Touchez les mots que l’élève a manqués."
+        "failed": "La reconnaissance vocale n’a pas pu se charger. Rechargez la page pour réessayer."
       },
       "passage": {
         "add": "Ajouter un texte",
@@ -7248,8 +7247,7 @@
         "resting": "Oomba se repose, la correction par l’IA et le niveau de lecture ne sont donc pas disponibles pour l’instant.",
         "limit": "Vous avez atteint la limite d’IA du jour, la correction par l’IA et le niveau de lecture ne sont donc pas disponibles.",
         "failed": "La correction par l’IA et le niveau de lecture ne sont pas disponibles pour cette lecture.",
-        "notranscript": "Rien n’a été transcrit, il n’y a donc pas de marques automatiques.",
-        "numbersStill": "Le rythme, les mots corrects par minute et la précision viennent quand même de la comparaison faite par l’app. Touchez des mots pour corriger les marques."
+        "numbersStill": "Le rythme, les mots corrects par minute et la précision viennent de la comparaison faite par l’app avec ce qui a été entendu. Touchez des mots pour corriger les marques."
       },
       "mic": {
         "title": "Le micro ne s’est pas ouvert",
@@ -7314,6 +7312,11 @@
         "lexile": "Lexile",
         "atos": "ATOS",
         "dra": "DRA"
+      },
+      "unheard": {
+        "title": "Oomba n’a pas pu entendre la lecture.",
+        "text": "Vérifiez le micro et réessayez.",
+        "again": "Réessayer"
       }
     }
   },
@@ -18569,7 +18572,8 @@
       "tooLong": "Ce texte est trop long (2 000 mots au maximum).",
       "usedText": "Des élèves ont déjà lu ce texte, il ne peut donc plus changer. Enregistrez-le comme nouveau texte.",
       "badScale": "Choisissez une échelle dans la liste.",
-      "tooMany": "Trop de demandes à la fois. Réessayez plus tard."
+      "tooMany": "Trop de demandes à la fois. Réessayez plus tard.",
+      "noTranscript": "Oomba n’a pas pu entendre la lecture. Vérifiez le micro et réessayez."
     },
     "chart": {
       "wcpm": "Mots corrects par minute",
