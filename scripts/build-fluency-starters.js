@@ -10,9 +10,10 @@
 //     and makes the count on paper unclear);
 //   - text: whole sentences from the start of a page, as many as reach the length for the level (lengthFor: 40 to 60
 //     words from K to grade 1, rising to about 250 at grade 8), never cut inside a sentence; shorter than the book is "adapted (trimmed)";
+//   - names: familiarNames() swaps names a US student may stumble on (NAMES) before anything is measured;
 //   - levels: readability() and levelsOf() (Flesch-Kincaid with a Spache-style score for the early grades);
 //   - two per level step (every Guided Reading level A to Z, at its grade equivalent, and grade 8), from different
-//     books, the closest to the step among those whose level is the step's (stepOf); a step with fewer is reported;
+//     stories (a book's opening, or another fable of a collection), the closest to the step among those whose level is the step's (stepOf); a step with fewer is reported;
 //     no passage averaging more than MAX_PER_SENTENCE words a sentence (run-ons Flesch-Kincaid reads as hard text).
 // A published starter's text never changes (readings' marks point at its words): when a pick's text would differ from
 // the seed's under the same id, the script stops. To change one, bump VERSION (new ids); the old ones stay in the seed,
@@ -22,6 +23,32 @@ import { fileURLToPath } from 'node:url';
 import { sentences } from '../public/js/library-text.js';
 import * as C from '../public/js/reading-fluency-core.js';
 import { REUSE_LICENSES, readability, levelsOf, shaOf, SEED } from '../server/services/reading-fluency-starters.js';
+
+/** Names a US student may stumble on, swapped for familiar ones (docs/decisions.md "Reading fluency: familiar names in
+ *  the starters (2 Dec 2026)"): a fluency check measures reading, not decoding a name the student has never seen.
+ *  Word for word (the count never changes), whole words, case as written; longer phrases first. Real places, the
+ *  festivals and foods a story is about, and words a story explains (Varsha Ritu) keep their own names. A starter whose
+ *  text or title changes this way has credits.namesChanged, which its credit line says. */
+export const NAMES = [
+  ['Manoj Mama', 'Uncle Mike'], ['Sukhiya Kaka', 'Uncle Steve'], ['Pehelwaan Ji', 'Mister Muscles'], ['Pehelwaan ji', 'Mister Muscles'],
+  ['Goloo', 'Ollie'], ['Pepe', 'Max'], ['Rani', 'Rosie'], ['Bekku', 'Kitty'], ['Anu', 'Ella'], ['Anil', 'Alex'], ['Amma', 'Mom'],
+  ['Vayu', 'Wendy'], ['Mannu', 'Matt'], ['Chintu', 'Charlie'], ['Golu', 'Gus'], ['Chhotu', 'Toby'], ['Ajji', 'Grandma'],
+  ['Ajja', 'Grandpa'], ['Bunty', 'Bella'], ['Cheena', 'Chloe'], ['Ma', 'Mom'], ['Pa', 'Dad'], ['Baba', 'Dad'], ['Phani', 'Finn'],
+  ['Meenu', 'Mia'], ['Ammu', 'Amy'], ['Shankar', 'Buster'], ['Venu', 'Ben'], ['Abdul', 'Adam'], ['Kumari', 'Katie'], ['Unni', 'Owen'],
+  ['Kicchu', 'Kevin'], ['Choru', 'Cody'], ['Munia', 'Molly'], ['Gappu', 'Gabe'], ['Veeru', 'Leo'], ['Anaya', 'Anna'],
+  ['Bheema', 'Buddy'], ['Ramu', 'Ray'], ['Gauri', 'Daisy'], ['Moti', 'Spot'], ['Vihaan', 'Henry'], ['Mamma', 'Mommy'],
+  ['Susheela', 'Sophie'], ['Samira', 'Sarah'], ['Mouchak', 'Rusty'], ['Karan', 'Kyle'], ['Rohan', 'Ryan'], ['Mkhize', 'Miller'],
+  ['Motaung', 'Martin'], ['Jabu', 'Jake'], ['Zodwa', 'Zoe'], ['Siyafunda', 'Sunnyside'], ['Rinku', 'Rachel'], ['Kiundu', 'Kenny'],
+  ['Nyamani', 'Millbrook'], ['Katumbi', 'Fairview'], ['Bitauna', 'Brookfield'], ['Jhalaura', 'Lakeview'], ['Dinoo', 'Danny'],
+  ['Ishaan', 'Ethan'], ['Marriam', 'Mary'], ['Aabir', 'Aaron'], ['Amrita', 'Emily'], ['Divya', 'Diana'], ['Kumail', 'Kyle'],
+  ['Sneha', 'Sadie'], ['Nani', 'Grandma'], ['Nanna', 'Dad'], ['Aloke', 'Alan'], ['Tiya', 'Tina'], ['Bagnebaghursiddim', 'Greenwood'],
+  ['Badarsikhwaserdem', 'Riverside'], ['Kamparrot', 'Parrot'], ['Deergo', 'Deer'], ['Sherkhan', 'Tiger'], ['Mansha', 'Maya'],
+  ['Pehelwaan', 'Brutus'], ['Gopu', 'Gary'], ['Kabir', 'Ken'], ['Ndlovu', 'Oakdale'], ['Nkanyezi', 'Nancy'], ['Rathna', 'Rita'],
+  ['Aditya', 'Andy'], ['Vidya', 'Vicky'], ['Vedant', 'Vince'],
+];
+const NAME_RES = NAMES.map(([from, to]) => [new RegExp(`(?<![\\p{L}\\p{N}'’-])${from.replace(/ /g, '\\s+')}(?![\\p{L}\\p{N}-])`, 'gu'), to]);
+/** A text with the NAMES swapped in. */
+export const familiarNames = text => NAME_RES.reduce((t, [re, to]) => t.replace(re, to), String(text));
 
 const MANIFEST = new URL('../server/library/manifest.json', import.meta.url);
 /** The level steps, as grade equivalents (K = 0): each Guided Reading level A to Z (reading-fluency-core.js, A 0 ... Z
@@ -35,7 +62,7 @@ export const stepOf = g => (g >= 7.5 ? 8 : C.gradeFromLevel('fp', C.levelFromGra
 /** Which of the library's sources a tie goes to: StoryWeaver (Pratham Books, CC BY 4.0) first. */
 const SOURCE_ORDER = ['storyweaver', 'bloom', 'classics'];
 /** Starter ids end in -v<VERSION>. */
-const VERSION = 1;
+const VERSION = 2;
 /** The passage length for a grade: 40 to 60 words from K to grade 1, then about 29 more a grade, to about 250 (200 to
  *  260) at grade 8. */
 export const lengthFor = g => {
@@ -93,6 +120,8 @@ function candidates(b, step) {
 
 export function pick(manifest) {
   const books = manifest.books.filter(b => b.lang === 'en' && REUSE_LICENSES[b.credits.license] && b.pages.every(p => !/\S[–—]\S|\s[–—]\s/.test(p.text || '')));
+  // the names are swapped before anything is measured, so a passage's level and step are those of the text read
+  for (const [i, b] of books.entries()) books[i] = { ...b, own: b, title: familiarNames(b.title), pages: b.pages.map(p => (typeof p.text === 'string' ? { ...p, text: familiarNames(p.text) } : p)) };
   const used = new Set(), picks = [], gaps = [];
   for (const step of STEPS) {
     const all = books.flatMap(b => candidates(b, step).map(c => ({ ...c, b })));
@@ -103,16 +132,18 @@ export function pick(manifest) {
     let n = 0;
     for (const c of all) {
       if (n >= PER_STEP) break;
-      if (used.has(c.b.id)) continue;
-      used.add(c.b.id); n++;
+      // one passage per story: a collection's separate fables (a later page that opens a story) may each be one
+      if (used.has(`${c.b.id}:${c.from}`) || (c.from === 0 && used.has(c.b.id))) continue;
+      used.add(`${c.b.id}:${c.from}`); if (c.from === 0) used.add(c.b.id); n++;
       picks.push({ step, c });
     }
     if (n < PER_STEP) gaps.push({ step, found: n });
   }
   return { picks: picks.map(({ step, c }) => {
+    const own = c.b.own, namesChanged = c.b.title !== own.title || c.b.pages.slice(c.from, c.to + 1).some((p, i) => p.text !== own.pages[c.from + i].text);
     const id = `fs-${c.b.id}-p${c.from + 1}-v${VERSION}`;
     return { id, step, title: c.b.title, text: c.text, wordCount: C.countWords(c.text), sha: shaOf(c.text),
-      levels: levelsOf(c.text), readability: (({ grade, ...r }) => r)(c.r), credits: creditsOf(c.b, c.from, c.to, c.adapted) };
+      levels: levelsOf(c.text), readability: (({ grade, ...r }) => r)(c.r), credits: { ...creditsOf(own, c.from, c.to, c.adapted), ...(namesChanged ? { namesChanged: true } : {}) } };
   }), gaps };
 }
 

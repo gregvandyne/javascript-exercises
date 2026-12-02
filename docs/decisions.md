@@ -20617,3 +20617,19 @@ The words "printed passage" went from the tool's lead, the passage text label (n
 it"), the run how-to and the chat's FLUENCY_LINE, in every locale. Nothing else changes: no audio is kept, the student
 still sees no menus and no chat.
 
+## Reading fluency: familiar names in the starters (2 Dec 2026)
+
+The owner noted that the starter passages' names (most from StoryWeaver and Bloom books written in India and southern
+Africa: Pehelwaan, Sukhiya Kaka, Badarsikhwaserdem) would be hard for a US student to pronounce, and a fluency check
+should measure reading, not decoding a name the student has never met. `scripts/build-fluency-starters.js` now swaps
+them (NAMES, word for word so no count changes: Anil to Alex, Amma to Mom, Ajji to Grandma, Bagnebaghursiddim to
+Greenwood) before anything is measured, so each passage's level and step are those of the text the student reads.
+Real places (Rajasthan, Tamil Nadu, Kashmir, Ooty), festivals, foods and words a story explains (Varsha Ritu) keep their
+names. CC BY 4.0 asks that changes be noted: a renamed starter carries `credits.namesChanged`, and its credit line says
+"Adapted (names changed)." or "Adapted (trimmed, names changed).", in every locale.
+
+Every starter moved to v2 (new ids): a published starter's text never changes, so the 52 v1 starters stay in the seed,
+retired, for readings that used them. Swapping first lowered some passages' levels (short names read as easier), which
+left grade 7 with none, so a collection's separate fables may each be a starter (one passage per story, one opening per
+book). Level Z now has two at grade 7 and two at grade 8, where it had one of each before.
+

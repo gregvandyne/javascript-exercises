@@ -7346,7 +7346,9 @@
         "publicDomain": "Domaine public",
         "source": "Source",
         "adapted": "Adapté (raccourci).",
-        "edited": "Adapté (raccourci et modifié)."
+        "edited": "Adapté (raccourci et modifié).",
+        "namesChanged": "Adapté (noms changés).",
+        "trimmedNames": "Adapté (raccourci, noms changés)."
       },
       "next": {
         "title": "Ensuite :",

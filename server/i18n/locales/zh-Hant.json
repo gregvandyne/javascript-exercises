@@ -7346,7 +7346,9 @@
         "publicDomain": "公有領域",
         "source": "來源",
         "adapted": "已改編（刪節）。",
-        "edited": "已改編（刪節並編輯）。"
+        "edited": "已改編（刪節並編輯）。",
+        "namesChanged": "改編（更換了名字）。",
+        "trimmedNames": "改編（節錄，更換了名字）。"
       },
       "next": {
         "title": "下一步：",

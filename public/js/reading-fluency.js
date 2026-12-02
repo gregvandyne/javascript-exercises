@@ -182,7 +182,7 @@ function creditLine(cr) {
   const from = [cr.publisher, cr.platform, cr.edition && cr.published ? `${cr.edition}, ${cr.published}` : cr.edition].filter(Boolean).map(x => esc(x));
   const lic = cr.licenseUrl ? `<a href="${esc(cr.licenseUrl)}" target="_blank" rel="noopener noreferrer license">${esc(cr.licenseName)}</a>` : esc(cr.license === 'public-domain' ? t('js.reading-fluency.credit.publicDomain') : cr.licenseName || '');
   const src = cr.sourceUrl ? `<a href="${esc(cr.sourceUrl)}" target="_blank" rel="noopener noreferrer">${esc(t('js.reading-fluency.credit.source'))}</a>` : '';
-  const changed = cr.edited ? t('js.reading-fluency.credit.edited') : cr.adapted ? t('js.reading-fluency.credit.adapted') : '';
+  const changed = cr.edited ? t('js.reading-fluency.credit.edited') : cr.namesChanged ? t(cr.adapted ? 'js.reading-fluency.credit.trimmedNames' : 'js.reading-fluency.credit.namesChanged') : cr.adapted ? t('js.reading-fluency.credit.adapted') : '';
   return `<p class="small rf-credit" dir="auto">${parts.join(', ')}${from.length ? `. ${from.join(', ')}` : ''}. ${lic}${src ? `. ${src}` : ''}.${changed ? ` ${esc(changed)}` : ''}</p>`;
 }
 function passageCard(p) {
