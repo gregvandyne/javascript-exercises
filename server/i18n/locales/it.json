@@ -4810,7 +4810,9 @@
         "action": "Pronto da controllare",
         "actionNo": "Non è stato possibile",
         "boardReady": "Ho preparato una lavagna da controllare",
-        "lessonReady": "Ho preparato un piano di lezione da controllare"
+        "lessonReady": "Ho preparato un piano di lezione da controllare",
+        "passageMade": "{n, plural, one {Scritto un testo di lettura di # parola} other {Scritto un testo di lettura di # parole}}",
+        "passageNo": "Non è stato possibile scrivere quel testo"
       },
       "stepsSum": "{n, plural, one {# passaggio} other {# passaggi}} · {s} s",
       "prog": {
@@ -5091,13 +5093,18 @@
         "open": {
           "board": "Apri la lavagna",
           "sheet": "Apri la scheda",
-          "lesson": "Apri il piano di lezione"
+          "lesson": "Apri il piano di lezione",
+          "passage": "Apri in Fluidità di lettura"
         },
         "no": {
           "board": "La lavagna non è stata creata. Non è stato salvato niente.",
           "sheet": "La scheda non è stata creata. Non è stato salvato niente.",
-          "lesson": "Il piano di lezione non è stato fatto. Non è stato salvato niente."
-        }
+          "lesson": "Il piano di lezione non è stato fatto. Non è stato salvato niente.",
+          "passage": "Il testo non è stato fatto. Non è stato salvato niente."
+        },
+        "passageEdit": "Modifica",
+        "passagePrivate": "Salvato nei tuoi testi di Fluidità di lettura. Solo tu puoi vederlo.",
+        "passageOff": "Hai chiesto {target} ({scale}). Il testo misura {level}, quindi è salvato a {level}."
       },
       "pts": {
         "empty": "{name} non ha ancora studenti, quindi non si possono dare punti.",

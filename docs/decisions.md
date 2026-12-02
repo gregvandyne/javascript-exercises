@@ -20770,3 +20770,45 @@ READING_FLUENCY, numbers only, no AI):
   old ceiling and lowering an old floor, the S-on-A walk, Try next's jumps and binary search), reading-fluency.test.js
   (a starter read easily is "at least", the student page's words), reading-fluency-browser.test.js (the review, the
   history column, the Suggested level, the info button with the keyboard and its 44 pixel target).
+
+## Reading fluency: the chat writes passages (2 Dec 2026)
+
+The owner: "Oomba chat should be able to create new passages for a teacher... this of course should only be visible to
+them." Behind READING_FLUENCY like the rest of the tool (off: the chat never offers or names it).
+- **The tool.** makeFluencyPassage (services/companion-fluency.js, called from services/companion.js), offered only to a
+  class teacher or school admin the tool lets in (mayWrite: fluencyFor, and they teach a class or run a school; never an
+  aide alone, a sub, a student or a kid). In: a level on a scale (the teacher's own when none is said; "650L" reads as
+  Lexile, "28" as DRA) or a grade, an optional topic, fiction or nonfiction, an optional length (30 to 400 words; by
+  default the middle of the starters' length for the grade, reading-fluency-starters.js lengthFor, now shared with
+  scripts/build-fluency-starters.js). No level or grade: the AI asks.
+- **No names.** The chat already turns the teacher's students' names into placeholders; the topic loses those ("for
+  [student 1]") and any student name left (scrub). The writer gets the level, the length, the kind and the topic, never
+  the conversation, a class or a school. A written passage or title that names one of the teacher's students is
+  written again; never saved.
+- **The writer and the checks.** One AI call (JSON title and text) under the site's AI budget, with a daily limit per
+  teacher. The app then checks the text itself: dashes made commas, no digits (a number read aloud has no fixed word
+  count), whole sentences, near the length, and the same safety screen as the chat's makers (builder/screen.js
+  screenInput, then chatTextOk) on the topic before anything is written and on the passage after. A passage that fails
+  the screen is never saved and is not written again.
+- **The level is measured, never claimed.** readability and levelsOf (the starters' own method, Flesch-Kincaid with a
+  Spache-style score) on the saved text. More than one level group away from the target on the scale asked (Guided
+  Reading K to M is two): written once more, told to use shorter or longer sentences and simpler or harder words. Still
+  off: the closer of the two is saved at its measured level, and the card and the AI say so ("You asked for K ... The
+  text measured Z, so it is saved at Z."). Every level stays an estimate.
+- **Saved with the answer, private.** reading-fluency.js addOombaPassage: the teacher's own passage, source 'oomba'
+  (reading_passages.source is free text: no migration), with its measured levels. Like every own passage, only its owner
+  lists, opens, edits or removes it; it is never a starter. It is saved with the answer, as a worksheet is, not on a
+  Make it tap: it only adds a new private passage to the teacher's own list, which they asked for, and Remove passage
+  takes it away.
+- **The card.** The title, the word count and "Passage level (scale): level (an estimate)" in the page's own words, a
+  short preview, "Saved to your Reading fluency passages. Only you can see it.", and Open in Reading fluency
+  (/teach/reading-fluency?passage=<id>: the page picks it) and Edit (&edit=1: the passage editor). No Assign: the teacher
+  runs the check. Either button minimizes the chat, as a book's Open does, so the passage is what shows. The page reads
+  ?passage only for the teacher's own passage or a starter, and opens the editor only for their own.
+- **Guidance.** FLUENCY_WRITE_LINE (shown with FLUENCY_LINE, same gate) and the tool's description; the
+  reading-fluency-passages how-to has a step; CLAUDE.md's reading fluency bullet says so.
+- Tests: tests/unit/companion-fluency.test.js (the gates; no names to the writer, in the passage, its title or the AI's
+  result; the level measured not trusted; written once more, then saved at its level and said so; digits, dashes,
+  sentences, the safety screen, resting; another teacher never sees, opens, edits or removes it; ?passage and &edit for
+  the owner only), tests/unit/companion-fluency-browser.test.js (the card at 1280 and 390, light and dark; Open in
+  Reading fluency picks the passage, Edit opens the editor).

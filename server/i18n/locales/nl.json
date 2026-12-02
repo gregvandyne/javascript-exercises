@@ -4810,7 +4810,9 @@
         "action": "Klaargezet om te controleren",
         "actionNo": "Dat lukte niet",
         "boardReady": "Een bord klaargezet om te controleren",
-        "lessonReady": "Een lesplan klaargezet om te controleren"
+        "lessonReady": "Een lesplan klaargezet om te controleren",
+        "passageMade": "{n, plural, one {Een leestekst van # woord geschreven} other {Een leestekst van # woorden geschreven}}",
+        "passageNo": "Die tekst kon niet worden geschreven"
       },
       "stepsSum": "{n, plural, one {# stap} other {# stappen}} · {s} s",
       "prog": {
@@ -5091,13 +5093,18 @@
         "open": {
           "board": "Open het bord",
           "sheet": "Open het werkblad",
-          "lesson": "Het lesplan openen"
+          "lesson": "Het lesplan openen",
+          "passage": "Openen in Leesvloeiendheid"
         },
         "no": {
           "board": "Het bord is niet gemaakt. Er is niets bewaard.",
           "sheet": "Het werkblad is niet gemaakt. Er is niets bewaard.",
-          "lesson": "Het lesplan is niet gemaakt. Er is niets bewaard."
-        }
+          "lesson": "Het lesplan is niet gemaakt. Er is niets bewaard.",
+          "passage": "De tekst is niet gemaakt. Er is niets bewaard."
+        },
+        "passageEdit": "Bewerken",
+        "passagePrivate": "Bewaard bij je teksten voor Leesvloeiendheid. Alleen jij ziet hem.",
+        "passageOff": "Je vroeg om {target} ({scale}). De tekst meet {level}, dus hij is bewaard op {level}."
       },
       "pts": {
         "empty": "{name} heeft nog geen leerlingen, dus er kunnen geen punten gegeven worden.",

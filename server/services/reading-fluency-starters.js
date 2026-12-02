@@ -71,6 +71,15 @@ export function gradeFromReadability(fk, spache) {
   return r1(Math.max(0, Math.min(12, w * early + (1 - w) * fk)));
 }
 
+/** The passage length for a grade: 40 to 60 words from K to grade 1, then about 29 more a grade, to about 250 (200 to
+ *  260) at grade 8. The starters are cut to it (scripts/build-fluency-starters.js), and a passage the Oomba chat writes
+ *  aims at it (services/companion-fluency.js). -> { lo, hi } words */
+export const lengthFor = g => {
+  if (g <= 1) return { lo: 40, hi: 60 };
+  const L = Math.round(50 + ((g - 1) * 200) / 7);
+  return { lo: Math.round(0.8 * L), hi: Math.min(260, Math.round(1.2 * L)) };
+};
+
 /** A text's levels on every scale (reading-fluency-core.js levelFromGrade from the readability grade): what the seed
  *  stores. -> { grade, fp, lexile, atos, dra } | null */
 export function levelsOf(text) {

@@ -23,7 +23,7 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { sentences } from '../public/js/library-text.js';
 import * as C from '../public/js/reading-fluency-core.js';
-import { REUSE_LICENSES, readability, levelsOf, shaOf, SEED } from '../server/services/reading-fluency-starters.js';
+import { REUSE_LICENSES, readability, levelsOf, shaOf, SEED, lengthFor } from '../server/services/reading-fluency-starters.js';
 
 /** Names a US student may stumble on, swapped for familiar ones (docs/decisions.md "Reading fluency: familiar names in
  *  the starters (2 Dec 2026)"): a fluency check measures reading, not decoding a name the student has never seen.
@@ -79,13 +79,9 @@ export const stepOf = g => (g >= 7.5 ? 8 : C.gradeFromLevel('fp', C.levelFromGra
 const SOURCE_ORDER = ['storyweaver', 'bloom', 'classics'];
 /** Starter ids end in -v<VERSION>. */
 const VERSION = 2;
-/** The passage length for a grade: 40 to 60 words from K to grade 1, then about 29 more a grade, to about 250 (200 to
- *  260) at grade 8. */
-export const lengthFor = g => {
-  if (g <= 1) return { lo: 40, hi: 60 };
-  const L = Math.round(50 + ((g - 1) * 200) / 7);
-  return { lo: Math.round(0.8 * L), hi: Math.min(260, Math.round(1.2 * L)) };
-};
+/** The passage length for a grade (services/reading-fluency-starters.js lengthFor, which the Oomba chat's passages use
+ *  too). */
+export { lengthFor };
 
 const GUTENBERG = n => `https://www.gutenberg.org/ebooks/${n}`;
 function creditsOf(b, from, to, adapted) {

@@ -5173,7 +5173,9 @@
         "action": "Got it ready for you to check",
         "actionNo": "Couldn't do that",
         "boardReady": "Got a board ready for you to check",
-        "lessonReady": "Got a lesson plan ready for you to check"
+        "lessonReady": "Got a lesson plan ready for you to check",
+        "passageMade": "{n, plural, one {Wrote a reading passage of # word} other {Wrote a reading passage of # words}}",
+        "passageNo": "Couldn't write that passage"
       },
       "stepsSum": "{n, plural, one {# step} other {# steps}} · {s} s",
       "prog": {
@@ -5504,13 +5506,18 @@
         "open": {
           "board": "Open the board",
           "sheet": "Open the worksheet",
-          "lesson": "Open the lesson plan"
+          "lesson": "Open the lesson plan",
+          "passage": "Open in Reading fluency"
         },
         "no": {
           "board": "The board wasn't made. Nothing was saved.",
           "sheet": "The worksheet wasn't made. Nothing was saved.",
-          "lesson": "The lesson plan wasn't made. Nothing was saved."
-        }
+          "lesson": "The lesson plan wasn't made. Nothing was saved.",
+          "passage": "The passage wasn't made. Nothing was saved."
+        },
+        "passageEdit": "Edit",
+        "passagePrivate": "Saved to your Reading fluency passages. Only you can see it.",
+        "passageOff": "You asked for {target} ({scale}). The text measured {level}, so it is saved at {level}."
       },
       "pts": {
         "empty": "{name} has no students yet, so no points can be given.",

@@ -571,6 +571,10 @@ function start() {
     // Undone (a board Oomba made, taken off My boards again): no Open button for a board that is gone.
     if (undone) return `<div class="oc-made" data-made="${esc(m.kind)}"><h4>${ic(ico, 18)} <span dir="auto">${esc(m.title || '')}</span></h4></div>`;
     if (m.failed) return `<div class="oc-made oc-made-no" role="note"><p>${ic('⚠️', 16)} ${esc(L(`made.no.${m.kind}`))}</p></div>`;
+    // A reading fluency passage Oomba wrote (services/companion-fluency.js): its word count and the level measured from
+    // its text (an estimate), a short preview, Open in Reading fluency (that passage picked) and Edit. No Assign: the
+    // teacher runs the check. Private: saved to their own passages.
+    if (m.kind === 'passage') return `<div class="oc-made" data-made="passage"><h4>${ic('📖', 18)} <span dir="auto">${esc(m.title || '')}</span></h4><p class="oc-hsub">${ic('✓', 14)} ${esc([m.wordsText, m.levelText].filter(Boolean).join(' · '))}</p>${m.offText ? `<p class="oc-note" data-off>${ic('⚠️', 14)} ${esc(m.offText)}</p>` : ''}<p class="oc-preview" dir="auto" lang="en">${esc(m.preview || '')}</p><p class="oc-note">${esc(L('made.passagePrivate'))}</p><div class="oc-acts"><a class="btn btn-sm btn-primary" href="${esc(m.href)}" data-oc-made="${esc(m.id)}">${esc(L('made.open.passage'))}</a><a class="btn btn-sm" href="${esc(m.editHref)}" data-oc-edit="${esc(m.id)}">${esc(L('made.passageEdit'))}</a></div></div>`;
     return `<div class="oc-made" data-made="${esc(m.kind)}"><h4>${ic(ico, 18)} <span dir="auto">${esc(m.title || '')}</span></h4><p class="oc-hsub">${ic('✓', 14)} ${esc(t(`js.companion.made.${m.kind}`, { n: m.n || 0 }))}</p><div class="oc-acts"><a class="btn btn-sm btn-primary" href="${esc(m.href)}" data-oc-made="${esc(m.id)}">${esc(L(`made.open.${m.kind}`))}</a></div></div>`;
   }
   /** A board or a lesson plan Oomba got ready (chat audit 7b): "Make the board ...?" with Make it and Not now. Nothing is made until Make
@@ -976,7 +980,8 @@ function start() {
     return `${warn}<p class="oc-ch-h"><b>${esc(l.title)}</b></p><ul class="oc-ch-list">${l.items.map(s => `<li>${esc(s)}</li>`).join('')}</ul>`;
   }
   // Open the book: the chat steps aside (minimized) so the book is what shows (the owner, 24 Nov 2026).
-  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('#oc a[href^="/library/make/"]'); if (a) { store.set('oc:companion', 'min'); if (ref.chat) ref.chat.setMode('min', { user: true }); } }, true);
+  // (so does a reading fluency passage's Open in Reading fluency or Edit: the passage is what shows)
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('#oc a[href^="/library/make/"], #oc .oc-made[data-made="passage"] a'); if (a) { store.set('oc:companion', 'min'); if (ref.chat) ref.chat.setMode('min', { user: true }); } }, true);
   const openBookHtml = x => (PAGE && pageNow().type === 'book' && pageNow().bookId === x.change.bookId ? '' : `<a class="btn btn-sm btn-primary oc-open" href="/library/make/${encodeURIComponent(x.change.bookId)}">${ic('📖', 16)} ${esc(L('book.open'))}</a>`);
   /** Make a book: the first card in this panel (the library's button, and /read?make=1 after /library/make?new=1). */
   async function makeBook() {

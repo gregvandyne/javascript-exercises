@@ -64,6 +64,7 @@ import * as M from './manipulatives.js';
 import * as MC from './manip-chat.js';
 import * as H from './companion-help.js';
 import { fluencyFor } from './reading-fluency.js';
+import * as FL from './companion-fluency.js';
 import * as SB from './storybook.js';
 import * as BK from './companion-book.js';
 import { toolOf } from '../../public/js/manip-data.js';
@@ -1285,7 +1286,10 @@ export function toolsFor(page, u = null) {
   const all = u && SB.canMake(u) ? [...base, ...BOOK_TOOLS()] : base;
   // The Builder in the chat (companion-build.js): startBuild builds here, and changeGame changes a game made here.
   // Boards, worksheets and tests in the chat (companion-tools.js): makeBoard and makeWorksheet start their cards, changeItem.
-  const out = u ? CT.toolsFor(u, CB.toolsFor(u, all)) : all;
+  const made = u ? CT.toolsFor(u, CB.toolsFor(u, all)) : all;
+  // Reading fluency passages (companion-fluency.js): only for a class teacher or school admin the tool lets in
+  // (mayWrite), never named otherwise.
+  const out = FL.mayWrite(u) ? [...made, FL.TOOL] : made;
   // howTo names only the tasks this teacher has (a flagged-off tool, reading fluency, is never named)
   const tasks = H.tasksFor(u);
   return tasks.length === H.tasksFor(null).length ? out : out.map(x => (x.name === 'howTo' ? howToTool(tasks) : x));
@@ -1311,10 +1315,13 @@ export const GRAMMAR_LAB_LINE = 'Grammar Lab: a K-12 grammar and writing course 
 /** Reading fluency as the AI may describe it (only while READING_FLUENCY is on, for staff it lets in:
  *  services/reading-fluency.js fluencyFor; docs/decisions.md "Reading fluency (2 Dec 2026)"). */
 export const FLUENCY_LINE = 'Reading fluency (Teaching tools, Make: the Reading fluency card; page /teach/reading-fluency): an oral reading fluency check. The teacher picks a class, a student and a passage (built-in starter passages K to grade 8 from openly licensed Story Library stories, with unfamiliar names, places and everyday words swapped for familiar US ones, each with its credit behind an info button by its title, read-only, Make a copy to edit; or their own, typed, or the text of a PDF or .txt file; a scanned PDF has no text). The passage list is grouped by level on the teacher\'s scale, with the level suggested by the student\'s readings so far marked Suggested. Then the teacher hands the device over; the student taps Start, reads the passage aloud from the screen (it shows in large text while recording; a printed copy also works), and taps Done. Speech is turned into words on the device and the recording is dropped: no audio is ever kept or sent. The app shows words per minute, WCPM (words correct per minute), accuracy (95%+ independent, 90 to 94% instructional, below 90% frustration), WCPM against the Hasbrouck and Tindal grade norms, AI marks of the errors (substitution, omission, hesitation, mispronunciation, reversal; self-corrections count as correct) and an estimated reading level on the teacher\'s scale (Guided Reading F&P, Lexile, ATOS or DRA; picked at the top of the page and kept per teacher; switching re-expresses levels without reading again). An easy reading (95%+, WCPM at or near the norm) is a floor, not an estimate ("Reads M easily: at least M"); 90 to 94%, or accurate but slow, is about that level; below 90% is below it. The student\'s level comes from all their readings, newer ones winning: the highest instructional level, else "At least M (not tested above yet)" or "Between M and P". Every level is an estimate. After a reading, Try next suggests a harder passage after an easy one (up 1, 2, then 4 levels in a row; straight to where the class\'s grade starts when far below it at the norm), the midpoint once a too-hard level is known, an easier one after a hard one, or staying at the level (90 to 94%), with one tap to read a suggested passage the student has not read; it uses the numbers only, so it works when AI is resting. The teacher taps words to correct marks, which recomputes the numbers. Charts of WCPM and accuracy over time are on the tool and on the student\'s page. When AI is resting, the rate, WCPM, accuracy, the level and Try next still show (worked out from the numbers); the AI marks are unavailable, and so is the level of a teacher\'s own passage not levelled yet (starters are always levelled). Only class teachers and school admins use it, never aides or subs. For steps call howTo (reading-fluency-run, reading-fluency-passages, reading-fluency-numbers, reading-fluency-privacy). You cannot run a reading or see results yourself.';
+/** The rest of FLUENCY_LINE, shown with it to a class teacher or school admin (companion-fluency.js mayWrite): the chat
+ *  writes passages (docs/decisions.md "Reading fluency: the chat writes passages (2 Dec 2026)"). */
+export const FLUENCY_WRITE_LINE = 'Reading fluency passages written by you: when the teacher asks for a new passage at a level (on their scale, or another scale) or a grade, with a topic and fiction or nonfiction if they say, call makeFluencyPassage. The app writes an original passage (whole sentences, plain US English, no digits, familiar names, right for children, a safety check), measures its level from the text the way the starters are levelled (an estimate, never the writer\'s claim), writes it once more when it is more than one level off, and saves it to the teacher\'s own passages, private to them (never another teacher\'s, never a starter), grouped by its level on the page, to edit or remove like any of their passages. Its card shows the title, the word count, the measured level and a preview, with Open in Reading fluency (the page with that passage picked) and Edit; there is no Assign (the teacher runs the check). A passage is never written for a named student: no student\'s name goes in it or its title.';
 /** What explainOomba says to this teacher: Grammar Lab and reading fluency named only where they let them in. */
 export const explainFor = u => {
   const gl = CM.mayGrammar(u);
-  return EXPLAIN.replace('<<GL>>', gl ? ', Grammar Lab (K-12 grammar and writing)' : '') + (gl ? `\n${GRAMMAR_LAB_LINE}` : '') + (u && fluencyFor(u) ? `\n${FLUENCY_LINE}` : '');
+  return EXPLAIN.replace('<<GL>>', gl ? ', Grammar Lab (K-12 grammar and writing)' : '') + (gl ? `\n${GRAMMAR_LAB_LINE}` : '') + (u && fluencyFor(u) ? `\n${FLUENCY_LINE}` : '') + (FL.mayWrite(u) ? `\n${FLUENCY_WRITE_LINE}` : '');
 };
 
 /** Two editWorksheet calls in one answer, written as one change (one Undo): the second's numbers are the worksheet's
@@ -1720,6 +1727,7 @@ export function runTool(name, input, ctx) {
       return { result: { made: true, ...FC.verifyResult(r.v, r.back), ...tellOf(r.v, ctx.lang), note: `${VC.NOTE} The worksheet is made with your answer and the card under it opens it. Say what is on it from landed, and each reason under tellTeacher in one line.` }, step: { k: 'sheetMade', n: r.v.landed.filter(x => x.now).length } };
     }
     case 'makeLesson': return lessonTool(i, ctx);
+    case 'makeFluencyPassage': return fluencyTool(i, ctx);
     case 'changeGame': return CB.changeTool(i, ctx);
     case 'changeItem': return CT.changeTool(i, ctx);
     default: return { result: { error: 'Unknown tool.' }, step: { k: 'unknown' } };
@@ -1962,6 +1970,22 @@ function studentHomeTool(i, ctx, c) {
   return { result: { className: cleanText(u, c.name, ctx.names), student: 'the student (never name them; say "they")', home: { toDo: todo, allDone: !todo.length, myDesk: desk, myPoints: points, classGoal: goal ? { reward: cleanText(u, goal.name, ctx.names), wholeClassPointsSinceSet: `${goal.n} of ${goal.target}`, since: goal.since ? sinceDay(goal.since) : null, reached: goal.reached } : null },
     note: 'Points, as Home and the Class screen count them: own points are the ones given to this student; whole-class points are the ones given to the whole class (the Class screen\'s "Whole-class points"); the class goal counts the whole-class points earned since it was set (classGoal.since: say that day as given, like "since Mon, Nov 30", never as a number date). Never add own and whole-class points together. This is the student\'s Home for this class only (other classes they are in may add more To do). To do lists only work open now and assigned to them: work that opens later, is assigned to other students, or that they finished is not there (finished work is in History). Say it briefly; never name or compare the student.' }, step: { k: 'report', n: 1 } };
 }
+/** makeFluencyPassage (companion-fluency.js; docs/decisions.md "Reading fluency: the chat writes passages (2 Dec
+ *  2026)"): written, measured and checked now, saved with the answer as the teacher's own passage (saveMade), whose card
+ *  opens it in Reading fluency. Only where the tool lets the teacher in; never a name to the writer or back to the AI. */
+async function fluencyTool(i, ctx) {
+  const u = ctx.user;
+  if (!FL.mayWrite(u)) return { result: { error: FL.toolResult('notAllowed') }, step: { k: 'passageNo' } };
+  if (ctx.out.made || ctx.out.makeAsk) return { result: { error: 'One thing made per answer: ask the teacher to send the next one in a new message. Nothing was made.' }, step: { k: 'passageNo' } };
+  const r = await FL.writePassage(u, i, { names: ctx.names });
+  if (!r.ok) return { result: { made: false, error: FL.toolResult(r.why) }, step: { k: 'passageNo' } };
+  const dry = VC.dryRun(() => FL.savePlan(u, r.plan, tFor(ctx.lang)) || { ok: false });
+  if (!dry || dry.ok === false) return { result: { made: false, error: FL.toolResult('tooMany') }, step: { k: 'passageNo' } };
+  ctx.out.made = { kind: 'passage', plan: r.plan };
+  const p = r.plan;
+  return { result: { made: true, title: titleText(u, p.title, ctx.names), words: p.words, level: p.level, scale: p.scale, asked: { level: p.target.level, scale: p.target.scale }, measuredOnAskedScale: p.levels[p.target.scale], off: p.off,
+    note: `Saved with your answer to the teacher's own Reading fluency passages, private to them; the card under it has Open in Reading fluency and Edit. The level was measured from the text: say it as an estimate.${p.off ? ' It came out more than one level away from what was asked even after a second try: say plainly that it was saved at the measured level, and that they can edit it or ask again.' : ''} Never quote the whole passage.` }, step: { k: 'passageMade', n: p.words } };
+}
 /** makeLesson: the library's Draft with AI (services/lesson-draft.js), checked in a dry run and saved with the answer.
  *  The topic must be in the teacher's own words (never guessed from the chat), and only when they asked to build. */
 async function lessonTool(i, ctx) {
@@ -2070,7 +2094,7 @@ function system(u, lang, page, settings) {
     'Changing what the teacher made, from any page (never "I can\'t change it from here"): a saved set in an activity like Arithmetic Lab or Time Master (doAction editActivity), one of their lesson plans (doAction editLessonPlan), an activity they built in the Builder (changeGame). Pass the title words they used and only what they asked to change; the app finds it (a pick card when several fit) and shows a card before anything changes. When the tool says the item cannot do that change, say exactly that and offer the closest option it gives.',
     'Help modes, the same in Arithmetic Lab and the Builder\'s Oomba Canvas activities (a Classroom lesson on each student\'s device, or a Classroom activity on the board): Guided judges each step or digit as it is typed (a right one moves on by itself with no Check or Enter; a wrong one is only marked not right yet and never counts as wrong); On my own, Watch and Count up judge only when the student presses Check, and a problem counts once. A column sum\'s last column takes its whole total either way (980 + 631: 1 then 6 makes 16). Say this when a teacher asks how a mode works; never promise a mode that works another way, in one activity or a Builder brief.',
     'Offers: offer to assign only what the assign tools can take: an activity or book from a search, a lesson plan of the teacher\'s own (findLesson lessonPlans, doAction assignLesson; one makeLesson just made is one of them), a saved set in an activity like Arithmetic Lab (assign with set) or a Grammar Lab unit or topic. Never offer something and then take it back: check with findLesson first when unsure.',
-    ...(u && fluencyFor(u) ? [FLUENCY_LINE] : []),
+    ...(u && fluencyFor(u) ? [FLUENCY_LINE] : []), ...(FL.mayWrite(u) ? [FLUENCY_WRITE_LINE] : []),
     ...(CM.mayGrammar(u) ? [`${GRAMMAR_LAB_LINE} Recommend it for grammar, punctuation, capitalization and sentence work ("practice for commas" is its Commas unit): findLesson and searchGames list its units and topics (pick the class's grade band), assign takes kind "grammar" with that id, and classProgress counts what students mastered. Only offer units and topics a tool returned.`] : []),
     'Progress: for how a class is doing or a progress report, call classProgress (counts only; students are placeholders like "Student A" the page names). It reads the class now: only when it says students: 0 is the class empty, and then the app says so in its own line above your answer, so do not repeat or rephrase it: give only how to add students. Otherwise never say the class has no students.',
     'Web search, when you have it: only for teaching questions Oomba\'s own tools cannot answer (methods, background facts). Short plain queries, never anything personal, never a person, a school or a town. Say the answer in your own words; the app shows the sources. Never write links or site names in your answer.',
@@ -2115,7 +2139,8 @@ export function shownNote(n) {
   if (!n) return '';
   const q1 = v => `"${clip(String(v || '').replace(/["\n]/g, ' '), 80)}"`;
   const list = (n.cards || []).slice(0, 6).map(c => (c.kind === 'game' ? `game ${q1(c.title)} (id ${c.id}${c.live ? ', played live: hosted, not assigned' : ', assign with assign kind game'})` : c.kind === 'book' ? `book ${q1(c.title)} (id ${c.id}, assign with assign kind book)` : `${c.kind === 'lesson' ? 'ready-made lesson' : 'worksheet generator'} ${q1(c.title)} (id ${c.id}, not assigned from the chat)`));
-  if (n.made && !n.made.failed) list.push(`${n.made.kind === 'board' ? 'Manipulatives board' : n.made.kind === 'sheet' ? 'Figures worksheet' : 'lesson plan'} ${q1(n.made.title)} that you made (assign with ${MADE_ASSIGN[n.made.kind] || 'doAction'})`);
+  if (n.made && !n.made.failed && n.made.kind === 'passage') list.push(`Reading fluency passage ${q1(n.made.title)} that you wrote (saved to the teacher's own passages; it is never assigned)`);
+  else if (n.made && !n.made.failed) list.push(`${n.made.kind === 'board' ? 'Manipulatives board' : n.made.kind === 'sheet' ? 'Figures worksheet' : 'lesson plan'} ${q1(n.made.title)} that you made (assign with ${MADE_ASSIGN[n.made.kind] || 'doAction'})`);
   if (n.makeAsk) list.push(`Manipulatives board ${q1(n.makeAsk.title)} ${n.makeAsk.state === 'made' ? 'that the teacher made (assign with doAction assignBoard)' : 'that was offered but not made (the teacher did not tap Make it): it cannot be assigned'}`);
   return list.length ? `\n[Shown with this answer, in order: ${list.map((x, k) => `${k + 1}. ${x}`).join('; ')}.]` : '';
 }
@@ -2424,7 +2449,7 @@ export function quickAnswer(user, text, meta, history = []) {
     // Something to assign is the newest answer's card (a lesson or book it found, or something it made), else ask.
     const lastOomba = [...(history || [])].reverse().find(x => x.role === 'oomba' && !x.failed);
     const n = lastOomba && lastOomba.note;
-    const has = n && ((n.cards || []).some(c => c && (c.kind === 'game' || c.kind === 'book')) || (n.made && !n.made.failed) || (n.jobs || []).some(j => j.made) || n.assign);
+    const has = n && ((n.cards || []).some(c => c && (c.kind === 'game' || c.kind === 'book')) || (n.made && !n.made.failed && n.made.kind !== 'passage') || (n.jobs || []).some(j => j.made) || n.assign);
     if (!has) return done(t('js.companion.ask.assignWhat'));
   }
   return null;
@@ -2544,7 +2569,7 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
       const runOne = async tu => {
         try {
           if (hooks.tool) await hooks.tool(tu.name, tu.input);
-          return TOOL_NAMES.includes(tu.name) || CB.TOOL_NAMES.includes(tu.name) || CT.TOOL_NAMES.includes(tu.name) || BOOK_TOOL_NAMES.includes(tu.name) || (page.type === 'homeroom' && PLAN_TOOL_NAMES.includes(tu.name)) || Object.values(PAGE_TOOLS).some(x => x.name === tu.name) ? await runTool(tu.name, tu.input, ctx) : { result: { error: 'Unknown tool.' }, step: { k: 'unknown' } };
+          return TOOL_NAMES.includes(tu.name) || CB.TOOL_NAMES.includes(tu.name) || CT.TOOL_NAMES.includes(tu.name) || BOOK_TOOL_NAMES.includes(tu.name) || tu.name === FL.TOOL.name || (page.type === 'homeroom' && PLAN_TOOL_NAMES.includes(tu.name)) || Object.values(PAGE_TOOLS).some(x => x.name === tu.name) ? await runTool(tu.name, tu.input, ctx) : { result: { error: 'Unknown tool.' }, step: { k: 'unknown' } };
         } catch (e) { log('warn', 'companion tool failed', { tool: tu.name, error: e.message }); return { result: { error: 'That did not work.' }, step: { k: 'toolNo' } }; }
       };
       // Read-only calls next to each other run side by side; a tool that writes or makes a card runs alone, in order.
@@ -2746,6 +2771,7 @@ function saveMade(user, m, lang) {
   let made = null;
   if (m.kind === 'board') { const r = CM.saveBoard(user, m.plan); if (r.ok) made = { kind: 'board', id: r.board.id, title: r.board.title, tool: r.board.tool, n: m.plan.n, href: CM.boardHref(r.board.id) }; }
   if (m.kind === 'sheet') { const r = CM.saveSheet(user, m.plan); if (r.ok) made = { kind: 'sheet', id: r.sheet.id, title: r.sheet.title, n: r.sheet.count, href: CM.sheetHref(r.sheet.id) }; }
+  if (m.kind === 'passage') made = FL.savePlan(user, m.plan, tFor(lang));
   if (m.kind === 'lesson') { const r = LD.save(user, m.schoolId, m.d, { ...m.args, lang }); if (r.ok) made = { kind: 'lesson', id: r.lesson.id, title: r.lesson.title, n: r.saved, href: `/teach/lessons/${encodeURIComponent(r.lesson.id)}?drafted=${m.d.ai ? 'ai' : 'template'}${r.chk ? `&chk=${r.chk}` : ''}` }; }
   if (made) audit(user.id, 'companion.made', made.id, { kind: made.kind });
   return made;

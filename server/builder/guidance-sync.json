@@ -73,7 +73,7 @@
       "id": "chat-actions",
       "watch": ["server/services/companion*.js", "server/services/companion-actions/**"],
       "guidance": ["server/services/companion.js (the system prompt and TOOLS)", "server/services/companion-*.js and companion-actions/*.js (each tool's description)"],
-      "note": "Prompt and tools say what the chat does; routes, labels checked. Build card: Play full screen, Studio, Open in Hub. Hub: dock, drawer, board tools, files, hub-* how-tos. Words: activity, set, lesson plan, worksheet. Student-* how-tos. One Assign card. Activity cards: Play, Open in Hub, Assign (grey till one saved). Live setup in chat. Held if unsafe. Lead lines once. Fluency how-tos: flag only."
+      "note": "Prompt, tools match the chat; routes, labels checked. Build card: Play full screen, Studio, Open in Hub. Hub: dock, drawer, board tools, files, hub-* how-tos. Words: activity, set, lesson plan, worksheet. Student-* how-tos. One Assign card. Activity cards: Play, Open in Hub, Assign (grey till one saved). Live setup in chat. Held if unsafe. Lead lines once. Fluency how-tos, passage writer: flag."
     },
     {
       "id": "chat-acts-on",
@@ -90,8 +90,8 @@
     {
       "id": "reading-fluency",
       "watch": ["server/services/reading-fluency.js", "server/services/reading-fluency-starters.js", "server/routes/reading-fluency.js", "public/js/reading-fluency*.js", "server/library/fluency-starters.json", "scripts/build-fluency-starters.js"],
-      "guidance": ["server/services/companion.js (FLUENCY_LINE)", "server/services/companion-help.js (the reading-fluency-* how-tos)", "CLAUDE.md (reading fluency)"],
-      "note": "Reading fluency (READING_FLUENCY off: never named). Starters K-8 (CC BY/PD, credit behind i button, read-only, copy) or own; by level, Suggested from all readings. Student: Start, read on screen, Done. No audio; AI: text+transcript. Bands 95/90, H&T norms. Easy read = floor; level from all readings; estimates. Try next 1,2,4 up, then midpoint; numbers only. Teachers/admins. Mic on its page."
+      "guidance": ["server/services/companion.js (FLUENCY_LINE, FLUENCY_WRITE_LINE)", "server/services/companion-fluency.js (makeFluencyPassage)", "server/services/companion-help.js (the reading-fluency-* how-tos)", "CLAUDE.md (reading fluency)"],
+      "note": "READING_FLUENCY off: never named. Starters K-8 (CC BY/PD, credit in i, read-only, copy), own, or chat-written (own, level measured); by level; Suggested from all readings. Student: Start, read on screen, Done. No audio; AI: text+transcript. Bands 95/90, H&T norms. Easy read = floor; level from all; estimates. Try next 1,2,4 up, then midpoint; numbers only. Teachers/admins; mic on its page."
     }
   ]
 }

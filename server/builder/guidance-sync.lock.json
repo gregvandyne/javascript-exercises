@@ -968,12 +968,13 @@
    "server/services/companion-assign.js": "d38a95ec49501655",
    "server/services/companion-book.js": "6827cca280eefd97",
    "server/services/companion-build.js": "69955771e8ff5cd1",
+   "server/services/companion-fluency.js": "fbc8eae7c7097e9e",
    "server/services/companion-games.js": "12a3d55c70aa7468",
-   "server/services/companion-help.js": "7a74d0d90ba04948",
+   "server/services/companion-help.js": "a5dc4137a96129a0",
    "server/services/companion-make.js": "6e5009781da02e9c",
    "server/services/companion-settings.js": "7f7fa612b47a17e9",
    "server/services/companion-tools.js": "773929420c76107f",
-   "server/services/companion.js": "5de6a1abe3bae54c"
+   "server/services/companion.js": "080296e038d9f6b7"
   },
   "chat-acts-on": {
    "server/routes/game-folders.js": "22b6c0e5404cf2ad",
@@ -1036,12 +1037,12 @@
    "public/js/reading-fluency-mic.js": "f1eeca1142f0ea5a",
    "public/js/reading-fluency-worker.js": "d2a1fc13cfe33ba7",
    "public/js/reading-fluency-worklet.js": "e2288733e7f59eba",
-   "public/js/reading-fluency.js": "b824618d7ddf66b0",
-   "scripts/build-fluency-starters.js": "645cd63e1609715d",
+   "public/js/reading-fluency.js": "5fddcfe0376c895f",
+   "scripts/build-fluency-starters.js": "a180e8b5b2caed9b",
    "server/library/fluency-starters.json": "f3f1955e41f99c52",
-   "server/routes/reading-fluency.js": "7adc5572c07e2b83",
-   "server/services/reading-fluency-starters.js": "13fb8a77474700c6",
-   "server/services/reading-fluency.js": "df13ccb0b45aa923"
+   "server/routes/reading-fluency.js": "8dfd53decf56f350",
+   "server/services/reading-fluency-starters.js": "cfe78a20d7dcb24e",
+   "server/services/reading-fluency.js": "5b6d2dd91d40ef7f"
   }
  }
 }
