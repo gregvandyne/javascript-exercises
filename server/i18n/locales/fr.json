@@ -7211,7 +7211,10 @@
         "when": "Date",
         "passage": "Texte",
         "level": "Niveau ({scale})",
-        "open": "Ouvrir"
+        "open": "Ouvrir",
+        "floor": "au moins {level}",
+        "at": "environ {level}",
+        "ceiling": "en dessous de {level}"
       },
       "n": {
         "wcpm": "Mots corrects par minute",
@@ -7228,11 +7231,12 @@
       },
       "level": {
         "estimated": "Niveau de lecture estimé ({scale}) :",
-        "above": "au-dessus du niveau de ce texte",
-        "at": "au niveau de ce texte",
-        "below": "en dessous du niveau de ce texte",
+        "below": "En dessous de {level} (pas encore testé en dessous)",
         "unavailable": "Le niveau de lecture n’est pas disponible : le texte n’a pas encore de niveau estimé.",
-        "estimateNote": "Les niveaux sont des estimations tirées d’une seule lecture. Utilisez-les avec votre propre jugement."
+        "estimateNote": "Les niveaux sont des estimations tirées de toutes les lectures jusqu’ici. Utilisez-les avec votre propre jugement.",
+        "atLeast": "Au moins {level} (pas encore testé au-dessus)",
+        "range": "Entre {from} et {to}",
+        "thisReading": "Cette lecture :"
       },
       "norm": {
         "at": "Au niveau ou au-dessus du rythme habituel en grade {grade} en {season} ({wcpm} mots corrects par minute, normes de Hasbrouck et Tindal).",
@@ -7333,10 +7337,13 @@
         "unlevelled": "Pas encore de niveau"
       },
       "suggest": {
-        "last": "Dernier niveau estimé de {name} ({scale}) : {level}",
         "start": "Pas encore de lecture. Niveau de départ pour le niveau scolaire {grade} ({scale}) : {level}",
         "closest": "Rien au niveau {level} pour l’instant ; voici les plus proches.",
-        "none": "Aucun texte proche de {level} que {name} n’a pas encore lu. Ajoutez-en un."
+        "none": "Aucun texte proche de {level} que {name} n’a pas encore lu. Ajoutez-en un.",
+        "level": "Niveau estimé de {name} ({scale}) : {level}",
+        "atLeast": "{name} lit au moins {floor} ({scale}). Essayez {level} ensuite.",
+        "range": "{name} lit entre {from} et {to} ({scale}). Essayez {level} ensuite.",
+        "below": "{name} lit en dessous de {ceiling} ({scale}). Essayez {level} ensuite."
       },
       "credit": {
         "book": "Extrait de « {book} »",
@@ -7348,7 +7355,9 @@
         "adapted": "Adapté (raccourci).",
         "edited": "Adapté (raccourci et modifié).",
         "namesChanged": "Adapté (noms et mots changés).",
-        "trimmedNames": "Adapté (raccourci, noms et mots changés)."
+        "trimmedNames": "Adapté (raccourci, noms et mots changés).",
+        "about": "À propos de ce texte",
+        "title": "Crédits"
       },
       "next": {
         "title": "Ensuite :",
@@ -7360,7 +7369,14 @@
         "easierEdge": "C’est déjà le niveau le plus bas de l’échelle {scale}.",
         "start": "Lire « {title} » ensuite",
         "why": "Niveau {level} ({scale})",
-        "none": "Aucun texte au niveau {level} que {name} n’a pas encore lu. Ajoutez-en un, ou copiez un texte de départ et modifiez-le."
+        "none": "Aucun texte au niveau {level} que {name} n’a pas encore lu. Ajoutez-en un, ou copiez un texte de départ et modifiez-le.",
+        "found": "Le niveau semble être {level} ({scale}) : le niveau suivant était trop difficile. Lisez un autre texte de niveau {level} pour vérifier."
+      },
+      "reading": {
+        "floor": "Lit {level} facilement : au moins {level}.",
+        "at": "Environ {level} : le niveau d’apprentissage.",
+        "slow": "Environ {level} : lecture exacte, mais la vitesse est la limite.",
+        "ceiling": "En dessous de {level} : ce texte était trop difficile."
       }
     }
   },
@@ -18632,7 +18648,10 @@
       "latest": "Dernière lecture ({date}) : {wcpm} mots corrects par minute, {accuracy} % de précision.",
       "level": "Niveau estimé ({scale}) : {level}.",
       "none": "Pas encore de lecture.",
-      "run": "Faire une lecture"
+      "run": "Faire une lecture",
+      "levelAtLeast": "Niveau estimé ({scale}) : au moins {level} (pas encore testé au-dessus).",
+      "levelRange": "Niveau estimé ({scale}) : entre {from} et {to}.",
+      "levelBelow": "Niveau estimé ({scale}) : en dessous de {level} (pas encore testé en dessous)."
     }
   }
 }

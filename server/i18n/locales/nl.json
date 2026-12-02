@@ -7212,7 +7212,10 @@
         "when": "Datum",
         "passage": "Tekst",
         "level": "Niveau ({scale})",
-        "open": "Openen"
+        "open": "Openen",
+        "floor": "minstens {level}",
+        "at": "ongeveer {level}",
+        "ceiling": "onder {level}"
       },
       "n": {
         "wcpm": "Goede woorden per minuut",
@@ -7229,11 +7232,12 @@
       },
       "level": {
         "estimated": "Geschat leesniveau ({scale}):",
-        "above": "boven het niveau van deze tekst",
-        "at": "op het niveau van deze tekst",
-        "below": "onder het niveau van deze tekst",
+        "below": "Onder {level} (lager nog niet getest)",
         "unavailable": "Het leesniveau is niet beschikbaar: de tekst heeft nog geen geschat niveau.",
-        "estimateNote": "Niveaus zijn schattingen uit één leesbeurt. Gebruik ze samen met je eigen oordeel."
+        "estimateNote": "Niveaus zijn schattingen uit alle leesbeurten tot nu toe. Gebruik ze samen met je eigen oordeel.",
+        "atLeast": "Minstens {level} (hoger nog niet getest)",
+        "range": "Tussen {from} en {to}",
+        "thisReading": "Deze leesbeurt:"
       },
       "norm": {
         "at": "Op of boven het gewone tempo voor grade {grade} in de {season} ({wcpm} goede woorden per minuut, normen van Hasbrouck en Tindal).",
@@ -7334,10 +7338,13 @@
         "unlevelled": "Nog geen niveau"
       },
       "suggest": {
-        "last": "Laatst geschatte niveau van {name} ({scale}): {level}",
         "start": "Nog geen leesmetingen. Startniveau voor groep {grade} ({scale}): {level}",
         "closest": "Nog niets op {level}; dit zijn de dichtstbijzijnde.",
-        "none": "Geen tekst in de buurt van {level} die {name} nog niet gelezen heeft. Voeg er een toe."
+        "none": "Geen tekst in de buurt van {level} die {name} nog niet gelezen heeft. Voeg er een toe.",
+        "level": "Geschat niveau van {name} ({scale}): {level}",
+        "atLeast": "{name} leest minstens {floor} ({scale}). Probeer hierna {level}.",
+        "range": "{name} leest tussen {from} en {to} ({scale}). Probeer hierna {level}.",
+        "below": "{name} leest onder {ceiling} ({scale}). Probeer hierna {level}."
       },
       "credit": {
         "book": "Uit ‘{book}’",
@@ -7349,7 +7356,9 @@
         "adapted": "Bewerkt (ingekort).",
         "edited": "Bewerkt (ingekort en aangepast).",
         "namesChanged": "Bewerkt (namen en woorden veranderd).",
-        "trimmedNames": "Bewerkt (ingekort, namen en woorden veranderd)."
+        "trimmedNames": "Bewerkt (ingekort, namen en woorden veranderd).",
+        "about": "Over deze tekst",
+        "title": "Bronvermelding"
       },
       "next": {
         "title": "Hierna:",
@@ -7361,7 +7370,14 @@
         "easierEdge": "Dit is al het laagste niveau op de schaal {scale}.",
         "start": "Hierna ‘{title}’ lezen",
         "why": "Niveau {level} ({scale})",
-        "none": "Geen tekst op {level} die {name} nog niet gelezen heeft. Voeg er een toe, of kopieer een starttekst en pas die aan."
+        "none": "Geen tekst op {level} die {name} nog niet gelezen heeft. Voeg er een toe, of kopieer een starttekst en pas die aan.",
+        "found": "Het niveau lijkt {level} ({scale}): het volgende niveau was te moeilijk. Lees nog een tekst op {level} om het te controleren."
+      },
+      "reading": {
+        "floor": "Leest {level} makkelijk: minstens {level}.",
+        "at": "Ongeveer {level}: het instructieniveau.",
+        "slow": "Ongeveer {level}: nauwkeurig, maar het leestempo is de grens.",
+        "ceiling": "Onder {level}: deze tekst was te moeilijk."
       }
     }
   },
@@ -18633,7 +18649,10 @@
       "latest": "Laatste leesbeurt ({date}): {wcpm} goede woorden per minuut, {accuracy}% nauwkeurig.",
       "level": "Geschat niveau ({scale}): {level}.",
       "none": "Nog geen leesbeurten.",
-      "run": "Leesbeurt starten"
+      "run": "Leesbeurt starten",
+      "levelAtLeast": "Geschat niveau ({scale}): minstens {level} (hoger nog niet getest).",
+      "levelRange": "Geschat niveau ({scale}): tussen {from} en {to}.",
+      "levelBelow": "Geschat niveau ({scale}): onder {level} (lager nog niet getest)."
     }
   }
 }

@@ -107,3 +107,14 @@
 .rf-next{border-inline-start:4px solid var(--accent-line);padding:8px 12px;margin:12px 0;background:var(--card-2);border-radius:var(--r-sm)}
 .rf-next p{margin:0 0 4px}
 .rf-next .btn{max-width:100%;white-space:normal;text-align:start}
+
+/* a passage's credit behind an info button next to its title (docs/decisions.md "Reading fluency: levels from all
+   readings, an easy reading is a floor"): one tap away, a 44 px target */
+.rf-info{font:inherit;font-size:.85rem;font-weight:800;font-style:italic;font-family:Georgia,"Times New Roman",serif;color:var(--text-2);background:none;border:0;padding:0;margin-inline-start:2px;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;cursor:pointer;position:relative}
+.rf-info span{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:1.5px solid currentColor;border-radius:999px;line-height:1}
+.rf-info:hover span,.rf-info[aria-expanded="true"] span{background:var(--hover);color:var(--text)}
+.rf-info:focus-visible{outline:2px solid var(--accent-line);outline-offset:-4px;border-radius:999px}
+.rf-credit-pop{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card-2);padding:8px 12px;margin:0 0 8px}
+.rf-credit-pop p{margin:0 0 4px}
+.rf-credit-pop .rf-credit{margin:0}
+.rf-level-one{color:var(--text-2)}

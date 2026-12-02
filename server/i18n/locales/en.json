@@ -8161,7 +8161,10 @@
         "when": "Date",
         "passage": "Passage",
         "level": "Level ({scale})",
-        "open": "Open"
+        "open": "Open",
+        "floor": "at least {level}",
+        "at": "about {level}",
+        "ceiling": "below {level}"
       },
       "n": {
         "wcpm": "Words correct per minute",
@@ -8178,11 +8181,12 @@
       },
       "level": {
         "estimated": "Estimated reading level ({scale}):",
-        "above": "above this passage's level",
-        "at": "at this passage's level",
-        "below": "below this passage's level",
+        "below": "Below {level} (not tested below yet)",
         "unavailable": "The reading level is unavailable: the passage has no level estimate yet.",
-        "estimateNote": "Levels are estimates from one reading. Use them alongside your own judgment."
+        "estimateNote": "Levels are estimates from all the readings so far. Use them alongside your own judgment.",
+        "atLeast": "At least {level} (not tested above yet)",
+        "range": "Between {from} and {to}",
+        "thisReading": "This reading:"
       },
       "norm": {
         "at": "At or above the typical rate for grade {grade} in {season} ({wcpm} words correct per minute, Hasbrouck and Tindal norms).",
@@ -8283,10 +8287,13 @@
         "unlevelled": "Not leveled yet"
       },
       "suggest": {
-        "last": "{name}'s last estimated level ({scale}): {level}",
         "start": "No readings yet. Starting level for grade {grade} ({scale}): {level}",
         "closest": "Nothing at {level} yet; these are the closest.",
-        "none": "No passage near {level} that {name} hasn't read. Add one."
+        "none": "No passage near {level} that {name} hasn't read. Add one.",
+        "level": "{name}'s estimated level ({scale}): {level}",
+        "atLeast": "{name} reads at least {floor} ({scale}). Try {level} next.",
+        "range": "{name} reads between {from} and {to} ({scale}). Try {level} next.",
+        "below": "{name} reads below {ceiling} ({scale}). Try {level} next."
       },
       "credit": {
         "book": "From “{book}”",
@@ -8298,7 +8305,9 @@
         "adapted": "Adapted (trimmed).",
         "edited": "Adapted (trimmed and edited).",
         "namesChanged": "Adapted (names and words changed).",
-        "trimmedNames": "Adapted (trimmed, names and words changed)."
+        "trimmedNames": "Adapted (trimmed, names and words changed).",
+        "about": "About this passage",
+        "title": "Credits"
       },
       "next": {
         "title": "Try next:",
@@ -8310,7 +8319,14 @@
         "easierEdge": "This is already the easiest level on the {scale} scale.",
         "start": "Read “{title}” next",
         "why": "Level {level} ({scale})",
-        "none": "No passage at {level} that {name} hasn't read yet. Add one, or make a copy of a starter and change it."
+        "none": "No passage at {level} that {name} hasn't read yet. Add one, or make a copy of a starter and change it.",
+        "found": "The level looks like {level} ({scale}): the next level up was too hard. Read another passage at {level} to check."
+      },
+      "reading": {
+        "floor": "Reads {level} easily: at least {level}.",
+        "at": "About {level}: the instructional level.",
+        "slow": "About {level}: accurate, but reading speed is the limit.",
+        "ceiling": "Below {level}: this passage was too hard."
       }
     }
   },
@@ -20242,7 +20258,10 @@
       "latest": "Latest reading ({date}): {wcpm} words correct per minute, {accuracy}% accuracy.",
       "level": "Estimated level ({scale}): {level}.",
       "none": "No readings yet.",
-      "run": "Run a reading"
+      "run": "Run a reading",
+      "levelAtLeast": "Estimated level ({scale}): at least {level} (not tested above yet).",
+      "levelRange": "Estimated level ({scale}): between {from} and {to}.",
+      "levelBelow": "Estimated level ({scale}): below {level} (not tested below yet)."
     }
   }
 }

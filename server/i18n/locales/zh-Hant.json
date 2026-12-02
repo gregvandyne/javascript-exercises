@@ -7211,7 +7211,10 @@
         "when": "日期",
         "passage": "文章",
         "level": "等級（{scale}）",
-        "open": "開啟"
+        "open": "開啟",
+        "floor": "至少 {level}",
+        "at": "大約 {level}",
+        "ceiling": "低於 {level}"
       },
       "n": {
         "wcpm": "每分鐘正確字數",
@@ -7228,11 +7231,12 @@
       },
       "level": {
         "estimated": "估計的閱讀等級（{scale}）：",
-        "above": "高於這篇文章的等級",
-        "at": "等於這篇文章的等級",
-        "below": "低於這篇文章的等級",
+        "below": "低於 {level}（還沒試過更低的）",
         "unavailable": "無法提供閱讀等級：這篇文章還沒有估計的等級。",
-        "estimateNote": "等級是根據一次朗讀得出的估計值。請和你自己的判斷一起使用。"
+        "estimateNote": "等級是根據到目前為止所有朗讀得出的估計值。請和你自己的判斷一起使用。",
+        "atLeast": "至少 {level}（還沒試過更高的）",
+        "range": "介於 {from} 和 {to} 之間",
+        "thisReading": "這次朗讀："
       },
       "norm": {
         "at": "達到或高於 grade {grade} {season}的一般速度（每分鐘 {wcpm} 個正確字詞，Hasbrouck 和 Tindal 常模）。",
@@ -7333,10 +7337,13 @@
         "unlevelled": "尚未分級"
       },
       "suggest": {
-        "last": "{name} 上次的估計程度（{scale}）：{level}",
         "start": "還沒有朗讀紀錄。{grade} 年級的起始程度（{scale}）：{level}",
         "closest": "{level} 還沒有文章；這些是最接近的。",
-        "none": "{level} 附近沒有 {name} 還沒讀過的文章。請新增一篇。"
+        "none": "{level} 附近沒有 {name} 還沒讀過的文章。請新增一篇。",
+        "level": "{name} 的估計程度（{scale}）：{level}",
+        "atLeast": "{name} 至少能讀 {floor}（{scale}）。接下來試試 {level}。",
+        "range": "{name} 介於 {from} 和 {to} 之間（{scale}）。接下來試試 {level}。",
+        "below": "{name} 低於 {ceiling}（{scale}）。接下來試試 {level}。"
       },
       "credit": {
         "book": "出自《{book}》",
@@ -7348,7 +7355,9 @@
         "adapted": "已改編（刪節）。",
         "edited": "已改編（刪節並編輯）。",
         "namesChanged": "改編（更換了名字和用詞）。",
-        "trimmedNames": "改編（節錄，更換了名字和用詞）。"
+        "trimmedNames": "改編（節錄，更換了名字和用詞）。",
+        "about": "關於這篇文章",
+        "title": "出處"
       },
       "next": {
         "title": "下一步：",
@@ -7360,7 +7369,14 @@
         "easierEdge": "這已經是 {scale} 量表的最低程度。",
         "start": "下一次朗讀《{title}》",
         "why": "程度 {level}（{scale}）",
-        "none": "{level} 沒有 {name} 還沒讀過的文章。請新增一篇，或建立入門文章的副本並修改。"
+        "none": "{level} 沒有 {name} 還沒讀過的文章。請新增一篇，或建立入門文章的副本並修改。",
+        "found": "程度看起來是 {level}（{scale}）：再高一級太難了。再讀一篇 {level} 的文章確認一下。"
+      },
+      "reading": {
+        "floor": "能輕鬆讀 {level}：至少 {level}。",
+        "at": "大約 {level}：教學程度。",
+        "slow": "大約 {level}：讀得正確，但朗讀速度是限制。",
+        "ceiling": "低於 {level}：這篇文章太難了。"
       }
     }
   },
@@ -18632,7 +18648,10 @@
       "latest": "最近一次朗讀（{date}）：每分鐘正確 {wcpm} 個字詞，準確率 {accuracy}%。",
       "level": "估計等級（{scale}）：{level}。",
       "none": "還沒有朗讀紀錄。",
-      "run": "進行一次朗讀"
+      "run": "進行一次朗讀",
+      "levelAtLeast": "估計等級（{scale}）：至少 {level}（還沒試過更高的）。",
+      "levelRange": "估計等級（{scale}）：介於 {from} 和 {to} 之間。",
+      "levelBelow": "估計等級（{scale}）：低於 {level}（還沒試過更低的）。"
     }
   }
 }

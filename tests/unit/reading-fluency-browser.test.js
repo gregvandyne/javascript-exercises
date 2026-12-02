@@ -24,6 +24,8 @@ const RF = await import('../../server/services/reading-fluency.js');
 const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1243/chrome-linux/chrome', '/opt/pw-browsers/chromium-1243/chrome-linux64/chrome', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1243/chrome-linux/headless_shell'];
 const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p) && fs.statSync(p).isFile());
 let chromium = null, devices = {}; try { ({ chromium, devices } = await import('playwright-core')); } catch { /* not installed */ }
+/** Set RF_SHOTS to a folder to save screenshots of the credit, the review and the history (to look at the wording). */
+const SHOTS = process.env.RF_SHOTS || '';
 const skip = !chromium || (!exe && !process.env.PLAYWRIGHT_BROWSERS_PATH) ? 'needs Chromium' : false;
 
 const boss = createUser({ username: 'RfBrowserBoss', password: 'secret123', role: 'admin' });
@@ -135,11 +137,12 @@ test('reading fluency in the browser: passage, handover, review, corrections, sc
       const fp = await page.textContent('.rf-level-v');
       await page.selectOption('#rf-scale', 'lexile');
       await page.waitForFunction(v => document.querySelector('.rf-level-v') && document.querySelector('.rf-level-v').textContent !== v, fp);
-      assert.match(await page.textContent('.rf-level-v'), /L$/);
+      assert.match(await page.textContent('.rf-level-v'), /600L/);
       assert.equal(RF.scaleOf(teacher), 'lexile');
       await page.selectOption('#rf-scale', 'fp');
-      await page.waitForFunction(() => /^[A-Z]$/.test(document.querySelector('.rf-level-v').textContent));
+      await page.waitForFunction(() => /(^|\s)N(\s|$)/.test(document.querySelector('.rf-level-v').textContent));
       assert.match(await page.textContent('.rf-levels'), /estimate/i);
+      assert.match(await page.textContent('.rf-levels'), /This reading: (Reads N easily: at least N|About N: |Below N: )/, 'what this reading says, beside the level from all of them');
 
       // no sound anywhere: requests carry words and numbers only
       for (const r of sent) {
@@ -238,6 +241,11 @@ test('starters, passages by level and Try next: laptop and 390 px (docs/decision
       const page = await ctx.newPage();
       const errors = []; page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
       const noSideways = async where => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true, `${label}, ${where}: no sideways scroll (${await page.evaluate(() => document.documentElement.scrollWidth)})`);
+      /** A screenshot of one part of the page (RF_SHOTS), the site's bar out of the way. */
+      const shot = async (sel, name) => {
+        await page.evaluate(() => document.querySelectorAll('body *').forEach(el => { const p = getComputedStyle(el).position; if ((p === 'sticky' || p === 'fixed') && !el.closest('#rf-app')) el.style.visibility = 'hidden'; }));
+        await page.locator(sel).screenshot({ path: `${SHOTS}/${name}.png` });
+      };
       await page.goto(`/teach/reading-fluency?class=${cls.id}&student=${pupil.id}`);
 
       // no readings yet: the starting level from the class's grade (3), and a starter picked there
@@ -252,19 +260,33 @@ test('starters, passages by level and Try next: laptop and 390 px (docs/decision
       assert.equal(groups.at(-1), 'Not leveled yet');
       assert.ok(await page.$eval('#rf-passage', s => [...s.options].some(o => / · Starter$/.test(o.textContent))), 'starters marked');
 
-      // a starter: its credit (title, author, publisher, licence link), read-only, its text in a preview with the credit
+      // a starter: its credit (title, author, publisher, licence link) behind the info button by its title, read-only,
+      // its text in a preview
       await page.selectOption('#rf-passage', starter.id);
-      await page.waitForSelector('.rf-passage-card .rf-credit');
-      const credit = await page.textContent('.rf-passage-card > .rf-credit');
+      await page.waitForSelector('.rf-passage-card .rf-info');
+      const info = page.locator('.rf-passage-card .rf-info');
+      assert.equal(await info.getAttribute('aria-label'), 'About this passage');
+      assert.equal(await info.getAttribute('aria-expanded'), 'false');
+      assert.ok(!(await page.isVisible('.rf-passage-card .rf-credit')), 'the credit is not on the page until asked for');
+      const ib = await info.boundingBox(); assert.ok(ib.width >= 44 && ib.height >= 44, `${label}: a 44 px target`);
+      await info.focus(); await page.keyboard.press('Enter');
+      await page.waitForSelector('.rf-passage-card .rf-credit', { state: 'visible' });
+      assert.equal(await info.getAttribute('aria-expanded'), 'true');
+      const credit = await page.textContent('.rf-passage-card .rf-credit-pop .rf-credit');
       assert.ok(credit.includes(starter.credits.book) && credit.includes(starter.credits.publisher) && credit.includes(starter.credits.licenseName), credit);
       if (starter.credits.namesChanged) assert.match(credit, starter.credits.adapted ? /Adapted \(trimmed, names and words changed\)\./ : /Adapted \(names and words changed\)\./);
       else if (starter.credits.adapted) assert.match(credit, /Adapted \(trimmed\)\./);
-      assert.equal(await page.getAttribute('.rf-passage-card > .rf-credit a[rel~="license"]', 'href'), starter.credits.licenseUrl);
+      assert.equal(await page.getAttribute('.rf-passage-card .rf-credit a[rel~="license"]', 'href'), starter.credits.licenseUrl);
+      if (SHOTS && label === 'laptop') await shot('.rf-passage-card', 'credit-open');
+      await page.keyboard.press('Escape');
+      assert.equal(await info.getAttribute('aria-expanded'), 'false');
+      assert.ok(!(await page.isVisible('.rf-passage-card .rf-credit')), 'Escape closes it');
+      if (SHOTS && label === 'laptop') await shot('.rf-passage-card', 'credit-closed');
       assert.match(await page.textContent('.rf-passage-card'), /read-only/);
       assert.equal(await page.$('#rf-edit'), null, 'no Edit on a starter');
       await page.click('.rf-preview summary');
       assert.ok((await page.textContent('.rf-preview-text')).includes(C.passageWords(starter.text).slice(0, 6).join(' ').replace(/[.,!?]/g, '').split(' ')[0]));
-      assert.ok(await page.isVisible('.rf-preview .rf-credit'), 'the credit under the preview too');
+      assert.ok(!(await page.$('.rf-preview .rf-credit')), 'no credit under the preview: it is behind the info button');
       await noSideways('setup');
 
       // read it: every word right, quickly -> Try next: harder, the next level up, one tap to the next reading
@@ -273,6 +295,11 @@ test('starters, passages by level and Try next: laptop and 390 px (docs/decision
       await page.waitForSelector('.rf-review .rf-next');
       const next = await page.textContent('.rf-next');
       assert.match(next, /Try next: Try a harder passage: O \(Guided Reading \(F&P\)\)\./, next);
+      // an easy reading is a floor: at least N, never a guess above it
+      assert.equal(await page.textContent('.rf-review .rf-level-v'), 'At least N (not tested above yet)');
+      assert.match(await page.textContent('.rf-review .rf-levels'), /This reading: Reads N easily: at least N\./);
+      assert.ok(await page.$('.rf-review .rf-info'), 'the starter\'s credit is an info button on the review too');
+      if (SHOTS && label === 'laptop') await shot('.rf-review', 'review-easy');
       const row = q.get('SELECT * FROM reading_fluency WHERE student_id=? ORDER BY read_at DESC', pupil.id);
       assert.equal(row.starter_id, starter.id);
       await noSideways('review');
@@ -285,11 +312,16 @@ test('starters, passages by level and Try next: laptop and 390 px (docs/decision
       await page.waitForSelector('#rf-start');
       assert.equal(await page.textContent('.rf-say'), ST.starterById(nextId).title, 'one tap: the student\'s Start screen for it');
       await page.click('#rf-back');
-      // back on setup: the student's last estimated level is suggested, highlighted, its passages a tap away
+      // back on setup: at least N, so where Try next goes (O) is suggested, highlighted, its passages a tap away
       await page.waitForSelector('#rf-suggest .rf-suggest');
-      assert.match(await page.textContent('#rf-suggest'), /Mia Lopez's last estimated level \(Guided Reading \(F&P\)\): P/);
+      assert.match(await page.textContent('#rf-suggest'), /Mia Lopez reads at least N \(Guided Reading \(F&P\)\)\. Try O next\./);
       const sug = await page.$$eval('#rf-passage optgroup', gs => gs.filter(g => / · Suggested$/.test(g.label)).map(g => g.label));
-      assert.deepEqual(sug, ['Guided Reading (F&P): P · Suggested']);
+      assert.deepEqual(sug, ['Guided Reading (F&P): O · Suggested']);
+      // the history: the level from all readings, and this reading's column says "at least N"
+      await page.waitForSelector('#rf-history .rf-table');
+      assert.equal(await page.textContent('#rf-history .rf-level-v'), 'At least N (not tested above yet)');
+      assert.equal(await page.textContent('#rf-history .rf-table tbody tr:first-child td:nth-child(5)'), 'at least N');
+      if (SHOTS && label === 'laptop') { await shot('#rf-suggest', 'suggest-easy'); await shot('#rf-history', 'history-easy'); }
       const chips = await page.$$eval('#rf-suggest .rf-chip', bs => bs.map(b => b.dataset.pick));
       assert.ok(chips.length >= 1 && chips.every(id => id !== starter.id));
       await page.click(`#rf-suggest .rf-chip[data-pick="${chips[0]}"]`);
@@ -306,7 +338,7 @@ test('starters, passages by level and Try next: laptop and 390 px (docs/decision
       assert.equal(await page.inputValue('#rf-text'), starter.text);
       await page.click('#rf-cancel');
       await page.waitForSelector('#rf-edit');
-      assert.ok(await page.$('.rf-passage-card .rf-credit'), 'the copy shows the credit');
+      assert.ok(await page.$('.rf-passage-card .rf-info') && await page.$('.rf-passage-card .rf-credit-pop .rf-credit'), 'the copy keeps the credit, behind its info button');
       const copy = q.get("SELECT * FROM reading_passages WHERE owner_id=? AND source='starter' ORDER BY created_at DESC", teacher.id);
       assert.equal(JSON.parse(copy.credits).book, starter.credits.book);
       // the copy stands in for its starter: one entry in the picker and the suggestions, not two the same

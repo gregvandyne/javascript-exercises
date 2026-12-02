@@ -20323,6 +20323,7 @@ first).
   a grade up when WCPM is at the Hasbrouck and Tindal 2017 50th percentile; 90 to 94% instructional: the passage's level;
   below 90% frustration: half a grade down, a whole grade below 85%). Every level on screen says it is an estimate. The
   scale is kept per teacher (reading_fluency_prefs); switching re-expresses levels from the stored grade equivalents.
+  (Changed: an easy reading is now a floor and the level comes from all readings; see "Reading fluency: levels from all readings, an easy reading is a floor (2 Dec 2026)".)
 - **Corrections.** Tap a word: error, self-correction, clear; set the last word read. Saving marks the reading
   `marked_by='teacher'`; the numbers are recomputed from the marks.
 - **Charts.** WCPM and accuracy over time, drawn like the admin sparklines (an SVG polyline, a caption, the first and
@@ -20407,7 +20408,8 @@ has to type one, a "Try next" hint after a reading, and the passage list grouped
   else are left out; every starter's licence is checked by the seed test. CC BY asks for the title, the author, the
   source, the licence with a link, and a note of changes: each starter carries its book's credits (title, author,
   illustrator, translator, publisher, platform, licence and its link, source link), shown under the passage on the
-  setup screen and again under its text preview ("Show the text"), with "Adapted (trimmed)." when the passage is
+  setup screen and again under its text preview ("Show the text") (changed: now behind an info button by the title;
+  see "Reading fluency: levels from all readings, an easy reading is a floor (2 Dec 2026)"), with "Adapted (trimmed)." when the passage is
   shorter than the book. Public-domain ones carry the edition and the Project Gutenberg link. A copy keeps the credit;
   edited, it says "Adapted (trimmed and edited)."
 - **The level method.** Worked out from the text, once, and kept in the seed (no AI call per teacher):
@@ -20438,7 +20440,8 @@ has to type one, a "Try next" hint after a reading, and the passage list grouped
   practise reading smoothly. The next level is the passage's own level moved until it leaves its group (Guided Reading
   M to N, DRA 28 to 30, ATOS 3.0 to 3.9 to 4.0 to 4.9, Lexile 600s to 700s). One button starts the next reading with a
   passage at that level the student has not read (the teacher's own first, then a starter); if there is none it says
-  so (add one, or copy a starter and change it); at the end of a scale it says that.
+  so (add one, or copy a starter and change it); at the end of a scale it says that. (Changed: Try next now adapts its
+  step and uses all readings; see "Reading fluency: levels from all readings, an easy reading is a floor (2 Dec 2026)".)
 - **Passages by level.** The picker is grouped by level on the teacher's scale (Guided Reading and DRA by level, ATOS by
   whole grade, Lexile by hundreds, BR on its own), easiest first, the teacher's passages before the starters in each,
   passages not levelled yet last. The selected student's last estimated level (no readings: the starting level) is
@@ -20715,3 +20718,50 @@ yet: the owner approves placement first.
   a little under the lowest reading (`axisFloor` in public/js/reading-fluency-core.js: a step of 1, 2 or 5 times a power
   of ten for about four steps across the range, never below 0; 64 to 104 starts at 50). Accuracy keeps its fixed axis
   (80%, or lower when a reading is, to 100%), since a percent reads against its whole.
+
+## Reading fluency: levels from all readings, an easy reading is a floor (2 Dec 2026)
+
+The owner: "a student who is an S level could read an A level book and the suggestion would say the student is likely a
+C." Each reading's level was the passage's level moved at most half a grade up (or down), the picker's Suggested level
+came from the newest reading alone, and Try next moved one level per reading, so a strong reader started low stayed
+"likely" a level or two above the easy passage for many readings. The owner approved this design (all still behind
+READING_FLUENCY, numbers only, no AI):
+- **An easy reading is a floor.** One reading (reading-fluency-core.js studentLevel) is now one of three things, never a
+  guess above the passage: independent (95%+) and fluent (WCPM at or near the class grade's Hasbrouck and Tindal norm,
+  or no norm for the grade) is a floor, shown "Reads M easily: at least M."; instructional (90 to 94%) is about the
+  passage's level; independent but slow (fluency is the limit) is also about it, not a floor above it; frustration
+  (below 90%) is below it, a ceiling.
+- **The level comes from all the readings,** as running records do (combinedLevel): the highest passage level read at
+  instructional accuracy; failing that, between the highest easy reading and the lowest frustration reading. Readings
+  are taken oldest first so growth wins: a newer easy or instructional reading at or above an old ceiling clears it, a
+  newer frustration reading at or below an old floor (or instructional level) lowers it, and an easy reading at or
+  above an old instructional level outgrows it. A floor and a ceiling two levels apart give the level between them; next
+  to each other, the floor. Shown on the teacher's scale as the level ("Estimated reading level (Guided Reading (F&P)):
+  S"), "At least M (not tested above yet)", "Between M and P" or "Below M (not tested below yet)". Every level is still
+  an estimate, and the note under it says so ("Levels are estimates from all the readings so far").
+- **Try next adapts its step** (tryNext, on the scale's ladder of level groups): after an easy, fluent reading with no
+  ceiling known, up 1, 2, then 4 level groups for easy readings in a row (never more than 4); straight to where the
+  class's grade starts (startingGrade) when the passage is a grade or more below it and WCPM is at or above the grade
+  norm. Once a ceiling is known, the midpoint between the floor (or the instructional level) and the ceiling, a binary
+  search; when they are next to each other, "The level looks like M" and a passage there to check. After a frustration
+  reading with nothing known below it, a level down (two below 85% accuracy), doubling for frustration readings in a
+  row. Instructional or slow: stay. It still picks a passage the student has not read at that level.
+- **A grade 3 student who reads at S, started on A** (the fall; the unit test walks it): A easy and at the norm, "at
+  least A" (never "likely C"), Try next N (where grade 3 starts); N easy, P; P easy, T; T too hard, "Between P and T",
+  Try next R; R easy, "S"; S instructional, "S". A sensible range after four readings, S after five.
+- **Where it shows.** The review (the level from all readings up to this one, then "This reading: ..."), the history
+  (the level above the table; each row's column "at least N", "about N" or "below N"), the picker's Suggested level
+  (the level; for "at least", where Try next goes next; for a range, its midpoint; no readings, where the class's grade
+  starts as before), and the student's page (services/reading-fluency.js levelOf and levelText).
+- **A starter's credit behind an info button.** The owner wanted the authors' attribution off the page ("or maybe make
+  it an info button you can click next to the title"). CC BY 4.0 asks for the attribution, so it stays one tap away: an
+  "i" button next to the passage's title (on the setup card, a copy of a starter, and the review), with "About this
+  passage" for its name, a 44 pixel target, aria-expanded, keyboard operable, Escape closing it, opens a small panel
+  with the same credit as before: the book, its author, illustrator and translator, publisher and platform, the licence
+  with its link, the source link and the "Adapted (...)" note. Nothing shows under the passage or its preview any more.
+  The licence is still met: the attribution, the licence link and the source link are reachable from wherever the text
+  is, and nothing about them changed.
+- Tests: tests/unit/reading-fluency-core.test.js (one reading's kinds, the level from all readings, growth clearing an
+  old ceiling and lowering an old floor, the S-on-A walk, Try next's jumps and binary search), reading-fluency.test.js
+  (a starter read easily is "at least", the student page's words), reading-fluency-browser.test.js (the review, the
+  history column, the Suggested level, the info button with the keyboard and its 44 pixel target).
