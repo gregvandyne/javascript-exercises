@@ -20678,3 +20678,40 @@ Also: no two passages share a page now (two fables passages had overlapped, so o
 Guided Reading Y with one starter instead of two; the build reports it. The names starters (v2) never reached staging
 or production, so they were replaced in place rather than retired.
 
+
+## Reading fluency: a promo video (2 Dec 2026)
+
+A short promo of the Reading fluency tool, made the way the Hub promo is (`scripts/hub-promo.mjs`):
+`scripts/fluency-promo.mjs` films the real /teach/reading-fluency on a throwaway in-memory database with
+READING_FLUENCY on and cuts it on the bars of the original synthesized track (`scripts/demo-video/compose-music.py`, ours,
+so no media credit). Output: `public/video/oomba-reading-fluency.mp4`, `-poster.jpg` and `.en.vtt` (1920 x 1080), and a
+vertical cut for reels, `oomba-reading-fluency-reel.mp4` and `-reel-poster.jpg` (1080 x 1920, `--reel`). Not on any page
+yet: the owner approves placement first.
+- **The story.** A title card says what it is (Reading fluency, in Oomba Academy: a student reads a passage aloud; you
+  get words correct per minute, accuracy and an estimated reading level). Then the steps in order, each numbered and 4 to
+  6 s: 1. pick a student and a passage (the list by level, the student's level Suggested), 2. hand over the device,
+  3. they read from the screen, 4. AI marks it, you check it (the note, two slips up close, a tap corrects one, Save),
+  5. see the scores (words correct per minute, accuracy with its band and the estimated level up close), 6. know what to
+  read next (Try next starts the next reading). Then the growth chart, the four scales (the level said again without
+  reading again), a privacy card and the end card (where it is: Teaching tools > Reading fluency, and oomba.ai). No
+  voice-over; the headlines are also the captions.
+- **What the end card does not say.** Reading fluency has no Teacher plan gate (services/reading-fluency.js fluencyFor:
+  school staff, the flag on), but it is not on for everyone yet, so the video makes no "free" claim and names only where
+  it is.
+- **The reel.** Filmed again in a phone-sized page (540 x 960 CSS px at 2x), not cropped from the wide cut, with the
+  headlines centered in the middle band, clear of a reel's top ~250 px and bottom ~400 px.
+- **What is stood in.** Made-up names only (Ms. Okafor, Juniper Hill Demo School, students by their Oomba names). No
+  microphone, speech model or AI: the page's own test hooks (`globalThis.__rfTest`, as
+  tests/unit/reading-fluency-browser.test.js) give a microphone that "records" for the reading's length and a speech
+  model that "hears" the passage with four slips; the AI's marks and note come from `hooks.create` in
+  services/reading-fluency.js. The level bar under Recording moves on a stand-in level. Five earlier readings
+  (September to November, starters L to N) are seeded as rows so the chart is the tool's own.
+- **Shown, not changed.** A native select's menu is not drawn in a headless capture, so while the teacher picks, the
+  same select is shown open as a list for a moment. The chart's line is drawn in once (a clip on its SVG). Words on
+  screen keep "every level is an estimate", and the video never says a student uses it alone: the teacher runs it and
+  hands the device over.
+- **A product change it led to: the words-correct-per-minute axis starts near the data.** The student's chart drew its
+  words-correct-per-minute axis from 0, so a fall of real growth (64 to 104) looked flat. It now starts at a round number
+  a little under the lowest reading (`axisFloor` in public/js/reading-fluency-core.js: a step of 1, 2 or 5 times a power
+  of ten for about four steps across the range, never below 0; 64 to 104 starts at 50). Accuracy keeps its fixed axis
+  (80%, or lower when a reading is, to 100%), since a percent reads against its whole.

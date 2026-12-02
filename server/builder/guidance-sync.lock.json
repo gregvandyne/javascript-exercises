@@ -1032,7 +1032,7 @@
    "server/services/manipulatives.js": "925f71218bc69335"
   },
   "reading-fluency": {
-   "public/js/reading-fluency-core.js": "26259e8f742576a5",
+   "public/js/reading-fluency-core.js": "f0de9781ab9a919e",
    "public/js/reading-fluency-mic.js": "f1eeca1142f0ea5a",
    "public/js/reading-fluency-worker.js": "d2a1fc13cfe33ba7",
    "public/js/reading-fluency-worklet.js": "e2288733e7f59eba",
@@ -1041,7 +1041,7 @@
    "server/library/fluency-starters.json": "f3f1955e41f99c52",
    "server/routes/reading-fluency.js": "7adc5572c07e2b83",
    "server/services/reading-fluency-starters.js": "13fb8a77474700c6",
-   "server/services/reading-fluency.js": "90e2807b272656ea"
+   "server/services/reading-fluency.js": "57c24f9cf6767c9d"
   }
  }
 }

@@ -346,7 +346,7 @@ export function chartsHtml(history, t, fmt) {
   const words = (k, list, f) => ({ title: t(`fluency.chart.${k}`), summary: t('fluency.chart.summary', { count: list.length, last: f(list[list.length - 1].value) }),
     aria: t(`fluency.chart.${k}Aria`, { count: list.length, last: f(list[list.length - 1].value) }), table: t('fluency.chart.table'), when: t('fluency.chart.when'), value: t(`fluency.chart.${k}`) });
   const n = v => String(Math.round(v)), pc = v => `${Math.round(v)}%`;
-  return C.lineChart(w, words('wcpm', w, n), n, { min: 0 }) + C.lineChart(a, words('accuracy', a, pc), pc, { min: Math.min(80, ...a.map(p => p.value)), max: 100 });
+  return C.lineChart(w, words('wcpm', w, n), n, { min: C.axisFloor(w.map(p => p.value)) }) + C.lineChart(a, words('accuracy', a, pc), pc, { min: Math.min(80, ...a.map(p => p.value)), max: 100 });
 }
 
 // ---------------------------------------------------------------- leaving, deleting, merging

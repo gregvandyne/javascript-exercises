@@ -534,6 +534,17 @@ export function axisPoints(n) {
   if (n <= AXIS_LABELS) return [...Array(n).keys()];
   return [...new Set(Array.from({ length: AXIS_LABELS }, (_, k) => Math.round(k * (n - 1) / (AXIS_LABELS - 1))))];
 }
+/** Where a chart's axis starts: a round number a little under the lowest value (a step of 1, 2 or 5 times a power of
+ *  ten, about a quarter of the values' range), never below 0, so the change over time shows (from 0, a WCPM climb from
+ *  64 to 104 drew as an almost flat line). docs/decisions.md "Reading fluency: a promo video (2 Dec 2026)". */
+export function axisFloor(values) {
+  const vs = (values || []).filter(Number.isFinite);
+  if (!vs.length) return 0;
+  const lo = Math.min(...vs), hi = Math.max(...vs), range = hi - lo || Math.abs(hi) * 0.2 || 1;
+  const raw = range / 4, mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const step = [1, 2, 5, 10].map(k => k * mag).find(s => s >= raw);
+  return Math.max(0, Math.floor((lo - step / 2) / step) * step);
+}
 export function lineChart(points, words, fmt = v => String(Math.round(v)), { min = null, max = null } = {}) {
   const pts = (points || []).filter(p => Number.isFinite(p.value));
   if (!pts.length) return '';

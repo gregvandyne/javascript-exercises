@@ -169,6 +169,20 @@ test('chart dates: every point up to five, else five spread evenly with the firs
   assert.deepEqual([...axis.matchAll(/<span>(.*?)<\/span>/g)].map(m => m[1]), ['D0: 50', 'D2', 'D3', 'D5', 'D6: 56']);
 });
 
+test('chart axis: starts at a round number a little under the lowest value, never below 0', () => {
+  assert.equal(C.axisFloor([64, 71, 79, 88, 95, 104]), 50);
+  assert.equal(C.axisFloor([80]), 75);
+  assert.equal(C.axisFloor([12, 30]), 5);
+  assert.equal(C.axisFloor([3, 5]), 2.5);
+  assert.equal(C.axisFloor([0, 40]), 0);
+  assert.equal(C.axisFloor([]), 0);
+  // drawn from there: the first point near the bottom, the last near the top (a climb that shows)
+  const pts = [64, 71, 79, 88, 95, 104].map((value, i) => ({ label: `D${i}`, value }));
+  const h = C.lineChart(pts, { title: '', summary: '', aria: '', table: '', when: '', value: '' }, String, { min: C.axisFloor(pts.map(p => p.value)) });
+  const ys = h.match(/points="([^"]+)"/)[1].split(' ').map(p => +p.split(',')[1]);
+  assert.ok(ys[0] - ys.at(-1) > 30, `the line climbs (${ys[0]} to ${ys.at(-1)} of 64)`);
+});
+
 // ---------------------------------------------------------------- passages by level, Try next (docs/decisions.md
 // "Reading fluency: starter passages, Try next, passages by level (2 Dec 2026)")
 const P = (id, grade, extra = {}) => ({ id, title: id, levels: C.cleanPassageLevels({ grade }), ...extra });
