@@ -81,7 +81,7 @@ export function boardFiles(ctx) {
   function zoomed() {
     const v = ctx.view();
     layer.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.z})`;
-    layer.style.setProperty('--bfk', String(Math.min(8, Math.max(1, 1 / (v.z || 1)))));
+    layer.style.setProperty('--bfh', String(Math.min(8, Math.max(1, 1 / (v.z || 1)))));
     fitBars();
     const z = zoom();
     if (z !== S.z) {
@@ -90,17 +90,25 @@ export function boardFiles(ctx) {
     }
   }
 
-  /** Each bar wholly on the board: no bigger than the board is wide, and slid back in from either edge. */
+  /** Each bar sized to its file: never wider on the screen than the file is (its title drops to an icon first, then the
+   *  bar shrinks, down to buttons still easy to press, BAR_MIN), centered over a file smaller than that, and wholly
+   *  on the board (no bigger than the board is wide, slid back in from either edge). */
+  const BAR_MIN = 0.95;
   function fitBars() {
-    const z = ctx.view().z || 1, br = ctx.board.getBoundingClientRect(), k0 = Math.min(8, Math.max(1, 1 / z));
+    const z = ctx.view().z || 1, br = ctx.board.getBoundingClientRect();
     for (const el of layer.querySelectorAll('.hr-bf')) {
       const bar = el.querySelector('.hr-bfbar'); if (!bar) continue;
-      bar.style.left = '0px';
-      const natural = bar.offsetWidth * z, k = Math.max(Math.min(1, k0), Math.min(k0, (br.width - 12) / (natural || 1)));
+      const o = byId(el.dataset.bf), fw = (o ? o.w : el.offsetWidth) * z;
+      bar.style.left = '0px'; bar.classList.remove('slim');
+      if (bar.offsetWidth > fw) bar.classList.add('slim');
+      const natural = bar.offsetWidth || 1;
+      const sc = Math.min(1, (br.width - 12) / natural, Math.max(BAR_MIN, fw / natural)), k = Math.min(12, sc / z);
       bar.style.setProperty('--bfk', String(k));
+      const wide = natural * sc;
+      if (wide > fw) bar.style.left = `${(fw - wide) / 2 / z}px`;
       const r = bar.getBoundingClientRect();
       const shift = r.right > br.right - 6 ? r.right - (br.right - 6) : r.left < br.left + 6 ? r.left - (br.left + 6) : 0;
-      if (shift) bar.style.left = `${-shift / z}px`;
+      if (shift) bar.style.left = `${(parseFloat(bar.style.left) || 0) - shift / z}px`;
     }
   }
 

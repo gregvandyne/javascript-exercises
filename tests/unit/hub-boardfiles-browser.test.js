@@ -188,6 +188,37 @@ test('a phone: a file on the board, zoomed out, keeps a bar a finger can use', {
   await ctx.close();
 });
 
+test('a laptop, zoomed out: the bar over a file is never much wider than the file, and sits over it', { timeout: 120000 }, async t => {
+  if (skip) return t.skip(skip);
+  const HF = await import('../../server/services/hub-files.js');
+  for (const o of HF.boardOf(teacher, cls)) HF.setBoard(teacher, cls, { action: 'remove', id: o.id });
+  const r = HF.saveFile(teacher, cls, pdf3(), 'A rather long proposal title for the class.pdf');
+  HF.setBoard(teacher, cls, { action: 'add', fileId: r.file.id, x: 600, y: 600, w: 900, h: 640 });
+  const { ctx, page, errors } = await pageFor({ width: 1366, height: 820 });
+  await page.waitForSelector('.hr-bf .hfv-page', { timeout: 20000 });
+  const check = async what => {
+    await page.waitForTimeout(250);
+    const f = await page.locator('.hr-bf .hr-bfbox').boundingBox(), b = await page.locator('.hr-bf .hr-bfbar').boundingBox();
+    const fit = Math.max(f.width, 290);
+    assert.ok(b.width <= fit + 2, `${what}: the bar ${Math.round(b.width)} wide over a file ${Math.round(f.width)} wide`);
+    const mid = b.x + b.width / 2;
+    assert.ok(mid >= f.x - 2 && mid <= f.x + f.width + 2, `${what}: the bar over the file (${Math.round(b.x)}..${Math.round(b.x + b.width)} over ${Math.round(f.x)}..${Math.round(f.x + f.width)})`);
+    const nb = await page.locator('.hr-bf [data-bfa="next"]').boundingBox();
+    assert.ok(nb.height >= 26, `${what}: Next still ${Math.round(nb.height)} tall`);
+    return { f, b };
+  };
+  await check('at the start');
+  for (let i = 0; i < 6; i++) await page.click('[data-hr="zout"]');
+  const { f } = await check('zoomed out');
+  assert.ok(f.width < 290, `the file got small (${Math.round(f.width)})`);
+  assert.equal(await page.locator('.hr-bf .hr-bft b').isVisible(), false, 'its title made way for the buttons');
+  for (let i = 0; i < 9; i++) await page.click('[data-hr="zin"]');
+  await check('zoomed in');
+  await shot(page, 'board-bar-fit');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('a phone: Upload from your computer in Find activities closes the sheet and puts the file in the middle of the free board', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   const { ctx, page, errors } = await pageFor({ width: 390, height: 844 });
