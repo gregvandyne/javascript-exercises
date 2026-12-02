@@ -32,6 +32,8 @@ export function hubFiles(ctx) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || tf('failed'));
       ctx.drawer('');
+      // (a phone's Find activities sheet goes too, so the file is in view: the staging recheck of #851)
+      document.querySelector('.hr-csheet')?.closest('.sheet-bg')?.querySelector('.close')?.click();
       // (on the board, where it was dropped or in the middle of the view: homeroom-boardfiles.js; else over the board)
       if (ctx.place) ctx.place(data.file, at); else open(data.file);
     } catch (e) { toast(e.message || tf('failed'), { bad: true }); } finally { S.busy = false; }
@@ -147,6 +149,7 @@ export function hubFiles(ctx) {
     const up = e.target.closest('[data-hrupload]'); if (up) { e.preventDefault(); pick(); return; }
     const fb = e.target.closest('[data-hrfile]'); if (!fb) return;
     e.preventDefault(); ctx.drawer('');
+    fb.closest('.sheet-bg')?.querySelector('.close')?.click();
     const f = { id: fb.dataset.hrfile, title: fb.dataset.title || fb.textContent.trim(), kind: fb.dataset.kind, kept: true };
     if (ctx.place) ctx.place(f); else open(f);
   });

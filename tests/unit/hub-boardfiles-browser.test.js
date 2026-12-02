@@ -187,3 +187,21 @@ test('a phone: a file on the board, zoomed out, keeps a bar a finger can use', {
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('a phone: Upload from your computer in Find activities closes the sheet and puts the file in the middle of the free board', { timeout: 120000 }, async t => {
+  if (skip) return t.skip(skip);
+  const { ctx, page, errors } = await pageFor({ width: 390, height: 844 });
+  const n0 = await page.locator('.hr-bf').count();
+  await page.evaluate(() => document.querySelector('[data-hr="catalog"]')?.click());
+  await page.waitForSelector('.hr-csheet [data-hrupload]', { timeout: 10000 });
+  const [fc] = await Promise.all([page.waitForEvent('filechooser'), page.click('.hr-csheet [data-hrupload]')]);
+  await fc.setFiles({ name: 'Middle.pdf', mimeType: 'application/pdf', buffer: pdf3() });
+  await page.waitForFunction(n => document.querySelectorAll('.hr-bf').length > n, n0, { timeout: 20000 });
+  await page.waitForFunction(() => !document.querySelector('.hr-csheet'), null, { timeout: 5000 });
+  const b = await page.locator('#hr-board').boundingBox(), o = await page.locator('.hr-bf').last().boundingBox();
+  const cy = o.y + o.height / 2, mid = b.y + 12 + (b.height - 12 - 96 - 120) / 2;
+  assert.ok(Math.abs(cy - mid) < 90, `its middle near the free board's middle (${Math.round(cy)} vs about ${Math.round(mid)})`);
+  await shot(page, 'phone-upload-middle');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

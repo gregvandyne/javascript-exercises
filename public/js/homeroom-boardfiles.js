@@ -121,9 +121,12 @@ export function boardFiles(ctx) {
     const v = ctx.view(), s = ctx.size(), w = 480, h = file.kind === 'image' ? 360 : file.kind === 'docx' ? 560 : 340;
     // (dropped on the board: there; dropped elsewhere on the Hub, such as on the drawer, or picked: the middle of the view)
     const br = ctx.board.getBoundingClientRect(), onIt = at && at.cx >= br.left && at.cx <= br.right && at.cy >= br.top && at.cy <= br.bottom;
-    const p = onIt ? ctx.toWorld(at.cx, at.cy) : { x: (s.w / 2 - v.x) / v.z, y: (s.h / 2 - v.y) / v.z };
+    // (the middle of the board's free part: clear of the dock and the minimap at its foot; the staging recheck of #851
+    // found it below the middle on a phone, over the desks)
+    const fb = ctx.free ? ctx.free() : { left: 0, top: 0, w: s.w, h: s.h }, mx = fb.left + fb.w / 2, my = fb.top + fb.h / 2;
+    const p = onIt ? ctx.toWorld(at.cx, at.cy) : { x: (mx - v.x) / v.z, y: (my - v.y) / v.z };
     try {
-      const r = await api(`${base}/board-files`, { method: 'POST', body: { action: 'add', fileId: file.id, x: Math.round(p.x - w / 2), y: Math.round(p.y - 24), w, h } });
+      const r = await api(`${base}/board-files`, { method: 'POST', body: { action: 'add', fileId: file.id, x: Math.round(p.x - w / 2), y: Math.round(onIt ? p.y - 24 : p.y - h / 2), w, h } });
       S.list = r.files; S.sel = r.id; renderAll();
       elOf(r.id)?.focus({ preventScroll: true });
       toast(tf('moveHint'));

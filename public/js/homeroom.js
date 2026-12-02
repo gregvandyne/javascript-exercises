@@ -1672,7 +1672,7 @@ function start() {
     // reads its files again once one is added (public/js/homeroom-use.js listens)
     // files on the board (public/js/homeroom-boardfiles.js): placed where dropped or in view, moved, resized, zoomed and
     // paged there; Open big is the file viewer (homeroom-files.js)
-    BF = boardFiles({ board, view: () => H.view, toWorld, size, classId: D.classId, items: D.boardFiles || [], present: D.present && D.present.file ? D.present : null,
+    BF = boardFiles({ board, view: () => H.view, toWorld, size, free: freeBox, classId: D.classId, items: D.boardFiles || [], present: D.present && D.present.file ? D.present : null,
       focus: r => { const s = size(), z = Math.min(Z_MAX, Math.max(0.05, Math.min(s.w / (r.w + 80), s.h / (r.h + 80)))); H.view = { x: s.w / 2 - (r.x + r.w / 2) * z, y: s.h / 2 - (r.y + r.h / 2) * z, z }; applyView(); },
       openBig: (f, page) => HFI && HFI.open(f, page) });
     HFI = hubFiles({ stage: $('hr-stage'), root: $('homeroom'), classId: D.classId, present: D.present && D.present.file && !BF.has(D.present.file) ? D.present : null, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, onLibrary: () => document.dispatchEvent(new CustomEvent('oomba:made', { detail: { kind: 'file' } })),
