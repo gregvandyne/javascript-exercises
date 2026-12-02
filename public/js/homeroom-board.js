@@ -286,8 +286,14 @@ export function areaEditor(ctx) {
       if (parts.length) {
         const r = { left: Math.min(...parts.map(x => x.left)), right: Math.max(...parts.map(x => x.right)), top: Math.min(...parts.map(x => x.top)), bottom: Math.max(...parts.map(x => x.bottom)) };
         const bb = ctx.board.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, gap = 12;
+        // never under the dock (Sign-in code, Start class...): its top is the board's floor here. On a short screen (a
+        // phone held sideways) with no room above the dock, the toolbar goes to the top of the board. docs/decisions.md
+        // "Hub: the selection's toolbar clear of the dock (2 Dec 2026)"
+        const dk = document.getElementById('hr-dock'), dr = dk && !dk.hidden && dk.getClientRects().length ? dk.getBoundingClientRect() : null;
+        const floor = dr && dr.top < bb.bottom && dr.bottom > bb.top ? Math.max(0, dr.top - bb.top) : bb.height;
         let top = r.top - bb.top - h - gap; if (top < 8) top = r.bottom - bb.top + gap;
-        if (top + h > bb.height - 8) top = clamp(r.top - bb.top + 8, 8, bb.height - h - 8);
+        if (top + h > floor - 8) top = clamp(r.top - bb.top + 8, 8, floor - h - 8);
+        if (top + h > floor - 8) top = 8;
         let left = clamp((r.left + r.right) / 2 - bb.left - w / 2, 8, bb.width - w - 8);
         // never under a card on the board ("While you were out", audit 7c): beside it when there is room, else below it
         for (const n of document.querySelectorAll('#hr-outnotes .hr-outnote')) {

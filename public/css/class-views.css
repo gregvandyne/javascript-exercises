@@ -159,6 +159,14 @@ body.cv-page.dash-projector .cv-projname{display:block;font-size:1.6rem;margin:0
   .cv-acts .hr-sparkt,.cv-acts .cv-btnt{display:none}
   .cv-acts .hr-livebtns{display:flex}
 }
+/* a phone held sideways (a short screen): the switcher and the pill share one row, so the board keeps the height
+   (docs/decisions.md "Hub: the selection's toolbar clear of the dock"); fit()'s cv-two still gives the buttons a row of
+   their own when they do not fit beside them */
+@media (max-height:520px) and (min-width:600px) and (orientation:landscape){
+  .cv-bar:not(.cv-two){flex-wrap:nowrap;min-height:0;flex-shrink:0;padding:6px 12px;gap:8px}
+  .cv-bar:not(.cv-two) .hr-tabs{order:0;flex:0 1 auto}
+  #cv-bar:not(.cv-two) .cv-class{flex:0 1 auto;height:42px;max-width:200px}
+}
 /* the smallest phones: the pill's three words fit (360 px) */
 @media (max-width:400px){.cv-bar .hr-tabs a{padding:0 4px;min-width:0}}
 @media print{.cv-bar{display:none}}

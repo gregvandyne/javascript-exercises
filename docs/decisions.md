@@ -20589,3 +20589,20 @@ Opening and listing are now apart (`services/game-focus.js`):
 - Tests: tests/unit/reading-fluency-core.test.js (the note; the copy in the starter's place; read either way),
   tests/unit/reading-fluency-browser.test.js (after Make a copy, the picker and the chips hold the copy, not the
   starter, on a laptop and at 390 px).
+
+## Hub: the selection's toolbar clear of the dock (2 Dec 2026)
+
+- **Why.** The staging recheck on a phone held sideways (844x390): with a pen line selected, the selection's toolbar
+  (color, Duplicate, Copy, Delete) sat under the dock (Sign-in code, Projector, More, Start class), so Delete could not
+  be tapped. The site's bar and the class bar (the switcher on one row, Overview | Hub | Class screen on a second) left
+  the board 207 px tall, and the map in its corner covered half of that.
+- **Now.**
+  - public/js/homeroom-board.js place(): the dock's top is the board's floor for the toolbar. Above the selection
+    first, then below it, then over its top; when even that would reach the dock, at the top of the board.
+  - public/css/class-views.css: on a short screen held sideways (under 520 px tall, 600 px wide or more), the class
+    switcher and the tabs share one row (63 px instead of 119), so the board is 263 px tall. fit()'s cv-two still gives
+    a class's buttons a row of their own when they do not fit.
+  - public/css/homeroom.css: no map in the board's corner there either, as on a phone held upright.
+- Tests: tests/unit/homeroom-pen-browser.test.js (844x390: the class bar is one row and the board 250 px or more; with
+  the bar's two rows, a line selected high on the short board puts its toolbar clear of the dock, nothing covers
+  Delete, and Delete takes the line, saved).
