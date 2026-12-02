@@ -19414,6 +19414,10 @@
         "image": "Picture",
         "docx": "Word file"
       }
+    },
+    "quiet": {
+      "lead": "Opens on this screen. It hears only how loud the room is, after you tap Start in it. Nothing is recorded.",
+      "back": "Back"
     }
   },
   "flash": {

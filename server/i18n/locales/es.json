@@ -17799,6 +17799,10 @@
         "image": "Imagen",
         "docx": "Archivo de Word"
       }
+    },
+    "quiet": {
+      "lead": "Se abre en esta pantalla. Solo oye lo fuerte que suena el aula, después de que toques Empezar en él. No se graba nada.",
+      "back": "Volver"
     }
   },
   "flash": {

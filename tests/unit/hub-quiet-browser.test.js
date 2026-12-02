@@ -3,8 +3,9 @@
 // Remi's Quiet Meadow, Quiet Bounce, Popcorn Hush) are in the Hub's Activities drawer (Teaching tools, Quiet games) and
 // open on the teacher's own screen in the Hub's game layer: their own play page, never handed out. The microphone stays
 // where mic-games.js keeps it: the play page may use it (the Hub, for the class's teachers, passes it on, 'self' only),
-// the game frame inside never (opaque, microphone=()); an aide's Hub page keeps the site's microphone=(). The chat's card
-// for one has Open in Hub with Show on my screen.
+// the game frame inside never (opaque, microphone=()). The chat's card for one has Open in Hub with Show on my screen.
+// A class's aide (their Hub) and a sub with the class's link (the sub page) open them too, from a Quiet games button (the
+// owner, 2 Dec 2026: "Aides and subs should also be able to"); the chat's tap to speak stays the Teacher plan's.
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -21,6 +22,9 @@ const CO = await import('../../server/services/companion.js');
 const games = await import('../../server/services/games.js');
 const { MIC_GAMES } = await import('../../server/services/mic-games.js');
 const TOOLS = await import('./_tools-plan.js');
+const HA = await import('../../server/services/homeroom-aides.js');
+const SB = await import('../../server/services/homeroom-sub.js');
+const { q } = await import('../../server/db.js');
 TOOLS.plansOn();
 seed({ quiet: true });
 
@@ -60,12 +64,7 @@ test('the microphone stays on the play page: the Hub passes it on (its teachers 
   assert.doesNotMatch(hub.headers.get('permissions-policy'), /microphone=\*/);
   const html = await hub.text();
   for (const slug of QUIET) assert.ok(html.includes(`data-hrquiet="${slug}"`), `${slug} in the drawer`);
-  // an aide's Hub keeps the site's microphone=()
-  const H2 = await import('../../server/services/homeroom-aides.js');
-  if (H2.addAide) {
-    const r = H2.addAide(teacher, cls, { userId: aide.id });
-    if (r && r.ok) { const a = await get(`/class/${cls.id}/hub`, aide); if (a.status === 200) assert.match(a.headers.get('permissions-policy'), /microphone=\(\)/, 'an aide: no microphone'); }
-  }
+  assert.ok(html.includes('data-oc='), 'the teacher (Teacher plan) has the Oomba chat, the check below means something');
   for (const slug of QUIET) {
     const p = await get(`/play/${slug}?in=hr`, teacher);
     assert.equal(p.status, 200, slug);
@@ -115,3 +114,51 @@ test('each quiet game opens on the teacher\'s screen in the Hub, its play page a
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+// ---------------------------------------------------------------- an aide and a sub
+const helperCase = async (who) => {
+  if (who === 'aide') {
+    const inv = HA.invite(teacher, cls, {}); assert.ok(inv.ok, JSON.stringify(inv));
+    const acc = HA.accept(aide, inv.token); assert.ok(acc.ok, JSON.stringify(acc));
+    return { path: `/class/${cls.id}/hub`, cookie: cookieOf(aide.id) };
+  }
+  const made = SB.createLink(teacher, cls, { day: 'today' }); assert.ok(made.ok, JSON.stringify(made));
+  const row = q.get('SELECT * FROM homeroom_sub_links WHERE class_id=? ORDER BY rowid DESC LIMIT 1', cls.id);
+  return { path: '/sub', cookie: `${SB.COOKIE}=${SB.cookieValue(made.token, row)}` };
+};
+for (const who of ['aide', 'sub']) {
+  test(`${who}: the Quiet games button opens each quiet game on this screen; the page passes the microphone on, the game frame never gets it, and no chat is unlocked`, { timeout: 150000 }, async t => {
+    if (!QUIET.length) return t.skip('not seeded');
+    const h = await helperCase(who);
+    const r = await fetch(BASE + h.path, { headers: { cookie: h.cookie }, redirect: 'manual' });
+    assert.equal(r.status, 200, `${who}: ${h.path}`);
+    assert.match(r.headers.get('permissions-policy'), /microphone=\(self\)/, `${who}: self only`);
+    const html = await r.text();
+    assert.ok(html.includes('data-quietopen'), `${who}: the Quiet games button`);
+    for (const slug of QUIET) assert.ok(html.includes(`data-hrquiet="${slug}"`), `${who}: ${slug}`);
+    // the chat (and its tap to speak) stays the Teacher plan's: neither gets it from this
+    assert.ok(!html.includes('id="oc-bubble"') && !html.includes('data-oc='), `${who}: no Oomba chat`);
+    if (skip) return;
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 820 } });
+    const [name, ...rest] = h.cookie.split('='); await ctx.addCookies([{ name, value: rest.join('='), url: BASE }]);
+    const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
+    await page.goto(BASE + h.path);
+    for (const slug of QUIET) {
+      await page.click('[data-quietopen]');
+      await page.waitForSelector(`.sheet [data-hrquiet="${slug}"]`);
+      await page.click(`.sheet [data-hrquiet="${slug}"]`);
+      await page.waitForSelector('.hr-player iframe.hr-playframe');
+      const fr = page.locator('.hr-player iframe.hr-playframe');
+      assert.match(await fr.getAttribute('src'), new RegExp(`^/play/${slug}\\?in=hr`));
+      assert.match(await fr.getAttribute('allow'), /microphone/);
+      const play = page.frames().find(f => f.url().includes(`/play/${slug}`));
+      await play.waitForLoadState('domcontentloaded');
+      assert.equal(await play.evaluate(() => !!(document.featurePolicy && document.featurePolicy.allowsFeature('microphone'))), true, `${who} ${slug}: the play page may ask`);
+      assert.equal(await play.evaluate(() => { const g = document.querySelector('#gameframe, template#gameframe-tpl'); const el = g && g.tagName === 'TEMPLATE' ? g.content.querySelector('iframe') : g; return !!el && !/allow-same-origin/.test(el.getAttribute('sandbox') || '') && !/microphone/.test(el.getAttribute('allow') || ''); }), true, `${who} ${slug}: the game frame never`);
+      await page.click('.hr-player [data-hrplayer="close"]');
+      await page.waitForSelector('.hr-player', { state: 'detached' });
+    }
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+}

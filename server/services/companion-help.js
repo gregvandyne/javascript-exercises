@@ -162,6 +162,7 @@ export const HELP = Object.freeze({
     step('Tap one ({b:homeroom.catalog.quietTag}): it opens over the board on your screen, never on students\' devices. Tap Full screen in it to fill the screen, or put the Hub on the projector.'),
     step('Tap the game\'s own Start to let it listen: the browser asks for the microphone once. It hears only how loud the room is, on this screen; nothing is recorded or sent.'),
     step('From an Oomba chat card for one of them: tap {b:js.companion-assign.hub.btn}, then {b:js.companion-assign.hub.game.screen}.'),
+    step('Your aide (in the Hub) and a sub with your sub link (on their page) can open them too: {b:homeroom.catalog.quiet} at the top of their page, then a game.'),
   ] },
   'hub-handout': { title: 'Find and hand out an activity in the Hub', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),
@@ -212,8 +213,8 @@ export const HELP = Object.freeze({
   'hub-helpers': { title: 'Add an aide, make a sub link, and the Hub\'s other settings', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),
     step('Tap {b:js.homeroom.hub.more} in the dock at the foot of the board.'),
-    step('{b:js.homeroom.helpers.aides}: add an aide. An aide sees the Plan, Today and Supports drawers, read only, and cannot start or end class.'),
-    step('{b:js.homeroom.helpers.subMenu}: a link for a substitute that works for one school day, with your note for them.'),
+    step('{b:js.homeroom.helpers.aides}: add an aide. An aide sees the Plan, Today and Supports drawers, read only, and cannot start or end class. They can open the quiet games (noise meters) on their screen from {b:homeroom.catalog.quiet}.'),
+    step('{b:js.homeroom.helpers.subMenu}: a link for a substitute that works for one school day, with your note for them. Their page has {b:homeroom.catalog.quiet} too.'),
     step('Also there: {b:js.homeroom.k2.menu} (simpler desks for young students), {b:js.homeroom.parents.menu}, {b:js.homeroom.draw.menu} and {b:js.homeroom.tourMenu}.'),
   ] },
   // Teaching tools: where a teacher makes something new, and where it is afterwards (teachers have no Build page).

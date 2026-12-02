@@ -2008,3 +2008,9 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
   .hr-croom.hr-filescreen{bottom:0}
   .hr-fvbody{padding:8px}
 }
+/* The quiet games for an aide and a sub (server/views/quiet-games.js): the list, and the game over the sub page */
+.hr-quietlist{display:flex;flex-direction:column;gap:8px;margin:10px 0 0}
+.hr-quietitem{width:100%;justify-content:flex-start;gap:8px;white-space:normal;text-align:start}
+.hr-quietitem .hr-itemt{font-weight:800}
+.hr-sub>.hr-player{position:fixed;inset:0;z-index:95}
+.hr-aidecls~.hr-quietbtn{margin-inline-start:8px}

@@ -145,6 +145,7 @@ import * as F from '../services/game-folders.js';
 import { SUBJECTS, SHELF_INFO, shelfGrades, CLASS_TOOLS } from '../learn.js';
 import { GAMES_META } from '../services/companion-games.js';
 import { MIC_GAMES, MIC_POLICY, micGame } from '../services/mic-games.js';
+import { quietGames, quietButton } from '../views/quiet-games.js';
 import { openSubjects, slugHidden } from '../services/game-focus.js';
 import { liveGameOf } from '../live/live-games.js';
 import { TOOLS as MANIP_TOOLS, CATS as MANIP_CATS } from '../../public/js/manip-data.js';
@@ -448,7 +449,8 @@ router.get('/class/:id/hub', (req, res) => {
   const t = req.t, c = req.homeroomClass, u = req.user, aide = req.hrRole === 'aide';
   // The class's teachers: this page may pass the microphone to a quiet game's own play page in its game layer ('self',
   // never '*'; the game frame inside keeps microphone=(); docs/decisions.md "Hub: the quiet games on my screen").
-  if (req.hrRole === 'teacher') res.set('Permissions-Policy', MIC_POLICY);
+  // (an aide too, for the quiet games: the owner, 2 Dec 2026, "Aides and subs should also be able to")
+  if (req.hrRole === 'teacher' || req.hrRole === 'aide') res.set('Permissions-Policy', MIC_POLICY);
   const room = H.roomOf(c.id);
   // The shared bar's Hub part (routes/homeroom-views.js; docs/decisions.md "Hub layout: rail, drawers and dock"): only
   // the day plan's Now pill (public/js/homeroom-plan.js) and the live status ("Live · 24 min · 22 of 24 here"). Every
@@ -490,7 +492,7 @@ router.get('/class/:id/hub', (req, res) => {
     </div>`;
   // An aide's page: the same board and bar, outside the three views (they see neither Classroom nor Dashboard).
   const body = aide ? html`<div class="cv" id="cv-aide" data-view="homeroom">
-      <header class="cv-bar" id="cv-bar"><div class="cv-nav"><span class="hr-aidecls" dir="auto">${c.name}</span><span class="hr-aidechip" title="${t('homeroom.helpers.aideChipHint')}">${ico('🧑‍🏫', { size: 18 })} ${t('homeroom.helpers.aideChip')}</span></div>
+      <header class="cv-bar" id="cv-bar"><div class="cv-nav"><span class="hr-aidecls" dir="auto">${c.name}</span><span class="hr-aidechip" title="${t('homeroom.helpers.aideChipHint')}">${ico('🧑‍🏫', { size: 18 })} ${t('homeroom.helpers.aideChip')}</span>${quietButton(t, quietGames(req.locale))}</div>
         <div class="cv-acts cv-acts-homeroom hr" data-cv-acts="homeroom">${acts}</div></header>
       <div class="cv-views"><section class="cv-view cv-view-homeroom" data-cv-view="homeroom" aria-label="${t('homeroom.tabs.homeroom')}">${board}</section></div></div>` : board;
   page(req, res, {

@@ -17800,6 +17800,10 @@
         "image": "Afbeelding",
         "docx": "Word-bestand"
       }
+    },
+    "quiet": {
+      "lead": "Opent op dit scherm. Het hoort alleen hoe luid het in de klas is, nadat je erin op Start tikt. Er wordt niets opgenomen.",
+      "back": "Terug"
     }
   },
   "flash": {

@@ -17800,6 +17800,10 @@
         "image": "Bild",
         "docx": "Word-Datei"
       }
+    },
+    "quiet": {
+      "lead": "Öffnet sich auf diesem Bildschirm. Es hört nur, wie laut es im Raum ist, nachdem du darin auf Start tippst. Nichts wird aufgenommen.",
+      "back": "Zurück"
     }
   },
   "flash": {

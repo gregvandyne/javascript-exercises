@@ -20158,7 +20158,13 @@ The owner: "Just allow them to open any of the quiet games in the hub." The quie
   with `microphone=()`, exactly as before. What changed is the Hub page's own header, for the class's teachers only:
   `microphone=(self)` (mic-games.js MIC_POLICY), so it may pass the microphone on to the same-site play page in its game
   layer (`allow="microphone"`); the Hub itself never asks for it. Teacher-plan teachers already had `microphone=(self)` on
-  the Hub (the chat's tap to speak); an aide's or a substitute's Hub page keeps the site's `microphone=()`.
+  the Hub (the chat's tap to speak); aides and subs: below.
+- **Aides and subs too** (the owner, 2 Dec 2026: "Aides and subs should also be able to"). An aide's Hub and a sub's page
+  (/sub, with the class's link) have no Activities drawer, so a **Quiet games** button at the top of their page opens the
+  list (server/views/quiet-games.js, public/js/quiet-games.js); a game opens in the page's game layer, its own play page,
+  exactly as for the teacher. Their page sends `microphone=(self)` too; nothing else they may do changes. The chat (and
+  its tap to speak) stays the Teacher plan's (layout.js companionPage): the header does not bring it, and neither page
+  has it. The projector view still does not run a meter.
 - **The chat.** A quiet game's card (searchGames `quiet`) has Open in Hub with one choice, Show on my screen (the
   Open in Hub path's how `screen`: public/js/homeroom-use.js opens it in place or via ?use=game:<slug>:screen); still no
   Hand out. The prompt and the hub-quiet how-to say so.

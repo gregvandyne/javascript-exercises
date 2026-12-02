@@ -29,6 +29,8 @@ import * as H from '../services/homeroom.js';
 import * as HA from '../services/homeroom-aides.js';
 import * as SB from '../services/homeroom-sub.js';
 import * as S from '../services/schools.js';
+import { MIC_POLICY } from '../services/mic-games.js';
+import { quietGames, quietButton } from '../views/quiet-games.js';
 
 export const router = Router();
 const STATUS = { notFound: 404, forbidden: 403, locked: 423, gone: 410 };
@@ -116,6 +118,9 @@ const subGate = (req, res, next) => {
 router.use(['/sub', '/api/sub'], on);
 router.get('/sub', subGate, (req, res) => {
   const t = req.t, x = req.hrSub, tz = SB.zoneFor(x.c);
+  // the quiet games open here, their own play page in this page's game layer, which may pass the microphone on to it
+  // ('self' only; the game frame keeps microphone=(): docs/decisions.md "Hub: the quiet games on my screen")
+  res.set('Permissions-Policy', MIC_POLICY);
   page(req, res, {
     title: t('homeroom.sub.pageTitle', { class: x.c.name }), bare: true, bodyClass: 'hr-page hr-subpage', scripts: ['/js/homeroom-sub.js'], i18n: ['js.homeroom-area', 'js.homeroom-plan', 'js.homeroom-look'], head: CSS(),
     body: html`${jsonData('page-data', { classId: x.c.id, className: x.c.name, note: x.link.note, until: fmtTime(req, x.link.ends_at, tz), endOfDay: SB.localDay(tz, x.link.ends_at) !== SB.localDay(tz, x.link.ends_at - 1), state: SB.subView(x) })}
@@ -126,6 +131,7 @@ router.get('/sub', subGate, (req, res) => {
         <span class="hr-subplan" id="hr-subplan"></span>
         <span class="hr-grow"></span>
         <span class="hr-livebtns" id="hr-sublive"></span>
+        ${quietButton(t, quietGames(req.locale))}
         <a class="btn hr-chunk" href="/class/${x.c.id}/hub/projector" target="_blank" rel="noopener" aria-label="${t('homeroom.sub.projector')}" title="${t('homeroom.sub.projector')}">${ico('📽️', { size: 18 })}<span class="hr-subt"> ${t('homeroom.sub.projector')}</span></a>
         <button class="btn hr-chunk" type="button" data-sub="leave" aria-label="${t('homeroom.sub.leave')}" title="${t('homeroom.sub.leave')}">${ico('👋', { size: 18 })}<span class="hr-subt"> ${t('homeroom.sub.leave')}</span></button>
       </header>

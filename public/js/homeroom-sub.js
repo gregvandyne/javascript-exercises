@@ -18,6 +18,8 @@ import { partName } from '/js/homeroom-plan.js';
 import { timing, clock } from '/js/homeroom-plan-time.js';
 import { AREA, DESK, TEAM_DESK } from '/js/homeroom-seats.js';
 import { reasonText } from '/js/homeroom-look.js';
+import { gamePlayer } from '/js/homeroom-player.js';
+import { wireQuietGames } from '/js/quiet-games.js';
 
 const D = pageData();
 const ts = (k, v) => t(`js.homeroom-sub.${k}`, v);
@@ -179,4 +181,22 @@ if (root && D.state) {
   let rz = null; window.addEventListener('resize', () => { clearTimeout(rz); rz = setTimeout(() => { fitAreas(root); placeDesks(); }, 120); });
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
   timer = setTimeout(poll, 3000);
+}
+
+// The quiet games (the classroom noise meters; the owner, 2 Dec 2026: "Aides and subs should also be able to"): the
+// Quiet games button's list, and a game opened over this page in its game layer, its own play page, which listens for
+// how loud the room is after a tap there (docs/decisions.md "Hub: the quiet games on my screen").
+const QT = document.getElementById('hr-quiettpl');
+if (QT) {
+  wireQuietGames();
+  const QP = gamePlayer({
+    host: document.getElementById('hr-sub'), path: '/sub', back: QT.dataset.back || '',
+    find: id => { const m = /^quiet:([a-z0-9-]{1,40})$/.exec(id); if (!m) return null; const c = QT.content.querySelector(`[data-hrquiet="${m[1]}"]`); return c ? { href: `/play/${m[1]}`, title: c.querySelector('.hr-itemt')?.textContent || '', icon: c.dataset.icon || '🤫' } : null; },
+  });
+  document.addEventListener('click', e => {
+    const b = e.target.closest('[data-hrquiet]'); if (!b) return;
+    e.preventDefault();
+    b.closest('.sheet-bg')?.querySelector('.close')?.click();
+    QP.open(`quiet:${b.dataset.hrquiet}`);
+  });
 }

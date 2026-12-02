@@ -17799,6 +17799,10 @@
         "image": "Image",
         "docx": "Fichier Word"
       }
+    },
+    "quiet": {
+      "lead": "S’ouvre sur cet écran. Il n’entend que le niveau sonore de la classe, après que vous avez touché Démarrer dedans. Rien n’est enregistré.",
+      "back": "Retour"
     }
   },
   "flash": {
