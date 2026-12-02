@@ -313,7 +313,7 @@ test('Flashcards: cleanSettings uses the game\'s own cleanFlashItems; refusals; 
   assert.equal(c.s.cards.length, 5); assert.equal(M.countOf('flashcards', c.s), 5); assert.equal(M.unitOf('flashcards'), 'cards');
   // an emoji on the front is kept; an unknown answer side reads as the term; empty rows are left out
   const e = HL.cleanSettings('flashcards', { cards: [['sun', 'Our star', '☀️'], ['moon', 'It goes around Earth'], ['', ''], ['', '  ']], a: 'x' });
-  assert.ok(e.ok, JSON.stringify(e)); assert.equal(e.items[0].a, 't'); assert.equal(e.items[0].c[0][2], '☀️'); assert.equal(e.items[0].c.length, 2);
+  assert.ok(e.ok, JSON.stringify(e)); assert.equal(e.items[0].a, 't'); assert.equal(e.items[0].c[0][2], ''); // an old emoji is accepted but no longer kept (Flashcards: sight words from current research) assert.equal(e.items[0].c.length, 2);
   assert.equal(HL.cleanSettings('flashcards', { cards: CARDS.slice(0, 1) }).code, 'fewCards');
   assert.equal(HL.cleanSettings('flashcards', { cards: [...CARDS.slice(0, 2), ['ocean', '']] }).code, 'missingDef');
   assert.equal(HL.cleanSettings('flashcards', { cards: [...CARDS.slice(0, 2), ['Habitat', 'again']] }).code, 'sameCard');
