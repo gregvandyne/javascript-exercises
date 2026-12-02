@@ -42,13 +42,13 @@ export function hubLibrary(u, c, { t, locale = 'en' } = {}) {
   if (!ML.hasLibrary(u)) return files;
   const opts = { limit: MAX, shared: false, ...(t ? { t } : {}), locale };
   const gameOk = new Map();
-  const handable = id => { if (!gameOk.has(id)) gameOk.set(id, HO.handable(u, games.getGame(id))); return gameOk.get(id); };
+  const listed = id => { if (!gameOk.has(id)) gameOk.set(id, HO.listable(u, games.getGame(id))); return gameOk.get(id); };
   const out = [...files];
   for (const kind of HUB_KINDS) {
     for (const it of ML.libraryOf(u, { ...opts, type: kind }).items) {
       if (it.readOnly) continue;
-      if (kind === 'game' && !HO.handable(u, it.row)) continue;
-      if (kind === 'activity' && !(it.cover && handable(it.cover.gameId))) continue;
+      if (kind === 'game' && !HO.listable(u, it.row)) continue;
+      if (kind === 'activity' && !(it.cover && listed(it.cover.gameId))) continue;
       if (kind === 'plan' && it.schoolId !== c.school_id) continue;
       const slug = kind === 'activity' && it.cover ? it.cover.slug : '';
       const info = slug ? SHELF_INFO[slug] : null;

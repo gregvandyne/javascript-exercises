@@ -214,8 +214,8 @@ export function aiContext(u, c, { lang = 'en', draft = null } = {}) {
     for (const cards of Object.values(board.desks)) { const x = cards.find(k => k.id === h.id); if (x) { of++; if (x.done) finished++; } }
     return { title: safe(h.title), finished, of };
   });
-  const oomba = games.listVisible(u, { shelf: 'learn', official: true, order: 'plays', limit: 16 }).filter(g => HO.handable(u, g)).map(g => ({ gameId: g.id, title: safe(games.localizeGame(g, lang).title) }));
-  const mine = games.myGames(u.id, 12).filter(g => g.status !== 'deleted' && HO.handable(u, g)).map(g => ({ gameId: g.id, title: safe(g.title) }));
+  const oomba = games.listVisible(u, { shelf: 'learn', official: true, order: 'plays', limit: 16 }).filter(g => HO.listable(u, g)).map(g => ({ gameId: g.id, title: safe(games.localizeGame(g, lang).title) }));
+  const mine = games.myGames(u.id, 12).filter(g => g.status !== 'deleted' && HO.listable(u, g)).map(g => ({ gameId: g.id, title: safe(g.title) }));
   const today = todayOf(c);
   return {
     class: { grade: clip(c.grade, 20), subject: clip(c.subject, 40), students: room.students.length },
@@ -255,8 +255,8 @@ export function topicOf(text) {
  *  fits, else their newest lesson, else the most played Oomba game; slides, a brain break and an exit check around it. */
 export function startingPlan(u, c, { topic = '', lang = 'en' } = {}) {
   const tw = words(topic), fits = s => tw.length && words(s).some(w => tw.some(x => w.startsWith(x) || x.startsWith(w)));
-  const lessons = HL.listMine(u, lang).filter(l => HO.handable(u, games.getGame(l.gameId)));
-  const oomba = games.listVisible(u, { shelf: 'learn', official: true, order: 'plays', limit: 24 }).filter(g => HO.handable(u, g));
+  const lessons = HL.listMine(u, lang).filter(l => HO.listable(u, games.getGame(l.gameId)));
+  const oomba = games.listVisible(u, { shelf: 'learn', official: true, order: 'plays', limit: 24 }).filter(g => HO.listable(u, g));
   const lesson = lessons.find(l => fits(l.title) || fits(l.game));
   const game = !lesson ? oomba.find(g => fits(games.localizeGame(g, lang).title) || fits(g.tags)) : null;
   const pick = lesson ? { lessonId: lesson.id } : game ? { gameId: game.id } : lessons[0] ? { lessonId: lessons[0].id } : oomba[0] ? { gameId: oomba[0].id } : null;

@@ -20453,3 +20453,34 @@ has to type one, a "Try next" hint after a reading, and the passage list grouped
   starter routes are 404 and the page lists none; a reading of a starter, Make a copy and its credit),
   tests/unit/reading-fluency-browser.test.js (laptop and 390 pixels: the grouped list, Suggested, the credit and preview,
   Make a copy, Try next and its one tap to the next reading, no sideways scroll).
+## Hidden games: the admin's lists too (2 Dec 2026)
+
+The owner, on a phone in their own teacher account (class "4B Math"): the Hub's Activities drawer showed "all of these
+old games that we hid". The cause: the lists left a hidden official game out with `gameHidden(g) &&
+!mayOpenHidden(u, g)`, and `mayOpenHidden` lets the platform admin in, which the owner's account is. So every list that
+filtered in JavaScript (not by `hiddenSql`) showed the admin the hidden games: the Hub's catalog through
+`homeroom-handouts.js handable` (GAMES_META's activities, My games, folders, shared folders, favorites), the chat's
+`searchGames` and saved-activity suggestions, the lesson builder's picker. Folders (`game-folders.js gamesIn`, used by the
+Hub, Find lessons' folders and My library's collections) showed them to every teacher.
+
+Opening and listing are now apart (`services/game-focus.js`):
+
+- **Opening** is unchanged (`mayOpenHidden`): the platform admin still opens a hidden game by its address (/g, /play), and
+  a class that has one assigned still plays it; the admin may still start a hidden live mode from its address
+  (`live-setup.js modeOpen`) and hand out one already on a desk (`handable`).
+- **Listing** (`mayListHidden`, `unlisted`): every list a teacher browses or searches shows a hidden game only when one of
+  their classes has it assigned (`assignedToMe`), never for being the admin. That is the Hub's Activities drawer and
+  phone sheet (`HO.listable`: the Learn and GAMES_META activities, My games, folders, shared folders, favorites, My
+  library), the Hub's plan and week suggestions, the lesson-plan builder's games (`homeroom-lessons.js lessonGames`),
+  My library (activities of a hidden game, a hidden game in a collection), `gamesIn` (folders everywhere, copying a
+  folder, assigning a whole folder), the chat's `searchGames`, its saved activities and set choices and its assign by
+  id, `companion-actions/edits.js`, the lesson builder's picker (`lesson-draft.js stepGameOk`), the live landing's
+  modes (`modeListed`), and assigning anew (`/teach/assign`, `/api/teach/assign-game`, whose comment already said
+  "except by a teacher whose class has it").
+- Hidden still applies only to official games (source 'seed'): a teacher's own builds and other rows are unchanged.
+  Nothing is deleted: a hidden game stays in a folder and comes back with the arcade.
+- No guidance change: the chat's prompt and tools never said the admin sees hidden games ("an activity turned off right
+  now never does" stays true).
+- Tests: tests/unit/hidden-games-admin-lists.test.js (an admin teacher's Hub, My library, folders, chat search and
+  lesson builder leave Sum Racer and Gulp City out while ARCADE is off; Sum Racer is listed once their class has it
+  assigned; the admin still opens /play/sum-racer).

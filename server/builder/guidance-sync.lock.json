@@ -951,7 +951,7 @@
    "server/builder/lesson.js": "8b02eded1a78a532",
    "server/routes/lessons.js": "7e0a56f2640ed3bd",
    "server/services/lesson-ai.js": "156d1e8f61c54393",
-   "server/services/lesson-draft.js": "55191292aa218504",
+   "server/services/lesson-draft.js": "a0c60cff959e29aa",
    "server/services/lesson-templates.js": "e1bb7b3a65cae457",
    "server/services/lessons.js": "c72bf7c3c2c1eb66"
   },
@@ -959,7 +959,7 @@
    "server/services/companion-actions/assignments.js": "a3381b7adf114afd",
    "server/services/companion-actions/classes.js": "fc229e6fd0c83afa",
    "server/services/companion-actions/dashboard.js": "4eeb1d958af0279a",
-   "server/services/companion-actions/edits.js": "93c3caf51cdf5093",
+   "server/services/companion-actions/edits.js": "e03f933b5cefaaff",
    "server/services/companion-actions/homeroom.js": "800a957b8ae09487",
    "server/services/companion-actions/index.js": "b84f5e2eecf210f4",
    "server/services/companion-actions/live.js": "f69d14b284f6eff1",
@@ -973,21 +973,21 @@
    "server/services/companion-make.js": "6e5009781da02e9c",
    "server/services/companion-settings.js": "7f7fa612b47a17e9",
    "server/services/companion-tools.js": "773929420c76107f",
-   "server/services/companion.js": "b0bde2d1bd7fee3c"
+   "server/services/companion.js": "2841edf93eb04046"
   },
   "chat-acts-on": {
-   "server/routes/game-folders.js": "ed1e9a6685a15b62",
+   "server/routes/game-folders.js": "22b6c0e5404cf2ad",
    "server/routes/library-suggest.js": "41fcaf3432309c32",
    "server/routes/library.js": "da7e32dd46e7c866",
    "server/services/canvas-print.js": "7945dead8bac42a2",
    "server/services/classlive-sets.js": "01d1440b36976271",
    "server/services/figures.js": "2ebbb58a49a2cfbb",
-   "server/services/game-folders.js": "074b583ba265c85f",
+   "server/services/game-folders.js": "987f87fbfbe0c0e9",
    "server/services/game-sets.js": "085bca6d8f401818",
-   "server/services/homeroom-library.js": "262c64f08ff54a20",
+   "server/services/homeroom-library.js": "45c084a756b6a0ac",
    "server/services/library-suggest.js": "9d294b38c472424e",
    "server/services/library.js": "7fd8efae3557c138",
-   "server/services/my-library.js": "4178290ea9009dde",
+   "server/services/my-library.js": "2f8242ac588a73d2",
    "server/services/set-assign.js": "fc5575c4c442af7c"
   },
   "manipulatives": {

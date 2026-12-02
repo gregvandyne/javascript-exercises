@@ -29,6 +29,9 @@ import { SUBJECTS as BANK_SUBJECTS, LEVELS as BANK_LEVELS, COUNTS as BANK_COUNTS
 /** A built-in mode whose official game is hidden (ARCADE off, services/game-focus.js: Quest Race) is offered only to a
  *  host whose class has that game assigned, and to the platform admin. */
 export const modeOpen = (u, mode) => { const slug = A.MODES[mode]; if (!focus.slugHidden(slug)) return true; return focus.mayOpenHidden(u, games.getGameBySlug(slug)); };
+/** Is a built-in mode on the live landing's list of modes for this host? As modeOpen, but a hidden one only for a host
+ *  whose class has its game assigned (game-focus.js mayListHidden), never for being the platform admin. */
+export const modeListed = (u, mode) => { const slug = A.MODES[mode]; if (!focus.slugHidden(slug)) return true; return focus.mayListHidden(u, games.getGameBySlug(slug)); };
 
 /** The question bank part of the landing form -> a bank starter id (server/live/bank/index.js parseBankId). A board
  *  (Brain Board) takes the ticked subjects, anything else one subject (or mixed) and a number of questions. */

@@ -156,10 +156,10 @@ export function fallbackWeek(u, c, text, { lang = 'en', draft = null, at = now()
     }
   }
   const topic = HP.topicOf(text), t = tFor(lang);
-  const lessons = HL.listMine(u, lang).filter(l => HO.handable(u, games.getGame(l.gameId)));
+  const lessons = HL.listMine(u, lang).filter(l => HO.listable(u, games.getGame(l.gameId)));
   const tw = String(topic || '').toLowerCase().split(/\W+/).filter(w => w.length > 2);
   const fits = s => tw.length && String(s || '').toLowerCase().split(/\W+/).some(w => tw.some(x => w.startsWith(x) || x.startsWith(w)));
-  const oomba = games.listVisible(u, { shelf: 'learn', official: true, order: 'plays', limit: 24 }).filter(g => HO.handable(u, g));
+  const oomba = games.listVisible(u, { shelf: 'learn', official: true, order: 'plays', limit: 24 }).filter(g => HO.listable(u, g));
   const picks = [...lessons.filter(l => fits(l.title) || fits(l.game)).map(l => ({ lessonId: l.id })), ...oomba.filter(g => fits(games.localizeGame(g, lang).title)).map(g => ({ gameId: g.id })),
     ...lessons.filter(l => !(fits(l.title) || fits(l.game))).map(l => ({ lessonId: l.id })), ...oomba.filter(g => !fits(games.localizeGame(g, lang).title)).map(g => ({ gameId: g.id }))].slice(0, 5);
   const days = DAYS.map((_, i) => ({ day: i, name: '', parts: [
