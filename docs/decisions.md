@@ -20633,3 +20633,18 @@ retired, for readings that used them. Swapping first lowered some passages' leve
 left grade 7 with none, so a collection's separate fables may each be a starter (one passage per story, one opening per
 book). Level Z now has two at grade 7 and two at grade 8, where it had one of each before.
 
+## Reading fluency: familiar words and places in the starters too (2 Dec 2026)
+
+After the names (above), the owner asked for the rest: places and words a story explains, and everyday words (laddoos,
+kolams, Pongal, falooda, balwadi). `WORDS` in `scripts/build-fluency-starters.js` swaps them the same way, word for word
+before anything is measured: foods (idlis, rotis, laddoos, halwa, sooji, pakodas, papads), a balwadi to a preschool,
+tiffin to lunch, chappals to sandals, cricket to baseball, rupees to dollars, kilos and litres to pounds and gallons,
+beta to honey, Mummy to Mommy, Rajasthan to Texas, the Jantar Mantar to the Griffith Observatory. Stories built around
+something a swap cannot carry are left out (`SKIP_BOOKS`): Peacocks and Pakodas! and Lassi, Ice-cream or Falooda?
+(a Sanskrit season name), Susheela's Kolams (kolams at Pongal), Aunty Jui's Baby (a Marathi word in a footnote). The
+credit now reads "Adapted (names and words changed)." in every locale.
+
+Also: no two passages share a page now (two fables passages had overlapped, so one fable appeared twice), which leaves
+Guided Reading Y with one starter instead of two; the build reports it. The names starters (v2) never reached staging
+or production, so they were replaced in place rather than retired.
+

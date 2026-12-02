@@ -7348,8 +7348,8 @@
         "source": "Fonte",
         "adapted": "Adattato (accorciato).",
         "edited": "Adattato (accorciato e modificato).",
-        "namesChanged": "Adattato (nomi cambiati).",
-        "trimmedNames": "Adattato (accorciato, nomi cambiati)."
+        "namesChanged": "Adattato (nomi e parole cambiati).",
+        "trimmedNames": "Adattato (accorciato, nomi e parole cambiati)."
       },
       "next": {
         "title": "Prossimo passo:",

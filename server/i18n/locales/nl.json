@@ -7348,8 +7348,8 @@
         "source": "Bron",
         "adapted": "Bewerkt (ingekort).",
         "edited": "Bewerkt (ingekort en aangepast).",
-        "namesChanged": "Bewerkt (namen veranderd).",
-        "trimmedNames": "Bewerkt (ingekort, namen veranderd)."
+        "namesChanged": "Bewerkt (namen en woorden veranderd).",
+        "trimmedNames": "Bewerkt (ingekort, namen en woorden veranderd)."
       },
       "next": {
         "title": "Hierna:",

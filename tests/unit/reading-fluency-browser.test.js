@@ -257,7 +257,7 @@ test('starters, passages by level and Try next: laptop and 390 px (docs/decision
       await page.waitForSelector('.rf-passage-card .rf-credit');
       const credit = await page.textContent('.rf-passage-card > .rf-credit');
       assert.ok(credit.includes(starter.credits.book) && credit.includes(starter.credits.publisher) && credit.includes(starter.credits.licenseName), credit);
-      if (starter.credits.namesChanged) assert.match(credit, starter.credits.adapted ? /Adapted \(trimmed, names changed\)\./ : /Adapted \(names changed\)\./);
+      if (starter.credits.namesChanged) assert.match(credit, starter.credits.adapted ? /Adapted \(trimmed, names and words changed\)\./ : /Adapted \(names and words changed\)\./);
       else if (starter.credits.adapted) assert.match(credit, /Adapted \(trimmed\)\./);
       assert.equal(await page.getAttribute('.rf-passage-card > .rf-credit a[rel~="license"]', 'href'), starter.credits.licenseUrl);
       assert.match(await page.textContent('.rf-passage-card'), /read-only/);

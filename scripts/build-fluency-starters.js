@@ -10,7 +10,8 @@
 //     and makes the count on paper unclear);
 //   - text: whole sentences from the start of a page, as many as reach the length for the level (lengthFor: 40 to 60
 //     words from K to grade 1, rising to about 250 at grade 8), never cut inside a sentence; shorter than the book is "adapted (trimmed)";
-//   - names: familiarNames() swaps names a US student may stumble on (NAMES) before anything is measured;
+//   - names and words: familiarNames() swaps names, everyday words and places a US student may stumble on (NAMES,
+//     WORDS) before anything is measured; SKIP_BOOKS are left out;
 //   - levels: readability() and levelsOf() (Flesch-Kincaid with a Spache-style score for the early grades);
 //   - two per level step (every Guided Reading level A to Z, at its grade equivalent, and grade 8), from different
 //     stories (a book's opening, or another fable of a collection), the closest to the step among those whose level is the step's (stepOf); a step with fewer is reported;
@@ -30,13 +31,13 @@ import { REUSE_LICENSES, readability, levelsOf, shaOf, SEED } from '../server/se
  *  festivals and foods a story is about, and words a story explains (Varsha Ritu) keep their own names. A starter whose
  *  text or title changes this way has credits.namesChanged, which its credit line says. */
 export const NAMES = [
-  ['Manoj Mama', 'Uncle Mike'], ['Sukhiya Kaka', 'Uncle Steve'], ['Pehelwaan Ji', 'Mister Muscles'], ['Pehelwaan ji', 'Mister Muscles'],
+  ['Manoj Mama', 'Uncle Mike'], ['Sukhiya Kaka', 'Uncle Steve'], ['Pehelwaan Ji', 'Big Brutus'], ['Pehelwaan ji', 'Big Brutus'],
   ['Goloo', 'Ollie'], ['Pepe', 'Max'], ['Rani', 'Rosie'], ['Bekku', 'Kitty'], ['Anu', 'Ella'], ['Anil', 'Alex'], ['Amma', 'Mom'],
   ['Vayu', 'Wendy'], ['Mannu', 'Matt'], ['Chintu', 'Charlie'], ['Golu', 'Gus'], ['Chhotu', 'Toby'], ['Ajji', 'Grandma'],
   ['Ajja', 'Grandpa'], ['Bunty', 'Bella'], ['Cheena', 'Chloe'], ['Ma', 'Mom'], ['Pa', 'Dad'], ['Baba', 'Dad'], ['Phani', 'Finn'],
   ['Meenu', 'Mia'], ['Ammu', 'Amy'], ['Shankar', 'Buster'], ['Venu', 'Ben'], ['Abdul', 'Adam'], ['Kumari', 'Katie'], ['Unni', 'Owen'],
   ['Kicchu', 'Kevin'], ['Choru', 'Cody'], ['Munia', 'Molly'], ['Gappu', 'Gabe'], ['Veeru', 'Leo'], ['Anaya', 'Anna'],
-  ['Bheema', 'Buddy'], ['Ramu', 'Ray'], ['Gauri', 'Daisy'], ['Moti', 'Spot'], ['Vihaan', 'Henry'], ['Mamma', 'Mommy'],
+  ['Bheema', 'Buddy'], ['Ramu', 'Ray'], ['Gauri', 'Daisy'], ['Moti', 'Spot'], ['Vihaan', 'Henry'], ['VIHAAN', 'HENRY'], ['Chandu', 'Danny'], ['Mamma', 'Mommy'],
   ['Susheela', 'Sophie'], ['Samira', 'Sarah'], ['Mouchak', 'Rusty'], ['Karan', 'Kyle'], ['Rohan', 'Ryan'], ['Mkhize', 'Miller'],
   ['Motaung', 'Martin'], ['Jabu', 'Jake'], ['Zodwa', 'Zoe'], ['Siyafunda', 'Sunnyside'], ['Rinku', 'Rachel'], ['Kiundu', 'Kenny'],
   ['Nyamani', 'Millbrook'], ['Katumbi', 'Fairview'], ['Bitauna', 'Brookfield'], ['Jhalaura', 'Lakeview'], ['Dinoo', 'Danny'],
@@ -46,8 +47,23 @@ export const NAMES = [
   ['Pehelwaan', 'Brutus'], ['Gopu', 'Gary'], ['Kabir', 'Ken'], ['Ndlovu', 'Oakdale'], ['Nkanyezi', 'Nancy'], ['Rathna', 'Rita'],
   ['Aditya', 'Andy'], ['Vidya', 'Vicky'], ['Vedant', 'Vince'],
 ];
-const NAME_RES = NAMES.map(([from, to]) => [new RegExp(`(?<![\\p{L}\\p{N}'’-])${from.replace(/ /g, '\\s+')}(?![\\p{L}\\p{N}-])`, 'gu'), to]);
-/** A text with the NAMES swapped in. */
+/** Everyday words, places and measures a US student may not know, swapped the same way (word for word, whole words,
+ *  case as written): foods, a preschool, a festival fair, rupees and kilos, a city or region. */
+export const WORDS = [
+  ['Adam bhai', 'brother Adam'], ['raag Malhar', 'rain songs'], ['the Jantar Mantar', 'the Griffith Observatory'],
+  ['Balwadi', 'Preschool'], ['balwadi', 'preschool'], ['tiffin', 'lunch'], ['idlis', 'pancakes'], ['laddoos', 'cookies'],
+  ['beta', 'honey'], ['Dasara', 'county'], ['Pipal', 'oak'], ['Chappals', 'Sandals'], ['chappals', 'sandals'],
+  ['Cricket', 'Baseball'], ['cricket', 'baseball'], ['rotis', 'pancakes'], ['litres', 'gallons'], ['kilos', 'pounds'],
+  ['kilo', 'pound'], ['rupees', 'dollars'], ['halwa', 'pudding'], ['sooji', 'flour'], ['pakodas', 'rings'],
+  ['Pakodas', 'Rings'], ['Mummy', 'Mommy'], ['Rajasthan', 'Texas'], ['dhupp', 'thump'], ['Ooty', 'Denver'],
+  ['Kashmir', 'Colorado'], ['Ritu', 'Ruby'], ['Nandu', 'Nate'], ['papads', 'crackers'], ['Chinku', 'Chip'], ['mummy', 'mommy'], ['Mani', 'Max'], ['Pooja', 'Paula'], ['Tumkur', 'Tulsa'],
+];
+/** Books whose story is about something a swap cannot carry, left out: a Sanskrit season name (Peacocks and Pakodas,
+ *  Lassi, Ice-cream or Falooda?), kolams at Pongal (Susheela's Kolams), a Marathi word explained in a footnote (Aunty
+ *  Jui's Baby). */
+export const SKIP_BOOKS = new Set(['sw-0017', 'sw-0061', 'sw-0009', 'sw-0013']);
+const NAME_RES = [...NAMES, ...WORDS].map(([from, to]) => [new RegExp(`(?<![\\p{L}\\p{N}'’-])${from.replace(/ /g, '\\s+')}(?![\\p{L}\\p{N}-])`, 'gu'), to]);
+/** A text with the NAMES and WORDS swapped in. */
 export const familiarNames = text => NAME_RES.reduce((t, [re, to]) => t.replace(re, to), String(text));
 
 const MANIFEST = new URL('../server/library/manifest.json', import.meta.url);
@@ -119,7 +135,7 @@ function candidates(b, step) {
 }
 
 export function pick(manifest) {
-  const books = manifest.books.filter(b => b.lang === 'en' && REUSE_LICENSES[b.credits.license] && b.pages.every(p => !/\S[–—]\S|\s[–—]\s/.test(p.text || '')));
+  const books = manifest.books.filter(b => b.lang === 'en' && !SKIP_BOOKS.has(b.id) && REUSE_LICENSES[b.credits.license] && b.pages.every(p => !/\S[–—]\S|\s[–—]\s/.test(p.text || '')));
   // the names are swapped before anything is measured, so a passage's level and step are those of the text read
   for (const [i, b] of books.entries()) books[i] = { ...b, own: b, title: familiarNames(b.title), pages: b.pages.map(p => (typeof p.text === 'string' ? { ...p, text: familiarNames(p.text) } : p)) };
   const used = new Set(), picks = [], gaps = [];
@@ -133,8 +149,9 @@ export function pick(manifest) {
     for (const c of all) {
       if (n >= PER_STEP) break;
       // one passage per story: a collection's separate fables (a later page that opens a story) may each be one
-      if (used.has(`${c.b.id}:${c.from}`) || (c.from === 0 && used.has(c.b.id))) continue;
-      used.add(`${c.b.id}:${c.from}`); if (c.from === 0) used.add(c.b.id); n++;
+      // one opening per book, and no two passages share a page (a collection's fables may each be one)
+      if ((c.from === 0 && used.has(c.b.id)) || [...Array(c.to - c.from + 1)].some((_, k) => used.has(`${c.b.id}:${c.from + k}`))) continue;
+      for (let k = c.from; k <= c.to; k++) used.add(`${c.b.id}:${k}`); if (c.from === 0) used.add(c.b.id); n++;
       picks.push({ step, c });
     }
     if (n < PER_STEP) gaps.push({ step, found: n });

@@ -99,9 +99,9 @@
    "id": "fs-sw-0020-p1-v2",
    "step": 0.25,
    "title": "Rosie's First Day at School",
-   "text": "It is my first day at school.\n\nMummy is holding my hand and walking with me.\n\n“I am grown up now,” I say. “Let go, let go!”\n\nMummy holds my hand very tight.\n\nThere are many children near the school.\n\nThey come by bus. They come by car.",
+   "text": "It is my first day at school.\n\nMommy is holding my hand and walking with me.\n\n“I am grown up now,” I say. “Let go, let go!”\n\nMommy holds my hand very tight.\n\nThere are many children near the school.\n\nThey come by bus. They come by car.",
    "wordCount": 48,
-   "sha": "fad4b21957437290",
+   "sha": "753060d75ae9f920",
    "levels": {
     "grade": 0.2,
     "fp": "B",
@@ -146,9 +146,9 @@
    "id": "fs-sw-0054-p1-v2",
    "step": 0.25,
    "title": "Do and Don't",
-   "text": "Good Morning!\n\nTime to wake up.\n\nI DON'T want to wake up!\n\nI DON'T want to do the big job!\n\nI DON'T want to brush my teeth!\n\nI DON'T want to have a bath!\n\nI DON'T want to have idlis for breakfast!",
+   "text": "Good Morning!\n\nTime to wake up.\n\nI DON'T want to wake up!\n\nI DON'T want to do the big job!\n\nI DON'T want to brush my teeth!\n\nI DON'T want to have a bath!\n\nI DON'T want to have pancakes for breakfast!",
    "wordCount": 42,
-   "sha": "43d8597301e44fa6",
+   "sha": "fb1beb2d41603c7e",
    "levels": {
     "grade": 0.2,
     "fp": "B",
@@ -185,7 +185,8 @@
      1,
      3
     ],
-    "adapted": true
+    "adapted": true,
+    "namesChanged": true
    }
   },
   {
@@ -423,12 +424,12 @@
    }
   },
   {
-   "id": "fs-sw-0038-p1-v2",
+   "id": "fs-sw-0063-p1-v2",
    "step": 1,
-   "title": "My Balwadi",
-   "text": "This is my school. It is called the balwadi.\n\nMy brother Matt and I go to the balwadi.\n\nIt is a small school for little children like us.\n\nWe leave our shoes and slippers by the door.\n\nEveryone puts their shoes or slippers in a line.\n\nIt looks good that way.\n\nWe leave our tiffin boxes near the wall.",
-   "wordCount": 59,
-   "sha": "f89762458d8ccb3d",
+   "title": "Playtime",
+   "text": "The little elephant's name was Gus. He was as round as a drum. The little rabbit was called Toby. He looked like a ball of cotton.\n\nThey played together.\n\nOne day, Gus said, “Let's play a new game today.”\n\n“You sit down. I'll land on your back in one flying leap,” said Toby.",
+   "wordCount": 53,
+   "sha": "3499f186e1e1b115",
    "levels": {
     "grade": 1,
     "fp": "E",
@@ -437,35 +438,35 @@
     "dra": "4"
    },
    "readability": {
-    "words": 59,
+    "words": 53,
     "sentences": 8,
-    "perSentence": 7.4,
-    "syllablesPerWord": 1.22,
-    "unfamiliar": 6.8,
+    "perSentence": 6.6,
+    "syllablesPerWord": 1.25,
+    "unfamiliar": 7.5,
     "fk": 1.7,
-    "spache": 2.11
+    "spache": 2.08
    },
    "credits": {
-    "book": "My Balwadi",
-    "bookId": "sw-0038",
+    "book": "Playtime",
+    "bookId": "sw-0063",
     "author": [
-     "Rukmini Banerji"
+     "Sanjiv Jaiswal 'Sanjay'"
     ],
     "illustration": [
-     "Sheetal Thapa"
+     "Ajit Narayan"
     ],
     "translation": [
-     "Madhav Chavan"
+     "Manisha Chaudhry"
     ],
     "publisher": "Pratham Books",
     "platform": "StoryWeaver",
     "license": "cc-by-4.0",
     "licenseName": "CC BY 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "sourceUrl": "https://storyweaver.org.in/stories/177-hamaari-balwadi",
+    "sourceUrl": "https://storyweaver.org.in/stories/335-khel-khel-mein",
     "pages": [
      1,
-     4
+     3
     ],
     "adapted": true,
     "namesChanged": true
@@ -521,12 +522,12 @@
    }
   },
   {
-   "id": "fs-sw-0047-p1-v2",
+   "id": "fs-sw-0038-p1-v2",
    "step": 1.15,
-   "title": "Bella and Bubbly",
-   "text": "Bella loves to play with butterflies...\n\n...and with birds.\n\nShe loves to play with paper boats.\n\nShe also likes to make sand castles.\n\nWhen Bella goes back home,\n\nher mother asks her to clean up.\n\nBut she refuses.\n\n\"I hate soaps!\" she screams.",
-   "wordCount": 43,
-   "sha": "c50a7dd9bb404716",
+   "title": "My Preschool",
+   "text": "This is my school. It is called the preschool.\n\nMy brother Matt and I go to the preschool.\n\nIt is a small school for little children like us.\n\nWe leave our shoes and slippers by the door.\n\nEveryone puts their shoes or slippers in a line.",
+   "wordCount": 46,
+   "sha": "ec1e7577e484e05c",
    "levels": {
     "grade": 1.1,
     "fp": "F",
@@ -535,33 +536,84 @@
     "dra": "6"
    },
    "readability": {
-    "words": 43,
-    "sentences": 9,
-    "perSentence": 4.8,
-    "syllablesPerWord": 1.21,
-    "unfamiliar": 16.3,
-    "fk": 0.5,
-    "spache": 2.57
+    "words": 46,
+    "sentences": 6,
+    "perSentence": 7.7,
+    "syllablesPerWord": 1.22,
+    "unfamiliar": 6.5,
+    "fk": 1.8,
+    "spache": 2.12
    },
    "credits": {
-    "book": "Bunty and Bubbly",
-    "bookId": "sw-0047",
+    "book": "My Balwadi",
+    "bookId": "sw-0038",
     "author": [
-     "Sorit Gupto"
+     "Rukmini Banerji"
     ],
     "illustration": [
-     "Sorit Gupto"
+     "Sheetal Thapa"
     ],
-    "translation": [],
+    "translation": [
+     "Madhav Chavan"
+    ],
     "publisher": "Pratham Books",
     "platform": "StoryWeaver",
     "license": "cc-by-4.0",
     "licenseName": "CC BY 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "sourceUrl": "https://storyweaver.org.in/stories/202-bunty-and-bubbly",
+    "sourceUrl": "https://storyweaver.org.in/stories/177-hamaari-balwadi",
     "pages": [
      1,
-     6
+     3
+    ],
+    "adapted": true,
+    "namesChanged": true
+   }
+  },
+  {
+   "id": "fs-sw-0010-p1-v2",
+   "step": 1.3,
+   "title": "Big Brutus",
+   "text": "Big Brutus!\n\nHe drinks ten gallons of milk everyday.\n\nHe eats fifty pancakes.\n\nHe lifts weights of a hundred pounds.\n\nHe walks with a swagger.\n\nHe orders all the children about.\n\nOne day, Gabe said, “Will you wrestle with me?”\n\nBig Brutus laughed. And then agreed.\n\nBoth of them slapped their thighs!\n\nBig Brutus caught hold of Gabe.",
+   "wordCount": 58,
+   "sha": "3c946e7197e5d0f3",
+   "levels": {
+    "grade": 1.3,
+    "fp": "G",
+    "lexile": "360L",
+    "atos": "1.3",
+    "dra": "8"
+   },
+   "readability": {
+    "words": 58,
+    "sentences": 11,
+    "perSentence": 5.3,
+    "syllablesPerWord": 1.26,
+    "unfamiliar": 13.8,
+    "fk": 1.3,
+    "spache": 2.43
+   },
+   "credits": {
+    "book": "Pehelwaan Ji",
+    "bookId": "sw-0010",
+    "author": [
+     "Sanjiv Jaiswal 'Sanjay'"
+    ],
+    "illustration": [
+     "Ajit Narayan"
+    ],
+    "translation": [
+     "Manisha Chaudhry"
+    ],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/60-pehelwaan-ji",
+    "pages": [
+     1,
+     10
     ],
     "adapted": true,
     "namesChanged": true
@@ -571,9 +623,9 @@
    "id": "fs-sw-0053-p1-v2",
    "step": 1.3,
    "title": "The Moon and The Cap",
-   "text": "All of us went to the Dasara fair.\n\nPapa bought Charlie fancy glasses. Mother bought me a bright blue cap. The baby got sugar candy.\n\nOn the way home, a very strong wind came.\n\nIt blew my cap away.\n\nMy cap got stuck on a branch of the old Pipal tree.\n\nI cried a lot.",
-   "wordCount": 55,
-   "sha": "cc9534892dd8a075",
+   "text": "All of us went to the county fair.\n\nPapa bought Charlie fancy glasses. Mother bought me a bright blue cap. The baby got sugar candy.\n\nOn the way home, a very strong wind came.\n\nIt blew my cap away.\n\nMy cap got stuck on a branch of the old oak tree.\n\nI cried a lot. And I did not eat my dinner.\n\nLater that night, the moon came up.",
+   "wordCount": 69,
+   "sha": "93d308424ae7eae1",
    "levels": {
     "grade": 1.3,
     "fp": "G",
@@ -582,13 +634,13 @@
     "dra": "8"
    },
    "readability": {
-    "words": 55,
-    "sentences": 8,
+    "words": 69,
+    "sentences": 10,
     "perSentence": 6.9,
-    "syllablesPerWord": 1.22,
-    "unfamiliar": 10.9,
-    "fk": 1.5,
-    "spache": 2.39
+    "syllablesPerWord": 1.17,
+    "unfamiliar": 13,
+    "fk": 1,
+    "spache": 2.56
    },
    "credits": {
     "book": "The Moon and The Cap",
@@ -608,56 +660,7 @@
     "sourceUrl": "https://storyweaver.org.in/stories/234-the-moon-and-the-cap",
     "pages": [
      1,
-     5
-    ],
-    "adapted": true,
-    "namesChanged": true
-   }
-  },
-  {
-   "id": "fs-sw-0063-p1-v2",
-   "step": 1.3,
-   "title": "Playtime",
-   "text": "The little elephant's name was Gus. He was as round as a drum. The little rabbit was called Toby. He looked like a ball of cotton.\n\nThey played together.\n\nOne day, Gus said, “Let's play a new game today.”\n\n“You sit down. I'll land on your back in one flying leap,” said Toby. Gus sat down. Toby took a mighty leap.",
-   "wordCount": 61,
-   "sha": "b33eb70e17ee39c9",
-   "levels": {
-    "grade": 1.3,
-    "fp": "G",
-    "lexile": "360L",
-    "atos": "1.3",
-    "dra": "8"
-   },
-   "readability": {
-    "words": 61,
-    "sentences": 10,
-    "perSentence": 6.1,
-    "syllablesPerWord": 1.25,
-    "unfamiliar": 11.5,
-    "fk": 1.5,
-    "spache": 2.34
-   },
-   "credits": {
-    "book": "Playtime",
-    "bookId": "sw-0063",
-    "author": [
-     "Sanjiv Jaiswal 'Sanjay'"
-    ],
-    "illustration": [
-     "Ajit Narayan"
-    ],
-    "translation": [
-     "Manisha Chaudhry"
-    ],
-    "publisher": "Pratham Books",
-    "platform": "StoryWeaver",
-    "license": "cc-by-4.0",
-    "licenseName": "CC BY 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "sourceUrl": "https://storyweaver.org.in/stories/335-khel-khel-mein",
-    "pages": [
-     1,
-     3
+     6
     ],
     "adapted": true,
     "namesChanged": true
@@ -667,9 +670,9 @@
    "id": "fs-sw-0005-p1-v2",
    "step": 1.45,
    "title": "Not Now, Not Now!",
-   "text": "I asked Grandma, “May I please have some laddoos?”\n\n“Not now, beta, maybe tomorrow.”\n\nBut I did not want to wait till tomorrow.\n\nI asked Grandpa, “May I go out to play with my friends?”\n\n“Not now, beta. Maybe after your nap?”But I did not want to wait till after my nap.\n\nI asked Mom, “May I wear these new clothes?”\n\n“Not now, beta, you can wear them when we go out.”",
+   "text": "I asked Grandma, “May I please have some cookies?”\n\n“Not now, honey, maybe tomorrow.”\n\nBut I did not want to wait till tomorrow.\n\nI asked Grandpa, “May I go out to play with my friends?”\n\n“Not now, honey. Maybe after your nap?”But I did not want to wait till after my nap.\n\nI asked Mom, “May I wear these new clothes?”\n\n“Not now, honey, you can wear them when we go out.”",
    "wordCount": 72,
-   "sha": "a9a478f6c883169c",
+   "sha": "0bf4464d82c2d49c",
    "levels": {
     "grade": 1.5,
     "fp": "H",
@@ -711,60 +714,59 @@
    }
   },
   {
-   "id": "fs-sw-0101-p1-v2",
+   "id": "fs-sw-0047-p1-v2",
    "step": 1.45,
-   "title": "Flying High",
-   "text": "Mother's song was soft and sweet.\n\nChandu was listening to it. Chandu fell asleep.\n\nIn his dream, he was flying.\n\nFlying, flying into a garden. Look! A butterfly, so pretty.\n\nThe butterfly said, “Well, hello! How are you?”\n\n“Fine, thank you,” Chandu replied.\n\nChandu flew a bit higher. Flying, flying. He flew into a sparrow.",
-   "wordCount": 55,
-   "sha": "0f5192b6cd558c0f",
+   "title": "Bella and Bubbly",
+   "text": "Bella loves to play with butterflies...\n\n...and with birds.\n\nShe loves to play with paper boats.\n\nShe also likes to make sand castles.\n\nWhen Bella goes back home,\n\nher mother asks her to clean up.\n\nBut she refuses.\n\n\"I hate soaps!\" she screams.\n\nOne night, she has a dream.\n\nThe germs are all around her castle, and are attacking her.",
+   "wordCount": 60,
+   "sha": "13657b5833579783",
    "levels": {
-    "grade": 1.4,
+    "grade": 1.5,
     "fp": "H",
-    "lexile": "380L",
-    "atos": "1.4",
+    "lexile": "400L",
+    "atos": "1.5",
     "dra": "10"
    },
    "readability": {
-    "words": 55,
-    "sentences": 13,
-    "perSentence": 4.2,
-    "syllablesPerWord": 1.36,
-    "unfamiliar": 12.7,
-    "fk": 2.2,
-    "spache": 2.21
+    "words": 60,
+    "sentences": 11,
+    "perSentence": 5.5,
+    "syllablesPerWord": 1.22,
+    "unfamiliar": 16.7,
+    "fk": 0.9,
+    "spache": 2.69
    },
    "credits": {
-    "book": "Flying High",
-    "bookId": "sw-0101",
+    "book": "Bunty and Bubbly",
+    "bookId": "sw-0047",
     "author": [
-     "Vidya Tiware"
+     "Sorit Gupto"
     ],
     "illustration": [
-     "Rijuta Ghate"
+     "Sorit Gupto"
     ],
-    "translation": [
-     "Rohini Nilekani"
-    ],
+    "translation": [],
     "publisher": "Pratham Books",
     "platform": "StoryWeaver",
     "license": "cc-by-4.0",
     "licenseName": "CC BY 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "sourceUrl": "https://storyweaver.org.in/stories/838-tarangat-tarangat",
+    "sourceUrl": "https://storyweaver.org.in/stories/202-bunty-and-bubbly",
     "pages": [
      1,
-     3
+     7
     ],
-    "adapted": true
+    "adapted": true,
+    "namesChanged": true
    }
   },
   {
    "id": "fs-sw-0048-p1-v2",
    "step": 1.6,
    "title": "My Home",
-   "text": "This is my home.\n\nI live here with my whole family.\n\nWe take off our shoes and chappals here.\n\nThis is where we wash our face and hands.\n\nI hang my clothes on the hook.\n\nMy grandfather keeps his stick in the corner.\n\nWe also keep our mats there.\n\nMy father keeps his motorcycle outside.",
+   "text": "This is my home.\n\nI live here with my whole family.\n\nWe take off our shoes and sandals here.\n\nThis is where we wash our face and hands.\n\nI hang my clothes on the hook.\n\nMy grandfather keeps his stick in the corner.\n\nWe also keep our mats there.\n\nMy father keeps his motorcycle outside.",
    "wordCount": 55,
-   "sha": "9c0ed5828b5b23a7",
+   "sha": "1e286a77f450e3b2",
    "levels": {
     "grade": 1.6,
     "fp": "I",
@@ -803,13 +805,14 @@
      1,
      8
     ],
-    "adapted": true
+    "adapted": true,
+    "namesChanged": true
    }
   },
   {
    "id": "fs-sw-0112-p1-v2",
    "step": 1.6,
-   "title": "Finn's Funny Chappals",
+   "title": "Finn's Funny Sandals",
    "text": "Finn is always late. Or not where he is supposed to be.\n\n“Why does your teacher say you're always late for school, Finn?” asks his father. “You leave home quite early.”\n\n“I can't help it, Dad,” Finn says.\n\nHis mother wants to know why he is sitting in front of the TV every evening instead of playing with the other children.\n\n“I can't help it, Mom,” says Finn.",
    "wordCount": 68,
    "sha": "cd5c825d704fea78",
@@ -902,12 +905,12 @@
    }
   },
   {
-   "id": "fs-sw-0119-p1-v2",
+   "id": "fs-sw-0137-p1-v2",
    "step": 1.8,
-   "title": "Mister Muscles Plays Cricket",
-   "text": "Mister Muscles exercised every day.\n\nOne day, he wanted to be a player. He went to the field and said to the children, “I want to play with you.”\n\nThe children were scared of him. So they could not say no to him!\n\nWhen Brutus kicked the ball it almost burst. When he kicked it again, the goalkeeper went flying!\n\nThe children did not know what to do.\n\nGabe said, “Mister Muscles, let us play cricket.”\n\nMister Muscles said, “Yes, but I will bat first.”",
-   "wordCount": 85,
-   "sha": "a124a59ee7c92394",
+   "title": "Spot and Spike",
+   "text": "\"You are such a boring, ordinary circle,\" said Spike to Spot, as he bit into the cake. \"Look at me. I'm strong, sharp and poky. I can make you cry!\"\n\n\"Eeeeeee! Spikes!\" shrieked Spot.\n\n\"Yes, aren't I scary?\" said Spike.\n\n\"Not you! Look there. S... S... Spikier... stronger... sharper... pokier... teeth... shark swimming this way!\"\n\n\"Shark?\" yelped Spike, looking out into the sea.\n\nSpot quickly pulled out her red gel tube. \"Hee hee. Boring spots coming up,\" sniggered Spot.",
+   "wordCount": 79,
+   "sha": "3b6e31052e75dfec",
    "levels": {
     "grade": 1.8,
     "fp": "J",
@@ -916,35 +919,79 @@
     "dra": "14"
    },
    "readability": {
-    "words": 85,
-    "sentences": 10,
-    "perSentence": 8.5,
-    "syllablesPerWord": 1.24,
-    "unfamiliar": 9.4,
-    "fk": 2.3,
-    "spache": 2.46
+    "words": 79,
+    "sentences": 24,
+    "perSentence": 3.3,
+    "syllablesPerWord": 1.3,
+    "unfamiliar": 21.5,
+    "fk": 1.1,
+    "spache": 2.82
    },
    "credits": {
-    "book": "Pehelwaan ji Plays Cricket",
-    "bookId": "sw-0119",
+    "book": "Spot and Spike",
+    "bookId": "sw-0137",
     "author": [
-     "Sanjiv Jaiswal 'Sanjay'"
+     "Natasha Sharma"
     ],
     "illustration": [
-     "Ajit Narayan"
+     "Archana Sreenivasan"
     ],
-    "translation": [
-     "Manisha Chaudhry"
-    ],
+    "translation": [],
     "publisher": "Pratham Books",
     "platform": "StoryWeaver",
     "license": "cc-by-4.0",
     "licenseName": "CC BY 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "sourceUrl": "https://storyweaver.org.in/stories/996-pehalwan-ji-ka-khel",
+    "sourceUrl": "https://storyweaver.org.in/stories/1233-spot-and-spike",
     "pages": [
      1,
-     5
+     3
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-sw-0129-p1-v2",
+   "step": 2,
+   "title": "Naughty Dog",
+   "text": "We are a family of four. I follow Chip everywhere.\n\nI have to look after Chip. You see, I am older than him.\n\nSometimes Chip is careless. It is my duty to guard the house.\n\nWe do everything together. We work together.\n\nWe play together.\n\nWe even share Mom's scolding.\n\nWhen Chip is at school I help Mom. I keep the crows away from the crackers.\n\nToday Chip will be my teacher.",
+   "wordCount": 72,
+   "sha": "5a25528ad6918213",
+   "levels": {
+    "grade": 2,
+    "fp": "K",
+    "lexile": "500L",
+    "atos": "2.0",
+    "dra": "18"
+   },
+   "readability": {
+    "words": 72,
+    "sentences": 13,
+    "perSentence": 5.5,
+    "syllablesPerWord": 1.39,
+    "unfamiliar": 12.5,
+    "fk": 3,
+    "spache": 2.35
+   },
+   "credits": {
+    "book": "Naughty Dog",
+    "bookId": "sw-0129",
+    "author": [
+     "Kanchan Bannerjee"
+    ],
+    "illustration": [
+     "Deepa Balsavar"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/1067-naughty-dog",
+    "pages": [
+     1,
+     8
     ],
     "adapted": true,
     "namesChanged": true
@@ -1000,52 +1047,6 @@
    }
   },
   {
-   "id": "fs-sw-0185-p1-v2",
-   "step": 2,
-   "title": "The Surprise",
-   "text": "There were two girls called Sara and Zara. They were twins. They both longed for a merry-go-round because they didn't have one at home. Merry-go-rounds were lots of fun and enjoyable.\n\nThe next day when they were going to school Zara saw something. She went closer to it. She realised that it was a poster. She called Sara and they looked at it. It said there would be a circus with a playground.",
-   "wordCount": 73,
-   "sha": "aec0842621c922ac",
-   "levels": {
-    "grade": 2,
-    "fp": "K",
-    "lexile": "500L",
-    "atos": "2.0",
-    "dra": "18"
-   },
-   "readability": {
-    "words": 77,
-    "sentences": 9,
-    "perSentence": 8.6,
-    "syllablesPerWord": 1.25,
-    "unfamiliar": 10.4,
-    "fk": 2.5,
-    "spache": 2.55
-   },
-   "credits": {
-    "book": "The Surprise",
-    "bookId": "sw-0185",
-    "author": [
-     "Ad Sarin"
-    ],
-    "illustration": [
-     "Ad Sarin"
-    ],
-    "translation": [],
-    "publisher": "Pratham Books",
-    "platform": "StoryWeaver",
-    "license": "cc-by-4.0",
-    "licenseName": "CC BY 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "sourceUrl": "https://storyweaver.org.in/stories/2113-the-surprise",
-    "pages": [
-     1,
-     2
-    ],
-    "adapted": true
-   }
-  },
-  {
    "id": "fs-sw-0008-p1-v2",
    "step": 2.3,
    "title": "\"My fish!\" \"No, my fish!\"",
@@ -1093,12 +1094,12 @@
    }
   },
   {
-   "id": "fs-sw-0010-p1-v2",
+   "id": "fs-sw-0113-p1-v2",
    "step": 2.3,
-   "title": "Mister Muscles",
-   "text": "Mister Muscles!\n\nHe drinks ten litres of milk everyday.\n\nHe eats fifty rotis.\n\nHe lifts weights of a hundred kilos.\n\nHe walks with a swagger.\n\nHe orders all the children about.\n\nOne day, Gabe said, “Will you wrestle with me?”\n\nMister Muscles laughed. And then agreed.\n\nBoth of them slapped their thighs!\n\nMister Muscles caught hold of Gabe.\n\nGabe tickled him in the stomach.\n\nHee...Heee...Heeee... Mister Muscles jumped!\n\nAs Gabe tickled him, Mister Muscles began to dance.",
-   "wordCount": 77,
-   "sha": "0fe443926f1a63d3",
+   "title": "Topsy Turvy",
+   "text": "I do not know why I woke up very early today\n\nSoon I saw that it was a strange new day!\n\nNothing at all was as it really should be\n\nAnd I could hear someone shouting loudly at me!\n\nOur cot had climbed right up the wall\n\nAnd my little clock had grown very tall!\n\nOur umbrella was twirling madly round and round\n\nMy red and blue cap was making a clicking sound!",
+   "wordCount": 73,
+   "sha": "986bfd42c0e507ed",
    "levels": {
     "grade": 2.3,
     "fp": "L",
@@ -1107,83 +1108,35 @@
     "dra": "20"
    },
    "readability": {
-    "words": 79,
-    "sentences": 15,
-    "perSentence": 5.3,
-    "syllablesPerWord": 1.35,
-    "unfamiliar": 17.7,
+    "words": 73,
+    "sentences": 8,
+    "perSentence": 9.1,
+    "syllablesPerWord": 1.22,
+    "unfamiliar": 12.3,
     "fk": 2.4,
-    "spache": 2.75
+    "spache": 2.77
    },
    "credits": {
-    "book": "Pehelwaan Ji",
-    "bookId": "sw-0010",
+    "book": "Topsy Turvy",
+    "bookId": "sw-0113",
     "author": [
-     "Sanjiv Jaiswal 'Sanjay'"
+     "Rohini Nilekani"
     ],
     "illustration": [
-     "Ajit Narayan"
+     "Angie & Upesh"
     ],
     "translation": [
-     "Manisha Chaudhry"
+     "Rohini Nilekani"
     ],
     "publisher": "Pratham Books",
     "platform": "StoryWeaver",
     "license": "cc-by-4.0",
     "licenseName": "CC BY 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "sourceUrl": "https://storyweaver.org.in/stories/60-pehelwaan-ji",
+    "sourceUrl": "https://storyweaver.org.in/stories/956-ulat-paalat",
     "pages": [
      1,
-     13
-    ],
-    "adapted": true,
-    "namesChanged": true
-   }
-  },
-  {
-   "id": "fs-sw-0017-p1-v2",
-   "step": 2.6,
-   "title": "Peacocks and Pakodas!",
-   "text": "I can see big, black clouds in the sky and I can hear BADABOOM, the roll of thunder.\n\nThe monsoon is here. It is called Varsha Ritu in Sanskrit. I love the smell of wet earth. After a long hot summer, the soil also loves the first raindrops I think.\n\nThe rain makes beautiful patterns on the ground. My uncle has kept big drums in some places to save rain water. The rain water from the terrace comes and falls into these drums. So I call them waterfalls!",
-   "wordCount": 88,
-   "sha": "04f6ad449d177cb1",
-   "levels": {
-    "grade": 2.6,
-    "fp": "M",
-    "lexile": "590L",
-    "atos": "2.6",
-    "dra": "24"
-   },
-   "readability": {
-    "words": 88,
-    "sentences": 9,
-    "perSentence": 9.8,
-    "syllablesPerWord": 1.26,
-    "unfamiliar": 10.2,
-    "fk": 3.1,
-    "spache": 2.68
-   },
-   "credits": {
-    "book": "Peacocks and Pakodas!",
-    "bookId": "sw-0017",
-    "author": [
-     "Mala Kumar",
-     "Manisha Chaudhry"
-    ],
-    "illustration": [
-     "Priya Kuriyan"
-    ],
-    "translation": [],
-    "publisher": "Pratham Books",
-    "platform": "StoryWeaver",
-    "license": "cc-by-4.0",
-    "licenseName": "CC BY 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "sourceUrl": "https://storyweaver.org.in/stories/89-peacocks-and-pakodas",
-    "pages": [
-     1,
-     2
+     4
     ],
     "adapted": true
    }
@@ -1192,9 +1145,9 @@
    "id": "fs-sw-0034-p1-v2",
    "step": 2.6,
    "title": "Leo Goes to the Circus",
-   "text": "Grandma and Grandpa take Leo to see Jumbo-Bumbo Circus.\n\n“This is going to be fun!” he tells them. Leo is happy to see the tightrope walkers, the acrobats, the jugglers, and the funny red-nosed clown.\n\n“Wow!” says Leo, again and again.\n\nThat night Leo dreams of having his own circus. Next morning he invites Mummy, Daddy, Grandma and Grandpa to ‘Leo Circus'. Leo the tightrope walker, plans to walk on a high rope.\n\n“This might be unsafe Leo. You may fall down,” warns Mummy.",
+   "text": "Grandma and Grandpa take Leo to see Jumbo-Bumbo Circus.\n\n“This is going to be fun!” he tells them. Leo is happy to see the tightrope walkers, the acrobats, the jugglers, and the funny red-nosed clown.\n\n“Wow!” says Leo, again and again.\n\nThat night Leo dreams of having his own circus. Next morning he invites Mommy, Daddy, Grandma and Grandpa to ‘Leo Circus'. Leo the tightrope walker, plans to walk on a high rope.\n\n“This might be unsafe Leo. You may fall down,” warns Mommy.",
    "wordCount": 84,
-   "sha": "0a30a4a9178499f3",
+   "sha": "74ab9786464b090f",
    "levels": {
     "grade": 2.6,
     "fp": "M",
@@ -1227,6 +1180,53 @@
     "licenseName": "CC BY 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
     "sourceUrl": "https://storyweaver.org.in/stories/163-veeru-goes-to-the-circus",
+    "pages": [
+     1,
+     2
+    ],
+    "adapted": true,
+    "namesChanged": true
+   }
+  },
+  {
+   "id": "fs-sw-0096-p1-v2",
+   "step": 2.6,
+   "title": "Sarah Goes Shopping",
+   "text": "Mom had just begun to make some pudding for Sarah's birthday when she found that there was no flour.\n\n“Will you please run down to that shop and buy some flour, dear?” said Mom pointing to the shop at the corner of the street, and gave her some money.\n\n“Here are twelve dollars. Ask for half a pound of flour. Take Rusty with you, and don't talk to any strangers on the way,” she said.\n\n“And don't go climbing trees,” she added as Sarah set out with Rusty to buy half a pound of flour.\n\nIt was a pleasant February day.",
+   "wordCount": 101,
+   "sha": "cf9c5d196d2d20dc",
+   "levels": {
+    "grade": 2.6,
+    "fp": "M",
+    "lexile": "590L",
+    "atos": "2.6",
+    "dra": "24"
+   },
+   "readability": {
+    "words": 101,
+    "sentences": 8,
+    "perSentence": 12.6,
+    "syllablesPerWord": 1.16,
+    "unfamiliar": 6.9,
+    "fk": 3,
+    "spache": 2.75
+   },
+   "credits": {
+    "book": "Samira Goes Shopping",
+    "bookId": "sw-0096",
+    "author": [
+     "Bharati Jagannathan"
+    ],
+    "illustration": [
+     "Preeti Krishnamurthy"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/776-samira-goes-shopping",
     "pages": [
      1,
      2
@@ -1283,12 +1283,12 @@
    }
   },
   {
-   "id": "fs-sw-0148-p1-v2",
+   "id": "fs-sw-0149-p1-v2",
    "step": 3,
-   "title": "BooBoo sings for Henry",
-   "text": "One day Henry wanted to play. Henry is a small baby and cannot talk. So he started crying. His Mommy heard him cry and thought of something to make Henry laugh. So she called the BooBoo Bear!\n\nThe BooBoo bear was a jolly golly lolly-loving bear! So Henry's Mommy gave him a lolly and asked him to meet Henry. BooBoo laughed and went to meet little Henry! He carried MushyMushy, his pet mushroom with him.\n\n\"VIHAAN, look!\" said BooBoo. \"Meet my lushy wushy MushyMushy!\" BooBoo threw MushyMushy in the air as Henry looked.\n\nBoinggggg! Zoinnggggg!",
-   "wordCount": 95,
-   "sha": "9e1399af066fe6d6",
+   "title": "Where is Gogo?",
+   "text": "Toto loved animals. He worked in a zoo.\n\nOne day he saw that Gogo, the gorilla's cage was empty.\n\nToto was shocked. He set off to find him.\n\nGogo must have run towards the jungle, thought Toto.\n\nHe looked behind every bush and tree.\n\nThe animals in the forest watched Toto.\n\nBut Toto could not find Gogo anywhere.\n\nToto whipped out his field glasses.\n\nHe scanned the area across the river.\n\nWas Gogo on the other side?\n\nGogo was not to be found.\n\nToto took a deep breath and dived into the river.\n\nWhat if Gogo was holding his breath and hiding underwater?",
+   "wordCount": 103,
+   "sha": "9ad0dda507d55034",
    "levels": {
     "grade": 3,
     "fp": "N",
@@ -1297,13 +1297,63 @@
     "dra": "30"
    },
    "readability": {
-    "words": 96,
+    "words": 103,
     "sentences": 15,
-    "perSentence": 6.4,
+    "perSentence": 6.9,
+    "syllablesPerWord": 1.38,
+    "unfamiliar": 16.5,
+    "fk": 3.4,
+    "spache": 2.84
+   },
+   "credits": {
+    "book": "Where is Gogo?",
+    "bookId": "sw-0149",
+    "author": [
+     "Mala Kumar",
+     "Manisha Chaudhry"
+    ],
+    "illustration": [
+     "Soumya Menon"
+    ],
+    "translation": [
+     "Mala Kumar",
+     "Manisha Chaudhry"
+    ],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/1589-kahan-gaya-gogo",
+    "pages": [
+     1,
+     4
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-sw-0148-p1-v2",
+   "step": 3.3,
+   "title": "BooBoo sings for Henry",
+   "text": "One day Henry wanted to play. Henry is a small baby and cannot talk. So he started crying. His Mommy heard him cry and thought of something to make Henry laugh. So she called the BooBoo Bear!\n\nThe BooBoo bear was a jolly golly lolly-loving bear! So Henry's Mommy gave him a lolly and asked him to meet Henry. BooBoo laughed and went to meet little Henry! He carried MushyMushy, his pet mushroom with him.\n\n\"HENRY, look!\" said BooBoo. \"Meet my lushy wushy MushyMushy!\" BooBoo threw MushyMushy in the air as Henry looked.",
+   "wordCount": 93,
+   "sha": "c1586cac9afa91fc",
+   "levels": {
+    "grade": 3.3,
+    "fp": "O",
+    "lexile": "680L",
+    "atos": "3.3",
+    "dra": "34"
+   },
+   "readability": {
+    "words": 94,
+    "sentences": 13,
+    "perSentence": 7.2,
     "syllablesPerWord": 1.41,
-    "unfamiliar": 15.6,
-    "fk": 3.5,
-    "spache": 2.71
+    "unfamiliar": 12.8,
+    "fk": 3.9,
+    "spache": 2.58
    },
    "credits": {
     "book": "BooBoo sings for Vihaan",
@@ -1323,7 +1373,7 @@
     "sourceUrl": "https://storyweaver.org.in/stories/1583-booboo-sings-for-vihaan",
     "pages": [
      1,
-     4
+     3
     ],
     "adapted": true,
     "namesChanged": true
@@ -1380,106 +1430,12 @@
    }
   },
   {
-   "id": "fs-sw-0332-p1-v2",
-   "step": 3.3,
-   "title": "Oh the Way We Ran, in the Fish Rain",
-   "text": "Dark clouds gathered over the hills as Akira was leaving home on a windy day.\n\n\"Don't forget to get our umbrella from Gary's shop. It looks like it's going to rain,\" said Akira's father. But just as Akira and Zero - her pet cat - started to walk towards the rusty old bridge, it began to rain...\n\n... FISH!\n\nAn endless stream of fish was falling from the sky.\n\nThin fish, fat fish, blue fish, golden fish, upside down fish, slanting fish - oh, hundreds and hundreds of falling fish!\n\nBut Akira couldn't be late. So they ran and ran, in the fish rain.\n\nAcross Ken's fields they sprang, with the wind howling in their ears and a strong fishy smell tickling their noses.\n\nBut they couldn't be late. So they ran and ran, in the fish rain...",
-   "wordCount": 134,
-   "sha": "61469f0cadd52c47",
-   "levels": {
-    "grade": 3.3,
-    "fp": "O",
-    "lexile": "680L",
-    "atos": "3.3",
-    "dra": "34"
-   },
-   "readability": {
-    "words": 134,
-    "sentences": 12,
-    "perSentence": 11.2,
-    "syllablesPerWord": 1.25,
-    "unfamiliar": 11.9,
-    "fk": 3.5,
-    "spache": 2.99
-   },
-   "credits": {
-    "book": "Oh the Way We Ran, in the Fish Rain",
-    "bookId": "sw-0332",
-    "author": [
-     "Yamini"
-    ],
-    "illustration": [
-     "Manjari Chakravarti"
-    ],
-    "translation": [],
-    "publisher": "Pratham Books",
-    "platform": "StoryWeaver",
-    "license": "cc-by-4.0",
-    "licenseName": "CC BY 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "sourceUrl": "https://storyweaver.org.in/stories/3979-oh-the-way-we-ran-in-the-fish-rain",
-    "pages": [
-     1,
-     3
-    ],
-    "adapted": true,
-    "namesChanged": true
-   }
-  },
-  {
-   "id": "fs-sw-0096-p1-v2",
-   "step": 3.6,
-   "title": "Sarah Goes Shopping",
-   "text": "Mom had just begun to make some halwa for Sarah's birthday when she found that there was no sooji.\n\n“Will you please run down to that shop and buy some sooji, dear?” said Mom pointing to the shop at the corner of the street, and gave her some money.\n\n“Here are twelve rupees. Ask for half a kilo of sooji. Take Rusty with you, and don't talk to any strangers on the way,” she said.\n\n“And don't go climbing trees,” she added as Sarah set out with Rusty to buy half a kilo of sooji.\n\nIt was a pleasant February day. Sarah sang, “Tra la la la la,” as she skipped along.",
-   "wordCount": 112,
-   "sha": "12a26f1e4cca8d93",
-   "levels": {
-    "grade": 3.6,
-    "fp": "P",
-    "lexile": "710L",
-    "atos": "3.6",
-    "dra": "38"
-   },
-   "readability": {
-    "words": 112,
-    "sentences": 9,
-    "perSentence": 12.4,
-    "syllablesPerWord": 1.21,
-    "unfamiliar": 12.5,
-    "fk": 3.6,
-    "spache": 3.19
-   },
-   "credits": {
-    "book": "Samira Goes Shopping",
-    "bookId": "sw-0096",
-    "author": [
-     "Bharati Jagannathan"
-    ],
-    "illustration": [
-     "Preeti Krishnamurthy"
-    ],
-    "translation": [],
-    "publisher": "Pratham Books",
-    "platform": "StoryWeaver",
-    "license": "cc-by-4.0",
-    "licenseName": "CC BY 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "sourceUrl": "https://storyweaver.org.in/stories/776-samira-goes-shopping",
-    "pages": [
-     1,
-     2
-    ],
-    "adapted": true,
-    "namesChanged": true
-   }
-  },
-  {
    "id": "fs-sw-0135-p1-v2",
    "step": 3.6,
    "title": "Singing in the Rain",
-   "text": "Uncle Steve lived in a village called Brookfield. Brookfield was famous all over Rajasthan for its singers. No celebration was complete without Uncle Steve's sweet songs.\n\nToday he had been invited to village Lakeview.\n\nUncle Steve twirled his big moustache and set off.\n\nHe was singing raag Malhar.\n\n... Come to me o rolling clouds...\n\nSuddenly, he heard, dhupp dhupp dhupp dhupp!\n\nWas someone giving a beat to his song?\n\nDanny, the dinosaur came running towards him. Uncle Steve was so happy to see him!\n\nYou don't get such a BIG listener every day!\n\n... Come to me o rolling clouds, shower me with lovely rain!\n\nUncle Steve and Danny sang a duet and did a little jig to keep time.\n\nThe clouds just had to listen to them!\n\nLightning flashed and the wind danced.",
-   "wordCount": 133,
-   "sha": "4644f3f3ef1fdd77",
+   "text": "Uncle Steve lived in a village called Brookfield. Brookfield was famous all over Texas for its singers. No celebration was complete without Uncle Steve's sweet songs.\n\nToday he had been invited to village Lakeview.\n\nUncle Steve twirled his big moustache and set off.\n\nHe was singing rain songs.\n\n... Come to me o rolling clouds...\n\nSuddenly, he heard, thump thump thump thump!\n\nWas someone giving a beat to his song?\n\nDanny, the dinosaur came running towards him. Uncle Steve was so happy to see him!\n\nYou don't get such a BIG listener every day!\n\n... Come to me o rolling clouds, shower me with lovely rain!\n\nUncle Steve and Danny sang a duet and did a little jig to keep time.\n\nThe clouds just had to listen to them!",
+   "wordCount": 127,
+   "sha": "577f3e48a5a67fea",
    "levels": {
     "grade": 3.6,
     "fp": "P",
@@ -1488,13 +1444,13 @@
     "dra": "38"
    },
    "readability": {
-    "words": 133,
-    "sentences": 16,
-    "perSentence": 8.3,
+    "words": 127,
+    "sentences": 15,
+    "perSentence": 8.5,
     "syllablesPerWord": 1.38,
-    "unfamiliar": 15,
+    "unfamiliar": 13.4,
     "fk": 4,
-    "spache": 2.9
+    "spache": 2.78
    },
    "credits": {
     "book": "Singing in the Rain",
@@ -1522,6 +1478,52 @@
     ],
     "adapted": true,
     "namesChanged": true
+   }
+  },
+  {
+   "id": "fs-sw-0310-p1-v2",
+   "step": 3.6,
+   "title": "The Moon and the Stars",
+   "text": "The moon and the stars were very good friends. After Mr. Sun would go home in the evening, they would all come out to play in the night's sky and light up the whole world with their sparkle!\n\nThe stars would slide on the moon, dance around him and play hide and seek. This would go late into the wee hours after midnight.\n\nIt was indeed a beautiful and celestial sight - The midnight sky, the silver moon with its cool golden beam and the sparkling stars. The children down below, enjoyed viewing the magical playground above.\n\nOne night Mr. Moon slept in as he was feeling tired and was not in the mood to play. But the stars came out on time and began to call out to Mr. Moon.",
+   "wordCount": 130,
+   "sha": "225ef453b61c2a20",
+   "levels": {
+    "grade": 3.6,
+    "fp": "P",
+    "lexile": "710L",
+    "atos": "3.6",
+    "dra": "38"
+   },
+   "readability": {
+    "words": 130,
+    "sentences": 11,
+    "perSentence": 11.8,
+    "syllablesPerWord": 1.24,
+    "unfamiliar": 13.8,
+    "fk": 3.6,
+    "spache": 3.22
+   },
+   "credits": {
+    "book": "The Moon and the Stars",
+    "bookId": "sw-0310",
+    "author": [
+     "Nidhi Jha"
+    ],
+    "illustration": [
+     "Nidhi Jha"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/3744-the-moon-and-the-stars",
+    "pages": [
+     1,
+     3
+    ],
+    "adapted": true
    }
   },
   {
@@ -1573,12 +1575,12 @@
    }
   },
   {
-   "id": "fs-sw-0432-p1-v2",
+   "id": "fs-sw-0332-p1-v2",
    "step": 4,
-   "title": "Daddy's Mo",
-   "text": "Ella likes many things about Daddy. She likes the bright paper lanterns he makes, the crisp onion pakodas he fries and the cute tortoise he makes out of paper. Besides, he climbs the stairs with a hop, and wrestles with Uncle for fun. When guests come over, he always makes them laugh.\n\nElla likes all these things about Daddy.\n\nBut do you know what Ella likes most of all? Daddy's moustache!\n\nEvery morning as Daddy shaves, Ella sits by and watches him carefully.\n\nDaddy holds his tiny pair of scissors between his two fingers, and with a snip-snip-snip he trims his moustache. Ella says, “Now a little to the left...now a bit to the right...no no, Daddy! Don't make your moustache small! I won't talk to you if you do!”",
-   "wordCount": 130,
-   "sha": "48f4e1cf863a7d95",
+   "title": "Oh the Way We Ran, in the Fish Rain",
+   "text": "Dark clouds gathered over the hills as Akira was leaving home on a windy day.\n\n\"Don't forget to get our umbrella from Gary's shop. It looks like it's going to rain,\" said Akira's father. But just as Akira and Zero - her pet cat - started to walk towards the rusty old bridge, it began to rain...\n\n... FISH!\n\nAn endless stream of fish was falling from the sky.\n\nThin fish, fat fish, blue fish, golden fish, upside down fish, slanting fish - oh, hundreds and hundreds of falling fish!\n\nBut Akira couldn't be late. So they ran and ran, in the fish rain.\n\nAcross Ken's fields they sprang, with the wind howling in their ears and a strong fishy smell tickling their noses.",
+   "wordCount": 120,
+   "sha": "099c7bb7270d7cc0",
    "levels": {
     "grade": 4,
     "fp": "Q",
@@ -1587,71 +1589,22 @@
     "dra": "40"
    },
    "readability": {
-    "words": 134,
-    "sentences": 12,
-    "perSentence": 11.2,
-    "syllablesPerWord": 1.3,
-    "unfamiliar": 15.7,
+    "words": 120,
+    "sentences": 10,
+    "perSentence": 12,
+    "syllablesPerWord": 1.27,
+    "unfamiliar": 13.3,
     "fk": 4.1,
-    "spache": 3.3
+    "spache": 3.2
    },
    "credits": {
-    "book": "Daddy's Mo",
-    "bookId": "sw-0432",
+    "book": "Oh the Way We Ran, in the Fish Rain",
+    "bookId": "sw-0332",
     "author": [
-     "Madhuri Purandare"
+     "Yamini"
     ],
     "illustration": [
-     "Madhuri Purandare"
-    ],
-    "translation": [
-     "Sai Keskar"
-    ],
-    "publisher": "Pratham Books",
-    "platform": "StoryWeaver",
-    "license": "cc-by-4.0",
-    "licenseName": "CC BY 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "sourceUrl": "https://storyweaver.org.in/stories/132-daddy-s-mo",
-    "pages": [
-     1,
-     2
-    ],
-    "adapted": true,
-    "namesChanged": true
-   }
-  },
-  {
-   "id": "fs-sw-0310-p1-v2",
-   "step": 4.3,
-   "title": "The Moon and the Stars",
-   "text": "The moon and the stars were very good friends. After Mr. Sun would go home in the evening, they would all come out to play in the night's sky and light up the whole world with their sparkle!\n\nThe stars would slide on the moon, dance around him and play hide and seek. This would go late into the wee hours after midnight.\n\nIt was indeed a beautiful and celestial sight - The midnight sky, the silver moon with its cool golden beam and the sparkling stars. The children down below, enjoyed viewing the magical playground above.\n\nOne night Mr. Moon slept in as he was feeling tired and was not in the mood to play.",
-   "wordCount": 115,
-   "sha": "2e66b97efce44faa",
-   "levels": {
-    "grade": 4.3,
-    "fp": "R",
-    "lexile": "780L",
-    "atos": "4.3",
-    "dra": "40"
-   },
-   "readability": {
-    "words": 115,
-    "sentences": 9,
-    "perSentence": 12.8,
-    "syllablesPerWord": 1.26,
-    "unfamiliar": 15.7,
-    "fk": 4.3,
-    "spache": 3.49
-   },
-   "credits": {
-    "book": "The Moon and the Stars",
-    "bookId": "sw-0310",
-    "author": [
-     "Nidhi Jha"
-    ],
-    "illustration": [
-     "Nidhi Jha"
+     "Manjari Chakravarti"
     ],
     "translation": [],
     "publisher": "Pratham Books",
@@ -1659,21 +1612,22 @@
     "license": "cc-by-4.0",
     "licenseName": "CC BY 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "sourceUrl": "https://storyweaver.org.in/stories/3744-the-moon-and-the-stars",
+    "sourceUrl": "https://storyweaver.org.in/stories/3979-oh-the-way-we-ran-in-the-fish-rain",
     "pages": [
      1,
      3
     ],
-    "adapted": true
+    "adapted": true,
+    "namesChanged": true
    }
   },
   {
    "id": "fs-bl-BA6cZZVUjt-p1-v2",
    "step": 4.3,
    "title": "Our Library",
-   "text": "Every morning, when the library door opens…\n\nEthan whooshes to his corner at the far end of the library to find out what trees say to each other.\n\nMary, with her car collection, looks through the latest magazines. She wants to find the fastest sports car ever and become a race car driver.\nAaron loves picture books without words. Unlike words, pictures don’t jump, slip, hop and dance.\n\nDiana, her Mom and Dad make small towers of books. The towers tumble.\nA book falls open. That’s the one they read.\nSadie and Adam bhai have been building a reading table to hold her books on magic, to help her prepare for the magic show at school.\n\nIn the afternoons, the library fills up with laughter, chatter and the jingle of toys. It’s story time!",
+   "text": "Every morning, when the library door opens…\n\nEthan whooshes to his corner at the far end of the library to find out what trees say to each other.\n\nMary, with her car collection, looks through the latest magazines. She wants to find the fastest sports car ever and become a race car driver.\nAaron loves picture books without words. Unlike words, pictures don’t jump, slip, hop and dance.\n\nDiana, her Mom and Dad make small towers of books. The towers tumble.\nA book falls open. That’s the one they read.\nSadie and brother Adam have been building a reading table to hold her books on magic, to help her prepare for the magic show at school.\n\nIn the afternoons, the library fills up with laughter, chatter and the jingle of toys. It’s story time!",
    "wordCount": 134,
-   "sha": "5b2de58331d7ce10",
+   "sha": "4ee6de08d875b2f9",
    "levels": {
     "grade": 4.3,
     "fp": "R",
@@ -1685,10 +1639,10 @@
     "words": 134,
     "sentences": 13,
     "perSentence": 10.3,
-    "syllablesPerWord": 1.35,
-    "unfamiliar": 16.4,
-    "fk": 4.4,
-    "spache": 3.25
+    "syllablesPerWord": 1.36,
+    "unfamiliar": 15.7,
+    "fk": 4.5,
+    "spache": 3.19
    },
    "credits": {
     "book": "Our Library",
@@ -1715,12 +1669,59 @@
    }
   },
   {
+   "id": "fs-bl-i2CfCbcKyG-p1-v2",
+   "step": 4.3,
+   "title": "Searching for the spirit of spring",
+   "text": "The Winter cold had passed. Spring was coming to Nancy’s village. Soon the villagers would gather to celebrate the new season. Nancy looked forward to the Spring festival more than any other day in the year.\n\nOne warm morning, Nancy overheard two village elders talking about the festival.\n“The people of Oakdale have lost their spirit of celebration,” one sighed.\n“How can we have a Spring festival in a village that has forgotten how to celebrate?” asked another.\n\nNancy was worried. “How will the sun shine again unless we sing to wake it from its winter slumber?” she asked herself.\nNancy thought for a long time. “I must find what we have lost,” she decided. “I must go in search of things that will bring back the spirit of celebration to my village.”\n\nNancy walked all day.",
+   "wordCount": 137,
+   "sha": "e0eed9bbae3f4ae9",
+   "levels": {
+    "grade": 4.3,
+    "fp": "R",
+    "lexile": "780L",
+    "atos": "4.3",
+    "dra": "40"
+   },
+   "readability": {
+    "words": 137,
+    "sentences": 15,
+    "perSentence": 9.1,
+    "syllablesPerWord": 1.41,
+    "unfamiliar": 11.7,
+    "fk": 4.6,
+    "spache": 2.72
+   },
+   "credits": {
+    "book": "Searching for the spirit of spring",
+    "bookId": "bl-i2CfCbcKyG",
+    "author": [
+     "Mosa Mahlaba"
+    ],
+    "illustration": [
+     "Selina Masego Morulane"
+    ],
+    "translation": [],
+    "publisher": "Book Dash",
+    "platform": "Bloom Library",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://bloomlibrary.org/book/i2CfCbcKyG",
+    "pages": [
+     1,
+     4
+    ],
+    "adapted": true,
+    "namesChanged": true
+   }
+  },
+  {
    "id": "fs-sw-0159-p1-v2",
    "step": 4.6,
    "title": "The puppy that did not bark!!!",
-   "text": "Rachel was a little girl who lived in a big house with her parents and baby sister.\n\nShe looked out into the garden and thought how wonderful it would be if she had a dog as her pet and play with him in the garden every evening.\n\n\"Mummy, please get me a small puppy,\" she asked her mother.\n\nHer mother said, \"I'm sorry Rachel, it is very difficult to take care of a pup.\"\n\nAs soon as she got up in the morning she begged her father, \"Daddy, please, please get me a pup.\"\n\nHer father said, \"Sure Rachel, as soon as you grow a little older.\"\n\nOne evening on the way back from school, Rachel heard some noise in the bushes near her house.\n\nShe ran towards the noise and found a little brown puppy under the bushes.\n\nRachel was very excited.\n\nShe carefully picked up the small furry bundle and carried it home.\n\nShe kept it in a small box in the garden.\n\nThis was her big secret.\n\nShe named him Brownie.",
+   "text": "Rachel was a little girl who lived in a big house with her parents and baby sister.\n\nShe looked out into the garden and thought how wonderful it would be if she had a dog as her pet and play with him in the garden every evening.\n\n\"Mommy, please get me a small puppy,\" she asked her mother.\n\nHer mother said, \"I'm sorry Rachel, it is very difficult to take care of a pup.\"\n\nAs soon as she got up in the morning she begged her father, \"Daddy, please, please get me a pup.\"\n\nHer father said, \"Sure Rachel, as soon as you grow a little older.\"\n\nOne evening on the way back from school, Rachel heard some noise in the bushes near her house.\n\nShe ran towards the noise and found a little brown puppy under the bushes.\n\nRachel was very excited.\n\nShe carefully picked up the small furry bundle and carried it home.\n\nShe kept it in a small box in the garden.\n\nThis was her big secret.\n\nShe named him Brownie.",
    "wordCount": 174,
-   "sha": "994dc456ebb5307e",
+   "sha": "ed031b04d550de38",
    "levels": {
     "grade": 4.6,
     "fp": "S",
@@ -1814,53 +1815,6 @@
    }
   },
   {
-   "id": "fs-bl-FIUpYo1KL7-p1-v2",
-   "step": 5,
-   "title": "Rita and the Ring of Fire",
-   "text": "Today is a day like no other.\nFor one full minute, the sun will disappear behind the moon.\n\nThere will be a thin ring of fire where a bright golden ball used to be.\nToday, there is a solar eclipse.\n\nRita is an astronomer at the planetarium.\nShe and her friends are very excited about the solar eclipse.\nAfter all, it is a sight nobody should miss.\n\nRita knows many secrets of the universe.\nLike what happens when a billion-year-old star dies.\nAnd how the sun can disappear behind the moon.\n\nRita shows people the best views of stars, planets and distant galaxies.\nSometimes through telescopes. Sometimes from her sky theatre, and sometimes from ancient observatories like the Jantar Mantar.\n\nToday, there are two hundred eclipse glasses on Rita’s table.\nThese glasses must be worn while looking at the ring of fire.",
-   "wordCount": 142,
-   "sha": "d0f2538f9a47520f",
-   "levels": {
-    "grade": 5,
-    "fp": "T",
-    "lexile": "850L",
-    "atos": "5.0",
-    "dra": "50"
-   },
-   "readability": {
-    "words": 144,
-    "sentences": 15,
-    "perSentence": 9.6,
-    "syllablesPerWord": 1.43,
-    "unfamiliar": 12.5,
-    "fk": 5,
-    "spache": 2.85
-   },
-   "credits": {
-    "book": "Rathna and the Ring of Fire",
-    "bookId": "bl-FIUpYo1KL7",
-    "author": [
-     "Nandita Jayaraj"
-    ],
-    "illustration": [
-     "Shivam Choudhary"
-    ],
-    "translation": [],
-    "publisher": "Pratham Books",
-    "platform": "Bloom Library",
-    "license": "cc-by-4.0",
-    "licenseName": "CC BY 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "sourceUrl": "https://bloomlibrary.org/book/FIUpYo1KL7",
-    "pages": [
-     1,
-     6
-    ],
-    "adapted": true,
-    "namesChanged": true
-   }
-  },
-  {
    "id": "fs-cl-aesop-work-and-fair-play-p1-v2",
    "step": 5,
    "title": "Aesop's Fables: Work and Fair Play",
@@ -1906,6 +1860,56 @@
     "pages": [
      1,
      3
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-cl-aesop-lions-wolves-foxes-p4-v2",
+   "step": 5,
+   "title": "Aesop's Fables: Lions, Wolves and Foxes",
+   "text": "The Wolf and the Shepherds.\n\nA Wolf passing by, saw some shepherds in a hut eating for their dinner a haunch of mutton. Approaching them, he said: \"What a clamor you would raise, if I were to do as you are doing!\"\n\nMen are too apt to condemn in others the very things they practice themselves.\n\nThe Fox and the Wood-Cutter.\n\nA Fox, running before the hounds, came across a Wood-cutter felling an oak, and besought him to show him a safe hiding-place. The Wood-cutter advised him to take shelter in his own hut. The Fox crept in, and hid himself in a corner. The Huntsman came up, with his hounds, in a few minutes, and inquired of the Wood-cutter if he had seen the Fox.\n\nHe declared that he had not seen him, and yet pointed, all the time he was speaking, to the hut where the Fox lay hid. The Huntsman took no notice of the signs, but, believing his word, hastened forward in the chase.",
+   "wordCount": 168,
+   "sha": "0fe39a689cc5e1c6",
+   "levels": {
+    "grade": 5,
+    "fp": "T",
+    "lexile": "850L",
+    "atos": "5.0",
+    "dra": "50"
+   },
+   "readability": {
+    "words": 173,
+    "sentences": 11,
+    "perSentence": 15.7,
+    "syllablesPerWord": 1.23,
+    "unfamiliar": 14.5,
+    "fk": 5,
+    "spache": 3.75
+   },
+   "credits": {
+    "book": "Aesop's Fables: Lions, Wolves and Foxes",
+    "bookId": "cl-aesop-lions-wolves-foxes",
+    "author": [
+     "Aesop"
+    ],
+    "illustration": [
+     "Harrison Weir",
+     "John Tenniel",
+     "Ernest Griset"
+    ],
+    "translation": [],
+    "publisher": "",
+    "platform": "Classics",
+    "edition": "Frank F. Lovell & Company, New York",
+    "published": 1884,
+    "license": "public-domain",
+    "licenseName": "Public domain",
+    "licenseUrl": "",
+    "sourceUrl": "https://www.gutenberg.org/ebooks/18732",
+    "pages": [
+     4,
+     6
     ],
     "adapted": true
    }
@@ -2102,52 +2106,6 @@
    }
   },
   {
-   "id": "fs-sw-0200-p1-v2",
-   "step": 6,
-   "title": "The Unusual Rainmaking Duet",
-   "text": "In Rajasthan, there once lived a traditional folklore Singer. He traveled from village to village telling beautiful stories woven into songs. Yet his region never got any rain.\n\nAs he was traveling, he came across a weird skeleton in the desert. It looked like an unusual creature. An idea sparked and he decided to try out his life-giving folklore song to bring it to life.\n\nAs the Singer finished his folk song, a huge Dinosaur came to life. The Dinosaur gently smiled and licked his hand. Soon they became good friends.\n\nThe Dinosaur was overjoyed to hear a story woven into a song. He also wished to learn singing. He asked the Singer to teach him a folklore song.\n\nThe Singer taught the Dinosaur the oldest folk-song about rain. Once the Dinosaur learned it well, then both began singing it together.\n\nThe unusual combination of the Singer and the Dinosaur's song moved the sky so much that rain-bearing clouds gathered with lightning.\n\nDown came the rain drenching the desert with the sky's reward for the duet. The earth and sky rejoiced with renewed happiness along with the villagers. The region enjoyed the first welcome shower after a long time.",
-   "wordCount": 199,
-   "sha": "8d1543168b042206",
-   "levels": {
-    "grade": 6,
-    "fp": "W",
-    "lexile": "930L",
-    "atos": "6.0",
-    "dra": "60"
-   },
-   "readability": {
-    "words": 202,
-    "sentences": 18,
-    "perSentence": 11.2,
-    "syllablesPerWord": 1.46,
-    "unfamiliar": 13.9,
-    "fk": 6,
-    "spache": 3.15
-   },
-   "credits": {
-    "book": "The Unusual Rainmaking Duet",
-    "bookId": "sw-0200",
-    "author": [
-     "Srividya Suryanarayanan"
-    ],
-    "illustration": [
-     "Rajiv Eipe"
-    ],
-    "translation": [],
-    "publisher": "Pratham Books",
-    "platform": "StoryWeaver",
-    "license": "cc-by-4.0",
-    "licenseName": "CC BY 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "sourceUrl": "https://storyweaver.org.in/stories/2325-the-unusual-rainmaking-duet",
-    "pages": [
-     1,
-     7
-    ],
-    "adapted": true
-   }
-  },
-  {
    "id": "fs-sw-0356-p1-v2",
    "step": 6,
    "title": "Life full of dreams",
@@ -2196,6 +2154,54 @@
     ],
     "adapted": true,
     "namesChanged": true
+   }
+  },
+  {
+   "id": "fs-bl-BpsFSHbUOY-p1-v2",
+   "step": 6,
+   "title": "The Hare & the Tortoise (Again!)",
+   "text": "Do you remember the Great Race between the hare and the tortoise? For a long time, no one in the entire animal kingdom could talk about anything but the Great Race and its two contestants.\n\nWe all know that the rabbit was defeated because he was lazy and overconfident. We know that the tortoise won the race because he was slow and steady. The forest animals knew this too, and continued to respect both creatures equally.\n\nEven the two competitors remained friends. The tortoise did not assume airs because he had won, and the hare, realizing he had been defeated fair and square, bore the tortoise no grudge.\n\nMany months passed. The king of the jungle where the hare and the tortoise lived had some important matters to discuss with the king of the neighbouring jungle. But the first king could not leave his jungle just then. He decided, instead, to send the hare and the tortoise to the neighbouring king, as his representatives.\n\n“At least one of you must go to the neighbouring kingdom,” ordered the king, when the hare and the tortoise had presented themselves.\n\n“I want you to discuss certain important matters with the king there, and come back to me with his thoughts on those matters.” “Now go!” he said, as he dismissed them. “And mind, you only have a day to complete the task.”",
+   "wordCount": 229,
+   "sha": "b6e83e1655242b7d",
+   "levels": {
+    "grade": 6,
+    "fp": "W",
+    "lexile": "930L",
+    "atos": "6.0",
+    "dra": "60"
+   },
+   "readability": {
+    "words": 229,
+    "sentences": 16,
+    "perSentence": 14.3,
+    "syllablesPerWord": 1.35,
+    "unfamiliar": 11.8,
+    "fk": 6,
+    "spache": 3.36
+   },
+   "credits": {
+    "book": "The Hare & the Tortoise (Again!)",
+    "bookId": "bl-BpsFSHbUOY",
+    "author": [
+     "Venkatramana Gowda"
+    ],
+    "illustration": [
+     "Padmanabh"
+    ],
+    "translation": [
+     "Divaspathy Hegde"
+    ],
+    "publisher": "Pratham Books",
+    "platform": "Bloom Library",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://bloomlibrary.org/book/BpsFSHbUOY",
+    "pages": [
+     1,
+     6
+    ],
+    "adapted": true
    }
   },
   {
@@ -2289,56 +2295,6 @@
     "sourceUrl": "https://www.gutenberg.org/ebooks/18732",
     "pages": [
      3,
-     5
-    ],
-    "adapted": true
-   }
-  },
-  {
-   "id": "fs-cl-aesop-lions-wolves-foxes-p2-v2",
-   "step": 6.6,
-   "title": "Aesop's Fables: Lions, Wolves and Foxes",
-   "text": "The Lion and the Dolphin.\n\nA Lion, roaming by the sea-shore, saw a Dolphin lift up its head out of the waves, and asked him to contract an alliance with him; saying that of all the animals, they ought to be the best friends, since the one was the king of beasts on the earth, and the other was the sovereign ruler of all the inhabitants of the ocean. The Dolphin gladly consented to this request.\n\nNot long afterwards the Lion had a combat with a wild bull, and called on the Dolphin to help him. The Dolphin, though quite willing to give him assistance, was unable to do so, as he could not by any means reach the land. The Lion abused him as a traitor. The Dolphin replied: \"Nay, my friend, blame not me, but Nature, which, while giving me the sovereignty of the sea, has quite denied me the power of living upon the land.\"\n\nLet every one stick to his own element.\n\nThe Wolf and the Shepherds.\n\nA Wolf passing by, saw some shepherds in a hut eating for their dinner a haunch of mutton. Approaching them, he said: \"What a clamor you would raise, if I were to do as you are doing!\"\n\nMen are too apt to condemn in others the very things they practice themselves.\n\nThe Fox and the Wood-Cutter.\n\nA Fox, running before the hounds, came across a Wood-cutter felling an oak, and besought him to show him a safe hiding-place.",
-   "wordCount": 249,
-   "sha": "27a4dab2063f93d5",
-   "levels": {
-    "grade": 6.6,
-    "fp": "Y",
-    "lexile": "960L",
-    "atos": "6.6",
-    "dra": "70"
-   },
-   "readability": {
-    "words": 253,
-    "sentences": 14,
-    "perSentence": 18.1,
-    "syllablesPerWord": 1.28,
-    "unfamiliar": 13.4,
-    "fk": 6.6,
-    "spache": 3.95
-   },
-   "credits": {
-    "book": "Aesop's Fables: Lions, Wolves and Foxes",
-    "bookId": "cl-aesop-lions-wolves-foxes",
-    "author": [
-     "Aesop"
-    ],
-    "illustration": [
-     "Harrison Weir",
-     "John Tenniel",
-     "Ernest Griset"
-    ],
-    "translation": [],
-    "publisher": "",
-    "platform": "Classics",
-    "edition": "Frank F. Lovell & Company, New York",
-    "published": 1884,
-    "license": "public-domain",
-    "licenseName": "Public domain",
-    "licenseUrl": "",
-    "sourceUrl": "https://www.gutenberg.org/ebooks/18732",
-    "pages": [
-     2,
      5
     ],
     "adapted": true
@@ -2445,77 +2401,27 @@
    }
   },
   {
-   "id": "fs-cl-aesop-lions-wolves-foxes-p5-v2",
+   "id": "fs-cl-aesop-think-again-p6-v2",
    "step": 7,
-   "title": "Aesop's Fables: Lions, Wolves and Foxes",
-   "text": "The Fox and the Wood-Cutter.\n\nA Fox, running before the hounds, came across a Wood-cutter felling an oak, and besought him to show him a safe hiding-place. The Wood-cutter advised him to take shelter in his own hut. The Fox crept in, and hid himself in a corner. The Huntsman came up, with his hounds, in a few minutes, and inquired of the Wood-cutter if he had seen the Fox.\n\nHe declared that he had not seen him, and yet pointed, all the time he was speaking, to the hut where the Fox lay hid. The Huntsman took no notice of the signs, but, believing his word, hastened forward in the chase. As soon as they were well away, the Fox departed without taking any notice of the Wood-cutter; whereon he called to him, and reproached him, saying: \"You ungrateful fellow, you owe your life to me, and yet you leave me without a word of thanks.\"\n\nThe Fox replied: \"Indeed, I should have thanked you most fervently, if your deeds had been as good as your words.\"",
-   "wordCount": 178,
-   "sha": "83d5dff1dc99a365",
+   "title": "Aesop's Fables: Think Again",
+   "text": "The Bull and the Calf.\n\nA Bull was striving with all his might to squeeze himself through a narrow passage which led to his stall. A young Calf came up and offered to go before and show him the way by which he could manage to pass. \"Save yourself the trouble,\" said the Bull; \"I knew that way long before you were born.\"\n\nDo not presume to teach your elders.\n\nThe Hen and the Swallow.\n\nA Hen finding the eggs of a viper, and carefully keeping them warm, nourished them into life. A Swallow observing what she had done, said: \"You silly creature! Why have you hatched these vipers, which, when they shall have grown, will surely inflict injury on all of us, beginning with yourself?\"\n\nIf we nourish evil, it will sooner or later turn upon us.\n\nThe Buffoon and the Countryman.\n\nA rich nobleman once opened the theater to the public without charge, and gave notice that he would handsomely reward any one who would produce a new amusement. A Buffoon, well known for his jokes, said that he had a kind of entertainment that had never been produced in a theater. This report, being spread about, created a great stir in the place, and the theater was crowded to see the new entertainment.\n\nThe Buffoon appeared, and imitated the squeaking of a little pig so admirably with his voice, that the audience declared that he had a porker under his cloak, and demanded that it should be shaken out.",
+   "wordCount": 252,
+   "sha": "808607c706fb5543",
    "levels": {
-    "grade": 7,
+    "grade": 6.9,
     "fp": "Z",
-    "lexile": "980L",
-    "atos": "7.0",
+    "lexile": "970L",
+    "atos": "6.9",
     "dra": "70"
    },
    "readability": {
-    "words": 184,
-    "sentences": 9,
-    "perSentence": 20.4,
-    "syllablesPerWord": 1.24,
-    "unfamiliar": 13.6,
-    "fk": 7,
-    "spache": 4.25
-   },
-   "credits": {
-    "book": "Aesop's Fables: Lions, Wolves and Foxes",
-    "bookId": "cl-aesop-lions-wolves-foxes",
-    "author": [
-     "Aesop"
-    ],
-    "illustration": [
-     "Harrison Weir",
-     "John Tenniel",
-     "Ernest Griset"
-    ],
-    "translation": [],
-    "publisher": "",
-    "platform": "Classics",
-    "edition": "Frank F. Lovell & Company, New York",
-    "published": 1884,
-    "license": "public-domain",
-    "licenseName": "Public domain",
-    "licenseUrl": "",
-    "sourceUrl": "https://www.gutenberg.org/ebooks/18732",
-    "pages": [
-     5,
-     7
-    ],
-    "adapted": true
-   }
-  },
-  {
-   "id": "fs-cl-aesop-think-again-p8-v2",
-   "step": 8,
-   "title": "Aesop's Fables: Think Again",
-   "text": "The Buffoon and the Countryman.\n\nA rich nobleman once opened the theater to the public without charge, and gave notice that he would handsomely reward any one who would produce a new amusement. A Buffoon, well known for his jokes, said that he had a kind of entertainment that had never been produced in a theater. This report, being spread about, created a great stir in the place, and the theater was crowded to see the new entertainment.\n\nThe Buffoon appeared, and imitated the squeaking of a little pig so admirably with his voice, that the audience declared that he had a porker under his cloak, and demanded that it should be shaken out. When that was done, and yet nothing was found, they cheered the actor, with the loudest applause. A countryman in the crowd proclaimed that he would do the same thing on the next day. On the morrow a still larger crowd assembled in the theater. Both of the performers appeared on the stage.\n\nThe Buffoon grunted and squeaked, and obtained, as on the preceding day, the applause and cheers of the spectators. Next the Countryman commenced, and pretending that he concealed a little pig beneath his clothes (which in truth he did), contrived to lay hold of and to pull his ear, when he began to squeak. The crowd, however, cried out that the Buffoon had given a far more exact imitation.\n\nOn this the Rustic produced the pig, and showed them the greatness of their mistake.\n\nCritics are not always to be depended upon.",
-   "wordCount": 259,
-   "sha": "23dc870d5e9621f8",
-   "levels": {
-    "grade": 7.9,
-    "fp": "Z",
-    "lexile": "1020L",
-    "atos": "7.9",
-    "dra": "80"
-   },
-   "readability": {
-    "words": 259,
-    "sentences": 14,
-    "perSentence": 18.5,
-    "syllablesPerWord": 1.38,
-    "unfamiliar": 18.9,
-    "fk": 7.9,
-    "spache": 4.45
+    "words": 252,
+    "sentences": 15,
+    "perSentence": 16.8,
+    "syllablesPerWord": 1.35,
+    "unfamiliar": 17.1,
+    "fk": 6.9,
+    "spache": 4.09
    },
    "credits": {
     "book": "Aesop's Fables: Think Again",
@@ -2538,19 +2444,19 @@
     "licenseUrl": "",
     "sourceUrl": "https://www.gutenberg.org/ebooks/18732",
     "pages": [
-     8,
-     11
+     6,
+     9
     ],
     "adapted": true
    }
   },
   {
-   "id": "fs-cl-aesop-think-again-p7-v2",
+   "id": "fs-cl-aesop-work-and-fair-play-p7-v2",
    "step": 8,
-   "title": "Aesop's Fables: Think Again",
-   "text": "The Hen and the Swallow.\n\nA Hen finding the eggs of a viper, and carefully keeping them warm, nourished them into life. A Swallow observing what she had done, said: \"You silly creature! Why have you hatched these vipers, which, when they shall have grown, will surely inflict injury on all of us, beginning with yourself?\"\n\nIf we nourish evil, it will sooner or later turn upon us.\n\nThe Buffoon and the Countryman.\n\nA rich nobleman once opened the theater to the public without charge, and gave notice that he would handsomely reward any one who would produce a new amusement. A Buffoon, well known for his jokes, said that he had a kind of entertainment that had never been produced in a theater. This report, being spread about, created a great stir in the place, and the theater was crowded to see the new entertainment.\n\nThe Buffoon appeared, and imitated the squeaking of a little pig so admirably with his voice, that the audience declared that he had a porker under his cloak, and demanded that it should be shaken out. When that was done, and yet nothing was found, they cheered the actor, with the loudest applause. A countryman in the crowd proclaimed that he would do the same thing on the next day.",
-   "wordCount": 216,
-   "sha": "0ed2e758b95d0eaa",
+   "title": "Aesop's Fables: Work and Fair Play",
+   "text": "The Crab and its Mother.\n\nA Crab said to her son: \"Why do you walk so one-sided, my child? It is far more becoming to go straight forward.\" The young Crab replied: \"Quite true, dear mother; and if you will show me the straight way, I will promise to walk in it.\" The mother tried in vain, and submitted without remonstrance to the reproof of her child.\n\nExample is more powerful than precept.\n\nThe Three Tradesmen.\n\nA great city was besieged, and its inhabitants were called together to consider the best means of protecting it from the enemy. A Bricklayer present earnestly recommended bricks, as affording the best materials for an effectual resistance. A Carpenter, with equal energy, proposed timber, as providing a preferable method of defense.\n\nUpon which a Currier stood up, and said: \"Sirs, I differ from you altogether; there is no material for resistance equal to a covering of hides; and nothing so good as leather.\"\n\nEvery man for his trade.\n\nThe Charcoal-Burner and the Fuller.\n\nA Charcoal-burner carried on his trade in his own house. One day he met a friend, a Fuller, and entreated him to come and live with him, saying that they should be far better neighbors, and that their housekeeping expenses would be lessened. The Fuller replied: \"The arrangement is impossible as far as I am concerned, for whatever I should whiten, you would immediately blacken again with your charcoal.\"",
+   "wordCount": 238,
+   "sha": "0405e3cd53f991f4",
    "levels": {
     "grade": 7.7,
     "fp": "Z",
@@ -2559,17 +2465,17 @@
     "dra": "80"
    },
    "readability": {
-    "words": 216,
-    "sentences": 12,
-    "perSentence": 18,
-    "syllablesPerWord": 1.38,
-    "unfamiliar": 18.1,
+    "words": 241,
+    "sentences": 16,
+    "perSentence": 15.1,
+    "syllablesPerWord": 1.48,
+    "unfamiliar": 15.4,
     "fk": 7.7,
-    "spache": 4.32
+    "spache": 3.74
    },
    "credits": {
-    "book": "Aesop's Fables: Think Again",
-    "bookId": "cl-aesop-think-again",
+    "book": "Aesop's Fables: Work and Fair Play",
+    "bookId": "cl-aesop-work-and-fair-play",
     "author": [
      "Aesop"
     ],
@@ -2589,7 +2495,57 @@
     "sourceUrl": "https://www.gutenberg.org/ebooks/18732",
     "pages": [
      7,
-     9
+     10
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-sw-0274-p1-v2",
+   "step": 8,
+   "title": "Wonders of Martina's Adventure",
+   "text": "It was a very surprisingly cool and peaceful day. The day appeared to be even more charming as there was a beautiful view of the calm, blue sea. The sea was glistening in the sunshine. On the shore of the beach lived an explorer, who was very adventurous and daring. Her name was Martina. She had traveled to many islands and had studied the different species of flora and fauna there. She had been taking a walk on the shore when she found a bottle with a paper inside it. The paper was a map of an island within the Pacific Ocean with a variety of beautiful species that interested Martina a lot. She immediately planned to travel to that island along with some of her fellow adventurers - Julie and Sam.\n\nIt was very comfortable for Martina to travel anywhere as her friend Sam had an enormous and beautiful ship that sailed very peacefully without leading them to any obstacles. They had very soon boarded the magnificent ship and had packed all their required books, cameras and set off into the sea. Adventures started for Martina very soon because she saw many dolphins swimming beside the ship. At midday, Martina and Julie decided to go diving to see the different species of fish and plants.\n\nAnd alas! they were surrounded by spectacular coral reefs and found clown fish in between some corals. They saw sea anemone, puffer fish and a rookery of seals.",
+   "wordCount": 243,
+   "sha": "784840e33b48139c",
+   "levels": {
+    "grade": 8.4,
+    "fp": "Z",
+    "lexile": "1050L",
+    "atos": "8.4",
+    "dra": "80"
+   },
+   "readability": {
+    "words": 243,
+    "sentences": 16,
+    "perSentence": 15.2,
+    "syllablesPerWord": 1.53,
+    "unfamiliar": 19.8,
+    "fk": 8.4,
+    "spache": 4.12
+   },
+   "credits": {
+    "book": "Wonders of Martina's Adventure",
+    "bookId": "sw-0274",
+    "author": [
+     "Anusri"
+    ],
+    "illustration": [
+     "Sangeeta Das",
+     "Prashant Miranda",
+     "Sonal Goyal",
+     "Sumit Sakhuja",
+     "Sanjay Sarkar"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/3234-wonders-of-martina-s-adventure",
+    "pages": [
+     1,
+     2
     ],
     "adapted": true
    }
