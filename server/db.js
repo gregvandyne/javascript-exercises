@@ -1770,6 +1770,14 @@ export const MIGRATIONS = [
     CREATE INDEX IF NOT EXISTS idx_reading_fluency_class ON reading_fluency(class_id, read_at);
     CREATE TABLE IF NOT EXISTS reading_fluency_prefs (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
       scale TEXT NOT NULL DEFAULT 'fp', updated_at INTEGER NOT NULL);`],
+  // Reading fluency starter passages (services/reading-fluency-starters.js; docs/decisions.md "Reading fluency: starter
+  // passages, Try next, passages by level (2 Dec 2026)"). A starter is not a row (the seed holds it, read-only and the
+  // same for everyone): a reading of one keeps its id in reading_fluency.starter_id (passage_id empty), so its marks
+  // still find the starter's words. reading_passages.credits: a copy of a starter keeps the book's credits (JSON: title,
+  // author, publisher, licence, source, adapted) for the attribution its licence asks for. Runs whatever the flag says.
+  ['0162_reading_fluency_starters', `
+    ALTER TABLE reading_fluency ADD COLUMN starter_id TEXT NOT NULL DEFAULT '';
+    ALTER TABLE reading_passages ADD COLUMN credits TEXT NOT NULL DEFAULT '';`],
 ];
 
 /** 0151 (also services/homeroom-aides.js): the end of an aide's term that starts at `at`, the same day one year later

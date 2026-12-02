@@ -212,3 +212,102 @@ test('nothing heard: no score and nothing saved, "couldn\'t hear" with Try again
     await ph.close();
   } finally { q.run('DELETE FROM reading_fluency'); await browser.close(); server.close(); }
 });
+
+test('starters, passages by level and Try next: laptop and 390 px (docs/decisions.md "Reading fluency: starter passages, Try next, passages by level")', { skip, timeout: 180e3 }, async () => {
+  const ST = await import('../../server/services/reading-fluency-starters.js');
+  const C = await import('../../public/js/reading-fluency-core.js');
+  const starter = ST.currentStarters().find(s => s.levels.fp === 'N');
+  const server = createApp().listen(0); server.keepAliveTimeout = 0;
+  await new Promise(r => server.once('listening', r));
+  const base = `http://localhost:${server.address().port}`;
+  const browser = await chromium.launch({ executablePath: exe });
+  q.run('DELETE FROM reading_fluency'); RF.setScale(teacher, 'fp');
+  RF.addPassage(teacher, { title: 'Our own, not levelled', text: PASSAGE, source: 'typed' });
+  try {
+    for (const [label, opts] of [['laptop', { viewport: { width: 1280, height: 860 } }], ['phone', { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true }]]) {
+      const ctx = await browser.newContext({ ...opts, baseURL: base });
+      const [name, value] = cookieOf(teacher.id).split('=');
+      await ctx.addCookies([{ name, value, url: base }]);
+      await ctx.addInitScript(fakes);
+      // the fake speech model reads whatever passage the test says, every word right, quickly
+      await ctx.addInitScript(() => { globalThis.__rfTest.transcriber.transcribe = async () => { const w = globalThis.__rfWords || []; return { text: w.join(' '), words: w.map((x, i) => ({ text: x, start: 0.2 + i * 0.25, end: 0.4 + i * 0.25 })) }; }; });
+      const page = await ctx.newPage();
+      const errors = []; page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+      const noSideways = async where => assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true, `${label}, ${where}: no sideways scroll (${await page.evaluate(() => document.documentElement.scrollWidth)})`);
+      await page.goto(`/teach/reading-fluency?class=${cls.id}&student=${pupil.id}`);
+
+      // no readings yet: the starting level from the class's grade (3), and a starter picked there
+      await page.waitForSelector('#rf-suggest .rf-suggest');
+      assert.match(await page.textContent('#rf-suggest'), /No readings yet\. Starting level for grade 3/);
+      const picked = await page.inputValue('#rf-passage');
+      assert.ok(ST.starterById(picked), `a starter is picked (${picked})`);
+      // the list: grouped by level on the scale, easiest first, the teacher's passage (not levelled) last
+      const groups = await page.$$eval('#rf-passage optgroup', gs => gs.map(g => g.label));
+      assert.match(groups[0], /^Guided Reading \(F&P\): A/);
+      assert.ok(groups.indexOf(groups.find(g => /: N/.test(g))) < groups.indexOf(groups.find(g => /: Q/.test(g))), groups.join(' | '));
+      assert.equal(groups.at(-1), 'Not leveled yet');
+      assert.ok(await page.$eval('#rf-passage', s => [...s.options].some(o => / · Starter$/.test(o.textContent))), 'starters marked');
+
+      // a starter: its credit (title, author, publisher, licence link), read-only, its text in a preview with the credit
+      await page.selectOption('#rf-passage', starter.id);
+      await page.waitForSelector('.rf-passage-card .rf-credit');
+      const credit = await page.textContent('.rf-passage-card > .rf-credit');
+      assert.ok(credit.includes(starter.credits.book) && credit.includes(starter.credits.publisher) && credit.includes(starter.credits.licenseName), credit);
+      if (starter.credits.adapted) assert.match(credit, /Adapted \(trimmed\)\./);
+      assert.equal(await page.getAttribute('.rf-passage-card > .rf-credit a[rel~="license"]', 'href'), starter.credits.licenseUrl);
+      assert.match(await page.textContent('.rf-passage-card'), /read-only/);
+      assert.equal(await page.$('#rf-edit'), null, 'no Edit on a starter');
+      await page.click('.rf-preview summary');
+      assert.ok((await page.textContent('.rf-preview-text')).includes(C.passageWords(starter.text).slice(0, 6).join(' ').replace(/[.,!?]/g, '').split(' ')[0]));
+      assert.ok(await page.isVisible('.rf-preview .rf-credit'), 'the credit under the preview too');
+      await noSideways('setup');
+
+      // read it: every word right, quickly -> Try next: harder, the next level up, one tap to the next reading
+      await page.evaluate(w => { globalThis.__rfWords = w; }, C.passageWords(starter.text));
+      await page.click('#rf-go'); await page.click('#rf-start'); await page.click('#rf-done'); await page.click('#rf-continue');
+      await page.waitForSelector('.rf-review .rf-next');
+      const next = await page.textContent('.rf-next');
+      assert.match(next, /Try next: Try a harder passage: O \(Guided Reading \(F&P\)\)\./, next);
+      const row = q.get('SELECT * FROM reading_fluency WHERE student_id=? ORDER BY read_at DESC', pupil.id);
+      assert.equal(row.starter_id, starter.id);
+      await noSideways('review');
+      const btn = page.locator('#rf-next-read');
+      assert.equal(await btn.count(), 1, 'a starter at O to read next');
+      const bb = await btn.boundingBox(); assert.ok(bb.x >= 0 && bb.x + bb.width <= (label === 'phone' ? 390 : 1280), `${label}: the button fits`);
+      const nextId = await btn.getAttribute('data-passage');
+      assert.equal(ST.starterById(nextId).levels.fp, 'O', 'the next level up');
+      await btn.click();
+      await page.waitForSelector('#rf-start');
+      assert.equal(await page.textContent('.rf-say'), ST.starterById(nextId).title, 'one tap: the student\'s Start screen for it');
+      await page.click('#rf-back');
+      // back on setup: the student's last estimated level is suggested, highlighted, its passages a tap away
+      await page.waitForSelector('#rf-suggest .rf-suggest');
+      assert.match(await page.textContent('#rf-suggest'), /Mia Lopez's last estimated level \(Guided Reading \(F&P\)\): P/);
+      const sug = await page.$$eval('#rf-passage optgroup', gs => gs.filter(g => / · Suggested$/.test(g.label)).map(g => g.label));
+      assert.deepEqual(sug, ['Guided Reading (F&P): P · Suggested']);
+      const chips = await page.$$eval('#rf-suggest .rf-chip', bs => bs.map(b => b.dataset.pick));
+      assert.ok(chips.length >= 1 && chips.every(id => id !== starter.id));
+      await page.click(`#rf-suggest .rf-chip[data-pick="${chips[0]}"]`);
+      assert.equal(await page.inputValue('#rf-passage'), chips[0]);
+      for (const b of await page.$$('#rf-suggest .rf-chip')) { const bb = await b.boundingBox(); assert.ok(bb.x >= 0 && bb.x + bb.width <= (label === 'phone' ? 390 : 1280) && bb.height >= 40, `${label}: chip fits, tall enough`); }
+      // another scale: the same passages, grouped on it
+      await page.selectOption('#rf-scale', 'lexile');
+      await page.waitForFunction(() => [...document.querySelectorAll('#rf-passage optgroup')].some(g => /^Lexile: \d+L to \d+L/.test(g.label)));
+      await page.selectOption('#rf-scale', 'fp');
+      // Make a copy: the teacher's own, editable, keeps the credit
+      await page.selectOption('#rf-passage', starter.id);
+      await page.click('#rf-copy');
+      await page.waitForSelector('#rf-text');
+      assert.equal(await page.inputValue('#rf-text'), starter.text);
+      await page.click('#rf-cancel');
+      await page.waitForSelector('#rf-edit');
+      assert.ok(await page.$('.rf-passage-card .rf-credit'), 'the copy shows the credit');
+      const copy = q.get("SELECT * FROM reading_passages WHERE owner_id=? AND source='starter' ORDER BY created_at DESC", teacher.id);
+      assert.equal(JSON.parse(copy.credits).book, starter.credits.book);
+      await noSideways('after');
+      assert.deepEqual(errors, [], `${label}: console errors`);
+      q.run('DELETE FROM reading_fluency'); q.run("DELETE FROM reading_passages WHERE source='starter'");
+      await ctx.close();
+    }
+  } finally { q.run('DELETE FROM reading_fluency'); await browser.close(); server.close(); }
+});

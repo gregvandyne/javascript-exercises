@@ -79,3 +79,21 @@
   .rf-table td.rf-t-open{grid-column:1 / -1}
 }
 .rf-chart .xaxis span:only-child{margin-inline:auto}
+
+/* passages by level (docs/decisions.md "Reading fluency: starter passages, Try next, passages by level"): the student's
+   suggested level, its passages a tap away; a starter's badge and credit; Try next on the review */
+.rf-passage-field select{max-width:100%}
+.rf-suggest{border:2px solid var(--accent-line);border-radius:var(--r-sm);background:var(--accent-soft);padding:10px 12px;margin:12px 0}
+.rf-suggest p{margin:0 0 6px}
+.rf-chips{display:flex;flex-wrap:wrap;gap:8px}
+.rf-chip{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;min-height:44px;cursor:pointer;text-align:start;max-width:100%;overflow-wrap:anywhere}
+.rf-chip:hover{background:var(--hover)}
+.rf-chip[aria-pressed="true"]{border-color:var(--accent-line);box-shadow:inset 0 0 0 1px var(--accent-line);font-weight:700}
+.rf-chip-mark{font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.03em;color:var(--accent-ink,var(--text))}
+.rf-badge{display:inline-block;font-size:.75rem;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:0 8px;vertical-align:middle;color:var(--text-2)}
+.rf-credit{color:var(--text-2);overflow-wrap:anywhere}
+.rf-preview{margin-top:6px}
+.rf-preview-text{white-space:normal;line-height:1.6;margin:8px 0;max-height:320px;overflow:auto;padding:8px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card)}
+.rf-next{border-inline-start:4px solid var(--accent-line);padding:8px 12px;margin:12px 0;background:var(--card-2);border-radius:var(--r-sm)}
+.rf-next p{margin:0 0 4px}
+.rf-next .btn{max-width:100%;white-space:normal;text-align:start}
