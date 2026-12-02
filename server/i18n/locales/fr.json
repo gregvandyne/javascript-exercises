@@ -7194,7 +7194,8 @@
         "removeText": "Les lectures déjà faites avec lui gardent leurs résultats.",
         "countTyped": "{count, plural, one {# mot} other {# mots}}.",
         "countImported": "Environ {count, plural, one {# mot} other {# mots}}. C’est une estimation : vérifiez avec la copie papier.",
-        "preview": "Afficher le texte"
+        "preview": "Afficher le texte",
+        "levelFailed": "Le niveau de ce texte n’a pas pu être estimé pour l’instant. Réessayez plus tard."
       },
       "file": {
         "empty": "Ce fichier ne contient pas de texte.",
@@ -7249,11 +7250,12 @@
         "spring": "printemps"
       },
       "ai": {
-        "off": "La correction par l’IA et le niveau de lecture ne sont pas disponibles : l’IA n’est pas configurée ici.",
-        "resting": "Oomba se repose, la correction par l’IA et le niveau de lecture ne sont donc pas disponibles pour l’instant.",
-        "limit": "Vous avez atteint la limite d’IA du jour, la correction par l’IA et le niveau de lecture ne sont donc pas disponibles.",
-        "failed": "La correction par l’IA et le niveau de lecture ne sont pas disponibles pour cette lecture.",
-        "numbersStill": "Le rythme, les mots corrects par minute et la précision viennent de la comparaison faite par l’app avec ce qui a été entendu. Touchez des mots pour corriger les marques."
+        "off": "La correction par l’IA n’est pas disponible : l’IA n’est pas configurée ici.",
+        "resting": "Oomba se repose, la correction par l’IA n’est donc pas disponible pour l’instant.",
+        "limit": "Vous avez atteint la limite d’IA du jour, la correction par l’IA n’est donc pas disponible.",
+        "failed": "La correction par l’IA n’est pas disponible pour cette lecture.",
+        "numbersStill": "Le rythme, les mots corrects par minute et la précision viennent de la comparaison faite par l’app avec ce qui a été entendu. Touchez des mots pour corriger les marques.",
+        "numbersAndLevel": "Le rythme, les mots corrects par minute, la précision et le niveau viennent de la comparaison faite par l’app avec ce qui a été entendu. Touchez des mots pour corriger les marques."
       },
       "mic": {
         "title": "Le micro ne s’est pas ouvert",

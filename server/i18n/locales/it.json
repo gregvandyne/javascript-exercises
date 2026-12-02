@@ -7195,7 +7195,8 @@
         "removeText": "Le letture già fatte con questo testo mantengono i loro risultati.",
         "countTyped": "{count, plural, one {# parola} other {# parole}}.",
         "countImported": "Circa {count, plural, one {# parola} other {# parole}}. È una stima: controllala con la copia cartacea.",
-        "preview": "Mostra il testo"
+        "preview": "Mostra il testo",
+        "levelFailed": "Non è stato possibile stimare ora il livello di questo testo. Riprova più tardi."
       },
       "file": {
         "empty": "Questo file non contiene testo.",
@@ -7250,11 +7251,12 @@
         "spring": "primavera"
       },
       "ai": {
-        "off": "La correzione con l’IA e il livello di lettura non sono disponibili: l’IA non è configurata qui.",
-        "resting": "Oomba sta riposando, quindi la correzione con l’IA e il livello di lettura per ora non sono disponibili.",
-        "limit": "Hai raggiunto il limite di IA di oggi, quindi la correzione con l’IA e il livello di lettura non sono disponibili.",
-        "failed": "La correzione con l’IA e il livello di lettura non sono disponibili per questa lettura.",
-        "numbersStill": "Il ritmo, le parole corrette al minuto e la precisione vengono dal confronto fatto dall’app con ciò che ha sentito. Tocca le parole per correggere i segni."
+        "off": "La correzione con l’IA non è disponibile: l’IA non è configurata qui.",
+        "resting": "Oomba sta riposando, quindi la correzione con l’IA per ora non è disponibile.",
+        "limit": "Hai raggiunto il limite di IA di oggi, quindi la correzione con l’IA non è disponibile.",
+        "failed": "La correzione con l’IA non è disponibile per questa lettura.",
+        "numbersStill": "Il ritmo, le parole corrette al minuto e la precisione vengono dal confronto fatto dall’app con ciò che ha sentito. Tocca le parole per correggere i segni.",
+        "numbersAndLevel": "Ritmo, parole corrette al minuto, precisione e livello vengono dal confronto dell’app con ciò che ha sentito. Tocca le parole per correggere i segni."
       },
       "mic": {
         "title": "Il microfono non si è aperto",

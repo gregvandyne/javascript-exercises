@@ -8144,7 +8144,8 @@
         "removeText": "Readings already done with it keep their results.",
         "countTyped": "{count, plural, one {# word} other {# words}}.",
         "countImported": "About {count, plural, one {# word} other {# words}}. This is an estimate: check it against the paper copy.",
-        "preview": "Show the text"
+        "preview": "Show the text",
+        "levelFailed": "This passage's level couldn't be estimated right now. Try again later."
       },
       "file": {
         "empty": "That file has no text in it.",
@@ -8199,11 +8200,12 @@
         "spring": "spring"
       },
       "ai": {
-        "off": "AI marking and the reading level are unavailable: AI isn't set up here.",
-        "resting": "Oomba is resting, so AI marking and the reading level are unavailable for now.",
-        "limit": "You've reached today's AI limit, so AI marking and the reading level are unavailable.",
-        "failed": "AI marking and the reading level are unavailable for this reading.",
-        "numbersStill": "The rate, words correct per minute and accuracy come from the app's own matching of what was heard. Tap words to correct the marks."
+        "off": "AI marking is unavailable: AI isn't set up here.",
+        "resting": "Oomba is resting, so AI marking is unavailable for now.",
+        "limit": "You've reached today's AI limit, so AI marking is unavailable.",
+        "failed": "AI marking is unavailable for this reading.",
+        "numbersStill": "The rate, words correct per minute and accuracy come from the app's own matching of what was heard. Tap words to correct the marks.",
+        "numbersAndLevel": "The rate, words correct per minute, accuracy and level come from the app's own matching of what was heard. Tap words to correct the marks."
       },
       "mic": {
         "title": "The microphone didn't open",

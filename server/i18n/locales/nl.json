@@ -7195,7 +7195,8 @@
         "removeText": "Leesbeurten die er al mee gedaan zijn, houden hun resultaten.",
         "countTyped": "{count, plural, one {# woord} other {# woorden}}.",
         "countImported": "Ongeveer {count, plural, one {# woord} other {# woorden}}. Dit is een schatting: controleer het met de papieren versie.",
-        "preview": "Tekst tonen"
+        "preview": "Tekst tonen",
+        "levelFailed": "Het niveau van deze tekst kon nu niet worden geschat. Probeer het later opnieuw."
       },
       "file": {
         "empty": "Dat bestand bevat geen tekst.",
@@ -7250,11 +7251,12 @@
         "spring": "lente"
       },
       "ai": {
-        "off": "Markeren met AI en het leesniveau zijn niet beschikbaar: AI is hier niet ingesteld.",
-        "resting": "Oomba rust even, dus markeren met AI en het leesniveau zijn nu niet beschikbaar.",
-        "limit": "Je hebt de AI-limiet van vandaag bereikt, dus markeren met AI en het leesniveau zijn niet beschikbaar.",
-        "failed": "Markeren met AI en het leesniveau zijn niet beschikbaar voor deze leesbeurt.",
-        "numbersStill": "Het tempo, de goede woorden per minuut en de nauwkeurigheid komen uit de vergelijking van de app met wat er gehoord is. Tik op woorden om de markeringen te verbeteren."
+        "off": "AI-markering is niet beschikbaar: AI is hier niet ingesteld.",
+        "resting": "Oomba rust even, dus AI-markering is nu niet beschikbaar.",
+        "limit": "Je hebt de AI-limiet van vandaag bereikt, dus AI-markering is niet beschikbaar.",
+        "failed": "AI-markering is niet beschikbaar voor deze leesbeurt.",
+        "numbersStill": "Het tempo, de goede woorden per minuut en de nauwkeurigheid komen uit de vergelijking van de app met wat er gehoord is. Tik op woorden om de markeringen te verbeteren.",
+        "numbersAndLevel": "Tempo, correcte woorden per minuut, nauwkeurigheid en niveau komen uit de eigen vergelijking van de app met wat er gehoord is. Tik op woorden om de markeringen te corrigeren."
       },
       "mic": {
         "title": "De microfoon ging niet open",

@@ -7195,7 +7195,8 @@
         "removeText": "Lesungen, die schon damit gemacht wurden, behalten ihre Ergebnisse.",
         "countTyped": "{count, plural, one {# Wort} other {# Wörter}}.",
         "countImported": "Etwa {count, plural, one {# Wort} other {# Wörter}}. Das ist eine Schätzung: Prüfen Sie sie mit der Papierkopie.",
-        "preview": "Text anzeigen"
+        "preview": "Text anzeigen",
+        "levelFailed": "Das Niveau dieses Textes konnte gerade nicht geschätzt werden. Versuchen Sie es später noch einmal."
       },
       "file": {
         "empty": "Diese Datei enthält keinen Text.",
@@ -7250,11 +7251,12 @@
         "spring": "Frühling"
       },
       "ai": {
-        "off": "Die KI-Markierung und das Leseniveau sind nicht verfügbar: Die KI ist hier nicht eingerichtet.",
-        "resting": "Oomba ruht sich aus, deshalb sind die KI-Markierung und das Leseniveau gerade nicht verfügbar.",
-        "limit": "Sie haben das KI-Limit für heute erreicht, deshalb sind die KI-Markierung und das Leseniveau nicht verfügbar.",
-        "failed": "Die KI-Markierung und das Leseniveau sind für diese Lesung nicht verfügbar.",
-        "numbersStill": "Tempo, richtige Wörter pro Minute und Genauigkeit kommen aus dem Abgleich der App mit dem Gehörten. Tippen Sie auf Wörter, um die Markierungen zu korrigieren."
+        "off": "Die KI-Markierung ist nicht verfügbar: Die KI ist hier nicht eingerichtet.",
+        "resting": "Oomba ruht sich aus, deshalb ist die KI-Markierung gerade nicht verfügbar.",
+        "limit": "Sie haben das KI-Limit für heute erreicht, deshalb ist die KI-Markierung nicht verfügbar.",
+        "failed": "Die KI-Markierung ist für diese Lesung nicht verfügbar.",
+        "numbersStill": "Tempo, richtige Wörter pro Minute und Genauigkeit kommen aus dem Abgleich der App mit dem Gehörten. Tippen Sie auf Wörter, um die Markierungen zu korrigieren.",
+        "numbersAndLevel": "Tempo, richtige Wörter pro Minute, Genauigkeit und Niveau kommen aus dem Abgleich der App mit dem Gehörten. Tippen Sie auf Wörter, um die Markierungen zu korrigieren."
       },
       "mic": {
         "title": "Das Mikrofon hat sich nicht geöffnet",

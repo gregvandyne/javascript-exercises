@@ -228,7 +228,7 @@ async function estimateLevel(id, btn) {
   try {
     const r = await api(`/api/reading-fluency/passages/${encodeURIComponent(id)}/level`, { method: 'POST', body: {} });
     replacePassage(r.passage);
-    if (r.ai !== 'ok') toast(t(`js.reading-fluency.ai.${r.ai}`), { bad: true });
+    if (r.ai !== 'ok') toast(t('js.reading-fluency.passage.levelFailed'), { bad: true });
   } catch (e) { toast(e.message, { bad: true }); }
   setup();
 }
@@ -485,7 +485,7 @@ function review(reading, session) {
       <p class="small muted">${esc(t('js.reading-fluency.review.over', { attempted: R.attempted, count: reading.wordCount }))}</p>
       ${levelBlock(lv, upTo(reading, n))}
       ${nextBlock(reading, upTo(reading, n), s)}
-      ${reading.ai !== 'ok' && reading.markedBy !== 'teacher' ? `<p class="notice warn rf-ai-off">${esc(t(`js.reading-fluency.ai.${reading.ai || 'failed'}`))} ${esc(t('js.reading-fluency.ai.numbersStill'))}</p>` : ''}
+      ${reading.ai !== 'ok' && reading.markedBy !== 'teacher' ? `<p class="notice warn rf-ai-off">${esc(t(`js.reading-fluency.ai.${reading.ai || 'failed'}`))} ${esc(t(reading.passageLevels ? 'js.reading-fluency.ai.numbersAndLevel' : 'js.reading-fluency.ai.numbersStill'))}</p>` : ''}
       ${reading.aiNote && aiOk ? `<div class="rf-note"><b>${esc(t('js.reading-fluency.review.note'))}</b><p dir="auto">${esc(reading.aiNote)}</p></div>` : ''}
       ${session && session.match !== undefined && session.match < C.SAME_PASSAGE_FLOOR && session.transcriptText ? `<p class="notice warn">${esc(t('js.reading-fluency.review.otherPassage', { title: reading.passageTitle }))}</p>` : ''}
       <h3>${esc(t('js.reading-fluency.review.marksTitle'))}</h3>

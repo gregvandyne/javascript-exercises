@@ -7195,7 +7195,8 @@
         "removeText": "As leituras já feitas com ele mantêm os resultados.",
         "countTyped": "{count, plural, one {# palavra} other {# palavras}}.",
         "countImported": "Cerca de {count, plural, one {# palavra} other {# palavras}}. É uma estimativa: confira com a cópia em papel.",
-        "preview": "Mostrar o texto"
+        "preview": "Mostrar o texto",
+        "levelFailed": "Não foi possível estimar o nível deste texto agora. Tente de novo mais tarde."
       },
       "file": {
         "empty": "Esse arquivo não tem texto.",
@@ -7250,11 +7251,12 @@
         "spring": "primavera"
       },
       "ai": {
-        "off": "A correção por IA e o nível de leitura não estão disponíveis: a IA não está configurada aqui.",
-        "resting": "O Oomba está descansando, então a correção por IA e o nível de leitura não estão disponíveis agora.",
-        "limit": "Você chegou ao limite de IA de hoje, então a correção por IA e o nível de leitura não estão disponíveis.",
-        "failed": "A correção por IA e o nível de leitura não estão disponíveis para esta leitura.",
-        "numbersStill": "O ritmo, as palavras corretas por minuto e a precisão vêm da comparação do próprio app com o que foi ouvido. Toque nas palavras para corrigir as marcas."
+        "off": "A correção por IA não está disponível: a IA não está configurada aqui.",
+        "resting": "Oomba está descansando, então a correção por IA não está disponível por enquanto.",
+        "limit": "Você atingiu o limite de IA de hoje, então a correção por IA não está disponível.",
+        "failed": "A correção por IA não está disponível para esta leitura.",
+        "numbersStill": "O ritmo, as palavras corretas por minuto e a precisão vêm da comparação do próprio app com o que foi ouvido. Toque nas palavras para corrigir as marcas.",
+        "numbersAndLevel": "O ritmo, as palavras corretas por minuto, a precisão e o nível vêm da comparação do próprio app com o que foi ouvido. Toque nas palavras para corrigir as marcas."
       },
       "mic": {
         "title": "O microfone não abriu",

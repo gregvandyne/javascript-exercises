@@ -7194,7 +7194,8 @@
         "removeText": "Las lecturas ya hechas con él conservan sus resultados.",
         "countTyped": "{count, plural, one {# palabra} other {# palabras}}.",
         "countImported": "Unas {count, plural, one {# palabra} other {# palabras}}. Es una estimación: compárala con la copia en papel.",
-        "preview": "Mostrar el texto"
+        "preview": "Mostrar el texto",
+        "levelFailed": "No se pudo estimar el nivel de este texto ahora. Inténtalo más tarde."
       },
       "file": {
         "empty": "Ese archivo no tiene texto.",
@@ -7249,11 +7250,12 @@
         "spring": "primavera"
       },
       "ai": {
-        "off": "La corrección con IA y el nivel de lectura no están disponibles: la IA no está configurada aquí.",
-        "resting": "Oomba está descansando, así que la corrección con IA y el nivel de lectura no están disponibles por ahora.",
-        "limit": "Llegaste al límite de IA de hoy, así que la corrección con IA y el nivel de lectura no están disponibles.",
-        "failed": "La corrección con IA y el nivel de lectura no están disponibles para esta lectura.",
-        "numbersStill": "El ritmo, las palabras correctas por minuto y la precisión salen de la comparación de la propia app con lo que se oyó. Toca palabras para corregir las marcas."
+        "off": "La corrección con IA no está disponible: la IA no está configurada aquí.",
+        "resting": "Oomba está descansando, así que la corrección con IA no está disponible por ahora.",
+        "limit": "Llegaste al límite de IA de hoy, así que la corrección con IA no está disponible.",
+        "failed": "La corrección con IA no está disponible para esta lectura.",
+        "numbersStill": "El ritmo, las palabras correctas por minuto y la precisión salen de la comparación de la propia app con lo que se oyó. Toca palabras para corregir las marcas.",
+        "numbersAndLevel": "El ritmo, las palabras correctas por minuto, la precisión y el nivel vienen de la comparación que hace la app con lo que se oyó. Toca palabras para corregir las marcas."
       },
       "mic": {
         "title": "El micrófono no se abrió",

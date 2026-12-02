@@ -20761,6 +20761,11 @@ READING_FLUENCY, numbers only, no AI):
   with its link, the source link and the "Adapted (...)" note. Nothing shows under the passage or its preview any more.
   The licence is still met: the attribution, the licence link and the source link are reachable from wherever the text
   is, and nothing about them changed.
+- **The no-AI notice says only what is missing.** Levels come from the numbers and the passage's stored level, so with
+  the AI off, resting, at its limit or failed the review says "AI marking is unavailable..." and that the rate, words
+  correct per minute, accuracy and level come from the app's own matching; for a teacher's own passage not levelled
+  yet it leaves the level out (the level block says the passage has none yet). A passage level the AI could not make
+  says so on its own ("This passage's level couldn't be estimated right now").
 - Tests: tests/unit/reading-fluency-core.test.js (one reading's kinds, the level from all readings, growth clearing an
   old ceiling and lowering an old floor, the S-on-A walk, Try next's jumps and binary search), reading-fluency.test.js
   (a starter read easily is "at least", the student page's words), reading-fluency-browser.test.js (the review, the

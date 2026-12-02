@@ -341,7 +341,7 @@ export const HELP = Object.freeze({
     step('No sound is ever kept or sent: the reading is turned into words on the device, then the recording is dropped. The AI gets only the passage\'s text and those words with their times, never a name. The words heard are not saved; the marks and numbers are.'),
     step('The microphone works only on {link}, only after the student taps {b:js.reading-fluency.student.start}. If the browser blocked it, allow the microphone for this site in the browser\'s site settings (the icon next to the address) and try again.', 'readingFluency', 'Reading fluency'),
     step('The first time, the speech model (about 55 MB) downloads from Oomba Academy itself; the page shows its progress, and later readings start at once. On a slow device a reading can take a minute or two to process.'),
-    step('If AI is unavailable (Oomba is resting), the rate, WCPM and accuracy still show from the app\'s own matching; only the AI marking is missing, and the level of a passage of your own not levelled yet (starters always have theirs). Tap words to fix the marks.'),
+    step('If AI is unavailable (Oomba is resting), the rate, WCPM, accuracy and level still show from the app\'s own matching; only the AI marking is missing, and the level of a passage of your own not levelled yet (starters always have theirs). Tap words to fix the marks.'),
   ] },
   'find-books': { title: 'Find a book for the class', steps: [
     step('Open {link}.', 'library', 'the Story Library'),

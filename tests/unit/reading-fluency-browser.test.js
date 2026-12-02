@@ -114,7 +114,7 @@ test('reading fluency in the browser: passage, handover, review, corrections, sc
       assert.match(tiles, /93%/); assert.match(tiles, /Instructional/);
       assert.equal(await page.getAttribute('.rf-w[data-w="3"]', 'aria-pressed'), 'true', '"went" marked');
       assert.match(await page.textContent('.rf-heard'), /not saved/);
-      assert.match(await page.textContent('.rf-ai-off'), /unavailable/, 'no AI here: said so');
+      assert.match(await page.textContent('.rf-ai-off'), /^AI marking is unavailable: AI isn't set up here\. The rate, words correct per minute and accuracy come from/, 'no AI here: said so (a passage not levelled yet: no level either)');
       // a tap marks "big" an error: 13 of 15
       await page.click('.rf-w[data-w="9"]');
       assert.match(await page.textContent('.rf-tiles'), /87%/);
@@ -299,6 +299,10 @@ test('starters, passages by level and Try next: laptop and 390 px (docs/decision
       assert.equal(await page.textContent('.rf-review .rf-level-v'), 'At least N (not tested above yet)');
       assert.match(await page.textContent('.rf-review .rf-levels'), /This reading: Reads N easily: at least N\./);
       assert.ok(await page.$('.rf-review .rf-info'), 'the starter\'s credit is an info button on the review too');
+      // no AI: only the marking is unavailable; a starter's level comes from the numbers
+      const aiOff = await page.textContent('.rf-ai-off');
+      assert.match(aiOff, /^AI marking is unavailable: AI isn't set up here\. The rate, words correct per minute, accuracy and level come from the app's own matching/, aiOff);
+      assert.ok(!/reading level/.test(aiOff), 'never "the reading level is unavailable" beside a level');
       if (SHOTS && label === 'laptop') await shot('.rf-review', 'review-easy');
       const row = q.get('SELECT * FROM reading_fluency WHERE student_id=? ORDER BY read_at DESC', pupil.id);
       assert.equal(row.starter_id, starter.id);
