@@ -4836,7 +4836,8 @@
         "open": "Ouvrir",
         "lessonKind": "Cours CS Quest",
         "genKind": "Fiche Figures",
-        "alsoLive": "Peut se jouer en direct"
+        "alsoLive": "Peut se jouer en direct",
+        "assignNeeds": "Créez d’abord une activité pour l’attribuer : touchez Jouer et enregistrez-en une."
       },
       "dash": {
         "set": "le modifier : {what}",

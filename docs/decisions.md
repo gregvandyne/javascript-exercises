@@ -20229,6 +20229,25 @@ canUse, aides and sub links), and the limits (chat attachments, Hub files).
 ## Chat: quiet games can be assigned; no reminders of earlier cards (1 Dec 2026)
 A staging recheck found Oomba saying Popcorn Hush "can't be handed out to students or hosted live" while its card offers Assign (the owner kept Assign for the quiet games). It also tacked on "If you still want the live quiz, use the card above" from an earlier turn. The prompt now says the quiet games are never handed out but can still be assigned, and that Oomba answers only the current question, never reminding the teacher of an earlier card or offer unless they ask.
 
+## Chat: Assign greyed until an activity is made (2 Dec 2026)
+The owner asked for it: tapping Assign on Atlas Quest's chat card only to be told "first make your own activity in
+it" was confusing. Now, for an activity assigned with one of the teacher's own saved activities (set-assign.js
+`needsSet`: Atlas Quest, Arithmetic Lab, Algebra Builder, Time Master, Crossword, Mistake Hunt) when they have none
+saved in it:
+- **Decided on the server.** The card is built with `assignable: false` and `assignWhy: 'needsActivity'`
+  (services/companion.js cardOf, cardAssignWhy); every other game card has `assignable: true`. The chat's page
+  (companion.js dress) works it out again each time the chat is shown, so a teacher who saves one later sees Assign on
+  a new card or when the chat is opened again; a card already on screen is not updated live.
+- **Shown greyed, with the reason in words.** Assign is a disabled button with no action, and the reason
+  (`js.companion.card.assignNeeds`, "Make an activity first to assign it: tap Play and save one.") is a caption under
+  the buttons, because phones have no hover; the button's `title` and `aria-describedby` carry the same words for a
+  mouse and a screen reader.
+- **The safety net stays.** cardAssign still answers `js.companion.asg.cardNeedsSet` for a card from before this, or
+  one whose activity was deleted since.
+- **Guidance.** The prompt's activity card line and the assign-game how-to say so. New string in all 12 locales (en-GB
+  needs none). Tests: tests/unit/companion-activity-cards.test.js (the card's `assignable` both ways, and after saving
+  one) and companion-browser.test.js (phone width: disabled, the caption shown, a tap does nothing).
+
 ## Hub: files on the board (2 Dec 2026)
 
 The owner (with a phone screenshot of the Hub's board): "When you add pdfs or ppts or other docs to the hub you should be

@@ -5200,7 +5200,8 @@
         "open": "Open",
         "lessonKind": "CS Quest lesson",
         "genKind": "Figures worksheet",
-        "alsoLive": "Can be played live"
+        "alsoLive": "Can be played live",
+        "assignNeeds": "Make an activity first to assign it: tap Play and save one."
       },
       "dash": {
         "set": "change it: {what}",

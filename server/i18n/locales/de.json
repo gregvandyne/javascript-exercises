@@ -4837,7 +4837,8 @@
         "open": "Öffnen",
         "lessonKind": "CS-Quest-Stunde",
         "genKind": "Figures-Arbeitsblatt",
-        "alsoLive": "Auch live spielbar"
+        "alsoLive": "Auch live spielbar",
+        "assignNeeds": "Erstelle zuerst eine Aktivität, um sie zuzuweisen: Tippe auf Spielen und speichere eine."
       },
       "dash": {
         "set": "ändern: {what}",

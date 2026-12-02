@@ -92,6 +92,7 @@ export const HELP = Object.freeze({
     step('Open {link}.', 'classLessons', 'your class\'s Activities tab'),
     step('Tap {b:folders.findOomba} and pick an activity.'),
     step('Tap {b:lessons.assign.button}. You can set {b:lessons.assign.due}.'),
+    step('In the Oomba chat (part of the Teacher plan), an activity\'s card has {b:js.companion.card.assign}. For Atlas Quest, Arithmetic Lab, Algebra Builder, Time Master, Crossword and Mistake Hunt it stays grey, with the reason under it, until you have saved an activity of your own in it: tap {b:js.companion.card.play}, make one and save it, then ask again for a new card.'),
     step('Students open Arithmetic Lab, Algebra Builder and Time Master at their own screen (a class code, or practice on their own), never Who is playing or I am a teacher. To give them your own problems, assign one of your saved activities.'),
   ] },
   'due-dates': { title: 'Set or change a due date', need: 'class', action: 'changeDue', steps: [

@@ -4836,7 +4836,8 @@
         "open": "開啟",
         "lessonKind": "CS Quest 課程",
         "genKind": "Figures 學習單",
-        "alsoLive": "也可以即時進行"
+        "alsoLive": "也可以即時進行",
+        "assignNeeds": "先建立活動才能指派：點選「開始玩」並儲存一個。"
       },
       "dash": {
         "set": "修改:{what}",

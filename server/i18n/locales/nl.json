@@ -4837,7 +4837,8 @@
         "open": "Openen",
         "lessonKind": "CS Quest-les",
         "genKind": "Figures-werkblad",
-        "alsoLive": "Kan ook live gespeeld worden"
+        "alsoLive": "Kan ook live gespeeld worden",
+        "assignNeeds": "Maak eerst een activiteit om die toe te wijzen: tik op Spelen en sla er een op."
       },
       "dash": {
         "set": "aanpassen: {what}",

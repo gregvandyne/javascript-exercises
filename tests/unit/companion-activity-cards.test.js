@@ -95,6 +95,46 @@ test('the card: Open in Hub hosts the live version, Assign first asks for a save
   assert.equal((await act(x.tc, bot.id, 'cardAssign', `word-hunt ${x.A.id}`)).status, 404);
 });
 
+test('Assign greyed until an activity is made (2 Dec 2026): the card says assignable:false with the reason, decided on the server; saved one, a new card and the reopened chat have it', async t => {
+  if (!published(atlas()) || !published(atlasLive())) return t.skip('Atlas Quest is not seeded here');
+  const x = world();
+  const ask = () => standIn((p, i) => (i === 0 ? toolUse('searchGames', { topic: 'atlas quest' }) : 'Try this one:\n[[game:atlas-quest]]'));
+  ask();
+  await say(x, 'a geography activity for my class', { type: 'class', classId: x.A.id });
+  const bot = await lastBot(x.tc);
+  const c = (bot.note.cards || []).find(y => y.kind === 'game' && y.id === 'atlas-quest');
+  assert.ok(c, JSON.stringify(bot).slice(0, 600));
+  assert.equal(c.assignable, false); assert.equal(c.assignWhy, 'needsActivity');
+  // stored that way too: built on the server with the card, not only worked out for the page
+  const row = q.get('SELECT turns FROM oomba_chats WHERE owner_id=? ORDER BY updated_at DESC LIMIT 1', x.teacher.id);
+  const stored = JSON.parse(row.turns).find(y => y.id === bot.id);
+  assert.equal(stored.note.cards.find(y => y.id === 'atlas-quest').assignable, false);
+  // an activity played as it is: Assign enabled
+  const wh = G.getGameBySlug('word-hunt');
+  if (published(wh)) {
+    standIn((p, i) => (i === 0 ? toolUse('searchGames', { topic: 'word hunt' }) : 'Try this one:\n[[game:word-hunt]]'));
+    await say(x, 'a word activity', { type: 'class', classId: x.A.id });
+    const w = ((await lastBot(x.tc)).note.cards || []).find(y => y.id === 'word-hunt');
+    assert.equal(w.assignable, true); assert.equal(w.assignWhy, undefined);
+  }
+  // the server's own refusal stays as the safety net
+  standIn(() => { throw new Error('the AI is not asked'); });
+  assert.equal((await act(x.tc, bot.id, 'cardAssign', `atlas-quest ${x.A.id}`)).status, 200);
+  assert.match((await lastBot(x.tc)).text, /first make your own activity/);
+  // the teacher saves an activity: the chat opened again has Assign on the old card, and a new card has it too
+  const r0 = GS.save(atlas().id, x.teacher.id, [{ t: 'Western Europe', r: 'eu', q: [['map', 'FR'], ['cap', 'DE']], a: [], h: true }], null, 'atlas-quest');
+  assert.ok(r0.ok !== false, JSON.stringify(r0));
+  const again = (await turnsOf(x.tc)).find(y => y.id === bot.id).note.cards.find(y => y.id === 'atlas-quest');
+  assert.equal(again.assignable, true); assert.equal(again.assignWhy, undefined);
+  ask();
+  await say(x, 'a geography activity for my class', { type: 'class', classId: x.A.id });
+  const fresh = ((await lastBot(x.tc)).note.cards || []).find(y => y.id === 'atlas-quest');
+  assert.equal(fresh.assignable, true);
+  // another teacher with none saved: still greyed for them
+  assert.equal(CO.cardAssignWhy(world().teacher, atlas().id), 'needsActivity');
+  assert.equal(CO.cardAssignWhy(x.teacher, atlas().id), '');
+});
+
 test('Atlas Quest, exactly (the owner, 1 Dec 2026): Open in Hub hosts the live flat-map challenge; Play previews and Assign assigns the individual globe version', async t => {
   if (!published(atlas()) || !published(atlasLive())) return t.skip('Atlas Quest is not seeded here');
   const x = world();

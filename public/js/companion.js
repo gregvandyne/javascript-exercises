@@ -535,9 +535,15 @@ function start() {
     // (a quiet game, a classroom noise meter: Open in Hub shows it on the teacher's own screen, never handed out)
     const inHub = !!(c.gameId && x) && (!!c.quiet || !(c.noHand && !c.live && !c.liveGameId));
     const hub = inHub ? CAS.hubMenuHtml(key, c.quiet ? { kind: 'game', id: c.id, screen: true, turn: x.id } : { kind: 'game', id: c.gameId, live: !!(c.live || c.liveGameId), liveId: c.liveGameId || '', noHand: liveOnly || !!c.noHand, turn: x.id }) : '';
-    const asg = !liveOnly && x ? `<button type="button" class="btn btn-sm" data-c="act" data-act="cardAssign" data-turn="${esc(x.id)}" data-v="${esc(`${c.id} ${PAGE.classId || ''}`.trim())}">${ic('🎒', 16)} ${esc(L('card.assign'))}</button>` : '';
+    // (no saved activity of the teacher's in a game assigned with one: Assign greyed, the reason under it, decided by the
+    // server when the card was built; docs/decisions.md "Chat: Assign greyed until an activity is made (2 Dec 2026)")
+    const why = c.assignable === false ? `oc-asgwhy-${x ? x.id : ''}-${c.id}` : '';
+    const asg = !liveOnly && x ? (why
+      ? `<button type="button" class="btn btn-sm" data-act="cardAssign" disabled aria-disabled="true" title="${esc(L('card.assignNeeds'))}" aria-describedby="${esc(why)}">${ic('🎒', 16)} ${esc(L('card.assign'))}</button>`
+      : `<button type="button" class="btn btn-sm" data-c="act" data-act="cardAssign" data-turn="${esc(x.id)}" data-v="${esc(`${c.id} ${PAGE.classId || ''}`.trim())}">${ic('🎒', 16)} ${esc(L('card.assign'))}</button>`) : '';
+    const whyHtml = why && asg ? `<p class="oc-asgwhy" id="${esc(why)}">${esc(L('card.assignNeeds'))}</p>` : '';
     const open = inHub ? CAS.hubBtnHtml(key) : c.gameId && x ? '' : link(`${c.host}${PAGE.classId ? `&class=${encodeURIComponent(PAGE.classId)}` : ''}`, L('card.host'));
-    return `<div class="oc-card oc-gcard"><img src="${esc(c.cover)}" alt="" width="64" height="64" loading="lazy"><div class="oc-b"><h4>${esc(c.title)}</h4>${meta([t('js.companion.card.grade', { g: c.grades }), ...(c.standards || []).slice(0, 3), t('js.companion.card.minutes', { n: c.minutes }), c.liveGameId ? L('card.alsoLive') : c.live ? L('card.live') : ''])}<p>${esc(c.summary || '')}</p><div class="oc-acts">${link(c.play, L('card.play'), true)}${open}${asg}</div>${hub}</div></div>`;
+    return `<div class="oc-card oc-gcard"><img src="${esc(c.cover)}" alt="" width="64" height="64" loading="lazy"><div class="oc-b"><h4>${esc(c.title)}</h4>${meta([t('js.companion.card.grade', { g: c.grades }), ...(c.standards || []).slice(0, 3), t('js.companion.card.minutes', { n: c.minutes }), c.liveGameId ? L('card.alsoLive') : c.live ? L('card.live') : ''])}<p>${esc(c.summary || '')}</p><div class="oc-acts">${link(c.play, L('card.play'), true)}${open}${asg}</div>${whyHtml}${hub}</div></div>`;
   }
   function cardHtml(c, x) {
     if (c.kind === 'game') return gameCardHtml(c, x);
