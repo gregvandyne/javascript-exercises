@@ -20537,3 +20537,24 @@ Opening and listing are now apart (`services/game-focus.js`):
   the pen's and the eraser's bar at 360x780, 390x844, 430x932 and 844x390 is one row of 40px buttons, no taller than
   56px, inside the board, clear of the rail and Oomba's button (homeroom-pen-browser.test.js now asks 40px too). The other board
   tests open Board tools first (tests/unit/_hub-tools.js).
+
+## Hub: select the pen's lines anywhere (2 Dec 2026)
+
+- **Why.** The owner, on a phone at 12 to 14%: "When I try to click on these lines to select them and delete, nothing
+  happens." Those lines were board ink (public/js/homeroom-ink.js: a line drawn outside the teacher's area, in board
+  pixels, over the desks), which Select did not know at all, at any zoom; only the area's own pen lines, shapes, notes
+  and text could be selected.
+- **Now** (public/js/homeroom-board.js) board ink is selected like the area's own pen lines: its box and four corner
+  handles, its toolbar (color, weight, dash, Duplicate, Copy, Delete...), a drag moves it, a corner resizes it, Delete
+  (the key or the button) takes it with "1 deleted" and Undo, and each is saved with the board as before. The editor
+  sees each line through a view whose points read and write area fractions, so one set of code moves, resizes and
+  styles both; the line keeps board pixels (inside the board), and still draws over the desks and never on the
+  projector. Copied or duplicated, it becomes an area pen line. It has no layer of its own to bring forward: board ink
+  is always on top.
+- **A finger-size reach.** A press picks a line, a shape's outline or a pen line within 14 screen pixels with a mouse
+  and 22 with a finger, whatever the zoom (it was 14 for both). On a desk it is 8, so a tap on a student's desk stays
+  theirs when a line was drawn around it.
+- Tests: tests/unit/homeroom-pen-browser.test.js (a phone at 14%: a tap 12px off a 2px line selects it with its box and
+  handles, a drag moves it and is saved, Delete and Undo, each saved; a laptop: a click near a board line selects it
+  and the Delete key takes it).
+

@@ -250,3 +250,60 @@ test('a student\'s See the room shows the board\'s pen lines; the projector does
   assert.equal(await pj.page.locator('polyline[stroke="#E53935"]').count(), 0, 'never the board ink');
   await pj.ctx.close();
 });
+
+// The owner, on a phone: "When I try to click on these lines to select them and delete, nothing happens." Board ink (a
+// line drawn outside the teacher's area) is selected like any pen line (docs/decisions.md "Hub: select the pen's lines
+// anywhere"): a finger within about 22 screen pixels picks a thin line at 14%, a drag moves it, Delete takes it (with
+// Undo), and each is saved.
+test('a phone at 14%: a tap near a thin board line selects it; a drag moves it; Delete with Undo; saved', { timeout: 150000 }, async t => {
+  if (skip) return t.skip(skip);
+  const chromium = browsers.find(b => b.name === 'chromium'); if (!chromium) return t.skip('needs Chromium');
+  H.saveArea(teacher, cls, { __ann: { notes: [], texts: [], strokes: [] }, shapes: [], ink: [{ id: 'k1', c: '#D6457A', pts: [{ x: 300, y: 1180 }, { x: 900, y: 1180 }, { x: 1500, y: 1190 }] }] });
+  const { ctx, page, errors } = await board(chromium.browser, IPHONE);
+  const pct = async () => parseFloat(await page.locator('#hr-zoom .rm-pct').textContent());
+  for (let i = 0; i < 12 && (await pct()) > 14; i++) { await page.locator('[data-hr="zout"]').tap(); await page.waitForTimeout(120); }
+  assert.ok((await pct()) <= 14, `at 14% or less (${await pct()}%)`);
+  // (the line in view)
+  const lb = await box(page, '#hr-ink polyline');
+  const bd = await box(page, '#hr-board');
+  assert.ok(lb && lb.x >= bd.x && lb.x + lb.width <= bd.x + bd.width && lb.y > bd.y + 60 && lb.y < bd.y + bd.height - 120, `the line is on the board ${JSON.stringify([lb, bd])}`);
+  assert.ok(lb.height < 6, `a thin line on screen (${lb.height}px)`);
+  // a finger 12 px off the line: selected (its box, its handles, its tools)
+  const at = { x: lb.x + lb.width * 0.3, y: lb.y + lb.height / 2 + 12 };
+  assert.ok(await page.evaluate(a => !!document.elementFromPoint(a.x, a.y)?.closest('#hr-world'), at), 'the tap lands on the board itself');
+  await touch(ctx, page, [[at]]);
+  await page.waitForSelector('#hr-seltools:not([hidden]) [data-hrsel="delete"]');
+  assert.ok(await page.locator('.hr-sel .hr-selbox').count() === 1 && await page.locator('.hr-sel .hr-h').count() === 4, 'its box and four corner handles');
+  await shot(page, 'phone-14-ink-selected');
+  // a drag moves it (and the board's view stays where it was)
+  const z = (await pct()) / 100, before = area().ink[0].pts[0];
+  await touch(ctx, page, Array.from({ length: 9 }, (_, i) => [{ x: lb.x + lb.width * 0.3, y: lb.y + lb.height / 2 + i * 5 }]));
+  await until(() => area().ink && area().ink[0] && area().ink[0].pts[0].y > before.y + 100, 'the line moved down and was saved');
+  const moved = area().ink[0].pts[0];
+  assert.ok(Math.abs((moved.y - before.y) - 40 / z) < 30 / z, `moved by the finger's 40 px (${moved.y - before.y} board px at ${z})`);
+  assert.ok(Math.abs(moved.x - before.x) < 1, 'straight down');
+  // Delete: gone, saved; Undo brings it back
+  await page.locator('#hr-seltools [data-hrsel="delete"]').tap();
+  await until(() => !(area().ink || []).length, 'deleted and saved');
+  assert.equal(await inkCount(page), 0);
+  await page.waitForSelector('.mp-undo:not([hidden]) .mp-undobtn');
+  await page.locator('.mp-undo .mp-undobtn').tap();
+  await until(() => (area().ink || []).length === 1, 'Undo brought it back, saved');
+  assert.equal(await inkCount(page), 1);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('a laptop: a click near a board line selects it; Delete key takes it; the area\'s own lines and shapes as before', { timeout: 120000 }, async t => {
+  if (skip) return t.skip(skip);
+  const chromium = browsers.find(b => b.name === 'chromium'); if (!chromium) return t.skip('needs Chromium');
+  H.saveArea(teacher, cls, { __ann: { notes: [], texts: [], strokes: [] }, shapes: [], ink: [{ id: 'k2', c: '#141414', pts: [{ x: 300, y: 1380 }, { x: 1500, y: 1380 }] }] });
+  const { ctx, page, errors } = await board(chromium.browser, {});
+  const lb = await box(page, '#hr-ink polyline');
+  await page.mouse.click(lb.x + lb.width / 2, lb.y + lb.height / 2 + 8);
+  await page.waitForSelector('#hr-seltools:not([hidden]) [data-hrsel="delete"]');
+  await page.keyboard.press('Delete');
+  await until(() => !(area().ink || []).length, 'the Delete key took it, saved');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

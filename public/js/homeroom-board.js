@@ -18,7 +18,7 @@
 import { t, esc, toast } from '/js/app.js';
 import { textSizeButton } from '/js/board-ann.js';
 import { TEXT_BOX } from '/js/manip-board.js';
-import { NOTE_BOX, TEXT_NEW } from '/js/homeroom-seats.js';
+import { NOTE_BOX, TEXT_NEW, BOARD } from '/js/homeroom-seats.js';
 import { undoToast } from '/js/manip-wheel.js';
 import * as B from '/js/board-shapes.js';
 import { selToolsHtml, popHtml, pickerHtml, tb } from '/js/homeroom-board-ui.js';
@@ -135,7 +135,21 @@ export function areaEditor(ctx) {
   H.sels = H.sels || []; H.redo = H.redo || []; H.pop = null; H.shapePick = H.shapePick || 'rect';
   H.style = loadStyle();
   const body = () => ctx.worldEl.querySelector('.hr-area .hr-areain');
-  const LIST = { note: () => H.ann.notes, text: () => H.ann.texts, shape: () => H.shapes, stroke: () => H.ann.strokes };
+  // Board ink (public/js/homeroom-ink.js: pen lines drawn outside the area, in board pixels) is selected, moved, resized,
+  // restyled and deleted like the area's own pen lines (docs/decisions.md "Hub: select the pen's lines anywhere"): the
+  // editor sees each line through a view whose points read and write area fractions; the line itself keeps board
+  // pixels (inside the board), so it saves, syncs and draws as before.
+  const views = new WeakMap();
+  const toFrac = q => ({ x: (q.x - AREA.x) / W, y: (q.y - AREA.y) / HH });
+  const toPx = q => ({ x: Math.round(clamp(q.x * W + AREA.x, 0, BOARD.maxW) * 10) / 10, y: Math.round(clamp(q.y * HH + AREA.y, 0, BOARD.maxH) * 10) / 10 });
+  const inkView = o => {
+    let v = views.get(o);
+    if (!v) { v = new Proxy(o, { get: (t, k) => (k === 'pts' ? t.pts.map(toFrac) : t[k]), set: (t, k, val) => { t[k] = k === 'pts' ? val.map(toPx) : val; return true; } }); views.set(o, v); }
+    return v;
+  };
+  const LIST = { note: () => H.ann.notes, text: () => H.ann.texts, shape: () => H.shapes, stroke: () => H.ann.strokes, ink: () => (H.ink || []).map(inkView) };
+  /** A pen line: the area's own, or board ink. */
+  const penLine = s => !!s && (s.k === 'stroke' || s.k === 'ink');
 
   function loadStyle() {
     let s = null; try { s = JSON.parse(localStorage.getItem(STYLE_KEY) || 'null'); } catch { s = null; }
@@ -153,6 +167,7 @@ export function areaEditor(ctx) {
   /** Every pen line gets an id and every drawing an explicit layer (an older board has neither). */
   function normalize() {
     for (const s of H.ann.strokes) if (!s.id) s.id = newId('p');
+    for (const s of H.ink || []) if (!s.id) s.id = newId('k');
     B.drawings(H.shapes, H.ann.strokes).forEach((d, i) => { if (!Number.isFinite(+d.o.z) || d.o.z === null) d.o.z = i; });
   }
   const zs = () => B.drawings(H.shapes, H.ann.strokes).map(d => d.z);
@@ -192,7 +207,7 @@ export function areaEditor(ctx) {
       <div class="mp-texts">${H.ann.texts.map(x => B.textHtml(x, { label: tm('textLabel'), ph: tm('textPh') })).join('')}</div>
       <div class="mp-notes">${H.ann.notes.map((n, i) => B.noteHtml(n, { label: tm('noteN', { n: i + 1 }), ph: tm('noteTap') })).join('')}</div><div class="hr-sel" aria-hidden="true"></div>`;
   }
-  const redrawSvg = () => { const svg = body()?.querySelector('.hr-draw'); if (svg) svg.innerHTML = drawSvg(); };
+  const redrawSvg = () => { const svg = body()?.querySelector('.hr-draw'); if (svg) svg.innerHTML = drawSvg(); if (ctx.renderInk && H.sels.some(r => r.k === 'ink')) ctx.renderInk(); };
   /** A note's or text box's element after its fields changed (place, size, style), without redrawing the area. */
   function restyle(s) {
     const el = elOf(s), o = find(s); if (!el || !o) return;
@@ -207,7 +222,7 @@ export function areaEditor(ctx) {
     const o = find(s), b = box(s), deg = turnOf(s, o), c = mid(b);
     if (s.k === 'shape' && B.isLine(o.k)) return [['a', o.x * W, o.y * HH], ['b', o.x2 * W, o.y2 * HH]];
     const pad = typed(s) ? 0 : 8, xs = { w: b.x - pad, m: c.x, e: b.x + b.w + pad }, ys = { n: b.y - pad, m: c.y, s: b.y + b.h + pad };
-    const all = s.k === 'stroke' ? ['nw', 'ne', 'se', 'sw'] : ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
+    const all = penLine(s) ? ['nw', 'ne', 'se', 'sw'] : ['nw', 'n', 'ne', 'e', 'se', 's', 'sw', 'w'];
     const out = all.map(h => { const p = rot({ x: xs[h.includes('w') ? 'w' : h.includes('e') ? 'e' : 'm'], y: ys[h.includes('n') ? 'n' : h.includes('s') ? 's' : 'm'] }, c, deg); return [h, p.x, p.y]; });
     if (turnable(s, o)) {
       // above it, or under it when above would be outside the area (the area clips what is outside it)
@@ -243,7 +258,7 @@ export function areaEditor(ctx) {
   /** What the selection is made of, and its style where every object agrees (null where they differ). */
   function values(refs = H.sels) {
     const objs = refs.map(s => ({ s, o: find(s) })).filter(x => x.o), agree = list => (list.length && list.every(v => v === list[0]) ? list[0] : null);
-    const draws = objs.filter(x => x.s.k === 'shape' || x.s.k === 'stroke'), closed = objs.filter(x => x.s.k === 'shape' && !B.isLine(x.o.k)), lines = objs.filter(x => x.s.k === 'shape' && B.isLine(x.o.k));
+    const draws = objs.filter(x => x.s.k === 'shape' || penLine(x.s)), closed = objs.filter(x => x.s.k === 'shape' && !B.isLine(x.o.k)), lines = objs.filter(x => x.s.k === 'shape' && B.isLine(x.o.k));
     const texts = objs.filter(x => x.s.k === 'text'), notes = objs.filter(x => x.s.k === 'note');
     return {
       n: objs.length, typed: objs.length === 1 && typed(objs[0].s), editing: H.edit, draws: draws.length, closed: closed.length, lines: lines.length, texts: texts.length, notes: notes.length,
@@ -346,7 +361,7 @@ export function areaEditor(ctx) {
   // ---------------------------------------------------------------- select, edit, delete
   function select(list) { if (!(list.length === 1 && H.sels.length === 1 && same(list[0], H.sels[0]))) finishEdit(); H.sels = list; renderSel(); }
   function clear() { finishEdit(); if (H.sels.length) { H.sels = []; renderSel(); } }
-  function selectAll() { finishEdit(); H.sels = [...H.ann.notes.map(o => ({ k: 'note', id: o.id })), ...H.ann.texts.map(o => ({ k: 'text', id: o.id })), ...H.shapes.map(o => ({ k: 'shape', id: o.id })), ...H.ann.strokes.map(o => ({ k: 'stroke', id: o.id }))]; renderSel(); }
+  function selectAll() { finishEdit(); H.sels = [...H.ann.notes.map(o => ({ k: 'note', id: o.id })), ...H.ann.texts.map(o => ({ k: 'text', id: o.id })), ...H.shapes.map(o => ({ k: 'shape', id: o.id })), ...H.ann.strokes.map(o => ({ k: 'stroke', id: o.id })), ...LIST.ink().map(o => ({ k: 'ink', id: o.id }))]; renderSel(); }
   const free = () => H.sels.filter(s => { const o = find(s); return o && !o.lk; });
   function del() {
     const list = free(); if (!list.length) return;
@@ -354,6 +369,7 @@ export function areaEditor(ctx) {
     const gone = new Set(list.map(s => `${s.k}:${s.id}`));
     H.ann.notes = H.ann.notes.filter(n => !gone.has(`note:${n.id}`)); H.ann.texts = H.ann.texts.filter(n => !gone.has(`text:${n.id}`));
     H.shapes = H.shapes.filter(n => !gone.has(`shape:${n.id}`)); H.ann.strokes = H.ann.strokes.filter(n => !gone.has(`stroke:${n.id}`));
+    if (H.ink) H.ink = H.ink.filter(n => !gone.has(`ink:${n.id}`));
     H.sels = H.sels.filter(s => !gone.has(`${s.k}:${s.id}`)); ctx.renderArea(); ctx.queueSave();
     // "1 deleted" with Undo, for a few seconds (it undoes only while nothing else changed since)
     const mark = H.hist.length;
@@ -449,7 +465,7 @@ export function areaEditor(ctx) {
   // ---------------------------------------------------------------- styles
   /** One style field on one object. -> whether it changed */
   function setOn(s, o, f, v) {
-    const before = JSON.stringify(o), line = s.k === 'shape' && B.isLine(o.k), closed = s.k === 'shape' && !line, draw = s.k === 'shape' || s.k === 'stroke';
+    const before = JSON.stringify(o), line = s.k === 'shape' && B.isLine(o.k), closed = s.k === 'shape' && !line, draw = s.k === 'shape' || penLine(s);
     const put = (k, val, def) => { if (val === def || val == null) delete o[k]; else o[k] = val; };
     if (f === 'c' && draw && B.PALETTE.includes(v)) o.c = v;
     else if (f === 'c' && closed && v === 'none' && o.f) o.c = 'none';
@@ -466,7 +482,7 @@ export function areaEditor(ctx) {
   }
   /** The next object of that kind gets the style just picked. */
   function rememberStyle(s, o, f) {
-    const key = s.k === 'stroke' ? 'pen' : s.k === 'shape' ? (B.isLine(o.k) ? 'line' : 'shape') : s.k;
+    const key = penLine(s) ? 'pen' : s.k === 'shape' ? (B.isLine(o.k) ? 'line' : 'shape') : s.k;
     const st = H.style[key] || (H.style[key] = {}), map = { pen: ['c', 'w', 'd'], line: ['c', 'w', 'd'], shape: ['c', 'f', 'fo', 'w', 'd'], text: ['tc', 'b', 'al', 'fs'], note: ['nc'] }[key];
     const fields = f === 'f' ? ['f', 'fo', 'c'] : [f];
     for (const k of fields) if (map.includes(k)) { if (o[k] === undefined) delete st[k]; else st[k] = o[k]; }
@@ -505,7 +521,7 @@ export function areaEditor(ctx) {
   const writeClip = c => { memClip = c; try { localStorage.setItem(CLIP_KEY, JSON.stringify(c)); } catch { /* this page only */ } };
   /** The selection on this browser's board clipboard (any Homeroom class can paste it). -> the clip */
   function copySel() {
-    const items = order(H.sels).map(s => ({ k: s.k, o: clone(find(s)) })).filter(x => x.o);
+    const items = order(H.sels).map(s => ({ k: s.k === 'ink' ? 'stroke' : s.k, o: clone(find(s)) })).filter(x => x.o);
     if (!items.length) return null;
     for (const x of items) delete x.o.lk;
     const c = { v: 1, t: Date.now(), items, text: items.filter(x => typed(x)).map(x => x.o.text).filter(Boolean).join('\n\n'), n: 0, sys: false };
@@ -550,7 +566,7 @@ export function areaEditor(ctx) {
     pasteItems([{ k: 'text', o: { text: v, x: at.x / W, y: at.y / HH, w, h: Math.min(380, 28 * lines + 12), ...clone(H.style.text) } }], { offset: 0 });
   }
   function duplicate() {
-    const items = order(H.sels).map(s => ({ k: s.k, o: clone(find(s)) })).filter(x => x.o); if (!items.length) return;
+    const items = order(H.sels).map(s => ({ k: s.k === 'ink' ? 'stroke' : s.k, o: clone(find(s)) })).filter(x => x.o); if (!items.length) return;
     for (const x of items) delete x.o.lk;
     pasteItems(items, { offset: 16 });
   }
@@ -618,7 +634,7 @@ export function areaEditor(ctx) {
     const list = order(free()); if (!list.length) return;
     ctx.remember();
     let z = front ? topZ() : botZ();
-    const ds = list.filter(s => !typed(s)); (front ? ds : [...ds].reverse()).forEach(s => { find(s).z = front ? ++z : --z; });
+    const ds = list.filter(s => !typed(s) && s.k !== 'ink'); (front ? ds : [...ds].reverse()).forEach(s => { find(s).z = front ? ++z : --z; });
     for (const k of ['note', 'text']) {
       const ids = new Set(list.filter(s => s.k === k).map(s => s.id)); if (!ids.size) continue;
       const arr = LIST[k](), picked = arr.filter(o => ids.has(o.id)), rest = arr.filter(o => !ids.has(o.id));
@@ -660,6 +676,8 @@ export function areaEditor(ctx) {
       if (s && !typed(s)) { const b = box(s), q = turnOf(s) ? rot(p, mid(b), -turnOf(s)) : p; if (b && q.x >= b.x - tol && q.x <= b.x + b.w + tol && q.y >= b.y - tol && q.y <= b.y + b.h + tol) return s; }
     }
     const ds = B.drawings(H.shapes, H.ann.strokes).reverse(), ref = d => ({ k: d.kind, id: d.o.id });
+    // board ink first: it is drawn over everything else on the board
+    for (const o of [...LIST.ink()].reverse()) if (polyDist(o.pts.map(q => [q.x * W, q.y * HH]), p, false) <= tol) return { k: 'ink', id: o.id };
     for (const d of ds) if (distTo(d, p) <= tol) return ref(d);
     for (const d of ds) if (d.kind === 'shape' && !B.isLine(d.o.k) && insideOf(d.o, p)) return ref(d);
     return null;
@@ -673,7 +691,10 @@ export function areaEditor(ctx) {
   /** A press on the board in Select. -> true when it was on an object, a handle or the empty area. */
   function down(e) {
     if (H.edit && textEl(one())?.contains(e.target)) return true;   // placing the caret while typing
-    const p = ctx.areaPt(e.clientX, e.clientY), z = ctx.zoom(), tol = Math.max(6, 14 / z), adding = e.shiftKey || e.metaKey || e.ctrlKey;
+    // (how near a press must be to a line: 14 screen pixels, a finger's 22, whatever the zoom; on a desk only 8, so a tap
+    // on a student's desk stays theirs)
+    const near = e.target.closest('.hr-desk') ? 8 : e.pointerType === 'touch' ? 22 : 14;
+    const p = ctx.areaPt(e.clientX, e.clientY), z = ctx.zoom(), tol = Math.max(6, near / z), adding = e.shiftKey || e.metaKey || e.ctrlKey;
     const hEl = e.target.closest('[data-hrh]'), s1 = one();
     if (hEl && s1 && find(s1) && !find(s1).lk) {
       ctx.remember(); closePop();
@@ -717,7 +738,7 @@ export function areaEditor(ctx) {
     if (g.kind === 'marquee') {
       const p = ctx.areaPt(e.clientX, e.clientY), r = { x: Math.min(p.x, g.p0.x), y: Math.min(p.y, g.p0.y), w: Math.abs(p.x - g.p0.x), h: Math.abs(p.y - g.p0.y) };
       g.r = r;
-      const all = [...H.ann.notes.map(o => ({ k: 'note', id: o.id })), ...H.ann.texts.map(o => ({ k: 'text', id: o.id })), ...H.shapes.map(o => ({ k: 'shape', id: o.id })), ...H.ann.strokes.map(o => ({ k: 'stroke', id: o.id }))];
+      const all = [...H.ann.notes.map(o => ({ k: 'note', id: o.id })), ...H.ann.texts.map(o => ({ k: 'text', id: o.id })), ...H.shapes.map(o => ({ k: 'shape', id: o.id })), ...H.ann.strokes.map(o => ({ k: 'stroke', id: o.id })), ...LIST.ink().map(o => ({ k: 'ink', id: o.id }))];
       const got = all.filter(s => { const a = aabb(s); return a && meets(a, r); });
       H.sels = [...g.base, ...got.filter(s => !g.base.some(b => same(b, s)))];
       renderSel(); return true;
