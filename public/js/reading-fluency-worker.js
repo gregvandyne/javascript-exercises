@@ -1,7 +1,7 @@
 // Reading fluency: the speech model, in a worker (docs/decisions.md "Reading fluency (2 Dec 2026)"). whisper-tiny.en (the
 // timestamped export, q8, on WebAssembly) through transformers.js, both served from our own origin (/vendor/asr/,
 // fetched and checked at build time: scripts/fetch-asr-assets.js): never Hugging Face, never a CDN. The model files are
-// kept in the browser's cache after the first download (about 40 MB) so later readings start at once; the sound is not:
+// kept in the browser's cache after the first download (about 55 MB) so later readings start at once; the sound is not:
 // each recording arrives here, is transcribed and goes out of scope with the call. Messages:
 //   in   { type: 'load', assets }                    assets: the page's page-data asr (URLs on our origin)
 //        { type: 'transcribe', id, samples, sampleRate }

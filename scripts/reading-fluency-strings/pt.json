@@ -21,7 +21,8 @@
       "tooLong": "Esse texto é longo demais (no máximo 2.000 palavras).",
       "usedText": "Alunos já leram este texto, então ele não pode mudar. Salve-o como um texto novo.",
       "badScale": "Escolha uma escala da lista.",
-      "tooMany": "Muitos ao mesmo tempo. Tente mais tarde."
+      "tooMany": "Muitos ao mesmo tempo. Tente mais tarde.",
+      "noTranscript": "O Oomba não conseguiu ouvir a leitura. Verifique o microfone e tente de novo."
     },
     "chart": {
       "wcpm": "Palavras corretas por minuto",
@@ -68,12 +69,11 @@
         "handOver": "Passar para o aluno"
       },
       "model": {
-        "none": "O reconhecimento de voz não está instalado aqui. Você ainda pode cronometrar uma leitura e marcar os erros à mão.",
+        "none": "O reconhecimento de voz não está instalado aqui, então as leituras não podem ser avaliadas.",
         "idle": "O reconhecimento de voz carrega quando você começa.",
-        "loading": "Carregando o reconhecimento de voz: {pct}%. Na primeira vez ele baixa cerca de 40 MB; depois começa na hora.",
+        "loading": "Carregando o reconhecimento de voz: {pct}%. Na primeira vez ele baixa cerca de 55 MB; depois começa na hora.",
         "ready": "O reconhecimento de voz está pronto.",
-        "failed": "O reconhecimento de voz não carregou. Você ainda pode cronometrar uma leitura e marcar os erros à mão.",
-        "failedReading": "O reconhecimento de voz não funcionou nesta leitura, então nada foi marcado. Toque nas palavras que o aluno errou."
+        "failed": "O reconhecimento de voz não carregou. Recarregue a página para tentar de novo."
       },
       "passage": {
         "add": "Adicionar um texto",
@@ -153,8 +153,7 @@
         "resting": "O Oomba está descansando, então a correção por IA e o nível de leitura não estão disponíveis agora.",
         "limit": "Você chegou ao limite de IA de hoje, então a correção por IA e o nível de leitura não estão disponíveis.",
         "failed": "A correção por IA e o nível de leitura não estão disponíveis para esta leitura.",
-        "notranscript": "Nada foi transcrito, então não há marcas automáticas.",
-        "numbersStill": "O ritmo, as palavras corretas por minuto e a precisão ainda vêm da comparação do próprio app. Toque nas palavras para corrigir as marcas."
+        "numbersStill": "O ritmo, as palavras corretas por minuto e a precisão vêm da comparação do próprio app com o que foi ouvido. Toque nas palavras para corrigir as marcas."
       },
       "mic": {
         "title": "O microfone não abriu",
@@ -219,6 +218,11 @@
         "lexile": "Lexile",
         "atos": "ATOS",
         "dra": "DRA"
+      },
+      "unheard": {
+        "title": "O Oomba não conseguiu ouvir a leitura.",
+        "text": "Verifique o microfone e tente de novo.",
+        "again": "Tentar de novo"
       }
     }
   }

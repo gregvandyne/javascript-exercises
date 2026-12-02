@@ -242,17 +242,17 @@ export async function saveReading(u, b = {}) {
   if (!(seconds > 0.5 && seconds <= LIMITS.seconds)) return fail('badTime');
   if (!allow(`fluency-save:${u.id}`, 120, 3600e3)) return fail('tooMany');
   const transcript = cleanTranscript(b.transcript);
+  // nothing (or a word or two) heard: no score and nothing saved (docs/decisions.md "Reading fluency: no reading heard,
+  // no score (2 Dec 2026)"); the page says so before it ever sends one
+  if (!C.heardEnough(transcript, seconds)) return fail('noTranscript');
   const alignment = C.alignToPassage(transcript, p.body);
   const draft = C.draftMarks(transcript, p.body, alignment);
   // the time spent reading: first matched word to last (the transcript's times), else what the page measured
   const timed = C.refineTiming(alignment, transcript);
   const secs = timed && timed.end - timed.start > 0.5 ? Math.min(seconds, timed.end - timed.start) : seconds;
   let marks = draft.marks, attempted = draft.attempted, markedBy = 'app', aiNote = '', heard = {};
-  // no transcript (no speech model on this server, or it failed on the device): no marks, the whole passage counted as
-  // read; the teacher marks the errors and where the student stopped by hand
-  const a = transcript.length ? await annotateReading(u, p.body, transcript, draft) : { ai: 'notranscript' };
+  const a = await annotateReading(u, p.body, transcript, draft);
   if (a.ai === 'ok') { marks = a.marks; attempted = a.attempted; markedBy = 'ai'; aiNote = a.note; heard = a.heard; }
-  if (!transcript.length) { marks = []; attempted = p.word_count; }
   if (!attempted) attempted = draft.attempted || p.word_count;
   const id = uid(14), t = now();
   const levels = C.cleanPassageLevels(parse(p.levels, null));

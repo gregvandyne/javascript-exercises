@@ -7164,12 +7164,11 @@
         "handOver": "Passa allo studente"
       },
       "model": {
-        "none": "Il riconoscimento vocale non è installato qui. Puoi comunque cronometrare una lettura e segnare gli errori a mano.",
+        "none": "Il riconoscimento vocale non è installato qui, quindi le letture non possono essere valutate.",
         "idle": "Il riconoscimento vocale si carica quando inizi.",
-        "loading": "Caricamento del riconoscimento vocale: {pct}%. La prima volta scarica circa 40 MB; poi parte subito.",
+        "loading": "Caricamento del riconoscimento vocale: {pct}%. La prima volta scarica circa 55 MB; poi parte subito.",
         "ready": "Il riconoscimento vocale è pronto.",
-        "failed": "Il riconoscimento vocale non si è caricato. Puoi comunque cronometrare una lettura e segnare gli errori a mano.",
-        "failedReading": "Il riconoscimento vocale non ha funzionato per questa lettura, quindi non è stato segnato nulla. Tocca le parole che lo studente ha sbagliato."
+        "failed": "Il riconoscimento vocale non si è caricato. Ricarica la pagina per riprovare."
       },
       "passage": {
         "add": "Aggiungi un testo",
@@ -7249,8 +7248,7 @@
         "resting": "Oomba sta riposando, quindi la correzione con l’IA e il livello di lettura per ora non sono disponibili.",
         "limit": "Hai raggiunto il limite di IA di oggi, quindi la correzione con l’IA e il livello di lettura non sono disponibili.",
         "failed": "La correzione con l’IA e il livello di lettura non sono disponibili per questa lettura.",
-        "notranscript": "Non è stato trascritto nulla, quindi non ci sono segni automatici.",
-        "numbersStill": "Il ritmo, le parole corrette al minuto e la precisione vengono comunque dal confronto fatto dall’app. Tocca le parole per correggere i segni."
+        "numbersStill": "Il ritmo, le parole corrette al minuto e la precisione vengono dal confronto fatto dall’app con ciò che ha sentito. Tocca le parole per correggere i segni."
       },
       "mic": {
         "title": "Il microfono non si è aperto",
@@ -7315,6 +7313,11 @@
         "lexile": "Lexile",
         "atos": "ATOS",
         "dra": "DRA"
+      },
+      "unheard": {
+        "title": "Oomba non è riuscito a sentire la lettura.",
+        "text": "Controlla il microfono e riprova.",
+        "again": "Riprova"
       }
     }
   },
@@ -18570,7 +18573,8 @@
       "tooLong": "Questo testo è troppo lungo (al massimo 2.000 parole).",
       "usedText": "Alcuni studenti hanno già letto questo testo, quindi non può cambiare. Salvalo come nuovo testo.",
       "badScale": "Scegli una scala dall’elenco.",
-      "tooMany": "Troppi tutti insieme. Riprova più tardi."
+      "tooMany": "Troppi tutti insieme. Riprova più tardi.",
+      "noTranscript": "Oomba non è riuscito a sentire la lettura. Controlla il microfono e riprova."
     },
     "chart": {
       "wcpm": "Parole corrette al minuto",

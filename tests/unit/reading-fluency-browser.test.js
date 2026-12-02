@@ -158,3 +158,57 @@ test('reading fluency in the browser: passage, handover, review, corrections, sc
     }
   } finally { await browser.close(); server.close(); fs.rmSync(dir, { recursive: true, force: true }); }
 });
+
+test('nothing heard: no score and nothing saved, "couldn\'t hear" with Try again; on a phone the readings table fits', { skip, timeout: 120e3 }, async () => {
+  const server = createApp().listen(0); server.keepAliveTimeout = 0;
+  await new Promise(r => server.once('listening', r));
+  const base = `http://localhost:${server.address().port}`;
+  const browser = await chromium.launch({ executablePath: exe });
+  const p = RF.addPassage(teacher, { title: 'A rather long passage title about bears at camp', text: PASSAGE, source: 'typed' }).passage;
+  try {
+    // a laptop, and a speech model that hears nothing (a silent room, a broken microphone)
+    const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, baseURL: base });
+    const [name, value] = cookieOf(teacher.id).split('=');
+    await ctx.addCookies([{ name, value, url: base }]);
+    await ctx.addInitScript(fakes);
+    await ctx.addInitScript(() => { globalThis.__rfTest.transcriber.transcribe = async () => ({ text: ' you', words: [{ text: 'you', start: 2, end: 2.2 }] }); });
+    const page = await ctx.newPage();
+    const errors = []; page.on('pageerror', e => errors.push(String(e))); page.on('console', m => { if (m.type() === 'error') errors.push(m.text()); });
+    const posts = []; page.on('request', r => { if (r.method() === 'POST' && /\/readings$/.test(r.url())) posts.push(r.url()); });
+    await page.goto(`/teach/reading-fluency?class=${cls.id}&student=${pupil.id}`);
+    await page.waitForSelector('#rf-passage');
+    await page.selectOption('#rf-passage', p.id);
+    await page.click('#rf-go'); await page.click('#rf-start'); await page.click('#rf-done');
+    await page.click('#rf-continue');
+    await page.waitForSelector('#rf-again');
+    assert.match(await page.textContent('.rf-stage'), /Oomba couldn't hear the reading\.[\s\S]*Check the microphone and try again\./);
+    assert.equal(posts.length, 0, 'nothing sent to be scored');
+    assert.equal(q.get('SELECT COUNT(*) n FROM reading_fluency WHERE student_id=?', pupil.id).n, 0, 'nothing saved');
+    await page.click('#rf-again');
+    await page.waitForSelector('#rf-start');
+    await page.click('#rf-back');
+    await page.waitForSelector('#rf-go');
+    assert.equal(await page.evaluate(() => document.querySelectorAll('[inert]').length), 0, 'the page is back');
+    assert.deepEqual(errors, []);
+    await ctx.close();
+
+    // a phone with a few readings: the table stacks, nothing scrolls sideways, the privacy line clears the tab bar
+    for (let i = 0; i < 3; i++) await RF.saveReading(teacher, { classId: cls.id, studentId: pupil.id, passageId: p.id, seconds: 8, transcript: PASSAGE.split(' ').map((w, k) => ({ text: w, start: 1 + k * 0.4, end: 1.3 + k * 0.4 })) });
+    const ph = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, baseURL: base });
+    await ph.addCookies([{ name, value, url: base }]);
+    const pp = await ph.newPage();
+    await pp.goto(`/teach/reading-fluency?class=${cls.id}&student=${pupil.id}`);
+    await pp.waitForSelector('#rf-history .rf-table');
+    await pp.selectOption('#rf-passage', p.id);
+    assert.equal(await pp.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1), true, `no sideways scroll (${await pp.evaluate(() => document.documentElement.scrollWidth)})`);
+    const open = await pp.locator('#rf-history [data-open]').first().boundingBox();
+    assert.ok(open.x >= 0 && open.x + open.width <= 390, `Open on the screen (${JSON.stringify(open)})`);
+    // each number keeps its label (the header row is for screen readers only here)
+    assert.deepEqual(await pp.$$eval('#rf-history .rf-table tbody tr:first-child td[data-label]', tds => tds.map(td => getComputedStyle(td, '::before').content)), ['"Words correct per minute"', '"Accuracy"', '"Level (Guided Reading (F&P))"']);
+    const priv = pp.locator('.rf-setup p.small.muted').last();
+    await priv.scrollIntoViewIfNeeded();
+    const pb = await priv.boundingBox(), tab = await pp.evaluate(() => { const t = document.querySelector('.tabbar'); return t && getComputedStyle(t).display !== 'none' ? t.getBoundingClientRect().top : 844; });
+    assert.ok(pb.y + pb.height <= tab, `the privacy line above the tab bar (${Math.round(pb.y + pb.height)} vs ${Math.round(tab)})`);
+    await ph.close();
+  } finally { q.run('DELETE FROM reading_fluency'); await browser.close(); server.close(); }
+});

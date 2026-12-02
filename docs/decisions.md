@@ -20304,8 +20304,10 @@ first).
   ONNX Runtime WebAssembly build, all served from /vendor/asr/ (never Hugging Face or a CDN from the browser). They are
   fetched at Docker build time (Dockerfile stage `asr`, scripts/fetch-asr-assets.js) at the versions and checksums in
   deploy/asr-assets.json, not committed (about 60 MB). Without them (a build that could not reach the registries, or a
-  dev checkout without `npm run asr:fetch`), the page says speech recognition is not installed and a reading is timed
-  and marked by hand. The page's CSP adds `'wasm-unsafe-eval'` and `worker-src 'self'` (this page only). No
+  dev checkout without `npm run asr:fetch`), the page says speech recognition is not installed and Hand over stays off
+  (since "no reading heard, no score" below, a reading is never timed and marked by hand). The page's CSP adds
+  `'wasm-unsafe-eval'` and `worker-src 'self'` (this page, and the speech model's worker script, which runs under its
+  own response's CSP: "no reading heard, no score" below). No
   cross-origin isolation, so the model runs single-threaded (COEP would break the chat's frames).
 - **What the AI gets.** The passage's text and the transcript's words with their times, nothing else: never a student
   name or id, the class, the teacher or the school (reading-fluency.js markPrompt). It goes through the site's AI budget
@@ -20351,3 +20353,33 @@ resizes funny".
 - Tests: tests/unit/homeroom-board-browser.test.js (no wall with no desks: a pen line and a shape past the old end, the
   board grew; a shape held at the edge moves further than the pointer did while the board follows; Delete, then Undo),
   tests/unit/hub-boardfiles-browser.test.js (a laptop zoomed out and in: the bar over its file, no wider than it).
+
+## Reading fluency: no reading heard, no score (2 Dec 2026)
+
+From the staging walkthrough of the Reading fluency tool (#853, staging only, READING_FLUENCY), with the owner's
+release session's choices:
+- **The speech model's worker gets the page's CSP.** A worker runs under the CSP of its own script's response, not the
+  page's: /js/reading-fluency-worker.js came with the site's CSP (no `'wasm-unsafe-eval'`), so Chromium refused to
+  compile the model's WebAssembly and the tool never transcribed on staging. The browser tests use a stand-in
+  transcriber and could not see it. app.js now sends fluencyCsp() on that one script while the tool is on
+  (routes/reading-fluency.js workerCsp); every other response keeps the site's CSP, and with the flag off so does the
+  worker. Its modules (/vendor/asr transformers.js and the runtime) run under the worker's CSP; the PDF reader's worker
+  needs no WebAssembly.
+- **No reading heard, no score.** A failed transcription used to count the whole passage as read: an 8-second
+  recording of a silent room scored 705 WCPM, 100%, Independent, and was saved and charted. Now a reading is scored
+  only when enough was heard: at least 3 words, and at least one word for every 5 seconds of reading (about 12 a
+  minute, under any real reader's pace; reading-fluency-core.js heardEnough). Otherwise nothing is scored or saved,
+  the AI is not asked, and the student's screen says "Oomba couldn't hear the reading. Check the microphone and try
+  again." with Try again (back to Start) and the teacher's way back. The server refuses the same reading
+  (422 noTranscript), so no page can save one. Without speech recognition installed, Hand over stays off; when it
+  could not load, the page says to reload. "Still come from the app's own matching" now reads "come from the app's own
+  matching of what was heard" (said only when there is a transcript and the AI did not mark).
+- **The rest of the walkthrough.** The readings table stacks on a phone (no sideways scroll); the first download is
+  "about 55 MB" (measured 54); an imported passage's title is its first line when that looks like a title (10 words
+  or fewer, no sentence ending, the passage after it; that line then leaves the text the student reads), else the
+  file's name (reading-fluency-core.js titleFromText); the student charts label up to five dates (the first and last
+  with their values, as the site's other charts label start, middle and end); the chat's how-to says "a PDF or a .txt
+  file".
+- Tests: tests/unit/reading-fluency.test.js (the worker's CSP with the flag on and off, the site's elsewhere; nothing
+  heard: 422, nothing saved, the AI never asked), tests/unit/reading-fluency-core.test.js (heardEnough, titleFromText,
+  axisPoints), tests/unit/reading-fluency-browser.test.js (the "couldn't hear" screen and Try again; the phone table).

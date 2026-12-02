@@ -21,7 +21,8 @@
       "tooLong": "That passage is too long (2,000 words at most).",
       "usedText": "Students have read this passage, so its text can't change. Save it as a new passage instead.",
       "badScale": "Pick a scale from the list.",
-      "tooMany": "Too many at once. Try again later."
+      "tooMany": "Too many at once. Try again later.",
+      "noTranscript": "Oomba couldn't hear the reading. Check the microphone and try again."
     },
     "chart": {
       "wcpm": "Words correct per minute",
@@ -68,12 +69,11 @@
         "handOver": "Hand over to the student"
       },
       "model": {
-        "none": "Speech recognition isn't installed here. You can still time a reading and mark the errors by hand.",
+        "none": "Speech recognition isn't installed here, so readings can't be scored.",
         "idle": "Speech recognition loads when you start.",
-        "loading": "Loading speech recognition: {pct}%. The first time it downloads about 40 MB, then it starts at once.",
+        "loading": "Loading speech recognition: {pct}%. The first time it downloads about 55 MB, then it starts at once.",
         "ready": "Speech recognition is ready.",
-        "failed": "Speech recognition couldn't load. You can still time a reading and mark the errors by hand.",
-        "failedReading": "Speech recognition didn't work for this reading, so nothing was marked. Tap the words the student missed."
+        "failed": "Speech recognition couldn't load. Reload the page to try again."
       },
       "passage": {
         "add": "Add a passage",
@@ -153,8 +153,7 @@
         "resting": "Oomba is resting, so AI marking and the reading level are unavailable for now.",
         "limit": "You've reached today's AI limit, so AI marking and the reading level are unavailable.",
         "failed": "AI marking and the reading level are unavailable for this reading.",
-        "notranscript": "Nothing was transcribed, so there are no automatic marks.",
-        "numbersStill": "The rate, words correct per minute and accuracy still come from the app's own matching. Tap words to correct the marks."
+        "numbersStill": "The rate, words correct per minute and accuracy come from the app's own matching of what was heard. Tap words to correct the marks."
       },
       "mic": {
         "title": "The microphone didn't open",
@@ -219,6 +218,11 @@
         "lexile": "Lexile",
         "atos": "ATOS",
         "dra": "DRA"
+      },
+      "unheard": {
+        "title": "Oomba couldn't hear the reading.",
+        "text": "Check the microphone and try again.",
+        "again": "Try again"
       }
     }
   }

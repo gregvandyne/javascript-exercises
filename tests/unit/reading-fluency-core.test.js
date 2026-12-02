@@ -136,3 +136,35 @@ test('chart: a figure with a polyline, its caption, the ends and the same number
   assert.ok(h.includes('<td>&lt;b&gt;</td>') && !h.includes('<td><b>'), 'labels escaped');
   assert.equal(C.lineChart([], {}), '');
 });
+
+test('heard enough: an empty transcript or a word or two is not a reading; a slow real reading is', () => {
+  assert.equal(C.heardEnough([], 8), false);
+  assert.equal(C.heardEnough(heard('you'), 8), false);
+  assert.equal(C.heardEnough([...heard('Thank you.'), { text: '...', start: 2, end: 2.1 }], 8), false, 'punctuation is not a word');
+  assert.equal(C.heardEnough(heard('Sam and Pam'), 8), true);
+  assert.equal(C.heardEnough(heard('Sam and Pam went to camp they saw'), 60), false, '8 words in a minute');
+  assert.equal(C.heardEnough(heard('Sam and Pam went to camp they saw a big brown bear'), 60), true, '12 words in a minute');
+  assert.equal(C.heardEnough(null, 5), false);
+});
+
+test('an imported passage\'s title: its first line when that looks like a title, which then leaves the text', () => {
+  const body = 'Sam and Pam went to camp. They saw a big brown bear by the lake.';
+  assert.deepEqual(C.titleFromText(`The Garden Club\n\n${body}`), { title: 'The Garden Club', text: body });
+  assert.deepEqual(C.titleFromText(`  \nA Day at the Lake\r\n${body}`), { title: 'A Day at the Lake', text: body });
+  // a sentence, a long line, or nothing after it: not a title
+  assert.equal(C.titleFromText(`Sam went to camp.\n${body}`).title, '');
+  assert.equal(C.titleFromText(`One two three four five six seven eight nine ten eleven\n${body}`).title, '');
+  assert.equal(C.titleFromText('The Garden Club\nThe end').title, '');
+  assert.equal(C.titleFromText(body).title, '');
+  assert.equal(C.titleFromText(body).text, body);
+  assert.deepEqual(C.titleFromText(''), { title: '', text: '' });
+});
+
+test('chart dates: every point up to five, else five spread evenly with the first and last; their values at the ends', () => {
+  assert.deepEqual(C.axisPoints(0), []); assert.deepEqual(C.axisPoints(1), [0]); assert.deepEqual(C.axisPoints(4), [0, 1, 2, 3]);
+  assert.deepEqual(C.axisPoints(9), [0, 2, 4, 6, 8]); assert.deepEqual(C.axisPoints(12), [0, 3, 6, 8, 11]);
+  const pts = Array.from({ length: 7 }, (_, i) => ({ label: `D${i}`, value: 50 + i }));
+  const h = C.lineChart(pts, { title: 'WCPM', summary: '', aria: '', table: 'T', when: 'W', value: 'V' }, v => String(v));
+  const axis = h.match(/<div class="xaxis"[^>]*>(.*?)<\/div>/)[1];
+  assert.deepEqual([...axis.matchAll(/<span>(.*?)<\/span>/g)].map(m => m[1]), ['D0: 50', 'D2', 'D3', 'D5', 'D6: 56']);
+});

@@ -307,7 +307,7 @@ export const HELP = Object.freeze({
   // READING_FLUENCY is on and for staff it lets in (when: 'fluency'); off, these tasks are not offered at all (tasksFor).
   'reading-fluency-run': { title: 'Run a reading fluency check (a student reads a passage aloud)', when: 'fluency', steps: [
     step('Open {link}. It is also the {b:toolsHome.cards.readingFluency.name} card on Teaching tools\' {b:toolsHome.tabs.make}.', 'readingFluency', 'Reading fluency'),
-    step('Pick the class, the student and a passage. No passage yet: tap {b:js.reading-fluency.passage.add} and type or paste it, or drop a PDF or .txt file (only its text is kept; a scanned PDF has no text to read, so type it). Check the word count against the paper copy.'),
+    step('Pick the class, the student and a passage. No passage yet: tap {b:js.reading-fluency.passage.add} and type or paste it, or drop a PDF or a .txt file (only its text is kept; a scanned PDF has no text to read, so type it). Check the word count against the paper copy.'),
     step('Tap {b:js.reading-fluency.setup.handOver} and give the device to the student with the printed passage. They see only {b:js.reading-fluency.student.start}, a recording screen and {b:js.reading-fluency.student.done}: no menus and no chat.'),
     step('Take the device back and tap {b:js.reading-fluency.student.teacherContinue}. Check the marks: tap a word once for an error, again for a self-correction, again to clear it; {b:js.reading-fluency.review.setEnd} if they stopped early. Then tap {b:js.reading-fluency.review.save}.'),
   ] },
@@ -321,7 +321,7 @@ export const HELP = Object.freeze({
   'reading-fluency-privacy': { title: 'Reading fluency: privacy, the microphone and the speech model', when: 'fluency', steps: [
     step('No sound is ever kept or sent: the reading is turned into words on the device, then the recording is dropped. The AI gets only the passage\'s text and those words with their times, never a name. The words heard are not saved; the marks and numbers are.'),
     step('The microphone works only on {link}, only after the student taps {b:js.reading-fluency.student.start}. If the browser blocked it, allow the microphone for this site in the browser\'s site settings (the icon next to the address) and try again.', 'readingFluency', 'Reading fluency'),
-    step('The first time, the speech model (about 40 MB) downloads from Oomba Academy itself; the page shows its progress, and later readings start at once. On a slow device a reading can take a minute or two to process.'),
+    step('The first time, the speech model (about 55 MB) downloads from Oomba Academy itself; the page shows its progress, and later readings start at once. On a slow device a reading can take a minute or two to process.'),
     step('If AI is unavailable (Oomba is resting), the rate, WCPM and accuracy still show from the app\'s own matching; only the AI marking and the level are missing. Tap words to fix the marks.'),
   ] },
   'find-books': { title: 'Find a book for the class', steps: [
