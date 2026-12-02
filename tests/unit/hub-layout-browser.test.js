@@ -234,11 +234,13 @@ for (const [name, vp] of [['laptop', { width: 1366, height: 768 }], ['phone', { 
 // more), inside the board, clear of Oomba's button and the rail; the eraser's bar too. Portrait 360, 390, 430 and an
 // iPhone held sideways.
 for (const vp of [{ width: 360, height: 780 }, { width: 390, height: 844 }, { width: 430, height: 932 }, { width: 844, height: 390 }]) {
-  test(`the pen's bar at ${vp.width}x${vp.height}: one row of 40px buttons inside the board, clear of Oomba and the rail`, { timeout: 120000 }, async t => {
+  test(`the pen's bar at ${vp.width}x${vp.height}: one row of 40px buttons inside the board, clear of Oomba and the rail; no bar for the rest`, { timeout: 120000 }, async t => {
     if (skip) return t.skip(skip);
     const { ctx, page, errors } = await open(vp);
-    for (const mode of ['pen', 'erase']) {
+    for (const mode of ['pen', 'erase', 'shape']) {
       await boardTools(page); await page.click(`#hr-dr-tools [data-hrmode="${mode}"]`);
+      // (Shapes: pick one first; its bar has its outline and its fill)
+      if (mode === 'shape') { await page.waitForSelector('#hr-pop .hr-picker'); await page.click('#hr-pop [data-hrshape="rect"]'); await page.keyboard.press('Escape'); }
       await page.waitForSelector('#hr-penbar:not([hidden])');
       await page.waitForTimeout(300);
       const m = await page.evaluate(() => {
@@ -263,6 +265,27 @@ for (const vp of [{ width: 360, height: 780 }, { width: 390, height: 844 }, { wi
       if (mode === 'pen') await shot(page, `hub-${vp.width}x${vp.height}-pen`);
       await page.click('#hr-penbar [data-hrmode="move"]');
       await page.waitForSelector('#hr-penbar', { state: 'hidden' });
+    }
+    // Select, Sticky note, Text and Paste have no bar of their own: the zoom pill and the dock show, inside the board,
+    // clear of Oomba's button (the dock scrolls sideways on a phone, as before)
+    for (const k of ['move', 'note', 'text', 'paste']) {
+      await boardTools(page);
+      await page.click(k === 'paste' ? '#hr-dr-tools [data-hr="paste"]' : `#hr-dr-tools [data-hrmode="${k}"]`);
+      if (await page.isVisible('#hr-dr-tools')) await page.click('#hr-dr-tools [data-hrdrx]');
+      await page.waitForTimeout(250);
+      const m = await page.evaluate(() => {
+        const box = el => { const b = el.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; };
+        const pb = document.getElementById('hr-penbar'), bub = document.getElementById('oc-bubble');
+        return { bar: !!(pb && !pb.hidden), zoom: box(document.getElementById('hr-zoom')), dock: box(document.getElementById('hr-dock')), board: box(document.getElementById('hr-board')),
+          bubble: bub && !bub.hidden && bub.getClientRects().length ? box(bub) : null };
+      });
+      const what = `${vp.width}x${vp.height} ${k}`, apart = (a, b) => a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;
+      assert.equal(m.bar, false, `${what}: no tool bar`);
+      for (const [n, r] of [['zoom', m.zoom], ['dock', m.dock]]) {
+        assert.ok(r.left >= m.board.left - 0.5 && r.right <= m.board.right + 0.5 && r.bottom <= m.board.bottom + 0.5, `${what}: the ${n} inside the board ${JSON.stringify([r, m.board])}`);
+        if (m.bubble) assert.ok(apart(r, m.bubble), `${what}: the ${n} clear of Oomba's button ${JSON.stringify([r, m.bubble])}`);
+      }
+      if (k !== 'move') { await page.keyboard.press('Escape'); await boardTools(page); await page.click('#hr-dr-tools [data-hrmode="move"]'); }
     }
     assert.deepEqual(errors, []);
     await ctx.close();
