@@ -249,7 +249,8 @@ export function cleanTranscript(list) {
     .filter(w => w.text).map(w => ({ ...w, end: Math.max(w.start, w.end) }));
 }
 
-/** One reading as the page and the chart see it, with its numbers and level on this teacher's scale. */
+/** One reading as the page and the chart see it, with its numbers and what it says about the level on this teacher's
+ *  scale (C.studentLevel: kind 'floor' at least the passage's level, 'at' about it, 'ceiling' below it). */
 export function readingOut(r, scale = C.DEFAULT_SCALE) {
   const marks = parse(r.marks, []), levels = C.cleanPassageLevels(parse(r.passage_levels, null));
   const numbers = C.readingNumbers({ wordCount: r.word_count, attempted: r.attempted, seconds: r.seconds, marks });
@@ -329,6 +330,17 @@ export function refreshLevels(u, id) {
 export function historyOf(u, c, studentId, scale = scaleOf(u)) {
   if (!mayClass(u, c) || !isStudentOf(c, studentId)) return null;
   return q.all('SELECT * FROM reading_fluency WHERE class_id=? AND student_id=? ORDER BY read_at', c.id, studentId).map(r => readingOut(r, scale));
+}
+/** The student's level from all their readings (historyOf's list, oldest first), on the scale: C.combinedLevel
+ *  (docs/decisions.md "Reading fluency: levels from all readings, an easy reading is a floor (2 Dec 2026)").
+ *  -> { kind: 'level' | 'atLeast' | 'range' | 'below' | null, level, atLeast, below, ... } */
+export const levelOf = (history, scale, classGrade) => C.combinedLevel((history || []).map(r => ({ passage: r.passageLevels, numbers: r.numbers, at: r.readAt })), { grade: C.gradeNumber(classGrade), scale });
+/** The student's level in words, for the student page: "Estimated level (Guided Reading): S.", "Level (...): at least M
+ *  (not tested above yet).", "between M and P", "below M (not tested below yet)". '' with no level. */
+export function levelText(lv, scale, t) {
+  if (!lv || !lv.kind) return '';
+  const k = { level: 'level', atLeast: 'levelAtLeast', range: 'levelRange', below: 'levelBelow' }[lv.kind];
+  return t(`fluency.student.${k}`, { scale: t(`fluency.scale.${scale}`), level: lv.level || lv.atLeast || lv.below, from: lv.atLeast, to: lv.below });
 }
 /** The newest reading of a student in a class, or null. */
 export function latestOf(u, c, studentId, scale = scaleOf(u)) {

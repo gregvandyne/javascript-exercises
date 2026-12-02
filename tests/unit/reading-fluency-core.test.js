@@ -88,28 +88,28 @@ test('norms: Hasbrouck and Tindal 50th percentile by grade and season', () => {
   assert.equal(C.gradeNumber('K'), 0); assert.equal(C.gradeNumber('3'), 3); assert.equal(C.gradeNumber('Grade 4-5'), 4); assert.equal(C.gradeNumber(''), null);
 });
 
-test('levels: the passage\'s level moved by accuracy band and WCPM; every scale re-expressed from the same reading', () => {
+test('one reading: easy and fluent is a floor (at least the passage), instructional or slow is about it, frustration a ceiling; every scale re-expressed', () => {
   const passage = C.cleanPassageLevels({ grade: 3.5, fp: 'O', lexile: '650L', atos: 3.5, dra: 34 });
   assert.ok(passage);
   const at = Date.UTC(2026, 11, 2);   // winter: the grade 3 norm is 97
   const num = (accuracy, wcpm) => ({ accuracy, wcpm, wpm: wcpm, errors: 0, selfCorrections: 0, attempted: 100, seconds: 60 });
   const inst = C.studentLevel({ passage, numbers: num(0.92, 90), grade: 3, at, scale: 'fp' });
-  assert.equal(inst.band, 'instructional'); assert.equal(inst.relation, 'at'); assert.equal(inst.level, 'O', 'the passage\'s own level');
+  assert.equal(inst.band, 'instructional'); assert.equal(inst.kind, 'at'); assert.equal(inst.level, 'O', 'the passage\'s own level');
   assert.deepEqual(inst.norm, { grade: 3, season: 'winter', wcpm: 97 }); assert.equal(inst.fluency, 'near');
   const indep = C.studentLevel({ passage, numbers: num(0.98, 110), grade: 3, at, scale: 'lexile' });
-  assert.equal(indep.relation, 'above'); assert.equal(indep.grade, 4); assert.equal(indep.fluency, 'at');
+  assert.equal(indep.kind, 'floor', 'easy: at least this level, never a guess above it'); assert.equal(indep.level, '650L'); assert.equal(indep.fluency, 'at');
+  assert.equal(C.studentLevel({ passage, numbers: num(0.98, 80), grade: 3, at }).kind, 'floor', 'near the norm is fluent too');
   const slowIndep = C.studentLevel({ passage, numbers: num(0.98, 50), grade: 3, at });
-  assert.equal(slowIndep.relation, 'at', 'accurate but slow: not moved up');
+  assert.equal(slowIndep.kind, 'at', 'accurate but slow: about this level (fluency is the limit), not a floor');
   const frus = C.studentLevel({ passage, numbers: num(0.88, 60), grade: 3, at });
-  assert.equal(frus.relation, 'below'); assert.equal(frus.grade, 3);
-  assert.equal(C.studentLevel({ passage, numbers: num(0.8, 40), grade: 3, at }).grade, 2.5, 'below 85%: a whole grade down');
+  assert.equal(frus.kind, 'ceiling'); assert.equal(frus.level, 'O');
   // each scale gives a level for the same reading, and switching scale needs nothing but the stored grade equivalents
   for (const scale of C.SCALES) assert.ok(C.studentLevel({ passage, numbers: num(0.98, 110), grade: 3, at, scale }).level, scale);
   assert.match(C.levelFromGrade('lexile', 4), /^\d+L$/);
   assert.match(C.levelFromGrade('fp', 4), /^[A-Z]$/);
   // no passage level (AI unavailable): no level, but the band and the norm still
   const none = C.studentLevel({ passage: null, numbers: num(0.97, 100), grade: 3, at });
-  assert.equal(none.level, null); assert.equal(none.band, 'independent'); assert.equal(none.fluency, 'at');
+  assert.equal(none.level, null); assert.equal(none.kind, null); assert.equal(none.band, 'independent'); assert.equal(none.fluency, 'at');
   assert.equal(C.cleanPassageLevels({ grade: 'x' }), null);
 });
 
@@ -221,31 +221,118 @@ test('starting point: the class grade moved on through the year; the nearest unr
   assert.equal(near.exact, false); assert.deepEqual(near.passages.map(p => p.id), ['c'], 'O (3.3) is nearer N (3.0) than M (2.6)');
 });
 
-test('Try next: harder at 95%+ with WCPM at the norm, easier below 90%, the instructional level at 90 to 94%', () => {
-  const ps = [P('m', 2.6, { starter: true }), P('n', 3), P('o-star', 3.3, { starter: true }), P('o-own', 3.3), P('p', 3.6)];
-  const here = ps[1].levels, base = { passage: here, grade: 3, at: FALL, scale: 'fp', passages: ps, current: 'n' };
-  // grade 3 in the fall: the norm is 83 WCPM
-  const up = C.tryNext({ ...base, numbers: numbersAt(0.97, 90) });
-  assert.equal(up.kind, 'harder'); assert.equal(up.level, 'O', 'the next level up, not two');
-  assert.equal(up.passage.id, 'o-own', 'the teacher\'s own passage before a starter');
-  assert.equal(C.tryNext({ ...base, numbers: numbersAt(0.97, 90), read: ['o-own'] }).passage.id, 'o-star', 'one the student has not read');
-  assert.equal(C.tryNext({ ...base, numbers: numbersAt(0.97, 90), read: ['o-own', 'o-star'] }).passage, null, 'none: the page says so');
-  const down = C.tryNext({ ...base, numbers: numbersAt(0.86, 60) });
-  assert.equal(down.kind, 'easier'); assert.equal(down.level, 'M'); assert.equal(down.passage.id, 'm');
-  assert.equal(C.tryNext({ ...base, numbers: numbersAt(0.8, 40) }).level, 'M', 'below 85% too: the next level down');
-  for (const acc of [0.9, 0.92, 0.94]) assert.deepEqual(C.tryNext({ ...base, numbers: numbersAt(acc, 90) }), { kind: 'instructional', level: 'N', passage: null, edge: false });
-  // accurate but slow: stay and build speed (no step)
-  assert.equal(C.tryNext({ ...base, numbers: numbersAt(0.98, 40) }).kind, 'practice');
-  // no norm for the grade (kindergarten): accuracy alone, as studentLevel moves
-  assert.equal(C.tryNext({ ...base, grade: 0, passage: C.cleanPassageLevels({ grade: 0.5 }), numbers: numbersAt(1, 20) }).kind, 'harder');
-  // the next level on every scale, named by its group
-  const on = scale => C.tryNext({ ...base, scale, numbers: numbersAt(0.97, 90) }).group;
-  assert.equal(on('dra').from, '34'); assert.deepEqual([on('atos').from, on('atos').to], ['4.0', '4.9']); assert.equal(on('lexile').from, '700L');
+// ---------------------------------------------------------------- the level from all readings, Try next (docs/decisions.md
+// "Reading fluency: levels from all readings, an easy reading is a floor (2 Dec 2026)")
+const FP = level => C.cleanPassageLevels({ grade: C.gradeFromLevel('fp', level), fp: level });
+const EASY = numbersAt(0.98, 120), INST = numbersAt(0.93, 100), HARD = numbersAt(0.86, 60), SLOW = numbersAt(0.98, 40);
+/** Readings on Guided Reading passages, a day apart in the fall: [['A', EASY], ['N', HARD], ...]. */
+const R = list => list.map(([level, numbers], i) => ({ passage: FP(level), numbers, at: FALL + i * 864e5 }));
+const lvl = (list, grade = 3) => C.combinedLevel(R(list), { grade, at: FALL, scale: 'fp' });
+const pick = ({ kind, level, atLeast, below }) => ({ kind, level, atLeast, below });
+
+test('the level from all readings: highest instructional, else a floor and a ceiling; nothing without levelled readings', () => {
+  assert.deepEqual(pick(lvl([])), { kind: null, level: null, atLeast: null, below: null });
+  assert.equal(C.combinedLevel([{ passage: null, numbers: EASY, at: FALL }], { grade: 3, scale: 'fp' }).kind, null, 'no passage level: no level');
+  assert.deepEqual(pick(lvl([['M', EASY]])), { kind: 'atLeast', level: null, atLeast: 'M', below: null }, 'an easy reading is a floor');
+  assert.deepEqual(pick(lvl([['M', HARD]])), { kind: 'below', level: null, atLeast: null, below: 'M' }, 'a hard one a ceiling');
+  assert.deepEqual(pick(lvl([['M', EASY], ['R', HARD]])), { kind: 'range', level: null, atLeast: 'M', below: 'R' });
+  assert.equal(lvl([['M', EASY], ['R', HARD]]).suggest, 'O', 'a range suggests its midpoint');
+  assert.deepEqual(pick(lvl([['M', EASY], ['O', HARD]])), { kind: 'level', level: 'N', atLeast: null, below: null }, 'two apart: the one between');
+  assert.deepEqual(pick(lvl([['M', EASY], ['N', HARD]])), { kind: 'level', level: 'M', atLeast: null, below: null }, 'next to each other: the floor');
+  assert.equal(lvl([['M', INST]]).level, 'M', 'instructional: about this level');
+  assert.equal(lvl([['M', SLOW]]).level, 'M', 'accurate but slow: about this level');
+  assert.equal(lvl([['K', INST], ['M', INST], ['L', EASY]]).level, 'M', 'the highest instructional reading');
+  assert.equal(lvl([['P', INST], ['T', EASY]]).kind, 'atLeast', 'easy above an instructional level: outgrown');
+  // switching the scale re-expresses the same readings
+  const lex = C.combinedLevel(R([['F', EASY], ['T', HARD]]), { grade: 3, at: FALL, scale: 'lexile' });
+  assert.equal(lex.kind, 'range'); assert.match(lex.atLeast, /L$/); assert.match(lex.below, /L$/);
+});
+
+test('growth wins: a newer easy or instructional reading clears an old ceiling; a newer hard one lowers an old floor', () => {
+  assert.deepEqual(pick(lvl([['N', HARD], ['N', EASY]])), { kind: 'atLeast', level: null, atLeast: 'N', below: null }, 'easy at the old ceiling clears it');
+  assert.deepEqual(pick(lvl([['N', HARD], ['P', EASY]])), { kind: 'atLeast', level: null, atLeast: 'P', below: null }, 'easy above it too');
+  assert.equal(lvl([['N', HARD], ['O', INST]]).level, 'O', 'instructional above an old ceiling');
+  assert.deepEqual(pick(lvl([['P', EASY], ['P', HARD]])), { kind: 'below', level: null, atLeast: null, below: 'P' }, 'hard at the old floor lowers it');
+  assert.deepEqual(pick(lvl([['M', EASY], ['P', EASY], ['O', HARD]])), { kind: 'level', level: 'N', atLeast: null, below: null }, 'a hard reading clears only the floors at or above it (M stays: N is between M and O)');
+  assert.equal(lvl([['P', INST], ['N', HARD]]).kind, 'below', 'and an instructional reading at or above it');
+  assert.equal(lvl([['N', HARD], ['M', EASY]]).kind, 'level', 'an older ceiling above a newer floor stands');
+});
+
+test('the S reader on an A passage: never "likely C"; at least A, straight to the grade 3 start, up, a ceiling, then S', () => {
+  // a grade 3 student who truly reads at S (4.6): easy and fluent below S, instructional at S, frustration above
+  const TRUE = C.gradeFromLevel('fp', 'S');
+  const readAt = level => { const g = C.gradeFromLevel('fp', level); return g < TRUE ? EASY : g === TRUE ? INST : HARD; };
+  const passages = C.levelLadder('fp').flatMap(x => [P(`${x.level}-1`, x.grade, { starter: true }), P(`${x.level}-2`, x.grade, { starter: true })]);
+  const list = [], walk = [];
+  let level = 'A';
+  for (let k = 0; k < 8 && level; k++) {
+    list.push([level, readAt(level)]);
+    const one = C.studentLevel({ ...R(list).at(-1), grade: 3, scale: 'fp' }), cb = lvl(list);
+    const tn = C.tryNext({ readings: R(list), grade: 3, at: FALL, scale: 'fp', passages, read: [] });
+    walk.push([level, one.kind, cb.kind, cb.level || cb.atLeast, cb.below, tn.kind, tn.level]);
+    if (tn.passage) assert.equal(passageLevelOf(tn.passage), tn.level, 'a passage at the target level');
+    level = tn.kind === 'harder' || tn.kind === 'easier' ? tn.level : null;
+  }
+  assert.deepEqual(walk, [
+    ['A', 'floor', 'atLeast', 'A', null, 'harder', 'N'],      // easy and at the grade 3 norm: straight to where grade 3 starts
+    ['N', 'floor', 'atLeast', 'N', null, 'harder', 'P'],      // easy again: up 2
+    ['P', 'floor', 'atLeast', 'P', null, 'harder', 'T'],      // and again: up 4
+    ['T', 'ceiling', 'range', 'P', 'T', 'easier', 'R'],       // too hard: between P and T, try the midpoint
+    ['R', 'floor', 'level', 'S', null, 'harder', 'S'],        // easy: one level left between R and T, S
+    ['S', 'at', 'level', 'S', null, 'instructional', 'S'],    // instructional at S: stay
+  ]);
+  // after the A reading: a floor ("at least A"), never a guess a level or two above it
+  const first = lvl([['A', EASY]]);
+  assert.equal(first.kind, 'atLeast'); assert.equal(first.atLeast, 'A'); assert.equal(first.suggest, 'N', 'the picker suggests where Try next goes');
+});
+const passageLevelOf = p => p.levels.fp;
+
+test('Try next: up 1, 2, 4 without a ceiling; to the class grade when far under it at the norm; binary search with a ceiling; down after a hard one', () => {
+  const tn = (list, grade = 3, extra = {}) => C.tryNext({ readings: R(list), grade, at: FALL, scale: 'fp', ...extra });
+  // easy, near the grade start: up 1, then 2, then 4 (no more)
+  assert.equal(tn([['M', EASY]]).level, 'N');
+  assert.equal(tn([['M', EASY], ['N', EASY]]).level, 'P');
+  assert.equal(tn([['M', EASY], ['N', EASY], ['P', EASY]]).level, 'T');
+  assert.equal(tn([['F', EASY], ['G', EASY], ['H', EASY], ['L', EASY]]).level, 'P', 'never more than 4');
+  // far under the class's grade: straight there only at the grade norm (near it: the usual step)
+  assert.equal(tn([['C', EASY]]).level, 'N');
+  assert.equal(tn([['C', numbersAt(0.98, 70)]]).level, 'D', 'near the norm: one step');
+  assert.equal(tn([['C', EASY]], 1).level, 'D', 'grade 1: C is not far under where it starts');
+  // a ceiling known: the midpoint between the floor and it
+  assert.deepEqual([tn([['M', EASY], ['T', HARD], ['M', EASY]]).kind, tn([['M', EASY], ['T', HARD], ['M', EASY]]).level], ['harder', 'P']);
+  assert.deepEqual([tn([['M', EASY], ['T', HARD]]).kind, tn([['M', EASY], ['T', HARD]]).level], ['easier', 'P']);
+  assert.equal(tn([['M', EASY], ['N', HARD]]).kind, 'found', 'next to each other: the level is found');
+  assert.equal(tn([['M', EASY], ['N', HARD]]).level, 'M');
+  // hard with no floor: a level down (two below 85%), doubling for each hard reading in a row
+  assert.equal(tn([['N', HARD]]).level, 'M');
+  assert.equal(tn([['N', numbersAt(0.8, 40)]]).level, 'L');
+  assert.equal(tn([['N', HARD], ['M', HARD]]).level, 'K');
+  // instructional and slow: stay
+  assert.deepEqual(tn([['N', INST]]), { kind: 'instructional', level: 'N', passage: null, edge: false });
+  assert.equal(tn([['N', SLOW]]).kind, 'practice');
   // the ends of a scale; nothing without numbers or a passage level
-  assert.equal(C.tryNext({ ...base, passage: C.cleanPassageLevels({ grade: 8 }), grade: 8, numbers: numbersAt(1, 200) }).edge, true);
-  assert.equal(C.tryNext({ ...base, passage: C.cleanPassageLevels({ grade: 0 }), grade: 0, numbers: numbersAt(0.5, 10) }).edge, true);
-  assert.equal(C.tryNext({ ...base, passage: null, numbers: numbersAt(0.97, 90) }).kind, null);
-  assert.equal(C.tryNext({ ...base, numbers: null }).kind, null);
+  assert.equal(tn([['Z', EASY]], 8).edge, true);
+  assert.equal(tn([['A', HARD]], 0).edge, true);
+  assert.equal(C.tryNext({ readings: [{ passage: null, numbers: EASY, at: FALL }], grade: 3, scale: 'fp' }).kind, null);
+  assert.equal(C.tryNext({ readings: [{ passage: FP('N'), numbers: null, at: FALL }], grade: 3, scale: 'fp' }).kind, null);
+  assert.equal(C.tryNext({ readings: [], grade: 3, scale: 'fp' }).kind, null);
+});
+
+test('Try next picks a passage at the target the student has not read, the teacher\'s own first; named by its group on every scale', () => {
+  const ps = [P('m', 2.6, { starter: true }), P('n', 3), P('o-star', 3.3, { starter: true }), P('o-own', 3.3), P('p', 3.6)];
+  const base = { grade: 3, at: FALL, scale: 'fp', passages: ps, current: 'n' };
+  const easyN = [{ passage: ps[1].levels, numbers: numbersAt(0.97, 90), at: FALL }];
+  const up = C.tryNext({ ...base, readings: easyN });
+  assert.equal(up.kind, 'harder'); assert.equal(up.level, 'O', 'one easy reading: the next level up');
+  assert.equal(up.passage.id, 'o-own', 'the teacher\'s own passage before a starter');
+  assert.equal(C.tryNext({ ...base, readings: easyN, read: ['o-own'] }).passage.id, 'o-star', 'one the student has not read');
+  assert.equal(C.tryNext({ ...base, readings: easyN, read: ['o-own', 'o-star'] }).passage, null, 'none: the page says so');
+  const down = C.tryNext({ ...base, readings: [{ passage: ps[1].levels, numbers: numbersAt(0.86, 60), at: FALL }] });
+  assert.equal(down.kind, 'easier'); assert.equal(down.level, 'M'); assert.equal(down.passage.id, 'm');
+  // no norm for the grade (kindergarten): accuracy alone makes it easy
+  assert.equal(C.tryNext({ ...base, grade: 0, readings: [{ passage: C.cleanPassageLevels({ grade: 0.5 }), numbers: numbersAt(1, 20), at: FALL }] }).kind, 'harder');
+  const on = scale => C.tryNext({ ...base, scale, readings: easyN }).group;
+  assert.equal(on('dra').from, '34'); assert.deepEqual([on('atos').from, on('atos').to], ['4.0', '4.9']); assert.equal(on('lexile').from, '700L');
 });
 
 test("the AI's note: stray JSON at its end goes, a quoted word stays", () => {

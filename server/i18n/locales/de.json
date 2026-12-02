@@ -7195,7 +7195,8 @@
         "removeText": "Lesungen, die schon damit gemacht wurden, behalten ihre Ergebnisse.",
         "countTyped": "{count, plural, one {# Wort} other {# Wörter}}.",
         "countImported": "Etwa {count, plural, one {# Wort} other {# Wörter}}. Das ist eine Schätzung: Prüfen Sie sie mit der Papierkopie.",
-        "preview": "Text anzeigen"
+        "preview": "Text anzeigen",
+        "levelFailed": "Das Niveau dieses Textes konnte gerade nicht geschätzt werden. Versuchen Sie es später noch einmal."
       },
       "file": {
         "empty": "Diese Datei enthält keinen Text.",
@@ -7212,7 +7213,10 @@
         "when": "Datum",
         "passage": "Text",
         "level": "Niveau ({scale})",
-        "open": "Öffnen"
+        "open": "Öffnen",
+        "floor": "mindestens {level}",
+        "at": "etwa {level}",
+        "ceiling": "unter {level}"
       },
       "n": {
         "wcpm": "Richtige Wörter pro Minute",
@@ -7229,11 +7233,12 @@
       },
       "level": {
         "estimated": "Geschätztes Leseniveau ({scale}):",
-        "above": "über dem Niveau dieses Textes",
-        "at": "auf dem Niveau dieses Textes",
-        "below": "unter dem Niveau dieses Textes",
+        "below": "Unter {level} (darunter noch nicht getestet)",
         "unavailable": "Das Leseniveau ist nicht verfügbar: Der Text hat noch keine Niveauschätzung.",
-        "estimateNote": "Die Niveaus sind Schätzungen aus einer Lesung. Nutzen Sie sie zusammen mit Ihrem eigenen Urteil."
+        "estimateNote": "Die Niveaus sind Schätzungen aus allen bisherigen Lesungen. Nutzen Sie sie zusammen mit Ihrem eigenen Urteil.",
+        "atLeast": "Mindestens {level} (darüber noch nicht getestet)",
+        "range": "Zwischen {from} und {to}",
+        "thisReading": "Diese Lesung:"
       },
       "norm": {
         "at": "Auf oder über dem üblichen Tempo für Klasse {grade} im {season} ({wcpm} richtige Wörter pro Minute, Normen von Hasbrouck und Tindal).",
@@ -7246,11 +7251,12 @@
         "spring": "Frühling"
       },
       "ai": {
-        "off": "Die KI-Markierung und das Leseniveau sind nicht verfügbar: Die KI ist hier nicht eingerichtet.",
-        "resting": "Oomba ruht sich aus, deshalb sind die KI-Markierung und das Leseniveau gerade nicht verfügbar.",
-        "limit": "Sie haben das KI-Limit für heute erreicht, deshalb sind die KI-Markierung und das Leseniveau nicht verfügbar.",
-        "failed": "Die KI-Markierung und das Leseniveau sind für diese Lesung nicht verfügbar.",
-        "numbersStill": "Tempo, richtige Wörter pro Minute und Genauigkeit kommen aus dem Abgleich der App mit dem Gehörten. Tippen Sie auf Wörter, um die Markierungen zu korrigieren."
+        "off": "Die KI-Markierung ist nicht verfügbar: Die KI ist hier nicht eingerichtet.",
+        "resting": "Oomba ruht sich aus, deshalb ist die KI-Markierung gerade nicht verfügbar.",
+        "limit": "Sie haben das KI-Limit für heute erreicht, deshalb ist die KI-Markierung nicht verfügbar.",
+        "failed": "Die KI-Markierung ist für diese Lesung nicht verfügbar.",
+        "numbersStill": "Tempo, richtige Wörter pro Minute und Genauigkeit kommen aus dem Abgleich der App mit dem Gehörten. Tippen Sie auf Wörter, um die Markierungen zu korrigieren.",
+        "numbersAndLevel": "Tempo, richtige Wörter pro Minute, Genauigkeit und Niveau kommen aus dem Abgleich der App mit dem Gehörten. Tippen Sie auf Wörter, um die Markierungen zu korrigieren."
       },
       "mic": {
         "title": "Das Mikrofon hat sich nicht geöffnet",
@@ -7334,10 +7340,13 @@
         "unlevelled": "Noch ohne Niveau"
       },
       "suggest": {
-        "last": "Letztes geschätztes Niveau von {name} ({scale}): {level}",
         "start": "Noch keine Lesungen. Startniveau für Klasse {grade} ({scale}): {level}",
         "closest": "Noch nichts auf {level}; das sind die nächsten.",
-        "none": "Kein Text in der Nähe von {level}, den {name} noch nicht gelesen hat. Fügen Sie einen hinzu."
+        "none": "Kein Text in der Nähe von {level}, den {name} noch nicht gelesen hat. Fügen Sie einen hinzu.",
+        "level": "Geschätztes Niveau von {name} ({scale}): {level}",
+        "atLeast": "{name} liest mindestens {floor} ({scale}). Als Nächstes {level} versuchen.",
+        "range": "{name} liest zwischen {from} und {to} ({scale}). Als Nächstes {level} versuchen.",
+        "below": "{name} liest unter {ceiling} ({scale}). Als Nächstes {level} versuchen."
       },
       "credit": {
         "book": "Aus „{book}“",
@@ -7349,7 +7358,9 @@
         "adapted": "Bearbeitet (gekürzt).",
         "edited": "Bearbeitet (gekürzt und geändert).",
         "namesChanged": "Bearbeitet (Namen und Wörter geändert).",
-        "trimmedNames": "Bearbeitet (gekürzt, Namen und Wörter geändert)."
+        "trimmedNames": "Bearbeitet (gekürzt, Namen und Wörter geändert).",
+        "about": "Über diesen Text",
+        "title": "Quellenangaben"
       },
       "next": {
         "title": "Als Nächstes:",
@@ -7361,7 +7372,14 @@
         "easierEdge": "Das ist schon das niedrigste Niveau auf der Skala {scale}.",
         "start": "Als Nächstes „{title}“ lesen",
         "why": "Niveau {level} ({scale})",
-        "none": "Kein Text auf {level}, den {name} noch nicht gelesen hat. Fügen Sie einen hinzu oder kopieren und ändern Sie einen Starttext."
+        "none": "Kein Text auf {level}, den {name} noch nicht gelesen hat. Fügen Sie einen hinzu oder kopieren und ändern Sie einen Starttext.",
+        "found": "Das Niveau scheint {level} ({scale}) zu sein: die nächste Stufe war zu schwer. Zur Kontrolle einen weiteren Text auf {level} lesen."
+      },
+      "reading": {
+        "floor": "Liest {level} mühelos: mindestens {level}.",
+        "at": "Etwa {level}: das Lernniveau.",
+        "slow": "Etwa {level}: genau, aber das Lesetempo ist die Grenze.",
+        "ceiling": "Unter {level}: dieser Text war zu schwer."
       }
     }
   },
@@ -18633,7 +18651,10 @@
       "latest": "Letzte Lesung ({date}): {wcpm} richtige Wörter pro Minute, {accuracy} % Genauigkeit.",
       "level": "Geschätztes Niveau ({scale}): {level}.",
       "none": "Noch keine Lesungen.",
-      "run": "Lesung starten"
+      "run": "Lesung starten",
+      "levelAtLeast": "Geschätztes Niveau ({scale}): mindestens {level} (darüber noch nicht getestet).",
+      "levelRange": "Geschätztes Niveau ({scale}): zwischen {from} und {to}.",
+      "levelBelow": "Geschätztes Niveau ({scale}): unter {level} (darunter noch nicht getestet)."
     }
   }
 }

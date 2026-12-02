@@ -19,6 +19,7 @@ const RL = await import('../../server/services/ratelimit.js');
 const H = await import('../../server/services/companion-help.js');
 const CO = await import('../../server/services/companion.js');
 const C = await import('../../public/js/reading-fluency-core.js');
+const { translate: tr } = await import('../../server/i18n/index.js');
 const AIDES = await import('../../server/services/homeroom-aides.js');
 const { deleteAccount } = await import('../../server/services/account-delete.js');
 const { createApp } = await import('../../server/app.js');
@@ -302,6 +303,16 @@ test('starters: the same read-only set for every teacher; a reading keeps the st
   const h = await call(teacher)(`/api/reading-fluency/history/${cls.id}/${pupil.id}`);
   assert.ok(h.json.readings.some(x => x.passageId === STARTER.id));
   assert.equal((await call(teacher)(`/api/reading-fluency/readings/${row.id}/levels`, { body: {} })).json.reading.passageLevels.grade, STARTER.levels.grade);
+  // every word right, quickly: a floor ("at least"), not a guess above the passage; the student page says the level
+  // from all the readings in the same words (docs/decisions.md "Reading fluency: levels from all readings, an easy
+  // reading is a floor (2 Dec 2026)")
+  const sc = r.json.reading.scale, scName = tr('en', `fluency.scale.${sc}`);
+  assert.equal(r.json.reading.level.kind, 'floor'); assert.equal(r.json.reading.level.level, STARTER.levels[sc]);
+  const t = (k, v = {}) => tr('en', k, v);
+  assert.equal(RF.levelText(RF.levelOf([h.json.readings.find(x => x.passageId === STARTER.id)], sc, '3'), sc, t), `Estimated level (${scName}): at least ${STARTER.levels[sc]} (not tested above yet).`);
+  const all = RF.levelOf(h.json.readings, sc, '3');
+  const sp = await call(teacher)(`/class/${cls.id}/student/${pupil.id}`);
+  assert.ok(sp.text.includes(RF.levelText(all, sc, t).replace(/&/g, '&amp;')), 'the student page: the level from all the readings');
   // Make a copy: the teacher's own passage, editable, with the levels and the credit
   const cp = await call(teacher)(`/api/reading-fluency/starters/${STARTER.id}/copy`, { body: {} });
   assert.equal(cp.status, 200, cp.text);

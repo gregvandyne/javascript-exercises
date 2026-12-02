@@ -8,8 +8,9 @@
 //   marks      the app's first marks from the alignment (skipped or changed words, 3-second hesitations)
 //   numbers    words per minute, words correct per minute (WCPM) and accuracy, over the words the student reached
 //   levels     the student's estimated reading level on the scale the teacher picks (Guided Reading, Lexile, ATOS,
-//              DRA), from the passage's estimated level, the accuracy band and WCPM against grade norms. Every level is
-//              an estimate: these scales belong to their publishers and are only approximated here.
+//              DRA): each reading is a floor (easy and fluent), about the passage's level (instructional, or accurate
+//              but slow) or a ceiling (frustration), and the level comes from all of them (combinedLevel). Every level
+//              is an estimate: these scales belong to their publishers and are only approximated here.
 //   chart      the per-student WCPM and accuracy lines, drawn as the site's other small charts are (an SVG polyline in a
 //              figure with a caption and a "Show as a table" below it)
 // Every threshold here is a starting guess, to tune on real classroom readings.
@@ -372,12 +373,15 @@ export function cleanPassageLevels(v) {
 }
 
 /**
- * The student's estimated reading level from one reading, on one scale. passage: the passage's levels (cleanPassageLevels)
- * or null; numbers: readingNumbers; grade: the class's grade (for the norm), or null; at: when it was read.
- * -> { band, level (on the scale) | null, grade (equivalent) | null, relation: 'above' | 'at' | 'below' | null,
- *      norm: { grade, season, wcpm } | null, fluency: 'at' | 'near' | 'below' | null }
- * How: the passage's level is where the student reads with accuracy in the instructional band. Independent on it (95%+)
- * with WCPM at the grade norm: half a grade above. Frustration (below 90%): half a grade below, a whole grade below 85%.
+ * What one reading says about the student's level, on one scale. passage: the passage's levels (cleanPassageLevels) or
+ * null; numbers: readingNumbers; grade: the class's grade (for the norm), or null; at: when it was read.
+ * -> { band, kind: 'floor' | 'at' | 'ceiling' | null, level (the passage's level on the scale) | null, grade (its grade
+ *      equivalent) | null, norm: { grade, season, wcpm } | null, fluency: 'at' | 'near' | 'below' | null }
+ * docs/decisions.md "Reading fluency: levels from all readings, an easy reading is a floor (2 Dec 2026)": an easy reading
+ * says only that the student reads at least this well, never where they top out, so it is a floor, not an estimate:
+ *   - 'floor': independent (95%+) and fluent (WCPM at or near the grade norm, or no norm for the grade): at least this;
+ *   - 'at': instructional (90 to 94%), or independent but slow (fluency is the limit): about this level;
+ *   - 'ceiling': frustration (below 90%): below this level.
  */
 export function studentLevel({ passage, numbers, grade = null, at = Date.now(), scale = DEFAULT_SCALE }) {
   const band = numbers ? accuracyBand(numbers.accuracy) : null;
@@ -385,13 +389,10 @@ export function studentLevel({ passage, numbers, grade = null, at = Date.now(), 
   const season = seasonOf(at), normWcpm = normGrade === null ? null : normFor(normGrade, season);
   const norm = normWcpm ? { grade: normGrade, season, wcpm: normWcpm } : null;
   const fluency = norm && numbers ? (numbers.wcpm >= norm.wcpm ? 'at' : numbers.wcpm >= 0.75 * norm.wcpm ? 'near' : 'below') : null;
-  if (!band || !passage) return { band, level: null, grade: null, relation: null, norm, fluency };
-  let shift = 0;
-  if (band === 'independent' && fluency !== 'below' && fluency !== 'near') shift = 0.5;
-  if (band === 'frustration') shift = numbers.accuracy < 0.85 ? -1 : -0.5;
-  const g = Math.max(0, Math.min(12, passage.grade + shift));
-  const level = shift === 0 && passage[scale] ? passage[scale] : levelFromGrade(scale, g);
-  return { band, level, grade: Math.round(g * 10) / 10, relation: shift > 0 ? 'above' : shift < 0 ? 'below' : 'at', norm, fluency };
+  if (!band || !passage) return { band, kind: null, level: null, grade: null, norm, fluency };
+  const kind = band === 'frustration' ? 'ceiling' : band === 'independent' && fluency !== 'below' ? 'floor' : 'at';
+  const level = passage[scale] || levelFromGrade(scale, passage.grade);
+  return { band, kind, level, grade: gradeFromLevel(scale, level) ?? passage.grade, norm, fluency };
 }
 
 // ---------------------------------------------------------------- passages by level, Try next
@@ -447,7 +448,7 @@ export function readWithCopies(ids = [], own = []) {
 }
 /**
  * Passages (the teacher's own and the starters) grouped by level on the scale, easiest first, then one group of the
- * passages not levelled yet. suggest: a level on the scale (the student's last estimated level, or where to start) whose
+ * passages not levelled yet. suggest: a level on the scale (combinedLevel's suggest, or where to start) whose
  * group is marked suggested. -> [{ key ('' for not levelled), from, to, grade, suggested, passages }]
  * Within a group: the teacher's own passages first, then the starters, each by title.
  */
@@ -488,34 +489,127 @@ export function passagesNear(passages, scale, level, read = []) {
   return { exact: false, passages: fresh.filter(p => Math.abs(p.levels.grade - want.grade) === best) };
 }
 
+// ---------------------------------------------------------------- the student's level from all readings
+// docs/decisions.md "Reading fluency: levels from all readings, an easy reading is a floor (2 Dec 2026)". The way running
+// records work: the level is the highest passage level read at instructional accuracy, or, failing that, somewhere
+// between the highest easy reading (a floor) and the lowest frustration reading (a ceiling). Growth wins: readings are
+// taken oldest first, and a newer one overrules an older one it contradicts. All from the deterministic numbers.
+
+/** The level groups of a scale, easiest first: [{ key, from, to?, grade, level (a level in the group, as the scale
+ *  writes it) }]. Steps on this ladder are what Try next moves by. */
+const LADDERS = {};
+export function levelLadder(scale) {
+  if (LADDERS[scale]) return LADDERS[scale];
+  const seen = new Map();
+  for (let i = 0; i <= 120; i++) {
+    const level = levelFromGrade(scale, i / 10), gr = levelGroup(scale, level);
+    if (gr && !seen.has(gr.key)) seen.set(gr.key, { ...gr, level });
+  }
+  return (LADDERS[scale] = [...seen.values()].sort((a, b) => a.grade - b.grade));
+}
+/** Where a level sits on its scale's ladder (its group's index; a level in no group of the ladder: the nearest by
+ *  grade), or -1 when it does not read on the scale. */
+export function ladderIndex(scale, level) {
+  const lad = levelLadder(scale), gr = levelGroup(scale, level); if (!gr) return -1;
+  const i = lad.findIndex(x => x.key === gr.key); if (i >= 0) return i;
+  const g = gradeFromLevel(scale, level);
+  return lad.reduce((best, x, j) => (Math.abs(x.grade - g) < Math.abs(lad[best].grade - g) ? j : best), 0);
+}
+/** The most level groups Try next moves at once. */
+export const MAX_JUMP = 4;
+/** An easy reading at least this far (in grades) under where the class's grade starts, with WCPM at the grade norm,
+ *  jumps straight there. */
+export const WELL_BELOW = 1;
+
 /**
- * What to read next, after a reading (the results screen's Try next), from studentLevel's own rule:
- *   - 'harder': independent (95% or more) with WCPM at or above the grade norm (or no norm for the grade): the next
- *     level up on the scale;
- *   - 'easier': frustration (below 90%): the next level down (a whole grade down below 85%, as studentLevel moves);
- *   - 'instructional': 90 to 94%, the passage's level: no step;
+ * The student's level from all their readings, on one scale. readings: [{ passage (levels), numbers, at }], oldest
+ * first (unlevelled ones are skipped); grade: the class's grade (a number: the norm and the starting level).
+ * -> { kind: 'level' | 'atLeast' | 'range' | 'below' | null, level, atLeast, below, grade, suggest, next, last }
+ *   level: the estimated level ('level'); atLeast: the floor ('atLeast', 'range'); below: the ceiling ('range',
+ *   'below'); grade: its grade equivalent; suggest: the level the picker suggests (the level; for 'atLeast' and 'below'
+ *   where Try next goes next; for 'range' the midpoint); next: Try next's step after the newest reading (tryNext);
+ *   last: the newest levelled reading (studentLevel's answer, its ladder index i and how many of its kind in a row).
+ * Reading by reading (i: the passage's place on the ladder):
+ *   floor at i:   clears any ceiling at or below i and any instructional reading at or below i (outgrown);
+ *   at i:         clears any ceiling at or below i and any floor above i;
+ *   ceiling at i: clears any floor or instructional reading at or above i.
+ * Then: the highest instructional reading is the level; else a floor and a ceiling make a range (two groups apart or
+ * less: the level is the one just under the ceiling); a floor alone is 'atLeast', a ceiling alone 'below'.
+ */
+export function combinedLevel(readings, { grade = null, at = Date.now(), scale = DEFAULT_SCALE } = {}) {
+  const lad = levelLadder(scale);
+  const none = { kind: null, level: null, atLeast: null, below: null, grade: null, suggest: null, next: null, last: null };
+  let floors = [], inst = [], ceils = [], last = null;
+  for (const r of readings || []) {
+    const lv = studentLevel({ passage: r.passage, numbers: r.numbers, grade, at: r.at ?? at, scale });
+    if (!lv.kind) continue;
+    const i = ladderIndex(scale, lv.level); if (i < 0) continue;
+    const e = { ...lv, i, accuracy: r.numbers.accuracy, at: r.at ?? at, streak: last && last.kind === lv.kind ? last.streak + 1 : 1 };
+    if (lv.kind === 'floor') { ceils = ceils.filter(x => x.i > i); inst = inst.filter(x => x.i > i); floors.push(e); }
+    if (lv.kind === 'at') { ceils = ceils.filter(x => x.i > i); floors = floors.filter(x => x.i <= i); inst.push(e); }
+    if (lv.kind === 'ceiling') { floors = floors.filter(x => x.i < i); inst = inst.filter(x => x.i < i); ceils.push(e); }
+    last = e;
+  }
+  if (!last) return none;
+  const top = list => (list.length ? list.reduce((a, b) => (b.i >= a.i ? b : a)) : null);
+  const f = top(floors), n = top(inst), c = ceils.length ? ceils.reduce((a, b) => (b.i < a.i ? b : a)) : null;
+  let out;
+  if (n) out = { kind: 'level', level: n.level, grade: n.grade };
+  else if (f && c && c.i - f.i <= 2) { const m = c.i - f.i === 2 ? lad[f.i + 1] : f; out = { kind: 'level', level: m.level, grade: m.grade }; }
+  else if (f && c) out = { kind: 'range', atLeast: f.level, below: c.level, grade: lad[(f.i + c.i) >> 1].grade };
+  else if (f) out = { kind: 'atLeast', atLeast: f.level, grade: f.grade };
+  else out = { kind: 'below', below: c.level, grade: c.grade };
+  // Try next: from the newest reading and everything known
+  const step = (i, kind) => { const j = Math.max(0, Math.min(lad.length - 1, i)); return { kind, idx: j, level: lad[j].level, group: lad[j], edge: false }; };
+  const edge = kind => ({ kind, idx: null, level: null, group: null, edge: true });
+  const lower = n && (!f || n.i > f.i) ? n : f;
+  let next;
+  if (last.kind === 'at') next = { kind: last.band === 'instructional' ? 'instructional' : 'practice', idx: last.i, level: last.level, group: null, edge: false };
+  else if (last.kind === 'floor') {
+    if (c) { const mid = (lower.i + c.i) >> 1; next = mid === lower.i ? step(lower.i, 'found') : step(mid, 'harder'); }
+    else if (n && n.i > last.i) next = step(n.i, 'harder');
+    else if (last.i >= lad.length - 1) next = edge('harder');
+    else {
+      let to = last.i + Math.min(MAX_JUMP, 2 ** (last.streak - 1));
+      const start = startingGrade(grade, last.at);
+      if (start !== null && start - last.grade >= WELL_BELOW && last.fluency === 'at') to = Math.max(to, ladderIndex(scale, levelFromGrade(scale, start)));
+      next = step(to, 'harder');
+    }
+  } else if (lower) { const mid = (lower.i + c.i) >> 1; next = mid === lower.i ? step(lower.i, 'found') : step(mid, 'easier'); }
+  else if (c.i <= 0) next = edge('easier');
+  else next = step(c.i - Math.min(MAX_JUMP, (last.accuracy < 0.85 ? 2 : 1) * 2 ** (last.streak - 1)), 'easier');
+  const suggest = out.kind === 'level' ? out.level : out.kind === 'range' ? lad[(f.i + c.i) >> 1].level : (next.level || out.atLeast || out.below);
+  return { ...none, ...out, grade: Math.round(out.grade * 10) / 10, suggest, next, last };
+}
+
+/**
+ * What to read next, after a reading (the results screen's Try next), from combinedLevel's step:
+ *   - 'harder': an easy, fluent reading. No ceiling known: up 1, 2, then 4 level groups for each easy reading in a row;
+ *     straight to where the class's grade starts (startingGrade) when the passage is a grade or more under it and WCPM
+ *     is at the grade norm. A ceiling known: the midpoint between the floor and the ceiling (a binary search);
+ *   - 'easier': a frustration reading: the midpoint between the floor (or the instructional level) and the ceiling;
+ *     with neither, a level down (two below 85% accuracy), doubling for each frustration reading in a row;
+ *   - 'found': the floor and the ceiling are next to each other: that is the level; read more there;
+ *   - 'instructional': 90 to 94%: stay at the passage's level;
  *   - 'practice': 95% or more but WCPM under the norm: stay at this level and build speed;
  *   - null: no numbers or the passage has no level.
- * The next level is the next one on the scale from the passage's own level (Guided Reading M to N, DRA 28 to 30, ATOS
- * 3 to 4, Lexile 600s to 700s): the passage's level, moved a tenth of a grade at a time until it leaves the passage's
- * group. The suggestion is a passage in that level's group the student has not read (the teacher's own
- * first, then the starters), or null: then the page says there is none. edge: true when the scale has no level that way.
- * -> { kind, level, group (levelGroup of the next level: name it by its range on ATOS and Lexile), passage | null, edge }
+ * readings: the student's readings up to and including this one, oldest first ([{ passage, numbers, at }]); the newest
+ * is the one Try next answers. The suggestion is a passage in the target level's group the student has not read (the
+ * teacher's own first, then the starters), or null: then the page says there is none. edge: no level that way.
+ * -> { kind, level, group (levelGroup of the target: name it by its range on ATOS and Lexile), passage | null, edge }
  */
-export function tryNext({ passage, numbers, grade = null, at = Date.now(), scale = DEFAULT_SCALE, passages = [], read = [], current = null }) {
-  const lv = studentLevel({ passage, numbers, grade, at, scale });
-  if (!lv.band || !passage || !lv.level) return { kind: null, level: null, passage: null, edge: false };
-  if (lv.band === 'instructional') return { kind: 'instructional', level: passage[scale], passage: null, edge: false };
-  if (lv.relation === 'at') return { kind: 'practice', level: passage[scale], passage: null, edge: false };
-  const dir = lv.relation === 'above' ? 1 : -1, here = levelGroup(scale, passage[scale]);
-  let g = gradeFromLevel(scale, passage[scale]) ?? passage.grade, level = passage[scale], grp = here;
-  while (grp && here && grp.key === here.key && g + dir * 0.1 >= 0 && g + dir * 0.1 <= 12) { g = Math.round((g + dir * 0.1) * 10) / 10; level = levelFromGrade(scale, g); grp = levelGroup(scale, level); }
-  const kind = dir > 0 ? 'harder' : 'easier';
-  if (!grp || (here && grp.key === here.key)) return { kind, level: null, group: null, passage: null, edge: true };
+export function tryNext({ readings = [], grade = null, at = Date.now(), scale = DEFAULT_SCALE, passages = [], read = [], current = null }) {
+  const mine = readings.length ? readings[readings.length - 1] : null;
+  const own = mine ? studentLevel({ passage: mine.passage, numbers: mine.numbers, grade, at: mine.at ?? at, scale }) : null;
+  if (!own || !own.kind) return { kind: null, level: null, passage: null, edge: false };
+  const nx = combinedLevel(readings, { grade, at, scale }).next;
+  if (nx.kind === 'instructional' || nx.kind === 'practice') return { kind: nx.kind, level: nx.level, passage: null, edge: false };
+  if (nx.edge) return { kind: nx.kind, level: null, group: null, passage: null, edge: true };
+  const grp = levelGroup(scale, nx.level), g = nx.group.grade;
   const seen = new Set([...(read || []), ...(current ? [current] : [])]);
   const pick = (passages || []).filter(p => !seen.has(p.id) && (passageGroup(p, scale) || {}).key === grp.key)
     .sort((a, b) => (!!a.starter - !!b.starter) || Math.abs(a.levels.grade - g) - Math.abs(b.levels.grade - g) || String(a.title).localeCompare(String(b.title)))[0] || null;
-  return { kind, level, group: grp, passage: pick, edge: false };
+  return { kind: nx.kind, level: nx.level, group: grp, passage: pick, edge: false };
 }
 
 // ---------------------------------------------------------------- chart

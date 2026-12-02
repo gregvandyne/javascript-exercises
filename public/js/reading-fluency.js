@@ -8,10 +8,12 @@
 //   files (transformers.js caches the model it downloads from our own origin). The transcript is shown in the review
 //   while the page is open and is never saved.
 //   Starters (docs/decisions.md "Reading fluency: starter passages, Try next, passages by level (2 Dec 2026)"): the
-//   same read-only set for every teacher, K to grade 8, levelled in the seed, each with its book's credit; Make a copy
-//   to edit one. The passage picker groups every passage by level on the teacher's scale, marks the selected student's
-//   last estimated level Suggested (no readings yet: where the class's grade starts), and picks a first passage there.
-//   After a reading, Try next says what to read next from the numbers alone (reading-fluency-core.js tryNext).
+//   same read-only set for every teacher, K to grade 8, levelled in the seed, each with its book's credit (behind an
+//   info button next to the title); Make a copy to edit one. The passage picker groups every passage by level on the
+//   teacher's scale, marks Suggested the level from all the student's readings (docs/decisions.md "Reading fluency:
+//   levels from all readings, an easy reading is a floor (2 Dec 2026)"; no readings yet: where the class's grade
+//   starts), and picks a first passage there. After a reading, Try next says what to read next from the numbers alone
+//   (reading-fluency-core.js combinedLevel, tryNext).
 //   Passages: typed, or read out of a PDF (pdf.js, self-hosted, as the Hub's files use it) or a .txt file, dropped or
 //   picked. Only the text is kept, never the file. A scanned PDF has no text layer to read: the page says so.
 // Tests replace the microphone and the speech model through globalThis.__rfTest = { mic, transcriber } (set before the
@@ -121,14 +123,22 @@ const scaleName = () => t(`js.reading-fluency.scale.${S.scale}`);
 /** A level group's name on the scale: one level (Guided Reading M, DRA 28), or a range (ATOS 3.0 to 3.9, Lexile 600L
  *  to 699L). */
 const groupName = g => (g.to ? t('js.reading-fluency.group.range', { from: g.from, to: g.to }) : g.from);
-/** What the picker suggests for the selected student: their last estimated level on the scale, or (no readings yet)
- *  where the class's grade starts. -> { level, from: 'last' | 'start' } | null (no student, or nothing to go on yet) */
+/** What the picker suggests for the selected student: their level from all their readings (reading-fluency-core.js
+ *  combinedLevel: the level; at least a level, where Try next goes next; between two, the midpoint), or (no readings
+ *  yet) where the class's grade starts. -> { level, from: 'level' | 'atLeast' | 'range' | 'below' | 'start', cb } | null */
 function suggestion() {
   const s = student(), c = cls(); if (!s || !c || !S.history) return null;
-  const last = S.history.slice().reverse().map(r => levelFor(r)).find(lv => lv.level);
-  if (last) return { level: last.level, from: 'last' };
+  const cb = combined(S.history, c);
+  if (cb.kind) return { level: cb.suggest, from: cb.kind, cb };
   const g = C.startingGrade(c.grade);
   return g === null ? null : { level: C.levelFromGrade(S.scale, g), from: 'start' };
+}
+/** The suggestion's heading: the student's level in the new wording, and the level to try. */
+function suggestHead(sug) {
+  const v = { scale: scaleName(), level: sug.level, name: student().name, grade: cls().grade };
+  if (sug.from === 'start') return t('js.reading-fluency.suggest.start', v);
+  const cb = sug.cb;
+  return t(`js.reading-fluency.suggest.${sug.from}`, { ...v, floor: cb.atLeast, from: cb.atLeast, to: cb.below, ceiling: cb.below });
 }
 const readIds = () => C.readWithCopies((S.history || []).map(r => r.passageId), S.passages);
 function paintPassages() {
@@ -147,12 +157,12 @@ function paintPassages() {
   const sb = document.getElementById('rf-suggest');
   if (sb) {
     const near = sug ? C.passagesNear(allPassages(), S.scale, sug.level, readIds()) : null;
-    sb.innerHTML = sug ? `<div class="rf-suggest" role="group" aria-labelledby="rf-suggest-h"><p id="rf-suggest-h"><b>${esc(t(sug.from === 'last' ? 'js.reading-fluency.suggest.last' : 'js.reading-fluency.suggest.start', { scale: scaleName(), level: sug.level, name: student().name, grade: cls().grade }))}</b>${near.exact || !near.passages.length ? '' : ` <span class="small">${esc(t('js.reading-fluency.suggest.closest', { level: sug.level }))}</span>`}</p>
+    sb.innerHTML = sug ? `<div class="rf-suggest" role="group" aria-labelledby="rf-suggest-h"><p id="rf-suggest-h"><b>${esc(suggestHead(sug))}</b>${near.exact || !near.passages.length ? '' : ` <span class="small">${esc(t('js.reading-fluency.suggest.closest', { level: sug.level }))}</span>`}</p>
       ${near.passages.length ? `<div class="rf-chips">${near.passages.slice(0, 4).map(x => `<button type="button" class="rf-chip" data-pick="${esc(x.id)}" aria-pressed="${x.id === S.passageId}"><span class="rf-chip-mark">${esc(t('js.reading-fluency.group.suggested'))}</span> <span dir="auto">${esc(x.title)}</span> <span class="small muted">${esc(x.levels[S.scale])}</span></button>`).join('')}</div>`
         : `<p class="small">${esc(t('js.reading-fluency.suggest.none', { level: sug.level, name: student().name }))}</p>`}</div>` : '';
     sb.querySelectorAll('[data-pick]').forEach(b => { b.onclick = () => { S.passageId = b.dataset.pick; S.autoPick = false; paintPassages(); }; });
   }
-  const card = document.getElementById('rf-card-box'); if (card) card.innerHTML = p ? passageCard(p) : '';
+  const card = document.getElementById('rf-card-box'); if (card) { card.innerHTML = p ? passageCard(p) : ''; wireInfo(card); }
   const lv = root.querySelector('#rf-level'); if (lv) lv.onclick = () => estimateLevel(p.id, lv);
   const go = root.querySelector('#rf-go'); if (go) go.disabled = !(cls() && student() && p && S.model !== 'none');
 }
@@ -185,20 +195,40 @@ function creditLine(cr) {
   const changed = cr.edited ? t('js.reading-fluency.credit.edited') : cr.namesChanged ? t(cr.adapted ? 'js.reading-fluency.credit.trimmedNames' : 'js.reading-fluency.credit.namesChanged') : cr.adapted ? t('js.reading-fluency.credit.adapted') : '';
   return `<p class="small rf-credit" dir="auto">${parts.join(', ')}${from.length ? `. ${from.join(', ')}` : ''}. ${lic}${src ? `. ${src}` : ''}.${changed ? ` ${esc(changed)}` : ''}</p>`;
 }
+/** A passage's credit behind an info button next to its title (docs/decisions.md "Reading fluency: levels from all
+ *  readings, an easy reading is a floor (2 Dec 2026)", the credit part): the owner wanted the attribution off the page,
+ *  and CC BY wants it reachable, so it is one tap away, with the licence and source links. -> { button, panel } */
+let infoSeq = 0;
+function creditInfo(cr) {
+  if (!cr) return { button: '', panel: '' };
+  const id = `rf-credit-${++infoSeq}`;
+  return { button: ` <button type="button" class="rf-info" aria-expanded="false" aria-controls="${id}" aria-label="${esc(t('js.reading-fluency.credit.about'))}" title="${esc(t('js.reading-fluency.credit.about'))}"><span aria-hidden="true">i</span></button>`,
+    panel: `<div class="rf-credit-pop" id="${id}" role="group" aria-label="${esc(t('js.reading-fluency.credit.title'))}" hidden><p class="rf-credit-h"><b>${esc(t('js.reading-fluency.credit.title'))}</b></p>${creditLine(cr)}</div>` };
+}
+/** The info buttons open and close their credit (Escape closes it and returns to the button). */
+function wireInfo(scope) {
+  scope.querySelectorAll('.rf-info').forEach(b => {
+    const panel = document.getElementById(b.getAttribute('aria-controls')); if (!panel) return;
+    const set = open => { b.setAttribute('aria-expanded', String(open)); panel.hidden = !open; };
+    b.onclick = () => set(b.getAttribute('aria-expanded') !== 'true');
+    const onKey = e => { if (e.key === 'Escape' && !panel.hidden) { e.preventDefault(); set(false); b.focus(); } };
+    b.onkeydown = onKey; panel.onkeydown = onKey;
+  });
+}
 function passageCard(p) {
-  const L = p.levels;
-  return `<div class="rf-passage-card"><p><b dir="auto">${esc(p.title)}</b>${p.starter ? ` <span class="rf-badge">${esc(t('js.reading-fluency.starter.badge'))}</span>` : ''} · <span>${esc(t('js.reading-fluency.passage.words', { count: p.wordCount }))}</span>${p.source === 'pdf' || p.source === 'text' ? ` · <span class="small muted">${esc(t('js.reading-fluency.passage.checkCount'))}</span>` : ''}</p>
+  const L = p.levels, info = creditInfo(p.credits);
+  return `<div class="rf-passage-card"><p><b dir="auto">${esc(p.title)}</b>${info.button}${p.starter ? ` <span class="rf-badge">${esc(t('js.reading-fluency.starter.badge'))}</span>` : ''} · <span>${esc(t('js.reading-fluency.passage.words', { count: p.wordCount }))}</span>${p.source === 'pdf' || p.source === 'text' ? ` · <span class="small muted">${esc(t('js.reading-fluency.passage.checkCount'))}</span>` : ''}</p>
     <p class="small">${L ? esc(t('js.reading-fluency.passage.level', { level: L[S.scale], scale: scaleName() })) : `<button class="btn btn-sm" type="button" id="rf-level">${esc(t('js.reading-fluency.passage.estimate'))}</button> <span class="muted">${esc(t('js.reading-fluency.passage.noLevel'))}</span>`}</p>
     ${p.starter ? `<p class="small muted">${esc(t('js.reading-fluency.starter.readOnly'))}</p>` : ''}
-    ${creditLine(p.credits)}
-    <details class="rf-preview"><summary>${esc(t('js.reading-fluency.passage.preview'))}</summary><div class="rf-preview-text" dir="auto" lang="en">${esc(p.text).replace(/\n/g, '<br>')}</div>${creditLine(p.credits)}</details></div>`;
+    ${info.panel}
+    <details class="rf-preview"><summary>${esc(t('js.reading-fluency.passage.preview'))}</summary><div class="rf-preview-text" dir="auto" lang="en">${esc(p.text).replace(/\n/g, '<br>')}</div></details></div>`;
 }
 async function estimateLevel(id, btn) {
   btn.disabled = true;
   try {
     const r = await api(`/api/reading-fluency/passages/${encodeURIComponent(id)}/level`, { method: 'POST', body: {} });
     replacePassage(r.passage);
-    if (r.ai !== 'ok') toast(t(`js.reading-fluency.ai.${r.ai}`), { bad: true });
+    if (r.ai !== 'ok') toast(t('js.reading-fluency.passage.levelFailed'), { bad: true });
   } catch (e) { toast(e.message, { bad: true }); }
   setup();
 }
@@ -216,13 +246,23 @@ async function loadHistory() {
   if (!document.getElementById('rf-history')) return;
   const rows = S.history.slice().reverse();
   box.innerHTML = `<h2>${esc(t('js.reading-fluency.history.title', { name: s.name }))}</h2>
-    ${rows.length ? `<div class="rf-charts">${S.charts}</div><div class="tblwrap"><table class="tbl rf-table"><thead><tr><th scope="col">${esc(t('js.reading-fluency.history.when'))}</th><th scope="col">${esc(t('js.reading-fluency.history.passage'))}</th><th scope="col">${esc(t('js.reading-fluency.n.wcpm'))}</th><th scope="col">${esc(t('js.reading-fluency.n.accuracy'))}</th><th scope="col">${esc(t('js.reading-fluency.history.level', { scale: t(`js.reading-fluency.scale.${S.scale}`) }))}</th><th scope="col"><span class="sr-only">${esc(t('js.reading-fluency.history.open'))}</span></th></tr></thead>
-      <tbody>${rows.map(r => { const lv = levelFor(r); const lab = k => ` data-label="${esc(k)}"`; return `<tr><td class="rf-t-when">${esc(new Date(r.readAt).toLocaleDateString())}</td><td class="rf-t-passage" dir="auto">${esc(r.passageTitle)}</td><td${lab(t('js.reading-fluency.n.wcpm'))}><span dir="ltr">${r.numbers ? num(r.numbers.wcpm) : '–'}</span></td><td${lab(t('js.reading-fluency.n.accuracy'))}><span dir="ltr">${r.numbers ? pct(r.numbers.accuracy) : '–'}</span></td><td${lab(t('js.reading-fluency.history.level', { scale: t(`js.reading-fluency.scale.${S.scale}`) }))}>${lv.level ? esc(lv.level) : '–'}</td><td class="rf-t-open"><button class="btn btn-sm" type="button" data-open="${esc(r.id)}">${esc(t('js.reading-fluency.history.open'))}</button></td></tr>`; }).join('')}</tbody></table></div>
+    ${rows.length ? `${levelLine(combined(S.history, c))}<div class="rf-charts">${S.charts}</div><div class="tblwrap"><table class="tbl rf-table"><thead><tr><th scope="col">${esc(t('js.reading-fluency.history.when'))}</th><th scope="col">${esc(t('js.reading-fluency.history.passage'))}</th><th scope="col">${esc(t('js.reading-fluency.n.wcpm'))}</th><th scope="col">${esc(t('js.reading-fluency.n.accuracy'))}</th><th scope="col">${esc(t('js.reading-fluency.history.level', { scale: t(`js.reading-fluency.scale.${S.scale}`) }))}</th><th scope="col"><span class="sr-only">${esc(t('js.reading-fluency.history.open'))}</span></th></tr></thead>
+      <tbody>${rows.map(r => { const lv = levelFor(r); const lab = k => ` data-label="${esc(k)}"`; return `<tr><td class="rf-t-when">${esc(new Date(r.readAt).toLocaleDateString())}</td><td class="rf-t-passage" dir="auto">${esc(r.passageTitle)}</td><td${lab(t('js.reading-fluency.n.wcpm'))}><span dir="ltr">${r.numbers ? num(r.numbers.wcpm) : '–'}</span></td><td${lab(t('js.reading-fluency.n.accuracy'))}><span dir="ltr">${r.numbers ? pct(r.numbers.accuracy) : '–'}</span></td><td${lab(t('js.reading-fluency.history.level', { scale: t(`js.reading-fluency.scale.${S.scale}`) }))}>${lv.kind ? esc(t(`js.reading-fluency.history.${lv.kind}`, { level: lv.level })) : '–'}</td><td class="rf-t-open"><button class="btn btn-sm" type="button" data-open="${esc(r.id)}">${esc(t('js.reading-fluency.history.open'))}</button></td></tr>`; }).join('')}</tbody></table></div>
       <p class="small muted">${esc(t('js.reading-fluency.level.estimateNote'))}</p>`
       : `<p class="muted">${esc(t('js.reading-fluency.history.none'))}</p>`}`;
   box.querySelectorAll('[data-open]').forEach(b => { b.onclick = () => { const r = S.history.find(x => x.id === b.dataset.open); if (r) review(r, null); }; });
 }
-const levelFor = (r, scale = S.scale) => C.studentLevel({ passage: r.passageLevels, numbers: C.readingNumbers({ wordCount: r.wordCount, attempted: r.attempted, seconds: r.seconds, marks: r.marks }), grade: C.gradeNumber((cls() || {}).grade), at: r.readAt, scale });
+const numbersOf = r => C.readingNumbers({ wordCount: r.wordCount, attempted: r.attempted, seconds: r.seconds, marks: r.marks });
+/** What one reading says (reading-fluency-core.js studentLevel): at least, about or below its passage's level. */
+const levelFor = (r, scale = S.scale) => C.studentLevel({ passage: r.passageLevels, numbers: numbersOf(r), grade: C.gradeNumber((cls() || {}).grade), at: r.readAt, scale });
+/** Readings as combinedLevel and tryNext take them, oldest first. */
+const asReadings = list => list.map(r => ({ passage: r.passageLevels, numbers: r.numbers === undefined ? numbersOf(r) : r.numbers, at: r.readAt }));
+/** The student's level from all their readings (reading-fluency-core.js combinedLevel), on the teacher's scale. */
+const combined = (list, c = cls()) => C.combinedLevel(asReadings(list.slice().sort((a, b) => a.readAt - b.readAt)), { grade: C.gradeNumber((c || {}).grade), scale: S.scale });
+/** The student's level in words, after "Estimated reading level (scale):": "S", "At least M (not tested above yet)", "Between M and P",
+ *  "Below M (not tested below yet)". */
+const combinedText = cb => (cb.kind === 'level' ? cb.level : t(`js.reading-fluency.level.${cb.kind}`, { level: cb.atLeast || cb.below, from: cb.atLeast, to: cb.below }));
+const levelLine = cb => (cb.kind ? `<p class="rf-level"><b>${esc(t('js.reading-fluency.level.estimated', { scale: scaleName() }))}</b> <span class="rf-level-v">${esc(combinedText(cb))}</span></p>` : '');
 
 // ---------------------------------------------------------------- passages: type, or import a PDF or .txt
 function editor(p) {
@@ -435,16 +475,17 @@ function review(reading, session) {
     const n = C.readingNumbers({ wordCount: reading.wordCount, attempted: R.attempted, seconds: reading.seconds, marks: R.marks });
     const lv = C.studentLevel({ passage: reading.passageLevels, numbers: n, grade: C.gradeNumber((cls() || {}).grade), at: reading.readAt, scale: S.scale });
     const markOf = i => R.marks.find(m => m.w === i);
+    const info = creditInfo(p && p.credits);
     const tile = (label, value, sub = '') => `<li class="rf-tile"><span class="rf-tile-v" dir="ltr">${value}</span><span class="rf-tile-l">${esc(label)}</span>${sub ? `<span class="small muted">${esc(sub)}</span>` : ''}</li>`;
     const aiOk = reading.ai === 'ok' || reading.markedBy === 'teacher';
     root.innerHTML = `<section class="panel rf-review" aria-labelledby="rf-rv-h">
       <h2 id="rf-rv-h">${esc(t('js.reading-fluency.review.title', { name: s ? s.name : '' }))}</h2>
-      <p class="small muted" dir="auto">${esc(reading.passageTitle)} · ${esc(new Date(reading.readAt).toLocaleString())}</p>
+      <p class="small muted" dir="auto">${esc(reading.passageTitle)}${info.button} · ${esc(new Date(reading.readAt).toLocaleString())}</p>${info.panel}
       ${n ? `<ul class="rf-tiles">${tile(t('js.reading-fluency.n.wcpm'), num(n.wcpm))}${tile(t('js.reading-fluency.n.accuracy'), pct(n.accuracy), t(`js.reading-fluency.band.${C.accuracyBand(n.accuracy)}`))}${tile(t('js.reading-fluency.n.wpm'), num(n.wpm))}${tile(t('js.reading-fluency.n.time'), fmtTime(n.seconds))}${tile(t('js.reading-fluency.n.errors'), String(n.errors), t('js.reading-fluency.n.selfCorrections', { count: n.selfCorrections }))}</ul>` : `<p class="notice warn">${esc(t('js.reading-fluency.review.noNumbers'))}</p>`}
       <p class="small muted">${esc(t('js.reading-fluency.review.over', { attempted: R.attempted, count: reading.wordCount }))}</p>
-      ${levelBlock(lv)}
-      ${nextBlock(reading, n, s)}
-      ${reading.ai !== 'ok' && reading.markedBy !== 'teacher' ? `<p class="notice warn rf-ai-off">${esc(t(`js.reading-fluency.ai.${reading.ai || 'failed'}`))} ${esc(t('js.reading-fluency.ai.numbersStill'))}</p>` : ''}
+      ${levelBlock(lv, upTo(reading, n))}
+      ${nextBlock(reading, upTo(reading, n), s)}
+      ${reading.ai !== 'ok' && reading.markedBy !== 'teacher' ? `<p class="notice warn rf-ai-off">${esc(t(`js.reading-fluency.ai.${reading.ai || 'failed'}`))} ${esc(t(reading.passageLevels ? 'js.reading-fluency.ai.numbersAndLevel' : 'js.reading-fluency.ai.numbersStill'))}</p>` : ''}
       ${reading.aiNote && aiOk ? `<div class="rf-note"><b>${esc(t('js.reading-fluency.review.note'))}</b><p dir="auto">${esc(reading.aiNote)}</p></div>` : ''}
       ${session && session.match !== undefined && session.match < C.SAME_PASSAGE_FLOOR && session.transcriptText ? `<p class="notice warn">${esc(t('js.reading-fluency.review.otherPassage', { title: reading.passageTitle }))}</p>` : ''}
       <h3>${esc(t('js.reading-fluency.review.marksTitle'))}</h3>
@@ -460,6 +501,7 @@ function review(reading, session) {
         <button class="btn btn-danger" type="button" id="rf-del-reading">${esc(t('js.reading-fluency.review.delete'))}</button></div>
     </section>`;
     root.querySelectorAll('.rf-w[data-w]').forEach(b => { b.onclick = () => tap(+b.dataset.w); });
+    wireInfo(root);
     const end = root.querySelector('#rf-end'); if (end) end.onclick = () => { R.setEnd = !R.setEnd; paint(); };
     const whole = root.querySelector('#rf-whole'); if (whole) whole.onclick = () => { R.attempted = reading.wordCount; R.dirty = true; R.setEnd = false; paint(); };
     root.querySelector('#rf-save-marks').onclick = saveMarks;
@@ -493,21 +535,27 @@ function review(reading, session) {
   };
   reviewScale = paint;
   paint();
-  // Try next leaves out the passages this student has read: their readings, fetched once if the page has none yet
+  // the student's level and Try next come from all their readings, and Try next leaves out the passages they have read:
+  // their readings, fetched once if the page has none yet
   if (!S.history || (student() || {}).id !== reading.studentId) {
     const c = S.classes.find(x => x.id === reading.classId);
-    reviewRead = [];
-    if (c) api(`/api/reading-fluency/history/${encodeURIComponent(c.id)}/${encodeURIComponent(reading.studentId)}?scale=${S.scale}`).then(r => { reviewRead = r.readings.map(x => x.passageId).filter(Boolean); if (root.querySelector('.rf-review')) paint(); }).catch(() => {});
-  } else reviewRead = readIds();
+    reviewRead = []; reviewHistory = [];
+    if (c) api(`/api/reading-fluency/history/${encodeURIComponent(c.id)}/${encodeURIComponent(reading.studentId)}?scale=${S.scale}`).then(r => { reviewHistory = r.readings; reviewRead = r.readings.map(x => x.passageId).filter(Boolean); if (root.querySelector('.rf-review')) paint(); }).catch(() => {});
+  } else { reviewRead = readIds(); reviewHistory = S.history.slice(); }
   // a level estimated for the passage after this reading: take it now
   if (!reading.passageLevels && p && p.levels) api(`/api/reading-fluency/readings/${encodeURIComponent(reading.id)}/levels`, { method: 'POST', body: {} }).then(r => { Object.assign(reading, { passageLevels: r.reading.passageLevels }); paint(); }).catch(() => {});
   else if (!reading.passageLevels && p && !p.levels && D.ai) api(`/api/reading-fluency/passages/${encodeURIComponent(p.id)}/level`, { method: 'POST', body: {} }).then(r => { replacePassage(r.passage); if (r.passage.levels) return api(`/api/reading-fluency/readings/${encodeURIComponent(reading.id)}/levels`, { method: 'POST', body: {} }).then(x => { reading.passageLevels = x.reading.passageLevels; paint(); }); }).catch(() => {});
 }
-let reviewScale = null, reviewRead = [];
-/** Try next (reading-fluency-core.js tryNext): harder at 95% or more with WCPM at the norm, easier below 90%, stay at
- *  90 to 94%; the suggested passage (one the student has not read, at that level) is one tap from the next reading. */
-function nextBlock(reading, n, s) {
-  const tn = C.tryNext({ passage: reading.passageLevels, numbers: n, grade: C.gradeNumber((S.classes.find(x => x.id === reading.classId) || {}).grade), at: reading.readAt, scale: S.scale,
+let reviewScale = null, reviewRead = [], reviewHistory = [];
+/** The student's readings up to this one (oldest first), this one with the marks as the teacher has them now. */
+const upTo = (reading, n) => [...reviewHistory.filter(r => r.id !== reading.id && r.readAt <= reading.readAt).sort((a, b) => a.readAt - b.readAt), { ...reading, numbers: n }];
+const reviewGrade = reading => C.gradeNumber((S.classes.find(x => x.id === reading.classId) || {}).grade);
+/** Try next (reading-fluency-core.js tryNext), from all the student's readings so far: after an easy, fluent reading up
+ *  (1, 2, then 4 levels; straight to the class's grade when far under it), between a floor and a ceiling the midpoint,
+ *  after a hard one down, at 90 to 94% stay; the suggested passage (one the student has not read, at that level) is
+ *  one tap from the next reading. */
+function nextBlock(reading, list, s) {
+  const tn = C.tryNext({ readings: asReadings(list), grade: reviewGrade(reading), at: reading.readAt, scale: S.scale,
     passages: allPassages(), read: C.readWithCopies([...reviewRead, reading.passageId], S.passages), current: reading.passageId });
   if (!tn.kind) return '';
   const name = s ? s.name : '', head = `<b>${esc(t('js.reading-fluency.next.title'))}</b> `;
@@ -519,9 +567,12 @@ function nextBlock(reading, n, s) {
       : `<p class="small">${esc(t('js.reading-fluency.next.none', { level, name }))}</p>`}</div>`;
 }
 const fmtTime = s => (s >= 60 ? `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}` : `${s.toFixed(1)} s`);
-function levelBlock(lv) {
-  const scaleName = t(`js.reading-fluency.scale.${S.scale}`);
-  const level = lv.level ? `<p class="rf-level"><b>${esc(t('js.reading-fluency.level.estimated', { scale: scaleName }))}</b> <span class="rf-level-v">${esc(lv.level)}</span> <span class="small">${esc(t(`js.reading-fluency.level.${lv.relation}`))}</span></p>` : `<p class="notice">${esc(t('js.reading-fluency.level.unavailable'))}</p>`;
+/** The level: the student's from all their readings so far ("At least A (not tested above yet)"), then what this
+ *  reading says on its own ("Reads A easily: at least A."). */
+function levelBlock(lv, list) {
+  const cb = C.combinedLevel(asReadings(list), { grade: C.gradeNumber((cls() || {}).grade), scale: S.scale });
+  const one = lv.kind ? `<p class="rf-level-one"><b>${esc(t('js.reading-fluency.level.thisReading'))}</b> ${esc(t(`js.reading-fluency.reading.${lv.kind === 'at' && lv.band === 'independent' ? 'slow' : lv.kind}`, { level: lv.level }))}</p>` : '';
+  const level = lv.kind ? levelLine(cb) + one : `<p class="notice">${esc(t('js.reading-fluency.level.unavailable'))}</p>`;
   const norm = lv.norm && lv.fluency ? `<p class="small">${esc(t(`js.reading-fluency.norm.${lv.fluency}`, { wcpm: lv.norm.wcpm, grade: lv.norm.grade, season: t(`js.reading-fluency.season.${lv.norm.season}`) }))}</p>` : '';
   return `<div class="rf-levels">${level}${norm}<p class="small muted">${esc(t('js.reading-fluency.level.estimateNote'))}</p></div>`;
 }
