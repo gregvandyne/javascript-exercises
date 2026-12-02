@@ -20178,6 +20178,9 @@ same state, so the room had what the summary showed. To rule it out: the card's 
 Open the room sends (companion-live.js `answers()`), and the done card reads back what the room was made with (the
 activity, its questions, Most players and teams, from the room itself). Test: tests/unit/companion-live-setup-browser.test.js
 (phone: the picks in the summary, in the room and on the done card; the host layer open and the chat minimized).
+The recheck of #844 passed; its one gap, the done card also reads back who can join and the teams from the room (its
+second line: "Only my class" or "My class and anyone with the code", Most players, then "Teams: Off" or the team count
+and how they score). Test: tests/unit/companion-live-setup.test.js.
 
 ## Chat knowledge audit (1 Dec 2026)
 

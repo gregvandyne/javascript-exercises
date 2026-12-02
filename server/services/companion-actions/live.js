@@ -42,15 +42,18 @@ const hostLink = (u, classId, sid, t) => {
   const c = S.getClass(classId);
   return c && hubFor(u, c) ? { href: `/class/${encodeURIComponent(c.id)}/hub?live=room`, label: t('js.companion.act.live.host.openHub'), primary: true } : { href: `/live/host/${encodeURIComponent(sid)}`, label: t('js.companion.act.live.host.open'), primary: true };
 };
-/** The room's setup as the done card says it: "Brain Board · A bit of everything · Ages 6–7", then "Most players: 10"
- *  and the teams (read back from the room when it was opened). */
+/** The room's setup as the done card says it: "Brain Board · A bit of everything · Ages 6–7", then who can join, "Most
+ *  players: 10" and the teams ("Teams: Off", or "Teams: 3 · Total points"), all read back from the room when it was
+ *  opened. (A card from before who can join was read back has no join line.) */
 function setupLines(st, t) {
   if (!st) return [];
   const bank = pickerFor(t.locale || 'en');
   const subj = st.subject ? (st.subject === 'mixed' ? bank.mixed : (bank.subjects.find(x => x.id === st.subject) || {}).name || '') : '';
   const lvl = st.level ? (bank.levels.find(x => x.id === st.level) || {}).name || '' : '';
   const first = [st.title, subj, lvl, st.count ? `${t('live.bankUi.count')}: ${st.count}` : ''].filter(Boolean).join(' · ');
-  const second = [`${t('live.landing.maxPlayers')}: ${st.max}`, st.teams ? `${t('live.team.heading')}: ${st.teams} · ${t(st.scoring === 'sum' ? 'live.team.scoringSum' : 'live.team.scoringAvg')}` : ''].filter(Boolean).join(' · ');
+  const join = typeof st.shared === 'boolean' ? t(`js.companion.act.live.setup.${st.shared ? 'share' : 'only'}`) : '';
+  const teams = st.teams ? `${t('live.team.heading')}: ${st.teams} · ${t(st.scoring === 'sum' ? 'live.team.scoringSum' : 'live.team.scoringAvg')}` : `${t('live.team.heading')}: ${t('live.team.off')}`;
+  const second = [join, `${t('live.landing.maxPlayers')}: ${st.max}`, teams].filter(Boolean).join(' · ');
   return [first, second].filter(Boolean);
 }
 const has = v => (typeof v === 'string' && v.trim() !== '') || typeof v === 'number';
@@ -163,7 +166,7 @@ export default [
         // (what the room was made with, read back from the room itself: the card's lines say it, so the teacher sees the
         // room has their picks; the staging recheck, 1 Dec 2026)
         setup: { title: back ? back.title : '', ...(r.body.set === 'bank' ? { subject: r.body.bankSubject, level: r.body.bankLevel, ...(r.pick.mode === 'board' ? {} : { count: r.body.bankCount }) } : {}),
-          max: back ? back.settings.maxPlayers : r.body.maxPlayers, teams: back && back.teams && back.teams.on ? back.teams.n : 0, scoring: back && back.teams && back.teams.on ? back.teams.scoring : null } }, undo: { sid: o.session.id } };
+          shared: !!(back && back.shared), max: back ? back.settings.maxPlayers : r.body.maxPlayers, teams: back && back.teams && back.teams.on ? back.teams.n : 0, scoring: back && back.teams && back.teams.on ? back.teams.scoring : null } }, undo: { sid: o.session.id } };
     },
     // Chat audit 3: a room's results are saved when it is played and ended (classlive-results.js save), and the
     // Progress page shows an open room meanwhile. The card says so, and where the room is now.
