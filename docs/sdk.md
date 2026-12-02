@@ -411,12 +411,13 @@ cleaner) can keep a teacher's set on Oomba, so one short link (and its QR code, 
 - Sets go with their owner's account. Nothing about who played is kept.
 
 ## Flashcards (`BRB.draftCards`, `BRB.flashProgress`)
-Flashcards' sets are question sets like Crossword's (one item `{ t, c: [[term, definition, emoji]], a }`: a title, 2 to 50
-cards, an emoji or '' for each card's front, and what students answer with in Learn and Test, `'t'` the term or `'d'` the
-definition; `cleanFlashItems` runs every term, definition and the title through the site's text filter and keeps an
-emoji only when it is emoji characters alone). Two calls of its own:
+Flashcards' sets are question sets like Crossword's (one item `{ t, c: [[term, definition, front?, back?]], a }`: a title,
+2 to 50 cards, and what students answer with in Learn and Test, `'t'` the term or `'d'` the definition; `cleanFlashItems`
+runs every term, definition and the title through the site's text filter). Cards are words, never emoji (docs/decisions.md
+"Flashcards: sight words from current research (2 Dec 2026)"): a side that is one emoji is still taken, so an old set
+saves, and kept as ''. Two calls of its own:
 - `BRB.draftCards(topic, { level, count })` (`BRB.canWriteClues`: a grown-up who may host, AI on) → a Promise of
-  `{ title, cards: [[term, definition, emoji]] }` or `{ error }` (`notAllowed`, `aiOff`, `aiFailed`, `topic`,
+  `{ title, cards: [[term, definition, '']] }` or `{ error }` (`notAllowed`, `aiOff`, `aiFailed`, `topic`,
   `topicBad`: the site's text filter refused the topic, `offline`). `count` is 5, 10, 15, 20 or 30. The page posts
   `POST /api/games/:id/cards-ai`; the topic goes to the AI as data in the user message, never a student's name or work.
   Nothing is saved: the cards land in the builder for the teacher to check. A lesson document goes through Crossword's
@@ -428,7 +429,7 @@ emoji only when it is emoji characters alone). Two calls of its own:
   'notLesson' }` and nothing leaves the page. → `{ ok: true, mastered, n }` or `{ error }` (`notLesson`, `bad`,
   `offline`). The teacher sees each student's cards and the cards missed most on the lesson's progress page.
 - Pictures (`BRB.flashPics`, services/flash-pics.js): a card may be `[term, definition, front, back]`, where a side is
-  '' or an emoji or `'img:<id>'`, one of our own pictures (never a URL). `BRB.flashPics` is `{ upload, paint, left }` for
+  '' or `'img:<id>'`, one of our own pictures (never a URL, never an emoji). `BRB.flashPics` is `{ upload, paint, left }` for
   the grown-ups who may add pictures (the Storybook's rule) and `null` for everyone else. `BRB.flashPicUpload(base64
   JPEG)` → `{ ref, width, height }`; `BRB.flashPaint([{ subject, note? }])` → `{ refs: [ref | null], more, left }`
   (queued: Oomba paints them); `BRB.flashPicState(refs)` → `{ pics: { ref: { state, reason } } }`; `BRB.flashPicUrl(ref,

@@ -54,7 +54,7 @@ export function lessonGames(u, locale = 'en') {
 
 // ---------------------------------------------------------------- checking what the builder sends
 /** A version's or the base's settings -> { ok, s (filled), items (the game's clean set) } | fail('settings'|'words'|...).
- *  Flashcards: the cards through the game's own cleaner, cleanFlashItems([{ t, c: [[term, definition, emoji]], a }])
+ *  Flashcards: the cards through the game's own cleaner, cleanFlashItems([{ t, c: [[term, definition]], a }])
  *  (one item; null for too few or too many cards, a term twice, an empty side or words the text filter refuses). */
 export function cleanSettings(slug, raw, title = '') {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fail('settings');

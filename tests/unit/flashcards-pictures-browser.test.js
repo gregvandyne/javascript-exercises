@@ -42,7 +42,7 @@ test('a teacher adds an uploaded picture and a painted one, sees them in Flip an
     assert.equal(await g.frame.getAttribute('[data-pics="1"] img', 'alt'), 'Picture: a floating leaf on a pond');
     await g.frame.click('[data-pic="1"]'); await g.frame.click('[data-pic="0"]');   // the panels close
     assert.equal(await g.frame.$('.fc-picpanel'), null);
-    assert.ok(await g.frame.$('[data-emo="0"] img'), 'the front picture shows on the card\'s picture button');
+    assert.ok(await g.frame.$('[data-pics="0"] figure[data-side="front"] img'), 'the front picture shows under the card'); assert.equal(await g.frame.$('[data-emo]'), null, 'no emoji button');
     assert.equal(await g.noSideScroll(), true, 'no sideways scrolling at 390 px');
     await g.frame.evaluate(() => document.querySelector('.fc-erow').scrollIntoView({ block: 'start' }));
     await g.shot(SHOTS, 'editor-picture-390');
@@ -95,7 +95,7 @@ test('a student makes their own set at 390 px: no AI, no pictures, nothing to sh
     await g.frame.fill('#fc-title', 'My spelling words');
     const words = [['because', 'for the reason that'], ['friend', 'someone you like'], ['said', 'past of say']];
     for (let i = 0; i < 3; i++) { await g.frame.fill(`.fc-erow >> nth=${i} >> .fc-termin`, words[i][0]); await g.frame.fill(`.fc-erow >> nth=${i} >> .fc-def`, words[i][1]); }
-    await g.frame.click('.fc-erow >> nth=1 >> .fc-emobtn'); await g.frame.click('.fc-picks button >> nth=46');
+    assert.equal(await g.frame.$('.fc-emobtn'), null, 'no emoji picker either');
     assert.match(await g.frame.textContent('#fc-save'), /Save my set/);
     assert.match(await g.frame.textContent('[data-screen="build"]'), /answer with/);
     assert.equal(await g.noSideScroll(), true);

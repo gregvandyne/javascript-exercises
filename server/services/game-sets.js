@@ -297,10 +297,11 @@ export function cleanHuntItems(raw) {
 
 // ---------------------------------------------------------------- Flashcards: one set of term and definition cards
 // [{ t: title ('' allowed), c: [[term, definition, front, back?], ...] (2-50), a: what students answer with in Learn and Test
-//    ('t' the term, from its definition; 'd' the definition, from its term) }]. front: '' or one emoji (a picture, never
-// text: emoji characters only, at most 16 code points) or one of our own pictures ('img:<id>', services/flash-pics.js:
-// an id in our storage, never a URL); back (left out when empty): the same for the definition's side. One picture a
-// side at most. A set made before pictures ([term, definition, emoji]) reads exactly as it did. As Crossword's, a teacher's own words:
+//    ('t' the term, from its definition; 'd' the definition, from its term) }]. front: '' or one of our own pictures
+// ('img:<id>', services/flash-pics.js: an id in our storage, never a URL); back (left out when empty): the same for the
+// definition's side. One picture a side at most. Cards are words, never emoji (docs/decisions.md "Flashcards: sight
+// words from current research (2 Dec 2026)"): a side that is one emoji (a set saved before, an old page, the lesson
+// builder) is still taken, so nothing saved stops working, and kept as '' (the emoji is dropped). As Crossword's, a teacher's own words:
 // every term, definition and the title pass the site's text filter (docs/decisions.md "Flashcards"). Terms may hold
 // digits and signs ("7 x 8", "H2O"), unlike a crossword's words; no term twice (case and spaces aside).
 // ownSets: the sets a student or a child keeps (their own, private; a teacher keeps MAX_PER_OWNER).
@@ -310,8 +311,8 @@ const PIC = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[#*0-9]\u{FE0F
 export const flashPic = v => (typeof v === 'string' && v && [...v].length <= FLASH.pic && PIC.test(v) ? v : '');
 /** One of our own card pictures: 'img:<id>' (an id flash-pics.js made). Never a URL, a path or anything else. */
 export const FLASH_IMG = /^img:[A-Za-z0-9]{10,40}$/;
-/** A card side's picture as stored: '' | an emoji | 'img:<id>'; null when it is neither. */
-const flashSide = v => (v === '' ? '' : FLASH_IMG.test(v) ? v : flashPic(v) || null);
+/** A card side's picture as stored: '' | 'img:<id>' (one emoji is taken and dropped to ''); null when it is neither. */
+const flashSide = v => (v === '' ? '' : FLASH_IMG.test(v) ? v : flashPic(v) ? '' : null);
 /** The picture ids a flashcard set's cards name (both sides). */
 export function flashRefs(items) {
   const out = new Set(), a = Array.isArray(items) && items[0];

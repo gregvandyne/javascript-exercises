@@ -1,6 +1,6 @@
 // Flashcards in real Chromium inside the production game frame (tests/unit/_flashcards-page.js): each way to study
 // (Flip with the keyboard, Learn until mastered, Match against your own time, Test with its review), making a set (paste,
-// AI from a topic, a lesson document, an emoji, saving, the class code and Assign), a student's set from a lesson step
+// AI from a topic, a lesson document, no emoji, saving, the class code and Assign), a student's set from a lesson step
 // (card states go to the teacher), and a phone in dark mode with no sideways scrolling. FC_SHOTS=<dir> saves pictures.
 import './_setup.js';
 import test from 'node:test';
@@ -40,7 +40,11 @@ test('Flip: the card turns over (tap, Space), the arrows move, Shuffle, Star and
 test('Learn: multiple choice first, then typed; a miss comes back; the mastery bar; mastered after two right typed answers; one game over at the end', { skip, timeout: 180_000 }, async () => {
   const g = await open({ set: { id: SETID, items: ITEMS, mine: false } });
   try {
-    await g.on('set'); await g.frame.click('#fc-m-learn'); await g.on('learn');
+    await g.on('set');
+    // a set saved with emoji before cards were words only: the emoji never shows, and leaves no gap
+    assert.doesNotMatch(await g.frame.textContent('#fc'), /🏞|🦁|🐇|🌊/u, 'the card list'); assert.equal(await g.frame.locator('.fc-terms .fc-pic, .fc-terms .fc-img').count(), 0);
+    await g.frame.click('#fc-m-learn'); await g.on('learn');
+    assert.equal(await g.frame.locator('.fc-q .fc-pic, .fc-q .fc-img').count(), 0, 'no picture in a Learn question');
     let s = await g.state();
     assert.equal(s.learn.kind, 'mc'); assert.equal(await g.frame.locator('#fc-choices .fc-choice').count(), 4);
     const missed = s.learn.i;
@@ -114,7 +118,7 @@ test('Test: multiple choice, true or false and written; marked at the end with a
   } finally { await g.ctx.close(); }
 });
 
-test('make a set: paste a list, draft with AI, a lesson document, an emoji, the checks, save, the class code, link, QR and Assign', { skip, timeout: 180_000 }, async () => {
+test('make a set: paste a list, draft with AI, a lesson document, no emoji, the checks, save, the class code, link, QR and Assign', { skip, timeout: 180_000 }, async () => {
   const g = await open();
   try {
     await g.on('home'); await g.frame.click('#fc-make'); await g.on('build');
@@ -134,11 +138,11 @@ test('make a set: paste a list, draft with AI, a lesson document, an emoji, the 
     await g.frame.click('#fc-save'); assert.match(await g.frame.textContent('#fc-buildmsg'), /needs a term and a definition/);
     const n = await g.frame.locator('.fc-erow').count();
     await g.frame.fill(`.fc-erow >> nth=${n - 1} >> .fc-def`, 'the wearing away of land');
-    await g.frame.click('.fc-erow >> nth=0 >> .fc-emobtn'); await g.frame.click('.fc-picks button >> nth=2');
+    assert.equal(await g.frame.$('.fc-emobtn, .fc-picks'), null, 'no emoji picker: cards are words');
     await g.shot(SHOTS, 'make');
     await g.frame.click('#fc-save'); await g.until(() => !!document.getElementById('fc-classcode'));
     const items = (await g.msgs('brb:set-save'))[0].items;
-    assert.equal(items[0].t, 'Ecosystems'); assert.equal(items[0].c.length, 8); assert.equal(items[0].c[0][2], '🐱'); assert.equal(items[0].a, 't');
+    assert.equal(items[0].t, 'Ecosystems'); assert.equal(items[0].c.length, 8); assert.ok(items[0].c.every(x => !x[2] && !x[3]), 'the AI\'s emoji are dropped: cards are words'); assert.equal(items[0].a, 't');
     assert.equal(await g.frame.textContent('#fc-classcode'), 'ABCDE FGHJK'); assert.ok(await g.frame.$('#fc-qr'));
     assert.equal(await g.frame.inputValue('#fc-link'), `http://game.invalid/play/flashcards?chapter=${SETID}&lock=1`);
     await g.frame.click('#fc-assign');

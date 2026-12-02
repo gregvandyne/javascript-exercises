@@ -8,7 +8,7 @@
 //   arithmetic-lab   { op, method, size, count, level, problems: [[a, b]], seed }  ->  one item { k, p, l, m? }
 //   algebra-builder  { mode, level, count, tiles, problems: ['2x+3=7'], seed }     ->  [{ a, p, s, l }]
 //   crossword        { words: [[word, clue]], bank, hints, seed }                  ->  one item { t, w, r, b, h }
-//   flashcards       { cards: [[term, definition, emoji]], a: 't'|'d', seed }       ->  one item { t, c, a }
+//   flashcards       { cards: [[term, definition]], a: 't'|'d', seed }              ->  one item { t, c, a }
 //
 // A lesson is exact: the problems are made once (from a seed, so the builder's preview and the saved set are the same
 // problems) and every student of a version gets those. "New problems" is a new seed.

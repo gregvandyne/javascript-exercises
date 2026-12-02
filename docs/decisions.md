@@ -20812,3 +20812,71 @@ them." Behind READING_FLUENCY like the rest of the tool (off: the chat never off
   sentences, the safety screen, resting; another teacher never sees, opens, edits or removes it; ?passage and &edit for
   the owner only), tests/unit/companion-fluency-browser.test.js (the card at 1280 and 390, light and dark; Open in
   Reading fluency picks the passage, Edit opens the editor).
+
+## Flashcards: sight words from current research (2 Dec 2026)
+The owner: "Remove the emojis from the flashcards in the flashcard game... also, look at the latest and greatest
+research on sight words and update those flashcards with the most up to date practices and words."
+- **Cards are words, never emoji.** Every ready-made set's cards are now `[term, definition]` (the set keeps its `e`
+  picture on the library tile, which is not a card). The emoji picker is gone from the editor too (the ＋ button, its
+  grid and "paste an emoji"), and the AI draft no longer asks for one (set-ai.js: no `emoji` in the schema or the
+  prompt). A grown-up who may add pictures still adds their own to either side (upload, or Oomba paints it): a picture
+  of the teacher's choosing, placed deliberately, is a different thing from a decoration on every card.
+- **Old saved sets keep working.** Removing the picker could not be allowed to break a set saved with emoji, so
+  `cleanFlashItems` still takes a side that is one emoji, and keeps it as `''` (dropped): a set saved before, an old
+  page still open, the lesson builder or the chat's flashcards all save as before, minus the emoji. Sets already stored
+  are not rewritten in the database; instead nothing shows an emoji: the page's `picEl` and `cardOf` keep only
+  `'img:<id>'` (Flip, Learn, Match, Test and the card list), Print (flash-print.js `picHtml`) and the teacher's results
+  (flash-progress.js `summary`, views/flash-step.js) leave it out, and the editor drops it, so the next save of an old
+  set stores it without. Faces, Match tiles and Test questions with no picture have no gap: the picture element is not
+  added at all.
+- **What the research says (2014 to 2025).**
+  - Orthographic mapping (Ehri 2014, *Scientific Studies of Reading* 18(1); Ehri 2020, "The Science of Learning to
+    Read Words: A Case for Systematic Phonics Instruction", *Reading Research Quarterly* 55(S1), S45 to S60): words
+    become sight words, read instantly, when a reader connects each spelling to its sounds; that holds for irregular
+    words too, so sight words are learned through letters and sounds, not as whole shapes.
+  - Most high-frequency words are decodable or mostly decodable: Farrell, Hunter and Osenga ("A New Model for Teaching
+    High-Frequency Words", Reading Rockets, 2019) count 138 of the Dolch 220 (63%) decodable with regular patterns, and
+    the rest are irregular in only one or two letters. Their model: teach a word with its spelling pattern, not by its
+    rank on a list; decodable "flash words" are sounded out, "heart words" are mapped with the irregular part marked to
+    learn by heart. A 2024 AIMPA review notes no study has yet compared heart words head to head with other methods,
+    so we present it as practice built on mapping research, not as a proven program.
+  - Irregular words are learned best with active attention to the spelling: Colenbrander et al. 2022 ("Teaching
+    children to read irregular words: A comparison of three instructional methods", *Scientific Studies of Reading*
+    26(6), 545 to 564): kindergartners learned more with Look and Spell or mispronunciation correction than with Look
+    and Say. The cards' backs give the sounds and the heart part, and Learn and Test have the student spell the word.
+  - No research-defined list: Education Week (Jan 2025) quotes researchers that no list says "teach these words at
+    this time"; Shapiro and Solity (2016, *British Journal of Educational Psychology*) found phonics alone and phonics with taught high-frequency words did equally
+    well. So the words follow a phonics scope and sequence, chosen from the most frequent words in children's books
+    (the Children's Printed Word Database's successors, CPB-LEX (Li et al. 2023, *Behavior Research Methods*) and
+    CYP-LEX (Korochkina et al. 2024)), checked against the public-domain Dolch and Fry lists; no list is copied
+    wholesale, and none of a publisher's heart word lists is used.
+  - Pictures: separate pictures next to a word can draw attention away from the print (Samuels' 1967 "focal
+    attention" finding, the picture-blocking studies with word cards, and a 2018 review of picture-embedded words
+    finding no advantage over words alone); a few small studies with picture-supported or embedded cards found gains.
+    Most high-frequency words (the, of, was, said) cannot be pictured at all. Taken with the owner's ask, cards carry no
+    emoji, and a teacher who wants a picture for a content word adds one on purpose.
+- **The new sight-word sets** (subject words, answer with the term, in teaching order; each back is a short sentence
+  with a blank, then "Sounds:" and, for a regular pattern, one line about it; a heart word adds "Heart part:"):
+  - Sight words: short a and i (K): at, am, an, can, and, had, ran, it, in, if, him, did.
+  - Sight words: short o, u and e (K-1): on, not, got, stop, up, us, but, run, get, yes, red, ten.
+  - Heart words 1 (K): the, a, to, do, you, of, was, said, are, one, they, what.
+  - Sight words: th, wh, ch and ck (1): that, this, them, then, with, when, which, much, such, back, pick.
+  - Sight words: ll, ff, ss and s that says z (1): will, well, tell, still, off, miss, is, as, has, his.
+  - Sight words: he, go, my (a vowel at the end) (1): he, she, we, me, be, go, no, so, I, my, by, why.
+  - Heart words 2 (1): were, there, where, come, some, have, give, from, does, your, two, who.
+  - Sight words: silent e (1-2): make, made, came, take, like, time, five, ride, home, those, use, these.
+  - Sight words: vowel teams (1-2): see, need, three, eat, day, play, way, say, now, how, down, out, look.
+  - Sight words: vowels with r (2): for, or, more, her, after, first, girl, turn, car, start, far.
+  - Heart words 3 (1-2): want, any, many, again, friend, once, could, would, should, people, other, four.
+  They replace "Sight words: kindergarten" and "Sight words: grade 1" (a frequency list to memorize). The library has
+  33 sets. Sounds are written in slashes as programs write them for children (/a/ short, /ā/ long, /oo/ as in moon
+  unless "as in book"); the mappings are US English (was, what, from: /u/; want: /o/). Word Trail keeps its Dolch 220
+  (a reading game, not these cards); server/library/sight-words.json only levels books and is not touched.
+- **Guidance.** The game's notes, description and tags (flashcards.json), docs/sdk.md, the chat's game search topics
+  (companion-games.js: high-frequency words, heart words, RF.1.3). The Builder's own flashcards starter never had
+  emoji.
+- Tests: tests/unit/flashcards.test.js (no ready-made card has an emoji or a third element; the sight-word and heart
+  word sets: 2 to 50 cards, answer with the term, every back a sentence with a blank and its sounds, every heart word
+  names its heart part, letters in the heart part are in the word; an emoji side is taken and dropped),
+  tests/unit/flashcards-pictures.test.js, the browser tests (no emoji button in the editor; an old set's emoji never
+  shows).
