@@ -393,11 +393,13 @@ function renderTools() {
   const style = H.mode === 'pen' ? toolStyleHtml('pen', H.style.pen, H.pop && H.pop.for === 'pen' ? H.pop.kind : null)
     : H.mode === 'erase' ? eraserSizes()
     : H.mode === 'shape' ? toolStyleHtml('shape', { ...(isLine(pick.k) ? H.style.line : H.style.shape), closed: !isLine(pick.k) }, H.pop && H.pop.for === 'shape' ? H.pop.kind : null) : '';
-  // On a phone the pen's (or a shape's) style, undo, redo and Clear the pen are their own bar above the zoom pill
-  // (#hr-penbar: icons, 44px targets), not more buttons at the end of the sideways strip.
+  // On a phone the pen's (or a shape's) style, undo, redo and Clear the pen are their own bar (one row: across the top of the board on a phone)
+  // (#hr-penbar: icons, 40px targets), not more buttons at the end of the sideways strip.
   // (and wherever the drawer floats over the board: it steps aside while the tool is on)
   const bar = !!style && (phone() || !!(HUB && HUB.overlay()));
-  $('hr-tools').innerHTML = `<div class="hr-toolgrid">${tool('move', iconHtml('👆', { size: 18 }), th('select'))}${tool('note', iconHtml('🗒️', { size: 18 }), tm('note'))}${tool('text', '<b class="mp-tglyph">T</b>', tm('text'))}${tool('pen', iconHtml('✎', { size: 18 }), tm('pen'))}${tool('erase', GL.eraser, th('erase.tool'))}
+  // (the Board tools drawer's, docs/decisions.md "Hub: Board tools on the rail, Supports in Today"; an aide has none)
+  const tl = $('hr-tools');
+  if (tl) tl.innerHTML = `<div class="hr-toolgrid">${tool('move', iconHtml('👆', { size: 18 }), th('select'))}${tool('note', iconHtml('🗒️', { size: 18 }), tm('note'))}${tool('text', '<b class="mp-tglyph">T</b>', tm('text'))}${tool('pen', iconHtml('✎', { size: 18 }), tm('pen'))}${tool('erase', GL.eraser, th('erase.tool'))}
       ${tool('shape', shapeIcon(pick.id, 20), tb('shapes'), ` aria-haspopup="true" aria-expanded="${shapeOpen}" title="${esc(tb('shapes'))}"`)}
       ${act('undo', GL.undo, tm('undo'), !H.hist.length)}${act('redo', GL.redo, tb('redo'), !H.redo.length)}${act('paste', GL.paste, tb('paste'), false)}</div>
     ${style && !bar ? `<div class="row rm-pens hr-toolrow">${style}${H.mode === 'pen' || H.mode === 'erase' ? btn('chip', 'data-hr="clearpen"', esc(tm('clearPen'))) : ''}</div>` : ''}
@@ -419,7 +421,8 @@ function setMode(m, { on = false } = {}) {
   board.classList.toggle('inking', H.mode !== 'move'); board.classList.toggle('hr-penon', H.mode === 'pen'); board.classList.toggle('hr-eraseon', H.mode === 'erase');
   if (H.mode !== 'erase') eraserCursor(null);
   // (narrow: the drawer floats over the board, so it steps aside for the board tool)
-  if (H.mode !== 'move' && HUB && HUB.overlay() && HUB.cur()) HUB.set('', { save: false });
+  // (and the Board tools drawer itself, any tool: the board shows again)
+  if (HUB && HUB.overlay() && HUB.cur() && (H.mode !== 'move' || HUB.cur() === 'tools')) HUB.set('', { save: false });
   renderTools(); renderArea();
   worldEl.querySelector('.hr-area')?.classList.toggle('drawing', H.mode !== 'move');
 }
@@ -1703,10 +1706,11 @@ function drawerClosed(k) {
 function start() {
   document.querySelector('main#main')?.classList.add('rm-main');
   PLAN = planPill({ D, H, viewEl, readOnly: AIDE, drawerEl: () => (HUB ? HUB.body('plan') : null), openDrawer: () => { if (HUB) HUB.set('plan', { focus: true }); } });
-  renderChips(); renderTools(); renderZoom(); renderSeatbar(); renderLive(); renderWorld(); renderGivebar(); renderLessons(lessonCtx);
-  // the rail, its drawers and the dock (public/js/homeroom-hub.js)
-  HUB = hubLayout({ aide: AIDE, chat: !AIDE && !!document.body.dataset.oc, planNote: !AIDE && !document.body.dataset.oc ? D.oombaPlan || '' : '', onOpen: drawerOpened, onClose: drawerClosed, onLayout: () => { keepCenter(); renderMini(); renderDock(); },
+  renderChips(); renderZoom(); renderSeatbar(); renderLive(); renderWorld(); renderGivebar(); renderLessons(lessonCtx);
+  // the rail, its drawers and the dock (public/js/homeroom-hub.js); the board tools in their own drawer
+  HUB = hubLayout({ aide: AIDE, fill: { tools: '<div class="hr-tools" id="hr-tools"></div>' }, chat: !AIDE && !!document.body.dataset.oc, planNote: !AIDE && !document.body.dataset.oc ? D.oombaPlan || '' : '', onOpen: drawerOpened, onClose: drawerClosed, onLayout: () => { keepCenter(); renderMini(); renderDock(); },
     titles: { assigned: th('assigned.title'), plan: tpl('title'), groups: th('groupsTitle'), seats: th('arrange'), today: tlv('today.title'), supports: th('helpers.supports') } });
+  renderTools();
   // Start with my class and Figures on the class screen (docs/decisions.md "Hub: Start with my class"): the board
   // becomes the class's tool room (opened again here when one runs), or shows a Figures worksheet
   if (!AIDE) {
