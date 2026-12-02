@@ -4813,10 +4813,6 @@
       },
       "stepsSum": "{n, plural, one {# stap} other {# stappen}} · {s} s",
       "prog": {
-        "check": {
-          "now": "Namen van leerlingen weghalen",
-          "done": "Namen van leerlingen weggehaald"
-        },
         "ai": {
           "now": "Oomba denkt na",
           "done": "Oomba heeft nagedacht"
@@ -4840,7 +4836,8 @@
         "read": "Lezen",
         "open": "Openen",
         "lessonKind": "CS Quest-les",
-        "genKind": "Figures-werkblad"
+        "genKind": "Figures-werkblad",
+        "alsoLive": "Kan ook live gespeeld worden"
       },
       "dash": {
         "set": "aanpassen: {what}",
@@ -4901,7 +4898,8 @@
         "tooMany": "Te veel leerlingen voor één kaart. Kies Hele klas of een groep.",
         "badDate": "Die datum bestaat niet. Kies een andere.",
         "publishFirst": "Die activiteit is nog niet gedeeld met deze klas.",
-        "notAssigned": "Het kon niet worden toegewezen, dus er is niets veranderd."
+        "notAssigned": "Het kon niet worden toegewezen, dus er is niets veranderd.",
+        "liveSetup": "Beantwoord eerst elke vraag op de kaart."
       },
       "quoteN": "Vraag {n}: {text}",
       "questionN": "Vraag {n}",
@@ -4987,7 +4985,9 @@
         "setGrades": "(leerjaar {g})",
         "setGradesHere": "(leerjaar {g}, al toegewezen)",
         "setHere": "(al toegewezen)",
-        "already": "‘{title}’ is al aan deze klas toegewezen, dus er is niets dubbel toegewezen."
+        "already": "‘{title}’ is al aan deze klas toegewezen, dus er is niets dubbel toegewezen.",
+        "cardNo": "‘{title}’ kan hier niet worden toegewezen, dus er is niets toegewezen. Vraag het me en ik vertel je waarom.",
+        "cardNeedsSet": "Om ‘{title}’ toe te wijzen, maak je er eerst een eigen activiteit in: tik op Spelen, maak er een en sla die op. Tik daarna opnieuw op Toewijzen."
       },
       "book": {
         "adding": "Toevoegen aan je boek",
@@ -5390,6 +5390,16 @@
             "done": "De live-activiteit “{title}” is gestopt.",
             "results": "De uitslag bekijken",
             "notPlayed": "Niemand heeft het gespeeld, dus er zijn geen resultaten."
+          },
+          "setup": {
+            "askAny": "Een live-activiteit starten?",
+            "only": "Alleen mijn klas",
+            "share": "Mijn klas en iedereen met de code",
+            "own": "Deze activiteit maakt haar eigen vragen.",
+            "doneHub": "De live-activiteit voor {class} staat open in de Hub: leerlingen doen mee vanaf hun tafel.",
+            "pill": "De hostruimte opent in de Hub. De Live-knop bovenaan opent hem opnieuw.",
+            "shared": "Iedereen met de code kan ook meedoen: Delen in de Hub toont de code en de QR-code.",
+            "cannot": "Die activiteit kan niet live vanuit de chat. Vraag me liever om een van de live-activiteiten."
           }
         },
         "dashboard": {
@@ -5514,7 +5524,8 @@
       "held": {
         "plain": "Ik kon het antwoord dat ik schreef niet tonen, dus hier een korte notitie. Vraag het opnieuw in andere woorden, of vraag me om de stappen, bijvoorbeeld: \"Hoe komen leerlingen in mijn klas?\"",
         "cards": "Ik kon de tekst die ik hierbij schreef niet tonen, maar de kaarten hieronder zijn wat ik vond."
-      }
+      },
+      "aStudent": "een leerling"
     },
     "companion-greet": {
       "morning": "Goedemorgen, {name}",
@@ -6942,11 +6953,13 @@
           "sheet": "Openen"
         },
         "assign": "Opgeven",
-        "undo": "Ongedaan maken"
+        "undo": "Ongedaan maken",
+        "hub": "Naar de Hub"
       },
       "undoneLine": "Versie {n} is teruggedraaid met Ongedaan maken.",
       "line": "{count, plural, one {Versie {n} · # onderdeel · {keyed} met antwoord} other {Versie {n} · # onderdelen · {keyed} met antwoord}}",
-      "changeText": "In ‘{title}’, "
+      "changeText": "In ‘{title}’, ",
+      "deleted": "Dit is verwijderd."
     },
     "homeroom-figscreen": {
       "label": "Werkblad op het klasscherm",
@@ -7089,13 +7102,40 @@
           "hand": "Uitdelen",
           "handText": "De hele klas, een groep of een paar tafels.",
           "live": "Live leiden",
-          "liveText": "Speel het met iedereen op het klasscherm."
+          "liveText": "Speel het met iedereen op het klasscherm.",
+          "screen": "Op mijn scherm tonen",
+          "screenText": "Het opent op jouw scherm in de Hub en hoort alleen hoe luid het in de klas is. Er wordt niets opgenomen."
         }
       }
     },
     "homeroom-use": {
       "new": "Nieuw",
       "notHere": "Dat staat niet in de Hub van deze klas. Zoek het in Mijn bibliotheek."
+    },
+    "homeroom-files": {
+      "label": "Je bestand",
+      "dropHere": "Loslaten om het hier te openen",
+      "dropKinds": "PDF's, afbeeldingen en Word-bestanden. Sla PowerPoint of Keynote eerst op als PDF.",
+      "opening": "{name} wordt geopend…",
+      "failed": "Dat bestand ging niet open. Probeer het opnieuw.",
+      "tooBig": "Dat bestand is te groot. Bestanden mogen tot 10 MB zijn.",
+      "loading": "Laden…",
+      "cantDraw": "Dit bestand kan niet worden getoond. Probeer het op te slaan als PDF.",
+      "onScreen": "Op het klasscherm",
+      "showScreen": "Tonen op het klasscherm",
+      "stopScreen": "Stoppen met tonen",
+      "shown": "Het staat nu op het klasscherm.",
+      "addLibrary": "Toevoegen aan Mijn bibliotheek",
+      "inLibrary": "In Mijn bibliotheek",
+      "kept": "Toegevoegd aan Mijn bibliotheek. Je opent het weer vanuit de lade Activiteiten.",
+      "close": "Sluiten",
+      "back": "Terug",
+      "next": "Volgende",
+      "pageOf": "Pagina {page} van {pages}",
+      "remove": "Verwijderen",
+      "removeTitle": "‘{title}’ verwijderen?",
+      "removeText": "Het verdwijnt uit Mijn bibliotheek in elke klas, en van het klasscherm als het daar te zien is. Dit kan niet ongedaan worden gemaakt.",
+      "removed": "‘{title}’ verwijderd."
     }
   },
   "favorites": {
@@ -17117,6 +17157,13 @@
         "bounds": "Kies een getal van {min} tot {max}.",
         "sendKeep": "Kies een getal van {min} tot {max}: niet meer dan de bewaarde berichten."
       }
+    },
+    "prefs": {
+      "heading": "Oomba-chat",
+      "hideNames": "Namen van mijn leerlingen verbergen in de antwoorden van Oomba",
+      "hideNamesHint": "Aan: staat de volledige naam of gebruikersnaam van een van je leerlingen in een antwoord, dan toont Oomba daar „een leerling”. Uit: antwoorden verschijnen precies zoals Oomba ze schreef. In beide gevallen worden de namen van je leerlingen altijd uit je eigen berichten gehaald voordat ze naar de AI gaan.",
+      "saved": "Opgeslagen",
+      "save": "Opslaan"
     }
   },
   "storybook": {
@@ -17708,7 +17755,10 @@
       "favorites": "Favorieten",
       "hostLive": "Live leiden",
       "myDeskOnly": "Mijn tafel",
-      "toolLessons": "{tool}: oefenactiviteiten"
+      "toolLessons": "{tool}: oefenactiviteiten",
+      "quiet": "Stiltespellen",
+      "quietTag": "Op mijn scherm tonen",
+      "quietKind": "Geluidsmeter"
     },
     "multi": {
       "select": "Selecteren"
@@ -17729,7 +17779,28 @@
     },
     "rail": "Hub-panelen",
     "closePanel": "Paneel sluiten",
-    "dock": "Lesbediening"
+    "dock": "Lesbediening",
+    "files": {
+      "err": {
+        "notFound": "Dat bestand is er niet.",
+        "empty": "Dat bestand is leeg.",
+        "tooBig": "Dat bestand is te groot. Bestanden mogen tot 10 MB zijn.",
+        "badType": "Dit soort bestand kan niet open in de Hub. Je kunt PDF's, afbeeldingen (PNG, JPEG, GIF, WebP) en Word-bestanden (.docx) openen.",
+        "oldOffice": "Dat is een ouder Office-bestand. Open het in Word of PowerPoint en sla het op als PDF (Bestand, Opslaan als, PDF). Sleep de PDF daarna hierheen.",
+        "pptx": "Sla het in PowerPoint op als PDF (Bestand → Opslaan als → PDF) en sleep het daarna hierheen. Elke dia blijft er hetzelfde uitzien.",
+        "macro": "Dat bestand bevat macro's, dus het kan hier niet open. Sla het op als PDF (Bestand, Opslaan als, PDF) en sleep de PDF hierheen.",
+        "tooMany": "Mijn bibliotheek is vol. Verwijder een bestand dat je niet meer nodig hebt en probeer het opnieuw.",
+        "keynote": "Sla het in Keynote op als PDF (Archief → Exporteer naar → PDF) en sleep het daarna hierheen. Elke dia blijft er hetzelfde uitzien.",
+        "odf": "Sla het eerst op als PDF (in LibreOffice: Bestand → Exporteren als PDF) en sleep het daarna hierheen."
+      },
+      "upload": "Uploaden vanaf je computer",
+      "uploadHint": "Of sleep een bestand naar de Hub: PDF's, afbeeldingen en Word-bestanden openen hier.",
+      "kind": {
+        "pdf": "PDF",
+        "image": "Afbeelding",
+        "docx": "Word-bestand"
+      }
+    }
   },
   "flash": {
     "results": {

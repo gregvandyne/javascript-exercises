@@ -269,6 +269,8 @@ for (const [w, h, touch] of [[820, 1180, true], [390, 844, true]]) {
     assert.ok(await noSideways(page));
     await settle(page);
     await shot(page, `${w}-copypreview`);
+    // (the preview's sheet is over the chat panel, never behind it: #812 lifted the panel over the class bar)
+    assert.ok(await page.evaluate(() => { const b = document.querySelector('.oc-copyprev [data-cp="no"]'); b.scrollIntoView({ block: 'center' }); const r = b.getBoundingClientRect(); return !!document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)?.closest('[data-cp="no"]'); }), 'Cancel is on top');
     await page.click('.oc-copyprev [data-cp="no"]');
     await page.waitForSelector('.oc-copyprev', { state: 'detached' });
     await page.locator('#oc [data-c="min"], #oc [data-c="close"]').first().click().catch(() => {});

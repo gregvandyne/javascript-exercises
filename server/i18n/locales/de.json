@@ -4813,10 +4813,6 @@
       },
       "stepsSum": "{n, plural, one {# Schritt} other {# Schritte}} · {s} s",
       "prog": {
-        "check": {
-          "now": "Namen von Schülerinnen und Schülern werden entfernt",
-          "done": "Namen von Schülerinnen und Schülern entfernt"
-        },
         "ai": {
           "now": "Oomba denkt nach",
           "done": "Oomba hat nachgedacht"
@@ -4840,7 +4836,8 @@
         "read": "Lesen",
         "open": "Öffnen",
         "lessonKind": "CS-Quest-Stunde",
-        "genKind": "Figures-Arbeitsblatt"
+        "genKind": "Figures-Arbeitsblatt",
+        "alsoLive": "Auch live spielbar"
       },
       "dash": {
         "set": "ändern: {what}",
@@ -4901,7 +4898,8 @@
         "tooMany": "Das sind zu viele Kinder für eine Karte. Wähle Ganze Klasse oder eine Gruppe.",
         "badDate": "Dieses Datum gibt es nicht. Wähle ein anderes.",
         "publishFirst": "Diese Aktivität ist noch nicht mit der Klasse geteilt.",
-        "notAssigned": "Es ließ sich nicht zuweisen, darum hat sich nichts geändert."
+        "notAssigned": "Es ließ sich nicht zuweisen, darum hat sich nichts geändert.",
+        "liveSetup": "Beantworten Sie zuerst jede Frage auf der Karte."
       },
       "quoteN": "Frage {n}: {text}",
       "questionN": "Frage {n}",
@@ -4987,7 +4985,9 @@
         "setGrades": "(Klassen {g})",
         "setGradesHere": "(Klassen {g}, schon zugewiesen)",
         "setHere": "(schon zugewiesen)",
-        "already": "„{title}“ ist dieser Klasse schon zugewiesen, darum wurde nichts doppelt zugewiesen."
+        "already": "„{title}“ ist dieser Klasse schon zugewiesen, darum wurde nichts doppelt zugewiesen.",
+        "cardNo": "„{title}“ kann hier nicht zugewiesen werden, daher wurde nichts zugewiesen. Frag mich, und ich sage dir, warum.",
+        "cardNeedsSet": "Um „{title}“ zuzuweisen, erstelle zuerst eine eigene Aktivität darin: Tippe auf Spielen, erstelle eine und speichere sie. Tippe dann noch einmal auf Zuweisen."
       },
       "book": {
         "adding": "Zu deinem Buch hinzufügen",
@@ -5390,6 +5390,16 @@
             "done": "Die Live-Aktivität „{title}“ ist beendet.",
             "results": "Ergebnisse ansehen",
             "notPlayed": "Niemand hat es gespielt, also gibt es keine Ergebnisse."
+          },
+          "setup": {
+            "askAny": "Eine Live-Aktivität starten?",
+            "only": "Nur meine Klasse",
+            "share": "Meine Klasse und alle mit dem Code",
+            "own": "Diese Aktivität stellt ihre eigenen Fragen.",
+            "doneHub": "Die Live-Aktivität für {class} ist in ihrem Hub geöffnet: Die Schülerinnen und Schüler machen von ihrem Platz aus mit.",
+            "pill": "Der Host-Raum öffnet sich im Hub. Die Live-Pille oben öffnet ihn wieder.",
+            "shared": "Auch alle mit dem Code können mitmachen: Teilen im Hub zeigt den Code und den QR-Code.",
+            "cannot": "Diese Aktivität kann nicht aus dem Chat live gestartet werden. Bitten Sie mich stattdessen um eine der Live-Aktivitäten."
           }
         },
         "dashboard": {
@@ -5514,7 +5524,8 @@
       "held": {
         "plain": "Ich konnte meine Antwort nicht anzeigen, deshalb hier nur ein kurzer Hinweis. Frag bitte noch einmal mit anderen Worten oder frag mich nach den Schritten, zum Beispiel: „Wie treten Schüler meiner Klasse bei?“",
         "cards": "Ich konnte meinen Text dazu nicht anzeigen, aber die Karten unten zeigen, was ich gefunden habe."
-      }
+      },
+      "aStudent": "ein Kind"
     },
     "companion-greet": {
       "morning": "Guten Morgen, {name}",
@@ -6942,11 +6953,13 @@
           "sheet": "Öffnen"
         },
         "assign": "Zuweisen",
-        "undo": "Rückgängig"
+        "undo": "Rückgängig",
+        "hub": "Im Hub"
       },
       "undoneLine": "Version {n} wurde mit Rückgängig zurückgenommen.",
       "line": "{count, plural, one {Version {n} · # Aufgabe · {keyed} mit Lösung} other {Version {n} · # Aufgaben · {keyed} mit Lösung}}",
-      "changeText": "In „{title}“ "
+      "changeText": "In „{title}“ ",
+      "deleted": "Das wurde gelöscht."
     },
     "homeroom-figscreen": {
       "label": "Arbeitsblatt auf dem Klassenbildschirm",
@@ -7089,13 +7102,40 @@
           "hand": "Austeilen",
           "handText": "Die ganze Klasse, eine Gruppe oder einzelne Tische.",
           "live": "Live leiten",
-          "liveText": "Auf dem Klassenbildschirm mit allen spielen."
+          "liveText": "Auf dem Klassenbildschirm mit allen spielen.",
+          "screen": "Auf meinem Bildschirm zeigen",
+          "screenText": "Es öffnet sich auf deinem Bildschirm im Hub und hört nur, wie laut es im Raum ist. Nichts wird aufgenommen."
         }
       }
     },
     "homeroom-use": {
       "new": "Neu",
       "notHere": "Das ist nicht im Hub dieser Klasse. Suche es in Meine Bibliothek."
+    },
+    "homeroom-files": {
+      "label": "Deine Datei",
+      "dropHere": "Loslassen, um sie hier zu öffnen",
+      "dropKinds": "PDFs, Bilder und Word-Dateien. PowerPoint oder Keynote speicherst du zuerst als PDF.",
+      "opening": "{name} wird geöffnet…",
+      "failed": "Die Datei hat sich nicht geöffnet. Bitte versuche es noch einmal.",
+      "tooBig": "Diese Datei ist zu groß. Dateien dürfen bis zu 10 MB groß sein.",
+      "loading": "Wird geladen…",
+      "cantDraw": "Diese Datei kann nicht angezeigt werden. Speichere sie am besten als PDF.",
+      "onScreen": "Auf dem Klassenbildschirm",
+      "showScreen": "Auf dem Klassenbildschirm zeigen",
+      "stopScreen": "Nicht mehr zeigen",
+      "shown": "Sie ist jetzt auf dem Klassenbildschirm zu sehen.",
+      "addLibrary": "Zu „Meine Bibliothek“ hinzufügen",
+      "inLibrary": "In „Meine Bibliothek“",
+      "kept": "Zu „Meine Bibliothek“ hinzugefügt. Sie öffnet sich wieder über die Schublade „Aktivitäten“.",
+      "close": "Schließen",
+      "back": "Zurück",
+      "next": "Weiter",
+      "pageOf": "Seite {page} von {pages}",
+      "remove": "Entfernen",
+      "removeTitle": "„{title}“ entfernen?",
+      "removeText": "Die Datei verschwindet in jeder Klasse aus Meine Bibliothek und vom Klassenbildschirm, falls sie dort gezeigt wird. Das lässt sich nicht rückgängig machen.",
+      "removed": "„{title}“ entfernt."
     }
   },
   "favorites": {
@@ -17117,6 +17157,13 @@
         "bounds": "Wähle eine Zahl von {min} bis {max}.",
         "sendKeep": "Wähle eine Zahl von {min} bis {max}: nicht mehr als die gespeicherten Nachrichten."
       }
+    },
+    "prefs": {
+      "heading": "Oomba-Chat",
+      "hideNames": "Namen meiner Schüler in Oombas Antworten ausblenden",
+      "hideNamesHint": "An: Steht der vollständige Name oder Benutzername eines deiner Schüler in einer Antwort, zeigt Oomba stattdessen „ein Kind“. Aus: Antworten erscheinen genau so, wie Oomba sie geschrieben hat. In beiden Fällen werden die Namen deiner Schüler immer aus deinen eigenen Nachrichten entfernt, bevor sie an die KI gehen.",
+      "saved": "Gespeichert",
+      "save": "Speichern"
     }
   },
   "storybook": {
@@ -17708,7 +17755,10 @@
       "favorites": "Favoriten",
       "hostLive": "Live leiten",
       "myDeskOnly": "Mein Platz",
-      "toolLessons": "{tool}: Übungsaktivitäten"
+      "toolLessons": "{tool}: Übungsaktivitäten",
+      "quiet": "Leise-Spiele",
+      "quietTag": "Auf meinem Bildschirm zeigen",
+      "quietKind": "Lautstärkemesser"
     },
     "multi": {
       "select": "Auswählen"
@@ -17729,7 +17779,28 @@
     },
     "rail": "Hub-Bereiche",
     "closePanel": "Bereich schließen",
-    "dock": "Unterrichtssteuerung"
+    "dock": "Unterrichtssteuerung",
+    "files": {
+      "err": {
+        "notFound": "Diese Datei ist nicht hier.",
+        "empty": "Diese Datei ist leer.",
+        "tooBig": "Diese Datei ist zu groß. Dateien dürfen bis zu 10 MB groß sein.",
+        "badType": "Diese Art von Datei lässt sich im Hub nicht öffnen. Du kannst PDFs, Bilder (PNG, JPEG, GIF, WebP) und Word-Dateien (.docx) öffnen.",
+        "oldOffice": "Das ist eine ältere Office-Datei. Öffne sie in Word oder PowerPoint und speichere sie als PDF (Datei, Speichern unter, PDF). Zieh dann das PDF hierher.",
+        "pptx": "Speichere sie in PowerPoint als PDF (Datei → Speichern unter → PDF) und zieh sie dann hierher. Jede Folie behält ihr Aussehen.",
+        "macro": "Diese Datei enthält Makros und kann deshalb hier nicht geöffnet werden. Speichere sie als PDF (Datei, Speichern unter, PDF) und zieh das PDF hierher.",
+        "tooMany": "Meine Bibliothek ist voll. Entferne eine Datei, die du nicht mehr brauchst, und versuche es dann noch einmal.",
+        "keynote": "Speichere sie in Keynote als PDF (Ablage → Exportieren → PDF) und zieh sie dann hierher. Jede Folie behält ihr Aussehen.",
+        "odf": "Speichere sie zuerst als PDF (in LibreOffice: Datei → Als PDF exportieren) und zieh sie dann hierher."
+      },
+      "upload": "Von deinem Computer hochladen",
+      "uploadHint": "Oder zieh eine Datei auf den Hub: PDFs, Bilder und Word-Dateien öffnen sich hier.",
+      "kind": {
+        "pdf": "PDF",
+        "image": "Bild",
+        "docx": "Word-Datei"
+      }
+    }
   },
   "flash": {
     "results": {

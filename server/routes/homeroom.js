@@ -117,6 +117,8 @@ import { requestOrigin } from '../services/frame.js';
 import { qrSvg } from '../services/qr.js';
 import * as SI from '../services/homeroom-signin.js';
 import { signinView } from './homeroom-signin.js';
+import express from 'express';
+import fs from 'node:fs';
 import * as S from '../services/schools.js';
 import * as games from '../services/games.js';
 import { freeToolAccess } from '../services/teacher-tools.js';
@@ -135,10 +137,14 @@ import * as PV from '../services/homeroom-parents.js';
 import * as MK from '../services/homeroom-marks.js';
 import * as HT from '../services/homeroom-tools.js';
 import * as HPR from '../services/homeroom-present.js';
+import * as HF from '../services/hub-files.js';
+import * as DASH from '../services/dash.js';
 import * as FG from '../services/figures.js';
 import * as HW from '../services/homeroom-watch.js';
 import * as F from '../services/game-folders.js';
-import { SUBJECTS, SHELF_INFO, shelfGrades } from '../learn.js';
+import { SUBJECTS, SHELF_INFO, shelfGrades, CLASS_TOOLS } from '../learn.js';
+import { GAMES_META } from '../services/companion-games.js';
+import { MIC_GAMES, MIC_POLICY, micGame } from '../services/mic-games.js';
 import { openSubjects, slugHidden } from '../services/game-focus.js';
 import { liveGameOf } from '../live/live-games.js';
 import { TOOLS as MANIP_TOOLS, CATS as MANIP_CATS } from '../../public/js/manip-data.js';
@@ -163,8 +169,9 @@ const body = req => (req.body && typeof req.body === 'object' ? req.body : {});
 // addresses listed for them here; everything else of the class's Homeroom answers them 403. The services check again.
 const HELPER_OK = {
   aide: [['GET', /^\/class\/[^/]+\/(?:homeroom|hub)\/?$/], ['GET', /^\/class\/[^/]+\/(?:homeroom|hub)\/projector\/?$/], ['GET', /^\/api\/homeroom\/[^/]+\/(state|handouts|plan|pulse|supports|marks|needs)$/],
+    ['GET', /^\/api\/homeroom\/[^/]+\/files\/[^/]+$/],
     ['GET', /^\/api\/homeroom\/[^/]+\/look\/[^/]+$/], ['POST', /^\/api\/homeroom\/[^/]+\/(hands|desk-flag|asks)$/], ['POST', /^\/api\/homeroom\/[^/]+\/handouts\/[^/]+\/feedback$/]],
-  sub: [['GET', /^\/class\/[^/]+\/(?:homeroom|hub)\/projector\/?$/], ['GET', /^\/api\/homeroom\/[^/]+\/state$/]],
+  sub: [['GET', /^\/class\/[^/]+\/(?:homeroom|hub)\/projector\/?$/], ['GET', /^\/api\/homeroom\/[^/]+\/state$/], ['GET', /^\/api\/homeroom\/[^/]+\/files\/[^/]+$/]],
 };
 /** The sub this request's hr_sub cookie stands for now ({ link, c, actor }), or null. */
 export function subOf(req) {
@@ -266,6 +273,17 @@ function deskLists(req) {
     // (docs/decisions.md "Homeroom: live games inside Homeroom, a simpler Find lessons"), the class already chosen
     else { const lg = liveGameOf(g); if (lg && !lg.play && host && !slugHidden(g.slug)) { const door = doors[g.slug]; live.push({ ...gameItem(g), subject: info.subject, grades, ...(door ? { title: title(door), door: door.slug } : { live: `/live?mode=${lg.mode}&class=${cls}` }) }); } }
   }
+  // Oomba's other activities that aren't on the Learn shelf (Arithmetic Lab, Algebra Builder: the owner, 1 Dec 2026, "We
+  // should be able to [hand them out] too"): listed and handed out like the Learn games, the student's desk opening
+  // the same activity (/play/<slug>). The chat's activity cards offer Hand out for each of them (services/companion.js
+  // searchGames handOut). Not the classroom tools (the noise meters are for the teacher's screen) nor live-only ones.
+  for (const m of GAMES_META) {
+    if (m.live || CLASS_TOOLS.includes(m.slug)) continue;
+    const g = games.getGameBySlug(m.slug);
+    if (!g || seen.has(g.id) || g.status !== 'published' || g.source !== 'seed' || !HO.handable(u, g)) continue;
+    seen.add(g.id);
+    oomba.push({ ...gameItem(g), subject: SHELF_INFO[m.slug] ? SHELF_INFO[m.slug].subject : m.subject, grades: { from: m.grades[0], to: m.grades[1] } });
+  }
   if (host) {
     // the teacher's own live question sets (and the school's shared ones): the landing opens with the set picked
     const sets = SETS.listFor(u);
@@ -290,7 +308,13 @@ function deskLists(req) {
   const grammar = GLA.canAssignTo(u, req.homeroomClass) ? GLAB.bands().flatMap(b => GLAB.pathwaysOf(b.id).map(p => ({ id: `T:gl:${b.id}/${p.id}`, icon: '🔤', title: p.title, lang: 'en', band: b.id,
     grades: { from: b.id === 'k-2' ? 0 : Number(b.id.split('-')[0]), to: Number(b.id.split('-')[1]) }, sub: `grammar ${t('grammarLab.title')} ${t('grammarLab.band', { grades: b.grades })}`, n: p.topics.length }))) : [];
   const library = libraryFor(req, { subjects, host });
-  return { mine, folders, shared, favorites, oomba, live, subjects, more, tools, tasks, figures, grammar, library };
+  // The quiet games (the classroom noise meters: services/mic-games.js MIC_GAMES; the owner, 1 Dec 2026: "Just allow
+  // them to open any of the quiet games in the hub"): opened on the teacher's own screen in the Hub's game layer, never
+  // handed out. Their play page listens there, as anywhere (the game frame never does).
+  const quiet = [...MIC_GAMES].map(slug => games.getGameBySlug(slug)).filter(g => g && micGame(g) && !slugHidden(g.slug)).map(g => ({ id: `Q:${g.slug}`, quiet: g.slug, icon: g.icon || '🤫', title: title(g), sub: `quiet noise meter classroom ${t('homeroom.catalog.quiet')}` }));
+  // Upload from your computer (a teacher's own files: services/hub-files.js): the class's teachers, never an aide
+  const upload = H.canUseClass(u, req.homeroomClass);
+  return { mine, folders, shared, favorites, oomba, live, subjects, more, tools, tasks, figures, grammar, library, quiet, upload };
 }
 /**
  * My library's cards (services/homeroom-library.js), newest first, as the catalog shows them: the server's page and
@@ -336,8 +360,12 @@ const row = (t, x, k, kindLine = '') => {
   const g = x.grades || null, data = raw(` class="hr-cc" data-k="${k}"${x.lk ? ` data-lk="${esc(x.lk)}"` : ''} data-q="${esc(searchText(x.title, x.sub))}"${x.subject ? ` data-subject="${esc(x.subject)}"` : ''}${g ? ` data-gf="${g.from}" data-gt="${g.to}"` : ''}`);
   const line = [kindLine, g ? gradeLabel(t, g) : ''].filter(Boolean).join(' · ');
   const inner = html`<span class="hr-ico" aria-hidden="true">${ico(x.icon, { size: 28 })}</span><span class="hr-ctext"><span class="hr-itemt"${x.lang ? raw(` lang="${x.lang}"`) : ''} dir="auto">${x.title}</span>${line ? html`<span class="hr-ckind">${line}</span>` : ''}</span>`;
+  // a quiet game (a classroom noise meter): Show on my screen, in the Hub's game layer (public/js/homeroom.js)
+  if (x.quiet) return html`<li${data}><button type="button" class="hr-item hr-ccard hr-opencard" data-hrquiet="${x.quiet}" data-icon="${x.icon}">${inner}<span class="hr-ctag">${ico('📺', { size: 14 })} ${t('homeroom.catalog.quietTag')}</span></button></li>`;
   if (x.door) return html`<li${data}><button type="button" class="hr-item hr-ccard hr-livecard" data-hrdoor="${x.door}" data-icon="${x.icon}">${inner}<span class="hr-ctag">${ico('📡', { size: 14 })} ${t('homeroom.catalog.hostLive')}</span></button></li>`;
   if (x.live) return html`<li${data}><button type="button" class="hr-item hr-ccard hr-livecard" data-hrlive="${x.live}" data-icon="${x.icon}">${inner}<span class="hr-ctag">${ico('📡', { size: 14 })} ${t('homeroom.catalog.hostLive')}</span></button></li>`;
+  // a teacher's own file kept in My library (services/hub-files.js): opens over the board (public/js/homeroom-files.js)
+  if (x.file) return html`<li${data}><button type="button" class="hr-item hr-ccard hr-opencard" data-hrfile="${x.file.id}" data-kind="${x.file.kind}" data-title="${x.title}">${inner}<span class="hr-ctag">${t('myLibrary.act.open')}</span></button></li>`;
   // a card that opens its own page (My library's saved boards and worksheets). A saved board's tool and id are on it
   // (data-board, data-tool) for a later "Start on my board" beside Open.
   if (x.href) return html`<li${data}><a class="hr-item hr-ccard hr-opencard" href="${x.href}"${x.kind === 'board' ? raw(` data-board="${esc(x.ref)}" data-tool="${esc(x.tool || '')}"`) : ''}>${inner}<span class="hr-ctag">${t('myLibrary.act.open')}</span></a></li>`;
@@ -393,12 +421,13 @@ function catalogHtml(req, lists) {
       <label class="sr-only" for="hr-cq">${t('homeroom.catalog.search')}</label>
       <input class="input hr-cq" id="hr-cq" type="search" data-cq placeholder="${t('homeroom.catalog.search')}" autocomplete="off">
       <div class="hr-cfrow"><button type="button" class="chip hr-cselect" data-cselect aria-pressed="false">${ico('☑️', { size: 14 })} ${t('homeroom.multi.select')}</button></div>
+      ${L.upload ? html`<button type="button" class="btn hr-chunk hr-cupload" data-hrupload>${ico('📤', { size: 18 })} <span>${t('homeroom.files.upload')}</span></button><p class="small muted hr-cuploadhint">${t('homeroom.files.uploadHint')}</p>` : ''}
       <p class="small muted hr-cnone" data-cnone hidden>${t('homeroom.catalog.none')}</p>
       <p class="sr-only" aria-live="polite" data-cstatus data-one="${t('homeroom.catalog.found', { count: 1 })}" data-many="${t('homeroom.catalog.found', { count: 2 }).replace('2', '{n}')}"></p>
     </div>
     ${L.oomba.length ? html`<section class="hr-csec" data-csec="games"><h2 class="hr-cap">${t('homeroom.catalog.games')}</h2>${bySubject}${seeAll}</section>` : ''}
     ${L.live.length ? html`<section class="hr-csec" data-csec="live"><h2 class="hr-cap">${t('homeroom.catalog.live')}</h2>${group('live', html`📡 ${t('homeroom.catalog.liveLead')}`, L.live, 'live', liveKind)}${seeAll}</section>` : ''}
-    ${L.tools.length || L.figures.length ? html`<section class="hr-csec" data-csec="tools"><h2 class="hr-cap" data-ctools>${t('homeroom.catalog.tools')}</h2>${byCat}${taskGroups}${L.figures.length ? group('figures', html`📐 ${t('homeroom.panel.figures')}`, L.figures, 'figures') : ''}${seeAll}</section>` : ''}
+    ${L.tools.length || L.figures.length || (L.quiet || []).length ? html`<section class="hr-csec" data-csec="tools"><h2 class="hr-cap" data-ctools>${t('homeroom.catalog.tools')}</h2>${byCat}${taskGroups}${L.figures.length ? group('figures', html`📐 ${t('homeroom.panel.figures')}`, L.figures, 'figures') : ''}${(L.quiet || []).length ? group('quiet', html`🤫 ${t('homeroom.catalog.quiet')}`, L.quiet, 'tool', t('homeroom.catalog.quietKind')) : ''}${seeAll}</section>` : ''}
     ${(L.grammar || []).length ? html`<section class="hr-csec" data-csec="grammar"><h2 class="hr-cap">${t('grammarLab.title')}</h2>${glGroups}${seeAll}</section>` : ''}
     ${librarySectionHtml(t, L.library, seeAll)}
     <section class="hr-csec" data-csec="lessons"><h2 class="hr-cap">${t('homeroom.catalog.lessons')}</h2>
@@ -417,6 +446,9 @@ function catalogHtml(req, lists) {
 
 router.get('/class/:id/hub', (req, res) => {
   const t = req.t, c = req.homeroomClass, u = req.user, aide = req.hrRole === 'aide';
+  // The class's teachers: this page may pass the microphone to a quiet game's own play page in its game layer ('self',
+  // never '*'; the game frame inside keeps microphone=(); docs/decisions.md "Hub: the quiet games on my screen").
+  if (req.hrRole === 'teacher') res.set('Permissions-Policy', MIC_POLICY);
   const room = H.roomOf(c.id);
   // The shared bar's Hub part (routes/homeroom-views.js; docs/decisions.md "Hub layout: rail, drawers and dock"): only
   // the day plan's Now pill (public/js/homeroom-plan.js) and the live status ("Live · 24 min · 22 of 24 here"). Every
@@ -462,7 +494,7 @@ router.get('/class/:id/hub', (req, res) => {
         <div class="cv-acts cv-acts-homeroom hr" data-cv-acts="homeroom">${acts}</div></header>
       <div class="cv-views"><section class="cv-view cv-view-homeroom" data-cv-view="homeroom" aria-label="${t('homeroom.tabs.homeroom')}">${board}</section></div></div>` : board;
   page(req, res, {
-    title: t('homeroom.pageTitle', { class: c.name }), active: 'classes', bodyClass: aide ? 'hr-page cv-page cv-on-homeroom hr-aidepage' : 'hr-page', scripts: ['/js/homeroom.js'], i18n: ['js.homeroom-use', 'js.manip-room', 'js.manip', 'js.board-ann', 'js.homeroom-watch', 'js.homeroom-catalog', 'js.homeroom-figscreen', 'js.homeroom-classroom', 'js.homeroom-livegame', 'js.homeroom-multi', 'js.homeroom-signin-panel', 'js.homeroom-lessons', 'js.homeroom-live', 'js.homeroom-plan', 'js.homeroom-helpers', 'js.notebook', 'js.homeroom-reading', 'js.homeroom-due', 'js.homeroom-look'],
+    title: t('homeroom.pageTitle', { class: c.name }), active: 'classes', bodyClass: aide ? 'hr-page cv-page cv-on-homeroom hr-aidepage' : 'hr-page', scripts: ['/js/homeroom.js'], i18n: ['js.homeroom-use', 'js.manip-room', 'js.manip', 'js.board-ann', 'js.homeroom-watch', 'js.homeroom-catalog', 'js.homeroom-figscreen', 'js.homeroom-files', 'js.homeroom-classroom', 'js.homeroom-livegame', 'js.homeroom-multi', 'js.homeroom-signin-panel', 'js.homeroom-lessons', 'js.homeroom-live', 'js.homeroom-plan', 'js.homeroom-helpers', 'js.notebook', 'js.homeroom-reading', 'js.homeroom-due', 'js.homeroom-look'],
     head: raw(`<link rel="stylesheet" href="/css/manipulatives.css?v=${VERSION}"><link rel="stylesheet" href="/css/homeroom.css?v=${VERSION}">${aide ? `<link rel="stylesheet" href="/css/class-views.css?v=${VERSION}">` : ''}`),
     body: html`${jsonData('page-data', { classId: c.id, className: c.name, role: aide ? 'aide' : 'teacher', room, libraryGrade: HR.libraryGrade(c.grade), live: H.liveOf(c.id), handouts: HO.boardView(c, req.locale), instructionsMax: HO.INSTRUCTIONS_MAX,
       gc: aide ? false : gcCanPost(req, c), stickers: Object.keys(HO.STICKERS).map(k => ({ k, src: HO.stickerSrc(k), label: t(`homeroom.stickers.${k}`) })), commentMax: HO.COMMENT_MAX,
@@ -757,9 +789,34 @@ const stagedOut = req => ({ staged: HS.stagedFor(req.user, req.homeroomClass, re
 router.get('/api/homeroom/:id/staged', rateLimit('homeroom-state', 3000, 3600e3), (req, res) => res.json(stagedOut(req)));
 // Hub: a Figures worksheet on the class screen (services/homeroom-present.js): { worksheetId, item, showAnswer } | { stop }.
 router.post('/api/homeroom/:id/present', rateLimit('homeroom-present', 1200, 3600e3), (req, res) => {
-  const x = body(req), r = HPR.setPresent(req.user, req.homeroomClass, { stop: x.stop === true, ...(x.worksheetId !== undefined ? { worksheetId: String(x.worksheetId) } : {}), ...(Number.isInteger(x.item) ? { item: x.item } : {}), ...(typeof x.showAnswer === 'boolean' ? { showAnswer: x.showAnswer } : {}) }, { lang: req.locale });
+  const x = body(req), r = HPR.setPresent(req.user, req.homeroomClass, { stop: x.stop === true, ...(x.worksheetId !== undefined ? { worksheetId: String(x.worksheetId) } : {}), ...(x.fileId !== undefined ? { fileId: String(x.fileId) } : {}), ...(Number.isInteger(x.page) ? { page: x.page } : {}), ...(Number.isInteger(x.item) ? { item: x.item } : {}), ...(typeof x.showAnswer === 'boolean' ? { showAnswer: x.showAnswer } : {}) }, { lang: req.locale });
   if (!r.ok) return fail(req, res, r.code);
   res.json(r);
+});
+// ---------------------------------------------------------------- a teacher's own files (services/hub-files.js)
+// docs/decisions.md "Hub: open your own files (1 Dec 2026)". Dropped on the Hub or picked with Upload from your computer:
+// the class's teachers only (the gate: aides and subs may only fetch one the owner shows), 10 MB, its kind from its bytes.
+const fileFail = (req, res, code, status = 400) => res.status(status).json({ error: req.t(`homeroom.files.err.${code}`), code });
+const fileTooBig = (req, res, next) => (Number(req.headers['content-length'] || 0) > HF.MAX_BYTES + 1024 ? fileFail(req, res, 'tooBig', 413) : next());
+router.post('/api/homeroom/:id/files', rateLimit('hub-file', 60, 3600e3), fileTooBig, express.raw({ type: () => true, limit: HF.MAX_BYTES + 1024, inflate: false }), (req, res) => {
+  let name = ''; try { name = decodeURIComponent(String(req.headers['x-file-name'] || '')).slice(0, 300); } catch { name = ''; }
+  const r = HF.saveFile(req.user, req.homeroomClass, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), name);
+  if (!r.ok) return fileFail(req, res, r.code, r.code === 'tooBig' ? 413 : r.code === 'notFound' ? 404 : 400);
+  res.json(r);
+});
+router.get('/api/homeroom/:id/files', rateLimit('homeroom-state', 3000, 3600e3), (req, res) => res.json({ ok: true, files: HF.listMine(req.user) }));
+router.post('/api/homeroom/:id/files/:fid', rateLimit('hub-file-edit', 600, 3600e3), (req, res) => {
+  const x = body(req);
+  const r = x.action === 'remove' ? HF.remove(req.user, req.params.fid) : HF.keep(req.user, req.params.fid, x.keep !== false);
+  if (!r.ok) return fileFail(req, res, r.code, r.code === 'notFound' ? 404 : 400);
+  res.json(r);
+});
+// The file itself: never cached, never run (a sandbox), never framed by another site.
+router.get('/api/homeroom/:id/files/:fid', rateLimit('homeroom-state', 3000, 3600e3), (req, res) => {
+  res.set({ 'Cache-Control': 'private, no-store', Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'", 'Cross-Origin-Resource-Policy': 'same-origin', 'Referrer-Policy': 'no-referrer' });
+  const p = HF.fileOf(req.params.fid);
+  if (!p || !HF.canSee(req.user, p, req.homeroomClass, req.hrRole) || !fs.existsSync(DASH.hubFile(p.id))) return res.status(404).json({ error: req.t('errors.api.notFound'), code: 'notFound' });
+  res.type(HF.mimeOf(p)).set('Content-Disposition', 'inline').sendFile(DASH.hubFile(p.id), { dotfiles: 'allow' });
 });
 router.post('/api/homeroom/:id/staged', rateLimit('homeroom-staged', 600, 3600e3), (req, res) => {
   const x = body(req), c = req.homeroomClass;

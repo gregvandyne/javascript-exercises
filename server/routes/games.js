@@ -56,7 +56,7 @@ import * as ttsGames from '../services/tts-games.js';
 import { courseOfSlug } from '../services/course-catalog.js';
 import * as focus from '../services/game-focus.js';
 import * as courses from '../services/courses.js';
-import { isStaff } from '../services/schools.js';
+import { isStaff, isStudentViewer } from '../services/schools.js';
 import { micGame, MIC_POLICY } from '../services/mic-games.js';
 import { fenceLets } from './family.js';
 import * as GLAB from '../services/grammar-lab.js';
@@ -364,7 +364,12 @@ router.get('/play/:slug', (req, res) => {
       const st = p && p.topics.includes(tp.id) && unitInReach(reach, p.id) ? GLAB.unitStates(u, p, reach).find(x => x.topic.id === tp.id) : null;
       return st && st.room && st.room.open ? { topic: tp.id, unit: p.id, back: `/courses/grammar-lab/${p.band}/${p.id}#gl-topic-${tp.id}`, title: tp.title } : null;
     })() : null;
-  const token = signToken({ v: versionId, g: g.id, u: u ? u.id : null, l: req.locale, ...(inMatch ? { m: inMatch.id } : {}), ...(o ? { o } : {}), ...(lesson && lesson.proof ? { pf: [lesson.cl, lesson.step] } : {}), ...(glRoom ? { gr: [glRoom.topic, glRoom.unit] } : {}), ...(frame && frame.support ? { sp: frame.support } : {}) }, 15 * 60);
+  // The student path (BRB.asStudent; docs/decisions.md "Games: a student never gets the teacher path (1 Dec 2026)"): a
+  // game opened from a student's lesson step (an assignment, or a Hub handout on their desk), or inside Homeroom (?in=hr)
+  // by anyone who is not a teacher or a grown-up, skips its "Who's playing?" chooser for the student's own screen. A
+  // signed-in student gets it everywhere (the frame checks that itself); a teacher previewing keeps the chooser.
+  const asStudent = !!lesson || (req.query.in === 'hr' && !!u && !u.is_guest && !isStaff(u) && !isGrownup(u));
+  const token = signToken({ v: versionId, g: g.id, u: u ? u.id : null, l: req.locale, ...(asStudent ? { as: 1 } : {}), ...(inMatch ? { m: inMatch.id } : {}), ...(o ? { o } : {}), ...(lesson && lesson.proof ? { pf: [lesson.cl, lesson.step] } : {}), ...(glRoom ? { gr: [glRoom.topic, glRoom.unit] } : {}), ...(frame && frame.support ? { sp: frame.support } : {}) }, 15 * 60);
   // An art style the page asks for (?style=cartoon): it goes on to the frame as the Oomba Kit's ?okStyle=, and a game that
   // offers that style (Oomba.three's styles) draws it; every other game ignores it. Only the known style names pass.
   const frameQ = FRAME_STYLES.includes(String(req.query.style || '')) ? `?okStyle=${req.query.style}` : '';
@@ -479,6 +484,11 @@ router.get('/frame/:token', (req, res) => {
     // A teacher (school staff) in a set game may assign what they made to a class (BRB.canAssign / BRB.assign: the page
     // opens /teach/assign with it, where "Also post to Google Classroom" is offered for a linked class).
     ...(!preview && setGame(g) && isSchoolStaff(u) ? { canAssign: true } : {}),
+    // The student path (BRB.asStudent): a game with a "Who's playing? I'm a student / I'm a teacher" chooser (Arithmetic
+    // Lab, Algebra Builder, Time Master) goes straight to the student's screen and never offers the teacher's Set up: a
+    // signed-in student anywhere, any viewer of a lesson step or a Homeroom handout (the token's as), the Studio's "As a
+    // student". A guest, a signed-out player, a teacher previewing and a family grown-up keep the chooser.
+    ...(tok.as || tok.st || (!preview && isStudentViewer(u)) ? { asStudent: true } : {}),
     // "My worksheets" (BRB.canListSets / BRB.mySets): school staff and the platform admin get their own saved sets in a
     // set game, to open again, print, share, copy, rename and delete. Never a student, a child, a guest or a family
     // grown-up (the fence keeps them to playing), never in a preview. A Builder classroom activity that keeps
@@ -581,7 +591,7 @@ const setKind = g => (setGame(g) ? g.slug : canvasSetVersion(g) ? gameSets.CANVA
  *  "Make your own" (makeGame) by grown-ups who may host only, as its builder is theirs (BRB.canMake). */
 function setRights(g, u, kind = setKind(g)) {
   if (!kind) return {};
-  const save = fenceLets(u, 'POST', `/api/games/${g.id}/sets`) && (kind !== gameSets.CANVAS_KIND || (!!u && !u.is_guest && isStaff(u))) && (!makeGame(g) || mayMake(u) || selfMake(u, g));
+  const save = fenceLets(u, 'POST', `/api/games/${g.id}/sets`) && (kind !== gameSets.CANVAS_KIND || (!!u && !u.is_guest && isStaff(u))) && (!makeGame(g) || mayMake(u) || selfMake(u, g)) && !studentRefused(g, u);
   return { ...(save ? {} : { setSave: false }), ...(fenceLets(u, 'GET', `/api/games/${g.id}/sets/code`) ? {} : { setFind: false }) };
 }
 /** INIT.set for a link's chapter. kind: the frame's (a classroom activity's worksheet opens only in its published
@@ -621,6 +631,9 @@ router.post('/api/games/:id/sets', requireUser, rateLimit('game-sets', 60, 60e3)
   // Flashcards: students and children too (selfMake), their own sets only, at most FLASH.ownSets of them; every word
   // through the site's text filter in cleanFlashItems, as a teacher's (rude words, personal details, links).
   if (makeGame(g) && !mayMake(req.user) && !selfMake(req.user, g)) return res.status(403).json({ error: req.t('errors.api.badRequest'), code: 'notAllowed' });
+  // Arithmetic Lab, Algebra Builder, Time Master: making a set is the teacher's path, never a student's (they open one
+  // by its code or link, and practise alone in the game).
+  if (studentRefused(g, req.user)) return res.status(403).json({ error: req.t('errors.api.badRequest'), code: 'notAllowed' });
   const own = cardsGame(g) && !mayMake(req.user);
   const b = req.body || {}, id = b.id === undefined || b.id === null ? null : String(b.id);
   if (id !== null && !gameSets.SET_ID.test(id)) return res.status(400).json({ error: req.t('errors.api.badRequest') });
@@ -638,6 +651,7 @@ function mySetsGame(req, res) {
   const kind = setKind(g);
   if (!kind) { res.status(404).json({ error: req.t('game.api.notFound') }); return null; }
   if (req.user.is_guest) { res.status(403).json({ error: req.t('errors.api.badRequest'), code: 'guest' }); return null; }
+  if (studentRefused(g, req.user)) { res.status(403).json({ error: req.t('errors.api.badRequest'), code: 'notAllowed' }); return null; }
   return { ...g, kind };
 }
 const setIdOf = (req, res) => {
@@ -688,6 +702,10 @@ const MAKE_GAMES = new Set(['crossword', 'word-hunt', 'atlas-quest', 'typing-zoo
 /** Flashcards: a teacher's term and definition cards (docs/decisions.md "Flashcards"). */
 const cardsGame = g => setGame(g) && g.slug === 'flashcards';
 const makeGame = g => setGame(g) && MAKE_GAMES.has(g.slug);
+/** The set games with a "Who's playing?" chooser whose teacher path makes the sets (BRB.asStudent): a student only ever
+ *  plays them (a link, a class code, practising alone), so saving or managing a set there is refused for a student. */
+export const CHOOSER_GAMES = new Set(['arithmetic-lab', 'algebra-builder', 'time-master']);
+const studentRefused = (g, u) => setGame(g) && CHOOSER_GAMES.has(g.slug) && isStudentViewer(u);
 const mayMake = u => !!u && liveCanHost(u);
 /** Flashcards: anyone signed in who is not a guest makes their own sets (students and children: private, no AI, no
  *  pictures; docs/decisions.md "Flashcards: students make sets"). */

@@ -19913,3 +19913,309 @@ Traditional Chinese page for the class dashboard searches.
   `teachers.screenPage.*` in all 13 locales (scripts/i18n-add-tool-pages.mjs; en-GB only where it differs: maths,
   colour). Every language address is indexable with the full hreflang set; en-GB is listed only where its heading
   differs (the Manipulatives), as everywhere else (server/seo.js `langsWithKey`). Test: tests/unit/seo-tool-pages.test.js.
+
+## Oomba chat answers like a normal chat (1 Dec)
+
+The owner, from production on a phone: "Tell me about Abraham Lincoln" searched the Story Library and the activities,
+then said "I couldn't show the words I wrote with this, but the cards below are what I found." And the progress card's
+"Took out students' names" step was overkill: the note under the message box already says "No student names, work or
+photos of people, please. We remove any we find." The rule now: "we make our best effort to anonymise the student name
+from the entry but after that if it passes the check we return what is outputted. This should behave like a normal chat
+for teachers."
+- **The cause.** Not a name detector. The chat's own check (`search.js chatTextOk`, from "Chat recheck fixes") still ran
+  the Builder's keyword screen for children's game ideas (`screen.js mockClassify`), whose 'hate' rule matches
+  "slavery", "racism", "genocide", "Holocaust"; its 'drugs' and 'gambling' rules match "alcohol", "wine", "lottery". Any
+  answer about Lincoln says slavery, so it was held back. Names never held it ('real_people' and 'copyright' were never
+  among the held categories). Reproduced in tests/unit/companion-normal-chat.test.js with a stand-in Lincoln answer.
+- **Input (unchanged).** Every message has the teacher's own students' names (every part of a name, usernames, Google
+  Classroom names waiting), emails, phone numbers and links taken out before the AI gets it (`tokenize`, `scrub`), and
+  the engine's first step checks the words again. This is a privacy rule, not a setting.
+- **Output.** `chatTextOk` is now `chatUnsafe`: held back only for really unsafe content: rude words and slurs (the
+  rude-word list without its topic words: Nazi, Hitler, sex, suicide, heroin...), explicit sexual words, telling
+  someone to hurt themselves, abuse of a group, and the AI's instructions leaking ("system prompt", "ignore previous
+  instructions"). Never for a person's name (public figures, authors, book characters, historical people, lesser-known
+  ones like Bass Reeves or Ida B. Wells), an ordinary capitalised word, a hard topic, or a personal detail (the scrubber
+  takes emails and phone numbers out of the answer; a street address or a handle no longer holds it). The "I couldn't
+  show the words" lines (`heldBack`) appear only for that genuine safety hold. The Builder keeps `textOk` and its
+  screen unchanged.
+- **Students' names in answers** (`companion.js answerText`, `lesson.js answerNames`). Only THIS teacher's students
+  (the classes they teach, and every class of a school they run), and only a full name (a roster or display name of
+  two or more words, first and last together) or a username. Never one word of a name on its own: a student called
+  George Smith leaves "George Washington" whole, one called Lincoln Park leaves "Abraham Lincoln" whole; a username that
+  is a single plain word and also a word of a student's name ("george") counts as a first name. The name becomes
+  "a student" in the answer's language (`js.companion.aStudent`; "A student" at the start of a sentence or a line), and
+  the rest of the answer is shown. Never the whole answer held for a name.
+- **The teacher's setting.** Settings (the menu behind their picture, /me/settings), "Oomba chat": "Hide my students'
+  names in Oomba's answers", on by default (`companion.prefs.*`, views/companion-settings.js `oombaChatPanel`, POST
+  /api/companion/prefs). Off: answers show exactly as the AI wrote them, apart from the safety check. Its help says the
+  teacher's own messages always have students' names taken out before they go to the AI, whatever it says. Stored per
+  teacher in `oomba_prefs` (migration 0158: JSON `{ hideNames }`), so it outlives New chat (the web search switch is
+  per conversation); it goes with the account (account-delete.js, and ON DELETE CASCADE). Changes are audited
+  (`companion.prefs`).
+- **The chat's guidance** (companion.js system prompt, after the names line): answer like a normal chat (history,
+  books, science, public figures, hard topics at a teacher's level); the app shows the answer as written and by default
+  only swaps a student's full name or username for "a student"; where the setting is and that input is always cleaned.
+  `npm run guidance:sync` re-recorded.
+- **The progress card.** The companion's card shows Oomba is thinking, Looking things up, Writing the answer. The
+  engine still runs its 'check' step first (services/oomba-chat.js); the chat mounts the shared panel with
+  `hideSteps: ['check']` (public/js/oomba-chat.js leaves those rows out and marks the first shown step current while a
+  hidden one runs). `js.companion.prog.check` went from all 12 locales. The Figures and storybook surfaces keep theirs.
+- Tests: tests/unit/companion-normal-chat.test.js (the cause, Lincoln in full, Bass Reeves and Ida B. Wells, a roster
+  name swapped with the rest intact, a shared first name left whole, unsafe still held, the setting both ways and on
+  Settings, the card in every locale); companion-recheck and companion-trust now hold back an unsafe reply instead of an
+  address; figures-chat-browser counts three steps.
+
+## Chat: activity cards, Play, Open in Hub, Assign (1 Dec 2026)
+
+The owner approved this (relayed by the session that merges and releases). The chat's activity cards, the ones
+searchGames and findLesson give (such as "Atlas Quest"):
+- **Buttons: Play, Open in Hub, Assign.** Play stays a preview (/play/<slug>). Host live is gone from the card: Open in
+  Hub (the build cards' own, public/js/companion-assign.js hubMenuHtml) opens its choices under the card, Host live
+  first where the activity can be live, then Hand out. Off the class's Hub it opens the Hub with
+  `?use=game:<id>:<how>`; on it, it does it in place. Hand out of an Oomba activity, which is not in My library, picks
+  it from the drawer's catalog (public/js/homeroom-use.js). Arithmetic Lab and Algebra Builder, off the Learn shelf,
+  are in the drawer and handed out too (see "Hub: every Oomba activity hands out" below); only a classroom tool
+  (Popcorn Hush, searchGames `handOut: false`) has no Hand out, so no Open in Hub. Assign (act `cardAssign`, services/companion.js
+  cardAssign) gives the chat's one Assign card for it, without the AI: the page's class, else the teacher's only one,
+  else the class is asked on a card. An activity assigned with one of the teacher's own saved activities (Atlas Quest)
+  with none saved yet says to make one first; one that can't be assigned says so in plain words.
+- **One card per activity.** An activity with a live version beside it (atlas-quest and atlas-quest-live) is one
+  search item, the regular one, with `alsoLive`, `liveId` and `liveGameId`; the live version's title and topics count
+  toward it, and a card marker with either id shows that one card. The card says "Can be played live". Open in Hub's
+  Host live hosts the live version; Play and Assign use the regular one. A live-only activity (Brain Board) keeps
+  `live: true`: Open in Hub with Host live only, and no Assign.
+- **Guidance.** The prompt's Assign cards line and the live line say so; the host-live how-to has the chat card's way.
+  New strings `js.companion.card.alsoLive`, `js.companion.asg.cardNo`, `js.companion.asg.cardNeedsSet` in all 13
+  locales. Tests: tests/unit/companion-activity-cards.test.js, companion-browser.test.js (the card's buttons),
+  companion-assign-browser.test.js (Hand out of an Oomba activity in the Hub).
+
+## Hub: every Oomba activity hands out (1 Dec 2026)
+
+The staging recheck of #830 found Open in Hub, Hand out on Arithmetic Lab's chat card landing on "That isn't in this
+class's Hub": the Hub's Activities drawer listed only the Learn shelf's games, and Arithmetic Lab and Algebra Builder
+are on the Play shelf (their Learn and Study tools doors open them). #831 took Hand out off their cards; the owner
+disagreed: "Why can't algebra builder and arithmetic lab be handed out in the hub? We should be able to do that too."
+- **The drawer lists them.** routes/homeroom.js deskLists adds every Oomba activity of the chat's list
+  (services/companion-games.js GAMES_META) that isn't on the Learn shelf, under its subject with its grades, handed out
+  like any other: tap it, then a desk, a group or Whole class. The student's desk opens the same activity
+  (/play/<slug>) as Learn does. Not the classroom tools (learn.js CLASS_TOOLS: the noise meters are for the teacher's
+  screen) and not the live-only activities (hosted live instead).
+- **The chat's cards.** Arithmetic Lab and Algebra Builder have Open in Hub with Hand out again; only a classroom tool
+  (Popcorn Hush) has `handOut: false` and no Open in Hub.
+- **What else hit "That isn't in this class's Hub".** Every activity of the chat's list was walked: only Arithmetic Lab,
+  Algebra Builder (now listed) and Popcorn Hush (a classroom tool, no Hand out) were missing from the drawer.
+  Test: tests/unit/hub-hand-oomba.test.js (each activity of the list is in the drawer or has no Hand out; Arithmetic Lab
+  and Algebra Builder handed out to a student, whose desk opens it).
+
+## Chat: live setup in the chat (1 Dec 2026)
+
+The owner tapped Host live on an activity card in the Oomba chat on a phone: the Hub opened and its live setup ("Set up
+a live activity", Step 2 of 3 "Who is playing?") came up as a layer squeezed beside the chat, with the chat's input and
+footer under its Back and Next. The owner: "When I press host live, it takes me to the hub but the process for getting
+started is super wonky. Maybe we can just answer these questions in the chat?" And then: the setup sliding out over the
+chat is the disruptive part, so nothing should slide out when the action comes from the chat.
+- **The chat asks the setup questions itself.** doAction `hostLive` (services/companion-actions/live.js) is one card
+  (public/js/companion-live.js) with a few short steps of chips: which live activity (only when none was named), its
+  questions (the question bank's subject, level and number, or one of the teacher's ready question sets; an activity
+  that makes its own questions skips this), who is playing (the class when the teacher has several, the class only or
+  also anyone with the code, Most players up to the activity's own cap), teams (Off, 2, 3 or 4, and how they score;
+  only where the activity has teams), then the answers with Open the room and Cancel. The AI fills in only what the
+  teacher said (`game`, `gameId`, `topic`, `level`, `players`, `teams`, `scoring`); the card has the rest. Every word
+  and option comes from the server in the teacher's language.
+- **The same room as the Hub's form.** The form's field reading moved from routes/live.js to services/live-setup.js
+  (`sessionOpts`, `bankChoice`, `ownStarter`, `modeOpen`; the route re-exports them). The card's answers are read into
+  the form's own fields (`chatBody`, checked against the card's menu: only offered activities and sets, players 2 to
+  the cap, teams 0 or 2 to 4, scoring avg or sum, the teacher's own classes) and opened with `sessionOpts` and
+  `LS.createSession`, with the teacher's remembered settings as the form sends them (`formSettings`). A bad answer
+  leaves the card open (`liveSetup`: "Answer each question on the card first.") and opens nothing. "Anyone with the
+  code" is the Hub's Share (services/homeroom-livegame.js share). The teams chips stop at 4 on the card; the form's
+  teams row keeps 2 to 6.
+- **Host live on an activity card** (Open in Hub, then Host live; #830) is act `hostLiveCard` (services/companion.js):
+  the same setup card for that activity at once, without the AI; an activity that can't be played live says so.
+- **Opens in the Hub with no setup layer.** The done card's Open in the Hub is `/class/<id>/hub?live=room`: the Hub
+  opens the room's host room in its live layer, never the setup (public/js/homeroom.js `ROOM_ONLY`, homeroom-livegame.js
+  `room()`); on that class's Hub the chat's `oomba:live` event does it in place (see the recheck below).
+- **No live layer over the chat.** The Hub's own Host live keeps its setup wizard, but opening the live layer sends
+  `oomba:yield` first and the chat minimizes (public/js/homeroom-livegame.js show, public/js/companion.js); on a phone
+  the bubble and its tuck are hidden while the layer is open (public/css/companion.css), so they never cover its Back
+  and Next. Back to the Hub brings them back.
+- **Guidance.** The prompt's live line ("Hosting live from the chat"), hostLive's description and params, the host-live
+  how-to (action hostLive). New strings `js.companion.act.live.setup.*` and `js.companion.err.liveSetup` in all 12
+  locales (en-GB uses en). Tests: tests/unit/companion-live-setup.test.js.
+
+
+## Hub: open your own files (1 Dec 2026)
+
+The owner: "Make sure that you can also drag and drop PowerPoint slides, pdfs, word docs, etc into the hub and then open
+them in there. Also, there should be a button in the side bar under activities that says upload from your computer or
+something like that. You should also be able to add these to your library."
+- **Getting a file in.** Drop it anywhere on the Hub (a "Drop to open it here" target shows while a file is dragged in;
+  a file dropped elsewhere on the page never opens in the browser instead), or tap **Upload from your computer** at the
+  top of the Activities drawer, under its search (with a line saying what opens). The class's teachers only (never an
+  aide or a substitute). public/js/homeroom-files.js; POST /api/homeroom/:id/files (raw body, the name in X-File-Name).
+- **What opens, from its bytes** (services/hub-files.js sniff; never the name or the browser's type): PDF (its header),
+  pictures (PNG, JPEG, GIF, WebP by signature; never SVG, which can carry scripts), Word .docx (a zip with
+  word/document.xml). Refused with words that say what to do: a PowerPoint, Keynote or OpenDocument file (save it as a PDF;
+  see below), older Office files (.doc, .ppt), files with macros (vbaProject.bin: .docm, .pptm), anything else (what
+  works), empty, over 10 MB (checked before the body is read, and again).
+- **The viewer** (public/js/hub-file-view.js), over the board like Figures on the class screen: the file's name, Show on
+  class screen, Add to my library, Close; a PDF one page at a time fitted in the space, with Back and Next (and the arrow
+  keys), "Page 2 of 12". Everything is drawn here with self-hosted code, never an outside viewer: pdf.js (the Class
+  Board's, public/vendor/pdfjs; no PDF scripts, forms or links), a picture as it is, a Word file with docx-preview 0.4.1
+  and JSZip 3.10.2 (public/vendor/docx-preview, Apache-2.0 and MIT) drawn into a frame sandboxed with no scripts, a CSP
+  that fetches nothing, and links, scripts, frames, forms and event attributes stripped after drawing.
+- **The class screen.** Show on class screen keeps { file, page, by, at } in homeroom_rooms.present (as a Figures
+  worksheet: homeroom-present.js), and the projector (homeroom-projector.js) draws the same page large; Back and Next
+  move it. Stop showing (or Close) takes it off.
+- **Who sees a file** (GET /api/homeroom/:id/files/:fid, sandboxed, never cached): its owner, in any of their classes;
+  while the owner shows it on a class's screen, that class's teachers, aides and a substitute in the Hub or on the
+  projector; never a student's device (the Hub's gate lets none in), never another teacher otherwise, never an AI.
+- **Stored like the Class Board's PDFs**: a dash_pictures row with use 'hub' (migration 0159 adds title, kind, kept) and
+  the file <dataDir>/dash-pictures/<id>.file, so account deletion (dash.js forgetUser) and school deletion take it; each
+  upload, keep, removal and showing is audited (hub.file, hub.file_kept, hub.file_removed, homeroom.present_file).
+- **My library.** Add to my library keeps it (kept = 1): it is listed in My library in the Activities drawer (with its
+  kind: PDF, Picture, Word file), in every class, and opens over the board from there. The files not kept are the newest
+  12 per teacher; older ones go (never the one on a class screen). At most 200 kept. A kept file's bar has Remove (asked
+  first): the file goes for good, from My library in every class and off any class screen showing it (the staging
+  recheck of #836; hub-files.js remove). The page counter says nothing until the PDF's own page count is known.
+- **PowerPoint, Keynote, OpenDocument: saved as a PDF (the owner: "Save as PDF for now").** The Render image has no
+  LibreOffice and the service runs on the starter plan (512 MB), so converting decks on the server (best fidelity) would
+  mean a bigger image and plan or a worker, and a browser-only PowerPoint renderer draws real decks poorly (theme fonts,
+  SmartArt, charts, layouts). A dropped .pptx, Keynote (.key) or .odp/.odt file says how to save it as a PDF in that app
+  (File → Save as → PDF; Keynote: File → Export To → PDF; LibreOffice: File → Export as PDF), which keeps every slide
+  exactly as it was drawn. A server converter comes later only with the owner's explicit OK.
+- **Oomba** explains it (the prompt's "Your own files in the Hub" line; the hub-files how-to) and never sees a file.
+- Tests: tests/unit/hub-files.test.js (sniffing, upload limits, owner-only fetch, the class screen's access while shown,
+  My library, pruning, account deletion), tests/unit/hub-files-browser.test.js (drop a PDF, pages, class screen, Add to
+  my library and open again; Upload from your computer with a Word file and a picture; PowerPoint and a wrong type).
+
+## Chat: the app's lead line said once (1 Dec 2026)
+
+The owner asked the Oomba chat about a student's progress in a class with no students. The reply said it twice: "4B
+Math has no students yet, so there's no progress to report. This class has no students yet, so there's no progress to
+show for Johnny or anyone else. I also never see students' names. Once students are added, ..." The first sentence is
+the app's own lead line (services/companion.js `lead()`, shown before Oomba's answer); the tool's note said "The app
+already said so first", and the model restated it anyway.
+- **The lead stays; the restatement goes.** The lead is the app's accurate, translated fact. After the answer, guardReply
+  runs `withoutRestated` (services/companion-make.js) for each lead shown in the same reply: an answer sentence that
+  only states the same fact again is taken out. Per lead kind, in the answer's language (all 12 locales) or English:
+  `empty` (classProgress and givePoint in a class with no students): the class has no students; `noWork`: nothing
+  assigned yet; `count`: points go one at a time; `off:<id>`: that activity (named by its title) is turned off.
+- **Conservative.** Never taken out: a list item, a link, a question, a sentence over 220 characters, or one with words
+  that add something (once, when, add, invite, open, tap, ask, code, try, similar, instead, and the same in each
+  language). So "Once students are added, ask about a student and I'll show their progress." and the steps stay. An
+  answer with no lead is never touched. The older rule stays as it was: an `off:` or `count` lead is left out when the
+  English answer already says it (that check runs first; a lead it keeps is never dropped by the new one).
+- **Notes.** The tool notes and the prompt's Points and Progress lines now say "The app already said so in its own line
+  above your answer: do not repeat or rephrase it" instead of "The app already said so first".
+- **Hidden names, only when it matters.** The prompt's names line: say that students' names are hidden only when it
+  clears up a misunderstanding (the teacher expects Oomba to know, find or say a student by name), in a few words, once;
+  never volunteered. The scrub and the placeholders are unchanged.
+- No new strings. Tests: tests/unit/companion-lead-once.test.js (the owner's case, noWork, points in an empty class,
+  answers in Spanish, German, Japanese and French, a turned-off activity, answers left untouched, every lead kind kept).
+
+## Games: a student never gets the teacher path (1 Dec 2026)
+
+Staging QA: a teacher handed Arithmetic Lab out from the Hub; the student's desk opened `/play/arithmetic-lab?lesson=…&in=hr`
+and the game landed on "Who's playing? I'm a student / I'm a teacher", so a signed-in student was offered the teacher's
+Set up. Root cause: the game chose its first screen from its own launch data only (a question set's link, or an
+Assign button's `mode=assign`); a plain handout or assignment of the game carries neither, and the frame told the game
+nothing about who was playing, so it always asked.
+- **The frame says so: `BRB.asStudent`** (docs/sdk.md "Who's playing"). routes/games.js sets `INIT.asStudent` for a
+  signed-in student (services/schools.js `isStudentViewer`: a school account, or a student of a school or a class who is
+  not staff anywhere, not a grown-up and did not sign up as a teacher), for any game opened from a student's lesson step
+  (an assignment, or a Hub handout: the play page's token carries `as`), for a game inside Homeroom (`?in=hr`) opened by
+  anyone who is not a teacher or a grown-up, and for the Studio's "As a student". A guest, a signed-out player, a teacher
+  (previewing too, the Hub's board included) and a family grown-up keep the chooser: for them it is a real question.
+- **The games with the chooser follow it.** Arithmetic Lab (tools/box-by-box), Algebra Builder (tools/algebra-builder)
+  and Time Master (tools/time-master) open at the student's own screen (a class code, or practising alone; Time Master's
+  title shows Levels and the class code, no Who's playing? and no I'm a teacher). Their navigation (lib/nav.svelte.ts;
+  Time Master's showEditor and showSheets) turns every teacher screen (the chooser, the activities list, the editor,
+  the set builder, My worksheets) into the student's screen, and the student's Back is gone when there is nothing
+  before it, so no button leads to the teacher's path. Every other game was walked: the "Make your own" games
+  (Crossword, Word Hunt, Atlas Quest, Flashcards, Typing Zoo) were already gated by `BRB.canMake` on the server, Mistake
+  Hunt's teacher tools by `BRB.proofAi`, and a classroom activity's by `BRB.canTeach`; Footy Tycoon's "Who's playing?" is
+  team names.
+- **The server agrees.** In those three games a student's `POST /api/games/:id/sets` and the "My worksheets" calls
+  answer 403 `notAllowed` (routes/games.js `CHOOSER_GAMES`), and `BRB.canSaveSet` is false for them; assigning was
+  already school staff only (`BRB.canAssign`, `mode=assign`).
+- **Guidance.** CLAUDE.md, the prompt's Assign cards line, the assign-game and hub-handout how-tos, the Builder's
+  prompt (no chooser of its own; BRB.asStudent), docs/sdk.md. Tests: tests/unit/student-path.test.js (the frame's flag,
+  the refusals), tests/unit/student-path-browser.test.js (each of the three games handed out from the Hub to a student,
+  in Chromium: the student's screen, never the teacher's; the chooser kept for a teacher and a signed-out player).
+
+## Hub: the quiet games on my screen (1 Dec 2026)
+
+The owner: "Just allow them to open any of the quiet games in the hub." The quiet games are the classroom noise meters
+(services/mic-games.js MIC_GAMES: Remi's Quiet Meadow, Quiet Bounce, Popcorn Hush). Assign stays as it is.
+- **In the Hub.** The Activities drawer lists them under Teaching tools, Quiet games, each with "Show on my screen"
+  (routes/homeroom.js deskLists `quiet`, the card `data-hrquiet`). A tap opens the game's own play page over the board in
+  the Hub's game layer (public/js/homeroom-player.js, `quiet:<slug>`), on the teacher's own screen: never handed out,
+  never on a student's device. Full screen is the play page's own; on the class screen, the teacher's Hub is what the
+  room sees (the projector view does not run it: a second screen would be a second microphone).
+- **The microphone stays where mic-games.js keeps it.** Only the play page listens, after the teacher's tap, for how loud
+  the room is, one number at a time to the game; nothing is recorded, stored or sent. The game frame inside stays opaque
+  with `microphone=()`, exactly as before. What changed is the Hub page's own header, for the class's teachers only:
+  `microphone=(self)` (mic-games.js MIC_POLICY), so it may pass the microphone on to the same-site play page in its game
+  layer (`allow="microphone"`); the Hub itself never asks for it. Teacher-plan teachers already had `microphone=(self)` on
+  the Hub (the chat's tap to speak); an aide's or a substitute's Hub page keeps the site's `microphone=()`.
+- **The chat.** A quiet game's card (searchGames `quiet`) has Open in Hub with one choice, Show on my screen (the
+  Open in Hub path's how `screen`: public/js/homeroom-use.js opens it in place or via ?use=game:<slug>:screen); still no
+  Hand out. The prompt and the hub-quiet how-to say so.
+- Tests: tests/unit/hub-quiet-browser.test.js (each of the three opens in the Hub's layer as its play page; the Hub's
+  header, the play page's and the game frame's: the microphone on the play page only; the chat card).
+
+**Staging recheck (1 Dec 2026).** On a phone in a class's Hub, after Open the room the room was made (the Live pill
+showed it) but the chat stayed over the Hub, no host room opened, and the chat's "Open it in the Hub" did nothing on
+the Hub page (it only asked for the pill again). Now Open the room on that class's Hub, and Open it in the Hub there,
+open the room's host room in the Hub's live layer at once; showing the layer makes the chat minimize (`oomba:yield`)
+and on a phone its bubble hides, as for the Hub's own Host live. From another page, Open it in the Hub goes to
+`?live=room`, which opens the host room the same way (the chat waits minimized). The same recheck saw a Ready summary
+with the card's defaults ("Math · Ages 10–11 · 40") rather than the picks (A bit of everything, Ages 6–7, 10 players).
+It did not happen again in a phone browser with the #835 code; the summary and Open the room's answers were already the
+same state, so the room had what the summary showed. To rule it out: the card's answers are kept by the card's own id
+(its plan id, not the turn's) and in sessionStorage for the tab, the Ready summary is drawn from exactly the answers
+Open the room sends (companion-live.js `answers()`), and the done card reads back what the room was made with (the
+activity, its questions, Most players and teams, from the room itself). Test: tests/unit/companion-live-setup-browser.test.js
+(phone: the picks in the summary, in the room and on the done card; the host layer open and the chat minimized).
+
+## Chat knowledge audit (1 Dec 2026)
+
+The owner: "Make sure that the oomba chat is fully up to date on how the app works and is configured." Teachers use the
+Oomba chat to learn the app and to troubleshoot, including what their students see. Its knowledge (the system prompt,
+explainOomba, the tools' descriptions, the how-tos in services/companion-help.js) was checked against the app as the
+code renders it today: the teacher pages (Classroom, a class's Overview with Activities, Progress, Students and
+Settings, the Hub, the Class screen, Teaching tools, Settings) and the student pages (Home, Study tools, Me, the desk,
+/hr, /classes and / to Home), the labels in en.json, the plan and role gates (toolAccess, companionFor, the Hub's
+canUse, aides and sub links), and the limits (chat attachments, Hub files).
+- **Stale, fixed.** "the Points for each student scoreboard" (no such label: the Scoreboard widget, "Points for: Each
+  student"); a board or lesson plan made in the chat "saved in their My boards" or "their lessons", and doAction's
+  "their lesson library" (there is no lesson library: My library, Boards or Lesson plans); explainOomba's "Oomba Live
+  (host an activity for the whole class)" and "classroom dashboards" (live activities start in a class's Hub; the
+  Class screen), and the prompt's "change their classroom dashboard". explainOomba no longer repeats the prompt's What
+  students see paragraph.
+- **Missing, added.** explainOomba: who gets what (every teacher: the Hub, the Manipulatives, Figures, classes, live
+  activities; the Teacher plan or a school plan's seat: Ask Oomba, AI drafting, the daily AI builds, unlimited students;
+  school admins, co-teachers, aides, sub links) and the limits (a chat attachment: PDF of 10 pages, .docx, .txt or .md,
+  5 MB, from builder/lesson.js FILE_LIMITS; a Hub file 10 MB). The prompt's Where things are names the Live activity
+  questions card. New how-tos: student-desk (the desk, its dock, Raise hand, the notebook button and how a teacher reads
+  a notebook), student-missing (why a student can't find their work or class: To do is open work assigned to them, Hub
+  handouts are there too, the greyed desk, the class code, a new password), oomba-settings ("Hide my students' names in
+  Oomba's answers" on Settings, and the school's Oomba switches), class-screen (Projector, Edit screen, Eyes up, Push to
+  students; no date or clock in its header), live-questions (My question sets) and hub-helpers (the dock's More: Aides,
+  Sub link for today, K-2 desks, Parents' view, Students draw on the room). student-me says a guest's top bar shows
+  Sign in. The prompt points to them.
+- **Checked and right.** The Hub (search-only drawer, Start with my class, Show on my screen, saved boards, the dock),
+  Hub files, Arithmetic Lab and Algebra Builder handed out, the activity cards (Play, Open in Hub, Assign; Atlas Quest's
+  live version), live setup in the chat, the names setting, the Class screen tabs, the students' Home, Study tools and
+  Me, the class goal from zero, the Builder's timer dropdowns (Builder guidance), the SEO tool pages (not chat
+  guidance), and, after merging main, the quiet games' Show on my screen (hub-quiet, now in the prompt's Hub how-to
+  list), a student never getting the teacher path (now also in student-desk) and the lead line said once. Left as it is: "Oomba Live: Brain Board" in the build card's no-live reply (still the app's own words).
+- **The guard.** tests/unit/companion-knowledge.test.js: every page a how-to links to, and every address the guidance
+  names in words (/hr, /join, /home...), is a GET route the server declares (read from server/routes); every UI name
+  the guidance writes in plain words after tap or before tab, drawer, card, button, widget, scoreboard or menu is a real
+  en.json label as teachers see it; the stale names above stay out; the student-view and settings how-tos exist. On the
+  guidance before this audit it fails on "Points for each student" and "lesson library". No new strings.
+
+## Chat: quiet games can be assigned; no reminders of earlier cards (1 Dec 2026)
+A staging recheck found Oomba saying Popcorn Hush "can't be handed out to students or hosted live" while its card offers Assign (the owner kept Assign for the quiet games). It also tacked on "If you still want the live quiz, use the card above" from an earlier turn. The prompt now says the quiet games are never handed out but can still be assigned, and that Oomba answers only the current question, never reminding the teacher of an earlier card or offer unless they ask.

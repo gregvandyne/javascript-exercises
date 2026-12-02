@@ -7,7 +7,7 @@
 //   - My library in the Activities drawer shows a new build at once: the chat's 'oomba:made' (and coming back to the tab)
 //     reads GET /api/homeroom/:id/library, whose markup comes from the page's own renderer, and puts what was just made
 //     first with a yellow New tag, kept in this browser until it is first used (public/js/oomba-made.js).
-// ctx: { classId, panel (#hr-panel), setPick(p), toolStart(p), stage(pickId), hostLive(gameId), aide }.
+// ctx: { classId, panel (#hr-panel), setPick(p), toolStart(p), stage(pickId), hostLive(gameId), quiet(slug), aide }.
 import { t, api, toast, esc } from '/js/app.js';
 import { madeList, usedMade } from '/js/oomba-made.js';
 
@@ -86,10 +86,14 @@ export function hubUse(ctx) {
     }
     if (kind === 'game') {
       if (how === 'live') { usedMade('game', id); ctx.hostLive(id); return; }
-      if (how === 'hand') { if (!ref) { toast(tu('notHere'), { bad: true }); return; } usedMade('game', id); ctx.setPick({ id, icon: ref.icon || '🎮', title }); return; }
+      // a quiet game (a noise meter, id: its slug) on the teacher's own screen, never handed out
+      if (how === 'screen') { if (ctx.quiet && /^[a-z0-9-]{1,40}$/.test(id)) ctx.quiet(id); return; }
+      // (an Oomba activity from a chat card is not in My library: its card in the drawer's catalog hands it out)
+      const cat = !ref && ctx.panel ? [...ctx.panel.querySelectorAll('[data-hritem]')].find(b => b.dataset.hritem === id) : null;
+      if (how === 'hand') { if (!ref && !cat) { toast(tu('notHere'), { bad: true }); return; } if (ref) usedMade('game', id); ctx.setPick({ id, icon: (ref && ref.icon) || (cat && cat.dataset.icon) || '🎮', title: title || (cat ? cat.querySelector('.hr-itemt')?.textContent || '' : '') }); return; }
     }
   }
-  const valid = (kind, how) => !!KIND[kind] && /^(show|hand|keep|start|full|live)$/.test(how);
+  const valid = (kind, how) => !!KIND[kind] && /^(show|hand|keep|start|full|live|screen)$/.test(how);
 
   if (!ctx.aide) {
     document.addEventListener('oomba:made', () => { refresh(); });

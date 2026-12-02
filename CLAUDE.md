@@ -16,6 +16,9 @@ Oomba really does, so the two move in sync.
     vocabulary is activity, lesson plan, worksheet.
   - live games: they start only in a class's Hub (its live layer); /live and every Host live link redirect there
     (docs/decisions.md "Live games start in the Hub"), so guidance never sends a teacher to a Live page or tab.
+    From the chat, hostLive's card asks the setup questions itself (activity, questions, who can join, most players,
+    teams, scoring) and opens the room in the Hub with no setup layer; the Hub's live layer never covers the open chat
+    (docs/decisions.md "Chat: live setup in the chat (1 Dec 2026)").
   - the Hub is free for every teacher, but the Oomba chat is a Teacher plan feature (services/companion-settings.js
     companionFor). Hub guidance and help a teacher without the chat can read never promise Oomba: where they say "ask
     Oomba", say it is part of the Teacher plan (the chat's own prompt only answers people who have it).
@@ -30,11 +33,19 @@ Oomba really does, so the two move in sync.
     assign from the chat is one card where the teacher picks who (Whole class, a group, some students) and a due day;
     Cancel takes the card away; names never reach the AI. Build cards have Open in Hub; guidance points there instead of
     sending a teacher to another page to use a build with the class.
+  - students never get the teacher path (docs/decisions.md "Games: a student never gets the teacher path (1 Dec
+    2026)"): a game with a "Who's playing? I'm a student / I'm a teacher" chooser (Arithmetic Lab, Algebra Builder,
+    Time Master) reads `BRB.asStudent` (a signed-in student, a lesson step or Hub handout) and opens at the student's
+    screen with no way to the teacher's; the server refuses a student's set saving there. A new game with such a
+    chooser does the same.
 - The guidance: `server/builder/*-rules.js` (generated from the `docs/*-api.md` builder sections), `plan.js`
   (HELP_BRIEF, the briefs), `prompt.js`, and the chat's system prompt and tool descriptions
   (`server/services/companion*.js`, `companion-actions/`).
 - Never build by hand, in a game or in the guidance, behaviour that contradicts the shared one (for example the help
   modes: Guided moves on by itself and never counts a wrong digit; On my own judges only on Check).
+- The chat's knowledge is checked against the code by `tests/unit/companion-knowledge.test.js` (docs/decisions.md "Chat
+  knowledge audit (1 Dec 2026)"): how-to links and addresses named in the guidance are real routes, and the UI names it
+  writes in plain words are real en.json labels. Prefer a how-to over growing the system prompt.
 - The guard: `tests/unit/guidance-sync.test.js` fails when a watched source changes. Check the guidance named for its
   group in `server/builder/guidance-sync.json`, update the group's note if the guidance now says something else, then
   run `npm run guidance:sync`.

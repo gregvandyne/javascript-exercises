@@ -24,6 +24,8 @@
 //     input?: 'list'|'one'              a box on the card (the teacher's typed words, sent with Do it as value)
 //     undoable: bool, label (one line for the AI), params (JSON-schema properties for doAction's params),
 //     dry?: false                       no dry run (state kept in memory, like a live room): check(u, data) -> why | ''
+//     tap?(u, data, value) -> code | ''  (dry: false) the tap's answers checked on Do it ('liveSetup': the card stays open)
+//     view's form?                      a card that asks its own questions (the live setup: public/js/companion-live.js)
 //     sample?: string                   the value its dry run before the card gets (input actions)
 //     plan(u, ctx, params) -> { data, ai } | { ask } | { error }      data: kept on the card; ai: what the AI is told
 //     view(u, data, t) -> { title, lines, value? }                     the open card (page only)
@@ -105,7 +107,7 @@ export function cardView(u, p, t) {
   // when the AI asked for (ids and a day only), and the class menu's classes.
   let asg = null;
   try { if (p.state === 'open' && a.target && a.asg) asg = { ...a.asg(u, p.data, t), classId: p.data.classId, className: (S.getClass(p.data.classId) || {}).name || '', students: p.data.students || [], due: p.data.due || '', classes: p.classes || [] }; } catch { asg = null; }
-  return { id: p.id, action: p.action, state: p.state, risk: p.risk, title: v.title, lines: v.lines || [], ...(asg ? { asg } : {}), ...(v.value !== undefined ? { value: v.value } : {}),
+  return { id: p.id, action: p.action, state: p.state, risk: p.risk, title: v.title, lines: v.lines || [], ...(asg ? { asg } : {}), ...(v.value !== undefined ? { value: v.value } : {}), ...(v.form ? { form: v.form } : {}),
     ...(a.warn && p.risk !== 'normal' ? { warn: t(`js.companion.act.${a.area}.warn.${a.warn}`) } : {}), ...(a.input ? { input: a.input } : {}), undoable: !!a.undoable,
     ...(p.why ? { why: t(`js.companion.act.why.${p.why}`, { count: p.count || 0 }) } : {}) };
 }
@@ -120,7 +122,13 @@ export const WHY = Object.freeze(['needText', 'tooMany', 'sameNames', 'other']);
 /** Do it, checked first in a dry run with the teacher's typed words. -> { ok } | { fail: why, count? } */
 export function tryAction(u, p, value) {
   const a = registry[p.action]; if (!a) return { fail: 'other' };
-  if (a.dry === false) return a.check && a.check(u, p.data) ? { fail: 'other' } : { ok: true };
+  if (a.dry === false) {
+    if (a.check && a.check(u, p.data)) return { fail: 'other' };
+    // (a card that asks its own questions, the live setup: the tap's answers checked against its menu; a bad one leaves
+    // the card open and says what is missing)
+    const bad = a.tap ? a.tap(u, p.data, value) : '';
+    return bad ? { fail: bad === 'liveSetup' ? 'liveSetup' : 'other' } : { ok: true };
+  }
   const r = VC.dryRun(() => a.run(u, p.data, value, { dry: true }));
   if (r && r.ok) return { ok: true };
   return { fail: WHY.includes(r && r.code) ? r.code : 'other', count: (r && r.count) || 0 };

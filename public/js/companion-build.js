@@ -28,7 +28,11 @@ const POLL_MS = 1500;
 
 const S = { chat: null, picks: new Map(), told: new Map(), live: new Map(), seen: new Map(), pv: new Map(), asked: new Set(), timer: null, pend: new Set(), made: new Set(),
   // the done card's Versions: each game's versions (newest first), and the version a card shows (job id -> version id)
-  vers: new Map(), cardV: new Map(), states: new Map(), newsAt: 0, fill: null };
+  vers: new Map(), cardV: new Map(), states: new Map(), newsAt: 0, fill: null, wait: new Map() };
+// A read that failed is asked again later, each time twice as long (3 s up to a minute), and one that is gone (404: the
+// activity was deleted) never again, rather than every tick forever.
+const due = key => { const w = S.wait.get(key); return !w || (!w.gone && Date.now() >= w.at); };
+function failed(key, e) { const n = ((S.wait.get(key) || {}).n || 0) + 1; S.wait.set(key, { n, gone: !!e && e.status === 404, at: Date.now() + Math.min(60e3, 3e3 * 2 ** (n - 1)) }); }
 /** The chat panel (oomba-chat.js mountChat), once mounted. */
 export function setChat(chat) {
   S.chat = chat;
@@ -315,12 +319,13 @@ async function poll() {
 async function versionsOf(gameId, newest) {
   const have = S.vers.get(gameId);
   if (have && have.some(v => v.id === newest)) return;
-  if (S.asked.has(`vers:${gameId}:${newest}`)) return;
-  S.asked.add(`vers:${gameId}:${newest}`);
+  const k = `vers:${gameId}:${newest}`;
+  if (S.asked.has(k) || !due(k)) return;
+  S.asked.add(k);
   try {
     const r = await api(`/api/companion/build/${encodeURIComponent(gameId)}`, { background: true });
     if (Array.isArray(r.versions)) { S.vers.set(gameId, r.versions); if (r.versions.length > 1 && S.chat) S.chat.render(); }
-  } catch { S.asked.delete(`vers:${gameId}:${newest}`); }
+  } catch (e) { S.asked.delete(k); failed(k, e); }
 }
 /** "Your game is ready" (the layout's own notice), when a game's card is done (first seen done on this page, or turned
  *  done while it is open): the build ended while the teacher was here, on any page, or just before. The server tells
@@ -357,12 +362,12 @@ document.addEventListener('change', e => {
 /** This viewer's own preview address for one version (once). */
 async function preview(gameId, vid) {
   const key = pvKey(gameId, vid);
-  if (S.pv.has(key) || S.asked.has(key)) return;
+  if (S.pv.has(key) || S.asked.has(key) || !due(key)) return;
   S.asked.add(key);
   try {
     const r = await api(`/api/companion/build/${encodeURIComponent(gameId)}?v=${encodeURIComponent(vid)}`, { background: true });
     if (r.preview) { S.pv.set(key, r.preview); frames(); }
-  } catch { S.asked.delete(key); }
+  } catch (e) { S.asked.delete(key); failed(key, e); }
 }
 
 // ---------------------------------------------------------------- the frames, kept alive across redraws

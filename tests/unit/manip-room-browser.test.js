@@ -139,7 +139,15 @@ test('the teacher\'s ⋯ menu with 16 answers checked: inside the screen, End se
     // The list scrolls inside the menu; End session stays where it is, in reach.
     await page.locator('.rm-menu-body').evaluate(el => { el.scrollTop = el.scrollHeight; });
     assert.deepEqual(await box(page, '.rm-menu [data-rtool="end"]'), end0, `${dev}: pinned`);
-    assert.ok(await reachable(page, '.rm-checks li:last-child .rm-cscore'), `${dev}: the last student can be scrolled to`);
+    // (the answers list is above Push a board, How it works and Print, so the menu's very end is past it on a phone:
+    // the last student is scrolled to within the menu)
+    // (scrolled and looked at in one go: the live room draws its menu again as answers come in)
+    assert.ok(await page.evaluate(() => {
+      const el = document.querySelector('.rm-checks li:last-child .rm-cscore'), m = el.closest('.rm-menu-body');
+      m.scrollTop += el.getBoundingClientRect().top - m.getBoundingClientRect().top - 8;
+      const r = el.getBoundingClientRect(), h = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+      return !!h && (h === el || el.contains(h));
+    }), `${dev}: the last student can be scrolled to`);
     assert.ok(await reachable(page, '.rm-menu [data-rtool="end"]'), `${dev}: End session still in reach`);
     await shot(page, `room-menu-open-${dev}`);
     if (dev === '390') {
@@ -186,13 +194,14 @@ test('nobody has checked yet: "Answers checked: 0 of 16", one calm line with not
   M.end(boss, s.id);
 });
 
-test('Fit shows every square of a class of 16, between the bars, at 1440 x 900 and on an iPhone 13 (with the Teaching tools bar)', async t => {
+test('Fit shows every square of a class of 16, between the bars, at 1440 x 900 and on an iPhone 13 (under the Teaching tools back link)', async t => {
   if (skip) return t.skip(skip);
   const { s } = checkedRoom();
   for (const [dev, opts] of DEVICES()) {
     const { ctx, page, errors } = await open(boss, `#live/${s.id}`, opts);
     await page.waitForSelector('.rm-area[data-key]'); await page.waitForTimeout(500);
-    assert.equal(await page.locator('.fg-tools').count(), 1, 'the Teaching tools bar is there');
+    // (no "Teaching tools" strip any more: #773 gave Manipulatives a "← Teaching tools" back link instead)
+    assert.equal(await page.locator('.fg-tools').count(), 0, 'no Teaching tools strip');
     // The teacher's room opens fitted; at 1440 Fit again (a phone has no Fit button: the room opens that way).
     if (dev === '1440') { await press(page, '[data-rtool="fit"]'); await page.waitForTimeout(200); }
     const b = await roomBottom(page);

@@ -43,7 +43,7 @@ export function digitsIn(s) {
  * -> { start(pick), sync(), on(), cur(), renderDock() }
  */
 export function classRoom(ctx) {
-  const S = { el: null, x: null, dock: null, obs: [], menu: false, fitted: false, gone: new Set(), compact: false };
+  const S = { el: null, x: null, dock: null, obs: [], hostObs: [], menu: false, fitted: false, gone: new Set(), compact: false };
   const api2 = p => `/api/homeroom/${encodeURIComponent(ctx.classId)}/${p}`;
   /** The tool started with the whole class from here (board) whose room is open (one per class). */
   const wholeOf = slug => ctx.tools().find(x => !x.ids && x.board && x.open && (!slug || x.tool === slug)) || null;
@@ -61,10 +61,11 @@ export function classRoom(ctx) {
     const rn = b ? (digitsIn(b.textContent) || 0) : 0, n = rn + (hub.n || 0);
     const on = n > 0 || (!!b && b.classList.contains('on'));
     const label = n ? tt('handsN', { n }) : tt('hands');
+    const shown = S.compact > 2 ? (n ? String(n) : '') : label;   // (icons only: just the count)
     const useHub = hub.n > 0 || !b;
     return useHub
-      ? `<button type="button" class="hr-dockb hr-handsbtn${on ? ' hot' : ''}${hub.open ? ' on' : ''}" data-hrpanel="hands" aria-expanded="${!!hub.open}" aria-label="${esc(label)}">${SVG.hands}<span class="hr-dockt">${esc(label)}</span></button>`
-      : db('hands', SVG.hands, label, ` hr-handsbtn${on ? ' hot' : ''}`, `aria-label="${esc(b.getAttribute('aria-label') || b.textContent.trim() || label)}"`);
+      ? `<button type="button" class="hr-dockb hr-handsbtn${on ? ' hot' : ''}${hub.open ? ' on' : ''}" data-hrpanel="hands" aria-expanded="${!!hub.open}" aria-label="${esc(label)}">${SVG.hands}<span class="hr-dockt">${esc(shown)}</span></button>`
+      : db('hands', SVG.hands, shown, ` hr-handsbtn${on ? ' hot' : ''}`, `aria-label="${esc(b.getAttribute('aria-label') || b.textContent.trim() || label)}"`);
   }
   function stepsItem() {
     const d = doc(), box = d && d.querySelector('#rm-bar .rm-steps'); if (!box) return '';
@@ -85,15 +86,17 @@ export function classRoom(ctx) {
     const x = S.x, phone = compact > 1, menu = roomBtn('menu'), hub = hubItems();
     const chip = `<button type="button" class="hr-rdchip" data-rd="chip" aria-haspopup="true" aria-expanded="${S.menu}" aria-label="${esc(tt('chipLabel', { tool: x.title }))}"><i class="hr-rddot" aria-hidden="true"></i>${iconHtml(x.icon, { size: 16 })}${phone ? '' : `<span class="hr-rdname" dir="auto">${esc(x.title)}</span>`}<span aria-hidden="true">▾</span></button>`;
     const small = ctx.phone();
-    const bring = roomBtn('bring') ? db('bring', SVG.bring, phone ? tt('bringShort') : tt('bring'), '', `aria-label="${esc(tt('bring'))}"`) : '';
+    const bring = roomBtn('bring') ? db('bring', SVG.bring, compact ? tt('bringShort') : tt('bring'), '', `aria-label="${esc(tt('bring'))}"`) : '';
     const more = menu ? db('more', SVG.more, ctx.labels.more, menu.getAttribute('aria-expanded') === 'true' ? ' on' : '', `aria-haspopup="true" aria-expanded="${menu.getAttribute('aria-expanded') === 'true'}"`) : '';
-    const items = [handsItem(), bring, stepsItem(), ...(compact ? [] : [hub.signin, hub.projector]), more].filter(Boolean);
+    // (More is never in the part that can scroll sideways: it stays in view beside it, the staging recheck of #822
+    // found it cut off at 1024 with the drawer open)
+    const items = [handsItem(), bring, stepsItem(), ...(compact ? [] : [hub.signin, hub.projector])].filter(Boolean);
     const end = `<button type="button" class="hr-dockend hr-rdend" data-rd="end">${SVG.end}<span>${esc(small ? tt('endShort') : tt('endBack'))}</span></button>`;
     const pop = S.menu ? `<div class="hr-rdpop panel" role="menu">
         <button type="button" class="hr-rdmi" role="menuitem" data-rd="switch">${iconHtml('🔁', { size: 18 })} ${esc(tt('switchTool'))}</button>
         <a class="hr-rdmi" role="menuitem" href="/manipulatives#live/${esc(x.session)}" target="_blank" rel="noopener">${iconHtml('⤢', { size: 18 })} ${esc(tt('fullPage'))}</a>
         ${compact ? `${hub.signin ? `<button type="button" class="hr-rdmi" role="menuitem" data-hr="signin">${SVG.signin} ${esc(ctx.labels.signin)}</button>` : ''}<a class="hr-rdmi" role="menuitem" href="${esc(ctx.projectorHref)}" target="_blank" rel="noopener">${SVG.projector} ${esc(ctx.labels.projector)}</a>${phone ? `<button type="button" class="hr-rdmi" role="menuitem" data-hr="${ctx.live() ? 'end' : 'golive'}">${ctx.live() ? SVG.end : SVG.start} ${esc(ctx.live() ? ctx.labels.endClass : ctx.labels.startClass)}</button>` : ''}` : ''}</div>` : '';
-    return `${chip}<span class="hr-docksep" aria-hidden="true"></span><div class="hr-dockscroll">${items.join('')}</div><span class="hr-docksep" aria-hidden="true"></span>${phone ? '' : hub.cls}${end}${pop}`;
+    return `${chip}<span class="hr-docksep" aria-hidden="true"></span><div class="hr-dockscroll">${items.join('')}</div>${more}<span class="hr-docksep" aria-hidden="true"></span>${phone ? '' : hub.cls}${end}${pop}`;
   }
   function renderDock() {
     if (!S.dock || !S.x) return;
@@ -104,7 +107,54 @@ export function classRoom(ctx) {
     const h = dockHtml(S.compact);
     if (S.dock.innerHTML !== h) S.dock.innerHTML = h;
     while (S.compact < 2 && over()) { S.compact++; S.dock.innerHTML = dockHtml(S.compact); }
+    // (still too narrow, e.g. 1024 with the drawer open: Hands and Bring everyone to me show only their icons, Hands
+    // with its count; their full names stay as their labels for screen readers. The recheck of #824 found Bring half
+    // under More there.)
+    if (S.compact === 2 && over()) { S.compact = 3; S.dock.innerHTML = dockHtml(S.compact); }
+    S.dock.classList.toggle('hr-rdicons', S.compact > 2);
     if (f) S.dock.querySelector(`[data-rd="${f}"], [data-hr="${f}"]`)?.focus();
+    S.fitW = S.dock.clientWidth;
+    inset();
+  }
+  /** Every second while the room shows (see show): fit the dock again when its width moved since the last fit, or its
+   *  middle still runs under More. The staging recheck of #827 found the dock unfitted at 1024 after the drawer opened,
+   *  though a window resize fixed it at once: neither the observer nor transitionend caught the dock's last width. */
+  function tick() {
+    const sc = S.dock?.querySelector('.hr-dockscroll');
+    if (S.dock && (S.dock.clientWidth !== S.fitW || (sc && S.compact < 3 && sc.scrollWidth > sc.clientWidth + 2))) renderDock();
+    else inset();
+  }
+
+  // ---------------------------------------------------------------- what sits over the frame
+  /** The room's palette is never under the dock or the chat's bubble (staging recheck of the room): a narrow room
+   *  (under 900px: a drawer open beside it, a tablet, a phone) has its palette as a strip at its bottom, and the dock
+   *  (and on a phone the bubble, just above the dock) can sit over it. The frame is told how far to keep clear, in its
+   *  own pixels: --hub-inset-b (the dock's height over its bottom), --hub-inset-r and --hub-inset-l (the bubble and its
+   *  tuck beside the strip); public/css/manipulatives.css .mp-onhub lifts and narrows the strip by them. */
+  let insetQ = 0;
+  function inset() { if (!insetQ) insetQ = requestAnimationFrame(() => { insetQ = 0; insetNow(); }); }
+  function insetNow() {
+    const fr = S.el && S.el.querySelector('iframe'), d = doc(); if (!fr || !d) return;
+    const F = fr.getBoundingClientRect(), root = d.documentElement; if (!root || !root.style || !F.width) return;
+    const vis = el => el && !el.hidden && el.getClientRects().length ? el.getBoundingClientRect() : null;
+    const across = r => r && r.left < F.right && r.right > F.left;
+    const D = vis(S.dock);
+    const b = D && across(D) && D.top < F.bottom - 1 && D.bottom > F.top ? Math.ceil(F.bottom - D.top) + 6 : 0;
+    let l = 0, r = 0;
+    const pal = d.getElementById('rm-pal');
+    if (pal && d.defaultView.innerWidth < 900) {
+      // (the strip's band, as it sits once lifted: its own bottom gap is 6px)
+      const bot = F.bottom - b - 6, top = bot - (pal.offsetHeight || 56);
+      for (const el of [document.getElementById('oc-bubble'), document.getElementById('oc-tuck')]) {
+        const B = vis(el); if (!B || !across(B) || B.top >= bot || B.bottom <= top) continue;
+        if (B.left + B.width / 2 > F.left + F.width / 2) r = Math.max(r, Math.ceil(F.right - B.left) + 6);
+        else l = Math.max(l, Math.ceil(B.right - F.left) + 6);
+      }
+    }
+    for (const [k, v] of [['b', b], ['r', r], ['l', l]]) {
+      const now = `${v}px`;
+      if (root.style.getPropertyValue(`--hub-inset-${k}`) !== now) root.style.setProperty(`--hub-inset-${k}`, now);
+    }
   }
 
   // ---------------------------------------------------------------- the frame
@@ -142,7 +192,8 @@ export function classRoom(ctx) {
       // (and when the room shows it ended, ended elsewhere: the board asks for its handouts now, and the layer follows)
       let told = false;
       watch(d, '#rm-bar', () => { renderDock(); if (!told && d.querySelector('#rm-bar .mp-tag.bad') && ctx.refresh) { told = true; ctx.refresh(); } });
-      watch(d, '#rm-pal', () => markAdd(d));
+      watch(d, '#rm-pal', () => { markAdd(d); inset(); });
+      inset();
       // the teacher's area fills the view once the room is drawn: on start, and every time on a phone
       const fit = (n = 0) => { if (!S.el) return; const a = d.querySelector('.rm-area[data-key="t"]'); if (!a || !a.getBoundingClientRect().width) { if (n < 40) setTimeout(() => fit(n + 1), 250); return; } setTimeout(fitArea, 300); };
       if (!S.fitted || ctx.phone()) { S.fitted = true; fit(); }
@@ -160,10 +211,24 @@ export function classRoom(ctx) {
     dock.addEventListener('click', onClick); ctx.stage.appendChild(dock);
     document.getElementById('homeroom')?.classList.add('hr-inroom');
     S.el = el; S.dock = dock; renderDock();
+    // (the bubble moves when the chat opens, closes or tucks; the dock and the board change size)
+    const oc = document.getElementById('oc-root');
+    if (oc) { const o = new MutationObserver(inset); o.observe(oc, { subtree: true, attributes: true, attributeFilter: ['class', 'hidden', 'style'] }); S.hostObs.push(o); }
+    // (the bubble also moves without telling: minimized to its pill it slides to just above the dock once the Hub has
+    // laid out again; the staging recheck of #822 found the pill over the strip's end. So measure again every second
+    // while the room shows: a few rectangles, the variables written only when they change)
+    clearInterval(S.insetI); clearTimeout(S.refitT); S.insetI = setInterval(tick, 1000);
+    if (window.ResizeObserver) { const o = new ResizeObserver(inset); o.observe(dock); o.observe(el); S.hostObs.push(o); }
+    // (the room's width changes with the drawer, not the window: fit the dock again then, so a narrow room gets the
+    // compact dock at once. The staging recheck of #826 found it re-fitted only on the next redraw. The room's size
+    // never depends on the dock's contents, so this can't loop.)
+    if (window.ResizeObserver) { let w = 0, q = 0; const o = new ResizeObserver(es => { const nw = Math.round(es[0].contentRect.width); if (nw === w) return; w = nw; cancelAnimationFrame(q); q = requestAnimationFrame(() => renderDock()); clearTimeout(S.refitT); S.refitT = setTimeout(renderDock, 450); }); o.observe(el); S.hostObs.push(o); }
+    // (the dock itself slides to its new width after the drawer: fit it again once it has stopped)
+    dock.addEventListener('transitionend', e => { if (e.target === dock) renderDock(); });
     if (ctx.onShow) ctx.onShow();
   }
   function hide({ quiet = false } = {}) {
-    for (const o of S.obs) o.disconnect(); S.obs = [];
+    for (const o of [...S.obs, ...S.hostObs]) o.disconnect(); S.obs = []; S.hostObs = []; clearInterval(S.insetI);
     S.el?.remove(); S.dock?.remove();
     const was = S.x; S.el = S.dock = S.x = null; S.menu = false;
     document.getElementById('homeroom')?.classList.remove('hr-inroom');

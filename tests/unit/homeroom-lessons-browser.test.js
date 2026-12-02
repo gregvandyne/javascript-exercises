@@ -265,7 +265,14 @@ test('the student\'s desk shows the lesson card; it plays that exact set in Arit
       assert.ok(said, 'Watch says the first step');
       assert.ok(G.get(LAB.id, set).items[0].p.some(([a, b]) => String(b) === said[1] && String(a).startsWith(said[2])), said[0]);
       await shot(page, 'lesson-playing-tablet');
+      // A set under way asks before it is left (#716, "every way out of a set asks"): Keep going stays in the set, Leave
+      // the set closes the layer and goes back to the desk.
       await page.locator('.hr-playback').tap();
+      await frame.getByRole('button', { name: 'Keep going' }).click();
+      await page.waitForTimeout(400);
+      assert.equal(await page.locator('.hr-player').count(), 1, 'Keep going stays in the set');
+      await page.locator('.hr-playback').tap();
+      await frame.getByRole('button', { name: 'Leave the set' }).click();
       await page.waitForSelector('.hr-player', { state: 'detached' });
       assert.match(page.url(), new RegExp(`/class/${cls.id}/desk$`), 'Back to my desk');
     }

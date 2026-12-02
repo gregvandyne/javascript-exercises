@@ -184,6 +184,8 @@ test('8b: Hands opens above "While you were out" (Answered is clickable, 1440); 
   try {
     const { ctx, page, errors } = await open(cookieOf(teacher.id), `/class/${cls.id}/hub`, { width: 1440, height: 900 });
     await page.waitForSelector('.hr-outnote');
+    // (test 8 left its own used link, so its card shows too: each sub link that was used has one)
+    const cards = await page.locator('.hr-outnote').count();
     await page.click('[data-hrpanel="hands"]');
     const answered = page.locator('#hr-flpanel:not([hidden]) [data-hrhand^="answer:"]').first();
     await answered.waitFor();
@@ -193,7 +195,7 @@ test('8b: Hands opens above "While you were out" (Answered is clickable, 1440); 
     await shot(page, 'hands-over-outnote-1440');
     await answered.click();
     await page.waitForFunction(() => !document.querySelector('#hr-flpanel [data-hrhand^="answer:"]'));
-    assert.equal(await page.locator('.hr-outnote').count(), 1, 'Got it was not clicked: the card is still there');
+    assert.equal(await page.locator('.hr-outnote').count(), cards, 'Got it was not clicked: every card is still there');
     assert.deepEqual(errors, []);
     await ctx.close();
     // 390: a drawer floats over the board; the card waits behind it and is back when the drawer closes

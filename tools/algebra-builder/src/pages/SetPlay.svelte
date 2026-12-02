@@ -6,7 +6,7 @@
 	import ActivityBoard from '$lib/Activity.svelte';
 	import { prettyText, readProblem } from '$lib/algebra';
 	import { go, goBack, sets } from '$lib/nav.svelte';
-	import { complete, questionDone, type Item } from '$lib/oomba';
+	import { complete, questionDone, studentOnly, type Item } from '$lib/oomba';
 	import { LEVELS, practiceSet, type Level } from '$lib/practice';
 	import { activityInfo } from '$lib/activities';
 	import type { Activity } from '$lib/algebra';
@@ -91,7 +91,7 @@
 				<button type="button" class="btn-ghost" onclick={goBack}>← Back</button>
 			{:else if from === 'set'}
 				<button type="button" class="btn-ghost" onclick={goBack}>← Back to the set</button>
-			{:else if mine}
+			{:else if mine && !studentOnly()}
 				<button type="button" class="btn-ghost" onclick={editSet}>Change this set</button>
 			{/if}
 		</div>
@@ -112,7 +112,7 @@
 		<button type="button" class="btn-ghost corner" onclick={goBack}>← Back to the set</button>
 	{:else if from === 'practice' || from === 'code'}
 		<button type="button" class="btn-ghost corner" onclick={goBack}>← {from === 'practice' ? 'Practice' : 'Back'}</button>
-	{:else if mine}
+	{:else if mine && !studentOnly()}
 		<button type="button" class="btn-ghost corner" onclick={editSet}>Change this set</button>
 	{/if}
 {:else}

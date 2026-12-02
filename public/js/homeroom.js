@@ -65,13 +65,14 @@ import { dueField, wireDue, dueLabel, afterDue } from '/js/homeroom-due.js';
 import { helpers as helpersOf } from '/js/homeroom-helpers.js';
 import { bookPicker } from '/js/homeroom-reading.js';
 import { wireCatalog, catalogSheet, noteRecent } from '/js/homeroom-catalog.js';
-import { liveHost, liveHref } from '/js/homeroom-livegame.js';
+import { liveHost, liveHref, ROOM_ONLY } from '/js/homeroom-livegame.js';
 import { multiSelect } from '/js/homeroom-multi.js';
 import { tour } from '/js/homeroom-tour.js';
 import { hubLayout, fitDock, SVG } from '/js/homeroom-hub.js';
 import { assignedDrawer } from '/js/homeroom-assigned.js';
 import { classRoom } from '/js/homeroom-classroom.js';
 import { figuresOnScreen } from '/js/homeroom-figscreen.js';
+import { hubFiles } from '/js/homeroom-files.js';
 import { hubUse } from '/js/homeroom-use.js';
 import { usedMade } from '/js/oomba-made.js';
 import { AREA, DESK, TEAM_DESK, TEAM_MAX, PRESETS, GROUP_COLORS, GROUPS_MAX, GROUP_NAME_MAX, FRAME, layout, clampSeat, boardSize, frameOf, cleanFrame, tdeskOf, seatsTop } from '/js/homeroom-seats.js';
@@ -1576,6 +1577,9 @@ const PL = gamePlayer({
   // and the full catalog"; a desk's look opens that tool's live room as its host the same way: lk:<session>)
   find: id => {
     if (/^lk:[A-Za-z0-9_-]{1,40}$/.test(id)) return { href: `/manipulatives#live/${id.slice(3)}`, title: tw('roomTitle'), icon: '🧮' };
+    // a quiet game (a classroom noise meter) on the teacher's own screen: its play page, which listens after a tap there
+    // (docs/decisions.md "Hub: the quiet games on my screen")
+    if (/^quiet:[a-z0-9-]{1,40}$/.test(id)) { const c = document.querySelector(`[data-hrquiet="${id.slice(6)}"]`); return { href: `/play/${id.slice(6)}`, title: c ? c.querySelector('.hr-itemt')?.textContent || '' : '', icon: (c && c.dataset.icon) || '🤫' }; }
     // a game's door (Atlas Quest's Live games card: Play, Host live, Build a lesson), opened to try, never assigned
     if (/^door:[a-z0-9-]{1,40}$/.test(id)) { const c = document.querySelector(`[data-hrdoor="${id.slice(5)}"]`); return c ? { href: `/play/${id.slice(5)}`, title: c.querySelector('.hr-itemt')?.textContent || '', icon: c.dataset.icon || '🎮', badge: th('my.previewNote') } : null; }
     // (a card from My desk is a preview: nothing is assigned or saved, and the bar says so)
@@ -1585,6 +1589,16 @@ const PL = gamePlayer({
   // the door's Host live: this class's live layer (public/js/homeroom-livegame.js), the class already chosen
   hostLive: mode => { if (LGH) LGH.open(`/live?mode=${encodeURIComponent(mode)}&class=${encodeURIComponent(D.classId)}`); },
 });
+// A quiet game's card (Show on my screen): over the board, full screen from its own bar; never handed out.
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-hrquiet]');
+  if (!b || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault(); e.stopPropagation();
+  if (b.closest('.hr-cselecting')) { toast(th('liveNotSelect')); return; }
+  b.closest('.sheet-bg')?.querySelector('.close')?.click();
+  if (HUB && HUB.overlay() && HUB.cur()) HUB.set('', { save: false });
+  PL.open(`quiet:${b.dataset.hrquiet}`);
+}, true);
 // A Live games card that opens a game's door (Atlas Quest): the game over the board, where its first screen asks what
 // for (Play, Host live, Build a lesson). Not while selecting several (a door can't be handed out).
 document.addEventListener('click', e => {
@@ -1604,7 +1618,7 @@ const MS = multiSelect({ api2: path => api2(path), setPick: p => setPick(p), who
   onClosed: () => { H.giving = false; renderGivebar(); } });
 // Live games inside Homeroom (public/js/homeroom-livegame.js): hosted in a layer over the board, folded into a pill.
 let LGH = null;
-let PLAN = null, TOUR = null, HUB = null, AS = null, CR = null, FS = null;
+let PLAN = null, TOUR = null, HUB = null, AS = null, CR = null, FS = null, HFI = null;
 /** The dock's Look: who is at their desk now, a tap looks at their screen (homeroom-live.js look(); the student's
  *  desk shows that the teacher is looking, as when their desk is tapped). */
 function lookPicker() {
@@ -1648,7 +1662,10 @@ function start() {
       onHo: r => { H.ho = hoOf(r); renderDesks(); }, onShow: () => { if (HUB) HUB.layout({ quiet: true }); renderGivebar(); }, hubHands: () => { const st = LV.dockState(); return { n: st.hands, on: st.handsOn, open: st.handsOpen }; }, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, refresh: () => pollHandouts(),
       labels: { signin: tu('signin'), projector: tu('projector'), more: tu('more'), startClass: tu('startClass'), endClass: th('endClass') } });
     CR.sync();
-    FS = figuresOnScreen({ stage: $('hr-stage'), classId: D.classId, className: D.className || '', present: D.present || null, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, onHanded: () => pollHandouts() });
+    FS = figuresOnScreen({ stage: $('hr-stage'), classId: D.classId, className: D.className || '', present: D.present && D.present.ws ? D.present : null, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, onHanded: () => pollHandouts() });
+    // a teacher's own files: dropped on the Hub or Upload from your computer (public/js/homeroom-files.js); My library
+    // reads its files again once one is added (public/js/homeroom-use.js listens)
+    HFI = hubFiles({ stage: $('hr-stage'), root: $('homeroom'), classId: D.classId, present: D.present && D.present.file ? D.present : null, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, onLibrary: () => document.dispatchEvent(new CustomEvent('oomba:made', { detail: { kind: 'file' } })) });
   }
   // the Assigned drawer (public/js/homeroom-assigned.js): what students have now, with Take back; its count on the rail
   if (!AIDE && HUB) {
@@ -1709,11 +1726,15 @@ function start() {
     if (sp.has('live')) {
       const lv = sp.get('live'); sp.delete('live'); liveAsked = true;
       try { history.replaceState(history.state, '', `${location.pathname}${sp.toString() ? `?${sp}` : ''}${location.hash}`); } catch { /* the address keeps it */ }
-      LGH.openSoon(liveHref(lv, D.classId));
+      // (?live=room: the Oomba chat opened the room, already set up: its host room, never the setup layer)
+      if (lv === ROOM_ONLY) LGH.room(); else LGH.openSoon(liveHref(lv, D.classId));
     }
+    // The Oomba chat opened a room for this class, or its Open it in the Hub was tapped here (public/js/companion.js
+    // 'oomba:live'): the host room in the layer; the chat minimizes first (homeroom-livegame.js show, 'oomba:yield').
+    document.addEventListener('oomba:live', e => { const d = e.detail || {}; if (!d.classId || d.classId === D.classId) LGH.room(); });
   }
   // Open in Hub from the chat (?use=, 'oomba:hub') and My library's new builds, New first (public/js/homeroom-use.js)
-  if (!AIDE) hubUse({ classId: D.classId, panel: $('hr-panel'), aide: AIDE, setPick: p => { if (HUB && !HUB.overlay()) HUB.set('lessons', { save: false }); setPick(p); }, toolStart, stage: pick => stagePick({ id: pick }),
+  if (!AIDE) hubUse({ classId: D.classId, panel: $('hr-panel'), aide: AIDE, quiet: slug => PL.open(`quiet:${slug}`), setPick: p => { if (HUB && !HUB.overlay()) HUB.set('lessons', { save: false }); setPick(p); }, toolStart, stage: pick => stagePick({ id: pick }),
     hostLive: id => { if (LGH) { liveAsked = true; LGH.openSoon(liveHref(`game=${id}`, D.classId)); } else toast(th('lib.noLive'), { bad: true }); } });
   PL.sync();   // a game the address names (#play=<card>): open over the board
   if (!AIDE) HLP.notes();   // what a sub did, until Got it

@@ -5176,10 +5176,6 @@
       },
       "stepsSum": "{n, plural, one {# step} other {# steps}} · {s} s",
       "prog": {
-        "check": {
-          "now": "Taking out students' names",
-          "done": "Took out students' names"
-        },
         "ai": {
           "now": "Oomba is thinking",
           "done": "Oomba thought it over"
@@ -5203,7 +5199,8 @@
         "read": "Read",
         "open": "Open",
         "lessonKind": "CS Quest lesson",
-        "genKind": "Figures worksheet"
+        "genKind": "Figures worksheet",
+        "alsoLive": "Can be played live"
       },
       "dash": {
         "set": "change it: {what}",
@@ -5270,7 +5267,8 @@
         "tooMany": "That’s more students than one card takes. Pick Whole class or a group.",
         "badDate": "That due date isn’t a real day. Pick another one.",
         "publishFirst": "That activity isn’t shared with this class yet.",
-        "notAssigned": "It couldn’t be assigned, so nothing changed."
+        "notAssigned": "It couldn’t be assigned, so nothing changed.",
+        "liveSetup": "Answer each question on the card first."
       },
       "quoteN": "Question {n}: {text}",
       "questionN": "Question {n}",
@@ -5356,7 +5354,9 @@
         "setGrades": "(grades {g})",
         "setGradesHere": "(grades {g}, already assigned)",
         "setHere": "(already assigned)",
-        "already": "“{title}” is already assigned to this class, so nothing was assigned twice."
+        "already": "“{title}” is already assigned to this class, so nothing was assigned twice.",
+        "cardNo": "“{title}” can't be assigned from here, so nothing was assigned. Ask me and I'll tell you why.",
+        "cardNeedsSet": "To assign “{title}”, first make your own activity in it: tap Play, make one and save it. Then tap Assign again."
       },
       "book": {
         "adding": "Adding to your book",
@@ -5803,6 +5803,16 @@
             "done": "Ended the live activity “{title}”.",
             "results": "See the results",
             "notPlayed": "Nobody played it, so it has no results."
+          },
+          "setup": {
+            "askAny": "Start a live activity?",
+            "only": "Only my class",
+            "share": "My class and anyone with the code",
+            "own": "This activity makes its own questions.",
+            "doneHub": "The live activity for {class} is open in its Hub: students join from their desks.",
+            "pill": "The host room opens in the Hub. The Live pill at its top opens it again.",
+            "shared": "People outside the class can join with the code too: Share in the Hub shows the code and QR code.",
+            "cannot": "That activity can’t be hosted live from the chat. Ask me to host one of the live activities instead."
           }
         },
         "dashboard": {
@@ -5927,7 +5937,8 @@
       "held": {
         "plain": "I couldn't show the answer I wrote, so here is a plain note instead. Please ask again in other words, or ask me for the steps, like \"How do students join my class?\"",
         "cards": "I couldn't show the words I wrote with this, but the cards below are what I found."
-      }
+      },
+      "aStudent": "a student"
     },
     "companion-greet": {
       "morning": "Good morning, {name}",
@@ -7891,11 +7902,13 @@
           "sheet": "Open it"
         },
         "assign": "Assign",
-        "undo": "Undo"
+        "undo": "Undo",
+        "hub": "Open in Hub"
       },
       "undoneLine": "Version {n} was taken back with Undo.",
       "line": "{count, plural, one {Version {n} · # item · {keyed} with answer keys} other {Version {n} · # items · {keyed} with answer keys}}",
-      "changeText": "In “{title}”, "
+      "changeText": "In “{title}”, ",
+      "deleted": "This was deleted."
     },
     "homeroom-figscreen": {
       "label": "Worksheet on the class screen",
@@ -8038,13 +8051,40 @@
           "hand": "Hand out",
           "handText": "Pick the whole class, a group or some desks.",
           "live": "Host live",
-          "liveText": "Play it on the class screen with everyone."
+          "liveText": "Play it on the class screen with everyone.",
+          "screen": "Show on my screen",
+          "screenText": "It opens on your screen in the Hub and hears only how loud the room is. Nothing is recorded."
         }
       }
     },
     "homeroom-use": {
       "new": "New",
       "notHere": "That isn’t in this class’s Hub. Look for it in My library."
+    },
+    "homeroom-files": {
+      "label": "Your file",
+      "dropHere": "Drop to open it here",
+      "dropKinds": "PDFs, pictures and Word files. For PowerPoint or Keynote, save it as a PDF first.",
+      "opening": "Opening {name}…",
+      "failed": "That file didn't open. Please try again.",
+      "tooBig": "That file is too big. Files can be up to 10 MB.",
+      "loading": "Loading…",
+      "cantDraw": "This file can't be shown. Try saving it as a PDF.",
+      "onScreen": "On the class screen",
+      "showScreen": "Show on class screen",
+      "stopScreen": "Stop showing",
+      "shown": "It shows on the class screen now.",
+      "addLibrary": "Add to my library",
+      "inLibrary": "In my library",
+      "kept": "Added to My library. It opens again from the Activities drawer.",
+      "close": "Close",
+      "back": "Back",
+      "next": "Next",
+      "pageOf": "Page {page} of {pages}",
+      "remove": "Remove",
+      "removeTitle": "Remove “{title}”?",
+      "removeText": "It leaves My library in every class, and the class screen if it shows there. This can't be undone.",
+      "removed": "Removed “{title}”."
     }
   },
   "favorites": {
@@ -18531,6 +18571,13 @@
         "bounds": "Choose a number from {min} to {max}.",
         "sendKeep": "Choose a number from {min} to {max}: no more than the messages kept."
       }
+    },
+    "prefs": {
+      "heading": "Oomba chat",
+      "hideNames": "Hide my students' names in Oomba's answers",
+      "hideNamesHint": "On: if one of your students' full names or usernames is in an answer, Oomba shows \"a student\" instead. Off: answers show exactly what Oomba wrote. Either way, your own messages always have your students' names taken out before they go to the AI.",
+      "saved": "Saved",
+      "save": "Save"
     }
   },
   "storybook": {
@@ -19317,7 +19364,10 @@
       "seeAll": "See all {count}",
       "fewer": "Show fewer",
       "buildLesson": "Build an activity",
-      "buildLessonText": "Make your own in the Builder"
+      "buildLessonText": "Make your own in the Builder",
+      "quiet": "Quiet games",
+      "quietTag": "Show on my screen",
+      "quietKind": "Noise meter"
     },
     "studentDraw": {
       "savedOn": "Students can draw on the room",
@@ -19343,7 +19393,28 @@
     },
     "rail": "Hub panels",
     "closePanel": "Close panel",
-    "dock": "Class controls"
+    "dock": "Class controls",
+    "files": {
+      "err": {
+        "notFound": "That file isn't here.",
+        "empty": "That file is empty.",
+        "tooBig": "That file is too big. Files can be up to 10 MB.",
+        "badType": "That kind of file can't open in the Hub. You can open PDFs, pictures (PNG, JPEG, GIF, WebP) and Word files (.docx).",
+        "oldOffice": "That's an older Office file. Open it in Word or PowerPoint and save it as a PDF (File, Save as, PDF), then drop the PDF here.",
+        "pptx": "Save it as PDF in PowerPoint (File → Save as → PDF), then drop it here. Every slide keeps its look.",
+        "macro": "That file has macros, so it can't open here. Save it as a PDF (File, Save as, PDF) and drop the PDF here.",
+        "tooMany": "My library is full. Remove a file you no longer need, then try again.",
+        "keynote": "Save it as PDF in Keynote (File → Export To → PDF), then drop it here. Every slide keeps its look.",
+        "odf": "Save it as PDF first (File → Export as PDF in LibreOffice), then drop it here."
+      },
+      "upload": "Upload from your computer",
+      "uploadHint": "Or drop a file on the Hub: PDFs, pictures and Word files open here.",
+      "kind": {
+        "pdf": "PDF",
+        "image": "Picture",
+        "docx": "Word file"
+      }
+    }
   },
   "flash": {
     "results": {

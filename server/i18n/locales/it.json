@@ -4813,10 +4813,6 @@
       },
       "stepsSum": "{n, plural, one {# passaggio} other {# passaggi}} · {s} s",
       "prog": {
-        "check": {
-          "now": "Toglie i nomi degli studenti",
-          "done": "Ha tolto i nomi degli studenti"
-        },
         "ai": {
           "now": "Oomba sta pensando",
           "done": "Oomba ci ha pensato"
@@ -4840,7 +4836,8 @@
         "read": "Leggi",
         "open": "Apri",
         "lessonKind": "Lezione CS Quest",
-        "genKind": "Scheda Figures"
+        "genKind": "Scheda Figures",
+        "alsoLive": "Si può giocare dal vivo"
       },
       "dash": {
         "set": "modificarlo: {what}",
@@ -4901,7 +4898,8 @@
         "tooMany": "Troppi studenti per una scheda. Scegli Tutta la classe o un gruppo.",
         "badDate": "Quella data non esiste. Scegline un’altra.",
         "publishFirst": "Questa attività non è ancora condivisa con la classe.",
-        "notAssigned": "Non è stato possibile assegnarlo, quindi non è cambiato nulla."
+        "notAssigned": "Non è stato possibile assegnarlo, quindi non è cambiato nulla.",
+        "liveSetup": "Rispondi prima a ogni domanda della scheda."
       },
       "quoteN": "Domanda {n}: {text}",
       "questionN": "Domanda {n}",
@@ -4987,7 +4985,9 @@
         "setGrades": "(classi {g})",
         "setGradesHere": "(classi {g}, già assegnato)",
         "setHere": "(già assegnato)",
-        "already": "«{title}» è già assegnato a questa classe, quindi non è stato assegnato due volte."
+        "already": "«{title}» è già assegnato a questa classe, quindi non è stato assegnato due volte.",
+        "cardNo": "Non posso assegnare «{title}» da qui, quindi non è stato assegnato nulla. Chiedimelo e ti dico perché.",
+        "cardNeedsSet": "Per assegnare «{title}», crea prima una tua attività al suo interno: tocca Gioca, creane una e salvala. Poi tocca di nuovo Assegna."
       },
       "book": {
         "adding": "Aggiunta al tuo libro",
@@ -5390,6 +5390,16 @@
             "done": "L'attività dal vivo “{title}” è chiusa.",
             "results": "Vedi i risultati",
             "notPlayed": "Nessuno l’ha giocato, quindi non ha risultati."
+          },
+          "setup": {
+            "askAny": "Avviare un’attività dal vivo?",
+            "only": "Solo la mia classe",
+            "share": "La mia classe e chiunque abbia il codice",
+            "own": "Questa attività crea le proprie domande.",
+            "doneHub": "L’attività dal vivo di {class} è aperta nel suo Hub: gli studenti partecipano dal loro banco.",
+            "pill": "La stanza dell’host si apre nell’Hub. La pillola Dal vivo in alto la riapre.",
+            "shared": "Può partecipare anche chiunque abbia il codice: Condividi nell’Hub mostra il codice e il codice QR.",
+            "cannot": "Questa attività non si può avviare dal vivo dalla chat. Chiedimi invece una delle attività dal vivo."
           }
         },
         "dashboard": {
@@ -5514,7 +5524,8 @@
       "held": {
         "plain": "Non sono riuscito a mostrare la risposta che ho scritto, quindi ecco una semplice nota. Riprova con altre parole o chiedimi i passaggi, per esempio: \"Come si uniscono gli studenti alla mia classe?\"",
         "cards": "Non sono riuscito a mostrare il testo che ho scritto con questo, ma le schede qui sotto sono ciò che ho trovato."
-      }
+      },
+      "aStudent": "uno studente"
     },
     "companion-greet": {
       "morning": "Buongiorno, {name}",
@@ -6942,11 +6953,13 @@
           "sheet": "Aprila"
         },
         "assign": "Assegna",
-        "undo": "Annulla"
+        "undo": "Annulla",
+        "hub": "Nel Hub"
       },
       "undoneLine": "La versione {n} è stata ritirata con Annulla.",
       "line": "{count, plural, one {Versione {n} · # elemento · {keyed} con soluzione} other {Versione {n} · # elementi · {keyed} con soluzione}}",
-      "changeText": "In «{title}», "
+      "changeText": "In «{title}», ",
+      "deleted": "Questo elemento è stato eliminato."
     },
     "homeroom-figscreen": {
       "label": "Scheda sullo schermo della classe",
@@ -7089,13 +7102,40 @@
           "hand": "Distribuisci",
           "handText": "Tutta la classe, un gruppo o alcuni banchi.",
           "live": "Conduci dal vivo",
-          "liveText": "Giocarla sullo schermo della classe con tutti."
+          "liveText": "Giocarla sullo schermo della classe con tutti.",
+          "screen": "Mostra sul mio schermo",
+          "screenText": "Si apre sul tuo schermo nel Hub e sente solo quanto è rumorosa l’aula. Non viene registrato nulla."
         }
       }
     },
     "homeroom-use": {
       "new": "Nuovo",
       "notHere": "Non è nel Hub di questa classe. Cercalo in La mia libreria."
+    },
+    "homeroom-files": {
+      "label": "Il tuo file",
+      "dropHere": "Rilascia per aprirlo qui",
+      "dropKinds": "PDF, immagini e file Word. Per PowerPoint o Keynote, salvalo prima come PDF.",
+      "opening": "Apertura di {name}…",
+      "failed": "Il file non si è aperto. Riprova.",
+      "tooBig": "Questo file è troppo grande. I file possono arrivare fino a 10 MB.",
+      "loading": "Caricamento…",
+      "cantDraw": "Questo file non può essere mostrato. Prova a salvarlo come PDF.",
+      "onScreen": "Sullo schermo della classe",
+      "showScreen": "Mostra sullo schermo della classe",
+      "stopScreen": "Smetti di mostrare",
+      "shown": "Ora si vede sullo schermo della classe.",
+      "addLibrary": "Aggiungi a La mia libreria",
+      "inLibrary": "In La mia libreria",
+      "kept": "Aggiunto a La mia libreria. Si riapre dal cassetto Attività.",
+      "close": "Chiudi",
+      "back": "Indietro",
+      "next": "Avanti",
+      "pageOf": "Pagina {page} di {pages}",
+      "remove": "Rimuovi",
+      "removeTitle": "Rimuovere «{title}»?",
+      "removeText": "Esce da La mia libreria in tutte le classi e dallo schermo della classe, se è mostrato lì. Non si può annullare.",
+      "removed": "«{title}» rimosso."
     }
   },
   "favorites": {
@@ -17117,6 +17157,13 @@
         "bounds": "Scegli un numero da {min} a {max}.",
         "sendKeep": "Scegli un numero da {min} a {max}: non più dei messaggi conservati."
       }
+    },
+    "prefs": {
+      "heading": "Chat di Oomba",
+      "hideNames": "Nascondi i nomi dei miei studenti nelle risposte di Oomba",
+      "hideNamesHint": "Attivo: se in una risposta compare il nome completo o il nome utente di uno dei tuoi studenti, Oomba mostra «uno studente» al suo posto. Disattivo: le risposte appaiono esattamente come le ha scritte Oomba. In ogni caso, dai tuoi messaggi vengono sempre tolti i nomi dei tuoi studenti prima che arrivino all’IA.",
+      "saved": "Salvato",
+      "save": "Salva"
     }
   },
   "storybook": {
@@ -17708,7 +17755,10 @@
       "favorites": "Preferiti",
       "hostLive": "Conduci dal vivo",
       "myDeskOnly": "Il mio banco",
-      "toolLessons": "{tool}: attività di esercizio"
+      "toolLessons": "{tool}: attività di esercizio",
+      "quiet": "Giochi del silenzio",
+      "quietTag": "Mostra sul mio schermo",
+      "quietKind": "Misuratore di rumore"
     },
     "multi": {
       "select": "Seleziona"
@@ -17729,7 +17779,28 @@
     },
     "rail": "Pannelli dell’Hub",
     "closePanel": "Chiudi il pannello",
-    "dock": "Comandi della classe"
+    "dock": "Comandi della classe",
+    "files": {
+      "err": {
+        "notFound": "Questo file non è qui.",
+        "empty": "Questo file è vuoto.",
+        "tooBig": "Questo file è troppo grande. I file possono arrivare fino a 10 MB.",
+        "badType": "Questo tipo di file non si può aprire nell’Hub. Puoi aprire PDF, immagini (PNG, JPEG, GIF, WebP) e file Word (.docx).",
+        "oldOffice": "È un file Office di una versione precedente. Aprilo in Word o PowerPoint e salvalo come PDF (File, Salva con nome, PDF), poi trascina qui il PDF.",
+        "pptx": "Salvalo come PDF in PowerPoint (File → Salva con nome → PDF), poi trascinalo qui. Ogni diapositiva mantiene il suo aspetto.",
+        "macro": "Questo file contiene macro, quindi non si può aprire qui. Salvalo come PDF (File, Salva con nome, PDF) e trascina qui il PDF.",
+        "tooMany": "La mia libreria è piena. Rimuovi un file che non ti serve più, poi riprova.",
+        "keynote": "Salvalo come PDF in Keynote (Archivio → Esporta come → PDF), poi trascinalo qui. Ogni diapositiva mantiene il suo aspetto.",
+        "odf": "Salvalo prima come PDF (in LibreOffice: File → Esporta nel formato PDF), poi trascinalo qui."
+      },
+      "upload": "Carica dal tuo computer",
+      "uploadHint": "Oppure trascina un file sull’Hub: PDF, immagini e file Word si aprono qui.",
+      "kind": {
+        "pdf": "PDF",
+        "image": "Immagine",
+        "docx": "File Word"
+      }
+    }
   },
   "flash": {
     "results": {

@@ -137,7 +137,7 @@ router.get('/class/:id/hub/signin/cards/:k', (req, res, next) => {
     body: html`<div class="hs-panel">
       <div class="pagehead noprint hs-cardsbar"><div><h1>${ico('🪪', { size: 32 })} ${t('homeroom.signin.cards.title')}</h1><p class="muted">${t('homeroom.signin.cards.count', { count: cards.length })}</p></div>
         <div class="row"><button class="btn btn-primary hr-chunk" type="button" data-print>${ico('🖨️', { size: 18 })} ${t('homeroom.signin.cards.print')}</button><a class="btn hr-chunk" href="/class/${c.id}/hub/signin">${t('homeroom.signin.cards.back')}</a></div></div>
-      <p class="notice warn noprint">${t('homeroom.signin.cards.once')}</p>
+      ${cards.some(x => x.pics) ? html`<p class="notice warn noprint">${t('homeroom.signin.cards.once')}</p>` : ''}
       <div class="hs-cards">${cards.map(x => html`<div class="hs-card">
         <div class="hs-cardtop"><span dir="auto">${c.name}</span><span dir="ltr">${site}</span></div>
         <div class="hs-cardname" dir="auto">${x.name}</div>

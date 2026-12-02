@@ -389,6 +389,15 @@ cleaner) can keep a teacher's set on Oomba, so one short link (and its QR code, 
   `/teach/assign?game=<slug>&opts=<query>`, which says what students will open, makes a one-step lesson named after it
   whose game step carries those options, and offers "Also post to Google Classroom" for a class linked to Classroom.
   Students finish it with `BRB.gameOver` (the step done), which is the Classroom completion grade.
+- `BRB.asStudent` ("Who's playing"; docs/decisions.md "Games: a student never gets the teacher path (1 Dec 2026)"):
+  true when the viewer must get the student's path: a signed-in student (a school account, or a student of a school or
+  a class who is not staff), any game opened from a student's lesson step (an assignment, or a Hub handout on their
+  desk: the page's `?lesson=&step=`), a game inside Homeroom (`?in=hr`) for anyone who is not a teacher or a grown-up,
+  and the Studio's "As a student". A game with a "Who's playing? I'm a student / I'm a teacher" chooser (Arithmetic Lab,
+  Algebra Builder, Time Master) then opens at the student's screen (a class code, or practising alone) and has no way
+  to the teacher's screens. False for a guest, a signed-out player, a teacher (previewing too) and a family grown-up:
+  the chooser stays. The server agrees: in those games a student's `POST /api/games/:id/sets` and the "My worksheets"
+  calls answer 403 `notAllowed`, and `canSaveSet` is false for them.
 - `BRB.canHostLive` / `BRB.hostLive()`: Atlas Quest's first screen offers Host live to a grown-up who may host while
   Oomba Live is on (never a student, a child, a guest, a preview or the Studio's "As a student"). After a tap the page
   opens the live game's setup (`/live?mode=atlas`); inside Homeroom's layer, Homeroom closes the layer and opens its own

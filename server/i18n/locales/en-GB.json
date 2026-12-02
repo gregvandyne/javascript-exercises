@@ -285,7 +285,8 @@
       "q": {
         "topic": "What should students practise?"
       },
-      "gradeK": "Reception"
+      "gradeK": "Reception",
+      "deleted": "This was deleted."
     }
   },
   "favorites": {
