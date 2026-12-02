@@ -20647,3 +20647,34 @@ Cyber Defenders"), although the code's default had been rewritten three times si
   Builder or Oomba chat guidance describes these messages, and no watched file changed.
 - Tests: tests/unit/team-welcome.test.js (the texts; the 8 Nov kids' text saved with Windows line ends gives today's
   default to a new kid; saving the default stores no text; own words kept; Use the default text), trial-emails.test.js.
+## Reading fluency: familiar names in the starters (2 Dec 2026)
+
+The owner noted that the starter passages' names (most from StoryWeaver and Bloom books written in India and southern
+Africa: Pehelwaan, Sukhiya Kaka, Badarsikhwaserdem) would be hard for a US student to pronounce, and a fluency check
+should measure reading, not decoding a name the student has never met. `scripts/build-fluency-starters.js` now swaps
+them (NAMES, word for word so no count changes: Anil to Alex, Amma to Mom, Ajji to Grandma, Bagnebaghursiddim to
+Greenwood) before anything is measured, so each passage's level and step are those of the text the student reads.
+Real places (Rajasthan, Tamil Nadu, Kashmir, Ooty), festivals, foods and words a story explains (Varsha Ritu) keep their
+names. CC BY 4.0 asks that changes be noted: a renamed starter carries `credits.namesChanged`, and its credit line says
+"Adapted (names changed)." or "Adapted (trimmed, names changed).", in every locale.
+
+Every starter moved to v2 (new ids): a published starter's text never changes, so the 52 v1 starters stay in the seed,
+retired, for readings that used them. Swapping first lowered some passages' levels (short names read as easier), which
+left grade 7 with none, so a collection's separate fables may each be a starter (one passage per story, one opening per
+book). Level Z now has two at grade 7 and two at grade 8, where it had one of each before.
+
+## Reading fluency: familiar words and places in the starters too (2 Dec 2026)
+
+After the names (above), the owner asked for the rest: places and words a story explains, and everyday words (laddoos,
+kolams, Pongal, falooda, balwadi). `WORDS` in `scripts/build-fluency-starters.js` swaps them the same way, word for word
+before anything is measured: foods (idlis, rotis, laddoos, halwa, sooji, pakodas, papads), a balwadi to a preschool,
+tiffin to lunch, chappals to sandals, cricket to baseball, rupees to dollars, kilos and litres to pounds and gallons,
+beta to honey, Mummy to Mommy, Rajasthan to Texas, the Jantar Mantar to the Griffith Observatory. Stories built around
+something a swap cannot carry are left out (`SKIP_BOOKS`): Peacocks and Pakodas! and Lassi, Ice-cream or Falooda?
+(a Sanskrit season name), Susheela's Kolams (kolams at Pongal), Aunty Jui's Baby (a Marathi word in a footnote). The
+credit now reads "Adapted (names and words changed)." in every locale.
+
+Also: no two passages share a page now (two fables passages had overlapped, so one fable appeared twice), which leaves
+Guided Reading Y with one starter instead of two; the build reports it. The names starters (v2) never reached staging
+or production, so they were replaced in place rather than retired.
+

@@ -7347,7 +7347,9 @@
         "publicDomain": "Gemeinfrei",
         "source": "Quelle",
         "adapted": "Bearbeitet (gekürzt).",
-        "edited": "Bearbeitet (gekürzt und geändert)."
+        "edited": "Bearbeitet (gekürzt und geändert).",
+        "namesChanged": "Bearbeitet (Namen und Wörter geändert).",
+        "trimmedNames": "Bearbeitet (gekürzt, Namen und Wörter geändert)."
       },
       "next": {
         "title": "Als Nächstes:",

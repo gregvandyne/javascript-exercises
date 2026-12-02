@@ -7347,7 +7347,9 @@
         "publicDomain": "Publiek domein",
         "source": "Bron",
         "adapted": "Bewerkt (ingekort).",
-        "edited": "Bewerkt (ingekort en aangepast)."
+        "edited": "Bewerkt (ingekort en aangepast).",
+        "namesChanged": "Bewerkt (namen en woorden veranderd).",
+        "trimmedNames": "Bewerkt (ingekort, namen en woorden veranderd)."
       },
       "next": {
         "title": "Hierna:",
