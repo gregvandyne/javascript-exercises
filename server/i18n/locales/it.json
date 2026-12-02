@@ -7347,7 +7347,9 @@
         "publicDomain": "Pubblico dominio",
         "source": "Fonte",
         "adapted": "Adattato (accorciato).",
-        "edited": "Adattato (accorciato e modificato)."
+        "edited": "Adattato (accorciato e modificato).",
+        "namesChanged": "Adattato (nomi cambiati).",
+        "trimmedNames": "Adattato (accorciato, nomi cambiati)."
       },
       "next": {
         "title": "Prossimo passo:",

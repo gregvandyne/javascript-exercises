@@ -2,12 +2,12 @@
  "_about": "Reading fluency starter passages (scripts/build-fluency-starters.js writes this; server/services/reading-fluency-starters.js reads it; docs/decisions.md \"Reading fluency: starter passages, Try next, passages by level (2 Dec 2026)\"). Openings of the Story Library's CC BY 4.0, CC0 and public-domain books, with their credits; levels worked out from the text (readability: Flesch-Kincaid and a Spache-style score), estimates like every level. A starter's text never changes: a new text is a new id; retired ones stay for the readings that used them.",
  "starters": [
   {
-   "id": "fs-sw-0018-p1-v1",
+   "id": "fs-sw-0018-p1-v2",
    "step": 0,
-   "title": "Goloo the Circle",
-   "text": "I am Goloo the circle.\n\nEveryone likes me.\n\nYou can find me\n\neverywhere, any time!\n\nThe sun looks like me.\n\nWhen it's too hot,\n\nyou need an umbrella which also\n\nlooks like half of me.\n\nAt night, the moon\n\nlooks like me with a smile.",
+   "title": "Ollie the Circle",
+   "text": "I am Ollie the circle.\n\nEveryone likes me.\n\nYou can find me\n\neverywhere, any time!\n\nThe sun looks like me.\n\nWhen it's too hot,\n\nyou need an umbrella which also\n\nlooks like half of me.\n\nAt night, the moon\n\nlooks like me with a smile.",
    "wordCount": 45,
-   "sha": "d4a4eb8cf13e1b0a",
+   "sha": "b5754b2d9e56902c",
    "levels": {
     "grade": 0,
     "fp": "A",
@@ -44,16 +44,17 @@
      1,
      3
     ],
-    "adapted": true
+    "adapted": true,
+    "namesChanged": true
    }
   },
   {
-   "id": "fs-sw-0030-p1-v1",
+   "id": "fs-sw-0030-p1-v2",
    "step": 0,
-   "title": "Timmy and Pepe",
-   "text": "I am Timmy.\n\nThis is my friend, Pepe, the puppy.\n\nI like to tease Pepe.\n\nI tell him I am better than him.\n\nHe does not like it.\n\n“Look, I have a nose!” I say.\n\n“Woof,” says Pepe. That means he has a nose too.",
+   "title": "Timmy and Max",
+   "text": "I am Timmy.\n\nThis is my friend, Max, the puppy.\n\nI like to tease Max.\n\nI tell him I am better than him.\n\nHe does not like it.\n\n“Look, I have a nose!” I say.\n\n“Woof,” says Max. That means he has a nose too.",
    "wordCount": 45,
-   "sha": "42d7d5e88a02347d",
+   "sha": "94e292b935d53ffc",
    "levels": {
     "grade": 0,
     "fp": "A",
@@ -90,13 +91,14 @@
      1,
      3
     ],
-    "adapted": true
+    "adapted": true,
+    "namesChanged": true
    }
   },
   {
-   "id": "fs-sw-0020-p1-v1",
+   "id": "fs-sw-0020-p1-v2",
    "step": 0.25,
-   "title": "Rani's First Day at School",
+   "title": "Rosie's First Day at School",
    "text": "It is my first day at school.\n\nMummy is holding my hand and walking with me.\n\n“I am grown up now,” I say. “Let go, let go!”\n\nMummy holds my hand very tight.\n\nThere are many children near the school.\n\nThey come by bus. They come by car.",
    "wordCount": 48,
    "sha": "fad4b21957437290",
@@ -136,11 +138,12 @@
      1,
      2
     ],
-    "adapted": true
+    "adapted": true,
+    "namesChanged": true
    }
   },
   {
-   "id": "fs-sw-0054-p1-v1",
+   "id": "fs-sw-0054-p1-v2",
    "step": 0.25,
    "title": "Do and Don't",
    "text": "Good Morning!\n\nTime to wake up.\n\nI DON'T want to wake up!\n\nI DON'T want to do the big job!\n\nI DON'T want to brush my teeth!\n\nI DON'T want to have a bath!\n\nI DON'T want to have idlis for breakfast!",
@@ -186,12 +189,12 @@
    }
   },
   {
-   "id": "fs-sw-0059-p1-v1",
+   "id": "fs-sw-0059-p1-v2",
    "step": 0.5,
    "title": "This and That",
-   "text": "This is Bekku.\n\nAnd that is me in the mirror.\n\nThis is what I love to do\n\n... and this is what Bekku likes to do.\n\nThis is Bekku's favorite place, and that is mine.\n\nWhen Bekku sees a mouse she runs after it.\n\nBut if I see a mouse, I run from it.",
+   "text": "This is Kitty.\n\nAnd that is me in the mirror.\n\nThis is what I love to do\n\n... and this is what Kitty likes to do.\n\nThis is Kitty's favorite place, and that is mine.\n\nWhen Kitty sees a mouse she runs after it.\n\nBut if I see a mouse, I run from it.",
    "wordCount": 53,
-   "sha": "c3e0d44b1a26a569",
+   "sha": "19d5663d413aa658",
    "levels": {
     "grade": 0.5,
     "fp": "C",
@@ -228,11 +231,12 @@
      1,
      4
     ],
-    "adapted": true
+    "adapted": true,
+    "namesChanged": true
    }
   },
   {
-   "id": "fs-sw-0087-p1-v1",
+   "id": "fs-sw-0087-p1-v2",
    "step": 0.5,
    "title": "Rain, Rain",
    "text": "A cloud rolled along merrily in the sky.\n\nThe peacock said, “Why don't you rain? I will dance for you.”\n\nThe fish said, \"Please rain. I need more water.\"\n\nThe farmer said, “Please rain. I'll plant seeds for the next crop.”",
@@ -280,7 +284,54 @@
    }
   },
   {
-   "id": "fs-sw-0026-p1-v1",
+   "id": "fs-sw-0014-p1-v2",
+   "step": 0.75,
+   "title": "I Want That One!",
+   "text": "It was a holiday for Mom. She was reading a book. Alex had a holiday too. He wanted to do.... SOMETHING!\n\n“Mom, I want to see what is in that blue box!” said Alex.\n\n“Later, Alex,” said Mom.\n\nAlex put a stool over a chair. He climbed up to get the box down.",
+   "wordCount": 53,
+   "sha": "6e328eb8a55f0e44",
+   "levels": {
+    "grade": 0.7,
+    "fp": "D",
+    "lexile": "BR",
+    "atos": "0.7",
+    "dra": "3"
+   },
+   "readability": {
+    "words": 53,
+    "sentences": 10,
+    "perSentence": 5.3,
+    "syllablesPerWord": 1.25,
+    "unfamiliar": 9.4,
+    "fk": 1.2,
+    "spache": 2.07
+   },
+   "credits": {
+    "book": "I Want That One!",
+    "bookId": "sw-0014",
+    "author": [
+     "Mala Kumar"
+    ],
+    "illustration": [
+     "Soumya Menon"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/82-i-want-that-one",
+    "pages": [
+     1,
+     2
+    ],
+    "adapted": true,
+    "namesChanged": true
+   }
+  },
+  {
+   "id": "fs-sw-0026-p1-v2",
    "step": 0.75,
    "title": "Can and Can't",
    "text": "I can't knit, cats can't write, fish can't blink...\n\n... pigs can't fly!\n\nDogs can't dance, ants can't read, crows can't sing...\n\n... monkeys can't cook!\n\nBut, monkeys can swing!\n\nCrows can caw... ants can bite...\n\ndogs can bark!\n\nPigs can eat, fish can swim, cats can jump...\n\nand I can read!",
@@ -326,53 +377,7 @@
    }
   },
   {
-   "id": "fs-sw-0036-p1-v1",
-   "step": 0.75,
-   "title": "What Does Anu See?",
-   "text": "Anu loves to look at things,\n\nbig things and small.\n\nHouses on hills,\n\nants on a wall.\n\nThings in the kitchen,\n\nthings on the shelf.\n\nThings in the garden,\n\nthings on herself.\n\nAnu sees patterns\n\nand shapes everywhere,\n\nnothing at all can escape her stare!\n\nSpots on a ladybird,\n\ncircles in trees,\n\nshapes made by people,\n\nshapes made by bees.",
-   "wordCount": 60,
-   "sha": "798bbfc3ebdca193",
-   "levels": {
-    "grade": 0.7,
-    "fp": "D",
-    "lexile": "BR",
-    "atos": "0.7",
-    "dra": "3"
-   },
-   "readability": {
-    "words": 60,
-    "sentences": 15,
-    "perSentence": 4,
-    "syllablesPerWord": 1.22,
-    "unfamiliar": 15,
-    "fk": 0.3,
-    "spache": 2.37
-   },
-   "credits": {
-    "book": "What Does Anu See?",
-    "bookId": "sw-0036",
-    "author": [
-     "Lavanya Karthik"
-    ],
-    "illustration": [
-     "Lavanya Karthik"
-    ],
-    "translation": [],
-    "publisher": "Pratham Books",
-    "platform": "StoryWeaver",
-    "license": "cc-by-4.0",
-    "licenseName": "CC BY 4.0",
-    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "sourceUrl": "https://storyweaver.org.in/stories/169-what-does-anu-see",
-    "pages": [
-     1,
-     4
-    ],
-    "adapted": true
-   }
-  },
-  {
-   "id": "fs-sw-0007-p1-v1",
+   "id": "fs-sw-0007-p1-v2",
    "step": 1,
    "title": "Listen to My Body",
    "text": "Today I am not going to school.\n\nIt is a holiday!\n\nToday I am not going to watch TV.\n\nThere is no electricity anyway.\n\nWhat am I going to do?\n\nToday I am going to listen to my body!\n\nFirst, I have to be quiet. Very quiet.\n\nSo that I can listen to my own body.",
@@ -418,12 +423,12 @@
    }
   },
   {
-   "id": "fs-sw-0014-p1-v1",
+   "id": "fs-sw-0038-p1-v2",
    "step": 1,
-   "title": "I Want That One!",
-   "text": "It was a holiday for Amma. She was reading a book. Anil had a holiday too. He wanted to do.... SOMETHING!\n\n“Amma, I want to see what is in that blue box!” said Anil.\n\n“Later, Anil,” said Amma.\n\nAnil put a stool over a chair. He climbed up to get the box down.",
-   "wordCount": 53,
-   "sha": "3158fca788c80773",
+   "title": "My Balwadi",
+   "text": "This is my school. It is called the balwadi.\n\nMy brother Matt and I go to the balwadi.\n\nIt is a small school for little children like us.\n\nWe leave our shoes and slippers by the door.\n\nEveryone puts their shoes or slippers in a line.\n\nIt looks good that way.\n\nWe leave our tiffin boxes near the wall.",
+   "wordCount": 59,
+   "sha": "f89762458d8ccb3d",
    "levels": {
     "grade": 1,
     "fp": "E",
@@ -432,44 +437,47 @@
     "dra": "4"
    },
    "readability": {
-    "words": 53,
-    "sentences": 10,
-    "perSentence": 5.3,
-    "syllablesPerWord": 1.3,
-    "unfamiliar": 9.4,
-    "fk": 1.8,
-    "spache": 2.07
+    "words": 59,
+    "sentences": 8,
+    "perSentence": 7.4,
+    "syllablesPerWord": 1.22,
+    "unfamiliar": 6.8,
+    "fk": 1.7,
+    "spache": 2.11
    },
    "credits": {
-    "book": "I Want That One!",
-    "bookId": "sw-0014",
+    "book": "My Balwadi",
+    "bookId": "sw-0038",
     "author": [
-     "Mala Kumar"
+     "Rukmini Banerji"
     ],
     "illustration": [
-     "Soumya Menon"
+     "Sheetal Thapa"
     ],
-    "translation": [],
+    "translation": [
+     "Madhav Chavan"
+    ],
     "publisher": "Pratham Books",
     "platform": "StoryWeaver",
     "license": "cc-by-4.0",
     "licenseName": "CC BY 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "sourceUrl": "https://storyweaver.org.in/stories/82-i-want-that-one",
+    "sourceUrl": "https://storyweaver.org.in/stories/177-hamaari-balwadi",
     "pages": [
      1,
-     2
+     4
     ],
-    "adapted": true
+    "adapted": true,
+    "namesChanged": true
    }
   },
   {
-   "id": "fs-sw-0003-p1-v1",
+   "id": "fs-sw-0003-p1-v2",
    "step": 1.15,
-   "title": "Vayu, the Wind",
-   "text": "Everytime I finish my hot, hot bath,\n\nMy wet body feels so cool, cool cool.\n\nWho makes that happen?\n\nVayu the Wind!\n\nThe milk in my cup is too hot, too hot.\n\nBut soon it is ready for me to gulp.\n\nWho makes that happen?\n\nVayu the Wind!",
+   "title": "Wendy, the Wind",
+   "text": "Everytime I finish my hot, hot bath,\n\nMy wet body feels so cool, cool cool.\n\nWho makes that happen?\n\nWendy the Wind!\n\nThe milk in my cup is too hot, too hot.\n\nBut soon it is ready for me to gulp.\n\nWho makes that happen?\n\nWendy the Wind!",
    "wordCount": 48,
-   "sha": "bc6530d7e3986200",
+   "sha": "ed03ae4cc37cc230",
    "levels": {
     "grade": 1.1,
     "fp": "F",
@@ -508,16 +516,17 @@
      1,
      2
     ],
-    "adapted": true
+    "adapted": true,
+    "namesChanged": true
    }
   },
   {
-   "id": "fs-sw-0038-p1-v1",
+   "id": "fs-sw-0047-p1-v2",
    "step": 1.15,
-   "title": "My Balwadi",
-   "text": "This is my school. It is called the balwadi.\n\nMy brother Mannu and I go to the balwadi.\n\nIt is a small school for little children like us.\n\nWe leave our shoes and slippers by the door.\n\nEveryone puts their shoes or slippers in a line.\n\nIt looks good that way.",
-   "wordCount": 51,
-   "sha": "89ed10927e4416be",
+   "title": "Bella and Bubbly",
+   "text": "Bella loves to play with butterflies...\n\n...and with birds.\n\nShe loves to play with paper boats.\n\nShe also likes to make sand castles.\n\nWhen Bella goes back home,\n\nher mother asks her to clean up.\n\nBut she refuses.\n\n\"I hate soaps!\" she screams.",
+   "wordCount": 43,
+   "sha": "c50a7dd9bb404716",
    "levels": {
     "grade": 1.1,
     "fp": "F",
@@ -526,46 +535,45 @@
     "dra": "6"
    },
    "readability": {
-    "words": 51,
-    "sentences": 7,
-    "perSentence": 7.3,
-    "syllablesPerWord": 1.25,
-    "unfamiliar": 5.9,
-    "fk": 2.1,
-    "spache": 2.02
+    "words": 43,
+    "sentences": 9,
+    "perSentence": 4.8,
+    "syllablesPerWord": 1.21,
+    "unfamiliar": 16.3,
+    "fk": 0.5,
+    "spache": 2.57
    },
    "credits": {
-    "book": "My Balwadi",
-    "bookId": "sw-0038",
+    "book": "Bunty and Bubbly",
+    "bookId": "sw-0047",
     "author": [
-     "Rukmini Banerji"
+     "Sorit Gupto"
     ],
     "illustration": [
-     "Sheetal Thapa"
+     "Sorit Gupto"
     ],
-    "translation": [
-     "Madhav Chavan"
-    ],
+    "translation": [],
     "publisher": "Pratham Books",
     "platform": "StoryWeaver",
     "license": "cc-by-4.0",
     "licenseName": "CC BY 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "sourceUrl": "https://storyweaver.org.in/stories/177-hamaari-balwadi",
+    "sourceUrl": "https://storyweaver.org.in/stories/202-bunty-and-bubbly",
     "pages": [
      1,
-     3
+     6
     ],
-    "adapted": true
+    "adapted": true,
+    "namesChanged": true
    }
   },
   {
-   "id": "fs-sw-0053-p1-v1",
+   "id": "fs-sw-0053-p1-v2",
    "step": 1.3,
    "title": "The Moon and The Cap",
-   "text": "All of us went to the Dasara fair.\n\nPapa bought Chintu fancy glasses. Mother bought me a bright blue cap. The baby got sugar candy.\n\nOn the way home, a very strong wind came.\n\nIt blew my cap away.\n\nMy cap got stuck on a branch of the old Pipal tree.\n\nI cried a lot.",
+   "text": "All of us went to the Dasara fair.\n\nPapa bought Charlie fancy glasses. Mother bought me a bright blue cap. The baby got sugar candy.\n\nOn the way home, a very strong wind came.\n\nIt blew my cap away.\n\nMy cap got stuck on a branch of the old Pipal tree.\n\nI cried a lot.",
    "wordCount": 55,
-   "sha": "e4ced4efe8e83bdd",
+   "sha": "cc9534892dd8a075",
    "levels": {
     "grade": 1.3,
     "fp": "G",
@@ -602,16 +610,17 @@
      1,
      5
     ],
-    "adapted": true
+    "adapted": true,
+    "namesChanged": true
    }
   },
   {
-   "id": "fs-sw-0063-p1-v1",
+   "id": "fs-sw-0063-p1-v2",
    "step": 1.3,
    "title": "Playtime",
-   "text": "The little elephant's name was Golu. He was as round as a drum. The little rabbit was called Chhotu. He looked like a ball of cotton.\n\nThey played together.\n\nOne day, Golu said, “Let's play a new game today.”\n\n“You sit down. I'll land on your back in one flying leap,” said Chhotu. Golu sat down. Chhotu took a mighty leap.\n\nThump! He landed on Golu's back.",
-   "wordCount": 67,
-   "sha": "cd6b3e64961d51d0",
+   "text": "The little elephant's name was Gus. He was as round as a drum. The little rabbit was called Toby. He looked like a ball of cotton.\n\nThey played together.\n\nOne day, Gus said, “Let's play a new game today.”\n\n“You sit down. I'll land on your back in one flying leap,” said Toby. Gus sat down. Toby took a mighty leap.",
+   "wordCount": 61,
+   "sha": "b33eb70e17ee39c9",
    "levels": {
     "grade": 1.3,
     "fp": "G",
@@ -620,13 +629,13 @@
     "dra": "8"
    },
    "readability": {
-    "words": 67,
-    "sentences": 12,
-    "perSentence": 5.6,
-    "syllablesPerWord": 1.28,
-    "unfamiliar": 11.9,
-    "fk": 1.7,
-    "spache": 2.31
+    "words": 61,
+    "sentences": 10,
+    "perSentence": 6.1,
+    "syllablesPerWord": 1.25,
+    "unfamiliar": 11.5,
+    "fk": 1.5,
+    "spache": 2.34
    },
    "credits": {
     "book": "Playtime",
@@ -648,18 +657,19 @@
     "sourceUrl": "https://storyweaver.org.in/stories/335-khel-khel-mein",
     "pages": [
      1,
-     4
+     3
     ],
-    "adapted": true
+    "adapted": true,
+    "namesChanged": true
    }
   },
   {
-   "id": "fs-sw-0005-p1-v1",
+   "id": "fs-sw-0005-p1-v2",
    "step": 1.45,
    "title": "Not Now, Not Now!",
-   "text": "I asked Ajji, “May I please have some laddoos?”\n\n“Not now, beta, maybe tomorrow.”\n\nBut I did not want to wait till tomorrow.\n\nI asked Ajja, “May I go out to play with my friends?”\n\n“Not now, beta. Maybe after your nap?”But I did not want to wait till after my nap.\n\nI asked Ma, “May I wear these new clothes?”\n\n“Not now, beta, you can wear them when we go out.”",
+   "text": "I asked Grandma, “May I please have some laddoos?”\n\n“Not now, beta, maybe tomorrow.”\n\nBut I did not want to wait till tomorrow.\n\nI asked Grandpa, “May I go out to play with my friends?”\n\n“Not now, beta. Maybe after your nap?”But I did not want to wait till after my nap.\n\nI asked Mom, “May I wear these new clothes?”\n\n“Not now, beta, you can wear them when we go out.”",
    "wordCount": 72,
-   "sha": "740008ed18358aa0",
+   "sha": "a9a478f6c883169c",
    "levels": {
     "grade": 1.5,
     "fp": "H",
@@ -696,57 +706,60 @@
      1,
      3
     ],
-    "adapted": true
+    "adapted": true,
+    "namesChanged": true
    }
   },
   {
-   "id": "fs-sw-0047-p1-v1",
+   "id": "fs-sw-0101-p1-v2",
    "step": 1.45,
-   "title": "Bunty and Bubbly",
-   "text": "Bunty loves to play with butterflies...\n\n...and with birds.\n\nShe loves to play with paper boats.\n\nShe also likes to make sand castles.\n\nWhen Bunty goes back home,\n\nher mother asks her to clean up.\n\nBut she refuses.\n\n\"I hate soaps!\" she screams.\n\nOne night, she has a dream.\n\nThe germs are all around her castle, and are attacking her.",
-   "wordCount": 60,
-   "sha": "666d9dd26ee7e920",
+   "title": "Flying High",
+   "text": "Mother's song was soft and sweet.\n\nChandu was listening to it. Chandu fell asleep.\n\nIn his dream, he was flying.\n\nFlying, flying into a garden. Look! A butterfly, so pretty.\n\nThe butterfly said, “Well, hello! How are you?”\n\n“Fine, thank you,” Chandu replied.\n\nChandu flew a bit higher. Flying, flying. He flew into a sparrow.",
+   "wordCount": 55,
+   "sha": "0f5192b6cd558c0f",
    "levels": {
-    "grade": 1.5,
+    "grade": 1.4,
     "fp": "H",
-    "lexile": "400L",
-    "atos": "1.5",
+    "lexile": "380L",
+    "atos": "1.4",
     "dra": "10"
    },
    "readability": {
-    "words": 60,
-    "sentences": 11,
-    "perSentence": 5.5,
-    "syllablesPerWord": 1.22,
-    "unfamiliar": 16.7,
-    "fk": 0.9,
-    "spache": 2.69
+    "words": 55,
+    "sentences": 13,
+    "perSentence": 4.2,
+    "syllablesPerWord": 1.36,
+    "unfamiliar": 12.7,
+    "fk": 2.2,
+    "spache": 2.21
    },
    "credits": {
-    "book": "Bunty and Bubbly",
-    "bookId": "sw-0047",
+    "book": "Flying High",
+    "bookId": "sw-0101",
     "author": [
-     "Sorit Gupto"
+     "Vidya Tiware"
     ],
     "illustration": [
-     "Sorit Gupto"
+     "Rijuta Ghate"
     ],
-    "translation": [],
+    "translation": [
+     "Rohini Nilekani"
+    ],
     "publisher": "Pratham Books",
     "platform": "StoryWeaver",
     "license": "cc-by-4.0",
     "licenseName": "CC BY 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "sourceUrl": "https://storyweaver.org.in/stories/202-bunty-and-bubbly",
+    "sourceUrl": "https://storyweaver.org.in/stories/838-tarangat-tarangat",
     "pages": [
      1,
-     7
+     3
     ],
     "adapted": true
    }
   },
   {
-   "id": "fs-sw-0048-p1-v1",
+   "id": "fs-sw-0048-p1-v2",
    "step": 1.6,
    "title": "My Home",
    "text": "This is my home.\n\nI live here with my whole family.\n\nWe take off our shoes and chappals here.\n\nThis is where we wash our face and hands.\n\nI hang my clothes on the hook.\n\nMy grandfather keeps his stick in the corner.\n\nWe also keep our mats there.\n\nMy father keeps his motorcycle outside.",
@@ -794,12 +807,12 @@
    }
   },
   {
-   "id": "fs-sw-0127-p1-v1",
+   "id": "fs-sw-0112-p1-v2",
    "step": 1.6,
-   "title": "Clean Cat",
-   "text": "This is my house. Ma, Pa and Cheena also live here.\n\nThe best chair in the house is for me. But sitting on the lap is even better, isn't it?\n\nCheena is my best friend. I wait for her to return from school.\n\nI keep myself clean without water. I do not need a bath like Tommy.\n\nShhh... don't tell anyone that I am hiding here.",
-   "wordCount": 66,
-   "sha": "7dc49ec7188d5fc2",
+   "title": "Finn's Funny Chappals",
+   "text": "Finn is always late. Or not where he is supposed to be.\n\n“Why does your teacher say you're always late for school, Finn?” asks his father. “You leave home quite early.”\n\n“I can't help it, Dad,” Finn says.\n\nHis mother wants to know why he is sitting in front of the TV every evening instead of playing with the other children.\n\n“I can't help it, Mom,” says Finn.",
+   "wordCount": 68,
+   "sha": "cd5c825d704fea78",
    "levels": {
     "grade": 1.6,
     "fp": "I",
@@ -808,22 +821,22 @@
     "dra": "12"
    },
    "readability": {
-    "words": 66,
-    "sentences": 10,
-    "perSentence": 6.6,
-    "syllablesPerWord": 1.2,
-    "unfamiliar": 15.2,
-    "fk": 1.1,
-    "spache": 2.7
+    "words": 68,
+    "sentences": 8,
+    "perSentence": 8.5,
+    "syllablesPerWord": 1.24,
+    "unfamiliar": 7.4,
+    "fk": 2.3,
+    "spache": 2.29
    },
    "credits": {
-    "book": "Clean Cat",
-    "bookId": "sw-0127",
+    "book": "Phani's Funny Chappals",
+    "bookId": "sw-0112",
     "author": [
-     "Kanchan Bannerjee"
+     "Sridala Swami"
     ],
     "illustration": [
-     "Deepa Balsavar"
+     "Sanjay Sarkar"
     ],
     "translation": [],
     "publisher": "Pratham Books",
@@ -831,16 +844,17 @@
     "license": "cc-by-4.0",
     "licenseName": "CC BY 4.0",
     "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
-    "sourceUrl": "https://storyweaver.org.in/stories/1057-clean-cat",
+    "sourceUrl": "https://storyweaver.org.in/stories/952-phani-s-funny-chappals",
     "pages": [
      1,
-     5
+     2
     ],
-    "adapted": true
+    "adapted": true,
+    "namesChanged": true
    }
   },
   {
-   "id": "fs-sw-0001-p1-v1",
+   "id": "fs-sw-0001-p1-v2",
    "step": 1.8,
    "title": "Smile Please!",
    "text": "A fawn was racing in the forest.\n\nHe was ahead of the rabbit.\n\nHe was ahead of the elephant.\n\nHe leapt and cleared the stream.\n\nHe ran past the crumbling wall.\n\nThere was a large boulder on the grassy plain. He stumbled and fell down.\n\nHe burst into tears.\n\nThe monkey massaged his leg. Tears flowed from the fawn's eyes.\n\nBrother Bear picked him up. The fawn didn't stop crying.\n\nHis mother came. She said, “Look, we'll beat up this bad boulder!”",
@@ -888,6 +902,2604 @@
    }
   },
   {
+   "id": "fs-sw-0119-p1-v2",
+   "step": 1.8,
+   "title": "Mister Muscles Plays Cricket",
+   "text": "Mister Muscles exercised every day.\n\nOne day, he wanted to be a player. He went to the field and said to the children, “I want to play with you.”\n\nThe children were scared of him. So they could not say no to him!\n\nWhen Brutus kicked the ball it almost burst. When he kicked it again, the goalkeeper went flying!\n\nThe children did not know what to do.\n\nGabe said, “Mister Muscles, let us play cricket.”\n\nMister Muscles said, “Yes, but I will bat first.”",
+   "wordCount": 85,
+   "sha": "a124a59ee7c92394",
+   "levels": {
+    "grade": 1.8,
+    "fp": "J",
+    "lexile": "460L",
+    "atos": "1.8",
+    "dra": "14"
+   },
+   "readability": {
+    "words": 85,
+    "sentences": 10,
+    "perSentence": 8.5,
+    "syllablesPerWord": 1.24,
+    "unfamiliar": 9.4,
+    "fk": 2.3,
+    "spache": 2.46
+   },
+   "credits": {
+    "book": "Pehelwaan ji Plays Cricket",
+    "bookId": "sw-0119",
+    "author": [
+     "Sanjiv Jaiswal 'Sanjay'"
+    ],
+    "illustration": [
+     "Ajit Narayan"
+    ],
+    "translation": [
+     "Manisha Chaudhry"
+    ],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/996-pehalwan-ji-ka-khel",
+    "pages": [
+     1,
+     5
+    ],
+    "adapted": true,
+    "namesChanged": true
+   }
+  },
+  {
+   "id": "fs-sw-0174-p1-v2",
+   "step": 2,
+   "title": "My Friend Trace Roger the robot!",
+   "text": "It was a rainy Sunday evening. My mom did not let me go outside. I was told to do my homework. I sat sadly and wondered about my boring life. Get up in the morning, do your homework, go to your classes, eat food and sleep! Nothing was exciting or new. Then abruptly the bell rang. I went to see who it was. It was dad as expected. I went to the store room to find something fun. And you know what!!! I found a broken robot!",
+   "wordCount": 87,
+   "sha": "46bc2346822505d0",
+   "levels": {
+    "grade": 2,
+    "fp": "K",
+    "lexile": "500L",
+    "atos": "2.0",
+    "dra": "18"
+   },
+   "readability": {
+    "words": 87,
+    "sentences": 12,
+    "perSentence": 7.3,
+    "syllablesPerWord": 1.28,
+    "unfamiliar": 12.6,
+    "fk": 2.3,
+    "spache": 2.57
+   },
+   "credits": {
+    "book": "My Friend Trace Roger the robot!",
+    "bookId": "sw-0174",
+    "author": [
+     "Baani Pahwa"
+    ],
+    "illustration": [
+     "Nirvaan Pahwa",
+     "Greystroke",
+     "Vibhash Pandey",
+     "Ruchi Shah"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/1974-my-friend-trace-roger-the-robot",
+    "pages": [
+     1,
+     1
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-sw-0185-p1-v2",
+   "step": 2,
+   "title": "The Surprise",
+   "text": "There were two girls called Sara and Zara. They were twins. They both longed for a merry-go-round because they didn't have one at home. Merry-go-rounds were lots of fun and enjoyable.\n\nThe next day when they were going to school Zara saw something. She went closer to it. She realised that it was a poster. She called Sara and they looked at it. It said there would be a circus with a playground.",
+   "wordCount": 73,
+   "sha": "aec0842621c922ac",
+   "levels": {
+    "grade": 2,
+    "fp": "K",
+    "lexile": "500L",
+    "atos": "2.0",
+    "dra": "18"
+   },
+   "readability": {
+    "words": 77,
+    "sentences": 9,
+    "perSentence": 8.6,
+    "syllablesPerWord": 1.25,
+    "unfamiliar": 10.4,
+    "fk": 2.5,
+    "spache": 2.55
+   },
+   "credits": {
+    "book": "The Surprise",
+    "bookId": "sw-0185",
+    "author": [
+     "Ad Sarin"
+    ],
+    "illustration": [
+     "Ad Sarin"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/2113-the-surprise",
+    "pages": [
+     1,
+     2
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-sw-0008-p1-v2",
+   "step": 2.3,
+   "title": "\"My fish!\" \"No, my fish!\"",
+   "text": "Kevin woke up early one morning.“It is time to catch some fish,” he said yawning.\n\nHe met Cody on the way to the pond. They were best friends who played all day long.\n\nMolly saw them marching with their fishing rods.\n\n“We are going to the pond to catch fish. Come along Molly, if you wish.”\n\nLittle Molly thought for sometime. “Please don't do that,” she said, “without water, the fish will die.”\n\nThey did not listen to what Molly had to say. They headed to the pond straight away.",
+   "wordCount": 90,
+   "sha": "a7b1f928b7667108",
+   "levels": {
+    "grade": 2.3,
+    "fp": "L",
+    "lexile": "550L",
+    "atos": "2.3",
+    "dra": "20"
+   },
+   "readability": {
+    "words": 91,
+    "sentences": 10,
+    "perSentence": 9.1,
+    "syllablesPerWord": 1.22,
+    "unfamiliar": 12.1,
+    "fk": 2.4,
+    "spache": 2.75
+   },
+   "credits": {
+    "book": "\"My fish!\" \"No, my fish!\"",
+    "bookId": "sw-0008",
+    "author": [
+     "Suraj J Menon"
+    ],
+    "illustration": [
+     "Soumya Menon"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/49-my-fish-no-my-fish",
+    "pages": [
+     1,
+     5
+    ],
+    "adapted": true,
+    "namesChanged": true
+   }
+  },
+  {
+   "id": "fs-sw-0010-p1-v2",
+   "step": 2.3,
+   "title": "Mister Muscles",
+   "text": "Mister Muscles!\n\nHe drinks ten litres of milk everyday.\n\nHe eats fifty rotis.\n\nHe lifts weights of a hundred kilos.\n\nHe walks with a swagger.\n\nHe orders all the children about.\n\nOne day, Gabe said, “Will you wrestle with me?”\n\nMister Muscles laughed. And then agreed.\n\nBoth of them slapped their thighs!\n\nMister Muscles caught hold of Gabe.\n\nGabe tickled him in the stomach.\n\nHee...Heee...Heeee... Mister Muscles jumped!\n\nAs Gabe tickled him, Mister Muscles began to dance.",
+   "wordCount": 77,
+   "sha": "0fe443926f1a63d3",
+   "levels": {
+    "grade": 2.3,
+    "fp": "L",
+    "lexile": "550L",
+    "atos": "2.3",
+    "dra": "20"
+   },
+   "readability": {
+    "words": 79,
+    "sentences": 15,
+    "perSentence": 5.3,
+    "syllablesPerWord": 1.35,
+    "unfamiliar": 17.7,
+    "fk": 2.4,
+    "spache": 2.75
+   },
+   "credits": {
+    "book": "Pehelwaan Ji",
+    "bookId": "sw-0010",
+    "author": [
+     "Sanjiv Jaiswal 'Sanjay'"
+    ],
+    "illustration": [
+     "Ajit Narayan"
+    ],
+    "translation": [
+     "Manisha Chaudhry"
+    ],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/60-pehelwaan-ji",
+    "pages": [
+     1,
+     13
+    ],
+    "adapted": true,
+    "namesChanged": true
+   }
+  },
+  {
+   "id": "fs-sw-0017-p1-v2",
+   "step": 2.6,
+   "title": "Peacocks and Pakodas!",
+   "text": "I can see big, black clouds in the sky and I can hear BADABOOM, the roll of thunder.\n\nThe monsoon is here. It is called Varsha Ritu in Sanskrit. I love the smell of wet earth. After a long hot summer, the soil also loves the first raindrops I think.\n\nThe rain makes beautiful patterns on the ground. My uncle has kept big drums in some places to save rain water. The rain water from the terrace comes and falls into these drums. So I call them waterfalls!",
+   "wordCount": 88,
+   "sha": "04f6ad449d177cb1",
+   "levels": {
+    "grade": 2.6,
+    "fp": "M",
+    "lexile": "590L",
+    "atos": "2.6",
+    "dra": "24"
+   },
+   "readability": {
+    "words": 88,
+    "sentences": 9,
+    "perSentence": 9.8,
+    "syllablesPerWord": 1.26,
+    "unfamiliar": 10.2,
+    "fk": 3.1,
+    "spache": 2.68
+   },
+   "credits": {
+    "book": "Peacocks and Pakodas!",
+    "bookId": "sw-0017",
+    "author": [
+     "Mala Kumar",
+     "Manisha Chaudhry"
+    ],
+    "illustration": [
+     "Priya Kuriyan"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/89-peacocks-and-pakodas",
+    "pages": [
+     1,
+     2
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-sw-0034-p1-v2",
+   "step": 2.6,
+   "title": "Leo Goes to the Circus",
+   "text": "Grandma and Grandpa take Leo to see Jumbo-Bumbo Circus.\n\n“This is going to be fun!” he tells them. Leo is happy to see the tightrope walkers, the acrobats, the jugglers, and the funny red-nosed clown.\n\n“Wow!” says Leo, again and again.\n\nThat night Leo dreams of having his own circus. Next morning he invites Mummy, Daddy, Grandma and Grandpa to ‘Leo Circus'. Leo the tightrope walker, plans to walk on a high rope.\n\n“This might be unsafe Leo. You may fall down,” warns Mummy.",
+   "wordCount": 84,
+   "sha": "0a30a4a9178499f3",
+   "levels": {
+    "grade": 2.6,
+    "fp": "M",
+    "lexile": "590L",
+    "atos": "2.6",
+    "dra": "24"
+   },
+   "readability": {
+    "words": 86,
+    "sentences": 11,
+    "perSentence": 7.8,
+    "syllablesPerWord": 1.31,
+    "unfamiliar": 14,
+    "fk": 3,
+    "spache": 2.75
+   },
+   "credits": {
+    "book": "Veeru Goes to the Circus",
+    "bookId": "sw-0034",
+    "author": [
+     "Richa Ingle Deo"
+    ],
+    "illustration": [
+     "Reshma Barve"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/163-veeru-goes-to-the-circus",
+    "pages": [
+     1,
+     2
+    ],
+    "adapted": true,
+    "namesChanged": true
+   }
+  },
+  {
+   "id": "fs-sw-0120-p1-v2",
+   "step": 3,
+   "title": "Anna's Thumb",
+   "text": "Anna's most favorite thing in the world is her thumb. She loves her round, thick and blobby thumb as it sits in her mouth. She sucks it in bed, she sucks it in class and she sucks it on the swing. She sucks it all the time!\n\nHer parents don't like it much and are always saying, ‘Your thumb smells', ‘Anna stop!', ‘Anna don't!'\n\nAnna is at the zoo today. Her parents do not look at her thumb since they are busy looking at the animals.",
+   "wordCount": 86,
+   "sha": "27c867420a9bbdbc",
+   "levels": {
+    "grade": 3,
+    "fp": "N",
+    "lexile": "650L",
+    "atos": "3.0",
+    "dra": "30"
+   },
+   "readability": {
+    "words": 86,
+    "sentences": 7,
+    "perSentence": 12.3,
+    "syllablesPerWord": 1.19,
+    "unfamiliar": 9.3,
+    "fk": 3.2,
+    "spache": 2.91
+   },
+   "credits": {
+    "book": "Anaya's Thumb",
+    "bookId": "sw-0120",
+    "author": [
+     "Natasha Sharma"
+    ],
+    "illustration": [
+     "Ruchi Shah"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/1002-anaya-s-thumb",
+    "pages": [
+     1,
+     2
+    ],
+    "adapted": true,
+    "namesChanged": true
+   }
+  },
+  {
+   "id": "fs-sw-0148-p1-v2",
+   "step": 3,
+   "title": "BooBoo sings for Henry",
+   "text": "One day Henry wanted to play. Henry is a small baby and cannot talk. So he started crying. His Mommy heard him cry and thought of something to make Henry laugh. So she called the BooBoo Bear!\n\nThe BooBoo bear was a jolly golly lolly-loving bear! So Henry's Mommy gave him a lolly and asked him to meet Henry. BooBoo laughed and went to meet little Henry! He carried MushyMushy, his pet mushroom with him.\n\n\"VIHAAN, look!\" said BooBoo. \"Meet my lushy wushy MushyMushy!\" BooBoo threw MushyMushy in the air as Henry looked.\n\nBoinggggg! Zoinnggggg!",
+   "wordCount": 95,
+   "sha": "9e1399af066fe6d6",
+   "levels": {
+    "grade": 3,
+    "fp": "N",
+    "lexile": "650L",
+    "atos": "3.0",
+    "dra": "30"
+   },
+   "readability": {
+    "words": 96,
+    "sentences": 15,
+    "perSentence": 6.4,
+    "syllablesPerWord": 1.41,
+    "unfamiliar": 15.6,
+    "fk": 3.5,
+    "spache": 2.71
+   },
+   "credits": {
+    "book": "BooBoo sings for Vihaan",
+    "bookId": "sw-0148",
+    "author": [
+     "Surekha Pillai"
+    ],
+    "illustration": [
+     "Jithin Jacob"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/1583-booboo-sings-for-vihaan",
+    "pages": [
+     1,
+     4
+    ],
+    "adapted": true,
+    "namesChanged": true
+   }
+  },
+  {
+   "id": "fs-sw-0257-p1-v2",
+   "step": 3.3,
+   "title": "Nina Plays With the Butterflies",
+   "text": "Once upon a time, there was a girl called Nina. She loved butterflies a lot. One day, Nina saw a lot of butterflies sitting on a flower bush. She wanted to touch and see them. So she ran but the butterflies flew away and she came back sadly.\n\nThe next day, Nina again went to the flower bush to see the butterflies. But when the butterflies came Nina's mother called her and she couldn't see them.\n\nAfter a while, Nina came back to the flower bush but it started raining. She waited and waited and waited for a long time.",
+   "wordCount": 100,
+   "sha": "30d23f3cba1a6968",
+   "levels": {
+    "grade": 3.3,
+    "fp": "O",
+    "lexile": "680L",
+    "atos": "3.3",
+    "dra": "34"
+   },
+   "readability": {
+    "words": 100,
+    "sentences": 9,
+    "perSentence": 11.1,
+    "syllablesPerWord": 1.29,
+    "unfamiliar": 5,
+    "fk": 4,
+    "spache": 2.41
+   },
+   "credits": {
+    "book": "Nina Plays With the Butterflies",
+    "bookId": "sw-0257",
+    "author": [
+     "Adhvika Deepak"
+    ],
+    "illustration": [
+     "Herminder Ohri",
+     "Sorit Gupto",
+     "Priya Kuriyan",
+     "Sanjay Sarkar",
+     "Preeti Krishnamurthy"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/2953-nina-plays-with-the-butterflies",
+    "pages": [
+     1,
+     3
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-sw-0332-p1-v2",
+   "step": 3.3,
+   "title": "Oh the Way We Ran, in the Fish Rain",
+   "text": "Dark clouds gathered over the hills as Akira was leaving home on a windy day.\n\n\"Don't forget to get our umbrella from Gary's shop. It looks like it's going to rain,\" said Akira's father. But just as Akira and Zero - her pet cat - started to walk towards the rusty old bridge, it began to rain...\n\n... FISH!\n\nAn endless stream of fish was falling from the sky.\n\nThin fish, fat fish, blue fish, golden fish, upside down fish, slanting fish - oh, hundreds and hundreds of falling fish!\n\nBut Akira couldn't be late. So they ran and ran, in the fish rain.\n\nAcross Ken's fields they sprang, with the wind howling in their ears and a strong fishy smell tickling their noses.\n\nBut they couldn't be late. So they ran and ran, in the fish rain...",
+   "wordCount": 134,
+   "sha": "61469f0cadd52c47",
+   "levels": {
+    "grade": 3.3,
+    "fp": "O",
+    "lexile": "680L",
+    "atos": "3.3",
+    "dra": "34"
+   },
+   "readability": {
+    "words": 134,
+    "sentences": 12,
+    "perSentence": 11.2,
+    "syllablesPerWord": 1.25,
+    "unfamiliar": 11.9,
+    "fk": 3.5,
+    "spache": 2.99
+   },
+   "credits": {
+    "book": "Oh the Way We Ran, in the Fish Rain",
+    "bookId": "sw-0332",
+    "author": [
+     "Yamini"
+    ],
+    "illustration": [
+     "Manjari Chakravarti"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/3979-oh-the-way-we-ran-in-the-fish-rain",
+    "pages": [
+     1,
+     3
+    ],
+    "adapted": true,
+    "namesChanged": true
+   }
+  },
+  {
+   "id": "fs-sw-0096-p1-v2",
+   "step": 3.6,
+   "title": "Sarah Goes Shopping",
+   "text": "Mom had just begun to make some halwa for Sarah's birthday when she found that there was no sooji.\n\n“Will you please run down to that shop and buy some sooji, dear?” said Mom pointing to the shop at the corner of the street, and gave her some money.\n\n“Here are twelve rupees. Ask for half a kilo of sooji. Take Rusty with you, and don't talk to any strangers on the way,” she said.\n\n“And don't go climbing trees,” she added as Sarah set out with Rusty to buy half a kilo of sooji.\n\nIt was a pleasant February day. Sarah sang, “Tra la la la la,” as she skipped along.",
+   "wordCount": 112,
+   "sha": "12a26f1e4cca8d93",
+   "levels": {
+    "grade": 3.6,
+    "fp": "P",
+    "lexile": "710L",
+    "atos": "3.6",
+    "dra": "38"
+   },
+   "readability": {
+    "words": 112,
+    "sentences": 9,
+    "perSentence": 12.4,
+    "syllablesPerWord": 1.21,
+    "unfamiliar": 12.5,
+    "fk": 3.6,
+    "spache": 3.19
+   },
+   "credits": {
+    "book": "Samira Goes Shopping",
+    "bookId": "sw-0096",
+    "author": [
+     "Bharati Jagannathan"
+    ],
+    "illustration": [
+     "Preeti Krishnamurthy"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/776-samira-goes-shopping",
+    "pages": [
+     1,
+     2
+    ],
+    "adapted": true,
+    "namesChanged": true
+   }
+  },
+  {
+   "id": "fs-sw-0135-p1-v2",
+   "step": 3.6,
+   "title": "Singing in the Rain",
+   "text": "Uncle Steve lived in a village called Brookfield. Brookfield was famous all over Rajasthan for its singers. No celebration was complete without Uncle Steve's sweet songs.\n\nToday he had been invited to village Lakeview.\n\nUncle Steve twirled his big moustache and set off.\n\nHe was singing raag Malhar.\n\n... Come to me o rolling clouds...\n\nSuddenly, he heard, dhupp dhupp dhupp dhupp!\n\nWas someone giving a beat to his song?\n\nDanny, the dinosaur came running towards him. Uncle Steve was so happy to see him!\n\nYou don't get such a BIG listener every day!\n\n... Come to me o rolling clouds, shower me with lovely rain!\n\nUncle Steve and Danny sang a duet and did a little jig to keep time.\n\nThe clouds just had to listen to them!\n\nLightning flashed and the wind danced.",
+   "wordCount": 133,
+   "sha": "4644f3f3ef1fdd77",
+   "levels": {
+    "grade": 3.6,
+    "fp": "P",
+    "lexile": "710L",
+    "atos": "3.6",
+    "dra": "38"
+   },
+   "readability": {
+    "words": 133,
+    "sentences": 16,
+    "perSentence": 8.3,
+    "syllablesPerWord": 1.38,
+    "unfamiliar": 15,
+    "fk": 4,
+    "spache": 2.9
+   },
+   "credits": {
+    "book": "Singing in the Rain",
+    "bookId": "sw-0135",
+    "author": [
+     "Mala Kumar",
+     "Manisha Chaudhry"
+    ],
+    "illustration": [
+     "Rajiv Eipe"
+    ],
+    "translation": [
+     "Mala Kumar",
+     "Manisha Chaudhry"
+    ],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/1207-baarish-mein-kya-gaayein",
+    "pages": [
+     1,
+     5
+    ],
+    "adapted": true,
+    "namesChanged": true
+   }
+  },
+  {
+   "id": "fs-sw-0175-p1-v2",
+   "step": 4,
+   "title": "Don't get scared! Try!",
+   "text": "In the village of Greenwood, there lives a girl named Tina. She has a pet named Tofu. You will be thinking he is a dog or a cat, but no it is an elephant. She really loves it and her happiness is in Tofu's happiness. Tofu was very good at running and was faster than everyone in Greenwood. Faster than Mr. Parrot, Mr. Deer and even faster than Mr. Tiger.\n\nOne day, there was a running competition held in Riverside. Tofu asked Tina if he can participate in the competition and as expected she allowed. They both set off early in the morning.\n\nAs they reached Riverside, Tofu started practising hard. Tina encouraged him and told him to take rest. Tomorrow was a big day for Tofu. They felt very tired.\n\nTofu ate a hearty breakfast and set off with Tina.",
+   "wordCount": 141,
+   "sha": "69fb5ac3ea88fdb9",
+   "levels": {
+    "grade": 4,
+    "fp": "Q",
+    "lexile": "750L",
+    "atos": "4.0",
+    "dra": "40"
+   },
+   "readability": {
+    "words": 141,
+    "sentences": 17,
+    "perSentence": 8.3,
+    "syllablesPerWord": 1.42,
+    "unfamiliar": 11.3,
+    "fk": 4.4,
+    "spache": 2.59
+   },
+   "credits": {
+    "book": "Don't get scared! Try!",
+    "bookId": "sw-0175",
+    "author": [
+     "Varshini Vijay"
+    ],
+    "illustration": [
+     "Sanjay Sarkar",
+     "Helga Parekh"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/1982-don-t-get-scared-try",
+    "pages": [
+     1,
+     4
+    ],
+    "adapted": true,
+    "namesChanged": true
+   }
+  },
+  {
+   "id": "fs-sw-0432-p1-v2",
+   "step": 4,
+   "title": "Daddy's Mo",
+   "text": "Ella likes many things about Daddy. She likes the bright paper lanterns he makes, the crisp onion pakodas he fries and the cute tortoise he makes out of paper. Besides, he climbs the stairs with a hop, and wrestles with Uncle for fun. When guests come over, he always makes them laugh.\n\nElla likes all these things about Daddy.\n\nBut do you know what Ella likes most of all? Daddy's moustache!\n\nEvery morning as Daddy shaves, Ella sits by and watches him carefully.\n\nDaddy holds his tiny pair of scissors between his two fingers, and with a snip-snip-snip he trims his moustache. Ella says, “Now a little to the left...now a bit to the right...no no, Daddy! Don't make your moustache small! I won't talk to you if you do!”",
+   "wordCount": 130,
+   "sha": "48f4e1cf863a7d95",
+   "levels": {
+    "grade": 4,
+    "fp": "Q",
+    "lexile": "750L",
+    "atos": "4.0",
+    "dra": "40"
+   },
+   "readability": {
+    "words": 134,
+    "sentences": 12,
+    "perSentence": 11.2,
+    "syllablesPerWord": 1.3,
+    "unfamiliar": 15.7,
+    "fk": 4.1,
+    "spache": 3.3
+   },
+   "credits": {
+    "book": "Daddy's Mo",
+    "bookId": "sw-0432",
+    "author": [
+     "Madhuri Purandare"
+    ],
+    "illustration": [
+     "Madhuri Purandare"
+    ],
+    "translation": [
+     "Sai Keskar"
+    ],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/132-daddy-s-mo",
+    "pages": [
+     1,
+     2
+    ],
+    "adapted": true,
+    "namesChanged": true
+   }
+  },
+  {
+   "id": "fs-sw-0310-p1-v2",
+   "step": 4.3,
+   "title": "The Moon and the Stars",
+   "text": "The moon and the stars were very good friends. After Mr. Sun would go home in the evening, they would all come out to play in the night's sky and light up the whole world with their sparkle!\n\nThe stars would slide on the moon, dance around him and play hide and seek. This would go late into the wee hours after midnight.\n\nIt was indeed a beautiful and celestial sight - The midnight sky, the silver moon with its cool golden beam and the sparkling stars. The children down below, enjoyed viewing the magical playground above.\n\nOne night Mr. Moon slept in as he was feeling tired and was not in the mood to play.",
+   "wordCount": 115,
+   "sha": "2e66b97efce44faa",
+   "levels": {
+    "grade": 4.3,
+    "fp": "R",
+    "lexile": "780L",
+    "atos": "4.3",
+    "dra": "40"
+   },
+   "readability": {
+    "words": 115,
+    "sentences": 9,
+    "perSentence": 12.8,
+    "syllablesPerWord": 1.26,
+    "unfamiliar": 15.7,
+    "fk": 4.3,
+    "spache": 3.49
+   },
+   "credits": {
+    "book": "The Moon and the Stars",
+    "bookId": "sw-0310",
+    "author": [
+     "Nidhi Jha"
+    ],
+    "illustration": [
+     "Nidhi Jha"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/3744-the-moon-and-the-stars",
+    "pages": [
+     1,
+     3
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-bl-BA6cZZVUjt-p1-v2",
+   "step": 4.3,
+   "title": "Our Library",
+   "text": "Every morning, when the library door opens…\n\nEthan whooshes to his corner at the far end of the library to find out what trees say to each other.\n\nMary, with her car collection, looks through the latest magazines. She wants to find the fastest sports car ever and become a race car driver.\nAaron loves picture books without words. Unlike words, pictures don’t jump, slip, hop and dance.\n\nDiana, her Mom and Dad make small towers of books. The towers tumble.\nA book falls open. That’s the one they read.\nSadie and Adam bhai have been building a reading table to hold her books on magic, to help her prepare for the magic show at school.\n\nIn the afternoons, the library fills up with laughter, chatter and the jingle of toys. It’s story time!",
+   "wordCount": 134,
+   "sha": "5b2de58331d7ce10",
+   "levels": {
+    "grade": 4.3,
+    "fp": "R",
+    "lexile": "780L",
+    "atos": "4.3",
+    "dra": "40"
+   },
+   "readability": {
+    "words": 134,
+    "sentences": 13,
+    "perSentence": 10.3,
+    "syllablesPerWord": 1.35,
+    "unfamiliar": 16.4,
+    "fk": 4.4,
+    "spache": 3.25
+   },
+   "credits": {
+    "book": "Our Library",
+    "bookId": "bl-BA6cZZVUjt",
+    "author": [
+     "Raviraj Shetty"
+    ],
+    "illustration": [
+     "Deepa Balsavar"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "Bloom Library",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://bloomlibrary.org/book/BA6cZZVUjt",
+    "pages": [
+     1,
+     5
+    ],
+    "adapted": true,
+    "namesChanged": true
+   }
+  },
+  {
+   "id": "fs-sw-0159-p1-v2",
+   "step": 4.6,
+   "title": "The puppy that did not bark!!!",
+   "text": "Rachel was a little girl who lived in a big house with her parents and baby sister.\n\nShe looked out into the garden and thought how wonderful it would be if she had a dog as her pet and play with him in the garden every evening.\n\n\"Mummy, please get me a small puppy,\" she asked her mother.\n\nHer mother said, \"I'm sorry Rachel, it is very difficult to take care of a pup.\"\n\nAs soon as she got up in the morning she begged her father, \"Daddy, please, please get me a pup.\"\n\nHer father said, \"Sure Rachel, as soon as you grow a little older.\"\n\nOne evening on the way back from school, Rachel heard some noise in the bushes near her house.\n\nShe ran towards the noise and found a little brown puppy under the bushes.\n\nRachel was very excited.\n\nShe carefully picked up the small furry bundle and carried it home.\n\nShe kept it in a small box in the garden.\n\nThis was her big secret.\n\nShe named him Brownie.",
+   "wordCount": 174,
+   "sha": "994dc456ebb5307e",
+   "levels": {
+    "grade": 4.6,
+    "fp": "S",
+    "lexile": "810L",
+    "atos": "4.6",
+    "dra": "50"
+   },
+   "readability": {
+    "words": 174,
+    "sentences": 13,
+    "perSentence": 13.4,
+    "syllablesPerWord": 1.28,
+    "unfamiliar": 7.5,
+    "fk": 4.8,
+    "spache": 2.89
+   },
+   "credits": {
+    "book": "The puppy that did not bark!!!",
+    "bookId": "sw-0159",
+    "author": [
+     "Uma Balamurali"
+    ],
+    "illustration": [
+     "Greystroke",
+     "Priya Kuriyan",
+     "Madhuri Purandare",
+     "Soumya Menon",
+     "Santosh Pujari",
+     "Preeti Krishnamurthy",
+     "Deepa Balsavar",
+     "Suvidha Mistry",
+     "Natasha Sharma"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/1811-the-puppy-that-did-not-bark",
+    "pages": [
+     1,
+     4
+    ],
+    "adapted": true,
+    "namesChanged": true
+   }
+  },
+  {
+   "id": "fs-bl-S2R4QNezp3-p1-v2",
+   "step": 4.6,
+   "title": "The Lion and the Mouse",
+   "text": "A Lion lay asleep in the forest, his great head resting on his paws. A timid little Mouse came upon him unexpectedly, and in her fright and haste to get away, ran across the Lion’s nose. Roused from his nap, the Lion laid his huge paw angrily on the tiny creature to kill her.\n“Spare me!” begged the poor Mouse. “Please let me go and some day I will surely repay you.”\nThe Lion was much amused to think that a Mouse could ever help him.\nBut he was generous and finally let the Mouse go.\n\nSome days later, while stalking his prey in the forest, the Lion was caught in a hunter’s net. Unable to free himself, the Lion filled the forest with his angry roaring.\nThe Mouse knew the voice and quickly found the Lion struggling in the net.",
+   "wordCount": 141,
+   "sha": "1937abb1ca6636e6",
+   "levels": {
+    "grade": 4.6,
+    "fp": "S",
+    "lexile": "810L",
+    "atos": "4.6",
+    "dra": "50"
+   },
+   "readability": {
+    "words": 141,
+    "sentences": 11,
+    "perSentence": 12.8,
+    "syllablesPerWord": 1.28,
+    "unfamiliar": 19.1,
+    "fk": 4.5,
+    "spache": 3.78
+   },
+   "credits": {
+    "book": "The Lion and the Mouse",
+    "bookId": "bl-S2R4QNezp3",
+    "author": [],
+    "illustration": [
+     "Aesop"
+    ],
+    "translation": [],
+    "publisher": "Bloom Library",
+    "platform": "Bloom Library",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://bloomlibrary.org/book/S2R4QNezp3",
+    "pages": [
+     1,
+     2
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-bl-FIUpYo1KL7-p1-v2",
+   "step": 5,
+   "title": "Rita and the Ring of Fire",
+   "text": "Today is a day like no other.\nFor one full minute, the sun will disappear behind the moon.\n\nThere will be a thin ring of fire where a bright golden ball used to be.\nToday, there is a solar eclipse.\n\nRita is an astronomer at the planetarium.\nShe and her friends are very excited about the solar eclipse.\nAfter all, it is a sight nobody should miss.\n\nRita knows many secrets of the universe.\nLike what happens when a billion-year-old star dies.\nAnd how the sun can disappear behind the moon.\n\nRita shows people the best views of stars, planets and distant galaxies.\nSometimes through telescopes. Sometimes from her sky theatre, and sometimes from ancient observatories like the Jantar Mantar.\n\nToday, there are two hundred eclipse glasses on Rita’s table.\nThese glasses must be worn while looking at the ring of fire.",
+   "wordCount": 142,
+   "sha": "d0f2538f9a47520f",
+   "levels": {
+    "grade": 5,
+    "fp": "T",
+    "lexile": "850L",
+    "atos": "5.0",
+    "dra": "50"
+   },
+   "readability": {
+    "words": 144,
+    "sentences": 15,
+    "perSentence": 9.6,
+    "syllablesPerWord": 1.43,
+    "unfamiliar": 12.5,
+    "fk": 5,
+    "spache": 2.85
+   },
+   "credits": {
+    "book": "Rathna and the Ring of Fire",
+    "bookId": "bl-FIUpYo1KL7",
+    "author": [
+     "Nandita Jayaraj"
+    ],
+    "illustration": [
+     "Shivam Choudhary"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "Bloom Library",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://bloomlibrary.org/book/FIUpYo1KL7",
+    "pages": [
+     1,
+     6
+    ],
+    "adapted": true,
+    "namesChanged": true
+   }
+  },
+  {
+   "id": "fs-cl-aesop-work-and-fair-play-p1-v2",
+   "step": 5,
+   "title": "Aesop's Fables: Work and Fair Play",
+   "text": "The Bees, the Drones, and the Wasp.\n\nSome Bees had built their comb in the hollow trunk of an oak. The Drones asserted that it was their doing, and belonged to them. The cause was brought into court before Judge Wasp. Knowing something of the parties, he thus addressed them: \"The plaintiffs and defendants are so much alike in shape and color as to render the ownership a doubtful matter.\n\nLet each party take a hive to itself, and build up a new comb, that from the shape of the cells and the taste of the honey, the lawful proprietors of the property in dispute may appear.\" The Bees readily assented to the Wasp's plan. The Drones declined it. Whereupon the Wasp gave judgment: \"It is clear now who made the comb, and who cannot make it; the Court adjudges the honey to the Bees.\"\n\nProfessions are best tested by deeds.\n\nThe Horse and the Groom.\n\nA Groom used to spend whole days in currycombing and rubbing down his Horse, but at the same time stole his oats, and sold them for his own profit. \"Alas!\"",
+   "wordCount": 186,
+   "sha": "e72ea6914630ad48",
+   "levels": {
+    "grade": 5,
+    "fp": "T",
+    "lexile": "850L",
+    "atos": "5.0",
+    "dra": "50"
+   },
+   "readability": {
+    "words": 186,
+    "sentences": 13,
+    "perSentence": 14.3,
+    "syllablesPerWord": 1.27,
+    "unfamiliar": 19.9,
+    "fk": 5,
+    "spache": 4.02
+   },
+   "credits": {
+    "book": "Aesop's Fables: Work and Fair Play",
+    "bookId": "cl-aesop-work-and-fair-play",
+    "author": [
+     "Aesop"
+    ],
+    "illustration": [
+     "Harrison Weir",
+     "John Tenniel",
+     "Ernest Griset"
+    ],
+    "translation": [],
+    "publisher": "",
+    "platform": "Classics",
+    "edition": "Frank F. Lovell & Company, New York",
+    "published": 1884,
+    "license": "public-domain",
+    "licenseName": "Public domain",
+    "licenseUrl": "",
+    "sourceUrl": "https://www.gutenberg.org/ebooks/18732",
+    "pages": [
+     1,
+     3
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-sw-0187-p1-v2",
+   "step": 5.3,
+   "title": "Happy world",
+   "text": "Alan was a cheerful boy. He had a smile always that would make anyone around him happy. Even in the saddest moments he would cheer up thinking the bad phase would be over soon.\n\nOne night post dinner, after saying goodbye to the smiling moon, in his sleep he had a dream that there was a dinosaur who was very cheerful and enjoyed being in the bright sun as much as he did in the rain. Alan too felt he was close to nature and happy as the dino.\n\nWhen Alan woke up in the morning he couldn't remember the rest of the dream but it was cloudy dark weather outside. His mom who was making breakfast asked Alan to get ready and reach school before it rains. He asked her, \"Mom, can I get wet in the rains after school?\" His mom replied hesitatingly, \"Er... yes but not for too long.\"\n\nOnce school was over he rushed back home.",
+   "wordCount": 160,
+   "sha": "3f26cd08445471e0",
+   "levels": {
+    "grade": 5.3,
+    "fp": "U",
+    "lexile": "870L",
+    "atos": "5.3",
+    "dra": "50"
+   },
+   "readability": {
+    "words": 160,
+    "sentences": 11,
+    "perSentence": 14.5,
+    "syllablesPerWord": 1.29,
+    "unfamiliar": 11.9,
+    "fk": 5.3,
+    "spache": 3.39
+   },
+   "credits": {
+    "book": "Happy world",
+    "bookId": "sw-0187",
+    "author": [
+     "Reshma Krishnamurthy Sharma"
+    ],
+    "illustration": [
+     "Zainab Tambawalla",
+     "Angie & Upesh",
+     "Greystroke"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/2138-happy-world",
+    "pages": [
+     1,
+     2
+    ],
+    "adapted": true,
+    "namesChanged": true
+   }
+  },
+  {
+   "id": "fs-bl-6rvW9OSAe9-p1-v2",
+   "step": 5.3,
+   "title": "Grandpa Fish and the Radio",
+   "text": "Once upon a time, there was a little village. In the little village was a little stream.\n\nIn the stream, several families of frogs, tortoises, and fish lived happily in each other's company. The fish family was the largest of them all.\n\nThe fish family was also the most respected. The reason?\n\nA big fat radio that occupied pride of place in their underwater home.\n\nGrandpa Fish was the head of the fish family. He was obeyed in most things, not just by the younger fish but also by the frog and tortoise families.\n\nBut there was one thing over which he simply had no control: the family radio.\n\nNever did Grandpa Fish get a chance to listen to the news.\n\nThe younger fish, frogs, and tortoises simply adored film music, and would not move from the radio's side as long as it was playing.\n\nBy the time he had convinced the younger ones to let him listen to the news, it was usually too late. Most often, all Grandpa Fish heard was the newscaster saying,\n“And that is the end of the news…”\nIt was very annoying.\n\nOne day, Grandpa managed to convince the younger ones a little earlier than usual.",
+   "wordCount": 202,
+   "sha": "08ccb4281d13cc4d",
+   "levels": {
+    "grade": 5.3,
+    "fp": "U",
+    "lexile": "870L",
+    "atos": "5.3",
+    "dra": "50"
+   },
+   "readability": {
+    "words": 202,
+    "sentences": 17,
+    "perSentence": 11.9,
+    "syllablesPerWord": 1.38,
+    "unfamiliar": 8.9,
+    "fk": 5.3,
+    "spache": 2.83
+   },
+   "credits": {
+    "book": "Grandpa Fish and the Radio",
+    "bookId": "bl-6rvW9OSAe9",
+    "author": [],
+    "illustration": [
+     "Srikrishna Kedilaya"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "Bloom Library",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://bloomlibrary.org/book/6rvW9OSAe9",
+    "pages": [
+     1,
+     10
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-cl-aesop-think-again-p1-v2",
+   "step": 5.6,
+   "title": "Aesop's Fables: Think Again",
+   "text": "The Fox and the Mask.\n\nA fox entered the house of an actor, and, rummaging through all his properties, came upon a Mask, an admirable imitation of a human head. He placed his paws on it, and said: \"What a beautiful head! yet it is of no value, as it entirely wants brains.\"\n\nA fair face is of little use without sense.\n\nThe Dog and the Oyster.\n\nA Dog, used to eating eggs, saw an Oyster, and opening his mouth to its widest extent, swallowed it down with the utmost relish, supposing it to be an egg. Soon afterwards suffering great pain in his stomach, he said: \"I deserve all this torment, for my folly in thinking that everything round must be an egg.\"\n\nWho acts in haste repents at leisure.\n\nThe Boy and the Nettle.\n\nA Boy was stung by a Nettle. He ran home and told his mother, saying: \"Although it pains me so much, I did but touch it ever so gently.\"",
+   "wordCount": 165,
+   "sha": "843405c9a7af69b8",
+   "levels": {
+    "grade": 5.6,
+    "fp": "V",
+    "lexile": "900L",
+    "atos": "5.6",
+    "dra": "60"
+   },
+   "readability": {
+    "words": 165,
+    "sentences": 12,
+    "perSentence": 13.8,
+    "syllablesPerWord": 1.34,
+    "unfamiliar": 17.6,
+    "fk": 5.6,
+    "spache": 3.76
+   },
+   "credits": {
+    "book": "Aesop's Fables: Think Again",
+    "bookId": "cl-aesop-think-again",
+    "author": [
+     "Aesop"
+    ],
+    "illustration": [
+     "Harrison Weir",
+     "John Tenniel",
+     "Ernest Griset"
+    ],
+    "translation": [],
+    "publisher": "",
+    "platform": "Classics",
+    "edition": "Frank F. Lovell & Company, New York",
+    "published": 1884,
+    "license": "public-domain",
+    "licenseName": "Public domain",
+    "licenseUrl": "",
+    "sourceUrl": "https://www.gutenberg.org/ebooks/18732",
+    "pages": [
+     1,
+     3
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-cl-camel-p1-v2",
+   "step": 5.6,
+   "title": "How the Camel Got His Hump",
+   "text": "Now this is the next tale, and it tells how the Camel got his big hump.\n\nIn the beginning of years, when the world was so new and all, and the Animals were just beginning to work for Man, there was a Camel, and he lived in the middle of a Howling Desert because he did not want to work; and besides, he was a Howler himself. So he ate sticks and thorns and tamarisks and milkweed and prickles, most 'scruciating idle; and when anybody spoke to him he said 'Humph!' Just 'Humph!' and no more.\n\nPresently the Horse came to him on Monday morning, with a saddle on his back and a bit in his mouth, and said, 'Camel, O Camel, come out and trot like the rest of us.'\n\n'Humph!' said the Camel; and the Horse went away and told the Man.\n\nPresently the Dog came to him, with a stick in his mouth, and said, 'Camel, O Camel, come and fetch and carry like the rest of us.'\n\n'Humph!' said the Camel; and the Dog went away and told the Man.\n\nPresently the Ox came to him, with the yoke on his neck and said, 'Camel, O Camel, come and plough like the rest of us.'",
+   "wordCount": 209,
+   "sha": "a73609a2af586585",
+   "levels": {
+    "grade": 5.6,
+    "fp": "V",
+    "lexile": "900L",
+    "atos": "5.6",
+    "dra": "60"
+   },
+   "readability": {
+    "words": 209,
+    "sentences": 12,
+    "perSentence": 17.4,
+    "syllablesPerWord": 1.22,
+    "unfamiliar": 8.1,
+    "fk": 5.6,
+    "spache": 3.43
+   },
+   "credits": {
+    "book": "How the Camel Got His Hump",
+    "bookId": "cl-camel",
+    "author": [
+     "Rudyard Kipling"
+    ],
+    "illustration": [
+     "Joseph M. Gleeson"
+    ],
+    "translation": [],
+    "publisher": "",
+    "platform": "Classics",
+    "edition": "Doubleday, Page & Company, New York",
+    "published": 1912,
+    "license": "public-domain",
+    "licenseName": "Public domain",
+    "licenseUrl": "",
+    "sourceUrl": "https://www.gutenberg.org/ebooks/32488",
+    "pages": [
+     1,
+     3
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-sw-0200-p1-v2",
+   "step": 6,
+   "title": "The Unusual Rainmaking Duet",
+   "text": "In Rajasthan, there once lived a traditional folklore Singer. He traveled from village to village telling beautiful stories woven into songs. Yet his region never got any rain.\n\nAs he was traveling, he came across a weird skeleton in the desert. It looked like an unusual creature. An idea sparked and he decided to try out his life-giving folklore song to bring it to life.\n\nAs the Singer finished his folk song, a huge Dinosaur came to life. The Dinosaur gently smiled and licked his hand. Soon they became good friends.\n\nThe Dinosaur was overjoyed to hear a story woven into a song. He also wished to learn singing. He asked the Singer to teach him a folklore song.\n\nThe Singer taught the Dinosaur the oldest folk-song about rain. Once the Dinosaur learned it well, then both began singing it together.\n\nThe unusual combination of the Singer and the Dinosaur's song moved the sky so much that rain-bearing clouds gathered with lightning.\n\nDown came the rain drenching the desert with the sky's reward for the duet. The earth and sky rejoiced with renewed happiness along with the villagers. The region enjoyed the first welcome shower after a long time.",
+   "wordCount": 199,
+   "sha": "8d1543168b042206",
+   "levels": {
+    "grade": 6,
+    "fp": "W",
+    "lexile": "930L",
+    "atos": "6.0",
+    "dra": "60"
+   },
+   "readability": {
+    "words": 202,
+    "sentences": 18,
+    "perSentence": 11.2,
+    "syllablesPerWord": 1.46,
+    "unfamiliar": 13.9,
+    "fk": 6,
+    "spache": 3.15
+   },
+   "credits": {
+    "book": "The Unusual Rainmaking Duet",
+    "bookId": "sw-0200",
+    "author": [
+     "Srividya Suryanarayanan"
+    ],
+    "illustration": [
+     "Rajiv Eipe"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/2325-the-unusual-rainmaking-duet",
+    "pages": [
+     1,
+     7
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-sw-0356-p1-v2",
+   "step": 6,
+   "title": "Life full of dreams",
+   "text": "Maya is the only daughter of her parents. Since they both used to work to earn a living, Maya was brought up by her granny.\n\nGranny used to narrate lovely stories to Maya at night as well as during the day. Due to this, Maya had developed the habit of dreaming of living a life inspired by nature.\n\nOne day granny and Maya were walking in the garden. As Maya came across beautiful flowers blooming gracefully, she told her granny, \"I dream to become like these flowers which are a symbol of love, peace and beauty. I shall symbolize harmony!\"\n\nUpon reaching home, as she sat by the window she saw the birds flying high up in the sky. She called out to her granny and said, \"Granny! I dream to become a bird so that I can fly high up in the sky and touch it!\"\n\nAt night when she was listening to her granny's bed-time story about stars, she jumped up with joy and said, \"Granny! I dream to become a star so that I can twinkle and shine bright and spread light everywhere!\"\n\nHer granny hugged her and said, \"You should dream big but for that you got to have a lot of patience and courage to make your dream come true.\" Maya replied, \"Yes granny! With your guidance and support I shall surely fulfill my dreams.\"",
+   "wordCount": 230,
+   "sha": "9a0f05fce99e9e94",
+   "levels": {
+    "grade": 6,
+    "fp": "W",
+    "lexile": "930L",
+    "atos": "6.0",
+    "dra": "60"
+   },
+   "readability": {
+    "words": 231,
+    "sentences": 15,
+    "perSentence": 15.4,
+    "syllablesPerWord": 1.32,
+    "unfamiliar": 10.4,
+    "fk": 6,
+    "spache": 3.37
+   },
+   "credits": {
+    "book": "Life full of dreams",
+    "bookId": "sw-0356",
+    "author": [
+     "Batul Bhanpurawala"
+    ],
+    "illustration": [
+     "Manjari Chakravarti",
+     "Vibhash Pandey",
+     "Preeti Krishnamurthy",
+     "Lavanya Karthik",
+     "Aditi Dilip"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/4562-life-full-of-dreams",
+    "pages": [
+     1,
+     6
+    ],
+    "adapted": true,
+    "namesChanged": true
+   }
+  },
+  {
+   "id": "fs-sw-0322-p1-v2",
+   "step": 6.3,
+   "title": "The Carpenter's last job",
+   "text": "Once there was a highly skilled and successful carpenter who wanted to retire as he had grown old. He told his employer of his plans to leave the house building business and live a more leisurely life with his family.\n\nThe employer was sorry to see his good worker retire and asked if he could build just one more house as a personal favor. The carpenter agreed to do just this one last job for the sake of his employer. As he was in the mood of retiring, the carpenter did not have much interest in his work. He resorted to poor workmanship, and used inferior materials. So the end result was not as good as his previous ones.\n\nWhen the job was done, the carpenter called his employer and showed him the house. The employer handed over some papers and the front door key to the carpenter and said \"This is your house, my gift to you.\"\n\nThe carpenter was in a shock! If he had only known that he was building his own house, he would have made it better than any other house that he ever built!\n\nWhen you give something your twenty percent, you finish a chore. When you give it your fifty percent, you finish a task. But when you give it your hundred percent, you do a good job.",
+   "wordCount": 225,
+   "sha": "f94571d9f7d615b9",
+   "levels": {
+    "grade": 6.3,
+    "fp": "X",
+    "lexile": "940L",
+    "atos": "6.3",
+    "dra": "60"
+   },
+   "readability": {
+    "words": 225,
+    "sentences": 14,
+    "perSentence": 16.1,
+    "syllablesPerWord": 1.32,
+    "unfamiliar": 11.1,
+    "fk": 6.3,
+    "spache": 3.51
+   },
+   "credits": {
+    "book": "The Carpenter's last job",
+    "bookId": "sw-0322",
+    "author": [
+     "Rupa Prakash"
+    ],
+    "illustration": [
+     "Rupa Prakash"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/3899-the-carpenter-s-last-job",
+    "pages": [
+     1,
+     3
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-cl-aesop-tricksters-p3-v2",
+   "step": 6.3,
+   "title": "Aesop's Fables: Tricks and Flattery",
+   "text": "The Fox and the Stork.\n\nThe Fox invited the Stork to dinner, and provided nothing but a soup, in a wide, shallow dish. This he could lap up with ease; but the Stork, who could but just dip in the point of his bill, was not a bit better.\n\nA few days after, he returned the compliment, and invited the Fox; but suffered nothing to be brought to the table but some minced meat in a glass jar, the neck of which was so deep and so narrow, that, though the Stork with his long bill could eat very well, all that the Fox could do was to lick the brims. Reynard was heartily vexed, but owned that he had been used as he deserved.\n\nThose who practice cunning must expect to suffer by it.\n\nThe Fox and the Grapes.\n\nA famished Fox saw some clusters of ripe black grapes hanging from a trellised vine. She resorted to all her tricks to get at them, but wearied herself in vain, for she could not reach them. At last she turned away, beguiling herself of her disappointment, and saying: \"The Grapes are sour, and not ripe as I thought.\"",
+   "wordCount": 198,
+   "sha": "723d7247a361d95f",
+   "levels": {
+    "grade": 6.3,
+    "fp": "X",
+    "lexile": "940L",
+    "atos": "6.3",
+    "dra": "60"
+   },
+   "readability": {
+    "words": 198,
+    "sentences": 10,
+    "perSentence": 19.8,
+    "syllablesPerWord": 1.2,
+    "unfamiliar": 18.7,
+    "fk": 6.3,
+    "spache": 4.59
+   },
+   "credits": {
+    "book": "Aesop's Fables: Tricks and Flattery",
+    "bookId": "cl-aesop-tricksters",
+    "author": [
+     "Aesop"
+    ],
+    "illustration": [
+     "Harrison Weir",
+     "John Tenniel",
+     "Ernest Griset"
+    ],
+    "translation": [],
+    "publisher": "",
+    "platform": "Classics",
+    "edition": "Frank F. Lovell & Company, New York",
+    "published": 1884,
+    "license": "public-domain",
+    "licenseName": "Public domain",
+    "licenseUrl": "",
+    "sourceUrl": "https://www.gutenberg.org/ebooks/18732",
+    "pages": [
+     3,
+     5
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-cl-aesop-lions-wolves-foxes-p2-v2",
+   "step": 6.6,
+   "title": "Aesop's Fables: Lions, Wolves and Foxes",
+   "text": "The Lion and the Dolphin.\n\nA Lion, roaming by the sea-shore, saw a Dolphin lift up its head out of the waves, and asked him to contract an alliance with him; saying that of all the animals, they ought to be the best friends, since the one was the king of beasts on the earth, and the other was the sovereign ruler of all the inhabitants of the ocean. The Dolphin gladly consented to this request.\n\nNot long afterwards the Lion had a combat with a wild bull, and called on the Dolphin to help him. The Dolphin, though quite willing to give him assistance, was unable to do so, as he could not by any means reach the land. The Lion abused him as a traitor. The Dolphin replied: \"Nay, my friend, blame not me, but Nature, which, while giving me the sovereignty of the sea, has quite denied me the power of living upon the land.\"\n\nLet every one stick to his own element.\n\nThe Wolf and the Shepherds.\n\nA Wolf passing by, saw some shepherds in a hut eating for their dinner a haunch of mutton. Approaching them, he said: \"What a clamor you would raise, if I were to do as you are doing!\"\n\nMen are too apt to condemn in others the very things they practice themselves.\n\nThe Fox and the Wood-Cutter.\n\nA Fox, running before the hounds, came across a Wood-cutter felling an oak, and besought him to show him a safe hiding-place.",
+   "wordCount": 249,
+   "sha": "27a4dab2063f93d5",
+   "levels": {
+    "grade": 6.6,
+    "fp": "Y",
+    "lexile": "960L",
+    "atos": "6.6",
+    "dra": "70"
+   },
+   "readability": {
+    "words": 253,
+    "sentences": 14,
+    "perSentence": 18.1,
+    "syllablesPerWord": 1.28,
+    "unfamiliar": 13.4,
+    "fk": 6.6,
+    "spache": 3.95
+   },
+   "credits": {
+    "book": "Aesop's Fables: Lions, Wolves and Foxes",
+    "bookId": "cl-aesop-lions-wolves-foxes",
+    "author": [
+     "Aesop"
+    ],
+    "illustration": [
+     "Harrison Weir",
+     "John Tenniel",
+     "Ernest Griset"
+    ],
+    "translation": [],
+    "publisher": "",
+    "platform": "Classics",
+    "edition": "Frank F. Lovell & Company, New York",
+    "published": 1884,
+    "license": "public-domain",
+    "licenseName": "Public domain",
+    "licenseUrl": "",
+    "sourceUrl": "https://www.gutenberg.org/ebooks/18732",
+    "pages": [
+     2,
+     5
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-cl-aesop-tricksters-p8-v2",
+   "step": 6.6,
+   "title": "Aesop's Fables: Tricks and Flattery",
+   "text": "The Wolf and the Sheep.\n\nA Wolf, being sick and maimed, called to a Sheep, who was passing, and asked him to fetch some water from the stream. \"For,\" he said, \"if you will bring me drink, I will find means to provide myself with meat.\" \"Yes,\" said the Sheep, \"if I should bring you the draught, you would doubtless make me provide the meat also.\"\n\nHypocritical speeches are easily seen through.\n\nThe Cat and the Birds.\n\nA Cat, hearing that the Birds in a certain aviary were ailing, dressed himself up as a physician, and, taking with him his cane and the instruments becoming his profession, went to the aviary, knocked at the door, and inquired of the inmates how they all did, saying that if they were ill, he would be happy to prescribe for them and cure them.\n\nThey replied: \"We are all very well, and shall continue so, if you will only be good enough to go away, and leave us as we are.\"\n\nThe Wolf and the Horse.",
+   "wordCount": 173,
+   "sha": "2f43cc034e887629",
+   "levels": {
+    "grade": 6.6,
+    "fp": "Y",
+    "lexile": "960L",
+    "atos": "6.6",
+    "dra": "70"
+   },
+   "readability": {
+    "words": 173,
+    "sentences": 9,
+    "perSentence": 19.2,
+    "syllablesPerWord": 1.25,
+    "unfamiliar": 12.1,
+    "fk": 6.6,
+    "spache": 3.98
+   },
+   "credits": {
+    "book": "Aesop's Fables: Tricks and Flattery",
+    "bookId": "cl-aesop-tricksters",
+    "author": [
+     "Aesop"
+    ],
+    "illustration": [
+     "Harrison Weir",
+     "John Tenniel",
+     "Ernest Griset"
+    ],
+    "translation": [],
+    "publisher": "",
+    "platform": "Classics",
+    "edition": "Frank F. Lovell & Company, New York",
+    "published": 1884,
+    "license": "public-domain",
+    "licenseName": "Public domain",
+    "licenseUrl": "",
+    "sourceUrl": "https://www.gutenberg.org/ebooks/18732",
+    "pages": [
+     8,
+     11
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-cl-aesop-lions-wolves-foxes-p1-v2",
+   "step": 7,
+   "title": "Aesop's Fables: Lions, Wolves and Foxes",
+   "text": "The Fox and the Lion.\n\nA Fox who had never yet seen a Lion, when he fell in with him by a certain chance for the first time in the forest, was so frightened that he was near dying with fear. On his meeting with him for the second time, he was still much alarmed, but not to the same extent as at first. On seeing him the third time, he so increased in boldness that he went up to him, and commenced a familiar conversation with him.\n\nAcquaintance softens prejudices.\n\nThe Lion and the Dolphin.\n\nA Lion, roaming by the sea-shore, saw a Dolphin lift up its head out of the waves, and asked him to contract an alliance with him; saying that of all the animals, they ought to be the best friends, since the one was the king of beasts on the earth, and the other was the sovereign ruler of all the inhabitants of the ocean. The Dolphin gladly consented to this request.\n\nNot long afterwards the Lion had a combat with a wild bull, and called on the Dolphin to help him. The Dolphin, though quite willing to give him assistance, was unable to do so, as he could not by any means reach the land. The Lion abused him as a traitor.",
+   "wordCount": 218,
+   "sha": "0f33b978e3d5df8c",
+   "levels": {
+    "grade": 7,
+    "fp": "Z",
+    "lexile": "980L",
+    "atos": "7.0",
+    "dra": "70"
+   },
+   "readability": {
+    "words": 219,
+    "sentences": 11,
+    "perSentence": 19.9,
+    "syllablesPerWord": 1.26,
+    "unfamiliar": 13.2,
+    "fk": 7,
+    "spache": 4.15
+   },
+   "credits": {
+    "book": "Aesop's Fables: Lions, Wolves and Foxes",
+    "bookId": "cl-aesop-lions-wolves-foxes",
+    "author": [
+     "Aesop"
+    ],
+    "illustration": [
+     "Harrison Weir",
+     "John Tenniel",
+     "Ernest Griset"
+    ],
+    "translation": [],
+    "publisher": "",
+    "platform": "Classics",
+    "edition": "Frank F. Lovell & Company, New York",
+    "published": 1884,
+    "license": "public-domain",
+    "licenseName": "Public domain",
+    "licenseUrl": "",
+    "sourceUrl": "https://www.gutenberg.org/ebooks/18732",
+    "pages": [
+     1,
+     3
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-cl-aesop-lions-wolves-foxes-p5-v2",
+   "step": 7,
+   "title": "Aesop's Fables: Lions, Wolves and Foxes",
+   "text": "The Fox and the Wood-Cutter.\n\nA Fox, running before the hounds, came across a Wood-cutter felling an oak, and besought him to show him a safe hiding-place. The Wood-cutter advised him to take shelter in his own hut. The Fox crept in, and hid himself in a corner. The Huntsman came up, with his hounds, in a few minutes, and inquired of the Wood-cutter if he had seen the Fox.\n\nHe declared that he had not seen him, and yet pointed, all the time he was speaking, to the hut where the Fox lay hid. The Huntsman took no notice of the signs, but, believing his word, hastened forward in the chase. As soon as they were well away, the Fox departed without taking any notice of the Wood-cutter; whereon he called to him, and reproached him, saying: \"You ungrateful fellow, you owe your life to me, and yet you leave me without a word of thanks.\"\n\nThe Fox replied: \"Indeed, I should have thanked you most fervently, if your deeds had been as good as your words.\"",
+   "wordCount": 178,
+   "sha": "83d5dff1dc99a365",
+   "levels": {
+    "grade": 7,
+    "fp": "Z",
+    "lexile": "980L",
+    "atos": "7.0",
+    "dra": "70"
+   },
+   "readability": {
+    "words": 184,
+    "sentences": 9,
+    "perSentence": 20.4,
+    "syllablesPerWord": 1.24,
+    "unfamiliar": 13.6,
+    "fk": 7,
+    "spache": 4.25
+   },
+   "credits": {
+    "book": "Aesop's Fables: Lions, Wolves and Foxes",
+    "bookId": "cl-aesop-lions-wolves-foxes",
+    "author": [
+     "Aesop"
+    ],
+    "illustration": [
+     "Harrison Weir",
+     "John Tenniel",
+     "Ernest Griset"
+    ],
+    "translation": [],
+    "publisher": "",
+    "platform": "Classics",
+    "edition": "Frank F. Lovell & Company, New York",
+    "published": 1884,
+    "license": "public-domain",
+    "licenseName": "Public domain",
+    "licenseUrl": "",
+    "sourceUrl": "https://www.gutenberg.org/ebooks/18732",
+    "pages": [
+     5,
+     7
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-cl-aesop-think-again-p8-v2",
+   "step": 8,
+   "title": "Aesop's Fables: Think Again",
+   "text": "The Buffoon and the Countryman.\n\nA rich nobleman once opened the theater to the public without charge, and gave notice that he would handsomely reward any one who would produce a new amusement. A Buffoon, well known for his jokes, said that he had a kind of entertainment that had never been produced in a theater. This report, being spread about, created a great stir in the place, and the theater was crowded to see the new entertainment.\n\nThe Buffoon appeared, and imitated the squeaking of a little pig so admirably with his voice, that the audience declared that he had a porker under his cloak, and demanded that it should be shaken out. When that was done, and yet nothing was found, they cheered the actor, with the loudest applause. A countryman in the crowd proclaimed that he would do the same thing on the next day. On the morrow a still larger crowd assembled in the theater. Both of the performers appeared on the stage.\n\nThe Buffoon grunted and squeaked, and obtained, as on the preceding day, the applause and cheers of the spectators. Next the Countryman commenced, and pretending that he concealed a little pig beneath his clothes (which in truth he did), contrived to lay hold of and to pull his ear, when he began to squeak. The crowd, however, cried out that the Buffoon had given a far more exact imitation.\n\nOn this the Rustic produced the pig, and showed them the greatness of their mistake.\n\nCritics are not always to be depended upon.",
+   "wordCount": 259,
+   "sha": "23dc870d5e9621f8",
+   "levels": {
+    "grade": 7.9,
+    "fp": "Z",
+    "lexile": "1020L",
+    "atos": "7.9",
+    "dra": "80"
+   },
+   "readability": {
+    "words": 259,
+    "sentences": 14,
+    "perSentence": 18.5,
+    "syllablesPerWord": 1.38,
+    "unfamiliar": 18.9,
+    "fk": 7.9,
+    "spache": 4.45
+   },
+   "credits": {
+    "book": "Aesop's Fables: Think Again",
+    "bookId": "cl-aesop-think-again",
+    "author": [
+     "Aesop"
+    ],
+    "illustration": [
+     "Harrison Weir",
+     "John Tenniel",
+     "Ernest Griset"
+    ],
+    "translation": [],
+    "publisher": "",
+    "platform": "Classics",
+    "edition": "Frank F. Lovell & Company, New York",
+    "published": 1884,
+    "license": "public-domain",
+    "licenseName": "Public domain",
+    "licenseUrl": "",
+    "sourceUrl": "https://www.gutenberg.org/ebooks/18732",
+    "pages": [
+     8,
+     11
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-cl-aesop-think-again-p7-v2",
+   "step": 8,
+   "title": "Aesop's Fables: Think Again",
+   "text": "The Hen and the Swallow.\n\nA Hen finding the eggs of a viper, and carefully keeping them warm, nourished them into life. A Swallow observing what she had done, said: \"You silly creature! Why have you hatched these vipers, which, when they shall have grown, will surely inflict injury on all of us, beginning with yourself?\"\n\nIf we nourish evil, it will sooner or later turn upon us.\n\nThe Buffoon and the Countryman.\n\nA rich nobleman once opened the theater to the public without charge, and gave notice that he would handsomely reward any one who would produce a new amusement. A Buffoon, well known for his jokes, said that he had a kind of entertainment that had never been produced in a theater. This report, being spread about, created a great stir in the place, and the theater was crowded to see the new entertainment.\n\nThe Buffoon appeared, and imitated the squeaking of a little pig so admirably with his voice, that the audience declared that he had a porker under his cloak, and demanded that it should be shaken out. When that was done, and yet nothing was found, they cheered the actor, with the loudest applause. A countryman in the crowd proclaimed that he would do the same thing on the next day.",
+   "wordCount": 216,
+   "sha": "0ed2e758b95d0eaa",
+   "levels": {
+    "grade": 7.7,
+    "fp": "Z",
+    "lexile": "1010L",
+    "atos": "7.7",
+    "dra": "80"
+   },
+   "readability": {
+    "words": 216,
+    "sentences": 12,
+    "perSentence": 18,
+    "syllablesPerWord": 1.38,
+    "unfamiliar": 18.1,
+    "fk": 7.7,
+    "spache": 4.32
+   },
+   "credits": {
+    "book": "Aesop's Fables: Think Again",
+    "bookId": "cl-aesop-think-again",
+    "author": [
+     "Aesop"
+    ],
+    "illustration": [
+     "Harrison Weir",
+     "John Tenniel",
+     "Ernest Griset"
+    ],
+    "translation": [],
+    "publisher": "",
+    "platform": "Classics",
+    "edition": "Frank F. Lovell & Company, New York",
+    "published": 1884,
+    "license": "public-domain",
+    "licenseName": "Public domain",
+    "licenseUrl": "",
+    "sourceUrl": "https://www.gutenberg.org/ebooks/18732",
+    "pages": [
+     7,
+     9
+    ],
+    "adapted": true
+   }
+  },
+  {
+   "id": "fs-sw-0018-p1-v1",
+   "step": 0,
+   "title": "Goloo the Circle",
+   "text": "I am Goloo the circle.\n\nEveryone likes me.\n\nYou can find me\n\neverywhere, any time!\n\nThe sun looks like me.\n\nWhen it's too hot,\n\nyou need an umbrella which also\n\nlooks like half of me.\n\nAt night, the moon\n\nlooks like me with a smile.",
+   "wordCount": 45,
+   "sha": "d4a4eb8cf13e1b0a",
+   "levels": {
+    "grade": 0,
+    "fp": "A",
+    "lexile": "BR",
+    "atos": "0.1",
+    "dra": "1"
+   },
+   "readability": {
+    "words": 45,
+    "sentences": 10,
+    "perSentence": 4.5,
+    "syllablesPerWord": 1.24,
+    "unfamiliar": 6.7,
+    "fk": 0.8,
+    "spache": 1.75
+   },
+   "credits": {
+    "book": "Goloo the Circle",
+    "bookId": "sw-0018",
+    "author": [
+     "Jagdish Joshi"
+    ],
+    "illustration": [
+     "Jagdish Joshi"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/90-goloo-the-circle",
+    "pages": [
+     1,
+     3
+    ],
+    "adapted": true
+   },
+   "retired": true
+  },
+  {
+   "id": "fs-sw-0030-p1-v1",
+   "step": 0,
+   "title": "Timmy and Pepe",
+   "text": "I am Timmy.\n\nThis is my friend, Pepe, the puppy.\n\nI like to tease Pepe.\n\nI tell him I am better than him.\n\nHe does not like it.\n\n“Look, I have a nose!” I say.\n\n“Woof,” says Pepe. That means he has a nose too.",
+   "wordCount": 45,
+   "sha": "42d7d5e88a02347d",
+   "levels": {
+    "grade": 0,
+    "fp": "A",
+    "lexile": "BR",
+    "atos": "0.1",
+    "dra": "1"
+   },
+   "readability": {
+    "words": 45,
+    "sentences": 9,
+    "perSentence": 5,
+    "syllablesPerWord": 1.07,
+    "unfamiliar": 6.7,
+    "fk": -1.1,
+    "spache": 1.81
+   },
+   "credits": {
+    "book": "Timmy and Pepe",
+    "bookId": "sw-0030",
+    "author": [
+     "Madhav Chavan"
+    ],
+    "illustration": [
+     "Santosh Pujari"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/149-timmy-and-pepe",
+    "pages": [
+     1,
+     3
+    ],
+    "adapted": true
+   },
+   "retired": true
+  },
+  {
+   "id": "fs-sw-0020-p1-v1",
+   "step": 0.25,
+   "title": "Rani's First Day at School",
+   "text": "It is my first day at school.\n\nMummy is holding my hand and walking with me.\n\n“I am grown up now,” I say. “Let go, let go!”\n\nMummy holds my hand very tight.\n\nThere are many children near the school.\n\nThey come by bus. They come by car.",
+   "wordCount": 48,
+   "sha": "fad4b21957437290",
+   "levels": {
+    "grade": 0.2,
+    "fp": "B",
+    "lexile": "BR",
+    "atos": "0.2",
+    "dra": "1"
+   },
+   "readability": {
+    "words": 48,
+    "sentences": 8,
+    "perSentence": 6,
+    "syllablesPerWord": 1.15,
+    "unfamiliar": 8.3,
+    "fk": 0.3,
+    "spache": 2.07
+   },
+   "credits": {
+    "book": "Rani's First Day at School",
+    "bookId": "sw-0020",
+    "author": [
+     "Cheryl Rao"
+    ],
+    "illustration": [
+     "Mayur Mistry"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/98-rani-s-first-day-at-school",
+    "pages": [
+     1,
+     2
+    ],
+    "adapted": true
+   },
+   "retired": true
+  },
+  {
+   "id": "fs-sw-0054-p1-v1",
+   "step": 0.25,
+   "title": "Do and Don't",
+   "text": "Good Morning!\n\nTime to wake up.\n\nI DON'T want to wake up!\n\nI DON'T want to do the big job!\n\nI DON'T want to brush my teeth!\n\nI DON'T want to have a bath!\n\nI DON'T want to have idlis for breakfast!",
+   "wordCount": 42,
+   "sha": "43d8597301e44fa6",
+   "levels": {
+    "grade": 0.2,
+    "fp": "B",
+    "lexile": "BR",
+    "atos": "0.2",
+    "dra": "1"
+   },
+   "readability": {
+    "words": 42,
+    "sentences": 7,
+    "perSentence": 6,
+    "syllablesPerWord": 1.07,
+    "unfamiliar": 11.9,
+    "fk": -0.6,
+    "spache": 2.36
+   },
+   "credits": {
+    "book": "Do and Don't",
+    "bookId": "sw-0054",
+    "author": [
+     "Radha HS"
+    ],
+    "illustration": [
+     "Ruchi Shah"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/250-do-and-don-t",
+    "pages": [
+     1,
+     3
+    ],
+    "adapted": true
+   },
+   "retired": true
+  },
+  {
+   "id": "fs-sw-0059-p1-v1",
+   "step": 0.5,
+   "title": "This and That",
+   "text": "This is Bekku.\n\nAnd that is me in the mirror.\n\nThis is what I love to do\n\n... and this is what Bekku likes to do.\n\nThis is Bekku's favorite place, and that is mine.\n\nWhen Bekku sees a mouse she runs after it.\n\nBut if I see a mouse, I run from it.",
+   "wordCount": 53,
+   "sha": "c3e0d44b1a26a569",
+   "levels": {
+    "grade": 0.5,
+    "fp": "C",
+    "lexile": "BR",
+    "atos": "0.5",
+    "dra": "2"
+   },
+   "readability": {
+    "words": 53,
+    "sentences": 7,
+    "perSentence": 7.6,
+    "syllablesPerWord": 1.15,
+    "unfamiliar": 5.7,
+    "fk": 0.9,
+    "spache": 2.04
+   },
+   "credits": {
+    "book": "This and That",
+    "bookId": "sw-0059",
+    "author": [
+     "Radha HS"
+    ],
+    "illustration": [
+     "Ruchi Shah"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/276-this-and-that",
+    "pages": [
+     1,
+     4
+    ],
+    "adapted": true
+   },
+   "retired": true
+  },
+  {
+   "id": "fs-sw-0087-p1-v1",
+   "step": 0.5,
+   "title": "Rain, Rain",
+   "text": "A cloud rolled along merrily in the sky.\n\nThe peacock said, “Why don't you rain? I will dance for you.”\n\nThe fish said, \"Please rain. I need more water.\"\n\nThe farmer said, “Please rain. I'll plant seeds for the next crop.”",
+   "wordCount": 41,
+   "sha": "0acecf482452da7e",
+   "levels": {
+    "grade": 0.5,
+    "fp": "C",
+    "lexile": "BR",
+    "atos": "0.5",
+    "dra": "2"
+   },
+   "readability": {
+    "words": 41,
+    "sentences": 7,
+    "perSentence": 5.9,
+    "syllablesPerWord": 1.17,
+    "unfamiliar": 9.8,
+    "fk": 0.5,
+    "spache": 2.17
+   },
+   "credits": {
+    "book": "Rain, Rain",
+    "bookId": "sw-0087",
+    "author": [
+     "Sanjiv Jaiswal 'Sanjay'"
+    ],
+    "illustration": [
+     "Ajit Narayan"
+    ],
+    "translation": [
+     "Manisha Chaudhry"
+    ],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/695-barsaa-baadal",
+    "pages": [
+     1,
+     4
+    ],
+    "adapted": true
+   },
+   "retired": true
+  },
+  {
+   "id": "fs-sw-0026-p1-v1",
+   "step": 0.75,
+   "title": "Can and Can't",
+   "text": "I can't knit, cats can't write, fish can't blink...\n\n... pigs can't fly!\n\nDogs can't dance, ants can't read, crows can't sing...\n\n... monkeys can't cook!\n\nBut, monkeys can swing!\n\nCrows can caw... ants can bite...\n\ndogs can bark!\n\nPigs can eat, fish can swim, cats can jump...\n\nand I can read!",
+   "wordCount": 50,
+   "sha": "a29eb2eb6c271728",
+   "levels": {
+    "grade": 0.7,
+    "fp": "D",
+    "lexile": "BR",
+    "atos": "0.7",
+    "dra": "3"
+   },
+   "readability": {
+    "words": 50,
+    "sentences": 10,
+    "perSentence": 5,
+    "syllablesPerWord": 1.04,
+    "unfamiliar": 20,
+    "fk": -1.4,
+    "spache": 2.9
+   },
+   "credits": {
+    "book": "Can and Can't",
+    "bookId": "sw-0026",
+    "author": [
+     "Radha HS"
+    ],
+    "illustration": [
+     "Ruchi Shah"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/137-can-and-can-t",
+    "pages": [
+     1,
+     7
+    ],
+    "adapted": false
+   },
+   "retired": true
+  },
+  {
+   "id": "fs-sw-0036-p1-v1",
+   "step": 0.75,
+   "title": "What Does Anu See?",
+   "text": "Anu loves to look at things,\n\nbig things and small.\n\nHouses on hills,\n\nants on a wall.\n\nThings in the kitchen,\n\nthings on the shelf.\n\nThings in the garden,\n\nthings on herself.\n\nAnu sees patterns\n\nand shapes everywhere,\n\nnothing at all can escape her stare!\n\nSpots on a ladybird,\n\ncircles in trees,\n\nshapes made by people,\n\nshapes made by bees.",
+   "wordCount": 60,
+   "sha": "798bbfc3ebdca193",
+   "levels": {
+    "grade": 0.7,
+    "fp": "D",
+    "lexile": "BR",
+    "atos": "0.7",
+    "dra": "3"
+   },
+   "readability": {
+    "words": 60,
+    "sentences": 15,
+    "perSentence": 4,
+    "syllablesPerWord": 1.22,
+    "unfamiliar": 15,
+    "fk": 0.3,
+    "spache": 2.37
+   },
+   "credits": {
+    "book": "What Does Anu See?",
+    "bookId": "sw-0036",
+    "author": [
+     "Lavanya Karthik"
+    ],
+    "illustration": [
+     "Lavanya Karthik"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/169-what-does-anu-see",
+    "pages": [
+     1,
+     4
+    ],
+    "adapted": true
+   },
+   "retired": true
+  },
+  {
+   "id": "fs-sw-0007-p1-v1",
+   "step": 1,
+   "title": "Listen to My Body",
+   "text": "Today I am not going to school.\n\nIt is a holiday!\n\nToday I am not going to watch TV.\n\nThere is no electricity anyway.\n\nWhat am I going to do?\n\nToday I am going to listen to my body!\n\nFirst, I have to be quiet. Very quiet.\n\nSo that I can listen to my own body.",
+   "wordCount": 56,
+   "sha": "d6e702daf90e7c7e",
+   "levels": {
+    "grade": 1,
+    "fp": "E",
+    "lexile": "300L",
+    "atos": "1.0",
+    "dra": "4"
+   },
+   "readability": {
+    "words": 56,
+    "sentences": 9,
+    "perSentence": 6.2,
+    "syllablesPerWord": 1.32,
+    "unfamiliar": 5.4,
+    "fk": 2.4,
+    "spache": 1.85
+   },
+   "credits": {
+    "book": "Listen to My Body",
+    "bookId": "sw-0007",
+    "author": [
+     "Rohini Nilekani"
+    ],
+    "illustration": [
+     "Angie & Upesh"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/40-listen-to-my-body",
+    "pages": [
+     1,
+     7
+    ],
+    "adapted": true
+   },
+   "retired": true
+  },
+  {
+   "id": "fs-sw-0014-p1-v1",
+   "step": 1,
+   "title": "I Want That One!",
+   "text": "It was a holiday for Amma. She was reading a book. Anil had a holiday too. He wanted to do.... SOMETHING!\n\n“Amma, I want to see what is in that blue box!” said Anil.\n\n“Later, Anil,” said Amma.\n\nAnil put a stool over a chair. He climbed up to get the box down.",
+   "wordCount": 53,
+   "sha": "3158fca788c80773",
+   "levels": {
+    "grade": 1,
+    "fp": "E",
+    "lexile": "300L",
+    "atos": "1.0",
+    "dra": "4"
+   },
+   "readability": {
+    "words": 53,
+    "sentences": 10,
+    "perSentence": 5.3,
+    "syllablesPerWord": 1.3,
+    "unfamiliar": 9.4,
+    "fk": 1.8,
+    "spache": 2.07
+   },
+   "credits": {
+    "book": "I Want That One!",
+    "bookId": "sw-0014",
+    "author": [
+     "Mala Kumar"
+    ],
+    "illustration": [
+     "Soumya Menon"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/82-i-want-that-one",
+    "pages": [
+     1,
+     2
+    ],
+    "adapted": true
+   },
+   "retired": true
+  },
+  {
+   "id": "fs-sw-0003-p1-v1",
+   "step": 1.15,
+   "title": "Vayu, the Wind",
+   "text": "Everytime I finish my hot, hot bath,\n\nMy wet body feels so cool, cool cool.\n\nWho makes that happen?\n\nVayu the Wind!\n\nThe milk in my cup is too hot, too hot.\n\nBut soon it is ready for me to gulp.\n\nWho makes that happen?\n\nVayu the Wind!",
+   "wordCount": 48,
+   "sha": "bc6530d7e3986200",
+   "levels": {
+    "grade": 1.1,
+    "fp": "F",
+    "lexile": "320L",
+    "atos": "1.1",
+    "dra": "6"
+   },
+   "readability": {
+    "words": 48,
+    "sentences": 8,
+    "perSentence": 6,
+    "syllablesPerWord": 1.21,
+    "unfamiliar": 12.5,
+    "fk": 1,
+    "spache": 2.41
+   },
+   "credits": {
+    "book": "Vayu, the Wind",
+    "bookId": "sw-0003",
+    "author": [
+     "Madhuri Pai"
+    ],
+    "illustration": [
+     "Rijuta Ghate"
+    ],
+    "translation": [
+     "Rohini Nilekani"
+    ],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/15-vaaraa",
+    "pages": [
+     1,
+     2
+    ],
+    "adapted": true
+   },
+   "retired": true
+  },
+  {
+   "id": "fs-sw-0038-p1-v1",
+   "step": 1.15,
+   "title": "My Balwadi",
+   "text": "This is my school. It is called the balwadi.\n\nMy brother Mannu and I go to the balwadi.\n\nIt is a small school for little children like us.\n\nWe leave our shoes and slippers by the door.\n\nEveryone puts their shoes or slippers in a line.\n\nIt looks good that way.",
+   "wordCount": 51,
+   "sha": "89ed10927e4416be",
+   "levels": {
+    "grade": 1.1,
+    "fp": "F",
+    "lexile": "320L",
+    "atos": "1.1",
+    "dra": "6"
+   },
+   "readability": {
+    "words": 51,
+    "sentences": 7,
+    "perSentence": 7.3,
+    "syllablesPerWord": 1.25,
+    "unfamiliar": 5.9,
+    "fk": 2.1,
+    "spache": 2.02
+   },
+   "credits": {
+    "book": "My Balwadi",
+    "bookId": "sw-0038",
+    "author": [
+     "Rukmini Banerji"
+    ],
+    "illustration": [
+     "Sheetal Thapa"
+    ],
+    "translation": [
+     "Madhav Chavan"
+    ],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/177-hamaari-balwadi",
+    "pages": [
+     1,
+     3
+    ],
+    "adapted": true
+   },
+   "retired": true
+  },
+  {
+   "id": "fs-sw-0053-p1-v1",
+   "step": 1.3,
+   "title": "The Moon and The Cap",
+   "text": "All of us went to the Dasara fair.\n\nPapa bought Chintu fancy glasses. Mother bought me a bright blue cap. The baby got sugar candy.\n\nOn the way home, a very strong wind came.\n\nIt blew my cap away.\n\nMy cap got stuck on a branch of the old Pipal tree.\n\nI cried a lot.",
+   "wordCount": 55,
+   "sha": "e4ced4efe8e83bdd",
+   "levels": {
+    "grade": 1.3,
+    "fp": "G",
+    "lexile": "360L",
+    "atos": "1.3",
+    "dra": "8"
+   },
+   "readability": {
+    "words": 55,
+    "sentences": 8,
+    "perSentence": 6.9,
+    "syllablesPerWord": 1.22,
+    "unfamiliar": 10.9,
+    "fk": 1.5,
+    "spache": 2.39
+   },
+   "credits": {
+    "book": "The Moon and The Cap",
+    "bookId": "sw-0053",
+    "author": [
+     "Rohini Nilekani"
+    ],
+    "illustration": [
+     "Angie & Upesh"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/234-the-moon-and-the-cap",
+    "pages": [
+     1,
+     5
+    ],
+    "adapted": true
+   },
+   "retired": true
+  },
+  {
+   "id": "fs-sw-0063-p1-v1",
+   "step": 1.3,
+   "title": "Playtime",
+   "text": "The little elephant's name was Golu. He was as round as a drum. The little rabbit was called Chhotu. He looked like a ball of cotton.\n\nThey played together.\n\nOne day, Golu said, “Let's play a new game today.”\n\n“You sit down. I'll land on your back in one flying leap,” said Chhotu. Golu sat down. Chhotu took a mighty leap.\n\nThump! He landed on Golu's back.",
+   "wordCount": 67,
+   "sha": "cd6b3e64961d51d0",
+   "levels": {
+    "grade": 1.3,
+    "fp": "G",
+    "lexile": "360L",
+    "atos": "1.3",
+    "dra": "8"
+   },
+   "readability": {
+    "words": 67,
+    "sentences": 12,
+    "perSentence": 5.6,
+    "syllablesPerWord": 1.28,
+    "unfamiliar": 11.9,
+    "fk": 1.7,
+    "spache": 2.31
+   },
+   "credits": {
+    "book": "Playtime",
+    "bookId": "sw-0063",
+    "author": [
+     "Sanjiv Jaiswal 'Sanjay'"
+    ],
+    "illustration": [
+     "Ajit Narayan"
+    ],
+    "translation": [
+     "Manisha Chaudhry"
+    ],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/335-khel-khel-mein",
+    "pages": [
+     1,
+     4
+    ],
+    "adapted": true
+   },
+   "retired": true
+  },
+  {
+   "id": "fs-sw-0005-p1-v1",
+   "step": 1.45,
+   "title": "Not Now, Not Now!",
+   "text": "I asked Ajji, “May I please have some laddoos?”\n\n“Not now, beta, maybe tomorrow.”\n\nBut I did not want to wait till tomorrow.\n\nI asked Ajja, “May I go out to play with my friends?”\n\n“Not now, beta. Maybe after your nap?”But I did not want to wait till after my nap.\n\nI asked Ma, “May I wear these new clothes?”\n\n“Not now, beta, you can wear them when we go out.”",
+   "wordCount": 72,
+   "sha": "740008ed18358aa0",
+   "levels": {
+    "grade": 1.5,
+    "fp": "H",
+    "lexile": "400L",
+    "atos": "1.5",
+    "dra": "10"
+   },
+   "readability": {
+    "words": 73,
+    "sentences": 8,
+    "perSentence": 9.1,
+    "syllablesPerWord": 1.16,
+    "unfamiliar": 8.2,
+    "fk": 1.7,
+    "spache": 2.44
+   },
+   "credits": {
+    "book": "Not Now, Not Now!",
+    "bookId": "sw-0005",
+    "author": [
+     "Rohini Nilekani"
+    ],
+    "illustration": [
+     "Ruchi Shah"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/33-not-now-not-now",
+    "pages": [
+     1,
+     3
+    ],
+    "adapted": true
+   },
+   "retired": true
+  },
+  {
+   "id": "fs-sw-0047-p1-v1",
+   "step": 1.45,
+   "title": "Bunty and Bubbly",
+   "text": "Bunty loves to play with butterflies...\n\n...and with birds.\n\nShe loves to play with paper boats.\n\nShe also likes to make sand castles.\n\nWhen Bunty goes back home,\n\nher mother asks her to clean up.\n\nBut she refuses.\n\n\"I hate soaps!\" she screams.\n\nOne night, she has a dream.\n\nThe germs are all around her castle, and are attacking her.",
+   "wordCount": 60,
+   "sha": "666d9dd26ee7e920",
+   "levels": {
+    "grade": 1.5,
+    "fp": "H",
+    "lexile": "400L",
+    "atos": "1.5",
+    "dra": "10"
+   },
+   "readability": {
+    "words": 60,
+    "sentences": 11,
+    "perSentence": 5.5,
+    "syllablesPerWord": 1.22,
+    "unfamiliar": 16.7,
+    "fk": 0.9,
+    "spache": 2.69
+   },
+   "credits": {
+    "book": "Bunty and Bubbly",
+    "bookId": "sw-0047",
+    "author": [
+     "Sorit Gupto"
+    ],
+    "illustration": [
+     "Sorit Gupto"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/202-bunty-and-bubbly",
+    "pages": [
+     1,
+     7
+    ],
+    "adapted": true
+   },
+   "retired": true
+  },
+  {
+   "id": "fs-sw-0048-p1-v1",
+   "step": 1.6,
+   "title": "My Home",
+   "text": "This is my home.\n\nI live here with my whole family.\n\nWe take off our shoes and chappals here.\n\nThis is where we wash our face and hands.\n\nI hang my clothes on the hook.\n\nMy grandfather keeps his stick in the corner.\n\nWe also keep our mats there.\n\nMy father keeps his motorcycle outside.",
+   "wordCount": 55,
+   "sha": "9c0ed5828b5b23a7",
+   "levels": {
+    "grade": 1.6,
+    "fp": "I",
+    "lexile": "420L",
+    "atos": "1.6",
+    "dra": "12"
+   },
+   "readability": {
+    "words": 55,
+    "sentences": 8,
+    "perSentence": 6.9,
+    "syllablesPerWord": 1.24,
+    "unfamiliar": 12.7,
+    "fk": 1.7,
+    "spache": 2.53
+   },
+   "credits": {
+    "book": "My Home",
+    "bookId": "sw-0048",
+    "author": [
+     "Rukmini Banerji"
+    ],
+    "illustration": [
+     "Rajeev Verma 'Banjara'"
+    ],
+    "translation": [
+     "Manisha Chaudhry"
+    ],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/206-mera-ghar",
+    "pages": [
+     1,
+     8
+    ],
+    "adapted": true
+   },
+   "retired": true
+  },
+  {
+   "id": "fs-sw-0127-p1-v1",
+   "step": 1.6,
+   "title": "Clean Cat",
+   "text": "This is my house. Ma, Pa and Cheena also live here.\n\nThe best chair in the house is for me. But sitting on the lap is even better, isn't it?\n\nCheena is my best friend. I wait for her to return from school.\n\nI keep myself clean without water. I do not need a bath like Tommy.\n\nShhh... don't tell anyone that I am hiding here.",
+   "wordCount": 66,
+   "sha": "7dc49ec7188d5fc2",
+   "levels": {
+    "grade": 1.6,
+    "fp": "I",
+    "lexile": "420L",
+    "atos": "1.6",
+    "dra": "12"
+   },
+   "readability": {
+    "words": 66,
+    "sentences": 10,
+    "perSentence": 6.6,
+    "syllablesPerWord": 1.2,
+    "unfamiliar": 15.2,
+    "fk": 1.1,
+    "spache": 2.7
+   },
+   "credits": {
+    "book": "Clean Cat",
+    "bookId": "sw-0127",
+    "author": [
+     "Kanchan Bannerjee"
+    ],
+    "illustration": [
+     "Deepa Balsavar"
+    ],
+    "translation": [],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/1057-clean-cat",
+    "pages": [
+     1,
+     5
+    ],
+    "adapted": true
+   },
+   "retired": true
+  },
+  {
+   "id": "fs-sw-0001-p1-v1",
+   "step": 1.8,
+   "title": "Smile Please!",
+   "text": "A fawn was racing in the forest.\n\nHe was ahead of the rabbit.\n\nHe was ahead of the elephant.\n\nHe leapt and cleared the stream.\n\nHe ran past the crumbling wall.\n\nThere was a large boulder on the grassy plain. He stumbled and fell down.\n\nHe burst into tears.\n\nThe monkey massaged his leg. Tears flowed from the fawn's eyes.\n\nBrother Bear picked him up. The fawn didn't stop crying.\n\nHis mother came. She said, “Look, we'll beat up this bad boulder!”",
+   "wordCount": 82,
+   "sha": "fd4281fb37dd7c3d",
+   "levels": {
+    "grade": 1.8,
+    "fp": "J",
+    "lexile": "460L",
+    "atos": "1.8",
+    "dra": "14"
+   },
+   "readability": {
+    "words": 82,
+    "sentences": 14,
+    "perSentence": 5.9,
+    "syllablesPerWord": 1.22,
+    "unfamiliar": 18.3,
+    "fk": 1.1,
+    "spache": 2.87
+   },
+   "credits": {
+    "book": "Smile Please!",
+    "bookId": "sw-0001",
+    "author": [
+     "Sanjiv Jaiswal 'Sanjay'"
+    ],
+    "illustration": [
+     "Ajit Narayan"
+    ],
+    "translation": [
+     "Manisha Chaudhry"
+    ],
+    "publisher": "Pratham Books",
+    "platform": "StoryWeaver",
+    "license": "cc-by-4.0",
+    "licenseName": "CC BY 4.0",
+    "licenseUrl": "https://creativecommons.org/licenses/by/4.0/",
+    "sourceUrl": "https://storyweaver.org.in/stories/1-veh-hans-diyaa",
+    "pages": [
+     1,
+     10
+    ],
+    "adapted": true
+   },
+   "retired": true
+  },
+  {
    "id": "fs-sw-0112-p1-v1",
    "step": 1.8,
    "title": "Phani's Funny Chappals",
@@ -931,7 +3543,8 @@
      3
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0061-p1-v1",
@@ -978,7 +3591,8 @@
      2
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0151-p1-v1",
@@ -1024,7 +3638,8 @@
      4
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0008-p1-v1",
@@ -1070,7 +3685,8 @@
      5
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0113-p1-v1",
@@ -1118,7 +3734,8 @@
      4
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0010-p1-v1",
@@ -1166,7 +3783,8 @@
      14
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0017-p1-v1",
@@ -1213,7 +3831,8 @@
      2
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0034-p1-v1",
@@ -1259,7 +3878,8 @@
      4
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0120-p1-v1",
@@ -1305,7 +3925,8 @@
      2
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0062-p1-v1",
@@ -1353,7 +3974,8 @@
      3
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0148-p1-v1",
@@ -1399,7 +4021,8 @@
      3
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0009-p1-v1",
@@ -1445,7 +4068,8 @@
      8
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0310-p1-v1",
@@ -1491,7 +4115,8 @@
      3
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0096-p1-v1",
@@ -1537,7 +4162,8 @@
      2
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0257-p1-v1",
@@ -1587,7 +4213,8 @@
      4
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0359-p1-v1",
@@ -1633,7 +4260,8 @@
      6
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-bl-FBrulNVj3h-p1-v1",
@@ -1680,7 +4308,8 @@
      4
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0159-p1-v1",
@@ -1734,7 +4363,8 @@
      4
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-bl-IfBivy6I1X-p1-v1",
@@ -1780,7 +4410,8 @@
      8
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0135-p1-v1",
@@ -1830,7 +4461,8 @@
      5
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-bl-BA6cZZVUjt-p1-v1",
@@ -1876,7 +4508,8 @@
      6
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0187-p1-v1",
@@ -1924,7 +4557,8 @@
      2
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-bl-6rvW9OSAe9-p1-v1",
@@ -1968,7 +4602,8 @@
      10
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0175-p1-v1",
@@ -2015,7 +4650,8 @@
      4
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-cl-aesop-think-again-p1-v1",
@@ -2065,7 +4701,8 @@
      3
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0200-p1-v1",
@@ -2111,7 +4748,8 @@
      7
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0356-p1-v1",
@@ -2161,7 +4799,8 @@
      6
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0322-p1-v1",
@@ -2207,7 +4846,8 @@
      3
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-cl-aesop-tricksters-p3-v1",
@@ -2257,7 +4897,8 @@
      5
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-cl-aesop-lions-wolves-foxes-p2-v1",
@@ -2307,7 +4948,8 @@
      5
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-bl-BpsFSHbUOY-p1-v1",
@@ -2355,7 +4997,8 @@
      6
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-cl-aesop-work-and-fair-play-p7-v1",
@@ -2405,7 +5048,8 @@
      10
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   },
   {
    "id": "fs-sw-0274-p1-v1",
@@ -2455,7 +5099,8 @@
      2
     ],
     "adapted": true
-   }
+   },
+   "retired": true
   }
  ]
 }
