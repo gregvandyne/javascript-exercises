@@ -418,6 +418,33 @@ export function levelGroup(scale, level) {
 /** A passage's group on a scale, or null (not levelled yet). */
 export const passageGroup = (p, scale) => (p && p.levels && p.levels[scale] ? levelGroup(scale, p.levels[scale]) : null);
 
+
+/** The AI's note, tidied: no em dashes, and no stray JSON left at its end (a closing brace or bracket, or a double quote with
+ *  no partner), which the model sometimes writes into the note ("...were misread.}"). docs/decisions.md "Reading
+ *  fluency: a clean note, a starter's copy in its place (2 Dec 2026)". */
+export function cleanNote(note, max = 400) {
+  let s = String(note || '').replace(/\u2014/g, ',').trim();
+  for (let prev = null; prev !== s;) {
+    prev = s;
+    s = s.replace(/[\s,]*[}\]]+\s*$/, '').trim();
+    if (/["\u201c\u201d]$/.test(s) && (s.match(/["\u201c\u201d]/g) || []).length % 2) s = s.slice(0, -1).trim();
+  }
+  return s.slice(0, max);
+}
+/** A starter the teacher has a copy of (the copy's credits name it) is shown as the copy alone: in the picker, the
+ *  suggestions and Try next. -> the passages to offer, the teacher's own first */
+export function withoutCopiedStarters(own = [], starters = []) {
+  const copied = new Set(own.map(p => p.credits && p.credits.starter).filter(Boolean));
+  return [...own, ...starters.filter(s => !copied.has(s.id))];
+}
+/** The passages a student has read, counting a starter's copy as read when they read the starter (and the starter when
+ *  they read its copy), so the suggestions never offer the same text again. */
+export function readWithCopies(ids = [], own = []) {
+  const pairs = own.filter(p => p.credits && p.credits.starter).map(p => [p.id, p.credits.starter]);
+  const out = new Set(ids.filter(Boolean));
+  for (const [copy, st] of pairs) { if (out.has(copy)) out.add(st); if (out.has(st)) out.add(copy); }
+  return [...out];
+}
 /**
  * Passages (the teacher's own and the starters) grouped by level on the scale, easiest first, then one group of the
  * passages not levelled yet. suggest: a level on the scale (the student's last estimated level, or where to start) whose

@@ -304,6 +304,10 @@ test('starters, passages by level and Try next: laptop and 390 px (docs/decision
       assert.ok(await page.$('.rf-passage-card .rf-credit'), 'the copy shows the credit');
       const copy = q.get("SELECT * FROM reading_passages WHERE owner_id=? AND source='starter' ORDER BY created_at DESC", teacher.id);
       assert.equal(JSON.parse(copy.credits).book, starter.credits.book);
+      // the copy stands in for its starter: one entry in the picker and the suggestions, not two the same
+      const picks = await page.$$eval('#rf-passage option', os => os.map(o => o.value));
+      assert.ok(picks.includes(copy.id) && !picks.includes(starter.id), `${label}: the copy, not its starter, in the picker`);
+      assert.ok(!(await page.$(`#rf-suggest .rf-chip[data-pick="${starter.id}"]`)), `${label}: the starter is not suggested beside its copy`);
       await noSideways('after');
       assert.deepEqual(errors, [], `${label}: console errors`);
       q.run('DELETE FROM reading_fluency'); q.run("DELETE FROM reading_passages WHERE source='starter'");
