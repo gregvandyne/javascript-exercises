@@ -38,14 +38,23 @@ main.rm-main>#homeroom{flex:1 1 auto;min-height:0;display:flex;flex-direction:co
 .hr-drx:hover{background:var(--hover)}
 .hr-drawer-away .hr-drawer{visibility:hidden;pointer-events:none}
 .hr-drbody{display:flex;flex-direction:column;gap:10px;min-width:0}
+/* a drawer opened from the foot of another (Today's Supports: public/js/homeroom-hub.js) */
+.hr-drfoot{margin-top:auto;padding-top:4px}
+.hr-drgo{width:100%;min-height:48px;justify-content:flex-start;gap:10px}
 @media (max-width:1199px){.hr-drawer{width:320px}}
 /* narrow: the drawer floats over the board instead of pushing it */
 @media (max-width:899px){
   /* (while a drawer floats open, "While you were out" waits behind it: hidden, back when the drawer closes) */
   .hr:has(.hr-drawer:not([hidden])) .hr-outnotes{display:none}
   .hr-drawer{position:absolute;z-index:75;top:0;inset-inline-start:92px;width:min(380px,calc(100% - 104px));box-shadow:var(--shadow-lg);bottom:var(--hr-dockroom);border-end-end-radius:var(--r-sm)}
+  /* Board tools: only as tall as the tools, so the board shows below them (a tool shuts it) */
+  .hr-drawer[data-drawer="tools"]{bottom:auto;max-height:calc(100% - var(--hr-dockroom));border-end-start-radius:var(--r-sm)}
   /* the pen's own bar (renderTools) above the zoom pill */
-  .hr-penbar{left:8px;bottom:10px;max-width:calc(100% - 88px);flex-wrap:wrap;border-radius:26px;z-index:77}
+  /* (one row, never wrapped: what does not fit scrolls sideways inside the bar; docs/decisions.md "Hub: Board tools on
+     the rail, Supports in Today") */
+  .hr-penbar{left:8px;bottom:10px;max-width:calc(100% - 88px);flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;z-index:77}
+  .hr-penbar::-webkit-scrollbar{display:none}
+  .hr-penbar>*,.hr-penbar .hr-seg2{flex:none;flex-wrap:nowrap}
   .hr.hr-toolon .hr-dock,.hr.hr-toolon .hr-zoom{display:none}
 }
 @media (max-width:600px){
@@ -53,6 +62,11 @@ main.rm-main>#homeroom{flex:1 1 auto;min-height:0;display:flex;flex-direction:co
   .hr-railtop{gap:2px}
   .hr-railb{width:64px;min-height:60px;font-size:11.5px;gap:4px}
   .hr-drawer{inset-inline-start:72px;width:calc(100% - 72px);padding:12px 14px}
+  /* a phone's Board tools: three to a row and no hint, so most of the board shows below */
+  .hr-drawer[data-drawer="tools"]{gap:8px}
+  .hr-drawer[data-drawer="tools"] .hr-toolgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .hr-drawer[data-drawer="tools"] .hr-tool{padding:0 6px;gap:4px;font-size:.8rem;line-height:1.1}
+  .hr-drawer[data-drawer="tools"] .hr-toolhint{display:none}
 }
 /* the Lessons drawer: the catalog's cards in two readable columns */
 .hr-panel .hr-cgrid,.hr-panel .hr-catalog:not(.hr-cbusy) .hr-csec{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -2049,3 +2063,16 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
   .hr-bft b{display:none}
   .hr-bfb{min-width:30px;height:30px}
 }
+/* a phone: the pen's (or a shape's, or the eraser's) bar is a slim strip across the top of the board, next to the rail
+   and clear of Oomba's button at the foot: one row of 40px buttons */
+@media (max-width:599px){
+  .hr-penbar{top:8px;bottom:auto;left:8px;right:auto;max-width:calc(100% - 16px)}
+}
+/* (and a phone held sideways: the same 40px buttons, the bar where it was, at the board's foot) */
+@media (max-width:599px),(max-width:899px) and (max-height:520px){
+  .hr-penbar{gap:4px;padding:4px}
+  .hr-penbar .hr-pbb,.hr-penbar .hr-toolstyle .hr-stb{width:40px;height:40px;min-width:40px;min-height:40px}
+  .hr-penbar .hr-toolstyle .hr-stb.wide{width:auto;padding:0 8px}
+  .hr-penbar .hr-segb2{min-width:40px;min-height:40px}
+}
+

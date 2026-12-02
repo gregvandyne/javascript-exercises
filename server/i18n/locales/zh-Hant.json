@@ -2500,6 +2500,7 @@
           "groups": "分組",
           "seats": "座位",
           "today": "今天",
+          "tools": "白板工具",
           "supports": "支援",
           "oomba": "Oomba",
           "assigned": "已發出"
@@ -17645,7 +17646,6 @@
       "brainBreak": "動腦休息",
       "note": "給全班的便條",
       "timer": "計時器",
-      "board": "白板工具",
       "handOutHint": "點一個活動，再點一個座位、一個小組或「全班」。也可以直接拖過去。",
       "comingNext": "即將推出"
     },

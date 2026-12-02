@@ -2560,6 +2560,7 @@
           "groups": "Groups",
           "seats": "Seats",
           "today": "Today",
+          "tools": "Board tools",
           "supports": "Supports",
           "oomba": "Oomba",
           "assigned": "Assigned"
@@ -19074,7 +19075,6 @@
       "brainBreak": "Brain break",
       "note": "Note to the class",
       "timer": "Timer",
-      "board": "Board tools",
       "handOutHint": "Tap an activity, then a desk, a group or Whole class. Or drag it there.",
       "comingNext": "Coming next",
       "readAny": "Read any book",

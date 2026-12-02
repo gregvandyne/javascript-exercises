@@ -10,6 +10,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { boardTools } from './_hub-tools.js';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
@@ -70,7 +71,7 @@ test('text: write it, let go, tap it, tap again and type where tapped; saved and
   for (const { name, browser } of browsers) {
     reset();
     const { ctx, page, errors, at } = await open(browser);
-    await page.click('[data-hrmode="text"]');
+    await boardTools(page); await page.click('[data-hrmode="text"]');
     const p = at(0.1, 0.5); await page.mouse.click(p.x, p.y);
     await page.keyboard.type('Hello class');
     await shot(page, `${name}-text-editing`);
@@ -110,7 +111,7 @@ test('sticky note: resized in width and in height from its handles, moved by dra
   for (const { name, browser } of browsers) {
     reset();
     const { ctx, page, errors, at } = await open(browser);
-    await page.click('[data-hrmode="note"]');
+    await boardTools(page); await page.click('[data-hrmode="note"]');
     const p = at(0.2, 0.2); await page.mouse.click(p.x, p.y);
     await page.keyboard.type('Resize me');
     await page.click('#hr-seltools [data-hrsel="done"]');
@@ -138,7 +139,7 @@ test('an oval: drawn, then selected by its outline (not a new one), resized and 
   for (const { name, browser } of browsers) {
     reset();
     const { ctx, page, errors, at } = await open(browser);
-    await page.click('[data-hrmode="shape"]'); await page.click('#hr-pop [data-hrshape="circle"]');
+    await boardTools(page); await page.click('[data-hrmode="shape"]'); await page.click('#hr-pop [data-hrshape="circle"]');
     await drag(page, at(0.3, 0.2), at(0.5, 0.8));
     await until(() => (area().shapes || []).length === 1, 'oval saved');
     const e = empty(at); await page.mouse.click(e.x, e.y);
@@ -169,10 +170,10 @@ test('a pen line: selected by tapping near it, scaled from a corner, deleted wit
   for (const { name, browser } of browsers) {
     reset();
     const { ctx, page, errors, at } = await open(browser);
-    await page.click('[data-hrmode="pen"]');
+    await boardTools(page); await page.click('[data-hrmode="pen"]');
     await drag(page, at(0.6, 0.3), at(0.8, 0.6), 12);
     await until(() => (area().__ann.strokes || []).length === 1, 'pen line saved');
-    await page.click('[data-hrmode="move"]');
+    await boardTools(page); await page.click('[data-hrmode="move"]');
     const m = at(0.7, 0.45); await page.mouse.click(m.x + 4, m.y - 3);
     assert.equal(await page.locator('#hr-seltools [data-hrsel="delete"]').count(), 1, `${name}: the line is selected`);
     assert.equal(await page.locator('.hr-sel .hr-h').count(), 4, `${name}: corner handles`);
@@ -187,7 +188,7 @@ test('a pen line: selected by tapping near it, scaled from a corner, deleted wit
   // a tablet: tap a sticky to select it, tap again to type
   reset();
   const { ctx, page, errors, at } = await open(browsers[0].browser, { width: 1180, height: 820 }, true);
-  await page.click('[data-hrmode="note"]');
+  await boardTools(page); await page.click('[data-hrmode="note"]');
   const p = at(0.3, 0.3); await page.touchscreen.tap(p.x, p.y);
   await page.keyboard.type('Tablet');
   const e = empty(at); await page.touchscreen.tap(e.x, e.y);
@@ -256,12 +257,12 @@ test('no wall: with no desks yet, a pen line and a shape go below where the boar
   if (end.y > vh - 380) { await drag(page, { x: px, y: vh - 200 }, { x: px, y: vh - 200 - (end.y - (vh - 420)) }, 6); await page.waitForTimeout(150); end = await toScreen(1200, h0); }
   const y = Math.min(vh - 220, end.y + 60);
   assert.ok(y > end.y + 20, `room under the old end of the board (end ${Math.round(end.y)}, line ${Math.round(y)})`);
-  await page.click('[data-hrmode="pen"]');
+  await boardTools(page); await page.click('[data-hrmode="pen"]');
   await drag(page, { x: end.x - 100, y }, { x: end.x + 100, y: y + 30 }, 10);
   await until(() => (areaE().ink || []).length === 1, 'board ink saved');
   const maxY = Math.max(...areaE().ink[0].pts.map(p => p.y));
   assert.ok(maxY > h0 + 20, `the line goes past the old end (${maxY} > ${h0})`);
-  await page.click('[data-hrmode="shape"]'); await page.click('#hr-pop [data-hrshape="rect"]');
+  await boardTools(page); await page.click('[data-hrmode="shape"]'); await page.click('#hr-pop [data-hrshape="rect"]');
   await drag(page, { x: end.x + 160, y: y - 10 }, { x: end.x + 260, y: y + 40 });
   await until(() => (areaE().shapes || []).length === 1, 'shape saved');
   const s = areaE().shapes[0], y2 = 40 + Math.max(s.y, s.y2) * 380;
@@ -276,7 +277,7 @@ test('a shape dragged to the edge of the screen: the board follows it; deleted w
   if (skip) return t.skip(skip);
   resetE();
   const { ctx, page, errors, toScreen } = await openE(browsers[0].browser);
-  await page.click('[data-hrmode="shape"]'); await page.click('#hr-pop [data-hrshape="rect"]');
+  await boardTools(page); await page.click('[data-hrmode="shape"]'); await page.click('#hr-pop [data-hrshape="rect"]');
   const bx = await page.locator('#hr-board').boundingBox(), a = { x: bx.x + bx.width * 0.45, y: bx.y + bx.height * 0.45 };
   await drag(page, a, { x: a.x + 120, y: a.y + 90 });
   await until(() => (areaE().shapes || []).length === 1, 'shape saved');

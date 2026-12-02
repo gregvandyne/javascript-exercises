@@ -6,6 +6,7 @@ import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { boardTools } from './_hub-tools.js';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
@@ -86,7 +87,7 @@ test('Arrange seats: a preset and a dragged desk are saved; a sticky note in the
   assert.ok(after.x > before.x && after.y > before.y, 'the desk moved where it was dropped');
   await page.click('[data-hr="seatsdone"]');
   // A sticky note: the tool, a tap in the teacher's area, words typed straight into it, Done.
-  await page.click('[data-hrmode="note"]');
+  await boardTools(page); await page.click('[data-hrmode="note"]');
   const area = await page.locator('.hr-area').boundingBox();
   await page.mouse.click(area.x + area.width * 0.3, area.y + area.height * 0.4);
   await page.keyboard.type('Fractions warm-up');

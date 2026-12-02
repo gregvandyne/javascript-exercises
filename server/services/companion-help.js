@@ -21,7 +21,7 @@ const site = () => { try { return new URL(config.publicUrl).host.replace(/^www\.
 export const PAGES = Object.freeze({
   classes: '/teach?all=1',
   class: '/class/:class',
-  // a class's Hub (every teacher Homeroom lets in: docs/decisions.md "The Hub is free for every teacher"; Oomba itself is the Teacher plan's): its rail (Activities, Assigned, Plan, Groups, Seats, Today, Supports; Activities is search only) and
+  // a class's Hub (every teacher Homeroom lets in: docs/decisions.md "The Hub is free for every teacher"; Oomba itself is the Teacher plan's): its rail (Activities, Assigned, Plan, Groups, Seats, Today, Board tools; Activities is search only; Supports is at the foot of Today) and
   // its dock (Start class, Sign-in code, Hands, End class...); docs/decisions.md "Hub layout: rail, drawers and dock"
   hub: '/class/:class/hub',
   classStudents: '/class/:class?tab=students',
@@ -201,6 +201,13 @@ export const HELP = Object.freeze({
     step('Tap {b:js.homeroom.hub.rail.groups} on the rail: name each group, pick its color and who is in it.'),
     step('Tap {b:js.homeroom.save}.'),
   ] },
+  // Board tools (docs/decisions.md "Hub: Board tools on the rail, Supports in Today"): the teacher's own pen, notes,
+  // text and shapes on the board, a drawer of the rail; narrow, picking a tool shuts it so the board shows.
+  'hub-board-tools': { title: 'Draw, write and add shapes on the Hub\'s board', need: 'class', when: 'hub', steps: [
+    step('Open {link}.', 'hub', 'your class\'s Hub'),
+    step('Tap {b:js.homeroom.hub.rail.tools} on the rail: {b:js.homeroom.select}, {b:js.manip-room.note}, {b:js.manip-room.text}, {b:js.manip-room.pen} (with its colors), {b:js.homeroom.erase.tool} and shapes, with undo and redo.'),
+    step('Pick one and use it anywhere on the board. On a phone or a small tablet the drawer shuts when you pick, and the pen\'s colors, undo and redo sit in one slim bar on the board (across its top on a phone). Tap {b:js.homeroom.select} there to stop.'),
+  ] },
   'hub-plan': { title: 'Plan the day in the Hub', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),
     step('Tap {b:js.homeroom.hub.rail.plan} on the rail, then ask Oomba for today\'s plan (Oomba is part of the Teacher plan).'),
@@ -209,7 +216,7 @@ export const HELP = Object.freeze({
   'hub-today': { title: 'See today at a glance and supports', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),
     step('Tap {b:js.homeroom.hub.rail.today} on the rail for today\'s handouts, Needs a look and attendance.'),
-    step('Tap {b:js.homeroom.hub.rail.supports} on the rail for each student\'s supports; tap a student to change theirs.'),
+    step('At the foot of the Today drawer tap {b:js.homeroom.hub.rail.supports} for each student\'s supports; tap a student to change theirs. Or tap a student\'s name on their desk.'),
   ] },
   // The Assigned drawer (docs/decisions.md "Hub: the Assigned drawer"): what students have from the class now, with no
   // students or nobody signed in too; Take back and Remove from class ask first.
@@ -268,7 +275,7 @@ export const HELP = Object.freeze({
     step('Students open their desk with {b:kidHome.desk.open} on their {b:nav.home} once you tap Start class in the Hub, or from the class sign-in page. It shows what you handed out, with due days, in order or in any order.'),
     step('The desk\'s dock: {b:homeroom.desk.myDesk}, {b:homeroom.desk.teacherArea}, {b:homeroom.desk.library}, {b:homeroom.desk.room} and {b:homeroom.desk.notebook}. There is a pad for doodles and working out.'),
     step('While class is live they have {b:js.homeroom-desk.hand.raise} (a question, help or the hall pass), which you see under Hands in the dock. Bring to me shows every desk your area; Pause screens shows {b:js.homeroom-desk.eyes}.'),
-    step('{b:study.cards.notebook.name}: the notebook button at the bottom right of their pages (on the desk, the dock\'s last button); they can make it small. To read a student\'s notebook, in your class\'s Hub tap the student\'s name on their desk (or tap them in {b:js.homeroom.hub.rail.supports}), then {b:js.homeroom-helpers.notebook}.'),
+    step('{b:study.cards.notebook.name}: the notebook button at the bottom right of their pages (on the desk, the dock\'s last button); they can make it small. To read a student\'s notebook, in your class\'s Hub tap the student\'s name on their desk (or tap them in {b:js.homeroom.hub.rail.supports}, at the foot of the {b:js.homeroom.hub.rail.today} drawer), then {b:js.homeroom-helpers.notebook}.'),
     step('Supports you set (extra time, read aloud, simpler wording, bigger text) show on that student\'s desk as tools, never as a label.'),
     step('Arithmetic Lab, Algebra Builder and Time Master open straight at the student\'s screen from a handout or an assignment: a signed-in student never sees Who\'s playing? or I\'m a teacher.'),
   ] },

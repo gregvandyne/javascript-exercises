@@ -11,6 +11,7 @@ import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { boardTools } from './_hub-tools.js';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
@@ -183,7 +184,7 @@ test('a mouse at 1366 x 768: drag onto My desk, drag a card onto a student\'s de
   await page.waitForSelector('.hr-tdeskempty');
   assert.equal(HS.storedOf(full.id).length, 0);
   // the board's Select / handles model still works: a note placed in the area is selected with its handles
-  await page.click('[data-hrmode="note"]');
+  await boardTools(page); await page.click('[data-hrmode="note"]');
   const area = await page.locator('.hr-area').boundingBox();
   await page.mouse.click(area.x + 120, area.y + 80);
   await page.keyboard.type('Warm-up first');
