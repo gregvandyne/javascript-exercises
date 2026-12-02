@@ -2500,6 +2500,7 @@
           "groups": "Grupos",
           "seats": "Asientos",
           "today": "Hoy",
+          "tools": "Herramientas",
           "supports": "Apoyos",
           "oomba": "Oomba",
           "assigned": "Asignado"
@@ -17604,7 +17605,6 @@
       "brainBreak": "Pausa activa",
       "note": "Nota para la clase",
       "timer": "Temporizador",
-      "board": "Herramientas del tablero",
       "handOutHint": "Toca una actividad y luego un pupitre, un grupo o Toda la clase. O arrástrala hasta allí.",
       "comingNext": "Muy pronto"
     },

@@ -18,6 +18,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { boardTools } from './_hub-tools.js';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
@@ -268,7 +269,9 @@ test('a tablet\'s tall panel: a finger drags a lesson sideways onto a desk; up a
   if (skip) return t.skip(skip);
   const browser = chromiumOf(); if (!browser) return t.skip('needs Chromium');
   reset();
-  const { ctx, page, errors } = await board(browser, { viewport: { width: 1180, height: 820 }, hasTouch: true });
+  // (a tablet held sideways with its browser's bars: short enough that the Activities drawer scrolls once the board
+  // tools moved to their own drawer)
+  const { ctx, page, errors } = await board(browser, { viewport: { width: 1180, height: 600 }, hasTouch: true });
   // the catalog's search opens Fraction Pizza's group
   await page.locator('#hr-panel [data-cq]').fill('Pizza'); await page.waitForTimeout(250);
   await page.evaluate(() => document.activeElement && document.activeElement.blur());
@@ -297,14 +300,14 @@ test('the eraser takes only what it passes over: a board line and an area line c
   for (const { name, browser } of browsers) {
     reset();
     const { ctx, page, errors } = await board(browser);
-    await page.click('[data-hrmode="pen"]');
+    await boardTools(page); await page.click('[data-hrmode="pen"]');
     const a = await box(page, '.hr-area'), d = await box(page, '.hr-desk');
     // a board line beside the first desk, and one in the area
     const by = d.y + d.height + 18;
     await drag(page, line({ x: d.x - 120, y: by }, { x: d.x + d.width + 60, y: by }, 16));
     await drag(page, line({ x: a.x + a.width * 0.2, y: a.y + a.height * 0.6 }, { x: a.x + a.width * 0.8, y: a.y + a.height * 0.6 }, 24));
     await until(() => (area().ink || []).length === 1 && area().__ann.strokes.length === 1, `${name}: two lines`);
-    await page.click('[data-hrmode="erase"]');
+    await boardTools(page); await page.click('[data-hrmode="erase"]');
     assert.equal(await page.locator('[data-hrmode="erase"]').getAttribute('aria-pressed'), 'true');
     await page.click('[data-hrerase="L"]');
     // rub down across the middle of each
@@ -322,11 +325,11 @@ test('the eraser takes only what it passes over: a board line and an area line c
     assert.equal(await page.locator('#hr-ink polyline').count(), 2, `${name}: two board pieces`);
     assert.equal(await page.locator('.hr-area .hr-draw polyline').count(), 2, `${name}: two area pieces`);
     // undo puts the area line back whole (the last erase), Clear the pen still clears all
-    await page.click('[data-hrmode="erase"]');
+    await boardTools(page); await page.click('[data-hrmode="erase"]');
     const ax2 = a.x + a.width * 0.66;
     await drag(page, line({ x: ax2, y: a.y + a.height * 0.6 - 30 }, { x: ax2, y: a.y + a.height * 0.6 + 30 }, 4));
     await until(() => area().__ann.strokes.length === 3, `${name}: cut again`);
-    await page.click('#hr-tools [data-hr="undo"]');
+    await boardTools(page); await page.click('#hr-tools [data-hr="undo"]');
     await until(() => area().__ann.strokes.length === 2, `${name}: undone`);
     await page.click('[data-hr="clearpen"]');
     await until(() => !area().ink && area().__ann.strokes.length === 0, `${name}: Clear the pen`);
@@ -342,7 +345,7 @@ test('the eraser by touch on a phone (its own bar), and the desk\'s pad eraser',
   H.saveArea(teacher, cls, { ...blank, ink: [{ id: 'k1', c: '#1E88E5', w: 'L', pts: [{ x: 500, y: 640 }, { x: 900, y: 640 }] }] });
   {
     const { ctx, page, errors } = await board(browser, IPHONE);
-    await page.locator('#hr-rail [data-hrrail="lessons"]').tap();   // (Board tools: the rail's Lessons drawer)
+    await page.locator('#hr-rail [data-hrrail="tools"]').tap();   // (the rail's Board tools drawer)
     await page.locator('[data-hrmode="erase"]').tap();
     await page.waitForSelector('#hr-penbar:not([hidden]) [data-hrerase]');
     await shot(page, 'erase-phone-before');
@@ -402,7 +405,7 @@ test('the teacher\'s area resized by its corner: saved, desks it would cover mov
   const f2 = area().frame;
   assert.ok(Math.abs(ratio - f2.w / f2.h) < 0.02, 'drawn at its size after a reload');
   // undo puts the size back
-  await page.click('#hr-tools [data-hr="undo"]').catch(() => {});
+  await boardTools(page); await page.click('#hr-tools [data-hr="undo"]').catch(() => {});
   for (const [w, o] of Object.entries(SIZES)) {
     const s = await board(browser, o);
     await shot(s.page, `area-resized-${w}`);
@@ -431,14 +434,14 @@ test('a note and a shape outside the teacher\'s area: saved, moved, copied and p
     const { ctx, page, errors } = await board(browser);
     const d = await box(page, `.hr-desk[data-sid="${kids[0].id}"]`);
     // a note left of the desks
-    await page.click('[data-hrmode="note"]');
+    await boardTools(page); await page.click('[data-hrmode="note"]');
     await page.mouse.click(d.x - 140, d.y + 10);
     await page.keyboard.type('Line up here');
     await page.click('#hr-seltools [data-hrsel="done"]');
     await until(() => area().__ann.notes.length === 1 && area().__ann.notes[0].text === 'Line up here', `${name}: the note saved`);
     assert.ok(area().__ann.notes[0].y > 1, `${name}: under the area (${area().__ann.notes[0].y})`);
     // a shape drawn under the desks' row
-    await page.click('[data-hrmode="shape"]');
+    await boardTools(page); await page.click('[data-hrmode="shape"]');
     await page.click('[data-hrshape="star"]');
     await drag(page, line({ x: d.x - 150, y: d.y + d.height + 40 }, { x: d.x - 60, y: d.y + d.height + 120 }, 6));
     await until(() => area().shapes.length === 1, `${name}: the shape saved`);

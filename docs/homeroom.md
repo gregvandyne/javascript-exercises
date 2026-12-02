@@ -52,12 +52,14 @@ Teachers the Hub is not on for (HOMEROOM off, or not on HOMEROOM_USERS) keep tod
 - **Layout** (docs/decisions.md "Hub layout: rail, drawers and dock"; public/js/homeroom-hub.js):
   - Top row: class switcher, Overview | Hub | Class screen, then on the right only the day plan's Now pill ("Now: <part>
     · 6 min left · Next", while a plan runs) and the live status ("● Live · 24 min · 22 of 24 here").
-  - Rail (92px, Hub view only): Lessons, Assigned, Plan, Groups, Seats, Today, Supports, Oomba at its foot (teachers
+  - Rail (92px, Hub view only): Lessons, Assigned, Plan, Groups, Seats, Today, Board tools, Oomba at its foot (teachers
     with the chat; school staff without the Teacher plan, only while plans are public, see a greyed Oomba item whose
     short note says "Oomba, your AI helper, comes with the Teacher plan." with See plans and a close button; never a
     badge, never opened by itself; aides and everyone else see nothing there). Each opens one drawer
     (380px) beside it; the open one again or its ✕ closes it; the drawer is kept per teacher in this browser. The board
-    keeps the rest of the width; under 900px the drawer floats over the board. An aide's rail: Plan, Today, Supports.
+    keeps the rest of the width; under 900px the drawer floats over the board. A teacher's Supports opens from the foot
+    of the Today drawer (docs/decisions.md "Hub: Board tools on the rail, Supports in Today"). An aide's rail: Plan,
+    Today, Supports.
   - Dock (floating, centered at the board's foot, the picture above the word): while live, Hands (count, yellow when up),
     Pause screens, Bring to me / Back to desks, Look (pick a student to look at their screen), Projector, More, then the
     red End class; before class, Sign-in code, Projector, More and Start class. Never bare icons: on a computer what does

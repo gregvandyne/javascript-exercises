@@ -476,8 +476,6 @@ router.get('/class/:id/hub', (req, res) => {
           ${section('reading', [{ id: 'R:', icon: '📖', title: t('homeroom.panel.readAny') }])}
           <ul class="hr-items hr-readmore"><li><button type="button" class="hr-item hr-pickbook" data-hr="pickbook"><span class="hr-ico" aria-hidden="true">${ico('📚', { size: 18 })}</span><span class="hr-itemt">${t('homeroom.panel.chooseBook')}</span></button></li></ul>
           ${section('flow', [{ icon: '🧠', title: t('homeroom.panel.brainBreak') }, { icon: '🗒️', title: t('homeroom.panel.note') }, { icon: '⏱️', title: t('homeroom.panel.timer') }])}
-          <h2 class="hr-cap">${t('homeroom.panel.board')}</h2>
-          <div class="hr-tools" id="hr-tools"></div>
         </aside>
         <div class="hr-stage" id="hr-stage">
           <div class="rm rm-teacher hr-board" id="hr-board" tabindex="-1" aria-label="${t('homeroom.boardLabel')}"><div class="rm-world" id="hr-world"><p class="muted hr-loading">${t('homeroom.loading')}</p></div></div>

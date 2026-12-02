@@ -2501,6 +2501,7 @@
           "groups": "Groepen",
           "seats": "Plaatsen",
           "today": "Vandaag",
+          "tools": "Hulpmiddelen",
           "supports": "Hulp",
           "oomba": "Oomba",
           "assigned": "Uitgedeeld"
@@ -17605,7 +17606,6 @@
       "brainBreak": "Beweegpauze",
       "note": "Bericht aan de klas",
       "timer": "Timer",
-      "board": "Bordhulpmiddelen",
       "handOutHint": "Tik op een activiteit en dan op een tafel, een groep of Hele klas. Of sleep hem erheen.",
       "comingNext": "Binnenkort"
     },

@@ -2501,6 +2501,7 @@
           "groups": "Gruppi",
           "seats": "Posti",
           "today": "Oggi",
+          "tools": "Strumenti",
           "supports": "Supporti",
           "oomba": "Oomba",
           "assigned": "Assegnati"
@@ -17605,7 +17606,6 @@
       "brainBreak": "Pausa attiva",
       "note": "Nota per la classe",
       "timer": "Timer",
-      "board": "Strumenti della lavagna",
       "handOutHint": "Tocca un'attività, poi un banco, un gruppo o Tutta la classe. Oppure trascinala lì.",
       "comingNext": "In arrivo"
     },

@@ -19347,7 +19347,8 @@ unlabeled icons, End class was hidden in the ⋯ menu, the left panel was crampe
   columns, Reading, Class flow, Board tools); Plan is the plan pill's old menu (parts, Start, +5 min, Next, Finish class,
   the week strip); Groups is the groups sheet; Seats is Arrange seats (Done closes it); Today is Today at a glance (with
   Needs a look's count on the rail button); Supports lists every student's supports and opens their desk's menu. An
-  aide's rail: Plan, Today, Supports, read only as before.
+  aide's rail: Plan, Today, Supports, read only as before. (Since 2 Dec 2026 a teacher's rail has Board tools in
+  Supports' place, and Supports opens from the foot of Today: "Hub: Board tools on the rail, Supports in Today".)
 - **Dock** (Zoom or Teams style, `role="toolbar"`, floating at the board's foot): while live, Hands (count, yellow when
   hands are up), Pause screens, Bring to me / Back to desks, Look (a picker of students at their desks; the look and its
   indicator are the desk tap's), Projector, More, a divider and a red End class (same question and Finish class flow).
@@ -20383,3 +20384,32 @@ release session's choices:
 - Tests: tests/unit/reading-fluency.test.js (the worker's CSP with the flag on and off, the site's elsewhere; nothing
   heard: 422, nothing saved, the AI never asked), tests/unit/reading-fluency-core.test.js (heardEnough, titleFromText,
   axisPoints), tests/unit/reading-fluency-browser.test.js (the "couldn't hear" screen and Try again; the phone table).
+
+## Hub: Board tools on the rail, Supports in Today (2 Dec 2026)
+
+- **Why.** The owner, from a phone in a 4B Math Hub: "Instead of the supports button, can we give the board tools its
+  own button on the side panel." The board tools (Select, Sticky note, Text, Pen with its colors, Eraser, Shapes,
+  Undo, Redo, Paste) sat at the bottom of the Activities drawer, under the catalog, Reading and Class flow: on a phone
+  that is a long scroll down a drawer covering the board, to reach the thing a teacher uses most on the board.
+- **Board tools on the rail** (public/js/homeroom-hub.js, a teacher's rail: Activities, Assigned, Plan, Groups, Seats,
+  Today, Board tools, Oomba). Its drawer holds the same tools as before (renderTools in public/js/homeroom.js draws
+  them into it). From 900px the drawer sits beside the board like the others, and a tool's colors and sizes show in
+  it. Narrower, the drawer floats over the board but is only as tall as the tools (on a phone, three to a row with no
+  hint), so the board shows below; picking any tool shuts it, and the pen's (or a shape's) colors, undo and redo are
+  the bar at the foot of the board as before. The same at every width; the Activities drawer no longer has them.
+- **Supports at the foot of Today.** The least disruptive home: Today is the class at a glance (Needs a look,
+  attendance), and the chat's how-to already put the two together ("See today at a glance and supports"). The Today
+  drawer ends with a Supports button that opens the same Supports drawer as before (every student, a tap opens their
+  desk's menu); while it is open the rail's Today stays lit, Today again goes back to Today, and its ✕ closes it. A
+  student's supports are also still on their desk's menu (tap their name). Not Groups: that drawer is a form with
+  Save, and leaving it for Supports would drop unsaved changes.
+- **An aide's rail is unchanged** (Plan, Today, Supports): an aide never draws on the board, so Board tools would be
+  empty for them, and Supports is the drawer they read most.
+- **Words.** The rail's word is "Board tools" (the drawer's old heading), shorter where a language's is long
+  (Werkzeuge, Herramientas, Outils, Strumenti, Hulpmiddelen, Ferramentas, Инструменты); the old Activities heading
+  string is gone. The chat's how-tos: hub-today now says Supports is at the foot of Today, the notebook step says so
+  too, and a new hub-board-tools how-to says where the tools are; the chat's prompt lists Board tools on the rail.
+- Tests: tests/unit/hub-layout-browser.test.js (laptop 1366 and phone 390: the rail's buttons, every tool in the
+  drawer and inside the screen, nothing sideways, the board beside it on a laptop and below it on a phone, the pen
+  shutting it on a phone and keeping it with its colors on a laptop, Supports from Today and back). The other board
+  tests open Board tools first (tests/unit/_hub-tools.js).

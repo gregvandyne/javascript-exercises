@@ -2501,6 +2501,7 @@
           "groups": "Grupos",
           "seats": "Lugares",
           "today": "Hoje",
+          "tools": "Ferramentas",
           "supports": "Apoios",
           "oomba": "Oomba",
           "assigned": "Distribuído"
@@ -17606,7 +17607,6 @@
       "brainBreak": "Pausa ativa",
       "note": "Recado para a turma",
       "timer": "Cronômetro",
-      "board": "Ferramentas do quadro",
       "handOutHint": "Toque em uma atividade e depois em uma carteira, um grupo ou Turma toda. Ou arraste até lá.",
       "comingNext": "Em breve"
     },

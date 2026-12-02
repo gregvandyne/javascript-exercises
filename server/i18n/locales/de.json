@@ -2501,6 +2501,7 @@
           "groups": "Gruppen",
           "seats": "Plätze",
           "today": "Heute",
+          "tools": "Werkzeuge",
           "supports": "Hilfen",
           "oomba": "Oomba",
           "assigned": "Verteilt"
@@ -17605,7 +17606,6 @@
       "brainBreak": "Bewegungspause",
       "note": "Notiz an die Klasse",
       "timer": "Timer",
-      "board": "Tafelwerkzeuge",
       "handOutHint": "Tippen Sie auf eine Aktivität, dann auf einen Tisch, eine Gruppe oder Ganze Klasse. Oder ziehen Sie sie dorthin.",
       "comingNext": "Kommt bald"
     },

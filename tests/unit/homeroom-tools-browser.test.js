@@ -11,6 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { boardTools } from './_hub-tools.js';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
@@ -74,7 +75,7 @@ async function drag(page, from, to, { steps = 8, shift = false } = {}) {
 }
 const center = async loc => { const r = await loc.boundingBox(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 }; };
 const empty = at => at(0.97, 0.93);
-async function pick(page, id) { await page.click('[data-hrmode="shape"]'); await page.waitForSelector('#hr-pop .hr-picker'); await page.click(`#hr-pop [data-hrshape="${id}"]`); }
+async function pick(page, id) { await boardTools(page); await page.click('[data-hrmode="shape"]'); await page.waitForSelector('#hr-pop .hr-picker'); await page.click(`#hr-pop [data-hrshape="${id}"]`); }
 const setStyle = async (page, pop, v) => { if (!(await page.locator('#hr-pop').count())) await page.click(`#hr-seltools [data-hrpop="${pop}"]`); await page.click(`#hr-pop [data-hrset="${v}"]`); };
 const closePop = page => page.keyboard.press('Escape');
 const press = (page, k) => page.keyboard.press(`Control+${k}`);
@@ -83,7 +84,7 @@ test('every shape in the picker: drawn by dragging, selectable, Shift keeps it s
   if (skip) return t.skip(skip);
   reset();
   const { ctx, page, errors, at, box } = await open();
-  await page.click('[data-hrmode="shape"]'); await page.waitForSelector('#hr-pop .hr-picker');
+  await boardTools(page); await page.click('[data-hrmode="shape"]'); await page.waitForSelector('#hr-pop .hr-picker');
   assert.equal(await page.locator('#hr-pop [data-hrshape]').count(), B.PICKS.length, 'every shape and line in the picker');
   const r = await page.locator('#hr-pop').boundingBox();
   assert.ok(r.x >= 0 && r.y >= 0 && r.x + r.width <= 1366 && r.y + r.height <= 768, `the picker is on the screen ${JSON.stringify(r)}`);
@@ -147,15 +148,15 @@ test('style: fill and opacity, dashed thick outline, a dashed arrow line, a dott
   await until(() => shapes()[2].d === 'dash' && shapes()[2].a === 'both', 'dashed, both ends');
   assert.equal(await page.locator(`.hr-area [data-shape="${shapes()[2].id}"] polygon`).count(), 2, 'two arrowheads');
   // a dotted, thick pen line (the pen's own style, from the Board tools)
-  await page.click('[data-hrmode="pen"]');
-  await page.click('#hr-tools [data-hrpop="line"]'); await page.click('#hr-pop [data-hrset="d:dot"]'); await page.click('#hr-pop [data-hrset="w:L"]'); await page.click('#hr-pop [data-hrset="c:#D6457A"]'); await closePop(page);
-  if (await page.locator('[data-hrmode="pen"][aria-pressed="true"]').count() === 0) await page.click('[data-hrmode="pen"]');
+  await boardTools(page); await page.click('[data-hrmode="pen"]');
+  await boardTools(page); await page.click('#hr-tools [data-hrpop="line"]'); await page.click('#hr-pop [data-hrset="d:dot"]'); await page.click('#hr-pop [data-hrset="w:L"]'); await page.click('#hr-pop [data-hrset="c:#D6457A"]'); await closePop(page);
+  if (await page.locator('[data-hrmode="pen"][aria-pressed="true"]').count() === 0) { await boardTools(page); await page.click('[data-hrmode="pen"]'); }
   await drag(page, at(0.75, 0.3), at(0.95, 0.6), { steps: 12 });
   await until(() => (area().__ann.strokes || []).length === 1, 'pen line');
   const pen = area().__ann.strokes[0];
   assert.deepEqual([pen.d, pen.w, pen.c], ['dot', 'L', '#D6457A']);
   assert.match(await page.locator('.hr-area .hr-draw polyline').getAttribute('stroke-dasharray'), /^0\.01 /, 'dots');
-  await page.click('[data-hrmode="move"]');
+  await boardTools(page); await page.click('[data-hrmode="move"]');
   await shot(page, 'styled-board');
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -203,11 +204,11 @@ test('copy, paste and duplicate every kind of object: keys, buttons, another cla
   await page.mouse.click(at(...SPOT.shape).x, at(...SPOT.shape).y);
   await page.click('#hr-seltools [data-hrpop="more"]'); await page.click('#hr-pop [data-hrsel="cut"]');
   await until(() => counts().shape === n0 - 1, 'cut');
-  await page.click('#hr-tools [data-hr="paste"]');
+  await boardTools(page); await page.click('#hr-tools [data-hr="paste"]');
   await until(() => counts().shape === n0, 'pasted back');
   // into another class in the same browser
   const other = await board(ctx, cls2);
-  await other.page.click('#hr-tools [data-hr="paste"]');
+  await boardTools(other.page); await other.page.click('#hr-tools [data-hr="paste"]');
   await until(() => shapes(cls2).length === 1 && shapes(cls2)[0].k === 'tri', 'pasted into 5B');
   // words copied from elsewhere: a new text box
   await other.page.evaluate(() => {
@@ -265,10 +266,10 @@ test('many at once: a marquee, Shift-click, moved together, styled together, fro
   await until(() => !shapes().length, 'redone');
   await press(page, 'z'); await until(() => shapes().length === 2, 'undone again');
   await press(page, 'y'); await until(() => !shapes().length, 'Ctrl+Y redoes');
-  await page.click('#hr-tools [data-hr="undo"]'); await until(() => shapes().length === 2, 'the Undo button');
-  await page.click('#hr-tools [data-hr="redo"]'); await until(() => !shapes().length, 'the Redo button');
+  await boardTools(page); await page.click('#hr-tools [data-hr="undo"]'); await until(() => shapes().length === 2, 'the Undo button');
+  await boardTools(page); await page.click('#hr-tools [data-hr="redo"]'); await until(() => !shapes().length, 'the Redo button');
   // undo walks back the moves too
-  for (let i = 0; i < 5; i++) await page.click('#hr-tools [data-hr="undo"]');
+  await boardTools(page); for (let i = 0; i < 5; i++) await page.click('#hr-tools [data-hr="undo"]');
   await until(() => JSON.stringify(area()) === before, 'back to the start');
   assert.deepEqual(errors, []);
   await ctx.close();
@@ -361,8 +362,8 @@ test('the picker and the style popovers fit: a phone (a sheet, nothing sideways)
     const inside = sel => page.evaluate(q => { const r = document.querySelector(q).getBoundingClientRect(); return { ok: r.left >= -0.5 && r.top >= -0.5 && r.right <= innerWidth + 0.5 && r.bottom <= innerHeight + 0.5 && r.width > 50, r: [r.left, r.top, r.right, r.bottom], w: innerWidth, h: innerHeight }; }, sel);
     const sideways = () => page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1);
     const tap = async sel => { if (touch) await page.tap(sel); else await page.click(sel); };
-    // (Board tools are in the rail's Lessons drawer)
-    if (await page.getAttribute('#hr-rail [data-hrrail="lessons"]', 'aria-pressed') !== 'true') await tap('#hr-rail [data-hrrail="lessons"]');
+    // (Board tools are the rail's Board tools drawer)
+    if (!(await page.locator('#hr-tools').isVisible())) await tap('#hr-rail [data-hrrail="tools"]');
     await tap('[data-hrmode="shape"]'); await page.waitForSelector('#hr-pop .hr-picker');
     const r = await inside('#hr-pop'); assert.ok(r.ok, `${name}: picker inside ${JSON.stringify(r)}`);
     if (name === 'phone') assert.equal(await page.locator('#hr-pop.hr-popsheet').count(), 1, 'a sheet on a phone');

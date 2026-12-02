@@ -89,14 +89,13 @@ test('the rail opens one drawer at a time, kept after a reload; the dock: Start 
   await dockWhole(page, '1440 before class');
   await shot(page, 'hub-1440-before-lessons');
   // one drawer at a time
-  for (const k of ['plan', 'groups', 'seats', 'today', 'supports']) {
+  for (const k of ['plan', 'groups', 'seats', 'today', 'tools']) {
     await page.click(`#hr-rail [data-hrrail="${k}"]`);
     assert.deepEqual(await openDrawers(page), [k], `${k} alone`);
     assert.equal(await page.getAttribute(`#hr-rail [data-hrrail="${k}"]`, 'aria-pressed'), 'true');
   }
-  assert.match(await page.locator('#hr-dr-supports').innerText(), /RocketPanda[\s\S]*No supports/);
   // the open one again closes it; so does its ✕
-  await page.click('#hr-rail [data-hrrail="supports"]');
+  await page.click('#hr-rail [data-hrrail="tools"]');
   assert.deepEqual(await openDrawers(page), []);
   await page.click('#hr-rail [data-hrrail="groups"]');
   await page.click('#hr-dr-groups [data-hrdrx]');
@@ -167,6 +166,68 @@ test('the Oomba chat floats over the board in the Hub: the board keeps its width
   await ctx.close();
   H.setLive(teacher, cls, 'end');
 });
+
+// Board tools on the rail, Supports at the foot of Today (docs/decisions.md "Hub: Board tools on the rail, Supports in
+// Today"): a laptop keeps the drawer open beside the board; a phone's drawer is only as tall as the tools, the board
+// shows below it, and picking a tool shuts it (the pen's bar takes over).
+for (const [name, vp] of [['laptop', { width: 1366, height: 768 }], ['phone', { width: 390, height: 844 }]]) {
+  test(`${name}: Board tools has its own rail button in Supports' place; Supports opens from the foot of Today`, { timeout: 180000 }, async t => {
+    if (skip) return t.skip(skip);
+    H.saveArea(teacher, cls, { ann: { strokes: [] }, shapes: [], ink: [] });
+    const { ctx, page, errors } = await open(vp);
+    const phone = vp.width < 900;
+    const rail = await page.$$eval('#hr-rail [data-hrrail]', bs => bs.map(b => [b.dataset.hrrail, b.textContent.trim()]));
+    assert.deepEqual(rail.map(r => r[0]), ['lessons', 'assigned', 'plan', 'groups', 'seats', 'today', 'tools'], `${name}: the rail`);
+    assert.equal(rail[6][1], 'Board tools');
+    assert.ok(await page.isVisible('#hr-rail [data-hrrail="tools"]'), `${name}: Board tools on screen`);
+    // (the Activities drawer no longer holds the tools)
+    assert.equal(await page.locator('#hr-panel #hr-tools').count(), 0, 'not in Activities');
+    // Board tools: every tool there
+    if (await page.getAttribute('#hr-rail [data-hrrail="tools"]', 'aria-pressed') !== 'true') await page.click('#hr-rail [data-hrrail="tools"]');
+    assert.deepEqual(await openDrawers(page), ['tools']);
+    assert.equal(await page.textContent('#hr-dr-tools-h'), 'Board tools');
+    for (const m of ['move', 'note', 'text', 'pen', 'erase', 'shape']) assert.ok(await page.isVisible(`#hr-dr-tools [data-hrmode="${m}"]`), `${name}: ${m}`);
+    for (const a of ['undo', 'redo', 'paste']) assert.ok(await page.isVisible(`#hr-dr-tools [data-hr="${a}"]`), `${name}: ${a}`);
+    const fit = await page.evaluate(() => {
+      const d = document.getElementById('hr-dr-tools').getBoundingClientRect(), st = document.getElementById('hr-stage').getBoundingClientRect();
+      const out = [...document.querySelectorAll('#hr-dr-tools button')].filter(b => { const r = b.getBoundingClientRect(); return r.left < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5; }).length;
+      return { below: st.bottom - d.bottom, out, sideways: document.documentElement.scrollWidth - innerWidth, boardW: document.getElementById('hr-board').getBoundingClientRect().width };
+    });
+    await shot(page, `hub-${name}-board-tools`);
+    assert.equal(fit.out, 0, `${name}: every tool inside the screen`);
+    assert.ok(fit.sideways <= 0, `${name}: nothing sideways`);
+    if (phone) assert.ok(fit.below > 250, `${name}: the board shows below the tools (${fit.below}px)`);
+    else assert.ok(fit.boardW > 700, `${name}: the board keeps the rest of the width (${fit.boardW})`);
+    // the pen: a laptop keeps the drawer with the pen's colors; a phone shuts it and shows the pen's bar
+    await page.click('#hr-dr-tools [data-hrmode="pen"]');
+    if (phone) {
+      await page.waitForSelector('#hr-penbar:not([hidden])');
+      assert.deepEqual(await openDrawers(page), [], 'the drawer steps aside');
+      await page.click('#hr-penbar [data-hrmode="move"]');
+    } else {
+      assert.deepEqual(await openDrawers(page), ['tools']);
+      assert.ok(await page.isVisible('#hr-dr-tools .hr-toolrow'), 'the pen\'s colors in the drawer');
+      await page.click('#hr-dr-tools [data-hrmode="move"]');
+    }
+    // Supports: at the foot of Today; Today stays lit, Today again goes back to it, its ✕ closes it
+    await page.click('#hr-rail [data-hrrail="today"]');
+    assert.deepEqual(await openDrawers(page), ['today']);
+    await page.click('#hr-dr-today [data-hrgo="supports"]');
+    assert.deepEqual(await openDrawers(page), ['supports']);
+    assert.equal(await page.getAttribute('#hr-rail [data-hrrail="today"]', 'aria-pressed'), 'true');
+    assert.match(await page.locator('#hr-dr-supports').innerText(), /RocketPanda[\s\S]*No supports/);
+    await page.click('#hr-dr-supports [data-hrsup]');
+    await page.waitForSelector('.sheet-bg [data-dsup], .sheet-bg .hr-fl, .sheet-bg');
+    await page.keyboard.press('Escape');
+    await page.click('#hr-rail [data-hrrail="today"]');
+    assert.deepEqual(await openDrawers(page), ['today'], 'Today again: back to Today');
+    await page.click('#hr-dr-today [data-hrgo="supports"]');
+    await page.click('#hr-dr-supports [data-hrdrx]');
+    assert.deepEqual(await openDrawers(page), []);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+}
 
 for (const [name, vp, dark] of [['hub-1024-live', { width: 1024, height: 768 }, false], ['hub-768-live', { width: 768, height: 1024 }, false], ['hub-390-live', { width: 390, height: 844 }, false], ['hub-1440-dark-live', { width: 1440, height: 900 }, true]]) {
   test(`${name}: the dock whole (or scrolling inside itself), nothing sideways`, { timeout: 120000 }, async t => {

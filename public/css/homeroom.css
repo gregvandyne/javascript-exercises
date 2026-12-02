@@ -38,12 +38,17 @@ main.rm-main>#homeroom{flex:1 1 auto;min-height:0;display:flex;flex-direction:co
 .hr-drx:hover{background:var(--hover)}
 .hr-drawer-away .hr-drawer{visibility:hidden;pointer-events:none}
 .hr-drbody{display:flex;flex-direction:column;gap:10px;min-width:0}
+/* a drawer opened from the foot of another (Today's Supports: public/js/homeroom-hub.js) */
+.hr-drfoot{margin-top:auto;padding-top:4px}
+.hr-drgo{width:100%;min-height:48px;justify-content:flex-start;gap:10px}
 @media (max-width:1199px){.hr-drawer{width:320px}}
 /* narrow: the drawer floats over the board instead of pushing it */
 @media (max-width:899px){
   /* (while a drawer floats open, "While you were out" waits behind it: hidden, back when the drawer closes) */
   .hr:has(.hr-drawer:not([hidden])) .hr-outnotes{display:none}
   .hr-drawer{position:absolute;z-index:75;top:0;inset-inline-start:92px;width:min(380px,calc(100% - 104px));box-shadow:var(--shadow-lg);bottom:var(--hr-dockroom);border-end-end-radius:var(--r-sm)}
+  /* Board tools: only as tall as the tools, so the board shows below them (a tool shuts it) */
+  .hr-drawer[data-drawer="tools"]{bottom:auto;max-height:calc(100% - var(--hr-dockroom));border-end-start-radius:var(--r-sm)}
   /* the pen's own bar (renderTools) above the zoom pill */
   .hr-penbar{left:8px;bottom:10px;max-width:calc(100% - 88px);flex-wrap:wrap;border-radius:26px;z-index:77}
   .hr.hr-toolon .hr-dock,.hr.hr-toolon .hr-zoom{display:none}
@@ -53,6 +58,11 @@ main.rm-main>#homeroom{flex:1 1 auto;min-height:0;display:flex;flex-direction:co
   .hr-railtop{gap:2px}
   .hr-railb{width:64px;min-height:60px;font-size:11.5px;gap:4px}
   .hr-drawer{inset-inline-start:72px;width:calc(100% - 72px);padding:12px 14px}
+  /* a phone's Board tools: three to a row and no hint, so most of the board shows below */
+  .hr-drawer[data-drawer="tools"]{gap:8px}
+  .hr-drawer[data-drawer="tools"] .hr-toolgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .hr-drawer[data-drawer="tools"] .hr-tool{padding:0 6px;gap:4px;font-size:.8rem;line-height:1.1}
+  .hr-drawer[data-drawer="tools"] .hr-toolhint{display:none}
 }
 /* the Lessons drawer: the catalog's cards in two readable columns */
 .hr-panel .hr-cgrid,.hr-panel .hr-catalog:not(.hr-cbusy) .hr-csec{grid-template-columns:repeat(2,minmax(0,1fr))}

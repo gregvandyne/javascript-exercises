@@ -11,6 +11,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
+import { boardTools } from './_hub-tools.js';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
@@ -102,7 +103,7 @@ test('the pen draws outside the teacher\'s area: saved, drawn again after a relo
   for (const { name, browser } of browsers) {
     reset();
     const { ctx, page, errors } = await board(browser);
-    await page.click('[data-hrmode="pen"]');
+    await boardTools(page); await page.click('[data-hrmode="pen"]');
     // around the first desk (outside the teacher's area)
     const d = await box(page, '.hr-desk');
     await drag(page, ring(d));
@@ -125,22 +126,22 @@ test('the pen draws outside the teacher\'s area: saved, drawn again after a relo
     await page.reload(); await page.waitForSelector('.hr-desk'); await page.waitForTimeout(400);
     assert.equal(await inkCount(page), 1, `${name}: drawn again after a reload`);
     // undo, redo (the area line, then the board line), then Clear the pen takes both
-    await page.click('[data-hrmode="pen"]');
+    await boardTools(page); await page.click('[data-hrmode="pen"]');
     const d2 = await box(page, '.hr-desk >> nth=3');
     await drag(page, ring(d2, 12));
     await until(() => (area().ink || []).length === 2, `${name}: second board line`);
-    await page.click('#hr-tools [data-hr="undo"]');
+    await boardTools(page); await page.click('#hr-tools [data-hr="undo"]');
     await until(() => (area().ink || []).length === 1, `${name}: undone`);
     assert.equal(await inkCount(page), 1, name);
-    await page.click('#hr-tools [data-hr="redo"]');
+    await boardTools(page); await page.click('#hr-tools [data-hr="redo"]');
     await until(() => (area().ink || []).length === 2, `${name}: redone`);
     await page.click('[data-hr="clearpen"]');
     await until(() => !area().ink && area().__ann.strokes.length === 0, `${name}: Clear the pen`);
     assert.equal(await inkCount(page), 0, name);
-    await page.click('#hr-tools [data-hr="undo"]');
+    await boardTools(page); await page.click('#hr-tools [data-hr="undo"]');
     await until(() => (area().ink || []).length === 2 && area().__ann.strokes.length === 1, `${name}: Clear the pen undone`);
     // Select pans again (a drag on the board moves the view, draws nothing)
-    await page.click('[data-hrmode="move"]');
+    await boardTools(page); await page.click('[data-hrmode="move"]');
     const before = await page.evaluate(() => document.getElementById('hr-world').style.transform);
     await drag(page, [{ x: 700, y: 520 }, { x: 760, y: 470 }]);
     assert.notEqual(await page.evaluate(() => document.getElementById('hr-world').style.transform), before, `${name}: panned`);
@@ -155,10 +156,9 @@ test('a phone: one finger draws anywhere at any zoom, two fingers pan and zoom w
   const chromium = browsers.find(b => b.name === 'chromium'); if (!chromium) return t.skip('needs Chromium');
   reset();
   const { ctx, page, errors } = await board(chromium.browser, IPHONE);
-  // (a phone: Board tools are in the rail's Lessons drawer, which steps aside once a tool is on)
-  await page.click('#hr-rail [data-hrrail="lessons"]');
-  await page.click('[data-hrmode="pen"]');
-  await page.waitForSelector('#hr-panel', { state: 'hidden' });
+  // (a phone: Board tools are the rail's Board tools drawer, which steps aside once a tool is on)
+  await boardTools(page); await page.click('[data-hrmode="pen"]');
+  await page.waitForSelector('#hr-dr-tools', { state: 'hidden' });
   const z0 = await page.locator('#hr-zoom .rm-pct').textContent();
   const d = await box(page, '.hr-desk >> nth=1');
   await touch(ctx, page, ring(d, 14).map(p => [{ x: p.x, y: p.y }]));
@@ -186,8 +186,7 @@ test('the pen\'s bar on a phone: 44px icons inside the screen, not on each other
     for (const w of [320, 375, 390, 430, 820, 1366]) {
       const phone = w < 900, opts = phone ? { ...IPHONE, viewport: { width: w, height: 664 }, screen: { width: w, height: 844 } } : { viewport: { width: w, height: w === 820 ? 1180 : 768 } };
       const { ctx, page, errors } = await board(browser, opts);
-      if (await page.getAttribute('#hr-rail [data-hrrail="lessons"]', 'aria-pressed') !== 'true') await page.click('#hr-rail [data-hrrail="lessons"]');
-      await page.click('[data-hrmode="pen"]'); await page.waitForTimeout(250);
+      await boardTools(page); await page.click('[data-hrmode="pen"]'); await page.waitForTimeout(250);
       const sel = phone ? '#hr-penbar' : '#hr-tools .hr-toolrow';
       assert.equal(await page.locator(sel).isVisible(), true, `${name} ${w}: the pen's controls`);
       if (phone) assert.equal(await page.locator('#hr-tools .hr-toolrow').count(), 0, `${name} ${w}: not also in the strip`);
@@ -217,7 +216,7 @@ test('the pen\'s bar on a phone: 44px icons inside the screen, not on each other
         if (w === 390) await shot(page, `after-${name}-390-pen`);
       } else if (w === 1366) await shot(page, `after-${name}-1366-pen-toolbar`);
       // Select: the bar goes
-      await page.click('[data-hrmode="move"]:visible');
+      await boardTools(page); await page.click('[data-hrmode="move"]:visible');
       if (phone) assert.equal(await page.locator('#hr-penbar').isVisible(), false, `${what}: gone with Select`);
       assert.deepEqual(errors, [], what);
       await ctx.close();
