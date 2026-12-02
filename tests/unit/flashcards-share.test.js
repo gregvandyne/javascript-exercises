@@ -175,7 +175,7 @@ test('safety: sharing runs the text filter again, leaves pictures and links off,
   q.run('UPDATE game_sets SET items=? WHERE id=?', JSON.stringify([{ t: 'Pets', c: [['cat', 'a pet', 'img:Abc123def456ghi7'], ['dog', 'a pet', '🐶', 'img:Abc123def456ghi8']], a: 't' }]), pic);
   assert.equal((await share(mia, pic, cls.id)).status, 200);
   const seen = (await list(leo)).json.sets.find(x => x.id === pic);
-  assert.deepEqual(seen.items[0].c, [['cat', 'a pet', ''], ['dog', 'a pet', '🐶']]);
+  assert.deepEqual(seen.items[0].c, [['cat', 'a pet', ''], ['dog', 'a pet', '']], 'an old emoji is dropped too: cards are words');
   assert.doesNotMatch(JSON.stringify((await init(leo, `?chapter=${pic}&lock=1`)).set), /img:/);
   // a set that stops passing the filter later is not shown
   q.run('UPDATE game_sets SET items=? WHERE id=?', JSON.stringify([{ t: 'Pets', c: [['shit', 'a pet', ''], ['dog', 'a pet', '']], a: 't' }]), pic);

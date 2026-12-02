@@ -1,9 +1,9 @@
 // Flashcards' Print (BRB.print, docs/sdk.md "Printing"): as Crossword's and Word Hunt's, the game sends its set as plain
 // data and the play page asks POST /api/games/:id/print, which checks it here and answers with the printable page. Never
 // HTML from the game: the cards go through cleanFlashItems (the site's text filter on every term, definition and the
-// title; an emoji is only ever emoji characters).
+// title; an old set's emoji is dropped there: cards are words).
 // Two ways to print (doc.as):
-//   'cards' cut-out cards, 8 a sheet (2 across, 4 down): a page of fronts (the term and its emoji) then a page of backs
+//   'cards' cut-out cards, 8 a sheet (2 across, 4 down): a page of fronts (the terms) then a page of backs
 //           (the definitions), each row swapped left to right, so printed on both sides (flip on the long edge) every
 //           back lands behind its own front; dashed lines to cut along.
 //   'list'  a study sheet: the terms and definitions in a two-column table, with Name and Date.
@@ -38,11 +38,11 @@ export function cleanFlashPrintDoc(raw) {
 }
 
 const foot = (t, code, link) => `<footer class="cwp-foot"><span>${esc(t('play.print.made'))}</span>${code ? `<span>${esc(t('play.print.code', { code }))}</span>` : ''}${link ? `<span dir="ltr" class="cwp-link">${esc(link)}</span>` : ''}</footer>`;
-/** A side's picture: an emoji, or our own picture (its src from picSrc; '' when this viewer may not see it). */
+/** A side's picture: our own picture (its src from picSrc; '' when this viewer may not see it). Never an emoji. */
 function picHtml(pic, alt, picSrc, cls) {
-  if (!pic) return '';
-  if (pic.startsWith('img:')) { const src = picSrc ? picSrc(pic) : ''; return src && /^\/api\/games\/[\w-]+\/flash-pics\/[A-Za-z0-9]+(\?set=s-[a-z0-9]+)?$/.test(src) ? `<img class="${cls}-img" src="${esc(src)}" alt="${esc(alt)}">` : ''; }
-  return `<span class="${cls}" aria-hidden="true">${esc(pic)}</span>`;
+  if (!pic || !pic.startsWith('img:')) return '';
+  const src = picSrc ? picSrc(pic) : '';
+  return src && /^\/api\/games\/[\w-]+\/flash-pics\/[A-Za-z0-9]+(\?set=s-[a-z0-9]+)?$/.test(src) ? `<img class="${cls}-img" src="${esc(src)}" alt="${esc(alt)}">` : '';
 }
 
 export function flashPrintHtml(doc, { t, dir = 'ltr', lang = 'en', code = '', link = '', picSrc = null }) {
