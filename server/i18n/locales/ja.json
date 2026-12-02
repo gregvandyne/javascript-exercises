@@ -4836,7 +4836,8 @@
         "open": "開く",
         "lessonKind": "CS Questの授業",
         "genKind": "Figuresのプリント",
-        "alsoLive": "ライブでも遊べます"
+        "alsoLive": "ライブでも遊べます",
+        "assignNeeds": "課題にするには、まずアクティビティを作ってください。「遊ぶ」をタップして保存します。"
       },
       "dash": {
         "set": "変更: {what}",
