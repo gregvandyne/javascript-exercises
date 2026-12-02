@@ -56,7 +56,7 @@ test('the card asks the setup questions; Open the room opens the same room the H
   assert.ok(done.change.lines.some(l => /students join/.test(l)));
   // The done card reads back what the room was made with (the staging recheck: the teacher sees their own picks).
   assert.ok(done.change.lines.some(l => /· Science · Ages 10/.test(l) && /Number of questions: 15/.test(l)), JSON.stringify(done.change.lines));
-  assert.ok(done.change.lines.some(l => l.includes(`Most players: ${tap.max}`) && /Teams: 3 · Total points/.test(l)), JSON.stringify(done.change.lines));
+  assert.ok(done.change.lines.includes(`Only my class · Most players: ${tap.max} · Teams: 3 · Total points`), JSON.stringify(done.change.lines));
   const fromChat = setupOf(chat);
   LS.endSession(chat.id, 'ended');
   // The Hub's setup form, the same answers (its fields as views/live.js posts them).
@@ -79,9 +79,12 @@ test('chatBody reads the answers into exactly the form\'s fields; the share answ
   assert.equal(b.share, true);
   for (const k of ['pick', 'audience', 'classId', 'maxPlayers', 'teams', 'scoring']) assert.ok(k in b.body, k);
   assert.equal(b.body.maxPlayers, 12); assert.equal(b.body.teams, 2); assert.equal(b.body.scoring, 'sum');
-  await H.doIt(x, c.bot, JSON.stringify({ share: true }));
+  const done = await H.doIt(x, c.bot, JSON.stringify({ share: true, teams: 0 }));
   assert.equal(room(x).shared, true, 'anyone with the code can join');
   assert.equal(room(x).settings.maxPlayers, 12);
+  assert.ok(!room(x).teams || !room(x).teams.on, 'no teams');
+  // The done card reads back who can join and the teams from the room too (the staging recheck of #844).
+  assert.ok(done.change.lines.includes('My class and anyone with the code · Most players: 12 · Teams: Off'), JSON.stringify(done.change.lines));
   endAll(x);
 });
 
