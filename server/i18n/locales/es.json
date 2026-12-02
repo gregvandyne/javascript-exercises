@@ -4836,7 +4836,8 @@
         "open": "Abrir",
         "lessonKind": "Clase de CS Quest",
         "genKind": "Hoja de Figures",
-        "alsoLive": "Se puede jugar en vivo"
+        "alsoLive": "Se puede jugar en vivo",
+        "assignNeeds": "Crea primero una actividad para asignarla: toca Jugar y guarda una."
       },
       "dash": {
         "set": "cambiarlo: {what}",

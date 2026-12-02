@@ -4837,7 +4837,8 @@
         "open": "افتح",
         "lessonKind": "درس CS Quest",
         "genKind": "ورقة Figures",
-        "alsoLive": "يمكن لعبه مباشرة"
+        "alsoLive": "يمكن لعبه مباشرة",
+        "assignNeeds": "أنشئ نشاطًا أولًا لتعيينه: اضغط «العب» واحفظ واحدًا."
       },
       "dash": {
         "set": "غيّره: {what}",
