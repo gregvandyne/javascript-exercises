@@ -5,8 +5,10 @@
 // the board's world and moved and zoomed with it (homeroom.js applyView):
 //   - its bar: the title, Back / "2 / 12" / Next (a PDF), Show on class screen, Zoom to this file, Take off the board;
 //     drag the bar to move it, pull a corner or an edge to resize it;
-//   - tapped, it is selected: the arrow keys turn its pages; a swipe on its page turns them on a touch screen; a Word
-//     file scrolls inside it;
+//   - a picture moves by a drag anywhere on it, with a mouse or a finger (docs/decisions.md "Hub: drag a picture by
+//     itself"); so does a PDF with a mouse; with a finger a PDF's page swipes its pages, and a press and hold on it,
+//     then a drag, moves it (as does its frame); a Word file scrolls inside it and moves by its bar;
+//   - tapped, it is selected (a tap never moves it): the arrow keys turn its pages;
 //   - a PDF's page is drawn again at the board's zoom (x devicePixelRatio, capped: hub-file-view.js), so it is crisp at
 //     200%; on a phone, zoomed far out, its bar keeps a size a finger can use;
 //   - where it is, its size and its page are saved with the class's board (POST /api/homeroom/:id/board-files).
@@ -20,6 +22,10 @@ import { stepPage } from '/js/dash-pdf.js';
 const tf = (k, v) => t(`js.homeroom-files.${k}`, v);
 const ICON = { pdf: '📄', image: '🖼️', docx: '📝' };
 const MIN = { w: 160, h: 120 };
+/** a move starts once the pointer has gone this far (screen px): a tap only selects */
+const SLOP = 6;
+/** a finger held this long on a PDF's page, then dragged, moves the PDF (ms) */
+const HOLD = 450;
 
 /**
  * ctx: { board (the board's element), view() ({ x, y, z }), toWorld(cx, cy), size() ({ w, h } of the board's box),
@@ -48,7 +54,7 @@ export function boardFiles(ctx) {
   function frame(o) {
     let el = elOf(o.id);
     if (!el) {
-      el = document.createElement('div'); el.className = 'hr-bf'; el.dataset.bf = o.id; el.setAttribute('role', 'group'); el.tabIndex = 0;
+      el = document.createElement('div'); el.className = 'hr-bf'; el.dataset.bf = o.id; el.dataset.kind = o.kind || ''; el.setAttribute('role', 'group'); el.tabIndex = 0;
       el.innerHTML = `<div class="hr-bfbar" role="toolbar"></div><div class="hr-bfbox" data-bfbox></div>${['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map(h => `<span class="hr-bfh hr-bfh-${h}" data-bfh="${h}" aria-hidden="true"></span>`).join('')}`;
       layer.appendChild(el);
     }
@@ -165,18 +171,31 @@ export function boardFiles(ctx) {
     if (S.sel !== o.id) { S.sel = o.id; for (const x of layer.querySelectorAll('.hr-bf')) x.classList.toggle('on', x.dataset.bf === o.id); }
     if (e.target.closest('button')) return;
     const h = e.target.closest('[data-bfh]'), onBar = e.target.closest('.hr-bfbar');
+    const start = (wait = false) => {
+      drag = { o, el, h: h ? h.dataset.bfh : null, x0: e.clientX, y0: e.clientY, b: { x: o.x, y: o.y, w: o.w, h: o.h }, id: e.pointerId, wait };
+      try { el.setPointerCapture(e.pointerId); } catch { /* not this pointer */ }
+    };
     if (!h && !onBar) {
-      // a swipe on the page turns it (a touch screen); a Word file scrolls inside
-      if (e.pointerType === 'touch' && o.kind === 'pdf') drag = { swipe: true, o, x0: e.clientX, y0: e.clientY };
+      const touch = e.pointerType === 'touch', page = e.target.closest('[data-bfbox]');
+      // a picture: a drag anywhere on it; a PDF with a mouse, or by its frame; a Word file scrolls inside
+      if (o.kind === 'image' || (o.kind === 'pdf' && (!touch || !page))) { e.preventDefault(); start(true); return; }
+      // a PDF's page under a finger: a swipe turns it; held still, then dragged, it moves the PDF
+      if (touch && o.kind === 'pdf') {
+        drag = { swipe: true, o, x0: e.clientX, y0: e.clientY };
+        const d = drag;
+        d.timer = setTimeout(() => { if (drag === d) { start(false); el.classList.add('hr-bfheld'); } }, HOLD);
+      }
       return;
     }
     e.preventDefault();
-    drag = { o, el, h: h ? h.dataset.bfh : null, x0: e.clientX, y0: e.clientY, b: { x: o.x, y: o.y, w: o.w, h: o.h }, id: e.pointerId };
-    try { el.setPointerCapture(e.pointerId); } catch { /* not this pointer */ }
+    start(false);
   });
   // (the moves and the release of a drag that started on a file are the file's: never the board's pan or tools under it)
   const onMove = e => {
-    if (!drag || drag.swipe) return;
+    if (drag && drag.swipe) { if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) > SLOP) clearTimeout(drag.timer); return; }
+    if (!drag) return;
+    // (a tap only selects: the move starts once the pointer has gone a little way)
+    if (drag.wait) { if (Math.hypot(e.clientX - drag.x0, e.clientY - drag.y0) <= SLOP) return; drag.wait = false; }
     const z = ctx.view().z || 1, dx = (e.clientX - drag.x0) / z, dy = (e.clientY - drag.y0) / z, b = drag.b, o = drag.o;
     if (!drag.h) { o.x = Math.round(b.x + dx); o.y = Math.round(b.y + dy); }
     else {
@@ -193,6 +212,7 @@ export function boardFiles(ctx) {
   const release = e => {
     if (!drag) return;
     const d = drag; drag = null;
+    clearTimeout(d.timer); d.el?.classList.remove('hr-bfheld');
     if (d.swipe) { const dx = e.clientX - d.x0, dy = e.clientY - d.y0; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) turn(d.o, dx < 0 ? 1 : -1); return; }
     const o = d.o, b = d.b;
     if (o.x === b.x && o.y === b.y && o.w === b.w && o.h === b.h) return;
@@ -202,6 +222,8 @@ export function boardFiles(ctx) {
   // (handled here, on the layer, and never passed on to the board's pan or tools under it; a release outside the page
   // still ends the drag)
   layer.addEventListener('pointermove', e => { if (drag || e.target.closest('.hr-bf')) { e.stopPropagation(); onMove(e); } });
+  // (a held PDF being moved: the page never scrolls under the finger)
+  layer.addEventListener('touchmove', e => { if (drag && !drag.swipe) e.preventDefault(); }, { passive: false });
   for (const k of ['pointerup', 'pointercancel']) layer.addEventListener(k, e => { if (drag || e.target.closest('.hr-bf')) { e.stopPropagation(); release(e); } });
   window.addEventListener('pointerup', release); window.addEventListener('pointercancel', release);
   layer.addEventListener('click', async e => {
