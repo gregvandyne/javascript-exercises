@@ -1745,6 +1745,31 @@ export const MIGRATIONS = [
   // board (2 Dec 2026)"): JSON [{ id, fid (the dash_pictures file), x, y, w, h (board pixels), page }]. Never sent to a
   // student or the projector: the class's teachers' Hub only.
   ['0160_hub_board_files', `ALTER TABLE homeroom_rooms ADD COLUMN board_files TEXT NOT NULL DEFAULT '[]';`],
+  // Reading fluency (services/reading-fluency.js; docs/decisions.md "Reading fluency (2 Dec 2026)"), behind
+  // READING_FLUENCY (staging only). Runs whatever the flag says: with it off nothing reads or writes these tables.
+  // reading_passages: a teacher's passages (the text typed or read out of a PDF or .txt, never the file itself; the file's
+  // name only), with the AI's estimate of the passage's level on every scale (levels, JSON, cached once made).
+  // reading_fluency: one reading of one passage by one student of a class, never any audio (no audio is ever uploaded):
+  // the passage's word count, the words read, the time, the error marks (JSON [{ w: word index, k: 'e' | 'sc', t: type }]),
+  // who made them (app, ai or teacher), the AI's short note, and a copy of the passage's levels and the class's grade at
+  // the time, so the student's level reads the same later. No transcript is kept. reading_fluency_prefs: the scale each
+  // teacher picked (fp, lexile, atos or dra). All gone with the class, the student, the teacher or the school.
+  ['0161_reading_fluency', `
+    CREATE TABLE IF NOT EXISTS reading_passages (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, word_count INTEGER NOT NULL, source TEXT NOT NULL DEFAULT 'typed',
+      file_name TEXT NOT NULL DEFAULT '', levels TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+      archived_at INTEGER);
+    CREATE INDEX IF NOT EXISTS idx_reading_passages_owner ON reading_passages(owner_id, archived_at);
+    CREATE TABLE IF NOT EXISTS reading_fluency (id TEXT PRIMARY KEY, class_id TEXT NOT NULL REFERENCES classrooms(id) ON DELETE CASCADE,
+      student_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, teacher_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      passage_id TEXT REFERENCES reading_passages(id) ON DELETE SET NULL, passage_title TEXT NOT NULL DEFAULT '',
+      word_count INTEGER NOT NULL, attempted INTEGER NOT NULL, seconds REAL NOT NULL, marks TEXT NOT NULL DEFAULT '[]',
+      marked_by TEXT NOT NULL DEFAULT 'app', ai TEXT NOT NULL DEFAULT '', ai_note TEXT NOT NULL DEFAULT '',
+      passage_levels TEXT NOT NULL DEFAULT '', class_grade TEXT NOT NULL DEFAULT '', read_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS idx_reading_fluency_student ON reading_fluency(student_id, read_at);
+    CREATE INDEX IF NOT EXISTS idx_reading_fluency_class ON reading_fluency(class_id, read_at);
+    CREATE TABLE IF NOT EXISTS reading_fluency_prefs (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      scale TEXT NOT NULL DEFAULT 'fp', updated_at INTEGER NOT NULL);`],
 ];
 
 /** 0151 (also services/homeroom-aides.js): the end of an aide's term that starts at `at`, the same day one year later

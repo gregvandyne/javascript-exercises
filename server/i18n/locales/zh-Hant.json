@@ -7144,6 +7144,177 @@
       "notYours": "只有加入這個檔案的老師可以開啟。",
       "moveHint": "拖曳橫列來移動，拖曳角落來調整大小。",
       "openBig": "放大開啟"
+    },
+    "reading-fluency": {
+      "noClasses": "你還沒有可以進行朗讀的班級。",
+      "yourClasses": "你的班級",
+      "cancel": "取消",
+      "setup": {
+        "title": "準備朗讀",
+        "class": "班級",
+        "student": "學生",
+        "passage": "文章",
+        "pickClass": "選擇班級",
+        "pickStudent": "選擇學生",
+        "pickPassage": "選擇文章",
+        "noPassages": "還沒有文章",
+        "noStudents": "這個班級還沒有學生。",
+        "privacy": "不會保存或傳送任何聲音。朗讀會在這台裝置上轉成文字，然後錄音就會丟掉。",
+        "handOver": "交給學生"
+      },
+      "model": {
+        "none": "這裡沒有安裝語音辨識。你仍然可以計時，並手動標記錯誤。",
+        "idle": "語音辨識會在開始時載入。",
+        "loading": "正在載入語音辨識：{pct}%。第一次會下載約 40 MB，之後就能立刻開始。",
+        "ready": "語音辨識已準備好。",
+        "failed": "語音辨識無法載入。你仍然可以計時，並手動標記錯誤。",
+        "failedReading": "這次朗讀的語音辨識沒有成功，所以沒有任何標記。請點選學生讀錯的字詞。"
+      },
+      "passage": {
+        "add": "新增文章",
+        "edit": "編輯文章",
+        "words": "{count} 個字詞",
+        "checkCount": "請和紙本核對字詞數。",
+        "level": "文章等級（{scale}）：{level}（估計值）",
+        "estimate": "估計它的等級",
+        "noLevel": "還沒有等級。",
+        "addTitle": "新增文章",
+        "editTitle": "編輯文章",
+        "dropHint": "在下面輸入或貼上文章，或把 PDF 或 .txt 檔案拖放到這裡。",
+        "import": "匯入 PDF 或 .txt",
+        "reading": "正在讀取檔案…",
+        "imported": "已從 {name} 取出文字。只保存文字，不保存檔案。",
+        "titleLabel": "標題",
+        "textLabel": "文章內容（和印出來的完全一樣）",
+        "used": "已經有學生讀過這篇文章，所以內容不能再改。要修改，請另存為新文章。",
+        "save": "儲存",
+        "saveAsNew": "另存為新文章",
+        "remove": "移除文章",
+        "removeAsk": "要移除這篇文章嗎？",
+        "removeText": "已經用它完成的朗讀會保留結果。",
+        "countTyped": "{count} 個字詞。",
+        "countImported": "大約 {count} 個字詞。這是估計值：請和紙本核對。"
+      },
+      "file": {
+        "empty": "這個檔案裡沒有文字。",
+        "tooBig": "這個檔案太大了（最多 10 MB）。",
+        "unsupported": "請選擇 PDF 或 .txt 檔案。",
+        "password": "這個 PDF 有密碼。請存一份沒有密碼的副本再試一次。",
+        "badPdf": "無法讀取這個 PDF。",
+        "scanned": "這個 PDF 是掃描檔：只是頁面的圖片，沒有文字可讀。請改為輸入或貼上文章。"
+      },
+      "history": {
+        "title": "朗讀紀錄：{name}",
+        "loading": "正在載入朗讀紀錄…",
+        "none": "還沒有朗讀紀錄。",
+        "when": "日期",
+        "passage": "文章",
+        "level": "等級（{scale}）",
+        "open": "開啟"
+      },
+      "n": {
+        "wcpm": "每分鐘正確字數",
+        "accuracy": "準確率",
+        "wpm": "每分鐘字數",
+        "time": "時間",
+        "errors": "錯誤",
+        "selfCorrections": "自我更正 {count} 次"
+      },
+      "band": {
+        "independent": "獨立閱讀（95% 以上）",
+        "instructional": "教學程度（90 到 94%）",
+        "frustration": "挫折程度（低於 90%）"
+      },
+      "level": {
+        "estimated": "估計的閱讀等級（{scale}）：",
+        "above": "高於這篇文章的等級",
+        "at": "等於這篇文章的等級",
+        "below": "低於這篇文章的等級",
+        "unavailable": "無法提供閱讀等級：這篇文章還沒有估計的等級。",
+        "estimateNote": "等級是根據一次朗讀得出的估計值。請和你自己的判斷一起使用。"
+      },
+      "norm": {
+        "at": "達到或高於 grade {grade} {season}的一般速度（每分鐘 {wcpm} 個正確字詞，Hasbrouck 和 Tindal 常模）。",
+        "near": "接近 grade {grade} {season}的一般速度（每分鐘 {wcpm} 個正確字詞，Hasbrouck 和 Tindal 常模）。",
+        "below": "低於 grade {grade} {season}的一般速度（每分鐘 {wcpm} 個正確字詞，Hasbrouck 和 Tindal 常模）。"
+      },
+      "season": {
+        "fall": "秋季",
+        "winter": "冬季",
+        "spring": "春季"
+      },
+      "ai": {
+        "off": "無法使用 AI 標記和閱讀等級：這裡沒有設定 AI。",
+        "resting": "Oomba 正在休息，所以目前無法使用 AI 標記和閱讀等級。",
+        "limit": "你已經用完今天的 AI 額度，所以無法使用 AI 標記和閱讀等級。",
+        "failed": "這次朗讀無法使用 AI 標記和閱讀等級。",
+        "notranscript": "沒有轉出任何文字，所以沒有自動標記。",
+        "numbersStill": "速度、每分鐘正確字數和準確率仍然來自應用程式自己的比對。點選字詞即可修正標記。"
+      },
+      "mic": {
+        "title": "麥克風沒有開啟",
+        "blocked": "瀏覽器封鎖了麥克風。請開啟網站設定（網址旁的圖示），允許這個網站使用麥克風，然後再試一次。",
+        "none": "找不到麥克風。請接上一個，或在裝置設定中選擇。",
+        "busy": "另一個應用程式正在使用麥克風。請關閉它再試一次。",
+        "other": "麥克風無法啟動。請重新載入頁面再試一次。"
+      },
+      "student": {
+        "label": "朗讀",
+        "ready": "準備好朗讀了嗎？",
+        "how": "點「開始」，然後大聲讀出文章。讀完後點「完成」。",
+        "start": "開始",
+        "opening": "準備中…",
+        "recording": "錄音中",
+        "keepReading": "大聲讀出文章。",
+        "done": "完成",
+        "thanks": "讀得真好！",
+        "giveBack": "請把裝置還給老師。",
+        "teacherBack": "老師：返回",
+        "teacherContinue": "老師：查看結果"
+      },
+      "working": {
+        "title": "計算中…",
+        "text": "正在這台裝置上把朗讀轉成文字。在較慢的電腦上可能需要一兩分鐘。"
+      },
+      "review": {
+        "title": "朗讀：{name}",
+        "noNumbers": "這次朗讀沒有數據。",
+        "over": "讀到 {count} 個字詞中的第 {attempted} 個。",
+        "note": "AI 筆記",
+        "otherPassage": "聽到的內容和「{title}」不太像。讀的是正確的文章嗎？",
+        "marksTitle": "標記",
+        "tapHelp": "點一個字詞標記為錯誤，再點一次標記為自我更正，再點一次就清除。",
+        "tapEnd": "現在點選學生讀到的最後一個字詞。",
+        "legendError": "錯誤",
+        "legendSc": "自我更正",
+        "legendUnread": "未讀到",
+        "heard": "聽到：{words}",
+        "setEnd": "設定最後讀到的字詞",
+        "wholePassage": "讀到最後",
+        "heardTitle": "聽到的內容",
+        "heardNote": "只在這次檢查中顯示，不會儲存。",
+        "save": "儲存修正",
+        "saved": "修正已儲存。",
+        "next": "下一次朗讀",
+        "studentPage": "學生頁面",
+        "delete": "刪除朗讀",
+        "deleteAsk": "要刪除這次朗讀嗎？",
+        "deleteText": "它的結果會從學生的紀錄中移除。",
+        "noPassage": "這篇文章已被移除，所以無法顯示它的字詞。"
+      },
+      "type": {
+        "substitution": "替換",
+        "omission": "遺漏",
+        "hesitation": "遲疑",
+        "mispronunciation": "發音錯誤",
+        "reversal": "顛倒"
+      },
+      "scale": {
+        "fp": "Guided Reading (F&P)",
+        "lexile": "Lexile",
+        "atos": "ATOS",
+        "dra": "DRA"
+      }
     }
   },
   "favorites": {
@@ -18235,6 +18406,11 @@
         "name": "即時活動題目",
         "desc": "給你在 Hub 開始的即時活動用的題組。可以自己出題，也可以讓 Oomba 從你的筆記草擬。",
         "go": "我的題組"
+      },
+      "readingFluency": {
+        "name": "朗讀流暢度",
+        "desc": "學生大聲朗讀一篇文章。取得每分鐘正確字數、準確率和估計的閱讀等級。",
+        "go": "進行一次朗讀"
       }
     },
     "recent": {
@@ -18370,5 +18546,46 @@
     "favoritesSub": "你喜歡的活動",
     "myClass": "我的班級",
     "settingsSub": "聊天、語言、顏色、密碼"
+  },
+  "fluency": {
+    "title": "朗讀流暢度",
+    "lead": "學生大聲朗讀一篇印好的文章。你會得到每分鐘正確字數、準確率和估計的閱讀等級。",
+    "loading": "載入中…",
+    "noScript": "朗讀流暢度需要開啟 JavaScript。",
+    "scale": {
+      "label": "閱讀等級量表",
+      "fp": "Guided Reading (F&P)",
+      "lexile": "Lexile",
+      "atos": "ATOS",
+      "dra": "DRA",
+      "estimate": "所有等級都是估計值。"
+    },
+    "errors": {
+      "notFound": "找不到。",
+      "notStudent": "這位學生不在這個班級。",
+      "noPassage": "找不到這篇文章。",
+      "badTime": "朗讀的時間看起來不對。請再試一次。",
+      "emptyText": "這篇文章沒有任何字詞。",
+      "tooLong": "這篇文章太長了（最多 2,000 個字詞）。",
+      "usedText": "已經有學生讀過這篇文章，所以內容不能再改。請另存為新文章。",
+      "badScale": "請從清單中選一個量表。",
+      "tooMany": "一次太多了。請稍後再試。"
+    },
+    "chart": {
+      "wcpm": "每分鐘正確字數",
+      "accuracy": "準確率",
+      "summary": "{count} 次朗讀，最近一次 {last}",
+      "wcpmAria": "{count} 次朗讀的每分鐘正確字數，最近一次 {last}",
+      "accuracyAria": "{count} 次朗讀的準確率，最近一次 {last}",
+      "table": "以表格顯示",
+      "when": "日期"
+    },
+    "student": {
+      "title": "朗讀流暢度",
+      "latest": "最近一次朗讀（{date}）：每分鐘正確 {wcpm} 個字詞，準確率 {accuracy}%。",
+      "level": "估計等級（{scale}）：{level}。",
+      "none": "還沒有朗讀紀錄。",
+      "run": "進行一次朗讀"
+    }
   }
 }

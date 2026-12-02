@@ -7145,6 +7145,177 @@
       "notYours": "Alleen de leraar die dit bestand heeft toegevoegd kan het openen.",
       "moveHint": "Sleep de balk om het te verplaatsen en de hoek om het formaat te wijzigen.",
       "openBig": "Groot openen"
+    },
+    "reading-fluency": {
+      "noClasses": "Je hebt nog geen klassen om een leesbeurt mee te doen.",
+      "yourClasses": "Je klassen",
+      "cancel": "Annuleren",
+      "setup": {
+        "title": "Leesbeurt klaarzetten",
+        "class": "Klas",
+        "student": "Leerling",
+        "passage": "Tekst",
+        "pickClass": "Kies een klas",
+        "pickStudent": "Kies een leerling",
+        "pickPassage": "Kies een tekst",
+        "noPassages": "Nog geen teksten",
+        "noStudents": "Deze klas heeft nog geen leerlingen.",
+        "privacy": "Er wordt geen geluid bewaard of verstuurd. De leesbeurt wordt op dit apparaat in woorden omgezet, daarna wordt de opname weggegooid.",
+        "handOver": "Geef aan de leerling"
+      },
+      "model": {
+        "none": "Spraakherkenning is hier niet geïnstalleerd. Je kunt een leesbeurt toch timen en de fouten zelf markeren.",
+        "idle": "Spraakherkenning laadt als je begint.",
+        "loading": "Spraakherkenning laden: {pct}%. De eerste keer wordt ongeveer 40 MB gedownload; daarna start hij meteen.",
+        "ready": "Spraakherkenning is klaar.",
+        "failed": "Spraakherkenning kon niet laden. Je kunt een leesbeurt toch timen en de fouten zelf markeren.",
+        "failedReading": "Spraakherkenning werkte niet bij deze leesbeurt, dus er is niets gemarkeerd. Tik op de woorden die de leerling miste."
+      },
+      "passage": {
+        "add": "Tekst toevoegen",
+        "edit": "Tekst bewerken",
+        "words": "{count, plural, one {# woord} other {# woorden}}",
+        "checkCount": "Controleer het aantal met de papieren versie.",
+        "level": "Niveau van de tekst ({scale}): {level} (een schatting)",
+        "estimate": "Niveau schatten",
+        "noLevel": "Nog geen niveau.",
+        "addTitle": "Tekst toevoegen",
+        "editTitle": "Tekst bewerken",
+        "dropHint": "Typ of plak de tekst hieronder, of sleep hier een pdf- of .txt-bestand naartoe.",
+        "import": "Pdf of .txt importeren",
+        "reading": "Bestand lezen…",
+        "imported": "Tekst uit {name} gehaald. Alleen de tekst wordt bewaard, niet het bestand.",
+        "titleLabel": "Titel",
+        "textLabel": "Tekst (precies zoals geprint)",
+        "used": "Leerlingen hebben deze tekst al gelezen, dus de tekst kan niet meer veranderen. Sla hem op als nieuwe tekst om hem te wijzigen.",
+        "save": "Opslaan",
+        "saveAsNew": "Opslaan als nieuwe tekst",
+        "remove": "Tekst verwijderen",
+        "removeAsk": "Deze tekst verwijderen?",
+        "removeText": "Leesbeurten die er al mee gedaan zijn, houden hun resultaten.",
+        "countTyped": "{count, plural, one {# woord} other {# woorden}}.",
+        "countImported": "Ongeveer {count, plural, one {# woord} other {# woorden}}. Dit is een schatting: controleer het met de papieren versie."
+      },
+      "file": {
+        "empty": "Dat bestand bevat geen tekst.",
+        "tooBig": "Dat bestand is te groot (hoogstens 10 MB).",
+        "unsupported": "Kies een pdf- of .txt-bestand.",
+        "password": "Die pdf heeft een wachtwoord. Sla een kopie zonder wachtwoord op en probeer het opnieuw.",
+        "badPdf": "Die pdf kon niet gelezen worden.",
+        "scanned": "Deze pdf is een scan: een afbeelding van de pagina zonder tekst, dus er is niets te lezen. Typ of plak de tekst."
+      },
+      "history": {
+        "title": "Leesbeurten: {name}",
+        "loading": "Leesbeurten laden…",
+        "none": "Nog geen leesbeurten.",
+        "when": "Datum",
+        "passage": "Tekst",
+        "level": "Niveau ({scale})",
+        "open": "Openen"
+      },
+      "n": {
+        "wcpm": "Goede woorden per minuut",
+        "accuracy": "Nauwkeurigheid",
+        "wpm": "Woorden per minuut",
+        "time": "Tijd",
+        "errors": "Fouten",
+        "selfCorrections": "{count, plural, one {# zelfcorrectie} other {# zelfcorrecties}}"
+      },
+      "band": {
+        "independent": "Zelfstandig (95% of meer)",
+        "instructional": "Instructie (90 tot 94%)",
+        "frustration": "Frustratie (onder 90%)"
+      },
+      "level": {
+        "estimated": "Geschat leesniveau ({scale}):",
+        "above": "boven het niveau van deze tekst",
+        "at": "op het niveau van deze tekst",
+        "below": "onder het niveau van deze tekst",
+        "unavailable": "Het leesniveau is niet beschikbaar: de tekst heeft nog geen geschat niveau.",
+        "estimateNote": "Niveaus zijn schattingen uit één leesbeurt. Gebruik ze samen met je eigen oordeel."
+      },
+      "norm": {
+        "at": "Op of boven het gewone tempo voor grade {grade} in de {season} ({wcpm} goede woorden per minuut, normen van Hasbrouck en Tindal).",
+        "near": "Dicht bij het gewone tempo voor grade {grade} in de {season} ({wcpm} goede woorden per minuut, normen van Hasbrouck en Tindal).",
+        "below": "Onder het gewone tempo voor grade {grade} in de {season} ({wcpm} goede woorden per minuut, normen van Hasbrouck en Tindal)."
+      },
+      "season": {
+        "fall": "herfst",
+        "winter": "winter",
+        "spring": "lente"
+      },
+      "ai": {
+        "off": "Markeren met AI en het leesniveau zijn niet beschikbaar: AI is hier niet ingesteld.",
+        "resting": "Oomba rust even, dus markeren met AI en het leesniveau zijn nu niet beschikbaar.",
+        "limit": "Je hebt de AI-limiet van vandaag bereikt, dus markeren met AI en het leesniveau zijn niet beschikbaar.",
+        "failed": "Markeren met AI en het leesniveau zijn niet beschikbaar voor deze leesbeurt.",
+        "notranscript": "Er is niets omgezet, dus er zijn geen automatische markeringen.",
+        "numbersStill": "Het tempo, de goede woorden per minuut en de nauwkeurigheid komen nog steeds uit de vergelijking van de app zelf. Tik op woorden om de markeringen te verbeteren."
+      },
+      "mic": {
+        "title": "De microfoon ging niet open",
+        "blocked": "De browser heeft de microfoon geblokkeerd. Open de site-instellingen (het pictogram naast het adres), sta de microfoon toe voor deze site en probeer het opnieuw.",
+        "none": "Geen microfoon gevonden. Sluit er een aan of kies er een in de instellingen van het apparaat.",
+        "busy": "Een andere app gebruikt de microfoon. Sluit die en probeer het opnieuw.",
+        "other": "De microfoon kon niet starten. Laad de pagina opnieuw en probeer het nog eens."
+      },
+      "student": {
+        "label": "Lezen",
+        "ready": "Klaar om te lezen?",
+        "how": "Tik op Start en lees de tekst hardop voor. Tik op Klaar als je klaar bent.",
+        "start": "Start",
+        "opening": "Even klaarzetten…",
+        "recording": "Opname loopt",
+        "keepReading": "Lees de tekst hardop voor.",
+        "done": "Klaar",
+        "thanks": "Goed gelezen!",
+        "giveBack": "Geef het apparaat terug aan je leraar.",
+        "teacherBack": "Leraar: terug",
+        "teacherContinue": "Leraar: resultaten bekijken"
+      },
+      "working": {
+        "title": "Bezig met uitrekenen…",
+        "text": "De leesbeurt wordt op dit apparaat in woorden omgezet. Op een tragere computer kan dit een of twee minuten duren."
+      },
+      "review": {
+        "title": "Leesbeurt: {name}",
+        "noNumbers": "Er zijn geen getallen voor deze leesbeurt.",
+        "over": "{attempted} van de {count} woorden bereikt.",
+        "note": "Notities van AI",
+        "otherPassage": "Wat er gehoord is, lijkt niet erg op ‘{title}’. Is de goede tekst gelezen?",
+        "marksTitle": "Markeringen",
+        "tapHelp": "Tik op een woord voor een fout, nog een keer voor een zelfcorrectie en nog een keer om het te wissen.",
+        "tapEnd": "Tik nu op het laatste woord dat de leerling las.",
+        "legendError": "Fout",
+        "legendSc": "Zelfcorrectie",
+        "legendUnread": "Niet bereikt",
+        "heard": "Gehoord: {words}",
+        "setEnd": "Laatste gelezen woord kiezen",
+        "wholePassage": "Tot het eind gelezen",
+        "heardTitle": "Wat er gehoord is",
+        "heardNote": "Alleen voor deze controle getoond. Het wordt niet bewaard.",
+        "save": "Verbeteringen opslaan",
+        "saved": "Verbeteringen opgeslagen.",
+        "next": "Volgende leesbeurt",
+        "studentPage": "Pagina van de leerling",
+        "delete": "Leesbeurt verwijderen",
+        "deleteAsk": "Deze leesbeurt verwijderen?",
+        "deleteText": "De resultaten worden uit de geschiedenis van de leerling gehaald.",
+        "noPassage": "Deze tekst is verwijderd, dus de woorden kunnen niet getoond worden."
+      },
+      "type": {
+        "substitution": "vervanging",
+        "omission": "weglating",
+        "hesitation": "aarzeling",
+        "mispronunciation": "verkeerde uitspraak",
+        "reversal": "omdraaiing"
+      },
+      "scale": {
+        "fp": "Guided Reading (F&P)",
+        "lexile": "Lexile",
+        "atos": "ATOS",
+        "dra": "DRA"
+      }
     }
   },
   "favorites": {
@@ -18236,6 +18407,11 @@
         "name": "Vragen voor live-activiteiten",
         "desc": "Vragensets voor de live-activiteiten die je in de Hub start. Maak ze zelf, of laat Oomba ze opstellen uit je aantekeningen.",
         "go": "Mijn vragensets"
+      },
+      "readingFluency": {
+        "name": "Leesvloeiendheid",
+        "desc": "Een leerling leest een tekst hardop voor. Krijg goede woorden per minuut, nauwkeurigheid en een geschat leesniveau.",
+        "go": "Leesbeurt starten"
       }
     },
     "recent": {
@@ -18371,5 +18547,46 @@
     "favoritesSub": "Activiteiten die je leuk vindt",
     "myClass": "Mijn klas",
     "settingsSub": "Chat, taal, kleuren, wachtwoord"
+  },
+  "fluency": {
+    "title": "Leesvloeiendheid",
+    "lead": "Een leerling leest een geprinte tekst hardop voor. Je krijgt goede woorden per minuut, nauwkeurigheid en een geschat leesniveau.",
+    "loading": "Laden…",
+    "noScript": "Leesvloeiendheid heeft JavaScript nodig.",
+    "scale": {
+      "label": "Schaal voor leesniveau",
+      "fp": "Guided Reading (F&P)",
+      "lexile": "Lexile",
+      "atos": "ATOS",
+      "dra": "DRA",
+      "estimate": "Alle niveaus zijn schattingen."
+    },
+    "errors": {
+      "notFound": "Niet gevonden.",
+      "notStudent": "Die leerling zit niet in deze klas.",
+      "noPassage": "Die tekst is niet gevonden.",
+      "badTime": "De leestijd klopt niet. Probeer het opnieuw.",
+      "emptyText": "De tekst bevat geen woorden.",
+      "tooLong": "Die tekst is te lang (hoogstens 2.000 woorden).",
+      "usedText": "Leerlingen hebben deze tekst al gelezen, dus de tekst kan niet meer veranderen. Sla hem op als nieuwe tekst.",
+      "badScale": "Kies een schaal uit de lijst.",
+      "tooMany": "Te veel tegelijk. Probeer het later opnieuw."
+    },
+    "chart": {
+      "wcpm": "Goede woorden per minuut",
+      "accuracy": "Nauwkeurigheid",
+      "summary": "{count, plural, one {# leesbeurt} other {# leesbeurten}}, laatste {last}",
+      "wcpmAria": "Goede woorden per minuut over {count, plural, one {# leesbeurt} other {# leesbeurten}}, laatste {last}",
+      "accuracyAria": "Nauwkeurigheid over {count, plural, one {# leesbeurt} other {# leesbeurten}}, laatste {last}",
+      "table": "Als tabel tonen",
+      "when": "Datum"
+    },
+    "student": {
+      "title": "Leesvloeiendheid",
+      "latest": "Laatste leesbeurt ({date}): {wcpm} goede woorden per minuut, {accuracy}% nauwkeurig.",
+      "level": "Geschat niveau ({scale}): {level}.",
+      "none": "Nog geen leesbeurten.",
+      "run": "Leesbeurt starten"
+    }
   }
 }

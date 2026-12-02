@@ -140,6 +140,10 @@ export function deleteAccount(childId, actor, { by = 'grownup', parentMade = tru
     q.run('DELETE FROM homeroom_feedback WHERE user_id=?', u.id);
     // their reading routines on Reading handouts (docs/decisions.md "Homeroom: reading from the desk")
     q.run('DELETE FROM homeroom_reading WHERE user_id=?', u.id);
+    // reading fluency (services/reading-fluency.js): their readings as a student, their passages and scale as a teacher
+    q.run('DELETE FROM reading_fluency WHERE student_id=?', u.id);
+    q.run('DELETE FROM reading_passages WHERE owner_id=?', u.id);   // readings keep the title and word count (passage_id: SET NULL)
+    q.run('DELETE FROM reading_fluency_prefs WHERE user_id=?', u.id);
     // their K-2 desk setting, attendance marks and questions from home (docs/decisions.md "Homeroom: K-2 mode, absent and
     // at home")
     q.run('DELETE FROM homeroom_k2 WHERE user_id=?', u.id);

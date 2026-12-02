@@ -28,6 +28,7 @@ import { config } from '../config.js';
 import { buildShelfCtx } from './studio.js';
 import { shelf, shelfRedirect, shelfReply } from './game-shelf.js';
 import { toSchoolStep } from './figures.js';
+import { fluencyFor } from '../services/reading-fluency.js';
 
 export const router = Router();
 
@@ -49,6 +50,7 @@ const SVG = {
   typing: '<rect x="2" y="6" width="20" height="12" rx="2"/><path d="M6 10h.01M10 10h.01M14 10h.01M18 10h.01M7 14h10"/>',
   flashcards: '<rect x="3" y="7" width="14" height="12" rx="2"/><path d="M7 4h12a2 2 0 012 2v9"/>',
   liveQuestions: '<circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 114 2c-.9.6-1.5 1.1-1.5 2.2"/><path d="M12 17h.01"/>',
+  readingFluency: '<path d="M3 5h6a3 3 0 013 3v12a2 2 0 00-2-2H3z"/><path d="M21 5h-6a3 3 0 00-3 3v12a2 2 0 012-2h7z"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
 };
 const svg = (k, size = 26) => raw(`<svg width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${k === 'plus' ? 3 : 2.2}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false">${SVG[k]}</svg>`);
@@ -63,6 +65,8 @@ const svg = (k, size = 26) => raw(`<svg width="${size}" height="${size}" viewBox
  *   Live game questions  /live/sets (My question sets) and /teach/make (Turn your notes into a lesson): live games
  *                  start in a class's Hub, so their questions are made here (docs/decisions.md "Live games start in the
  *                  Hub"). Only while Oomba Live is on.
+ *   Reading fluency  /teach/reading-fluency (routes/reading-fluency.js): only while READING_FLUENCY is on, for the staff
+ *                  the tool lets in (services/reading-fluency.js fluencyFor).
  * A tool is left out where its switch is off (FIGURES=0, MANIPULATIVES=0) or the game is hidden (services/game-focus.js).
  */
 function toolCards(req) {
@@ -73,6 +77,7 @@ function toolCards(req) {
     M.canHost(u) && { key: 'manip', name: t('figures.tools.manipulatives'), href: '/manipulatives', tile: 'spark' },
     ...[['crossword', 'crossword', 'soft'], ['mistakeHunt', 'mistake-hunt', 'bad'], ['typing', 'typing-zoo', 'sparksoft'], ['flashcards', 'flashcards', 'soft']]
       .map(([key, slug, tile]) => { const name = game(slug); return name && { key, name, href: `/play/${slug}`, tile }; }),
+    fluencyFor(u) && { key: 'readingFluency', name: t('toolsHome.cards.readingFluency.name'), href: '/teach/reading-fluency', tile: 'mint' },
     liveOn() && liveCanHost(u) && { key: 'liveQuestions', name: t('toolsHome.cards.liveQuestions.name'), href: '/live/sets', tile: 'spark', more: { href: '/teach/make', label: t('live.make.title') } },
   ].filter(Boolean);
   return list.map(c => html`<article class="tls-tool" data-tool="${c.key}">

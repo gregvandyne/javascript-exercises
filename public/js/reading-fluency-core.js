@@ -1,0 +1,400 @@
+// Reading fluency: the pure parts (docs/decisions.md "Reading fluency (2 Dec 2026)"). Data in, data out: nothing here
+// touches the microphone, the speech model, storage or the network, so the browser (public/js/reading-fluency.js) and
+// the server (services/reading-fluency.js) use the same code, and tests/unit/reading-fluency-core.test.js covers it.
+//   words      the passage's words as a teacher counts them on paper, and normalised tokens for matching
+//   silence    where speech starts and ends in a recording (a fallback when the transcript times nothing)
+//   similarity how much a transcript sounds like a passage (a warning when the student read something else)
+//   align      transcript words onto the passage, forgiving restarts ("Sam and Pam went to, Sam and Pam went to camp")
+//   marks      the app's first marks from the alignment (skipped or changed words, 3-second hesitations)
+//   numbers    words per minute, words correct per minute (WCPM) and accuracy, over the words the student reached
+//   levels     the student's estimated reading level on the scale the teacher picks (Guided Reading, Lexile, ATOS,
+//              DRA), from the passage's estimated level, the accuracy band and WCPM against grade norms. Every level is
+//              an estimate: these scales belong to their publishers and are only approximated here.
+//   chart      the per-student WCPM and accuracy lines, drawn as the site's other small charts are (an SVG polyline in a
+//              figure with a caption and a "Show as a table" below it)
+// Every threshold here is a starting guess, to tune on real classroom readings.
+
+// ---------------------------------------------------------------- words
+const EDGE_PUNCTUATION = /^[^\p{L}\p{N}]+|[^\p{L}\p{N}]+$/gu;
+
+/** The passage's words as the teacher counts them on paper, in order: whitespace-separated, edge punctuation stripped,
+ *  empty tokens dropped (a hyphenated word is one word). A mark points at a position in this list. */
+export function passageWords(text) {
+  return String(text || '').split(/\s+/).map(t => t.replace(EDGE_PUNCTUATION, '')).filter(t => t.length > 0);
+}
+/** The passage's word count, counted as passageWords counts it. */
+export const countWords = text => passageWords(text).length;
+
+/** Normalised tokens for matching a transcript to a passage: lowercase, hyphens split, inner apostrophes kept. */
+export function tokenize(text) {
+  return String(text || '').toLowerCase().split(/[\s\-\u2013\u2014]+/)
+    .map(t => t.replace(EDGE_PUNCTUATION, '').replace(/[’‘]/g, "'")).filter(t => t.length > 0);
+}
+
+// ---------------------------------------------------------------- silence
+const FRAME_SECONDS = 0.02;
+/** Low: a 90 s reading may have only a few seconds of true quiet at each end. */
+const FLOOR_PERCENTILE = 0.02;
+const LOUD_PERCENTILE = 0.9;
+/** Share of the floor-to-loud range a frame must pass to open speech, and below which it closes (hysteresis). */
+const ONSET_FRACTION = 0.25;
+const RELEASE_FRACTION = 0.12;
+/** Frames of sustained sound before an onset counts (a click is not speech). */
+const MIN_ONSET_FRAMES = 3;
+/** The least dynamic range that can hold speech at all. */
+const MIN_RANGE = 0.005;
+
+function frameRms(samples, frameLength) {
+  const frames = Math.floor(samples.length / frameLength);
+  const rms = new Float32Array(frames);
+  for (let f = 0; f < frames; f++) {
+    let sum = 0; const base = f * frameLength;
+    for (let i = 0; i < frameLength; i++) sum += samples[base + i] * samples[base + i];
+    rms[f] = Math.sqrt(sum / frameLength);
+  }
+  return rms;
+}
+const percentile = (sorted, p) => (sorted.length ? sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))] : 0);
+
+/** Where speech starts and ends, in seconds, from the whole recording's loudness (calibrated on the recording itself,
+ *  with hysteresis so a pause mid-reading does not end it). The whole recording when no speech stands out. */
+export function trimSilence(samples, sampleRate) {
+  const whole = { start: 0, end: samples.length / sampleRate };
+  const frameLength = Math.max(1, Math.round(FRAME_SECONDS * sampleRate));
+  const rms = frameRms(samples, frameLength);
+  if (rms.length < MIN_ONSET_FRAMES) return whole;
+  const sorted = Float32Array.from(rms).sort();
+  const floor = percentile(sorted, FLOOR_PERCENTILE), range = percentile(sorted, LOUD_PERCENTILE) - floor;
+  if (range < MIN_RANGE) return whole;
+  const onset = floor + ONSET_FRACTION * range, release = floor + RELEASE_FRACTION * range;
+  let first = -1, last = -1, speaking = false, run = 0;
+  for (let f = 0; f < rms.length; f++) {
+    const level = rms[f];
+    if (!speaking) {
+      run = level > onset ? run + 1 : 0;
+      if (run >= MIN_ONSET_FRAMES) { speaking = true; if (first === -1) first = f - MIN_ONSET_FRAMES + 1; last = f; }
+    } else if (level > release) last = f;
+    else { speaking = false; run = 0; }
+  }
+  if (first === -1) return whole;
+  const frameSeconds = frameLength / sampleRate;
+  return { start: first * frameSeconds, end: Math.min(whole.end, (last + 1) * frameSeconds) };
+}
+
+// ---------------------------------------------------------------- similarity
+/** Length of the longest common subsequence of two token lists. */
+export function lcsLength(a, b) {
+  if (!a.length || !b.length) return 0;
+  let prev = new Uint16Array(b.length + 1), cur = new Uint16Array(b.length + 1);
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) cur[j] = a[i - 1] === b[j - 1] ? prev[j - 1] + 1 : Math.max(prev[j], cur[j - 1]);
+    [prev, cur] = [cur, prev];
+  }
+  return prev[b.length];
+}
+/** 0..1: twice the common subsequence over the combined length. */
+export const similarity = (a, b) => (a.length + b.length === 0 ? 0 : (2 * lcsLength(a, b)) / (a.length + b.length));
+/** Below this the transcript does not sound like the passage the teacher chose (the page says so). */
+export const SAME_PASSAGE_FLOOR = 0.35;
+/** How much the transcript sounds like the passage, 0..1, over the part the student reached. */
+export function passageMatch(transcriptText, passageText) {
+  const heard = tokenize(transcriptText), words = tokenize(passageText);
+  return similarity(heard, words.slice(0, Math.max(heard.length, Math.min(words.length, 8))));
+}
+
+// ---------------------------------------------------------------- align
+const MATCH = 1.0;
+/** A transcript token that matches nothing (sounding out, recogniser noise). */
+const SKIP_TRANSCRIPT = 0.4;
+/** Each passage word skipped going forward. */
+const FORWARD_GAP = 0.3;
+/** Jumping back (a restart), plus a little per word jumped. */
+const RESTART = 1.5;
+const BACK_PER_WORD = 0.05;
+/** The share of the passage that must be reached before a reading looks complete. */
+export const COMPLETION_COVERAGE = 0.9;
+
+function editDistanceAtMostOne(a, b) {
+  if (Math.abs(a.length - b.length) > 1) return false;
+  let i = 0, j = 0, edits = 0;
+  while (i < a.length && j < b.length) {
+    if (a[i] === b[j]) { i++; j++; continue; }
+    if (++edits > 1) return false;
+    if (a.length > b.length) i++; else if (a.length < b.length) j++; else { i++; j++; }
+  }
+  return edits + (a.length - i) + (b.length - j) <= 1;
+}
+/** Two tokens are the same word: equal, or (both four letters or longer) one letter apart. */
+export const tokensMatch = (a, b) => a === b || (a.length >= 4 && b.length >= 4 && editDistanceAtMostOne(a, b));
+
+/**
+ * Dynamic-programming alignment of transcript words onto the passage that forgives restarts: a transcript token may
+ * match a passage position behind the last match for a modest cost. words: [{ text, start, end }] in seconds.
+ * -> { pairs: [{ word (transcript index), passageWord (passageWords index) }], passageWordCount }
+ */
+export function alignToPassage(words, passageText) {
+  // A hyphenated passage word is one word to the teacher but may be several tokens to the aligner.
+  const pWords = String(passageText || '').split(/\s+/).filter(w => countWords(w) > 0);
+  const passage = [], passageWordOf = [];
+  pWords.forEach((w, i) => tokenize(w).forEach(t => { passage.push(t); passageWordOf.push(i); }));
+  const P = passage.length, tokens = [];
+  (words || []).forEach((w, word) => tokenize(w.text).forEach(text => tokens.push({ text, word })));
+  const T = tokens.length;
+  if (!P || !T) return { pairs: [], passageWordCount: pWords.length };
+  // score after i transcript tokens with the last match at passage j, kept at s = j + 1 (s = 0: nothing matched yet)
+  const W = P + 1, NEG = -Infinity;
+  let prev = new Float64Array(W).fill(NEG); prev[0] = 0;
+  const back = new Int32Array((T + 1) * W).fill(-2);   // -2 unreachable, -1 skipped, else the previous s
+  for (let i = 0; i < T; i++) {
+    const cur = new Float64Array(W).fill(NEG);
+    for (let s = 0; s < W; s++) { if (prev[s] === NEG) continue; cur[s] = prev[s] - SKIP_TRANSCRIPT; back[(i + 1) * W + s] = -1; }
+    const prefixBest = new Float64Array(W).fill(NEG), prefixArg = new Int32Array(W).fill(-2);
+    for (let s = 0; s < W; s++) {
+      const v = prev[s] === NEG ? NEG : prev[s] + FORWARD_GAP * s;
+      if (s > 0 && prefixBest[s - 1] >= v) { prefixBest[s] = prefixBest[s - 1]; prefixArg[s] = prefixArg[s - 1]; } else { prefixBest[s] = v; prefixArg[s] = s; }
+    }
+    const suffixBest = new Float64Array(W).fill(NEG), suffixArg = new Int32Array(W).fill(-2);
+    for (let s = W - 1; s >= 0; s--) {
+      const v = prev[s] === NEG ? NEG : prev[s] - BACK_PER_WORD * s;
+      if (s < W - 1 && suffixBest[s + 1] > v) { suffixBest[s] = suffixBest[s + 1]; suffixArg[s] = suffixArg[s + 1]; } else { suffixBest[s] = v; suffixArg[s] = s; }
+    }
+    const token = tokens[i].text;
+    for (let k = 0; k < P; k++) {
+      if (!tokensMatch(token, passage[k])) continue;
+      const pos = k + 1;
+      let best = NEG, arg = -2;
+      if (prefixBest[pos - 1] !== NEG) { best = prefixBest[pos - 1] - FORWARD_GAP * k + MATCH; arg = prefixArg[pos - 1]; }
+      if (suffixBest[pos] !== NEG) { const v = suffixBest[pos] - RESTART + BACK_PER_WORD * pos + MATCH; if (v > best) { best = v; arg = suffixArg[pos]; } }
+      if (best > cur[pos]) { cur[pos] = best; back[(i + 1) * W + pos] = arg; }
+    }
+    prev = cur;
+  }
+  let s = 0;
+  for (let k = 1; k < W; k++) if (prev[k] > prev[s]) s = k;
+  const pairs = [];
+  for (let i = T; i > 0; i--) {
+    const b = back[i * W + s];
+    if (b === -1) continue;
+    pairs.push({ word: tokens[i - 1].word, passageWord: passageWordOf[s - 1] });
+    s = b;
+  }
+  pairs.reverse();
+  return { pairs, passageWordCount: pWords.length };
+}
+/** "Reached word N of M" from the furthest aligned passage word; probablyIncomplete below the coverage floor. */
+export function assessCompletion(words, passageText, alignment = alignToPassage(words, passageText)) {
+  const ofWords = alignment.passageWordCount;
+  const reachedWord = alignment.pairs.reduce((max, p) => Math.max(max, p.passageWord + 1), 0);
+  return { reachedWord, ofWords, probablyIncomplete: ofWords === 0 || reachedWord / ofWords < COMPLETION_COVERAGE };
+}
+/** From the start of the first aligned word to the end of the last one, or undefined when nothing aligned. */
+export function refineTiming(alignment, words) {
+  if (!alignment.pairs.length) return undefined;
+  const first = words[alignment.pairs[0].word], last = words[alignment.pairs[alignment.pairs.length - 1].word];
+  return { start: first.start, end: last.end };
+}
+
+// ---------------------------------------------------------------- marks
+/** Kinds: 'e' an error mark (DIBELS's slash: counts once), 'sc' a self-correction (read correctly in the end). */
+export const MARK_KINDS = Object.freeze(['e', 'sc']);
+/** What went wrong on an error mark. Never changes the count. */
+export const ERROR_TYPES = Object.freeze(['substitution', 'omission', 'hesitation', 'mispronunciation', 'reversal']);
+/** DIBELS: a word the student stops on for this long is read for them and counts as an error. */
+export const HESITATION_SECONDS = 3;
+
+/**
+ * The app's first marks, from the alignment alone: every passage word up to the furthest one reached that no heard word
+ * matched is an error (an omission when nothing was heard in its place, else a substitution), and a matched word that
+ * started more than three seconds after the word before it is a hesitation. Restarts and repeated words are not errors.
+ * -> { marks: [{ w, k: 'e', t }], attempted }
+ */
+export function draftMarks(words, passageText, alignment = alignToPassage(words, passageText)) {
+  const n = alignment.passageWordCount;
+  const matched = new Map();   // passage word -> first transcript word index matched to it
+  for (const p of alignment.pairs) if (!matched.has(p.passageWord)) matched.set(p.passageWord, p.word);
+  const attempted = Math.min(n, alignment.pairs.reduce((m, p) => Math.max(m, p.passageWord + 1), 0));
+  const marks = [];
+  let lastWord = -1, lastEnd = null;
+  for (let i = 0; i < attempted; i++) {
+    const at = matched.get(i);
+    if (at === undefined) {
+      // anything heard between the last matched word and the next one stands in for this word
+      let next = null; for (let j = i + 1; j < attempted && next === null; j++) if (matched.has(j)) next = matched.get(j);
+      const heardBetween = next === null ? lastWord + 1 < words.length : next - lastWord > 1;
+      marks.push({ w: i, k: 'e', t: heardBetween ? 'substitution' : 'omission' });
+      continue;
+    }
+    const w = words[at];
+    if (lastEnd !== null && w && Number.isFinite(w.start) && w.start - lastEnd > HESITATION_SECONDS) marks.push({ w: i, k: 'e', t: 'hesitation' });
+    lastWord = at; lastEnd = w && Number.isFinite(w.end) ? w.end : lastEnd;
+  }
+  return { marks, attempted };
+}
+
+/** Marks cleaned for storing: in the passage's range, one per word, known kinds and types only, in word order. */
+export function cleanMarks(list, wordCount) {
+  const seen = new Map();
+  for (const m of Array.isArray(list) ? list : []) {
+    const w = Math.floor(Number(m && m.w));
+    if (!m || !Number.isFinite(w) || w < 0 || w >= wordCount || !MARK_KINDS.includes(m.k)) continue;
+    seen.set(w, { w, k: m.k, ...(m.k === 'e' && ERROR_TYPES.includes(m.t) ? { t: m.t } : {}) });
+  }
+  return [...seen.values()].sort((a, b) => a.w - b.w);
+}
+
+// ---------------------------------------------------------------- numbers
+/** Error marks that count: errors on words the student reached. A self-correction counts as read correctly. */
+export const errorsOf = (marks, attempted) => (marks || []).filter(m => m.k === 'e' && m.w < attempted).length;
+export const selfCorrectionsOf = (marks, attempted) => (marks || []).filter(m => m.k === 'sc' && m.w < attempted).length;
+
+/**
+ * The deterministic numbers for one reading: { wpm, wcpm, accuracy (0..1), errors, selfCorrections, attempted, seconds }
+ * or null when there is nothing to measure. A reading that stopped early counts the words reached (attempted), as an
+ * oral reading fluency score does; unread words at the end are not errors.
+ */
+export function readingNumbers({ wordCount, attempted, seconds, marks }) {
+  const n = Math.max(0, Math.min(Math.floor(+wordCount || 0), Math.floor(+attempted || 0)));
+  const secs = +seconds;
+  if (!n || !(secs > 0)) return null;
+  const errors = Math.min(n, errorsOf(marks, n));
+  return {
+    attempted: n, seconds: secs, errors, selfCorrections: selfCorrectionsOf(marks, n),
+    wpm: (n / secs) * 60, wcpm: (Math.max(0, n - errors) / secs) * 60, accuracy: Math.max(0, n - errors) / n,
+  };
+}
+
+// ---------------------------------------------------------------- levels
+/** The scales a teacher can pick. Labels are the page's (js.reading-fluency.scale.*). */
+export const SCALES = Object.freeze(['fp', 'lexile', 'atos', 'dra']);
+export const DEFAULT_SCALE = 'fp';
+
+/** Accuracy bands (the common informal reading inventory cut points): 95% and up independent, 90 to 94% instructional,
+ *  below 90% frustration. */
+export const accuracyBand = acc => (!(acc >= 0) ? null : acc >= 0.95 ? 'independent' : acc >= 0.9 ? 'instructional' : 'frustration');
+
+/** Oral reading fluency norms: the 50th percentile WCPM by grade and season (Hasbrouck and Tindal, 2017, grades 1 to 6).
+ *  Measured on one-minute reads of grade-level passages, so comparing a whole-passage read with them is an estimate. */
+export const NORMS_50 = Object.freeze({ 1: { winter: 29, spring: 60 }, 2: { fall: 50, winter: 84, spring: 100 }, 3: { fall: 83, winter: 97, spring: 112 },
+  4: { fall: 94, winter: 120, spring: 133 }, 5: { fall: 121, winter: 133, spring: 146 }, 6: { fall: 132, winter: 145, spring: 146 } });
+/** The norms' season for a date: fall August to November, winter December to February, spring March to July. */
+export function seasonOf(at) {
+  const m = new Date(at).getUTCMonth();   // 0 = January
+  return m >= 7 && m <= 10 ? 'fall' : m === 11 || m <= 1 ? 'winter' : 'spring';
+}
+/** The 50th percentile WCPM for a grade (1 to 6; a higher grade uses grade 6) and season, or null (kindergarten, grade 1
+ *  in the fall: no norm). */
+export function normFor(grade, season) {
+  const g = Math.floor(+grade);
+  if (!(g >= 1)) return null;
+  const row = NORMS_50[Math.min(6, g)];
+  return row[season] ?? null;
+}
+/** A class's grade as a number ('K' 0, '3' 3, '3-4' 3), or null. */
+export function gradeNumber(v) {
+  const s = String(v ?? '').trim().toUpperCase();
+  if (!s) return null;
+  if (/^(K|KG|TK|PK|PRE-?K|R|0)\b/.test(s)) return 0;
+  const m = /(\d{1,2})/.exec(s);
+  return m ? Math.min(12, +m[1]) : null;
+}
+
+// Approximate grade equivalents for each scale (the publishers' own correlation charts differ; these are rough midpoints,
+// and every level shown is labelled an estimate). grade: 0 is kindergarten, 3.5 the middle of grade 3.
+const FP = [['A', 0], ['B', 0.25], ['C', 0.5], ['D', 0.75], ['E', 1], ['F', 1.15], ['G', 1.3], ['H', 1.45], ['I', 1.6], ['J', 1.8], ['K', 2], ['L', 2.3],
+  ['M', 2.6], ['N', 3], ['O', 3.3], ['P', 3.6], ['Q', 4], ['R', 4.3], ['S', 4.6], ['T', 5], ['U', 5.3], ['V', 5.6], ['W', 6], ['X', 6.3], ['Y', 6.6], ['Z', 7]];
+const DRA = [[1, 0.2], [2, 0.4], [3, 0.6], [4, 1], [6, 1.15], [8, 1.3], [10, 1.45], [12, 1.6], [14, 1.75], [16, 1.9], [18, 2], [20, 2.2], [24, 2.5], [28, 2.8],
+  [30, 3], [34, 3.4], [38, 3.8], [40, 4], [50, 5], [60, 6], [70, 7], [80, 8]];
+const LEXILE = [[1, 300], [2, 500], [3, 650], [4, 750], [5, 850], [6, 925], [7, 975], [8, 1025], [9, 1075], [10, 1125], [11, 1175], [12, 1200]];
+const nearest = (table, g) => table.reduce((best, row) => (Math.abs(row[1] - g) < Math.abs(best[1] - g) ? row : best), table[0]);
+
+/** A grade equivalent on a scale, as the scale writes it: Guided Reading 'M', Lexile '650L' (below grade 1 'BR', a
+ *  beginning reader), ATOS '3.6', DRA '28'. */
+export function levelFromGrade(scale, grade) {
+  const g = Math.max(0, Math.min(12, +grade || 0));
+  if (scale === 'fp') return nearest(FP, g)[0];
+  if (scale === 'dra') return String(nearest(DRA, g)[0]);
+  if (scale === 'atos') return Math.max(0.1, Math.round(g * 10) / 10).toFixed(1);
+  if (scale === 'lexile') {
+    if (g < 1) return 'BR';
+    let lo = LEXILE[0], hi = LEXILE[LEXILE.length - 1];
+    for (let i = 0; i < LEXILE.length - 1; i++) if (g >= LEXILE[i][0] && g <= LEXILE[i + 1][0]) { lo = LEXILE[i]; hi = LEXILE[i + 1]; break; }
+    const v = hi[0] === lo[0] ? lo[1] : lo[1] + ((g - lo[0]) / (hi[0] - lo[0])) * (hi[1] - lo[1]);
+    return `${Math.round(Math.min(1300, v) / 10) * 10}L`;
+  }
+  return '';
+}
+/** A level on a scale as a grade equivalent (the inverse of levelFromGrade), or null when it does not read as one. */
+export function gradeFromLevel(scale, level) {
+  const s = String(level ?? '').trim().toUpperCase();
+  if (!s) return null;
+  if (scale === 'fp') { const r = FP.find(x => x[0] === s); return r ? r[1] : null; }
+  if (scale === 'dra') { const v = parseInt(s, 10); if (!(v >= 0)) return null; return nearest(DRA.map(([d, g]) => [g, d]), v)[0]; }
+  if (scale === 'atos') { const v = parseFloat(s); return v >= 0 && v <= 13 ? v : null; }
+  if (scale === 'lexile') {
+    if (/^BR/.test(s)) return 0.5;
+    const v = parseInt(s, 10); if (!(v >= 0)) return null;
+    if (v <= LEXILE[0][1]) return 1;
+    for (let i = 0; i < LEXILE.length - 1; i++) if (v >= LEXILE[i][1] && v <= LEXILE[i + 1][1]) return LEXILE[i][0] + (v - LEXILE[i][1]) / (LEXILE[i + 1][1] - LEXILE[i][1]);
+    return 12;
+  }
+  return null;
+}
+/** A passage's levels made safe: { grade (0..12), fp, lexile, atos, dra } with any missing or unreadable scale filled in
+ *  from the grade; null without a usable grade. */
+export function cleanPassageLevels(v) {
+  if (!v || typeof v !== 'object') return null;
+  const g = +v.grade;
+  if (!Number.isFinite(g) || g < 0 || g > 12) return null;
+  const out = { grade: Math.round(g * 10) / 10 };
+  for (const s of SCALES) out[s] = v[s] !== undefined && gradeFromLevel(s, v[s]) !== null ? String(v[s]).trim().toUpperCase().replace(/^(\d+)L?$/, s === 'lexile' ? '$1L' : '$1').slice(0, 8) : levelFromGrade(s, g);
+  return out;
+}
+
+/**
+ * The student's estimated reading level from one reading, on one scale. passage: the passage's levels (cleanPassageLevels)
+ * or null; numbers: readingNumbers; grade: the class's grade (for the norm), or null; at: when it was read.
+ * -> { band, level (on the scale) | null, grade (equivalent) | null, relation: 'above' | 'at' | 'below' | null,
+ *      norm: { grade, season, wcpm } | null, fluency: 'at' | 'near' | 'below' | null }
+ * How: the passage's level is where the student reads with accuracy in the instructional band. Independent on it (95%+)
+ * with WCPM at the grade norm: half a grade above. Frustration (below 90%): half a grade below, a whole grade below 85%.
+ */
+export function studentLevel({ passage, numbers, grade = null, at = Date.now(), scale = DEFAULT_SCALE }) {
+  const band = numbers ? accuracyBand(numbers.accuracy) : null;
+  const normGrade = grade ?? (passage ? Math.max(1, Math.floor(passage.grade)) : null);
+  const season = seasonOf(at), normWcpm = normGrade === null ? null : normFor(normGrade, season);
+  const norm = normWcpm ? { grade: normGrade, season, wcpm: normWcpm } : null;
+  const fluency = norm && numbers ? (numbers.wcpm >= norm.wcpm ? 'at' : numbers.wcpm >= 0.75 * norm.wcpm ? 'near' : 'below') : null;
+  if (!band || !passage) return { band, level: null, grade: null, relation: null, norm, fluency };
+  let shift = 0;
+  if (band === 'independent' && fluency !== 'below' && fluency !== 'near') shift = 0.5;
+  if (band === 'frustration') shift = numbers.accuracy < 0.85 ? -1 : -0.5;
+  const g = Math.max(0, Math.min(12, passage.grade + shift));
+  const level = shift === 0 && passage[scale] ? passage[scale] : levelFromGrade(scale, g);
+  return { band, level, grade: Math.round(g * 10) / 10, relation: shift > 0 ? 'above' : shift < 0 ? 'below' : 'at', norm, fluency };
+}
+
+// ---------------------------------------------------------------- chart
+const escXml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+/**
+ * One small line chart, drawn the way the site's other small charts are (routes/admin.js sparkline): an SVG polyline in
+ * the text colour, a caption, the first and last point under it, and the same numbers as a table under "Show as a
+ * table". points: [{ label (a short date), value (number) }], oldest first. words: { title, summary, aria, table, when,
+ * value } (already in the reader's language). fmt: a value as text. -> HTML (a string) or '' with no points.
+ */
+export function lineChart(points, words, fmt = v => String(Math.round(v)), { min = null, max = null } = {}) {
+  const pts = (points || []).filter(p => Number.isFinite(p.value));
+  if (!pts.length) return '';
+  const lo = min ?? Math.min(...pts.map(p => p.value)), hi0 = max ?? Math.max(...pts.map(p => p.value)), hi = hi0 > lo ? hi0 : lo + 1;
+  const w = 300, h = 64, step = pts.length > 1 ? w / (pts.length - 1) : 0;
+  const y = v => (h - 6 - ((v - lo) / (hi - lo)) * (h - 12)).toFixed(1);
+  const xy = pts.map((p, i) => `${(pts.length > 1 ? i * step : w / 2).toFixed(1)},${y(p.value)}`);
+  const line = pts.length > 1 ? `<polyline points="${xy.join(' ')}" fill="none" stroke="currentColor" stroke-width="2" vector-effect="non-scaling-stroke"/>` : '';
+  const dots = pts.length > 1 ? '' : xy.map(p => { const [cx, cy] = p.split(','); return `<circle cx="${cx}" cy="${cy}" r="3" fill="currentColor"/>`; }).join('');
+  const first = pts[0], last = pts[pts.length - 1];
+  return `<figure class="panel rf-chart"><figcaption><b>${escXml(words.title)}</b> <span class="small muted">${escXml(words.summary)}</span></figcaption>`
+    + `<svg viewBox="-4 0 ${w + 8} ${h}" preserveAspectRatio="none" role="img" aria-label="${escXml(words.aria)}">${line}${dots}</svg>`
+    + `<div class="xaxis" aria-hidden="true"><span>${escXml(first.label)}: ${escXml(fmt(first.value))}</span><span>${escXml(last.label)}: ${escXml(fmt(last.value))}</span></div>`
+    + `<details><summary>${escXml(words.table)}</summary><div class="tblwrap"><table class="tbl small"><thead><tr><th>${escXml(words.when)}</th><th>${escXml(words.value)}</th></tr></thead><tbody>`
+    + pts.slice().reverse().map(p => `<tr><td>${escXml(p.label)}</td><td dir="ltr">${escXml(fmt(p.value))}</td></tr>`).join('')
+    + '</tbody></table></div></details></figure>';
+}

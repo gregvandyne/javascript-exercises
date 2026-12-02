@@ -12,6 +12,17 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3 make g+
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev
 
+# The reading fluency tool's speech runtime and model (docs/decisions.md "Reading fluency (2 Dec 2026)"): fetched here, every
+# file checked against the checksums pinned in deploy/asr-assets.json, and served from our own origin (/vendor/asr/), so the
+# browser never fetches them from a CDN or Hugging Face. About 55 MB. A failure leaves them out with a warning and the build
+# goes on (the tool then says the speech model is not installed); ASR_STRICT=1 makes it fail the build instead.
+FROM ${NODE_IMAGE} AS asr
+ARG ASR_STRICT=0
+WORKDIR /asr
+COPY deploy/asr-assets.json ./
+COPY scripts/fetch-asr-assets.js ./fetch-asr-assets.mjs
+RUN mkdir -p out && node fetch-asr-assets.mjs --lock asr-assets.json --out out $( [ "$ASR_STRICT" = "1" ] && echo --strict )
+
 FROM ${NODE_IMAGE}
 ENV NODE_ENV=production PORT=3000 BRB_DATA_DIR=/data PLAYWRIGHT_BROWSERS_PATH=/ms-playwright
 WORKDIR /app
@@ -30,6 +41,7 @@ COPY server ./server
 # public/ includes vendor/three/ (the pinned Three.js): the app serves it to players, and the screenshot worker, the
 # same image started as `node server/shots-worker.js`, answers 3D games' requests for it from these files.
 COPY public ./public
+COPY --from=asr /asr/out ./public/vendor/asr
 COPY scripts ./scripts
 COPY seed-games ./seed-games
 COPY seed-lessons ./seed-lessons

@@ -78,7 +78,7 @@ test('the help map: every linked page opens for a teacher (200), every button la
   for (const key of pages) {
     const p = H.pathOf(key, place);
     assert.ok(p && p.startsWith('/') && !p.includes(':'), key);
-    if (key === 'gclassroom' || key === 'live' || key === 'hub' || key.startsWith('grammar')) continue;   // turned on below when the feature is on
+    if (key === 'gclassroom' || key === 'live' || key === 'hub' || key.startsWith('grammar') || key === 'readingFluency') continue;   // turned on below when the feature is on (reading fluency: tests/unit/reading-fluency.test.js)
     const r = await as(u)(p);
     // makeSchool: a teacher with a school is sent on to the next step; still a real page, never a 404.
     assert.ok(r.status === 200 || (key === 'makeSchool' && r.status === 302) || (key === 'inviteTeacher' && r.status === 302 && /tab=people/.test(r.location)), `${key} ${p} -> ${r.status}`);

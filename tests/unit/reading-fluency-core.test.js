@@ -1,0 +1,138 @@
+// Reading fluency, the pure parts (public/js/reading-fluency-core.js; docs/decisions.md "Reading fluency (2 Dec 2026)"):
+// the passage's words, the alignment of a transcript onto them (restarts forgiven), the app's first marks, words per
+// minute, WCPM and accuracy over the words reached, the accuracy bands, the grade norms, the levels on each scale, and
+// the chart.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import * as C from '../../public/js/reading-fluency-core.js';
+
+const PASSAGE = 'Sam and Pam went to camp. They saw a big brown bear by the lake.';
+/** A transcript with a word every 0.4 s from the given start. */
+const heard = (text, start = 0, step = 0.4) => text.split(/\s+/).map((w, i) => ({ text: w, start: start + i * step, end: start + i * step + 0.3 }));
+
+test('passage words: counted as on paper (punctuation stripped, a hyphenated word is one)', () => {
+  assert.deepEqual(C.passageWords('"Hello," said the well-known fox.'), ['Hello', 'said', 'the', 'well-known', 'fox']);
+  assert.equal(C.countWords(PASSAGE), 15);
+  assert.equal(C.countWords('  — , . '), 0);
+  assert.deepEqual(C.tokenize('Well-known'), ['well', 'known']);
+});
+
+test('alignment: a clean reading matches every word in order', () => {
+  const words = heard(PASSAGE.replace(/[.,]/g, ''));
+  const a = C.alignToPassage(words, PASSAGE);
+  assert.equal(a.passageWordCount, 15);
+  assert.deepEqual(a.pairs.map(p => p.passageWord), [...Array(15).keys()]);
+  assert.deepEqual(C.assessCompletion(words, PASSAGE, a), { reachedWord: 15, ofWords: 15, probablyIncomplete: false });
+  assert.deepEqual(C.draftMarks(words, PASSAGE, a), { marks: [], attempted: 15 });
+});
+
+test('alignment forgives a restart: repeated words are not errors', () => {
+  const words = heard('Sam and Pam went to Sam and Pam went to camp they saw a big brown bear by the lake');
+  const d = C.draftMarks(words, PASSAGE);
+  assert.deepEqual(d.marks, [], JSON.stringify(d));
+  assert.equal(d.attempted, 15);
+});
+
+test('marks: a skipped word is an omission, a changed word a substitution, a long stop a hesitation; stopping early is not an error', () => {
+  // "went" skipped; "big" read as "small"; a 5 s stop before "bear"; stopped after "bear"
+  const words = [...heard('Sam and Pam to camp they saw a small brown'), ...heard('bear', 10)];
+  const d = C.draftMarks(words, PASSAGE);
+  assert.equal(d.attempted, 12, 'reached "bear", word 12 of 15');
+  const byWord = Object.fromEntries(d.marks.map(m => [m.w, m.t]));
+  assert.equal(byWord[3], 'omission', '"went"');
+  assert.equal(byWord[9], 'substitution', '"big"');
+  assert.equal(byWord[11], 'hesitation', '"bear"');
+  assert.ok(d.marks.every(m => m.w < 12), 'the unread end is not marked');
+  // a near sound of a long word still matches ("brwn" for "brown" is one letter off)
+  assert.ok(C.tokensMatch('brwn', 'brown') && !C.tokensMatch('cat', 'cot'), 'short words must match exactly');
+});
+
+test('cleanMarks: in range, one per word, known kinds and types, in order', () => {
+  const m = C.cleanMarks([{ w: 5, k: 'e', t: 'omission' }, { w: 2, k: 'sc', t: 'omission' }, { w: 5, k: 'sc' }, { w: 99, k: 'e' }, { w: -1, k: 'e' }, { w: 3, k: 'x' }, { w: 4, k: 'e', t: 'bogus' }, null], 10);
+  assert.deepEqual(m, [{ w: 2, k: 'sc' }, { w: 4, k: 'e' }, { w: 5, k: 'sc' }]);
+});
+
+test('numbers: WPM, WCPM and accuracy over the words reached; self-corrections count as correct', () => {
+  const n = C.readingNumbers({ wordCount: 100, attempted: 80, seconds: 60, marks: [{ w: 1, k: 'e' }, { w: 2, k: 'e' }, { w: 3, k: 'sc' }, { w: 90, k: 'e' }] });
+  assert.equal(n.attempted, 80);
+  assert.equal(n.errors, 2, 'the mark past the last word reached does not count');
+  assert.equal(n.selfCorrections, 1);
+  assert.equal(n.wpm, 80);
+  assert.equal(n.wcpm, 78);
+  assert.equal(n.accuracy, 78 / 80);
+  // a 30-second reading of 50 words with 5 errors: 90 WCPM, 90%
+  const h = C.readingNumbers({ wordCount: 50, attempted: 50, seconds: 30, marks: [0, 1, 2, 3, 4].map(w => ({ w, k: 'e' })) });
+  assert.equal(h.wcpm, 90); assert.equal(h.wpm, 100); assert.equal(h.accuracy, 0.9);
+  assert.equal(C.readingNumbers({ wordCount: 50, attempted: 0, seconds: 30, marks: [] }), null);
+  assert.equal(C.readingNumbers({ wordCount: 50, attempted: 50, seconds: 0, marks: [] }), null);
+  assert.equal(C.readingNumbers({ wordCount: 10, attempted: 40, seconds: 6, marks: [] }).attempted, 10, 'never more than the passage');
+});
+
+test('accuracy bands: 95%+ independent, 90 to 94% instructional, below 90% frustration', () => {
+  assert.equal(C.accuracyBand(1), 'independent');
+  assert.equal(C.accuracyBand(0.95), 'independent');
+  assert.equal(C.accuracyBand(0.949), 'instructional');
+  assert.equal(C.accuracyBand(0.9), 'instructional');
+  assert.equal(C.accuracyBand(0.899), 'frustration');
+  assert.equal(C.accuracyBand(NaN), null);
+});
+
+test('norms: Hasbrouck and Tindal 50th percentile by grade and season', () => {
+  assert.equal(C.seasonOf(Date.UTC(2026, 9, 1)), 'fall');
+  assert.equal(C.seasonOf(Date.UTC(2026, 11, 2)), 'winter');
+  assert.equal(C.seasonOf(Date.UTC(2027, 3, 1)), 'spring');
+  assert.equal(C.normFor(3, 'winter'), 97);
+  assert.equal(C.normFor(1, 'fall'), null, 'no grade 1 fall norm');
+  assert.equal(C.normFor(9, 'spring'), 146, 'grade 6 above grade 6');
+  assert.equal(C.normFor(0, 'spring'), null);
+  assert.equal(C.gradeNumber('K'), 0); assert.equal(C.gradeNumber('3'), 3); assert.equal(C.gradeNumber('Grade 4-5'), 4); assert.equal(C.gradeNumber(''), null);
+});
+
+test('levels: the passage\'s level moved by accuracy band and WCPM; every scale re-expressed from the same reading', () => {
+  const passage = C.cleanPassageLevels({ grade: 3.5, fp: 'O', lexile: '650L', atos: 3.5, dra: 34 });
+  assert.ok(passage);
+  const at = Date.UTC(2026, 11, 2);   // winter: the grade 3 norm is 97
+  const num = (accuracy, wcpm) => ({ accuracy, wcpm, wpm: wcpm, errors: 0, selfCorrections: 0, attempted: 100, seconds: 60 });
+  const inst = C.studentLevel({ passage, numbers: num(0.92, 90), grade: 3, at, scale: 'fp' });
+  assert.equal(inst.band, 'instructional'); assert.equal(inst.relation, 'at'); assert.equal(inst.level, 'O', 'the passage\'s own level');
+  assert.deepEqual(inst.norm, { grade: 3, season: 'winter', wcpm: 97 }); assert.equal(inst.fluency, 'near');
+  const indep = C.studentLevel({ passage, numbers: num(0.98, 110), grade: 3, at, scale: 'lexile' });
+  assert.equal(indep.relation, 'above'); assert.equal(indep.grade, 4); assert.equal(indep.fluency, 'at');
+  const slowIndep = C.studentLevel({ passage, numbers: num(0.98, 50), grade: 3, at });
+  assert.equal(slowIndep.relation, 'at', 'accurate but slow: not moved up');
+  const frus = C.studentLevel({ passage, numbers: num(0.88, 60), grade: 3, at });
+  assert.equal(frus.relation, 'below'); assert.equal(frus.grade, 3);
+  assert.equal(C.studentLevel({ passage, numbers: num(0.8, 40), grade: 3, at }).grade, 2.5, 'below 85%: a whole grade down');
+  // each scale gives a level for the same reading, and switching scale needs nothing but the stored grade equivalents
+  for (const scale of C.SCALES) assert.ok(C.studentLevel({ passage, numbers: num(0.98, 110), grade: 3, at, scale }).level, scale);
+  assert.match(C.levelFromGrade('lexile', 4), /^\d+L$/);
+  assert.match(C.levelFromGrade('fp', 4), /^[A-Z]$/);
+  // no passage level (AI unavailable): no level, but the band and the norm still
+  const none = C.studentLevel({ passage: null, numbers: num(0.97, 100), grade: 3, at });
+  assert.equal(none.level, null); assert.equal(none.band, 'independent'); assert.equal(none.fluency, 'at');
+  assert.equal(C.cleanPassageLevels({ grade: 'x' }), null);
+});
+
+test('silence: speech found between quiet stretches', () => {
+  const rate = 16000, s = new Float32Array(rate * 4);
+  for (let i = rate; i < rate * 3; i++) s[i] = Math.sin(i / 5) * 0.3;   // 1 s of quiet, 2 s of sound, 1 s of quiet
+  const r = C.trimSilence(s, rate);
+  assert.ok(r.start > 0.7 && r.start < 1.2, `start ${r.start}`);
+  assert.ok(r.end > 2.8 && r.end < 3.3, `end ${r.end}`);
+});
+
+test('passage match: a transcript of another text is flagged', () => {
+  assert.ok(C.passageMatch('sam and pam went to camp they saw a big bear', PASSAGE) > C.SAME_PASSAGE_FLOOR);
+  assert.ok(C.passageMatch('the rocket flew past the moon and the stars tonight', PASSAGE) < C.SAME_PASSAGE_FLOOR);
+});
+
+test('chart: a figure with a polyline, its caption, the ends and the same numbers as a table, escaped', () => {
+  const pts = [{ label: 'Oct 1', value: 60 }, { label: 'Nov 1', value: 72 }, { label: '<b>', value: 80 }];
+  const h = C.lineChart(pts, { title: 'WCPM', summary: '3 readings', aria: 'WCPM over 3', table: 'Show as a table', when: 'Date', value: 'WCPM' }, v => String(v), { min: 0 });
+  assert.match(h, /<figure class="panel rf-chart">/);
+  assert.match(h, /<polyline points="[^"]+" fill="none" stroke="currentColor"/);
+  assert.match(h, /role="img" aria-label="WCPM over 3"/);
+  assert.match(h, /<details><summary>Show as a table<\/summary>/);
+  assert.ok(h.includes('<td>&lt;b&gt;</td>') && !h.includes('<td><b>'), 'labels escaped');
+  assert.equal(C.lineChart([], {}), '');
+});
