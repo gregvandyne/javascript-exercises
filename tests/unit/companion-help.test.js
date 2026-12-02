@@ -102,6 +102,9 @@ test('the help map: every linked page opens for a teacher (200), every button la
     assert.equal((await as(u)(H.pathOf('hub', place))).status, 200, 'the Hub opens');
     const hc = H.howTo(u, 'hub-class', { lang: 'en', page: { classId: place.cls.id } });
     assert.match(hc.steps.join('\n'), new RegExp(`/class/${place.cls.id}/hub[\\s\\S]*\\*\\*Start class\\*\\*[\\s\\S]*dock[\\s\\S]*\\*\\*End class\\*\\*`));
+    // the class sign-in's whole address (the site's own), never a bare /hr
+    assert.match(hc.steps.join('\n'), /students open (oomba\.ai|[a-z0-9.:-]+)\/hr and type your class's sign-in code/);
+    assert.doesNotMatch(hc.steps.join('\n'), /[ (]\/hr\b/);
     assert.match(H.howTo(u, 'hub-seats', { lang: 'en', page: { classId: place.cls.id } }).steps.join('\n'), /\*\*Seats\*\* on the rail/);
   } finally { Object.assign(config, { homeroom: hubPrev.on, homeroomUsers: hubPrev.users, manipulativesUsers: hubPrev.testers }); }
   // The router knows the Google Classroom page (on only with Google set up); its path is the class's own.

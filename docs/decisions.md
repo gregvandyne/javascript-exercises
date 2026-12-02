@@ -20500,3 +20500,16 @@ Opening and listing are now apart (`services/game-focus.js`):
   the picture moves it and the place is saved, a tap only selects, a quick drag on a PDF's page leaves it, held then
   dragged it moves; a laptop: a mouse moves a picture and a PDF by their page, a click only selects).
 
+## Hub: the class sign-in's whole address, never a bare /hr (2 Dec 2026)
+
+- **Why.** The owner, on the Hub tour's last step ("students go to /hr and type the quick sign-in code"): "I don't
+  understand what the /hr is here? Is that going to be clear to the user?" It was not: /hr alone is not an address.
+- **Now.** The step reads "Tap Start class in the dock to begin. On a shared device, students open oomba.ai/hr and type
+  your class's sign-in code. Tap Sign-in code in the dock to show the code on screen." The address is this site's own
+  (location.host, so the staging host on staging), in bold (public/js/homeroom-tour.js, js.homeroom-look.tour.goliveText
+  with {address}, in every language). The chat's hub-class how-to says the same, with the site's own address from
+  PUBLIC_URL (companion-help.js {site}; oomba.ai when it is unset), and the chat's prompt says the whole address,
+  never just /hr. The Sign-in code panel and the sign-in cards already showed the whole address.
+- Tests: tests/unit/homeroom-followups-browser.test.js (the tour's last step shows the page's own host/hr, in bold),
+  tests/unit/companion-help.test.js (hub-class: the whole address, no bare /hr).
+

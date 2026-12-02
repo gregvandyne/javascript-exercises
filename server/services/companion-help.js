@@ -12,6 +12,10 @@ import { mayAssignGrammarLab } from './grammar-lab-access.js';
 import { tFor, teacherT } from '../i18n/index.js';
 import { canUse as hubOn } from './homeroom.js';
 import { fluencyFor } from './reading-fluency.js';
+import { config } from '../config.js';
+
+/** The site's own address, as a teacher types it: oomba.ai on production, the staging host on staging. */
+const site = () => { try { return new URL(config.publicUrl).host.replace(/^www\./, ''); } catch { return 'oomba.ai'; } };
 
 /** The pages a step can link to. A path's :class is one of the teacher's classes, :school one of their schools. */
 export const PAGES = Object.freeze({
@@ -52,7 +56,8 @@ export const PAGES = Object.freeze({
   readingFluency: '/teach/reading-fluency',
 });
 
-// Steps. In text: {link} is the step's page (its words in link), {b:<locale key>} a button or tab's label in bold.
+// Steps. In text: {link} is the step's page (its words in link), {b:<locale key>} a button or tab's label in bold,
+// {site} the site's own address (oomba.ai).
 // need: 'class' or 'school' (the task is about one of theirs); when: the feature is on for this teacher.
 // own: a step only for a school that lets students use their own accounts (true) or only for one that does not (false).
 const step = (text, page = null, link = '', { own } = {}) => ({ text, page, link, ...(own !== undefined ? { own } : {}) });
@@ -146,7 +151,7 @@ export const HELP = Object.freeze({
   'hub-class': { title: 'Start and end class in the Hub', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),
     step('Tap {b:js.homeroom.hub.startClass} in the dock at the foot of the board: every desk is asked to come to the Hub.'),
-    step('Students on shared devices sign in at /hr with the code: tap {b:js.homeroom.hub.signin} in the dock to show it.'),
+    step('On a shared device, students open {site}/hr and type your class\'s sign-in code. Tap {b:js.homeroom.hub.signin} in the dock to show the code on screen.'),
     step('While class runs the dock has Hands, Pause screens, Bring to me, Look and Projector. When class is over, tap {b:js.homeroom.endClass} at the end of the dock.'),
   ] },
   // The Activities drawer (docs/decisions.md "Hub: the Lessons drawer is search only"): one search box, no filter chips
@@ -406,7 +411,7 @@ export function howTo(u, task, { page = {}, lang = 'en', name = s => s } = {}) {
   const own = ownSchool ? !!S.settingsOf(ownSchool).allowOwnAccounts : true;
   for (const s of h.steps) {
     if (s.own !== undefined && s.own !== own) continue;
-    let text = label(s.text);
+    let text = label(s.text).replace(/\{site\}/g, site());
     if (s.page && needsPick && PAGES[s.page].includes(':class')) {
       // The class is open already (the step above): say which tab or button instead of a link.
       const tab = PICKED_TAB[s.page];

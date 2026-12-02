@@ -7513,7 +7513,7 @@
         "oombaTitle": "Ask Oomba for today's plan",
         "oombaText": "Tell Oomba what you are teaching. It drafts the plan, and nothing goes on desks until you tap Use this plan.",
         "goliveTitle": "Start class",
-        "goliveText": "Start class here with Start class in the dock. On shared devices, students go to /hr and type the quick sign-in code: tap Sign-in code in the dock to show it."
+        "goliveText": "Tap Start class in the dock to begin. On a shared device, students open {address} and type your class's sign-in code. Tap Sign-in code in the dock to show the code on screen."
       }
     },
     "homeroom-intro": {

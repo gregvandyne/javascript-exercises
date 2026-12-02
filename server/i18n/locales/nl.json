@@ -6559,7 +6559,7 @@
         "oombaTitle": "Vraag Oomba om het plan voor vandaag",
         "oombaText": "Vertel Oomba wat je gaat geven. Oomba maakt het plan, en er komt niets op de tafels tot je op Dit plan gebruiken tikt.",
         "goliveTitle": "Les starten",
-        "goliveText": "Start de les hier met Les starten in de balk onderaan. Op gedeelde apparaten gaan leerlingen naar /hr en typen ze de snelle inlogcode: tik op Inlogcode in de balk om hem te tonen."
+        "goliveText": "Tik op Les starten in de balk onderaan om te beginnen. Op een gedeeld apparaat openen leerlingen {address} en typen ze de inlogcode van je klas. Tik op Inlogcode in de balk om de code op het scherm te tonen."
       }
     },
     "homeroom-intro": {

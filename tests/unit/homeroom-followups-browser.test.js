@@ -113,7 +113,12 @@ test('the first-run guide at 1366, 820 and 390: six steps, Next and Skip, the bo
       assert.equal(await page.locator('.hr-tour .sheet-bg, .hr-tourbg').count(), 0, 'no layer over the board');
     }
     if (i === 2) assert.match(await page.locator('.hr-tourp').innerText(), /drag it there; a finger works too/);
-    if (i === 5) assert.match(await page.locator('.hr-tourp').innerText(), /\/hr[\s\S]*sign-in code/);
+    // (the class sign-in's whole address, this site's own, in bold: never a bare /hr)
+    if (i === 5) {
+      const host = new URL(BASE).host;
+      assert.match(await page.locator('.hr-tourp').innerText(), new RegExp(`students open ${host.replace(/[.]/g, '\\.')}/hr and type your class's sign-in code`));
+      assert.equal(await page.locator('.hr-tourp b').innerText(), `${host}/hr`);
+    }
     await settle(page); await shot(page, `tour-1366-${i + 1}`);
     await page.click(`.hr-tourcard [data-tour="next"]`);
   }
