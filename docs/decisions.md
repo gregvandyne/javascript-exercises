@@ -20574,6 +20574,22 @@ Opening and listing are now apart (`services/game-focus.js`):
   and the Delete key takes it).
 
 
+## Reading fluency: a clean note, a starter's copy in its place (2 Dec 2026)
+
+- **Why.** The staging walkthrough of the starters found two small things. The AI's note could end with a stray brace
+  the model wrote into it ("...names like Rohan were misread or garbled.}"). After Make a copy, the picker and the
+  Suggested chips showed two identical entries, the teacher's copy and the starter it came from, with nothing on the
+  chips to tell them apart.
+- **Now.** cleanNote (public/js/reading-fluency-core.js, used by server/services/reading-fluency.js) drops a closing
+  brace or bracket at the note's end, and a double quote there with no partner; a quoted word ("the") stays.
+  withoutCopiedStarters shows a starter the teacher has copied as the copy alone (the copy's credits name its starter):
+  in the picker, the suggestions and Try next. readWithCopies counts a reading of the starter as a reading of its copy
+  and the other way round, so a student is never offered the same text again. Earlier readings of the starter keep
+  their title and open as before.
+- Tests: tests/unit/reading-fluency-core.test.js (the note; the copy in the starter's place; read either way),
+  tests/unit/reading-fluency-browser.test.js (after Make a copy, the picker and the chips hold the copy, not the
+  starter, on a laptop and at 390 px).
+
 ## Hub: the selection's toolbar clear of the dock (2 Dec 2026)
 
 - **Why.** The staging recheck on a phone held sideways (844x390): with a pen line selected, the selection's toolbar
