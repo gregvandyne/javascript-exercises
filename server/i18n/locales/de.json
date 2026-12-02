@@ -7186,7 +7186,7 @@
         "reading": "Datei wird gelesen…",
         "imported": "Text aus {name} übernommen. Nur der Text wird gespeichert, nicht die Datei.",
         "titleLabel": "Titel",
-        "textLabel": "Text (genau wie gedruckt)",
+        "textLabel": "Text (genau so, wie das Kind ihn liest)",
         "used": "Kinder haben diesen Text schon gelesen, deshalb kann er nicht mehr geändert werden. Speichern Sie ihn als neuen Text, um ihn zu ändern.",
         "save": "Speichern",
         "saveAsNew": "Als neuen Text speichern",
@@ -18594,7 +18594,7 @@
   },
   "fluency": {
     "title": "Leseflüssigkeit",
-    "lead": "Ein Kind liest einen gedruckten Text laut vor. Sie erhalten richtig gelesene Wörter pro Minute, die Genauigkeit und ein geschätztes Leseniveau.",
+    "lead": "Ein Kind liest einen Text laut vor, vom Bildschirm oder von einem Ausdruck. Sie erhalten richtig gelesene Wörter pro Minute, die Genauigkeit und ein geschätztes Leseniveau.",
     "loading": "Wird geladen…",
     "noScript": "Leseflüssigkeit braucht eingeschaltetes JavaScript.",
     "scale": {

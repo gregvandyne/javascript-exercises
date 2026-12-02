@@ -1,6 +1,6 @@
 // Reading fluency, the page (/teach/reading-fluency; routes/reading-fluency.js; docs/decisions.md "Reading fluency (2 Dec
 // 2026)"). Teacher-run: the teacher picks a class, a student and a passage, then hands the device over. The student sees
-// only Start, Recording and Done (no site bar, no menu, no chat). The page then transcribes the reading on the device,
+// only Start, Recording (the passage in large text to read from) and Done (no site bar, no menu, no chat). The page then transcribes the reading on the device,
 // drops the sound, and saves the numbers; the teacher reviews the marks (tap a word: error, self-correction, clear) and
 // every change recomputes WCPM and accuracy.
 //   No audio leaves this page or is kept in it: the recording is held in memory only until the transcript is made, then
@@ -360,9 +360,12 @@ async function record(ctx) {
   catch (e) { return micProblem(e); }
   const t0 = performance.now();
   mic.start();
-  stageEl(`<div class="rf-card rf-recording"><p class="rf-big"><span class="rf-dot" aria-hidden="true"></span> ${esc(t('js.reading-fluency.student.recording'))}</p>
-    <p>${esc(t('js.reading-fluency.student.keepReading'))}</p><div class="rf-meter" id="rf-meter" aria-hidden="true"><span></span></div><p class="rf-time" id="rf-clock" aria-hidden="true">0:00</p>
-    <button class="btn btn-primary rf-huge" type="button" id="rf-done" data-focus>${esc(t('js.reading-fluency.student.done'))}</button></div>`);
+  // the passage is on the screen to read from (a printed copy works too); the bar with Done stays in reach as it scrolls
+  const p = passage(ctx.passageId);
+  stageEl(`<div class="rf-card rf-recording"><div class="rf-rec-bar"><p class="rf-rec-title"><span class="rf-dot" aria-hidden="true"></span> ${esc(t('js.reading-fluency.student.recording'))} <span class="rf-time" id="rf-clock" aria-hidden="true">0:00</span></p>
+    <div class="rf-meter" id="rf-meter" aria-hidden="true"><span></span></div></div>
+    ${p ? `<h2 class="rf-read-title" dir="auto" lang="en">${esc(p.title)}</h2><div class="rf-read" id="rf-read" dir="auto" lang="en">${p.text.split(/\n\s*\n/).map(x => `<p>${esc(x.trim()).replace(/\n/g, '<br>')}</p>`).join('')}</div>` : `<p>${esc(t('js.reading-fluency.student.keepReading'))}</p>`}
+    <button class="btn btn-primary rf-huge rf-done" type="button" id="rf-done" data-focus>${esc(t('js.reading-fluency.student.done'))}</button></div>`);
   const clock = setInterval(() => { const c = document.getElementById('rf-clock'); if (c) { const s = Math.floor((performance.now() - t0) / 1000); c.textContent = `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`; } }, 500);
   document.getElementById('rf-done').onclick = async () => {
     clearInterval(clock);

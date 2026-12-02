@@ -7185,7 +7185,7 @@
         "reading": "Leyendo el archivo…",
         "imported": "Texto tomado de {name}. Solo se guarda el texto, no el archivo.",
         "titleLabel": "Título",
-        "textLabel": "Texto (exactamente como está impreso)",
+        "textLabel": "Texto (exactamente como lo leerá el estudiante)",
         "used": "Ya hay estudiantes que leyeron este texto, así que no se puede cambiar. Guárdalo como un texto nuevo para cambiarlo.",
         "save": "Guardar",
         "saveAsNew": "Guardar como texto nuevo",
@@ -18593,7 +18593,7 @@
   },
   "fluency": {
     "title": "Fluidez lectora",
-    "lead": "Un estudiante lee en voz alta un texto impreso. Obtienes palabras correctas por minuto, precisión y un nivel de lectura estimado.",
+    "lead": "Un estudiante lee en voz alta un texto, en la pantalla o en una copia impresa. Obtienes palabras correctas por minuto, precisión y un nivel de lectura estimado.",
     "loading": "Cargando…",
     "noScript": "Fluidez lectora necesita JavaScript activado.",
     "scale": {

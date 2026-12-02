@@ -97,6 +97,10 @@ test('reading fluency in the browser: passage, handover, review, corrections, sc
       await page.click('#rf-start');
       await page.waitForSelector('#rf-done');
       assert.match(await page.textContent('.rf-stage'), /Recording/);
+      // the passage is on the student's screen to read from, with Done in view
+      assert.equal((await page.textContent('.rf-read-title')).trim(), 'Bears at camp');
+      assert.equal((await page.textContent('#rf-read')).replace(/\s+/g, ' ').trim(), PASSAGE.replace(/\s+/g, ' ').trim());
+      assert.equal(await page.isVisible('#rf-done'), true);
       await page.click('#rf-done');
       await page.waitForSelector('#rf-continue');
       await page.click('#rf-continue');

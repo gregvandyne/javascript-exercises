@@ -37,6 +37,16 @@
 .rf-meter{width:240px;height:12px;border-radius:6px;background:var(--card-2);border:1px solid var(--line);overflow:hidden}
 .rf-meter span{display:block;height:100%;width:calc(var(--lv,0) * 100%);background:var(--accent-line);transition:width .08s linear}
 .rf-time{font-variant-numeric:tabular-nums;color:var(--text-2)}
+/* reading: the passage on the screen, big and calm; the stage scrolls from the top and Done stays at the bottom */
+.rf-stage:has(.rf-recording){align-items:flex-start}
+.rf-recording{max-width:760px;gap:12px;min-height:100%}
+.rf-rec-bar{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+.rf-rec-title{font-weight:800;font-size:1.2rem!important;display:flex;align-items:center;gap:8px}
+.rf-recording .rf-meter{width:120px}
+.rf-read-title{margin:4px 0 0;font-size:1.6rem}
+.rf-read{text-align:start;width:100%;font-size:clamp(1.35rem,2.6vw + .6rem,2rem);line-height:1.7;letter-spacing:.01em;flex:1}
+.rf-read p{font-size:inherit!important;margin:0 0 .8em}
+.rf-done{position:sticky;bottom:8px;box-shadow:0 6px 18px rgba(0,0,0,.12)}
 
 /* the review */
 .rf-tiles{list-style:none;padding:0;margin:12px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}

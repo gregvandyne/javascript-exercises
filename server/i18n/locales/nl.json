@@ -7186,7 +7186,7 @@
         "reading": "Bestand lezen…",
         "imported": "Tekst uit {name} gehaald. Alleen de tekst wordt bewaard, niet het bestand.",
         "titleLabel": "Titel",
-        "textLabel": "Tekst (precies zoals geprint)",
+        "textLabel": "Tekst (precies zoals de leerling hem leest)",
         "used": "Leerlingen hebben deze tekst al gelezen, dus de tekst kan niet meer veranderen. Sla hem op als nieuwe tekst om hem te wijzigen.",
         "save": "Opslaan",
         "saveAsNew": "Opslaan als nieuwe tekst",
@@ -18594,7 +18594,7 @@
   },
   "fluency": {
     "title": "Leesvloeiendheid",
-    "lead": "Een leerling leest een geprinte tekst hardop voor. Je krijgt goede woorden per minuut, nauwkeurigheid en een geschat leesniveau.",
+    "lead": "Een leerling leest een tekst hardop voor, van het scherm of van een print. Je krijgt goede woorden per minuut, nauwkeurigheid en een geschat leesniveau.",
     "loading": "Laden…",
     "noScript": "Leesvloeiendheid heeft JavaScript nodig.",
     "scale": {

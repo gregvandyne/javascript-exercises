@@ -20606,3 +20606,14 @@ Opening and listing are now apart (`services/game-focus.js`):
 - Tests: tests/unit/homeroom-pen-browser.test.js (844x390: the class bar is one row and the board 250 px or more; with
   the bar's two rows, a line selected high on the short board puts its toolbar clear of the dock, nothing covers
   Delete, and Delete takes the line, saved).
+
+## Reading fluency: the passage on the student's screen (2 Dec 2026)
+
+The owner handed the device to a student and found nothing to read: the Recording screen showed only a dot, a level bar,
+a clock and Done, because the tool was built for a printed passage. Now the Recording screen shows the passage's title
+and text in large type (paragraphs kept, the stage scrolls from the top) with the recording dot, clock and level bar in a
+small row above and Done held at the bottom as it scrolls. A printed copy still works for a teacher who prefers paper.
+The words "printed passage" went from the tool's lead, the passage text label (now "exactly as the student will read
+it"), the run how-to and the chat's FLUENCY_LINE, in every locale. Nothing else changes: no audio is kept, the student
+still sees no menus and no chat.
+

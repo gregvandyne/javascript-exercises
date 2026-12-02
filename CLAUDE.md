@@ -42,7 +42,7 @@ Oomba really does, so the two move in sync.
     with it off, no guidance, how-to, link or chat line names it (companion-help.js tasksFor, companion.js
     FLUENCY_LINE, both gated by services/reading-fluency.js fluencyFor). Guidance says every level is an estimate, no
     audio is ever kept or sent, the AI gets only the passage text and the transcript, and the microphone works on the
-    tool's page alone, after the student taps Start. Class teachers and school admins only, never aides or subs.
+    tool's page alone, after the student taps Start. The passage shows on the student's screen while they read (paper is optional). Class teachers and school admins only, never aides or subs.
 - The guidance: `server/builder/*-rules.js` (generated from the `docs/*-api.md` builder sections), `plan.js`
   (HELP_BRIEF, the briefs), `prompt.js`, and the chat's system prompt and tool descriptions
   (`server/services/companion*.js`, `companion-actions/`).
