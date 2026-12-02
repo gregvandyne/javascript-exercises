@@ -4809,7 +4809,9 @@
         "action": "Préparé pour que tu vérifies",
         "actionNo": "Impossible de le faire",
         "boardReady": "Un tableau prêt à vérifier",
-        "lessonReady": "Un plan de cours prêt à vérifier"
+        "lessonReady": "Un plan de cours prêt à vérifier",
+        "passageMade": "{n, plural, one {Texte de lecture écrit (# mot)} other {Texte de lecture écrit (# mots)}}",
+        "passageNo": "Impossible d’écrire ce texte"
       },
       "stepsSum": "{n, plural, one {# étape} other {# étapes}} · {s} s",
       "prog": {
@@ -5090,13 +5092,18 @@
         "open": {
           "board": "Ouvrir le tableau",
           "sheet": "Ouvrir la fiche",
-          "lesson": "Ouvrir le plan de cours"
+          "lesson": "Ouvrir le plan de cours",
+          "passage": "Ouvrir dans Fluence en lecture"
         },
         "no": {
           "board": "Le tableau n'a pas été créé. Rien n'a été enregistré.",
           "sheet": "La fiche n'a pas été créée. Rien n'a été enregistré.",
-          "lesson": "Le plan de cours n’a pas été fait. Rien n’a été enregistré."
-        }
+          "lesson": "Le plan de cours n’a pas été fait. Rien n’a été enregistré.",
+          "passage": "Le texte n’a pas été fait. Rien n’a été enregistré."
+        },
+        "passageEdit": "Modifier",
+        "passagePrivate": "Enregistré dans vos textes de Fluence en lecture. Vous seul pouvez le voir.",
+        "passageOff": "Vous avez demandé {target} ({scale}). Le texte mesure {level}, il est donc enregistré au niveau {level}."
       },
       "pts": {
         "empty": "{name} n'a pas encore d'élèves, donc aucun point ne peut être donné.",

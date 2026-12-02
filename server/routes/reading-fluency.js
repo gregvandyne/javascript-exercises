@@ -1,5 +1,5 @@
 // Reading fluency (services/reading-fluency.js; docs/decisions.md "Reading fluency (2 Dec 2026)"), behind READING_FLUENCY.
-//   GET    /teach/reading-fluency[?class=&student=]   the tool: pick a student and a passage, hand the device over (Start,
+//   GET    /teach/reading-fluency[?class=&student=&passage=&edit=1]   the tool: pick a student and a passage, hand the device over (Start,
 //                                                     Recording, Done), then review the marks, the numbers and the level
 //   GET    /api/reading-fluency/passages              the teacher's passages
 //   GET    /api/reading-fluency/starters              the starter passages (read-only, the same for every teacher)
@@ -56,9 +56,13 @@ router.get(PAGE, on, requireUser, (req, res, next) => {
   const classes = RF.classesFor(u);
   const want = { classId: typeof req.query.class === 'string' ? req.query.class : '', studentId: typeof req.query.student === 'string' ? req.query.student : '' };
   const pc = classes.find(c => c.id === want.classId), ps = pc && pc.students.find(s => s.id === want.studentId);
+  // ?passage=<id>[&edit=1]: that passage picked (the Oomba chat's passage card: Open in Reading fluency, Edit); only the
+  // teacher's own passage or a starter, and only their own opens in the editor
+  const passages = RF.passagesOf(u), starters = RF.startersFor(u), wantP = typeof req.query.passage === 'string' ? req.query.passage : '';
+  const own = passages.find(p => p.id === wantP), pp = own || starters.find(p => p.id === wantP);
   const data = {
-    classes, passages: RF.passagesOf(u), starters: RF.startersFor(u), scale: RF.scaleOf(u), scales: SCALES, asr: asrAssets(), ai: hasModel(), pdfjs: PDFJS, v: VERSION,
-    pick: { classId: pc ? pc.id : classes.length === 1 ? classes[0].id : '', studentId: ps ? ps.id : '' }, limits: { words: RF.LIMITS.words, title: RF.LIMITS.title },
+    classes, passages, starters, scale: RF.scaleOf(u), scales: SCALES, asr: asrAssets(), ai: hasModel(), pdfjs: PDFJS, v: VERSION,
+    pick: { classId: pc ? pc.id : classes.length === 1 ? classes[0].id : '', studentId: ps ? ps.id : '', ...(pp ? { passageId: pp.id, edit: !!own && req.query.edit === '1' } : {}) }, limits: { words: RF.LIMITS.words, title: RF.LIMITS.title },
   };
   res.set({ 'Content-Security-Policy': fluencyCsp(), 'Permissions-Policy': FLUENCY_POLICY, 'Cache-Control': 'no-store' });
   const body = html`<div class="rf" id="rf">

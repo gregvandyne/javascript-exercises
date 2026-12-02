@@ -239,7 +239,7 @@ function editor(p) {
   </section>`;
   let source = p ? p.source : 'typed', fileName = p ? p.fileName : '';
   const text = root.querySelector('#rf-text'), title = root.querySelector('#rf-title'), count = root.querySelector('#rf-count'), msg = root.querySelector('#rf-file-msg');
-  const recount = () => { const n = C.countWords(text.value); count.textContent = n ? t(source === 'typed' ? 'js.reading-fluency.passage.countTyped' : 'js.reading-fluency.passage.countImported', { count: n }) : ''; };
+  const recount = () => { const n = C.countWords(text.value); count.textContent = n ? t(source === 'typed' || source === 'oomba' ? 'js.reading-fluency.passage.countTyped' : 'js.reading-fluency.passage.countImported', { count: n }) : ''; };
   text.oninput = recount;
   recount();
   const take = async file => {
@@ -535,6 +535,8 @@ if (scaleSel) scaleSel.onchange = async () => {
 };
 
 // Start: the speech model loads while the teacher sets up (after the first time it comes from the browser's cache).
-S.passageId = '';
+// ?passage= (the Oomba chat's passage card): that passage picked; &edit=1 opens one of the teacher's own in the editor
+S.passageId = (D.pick && D.pick.passageId) || '';
 setup();
+if (D.pick && D.pick.edit && passage() && !passage().starter) editor(passage());
 if (transcriber) void loadModel();

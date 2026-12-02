@@ -4809,7 +4809,9 @@
         "action": "Lo dejé listo para que lo revises",
         "actionNo": "No se pudo hacer",
         "boardReady": "Preparé un tablero para que lo revises",
-        "lessonReady": "Preparé un plan de clase para que lo revises"
+        "lessonReady": "Preparé un plan de clase para que lo revises",
+        "passageMade": "{n, plural, one {Escribí un texto de lectura de # palabra} other {Escribí un texto de lectura de # palabras}}",
+        "passageNo": "No se pudo escribir ese texto"
       },
       "stepsSum": "{n, plural, one {# paso} other {# pasos}} · {s} s",
       "prog": {
@@ -5090,13 +5092,18 @@
         "open": {
           "board": "Abrir el tablero",
           "sheet": "Abrir la hoja de trabajo",
-          "lesson": "Abrir el plan de clase"
+          "lesson": "Abrir el plan de clase",
+          "passage": "Abrir en Fluidez lectora"
         },
         "no": {
           "board": "El tablero no se creó. No se guardó nada.",
           "sheet": "La hoja de trabajo no se creó. No se guardó nada.",
-          "lesson": "No se hizo el plan de clase. No se guardó nada."
-        }
+          "lesson": "No se hizo el plan de clase. No se guardó nada.",
+          "passage": "No se hizo el texto. No se guardó nada."
+        },
+        "passageEdit": "Editar",
+        "passagePrivate": "Guardado en tus textos de Fluidez lectora. Solo tú puedes verlo.",
+        "passageOff": "Pediste {target} ({scale}). El texto mide {level}, así que se guardó con {level}."
       },
       "pts": {
         "empty": "{name} todavía no tiene estudiantes, así que no se pueden dar puntos.",

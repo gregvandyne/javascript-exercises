@@ -4810,7 +4810,9 @@
         "action": "Zum Prüfen vorbereitet",
         "actionNo": "Das ging nicht",
         "boardReady": "Ein Brett zum Prüfen vorbereitet",
-        "lessonReady": "Einen Unterrichtsplan zum Prüfen vorbereitet"
+        "lessonReady": "Einen Unterrichtsplan zum Prüfen vorbereitet",
+        "passageMade": "{n, plural, one {Einen Lesetext mit # Wort geschrieben} other {Einen Lesetext mit # Wörtern geschrieben}}",
+        "passageNo": "Dieser Lesetext ließ sich nicht schreiben"
       },
       "stepsSum": "{n, plural, one {# Schritt} other {# Schritte}} · {s} s",
       "prog": {
@@ -5091,13 +5093,18 @@
         "open": {
           "board": "Brett öffnen",
           "sheet": "Arbeitsblatt öffnen",
-          "lesson": "Unterrichtsplan öffnen"
+          "lesson": "Unterrichtsplan öffnen",
+          "passage": "In Leseflüssigkeit öffnen"
         },
         "no": {
           "board": "Das Brett wurde nicht erstellt. Nichts wurde gespeichert.",
           "sheet": "Das Arbeitsblatt wurde nicht erstellt. Nichts wurde gespeichert.",
-          "lesson": "Der Unterrichtsplan wurde nicht erstellt. Nichts wurde gespeichert."
-        }
+          "lesson": "Der Unterrichtsplan wurde nicht erstellt. Nichts wurde gespeichert.",
+          "passage": "Der Lesetext wurde nicht erstellt. Nichts wurde gespeichert."
+        },
+        "passageEdit": "Bearbeiten",
+        "passagePrivate": "In deinen Texten für Leseflüssigkeit gespeichert. Nur du siehst ihn.",
+        "passageOff": "Gewünscht war {target} ({scale}). Gemessen am Text ist es {level}, deshalb ist er mit {level} gespeichert."
       },
       "pts": {
         "empty": "{name} hat noch keine Schülerinnen und Schüler, also können keine Punkte vergeben werden.",

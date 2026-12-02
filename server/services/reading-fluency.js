@@ -127,6 +127,21 @@ export function addPassage(u, body = {}) {
   audit(u.id, 'fluency.passage.add', id, { words: v.words, source: v.source });
   return ok({ passage: passageOut(ownPassage(u, id)) });
 }
+/** A passage the Oomba chat wrote for this teacher (services/companion-fluency.js; docs/decisions.md "Reading fluency:
+ *  the chat writes passages (2 Dec 2026)"): their own passage like any other (private to them, editable, removable),
+ *  source 'oomba', with the levels measured from its text (reading-fluency-starters.js levelsOf), never the AI's claim.
+ *  -> { ok, passage } | fail */
+export function addOombaPassage(u, { title, text, levels } = {}) {
+  if (!fluencyFor(u)) return fail('notFound');
+  const v = passageInput({ title, text }); if (!v.ok) return v;
+  const lv = C.cleanPassageLevels(levels); if (!lv) return fail('emptyText');
+  if (q.get('SELECT COUNT(*) n FROM reading_passages WHERE owner_id=? AND archived_at IS NULL', u.id).n >= LIMITS.passages) return fail('tooMany');
+  const id = uid(14), t = now();
+  q.run("INSERT INTO reading_passages(id, owner_id, title, body, word_count, source, file_name, levels, created_at, updated_at) VALUES (?,?,?,?,?,'oomba','',?,?,?)",
+    id, u.id, v.title || v.text.split(/\s+/).slice(0, 6).join(' ').slice(0, LIMITS.title), v.text, v.words, JSON.stringify({ ...lv, by: 'text', at: t }), t, t);
+  audit(u.id, 'fluency.passage.oomba', id, { words: v.words });
+  return ok({ passage: passageOut(ownPassage(u, id)) });
+}
 /** Change a passage's title, or its text while no reading uses it (the marks of a reading point at its words: a used
  *  passage's text is changed by saving it as a new passage). A changed text loses its level estimate. */
 export function updatePassage(u, id, body = {}) {
