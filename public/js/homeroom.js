@@ -513,7 +513,7 @@ function eraserCursor(e) {
 }
 /** Back to Select after a note, a text or a shape is placed (the pen stays on until Select or Escape). */
 function backToSelect() { H.mode = 'move'; board.classList.remove('inking', 'hr-penon', 'hr-eraseon'); worldEl.querySelector('.hr-area')?.classList.remove('drawing'); renderTools(); }
-const ed = areaEditor({ H, AREA, board, stage: $('hr-stage') || board?.parentElement, worldEl, zoom: () => H.view.z, remember, forget, snapshot, queueSave, renderArea, undo, redo,
+const ed = areaEditor({ H, AREA, board, stage: $('hr-stage') || board?.parentElement, worldEl, zoom: () => H.view.z, remember, forget, snapshot, queueSave, renderArea, renderInk, undo, redo,
   bounds: () => ({ x0: -AREA.x, y0: -AREA.y, x1: BOARD.maxW - AREA.x, y1: BOARD.maxH - AREA.y }),
   framePx: () => ({ x: H.frame.x - AREA.x, y: H.frame.y - AREA.y, w: H.frame.w, h: H.frame.h }),
   renderPanel: () => renderTools(), setMode: m => setMode(m, { on: true }),
