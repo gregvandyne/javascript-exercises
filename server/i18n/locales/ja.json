@@ -7347,8 +7347,8 @@
         "source": "出典元",
         "adapted": "改変（短縮）。",
         "edited": "改変（短縮・編集）。",
-        "namesChanged": "翻案（名前を変更）。",
-        "trimmedNames": "翻案（短縮、名前を変更）。"
+        "namesChanged": "翻案（名前と言葉を変更）。",
+        "trimmedNames": "翻案（短縮、名前と言葉を変更）。"
       },
       "next": {
         "title": "次は：",

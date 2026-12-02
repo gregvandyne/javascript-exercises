@@ -7347,8 +7347,8 @@
         "source": "Fuente",
         "adapted": "Adaptado (recortado).",
         "edited": "Adaptado (recortado y editado).",
-        "namesChanged": "Adaptado (nombres cambiados).",
-        "trimmedNames": "Adaptado (recortado, nombres cambiados)."
+        "namesChanged": "Adaptado (nombres y palabras cambiados).",
+        "trimmedNames": "Adaptado (recortado, nombres y palabras cambiados)."
       },
       "next": {
         "title": "Siguiente:",

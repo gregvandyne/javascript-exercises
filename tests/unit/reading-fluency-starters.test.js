@@ -24,12 +24,18 @@ test('starters: K to grade 8, two at every Guided Reading level A to Z, each the
   assert.ok(live.length >= 50, `${live.length} starters`);
   for (const step of B.STEPS) assert.ok(live.filter(s => s.step === step).length >= 1 && live.filter(s => s.step === step).length <= B.PER_STEP, `step ${step}`);
   // two at every Guided Reading level; Z spans grades 7 and 8, two at each
-  for (const l of 'ABCDEFGHIJKLMNOPQRSTUVWXY') assert.equal(live.filter(s => s.levels.fp === l).length, 2, `Guided Reading ${l}`);
+  // (Y has one: no other story at grade 6.6 once no two passages share a page; the build reports it)
+  for (const l of 'ABCDEFGHIJKLMNOPQRSTUVWXY') assert.equal(live.filter(s => s.levels.fp === l).length, l === 'Y' ? 1 : 2, `Guided Reading ${l}`);
   assert.equal(live.filter(s => s.levels.fp === 'Z').length, 4, 'Guided Reading Z: grades 7 and 8');
   assert.ok(live.some(s => s.levels.grade >= 7.5), 'grade 8');
   assert.equal(new Set(seed.starters.map(s => s.id)).size, seed.starters.length, 'ids are unique');
   // each from a different story: a different book, or another fable of a collection (a later page that opens a story)
   assert.equal(new Set(live.map(s => `${s.credits.bookId}:${s.credits.pages[0]}`)).size, live.length, 'each a different story');
+  // no two share a page (a fable never shows up in two passages)
+  const pages = live.flatMap(s => Array.from({ length: s.credits.pages[1] - s.credits.pages[0] + 1 }, (_, k) => `${s.credits.bookId}:${s.credits.pages[0] + k}`));
+  assert.equal(new Set(pages).size, pages.length, 'no page in two passages');
+  // the books whose story a swap cannot carry are left out
+  for (const s of live) assert.ok(!B.SKIP_BOOKS.has(s.credits.bookId), s.id);
   assert.equal(new Set(live.filter(s => s.credits.pages[0] === 1).map(s => s.credits.bookId)).size, live.filter(s => s.credits.pages[0] === 1).length, 'one opening per book');
   for (const s of live) {
     assert.match(s.id, /^fs-[\w-]+-p\d+-v\d+$/);
@@ -75,7 +81,7 @@ test('starters: credits for the attribution, and only licences that allow reuse 
     // adapted exactly when the passage is shorter than the book's text
     const whole = C.countWords(book.pages.map(p => p.text).join('\n\n'));
     assert.equal(c.adapted, s.wordCount < whole, `${s.id}: adapted ${c.adapted} (${s.wordCount} of ${whole} words)`);
-    // the passage is the book's own words, in order (trimmed, never rewritten), with only the familiar names swapped in
+    // the passage is the book's own words, in order (trimmed, never rewritten), with only the familiar names and words swapped in
     // (marked namesChanged, which its credit line says); a retired starter is the book's own words as published
     const bookText = book.pages.map(p => String(p.text || '').trim()).filter(Boolean).join('\n\n');
     const named = B.familiarNames(bookText);
@@ -88,7 +94,7 @@ test('starters never change: each text matches its sha; the script stops on a ch
   for (const s of seed.starters) assert.equal(ST.shaOf(s.text), s.sha, `${s.id}: text and sha`);
   // the seed is what the script writes today (the same every time)
   const again = B.build({ manifest, previous: seed });
-  assert.deepEqual(again.gaps, [], 'every step has two (Z: grades 7 and 8 each)');
+  assert.deepEqual(again.gaps, [{ step: 6.6, found: 1 }], 'every step has two (Z: grades 7 and 8 each) but Y, one');
   assert.deepEqual(again.seed, seed, 'the seed is current (node scripts/build-fluency-starters.js --check)');
   // a published starter whose text would change: refused
   const changed = { ...seed, starters: seed.starters.map((s, i) => (i === 0 ? { ...s, text: `${s.text} More.` } : s)) };

@@ -8297,8 +8297,8 @@
         "source": "Source",
         "adapted": "Adapted (trimmed).",
         "edited": "Adapted (trimmed and edited).",
-        "namesChanged": "Adapted (names changed).",
-        "trimmedNames": "Adapted (trimmed, names changed)."
+        "namesChanged": "Adapted (names and words changed).",
+        "trimmedNames": "Adapted (trimmed, names and words changed)."
       },
       "next": {
         "title": "Try next:",
