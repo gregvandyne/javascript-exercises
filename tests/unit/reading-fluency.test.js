@@ -18,6 +18,7 @@ const RF = await import('../../server/services/reading-fluency.js');
 const RL = await import('../../server/services/ratelimit.js');
 const H = await import('../../server/services/companion-help.js');
 const CO = await import('../../server/services/companion.js');
+const C = await import('../../public/js/reading-fluency-core.js');
 const AIDES = await import('../../server/services/homeroom-aides.js');
 const { deleteAccount } = await import('../../server/services/account-delete.js');
 const { createApp } = await import('../../server/app.js');
@@ -52,7 +53,9 @@ S.addToClass(boss, cls.id, pupil.id);
 }
 const PASSAGE = 'Sam and Pam went to camp. They saw a big brown bear by the lake.';
 const heard = (text, start = 0, step = 0.4) => text.split(/\s+/).map((w, i) => ({ text: w, start: start + i * step, end: start + i * step + 0.3 }));
-const ROUTES = [['GET', '/teach/reading-fluency'], ['GET', '/api/reading-fluency/passages'], ['POST', '/api/reading-fluency/passages'], ['POST', '/api/reading-fluency/readings'], ['PUT', '/api/reading-fluency/scale'], ['GET', `/api/reading-fluency/history/${cls.id}/${pupil.id}`]];
+const ST = await import('../../server/services/reading-fluency-starters.js');
+const STARTER = ST.currentStarters().find(s => s.levels.grade === 3);
+const ROUTES = [['GET', '/teach/reading-fluency'], ['GET', '/api/reading-fluency/passages'], ['POST', '/api/reading-fluency/passages'], ['GET', '/api/reading-fluency/starters'], ['POST', `/api/reading-fluency/starters/${STARTER.id}/copy`], ['POST', '/api/reading-fluency/readings'], ['PUT', '/api/reading-fluency/scale'], ['GET', `/api/reading-fluency/history/${cls.id}/${pupil.id}`]];
 
 test('flag off (the default): every route is the site\'s 404, nothing links or talks about it, the tables are there', async () => {
   on(false);
@@ -75,6 +78,10 @@ test('flag off (the default): every route is the site\'s 404, nothing links or t
   const howTo = CO.toolsFor({ type: 'teach' }, teacher).find(x => x.name === 'howTo');
   assert.ok(!JSON.stringify(howTo).includes('fluency'), 'the howTo tool names none');
   assert.ok(!CO.explainFor(teacher).includes('fluency') && !CO.explainFor(teacher).includes('Reading fluency'));
+  // the starters too: none listed, none copied, nothing read (the service says so as well as the routes)
+  assert.deepEqual(RF.startersFor(teacher), []);
+  assert.equal(RF.copyStarter(teacher, STARTER.id).code, 'notFound');
+  assert.equal((await RF.saveReading(teacher, { classId: cls.id, studentId: pupil.id, passageId: STARTER.id, seconds: 6, transcript: heard('a b c d') })).code, 'notFound');
   for (const t of ['reading_passages', 'reading_fluency', 'reading_fluency_prefs']) assert.equal(q.get(`SELECT COUNT(*) n FROM ${t}`).n, 0, t);
   // no table can hold sound
   for (const t of ['reading_passages', 'reading_fluency', 'reading_fluency_prefs']) {
@@ -94,6 +101,9 @@ test('flag on: the page for a class\'s teacher, with the microphone and the spee
   assert.ok(!/huggingface|jsdelivr|unpkg|cdnjs/.test(csp), 'no CDN or model hub');
   const d = pageData(r.text);
   assert.deepEqual(d.pick, { classId: cls.id, studentId: pupil.id });
+  // the starters, for every teacher, read-only, with their levels and credits
+  assert.ok(d.starters.length >= 24);
+  assert.ok(d.starters.every(x => x.starter && x.levels && x.credits && x.credits.licenseName && x.source === 'starter'));
   assert.equal(d.classes[0].students[0].name, 'Zelda Quill');
   assert.ok(d.asr === null || /^\/vendor\/asr\//.test(d.asr.transformers), 'the model only from our origin');
   // every other page keeps the site's headers
@@ -269,9 +279,51 @@ test('AI resting, off or failing: the numbers still come from the app\'s own mar
   assert.equal((await call(teacher)('/api/reading-fluency/readings', { body: { ...body, studentId: other.id } })).json.code, 'notStudent');
 });
 
+test('starters: the same read-only set for every teacher; a reading keeps the starter\'s id; Make a copy keeps the credit', async () => {
+  on(true);
+  const list = await call(teacher)('/api/reading-fluency/starters');
+  assert.equal(list.status, 200);
+  assert.deepEqual(list.json.starters.map(x => x.id), (await call(other)('/api/reading-fluency/starters')).json.starters.map(x => x.id), 'the same for another teacher');
+  assert.equal((await call(pupil)('/api/reading-fluency/starters')).status, 404, 'never a student');
+  // read-only: there is no route that changes one (a starter is not the teacher's passage)
+  assert.equal((await call(teacher)(`/api/reading-fluency/passages/${STARTER.id}`, { method: 'PATCH', body: { text: 'Changed.' } })).status, 404);
+  assert.equal((await call(teacher)(`/api/reading-fluency/passages/${STARTER.id}`, { method: 'DELETE' })).status, 404);
+  // a reading of a starter: its words, its stored levels (no AI needed for the level), its id kept
+  const words = C.passageWords(STARTER.text);
+  const r = await call(teacher)('/api/reading-fluency/readings', { body: { classId: cls.id, studentId: pupil.id, passageId: STARTER.id, seconds: words.length * 0.5, transcript: heard(words.join(' '), 0.5, 0.5) } });
+  assert.equal(r.status, 200, r.text);
+  assert.equal(r.json.reading.passageId, STARTER.id); assert.equal(r.json.reading.starter, true);
+  assert.deepEqual(r.json.reading.passageLevels, STARTER.levels);
+  assert.equal(r.json.reading.wordCount, words.length);
+  assert.ok(r.json.reading.level.level, 'a level, with the AI off');
+  const row = q.get('SELECT * FROM reading_fluency WHERE id=?', r.json.reading.id);
+  assert.equal(row.starter_id, STARTER.id); assert.equal(row.passage_id, null);
+  // the history finds it, and its levels refresh from the seed
+  const h = await call(teacher)(`/api/reading-fluency/history/${cls.id}/${pupil.id}`);
+  assert.ok(h.json.readings.some(x => x.passageId === STARTER.id));
+  assert.equal((await call(teacher)(`/api/reading-fluency/readings/${row.id}/levels`, { body: {} })).json.reading.passageLevels.grade, STARTER.levels.grade);
+  // Make a copy: the teacher's own passage, editable, with the levels and the credit
+  const cp = await call(teacher)(`/api/reading-fluency/starters/${STARTER.id}/copy`, { body: {} });
+  assert.equal(cp.status, 200, cp.text);
+  const mine = cp.json.passage;
+  assert.equal(mine.text, STARTER.text); assert.equal(mine.source, 'starter'); assert.deepEqual(mine.levels, STARTER.levels);
+  assert.equal(mine.credits.book, STARTER.credits.book); assert.equal(mine.credits.license, STARTER.credits.license); assert.equal(mine.credits.starter, STARTER.id);
+  assert.ok(!(await call(other)('/api/reading-fluency/passages')).json.passages.some(x => x.id === mine.id), 'only for the teacher who copied it');
+  const ed = await call(teacher)(`/api/reading-fluency/passages/${mine.id}`, { method: 'PATCH', body: { text: `${STARTER.text} The end.` } });
+  assert.equal(ed.status, 200);
+  assert.equal(ed.json.passage.credits.edited, true, 'edited: the credit says so'); assert.equal(ed.json.passage.credits.book, STARTER.credits.book);
+  assert.equal(ed.json.passage.levels, null, 'a changed text loses its level');
+  // saved as a new passage from the copy: the credit goes with it
+  const nw = await call(teacher)('/api/reading-fluency/passages', { body: { title: 'Mine', text: 'A shorter one. It ends here.', creditsFrom: mine.id } });
+  assert.equal(nw.json.passage.credits.book, STARTER.credits.book); assert.equal(nw.json.passage.credits.edited, true);
+  assert.equal((await call(teacher)('/api/reading-fluency/passages', { body: { title: 'Plain', text: 'Nothing to credit here.' } })).json.passage.credits, undefined);
+  assert.equal((await call(teacher)('/api/reading-fluency/starters/nope/copy', { body: {} })).status, 404);
+  q.run('DELETE FROM reading_fluency WHERE id=?', row.id);
+});
+
 test('chat: with the flag on, the how-tos and the prompt line are there for the teacher; never for an aide', () => {
   on(true);
-  for (const k of ['reading-fluency-run', 'reading-fluency-numbers', 'reading-fluency-privacy']) {
+  for (const k of ['reading-fluency-run', 'reading-fluency-passages', 'reading-fluency-numbers', 'reading-fluency-privacy']) {
     assert.ok(H.tasksFor(teacher).includes(k), k);
     const r = H.howTo(teacher, k, { lang: 'en' });
     assert.ok(!r.error && r.steps.length >= 3, k);
@@ -281,6 +333,8 @@ test('chat: with the flag on, the how-tos and the prompt line are there for the 
   assert.match(CO.explainFor(teacher), /Reading fluency/);
   assert.match(CO.FLUENCY_LINE, /estimate/); assert.match(CO.FLUENCY_LINE, /no audio is ever kept or sent/);
   assert.ok(!CO.FLUENCY_LINE.includes('—'));
+  assert.match(CO.FLUENCY_LINE, /starter passages/); assert.match(CO.FLUENCY_LINE, /Try next/); assert.match(CO.FLUENCY_LINE, /grouped by level/);
+  assert.match(H.howTo(teacher, 'reading-fluency-passages', { lang: 'en' }).steps.join(' '), /Make a copy[\s\S]*harder passage[\s\S]*resting/);
   assert.ok(!H.tasksFor(pupil).some(k => k.startsWith('reading-fluency')), 'a student never');
 });
 

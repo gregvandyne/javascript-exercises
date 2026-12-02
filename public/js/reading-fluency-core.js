@@ -394,6 +394,103 @@ export function studentLevel({ passage, numbers, grade = null, at = Date.now(), 
   return { band, level, grade: Math.round(g * 10) / 10, relation: shift > 0 ? 'above' : shift < 0 ? 'below' : 'at', norm, fluency };
 }
 
+// ---------------------------------------------------------------- passages by level, Try next
+// docs/decisions.md "Reading fluency: starter passages, Try next, passages by level (2 Dec 2026)". All from the
+// deterministic numbers (accuracy, WCPM, the passage's stored levels): nothing here needs the AI.
+
+/** The group a level falls in on a scale: Guided Reading by letter, DRA by level, ATOS by whole grade (3.0 to 3.9),
+ *  Lexile by hundreds (600L to 699L; BR on its own). -> { key, from, to?, grade (the group's easiest grade, for
+ *  ordering) } or null when the level does not read on the scale. */
+export function levelGroup(scale, level) {
+  const g = gradeFromLevel(scale, level);
+  if (g === null) return null;
+  const s = String(level).trim().toUpperCase();
+  if (scale === 'fp') return { key: s, from: s, grade: g };
+  if (scale === 'dra') { const v = String(parseInt(s, 10)); return { key: v, from: v, grade: g }; }
+  if (scale === 'atos') { const w = Math.floor(parseFloat(s)); return { key: String(w), from: `${w}.0`, to: `${w}.9`, grade: w }; }
+  if (scale === 'lexile') {
+    if (/^BR/.test(s)) return { key: 'BR', from: 'BR', grade: 0 };
+    const h = Math.floor(parseInt(s, 10) / 100) * 100;
+    return { key: String(h), from: `${h}L`, to: `${h + 99}L`, grade: gradeFromLevel('lexile', `${Math.max(h, 1)}L`) ?? 0 };
+  }
+  return null;
+}
+/** A passage's group on a scale, or null (not levelled yet). */
+export const passageGroup = (p, scale) => (p && p.levels && p.levels[scale] ? levelGroup(scale, p.levels[scale]) : null);
+
+/**
+ * Passages (the teacher's own and the starters) grouped by level on the scale, easiest first, then one group of the
+ * passages not levelled yet. suggest: a level on the scale (the student's last estimated level, or where to start) whose
+ * group is marked suggested. -> [{ key ('' for not levelled), from, to, grade, suggested, passages }]
+ * Within a group: the teacher's own passages first, then the starters, each by title.
+ */
+export function groupPassages(passages, scale, { suggest = null } = {}) {
+  const groups = new Map(), loose = [];
+  for (const p of passages || []) {
+    const gr = passageGroup(p, scale);
+    if (!gr) { loose.push(p); continue; }
+    if (!groups.has(gr.key)) groups.set(gr.key, { ...gr, passages: [] });
+    groups.get(gr.key).passages.push(p);
+  }
+  const want = suggest ? levelGroup(scale, suggest) : null;
+  const byTitle = (a, b) => (!!a.starter - !!b.starter) || String(a.title).localeCompare(String(b.title)) || String(a.id).localeCompare(String(b.id));
+  const out = [...groups.values()].sort((a, b) => a.grade - b.grade).map(g => ({ ...g, suggested: !!want && want.key === g.key, passages: g.passages.sort(byTitle) }));
+  if (loose.length) out.push({ key: '', from: '', grade: null, suggested: false, passages: loose.sort(byTitle) });
+  return out;
+}
+
+/** Where a student with no readings yet starts: the class's grade, moved on through the school year (fall the grade
+ *  itself, winter a third of a grade on, spring two thirds), as a grade equivalent; null without a grade. */
+export function startingGrade(classGrade, at = Date.now()) {
+  const g = gradeNumber(classGrade);
+  if (g === null) return null;
+  return Math.min(12, g + { fall: 0, winter: 0.3, spring: 0.6 }[seasonOf(at)]);
+}
+
+/**
+ * The passages nearest a level a student has not read, for a starting point or a suggestion: the ones in that level's
+ * group, else the ones in the nearest group (by grade). read: passage ids the student has read. -> { exact, passages }
+ */
+export function passagesNear(passages, scale, level, read = []) {
+  const want = levelGroup(scale, level); if (!want) return { exact: false, passages: [] };
+  const seen = new Set(read), fresh = (passages || []).filter(p => !seen.has(p.id) && passageGroup(p, scale));
+  const exact = fresh.filter(p => passageGroup(p, scale).key === want.key);
+  if (exact.length) return { exact: true, passages: exact };
+  let best = Infinity;
+  for (const p of fresh) best = Math.min(best, Math.abs(p.levels.grade - want.grade));
+  return { exact: false, passages: fresh.filter(p => Math.abs(p.levels.grade - want.grade) === best) };
+}
+
+/**
+ * What to read next, after a reading (the results screen's Try next), from studentLevel's own rule:
+ *   - 'harder': independent (95% or more) with WCPM at or above the grade norm (or no norm for the grade): the next
+ *     level up on the scale;
+ *   - 'easier': frustration (below 90%): the next level down (a whole grade down below 85%, as studentLevel moves);
+ *   - 'instructional': 90 to 94%, the passage's level: no step;
+ *   - 'practice': 95% or more but WCPM under the norm: stay at this level and build speed;
+ *   - null: no numbers or the passage has no level.
+ * The next level is the next one on the scale from the passage's own level (Guided Reading M to N, DRA 28 to 30, ATOS
+ * 3 to 4, Lexile 600s to 700s): the passage's level, moved a tenth of a grade at a time until it leaves the passage's
+ * group. The suggestion is a passage in that level's group the student has not read (the teacher's own
+ * first, then the starters), or null: then the page says there is none. edge: true when the scale has no level that way.
+ * -> { kind, level, group (levelGroup of the next level: name it by its range on ATOS and Lexile), passage | null, edge }
+ */
+export function tryNext({ passage, numbers, grade = null, at = Date.now(), scale = DEFAULT_SCALE, passages = [], read = [], current = null }) {
+  const lv = studentLevel({ passage, numbers, grade, at, scale });
+  if (!lv.band || !passage || !lv.level) return { kind: null, level: null, passage: null, edge: false };
+  if (lv.band === 'instructional') return { kind: 'instructional', level: passage[scale], passage: null, edge: false };
+  if (lv.relation === 'at') return { kind: 'practice', level: passage[scale], passage: null, edge: false };
+  const dir = lv.relation === 'above' ? 1 : -1, here = levelGroup(scale, passage[scale]);
+  let g = gradeFromLevel(scale, passage[scale]) ?? passage.grade, level = passage[scale], grp = here;
+  while (grp && here && grp.key === here.key && g + dir * 0.1 >= 0 && g + dir * 0.1 <= 12) { g = Math.round((g + dir * 0.1) * 10) / 10; level = levelFromGrade(scale, g); grp = levelGroup(scale, level); }
+  const kind = dir > 0 ? 'harder' : 'easier';
+  if (!grp || (here && grp.key === here.key)) return { kind, level: null, group: null, passage: null, edge: true };
+  const seen = new Set([...(read || []), ...(current ? [current] : [])]);
+  const pick = (passages || []).filter(p => !seen.has(p.id) && (passageGroup(p, scale) || {}).key === grp.key)
+    .sort((a, b) => (!!a.starter - !!b.starter) || Math.abs(a.levels.grade - g) - Math.abs(b.levels.grade - g) || String(a.title).localeCompare(String(b.title)))[0] || null;
+  return { kind, level, group: grp, passage: pick, edge: false };
+}
+
 // ---------------------------------------------------------------- chart
 const escXml = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 /**

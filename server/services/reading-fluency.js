@@ -16,6 +16,10 @@
 //   - no transcript is kept: the marks it gave (passage word positions) and the numbers are. The teacher reviews the
 //     marks right after the reading, on the same page, while the transcript is still in the page; later corrections need
 //     only the marks.
+// Starter passages (services/reading-fluency-starters.js; docs/decisions.md "Reading fluency: starter passages, Try
+// next, passages by level (2 Dec 2026)"): the same read-only set for every teacher, levelled in the seed (no AI). A
+// reading of one keeps the starter's id (reading_fluency.starter_id; passage_id stays empty); Make a copy gives the
+// teacher their own passage to edit, with the starter's credits.
 // When the AI is off or resting ("Oomba is resting"), or fails, the reading still gets its numbers from the app's own
 // marks (public/js/reading-fluency-core.js draftMarks), and the page says the annotation and the level are unavailable.
 import { q, uid, now, audit } from '../db.js';
@@ -27,6 +31,7 @@ import { allow } from './ratelimit.js';
 import * as S from './schools.js';
 import { isGrownup } from '../auth.js';
 import * as C from '../../public/js/reading-fluency-core.js';
+import { starterById, currentStarters, starterOut } from './reading-fluency-starters.js';
 
 /** Test hooks: create replaces the AI client's messages.create (no network in tests; the AI budget still applies). */
 export const hooks = { create: null };
@@ -71,9 +76,31 @@ export function setScale(u, scale) {
 
 // ---------------------------------------------------------------- passages
 const passageOut = p => ({ id: p.id, title: p.title, text: p.body, wordCount: p.word_count, source: p.source, fileName: p.file_name, levels: C.cleanPassageLevels(parse(p.levels, null)), createdAt: p.created_at, updatedAt: p.updated_at,
-  used: !!q.get('SELECT 1 FROM reading_fluency WHERE passage_id=? LIMIT 1', p.id) });
+  used: !!q.get('SELECT 1 FROM reading_fluency WHERE passage_id=? LIMIT 1', p.id), ...(p.credits ? { credits: parse(p.credits, null) } : {}) });
 export const ownPassage = (u, id) => (u && typeof id === 'string' ? q.get('SELECT * FROM reading_passages WHERE id=? AND owner_id=? AND archived_at IS NULL', id, u.id) || null : null);
 export const passagesOf = u => (fluencyFor(u) ? q.all('SELECT * FROM reading_passages WHERE owner_id=? AND archived_at IS NULL ORDER BY updated_at DESC', u.id).map(passageOut) : []);
+
+/** The starter passages, as the page shows them (the same for every teacher the tool lets in). */
+export const startersFor = u => (fluencyFor(u) ? currentStarters().map(starterOut) : []);
+
+/** Make a copy of a starter: the teacher's own passage, with the starter's text, levels and credits (still the book's
+ *  licence: the credit stays with it, edited or not). -> { ok, passage } | fail */
+export function copyStarter(u, id) {
+  if (!fluencyFor(u)) return fail('notFound');
+  const st = starterById(id); if (!st || st.retired) return fail('notFound');
+  if (q.get('SELECT COUNT(*) n FROM reading_passages WHERE owner_id=? AND archived_at IS NULL', u.id).n >= LIMITS.passages) return fail('tooMany');
+  const pid = uid(14), t = now();
+  q.run('INSERT INTO reading_passages(id, owner_id, title, body, word_count, source, file_name, levels, credits, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+    pid, u.id, st.title.slice(0, LIMITS.title), st.text, C.countWords(st.text), 'starter', '', JSON.stringify(st.levels), JSON.stringify({ ...st.credits, starter: st.id }), t, t);
+  audit(u.id, 'fluency.passage.copy', pid, { starter: st.id });
+  return ok({ passage: passageOut(ownPassage(u, pid)) });
+}
+/** A passage a reading may use: the teacher's own, or a starter (read-only, shared). -> a passage row's shape | null */
+function readablePassage(u, id) {
+  const own = ownPassage(u, id); if (own) return { ...own, starterId: '' };
+  const st = starterById(id);
+  return st && !st.retired ? { id: null, starterId: st.id, title: st.title, body: st.text, word_count: C.countWords(st.text), levels: JSON.stringify(st.levels) } : null;
+}
 
 /** A passage's text made tidy (line endings, trailing spaces, blank-line runs); its words are left alone. */
 export const tidyText = s => String(s || '').replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
@@ -92,8 +119,11 @@ export function addPassage(u, body = {}) {
   const v = passageInput(body); if (!v.ok) return v;
   if (q.get('SELECT COUNT(*) n FROM reading_passages WHERE owner_id=? AND archived_at IS NULL', u.id).n >= LIMITS.passages) return fail('tooMany');
   const id = uid(14), t = now();
-  q.run('INSERT INTO reading_passages(id, owner_id, title, body, word_count, source, file_name, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?)',
-    id, u.id, v.title || v.text.split(/\s+/).slice(0, 6).join(' ').slice(0, LIMITS.title), v.text, v.words, v.source, v.fileName, t, t);
+  // saved as new from a copy of a starter: the book's credit goes with it (its licence asks for it), marked changed
+  const from = body.creditsFrom ? ownPassage(u, String(body.creditsFrom)) : null;
+  const credits = from && from.credits ? JSON.stringify({ ...parse(from.credits, {}), adapted: true, ...(tidyText(from.body) !== v.text ? { edited: true } : {}) }) : '';
+  q.run('INSERT INTO reading_passages(id, owner_id, title, body, word_count, source, file_name, credits, created_at, updated_at) VALUES (?,?,?,?,?,?,?,?,?,?)',
+    id, u.id, v.title || v.text.split(/\s+/).slice(0, 6).join(' ').slice(0, LIMITS.title), v.text, v.words, v.source, v.fileName, credits, t, t);
   audit(u.id, 'fluency.passage.add', id, { words: v.words, source: v.source });
   return ok({ passage: passageOut(ownPassage(u, id)) });
 }
@@ -105,7 +135,9 @@ export function updatePassage(u, id, body = {}) {
   if (body.text !== undefined && tidyText(body.text) !== p.body) {
     if (q.get('SELECT 1 FROM reading_fluency WHERE passage_id=? LIMIT 1', p.id)) return fail('usedText');
     const v = passageInput({ ...body, title, source: p.source, fileName: p.file_name }); if (!v.ok) return v;
-    q.run("UPDATE reading_passages SET title=?, body=?, word_count=?, levels='', updated_at=? WHERE id=?", title, v.text, v.words, now(), p.id);
+    // a copy of a starter keeps its credits, now marked adapted (its licence asks that a change be noted)
+    const credits = p.credits ? JSON.stringify({ ...parse(p.credits, {}), adapted: true, edited: true }) : '';
+    q.run("UPDATE reading_passages SET title=?, body=?, word_count=?, levels='', credits=?, updated_at=? WHERE id=?", title, v.text, v.words, credits, now(), p.id);
   } else q.run('UPDATE reading_passages SET title=?, updated_at=? WHERE id=?', title, now(), p.id);
   return ok({ passage: passageOut(ownPassage(u, p.id)) });
 }
@@ -222,7 +254,7 @@ export function readingOut(r, scale = C.DEFAULT_SCALE) {
   const marks = parse(r.marks, []), levels = C.cleanPassageLevels(parse(r.passage_levels, null));
   const numbers = C.readingNumbers({ wordCount: r.word_count, attempted: r.attempted, seconds: r.seconds, marks });
   const level = C.studentLevel({ passage: levels, numbers, grade: C.gradeNumber(r.class_grade), at: r.read_at, scale });
-  return { id: r.id, classId: r.class_id, studentId: r.student_id, passageId: r.passage_id, passageTitle: r.passage_title, wordCount: r.word_count, attempted: r.attempted,
+  return { id: r.id, classId: r.class_id, studentId: r.student_id, passageId: r.passage_id || r.starter_id || null, starter: !!r.starter_id, passageTitle: r.passage_title, wordCount: r.word_count, attempted: r.attempted,
     seconds: r.seconds, marks, markedBy: r.marked_by, ai: r.ai, aiNote: r.ai_note, passageLevels: levels, numbers, level, scale, readAt: r.read_at, updatedAt: r.updated_at };
 }
 
@@ -237,7 +269,7 @@ export async function saveReading(u, b = {}) {
   if (!mayClass(u, c)) return fail('notFound');
   const studentId = String(b.studentId || '');
   if (!isStudentOf(c, studentId)) return fail('notStudent');
-  const p = ownPassage(u, String(b.passageId || '')); if (!p) return fail('noPassage');
+  const p = readablePassage(u, String(b.passageId || '')); if (!p) return fail('noPassage');
   const seconds = +b.seconds;
   if (!(seconds > 0.5 && seconds <= LIMITS.seconds)) return fail('badTime');
   if (!allow(`fluency-save:${u.id}`, 120, 3600e3)) return fail('tooMany');
@@ -256,8 +288,8 @@ export async function saveReading(u, b = {}) {
   if (!attempted) attempted = draft.attempted || p.word_count;
   const id = uid(14), t = now();
   const levels = C.cleanPassageLevels(parse(p.levels, null));
-  q.run(`INSERT INTO reading_fluency(id, class_id, student_id, teacher_id, passage_id, passage_title, word_count, attempted, seconds, marks, marked_by, ai, ai_note, passage_levels, class_grade, read_at, updated_at)
-    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, id, c.id, studentId, u.id, p.id, p.title, p.word_count, attempted, Math.round(secs * 100) / 100, JSON.stringify(marks), markedBy, a.ai,
+  q.run(`INSERT INTO reading_fluency(id, class_id, student_id, teacher_id, passage_id, starter_id, passage_title, word_count, attempted, seconds, marks, marked_by, ai, ai_note, passage_levels, class_grade, read_at, updated_at)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, id, c.id, studentId, u.id, p.id, p.starterId, p.title, p.word_count, attempted, Math.round(secs * 100) / 100, JSON.stringify(marks), markedBy, a.ai,
   aiNote, levels ? JSON.stringify(levels) : '', String(c.grade || ''), t, t);
   audit(u.id, 'fluency.reading.save', id, { class: c.id, ai: a.ai });
   return ok({ reading: readingOut(getReading(id), scaleOf(u)), heard, match: C.passageMatch(transcript.map(w => w.text).join(' '), p.body) });
@@ -286,7 +318,8 @@ export function removeReading(u, id) {
 /** Give a reading the passage's level once the passage has one (the level was estimated after the reading). */
 export function refreshLevels(u, id) {
   const r = ownReading(u, id); if (!r) return fail('notFound');
-  const p = r.passage_id ? q.get('SELECT levels FROM reading_passages WHERE id=?', r.passage_id) : null;
+  const st = r.starter_id ? starterById(r.starter_id) : null;
+  const p = st ? { levels: JSON.stringify(st.levels) } : r.passage_id ? q.get('SELECT levels FROM reading_passages WHERE id=?', r.passage_id) : null;
   const levels = p && C.cleanPassageLevels(parse(p.levels, null));
   if (levels && !r.passage_levels) q.run('UPDATE reading_fluency SET passage_levels=? WHERE id=?', JSON.stringify(levels), r.id);
   return ok({ reading: readingOut(getReading(r.id), scaleOf(u)) });

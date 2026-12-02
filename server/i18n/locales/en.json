@@ -8142,7 +8142,8 @@
         "removeAsk": "Remove this passage?",
         "removeText": "Readings already done with it keep their results.",
         "countTyped": "{count, plural, one {# word} other {# words}}.",
-        "countImported": "About {count, plural, one {# word} other {# words}}. This is an estimate: check it against the paper copy."
+        "countImported": "About {count, plural, one {# word} other {# words}}. This is an estimate: check it against the paper copy.",
+        "preview": "Show the text"
       },
       "file": {
         "empty": "That file has no text in it.",
@@ -8267,6 +8268,46 @@
         "title": "Oomba couldn't hear the reading.",
         "text": "Check the microphone and try again.",
         "again": "Try again"
+      },
+      "starter": {
+        "badge": "Starter",
+        "copy": "Make a copy",
+        "copied": "Copied to your passages. You can change this copy.",
+        "readOnly": "A built-in starter passage: the same for every teacher, and read-only. Make a copy to change it."
+      },
+      "group": {
+        "label": "{scale}: {level}",
+        "range": "{from} to {to}",
+        "suggested": "Suggested",
+        "unlevelled": "Not leveled yet"
+      },
+      "suggest": {
+        "last": "{name}'s last estimated level ({scale}): {level}",
+        "start": "No readings yet. Starting level for grade {grade} ({scale}): {level}",
+        "closest": "Nothing at {level} yet; these are the closest.",
+        "none": "No passage near {level} that {name} hasn't read. Add one."
+      },
+      "credit": {
+        "book": "From “{book}”",
+        "by": "by {names}",
+        "illustrated": "illustrated by {names}",
+        "translated": "translated by {names}",
+        "publicDomain": "Public domain",
+        "source": "Source",
+        "adapted": "Adapted (trimmed).",
+        "edited": "Adapted (trimmed and edited)."
+      },
+      "next": {
+        "title": "Try next:",
+        "harder": "Try a harder passage: {level} ({scale}).",
+        "easier": "Try an easier passage: {level} ({scale}).",
+        "instructional": "This is the instructional level ({scale} {level}). Keep reading at this level.",
+        "practice": "Accurate, but under the grade norm for speed. Stay at {level} ({scale}) and practice reading smoothly.",
+        "harderEdge": "This is already the hardest level on the {scale} scale.",
+        "easierEdge": "This is already the easiest level on the {scale} scale.",
+        "start": "Read “{title}” next",
+        "why": "Level {level} ({scale})",
+        "none": "No passage at {level} that {name} hasn't read yet. Add one, or make a copy of a starter and change it."
       }
     }
   },

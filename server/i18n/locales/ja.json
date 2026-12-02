@@ -7192,7 +7192,8 @@
         "removeAsk": "この文章を削除しますか？",
         "removeText": "この文章ですでに行った音読の結果は残ります。",
         "countTyped": "{count}語。",
-        "countImported": "約{count}語。推定なので、紙のコピーと照らし合わせてください。"
+        "countImported": "約{count}語。推定なので、紙のコピーと照らし合わせてください。",
+        "preview": "本文を表示"
       },
       "file": {
         "empty": "そのファイルには文字がありません。",
@@ -7317,6 +7318,46 @@
         "title": "Oomba には音読が聞こえませんでした。",
         "text": "マイクを確認して、もう一度お試しください。",
         "again": "もう一度"
+      },
+      "starter": {
+        "badge": "スターター",
+        "copy": "コピーを作る",
+        "copied": "あなたの文章にコピーしました。このコピーは変更できます。",
+        "readOnly": "組み込みのスターター文章です。すべての先生に共通で、読み取り専用です。変更するにはコピーを作ってください。"
+      },
+      "group": {
+        "label": "{scale}：{level}",
+        "range": "{from}〜{to}",
+        "suggested": "おすすめ",
+        "unlevelled": "レベル未設定"
+      },
+      "suggest": {
+        "last": "{name}さんの前回の推定レベル（{scale}）：{level}",
+        "start": "まだ音読がありません。{grade}年生の開始レベル（{scale}）：{level}",
+        "closest": "{level}の文章はまだありません。いちばん近いものです。",
+        "none": "{level}付近に、{name}さんがまだ読んでいない文章がありません。追加してください。"
+      },
+      "credit": {
+        "book": "出典：『{book}』",
+        "by": "文：{names}",
+        "illustrated": "絵：{names}",
+        "translated": "訳：{names}",
+        "publicDomain": "パブリックドメイン",
+        "source": "出典元",
+        "adapted": "改変（短縮）。",
+        "edited": "改変（短縮・編集）。"
+      },
+      "next": {
+        "title": "次は：",
+        "harder": "もっと難しい文章を試しましょう：{level}（{scale}）。",
+        "easier": "もっとやさしい文章を試しましょう：{level}（{scale}）。",
+        "instructional": "これは指導レベルです（{scale} {level}）。このレベルで読み続けましょう。",
+        "practice": "正確ですが、学年の速さの基準より下です。{level}（{scale}）のまま、なめらかに読む練習をしましょう。",
+        "harderEdge": "これは{scale}のいちばん高いレベルです。",
+        "easierEdge": "これは{scale}のいちばん低いレベルです。",
+        "start": "次に『{title}』を読む",
+        "why": "レベル {level}（{scale}）",
+        "none": "{level}に、{name}さんがまだ読んでいない文章がありません。追加するか、スターターをコピーして変更してください。"
       }
     }
   },

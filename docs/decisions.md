@@ -20384,6 +20384,75 @@ release session's choices:
   heard: 422, nothing saved, the AI never asked), tests/unit/reading-fluency-core.test.js (heardEnough, titleFromText,
   axisPoints), tests/unit/reading-fluency-browser.test.js (the "couldn't hear" screen and Try again; the phone table).
 
+## Reading fluency: starter passages, Try next, passages by level (2 Dec 2026)
+
+The owner asked for three things on the Reading fluency tool, all still behind READING_FLUENCY (off: nothing new
+shows, every new route is the site's 404, the chat names none of it): built-in passages at set levels so no teacher
+has to type one, a "Try next" hint after a reading, and the passage list grouped by level.
+- **Starter passages.** 52: two at every Guided Reading level A to Z (each at its grade equivalent in
+  reading-fluency-core.js, K = A to grade 7 = Z; Z has one near grade 7 and one past grade 8, where the library has
+  few passages), so the next level up or down on any scale nearly always has one; DRA 1 to 80, Lexile BR to about
+  1050L, ATOS 0.1 to 8.4. They are the openings of the Story Library's own books (server/library/manifest.json): 43
+  StoryWeaver (Pratham Books) and 5 Bloom Library books (Pratham Books, African Storybook) under CC BY 4.0, and 4
+  public-domain passages from Aesop's Fables (Lovell, New York, 1884, via Project Gutenberg). Whole sentences from the
+  start of a story (or, in a collection, from a fable's heading) up to the length for the level: 40 to 60 words from K
+  to grade 1, rising to about 250 at grade 8; no passage with digits (a number
+  read aloud has no fixed word count), a dash joining words, an open quotation, an unfinished sentence, or run-on sentences (over 22 words a sentence on average, which
+  Flesch-Kincaid reads as hard text). scripts/build-fluency-starters.js picks them the same way every time (the closest
+  to each level's grade among those at that level, StoryWeaver first,
+  different books) and writes server/library/fluency-starters.json; services/reading-fluency-starters.js reads it.
+- **Licences and credit.** Only licences that allow copying and adapting with attribution alone: CC BY 4.0, CC0 and the
+  public domain (REUSE_LICENSES). CC BY-SA (share-alike would bind the adaptation), any NC or ND licence and anything
+  else are left out; every starter's licence is checked by the seed test. CC BY asks for the title, the author, the
+  source, the licence with a link, and a note of changes: each starter carries its book's credits (title, author,
+  illustrator, translator, publisher, platform, licence and its link, source link), shown under the passage on the
+  setup screen and again under its text preview ("Show the text"), with "Adapted (trimmed)." when the passage is
+  shorter than the book. Public-domain ones carry the edition and the Project Gutenberg link. A copy keeps the credit;
+  edited, it says "Adapted (trimmed and edited)."
+- **The level method.** Worked out from the text, once, and kept in the seed (no AI call per teacher):
+  Flesch-Kincaid grade (0.39 x words per sentence + 11.8 x syllables per word - 15.59, syllables by vowel groups as the
+  library counts them) and a Revised Spache (1974) style score (0.121 x words per sentence + 0.082 x percent unfamiliar
+  words + 0.659, unfamiliar meaning outside the Dolch and Fry lists the library already holds, counted once, names and
+  numbers left out; Spache's own list is not used). With that list the Spache score sits at about 2.0 on a kindergarten
+  text and rises about a grade for every 0.33, so it is put on the grade scale as 3 x (score - 2). The grade is the mean
+  of the two at Flesch-Kincaid 3 or less, Flesch-Kincaid alone from 5 up, and fades between; then levelFromGrade gives
+  every scale. Checked against the Story Library's own grade bands (all 352 books): K, 1, 2, 3 and 4-5 books average
+  0.5, 1.3, 2.4, 4.1 and 5.7 (medians 0, 1.1, 2.1, 3.8, 5.9). It rises with every band and is within about a grade of
+  each; from grade 3 up it runs a little high (Flesch-Kincaid's way with storybook dialogue), so an upper starter may
+  read a little easier than its label. Every level on screen stays an estimate, as for any passage.
+- **Read-only and fixed.** Starters are the same for everyone and cannot be edited; Make a copy gives the teacher their
+  own passage (with the levels and the credit) to change. A reading of a starter keeps the starter's id
+  (reading_fluency.starter_id, migration 0162; passage_id stays empty), so its marks still find the words. A starter's
+  text never changes once published: the seed keeps a sha of each text (the test checks it) and the script stops if a
+  pick would change one; a changed starter is a new id (-v2), and the old one stays in the seed, retired, for the
+  readings that used it.
+- **Starting point.** With a student picked and no passage chosen, the page picks one: no readings yet, the level where
+  the class's grade starts (the grade itself in the fall, a third of a grade on in winter, two thirds in spring;
+  reading-fluency-core.js startingGrade), else the student's last estimated level; one the student has not read, the
+  nearest to that level.
+- **Try next** (reading-fluency-core.js tryNext), from the deterministic numbers only, so it works when Oomba is resting:
+  95% or more with WCPM at or above the grade norm (or no norm for the grade, as studentLevel treats it), "Try a harder
+  passage" naming the next level up on the teacher's scale; below 90%, "Try an easier passage" with the next level down;
+  90 to 94%, "This is the instructional level", no step; 95% or more but WCPM under the norm, stay at the level and
+  practise reading smoothly. The next level is the passage's own level moved until it leaves its group (Guided Reading
+  M to N, DRA 28 to 30, ATOS 3.0 to 3.9 to 4.0 to 4.9, Lexile 600s to 700s). One button starts the next reading with a
+  passage at that level the student has not read (the teacher's own first, then a starter); if there is none it says
+  so (add one, or copy a starter and change it); at the end of a scale it says that.
+- **Passages by level.** The picker is grouped by level on the teacher's scale (Guided Reading and DRA by level, ATOS by
+  whole grade, Lexile by hundreds, BR on its own), easiest first, the teacher's passages before the starters in each,
+  passages not levelled yet last. The selected student's last estimated level (no readings: the starting level) is
+  marked Suggested in the list, and shown above the passage card in a highlighted box with its passages a tap away
+  (the nearest level's, said so, when that level has none). A native select with option groups, so it works on a phone;
+  the box's buttons wrap at 390 pixels.
+- **Privacy, unchanged.** No student name goes to the AI (starters need none; Try next and the picker are worked out on
+  the page); no audio is stored.
+- Tests: tests/unit/reading-fluency-starters.test.js (every starter has levels on every scale that the method
+  recomputes, credits with author or publisher, source and licence, a licence allowed for reuse, a text that matches its
+  sha, its step's length; the script refuses a changed text and keeps retired ones), tests/unit/reading-fluency-core.test.js
+  (levelGroup, groupPassages, startingGrade, passagesNear, tryNext), tests/unit/reading-fluency.test.js (flag off: the
+  starter routes are 404 and the page lists none; a reading of a starter, Make a copy and its credit),
+  tests/unit/reading-fluency-browser.test.js (laptop and 390 pixels: the grouped list, Suggested, the credit and preview,
+  Make a copy, Try next and its one tap to the next reading, no sideways scroll).
 ## Hidden games: the admin's lists too (2 Dec 2026)
 
 The owner, on a phone in their own teacher account (class "4B Math"): the Hub's Activities drawer showed "all of these
