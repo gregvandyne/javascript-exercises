@@ -45,7 +45,7 @@ import { hasProfanity } from './textfilter.js';
 import * as CS from './companion-settings.js';
 import { GAMES_META } from './companion-games.js';
 import { SHELF_INFO, CLASS_TOOLS } from '../learn.js';
-import { gameHidden, coursesHidden, mayOpenHidden } from './game-focus.js';
+import { coursesHidden, unlisted } from './game-focus.js';
 import * as GF from './game-folders.js';
 import * as GLA from './grammar-lab-assign.js';
 import * as GL from './grammar-lab.js';
@@ -334,12 +334,12 @@ const STOP = new Set(['a', 'an', 'the', 'and', 'or', 'for', 'of', 'to', 'in', 'o
 const termsOf = s => fold(s).split(' ').filter(w => w.length > 1 && !STOP.has(w) && !/^\d+$/.test(w));
 
 /** Official games that fit. -> [{ id, title, grades, subject, standards, minutes, live, summary }] (best first) */
-/** user: a hidden game this teacher may still open (the platform admin, a class with it assigned: game-focus.js
- *  mayOpenHidden) is found too, as assign allows it. */
+/** user: a hidden game one of this teacher's classes has assigned (game-focus.js mayListHidden) is found too, as assign
+ *  allows it; never one just because the teacher is the platform admin. */
 export function searchGames({ topic = '', grade = null, subject = '', standard = '', minutes = null, live = null } = {}, user = null) {
   const range = gradeRange(grade), g = range ? range[0] : null, terms = termsOf(`${topic} ${subject}`), std = String(standard || '').trim().toUpperCase();
   const out = [];
-  const open = slug => { const row = games.getGameBySlug(slug); return row && row.status === 'published' && !(gameHidden(row) && !mayOpenHidden(user, row)) ? row : null; };
+  const open = slug => { const row = games.getGameBySlug(slug); return row && row.status === 'published' && !unlisted(user, row) ? row : null; };
   for (const m of GAMES_META) {
     // One card per activity (the owner, 1 Dec 2026): an activity with a live version beside it ("Atlas Quest" and
     // "atlas-quest-live") is one item, the regular one, that can also be played live (liveId, liveGameId); the live
@@ -930,7 +930,7 @@ export function assignPlan(u, ctx, i) {
   } else if (kind === 'game') {
     const seen = ctx.seen && ctx.seen.get(`game:${i.id}`);
     const g = seen && seen.gameId ? games.getGame(seen.gameId) : games.getGameBySlug(String(i.id || '')) || games.getGame(String(i.id || ''));
-    if (!g || (gameHidden(g) && !mayOpenHidden(u, g))) return { error: 'There is no activity with that id: search for it first. Nothing was assigned.' };
+    if (!g || unlisted(u, g)) return { error: 'There is no activity with that id: search for it first. Nothing was assigned.' };
     const lg = liveGameOf(g);
     if (lg && !lg.play) return { error: 'That activity is played live, with the teacher hosting: it cannot be assigned. Offer to host it live instead: live activities start in the class\'s Hub. Nothing was assigned.' };
     item = { id: g.id, title: games.localizeGame(g).title || g.title };
@@ -1044,7 +1044,7 @@ function setChoice(ctx, opts) {
   if (!u || opts.length < 2 || !S.isSchoolStaff(u)) return null;
   for (const slug of GSETS.SET_GAMES.keys()) {
     const g = games.getGameBySlug(slug);
-    if (!g || !SA.needsSet(g) || g.status !== 'published' || (gameHidden(g) && !mayOpenHidden(u, g))) continue;
+    if (!g || !SA.needsSet(g) || g.status !== 'published' || unlisted(u, g)) continue;
     const sets = GSETS.listMine(g.id, u.id, slug);
     if (sets.length < 2) continue;
     const hit = opts.map(o => heldSet(sets, o, ctx));
@@ -1831,7 +1831,7 @@ function activitiesFor(u, words, ctx) {
   const byTopic = new Set(setGamesFor(words)), range = gradesAsked(ctx, null);
   for (const slug of GSETS.SET_GAMES.keys()) {
     const g = games.getGameBySlug(slug);
-    if (!g || !SA.needsSet(g) || g.status !== 'published' || (gameHidden(g) && !mayOpenHidden(u, g))) continue;
+    if (!g || !SA.needsSet(g) || g.status !== 'published' || unlisted(u, g)) continue;
     const gt = games.localizeGame(g).title || g.title, named = w.includes(fold(gt)) || w.includes(fold(slug.replace(/-/g, ' ')));
     for (const x of GSETS.listMine(g.id, u.id, slug)) {
       const t = x.title || x.label;
@@ -1862,7 +1862,7 @@ export function ownSetsFor(u, ctx, slugs, range = null) {
   const out = [];
   for (const slug of slugs) {
     const g = games.getGameBySlug(slug);
-    if (!g || !SA.needsSet(g) || g.status !== 'published' || (gameHidden(g) && !mayOpenHidden(u, g))) continue;
+    if (!g || !SA.needsSet(g) || g.status !== 'published' || unlisted(u, g)) continue;
     const gt = games.localizeGame(g).title || g.title;
     for (const x of GSETS.listMine(g.id, u.id, slug)) {
       if (!setFits(slug, x, range)) continue;

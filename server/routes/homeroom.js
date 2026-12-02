@@ -251,7 +251,7 @@ function deskLists(req) {
   const u = req.user, t = req.t, seen = new Set();
   const title = g => games.localizeGame(g, req.locale).title;
   const gameItem = g => ({ id: g.id, icon: g.icon || '🎮', title: title(g) });
-  const gamesFrom = list => list.filter(g => HO.handable(u, g)).map(gameItem);
+  const gamesFrom = list => list.filter(g => HO.listable(u, g)).map(gameItem);
   const mine = gamesFrom(games.myGames(u.id, 200).filter(g => g.status !== 'deleted'));
   const folders = F.foldersOf(u.id).map(f => ({ name: f.name, items: gamesFrom(F.gamesIn(u, f.id)) })).filter(f => f.items.length);
   const shared = F.sharedWith(u).map(f => ({ name: f.name, by: f.owner_name || '', items: gamesFrom(F.gamesIn(u, f.id)) })).filter(f => f.items.length);
@@ -269,7 +269,7 @@ function deskLists(req) {
     const info = SHELF_INFO[g.slug] || { subject: 'more' }; if (seen.has(g.id)) continue;
     seen.add(g.id);
     const gr = shelfGrades(g.slug), grades = gr ? { from: gradeNum(gr.from), to: gradeNum(gr.to) } : null;
-    if (HO.handable(u, g)) oomba.push({ ...gameItem(g), subject: info.subject, grades });
+    if (HO.listable(u, g)) oomba.push({ ...gameItem(g), subject: info.subject, grades });
     // a live-only game (Brain Board, Would You Rather Live, Atlas Quest Live, Quest Race...): hosted inside Homeroom
     // (docs/decisions.md "Homeroom: live games inside Homeroom, a simpler Find lessons"), the class already chosen
     else { const lg = liveGameOf(g); if (lg && !lg.play && host && !slugHidden(g.slug)) { const door = doors[g.slug]; live.push({ ...gameItem(g), subject: info.subject, grades, ...(door ? { title: title(door), door: door.slug } : { live: `/live?mode=${lg.mode}&class=${cls}` }) }); } }
@@ -281,7 +281,7 @@ function deskLists(req) {
   for (const m of GAMES_META) {
     if (m.live || CLASS_TOOLS.includes(m.slug)) continue;
     const g = games.getGameBySlug(m.slug);
-    if (!g || seen.has(g.id) || g.status !== 'published' || g.source !== 'seed' || !HO.handable(u, g)) continue;
+    if (!g || seen.has(g.id) || g.status !== 'published' || g.source !== 'seed' || !HO.listable(u, g)) continue;
     seen.add(g.id);
     oomba.push({ ...gameItem(g), subject: SHELF_INFO[m.slug] ? SHELF_INFO[m.slug].subject : m.subject, grades: { from: m.grades[0], to: m.grades[1] } });
   }

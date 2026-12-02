@@ -49,7 +49,7 @@ export function lessonGame(slug) {
 }
 /** The games this teacher can build a lesson for: [{ slug, id, title, icon }] in the builder's order. */
 export function lessonGames(u, locale = 'en') {
-  return LESSON_SLUGS.map(slug => lessonGame(slug)).filter(g => g && HO.handable(u, g)).map(g => { const x = games.localizeGame(g, locale); return { slug: g.slug, id: g.id, title: x.title, icon: g.icon || '🎮' }; });
+  return LESSON_SLUGS.map(slug => lessonGame(slug)).filter(g => g && HO.listable(u, g)).map(g => { const x = games.localizeGame(g, locale); return { slug: g.slug, id: g.id, title: x.title, icon: g.icon || '🎮' }; });
 }
 
 // ---------------------------------------------------------------- checking what the builder sends

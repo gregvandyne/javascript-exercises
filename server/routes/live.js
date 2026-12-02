@@ -57,7 +57,7 @@ import * as VC from '../services/verify-change.js';
 import { draftQuestions, draftFromLesson, LESSON, KINDS as SET_AI_KINDS } from '../services/set-ai.js';
 import * as focus from '../services/game-focus.js';
 import * as LST from '../services/live-start.js';
-import { modeOpen, bankChoice, sessionOpts } from '../services/live-setup.js';
+import { modeOpen, modeListed, bankChoice, sessionOpts } from '../services/live-setup.js';
 // (the landing form's fields -> a room's options: services/live-setup.js, which the Oomba chat's live setup uses too)
 export { bankChoice, ownStarter, sessionOpts } from '../services/live-setup.js';
 
@@ -195,7 +195,7 @@ router.get('/live', on, requireAnyAccount, hostOnly, (req, res) => {
     // Tug of Math Live is two teams: not offered while teams are switched off (LIVE_TEAMS=0)
     ...(LS.teamsOn() ? [{ id: 'tug', icon: '🪢', title: t('live.mode.tug'), text: t('live.mode.tugText'), own: true }] : []),
     { id: 'doodle', icon: '🦉', title: t('live.mode.doodle'), text: t('live.mode.doodleText'), own: true },
-  ].filter(m => modeOpen(u, m.id)).map(m => ({ ...m, cap: A.capacityFor({ mode: m.id }) }));
+  ].filter(m => modeListed(u, m.id)).map(m => ({ ...m, cap: A.capacityFor({ mode: m.id }) }));
   const starters = STARTERS.map(id => ({ id, title: t(`live.starter.title.${id.replace('-', '')}`) }));
   const q = req.query;
   // P6 (CS Quest): ?starter= fills the form with a platform starter a lesson plan names (unknown ones are ignored).
@@ -215,7 +215,7 @@ router.get('/live', on, requireAnyAccount, hostOnly, (req, res) => {
   page(req, res, { title: t('live.landing.title'), active: 'live', mid: true, head: `<link rel="stylesheet" href="/css/build-setup.css?v=${VERSION}"><link rel="stylesheet" href="/css/live.css?v=${VERSION}">`, scripts: ['/js/live-sets.js'],
     ...(forClass ? { back: `/class/${forClass.id}`, backLabel: forClass.name } : {}),
     body: V.landingBody(req, { forClass, inHub, modes, groups, sets: SETS.listFor(u), starters, classes: teaching, family, pre, recent: R.hostRuns(u.id, 8), maxPlayers: A.maxPlayersFor(u, 'open', null) === 30 ? 30 : config.liveMaxPlayers, origin: requestOrigin(req),
-      prefs: ST.loadPrefs(u.id), teamsOn: LS.teamsOn(), bank: pickerFor(req.locale), wyr: wyrPicker(req), atlas: atlasPicker(req), tug: LS.teamsOn() && modeOpen(u, 'tug') ? tugPicker(req) : null, doodle: doodlePicker(req),
+      prefs: ST.loadPrefs(u.id), teamsOn: LS.teamsOn(), bank: pickerFor(req.locale), wyr: wyrPicker(req), atlas: atlasPicker(req), tug: LS.teamsOn() && modeListed(u, 'tug') ? tugPicker(req) : null, doodle: doodlePicker(req),
       cohost }) });
 });
 
