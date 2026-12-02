@@ -130,7 +130,9 @@ test('nothing else grants the microphone: no iframe allow names it, SANDBOX is u
     // never a student's page: tests/unit/dash-stage5.test.js).
     // Oomba, the teaching companion: only pages that show its bubble, for Teacher plan staff (views/layout.js
     // companionPage; never a kid's or student's page: tests/unit/companion.test.js).
-    if (/microphone=\(self\)|microphone=\*/.test(s)) assert.ok(['server/routes/studio.js', 'server/services/mic-games.js', 'server/services/dash-media.js', 'server/views/layout.js'].includes(f), `${f} grants the microphone`);
+    // Reading fluency (docs/decisions.md "Reading fluency (2 Dec 2026)"): its own page only, behind READING_FLUENCY, after
+    // the student's Start tap (tests/unit/reading-fluency.test.js checks the headers both ways).
+    if (/microphone=\(self\)|microphone=\*/.test(s)) assert.ok(['server/routes/studio.js', 'server/services/mic-games.js', 'server/services/dash-media.js', 'server/views/layout.js', 'server/routes/reading-fluency.js'].includes(f), `${f} grants the microphone`);
   }
   assert.equal(SANDBOX, 'allow-scripts allow-pointer-lock allow-orientation-lock');
   assert.match(fs.readFileSync('public/js/live-common.js', 'utf8'), /allow-scripts allow-pointer-lock allow-orientation-lock/);

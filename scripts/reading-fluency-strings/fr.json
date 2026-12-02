@@ -1,0 +1,225 @@
+{
+  "fluency": {
+    "title": "Fluence en lecture",
+    "lead": "Un élève lit à voix haute un texte imprimé. Vous obtenez les mots corrects par minute, la précision et un niveau de lecture estimé.",
+    "loading": "Chargement…",
+    "noScript": "La fluence en lecture a besoin de JavaScript.",
+    "scale": {
+      "label": "Échelle de niveau de lecture",
+      "fp": "Guided Reading (F&P)",
+      "lexile": "Lexile",
+      "atos": "ATOS",
+      "dra": "DRA",
+      "estimate": "Tous les niveaux sont des estimations."
+    },
+    "errors": {
+      "notFound": "Introuvable.",
+      "notStudent": "Cet élève n’est pas dans cette classe.",
+      "noPassage": "Ce texte est introuvable.",
+      "badTime": "La durée de la lecture ne semble pas correcte. Réessayez.",
+      "emptyText": "Le texte ne contient aucun mot.",
+      "tooLong": "Ce texte est trop long (2 000 mots au maximum).",
+      "usedText": "Des élèves ont déjà lu ce texte, il ne peut donc plus changer. Enregistrez-le comme nouveau texte.",
+      "badScale": "Choisissez une échelle dans la liste.",
+      "tooMany": "Trop de demandes à la fois. Réessayez plus tard."
+    },
+    "chart": {
+      "wcpm": "Mots corrects par minute",
+      "accuracy": "Précision",
+      "summary": "{count, plural, one {# lecture} other {# lectures}}, dernière {last}",
+      "wcpmAria": "Mots corrects par minute sur {count, plural, one {# lecture} other {# lectures}}, dernière {last}",
+      "accuracyAria": "Précision sur {count, plural, one {# lecture} other {# lectures}}, dernière {last}",
+      "table": "Afficher en tableau",
+      "when": "Date"
+    },
+    "student": {
+      "title": "Fluence en lecture",
+      "latest": "Dernière lecture ({date}) : {wcpm} mots corrects par minute, {accuracy} % de précision.",
+      "level": "Niveau estimé ({scale}) : {level}.",
+      "none": "Pas encore de lecture.",
+      "run": "Faire une lecture"
+    }
+  },
+  "toolsHome": {
+    "cards": {
+      "readingFluency": {
+        "name": "Fluence en lecture",
+        "desc": "Un élève lit un texte à voix haute. Obtenez les mots corrects par minute, la précision et un niveau de lecture estimé.",
+        "go": "Faire une lecture"
+      }
+    }
+  },
+  "js": {
+    "reading-fluency": {
+      "noClasses": "Vous n’avez pas encore de classe pour faire une lecture.",
+      "yourClasses": "Vos classes",
+      "cancel": "Annuler",
+      "setup": {
+        "title": "Préparer une lecture",
+        "class": "Classe",
+        "student": "Élève",
+        "passage": "Texte",
+        "pickClass": "Choisissez une classe",
+        "pickStudent": "Choisissez un élève",
+        "pickPassage": "Choisissez un texte",
+        "noPassages": "Pas encore de texte",
+        "noStudents": "Cette classe n’a pas encore d’élèves.",
+        "privacy": "Aucun son n’est gardé ni envoyé. La lecture est transformée en mots sur cet appareil, puis l’enregistrement est effacé.",
+        "handOver": "Passer à l’élève"
+      },
+      "model": {
+        "none": "La reconnaissance vocale n’est pas installée ici. Vous pouvez quand même chronométrer une lecture et noter les erreurs à la main.",
+        "idle": "La reconnaissance vocale se charge au démarrage.",
+        "loading": "Chargement de la reconnaissance vocale : {pct} %. La première fois, environ 40 Mo sont téléchargés ; ensuite elle démarre tout de suite.",
+        "ready": "La reconnaissance vocale est prête.",
+        "failed": "La reconnaissance vocale n’a pas pu se charger. Vous pouvez quand même chronométrer une lecture et noter les erreurs à la main.",
+        "failedReading": "La reconnaissance vocale n’a pas fonctionné pour cette lecture, rien n’a donc été noté. Touchez les mots que l’élève a manqués."
+      },
+      "passage": {
+        "add": "Ajouter un texte",
+        "edit": "Modifier le texte",
+        "words": "{count, plural, one {# mot} other {# mots}}",
+        "checkCount": "Vérifiez le nombre avec la copie papier.",
+        "level": "Niveau du texte ({scale}) : {level} (une estimation)",
+        "estimate": "Estimer son niveau",
+        "noLevel": "Pas encore de niveau.",
+        "addTitle": "Ajouter un texte",
+        "editTitle": "Modifier le texte",
+        "dropHint": "Tapez ou collez le texte ci-dessous, ou déposez ici un fichier PDF ou .txt.",
+        "import": "Importer un PDF ou .txt",
+        "reading": "Lecture du fichier…",
+        "imported": "Texte tiré de {name}. Seul le texte est gardé, pas le fichier.",
+        "titleLabel": "Titre",
+        "textLabel": "Texte (exactement comme imprimé)",
+        "used": "Des élèves ont déjà lu ce texte, il ne peut donc plus changer. Enregistrez-le comme nouveau texte pour le modifier.",
+        "save": "Enregistrer",
+        "saveAsNew": "Enregistrer comme nouveau texte",
+        "remove": "Retirer le texte",
+        "removeAsk": "Retirer ce texte ?",
+        "removeText": "Les lectures déjà faites avec lui gardent leurs résultats.",
+        "countTyped": "{count, plural, one {# mot} other {# mots}}.",
+        "countImported": "Environ {count, plural, one {# mot} other {# mots}}. C’est une estimation : vérifiez avec la copie papier."
+      },
+      "file": {
+        "empty": "Ce fichier ne contient pas de texte.",
+        "tooBig": "Ce fichier est trop gros (10 Mo au maximum).",
+        "unsupported": "Choisissez un fichier PDF ou .txt.",
+        "password": "Ce PDF a un mot de passe. Enregistrez une copie sans mot de passe et réessayez.",
+        "badPdf": "Ce PDF n’a pas pu être lu.",
+        "scanned": "Ce PDF est un scan : une image de la page sans texte, il n’y a donc rien à lire. Tapez ou collez le texte à la place."
+      },
+      "history": {
+        "title": "Lectures : {name}",
+        "loading": "Chargement des lectures…",
+        "none": "Pas encore de lecture.",
+        "when": "Date",
+        "passage": "Texte",
+        "level": "Niveau ({scale})",
+        "open": "Ouvrir"
+      },
+      "n": {
+        "wcpm": "Mots corrects par minute",
+        "accuracy": "Précision",
+        "wpm": "Mots par minute",
+        "time": "Durée",
+        "errors": "Erreurs",
+        "selfCorrections": "{count, plural, one {# autocorrection} other {# autocorrections}}"
+      },
+      "band": {
+        "independent": "Autonome (95 % ou plus)",
+        "instructional": "Apprentissage (90 à 94 %)",
+        "frustration": "Frustration (moins de 90 %)"
+      },
+      "level": {
+        "estimated": "Niveau de lecture estimé ({scale}) :",
+        "above": "au-dessus du niveau de ce texte",
+        "at": "au niveau de ce texte",
+        "below": "en dessous du niveau de ce texte",
+        "unavailable": "Le niveau de lecture n’est pas disponible : le texte n’a pas encore de niveau estimé.",
+        "estimateNote": "Les niveaux sont des estimations tirées d’une seule lecture. Utilisez-les avec votre propre jugement."
+      },
+      "norm": {
+        "at": "Au niveau ou au-dessus du rythme habituel en grade {grade} en {season} ({wcpm} mots corrects par minute, normes de Hasbrouck et Tindal).",
+        "near": "Proche du rythme habituel en grade {grade} en {season} ({wcpm} mots corrects par minute, normes de Hasbrouck et Tindal).",
+        "below": "En dessous du rythme habituel en grade {grade} en {season} ({wcpm} mots corrects par minute, normes de Hasbrouck et Tindal)."
+      },
+      "season": {
+        "fall": "automne",
+        "winter": "hiver",
+        "spring": "printemps"
+      },
+      "ai": {
+        "off": "La correction par l’IA et le niveau de lecture ne sont pas disponibles : l’IA n’est pas configurée ici.",
+        "resting": "Oomba se repose, la correction par l’IA et le niveau de lecture ne sont donc pas disponibles pour l’instant.",
+        "limit": "Vous avez atteint la limite d’IA du jour, la correction par l’IA et le niveau de lecture ne sont donc pas disponibles.",
+        "failed": "La correction par l’IA et le niveau de lecture ne sont pas disponibles pour cette lecture.",
+        "notranscript": "Rien n’a été transcrit, il n’y a donc pas de marques automatiques.",
+        "numbersStill": "Le rythme, les mots corrects par minute et la précision viennent quand même de la comparaison faite par l’app. Touchez des mots pour corriger les marques."
+      },
+      "mic": {
+        "title": "Le micro ne s’est pas ouvert",
+        "blocked": "Le navigateur a bloqué le micro. Ouvrez les paramètres du site (l’icône à côté de l’adresse), autorisez le micro pour ce site, puis réessayez.",
+        "none": "Aucun micro trouvé. Branchez-en un ou choisissez-le dans les réglages de l’appareil.",
+        "busy": "Une autre app utilise le micro. Fermez-la et réessayez.",
+        "other": "Le micro n’a pas pu démarrer. Rechargez la page et réessayez."
+      },
+      "student": {
+        "label": "Lecture",
+        "ready": "Prêt à lire ?",
+        "how": "Touche Commencer, puis lis le texte à voix haute. Touche Fini quand tu as terminé.",
+        "start": "Commencer",
+        "opening": "Préparation…",
+        "recording": "Enregistrement",
+        "keepReading": "Lis le texte à voix haute.",
+        "done": "Fini",
+        "thanks": "Super lecture !",
+        "giveBack": "Rends l’appareil à ton enseignant.",
+        "teacherBack": "Enseignant : revenir",
+        "teacherContinue": "Enseignant : voir les résultats"
+      },
+      "working": {
+        "title": "Calcul en cours…",
+        "text": "La lecture est transformée en mots sur cet appareil. Sur un ordinateur plus lent, cela peut prendre une ou deux minutes."
+      },
+      "review": {
+        "title": "Lecture : {name}",
+        "noNumbers": "Il n’y a pas de chiffres pour cette lecture.",
+        "over": "{attempted} mots atteints sur {count}.",
+        "note": "Notes de l’IA",
+        "otherPassage": "Ce qui a été entendu ne ressemble pas beaucoup à « {title} ». Le bon texte a-t-il été lu ?",
+        "marksTitle": "Marques",
+        "tapHelp": "Touchez un mot pour noter une erreur, encore une fois pour une autocorrection, et une fois de plus pour l’effacer.",
+        "tapEnd": "Touchez maintenant le dernier mot lu par l’élève.",
+        "legendError": "Erreur",
+        "legendSc": "Autocorrection",
+        "legendUnread": "Pas atteint",
+        "heard": "Entendu : {words}",
+        "setEnd": "Indiquer le dernier mot lu",
+        "wholePassage": "Lu jusqu’au bout",
+        "heardTitle": "Ce qui a été entendu",
+        "heardNote": "Affiché pour cette vérification seulement. Ce n’est pas enregistré.",
+        "save": "Enregistrer les corrections",
+        "saved": "Corrections enregistrées.",
+        "next": "Lecture suivante",
+        "studentPage": "Page de l’élève",
+        "delete": "Supprimer la lecture",
+        "deleteAsk": "Supprimer cette lecture ?",
+        "deleteText": "Ses résultats sont retirés de l’historique de l’élève.",
+        "noPassage": "Ce texte a été retiré, ses mots ne peuvent donc pas être affichés."
+      },
+      "type": {
+        "substitution": "substitution",
+        "omission": "omission",
+        "hesitation": "hésitation",
+        "mispronunciation": "mauvaise prononciation",
+        "reversal": "inversion"
+      },
+      "scale": {
+        "fp": "Guided Reading (F&P)",
+        "lexile": "Lexile",
+        "atos": "ATOS",
+        "dra": "DRA"
+      }
+    }
+  }
+}

@@ -20279,6 +20279,53 @@ able to add them anywhere to the hub, zoom in, and navigate the doc."
   finger's size), tests/unit/hub-files.test.js (board files: limits, who may, Remove clears them), hub-files-browser
   (drop, upload and My library now put the file on the board; Open big).
 
+## Reading fluency (2 Dec 2026)
+
+The owner asked for an oral reading fluency tool: a student reads a printed passage aloud into the microphone, the app
+transcribes it on the device, AI marks the errors and estimates a reading level on the scale the teacher picks, and WCPM
+and accuracy are charted over time. Behind `READING_FLUENCY=1` (server/config.js; off by default; the owner: staging
+first).
+- **The flag.** Off, production is exactly as before: every route under /teach/reading-fluency and
+  /api/reading-fluency falls through to the site's 404 (signed in or not), no Teaching tools card, no section on the
+  student page, no how-to and no chat line names it (companion-help.js tasksFor, companion.js FLUENCY_LINE). Migration
+  0161 still runs (three empty tables).
+- **Who.** School staff who manage the class (services/schools.js canManageClass: its teachers and the school's admins,
+  the gradebook's rule). Aides and subs get nothing, as with grades and progress. Never a student, kid, grown-up or
+  guest. Passages belong to the teacher who added them.
+- **The microphone exception.** The site's rule is "loudness only, and only where listed" (mic-games.js, studio,
+  dash-media, layout). This page is the owner's exception: its Permissions-Policy alone says `microphone=(self)`
+  (routes/reading-fluency.js FLUENCY_POLICY), every other page keeps `microphone=()` (tests/unit/mic-scope.test.js lists
+  the file), and getUserMedia is called only after the student taps Start, for one reading.
+- **No audio, ever.** An AudioWorklet at 16 kHz keeps the samples in memory; on Done they go to the transcriber worker
+  (transferred, not copied) and the page drops its references. Nothing is put in IndexedDB, localStorage or the Cache
+  API but the speech model's own files; no request carries audio and no table has a column for it
+  (tests/unit/reading-fluency-browser.test.js, tests/unit/reading-fluency.test.js).
+- **The speech model, self-hosted.** whisper-tiny.en (timestamped export, q8) through transformers.js 4.2.0 and the
+  ONNX Runtime WebAssembly build, all served from /vendor/asr/ (never Hugging Face or a CDN from the browser). They are
+  fetched at Docker build time (Dockerfile stage `asr`, scripts/fetch-asr-assets.js) at the versions and checksums in
+  deploy/asr-assets.json, not committed (about 60 MB). Without them (a build that could not reach the registries, or a
+  dev checkout without `npm run asr:fetch`), the page says speech recognition is not installed and a reading is timed
+  and marked by hand. The page's CSP adds `'wasm-unsafe-eval'` and `worker-src 'self'` (this page only). No
+  cross-origin isolation, so the model runs single-threaded (COEP would break the chat's frames).
+- **What the AI gets.** The passage's text and the transcript's words with their times, nothing else: never a student
+  name or id, the class, the teacher or the school (reading-fluency.js markPrompt). It goes through the site's AI budget
+  and resting state. Resting, off or failed: the rate, WCPM and accuracy still show from the app's own alignment, and the
+  page says the AI marking and the level are unavailable.
+- **No transcript is stored.** The teacher reviews the marks right after the reading, on the same page, while the
+  transcript is still in memory ("What was heard", marked not saved). The marks (passage word positions, kind, type),
+  the words reached and the time are enough to recompute every number after a correction, so the transcript would only
+  add a record of a child's speech. Kept: marks, numbers' inputs, the AI's short note, the passage's levels.
+- **Levels are estimates.** The passage's level on every scale (grade equivalent, F&P, Lexile, ATOS, DRA) is estimated
+  once by the AI and cached on the passage. The student's level is that, moved by accuracy band (95%+ independent: half
+  a grade up when WCPM is at the Hasbrouck and Tindal 2017 50th percentile; 90 to 94% instructional: the passage's level;
+  below 90% frustration: half a grade down, a whole grade below 85%). Every level on screen says it is an estimate. The
+  scale is kept per teacher (reading_fluency_prefs); switching re-expresses levels from the stored grade equivalents.
+- **Corrections.** Tap a word: error, self-correction, clear; set the last word read. Saving marks the reading
+  `marked_by='teacher'`; the numbers are recomputed from the marks.
+- **Charts.** WCPM and accuracy over time, drawn like the admin sparklines (an SVG polyline, a caption, the first and
+  last point, and "Show as a table"), on the tool and on the student's page.
+- **Deleting.** Account delete removes the student's readings, the teacher's passages and scale; a class leaving or a
+  school delete removes the class's readings (school-delete.js BY_CLASS).
 ## Hub: no wall, the board follows a drag, Delete with Undo, a file's bar fits it (2 Dec 2026)
 
 The owner (with screenshots of the Hub's board): "you cannot move it once it's placed. when you are clicked on to resize

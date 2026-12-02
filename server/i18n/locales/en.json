@@ -8094,6 +8094,177 @@
       "notYours": "Only the teacher who added this file can open it.",
       "moveHint": "Drag the bar to move it, the corner to resize it.",
       "openBig": "Open big"
+    },
+    "reading-fluency": {
+      "noClasses": "You have no classes to run a reading with yet.",
+      "yourClasses": "Your classes",
+      "cancel": "Cancel",
+      "setup": {
+        "title": "Set up a reading",
+        "class": "Class",
+        "student": "Student",
+        "passage": "Passage",
+        "pickClass": "Pick a class",
+        "pickStudent": "Pick a student",
+        "pickPassage": "Pick a passage",
+        "noPassages": "No passages yet",
+        "noStudents": "This class has no students yet.",
+        "privacy": "No sound is kept or sent. The reading is turned into words on this device, then the recording is dropped.",
+        "handOver": "Hand over to the student"
+      },
+      "model": {
+        "none": "Speech recognition isn't installed here. You can still time a reading and mark the errors by hand.",
+        "idle": "Speech recognition loads when you start.",
+        "loading": "Loading speech recognition: {pct}%. The first time it downloads about 40 MB, then it starts at once.",
+        "ready": "Speech recognition is ready.",
+        "failed": "Speech recognition couldn't load. You can still time a reading and mark the errors by hand.",
+        "failedReading": "Speech recognition didn't work for this reading, so nothing was marked. Tap the words the student missed."
+      },
+      "passage": {
+        "add": "Add a passage",
+        "edit": "Edit passage",
+        "words": "{count, plural, one {# word} other {# words}}",
+        "checkCount": "Check the count against the paper copy.",
+        "level": "Passage level ({scale}): {level} (an estimate)",
+        "estimate": "Estimate its level",
+        "noLevel": "No level yet.",
+        "addTitle": "Add a passage",
+        "editTitle": "Edit the passage",
+        "dropHint": "Type or paste the passage below, or drop a PDF or .txt file here.",
+        "import": "Import a PDF or .txt",
+        "reading": "Reading the file…",
+        "imported": "Text taken from {name}. Only the text is kept, not the file.",
+        "titleLabel": "Title",
+        "textLabel": "Passage text (exactly as printed)",
+        "used": "Students have read this passage, so its text can't change. Save it as a new passage to change it.",
+        "save": "Save",
+        "saveAsNew": "Save as a new passage",
+        "remove": "Remove passage",
+        "removeAsk": "Remove this passage?",
+        "removeText": "Readings already done with it keep their results.",
+        "countTyped": "{count, plural, one {# word} other {# words}}.",
+        "countImported": "About {count, plural, one {# word} other {# words}}. This is an estimate: check it against the paper copy."
+      },
+      "file": {
+        "empty": "That file has no text in it.",
+        "tooBig": "That file is too big (10 MB at most).",
+        "unsupported": "Pick a PDF or a .txt file.",
+        "password": "That PDF has a password. Save a copy without one and try again.",
+        "badPdf": "That PDF couldn't be read.",
+        "scanned": "This PDF is a scan: a picture of the page with no text in it, so there is nothing to read. Type or paste the passage instead."
+      },
+      "history": {
+        "title": "Readings: {name}",
+        "loading": "Loading readings…",
+        "none": "No readings yet.",
+        "when": "Date",
+        "passage": "Passage",
+        "level": "Level ({scale})",
+        "open": "Open"
+      },
+      "n": {
+        "wcpm": "Words correct per minute",
+        "accuracy": "Accuracy",
+        "wpm": "Words per minute",
+        "time": "Time",
+        "errors": "Errors",
+        "selfCorrections": "{count, plural, one {# self-correction} other {# self-corrections}}"
+      },
+      "band": {
+        "independent": "Independent (95% or more)",
+        "instructional": "Instructional (90 to 94%)",
+        "frustration": "Frustration (below 90%)"
+      },
+      "level": {
+        "estimated": "Estimated reading level ({scale}):",
+        "above": "above this passage's level",
+        "at": "at this passage's level",
+        "below": "below this passage's level",
+        "unavailable": "The reading level is unavailable: the passage has no level estimate yet.",
+        "estimateNote": "Levels are estimates from one reading. Use them alongside your own judgment."
+      },
+      "norm": {
+        "at": "At or above the typical rate for grade {grade} in {season} ({wcpm} words correct per minute, Hasbrouck and Tindal norms).",
+        "near": "Close to the typical rate for grade {grade} in {season} ({wcpm} words correct per minute, Hasbrouck and Tindal norms).",
+        "below": "Below the typical rate for grade {grade} in {season} ({wcpm} words correct per minute, Hasbrouck and Tindal norms)."
+      },
+      "season": {
+        "fall": "fall",
+        "winter": "winter",
+        "spring": "spring"
+      },
+      "ai": {
+        "off": "AI marking and the reading level are unavailable: AI isn't set up here.",
+        "resting": "Oomba is resting, so AI marking and the reading level are unavailable for now.",
+        "limit": "You've reached today's AI limit, so AI marking and the reading level are unavailable.",
+        "failed": "AI marking and the reading level are unavailable for this reading.",
+        "notranscript": "Nothing was transcribed, so there are no automatic marks.",
+        "numbersStill": "The rate, words correct per minute and accuracy still come from the app's own matching. Tap words to correct the marks."
+      },
+      "mic": {
+        "title": "The microphone didn't open",
+        "blocked": "The browser blocked the microphone. Open the site settings (the icon next to the address), allow the microphone for this site, then try again.",
+        "none": "No microphone was found. Plug one in, or pick one in the device's settings.",
+        "busy": "Another app is using the microphone. Close it and try again.",
+        "other": "The microphone couldn't start. Reload the page and try again."
+      },
+      "student": {
+        "label": "Reading",
+        "ready": "Ready to read?",
+        "how": "Tap Start, then read the passage out loud. Tap Done when you finish.",
+        "start": "Start",
+        "opening": "Getting ready…",
+        "recording": "Recording",
+        "keepReading": "Read the passage out loud.",
+        "done": "Done",
+        "thanks": "Great reading!",
+        "giveBack": "Please give the device back to your teacher.",
+        "teacherBack": "Teacher: go back",
+        "teacherContinue": "Teacher: see the results"
+      },
+      "working": {
+        "title": "Working it out…",
+        "text": "Turning the reading into words on this device. On a slower computer this can take a minute or two."
+      },
+      "review": {
+        "title": "Reading: {name}",
+        "noNumbers": "There are no numbers for this reading.",
+        "over": "{attempted} of {count} words reached.",
+        "note": "AI notes",
+        "otherPassage": "What was heard doesn't look much like \"{title}\". Was the right passage read?",
+        "marksTitle": "Marks",
+        "tapHelp": "Tap a word to mark an error, tap again for a self-correction, and once more to clear it.",
+        "tapEnd": "Now tap the last word the student read.",
+        "legendError": "Error",
+        "legendSc": "Self-correction",
+        "legendUnread": "Not reached",
+        "heard": "Heard: {words}",
+        "setEnd": "Set the last word read",
+        "wholePassage": "Read to the end",
+        "heardTitle": "What was heard",
+        "heardNote": "Shown for this review only. It is not saved.",
+        "save": "Save corrections",
+        "saved": "Corrections saved.",
+        "next": "Next reading",
+        "studentPage": "Student page",
+        "delete": "Delete reading",
+        "deleteAsk": "Delete this reading?",
+        "deleteText": "Its results are removed from the student's history.",
+        "noPassage": "This passage was removed, so its words can't be shown."
+      },
+      "type": {
+        "substitution": "substitution",
+        "omission": "omission",
+        "hesitation": "hesitation",
+        "mispronunciation": "mispronunciation",
+        "reversal": "reversal"
+      },
+      "scale": {
+        "fp": "Guided Reading (F&P)",
+        "lexile": "Lexile",
+        "atos": "ATOS",
+        "dra": "DRA"
+      }
     }
   },
   "favorites": {
@@ -19845,6 +20016,11 @@
         "name": "Live activity questions",
         "desc": "Question sets for the live activities you start in the Hub. Make your own, or let Oomba draft them from your notes.",
         "go": "My question sets"
+      },
+      "readingFluency": {
+        "name": "Reading fluency",
+        "desc": "A student reads a passage aloud. Get words correct per minute, accuracy and an estimated reading level.",
+        "go": "Run a reading"
       }
     },
     "recent": {
@@ -19980,5 +20156,46 @@
     "favoritesSub": "Activities you loved",
     "myClass": "My class",
     "settingsSub": "Chat, language, colors, password"
+  },
+  "fluency": {
+    "title": "Reading fluency",
+    "lead": "A student reads a printed passage aloud. You get words correct per minute, accuracy and an estimated reading level.",
+    "loading": "Loading…",
+    "noScript": "Reading fluency needs JavaScript turned on.",
+    "scale": {
+      "label": "Reading level scale",
+      "fp": "Guided Reading (F&P)",
+      "lexile": "Lexile",
+      "atos": "ATOS",
+      "dra": "DRA",
+      "estimate": "All levels are estimates."
+    },
+    "errors": {
+      "notFound": "That wasn't found.",
+      "notStudent": "That student isn't in this class.",
+      "noPassage": "That passage wasn't found.",
+      "badTime": "The reading's time doesn't look right. Try again.",
+      "emptyText": "The passage has no words in it.",
+      "tooLong": "That passage is too long (2,000 words at most).",
+      "usedText": "Students have read this passage, so its text can't change. Save it as a new passage instead.",
+      "badScale": "Pick a scale from the list.",
+      "tooMany": "Too many at once. Try again later."
+    },
+    "chart": {
+      "wcpm": "Words correct per minute",
+      "accuracy": "Accuracy",
+      "summary": "{count, plural, one {# reading} other {# readings}}, latest {last}",
+      "wcpmAria": "Words correct per minute over {count, plural, one {# reading} other {# readings}}, latest {last}",
+      "accuracyAria": "Accuracy over {count, plural, one {# reading} other {# readings}}, latest {last}",
+      "table": "Show as a table",
+      "when": "Date"
+    },
+    "student": {
+      "title": "Reading fluency",
+      "latest": "Latest reading ({date}): {wcpm} words correct per minute, {accuracy}% accuracy.",
+      "level": "Estimated level ({scale}): {level}.",
+      "none": "No readings yet.",
+      "run": "Run a reading"
+    }
   }
 }

@@ -38,7 +38,7 @@ const countIn = (table, col, ids) => (ids.length ? q.get(`SELECT COUNT(*) n FROM
 export const BY_SCHOOL = ['school_members', 'staff_invites', 'staff_email_invites', 'google_invites', 'gc_pending', 'lesson_folders', 'lessons', 'rubrics',
   'announcements', 'billing_requests', 'school_plan_asks', 'teacher_seats'];
 /** Rows removed by its classes' ids. */
-export const BY_CLASS = ['class_members', 'join_requests', 'class_units', 'game_classes', 'gc_posts', 'gc_links', 'gc_syncs', 'gc_roster',
+export const BY_CLASS = ['class_members', 'reading_fluency', 'join_requests', 'class_units', 'game_classes', 'gc_posts', 'gc_links', 'gc_syncs', 'gc_roster',
   'live_class_teams', 'live_class_team_cfg', 'live_support', 'dash_layouts', 'dash_class', 'dash_students', 'dash_links', 'dash_pushes',
   'dash_help', 'dash_checks', 'dash_passes', 'dash_points', 'dash_point_awards', 'dash_class_points', 'dash_moods', 'dash_pictures', 'dash_builds', 'dash_feeds', 'live_runs', 'manip_sessions', 'homeroom_rooms', 'homeroom_doodles', 'homeroom_signins', 'homeroom_live', 'homeroom_handouts', 'homeroom_feedback', 'homeroom_reading', 'homeroom_k2', 'homeroom_attendance', 'homeroom_asks', 'homeroom_aides', 'homeroom_marks', 'homeroom_week_days', 'homeroom_look', 'homeroom_sub_log', 'homeroom_sub_links', 'notebook_pages', 'notebook_tabs', 'made_book_classes', 'flash_shares', 'typing_goals', 'class_lessons'];
 /** Rows removed by its classes' assigned lessons. */

@@ -21,6 +21,7 @@ import { sharedByStudent } from '../services/flash-share.js';
 import { alsoPlayed } from '../services/also-played.js';
 import { alsoPlayedSection } from '../views/also-played.js';
 import { timeMasterLevels } from '../services/time-master-levels.js';
+import * as RF from '../services/reading-fluency.js';
 
 export const router = Router();
 const CSS = raw(`<link rel="stylesheet" href="/css/community.css?v=${VERSION}"><link rel="stylesheet" href="/css/schools.css?v=${VERSION}">`);
@@ -50,6 +51,14 @@ router.get('/class/:id/student/:uid', requireUser, (req, res) => {
   const stepName = a => a.title || t(`lessons.kinds.${a.kind}`);
   // Flashcards this student shared with this class (services/flash-share.js): their titles, to open in the game.
   const fg = getGameBySlug('flashcards'), shared = fg ? sharedByStudent(c, p.id, fg.id) : [];
+  // Reading fluency (services/reading-fluency.js), only while READING_FLUENCY is on and for those the tool lets in: the
+  // WCPM and accuracy charts, the newest reading, and a way to run another.
+  const rf = RF.mayClass(req.user, c) ? RF.historyOf(req.user, c, p.id) : null;
+  const rfLast = rf && rf.length ? rf[rf.length - 1] : null;
+  const rfSection = rf ? html`<section class="panel" id="fluency" aria-labelledby="sp-rf-h"><h2 id="sp-rf-h">${ico('📖', { size: 28 })} ${t('fluency.student.title')}</h2>
+      ${rfLast && rfLast.numbers ? html`<p>${t('fluency.student.latest', { date: f.date(rfLast.readAt, SHORT), wcpm: Math.round(rfLast.numbers.wcpm), accuracy: Math.round(rfLast.numbers.accuracy * 100) })}${rfLast.level.level ? html` ${t('fluency.student.level', { scale: t(`fluency.scale.${rfLast.scale}`), level: rfLast.level.level })}` : ''}</p>
+        <div class="rf-charts">${raw(RF.chartsHtml(rf, t, f))}</div><p class="small muted">${t('fluency.scale.estimate')}</p>` : html`<p class="muted">${t('fluency.student.none')}</p>`}
+      <p class="noprint"><a class="btn btn-sm" href="/teach/reading-fluency?class=${encodeURIComponent(c.id)}&amp;student=${encodeURIComponent(p.id)}">${t('fluency.student.run')}</a></p></section>` : '';
   const body = html`<div class="noprint">${classHeader(req, c, 'progress')}</div>
   <article class="printdoc sp-page" id="student-report">
     <div class="row printbar sp-tools"><a class="btn btn-sm" href="/class/${c.id}/progress">← ${t('gradebook.student.back')}</a>
@@ -106,7 +115,8 @@ router.get('/class/:id/student/:uid', requireUser, (req, res) => {
       ${rep.live.length ? html`<ul class="plain sp-live">${rep.live.map(({ run, result }) => html`<li><a href="/live/results/${run.id}" dir="auto">${run.title || t('live.results.title')}</a> <span class="small muted">${f.day(run.ended_at, SHORT)}</span>
         ${result ? html`<b class="gb-num" dir="ltr">${result.right}/${result.total}</b>` : html`<span>✓ ${t('gradebook.live.keyPlayed')}</span>`}${run.linked ? html` <span class="chip-s" title="${t('gradebook.live.linked')}">${ico('📚', { size: 18 })}<span class="sr-only"> ${t('gradebook.live.linked')}</span></span>` : ''}</li>`)}</ul>`
         : html`<p class="muted">${t('gradebook.student.noLive')}</p>`}</section>` : ''}
+    ${rfSection}
   </article>`;
   res.set('Cache-Control', 'no-store');
-  page(req, res, { title: `${real ? first : gen} · ${c.name}`, active: 'classes', body, head: CSS, scripts: ['/js/schools.js', '/js/print.js'], back: `/class/${c.id}/progress`, backLabel: t('progress.gradebook.title') });
+  page(req, res, { title: `${real ? first : gen} · ${c.name}`, active: 'classes', body, head: rf ? html`${CSS}${raw(`<link rel="stylesheet" href="/css/reading-fluency.css?v=${VERSION}">`)}` : CSS, scripts: ['/js/schools.js', '/js/print.js'], back: `/class/${c.id}/progress`, backLabel: t('progress.gradebook.title') });
 });

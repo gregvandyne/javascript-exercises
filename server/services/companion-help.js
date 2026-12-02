@@ -11,6 +11,7 @@ import { canHost } from './classlive-access.js';
 import { mayAssignGrammarLab } from './grammar-lab-access.js';
 import { tFor, teacherT } from '../i18n/index.js';
 import { canUse as hubOn } from './homeroom.js';
+import { fluencyFor } from './reading-fluency.js';
 
 /** The pages a step can link to. A path's :class is one of the teacher's classes, :school one of their schools. */
 export const PAGES = Object.freeze({
@@ -47,6 +48,8 @@ export const PAGES = Object.freeze({
   settings: '/me/settings',
   // My question sets for live activities (Teaching tools' Live activity questions card)
   liveSets: '/live/sets',
+  // Reading fluency (routes/reading-fluency.js), only while READING_FLUENCY is on (when: 'fluency')
+  readingFluency: '/teach/reading-fluency',
 });
 
 // Steps. In text: {link} is the step's page (its words in link), {b:<locale key>} a button or tab's label in bold.
@@ -300,12 +303,35 @@ export const HELP = Object.freeze({
     step('Tap {b:live.sets.new}, or {b:live.sets.fromLesson} to have Oomba draft questions from your notes (on the card: {b:live.make.title}).'),
     step('When you start a live activity, in the Oomba chat\'s card or in your class\'s Hub, pick your set under its questions.'),
   ] },
+  // Reading fluency (routes/reading-fluency.js; docs/decisions.md "Reading fluency (2 Dec 2026)"): only while
+  // READING_FLUENCY is on and for staff it lets in (when: 'fluency'); off, these tasks are not offered at all (tasksFor).
+  'reading-fluency-run': { title: 'Run a reading fluency check (a student reads a passage aloud)', when: 'fluency', steps: [
+    step('Open {link}. It is also the {b:toolsHome.cards.readingFluency.name} card on Teaching tools\' {b:toolsHome.tabs.make}.', 'readingFluency', 'Reading fluency'),
+    step('Pick the class, the student and a passage. No passage yet: tap {b:js.reading-fluency.passage.add} and type or paste it, or drop a PDF or .txt file (only its text is kept; a scanned PDF has no text to read, so type it). Check the word count against the paper copy.'),
+    step('Tap {b:js.reading-fluency.setup.handOver} and give the device to the student with the printed passage. They see only {b:js.reading-fluency.student.start}, a recording screen and {b:js.reading-fluency.student.done}: no menus and no chat.'),
+    step('Take the device back and tap {b:js.reading-fluency.student.teacherContinue}. Check the marks: tap a word once for an error, again for a self-correction, again to clear it; {b:js.reading-fluency.review.setEnd} if they stopped early. Then tap {b:js.reading-fluency.review.save}.'),
+  ] },
+  'reading-fluency-numbers': { title: 'What the reading fluency numbers and levels mean', when: 'fluency', steps: [
+    step('WCPM is words correct per minute: words read minus errors, per minute of reading. Accuracy is the share of the words read that were correct. Words after where the student stopped do not count. Self-corrections count as correct.'),
+    step('Accuracy bands: 95% or more is independent, 90 to 94% instructional, below 90% frustration. WCPM is compared with the Hasbrouck and Tindal grade norms (the 50th percentile for the class\'s grade and the season).'),
+    step('Every level is an estimate: the passage\'s level is estimated by AI from its text and kept on the passage, then moved up or down from the student\'s accuracy and rate. Use it alongside your own judgment.'),
+    step('Pick the scale at the top of {link} (Guided Reading F&P, Lexile, ATOS or DRA). It is kept for you, and switching re-expresses every level without reading again.', 'readingFluency', 'Reading fluency'),
+    step('Each student\'s WCPM and accuracy over time are charted on the tool and on the student\'s page (the class\'s {b:school.classTabs.progress} tab, then the student).'),
+  ] },
+  'reading-fluency-privacy': { title: 'Reading fluency: privacy, the microphone and the speech model', when: 'fluency', steps: [
+    step('No sound is ever kept or sent: the reading is turned into words on the device, then the recording is dropped. The AI gets only the passage\'s text and those words with their times, never a name. The words heard are not saved; the marks and numbers are.'),
+    step('The microphone works only on {link}, only after the student taps {b:js.reading-fluency.student.start}. If the browser blocked it, allow the microphone for this site in the browser\'s site settings (the icon next to the address) and try again.', 'readingFluency', 'Reading fluency'),
+    step('The first time, the speech model (about 40 MB) downloads from Oomba Academy itself; the page shows its progress, and later readings start at once. On a slow device a reading can take a minute or two to process.'),
+    step('If AI is unavailable (Oomba is resting), the rate, WCPM and accuracy still show from the app\'s own matching; only the AI marking and the level are missing. Tap words to fix the marks.'),
+  ] },
   'find-books': { title: 'Find a book for the class', steps: [
     step('Open {link}.', 'library', 'the Story Library'),
     step('Pick a grade, then open a book: {b:js.companion.card.read} or {b:js.companion.card.assign}.'),
   ] },
 });
 export const TASKS = Object.freeze(Object.keys(HELP));
+/** The tasks the chat may offer this teacher: a task behind a flag that is off (reading fluency) is not named at all. */
+export const tasksFor = u => TASKS.filter(k => HELP[k].when !== 'fluency' || (u && fluencyFor(u)));
 
 // A class step once the class is open (no link to it): its tab or button.
 const PICKED_TAB = Object.freeze({ classStudents: 'school.classTabs.students', classSettings: 'school.classTabs.settings', classLessons: 'school.classTabs.games', classAssigned: 'school.classTabs.games', dashboard: 'dash.entry.teacher', progress: 'school.classTabs.progress', grammarProgress: 'school.classTabs.progress' });
@@ -314,7 +340,7 @@ const EXTRA_LABELS = ['school.class.new'];
 /** The teacher's schools (staff only) and classes (as their teacher). */
 const schoolsOfU = u => S.schoolsOf(u.id).filter(s => s.role && s.role !== 'student');
 const classesOfU = u => S.classesOf(u.id, 'teacher').filter(c => !c.archived_at);
-const on = (when, u) => (when === 'live' ? liveOn() && canHost(u) : when === 'gc' ? gcOn() : when === 'grammar' ? mayAssignGrammarLab(u) : when === 'hub' ? hubOn(u) : true);
+const on = (when, u) => (when === 'live' ? liveOn() && canHost(u) : when === 'gc' ? gcOn() : when === 'grammar' ? mayAssignGrammarLab(u) : when === 'hub' ? hubOn(u) : when === 'fluency' ? fluencyFor(u) : true);
 
 /** The class and school a how-to is about: the page's own, else the teacher's only one. */
 export function placeOf(u, page = {}) {
@@ -335,7 +361,7 @@ export const pathOf = (key, { cls, school } = {}) => {
  *  go?: { pageType, id } } | { error }. Links are only the teacher's own pages. */
 export function howTo(u, task, { page = {}, lang = 'en', name = s => s } = {}) {
   const h = HELP[task];
-  if (!h) return { error: `Unknown task. Tasks: ${TASKS.join(', ')}.` };
+  if (!h || !tasksFor(u).includes(task)) return { error: `Unknown task. Tasks: ${tasksFor(u).join(', ')}.` };
   if (h.when && !on(h.when, u)) return { error: 'That is not turned on for this account.' };
   // The button names as the teacher sees them (docs/decisions.md "Teachers say activities (30 Nov 2026)").
   const t = teacherT(tFor(lang));
