@@ -68,18 +68,23 @@ export default {
           // update (Nov 2026): "lesson" for a single game (the owner's naming); the step doesn't quote a button label.
           { li: '**Build an activity from what you teach:** paste your notes, or upload them as a PDF. Oomba drafts the questions, and you check every answer before students see them.', unless: 'hub' },
           { li: '**Host it live:** run it from your screen as a warm-up or exit ticket. Students join with a code on any device.', unless: 'hub' },
-          { li: '**Try a manipulative:** fraction tiles, base ten blocks, geoboards and more. 18 tools and 300 K-8 tasks, each with a how-to video.', when: 'tools' },
+          // update (2 Dec 2026): a how-to video per tool (not per task); in the Hub, Start with my class puts the tool on
+          // every desk (docs/decisions.md "Hub: Start with my class"), so no separate page to show it to the class.
+          { li: '**Try a manipulative:** fraction tiles, base ten blocks, geoboards and more. 18 tools, each with a how-to video, and 300 K-8 tasks.', when: 'tools', unless: 'hub' },
+          { li: '**Try a manipulative:** fraction tiles, base ten blocks, geoboards and more: 18 tools, each with a how-to video, and 300 K-8 tasks. Open one in the Hub and tap Start with my class to put it on every desk.', when: ['tools', 'hub'] },
           { li: "**Ask Oomba:** tell it what you're teaching. It plans your day, makes a worksheet in Figures or sets up a math board, and you confirm anything that matters.", when: 'chat' },
         ] },
         { p: CLASSROOM, when: 'classroom' },
         // update (Nov 2026): was /build (the Builder's own page); the steps above are /teach/make's. With the Hub: My
         // classes, where each class opens on its Hub.
         { cta: { label: 'Open my classes →', path: '/teach' }, when: 'hub' },
-        { cta: { label: 'Build my first lesson →', path: '/teach/make' }, unless: 'hub' },
+        // update (2 Dec 2026): "activity", not "lesson" (docs/decisions.md "Teachers say activities (30 Nov 2026)").
+        { cta: { label: 'Build my first activity →', path: '/teach/make' }, unless: 'hub' },
         // update (30 Nov): the Manipulatives and Figures are free for every teacher (docs/decisions.md "Manipulatives
         // and Figures free for every teacher (29 Nov)"), under Teaching tools in the teacher's top bar.
         { p: 'The Manipulatives and Figures are free for every teacher, under **Teaching tools** in your top bar. Figures makes worksheets and tests from figures drawn to scale, with the answers worked out.', when: 'tools' },
-        { p: 'Every class also gets the Classroom Dashboard, free: timers, your schedule, class jobs and points for the projector.' },
+        // update (2 Dec 2026): the Class screen by its name (a class's tab, next to Overview and the Hub).
+        { p: 'Every class also gets the Class screen, free: a class dashboard for the projector, with timers, your schedule, class jobs and points.' },
         { tour: TOUR },
         { p: 'Questions? Just reply, it comes straight to me. For anything time-sensitive, email Greg@oomba.ai.' },
       ],
@@ -95,10 +100,13 @@ export default {
         { p: "Make a class, then share its join code or type your students' names to print login cards. It works on Chromebooks, iPads and phones, right in the browser." },
         { p: CLASSROOM, when: 'classroom' },
         // update (Nov 2026): every class has a Class dashboard (no plan needed); these are four of its widgets.
-        { p: 'Every class also comes with a Class dashboard for your board, with a timer, your schedule, class jobs and points.' },
+        { p: 'Every class also comes with the Class screen, a class dashboard for your board, with a timer, your schedule, class jobs and points.' },
         // accuracy: the approved "It's the moment most teachers tell us the room lights up" is a claim we can't back yet.
         // update (Nov 2026): "host a lesson live" (the owner's naming) for "try a live game".
-        { p: "Then host a lesson live tomorrow as a 5-minute warm-up. It's often the moment the room lights up." },
+        // update (2 Dec 2026): "activity", not "lesson"; live activities start in the class's Hub (docs/decisions.md
+        // "Live games start in the Hub"), where the class's students join from their desks.
+        { p: "Then start a live activity from your class's Hub tomorrow as a 5-minute warm-up. Students join from their desks, and it's often the moment the room lights up.", when: 'hub' },
+        { p: "Then host a live activity tomorrow as a 5-minute warm-up. It's often the moment the room lights up.", unless: 'hub' },
         { cta: { label: 'Set up my class →', path: '/teach' } },
         { tour: TOUR },
       ],
@@ -107,7 +115,7 @@ export default {
       // update (Nov 2026): was "3 ways teachers are using Oomba this week", a claim about what teachers do that we
       // have no numbers behind; and its preview named student-built games, which this email no longer leads with.
       subject: '3 easy wins for your week',
-      preview: 'A live warm-up, a hands-on lesson and a story to share.',
+      preview: 'A live warm-up, a hands-on activity and a story to share.',
       sign: 'short',
       blocks: [
         { p: 'Here are three easy wins for your week:' },
@@ -116,7 +124,9 @@ export default {
           "**Monday warm-up:** paste last week's notes into a new activity and host it live. Retrieval practice that feels like play.",
           // update (Nov 2026): the teaching tools come first since "Focus: teaching tools first". Live rooms: each
           // student works on their own board while the teacher watches.
-          { li: '**Hands-on math:** open the Manipulatives from Teaching tools. Put a board on the screen, or start a live room where every student works on their own board.', when: 'tools' },
+          // update (2 Dec 2026): with the Hub, a tool goes to the class from the Hub's board (Start with my class).
+          { li: '**Hands-on math:** open the Manipulatives from Teaching tools. Put a board on the screen, or start a live room where every student works on their own board.', when: 'tools', unless: 'hub' },
+          { li: "**Hands-on math:** open a manipulative in your class's Hub and tap Start with my class. Every student works on their own board while you watch.", when: ['tools', 'hub'] },
           // update (Nov 2026): without the tools, the Builder's review game. "Paste your unit's key ideas" stays true
           // (the Builder's lesson step takes a file or a description); the games are plain classroom formats now.
           { li: "**Review day:** add your unit's notes in Build activities and make a review activity for the board, like a quiz, bingo or a memory match.", unless: 'tools' },
@@ -148,7 +158,7 @@ export default {
         { p: "To keep the Teacher plan's extras (the Oomba chat and more Builder messages a day for you and your classes), add a card and stay on the plan.", when: 'chat' },
         { p: "To keep the Teacher plan's extras, like more Builder messages a day for you and your classes, add a card and stay on the plan.", unless: 'chat' },
         { p: 'The Manipulatives and Figures stay free for every teacher.', when: 'tools' },
-        { p: "It's one yearly price for unlimited students, with no per-student fees. Your classes, the lessons you've made and your students' progress stay either way." },
+        { p: "It's one yearly price for unlimited students, with no per-student fees. Your classes, the activities you've made and your students' progress stay either way." },
         { p: "If your school would rather pay by invoice or purchase order, just reply and I'll set it up." },
         // update (Nov 2026): was "Keep my classes →" (they are kept anyway).
         { cta: { label: 'Keep the Teacher plan →', path: '/me/settings#teacher-plan' } },
@@ -160,7 +170,7 @@ export default {
       preview: 'Pick up right where you left off, anytime.',
       sign: 'short',
       blocks: [
-        { p: "Your Oomba trial has ended. Nothing was charged. Your classes and lessons are saved, so if you come back, everything's right where you left it." },
+        { p: "Your Oomba trial has ended. Nothing was charged. Your classes and activities are saved, so if you come back, everything's right where you left it." },
         // update (Nov 2026): what stops, and that students are never cut off ("Students never pay": an assigned Figure
         // step and a running Manipulatives room keep working when the plan lapses).
         // update (30 Nov): the Manipulatives and Figures are free for every teacher, so they stay open.
@@ -172,14 +182,15 @@ export default {
         { p: 'And if something got in the way, reply and tell me. I read every message.' },
       ],
     },
-    // update (Nov 2026): "games" became "lessons" in #4, #5 and the thank-you (the owner's naming).
+    // update (Nov 2026): "games" became "lessons" in #4, #5 and the thank-you (the owner's naming); update (2 Dec 2026):
+    // "activities" since docs/decisions.md "Teachers say activities (30 Nov 2026)".
     // On conversion the sequence stops and this goes instead (the owner's brief: "a short thank-you"; new copy).
     thanks: {
       subject: "You're all set!",
       preview: 'Thanks for staying with Oomba Academy.',
       sign: 'short',
       blocks: [
-        { p: "Thank you for staying with Oomba Academy! You're on the Teacher plan now, and your classes, lessons and students' progress carry on just as they are." },
+        { p: "Thank you for staying with Oomba Academy! You're on the Teacher plan now, and your classes, activities and students' progress carry on just as they are." },
         { p: "If there's anything you'd like to see in Oomba, or anything that gets in your way, just reply. It comes straight to me." },
         { cta: { label: 'Go to my classes →', path: '/teach' } },
       ],

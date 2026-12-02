@@ -20617,3 +20617,33 @@ The words "printed passage" went from the tool's lead, the passage text label (n
 it"), the run how-to and the chat's FLUENCY_LINE, in every locale. Nothing else changes: no audio is kept, the student
 still sees no menus and no chat.
 
+## Welcome messages: today's app, and a saved default follows the new one (2 Dec 2026)
+
+The owner: the automatic welcome new users get is outdated. A student was sent the kids' text of 8 Nov ("Play: lots of
+free games ... math racing", "tap Build, tell the AI your game idea", "try a course like Number Quest, CS Quest or
+Cyber Defenders"), although the code's default had been rewritten three times since.
+- **Why the old text went out.** The Team inbox's welcome panel shows the current text in its box and Save stores the
+  whole box, so switching a welcome on or off, or saving it untouched, froze that day's default as the admin's "own"
+  text, and an admin-saved text wins over the default. Now (`services/team.js` isDefaultText, FORMER_DEFAULTS) a saved
+  text that is word for word a default (today's, or one of the former ones of 8, 17, 26, 27 and 30 Nov, kept as short
+  hashes of the text with white space collapsed) counts as the default and follows it; Save stores only on/off when the
+  box holds a default; the admin's own words are kept and marked "Your own text" on the panel, with **Use the default
+  text** to go back. Messages already sent are not changed (each is its own stored message).
+- **Kids and students** (`DEFAULT_WELCOME`): their bars are Home, Study tools and Me ("Students: Home, Study tools, Me
+  (30 Nov)"), so no "tap Learn" or "tap Build": Play activities and Read stories on Home, Build an activity in Study
+  tools, To do and My desk on Home, and live activities joined from the desk. Castle Clash is named for the chess
+  puzzles. Still no price, plan or chat; "write back here, I read every message" stays (kids can reply to the team).
+- **Parents**: the same places for their child (Home, Study tools); the Family page and safety lines unchanged.
+- **Teachers**: activity, lesson plan and worksheet ("Teachers say activities (30 Nov 2026)"), a live activity started
+  from the Hub with students joining from their desks ("Live games start in the Hub"), a manipulative's Start with my
+  class ("Hub: Start with my class"), the Class screen by its tab name (not "Classroom Dashboard"), one how-to video
+  per tool (the old line read as one per task), and the Oomba chat only as "part of the Teacher plan" (CLAUDE.md;
+  `companion-settings.js companionFor`). The demo offer and Greg@oomba.ai stay (the owner's request).
+- **The trial emails** (`server/emails/trial-en.js`, English only): "lesson" for an activity became "activity" (#1's
+  button for a teacher without the Hub, #2, #3's preview, #4, #5 and the thank-you); #2's live warm-up starts from the
+  class's Hub for a teacher who has it; #3's hands-on math line, with the Hub, says Start with my class; the Class
+  screen by its name; the manipulative line as in the teachers' welcome, plus Start with my class with the Hub.
+- The team welcomes and trial emails exist only in English (no locale files); none of them names reading fluency. No
+  Builder or Oomba chat guidance describes these messages, and no watched file changed.
+- Tests: tests/unit/team-welcome.test.js (the texts; the 8 Nov kids' text saved with Windows line ends gives today's
+  default to a new kid; saving the default stores no text; own words kept; Use the default text), trial-emails.test.js.
