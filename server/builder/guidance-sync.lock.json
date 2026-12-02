@@ -1036,7 +1036,7 @@
    "public/js/reading-fluency-mic.js": "f1eeca1142f0ea5a",
    "public/js/reading-fluency-worker.js": "da18e52d989287fe",
    "public/js/reading-fluency-worklet.js": "e2288733e7f59eba",
-   "public/js/reading-fluency.js": "b8d1b45d139ccbbc",
+   "public/js/reading-fluency.js": "1be793c35cb65131",
    "server/routes/reading-fluency.js": "29b02877e6d7d863",
    "server/services/reading-fluency.js": "c5eabbf1ed560bb3"
   }
