@@ -6560,7 +6560,7 @@
         "oombaTitle": "Oomba nach dem Plan für heute fragen",
         "oombaText": "Sagen Sie Oomba, was Sie unterrichten. Oomba entwirft den Plan, und nichts kommt auf die Plätze, bevor Sie auf Diesen Plan nutzen tippen.",
         "goliveTitle": "Unterricht starten",
-        "goliveText": "Starten Sie den Unterricht hier mit „Unterricht starten“ in der Leiste unten. Auf geteilten Geräten gehen die Kinder zu /hr und tippen den Schnell-Anmeldecode ein: Tippen Sie in der Leiste auf „Anmeldecode“, um ihn zu zeigen."
+        "goliveText": "Tippen Sie unten in der Leiste auf „Unterricht starten“, um zu beginnen. Auf einem geteilten Gerät öffnen die Kinder {address} und tippen den Anmeldecode Ihrer Klasse ein. Tippen Sie in der Leiste auf „Anmeldecode“, um den Code auf dem Bildschirm zu zeigen."
       }
     },
     "homeroom-intro": {

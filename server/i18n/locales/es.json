@@ -6559,7 +6559,7 @@
         "oombaTitle": "Pide a Oomba el plan de hoy",
         "oombaText": "Cuéntale a Oomba lo que vas a enseñar. Prepara el plan, y nada llega a los pupitres hasta que tocas Usar este plan.",
         "goliveTitle": "Empezar la clase",
-        "goliveText": "Empieza la clase aquí con Empezar la clase en la barra de abajo. En dispositivos compartidos, los estudiantes van a /hr y escriben el código de acceso rápido: toca Código de acceso en la barra para mostrarlo."
+        "goliveText": "Toca Empezar la clase en la barra de abajo para empezar. En un dispositivo compartido, los estudiantes abren {address} y escriben el código de acceso de tu clase. Toca Código de acceso en la barra para mostrar el código en pantalla."
       }
     },
     "homeroom-intro": {
