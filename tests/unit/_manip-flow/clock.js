@@ -7,8 +7,17 @@ const toMin = c => ((Math.round(+c.h) % 12) + 12) % 12 * 60 + Math.round(+c.m);
 const clocks = b => b.objects.filter(o => o.k === 'clock');
 const mod = x => ((x % 720) + 720) % 720;
 const tap = async (ui, id, act, n) => { for (let i = 0; i < n; i++) { await ui.scope.locator(`#mp-content .mp-obj[data-oid="${id}"] [data-act="${act}"]`).click(); await wait(ui, 50); } };
-/** Move a clock on by d minutes (a multiple of 5) with its buttons. */
-const forward = async (ui, id, d) => { await tap(ui, id, 'hour', Math.floor(d / 60)); await tap(ui, id, 'min5', (d % 60) / 5); };
+/** The time a clock shows, in minutes past 12, from its face's label ("Clock showing 10:20", what a screen reader says). */
+const shows = async (ui, id) => { const m = /showing (\d+):(\d\d)/.exec(await ui.scope.locator(`#mp-content .mp-obj[data-oid="${id}"] svg[data-clock]`).getAttribute('aria-label')); return m ? mod(+m[1] * 60 + +m[2]) : null; };
+/** Move a clock on by d minutes (a multiple of 5) with its buttons; then look at it, as a student would, and tap again
+ *  if a tap was lost (a tap that lands while the board redraws, under load, does nothing). */
+async function forward(ui, id, d) {
+  const goal = mod((await shows(ui, id)) + d);
+  for (let i = 0, left = d; i < 4 && left; i++) {
+    await tap(ui, id, 'hour', Math.floor(left / 60)); await tap(ui, id, 'min5', (left % 60) / 5);
+    left = mod(goal - (await shows(ui, id)));
+  }
+}
 /** Drag the minute hand back k minutes from minute m0, a minute at a time. */
 async function dragBack(ui, id, m0, k) {
   const b = await ui.scope.locator(`#mp-content .mp-obj[data-oid="${id}"] svg[data-clock]`).boundingBox();
