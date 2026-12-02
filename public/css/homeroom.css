@@ -402,6 +402,9 @@ body:has(.hr-tour) .hr-morewrap .rm-menu{z-index:2420}
   .hr-top .hr-grow{display:none}
   .hr-mini{display:none}
 }
+/* a phone held sideways: no map in the corner either (it would cover half the short board, and the selection's
+   toolbar; docs/decisions.md "Hub: the selection's toolbar clear of the dock") */
+@media (max-height:520px) and (orientation:landscape){.hr-mini{display:none}}
 
 /* ---- live class (step 1b): the Live dot, Everyone to Homeroom / Bring everyone to me, Pause screens, End class */
 .hr-livedot{display:inline-flex;align-items:center;gap:6px;font-weight:800;color:var(--ok);white-space:nowrap}

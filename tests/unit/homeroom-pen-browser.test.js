@@ -294,6 +294,43 @@ test('a phone at 14%: a tap near a thin board line selects it; a drag moves it; 
   await ctx.close();
 });
 
+test('a phone held sideways: the class bar is one row; the selection\'s toolbar is never under the dock, its Delete takes the line', { timeout: 150000 }, async t => {
+  if (skip) return t.skip(skip);
+  const chromium = browsers.find(b => b.name === 'chromium'); if (!chromium) return t.skip('needs Chromium');
+  H.saveArea(teacher, cls, { __ann: { notes: [], texts: [], strokes: [] }, shapes: [], ink: [{ id: 'k3', c: '#D6457A', pts: [{ x: 2050, y: 40 }, { x: 2050, y: 340 }, { x: 2050, y: 640 }] }] });
+  const { ctx, page, errors } = await board(chromium.browser, { viewport: { width: 844, height: 390 }, isMobile: true, hasTouch: true });
+  // the class bar: the switcher and the tabs on one row, so the board keeps its height
+  const bar = await box(page, '#cv-bar'), bd = await box(page, '#hr-board');
+  assert.ok(bar.height <= 64, `the class bar is one row (${bar.height}px)`);
+  assert.ok(bd.height >= 250, `the board keeps its height (${bd.height}px)`);
+  // (then the bar's two rows, as fit() gives it when a class's buttons do not fit beside the tabs: the shortest board)
+  await page.evaluate(() => { document.getElementById('cv-bar').style.minHeight = '119px'; });
+  await page.waitForTimeout(400);
+  assert.ok((await box(page, '#hr-board')).height < 220, 'a short board');
+  const pct = async () => parseFloat(await page.locator('#hr-zoom .rm-pct').textContent());
+  for (let i = 0; i < 12 && (await pct()) > 14; i++) { await page.locator('[data-hr="zout"]').tap(); await page.waitForTimeout(120); }
+  // (a line down from the top of the short board, beside the area: no room for the toolbar above it, and just below
+  // it is the dock)
+  await page.keyboard.press('Control+a');
+  await page.waitForSelector('#hr-seltools:not([hidden]) [data-hrsel="delete"]');
+  await page.waitForTimeout(200);
+  const m = await page.evaluate(() => {
+    const r = e => { const b = e.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom }; };
+    const del = document.querySelector('#hr-seltools [data-hrsel="delete"]'), d = del.getBoundingClientRect();
+    const top = document.elementFromPoint(d.left + d.width / 2, d.top + d.height / 2);
+    return { tools: r(document.getElementById('hr-seltools')), dock: r(document.getElementById('hr-dock')), board: r(document.getElementById('hr-board')), delOnTop: !!top && !!top.closest('#hr-seltools') };
+  });
+  const apart = (a, b) => a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;
+  assert.ok(apart(m.tools, m.dock), `the toolbar is clear of the dock ${JSON.stringify([m.tools, m.dock])}`);
+  assert.ok(m.tools.top >= m.board.top - 0.5 && m.tools.bottom <= m.board.bottom + 0.5, 'inside the board');
+  assert.ok(m.delOnTop, 'nothing covers Delete');
+  await shot(page, 'landscape-ink-selected');
+  await page.locator('#hr-seltools [data-hrsel="delete"]').tap();
+  await until(() => !(area().ink || []).length, 'deleted and saved');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
 test('a laptop: a click near a board line selects it; Delete key takes it; the area\'s own lines and shapes as before', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   const chromium = browsers.find(b => b.name === 'chromium'); if (!chromium) return t.skip('needs Chromium');
