@@ -20678,3 +20678,26 @@ Also: no two passages share a page now (two fables passages had overlapped, so o
 Guided Reading Y with one starter instead of two; the build reports it. The names starters (v2) never reached staging
 or production, so they were replaced in place rather than retired.
 
+
+## Reading fluency: a promo video (2 Dec 2026)
+
+A short promo of the Reading fluency tool, made the way the Hub promo is (`scripts/hub-promo.mjs`):
+`scripts/fluency-promo.mjs` films the real /teach/reading-fluency on a throwaway in-memory database with
+READING_FLUENCY on and cuts it on the bars of the original synthesized track (`scripts/demo-video/compose-music.py`, ours,
+so no media credit). Output: `public/video/oomba-reading-fluency.mp4`, `-poster.jpg` and `.en.vtt`. Not on any page yet:
+the owner approves placement first.
+- **The story.** It opens on the payoff (the review's numbers, then the words-correct-per-minute chart over six
+  readings), then: pick a class, a student and a starter (the list by level, the student's level Suggested), hand over
+  (Start, the passage in large type while it records, Done), the AI's marks and note (a substitution, an omission, a
+  self-correction), a tap corrects one, Save, Try next, the four scales (the level said again without reading again),
+  the privacy line, the end card. No voice-over; the headlines are also the captions.
+- **What is stood in.** Made-up names only (Ms. Okafor, Juniper Hill Demo School, students by their Oomba names). No
+  microphone, speech model or AI: the page's own test hooks (`globalThis.__rfTest`, as
+  tests/unit/reading-fluency-browser.test.js) give a microphone that "records" for the reading's length and a speech
+  model that "hears" the passage with four slips; the AI's marks and note come from `hooks.create` in
+  services/reading-fluency.js. The level bar under Recording moves on a stand-in level. Five earlier readings
+  (September to November, starters L to N) are seeded as rows so the chart is the tool's own.
+- **Shown, not changed.** A native select's menu is not drawn in a headless capture, so while the teacher picks, the
+  same select is shown open as a list for a moment. The chart's line is drawn in once for the opening (a clip on its
+  SVG). Words on screen keep "every level is an estimate", and the video never says a student uses it alone: the
+  teacher runs it and hands the device over.
