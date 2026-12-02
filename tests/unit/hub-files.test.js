@@ -168,3 +168,25 @@ test('deleting the account takes the teacher\'s files with it', async () => {
   assert.equal(q.get("SELECT COUNT(*) n FROM dash_pictures WHERE owner_id=?", t.id).n, 0);
   assert.equal(fs.existsSync(D.hubFile(a.file.id)), false);
 });
+
+test('files on the board: the class\'s teachers place, move, resize and page them; only the owner\'s own files; Remove takes them off', async () => {
+  const { file } = await (await upload(lane, A, PDF, 'Board.pdf')).json();
+  const add = await post(lane, `/api/homeroom/${A.id}/board-files`, { action: 'add', fileId: file.id, x: 100, y: 200, w: 50, h: 9000 });
+  assert.equal(add.status, 200, await add.clone().text());
+  const a = await add.json(), o = a.files.find(x => x.id === a.id);
+  assert.equal(o.fid, file.id); assert.equal(o.w, HF.MIN_W, 'never smaller than the least size'); assert.equal(o.h, HF.MAX_SIDE, 'never bigger than the most');
+  assert.equal(o.title, 'Board.pdf'); assert.equal(o.mine, true);
+  const set = await (await post(lane, `/api/homeroom/${A.id}/board-files`, { action: 'set', id: a.id, x: 300, y: 50, w: 640, h: 480, page: 3 })).json();
+  assert.deepEqual((({ x, y, w, h, page }) => ({ x, y, w, h, page }))(set.files[0]), { x: 300, y: 50, w: 640, h: 480, page: 3 });
+  // another class's teacher and a student: no; a co-teacher sees it on the board, not theirs to open
+  assert.equal((await post(other, `/api/homeroom/${B.id}/board-files`, { action: 'add', fileId: file.id })).status, 404, 'not their file');
+  assert.equal((await post(kid, `/api/homeroom/${A.id}/board-files`, { action: 'add', fileId: file.id })).status, 404);
+  assert.equal(HF.boardOf(other, S.getClass(A.id)).find(x => x.id === a.id).mine, false);
+  // taken off the board: the file stays in its owner's files
+  const b2 = await (await post(lane, `/api/homeroom/${A.id}/board-files`, { action: 'add', fileId: file.id, x: 0, y: 0 })).json();
+  assert.equal((await post(lane, `/api/homeroom/${A.id}/board-files`, { action: 'remove', id: b2.id })).status, 200);
+  assert.ok(HF.fileOf(file.id));
+  // Remove (the file itself): off every board
+  assert.equal((await post(lane, `/api/homeroom/${A.id}/files/${file.id}`, { action: 'remove' })).status, 200);
+  assert.equal(HF.boardOf(lane, S.getClass(A.id)).filter(x => x.fid === file.id).length, 0, 'off the board');
+});

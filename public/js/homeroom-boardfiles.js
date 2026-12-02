@@ -1,0 +1,231 @@
+// Hub: files on the board (docs/decisions.md "Hub: files on the board (2 Dec 2026)"; server: services/hub-files.js
+// setBoard). The owner: "When you add pdfs or ppts or other docs to the hub you should be able to add them anywhere to
+// the hub, zoom in, and navigate the doc." A file dropped on the Hub lands where it was dropped; Upload from your
+// computer and My library put it in the middle of what is in view. On the board it is an object of its own layer, over
+// the board's world and moved and zoomed with it (homeroom.js applyView):
+//   - its bar: the title, Back / "2 / 12" / Next (a PDF), Show on class screen, Zoom to this file, Take off the board;
+//     drag the bar to move it, pull a corner or an edge to resize it;
+//   - tapped, it is selected: the arrow keys turn its pages; a swipe on its page turns them on a touch screen; a Word
+//     file scrolls inside it;
+//   - a PDF's page is drawn again at the board's zoom (x devicePixelRatio, capped: hub-file-view.js), so it is crisp at
+//     200%; on a phone, zoomed far out, its bar keeps a size a finger can use;
+//   - where it is, its size and its page are saved with the class's board (POST /api/homeroom/:id/board-files).
+// The file itself still opens only for its owner (another teacher of the class sees its name and "only the teacher who
+// added it can open it"); the class screen is the same Show on class screen as before (homeroom-present.js).
+import { t, esc, api, toast } from '/js/app.js';
+import { iconHtml } from '/js/icons.js';
+import { drawFile, fileUrl, warmPdf } from '/js/hub-file-view.js';
+import { stepPage } from '/js/dash-pdf.js';
+
+const tf = (k, v) => t(`js.homeroom-files.${k}`, v);
+const ICON = { pdf: '📄', image: '🖼️', docx: '📝' };
+const MIN = { w: 160, h: 120 };
+
+/**
+ * ctx: { board (the board's element), view() ({ x, y, z }), toWorld(cx, cy), size() ({ w, h } of the board's box),
+ * classId, items (the page's boardFiles), present (the page's), focus(rect) (zoom the board to a rect, board pixels),
+ * openBig(file, page) (the file viewer over the board: homeroom-files.js, with Add to my library and Remove) }
+ * -> { place(file, at?), zoomed(), has(fid), sync(list) }
+ */
+export function boardFiles(ctx) {
+  const S = { list: (ctx.items || []).map(o => ({ ...o })), pages: new Map(), sel: null, showing: ctx.present && ctx.present.file ? ctx.present.file : null, z: 0, timer: new Map() };
+  const base = `/api/homeroom/${encodeURIComponent(ctx.classId)}`;
+  const layer = document.createElement('div');
+  layer.className = 'hr-bflayer'; layer.id = 'hr-bflayer';
+  ctx.board.appendChild(layer);
+  const byId = id => S.list.find(o => o.id === id) || null;
+  const elOf = id => layer.querySelector(`.hr-bf[data-bf="${CSS.escape(id)}"]`);
+
+  // ---------------------------------------------------------------- drawing
+  const barHtml = o => {
+    const pdf = o.kind === 'pdf' && !o.gone && o.mine, n = S.pages.get(o.id) || 0, on = S.showing === o.fid;
+    const b = (k, ic, label, dis = false, pressed = null) => `<button type="button" class="hr-bfb" data-bfa="${k}" aria-label="${esc(label)}" title="${esc(label)}"${dis ? ' disabled' : ''}${pressed === null ? '' : ` aria-pressed="${pressed}"`}>${ic}</button>`;
+    return `<span class="hr-bft">${iconHtml(o.gone ? '⚠️' : ICON[o.kind] || '📄', { size: 16 })}<b dir="auto">${esc(o.gone ? tf('gone') : o.title || '')}</b></span>
+      ${pdf ? `${b('prev', '<span class="flip" aria-hidden="true">←</span>', tf('prevPage'), o.page <= 1)}<span class="hr-bfpage" aria-live="polite">${n ? esc(`${o.page} / ${n}`) : ''}</span>${b('next', '<span class="flip" aria-hidden="true">→</span>', tf('nextPage'), !!n && o.page >= n)}` : ''}
+      ${!o.gone && o.mine ? b('screen', iconHtml('📺', { size: 16 }), tf(on ? 'stopScreen' : 'showScreen'), false, on) : ''}
+      ${!o.gone && o.mine ? b('big', iconHtml('⛶', { size: 16 }), tf('openBig')) : ''}${b('focus', iconHtml('🔍', { size: 16 }), tf('focus'))}${b('off', iconHtml('✕', { size: 16 }), tf('offBoard'))}`;
+  };
+  function frame(o) {
+    let el = elOf(o.id);
+    if (!el) {
+      el = document.createElement('div'); el.className = 'hr-bf'; el.dataset.bf = o.id; el.setAttribute('role', 'group'); el.tabIndex = 0;
+      el.innerHTML = `<div class="hr-bfbar" role="toolbar"></div><div class="hr-bfbox" data-bfbox></div>${['n', 's', 'e', 'w', 'ne', 'nw', 'se', 'sw'].map(h => `<span class="hr-bfh hr-bfh-${h}" data-bfh="${h}" aria-hidden="true"></span>`).join('')}`;
+      layer.appendChild(el);
+    }
+    el.setAttribute('aria-label', o.gone ? tf('gone') : o.title || '');
+    el.style.left = `${o.x}px`; el.style.top = `${o.y}px`; el.style.width = `${o.w}px`; el.style.height = `${o.h}px`;
+    el.classList.toggle('on', S.sel === o.id); el.classList.toggle('showing', !o.gone && S.showing === o.fid);
+    el.querySelector('.hr-bfbar').innerHTML = barHtml(o);
+    requestAnimationFrame(fitBars);
+    return el;
+  }
+  async function draw(o) {
+    const el = frame(o), box = el.querySelector('[data-bfbox]');
+    if (o.gone) { box.innerHTML = `<p class="hr-bfnote">${esc(tf('gone'))}</p>`; return; }
+    if (!o.mine) { box.innerHTML = `<p class="hr-bfnote">${iconHtml(ICON[o.kind] || '📄', { size: 28 })}<span>${esc(tf('notYours'))}</span></p>`; return; }
+    try {
+      const r = await drawFile(box, { kind: o.kind, url: fileUrl(ctx.classId, o.fid), page: o.page, title: o.title, scale: zoom() });
+      if (r && r.pages && S.pages.get(o.id) !== r.pages) { S.pages.set(o.id, r.pages); frame(o); }
+    } catch { box.innerHTML = `<p class="hr-bfnote">${esc(tf('cantDraw'))}</p>`; }
+  }
+  const zoom = () => { const z = ctx.view().z || 1; return Math.round(z * 4) / 4 || 0.25; };
+  function renderAll() {
+    for (const el of [...layer.querySelectorAll('.hr-bf')]) if (!byId(el.dataset.bf)) el.remove();
+    for (const o of S.list) draw(o);
+    zoomed();
+  }
+
+  // ---------------------------------------------------------------- the board's view (moved and zoomed with it)
+  /** The board moved or zoomed: the layer follows; a PDF page is drawn again once the zoom settles at a new step; on a
+   *  phone far out, the bars and handles keep a size a finger can use. */
+  function zoomed() {
+    const v = ctx.view();
+    layer.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.z})`;
+    layer.style.setProperty('--bfk', String(Math.min(8, Math.max(1, 1 / (v.z || 1)))));
+    fitBars();
+    const z = zoom();
+    if (z !== S.z) {
+      const first = !S.z; S.z = z;
+      if (!first) { clearTimeout(S.zt); S.zt = setTimeout(() => { for (const o of S.list) if (o.kind === 'pdf' && o.mine && !o.gone) draw(o); }, 250); }
+    }
+  }
+
+  /** Each bar wholly on the board: no bigger than the board is wide, and slid back in from either edge. */
+  function fitBars() {
+    const z = ctx.view().z || 1, br = ctx.board.getBoundingClientRect(), k0 = Math.min(8, Math.max(1, 1 / z));
+    for (const el of layer.querySelectorAll('.hr-bf')) {
+      const bar = el.querySelector('.hr-bfbar'); if (!bar) continue;
+      bar.style.left = '0px';
+      const natural = bar.offsetWidth * z, k = Math.max(Math.min(1, k0), Math.min(k0, (br.width - 12) / (natural || 1)));
+      bar.style.setProperty('--bfk', String(k));
+      const r = bar.getBoundingClientRect();
+      const shift = r.right > br.right - 6 ? r.right - (br.right - 6) : r.left < br.left + 6 ? r.left - (br.left + 6) : 0;
+      if (shift) bar.style.left = `${-shift / z}px`;
+    }
+  }
+
+  // ---------------------------------------------------------------- saving
+  // (changes close together go as one: a page turned and a move right after are both kept)
+  const pending = new Map();
+  function save(o, fields) {
+    clearTimeout(S.timer.get(o.id));
+    pending.set(o.id, { ...(pending.get(o.id) || {}), ...fields });
+    S.timer.set(o.id, setTimeout(async () => {
+      const body = pending.get(o.id) || {}; pending.delete(o.id);
+      try { await api(`${base}/board-files`, { method: 'POST', body: { action: 'set', id: o.id, ...body } }); } catch (e) { toast(e.message, { bad: true }); }
+    }, 350));
+  }
+  /** Put one of my files on the board (at: a point on the screen, else the middle of what is in view). */
+  async function place(file, at = null) {
+    if (!file || !file.id) return;
+    const v = ctx.view(), s = ctx.size(), w = 480, h = file.kind === 'image' ? 360 : file.kind === 'docx' ? 560 : 340;
+    // (dropped on the board: there; dropped elsewhere on the Hub, such as on the drawer, or picked: the middle of the view)
+    const br = ctx.board.getBoundingClientRect(), onIt = at && at.cx >= br.left && at.cx <= br.right && at.cy >= br.top && at.cy <= br.bottom;
+    const p = onIt ? ctx.toWorld(at.cx, at.cy) : { x: (s.w / 2 - v.x) / v.z, y: (s.h / 2 - v.y) / v.z };
+    try {
+      const r = await api(`${base}/board-files`, { method: 'POST', body: { action: 'add', fileId: file.id, x: Math.round(p.x - w / 2), y: Math.round(p.y - 24), w, h } });
+      S.list = r.files; S.sel = r.id; renderAll();
+      elOf(r.id)?.focus({ preventScroll: true });
+      toast(tf('moveHint'));
+    } catch (e) { toast(e.message, { bad: true }); }
+  }
+  async function off(o) {
+    try { const r = await api(`${base}/board-files`, { method: 'POST', body: { action: 'remove', id: o.id } }); if (S.showing === o.fid && !r.files.some(x => x.fid === o.fid)) await present({ stop: true }); S.list = r.files; if (S.sel === o.id) S.sel = null; renderAll(); } catch (e) { toast(e.message, { bad: true }); }
+  }
+  async function present(body) {
+    try { await api(`${base}/present`, { method: 'POST', body }); return true; } catch (e) { toast(e.message, { bad: true }); return false; }
+  }
+  function turn(o, step) {
+    const n = S.pages.get(o.id) || 0; if (o.kind !== 'pdf' || !n) return;
+    const p = stepPage(o.page, step, n); if (p === o.page) return;
+    o.page = p; draw(o); save(o, { page: p });
+    if (S.showing === o.fid) present({ fileId: o.fid, page: p });
+  }
+
+  // ---------------------------------------------------------------- moving, resizing, selecting
+  let drag = null;
+  layer.addEventListener('pointerdown', e => {
+    const el = e.target.closest('.hr-bf'); if (!el) return;
+    const o = byId(el.dataset.bf); if (!o) return;
+    e.stopPropagation();   // never the board's pan or selection under it
+    // (focused without scrolling: the board clips its world, and a focused object would otherwise scroll it into view)
+    if (!e.target.closest('button')) { e.preventDefault(); el.focus({ preventScroll: true }); }
+    if (ctx.board.scrollLeft || ctx.board.scrollTop) { ctx.board.scrollLeft = 0; ctx.board.scrollTop = 0; }
+    if (S.sel !== o.id) { S.sel = o.id; for (const x of layer.querySelectorAll('.hr-bf')) x.classList.toggle('on', x.dataset.bf === o.id); }
+    if (e.target.closest('button')) return;
+    const h = e.target.closest('[data-bfh]'), onBar = e.target.closest('.hr-bfbar');
+    if (!h && !onBar) {
+      // a swipe on the page turns it (a touch screen); a Word file scrolls inside
+      if (e.pointerType === 'touch' && o.kind === 'pdf') drag = { swipe: true, o, x0: e.clientX, y0: e.clientY };
+      return;
+    }
+    e.preventDefault();
+    drag = { o, el, h: h ? h.dataset.bfh : null, x0: e.clientX, y0: e.clientY, b: { x: o.x, y: o.y, w: o.w, h: o.h }, id: e.pointerId };
+    try { el.setPointerCapture(e.pointerId); } catch { /* not this pointer */ }
+  });
+  // (the moves and the release of a drag that started on a file are the file's: never the board's pan or tools under it)
+  const onMove = e => {
+    if (!drag || drag.swipe) return;
+    const z = ctx.view().z || 1, dx = (e.clientX - drag.x0) / z, dy = (e.clientY - drag.y0) / z, b = drag.b, o = drag.o;
+    if (!drag.h) { o.x = Math.round(b.x + dx); o.y = Math.round(b.y + dy); }
+    else {
+      let { x, y, w, h } = b;
+      if (drag.h.includes('e')) w = Math.max(MIN.w, b.w + dx);
+      if (drag.h.includes('s')) h = Math.max(MIN.h, b.h + dy);
+      if (drag.h.includes('w')) { w = Math.max(MIN.w, b.w - dx); x = b.x + b.w - w; }
+      if (drag.h.includes('n')) { h = Math.max(MIN.h, b.h - dy); y = b.y + b.h - h; }
+      if (e.shiftKey && drag.h.length === 2) { const k = Math.max(w / b.w, h / b.h); w = b.w * k; h = b.h * k; if (drag.h.includes('w')) x = b.x + b.w - w; if (drag.h.includes('n')) y = b.y + b.h - h; }
+      Object.assign(o, { x: Math.round(x), y: Math.round(y), w: Math.round(w), h: Math.round(h) });
+    }
+    frame(o);
+  };
+  const release = e => {
+    if (!drag) return;
+    const d = drag; drag = null;
+    if (d.swipe) { const dx = e.clientX - d.x0, dy = e.clientY - d.y0; if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) turn(d.o, dx < 0 ? 1 : -1); return; }
+    const o = d.o, b = d.b;
+    if (o.x === b.x && o.y === b.y && o.w === b.w && o.h === b.h) return;
+    if (d.h && (o.w !== b.w || o.h !== b.h)) draw(o);   // a new size: drawn again to fit
+    save(o, { x: o.x, y: o.y, w: o.w, h: o.h });
+  };
+  // (handled here, on the layer, and never passed on to the board's pan or tools under it; a release outside the page
+  // still ends the drag)
+  layer.addEventListener('pointermove', e => { if (drag || e.target.closest('.hr-bf')) { e.stopPropagation(); onMove(e); } });
+  for (const k of ['pointerup', 'pointercancel']) layer.addEventListener(k, e => { if (drag || e.target.closest('.hr-bf')) { e.stopPropagation(); release(e); } });
+  window.addEventListener('pointerup', release); window.addEventListener('pointercancel', release);
+  layer.addEventListener('click', async e => {
+    const b = e.target.closest('[data-bfa]'); if (!b) return;
+    const o = byId(b.closest('.hr-bf').dataset.bf); if (!o) return;
+    const k = b.dataset.bfa;
+    if (k === 'next') turn(o, 1);
+    else if (k === 'prev') turn(o, -1);
+    else if (k === 'off') off(o);
+    else if (k === 'focus' && ctx.focus) ctx.focus({ x: o.x, y: o.y, w: o.w, h: o.h });
+    else if (k === 'big' && ctx.openBig) ctx.openBig({ id: o.fid, title: o.title, kind: o.kind, kept: !!o.kept }, o.page);
+    else if (k === 'screen') {
+      if (S.showing === o.fid) { if (await present({ stop: true })) S.showing = null; }
+      else if (await present({ fileId: o.fid, page: o.page })) { S.showing = o.fid; toast(tf('shown')); }
+      for (const x of S.list) frame(x);
+    }
+  });
+  // a tap elsewhere lets go; the arrow keys turn the selected file's pages (never the board's nudge while it is selected)
+  document.addEventListener('pointerdown', e => { if (S.sel && !e.target.closest('.hr-bf')) { S.sel = null; for (const x of layer.querySelectorAll('.hr-bf.on')) x.classList.remove('on'); } });
+  document.addEventListener('keydown', e => {
+    if (!S.sel || e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    const o = byId(S.sel); if (!o) return;
+    if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); e.stopImmediatePropagation(); turn(o, 1); }
+    else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); e.stopImmediatePropagation(); turn(o, -1); }
+    else if (e.key === 'Escape') { S.sel = null; frame(o); }
+  }, true);
+
+  if (S.list.some(o => o.kind === 'pdf')) warmPdf();
+  renderAll();
+  return {
+    place, zoomed,
+    has: fid => S.list.some(o => o.fid === fid),
+    /** The file shown on the class screen changed elsewhere (the file viewer): the bars follow. */
+    showing: fid => { S.showing = fid || null; for (const x of S.list) frame(x); },
+    /** A file removed (My library's Remove): its objects go (the server took them off already). */
+    dropFile: fid => { S.list = S.list.filter(o => o.fid !== fid); renderAll(); },
+  };
+}

@@ -7134,7 +7134,15 @@
       "remove": "Quitar",
       "removeTitle": "¿Quitar «{title}»?",
       "removeText": "Sale de Mi biblioteca en todas las clases y de la pantalla de la clase si se muestra allí. No se puede deshacer.",
-      "removed": "Se quitó «{title}»."
+      "removed": "Se quitó «{title}».",
+      "prevPage": "Página anterior",
+      "nextPage": "Página siguiente",
+      "focus": "Acercar a este archivo",
+      "offBoard": "Quitar de la pizarra",
+      "gone": "Este archivo se eliminó.",
+      "notYours": "Solo el docente que añadió este archivo puede abrirlo.",
+      "moveHint": "Arrastra la barra para moverlo y la esquina para cambiar su tamaño.",
+      "openBig": "Abrir en grande"
     }
   },
   "favorites": {
@@ -17790,7 +17798,8 @@
         "macro": "Ese archivo tiene macros, así que no se puede abrir aquí. Guárdalo como PDF (Archivo, Guardar como, PDF) y suelta el PDF aquí.",
         "tooMany": "Mi biblioteca está llena. Quita un archivo que ya no necesites y vuelve a intentarlo.",
         "keynote": "Guárdalo como PDF en Keynote (Archivo → Exportar a → PDF) y luego suéltalo aquí. Cada diapositiva conserva su aspecto.",
-        "odf": "Primero guárdalo como PDF (en LibreOffice: Archivo → Exportar como PDF) y luego suéltalo aquí."
+        "odf": "Primero guárdalo como PDF (en LibreOffice: Archivo → Exportar como PDF) y luego suéltalo aquí.",
+        "boardFull": "La pizarra ya tiene todos los archivos que caben. Quita uno primero."
       },
       "upload": "Subir desde tu computadora",
       "uploadHint": "O suelta un archivo en el Hub: los PDF, las imágenes y los archivos de Word se abren aquí.",

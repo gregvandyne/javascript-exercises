@@ -148,12 +148,13 @@ export const HELP = Object.freeze({
   // The Activities drawer (docs/decisions.md "Hub: the Lessons drawer is search only"): one search box, no filter chips
   // and no grade menu; it finds by name, subject, grade and kind, every word together.
   // A teacher's own files in the Hub (docs/decisions.md "Hub: open your own files (1 Dec 2026)").
-  'hub-files': { title: 'Open your own file (PDF, slides, Word, a picture) in the Hub', need: 'class', when: 'hub', steps: [
+  'hub-files': { title: 'Put your own file (PDF, slides, Word, a picture) on the Hub\'s board', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),
-    step('Drag a file from your computer onto the Hub and drop it, or tap {b:js.homeroom.hub.rail.lessons} on the rail and then {b:homeroom.files.upload}. PDFs, pictures and Word files (.docx) open, up to 10 MB.'),
-    step('For PowerPoint or Keynote slides, save the deck as a PDF first (PowerPoint: File, Save as, PDF; Keynote: File, Export To, PDF), then drop the PDF: every slide keeps its look. Use {b:js.homeroom-files.next} and {b:js.homeroom-files.back} (or the arrow keys) to move through the slides.'),
-    step('Tap {b:js.homeroom-files.showScreen} to put the same page on the class screen, and {b:js.homeroom-files.stopScreen} when you are done. Only you see your file otherwise; it never goes to students\' devices.'),
-    step('Tap {b:js.homeroom-files.addLibrary} to keep it: it is then in My library in the {b:js.homeroom.hub.rail.lessons} drawer, in every class, and opens again from there.'),
+    step('Drag a file from your computer onto the board: it lands where you drop it. Or tap {b:js.homeroom.hub.rail.lessons} on the rail and then {b:homeroom.files.upload}: it goes in the middle of what you see. PDFs, pictures and Word files (.docx) work, up to 10 MB.'),
+    step('For PowerPoint or Keynote slides, save the deck as a PDF first (PowerPoint: File, Save as, PDF; Keynote: File, Export To, PDF), then drop the PDF: every slide keeps its look.'),
+    step('Drag the file\'s bar to move it and pull a corner to resize it. Zoom the board in and out as usual (pinch on a tablet): the page stays sharp. Use the arrows on its bar, or tap it and use the arrow keys (or swipe on a tablet), to turn the pages; a Word file scrolls inside it. It stays where you left it, on its page.'),
+    step('On its bar: {b:js.homeroom-files.showScreen} puts the same page on the class screen and follows as you turn pages; {b:js.homeroom-files.focus} zooms the board to it; {b:js.homeroom-files.openBig} opens it over the whole board, with {b:js.homeroom-files.addLibrary} (then it is in My library in the {b:js.homeroom.hub.rail.lessons} drawer, in every class) and Remove; {b:js.homeroom-files.offBoard} takes it off the board (it stays in My library).'),
+    step('Only you see your file\'s pages: another teacher of the class sees its name only, students never get it, and the class sees it on the class screen only while you show it.'),
   ] },
   // The quiet games, on the teacher's own screen (docs/decisions.md "Hub: the quiet games on my screen (1 Dec 2026)").
   'hub-quiet': { title: 'Show a quiet game (a noise meter) on your screen in the Hub', need: 'class', when: 'hub', steps: [

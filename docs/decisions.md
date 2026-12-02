@@ -20228,3 +20228,34 @@ canUse, aides and sub links), and the limits (chat attachments, Hub files).
 
 ## Chat: quiet games can be assigned; no reminders of earlier cards (1 Dec 2026)
 A staging recheck found Oomba saying Popcorn Hush "can't be handed out to students or hosted live" while its card offers Assign (the owner kept Assign for the quiet games). It also tacked on "If you still want the live quiz, use the card above" from an earlier turn. The prompt now says the quiet games are never handed out but can still be assigned, and that Oomba answers only the current question, never reminding the teacher of an earlier card or offer unless they ask.
+
+## Hub: files on the board (2 Dec 2026)
+
+The owner (with a phone screenshot of the Hub's board): "When you add pdfs or ppts or other docs to the hub you should be
+able to add them anywhere to the hub, zoom in, and navigate the doc."
+- **On the board.** A file dropped on the board lands where it was dropped; dropped elsewhere on the Hub (the drawer),
+  or put on with Upload from your computer or from My library, it goes in the middle of the view. It is an object of its
+  own layer over the board's world (public/js/homeroom-boardfiles.js), moved and zoomed with it (homeroom.js applyView):
+  drag its bar to move it, pull a corner or an edge to resize it (Shift on a corner keeps its proportions). Where it is,
+  its size and its page are kept with the class's board (homeroom_rooms.board_files, migration 0160:
+  [{ id, fid, x, y, w, h, page }] in board pixels; POST /api/homeroom/:id/board-files add | set | remove; at most 12; the
+  class's teachers only), so a reload shows it as it was.
+- **Zoom.** A PDF's page is drawn again at the board's zoom x devicePixelRatio once the zoom settles at a new quarter
+  step (hub-file-view.js drawFile `scale`; at most 4096 pixels on its longer side for a tablet's memory), so it is crisp at
+  200%. Pinch and the wheel zoom the board as before. Zoom to this file zooms the board to fit it.
+- **Navigating.** Back, "2 / 12" and Next on its bar; tapped, it is selected and the arrow keys (and Page Up / Down) turn
+  its pages, never the board's nudge; a swipe on its page turns them on a touch screen; a Word file scrolls inside it.
+  Its page is saved with it.
+- **The class screen.** Show on class screen on its bar is the same as before (homeroom-present.js kind 'file'): the
+  projector shows that page large and follows its pages. Taking it off the board while shown stops showing it. Open big
+  is the file viewer over the whole board (Add to my library, Remove).
+- **Who sees it.** The objects are only in the class's teachers' Hub page (never a student's desk, an aide or the
+  projector's area). Its pages open only for the file's owner; another teacher of the class sees its name and "Only the
+  teacher who added this file can open it". The file rules are unchanged (hub-files.js canSee). Removing the file (Open
+  big, Remove) takes its objects off every board.
+- **A phone.** Zoomed out, the bar and handles keep a size a finger can use (--bfk, 1/zoom), each bar never wider than
+  the board and slid back on from its edges; on a narrow screen the bar shows the file's icon instead of its name.
+- Tests: tests/unit/hub-boardfiles-browser.test.js (dropped where dropped; Next, Back, arrow keys; moved and resized,
+  the same after a reload; more pixels at 200%; the class screen follows; taken off; a phone's bar on the screen at a
+  finger's size), tests/unit/hub-files.test.js (board files: limits, who may, Remove clears them), hub-files-browser
+  (drop, upload and My library now put the file on the board; Open big).

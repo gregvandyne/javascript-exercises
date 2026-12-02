@@ -7135,7 +7135,15 @@
       "remove": "Remover",
       "removeTitle": "Remover “{title}”?",
       "removeText": "Ele sai de Minha biblioteca em todas as turmas e da tela da turma, se estiver sendo mostrado lá. Não dá para desfazer.",
-      "removed": "“{title}” removido."
+      "removed": "“{title}” removido.",
+      "prevPage": "Página anterior",
+      "nextPage": "Próxima página",
+      "focus": "Aproximar deste arquivo",
+      "offBoard": "Tirar do quadro",
+      "gone": "Este arquivo foi removido.",
+      "notYours": "Só o professor que adicionou este arquivo pode abri-lo.",
+      "moveHint": "Arraste a barra para movê-lo e o canto para redimensioná-lo.",
+      "openBig": "Abrir grande"
     }
   },
   "favorites": {
@@ -17792,7 +17800,8 @@
         "macro": "Esse arquivo tem macros, então não pode abrir aqui. Salve-o como PDF (Arquivo, Salvar como, PDF) e solte o PDF aqui.",
         "tooMany": "Minha biblioteca está cheia. Remova um arquivo de que você não precisa mais e tente de novo.",
         "keynote": "Salve como PDF no Keynote (Arquivo → Exportar para → PDF) e depois solte aqui. Cada slide mantém sua aparência.",
-        "odf": "Salve primeiro como PDF (no LibreOffice: Arquivo → Exportar como PDF) e depois solte aqui."
+        "odf": "Salve primeiro como PDF (no LibreOffice: Arquivo → Exportar como PDF) e depois solte aqui.",
+        "boardFull": "O quadro já tem todos os arquivos que cabem. Tire um primeiro."
       },
       "upload": "Enviar do seu computador",
       "uploadHint": "Ou solte um arquivo no Hub: PDFs, imagens e arquivos do Word abrem aqui.",

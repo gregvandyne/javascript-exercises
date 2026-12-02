@@ -8084,7 +8084,15 @@
       "remove": "Remove",
       "removeTitle": "Remove “{title}”?",
       "removeText": "It leaves My library in every class, and the class screen if it shows there. This can't be undone.",
-      "removed": "Removed “{title}”."
+      "removed": "Removed “{title}”.",
+      "prevPage": "Previous page",
+      "nextPage": "Next page",
+      "focus": "Zoom to this file",
+      "offBoard": "Take off the board",
+      "gone": "This file was removed.",
+      "notYours": "Only the teacher who added this file can open it.",
+      "moveHint": "Drag the bar to move it, the corner to resize it.",
+      "openBig": "Open big"
     }
   },
   "favorites": {
@@ -19405,7 +19413,8 @@
         "macro": "That file has macros, so it can't open here. Save it as a PDF (File, Save as, PDF) and drop the PDF here.",
         "tooMany": "My library is full. Remove a file you no longer need, then try again.",
         "keynote": "Save it as PDF in Keynote (File → Export To → PDF), then drop it here. Every slide keeps its look.",
-        "odf": "Save it as PDF first (File → Export as PDF in LibreOffice), then drop it here."
+        "odf": "Save it as PDF first (File → Export as PDF in LibreOffice), then drop it here.",
+        "boardFull": "The board has as many files as it can hold. Take one off first."
       },
       "upload": "Upload from your computer",
       "uploadHint": "Or drop a file on the Hub: PDFs, pictures and Word files open here.",

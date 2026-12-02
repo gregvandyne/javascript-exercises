@@ -21,7 +21,7 @@ export function hubFiles(ctx) {
   const base = `/api/homeroom/${encodeURIComponent(ctx.classId)}`;
 
   // ---------------------------------------------------------------- uploading
-  async function upload(file) {
+  async function upload(file, at = null) {
     if (!file) return;
     warmPdf();
     if (file.size > MAX_BYTES) { toast(tf('tooBig'), { bad: true }); return; }
@@ -32,7 +32,8 @@ export function hubFiles(ctx) {
       const data = await res.json().catch(() => ({}));
       if (!res.ok) throw new Error(data.error || tf('failed'));
       ctx.drawer('');
-      open(data.file);
+      // (on the board, where it was dropped or in the middle of the view: homeroom-boardfiles.js; else over the board)
+      if (ctx.place) ctx.place(data.file, at); else open(data.file);
     } catch (e) { toast(e.message || tf('failed'), { bad: true }); } finally { S.busy = false; }
   }
   /** Upload from your computer: the file picker. */
@@ -52,7 +53,7 @@ export function hubFiles(ctx) {
   ctx.root.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); depth++; dropOn(true); warmPdf(); });
   ctx.root.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
   ctx.root.addEventListener('dragleave', e => { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) dropOn(false); });
-  ctx.root.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); dropOn(false); const f = e.dataTransfer.files && e.dataTransfer.files[0]; upload(f); });
+  ctx.root.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); dropOn(false); const f = e.dataTransfer.files && e.dataTransfer.files[0]; upload(f, { cx: e.clientX, cy: e.clientY }); });
   // (a file dropped anywhere else on the page never opens it in the browser instead)
   window.addEventListener('dragover', e => { if (hasFiles(e)) e.preventDefault(); });
   window.addEventListener('drop', e => { if (hasFiles(e) && !ctx.root.contains(e.target)) e.preventDefault(); });
@@ -130,7 +131,7 @@ export function hubFiles(ctx) {
       if (!(await ask({ title: tf('removeTitle', { title: f.title }), text: tf('removeText'), ok: tf('remove'), danger: true }))) return;
       try {
         await api(`${base}/files/${encodeURIComponent(f.id)}`, { method: 'POST', body: { action: 'remove' } });
-        S.showing = false; close(); toast(tf('removed', { title: f.title })); if (ctx.onLibrary) ctx.onLibrary();
+        S.showing = false; close(); toast(tf('removed', { title: f.title })); if (ctx.onLibrary) ctx.onLibrary(); if (ctx.onRemoved) ctx.onRemoved(f.id);
       } catch (err) { toast(err.message, { bad: true }); }
     } else if (k === 'keep') {
       try { const r = await api(`${base}/files/${encodeURIComponent(S.f.id)}`, { method: 'POST', body: { keep: true } }); S.f.kept = !!r.file.kept; render({ redraw: false }); toast(tf('kept')); if (ctx.onLibrary) ctx.onLibrary(); } catch (err) { toast(err.message, { bad: true }); }
@@ -146,7 +147,8 @@ export function hubFiles(ctx) {
     const up = e.target.closest('[data-hrupload]'); if (up) { e.preventDefault(); pick(); return; }
     const fb = e.target.closest('[data-hrfile]'); if (!fb) return;
     e.preventDefault(); ctx.drawer('');
-    open({ id: fb.dataset.hrfile, title: fb.dataset.title || fb.textContent.trim(), kind: fb.dataset.kind, kept: true });
+    const f = { id: fb.dataset.hrfile, title: fb.dataset.title || fb.textContent.trim(), kind: fb.dataset.kind, kept: true };
+    if (ctx.place) ctx.place(f); else open(f);
   });
   // (pdf.js ready before a PDF is opened: when a file is about to be picked from My library or the computer, and once
   // the page is idle if My library has files)
@@ -156,5 +158,5 @@ export function hubFiles(ctx) {
   idle(() => { if (document.querySelector('[data-hrfile]')) warmPdf(); });
   // shown on the class screen when the page opened (a reload): open it again here
   if (ctx.present && ctx.present.file) open({ id: ctx.present.file, title: ctx.present.title, kind: ctx.present.kind, kept: !!ctx.present.kept }, { page: ctx.present.page, showing: true });
-  return { pick, open, upload, on: () => !!S.el };
+  return { pick, open: (f, page) => open(f, page ? { page } : {}), upload, on: () => !!S.el };
 }
