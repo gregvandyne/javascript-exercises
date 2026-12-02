@@ -1,0 +1,189 @@
+// Hub: files on the board (docs/decisions.md "Hub: files on the board (2 Dec 2026)"; public/js/homeroom-boardfiles.js): a
+// dropped PDF lands where it was dropped; moved, resized and paged, it stays so after a reload; at 200% its page is drawn
+// at more pixels; the arrow keys turn its pages; Show on class screen puts its page on the projector, which follows; on a
+// phone, zoomed out, its bar keeps a size a finger can use. HUBBOARD_SHOTS=<dir> saves screenshots.
+import './_setup.js';
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import zlib from 'node:zlib';
+
+const { config } = await import('../../server/config.js');
+config.anthropicKey = '';
+const { createApp } = await import('../../server/app.js');
+const { createUser, startSession, getUser } = await import('../../server/auth.js');
+const S = await import('../../server/services/schools.js');
+const H = await import('../../server/services/homeroom.js');
+const TOOLS = await import('./_tools-plan.js');
+TOOLS.plansOn();
+
+let pw = null; try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* */ } }
+const LOCAL = ['/opt/pw-browsers/chromium', '/opt/pw-browsers/chromium-1194/chrome-linux/chrome', '/opt/pw-browsers/chromium_headless_shell-1194/chrome-linux/headless_shell'];
+const exe = [process.env.BRB_CHROMIUM, ...LOCAL].find(p => p && fs.existsSync(p) && fs.statSync(p).isFile());
+async function launch() { try { return await pw.chromium.launch(); } catch (e) { if (!exe) throw e; return pw.chromium.launch({ executablePath: exe, args: ['--no-sandbox'] }); } }
+let browser = null, skip = !pw ? 'needs Playwright' : false;
+const SHOTS = process.env.HUBBOARD_SHOTS || '';
+
+const boss = createUser({ username: 'HbfBoss', password: 'secret123', role: 'admin' });
+const oak = S.createSchool(boss, { name: 'Board Files Oak' }).school;
+const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Board', role: 'teacher' }).user.id);
+TOOLS.givePlan(teacher.id);
+Object.assign(config, { homeroom: true, homeroomUsers: [teacher.username.toLowerCase()] });
+const cls = S.createClass(boss, oak.id, { name: 'Room 3B', teacherId: teacher.id }).class;
+for (const n of ['Ada', 'Ben']) { const u = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: n }).user.id); S.addToClass(boss, cls.id, u.id); }
+H.saveSeats(teacher, cls, { preset: 'rows', seats: {} });
+const cookieOf = id => { let c = ''; startSession({ append: (k, v2) => { c = v2.split(';')[0]; } }, id); return c; };
+
+let server, BASE;
+test.before(async () => {
+  if (skip) return;
+  try { browser = await launch(); } catch { skip = 'needs Chromium'; return; }
+  server = createApp().listen(0); server.keepAliveTimeout = 0; await new Promise(r => server.once('listening', r));
+  BASE = `http://127.0.0.1:${server.address().port}`;
+});
+test.after(async () => { if (browser) await browser.close(); if (server) { server.closeAllConnections(); server.close(); } });
+
+/** A real PDF: pages with one line of big text each. */
+function pdfOf(lines) {
+  const objs = ['<< /Type /Catalog /Pages 2 0 R >>', ''], kids = [];
+  objs.push('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>');   // 3
+  for (const l of lines) {
+    const content = `BT /F1 48 Tf 72 400 Td (${l}) Tj ET`;
+    objs.push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`);
+    objs.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Contents ${objs.length} 0 R /Resources << /Font << /F1 3 0 R >> >> >>`);
+    kids.push(`${objs.length} 0 R`);
+  }
+  objs[1] = `<< /Type /Pages /Kids [${kids.join(' ')}] /Count ${kids.length} >>`;
+  let out = '%PDF-1.4\n'; const offs = [];
+  objs.forEach((o, i) => { offs.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
+  const x = out.length;
+  out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${offs.map(n => `${String(n).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objs.length + 1} /Root 1 0 R >>\nstartxref\n${x}\n%%EOF\n`;
+  return Buffer.from(out, 'latin1');
+}
+/** A real zip (stored entries, with their CRCs). */
+function zipOf(files) {
+  const locals = [], centrals = []; let off = 0;
+  for (const [name, text] of Object.entries(files)) {
+    const nb = Buffer.from(name), data = Buffer.from(text), crc = zlib.crc32(data);
+    const l = Buffer.alloc(30); l.writeUInt32LE(0x04034b50, 0); l.writeUInt16LE(20, 4); l.writeUInt32LE(crc, 14); l.writeUInt32LE(data.length, 18); l.writeUInt32LE(data.length, 22); l.writeUInt16LE(nb.length, 26);
+    const c = Buffer.alloc(46); c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6); c.writeUInt32LE(crc, 16); c.writeUInt32LE(data.length, 20); c.writeUInt32LE(data.length, 24); c.writeUInt16LE(nb.length, 28); c.writeUInt32LE(off, 42);
+    locals.push(l, nb, data); centrals.push(c, nb); off += 30 + nb.length + data.length;
+  }
+  const cd = Buffer.concat(centrals), e = Buffer.alloc(22);
+  e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(centrals.length / 2, 8); e.writeUInt16LE(centrals.length / 2, 10); e.writeUInt32LE(cd.length, 12); e.writeUInt32LE(off, 16);
+  return Buffer.concat([...locals, cd, e]);
+}
+const DOCX = zipOf({
+  '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/></Types>',
+  '_rels/.rels': '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>',
+  'word/document.xml': '<?xml version="1.0" encoding="UTF-8"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body><w:p><w:r><w:rPr><w:b/></w:rPr><w:t>Unit plan: fractions</w:t></w:r></w:p><w:p><w:r><w:t>Day one: halves and quarters.</w:t></w:r></w:p><w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr></w:body></w:document>',
+});
+const PPTX = zipOf({ '[Content_Types].xml': '<Types/>', 'ppt/presentation.xml': '<p:presentation/>' });
+const PNG = (() => { const raw = Buffer.from([0, 0x2e, 0x8b, 0x57]); const chunk = (type, data) => { const t = Buffer.from(type), len = Buffer.alloc(4), crc = Buffer.alloc(4); len.writeUInt32BE(data.length); crc.writeUInt32BE(zlib.crc32(Buffer.concat([t, data]))); return Buffer.concat([len, t, data, crc]); };
+  const ihdr = Buffer.alloc(13); ihdr.writeUInt32BE(1, 0); ihdr.writeUInt32BE(1, 4); ihdr[8] = 8; ihdr[9] = 2;
+  return Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), chunk('IHDR', ihdr), chunk('IDAT', zlib.deflateSync(raw)), chunk('IEND', Buffer.alloc(0))]); })();
+
+
+async function pageFor(vp = { width: 1280, height: 820 }) {
+  const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: 1, hasTouch: vp.width < 500 });
+  const [name, value] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
+  await page.goto(`${BASE}/class/${cls.id}/hub`);
+  await page.waitForSelector('#hr-stage');
+  await page.waitForSelector('#hr-bflayer', { state: 'attached' });
+  return { ctx, page, errors };
+}
+async function dropAt(page, buf, name, type, cx, cy) {
+  const dt = await page.evaluateHandle(({ b64, name, type }) => { const d = new DataTransfer(); const bytes = Uint8Array.from(atob(b64), c => c.charCodeAt(0)); d.items.add(new File([bytes], name, { type })); return d; }, { b64: buf.toString('base64'), name, type });
+  await page.dispatchEvent('#homeroom', 'dragenter', { dataTransfer: dt });
+  await page.dispatchEvent('#hr-board', 'drop', { dataTransfer: dt, clientX: cx, clientY: cy });
+}
+const shot = async (page, n) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `${n}.png`) }); } };
+const pageText = page => page.locator('.hr-bf .hr-bfpage').first().innerText();
+const pdf3 = () => pdfOf(['Slide one: halves', 'Slide two: quarters', 'Slide three: eighths']);
+
+test('a dropped PDF lands where it was dropped; Next, Back and the arrow keys; moved and resized, it stays so after a reload; crisper at 200%', { timeout: 150000 }, async t => {
+  if (skip) return t.skip(skip);
+  const { ctx, page, errors } = await pageFor();
+  const b = await page.locator('#hr-board').boundingBox(), cx = Math.round(b.x + b.width * 0.55), cy = Math.round(b.y + b.height * 0.5);
+  await dropAt(page, pdf3(), 'Fractions deck.pdf', 'application/pdf', cx, cy);
+  await page.waitForSelector('.hr-bf .hfv-page', { timeout: 20000 });
+  const r = await page.locator('.hr-bf').first().boundingBox();
+  assert.ok(cx >= r.x && cx <= r.x + r.width, `dropped point inside it horizontally (${cx} in ${r.x}..${r.x + r.width})`);
+  assert.ok(Math.abs(r.y - cy) < 60, `its top near the drop point (${r.y} vs ${cy})`);
+  await page.waitForFunction(() => /^1 \/ 3$/.test(document.querySelector('.hr-bf .hr-bfpage')?.textContent || ''), null, { timeout: 10000 });
+  await shot(page, 'board-pdf');
+  await page.click('.hr-bf [data-bfa="next"]');
+  await page.waitForFunction(() => /^2 \/ 3$/.test(document.querySelector('.hr-bf .hr-bfpage')?.textContent || ''));
+  await page.keyboard.press('ArrowRight');
+  await page.waitForFunction(() => /^3 \/ 3$/.test(document.querySelector('.hr-bf .hr-bfpage')?.textContent || ''));
+  assert.equal(await page.locator('.hr-bf [data-bfa="next"]').isDisabled(), true);
+  await page.keyboard.press('ArrowLeft');
+  await page.waitForFunction(() => /^2 \/ 3$/.test(document.querySelector('.hr-bf .hr-bfpage')?.textContent || ''));
+  await page.click('.hr-bf [data-bfa="prev"]');
+  await page.waitForFunction(() => /^1 \/ 3$/.test(document.querySelector('.hr-bf .hr-bfpage')?.textContent || ''));
+  await page.click('.hr-bf [data-bfa="next"]');
+  await page.waitForFunction(() => /^2 \/ 3$/.test(document.querySelector('.hr-bf .hr-bfpage')?.textContent || ''));
+  // move by its bar, resize by its corner
+  const bar = await page.locator('.hr-bf .hr-bft').first().boundingBox();
+  await page.mouse.move(bar.x + 10, bar.y + bar.height / 2); await page.mouse.down(); await page.mouse.move(bar.x - 160, bar.y + bar.height / 2 - 60, { steps: 6 }); await page.mouse.up();
+  const se = await page.locator('.hr-bf .hr-bfh-se').first().boundingBox();
+  await page.mouse.move(se.x + se.width / 2, se.y + se.height / 2); await page.mouse.down(); await page.mouse.move(se.x + 90, se.y + 70, { steps: 6 }); await page.mouse.up();
+  await page.waitForTimeout(900);
+  const before = await page.evaluate(() => { const el = document.querySelector('.hr-bf'); return { l: el.style.left, t: el.style.top, w: el.style.width, h: el.style.height }; });
+  assert.notEqual(before.w, '480px', 'resized');
+  await page.reload(); await page.waitForSelector('.hr-bf .hfv-page', { timeout: 20000 });
+  const after = await page.evaluate(() => { const el = document.querySelector('.hr-bf'); return { l: el.style.left, t: el.style.top, w: el.style.width, h: el.style.height }; });
+  assert.deepEqual(after, before, 'the same place and size after a reload');
+  await page.waitForFunction(() => /^2 \/ 3$/.test(document.querySelector('.hr-bf .hr-bfpage')?.textContent || ''), null, { timeout: 10000 });
+  // zoom to 200%: its page drawn at more pixels
+  const w0 = await page.evaluate(() => document.querySelector('.hr-bf .hfv-page').width);
+  for (let i = 0; i < 12 && (await page.evaluate(() => parseFloat(document.querySelector('#hr-zoom .rm-pct').textContent))) < 200; i++) await page.click('#hr-zoom [data-hr="zin"]');
+  await page.waitForFunction(w => (document.querySelector('.hr-bf .hfv-page')?.width || 0) > w * 1.5, w0, { timeout: 10000 });
+  const w1 = await page.evaluate(() => document.querySelector('.hr-bf .hfv-page').width);
+  assert.ok(w1 > w0 * 1.5, `more pixels at 200% (${w0} -> ${w1})`);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('Show on class screen from the board: the projector shows its page and follows Next; Take off the board', { timeout: 120000 }, async t => {
+  if (skip) return t.skip(skip);
+  const { ctx, page, errors } = await pageFor();
+  await page.waitForSelector('.hr-bf .hfv-page', { timeout: 20000 });
+  await page.click('.hr-bf [data-bfa="screen"]');
+  await page.waitForSelector('.hr-bf.showing');
+  const proj = await ctx.newPage();
+  await proj.goto(`${BASE}/class/${cls.id}/hub/projector`);
+  await proj.waitForSelector('.hr-projfile .hfv-page', { timeout: 20000 });
+  const st0 = await proj.evaluate(async c => (await fetch(`/api/homeroom/${c}/state`)).json(), cls.id);
+  const p0 = st0.present.page;
+  await page.click('.hr-bf [data-bfa="next"]');
+  await proj.waitForFunction(async ([c, p]) => { const s = await (await fetch(`/api/homeroom/${c}/state`)).json(); return s.present && s.present.page === p + 1; }, [cls.id, p0], { timeout: 10000, polling: 500 });
+  await proj.close();
+  await page.click('.hr-bf [data-bfa="off"]');
+  await page.waitForFunction(() => !document.querySelector('.hr-bf'));
+  assert.equal((await page.evaluate(async c => (await fetch(`/api/homeroom/${c}/state`)).json(), cls.id)).present, null, 'taken off the board: off the class screen too');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('a phone: a file on the board, zoomed out, keeps a bar a finger can use', { timeout: 120000 }, async t => {
+  if (skip) return t.skip(skip);
+  const HF = await import('../../server/services/hub-files.js');
+  const r = HF.saveFile(teacher, cls, pdf3(), 'Phone deck.pdf');
+  HF.setBoard(teacher, cls, { action: 'add', fileId: r.file.id, x: 400, y: 300, w: 480, h: 340 });
+  const { ctx, page, errors } = await pageFor({ width: 390, height: 844 });
+  await page.waitForSelector('.hr-bf .hfv-page', { timeout: 20000 });
+  const z = await page.evaluate(() => parseFloat(document.querySelector('#hr-zoom .rm-pct')?.textContent || '100') / 100);
+  const nb = await page.locator('.hr-bf [data-bfa="next"]').first().boundingBox();
+  assert.ok(nb.width >= 28 && nb.height >= 28, `Next is ${nb.width}x${nb.height} on screen at ${Math.round(z * 100)}%`);
+  // (every button of its bar on the screen, the last one too)
+  const last = await page.locator('.hr-bf .hr-bfbar .hr-bfb').last().boundingBox();
+  assert.ok(last.x + last.width <= 390 && last.width >= 26, `the bar's last button on the screen (${JSON.stringify(last)})`);
+  await page.locator('.hr-bf [data-bfa="next"]').first().tap();
+  await page.waitForFunction(() => /^2 \/ 3$/.test(document.querySelector('.hr-bf .hr-bfpage')?.textContent || ''), null, { timeout: 10000 });
+  await shot(page, 'board-phone');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

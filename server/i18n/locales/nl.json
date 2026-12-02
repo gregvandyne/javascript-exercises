@@ -7136,7 +7136,15 @@
       "remove": "Verwijderen",
       "removeTitle": "‘{title}’ verwijderen?",
       "removeText": "Het verdwijnt uit Mijn bibliotheek in elke klas, en van het klasscherm als het daar te zien is. Dit kan niet ongedaan worden gemaakt.",
-      "removed": "‘{title}’ verwijderd."
+      "removed": "‘{title}’ verwijderd.",
+      "prevPage": "Vorige pagina",
+      "nextPage": "Volgende pagina",
+      "focus": "Inzoomen op dit bestand",
+      "offBoard": "Van het bord halen",
+      "gone": "Dit bestand is verwijderd.",
+      "notYours": "Alleen de leraar die dit bestand heeft toegevoegd kan het openen.",
+      "moveHint": "Sleep de balk om het te verplaatsen en de hoek om het formaat te wijzigen.",
+      "openBig": "Groot openen"
     }
   },
   "favorites": {
@@ -17792,7 +17800,8 @@
         "macro": "Dat bestand bevat macro's, dus het kan hier niet open. Sla het op als PDF (Bestand, Opslaan als, PDF) en sleep de PDF hierheen.",
         "tooMany": "Mijn bibliotheek is vol. Verwijder een bestand dat je niet meer nodig hebt en probeer het opnieuw.",
         "keynote": "Sla het in Keynote op als PDF (Archief → Exporteer naar → PDF) en sleep het daarna hierheen. Elke dia blijft er hetzelfde uitzien.",
-        "odf": "Sla het eerst op als PDF (in LibreOffice: Bestand → Exporteren als PDF) en sleep het daarna hierheen."
+        "odf": "Sla het eerst op als PDF (in LibreOffice: Bestand → Exporteren als PDF) en sleep het daarna hierheen.",
+        "boardFull": "Er staan al zoveel bestanden op het bord als erop passen. Haal er eerst een af."
       },
       "upload": "Uploaden vanaf je computer",
       "uploadHint": "Of sleep een bestand naar de Hub: PDF's, afbeeldingen en Word-bestanden openen hier.",

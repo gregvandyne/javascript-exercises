@@ -30,6 +30,7 @@ export const KEPT_MAX = 200;
 export const KINDS = ['pdf', 'image', 'docx'];
 const ok = (x = {}) => ({ ok: true, ...x });
 const fail = code => ({ ok: false, code });
+const json = (v, d) => { try { const x = JSON.parse(v); return x ?? d; } catch { return d; } };
 
 /** The names of a zip's files, from its central directory (no file is unpacked). -> [name] | null (not a zip) */
 export function zipNames(b) {
@@ -149,10 +150,66 @@ export function remove(u, id) {
   const p = fileOf(id);
   if (!u || !p || p.owner_id !== u.id) return fail('notFound');
   D.dropPicture(p.id);
+  // (off every board it was placed on)
+  for (const r of q.all("SELECT class_id, board_files FROM homeroom_rooms WHERE board_files LIKE ?", `%${p.id}%`)) {
+    const list = json(r.board_files, []); const left = list.filter(o => o.fid !== p.id);
+    if (left.length !== list.length) q.run('UPDATE homeroom_rooms SET board_files=? WHERE class_id=?', JSON.stringify(left), r.class_id);
+  }
   // (off every class screen that shows it: homeroom-present.js, kind 'file')
   for (const r of q.all("SELECT class_id, present FROM homeroom_rooms WHERE present LIKE ?", `%${p.id}%`)) {
     try { if (JSON.parse(r.present).file === p.id) q.run("UPDATE homeroom_rooms SET present='' WHERE class_id=?", r.class_id); } catch { /* not JSON: left as it is */ }
   }
   audit(u.id, 'hub.file_removed', p.class_id, { file: p.id });
   return ok();
+}
+
+// ---------------------------------------------------------------- files on the board (docs/decisions.md "Hub: files on the board (2 Dec 2026)")
+// The owner: "When you add pdfs or ppts or other docs to the hub you should be able to add them anywhere to the hub, zoom
+// in, and navigate the doc." A file placed on a class's board is an object there: { id, fid, x, y, w, h (board pixels),
+// page }, kept in homeroom_rooms.board_files, moved, resized and paged by the class's teachers, removed from the board
+// (the file stays in My library). Only the class's teachers' Hub has them (the file itself still opens only for its owner,
+// and on the class screen only while shown: canSee above); never a student, an aide or the projector.
+export const BOARD_MAX = 12, BOARD_W = 6000, BOARD_H = 4000, MIN_W = 160, MIN_H = 120, MAX_SIDE = 3000;
+const OBJ_ID = /^bf-[A-Za-z0-9]{4,16}$/;
+const num = (v, lo, hi, d) => { const n = Number(v); return Number.isFinite(n) ? Math.round(Math.min(hi, Math.max(lo, n))) : d; };
+const boardRow = c => q.get('SELECT board_files FROM homeroom_rooms WHERE class_id=?', c.id);
+function writeBoard(c, list) {
+  const t = now();
+  q.run('INSERT INTO homeroom_rooms(class_id, groups, created_at, updated_at) VALUES (?,?,?,?) ON CONFLICT(class_id) DO NOTHING', c.id, '[]', t, t);
+  q.run('UPDATE homeroom_rooms SET board_files=? WHERE class_id=?', JSON.stringify(list), c.id);
+}
+const cleanObj = o => ({ id: o.id, fid: o.fid, x: num(o.x, -1000, BOARD_W, 0), y: num(o.y, -1000, BOARD_H, 0), w: num(o.w, MIN_W, MAX_SIDE, 480), h: num(o.h, MIN_H, MAX_SIDE, 360), page: num(o.page, 1, 9999, 1) });
+/** A class's board files as its teachers' Hub draws them: each object with its file's title and kind, or gone: true
+ *  (the file was removed by its owner, or is not theirs to open: another teacher's file shows its name only). */
+export function boardOf(u, c) {
+  const r = boardRow(c); const list = r ? json(r.board_files, []) : [];
+  return (Array.isArray(list) ? list : []).filter(o => o && OBJ_ID.test(String(o.id))).slice(0, BOARD_MAX).map(o => {
+    const f = fileOf(o.fid);
+    return { ...cleanObj(o), ...(f ? { title: f.title || '', kind: f.kind, kept: !!f.kept, mine: !!u && f.owner_id === u.id } : { gone: true }) };
+  });
+}
+/**
+ * Change the board's files (the class's teachers only): { action: 'add', fileId, x, y, w, h } (one of the teacher's own
+ * files), { action: 'set', id, x, y, w, h, page }, { action: 'remove', id }. -> { ok, files: boardOf } | { ok: false, code }
+ */
+export function setBoard(u, c, x = {}) {
+  if (!staffHere(u, c)) return fail('notFound');
+  const r = boardRow(c); let list = r ? json(r.board_files, []) : []; if (!Array.isArray(list)) list = [];
+  if (x.action === 'add') {
+    const f = fileOf(String(x.fileId || ''));
+    if (!f || f.owner_id !== u.id) return fail('notFound');
+    if (list.length >= BOARD_MAX) return fail('boardFull');
+    const id = `bf-${uid(8).replace(/[^A-Za-z0-9]/g, 'x')}`;
+    list.push(cleanObj({ id, fid: f.id, x: x.x, y: x.y, w: x.w, h: x.h, page: 1 }));
+    writeBoard(c, list);
+    audit(u.id, 'hub.file_placed', c.id, { file: f.id });
+    return ok({ id, files: boardOf(u, c) });
+  }
+  const i = list.findIndex(o => o && o.id === String(x.id || ''));
+  if (i < 0) return fail('notFound');
+  if (x.action === 'remove') list.splice(i, 1);
+  else if (x.action === 'set') list[i] = cleanObj({ ...list[i], ...['x', 'y', 'w', 'h', 'page'].reduce((m, k) => (x[k] !== undefined ? { ...m, [k]: x[k] } : m), {}) });
+  else return fail('badAction');
+  writeBoard(c, list);
+  return ok({ files: boardOf(u, c) });
 }

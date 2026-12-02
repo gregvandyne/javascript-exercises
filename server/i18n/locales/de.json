@@ -7136,7 +7136,15 @@
       "remove": "Entfernen",
       "removeTitle": "„{title}“ entfernen?",
       "removeText": "Die Datei verschwindet in jeder Klasse aus Meine Bibliothek und vom Klassenbildschirm, falls sie dort gezeigt wird. Das lässt sich nicht rückgängig machen.",
-      "removed": "„{title}“ entfernt."
+      "removed": "„{title}“ entfernt.",
+      "prevPage": "Vorherige Seite",
+      "nextPage": "Nächste Seite",
+      "focus": "Auf diese Datei zoomen",
+      "offBoard": "Von der Tafel nehmen",
+      "gone": "Diese Datei wurde entfernt.",
+      "notYours": "Nur die Lehrkraft, die diese Datei hinzugefügt hat, kann sie öffnen.",
+      "moveHint": "Zieh an der Leiste, um sie zu verschieben, und an der Ecke, um die Größe zu ändern.",
+      "openBig": "Groß öffnen"
     }
   },
   "favorites": {
@@ -17792,7 +17800,8 @@
         "macro": "Diese Datei enthält Makros und kann deshalb hier nicht geöffnet werden. Speichere sie als PDF (Datei, Speichern unter, PDF) und zieh das PDF hierher.",
         "tooMany": "Meine Bibliothek ist voll. Entferne eine Datei, die du nicht mehr brauchst, und versuche es dann noch einmal.",
         "keynote": "Speichere sie in Keynote als PDF (Ablage → Exportieren → PDF) und zieh sie dann hierher. Jede Folie behält ihr Aussehen.",
-        "odf": "Speichere sie zuerst als PDF (in LibreOffice: Datei → Als PDF exportieren) und zieh sie dann hierher."
+        "odf": "Speichere sie zuerst als PDF (in LibreOffice: Datei → Als PDF exportieren) und zieh sie dann hierher.",
+        "boardFull": "Auf der Tafel sind so viele Dateien, wie sie fassen kann. Nimm zuerst eine herunter."
       },
       "upload": "Von deinem Computer hochladen",
       "uploadHint": "Oder zieh eine Datei auf den Hub: PDFs, Bilder und Word-Dateien öffnen sich hier.",

@@ -501,7 +501,7 @@ router.get('/class/:id/hub', (req, res) => {
     body: html`${jsonData('page-data', { classId: c.id, className: c.name, role: aide ? 'aide' : 'teacher', room, libraryGrade: HR.libraryGrade(c.grade), live: H.liveOf(c.id), handouts: HO.boardView(c, req.locale), instructionsMax: HO.INSTRUCTIONS_MAX,
       gc: aide ? false : gcCanPost(req, c), stickers: Object.keys(HO.STICKERS).map(k => ({ k, src: HO.stickerSrc(k), label: t(`homeroom.stickers.${k}`) })), commentMax: HO.COMMENT_MAX,
       // Hub: a Figures worksheet on the class screen (services/homeroom-present.js), shown again after a reload
-      present: aide ? null : HPR.viewOf(c.id, null, { lang: req.locale }), figures: !aide && FG.canMake(u),
+      present: aide ? null : HPR.viewOf(c.id, null, { lang: req.locale }), boardFiles: aide ? [] : HF.boardOf(u, c), figures: !aide && FG.canMake(u),
       lessons: aide ? [] : HL.listMine(u, req.locale), staged: aide ? [] : HS.stagedFor(u, c, req.locale, t), stagedMax: HS.STAGED_MAX, lessonGames: aide ? [] : HL.lessonGames(u, req.locale), lessonsMax: HL.LESSONS_MAX, titleMax: HL.TITLE_MAX, ai: !aide && hasModel() && liveCanHost(u),
       // the ⋯ menu's Host a live game (the Classroom view no longer has one; docs/decisions.md "A calmer Classroom view on phones")
       hostLive: !aide && !c.archived_at && liveOn() && liveCanHost(u) ? `/live?class=${c.id}` : '',
@@ -807,6 +807,13 @@ router.post('/api/homeroom/:id/files', rateLimit('hub-file', 60, 3600e3), fileTo
   res.json(r);
 });
 router.get('/api/homeroom/:id/files', rateLimit('homeroom-state', 3000, 3600e3), (req, res) => res.json({ ok: true, files: HF.listMine(req.user) }));
+// Files on the board (services/hub-files.js setBoard): placed, moved, resized, paged and taken off by the class's teachers.
+router.post('/api/homeroom/:id/board-files', rateLimit('hub-board-file', 1800, 3600e3), (req, res) => {
+  const x = body(req);
+  const r = HF.setBoard(req.user, req.homeroomClass, { action: String(x.action || ''), fileId: x.fileId, id: x.id, x: x.x, y: x.y, w: x.w, h: x.h, page: x.page });
+  if (!r.ok) return fileFail(req, res, r.code, r.code === 'notFound' ? 404 : 400);
+  res.json(r);
+});
 router.post('/api/homeroom/:id/files/:fid', rateLimit('hub-file-edit', 600, 3600e3), (req, res) => {
   const x = body(req);
   const r = x.action === 'remove' ? HF.remove(req.user, req.params.fid) : HF.keep(req.user, req.params.fid, x.keep !== false);

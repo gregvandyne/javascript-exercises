@@ -113,8 +113,11 @@ test('a PDF dropped on the Hub opens over the board; Next and Back; Show on clas
   await page.evaluate(() => { window.__pages = []; new MutationObserver(() => { const e = document.querySelector('.hr-fvpage'); if (e && e.textContent) window.__pages.push(e.textContent); }).observe(document.body, { subtree: true, childList: true, characterData: true }); });
   const tgt = await dropFile(page, pdfOf(['Slide one: halves', 'Slide two: quarters', 'Slide three: eighths']), 'Fractions deck.pdf', 'application/pdf');
   assert.match(tgt, /Drop to open it here/);
-  await page.waitForSelector('.hr-filescreen .hfv-page', { timeout: 20000 });
+  // (it lands on the board: docs/decisions.md "Hub: files on the board"; Open big is the file viewer over the board)
+  await page.waitForSelector('.hr-bf .hfv-page', { timeout: 20000 });
   assert.equal(await page.locator('.hr-filedrop').count(), 0, 'the drop target goes');
+  await page.click('.hr-bf [data-bfa="big"]');
+  await page.waitForSelector('.hr-filescreen .hfv-page', { timeout: 20000 });
   assert.match(await page.locator('.hr-filescreen .hr-crt').innerText(), /Fractions deck\.pdf/);
   await page.waitForFunction(() => /Page 1 of 3/.test(document.querySelector('.hr-fvpage')?.textContent || ''), null, { timeout: 10000 });
   assert.deepEqual((await page.evaluate(() => window.__pages)).filter(x => /of 1$/.test(x)), [], 'never "Page 1 of 1" first');
@@ -146,6 +149,8 @@ test('a PDF dropped on the Hub opens over the board; Next and Back; Show on clas
   await page.waitForSelector('#hr-panel [data-csec="library"] [data-hrfile]', { timeout: 15000 });
   await shot(page, 'library');
   await page.click('#hr-panel [data-csec="library"] [data-hrfile]');
+  await page.waitForFunction(() => document.querySelectorAll('.hr-bf').length === 2, null, { timeout: 15000 });
+  await page.locator('.hr-bf [data-bfa="big"]').last().click();
   await page.waitForSelector('.hr-filescreen .hfv-page', { timeout: 20000 });
   assert.match(await page.locator('.hr-filescreen .hr-fkept').innerText(), /In my library/);
   // Remove (asked first): gone from My library, and off the class screen where it showed
@@ -160,6 +165,7 @@ test('a PDF dropped on the Hub opens over the board; Next and Back; Show on clas
   assert.equal(st.present, null, 'off the class screen');
   await drawer(page);
   await page.waitForFunction(() => !document.querySelector('#hr-panel [data-csec="library"] [data-hrfile]'), null, { timeout: 15000 });
+  assert.equal(await page.locator('.hr-bf').count(), 0, 'removed: off the board too');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -173,16 +179,15 @@ test('Upload from your computer: a Word file draws in its sandboxed frame; a pic
   assert.match(await up.innerText(), /Upload from your computer/);
   const choose = async (buf, name, type) => { const [fc] = await Promise.all([page.waitForEvent('filechooser'), up.click()]); await fc.setFiles({ name, mimeType: type, buffer: buf }); };
   await choose(DOCX, 'Unit plan.docx', 'application/vnd.openxmlformats-officedocument.wordprocessingml.document');
-  await page.waitForSelector('.hr-filescreen iframe.hfv-doc', { timeout: 20000 });
-  const fr = page.frameLocator('.hr-filescreen iframe.hfv-doc');
+  await page.waitForSelector('.hr-bf iframe.hfv-doc', { timeout: 20000 });
+  const fr = page.frameLocator('.hr-bf iframe.hfv-doc');
   await fr.locator('text=Unit plan: fractions').waitFor({ timeout: 15000 });
-  assert.equal(await page.locator('.hr-filescreen iframe.hfv-doc').getAttribute('sandbox'), 'allow-same-origin', 'no scripts in the frame');
+  assert.equal(await page.locator('.hr-bf iframe.hfv-doc').getAttribute('sandbox'), 'allow-same-origin', 'no scripts in the frame');
   await shot(page, 'docx-open');
-  await page.click('[data-hf="close"]');
   // a picture
   await dropFile(page, PNG, 'map.png', 'image/png');
-  await page.waitForSelector('.hr-filescreen img.hfv-img', { timeout: 15000 });
-  await page.click('[data-hf="close"]');
+  await page.waitForSelector('.hr-bf img.hfv-img', { timeout: 15000 });
+  const placed = await page.locator('.hr-bf').count();
   // PowerPoint: save it as a PDF first; a wrong type: what works
   await drawer(page);
   await choose(PPTX, 'Deck.pptx', 'application/vnd.openxmlformats-officedocument.presentationml.presentation');
@@ -190,7 +195,7 @@ test('Upload from your computer: a Word file draws in its sandboxed frame; a pic
   assert.match(await page.locator('.toast.bad').last().innerText(), /Save it as PDF in PowerPoint/);
   await dropFile(page, Buffer.from('just some text'), 'notes.txt', 'text/plain');
   await page.waitForFunction(() => [...document.querySelectorAll('.toast.bad')].some(x => /can't open in the Hub/.test(x.textContent)), null, { timeout: 10000 });
-  assert.equal(await page.locator('.hr-filescreen').count(), 0, 'nothing opened');
+  assert.equal(await page.locator('.hr-bf').count(), placed, 'nothing placed');
   assert.deepEqual(errors, []);
   await ctx.close();
 });
@@ -209,7 +214,7 @@ test('a PDF kept in My library opens at once on a fresh page (pdf.js is ready be
   await page.waitForFunction(() => performance.getEntriesByType('resource').some(e => /pdf\.worker\.min\.mjs/.test(e.name)), null, { timeout: 15000 });
   const t0 = Date.now();
   await card.click();
-  await page.waitForFunction(() => /Page 1 of 3/.test(document.querySelector('.hr-fvpage')?.textContent || '') && document.querySelector('.hr-filescreen .hfv-page'), null, { timeout: 15000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('.hr-bf')].some(b => /^1 \/ 3$/.test(b.querySelector('.hr-bfpage')?.textContent || '') && b.querySelector('.hfv-page')), null, { timeout: 15000 });
   const ms = Date.now() - t0;
   assert.ok(ms < 1500, `drawn in ${ms} ms`);
   assert.deepEqual(errors, []);

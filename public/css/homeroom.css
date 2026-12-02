@@ -2014,3 +2014,33 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
 .hr-quietitem .hr-itemt{font-weight:800}
 .hr-sub>.hr-player{position:fixed;inset:0;z-index:95}
 .hr-aidecls~.hr-quietbtn{margin-inline-start:8px}
+/* Files on the board (public/js/homeroom-boardfiles.js): a layer over the board's world, moved and zoomed with it; each
+   file a framed object with its bar above it (bigger than the zoom when the board is far out: --bfk). */
+.hr-bflayer{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;z-index:4;pointer-events:none}
+.hr-bf{position:absolute;pointer-events:auto;display:flex;flex-direction:column;background:#e9e7df;border:2px solid var(--line);border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.18);outline:none}
+.hr-bf.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent),0 4px 16px rgba(0,0,0,.18)}
+.hr-bf.showing{border-color:#E8B500}
+.hr-bfbar{position:absolute;left:0;bottom:100%;display:flex;align-items:center;gap:4px;padding:4px 6px;margin-bottom:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);cursor:grab;touch-action:none;white-space:nowrap;transform:scale(var(--bfk,1));transform-origin:0 100%;max-width:none}
+.hr-bf:not(.on) .hr-bfbar{opacity:.92}
+.hr-bft{display:inline-flex;align-items:center;gap:4px;max-width:260px;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.hr-bft b{overflow:hidden;text-overflow:ellipsis}
+.hr-bfb{min-width:32px;height:32px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-weight:800}
+.hr-bfb[aria-pressed="true"]{background:#FFF6CF;border-color:#E8D88A}
+.hr-bfb:disabled{opacity:.4;cursor:default}
+.hr-bfpage{font-weight:800;font-size:13px;min-width:3.2em;text-align:center}
+.hr-bfbox{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:8px;touch-action:pan-y}
+.hr-bfbox .hfv-page{display:block;max-width:100%;max-height:100%;background:#fff}
+.hr-bfbox .hfv-img{display:block;max-width:100%;max-height:100%;object-fit:contain}
+.hr-bfbox .hfv-doc{width:100%;height:100%;border:0}
+.hr-bfnote{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:12px;color:var(--muted)}
+.hr-bfh{position:absolute;width:calc(14px * var(--bfk,1));height:calc(14px * var(--bfk,1));background:var(--card);border:2px solid var(--accent);border-radius:4px;display:none;touch-action:none}
+.hr-bf.on .hr-bfh{display:block}
+.hr-bfh-n,.hr-bfh-s{left:50%;transform:translateX(-50%);cursor:ns-resize}.hr-bfh-n{top:calc(-8px * var(--bfk,1))}.hr-bfh-s{bottom:calc(-8px * var(--bfk,1))}
+.hr-bfh-e,.hr-bfh-w{top:50%;transform:translateY(-50%);cursor:ew-resize}.hr-bfh-e{right:calc(-8px * var(--bfk,1))}.hr-bfh-w{left:calc(-8px * var(--bfk,1))}
+.hr-bfh-ne{top:calc(-8px * var(--bfk,1));right:calc(-8px * var(--bfk,1));cursor:nesw-resize}.hr-bfh-sw{bottom:calc(-8px * var(--bfk,1));left:calc(-8px * var(--bfk,1));cursor:nesw-resize}
+.hr-bfh-nw{top:calc(-8px * var(--bfk,1));left:calc(-8px * var(--bfk,1));cursor:nwse-resize}.hr-bfh-se{bottom:calc(-8px * var(--bfk,1));right:calc(-8px * var(--bfk,1));cursor:nwse-resize}
+@media (max-width:700px){
+  /* (a phone: the bar's buttons all on the screen at a finger's size; the name is cut short instead) */
+  .hr-bft b{display:none}
+  .hr-bfb{min-width:30px;height:30px}
+}

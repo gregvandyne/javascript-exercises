@@ -73,6 +73,7 @@ import { assignedDrawer } from '/js/homeroom-assigned.js';
 import { classRoom } from '/js/homeroom-classroom.js';
 import { figuresOnScreen } from '/js/homeroom-figscreen.js';
 import { hubFiles } from '/js/homeroom-files.js';
+import { boardFiles } from '/js/homeroom-boardfiles.js';
 import { wireQuietGames } from '/js/quiet-games.js';
 import { hubUse } from '/js/homeroom-use.js';
 import { usedMade } from '/js/oomba-made.js';
@@ -327,6 +328,7 @@ function size() { return { w: board.clientWidth || 800, h: board.clientHeight ||
 const toWorld = (cx, cy) => { const r = board.getBoundingClientRect(); return { x: (cx - r.left - H.view.x) / H.view.z, y: (cy - r.top - H.view.y) / H.view.z }; };
 function applyView() {
   applyTransform(worldEl, H.view); ed.place();
+  if (BF) BF.zoomed();
   for (const p of document.querySelectorAll('#hr-zoom .rm-pct')) p.textContent = `${Math.round(H.view.z * 100)}%`;
   renderMini();
 }
@@ -1621,7 +1623,7 @@ const MS = multiSelect({ api2: path => api2(path), setPick: p => setPick(p), who
   onClosed: () => { H.giving = false; renderGivebar(); } });
 // Live games inside Homeroom (public/js/homeroom-livegame.js): hosted in a layer over the board, folded into a pill.
 let LGH = null;
-let PLAN = null, TOUR = null, HUB = null, AS = null, CR = null, FS = null, HFI = null;
+let PLAN = null, TOUR = null, HUB = null, AS = null, CR = null, FS = null, HFI = null, BF = null;
 /** The dock's Look: who is at their desk now, a tap looks at their screen (homeroom-live.js look(); the student's
  *  desk shows that the teacher is looking, as when their desk is tapped). */
 function lookPicker() {
@@ -1668,7 +1670,13 @@ function start() {
     FS = figuresOnScreen({ stage: $('hr-stage'), classId: D.classId, className: D.className || '', present: D.present && D.present.ws ? D.present : null, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, onHanded: () => pollHandouts() });
     // a teacher's own files: dropped on the Hub or Upload from your computer (public/js/homeroom-files.js); My library
     // reads its files again once one is added (public/js/homeroom-use.js listens)
-    HFI = hubFiles({ stage: $('hr-stage'), root: $('homeroom'), classId: D.classId, present: D.present && D.present.file ? D.present : null, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, onLibrary: () => document.dispatchEvent(new CustomEvent('oomba:made', { detail: { kind: 'file' } })) });
+    // files on the board (public/js/homeroom-boardfiles.js): placed where dropped or in view, moved, resized, zoomed and
+    // paged there; Open big is the file viewer (homeroom-files.js)
+    BF = boardFiles({ board, view: () => H.view, toWorld, size, classId: D.classId, items: D.boardFiles || [], present: D.present && D.present.file ? D.present : null,
+      focus: r => { const s = size(), z = Math.min(Z_MAX, Math.max(0.05, Math.min(s.w / (r.w + 80), s.h / (r.h + 80)))); H.view = { x: s.w / 2 - (r.x + r.w / 2) * z, y: s.h / 2 - (r.y + r.h / 2) * z, z }; applyView(); },
+      openBig: (f, page) => HFI && HFI.open(f, page) });
+    HFI = hubFiles({ stage: $('hr-stage'), root: $('homeroom'), classId: D.classId, present: D.present && D.present.file && !BF.has(D.present.file) ? D.present : null, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, onLibrary: () => document.dispatchEvent(new CustomEvent('oomba:made', { detail: { kind: 'file' } })),
+      place: (f, at) => BF.place(f, at), onRemoved: fid => BF.dropFile(fid) });
   }
   // the Assigned drawer (public/js/homeroom-assigned.js): what students have now, with Take back; its count on the rail
   if (!AIDE && HUB) {

@@ -9,6 +9,7 @@
 import { PDFJS, fitScale } from '/js/dash-pdf.js';
 
 const DOCX = '/vendor/docx-preview/0.4.1';
+const MAX_PX = 4096;   // a drawn page's longer side, at most (memory on a tablet)
 let lib = null;
 const pdfjs = () => (lib ||= import(`${PDFJS}/pdf.min.mjs`).then(m => { m.GlobalWorkerOptions.workerSrc = `${PDFJS}/pdf.worker.min.mjs`; return m; }));
 const docs = new Map();   // url -> Promise<PDFDocumentProxy>
@@ -53,9 +54,13 @@ export async function drawFile(box, f) {
     const page = await doc.getPage(n); if (stale()) return { pages: doc.numPages };
     const vp1 = page.getViewport({ scale: 1 });
     const w = Math.max(100, box.clientWidth - 8), h = Math.max(100, box.clientHeight - 8);
-    const dpr = Math.min(2, window.devicePixelRatio || 1), scale = fitScale(vp1.width, vp1.height, w, h, 6);
+    // (f.scale: the board's zoom, for a file on the board: drawn at zoom x devicePixelRatio, so it stays crisp at 200%,
+    // never past MAX_PX on its longer side)
+    const scale = fitScale(vp1.width, vp1.height, w, h, 6);
+    let dpr = Math.min(2, window.devicePixelRatio || 1) * Math.max(0.25, Math.min(6, f.scale || 1));
+    dpr = Math.min(dpr, MAX_PX / Math.max(vp1.width * scale, vp1.height * scale));
     const vp = page.getViewport({ scale: scale * dpr });
-    const c = document.createElement('canvas'); c.className = 'hfv-page'; c.width = Math.floor(vp.width); c.height = Math.floor(vp.height);
+    const c = document.createElement('canvas'); c.className = 'hfv-page'; c.width = Math.floor(vp.width); c.height = Math.floor(vp.height); c.dataset.scale = String(Math.round(dpr * 100) / 100);
     c.style.width = `${Math.floor(vp.width / dpr)}px`; c.style.height = `${Math.floor(vp.height / dpr)}px`;
     c.setAttribute('role', 'img'); c.setAttribute('aria-label', `${f.title || ''} ${n}/${doc.numPages}`);
     await page.render({ canvasContext: c.getContext('2d'), viewport: vp, annotationMode: 0 }).promise;

@@ -1741,6 +1741,10 @@ export const MIGRATIONS = [
     ALTER TABLE dash_pictures ADD COLUMN title TEXT NOT NULL DEFAULT '';
     ALTER TABLE dash_pictures ADD COLUMN kind TEXT NOT NULL DEFAULT '';
     ALTER TABLE dash_pictures ADD COLUMN kept INTEGER NOT NULL DEFAULT 0;`],
+  // A teacher's own files placed on the Hub's board (services/hub-files.js boardOf; docs/decisions.md "Hub: files on the
+  // board (2 Dec 2026)"): JSON [{ id, fid (the dash_pictures file), x, y, w, h (board pixels), page }]. Never sent to a
+  // student or the projector: the class's teachers' Hub only.
+  ['0160_hub_board_files', `ALTER TABLE homeroom_rooms ADD COLUMN board_files TEXT NOT NULL DEFAULT '[]';`],
 ];
 
 /** 0151 (also services/homeroom-aides.js): the end of an aide's term that starts at `at`, the same day one year later

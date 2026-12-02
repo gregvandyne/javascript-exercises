@@ -7136,7 +7136,15 @@
       "remove": "Rimuovi",
       "removeTitle": "Rimuovere «{title}»?",
       "removeText": "Esce da La mia libreria in tutte le classi e dallo schermo della classe, se è mostrato lì. Non si può annullare.",
-      "removed": "«{title}» rimosso."
+      "removed": "«{title}» rimosso.",
+      "prevPage": "Pagina precedente",
+      "nextPage": "Pagina successiva",
+      "focus": "Ingrandisci su questo file",
+      "offBoard": "Togli dalla lavagna",
+      "gone": "Questo file è stato rimosso.",
+      "notYours": "Solo l’insegnante che ha aggiunto questo file può aprirlo.",
+      "moveHint": "Trascina la barra per spostarlo e l’angolo per ridimensionarlo.",
+      "openBig": "Apri in grande"
     }
   },
   "favorites": {
@@ -17792,7 +17800,8 @@
         "macro": "Questo file contiene macro, quindi non si può aprire qui. Salvalo come PDF (File, Salva con nome, PDF) e trascina qui il PDF.",
         "tooMany": "La mia libreria è piena. Rimuovi un file che non ti serve più, poi riprova.",
         "keynote": "Salvalo come PDF in Keynote (Archivio → Esporta come → PDF), poi trascinalo qui. Ogni diapositiva mantiene il suo aspetto.",
-        "odf": "Salvalo prima come PDF (in LibreOffice: File → Esporta nel formato PDF), poi trascinalo qui."
+        "odf": "Salvalo prima come PDF (in LibreOffice: File → Esporta nel formato PDF), poi trascinalo qui.",
+        "boardFull": "La lavagna ha già tutti i file che può contenere. Togline uno prima."
       },
       "upload": "Carica dal tuo computer",
       "uploadHint": "Oppure trascina un file sull’Hub: PDF, immagini e file Word si aprono qui.",
