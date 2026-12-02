@@ -393,8 +393,8 @@ function renderTools() {
   const style = H.mode === 'pen' ? toolStyleHtml('pen', H.style.pen, H.pop && H.pop.for === 'pen' ? H.pop.kind : null)
     : H.mode === 'erase' ? eraserSizes()
     : H.mode === 'shape' ? toolStyleHtml('shape', { ...(isLine(pick.k) ? H.style.line : H.style.shape), closed: !isLine(pick.k) }, H.pop && H.pop.for === 'shape' ? H.pop.kind : null) : '';
-  // On a phone the pen's (or a shape's) style, undo, redo and Clear the pen are their own bar above the zoom pill
-  // (#hr-penbar: icons, 44px targets), not more buttons at the end of the sideways strip.
+  // On a phone the pen's (or a shape's) style, undo, redo and Clear the pen are their own bar (one row: across the top of the board on a phone)
+  // (#hr-penbar: icons, 40px targets), not more buttons at the end of the sideways strip.
   // (and wherever the drawer floats over the board: it steps aside while the tool is on)
   const bar = !!style && (phone() || !!(HUB && HUB.overlay()));
   // (the Board tools drawer's, docs/decisions.md "Hub: Board tools on the rail, Supports in Today"; an aide has none)

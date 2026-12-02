@@ -8,6 +8,7 @@ import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
+import { boardTools } from './_hub-tools.js';
 
 const { config } = await import('../../server/config.js');
 config.anthropicKey = '';
@@ -224,6 +225,45 @@ for (const [name, vp] of [['laptop', { width: 1366, height: 768 }], ['phone', { 
     await page.click('#hr-dr-today [data-hrgo="supports"]');
     await page.click('#hr-dr-supports [data-hrdrx]');
     assert.deepEqual(await openDrawers(page), []);
+    assert.deepEqual(errors, []);
+    await ctx.close();
+  });
+}
+
+// A phone with the pen on (the owner's second screenshot): the pen's bar is one row of finger-size buttons (40px or
+// more), inside the board, clear of Oomba's button and the rail; the eraser's bar too. Portrait 360, 390, 430 and an
+// iPhone held sideways.
+for (const vp of [{ width: 360, height: 780 }, { width: 390, height: 844 }, { width: 430, height: 932 }, { width: 844, height: 390 }]) {
+  test(`the pen's bar at ${vp.width}x${vp.height}: one row of 40px buttons inside the board, clear of Oomba and the rail`, { timeout: 120000 }, async t => {
+    if (skip) return t.skip(skip);
+    const { ctx, page, errors } = await open(vp);
+    for (const mode of ['pen', 'erase']) {
+      await boardTools(page); await page.click(`#hr-dr-tools [data-hrmode="${mode}"]`);
+      await page.waitForSelector('#hr-penbar:not([hidden])');
+      await page.waitForTimeout(300);
+      const m = await page.evaluate(() => {
+        const box = el => { const b = el.getBoundingClientRect(); return { left: b.left, right: b.right, top: b.top, bottom: b.bottom, w: b.width, h: b.height }; };
+        const bar = document.getElementById('hr-penbar'), bub = document.getElementById('oc-bubble');
+        return { bar: box(bar), board: box(document.getElementById('hr-board')), rail: box(document.getElementById('hr-rail')),
+          btns: [...bar.querySelectorAll('button')].map(b => ({ ...box(b), label: b.getAttribute('aria-label') || b.textContent.trim() })),
+          bubble: bub && !bub.hidden && bub.getClientRects().length ? box(bub) : null, sideways: document.documentElement.scrollWidth - innerWidth };
+      });
+      const what = `${vp.width}x${vp.height} ${mode}`;
+      const apart = (a, b) => a.right <= b.left + 0.5 || b.right <= a.left + 0.5 || a.bottom <= b.top + 0.5 || b.bottom <= a.top + 0.5;
+      assert.ok(m.btns.length >= 4, `${what}: its buttons`);
+      const tops = m.btns.map(b => Math.round(b.top + b.h / 2));
+      assert.ok(Math.max(...tops) - Math.min(...tops) <= 2, `${what}: one row ${JSON.stringify(tops)}`);
+      assert.ok(m.bar.h <= 56, `${what}: a slim bar (${m.bar.h}px)`);
+      for (const b of m.btns) assert.ok(b.w >= 40 && b.h >= 40, `${what}: ${b.label} is 40px or more ${JSON.stringify(b)}`);
+      assert.ok(m.bar.left >= m.board.left - 0.5 && m.bar.right <= m.board.right + 0.5 && m.bar.top >= m.board.top - 0.5 && m.bar.bottom <= m.board.bottom + 0.5, `${what}: inside the board ${JSON.stringify([m.bar, m.board])}`);
+      assert.ok(apart(m.bar, m.rail), `${what}: clear of the rail`);
+      assert.ok(m.bubble, `${what}: Oomba's button shows`);
+      assert.ok(apart(m.bar, m.bubble), `${what}: clear of Oomba's button ${JSON.stringify([m.bar, m.bubble])}`);
+      assert.ok(m.sideways <= 0, `${what}: nothing sideways`);
+      if (mode === 'pen') await shot(page, `hub-${vp.width}x${vp.height}-pen`);
+      await page.click('#hr-penbar [data-hrmode="move"]');
+      await page.waitForSelector('#hr-penbar', { state: 'hidden' });
+    }
     assert.deepEqual(errors, []);
     await ctx.close();
   });

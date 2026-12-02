@@ -201,7 +201,7 @@ export const HELP = Object.freeze({
   'hub-board-tools': { title: 'Draw, write and add shapes on the Hub\'s board', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),
     step('Tap {b:js.homeroom.hub.rail.tools} on the rail: {b:js.homeroom.select}, {b:js.manip-room.note}, {b:js.manip-room.text}, {b:js.manip-room.pen} (with its colors), {b:js.homeroom.erase.tool} and shapes, with undo and redo.'),
-    step('Pick one and use it anywhere on the board. On a phone or a small tablet the drawer shuts when you pick, and the pen\'s colors, undo and redo sit in a bar at the foot of the board. Tap {b:js.homeroom.select} there to stop.'),
+    step('Pick one and use it anywhere on the board. On a phone or a small tablet the drawer shuts when you pick, and the pen\'s colors, undo and redo sit in one slim bar on the board (across its top on a phone). Tap {b:js.homeroom.select} there to stop.'),
   ] },
   'hub-plan': { title: 'Plan the day in the Hub', need: 'class', when: 'hub', steps: [
     step('Open {link}.', 'hub', 'your class\'s Hub'),

@@ -20435,6 +20435,12 @@ Opening and listing are now apart (`services/game-focus.js`):
   desk's menu); while it is open the rail's Today stays lit, Today again goes back to Today, and its ✕ closes it. A
   student's supports are also still on their desk's menu (tap their name). Not Groups: that drawer is a form with
   Save, and leaving it for Supports would drop unsaved changes.
+- **The pen's bar on a phone** (the owner's second screenshot, 390px with the pen on: a big pill at the board's foot
+  that wrapped the eraser alone onto a second row, up against Oomba's button). The bar of a tool's style, Undo, Redo
+  and Clear the pen (or the eraser's sizes) is now one row under 900px and never wraps: what does not fit scrolls
+  sideways inside it. Under 600px it is a slim strip across the top of the board, beside the rail and away from Oomba's
+  button at the foot, with 40px buttons (finger size; they were 44px in a taller, wrapped pill). A phone held
+  sideways keeps it at the board's foot, beside Oomba's button, with the same 40px buttons.
 - **An aide's rail is unchanged** (Plan, Today, Supports): an aide never draws on the board, so Board tools would be
   empty for them, and Supports is the drawer they read most.
 - **Words.** The rail's word is "Board tools" (the drawer's old heading), shorter where a language's is long
@@ -20443,5 +20449,7 @@ Opening and listing are now apart (`services/game-focus.js`):
   too, and a new hub-board-tools how-to says where the tools are; the chat's prompt lists Board tools on the rail.
 - Tests: tests/unit/hub-layout-browser.test.js (laptop 1366 and phone 390: the rail's buttons, every tool in the
   drawer and inside the screen, nothing sideways, the board beside it on a laptop and below it on a phone, the pen
-  shutting it on a phone and keeping it with its colors on a laptop, Supports from Today and back). The other board
+  shutting it on a phone and keeping it with its colors on a laptop, Supports from Today and back). The same file:
+  the pen's and the eraser's bar at 360x780, 390x844, 430x932 and 844x390 is one row of 40px buttons, no taller than
+  56px, inside the board, clear of the rail and Oomba's button (homeroom-pen-browser.test.js now asks 40px too). The other board
   tests open Board tools first (tests/unit/_hub-tools.js).
