@@ -235,7 +235,7 @@ export async function annotateReading(u, passageText, transcript, draft) {
     const marks = C.cleanMarks(raw, n);
     const heard = {}; for (const m of d.marks) if (Number.isInteger(m.w) && m.w >= 0 && m.w < n && typeof m.heard === 'string' && m.heard.trim()) heard[m.w] = m.heard.trim().slice(0, 40);
     const attempted = Number.isInteger(d.attempted) && d.attempted > 0 ? Math.min(n, d.attempted) : draft.attempted;
-    return { ai: 'ok', marks, attempted, note: String(d.note || '').replace(/\u2014/g, ',').slice(0, LIMITS.note), heard };
+    return { ai: 'ok', marks, attempted, note: C.cleanNote(d.note, LIMITS.note), heard };
   } catch (e) {
     logAiFail('fluency marks ai failed', { words: n }, e, t0);
     return { ai: 'failed' };

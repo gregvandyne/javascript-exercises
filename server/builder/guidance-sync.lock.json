@@ -1032,16 +1032,16 @@
    "server/services/manipulatives.js": "925f71218bc69335"
   },
   "reading-fluency": {
-   "public/js/reading-fluency-core.js": "ae7f141e1ed632a3",
+   "public/js/reading-fluency-core.js": "26259e8f742576a5",
    "public/js/reading-fluency-mic.js": "f1eeca1142f0ea5a",
    "public/js/reading-fluency-worker.js": "d2a1fc13cfe33ba7",
    "public/js/reading-fluency-worklet.js": "e2288733e7f59eba",
-   "public/js/reading-fluency.js": "0eaa6140c0c9a454",
+   "public/js/reading-fluency.js": "757e21958cc5dfbb",
    "scripts/build-fluency-starters.js": "7951a459322f0a69",
    "server/library/fluency-starters.json": "5cd7073d69a533b7",
    "server/routes/reading-fluency.js": "7adc5572c07e2b83",
    "server/services/reading-fluency-starters.js": "13fb8a77474700c6",
-   "server/services/reading-fluency.js": "ab088d0c9404e221"
+   "server/services/reading-fluency.js": "90e2807b272656ea"
   }
  }
 }

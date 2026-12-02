@@ -36,8 +36,8 @@ const S = {
 const cls = () => S.classes.find(c => c.id === S.classId) || null;
 const student = () => { const c = cls(); return c ? c.students.find(s => s.id === S.studentId) || null : null; };
 const passage = (id = S.passageId) => S.passages.find(p => p.id === id) || S.starters.find(p => p.id === id) || null;
-/** Every passage the teacher can pick: their own, then the starters. */
-const allPassages = () => [...S.passages, ...S.starters];
+/** Every passage the teacher can pick: their own, then the starters (a starter they have a copy of is the copy alone). */
+const allPassages = () => C.withoutCopiedStarters(S.passages, S.starters);
 const pct = v => `${Math.round(v * 100)}%`;
 const num = v => String(Math.round(v));
 const el = (html) => { const d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; };
@@ -130,7 +130,7 @@ function suggestion() {
   const g = C.startingGrade(c.grade);
   return g === null ? null : { level: C.levelFromGrade(S.scale, g), from: 'start' };
 }
-const readIds = () => (S.history || []).map(r => r.passageId).filter(Boolean);
+const readIds = () => C.readWithCopies((S.history || []).map(r => r.passageId), S.passages);
 function paintPassages() {
   const box = document.getElementById('rf-passage-field'); if (!box) return;
   const p = passage(), sug = suggestion();
@@ -505,7 +505,7 @@ let reviewScale = null, reviewRead = [];
  *  90 to 94%; the suggested passage (one the student has not read, at that level) is one tap from the next reading. */
 function nextBlock(reading, n, s) {
   const tn = C.tryNext({ passage: reading.passageLevels, numbers: n, grade: C.gradeNumber((S.classes.find(x => x.id === reading.classId) || {}).grade), at: reading.readAt, scale: S.scale,
-    passages: allPassages(), read: [...reviewRead, reading.passageId].filter(Boolean), current: reading.passageId });
+    passages: allPassages(), read: C.readWithCopies([...reviewRead, reading.passageId], S.passages), current: reading.passageId });
   if (!tn.kind) return '';
   const name = s ? s.name : '', head = `<b>${esc(t('js.reading-fluency.next.title'))}</b> `;
   if (tn.kind === 'instructional' || tn.kind === 'practice') return `<div class="rf-next" data-kind="${tn.kind}"><p>${head}${esc(t(`js.reading-fluency.next.${tn.kind}`, { level: tn.level, scale: scaleName() }))}</p></div>`;

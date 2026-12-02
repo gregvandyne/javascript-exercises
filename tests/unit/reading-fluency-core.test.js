@@ -233,3 +233,24 @@ test('Try next: harder at 95%+ with WCPM at the norm, easier below 90%, the inst
   assert.equal(C.tryNext({ ...base, passage: null, numbers: numbersAt(0.97, 90) }).kind, null);
   assert.equal(C.tryNext({ ...base, numbers: null }).kind, null);
 });
+
+test("the AI's note: stray JSON at its end goes, a quoted word stays", () => {
+  assert.equal(C.cleanNote('Names like Rohan were misread or garbled.}'), 'Names like Rohan were misread or garbled.');
+  assert.equal(C.cleanNote('Skipped small words."}'), 'Skipped small words.');
+  assert.equal(C.cleanNote('Read fluently. ] } '), 'Read fluently.');
+  assert.equal(C.cleanNote('Said "cat" for "cot".'), 'Said "cat" for "cot".');
+  assert.equal(C.cleanNote('Often swapped in "the"'), 'Often swapped in "the"');
+  assert.equal(C.cleanNote('Smooth \u2014 steady'), 'Smooth , steady');
+  assert.equal(C.cleanNote(null), '');
+  assert.equal(C.cleanNote('x'.repeat(500), 400).length, 400);
+});
+
+test("a starter the teacher copied: the copy stands in for it, and reading one counts as reading the other", () => {
+  const starters = [{ id: 'st-a', title: 'A' }, { id: 'st-b', title: 'B' }];
+  const own = [{ id: 'p1', title: 'A', credits: { book: 'A', starter: 'st-a' } }, { id: 'p2', title: 'Mine' }];
+  assert.deepEqual(C.withoutCopiedStarters(own, starters).map(p => p.id), ['p1', 'p2', 'st-b']);
+  assert.deepEqual(C.withoutCopiedStarters([], starters).map(p => p.id), ['st-a', 'st-b']);
+  assert.deepEqual(C.readWithCopies(['st-a', null], own).sort(), ['p1', 'st-a']);
+  assert.deepEqual(C.readWithCopies(['p1'], own).sort(), ['p1', 'st-a']);
+  assert.deepEqual(C.readWithCopies(['st-b', 'p2'], own).sort(), ['p2', 'st-b']);
+});
