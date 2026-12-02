@@ -63,7 +63,7 @@ test('templates: every email renders with its approved subject and preview, no p
   const want = {
     welcome: ["You're in! Here's what to do first", 'Your first ten minutes on Oomba Academy, step by step.'],
     class: ['Your class is one code away', 'Students join in seconds, with no email addresses needed.'],
-    ideas: ['3 easy wins for your week', 'A live warm-up, a hands-on lesson and a story to share.'],
+    ideas: ['3 easy wins for your week', 'A live warm-up, a hands-on activity and a story to share.'],
     ending: ['Your trial ends in 3 days', 'Keep the Teacher plan for one simple yearly price.'],
     ended: ['Your trial has ended, but your classes are saved', 'Pick up right where you left off, anytime.'],
     thanks: ["You're all set!", null],
@@ -121,14 +121,20 @@ test('templates: every email renders with its approved subject and preview, no p
   assert.match(wl({ hasClass: true }), /Bring your students in:\*{0}.*your class is ready/); assert.doesNotMatch(wl({ hasClass: true }), /Make a class:/);
   assert.doesNotMatch(wl({}), /Google Classroom/); assert.match(wl({ classroom: true }), /Using Google Classroom\? Connect it from your class page/);
   assert.doesNotMatch(wl({}), /Teaching tools|Manipulatives|manipulative/); assert.match(wl({ tools: true }), /The Manipulatives and Figures are free for every teacher, under Teaching tools in your top bar/); assert.doesNotMatch(wl({ tools: true }), /Manipulatives and Figures are available with the Teacher plan/);
-  assert.match(wl({ tools: true }), /Try a manipulative: .*18 tools and 300 K-8 tasks/);
+  assert.match(wl({ tools: true }), /Try a manipulative: .*18 tools, each with a how-to video, and 300 K-8 tasks\./);
+  assert.match(wl({ tools: true, hub: true }), /Open one in the Hub and tap Start with my class to put it on every desk/); assert.doesNotMatch(wl({ tools: true }), /Start with my class/);
+  // Teachers say activities (30 Nov 2026): no "lesson" for an activity in any email, with every feature on or off.
+  for (const step of T.TRIAL_STEPS) for (const f of [{}, { ...ALL, hub: true }]) { const m = T.renderTrial(step, { trialEnd: end, features: f }); assert.doesNotMatch(`${m.preview}\n${m.text}`, /\b[Ll]essons?\b(?! plan)|Classroom Dashboard|Class dashboard/, `${step}: activity, not lesson; the Class screen by its name`); }
+  // Live activities start in the Hub for a teacher who has it (docs/decisions.md "Live games start in the Hub").
+  assert.match(T.renderTrial('class', { features: { hub: true } }).text, /start a live activity from your class's Hub tomorrow/); assert.match(T.renderTrial('class', {}).text, /host a live activity tomorrow/);
+  assert.match(T.renderTrial('ideas', { features: { ...ALL, hub: true } }).text, /Hands-on math: open a manipulative in your class's Hub and tap Start with my class/);
   assert.match(wl({}), /Build an activity from what you teach:/); assert.match(wl({}), /\/teach\/make\?utm_/, 'the welcome CTA is Turn a lesson into a game');
   // Welcome refresh (Nov 2026): what to do first, in order; the Hub and Ask Oomba only for a teacher who has them.
   assert.doesNotMatch(wl({}), /Ask Oomba/); assert.match(wl({ chat: true }), /Ask Oomba: tell it what you're teaching/);
   const hub = wl({ hasClass: true, tools: true, chat: true, hub: true });
   assert.match(hub, /1\. Bring your students in:[\s\S]*2\. Open the Hub: your shared class board[\s\S]*3\. Try a manipulative:[\s\S]*4\. Ask Oomba:/);
   assert.doesNotMatch(hub, /Build an activity from what you teach|\/teach\/make/); assert.match(hub, /Open my classes: https:\/\/oomba\.ai\/teach\?utm_/);
-  assert.match(wl({}), /Classroom Dashboard, free/); assert.doesNotMatch(hub, /\u2014|\$\s?\d/);
+  assert.match(wl({}), /the Class screen, free/); assert.doesNotMatch(hub, /\u2014|\$\s?\d/);
   const id = f => T.renderTrial('ideas', { features: f }).text;
   assert.match(id({}), /Review day:/); assert.doesNotMatch(id({}), /Manipulatives|Ask Oomba/); assert.match(id({}), /Make Monday's warm-up: .*\/teach\/make\?/);
   assert.match(id(ALL), /Hands-on math:/); assert.doesNotMatch(id(ALL), /Review day:/); assert.match(id(ALL), /Ask Oomba, the chat/);
@@ -340,7 +346,7 @@ test('a trial that ends without a card gets #5; the rest is canceled', async () 
   assert.equal(N.onTrialEnded(t.id).reason, 'ended');
   await N.runDue(Date.now() + 1000); await N.runDue(Date.now() + 2000);
   assert.deepEqual(templatesTo(t.id), ['trial_ended']);
-  assert.match(sent.at(-1).body.text, /Nothing was charged\. Your classes and lessons are saved/);
+  assert.match(sent.at(-1).body.text, /Nothing was charged\. Your classes and activities are saved/);
   assert.equal(N.onTrialConverted(t.id).ok, true, 'paying later still says thank you');
 });
 

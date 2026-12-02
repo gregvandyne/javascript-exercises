@@ -322,7 +322,8 @@ export function unsendAnnouncement(admin, announcementId) {
 // kid one goes at a sign-in after the wait), and a kid welcome already sent is taken back (unsent, audited) when the
 // account becomes staff, unless they wrote to the team or a grown-up got a copy.
 // Settings: 'team.welcome' (kids, as in the first version), 'team.welcome.grownup', 'team.welcome.teacher', each
-// { on, text }; on by default with its DEFAULT_WELCOMES text.
+// { on, text }; on by default with its DEFAULT_WELCOMES text. Only the admin's own words are stored as text: a saved
+// default (today's or a former one) follows today's default (isDefaultText).
 export const WELCOME_DAYS = 30;
 export const TEACHER_WAIT_DAYS = 3;
 export const WELCOME_AUDIENCES = ['kid', 'grownup', 'teacher'];
@@ -335,16 +336,22 @@ export const WELCOME_KEYS = { kid: 'team.welcome', grownup: 'team.welcome.grownu
 // price, a plan or chat between players. Parents: what their child can do, what they can see, and how safety works
 // (the Safety page). Teachers: what to do first (a class, the Hub, a handout, a manipulative, Ask Oomba), with the
 // Teacher plan's tools named as "available with the Teacher plan" and no prices (those are only on /plans).
+// update (2 Dec 2026, docs/decisions.md "Welcome messages: today's app, and a saved default follows the new one"):
+// kids and students have Home, Study tools and Me (no Learn, Read or Build tab): Play and Read are reached from Home,
+// Build an activity is in Study tools, To do and My desk are on Home, and a class's students join live activities from
+// their desk. Parents: the same places for their child. Teachers: activity, lesson plan, worksheet (never "lesson" for
+// an activity), live activities start in the Hub, a manipulative's Start with my class, the Class screen by its name,
+// one how-to video per tool (not per task), and the Oomba chat only as part of the Teacher plan.
 export const DEFAULT_WELCOME = `Hi {name}! 👋
 
 Welcome to Oomba Academy! I'm Greg from the Oomba team, and I'm so glad you're here.
 
 Here are a few fun things to try:
-• Learn: activities for math, words, typing and maps. Try Typing Zoo, Sudoku or chess puzzles.
-• Read: pick a picture book. Read it on your own, or tap Read to me.
-• Build: tap Build, tell the Builder your idea, and it makes an activity for you to play.
+• Play: on your Home page, tap Play activities. Try Typing Zoo, Sudoku or chess puzzles in Castle Clash.
+• Read: tap Read stories and pick a picture book. Read it on your own, or tap Read to me.
+• Build: open Study tools and tap Build an activity. Tell the Builder your idea, and it makes an activity for you to play.
 
-In a class? Your teacher hands out work to your desk in the Hub, and you can join live activities like Brain Board with a code.
+In a class? Your To do list on Home shows the work from your teacher. When your class is on, open My desk, and join live activities right from your desk.
 
 Got a question, or something that felt confusing? Just write back here. I read every message!
 
@@ -354,15 +361,15 @@ export const DEFAULT_WELCOME_GROWNUP = `Hi {name}! 👋
 Welcome to Oomba Academy! I'm Greg from the Oomba team, and I wanted to say hello personally.
 
 A few things your family can try:
-• Learn: learning activities by topic, from math and words to typing (Typing Zoo) and geography (Atlas Quest).
+• Play: on their Home page, learning activities for math, words, typing (Typing Zoo) and maps (Atlas Quest).
 • Read: the picture-book library, with Read to me and a few questions at the end.
-• Build: your child describes an activity idea in their own words, and our AI Builder makes it, ready to play.
+• Build: in Study tools, they describe an activity idea in their own words and our AI Builder makes it, ready to play.
 
 From your Family page you can add your kids or link the accounts they already have. It shows which children are linked to you, and if our team ever writes to your child, you get a copy.
 
 Kids sign up with a made-up name and no email, every activity is checked, and there are no ads. Our Safety page explains how we keep kids safe: oomba.ai/safety
 
-Any questions about how it works or keeping kids safe? Just reply here. A real person reads every message.
+Any questions? Just reply here. A real person reads every message.
 
 Greg & the Oomba team`;
 export const DEFAULT_WELCOME_TEACHER = `Hi {name}! 👋
@@ -372,17 +379,32 @@ Welcome to Oomba Academy, the one classroom tool for everything! I'm Greg from t
 Here's what to do first:
 • Make a class. Students join with its code or a printed login card, no emails needed.
 • Open the Hub, your class board with a desk for every student.
-• Hand something out: a lesson, a live activity or a math tool, to one desk or the whole class.
-• Try a manipulative: 18 tools and 300 K-8 tasks, each with a how-to video.
-• Ask Oomba to plan your day or make a worksheet in Figures.
+• Hand out an activity, a lesson plan or a worksheet to a desk, a group or the whole class.
+• Start a live activity from the Hub. Students join from their desks.
+• Try a manipulative: 18 tools with how-to videos. Start with my class puts it on every desk.
 
-The Hub, the Manipulatives and Figures are free for every teacher. Ask Oomba is part of the Teacher plan. The Classroom Dashboard is free for every class.
+The Hub, the Manipulatives, Figures and the Class screen are free for every teacher. The Oomba chat, which plans your day and makes worksheets with you, is part of the Teacher plan.
 
 Would a quick demo or a training session for you or your staff help? Reply here with a couple of times that work and I'll set it up.
 
 For anything time-sensitive, email me directly at Greg@oomba.ai.
 
 Greg & the Oomba team`;
+// The defaults these replaced, as sha256 (first 16 hex) of the text with every run of white space made one space (the
+// first kids' version of 8 Nov, then 17, 26, 27 and 30 Nov). The Team inbox's Save stores whatever text the box shows,
+// so an admin who only switched a welcome on or off froze that day's default (a student got the 8 Nov text on 2 Dec).
+// A saved text that is one of these, word for word, was never the admin's own: it gives way to today's default.
+const FORMER_DEFAULTS = {
+  kid: ['80944a8051d6dad6', '1a367308ab4d147a', '6d4ae780a9c9e38c', '07034eddecb3613b'],
+  grownup: ['763013855c46c90e', '0016d0a43489c167', 'd81be349dcfe22a3', '0fa7449c968b75ce'],
+  teacher: ['32673a7a26451776', '2b838d281e89a519', '9881f57b2954b61e', 'c2584297355fbb0b', 'f53b9191d8317c4b'],
+};
+const textKey = s => crypto.createHash('sha256').update(String(s ?? '').replace(/\s+/g, ' ').trim()).digest('hex').slice(0, 16);
+/** Is this saved text a default (today's or a former one), not the admin's own words? */
+export const isDefaultText = (audience, text) => {
+  const k = textKey(text);
+  return k === textKey(DEFAULT_WELCOMES[audience]) || (FORMER_DEFAULTS[audience] || []).includes(k);
+};
 /** The name a welcome greets: the first word of the name; a title keeps the word after it ("Ms Rivera", never
  *  "Hi Ms!"); a name that is only a title, or empty, is greeted as "there". */
 const TITLES = /^(mr|mrs|ms|miss|mx|dr|prof|sr|sra|srta|mme|mlle|m|herr|frau|sig|sra)\.?$/i;
@@ -395,21 +417,27 @@ export function greetName(name) {
 export const DEFAULT_WELCOMES = { kid: DEFAULT_WELCOME, grownup: DEFAULT_WELCOME_GROWNUP, teacher: DEFAULT_WELCOME_TEACHER };
 const DAY = 86400e3;
 const audienceOf = a => (WELCOME_AUDIENCES.includes(a) ? a : 'kid');
+/** -> { audience, on, text, custom }. custom: the admin's own saved words; otherwise text is today's default (nothing
+ *  saved, or a saved text that is a default, today's or a former one: isDefaultText). */
 export function welcomeSettings(audience = 'kid') {
   const a = audienceOf(audience);
   let v = null; try { v = JSON.parse(setting(WELCOME_KEYS[a]) || 'null'); } catch { v = null; }
-  return { audience: a, on: v ? v.on !== false : true, text: v && typeof v.text === 'string' && v.text.trim() ? v.text : DEFAULT_WELCOMES[a] };
+  const custom = !!(v && typeof v.text === 'string' && v.text.trim() && !isDefaultText(a, v.text));
+  return { audience: a, on: v ? v.on !== false : true, text: custom ? v.text : DEFAULT_WELCOMES[a], custom };
 }
-export function saveWelcome(admin, { on, text, audience = 'kid' }) {
+/** Saves a welcome's on/off and text. A text that is a default (or reset: "Use the default text") is not stored, so the
+ *  welcome follows the default as it changes; only the admin's own words are kept as theirs. */
+export function saveWelcome(admin, { on, text, audience = 'kid', reset = false }) {
   if (!admin || admin.role !== 'admin') return fail('admin', 'Admins only.');
   if (!WELCOME_AUDIENCES.includes(audience)) return fail('audience', 'Choose which welcome.');
-  const body = cleanBody(text);
+  const body = reset ? DEFAULT_WELCOMES[audience] : cleanBody(text);
   if (!body) return fail('empty', 'Write the welcome message first.');
   if (body.length > MAX_TEAM_LEN) return fail('long', `Keep it under ${MAX_TEAM_LEN} characters.`);
-  const value = { on: !!on, text: body };
+  const custom = !reset && !isDefaultText(audience, body);
+  const value = custom ? { on: !!on, text: body } : { on: !!on };
   setting(WELCOME_KEYS[audience], JSON.stringify(value));
-  audit(admin.id, 'admin.team.welcome', WELCOME_KEYS[audience], { audience, on: value.on, text: body.slice(0, 500) });
-  return { ok: true, audience, ...value };
+  audit(admin.id, 'admin.team.welcome', WELCOME_KEYS[audience], { audience, on: value.on, text: custom ? body.slice(0, 500) : '(the default text)' });
+  return { ok: true, audience, on: value.on, text: custom ? body : DEFAULT_WELCOMES[audience], custom };
 }
 /** A teacher or school admin of a school now (a platform admin is the team itself and is never welcomed). */
 export const isTeacherNow = u => !!u && !u.is_guest && u.role !== 'admin'
