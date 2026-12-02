@@ -20484,3 +20484,19 @@ Opening and listing are now apart (`services/game-focus.js`):
 - Tests: tests/unit/hidden-games-admin-lists.test.js (an admin teacher's Hub, My library, folders, chat search and
   lesson builder leave Sum Racer and Gulp City out while ARCADE is off; Sum Racer is listed once their class has it
   assigned; the admin still opens /play/sum-racer).
+
+## Hub: drag a picture by itself (2 Dec 2026)
+
+- **Why.** The owner: "Should I be able to drag an image around in the hub on mobile?" A file on the board moved only by
+  its bar or its handles; on a phone, zoomed out, that bar is small, and a drag on the picture itself did nothing.
+- **A picture** (png, jpg, gif and the other images) moves by a drag anywhere on it, with a mouse or a finger
+  (public/js/homeroom-boardfiles.js; its box takes `touch-action:none`). A tap only selects it: the move starts once the
+  pointer has gone 6px.
+- **A PDF.** With a mouse it moves by its page too (the arrows and the arrow keys turn its pages). With a finger its page
+  keeps the swipe that turns pages; a press and hold (450 ms, still), then a drag, moves it, and it lights up while
+  held, so a swipe never moves it by surprise. Its frame and its bar move it at once, as before.
+- **A Word file** scrolls inside as before and moves by its bar.
+- The chat's hub-files how-to says so. Tests: tests/unit/hub-boardfiles-browser.test.js (a phone at 390: a finger on
+  the picture moves it and the place is saved, a tap only selects, a quick drag on a PDF's page leaves it, held then
+  dragged it moves; a laptop: a mouse moves a picture and a PDF by their page, a click only selects).
+

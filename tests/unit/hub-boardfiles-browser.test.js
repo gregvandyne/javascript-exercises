@@ -236,3 +236,79 @@ test('a phone: Upload from your computer in Find activities closes the sheet and
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+// Drag a picture by itself (docs/decisions.md "Hub: drag a picture by itself"): the owner, "Should I be able to drag an
+// image around in the hub on mobile?" A finger on a picture moves it and the place is saved; a tap only selects it. A
+// PDF's page keeps its swipe; held, then dragged, it moves. With a mouse a PDF moves by its page too.
+/** One finger (Chrome's touch events): from pts[0] through the rest; holdMs still first. */
+async function finger(ctx, page, pts, { holdMs = 0 } = {}) {
+  const s = await ctx.newCDPSession(page);
+  await s.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: pts[0].x, y: pts[0].y }] });
+  if (holdMs) await page.waitForTimeout(holdMs);
+  for (const p of pts.slice(1)) { await s.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: p.x, y: p.y }] }); await page.waitForTimeout(16); }
+  await s.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+}
+const path8 = (a, dx, dy) => Array.from({ length: 9 }, (_, i) => ({ x: a.x + dx * i / 8, y: a.y + dy * i / 8 }));
+async function onlyOnBoard(files) {
+  const HF = await import('../../server/services/hub-files.js');
+  for (const o of HF.boardOf(teacher, cls)) HF.setBoard(teacher, cls, { action: 'remove', id: o.id });
+  for (const [buf, name, at] of files) { const r = HF.saveFile(teacher, cls, buf, name); HF.setBoard(teacher, cls, { action: 'add', fileId: r.file.id, ...at }); }
+  return () => HF.boardOf(teacher, cls);
+}
+const mid = b => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });
+
+test('a phone: a finger drags a picture by itself and its place is saved; a tap only selects it; a PDF held, then dragged, moves', { timeout: 150000 }, async t => {
+  if (skip) return t.skip(skip);
+  const board = await onlyOnBoard([[PNG, 'Map.png', { x: 300, y: 260, w: 480, h: 360 }], [pdf3(), 'Held deck.pdf', { x: 1000, y: 260, w: 480, h: 340 }]]);
+  const { ctx, page, errors } = await pageFor({ width: 390, height: 844 });
+  const img = '.hr-bf[data-kind="image"]', pdf = '.hr-bf[data-kind="pdf"]';
+  await page.waitForSelector(`${img} .hfv-img`, { timeout: 20000 });
+  await page.waitForSelector(`${pdf} .hfv-page`, { timeout: 20000 });
+  const z = await page.evaluate(() => parseFloat(document.querySelector('#hr-zoom .rm-pct')?.textContent || '100') / 100);
+  const at = () => Object.fromEntries(board().map(o => [o.kind, { x: o.x, y: o.y }]));
+  const before = at();
+  // a tap: selected, not moved
+  const b0 = await page.locator(`${img} .hr-bfbox`).boundingBox();
+  await finger(ctx, page, [mid(b0)]);
+  await page.waitForFunction(s => document.querySelector(s)?.classList.contains('on'), img);
+  await page.waitForTimeout(400);
+  assert.deepEqual(at().image, before.image, 'a tap never moves it');
+  // a drag on the picture itself (not its bar): it moves with the finger, and is saved
+  await finger(ctx, page, path8(mid(b0), 60, 90));
+  await page.waitForFunction(({ x, y }) => { const o = [...document.querySelectorAll('.hr-bf[data-kind="image"]')][0]; return o && (parseInt(o.style.left, 10) !== x || parseInt(o.style.top, 10) !== y); }, before.image);
+  for (let i = 0; i < 40 && at().image.y === before.image.y; i++) await page.waitForTimeout(100);
+  const moved = at().image;
+  assert.ok(Math.abs(moved.x - before.image.x - 60 / z) < 6 / z + 2 && Math.abs(moved.y - before.image.y - 90 / z) < 6 / z + 2, `saved where the finger left it (${JSON.stringify([before.image, moved, z])})`);
+  await shot(page, 'phone-image-dragged');
+  // a PDF's page: a quick swipe up and down does not move it; held, then dragged, it moves
+  const p0 = mid(await page.locator(`${pdf} .hr-bfbox`).boundingBox());
+  await finger(ctx, page, path8(p0, 0, 40));
+  await page.waitForTimeout(400);
+  assert.deepEqual(at().pdf, before.pdf, 'a quick drag on its page leaves it');
+  await finger(ctx, page, path8(p0, -40, 50), { holdMs: 650 });
+  for (let i = 0; i < 40 && at().pdf.y === before.pdf.y; i++) await page.waitForTimeout(100);
+  assert.notDeepEqual(at().pdf, before.pdf, 'held, then dragged: moved and saved');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
+
+test('a laptop: a mouse drags a picture or a PDF by its page; a click only selects', { timeout: 120000 }, async t => {
+  if (skip) return t.skip(skip);
+  const board = await onlyOnBoard([[PNG, 'Map.png', { x: 500, y: 300, w: 480, h: 360 }], [pdf3(), 'Mouse deck.pdf', { x: 1100, y: 300, w: 480, h: 340 }]]);
+  const { ctx, page, errors } = await pageFor();
+  await page.waitForSelector('.hr-bf[data-kind="image"] .hfv-img', { timeout: 20000 });
+  await page.waitForSelector('.hr-bf[data-kind="pdf"] .hfv-page', { timeout: 20000 });
+  const at = () => Object.fromEntries(board().map(o => [o.kind, { x: o.x, y: o.y }]));
+  const before = at();
+  for (const k of ['image', 'pdf']) {
+    const c = mid(await page.locator(`.hr-bf[data-kind="${k}"] .hr-bfbox`).boundingBox());
+    await page.mouse.click(c.x, c.y);
+    await page.waitForTimeout(300);
+    assert.deepEqual(at()[k], before[k], `${k}: a click never moves it`);
+    await page.mouse.move(c.x, c.y); await page.mouse.down(); await page.mouse.move(c.x + 40, c.y + 30, { steps: 8 }); await page.mouse.up();
+    for (let i = 0; i < 40 && at()[k].x === before[k].x; i++) await page.waitForTimeout(100);
+    assert.notDeepEqual(at()[k], before[k], `${k}: dragged by its page, moved and saved`);
+  }
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});
