@@ -7185,7 +7185,7 @@
         "reading": "Lecture du fichier…",
         "imported": "Texte tiré de {name}. Seul le texte est gardé, pas le fichier.",
         "titleLabel": "Titre",
-        "textLabel": "Texte (exactement comme imprimé)",
+        "textLabel": "Texte (exactement comme l'élève le lira)",
         "used": "Des élèves ont déjà lu ce texte, il ne peut donc plus changer. Enregistrez-le comme nouveau texte pour le modifier.",
         "save": "Enregistrer",
         "saveAsNew": "Enregistrer comme nouveau texte",
@@ -18593,7 +18593,7 @@
   },
   "fluency": {
     "title": "Fluence en lecture",
-    "lead": "Un élève lit à voix haute un texte imprimé. Vous obtenez les mots corrects par minute, la précision et un niveau de lecture estimé.",
+    "lead": "Un élève lit à voix haute un texte, à l'écran ou sur une copie imprimée. Vous obtenez les mots corrects par minute, la précision et un niveau de lecture estimé.",
     "loading": "Chargement…",
     "noScript": "La fluence en lecture a besoin de JavaScript.",
     "scale": {

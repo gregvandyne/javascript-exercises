@@ -8135,7 +8135,7 @@
         "reading": "Reading the file…",
         "imported": "Text taken from {name}. Only the text is kept, not the file.",
         "titleLabel": "Title",
-        "textLabel": "Passage text (exactly as printed)",
+        "textLabel": "Passage text (exactly as the student will read it)",
         "used": "Students have read this passage, so its text can't change. Save it as a new passage to change it.",
         "save": "Save",
         "saveAsNew": "Save as a new passage",
@@ -20203,7 +20203,7 @@
   },
   "fluency": {
     "title": "Reading fluency",
-    "lead": "A student reads a printed passage aloud. You get words correct per minute, accuracy and an estimated reading level.",
+    "lead": "A student reads a passage aloud, from the screen or a printed copy. You get words correct per minute, accuracy and an estimated reading level.",
     "loading": "Loading…",
     "noScript": "Reading fluency needs JavaScript turned on.",
     "scale": {
