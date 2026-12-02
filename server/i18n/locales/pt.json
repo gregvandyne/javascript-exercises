@@ -17801,6 +17801,10 @@
         "image": "Imagem",
         "docx": "Arquivo do Word"
       }
+    },
+    "quiet": {
+      "lead": "Abre nesta tela. Ele só ouve o quanto a sala está barulhenta, depois que você toca em Começar nele. Nada é gravado.",
+      "back": "Voltar"
     }
   },
   "flash": {

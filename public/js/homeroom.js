@@ -73,6 +73,7 @@ import { assignedDrawer } from '/js/homeroom-assigned.js';
 import { classRoom } from '/js/homeroom-classroom.js';
 import { figuresOnScreen } from '/js/homeroom-figscreen.js';
 import { hubFiles } from '/js/homeroom-files.js';
+import { wireQuietGames } from '/js/quiet-games.js';
 import { hubUse } from '/js/homeroom-use.js';
 import { usedMade } from '/js/oomba-made.js';
 import { AREA, DESK, TEAM_DESK, TEAM_MAX, PRESETS, GROUP_COLORS, GROUPS_MAX, GROUP_NAME_MAX, FRAME, layout, clampSeat, boardSize, frameOf, cleanFrame, tdeskOf, seatsTop } from '/js/homeroom-seats.js';
@@ -1589,6 +1590,8 @@ const PL = gamePlayer({
   // the door's Host live: this class's live layer (public/js/homeroom-livegame.js), the class already chosen
   hostLive: mode => { if (LGH) LGH.open(`/live?mode=${encodeURIComponent(mode)}&class=${encodeURIComponent(D.classId)}`); },
 });
+// An aide's Quiet games button (their Hub has no Activities drawer): the list, whose games open below
+if (AIDE) wireQuietGames();
 // A quiet game's card (Show on my screen): over the board, full screen from its own bar; never handed out.
 document.addEventListener('click', e => {
   const b = e.target.closest('[data-hrquiet]');

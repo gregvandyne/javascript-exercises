@@ -17800,6 +17800,10 @@
         "image": "Immagine",
         "docx": "File Word"
       }
+    },
+    "quiet": {
+      "lead": "Si apre su questo schermo. Sente solo quanto è rumorosa la classe, dopo che tocchi Inizia al suo interno. Non viene registrato nulla.",
+      "back": "Indietro"
     }
   },
   "flash": {
