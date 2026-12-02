@@ -12,9 +12,15 @@ const DOCX = '/vendor/docx-preview/0.4.1';
 let lib = null;
 const pdfjs = () => (lib ||= import(`${PDFJS}/pdf.min.mjs`).then(m => { m.GlobalWorkerOptions.workerSrc = `${PDFJS}/pdf.worker.min.mjs`; return m; }));
 const docs = new Map();   // url -> Promise<PDFDocumentProxy>
+// pdf.js and its worker, loaded once and early (warmPdf): the first PDF opened from My library waited about 3 s for
+// them (the staging recheck of #841: "Loading..." for 3.5 s), a dropped one only after pdf.js was already there.
+let worker = null;
+const pdfWorker = () => (worker ||= pdfjs().then(m => new m.PDFWorker({ name: 'hub-files' })));
+/** Load pdf.js and start its worker now (when a PDF may soon be opened), so opening one draws at once. */
+export function warmPdf() { pdfWorker().catch(() => { worker = null; }); }
 function pdfDoc(url) {
   if (!docs.has(url)) {
-    const p = pdfjs().then(m => m.getDocument({ url, withCredentials: true, isEvalSupported: false, enableXfa: false,
+    const p = Promise.all([pdfjs(), pdfWorker()]).then(([m, w]) => m.getDocument({ url, worker: w, withCredentials: true, isEvalSupported: false, enableXfa: false,
       standardFontDataUrl: `${PDFJS}/standard_fonts/`, cMapUrl: `${PDFJS}/cmaps/`, cMapPacked: true }).promise);
     p.catch(() => docs.delete(url));
     docs.set(url, p);

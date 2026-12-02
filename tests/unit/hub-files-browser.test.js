@@ -194,3 +194,24 @@ test('Upload from your computer: a Word file draws in its sandboxed frame; a pic
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+test('a PDF kept in My library opens at once on a fresh page (pdf.js is ready before it is picked)', { timeout: 120000 }, async t => {
+  if (skip) return t.skip(skip);
+  const HF = await import('../../server/services/hub-files.js');
+  const r = HF.saveFile(teacher, cls, pdfOf(['One', 'Two', 'Three']), 'Quick.pdf'); HF.keep(teacher, r.file.id, true);
+  const { ctx, page, errors } = await pageFor();
+  await drawer(page);
+  const card = page.locator(`#hr-panel [data-hrfile="${r.file.id}"]`);
+  await card.waitFor({ state: 'attached' });
+  await card.scrollIntoViewIfNeeded();
+  await card.hover();
+  // (the staging recheck of #841: "Loading..." for over 3 s, pdf.js and its worker fetched only on the click)
+  await page.waitForFunction(() => performance.getEntriesByType('resource').some(e => /pdf\.worker\.min\.mjs/.test(e.name)), null, { timeout: 15000 });
+  const t0 = Date.now();
+  await card.click();
+  await page.waitForFunction(() => /Page 1 of 3/.test(document.querySelector('.hr-fvpage')?.textContent || '') && document.querySelector('.hr-filescreen .hfv-page'), null, { timeout: 15000 });
+  const ms = Date.now() - t0;
+  assert.ok(ms < 1500, `drawn in ${ms} ms`);
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

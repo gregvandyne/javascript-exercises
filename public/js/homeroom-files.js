@@ -6,7 +6,7 @@
 // file is asked for as a PDF (Save as, PDF), which keeps every slide's look. Nothing is sent anywhere but this site.
 import { t, esc, api, toast, ask } from '/js/app.js';
 import { iconHtml } from '/js/icons.js';
-import { drawFile, fileUrl } from '/js/hub-file-view.js';
+import { drawFile, fileUrl, warmPdf } from '/js/hub-file-view.js';
 import { stepPage } from '/js/dash-pdf.js';
 
 const tf = (k, v) => t(`js.homeroom-files.${k}`, v);
@@ -23,6 +23,7 @@ export function hubFiles(ctx) {
   // ---------------------------------------------------------------- uploading
   async function upload(file) {
     if (!file) return;
+    warmPdf();
     if (file.size > MAX_BYTES) { toast(tf('tooBig'), { bad: true }); return; }
     if (S.busy) return; S.busy = true;
     toast(tf('opening', { name: file.name || '' }), { ms: 1800 });
@@ -48,7 +49,7 @@ export function hubFiles(ctx) {
     if (on && !drop) { drop = document.createElement('div'); drop.className = 'hr-filedrop'; drop.setAttribute('role', 'status'); drop.innerHTML = `<div class="hr-filedropin">${iconHtml('📂', { size: 48 })}<b>${esc(tf('dropHere'))}</b><span>${esc(tf('dropKinds'))}</span></div>`; ctx.root.appendChild(drop); }
     if (!on && drop) { drop.remove(); drop = null; depth = 0; }
   };
-  ctx.root.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); depth++; dropOn(true); });
+  ctx.root.addEventListener('dragenter', e => { if (!hasFiles(e)) return; e.preventDefault(); depth++; dropOn(true); warmPdf(); });
   ctx.root.addEventListener('dragover', e => { if (!hasFiles(e)) return; e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; });
   ctx.root.addEventListener('dragleave', e => { if (!hasFiles(e)) return; depth = Math.max(0, depth - 1); if (!depth) dropOn(false); });
   ctx.root.addEventListener('drop', e => { if (!hasFiles(e)) return; e.preventDefault(); dropOn(false); const f = e.dataTransfer.files && e.dataTransfer.files[0]; upload(f); });
@@ -147,6 +148,12 @@ export function hubFiles(ctx) {
     e.preventDefault(); ctx.drawer('');
     open({ id: fb.dataset.hrfile, title: fb.dataset.title || fb.textContent.trim(), kind: fb.dataset.kind, kept: true });
   });
+  // (pdf.js ready before a PDF is opened: when a file is about to be picked from My library or the computer, and once
+  // the page is idle if My library has files)
+  document.addEventListener('pointerover', e => { if (e.target.closest && e.target.closest('[data-hrfile], [data-hrupload]')) warmPdf(); }, { passive: true });
+  document.addEventListener('focusin', e => { if (e.target.closest && e.target.closest('[data-hrfile], [data-hrupload]')) warmPdf(); });
+  const idle = window.requestIdleCallback || (f => setTimeout(f, 1500));
+  idle(() => { if (document.querySelector('[data-hrfile]')) warmPdf(); });
   // shown on the class screen when the page opened (a reload): open it again here
   if (ctx.present && ctx.present.file) open({ id: ctx.present.file, title: ctx.present.title, kind: ctx.present.kind, kept: !!ctx.present.kept }, { page: ctx.present.page, showing: true });
   return { pick, open, upload, on: () => !!S.el };
