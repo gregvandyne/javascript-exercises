@@ -91,7 +91,7 @@
       "id": "reading-fluency",
       "watch": ["server/services/reading-fluency.js", "server/services/reading-fluency-starters.js", "server/routes/reading-fluency.js", "public/js/reading-fluency*.js", "server/library/fluency-starters.json", "scripts/build-fluency-starters.js"],
       "guidance": ["server/services/companion.js (FLUENCY_LINE, FLUENCY_WRITE_LINE)", "server/services/companion-fluency.js (makeFluencyPassage)", "server/services/companion-help.js (the reading-fluency-* how-tos)", "CLAUDE.md (reading fluency)"],
-      "note": "READING_FLUENCY off: never named. Pick class, student, passage: starters K-8 (CC BY/PD, credited, familiar names, read-only, copy), own, or chat-written (own, level measured); list by level, last level Suggested. Student: Start, read on screen, Done. No audio; AI: text+transcript. Bands 95/90, H&T norms; levels estimates (4 scales). Try next: numbers only. Teachers/admins only. Mic on page only."
+      "note": "READING_FLUENCY off: never named. Starters K-8 (CC BY/PD, credit in i, read-only, copy), own, or chat-written (own, level measured); by level; Suggested from all readings. Student: Start, read on screen, Done. No audio; AI: text+transcript. Bands 95/90, H&T norms. Easy read = floor; level from all; estimates. Try next 1,2,4 up, then midpoint; numbers only. Teachers/admins; mic on its page."
     }
   ]
 }

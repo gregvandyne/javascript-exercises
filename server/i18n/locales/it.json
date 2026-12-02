@@ -7202,7 +7202,8 @@
         "removeText": "Le letture già fatte con questo testo mantengono i loro risultati.",
         "countTyped": "{count, plural, one {# parola} other {# parole}}.",
         "countImported": "Circa {count, plural, one {# parola} other {# parole}}. È una stima: controllala con la copia cartacea.",
-        "preview": "Mostra il testo"
+        "preview": "Mostra il testo",
+        "levelFailed": "Non è stato possibile stimare ora il livello di questo testo. Riprova più tardi."
       },
       "file": {
         "empty": "Questo file non contiene testo.",
@@ -7219,7 +7220,10 @@
         "when": "Data",
         "passage": "Testo",
         "level": "Livello ({scale})",
-        "open": "Apri"
+        "open": "Apri",
+        "floor": "almeno {level}",
+        "at": "circa {level}",
+        "ceiling": "sotto {level}"
       },
       "n": {
         "wcpm": "Parole corrette al minuto",
@@ -7236,11 +7240,12 @@
       },
       "level": {
         "estimated": "Livello di lettura stimato ({scale}):",
-        "above": "sopra il livello di questo testo",
-        "at": "al livello di questo testo",
-        "below": "sotto il livello di questo testo",
+        "below": "Sotto {level} (non ancora provato sotto)",
         "unavailable": "Il livello di lettura non è disponibile: il testo non ha ancora un livello stimato.",
-        "estimateNote": "I livelli sono stime da una sola lettura. Usali insieme al tuo giudizio."
+        "estimateNote": "I livelli sono stime da tutte le letture finora. Usali insieme al tuo giudizio.",
+        "atLeast": "Almeno {level} (non ancora provato sopra)",
+        "range": "Tra {from} e {to}",
+        "thisReading": "Questa lettura:"
       },
       "norm": {
         "at": "Pari o sopra il ritmo tipico del grado {grade} in {season} ({wcpm} parole corrette al minuto, norme di Hasbrouck e Tindal).",
@@ -7253,11 +7258,12 @@
         "spring": "primavera"
       },
       "ai": {
-        "off": "La correzione con l’IA e il livello di lettura non sono disponibili: l’IA non è configurata qui.",
-        "resting": "Oomba sta riposando, quindi la correzione con l’IA e il livello di lettura per ora non sono disponibili.",
-        "limit": "Hai raggiunto il limite di IA di oggi, quindi la correzione con l’IA e il livello di lettura non sono disponibili.",
-        "failed": "La correzione con l’IA e il livello di lettura non sono disponibili per questa lettura.",
-        "numbersStill": "Il ritmo, le parole corrette al minuto e la precisione vengono dal confronto fatto dall’app con ciò che ha sentito. Tocca le parole per correggere i segni."
+        "off": "La correzione con l’IA non è disponibile: l’IA non è configurata qui.",
+        "resting": "Oomba sta riposando, quindi la correzione con l’IA per ora non è disponibile.",
+        "limit": "Hai raggiunto il limite di IA di oggi, quindi la correzione con l’IA non è disponibile.",
+        "failed": "La correzione con l’IA non è disponibile per questa lettura.",
+        "numbersStill": "Il ritmo, le parole corrette al minuto e la precisione vengono dal confronto fatto dall’app con ciò che ha sentito. Tocca le parole per correggere i segni.",
+        "numbersAndLevel": "Ritmo, parole corrette al minuto, precisione e livello vengono dal confronto dell’app con ciò che ha sentito. Tocca le parole per correggere i segni."
       },
       "mic": {
         "title": "Il microfono non si è aperto",
@@ -7341,10 +7347,13 @@
         "unlevelled": "Ancora senza livello"
       },
       "suggest": {
-        "last": "Ultimo livello stimato di {name} ({scale}): {level}",
         "start": "Ancora nessuna lettura. Livello di partenza per la classe {grade} ({scale}): {level}",
         "closest": "Ancora niente a {level}; questi sono i più vicini.",
-        "none": "Nessun testo vicino a {level} che {name} non abbia letto. Aggiungine uno."
+        "none": "Nessun testo vicino a {level} che {name} non abbia letto. Aggiungine uno.",
+        "level": "Livello stimato di {name} ({scale}): {level}",
+        "atLeast": "{name} legge almeno {floor} ({scale}). Prova {level} come prossimo.",
+        "range": "{name} legge tra {from} e {to} ({scale}). Prova {level} come prossimo.",
+        "below": "{name} legge sotto {ceiling} ({scale}). Prova {level} come prossimo."
       },
       "credit": {
         "book": "Da «{book}»",
@@ -7356,7 +7365,9 @@
         "adapted": "Adattato (accorciato).",
         "edited": "Adattato (accorciato e modificato).",
         "namesChanged": "Adattato (nomi e parole cambiati).",
-        "trimmedNames": "Adattato (accorciato, nomi e parole cambiati)."
+        "trimmedNames": "Adattato (accorciato, nomi e parole cambiati).",
+        "about": "Informazioni su questo testo",
+        "title": "Crediti"
       },
       "next": {
         "title": "Prossimo passo:",
@@ -7368,7 +7379,14 @@
         "easierEdge": "Questo è già il livello più basso della scala {scale}.",
         "start": "Leggi «{title}» come prossimo",
         "why": "Livello {level} ({scale})",
-        "none": "Nessun testo a {level} che {name} non abbia ancora letto. Aggiungine uno, oppure copia un testo iniziale e modificalo."
+        "none": "Nessun testo a {level} che {name} non abbia ancora letto. Aggiungine uno, oppure copia un testo iniziale e modificalo.",
+        "found": "Il livello sembra {level} ({scale}): il livello successivo era troppo difficile. Leggi un altro testo di livello {level} per verificare."
+      },
+      "reading": {
+        "floor": "Legge {level} con facilità: almeno {level}.",
+        "at": "Circa {level}: il livello di apprendimento.",
+        "slow": "Circa {level}: preciso, ma il limite è la velocità di lettura.",
+        "ceiling": "Sotto {level}: questo testo era troppo difficile."
       }
     }
   },
@@ -18640,7 +18658,10 @@
       "latest": "Ultima lettura ({date}): {wcpm} parole corrette al minuto, {accuracy}% di precisione.",
       "level": "Livello stimato ({scale}): {level}.",
       "none": "Ancora nessuna lettura.",
-      "run": "Fai una lettura"
+      "run": "Fai una lettura",
+      "levelAtLeast": "Livello stimato ({scale}): almeno {level} (non ancora provato sopra).",
+      "levelRange": "Livello stimato ({scale}): tra {from} e {to}.",
+      "levelBelow": "Livello stimato ({scale}): sotto {level} (non ancora provato sotto)."
     }
   }
 }

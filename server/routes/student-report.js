@@ -55,8 +55,10 @@ router.get('/class/:id/student/:uid', requireUser, (req, res) => {
   // WCPM and accuracy charts, the newest reading, and a way to run another.
   const rf = RF.mayClass(req.user, c) ? RF.historyOf(req.user, c, p.id) : null;
   const rfLast = rf && rf.length ? rf[rf.length - 1] : null;
+  // the level from all the readings (an easy reading is a floor: "at least M"), never the newest reading's alone
+  const rfLevel = rfLast ? RF.levelText(RF.levelOf(rf, rfLast.scale, c.grade), rfLast.scale, t) : '';
   const rfSection = rf ? html`<section class="panel" id="fluency" aria-labelledby="sp-rf-h"><h2 id="sp-rf-h">${ico('📖', { size: 28 })} ${t('fluency.student.title')}</h2>
-      ${rfLast && rfLast.numbers ? html`<p>${t('fluency.student.latest', { date: f.date(rfLast.readAt, SHORT), wcpm: Math.round(rfLast.numbers.wcpm), accuracy: Math.round(rfLast.numbers.accuracy * 100) })}${rfLast.level.level ? html` ${t('fluency.student.level', { scale: t(`fluency.scale.${rfLast.scale}`), level: rfLast.level.level })}` : ''}</p>
+      ${rfLast && rfLast.numbers ? html`<p>${t('fluency.student.latest', { date: f.date(rfLast.readAt, SHORT), wcpm: Math.round(rfLast.numbers.wcpm), accuracy: Math.round(rfLast.numbers.accuracy * 100) })}${rfLevel ? html` ${rfLevel}` : ''}</p>
         <div class="rf-charts">${raw(RF.chartsHtml(rf, t, f))}</div><p class="small muted">${t('fluency.scale.estimate')}</p>` : html`<p class="muted">${t('fluency.student.none')}</p>`}
       <p class="noprint"><a class="btn btn-sm" href="/teach/reading-fluency?class=${encodeURIComponent(c.id)}&amp;student=${encodeURIComponent(p.id)}">${t('fluency.student.run')}</a></p></section>` : '';
   const body = html`<div class="noprint">${classHeader(req, c, 'progress')}</div>
