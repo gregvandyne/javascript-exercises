@@ -101,7 +101,8 @@ files as large TEXT.
 | AI budget, Stripe idempotency | `ai_spend*` atomic upserts; `billing_events.event_id` PK | Fine in Postgres |
 | `/health` | `server/services/health.js` (DB file inode, disk space, test write) | Must be rewritten |
 
-Data size isn't recorded anywhere; measuring it is Phase 0.
+Data size isn't recorded anywhere; measuring it is Phase 0: `node scripts/data-size.js` (or `--json`) from the service's
+shell prints the data folder per folder and the database per table, sizes and counts only (PR 0).
 
 ## 3. Target architecture
 | Piece | Recommendation | Cost (verify at signup) |
