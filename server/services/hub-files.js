@@ -87,24 +87,24 @@ export function cleanTitle(name) {
   return s.slice(0, 120);
 }
 const MIME = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
-/** The type a stored file is served as (an image's own, from its bytes again). */
-export function mimeOf(pic) {
-  if (pic.kind === 'image') { try { const buf = blob.getSync(D.hubKey(pic.id), { first: 16 }); if (buf) for (const [m, is] of IMAGE_SIGS) if (is(buf)) return m; } catch { /* gone */ } return 'application/octet-stream'; }
+/** The type a stored file is served as (an image's own, from its first bytes again, read through the blobstore). */
+export async function mimeOf(pic) {
+  if (pic.kind === 'image') { try { const buf = await blob.get(D.hubKey(pic.id), { first: 16 }); if (buf) for (const [m, is] of IMAGE_SIGS) if (is(buf)) return m; } catch { /* gone */ } return 'application/octet-stream'; }
   return MIME[pic.kind] || 'application/octet-stream';
 }
 /** May this person open the Hub here as its teacher (the class's own teachers, as the Hub page itself)? */
 const staffHere = (u, c) => !!u && !!c && !u.is_guest && H.canUseClass(u, c);
 
 /**
- * Store a file a teacher dropped on the Hub (or picked) for this class. -> { ok, file } | { ok: false, code }
- * (code: notFound, empty, tooBig, badType, oldOffice, pptx, macro, tooMany)
+ * Store a file a teacher dropped on the Hub (or picked) for this class. -> Promise<{ ok, file } | { ok: false, code }>
+ * (code: notFound, empty, tooBig, badType, oldOffice, pptx, macro, tooMany). The file is stored before its row.
  */
-export function saveFile(u, c, bytes, name = '') {
+export async function saveFile(u, c, bytes, name = '') {
   if (!staffHere(u, c) || u.role === 'student') return fail('notFound');
   const s = sniff(bytes);
   if (s.code) return fail(s.code);
   const id = uid(16), title = cleanTitle(name) || s.kind.toUpperCase();
-  blob.putSync(D.hubKey(id), bytes);
+  await blob.put(D.hubKey(id), bytes, { type: s.mime });
   q.run("INSERT INTO dash_pictures(id, owner_id, class_id, bytes, created_at, use, title, kind, kept) VALUES (?,?,?,?,?,'hub',?,?,0)", id, u.id, c.id, bytes.length, now(), title, s.kind);
   // the files not kept: the newest UNKEPT_MAX (never the one on the class screen now)
   const shown = (presentOf(c.id) || {}).file || '';

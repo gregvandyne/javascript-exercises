@@ -14,6 +14,7 @@ const { q } = await import('../../server/db.js');
 const S = await import('../../server/services/schools.js');
 const HF = await import('../../server/services/hub-files.js');
 const D = await import('../../server/services/dash.js');
+const { onDisk } = await import('./_disk.js');
 const RL = await import('../../server/services/ratelimit.js');
 const { deleteAccount } = await import('../../server/services/account-delete.js');
 const TOOLS = await import('./_tools-plan.js');
@@ -128,7 +129,7 @@ test('a Word file and a picture open; My library keeps a file, lists it in any c
   assert.ok(HF.fileOf(d.file.id), 'kept: never pruned');
   // Remove: the file and its row go
   assert.equal((await post(lane, `/api/homeroom/${A.id}/files/${d.file.id}`, { action: 'remove' })).status, 200);
-  assert.equal(HF.fileOf(d.file.id), null); assert.equal(fs.existsSync(D.hubFile(d.file.id)), false);
+  assert.equal(HF.fileOf(d.file.id), null); assert.equal(fs.existsSync(onDisk(D.hubKey(d.file.id))), false);
 });
 
 test('shown on the class screen: the class\'s projector fetches it while it shows, and not after', async () => {
@@ -162,11 +163,11 @@ test('deleting the account takes the teacher\'s files with it', async () => {
   const C = S.createClass(boss, oak.id, { name: 'Room 7C', grade: '5', teacherId: t.id }).class;
   const a = await (await upload(t, C, PDF, 'a.pdf')).json();
   await post(t, `/api/homeroom/${C.id}/files/${a.file.id}`, { keep: true });
-  assert.ok(fs.existsSync(D.hubFile(a.file.id)));
+  assert.ok(fs.existsSync(onDisk(D.hubKey(a.file.id))));
   const del = deleteAccount(t.id, null, { by: 'admin', parentMade: false, leaveSchools: true });
   assert.equal(del.ok, true, JSON.stringify(del));
   assert.equal(q.get("SELECT COUNT(*) n FROM dash_pictures WHERE owner_id=?", t.id).n, 0);
-  assert.equal(fs.existsSync(D.hubFile(a.file.id)), false);
+  assert.equal(fs.existsSync(onDisk(D.hubKey(a.file.id))), false);
 });
 
 test('files on the board: the class\'s teachers place, move, resize and page them; only the owner\'s own files; Remove takes them off', async () => {

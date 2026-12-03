@@ -802,9 +802,9 @@ router.post('/api/homeroom/:id/present', rateLimit('homeroom-present', 1200, 360
 // the class's teachers only (the gate: aides and subs may only fetch one the owner shows), 10 MB, its kind from its bytes.
 const fileFail = (req, res, code, status = 400) => res.status(status).json({ error: req.t(`homeroom.files.err.${code}`), code });
 const fileTooBig = (req, res, next) => (Number(req.headers['content-length'] || 0) > HF.MAX_BYTES + 1024 ? fileFail(req, res, 'tooBig', 413) : next());
-router.post('/api/homeroom/:id/files', rateLimit('hub-file', 60, 3600e3), fileTooBig, express.raw({ type: () => true, limit: HF.MAX_BYTES + 1024, inflate: false }), (req, res) => {
+router.post('/api/homeroom/:id/files', rateLimit('hub-file', 60, 3600e3), fileTooBig, express.raw({ type: () => true, limit: HF.MAX_BYTES + 1024, inflate: false }), async (req, res) => {
   let name = ''; try { name = decodeURIComponent(String(req.headers['x-file-name'] || '')).slice(0, 300); } catch { name = ''; }
-  const r = HF.saveFile(req.user, req.homeroomClass, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), name);
+  const r = await HF.saveFile(req.user, req.homeroomClass, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), name);
   if (!r.ok) return fileFail(req, res, r.code, r.code === 'tooBig' ? 413 : r.code === 'notFound' ? 404 : 400);
   res.json(r);
 });
@@ -827,7 +827,7 @@ router.get('/api/homeroom/:id/files/:fid', rateLimit('homeroom-state', 3000, 360
   res.set({ 'Cache-Control': 'private, no-store', Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'", 'Cross-Origin-Resource-Policy': 'same-origin', 'Referrer-Policy': 'no-referrer' });
   const p = HF.fileOf(req.params.fid);
   if (!p || !HF.canSee(req.user, p, req.homeroomClass, req.hrRole) || !(await blob.exists(DASH.hubKey(p.id)))) return res.status(404).json({ error: req.t('errors.api.notFound'), code: 'notFound' });
-  res.type(HF.mimeOf(p)).set('Content-Disposition', 'inline');
+  res.type(await HF.mimeOf(p)).set('Content-Disposition', 'inline');
   if (!(await blob.send(res, DASH.hubKey(p.id)))) res.status(404).json({ error: req.t('errors.api.notFound'), code: 'notFound' });   // services/blobstore.js
 });
 router.post('/api/homeroom/:id/staged', rateLimit('homeroom-staged', 600, 3600e3), (req, res) => {

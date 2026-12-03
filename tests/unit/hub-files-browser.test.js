@@ -203,7 +203,7 @@ test('Upload from your computer: a Word file draws in its sandboxed frame; a pic
 test('a PDF kept in My library opens at once on a fresh page (pdf.js is ready before it is picked)', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   const HF = await import('../../server/services/hub-files.js');
-  const r = HF.saveFile(teacher, cls, pdfOf(['One', 'Two', 'Three']), 'Quick.pdf'); HF.keep(teacher, r.file.id, true);
+  const r = await HF.saveFile(teacher, cls, pdfOf(['One', 'Two', 'Three']), 'Quick.pdf'); HF.keep(teacher, r.file.id, true);
   const { ctx, page, errors } = await pageFor();
   await drawer(page);
   const card = page.locator(`#hr-panel [data-hrfile="${r.file.id}"]`);

@@ -14,6 +14,7 @@ const { q } = await import('../../server/db.js');
 const { createUser, startSession } = await import('../../server/auth.js');
 const games = await import('../../server/services/games.js');
 const shots = await import('../../server/services/shots.js');
+const { onDisk } = await import('./_disk.js');
 const snapshot = await import('../../server/services/snapshot.js');
 const { toolbox } = await import('../../server/builder/tools.js');
 const { stepRecorder } = await import('../../server/builder/steps.js');
@@ -35,7 +36,7 @@ test('a Studio version gets a cover picture; strangers only ever see the live on
   const { html } = await templateHtml('catch');
   const v = games.addVersion(g.id, html, { createdBy: owner.id, safetyStatus: 'pass' });
   assert.equal(await shots.takeShot(v.id), true);
-  assert.ok(fs.statSync(shots.fileFor(v.id)).size > 5000, 'a real JPEG');
+  assert.ok(fs.statSync(onDisk(shots.keyFor(v.id))).size > 5000, 'a real JPEG');
   const url = shots.urlFor(v.id); assert.match(url, new RegExp(`^/shots/${v.id}\\.jpg\\?v=`));
   const get = (u, who) => fetch(base + u, { headers: who ? { cookie: cookieFor(who.id) } : {} });
   // draft: owner yes, others no; the card art uses the picture only in the owner's draft view

@@ -406,12 +406,18 @@ const blank = () => ({ running: false, games: [], locales: [], total: 0, done: 0
 let state = blank();
 export const status = () => { const { promise, ...s } = state; void promise; return { ...s, usd: Math.round(s.usd * 10000) / 10000 }; };
 
-/** All lines for these games and locales, and how many characters are not cached yet (with their estimated cost). */
-export function estimate(games, locales) {
+/** All lines for these games and locales. */
+export function linesFor(games, locales) {
   const lines = [];
   for (const g of games) { const game = readGame(g); for (const l of locales) lines.push(...gameLines(g, l, game)); }
+  return lines;
+}
+/** All lines for these games and locales, and how many characters are not cached yet (with their estimated cost).
+ *  -> Promise (the cache is checked through the blobstore) */
+export async function estimate(games, locales) {
+  const lines = linesFor(games, locales);
   let chars = 0, missing = 0;
-  for (const x of lines) { const p = tts.plan(x); if (!tts.cached(p.hash)) { chars += p.text.length; missing++; } }
+  for (const x of lines) { const p = tts.plan(x); if (!(await tts.cached(p.hash))) { chars += p.text.length; missing++; } }
   return { lines: lines.length, missing, chars, usd: usage.usdFor(chars), list: lines };
 }
 
@@ -423,7 +429,7 @@ export function start({ games = [], locales = [], by = null, concurrency = 2 } =
   // Any locale TTS_LOCALES allows, switched on or not (the admin may warm a language before turning it on).
   const ls = [...new Set(locales)].filter(l => config.ttsLocales.includes(l));
   if (!gs.length || !ls.length) return { ok: false, error: 'Pick a game and at least one language.' };
-  const { list } = estimate(gs, ls);
+  const list = linesFor(gs, ls);
   state = { ...blank(), running: true, games: gs, locales: ls, total: list.length, startedAt: Date.now() };
   audit(by, 'admin.tts.warm', gs.join(','), { locales: ls, lines: list.length });
   const queue = list.slice();

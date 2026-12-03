@@ -10,7 +10,9 @@ import path from 'node:path';
 const S = await import('../../server/services/schools.js');
 const photos = await import('../../server/services/photos.js');
 const shots = await import('../../server/services/shots.js');
-const { uploadDir } = await import('../../server/builder/uploads.js');
+const { uploadPrefix } = await import('../../server/builder/uploads.js');
+const { onDisk } = await import('./_disk.js');
+const uploadDir = gameId => onDisk(uploadPrefix(gameId));
 const { deleteAccount, RESERVE_DAYS } = await import('../../server/services/account-delete.js');
 
 const DAY = 86400e3;
@@ -31,7 +33,7 @@ function fill(child) {
   q.run('INSERT INTO builder_chats(id, game_id, user_id, messages, created_at, updated_at) VALUES (?,?,?,?,?,?)', uid(), mine.id, child.id, '[{"role":"user","content":"my secret idea"}]', yesterday, yesterday);
   fs.mkdirSync(uploadDir(mine.id), { recursive: true }); fs.writeFileSync(path.join(uploadDir(mine.id), 'u1'), 'picture');
   q.run('INSERT INTO builder_uploads(id, game_id, user_id, kind, mime, name, size, sha256, created_at) VALUES (?,?,?,?,?,?,?,?,?)', uid(), mine.id, child.id, 'image', 'image/png', 'pic.png', 7, 'x', yesterday);
-  fs.mkdirSync(shots.DIR, { recursive: true }); fs.writeFileSync(shots.fileFor(mine.vid), 'jpg');
+  fs.mkdirSync(path.dirname(onDisk(shots.keyFor(mine.vid))), { recursive: true }); fs.writeFileSync(onDisk(shots.keyFor(mine.vid)), 'jpg');
   for (const g of [mine, theirs]) {
     q.run('INSERT INTO saves(game_id, user_id, data, updated_at) VALUES (?,?,?,?)', g.id, child.id, '{"level":3}', yesterday);
     q.run('INSERT INTO scores(id, game_id, user_id, score, created_at) VALUES (?,?,?,?,?)', uid(), g.id, child.id, 42, yesterday);
@@ -55,7 +57,7 @@ function fill(child) {
   q.run("INSERT INTO builder_turns(id, game_id, user_id, status, request, charged_to, charged_day, weight, created_at) VALUES (?,?,?,'done',?,?,?,?,?)",
     uid(), mine.id, child.id, '{"text":"make a dragon game"}', `family:${child.made_by_family}`, '2026-01-01', 1, yesterday);
   q.run('INSERT INTO builder_usage(user_id, day, turns) VALUES (?,?,?)', child.id, '2026-01-01', 1);
-  fs.mkdirSync(photos.DIR, { recursive: true }); fs.writeFileSync(photos.fileFor(child.id), 'jpg');
+  fs.mkdirSync(path.dirname(onDisk(photos.keyFor(child.id))), { recursive: true }); fs.writeFileSync(onDisk(photos.keyFor(child.id)), 'jpg');
   q.run('UPDATE users SET photo_at=?, bio=? WHERE id=?', yesterday, 'my bio', child.id);
   q.run("INSERT INTO google_identities(sub, user_id, created_at) VALUES (?,?,?)", `sub-${uid()}`, child.id, yesterday);
   q.run("INSERT INTO join_requests(id, class_id, user_id, created_at) VALUES (?,?,?,?)", uid(), 'c-none', child.id, yesterday);
@@ -143,9 +145,9 @@ test('delete empties or tombstones every table, removes the files, keeps Builder
   assert.equal(q.get('SELECT turns FROM builder_usage WHERE user_id=?', child.id).turns, 1);
   // Files.
   assert.equal(fs.existsSync(uploadDir(x.mine.id)), false);
-  assert.equal(fs.existsSync(shots.fileFor(x.mine.vid)), false);
-  assert.equal(fs.existsSync(photos.fileFor(child.id)), false);
-  assert.ok(DATA && photos.fileFor(child.id).startsWith(DATA));
+  assert.equal(fs.existsSync(onDisk(shots.keyFor(x.mine.vid))), false);
+  assert.equal(fs.existsSync(onDisk(photos.keyFor(child.id))), false);
+  assert.ok(DATA && onDisk(photos.keyFor(child.id)).startsWith(DATA));
   // The notice record stays with the tombstone; one audit with ids only.
   assert.ok(q.get('SELECT 1 FROM family_notice_acks WHERE id=?', ack.id));
   const a = audits('user.delete', child.id).at(-1);

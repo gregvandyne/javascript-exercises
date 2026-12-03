@@ -20,6 +20,7 @@ const W = await import('../../server/services/story-writer.js');
 const M = await import('../../server/services/story-music.js');
 const C = await import('../../server/services/story-captions.js');
 const J = await import('../../server/services/story-jobs.js');
+const { onDisk } = await import('./_disk.js');
 const { renderSpec, QUALITY } = await import('../../server/stories/pipeline.js');
 const { ffmpegArgs } = await import('../../server/stories/assemble.js');
 const { createApp } = await import('../../server/app.js');
@@ -454,7 +455,7 @@ test('sharing: a grown-up shares straight away; unfinished stories are never sha
   assert.ok(!J.canView(kid(), w));
   const other = kid();
   assert.equal(J.remove(other, J.get(s.id)), false);
-  const dir = J.storyDir(s.id); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'story.mp4'), 'x');
+  const dir = onDisk(J.storyPrefix(s.id)); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'story.mp4'), 'x');
   assert.ok(J.remove(g, J.get(s.id)));
   assert.equal(J.get(s.id), null);
   assert.ok(!fs.existsSync(dir), 'its files go too');
@@ -522,7 +523,7 @@ test('pages: off by default; on, the form, the queue, the progress page, the pla
     assert.equal((await call(base, other, `/stories/${id}`)).status, 404, 'someone else\'s story is not there');
     assert.equal((await call(base, other, `/api/stories/${id}`)).status, 404);
     // done: the player and the files (with byte ranges for the video)
-    const dir = J.storyDir(id); fs.mkdirSync(dir, { recursive: true });
+    const dir = onDisk(J.storyPrefix(id)); fs.mkdirSync(dir, { recursive: true });
     fs.writeFileSync(path.join(dir, 'story.mp4'), Buffer.alloc(5000, 7));
     fs.writeFileSync(path.join(dir, 'poster.jpg'), Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
     fs.writeFileSync(path.join(dir, 'captions.vtt'), 'WEBVTT\n\n1\n00:00:00.000 --> 00:00:01.000\nHi\n');
@@ -580,7 +581,7 @@ test('account deletion removes a person\'s stories and their files', async () =>
   const { deleteAccount } = await import('../../server/services/account-delete.js');
   const u = kid();
   const s = doneStory(u);
-  const dir = J.storyDir(s.id); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'story.mp4'), 'x');
+  const dir = onDisk(J.storyPrefix(s.id)); fs.mkdirSync(dir, { recursive: true }); fs.writeFileSync(path.join(dir, 'story.mp4'), 'x');
   const r = deleteAccount(u.id, null, { by: 'self', parentMade: false });
   assert.ok(r.ok, JSON.stringify(r));
   assert.equal(J.get(s.id), null);
@@ -991,7 +992,7 @@ test('pages: a narrator sample is a fixed line in that voice, made once (only wh
     assert.deepEqual([row.voice, row.pinned], ['nova', 1]);
     const auto = await call(base, cookie, '/api/stories/voice-sample', { method: 'POST', body: { voice: 'auto' } });
     assert.equal(q.get('SELECT voice FROM tts_cache WHERE hash=?', auto.json.u.slice(5, 69)).voice, TV.voiceFor('narrator', 'en'), 'auto: the narrator chosen for the language');
-    assert.ok(tts.cached(a.json.u.slice(5, 69)));
+    assert.ok(await tts.cached(a.json.u.slice(5, 69)));
   } finally {
     TV.save('admin', { locales: { en: { on: false } } });
     config.storyBuilder = old.on; config.ttsEnabled = old.tts; config.ttsProvider = old.prov; config.ttsLocales = old.locales;

@@ -22,6 +22,7 @@ const chat = await import('../../server/services/chat.js');
 const presence = await import('../../server/services/presence.js');
 const mod = await import('../../server/services/moderation.js');
 const shots = await import('../../server/services/shots.js');
+const blob = await import('../../server/services/blobstore.js');
 const { studioState } = await import('../../server/routes/studio.js');
 const { createApp } = await import('../../server/app.js');
 
@@ -224,12 +225,12 @@ test('every per-game endpoint: 404 for outsiders, works for classmates; frame to
   assert.equal((await frame(kidA)).status, 200);
   assert.equal((await frame(kidB)).status, 403, "a classmate's frame link is useless to anyone else");
   // A picture of the live version: classmates only, never cached publicly.
-  const v = g.published_version_id; fs.mkdirSync(shots.DIR, { recursive: true });
-  q.run('UPDATE game_versions SET shot_at=1 WHERE id=?', v); fs.writeFileSync(shots.fileFor(v), Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
+  const v = g.published_version_id;
+  q.run('UPDATE game_versions SET shot_at=1 WHERE id=?', v); await blob.put(shots.keyFor(v), Buffer.from([0xff, 0xd8, 0xff, 0xd9]));
   try {
     assert.equal((await b(`/shots/${v}.jpg`)).status, 404); assert.equal((await anon(`/shots/${v}.jpg`)).status, 404);
     const r = await a(`/shots/${v}.jpg`); assert.equal(r.status, 200); assert.match(r.headers.get('cache-control'), /^private/);
-  } finally { fs.rmSync(shots.fileFor(v), { force: true }); }
+  } finally { await blob.remove(shots.keyFor(v)); }
   // The game APIs.
   const calls = [['POST', 'rate', { stars: 4 }], ['POST', 'like', {}], ['POST', 'play', {}], ['POST', 'heartbeat', {}], ['POST', 'save', { data: { k: 'v' } }],
     ['GET', 'save'], ['POST', 'score', { score: 5 }], ['POST', 'report', { reason: 'other' }]];

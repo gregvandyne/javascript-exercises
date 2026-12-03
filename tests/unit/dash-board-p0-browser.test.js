@@ -70,7 +70,7 @@ async function samplePdf(browser) {
 
 test('PDF widget: an uploaded PDF pages through on the board, fitted to the widget', { skip, timeout: 120e3 }, async () => {
   const E = await setup();
-  const { id } = D.savePdf(T, C, await samplePdf(E.browser));
+  const { id } = await D.savePdf(T, C, await samplePdf(E.browser));
   setWidgets([{ id: 'pdf1', type: 'pdf', x: 0, y: 0, w: 6, h: 6, s: { doc: id, title: 'Lesson plan' } }]);
   const { page, ctx, errors } = await E.open('desk');
   const w = page.locator('[data-id="pdf1"]');

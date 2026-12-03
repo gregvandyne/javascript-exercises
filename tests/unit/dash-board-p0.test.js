@@ -16,6 +16,7 @@ const { q } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
+const { onDisk } = await import('./_disk.js');
 const W = await import('../../public/js/dash-widgets.js');
 const ST = await import('../../public/js/dash-stickers.js');
 const LK = await import('../../public/js/dash-link.js');
@@ -159,9 +160,9 @@ test('PDF: the class teacher uploads; only they can fetch it (not a co-teacher, 
   // Another class's teacher can't upload into this class.
   assert.equal((await as(w.T2)(`/api/dash/${w.B.id}/pdfs`, { method: 'POST', raw: pdf })).status, 200, 'their own class is fine');
   // The owner can take it down; the file goes too.
-  assert.ok(fs.existsSync(D.pdfFile(id)));
+  assert.ok(fs.existsSync(onDisk(D.pdfKey(id))));
   assert.equal((await as(w.T)(`/api/dash/${w.A.id}/pictures/${id}/remove`, POST())).status, 200);
-  assert.ok(!fs.existsSync(D.pdfFile(id)));
+  assert.ok(!fs.existsSync(onDisk(D.pdfKey(id))));
   assert.equal((await as(w.T)(`/dash/pdfs/${id}`)).status, 404);
 });
 
@@ -174,17 +175,17 @@ test('PDF: PDF files only, at most 10 MB; the newest 12 per teacher per class ar
   const big = Buffer.concat([Buffer.from('%PDF-1.4\n'), Buffer.alloc(D.PDF_MAX_BYTES)]);
   const tooBig = await T(`/api/dash/${w.A.id}/pdfs`, { method: 'POST', raw: big });
   assert.equal(tooBig.status, 413); assert.equal(tooBig.json.error, 'That PDF is too big. The limit is 10 MB.');
-  assert.throws(() => D.savePdf(w.T, w.A, big), e => e instanceof D.PdfError && e.code === 'tooBig');
+  await assert.rejects(D.savePdf(w.T, w.A, big), e => e instanceof D.PdfError && e.code === 'tooBig');
   assert.equal(D.isPdf(samplePdf()), true); assert.equal(D.isPdf(Buffer.from('GIF89a')), false);
   assert.equal(PD.PDF_MAX_BYTES, D.PDF_MAX_BYTES, 'the browser checks the same cap before it uploads');
   const ids = [];
-  for (let i = 0; i < D.PDFS_KEPT + 2; i++) ids.push(D.savePdf(w.T, w.A, samplePdf()).id);
+  for (let i = 0; i < D.PDFS_KEPT + 2; i++) ids.push((await D.savePdf(w.T, w.A, samplePdf())).id);
   const kept = q.all("SELECT id FROM dash_pictures WHERE owner_id=? AND class_id=? AND use='pdf'", w.T.id, w.A.id).map(r => r.id);
   assert.equal(kept.length, D.PDFS_KEPT);
-  assert.ok(!fs.existsSync(D.pdfFile(ids[0])) && !fs.existsSync(D.pdfFile(ids[1])));
-  assert.ok(fs.existsSync(D.pdfFile(ids.at(-1))));
+  assert.ok(!fs.existsSync(onDisk(D.pdfKey(ids[0]))) && !fs.existsSync(onDisk(D.pdfKey(ids[1]))));
+  assert.ok(fs.existsSync(onDisk(D.pdfKey(ids.at(-1)))));
   D.forgetUser(w.T.id);
-  assert.ok(ids.every(id => !fs.existsSync(D.pdfFile(id))));
+  assert.ok(ids.every(id => !fs.existsSync(onDisk(D.pdfKey(id)))));
   assert.equal(q.get("SELECT COUNT(*) n FROM dash_pictures WHERE owner_id=?", w.T.id).n, 0);
 });
 
@@ -286,9 +287,9 @@ test('stickers save with the layout: each its own entry, not counted in the 24 w
 test('PDF: deleting the school deletes its PDF files', async () => {
   const SD = await import('../../server/services/school-delete.js');
   const w = world();
-  const { id } = D.savePdf(w.T, w.A, samplePdf());
-  assert.ok(fs.existsSync(D.pdfFile(id)));
+  const { id } = await D.savePdf(w.T, w.A, samplePdf());
+  assert.ok(fs.existsSync(onDisk(D.pdfKey(id))));
   assert.equal(SD.deleteSchool(boss, w.oak.id).ok, true);
-  assert.ok(!fs.existsSync(D.pdfFile(id)));
+  assert.ok(!fs.existsSync(onDisk(D.pdfKey(id))));
   assert.equal(D.getPicture(id), null);
 });

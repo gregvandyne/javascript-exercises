@@ -16,8 +16,6 @@
 // A kid's idea, characters, lesson and rewrite note go through the Builder's own screening (story-writer screenIdea)
 // before a job exists; new words go through the script checks and the classifier (checkEdited). The AI budget and the
 // per-person daily limits are checked here too, and again by the worker before it calls Claude.
-import fs from 'node:fs';
-import path from 'node:path';
 import { Router } from 'express';
 import { requireBuilder } from '../auth.js';
 import { config } from '../config.js';
@@ -32,7 +30,9 @@ import * as V from '../services/tts-voices.js';
 import { screenIdea, checkEdited } from '../services/story-writer.js';
 import { requestFields, AGE_BANDS, LENGTHS, LIMITS } from '../services/story-script.js';
 import { STYLES, TONES, MUSIC, NARRATORS, TEXT_LIMITS, DEFAULTS, choiceFields, extraFields, noteField, optionsOf, musicFor, providerVoice } from '../services/story-options.js';
-import { planRemake, cachedClips, clipDir, sceneKey } from '../stories/remake.js';
+import { planRemake, sceneKey } from '../stories/remake.js';
+import * as SF from '../stories/files.js';
+import * as blob from '../services/blobstore.js';
 import { sceneVisuals, QUALITY } from '../stories/pipeline.js';
 import { log } from '../services/log.js';
 import * as SB from '../services/storybook.js';
@@ -298,15 +298,15 @@ router.get('/stories/:id/edit', requireBuilder, (req, res) => {
 });
 
 const FILES = { 'video.mp4': ['story.mp4', 'video/mp4'], 'poster.jpg': ['poster.jpg', 'image/jpeg'], 'captions.vtt': ['captions.vtt', 'text/vtt; charset=utf-8'] };
-router.get('/stories/:id/:file', (req, res, next) => {
+router.get('/stories/:id/:file', async (req, res, next) => {
   const f = FILES[req.params.file]; if (!f) return next();
   const s = J.get(req.params.id);
   if (!s || s.status !== 'done' || !J.canView(req.user, s)) return res.status(404).end();
-  const file = path.join(J.storyDir(s.id), f[0]);
-  if (!fs.existsSync(file)) return res.status(404).end();
+  // The access check first, then the file through the blobstore (stories/files.js; services/blobstore.js).
+  const key = SF.fileKey(s.id, f[0]);
+  if (!(await blob.exists(key))) return res.status(404).end();
   res.set({ 'Content-Type': f[1], 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
-  // dotfiles: the data directory may sit under a dot folder (a checkout in ~/.something); the name is ours, not the user's.
-  res.sendFile(file, { acceptRanges: true, dotfiles: 'allow', headers: { 'Content-Type': f[1] } }, err => { if (err && !res.headersSent) res.status(404).end(); });
+  if (!(await blob.send(res, key, { acceptRanges: true, headers: { 'Content-Type': f[1] } }))) res.status(404).end();
 });
 
 router.get('/api/stories/:id', (req, res) => {
@@ -416,7 +416,7 @@ router.post('/api/stories/:id/remake', requireBuilder, rateLimit('stories-edit',
     script = c.script;
   }
   const q = QUALITY[(J.metaOf(s).render || {}).quality || quality()] || QUALITY.full;   // the size the kept clips were made at
-  const plan = planRemake({ kind: 'remake', before, after: { script, options, scenes: sceneVisuals(script, { id: s.id }) }, cached: new Set(cachedClips(clipDir(J.storyDir(s.id))).keys()), keyOf: sc => sceneKey(sc, q) });
+  const plan = planRemake({ kind: 'remake', before, after: { script, options, scenes: sceneVisuals(script, { id: s.id }) }, cached: await SF.keptClipKeys(s.id), keyOf: sc => sceneKey(sc, q) });
   if (plan.nothing) return res.status(422).json({ code: 'nothing', error: t('stories.edit.nothing') });
   const r = J.requestRemake(u, s, { kind: 'remake', script: words ? script : null, options: { voice: options.voice, music: options.music } });
   if (!r.ok) return refuse(req, res, r.code);

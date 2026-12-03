@@ -298,7 +298,7 @@ router.get('/tts/:file', async (req, res) => {
   const m = /^([0-9a-f]{64})\.mp3$/.exec(req.params.file);
   const site = req.headers['sec-fetch-site'];
   if (site && site !== 'same-origin' && site !== 'none') return res.status(403).end();
-  const row = m && tts.cached(m[1]);
+  const row = m && await tts.cached(m[1]);
   if (!row) return res.status(404).end();
   res.set({ 'Cache-Control': 'private, max-age=2592000, immutable', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin' });
   if (!(await blob.send(res.type('audio/mpeg'), tts.keyOf(m[1]), { dotfiles: 'deny', acceptRanges: true, cacheControl: false }))) res.status(404).end();   // services/blobstore.js
@@ -311,13 +311,13 @@ router.use('/api/admin/tts', requireAdmin);
 const usd = n => '$' + (+n || 0).toFixed(2);
 const mb = b => (b / 1048576).toFixed(1) + ' MB';
 const ttsLocaleList = () => LOCALES.map(l => l.code);
-router.get('/admin/voices', (req, res) => {
+router.get('/admin/voices', async (req, res) => {
   const on = tts.ttsEnabled(), s = V.load(), st = tts.cacheStats(), use = usage.todayUse(), b = aiBudget.status();
   const allowed = new Set(config.ttsLocales);
   const onNow = config.ttsLocales.filter(l => s.locales[l].on);
   // The game to warm: picked on the page (?warm=slug), Hero of Sunvale by default.
   const warmGame = lines.GAMES[req.query.warm] ? String(req.query.warm) : 'hero-of-sunvale', warmTitle = lines.GAMES[warmGame].title;
-  let est = null; try { est = lines.estimate([warmGame], onNow.length ? onNow : config.ttsLocales); delete est.list; } catch { est = null; }
+  let est = null; try { est = await lines.estimate([warmGame], onNow.length ? onNow : config.ttsLocales); delete est.list; } catch { est = null; }
   const locales = LOCALES.filter(l => ttsLocaleList().includes(l.code));
   const games_ = TG.list(), silent = TG.silentWhy();
   const body = html`

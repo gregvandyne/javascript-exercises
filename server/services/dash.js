@@ -16,10 +16,8 @@
 import fs from 'node:fs';
 import * as blob from './blobstore.js';
 import crypto from 'node:crypto';
-import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { db, q, tx, now, uid, audit } from '../db.js';
-import { config } from '../config.js';
 import * as S from './schools.js';
 import * as TF from './textfilter.js';
 import * as games from './games.js';
@@ -1490,12 +1488,11 @@ export function practiceFor(c) {
 
 // ---------------------------------------------------------------- background pictures
 // Files in the blobstore (services/blobstore.js) as dash-pictures/<id>.jpg (a picture), .pdf (a Class Board PDF) and
-// .file (a Hub file); on the disk, <dataDir>/dash-pictures/<id>.*. *Key is the key; *File the disk path (tests).
-export const PIC_DIR = () => path.join(config.dataDir, 'dash-pictures');
+// .file (a Hub file); on the disk, <dataDir>/dash-pictures/<id>.*. Saved and read through the blobstore only (any
+// backend: plan PR 2a), so the save functions are async.
 export const picKey = id => `dash-pictures/${blob.part(id)}.jpg`;
 export const pdfKey = id => `dash-pictures/${blob.part(id)}.pdf`;
 export const hubKey = id => `dash-pictures/${blob.part(id)}.file`;
-export const picFile = id => blob.localPath(picKey(id));
 /** A background is shown big, so it may be larger than a profile photo; the browser makes it at most 1600 wide. */
 export const PIC_LIMITS = { maxBytes: 900 * 1024, maxSide: 2000 };
 export const PICS_KEPT = 4;
@@ -1503,11 +1500,12 @@ export const PICS_KEPT = 4;
 export const SHOW_PICS_KEPT = 12;
 /** Store a picture: the profile photo's file checks (JPEG only, size, metadata removed). Never sent to an AI or anywhere
  *  else. use: 'bg' (a background, anyone on the screen) or 'show' (a Picture widget, the class's teacher only: the route
- *  checks). Keeps the newest PICS_KEPT backgrounds / SHOW_PICS_KEPT shown pictures per person per class. -> { id } */
-export function savePicture(u, c, bytes, { use = 'bg' } = {}) {
+ *  checks). Keeps the newest PICS_KEPT backgrounds / SHOW_PICS_KEPT shown pictures per person per class.
+ *  -> Promise<{ id }> (the file is stored before its row, as before; a bad file rejects with PhotoError) */
+export async function savePicture(u, c, bytes, { use = 'bg' } = {}) {
   const clean = cleanJpeg(bytes, PIC_LIMITS);
   const id = uid(16), kind = use === 'show' ? 'show' : 'bg';
-  blob.putSync(picKey(id), clean);
+  await blob.put(picKey(id), clean, { type: 'image/jpeg' });
   q.run('INSERT INTO dash_pictures(id, owner_id, class_id, bytes, created_at, use) VALUES (?,?,?,?,?,?)', id, u.id, c.id, clean.length, now(), kind);
   const old = q.all('SELECT id FROM dash_pictures WHERE owner_id=? AND class_id=? AND use=? ORDER BY created_at DESC, rowid DESC', u.id, c.id, kind).slice(kind === 'show' ? SHOW_PICS_KEPT : PICS_KEPT);
   for (const p of old) dropPicture(p.id);
@@ -1560,21 +1558,19 @@ export { PhotoError };
 // sent to an AI or anywhere else, never shown on a student screen (the widget is TEACHER_ONLY). The page being shown
 // is not stored: nothing about a PDF is kept but the file itself.
 /** A file a teacher opened in the Hub (services/hub-files.js): <id>.file, whatever its kind. */
-export const hubFile = id => blob.localPath(hubKey(id));
-export const pdfFile = id => blob.localPath(pdfKey(id));
 export const PDF_MAX_BYTES = 10 * 1024 * 1024;
 export const PDFS_KEPT = 12;
 export class PdfError extends Error { constructor(code, status = 400) { super(code); this.code = code; this.status = status; } }
 /** Is this a PDF file? Its header ("%PDF-1.x", which may follow a few bytes of junk: at most 1024, as readers allow). */
 export const isPdf = bytes => Buffer.isBuffer(bytes) && bytes.length > 8 && bytes.subarray(0, 1024).includes(Buffer.from('%PDF-'));
 /** Store a teacher's PDF for this class (the route checks it is the class's teacher). Keeps the newest PDFS_KEPT per
- *  teacher per class (an older one still on a widget shows "This PDF is gone"). -> { id } */
-export function savePdf(u, c, bytes) {
+ *  teacher per class (an older one still on a widget shows "This PDF is gone"). -> Promise<{ id }> (PdfError rejects) */
+export async function savePdf(u, c, bytes) {
   if (!Buffer.isBuffer(bytes) || !bytes.length) throw new PdfError('badType');
   if (bytes.length > PDF_MAX_BYTES) throw new PdfError('tooBig', 413);
   if (!isPdf(bytes)) throw new PdfError('badType');
   const id = uid(16);
-  blob.putSync(pdfKey(id), bytes);
+  await blob.put(pdfKey(id), bytes, { type: 'application/pdf' });
   q.run("INSERT INTO dash_pictures(id, owner_id, class_id, bytes, created_at, use) VALUES (?,?,?,?,?,'pdf')", id, u.id, c.id, bytes.length, now());
   const old = q.all("SELECT id FROM dash_pictures WHERE owner_id=? AND class_id=? AND use='pdf' ORDER BY created_at DESC, rowid DESC", u.id, c.id).slice(PDFS_KEPT);
   for (const p of old) dropPicture(p.id);
