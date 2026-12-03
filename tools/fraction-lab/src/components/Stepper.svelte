@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { t } from '../lib/i18n'
   type Props = {
     value: number
     label: string
@@ -16,18 +17,18 @@
 
 <div class="stepper">
   {#if onMinusFive}
-    <button class="five" aria-label="Five fewer" onclick={onMinusFive}>−5</button>
+    <button class="five" aria-label={t('step.minus5')} onclick={onMinusFive}>−5</button>
   {/if}
   {#if onMinus}
-    <button class="round" class:pulse={pulse === 'minus'} aria-label="One fewer" onclick={onMinus}>−</button>
+    <button class="round" class:pulse={pulse === 'minus'} aria-label={t('step.minus')} onclick={onMinus}>−</button>
   {/if}
   <div class="value" aria-live="polite">
     {#key value}<span class="number">{value}</span>{/key}
     <span class="label">{label}</span>
   </div>
-  <button class="round plus" class:pulse={pulse === 'plus'} aria-label="One more" onclick={onPlus}>+</button>
+  <button class="round plus" class:pulse={pulse === 'plus'} aria-label={t('step.plus')} onclick={onPlus}>+</button>
   {#if onPlusFive}
-    <button class="five plus" aria-label="Five more" onclick={onPlusFive}>+5</button>
+    <button class="five plus" aria-label={t('step.plus5')} onclick={onPlusFive}>+5</button>
   {/if}
 </div>
 

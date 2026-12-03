@@ -4,6 +4,7 @@
   // class code. On the student path (BRB.asStudent) it never asks, and the teacher's screens are out of reach
   // (lib/nav.svelte.ts).
   import Editor from './pages/Editor.svelte'
+  import { t } from './lib/i18n'
   import Home from './pages/Home.svelte'
   import Start from './pages/Start.svelte'
   import Student from './pages/Student.svelte'
@@ -67,18 +68,18 @@
       activity={nav.view.activity}
       preview={nav.view.from === 'editor'}
       extra={nav.view.from === 'editor'
-        ? { label: '← Back to the editor', onclick: goBack }
+        ? { label: t('back.editor'), onclick: goBack }
         : nav.view.from === 'code'
-          ? { label: '← Back', onclick: goBack }
+          ? { label: t('back'), onclick: goBack }
           : nav.view.mine && !studentOnly()
-            ? { label: 'Edit this activity', onclick: editOwn }
+            ? { label: t('editThis'), onclick: editOwn }
             : undefined}
     />
   {/key}
 {:else}
   <main class="broken">
-    <h1>This activity isn’t there any more</h1>
-    <p>Its teacher may have deleted it. Ask your teacher for the link or class code again.</p>
+    <h1>{t('gone.title')}</h1>
+    <p>{t('gone.body')}</p>
   </main>
 {/if}
 
@@ -88,8 +89,8 @@
     margin: 4rem auto;
     padding: 1.5rem;
     border-radius: 24px;
-    background: #fff;
-    box-shadow: 0 6px 24px #2b2b3a1a;
+    background: var(--card);
+    box-shadow: var(--shadow);
   }
   h1 {
     margin: 0;
@@ -97,7 +98,7 @@
   }
   p {
     margin: 0.5rem 0 0;
-    font: 400 18px/1.4 var(--font-text);
-    color: var(--ink-soft);
+    font: 400 18px/1.4 var(--font);
+    color: var(--muted);
   }
 </style>

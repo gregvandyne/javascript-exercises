@@ -19,6 +19,7 @@
   import { ITEM_WORDS } from '../lib/items'
   import { KINDS, kind, type KindName } from '../lib/kinds'
   import { COLOURS, shades } from '../lib/product'
+  import { inWords, t, tn } from '../lib/i18n'
 
   const activities = $derived(sortedActivities())
 
@@ -34,7 +35,7 @@
     const rows =
       a.kind === 'multiplying'
         ? a.problems.filter(ok).map((p) => `${p.a.trim()} × ${p.b.trim()}`)
-        : a.problems.filter(ok).map((p) => `${p.numerator}/${p.denominator} of ${p.whole}`)
+        : a.problems.filter(ok).map((p) => t('ofWhole', { f: `${p.numerator}/${p.denominator}`, w: p.whole }))
     return rows.slice(0, count).join(', ')
   }
 
@@ -43,12 +44,12 @@
     const n = a.problems.length
     const look =
       a.kind === 'multiplying'
-        ? `${COLOURS[a.colours.card].label} and ${COLOURS[a.colours.overlay].label.toLowerCase()}`
+        ? t('look.colors', { a: COLOURS[a.colours.card].label, b: inWords() ? COLOURS[a.colours.overlay].label.toLowerCase() : COLOURS[a.colours.overlay].label })
         : a.item === 'mixed'
-          ? 'Mixed foods'
+          ? t('look.mixed')
           : ITEM_WORDS[a.item].label
-    const mode = a.mode === 'watch' ? 'Watch' : 'Interactive'
-    return `${kind(a.kind).title} · ${n} ${n === 1 ? 'problem' : 'problems'} · ${look} · ${mode}${a.perStudent ? ' · different for each student' : ''}`
+    const mode = a.mode === 'watch' ? t('mode.watch') : t('mode.interactive')
+    return [kind(a.kind).title, tn('nProblems', n), look, mode, ...(a.perStudent ? [t('perStudent.short')] : [])].join(' · ')
   }
 
   // A few toppings on each card's picture.
@@ -119,7 +120,7 @@
         copied = null
         menuFor = null
       }, 1200)
-    } else copyError = 'Copying didn’t work here. Open the activity to see its class code and student link.'
+    } else copyError = t('copy.failed')
   }
 
   function remove(a: SavedActivity) {
@@ -134,15 +135,12 @@
 <Page wide>
   <header class="top">
     <div>
-      <h1>Your activities</h1>
-      <p class="lede">
-        Each activity is a set of fraction problems, worked step by step with food cut into equal groups or
-        cards and see-through overlays. Share one with a link or a class code, or assign it to a class.
-      </p>
+      <h1>{t('yourActivities')}</h1>
+      <p class="lede">{t('home.lede')}</p>
     </div>
     <div class="top-actions">
       {#if !studentOnly()}
-        <button type="button" class="btn-ghost" onclick={() => show({ name: 'start' })}>Not a teacher?</button>
+        <button type="button" class="btn-ghost" onclick={() => show({ name: 'start' })}>{t('notTeacher')}</button>
       {/if}
       <div class="menu-wrap new-wrap">
         <button
@@ -154,7 +152,7 @@
           onclick={() => (choosing = !choosing)}
         >
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-          New activity
+          {t('newActivity')}
         </button>
         {#if choosing}
           <div class="menu" role="menu">
@@ -172,7 +170,7 @@
 
   {#if !activities.length}
     <div class="empty">
-      <p>No activities yet. Make your first one:</p>
+      <p>{t('home.empty')}</p>
       <div class="empty-actions">
         {#each KINDS as k (k.name)}
           <button type="button" class="btn-primary" onclick={() => create(k.name)}>
@@ -199,7 +197,7 @@
             <span class="title">{displayTitle(a)}</span>
             <span class="snippet">
               {#if a.perStudent}
-                A fresh set for each student, like {written(a, 3)} …
+                {t('home.fresh', { like: written(a, 3) })}
               {:else}
                 {written(a)}
               {/if}
@@ -213,7 +211,7 @@
             class="iconbtn"
             aria-haspopup="menu"
             aria-expanded={menuFor === a.id}
-            aria-label={`More for ${displayTitle(a)}`}
+            aria-label={t('moreFor', { title: displayTitle(a) })}
             onclick={(event) => toggleMenu(a.id, event.currentTarget)}
           >
             <svg viewBox="0 0 24 24" aria-hidden="true"
@@ -223,21 +221,21 @@
           {#if menuFor === a.id}
             <div class="menu" role="menu">
               {#if confirmingDelete === a.id}
-                <p class="confirm">Delete “{displayTitle(a)}” for good?</p>
+                <p class="confirm">{t('delete.confirm', { title: displayTitle(a) })}</p>
                 <div class="confirm-row">
-                  <button type="button" class="btn-danger" onclick={() => remove(a)}>Delete</button>
-                  <button type="button" class="btn-ghost" onclick={() => (confirmingDelete = null)}>Keep</button>
+                  <button type="button" class="btn-danger" onclick={() => remove(a)}>{t('delete')}</button>
+                  <button type="button" class="btn-ghost" onclick={() => (confirmingDelete = null)}>{t('delete.keep')}</button>
                 </div>
               {:else}
-                <button type="button" role="menuitem" onclick={() => open(a)}>Open</button>
+                <button type="button" role="menuitem" onclick={() => open(a)}>{t('open')}</button>
                 {#if canSave() && !isPreview()}
                   <button type="button" role="menuitem" disabled={!isReady(a)} onclick={() => copyLink(a)}>
-                    {copied === a.id ? 'Copied the student link' : isReady(a) ? 'Copy student link' : 'Fix its problems to share it'}
+                    {copied === a.id ? t('copy.done') : isReady(a) ? t('copy.link') : t('copy.fix')}
                   </button>
                   {#if copyError}<p class="confirm" role="alert">{copyError}</p>{/if}
                 {/if}
                 <button type="button" role="menuitem" class="danger" onclick={() => (confirmingDelete = a.id)}
-                  >Delete</button
+                  >{t('delete')}</button
                 >
               {/if}
             </div>

@@ -16,6 +16,7 @@
   import { answerOf, fractionName, fractionWords, MAX_DENOMINATOR, MAX_WHOLE, shareOf, type Problem } from '../lib/problem'
   import { bloop, chopThud, isMuted, play, poof, setMuted, stepDown, swoosh, stepUp, unlockAudio } from '../lib/sound'
   import { hintFor, nextStep, STEPS, targetFor, type Step } from '../lib/steps'
+  import { t, tn } from '../lib/i18n'
 
   type Props = {
     problem: Problem
@@ -35,7 +36,6 @@
   const props: Props = $props()
   // A problem's props don't change: the student page makes a new one for each problem.
   const { problem, item, watch, index, total, title = '', onNext } = untrack(() => props)
-  const words = ITEM_WORDS[item]
   /** Seeds and holes pop up where they're dealt; everything else is thrown. */
   const pops = ARRIVAL[item] === 'pop'
   /** Drawn toppings (chocolate chips, candles) fly as their own drawing. */
@@ -99,10 +99,10 @@
   function promptFor(s: Step) {
     return {
       question: '',
-      groups: 'How many equal groups do we need?',
-      sprinkles: `What are we splitting into ${pieces}?`,
-      count: `How many ${words.toppings} in one group?`,
-      pick: `How many ${pieces} do we need?`,
+      groups: t('ask.groups'),
+      sprinkles: t('ask.share', { pieces, d: problem.denominator }),
+      count: t(`ask.count.${item}`),
+      pick: t('ask.pick', { pieces, d: problem.denominator }),
       answer: '',
     }[s]
   }
@@ -141,9 +141,9 @@
     watch
       ? ''
       : shownStep === 'count'
-      ? `Tap or click each ${words.topping} to count it.`
+      ? t(`tap.count.${item}`)
       : shownStep === 'pick'
-        ? `Tap or click the ${pieces} you need.`
+        ? t('tap.pick', { pieces, d: problem.denominator })
         : '',
   )
 
@@ -611,8 +611,8 @@
   // sense after the student has done the work themselves.
   const confirmLabel = $derived(
     watch
-      ? { question: 'Start!', groups: 'Chop!', sprinkles: 'Share!', count: 'Count!', pick: 'Keep!', answer: 'Next!' }[shownStep]
-      : { question: 'Start!', groups: 'Chop!', sprinkles: 'Confirm!', count: 'Done!', pick: 'Keep!', answer: 'Next!' }[shownStep],
+      ? { question: t('go.start'), groups: t('go.chop'), sprinkles: t('go.share'), count: t('go.count'), pick: t('go.keep'), answer: t('go.next') }[shownStep]
+      : { question: t('go.start'), groups: t('go.chop'), sprinkles: t('go.confirm'), count: t('go.done'), pick: t('go.keep'), answer: t('go.next') }[shownStep],
   )
   /** The main button keeps its space but hides while it has nothing to do. */
   const goHidden = $derived(
@@ -634,7 +634,7 @@
   />
   <Confetti bind:this={confetti} />
 
-  <button class="mute" onclick={toggleMute} aria-label={muted ? 'Turn sound on' : 'Turn sound off'}>
+  <button class="mute" onclick={toggleMute} aria-label={muted ? t('sound.on') : t('sound.off')}>
     {#if muted}
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d="M16 9l5 6M21 9l-5 6" class="line" /></svg>
     {:else}
@@ -644,7 +644,7 @@
 
   <!-- Back a step, beside the sound button. -->
   {#if canStepBack}
-    <button type="button" class="settings" onclick={() => stepHistory.back()} aria-label="Step back" title="Step back">
+    <button type="button" class="settings" onclick={() => stepHistory.back()} aria-label={t('stepBack')} title={t('stepBack')}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
     </button>
   {/if}
@@ -653,7 +653,7 @@
     <!-- Which problem this is, under the activity's title, over the question. -->
     <header class="set-label">
       {#if title}<p class="title">{title}</p>{/if}
-      {#if total > 1}<p class="count">Problem {index + 1} of {total}</p>{/if}
+      {#if total > 1}<p class="count">{t('problemOf', { n: index + 1, total })}</p>{/if}
     </header>
   {/if}
 
@@ -661,9 +661,9 @@
     <!-- Which problem of the set, then the dots for this problem's steps. -->
     <div class="where" class:gone={revealing}>
       {#if total > 1}
-        <p class="progress">Problem {index + 1} of {total}</p>
+        <p class="progress">{t('problemOf', { n: index + 1, total })}</p>
       {/if}
-      <ol class="dots" aria-label="Steps">
+      <ol class="dots" aria-label={t('steps')}>
         {#each STEPS.slice(1) as s, i (s)}
           <li class:done={STEPS.indexOf(step) > i + 1} class:current={step === s}></li>
         {/each}
@@ -715,14 +715,14 @@
     {#if step === 'answer'}
       <!-- Laid over the controls' (hidden) space, so the donut never resizes. -->
       <div class="summary" class:shown={showWhole}>
-        <p>{fractionWords(problem)} of {problem.whole} = <strong>{answerOf(problem)}</strong></p>
+        <p>{t('ofWhole', { f: fractionWords(problem), w: problem.whole })} = <strong>{answerOf(problem)}</strong></p>
         {#if problem.numerator > 1}
           <p>{Array(problem.numerator).fill(share).join(' + ')} = {answerOf(problem)}</p>
         {/if}
         <p>
-          {problem.numerator} {problem.numerator === 1 ? 'group' : 'groups'} of {share} → {problem.numerator} × {share} = {answerOf(problem)}
+          {tn('groupsOf', problem.numerator, { s: share })} → {problem.numerator} × {share} = {answerOf(problem)}
         </p>
-        <p class="soft">{problem.denominator} groups of {share} = {problem.whole}</p>
+        <p class="soft">{tn('groupsOf', problem.denominator, { s: share })} = {problem.whole}</p>
       </div>
     {/if}
 
@@ -743,10 +743,10 @@
       {@const value = step === 'groups' ? groups : thrown}
       <div class="picked" aria-live="polite">
         {#key value}<span class="number">{value}</span>{/key}
-        <span class="label">{step === 'groups' ? (value === 1 ? 'group' : 'groups') : toppingsFor(item, value)}</span>
+        <span class="label">{step === 'groups' ? tn('group', value) : toppingsFor(item, value)}</span>
       </div>
     {:else if step === 'groups'}
-      <Stepper value={groups} label={groups === 1 ? 'group' : 'groups'} onMinus={() => changeGroups(-1)} onPlus={() => changeGroups(1)} {pulse} />
+      <Stepper value={groups} label={tn('group', groups)} onMinus={() => changeGroups(-1)} onPlus={() => changeGroups(1)} {pulse} />
     {:else if step === 'sprinkles'}
       <Stepper
         value={thrown}
@@ -760,7 +760,7 @@
     {:else if step === 'count'}
       <div class="picked" aria-live="polite">
         {#key countOrder.length}<span class="number">{countOrder.length}</span>{/key}
-        <span class="label">counted</span>
+        <span class="label">{t('counted')}</span>
       </div>
     {:else if shownStep === 'pick'}
       <div class="picked" aria-live="polite">
@@ -776,7 +776,7 @@
       onclick={confirmStep}
       disabled={busy || goHidden}
       aria-hidden={goHidden}
-      >{showWhole ? 'Next!' : confirmLabel}</button
+      >{showWhole ? t('go.next') : confirmLabel}</button
     >
   </footer>
 

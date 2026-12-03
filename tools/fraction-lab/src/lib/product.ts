@@ -3,6 +3,8 @@
 // other as an overlay laid over every card. The product is read off the cells: the cells
 // of one card make its denominator, and the overlap across every card its numerator.
 
+import { t } from './i18n.ts'
+
 export const MIN_DENOMINATOR = 1
 export const MAX_DENOMINATOR = 12
 /** The most whole cards a mixed or whole number can have. */
@@ -74,31 +76,31 @@ const isInt = Number.isInteger
 
 /** Why one factor can't be used on its own, in a teacher's words. */
 function factorIssue(text: string): Omit<ProductIssue, 'side'> | null {
-  if (!text.trim()) return { message: 'Type a fraction, mixed number or whole number, like 2/3, 2 1/3 or 3.' }
+  if (!text.trim()) return { message: t('pissue.empty') }
   const f = parseFactor(text)
-  if (!f) return { message: `“${text.trim()}” isn’t a fraction, mixed number or whole number. Write it like 2/3, 2 1/3 or 3.` }
+  if (!f) return { message: t('pissue.bad', { text: text.trim() }) }
   const { whole, numerator, denominator } = f
   if (!isInt(denominator) || denominator < MIN_DENOMINATOR || denominator > MAX_DENOMINATOR) {
-    return { message: `The denominator must be from ${MIN_DENOMINATOR} to ${MAX_DENOMINATOR}, so a card has at most ${MAX_DENOMINATOR} strips.` }
+    return { message: t('pissue.d', { min: MIN_DENOMINATOR, max: MAX_DENOMINATOR }) }
   }
   if (whole > MAX_WHOLE_CARDS) {
-    return { message: `A mixed or whole number can be at most ${MAX_WHOLE_CARDS} and a bit, so its cards still fit on the screen.` }
+    return { message: t('pissue.wMax', { max: MAX_WHOLE_CARDS }) }
   }
   if (whole === 0) {
-    if (numerator < 1) return { message: 'The numerator must be 1 or more.' }
+    if (numerator < 1) return { message: t('pissue.n') }
     if (numerator > denominator) {
       const extra = Math.floor(numerator / denominator)
       const left = numerator % denominator
       const mixed = formatFactor({ whole: extra, numerator: left, denominator: left ? denominator : 1 })
       return extra <= MAX_WHOLE_CARDS
-        ? { message: `${numerator}/${denominator} is more than one whole: write it as a mixed number.`, suggestion: mixed }
-        : { message: `${numerator}/${denominator} is more than ${MAX_WHOLE_CARDS + 1} wholes, too many cards to fit.` }
+        ? { message: t('pissue.improper', { f: `${numerator}/${denominator}` }), suggestion: mixed }
+        : { message: t('pissue.tooMany', { f: `${numerator}/${denominator}`, max: MAX_WHOLE_CARDS + 1 }) }
     }
     return null
   }
-  if (numerator && denominator < 2) return { message: 'A mixed number’s fraction needs a denominator of 2 or more.' }
+  if (numerator && denominator < 2) return { message: t('pissue.mixedD') }
   if (numerator >= denominator) {
-    return { message: `In a mixed number the fraction is less than one: ${numerator}/${denominator} isn’t.` }
+    return { message: t('pissue.mixedLess', { f: `${numerator}/${denominator}` }) }
   }
   return null
 }
@@ -116,7 +118,7 @@ export function productIssues(row: ProductRow): ProductIssue[] {
   if (hasWholes(a) && hasWholes(b)) {
     issues.push({
       side: 'both',
-      message: 'Only one of the two can be a mixed or whole number; the other is shown as an overlay, so it’s a fraction up to 1.',
+      message: t('pissue.both'),
     })
   }
   return issues
@@ -180,7 +182,7 @@ export function answerLines(p: Product): { equation: string; working: string } {
   const b = improper(p.b)
   return {
     equation: parts.join(' = '),
-    working: `${a.numerator} × ${b.numerator} = ${answer.numerator} and ${a.denominator} × ${b.denominator} = ${answer.denominator}`,
+    working: t('working', { top: `${a.numerator} × ${b.numerator} = ${answer.numerator}`, bottom: `${a.denominator} × ${b.denominator} = ${answer.denominator}` }),
   }
 }
 
@@ -189,16 +191,28 @@ export function answerLines(p: Product): { equation: string; working: string } {
 export type Colour = 'blue' | 'yellow' | 'red' | 'green' | 'orange' | 'purple' | 'pink' | 'teal'
 
 /** The palette a teacher picks the card and overlay colours from. */
-export const COLOURS: Record<Colour, { label: string; hex: string }> = {
-  blue: { label: 'Blue', hex: '#4aa3ff' },
-  yellow: { label: 'Yellow', hex: '#ffe14d' },
-  red: { label: 'Red', hex: '#ff6b6b' },
-  green: { label: 'Green', hex: '#5fd38a' },
-  orange: { label: 'Orange', hex: '#ffa94d' },
-  purple: { label: 'Purple', hex: '#b48cff' },
-  pink: { label: 'Pink', hex: '#ff8cc6' },
-  teal: { label: 'Teal', hex: '#3fd0d4' },
+const HEX: Record<Colour, string> = {
+  blue: '#4aa3ff',
+  yellow: '#ffe14d',
+  red: '#ff6b6b',
+  green: '#5fd38a',
+  orange: '#ffa94d',
+  purple: '#b48cff',
+  pink: '#ff8cc6',
+  teal: '#3fd0d4',
 }
+/** Each colour's name (color.<colour>, in the player's language) and hex. */
+export const COLOURS: Record<Colour, { label: string; hex: string }> = Object.fromEntries(
+  (Object.keys(HEX) as Colour[]).map((c) => [
+    c,
+    {
+      hex: HEX[c],
+      get label() {
+        return t(`color.${c}`)
+      },
+    },
+  ]),
+) as Record<Colour, { label: string; hex: string }>
 
 export const COLOUR_NAMES = Object.keys(COLOURS) as Colour[]
 

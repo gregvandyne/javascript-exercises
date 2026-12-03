@@ -174,7 +174,8 @@ export const GAMES = {
   // (a thing to do and its minutes); never anything else. Button labels, screens and the teacher's side are shown, never
   // read.
   'time-master': { title: 'Time Master', role: 'friendly', spoken: /^(?:(?:q|fb|h|tb|at|st|act|sl|ev|tk|pa|ps|tv|dp|fx|lv|bd|ti)\.|tw\.(?:pastMs|toMs|past1s|to1s)$)/, fills: /^w\./ },
-  // Fraction Lab reads nothing aloud: its problems and steps are shown on the screen.
+  // Fraction Lab reads nothing aloud: its problems, steps and hints are shown on the screen (its marked I18N block holds
+  // its words in the 13 languages, none of them spoken).
   'fraction-lab': { title: 'Fraction Lab', role: 'friendly', spoken: /(?!)/ },
   // Crossword reads nothing aloud: its clues are the teacher's own words, shown on the screen.
   'crossword': { title: 'Crossword', role: 'friendly', spoken: /(?!)/ },

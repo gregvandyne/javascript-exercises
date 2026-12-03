@@ -32,6 +32,7 @@
     type ProductStep,
   } from '../lib/productSteps'
   import { isMuted, play, setMuted, stepDown, stepUp, swoosh, unlockAudio } from '../lib/sound'
+  import { t, tn } from '../lib/i18n'
 
   type Props = {
     problem: Product
@@ -136,17 +137,17 @@
   const selectedOn = (c: number) => cellsOn(selected, c)
 
   function promptFor(s: ProductStep): string {
-    const name = (d: number, n = 2) => (d === 1 ? 'wholes' : fractionName(d, n))
+    const name = (d: number, n = 2) => (d === 1 ? t('wholes') : fractionName(d, n))
     return {
       question: '',
-      cards: 'How many cards do we need?',
-      cardStrips: `How many strips is each card cut into?`,
-      cardShade: `How many ${name(card.denominator)} do we shade?`,
-      overlayStrips: 'How many strips is the overlay cut into?',
-      overlayShade: `How many ${name(overlay.denominator)} do we shade?`,
-      slide: CARDS > 1 ? 'Slide the overlay onto every card.' : 'Slide the overlay onto the card.',
-      countAll: 'How many cells make one whole?',
-      countOverlap: 'How many cells are in the overlap?',
+      cards: t('pask.cards'),
+      cardStrips: t('pask.cardStrips'),
+      cardShade: t('pask.shade', { pieces: name(card.denominator), d: card.denominator }),
+      overlayStrips: t('pask.overlayStrips'),
+      overlayShade: t('pask.shade', { pieces: name(overlay.denominator), d: overlay.denominator }),
+      slide: CARDS > 1 ? t('pask.slideAll') : t('pask.slide'),
+      countAll: t('pask.countAll'),
+      countOverlap: t('pask.countOverlap'),
       answer: '',
     }[s]
   }
@@ -155,13 +156,13 @@
     watch
       ? ''
       : step === 'cardShade'
-        ? `Tap or drag the strips to shade${hasWholes(card) ? ' on the last card' : ''}.`
+        ? t(hasWholes(card) ? 'ptap.shadeLast' : 'ptap.shade')
         : step === 'overlayShade'
-          ? 'Tap or drag the strips to shade.'
+          ? t('ptap.shade')
           : step === 'countAll'
-            ? 'Type the number, or tap and drag the cells.'
+            ? t('ptap.countAll')
             : step === 'countOverlap'
-              ? 'Tap or drag across the overlap cells.'
+              ? t('ptap.countOverlap')
               : '',
   )
 
@@ -546,18 +547,18 @@
   }
 
   const LABELS: Record<ProductStep, string> = {
-    question: 'Start!',
-    cards: 'Lay out!',
-    cardStrips: 'Cut!',
-    cardShade: 'Shade!',
-    overlayStrips: 'Cut!',
-    overlayShade: 'Shade!',
-    slide: 'Slide!',
-    countAll: 'Done!',
-    countOverlap: 'Done!',
-    answer: 'Next!',
+    question: 'go.start',
+    cards: 'go.layOut',
+    cardStrips: 'go.cut',
+    cardShade: 'go.shade',
+    overlayStrips: 'go.cut',
+    overlayShade: 'go.shade',
+    slide: 'go.slide',
+    countAll: 'go.done',
+    countOverlap: 'go.done',
+    answer: 'go.next',
   }
-  const confirmLabel = $derived(watch && (step === 'countAll' || step === 'countOverlap') ? 'Count!' : LABELS[step])
+  const confirmLabel = $derived(t(watch && (step === 'countAll' || step === 'countOverlap') ? 'go.count' : LABELS[step]))
   const goHidden = $derived(
     (step === 'answer' && !showAnswer) || (watch ? autoplaying : (step === 'countAll' || step === 'countOverlap') && !allCounted),
   )
@@ -663,7 +664,7 @@
   />
   <Confetti bind:this={confetti} />
 
-  <button class="mute" onclick={toggleMute} aria-label={muted ? 'Turn sound on' : 'Turn sound off'}>
+  <button class="mute" onclick={toggleMute} aria-label={muted ? t('sound.on') : t('sound.off')}>
     {#if muted}
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9h4l5-4v14l-5-4H4z" /><path d="M16 9l5 6M21 9l-5 6" class="line" /></svg>
     {:else}
@@ -672,7 +673,7 @@
   </button>
 
   {#if canStepBack}
-    <button type="button" class="settings" onclick={() => stepHistory.back()} aria-label="Step back" title="Step back">
+    <button type="button" class="settings" onclick={() => stepHistory.back()} aria-label={t('stepBack')} title={t('stepBack')}>
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5" /><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11" /></svg>
     </button>
   {/if}
@@ -680,16 +681,16 @@
   {#if step === 'question' && (total > 1 || title)}
     <header class="set-label">
       {#if title}<p class="title">{title}</p>{/if}
-      {#if total > 1}<p class="count">Problem {index + 1} of {total}</p>{/if}
+      {#if total > 1}<p class="count">{t('problemOf', { n: index + 1, total })}</p>{/if}
     </header>
   {/if}
 
   {#if step !== 'question'}
     <div class="where" class:gone={step === 'answer'}>
       {#if total > 1}
-        <p class="progress">Problem {index + 1} of {total}</p>
+        <p class="progress">{t('problemOf', { n: index + 1, total })}</p>
       {/if}
-      <ol class="dots" aria-label="Steps">
+      <ol class="dots" aria-label={t('steps')}>
         {#each shownSteps as s, i (s)}
           <li class:done={STEPS.indexOf(step) > i + 1} class:current={step === s}></li>
         {/each}
@@ -741,7 +742,7 @@
                   onStripTap={step === 'cardShade' && c === LAST && !watch && !busy ? toggleStrip : undefined}
                   pulse={step === 'cardShade' && c === LAST ? pulseStrips : new Set()}
                   faded={step === 'cardShade' && c !== LAST}
-                  label={`Card ${c + 1}`}
+                  label={t('cardN', { n: c + 1 })}
                 />
               </div>
             {/each}
@@ -774,7 +775,7 @@
                 shadedColumns={overlayShaded}
                 onStripTap={step === 'overlayShade' && !watch && !busy ? toggleStrip : undefined}
                 pulse={step === 'overlayShade' ? pulseStrips : new Set()}
-                label={`The overlay, cut into ${overlayColumns} ${overlayColumns === 1 ? 'strip' : 'strips'}`}
+                label={tn('overlayCut', overlayColumns)}
               />
             </div>
           </div>
@@ -790,7 +791,7 @@
         <p><strong>{lines.equation}</strong></p>
         <p>{lines.working}</p>
         <p class="soft">
-          One whole is {product.denominator} cells; the overlap is {product.numerator}.
+          {t('pend', { d: product.denominator, n: product.numerator })}
         </p>
       </div>
     {/if}
@@ -807,7 +808,7 @@
     {/if}
     {#if step === 'cards' || step === 'cardStrips' || step === 'overlayStrips'}
       {@const n = value()}
-      {@const word = step === 'cards' ? (n === 1 ? 'card' : 'cards') : n === 1 ? 'strip' : 'strips'}
+      {@const word = tn(step === 'cards' ? 'card' : 'strip', n)}
       {#if watch}
         <div class="picked" aria-live="polite">
           {#key n}<span class="number">{n}</span>{/key}
@@ -821,7 +822,7 @@
       {@const d = step === 'cardShade' ? card.denominator : overlay.denominator}
       <div class="picked" aria-live="polite">
         {#key shaded}<span class="number">{shaded}</span>{/key}
-        <span class="label">{d === 1 ? (shaded === 1 ? 'whole' : 'wholes') : fractionName(d, shaded)} shaded</span>
+        <span class="label">{t('shaded', { pieces: d === 1 ? tn('whole', shaded) : fractionName(d, shaded) })}</span>
       </div>
     {:else if step === 'countAll'}
       <label class="picked typed">
@@ -831,7 +832,7 @@
           pattern="[0-9]*"
           autocomplete="off"
           readonly={watch}
-          aria-label="Cells in one card"
+          aria-label={t('cellsInCard')}
           use:focusOnStart={!watch}
           oninput={onType}
           onkeydown={(e) => {
@@ -840,12 +841,12 @@
             confirmStep()
           }}
         />
-        <span class="label">cells in one whole</span>
+        <span class="label">{t('cellsInWhole')}</span>
       </label>
     {:else if step === 'countOverlap'}
       <div class="picked" aria-live="polite">
         {#key selected.size}<span class="number">{selected.size}</span>{/key}
-        <span class="label">{selected.size === 1 ? 'cell' : 'cells'} selected</span>
+        <span class="label">{tn('cellsSelected', selected.size)}</span>
       </div>
     {:else if step === 'slide'}
       <div class="picked" aria-hidden="true"><span class="number">&nbsp;</span><span class="label">&nbsp;</span></div>

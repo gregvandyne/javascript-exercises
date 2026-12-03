@@ -24,6 +24,7 @@
     type Point,
   } from '../lib/donut'
   import { ARRIVAL, ITEM_WORDS, type Item } from '../lib/items'
+  import { t, tn } from '../lib/i18n'
   import { CHEESE_BLOBS, CHEESE_PATH, SAUCE_PATH } from '../lib/pizzaArt'
   import { MAX_WHOLE } from '../lib/problem'
   import { ITEM_ART, ITEM_TOPPING } from './items'
@@ -339,7 +340,7 @@
     style={`transform: translate(${at.x}px, ${at.y}px)`}
     role={tap ? 'button' : undefined}
     tabindex={tap ? 0 : undefined}
-    aria-label={tap ? `Count this ${words.topping}` : undefined}
+    aria-label={tap ? t('a11y.countThis') : undefined}
     onclick={(event) => {
       if (!tap) return
       // detail is 0 for clicks that don't come from a pointer (assistive tech).
@@ -388,7 +389,7 @@
   class:grey-art={greyArt}
   viewBox="-20 -20 440 440"
   role="img"
-  aria-label={chopped ? `A ${words.name} cut into ${groups} equal groups` : `A ${words.name}`}
+  aria-label={chopped ? tn('a11y.foodCut', groups, { food: words.label }) : words.label}
 >
   <defs>
     <clipPath id="donut-dough"><path d={`${RING(186)} ${RING(56)}`} clip-rule="evenodd" /></clipPath>
@@ -438,7 +439,7 @@
         style={groupStyle(i)}
         role={onGroupTap ? 'button' : undefined}
         tabindex={onGroupTap ? 0 : undefined}
-        aria-label={onGroupTap ? `Group ${i + 1}${glazed.has(i) ? ', kept' : ''}` : undefined}
+        aria-label={onGroupTap ? t(glazed.has(i) ? 'a11y.groupKept' : 'a11y.group', { n: i + 1 }) : undefined}
         aria-pressed={onGroupTap ? glazed.has(i) : undefined}
         onclick={() => onGroupTap?.(i)}
         onkeydown={(event) => {

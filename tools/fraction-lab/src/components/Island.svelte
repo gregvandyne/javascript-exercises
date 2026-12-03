@@ -7,6 +7,12 @@
 <script lang="ts">
   import { onMount } from 'svelte'
   import type { Problem } from '../lib/problem'
+  import { t } from '../lib/i18n'
+
+  /** "What is" in the player's language, word by word (none in a language that puts no words first). */
+  const LEAD = t('q.what').split(' ').filter(Boolean)
+  /** q.order 'wf': the language says the whole first ("20の¾"), so the whole and the fraction swap places. */
+  const WF = t('q.order') === 'wf'
 
   type Props = {
     problem: Problem
@@ -60,23 +66,24 @@
   class:ready
   style={`font-size: ${fullSize}px; --scale: ${scale}`}
   aria-label={mode === 'answer' && answer !== null
-    ? `${problem.numerator} over ${problem.denominator} of ${problem.whole} equals ${answer}`
-    : `What is ${problem.numerator} over ${problem.denominator} of ${problem.whole}?`}
+    ? t('a11y.answer', { n: problem.numerator, d: problem.denominator, w: problem.whole, a: answer })
+    : t('a11y.ask', { n: problem.numerator, d: problem.denominator, w: problem.whole })}
 >
-  <span class="lead">
-    <span class="word" style="--i: 0">What</span>
-    <span class="word" style="--i: 1">is</span>
-  </span>
-  <span class="word fraction" style="--i: 2" aria-hidden="true">
+  {#if LEAD.length}
+    <span class="lead" aria-hidden="true">
+      {#each LEAD as word, i (i)}<span class="word" style={`--i: ${i}`}>{word}</span>{/each}
+    </span>
+  {/if}
+  <span class="word fraction" style={`--i: 2; order: ${WF ? 3 : 1}`} aria-hidden="true">
     <span class="part" class:lit={highlight === 'numerator'}>{problem.numerator}</span>
     <span class="bar"></span>
     <span class="part" class:lit={highlight === 'denominator'}>{problem.denominator}</span>
   </span>
-  <span class="word" style="--i: 3">of</span>
-  <span class="word" style="--i: 4"><span class="part" class:lit={highlight === 'whole'}>{problem.whole}</span></span>
+  <span class="word" style="--i: 3; order: 2">{t('q.of')}</span>
+  <span class="word" style={`--i: 4; order: ${WF ? 1 : 3}`}><span class="part" class:lit={highlight === 'whole'}>{problem.whole}</span></span>
   <!-- "?" turns into "=" when the answer arrives. -->
-  <span class="word mark" style="--i: 4" aria-hidden="true"><span class="q">?</span><span class="eq">=</span></span>
-  <span class="slot" bind:this={slot} aria-hidden="true">
+  <span class="word mark" style="--i: 4; order: 4" aria-hidden="true"><span class="q">{t('q.mark') || '?'}</span><span class="eq">=</span></span>
+  <span class="slot" style="order: 5" bind:this={slot} aria-hidden="true">
     {#if answer !== null}
       <!-- The first group lands exactly on the slot, so only later ones pop on impact. -->
       {#key landings}<span class="badge" class:first={landings === 1} class:done>{answer}</span>{/key}
@@ -162,6 +169,7 @@
     transition:
       max-width 0.5s,
       opacity 0.3s,
+      visibility 0s 0.3s,
       margin 0.5s;
   }
 
@@ -170,7 +178,9 @@
   .answer .lead {
     max-width: 0;
     opacity: 0;
-    margin-right: -0.25em;
+    /* Gone once faded, so in a right-to-left language its words never spill out past the other side. */
+    visibility: hidden;
+    margin-inline-end: -0.25em;
   }
 
   .fraction {
@@ -215,7 +225,7 @@
   /* "?" hugs the number; "=" gets normal spacing. */
   .mark {
     display: inline-grid;
-    margin-left: -0.25em;
+    margin-inline-start: -0.25em;
     max-width: 1em;
     transition:
       margin 0.4s,
@@ -237,7 +247,7 @@
   }
 
   .answer .mark {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 
   .pinned .mark {
@@ -265,7 +275,7 @@
     place-items: center;
     width: 0;
     height: 1.3em;
-    margin-left: -0.25em;
+    margin-inline-start: -0.25em;
     transition:
       width 0.5s,
       margin 0.5s;
@@ -273,7 +283,7 @@
 
   .answer .slot {
     width: 1.3em;
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 
   .badge {

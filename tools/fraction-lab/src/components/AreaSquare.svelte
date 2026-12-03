@@ -10,6 +10,7 @@
 </script>
 
 <script lang="ts">
+  import { t } from '../lib/i18n'
   type Shades = { card: string; overlay: string; overlap: string }
 
   type Props = {
@@ -255,7 +256,7 @@
           height={rowH}
           role="button"
           tabindex="-1"
-          aria-label={`Strip ${r + 1}${shadedRowSet.has(r) ? ', shaded' : ''}`}
+          aria-label={t(shadedRowSet.has(r) ? 'a11y.stripShaded' : 'a11y.strip', { n: r + 1 })}
           onpointerdown={(e) => stripDown(e, r)}
         />
       {/each}
@@ -270,7 +271,7 @@
           height={SIZE}
           role="button"
           tabindex="-1"
-          aria-label={`Strip ${c + 1}${shadedColumnSet.has(c) ? ', shaded' : ''}`}
+          aria-label={t(shadedColumnSet.has(c) ? 'a11y.stripShaded' : 'a11y.strip', { n: c + 1 })}
           onpointerdown={(e) => stripDown(e, c)}
         />
       {/each}

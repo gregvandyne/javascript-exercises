@@ -21297,8 +21297,15 @@ teacher with the flag on only; with it off the guidance is exactly as before.
 - **Left out of the original:** its analytics, help email, backup files, About and Privacy pages, and steps kept in the
   browser's history.
 - **Hidden** (`HIDDEN_GAMES`): the platform admin opens it by its address (`/play/fraction-lab`) for the playthrough;
-  it is on the Learn shelf and the math hub once it is shown. Its screens are in English for now; the other 12
-  languages follow before it is shown. The seed card, the Learn line and the cover are in all 13.
+  it is on the Learn shelf and the math hub once it is shown. Every screen is in the 13 site languages, in the player's
+  site language (`BRB.user.lang`; Arabic and Hebrew right to left): English is `tools/fraction-lab/src/lib/strings.ts`,
+  the others `tools/fraction-lab/i18n/<locale>.json` (en-GB only its own changes: pupils, doughnut, biscuit, colour),
+  which the build checks (every line, only the places the game fills) and writes into the page's marked I18N block
+  (lib/i18n.ts `t`, and `tn` for a line that changes with a count, by `Intl.PluralRules`). English says numbers and
+  fractions in words ("three fourths"); the others with digits ("3/4") and each language's own name for the pieces.
+  The problem banner is words, fraction, "of", whole, "?"; a language that says the whole first (`q.order` 'wf':
+  Japanese "20の¾", Chinese "20 的 ¾") swaps the whole and the fraction, in the banner and the editor's rows. Nothing is read aloud (tts-lines.js: registered, silent). The seed card, the Learn line and the cover are
+  in all 13 too.
 - Tests: `tests/unit/fraction-lab.test.js` (the game's own logic tests, the cleaner and its rules against the game's,
   the AI prompt and checks, the route's permissions), `tests/unit/fraction-lab-browser.test.js` (Chromium in the real
   frame: a student's set to the end, a class code, practice, a teacher's share, try and assign, the AI panel, a phone),

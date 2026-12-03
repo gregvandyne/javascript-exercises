@@ -4,7 +4,7 @@
   // starting settings, a new set each time). On the student path (BRB.asStudent) the student's screen is the first one.
   import { fromItem, newActivity } from '../lib/activity'
   import { KINDS, type KindName } from '../lib/kinds'
-  import { NAME } from '../lib/name'
+  import { t } from '../lib/i18n'
   import { go, show } from '../lib/nav.svelte'
   import { findSet, studentOnly } from '../lib/oomba'
 
@@ -13,12 +13,8 @@
   let code = $state('')
   let busy = $state(false)
   let error = $state('')
-  const ERRORS: Record<string, string> = {
-    short: 'A class code has 10 letters and numbers, like ABCDE 23456.',
-    none: 'That code doesn’t open an activity. Check it with your teacher.',
-    offline: 'That didn’t work. Check the connection and try again.',
-    preview: 'Class codes work once the game is published.',
-  }
+  const CODE_ERRORS = ['short', 'none', 'offline', 'preview']
+  const codeError = (e: string) => t(`code.${CODE_ERRORS.includes(e) ? e : 'offline'}`)
 
   async function openCode(event: SubmitEvent | MouseEvent) {
     event.preventDefault()
@@ -28,12 +24,12 @@
     const r = await findSet(code)
     busy = false
     if ('error' in r) {
-      error = ERRORS[r.error] ?? ERRORS.offline
+      error = codeError(r.error)
       return
     }
     const activity = fromItem(r.item)
     if (!activity) {
-      error = ERRORS.none
+      error = codeError('none')
       return
     }
     go({ name: 'play', activity, from: 'code', setId: r.id })
@@ -46,44 +42,44 @@
 
 <div class="page">
   <main>
-    <p class="brand"><span class="mark" aria-hidden="true">½</span>{NAME}</p>
+    <p class="brand"><span class="mark" aria-hidden="true">½</span>{t('name')}</p>
     {#if !student}
-      <h1>Who’s playing?</h1>
+      <h1>{t('who')}</h1>
       <div class="paths">
         <button type="button" class="path widget g-time" onclick={() => go({ name: 'student' })}>
-          <span class="who"><span class="wicon" aria-hidden="true">✏️</span>I’m a student</span>
-          <span class="what">Type the class code from your teacher, or practice on your own.</span>
-          <span class="go">Let’s go</span>
+          <span class="who"><span class="wicon" aria-hidden="true">✏️</span>{t('who.student')}</span>
+          <span class="what">{t('who.student.what')}</span>
+          <span class="go">{t('who.student.go')}</span>
         </button>
         <button type="button" class="path teacher widget g-class" onclick={() => go({ name: 'home' })}>
-          <span class="who"><span class="wicon" aria-hidden="true">📋</span>I’m a teacher</span>
-          <span class="what">Make fraction activities and share them with your class.</span>
-          <span class="go">Your activities</span>
+          <span class="who"><span class="wicon" aria-hidden="true">📋</span>{t('who.teacher')}</span>
+          <span class="what">{t('who.teacher.what')}</span>
+          <span class="go">{t('yourActivities')}</span>
         </button>
       </div>
     {:else}
-      <h1>Ready to play?</h1>
+      <h1>{t('ready')}</h1>
       <!-- No <form>: the game frame blocks form submits. -->
       <section class="box widget g-join" aria-labelledby="code-title">
-        <h2 id="code-title"><span class="wicon" aria-hidden="true">🔑</span>Got a class code?</h2>
+        <h2 id="code-title"><span class="wicon" aria-hidden="true">🔑</span>{t('code.title')}</h2>
         <div class="code-row">
           <input
             type="text"
             bind:value={code}
             placeholder="ABCDE 23456"
-            aria-label="Class code"
+            aria-label={t('code.label')}
             autocomplete="off"
             autocapitalize="characters"
             spellcheck="false"
             maxlength="16"
             onkeydown={(e) => e.key === 'Enter' && openCode(e as unknown as MouseEvent)}
           />
-          <button type="button" class="btn-primary" disabled={busy} onclick={openCode}>{busy ? 'Opening…' : 'Open'}</button>
+          <button type="button" class="btn-primary" disabled={busy} onclick={openCode}>{busy ? t('code.opening') : t('code.open')}</button>
         </div>
         {#if error}<p class="error" role="alert">{error}</p>{/if}
       </section>
       <section class="box widget g-tools" aria-labelledby="practice-title">
-        <h2 id="practice-title"><span class="wicon" aria-hidden="true">½</span>Practice on your own</h2>
+        <h2 id="practice-title"><span class="wicon" aria-hidden="true">½</span>{t('practice')}</h2>
         <div class="kinds">
           {#each KINDS as k (k.name)}
             <button type="button" class="kind" onclick={() => practice(k.name)}>
@@ -94,7 +90,7 @@
         </div>
       </section>
       {#if !studentOnly()}
-        <button type="button" class="back" onclick={() => show({ name: 'start' })}>← Who’s playing?</button>
+        <button type="button" class="back" onclick={() => show({ name: 'start' })}>{t('back.who')}</button>
       {/if}
     {/if}
   </main>

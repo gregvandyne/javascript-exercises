@@ -6,11 +6,12 @@
 <script lang="ts">
   import { onMount, type Snippet } from 'svelte'
   import { scale } from 'svelte/transition'
+  import { t } from '../lib/i18n'
 
   let {
     title,
     onclose,
-    closeLabel = 'Close',
+    closeLabel = t('close'),
     returnTo,
     children,
   }: {

@@ -9,6 +9,9 @@
   import { onMount } from 'svelte'
   import { formatFactor, roles, type Factor, type Product } from '../lib/product'
   import type { IslandMode } from './Island.svelte'
+  import { t } from '../lib/i18n'
+
+  const LEAD = t('q.what').split(' ').filter(Boolean)
 
   type Props = {
     problem: Product
@@ -46,7 +49,7 @@
 <svelte:window bind:innerWidth={width} bind:innerHeight={height} />
 
 {#snippet factor(f: Factor, side: 'a' | 'b', i: number)}
-  <span class="word number" style={`--i: ${i}`}>
+  <span class="word number" dir="ltr" style={`--i: ${i}`}>
     {#if f.whole}<span class="part" class:lit={lit(side, 'Whole')}>{f.whole}</span>{/if}
     {#if f.numerator}
       <span class="fraction">
@@ -63,19 +66,20 @@
   class:ready
   style={`font-size: ${fullSize}px; --scale: ${scale}`}
   aria-label={mode === 'answer' && answer
-    ? `${formatFactor(problem.a)} times ${formatFactor(problem.b)} equals ${answer.numerator} over ${answer.denominator}`
-    : `What is ${formatFactor(problem.a)} times ${formatFactor(problem.b)}?`}
+    ? t('a11y.panswer', { a: formatFactor(problem.a), b: formatFactor(problem.b), n: answer.numerator, d: answer.denominator })
+    : t('a11y.pask', { a: formatFactor(problem.a), b: formatFactor(problem.b) })}
 >
-  <span class="lead" aria-hidden="true">
-    <span class="word" style="--i: 0">What</span>
-    <span class="word" style="--i: 1">is</span>
-  </span>
+  {#if LEAD.length}
+    <span class="lead" aria-hidden="true">
+      {#each LEAD as word, i (i)}<span class="word" style={`--i: ${i}`}>{word}</span>{/each}
+    </span>
+  {/if}
   <span class="sum" aria-hidden="true">
     {@render factor(problem.a, 'a', 2)}
     <span class="word" style="--i: 3">×</span>
     {@render factor(problem.b, 'b', 4)}
   </span>
-  <span class="word mark" style="--i: 4" aria-hidden="true"><span class="q">?</span><span class="eq">=</span></span>
+  <span class="word mark" style="--i: 4" aria-hidden="true"><span class="q">{t('q.mark') || '?'}</span><span class="eq">=</span></span>
   {#if mode === 'answer' && answer}
     <span class="fraction result" aria-hidden="true">
       <span>{answer.numerator}</span>
@@ -154,6 +158,7 @@
     transition:
       max-width 0.5s,
       opacity 0.3s,
+      visibility 0s 0.3s,
       margin 0.5s;
   }
 
@@ -162,7 +167,9 @@
   .answer .lead {
     max-width: 0;
     opacity: 0;
-    margin-right: -0.25em;
+    /* Gone once faded, so in a right-to-left language its words never spill out past the other side. */
+    visibility: hidden;
+    margin-inline-end: -0.25em;
   }
 
   .number {
@@ -212,7 +219,7 @@
 
   .mark {
     display: inline-grid;
-    margin-left: -0.25em;
+    margin-inline-start: -0.25em;
     max-width: 1em;
     transition:
       max-width 0.5s,
@@ -233,7 +240,7 @@
   }
 
   .answer .mark {
-    margin-left: 0;
+    margin-inline-start: 0;
   }
 
   .pinned .mark {

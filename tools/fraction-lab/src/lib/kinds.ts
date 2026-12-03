@@ -1,5 +1,6 @@
 // The kinds of fraction practice, in the order the New activity menu lists them.
-// Each has its own problems, problem settings and student screens.
+// Each has its own problems, problem settings and student screens. Their words are in the player's language (i18n.ts).
+import { t } from './i18n.ts'
 
 export type KindName = 'fractionOfWhole' | 'multiplying'
 
@@ -14,13 +15,21 @@ export type Kind = {
 export const KINDS: Kind[] = [
   {
     name: 'fractionOfWhole',
-    title: 'Fraction of a whole',
-    tagline: 'Cut a food into equal groups and share its toppings to find ¾ of 24.',
+    get title() {
+      return t('kind.whole')
+    },
+    get tagline() {
+      return t('kind.whole.tag')
+    },
   },
   {
     name: 'multiplying',
-    title: 'Multiplying fractions',
-    tagline: 'Slide a see-through overlay onto shaded cards and count the cells to find ⅔ × ¾.',
+    get title() {
+      return t('kind.multiply')
+    },
+    get tagline() {
+      return t('kind.multiply.tag')
+    },
   },
 ]
 

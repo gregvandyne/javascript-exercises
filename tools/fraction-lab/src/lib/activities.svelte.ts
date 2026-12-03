@@ -5,7 +5,7 @@
 
 import { fromStored, newActivity, toItem, toStored, type Activity, type StoredActivity } from './activity.ts'
 import type { KindName } from './kinds.ts'
-import { SAVE_ERRORS, load, saveSet, store as keep } from './oomba.ts'
+import { saveError, load, saveSet, store as keep } from './oomba.ts'
 
 const LIST_KEY = 'fraction-lab-activities-v1'
 
@@ -126,7 +126,7 @@ export async function shareActivity(a: SavedActivity): Promise<{ id?: string; er
     persist()
     return { id: r.id }
   }
-  return { error: SAVE_ERRORS[r.error ?? 'offline'] ?? SAVE_ERRORS.offline }
+  return { error: saveError(r.error) }
 }
 
 /** The teacher's own set, opened from its link: the activity for it in their list (added when it isn't there). */

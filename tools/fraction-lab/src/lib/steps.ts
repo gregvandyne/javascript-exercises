@@ -1,3 +1,4 @@
+import { t, tn } from './i18n.ts'
 import { toppingsFor, type Item } from './items.ts'
 import { fractionName, fractionWords, numberWord, shareOf, type Problem } from './problem.ts'
 
@@ -35,21 +36,16 @@ export type Hint = {
 /** Hints get more direct with each wrong try (attempt 1, 2, 3+), but never set the value. */
 export function hintFor(problem: Problem, step: Step, attempt: number, item: Item = 'donut'): Hint | null {
   if (attempt < 1) return null
-  const pieces = capitalise(fractionName(problem.denominator, 2))
+  const { numerator: n, denominator: d, whole: w } = problem
+  const pieces = fractionName(d, 2)
+  const fw = fractionWords(problem)
+  // Every place a hint may use, in words (English) or digits: hint.* in the player's language.
+  const v = { n, d, w, nw: numberWord(n), f: `${n}/${d}`, pieces, Pieces: capitalise(pieces), fw, Fw: capitalise(fw), tops: toppingsFor(item, w) }
   const level = Math.min(attempt, 3)
   const texts: Partial<Record<Step, [string, string]>> = {
-    groups: [
-      `${pieces} means how many equal groups?`,
-      `${pieces} → ${problem.denominator} equal groups.`,
-    ],
-    sprinkles: [
-      `We're finding ${fractionWords(problem)} of how many?`,
-      `We're sharing ${problem.whole} ${toppingsFor(item, problem.whole)}.`,
-    ],
-    pick: [
-      `How many ${fractionName(problem.denominator, 2)} does the question ask for?`,
-      `${capitalise(fractionWords(problem))} → keep ${numberWord(problem.numerator)} groups.`,
-    ],
+    groups: [t('hint.groups1', v), t('hint.groups2', v)],
+    sprinkles: [t('hint.share1', v), t('hint.share2', v)],
+    pick: [t('hint.pick1', v), tn('hint.pick2', n, v)],
   }
   const pair = texts[step]
   if (!pair) return null

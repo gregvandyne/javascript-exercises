@@ -6,6 +6,7 @@
 <script lang="ts">
   import { isShared, shareActivity, type SavedActivity } from '../lib/activities.svelte'
   import { assign, canAssign, canSave, classCode, copy, setLink } from '../lib/oomba'
+  import { t } from '../lib/i18n'
 
   let { activity, ready }: { activity: SavedActivity; ready: boolean } = $props()
 
@@ -29,7 +30,7 @@
   async function copyLink() {
     if (!link) return
     copied = await copy(link)
-    if (!copied) error = 'Copying didn’t work here. Select the link and copy it.'
+    if (!copied) error = t('share.copyFailed')
     clearTimeout(copyTimer)
     copyTimer = setTimeout(() => (copied = false), 2500)
   }
@@ -41,42 +42,42 @@
 </script>
 
 {#if ready && canSave()}
-  <section class="share widget g-join" aria-label="Share with students">
+  <section class="share widget g-join" aria-label={t('share')}>
     {#if !activity.setId}
       <div class="row">
-        <p class="what">Share it to get a class code and a student link{canAssign() ? ', or assign it to a class' : ''}.</p>
+        <p class="what">{canAssign() ? t('share.whatAssign') : t('share.what')}</p>
         <div class="buttons">
           {#if canAssign()}
-            <button type="button" class="btn-ghost" disabled={busy} onclick={assignIt}>Assign to a class</button>
+            <button type="button" class="btn-ghost" disabled={busy} onclick={assignIt}>{t('share.assign')}</button>
           {/if}
-          <button type="button" class="btn-primary" disabled={busy} onclick={share}>{busy ? 'Saving…' : 'Share with students'}</button>
+          <button type="button" class="btn-primary" disabled={busy} onclick={share}>{busy ? t('saving') : t('share')}</button>
         </div>
       </div>
     {:else}
       <div class="row">
         <div class="where">
-          <span class="label">Class code</span>
+          <span class="label">{t('code.label')}</span>
           <b class="code" data-code>{classCode(activity.setId)}</b>
         </div>
         {#if link}
           <div class="where grow">
-            <span class="label">Student link</span>
-            <input class="link" type="text" readonly value={link} aria-label="Student link" onfocus={(e) => e.currentTarget.select()} />
+            <span class="label">{t('share.link')}</span>
+            <input class="link" type="text" readonly value={link} aria-label={t('share.link')} onfocus={(e) => e.currentTarget.select()} />
           </div>
         {/if}
         <div class="buttons">
           {#if link}
-            <button type="button" class="btn-ghost" onclick={copyLink}>{copied ? 'Copied' : 'Copy link'}</button>
+            <button type="button" class="btn-ghost" onclick={copyLink}>{copied ? t('share.copied') : t('share.copy')}</button>
           {/if}
           {#if canAssign()}
-            <button type="button" class="btn-ghost" disabled={busy} onclick={assignIt}>Assign to a class</button>
+            <button type="button" class="btn-ghost" disabled={busy} onclick={assignIt}>{t('share.assign')}</button>
           {/if}
         </div>
       </div>
       {#if !shared}
         <div class="row changed">
-          <p class="what">You changed this activity since you shared it. Students still get it as it was.</p>
-          <button type="button" class="btn-primary" disabled={busy} onclick={share}>{busy ? 'Saving…' : 'Update for students'}</button>
+          <p class="what">{t('share.changed')}</p>
+          <button type="button" class="btn-primary" disabled={busy} onclick={share}>{busy ? t('saving') : t('share.update')}</button>
         </div>
       {/if}
     {/if}

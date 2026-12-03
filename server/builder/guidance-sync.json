@@ -52,7 +52,7 @@
     },
     {
       "id": "tool-fraction-lab",
-      "watch": ["tools/fraction-lab/src/**", "tools/fraction-lab/build.mjs"],
+      "watch": ["tools/fraction-lab/src/**", "tools/fraction-lab/i18n/**", "tools/fraction-lab/build.mjs"],
       "guidance": ["server/services/companion.js (searchGames, assign)"],
       "note": "Fraction Lab is an Oomba game the chat finds, recommends and assigns; while it is hidden, search never returns it. Its problems can be drafted with AI in the game's own editor (BRB.draftFractions)."
     },

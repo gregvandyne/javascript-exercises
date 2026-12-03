@@ -14,6 +14,7 @@
   import type { Product } from '../lib/product'
   import { play, preloadSounds } from '../lib/sound'
   import { stepHistory } from '../lib/stepHistory'
+  import { t, tn } from '../lib/i18n'
 
   type Extra = { label: string; onclick: () => void }
   let { activity, extra, preview = false }: { activity: Activity; extra?: Extra; preview?: boolean } = $props()
@@ -106,11 +107,11 @@
     <div class="card widget g-show">
       <span class="wicon" aria-hidden="true">🎉</span>
       <p class="title">{displayTitle(activity)}</p>
-      <h1>All done!</h1>
+      <h1>{t('end.title')}</h1>
       <p class="lede">
-        {total === 1 ? 'You worked the problem.' : `You worked all ${total} problems.`}
+        {tn('end.body', total)}
       </p>
-      <button type="button" class="go" onclick={startAgain}>{activity.perStudent ? 'New problems' : 'Start again'}</button>
+      <button type="button" class="go" onclick={startAgain}>{activity.perStudent ? t('newProblems') : t('end.again')}</button>
     </div>
   </main>
 {/if}
@@ -122,11 +123,11 @@
 {#if leaving}
   <div class="ask-back" role="presentation"></div>
   <div class="ask" role="alertdialog" aria-modal="true" aria-labelledby="ask-title">
-    <h2 id="ask-title">Leave this set?</h2>
-    <p>You’ve done {Math.min(index, total)} of {total}. If you leave now, you start again next time.</p>
+    <h2 id="ask-title">{t('leave.title')}</h2>
+    <p>{t('leave.body', { done: Math.min(index, total), total })}</p>
     <div class="ask-row">
-      <button type="button" class="stay" onclick={() => leaving?.(false)}>Keep going</button>
-      <button type="button" class="leave" onclick={() => leaving?.(true)}>Leave</button>
+      <button type="button" class="stay" onclick={() => leaving?.(false)}>{t('leave.stay')}</button>
+      <button type="button" class="leave" onclick={() => leaving?.(true)}>{t('leave.go')}</button>
     </div>
   </div>
 {/if}
@@ -200,6 +201,15 @@
     color: var(--go);
     font: 700 16px/1.1 var(--font);
     box-shadow: var(--shadow);
+  }
+
+  /* On a phone the top middle holds the problem count and the step dots: the button waits under them. */
+  @media (max-width: 640px) {
+    .extra {
+      top: 64px;
+      font-size: 14px;
+      padding: 7px 12px;
+    }
   }
 
   .ask-back {

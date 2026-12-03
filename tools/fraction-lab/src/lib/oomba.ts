@@ -4,6 +4,7 @@
 // A teacher's activities live in their own game save. Sharing one saves it on Oomba as a question set of one item (the
 // activity's compact form without its title, lib/activity.ts toItem), and the link opens it:
 // /play/fraction-lab?chapter=s-xxxxxxxxxx&lock=1
+import { t } from './i18n.ts';
 
 type SavedSet = { id: string; items?: readonly unknown[]; mine?: boolean; missing?: boolean };
 type Brb = {
@@ -100,16 +101,9 @@ export const studentOnly = () => {
     return false;
   }
 };
-/** Why a save did not go through, in words for the teacher. */
-export const SAVE_ERRORS: Record<string, string> = {
-  guest: 'Sign in to save activities and share them with students.',
-  preview: 'Links work once the game is published. Try it out here meanwhile.',
-  bad: 'Something in this activity can’t be saved. Check its problems.',
-  full: 'You have 200 saved activities, the most there can be. Delete one you don’t need first.',
-  notYours: 'This activity belongs to someone else, so it was saved as a new one.',
-  notAllowed: 'Saving activities isn’t open to this account.',
-  offline: 'It didn’t save. Check the connection and try again.',
-};
+/** Why a save did not go through, in words for the teacher (save.<code>; an unknown code reads as offline). */
+export const saveError = (code?: string) => t(SAVE_CODES.includes(code ?? '') ? `save.${code}` : 'save.offline');
+const SAVE_CODES = ['guest', 'preview', 'bad', 'full', 'notYours', 'notAllowed', 'offline'];
 /** Save the activity's item (a new set, or the teacher's own one again under the same id) with its title (its name in
  *  the teacher's list; '' leaves the name as it is): its id, or why not. */
 export async function saveSet(item: unknown, id: string | undefined, title = ''): Promise<{ id?: string; error?: string }> {
@@ -197,14 +191,9 @@ export function kitConfetti() {
 /** A grown-up who may host, with the AI on: the editor shows "Make problems with AI". */
 export const canDraft = () => brb()?.canWriteClues === true && typeof brb()?.draftFractions === 'function';
 
-export const DRAFT_ERRORS: Record<string, string> = {
-  notAllowed: 'Making problems with AI isn’t open to this account.',
-  aiOff: 'The AI is resting right now. Try again in a little while.',
-  aiFailed: 'The AI couldn’t make problems this time. Try again, or say it another way.',
-  ask: 'Say what you’d like in a shorter line.',
-  askBad: 'Please reword your request.',
-  offline: 'That didn’t go through. Check your connection and try again.',
-};
+/** Why the AI made no problems, in words for the teacher (draft.<code>; an unknown code reads as aiFailed). */
+export const draftError = (code?: string) => t(DRAFT_CODES.includes(code ?? '') ? `draft.${code}` : 'draft.aiFailed');
+const DRAFT_CODES = ['notAllowed', 'aiOff', 'aiFailed', 'ask', 'askBad', 'offline'];
 
 /** The teacher's line (their own words, sent as data) -> problems the game's rules allow, or an error code. */
 export async function draftProblems(ask: string, kind: 'whole' | 'multiply', count: number): Promise<Drafted> {

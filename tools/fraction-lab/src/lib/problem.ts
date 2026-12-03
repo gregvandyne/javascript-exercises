@@ -1,3 +1,5 @@
+import { inWords, t, tn } from './i18n.ts'
+
 export type Problem = {
   numerator: number
   denominator: number
@@ -25,19 +27,6 @@ const NUMBER_WORDS = [
   'eleven',
 ]
 
-const FRACTION_NAMES: Record<number, [singular: string, plural: string]> = {
-  2: ['half', 'halves'],
-  3: ['third', 'thirds'],
-  4: ['fourth', 'fourths'],
-  5: ['fifth', 'fifths'],
-  6: ['sixth', 'sixths'],
-  7: ['seventh', 'sevenths'],
-  8: ['eighth', 'eighths'],
-  9: ['ninth', 'ninths'],
-  10: ['tenth', 'tenths'],
-  11: ['eleventh', 'elevenths'],
-  12: ['twelfth', 'twelfths'],
-}
 
 /** Reads `?n=1&d=4&of=20`. Any invalid value falls back to the whole default problem. */
 export function problemFromParams(params: URLSearchParams): Problem {
@@ -70,19 +59,20 @@ export function answerOf(problem: Problem): number {
   return shareOf(problem) * problem.numerator
 }
 
+/** "three" in English; in the other languages the digits. */
 export function numberWord(value: number): string {
-  return NUMBER_WORDS[value] ?? String(value)
+  return inWords() ? (NUMBER_WORDS[value] ?? String(value)) : String(value)
 }
 
-/** "fourth" for one, "fourths" for any other count. */
+/** "fourth" for one, "fourths" for any other count (d.<denominator>.<form> in the player's language). */
 export function fractionName(denominator: number, count = 1): string {
-  const [singular, plural] = FRACTION_NAMES[denominator]
-  return count === 1 ? singular : plural
+  return tn(`d.${denominator}`, count)
 }
 
-/** "one fourth", "two fourths". */
+/** "one fourth", "two fourths" (frac.words: "{nw} {name}" in English, digits in the others). */
 export function fractionWords(problem: Problem): string {
-  return `${numberWord(problem.numerator)} ${fractionName(problem.denominator, problem.numerator)}`
+  const { numerator: n, denominator: d } = problem
+  return t('frac.words', { nw: numberWord(n), n, d, name: fractionName(d, n) })
 }
 
 // --- Mode ---
@@ -135,31 +125,31 @@ export function problemIssues({ numerator, denominator, whole }: Problem): Probl
   if (!denominatorOk) {
     issues.push({
       field: 'denominator',
-      message: `The denominator must be a whole number from ${MIN_DENOMINATOR} to ${MAX_DENOMINATOR}.`,
+      message: t('issue.d', { min: MIN_DENOMINATOR, max: MAX_DENOMINATOR }),
     })
   }
 
   if (!Number.isInteger(numerator) || numerator < 1) {
-    issues.push({ field: 'numerator', message: 'The numerator must be a whole number, 1 or more.' })
+    issues.push({ field: 'numerator', message: t('issue.n') })
   } else if (denominatorOk && numerator >= denominator) {
     issues.push({
       field: 'numerator',
-      message: `The numerator must be less than the denominator (${denominator}), so students keep some of the groups but not all of them.`,
+      message: t('issue.nLess', { d: denominator }),
     })
   }
 
   if (!Number.isInteger(whole) || whole < 1) {
-    issues.push({ field: 'whole', message: 'The whole must be a whole number, 1 or more.' })
+    issues.push({ field: 'whole', message: t('issue.w') })
   } else if (whole > MAX_WHOLE) {
     issues.push({
       field: 'whole',
-      message: `The whole can be at most ${MAX_WHOLE}, so students can still count them.`,
+      message: t('issue.wMax', { max: MAX_WHOLE }),
       suggestions: nearestWholes(whole, denominator),
     })
   } else if (denominatorOk && whole % denominator !== 0) {
     issues.push({
       field: 'whole',
-      message: `${whole} doesn't split evenly into ${denominator} equal groups.`,
+      message: t('issue.wSplit', { w: whole, d: denominator }),
       suggestions: nearestWholes(whole, denominator),
     })
   }

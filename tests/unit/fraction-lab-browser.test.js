@@ -4,12 +4,17 @@
 //   - a student opens a teacher's set (by link, or by class code) and works every problem: progress after each, gameOver
 //     once at the end, no leave guard left behind;
 //   - practicing on your own needs no teacher;
-//   - no sideways scrolling on a phone; no page errors anywhere.
+//   - no sideways scrolling on a phone; no page errors anywhere;
+//   - in another language (Spanish; Arabic, right to left) every screen is in it.
 // Skipped without a local Chromium. FL_SHOTS=<dir> saves screenshots.
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { open, closeBrowser, skip, SETID } from './_fraction-lab-frame.js';
+
+const HTML = fs.readFileSync(new URL('../../seed-games/fraction-lab.html', import.meta.url), 'utf8');
+const I18N = new Function(`${HTML.match(/\/\/ ==== I18N START ====\n([\s\S]*?)\/\/ ==== I18N END ====/)[1]}; return I18N;`)();
 
 test.after(closeBrowser);
 
@@ -173,6 +178,39 @@ test('make problems with AI: only with BRB.canWriteClues; the problems land in t
     assert.equal((await g.msgs('brb:fractions'))[0].kind, 'multiply');
     assert.ok((await g.noSideScroll()).ok, JSON.stringify(await g.noSideScroll()));
     await g.shot('ai-phone-error');
+    assert.deepEqual(g.errors, []);
+  } finally { await g.ctx.close(); }
+});
+
+test('in Spanish, and in Arabic right to left: the screens are in the language, and a problem plays through', { skip, timeout: 200_000 }, async () => {
+  const es = I18N.es;
+  let g = await open({ width: 390, height: 844, lang: 'es' });
+  try {
+    await g.frame.getByRole('heading', { name: es.who }).waitFor();
+    assert.equal(await g.frame.locator('html').getAttribute('lang'), 'es');
+    await g.frame.getByRole('button', { name: es['who.teacher'] }).click();
+    await g.frame.getByRole('heading', { name: es.yourActivities }).waitFor();
+    await g.frame.getByRole('button', { name: es['kind.whole'] }).first().click();
+    await g.viewIs('edit');
+    await g.frame.getByRole('heading', { name: es.settings }).waitFor();
+    await g.shot('es-editor');
+    await g.frame.getByRole('button', { name: es.tryIt }).click();
+    await g.viewIs('play');
+    await g.frame.getByRole('button', { name: es['go.start'] }).click();
+    await g.frame.getByRole('heading', { name: es['ask.groups'] }).waitFor();
+    await g.shot('es-play');
+    assert.ok((await g.noSideScroll()).ok, JSON.stringify(await g.noSideScroll()));
+    assert.deepEqual(g.errors, []);
+  } finally { await g.ctx.close(); }
+  const ar = I18N.ar;
+  g = await open({ width: 390, height: 844, lang: 'ar', set: { id: SETID, items: [{ t: 'm', p: [['2 1/3', '3/4']], m: 'w' }, { p: [[3, 4, 24]], m: 'w' }] } });
+  try {
+    assert.equal(await g.frame.locator('html').getAttribute('dir'), 'rtl');
+    await g.frame.getByRole('button', { name: ar['go.start'] }).click();
+    await g.frame.getByRole('heading', { name: ar['pask.cards'] }).waitFor();
+    const s = await g.noSideScroll();
+    assert.ok(s.sw <= s.w + 1, JSON.stringify(s));   // the cards wait clipped off to the side, as in English
+    await g.shot('ar-multiply');
     assert.deepEqual(g.errors, []);
   } finally { await g.ctx.close(); }
 });

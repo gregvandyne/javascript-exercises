@@ -5,7 +5,8 @@
   The AI look: a calm grape panel with a small "✨ AI" chip, as Crossword's and Word Hunt's.
 -->
 <script lang="ts">
-  import { DRAFT_ERRORS, draftProblems, type Drafted } from '../lib/oomba'
+  import { draftError, draftProblems, type Drafted } from '../lib/oomba'
+  import { t } from '../lib/i18n'
 
   let { kind, onmade }: { kind: 'whole' | 'multiply'; onmade: (made: Drafted) => void } = $props()
 
@@ -21,36 +22,33 @@
     error = ''
     const r = await draftProblems(ask.replace(/\s+/g, ' ').trim(), kind, count)
     busy = false
-    if (r.error || !r.problems?.length) error = DRAFT_ERRORS[r.error ?? 'aiFailed'] ?? DRAFT_ERRORS.aiFailed
+    if (r.error || !r.problems?.length) error = draftError(r.error ?? 'aiFailed')
     else onmade(r)
   }
 </script>
 
 <section class="ai ai-panel" aria-labelledby="ai-title" aria-busy={busy}>
-  <h3 id="ai-title"><span class="ai-chip" aria-hidden="true">✨ AI</span>Make problems with AI</h3>
-  <p class="what">
-    Say what you’d like and the AI picks the numbers. Every problem is checked to fit the game, and you can change any of
-    them.
-  </p>
+  <h3 id="ai-title"><span class="ai-chip" aria-hidden="true">✨ AI</span>{t('ai.title')}</h3>
+  <p class="what">{t('ai.what')}</p>
   <!-- No <form>: the game frame blocks form submits. -->
   <div class="fields">
     <label class="line">
-      <span class="label">What should the problems be? (optional)</span>
+      <span class="label">{t('ai.ask')}</span>
       <input
         type="text"
         bind:value={ask}
         maxlength="200"
-        placeholder={kind === 'multiply' ? 'For example: a fraction times a mixed number, grade 5' : 'For example: halves and fourths for grade 3'}
+        placeholder={kind === 'multiply' ? t('ai.example.multiply') : t('ai.example.whole')}
         onkeydown={(e) => e.key === 'Enter' && make()}
       />
     </label>
     <label class="how">
-      <span class="label">How many</span>
+      <span class="label">{t('howMany')}</span>
       <select bind:value={count}>
         {#each COUNTS as n (n)}<option value={n}>{n}</option>{/each}
       </select>
     </label>
-    <button type="button" class="btn-primary btn-ai" disabled={busy} onclick={make}>{busy ? 'Making…' : 'Make problems'}</button>
+    <button type="button" class="btn-primary btn-ai" disabled={busy} onclick={make}>{busy ? t('ai.making') : t('ai.make')}</button>
   </div>
   {#if error}<p class="error" role="alert">{error}</p>{/if}
 </section>

@@ -2,6 +2,7 @@
 // mode's way of playing each one with the same actions a student's taps would trigger.
 
 import { ramp } from './autoplay.ts'
+import { t, tn } from './i18n.ts'
 import { fractionName } from './problem.ts'
 import { cardCount, formatFactor, hasWholes, roles, type Factor, type Product } from './product.ts'
 
@@ -65,7 +66,7 @@ export function productTarget(p: Product, step: ProductStep): number | null {
 export type ProductHint = { text: string; pulse: boolean }
 
 const cap = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)
-const pieces = (d: number) => (d === 1 ? 'wholes' : fractionName(d, 2))
+const pieces = (d: number) => (d === 1 ? t('wholes') : fractionName(d, 2))
 const fracOf = (f: Factor) => `${f.numerator}/${f.denominator}`
 
 /**
@@ -79,36 +80,31 @@ export function productHint(p: Product, step: ProductStep, attempt: number, type
   const level = Math.min(attempt, 3)
   const written = formatFactor(card)
   const cards = cardCount(card)
+  // hint.* lines in the player's language; a count's words change with it (tn).
+  const c = { written, f: fracOf(card), w: card.whole, cards, d: card.denominator, pieces: pieces(card.denominator), Pieces: cap(pieces(card.denominator)) }
+  const o = { f: fracOf(overlay), d: overlay.denominator, pieces: pieces(overlay.denominator), Pieces: cap(pieces(overlay.denominator)) }
   const texts: Partial<Record<ProductStep, [string, string]>> = {
     cards: [
-      `How many wholes are in ${written}? Each whole is a card.`,
-      card.numerator
-        ? `${written} is ${card.whole} whole ${card.whole === 1 ? 'card' : 'cards'} and one more for ${fracOf(card)} → ${cards} cards.`
-        : `${written} is ${card.whole} wholes → ${cards} cards.`,
+      t('phint.cards1', c),
+      card.numerator ? tn('phint.cards2mixed', card.whole, c) : tn('phint.cards2whole', cards, c),
     ],
     cardStrips: card.numerator
-      ? [`Look at the bottom number of ${fracOf(card)}.`, `${cap(pieces(card.denominator))} → ${card.denominator} ${card.denominator === 1 ? 'strip' : 'strips'}.`]
-      : [`A whole number’s cards aren’t cut.`, `Whole cards → 1 strip each.`],
+      ? [t('phint.bottom', c), tn('phint.strips2', card.denominator, c)]
+      : [t('phint.wholeCut1'), t('phint.wholeCut2')],
     cardShade: [
-      `How many ${pieces(card.denominator)} does ${fracOf(card)} ask for?`,
-      `${fracOf(card)} → shade ${card.numerator} ${card.numerator === 1 ? 'strip' : 'strips'}${hasWholes(card) ? ' on the last card' : ''}.`,
+      t('phint.shade1', c),
+      tn(hasWholes(card) ? 'phint.shade2last' : 'phint.shade2', card.numerator, c),
     ],
-    overlayStrips: [
-      `Look at the bottom number of ${fracOf(overlay)}.`,
-      `${cap(pieces(overlay.denominator))} → ${overlay.denominator} ${overlay.denominator === 1 ? 'strip' : 'strips'}.`,
-    ],
-    overlayShade: [
-      `How many ${pieces(overlay.denominator)} does ${fracOf(overlay)} ask for?`,
-      `${fracOf(overlay)} → shade ${overlay.numerator} ${overlay.numerator === 1 ? 'strip' : 'strips'}.`,
-    ],
+    overlayStrips: [t('phint.bottom', o), tn('phint.strips2', overlay.denominator, o)],
+    overlayShade: [t('phint.shade1', o), tn('phint.shade2', overlay.numerator, o)],
     countAll: [
-      'How many cells are in one card?',
-      `One card is ${card.denominator} ${card.denominator === 1 ? 'row' : 'rows'} of ${overlay.denominator} ${overlay.denominator === 1 ? 'cell' : 'cells'}.`,
+      t('phint.count1'),
+      t('phint.count2', { rows: tn('unit.rows', card.denominator), cells: tn('unit.cells', overlay.denominator) }),
     ],
   }
   const cells = card.denominator * overlay.denominator
   if (step === 'countAll' && cards > 1 && typed !== undefined && typed % cells === 0 && typed > cells)
-    return { text: 'A whole is one card.', pulse: false }
+    return { text: t('phint.oneCard'), pulse: false }
   const pair = texts[step]
   if (!pair) return null
   return { text: level === 1 ? pair[0] : pair[1], pulse: level >= 3 }

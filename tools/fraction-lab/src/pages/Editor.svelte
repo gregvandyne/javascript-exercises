@@ -39,6 +39,7 @@
     type ProductRow,
   } from '../lib/product'
   import { PRODUCT_DENOMINATOR_LIMITS, WHOLE_CARD_LIMITS, type ProductPlan } from '../lib/productPlan'
+  import { t, tn } from '../lib/i18n'
 
   let { id }: { id: string } = $props()
 
@@ -114,7 +115,7 @@
       resetKey += 1
       save()
       const n = made.problems.length
-      madeNote = `The AI made ${n} problem${n === 1 ? '' : 's'}. Check them before you share.${wasPerStudent ? ' Every student now gets these, not a new set each.' : ''}`
+      madeNote = tn('ai.made', n) + (wasPerStudent ? ' ' + t('ai.madeShared') : '')
     })
   }
 
@@ -228,7 +229,7 @@
   // --- item and mode ---
 
   const CHOICES: ItemChoice[] = [...ITEMS, 'mixed']
-  const label = (choice: ItemChoice) => (choice === 'mixed' ? 'Mixed' : ITEM_WORDS[choice].label)
+  const label = (choice: ItemChoice) => (choice === 'mixed' ? t('item.mixed') : ITEM_WORDS[choice].label)
 
   function setItem(choice: ItemChoice) {
     if (!fa) return
@@ -266,18 +267,18 @@
         inputmode="numeric"
         min={limits[0]}
         max={limits[1]}
-        aria-label={`${name}, from`}
+        aria-label={t('range.from', { name })}
         value={range[0]}
         onchange={(event) => set(Number(event.currentTarget.value), range[1])}
       />
-      <span class="to">to</span>
+      <span class="to">{t('range.to')}</span>
       <input
         class="box"
         type="number"
         inputmode="numeric"
         min={limits[0]}
         max={limits[1]}
-        aria-label={`${name}, to`}
+        aria-label={t('range.toLabel', { name })}
         value={range[1]}
         onchange={(event) => set(range[0], Number(event.currentTarget.value))}
       />
@@ -288,21 +289,21 @@
 
 {#if !activity}
   <Page>
-    <button type="button" class="back-text" onclick={goBack}>← Your activities</button>
-    <h1 class="missing">This activity isn’t in your activities</h1>
-    <p class="lede">It may have been deleted. Go back to your activities to pick another one or make a new one.</p>
+    <button type="button" class="back-text" onclick={goBack}>{t('back.activities')}</button>
+    <h1 class="missing">{t('missing.title')}</h1>
+    <p class="lede">{t('missing.body')}</p>
   </Page>
 {:else}
   <Page wide>
     <header class="top">
-      <button type="button" class="back-icon" onclick={goBack} aria-label="Your activities">
+      <button type="button" class="back-icon" onclick={goBack} aria-label={t('yourActivities')}>
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg>
       </button>
       <input
         class="title"
         type="text"
         placeholder={kind(activity.kind).title}
-        aria-label="Title"
+        aria-label={t('title')}
         maxlength="60"
         bind:value={activity.title}
         oninput={save}
@@ -310,51 +311,51 @@
       <div class="top-actions">
         <button type="button" class="btn-ghost" disabled={!ready} onclick={tryIt}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l12-7.5z" /></svg>
-          Try it
+          {t('tryIt')}
         </button>
       </div>
     </header>
     <SharePanel {activity} {ready} />
     {#if !ready}
-      <p class="no-link" role="status">Fix the problems marked below to share this activity.</p>
+      <p class="no-link" role="status">{t('fixToShare')}</p>
     {/if}
 
     <div class="layout">
       <aside class="card settings widget g-tools" aria-labelledby="settings-title">
-        <h2 id="settings-title"><span class="wicon" aria-hidden="true">⚙️</span>Settings</h2>
+        <h2 id="settings-title"><span class="wicon" aria-hidden="true">⚙️</span>{t('settings')}</h2>
 
         <!-- What the problems are: changing one makes a new set. -->
         <div class="group">
           {#key resetKey}
             {#if fa}
               {@render rangeRow(
-                'Denominator',
+                t('denominator'),
                 (from, to) => setRange('denominators', from, to),
                 fa.plan.denominators,
                 DENOMINATOR_LIMITS,
-                `How many equal groups, ${DENOMINATOR_LIMITS[0]} to ${DENOMINATOR_LIMITS[1]}.`,
+                t('set.d.help', { min: DENOMINATOR_LIMITS[0], max: DENOMINATOR_LIMITS[1] }),
               )}
               {@render rangeRow(
-                'Whole',
+                t('whole'),
                 (from, to) => setRange('wholes', from, to),
                 fa.plan.wholes,
                 WHOLE_LIMITS,
-                `What’s shared, up to ${WHOLE_LIMITS[1]}. Only wholes that split evenly are used.`,
+                t('set.w.help', { max: WHOLE_LIMITS[1] }),
               )}
             {:else if pa}
               {@render rangeRow(
-                'Card denominator',
+                t('set.cd'),
                 (from, to) => setProductRange('cardDenominators', from, to),
                 pa.plan.cardDenominators,
                 PRODUCT_DENOMINATOR_LIMITS,
-                `How many strips the cards are cut into, ${PRODUCT_DENOMINATOR_LIMITS[0]} to ${PRODUCT_DENOMINATOR_LIMITS[1]}.`,
+                t('set.cd.help', { min: PRODUCT_DENOMINATOR_LIMITS[0], max: PRODUCT_DENOMINATOR_LIMITS[1] }),
               )}
               {@render rangeRow(
-                'Overlay denominator',
+                t('set.od'),
                 (from, to) => setProductRange('overlayDenominators', from, to),
                 pa.plan.overlayDenominators,
                 PRODUCT_DENOMINATOR_LIMITS,
-                `How many strips the overlay is cut into, ${PRODUCT_DENOMINATOR_LIMITS[0]} to ${PRODUCT_DENOMINATOR_LIMITS[1]}.`,
+                t('set.od.help', { min: PRODUCT_DENOMINATOR_LIMITS[0], max: PRODUCT_DENOMINATOR_LIMITS[1] }),
               )}
             {/if}
             <label class="switch-row">
@@ -366,11 +367,11 @@
               />
               <span class="switch" aria-hidden="true"></span>
               <span class="switch-text">
-                <strong>Unit fractions only</strong>
+                <strong>{t('set.unit')}</strong>
                 {#if pa}
-                  Every numerator is 1: ⅓ × ¼, 2 ½ × ⅓.
+                  {t('set.unit.multiply')}
                 {:else}
-                  Every numerator is 1: ¼ of 20, ⅓ of 12.
+                  {t('set.unit.whole')}
                 {/if}
               </span>
             </label>
@@ -384,31 +385,30 @@
                 />
                 <span class="switch" aria-hidden="true"></span>
                 <span class="switch-text">
-                  <strong>Mixed numbers</strong>
-                  The cards are a mixed number, like 2 ⅓: whole cards and one more for its fraction. Card denominator 1
-                  makes whole numbers, like 3.
+                  <strong>{t('set.mixed')}</strong>
+                  {t('set.mixed.help')}
                 </span>
               </label>
               {#if pa.plan.mixed}
                 {@render rangeRow(
-                  'Whole cards',
+                  t('set.wc'),
                   (from, to) => setProductRange('wholeCards', from, to),
                   pa.plan.wholeCards,
                   WHOLE_CARD_LIMITS,
-                  `How many fully shaded cards come before the fraction, ${WHOLE_CARD_LIMITS[0]} to ${WHOLE_CARD_LIMITS[1]}.`,
+                  t('set.wc.help', { min: WHOLE_CARD_LIMITS[0], max: WHOLE_CARD_LIMITS[1] }),
                 )}
               {/if}
             {/if}
           {/key}
           {#if nothingFits}
-            <p class="note" role="status">No problems fit these settings. These are the problems from before.</p>
+            <p class="note" role="status">{t('set.nothingFits')}</p>
           {/if}
         </div>
 
         <!-- How students work them. -->
         {#if fa}
         <fieldset class="group choice">
-          <legend>Item</legend>
+          <legend>{t('item')}</legend>
           <div class="items">
             {#each CHOICES as choice (choice)}
               <label class="item" class:on={fa.item === choice}>
@@ -433,12 +433,12 @@
             {/each}
           </div>
           {#if fa.item === 'mixed'}
-            <p class="help">Each problem is on the next food in turn: donut, pizza, cookie, cake, watermelon, cheese.</p>
+            <p class="help">{t('item.mixed.help')}</p>
           {/if}
         </fieldset>
         {:else if pa}
           {@const mix = shades(pa.colours)}
-          {#each [['card', 'Card color'], ['overlay', 'Overlay color']] as const as [which, name] (which)}
+          {#each [['card', t('color.card')], ['overlay', t('color.overlay')]] as const as [which, name] (which)}
             <fieldset class="group choice">
               <legend>{name}</legend>
               <div class="swatches">
@@ -463,16 +463,15 @@
               <AreaSquare rows={3} shadedRows={[0, 1]} columns={4} shadedColumns={[0, 1, 2]} overlaid shades={mix} />
             </span>
             <p class="help">
-              <span class="key" style={`background: ${mix.card}`}></span> Card
-              <span class="key" style={`background: ${mix.overlay}`}></span> Overlay
-              <span class="key" style={`background: ${mix.overlap}`}></span> Overlap, the two mixed. Pick the colors your
-              class’s set uses.
+              <span class="key" style={`background: ${mix.card}`}></span> {t('key.card')}
+              <span class="key" style={`background: ${mix.overlay}`}></span> {t('key.overlay')}
+              <span class="key" style={`background: ${mix.overlap}`}></span> {t('key.overlap')}
             </p>
           </div>
         {/if}
 
         <fieldset class="group choice">
-          <legend>Mode</legend>
+          <legend>{t('mode')}</legend>
           <div class="modes">
             <label class="mode" class:on={activity.mode === 'interactive'}>
               <input type="radio" name="mode" value="interactive" bind:group={activity.mode} onchange={save} />
@@ -481,12 +480,12 @@
                   d="M9 11V5.5a1.5 1.5 0 0 1 3 0V11m0-1.5a1.5 1.5 0 0 1 3 0V11m0-.5a1.5 1.5 0 0 1 3 0V15a6 6 0 0 1-6 6h-.6a6 6 0 0 1-4.9-2.6L4.3 15.3a1.6 1.6 0 0 1 2.5-2L9 15.5"
                 />
               </svg>
-              <span><strong>Interactive</strong>Students do each step</span>
+              <span><strong>{t('mode.interactive')}</strong>{t('mode.interactive.help')}</span>
             </label>
             <label class="mode" class:on={activity.mode === 'watch'}>
               <input type="radio" name="mode" value="watch" bind:group={activity.mode} onchange={save} />
               <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9.5" /><path d="M10 8.5v7l6-3.5z" class="fill" /></svg>
-              <span><strong>Watch</strong>Each press plays a step</span>
+              <span><strong>{t('mode.watch')}</strong>{t('mode.watch.help')}</span>
             </label>
           </div>
         </fieldset>
@@ -495,20 +494,18 @@
           <input type="checkbox" role="switch" bind:checked={activity.perStudent} onchange={save} />
           <span class="switch" aria-hidden="true"></span>
           <span class="switch-text">
-            <strong>Randomize per student</strong>
-            Each student gets their own {activity.problems.length}
-            {activity.problems.length === 1 ? 'problem' : 'problems'}, made fresh from these settings every time
-            they open it. Off, everyone works the problems here, in this order.
+            <strong>{t('perStudent')}</strong>
+            {tn('perStudent.help', activity.problems.length)}
           </span>
         </label>
       </aside>
 
       <section class="card problems widget g-check" aria-labelledby="problems-title">
         <div class="problems-head">
-          <h2 id="problems-title"><span class="wicon" aria-hidden="true">½</span>Problems</h2>
+          <h2 id="problems-title"><span class="wicon" aria-hidden="true">½</span>{t('problems')}</h2>
           <div class="make">
             <label class="count">
-              How many
+              {t('howMany')}
               {#key resetKey}
                 <input
                   class="box"
@@ -530,7 +527,7 @@
                   class="dot"
                 /><circle cx="15" cy="9" r="1" class="dot" /><circle cx="9" cy="15" r="1" class="dot" /></svg
               >
-              New problems
+              {t('newProblems')}
             </button>
           </div>
         </div>
@@ -539,7 +536,7 @@
           {#if madeNote}<p class="help made" role="status">{madeNote}</p>{/if}
         {/if}
         {#if activity.perStudent}
-          <p class="help">Each student gets a set like this one, made fresh from the settings.</p>
+          <p class="help">{t('perStudent.note')}</p>
         {/if}
 
         <ol class="rows" bind:this={rows}>
@@ -548,16 +545,16 @@
             {@const issues = issuesFor(problem)}
             <li class="row" class:faulty={issues.length > 0}>
               <span class="n" aria-hidden="true">{i + 1}</span>
-              <span class="sentence" role="group" aria-label={`Problem ${i + 1}`}>
-                <span>What is</span>
-                <span class="frac">
-                  {@render field(i, problem, 'numerator', 'Numerator', issues)}
+              <span class="sentence" role="group" aria-label={t('problemN', { n: i + 1 })}>
+                {#if t('q.what')}<span>{t('q.what')}</span>{/if}
+                <span class="frac" style={`order: ${t('q.order') === 'wf' ? 3 : 1}`}>
+                  {@render field(i, problem, 'numerator', t('numerator'), issues)}
                   <span class="bar" aria-hidden="true"></span>
-                  {@render field(i, problem, 'denominator', 'Denominator', issues)}
+                  {@render field(i, problem, 'denominator', t('denominator'), issues)}
                 </span>
-                <span>of</span>
-                {@render field(i, problem, 'whole', 'Whole', issues)}
-                <span>?</span>
+                <span style="order: 2">{t('q.of')}</span>
+                <span class="whole" style={`order: ${t('q.order') === 'wf' ? 1 : 3}`}>{@render field(i, problem, 'whole', t('whole'), issues)}</span>
+                {#if t('q.mark')}<span style="order: 4">{t('q.mark')}</span>{/if}
               </span>
               <span class="answer">
                 {#if isValidProblem(problem)}= <strong>{answerOf(problem)}</strong>{/if}
@@ -565,7 +562,7 @@
               <button
                 type="button"
                 class="remove"
-                aria-label={`Remove problem ${i + 1}`}
+                aria-label={t('removeN', { n: i + 1 })}
                 disabled={fa.problems.length <= 1}
                 onclick={() => remove(i)}
               >
@@ -577,9 +574,9 @@
                     <p class="issue">
                       {issue.message}
                       {#if issue.suggestions?.length}
-                        Try
+                        {t('try')}
                         {#each issue.suggestions as suggestion, s (suggestion)}
-                          {#if s > 0}{' or '}{/if}<button type="button" class="suggestion" onclick={() => useWhole(i, suggestion)}
+                          {#if s > 0}{` ${t('or')} `}{/if}<button type="button" class="suggestion" onclick={() => useWhole(i, suggestion)}
                             >{suggestion}</button
                           >
                         {/each}
@@ -595,12 +592,12 @@
               {@const issues = productIssues(row)}
               <li class="row" class:faulty={issues.length > 0}>
                 <span class="n" aria-hidden="true">{i + 1}</span>
-                <span class="sentence" role="group" aria-label={`Problem ${i + 1}`}>
-                  <span>What is</span>
-                  {@render side(i, row, 'a', 'First number', issues)}
+                <span class="sentence" role="group" aria-label={t('problemN', { n: i + 1 })}>
+                  {#if t('q.what')}<span>{t('q.what')}</span>{/if}
+                  {@render side(i, row, 'a', t('firstNumber'), issues)}
                   <span>×</span>
-                  {@render side(i, row, 'b', 'Second number', issues)}
-                  <span>?</span>
+                  {@render side(i, row, 'b', t('secondNumber'), issues)}
+                  {#if t('q.mark')}<span>{t('q.mark')}</span>{/if}
                 </span>
                 <span class="answer">
                   {#if !issues.length}= <strong>{productAnswer(row)}</strong>{/if}
@@ -608,7 +605,7 @@
                 <button
                   type="button"
                   class="remove"
-                  aria-label={`Remove problem ${i + 1}`}
+                  aria-label={t('removeN', { n: i + 1 })}
                   disabled={pa.problems.length <= 1}
                   onclick={() => remove(i)}
                 >
@@ -622,7 +619,7 @@
                         {#if issue.suggestion && issue.side !== 'both'}
                           {@const fix = issue.suggestion}
                           {@const where = issue.side}
-                          Try <button type="button" class="suggestion" onclick={() => setSide(i, where, fix)}>{fix}</button>
+                          {t('try')} <button type="button" class="suggestion" onclick={() => setSide(i, where, fix)}>{fix}</button>
                         {/if}
                       </p>
                     {/each}
@@ -635,7 +632,7 @@
         {#if activity.problems.length < MAX_PROBLEMS}
           <button type="button" class="add" onclick={add}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14" /></svg>
-            Add a problem
+            {t('addProblem')}
           </button>
         {/if}
       </section>
@@ -643,11 +640,11 @@
   </Page>
 
   {#if pendingReplace}
-    <Modal title="Replace your problems?" closeLabel="Keep my problems" onclose={keepProblems}>
-      <p>This will replace your problems, including the changes you made by hand.</p>
+    <Modal title={t('replace.title')} closeLabel={t('replace.keep')} onclose={keepProblems}>
+      <p>{t('replace.body')}</p>
       <div class="dialog-actions">
-        <button type="button" class="btn-ghost" onclick={keepProblems}>Keep my problems</button>
-        <button type="button" class="btn-primary" onclick={confirmReplace}>Replace them</button>
+        <button type="button" class="btn-ghost" onclick={keepProblems}>{t('replace.keep')}</button>
+        <button type="button" class="btn-primary" onclick={confirmReplace}>{t('replace.yes')}</button>
       </div>
     </Modal>
   {/if}
@@ -663,7 +660,7 @@
     autocomplete="off"
     spellcheck="false"
     placeholder="2/3"
-    aria-label={`Problem ${index + 1}: ${label}`}
+    aria-label={t('problemField', { n: index + 1, label })}
     aria-invalid={bad ? 'true' : undefined}
     value={row[name]}
     oninput={(event) => setSide(index, name, event.currentTarget.value)}
@@ -678,7 +675,7 @@
     type="number"
     inputmode="numeric"
     step="1"
-    aria-label={`Problem ${index + 1}: ${label}`}
+    aria-label={t('problemField', { n: index + 1, label })}
     aria-invalid={bad ? 'true' : undefined}
     value={shown(problem[name])}
     oninput={(event) => setField(index, name, event.currentTarget.value)}

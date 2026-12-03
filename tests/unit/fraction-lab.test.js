@@ -7,7 +7,9 @@
 //     (fractionOk, productOk) against the game's own (problem.ts isValidProblem, product.ts parseRow) on every case;
 //   - problems drafted with AI (set-ai.js draftFractions: the teacher's line is data, every problem checked, repeats and
 //     extras dropped; the route: who may ask, the line filtered first; the frame's flag);
-//   - the SDK and the play page's message rules for BRB.draftFractions.
+//   - the SDK and the play page's message rules for BRB.draftFractions;
+//   - its words in the 13 site languages (the page's marked I18N block): every language has every line, and every line
+//     the game writes from them (hints, problems' issues, the answer lines) comes out filled, in every language.
 import { reset, call, publish, official, kid, teacher, mia } from './_live.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -110,4 +112,51 @@ test('the SDK and the play page: BRB.draftFractions carries only what its checks
   const play = fs.readFileSync(path.join(ROOT, 'public/js/play.js'), 'utf8');
   assert.match(play, /'brb:fractions': m =>/); assert.match(play, /case 'brb:fractions': fractionsForGame\(m\)/);
   assert.match(play, /\/fractions-ai`/);
+});
+
+// ---------------------------------------------------------------- languages
+test('every language has every line, and what the game writes from them comes out filled', async () => {
+  const block = HTML.match(/\/\/ ==== I18N START ====\n([\s\S]*?)\/\/ ==== I18N END ====/)[1];
+  const I18N = new Function(`${block}; return I18N;`)();
+  assert.deepEqual(Object.keys(I18N), ['en', 'en-GB', 'es', 'fr', 'de', 'it', 'pt', 'nl', 'ru', 'ja', 'zh-Hant', 'ar', 'he']);
+  const { EN } = await import('../../tools/fraction-lab/src/lib/strings.ts');
+  assert.deepEqual(I18N.en, EN);
+  const family = (k) => k.replace(/\.(zero|one|two|few|many|other)$/, '');
+  for (const [l, row] of Object.entries(I18N)) {
+    if (l === 'en' || l === 'en-GB') continue;
+    for (const k of Object.keys(EN)) assert.ok(row[k === family(k) ? k : `${family(k)}.other`] !== undefined, `${l}: ${k}`);
+    for (const c of new Intl.PluralRules(l).resolvedOptions().pluralCategories)
+      for (const f of new Set(Object.keys(EN).filter((k) => k !== family(k)).map(family))) assert.ok(row[`${f}.${c}`] !== undefined, `${l}: ${f}.${c}`);
+    assert.equal(row.name, JSON.parse(fs.readFileSync(path.join(ROOT, 'seed-games/fraction-lab.json'), 'utf8')).l10n[l].title, `${l}: the game's name, as on its card`);
+    for (const [k, v] of Object.entries(row)) assert.doesNotMatch(v, /\u2014/, `${l}: ${k} has an em dash`);
+  }
+  // the game's own writing, in each language: nothing left unfilled
+  const i18n = await import('../../tools/fraction-lab/src/lib/i18n.ts');
+  const { hintFor } = await import('../../tools/fraction-lab/src/lib/steps.ts');
+  const { productHint, stepsFor } = await import('../../tools/fraction-lab/src/lib/productSteps.ts');
+  const { problemIssues, fractionWords } = await import('../../tools/fraction-lab/src/lib/problem.ts');
+  const { productIssues, answerLines } = await import('../../tools/fraction-lab/src/lib/product.ts');
+  globalThis.I18N = I18N;
+  try {
+    for (const l of Object.keys(I18N)) {
+      i18n.setLang(l);
+      assert.equal(i18n.currentLang(), l);
+      const out = [];
+      for (const [n, d, w] of [[1, 2, 8], [3, 4, 24], [2, 3, 12], [5, 6, 60], [1, 12, 12], [7, 10, 20]])
+        for (const step of ['groups', 'sprinkles', 'pick'])
+          for (const a of [1, 2]) for (const item of ['donut', 'pizza', 'cheese']) out.push(hintFor({ numerator: n, denominator: d, whole: w }, step, a, item).text, fractionWords({ numerator: n, denominator: d, whole: w }));
+      for (const p of [{ numerator: 4, denominator: 4, whole: 22 }, { numerator: 0, denominator: 13, whole: 99 }, { numerator: 1, denominator: 4, whole: 70 }]) out.push(...problemIssues(p).map((i) => i.message));
+      for (const [a, b] of [['2/3', '3/4'], ['2 1/3', '1/2'], ['3', '1/4'], ['1 1/2', '2/5']]) {
+        const p = parseRow({ a, b });
+        out.push(answerLines(p).working);
+        for (const step of stepsFor(p)) for (const at of [1, 2]) { const h = productHint(p, step, at, 999); if (h) out.push(h.text); }
+      }
+      for (const [a, b] of [['', '1/2'], ['x', '1/2'], ['5/4', '1/2'], ['9/1', '1/2'], ['2 1/2', '1 1/2'], ['1 4/3', '1/2'], ['0/3', '1/2']]) out.push(...productIssues({ a, b }).map((i) => i.message));
+      for (const line of out) assert.doesNotMatch(line, /[{}]/, `${l}: ${line}`);
+      if (l !== 'en' && l !== 'en-GB') assert.notEqual(hintFor({ numerator: 3, denominator: 4, whole: 24 }, 'groups', 1).text, 'Fourths means how many equal groups?', l);
+    }
+  } finally {
+    delete globalThis.I18N;
+    i18n.setLang('en');
+  }
 });

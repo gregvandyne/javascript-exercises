@@ -4,14 +4,14 @@
 -->
 <script lang="ts">
   import type { Snippet } from 'svelte'
-  import { NAME } from '../lib/name'
+  import { t } from '../lib/i18n'
 
   let { wide = false, children }: { wide?: boolean; children: Snippet } = $props()
 </script>
 
 <div class="scroller">
   <div class="page">
-    <p class="brand" aria-hidden="true"><span class="mark">½</span>{NAME}</p>
+    <p class="brand" aria-hidden="true"><span class="mark">½</span>{t('name')}</p>
     <main class:wide>
       {@render children()}
     </main>

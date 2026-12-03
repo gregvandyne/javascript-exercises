@@ -4,6 +4,9 @@
 //   node build.mjs --check                                         exit 1 when the committed file is not what the sources build
 // Vite (vite.config.js) bundles the app into one page (its fonts and sounds inlined); then this script
 //   - puts the pinned Oomba Kit tag where index.html says <!--@@KIT@@--> (its effects),
+//   - puts the words in the 13 site languages where it says <!--@@I18N@@-->: the marked I18N block (src/lib/i18n.ts reads
+//     it; server/services/tts-lines.js finds it as it finds every game's), from src/lib/strings.ts (English) and
+//     i18n/<locale>.json, each checked: every line there, and only the places the game fills,
 //   - takes out web addresses the libraries carry in their messages (Svelte's error links),
 //   - checks the page and the sources carry none of the names they must not, and that the platform's safety scanner
 //     passes the page.
@@ -16,6 +19,17 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '../..');
 export const OUT = path.join(ROOT, 'seed-games', 'fraction-lab.html');
 const check = process.argv.includes('--check');
+export const LOCALES = ['en', 'en-GB', 'es', 'fr', 'de', 'it', 'pt', 'nl', 'ru', 'ja', 'zh-Hant', 'ar', 'he'];
+const { EN: ENGLISH } = await import('./src/lib/strings.ts');
+/** Places a line may use beyond those its English uses: the game fills them all (lib/steps.ts, lib/problem.ts, the play
+ *  screens), so a language can say "3/4" where English says "three fourths". */
+const EXTRA_PLACES = {
+  'hint.': ['n', 'd', 'w', 'nw', 'f', 'pieces', 'Pieces', 'fw', 'Fw', 'tops'],
+  'frac.words': ['n', 'd', 'nw', 'name'],
+  'ask.share': ['d'], 'ask.pick': ['d'], 'tap.pick': ['d'], 'pask.shade': ['d'],
+  'phint.cards': ['written', 'f', 'w', 'cards', 'd', 'pieces', 'Pieces'],
+  'phint.bottom': ['d', 'pieces', 'Pieces'], 'phint.strips2': ['f', 'd', 'pieces'], 'phint.shade': ['d', 'pieces', 'Pieces'],
+};
 
 execFileSync(process.execPath, [path.join(HERE, 'node_modules/vite/bin/vite.js'), 'build', '--logLevel', 'warn'], { cwd: HERE, stdio: 'inherit' });
 let html = fs.readFileSync(path.join(HERE, 'dist/index.html'), 'utf8');
@@ -25,6 +39,9 @@ const must = (re, what) => { if (!re.test(html)) throw new Error(`build.mjs: ${w
 
 must(/<!--@@KIT@@-->/, 'the kit marker');
 html = html.replace('<!--@@KIT@@-->', kitTag());
+must(/<!--@@I18N@@-->/, 'the I18N marker');
+const block = `<script>\n// ==== I18N START ====\n// Fraction Lab's words in the 13 site languages (en is the fallback for a missing key): tools/fraction-lab/i18n.\nvar I18N = {\n${Object.entries(tables()).map(([l, t]) => `  ${JSON.stringify(l)}: ${JSON.stringify(t).replace(/</g, '\\u003c')}`).join(',\n')}\n};\n// ==== I18N END ====\n</script>`;
+html = html.replace('<!--@@I18N@@-->', () => block);
 // Web addresses: Svelte's error links
 html = html.replace(/https:\/\/svelte\.dev\/e\//g, 'svelte.dev/e/');
 
@@ -47,7 +64,7 @@ export const KEPT_OUT = [
   new RegExp(w(109, 97, 105, 108, 116, 111) + ':', 'i'),
 ];
 const scanned = { page: html };
-for (const f of [...walk(path.join(HERE, 'src')), ...walk(path.join(HERE, 'tests'))].filter((f) => !/\.(mp3|woff2?)$/.test(f)).concat(['build.mjs', 'index.html', 'package.json', 'vite.config.js', 'svelte.config.js'].map((f) => path.join(HERE, f))))
+for (const f of [...walk(path.join(HERE, 'src')), ...walk(path.join(HERE, 'tests')), ...walk(path.join(HERE, 'i18n'))].filter((f) => !/\.(mp3|woff2?)$/.test(f)).concat(['build.mjs', 'index.html', 'package.json', 'vite.config.js', 'svelte.config.js'].map((f) => path.join(HERE, f))))
   scanned[path.relative(HERE, f)] = fs.readFileSync(f, 'utf8');
 for (const [where, text] of Object.entries(scanned))
   for (const re of KEPT_OUT) {
@@ -56,6 +73,38 @@ for (const [where, text] of Object.entries(scanned))
   }
 function walk(dir) {
   return fs.readdirSync(dir, { withFileTypes: true }).flatMap((d) => (d.isDirectory() ? walk(path.join(dir, d.name)) : [path.join(dir, d.name)]));
+}
+
+/** Every language's table, checked against English: en in full; en-GB only its own changes; each other language every
+ *  line (a line that changes with a count: at least its .other form), with no line English doesn't have and no place
+ *  ({name}) the game doesn't fill there. */
+export function tables() {
+  const EN = ENGLISH;
+  const family = (k) => k.replace(/\.(zero|one|two|few|many|other)$/, '');
+  const places = (s) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]);
+  const fills = {};
+  for (const [k, v] of Object.entries(EN)) places(v).forEach((p) => (fills[family(k)] ??= new Set(['n'])).add(p));
+  for (const k of Object.keys(EN)) fills[family(k)] ??= new Set(['n']);
+  for (const [prefix, extra] of Object.entries(EXTRA_PLACES)) for (const f of Object.keys(fills)) if (f === prefix || f.startsWith(prefix)) extra.forEach((p) => fills[f].add(p));
+  const out = { en: EN };
+  for (const l of LOCALES.slice(1)) {
+    const own = JSON.parse(fs.readFileSync(path.join(HERE, 'i18n', `${l}.json`), 'utf8'));
+    for (const [k, v] of Object.entries(own)) {
+      if (!fills[family(k)] || (k !== family(k) && !Object.keys(EN).some((e) => family(e) === family(k) && e !== family(e))))
+        throw new Error(`build.mjs: i18n/${l}.json has a line English doesn't: ${k}`);
+      if (typeof v !== 'string') throw new Error(`build.mjs: i18n/${l}.json ${k} is not text`);
+      if (k === 'q.order' && v !== 'fw' && v !== 'wf') throw new Error(`build.mjs: i18n/${l}.json q.order is 'fw' (fraction, then whole) or 'wf'`);
+      const bad = places(v).filter((p) => !fills[family(k)].has(p));
+      if (bad.length) throw new Error(`build.mjs: i18n/${l}.json ${k} has a place the game doesn't fill: {${bad.join('}, {')}}`);
+    }
+    if (l !== 'en-GB')
+      for (const k of Object.keys(EN)) {
+        const need = k === family(k) ? k : `${family(k)}.other`;
+        if (!(need in own)) throw new Error(`build.mjs: i18n/${l}.json is missing ${need}`);
+      }
+    out[l] = own;
+  }
+  return out;
 }
 
 const { scanVersion } = await import(path.join(ROOT, 'server/services/scanner.js'));
