@@ -104,6 +104,19 @@ files as large TEXT.
 Data size isn't recorded anywhere; measuring it is Phase 0: `node scripts/data-size.js` (or `--json`) from the service's
 shell prints the data folder per folder and the database per table, sizes and counts only (PR 0).
 
+**Measured on production, 3 Dec 2026 (15:48 UTC):**
+- Disk 2,989 MB, 2,665 MB free; data folder 305 MB in 904 files.
+- Database `brb.db` 191 MB (+1.7 MB WAL). `game_versions` is 176 MB of it (749 rows; its `html` column 166 MB, biggest
+  1.3 MB); next `made_book_pics` 4.3 MB (38 rows), `audit_log` 2.7 MB (36,598 rows); every other table under 0.5 MB.
+- Files for object storage: 113 MB in 901 files (tts 42 MB/668, uploads 31 MB/13, dash-pictures 18 MB/11, stories
+  14 MB/14, shots 8 MB/194, avatars 0.1 MB/1).
+- What it means: Postgres compresses large text (TOAST), so `game_versions.html` should shrink well; the working set is
+  small (everything but the HTML is about 15 MB). **Production starts on Basic-256mb (about $6/mo)**, the plan's
+  alternative for under 200 MB, and moves up to Basic-1gb if memory or growth calls for it (a plan change, no
+  migration). R2 storage is about 0.1 GB, inside the free tier. The cutover copy (about 300 MB) fits the hour easily.
+- Growth to watch: `game_versions` (one row per save of a version); the Studio fix that versions only after the first
+  full build pass (4pm list, item 6b) cuts it.
+
 ## 3. Target architecture
 | Piece | Recommendation | Cost (verify at signup) |
 |---|---|---|
