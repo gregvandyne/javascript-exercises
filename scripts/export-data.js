@@ -1,6 +1,6 @@
 // Packs everything the site keeps on disk into one .tgz, for moving to a new host: a consistent copy of the database
 // (taken while the site runs; turn on MAINTENANCE_MODE=1 first so nothing changes after it) plus cover pictures,
-// profile photos and Builder uploads, read through the blobstore (server/services/blobstore.js): on the disk backend
+// profile photos, Builder uploads, teachers' pictures, PDFs and Hub files (dash-pictures) and stories, read through the blobstore (server/services/blobstore.js): on the disk backend
 // tar reads the folders in place (no second copy on a small disk); on R2 each object is fetched into the staging folder
 // first. The file is readable only by you (mode 600).
 // Usage: node scripts/export-data.js [out.tgz]     default: <BRB_DATA_DIR>/move/oomba-data-<time>.tgz
@@ -20,7 +20,7 @@ process.umask(0o077);
 const DATA = path.resolve(config.dataDir);
 const onDisk = blob.backendName() === 'disk';
 const FOLDERS = [];
-for (const d of ['shots', 'avatars', 'uploads']) if (onDisk ? fs.existsSync(path.join(DATA, d)) : (await blob.list(d)).length) FOLDERS.push(d);
+for (const d of ['shots', 'avatars', 'uploads', 'dash-pictures', 'stories']) if (onDisk ? fs.existsSync(path.join(DATA, d)) : (await blob.list(d)).length) FOLDERS.push(d);
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const out = path.resolve(process.argv[2] || path.join(DATA, 'move', `oomba-data-${stamp}.tgz`));
 fs.mkdirSync(path.dirname(out), { recursive: true });

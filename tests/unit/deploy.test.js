@@ -424,6 +424,10 @@ test('scripts/export-data.js: one 600 archive with a consistent database copy an
   const dir = fs.mkdtempSync(path.join(TMP, 'export-'));
   const s = await startServer({ BRB_DATA_DIR: dir }); s.child.kill('SIGTERM'); await s.exited;
   fs.mkdirSync(path.join(dir, 'shots')); fs.writeFileSync(path.join(dir, 'shots', 'v1.jpg'), 'jpg');
+  // Teachers' pictures, PDFs and Hub files, and stories, go too (owner, 3 Dec 2026); the AI voice cache (tts) does not.
+  fs.mkdirSync(path.join(dir, 'dash-pictures')); fs.writeFileSync(path.join(dir, 'dash-pictures', 'p1.png'), 'png');
+  fs.mkdirSync(path.join(dir, 'stories')); fs.writeFileSync(path.join(dir, 'stories', 's1.mp4'), 'mp4');
+  fs.mkdirSync(path.join(dir, 'tts')); fs.writeFileSync(path.join(dir, 'tts', 'a.mp3'), 'mp3');
   const out = path.join(TMP, 'export-out', 'data.tgz');
   const said = execFileSync(process.execPath, ['scripts/export-data.js', out], { cwd: ROOT, env: { PATH: process.env.PATH, BRB_DATA_DIR: dir, BRB_SILENT: '1' }, encoding: 'utf8' });
   assert.match(said, /sha256: [0-9a-f]{64}/);
@@ -431,6 +435,8 @@ test('scripts/export-data.js: one 600 archive with a consistent database copy an
   assert.equal(fs.statSync(path.dirname(out)).mode & 0o777, 0o700, 'the folder it made is private too');
   const list = execFileSync('tar', ['-tzf', out], { encoding: 'utf8' }).split('\n');
   assert.ok(list.includes('brb.db')); assert.ok(list.includes('shots/v1.jpg'));
+  assert.ok(list.includes('dash-pictures/p1.png')); assert.ok(list.includes('stories/s1.mp4'));
+  assert.ok(!list.some(f => f.startsWith('tts/')), 'the AI voice cache is made again on the new host');
   assert.ok(!fs.readdirSync(path.dirname(out)).some(f => f.startsWith('.stage-')), 'the staging folder is cleaned up');
 });
 
