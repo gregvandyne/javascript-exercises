@@ -470,7 +470,12 @@ router.post('/api/studio/:id/chat', requireBuilder, rateLimit('builder', 20, 60e
   const b = req.body || {};
   // Shutting down: nothing is stored, and the page keeps the message (runner.drain).
   if (builderLife.draining) return res.status(503).json({ error: req.t('studio.api.restarting'), code: 'restarting' });
-  const opts = { user: req.user, game: g, text: b.text, pro: !!b.pro, uploadIds: b.uploads, cid: b.cid, continueOf: b.continueOf, t: req.t, plan: b.plan };
+  // A game's first build (no saved version yet: /build/new's Open the Builder, or a first message typed here) makes ONE
+  // version, as a chat build does (runner.submit one, builder/tools.js buildVersion): its first save adds Version 1 and
+  // every later save of that pass (the automatic playtest's fix rounds, a second edit, a follow-up read in the same
+  // build) replaces it, so a fresh draft never reads "Version 3 of 3" for one pass (docs/decisions.md "Studio builds in
+  // the Oomba chat; one version for a first build (3 Dec 2026)"). Later builds keep a version per save, as before.
+  const opts = { user: req.user, game: g, text: b.text, pro: !!b.pro, uploadIds: b.uploads, cid: b.cid, continueOf: b.continueOf, t: req.t, plan: b.plan, one: !g.current_version_id };
   if (b.detach) {
     const r = await submit(opts);
     return res.status(r.status).json(r.body);
