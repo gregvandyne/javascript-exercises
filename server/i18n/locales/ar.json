@@ -7389,6 +7389,36 @@
         "slow": "نحو {level}: قراءة دقيقة، لكن سرعة القراءة هي الحد.",
         "ceiling": "أقل من {level}: كان هذا النص صعبًا جدًا."
       }
+    },
+    "hub-windows": {
+      "windows": "النوافذ",
+      "menu": "قائمة النافذة",
+      "move": "نقل",
+      "resize": "تغيير الحجم",
+      "minimize": "تصغير",
+      "maximize": "تكبير",
+      "restore": "استعادة",
+      "full": "ملء الشاشة",
+      "exitFull": "الخروج من ملء الشاشة",
+      "close": "إغلاق",
+      "moveHint": "انقلها بمفاتيح الأسهم. Enter للإنهاء، Esc للإلغاء.",
+      "resizeHint": "غيّر حجمها بمفاتيح الأسهم. Enter للإنهاء، Esc للإلغاء.",
+      "cancelled": "عادت إلى مكانها.",
+      "tooMany": "هناك {max} نوافذ مفتوحة. أغلق واحدة لتفتح أخرى.",
+      "paused": "متوقفة مؤقتًا لتوفير الذاكرة. انقر للمتابعة.",
+      "opened": "فُتحت {title}.",
+      "minimized": "صُغّرت {title}.",
+      "shown": "عادت {title}.",
+      "maximized": "كُبّرت {title}.",
+      "restored": "استُعيدت {title}.",
+      "snapLeft": "{title} تملأ النصف الأيسر.",
+      "snapRight": "{title} تملأ النصف الأيمن.",
+      "moved": "نُقلت {title}.",
+      "resized": "تغيّر حجم {title}.",
+      "closed": "أُغلقت {title}.",
+      "fullOn": "{title} في وضع ملء الشاشة. Esc أو الخروج من ملء الشاشة يعيدها.",
+      "fullOff": "عادت {title} إلى نافذتها.",
+      "showWin": "إظهار {title}"
     }
   },
   "favorites": {

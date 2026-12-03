@@ -244,7 +244,8 @@ export function boardFiles(ctx) {
   // a tap elsewhere lets go; the arrow keys turn the selected file's pages (never the board's nudge while it is selected)
   document.addEventListener('pointerdown', e => { if (S.sel && !e.target.closest('.hr-bf')) { S.sel = null; for (const x of layer.querySelectorAll('.hr-bf.on')) x.classList.remove('on'); } });
   document.addEventListener('keydown', e => {
-    if (!S.sel || e.target.closest('input, textarea, select, [contenteditable="true"]')) return;
+    // (never a key from inside a Hub window: public/js/hub-windows.js, HUB_WINDOWS)
+    if (!S.sel || e.target.closest('input, textarea, select, [contenteditable="true"], .hw-win')) return;
     const o = byId(S.sel); if (!o) return;
     if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'PageDown') { e.preventDefault(); e.stopImmediatePropagation(); turn(o, 1); }
     else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'PageUp') { e.preventDefault(); e.stopImmediatePropagation(); turn(o, -1); }

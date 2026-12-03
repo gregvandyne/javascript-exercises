@@ -7389,6 +7389,36 @@
         "slow": "בערך {level}: מדויק, אבל קצב הקריאה הוא המגבלה.",
         "ceiling": "מתחת ל-{level}: הקטע הזה היה קשה מדי."
       }
+    },
+    "hub-windows": {
+      "windows": "חלונות",
+      "menu": "תפריט החלון",
+      "move": "הזזה",
+      "resize": "שינוי גודל",
+      "minimize": "מזעור",
+      "maximize": "הגדלה",
+      "restore": "שחזור",
+      "full": "מסך מלא",
+      "exitFull": "יציאה ממסך מלא",
+      "close": "סגירה",
+      "moveHint": "הזיזו בעזרת מקשי החצים. Enter לסיום, Esc לביטול.",
+      "resizeHint": "שנו את הגודל בעזרת מקשי החצים. Enter לסיום, Esc לביטול.",
+      "cancelled": "חזר למקומו.",
+      "tooMany": "פתוחים {max} חלונות. סגרו אחד כדי לפתוח אחר.",
+      "paused": "מושהה כדי לחסוך בזיכרון. הקישו כדי להמשיך.",
+      "opened": "{title} נפתח.",
+      "minimized": "{title} מוזער.",
+      "shown": "{title} חזר.",
+      "maximized": "{title} הוגדל.",
+      "restored": "{title} שוחזר.",
+      "snapLeft": "{title} ממלא את החצי השמאלי.",
+      "snapRight": "{title} ממלא את החצי הימני.",
+      "moved": "{title} הוזז.",
+      "resized": "הגודל של {title} שונה.",
+      "closed": "{title} נסגר.",
+      "fullOn": "{title} במסך מלא. Esc או יציאה ממסך מלא מחזירים אותו.",
+      "fullOff": "{title} חזר לחלון שלו.",
+      "showWin": "הצגת {title}"
     }
   },
   "favorites": {

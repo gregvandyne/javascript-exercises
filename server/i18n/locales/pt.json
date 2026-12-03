@@ -7389,6 +7389,36 @@
         "slow": "Cerca de {level}: com precisão, mas a velocidade de leitura é o limite.",
         "ceiling": "Abaixo de {level}: este texto foi difícil demais."
       }
+    },
+    "hub-windows": {
+      "windows": "Janelas",
+      "menu": "Menu da janela",
+      "move": "Mover",
+      "resize": "Redimensionar",
+      "minimize": "Minimizar",
+      "maximize": "Maximizar",
+      "restore": "Restaurar",
+      "full": "Tela cheia",
+      "exitFull": "Sair da tela cheia",
+      "close": "Fechar",
+      "moveHint": "Mova com as setas. Enter para terminar, Esc para cancelar.",
+      "resizeHint": "Redimensione com as setas. Enter para terminar, Esc para cancelar.",
+      "cancelled": "De volta ao lugar.",
+      "tooMany": "Há {max} janelas abertas. Feche uma para abrir outra.",
+      "paused": "Pausada para poupar memória. Toque para continuar.",
+      "opened": "{title} aberta.",
+      "minimized": "{title} minimizada.",
+      "shown": "{title} voltou.",
+      "maximized": "{title} maximizada.",
+      "restored": "{title} restaurada.",
+      "snapLeft": "{title} ocupa a metade esquerda.",
+      "snapRight": "{title} ocupa a metade direita.",
+      "moved": "{title} movida.",
+      "resized": "{title} redimensionada.",
+      "closed": "{title} fechada.",
+      "fullOn": "{title} está em tela cheia. Esc ou Sair da tela cheia a traz de volta.",
+      "fullOff": "{title} voltou à janela.",
+      "showWin": "Mostrar {title}"
     }
   },
   "favorites": {

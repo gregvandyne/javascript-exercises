@@ -7389,6 +7389,36 @@
         "slow": "Etwa {level}: genau, aber das Lesetempo ist die Grenze.",
         "ceiling": "Unter {level}: dieser Text war zu schwer."
       }
+    },
+    "hub-windows": {
+      "windows": "Fenster",
+      "menu": "Fenstermenü",
+      "move": "Verschieben",
+      "resize": "Größe ändern",
+      "minimize": "Minimieren",
+      "maximize": "Maximieren",
+      "restore": "Wiederherstellen",
+      "full": "Vollbild",
+      "exitFull": "Vollbild beenden",
+      "close": "Schließen",
+      "moveHint": "Mit den Pfeiltasten verschieben. Eingabe zum Beenden, Esc zum Abbrechen.",
+      "resizeHint": "Mit den Pfeiltasten die Größe ändern. Eingabe zum Beenden, Esc zum Abbrechen.",
+      "cancelled": "Wieder wie vorher.",
+      "tooMany": "{max} Fenster sind offen. Schließe eines, um ein neues zu öffnen.",
+      "paused": "Pausiert, um Speicher zu sparen. Tippe zum Fortsetzen.",
+      "opened": "{title} geöffnet.",
+      "minimized": "{title} minimiert.",
+      "shown": "{title} ist wieder da.",
+      "maximized": "{title} maximiert.",
+      "restored": "{title} wiederhergestellt.",
+      "snapLeft": "{title} füllt die linke Hälfte.",
+      "snapRight": "{title} füllt die rechte Hälfte.",
+      "moved": "{title} verschoben.",
+      "resized": "{title}: Größe geändert.",
+      "closed": "{title} geschlossen.",
+      "fullOn": "{title} ist im Vollbild. Esc oder Vollbild beenden holt es zurück.",
+      "fullOff": "{title} ist wieder in seinem Fenster.",
+      "showWin": "{title} zeigen"
     }
   },
   "favorites": {

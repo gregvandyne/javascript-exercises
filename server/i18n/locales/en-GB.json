@@ -301,6 +301,12 @@
       "next": {
         "practice": "Accurate, but under the grade norm for speed. Stay at {level} ({scale}) and practise reading smoothly."
       }
+    },
+    "hub-windows": {
+      "minimize": "Minimise",
+      "maximize": "Maximise",
+      "minimized": "{title} minimised.",
+      "maximized": "{title} maximised."
     }
   },
   "favorites": {
