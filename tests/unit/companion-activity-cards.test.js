@@ -93,6 +93,14 @@ test('the card: Open in Hub hosts the live version, Assign first asks for a save
   assert.match(first.text, /first make your own activity/); assert.ok(!first.note || !first.note.assign);
   // a card that is not on that turn: refused
   assert.equal((await act(x.tc, bot.id, 'cardAssign', `word-hunt ${x.A.id}`)).status, 404);
+  // tapped again (an older card, or a page from before Assign was greyed): said once, never the same lines twice in a
+  // row (docs/decisions.md "Studio builds in the Oomba chat; one version for a first build (3 Dec 2026)")
+  const n0 = (await turnsOf(x.tc)).length;
+  assert.equal((await act(x.tc, bot.id, 'cardAssign', `atlas-quest ${x.A.id}`)).status, 200);
+  assert.equal((await act(x.tc, bot.id, 'cardAssign', `atlas-quest ${x.A.id}`)).status, 200);
+  const after = await turnsOf(x.tc);
+  assert.equal(after.length, n0, 'no second copy');
+  assert.equal(after.filter(y => /first make your own activity/.test(y.text || '')).length, 1);
 });
 
 test('Assign greyed until an activity is made (2 Dec 2026): the card says assignable:false with the reason, decided on the server; saved one, a new card and the reopened chat have it', async t => {
