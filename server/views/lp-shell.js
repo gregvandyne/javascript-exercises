@@ -191,6 +191,7 @@ ${head}
 <body class="lp">
 ${header}<main id="lp-main">${main}</main>${footer}
 ${appScripts}
+<script defer src="/sdk/shade-ring.js?v=${VERSION}"></script>
 <script type="module" src="/js/landing.js?v=${VERSION}"></script>
 </body>
 </html>`);

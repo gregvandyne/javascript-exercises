@@ -22,6 +22,7 @@ test('the shade under a raised button is found in its computed box-shadow', () =
 
 test('every site page and every game frame gets the ring', () => {
   assert.match(fs.readFileSync(new URL('../../server/views/layout.js', import.meta.url), 'utf8'), /<script src="\/sdk\/shade-ring\.js\?v=\$\{VERSION\}"><\/script>/);
+  assert.match(fs.readFileSync(new URL('../../server/views/lp-shell.js', import.meta.url), 'utf8'), /<script defer src="\/sdk\/shade-ring\.js\?v=\$\{VERSION\}"><\/script>/);   // the homepage's own shell
   const frame = fs.readFileSync(new URL('../../server/services/frame.js', import.meta.url), 'utf8');
   assert.match(frame, /<script>\$\{SDK\}<\/script><script>\$\{RING\}<\/script>/);
   assert.ok(!src.includes('</script'), 'the ring is inlined in a <script>');
