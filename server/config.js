@@ -138,6 +138,9 @@ const grammarLab = parseFlag(process.env.GRAMMAR_LAB, 'GRAMMAR_LAB');
 const readingFluency = parseFlag(process.env.READING_FLUENCY, 'READING_FLUENCY');
 // Hub windows (services/hub-windows.js; docs/decisions.md "Hub: windows (3 Dec 2026)"): off by default.
 const hubWindows = parseFlag(process.env.HUB_WINDOWS, 'HUB_WINDOWS');
+// A student shows their screen to the class (services/homeroom-share.js; docs/decisions.md "Hub: a student shows their
+// screen to the class (3 Dec 2026)"): off by default.
+const classShare = parseFlag(process.env.CLASS_SHARE, 'CLASS_SHARE');
 // The focus on teaching tools (docs/decisions.md "Focus: teaching tools first"; services/game-focus.js): both off by default.
 const arcade = parseFlag(process.env.ARCADE, 'ARCADE');
 const coursesFlag = parseFlag(process.env.COURSES, 'COURSES');
@@ -285,7 +288,7 @@ export const config = {
     ...email.errors,
     publicUrl.error, movedTo.error, redirectHosts.error, requireSecret.error, maintenance.error, movedPermanently.error, parentMade.error, pictureBooks.error, sttLive.error, liveClassroom.error,
     liveTeams.error, liveSaveSupport.error, liveHomework.error, liveCohost.error, quizSteps.error, micGames.error, micBuilder.error,
-    builderWebSearch.error, manipulatives.error, figures.error, homeroom.error, readingFluency.error, hubWindows.error, arcade.error, coursesFlag.error, publicGames.error, companion.error, companionWebSearch.error, companionBuild.error, companionTools.error,
+    builderWebSearch.error, manipulatives.error, figures.error, homeroom.error, readingFluency.error, hubWindows.error, classShare.error, arcade.error, coursesFlag.error, publicGames.error, companion.error, companionWebSearch.error, companionBuild.error, companionTools.error,
     !STT_PROVIDERS.includes(sttProvider) && `STT_PROVIDER must be one of ${STT_PROVIDERS.filter(p => p !== 'mock').join(', ')}`,
     sttProvider === 'mock' && (process.env.NODE_ENV || 'development') === 'production' && "STT_PROVIDER=mock is for tests and can't be used in production",
     ttsEnabled.error, ttsBuiltGames.error, ttsLocales.error,
@@ -401,6 +404,9 @@ export const config = {
   // (services/hub-windows.js). HUB_WINDOWS_USERS (comma separated usernames, like HOMEROOM_USERS) narrows it to those
   // teachers while it is tried out; empty or '*' is every teacher. Off, the Hub is exactly as before.
   hubWindows: hubWindows.on,
+  // CLASS_SHARE=1 (off by default): a class's teacher or aide asks a student, from look on the Hub, to show their screen
+  // on the class screen; it shows only after the student taps Share (services/homeroom-share.js). Off, nothing changes.
+  classShare: classShare.on,
   hubWindowsUsers: String(process.env.HUB_WINDOWS_USERS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean),
   grammarLabUsers: String(process.env.GRAMMAR_LAB_USERS || '').split(',').map(x => x.trim().toLowerCase()).filter(Boolean),
   // Homeroom's first-run guide for teachers and the intro card on a student's first desk (docs/decisions.md "Homeroom:

@@ -13,6 +13,8 @@
 // which one is open large in "look"), so a desk nobody is looking at sends nothing. Limits (WATCH):
 //   - a desk in view: one picture every TILE.every (5 s), at most TILE.w pixels wide and TILE.bytes;
 //   - the desk open large (look): one every LOOK.every (1.5 s), at most LOOK.w wide and LOOK.bytes;
+//   - a student showing their screen on the class screen (CLASS_SHARE; services/homeroom-share.js, only after their own
+//     yes): one every SHARE.every (1.2 s), at LOOK's size, for the projector and the class's teachers;
 //   - a picture sooner than 80% of that, bigger, of another kind than a picture (data:image/webp|jpeg|png), or while
 //     nobody watches is refused; only while class is live; only for a student who may be watched (seeOf, below: never
 //     one marked absent or at home), never while Pause screens is on.
@@ -44,6 +46,9 @@ const ok = (x = {}) => ({ ok: true, ...x });
 const fail = code => ({ ok: false, code });
 export const TILE = Object.freeze({ w: 240, bytes: 24000, every: 5000 });
 export const LOOK = Object.freeze({ w: 640, bytes: 110000, every: 1500 });
+/** A student showing their screen on the class screen (services/homeroom-share.js, CLASS_SHARE): look's size, a little
+ *  more often (the class reads it live); about 3,000 an hour at most, the snap route's limit. */
+export const SHARE = Object.freeze({ w: 640, bytes: 110000, every: 1200 });
 /** A board that stopped asking (hidden, closed, another view) is watching nobody after this long. */
 export const WATCH_MS = 7000;
 /** A picture older than this is not shown. */
@@ -113,6 +118,18 @@ export function seeOf(c, sid, at = now(), pre = null) {
   const x = consentOf(c, live).get(sid);
   return x ? x.state : 'none';
 }
+/** Is this student's screen on the class screen now (services/homeroom-share.js registers the check; with CLASS_SHARE
+ *  off nobody is)? Their yes there is its own consent: their picture goes to the class's teachers and the projector
+ *  while it lasts, whether or not they may be watched. */
+let sharedHook = null;
+export const onShared = fn => { sharedHook = fn; };
+const shared = (c, sid, at) => !!(sharedHook && sharedHook(c, sid, at));
+/** Was this student's desk (or a game's page of theirs) seen in the last SEEN_MS? */
+export function deskSeen(c, sid, at = now()) {
+  const s = desks.get(c.id)?.get(sid);
+  if (s) for (const v of s.values()) if (at - v.at <= SEEN_MS) return true;
+  return false;
+}
 /** May the board show this student's screen now? */
 export const mayWatch = (c, sid, at = now()) => { const v = seeOf(c, sid, at); return v === 'room' || v === 'allowed'; };
 /** The class's teachers ask a student who is not in the room to share their screen (their desk asks them). Never a
@@ -158,14 +175,17 @@ export function watch(c, { tiles = [], look = '' } = {}, at = now()) {
 }
 /** What this student's desk is asked for now: 'look' | 'tile' | ''. */
 export function watchOf(c, sid, at = now()) {
-  const r = rooms.get(c.id); if (!r) return '';
+  const r = rooms.get(c.id);
   const live = H.liveOf(c.id);
-  if (!live || live.paused || !mayWatch(c, sid, at)) return '';
+  if (!live || live.paused) return '';
+  // (on the class screen: the projector shows it whether or not a board looks)
+  if (shared(c, sid, at)) return 'share';
+  if (!r || !mayWatch(c, sid, at)) return '';
   if (at - (r.look.get(sid) || 0) < WATCH_MS) return 'look';
   if (at - (r.tiles.get(sid) || 0) < WATCH_MS) return 'tile';
   return '';
 }
-const limitsOf = mode => (mode === 'look' ? LOOK : TILE);
+const limitsOf = mode => (mode === 'share' ? SHARE : mode === 'look' ? LOOK : TILE);
 const frac = v => { const n = Number(v); return Number.isFinite(n) ? Math.round(Math.min(1, Math.max(0, n)) * 1000) / 1000 : 0; };
 
 /**
@@ -179,7 +199,7 @@ export function putSnap(u, c, body = {}, at = now()) {
   const mode = watchOf(c, u.id, at);
   if (!mode) return fail('notWatched');
   const L = limitsOf(mode), img = typeof body.img === 'string' ? body.img : '';
-  if (img.length > LOOK.bytes || (mode === 'tile' && img.length > TILE.bytes)) return fail('tooBig');
+  if (img.length > L.bytes) return fail('tooBig');
   if (!IMG_RE.test(img)) return fail('badImage');
   const w = Math.round(Number(body.w) || 0), h = Math.round(Number(body.h) || 0);
   if (w < 16 || h < 16 || w > L.w || h > L.w * 2) return fail('badImage');
@@ -205,11 +225,16 @@ export function snapsFor(c, have = {}, at = now()) {
     if (at - s.at > STALE_MS) { r.snaps.delete(sid); continue; }
     const watched = at - Math.max(r.tiles.get(sid) || 0, r.look.get(sid) || 0) < WATCH_MS;
     // (a student who may not be watched now: their picture goes at once)
-    if (!mayWatch(c, sid, at)) { r.snaps.delete(sid); continue; }
+    if (!mayWatch(c, sid, at) && !shared(c, sid, at)) { r.snaps.delete(sid); continue; }
     if (!watched || Number(have[sid]) === s.v) continue;
     out[sid] = { img: s.img, v: s.v, age: at - s.at, cur: s.cur, on: s.on, w: s.w, h: s.h };
   }
   return out;
+}
+/** The newest picture of one student, if fresh (the class screen while they show it: services/homeroom-share.js). */
+export function snapOf(classId, sid, at = now()) {
+  const s = rooms.get(classId)?.snaps.get(sid);
+  return s && at - s.at <= STALE_MS ? s : null;
 }
 /** Versions of the fresh pictures (no picture itself): { sid: v }. */
 export function versionsOf(c, at = now()) {

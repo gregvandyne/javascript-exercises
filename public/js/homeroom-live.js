@@ -55,6 +55,7 @@ export function liveBoard(ctx) {
       try {
         const r = await api(ctx.api2(`pulse?hv=${encodeURIComponent(LV.hv)}${H.seatsOpen ? '' : WT.query(LV.look ? LV.look.sid : '')}`), { background: true });
         LV.data = r; LV.hv = r.hv || '';
+        takeShare(r);
         WT.take(r);
         if (r.ho) ctx.setHo(r.ho);
         if (r.needs) LV.needs = r.needs;
@@ -96,11 +97,70 @@ export function liveBoard(ctx) {
     return btn(`hr-lvhand${d.pass === 'out' ? ' out' : ''}`, `data-hrhands="1" aria-label="${esc(tl('handOf', { name: ctx.nameOfId(sid), what: label }))}"`, `${iconHtml(icon, { size: 14 })} ${named ? `<bdi>${esc(ctx.nameOfId(sid))}</bdi>: ` : ''}${esc(tag)}`);
   }
   const top = (el, html) => { const t2 = document.createElement('div'); t2.className = 'hr-lvtop'; t2.innerHTML = html; el.appendChild(t2); };
+  // ---------------------------------------------------------------- a student's screen on the class screen
+  // CLASS_SHARE (docs/decisions.md "Hub: a student shows their screen to the class (3 Dec 2026)"; services/homeroom-share.js):
+  // look's Ask to show to the class; nothing shows until the student says yes on their desk. While it shows: the desk's
+  // Sharing badge, "Showing {name}'s screen" over the board with Stop showing, and On the class screen in look.
+  const shareOf = () => (D.classShare && live() && LV.data && LV.data.share) || null;
+  function takeShare(r) {
+    const x = r && r.share; if (!x) return;
+    // (the student showing theirs: their picture comes to the board too, by their own yes)
+    if (x.on && r.desks && r.desks[x.on.sid]) r.desks[x.on.sid].shared = true;
+    // "{name} said Not now.": once, for a request made on this page
+    LV.nosSeen = LV.nosSeen || {}; LV.askedHere = LV.askedHere || new Set();
+    for (const [sid, at] of Object.entries(x.nos || {})) {
+      if (LV.nosSeen[sid] === at) continue;
+      LV.nosSeen[sid] = at;
+      if (LV.askedHere.has(sid)) { LV.askedHere.delete(sid); toast(tl('share.no', { name: ctx.nameOfId(sid) })); }
+    }
+    if (x.on && LV.askedHere.has(x.on.sid)) { LV.askedHere.delete(x.on.sid); toast(tl('share.yesToast', { name: ctx.nameOfId(x.on.sid) })); }
+  }
+  /** Look's part: Ask to show to the class (and its hint), Asked, or On the class screen with Stop showing. */
+  function shareHtml(sid) {
+    const x = shareOf(); if (!x) return '';
+    const d = desks()[sid] || {}; if (d.absent || d.home) return '';
+    const name = ctx.nameOfId(sid);
+    if (x.on && x.on.sid === sid) return `<div class="hr-lkshare on">${iconHtml('📺', { size: 20 })}<p><b>${esc(tl('share.on'))}</b></p>${btn('btn btn-sm hr-chunk', 'data-hrshare="stop"', esc(tl('share.stop')))}</div>`;
+    if ((x.asked || {})[sid]) return `<div class="hr-lkshare" role="status">${iconHtml('📺', { size: 20 })}<p>${esc(tl('share.asked', { name }))}</p></div>`;
+    const no = (x.nos || {})[sid] ? `<p class="hr-lkshno">${esc(tl('share.no', { name }))}</p>` : '';
+    return `<div class="hr-lkshare">${iconHtml('📺', { size: 20 })}${no}${btn('btn btn-sm hr-chunk', 'data-hrshare="ask" aria-describedby="hr-lkshhint"', esc(tl('share.ask')))}<p class="small muted" id="hr-lkshhint">${esc(tl('share.askHint', { name }))}</p></div>`;
+  }
+  function paintLookShare() {
+    if (!LV.look) return;
+    const el = LV.look.sh.el.querySelector('[data-lkshare]'); if (!el) return;
+    const html = shareHtml(LV.look.sid);
+    if (el.dataset.h === html) return;
+    const had = el.contains(document.activeElement);
+    el.innerHTML = html; el.dataset.h = html;
+    if (had) (el.querySelector('button') || el).focus({ preventScroll: true });
+  }
+  /** "Showing {name}'s screen" over the board, with Stop showing, while a student's screen is on the class screen. */
+  function paintShareBar() {
+    const x = shareOf(), stage = document.querySelector('.hr-stage');
+    let el = document.getElementById('hr-sharebar');
+    if (!x || !x.on || !stage) { el?.remove(); return; }
+    const html = `${iconHtml('📺', { size: 18 })}<span><bdi>${esc(tl('share.showing', { name: ctx.nameOfId(x.on.sid) }))}</bdi></span>${btn('btn btn-sm', 'data-hrshare="stop"', esc(tl('share.stop')))}`;
+    if (!el) {
+      el = document.createElement('div'); el.id = 'hr-sharebar'; el.className = 'hr-sharebar'; el.setAttribute('role', 'status'); stage.appendChild(el);
+      el.addEventListener('click', e => { if (e.target.closest('[data-hrshare]')) shareAct('stop'); });
+    }
+    if (el.dataset.h !== html) { el.innerHTML = html; el.dataset.h = html; }
+  }
+  async function shareAct(action, sid = '') {
+    try {
+      const r = await api(ctx.api2('share'), { method: 'POST', body: action === 'ask' ? { action, studentId: sid } : { action } });
+      if (action === 'ask') { (LV.askedHere = LV.askedHere || new Set()).add(sid); toast(tl('share.askedToast', { name: ctx.nameOfId(sid) })); }
+      if (LV.data) LV.data.share = r.share;
+      paint();
+      poll();
+    } catch (err) { toast(err.message, { bad: true }); }
+  }
   /** Marks, chips and badges on every desk (after the desks were drawn, and after every poll). */
   function paint() {
     const W = ctx.worldEl, dd = desks(), on = live() && !!LV.data && !H.seatsOpen;
+    const shSid = (shareOf() && shareOf().on && shareOf().on.sid) || '';
     for (const el of W.querySelectorAll('.hr-desk')) {
-      for (const x of el.querySelectorAll(':scope > .hr-lv, :scope > .hr-lvtop')) x.remove();
+      for (const x of el.querySelectorAll(':scope > .hr-lv, :scope > .hr-lvtop, :scope > .hr-lvshare')) x.remove();
       el.classList.remove('hr-away', 'hr-stuck');
       for (const c of el.querySelectorAll('.hr-card.on')) c.classList.remove('on');
       if (!on) continue;
@@ -126,9 +186,13 @@ export function liveBoard(ctx) {
         if (d.on && d.st !== 'away') el.querySelector(`.hr-card[data-hrho="${CSS.escape(d.on)}"]`)?.classList.add('on');
       }
       el.appendChild(box);
+      // (on the class screen now, by their own yes)
+      if (shSid && members.includes(shSid)) { const b = document.createElement('span'); b.className = 'hr-lvshare'; b.innerHTML = `${iconHtml('📺', { size: 12 })} ${esc(tl('share.badge'))}`; el.appendChild(b); }
     }
     WT.paint(dd, on);
     paintLookScreen();
+    paintLookShare();
+    paintShareBar();
     paintCursors(on);
   }
 
@@ -429,6 +493,7 @@ export function liveBoard(ctx) {
       !ctx.aide && (see === 'none' || see === 'declined') ? btn('btn btn-sm hr-chunk', 'data-hrsee', `${iconHtml('👀', { size: 16 })} ${esc(tl(see === 'declined' ? 'see.askAgain' : 'see.askBtn'))}`) : ''}</div>`;
     return `<div class="hr-look" data-look="${esc(x.id)}">
       ${seeBox}
+      ${D.classShare ? `<div data-lkshare data-h="${esc(shareHtml(x.id))}">${shareHtml(x.id)}</div>` : ''}
       <div class="hr-lkbig" data-lkbig>${WT.bigHtml(x.id, d)}</div>
       ${room && ctx.openRoom ? `<div class="row hr-lkroom">${btn('btn btn-sm hr-chunk', `data-hrroom="${esc(room.session)}"`, `${iconHtml('🧮', { size: 16 })} ${esc(tl('look.openRoom'))}`)}</div>` : ''}
       <p class="small muted hr-lkseen">${esc(tl('look.screenNote'))}</p>
@@ -476,6 +541,8 @@ export function liveBoard(ctx) {
         catch (err) { toast(err.message, { bad: true }); }
         return;
       }
+      const shb = e.target.closest('[data-hrshare]');
+      if (shb) { await shareAct(shb.dataset.hrshare, sid); return; }
       if (e.target.closest('[data-hrsee]')) {
         try { const r = await api(ctx.api2('see'), { method: 'POST', body: { studentId: sid } }); toast(r.toast); await load(); poll(); }
         catch (err) { toast(err.message, { bad: true }); }

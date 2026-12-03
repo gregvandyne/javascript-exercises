@@ -60,6 +60,11 @@
 //   POST /api/homeroom/:id/see                 { studentId }: ask a student not in the room to share their screen
 //   POST /api/desk/:id/see                     { allow }: the student's answer (Allow, Not now, Stop sharing)
 //                                              (who may be watched: services/homeroom-watch.js seeOf)
+// A student shows their screen to the class (CLASS_SHARE; services/homeroom-share.js; docs/decisions.md "Hub: a student
+// shows their screen to the class (3 Dec 2026)"): off, each answers 404 and no poll carries share.
+//   POST /api/homeroom/:id/share               { action: ask, studentId } | { action: stop } (teachers and aides only)
+//   GET  /api/homeroom/:id/share?sv=           the projector's picture while a student shows theirs (the projector's access)
+//   POST /api/desk/:id/share                   { action: yes | no | stop }: the student's own answer, or Stop sharing
 //   POST /api/homeroom/:id/handouts           with { tool, to, instructions }: a Manipulatives tool (its live room)
 // The day plan (docs/decisions.md "Homeroom: the day plan"; services/homeroom-plan.js; planned in the Oomba chat only):
 //   GET  /api/homeroom/:id/plan                today's plan of the class with its timer (the plan pill)
@@ -141,6 +146,7 @@ import * as HF from '../services/hub-files.js';
 import * as DASH from '../services/dash.js';
 import * as FG from '../services/figures.js';
 import * as HW from '../services/homeroom-watch.js';
+import * as SH from '../services/homeroom-share.js';
 import * as F from '../services/game-folders.js';
 import { SUBJECTS, SHELF_INFO, shelfGrades, CLASS_TOOLS } from '../learn.js';
 import { GAMES_META } from '../services/companion-games.js';
@@ -170,10 +176,10 @@ const body = req => (req.body && typeof req.body === 'object' ? req.body : {});
 // a sub with that class's one-day link (services/homeroom-sub.js, the hr_sub cookie) get in too, but only to the
 // addresses listed for them here; everything else of the class's Homeroom answers them 403. The services check again.
 const HELPER_OK = {
-  aide: [['GET', /^\/class\/[^/]+\/(?:homeroom|hub)\/?$/], ['GET', /^\/class\/[^/]+\/(?:homeroom|hub)\/projector\/?$/], ['GET', /^\/api\/homeroom\/[^/]+\/(state|handouts|plan|pulse|supports|marks|needs)$/],
+  aide: [['GET', /^\/class\/[^/]+\/(?:homeroom|hub)\/?$/], ['GET', /^\/class\/[^/]+\/(?:homeroom|hub)\/projector\/?$/], ['GET', /^\/api\/homeroom\/[^/]+\/(state|handouts|plan|pulse|supports|marks|needs|share)$/],
     ['GET', /^\/api\/homeroom\/[^/]+\/files\/[^/]+$/],
-    ['GET', /^\/api\/homeroom\/[^/]+\/look\/[^/]+$/], ['POST', /^\/api\/homeroom\/[^/]+\/(hands|desk-flag|asks)$/], ['POST', /^\/api\/homeroom\/[^/]+\/handouts\/[^/]+\/feedback$/]],
-  sub: [['GET', /^\/class\/[^/]+\/(?:homeroom|hub)\/projector\/?$/], ['GET', /^\/api\/homeroom\/[^/]+\/state$/], ['GET', /^\/api\/homeroom\/[^/]+\/files\/[^/]+$/]],
+    ['GET', /^\/api\/homeroom\/[^/]+\/look\/[^/]+$/], ['POST', /^\/api\/homeroom\/[^/]+\/(hands|desk-flag|asks|share)$/], ['POST', /^\/api\/homeroom\/[^/]+\/handouts\/[^/]+\/feedback$/]],
+  sub: [['GET', /^\/class\/[^/]+\/(?:homeroom|hub)\/projector\/?$/], ['GET', /^\/api\/homeroom\/[^/]+\/(state|share)$/], ['GET', /^\/api\/homeroom\/[^/]+\/files\/[^/]+$/]],
 };
 /** The sub this request's hr_sub cookie stands for now ({ link, c, actor }), or null. */
 export function subOf(req) {
@@ -512,6 +518,8 @@ router.get('/class/:id/hub', (req, res) => {
       // the parents' view (step 4d): on unless the class's teachers turned it off
       ...(aide ? {} : { parents: PV.parentsOn(c) }),
       ...(win ? { hubWindows: true } : {}),
+      // CLASS_SHARE: look's Ask to show to the class (services/homeroom-share.js), for the class's teachers and aides
+      ...(SH.shareOn() ? { classShare: true } : {}),
       // students drawing on the room (docs/decisions.md "Homeroom: touch drag, eraser, resizable area, the whole board")
       studentDraw: MK.drawOn(c),
       // onboarding and Needs a look (docs/decisions.md "Homeroom: onboarding, Needs a look, Oomba follow-ups"): the first-run
@@ -646,7 +654,7 @@ const hoPrint = ho => crypto.createHash('sha1').update(JSON.stringify(ho)).diges
 router.get('/api/homeroom/:id/pulse', rateLimit('homeroom-pulse-t', 5000, 3600e3), (req, res) => {
   const c = req.homeroomClass, ho = HO.boardView(c, req.locale), hv = hoPrint(ho);
   const live = HV.liveView(c, ho);
-  res.json({ ...live, hv, ...(String(req.query.hv || '') === hv ? {} : { ho }), ...watchView(req, c), needs: needsOut(req, c, { board: ho, live }) });
+  res.json({ ...live, hv, ...(String(req.query.hv || '') === hv ? {} : { ho }), ...watchView(req, c), needs: needsOut(req, c, { board: ho, live }), ...(SH.shareOn() ? { share: SH.teacherView(c) } : {}) });
 });
 // Watching desks (docs/decisions.md "Homeroom: watching desks and the full catalog"): with its poll the board says which
 // desks it shows (w: ids), which one is open large (look) and what it already has (sv / mv: 'id:version' pairs); the
@@ -661,7 +669,9 @@ function watchView(req, c) {
   if (!tiles.length && !look) return {};
   HW.watch(c, { tiles, look });
   // (only students who may be watched now: services/homeroom-watch.js seeOf; never Absent or At home)
-  const want = [...new Set([...tiles, ...(look ? [look] : [])])].filter(sid => HW.mayWatch(c, sid)), att = AT.marksToday(c.id);
+  // (and the picture of the student showing their screen to the class, by their own yes: services/homeroom-share.js;
+  // never their board or pad for that)
+  const shown = SH.sharedSid(c), asked = [...new Set([...tiles, ...(look ? [look] : [])])], want = asked.filter(sid => HW.mayWatch(c, sid)), att = AT.marksToday(c.id);
   const screens = HW.snapsFor(c, haveOf(req.query.sv)), mv = haveOf(req.query.mv), boards = {}, bcur = {};
   // (only the board of what the desk has open now: services/homeroom-tools.js boardsOf; bcur lists every desk with one,
   // so the board drops the boards of the others)
@@ -669,7 +679,7 @@ function watchView(req, c) {
     bcur[sid] = b.cur;
     if (mv[sid] !== b.v) boards[sid] = { tool: b.tool, session: b.session, state: b.state, v: b.v, space: b.space, on: b.on, title: b.title, ...(b.prob ? { prob: b.prob } : {}) };
   }
-  for (const sid of Object.keys(screens)) if (!want.includes(sid)) delete screens[sid];
+  for (const sid of Object.keys(screens)) if (!want.includes(sid) && !(sid === shown && asked.includes(sid))) delete screens[sid];
   // their doodle pad (or their team's), as the desk shows it, when it changed
   const pv = haveOf(req.query.pv), pads = {};
   for (const sid of want) { if (att[sid]) continue; const v = H.padVersion(c.id, sid); if (v && pv[sid] !== v) pads[sid] = { v, strokes: H.doodleOf(c.id, sid) }; }
@@ -691,6 +701,20 @@ router.post('/api/homeroom/:id/see', rateLimit('homeroom-see-t', 600, 3600e3), (
   if (!r.ok) return fail(req, res, r.code);
   // (already in view: in the room, or they said yes; audit 7c: never "Asked" for someone nobody asks)
   res.json({ ok: true, see: r.see, toast: req.t(r.see === 'room' ? 'homeroom.see.inRoom' : r.see === 'allowed' ? 'homeroom.see.allowed' : 'homeroom.see.asked') });
+});
+// Show a student's screen to the class (services/homeroom-share.js): the class's teachers and aides ask from look, and
+// stop it (Stop showing); nothing shows until the student says yes on their desk. Never a sub's link (the gate's 403).
+const shareOff = (req, res) => res.status(404).json({ error: req.t('homeroom.errors.notFound'), code: 'notFound' });
+router.post('/api/homeroom/:id/share', rateLimit('homeroom-share-t', 600, 3600e3), (req, res) => {
+  if (!SH.shareOn()) return shareOff(req, res);
+  const x = body(req), a = String(x.action || '');
+  const r = a === 'ask' ? SH.ask(req.user, req.homeroomClass, String(x.studentId || '')) : a === 'stop' ? SH.stop(req.user, req.homeroomClass) : { ok: false, code: 'badAction' };
+  send(req, res, r);
+});
+// The projector's picture while a student shows theirs (about every 1.2 s, only then): sv is the version it has.
+router.get('/api/homeroom/:id/share', rateLimit('homeroom-share', 4000, 3600e3), (req, res) => {
+  if (!SH.shareOn()) return shareOff(req, res);
+  res.json({ share: SH.projView(req.homeroomClass, req.query.sv === undefined ? null : String(req.query.sv), { lang: req.locale }) });
 });
 
 // ---------------------------------------------------------------- handouts (step 2a; services/homeroom-handouts.js)
@@ -919,7 +943,7 @@ router.get('/class/:id/hub/projector', (req, res) => {
   page(req, res, {
     title: t('homeroom.projector.title', { class: c.name }), bare: true, bodyClass: 'hr-projpage', scripts: ['/js/homeroom-projector.js'], i18n: ['js.homeroom-area', 'js.homeroom-plan', 'js.homeroom-figscreen'],
     head: raw(`<link rel="stylesheet" href="/css/manipulatives.css?v=${VERSION}"><link rel="stylesheet" href="/css/homeroom.css?v=${VERSION}">`),
-    body: html`${jsonData('page-data', { classId: c.id, state: { ...H.boardState(c.id), signin: signinView(req, c.id), plan: HP.publicView(c), livegame: LG.projectorView(c, req.hrRole === 'sub' ? null : u), room: HT.classRoomView(c), present: HPR.viewOf(c.id, null, { lang: req.locale }) } })}
+    body: html`${jsonData('page-data', { classId: c.id, className: c.name, state: { ...H.boardState(c.id), signin: signinView(req, c.id), plan: HP.publicView(c), livegame: LG.projectorView(c, req.hrRole === 'sub' ? null : u), room: HT.classRoomView(c), present: HPR.viewOf(c.id, null, { lang: req.locale }), ...(SH.shareOn() ? { share: SH.projView(c, null, { lang: req.locale }) } : {}) } })}
     <div class="hr-proj" id="hr-proj">
       <header class="hr-projtop"><h1 class="hr-projname" dir="auto">${c.name}</h1><span class="hr-livedot" id="hr-live"${H.liveOf(c.id) ? '' : raw(' hidden')}>${t('homeroom.live')}</span><div class="hr-projplan" id="hr-projplan" hidden></div></header>
       <div class="hr-projmain"><div class="hr-projarea" id="hr-projarea"></div>
@@ -937,7 +961,9 @@ router.get('/api/homeroom/:id/state', rateLimit('homeroom-state', 3000, 3600e3),
   // (the class's tool room and a Figures worksheet on the class screen: drawn again only when they changed, rv and pv)
   const has = k => (req.query[k] === undefined ? null : String(req.query[k]));
   res.json({ ...H.boardState(id, req.query.v), signin: signinView(req, id, { qr: !si.open || String(req.query.sc || '') !== si.code }), plan: HP.publicView(req.homeroomClass), livegame: LG.projectorView(req.homeroomClass, req.hrRole === 'sub' ? null : req.user),
-    room: HT.classRoomView(req.homeroomClass, has('rv')), present: HPR.viewOf(id, has('pv'), { lang: req.locale }) });
+    room: HT.classRoomView(req.homeroomClass, has('rv')), present: HPR.viewOf(id, has('pv'), { lang: req.locale }),
+    // (a student showing their screen to the class: services/homeroom-share.js; the picture again only when it changed)
+    ...(SH.shareOn() ? { share: SH.projView(req.homeroomClass, has('sv'), { lang: req.locale }) } : {}) });
 });
 
 // ---------------------------------------------------------------- the student desk
@@ -1025,7 +1051,7 @@ function deskLive(c, u, req) {
   HW.noteDesk(c, u.id, req.sessionId);
   if (!H.liveOf(c.id)) return {};
   // (watching desks: whether the teacher's board shows this desk now; the desk hands it to the game in its player)
-  return { ...HV.deskLiveOf(c, u), watch: HW.askFor(c, u.id), screen: HW.deskView(c, u.id) };
+  return { ...HV.deskLiveOf(c, u), watch: HW.askFor(c, u.id), screen: HW.deskView(c, u.id), ...(SH.shareOn() ? { share: SH.deskView(c, u.id) } : {}) };
 }
 // The student answers the teacher's request to see their screen: { allow: true } (Allow), { allow: false } (Not now, or
 // Stop sharing once allowed). Their own desk only, for this live class only.
@@ -1034,10 +1060,17 @@ router.post('/api/desk/:id/see', rateLimit('homeroom-see', 300, 3600e3), (req, r
   if (!r.ok) return fail(req, res, r.code);
   res.json({ ok: true, screen: r.screen });
 });
+// The student's answer to "show your screen to the class" (services/homeroom-share.js): { action: yes } (Share with the
+// class), { action: no } (Not now), { action: stop } (Stop sharing). Their own desk only.
+router.post('/api/desk/:id/share', rateLimit('homeroom-share-d', 300, 3600e3), (req, res) => {
+  if (!SH.shareOn()) return shareOff(req, res);
+  const a = String(body(req).action || ''), u = req.user, c = req.homeroomClass;
+  send(req, res, a === 'stop' ? SH.stopMine(u, c) : a === 'yes' || a === 'no' ? SH.answer(u, c, a === 'yes') : { ok: false, code: 'badAction' });
+});
 // A pulse at most every 2 s while the pointer moves, else every 10 s (1800 an hour at most).
 router.post('/api/desk/:id/pulse', rateLimit('homeroom-pulse', 4000, 3600e3), (req, res) => { HW.noteDesk(req.homeroomClass, req.user.id, req.sessionId); send(req, res, HV.pulse(req.user, req.homeroomClass, body(req))); });
 // A game's small picture while the teacher's board shows this desk (services/homeroom-watch.js: its limits; memory only).
-router.post('/api/desk/:id/snap', rateLimit('homeroom-snap', 3000, 3600e3), (req, res) => {
+router.post('/api/desk/:id/snap', rateLimit('homeroom-snap', 4000, 3600e3), (req, res) => {
   HW.noteDesk(req.homeroomClass, req.user.id, req.sessionId);
   const r = HW.putSnap(req.user, req.homeroomClass, body(req));
   if (r.ok) return res.json(r);

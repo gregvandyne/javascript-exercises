@@ -367,15 +367,26 @@ export const HELP = Object.freeze({
     step('The first time, the speech model (about 55 MB) downloads from Oomba Academy itself; the page shows its progress, and later readings start at once. On a slow device a reading can take a minute or two to process.'),
     step('If AI is unavailable (Oomba is resting), the rate, WCPM, accuracy and level still show from the app\'s own matching; only the AI marking is missing, and the level of a passage of your own not levelled yet (starters always have theirs). Tap words to fix the marks.'),
   ] },
+  // A student shows their screen to the class (docs/decisions.md "Hub: a student shows their screen to the class (3 Dec
+  // 2026)"; services/homeroom-share.js): only while CLASS_SHARE is on (when: 'share'); off, the task is not offered.
+  'hub-share': { title: 'Show a student\'s screen to the class from the Hub', need: 'class', when: 'share', steps: [
+    step('Open {link} and start class ({b:js.homeroom.hub.startClass} in the dock).', 'hub', 'your class\'s Hub'),
+    step('Tap the student\'s desk to open their screen large, then {b:js.homeroom-live.share.ask}. Nothing shows until they say yes: their desk asks them, and even a student in the room taps {b:js.homeroom-desk.share.yes} themselves. If they tap {b:js.homeroom-desk.share.no}, you see that, and you can ask again.'),
+    step('With their yes, the class screen (Projector in the dock) shows their activity live with their first name, the activity and the class. One student at a time: a new yes replaces the one shown. Their desk shows a red bar, Your class can see your screen, with {b:js.homeroom-desk.share.stop}.'),
+    step('To end it, tap {b:js.homeroom-live.share.stop} (in their large view, or on the bar over the board). It also ends when they stop, at End class, Pause screens, or when they are marked Absent or At home. Your aide can ask and stop too; a sub\'s link cannot. Students marked Absent or At home are never asked.'),
+    step('Nothing is recorded: the pictures are kept in memory only while they show.'),
+  ] },
   'find-books': { title: 'Find a book for the class', steps: [
     step('Open {link}.', 'library', 'the Story Library'),
     step('Pick a grade, then open a book: {b:js.companion.card.read} or {b:js.companion.card.assign}.'),
   ] },
 });
 export const TASKS = Object.freeze(Object.keys(HELP));
-/** The tasks the chat may offer this teacher: a task behind a flag that is off (reading fluency, the Hub's windows) is
- *  not named at all. */
-export const tasksFor = u => TASKS.filter(k => (HELP[k].when !== 'fluency' || (u && fluencyFor(u))) && (HELP[k].when !== 'hubwin' || (u && hubWindowsFor(u))));
+/** The tasks the chat may offer this teacher: a task behind a flag that is off (reading fluency, the Hub's windows, a
+ *  student's screen on the class screen) is not named at all. */
+export const tasksFor = u => TASKS.filter(k => (HELP[k].when !== 'fluency' || (u && fluencyFor(u))) && (HELP[k].when !== 'hubwin' || (u && hubWindowsFor(u))) && (HELP[k].when !== 'share' || shareOn(u)));
+/** A student's screen on the class screen (CLASS_SHARE, the Hub's): named only while it is on. */
+const shareOn = u => !!config.classShare && hubOn(u);
 
 // A class step once the class is open (no link to it): its tab or button.
 const PICKED_TAB = Object.freeze({ classStudents: 'school.classTabs.students', classSettings: 'school.classTabs.settings', classLessons: 'school.classTabs.games', classAssigned: 'school.classTabs.games', dashboard: 'dash.entry.teacher', progress: 'school.classTabs.progress', grammarProgress: 'school.classTabs.progress' });
@@ -384,7 +395,7 @@ const EXTRA_LABELS = ['school.class.new'];
 /** The teacher's schools (staff only) and classes (as their teacher). */
 const schoolsOfU = u => S.schoolsOf(u.id).filter(s => s.role && s.role !== 'student');
 const classesOfU = u => S.classesOf(u.id, 'teacher').filter(c => !c.archived_at);
-const on = (when, u) => (when === 'live' ? liveOn() && canHost(u) : when === 'gc' ? gcOn() : when === 'grammar' ? mayAssignGrammarLab(u) : when === 'hub' ? hubOn(u) : when === 'fluency' ? fluencyFor(u) : when === 'hubwin' ? hubOn(u) && hubWindowsFor(u) : true);
+const on = (when, u) => (when === 'live' ? liveOn() && canHost(u) : when === 'gc' ? gcOn() : when === 'grammar' ? mayAssignGrammarLab(u) : when === 'hub' ? hubOn(u) : when === 'fluency' ? fluencyFor(u) : when === 'hubwin' ? hubOn(u) && hubWindowsFor(u) : when === 'share' ? shareOn(u) : true);
 
 /** The class and school a how-to is about: the page's own, else the teacher's only one. */
 export function placeOf(u, page = {}) {
