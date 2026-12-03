@@ -14,6 +14,10 @@
 //                  fixed strings in that stored version (nothing filled in, nothing joined), in one fixed friendly role.
 //                  Every kind of game may also have the Oomba Kit's own spoken chrome read (tts-lines KIT_SPOKEN: the
 //                  how-to card's title, in that language, word for word from kit/src/strings.js).
+//                  Flashcards also sends card: { lib | set, i, side } (a ready-made set's id or a saved set's id, the card's
+//                  number, 't' or 'd'): the server reads that card's words itself (services/tts-flashcards.js: ours, or
+//                  a grown-up's saved set; never a student's or a child's own set), with its phonics notes left out, in
+//                  the narrator role. text must be those same words (only compared, never read); else 422 filtered.
 //     ctx 'live'   { sid, tok, i }  the live question i (only the one open now), by number: the server reads the
 //                  teacher's question and its answer choices, in the session's language. tok: the player's seat token or
 //                  the host/co-host token.
@@ -58,6 +62,7 @@ import * as usage from '../services/tts-usage.js';
 import * as lines from '../services/tts-lines.js';
 import * as TG from '../services/tts-games.js';
 import * as BG from '../services/tts-built.js';
+import * as FC from '../services/tts-flashcards.js';
 import * as games from '../services/games.js';
 import { isOfficial } from '../services/classlive-access.js';
 import * as LS from '../services/classlive-sessions.js';
@@ -136,6 +141,15 @@ function resolve(req, b) {
     if (!locale || !tts.localeOn(locale)) return { error: [404, 'off'] };
     // Only the game's own words (never what a player typed), with the line's own role.
     if (listedGame(g)) {
+      // Flashcards: a card named by reference (services/tts-flashcards.js): the server reads that card's words, only from
+      // a ready-made set or a grown-up's saved set, with its phonics notes left out; the page's words must be the same
+      // (a set changed since, or a draft, is refused). Never the page's text.
+      if (b.card !== undefined && g.slug === FC.SLUG) {
+        const text = FC.cardText(g, b.card);
+        if (!text || !FC.same(b.text, text)) return { error: [422, 'filtered'] };
+        // A ready-made set's words are English (ours), read with the English voice whatever the page's language.
+        return { text, locale: b.card.lib !== undefined ? 'en' : locale, role: 'narrator', rate: V.rateBucket(b.rate) };
+      }
       const line = lines.allowedLine(g.slug, locale, b.text, b.role) || lines.kitChromeLine(g.slug, locale, b.text);
       if (!line) return { error: [422, 'filtered'] };
       return { text: line.text, locale, role: line.role, rate: V.rateBucket(b.rate) };

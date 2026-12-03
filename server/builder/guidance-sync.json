@@ -55,7 +55,7 @@
       "watch": ["seed-games/*.html", "seed-games/*.json"],
       "skip": ["seed-games/arithmetic-lab.html", "seed-games/algebra-builder.html", "seed-games/time-master.html", "seed-games/jungle-cup.html"],
       "guidance": ["server/services/companion.js (searchGames, findLesson, assign and their lines in the system prompt)", "server/builder/prompt.js (what the Builder says the core games do)"],
-      "note": "The chat recommends and assigns only games its search returns, by what each game's own data says it does; a game built from a tool is watched with its tool. Flashcards' cards are words, never emoji; its sight-word sets go by phonics pattern, with heart words (search topics: high-frequency words, heart words)."
+      "note": "The chat recommends and assigns only games its search returns, by what each game's own data says it does; a game built from a tool is watched with its tool. Flashcards' cards are words, never emoji; sight-word sets by phonics pattern, with heart words (search topics: high-frequency words, heart words). Read aloud skips phonics notes; AI voice for ready-made and teachers' cards."
     },
     {
       "id": "builder-starters",

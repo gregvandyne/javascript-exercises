@@ -46,6 +46,7 @@ text. Price: about $0.015 a minute or per 1,000 characters (also unverified, so 
 | `public/js/live-common.js` `speak()`/`voiceFor()` (l.249) | parent page, `speechSynthesis` | teacher (question sets) | no |
 | `public/js/live-play.js` `readQuestion()` (l.352) | Read-aloud button, plus automatic reading when the teacher's "Read questions aloud" (`acc.read`) is on | teacher | no |
 | `public/js/live-quiz-step.js` (lesson homework quiz) | Read button, `speak(q + choices)` | teacher | no |
+| `seed-games/flashcards.html` Read aloud (Flip, Learn) | `BRB.speak(text, { card })`: the AI voice by reference for ready-made and grown-ups' saved sets (the server reads the card), the device's voice for a student's own set or a draft | us / teacher / student | no |
 | Live projector (`public/js/live-host.js`) | does not speak. It has a game-sounds on/off switch only | – | – |
 | Builder games (kid-made) | `BRB.speak` or `speechSynthesis` directly | **kid** | – |
 | `server/builder/prompt.js`, `templates/word.html` | tell the Builder to use `BRB.speak` | kid's game | – |
@@ -185,6 +186,17 @@ use the device voice. Live game frames could be added later with the same handle
   (`allowedLine`; `{placeholders}` match numbers only), else `422 filtered`; the role is the line's own; the text
   passes `speakable`. **Kid- or teacher-made Builder games, and official games not listed, never get a token**, so
   they keep the device voice, **unless the admin switched that one game on** (see "A game the admin switched on").
+- `ctx:'game'` **with a card** (Flashcards only; docs/decisions.md "Flashcards: AI voices for cards (3 Dec 2026)";
+  `services/tts-flashcards.js`): `card: { lib | set, i, side }` names a card (a ready-made set's id or a saved set's
+  id, the card's number, `'t'` or `'d'`): **text by reference**. The server reads that card's words itself: a
+  ready-made set from the repository's `seed-games/flashcards.html` (its flash-library block; our words, read in
+  English), or a saved set from `game_sets` **only when its owner is a grown-up who may host** (a teacher's set, whose
+  words passed the site's text filter when saved). A student's or a child's own set (private, shared with a class or
+  not), a draft never saved and a guest's list are never read: the game sends no AI request for them, and the server
+  refuses one. What is read is the card's side without its phonics notes, by the game's own `FlashCore.spoken` (its
+  flash-core block from the same file, so the device's fallback and the AI voice say the same words); the page's
+  `text` must equal it (a set changed since, or a draft with edits, is `422 filtered`) and is never read itself. Role
+  narrator; the token, locale, `speakable`, limits, budgets and caches as for every game line.
 - `ctx:'live'` (`sid, i, tok` = the player's seat token or the host/co-host token): **text by reference**. The server
   builds `q + ". A: c1. B: c2 …"` from the run's question `i` in the session's language (a posted `lang` is ignored). It refuses `i` beyond the
   question being shown now, so upcoming questions never leak. The text is the teacher's (or an AI-drafted set the
