@@ -24,6 +24,7 @@ These override anything below that differs.
 | 8 | Show on class screen | **Only the Hub itself (or the Dashboard) goes on the class screen.** No per-window or per-item "Show on class screen"; a teacher zooms the Hub to show something. |
 | 9 | Window limits | 6 open, 3 running |
 | 10 | Remember layouts | Yes, per teacher per class, on the server |
+| 11 | Full screen | **Every teaching window can go full screen** (added 3 Dec 2026): a Full screen button in the title bar, double-click is still Maximize. See section 2.3. |
 
 What decisions 7 and 8 change in this plan:
 - Section 2.3: no "Show on class screen" button in a window's title bar.
@@ -152,6 +153,13 @@ New module `public/js/hub-windows.js` (+ `public/css/hub-windows.css`) replaces 
 - RTL (ar, he): snap sides, handle cursors and dock order follow `dir`.
 - Limits: 6 open, 3 running frames; a minimized frame beyond that is unloaded ("Paused to save memory. Tap to
   resume."); a 7th window is refused with a message.
+- Full screen (decision 11): a Full screen button (and F while the chrome has focus) on every window. It calls
+  `requestFullscreen()` on the Hub's root, not on the iframe, and the window fills the whole screen with the Hub's
+  chrome hidden; the open Oomba chat stays visible beside it (the CLAUDE.md rule), so the window stops at
+  `--oc-float-*`. Esc (the browser's own) or the Exit full screen button returns the window to its size and place.
+  Where the Fullscreen API is missing (iPhone Safari), the same button gives a CSS full-window mode that hides the Hub
+  chrome. A game's own full-screen button inside the frame keeps working (`allow="fullscreen"`). One window full
+  screen at a time; opening another full screen swaps it.
 - Phone (<600px): every window opens maximized, one at a time; dock chips switch between them; no move or resize.
   Tablet: full behaviour with snap to halves for side by side.
 
@@ -208,6 +216,7 @@ Gate the new how-tos behind the flag like reading fluency (`when: 'hubwin'` in `
   `hras` writes refused; `hras` ignored for non-teachers and students); updates to `homeroom-staged`, `hub-assigned`,
   `mic-scope`.
 - Browser at 390, 1024, 1280: `hub-windows-browser.test.js` (open, drag, resize from corner and edge, snap, maximize,
+  full screen and exit (Esc and button, chat stays visible, iPhone fallback),
   minimize to the dock, z-order, keyboard move, Esc, the iframe shield, reload restores layout, 7th window refused, `ar`
   RTL, dark mode) and `hub-teacher-area-browser.test.js` (whole class, group and some-students cards; progress; needs
   help; tap opens a window; empty state; phone sheet; no sideways scroll).
@@ -220,7 +229,7 @@ Gate the new how-tos behind the flag like reading fluency (`when: 'hubwin'` in `
 ## 7. Phased PRs
 | # | PR | Effort | Shippable alone |
 |---|---|---|---|
-| 1 | Flag, decision entry; `hub-windows.js` core (move, resize, snap, z-order, minimize dock, keyboard, a11y, shield, limits) with Hub files' Open big in a window | 5 d | Yes (flag) |
+| 1 | Flag, decision entry; `hub-windows.js` core (move, resize, snap, z-order, minimize dock, full screen, keyboard, a11y, shield, limits) with Hub files' Open big in a window | 5 d | Yes (flag) |
 | 2 | Game, quiet-game and live layers become windows; preview never saves; As a student (`hras` to `tok.st`) | 4 d | Yes |
 | 3 | Teacher Area panel and tracker (extended `assignedList`); Ready cards replace My desk; rail's Assigned expands the area; card ⋯ menu | 5 d | Yes |
 | 4 | Lesson plan and Figures worksheet embeds; Manipulatives "Try it" window; board files' Pop out; Show on class screen for windows | 4 d | Yes |
