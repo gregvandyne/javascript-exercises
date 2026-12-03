@@ -34,8 +34,9 @@ test('a registered game yields its lines, unless it is one of the known no-table
   // when their how-to cards got a marked block in every language, kit 1.1.6). Adding a name here needs the
   // owner's say-so, not just a failing game.
   // Algebra Builder (Nov 2026, added on the owner's request to bring the game over unchanged) speaks no lines at all,
-  // as the original didn't.
-  const NO_TABLE = new Set(['atlas-quest', 'code-isle', 'algebra-builder']);
+  // as the original didn't. Fraction Lab (Dec 2026, likewise added on the owner's request) speaks no lines and has no
+  // I18N block yet: its screens are English for now.
+  const NO_TABLE = new Set(['atlas-quest', 'code-isle', 'algebra-builder', 'fraction-lab']);
   // Crossword (Nov 2026) has a marked I18N block but reads nothing aloud: its clues are the teacher's own words, shown.
   // Mistake Hunt (Nov 2026) likewise: its passages are the teacher's own text (a read-aloud context is later work).
   const SILENT = new Set(['crossword', 'mistake-hunt']);

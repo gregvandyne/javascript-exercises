@@ -1778,6 +1778,8 @@ export const MIGRATIONS = [
   ['0162_reading_fluency_starters', `
     ALTER TABLE reading_fluency ADD COLUMN starter_id TEXT NOT NULL DEFAULT '';
     ALTER TABLE reading_passages ADD COLUMN credits TEXT NOT NULL DEFAULT '';`],
+  // Fraction Lab (seed-games/fraction-lab.json) is a Learn game: its own shelf step, as each new Learn game gets.
+  ['0163_fraction_lab_shelf', "UPDATE games SET shelf='learn' WHERE source='seed' AND slug='fraction-lab';"],
 ];
 
 /** 0151 (also services/homeroom-aides.js): the end of an aide's term that starts at `at`, the same day one year later
