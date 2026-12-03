@@ -31,8 +31,8 @@
 // the amount to the structured data.
 //
 // The Teacher plan: Oomba (services/teacher-tools.js toolAccess) is a Teacher plan tool, so its section always carries
-// "Available with the Teacher plan" (a link to /plans), whether or not paid plans are on for everyone yet (the owner's
-// call). The Hub is free for every teacher (services/homeroom.js canUse; docs/decisions.md "The Hub is free for every
+// "Available with the Teacher plan", whether or not paid plans are on for everyone yet (the owner's call); it links to
+// /plans only while that page is open (familiesOn), so a site with the paid-plan pages off has no dead link. The Hub is free for every teacher (services/homeroom.js canUse; docs/decisions.md "The Hub is free for every
 // teacher"), so the Hub and its tour say "Free for every teacher" (landing.plan.hub, which names Ask Oomba as the plan's
 // part of it). The Manipulatives and Figures are free for every teacher
 // (teacher-tools.js freeToolAccess; docs/decisions.md "Manipulatives and Figures free for every teacher (29 Nov)"), so
@@ -45,6 +45,7 @@ import { tHtml, localeInfo, availableLocales, DEFAULT_LOCALE } from '../i18n/ind
 import { TRIAL_URL, HOST_NOW_URL, ARROW, lpHeader, lpFooter, lpPage, ctaButton, teacherCta } from '../views/lp-shell.js';
 import * as seo from '../seo.js';
 import { liveOn } from '../services/classlive-sessions.js';
+import { familiesOn } from '../services/family.js';
 import * as funnel from '../services/funnel.js';
 import { countable } from '../services/traffic.js';
 import { themedPicture } from '../views/shot.js';
@@ -159,7 +160,11 @@ export function renderLanding(req, res) {
   const trial = (_label, { big = false, cls = 'lp-btn-primary' } = {}) => ctaButton(req, { big, cls });
   const cta = teacherCta(req);
   /** The Teacher plan line on Ask Oomba. */
-  const planTag = () => TH('p', 'landing.plan.on', ' class="lp-plan"', { plans: '/plans' });
+  // /plans is only there while the paid-plan pages are on (services/family.js familiesOn: on oomba.ai; off on staging):
+  // with it off the line keeps its words without the link, and the band's "Plans are on the Plans page" is left out.
+  const plansOpen = familiesOn(req);
+  const planTag = () => (plansOpen ? TH('p', 'landing.plan.on', ' class="lp-plan"', { plans: '/plans' })
+    : raw(String(TH('p', 'landing.plan.on', ' class="lp-plan"', { plans: '/plans' })).replace(/<a href="\/plans">([^<]*)<\/a>/g, '$1')));
   /** The line on the Hub and its tour: free for every teacher. */
   const hubTag = () => T('p', 'landing.plan.hub', ' class="lp-plan"');
   /** The line on the free teaching tools (the Manipulatives, Figures). */
@@ -228,7 +233,7 @@ export function renderLanding(req, res) {
     <header class="lp-head">${T('p', 'landing.one.kicker', ' class="lp-eyebrow"')}${T('h2', 'landing.one.h', ' id="one-h"')}${T('p', 'landing.one.lead', ' class="lp-sub"')}</header>
     <ul class="lp-ten">${ONE.map(([k, e]) => html`<li>${ico(e, { size: 44, lazy: true })}${T('h3', `landing.one.${k}.h`)}${T('p', `landing.one.${k}.p`, '', oneVars)}</li>`)}</ul>
     <div class="lp-band">
-      <p><span${fb('landing.one.foot')}>${t('landing.one.foot')}</span>${TH('small', 'landing.one.footSub', '', { plans: '/plans' })}</p>
+      <p><span${fb('landing.one.foot')}>${t('landing.one.foot')}</span>${plansOpen ? TH('small', 'landing.one.footSub', '', { plans: '/plans' }) : ''}</p>
       <a class="lp-band-link" href="${lp('/compare')}"${fb('landing.one.compare')}>${t('landing.one.compare')} ${ARROW}</a>
     </div>
   </div></section>`;

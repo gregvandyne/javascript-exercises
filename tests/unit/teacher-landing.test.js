@@ -136,7 +136,7 @@ test('honest page: no prices on "/" (LANDING_SHOW_PRICE off), no ratings, review
   assert.doesNotMatch(s, /\$\d|€\d|£\d|\d+\s*(?:USD|dollars)/i, 'no amounts: kids may open "/" too, prices live on /plans');
   assert.doesNotMatch(s, /aggregateRating|ratingValue|reviewCount|"@type":"Review"|itemprop="review"|★|☆|testimonial|trusted by|\d[\d,.]*\+?\s*(?:teachers|schools|students) (?:use|love|trust)/i);
   assert.match(s, /Pay for one plan instead of five\. <a href="\/compare">See how we compare<\/a>/, 'no cost line: a link to /compare');
-  assert.match(s, /Plans are on the <a href="\/plans">Plans page<\/a>/);
+  assert.doesNotMatch(s, /Plans are on the/, 'paid plans off here: no line pointing to the missing /plans (the paid-plan test checks it is there when on)');
   const app = nodes(s).find(x => x['@type'] === 'SoftwareApplication');
   assert.ok(app); assert.equal(app.offers, undefined, 'no price in the structured data either');
   assert.equal(app.aggregateRating, undefined);
@@ -304,6 +304,7 @@ test('the Teacher plan: Ask Oomba says so (a link to /plans); the Hub and its to
     const s = (await call(null, '/')).text;
     const tags = s.match(/<p class="lp-plan">Available with the <a href="\/plans">Teacher plan<\/a><\/p>/g) || [];
     assert.equal(tags.length, 1, 'Ask Oomba');
+    assert.match(s, /Plans are on the <a href="\/plans">Plans page<\/a>/, 'paid plans on: the band links the plans');
     const sec = id => s.slice(s.indexOf(`id="${id}"`), s.indexOf('</section>', s.indexOf(`id="${id}"`)));
     assert.match(sec('ask'), /Available with the <a href="\/plans">Teacher plan<\/a>/, 'ask');
     // The Hub is free for every teacher (docs/decisions.md "The Hub is free for every teacher")
@@ -314,7 +315,9 @@ test('the Teacher plan: Ask Oomba says so (a link to /plans); the Hub and its to
     assert.deepEqual(cards.map(c => /<p class="lp-plan">Free for every teacher\. Drafting with AI is part of the Teacher plan\.<\/p>/.test(c)), [true, true, false, false, false, false, false, false, false, false], 'the Manipulatives and Figures are free for every teacher');
     paid(false);
     const off = (await call(null, '/')).text;
-    assert.equal((off.match(/<p class="lp-plan">Available with the <a href="\/plans">Teacher plan<\/a><\/p>/g) || []).length, 1, 'with paid plans off too: always the Teacher plan on Ask Oomba');
+    assert.equal((off.match(/<p class="lp-plan">Available with the Teacher plan<\/p>/g) || []).length, 1, 'with paid plans off too: always the Teacher plan on Ask Oomba, without a link to the missing /plans');
+    assert.doesNotMatch(off, /href="\/plans"/, 'paid plans off: "/" links nowhere to /plans (it is not there)');
+    assert.doesNotMatch(off, /Plans are on the/, 'paid plans off: no "Plans are on the Plans page" line');
     assert.equal((off.match(/<p class="lp-plan">Free for every teacher\. Ask Oomba is part of the Teacher plan\.<\/p>/g) || []).length, 2, 'the Hub and its tour');
     assert.equal((off.match(/<p class="lp-plan">Free for every teacher\. Drafting with AI is part of the Teacher plan\.<\/p>/g) || []).length, 2);
     assert.doesNotMatch(off, /Being tried out in a few classrooms now/);

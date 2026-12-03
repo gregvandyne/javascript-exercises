@@ -20977,3 +20977,11 @@ broke across two lines on Match's tiles.
   (never read; a saved card's term side is the word), flashcards-pictures (5 elements at most), and
   tests/unit/flashcards-notes-browser.test.js (390 px: Flip, Learn both ways, Match, Test, Read aloud, the editor and
   its save).
+
+## Homepage: the Plans links only while /plans is there (3 Dec 2026)
+
+An audit on staging found the homepage linking to /plans, which is a 404 there: /plans is only served while the
+paid-plan pages are on (services/family.js familiesOn; on oomba.ai, off on staging), but "/" linked it either way.
+Now routes/landing.js keeps the words "Available with the Teacher plan" on Ask Oomba always (the owner's call), with
+the link only while /plans is open, and shows the band's "Plans are on the Plans page" only then, like the footer's
+Plans & pricing link already did. tests/unit/teacher-landing.test.js checks both states. Production is unchanged.
