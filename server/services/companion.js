@@ -3245,7 +3245,15 @@ function cardAssign(u, row, turn, value, lang) {
   // (an activity assigned with one of the teacher's own saved activities, and they have none yet: what to do first)
   // (the card shows Assign greyed with the reason in this case: this is the safety net, docs/decisions.md "Chat: Assign
   // greyed until an activity is made (2 Dec 2026)")
-  if (g && cardAssignWhy(u, g.id) === 'needsActivity') return C.addTurn(u, SURFACE, KEY, { text: tt('js.companion.asg.cardNeedsSet', { title: card.title || '' }) });
+  // Said once: a second tap (the answer lands below the card, out of sight in a short chat, so the teacher taps again)
+  // never adds the same lines again (docs/decisions.md "Studio builds in the Oomba chat; one version for a first build
+  // (3 Dec 2026)": the owner saw it twice in Studio's chat).
+  if (g && cardAssignWhy(u, g.id) === 'needsActivity') {
+    const text = tt('js.companion.asg.cardNeedsSet', { title: card.title || '' });
+    const last = (parse(row.turns, []) || []).at(-1);
+    if (last && last.role === 'oomba' && last.from === 'app' && last.text === text) return C.current(u, SURFACE, KEY);
+    return C.addTurn(u, SURFACE, KEY, { text });
+  }
   const r = assignPlan(u, ctx, input);
   if (r.plan) return C.addTurn(u, SURFACE, KEY, { text: '', apply: () => ({ note: { assign: r.plan } }) });
   if (r.ask) return C.addTurn(u, SURFACE, KEY, { text: '', apply: () => ({ note: { ask: r.ask } }) });

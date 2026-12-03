@@ -21089,3 +21089,37 @@ is PR 1 of that plan: the windows themselves, behind a new flag, with one thing 
   page with it off and on) and tests/unit/hub-windows-browser.test.js (open, move, resize, snap, maximize and Esc, the
   shield, the dock, keyboard Move, beside the chat, full screen both ways, the 7th refused, a phone, Arabic in dark, and
   the flag off).
+## Studio builds in the Oomba chat; one version for a first build (3 Dec 2026)
+
+The owner (a screenshot of Studio building "Word Problem Bingo": a fresh draft at "Version 3 of 3", and the docked
+Oomba chat showing an unrelated "To assign “Atlas Quest”, first make your own activity in it..." twice):
+- **A build started the traditional way shows in the chat.** /build/new's Open the Builder sends the first message
+  straight to the Builder (POST /api/studio/:id/chat, detach), so the chat docked in Studio had no card for it. Now, for
+  a teacher whose chat docks in Studio (companion-build.js `docksIn`: the Teacher plan's chat, their Builder on,
+  COMPANION_BUILD on), that request still answers the page exactly as before (runner.submit), and then
+  (routes/studio.js `chatFollows`) starts a NEW conversation (companion.js `reset`: the open one goes to the chat
+  history, titled by its first message) with the teacher's first message as the Builder got it (names already out,
+  scrubbed again) and the chat's own build card: a `game` job with `input.follow`, which never sends the message again;
+  it waits for the running build and reads the result, as a job carried on after a restart does (one engine, one
+  progress path: companion-build.js `followBuild`). Only for a game's first build (no version, not building, not Carry
+  on). If the chat cannot take it (Oomba is answering, too many cards) or the teacher has no chat (no Teacher plan, a
+  kid, building in the chat off), nothing is started and Studio shows the build as it always did.
+- **One version for a first build.** The real Builder saves its edit and then each playtest fix round (and a follow-up
+  read in the same build), so a Studio first build made Version 2, 3 or 4 in one pass. POST /api/studio/:id/chat now
+  passes `one` for a game with no saved version (runner.submit `one`, kept on the row and carried by a follow-on build;
+  tools.js `buildVersion`): the first save adds Version 1 and every later save of that pass replaces it, as chat builds
+  already did. Version 1 exists from the first save (the preview, the playtest and the scan need a saved page), but the
+  count never goes up during the first pass. Every later build typed in Studio keeps a version per save, as before; the
+  streamed compat path (agent.runTurn, scripts) is unchanged.
+- **The Atlas Quest lines.** Not made by the Bingo build: the chat is one conversation everywhere, so Studio showed the
+  teacher's earlier turns from another page, where Assign on Atlas Quest's card (enabled on a page from before "Chat:
+  Assign greyed until an activity is made", or a stale card) had answered `js.companion.asg.cardNeedsSet`, and each tap
+  added another copy (the answer lands below the card, often out of sight, so it gets tapped again). Fixed twice over:
+  the build's own new conversation (above), and cardAssign's safety net says it once: when the newest turn is already
+  that same answer, a tap adds nothing.
+- **Guidance.** The chat's prompt (companion-build.js systemExtra) says a build started in the Builder's own steps
+  starts a new conversation with its card, and that a first build is Version 1 however often the Builder saves. No new
+  strings (the card's words are the chat build's own, `js.companion-build.reply.building`).
+- Tests: tests/unit/companion-studio-start.test.js (the new conversation, its card and done card, the message sent
+  once, the old conversation in the history; no chat without the Teacher plan; one version for a first pass that saves
+  three times, a version per save afterwards), companion-activity-cards.test.js (the set-first answer said once).
