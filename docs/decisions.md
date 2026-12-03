@@ -21129,3 +21129,62 @@ Oomba chat showing an unrelated "To assign “Atlas Quest”, first make your ow
 Builder uploads, but not teachers' pictures, PDFs and Hub files (`dash-pictures/`) or stories (`stories/`), so a move
 would have lost them. The owner said they must go too; they do now. The AI voice cache (`tts/`) stays out: it is made
 again on demand. tests/unit/deploy.test.js checks all three.
+## Hub: games, quiet games and live in windows (3 Dec 2026)
+PR 2 of docs/plans/hub-teacher-area.md (section 7), behind the same `HUB_WINDOWS` flag as "Hub: windows (3 Dec 2026)".
+With it off the Hub is exactly as before: the game layer, the quiet games in it and the live layer, `#play=` in the
+address, the pill, and no play page ever sees `hpv` or `hras`.
+- **Games in windows.** A class's teacher with the flag on: everything the Hub's game layer opened (public/js/
+  homeroom-player.js: a My desk game, lesson or Manipulatives tool, a quiet game, a game's door, a desk's look at a tool
+  room) opens in a Hub window instead (key `play:<id>`: the same card again brings that window forward). Several at
+  once, the board usable round them; the address no longer carries the game (a `#play=` link still opens its window,
+  once, and the address forgets it). The card is read when it is tapped, so a drawer that closes meanwhile changes
+  nothing. A game's own "back" (`hr:close`) closes its window; a door's Host live (`hr:hostlive`) closes it and opens
+  the live window. A game with a set under way asks before its window closes (hub-windows.js `beforeClose`, the layer's
+  own `oombaAskLeave`). Never moved in the page once in (the frame would reload).
+- **The frames' allow is unchanged.** A game window's frame has the game layer's own `allow="fullscreen; autoplay;
+  microphone"` (the quiet games keep the microphone, per "Hub: the quiet games on my screen" and
+  tests/unit/mic-scope.test.js: the play page may listen, the game frame inside never); the live window's frame keeps
+  `fullscreen; autoplay`, no microphone. Narrowing the microphone to quiet-game windows only (the plan's 2.4) is not in
+  this PR.
+- **The live layer is a window** (public/js/homeroom-livegame.js, key `live`: one at a time). Share and End sit in a row
+  at the top of the window (the window's own title bar stays as PR 1 made it), its title is the game's ("Brain Board",
+  "Set up a live activity", "Brain Board · Ended"). Minimize puts it in the dock's Windows group, which replaces the
+  pill: the pill shows only while a game runs with no window open. Close with a game running closes the window and
+  leaves the game running, the pill there to open it again on its host page (as Back to the Hub did). Minimize keeps a
+  setup with no game yet too (the layer's Back closed it). **The open chat**: windows stop beside it (PR 1's room), so
+  on a wide screen the chat stays open next to the live window; where the chat is a sheet over everything (under 900px)
+  it steps aside first (`oomba:yield`), as it did for the layer: the live window never sits under or over the open chat.
+  Full screen is the one exception (decision 11): the window alone, the chat hidden, back as it was on exit.
+- **3 running frames.** Every game, quiet game and the live window counts as a frame; a board file does not. A 4th
+  pauses one (a minimized one first, then the least recently used, never the one in front): its frame is unloaded and
+  the window says "Paused to save memory. Tap to resume."; Tap to resume loads it again (the live window: the game's
+  host page, or the page it was on) and another pauses instead. The live window's own pause never reads the empty frame
+  as "the teacher left the live pages".
+- **A preview never saves** (services/hub-preview.js). An activity (a My desk game or lesson, a game's door) opens with
+  `?in=hr&hpv=1`, the window's badge "Preview: nothing is saved", and the teacher's own path (a "Who's playing?" chooser
+  stays). "See it as a student" in the window reloads the same frame with `?in=hr&hras=1&hrc=<class>`: the token's `st`
+  (BRB.asStudent, the student's path, as the Studio's "As a student"), badge "As a student"; again for the class's own
+  teachers only (homeroom.js canUseClass), any other teacher gets the preview. Both are honoured only for someone who
+  may use the Hub (homeroom.js canUse) with HUB_WINDOWS on for them, never in a lesson step or an online match; for a
+  student, a child, a guest or anyone else they are ignored. Nothing saves, twice over: the page and its frame are told
+  so (page-data `canSave: false`, `hubPreview`; the frame's token `hp`: INIT `canSave: false`, no save read, `setSave:
+  false`, no canAssign), and the server refuses that page's writes (server/app.js `refuseHubPreview`, by the page's own
+  address, which the site's Referrer-Policy same-origin sends): its game save, score, play count, poll vote, question
+  sets (save, delete, rename, copy), lesson step progress, course step completion and a Grammar Lab room's hand-in, with
+  403 `preview`. Reads, Like and Rate, and every other page are untouched. A quiet game and a tool are not previews:
+  they are used with the class, as before. Not the Studio's preview token (`p`): the game is the published one and keeps
+  its features (a door's Host live, Make your own, My worksheets to open).
+- **Strings** (js.hub-windows, all 12 locales; en-GB is the same): `badgePreview`, `badgeStudent`, `asStudent`.
+- **Guidance.** None changes while the flag is off by default (no watched source in server/builder/guidance-sync.json
+  changed, and no how-to names windows yet); the plan's PR 6 brings the how-tos, and the CLAUDE.md lines for windows,
+  the preview that never saves and the full screen exception to "never cover the open chat".
+- **Not yet** (later PRs): the Teacher Area and its cards' Open and Open as a student (PR 3); lesson plans and Figures
+  worksheets in windows, Manipulatives "Try it", board files' Pop out (PR 4); remembered layouts on the server (PR 5);
+  retiring the layers once the flag is on for everyone (PR 6).
+- Tests: tests/unit/hub-preview-nosave.test.js (the preview and As a student on the page and in the frame; hras only for
+  the class's teachers; both ignored for a student, signed out, flag off or not on HUB_WINDOWS_USERS; the writes refused
+  and only those), hub-windows-layout.test.js (the limit with games, quiet games, live and files),
+  hub-windows-browser.test.js (a My desk game's preview and See it as a student, its page-data; a quiet game keeps the
+  microphone; a 4th frame pauses one and Tap to resume; the live window beside the open chat, minimized to the dock; a
+  running game's Share and End in its window, no pill while minimized, Close leaves it running and the pill opens it
+  again, End; flag off: the layers as before).

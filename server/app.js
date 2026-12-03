@@ -44,6 +44,7 @@ import { router as handoffRoutes } from './routes/handoff.js';
 import { router as googleRoutes } from './routes/google.js';
 import { router as gclassroomRoutes } from './routes/gclassroom.js';
 import { router as familyRoutes, grownupGuard } from './routes/family.js';
+import { refuseHubPreview } from './services/hub-preview.js';
 import { router as schoolBillingRoutes } from './routes/school-billing.js';
 import { router as plansRoutes } from './routes/plans.js';
 import { router as teacherPlanRoutes } from './routes/teacher-plan.js';
@@ -249,6 +250,8 @@ export function createApp() {
   app.use(csrfCheck);
   // Grown-up accounts may only play games and look after their family: everything else is a 404 for them.
   app.use(grownupGuard);
+  // A teacher's try-out in a Hub window never saves (services/hub-preview.js; HUB_WINDOWS): its play page's writes refused.
+  app.use(refuseHubPreview);
 
   // The ready-made courses while COURSES is off (services/game-focus.js): the normal 404 for everyone but the platform
   // admin and the people of a class that has a course lesson assigned (their lessons, gradebook and standards keep working).

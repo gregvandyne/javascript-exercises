@@ -59,6 +59,7 @@ import * as focus from '../services/game-focus.js';
 import * as courses from '../services/courses.js';
 import { isStaff, isStudentViewer } from '../services/schools.js';
 import { micGame, MIC_POLICY } from '../services/mic-games.js';
+import { hubPreviewMode } from '../services/hub-preview.js';
 import { fenceLets } from './family.js';
 import * as GLAB from '../services/grammar-lab.js';
 import { mayOpenGrammarLab, reachOf, unitInReach } from '../services/grammar-lab-access.js';
@@ -369,8 +370,12 @@ router.get('/play/:slug', (req, res) => {
   // game opened from a student's lesson step (an assignment, or a Hub handout on their desk), or inside Homeroom (?in=hr)
   // by anyone who is not a teacher or a grown-up, skips its "Who's playing?" chooser for the student's own screen. A
   // signed-in student gets it everywhere (the frame checks that itself); a teacher previewing keeps the chooser.
-  const asStudent = !!lesson || (req.query.in === 'hr' && !!u && !u.is_guest && !isStaff(u) && !isGrownup(u));
-  const token = signToken({ v: versionId, g: g.id, u: u ? u.id : null, l: req.locale, ...(asStudent ? { as: 1 } : {}), ...(inMatch ? { m: inMatch.id } : {}), ...(o ? { o } : {}), ...(lesson && lesson.proof ? { pf: [lesson.cl, lesson.step] } : {}), ...(glRoom ? { gr: [glRoom.topic, glRoom.unit] } : {}), ...(frame && frame.support ? { sp: frame.support } : {}) }, 15 * 60);
+  // A teacher trying it in a Hub window (services/hub-preview.js, HUB_WINDOWS): 'preview' (their own path) or 'student'
+  // (As a student: the student's path, as the Studio's tok.st); either way nothing is saved (the token's hp, page-data
+  // canSave, and the server refuses the page's writes). null for everyone else and every other link.
+  const hubPv = hubPreviewMode(req.query, u, { lesson, inMatch });
+  const asStudent = !!lesson || hubPv === 'student' || (req.query.in === 'hr' && !!u && !u.is_guest && !isStaff(u) && !isGrownup(u));
+  const token = signToken({ v: versionId, g: g.id, u: u ? u.id : null, l: req.locale, ...(asStudent ? { as: 1 } : {}), ...(hubPv ? { hp: 1 } : {}), ...(hubPv === 'student' ? { st: 1 } : {}), ...(inMatch ? { m: inMatch.id } : {}), ...(o ? { o } : {}), ...(lesson && lesson.proof ? { pf: [lesson.cl, lesson.step] } : {}), ...(glRoom ? { gr: [glRoom.topic, glRoom.unit] } : {}), ...(frame && frame.support ? { sp: frame.support } : {}) }, 15 * 60);
   // An art style the page asks for (?style=cartoon): it goes on to the frame as the Oomba Kit's ?okStyle=, and a game that
   // offers that style (Oomba.three's styles) draws it; every other game ignores it. Only the known style names pass.
   const frameQ = FRAME_STYLES.includes(String(req.query.style || '')) ? `?okStyle=${req.query.style}` : '';
@@ -414,7 +419,7 @@ router.get('/play/:slug', (req, res) => {
     <div class="stage-load" id="stage-load" role="status"><span class="stage-spin" aria-hidden="true"></span><span class="stage-load-t" dir="auto">${t('play.loading', { title: g.title })}</span></div>
   </div>
   <div class="orient-hint ${g.orientation === 'landscape' ? 'show' : ''}" id="orient" role="dialog" aria-labelledby="orient-h" aria-describedby="orient-p"><div><div class="emo">${ico('📱', { size: 56 })}</div><h2 id="orient-h">${t('play.turn.heading')}</h2><p id="orient-p">${t('play.turn.text')}</p><button class="btn" type="button" id="orient-ok">${t('play.turn.ok')}</button></div></div>
-  ${jsonData('page-data', { gameId: g.id, slug: g.slug, title: g.title, signedIn: !!u, myStars: games.userRating(g.id, u && u.id), canSave: !!u, lesson, match: inMatch, polls: !!(u && pollGame(g)), online: !!(u && onlineGame(u, g.id)), ...(cstep ? { cstep: { course: asked.slug, step: cstep.key } } : {}), ...((cstep || lesson || glRoom) ? { backHref, backLabel } : {}), ...(glRoom ? { glRoom: { topic: glRoom.topic, unit: glRoom.unit } } : {}), ...(ttsData ? { tts: ttsData } : {}), ...(mic ? { mic: true } : {}), ...(printGame(g) || canvasPrintVersion(g, u, null) ? { print: true } : {}), ...(frame && frame.data ? frame.data : {}), ...(embed ? { embed: 'hr' } : {}), ...(hostLiveMode(u, g) ? { hostLive: hostLiveMode(u, g) } : {}) })}`;
+  ${jsonData('page-data', { gameId: g.id, slug: g.slug, title: g.title, signedIn: !!u, myStars: games.userRating(g.id, u && u.id), canSave: !!u && !hubPv, ...(hubPv ? { hubPreview: hubPv } : {}), lesson, match: inMatch, polls: !!(u && pollGame(g)), online: !!(u && onlineGame(u, g.id)), ...(cstep ? { cstep: { course: asked.slug, step: cstep.key } } : {}), ...((cstep || lesson || glRoom) ? { backHref, backLabel } : {}), ...(glRoom ? { glRoom: { topic: glRoom.topic, unit: glRoom.unit } } : {}), ...(ttsData ? { tts: ttsData } : {}), ...(mic ? { mic: true } : {}), ...(printGame(g) || canvasPrintVersion(g, u, null) ? { print: true } : {}), ...(frame && frame.data ? frame.data : {}), ...(embed ? { embed: 'hr' } : {}), ...(hostLiveMode(u, g) ? { hostLive: hostLiveMode(u, g) } : {}) })}`;
   // (keyboard: Doodle Hoot's guess box; an on-screen keyboard shrinks the page, so the box and the drawing stay in view)
   // (a Grammar Lab room is a lesson screen: its chrome follows the site's theme, as the rest of the lesson does, instead of
   // the games' Ink frame in both themes, which flipped a light lesson to black and back)
@@ -448,6 +453,8 @@ router.get('/frame/:token', (req, res) => {
   const v = games.getVersion(tok.v); const g = v && games.getGame(v.game_id);
   if (!v || !g || g.id !== tok.g) return sendFrameText(res, 404, t('errors.api.notFound'));
   const preview = !!tok.p;
+  // A teacher's try-out in a Hub window (tok.hp, services/hub-preview.js): everything as usual except that nothing saves.
+  const noSave = preview || !!tok.hp;
   // Bind the token to the viewer so a leaked frame URL is useless to anyone else: the sandboxed iframe is same-site, so
   // the SameSite=Lax session cookie rides along and req.user is the minter (guest-play sets its cookie before the frame loads).
   // Only when the page loads the frame: a reload the frame starts itself has no cookie, so the SDK's "Try again" asks the page.
@@ -466,8 +473,8 @@ router.get('/frame/:token', (req, res) => {
     game: { id: g.id, title: g.title, url: `${requestOrigin(req)}/play/${g.slug}` },
     // The site theme for games that follow it (Oomba Kit games); 'system' is left out so the device decides.
     ...(req.theme === 'light' || req.theme === 'dark' ? { theme: req.theme } : {}),
-    save: u && !preview ? games.getSave(g.id, u.id) : {},
-    canSave: !!u && !preview,
+    save: u && !noSave ? games.getSave(g.id, u.id) : {},
+    canSave: !!u && !noSave,
     preview,
     // Typing Zoo: what the student's teacher asks to unlock each next lesson (BRB.classRules: { acc, wpm }; services/typing.js
     // rulesFor, the strictest among their classes), for a signed-in student only, never a preview.
@@ -481,10 +488,10 @@ router.get('/frame/:token', (req, res) => {
     ...(setFor(g, unpackParams(tok.o).chapter, u, kind)),
     // Saving a set and looking up a class code (BRB.canSaveSet / BRB.canFindSet): false only where the grown-up fence
     // (routes/family.js) refuses that call, so the game hides what would fail; absent means the game may offer it.
-    ...setRights(g, u, kind),
+    ...setRights(g, u, kind), ...(tok.hp ? { setSave: false } : {}),
     // A teacher (school staff) in a set game may assign what they made to a class (BRB.canAssign / BRB.assign: the page
     // opens /teach/assign with it, where "Also post to Google Classroom" is offered for a linked class).
-    ...(!preview && setGame(g) && isSchoolStaff(u) ? { canAssign: true } : {}),
+    ...(!noSave && setGame(g) && isSchoolStaff(u) ? { canAssign: true } : {}),
     // The student path (BRB.asStudent): a game with a "Who's playing? I'm a student / I'm a teacher" chooser (Arithmetic
     // Lab, Algebra Builder, Time Master) goes straight to the student's screen and never offers the teacher's Set up: a
     // signed-in student anywhere, any viewer of a lesson step or a Homeroom handout (the token's as), the Studio's "As a

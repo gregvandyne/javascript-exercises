@@ -7418,7 +7418,10 @@
       "closed": "{title} נסגר.",
       "fullOn": "{title} במסך מלא. Esc או יציאה ממסך מלא מחזירים אותו.",
       "fullOff": "{title} חזר לחלון שלו.",
-      "showWin": "הצגת {title}"
+      "showWin": "הצגת {title}",
+      "badgePreview": "תצוגה מקדימה: שום דבר לא נשמר",
+      "badgeStudent": "כתלמיד",
+      "asStudent": "לראות כתלמיד"
     }
   },
   "favorites": {

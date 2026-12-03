@@ -7417,7 +7417,10 @@
       "closed": "{title} を閉じました。",
       "fullOn": "{title} は全画面です。Esc か「全画面を終了」で戻ります。",
       "fullOff": "{title} はウィンドウに戻りました。",
-      "showWin": "{title} を表示"
+      "showWin": "{title} を表示",
+      "badgePreview": "プレビュー: 何も保存されません",
+      "badgeStudent": "生徒として",
+      "asStudent": "生徒として見る"
     }
   },
   "favorites": {

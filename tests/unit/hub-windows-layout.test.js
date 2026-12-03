@@ -101,6 +101,20 @@ test('limits: 6 open (a 7th refused); 3 running frames: which to pause', () => {
   assert.deepEqual(L.toPause([w('a', 1, { frame: false }), w('b', 2), w('c', 3), w('d', 4)]), [], 'a file is no frame');
 });
 
+test('the limit with games, quiet games and the live game in windows (PR 2): every one is a frame; files are not', () => {
+  // (homeroom-player.js and homeroom-livegame.js open their windows with frame: true; a board file's window has none)
+  const w = (id, used, o = {}) => ({ id, used, frame: true, paused: false, minimized: false, ...o });
+  const desk = [w('play:sudoku', 1), w('quiet:remis-quiet-meadow', 2), w('live', 3), w('file:f1', 4, { frame: false }), w('file:f2', 5, { frame: false })];
+  assert.deepEqual(L.toPause(desk), [], 'three frames and two files: all run');
+  assert.deepEqual(L.toPause([...desk, w('play:door:atlas-quest', 6)]), ['play:sudoku'], 'a 4th frame: the least recently used frame pauses');
+  assert.deepEqual(L.toPause([...desk.map(x => (x.id === 'live' ? { ...x, minimized: true } : x)), w('play:door:atlas-quest', 6)]), ['live'], 'a minimized one first, the live game too');
+  // resuming one (it comes in front): another pauses instead, never the one resumed
+  const after = [w('play:sudoku', 7), w('quiet:remis-quiet-meadow', 2), w('live', 3, { paused: true }), w('play:door:atlas-quest', 6)];
+  assert.deepEqual(L.toPause(after), [], 'three run again');
+  assert.deepEqual(L.toPause(after.map(x => (x.id === 'live' ? { ...x, paused: false, used: 8 } : x))), ['quiet:remis-quiet-meadow'], 'Tap to resume: the oldest other pauses');
+  assert.equal(L.canOpen(6), false, 'six windows of any kind: a 7th refused');
+});
+
 test('cycle (Alt+F6, Ctrl+`) and fractions for a remembered layout', () => {
   assert.equal(L.cycle(['a', 'b', 'c'], 'a'), 'b');
   assert.equal(L.cycle(['a', 'b', 'c'], 'c'), 'a');

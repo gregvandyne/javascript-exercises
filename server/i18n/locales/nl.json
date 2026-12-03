@@ -7418,7 +7418,10 @@
       "closed": "{title} gesloten.",
       "fullOn": "{title} staat op volledig scherm. Esc of Volledig scherm sluiten brengt het terug.",
       "fullOff": "{title} is terug in zijn venster.",
-      "showWin": "{title} tonen"
+      "showWin": "{title} tonen",
+      "badgePreview": "Voorbeeld: er wordt niets bewaard",
+      "badgeStudent": "Als leerling",
+      "asStudent": "Bekijken als leerling"
     }
   },
   "favorites": {
