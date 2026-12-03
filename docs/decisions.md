@@ -21231,3 +21231,37 @@ files; 2b onward is the database. Production stays on the disk; nothing a person
   clips fetched back (no scene rendered again), no work folder left, deleted. On R2 none of those files is on the disk
   and no request carries the secret. tests/unit/blobstore.test.js checks the site's API has no sync methods left and
   that `_use`/`discard`/`_settle` work on R2. The tests that looked at files on the disk use tests/unit/_disk.js.
+## Hub windows: guidance, and on for every teacher (3 Dec 2026)
+The Hub's windows (PRs 1 and 2 of docs/plans/hub-teacher-area.md: "Hub: windows (3 Dec 2026)", "Hub: games, quiet games
+and live in windows (3 Dec 2026)") were built behind `HUB_WINDOWS` with no guidance. The owner wants them on for every
+teacher, so the chat and the Hub's how-tos now describe them (CLAUDE.md: guidance matches what Oomba does), for a
+teacher with the flag on only; with it off the guidance is exactly as before.
+- **How-tos** (server/services/companion-help.js): a new gate `when: 'hubwin'` (on() is the Hub's own gate and
+  services/hub-windows.js hubWindowsFor for the asking teacher; tasksFor leaves the task out otherwise, as for reading
+  fluency) and a step option `win` (true: only with windows; false: only without). New `hub-windows`: what opens in a
+  window (a board file's Open big, an activity or a Manipulatives tool on My desk, a quiet game, the live activity),
+  move by the title bar, resize from an edge or corner, side by side by dragging to a side, maximize at the top or by a
+  double-click, Minimize to the dock's Windows group, Close, Full screen (the Hub and the chat hidden until Exit full
+  screen or Esc), the preview that never saves ("Preview: nothing is saved") and See it as a student, the window menu's
+  Move and Resize with the arrow keys, at most 6 windows and 3 running ("Paused to save memory. Tap to resume."), a
+  phone one window at a time. Flag-on variants: `hub-files` (Open big opens a window, with its pages and Add to my
+  library), `hub-quiet` (its own window, Full screen on it), `host-live` (the room in a window beside the open chat,
+  Share and End at its top; Minimize to the dock, Close leaves it running and the Live pill opens it again); flag-on
+  extra steps: `hub-handout` (try an activity on My desk first: a preview that never saves) and `hub-tool-start` (a tool
+  on My desk opens in a window just for the teacher; Start with my class still makes the board its room).
+- **The chat's prompt** (server/services/companion.js `HUB_WINDOWS_LINE`, in the system prompt and explainOomba only
+  when hubWindowsFor): short; says the windows replace what other lines say covers the board, that the chat no longer
+  minimizes for the live room on a wide screen, and points to howTo hub-windows.
+- **CLAUDE.md**: a Hub windows line (what opens in windows, the preview that never saves, full screen as the one
+  exception to never covering the open chat, no other page, activity never game).
+- No new strings: the how-tos name the windows' own labels (js.hub-windows.*, already in every locale).
+- **On for every teacher**: `HUB_WINDOWS=1` set in Render by environment variable, staging first and production after
+  the staging recheck, with `HUB_WINDOWS_USERS` empty (every teacher). Aides and subs still never get windows (the Hub
+  page gives them only to a class's teachers).
+- **Still to come** (the plan's PRs 3 to 6): the Teacher Area and its tracker cards (Ready cards replacing My desk);
+  lesson plans and Figures worksheets in windows, Manipulatives "Try it", board files' Pop out, Show on class screen for
+  windows; remembered layouts on the server; the tour, an i18n review and retiring the old layers. Their guidance comes
+  with each.
+- Tests: tests/unit/companion-knowledge.test.js (the hub-windows how-to, the flag-on steps and the prompt's line only
+  with the flag on for that teacher, never with it off or for a teacher not on HUB_WINDOWS_USERS; their labels are
+  real; activity, never game; no em dashes); companion-help.test.js checks the new labels in every locale.

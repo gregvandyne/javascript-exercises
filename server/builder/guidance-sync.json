@@ -73,7 +73,7 @@
       "id": "chat-actions",
       "watch": ["server/services/companion*.js", "server/services/companion-actions/**"],
       "guidance": ["server/services/companion.js (the system prompt and TOOLS)", "server/services/companion-*.js and companion-actions/*.js (each tool's description)"],
-      "note": "Prompt, tools match the chat; routes, labels checked. Build card: Play, Studio, Open in Hub; /build/new builds: new chat, card, v1. Hub: dock, drawer, board tools, files, hub-* how-tos. Words: activity, set, lesson plan, worksheet. Student-* how-tos. One Assign card. Card Assign grey till one saved. Live setup in chat. Held if unsafe. Lead lines once. Fluency: flag."
+      "note": "Prompt, tools match chat; routes, labels checked. Build card: Play, Studio, Open in Hub; /build/new: new chat, card, v1. Hub: dock, drawer, board tools, files, hub-* how-tos. Words: activity, set, lesson plan, worksheet. Student-* how-tos. One Assign card, grey till saved. Live setup in chat. Held if unsafe. Lead lines once. Flags: fluency; Hub windows (hub-windows, win steps, no-save preview)."
     },
     {
       "id": "chat-acts-on",

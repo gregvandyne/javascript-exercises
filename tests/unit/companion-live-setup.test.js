@@ -163,7 +163,7 @@ test('the room opens in the class\'s Hub with no setup layer; the Hub\'s own lay
   const cj = fs.readFileSync('public/js/companion.js', 'utf8'), css = fs.readFileSync('public/css/companion.css', 'utf8');
   assert.match(hr, /if \(lv === ROOM_ONLY\) LGH\.room\(\); else LGH\.openSoon\(liveHref\(lv, D\.classId\)\);/);
   assert.match(hr, /addEventListener\('oomba:live'/);
-  assert.match(lg, /function show\(\) \{ document\.dispatchEvent\(new CustomEvent\('oomba:yield'/);
+  assert.match(lg, /function show\(\) \{[^}]*document\.dispatchEvent\(new CustomEvent\('oomba:yield'/);   // (in a window, on a narrow screen only: the window sits beside the chat)
   assert.match(cj, /addEventListener\('oomba:yield', \(\) => \{ if \(chat\.state\(\)\.mode === 'open' && !docked\(\)\) chat\.setMode\('min'/);
   assert.match(css, /body\.hr-liveopen #oc-root>\.oc-bubble/);
   // The chat's activity cards: Open in Hub's Host live is the chat's own setup card, never the Hub's setup layer.
