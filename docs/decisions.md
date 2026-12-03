@@ -21313,3 +21313,30 @@ how-to is not offered, and the Hub, the desk and the projector are exactly as be
   and a student refused, the flag off, nothing in the database, the how-to's gate) and
   tests/unit/homeroom-share-browser.test.js (the teacher's Hub, Ada's desk and the projector in three browsers: ask,
   the card, Share, her live picture on the projector, Stop sharing, Not now, Stop showing; look with HUB_WINDOWS on).
+
+## Course decks as PowerPoint files: a prototype (3 Dec 2026)
+
+A first step toward teachers making and keeping slides: a course step's deck (the slides the course page shows) written
+as an editable .pptx. Nothing on the site offers it yet; `node scripts/deck-pptx.js <course> <step> [out.pptx]` writes
+one (for example `number-quest explorer-1.2`, `cs-quest 1b-0.1`).
+
+- **pptxgenjs** (MIT, 4.0.1, pinned) writes the file. It is plain JavaScript, runs in Node or the browser, and makes
+  real text boxes, tables and speaker notes, so the file opens and edits in PowerPoint, Keynote and Google Slides.
+  Chosen over a Markdown slide tool (Marp exports pictures of slides by default, not editable ones) and over running
+  a separate AI deck service (a second stack, and none of the courses' own rules or diagrams).
+- **Fixed layouts per slide kind** (services/deck-pptx.js): a title slide, then text (words left, picture right, the
+  whole width with no picture), example (numbered steps or a table), words (a two-column table) and mission. The
+  look is the site's (Cream ground, Leaf band, Mint edge). Arial: a .pptx cannot carry the site's font and most
+  teachers' computers do not have it.
+- **Pictures as PNG**, made in headless Chromium by the script: a screenshot cut to the slide's view, a drawn diagram
+  from the page's own SVG (views/courses.js visualSvg) in the site's font, a story stage's cast in a row (the animated
+  scene itself has no picture in the file). PowerPoint, Keynote and Google Slides do not all read WebP.
+- **Speaker notes**: what the course reads aloud (say, else the slide's text), the guided-focus cues in order ("Point
+  to: 1. ... 2. ..."), and the picture's alt (also the picture's description in the file).
+- **Body text sizes are set from the text's length**, not left to "shrink on overflow" (PowerPoint only applies that
+  once the text is edited, and LibreOffice shrinks it far too much).
+- Not yet: a Download button on the course or teacher pages, the check questions, the Oomba chat drafting decks, and
+  decks a teacher makes. The Builder and Oomba chat guidance is unchanged: nothing a teacher or the chat can do changed.
+- Tests: tests/unit/deck-pptx.test.js (every built deck of every course makes a file that opens, with one slide per deck
+  slide after the title slide, each title, every word and example step as text, and speaker notes; pictures, notes,
+  text sizes and picture fitting).
