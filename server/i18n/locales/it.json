@@ -7693,7 +7693,7 @@
       "later": "Sul telefono? Queste schede restano qui per te (solo per te) per 24 ore: riaprile dalla scheda Studenti della classe su un computer della scuola e stampale, oppure usa Condividi › Stampa › Salva come PDF sul telefono.",
       "again": "{count, plural, one {Scheda di accesso creata oggi: ancora qui da stampare.} other {# schede di accesso create oggi: ancora qui da stampare.}}",
       "open": "Apri le schede",
-      "next": "Prossimo passo: assegna una prima lezione"
+      "next": "Prossimo passo: assegna una prima attività"
     },
     "errors": {
       "notFound": "Non l'abbiamo trovato, oppure non è accessibile da questo account.",

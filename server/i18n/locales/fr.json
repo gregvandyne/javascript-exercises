@@ -7692,7 +7692,7 @@
       "later": "Sur un téléphone ? Ces cartes restent ici pour toi (seulement toi) pendant 24 heures : rouvre-les depuis l'onglet Élèves de la classe sur un ordinateur de l'école pour les imprimer, ou utilise Partager › Imprimer › Enregistrer en PDF sur ton téléphone.",
       "again": "{count, plural, one {Carte de connexion créée aujourd'hui : encore là pour l'imprimer.} other {# cartes de connexion créées aujourd'hui : encore là pour les imprimer.}}",
       "open": "Ouvrir les cartes",
-      "next": "Ensuite : attribuer une première leçon"
+      "next": "Ensuite : attribuer une première activité"
     },
     "errors": {
       "notFound": "Nous n’avons pas trouvé cette page, ou elle n’est pas accessible.",

@@ -179,12 +179,16 @@ test('what My classes no longer lists is still a tap away: Learn has the courses
   const l = await get('/learn', teacher); assert.equal(l.status, 200);
   for (const href of ['/teach/cs-quest', '/teach/cyber-defenders']) assert.ok(l.text.includes(`href="${href}"`), `Learn: ${href}`);
   assert.match(l.text, /href="\/live\?mode=[a-z-]+"/, 'Learn: Host live on the live class activities');
-  assert.match(l.text, /href="\/learn\/brain-break-games"/, 'Learn: the brain break activities page');
+  // Learn's link sections (By subject, Also on Oomba, By age) went on 30 Nov 2026 (the filter is the one way to narrow):
+  // the brain break activities page stays in Learn's ItemList and still opens.
+  assert.match(l.text, /"url":"https?:\/\/[^"]+\/learn\/brain-break-games"/, 'Learn: the brain break activities page in its list');
+  assert.equal((await get('/learn/brain-break-games', teacher)).status, 200, 'the brain break activities page opens');
   // Teachers' bars are Classroom · Build · Live: Learn and Read are in the account menu
   const menu = l.text.slice(l.text.indexOf('<details class="acctpick"'), l.text.indexOf('</details>', l.text.indexOf('<details class="acctpick"')));
   assert.match(menu, /<div class="acct-tiles">\s*<a href="\/learn" aria-current="page"><span class="acct-tile-e" aria-hidden="true">💡<\/span>Learn<\/a>/, 'Learn is a tile in the account menu, marked on /learn');
   assert.match(menu, /<a href="\/read" ><span class="acct-tile-e" aria-hidden="true">📚<\/span>Read<\/a>/, 'Read (the Story Library) too');
-  // The lesson library is now Build (games in folders); the ready-made courses are on each class page.
+  // The lesson library is My library in Teaching tools for school staff (docs/decisions.md "Teaching tools holds Build
+  // and My library"); the ready-made courses are on each class page.
   const lib = await get('/teach/lessons', teacher);
-  assert.equal(lib.status, 302); assert.equal(lib.location, '/build?view=library&type=plans');
+  assert.equal(lib.status, 302); assert.equal(lib.location, '/tools?view=library&type=plans');
 });

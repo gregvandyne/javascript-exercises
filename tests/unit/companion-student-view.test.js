@@ -88,7 +88,7 @@ test('"Why can\'t my students see the Crossword?" and "Where do students join a 
   assert.match(s, /Crossword, Mistake Hunt, Algebra Builder and Typing Zoo while each activity is turned on/);
   assert.match(s, /Manipulatives \(only when one of their teachers has Manipulatives\)/);
   assert.match(s, /Story Builder \(only while the Story Builder is turned on\)/);
-  assert.match(s, /\/hr takes a student who is already signed in straight to their desk/);
+  assert.match(s, /oomba\.ai\/hr \(always say the whole address to a teacher, never just \/hr\), takes a student who is already signed in straight to their desk/);
   const how = results(calls).at(-1);
   assert.match(how.steps.join('\n'), /Crossword, Mistake Hunt, Algebra Builder and Typing Zoo while each is turned on/);
   await reset(t1);

@@ -64,7 +64,7 @@ export function liveHost(opts) {
       <button type="button" class="btn btn-sm hr-chunk hr-lgshare" data-lg="share" aria-label="${esc(tl('share'))}" aria-expanded="false" aria-controls="hr-lgsharebox" hidden>${iconHtml('🔗', { size: 16 })} <span class="hr-lgbtnt">${esc(tl('share'))}</span></button>
       <button type="button" class="btn btn-sm hr-chunk hr-lgend" data-lg="end" aria-label="${esc(tl('end'))}" hidden>${iconHtml('⏹️', { size: 16 })} <span class="hr-lgbtnt">${esc(tl('end'))}</span></button></div>
       <div class="hr-lgsharebox" id="hr-lgsharebox" role="region" aria-labelledby="hr-lgshare-h" hidden></div>
-      <iframe class="hr-playframe hr-liveframe" title="${esc(tl('layer'))}" allow="fullscreen; autoplay; microphone" allowfullscreen></iframe>`;
+      <iframe class="hr-playframe hr-liveframe" title="${esc(tl('layer'))}" allow="fullscreen; autoplay" allowfullscreen></iframe>`;
     frame = el.querySelector('iframe');
     frame.addEventListener('load', loaded);
     el.addEventListener('click', e => { const b = e.target.closest('[data-lg]'); if (b) act(b.dataset.lg); });

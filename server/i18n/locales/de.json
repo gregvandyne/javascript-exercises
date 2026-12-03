@@ -7693,7 +7693,7 @@
       "later": "Am Handy? Diese Karten bleiben 24 Stunden für dich (nur für dich) hier: Öffne sie auf einem Schulcomputer wieder über den Tab „Schüler“ der Klasse und drucke sie, oder nutze am Handy Teilen › Drucken › Als PDF sichern.",
       "again": "{count, plural, one {Anmeldekarte von heute: noch hier zum Drucken.} other {# Anmeldekarten von heute: noch hier zum Drucken.}}",
       "open": "Karten öffnen",
-      "next": "Als Nächstes: eine erste Lektion zuweisen"
+      "next": "Als Nächstes: eine erste Aktivität zuweisen"
     },
     "errors": {
       "notFound": "Das haben wir nicht gefunden, oder es ist für dieses Konto nicht zugänglich.",

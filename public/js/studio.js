@@ -2127,7 +2127,7 @@ function versionPicker() {
   const list = [...(S.versions || [])].sort((a, b) => b.number - a.number), total = list.length;
   const on = shownVersion || (S.current && S.current.id);
   const opts = list.map(v => `<option value="${esc(v.id)}"${v.id === on ? ' selected' : ''}>${E('js.studio.dock.versionOf', { n: v.number, total: list[0].number })}</option>`).join('');
-  return `<label class="sr-only" for="st-vsel">${E('js.studio.dock.versionLabel')}</label><select class="st-vsel" id="st-vsel" data-total="${total}">${opts}</select>`;
+  return `<label class="sr-only" for="st-vsel">${E('js.studio.dock.versionLabel')}</label><select class="input st-vsel" id="st-vsel" data-total="${total}">${opts}</select>`;
 }
 const numberOf = vid => { const v = (S.versions || []).find(x => x.id === vid); return v ? v.number : S.current ? S.current.number : 0; };
 /** Show one version big (the picker, or Show in the preview on an older card): its preview address is this viewer's own. */

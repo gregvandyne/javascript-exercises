@@ -91,7 +91,7 @@ test('topics come from the subject data, with the small explicit map', () => {
   assert.deepEqual(sections.find(x => x.id === 'more').games.map(g => g.slug), ['typing-zoo']);
 });
 
-test('Learn is by topic: chips jump to the sections, each kept game once, no Popular / Top rated / New', async () => {
+test('Learn is by topic: sections, each kept game once, no Popular / Top rated / New', async () => {
   // Staff keep Learn's grid with Assign and Host live (tests/unit/shelves.test.js); everyone else gets the topics.
   assert.ok((await req('/learn', teacher)).text.includes('id="learn-games"'), 'staff: the grid, as before');
   for (const who of [null, student('Pia Play'), kidMaker]) {
@@ -100,8 +100,10 @@ test('Learn is by topic: chips jump to the sections, each kept game once, no Pop
     for (const id of ['popular', 'rated', 'new', 'featured', 'playing', 'players']) assert.ok(!r.text.includes(`id="${id}-h"`), `no ${id} row`);
     const cards = cardSlugs(r.text).filter(s => KEPT.includes(s));
     assert.equal(new Set(cards).size, cards.length, `each game once: ${cards.join()}`);
+    // No topic chips (owner, Nov 30: "Learn and the top bar: no Play now, no chip rows"): the sections, then the filter.
+    assert.ok(!r.text.includes('topic-chips'), 'no topic chips');
     for (const [sec, slugs] of Object.entries(TOPICS)) {
-      assert.ok(r.text.includes(`href="#${sec}-h"`), `chip to ${sec}`);
+      assert.ok(r.text.includes(`id="${sec}-h"`), `section ${sec}`);
       assert.deepEqual(cardSlugs(section(r.text, sec)).sort(), [...slugs].sort(), sec);
     }
     for (const name of ['Math', 'Reading and words', 'Geography', 'Live class activities', 'Strategy', 'Classroom tools']) assert.ok(r.text.includes(` ${name}</h2>`), name);
@@ -131,7 +133,7 @@ test('My favorites: a student favorites games, they come first on Learn; hidden 
   const favs = cardSlugs(section(r.text, 'favorites'));
   assert.deepEqual(favs.sort(), ['castle-clash', 'word-hunt']);
   assert.ok(r.text.indexOf('id="favorites-h"') < r.text.indexOf('id="sec-math-h"'), 'near the top');
-  assert.ok(r.text.includes('href="#favorites-h"'));
+  assert.ok(!r.text.includes('href="#favorites-h"'), 'no chip to it (no topic chips since Nov 30)');
   assert.ok(!cardSlugs((await req('/favorites', pia)).text).includes('sum-racer'));
 });
 

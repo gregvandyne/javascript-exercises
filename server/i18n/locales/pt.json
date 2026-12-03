@@ -7694,7 +7694,7 @@
       "later": "No celular? Estes cartões ficam aqui para você (só você) por 24 horas: abra de novo pela aba Alunos da turma num computador da escola e imprima, ou use Compartilhar › Imprimir › Salvar como PDF no celular.",
       "again": "{count, plural, one {Cartão de acesso feito hoje: ainda aqui para imprimir.} other {# cartões de acesso feitos hoje: ainda aqui para imprimir.}}",
       "open": "Abrir os cartões",
-      "next": "Próximo passo: atribuir uma primeira aula"
+      "next": "Próximo passo: atribuir uma primeira atividade"
     },
     "errors": {
       "notFound": "Não encontramos isso, ou não é possível abrir.",
@@ -9568,7 +9568,7 @@
       "s3": "Veja os quadrados se preencherem, as mãos levantadas, e salve o quadro como modelo para a próxima vez.",
       "who": "Todo professor com uma conta da Oomba Academy pode usar os Materiais manipuláveis com suas turmas. Criar um rascunho de quadro com IA faz parte do plano Professor.",
       "q1": "Quais materiais estão incluídos?",
-      "a1": "Rekenreks, fichas de duas cores, cubos de encaixe, ladrilhos coloridos, quadro de cem, material dourado, discos de valor posicional, barras Cuisenaire, círculos de frações, barras de frações, retas numéricas, modelos de barras, dinheiro, peças de álgebra, plano cartesiano, geoplano, blocos de padrões e um relógio.",
+      "a1": "Rekenreks, fichas de duas cores, cubos de encaixe, ladrilhos coloridos, quadro de cem, material dourado, discos de valor posicional, barras numéricas, círculos de frações, barras de frações, retas numéricas, modelos de barras, dinheiro, peças de álgebra, plano cartesiano, geoplano, blocos de padrões e um relógio.",
       "q2": "Os alunos podem copiar uns dos outros na sala ao vivo?",
       "a2": "Por padrão, cada aluno vê só o próprio quadrado. Você vê todos e pode mostrar o trabalho de todos quando a turma estiver pronta para comparar.",
       "q3": "Os alunos precisam instalar alguma coisa?",

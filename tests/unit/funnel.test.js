@@ -167,7 +167,8 @@ test('/admin/stats shows the three funnels with last 7 days vs the 7 before; adm
   assert.match(page, /<tr><td>Parent page views<\/td><td>40<\/td><td>0<\/td><td>new<\/td><td><\/td><\/tr>/);
   assert.match(page, /<tr><td>Grown-up sign-ups<\/td><td>4<\/td><td>0<\/td><td>new<\/td><td>10%<\/td><\/tr>/);
   assert.match(page, /<tr><td>Games played<\/td><td>12<\/td><td>20<\/td><td><span class="chip-s warn">−40%<\/span><\/td><\/tr>/, 'a guardrail drop stands out');
-  assert.doesNotMatch(page, /Builder turns|\bturns\b/i);
+  // (the page's own text: the Oomba chat's strings ship in a <script> for staff and say "turns" about the chat's limits)
+  assert.doesNotMatch(page.replace(/<script[\s\S]*?<\/script>/g, ''), /Builder turns|\bturns\b/i, 'no Builder turns row');
   assert.match(page, /<h2 id="funnel-doors">Home doors \(signed out\)<\/h2>/, 'the home doors under the funnels');
   assert.match(page, /<tr><td>I’m a kid — play now<\/td><td>0<\/td><td>0<\/td><td>–<\/td><\/tr>/, 'no "of step before" column');
   assert.match(page, /<h2 id="funnel-who">Who’s this for\? \(sign-up\)<\/h2>/, '"Who’s this for?" choices on Start free');

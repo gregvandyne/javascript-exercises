@@ -60,8 +60,10 @@ const pageData = h => JSON.parse(/<script type="application\/json" id="page-data
 // ---------------------------------------------------------------- the FIGURE RULES
 test('the arcade prompt is unchanged: SYSTEM_PROMPT and TOOLS keep their hash and never name the figures', () => {
   const h = crypto.createHash('sha256').update(`${prompt.SYSTEM_PROMPT}\n${JSON.stringify(prompt.TOOLS)}`).digest('hex');
-  // (changed on purpose for "No leaderboards", docs/decisions.md: BRB.score.submit saves the player's own best, never a leaderboard)
-  assert.equal(h, 'fad88cfe5749eb0c169a6d3dc9ef6a529a45e4d903c52b110d5d27579672eebd');
+  // (changed on purpose for "No leaderboards", docs/decisions.md: BRB.score.submit saves the player's own best, never a leaderboard;
+  // then for "Teachers say activities (30 Nov 2026)": "your activity", never "your game", and for "Guests see Sign in, not a guest name"
+  // (30 Nov): a guest's displayName is "Guest", never a made-up name; tests/unit/builder-lesson.test.js has the same hash)
+  assert.equal(h, '4adae0197ca0222f7c61d0155052e7563afca5bc6b89297679744b6dd1fa2c32');
   assert.doesNotMatch(prompt.SYSTEM_PROMPT + JSON.stringify(prompt.TOOLS), /FIGURE RULES|Oomba Figures|oomba-figures|jsxgraph|smiles/i);
 });
 test('FIGURE_RULES: made from docs/figures-api.md, with the pinned tags, the API and "correct to scale"; CANVAS RULES point to it', () => {

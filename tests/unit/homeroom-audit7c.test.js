@@ -241,8 +241,9 @@ test('10: the tour\'s sign-in step reads naturally in every locale (no "sign in 
     const v = at(read(l), 'js.homeroom-look.tour.goliveText');
     assert.equal(typeof v, 'string', l);
     assert.doesNotMatch(v, /sign in in|—/i, l);
-    // (the sign-in code is on the Hub's dock now: docs/decisions.md "Hub layout: rail, drawers and dock")
-    assert.match(v, /\/hr/, l); assert.doesNotMatch(v, /⋯/, l);
+    // (the sign-in code is on the Hub's dock now: docs/decisions.md "Hub layout: rail, drawers and dock"; the whole
+    // address, this site's own, fills {address}, never a bare /hr: "Hub: the class sign-in's whole address (2 Dec 2026)")
+    assert.match(v, /\{address\}/, l); assert.doesNotMatch(v, /\/hr|⋯/, l);
   }
-  assert.equal(at(read('en'), 'js.homeroom-look.tour.goliveText'), 'Start class here with Start class in the dock. On shared devices, students go to /hr and type the quick sign-in code: tap Sign-in code in the dock to show it.');
+  assert.equal(at(read('en'), 'js.homeroom-look.tour.goliveText'), 'Tap Start class in the dock to begin. On a shared device, students open {address} and type your class\'s sign-in code. Tap Sign-in code in the dock to show the code on screen.');
 });

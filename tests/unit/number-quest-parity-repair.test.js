@@ -211,11 +211,11 @@ test('the teacher page placement section: how it works, the caveat verbatim, the
   assert.match(html, /Sorting Game/);
   // The caveat in the service's own words (the apostrophe is HTML-escaped in the page, so match its
   // two sentences on either side of it).
-  assert.ok(html.includes('A ten-minute routing game, not a grade. It samples; it does'), 'the caveat opens verbatim');
+  assert.ok(html.includes('A ten-minute routing activity, not a grade. It samples; it does'), 'the caveat opens verbatim');
   assert.ok(html.includes('Units before the start point remain open for review and test-out.'), 'the caveat closes verbatim');
   assert.ok(html.includes('doesn&#39;t certify'), 'the caveat apostrophe is escaped exactly once');
   assert.ok(!html.includes('&amp;#39;'), 'and never double-escaped (a literal &#39; on the page)');
-  assert.ok(P.CAVEAT.startsWith('A ten-minute routing game'), 'and it is the placement service\u2019s caveat');
+  assert.ok(P.CAVEAT.startsWith('A ten-minute routing activity'), 'and it is the placement service\u2019s caveat');
   assert.match(html, /Your override is absolute/);
   assert.match(html, /never sees a score/);
   assert.match(html, /Stop and start playing/);

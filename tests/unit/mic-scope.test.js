@@ -59,8 +59,10 @@ test('Remi\'s game frame is exactly like every other frame: same sandbox, same a
   const tag = /<iframe id="gameframe"[^>]*>/.exec(r.text)[0];
   assert.match(tag, new RegExp(`sandbox="${SANDBOX}"`)); assert.match(tag, /allow="fullscreen; autoplay"/);
   assert.ok(!/microphone/.test(tag) && !/allow-same-origin/.test(tag));
-  const tug = await get('/play/tug-of-math'), tugTag = /<iframe id="gameframe"[^>]*>/.exec(tug.text)[0];
-  assert.equal(tag.replace(/data-src="[^"]*"|title="[^"]*"/g, ''), tugTag.replace(/data-src="[^"]*"|title="[^"]*"/g, ''), 'the same iframe as Tug of Math');
+  // (Atlas Quest: an official game never hidden; Tug of Math was taken off the site, docs/decisions.md "Tug of Math and
+  // Question Battle taken off")
+  const other = await get('/play/atlas-quest'), otherTag = /<iframe id="gameframe"[^>]*>/.exec(other.text)[0];
+  assert.equal(tag.replace(/data-src="[^"]*"|title="[^"]*"/g, ''), otherTag.replace(/data-src="[^"]*"|title="[^"]*"/g, ''), 'the same iframe as Atlas Quest');
   const f = await get(/data-src="([^"]+)"/.exec(tag)[1]);
   assert.equal(f.status, 200);
   assert.equal(micOf(f.headers), '()'); assert.match(f.headers.get('permissions-policy'), /camera=\(\), microphone=\(\)/);
@@ -72,7 +74,7 @@ test('Remi\'s game frame is exactly like every other frame: same sandbox, same a
 });
 
 test('every other game and page keeps microphone=() and gets no mic flag', async () => {
-  for (const p of ['/play/tug-of-math', '/play/sum-racer', '/play/would-you-rather', `/g/${REMI}`, '/', '/teachers']) {
+  for (const p of ['/play/atlas-quest', '/play/sum-racer', '/play/would-you-rather', `/g/${REMI}`, '/', '/teachers']) {
     const r = await get(p); assert.ok([200, 301, 302].includes(r.status), `${p} ${r.status}`);
     assert.equal(micOf(r.headers), '()', p);
     const d = pageData(r.text); assert.ok(!d || !d.mic, `${p}: no mic in page-data`);
@@ -125,7 +127,13 @@ test('nothing else grants the microphone: no iframe allow names it, SANDBOX is u
   ['server', 'public/js', 'public/sdk'].forEach(walk);
   for (const f of files) {
     const s = fs.readFileSync(f, 'utf8');
-    assert.ok(!/allow="[^"]*microphone/.test(s) && !/allow\s*=\s*['`][^'`]*microphone/.test(s), `${f}: an iframe allow= naming the microphone`);
+    // The one exception: the Hub's game layer passes the microphone on to the same-site play page it shows, so a quiet
+    // game opened with Show on my screen can listen on its own play page (docs/decisions.md "Hub: the quiet games on my
+    // screen (1 Dec 2026)"); never to another origin (no `microphone *`), and the game frame inside keeps microphone=().
+    if (f === 'public/js/homeroom-player.js') {
+      const allows = [...s.matchAll(/allow="([^"]*)"/g)].map(m => m[1]).filter(a => /microphone/.test(a));
+      assert.deepEqual(allows, ['fullscreen; autoplay; microphone'], `${f}: only the game layer, same origin only`);
+    } else assert.ok(!/allow="[^"]*microphone/.test(s) && !/allow\s*=\s*['`][^'`]*microphone/.test(s), `${f}: an iframe allow= naming the microphone`);
     // Classroom dashboards, stage 5: the class's teacher's own dashboard page (the noise meter, after the teacher's tap;
     // never a student's page: tests/unit/dash-stage5.test.js).
     // Oomba, the teaching companion: only pages that show its bubble, for Teacher plan staff (views/layout.js

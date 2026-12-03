@@ -7692,7 +7692,7 @@
       "later": "¿En un teléfono? Estas tarjetas se quedan aquí para ti (solo para ti) durante 24 horas: vuelve a abrirlas desde la pestaña Estudiantes de la clase en una computadora de la escuela e imprímelas, o usa Compartir › Imprimir › Guardar como PDF en tu teléfono.",
       "again": "{count, plural, one {Tarjeta de acceso que hiciste hoy: sigue aquí para imprimir.} other {# tarjetas de acceso que hiciste hoy: siguen aquí para imprimir.}}",
       "open": "Abrir las tarjetas",
-      "next": "Siguiente: asignar una primera lección"
+      "next": "Siguiente: asignar una primera actividad"
     },
     "errors": {
       "notFound": "No pudimos encontrarlo, o no se puede abrir.",

@@ -170,8 +170,8 @@ test('/build/new: both cards; Classroom activity for a teacher and from their cl
   for (const h of [k, t]) {
     assert.match(h, /What are you making\?/); assert.match(h, /data-kind="activity"/); assert.match(h, /data-kind="arcade"/);
     assert.match(h, /data-kind="classgame"/);
-    assert.match(h, />Classroom lesson</); assert.match(h, />Classroom game</); assert.match(h, />Arcade game</);
-    assert.doesNotMatch(h, /id="su-tools"/, 'Classroom game is its own card now, not a link');
+    assert.match(h, />Classroom lesson</); assert.match(h, />Classroom activity</); assert.match(h, />Arcade game</);
+    assert.doesNotMatch(h, /id="su-tools"/, 'Classroom activity is its own card now, not a link');
     assert.ok(h.includes('data-screen="lesson"') && h.includes('data-screen="help"') && h.includes('data-screen="use"'));
     assert.ok(!h.includes('data-screen="played"') && !h.includes('data-screen="purpose"'), 'no "How will it be played?" or "What is it for?" step for an activity');
     // the owner's change: one text box, no starter chips ("Even and odd", "Order numbers", "Add in columns"...)

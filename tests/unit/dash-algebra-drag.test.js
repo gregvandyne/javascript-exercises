@@ -188,6 +188,10 @@ async function touchDrag(page, ctx, src, dst) {
   const [x0, y0] = await mid(src), [x1, y1] = await mid(dst);
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: x0, y: y0 }] });
   for (let i = 1; i <= 8; i++) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x0 + ((x1 - x0) * i) / 8, y: y0 + ((y1 - y0) * i) / 8 }] });
+  // The finger rests before it lifts, as a real one does. Lifted at full speed, this Chromium swallowed the next tap
+  // (no click: it treats it as the tap that stops a fling), so the sign switch tapped next did nothing.
+  await page.waitForTimeout(150);
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x1, y: y1 }] });
   await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
   await page.waitForTimeout(200);
 }

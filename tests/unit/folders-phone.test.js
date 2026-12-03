@@ -50,7 +50,10 @@ F.shareFolder(ana, fun.id, oak.id);
 const spare = F.createFolder(ana, 'Spare').folder;
 const benF = F.createFolder(ben, 'Spelling warm-ups').folder; F.addGame(ben, benF.id, o3.id); F.addGame(ben, benF.id, o1.id);
 F.shareFolder(ben, benF.id, oak.id);
-const a1 = F.assignGame(ana, cls.id, o1.id, { dueAt: '2026-11-20' }).classLesson;
+// A due day ten days from now (a fixed day turns into "Late" once it has passed).
+const DUE = new Date(Date.now() + 10 * 864e5).toISOString().slice(0, 10);
+const DUE_MD = new Date(`${DUE}T12:00:00Z`).toLocaleDateString('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const a1 = F.assignGame(ana, cls.id, o1.id, { dueAt: DUE }).classLesson;
 const a2 = F.assignGame(ana, cls.id, o3.id).classLesson;
 
 test('the switch: Assigned (n) and My library, Assigned by default, each a plain link', async () => {
@@ -77,12 +80,12 @@ test('Assigned: title, subtitle, Add from library, Reorder, compact rows with du
   const rows = [...p.matchAll(/<li class="lib-row" data-id="([^"]+)">([\s\S]*?)<\/li>/g)];
   assert.deepEqual(rows.map(r => r[1]), [a1.id, a2.id], 'in the order students see them');
   assert.match(rows[0][2], /class="coverart[^"]*lib-thumb/, 'a thumbnail');
-  assert.match(rows[0][2], /<span class="lib-due is-soon">📅 Due \w{3}, Nov 20<\/span>/, 'the due pill');
+  assert.match(rows[0][2], new RegExp(`<span class="lib-due is-soon">📅 Due \\w{3}, ${DUE_MD}</span>`), 'the due pill');
   assert.match(rows[1][2], /<span class="lib-due is-none">📅 No due date<\/span>/);
   assert.match(rows[0][2], /<progress max="1" value="0" aria-hidden="true"><\/progress><span>0 of 1 done<\/span>/, 'the done bar (one student)');
   // The ⋯ menu holds today's row actions: due date, scores, student view, play, move down, unassign.
   assert.match(rows[0][2], /<summary class="btn btn-ghost shelf-more lib-more" aria-label="More for Sum Sprint"/);
-  for (const re of [new RegExp(`data-api="/api/class-lessons/${a1.id}" `), /id="lib-d-[^"]+" name="dueAt" type="date" value="2026-11-20"/, /📊 Scores/, /👀 Student view/, /▶ Play/,
+  for (const re of [new RegExp(`data-api="/api/class-lessons/${a1.id}" `), new RegExp(`id="lib-d-[^"]+" name="dueAt" type="date" value="${DUE}"`), /📊 Scores/, /👀 Student view/, /▶ Play/,
     new RegExp(`data-api="/api/class-lessons/${a1.id}/down"`), new RegExp(`data-api="/api/class-lessons/${a1.id}/delete"`)]) assert.match(rows[0][2], re);
   assert.doesNotMatch(rows[0][2], /\/up"/, 'the first row cannot move up');
   assert.doesNotMatch(p, /Drag to change the order/, 'no prose drag hint on phones');
@@ -117,7 +120,7 @@ test('My library: own collections (shared marked, each a drop target), New colle
     [`/class/${cls.id}?folder=${fun.id}`, 'Fun Games', '🤝 Shared with your school', fun.id],
     [`/class/${cls.id}?folder=${spare.id}`, 'Spare', '', spare.id],
     [`/class/${cls.id}?folder=${benF.id}`, 'Spelling warm-ups', 'by Ben Patel · read only', ''],
-    [`/class/${cls.id}?view=students`, 'Games students shared', 'Made by Ana 5C students', ''],
+    [`/class/${cls.id}?view=students`, 'Activities students shared', 'Made by Ana 5C students', ''],
     [`/class/${cls.id}?view=oomba`, 'Oomba activities', 'Browse every Oomba activity', ''],
     // The Story Library (routes/library.js), with the class kept for Assign.
     [`/read?class=${cls.id}`, 'Story Library', `${LIB.books().length} leveled picture books with questions. Assign one to a class.`, ''],
@@ -133,7 +136,8 @@ test('My library: own collections (shared marked, each a drop target), New colle
   assert.equal(old.status, 302); assert.equal(old.location, `/class/${cls.id}?view=library&type=games`);
   const games = lib((await as(ana)(old.location)).text);
   assert.equal(games.view, 'library'); assert.match(games.html, /Ana Maze/);
-  assert.match(games.html, /<a class="chip on" href="[^"]*type=games"[^>]*aria-current="true">Lessons<\/a>|<a class="chip on"[^>]*>Games<\/a>/);
+  // (the games chip says Activities: docs/decisions.md "Teachers say activities (30 Nov 2026)")
+  assert.match(games.html, /<a class="chip on" href="[^"]*type=games"[^>]*aria-current="true">Activities<\/a>/);
 });
 
 test('inside a collection: back link, name and meta, ⋯ folder menu, Assign all, Reorder, and a toggle that reflects the assigned state', async () => {
