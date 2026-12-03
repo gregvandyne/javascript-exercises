@@ -20995,3 +20995,14 @@ and offset) round the button and its shade together, as box-shadow layers with a
 puts the button's own styles back when focus leaves. Every page loads it (views/layout.js; the homepage's views/lp-shell.js, deferred) and every game frame inlines
 it after the SDK (services/frame.js), so games and the app match without editing hundreds of button styles. Buttons
 with no shade, no outline (their own focus style) or a negative offset are left alone. tests/unit/shade-ring.test.js.
+
+## Zero-downtime deploys: measuring the data (3 Dec 2026)
+PR 0 of docs/plans/zero-downtime-deploys.md: before choosing the Postgres size and timing the cutover we need to know
+how much there is. `node scripts/data-size.js` (server/services/data-size.js), run from the service's shell on Render,
+prints the disk's size and free space, each folder of the data folder (avatars, shots, dash-pictures, uploads,
+stories, tts, backups, move; anything else as "other") with its file count, bytes and biggest file, the database file
+and its -wal/-shm, and per table its rows and bytes (with its indexes, from SQLite's dbstat) plus the big columns
+(game_versions.html and the three BLOB columns). `--json` gives the same as JSON. Sizes and counts only: never a file
+name (file names are ids), a row or a value; table and column names come from our schema. The database is opened
+read-only, with no migrations, so it is safe while the site runs. A script, not an admin page: only someone with the
+service's shell can run it, and nothing about it is reachable from the web. tests/unit/data-size.test.js.
