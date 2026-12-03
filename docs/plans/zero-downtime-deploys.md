@@ -1,7 +1,22 @@
 # Zero-downtime deploys: move off the persistent disk
 
-Status: plan only, not started (3 Dec 2026). Scope: the full fix (Render Postgres plus object storage, no disk). The
+Status: decided by the owner on 3 Dec 2026 (section 0); not started. Scope: the full fix (Render Postgres plus object storage, no disk). The
 lighter "Oomba is updating" retry screen is covered only in section 10. Nothing here is built until the owner says go.
+
+
+## 0. Owner's decisions (3 Dec 2026)
+| # | Question | Decision |
+|---|---|---|
+| 1 | Cost | About +$26/mo production (Render Postgres Basic-1gb) and +$6/mo staging (Basic-256mb), R2 under $1 |
+| 2 | Storage provider | Cloudflare R2 |
+| 3 | Region | US: Render Oregon, R2 western North America |
+| 4 | Live handoff snapshot | Yes: a 10-minute, delete-on-resume `live_handoff` row, never backed up |
+| 5 | Cutover window | Saturday 06:00 to 07:00 US Pacific |
+| 6 | Seed safety scan | Keep it, moved to the pre-deploy step |
+
+Owner to-dos before the PRs that need them: create the Cloudflare account and R2 buckets (or let us do it with a token),
+sign Cloudflare's DPA (before any student file goes to R2, PR 1 in production), and approve creating the Render
+Postgres databases (PR 3 staging, PR 6 production).
 
 ## 1. Why we get 502s (evidence)
 
