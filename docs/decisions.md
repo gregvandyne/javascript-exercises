@@ -21123,3 +21123,9 @@ Oomba chat showing an unrelated "To assign “Atlas Quest”, first make your ow
 - Tests: tests/unit/companion-studio-start.test.js (the new conversation, its card and done card, the message sent
   once, the old conversation in the history; no chat without the Teacher plan; one version for a first pass that saves
   three times, a version per save afterwards), companion-activity-cards.test.js (the set-first answer said once).
+
+## The move export includes teachers' files and stories (3 Dec 2026)
+`scripts/export-data.js` (the one archive for moving hosts) packed the database, cover pictures, profile photos and
+Builder uploads, but not teachers' pictures, PDFs and Hub files (`dash-pictures/`) or stories (`stories/`), so a move
+would have lost them. The owner said they must go too; they do now. The AI voice cache (`tts/`) stays out: it is made
+again on demand. tests/unit/deploy.test.js checks all three.
