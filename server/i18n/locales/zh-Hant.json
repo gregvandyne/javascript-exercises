@@ -58,7 +58,12 @@
       "many": "你有幾個活動收到小幫手的新消息。<a href=\"{href}\">看看我的活動</a>",
       "manyForTeachers": "你有幾個活動收到 Builder 的新消息。<a href=\"{href}\">看看我的資料庫</a>"
     },
-    "shortPasswordGrownup": "密碼少於 {min} 個字元。請<a href=\"{href}\">改用較長的密碼</a>。"
+    "shortPasswordGrownup": "密碼少於 {min} 個字元。請<a href=\"{href}\">改用較長的密碼</a>。",
+    "updating": {
+      "bar": "Oomba 正在更新，馬上回來…",
+      "title": "Oomba 正在更新",
+      "text": "通常大約需要一分鐘。這個頁面會自動重新載入。"
+    }
   },
   "nav": {
     "stories": "故事",

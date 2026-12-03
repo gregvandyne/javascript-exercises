@@ -284,6 +284,14 @@ Keep two cheap pieces regardless: client websocket reconnect with backoff plus o
 with a small "reconnecting" toast (covers the overlap and edge hiccups), and `MAINTENANCE_MODE` for the cutover. A
 full-page "Oomba is updating" screen isn't needed once deploys are zero-downtime.
 
+**Built (3 Dec 2026)**, as the stopgap until then (docs/decisions.md "Deploys: the Oomba is updating screen (3 Dec
+2026)"): `public/js/updating.js` on every page shows "Oomba is updating. Back in a moment…" when a same-origin fetch gets
+the edge's 502/503/504 or a network error, polls `/health` with backoff, then hides it and retries a GET or HEAD once
+(never a POST/PUT/PATCH/DELETE); the app marks its own answers (`X-Oomba: app`) so maintenance mode is never taken for a
+deploy. `public/sw-updating.js` answers only page loads, network first, with the saved `/updating.html` (which reloads by
+itself) when the load fails. It has a kill switch (`KILL`/`SW_ON`). The bar stays after zero-downtime deploys as the
+edge-hiccup cover above; the full-page screen then simply never shows.
+
 ### Critical files
 `server/db.js`, `render.yaml`, `server/index.js`, `server/services/jobs.js`, `server/services/classlive-sessions.js`,
 `server/services/health.js`, `server/services/account-delete.js`, `scripts/entrypoint.sh`, `Dockerfile`.

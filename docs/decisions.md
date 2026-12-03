@@ -21391,3 +21391,66 @@ services/homeroom-live.js shareDeskOf, public/js/homeroom-shareview.js). Behind 
   only hers, nothing withheld in any answer; Stop sharing, Stop showing, Pause, End class; a team pad never) and
   tests/unit/homeroom-share-browser.test.js (the projector shows Ada's desk, then her pad with the stroke she drew,
   then the page she reads, then her activity's picture; look shows the same).
+
+## Deploys: the Oomba is updating screen (3 Dec 2026)
+
+Why: every deploy stops the one Render instance for about 80 to 100 s (docs/plans/zero-downtime-deploys.md section 1),
+and meanwhile Render's edge answers every request with its own 502 (sometimes 503 or 504). Teachers and students saw
+that raw page, and open pages just broke. The real fix (Postgres, no disk) is weeks away; the owner approved this
+stopgap. The server is not running during the outage, so nothing server-side can answer: it lives in the browser.
+
+What:
+- **Open pages** (`public/js/updating.js`, a classic script loaded on every page before its own scripts:
+  `server/views/layout.js` and the landing shell `server/views/lp-shell.js`). It wraps `window.fetch`: a same-origin
+  request that gets an outage answer (502, 503 or 504 the app did not send, or a network error; an abort is none) shows
+  a calm bar at the top, "Oomba is updating. Back in a moment…" (role=status), and polls `GET /health` after 1 s, 2 s,
+  4 s, then every 8 s until it answers 200, then hides the bar. One loop for any number of failures. A GET or HEAD is
+  sent once more after that, and its caller gets that answer (a caller waits at most 3 minutes, then gets the first
+  answer; its abort signal still works). POST, PUT, PATCH, DELETE and every other method are never sent again: the
+  caller gets the outage answer as before. Cross-origin requests pass through untouched, and game frames (another
+  origin, services/frame.js) never load it. Websockets are not touched (live-common.js and manip-room.js reconnect by
+  themselves). The bar's words are the site's t() (`layout.updating.bar`, every locale; en-GB reads as English), passed
+  on the script tag's `data-msg`, so the landing shell needs no client strings.
+- **"The app did not send"**: the app now marks every answer it sends with `X-Oomba: app` (server/app.js, with the
+  security headers). Without that, `MAINTENANCE_MODE`'s own 503 page (whose /health answers 200) would loop "updating"
+  and reload forever, and an API's own 502/503 (an AI provider down) would be sent twice. Only the edge's answers, which
+  have no app behind them, count as an outage.
+- **New page loads** (`public/sw-updating.js`, scope `/`, registered by updating.js after load). It answers GET
+  navigations only (`request.mode === 'navigate'`), network first, always: cookies, sign-in, redirects and every
+  signed-in page go to the network exactly as before. Only when that load throws (and the device is online: offline,
+  the browser's own page says it better) or gets an unmarked 502/503/504 does it answer with `/updating.html`, saved at
+  install, the one thing it ever caches. It never calls respondWith for anything else (files, APIs, form POSTs, frames)
+  and never stores any other answer. skipWaiting and clients.claim, so the first deploy after a visit is covered.
+  Automated browsers (`navigator.webdriver`) do not register it unless a test sets `window.__oombaUpdatingSW`, so the
+  test suites' request routing keeps seeing every page load.
+- **`/updating.html`** (`server/views/updating.js`): one self-contained page (inline style, the oomba wordmark inline,
+  one inline script allowed by its hash in the page's own CSP: `default-src 'none'`, `connect-src 'self'`), "Oomba is
+  updating" and "This usually takes about a minute. This page will reload by itself." It polls /health and reloads, which
+  goes through the worker to the network again and lands on the real page; the address bar never changes. It cannot ask
+  the server for words, so every locale's `layout.updating.title`/`.text` is inline, picked by the `lang` cookie, then
+  `navigator.languages`, then English; light or dark by the `theme` cookie or the device. Built once per boot from the
+  locale files; the worker names it by its content hash (`/updating.html?v=<hash>`, filled in when `/sw-updating.js`
+  is served), so a new page means a new worker and the saved copy is never stale.
+- Headers: `/sw-updating.js` is `no-cache, no-store` (and registered with `updateViaCache: 'none'`) so a change or the
+  kill switch reaches browsers on their next page load; `/updating.html` is `no-cache`, noindex. The site CSP needs no
+  change: it has no `worker-src`, so `script-src 'self'` allows the worker. `manifest.webmanifest` names no worker.
+
+Kill switch: in `public/sw-updating.js` set `KILL = true` and bump `VERSION`; browsers fetch the file without their cache
+on each check, install the new copy, which deletes its cache, unregisters itself and answers nothing. In
+`public/js/updating.js` set `SW_ON = false` too, so pages stop registering it (and unregister any left). The bar has no
+switch of its own: without the script tag it is gone.
+
+It stays after zero-downtime deploys: plan section 10 keeps "one retry of idempotent GETs on 502/503 with a small
+toast" as cover for the overlap and edge hiccups, which is this bar; the full-page screen then simply never shows.
+
+Not a game, activity or chat feature: the Builder and Oomba chat guidance do not mention deploys or outages (checked:
+nothing in `server/services/companion*.js`, `companion-actions/` or `server/builder/`), so no guidance changes.
+
+Tests: tests/unit/updating.test.js (which requests are retried and which never are, the backoff, the bar's show and hide
+with one loop, the app's own 503 passed through, cross-origin untouched, aborts and the 3-minute cap; the worker in a
+fake scope: only GET navigations, network first, the fallback only on 502/503/504 or a network error, offline, the kill
+switch; the served files' headers, CSP hash and every locale; the page's language choice; every page loads the script
+first). tests/unit/updating-browser.test.js runs Chromium behind a tiny stand-in for Render's edge that answers 502
+while "deploying": the bar shows on an open page and clears, the GET answers after, the POST was sent once, and a page
+load shows the updating page and comes back to the real page by itself; and the page in Hebrew, dark.
+tests/unit/companion-build-audit4-browser.test.js's failing build is now the app's own 502 (marked), as it meant.

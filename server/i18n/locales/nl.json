@@ -59,7 +59,12 @@
       "many": "De Bouwer heeft nieuws over een paar van je activiteiten. <a href=\"{href}\">Bekijk Mijn activiteiten</a>",
       "manyForTeachers": "De Bouwer heeft nieuws over een paar van je activiteiten. <a href=\"{href}\">Bekijk Mijn bibliotheek</a>"
     },
-    "shortPasswordGrownup": "Het wachtwoord is korter dan {min} tekens. <a href=\"{href}\">Kies een langer wachtwoord</a>."
+    "shortPasswordGrownup": "Het wachtwoord is korter dan {min} tekens. <a href=\"{href}\">Kies een langer wachtwoord</a>.",
+    "updating": {
+      "bar": "Oomba wordt bijgewerkt. Zo terug…",
+      "title": "Oomba wordt bijgewerkt",
+      "text": "Dit duurt meestal ongeveer een minuut. Deze pagina laadt vanzelf opnieuw."
+    }
   },
   "nav": {
     "stories": "Verhalen",

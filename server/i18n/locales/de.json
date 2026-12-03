@@ -59,7 +59,12 @@
       "many": "Der Baumeister hat Neuigkeiten zu einigen deiner Aktivitäten. <a href=\"{href}\">Zu „Meine Aktivitäten“</a>",
       "manyForTeachers": "Der Baumeister hat Neuigkeiten zu einigen Ihrer Aktivitäten. <a href=\"{href}\">Zu Meine Bibliothek</a>"
     },
-    "shortPasswordGrownup": "Ihr Passwort ist kürzer als {min} Zeichen. Bitte <a href=\"{href}\">wählen Sie ein längeres</a>."
+    "shortPasswordGrownup": "Ihr Passwort ist kürzer als {min} Zeichen. Bitte <a href=\"{href}\">wählen Sie ein längeres</a>.",
+    "updating": {
+      "bar": "Oomba wird aktualisiert. Gleich wieder da…",
+      "title": "Oomba wird aktualisiert",
+      "text": "Das dauert meist etwa eine Minute. Diese Seite lädt sich von selbst neu."
+    }
   },
   "nav": {
     "stories": "Geschichten",

@@ -432,6 +432,7 @@ ${nav}
 ${foot}
 <div class="toasts" role="status" aria-live="polite" id="toasts"></div>
 ${strings}
+<script src="/js/updating.js?v=${VERSION}" data-msg="${esc(t('layout.updating.bar'))}"></script>
 <script src="/sdk/shade-ring.js?v=${VERSION}"></script>
 <script type="module" src="/js/app.js?v=${VERSION}"></script>
 ${scripts.map(s => `<script type="module" src="${esc(s)}?v=${VERSION}"></script>`).join('\n')}
