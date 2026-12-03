@@ -1,12 +1,43 @@
 # Hub redesign: everything in the Teacher Area, activities in movable windows
 
-Status: plan only, not started (3 Dec 2026). Nothing here is built until the owner says go.
+Status: decided by the owner on 3 Dec 2026 (section 0); not started.
 
 Owner's request: "Instead of the desk, everything needs be added to the Teacher Area. There should be a tracker of what
 is currently assigned. If something is assigned to the class, it should be showing in the teacher area as a card. If a
 teacher clicks on the card, this should open directly in the hub as a screen that the teacher can expand, move,
 resize... Very similar to how a pdf works, it should be able to be fully manipulated with the ability to work through
 the activity right there in the built in screen."
+
+
+## 0. Owner's decisions (3 Dec 2026)
+These override anything below that differs.
+
+| # | Question | Decision |
+|---|---|---|
+| 1 | Where the Teacher Area lives | A teacher-only panel pinned at the top of the Hub, never shrinking with zoom |
+| 2 | The yellow band's name on the teacher's board | "Front board (the class sees this)"; students' wording unchanged |
+| 3 | My desk items | Become "Ready" cards in the Teacher Area |
+| 4 | The Assigned drawer | Retired; the rail's Assigned expands the Teacher Area |
+| 5 | Sort and filter | Fixed smart order, no chips, a search box past 12 cards |
+| 6 | Windows zoom with the board? | No: fixed screen size; board PDFs keep zooming and can Pop out |
+| 7 | Manipulatives, Figures and every other activity | **One behaviour for all.** Assigning puts the task, board or worksheet on the students' desks (and on the class's desk), and the teacher gets a window to teach from, like any other activity. No board takeover: "Start with my class" and Figures' "Show on my screen" as board takeovers are replaced by this. |
+| 8 | Show on class screen | **Only the Hub itself (or the Dashboard) goes on the class screen.** No per-window or per-item "Show on class screen"; a teacher zooms the Hub to show something. |
+| 9 | Window limits | 6 open, 3 running |
+| 10 | Remember layouts | Yes, per teacher per class, on the server |
+
+What decisions 7 and 8 change in this plan:
+- Section 2.3: no "Show on class screen" button in a window's title bar.
+- Section 2.4: Manipulatives tools and Figures worksheets open in a teaching window when assigned or tapped; the
+  "Start with my class" board takeover (`homeroom-classroom.js`, `homeroom-tools.js`) and the Figures board takeover
+  (`homeroom-figscreen.js`) are retired. Their student side becomes "on the desk", like other assignments: check what
+  the Manipulatives live room does today on every desk (controls in the dock, End) and keep its live features inside
+  the teacher's window.
+- `homeroom-present.js` and `homeroom-projector.js`: the projector shows the Hub (or the Dashboard) only.
+- These reverse earlier decisions ("Hub: Start with my class", "not a screen inside a screen") and CLAUDE.md's bullet
+  on teaching tools on the Hub's board, so the PRs must rewrite those bullets, `docs/decisions.md` (a new entry that
+  supersedes them), the chat's how-tos (`hub-tool-start` and the Figures ones) and the tests that pin the old behaviour.
+- Phase 4 grows by about 3 days (retire the takeovers, move the live room's controls into the window, projector
+  shows the Hub only): total about 26 dev days.
 
 ---
 
