@@ -1,15 +1,16 @@
 // Profile photos. A player with a real account can use a photo instead of their emoji.
 // - The browser shrinks and crops the photo to a 512px square JPEG; the server only accepts a JPEG of that size, removes
-//   every metadata segment (EXIF location, camera, XMP...) and keeps it in <dataDir>/avatars/<userId>.jpg.
+//   every metadata segment (EXIF location, camera, XMP...) and keeps it as avatars/<userId>.jpg (services/blobstore.js;
+//   on the disk, <dataDir>/avatars/<userId>.jpg).
 // - Every photo passes an AI safety check first (nothing unsafe, no private details such as name tags, school logos or
 //   addresses). Faces are allowed: it is a profile photo. Without the check (no API key, AI budget resting) photos wait.
 // - Who sees it: the player, their accepted friends, their classmates and teachers, and admins. Everyone else (strangers, visitors) sees the emoji,
 //   so a child's face is never public. /avatars/<id> decides per viewer.
 // - Admins can remove a photo; every change is audited.
-import fs from 'node:fs';
 import path from 'node:path';
 import { q, now, audit } from '../db.js';
 import { config } from '../config.js';
+import * as blob from './blobstore.js';
 import { anthropic } from '../builder/anthropic.js';
 import * as aiBudget from './ai-budget.js';
 import { sniff, stripJpeg } from '../builder/uploads.js';
@@ -19,7 +20,9 @@ import { classmates } from './schools.js';
 export const DIR = path.join(config.dataDir, 'avatars');
 export const MAX_BYTES = 600 * 1024;
 export const MAX_SIDE = 1024;
-export const fileFor = userId => path.join(DIR, `${String(userId).replace(/[^A-Za-z0-9_-]/g, '')}.jpg`);
+export const keyFor = userId => `avatars/${blob.part(userId)}.jpg`;
+/** The file on the disk backend (tests, and code still on the disk). */
+export const fileFor = userId => blob.localPath(keyFor(userId));
 
 export class PhotoError extends Error { constructor(code, status = 400) { super(code); this.code = code; this.status = status; } }
 
@@ -78,8 +81,7 @@ export async function savePhoto(user, bytes, { screen = screenPhoto } = {}) {
     audit(user.id, 'user.photo_refused', user.id, { verdict });
     throw new PhotoError(verdict === 'personal_info' ? 'personal_info' : 'unsafe', 422);
   }
-  fs.mkdirSync(DIR, { recursive: true });
-  fs.writeFileSync(fileFor(user.id), clean);
+  await blob.put(keyFor(user.id), clean, { type: 'image/jpeg' });
   const at = now();
   q.run('UPDATE users SET photo_at=? WHERE id=?', at, user.id);
   audit(user.id, 'user.photo', user.id, { bytes: clean.length });
@@ -88,7 +90,7 @@ export async function savePhoto(user, bytes, { screen = screenPhoto } = {}) {
 
 /** Remove a user's photo (the user, or an admin: by). */
 export function removePhoto(userId, by = userId) {
-  try { fs.unlinkSync(fileFor(userId)); } catch { /* already gone */ }
+  blob.discard(keyFor(userId));
   const r = q.run('UPDATE users SET photo_at=0 WHERE id=? AND photo_at>0', userId);
   if (r.changes) audit(by, by === userId ? 'user.photo_removed' : 'admin.photo_removed', userId, {});
   return r.changes > 0;

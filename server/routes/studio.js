@@ -55,7 +55,7 @@ import { previewUrl } from '../builder/tools.js';
 import { KIT2_WORLDS, KIT2_CHARACTERS, WORLD_IDS, kit2Of, worldById, heroFor, worldLook } from '../builder/kit2.js';
 import { ART2D_WORLDS, ART2D_ANIMALS } from '../builder/art2d.js';
 import { builderMicOn } from '../services/mic-games.js';
-import { saveUpload, getUpload, deleteUpload, readUploadBytes, listUploads, LIMITS, UploadError } from '../builder/uploads.js';
+import { saveUpload, getUpload, deleteUpload, readUpload, listUploads, LIMITS, UploadError } from '../builder/uploads.js';
 import { tEn } from '../i18n/index.js';
 import { familiesOn, isChildAccount, liveRowOf } from '../services/family.js';
 import { sharingOptions, shareDefault, shareableClasses, gameClassIds, removedClassIds } from '../services/schools.js';
@@ -674,11 +674,12 @@ router.post('/api/studio/:id/uploads', requireBuilder, rateLimit('studio-upload'
       throw e;
     }
   });
-router.get('/api/studio/:id/uploads/:uid', requireBuilder, (req, res) => {
+router.get('/api/studio/:id/uploads/:uid', requireBuilder, async (req, res) => {
   const g = loadEditable(req, res); if (!g) return;
   const u = getUpload(req.params.uid);
   if (!u || u.game_id !== g.id) return res.status(404).json({ error: req.t('errors.api.notFound') });
-  let bytes; try { bytes = readUploadBytes(u); } catch { return res.status(404).json({ error: req.t('errors.api.notFound') }); }
+  let bytes = null; try { bytes = await readUpload(u); } catch { /* unreadable: as gone */ }
+  if (!bytes) return res.status(404).json({ error: req.t('errors.api.notFound') });
   const mime = u.kind === 'text' ? 'text/plain; charset=utf-8' : u.mime; // never SVG or HTML
   res.set({
     'Content-Type': mime, 'Content-Disposition': `inline; filename="${encodeURIComponent(u.name)}"`, 'X-Content-Type-Options': 'nosniff',

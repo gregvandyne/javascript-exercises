@@ -1,6 +1,6 @@
 # Zero-downtime deploys: move off the persistent disk
 
-Status: decided by the owner on 3 Dec 2026 (section 0); not started. Scope: the full fix (Render Postgres plus object storage, no disk). The
+Status: decided by the owner on 3 Dec 2026 (section 0). PR 0 (`scripts/data-size.js`) and PR 1 (`server/services/blobstore.js`, disk by default; docs/decisions.md "Zero-downtime deploys: the blobstore") are built; production stays on the disk. Scope: the full fix (Render Postgres plus object storage, no disk). The
 lighter "Oomba is updating" retry screen is covered only in section 10. Nothing here is built until the owner says go.
 
 
@@ -218,7 +218,7 @@ Estimate: about 5,000 call sites; the codemod does about 80%; **12 to 15 dev day
 | # | PR | Days | Main risk |
 |---|---|---|---|
 | 0 | Measure `/data` and per-table sizes; owner decisions | 0.5 | None |
-| 1 | `blobstore.js` (disk + R2), six directories switched, deletion and export via blobstore, `files-to-r2.js`; ships on SQLite | 3 to 4 | A missed path; access-check regressions (tests per route) |
+| 1 | `blobstore.js` (disk + R2), six directories switched, deletion and export via blobstore, `files-to-r2.js`; ships on SQLite | 3 to 4 | A missed path; access-check regressions (tests per route). Built: synchronous callers and stories stay disk-only until PR 2 moves them to the async API |
 | 2 | Async `q`/`tx` with AsyncLocalStorage on SQLite, codemod, tests, race audit | 12 to 15 | Hidden read-modify-write races; unawaited promises (a check script) |
 | 3 | pg adapter, baseline schema, dialect fixes, dual-adapter CI | 6 to 8 | Case sensitivity, bigint parsing, GROUP BY |
 | 4 | Multi-instance readiness: advisory-lock jobs, recovery leases, DB rate limits, new `/health` (`SELECT 1` within 1 s + draining), `scripts/migrate.js`, preDeploy seed, live handoff | 5 to 7 | Double-run jobs; live resume edge cases |

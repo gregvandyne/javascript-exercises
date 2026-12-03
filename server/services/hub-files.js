@@ -18,7 +18,7 @@
 // otherwise, never an AI, never an outside viewer: the Hub draws PDFs with the self-hosted pdf.js, images as they are, and
 // Word files with the self-hosted docx-preview in a sandboxed frame (no scripts run). The owner keeps a file in My library
 // (kept); the files not kept are the newest UNKEPT_MAX, older ones go.
-import fs from 'node:fs';
+import * as blob from './blobstore.js';
 import { q, now, uid, audit } from '../db.js';
 import * as D from './dash.js';
 import * as H from './homeroom.js';
@@ -89,7 +89,7 @@ export function cleanTitle(name) {
 const MIME = { pdf: 'application/pdf', docx: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' };
 /** The type a stored file is served as (an image's own, from its bytes again). */
 export function mimeOf(pic) {
-  if (pic.kind === 'image') { try { const fd = fs.openSync(D.hubFile(pic.id), 'r'); const buf = Buffer.alloc(16); fs.readSync(fd, buf, 0, 16, 0); fs.closeSync(fd); for (const [m, is] of IMAGE_SIGS) if (is(buf)) return m; } catch { /* gone */ } return 'application/octet-stream'; }
+  if (pic.kind === 'image') { try { const buf = blob.getSync(D.hubKey(pic.id), { first: 16 }); if (buf) for (const [m, is] of IMAGE_SIGS) if (is(buf)) return m; } catch { /* gone */ } return 'application/octet-stream'; }
   return MIME[pic.kind] || 'application/octet-stream';
 }
 /** May this person open the Hub here as its teacher (the class's own teachers, as the Hub page itself)? */
@@ -104,8 +104,7 @@ export function saveFile(u, c, bytes, name = '') {
   const s = sniff(bytes);
   if (s.code) return fail(s.code);
   const id = uid(16), title = cleanTitle(name) || s.kind.toUpperCase();
-  fs.mkdirSync(D.PIC_DIR(), { recursive: true });
-  fs.writeFileSync(D.hubFile(id), bytes);
+  blob.putSync(D.hubKey(id), bytes);
   q.run("INSERT INTO dash_pictures(id, owner_id, class_id, bytes, created_at, use, title, kind, kept) VALUES (?,?,?,?,?,'hub',?,?,0)", id, u.id, c.id, bytes.length, now(), title, s.kind);
   // the files not kept: the newest UNKEPT_MAX (never the one on the class screen now)
   const shown = (presentOf(c.id) || {}).file || '';
