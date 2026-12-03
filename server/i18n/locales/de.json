@@ -7418,7 +7418,10 @@
       "closed": "{title} geschlossen.",
       "fullOn": "{title} ist im Vollbild. Esc oder Vollbild beenden holt es zurück.",
       "fullOff": "{title} ist wieder in seinem Fenster.",
-      "showWin": "{title} zeigen"
+      "showWin": "{title} zeigen",
+      "badgePreview": "Vorschau: Nichts wird gespeichert",
+      "badgeStudent": "Als Schüler",
+      "asStudent": "Als Schüler ansehen"
     }
   },
   "favorites": {

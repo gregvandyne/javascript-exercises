@@ -7418,7 +7418,10 @@
       "closed": "{title} fechada.",
       "fullOn": "{title} está em tela cheia. Esc ou Sair da tela cheia a traz de volta.",
       "fullOff": "{title} voltou à janela.",
-      "showWin": "Mostrar {title}"
+      "showWin": "Mostrar {title}",
+      "badgePreview": "Prévia: nada é salvo",
+      "badgeStudent": "Como aluno",
+      "asStudent": "Ver como aluno"
     }
   },
   "favorites": {

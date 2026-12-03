@@ -8367,7 +8367,10 @@
       "closed": "{title} closed.",
       "fullOn": "{title} is full screen. Esc or Exit full screen brings it back.",
       "fullOff": "{title} is back in its window.",
-      "showWin": "Show {title}"
+      "showWin": "Show {title}",
+      "badgePreview": "Preview: nothing is saved",
+      "badgeStudent": "As a student",
+      "asStudent": "See it as a student"
     }
   },
   "favorites": {

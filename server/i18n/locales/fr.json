@@ -7417,7 +7417,10 @@
       "closed": "{title} fermée.",
       "fullOn": "{title} est en plein écran. Échap ou Quitter le plein écran la ramène.",
       "fullOff": "{title} est de retour dans sa fenêtre.",
-      "showWin": "Afficher {title}"
+      "showWin": "Afficher {title}",
+      "badgePreview": "Aperçu : rien n’est enregistré",
+      "badgeStudent": "Comme un élève",
+      "asStudent": "Voir comme un élève"
     }
   },
   "favorites": {

@@ -7418,7 +7418,10 @@
       "closed": "أُغلقت {title}.",
       "fullOn": "{title} في وضع ملء الشاشة. Esc أو الخروج من ملء الشاشة يعيدها.",
       "fullOff": "عادت {title} إلى نافذتها.",
-      "showWin": "إظهار {title}"
+      "showWin": "إظهار {title}",
+      "badgePreview": "معاينة: لا يُحفظ شيء",
+      "badgeStudent": "كطالب",
+      "asStudent": "اعرضه كطالب"
     }
   },
   "favorites": {

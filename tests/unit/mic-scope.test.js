@@ -130,6 +130,8 @@ test('nothing else grants the microphone: no iframe allow names it, SANDBOX is u
     // The one exception: the Hub's game layer passes the microphone on to the same-site play page it shows, so a quiet
     // game opened with Show on my screen can listen on its own play page (docs/decisions.md "Hub: the quiet games on my
     // screen (1 Dec 2026)"); never to another origin (no `microphone *`), and the game frame inside keeps microphone=().
+    // (HUB_WINDOWS: its game windows use the same one attribute, docs/decisions.md "Hub: games, quiet games and live in
+    // windows (3 Dec 2026)")
     if (f === 'public/js/homeroom-player.js') {
       const allows = [...s.matchAll(/allow="([^"]*)"/g)].map(m => m[1]).filter(a => /microphone/.test(a));
       assert.deepEqual(allows, ['fullscreen; autoplay; microphone'], `${f}: only the game layer, same origin only`);

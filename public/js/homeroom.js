@@ -1627,6 +1627,9 @@ function back() {
 // A game from My desk, played over the board (public/js/homeroom-player.js): the board stays as it is underneath.
 const PL = gamePlayer({
   host: $('hr-stage') || board?.parentElement, path: `/class/${encodeURIComponent(D.classId)}/hub`, back: th('playBack'),
+  // (HUB_WINDOWS: in Hub windows instead of the layer; an activity is a preview that never saves, or As a student)
+  wins: D.hubWindows ? () => wins() : null, classId: D.classId,
+  win: D.hubWindows ? (k => ({ preview: k('badgePreview'), student: k('badgeStudent'), asStudent: k('asStudent') }))(k => t(`js.hub-windows.${k}`)) : null,
   // (a Manipulatives tool opens its own page, the same tool, in the layer: docs/decisions.md "Homeroom: watching desks
   // and the full catalog"; a desk's look opens that tool's live room as its host the same way: lk:<session>)
   find: id => {
@@ -1635,9 +1638,10 @@ const PL = gamePlayer({
     // (docs/decisions.md "Hub: the quiet games on my screen")
     if (/^quiet:[a-z0-9-]{1,40}$/.test(id)) { const c = document.querySelector(`[data-hrquiet="${id.slice(6)}"]`); return { href: `/play/${id.slice(6)}`, title: c ? c.querySelector('.hr-itemt')?.textContent || '' : '', icon: (c && c.dataset.icon) || '🤫' }; }
     // a game's door (Atlas Quest's Live games card: Play, Host live, Build a lesson), opened to try, never assigned
-    if (/^door:[a-z0-9-]{1,40}$/.test(id)) { const c = document.querySelector(`[data-hrdoor="${id.slice(5)}"]`); return c ? { href: `/play/${id.slice(5)}`, title: c.querySelector('.hr-itemt')?.textContent || '', icon: c.dataset.icon || '🎮', badge: th('my.previewNote') } : null; }
+    // (try: in a window, a preview that never saves, with As a student)
+    if (/^door:[a-z0-9-]{1,40}$/.test(id)) { const c = document.querySelector(`[data-hrdoor="${id.slice(5)}"]`); return c ? { href: `/play/${id.slice(5)}`, title: c.querySelector('.hr-itemt')?.textContent || '', icon: c.dataset.icon || '🎮', badge: th('my.previewNote'), try: true } : null; }
     // (a card from My desk is a preview: nothing is assigned or saved, and the bar says so)
-    const x = stagedById(id); return x && x.href && (!x.tool || x.manip) ? { href: x.href, title: x.title, icon: x.icon, ...(x.tool ? {} : { badge: th('my.previewNote') }) } : null;
+    const x = stagedById(id); return x && x.href && (!x.tool || x.manip) ? { href: x.href, title: x.title, icon: x.icon, ...(x.tool ? {} : { badge: th('my.previewNote'), try: true }) } : null;
   },
   away: () => H.away,
   // the door's Host live: this class's live layer (public/js/homeroom-livegame.js), the class already chosen
@@ -1678,6 +1682,11 @@ let PLAN = null, TOUR = null, HUB = null, AS = null, CR = null, FS = null, HFI =
 // Hub windows (public/js/hub-windows.js; docs/decisions.md "Hub: windows (3 Dec 2026)"): only while HUB_WINDOWS is on
 // for this teacher (D.hubWindows); off, it is never loaded and nothing below changes.
 let WIN = null;
+/** The windows once loaded (a promise of them, or of null), only while HUB_WINDOWS is on: games, quiet games and live
+ *  games open in them too (homeroom-player.js, homeroom-livegame.js; docs/decisions.md "Hub: games, quiet games and live
+ *  in windows (3 Dec 2026)"). */
+let winReady = null;
+const wins = D.hubWindows ? () => winReady || Promise.resolve(null) : null;
 /** An event from inside a Hub window: the board's own clicks and keys leave it alone. */
 const inWin = e => !!(WIN && e.target && e.target.closest && e.target.closest('.hw-win'));
 /** The dock's Look: who is at their desk now, a tap looks at their screen (homeroom-live.js look(); the student's
@@ -1729,7 +1738,7 @@ function start() {
     // reads its files again once one is added (public/js/homeroom-use.js listens)
     // files on the board (public/js/homeroom-boardfiles.js): placed where dropped or in view, moved, resized, zoomed and
     // paged there; Open big is the file viewer (homeroom-files.js)
-    if (D.hubWindows) import('/js/hub-windows.js').then(m => { WIN = m.hubWindows({ stage: $('hr-stage'), dock: () => $('hr-dock'), onDock: () => renderDock() }); }).catch(() => { /* Open big stays the viewer over the board */ });
+    if (D.hubWindows) winReady = import('/js/hub-windows.js').then(m => (WIN = m.hubWindows({ stage: $('hr-stage'), dock: () => $('hr-dock'), onDock: () => renderDock() }))).catch(() => null);   // (failed: Open big stays the viewer, games the layer)
     BF = boardFiles({ board, view: () => H.view, toWorld, size, free: freeBox, classId: D.classId, items: D.boardFiles || [], present: D.present && D.present.file ? D.present : null,
       focus: r => { const s = size(), z = Math.min(Z_MAX, Math.max(0.05, Math.min(s.w / (r.w + 80), s.h / (r.h + 80)))); H.view = { x: s.w / 2 - (r.x + r.w / 2) * z, y: s.h / 2 - (r.y + r.h / 2) * z, z }; applyView(); },
       // (HUB_WINDOWS: in a Hub window instead, public/js/homeroom-files.js fileWindow)
@@ -1787,7 +1796,9 @@ function start() {
   document.addEventListener('copy', clip(e => ed.onCopy(e, false))); document.addEventListener('cut', clip(e => ed.onCopy(e, true))); document.addEventListener('paste', clip(e => ed.onPaste(e)));
   // The minimap sits outside the board: a press on it moves the view there.
   $('hr-mini').addEventListener('pointerdown', e => { if (!e.target.closest('.rm-mini')) return; const p = miniPoint(e, world()), s = size(); H.view.x = s.w / 2 - p.x * H.view.z; H.view.y = s.h / 2 - p.y * H.view.z; applyView(); });
-  if (D.hostLive && !AIDE) LGH = liveHost({ classId: D.classId, stage: $('hr-stage') || board.parentElement, slot: () => document.getElementById('hr-plan'), desks: () => [...worldEl.querySelectorAll('.hr-desk[data-sid]')], away: () => H.away, closeMenu: () => { if (H.menuOpen) { H.menuOpen = false; renderMenu(); } } });
+  if (D.hostLive && !AIDE) LGH = liveHost({ classId: D.classId, stage: $('hr-stage') || board.parentElement, slot: () => document.getElementById('hr-plan'), desks: () => [...worldEl.querySelectorAll('.hr-desk[data-sid]')], away: () => H.away, closeMenu: () => { if (H.menuOpen) { H.menuOpen = false; renderMenu(); } },
+    // (HUB_WINDOWS: the live game in a Hub window; Minimize puts it in the dock instead of the pill)
+    wins });
   // Live games start in the Hub (docs/decisions.md "Live games start in the Hub"): /live elsewhere on the site comes here
   // as ?live=<what was picked>; the layer opens with it preselected (or the game running now), and the address forgets it.
   let liveAsked = false;

@@ -47,8 +47,9 @@ const FOCUSABLE = 'button:not([disabled]), [href], input:not([disabled]), select
  * o: { key (one window per key: opening it again brings that one forward), title, icon (text) or iconHtml, badge,
  *      frame (true: it runs a frame, counted in the 3 running), mount(body, win) (fills the window's body),
  *      onResize(win) (its size changed: after a drag, a snap, full screen...), onClose(win), pause(win), resume(win),
- *      onAgain(win) (opened again while open), opener (focus returns there; default: what had focus) }
- * win: { id, el, body, close(), minimize(), show(), setTitle(s), setBadge(s), open() }
+ *      onAgain(win) (opened again while open), opener (focus returns there; default: what had focus),
+ *      beforeClose(win) (Close from its bar or menu: false, or a promise of false, keeps it open; win.close() never asks) }
+ * win: { id, el, body, close(), minimize(), show(), setTitle(s), setBadge(s), open(), minimized() }
  */
 export function hubWindows(ctx) {
   const stage = ctx.stage;
@@ -303,7 +304,8 @@ export function hubWindows(ctx) {
   function act(w, k, from) {
     if (k === 'menu') { const m = w.el.querySelector('.hw-menu'); menu(w, m.hidden, { focus: from === 'key' }); return; }
     menu(w, false);
-    if (k === 'close') close(w);
+    // (Close from the window's own bar or menu: its content may ask first, as a game with a set under way does)
+    if (k === 'close') { if (w.o.beforeClose) Promise.resolve().then(() => w.o.beforeClose(w.api)).then(ok => { if (ok !== false) close(w); }, () => close(w)); else close(w); }
     else if (k === 'min') minimize(w);
     else if (k === 'max') toggleMax(w);
     else if (k === 'full') { if (w.full) fullOff(w); else fullOn(w); }
@@ -422,8 +424,8 @@ export function hubWindows(ctx) {
     if (phone()) w.state = 'max';
     w.api = {
       id, el, body: w.body,
-      close: () => close(w), minimize: () => minimize(w), show: () => show(w), open: () => W.has(id),
-      setTitle: s => { w.o.title = s; el.querySelector('.hw-title').textContent = s; dock(); },
+      close: () => close(w), minimize: () => minimize(w), show: () => show(w), open: () => W.has(id), minimized: () => w.minimized,
+      setTitle: s => { if (w.o.title === s) return; w.o.title = s; el.querySelector('.hw-title').textContent = s; dock(); },
       setBadge: s => { const bd = el.querySelector('.hw-badge'); bd.textContent = s || ''; bd.hidden = !s; },
     };
     W.set(id, w);

@@ -91,3 +91,12 @@ body.hw-fullpage .hw-win:not(.hw-cssfull){visibility:hidden}
 .hw-body .hr-fvbody{padding:10px 12px}
 .hw-body .hr-fwfoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 10px}
 .hw-body .hr-fvbox:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+
+/* a game, a quiet game or the live game in a window (public/js/homeroom-player.js, homeroom-livegame.js): a row of its
+   own tools above the frame (As a student; the live game's count, Share and End), then the frame */
+.hw-tools{flex:none;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;min-height:44px;padding:4px 8px;border-bottom:1px solid var(--line);background:var(--card)}
+.hw-tools .btn{min-height:36px}
+.hw-asstudent[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent-press);color:var(--accent-ink)}
+.hw-body .hr-lgsharebox{top:52px}
+/* (the live game's row before a game runs: nothing in it, so no row) */
+.hr-lgtools:has(.hr-lgcount:empty):not(:has(button:not([hidden]))){display:none}

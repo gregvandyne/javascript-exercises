@@ -7417,7 +7417,10 @@
       "closed": "已關閉 {title}。",
       "fullOn": "{title} 已是全螢幕。按 Esc 或「結束全螢幕」即可返回。",
       "fullOff": "{title} 已回到視窗中。",
-      "showWin": "顯示 {title}"
+      "showWin": "顯示 {title}",
+      "badgePreview": "預覽：不會儲存任何內容",
+      "badgeStudent": "以學生身分",
+      "asStudent": "以學生身分查看"
     }
   },
   "favorites": {

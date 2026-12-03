@@ -7418,7 +7418,10 @@
       "closed": "{title} chiusa.",
       "fullOn": "{title} è a schermo intero. Esc o Esci da schermo intero la riporta indietro.",
       "fullOff": "{title} è di nuovo nella sua finestra.",
-      "showWin": "Mostra {title}"
+      "showWin": "Mostra {title}",
+      "badgePreview": "Anteprima: non viene salvato nulla",
+      "badgeStudent": "Come studente",
+      "asStudent": "Vedi come studente"
     }
   },
   "favorites": {
