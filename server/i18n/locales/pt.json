@@ -1379,7 +1379,8 @@
       "def": "Definição",
       "fronts": "{title}: frentes",
       "backs": "{title}: versos",
-      "how": "Imprima frente e verso (virando pela borda longa) e recorte nas linhas tracejadas. Cada verso fica atrás da sua frente."
+      "how": "Imprima frente e verso, virando pela borda longa, em tamanho real (100%, não Ajustar à página). Depois recorte nas linhas tracejadas: cada verso fica atrás da sua frente.",
+      "sheet": "Folha {i} de {n}"
     },
     "loading": "Carregando {title}…"
   },

@@ -1379,7 +1379,8 @@
       "def": "Definition",
       "fronts": "{title}: fronts",
       "backs": "{title}: backs",
-      "how": "Print on both sides (flip on the long edge), then cut along the dashed lines. Each back lands behind its front."
+      "how": "Print on both sides, flip on long edge, at actual size (100%, not Fit to page). Then cut along the dashed lines: each back lands behind its own front.",
+      "sheet": "Sheet {i} of {n}"
     },
     "loading": "Loading {title}…"
   },

@@ -109,8 +109,8 @@ test('the starter library: every set is original, saves as it is, and covers K-8
 test('the starter library: cards are words, never an emoji (docs/decisions.md "Flashcards: sight words from current research")', () => {
   const EMO = /\p{Extended_Pictographic}|\p{Regional_Indicator}|\u{FE0F}|\u{20E3}/u;
   for (const x of LIB) for (const c of x.c) {
-    assert.equal(c.length, 2, `${x.id} ${c[0]}: a term and a definition, nothing else`);
-    assert.ok(!EMO.test(c[0]) && !EMO.test(c[1]), `${x.id} ${c[0]}: no emoji`);
+    assert.ok(c.length === 2 || (c.length === 5 && c[2] === '' && c[3] === '' && c[4]), `${x.id} ${c[0]}: a term and a definition, and perhaps a note under the term; no picture`);
+    assert.ok(!EMO.test(c[0]) && !EMO.test(c[1]) && !EMO.test(c[4] || ''), `${x.id} ${c[0]}: no emoji`);
   }
   // the page shows only our own pictures: an old set's emoji is never drawn, and the editor has no emoji picker
   assert.match(HTML, /function picEl\(v, alt, setId, editing\) \{\n\s+if \(!isImg\(v\)\) return null;/);
@@ -129,20 +129,28 @@ test('sight words: high-frequency words by phonics pattern, and heart words with
     assert.equal(x.s, 'words'); assert.equal(x.a, 't', `${x.id}: the student reads the back and spells the word`);
     assert.ok(x.c.length >= 2 && x.c.length <= 50, x.id);
     assert.ok(G.cleanFlashItems([{ t: x.t, c: x.c, a: x.a }]), x.id);
-    for (const [w, d] of x.c) {
+    // docs/decisions.md "Flashcards: sounds on the word side, double-sided print (3 Dec 2026)": the sounds, the heart part
+    // and a pattern tip are the card's note on the word side; the back is only the sentence with its blank
+    for (const card of x.c) {
+      const [w, sentence, , , note] = card;
       assert.match(w, /^(I|[a-z]+)$/, `${x.id}: one word`);
       assert.ok(!seen.has(w), `${w} is taught once (also in ${seen.get(w)})`); seen.set(w, x.id);
-      assert.ok(d.length <= 90, `${w}: the back fits a Match tile`);
-      const [sentence, rest] = d.split(' Sounds: ');
-      assert.ok(rest, `${w}: the back gives the word's sounds`);
+      assert.ok(sentence.length <= 60, `${w}: the back fits a Match tile`);
+      assert.doesNotMatch(sentence, /sounds?:|heart parts?:|\/|says/i, `${w}: the back is the sentence alone`);
       assert.equal(sentence.split('___').length, 2, `${w}: one blank in the sentence`);
       assert.ok(!new RegExp(`\\b${w}\\b`, 'i').test(sentence.replace('___', '')), `${w}: the sentence never gives the word away`);
-      assert.match(rest, /^(\/[a-zāēīōū]+\/ ?)+\./, `${w}: sounds in slashes`);
-      // every spelling the back names ("ai says", "e is silent", "ck says") is in the word
-      for (const m of d.matchAll(/\b([a-z]+) (?:says|is silent)\b/g)) assert.ok(w.toLowerCase().includes(m[1]), `${w}: "${m[1]}" is in the word`);
-      if (x.id.startsWith('heart-')) assert.match(d, /Heart parts?: /, `${w}: its heart part`);
-      else assert.doesNotMatch(d, /Heart part/, `${w}: decodable, sounded out`);
+      assert.ok(note && note.length <= G.FLASH.note, `${w}: the word side's note`);
+      assert.match(note, /^Sounds: (\/[a-zāēīōū]+\/ ?)+\./, `${w}: the note starts with the word's sounds in slashes`);
+      assert.equal(C.noteOf(card), note);
+      // every spelling the note names ("ai says", "e is silent", "ck says") is in the word
+      for (const m of note.matchAll(/\b([a-z]+) (?:says|is silent)\b/g)) assert.ok(w.toLowerCase().includes(m[1]), `${w}: "${m[1]}" is in the word`);
+      if (x.id.startsWith('heart-')) assert.match(note, /Heart parts?: /, `${w}: its heart part`);
+      else assert.doesNotMatch(note, /Heart part/, `${w}: decodable, sounded out`);
+      // the note is never an answer: not the term, not in the check, not a choice
+      assert.equal(C.sideOf(card, 't'), w); assert.equal(C.check(w, C.sideOf(card, 't')), 'right'); assert.equal(C.check(note, C.sideOf(card, 't')), 'wrong');
     }
+    for (const o of C.choices(x.c, 0, 't', 4, C.rng(3))) assert.doesNotMatch(o.text, /Sounds/, `${x.id}: a choice is the word alone`);
+    assert.ok(C.testOf(x.c, { n: x.c.length, side: 't', kinds: ['tf'] }, C.rng(5)).every(q => !/Sounds/.test(q.shown)), `${x.id}: true or false shows the word alone`);
   }
 });
 
@@ -246,6 +254,74 @@ test('print: cut-out cards (fronts then backs, each row swapped for double-sided
   for (const bad of [{ c: [['a', 'damn shit'], ['b', 'c']] }, { c: CARDS, key: true }, { c: CARDS, as: 'poster' }, { c: CARDS, html: '<b>' }, { c: [['<script>', 'x'], ['b', 'c']], set: 'nope' }])
     assert.equal(PR.cleanFlashPrintDoc(bad).ok, false, JSON.stringify(bad));
   assert.doesNotMatch(PR.flashPrintHtml(PR.cleanFlashPrintDoc({ c: [['<b>x', 'y&z'], ['b', 'c']] }).doc, { t: k => k }), /<b>x/, 'escaped');
+});
+
+test('print: whole cards on fixed sheets of 8, fronts then mirrored backs, exactly ceil(n / 8) * 2 pages; long words get a smaller size; the note on the front only', () => {
+  const card = (i, extra = {}) => [`w${i}`, extra.long ? 'd'.repeat(150) + i : `def ${i}`, '', '', extra.note ? `Sounds: /w/ /${i}/.` : ''];
+  for (const n of [2, 8, 9, 12, 50]) {
+    const r = PR.cleanFlashPrintDoc({ t: 'Set', c: Array.from({ length: n }, (_, i) => card(i, { note: i % 2, long: i % 5 === 0 })), as: 'cards' });
+    assert.ok(r.ok, `${n} cards`);
+    const h = PR.flashPrintHtml(r.doc, { t: k => k });
+    const pages = h.split('<section class="cwp-page ').slice(1);
+    assert.equal(pages.length, Math.ceil(n / 8) * 2, `${n} cards: a page of fronts and a page of backs per sheet`);
+    pages.forEach((p, k) => {
+      assert.match(p, k % 2 ? /^fcp-cards fcp-backs/ : /^fcp-cards fcp-fronts/, 'fronts and backs alternate');
+      assert.equal((p.match(/class="fcp-card /g) || []).length, 8, 'every sheet is the full grid of 8 cells (empty ones on the last)');
+    });
+    const cells = p => p.split('class="fcp-card ').slice(1);
+    for (let i = 0; i < n; i++) {
+      const s = Math.floor(i / 8), k = i % 8;
+      const f = cells(pages[2 * s]), b = cells(pages[2 * s + 1]);
+      const fi = f.findIndex(x => x.includes(`>w${i}<`)), bi = b.findIndex(x => x.includes(i % 5 === 0 ? `${'d'.repeat(150)}${i}<` : `>def ${i}<`));
+      assert.equal(fi, k, `card ${i}: its front in reading order`);
+      assert.equal(bi, Math.floor(k / 2) * 2 + (1 - (k % 2)), `card ${i}: its back in the mirrored cell of the same row`);
+      assert.equal(pages.filter(p => p.includes(`>w${i}<`)).length, 1, `card ${i}: on one page only`);
+      if (i % 2) { assert.match(f[fi], /class="fcp-note"/); assert.doesNotMatch(b[bi], /fcp-note|Sounds/, 'the note never on the back'); }
+    }
+  }
+  // the order: mirrored rows, and right to left in a right-to-left language
+  assert.deepEqual(PR.sheetOrder(5), { front: [0, 1, 2, 3, 4, null, null, null], back: [1, 0, 3, 2, null, 4, null, null] });
+  assert.deepEqual(PR.sheetOrder(3, { rtl: true }).front.slice(0, 4), [1, 0, null, 2]);
+  assert.deepEqual(PR.sheetOrder(3, { rtl: true }).back.slice(0, 4), [0, 1, 2, null]);
+  // long words shrink: a size class by length
+  assert.equal(PR.fitClass('cat', [12, 24, 40]), 'fcp-f1'); assert.equal(PR.fitClass('x'.repeat(30), [12, 24, 40]), 'fcp-f3'); assert.equal(PR.fitClass('x'.repeat(60), [12, 24, 40]), 'fcp-f4');
+  // a run of sounds never breaks; the words around it may
+  assert.equal(PR.noteHtml('Sounds: /w/ /u/ /n/. Heart part: o says /wu/, e is silent.'), '<span class="fcp-note" dir="auto"><span class="fcp-nw">Sounds: /w/ /u/ /n/.</span> Heart part: o says <span class="fcp-nw">/wu/,</span> e is silent.</span>');
+  assert.equal(PR.noteHtml('<b>/a/</b>'), '<span class="fcp-note" dir="auto">&lt;b&gt;<span class="fcp-nw">/a/</span>&lt;/b&gt;</span>', 'escaped');
+  // the page's own grouping (FlashCore.noteRuns) is the same
+  assert.deepEqual(plain(C.noteRuns('Sounds: /w/ /u/ /n/. Heart part: o says /wu/, e is silent.').filter(x => x.keep).map(x => x.text)), ['Sounds: /w/ /u/ /n/.', '/wu/,']);
+  // the study sheet: the note under its term
+  const list = PR.flashPrintHtml(PR.cleanFlashPrintDoc({ t: 'S', c: [card(1, { note: 1 }), card(2)], as: 'list' }).doc, { t: k => k });
+  assert.match(list, /<b>w1<\/b><span class="fcp-note fcp-lnote" dir="auto"><span class="fcp-nw">Sounds: \/w\/ \/1\/\.<\/span><\/span>/);
+  // a ready-made sight-word set prints its sounds on the fronts, its sentences alone on the backs
+  const sw = LIB.find(x => x.id === 'sight-short-oue');
+  const swPages = PR.flashPrintHtml(PR.cleanFlashPrintDoc({ t: sw.t, c: sw.c, as: 'cards' }).doc, { t: k => k }).split('<section ').slice(1);
+  const fronts = swPages.filter(p => p.includes('fcp-fronts')).join(''), backs = swPages.filter(p => p.includes('fcp-backs')).join('');
+  assert.match(fronts, /<span class="fcp-nw">Sounds: \/g\/ \/o\/ \/t\/\.<\/span>/); assert.doesNotMatch(backs, /Sounds/); assert.match(backs, /She ___ a new hat\./);
+  // the CSS: fixed cells, a named page with equal side margins, a fixed page height that fits A4 and US Letter
+  const css = fs.readFileSync(path.join(ROOT, 'public/css/app.css'), 'utf8');
+  assert.match(css, /@page fcp-cards\{margin:10mm 10mm 8mm\}/); assert.match(css, /\.fcp-cards\{page:fcp-cards;height:252mm;overflow:hidden/);
+  assert.match(css, /grid-template-columns:repeat\(2,90mm\);grid-template-rows:repeat\(4,55mm\)/);
+  assert.ok(10 + 252 + 8 <= 279.4, 'a page fits US Letter (the shorter paper)');
+});
+
+test('a card\'s note under its term (cleanFlashItems): optional, through the text filter, capped; old sets unchanged; never an answer', () => {
+  const sw = [['got', 'She ___ a new hat.', '', '', 'Sounds: /g/ /o/ /t/.'], ['not', 'I am ___ sad.']];
+  assert.deepEqual(G.cleanFlashItems([{ t: '', c: sw }])[0].c, [['got', 'She ___ a new hat.', '', '', 'Sounds: /g/ /o/ /t/.'], ['not', 'I am ___ sad.', '']]);
+  assert.deepEqual(G.cleanFlashItems([{ t: '', c: [['a', 'b', '', '', '  Sounds:\n /a/  '], ['c', 'd']] }])[0].c[0], ['a', 'b', '', '', 'Sounds: /a/'], 'spaces tidied');
+  assert.deepEqual(G.cleanFlashItems([{ t: '', c: [['a', 'b', '', '', '   '], ['c', 'd']] }])[0].c[0], ['a', 'b', ''], 'an empty note is left off');
+  assert.deepEqual(G.cleanFlashItems([{ t: '', c: [['a', 'b'], ['c', 'd', '']] }])[0].c, [['a', 'b', ''], ['c', 'd', '']], 'an old set saves as it did');
+  assert.ok(G.cleanFlashItems([{ t: '', c: [['a', 'b', '', '', 'n'.repeat(G.FLASH.note)], ['c', 'd']] }]));
+  for (const bad of ['n'.repeat(G.FLASH.note + 1), 'shit', 'call me at 555-123-4567', 'www.example.com', 7, null])
+    assert.equal(G.cleanFlashItems([{ t: '', c: [['a', 'b', '', '', bad], ['c', 'd']] }]), null, String(bad));
+  assert.equal(PR.cleanFlashPrintDoc({ c: [['a', 'b', '', '', 'damn shit'], ['c', 'd']] }).ok, false, 'print filters the note too');
+  // never part of an answer: the typed check, choices and a test's sides are the term and the definition alone
+  assert.equal(C.sideOf(sw[0], 't'), 'got'); assert.equal(C.noteOf(sw[0]), 'Sounds: /g/ /o/ /t/.'); assert.equal(C.noteOf(sw[1]), '');
+  assert.equal(C.mark(sw, { i: 0, kind: 'written' }, 'got', 't'), true);
+  assert.equal(C.mark(sw, { i: 0, kind: 'written' }, 'got Sounds: /g/ /o/ /t/.', 't'), false);
+  assert.deepEqual(plain(C.choices(sw, 0, 't', 4, C.rng(1)).map(o => o.text).sort()), ['got', 'not']);
+  assert.deepEqual(plain(C.choices(sw, 0, 'd', 4, C.rng(1)).map(o => o.text).sort()), ['I am ___ sad.', 'She ___ a new hat.']);
+  assert.equal(C.spoken(sw[0][0]), 'got'); assert.equal(C.spoken(sw[0][1]), 'She blank a new hat.');
 });
 
 // ---------------------------------------------------------------- the SDK, the play page and the page

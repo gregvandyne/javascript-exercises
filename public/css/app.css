@@ -2374,6 +2374,7 @@ body.is-sorting,body.is-sorting *{user-select:none;-webkit-user-select:none;curs
   html:has(body.printing),body.printing{background:#fff!important;color:#000!important;height:auto!important;min-height:0!important;overflow:visible!important}
   body.printing>:not(#print-area){display:none!important}
   body.printing #print-area{display:block!important}
+  body.printing,body.printing #print-area{padding:0!important;margin:0!important}
 }
 .cwp{font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Noto Sans",Arial,sans-serif;color:#000;background:#fff;font-size:11pt;line-height:1.35}
 .cwp-page{display:block}
@@ -2586,16 +2587,35 @@ img.fx[src*="/graduation-cap"],img.fx[src*="/footprints"],img.fx[src*="/ninja"],
 .lesson-wait h1{margin:0;font-size:1.6rem}
 .lesson-wait .lead{margin:0 0 10px;color:var(--text-2)}
 .lesson-wait-ico{margin:0}
-/* Flashcards (services/flash-print.js): cut-out cards, 8 a sheet, fronts then backs (rows swapped for double-sided
-   printing), dashed lines to cut along; or a study sheet as a table. */
-.fcp-how{margin:0 0 6pt;font-size:10pt}
-.fcp-side{margin:0 0 6pt;font-size:10pt;font-weight:700}
-.fcp-grid{display:grid;grid-template-columns:1fr 1fr;grid-auto-rows:2.2in;border-top:1pt dashed #000;border-inline-start:1pt dashed #000}
-.fcp-card{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6pt;padding:10pt 14pt;border-inline-end:1pt dashed #000;border-bottom:1pt dashed #000;text-align:center;break-inside:avoid;overflow:hidden}
-.fcp-front .fcp-text{font-size:20pt;font-weight:800;line-height:1.15;overflow-wrap:anywhere}
-.fcp-back .fcp-text{font-size:13pt;line-height:1.3;overflow-wrap:anywhere}
+/* Flashcards (services/flash-print.js; docs/decisions.md "Flashcards: sounds on the word side, double-sided print (3 Dec
+   2026)"): cut-out cards, 8 whole cards a sheet in fixed 90 x 55 mm cells, a page of fronts then a page of backs (each
+   row mirrored). For "flip on long edge" the back must be the front's mirror image about the paper's middle: the page's
+   side margins are equal (a named page), the grid is a fixed width centred on it, and every page starts the grid at the
+   same fixed height from the top, so A4 and US Letter (no size set) both line up. Each page is a fixed height that fits
+   both papers and clips anything past it, so a card never splits and nothing spills onto an extra page. */
+@page fcp-cards{margin:10mm 10mm 8mm}
+.fcp-cards{page:fcp-cards;height:252mm;overflow:hidden;display:flex;flex-direction:column;align-items:center;break-inside:avoid}
+.fcp-bar{width:180mm;height:15mm;flex:none;overflow:hidden;margin:0 0 3mm}
+.fcp-how{margin:0;font-size:9pt;line-height:1.25}
+.fcp-side{margin:0 0 1mm;font-size:10pt;line-height:1.25;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fcp-sheetno{font-weight:400;margin-inline-start:6pt}
+.fcp-grid{flex:none;display:grid;grid-template-columns:repeat(2,90mm);grid-template-rows:repeat(4,55mm);width:180mm;height:220mm}
+.fcp-card{box-sizing:border-box;width:90mm;height:55mm;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2mm;padding:4mm 5mm;outline:0.75pt dashed #000;outline-offset:-0.375pt;text-align:center;overflow:hidden;break-inside:avoid}
+.fcp-cards .cwp-foot{width:180mm;margin-top:3mm;flex:none;max-height:10mm;overflow:hidden;font-size:7.5pt;gap:1pt 12pt}
+.fcp-text{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:6;overflow:hidden;max-width:100%;overflow-wrap:anywhere}
+.fcp-front .fcp-text{font-weight:800;line-height:1.15}
+.fcp-back .fcp-text{line-height:1.25}
+.fcp-front .fcp-f1{font-size:24pt}.fcp-front .fcp-f2{font-size:18pt}.fcp-front .fcp-f3{font-size:14pt}.fcp-front .fcp-f4{font-size:12pt}
+.fcp-back .fcp-f1{font-size:15pt}.fcp-back .fcp-f2{font-size:13pt}.fcp-back .fcp-f3{font-size:11pt}.fcp-back .fcp-f4{font-size:10pt}
+.fcp-haspic .fcp-text{-webkit-line-clamp:3}
+.fcp-front.fcp-haspic .fcp-f1{font-size:18pt}.fcp-front.fcp-haspic .fcp-f2{font-size:14pt}.fcp-haspic .fcp-f3,.fcp-haspic .fcp-f4{font-size:10pt}
+.fcp-back.fcp-haspic .fcp-f1{font-size:12pt}.fcp-back.fcp-haspic .fcp-f2{font-size:10.5pt}
+/* a card's note under its term (a sight word's sounds): its own smaller line, a run of sounds never broken */
+.fcp-note{display:block;max-width:100%;font-size:10pt;line-height:1.3;font-weight:600;overflow:hidden;max-height:4em}
+.fcp-nw{white-space:nowrap}
+.fcp-lnote{font-size:9.5pt;max-height:none;margin-top:1pt}
 .fcp-pic{font-size:30pt;line-height:1}
-.fcp-pic-img{display:block;max-width:100%;max-height:1.1in;width:auto;height:auto;object-fit:contain;border-radius:4pt}
+.fcp-pic-img{display:block;max-width:100%;max-height:22mm;min-height:0;width:auto;height:auto;object-fit:contain;border-radius:4pt;flex:0 1 auto}
 .fcp-tpic-img{display:inline-block;width:0.6in;height:0.45in;object-fit:contain;vertical-align:middle;border-radius:3pt}
 .fcp-table{width:100%;border-collapse:collapse}
 .fcp-table th,.fcp-table td{border:0.75pt solid #000;padding:5pt 7pt;text-align:start;vertical-align:top;break-inside:avoid}

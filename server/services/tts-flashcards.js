@@ -10,7 +10,9 @@
 //     (game-sets.js cleanFlashItems). A student's or a child's own set (routes/games.js privateSet), shared with a class
 //     or not, is never read by the AI voice; nor is a draft, an unsaved list or anything a guest typed (they have no id).
 // What is read is the card's side with its phonics notes left out, by the game's own FlashCore.spoken (its flash-core
-// block, from the same file), so the AI voice and the device's voice can never say different words. The words the page
+// block, from the same file), so the AI voice and the device's voice can never say different words. A card's note under
+// its term (its 5th element: a sight word's sounds, docs/decisions.md "Flashcards: sounds on the word side, double-sided
+// print (3 Dec 2026)") is never read: side 't' is the term alone, side 'd' the definition alone. The words the page
 // sent are only compared with it (a set changed since the page opened it, or a draft with edits, is refused and read by
 // the device's voice).
 import fs from 'node:fs';

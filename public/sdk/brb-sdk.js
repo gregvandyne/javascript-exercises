@@ -1365,7 +1365,7 @@
     return new Promise(function (res) {
       if (INIT.print !== true) return res({ error: 'notAllowed' });
       var copy; try { copy = JSON.parse(JSON.stringify(doc)); } catch (e) { copy = null; }
-      if (!copy || typeof copy !== 'object' || Array.isArray(copy) || JSON.stringify(copy).length > 20000) return res({ error: 'bad' });
+      if (!copy || typeof copy !== 'object' || Array.isArray(copy) || JSON.stringify(copy).length > 24000) return res({ error: 'bad' });
       var n = ++printSeq, timer = setTimeout(function () { delete printWait[n]; res({ error: 'offline' }); }, 20000);
       printWait[n] = function (r) { clearTimeout(timer); delete printWait[n]; res(r); };
       send('brb:print', { id: n, doc: copy });

@@ -59,10 +59,11 @@ export function sharedItems(items) {
   const a = Array.isArray(items) && items[0];
   if (!a || !Array.isArray(a.c)) return null;
   const pic = v => (typeof v === 'string' && FLASH_IMG.test(v) ? '' : v);
-  const plain = [{ t: a.t || '', c: a.c.map(x => [x[0], x[1], pic(x[2] || '')]), a: a.a === 'd' ? 'd' : 't' }];
+  // a card's note under its term (a sight word's sounds) goes along, through the filter and the link check like its words
+  const plain = [{ t: a.t || '', c: a.c.map(x => (typeof x[4] === 'string' && x[4] ? [x[0], x[1], pic(x[2] || ''), '', x[4]] : [x[0], x[1], pic(x[2] || '')])), a: a.a === 'd' ? 'd' : 't' }];
   const clean = cleanFlashItems(plain);
   if (!clean) return null;
-  const words = [clean[0].t, ...clean[0].c.flatMap(x => [x[0], x[1]])];
+  const words = [clean[0].t, ...clean[0].c.flatMap(x => [x[0], x[1], x[4] || ''])];
   if (words.some(w => LINK.test(String(w || '')))) return null;
   return clean;
 }

@@ -193,7 +193,8 @@ use the device voice. Live game frames could be added later with the same handle
   English), or a saved set from `game_sets` **only when its owner is a grown-up who may host** (a teacher's set, whose
   words passed the site's text filter when saved). A student's or a child's own set (private, shared with a class or
   not), a draft never saved and a guest's list are never read: the game sends no AI request for them, and the server
-  refuses one. What is read is the card's side without its phonics notes, by the game's own `FlashCore.spoken` (its
+  refuses one. A card's note under its term (its 5th element: a sight word's sounds) is never read: side `'t'` is the
+  term alone, `'d'` the definition alone. What is read is the card's side without its phonics notes, by the game's own `FlashCore.spoken` (its
   flash-core block from the same file, so the device's fallback and the AI voice say the same words); the page's
   `text` must equal it (a set changed since, or a draft with edits, is `422 filtered`) and is never read itself. Role
   narrator; the token, locale, `speakable`, limits, budgets and caches as for every game line.

@@ -1,6 +1,8 @@
 // Flashcards: Read aloud and AI voices for cards (docs/decisions.md "Flashcards: AI voices for cards (3 Dec 2026)").
 //   - the game's FlashCore.spoken (flash-core): a card's words without its phonics notes ("Sounds: …", "Heart part: …",
-//     a pattern tip, any sound between slashes), a blank read as "blank";
+//     a pattern tip, any sound between slashes), a blank read as "blank"; a card's own note under its term (its 5th
+//     element, docs/decisions.md "Flashcards: sounds on the word side, double-sided print (3 Dec 2026)") is never read:
+//     the term side says just the word, the definition side just the sentence;
 //   - the server reads that same function from the repository file (services/tts-flashcards.js), so the two can't drift;
 //   - POST /api/tts ctx 'game' with a card: the page names the card ({ lib } or { set }, i, side) and the server reads its
 //     own copy of the words: a ready-made set's, or a grown-up's saved set; never a student's or a child's own set, a
@@ -66,14 +68,21 @@ test('Read aloud: a card\'s words without its phonics notes, a blank read as "bl
   assert.equal(C.spoken(null), ''); assert.equal(C.spoken(undefined), '');
 });
 
-test('every ready-made card is read without "Sounds:", "Heart part:", a slash note or an underline', () => {
+test('every ready-made card is read without its note: the word alone, the sentence alone, never "Sounds:", "Heart part:", a slash note or an underline', () => {
   let notes = 0;
-  for (const s of LIB) for (const c of s.c) for (const side of [c[0], c[1]]) {
-    const w = C.spoken(side);
-    assert.ok(w, `${s.id}: ${side} says something`);
-    assert.doesNotMatch(w, /sounds?:|heart parts?:|_/i, w);
-    assert.doesNotMatch(w, /(^|[^\p{L}\p{N}/])\/\p{L}+\//u, w);
-    if (/Sounds:/.test(side)) { notes++; assert.match(w, /\bblank\b/, `${s.id}: the sentence's blank is read`); }
+  for (const s of LIB) for (const c of s.c) {
+    for (const side of [c[0], c[1]]) {
+      const w = C.spoken(side);
+      assert.ok(w, `${s.id}: ${side} says something`);
+      assert.doesNotMatch(w, /sounds?:|heart parts?:|_/i, w);
+      assert.doesNotMatch(w, /(^|[^\p{L}\p{N}/])\/\p{L}+\//u, w);
+    }
+    if (C.noteOf(c)) {
+      notes++;
+      assert.equal(C.spoken(c[0]), c[0], `${s.id}: the word side says just the word, never its note`);
+      assert.match(C.spoken(c[1]), /\bblank\b/, `${s.id}: the sentence's blank is read`);
+      assert.equal(C.spoken(c[1]), C.spoken(c[1] + ' ' + C.noteOf(c)), `${s.id}: an old card with its note on the back would say the same`);
+    }
   }
   assert.ok(notes >= 100, `the sight-word and heart word sets are covered (${notes})`);
 });
@@ -83,6 +92,7 @@ test('the server reads with the game\'s own function, from the repository file',
   assert.equal(FC.libSet('heart-1').c[0][1], LIB.find(x => x.id === 'heart-1').c[0][1]);
   assert.equal(FC.cardText({ slug: 'flashcards', id: GAME.id }, { lib: 'heart-1', i: 0, side: 'd' }), 'I see blank sun.');
   assert.equal(FC.cardText({ slug: 'flashcards', id: GAME.id }, { lib: 'heart-1', i: 0, side: 't' }), 'the');
+  assert.match(LIB.find(x => x.id === 'heart-1').c[0][4], /^Sounds: \/th\/ \/u\/\. Heart part/, 'the sounds are the word side\'s note');
 });
 
 // ---------------------------------------------------------------- POST /api/tts with a card
@@ -118,6 +128,16 @@ test('bad references are refused (the device\'s voice): unknown set, card number
 });
 
 const CARDS = [['predator', 'an animal that hunts others. Sounds: /p/ /r/ /e/.'], ['prey', 'an animal that is ___ by others'], ['habitat', 'where an animal lives']];
+test('a saved card\'s note under its term is never read: the term side is the word, the definition side the sentence', async () => {
+  on(['en']);
+  const s = G.save(GAME.id, teacher.id, [{ t: 'Sight words', c: [['got', 'She ___ a new hat.', '', '', 'Sounds: /g/ /o/ /t/.'], ['not', 'I am ___ sad.', '', '', 'Sounds: /n/ /o/ /t/.']], a: 't' }], null, 'flashcards');
+  assert.ok(s.id, JSON.stringify(s));
+  assert.equal(FC.cardText({ slug: 'flashcards', id: GAME.id }, { set: s.id, i: 0, side: 't' }), 'got');
+  assert.equal(FC.cardText({ slug: 'flashcards', id: GAME.id }, { set: s.id, i: 0, side: 'd' }), 'She blank a new hat.');
+  assert.equal((await say(mia, { set: s.id, i: 0, side: 't' }, 'got')).status, 200);
+  assert.equal((await say(mia, { set: s.id, i: 0, side: 't' }, 'got Sounds: /g/ /o/ /t/.')).status, 422, 'the note is never the words to read');
+  assert.deepEqual(sent, ['got']);
+});
 test('a teacher\'s saved set: read for anyone who opens it (its words, notes left out); a changed set falls back', async () => {
   on(['en']);
   const s = G.save(GAME.id, teacher.id, [{ t: 'Habitats', c: CARDS, a: 't' }], null, 'flashcards');
