@@ -72,7 +72,7 @@ import { hubLayout, fitDock, SVG } from '/js/homeroom-hub.js';
 import { assignedDrawer } from '/js/homeroom-assigned.js';
 import { classRoom } from '/js/homeroom-classroom.js';
 import { figuresOnScreen } from '/js/homeroom-figscreen.js';
-import { hubFiles } from '/js/homeroom-files.js';
+import { hubFiles, fileWindow } from '/js/homeroom-files.js';
 import { boardFiles } from '/js/homeroom-boardfiles.js';
 import { wireQuietGames } from '/js/quiet-games.js';
 import { hubUse } from '/js/homeroom-use.js';
@@ -642,7 +642,8 @@ function renderDock() {
     // (Start class and End class are pinned at the dock's end, outside the part that scrolls on a phone: never a
     // sideways scroll away)
     const pinned = [...items.filter(x => x.pin).map(x => x.html), ...(H.live && !AIDE ? [btn('hr-dockend', 'data-hr="end"', `${SVG.end}<span>${esc(th('endClass'))}</span>`)] : [])];
-    const html = `<div class="hr-dockscroll">${items.filter(x => !x.pin && !out.has(x.k)).map(x => x.html).join('')
+    // (the Windows group first: minimized Hub windows, public/js/hub-windows.js)
+    const html = `<div class="hr-dockscroll">${WIN ? WIN.dockHtml() : ''}${items.filter(x => !x.pin && !out.has(x.k)).map(x => x.html).join('')
       }${hasMore ? btn(`hr-dockb${H.menuOpen ? ' on' : ''}`, `data-hr="menu" aria-expanded="${H.menuOpen}" aria-haspopup="true" aria-controls="hr-menu"`, `${SVG.more}<span class="hr-dockt">${esc(tu('more'))}</span>`) : ''}</div>`
       + (pinned.length ? `<span class="hr-docksep" aria-hidden="true"></span>${pinned.join('')}` : '');
     // the poll redraws this every 2 s while live: only when something changed, so the focus stays put
@@ -653,7 +654,7 @@ function renderDock() {
     }
   };
   // (fitted again only when its buttons or its room changed: a poll redraws it as it is)
-  const sig = JSON.stringify([items.map(x => x.k), el.parentElement ? el.parentElement.clientWidth : 0, H.live && [H.live.paused, H.live.bring]]);
+  const sig = JSON.stringify([items.map(x => x.k), el.parentElement ? el.parentElement.clientWidth : 0, H.live && [H.live.paused, H.live.bring], WIN ? WIN.sig() : '']);
   if (sig === H.dockSig) draw(H.dockFold);
   else { H.dockSig = sig; H.dockFold = fitDock(el, draw, foldable.length); if (HUB) HUB.layout({ quiet: true }); }
   dockEdge();
@@ -1674,6 +1675,11 @@ const MS = multiSelect({ api2: path => api2(path), setPick: p => setPick(p), who
 // Live games inside Homeroom (public/js/homeroom-livegame.js): hosted in a layer over the board, folded into a pill.
 let LGH = null;
 let PLAN = null, TOUR = null, HUB = null, AS = null, CR = null, FS = null, HFI = null, BF = null;
+// Hub windows (public/js/hub-windows.js; docs/decisions.md "Hub: windows (3 Dec 2026)"): only while HUB_WINDOWS is on
+// for this teacher (D.hubWindows); off, it is never loaded and nothing below changes.
+let WIN = null;
+/** An event from inside a Hub window: the board's own clicks and keys leave it alone. */
+const inWin = e => !!(WIN && e.target && e.target.closest && e.target.closest('.hw-win'));
 /** The dock's Look: who is at their desk now, a tap looks at their screen (homeroom-live.js look(); the student's
  *  desk shows that the teacher is looking, as when their desk is tapped). */
 function lookPicker() {
@@ -1723,9 +1729,11 @@ function start() {
     // reads its files again once one is added (public/js/homeroom-use.js listens)
     // files on the board (public/js/homeroom-boardfiles.js): placed where dropped or in view, moved, resized, zoomed and
     // paged there; Open big is the file viewer (homeroom-files.js)
+    if (D.hubWindows) import('/js/hub-windows.js').then(m => { WIN = m.hubWindows({ stage: $('hr-stage'), dock: () => $('hr-dock'), onDock: () => renderDock() }); }).catch(() => { /* Open big stays the viewer over the board */ });
     BF = boardFiles({ board, view: () => H.view, toWorld, size, free: freeBox, classId: D.classId, items: D.boardFiles || [], present: D.present && D.present.file ? D.present : null,
       focus: r => { const s = size(), z = Math.min(Z_MAX, Math.max(0.05, Math.min(s.w / (r.w + 80), s.h / (r.h + 80)))); H.view = { x: s.w / 2 - (r.x + r.w / 2) * z, y: s.h / 2 - (r.y + r.h / 2) * z, z }; applyView(); },
-      openBig: (f, page) => HFI && HFI.open(f, page) });
+      // (HUB_WINDOWS: in a Hub window instead, public/js/homeroom-files.js fileWindow)
+      openBig: (f, page) => (WIN ? fileWindow(WIN, { classId: D.classId, onLibrary: () => document.dispatchEvent(new CustomEvent('oomba:made', { detail: { kind: 'file' } })) }, f, page) : HFI && HFI.open(f, page)) });
     HFI = hubFiles({ stage: $('hr-stage'), root: $('homeroom'), classId: D.classId, present: D.present && D.present.file && !BF.has(D.present.file) ? D.present : null, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, onLibrary: () => document.dispatchEvent(new CustomEvent('oomba:made', { detail: { kind: 'file' } })),
       place: (f, at) => BF.place(f, at), onRemoved: fid => BF.dropFile(fid) });
   }
@@ -1772,8 +1780,8 @@ function start() {
   board.addEventListener('pointerup', up); board.addEventListener('pointercancel', up);
   board.addEventListener('wheel', e => { e.preventDefault(); const r = board.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   const root = $('homeroom');
-  for (const el of [root, barActs()].filter(Boolean)) { el.addEventListener('click', click); el.addEventListener('keydown', keys); }
-  document.addEventListener('keydown', e => { if (!H.away && !PL.current() && !AIDE) ed.key(e); });
+  for (const el of [root, barActs()].filter(Boolean)) { el.addEventListener('click', e => { if (!inWin(e)) click(e); }); el.addEventListener('keydown', e => { if (!inWin(e)) keys(e); }); }
+  document.addEventListener('keydown', e => { if (!H.away && !PL.current() && !AIDE && !inWin(e)) ed.key(e); });
   // copy, cut and paste for the board's objects (public/js/homeroom-board.js): only while the board is on screen
   const clip = f => e => { if (!H.away && !PL.current() && !H.seatsOpen && !AIDE) f(e); };
   document.addEventListener('copy', clip(e => ed.onCopy(e, false))); document.addEventListener('cut', clip(e => ed.onCopy(e, true))); document.addEventListener('paste', clip(e => ed.onPaste(e)));

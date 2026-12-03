@@ -7388,6 +7388,36 @@
         "slow": "{level}くらい：正確ですが、読む速さが上限になっています。",
         "ceiling": "{level}未満：この文章は難しすぎました。"
       }
+    },
+    "hub-windows": {
+      "windows": "ウィンドウ",
+      "menu": "ウィンドウメニュー",
+      "move": "移動",
+      "resize": "サイズ変更",
+      "minimize": "最小化",
+      "maximize": "最大化",
+      "restore": "元に戻す",
+      "full": "全画面",
+      "exitFull": "全画面を終了",
+      "close": "閉じる",
+      "moveHint": "矢印キーで移動します。Enter で終了、Esc で取り消し。",
+      "resizeHint": "矢印キーでサイズを変えます。Enter で終了、Esc で取り消し。",
+      "cancelled": "元の場所に戻りました。",
+      "tooMany": "ウィンドウが {max} 個開いています。別のものを開くには 1 つ閉じてください。",
+      "paused": "メモリを節約するため一時停止中です。タップで再開します。",
+      "opened": "{title} を開きました。",
+      "minimized": "{title} を最小化しました。",
+      "shown": "{title} を表示しました。",
+      "maximized": "{title} を最大化しました。",
+      "restored": "{title} を元に戻しました。",
+      "snapLeft": "{title} を左半分に配置しました。",
+      "snapRight": "{title} を右半分に配置しました。",
+      "moved": "{title} を移動しました。",
+      "resized": "{title} のサイズを変えました。",
+      "closed": "{title} を閉じました。",
+      "fullOn": "{title} は全画面です。Esc か「全画面を終了」で戻ります。",
+      "fullOff": "{title} はウィンドウに戻りました。",
+      "showWin": "{title} を表示"
     }
   },
   "favorites": {

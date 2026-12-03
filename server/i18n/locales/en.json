@@ -8338,6 +8338,36 @@
         "slow": "About {level}: accurate, but reading speed is the limit.",
         "ceiling": "Below {level}: this passage was too hard."
       }
+    },
+    "hub-windows": {
+      "windows": "Windows",
+      "menu": "Window menu",
+      "move": "Move",
+      "resize": "Resize",
+      "minimize": "Minimize",
+      "maximize": "Maximize",
+      "restore": "Restore",
+      "full": "Full screen",
+      "exitFull": "Exit full screen",
+      "close": "Close",
+      "moveHint": "Move it with the arrow keys. Enter to finish, Esc to cancel.",
+      "resizeHint": "Resize it with the arrow keys. Enter to finish, Esc to cancel.",
+      "cancelled": "Back where it was.",
+      "tooMany": "{max} windows are open. Close one to open another.",
+      "paused": "Paused to save memory. Tap to resume.",
+      "opened": "{title} opened.",
+      "minimized": "{title} minimized.",
+      "shown": "{title} is back.",
+      "maximized": "{title} maximized.",
+      "restored": "{title} restored.",
+      "snapLeft": "{title} fills the left half.",
+      "snapRight": "{title} fills the right half.",
+      "moved": "{title} moved.",
+      "resized": "{title} resized.",
+      "closed": "{title} closed.",
+      "fullOn": "{title} is full screen. Esc or Exit full screen brings it back.",
+      "fullOff": "{title} is back in its window.",
+      "showWin": "Show {title}"
     }
   },
   "favorites": {

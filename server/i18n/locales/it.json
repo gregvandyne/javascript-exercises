@@ -7389,6 +7389,36 @@
         "slow": "Circa {level}: preciso, ma il limite è la velocità di lettura.",
         "ceiling": "Sotto {level}: questo testo era troppo difficile."
       }
+    },
+    "hub-windows": {
+      "windows": "Finestre",
+      "menu": "Menu della finestra",
+      "move": "Sposta",
+      "resize": "Ridimensiona",
+      "minimize": "Riduci a icona",
+      "maximize": "Ingrandisci",
+      "restore": "Ripristina",
+      "full": "Schermo intero",
+      "exitFull": "Esci da schermo intero",
+      "close": "Chiudi",
+      "moveHint": "Spostala con le frecce. Invio per finire, Esc per annullare.",
+      "resizeHint": "Ridimensionala con le frecce. Invio per finire, Esc per annullare.",
+      "cancelled": "Di nuovo dov'era.",
+      "tooMany": "Ci sono {max} finestre aperte. Chiudine una per aprirne un'altra.",
+      "paused": "In pausa per risparmiare memoria. Tocca per riprendere.",
+      "opened": "{title} aperta.",
+      "minimized": "{title} ridotta a icona.",
+      "shown": "{title} è tornata.",
+      "maximized": "{title} ingrandita.",
+      "restored": "{title} ripristinata.",
+      "snapLeft": "{title} occupa la metà sinistra.",
+      "snapRight": "{title} occupa la metà destra.",
+      "moved": "{title} spostata.",
+      "resized": "{title} ridimensionata.",
+      "closed": "{title} chiusa.",
+      "fullOn": "{title} è a schermo intero. Esc o Esci da schermo intero la riporta indietro.",
+      "fullOff": "{title} è di nuovo nella sua finestra.",
+      "showWin": "Mostra {title}"
     }
   },
   "favorites": {

@@ -7389,6 +7389,36 @@
         "slow": "Ongeveer {level}: nauwkeurig, maar het leestempo is de grens.",
         "ceiling": "Onder {level}: deze tekst was te moeilijk."
       }
+    },
+    "hub-windows": {
+      "windows": "Vensters",
+      "menu": "Venstermenu",
+      "move": "Verplaatsen",
+      "resize": "Formaat wijzigen",
+      "minimize": "Minimaliseren",
+      "maximize": "Maximaliseren",
+      "restore": "Herstellen",
+      "full": "Volledig scherm",
+      "exitFull": "Volledig scherm sluiten",
+      "close": "Sluiten",
+      "moveHint": "Verplaats het met de pijltjestoetsen. Enter om te stoppen, Esc om te annuleren.",
+      "resizeHint": "Wijzig het formaat met de pijltjestoetsen. Enter om te stoppen, Esc om te annuleren.",
+      "cancelled": "Weer waar het was.",
+      "tooMany": "Er zijn {max} vensters open. Sluit er een om een ander te openen.",
+      "paused": "Gepauzeerd om geheugen te sparen. Tik om verder te gaan.",
+      "opened": "{title} geopend.",
+      "minimized": "{title} geminimaliseerd.",
+      "shown": "{title} is terug.",
+      "maximized": "{title} gemaximaliseerd.",
+      "restored": "{title} hersteld.",
+      "snapLeft": "{title} vult de linkerhelft.",
+      "snapRight": "{title} vult de rechterhelft.",
+      "moved": "{title} verplaatst.",
+      "resized": "{title}: formaat gewijzigd.",
+      "closed": "{title} gesloten.",
+      "fullOn": "{title} staat op volledig scherm. Esc of Volledig scherm sluiten brengt het terug.",
+      "fullOff": "{title} is terug in zijn venster.",
+      "showWin": "{title} tonen"
     }
   },
   "favorites": {

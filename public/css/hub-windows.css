@@ -1,0 +1,93 @@
+/* Hub windows (public/js/hub-windows.js; docs/decisions.md "Hub: windows (3 Dec 2026)"), behind HUB_WINDOWS: loaded
+   only while it is on. The layer sits over the board and the dock, under the Oomba chat (z-index 70 and up on the Hub),
+   and lets every press through except on a window. */
+.hw-layer{position:absolute;inset:0;z-index:65;pointer-events:none}
+.hw-win{position:absolute;pointer-events:auto;display:flex;flex-direction:column;min-width:0;box-sizing:border-box;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:var(--r-sm);box-shadow:var(--shadow-lg);outline:none}
+.hw-win.hw-front{box-shadow:0 0 0 2px var(--accent-line),var(--shadow-lg)}
+.hw-win:focus-visible{outline:3px solid var(--focus);outline-offset:2px}
+.hw-win.hw-min{display:none}
+.hw-win.hw-kbmode{outline:3px dashed var(--focus);outline-offset:3px}
+.hw-anim{transition:left .15s ease,top .15s ease,width .15s ease,height .15s ease}
+@media (prefers-reduced-motion:reduce){.hw-anim{transition:none}}
+
+/* the title bar: its icon (the window menu), title, mode badge, Full screen, Minimize, Maximize/Restore, Close */
+.hw-bar{flex:none;display:flex;align-items:center;gap:4px;min-height:44px;padding:2px 4px;border-bottom:1px solid var(--line);background:var(--card-2);border-start-start-radius:inherit;border-start-end-radius:inherit;cursor:grab;touch-action:none;user-select:none;-webkit-user-select:none}
+.hw-layer.hw-dragging .hw-bar{cursor:grabbing}
+.hw-title{flex:1 1 auto;min-width:0;margin:0;font:800 15px/1.2 var(--font);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hw-badge{flex:none;max-width:40%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:3px 10px;border-radius:999px;background:var(--accent-soft);color:var(--accent-ink);font:700 12px/1.2 var(--font)}
+.hw-badge[hidden]{display:none}
+.hw-acts{flex:none;display:flex;align-items:center;gap:2px}
+.hw-b,.hw-menub{flex:none;display:inline-grid;place-items:center;width:40px;height:40px;margin:0;padding:0;border:0;border-radius:10px;background:transparent;color:var(--text);cursor:pointer}
+.hw-b:hover,.hw-menub:hover,.hw-menub[aria-expanded="true"]{background:var(--hover)}
+.hw-b[data-hwa="close"]:hover{background:#C93434;color:#fff}
+.hw-b:focus-visible,.hw-menub:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+.hw-ico{display:inline-flex;align-items:center;justify-content:center;line-height:1}
+@media (pointer:coarse){.hw-b,.hw-menub{width:44px;height:44px}}
+
+/* the window menu: Move, Resize, Minimize, Maximize, Full screen, Close */
+.hw-menu{position:absolute;top:46px;inset-inline-start:4px;z-index:8;display:flex;flex-direction:column;gap:2px;min-width:210px;padding:6px;border-radius:14px;background:var(--card);border:1px solid var(--line);box-shadow:var(--shadow-lg)}
+.hw-menu[hidden]{display:none}
+.hw-mi{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;padding:0 12px;border:0;border-radius:10px;background:none;color:var(--text);font:600 15px var(--font);text-align:start;cursor:pointer}
+.hw-mi:hover,.hw-mi:focus-visible{background:var(--hover)}
+.hw-mi:focus-visible{outline:3px solid var(--focus);outline-offset:-3px}
+.hw-mi[disabled]{opacity:.45;cursor:default}
+
+.hw-body{position:relative;flex:1 1 auto;min-height:0;overflow:auto;display:flex;flex-direction:column;border-end-start-radius:inherit;border-end-end-radius:inherit}
+.hw-body>iframe{display:block;flex:1;width:100%;border:0}
+/* (while any window is dragged or resized: a clear shield over every frame, so the pointer is never caught by one) */
+.hw-shield{position:absolute;inset:45px 0 0;z-index:5;display:none}
+.hw-layer.hw-dragging .hw-shield{display:block}
+body.hw-dragging iframe{pointer-events:none}
+body.hw-dragging{user-select:none;-webkit-user-select:none}
+.hw-paused{position:absolute;inset:45px 0 0;z-index:4;display:grid;place-items:center;padding:16px;background:color-mix(in srgb,var(--card) 94%,transparent);border-end-start-radius:inherit;border-end-end-radius:inherit}
+.hw-paused[hidden]{display:none}
+
+/* the 8 resize handles (a mouse: thin; a finger: 44px, mostly outside the window so they never cover its buttons) */
+.hw-h{position:absolute;z-index:6;touch-action:none}
+.hw-h-n,.hw-h-s{left:14px;right:14px;height:10px;cursor:ns-resize}
+.hw-h-n{top:-5px}.hw-h-s{bottom:-5px}
+.hw-h-e,.hw-h-w{top:14px;bottom:14px;width:10px;cursor:ew-resize}
+.hw-h-e{right:-5px}.hw-h-w{left:-5px}
+.hw-h-ne,.hw-h-nw,.hw-h-se,.hw-h-sw{width:18px;height:18px}
+.hw-h-ne{top:-6px;right:-6px;cursor:nesw-resize}.hw-h-sw{bottom:-6px;left:-6px;cursor:nesw-resize}
+.hw-h-nw{top:-6px;left:-6px;cursor:nwse-resize}.hw-h-se{bottom:-6px;right:-6px;cursor:nwse-resize}
+@media (pointer:coarse){
+  .hw-h-n,.hw-h-s{left:30px;right:30px;height:44px}
+  .hw-h-n{top:-38px}.hw-h-s{bottom:-38px}
+  .hw-h-e,.hw-h-w{top:30px;bottom:30px;width:44px}
+  .hw-h-e{right:-38px}.hw-h-w{left:-38px}
+  .hw-h-ne,.hw-h-nw,.hw-h-se,.hw-h-sw{width:44px;height:44px}
+  .hw-h-ne{top:-34px;right:-34px}.hw-h-sw{bottom:-34px;left:-34px}
+  .hw-h-nw{top:-34px;left:-34px}.hw-h-se{bottom:-34px;right:-34px}
+}
+.hw-win.hw-max .hw-h,.hw-layer.hw-phone .hw-h{display:none}
+.hw-layer.hw-phone .hw-bar{cursor:default}
+/* (a phone: every window fills the room already; full screen: the window is the screen) */
+.hw-layer.hw-phone .hw-acts [data-hwa="max"],.hw-win.hw-isfull .hw-acts [data-hwa="max"]{display:none}
+.hw-win.hw-max{box-shadow:0 0 0 1px var(--line),var(--shadow-lg)}
+
+/* where a drag would snap: a half, or the whole room */
+.hw-ghost{position:absolute;z-index:9999;pointer-events:none;box-sizing:border-box;border-radius:var(--r-sm);border:2px dashed var(--accent-press);background:color-mix(in srgb,var(--accent) 16%,transparent)}
+.hw-ghost[hidden]{display:none}
+.hw-live{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);clip-path:inset(50%);white-space:nowrap}
+
+/* the dock's Windows group (at its start; RTL follows the dock's own direction) */
+.hw-dock{display:inline-flex;align-items:center;gap:2px}
+.hw-chip .hr-dockt{max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hw-chip .hw-ico{font-size:20px}
+@media (max-width:599px){.hw-chip .hr-dockt{max-width:90px}}
+
+/* Full screen (the owner's decision 11): the window alone on the screen, the Oomba chat and the Hub's chrome hidden.
+   The Fullscreen API: the browser puts it on top of everything. Without it (iPhone Safari): the full-window mode. */
+.hw-win:fullscreen{inset:0!important;width:100%!important;height:100%!important;border:0;border-radius:0;box-shadow:none}
+.hw-win:fullscreen .hw-h,.hw-win.hw-cssfull .hw-h{display:none}
+.hw-win.hw-cssfull{position:fixed!important;inset:0!important;width:auto!important;height:auto!important;z-index:2147483000!important;border:0;border-radius:0;box-shadow:none;padding-top:env(safe-area-inset-top);padding-bottom:env(safe-area-inset-bottom)}
+body.hw-fullpage{overflow:hidden}
+body.hw-fullpage .hw-layer{z-index:2147483000}
+body.hw-fullpage #oc-root,body.hw-fullpage .topbar,body.hw-fullpage .hr-rail,body.hw-fullpage .hr-dock,body.hw-fullpage .cv-bar,body.hw-fullpage #toasts{visibility:hidden!important}
+body.hw-fullpage .hw-win:not(.hw-cssfull){visibility:hidden}
+
+/* a file in a window (public/js/homeroom-files.js fileWindow) */
+.hw-body .hr-fvbody{padding:10px 12px}
+.hw-body .hr-fwfoot{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 10px}
+.hw-body .hr-fvbox:focus-visible{outline:3px solid var(--focus);outline-offset:2px}

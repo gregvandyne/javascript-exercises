@@ -7388,6 +7388,36 @@
         "slow": "Environ {level} : lecture exacte, mais la vitesse est la limite.",
         "ceiling": "En dessous de {level} : ce texte était trop difficile."
       }
+    },
+    "hub-windows": {
+      "windows": "Fenêtres",
+      "menu": "Menu de la fenêtre",
+      "move": "Déplacer",
+      "resize": "Redimensionner",
+      "minimize": "Réduire",
+      "maximize": "Agrandir",
+      "restore": "Restaurer",
+      "full": "Plein écran",
+      "exitFull": "Quitter le plein écran",
+      "close": "Fermer",
+      "moveHint": "Déplacez-la avec les flèches. Entrée pour finir, Échap pour annuler.",
+      "resizeHint": "Redimensionnez-la avec les flèches. Entrée pour finir, Échap pour annuler.",
+      "cancelled": "Revenue à sa place.",
+      "tooMany": "{max} fenêtres sont ouvertes. Fermez-en une pour en ouvrir une autre.",
+      "paused": "En pause pour économiser la mémoire. Touchez pour reprendre.",
+      "opened": "{title} ouverte.",
+      "minimized": "{title} réduite.",
+      "shown": "{title} est de retour.",
+      "maximized": "{title} agrandie.",
+      "restored": "{title} restaurée.",
+      "snapLeft": "{title} occupe la moitié gauche.",
+      "snapRight": "{title} occupe la moitié droite.",
+      "moved": "{title} déplacée.",
+      "resized": "{title} redimensionnée.",
+      "closed": "{title} fermée.",
+      "fullOn": "{title} est en plein écran. Échap ou Quitter le plein écran la ramène.",
+      "fullOff": "{title} est de retour dans sa fenêtre.",
+      "showWin": "Afficher {title}"
     }
   },
   "favorites": {

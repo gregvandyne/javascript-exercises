@@ -163,3 +163,60 @@ export function hubFiles(ctx) {
   if (ctx.present && ctx.present.file) open({ id: ctx.present.file, title: ctx.present.title, kind: ctx.present.kind, kept: !!ctx.present.kept }, { page: ctx.present.page, showing: true });
   return { pick, open: (f, page) => open(f, page ? { page } : {}), upload, on: () => !!S.el };
 }
+
+// ---------------------------------------------------------------- Open big in a window (HUB_WINDOWS)
+// With HUB_WINDOWS on (docs/decisions.md "Hub: windows (3 Dec 2026)"), a board file's Open big opens it in a Hub window
+// (public/js/hub-windows.js) instead of over the board: its pages with Back and Next (and the arrow keys while the
+// page has focus), Add to my library, drawn again to fit when the window changes size. No Show on class screen in a
+// window (the owner's decision 8); the board file keeps its own. One window per file: Open big again brings it forward.
+const fileWins = new Map();   // file id -> { S, draw }
+/** wm: the Hub's windows (hubWindows); ctx: { classId, onLibrary() }; f: { id, title, kind, kept }; page: the page to show. */
+export function fileWindow(wm, ctx, f, page = 1) {
+  if (!wm || !f || !f.id) return null;
+  const had = fileWins.get(f.id);
+  if (had) { had.S.page = page || had.S.page; const w = wm.open({ key: `file:${f.id}` }); had.draw(); return w; }
+  const base = `/api/homeroom/${encodeURIComponent(ctx.classId)}`;
+  const S = { f: { ...f }, page: page || 1, pages: 0, body: null };
+  const foot = () => `${S.f.kind === 'pdf' ? `<button type="button" class="btn hr-chunk" data-hfw="prev"${S.page > 1 ? '' : ' disabled'}><span class="flip" aria-hidden="true">←</span> ${esc(tf('back'))}</button>
+      <span class="hr-fvpage" aria-live="polite">${S.pages ? esc(tf('pageOf', { page: S.page, pages: S.pages })) : ''}</span>
+      <button type="button" class="btn btn-primary hr-chunk" data-hfw="next"${S.page < S.pages ? '' : ' disabled'}>${esc(tf('next'))} <span class="flip" aria-hidden="true">→</span></button>` : ''}
+      ${S.f.kept ? `<span class="hr-fkept">${iconHtml('✓', { size: 16 })} ${esc(tf('inLibrary'))}</span>` : `<button type="button" class="btn hr-chunk" data-hfw="keep">${iconHtml('📚', { size: 18 })}<span>${esc(tf('addLibrary'))}</span></button>`}`;
+  const footer = () => { const el = S.body && S.body.querySelector('.hr-fwfoot'); if (el) el.innerHTML = foot(); };
+  async function draw() {
+    if (!S.body) return;
+    const box = S.body.querySelector('[data-hfbox]');
+    if (!box.firstChild) box.innerHTML = `<p class="hr-fvwait"><span class="oc-pulse" aria-hidden="true"></span> ${esc(tf('loading'))}</p>`;
+    try {
+      const r = await drawFile(box, { kind: S.f.kind, url: fileUrl(ctx.classId, S.f.id), page: S.page, title: S.f.title });
+      S.pages = r.pages; footer();
+    } catch { box.innerHTML = `<p class="hr-emptynote">${esc(tf('cantDraw'))}</p>`; }
+  }
+  function go(step) { const p = stepPage(S.page, step, S.pages); if (p === S.page) return; S.page = p; footer(); draw(); }
+  const win = wm.open({
+    key: `file:${f.id}`, title: f.title, iconHtml: iconHtml(iconOf(f.kind), { size: 20 }),
+    mount: body => {
+      S.body = body;
+      body.innerHTML = `<div class="hr-fvbody"><div class="hr-fvbox" data-hfbox tabindex="0" role="group" aria-label="${esc(f.title)}"></div><div class="hr-fsnav hr-fvnav hr-fwfoot"></div></div>`;
+      footer();
+      body.addEventListener('click', async e => {
+        const b = e.target.closest('[data-hfw]'); if (!b) return;
+        if (b.dataset.hfw === 'next') go(1);
+        else if (b.dataset.hfw === 'prev') go(-1);
+        else if (b.dataset.hfw === 'keep') {
+          try { const r = await api(`${base}/files/${encodeURIComponent(S.f.id)}`, { method: 'POST', body: { keep: true } }); S.f.kept = !!r.file.kept; footer(); toast(tf('kept')); if (ctx.onLibrary) ctx.onLibrary(); } catch (err) { toast(err.message, { bad: true }); }
+        }
+      });
+      // (the arrow keys turn its pages while its page has focus: never from the window's chrome)
+      body.addEventListener('keydown', e => {
+        if (S.f.kind !== 'pdf' || !e.target.closest('[data-hfbox]')) return;
+        if (e.key === 'ArrowRight' || e.key === 'PageDown') { e.preventDefault(); go(1); }
+        else if (e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); go(-1); }
+      });
+      draw();
+    },
+    onResize: () => draw(),
+    onClose: () => fileWins.delete(f.id),
+  });
+  if (win) fileWins.set(f.id, { S, draw });
+  return win;
+}

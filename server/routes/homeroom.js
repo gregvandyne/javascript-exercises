@@ -157,6 +157,7 @@ import * as M from '../services/manipulatives.js';
 import * as LG from '../services/homeroom-livegame.js';
 import { offerFollowUp } from '../services/companion.js';
 import { companionPlanNote } from '../services/companion-settings.js';
+import { hubWindowsFor } from '../services/hub-windows.js';
 
 export const router = Router();
 const STATUS = { aideNotYet: 409, noLiveGame: 404, liveFull: 409, liveLocked: 409, notFound: 404, tooBig: 413, forbidden: 403, drawOff: 403, deskLocked: 403, notHere: 403, tooFast: 429 };
@@ -452,6 +453,8 @@ router.get('/class/:id/hub', (req, res) => {
   // (an aide too, for the quiet games: the owner, 2 Dec 2026, "Aides and subs should also be able to")
   if (req.hrRole === 'teacher' || req.hrRole === 'aide') res.set('Permissions-Policy', MIC_POLICY);
   const room = H.roomOf(c.id);
+  // Hub windows (services/hub-windows.js, HUB_WINDOWS): a class's teacher only; off, the page is exactly as before
+  const win = !aide && hubWindowsFor(u);
   // The shared bar's Hub part (routes/homeroom-views.js; docs/decisions.md "Hub layout: rail, drawers and dock"): only
   // the day plan's Now pill (public/js/homeroom-plan.js) and the live status ("Live · 24 min · 22 of 24 here"). Every
   // tool is on the rail (its drawers) or the dock over the board (public/js/homeroom-hub.js). An aide (step 3c) gets the
@@ -494,8 +497,8 @@ router.get('/class/:id/hub', (req, res) => {
         <div class="cv-acts cv-acts-homeroom hr" data-cv-acts="homeroom">${acts}</div></header>
       <div class="cv-views"><section class="cv-view cv-view-homeroom" data-cv-view="homeroom" aria-label="${t('homeroom.tabs.homeroom')}">${board}</section></div></div>` : board;
   page(req, res, {
-    title: t('homeroom.pageTitle', { class: c.name }), active: 'classes', bodyClass: aide ? 'hr-page cv-page cv-on-homeroom hr-aidepage' : 'hr-page', scripts: ['/js/homeroom.js'], i18n: ['js.homeroom-use', 'js.manip-room', 'js.manip', 'js.board-ann', 'js.homeroom-watch', 'js.homeroom-catalog', 'js.homeroom-figscreen', 'js.homeroom-files', 'js.homeroom-classroom', 'js.homeroom-livegame', 'js.homeroom-multi', 'js.homeroom-signin-panel', 'js.homeroom-lessons', 'js.homeroom-live', 'js.homeroom-plan', 'js.homeroom-helpers', 'js.notebook', 'js.homeroom-reading', 'js.homeroom-due', 'js.homeroom-look'],
-    head: raw(`<link rel="stylesheet" href="/css/manipulatives.css?v=${VERSION}"><link rel="stylesheet" href="/css/homeroom.css?v=${VERSION}">${aide ? `<link rel="stylesheet" href="/css/class-views.css?v=${VERSION}">` : ''}`),
+    title: t('homeroom.pageTitle', { class: c.name }), active: 'classes', bodyClass: aide ? 'hr-page cv-page cv-on-homeroom hr-aidepage' : 'hr-page', scripts: ['/js/homeroom.js'], i18n: ['js.homeroom-use', 'js.manip-room', 'js.manip', 'js.board-ann', 'js.homeroom-watch', 'js.homeroom-catalog', 'js.homeroom-figscreen', 'js.homeroom-files', 'js.homeroom-classroom', 'js.homeroom-livegame', 'js.homeroom-multi', 'js.homeroom-signin-panel', 'js.homeroom-lessons', 'js.homeroom-live', 'js.homeroom-plan', 'js.homeroom-helpers', 'js.notebook', 'js.homeroom-reading', 'js.homeroom-due', 'js.homeroom-look', ...(win ? ['js.hub-windows'] : [])],
+    head: raw(`<link rel="stylesheet" href="/css/manipulatives.css?v=${VERSION}"><link rel="stylesheet" href="/css/homeroom.css?v=${VERSION}">${win ? `<link rel="stylesheet" href="/css/hub-windows.css?v=${VERSION}">` : ''}${aide ? `<link rel="stylesheet" href="/css/class-views.css?v=${VERSION}">` : ''}`),
     body: html`${jsonData('page-data', { classId: c.id, className: c.name, role: aide ? 'aide' : 'teacher', room, libraryGrade: HR.libraryGrade(c.grade), live: H.liveOf(c.id), handouts: HO.boardView(c, req.locale), instructionsMax: HO.INSTRUCTIONS_MAX,
       gc: aide ? false : gcCanPost(req, c), stickers: Object.keys(HO.STICKERS).map(k => ({ k, src: HO.stickerSrc(k), label: t(`homeroom.stickers.${k}`) })), commentMax: HO.COMMENT_MAX,
       // Hub: a Figures worksheet on the class screen (services/homeroom-present.js), shown again after a reload
@@ -508,6 +511,7 @@ router.get('/class/:id/hub', (req, res) => {
       // K-2 mode: the class's setting and each student's own (step 4c)
       // the parents' view (step 4d): on unless the class's teachers turned it off
       ...(aide ? {} : { parents: PV.parentsOn(c) }),
+      ...(win ? { hubWindows: true } : {}),
       // students drawing on the room (docs/decisions.md "Homeroom: touch drag, eraser, resizable area, the whole board")
       studentDraw: MK.drawOn(c),
       // onboarding and Needs a look (docs/decisions.md "Homeroom: onboarding, Needs a look, Oomba follow-ups"): the first-run

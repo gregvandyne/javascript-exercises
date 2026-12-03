@@ -21044,3 +21044,48 @@ so the disk layout, the routes and their access checks are unchanged.
 - Tests: tests/unit/blobstore.test.js (disk put/get/head/list/delete, the old layout, no .tmp left, keys that escape or
   hide refused, missing settings mean the disk, the disk-only methods refusing with R2 chosen, R2 over a fake S3 with
   paged lists and Range, the AWS signature example, errors without keys, files-to-r2 copy, skip and a bad ETag).
+## Hub: windows (3 Dec 2026)
+The owner asked for everything a teacher opens on the Hub to open "as a screen that the teacher can expand, move,
+resize... very similar to how a pdf works" (docs/plans/hub-teacher-area.md, decided 3 Dec 2026 in its section 0). This
+is PR 1 of that plan: the windows themselves, behind a new flag, with one thing opening in them.
+- `HUB_WINDOWS` (off by default; server/config.js, services/hub-windows.js hubWindowsFor), with `HUB_WINDOWS_USERS` to
+  try it with named teachers first (empty or `*`: every teacher). Only a class's teachers get it, never an aide. Off,
+  the Hub page is exactly as before: no flag in its data, no window code, styles or strings.
+- public/js/hub-windows.js (the windows) and public/js/hub-windows-layout.js (the math, pure, unit tested). Many windows
+  over the board in screen space (they do not zoom with the board: decision 6). A title bar with the window menu (its
+  icon: Move, Resize, Minimize, Maximize, Full screen, Close), the title, a mode badge, Full screen, Minimize,
+  Maximize/Restore and Close. No Show on class screen in a window (decision 8: only the Hub itself goes there).
+- Move by the bar; resize from all 8 edges and corners (44px handles for a finger, mostly outside the window so they
+  never cover its buttons); dragged to the room's side it snaps to that half, to its top it maximizes (only once the
+  pointer reaches the top, so moving a window along the top never maximizes it); a double-click on the bar maximizes or
+  restores. Minimize puts a chip in a Windows group at the start of the dock.
+- In front by z-index only: a window's element goes into the layer once and is never moved, because moving an iframe
+  in the page reloads it. While a window is dragged or resized, a clear shield covers every frame.
+- Never over the open Oomba chat: the room windows use stops beside the floating chat and above the dock, and follows
+  it when the chat opens, closes or is made wider; the chat sits above the layer.
+- Full screen (decision 11) is the one exception: the window alone fills the screen (requestFullscreen on the window,
+  never on its frame), so the chat and the Hub's chrome are hidden, and they come back as they were on Esc (the
+  browser's own) or Exit full screen, with the window back at its size and place. Where the Fullscreen API is missing
+  (iPhone Safari) the same button fills the browser window instead and hides the chat and the Hub's chrome. One window
+  in full screen at a time.
+- Keyboard: Alt+F6 and Ctrl+` go to the next window (Shift: back); the window menu's Move and Resize take the arrow keys
+  (10 px a press, Shift 100 px), Enter to finish, Esc to put it back; Esc on a window's bar restores a maximized window;
+  F on the bar is Full screen. Keys from inside a window's content are never taken (a game keeps its arrows and Esc),
+  and the board's own shortcuts ignore keys from inside a window.
+- A dialog (role="dialog", named by its title); maximized it is modal and Tab stays in it; focus goes back to what
+  opened it when it closes; a live region says what happened (opened, moved, snapped, minimized, full screen).
+- Limits (decision 9): 6 open (a 7th is refused with a message), 3 running frames (another one, a minimized one first,
+  is paused: "Paused to save memory. Tap to resume."). A phone (under 600px) opens every window filling the room, one
+  at a time, the dock's chips switching between them, with no moving or resizing. RTL: a new window starts at the
+  right and its bar runs right to left; snapping follows the side the pointer goes to.
+- The first thing that opens in a window: a board file's Open big (homeroom-files.js fileWindow): its pages with Back
+  and Next, Add to my library, redrawn to fit as the window changes size. With the flag off it is the viewer over the
+  board, as before.
+- Not yet (later PRs of the plan): games, quiet games and the live layer as windows, preview never saving, As a
+  student; the Teacher Area; lesson plans, Figures and Manipulatives in windows; remembered layouts on the server. No
+  chat or Builder guidance changes while the flag is off by default; the plan's PR 6 brings the how-tos, and the
+  CLAUDE.md line for the full screen exception to "never cover the open chat" goes in with the guidance.
+- Tests: tests/unit/hub-windows-layout.test.js (the room, clamp, snap, resize, keyboard steps, limits, the flag and the
+  page with it off and on) and tests/unit/hub-windows-browser.test.js (open, move, resize, snap, maximize and Esc, the
+  shield, the dock, keyboard Move, beside the chat, full screen both ways, the 7th refused, a phone, Arabic in dark, and
+  the flag off).

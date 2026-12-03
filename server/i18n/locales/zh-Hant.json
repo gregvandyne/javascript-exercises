@@ -7388,6 +7388,36 @@
         "slow": "大約 {level}：讀得正確，但朗讀速度是限制。",
         "ceiling": "低於 {level}：這篇文章太難了。"
       }
+    },
+    "hub-windows": {
+      "windows": "視窗",
+      "menu": "視窗選單",
+      "move": "移動",
+      "resize": "調整大小",
+      "minimize": "最小化",
+      "maximize": "最大化",
+      "restore": "還原",
+      "full": "全螢幕",
+      "exitFull": "結束全螢幕",
+      "close": "關閉",
+      "moveHint": "用方向鍵移動。按 Enter 完成，按 Esc 取消。",
+      "resizeHint": "用方向鍵調整大小。按 Enter 完成，按 Esc 取消。",
+      "cancelled": "已回到原位。",
+      "tooMany": "已開啟 {max} 個視窗。請先關閉一個再開啟新的。",
+      "paused": "為節省記憶體已暫停。輕觸以繼續。",
+      "opened": "已開啟 {title}。",
+      "minimized": "已最小化 {title}。",
+      "shown": "{title} 回來了。",
+      "maximized": "已最大化 {title}。",
+      "restored": "已還原 {title}。",
+      "snapLeft": "{title} 佔滿左半邊。",
+      "snapRight": "{title} 佔滿右半邊。",
+      "moved": "已移動 {title}。",
+      "resized": "已調整 {title} 的大小。",
+      "closed": "已關閉 {title}。",
+      "fullOn": "{title} 已是全螢幕。按 Esc 或「結束全螢幕」即可返回。",
+      "fullOff": "{title} 已回到視窗中。",
+      "showWin": "顯示 {title}"
     }
   },
   "favorites": {
