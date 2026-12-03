@@ -20985,3 +20985,13 @@ paid-plan pages are on (services/family.js familiesOn; on oomba.ai, off on stagi
 Now routes/landing.js keeps the words "Available with the Teacher plan" on Ask Oomba always (the owner's call), with
 the link only while /plans is open, and shows the band's "Plans are on the Plans page" only then, like the footer's
 Plans & pricing link already did. tests/unit/teacher-landing.test.js checks both states. Production is unchanged.
+
+## Focus ring around raised buttons (3 Dec 2026)
+The owner saw the green focus ring round Arithmetic Lab's "Next problem" sit off centre, and the same across the app:
+many buttons have a solid shade under them (box-shadow: 0 4px 0 <darker>), and an outline goes round the button's own
+box only, so it hugged the top and ran into the shade at the bottom. public/sdk/shade-ring.js fixes it in one place for
+the whole site: while a button with such a shade has a keyboard focus ring, it draws that same ring (its colour, width
+and offset) round the button and its shade together, as box-shadow layers with a gap the colour behind the button, and
+puts the button's own styles back when focus leaves. Every page loads it (views/layout.js) and every game frame inlines
+it after the SDK (services/frame.js), so games and the app match without editing hundreds of button styles. Buttons
+with no shade, no outline (their own focus style) or a negative offset are left alone. tests/unit/shade-ring.test.js.
