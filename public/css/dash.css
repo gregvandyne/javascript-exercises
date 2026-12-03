@@ -1643,9 +1643,9 @@ input.dt-orgtitle::placeholder{color:var(--muted)}
 .dw5-job{display:flex;flex-direction:column;gap:2px;padding:8px 12px;border-radius:var(--r-sm);background:var(--card-2);box-shadow:inset 4px 0 0 var(--accent)}
 [dir="rtl"] .dw5-job{box-shadow:inset -4px 0 0 var(--accent)}
 .dw5-jobname{font-weight:700;color:var(--text-2);font-size:clamp(.85rem,min(5cqh,3.6cqi),1.15rem);overflow-wrap:anywhere}
-.dw5-jobwho{font-weight:800;font-size:clamp(1rem,min(7cqh,4.6cqi),1.6rem);overflow-wrap:anywhere;line-height:1.15}
+.dw5-jobwho{font-weight:800;font-size:clamp(1rem,min(7cqh,4.6cqi),1.6rem);overflow-wrap:break-word;word-break:normal;hyphens:manual;line-height:1.15}
 .dw5-jobnote{grid-column:1/-1}
-.dw5-jobwait{margin:var(--s2) 0 0;color:var(--text-2);font-weight:700;overflow-wrap:anywhere}
+.dw5-jobwait{margin:var(--s2) 0 0;color:var(--text-2);font-weight:700;overflow-wrap:break-word;word-break:normal}
 /* Class jobs settings: one card per job (docs/decisions.md "Class jobs: one card per job"). */
 .dw5-jobed{display:flex;flex-direction:column;gap:0}
 .dw5-jtop{margin:0 0 12px}

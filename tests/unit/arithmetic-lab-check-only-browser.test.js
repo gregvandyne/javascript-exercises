@@ -6,10 +6,10 @@
 // when you enter in a number in guided mode it should work like it did before but a wrong input shouldn't count as a
 // wrong answer. I still want to keep the ability to put the full total in the last sum like we fixed."
 //   - Guided: each digit is judged as it's typed; a right one goes on by itself (the last: Correct!, no Check); a wrong
-//     one is marked with "Not quite." and stays editable, and never counts (✗, the score, BRB.setProgress, fixes);
-//   - Guided's last column: 1 then 6 (no "Not quite" after the 1), or 6 (on by itself) then 1, keyboard and keypad;
+//     one is marked with "Not yet." and stays editable, and never counts (✗, the score, BRB.setProgress, fixes);
+//   - Guided's last column: 1 then 6 (no "Not yet" after the 1), or 6 (on by itself) then 1, keyboard and keypad;
 //   - On my own: typing a wrong digit and putting it right before Check leaves Wrong at 0, shows no wrong mark and no
-//     "Not quite", and the problem counts right; a wrong Check counts the problem wrong once; Enter is Check;
+//     "Not yet", and the problem counts right; a wrong Check counts the problem wrong once; Enter is Check;
 //   - Count up's typed boxes too; the ladder in Guided as the standard player's Guided;
 //   - a last column's 16 (980 + 631) On my own: 1 then 6 as written, or 6 and then 1 in the box on the left, with the
 //     keypad (touch); a wrong two-digit sum counts once on Check; a last column of one digit goes on as before.
@@ -49,7 +49,7 @@ async function type(g, s) {
 async function nothingWrongYet(g, what) {
   assert.equal(await marks(g), 0, `${what}: no wrong mark while typing`);
   assert.equal((await chips(g)).wrong, '0', `${what}: Wrong stays 0 while typing`);
-  assert.doesNotMatch(await prompt(g), /Not quite/, `${what}: the live text says nothing wrong while typing`);
+  assert.doesNotMatch(await prompt(g), /Not yet/, `${what}: the live text says nothing wrong while typing`);
 }
 const progress = (g) => g.msgs('brb:progress').then((x) => x.map((m) => [m.done, m.total, m.score]));
 
@@ -116,10 +116,10 @@ for (const size of SIZES) {
   test(`Guided, ${size.name}: a wrong digit is marked and stays editable, never counted; 1 then 6, or 6 then 1, makes 16`, { skip, timeout: 120e3 }, async () => {
     const g = await openGame({ ...size.o(), set: { k: 'add', p: [[980, 631], [980, 631], [980, 631], [980, 631]], l: 'guided' } });
     await start(g);
-    // a wrong 7: marked, "Not quite." with the step's question (never the answer), it stays; Wrong stays 0
+    // a wrong 7: marked, "Not yet." with the step's question (never the answer), it stays; Wrong stays 0
     await type(g, '7');
     assert.equal(await marks(g), 1, 'the wrong 7 is marked');
-    assert.match(await prompt(g), /^Not quite\.\s*What is 0 \+ 1\?/);
+    assert.match(await prompt(g), /^Not yet\.\s*What is 0 \+ 1\?/);
     assert.doesNotMatch(await prompt(g), /answer is|counted|wrong/i, 'the live text never gives the answer or says it counted');
     assert.equal(await at(g), 'a0', 'it stays on the box, to type over');
     assert.equal(await box(g, 'a0').evaluate((el) => el.readOnly), false, 'still editable');
@@ -134,7 +134,7 @@ for (const size of SIZES) {
     assert.equal(await at(g), 'a1', 'the right digit goes on');
     await noCheckNeeded(g, ['1', '1']);
     assert.equal(await at(g), 'a2');
-    // the 1 of 16 first: no "Not quite." yet (it waits for the next key), then 6 makes 16
+    // the 1 of 16 first: no "Not yet." yet (it waits for the next key), then 6 makes 16
     await type(g, '1');
     await nothingWrongYet(g, 'the 1 of 16');
     await g.page.waitForTimeout(400);
@@ -151,22 +151,22 @@ for (const size of SIZES) {
     assert.match(await feedback(g), /Correct! 980 \+ 631 = 1611/);
     assert.deepEqual(await chips(g), { right: '2', wrong: '0' });
     await g.frame.locator('.feedback .btn-primary').click();
-    // a wrong two-digit sum (17): its 7 marked, Not quite, not counted; a 6 over it finishes
+    // a wrong two-digit sum (17): its 7 marked, Not yet, not counted; a 6 over it finishes
     await noCheckNeeded(g, ['1', '1', '1', '17']);
     assert.equal(await box(g, 'a3').inputValue(), '1');
     assert.equal(await marks(g), 1, 'the 7 is marked; the 1 on the left is right');
-    assert.match(await prompt(g), /^Not quite\./);
+    assert.match(await prompt(g), /^Not yet\./);
     assert.equal(await at(g), 'a2');
     assert.deepEqual(await chips(g), { right: '2', wrong: '0' });
     await type(g, '6');
     assert.match(await feedback(g), /Correct! 980 \+ 631 = 1611/);
     assert.deepEqual(await chips(g), { right: '3', wrong: '0' });
     await g.frame.locator('.feedback .btn-primary').click();
-    // the 1 left alone: judged after a pause (Not quite), and a 6 straight after it still makes 16
+    // the 1 left alone: judged after a pause (Not yet), and a 6 straight after it still makes 16
     await noCheckNeeded(g, ['1', '1', '1', '1']);
     await g.page.waitForTimeout(1900);
     assert.equal(await marks(g), 1, 'the 1 alone, after a pause: marked');
-    assert.match(await prompt(g), /^Not quite\./);
+    assert.match(await prompt(g), /^Not yet\./);
     assert.deepEqual(await chips(g), { right: '3', wrong: '0' });
     await type(g, '6');
     assert.equal(await box(g, 'a3').inputValue(), '1');
@@ -185,7 +185,7 @@ for (const size of SIZES) {
 }
 
 for (const size of [SIZES[0], SIZES[1]]) {
-  test(`Guided with the keypad (touch), ${size.name}: 1 then 6 and 6 then 1 both make 16, no "Not quite" after the 1`, { skip, timeout: 120e3 }, async () => {
+  test(`Guided with the keypad (touch), ${size.name}: 1 then 6 and 6 then 1 both make 16, no "Not yet" after the 1`, { skip, timeout: 120e3 }, async () => {
     const g = await openGame({ ...size.o(), set: { k: 'add', p: [[980, 631], [980, 631]], l: 'guided' } });
     await start(g);
     await g.frame.getByRole('button', { name: 'Keypad' }).tap();

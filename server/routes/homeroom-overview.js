@@ -41,7 +41,9 @@ function cellHtml(t, x) {
     case 'practiced': return html`<span class="hv-cell na">✓ ${t('homeroom.overview.practice')}</span>`;
     case 'locked': return html`<span class="hv-cell na" aria-hidden="true">🔒</span><span class="sr-only">${t('homeroom.overview.locked')}</span>`;
     case 'none': return html`<span class="hv-cell na" aria-hidden="true">–</span><span class="sr-only">${t('homeroom.overview.notStarted')}</span>`;
-    default: return html`<span class="hv-cell na" aria-hidden="true">·</span><span class="sr-only">${t('gradebook.notAssigned')}</span>`;
+    // Not handed to this student: the label itself, never a lone dot (audit finding 13).
+    case 'na':
+    default: return html`<span class="hv-cell na">${t('gradebook.notAssigned')}</span>`;
   }
 }
 /** "Nov 28" or "Nov 28, 3:00 PM": when a handout is due (a stored day, and Homeroom's due time). */

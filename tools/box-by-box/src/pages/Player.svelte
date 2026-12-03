@@ -172,7 +172,7 @@
 	const scored = $derived(level === 'custom' || !!info?.scored);
 	const isReveal = $derived(phase === 'feedback' && fb === 'reveal');
 	/** Guided (the markNow flag): each digit is judged as it's typed. A right one goes on by itself to the next box and
-	 *  step (the last one: Correct!, with no Check to press); a wrong one is marked, the question says "Not quite." and
+	 *  step (the last one: Correct!, with no Check to press); a wrong one is marked, the question says "Not yet." and
 	 *  it stays to be typed over. A wrong digit never counts (owner, 30 Nov). */
 	const guided = $derived(way === 'type' && flags.markNow);
 	const settled = $derived(phase === 'feedback' && fb !== 'again');
@@ -352,7 +352,7 @@
 		const si = stepOfBox(sheet, current);
 		const sp = steps[si]?.spill;
 		const p = [...askOf(steps[si]), ...(sp && !values[sp] ? [m('q.add.spill')] : [])];
-		if (markedNow(current)) return [m('q.notQuite'), ...p];
+		if (markedNow(current)) return [m('q.notYet'), ...p];
 		return current === upTop ? [m('q.div.onTop'), ...p] : p;
 	});
 	const prompt = $derived(way === 'watch' ? shownPrefixed(promptLines) : tx(promptLines));
@@ -661,7 +661,7 @@
 				// (it waits here for a second digit; the box on the left can be filled itself too: 6 here, then 1 there)
 				if (spillAt) return;
 			} else if (first && isWrong(sh, values, id) && d === String(boxOf(sh, sp).digit)) {
-				// Guided: the 1 of 16 typed first is wrong for this box but starts the whole sum: no "Not quite." yet. A
+				// Guided: the 1 of 16 typed first is wrong for this box but starts the whole sum: no "Not yet." yet. A
 				// digit straight after makes 16; nothing after it (a pause, the focus going elsewhere, Enter): judged then.
 				spillAt = id;
 				spillHold = id;
@@ -677,7 +677,7 @@
 		if (guided && isWrong(sh, values, id)) return wrongDigit(id);
 		return onFrom(id);
 	}
-	/** Guided: a wrong digit typed. Marked, "Not quite." with the step's question (never the answer), and it stays to
+	/** Guided: a wrong digit typed. Marked, "Not yet." with the step's question (never the answer), and it stays to
 	 *  be typed over. It is not counted: not in Wrong, not a fix, not the stars or the progress (owner, 30 Nov). */
 	async function wrongDigit(id: string) {
 		misses += 1;
@@ -720,15 +720,18 @@
 			checkBtn?.focus();
 		}
 	}
-	/** Bring down: the digit slides down, then the answer's next digit (on top) gets the focus, and pulses. */
+	/** Bring down: the digit slides down, then the answer's next digit (on top) gets the focus, and pulses. The hint
+	 *  moves on as soon as the digit is brought down: downAt goes now, and the next box gets the focus before the
+	 *  slide, so the question is already the next step's while the digit is still sliding down. (Typing into that box
+	 *  waits out the slide: a key while busy is dropped, as before.) */
 	async function bringDown() {
 		if (downAt === null || busy || !sheet) return;
 		const i = downAt;
-		await busyDo(() => slide(i));
 		downAt = null;
 		const after = steps[i].boxes[0];
 		const n = typeable.find((b) => stepOfBox(sheet!, b) > i && !values[b]) ?? nextBox(after);
 		if (!n) {
+			await busyDo(() => slide(i));
 			current = null;
 			await tick();
 			checkBtn?.focus();
@@ -736,6 +739,7 @@
 		}
 		upTop = cellOf(n) && steps[stepOfBox(sheet, n)]?.kind === 'divide' ? n : null;
 		await focusBox(n);
+		await busyDo(() => slide(i));
 		if (upTop && !still) inputs[n]?.animate([{ boxShadow: '0 0 0 0 var(--box)' }, { boxShadow: '0 0 0 10px transparent' }], { duration: 700, iterations: 2, easing: 'ease-out' });
 	}
 	function onBoxInput(id: string, e: Event) {

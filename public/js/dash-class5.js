@@ -393,6 +393,15 @@ export function jobsEditor(field, w, W, o) {
   render();
 }
 const rnd = n => (globalThis.crypto && crypto.getRandomValues ? crypto.getRandomValues(new Uint32Array(1))[0] % n : Math.floor(Math.random() * n));
+/** A student's name with break chances at sensible points (after "_", between a lower-case and an upper-case letter,
+ *  and between letters and digits), so a long username wraps as "smoke_ / student" or "Sunny / Penguin / 47" instead
+ *  of breaking mid-word (audit finding 14). Zero-width spaces: invisible, never a visible gap, and only a chance to
+ *  break: on a wide card the name stays on one line. */
+const breakableName = name => String(name || '')
+  .replace(/([_])(?=\S)/g, '$1\u200B')
+  .replace(/([a-z])([A-Z])/g, '$1\u200B$2')
+  .replace(/([A-Za-z])([0-9])/g, '$1\u200B$2')
+  .replace(/([0-9])([A-Za-z])/g, '$1\u200B$2');
 function jobs(body, s, ctx) {
   const W = ctx.type.words;
   body.classList.add('dw-jobs', 'dw5');
@@ -415,13 +424,13 @@ function jobs(body, s, ctx) {
     const who = jobAssign(names.length, people, crew.shift || 0);
     // More students than jobs: the ones with no job this turn, on one line (they come in with ↻ Next week).
     const waiting = jobWaiting(names.length, people, crew.shift || 0);
-    wait.textContent = waiting.length ? fill(W.waiting, { names: listOf(waiting.map(p => p.name)) }) : '';
+    wait.textContent = waiting.length ? fill(W.waiting, { names: listOf(waiting.map(p => breakableName(p.name))) }) : '';
     wait.hidden = !waiting.length;
     grid.textContent = '';
     names.forEach((job, i) => {
       const li = el('li', 'dw5-job');
       li.appendChild(own ? typed('span', 'dw5-jobname', job) : el('span', 'dw5-jobname', job));
-      li.appendChild(who[i] ? (byHand ? typed('b', 'dw5-jobwho dw5-iso', who[i].name) : el('b', 'dw5-jobwho dw5-iso', who[i].name)) : el('span', 'dw5-jobwho dw5-muted', loading ? '…' : W.open));
+      li.appendChild(who[i] ? (byHand ? typed('b', 'dw5-jobwho dw5-iso', breakableName(who[i].name)) : el('b', 'dw5-jobwho dw5-iso', breakableName(who[i].name))) : el('span', 'dw5-jobwho dw5-muted', loading ? '…' : W.open));
       grid.appendChild(li);
     });
     if (loading) grid.appendChild(el('li', 'dw-empty dw5-jobnote dw-loading', W.loading));
