@@ -146,9 +146,10 @@ test('Studio\'s version picker: a failed switch goes back; a switch shows that v
   await p.waitForFunction(() => /Safety check passed for version 3\./.test(document.getElementById('st-safety').textContent), null, { timeout: 5000 });
   const v2 = await p.evaluate(() => [...document.querySelectorAll('#st-vsel option')].find(o => /Version 2 of/.test(o.textContent)).value);
   // The server answers with an error (both tries): the picker goes back to version 3, the preview stays, it says so.
+  // (The app's own error, X-Oomba: app: an edge 502 would also be tried once more after /health by public/js/updating.js.)
   let calls = 0;
   const match = url => url.pathname === `/api/companion/build/${g.id}` && url.searchParams.has('v');
-  await p.route(match, r => { calls++; return r.fulfill({ status: 502, contentType: 'text/html', body: '<h1>Bad gateway</h1>' }); });
+  await p.route(match, r => { calls++; return r.fulfill({ status: 502, headers: { 'X-Oomba': 'app' }, contentType: 'text/html', body: '<h1>Bad gateway</h1>' }); });
   await p.selectOption('#st-vsel', v2);
   await p.waitForFunction(() => [...document.querySelectorAll('#toasts .toast')].some(x => /Couldn't show version 2/.test(x.textContent)), null, { timeout: 10000 });
   assert.equal(calls, 2, 'tried twice');

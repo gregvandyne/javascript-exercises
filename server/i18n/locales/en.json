@@ -59,7 +59,12 @@
       "many": "Some of your activities have news from the Builder. <a href=\"{href}\">See My activities</a>",
       "manyForTeachers": "Some of your activities have news from the Builder. <a href=\"{href}\">See My library</a>"
     },
-    "shortPasswordGrownup": "Your password is shorter than {min} characters. Please <a href=\"{href}\">choose a longer one</a>."
+    "shortPasswordGrownup": "Your password is shorter than {min} characters. Please <a href=\"{href}\">choose a longer one</a>.",
+    "updating": {
+      "bar": "Oomba is updating. Back in a moment…",
+      "title": "Oomba is updating",
+      "text": "This usually takes about a minute. This page will reload by itself."
+    }
   },
   "nav": {
     "stories": "Stories",
