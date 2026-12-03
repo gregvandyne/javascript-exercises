@@ -8,7 +8,10 @@
 //   - the projector: Ada's live picture, "Ada's work", the activity and the class, Live; the teacher's Hub: the desk's
 //     Sharing badge, "Showing Ada's screen", look's On the class screen;
 //   - Stop sharing on the desk: the projector goes back to the teacher's area; Not now tells the teacher; Stop showing.
-// With HUB_WINDOWS on, look has the same button. Skipped with no Chromium. SHARE_SHOTS=<dir> saves screenshots.
+// With HUB_WINDOWS on, look has the same button. Not in an activity (docs/decisions.md "Hub share: the desk, the doodle pad
+// and reading on the class screen (3 Dec 2026)"): the projector draws Ada's desk, then her pad with the stroke she drew,
+// then the page she reads, then her activity's picture, and look shows the same. Skipped with no Chromium.
+// SHARE_SHOTS=<dir> saves screenshots.
 import './_setup.js';
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -25,6 +28,7 @@ const HO = await import('../../server/services/homeroom-handouts.js');
 const AT = await import('../../server/services/homeroom-attendance.js');
 const SH = await import('../../server/services/homeroom-share.js');
 const games = await import('../../server/services/games.js');
+const LIB = await import('../../server/services/library.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
 
@@ -162,14 +166,86 @@ test('a student shows their screen to the class: ask, Share, the projector, stop
   await B.page.click('[data-hdshare="yes"]', { timeout: 15000 });
   await T.page.waitForSelector('.hr-lkshare.on', { timeout: 15000 });
   await P.page.waitForSelector('.hr-projshare', { timeout: 15000 });
-  // (Ben is at his desk, not in an activity: no picture yet, the projector waits calmly)
-  assert.match(await P.page.textContent('.hr-projshare'), /Waiting for Ben's screen/);
-  await shot(P.page, 'projector-waiting');
+  // (Ben is at his desk, not in an activity: the projector draws his desk from its state, his card on it)
+  await P.page.waitForSelector('.hr-projshview[data-kind="desk"] .hr-svwcard', { timeout: 15000 });
+  assert.match(await P.page.textContent('.hr-projshare .hr-projrbar'), /Ben's work/);
+  assert.match(await P.page.textContent('.hr-projshare .hr-projrbar'), /Their desk · Room 12/);
+  assert.match(await P.page.textContent('.hr-svwcard'), /Sum Racer/);
+  await shot(P.page, 'projector-ben-desk');
   await T.page.click('.hr-lkshare.on [data-hrshare="stop"]');
   await B.page.waitForSelector('.hd-shbar', { state: 'detached', timeout: 15000 });
   await P.page.waitForSelector('.hr-projshare', { state: 'detached', timeout: 15000 });
   for (const s of [T, P, A, B]) assert.deepEqual(s.errors, []);
   for (const s of [T, P, A, B]) await s.ctx.close();
+});
+
+test('the desk, the doodle pad, reading, then an activity: drawn on the projector and in look', { timeout: 240000 }, async t => {
+  if (skip) return t.skip(skip);
+  const book = LIB.books().find(b => b.pages.length >= 4 && b.pages.length <= 12 && b.pages.every(x => x.image));
+  H.setLive(teacher, cls, 'start');
+  if (!HO.deskView(cls, ada).some(x => x.title === 'Sum Racer')) assert.ok(HO.handOut(teacher, cls, { gameId: sumRacer.id, to: { kind: 'desk', id: ada.id } }).ok);
+  const A = await open(ada, `/class/${cls.id}/desk`, TABLET);
+  await A.page.waitForSelector('.hd-card:has-text("Sum Racer")');
+  const T = await open(teacher, `/class/${cls.id}/hub`, LAPTOP);
+  const P = await open(teacher, `/class/${cls.id}/hub/projector`, PROJ);
+  await T.page.waitForSelector(`.hr-desk[data-sid="${ada.id}"] .hr-lvchip`, { timeout: 20000 });
+  await T.page.click(`.hr-desk[data-sid="${ada.id}"] .hr-lvchip`);
+  await T.page.locator('[data-hrshare="ask"]').click();
+  await A.page.click('[data-hdshare="yes"]', { timeout: 15000 });
+
+  // ---- at her desk: her cards, large, "Their desk"
+  await P.page.waitForSelector('.hr-projshview[data-kind="desk"] .hr-svwcard', { timeout: 20000 });
+  assert.match(await P.page.textContent('.hr-projshare .hr-projrbar'), /Ada's work/);
+  assert.match(await P.page.textContent('.hr-projshare .hr-projrbar'), /Their desk · Room 12/);
+  assert.match(await P.page.textContent('.hr-svwcard'), /Sum Racer/);
+  assert.equal(await P.page.locator('.hr-projshare .hr-projshlive').isVisible(), true);
+  assert.equal(await P.page.locator('.hr-svwcard .hd-cins, .hr-svwcard a').count(), 0, 'no teacher\'s words, no link');
+  await shot(P.page, 'projector-desk');
+  // look shows the same
+  await T.page.waitForSelector('.hr-lkscreen .hr-svw-desk .hr-svwcard', { timeout: 15000 });
+  await shot(T.page, 'teacher-look-desk');
+  await T.page.keyboard.press('Escape');
+
+  // ---- the doodle pad: she draws a stroke, it shows with it, "Doodle pad"
+  const pad = await A.page.locator('#hd-svg').boundingBox();
+  await A.page.mouse.move(pad.x + pad.width * 0.2, pad.y + pad.height * 0.3);
+  await A.page.mouse.down();
+  for (let i = 1; i <= 12; i++) await A.page.mouse.move(pad.x + pad.width * (0.2 + i * 0.05), pad.y + pad.height * (0.3 + i * 0.03));
+  await A.page.mouse.up();
+  await P.page.waitForSelector('.hr-projshview[data-kind="pad"] svg polyline', { timeout: 20000 });
+  assert.match(await P.page.textContent('.hr-projshare .hr-projrbar'), /Doodle pad · Room 12/);
+  assert.equal(await P.page.locator('.hr-projshview[data-kind="pad"] svg[role="img"]').getAttribute('aria-label'), "Ada's doodle pad");
+  await shot(P.page, 'projector-pad');
+  // the teacher's board: her desk's tile shows the pad too
+  await T.page.waitForSelector(`.hr-desk[data-sid="${ada.id}"] :is(.hr-screen .hr-svw-pad, .hr-spad) svg polyline`, { timeout: 15000 });
+
+  // ---- reading: the page she is on, the book's title
+  await A.page.click('.hd-dockbtn[data-hd="library"]');
+  await A.page.waitForSelector('.hd-rd .rdp-book');
+  await A.page.locator('.hd-rd .rdp-book', { hasText: book.title }).first().click();
+  const fh = await A.page.waitForSelector('.hd-rdframe'); const f = await fh.contentFrame(); await f.waitForSelector('#rd-next');
+  await f.click('#rd-next');
+  await P.page.waitForSelector('.hr-projshview[data-kind="read"] img', { timeout: 20000 });
+  assert.ok((await P.page.textContent('.hr-projshare .hr-projrbar')).includes(`${book.title} · Room 12`));
+  await P.page.waitForFunction(() => /Page \d+ of \d+/.test(document.querySelector('.hr-svwpage')?.textContent || ''), null, { timeout: 15000 });
+  await shot(P.page, 'projector-reading');
+  await A.page.click('.hd-rd [data-rd="close"]');
+  await A.page.waitForSelector('.hd-rd', { state: 'detached' });
+
+  // ---- an activity: its picture, then back to her desk
+  await A.page.click('.hd-card:has-text("Sum Racer")');
+  await A.page.waitForSelector('.hr-playframe');
+  await P.page.waitForSelector('.hr-projshare img.hr-projshimg', { timeout: 40000 });
+  assert.match(await P.page.textContent('.hr-projshare .hr-projrbar'), /Sum Racer · Room 12/);
+  assert.equal(await P.page.locator('.hr-projshview').count(), 0);
+  await shot(P.page, 'projector-activity');
+
+  // ---- Stop sharing: nothing of it stays on the projector
+  await A.page.click('[data-hdshare="stop"]');
+  await P.page.waitForSelector('.hr-projshare', { state: 'detached', timeout: 15000 });
+  assert.equal(await P.page.locator('.hr-svw').count(), 0);
+  for (const s2 of [T, P, A]) assert.deepEqual(s2.errors, []);
+  for (const s2 of [T, P, A]) await s2.ctx.close();
 });
 
 test('HUB_WINDOWS on: look has Ask to show to the class too', { timeout: 120000 }, async t => {

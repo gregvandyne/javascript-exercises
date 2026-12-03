@@ -2107,3 +2107,30 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
 .hr-projshbox{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#20252f}
 .hr-projshimg{display:block;width:100%;height:100%;object-fit:contain;image-rendering:auto}
 .hr-projshwait{display:flex;flex-direction:column;align-items:center;gap:14px;color:#fff;font-size:30px;font-weight:800;text-align:center;padding:20px}
+/* A student showing their screen to the class, not in an activity (docs/decisions.md "Hub share: the desk, the doodle pad
+   and reading on the class screen (3 Dec 2026)"; public/js/homeroom-shareview.js): drawn from their state, in em so the
+   same drawing fits the projector, look and a desk's tile. */
+.hr-projshbox.hr-projshview{background:var(--bg);font-size:26px;align-items:stretch;justify-content:stretch}
+.hr-sshare{position:absolute;inset:0;font-size:9px}
+.hr-lkscreen .hr-sshare{font-size:15px}
+.hr-screen[data-kind="share"],.hr-lkscreen[data-kind="share"]{background:var(--bg)}
+.hr-svw{position:relative;width:100%;height:100%;box-sizing:border-box;overflow:hidden;color:var(--text)}
+.hr-svwico .fx{width:1.8em;height:1.8em}
+.hr-svw-msg{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:.6em;padding:1em;text-align:center;font-weight:800}
+.hr-svw-msg > .fx{width:3em;height:3em}
+.hr-svw-desk{padding:.8em}
+.hr-svwcards{display:grid;grid-template-columns:repeat(auto-fill,minmax(9em,1fr));gap:.6em;margin:0;padding:0;list-style:none}
+.hr-svwcard{position:relative;display:flex;flex-direction:column;align-items:flex-start;gap:.35em;min-height:5em;padding:.7em .8em;border-radius:.7em;background:var(--card);border:2px solid var(--edge);font-weight:700}
+.hr-svwcard.next{border-color:var(--brand-ink,#141414);box-shadow:0 0 0 3px #FFD84D}
+.hr-svwcard.done{opacity:.62}
+.hr-svwcard b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;line-height:1.2}
+.hr-svwbadge{padding:.1em .6em;border-radius:999px;background:#FFD84D;color:#141414;font-size:.7em;font-weight:800}
+.hr-svwbadge.done{background:#D6F2E0;color:#1B5E20}
+.hr-svw-pad{display:flex;align-items:center;justify-content:center;padding:.5em}
+.hr-svw-pad svg{display:block;width:100%;height:100%}
+.hr-svw-read{display:flex;gap:.8em;padding:.6em;align-items:stretch}
+.hr-svw-read img{flex:none;max-width:55%;height:100%;object-fit:contain;border-radius:.4em}
+.hr-svwtext{flex:1;min-width:0;display:flex;flex-direction:column;justify-content:space-between;gap:.5em}
+.hr-svwtext p{margin:0;overflow:hidden;line-height:1.35;font-weight:700}
+.hr-svwpage{display:flex;align-items:center;gap:.3em;color:var(--muted);font-size:.8em;font-weight:800}
+.hr-svw-tool .hr-svwboard{position:absolute;left:0;top:0;transform-origin:0 0}

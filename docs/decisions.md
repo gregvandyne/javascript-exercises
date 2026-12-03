@@ -21283,8 +21283,8 @@ how-to is not offered, and the Hub, the desk and the projector are exactly as be
   classmates will see this activity on the class screen. You can stop anytime.", Share with the class / Not now; a
   dialog, focus moved to it), the activity running beneath. Even a student the teacher may already watch ('room') must
   tap Share: being watched by the teacher is not being shown to classmates. A student not watched may share: their yes
-  covers their picture going to the class's teachers and the projector while it lasts (never their pad or Manipulatives
-  board: those stay under watching's rules). Not now tells the teacher "{name} said Not now." (the board's poll,
+  covers their picture going to the class's teachers and the projector while it lasts (and, since "Hub share: the desk,
+  the doodle pad and reading on the class screen", what their desk, pad, book or Manipulatives board shows). Not now tells the teacher "{name} said Not now." (the board's poll,
   `share.nos`, for 60 s); they may ask again. The teacher's name on the card is their name at the class's school (the
   name on the class list), as students already see it.
 - **One at a time.** A new yes replaces the student on the class screen. It ends at Stop sharing (the student's red bar,
@@ -21297,8 +21297,8 @@ how-to is not offered, and the Hub, the desk and the projector are exactly as be
   board looks. The projector (its own route and access rules: the class's teachers, aides and a sub's link) shows it
   large, titled "{name}'s work" with the activity's title and the class, and a Live pill; it asks for the picture only
   while a share is on (`GET /api/homeroom/:id/share?sv=`, about every 1.2 s, the picture only when it changed). A
-  picture older than STALE_MS (30 s), or none yet (the student is at their desk, not in an activity), shows "Waiting for
-  {name}'s screen". The teacher's board shows the same picture on the desk and in look, with a Sharing badge on the desk.
+  picture older than STALE_MS (30 s), or none yet, shows "Waiting for {name}'s screen" (at their desk, on the pad or
+  reading: drawn from state since the entry below). The teacher's board shows the same picture on the desk and in look, with a Sharing badge on the desk.
 - **The name.** The owner: the student's first name, as the Hub already shows it (the roster name). No anonymous option
   and no teacher drawing over it in this version. Names never go to an AI.
 - **Memory only**, as watching: the requests, the answers and the pictures are never written to the database, a log
@@ -21356,3 +21356,38 @@ production behaviour is unchanged.
   beside it in every case, the production warning, the adapter); tests/unit/check-awaits.test.js with good and bad
   fixtures in tests/fixtures/check-awaits/.
 - No Builder or Oomba chat guidance changes: nothing a teacher or the chat can do changed.
+## Hub share: the desk, the doodle pad and reading on the class screen (3 Dec 2026)
+The owner: while a student shows their screen to the class, the class screen showed a picture only in an activity; at
+their desk, on the doodle pad or reading it said "Waiting for {name}'s screen". Those show now too, drawn the way
+watching desks draws them: from state the server already has, never pixels (services/homeroom-share.js viewOf,
+services/homeroom-live.js shareDeskOf, public/js/homeroom-shareview.js). Behind `CLASS_SHARE` as before.
+- **What shows, by where their desk's last pulse says they are.** In an activity: its picture, as before. At their desk:
+  their cards, large ("Their desk": each card's icon and title, Done, Next up). Drawing: their doodle pad's strokes
+  ("Doodle pad"), while the pad saved in the last 20 s (`PAD_MS`) or their pointer was on it. Reading: the book's page
+  (its picture, its first words, "Page 3 of 12"; the book's title in the bar). In a Manipulatives tool: their board,
+  drawn read-only by the tool's own code from the saved board (the same one watching draws), the tool's title in the bar.
+  Not here lately: "Waiting for {name}'s screen". It switches by itself as they open an activity and come back: the
+  share's poll (about every 1.2 s) carries a version, and the picture or the view comes again only when it changed.
+- **The same consent, the same endings.** Only while the share is on (the student's own yes), only that one student's
+  state, and it ends at every ending the share has (Stop sharing, Stop showing, End class, a new live class, Pause
+  screens, Absent, At home, leaving the class): with the share off or ended, `projView` and `boardView` return nothing.
+  Same access as the share route (the projector's: the class's teachers, aides and a sub's link). The teacher's Hub shows
+  the same drawing (the pulse's `share.see`, for the class's teachers and aides): look draws it large, and the desk's
+  tile shows the pad, the page or the board (the board's desk shows the cards already).
+- **Narrow.** Sent: the cards' title, icon, kind, Done and Next up; the pad's strokes; the book's id, title, cover,
+  page count, the page, its picture and first 160 characters (what watching sends); the tool, its board state, its size
+  and title. Never the teacher's words on a card, feedback or a sticker, a due date, progress, "Missed while you were
+  out", a link, a practice set's typed answer or the problem's key, the notebook, or anything of another student. What
+  watching withholds stays withheld: when the desk's notebook is open over it (the desk's pulse now says only `nb: true`,
+  never a word of it), the class screen shows "{name} is on their desk" instead. A team desk's pad is their teammates'
+  drawing too, so it never shows by one student's yes: drawing on it shows "{name} is on their desk" as well (judgment
+  call). The desk's pulse now also goes within 2 s when what the desk has open changes (the reading layer, its page, a
+  tool, the notebook), so the screen follows quickly; still at most one every 2 s.
+- **Memory only**, as before: nothing new is written; the pad and the board are the student's own saved work as always.
+- **Guidance.** The `hub-share` how-to says that at their desk, on the pad or reading it shows their cards, their
+  drawing or the page, never their notebook; the Hub's privacy page (info.privacy.hub.p4) says the same, in all 12
+  locales. New strings in `js.homeroom-shareview` in all 12 locales (en-GB has nothing that differs).
+- Tests: tests/unit/homeroom-share.test.js (desk, notebook open, pad, reading, an activity's picture and back, a tool;
+  only hers, nothing withheld in any answer; Stop sharing, Stop showing, Pause, End class; a team pad never) and
+  tests/unit/homeroom-share-browser.test.js (the projector shows Ada's desk, then her pad with the stroke she drew,
+  then the page she reads, then her activity's picture; look shows the same).

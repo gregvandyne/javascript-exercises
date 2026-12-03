@@ -5,7 +5,9 @@
 //     person just used this page" flag, which also covers taps inside the game's frame);
 //   - how many times the game itself moved forward on this page (it saved or scored), never what was saved;
 //   - on the desk: where the pointer is over their own desk and over the pad, as fractions of it, sampled at most 4
-//     times a second and sent in a batch (every 2 s while it moves, else a pulse every 10 s).
+//     times a second and sent in a batch (every 2 s while it moves, else a pulse every 10 s);
+//   - on the desk: what it has open (the reading layer and its page, a tool, whether the notebook is open: never a word of
+//     it), sent within 2 s of a change.
 // Never keystrokes, words or answers. Nothing is sent while class isn't live (the desk's state poll and the pulse's own
 // answer say when it is), while the page is hidden, or for a hidden cursor.
 //
@@ -71,6 +73,7 @@ export function startPulse(opts) {
     // (the desk's reading layer: where 'reading', the handout or '', the book and page: opts.extra)
     const more = (opts.extra && opts.extra()) || null;
     const body = { where: opts.where, on: (opts.on && opts.on()) || '', idle, step: P.step, ...(P.cur.length ? { cur: rebase(P.cur) } : {}), ...(P.pad.length ? { pad: rebase(P.pad) } : {}), ...(more || {}) };
+    P.sig = JSON.stringify(more);
     P.cur = []; P.pad = []; P.lastSent = Date.now();
     try {
       const r = await api(`/api/desk/${encodeURIComponent(opts.classId)}/pulse`, { method: 'POST', body, background: true, active: idle !== null && idle < 60 });
@@ -84,7 +87,10 @@ export function startPulse(opts) {
     // Not live: the desk's own poll says when class starts; the game page asks now and then.
     if (!document.hidden && !P.paused && (P.live || opts.where === 'game')) {
       const every = !P.live ? 30000 : BEAT_MS;
-      if (now - P.lastSent >= every || (P.live && (P.cur.length || P.pad.length) && now - P.lastSent >= SEND_MS)) send();
+      // (what the desk has open changed: the reading layer, its page, a tool, the notebook; said within SEND_MS, not at the
+      // next beat, so the board and a class screen showing this desk follow)
+      const moved = P.live && opts.extra && JSON.stringify((opts.extra() || null)) !== (P.sig ?? 'null');
+      if (now - P.lastSent >= every || (P.live && (P.cur.length || P.pad.length || moved) && now - P.lastSent >= SEND_MS)) send();
     }
     P.timer = setTimeout(loop, 500);
   }

@@ -12,9 +12,12 @@
 // another view is on screen (public/js/homeroom-live.js stops polling then), and only the desks in view are watched.
 // Only a student who may be watched shows anything (the poll's desk.see: 'room' or 'allowed'; services/homeroom-watch.js
 // seeOf): anyone else's screen stays private until they Allow the teacher's request (look's Ask to see their screen).
+// A student showing their screen to the class (CLASS_SHARE, by their own yes): at their desk, on the pad, reading or in a
+// tool, look and their desk's tile show what the class screen draws (the pulse's share.see; public/js/homeroom-shareview.js).
 import { t, esc } from '/js/app.js';
 import { iconHtml } from '/js/icons.js';
 import { inkLine } from '/js/board-ann.js';
+import { viewHtml as shareViewHtml, subtitle as shareSub, fit as fitShare } from '/js/homeroom-shareview.js';
 
 const tw = (k, v) => t(`js.homeroom-watch.${k}`, v);
 const PAD = { w: 900, h: 600 };
@@ -85,6 +88,15 @@ export function watcher(ctx) {
   function screenOf(sid, d, size) {
     if (!d || d.st === 'away' || d.absent || d.home || !seen(d)) return null;
     const name = size === 'big' ? '' : '';
+    // showing their screen to the class, not in an activity: the class screen's own drawing (on the board's desk, their
+    // cards are there already: only look draws their desk, or "{name} is on their desk")
+    const sh = d.shared && d.where !== 'game' && d.shareView && d.shareView.view;
+    if (sh && (size === 'big' || (sh.kind !== 'desk' && sh.kind !== 'private'))) {
+      if (sh.kind === 'tool' && !W.manip) loadManip();
+      const tag = shareSub(sh.kind, d.shareView.title || '');
+      return { kind: sh.kind === 'read' || sh.kind === 'tool' ? sh.kind : 'share', key: `sv${d.shareView.vv}:${W.manip ? 1 : 0}:${size}`,
+        html: `<div class="hr-sshare">${shareViewHtml(sh, { name: ctx.nameOfId(sid), manip: W.manip })}</div>${tag ? `<span class="hr-stag">${iconHtml('📺', { size: 12 })} <span dir="auto">${esc(tag)}</span></span>` : ''}` };
+    }
     if (d.where === 'game') {
       // (a picture is of the game it was drawn in: one of another handout than the desk has open now is not shown)
       const s0 = W.screens[sid], s = s0 && (!s0.on || !d.on || s0.on === d.on) ? s0 : null, h = d.on ? ctx.handout(d.on) : null, title = h ? h.title : tw('aGame');
@@ -130,6 +142,7 @@ export function watcher(ctx) {
   }
   /** A board drawn into a box of any size: scaled to fit the box it landed in (a tile, look's large view). */
   function fit(root) {
+    requestAnimationFrame(() => fitShare(root));
     for (const m of root.querySelectorAll('.hr-mscreen[data-w]')) {
       const box = m.parentElement, w = +m.dataset.w, h = +m.dataset.h; if (!box || !box.clientWidth) continue;
       const k = Math.min(box.clientWidth / w, box.clientHeight / h);

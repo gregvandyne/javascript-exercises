@@ -53,7 +53,7 @@ export function liveBoard(ctx) {
     if (!live()) { LV.data = null; paint(); renderPanel(); return; }
     if (!document.hidden) {
       try {
-        const r = await api(ctx.api2(`pulse?hv=${encodeURIComponent(LV.hv)}${H.seatsOpen ? '' : WT.query(LV.look ? LV.look.sid : '')}`), { background: true });
+        const r = await api(ctx.api2(`pulse?hv=${encodeURIComponent(LV.hv)}${H.seatsOpen ? '' : WT.query(LV.look ? LV.look.sid : '')}${D.classShare ? `&shv=${encodeURIComponent(LV.shView ? LV.shView.vv : '')}` : ''}`), { background: true });
         LV.data = r; LV.hv = r.hv || '';
         takeShare(r);
         WT.take(r);
@@ -106,6 +106,11 @@ export function liveBoard(ctx) {
     const x = r && r.share; if (!x) return;
     // (the student showing theirs: their picture comes to the board too, by their own yes)
     if (x.on && r.desks && r.desks[x.on.sid]) r.desks[x.on.sid].shared = true;
+    // (at their desk, on the pad, reading or in a tool: what the class screen draws of it, the same here; the view comes
+    // again only when it changed, see.vv: services/homeroom-share.js boardView)
+    const sv = x.on && x.see && x.see.sid === x.on.sid ? x.see : null;
+    LV.shView = !sv ? null : sv.view ? sv : LV.shView && LV.shView.vv === sv.vv ? { ...sv, view: LV.shView.view } : null;
+    if (LV.shView && r.desks && r.desks[LV.shView.sid]) r.desks[LV.shView.sid].shareView = LV.shView;
     // "{name} said Not now.": once, for a request made on this page
     LV.nosSeen = LV.nosSeen || {}; LV.askedHere = LV.askedHere || new Set();
     for (const [sid, at] of Object.entries(x.nos || {})) {

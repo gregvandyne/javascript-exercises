@@ -1146,7 +1146,7 @@
         "p2": "Guardamos um registro interno curto de algumas ações, como uma mudança nos apoios de um aluno, para proteger as contas e responder a dúvidas sobre mudanças. Ele identifica as contas por um número interno, nunca pelo nome, e nunca registra o que diz um caderno.",
         "s2": "Aula ao vivo e telas dos alunos",
         "p3": "Enquanto uma turma está ao vivo, o quadro do professor mostra o status de cada aluno (por exemplo Trabalhando, Travado ou Pronto), o ponteiro dele e o que ele tem aberto na mesa: uma pequena imagem que uma atividade faz de si mesmo a cada poucos segundos, o quadro de uma ferramenta de matemática, uma questão de prática e o que ele digitou, a página de um livro ou o bloco de rascunho. \"Digitando\" só quer dizer que uma tecla ou a tela foi tocada nos últimos 10 segundos. Nunca gravamos o que é digitado.",
-        "p4": "As telas só são vistas enquanto a turma está ao vivo, e só as dos alunos que estão na sala ou que disseram sim. Um aluno está na sala quando entrou naquele dia pela entrada própria da turma (o código da turma ou o QR code, depois a senha, a senha de figuras ou o Google), ou quando o professor o marcou como Presente hoje. Qualquer outro aluno, como um que trabalha de casa, vê \"Seu professor quer ver sua tela.\" na mesa e só é mostrado depois de tocar em Permitir. Isso vale só para aquela aula ao vivo, e o aluno pode parar a qualquer momento com Parar de compartilhar. Só os professores da turma podem pedir, não os auxiliares. Alunos marcados como Ausente ou Em casa nunca são vistos nem recebem o pedido. Não usamos a rede nem o endereço IP para saber quem está na sala. Sempre que a mesa dele aparece no quadro, o aluno vê \"Seu professor pode ver sua tela\". Com o sim do aluno, um professor ou auxiliar também pode mostrar a tela dele na tela da turma: o aluno toca em Compartilhar com a turma na mesa dele (toda vez, também na sala), vê \"Sua turma pode ver sua tela\" enquanto aparece e pode parar a qualquer momento. A tela da turma mostra o primeiro nome dele, um aluno de cada vez, e as imagens ficam só na memória.",
+        "p4": "As telas só são vistas enquanto a turma está ao vivo, e só as dos alunos que estão na sala ou que disseram sim. Um aluno está na sala quando entrou naquele dia pela entrada própria da turma (o código da turma ou o QR code, depois a senha, a senha de figuras ou o Google), ou quando o professor o marcou como Presente hoje. Qualquer outro aluno, como um que trabalha de casa, vê \"Seu professor quer ver sua tela.\" na mesa e só é mostrado depois de tocar em Permitir. Isso vale só para aquela aula ao vivo, e o aluno pode parar a qualquer momento com Parar de compartilhar. Só os professores da turma podem pedir, não os auxiliares. Alunos marcados como Ausente ou Em casa nunca são vistos nem recebem o pedido. Não usamos a rede nem o endereço IP para saber quem está na sala. Sempre que a mesa dele aparece no quadro, o aluno vê \"Seu professor pode ver sua tela\". Com o sim do aluno, um professor ou auxiliar também pode mostrar a tela dele na tela da turma: o aluno toca em Compartilhar com a turma na mesa dele (toda vez, também na sala), vê \"Sua turma pode ver sua tela\" enquanto aparece e pode parar a qualquer momento. A tela da turma mostra o primeiro nome dele, um aluno de cada vez, e as imagens ficam só na memória. Se ele não estiver em uma atividade, a tela da turma mostra em vez disso os cartões da carteira dele, o bloco de notas ou a página que está lendo, nunca o caderno.",
         "p5": "O professor vê só as páginas do Oomba abertas na mesa do aluno. Nunca o caderno, outras abas ou aplicativos, a câmera ou o microfone. As imagens ficam cerca de 30 segundos na memória do nosso servidor e nunca são guardadas, registradas ou gravadas. Nada é enviado enquanto as telas estão pausadas. Só os professores e os auxiliares da turma veem as telas, além dos administradores da plataforma Oomba quando necessário (veja abaixo). Nunca um substituto, o projetor, os pais ou os colegas.",
         "s3": "Quem vê o quê",
         "li10": "<b>O aluno</b> vê a própria mesa, o trabalho, os resultados, os comentários e os adesivos. Os apoios aparecem como ferramentas na própria mesa, nunca como um rótulo.",
@@ -7458,6 +7458,19 @@
       "waiting": "Esperando a tela de {name}",
       "live": "Ao vivo",
       "picAlt": "Tela de {name}"
+    },
+    "homeroom-shareview": {
+      "desk": "A carteira",
+      "pad": "Bloco de notas",
+      "done": "Feito",
+      "next": "Próximo",
+      "empty": "Ainda não há nada na carteira",
+      "onDesk": "{name} está na carteira",
+      "deskLabel": "Carteira de {name}",
+      "padLabel": "Bloco de {name}",
+      "page": "Página {page} de {pages}",
+      "cover": "A capa",
+      "readLabel": "{name} está lendo {title}"
     }
   },
   "favorites": {

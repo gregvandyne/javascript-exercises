@@ -63,7 +63,8 @@
 // A student shows their screen to the class (CLASS_SHARE; services/homeroom-share.js; docs/decisions.md "Hub: a student
 // shows their screen to the class (3 Dec 2026)"): off, each answers 404 and no poll carries share.
 //   POST /api/homeroom/:id/share               { action: ask, studentId } | { action: stop } (teachers and aides only)
-//   GET  /api/homeroom/:id/share?sv=           the projector's picture while a student shows theirs (the projector's access)
+//   GET  /api/homeroom/:id/share?sv=           the projector's picture while a student shows theirs (the projector's access),
+//                                              or, at their desk, on the pad, reading or in a tool, what it draws (view)
 //   POST /api/desk/:id/share                   { action: yes | no | stop }: the student's own answer, or Stop sharing
 //   POST /api/homeroom/:id/handouts           with { tool, to, instructions }: a Manipulatives tool (its live room)
 // The day plan (docs/decisions.md "Homeroom: the day plan"; services/homeroom-plan.js; planned in the Oomba chat only):
@@ -503,7 +504,7 @@ router.get('/class/:id/hub', (req, res) => {
         <div class="cv-acts cv-acts-homeroom hr" data-cv-acts="homeroom">${acts}</div></header>
       <div class="cv-views"><section class="cv-view cv-view-homeroom" data-cv-view="homeroom" aria-label="${t('homeroom.tabs.homeroom')}">${board}</section></div></div>` : board;
   page(req, res, {
-    title: t('homeroom.pageTitle', { class: c.name }), active: 'classes', bodyClass: aide ? 'hr-page cv-page cv-on-homeroom hr-aidepage' : 'hr-page', scripts: ['/js/homeroom.js'], i18n: ['js.homeroom-use', 'js.manip-room', 'js.manip', 'js.board-ann', 'js.homeroom-watch', 'js.homeroom-catalog', 'js.homeroom-figscreen', 'js.homeroom-files', 'js.homeroom-classroom', 'js.homeroom-livegame', 'js.homeroom-multi', 'js.homeroom-signin-panel', 'js.homeroom-lessons', 'js.homeroom-live', 'js.homeroom-plan', 'js.homeroom-helpers', 'js.notebook', 'js.homeroom-reading', 'js.homeroom-due', 'js.homeroom-look', ...(win ? ['js.hub-windows'] : [])],
+    title: t('homeroom.pageTitle', { class: c.name }), active: 'classes', bodyClass: aide ? 'hr-page cv-page cv-on-homeroom hr-aidepage' : 'hr-page', scripts: ['/js/homeroom.js'], i18n: ['js.homeroom-use', 'js.manip-room', 'js.manip', 'js.board-ann', 'js.homeroom-watch', 'js.homeroom-shareview', 'js.homeroom-catalog', 'js.homeroom-figscreen', 'js.homeroom-files', 'js.homeroom-classroom', 'js.homeroom-livegame', 'js.homeroom-multi', 'js.homeroom-signin-panel', 'js.homeroom-lessons', 'js.homeroom-live', 'js.homeroom-plan', 'js.homeroom-helpers', 'js.notebook', 'js.homeroom-reading', 'js.homeroom-due', 'js.homeroom-look', ...(win ? ['js.hub-windows'] : [])],
     head: raw(`<link rel="stylesheet" href="/css/manipulatives.css?v=${VERSION}"><link rel="stylesheet" href="/css/homeroom.css?v=${VERSION}">${win ? `<link rel="stylesheet" href="/css/hub-windows.css?v=${VERSION}">` : ''}${aide ? `<link rel="stylesheet" href="/css/class-views.css?v=${VERSION}">` : ''}`),
     body: html`${jsonData('page-data', { classId: c.id, className: c.name, role: aide ? 'aide' : 'teacher', room, libraryGrade: HR.libraryGrade(c.grade), live: H.liveOf(c.id), handouts: HO.boardView(c, req.locale), instructionsMax: HO.INSTRUCTIONS_MAX,
       gc: aide ? false : gcCanPost(req, c), stickers: Object.keys(HO.STICKERS).map(k => ({ k, src: HO.stickerSrc(k), label: t(`homeroom.stickers.${k}`) })), commentMax: HO.COMMENT_MAX,
@@ -654,7 +655,10 @@ const hoPrint = ho => crypto.createHash('sha1').update(JSON.stringify(ho)).diges
 router.get('/api/homeroom/:id/pulse', rateLimit('homeroom-pulse-t', 5000, 3600e3), (req, res) => {
   const c = req.homeroomClass, ho = HO.boardView(c, req.locale), hv = hoPrint(ho);
   const live = HV.liveView(c, ho);
-  res.json({ ...live, hv, ...(String(req.query.hv || '') === hv ? {} : { ho }), ...watchView(req, c), needs: needsOut(req, c, { board: ho, live }), ...(SH.shareOn() ? { share: SH.teacherView(c) } : {}) });
+  // (the student showing their screen to the class, at their desk, on the pad, reading or in a tool: what the class
+  // screen draws of it, from state, so look and their desk show the same; shv: the version the board has)
+  const shv = SH.shareOn() ? SH.boardView(c, req.query.shv === undefined ? null : String(req.query.shv), { lang: req.locale }) : null;
+  res.json({ ...live, hv, ...(String(req.query.hv || '') === hv ? {} : { ho }), ...watchView(req, c), needs: needsOut(req, c, { board: ho, live }), ...(SH.shareOn() ? { share: { ...SH.teacherView(c), see: shv } } : {}) });
 });
 // Watching desks (docs/decisions.md "Homeroom: watching desks and the full catalog"): with its poll the board says which
 // desks it shows (w: ids), which one is open large (look) and what it already has (sv / mv: 'id:version' pairs); the
@@ -941,7 +945,7 @@ router.post('/api/desk/:id/livegame', rateLimit('homeroom-livegame-join', 300, 3
 router.get('/class/:id/hub/projector', (req, res) => {
   const t = req.t, c = req.homeroomClass, u = req.user;
   page(req, res, {
-    title: t('homeroom.projector.title', { class: c.name }), bare: true, bodyClass: 'hr-projpage', scripts: ['/js/homeroom-projector.js'], i18n: ['js.homeroom-area', 'js.homeroom-plan', 'js.homeroom-figscreen'],
+    title: t('homeroom.projector.title', { class: c.name }), bare: true, bodyClass: 'hr-projpage', scripts: ['/js/homeroom-projector.js'], i18n: ['js.homeroom-area', 'js.homeroom-plan', 'js.homeroom-figscreen', 'js.homeroom-shareview'],
     head: raw(`<link rel="stylesheet" href="/css/manipulatives.css?v=${VERSION}"><link rel="stylesheet" href="/css/homeroom.css?v=${VERSION}">`),
     body: html`${jsonData('page-data', { classId: c.id, className: c.name, state: { ...H.boardState(c.id), signin: signinView(req, c.id), plan: HP.publicView(c), livegame: LG.projectorView(c, req.hrRole === 'sub' ? null : u), room: HT.classRoomView(c), present: HPR.viewOf(c.id, null, { lang: req.locale }), ...(SH.shareOn() ? { share: SH.projView(c, null, { lang: req.locale }) } : {}) } })}
     <div class="hr-proj" id="hr-proj">
