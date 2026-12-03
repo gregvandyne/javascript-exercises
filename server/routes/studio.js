@@ -64,6 +64,7 @@ import { liveNotOfPage } from '../builder/plan.js';
 import { liveOn } from '../services/classlive-sessions.js';
 import { gameReady as gameLiveReady, checkHtml as checkLiveHtml } from '../services/classlive-check.js';
 import * as CB from '../services/companion-build.js';
+import * as CO from '../services/companion.js';
 
 export const router = Router();
 
@@ -477,7 +478,9 @@ router.post('/api/studio/:id/chat', requireBuilder, rateLimit('builder', 20, 60e
   // the Oomba chat; one version for a first build (3 Dec 2026)"). Later builds keep a version per save, as before.
   const opts = { user: req.user, game: g, text: b.text, pro: !!b.pro, uploadIds: b.uploads, cid: b.cid, continueOf: b.continueOf, t: req.t, plan: b.plan, one: !g.current_version_id };
   if (b.detach) {
+    const first = !g.current_version_id && !isBusy(g.id) && !b.continueOf;
     const r = await submit(opts);
+    if (first && r.status === 202 && r.job && !r.retried) chatFollows(req, g, r.job);
     return res.status(r.status).json(r.body);
   }
   live.sseHeaders(res);
@@ -491,6 +494,20 @@ router.post('/api/studio/:id/chat', requireBuilder, rateLimit('builder', 20, 60e
   }
   send('done', counter(req.user.id)); res.end();
 });
+
+/** A game's first build started here (/build/new's Open the Builder), for a teacher whose Oomba chat docks in Studio:
+ *  a new conversation for it, where its progress shows on the chat's own build card (docs/decisions.md "Studio builds
+ *  in the Oomba chat; one version for a first build (3 Dec 2026)"). Without the chat (kids, a teacher without the
+ *  Teacher plan, building in the chat off) nothing changes: Studio shows the build as it always did. Never fails the
+ *  build: if the chat cannot take it (Oomba is answering, too many cards), Studio's own progress still shows. */
+function chatFollows(req, g, job) {
+  try {
+    if (!CB.docksIn(req.user, g)) return;
+    const r = CO.reset(req.user); if (!r.ok) return;
+    CO.ensureChat(req.user);
+    CB.followBuild(req.user, g.id, job, req.locale || 'en');
+  } catch (e) { log('error', 'studio build not followed in the chat', { game: g.id, error: e.message }); }
+}
 
 // The live view of this game's builds for one Studio tab (builder/live.js): hello { now, turn }, the replay of the running
 // build, caughtup, then live events; it stays open between builds. A background request: it never keeps a sign-in awake.

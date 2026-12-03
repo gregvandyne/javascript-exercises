@@ -586,6 +586,32 @@ export function studioSend(u, gameId, text, lang = 'en') {
   });
 }
 
+/**
+ * A build started the traditional way, for a teacher whose chat docks in Studio (docs/decisions.md "Studio builds in the
+ * Oomba chat; one version for a first build (3 Dec 2026)"): /build/new's Open the Builder sends the game's first message
+ * straight to the Builder (POST /api/studio/:id/chat: runner.submit, which answers the page as it always did). The
+ * route has just started a new conversation for it (companion.js reset: the open one goes to the chat history); this
+ * puts the teacher's first message in it, as the Builder got it (names already taken out, taken out again here), and a
+ * 'game' job card that FOLLOWS the build already running (input.follow: the job never sends the message again; it waits
+ * for the build and reads the result, as after a restart). The card's steps and the done card are the chat's own.
+ * buildJob: the runner's job (its row's request text). -> the conversation | fail (Studio keeps its own progress then).
+ */
+export function followBuild(u, gameId, buildJob, lang = 'en') {
+  const g = pageGame(u, gameId); if (!g || !buildJob) return { ok: false, code: 'notFound' };
+  const row = chatRow(u); if (!row) return { ok: false, code: 'notFound' };
+  if (busyChat(row)) return { ok: false, code: 'chatBusy' };
+  if (J.liveCount(u.id) >= J.LIMITS.QUEUE_MAX) return { ok: false, code: 'cap' };
+  const words = clip(scrub(String((buildJob.request && buildJob.request.text) || '').replace(/\r\n/g, '\n'), studentNames(u)).text, 2000).trim();
+  const t = tFor(lang), id = uid(14);
+  const spec = { ...J.cardOf(id, 'game', g.title), input: { gameId: g.gameId, text: words, lang, mode: 'new', base: 0, follow: true } };
+  const shown = { ...J.cardOf(id, 'game', g.title), gameId: g.gameId, mode: 'new', base: 0 };
+  return C.addTurn(u, SURFACE, KEY, {
+    ...(words ? { me: { text: words, meta: { page: { type: 'game', gameId: g.gameId, version: 0 }, lang } } } : {}),
+    text: t('js.companion-build.reply.building'),
+    apply: () => { J.enqueue(u.id, row.id, null, [spec]); audit(u.id, 'companion.build.studioStart', g.gameId, {}); return { note: { jobs: [shown] } }; },
+  });
+}
+
 // ---------------------------------------------------------------- the 'game' job
 const DEVICE = k => (/^phone/.test(k) ? 'phone' : /^tablet/.test(k) ? 'tablet' : k === 'desktop' ? 'laptop' : null);
 /** The devices the automatic playtest of this version checked (its 'playtest' event in the Builder's transcript). */
@@ -656,8 +682,9 @@ J.defineKind('game', {
     if (!g || g.owner_id !== user.id || g.status === 'deleted') return { failed: 'gone' };
     const lang = input.lang || 'en', t = tFor(lang);
     // Carried on after a restart (oomba-jobs recover): the message was sent then, and the Builder carries its own build on
-    // (runner.recover), so it is never sent twice: only its end is waited for.
-    if (row && row.attempt > 0) {
+    // (runner.recover), so it is never sent twice: only its end is waited for. The same for a build Studio started
+    // (input.follow, followBuild): the message went to the Builder from the page; this card only follows it.
+    if (input.follow || (row && row.attempt > 0)) {
       await runner.idle(g.id);
       const again = await resultFor(user, input, Number(input.base) || 0);
       return again.failed ? again : { apply: () => done(again.card, lang) };
@@ -836,6 +863,8 @@ export function systemExtra(u, page = null) {
     // The card as it is (docs/decisions.md "Builder in the chat: the build card never goes back"): so Oomba never
     // describes buttons or a way to play that the card does not have.
     'The build card: while it builds, its steps (Checked your message for safety, Planned the activity, Writing the activity, Playtesting on a phone, a tablet and a laptop, Safety scan) only move forward; when the playtest finds something the Builder fixes it and tests again under Playtesting, which is normal and says nothing about safety. The finished card shows the activity as a still picture: a tap on it, or its Play full screen button, plays it full screen; Open in Studio (on a narrow chat its button reads just Studio) opens it in Studio (Phone, Tablet, Sideways and Laptop views). Never tell the teacher to tap to play inside the card or to "open it big".',
+    // (docs/decisions.md "Studio builds in the Oomba chat; one version for a first build (3 Dec 2026)")
+    'A build the teacher starts in the Builder\'s own steps (Make an activity, then Open the Builder) starts a new conversation here, with their first message and its build card, like a build started in this chat. A first build is Version 1 however many times the Builder saves while it works; each later change adds one version.',
     here ? `Studio: the teacher has their activity "${titleOf(u, here.title)}" (id ${here.gameId}, version ${here.version}) open in Studio, its big preview beside this chat. A message that asks to change this activity (its rules, look, questions, levels, sounds, a fix) goes to changeGame, which sends it to this activity's Builder exactly as written: never startBuild for it, and never rewrite it. To assign it, call assign with kind "game" and its id (the Assign card asks who and when). Its done card has Open in Hub (hand it out in a class\'s Hub, or host it live where it can be live).` : '',
     list.length ? `Activities made in this chat (newest first): ${list.map(x => `"${titleOf(u, x.title)}" (id ${x.gameId}, version ${x.version})`).join('; ')}. A message that asks to change one of them goes to changeGame; to assign one, call assign with kind "game" and its id.` : '',
     'Any other activity the teacher built in the Builder can be changed from this page too: call changeGame with its title words; the app finds it and the teacher confirms on a card.',
