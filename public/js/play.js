@@ -134,7 +134,7 @@ const TYPES = {
   // AI voices (official games listed for voices, games the admin switched on and scanner-passed Builder games; public/js/tts.js): one line of the game's own words to read aloud.
   'brb:tts': m => Number.isInteger(m.id) && m.id > 0 && m.id < 1e9 && typeof m.text === 'string' && m.text.length > 0 && m.text.length <= 600 && typeof m.lang === 'string' && m.lang.length <= 16
     && TTS_ROLES.includes(m.role) && Number.isFinite(m.rate) && m.rate >= 0.5 && m.rate <= 2 && (m.pre === undefined || m.pre === true)
-    && (m.check === undefined || m.check === true),
+    && (m.check === undefined || m.check === true) && (m.card === undefined || ttsCard(m.card) !== null),
   // Loudness (BRB.loudness; only page-data.mic pages ever listen, public/js/loudness.js): hello / start / keep / stop.
   'brb:loud': m => LOUD_OPS.includes(m.op),
   // BRB.copy: a link to this game's own page or a small PNG (copyForGame checks which); BRB.saveQuestionSet: a set game's
@@ -188,6 +188,15 @@ const TYPES = {
 };
 const LOUD_OPS = ['hello', 'start', 'keep', 'stop'];
 const TTS_ROLES = ['narrator', 'friendly', 'bright', 'deep', 'wise', 'grumpy'];
+/** A Flashcards card named by reference (brb:tts card; docs/decisions.md "Flashcards: AI voices for cards (3 Dec 2026)"):
+ *  { lib } a ready-made set's id or { set } a saved set's id, with i the card's number and side 't' | 'd'. The server
+ *  reads that card's words itself. -> the card as sent on, or null when it is not one. */
+function ttsCard(c) {
+  if (!c || typeof c !== 'object' || Array.isArray(c) || !Number.isInteger(c.i) || c.i < 0 || c.i >= 100 || (c.side !== 't' && c.side !== 'd')) return null;
+  if (typeof c.lib === 'string' && /^[a-z0-9][a-z0-9-]{0,39}$/.test(c.lib) && c.set === undefined) return { lib: c.lib, i: c.i, side: c.side };
+  if (typeof c.set === 'string' && /^s-[a-z0-9]{10}$/.test(c.set) && c.lib === undefined) return { set: c.set, i: c.i, side: c.side };
+  return null;
+}
 export function validMessage(e, frameWin) {
   if (e.source !== frameWin) return null;            // only our game frame
   if (e.origin !== 'null') return null;              // sandboxed frames have an opaque origin
@@ -677,7 +686,8 @@ async function gameLine(m) {
   if (voiceMode() !== 'ai') return no('off');
   if (m.pre && Date.now() < fastUntil) return;
   try {
-    const blob = await ttsBlob({ ctx: 'game', tok: d.tts.tok, text: m.text, lang: m.lang, role: m.role, rate: m.rate }, { pre: !!m.pre });
+    const card = m.card === undefined ? null : ttsCard(m.card);
+    const blob = await ttsBlob({ ctx: 'game', tok: d.tts.tok, text: m.text, lang: m.lang, role: m.role, rate: m.rate, ...(card ? { card } : {}) }, { pre: !!m.pre });
     if (m.pre) return;
     const buf = await blob.arrayBuffer();   // a fresh copy each time: the transfer hands it to the frame
     toFrame({ type: 'brb:tts', id: m.id, ok: true, buf }, [buf]);

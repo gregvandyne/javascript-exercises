@@ -176,8 +176,11 @@ export const GAMES = {
   'time-master': { title: 'Time Master', role: 'friendly', spoken: /^(?:(?:q|fb|h|tb|at|st|act|sl|ev|tk|pa|ps|tv|dp|fx|lv|bd|ti)\.|tw\.(?:pastMs|toMs|past1s|to1s)$)/, fills: /^w\./ },
   // Crossword reads nothing aloud: its clues are the teacher's own words, shown on the screen.
   'crossword': { title: 'Crossword', role: 'friendly', spoken: /(?!)/ },
-  // Flashcards: the cards are the teacher's own words (read on the device's voice from the card's 🔊); the AI voice reads
-  // only the game's own cheers.
+  // Flashcards: its own lines are the cheers. Its cards are read by reference, never as text (routes/tts.js ctx 'game'
+  // with a card; services/tts-flashcards.js, docs/decisions.md "Flashcards: AI voices for cards (3 Dec 2026)"): a card
+  // of a ready-made set (our words) or of a grown-up's saved set (a teacher's, through the text filter), its phonics
+  // notes left out, in the narrator role. A student's or a child's own set, a draft and a guest's list keep the device's
+  // voice.
   'flashcards': { title: 'Flashcards', role: 'friendly', spoken: /^cheer\d$/ },
   // Mistake Hunt reads nothing aloud yet: its passages are the teacher's own words (a "proof" read-aloud context is Phase 4).
   'mistake-hunt': { title: 'Mistake Hunt', role: 'friendly', spoken: /(?!)/ },

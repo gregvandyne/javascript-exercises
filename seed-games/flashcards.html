@@ -447,8 +447,25 @@
     return shuffle(tiles, rnd);
   }
 
+  /* ---------- Read aloud ---------- */
+  // What Read aloud says for a card's side: its words without the phonics notes (docs/decisions.md "Flashcards: AI
+  // voices for cards (3 Dec 2026)"). A sight-word card's back is a sentence with a blank, then "Sounds: /th/ /u/." and
+  // perhaps "Heart part: e says /u/." or a pattern tip ("ck says /k/.", "Silent e makes a say its name."): everything
+  // from a sentence that starts "Sounds:" or "Heart part(s):" to the end is left out. Any other sentence that writes a
+  // sound between slashes ("/k/", "/ā/"; never a fraction like 1/2) is left out too, wherever it is (a teacher's own
+  // card), and a blank ("___") is read as "blank", as Grammar Lab reads one. The server reads a card with the AI voice
+  // through this same function (services/tts-flashcards.js), so the two never say different words.
+  var NOTES = /(^|[.!?]["'\u201d\u2019)]*\s+)(?:sounds?|heart\s+parts?)\s*:/i;
+  var PHONEME = /(^|[^\p{L}\p{N}/])\/[\p{L}\p{M}\u02d0\u02c8]{1,6}\/(?![\p{L}\p{N}])/u;
+  function spoken(text) {
+    var s = String(text == null ? '' : text).replace(/\s+/g, ' ').trim(), m = NOTES.exec(s);
+    if (m) s = s.slice(0, m.index + m[1].length);
+    s = (s.match(/[^.!?]+(?:[.!?]+["'\u201d\u2019)]*)?\s*|[.!?]+\s*/g) || []).filter(function (x) { return !PHONEME.test(x); }).join('');
+    return s.replace(/_{2,}/g, ' blank ').replace(/\s+/g, ' ').replace(/\s+([.,!?;:])/g, '$1').trim();
+  }
+
   root.FlashCore = { MAX: MAX, TERM: TERM, DEF: DEF, rng: rng, shuffle: shuffle, key: key, parseList: parseList, norm: norm, check: check,
-    kindFor: kindFor, after: after, counts: counts, round: round, again: again, sideOf: sideOf, choices: choices, testOf: testOf, mark: mark, deal: deal };
+    kindFor: kindFor, after: after, counts: counts, round: round, again: again, sideOf: sideOf, choices: choices, testOf: testOf, mark: mark, deal: deal, spoken: spoken };
 })(window);
 /* flash-core:end */
 </script>
@@ -1234,8 +1251,19 @@ window.FLASH_LIBRARY = [
     h.appendChild(backBtn(function () { showSet(S.set); })); return h;
   }
   function nowBar(label, text, id) { var b = el('div', 'fc-now'); if (id) b.id = id; b.appendChild(el('b', '', label)); var s = el('span', '', text); s.dir = 'auto'; b.appendChild(s); return b; }
-  /** Read a card's words aloud (the device's voice through the SDK; the cards are the teacher's own words). */
-  function say(text) { try { if (B.speak) B.speak(text, { lang: LANG }); } catch (e) { /* no speech */ } }
+  /** Read side ('t' or 'd') of card i aloud: its words without the phonics notes (FlashCore.spoken). With AI voices on,
+   *  the page names the card (a ready-made set's id, or a saved set's id; the card's number and side) and the server
+   *  reads its own copy of those words, only when they are ours or a teacher's (docs/decisions.md "Flashcards: AI voices
+   *  for cards (3 Dec 2026)"); the words sent along are only compared with it, never read. A student's or a child's own
+   *  set, a draft that was never saved and a guest's list are read by the device's voice; so is anything the server
+   *  refuses (the SDK falls back by itself). */
+  function say(i, side) {
+    var set = S.set, x = set && set.c[i]; if (!x) return;
+    var text = F.spoken(F.sideOf(x, side)); if (!text) return;
+    var ref = set.shared || (PRIVATE && set.mine) ? null : set.lib ? { lib: set.lib } : /^s-[a-z0-9]{10}$/.test(set.set || '') ? { set: set.set } : null;
+    var opts = ref ? { lang: LANG, voice: 'narrator', card: { lib: ref.lib, set: ref.set, i: i, side: side === 'd' ? 'd' : 't' } } : { lang: LANG, device: true };
+    try { if (B.speak) B.speak(text, opts); } catch (e) { /* no speech */ }
+  }
 
   /* ---------- Flip ---------- */
   function startFlip() {
@@ -1284,7 +1312,7 @@ window.FLASH_LIBRARY = [
     so.setAttribute('aria-pressed', String(f.starred)); more.appendChild(so);
     var df = btn('fc-btn fc-sm', '↔ ' + t('defFirst'), function () { f.defFirst = !f.defFirst; f.turned = false; drawFlip(); focusIt('fc-deffirst'); }, 'fc-deffirst');
     df.setAttribute('aria-pressed', String(f.defFirst)); more.appendChild(df);
-    more.appendChild(btn('fc-btn fc-sm fc-quiet', '🔊 ' + t('readAloud'), function () { say((f.turned ? back : front)[0]); }, 'fc-say'));
+    more.appendChild(btn('fc-btn fc-sm fc-quiet', '🔊 ' + t('readAloud'), function () { say(i, f.turned !== f.defFirst ? 'd' : 't'); }, 'fc-say'));
     c.appendChild(more);
     c.appendChild(el('p', 'fc-kbd', t('keys')));
     if (S.focusFlip) { S.focusFlip = false; fl.focus({ preventScroll: true }); }
@@ -1337,7 +1365,7 @@ window.FLASH_LIBRARY = [
     var shown = F.sideOf(x, showSide());
     var pc = picEl(showSide() === 't' ? x[2] : x[3], shown, set.set); if (pc) q.appendChild(pc);
     var tx = el('span', 'fc-txt', shown); tx.dir = 'auto'; tx.id = 'fc-prompt'; q.appendChild(tx);
-    q.appendChild(btn('fc-btn fc-sm fc-quiet', '🔊 ' + t('readAloud'), function () { say(shown); }, 'fc-say'));
+    q.appendChild(btn('fc-btn fc-sm fc-quiet', '🔊 ' + t('readAloud'), function () { say(i, showSide()); }, 'fc-say'));
     c.appendChild(q);
     var fb = el('div', 'fc-fb'); fb.id = 'fc-fb'; fb.setAttribute('role', 'status');
     if (kind === 'mc') {

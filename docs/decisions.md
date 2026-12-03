@@ -16246,7 +16246,8 @@ like Crossword.
   copies one to change it, save it and assign it; every set passes `cleanFlashItems` as it is (tested).
 - **Words.** Site keys (`learn.games.flashcards`, `play.printFlash.*`, `flash.results.*`) in all 12 translated locales.
   The game's own words are English only for now (the other languages fall back to English); the seed JSON's description
-  is in every language. AI voices read only its cheers (`services/tts-lines.js`); cards are read on the device's voice.
+  is in every language. AI voices read only its cheers (`services/tts-lines.js`); cards are read on the device's voice
+  (until "Flashcards: AI voices for cards (3 Dec 2026)").
 - Tests: `tests/unit/flashcards.test.js` (the core: paste, the typed check, mastery, options, a test, a match deal; the
   cleaner, the library, `flashAs`; the routes: save, rename, copy, the Assign page, a student's frame; AI cards: the
   prompt and the route; card progress and the teacher's page; printing; the SDK and play page; the page and its
@@ -20880,3 +20881,47 @@ research on sight words and update those flashcards with the most up to date pra
   names its heart part, letters in the heart part are in the word; an emoji side is taken and dropped),
   tests/unit/flashcards-pictures.test.js, the browser tests (no emoji button in the editor; an old set's emoji never
   shows).
+
+## Flashcards: AI voices for cards (3 Dec 2026)
+The owner, about Flashcards after the sight-word sets (#871): "Read aloud" must skip the phonics notes on a card, and
+"Make sure AI voices are switched on for flashcards too." Until now the AI voice read only the game's cheers and every
+card went to the device's voice, word for word, "Sounds: /th/ /u/." included.
+- **What Read aloud says** (`FlashCore.spoken`, in the game's pure flash-core block): a card's side without its phonics
+  notes. From a sentence that starts "Sounds:" or "Heart part(s):" (any case) to the end is left out, which takes the
+  pattern tips that follow it too ("ck says /k/.", "Silent e makes a say its name."); any other sentence that writes a
+  sound between slashes (/k/, /ā/; never a fraction like 1/2 or "either/or") is left out wherever it is, for a
+  teacher's own card; a blank (two or more underscores) is read as "blank", as Grammar Lab reads one. "I see ___ sun.
+  Sounds: /th/ /u/. Heart part: e says /u/." says "I see blank sun."; "The ck says /k/. Like in duck." says "Like in
+  duck."; a side that is only notes says nothing. The same text goes to both voices, so the device's voice (fallback)
+  and the AI voice never say different words.
+- **The AI voice reads a card by reference, never as text** (the safety rule in docs/tts-design.md "Contexts"). The
+  page names the card: `BRB.speak(text, { card: { lib | set, i, side } })` (a ready-made set's id, or a saved set's
+  id; the card's number; 't' or 'd'); the SDK sends it in `brb:tts`, the play page checks its shape and sends it on in
+  `POST /api/tts` ctx 'game' with the game's token (bound to the player, as for every game). The server
+  (`services/tts-flashcards.js`) reads that card from its own copy: a ready-made set from the repository's
+  `seed-games/flashcards.html` (its flash-library block, by node:vm, never the database copy), a saved set from
+  `game_sets`, and makes the text with the same `FlashCore.spoken` read from the same file, so the two can't drift.
+  The words the page sent are only compared with it (a set changed since the page opened it, or a draft with edits,
+  is refused); they are never read.
+- **Who gets the AI voice:** a card of a ready-made set (our words; read in English, the narrator role), and of a
+  saved set made by a grown-up who may host (a teacher, school staff, a parent: the sets the game does not keep
+  private; their words went through the site's text filter when saved), for anyone who can open that set (its id is
+  the class code a teacher hands out, as the play page opens it). **The device's voice:** a student's or a child's own
+  set (private; shared with a class or not), a draft never saved, a guest's list (no account, no token), a card whose
+  words changed, any language that is off, the player's "This device's voice" or data saver, and every refusal or
+  failure (the SDK's fallback, as for every line). The game sends no AI request at all for a student's own set, a
+  shared one or an unsaved draft.
+- **Unchanged:** budgets and quotas (per person, per address, site-wide), the request and generation limits, the
+  server and page caches (a card is cached by its words, so a class reading the same card makes one clip), the
+  speakable backstops (a card naming the player is still refused), `check: true`. No warm-up: ready-made cards are made
+  the first time someone reads them, like the word games' words.
+- **Guidance.** The game's notes and description (flashcards.json), the chat's read-aloud answer for Flashcards
+  (companion-games.js `aloud`), tts-lines.js's registration comment, routes/tts.js, docs/tts-design.md, docs/sdk.md
+  (`opts.card`). No Builder rule changes: the Builder's own flashcards template is a different thing.
+- Tests: tests/unit/flashcards-voice.test.js (the skip rule; every ready-made card's spoken text has no "Sounds:",
+  "Heart part:", slash note or underscore; the server's function is the game's; a ready-made card is read and only its
+  sentence reaches the provider; bad ids, numbers, sides and shapes, another game's set and a changed set are refused;
+  a teacher's or a parent's set is read for anyone; a student's or a child's own set never, for anyone),
+  tests/unit/flashcards-voice-browser.test.js (Flip's Read aloud on a Heart words card asks by reference with only
+  the sentence, and the device's voice reads it when refused; a student's own set never asks), tests/e2e/tts.spec.js
+  (the real play page and server: the card's AI line plays; a refusal plays nothing from the server).
