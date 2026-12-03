@@ -20992,6 +20992,6 @@ many buttons have a solid shade under them (box-shadow: 0 4px 0 <darker>), and a
 box only, so it hugged the top and ran into the shade at the bottom. public/sdk/shade-ring.js fixes it in one place for
 the whole site: while a button with such a shade has a keyboard focus ring, it draws that same ring (its colour, width
 and offset) round the button and its shade together, as box-shadow layers with a gap the colour behind the button, and
-puts the button's own styles back when focus leaves. Every page loads it (views/layout.js) and every game frame inlines
+puts the button's own styles back when focus leaves. Every page loads it (views/layout.js; the homepage's views/lp-shell.js, deferred) and every game frame inlines
 it after the SDK (services/frame.js), so games and the app match without editing hundreds of button styles. Buttons
 with no shade, no outline (their own focus style) or a negative offset are left alone. tests/unit/shade-ring.test.js.
