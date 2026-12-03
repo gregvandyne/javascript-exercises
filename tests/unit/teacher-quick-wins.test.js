@@ -349,10 +349,11 @@ test('l. the live results CSV carries roster names beside the names shown in the
   const players = [{ rank: 1, name: 'BraveOtter', roster: 'Mia Realname', team: '', score: 900, bonus: 0, correct: 3, answered: 3, marks: '111' },
     { rank: 2, name: 'SunnyFox', roster: '', team: '', score: 300, bonus: 0, correct: 1, answered: 3, marks: '100' }];
   const withNames = LR.csv({ players, items: [] }).split('\r\n');
-  assert.equal(withNames[0], 'rank,student,roster_name,team,score,bonus,correct,answered,q1,q2,q3');
-  assert.equal(withNames[1], '1,BraveOtter,Mia Realname,,900,0,3,3,1,1,1'); assert.equal(withNames[2], '2,SunnyFox,,,300,0,1,3,1,0,0');
+  // (no Place column, students by name: docs/decisions.md "No leaderboards")
+  assert.equal(withNames[0], 'student,roster_name,team,score,bonus,correct,answered,q1,q2,q3');
+  assert.equal(withNames[1], 'BraveOtter,Mia Realname,,900,0,3,3,1,1,1'); assert.equal(withNames[2], 'SunnyFox,,,300,0,1,3,1,0,0');
   // Nobody with a roster name (a host who does not manage the class, an open room): the CSV is as it always was.
-  assert.equal(LR.csv({ players: players.map(({ roster, ...p }) => p), items: [] }).split('\r\n')[0], 'rank,student,team,score,bonus,correct,answered,q1,q2,q3');
+  assert.equal(LR.csv({ players: players.map(({ roster, ...p }) => p), items: [] }).split('\r\n')[0], 'student,team,score,bonus,correct,answered,q1,q2,q3');
   // A formula-like name is still quoted.
   assert.match(LR.csv({ players: [{ ...players[0], roster: '=SUM(A1)' }], items: [] }), /"'=SUM\(A1\)"/);
 });
@@ -372,13 +373,13 @@ test('l. a saved class run: the class\'s teacher sees roster names in Student de
   assert.ok(!page.text.replace(details, '').includes('Mia Realname'), 'nowhere in the part shown to the class');
   assert.doesNotMatch(details, /<details[^>]*\sopen/, 'the details start closed');
   const csv = (await req(ana, `/live/results/${run}.csv`)).text.split('\r\n');
-  assert.equal(csv[0], 'rank,student,roster_name,team,score,bonus,correct,answered,q1,q2,q3');
-  assert.equal(csv[1], `1,${shown},Mia Realname,,900,0,3,3,1,1,1`);
+  assert.equal(csv[0], 'student,roster_name,team,score,bonus,correct,answered,q1,q2,q3');
+  assert.ok(csv.includes(`${shown},Mia Realname,,900,0,3,3,1,1,1`), 'her row, by name');
   // The host of the run who is not a teacher of this class: the results, without real names.
   const host = await req(ben, `/live/results/${run}`);
   assert.equal(host.status, 200); assert.ok(host.text.includes(shown)); assert.ok(!host.text.includes('Mia Realname'));
   const hostCsv = (await req(ben, `/live/results/${run}.csv`)).text;
-  assert.equal(hostCsv.split('\r\n')[0], 'rank,student,team,score,bonus,correct,answered,q1,q2,q3'); assert.ok(!hostCsv.includes('Realname'));
+  assert.equal(hostCsv.split('\r\n')[0], 'student,team,score,bonus,correct,answered,q1,q2,q3'); assert.ok(!hostCsv.includes('Realname'));
   // Students and other kids get nothing at all.
   for (const who of [mia, kid]) { assert.equal((await req(who, `/live/results/${run}`)).status, 404); assert.equal((await req(who, `/live/results/${run}.csv`)).status, 404); }
 });
@@ -386,7 +387,8 @@ test('l. a saved class run: the class\'s teacher sees roster names in Student de
 // ---------------------------------------------------------------- q, r, s, o
 test('q. course cards say "See the N games" over a list of games; Cyber Defenders shows one grade range', async () => {
   for (const code of CODES) { const t = tFor(code); assert.ok(t.own('courses.gamesN') || code.startsWith('en'), code); assert.notEqual(t('courses.gamesN', { count: 4 }), t('courses.unitsN', { count: 4 }), code); }
-  assert.equal(en('courses.gamesN', { count: 1 }), 'See the 1 game'); assert.equal(en('courses.gamesN', { count: 5 }), 'See the 5 games');
+  // ("Teachers say activities (30 Nov 2026)")
+  assert.equal(en('courses.gamesN', { count: 1 }), 'See the 1 activity'); assert.equal(en('courses.gamesN', { count: 5 }), 'See the 5 activities');
   assert.match(fs.readFileSync('server/views/courses.js', 'utf8'), /<summary>\$\{t\('courses\.gamesN', \{ count: games\.length \}\)\}<\/summary>/);
   assert.match(en('courses.cd.sub'), /grades 3–8$/);
   assert.match(fs.readFileSync('server/routes/teachers.js', 'utf8'), /'cyber-defenders': \{ subject: 'code', from: 3, to: 8 \}/, 'the card\'s grades line says 3–8 too');
@@ -404,7 +406,9 @@ test('s. the welcome greets "Ms Rivera", never "Hi Ms!"; a name that is only a t
 });
 test('r. "Make your first class" opens the New class form with the cursor in it; the login cards point to the next step', async () => {
   const solo = S.createSchoolAccount(boss, elm.id, { rosterName: 'Nell Noclass', role: 'admin' }).user;
-  const plain = await req(solo, '/teach');
+  // ("Make your first class" is on the teaching loop card, off by default since TEACH_LOOP_CARD: config.js)
+  config.teachLoopCard = true;
+  let plain; try { plain = await req(solo, '/teach'); } finally { config.teachLoopCard = false; }
   assert.match(plain.text, /href="\/teach\?new=class">🍎 Make your first class<\/a>/);
   assert.match(plain.text, /<details class="libdrop" id="new-class" data-hash-open >/, 'folded until asked for (a school admin\'s page)');
   const open = await req(solo, '/teach?new=class');
@@ -416,7 +420,7 @@ test('r. "Make your first class" opens the New class form with the cursor in it;
   const made = await req(ana, `/api/classes/${c.id}/students`, { method: 'POST', body: { names: 'Zed Newkid' } });
   assert.equal(made.status, 200, made.text);
   const cards = await req(ana, made.json.redirect);
-  assert.match(cards.text, /<p class="notice good noprint" id="cards-next"><a href="\/learn"><b>Next: assign a first game<\/b>/);
+  assert.match(cards.text, /<p class="notice good noprint" id="cards-next"><a href="\/learn"><b>Next: assign a first activity<\/b>/);
   // Once something is assigned the hint is gone.
   L.assign(ana, c.id, lesson.id);
   const again = await req(ana, `/api/classes/${c.id}/students`, { method: 'POST', body: { names: 'Yan Newkid' } });

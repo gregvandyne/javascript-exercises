@@ -77,7 +77,10 @@ test('a grown-up opens the Builder, makes a game from a template, chats, publish
   const go = as(g);
   const build = await go('/build');
   assert.equal(build.status, 200, build.text.slice(0, 200));
-  assert.match(build.text, /id="newgame"/); assert.match(build.text, /data-template=/);
+  // (the start cards moved from /build to its setup steps at /build/new on 17 Nov; a template still makes a game below)
+  assert.match(build.text, /href="\/build\/new" id="newgame"/);
+  const setup = await go('/build/new');
+  assert.equal(setup.status, 200); assert.match(setup.text, /What are you making\?/);
   assert.doesNotMatch(build.text, PRICE, 'no price on /build');
   const made = await go('/api/studio/new', { method: 'POST', body: { template: TEMPLATE_KEYS[0] } });
   assert.equal(made.status, 200, made.text);
@@ -115,6 +118,7 @@ test('a grown-up opens the Builder, makes a game from a template, chats, publish
   for (const action of ['meta', 'save', 'restore', 'update', 'visibility', 'delete']) assert.ok(grownupMay('POST', `/api/studio/${id}/${action}`), action);
   assert.ok(grownupMay('GET', `/api/studio/${id}/live`)); assert.ok(grownupMay('DELETE', `/api/studio/${id}/uploads/abc`));
   assert.ok(!grownupMay('DELETE', '/api/me'), 'DELETE has its own short list');
+  assert.ok(grownupMay('POST', '/api/build/plan'), 'the setup steps\' plan'); assert.ok(!grownupMay('POST', '/api/build/lesson-file'), 'a lesson file is teachers only');
 });
 
 test('sharing options: grown-ups get private, family, connections, public; kids keep theirs and can never pick family', async () => {
@@ -471,7 +475,7 @@ test('copy: build.grownup is gone, the new keys exist, and the legal texts say g
   for (const k of ['vis.family', 'vis.connections', 'game.grownupBuilder', 'connections.heading', 'familyGames.heading', 'publish.liveFamily', 'publish.liveConnections', 'studio.shareText.family', 'js.studio.vis.family', 'js.studio.share.hint.publicGrownup', 'js.studio.limit.seePlans']) {
     assert.notEqual(en(k), k, k);
   }
-  assert.match(en('info.terms.accounts.li9'), /build games/);
+  assert.match(en('info.terms.accounts.li9'), /build activities/);   // ("Teachers say activities (30 Nov 2026)")
   assert.match(en('info.privacy.grownups.p2'), /never show publicly which children/);
   assert.equal(en('js.studio.share.hint.publicGrownup', { name: 'Sam' }).includes('Sam'), true);
 });

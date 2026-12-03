@@ -150,7 +150,7 @@ test('pages: school console for admins, teacher pages for teachers, student clas
   assert.equal((await as(boss)('/admin/schools')).status, 200); assert.equal((await as(head)('/admin/schools')).status, 404);
   r = await as(rivera)('/teach'); assert.equal(r.status, 200); assert.match(r.text, /Web Class/);
   assert.equal((await as(kid)('/teach')).status, 404);
-  r = await as(rivera)(`/class/${c.id}`); assert.match(r.text, /classtabs/); assert.match(r.text, /classtabs[^]*?<span aria-hidden="true"><svg class="fx fx-oo" data-fx="video-game"[^>]*><use href="\/icons\/oomba\/games\.svg[^"]*"\/><\/svg><\/span> Games<\/a>/, 'Activities is the first tab (its icon, the Oomba games icon)');
+  r = await as(rivera)(`/class/${c.id}`); assert.match(r.text, /classtabs/); assert.match(r.text, /classtabs[^]*?<span aria-hidden="true"><svg class="fx fx-oo" data-fx="video-game"[^>]*><use href="\/icons\/oomba\/games\.svg[^"]*"\/><\/svg><\/span> Activities<\/a>/, 'Activities is the first tab (its icon, the Oomba games icon)');
   r = await as(rivera)(`/class/${c.id}?tab=students`); assert.match(r.text, new RegExp(c.join_code)); assert.match(r.text, /New school accounts/);
   r = await as(rivera)(`/class/${c.id}?tab=settings`); assert.match(r.text, /Class details/); assert.match(r.text, /Archive this class/);
   assert.equal((await as(kid)(`/class/${c.id}`)).status, 404, 'not in the class yet');
@@ -168,9 +168,11 @@ test('pages: school console for admins, teacher pages for teachers, student clas
   r = await as(kid)(`/class/${c.id}`); assert.equal(r.status, 200); assert.match(r.text, /No activities assigned yet/);
   assert.doesNotMatch(r.text, /Wendy Kidd|Lia Park|Omar Diaz/, 'students never see real names');
   assert.match((await as(rivera)(`/class/${c.id}?tab=students`)).text, /Wendy Kidd/);
-  // nav: school people get a Classes tab
+  // nav: a student's tabs are Home, Study tools and Me (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)");
+  // a teacher gets Classroom
   assert.equal((await as(kid)('/')).location, '/home', 'a student\'s \'/\' is their Home'); assert.equal((await as(rivera)('/')).location, '/teach', 'a teacher\'s is Classroom');
-  assert.match((await as(kid)('/learn')).text, /class="tab" href="\/classes"/); assert.match((await as(rivera)('/learn')).text, /class="tab" href="\/teach"/);
+  const tabs = [...(await as(kid)('/learn')).text.matchAll(/class="tab" href="([^"]+)"/g)].map(m => m[1]);
+  assert.deepEqual(tabs, ['/home', '/study', '/me']); assert.match((await as(rivera)('/learn')).text, /class="tab" href="\/teach"/);
   assert.doesNotMatch((await as(createUser({ username: 'NoSchoolKid', password: 'secret123' }))('/')).text, /href="\/classes"[^>]*class="tab"|class="tab" href="\/classes"/);
 });
 

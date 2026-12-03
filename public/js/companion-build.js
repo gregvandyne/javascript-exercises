@@ -220,7 +220,7 @@ function doneHtml(x, j, head) {
   const list = S.vers.get(j.gameId) || [];
   const vid = list.some(v => v.id === S.cardV.get(j.id)) ? S.cardV.get(j.id) : g.versionId;
   const shownN = (list.find(v => v.id === vid) || {}).number || g.number;
-  const vpick = list.length > 1 ? `<label class="ocb-vers"><span>${ic('🕘', 14)} ${esc(L('versions'))}</span><select data-ocb-vers="${esc(j.id)}" data-game="${esc(j.gameId)}" aria-label="${esc(L('versions'))}">${list.map(v => `<option value="${esc(v.id)}"${v.id === vid ? ' selected' : ''}>${esc(L('versionOf', { n: v.number, total: list[0].number }))}</option>`).join('')}</select></label>` : '';
+  const vpick = list.length > 1 ? `<label class="ocb-vers"><span>${ic('🕘', 14)} ${esc(L('versions'))}</span><select class="input" data-ocb-vers="${esc(j.id)}" data-game="${esc(j.gameId)}" aria-label="${esc(L('versions'))}">${list.map(v => `<option value="${esc(v.id)}"${v.id === vid ? ' selected' : ''}>${esc(L('versionOf', { n: v.number, total: list[0].number }))}</option>`).join('')}</select></label>` : '';
   const changed = (g.changed || []).length ? `<div class="ocb-changed"><b>${esc(L('changed'))}</b><ul>${g.changed.map(c => `<li dir="auto">${esc(c)}</li>`).join('')}</ul></div>` : '';
   const playBtn = `<button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="buildPlay" data-turn="${esc(x.id)}" data-v="${esc(pvKey(j.gameId, vid))}">${ic('▶️', 16)} ${esc(L('btn.play'))}</button>`;
   const assign = g.ok ? `<button type="button" class="btn btn-sm" data-c="act" data-act="buildAssign" data-turn="${esc(x.id)}" data-v="${esc(j.id)}">${ic('🎒', 16)} ${esc(L('btn.assign'))}</button>` : '';

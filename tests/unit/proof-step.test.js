@@ -212,7 +212,7 @@ test('the Assign page: the teacher must choose "Hand in for a grade" or "Practic
   const radios = h.match(/<input type="radio" name="pf-mode"[^>]*>/g) || [];
   assert.deepEqual(radios.map(r => /value="(\w+)"/.exec(r)[1]), ['grade', 'practice'], 'two choices');
   assert.ok(radios.every(r => !/checked/.test(r)), 'nothing preselected');
-  assert.match(h, /Students do it once in the lesson\. It is marked and goes to the gradebook\./);
+  assert.match(h, /Students do it once in the lesson plan\. It is marked and goes to the gradebook\./);
   assert.match(h, /Students play the set as often as they like\. Nothing is graded\./);
   // the radios belong to no form, so neither form can be sent without a choice; each form sits in its own pane
   for (const f of h.match(/<form[\s\S]*?<\/form>/g) || []) assert.doesNotMatch(f, /pf-mode/, 'a choice radio inside a form');

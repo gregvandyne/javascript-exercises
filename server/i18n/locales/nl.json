@@ -7693,7 +7693,7 @@
       "later": "Op een telefoon? Deze kaarten blijven 24 uur hier voor jou (alleen voor jou): open ze opnieuw via het tabblad Leerlingen van de klas op een schoolcomputer en print ze, of gebruik Delen › Afdrukken › Opslaan als pdf op je telefoon.",
       "again": "{count, plural, one {Inlogkaart van vandaag: nog hier om te printen.} other {# inlogkaarten van vandaag: nog hier om te printen.}}",
       "open": "Kaarten openen",
-      "next": "Volgende stap: wijs een eerste les toe"
+      "next": "Volgende stap: wijs een eerste activiteit toe"
     },
     "errors": {
       "notFound": "We konden dat niet vinden, of je kunt het niet openen.",

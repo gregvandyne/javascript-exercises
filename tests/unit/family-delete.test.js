@@ -72,14 +72,14 @@ test('"What we keep": the step-up first, then counts only (as of the end of yest
   const gate = await call(c, `/family/children/${token}/data`);
   assert.equal(gate.status, 200);
   assert.match(gate.text, /data-api="\/api\/family\/reauth"/);
-  assert.doesNotMatch(gate.text, /Games made/);
+  assert.doesNotMatch(gate.text, /Activities made/);
   assert.equal((await call(c, '/api/family/reauth', { method: 'POST', body: { password: 'wrong-password-1' } })).status, 403);
   assert.equal((await call(c, '/api/family/reauth', { method: 'POST', body: { password: PW } })).status, 200);
   const page = await call(c, `/family/children/${token}/data`);
-  assert.match(page.text, /Games made: 2 \(1 public\)/);
-  assert.match(page.text, /Games with Builder chats: 1/);
+  assert.match(page.text, /Activities made: 2 \(1 public\)/);
+  assert.match(page.text, /Activities with Builder chats: 1/);
   assert.match(page.text, /Pictures and files uploaded: 1/);
-  assert.match(page.text, /Game saves: 2/);
+  assert.match(page.text, /Activity saves: 2/);
   assert.match(page.text, /Scores: 2/);
   assert.match(page.text, /Friends: 1/);
   assert.match(page.text, /Friend chat messages sent: 2/);

@@ -151,7 +151,7 @@ test('the teacher page: the Pro street, its games, its map, what it does not cov
   assert.equal(page.status, 200);
   const text = noScripts(page.text);
   assert.match(page.text, /<title>Number Quest: math lessons for grades K–8, mapped to CCSS-M/);
-  assert.match(text, /For teachers · grades K–8/); assert.match(text, />69 steps</); assert.match(text, />3 streets · 21 units</); assert.match(text, />19 games</);
+  assert.match(text, /For teachers · grades K–8/); assert.match(text, />69 steps</); assert.match(text, />3 streets · 21 units</); assert.match(text, />19 activities</);
   assert.match(text, /on three streets\./); assert.match(text, /The Pro towers, for grades 6 to 8/);
   assert.match(page.text, /"educationalLevel":"Grades K-8"/);
   // The seven Pro games, each with its own card and description.
@@ -304,7 +304,7 @@ test('nobody is moved: a learner placed at the Vault before the opening stays th
 
 // ------------------------------------------------------------------------------------------------- the copy
 test('the copy: every locale\'s course lines say grade 8, and the English course copy names three streets', () => {
-  const EIGHT = { en: /K–8|grade 8/, 'en-GB': /K–8|age 14|ages 5 to 14/, ar: /الثامن/, de: /Klasse 8/, es: /8\.º/, fr: /4e/, he: /ח׳/, it: /terza media/, ja: /中2|中学2年/, nl: /tweede klas|klas 2/, pt: /8º/, ru: /8 класса/, 'zh-Hant': /八年級|8 年級/ };
+  const EIGHT = { en: /K–8|grade 8/, 'en-GB': /K–8|age 14|ages 5 to 14/, ar: /الثامن/, de: /Klasse 8|8\. Klasse/, es: /8\.º/, fr: /4e/, he: /ח׳/, it: /terza media/, ja: /中2|中学2年|8年生/, nl: /tweede klas|klas 2/, pt: /8º/, ru: /8 класса/, 'zh-Hant': /八年級|8 年級/ };
   const files = fs.readdirSync(new URL('../../server/i18n/locales/', import.meta.url)).filter(f => f.endsWith('.json')).map(f => f.replace(/\.json$/, '')).sort();
   assert.deepEqual(files, Object.keys(EIGHT).sort(), 'all 13 locales');
   for (const loc of files) {

@@ -104,8 +104,9 @@ const GROWNUP_POST = [/^\/api\/auth\/(login|logout|logout-everywhere|forgot|rese
   /^\/api\/chat\/oombaacademy$/i];
 // Building games (docs/decisions.md "Grown-ups can build"): the Builder, the Studio and its APIs, and grown-up connections
 // (the friend-code APIs; services/friends.js keeps adults and kids apart). Chat, /friends and /u/ stay closed.
-const GROWNUP_BUILDER_GET = [/^\/stories(\/new|\/[^/]+(\/(edit|video\.mp4|poster\.jpg|captions\.vtt))?)?$/, /^\/api\/stories\/[^/]+$/, /^\/build$/, /^\/studio\/[^/]+$/, /^\/api\/studio\/[^/]+(\/(live|uploads\/[^/]+))?$/, /^\/family\/connections$/, /^\/api\/friends$/];
-const GROWNUP_BUILDER_POST = [/^\/api\/studio\/new$/, /^\/api\/studio\/[^/]+\/(chat|meta|delete|restore|save|publish|update|visibility|transcribe|uploads)$/,
+const GROWNUP_BUILDER_GET = [/^\/stories(\/new|\/[^/]+(\/(edit|video\.mp4|poster\.jpg|captions\.vtt))?)?$/, /^\/api\/stories\/[^/]+$/, /^\/build$/, /^\/build\/new$/, /^\/studio\/[^/]+$/, /^\/api\/studio\/[^/]+(\/(live|uploads\/[^/]+))?$/, /^\/family\/connections$/, /^\/api\/friends$/];
+// (/build/new: the Builder's setup steps, where New activity on /build goes; its plan call. Never the lesson file: teachers only.)
+const GROWNUP_BUILDER_POST = [/^\/api\/studio\/new$/, /^\/api\/build\/plan$/, /^\/api\/studio\/[^/]+\/(chat|meta|delete|restore|save|publish|update|visibility|transcribe|uploads)$/,
   /^\/api\/friends\/add$/, /^\/api\/friends\/[^/]+\/(accept|decline|cancel|remove)$/,
   // Story Builder (routes/stories.js): grown-ups make stories, and say yes or no to their children's.
   /^\/api\/stories(\/voice-sample|\/book|\/[^/]+\/(share|unshare|approve|decline|retry|delete|remake|rewrite|remake-retry|remake-dismiss))?$/];

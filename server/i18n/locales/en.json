@@ -8643,7 +8643,7 @@
       "later": "On a phone? These cards stay here for you (only you) for 24 hours: open them again from the class's Students tab on a school computer and print, or use your phone's Share › Print › Save as PDF.",
       "again": "{count, plural, one {Login card you made today: still here to print.} other {# login cards you made today: still here to print.}}",
       "open": "Open the cards",
-      "next": "Next: assign a first lesson"
+      "next": "Next: assign a first activity"
     },
     "errors": {
       "notFound": "We couldn't find that, or you can't open it.",

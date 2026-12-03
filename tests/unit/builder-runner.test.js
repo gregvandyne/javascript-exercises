@@ -337,8 +337,9 @@ test('RUN-11 resume: carried on once at boot, from the resume row; one version a
 
 test('RUN-12 resume once: a second interruption stops it (turn back, stopped note); Continue carries on once', async () => {
   const u = newUser(); const g = newGame(u);
-  hold({ text: 'Halfway there. ' });
-  const r = await build(u, g); await sleep(5);
+  const gate = hold({ text: 'Halfway there. ' });
+  // (past the screening: handed off while still screening, the row stays queued and is screened again as attempt 1)
+  const r = await build(u, g); await gate.started;
   runner.handOff();
   process.env.BRB_MOCK_DELAY_MS = '25';
   runner.recover();                                    // attempt 2: the building blocks, slowly
