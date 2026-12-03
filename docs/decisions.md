@@ -21313,3 +21313,46 @@ how-to is not offered, and the Hub, the desk and the projector are exactly as be
   and a student refused, the flag off, nothing in the database, the how-to's gate) and
   tests/unit/homeroom-share-browser.test.js (the teacher's Hub, Ada's desk and the projector in three browsers: ask,
   the card, Share, her live picture on the projector, Stop sharing, Not now, Stop showing; look with HUB_WINDOWS on).
+
+## Zero-downtime deploys: the async database API (3 Dec 2026)
+PR 2b of docs/plans/zero-downtime-deploys.md: the async database API beside the synchronous one, so the codemod (2c,
+2d) has something to move the ~5,000 call sites to. Nothing is moved yet and nothing calls it outside its tests:
+production behaviour is unchanged.
+- **The API** (`server/db.js` exports it; `server/db/async.js` over the driver adapter `server/db/sqlite.js`, which
+  wraps the existing better-sqlite3 connection and shares the prepared-statement cache): `await qa.get/all/run(sql,
+  ...params)` and `await txa(async () => ...)`. `q`/`tx` keep working unchanged for every existing call site; when 2d
+  removes them, `qa`/`txa` take their names (one rename). The names are new so the two can sit side by side, and so
+  the codemod can move a module at a time.
+- **Transactions**: the context is carried by AsyncLocalStorage, so any `qa`/`txa` call awaited inside the function
+  (however deep, and work it starts while open, such as a timer) uses the transaction; a fire-and-forget left running
+  after it ended runs as if outside any. A throw (or rejection) rolls back and rethrows; `txa` resolves to the
+  function's value. Nested `txa` is a savepoint: its throw undoes only its own work; nested transactions of one parent
+  run one at a time, and the parent's writes wait for a running child.
+- **On SQLite an async transaction can't interleave with other writes**: there is one connection, so top-level async
+  transactions are serialised by a promise-chained lock and open with `BEGIN IMMEDIATE`; an async write outside any
+  transaction waits for the open one, then autocommits; an async read outside one does not wait (on SQLite it may see
+  the open transaction's uncommitted rows). The old sync `q`/`tx` inside an async transaction are part of it (a sync
+  `tx` becomes a savepoint). Outside it, a sync write (or sync `tx`) while an async transaction is open would join it
+  on SQLite, so `q.run`, a writing `q.get/all` and `tx` check first: in development and tests that throws, in
+  production it is logged (`db.sync_write_in_async_tx`) and goes on, as today. With nothing open the check is one
+  variable read. Rule for transaction bodies: database work only; awaiting the network or a timer inside one holds
+  every other async write back.
+- **Postgres mapping** (in the header of `server/db/async.js`, for PR 3): `txa` checks out a pool client,
+  BEGIN/COMMIT/ROLLBACK on it, the context holds it, nested is SAVEPOINT on it; no global lock (rows lock as written),
+  so a read-modify-write needs an atomic update, an upsert or `SELECT ... FOR UPDATE` (the race audit, 2e); `changes`
+  from `rowCount`; the sync check goes with the sync API.
+- **`scripts/check-awaits.js`** (`npm run check-awaits`; `npm test` runs it first, and tests/unit/check-awaits.test.js
+  scans the repository, so the unit suite fails too; the repository has no GitHub workflow for unit tests): an
+  unawaited `qa`/`txa` promise is a failure. Fine: awaited, returned, yielded, an arrow function's body, or in an
+  awaited `Promise.all/allSettled/race/any` (and a test's `assert.rejects`); through parentheses, `?:`, `||`, `&&`,
+  `??` (but `await a || qa.get()` is a find: the await covers only `a`). Only the names a file imports from
+  `server/db.js` or `server/db/*.js` are checked, so unrelated local `qa` variables never trip it;
+  `// check-awaits: ignore` skips a line (say why). No parser dependency (package.json has none, and an AST isn't
+  needed for this): a small tokenizer handles strings, templates, comments and regular expressions (checked against
+  all 1,634 files under server, scripts and tests).
+- Tests: tests/unit/db-async.test.js (get/all/run, commit, rollback on a throw or a failing statement, nested
+  savepoints, nested transactions started together, ten concurrent read-modify-write transactions serialised with no
+  lost update, a deep helper's query inside the transaction, outside async writes wait and reads don't, the sync API
+  beside it in every case, the production warning, the adapter); tests/unit/check-awaits.test.js with good and bad
+  fixtures in tests/fixtures/check-awaits/.
+- No Builder or Oomba chat guidance changes: nothing a teacher or the chat can do changed.
