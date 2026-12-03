@@ -238,7 +238,7 @@ const exe0 = [process.env.BRB_CHROMIUM, '/opt/pw-browsers/chromium-1194/chrome-l
     for (let i = 0; i < 4; i++) { g.fillStyle = cols[i]; g.beginPath(); g.moveTo(560, 300); g.arc(560, 300, 170, i * Math.PI / 2, (i + 1) * Math.PI / 2); g.fill(); g.stroke(); }
     g.font = '32px sans-serif'; g.fillText('1/4 + 1/4 = 2/4', 40, 160); g.fillText('2/4 = 1/2', 40, 220); return c.toDataURL('image/jpeg', 0.85); });
   await b.close();
-  SETTINGS.picture.pic = D.savePicture(T, C, Buffer.from(data.split(',')[1], 'base64'), { use: 'show' }).id;
+  SETTINGS.picture.pic = (await D.savePicture(T, C, Buffer.from(data.split(',')[1], 'base64'), { use: 'show' })).id;
 }
 /** Every widget type, packed in reading order, at its default size or its smallest, over as many layouts as needed (a
  *  layout holds 24 widgets and 24 rows). Stage 1 and 2 widgets and stage 3 widgets go on separate layouts. */

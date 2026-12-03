@@ -4,14 +4,11 @@
 // - Pictures live in the blobstore as shots/<versionId>.jpg (on the disk, <dataDir>/shots/<versionId>.jpg); game_versions.shot_at says when one was taken (0 = none).
 // - Cards show the PUBLISHED version's picture to players (never an unreviewed update); My games shows the draft's.
 // - Launch (seed) games keep their hand-made covers in public/covers.
-import path from 'node:path';
 import { q, now } from '../db.js';
-import { config } from '../config.js';
 import * as snapshot from './snapshot.js';
 import { log } from './log.js';
 import * as blob from './blobstore.js';
 
-export const DIR = path.join(config.dataDir, 'shots');
 const MAX_TRIES = 3;
 const SWEEP_MS = 120_000;
 const queue = new Set();
@@ -19,8 +16,6 @@ const cache = new Map();   // versionId -> shot_at (0 = none)
 let working = false, sweeper = null, firstSweep = null;
 
 export const keyFor = versionId => `shots/${blob.part(versionId)}.jpg`;
-/** The file on the disk backend (tests, and code still on the disk). */
-export const fileFor = versionId => blob.localPath(keyFor(versionId));
 
 /** When this version's picture was taken (0 = none). Cached; cheap enough for every card. */
 export function shotAt(versionId) {

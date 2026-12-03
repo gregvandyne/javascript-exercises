@@ -16,6 +16,7 @@ const S = await import('../../server/services/schools.js');
 const L = await import('../../server/services/lessons.js');
 const games = await import('../../server/services/games.js');
 const D = await import('../../server/services/dash.js');
+const { onDisk } = await import('./_disk.js');
 const { createApp } = await import('../../server/app.js');
 const { tFor } = await import('../../server/i18n/index.js');
 const { deicon } = await import('../support/deicon.js');
@@ -311,7 +312,7 @@ test('background pictures: the profile photo\'s file checks, no AI, and only the
     assert.equal((await A1(`/api/dash/${w.A.id}/pictures`, { method: 'POST', raw: jpeg(64, 64, D.PIC_LIMITS.maxBytes) })).status, 413);
     const up = await A1(`/api/dash/${w.A.id}/pictures`, { method: 'POST', raw: jpeg() });
     assert.equal(up.status, 200, up.text);
-    const saved = fs.readFileSync(D.picFile(up.json.id));
+    const saved = fs.readFileSync(onDisk(D.picKey(up.json.id)));
     assert.equal(saved.includes(Buffer.from('GPSLatitude')), false); assert.equal(saved.includes(Buffer.from('Oak Primary')), false);
     await A1(`/api/dash/${w.A.id}/me`, { method: 'POST', body: { bg: { kind: 'pic', id: up.json.id } } });
     assert.deepEqual(D.studentState(w.A.id, w.a1.id).bg, { kind: 'pic', id: up.json.id });
@@ -367,12 +368,12 @@ test('safety: no prices or plan names on student screens, no chat or text box to
 
 test('account deletion forgets a person\'s screens and pictures', async () => {
   const w = world();
-  const pic = D.savePicture(w.a1, w.A, jpeg());
+  const pic = await D.savePicture(w.a1, w.A, jpeg());
   D.saveStudent(w.a1, w.A, { bg: { kind: 'pic', id: pic.id } });
   D.forgetUser(w.a1.id);
   assert.equal(q.get('SELECT COUNT(*) n FROM dash_students WHERE user_id=?', w.a1.id).n, 0);
   assert.equal(D.getPicture(pic.id), null);
-  assert.equal(fs.existsSync(D.picFile(pic.id)), false);
+  assert.equal(fs.existsSync(onDisk(D.picKey(pic.id))), false);
 });
 
 test('layout CSS (end-to-end review): the grid never shrinks under what follows it; the light and symbols keep their buttons at their default size', () => {

@@ -13,12 +13,11 @@
 //   switch anything: production keeps the disk until the cutover (plan section 6). The keys are never logged, shown or
 //   returned (describe() names the settings that are missing, never a value).
 //
-// Two kinds of methods:
-// - async (put, get, head, exists, remove, removePrefix, list, send): any backend.
-// - *Sync and localPath: the disk only, for code that is still synchronous today (the async move is PR 2 of the plan).
-//   With R2 chosen they throw BlobError('sync'), so nothing quietly writes to a disk that is about to go away.
-// - discard / discardPrefix: a best-effort delete callable from synchronous code on any backend (deleting an account,
-//   a picture): done before it returns on the disk, in the background (failures logged without the key) on R2.
+// The site uses only the async methods (put, get, head, exists, remove, removePrefix, list, send), which work on any
+// backend (plan PR 2a: no code outside the disk backend itself reads or writes the data folder's files directly).
+// discard / discardPrefix are a best-effort delete callable from synchronous code on any backend (deleting an
+// account, a picture): done before it returns on the disk, in the background (failures logged without the key) on R2.
+// The disk backend's own *Sync methods and localPath are for the backend itself, scripts/files-to-r2.js and tests.
 //
 // Keys are checked (safeKey): letters, digits, "_", "-", "." in "/"-separated parts, no part starting with ".", so
 // "..", absolute paths, backslashes and hidden files are refused; the disk backend also checks the resolved path stays
@@ -120,7 +119,6 @@ export function diskBackend(rootDir = () => config.dataDir) {
 // ---------------------------------------------------------------- the store the site uses
 let current = null, loading = null;
 const disk = diskBackend();
-const syncOnly = () => { throw new BlobError('sync', 'this code needs the disk blob backend (BLOB_BACKEND is r2)'); };
 
 /** The chosen backend, loaded on first use (the R2 client is imported only then). */
 export async function store() {
@@ -129,7 +127,6 @@ export async function store() {
   if (!loading) loading = import('./blobstore-r2.js').then(m => (current = m.r2Backend()));
   return loading;
 }
-const sync = () => (backendName() === 'disk' ? disk : { localPath: syncOnly, putSync: syncOnly, getSync: syncOnly, headSync: syncOnly, existsSync: syncOnly, removeSync: syncOnly, removePrefixSync: syncOnly, listSync: syncOnly });
 
 export const put = async (key, bytes, opts) => (await store()).put(safeKey(key), bytes, opts);
 export const get = async (key, opts) => (await store()).get(safeKey(key), opts);
@@ -140,25 +137,26 @@ export const removePrefix = async prefix => (await store()).removePrefix(safeKey
 export const list = async prefix => (await store()).list(prefix ? safeKey(prefix) : '');
 export const send = async (res, key, opts) => (await store()).send(res, safeKey(key), opts);
 
-export const localPath = key => sync().localPath(key);
-export const putSync = (key, bytes) => sync().putSync(key, bytes);
-export const getSync = (key, opts) => sync().getSync(key, opts);
-export const headSync = key => sync().headSync(key);
-export const existsSync = key => sync().existsSync(key);
-export const removeSync = key => sync().removeSync(key);
-export const removePrefixSync = prefix => sync().removePrefixSync(prefix);
-export const listSync = prefix => sync().listSync(prefix);
-
-const quietly = (p, what) => p.catch(e => log('warn', 'blob delete failed', { what, kind: String(e && e.code || 'error') }));
+/** Is the store in use the disk (so a delete from synchronous code can be done before returning)? */
+const onDisk = () => (current ? current === disk : backendName() === 'disk');
+const pending = new Set();
+const quietly = (p, what) => {
+  const job = p.catch(e => log('warn', 'blob delete failed', { what, kind: String(e && e.code || 'error') })).finally(() => pending.delete(job));
+  pending.add(job);
+};
 /** Best-effort delete from synchronous code: done on return on the disk; in the background on R2. */
 export function discard(key) {
-  if (backendName() === 'disk') { try { disk.removeSync(key); } catch { /* best effort, as before */ } return; }
+  if (onDisk()) { try { disk.removeSync(key); } catch { /* best effort, as before */ } return; }
   quietly(remove(key), 'key');
 }
 export function discardPrefix(prefix) {
-  if (backendName() === 'disk') { try { disk.removePrefixSync(prefix); } catch { /* best effort */ } return; }
+  if (onDisk()) { try { disk.removePrefixSync(prefix); } catch { /* best effort */ } return; }
   quietly(removePrefix(prefix), 'prefix');
 }
 
 /** Tests: forget the loaded backend (after changing BLOB_BACKEND). */
 export function _reset() { current = null; loading = null; }
+/** Tests: use this backend (an r2Backend over a fake S3, or diskBackend()) until _reset(). */
+export function _use(backend) { current = backend; loading = null; }
+/** Tests: wait for the background deletes started so far. */
+export const _settle = async () => { while (pending.size) await Promise.all([...pending]); };

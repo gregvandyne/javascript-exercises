@@ -14,6 +14,7 @@ process.env.BRB_DATA_DIR = DATA;
 const { config, parseTtsLocales, TTS_ALL_LOCALES } = await import('../../server/config.js');
 const { q, today } = await import('../../server/db.js');
 const tts = await import('../../server/services/tts.js');
+const { onDisk } = await import('./_disk.js');
 const V = await import('../../server/services/tts-voices.js');
 const usage = await import('../../server/services/tts-usage.js');
 const aiBudget = await import('../../server/services/ai-budget.js');
@@ -196,12 +197,12 @@ test('cache: a hit makes no call; 5 identical requests in parallel make one; fil
   assert.equal(all.filter(r => !r.cached).length, 1);
   assert.equal(tts._inflight(), 0);
   const hash = all[0].hash;
-  assert.ok(fs.existsSync(tts.fileOf(hash)));
-  assert.equal(path.dirname(tts.fileOf(hash)), path.join(DATA, 'tts', hash.slice(0, 2)));
+  assert.ok(fs.existsSync(onDisk(tts.keyOf(hash))));
+  assert.equal(path.dirname(onDisk(tts.keyOf(hash))), path.join(DATA, 'tts', hash.slice(0, 2)));
   const again = await tts.synthesize({ text: '  What is 7   times 8? ', locale: 'en', ctx: 'live' });
   assert.equal(again.cached, true); assert.equal(n, 1, 'tidied text hits the cache');
   assert.equal(usage.todayUse().hits, 1);
-  fs.unlinkSync(tts.fileOf(hash));
+  fs.unlinkSync(onDisk(tts.keyOf(hash)));
   await tts.synthesize({ text: 'What is 7 times 8?', locale: 'en' });
   assert.equal(n, 2);
   // gate: refuses new audio only.
@@ -236,16 +237,16 @@ test('clean-up: least recently used first, pinned lines kept, orphans removed, a
   for (let i = 0; i < 6; i++) lines.push(await tts.synthesize({ text: `Line number ${i} ` + 'a'.repeat(400), locale: 'en', pin: i === 0 }));
   // Pretend each file is 4 MB, oldest first.
   lines.forEach((r, i) => q.run('UPDATE tts_cache SET bytes=?, last_used=? WHERE hash=?', 4 * 1048576, 1000 + i, r.hash));
-  fs.writeFileSync(path.join(path.dirname(tts.fileOf(lines[1].hash)), 'f'.repeat(64) + '.mp3'), 'orphan');   // no row
-  const r = tts.cleanup();
+  fs.writeFileSync(path.join(path.dirname(onDisk(tts.keyOf(lines[1].hash))), 'f'.repeat(64) + '.mp3'), 'orphan');   // no row
+  const r = await tts.cleanup();
   assert.ok(r.orphans >= 1);
   const left = new Set(q.all('SELECT hash FROM tts_cache').map(x => x.hash));
   assert.ok(left.has(lines[0].hash), 'pinned kept');
   assert.ok(!left.has(lines[1].hash) && !left.has(lines[2].hash), 'oldest unpinned gone');
   assert.ok(left.has(lines[5].hash));
   assert.ok(tts.cacheBytes() <= 16 * 1048576 * 0.9);
-  assert.ok(!fs.existsSync(tts.fileOf(lines[1].hash)));
-  assert.ok(!fs.existsSync(path.join(path.dirname(tts.fileOf(lines[1].hash)), 'f'.repeat(64) + '.mp3')));
+  assert.ok(!fs.existsSync(onDisk(tts.keyOf(lines[1].hash))));
+  assert.ok(!fs.existsSync(path.join(path.dirname(onDisk(tts.keyOf(lines[1].hash))), 'f'.repeat(64) + '.mp3')));
   config.ttsCacheMb = 512;
 });
 

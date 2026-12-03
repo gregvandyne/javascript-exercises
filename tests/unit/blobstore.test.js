@@ -16,7 +16,8 @@ const blob = await import('../../server/services/blobstore.js');
 const { r2Backend, sign, settings } = await import('../../server/services/blobstore-r2.js');
 const { copyAll } = await import('../../scripts/files-to-r2.js');
 
-const R2_ENV = { BLOB_BUCKET: 'oomba-test', BLOB_ENDPOINT: 'https://acct.r2.cloudflarestorage.com', BLOB_ACCESS_KEY_ID: 'AKIDTESTKEY', BLOB_SECRET_ACCESS_KEY: 'very-secret-value-123' };
+const { R2_ENV, fakeS3 } = await import('./_fake-s3.js');
+const disk = blob.diskBackend();   // the disk backend's own sync methods (the site uses only the async ones)
 const withEnv = async (env, fn) => {
   const old = {}; for (const k of Object.keys(env)) { old[k] = process.env[k]; process.env[k] = env[k]; }
   blob._reset();
@@ -34,19 +35,19 @@ test('missing settings mean the disk; the R2 settings alone never switch it; BLO
   assert.doesNotMatch(JSON.stringify(blob.describe({ ...R2_ENV, BLOB_BACKEND: 'r2' })), /very-secret|AKIDTESTKEY/);
 });
 
-test('disk: put, get, head, list, delete (async and sync), in the old layout', async () => {
+test('disk: put, get, head, list, delete (async, and the disk backend\'s own sync methods), in the old layout', async () => {
   await blob.put('avatars/u1.jpg', Buffer.from('photo-1'));
   assert.equal(fs.readFileSync(path.join(DATA, 'avatars', 'u1.jpg'), 'utf8'), 'photo-1');
-  assert.equal(blob.localPath('avatars/u1.jpg'), path.join(DATA, 'avatars', 'u1.jpg'));
+  assert.equal(disk.localPath('avatars/u1.jpg'), path.join(DATA, 'avatars', 'u1.jpg'));
   assert.equal((await blob.get('avatars/u1.jpg')).toString(), 'photo-1');
-  assert.equal(blob.getSync('avatars/u1.jpg', { first: 5 }).toString(), 'photo');
+  assert.equal(disk.getSync('avatars/u1.jpg', { first: 5 }).toString(), 'photo');
   assert.equal((await blob.head('avatars/u1.jpg')).size, 7);
   assert.equal(await blob.exists('avatars/u1.jpg'), true);
   assert.equal(await blob.get('avatars/nobody.jpg'), null);
   assert.equal(await blob.head('avatars/nobody.jpg'), null);
-  blob.putSync('uploads/g1/a', 'one'); blob.putSync('uploads/g1/b', 'three'); blob.putSync('uploads/g2/c', 'x');
+  disk.putSync('uploads/g1/a', 'one'); disk.putSync('uploads/g1/b', 'three'); disk.putSync('uploads/g2/c', 'x');
   assert.deepEqual((await blob.list('uploads')).map(o => [o.key, o.size]), [['uploads/g1/a', 3], ['uploads/g1/b', 5], ['uploads/g2/c', 1]]);
-  assert.deepEqual(blob.listSync('uploads/g1').map(o => o.key), ['uploads/g1/a', 'uploads/g1/b']);
+  assert.deepEqual(disk.listSync('uploads/g1').map(o => o.key), ['uploads/g1/a', 'uploads/g1/b']);
   assert.deepEqual(await blob.list('nothing-here'), []);
   // No temporary file is left behind after a write.
   assert.deepEqual(fs.readdirSync(path.join(DATA, 'uploads', 'g1')).sort(), ['a', 'b']);
@@ -55,11 +56,11 @@ test('disk: put, get, head, list, delete (async and sync), in the old layout', a
   assert.equal(fs.existsSync(path.join(DATA, 'avatars', 'u1.jpg')), false);
   await blob.removePrefix('uploads/g1');
   assert.equal(fs.existsSync(path.join(DATA, 'uploads', 'g1')), false);
-  assert.equal(blob.existsSync('uploads/g2/c'), true);
+  assert.equal(disk.existsSync('uploads/g2/c'), true);
   // discard: done when it returns (no await), on the disk.
   blob.discard('uploads/g2/c'); blob.discard('uploads/g2/never');
-  assert.equal(blob.existsSync('uploads/g2/c'), false);
-  blob.putSync('stories/s1/clips/1.mp4', 'v'); blob.discardPrefix('stories/s1');
+  assert.equal(disk.existsSync('uploads/g2/c'), false);
+  disk.putSync('stories/s1/clips/1.mp4', 'v'); blob.discardPrefix('stories/s1');
   assert.equal(fs.existsSync(path.join(DATA, 'stories', 's1')), false);
 });
 
@@ -70,15 +71,15 @@ test('keys that leave the data folder, or hide, are refused', async () => {
     assert.throws(() => blob.safeKey(k), { code: 'badKey' }, String(k));
     await assert.rejects(blob.get(k), { code: 'badKey' });
     await assert.rejects(blob.put(k, 'x'), { code: 'badKey' });
-    assert.throws(() => blob.putSync(k, 'x'), { code: 'badKey' });
-    assert.throws(() => blob.removePrefixSync(k), { code: 'badKey' });
+    assert.throws(() => disk.putSync(k, 'x'), { code: 'badKey' });
+    assert.throws(() => disk.removePrefixSync(k), { code: 'badKey' });
   }
   assert.equal(fs.readFileSync(path.join(path.dirname(DATA), 'outside-' + path.basename(DATA)), 'utf8'), 'x');
   assert.equal(blob.part('../a/b.c'), 'abc');
 });
 
 test('send: the file as the response on the disk, false when there is none', async () => {
-  blob.putSync('shots/v1.jpg', 'jpg');
+  disk.putSync('shots/v1.jpg', 'jpg');
   const sent = [];
   const res = { sendFile: (file, opts) => sent.push([file, opts]) };
   assert.equal(await blob.send(res, 'shots/v1.jpg'), true);
@@ -88,51 +89,28 @@ test('send: the file as the response on the disk, false when there is none', asy
   assert.deepEqual(sent[1][1], { dotfiles: 'deny', acceptRanges: true });
 });
 
-test('with R2 chosen, the disk-only methods refuse instead of writing to the disk; discard never throws', async () => {
+test('the site\'s API is async only (plan PR 2a); with R2 chosen, discard runs in the background and never throws', async () => {
+  for (const m of ['localPath', 'putSync', 'getSync', 'headSync', 'existsSync', 'removeSync', 'removePrefixSync', 'listSync']) assert.equal(blob[m], undefined, m);
   await withEnv({ BLOB_BACKEND: 'r2' }, async () => {
-    assert.throws(() => blob.putSync('avatars/u9.jpg', 'x'), { code: 'sync' });
-    assert.throws(() => blob.localPath('avatars/u9.jpg'), { code: 'sync' });
     await assert.rejects(blob.store(), { code: 'notConfigured', message: /BLOB_BUCKET/ });
     blob.discard('avatars/u9.jpg');   // fails quietly in the background (not configured): logged, not thrown
-    await new Promise(r => setImmediate(r));
+    await blob._settle();
   });
   assert.equal(fs.existsSync(path.join(DATA, 'avatars', 'u9.jpg')), false);
+  // _use: a given backend until _reset; its deletes from synchronous code run in the background, _settle waits.
+  const s3 = fakeS3();
+  blob._use(r2Backend({ env: R2_ENV, fetch: s3.fetch }));
+  try {
+    await blob.put('avatars/u9.jpg', 'x');
+    assert.ok(s3.objects.has('avatars/u9.jpg'));
+    assert.equal(fs.existsSync(path.join(DATA, 'avatars', 'u9.jpg')), false, 'not on the disk');
+    blob.discard('avatars/u9.jpg');
+    await blob._settle();
+    assert.equal(s3.objects.has('avatars/u9.jpg'), false);
+  } finally { blob._reset(); }
 });
 
-// ---------------------------------------------------------------- R2 over a fake S3
-function fakeS3() {
-  const objects = new Map(), calls = [];
-  const fetch = async (url, init) => {
-    const u = new URL(url), method = init.method, h = init.headers;
-    calls.push({ url: String(url), method, headers: h });
-    assert.match(h.authorization, /^AWS4-HMAC-SHA256 Credential=AKIDTESTKEY\/\d{8}\/auto\/s3\/aws4_request, SignedHeaders=[a-z0-9;-]+, Signature=[0-9a-f]{64}$/);
-    assert.match(h['x-amz-date'], /^\d{8}T\d{6}Z$/);
-    assert.equal(u.pathname.split('/')[1], 'oomba-test');
-    const key = decodeURIComponent(u.pathname.split('/').slice(2).join('/'));
-    if (method === 'GET' && !key) {
-      const prefix = u.searchParams.get('prefix') || '';
-      const keys = [...objects.keys()].filter(k => k.startsWith(prefix)).sort();
-      const start = +(u.searchParams.get('continuation-token') || 0), page = keys.slice(start, start + 2), more = start + 2 < keys.length;
-      const xml = `<ListBucketResult>${page.map(k => `<Contents><Key>${k.replace(/&/g, '&amp;')}</Key><Size>${objects.get(k).body.length}</Size></Contents>`).join('')}<IsTruncated>${more}</IsTruncated>${more ? `<NextContinuationToken>${start + 2}</NextContinuationToken>` : ''}</ListBucketResult>`;
-      return new Response(xml, { status: 200 });
-    }
-    const o = objects.get(key);
-    if (method === 'PUT') {
-      assert.equal(h['x-amz-content-sha256'], crypto.createHash('sha256').update(init.body).digest('hex'));
-      const meta = Object.fromEntries(Object.entries(h).filter(([k]) => k.startsWith('x-amz-meta-')));
-      objects.set(key, { body: Buffer.from(init.body), type: h['content-type'], meta });
-      return new Response(null, { status: 200, headers: { etag: `"${crypto.createHash('md5').update(init.body).digest('hex')}"` } });
-    }
-    if (method === 'DELETE') { objects.delete(key); return new Response(null, { status: 204 }); }
-    if (!o) return new Response(method === 'HEAD' ? null : 'NoSuchKey', { status: 404 });
-    const headers = { 'content-length': String(o.body.length), 'content-type': o.type, etag: `"${crypto.createHash('md5').update(o.body).digest('hex')}"`, ...o.meta };
-    if (method === 'HEAD') return new Response(null, { status: 200, headers });
-    if (h.range) { const [, a, b] = /bytes=(\d+)-(\d+)/.exec(h.range); const part = o.body.subarray(+a, +b + 1); return new Response(part, { status: 206, headers: { ...headers, 'content-length': String(part.length), 'content-range': `bytes ${a}-${+a + part.length - 1}/${o.body.length}` } }); }
-    return new Response(o.body, { status: 200, headers });
-  };
-  return { objects, calls, fetch };
-}
-
+// ---------------------------------------------------------------- R2 over a fake S3 (tests/unit/_fake-s3.js)
 test('R2: settings name what is missing, never a value; https only', () => {
   assert.throws(() => settings({ BLOB_BUCKET: 'b' }), e => e.code === 'notConfigured' && /BLOB_ENDPOINT, BLOB_ACCESS_KEY_ID, BLOB_SECRET_ACCESS_KEY/.test(e.message));
   assert.throws(() => settings({ ...R2_ENV, BLOB_ENDPOINT: 'http://example.com' }), { code: 'notConfigured' });

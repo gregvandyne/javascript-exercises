@@ -7,9 +7,7 @@
 // - Who sees it: the player, their accepted friends, their classmates and teachers, and admins. Everyone else (strangers, visitors) sees the emoji,
 //   so a child's face is never public. /avatars/<id> decides per viewer.
 // - Admins can remove a photo; every change is audited.
-import path from 'node:path';
 import { q, now, audit } from '../db.js';
-import { config } from '../config.js';
 import * as blob from './blobstore.js';
 import { anthropic } from '../builder/anthropic.js';
 import * as aiBudget from './ai-budget.js';
@@ -17,12 +15,9 @@ import { sniff, stripJpeg } from '../builder/uploads.js';
 import { areFriends } from './games.js';
 import { classmates } from './schools.js';
 
-export const DIR = path.join(config.dataDir, 'avatars');
 export const MAX_BYTES = 600 * 1024;
 export const MAX_SIDE = 1024;
 export const keyFor = userId => `avatars/${blob.part(userId)}.jpg`;
-/** The file on the disk backend (tests, and code still on the disk). */
-export const fileFor = userId => blob.localPath(keyFor(userId));
 
 export class PhotoError extends Error { constructor(code, status = 400) { super(code); this.code = code; this.status = status; } }
 

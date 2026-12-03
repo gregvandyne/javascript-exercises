@@ -329,12 +329,12 @@ router.post('/api/dash/:id/eyes', requireUser, rateLimit('dash-eyes', 60, 3600e3
 });
 
 // ---------------------------------------------------------------- background pictures
-router.post('/api/dash/:id/pictures', requireUser, rateLimit('dash-picture', 20, 3600e3), express.raw({ type: () => true, limit: '1mb', inflate: false }), (req, res) => {
+router.post('/api/dash/:id/pictures', requireUser, rateLimit('dash-picture', 20, 3600e3), express.raw({ type: () => true, limit: '1mb', inflate: false }), async (req, res) => {
   // use=show: a picture for the Picture widget (stage 3): the class's own teacher only, never a student.
   const use = req.query.use === 'show' ? 'show' : 'bg';
   const x = load(req, res, { teacher: use === 'show' }); if (!x) return;
   try {
-    const r = D.savePicture(req.user, x.c, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), { use });
+    const r = await D.savePicture(req.user, x.c, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0), { use });
     res.json({ ok: true, id: r.id, url: `/dash/pictures/${r.id}` });
   } catch (e) {
     if (e instanceof D.PhotoError) return res.status(e.status).json({ error: req.t(`dash.errors.pic_${e.code === 'tooBig' ? 'tooBig' : 'badType'}`) });
@@ -354,10 +354,10 @@ router.post('/api/dash/:id/pictures/:pid/remove', requireUser, rateLimit('dash-p
 // ---------------------------------------------------------------- PDFs (Class Board parity: the PDF widget)
 // The class's own teacher uploads a PDF (at most D.PDF_MAX_BYTES); only that teacher fetches it back.
 const pdfTooBig = (req, res, next) => (Number(req.get('content-length')) > D.PDF_MAX_BYTES ? fail(req, res, 'pdf_tooBig', 413) : next());
-router.post('/api/dash/:id/pdfs', requireUser, rateLimit('dash-pdf', 30, 3600e3), pdfTooBig, express.raw({ type: () => true, limit: D.PDF_MAX_BYTES + 1024, inflate: false }), (req, res) => {
+router.post('/api/dash/:id/pdfs', requireUser, rateLimit('dash-pdf', 30, 3600e3), pdfTooBig, express.raw({ type: () => true, limit: D.PDF_MAX_BYTES + 1024, inflate: false }), async (req, res) => {
   const x = load(req, res, { teacher: true }); if (!x) return;
   try {
-    const r = D.savePdf(req.user, x.c, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0));
+    const r = await D.savePdf(req.user, x.c, Buffer.isBuffer(req.body) ? req.body : Buffer.alloc(0));
     res.json({ ok: true, id: r.id });
   } catch (e) {
     if (e instanceof D.PdfError) return fail(req, res, `pdf_${e.code}`, e.status);

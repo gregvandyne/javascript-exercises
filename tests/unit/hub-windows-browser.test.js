@@ -70,10 +70,10 @@ function pdfOf(lines) {
   return Buffer.from(out, 'latin1');
 }
 /** n files on the board, side by side. */
-function boardWith(n) {
+async function boardWith(n) {
   for (const o of HF.boardOf(teacher, cls)) HF.setBoard(teacher, cls, { action: 'remove', id: o.id });
   for (let i = 0; i < n; i++) {
-    const r = HF.saveFile(teacher, cls, pdfOf([`Deck ${i + 1} page one`, `Deck ${i + 1} page two`]), `Deck ${i + 1}.pdf`);
+    const r = await HF.saveFile(teacher, cls, pdfOf([`Deck ${i + 1} page one`, `Deck ${i + 1} page two`]), `Deck ${i + 1}.pdf`);
     HF.setBoard(teacher, cls, { action: 'add', fileId: r.file.id, x: 300 + (i % 4) * 520, y: 300 + Math.floor(i / 4) * 420, w: 480, h: 340 });
   }
 }
@@ -109,7 +109,7 @@ const settled = page => page.waitForFunction(() => ![...document.querySelectorAl
 
 test('Open big opens a window: move, resize, snap, maximize and Esc, minimize to the dock, keyboard Move, the shield', { timeout: 150000 }, async t => {
   if (skip) return t.skip(skip);
-  boardWith(1);
+  await boardWith(1);
   const { ctx, page, errors } = await pageFor();
   await page.waitForFunction(() => !!document.getElementById('hw-layer'));
   await openBig(page);
@@ -204,7 +204,7 @@ test('Open big opens a window: move, resize, snap, maximize and Esc, minimize to
 
 test('never under the open chat; full screen hides the chat and brings it back (the API, and the full-window mode)', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
-  boardWith(1);
+  await boardWith(1);
   for (const noFullscreen of [false, true]) {
     const { ctx, page, errors } = await pageFor({ width: 1280, height: 820 }, { noFullscreen });
     await page.waitForFunction(() => !!document.getElementById('hw-layer'));
@@ -245,7 +245,7 @@ test('never under the open chat; full screen hides the chat and brings it back (
 
 test('a 7th window is refused with a message', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
-  boardWith(7);
+  await boardWith(7);
   const { ctx, page, errors } = await pageFor({ width: 1366, height: 820 });
   await page.waitForFunction(() => !!document.getElementById('hw-layer') && document.querySelectorAll('.hr-bf [data-bfa="big"]').length === 7, null, { timeout: 20000 });
   for (let i = 0; i < 6; i++) await openBig(page, i);
@@ -268,7 +268,7 @@ test('a 7th window is refused with a message', { timeout: 120000 }, async t => {
 
 test('a phone: a window fills the room, one at a time; the dock\'s chips switch; no handles', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
-  boardWith(2);
+  await boardWith(2);
   const { ctx, page, errors } = await pageFor({ width: 390, height: 844 });
   await page.waitForFunction(() => !!document.getElementById('hw-layer'));
   await openBig(page, 0);
@@ -293,7 +293,7 @@ test('a phone: a window fills the room, one at a time; the dock\'s chips switch;
 
 test('Arabic (right to left), dark: a new window starts at the right, its bar runs right to left; snapping follows the pointer', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
-  boardWith(1);
+  await boardWith(1);
   const { ctx, page, errors } = await pageFor({ width: 1280, height: 820 }, { lang: 'ar', dark: true });
   assert.equal(await page.getAttribute('html', 'dir'), 'rtl');
   await page.waitForFunction(() => !!document.getElementById('hw-layer'));
@@ -315,7 +315,7 @@ test('Arabic (right to left), dark: a new window starts at the right, its bar ru
 
 test('HUB_WINDOWS off: Open big is the viewer over the board, as before', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
-  boardWith(1);
+  await boardWith(1);
   config.hubWindows = false;
   try {
     const { ctx, page, errors } = await pageFor();

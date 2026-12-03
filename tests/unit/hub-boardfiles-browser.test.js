@@ -171,7 +171,7 @@ test('Show on class screen from the board: the projector shows its page and foll
 test('a phone: a file on the board, zoomed out, keeps a bar a finger can use', { timeout: 120000 }, async t => {
   if (skip) return t.skip(skip);
   const HF = await import('../../server/services/hub-files.js');
-  const r = HF.saveFile(teacher, cls, pdf3(), 'Phone deck.pdf');
+  const r = await HF.saveFile(teacher, cls, pdf3(), 'Phone deck.pdf');
   HF.setBoard(teacher, cls, { action: 'add', fileId: r.file.id, x: 400, y: 300, w: 480, h: 340 });
   const { ctx, page, errors } = await pageFor({ width: 390, height: 844 });
   await page.waitForSelector('.hr-bf .hfv-page', { timeout: 20000 });
@@ -192,7 +192,7 @@ test('a laptop, zoomed out: the bar over a file is never much wider than the fil
   if (skip) return t.skip(skip);
   const HF = await import('../../server/services/hub-files.js');
   for (const o of HF.boardOf(teacher, cls)) HF.setBoard(teacher, cls, { action: 'remove', id: o.id });
-  const r = HF.saveFile(teacher, cls, pdf3(), 'A rather long proposal title for the class.pdf');
+  const r = await HF.saveFile(teacher, cls, pdf3(), 'A rather long proposal title for the class.pdf');
   HF.setBoard(teacher, cls, { action: 'add', fileId: r.file.id, x: 600, y: 600, w: 900, h: 640 });
   const { ctx, page, errors } = await pageFor({ width: 1366, height: 820 });
   await page.waitForSelector('.hr-bf .hfv-page', { timeout: 20000 });
@@ -252,7 +252,7 @@ const path8 = (a, dx, dy) => Array.from({ length: 9 }, (_, i) => ({ x: a.x + dx 
 async function onlyOnBoard(files) {
   const HF = await import('../../server/services/hub-files.js');
   for (const o of HF.boardOf(teacher, cls)) HF.setBoard(teacher, cls, { action: 'remove', id: o.id });
-  for (const [buf, name, at] of files) { const r = HF.saveFile(teacher, cls, buf, name); HF.setBoard(teacher, cls, { action: 'add', fileId: r.file.id, ...at }); }
+  for (const [buf, name, at] of files) { const r = await HF.saveFile(teacher, cls, buf, name); HF.setBoard(teacher, cls, { action: 'add', fileId: r.file.id, ...at }); }
   return () => HF.boardOf(teacher, cls);
 }
 const mid = b => ({ x: b.x + b.width / 2, y: b.y + b.height / 2 });

@@ -12,6 +12,7 @@ import { spawnSync } from 'node:child_process';
 const auth = await import('../../server/auth.js');
 const { uid } = await import('../../server/db.js');
 const J = await import('../../server/services/story-jobs.js');
+const { onDisk } = await import('./_disk.js');
 const { runStory } = await import('../../server/stories/worker.js');
 const { LocalBlenderRenderer, hasBpy } = await import('../../server/stories/renderer.js');
 const { validateScript } = await import('../../server/services/story-script.js');
@@ -46,7 +47,7 @@ test('a tiny two-scene story, through every stage, to an MP4 with sound, a poste
   assert.deepEqual([s.status, s.progress, s.title], ['done', 1, 'Moss and the Moon']);
   assert.ok(seen.has('a bunny who cannot sleep'), 'the writer got the idea');
   const meta = J.metaOf(s);
-  const dir = J.storyDir(s.id);
+  const dir = onDisk(J.storyPrefix(s.id));
   for (const f of ['story.mp4', 'poster.jpg', 'captions.vtt', 'captions.ass', 'music.wav', 'script.json'].filter(f => f !== 'script.json')) assert.ok(fs.existsSync(path.join(dir, f)), f);
   const info = probe(path.join(dir, 'story.mp4'));
   const v = info.streams.find(x => x.codec_type === 'video'), a = info.streams.find(x => x.codec_type === 'audio');
@@ -83,7 +84,7 @@ test('a render that fails marks the story failed with a reason the page can expl
   J.claimNext('test-worker');
   assert.equal(await runStory(J.get(s2.id), { renderer: broken, worker: 'test-worker', write: async () => ({ ok: false, code: 'unsafe' }) }), 'failed');
   assert.equal(J.get(s2.id).error, 'unsafe');
-  fs.rmSync(J.storyDir(story.id), { recursive: true, force: true });
+  fs.rmSync(onDisk(J.storyPrefix(story.id)), { recursive: true, force: true });
 });
 
 // ---------------------------------------------------------------- changing a finished story, end to end (no Blender)
@@ -136,7 +137,7 @@ test('changing a story: voice, music and words reuse every scene; a rewrite rend
     const writes = [];
     const write = async args => { writes.push(args); return { ok: true, script: validateScript(SCRIPT).script, attempts: 1 }; };
     assert.equal(await go(write), 'done');
-    const dir = J.storyDir(story.id), video = path.join(dir, 'story.mp4');
+    const dir = onDisk(J.storyPrefix(story.id)), video = path.join(dir, 'story.mp4');
     assert.deepEqual(renderer.calls, [['s1', 's2']], 'the first video renders every scene');
     assert.equal(fs.readdirSync(path.join(dir, 'clips')).filter(f => f.endsWith('.mp4')).length, 2, 'and keeps each scene\'s clip');
     assert.deepEqual([writes[0].style, writes[0].tone], ['bedtime', 'cozy'], 'the writer got the choices');
@@ -221,7 +222,7 @@ test('a change that is no longer being made never swaps its video in; a version 
     const u = auth.createUser({ username: `Gone${uid(5)}`, password: 'rainbow-77' });
     const { story } = J.create(u, { idea: 'a bunny who cannot sleep', seconds: 45 });
     assert.equal(await go(async () => ({ ok: true, script: validateScript(SCRIPT).script, attempts: 1 })), 'done');
-    const dir = J.storyDir(story.id), video = path.join(dir, 'story.mp4');
+    const dir = onDisk(J.storyPrefix(story.id)), video = path.join(dir, 'story.mp4');
     assert.deepEqual(versionMissing(dir), [], 'the first version is complete');
     const v1 = sha(video), s1 = J.get(story.id);
     // A rewrite whose render is ended by the stall check while it runs.

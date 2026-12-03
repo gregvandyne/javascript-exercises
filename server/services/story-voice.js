@@ -12,6 +12,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import * as tts from './tts.js';
+import * as blob from './blobstore.js';
 import * as V from './tts-voices.js';
 
 const PICO = { en: 'en-US', 'en-GB': 'en-GB', de: 'de-DE', es: 'es-ES', fr: 'fr-FR', it: 'it-IT' };
@@ -112,7 +113,9 @@ export async function voiceLine(text, { locale = 'en', dir, index, provider = pi
     try {
       const r = await tts.synthesize({ text: s, locale: V.ttsLocale(locale) || locale, role: 'narrator', rate: 'slow', voice: voice && V.VOICES.includes(voice) ? voice : null, ctx: 'story' });
       const file = path.join(dir, `line-${index}.mp3`);
-      fs.copyFileSync(tts.fileOf(r.hash), file);
+      const bytes = await blob.get(tts.keyOf(r.hash));   // the AI voice cache, through the blobstore (any backend)
+      if (!bytes) throw new Error('voice file gone');
+      fs.writeFileSync(file, bytes);
       return { file, duration: await durationOf(file), provider };
     } catch (e) {
       const lv = localVoices();

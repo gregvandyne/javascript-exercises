@@ -11,7 +11,6 @@
 // - The provider's API facts (URL, fields, voices, models) are from memory and not checked here (docs/tts-design.md).
 import crypto from 'node:crypto';
 import * as blob from './blobstore.js';
-import path from 'node:path';
 import { config } from '../config.js';
 import { q, now } from '../db.js';
 import { register } from './jobs.js';
@@ -126,10 +125,9 @@ export function speakable(text, { user = null, ctx = null } = {}) {
 }
 
 // ---------------------------------------------------------------- cache
-// In the blobstore (services/blobstore.js) as tts/<2 hex>/<hash>.mp3; fileOf is its path on the disk backend.
-export const cacheDir = () => path.join(config.dataDir, 'tts');
+// In the blobstore (services/blobstore.js) as tts/<2 hex>/<hash>.mp3 (on the disk, <dataDir>/tts/...), read and written
+// only through it, so the cache works on any backend (plan PR 2a).
 export const keyOf = hash => `tts/${hash.slice(0, 2)}/${hash}.mp3`;
-export const fileOf = hash => blob.localPath(keyOf(hash));
 export const urlOf = hash => `/tts/${hash}.mp3`;
 export const HASH_RE = /^[0-9a-f]{64}$/;
 
@@ -148,12 +146,12 @@ export function plan({ text, locale, role = 'narrator', rate = 'normal', voice =
 export function cacheKey({ provider, model, voice, instructions = '', speed = null, locale, rate = 'normal', text }) {
   return crypto.createHash('sha256').update([provider, model, voice, instructions, speed == null ? '' : String(speed), locale, rate, 'mp3', text].join('|')).digest('hex');
 }
-/** The cache row of a hash whose file is still there, or null (a row whose file went is dropped). */
-export function cached(hash) {
+/** The cache row of a hash whose file is still there, or null (a row whose file went is dropped). -> Promise */
+export async function cached(hash) {
   if (!HASH_RE.test(String(hash || ''))) return null;
   const r = q.get('SELECT * FROM tts_cache WHERE hash=?', hash);
   if (!r) return null;
-  if (!blob.existsSync(keyOf(hash))) { q.run('DELETE FROM tts_cache WHERE hash=?', hash); return null; }
+  if (!(await blob.exists(keyOf(hash)))) { q.run('DELETE FROM tts_cache WHERE hash=?', hash); return null; }
   return r;
 }
 function touch(r, pin) {
@@ -180,7 +178,7 @@ export async function synthesize({ text, locale, role = 'narrator', rate = 'norm
   if (!ttsEnabled()) throw new TtsError('off');
   const p = plan({ text, locale, role, rate, voice, accent });
   if (!p.text || p.text.length > config.ttsMaxChars) throw new TtsError('long');
-  const hit = cached(p.hash);
+  const hit = await cached(p.hash);
   if (hit) {
     touch(hit, pin); usage.hit();
     hooks.log('info', 'tts', { h: p.hash.slice(0, 8), chars: p.text.length, locale: p.locale, role: p.role, ctx, provider: p.provider, ms: 0, cached: true });
@@ -218,7 +216,7 @@ async function generate(p, { ctx, pin, signal }) {
     ON CONFLICT(hash) DO UPDATE SET bytes=excluded.bytes, pinned=MAX(pinned, excluded.pinned), last_used=excluded.last_used`,
   p.hash, buf.length, p.text.length, p.provider, p.model, p.voice, p.locale, p.role, pin ? 1 : 0, t, t);
   hooks.log('info', 'tts', { h: p.hash.slice(0, 8), chars: p.text.length, bytes: buf.length, locale: p.locale, role: p.role, ctx, provider: p.provider, ms: Date.now() - t0, cached: false });
-  if (cacheBytes() > capBytes() * 1.1) setImmediate(() => { try { cleanup(); } catch (e) { hooks.log('error', 'tts cleanup failed', { error: e.message }); } });
+  if (cacheBytes() > capBytes() * 1.1) setImmediate(() => { cleanup().catch(e => hooks.log('error', 'tts cleanup failed', { error: e.message })); });
   return { hash: p.hash, url: urlOf(p.hash), cached: false };
 }
 
@@ -229,12 +227,18 @@ export const cacheStats = () => q.get('SELECT COUNT(*) n, COALESCE(SUM(bytes),0)
 /**
  * Keep the cache under TTS_CACHE_MB: rows whose file went and files with no row are removed; then, over the cap, the
  * least recently used lines go (unpinned first; pinned ones only if they alone are over) until it is at 90%.
- * -> { removed, orphans, bytes }
+ * Through the blobstore (any backend): one listing of tts/ tells which files are there. -> Promise<{ removed, orphans, bytes }>
  */
-export function cleanup() {
+export async function cleanup() {
   let orphans = 0, removed = 0;
-  for (const r of q.all('SELECT hash FROM tts_cache')) if (!blob.existsSync(keyOf(r.hash))) { q.run('DELETE FROM tts_cache WHERE hash=?', r.hash); orphans++; }
-  for (const o of blob.listSync('tts')) {
+  const listed = await blob.list('tts');
+  const there = new Set(listed.map(o => o.key));
+  // Rows whose file is not there (one missing from the listing is asked about again: it may be newer than the listing).
+  for (const r of q.all('SELECT hash FROM tts_cache')) {
+    if (there.has(keyOf(r.hash)) || await blob.exists(keyOf(r.hash))) continue;
+    q.run('DELETE FROM tts_cache WHERE hash=?', r.hash); orphans++;
+  }
+  for (const o of listed) {
     const [, sub, f, more] = o.key.split('/');
     if (more !== undefined || !f || !/^[0-9a-f]{2}$/.test(sub)) continue;
     const m = /^([0-9a-f]{64})\.mp3$/.exec(f);

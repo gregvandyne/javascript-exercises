@@ -12,6 +12,7 @@ const { q } = await import('../../server/db.js');
 const { createUser, createGuest, startSession } = await import('../../server/auth.js');
 const friends = await import('../../server/services/friends.js');
 const photos = await import('../../server/services/photos.js');
+const { onDisk } = await import('./_disk.js');
 const { avatar } = await import('../../server/views/components.js');
 const { createApp } = await import('../../server/app.js');
 
@@ -44,7 +45,7 @@ test('only a small JPEG is accepted; metadata is removed; guests cannot; the saf
   assert.equal(q.get('SELECT photo_at FROM users WHERE id=?', kid.id).photo_at, 0);
   const at = await photos.savePhoto(kid, jpeg(), { screen: ok });
   assert.ok(at > 0);
-  const saved = fs.readFileSync(photos.fileFor(kid.id));
+  const saved = fs.readFileSync(onDisk(photos.keyFor(kid.id)));
   assert.equal(saved.includes(Buffer.from('GPSLatitude')), false); assert.equal(saved.includes(Buffer.from('Oak Primary')), false);
   assert.deepEqual(photos.jpegSize(saved), { width: 64, height: 64 });
 });
@@ -81,7 +82,7 @@ test('upload API: no safety check means no photo; guests refused; remove works; 
   assert.equal(r.status, 404, 'not for non-admins');
   r = await fetch(base + `/api/admin/users/${kid.id}/photo/remove`, { method: 'POST', headers: { cookie: cookieFor(admin.id) } });
   assert.equal(r.status, 200);
-  assert.equal(q.get('SELECT photo_at FROM users WHERE id=?', kid.id).photo_at, 0); assert.equal(fs.existsSync(photos.fileFor(kid.id)), false);
+  assert.equal(q.get('SELECT photo_at FROM users WHERE id=?', kid.id).photo_at, 0); assert.equal(fs.existsSync(onDisk(photos.keyFor(kid.id))), false);
   assert.ok(q.get("SELECT 1 FROM audit_log WHERE action='admin.photo_removed' AND target=?", kid.id));
   await photos.savePhoto(pal, jpeg(), { screen: ok });
   r = await fetch(base + '/api/me/photo', { method: 'DELETE', headers: { cookie: cookieFor(pal.id) } });

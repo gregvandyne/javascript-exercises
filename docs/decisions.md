@@ -21188,3 +21188,46 @@ address, the pill, and no play page ever sees `hpv` or `hras`.
   microphone; a 4th frame pauses one and Tap to resume; the live window beside the open chat, minimized to the dock; a
   running game's Share and End in its window, no pill while minimized, Close leaves it running and the pill opens it
   again, End; flag off: the layers as before).
+## Zero-downtime deploys: every file through the blobstore (3 Dec 2026)
+PR 2a of docs/plans/zero-downtime-deploys.md. The plan's PR 2 (the async database layer: about 2,500 `q` call sites,
+231 `tx` blocks, the race audit) is too large for one PR, so it is split (the plan's PR table): 2a moves the code PR 1
+left on the disk-only `*Sync` methods to the blobstore's async API, so `BLOB_BACKEND=r2` now works end to end for
+files; 2b onward is the database. Production stays on the disk; nothing a person sees changed.
+- **No code outside the disk backend reads or writes the data folder's files.** `blobstore.js` no longer exports
+  `localPath` or any `*Sync` method (the disk backend keeps its own, for itself, scripts/files-to-r2.js and tests).
+  Converted, each now async: saving a dash picture or Class Board PDF (`dash.js savePicture`, `savePdf`: the file is
+  stored before its row, as before) and a Hub file (`hub-files.js saveFile`); a Hub image's type (`mimeOf`, from its
+  first 16 bytes, a ranged read on R2); a Builder upload read for a turn (`uploads.js modelBlocks`; `readUploadBytes`
+  is gone, `readUpload` gives the bytes or null); the AI voice cache check (`tts.js cached`) and its clean-up
+  (`cleanup`: one listing of tts/, then a check only for rows missing from it, so a line written meanwhile is never
+  dropped); the warm-up estimate (`tts-lines.js estimate`; `start` takes the lines from `linesFor` and checks nothing);
+  a story's voice line copied out of the AI voice cache. The routes that call them await them (Express 5 passes a
+  rejection to the error handler, as a throw before).
+- **Stories** (`server/stories/files.js`): ffmpeg needs real files, so a version is built in a temporary folder
+  (`os.tmpdir()/oomba-story-<id>-*`, removed after every run, never under the data folder), then put through the
+  blobstore under the old folder's keys (`stories/<id>/story.mp4`, `poster.jpg`, `captions.vtt`, `captions.ass`,
+  `music.wav`, `meta.json`; kept scene clips at `stories/<id>/clips/<key>.mp4`), so stories already on the disk keep
+  playing and keep their clips. Before a build, the kept clips its scenes need are fetched into the work folder; new
+  clips are put back after it, even when a later stage fails (rendering is the costly part, as before). A change still
+  never touches the playing video until the new one is complete: its files are put over the old ones one by one, the
+  video last, then the row; a story is `done` only when the stored video, poster and captions are there and not empty.
+  The page serves the files through the blobstore after the same access check (byte ranges passed on for the video),
+  and the remake planner lists the kept clips through it. A story's old `voice/` folder goes on its next change, as
+  before; new builds never store their voice lines.
+- **Deleting from synchronous code** (`discard`, `discardPrefix`) is unchanged: done before it returns on the disk, in
+  the background on R2 (failures logged without the key). Tests can wait for those with `_settle()` and choose a
+  backend with `_use()`.
+- The boot warning for `BLOB_BACKEND=r2` now says files go to R2 and the database and `/health` still use the data
+  folder (setting names only, never a value).
+- What is still needed before `BLOB_BACKEND=r2` is switched on: the Cloudflare DPA signed and recorded (plan section 9),
+  a staging run with real R2 (copy with `scripts/files-to-r2.js --copy`, then the switch), and the decision that
+  `/health` stops checking the data folder only with the database move (PR 4). The database and its three BLOB columns
+  stay where they are.
+- Tests: tests/unit/blob-paths.test.js runs each converted path on the disk and on R2 over a fake S3 (the shared
+  tests/unit/_fake-s3.js), through the real routes where there is one: a dash picture and a PDF saved, served, removed;
+  Hub files saved, served, an image's type from its stored bytes (and a gone file never guessed); a Builder upload read
+  for a turn and skipped once gone; the AI voice cache miss, hit, served, a row whose file went, clean-up of orphans and
+  over the cap; a story built with ffmpeg and a stand-in renderer, served with a byte range, changed with its kept
+  clips fetched back (no scene rendered again), no work folder left, deleted. On R2 none of those files is on the disk
+  and no request carries the secret. tests/unit/blobstore.test.js checks the site's API has no sync methods left and
+  that `_use`/`discard`/`_settle` work on R2. The tests that looked at files on the disk use tests/unit/_disk.js.

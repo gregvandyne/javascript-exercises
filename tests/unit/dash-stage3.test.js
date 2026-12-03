@@ -16,6 +16,7 @@ const { q, MIGRATIONS } = await import('../../server/db.js');
 const { createUser, startSession, getUser } = await import('../../server/auth.js');
 const S = await import('../../server/services/schools.js');
 const D = await import('../../server/services/dash.js');
+const { onDisk } = await import('./_disk.js');
 const DT = await import('../../server/services/dash-tools.js');
 const M = await import('../../public/js/dash-math.js');
 const W = await import('../../public/js/dash-widgets.js');
@@ -389,7 +390,7 @@ test('the Picture widget: the teacher uploads (stage 1 checks, no AI); students 
   const up = await as(w.T)(`/api/dash/${A}/pictures?use=show`, { method: 'POST', raw: jpeg() });
   assert.equal(up.status, 200, up.text);
   const pid = up.json.id, url = `/dash/pictures/${pid}`;
-  const file = fs.readFileSync(D.picFile(pid));
+  const file = fs.readFileSync(onDisk(D.picKey(pid)));
   assert.ok(!file.includes(Buffer.from('GPSLatitude')), 'metadata removed');
   assert.equal(D.getPicture(pid).use, 'show');
   // Not shown yet: students get 404.
@@ -410,7 +411,7 @@ test('the Picture widget: the teacher uploads (stage 1 checks, no AI); students 
   assert.equal((await as(w.a1)(url)).status, 404);
   // A picture widget can't show someone else's picture or a background; a background never reaches a student.
   const bgPic = (await as(w.T)(`/api/dash/${A}/pictures`, { method: 'POST', raw: jpeg() })).json.id;
-  const otherPic = D.savePicture(w.T2, w.B, jpeg(), { use: 'show' }).id;
+  const otherPic = (await D.savePicture(w.T2, w.B, jpeg(), { use: 'show' })).id;
   const lay = await layout(w, [{ id: 'p1', type: 'picture', s: { pic: bgPic, alt: 'x' }, pin: true }, { id: 'p2', type: 'picture', s: { pic: otherPic, alt: 'x' }, pin: true }]);
   assert.deepEqual(lay.widgets.map(x => x.s.pic), ['', '']);
   assert.equal((await as(w.a1)(`/dash/pictures/${bgPic}`)).status, 404);
@@ -419,7 +420,7 @@ test('the Picture widget: the teacher uploads (stage 1 checks, no AI); students 
   assert.deepEqual(D.updateLayout(w.T, w.A, l.id, { bg: { kind: 'pic', id: pid } }).layout.bg, D.DEFAULT_BG);
   assert.equal(D.updateLayout(w.T, w.A, l.id, { bg: { kind: 'pic', id: bgPic } }).layout.bg.id, bgPic);
   // The newest 12 shown pictures are kept, apart from backgrounds.
-  for (let i = 0; i < 14; i++) D.savePicture(w.T, w.A, jpeg(), { use: 'show' });
+  for (let i = 0; i < 14; i++) await D.savePicture(w.T, w.A, jpeg(), { use: 'show' });
   assert.equal(q.get("SELECT COUNT(*) n FROM dash_pictures WHERE owner_id=? AND class_id=? AND use='show'", w.T.id, A).n, D.SHOW_PICS_KEPT);
   assert.ok(D.getPicture(bgPic), 'the background is kept');
 });
