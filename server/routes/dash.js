@@ -56,7 +56,7 @@
 // same-origin check (auth.csrfCheck); every write has a rate limit.
 import { Router } from 'express';
 import express from 'express';
-import fs from 'node:fs';
+import * as blob from '../services/blobstore.js';
 import { html, raw, jsonData } from '../views/html.js';
 import { ico } from '../views/icon.js';
 import { page, notFound, VERSION } from '../views/layout.js';
@@ -239,11 +239,12 @@ router.get('/class/:id/dashboard/link/:lid', requireUser, (req, res) => {
 });
 
 /** A background picture: its owner, and the teachers of the class it was added for. Everyone else: 404. */
-router.get('/dash/pictures/:pid', (req, res) => {
+router.get('/dash/pictures/:pid', async (req, res) => {
   res.set({ 'Cache-Control': 'private, max-age=600', Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff' });
   const p = D.getPicture(req.params.pid);
-  if (!p || !D.canSeePicture(req.user, p) || !fs.existsSync(D.picFile(p.id))) return res.status(404).end();
-  res.type('jpg').sendFile(D.picFile(p.id), { dotfiles: 'allow' });   // our own path (see routes/games.js /shots)
+  // The access check first, then the file (services/blobstore.js; on the disk, our own path: see routes/games.js /shots).
+  if (!p || !D.canSeePicture(req.user, p) || !(await blob.exists(D.picKey(p.id)))) return res.status(404).end();
+  if (!(await blob.send(res.type('jpg'), D.picKey(p.id)))) res.status(404).end();
 });
 
 // ---------------------------------------------------------------- what screens check
@@ -363,11 +364,12 @@ router.post('/api/dash/:id/pdfs', requireUser, rateLimit('dash-pdf', 30, 3600e3)
     throw e;
   }
 });
-router.get('/dash/pdfs/:pid', (req, res) => {
+router.get('/dash/pdfs/:pid', async (req, res) => {
   res.set({ 'Cache-Control': 'private, no-store', Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'", 'Cross-Origin-Resource-Policy': 'same-origin', 'Referrer-Policy': 'no-referrer' });
   const p = D.getPicture(req.params.pid);
-  if (!p || !D.canSeePdf(req.user, p) || !fs.existsSync(D.pdfFile(p.id))) return res.status(404).end();
-  res.type('application/pdf').set('Content-Disposition', 'inline; filename="document.pdf"').sendFile(D.pdfFile(p.id), { dotfiles: 'allow' });
+  if (!p || !D.canSeePdf(req.user, p) || !(await blob.exists(D.pdfKey(p.id)))) return res.status(404).end();
+  res.type('application/pdf').set('Content-Disposition', 'inline; filename="document.pdf"');
+  if (!(await blob.send(res, D.pdfKey(p.id)))) res.status(404).end();
 });
 
 // ================================================================ stage 2: everyday widgets

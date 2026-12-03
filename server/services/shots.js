@@ -1,15 +1,15 @@
 // Cover pictures for Studio games: a real screenshot of each version, taken in the background by snapshot.js.
 // - Every new Builder version is queued; a sweeper also picks up published versions that have no picture yet
 //   (including games made before this existed) and retries failures a couple of times.
-// - Pictures live in <dataDir>/shots/<versionId>.jpg; game_versions.shot_at says when one was taken (0 = none).
+// - Pictures live in the blobstore as shots/<versionId>.jpg (on the disk, <dataDir>/shots/<versionId>.jpg); game_versions.shot_at says when one was taken (0 = none).
 // - Cards show the PUBLISHED version's picture to players (never an unreviewed update); My games shows the draft's.
 // - Launch (seed) games keep their hand-made covers in public/covers.
-import fs from 'node:fs';
 import path from 'node:path';
 import { q, now } from '../db.js';
 import { config } from '../config.js';
 import * as snapshot from './snapshot.js';
 import { log } from './log.js';
+import * as blob from './blobstore.js';
 
 export const DIR = path.join(config.dataDir, 'shots');
 const MAX_TRIES = 3;
@@ -18,7 +18,9 @@ const queue = new Set();
 const cache = new Map();   // versionId -> shot_at (0 = none)
 let working = false, sweeper = null, firstSweep = null;
 
-export const fileFor = versionId => path.join(DIR, `${String(versionId).replace(/[^A-Za-z0-9_-]/g, '')}.jpg`);
+export const keyFor = versionId => `shots/${blob.part(versionId)}.jpg`;
+/** The file on the disk backend (tests, and code still on the disk). */
+export const fileFor = versionId => blob.localPath(keyFor(versionId));
 
 /** When this version's picture was taken (0 = none). Cached; cheap enough for every card. */
 export function shotAt(versionId) {
@@ -57,8 +59,7 @@ export async function takeShot(versionId) {
   if (!v || v.shot_at || v.shot_tries >= MAX_TRIES || v.source === 'seed' || v.status === 'deleted' || v.safety_status === 'fail') return false;
   try {
     const r = await snapshot.runGame(v.html, { size: 'cover', orientation: v.orientation === 'landscape' ? 'landscape' : 'portrait', title: v.title });
-    fs.mkdirSync(DIR, { recursive: true });
-    fs.writeFileSync(fileFor(v.id), snapshot.pickCover(r));
+    await blob.put(keyFor(v.id), snapshot.pickCover(r), { type: 'image/jpeg' });
     const at = now();
     q.run('UPDATE game_versions SET shot_at=? WHERE id=?', at, v.id);
     cache.set(v.id, at);

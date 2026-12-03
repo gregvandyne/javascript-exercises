@@ -2,12 +2,12 @@
 // Contract: reviewVersion(game, version) -> Promise<{ verdict: 'allowed'|'needs_changes'|'blocked'|'unavailable', reasons: string[], by: string }>
 // 'unavailable' sends the version to the human review queue. That happens when there is no API key, when the call
 // fails in any way, or when the static scan flagged something (a flagged version is never auto-approved).
-import fs from 'node:fs';
 import { config } from '../config.js';
 import { anthropic } from '../builder/anthropic.js';
 import * as aiBudget from './ai-budget.js';
 import * as snapshot from './snapshot.js';
 import * as shots from './shots.js';
+import * as blob from './blobstore.js';
 import { log } from './log.js';
 
 const REVIEW_MODEL = () => process.env.REVIEW_MODEL || config.builderModel;
@@ -26,8 +26,8 @@ async function reviewImages(version) {
   try {
     // Reuse the cover we already took for this version, if any (no second browser run).
     if (shots.shotAt(version.id)) {
-      const f = shots.fileFor(version.id);
-      if (fs.existsSync(f)) return [imageBlock(fs.readFileSync(f))];
+      const buf = await blob.get(shots.keyFor(version.id));
+      if (buf) return [imageBlock(buf)];
     }
     const r = await Promise.race([
       snapshot.runGame(String(version.html || ''), { size: 'cover', orientation: 'portrait', title: 'Game', titleMs: 1200, playMs: 2000 }),

@@ -57,6 +57,7 @@ import { html, raw, jsonData } from '../views/html.js';
 import { page } from '../views/layout.js';
 import { allow, ipOf } from '../services/ratelimit.js';
 import * as tts from '../services/tts.js';
+import * as blob from '../services/blobstore.js';
 import * as V from '../services/tts-voices.js';
 import * as usage from '../services/tts-usage.js';
 import * as lines from '../services/tts-lines.js';
@@ -293,14 +294,14 @@ router.post('/api/tts', async (req, res) => {
 });
 
 // ---------------------------------------------------------------- GET /tts/<hash>.mp3
-router.get('/tts/:file', (req, res) => {
+router.get('/tts/:file', async (req, res) => {
   const m = /^([0-9a-f]{64})\.mp3$/.exec(req.params.file);
   const site = req.headers['sec-fetch-site'];
   if (site && site !== 'same-origin' && site !== 'none') return res.status(403).end();
   const row = m && tts.cached(m[1]);
   if (!row) return res.status(404).end();
   res.set({ 'Cache-Control': 'private, max-age=2592000, immutable', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin' });
-  res.type('audio/mpeg').sendFile(tts.fileOf(m[1]), { dotfiles: 'deny', acceptRanges: true, cacheControl: false });
+  if (!(await blob.send(res.type('audio/mpeg'), tts.keyOf(m[1]), { dotfiles: 'deny', acceptRanges: true, cacheControl: false }))) res.status(404).end();   // services/blobstore.js
 });
 
 // ---------------------------------------------------------------- admin: /admin/voices

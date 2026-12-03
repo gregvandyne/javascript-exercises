@@ -19,7 +19,8 @@ import { q, uid, now, audit } from '../db.js';
 import { alert as adminAlert } from '../services/admin-alerts.js';
 import { config } from '../config.js';
 import { tEn, tFor, normalizeCode, localeInfo, keepLang } from '../i18n/index.js';
-import { fileFor } from '../services/shots.js';
+import { keyFor as shotKey } from '../services/shots.js';
+import * as blob from '../services/blobstore.js';
 import * as progress from '../services/progress.js';
 import * as L from '../services/lessons.js';
 import * as PS from '../services/proof-steps.js';
@@ -424,20 +425,20 @@ router.get('/play/:slug', (req, res) => {
 // The token also carries the player's language (l), which games read as BRB.user.lang / BRB.user.dir.
 // A Studio game's cover picture. Players get the live version's picture of a game they may open; the builder (and
 // admins) can also see their drafts'. Anything else is a 404, so unreviewed pictures never leak.
-router.get('/shots/:file', (req, res) => {
+router.get('/shots/:file', async (req, res) => {
   const m = /^([A-Za-z0-9_-]{4,40})\.jpg$/.exec(req.params.file);
   const v = m && games.getVersion(m[1]);
   const g = v && v.shot_at && games.getGame(v.game_id);
   if (!g) return res.status(404).end();
   const live = g.published_version_id === v.id && games.canView(req.user, g);
   if (!live && !games.canEdit(req.user, g)) return res.status(404).end();
-  const file = fileFor(v.id);
-  if (!fs.existsSync(file)) return res.status(404).end();
+  if (!(await blob.exists(shotKey(v.id)))) return res.status(404).end();
   const open = live && games.openToAll(g) && g.status === 'published' && !g.hidden_reason;
   res.set({ 'Cache-Control': open ? 'public, max-age=604800, immutable' : 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
-  // dotfiles: 'allow': the path is ours (the data folder and the version's id). Without it a data folder under a hidden
-  // folder (a checkout in ~/.something) turns every picture into a 404 thrown as a server error.
-  res.type('jpg').sendFile(file, { dotfiles: 'allow' });
+  // services/blobstore.js. On the disk it sends with dotfiles: 'allow': the path is ours (the data folder and the
+  // version's id). Without it a data folder under a hidden folder (a checkout in ~/.something) turns every picture
+  // into a 404 thrown as a server error.
+  if (!(await blob.send(res.type('jpg'), shotKey(v.id)))) res.status(404).end();
 });
 
 router.get('/frame/:token', (req, res) => {

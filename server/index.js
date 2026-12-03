@@ -1,6 +1,7 @@
 // Server entry point: startup checks, boot, scheduled jobs, graceful shutdown (server/shutdown.js).
 import { config, MIN_SECRET_LENGTH } from './config.js';
 import { log } from './services/log.js';
+import { describe as blobSettings } from './services/blobstore.js';
 
 // A malformed setting stops the start with a clear message instead of being silently ignored.
 for (const e of config.configErrors) log('error', 'startup failed', { error: e });
@@ -49,6 +50,7 @@ const server = app.listen(config.port, () => {
     // redirectHosts: the old names that will go to PUBLIC_URL once its self-check passes (server/domain.js).
     publicUrl: config.publicUrl || null, redirectHosts: [...legacyHosts()], sessionSecret: secretSource, maintenance: config.maintenance || undefined,
     google: googleEnabled() ? 'on' : 'off', billing: billingMode(), movedTo: config.movedTo || undefined, movedPermanently: config.movedTo ? config.movedPermanently : undefined,
+    blobs: blobSettings().backend,
   });
   startHostCheck();
 });
@@ -72,6 +74,9 @@ if (billingMode() !== 'off') { checkTax().catch(() => {}); checkPrices().catch((
 if (config.env === 'production' && !config.contactEmail) log('warn', 'CONTACT_EMAIL is not set: /parents has no way to contact the team');
 // Parent-made child accounts are a legal gate, not a merge gate: on in production only after the owner signed off.
 if (config.env === 'production' && config.parentMadeChildren) log('warn', 'PARENT_MADE_CHILDREN=1: parent-made child accounts are on. The owner\'s sign-off must be recorded in docs/legal-review.md (item 30) first.');
+// Files (services/blobstore.js): the disk unless BLOB_BACKEND=r2. Until the async move (plan PR 2) part of the site
+// still needs the disk, so R2 here is a warning: setting names only, never a value.
+{ const b = blobSettings(); if (b.backend === 'r2') log('warn', `BLOB_BACKEND=r2: files go to R2, but pictures, Hub files, Builder uploads read for a turn, AI voice cache checks and stories still need the disk backend until the async move${b.r2Missing.length ? `; missing ${b.r2Missing.join(', ')}` : ''}`); }
 startRunner();
 // Story Builder (docs/story-builder.md): the worker loop runs here unless STORY_WORKER=external. Rendering a story on
 // this machine would take every core for an hour, so in production it belongs on the renderer service

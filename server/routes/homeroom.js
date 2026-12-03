@@ -118,7 +118,7 @@ import { qrSvg } from '../services/qr.js';
 import * as SI from '../services/homeroom-signin.js';
 import { signinView } from './homeroom-signin.js';
 import express from 'express';
-import fs from 'node:fs';
+import * as blob from '../services/blobstore.js';
 import * as S from '../services/schools.js';
 import * as games from '../services/games.js';
 import { freeToolAccess } from '../services/teacher-tools.js';
@@ -819,11 +819,12 @@ router.post('/api/homeroom/:id/files/:fid', rateLimit('hub-file-edit', 600, 3600
   res.json(r);
 });
 // The file itself: never cached, never run (a sandbox), never framed by another site.
-router.get('/api/homeroom/:id/files/:fid', rateLimit('homeroom-state', 3000, 3600e3), (req, res) => {
+router.get('/api/homeroom/:id/files/:fid', rateLimit('homeroom-state', 3000, 3600e3), async (req, res) => {
   res.set({ 'Cache-Control': 'private, no-store', Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff', 'Content-Security-Policy': "sandbox; default-src 'none'", 'Cross-Origin-Resource-Policy': 'same-origin', 'Referrer-Policy': 'no-referrer' });
   const p = HF.fileOf(req.params.fid);
-  if (!p || !HF.canSee(req.user, p, req.homeroomClass, req.hrRole) || !fs.existsSync(DASH.hubFile(p.id))) return res.status(404).json({ error: req.t('errors.api.notFound'), code: 'notFound' });
-  res.type(HF.mimeOf(p)).set('Content-Disposition', 'inline').sendFile(DASH.hubFile(p.id), { dotfiles: 'allow' });
+  if (!p || !HF.canSee(req.user, p, req.homeroomClass, req.hrRole) || !(await blob.exists(DASH.hubKey(p.id)))) return res.status(404).json({ error: req.t('errors.api.notFound'), code: 'notFound' });
+  res.type(HF.mimeOf(p)).set('Content-Disposition', 'inline');
+  if (!(await blob.send(res, DASH.hubKey(p.id)))) res.status(404).json({ error: req.t('errors.api.notFound'), code: 'notFound' });   // services/blobstore.js
 });
 router.post('/api/homeroom/:id/staged', rateLimit('homeroom-staged', 600, 3600e3), (req, res) => {
   const x = body(req), c = req.homeroomClass;

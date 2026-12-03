@@ -21006,3 +21006,41 @@ and its -wal/-shm, and per table its rows and bytes (with its indexes, from SQLi
 name (file names are ids), a row or a value; table and column names come from our schema. The database is opened
 read-only, with no migrations, so it is safe while the site runs. A script, not an admin page: only someone with the
 service's shell can run it, and nothing about it is reachable from the web. tests/unit/data-size.test.js.
+
+## Zero-downtime deploys: the blobstore (3 Dec 2026)
+PR 1 of docs/plans/zero-downtime-deploys.md. Every file the site keeps outside the database now goes through
+`server/services/blobstore.js`, by a key that is its old path under the data folder (avatars/<user>.jpg,
+shots/<version>.jpg, dash-pictures/<id>.jpg|.pdf|.file, uploads/<game>/<id>, stories/<id>/..., tts/<2 hex>/<hash>.mp3),
+so the disk layout, the routes and their access checks are unchanged.
+- **The disk stays the default, and production stays on it.** Only `BLOB_BACKEND=r2` chooses R2. The owner has set
+  BLOB_BUCKET, BLOB_ENDPOINT, BLOB_ACCESS_KEY_ID and BLOB_SECRET_ACCESS_KEY on both services; those alone switch
+  nothing (a test checks it). R2 is not chosen anywhere yet: student files go there only after the Cloudflare DPA is
+  signed (plan section 9) and at the cutover.
+- **The R2 backend** (`server/services/blobstore-r2.js`) is the S3 API with a small SigV4 signer on node:crypto and
+  fetch: no SDK, no new dependency, imported only when chosen (or by scripts/files-to-r2.js). Path-style requests to a
+  private bucket; no public or presigned URL is made, so every read still passes our route's check first and no bucket
+  address reaches a child's browser. The keys are used only to sign: never logged, never in an error (errors name the
+  operation and HTTP status, not the object), and the boot log and `describe()` name missing settings, never values.
+  Its signature is tested against AWS's published example.
+- **Async and sync.** put/get/head/exists/remove/removePrefix/list/send are async and work on both backends; the
+  routes that serve files (avatars, shots, dash pictures and PDFs, Hub files, Builder uploads, AI voice audio), the
+  writers that were already async (profile photos, covers, Builder uploads, AI voice audio) and the reviewer's cover
+  read use them. Code that is still synchronous (dash pictures and PDFs and Hub files when saved, a Hub image's type,
+  Builder uploads read for a turn, the AI voice cache check and clean-up, stories made with ffmpeg in a working folder)
+  uses `*Sync` methods that work on the disk only and throw with R2 chosen rather than quietly write to a disk that is
+  going away; the async move (PR 2) moves them over before anyone sets BLOB_BACKEND=r2. The server logs a warning if
+  it is set early. Deleting (`discard`, `discardPrefix`) works on both from synchronous code: on the disk it is done
+  when the call returns, as before; on R2 it runs in the background and a failure is logged without the key.
+- **Writes on the disk are atomic now**: written to `<file>.<pid>.<random>.tmp` beside it, then renamed (the AI voice
+  cache already did this; its clean-up still removes stale .tmp files).
+- **Deletion** (account-delete.js, school-delete.js, story removal, picture and upload removal) goes through the
+  blobstore. **scripts/export-data.js** reads through it: on the disk tar reads the folders in place, as before (no
+  second copy on a small disk); on R2 it fetches the objects first.
+- **scripts/files-to-r2.js** copies the six kinds to R2 under the same keys. A dry run by default (counts and bytes per
+  kind, no network); `--copy` uploads, keeps each file's sha256 as object metadata, checks R2's ETag (MD5) and size
+  after each upload, skips an object already there with the same size and sha256 (resumable, idempotent; the cutover's
+  final delta), never prints a key, exits 1 on any failure. Not to be run with `--copy` before the DPA is signed.
+- Not changed: the three BLOB columns in the database, `/health` (it still checks the data folder), backups.
+- Tests: tests/unit/blobstore.test.js (disk put/get/head/list/delete, the old layout, no .tmp left, keys that escape or
+  hide refused, missing settings mean the disk, the disk-only methods refusing with R2 chosen, R2 over a fake S3 with
+  paged lists and Range, the AWS signature example, errors without keys, files-to-r2 copy, skip and a bad ETag).

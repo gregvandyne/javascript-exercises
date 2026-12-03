@@ -24,7 +24,7 @@
 //   12. one audit entry with ids only.
 // Refused while the child is an active member of any school or class: school records belong to the school (FERPA,
 // legal-review item 36), and a half-deleted account must not sit in a roster.
-import fs from 'node:fs';
+import * as blob from './blobstore.js';
 import { q, tx, now, audit } from '../db.js';
 import { getUser, endSessions } from '../auth.js';
 import { unlinkAll } from './family.js';
@@ -32,9 +32,9 @@ import { inAnySchool } from './schools.js';
 import { stillBilling } from './school-delete.js';
 import * as photos from './photos.js';
 import * as shots from './shots.js';
-import { uploadDir } from '../builder/uploads.js';
+import { uploadPrefix } from '../builder/uploads.js';
 import { forgetUser as forgetLive } from './classlive-results.js';
-import { storyDir } from './story-jobs.js';
+import { storyPrefix } from './story-jobs.js';
 import { forgetUser as forgetClassroom } from './gclassroom.js';
 import { forgetUser as forgetDash } from './dash.js';
 import { forgetUser as forgetGameSets } from './game-sets.js';
@@ -198,9 +198,10 @@ export function deleteAccount(childId, actor, { by = 'grownup', parentMade = tru
   // The files, after the commit (a failure here leaves a file without a database row, never the other way round).
   photos.removePhoto(u.id, actor ? actor.id : u.id);
   forgetDash(u.id);   // classroom dashboards: their own screens and background pictures
-  for (const g of gameIds) { try { fs.rmSync(uploadDir(g), { recursive: true, force: true }); } catch { /* already gone */ } }
-  for (const v of versionIds) { try { fs.unlinkSync(shots.fileFor(v)); } catch { /* no screenshot */ } }
-  for (const id of storyIds) { try { fs.rmSync(storyDir(id), { recursive: true, force: true }); } catch { /* already gone */ } }
+  // Through the blobstore (services/blobstore.js): gone before this returns on the disk; on R2 in the background.
+  for (const g of gameIds) blob.discardPrefix(uploadPrefix(g));
+  for (const v of versionIds) blob.discard(shots.keyFor(v));
+  for (const id of storyIds) blob.discardPrefix(storyPrefix(id));
   return { ok: true, games: gameIds };
 }
 

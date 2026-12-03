@@ -10,7 +10,7 @@
 // - Logs carry a short hash, sizes and timings: never the text, a user id or an address.
 // - The provider's API facts (URL, fields, voices, models) are from memory and not checked here (docs/tts-design.md).
 import crypto from 'node:crypto';
-import fs from 'node:fs';
+import * as blob from './blobstore.js';
 import path from 'node:path';
 import { config } from '../config.js';
 import { q, now } from '../db.js';
@@ -126,8 +126,10 @@ export function speakable(text, { user = null, ctx = null } = {}) {
 }
 
 // ---------------------------------------------------------------- cache
+// In the blobstore (services/blobstore.js) as tts/<2 hex>/<hash>.mp3; fileOf is its path on the disk backend.
 export const cacheDir = () => path.join(config.dataDir, 'tts');
-export const fileOf = hash => path.join(cacheDir(), hash.slice(0, 2), `${hash}.mp3`);
+export const keyOf = hash => `tts/${hash.slice(0, 2)}/${hash}.mp3`;
+export const fileOf = hash => blob.localPath(keyOf(hash));
 export const urlOf = hash => `/tts/${hash}.mp3`;
 export const HASH_RE = /^[0-9a-f]{64}$/;
 
@@ -151,7 +153,7 @@ export function cached(hash) {
   if (!HASH_RE.test(String(hash || ''))) return null;
   const r = q.get('SELECT * FROM tts_cache WHERE hash=?', hash);
   if (!r) return null;
-  if (!fs.existsSync(fileOf(hash))) { q.run('DELETE FROM tts_cache WHERE hash=?', hash); return null; }
+  if (!blob.existsSync(keyOf(hash))) { q.run('DELETE FROM tts_cache WHERE hash=?', hash); return null; }
   return r;
 }
 function touch(r, pin) {
@@ -210,11 +212,7 @@ async function generate(p, { ctx, pin, signal }) {
     hooks.log('warn', 'tts failed', { h: p.hash.slice(0, 8), chars: p.text.length, locale: p.locale, role: p.role, ctx, provider: p.provider, ms: Date.now() - t0, code, why: e instanceof TtsError ? e.message : (e && e.name) || 'error' });
     throw new TtsError(code);
   }
-  const file = fileOf(p.hash);
-  fs.mkdirSync(path.dirname(file), { recursive: true });
-  const tmp = `${file}.${process.pid}.${crypto.randomBytes(4).toString('hex')}.tmp`;
-  fs.writeFileSync(tmp, buf);
-  fs.renameSync(tmp, file);
+  await blob.put(keyOf(p.hash), buf, { type: 'audio/mpeg' });   // on the disk: a .tmp beside it, then renamed
   const t = now();
   q.run(`INSERT INTO tts_cache(hash, bytes, chars, provider, model, voice, locale, role, pinned, hits, created_at, last_used) VALUES (?,?,?,?,?,?,?,?,?,0,?,?)
     ON CONFLICT(hash) DO UPDATE SET bytes=excluded.bytes, pinned=MAX(pinned, excluded.pinned), last_used=excluded.last_used`,
@@ -227,7 +225,7 @@ async function generate(p, { ctx, pin, signal }) {
 export const capBytes = () => config.ttsCacheMb * 1024 * 1024;
 export const cacheBytes = () => q.get('SELECT COALESCE(SUM(bytes),0) b FROM tts_cache').b;
 export const cacheStats = () => q.get('SELECT COUNT(*) n, COALESCE(SUM(bytes),0) bytes, COALESCE(SUM(pinned),0) pinned FROM tts_cache');
-const rm = f => { try { fs.unlinkSync(f); } catch { /* already gone */ } };
+
 /**
  * Keep the cache under TTS_CACHE_MB: rows whose file went and files with no row are removed; then, over the cap, the
  * least recently used lines go (unpinned first; pinned ones only if they alone are over) until it is at 90%.
@@ -235,19 +233,14 @@ const rm = f => { try { fs.unlinkSync(f); } catch { /* already gone */ } };
  */
 export function cleanup() {
   let orphans = 0, removed = 0;
-  for (const r of q.all('SELECT hash FROM tts_cache')) if (!fs.existsSync(fileOf(r.hash))) { q.run('DELETE FROM tts_cache WHERE hash=?', r.hash); orphans++; }
-  const dir = cacheDir();
-  if (fs.existsSync(dir)) {
-    for (const sub of fs.readdirSync(dir)) {
-      const d = path.join(dir, sub);
-      if (!/^[0-9a-f]{2}$/.test(sub) || !fs.statSync(d).isDirectory()) continue;
-      for (const f of fs.readdirSync(d)) {
-        const m = /^([0-9a-f]{64})\.mp3$/.exec(f);
-        // Temporary files from a write that never finished (older than a minute) and files with no row.
-        if (!m) { if (f.endsWith('.tmp') && Date.now() - fs.statSync(path.join(d, f)).mtimeMs > 60e3) { rm(path.join(d, f)); orphans++; } continue; }
-        if (!q.get('SELECT 1 FROM tts_cache WHERE hash=?', m[1]) && !inflight.has(m[1])) { rm(path.join(d, f)); orphans++; }
-      }
-    }
+  for (const r of q.all('SELECT hash FROM tts_cache')) if (!blob.existsSync(keyOf(r.hash))) { q.run('DELETE FROM tts_cache WHERE hash=?', r.hash); orphans++; }
+  for (const o of blob.listSync('tts')) {
+    const [, sub, f, more] = o.key.split('/');
+    if (more !== undefined || !f || !/^[0-9a-f]{2}$/.test(sub)) continue;
+    const m = /^([0-9a-f]{64})\.mp3$/.exec(f);
+    // Temporary files from a write that never finished (older than a minute) and files with no row.
+    if (!m) { if (f.endsWith('.tmp') && Date.now() - o.mtimeMs > 60e3) { blob.discard(o.key); orphans++; } continue; }
+    if (!q.get('SELECT 1 FROM tts_cache WHERE hash=?', m[1]) && !inflight.has(m[1])) { blob.discard(o.key); orphans++; }
   }
   let bytes = cacheBytes();
   const cap = capBytes();
@@ -256,7 +249,7 @@ export function cleanup() {
     for (const pinned of [0, 1]) {
       for (const r of q.all('SELECT hash, bytes FROM tts_cache WHERE pinned=? ORDER BY last_used, created_at', pinned)) {
         if (bytes <= target) break;
-        rm(fileOf(r.hash)); q.run('DELETE FROM tts_cache WHERE hash=?', r.hash); bytes -= r.bytes; removed++;
+        blob.discard(keyOf(r.hash)); q.run('DELETE FROM tts_cache WHERE hash=?', r.hash); bytes -= r.bytes; removed++;
       }
       if (bytes <= target) break;
     }
