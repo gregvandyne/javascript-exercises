@@ -15,7 +15,10 @@ import { config } from '../config.js';
 
 const SDK_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../public/sdk/brb-sdk.js');
 let SDK = fs.readFileSync(SDK_PATH, 'utf8');
-export const reloadSdk = () => { SDK = fs.readFileSync(SDK_PATH, 'utf8'); };
+// The even focus ring round raised buttons (public/sdk/shade-ring.js), the same file every site page loads.
+const RING_PATH = path.resolve(path.dirname(SDK_PATH), 'shade-ring.js');
+let RING = fs.readFileSync(RING_PATH, 'utf8');
+export const reloadSdk = () => { SDK = fs.readFileSync(SDK_PATH, 'utf8'); RING = fs.readFileSync(RING_PATH, 'utf8'); };
 
 /** The classroom starters' self-hosted Bricolage Grotesque (public/vendor/oomba-classroom/<version>/fonts/, a
  *  versioned folder that never changes): font-src only. The starters name it in their @font-face (classroom-style.css). */
@@ -91,7 +94,7 @@ export function frameDocument(gameHtml, init, { cacheKey = null } = {}) {
   const needs = deviceNeeds(html);
   const boot = needs ? { ...rest, device: { ...needs, ...(deviceText || {}) } } : rest;
   const lang = String((rest.user && rest.user.lang) || 'en').replace(/[^A-Za-z-]/g, '').slice(0, 12) || 'en';
-  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer"><style>${RESET}</style><script>window.__BRB_INIT__=${safeJson(boot)};</script><script>${SDK}</script>\n${html}`;
+  return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><meta name="referrer" content="no-referrer"><style>${RESET}</style><script>window.__BRB_INIT__=${safeJson(boot)};</script><script>${SDK}</script><script>${RING}</script>\n${html}`;
 }
 /** origins: frameOrigins(req), so the CSP allows the site's /vendor/three/ files. gzip: send it compressed (the caller
  *  checked Accept-Encoding; live frames go to a whole class at once). */
