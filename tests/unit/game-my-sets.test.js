@@ -77,10 +77,14 @@ test('signed out: 401; a guest: 403; a family grown-up: refused by the fence; a 
 test('delete: the owner\'s set goes (its code stops working); someone else\'s, a wrong game\'s or a bad id is a 404', async () => {
   reset(); clear();
   const id = await save(AB, AB_ITEMS);
-  for (const [user, p] of [[teacher2, `${base(AB)}/${id}`], [kid, `${base(AB)}/${id}`], [mia, `${base(AB)}/${id}`], [teacher, `${base(BB)}/${id}`], [teacher, `${base(AB)}/s-zzzzzzzzzz`], [teacher, `${base(AB)}/nope`]]) {
+  for (const [user, p] of [[teacher2, `${base(AB)}/${id}`], [kid, `${base(AB)}/${id}`], [teacher, `${base(BB)}/${id}`], [teacher, `${base(AB)}/s-zzzzzzzzzz`], [teacher, `${base(AB)}/nope`]]) {
     const r = await call(p, { method: 'DELETE', user });
     assert.equal(r.status, 404, `${user.username} ${p}`); assert.equal(r.json.code, 'noSet');
   }
+  // A school student never reaches My worksheets in Algebra Builder (docs/decisions.md "Games: a student never gets the
+  // teacher path (1 Dec 2026)"): refused before any set is looked up.
+  const st = await call(`${base(AB)}/${id}`, { method: 'DELETE', user: mia });
+  assert.equal(st.status, 403); assert.equal(st.json.code, 'notAllowed');
   assert.ok(G.get(AB.id, id), 'still there');
   const r = await call(`${base(AB)}/${id}`, { method: 'DELETE', user: teacher });
   assert.equal(r.status, 200); assert.deepEqual(r.json, { ok: true });

@@ -270,6 +270,8 @@ app: bucket versioning / soft delete is what protects the backups.)
 | Variable | Default | What it does |
 |---|---|---|
 | `BRB_DB` | `<BRB_DATA_DIR>/brb.db` | Database file; `:memory:` in tests. |
+| `BLOB_BACKEND` | `disk` | Where files go (`server/services/blobstore.js`): `disk` (under `BRB_DATA_DIR`) or `r2`. Only `r2` switches; the `BLOB_*` keys alone never do. Not for the site yet: part of it still needs the disk until the async move (docs/plans/zero-downtime-deploys.md PR 2). |
+| `BLOB_BUCKET`, `BLOB_ENDPOINT`, `BLOB_ACCESS_KEY_ID`, `BLOB_SECRET_ACCESS_KEY`, `BLOB_REGION` | none (`auto`) | The R2 (S3-compatible) bucket, its `https://<account>.r2.cloudflarestorage.com` endpoint and a scoped key, used by `BLOB_BACKEND=r2` and `node scripts/files-to-r2.js --copy`. Secrets: set in the dashboard, never in `render.yaml`; never logged. |
 | `BRB_LOCALES_DIR` | `server/i18n/locales` | Another folder of locale files (the e2e tests use one with stub translations). |
 | `BRB_ALL_LOCALES` | off | `1` offers every language, even unfinished ones (tests, translators). |
 | `BRB_SILENT` | off | `1` hides info/warn log lines (tests). |

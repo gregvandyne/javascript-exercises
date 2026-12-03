@@ -79,7 +79,8 @@ export function watcher(ctx) {
   }
   const padSvg = (strokes, cls = '') => `<svg class="${cls}" viewBox="0 0 ${PAD.w} ${PAD.h}" aria-hidden="true"><rect x="1" y="1" width="${PAD.w - 2}" height="${PAD.h - 2}" rx="14" class="hd-paper"/>${(strokes || []).map(s => inkLine(s, PAD.w, PAD.h)).join('')}</svg>`;
   /** May this desk's screen be shown (in the room, or they allowed it)? */
-  const seen = d => !!d && (d.see === 'room' || d.see === 'allowed');
+  // (or showing their screen to the class by their own yes: services/homeroom-share.js, the poll's share.on)
+  const seen = d => !!d && (d.see === 'room' || d.see === 'allowed' || !!d.shared);
   /** What a desk's screen shows now: { kind, key, html } or null (their desk: the cards, as always). */
   function screenOf(sid, d, size) {
     if (!d || d.st === 'away' || d.absent || d.home || !seen(d)) return null;

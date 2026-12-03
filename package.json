@@ -30,6 +30,8 @@
     "check-keys": "node scripts/check-keys.js",
     "kit-rules": "node scripts/build-kit-rules.js",
     "guidance:sync": "node scripts/guidance-sync.js",
+    "asr:fetch": "node scripts/fetch-asr-assets.js",
+    "asr:pin": "node scripts/fetch-asr-assets.js --pin",
     "kit2-rules": "node scripts/build-kit2-rules.js",
     "layout:live": "node scripts/live-layout-audit.js",
     "layout:games": "node scripts/games-fit-audit.js",

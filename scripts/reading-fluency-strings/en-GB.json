@@ -1,0 +1,12 @@
+{
+  "js": {
+    "reading-fluency": {
+      "level": {
+        "estimateNote": "Levels are estimates from one reading. Use them alongside your own judgement."
+      },
+      "season": {
+        "fall": "autumn"
+      }
+    }
+  }
+}

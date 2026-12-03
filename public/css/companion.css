@@ -55,6 +55,21 @@ body.oc-float .oc{z-index:80}   /* (over the Hub's floating drawer and dock on a
   body.oc-float{--oc-bb:calc(var(--oc-float-bottom, 16px) - var(--oc-bottom))}
   body.oc-float #oc-root>.oc-bubble.oc-pill{bottom:var(--oc-float-bottom, 16px)}
 }
+/* (the class's tool room on the board, public/js/homeroom-classroom.js: the bubble, its pill and the panel over the room
+   (a phone lifts it to z-index 1000) and the yellow bar picked on it; the bubble stays clear of the room's dock, as it
+   does of the Hub's: --oc-float-bottom follows whichever dock shows) */
+body.oc-float:has(#homeroom.hr-inroom) .oc-bubble{z-index:67}
+body.oc-float:has(#homeroom.hr-inroom) .oc-tuck{z-index:68}
+body.oc-float:has(#homeroom.hr-inroom) #oc-root>.oc-bubble.oc-pill{bottom:var(--oc-float-bottom, 16px)}   /* (wider than the dock's gap) */
+@media (max-width:819px){
+  body.oc-float:has(#homeroom.hr-inroom) .oc-bubble{z-index:1004}
+  body.oc-float:has(#homeroom.hr-inroom) .oc-tuck{z-index:1005}
+  body.oc-float:has(#homeroom.hr-inroom) .oc{z-index:1006}
+}
+/* The Hub's live layer (public/js/homeroom-livegame.js) never shares a phone's screen with the chat: opening it minimizes
+   the chat ('oomba:yield'), and while it is open the bubble and its tuck stay out of the way of the layer's own buttons
+   (Back, Next, Open the room); Back to the Hub brings them back. docs/decisions.md "Chat: live setup in the chat". */
+@media (max-width:819px){body.hr-liveopen #oc-root>.oc-bubble,body.hr-liveopen .oc-tuck{display:none!important}}
 @media (min-width:900px){
   body.oc-float.oc-on #main{margin-inline:0}
   body.oc-float.oc-on .foot{margin-inline-end:0}
@@ -120,6 +135,7 @@ sup.oc-c{font-size:.7rem;font-weight:800;color:var(--link);margin-inline-start:1
 .oc-meta span{font-size:.72rem;font-weight:800;padding:2px 7px;border-radius:999px;background:var(--card-2);box-shadow:inset 0 0 0 1px var(--line);color:var(--text-2)}
 .oc-acts{display:flex;flex-wrap:wrap;gap:6px;margin-top:3px}
 .oc-acts .btn{min-height:36px;padding:3px 12px;font-size:.85rem}
+.oc-asgwhy{margin:4px 0 0;font-size:.8rem;color:var(--muted);font-weight:700}
 
 /* From the web. */
 .oc-web{border-radius:14px;padding:8px 10px;background:var(--card);box-shadow:inset 0 0 0 2px var(--line);display:flex;flex-direction:column;gap:6px}
@@ -143,6 +159,9 @@ sup.oc-c{font-size:.7rem;font-weight:800;color:var(--link);margin-inline-start:1
 .oc-made{display:flex;flex-direction:column;gap:6px;padding:10px;border-radius:14px;background:var(--card);box-shadow:inset 0 0 0 2px color-mix(in srgb,var(--good,#1F9D63) 45%,var(--line))}
 .oc-made h4{margin:0;font-size:.97rem;display:flex;align-items:center;gap:6px;overflow-wrap:anywhere}
 .oc-made-no{box-shadow:inset 0 0 0 2px var(--line)}
+/* a reading fluency passage Oomba wrote (services/companion-fluency.js): a few lines of its text */
+.oc-made .oc-preview{margin:0;font-size:.88rem;line-height:1.45;padding:6px 8px;border-radius:10px;background:var(--bg-2,var(--card));overflow-wrap:anywhere}
+.oc-made p.oc-note{margin:0}
 .oc-made-no p{margin:0;display:flex;gap:6px;align-items:flex-start;font-size:.88rem}
 .oc-brief{font-size:.84rem;padding:8px 10px;border-radius:10px;background:var(--card-2);line-height:1.4;white-space:pre-wrap;overflow-wrap:anywhere}
 
@@ -309,3 +328,76 @@ sup.oc-c{font-size:.7rem;font-weight:800;color:var(--link);margin-inline-start:1
 .oc-fdone span{flex:1;min-width:0}
 .oc-fdone small{flex:none;padding:2px 8px;border-radius:999px;background:var(--card-2)}
 .oc-jobs{display:flex;flex-direction:column;gap:8px}
+/* A class's pages (Overview, Hub, Class screen): the open panel runs over the class bar (.cv-bar, sticky at z-index 80),
+   never under it (the owner, 1 Dec 2026: "Oomba chat slides below the Classroom Hub Class screen bar. It should slide
+   over the top"). Still under toasts (90), the sheets it opens (a copy preview, Save as: 84 here, over it, never behind
+   it; the week recheck found Copy to Room 5C's Cancel under the panel) and the Hub's popovers (95). */
+body:has(.cv-bar) .oc{z-index:82}
+body:has(.cv-bar) .sheet-bg{z-index:84}
+
+/* The one Assign card (public/js/companion-assign.js; docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec
+   2026)"): who gets it as three segments, a group's chips or the students' checklist, the due day, the line that says
+   who will see it, Assign and Cancel. Then the done card, See it in Assigned before Undo. */
+.oc-asg{gap:8px;align-items:stretch}
+.oc-asg>*{margin:0}
+.oc-asgh{display:flex;align-items:flex-start;gap:6px;font-size:.97rem;line-height:1.25}
+.oc-asgh b{overflow-wrap:anywhere}
+.oc-asgq{font-weight:800;font-size:.9rem;margin:4px 0 0}
+.oc-asgopt{font-weight:600;color:var(--muted)}
+.oc-asgsegs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px;padding:3px;border-radius:16px;background:var(--card-2);box-shadow:inset 0 0 0 2px var(--line)}
+.oc-asgseg{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;min-height:48px;padding:4px 6px;border:0;border-radius:13px;background:transparent;color:var(--text);font:inherit;cursor:pointer;text-align:center;min-width:0}
+.oc-asgseg b{font-size:.86rem;line-height:1.15;overflow-wrap:anywhere}
+.oc-asgseg span{font-size:.76rem;font-weight:600;color:var(--muted);line-height:1.15}
+.oc-asgseg.on{background:var(--text);color:var(--card)}
+.oc-asgseg.on span{color:color-mix(in srgb,var(--card) 80%,transparent)}
+.oc-asgseg:disabled{opacity:.45;cursor:not-allowed}
+.oc-asgseg:focus-visible,.oc-asgg:focus-visible,.oc-asgchip:focus-visible{outline:3px solid var(--accent-line);outline-offset:2px}
+.oc-asggroups,.oc-asgdue{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.oc-asgg,.oc-asgchip{display:inline-flex;align-items:center;gap:6px;min-height:40px;padding:4px 14px;border:0;border-radius:999px;background:var(--card-2);box-shadow:inset 0 0 0 2px var(--line);color:var(--text);font:inherit;font-weight:800;font-size:.86rem;cursor:pointer}
+.oc-asgg.on,.oc-asgchip.on{background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent-line)}
+.oc-asgg:disabled{opacity:.5;cursor:not-allowed}
+.oc-asgdot{flex:none;width:10px;height:10px;border-radius:50%;background:var(--c,var(--line))}
+.oc-asgdot.none{background:transparent;box-shadow:inset 0 0 0 1.5px var(--line)}
+.oc-asgdate{width:auto;min-height:40px;font:inherit}
+.oc-asgfind{display:flex;align-items:center;gap:8px}
+.oc-asgfind input{flex:1;min-width:0;box-sizing:border-box}
+.oc-asgcount{flex:none;font-size:.86rem}
+.oc-asglist{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px;max-height:260px;overflow:auto}
+.oc-asgst{display:flex;align-items:center;gap:8px;min-height:40px;padding:4px 10px;border-radius:12px;background:var(--card-2);cursor:pointer;font-weight:700;font-size:.88rem;min-width:0}
+.oc-asgst span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.oc-asgst.on{background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent-line)}
+.oc-asgst input{flex:none;width:18px;height:18px;margin:0;accent-color:var(--accent-press)}
+.oc-asgclass{display:flex;flex-direction:column;gap:4px;font-weight:800;font-size:.86rem}
+.oc-asgclass select{width:100%;box-sizing:border-box;font:inherit}
+.oc-asgsee{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-radius:12px;background:var(--warn-bg);color:var(--text);font-weight:600;font-size:.88rem;line-height:1.35}
+.oc-asgsee .fx{flex:none;margin-top:2px}
+.oc-asgerr:empty{display:none}
+.oc-asgerr{font-weight:700;font-size:.85rem}
+.oc-asg .oc-acts .btn[aria-disabled="true"]{opacity:.6}
+.oc-asgdone{display:flex;flex-direction:column;gap:4px}
+.oc-asgdone>*{margin:0}
+.oc-change:has(.oc-asgdone) .oc-ch-row [data-c="undo"]{order:2}
+.oc-change:has(.oc-asgdone) .oc-ch-row{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+/* Open in Hub on a build card (public/js/companion-assign.js): one line in the grid, and its choices under it. */
+.ocb-hub span{white-space:nowrap}
+.ocb-hub.on{background:var(--accent-soft);box-shadow:inset 0 0 0 2px var(--accent-line)}
+.oc-hubmenu{display:flex;flex-direction:column;gap:6px;padding:8px;border-radius:14px;background:var(--card);box-shadow:inset 0 0 0 2px var(--accent-line)}
+.oc-hubmenu>*{margin:0}
+.oc-hubh{display:flex;align-items:center;gap:6px;font-size:.9rem}
+.oc-hubc{display:flex;align-items:center;gap:10px;width:100%;min-height:52px;padding:8px 10px;border:0;border-radius:12px;background:var(--card-2);color:var(--text);font:inherit;text-align:start;cursor:pointer}
+.oc-hubc:hover,.oc-hubc:focus-visible{box-shadow:inset 0 0 0 2px var(--accent-line)}
+.oc-hubc:focus-visible{outline:3px solid var(--accent-line);outline-offset:2px}
+.oc-hubi{flex:none;display:grid;place-items:center;width:40px;height:40px;border-radius:10px;background:var(--card)}
+.oc-hubt{display:flex;flex-direction:column;gap:1px;min-width:0}
+.oc-hubt b{font-size:.92rem}
+.oc-hubt span{font-size:.8rem;color:var(--text-2);line-height:1.3}
+.mk-undo{display:flex}
+/* The live setup in the chat (public/js/companion-live.js): the Assign card's chips, one short step at a time. */
+.oc-lv .oc-lvstep{margin:0;font-size:.8rem;font-weight:700}
+.oc-lvchips{gap:6px}
+.oc-lvchips .oc-asgchip{max-width:100%;white-space:normal;text-align:start}
+.oc-lvrows{display:grid;gap:4px;margin:0;padding:8px 10px;border-radius:12px;background:var(--card-2)}
+.oc-lvrows>div{display:flex;flex-wrap:wrap;gap:2px 8px;align-items:baseline}
+.oc-lvrows dt{font-size:.8rem;font-weight:700;color:var(--muted)}
+.oc-lvrows dd{margin:0;font-weight:800;font-size:.9rem;overflow-wrap:anywhere}
+.oc-lverr:empty{display:none}

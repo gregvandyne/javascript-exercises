@@ -239,6 +239,25 @@ export function addTurn(u, sid, key, { text = '', apply = null, mark = null, me 
   return out.ok ? ok({ chat: view(sid, q.get('SELECT * FROM oomba_chats WHERE id=?', row.id)) }) : out;
 }
 
+/** A card turn the teacher cancelled goes from the conversation entirely (docs/decisions.md "Chat: one Assign card, Open
+ *  in Hub (1 Dec 2026)"): never "Not done", and the AI's history never sees it again (it is built from these turns).
+ *  only(turn): whether this turn may go (the surface's own check, inside the transaction). -> { ok, chat } | fail */
+export function removeTurn(u, sid, key, turnId, only = () => true) {
+  const s = surfaceOf(sid); if (!s || !u || !s.may(u)) return fail('notFound');
+  const row = chatRow(u, sid, key); if (!row) return fail('notFound');
+  if (liveOf(row.id)) return fail('chatBusy');
+  let out = fail('notFound');
+  db.transaction(() => {
+    const turns = parse(q.get('SELECT turns FROM oomba_chats WHERE id=?', row.id).turns, []);
+    const i = turns.findIndex(x => x.id === String(turnId || ''));
+    if (i < 0 || !only(turns[i]) || turns[i].undo) return;
+    turns.splice(i, 1);
+    q.run('UPDATE oomba_chats SET turns=?, updated_at=? WHERE id=?', JSON.stringify(turns), now(), row.id);
+    out = ok();
+  })();
+  return out.ok ? ok({ chat: view(sid, q.get('SELECT * FROM oomba_chats WHERE id=?', row.id)) }) : out;
+}
+
 /** Undo the change a turn made: the surface puts back only what is still as Oomba left it. -> { ok, chat, kept, skipped } */
 export function undo(u, sid, key, turnId) {
   const s = surfaceOf(sid); if (!s || !u || !s.may(u) || typeof s.undo !== 'function') return fail('notFound');

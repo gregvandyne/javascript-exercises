@@ -61,13 +61,19 @@ const sessionOf = x => M.getSession(x.session);
 const activeOf = classId => q.get("SELECT * FROM manip_sessions WHERE class_id=? AND status='active' ORDER BY opened_at DESC", classId) || null;
 
 /**
- * Hand out a Manipulatives tool: { tool (a Manipulatives tool's slug), to (as a game's handout), instructions }.
- * -> { ok, item, session } | { ok: false, code } ('oneTool': another tool's room runs in the class; 'alreadyOnDesk').
+ * Hand out a Manipulatives tool: { tool (a Manipulatives tool's slug), to (as a game's handout), instructions,
+ * fromBoard? }. fromBoard: one of the teacher's own saved boards (docs/decisions.md "Chat: one Assign card, Open in Hub
+ * (1 Dec 2026)"): its tool's room, with the board loaded into the teacher's area (manipulatives.js createSession's
+ * boardId for a new room, loadBoard for one that runs; the Hub asks the teacher before it replaces a running room's).
+ * -> { ok, item, session } | { ok: false, code } ('oneTool': another tool's room runs in the class; 'alreadyOnDesk';
+ * 'noBoard': not a saved board of theirs, or one of another tool).
  */
-export function handOutTool(u, c, { tool, to, instructions = '' } = {}) {
+export function handOutTool(u, c, { tool, to, instructions = '', board = false, fromBoard = null } = {}) {
   if (!H.canUseClass(u, c)) return fail('notFound');
   if (!M.canHostClass(u, c)) return fail('noTools');
-  const tl = toolOf(String(tool || '')); if (!tl) return fail('badTool');
+  const saved = fromBoard ? M.ownBoard(u, String(fromBoard)) : null;
+  if (fromBoard && (!saved || (tool && String(tool) !== saved.tool))) return fail('noBoard');
+  const tl = toolOf(saved ? saved.tool : String(tool || '')); if (!tl) return fail('badTool');
   if (typeof instructions !== 'string' || instructions.trim().length > HO.INSTRUCTIONS_MAX) return fail('tooLong');
   const text = HO.cleanInstructions(instructions);
   const bad = M.textProblem(text); if (bad) return fail(bad);
@@ -80,22 +86,33 @@ export function handOutTool(u, c, { tool, to, instructions = '' } = {}) {
   if (running && running.tool !== tl.slug && used) return fail('oneTool', { tool: (toolOf(running.tool) || {}).name || '' });
   const act = running && running.tool === tl.slug ? running : null;
   const same = list.filter(x => x.tool === tl.slug);
+  // Start with my class while this very tool is already on every desk: that handout becomes the board's (same room)
+  const whole = board && !who.students.length ? same.find(x => !x.students.length) : null;
+  if (whole) {
+    if (saved) { const ld = M.loadBoard(u, whole.session, saved.id); if (!ld.ok) return ld; }
+    if (!whole.board) write(c.id, list.map(x => (x === whole ? { ...x, board: true } : x)));
+    return ok({ item: { ...whole, board: true }, session: { id: whole.session }, ...(saved ? { loaded: saved.id } : {}) });
+  }
   if (same.some(x => !x.students.length || !who.students.length || who.all.some(id => x.students.includes(id)))) return fail('alreadyOnDesk', { count: 1 });
-  let session = act;
+  let session = act, fresh = false;
   if (!session) {
     // a room of this tool that a handout already used, and ended (12 hours): open it again, squares and all
     const old = same.map(sessionOf).find(s => s && M.isSessionHost(u, s));
     if (old) { const r = M.reopen(u, old.id); if (!r.ok) return r; session = M.getSession(old.id); }
     else {
-      const r = M.createSession(u, { classId: c.id, tool: tl.slug, title: `${tl.name} · Hub` });
+      // (from a saved board: the new room starts with it in the teacher's area)
+      const r = M.createSession(u, { classId: c.id, tool: tl.slug, title: saved ? `${saved.title || tl.name} · Hub` : `${tl.name} · Hub`, ...(saved ? { boardId: saved.id } : {}) });
       if (!r.ok) return r;
-      session = M.getSession(r.session.id);
+      session = M.getSession(r.session.id); fresh = true;
     }
   }
-  const item = { id: `mt${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}`, tool: tl.slug, session: session.id, target: who.target, students: who.students, instructions: text, by: u.id, at: now() };
+  if (saved && !fresh) { const ld = M.loadBoard(u, session.id, saved.id); if (!ld.ok) return ld; }
+  // board: started with the whole class from the Hub's drawer (Start with my class): the Hub's board shows its room
+  // (public/js/homeroom-classroom.js; docs/decisions.md "Hub: Start with my class")
+  const item = { id: `mt${Math.random().toString(36).slice(2, 10).padEnd(8, '0')}`, tool: tl.slug, session: session.id, target: who.target, students: who.students, instructions: text, by: u.id, at: now(), ...(board && !who.students.length ? { board: true } : {}) };
   write(c.id, [...list, item]);
-  audit(u.id, 'homeroom.tool', c.id, { tool: tl.slug, session: session.id, target: who.target, students: who.all.length });
-  return ok({ item, session: { id: session.id } });
+  audit(u.id, 'homeroom.tool', c.id, { tool: tl.slug, session: session.id, target: who.target, students: who.all.length, ...(saved ? { board: saved.id } : {}) });
+  return ok({ item, session: { id: session.id }, ...(saved ? { loaded: saved.id } : {}) });
 }
 /** Take a tool off one desk (studentId) or off every desk. The room itself is left as it is (its boards are kept, as
  *  for any live room); with no tool handout left on it, it ends. -> { ok, removed } */
@@ -159,7 +176,7 @@ export function boardList(c) {
   return storedOf(c.id).map(x => {
     const tl = toolOf(x.tool), s = sessionOf(x);
     return { id: x.id, tool: x.tool, title: tl.name, icon: tl.emoji, instructions: x.instructions || '', target: x.target, students: x.students.length || n, ids: x.students.length ? x.students : null,
-      session: x.session, open: !!(s && s.status === 'active'), at: x.at };
+      session: x.session, open: !!(s && s.status === 'active'), at: x.at, ...(x.board ? { board: true } : {}) };
   });
 }
 /** One student's tool cards (their own desk only): what services/homeroom-handouts.js deskView puts after
@@ -220,4 +237,25 @@ export function versionsOf(c) {
   for (const [sid, e] of MT.liveOf(c.id, H.studentsOf(c.id).map(s => s.id))) out.set(sid, e.v);
   for (const x of storedOf(c.id)) for (const w of q.all('SELECT user_id, updated_at FROM manip_work WHERE session_id=?', x.session)) if (forStudent(x, w.user_id) && !out.has(w.user_id)) out.set(w.user_id, w.updated_at);
   return out;
+}
+
+// ---------------------------------------------------------------- the class's room on the projector
+/**
+ * The class's tool room on the Hub's board now (docs/decisions.md "Hub: Start with my class"): the tool started with the
+ * whole class (Start with my class: board) whose room is open. The projector (routes/homeroom.js /state) shows its teacher's area large, read-only, and
+ * never a student's square. -> { session, tool, title, icon, v (when the teacher's area changed), state? } | null.
+ * state (the teacher's area as JSON text, what a student may be sent: no deck position, no Push my board answer key, no
+ * steps, no answer keys) only when v differs from the version the page already has (have).
+ */
+export function classRoomView(c, have = null) {
+  const x = storedOf(c.id).find(y => !y.students.length && y.board); if (!x) return null;
+  const s = sessionOf(x); if (!s || s.status !== 'active') return null;
+  const tl = toolOf(x.tool) || {}, v = s.room_at || s.opened_at || s.created_at || 0;
+  const out = { session: s.id, tool: s.tool, title: tl.name || '', icon: tl.emoji || '🧮', v };
+  if (have !== null && String(have) === String(v)) return out;
+  const st = json(s.room || '{}', {}) || {};
+  delete st[M.DECK_AT]; delete st.__steps;
+  const pk = st[M.PUSH_KEYS] && typeof st[M.PUSH_KEYS] === 'object' ? st[M.PUSH_KEYS] : null; delete st[M.PUSH_KEYS];
+  if (pk && Array.isArray(st.objects)) st.objects = st.objects.map(o => (o && o.st && String(o.id) in pk && 'ans' in o.st ? { ...o, st: { ...o.st, ans: '' } } : o));
+  return { ...out, state: M.withoutKeys(st) };
 }

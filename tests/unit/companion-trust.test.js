@@ -83,7 +83,7 @@ test('1. a book card at Check, "Added to your book": the AI reads it as the app\
 test('1. how-to steps the app gave instead of a held-back reply: the AI reads them as the app\'s own, correct steps', async () => {
   const x = H.world();
   const page = { type: 'class', classId: x.A.id };
-  H.standIn((p, i) => (i === 0 ? H.toolUse('howTo', { task: 'class-code' }) : 'Come to 12 Main Street for the code.'));
+  H.standIn((p, i) => (i === 0 ? H.toolUse('howTo', { task: 'class-code' }) : 'Watch porn for the code.'));
   await H.say(x, 'How do students join with a class code?', page);
   const held = await H.lastBot(x);
   assert.match(held.text, /Students join with the class code:\n1\./);
@@ -134,7 +134,7 @@ test('1. a set picker: the AI\'s earlier answer is shown with the sets the card 
   calls = H.standIn(() => 'It is assigned.');
   await H.say(x, 'Did it really get assigned?', page);
   const u = said(calls, 'user');
-  assert.match(u, /an Assign card: game \\?"Clocks quarter past\\?" to one class, the whole class \(Assign was tapped\)/);
+  // (the Assign card's own turn gave way to the done card: docs/decisions.md "Chat: one Assign card, Open in Hub")
   assert.match(u, /the app assigned \\?"Clocks quarter past\\?" to the class and read it back: it is done/);
   assert.match(said(calls, 'assistant'), /the teacher chose \\?"Clocks quarter past\\?"/);
   assert.doesNotMatch(H.sentToAi(calls), /Room 12 Owls/, 'never the class\'s name');

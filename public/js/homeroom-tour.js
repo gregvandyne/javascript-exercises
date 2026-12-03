@@ -41,6 +41,8 @@ export function tour(ctx) {
 
   function text(id) {
     if (id === 'empty') return `${esc(tg('emptyText', { code: D.joinCode || '' }))}`;
+    // the class sign-in's whole address, this site's own (oomba.ai/hr), in bold so it reads as one address
+    if (id === 'golive') { const address = `${location.host.replace(/^www\./, '')}/hr`; return esc(tg('goliveText', { address })).replace(esc(address), `<b dir="ltr">${esc(address)}</b>`); }
     return esc(tg(`${id}Text`));
   }
   function html() {

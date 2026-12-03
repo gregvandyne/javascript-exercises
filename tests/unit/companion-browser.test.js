@@ -1,6 +1,6 @@
 // Oomba, the teaching companion in a real browser (docs/decisions.md "Oomba teaching companion"; public/js/companion.js
 // on public/js/oomba-chat.js). On a laptop: the bubble at the bottom right of a teacher page and at the end of the class
-// dashboard's layout bar; "an activity for 3rd grade fractions" answers with game cards (Play, Host live, Assign); "add a 5
+// dashboard's layout bar; "an activity for 3rd grade fractions" answers with game cards (Play, Open in Hub, Assign); "add a 5
 // minute timer and class jobs" shows a change to Apply, applies it (the timer changed, not doubled) and Undo puts it
 // back; a lesson plan attached becomes a Builder hand-off that opens the Builder with the brief filled in; a web answer
 // shows its sources ("Not on Oomba"); no bubble while a game plays or for a student. On an iPhone 13 (dark): the bubble
@@ -45,7 +45,7 @@ const kids = ['Bouncy Owl', 'Jolly Dolphin', 'Lucky Gecko', 'Sunny Robin', 'Ada 
 const { importGame } = await import('../../scripts/import-game.js');
 const { seedOfficial } = await import('../../scripts/seed.js');
 const official = seedOfficial();
-for (const slug of ['fraction-factory', 'mistake-hunt', 'time-master']) if (!G.getGameBySlug(slug)) importGame(`seed-games/${slug}.html`, `seed-games/${slug}.json`, official.id);
+for (const slug of ['fraction-factory', 'mistake-hunt', 'time-master', 'atlas-quest']) if (!G.getGameBySlug(slug)) importGame(`seed-games/${slug}.html`, `seed-games/${slug}.json`, official.id);
 const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 /** The stand-in AI: answers by the teacher's last words. */
@@ -90,6 +90,7 @@ function ai() {
       ] };
     } else if (/telling-time set/i.test(w)) r = n === 0 ? tool('askChoice', { question: 'Which set?', options: ['Recheck clocks set again (3-5)', 'Recheck KR clocks (3-5)'] }) : text('Which one?');
     else if (/Quarter past/i.test(w)) r = n === 0 ? tool('assign', { kind: 'game', id: 'time-master', set: 'Quarter past' }) : text('None of your sets is called that.');
+    else if (/geography/i.test(w)) r = n === 0 ? tool('searchGames', { topic: 'atlas quest' }) : text('Try this one:\n[[game:atlas-quest]]');
     else r = text('Happy to help.');
     return { model: p.model, usage: { input_tokens: 5, output_tokens: 5 }, ...r };
   };
@@ -144,8 +145,17 @@ test('laptop: the bubble on a teacher page; game search cards; a web answer with
     const card = page.locator('.oc-card').first();
     assert.match(await card.textContent(), /Fraction Factory/);
     assert.equal(await card.locator('a', { hasText: 'Play' }).getAttribute('href'), '/play/fraction-factory');
-    assert.match(await card.locator('a', { hasText: 'Host live' }).getAttribute('href'), /^\/live\?game=.+&class=/);
-    assert.match(await card.locator('a', { hasText: 'Assign' }).getAttribute('href'), /^\/teach\/assign\?id=/);
+    // (Play, Open in Hub, Assign: docs/decisions.md "Chat: activity cards, Play, Open in Hub, Assign (1 Dec 2026)")
+    assert.equal(await card.locator('a', { hasText: 'Host live' }).count(), 0, 'no Host live button: it is in Open in Hub');
+    await card.locator('button[data-hub="toggle"]', { hasText: 'Open in Hub' }).click();
+    await card.locator('.oc-hubmenu .oc-hubc[data-how="hand"]').waitFor({ timeout: 5000 });
+    assert.equal(await card.locator('.oc-hubmenu .oc-hubc[data-how="live"]').count(), 0, 'not a live activity: Hand out only');
+    await card.locator('button[data-hub="toggle"]').click();
+    await card.locator('button[data-act="cardAssign"]', { hasText: 'Assign' }).click();
+    await page.locator('#oc-log .oc-asg').waitFor({ timeout: 10000 });
+    assert.match(await page.locator('#oc-log .oc-asg').textContent(), /Fraction Factory/);
+    await page.locator('#oc-log .oc-asg button[data-act="assignNo"]').click();
+    await page.waitForFunction(() => !document.querySelector('#oc-log .oc-asg'), null, { timeout: 10000 });
     assert.match(await page.locator('.oc-did').first().textContent(), /Searched activities/, 'the chat says activity (#704-#706, renamed from game)');
     await noSideScroll(page);
     await shot(page, 'b_games');
@@ -353,6 +363,41 @@ test('iPhone 13 (dark): the bubble above the tab bar, the panel a sheet with gam
     assert.equal(await page.locator('#oc-listen').isVisible(), false);
     assert.deepEqual(errors, []);
   } finally { config.sttProvider = 'openai'; config.sttApiKey = ''; await C.allSettled(); CO.reset(teacher); await ctx.close(); }
+});
+
+// docs/decisions.md "Chat: Assign greyed until an activity is made (2 Dec 2026)": no saved Atlas Quest activity, so the
+// card's Assign is disabled, with the reason as a caption under it (phones have no hover), and a tap does nothing.
+test('iPhone 13: Assign greyed on Atlas Quest\'s card until an activity is made; the reason shown under it; a tap does nothing', { skip }, async () => {
+  ai();
+  const { ctx, page, errors } = await open(teacher, `/class/${cls.id}`, PHONE());
+  try {
+    await page.locator('#oc-bubble').click();
+    await ask(page, 'A geography activity for my class');
+    const card = page.locator('.oc-gcard', { hasText: 'Atlas Quest' }).first();
+    await card.waitFor({ timeout: 15000 });
+    const btn = card.locator('button[data-act="cardAssign"]');
+    assert.equal(await btn.isDisabled(), true, 'Assign is disabled');
+    assert.equal(await btn.getAttribute('aria-disabled'), 'true');
+    const why = card.locator('.oc-asgwhy');
+    assert.equal(await why.isVisible(), true, 'the reason is on screen, not only on hover');
+    assert.equal((await why.textContent()).trim(), 'Make an activity first to assign it: tap Play and save one.');
+    assert.equal(await btn.getAttribute('title'), 'Make an activity first to assign it: tap Play and save one.');
+    assert.equal(await btn.getAttribute('aria-describedby'), await why.getAttribute('id'));
+    const b = await btn.boundingBox(), w = await why.boundingBox();
+    assert.ok(w.y >= b.y + b.height - 1, 'the caption is under the button');
+    assert.ok(await btn.evaluate(el => getComputedStyle(el).opacity < 1), 'greyed');
+    await card.scrollIntoViewIfNeeded();
+    await shot(page, 'k_assign_greyed_phone');
+    const turns0 = await page.locator('#oc-log .oc-turn, #oc-log > *').count();
+    await btn.click({ force: true });
+    await btn.tap({ force: true }).catch(() => {});
+    await page.waitForTimeout(800);
+    assert.equal(await page.locator('#oc-log .oc-asg').count(), 0, 'no Assign card');
+    assert.equal(await page.locator('#oc-log .oc-turn, #oc-log > *').count(), turns0, 'nothing new in the chat');
+    assert.doesNotMatch(await page.locator('#oc-log').textContent(), /first make your own activity/);
+    await noSideScroll(page);
+    assert.deepEqual(errors, []);
+  } finally { await C.allSettled(); CO.reset(teacher); await ctx.close(); }
 });
 
 test('the school settings section (a school admin)', { skip }, async () => {

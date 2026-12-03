@@ -442,8 +442,9 @@ const welcomeForm = (w, s) => html`<details class="asection welcomefold" id="wel
     <input type="hidden" name="audience" value="${w.audience}">
     <label class="checkline"><input type="checkbox" name="on" value="1" ${s.on ? raw('checked') : ''}> <span>Send it to ${w.who}</span></label>
     <div class="field"><label for="wel-${w.audience}-text">Message</label><textarea class="input" id="wel-${w.audience}-text" name="text" maxlength="${team.MAX_TEAM_LEN}" rows="14">${s.text}</textarea></div>
+    <p class="small muted" style="margin:0" data-wel-text="${s.custom ? 'custom' : 'default'}">${s.custom ? 'Your own text: it stays as you wrote it when the default changes.' : 'The default text: it follows Oomba’s updates. Edit it and Save to use your own words.'}</p>
     <div class="row"><button class="btn btn-primary" type="submit">Save</button></div>
-  </form></details>`;
+  </form>${s.custom ? html`<form class="row" data-api="/api/admin/team/welcome" data-reload data-toast="Back to the default text." data-confirm="Replace your text with the default welcome?"><input type="hidden" name="audience" value="${w.audience}"><input type="hidden" name="reset" value="1">${s.on ? html`<input type="hidden" name="on" value="1">` : ''}<button class="btn btn-sm" type="submit">Use the default text</button></form>` : ''}</details>`;
 function messagesTab(req) {
   const threads = team.adminThreads();
   const lim = team.announceLimits();
@@ -1169,7 +1170,7 @@ router.post('/api/admin/users/:id/message', rateLimit('admin-dm', 30, 10 * 60e3)
 // The automatic welcomes (team.js welcomeSettings / saveWelcome): audience 'kid' (the default), 'grownup' or 'teacher'.
 router.post('/api/admin/team/welcome', (req, res) => {
   const b = req.body || {};
-  const r = team.saveWelcome(req.user, { audience: b.audience === undefined ? 'kid' : String(b.audience), on: b.on === '1' || b.on === true || b.on === 'on', text: String(b.text || '') });
+  const r = team.saveWelcome(req.user, { audience: b.audience === undefined ? 'kid' : String(b.audience), on: b.on === '1' || b.on === true || b.on === 'on', text: String(b.text || ''), reset: b.reset === '1' || b.reset === true });
   res.status(r.ok ? 200 : 400).json(r.ok ? r : { error: r.error, code: r.code });
 });
 // Unsend a team message or an announcement (team.js unsendDirect / unsendAnnouncement).

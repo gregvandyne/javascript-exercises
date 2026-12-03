@@ -27,7 +27,7 @@ import * as SA from '../set-assign.js';
 import * as L from '../lessons.js';
 import * as S from '../schools.js';
 import * as AL from '../arithmetic-lab-edit.js';
-import { gameHidden, mayOpenHidden } from '../game-focus.js';
+import { unlisted } from '../game-focus.js';
 import { namesFrom } from '../../builder/lesson.js';
 import { tFor } from '../../i18n/index.js';
 import { no, fold, titleOf, termsOf, fitsWords, madeIn, ownPlans, idsOfToken, P, sameTitle, titleHas, titleFits } from './shared.js';
@@ -106,7 +106,7 @@ function activities(u) {
   const out = [];
   for (const slug of GSETS.SET_GAMES.keys()) {
     const g = games.getGameBySlug(slug);
-    if (!g || !SA.setGameOf(g) || g.status !== 'published' || (gameHidden(g) && !mayOpenHidden(u, g))) continue;
+    if (!g || !SA.setGameOf(g) || g.status !== 'published' || unlisted(u, g)) continue;
     for (const x of GSETS.listMine(g.id, u.id, slug)) out.push({ id: x.id, title: x.title || x.label, named: x.title || '', slug, gameId: g.id, game: g.title, items: x.items });
   }
   return out;

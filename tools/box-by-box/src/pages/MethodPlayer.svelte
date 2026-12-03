@@ -267,7 +267,7 @@
 		const typing = f.role !== 'choice' && norm(values[f.id] ?? '').length < (f.expect?.length ?? 0);
 		const n = f.nudgeSay?.(values[f.id] ?? '');
 		// Guided: a wrong entry is marked once it's all in (as before #758; it counts nowhere)
-		if (guided && !typing && fieldWrong(f, values)) return [m('q.notQuite'), ...(n ? [n] : askOf(f))];
+		if (guided && !typing && fieldWrong(f, values)) return [m('q.notYet'), ...(n ? [n] : askOf(f))];
 		// a number of groups that could still take another digit: Enter (or Next) says it's done
 		return f.role === 'choice' && way === 'type' && values[f.id] && current === f.id ? [...askOf(f), m('q.lad.enterDone')] : askOf(f);
 	});
@@ -391,7 +391,7 @@
 		}
 	}
 	/** A field is done (its digits all typed, or Enter, or Next). Guided judges it then: a mistake is marked, said
-	 *  ("Not quite.") and stays to be typed over, and never counts (owner, 30 Nov: not in Wrong, not a fix, not the
+	 *  ("Not yet.") and stays to be typed over, and never counts (owner, 30 Nov: not in Wrong, not a fix, not the
 	 *  stars); a right one goes on. Outside Guided nothing is judged before Check (owner, 29 Nov). */
 	function commit(f: Field): boolean {
 		const v = values[f.id] ?? '';

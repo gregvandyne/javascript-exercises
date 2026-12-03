@@ -24,7 +24,7 @@
 //   12. one audit entry with ids only.
 // Refused while the child is an active member of any school or class: school records belong to the school (FERPA,
 // legal-review item 36), and a half-deleted account must not sit in a roster.
-import fs from 'node:fs';
+import * as blob from './blobstore.js';
 import { q, tx, now, audit } from '../db.js';
 import { getUser, endSessions } from '../auth.js';
 import { unlinkAll } from './family.js';
@@ -32,9 +32,9 @@ import { inAnySchool } from './schools.js';
 import { stillBilling } from './school-delete.js';
 import * as photos from './photos.js';
 import * as shots from './shots.js';
-import { uploadDir } from '../builder/uploads.js';
+import { uploadPrefix } from '../builder/uploads.js';
 import { forgetUser as forgetLive } from './classlive-results.js';
-import { storyDir } from './story-jobs.js';
+import { storyPrefix } from './story-jobs.js';
 import { forgetUser as forgetClassroom } from './gclassroom.js';
 import { forgetUser as forgetDash } from './dash.js';
 import { forgetUser as forgetGameSets } from './game-sets.js';
@@ -103,7 +103,7 @@ export function deleteAccount(childId, actor, { by = 'grownup', parentMade = tru
     // 6. the child's rows on other games
     for (const r of q.all('SELECT game_id FROM likes WHERE user_id=?', u.id)) q.run('UPDATE games SET likes=MAX(0, likes-1) WHERE id=?', r.game_id);
     for (const r of q.all('SELECT game_id, stars FROM ratings WHERE user_id=?', u.id)) q.run('UPDATE games SET rating_sum=MAX(0, rating_sum-?), rating_count=MAX(0, rating_count-1) WHERE id=?', r.stars, r.game_id);
-    for (const tbl of ['saves', 'scores', 'ratings', 'likes', 'builder_uploads', 'course_progress', 'course_bands', 'course_pending_wins', 'grammar_lab_quiz', 'grammar_lab_place', 'story_reads', 'nq_xp_events', 'nq_daily_goals', 'nq_daily_activity', 'nq_laps', 'nq_placement', 'nq_sort_runs', 'nq_testout', 'user_days', 'sign_ins', 'team_welcomes', 'email_prefs', 'email_log', 'trial_emails', 'trial_nudges']) q.run(`DELETE FROM ${tbl} WHERE user_id=?`, u.id);
+    for (const tbl of ['saves', 'scores', 'ratings', 'likes', 'builder_uploads', 'course_progress', 'course_bands', 'course_pending_wins', 'grammar_lab_quiz', 'grammar_lab_place', 'story_reads', 'nq_xp_events', 'nq_daily_goals', 'nq_daily_activity', 'nq_laps', 'nq_placement', 'nq_sort_runs', 'nq_testout', 'user_days', 'sign_ins', 'team_welcomes', 'email_prefs', 'email_log', 'trial_emails', 'trial_nudges', 'oomba_prefs']) q.run(`DELETE FROM ${tbl} WHERE user_id=?`, u.id);
     // their game folders (services/game-folders.js): the folders and what they hold; the games themselves are handled above
     q.run('DELETE FROM game_folder_items WHERE folder_id IN (SELECT id FROM game_folders WHERE owner_id=?)', u.id);
     q.run('DELETE FROM game_folders WHERE owner_id=?', u.id);
@@ -140,6 +140,10 @@ export function deleteAccount(childId, actor, { by = 'grownup', parentMade = tru
     q.run('DELETE FROM homeroom_feedback WHERE user_id=?', u.id);
     // their reading routines on Reading handouts (docs/decisions.md "Homeroom: reading from the desk")
     q.run('DELETE FROM homeroom_reading WHERE user_id=?', u.id);
+    // reading fluency (services/reading-fluency.js): their readings as a student, their passages and scale as a teacher
+    q.run('DELETE FROM reading_fluency WHERE student_id=?', u.id);
+    q.run('DELETE FROM reading_passages WHERE owner_id=?', u.id);   // readings keep the title and word count (passage_id: SET NULL)
+    q.run('DELETE FROM reading_fluency_prefs WHERE user_id=?', u.id);
     // their K-2 desk setting, attendance marks and questions from home (docs/decisions.md "Homeroom: K-2 mode, absent and
     // at home")
     q.run('DELETE FROM homeroom_k2 WHERE user_id=?', u.id);
@@ -194,9 +198,10 @@ export function deleteAccount(childId, actor, { by = 'grownup', parentMade = tru
   // The files, after the commit (a failure here leaves a file without a database row, never the other way round).
   photos.removePhoto(u.id, actor ? actor.id : u.id);
   forgetDash(u.id);   // classroom dashboards: their own screens and background pictures
-  for (const g of gameIds) { try { fs.rmSync(uploadDir(g), { recursive: true, force: true }); } catch { /* already gone */ } }
-  for (const v of versionIds) { try { fs.unlinkSync(shots.fileFor(v)); } catch { /* no screenshot */ } }
-  for (const id of storyIds) { try { fs.rmSync(storyDir(id), { recursive: true, force: true }); } catch { /* already gone */ } }
+  // Through the blobstore (services/blobstore.js): gone before this returns on the disk; on R2 in the background.
+  for (const g of gameIds) blob.discardPrefix(uploadPrefix(g));
+  for (const v of versionIds) blob.discard(shots.keyFor(v));
+  for (const id of storyIds) blob.discardPrefix(storyPrefix(id));
   return { ok: true, games: gameIds };
 }
 

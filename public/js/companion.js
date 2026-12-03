@@ -5,7 +5,7 @@
 //   - the page the message was sent from (the server checks it again), an attachment (a lesson plan's text, or a
 //     picture without people), web search on or off for this chat, and the microphone (tap to start, tap to stop; the
 //     words land in the box to edit; audio isn't kept);
-//   - Oomba's answers: the steps it took, game and book cards (Play, Host live, Assign), sources from the web ("Not on
+//   - Oomba's answers: the steps it took, activity and book cards (Play, Open in Hub, Assign; Read, Assign), sources from the web ("Not on
 //     Oomba"), a dashboard change to Apply (then Undo), and a hand-off card that opens the Builder or Figures with the
 //     brief filled in (the teacher presses the final button there), and a point given to a student or the whole class
 //     (the names are filled in by the server for this page only; the AI never sees them), with Undo, or a short choice
@@ -30,9 +30,13 @@ import { greeting } from '/js/companion-greet.js';
 import { formatText, copyText } from '/js/oomba-text.js';
 import * as CBD from '/js/companion-build.js';
 import * as CTD from '/js/companion-tools.js';
+import * as CAS from '/js/companion-assign.js';
+import * as CLV from '/js/companion-live.js';
 
 const raw = document.body.dataset.oc;
 const PAGE = raw ? (() => { try { return JSON.parse(raw); } catch { return null; } })() : null;
+/** The Hub's live layer is open on a phone: the chat stays minimized (public/css/companion.css hides its bubble). */
+const yieldNow = () => document.body.classList.contains('hr-liveopen') && matchMedia('(max-width: 819px)').matches;
 const store = { get: (k, s = sessionStorage) => { try { return s.getItem(k); } catch { return null; } }, set: (k, v, s = sessionStorage) => { try { if (v === null) s.removeItem(k); else s.setItem(k, v); } catch { /* no storage */ } } };
 const L = k => t(`js.companion.${k}`);
 const ic = (e, size = 18) => iconHtml(e, { size });
@@ -101,6 +105,9 @@ function start() {
     working: c => (c.turns || []).some(x => x.note && (x.note.jobs || []).some(j => j.state === 'queued' || j.state === 'running')),
     placeholder: c => via('placeholder', c) || L('placeholder'),
     leave: L('leave'),
+    // The name check runs on every message (the engine's first step) but is not on the progress card: the note under
+    // the message box says it ("No student names..."; the owner, 1 Dec 2026: the step was overkill).
+    hideSteps: ['check'],
     stepText: (k, state) => t(`js.companion.prog.${k}.${state === 'done' ? 'done' : 'now'}`),
     quoteText: q => (q.text ? t('js.companion.quoteN', { n: q.n, text: q.text }) : t('js.companion.questionN', { n: q.n })),
     beforeSend: () => via('ensure'),
@@ -111,11 +118,11 @@ function start() {
     // Copy on each answer: its words as clean text (links as "words (address)", steps numbered).
     copyText: x => copyText(x.text, location.origin),
     note: x => noteHtml(x) + (via('note', x) || ''),
-    change: x => (x.change && x.change.kind === 'point' ? pointHtml(x) : x.change && x.change.kind === 'class' ? classDoneHtml(x) : x.change && x.change.kind === 'assign' ? assignDoneHtml(x) : x.change && x.change.kind === 'action' ? actionDoneHtml(x) : x.change && x.change.kind === 'dash' ? changeHtml(x) : x.change && x.change.kind === 'book' ? bookChangeHtml(x) : via('change', x) || changeHtml(x)),
-    changeLinks: x => (x.change && x.change.kind === 'class' ? openDashHtml(x) : x.change && x.change.kind === 'assign' ? `<a class="btn btn-sm oc-open" href="/class/${encodeURIComponent(x.change.classId)}?view=assigned">${ic('🎒', 16)} ${esc(L(`asg.${{ game: 'open', book: 'openBook' }[x.change.what] || 'openAll'}`))}</a>` : x.change && x.change.kind === 'book' ? openBookHtml(x) : via('changeLinks', x) || ''),
+    change: x => (x.change && x.change.kind === 'point' ? pointHtml(x) : x.change && x.change.kind === 'class' ? classDoneHtml(x) : x.change && x.change.kind === 'assign' ? CAS.doneHtml(x.change) : x.change && x.change.kind === 'action' && asgDone(x.change) ? CAS.doneHtml(asgDone(x.change)) : x.change && x.change.kind === 'action' ? actionDoneHtml(x) : x.change && x.change.kind === 'dash' ? changeHtml(x) : x.change && x.change.kind === 'book' ? bookChangeHtml(x) : via('change', x) || changeHtml(x)),
+    changeLinks: x => (x.change && x.change.kind === 'class' ? openDashHtml(x) : x.change && x.change.kind === 'assign' ? CAS.seeHtml(x.change) : x.change && x.change.kind === 'action' && asgDone(x.change) ? CAS.seeHtml(asgDone(x.change)) : x.change && x.change.kind === 'book' ? openBookHtml(x) : via('changeLinks', x) || ''),
     extra: (x, c) => via('extra', x, c) || '',
     onAct: async (act, turn, btn) => { const r = await via('onAct', act, turn, btn); return r === undefined ? onAct(act, turn, btn) : r; },
-    onAnswer: (x, c) => { if (x.change && x.change.kind === 'dash') afterDash(x.change); if (x.change && x.change.kind === 'point') afterPoint(x.change); afterHandouts(x.change); via('onAnswer', x, c); },
+    onAnswer: (x, c) => { if (x.change && x.change.kind === 'dash') afterDash(x.change); if (x.change && x.change.kind === 'point') afterPoint(x.change); afterHandouts(x.change); afterLive(x.change); via('onAnswer', x, c); },
     onUndo: (r, id) => {
       const u = ((r && r.chat && r.chat.turns) || []).find(x => x.id === id);
       if (u && u.change && u.change.kind === 'point') { afterPoint(u.change); return; }
@@ -126,10 +133,19 @@ function start() {
       via('onUndo', r);
     },
     onQuote: q => via('onQuote', q),
-    onMode: m => { if (m !== 'open') stopMic(); if (m !== 'open' && docked()) setTimeout(() => chat.setMode('open', { focus: false, user: false }), 0); via('onMode', m); },
+    onMode: m => { if (m !== 'open') stopMic(); if (m === 'open' && yieldNow()) setTimeout(() => chat.setMode('min', { focus: false, user: false }), 0); if (m !== 'open' && docked()) setTimeout(() => chat.setMode('open', { focus: false, user: false }), 0); via('onMode', m); },
     onSync: c => { if (S.sent) { S.sent = false; setFile(null); } drawBookMode(c); autoCheck(c); via('onSync', c); },
   });
   ref.chat = chat;
+  // The Assign card's own controls (who, a group, students, the due day, the class menu): public/js/companion-assign.js
+  CAS.wire(chat.root, () => chat.render(), chat);
+  // The live setup's own chips and Back / Next (public/js/companion-live.js)
+  CLV.wire(chat.root, () => chat.render());
+  // The Hub's live layer (public/js/homeroom-livegame.js) never slides over the open chat: when the teacher opens it
+  // there (the Hub's own Host live, the Live pill), the chat steps aside first, minimized (docs/decisions.md "Chat: live
+  // setup in the chat (1 Dec 2026)").
+  // (and on a phone, a chat that opens by itself while the layer is open, as it was on the last page, waits minimized)
+  document.addEventListener('oomba:yield', () => { if (chat.state().mode === 'open' && !docked()) chat.setMode('min', { focus: false, user: false }); });
   /** "Sees: <page>" in the header, with the whole of it as the line's title and label. */
   function seesText() {
     const b = document.getElementById('oc-sees'); if (!b) return;
@@ -482,7 +498,7 @@ function start() {
     const n = x.note; if (!n) return '';
     const parts = [];
     if (!x.text && n.steps) parts.push(stepsHtml(n));
-    if (n.cards && n.cards.length) parts.push(`<div class="oc-cards">${n.cards.map(cardHtml).join('')}</div>`);
+    if (n.cards && n.cards.length) parts.push(`<div class="oc-cards">${n.cards.map(c => cardHtml(c, x)).join('')}</div>`);
     if (n.sources && n.sources.length) parts.push(webHtml(n.sources));
     if (n.proposal) parts.push(proposalHtml(x, n.proposal));
     if (n.handoff) parts.push(handoffHtml(x, n.handoff));
@@ -508,8 +524,29 @@ function start() {
   }
   const meta = list => `<div class="oc-meta">${list.filter(Boolean).map(m => `<span>${esc(m)}</span>`).join('')}</div>`;
   const link = (href, text, primary = false) => `<a class="btn btn-sm${primary ? ' btn-primary' : ''}" href="${esc(href)}">${esc(text)}</a>`;
-  function cardHtml(c) {
-    if (c.kind === 'game') return `<div class="oc-card"><img src="${esc(c.cover)}" alt="" width="64" height="64" loading="lazy"><div class="oc-b"><h4>${esc(c.title)}</h4>${meta([t('js.companion.card.grade', { g: c.grades }), ...(c.standards || []).slice(0, 3), t('js.companion.card.minutes', { n: c.minutes }), c.live ? L('card.live') : ''])}<p>${esc(c.summary || '')}</p><div class="oc-acts">${link(c.play, L('card.play'), true)}${link(`${c.host}${PAGE.classId ? `&class=${encodeURIComponent(PAGE.classId)}` : ''}`, L('card.host'))}${link(c.assign, L('card.assign'))}</div></div></div>`;
+  /** An activity's card (docs/decisions.md "Chat: activity cards, Play, Open in Hub, Assign (1 Dec 2026)"): Play (a
+   *  preview), Open in Hub (its choices under the card: Host live where it can be live, the live version when it has one,
+   *  and Hand out) and Assign (the chat's one Assign card, public/js/companion-assign.js). One card per activity: one
+   *  with a live version says so ("Can be played live"). A live-only activity has no Hand out and no Assign; one the Hub's drawer does not list on its own
+   *  (noHand: a quiet game, a classroom noise meter) has no Hand out: its Open in Hub shows it on the teacher's own screen. */
+  function gameCardHtml(c, x) {
+    const liveOnly = !!c.live && !c.liveGameId, key = `${x ? x.id : ''}:g:${c.id}`;
+    // (nothing to do in the Hub: no Hand out and no live version, so no Open in Hub)
+    // (a quiet game, a classroom noise meter: Open in Hub shows it on the teacher's own screen, never handed out)
+    const inHub = !!(c.gameId && x) && (!!c.quiet || !(c.noHand && !c.live && !c.liveGameId));
+    const hub = inHub ? CAS.hubMenuHtml(key, c.quiet ? { kind: 'game', id: c.id, screen: true, turn: x.id } : { kind: 'game', id: c.gameId, live: !!(c.live || c.liveGameId), liveId: c.liveGameId || '', noHand: liveOnly || !!c.noHand, turn: x.id }) : '';
+    // (no saved activity of the teacher's in a game assigned with one: Assign greyed, the reason under it, decided by the
+    // server when the card was built; docs/decisions.md "Chat: Assign greyed until an activity is made (2 Dec 2026)")
+    const why = c.assignable === false ? `oc-asgwhy-${x ? x.id : ''}-${c.id}` : '';
+    const asg = !liveOnly && x ? (why
+      ? `<button type="button" class="btn btn-sm" data-act="cardAssign" disabled aria-disabled="true" title="${esc(L('card.assignNeeds'))}" aria-describedby="${esc(why)}">${ic('🎒', 16)} ${esc(L('card.assign'))}</button>`
+      : `<button type="button" class="btn btn-sm" data-c="act" data-act="cardAssign" data-turn="${esc(x.id)}" data-v="${esc(`${c.id} ${PAGE.classId || ''}`.trim())}">${ic('🎒', 16)} ${esc(L('card.assign'))}</button>`) : '';
+    const whyHtml = why && asg ? `<p class="oc-asgwhy" id="${esc(why)}">${esc(L('card.assignNeeds'))}</p>` : '';
+    const open = inHub ? CAS.hubBtnHtml(key) : c.gameId && x ? '' : link(`${c.host}${PAGE.classId ? `&class=${encodeURIComponent(PAGE.classId)}` : ''}`, L('card.host'));
+    return `<div class="oc-card oc-gcard"><img src="${esc(c.cover)}" alt="" width="64" height="64" loading="lazy"><div class="oc-b"><h4>${esc(c.title)}</h4>${meta([t('js.companion.card.grade', { g: c.grades }), ...(c.standards || []).slice(0, 3), t('js.companion.card.minutes', { n: c.minutes }), c.liveGameId ? L('card.alsoLive') : c.live ? L('card.live') : ''])}<p>${esc(c.summary || '')}</p><div class="oc-acts">${link(c.play, L('card.play'), true)}${open}${asg}</div>${whyHtml}${hub}</div></div>`;
+  }
+  function cardHtml(c, x) {
+    if (c.kind === 'game') return gameCardHtml(c, x);
     if (c.kind === 'book') return `<div class="oc-card book">${c.cover ? `<img src="${esc(c.cover)}" alt="" width="54" height="68" loading="lazy">` : `<span class="oc-ico">${ic('📚', 32)}</span>`}<div class="oc-b"><h4>${esc(c.title)}</h4>${meta([t('js.companion.card.grade', { g: c.grade }), t('js.companion.pages', { n: c.pages })])}<div class="oc-acts">${link(c.read, L('card.read'), true)}${link(c.assign, L('card.assign'))}</div></div></div>`;
     return `<div class="oc-card"><span class="oc-ico">${ic(c.kind === 'lesson' ? '📝' : '🧮', 32)}</span><div class="oc-b"><h4>${esc(c.title)}</h4>${meta([L(c.kind === 'lesson' ? 'card.lessonKind' : 'card.genKind'), c.grades ? t('js.companion.card.grade', { g: c.grades }) : ''])}<div class="oc-acts">${link(c.href, L('card.open'), true)}</div></div></div>`;
   }
@@ -534,6 +571,10 @@ function start() {
     // Undone (a board Oomba made, taken off My boards again): no Open button for a board that is gone.
     if (undone) return `<div class="oc-made" data-made="${esc(m.kind)}"><h4>${ic(ico, 18)} <span dir="auto">${esc(m.title || '')}</span></h4></div>`;
     if (m.failed) return `<div class="oc-made oc-made-no" role="note"><p>${ic('⚠️', 16)} ${esc(L(`made.no.${m.kind}`))}</p></div>`;
+    // A reading fluency passage Oomba wrote (services/companion-fluency.js): its word count and the level measured from
+    // its text (an estimate), a short preview, Open in Reading fluency (that passage picked) and Edit. No Assign: the
+    // teacher runs the check. Private: saved to their own passages.
+    if (m.kind === 'passage') return `<div class="oc-made" data-made="passage"><h4>${ic('📖', 18)} <span dir="auto">${esc(m.title || '')}</span></h4><p class="oc-hsub">${ic('✓', 14)} ${esc([m.wordsText, m.levelText].filter(Boolean).join(' · '))}</p>${m.offText ? `<p class="oc-note" data-off>${ic('⚠️', 14)} ${esc(m.offText)}</p>` : ''}<p class="oc-preview" dir="auto" lang="en">${esc(m.preview || '')}</p><p class="oc-note">${esc(L('made.passagePrivate'))}</p><div class="oc-acts"><a class="btn btn-sm btn-primary" href="${esc(m.href)}" data-oc-made="${esc(m.id)}">${esc(L('made.open.passage'))}</a><a class="btn btn-sm" href="${esc(m.editHref)}" data-oc-edit="${esc(m.id)}">${esc(L('made.passageEdit'))}</a></div></div>`;
     return `<div class="oc-made" data-made="${esc(m.kind)}"><h4>${ic(ico, 18)} <span dir="auto">${esc(m.title || '')}</span></h4><p class="oc-hsub">${ic('✓', 14)} ${esc(t(`js.companion.made.${m.kind}`, { n: m.n || 0 }))}</p><div class="oc-acts"><a class="btn btn-sm btn-primary" href="${esc(m.href)}" data-oc-made="${esc(m.id)}">${esc(L(`made.open.${m.kind}`))}</a></div></div>`;
   }
   /** A board or a lesson plan Oomba got ready (chat audit 7b): "Make the board ...?" with Make it and Not now. Nothing is made until Make
@@ -605,13 +646,15 @@ function start() {
   }
   // Assign from the chat (services/companion.js assignPlan): "Assign <what> to <class>?" with Assign and Not now. Nothing
   // is assigned until Assign; the change card after it is the assignment as saved, read back, with Undo.
-  const asgWho = (n, due) => [n ? t('js.companion.asg.some', { count: n }) : L('asg.all'), due ? t('js.companion.asg.due', { day: fmtDay(due) }) : ''].filter(Boolean).join(' · ');
-  const fmtDay = d => { const v = typeof d === 'number' ? new Date(d * 1000) : new Date(`${d}T12:00:00Z`); return Number.isFinite(v.getTime()) ? v.toLocaleDateString(document.documentElement.lang || undefined, { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }) : ''; };
+  // Assign from the chat (services/companion.js assignPlan, a Builder activity's Assign): the one Assign card
+  // (public/js/companion-assign.js): who gets it, a due day, Assign and Cancel. Nothing is assigned until Assign; the
+  // change card after it is the assignment as saved, read back, with Undo. Cancel takes the card away.
   function assignHtml(x, p) {
-    if (p.state !== 'open') return `<div class="oc-change oc-cls done"><p class="oc-state">${ic(p.state === 'assigned' ? '✓' : '➖', 16)} ${esc(L(p.state === 'assigned' ? 'asg.assigned' : 'asg.declined'))}</p></div>`;
-    return `<div class="oc-change oc-cls"><p>${ic(p.kind === 'book' ? '📚' : '🎮', 20)} <b dir="auto">${esc(t('js.companion.asg.ask', { title: p.title, class: p.className }))}</b></p><p class="oc-hsub">${esc(asgWho(p.students.length, p.due))}</p><div class="oc-acts"><button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="assign" data-turn="${esc(x.id)}">${ic('✓', 16)} ${esc(L('asg.assign'))}</button><button type="button" class="btn btn-sm" data-c="act" data-act="assignNo" data-turn="${esc(x.id)}">${esc(L('asg.notNow'))}</button></div></div>`;
+    if (p.state !== 'open') return `<div class="oc-change oc-cls done"><p class="oc-state">${ic(p.state === 'assigned' ? '✓' : '⚠️', 16)} ${esc(L(p.state === 'assigned' ? 'asg.assigned' : 'asg.declined'))}</p></div>`;
+    return CAS.cardHtml(x, { what: p.kind, title: p.title, classId: p.classId, className: p.className, students: p.students || [], due: p.due || '', classes: p.classes || [], share: !!p.share, bookOnly: p.kind === 'book' }, { act: 'assign', no: 'assignNo', pageClass: PAGE.classId || '' });
   }
-  const assignDoneHtml = x => `<p>${ic('🎒', 18)} <b dir="auto">${esc(t('js.companion.asg.done', { title: x.change.title, class: x.change.className }))}</b></p><p class="oc-hsub">${esc(asgWho(x.change.students, x.change.due))}</p>`;
+  /** An assign action's change card as the Assign card's done card shows it (its who and when). */
+  const asgDone = c => (c && c.done && c.done.to ? { ...c.done, due: c.done.due || null } : null);
   // Oomba does it (services/companion-actions/): any other teacher action is one card, dressed by the server in the
   // teacher's language with the names (for this page only): what will happen, a one-line warning for children's
   // accounts, deletes, students' screens or posts outside the site, and Do it / Not now. Add students has a box for the
@@ -624,10 +667,12 @@ function start() {
       const done = p.state === 'done';
       return `<div class="oc-change oc-cls done"><p class="oc-state">${ic(done ? '✓' : p.state === 'failed' ? '⚠️' : '➖', 16)} ${esc(L(`act.${done ? 'done' : p.state === 'failed' ? 'failed' : 'declined'}`))}</p>${p.why ? `<p class="oc-hsub">${esc(p.why)}</p>` : ''}</div>`;
     }
+    if (p.asg) return CAS.cardHtml(x, p.asg, { act: 'actionDo', no: 'actionNo', pageClass: PAGE.classId || '' });
+    if (p.form && p.form.kind === 'live') return CLV.cardHtml(x, { ...p, cancel: L('act.cancel') });
     const id = esc(x.id);
     const box = p.input === 'list' ? `<label class="oc-actin"><span>${esc(L('act.namesLabel'))}</span><textarea class="input" id="oc-act-${id}" rows="5" maxlength="2000" autocomplete="off" spellcheck="false" dir="auto">${esc(actDrafts.get(x.id) || '')}</textarea><small>${esc(L('act.namesHint'))}</small></label>`
       : p.input === 'one' ? `<label class="oc-actin"><span>${esc(L('act.nameLabel'))}</span><input class="input" id="oc-act-${id}" maxlength="60" autocomplete="off" dir="auto" value="${esc(actDrafts.has(x.id) ? actDrafts.get(x.id) : p.value || '')}"></label>` : '';
-    return `<div class="oc-change oc-cls oc-act"><p>${ic(ACT_ICON[p.action] || '✨', 20)} <b dir="auto">${esc(p.title)}</b></p>${(p.lines || []).map(l => `<p class="oc-hsub" dir="auto">${esc(l)}</p>`).join('')}${p.warn ? `<p class="oc-hsub oc-actwarn">${ic('⚠️', 14)} ${esc(p.warn)}</p>` : ''}${p.undoable ? '' : `<p class="oc-hsub">${esc(L('act.noUndo'))}</p>`}${box}<div class="oc-acts"><button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="actionDo" data-turn="${id}">${ic('✓', 16)} ${esc(L('act.do'))}</button><button type="button" class="btn btn-sm" data-c="act" data-act="actionNo" data-turn="${id}">${esc(L('act.notNow'))}</button></div></div>`;
+    return `<div class="oc-change oc-cls oc-act"><p>${ic(ACT_ICON[p.action] || '✨', 20)} <b dir="auto">${esc(p.title)}</b></p>${(p.lines || []).map(l => `<p class="oc-hsub" dir="auto">${esc(l)}</p>`).join('')}${p.warn ? `<p class="oc-hsub oc-actwarn">${ic('⚠️', 14)} ${esc(p.warn)}</p>` : ''}${p.undoable ? '' : `<p class="oc-hsub">${esc(L('act.noUndo'))}</p>`}${box}<div class="oc-acts"><button type="button" class="btn btn-sm btn-primary" data-c="act" data-act="actionDo" data-turn="${id}">${ic('✓', 16)} ${esc(L('act.do'))}</button><button type="button" class="btn btn-sm" data-c="act" data-act="actionNo" data-turn="${id}">${esc(L('act.cancel'))}</button></div></div>`;
   }
   const actionDoneHtml = x => { const c = x.change, [first, ...rest] = c.lines || []; return `<p>${ic(ACT_ICON[c.id] || '✓', 18)} <b dir="auto">${esc(first || L('act.done'))}</b></p>${rest.map(l => `<p class="oc-hsub" dir="auto">${esc(l)}</p>`).join('')}${(c.links || []).length ? `<div class="oc-acts">${c.links.map(k => `<a class="btn btn-sm${k.primary ? ' btn-primary' : ''} oc-open" href="${esc(k.href)}">${esc(k.label)}</a>`).join('')}</div>` : ''}`; };
   // Beside its Undo: Open its dashboard (Go there, so the panel opens there too; a plain link once used).
@@ -783,8 +828,14 @@ function start() {
       if (!v || !v.trim()) return null;
       btn.dataset.v = v.trim().slice(0, 60);
     }
-    // An action card's box (Add students: the names; a join request: the name for the class list) goes with the tap only.
-    if (act === 'actionDo' && btn) {
+    // The Assign card: who and when go with the tap (public/js/companion-assign.js); a card not filled in says what's missing.
+    if ((act === 'assign' || (act === 'actionDo' && turn.note && turn.note.action && turn.note.action.asg)) && btn) {
+      const v = CAS.tapValue(turn.id);
+      if (v && typeof v === 'object') { if (!CAS.cardErr(turn.id, v.why)) chat.showErr(v.why); return null; }
+      btn.dataset.v = v;
+    } else if (act === 'actionDo' && btn && turn.note && turn.note.action && turn.note.action.form) {
+      btn.dataset.v = CLV.tapValue(turn.id, turn.note.action.form);
+    } else if (act === 'actionDo' && btn) {
       const box = document.getElementById(`oc-act-${turn.id}`), p = turn.note && turn.note.action;
       if (box && p && p.input === 'list' && !box.value.trim()) { box.focus(); chat.showErr(L('act.namesFirst')); return null; }
       btn.dataset.v = box ? box.value.slice(0, 2000) : '';
@@ -805,7 +856,7 @@ function start() {
     }
     if (act === 'rebrief') { const box = $('oc-in'); box.value = L('hand.changeText'); box.dispatchEvent(new Event('input')); box.focus(); return null; }
     try {
-      const r = await api('/api/companion/chat/act', { method: 'POST', body: { turnId: turn.id, act, ...(act === 'pick' && btn ? { pick: btn.dataset.v } : {}), ...((act === 'askPick' || act === 'actionDo' || act === 'jobRetry' || /^(book|plan|follow)[A-Z]/.test(act)) && btn && btn.dataset.v !== undefined ? { value: btn.dataset.v } : {}) } });
+      const r = await api('/api/companion/chat/act', { method: 'POST', body: { turnId: turn.id, act, ...(act === 'pick' && btn ? { pick: btn.dataset.v } : {}), ...((act === 'askPick' || act === 'actionDo' || act === 'hostLiveCard' || act === 'assign' || act === 'cardAssign' || act === 'jobRetry' || /^(book|plan|follow)[A-Z]/.test(act)) && btn && btn.dataset.v !== undefined ? { value: btn.dataset.v } : {}) } });
       if (act === 'bookStart' && r.chat) { chat.took(r.chat); return null; }
       // A book deleted from the chat: its card on this page goes; on its own page, back to the books.
       if (act === 'bookDelete' && turn.note && turn.note.bookDelete) {
@@ -828,7 +879,7 @@ function start() {
         return null;
       }
       return r;
-    } catch (e) { chat.showErr(e.message); return null; }
+    } catch (e) { if (!((act === 'assign' || act === 'actionDo') && (CAS.cardErr(turn.id, e.message) || CLV.cardErr(turn.id, e.message)))) chat.showErr(e.message); return null; }
   }
   const handoffText = h => [h.title, h.brief, ...(h.facts || []).map(f => `${L(`hand.${f.k}`)}: ${f.v}`), h.grade ? `${L('hand.grade')}: ${h.grade}` : ''].filter(Boolean).join('\n');
   // A hand-out or a Take back from the chat: the Hub's board and its Assigned drawer follow (public/js/homeroom.js listens:
@@ -839,6 +890,19 @@ function start() {
     const d = c.done || {};
     document.dispatchEvent(new CustomEvent('oomba:handouts', { detail: { classId: d.classId || '', action: c.id, ...(d.to ? { to: d.to } : {}) } }));
   }
+  // A live activity opened from the chat: on that class's Hub the host room opens at once in the Hub's live layer and the
+  // chat minimizes (public/js/homeroom.js listens; the staging recheck, 1 Dec 2026). Open it in the Hub does the same
+  // there, and on another page opens the Hub with ?live=room (the host room; the chat waits minimized).
+  function afterLive(c) {
+    if (!c || c.kind !== 'action' || c.id !== 'hostLive' || !c.done) return;
+    document.dispatchEvent(new CustomEvent('oomba:live', { detail: { classId: c.done.classId || '' } }));
+  }
+  document.addEventListener('click', e => {
+    const a = e.target.closest && e.target.closest('#oc a[href*="/hub?live=room"]'); if (!a || e.button > 0 || e.metaKey || e.ctrlKey) return;
+    const m = /\/class\/([^/]+)\/hub/.exec(a.getAttribute('href') || ''), here = m && pageNow().type === 'homeroom' && pageNow().classId === decodeURIComponent(m[1]);
+    if (here) { e.preventDefault(); document.dispatchEvent(new CustomEvent('oomba:live', { detail: { classId: pageNow().classId } })); return; }
+    store.set('oc:companion', 'min');
+  }, true);
   function afterDash(c) {
     if (!dash || c.classId !== PAGE.classId) return;
     store.set('oc-hl', JSON.stringify(c.ids || []));
@@ -916,7 +980,8 @@ function start() {
     return `${warn}<p class="oc-ch-h"><b>${esc(l.title)}</b></p><ul class="oc-ch-list">${l.items.map(s => `<li>${esc(s)}</li>`).join('')}</ul>`;
   }
   // Open the book: the chat steps aside (minimized) so the book is what shows (the owner, 24 Nov 2026).
-  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('#oc a[href^="/library/make/"]'); if (a) { store.set('oc:companion', 'min'); if (ref.chat) ref.chat.setMode('min', { user: true }); } }, true);
+  // (so does a reading fluency passage's Open in Reading fluency or Edit: the passage is what shows)
+  document.addEventListener('click', e => { const a = e.target.closest && e.target.closest('#oc a[href^="/library/make/"], #oc .oc-made[data-made="passage"] a'); if (a) { store.set('oc:companion', 'min'); if (ref.chat) ref.chat.setMode('min', { user: true }); } }, true);
   const openBookHtml = x => (PAGE && pageNow().type === 'book' && pageNow().bookId === x.change.bookId ? '' : `<a class="btn btn-sm btn-primary oc-open" href="/library/make/${encodeURIComponent(x.change.bookId)}">${ic('📖', 16)} ${esc(L('book.open'))}</a>`);
   /** Make a book: the first card in this panel (the library's button, and /read?make=1 after /library/make?new=1). */
   async function makeBook() {

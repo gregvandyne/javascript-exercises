@@ -22,6 +22,7 @@ const { startSession, getUser, createUser } = await import('../../server/auth.js
 const S = await import('../../server/services/schools.js');
 const H = await import('../../server/services/homeroom.js');
 const HO = await import('../../server/services/homeroom-handouts.js');
+const AT = await import('../../server/services/homeroom-attendance.js');
 const { TASKS, isPractice, idOf, variation } = await import('../../public/js/manip-tasks.js');
 const { sigOf } = await import('../../public/js/manip-task-kit.js');
 const { answer, fit, wait } = await import('./_manip-flow/common.js');
@@ -32,6 +33,9 @@ const HELPERS = path.join(import.meta.dirname, '_manip-flow');
 const SLUGS = (process.env.MANIP_FLOW_TOOLS || '').split(',').map(s => s.trim()).filter(Boolean);
 const tools = (SLUGS.length ? SLUGS : Object.keys(TASKS).filter(s => fs.existsSync(path.join(HELPERS, `${s}.js`)))).filter(s => (TASKS[s] || []).some(isPractice));
 const SHOTS = process.env.MANIP_FLOW_SHOTS || '';
+// The page picks each solo question's seed at random (kit nextSeed); a failure names it ("<task id> seed 614397").
+// MANIP_FLOW_SEED=<task id>=<seed>[,...] replays one: the first question of that task gets that seed.
+const FORCE = Object.fromEntries((process.env.MANIP_FLOW_SEED || '').split(',').map(s => s.trim().split('=')).filter(([k, s]) => k && +s > 0).map(([k, s]) => [k, +s]));
 const shot = (page, name) => (SHOTS ? page.screenshot({ path: `${SHOTS}/${name}.png` }) : null);
 
 let pw = null; try { pw = await import('playwright'); } catch { try { pw = await import('playwright-core'); } catch { /* not installed */ } }
@@ -61,6 +65,16 @@ test.after(async () => { if (browser) await browser.close(); if (server) { serve
 async function open(who, p, viewport, touch = false) {
   const ctx = await browser.newContext({ viewport, deviceScaleFactor: 1, hasTouch: touch });
   const [name, value] = cookieOf(who.id).split('='); await ctx.addCookies([{ name, value, url: BASE }]);
+  if (Object.keys(FORCE).length) {
+    await ctx.addInitScript(force => {
+      const r = Math.random, used = new Set();
+      Math.random = () => {
+        const id = decodeURIComponent(location.hash).replace(/^#practice\//, '');
+        if (force[id] && !used.has(id) && /nextSeed/.test(new Error().stack)) { used.add(id); return (force[id] - 0.5) / 999999; }
+        return r();
+      };
+    }, FORCE);
+  }
   const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
   await page.goto(BASE + p);
   return { ctx, page, errors };
@@ -80,13 +94,24 @@ async function solve(ui, helper, v, { wrong = false } = {}) {
   if (!wrong) await helper.build(ui, v);
   await answer(ui, v, { wrong });
   await ui.scope.locator('[data-pp="check"]').click();
-  await ui.scope.locator('.mp-probok, .mp-probno').first().waitFor({ timeout: 10000 });
+  try { await ui.scope.locator('.mp-probok, .mp-probno').first().waitFor({ timeout: 10000 }); } catch {
+    throw new Error(`${v.id} seed ${v.seed}: no answer to Check in 10 s | ${v.prompt}`);
+  }
   const said = await ui.scope.locator('.mp-probsay').textContent();
   if (!wrong && !(await ui.scope.locator('.mp-probok').count())) {
     const kinds = await ui.scope.locator('#mp-content .mp-piece').evaluateAll(l => l.map(e => e.dataset.kind).join(','));
     throw new Error(`${v.id} seed ${v.seed}: not right: ${said} | ${v.prompt} | pieces: ${kinds}`);
   }
   assert.ok(await ui.scope.locator(wrong ? '.mp-probno' : '.mp-probok').count(), `${v.id}: ${said}`);
+}
+/** After a wrong Check: build it and answer it right, Check: Correct (else an error naming the task and its seed). */
+async function again(ui, helper, v) {
+  await ui.scope.locator('[data-pp="check"]').waitFor();
+  await helper.build(ui, v); await answer(ui, v);
+  await ui.scope.locator('[data-pp="check"]').click();
+  try { await ui.scope.locator('.mp-probok').waitFor({ timeout: 10000 }); } catch {
+    throw new Error(`${v.id} seed ${v.seed}: not right after a wrong try: ${await ui.scope.locator('.mp-probsay').textContent()} | ${v.prompt}`);
+  }
 }
 const results = [];
 
@@ -123,10 +148,7 @@ for (const slug of tools) {
       assert.ok(await s.page.locator('.mp-probhints li').count() >= 1, `${id}: a hint after a wrong check`);
       if (SHOTS && i === 0) await shot(s.page, `${slug}-notyet-1366`);
       // and right after all: Correct
-      await s.page.locator('[data-pp="check"]').waitFor();
-      await helper.build(ui, v); await answer(ui, v);
-      await s.page.click('[data-pp="check"]');
-      await s.page.locator('.mp-probok').waitFor({ timeout: 10000 });
+      await again(ui, helper, v);
       // Back to tasks
       await s.page.click('.mp-probside [data-pp="back"]');
       await s.page.waitForSelector('.mp-tlist');
@@ -161,12 +183,19 @@ for (const slug of tools) {
     if (skip) return t.skip(skip);
     const kid = kids[1], picks = list.slice(0, 5).map(x => idOf(slug, x));
     H.setLive(teacher, cls, 'start');
+    // in the room (marked Here): look shows only the screen of a student in the room or who said Allow
+    // (services/homeroom-watch.js seeOf; docs/decisions.md "Hub privacy: aides, notebooks, watching")
+    assert.ok(AT.mark(teacher, cls, kid.id, 'present').ok);
     const r = HO.handOutTask(teacher, cls, { tasks: picks, count: 1, to: { kind: 'desk', id: kid.id }, grade: 'score' });
     assert.ok(r.ok, r.code);
+    // pass or fail, the set goes and the room ends: a set left unfinished would lock the next tool's ("Finish the ones
+    // before it first") and fail every test after this one
+    const opened = [];
+    t.after(async () => { H.setLive(teacher, cls, 'end'); HO.removeHandout(teacher, cls, r.classLesson.id); for (const x of opened) await x.ctx.close().catch(() => {}); });
     assert.equal(r.n, 5);
-    const T = await open(teacher, `/class/${cls.id}/hub`, LAPTOP);
+    const T = await open(teacher, `/class/${cls.id}/hub`, LAPTOP); opened.push(T);
     await T.page.waitForSelector('.hr-desk[data-sid]');
-    const D = await open(kid, `/class/${cls.id}/desk`, TABLET, true);
+    const D = await open(kid, `/class/${cls.id}/desk`, TABLET, true); opened.push(D);
     await D.page.click(`.hd-card:has-text("${r.title}")`);
     await D.page.waitForSelector('.hr-playframe');
     const f = D.page.frameLocator('.hr-playframe'), ui = { scope: f, page: D.page };
@@ -177,7 +206,7 @@ for (const slug of tools) {
     await solve(ui, helper, v, { wrong: true });
     assert.ok(await f.locator('.mp-probhints li').count() >= 1);
     if (SHOTS) await shot(D.page, `${slug}-hr-desk-notyet-820`);
-    await helper.build(ui, v); await answer(ui, v); await f.locator('[data-pp="check"]').click(); await f.locator('.mp-probok').waitFor();
+    await again(ui, helper, v);
     // the teacher's board: the student's board and the problem, live in look
     await T.page.click(`.hr-desk[data-sid="${kid.id}"]`, { position: { x: 40, y: 30 } });
     await T.page.waitForSelector('.hr-lkscreen[data-kind="tool"] .hr-sprob', { timeout: 30000 });
@@ -212,9 +241,6 @@ for (const slug of tools) {
     await T.page.waitForTimeout(700);
     if (SHOTS) await shot(T.page, `${slug}-hr-teacher-score-1366`);
     for (const x of [T, D]) assert.deepEqual(x.errors, []);
-    H.setLive(teacher, cls, 'end');
-    HO.removeHandout(teacher, cls, r.classLesson.id);
-    for (const x of [T, D]) await x.ctx.close();
   });
 }
 test('teachers: the task list with notes, Preview and Assign (the dialog), and a task handed out from Homeroom\'s catalog', { timeout: 280000 }, async t => {

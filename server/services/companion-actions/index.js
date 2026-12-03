@@ -8,7 +8,7 @@
 //   back), so a card is shown only for something that would work. A refusal is plain words that end "Nothing was changed."
 // - The card (note.action) says what will happen in the teacher's language, with a one-line warning for a change that
 //   makes children's accounts, deletes or takes something away, reaches students' screens or posts outside the site, and
-//   Do it / Not now. Only Do it (act 'actionDo', services/companion.js actionAct) changes anything: tryAction() checks it
+//   Do it / Cancel (Cancel takes the card out of the chat: services/companion.js cancelCard). Only Do it (act 'actionDo', services/companion.js actionAct) changes anything: tryAction() checks it
 //   again in a dry run with what the teacher typed on the card, runAction() calls the SAME service as the page's route in
 //   the engine's transaction and reads it back (verify), with Undo (undoAction) where the action has one.
 // - Privacy: students' names never go to the AI. New names are typed on the card and sent with the tap only; existing
@@ -24,6 +24,8 @@
 //     input?: 'list'|'one'              a box on the card (the teacher's typed words, sent with Do it as value)
 //     undoable: bool, label (one line for the AI), params (JSON-schema properties for doAction's params),
 //     dry?: false                       no dry run (state kept in memory, like a live room): check(u, data) -> why | ''
+//     tap?(u, data, value) -> code | ''  (dry: false) the tap's answers checked on Do it ('liveSetup': the card stays open)
+//     view's form?                      a card that asks its own questions (the live setup: public/js/companion-live.js)
 //     sample?: string                   the value its dry run before the card gets (input actions)
 //     plan(u, ctx, params) -> { data, ai } | { ask } | { error }      data: kept on the card; ai: what the AI is told
 //     view(u, data, t) -> { title, lines, value? }                     the open card (page only)
@@ -72,7 +74,7 @@ export const actionIds = () => Object.keys(registry);
 /** The doAction tool's description: one line per action. */
 export function toolDescription() {
   const lines = actionIds().map(id => { const a = registry[id]; return `- ${id} (${Object.keys(a.params).join(', ')}): ${a.label}`; });
-  return `Do a teacher action for the teacher, after they tap Do it on a card. Nothing changes until then: the app checks it first (the same rules as the page), and the card says what will happen. One action per answer. Students are only ever placeholders like [student 1]; never pass, ask for or guess a name. Actions:\n${lines.join('\n')}`;
+  return `Do a teacher action for the teacher, after they tap Do it on a card. Nothing changes until then: the app checks it first (the same rules as the page), and the card says what will happen; Cancel takes the card away. An assign action (assignLesson, assignWorksheet, assignBoard) is the Assign card: the teacher picks who gets it and the due day on the card. One action per answer. Students are only ever placeholders like [student 1]; never pass, ask for or guess a name. Actions:\n${lines.join('\n')}`;
 }
 export function toolSchema() {
   const props = {};
@@ -101,7 +103,11 @@ export function cardView(u, p, t) {
   const a = registry[p.action]; if (!a) return null;
   let v = { title: '', lines: [] };
   try { if (p.state === 'open') v = a.view(u, p.data, t); } catch { v = { title: '', lines: [] }; }
-  return { id: p.id, action: p.action, state: p.state, risk: p.risk, title: v.title, lines: v.lines || [], ...(v.value !== undefined ? { value: v.value } : {}),
+  // An assign action's card is the Assign card (public/js/companion.js asgHtml): what it is, for which class, who and
+  // when the AI asked for (ids and a day only), and the class menu's classes.
+  let asg = null;
+  try { if (p.state === 'open' && a.target && a.asg) asg = { ...a.asg(u, p.data, t), classId: p.data.classId, className: (S.getClass(p.data.classId) || {}).name || '', students: p.data.students || [], due: p.data.due || '', classes: p.classes || [] }; } catch { asg = null; }
+  return { id: p.id, action: p.action, state: p.state, risk: p.risk, title: v.title, lines: v.lines || [], ...(asg ? { asg } : {}), ...(v.value !== undefined ? { value: v.value } : {}), ...(v.form ? { form: v.form } : {}),
     ...(a.warn && p.risk !== 'normal' ? { warn: t(`js.companion.act.${a.area}.warn.${a.warn}`) } : {}), ...(a.input ? { input: a.input } : {}), undoable: !!a.undoable,
     ...(p.why ? { why: t(`js.companion.act.why.${p.why}`, { count: p.count || 0 }) } : {}) };
 }
@@ -116,7 +122,13 @@ export const WHY = Object.freeze(['needText', 'tooMany', 'sameNames', 'other']);
 /** Do it, checked first in a dry run with the teacher's typed words. -> { ok } | { fail: why, count? } */
 export function tryAction(u, p, value) {
   const a = registry[p.action]; if (!a) return { fail: 'other' };
-  if (a.dry === false) return a.check && a.check(u, p.data) ? { fail: 'other' } : { ok: true };
+  if (a.dry === false) {
+    if (a.check && a.check(u, p.data)) return { fail: 'other' };
+    // (a card that asks its own questions, the live setup: the tap's answers checked against its menu; a bad one leaves
+    // the card open and says what is missing)
+    const bad = a.tap ? a.tap(u, p.data, value) : '';
+    return bad ? { fail: bad === 'liveSetup' ? 'liveSetup' : 'other' } : { ok: true };
+  }
   const r = VC.dryRun(() => a.run(u, p.data, value, { dry: true }));
   if (r && r.ok) return { ok: true };
   return { fail: WHY.includes(r && r.code) ? r.code : 'other', count: (r && r.count) || 0 };
@@ -128,6 +140,15 @@ export function runAction(u, p, value, sent) {
   if (!r || !r.ok) return { code: r && r.code === 'notFound' ? 'notFound' : 'error', verify: { ok: false, landed: 0, notLanded: [{ code: 'gone' }] } };
   if (!r.landed) return { code: 'error', verify: { ok: false, landed: 0, notLanded: [{ code: 'other' }] } };
   return { verify: { ok: true, landed: 1, notLanded: [] }, change: { kind: 'action', id: a.id, done: r.done }, ...(r.undo && a.undo ? { undo: { kind: 'action', id: a.id, ...r.undo } } : {}) };
+}
+/** Is this an assign action whose card is the chat's one Assign card (target: who and when come with the tap,
+ *  services/companion-assign.js)? */
+export const isTarget = p => !!(p && registry[p.action] && registry[p.action].target);
+/** An assign action's tap checked in a dry run as it would run. -> { ok } | { ok: false, code } (the service's own code) */
+export function tryRun(u, p) {
+  const a = registry[p.action]; if (!a) return { ok: false, code: 'other' };
+  const r = VC.dryRun(() => a.run(u, p.data, '', { dry: true }));
+  return r && r.ok ? { ok: true } : { ok: false, code: (r && r.code) || 'other' };
 }
 /** Does this card's action reach outside the site (send())? */
 export const sends = p => !!(p && registry[p.action] && registry[p.action].send);

@@ -8,10 +8,9 @@
 // teacher's story is shared when they say so. A kid's story asks first (share 'pending'): a grown-up linked to the
 // kid's account (family) or a teacher of one of the kid's classes (or their school's admin) says yes, and only then can
 // anyone else see it. They can see the pending story to decide. Nothing is listed publicly in this first version.
-import fs from 'node:fs';
-import path from 'node:path';
 import { q, tx, now, uid, today, audit } from '../db.js';
 import { config } from '../config.js';
+import * as blob from './blobstore.js';
 import { isGrownup, getUser } from '../auth.js';
 import * as F from './family.js';
 import { isStaff, isPlatformAdmin, canManageStudent } from './schools.js';
@@ -37,7 +36,10 @@ export const STALE_MS = 10 * 60e3;
 /** Failure codes the page explains (stories.error.<code>); anything else shows as 'other'. */
 export const ERRORS = ['aiOff', 'refused', 'unsafe', 'invalid', 'aiFailed', 'voice', 'render', 'assemble', 'stalled', 'other'];
 
-export const storyDir = id => path.join(config.dataDir, 'stories', String(id).replace(/[^A-Za-z0-9_-]/g, ''));
+// A story's files (the video, its poster and captions, kept scene clips) are in the blobstore under storyPrefix
+// (services/blobstore.js): made with ffmpeg in a temporary folder, then put there, served and deleted through it
+// (server/stories/files.js; docs/decisions.md "Zero-downtime deploys: every file through the blobstore").
+export const storyPrefix = id => `stories/${blob.part(id)}`;
 export const get = id => (id ? q.get('SELECT * FROM stories WHERE id=?', String(id)) || null : null);
 const parse = (s, d) => { try { return JSON.parse(s); } catch { return d; } };
 export const scriptOf = s => (s && s.script ? parse(s.script, null) : null);
@@ -148,7 +150,7 @@ export function remove(u, s) {
   if (!s || (s.owner_id !== u.id && !isPlatformAdmin(u))) return false;
   if (ACTIVE.includes(s.status) || s.remake_status === 'working') return false;   // the worker is on it: wait until it is done or failed
   q.run('DELETE FROM stories WHERE id=?', s.id);
-  try { fs.rmSync(storyDir(s.id), { recursive: true, force: true }); } catch { /* already gone */ }
+  blob.discardPrefix(storyPrefix(s.id));
   return true;
 }
 

@@ -11,3 +11,6 @@ secrets.env
 session-secret*.txt
 oomba-data-*.tgz
 __pycache__/
+
+# The reading fluency speech model and runtime: fetched and checked at build time (scripts/fetch-asr-assets.js), never committed
+public/vendor/asr/

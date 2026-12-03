@@ -1,7 +1,7 @@
 // Bar Models in the run-through (tests/unit/manip-task-flow-browser.test.js): the variation's solution built the way a
 // student would: a part tapped to select its bar, Add a part for the parts a task asks for, then each part's value
 // typed into its number (Enter finishes it, like the commit after typing).
-import { wait, palette, fit } from './common.js';
+import { wait, palette, fit, tapIn } from './common.js';
 
 const bars = b => b.objects.find(o => o.k === 'bar-models').st.bars;
 const seg = (ui, i, j) => ui.scope.locator(`#mp-content .mp-seg[data-bar="${i}"][data-seg="${j}"]`);
@@ -13,7 +13,7 @@ export async function build(ui, v) {
       // tap the part's edge (not its name or number) to select it: Add a part then goes on its bar
       await fit(ui);   // (the bar model grows as parts are added: everything on screen first)
       const box = await seg(ui, i, 0).boundingBox();
-      await ui.page.mouse.click(box.x + 6, box.y + box.height - 4); await wait(ui, 120);
+      await tapIn(ui, seg(ui, i, 0), 6 / box.width, (box.height - 4) / box.height); await wait(ui, 120);
       for (let k = n0; k < bar.segs.length; k++) { await palette(ui, 'Add a part').click(); await wait(ui, 120); }
     }
     for (const [j, s] of bar.segs.entries()) {

@@ -227,13 +227,15 @@ The owner of a finished story gets **Edit story** (`/stories/:id/edit`):
   `<current_story>` and the note as `<change_request>` and sends a whole new script, checked like any other.
 
 **The old video keeps playing.** A change is a small job of its own on the finished row (`remake_status`: queued ▶
-working ▶ done, or failed), so the story stays `done` (and shared) while the new version is built in `<story>/next`.
-Only when it is complete are its files moved over the old ones (the video last) and the row updated (`version` + 1;
+working ▶ done, or failed), so the story stays `done` (and shared) while the new version is built in a temporary
+folder. Only when it is complete are its files put over the old ones through the blobstore (`server/stories/files.js`,
+the video last) and the row updated (`version` + 1;
 file URLs carry `?v=<version>`). A failure leaves the old video exactly as it was; the owner can try again or keep the
 old one. The worker takes new stories and changes oldest first; a worker that stops puts a change back in line (three
 tries, then `stalled`).
 
-**Only what changed is made again** (`stories/remake.js`). Every rendered scene clip is kept in `<story>/clips/` under a
+**Only what changed is made again** (`stories/remake.js`). Every rendered scene clip is kept in `stories/<id>/clips/` (in
+the blobstore: fetched into the work folder before a build, new ones put back after it, even when a later stage fails) under a
 key of its pictures (set, time, props, characters with action and place, camera, seed, render size) — not its length,
 which follows the narration. Before rendering, the pipeline looks each scene's key up and renders only the missing ones:
 

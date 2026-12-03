@@ -18,7 +18,11 @@ async function shaped(ui, v) {
     const before = new Set(await ids(ui));
     await palette(ui, `Add ${LABEL[p.kind]}`).click(); await wait(ui, 80);
     const id = (await ids(ui)).find(x => !before.has(x)), el = byId(ui, id);
-    for (let i = 0; i < Math.round((+p.rot || 0) / 30); i++) await wheelDo(ui, el, 'rotate');
+    // turned beside the hexagon in the middle of the board (a new block can land low, under the desk's "Your teacher
+    // can see your screen" in Homeroom, and its wheel with it), then dragged to its place
+    const turns = Math.round((+p.rot || 0) / 30);
+    if (turns) { await center(ui); const h = await hubEl.boundingBox(); await dragPt(ui, el, h.x + h.width / 2, h.y - h.height * 0.9); }
+    for (let i = 0; i < turns; i++) await wheelDo(ui, el, 'rotate');
     await center(ui);
     const b = await hubEl.boundingBox(), k = b.width / hub.w;
     await dragPt(ui, el, b.x + (p.x + p.w / 2 - hub.x) * k, b.y + (p.y + p.h / 2 - hub.y) * k);

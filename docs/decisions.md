@@ -16246,7 +16246,8 @@ like Crossword.
   copies one to change it, save it and assign it; every set passes `cleanFlashItems` as it is (tested).
 - **Words.** Site keys (`learn.games.flashcards`, `play.printFlash.*`, `flash.results.*`) in all 12 translated locales.
   The game's own words are English only for now (the other languages fall back to English); the seed JSON's description
-  is in every language. AI voices read only its cheers (`services/tts-lines.js`); cards are read on the device's voice.
+  is in every language. AI voices read only its cheers (`services/tts-lines.js`); cards are read on the device's voice
+  (until "Flashcards: AI voices for cards (3 Dec 2026)").
 - Tests: `tests/unit/flashcards.test.js` (the core: paste, the typed check, mastery, options, a test, a match deal; the
   cleaner, the library, `flashAs`; the routes: save, rename, copy, the Assign page, a student's frame; AI cards: the
   prompt and the route; card progress and the teacher's page; printing; the SDK and play page; the page and its
@@ -19347,7 +19348,8 @@ unlabeled icons, End class was hidden in the ⋯ menu, the left panel was crampe
   columns, Reading, Class flow, Board tools); Plan is the plan pill's old menu (parts, Start, +5 min, Next, Finish class,
   the week strip); Groups is the groups sheet; Seats is Arrange seats (Done closes it); Today is Today at a glance (with
   Needs a look's count on the rail button); Supports lists every student's supports and opens their desk's menu. An
-  aide's rail: Plan, Today, Supports, read only as before.
+  aide's rail: Plan, Today, Supports, read only as before. (Since 2 Dec 2026 a teacher's rail has Board tools in
+  Supports' place, and Supports opens from the foot of Today: "Hub: Board tools on the rail, Supports in Today".)
 - **Dock** (Zoom or Teams style, `role="toolbar"`, floating at the board's foot): while live, Hands (count, yellow when
   hands are up), Pause screens, Bring to me / Back to desks, Look (a picker of students at their desks; the look and its
   indicator are the desk tap's), Projector, More, a divider and a red End class (same question and Finish class flow).
@@ -19748,3 +19750,1566 @@ From the auditor's second recheck of #799 on staging:
   wider (no word broken inside, no sideways scroll, 44px row buttons, room for the title) on the folder, My library,
   Assigned to and Find Oomba activities, and My library's group (equal centres and heights, centred; under the text on
   a phone). Chat guidance: unchanged (the chat says nothing about how a row is laid out).
+
+## Hub: the Lessons drawer is search only (1 Dec)
+
+- **The owner: remove every filter button from the Hub's Activities drawer and keep only the search box.** Gone: the
+  category chips (All, Recent, Activities, each subject, Live activities, Teaching tools, Grammar Lab, My activities,
+  Lesson plans) and the "Any grade" menu. Kept: the search box, Select, Hand out to (Whole class and the groups) and the
+  "Tap an activity, then a desk..." hint. With nothing searched the drawer is what All was: the parts under their
+  headers (Activities, Live activities, Teaching tools, Grammar Lab, My library, Activities and lesson plans), each its
+  first four with See all, the recently handed out first.
+- **The search reaches everything the filters did**, on the same data (routes/homeroom.js catalogHtml puts the words of
+  each kind, in English and the page's language, on the catalog as data-ckw; public/js/homeroom-catalog.js parseQuery
+  and wordFits match). A card fits when every word of the query fits (AND). A word fits when it is in the card's title
+  (and its data-q: subject, tool category, practice standard), or in the words of its kind (activity, live, teaching
+  tools / tool / manipulatives, practice, grammar, my / mine, lesson plan), its subject ("math", "words", "maps",
+  "typing", "thinking", and their names on the page) or "recent" when it was handed out lately. A grade said as "grade
+  3", "gr 3", "g3", "3rd", "3rd grade", "grade k", "kindergarten", the page's own "Grade {n}" ("3 年生", "Grado 3"), or
+  a bare number up to 12, fits a card whose grade range covers it (or whose title says it); a card with no grades does
+  not fit a grade. A short Latin word (1 or 2 letters) has to start a word ("my" finds My activities, not "dummy").
+- **The placeholder** is "Search by name, subject or grade" (short enough to fit the drawer and the phone's sheet in
+  every language: hub-search-browser.test.js measures it); Select sits under the search box. A search that finds
+  nothing says what to try: a name, a subject like Math, a grade like Grade 3, or live, tools, my or lesson plan.
+- The chat: the prompt's Hub paragraph and a new how-to, hub-handout, describe the search-only drawer.
+
+## Hub: My library lists everything (1 Dec)
+
+- **The owner: the Activities drawer's My library showed only Builder activities**, while the teacher's saved
+  Manipulatives boards ("How Many Beads?" on Rekenreks, Place Value Disks, Two-Color Counters) were in Teaching tools,
+  My library. The drawer's My library (services/homeroom-library.js hubLibrary) now reads the same source as that tab
+  (services/my-library.js libraryOf) for every kind the Hub can use: Builder activities, sets, lesson plans of the
+  class's school, quiz sets, saved Manipulatives boards, and Figures worksheets and tests (books and rubrics stay out;
+  so do colleagues' read-only things). Each card has the library's own kind line and icon ("Board · Rekenreks"), newest
+  first, its first four with See all as every part.
+- **Tapping**: activities, sets and lesson plans hand out as before; a quiz set ready to host is hosted live with the
+  class (as under Live activities), else it opens its page. The Hub has no hand-out of a saved board (it hands out a
+  tool's live room, under Teaching tools), so a board's card is Open, to /manipulatives#board/<id>; it carries
+  data-board and data-tool for a later "Start on my board" beside Open. A worksheet's card opens the worksheet.
+- **The search** finds them by title, the board's tool ("rekenrek", "counters"), and kind words ("board", "worksheet",
+  "test", "quiz", "set", "my"), in English and the page's language (data-ckw's lib words per kind).
+
+## Hub: Start with my class (1 Dec)
+
+- **The owner: a teaching tool opened from the Hub must be the same experience as in Manipulatives, not a screen inside
+  a screen, and opening it puts it on everyone's desk.** Tapping a Manipulatives tool in the Activities drawer offers
+  **Start with my class** (and, as before, a group, a desk by tapping it, or My desk; Open full page opens the tool's
+  page). There is no Whole class chip for a tool: Start with my class is Whole class. It hands the tool out to Whole
+  class through the existing route (services/homeroom-tools.js handOutTool: the class's one live room, its card on every
+  desk, each student in their own square, live through the room's socket), and the Hub's board region becomes that room,
+  teacher view: /manipulatives?in=hr&host=hub#live/<session> in a frame filling the board (public/js/homeroom-classroom.js).
+  The handout is marked as the board's (board: true on its homeroom_rooms.tools item): a tool handed out to Whole class
+  from the hand-out sheet stays on the desks without taking over the board, as before, and Start with my class on that
+  same tool makes its handout the board's (the same room, its squares kept).
+  It is the room itself, full size, with its palette and zoom; nothing in public/js/manip.js or manip-room.js changed.
+- **No bar above the room (owner, v3).** The route flag host=hub gives the page body.mp-onhub (routes/manipulatives.js),
+  and public/css/manipulatives.css hides the room's own bar (still there to be pressed), opens its menus above the dock,
+  and makes the palette slim: compact tiles, the "Add a ..." items behind one Add tile, the tools as a grid of icons,
+  the zoom and map at the bottom right, every target at least 40px. The room's controls are in the Hub's dock, which
+  presses the room's own buttons through the same-origin frame: the tool's chip (live dot and name: Switch tool, Full
+  page, and what does not fit), Hands with how many are up, Bring everyone to me, the room's steps when it has 2+, More
+  (the room's ⋯ menu, its End session hidden), Start class or End class, and **End, back to desks** pinned at the end.
+  Each part of the room's page the dock reads is looked up every time, and a dock item whose part is missing is left
+  out (the selectors are listed at the top of homeroom-classroom.js); the hands count is the digits in the room's own
+  label, in any script.
+- **The view** is fitted to the room's teacher's area on start, and every time on a phone, with the room's own wheel
+  (Ctrl+wheel zooms around a point, a plain wheel pans: manip.js wheelMove), so no hook was needed.
+- **Ending.** End, back to desks asks first, then takes the tool off every desk through the existing remove route (its
+  room ends; everyone's work is kept, as for any ended room) and the desks come back. A second tool started while one
+  runs asks first and swaps (one room per class). The layer opens again when the Hub loads while a whole-class tool
+  room runs, and closes by itself when the room ends anywhere else (End class, End session on the Manipulatives page).
+- **The projector** shows the room's teacher's area large and read-only (services/homeroom-tools.js classRoomView: no
+  deck position, no answer keys, never a student's square), drawn by the tool's own code (manip.js readOnlyBoard).
+- **Figures on the class screen.** Figures has no live room, so the honest equivalent: tapping Figures offers **Show on
+  my screen**, a picker of the teacher's own worksheets and tests, and the board region shows one question at a time,
+  full size, with Back, Next, Show answer (the teacher's), Hand out (Figures' own Assign to class, asked first, no dates)
+  and Close, back to desks. What is shown is kept with the class (homeroom_rooms.present, migration 0156;
+  services/homeroom-present.js), so a reload shows it again and the projector shows the same question large: the figure
+  as a student may see it (the parts the teacher hid left out, its data-* attributes removed), the answer only once the
+  teacher shows it.
+- **Search:** every Manipulatives tool and its practice carries the subject math, so "math" (and the page's word for it)
+  finds them. The drawer's sticky search row now covers the scroll box's padding above and beside it, in the drawer and
+  in the phone's sheet, so no card shows around it.
+- The chat: the prompt's Hub paragraph, Where things are, and a new how-to, hub-tool-start.
+
+
+## Chat: one Assign card, Open in Hub (1 Dec 2026)
+
+- **The owner approved one Assign card for every build in the Oomba chat** (Figures worksheets, a Manipulatives board's
+  practice, Builder activities, saved activities, lesson plans): the title, what it is and the class; **Who gets it?**
+  as Whole class (N students) / A group (N groups) / Pick students (any of N), with the class's groups or its students
+  (a search box, checkboxes, each one's group dot); **Due date (optional)**: No due date / Pick a day; the line
+  "Students will see this: <who> in <class>. Nothing is assigned until you press Assign."; then Assign and Cancel. The
+  separate "Check it, then press Do it" message is gone. Several classes: a class menu in the card (the old "Which
+  class?" card only finishes cards made before).
+- **Checked on the server.** The tap sends { to: { kind: all | group | students, ids }, due, classId }
+  (services/companion-assign.js): the class must be the card's (or on its menu) and one the teacher manages, a group one
+  of the class's groups and not empty (it becomes its members as they are now, as homeroom-handouts.js studentsFor
+  makes a hand-out's group), students current students of the class, the day a real day. A tap that would not work
+  changes nothing: the card stays and says why (already assigned, an empty group, a book for some students). The note
+  under the card says Google Classroom takes only whole-class assignments when a group or students are picked. Undo
+  removes exactly the assignment that tap made.
+- **Names never reach the AI.** The roster comes from GET /api/companion/assign-targets/:classId (staff who manage the
+  class only, the class APIs' homeroom-state limiter; groups: id, name, color, count, member ids; students: id and the
+  name the teacher sees, nothing else). The chat's turns keep ids and counts; the AI's history says how many, never who.
+  The done card ("Assigned to 3 students in 4B Math", the title and due day, the names, See it in Assigned, Undo) gets
+  the names from that roster, in the browser.
+- **Cancel takes the card away entirely** (oomba-chat.js removeTurn): a card turn the app made for the card alone goes
+  from the chat and from the AI's history; an AI answer keeps its words and loses only the card. After Assign the card's
+  own turn gives way to the done card. This is shared by every action card (doAction): their Not now is now Cancel,
+  with the same removal. Other cards (Make it, Create, dashboard Apply) keep Not now.
+- **Open in Hub on build cards.** The worksheet and board done cards take the activity card's grid (Open it across,
+  then Open in Hub, Assign, Change), the activity card has Open in Hub in place of Host live (Host live is one of its
+  choices where the activity can run live). "Open in Hub" stays on one line (shorter wording in some languages). The
+  choices: a worksheet, Show on my screen / Hand out / Keep it for later (My desk); a board, Start with my class / Hand
+  out / Full page; an activity, Hand out / Host live. Show on my screen for a board was left out: the Hub has no room
+  that only the class screen shows, and Start with my class already puts the board on the class screen. On the class's
+  Hub the chat sends 'oomba:hub' and the Hub does it in place; anywhere else it opens /class/<id>/hub?use=<kind>:<id>:<how>,
+  read once on load like ?live= (public/js/homeroom-use.js). The class is the page's, else a class menu.
+- **Start with my class from a saved board** (the owner's decision): its tool's room opens with the board in the
+  teacher's area, pieces, mats, charts and notes fitted as a session started from a board is, its steps as the room's
+  deck (services/manipulatives.js loadBoard; homeroom-tools.js handOutTool fromBoard). Only the teacher's own board of
+  that tool; a room of that tool that runs is asked about first (ask()). manip.js and manip-room.js are unchanged.
+  In the Activities drawer a saved board (B:<id>) and a worksheet (W:<id>) are picked like a teaching tool, with the
+  tool bar's Full page from the pick.
+- **New builds show in the drawer at once.** When a build finishes while the chat watches it, the chat says
+  'oomba:made' and remembers it in this browser (public/js/oomba-made.js); the Hub reads GET /api/homeroom/:id/library
+  (the cards' markup from the page's own renderer) on that event and when the tab comes back, and puts what was just
+  made first with a yellow New tag until it is first used.
+- **Staging recheck (1 Dec 2026): picks while a room runs, a board saved after load, the bubble over the room.**
+  - While the class's tool room runs, a Manipulatives tool or a saved board picked in Activities (also after the room
+    dock's chip, Switch tool) shows its yellow bar over the room (.hr-giveroom: z-index above .hr-croom; on a phone it is
+    fixed at the top, and the drawer, sheets and toasts sit over the room too). Start with my class goes through the
+    room's ask-first swap: another tool asks to end the running one, a board of the running tool asks "Load ...?".
+    Hand out keeps the groups and My desk; the "or tap a desk" hint is left out because the desks are under the room
+    (a desk can't be tapped until End, back to desks). Every other pick keeps its bar hidden while the room runs.
+  - Open in Hub for a board, worksheet or activity the Hub's library doesn't list yet reads
+    GET /api/homeroom/:id/library again once before saying "That isn't in this class's Hub".
+  - The Oomba bubble, its pill and (on a phone) the open panel stay over the room; --oc-float-bottom follows the
+    room's dock, so the bubble sits above it on a phone and the pill sits above it on a computer, clear of End.
+
+## Public pages for the Manipulatives, Figures and the Class screen (1 Dec 2026)
+
+The owner approved three Search Console follow-ups: real sitemap dates, public pages for the two teaching tools, and a
+Traditional Chinese page for the class dashboard searches.
+- **Sitemap lastmod.** The seed re-imports every launch activity on each boot and set `updated_at` to now, so every
+  /g/<slug> lastmod was the last deploy. scripts/import-game.js now changes `updated_at` only when the page changed, and
+  sets `games.content_at` (migration 0157) when its words change (title, description, translations, icon, cover,
+  tags). routes/seo.js `gameLastmod`: the later of the published version's `created_at` and `content_at`, else
+  `published_at`, else `CONTENT_UPDATED`. /safety, /sdk/ and /plans take `CONTENT_UPDATED`; the legal and trust dates
+  are untouched. Test: tests/unit/sitemap-lastmod.test.js.
+- **The pages.** /teachers/manipulatives, /teachers/figures and /teachers/class-screen (learn.js `TOOL_PAGES`,
+  routes/teachers.js `toolPage`), in the teacher site's design, following /teachers/live: hero with a real screen,
+  three features, a second screen (with a student's phone where there is one) and the tool's one-minute video, how it
+  works, who can use it, three questions (FAQPage), the other tools' pages, the last call. JSON-LD: WebPage, FAQPage,
+  BreadcrumbList (no SoftwareApplication: no rating or offer). Share picture: /og/teachers.jpg for now. In the sitemap
+  and the teacher site's footer while the tool's switch is on (Figures and the Manipulatives: `config.figures`,
+  `config.manipulatives`; the Class screen has none). The tools keep their own addresses: /manipulatives is still the
+  404 signed out, /figures the sign-in page, a class's screen private; the pages link into a tool only for someone who
+  can open it, everyone else gets "Get started" (the teacher site's trial or sign-up, words without "free") and Sign
+  in. No prices.
+- **Names.** The product's: the Class screen (formerly the Dashboard), next to Overview and the Hub; the page's title
+  and heading say "class dashboard" because that is what teachers search for (zh-Hant 班級儀表板, the Class screen
+  班級螢幕). The URL is /teachers/class-screen, the tab's name.
+- **Languages.** Words under `teachers.toolPages.*`, `teachers.manipPage.*`, `teachers.figuresPage.*`,
+  `teachers.screenPage.*` in all 13 locales (scripts/i18n-add-tool-pages.mjs; en-GB only where it differs: maths,
+  colour). Every language address is indexable with the full hreflang set; en-GB is listed only where its heading
+  differs (the Manipulatives), as everywhere else (server/seo.js `langsWithKey`). Test: tests/unit/seo-tool-pages.test.js.
+
+## Oomba chat answers like a normal chat (1 Dec)
+
+The owner, from production on a phone: "Tell me about Abraham Lincoln" searched the Story Library and the activities,
+then said "I couldn't show the words I wrote with this, but the cards below are what I found." And the progress card's
+"Took out students' names" step was overkill: the note under the message box already says "No student names, work or
+photos of people, please. We remove any we find." The rule now: "we make our best effort to anonymise the student name
+from the entry but after that if it passes the check we return what is outputted. This should behave like a normal chat
+for teachers."
+- **The cause.** Not a name detector. The chat's own check (`search.js chatTextOk`, from "Chat recheck fixes") still ran
+  the Builder's keyword screen for children's game ideas (`screen.js mockClassify`), whose 'hate' rule matches
+  "slavery", "racism", "genocide", "Holocaust"; its 'drugs' and 'gambling' rules match "alcohol", "wine", "lottery". Any
+  answer about Lincoln says slavery, so it was held back. Names never held it ('real_people' and 'copyright' were never
+  among the held categories). Reproduced in tests/unit/companion-normal-chat.test.js with a stand-in Lincoln answer.
+- **Input (unchanged).** Every message has the teacher's own students' names (every part of a name, usernames, Google
+  Classroom names waiting), emails, phone numbers and links taken out before the AI gets it (`tokenize`, `scrub`), and
+  the engine's first step checks the words again. This is a privacy rule, not a setting.
+- **Output.** `chatTextOk` is now `chatUnsafe`: held back only for really unsafe content: rude words and slurs (the
+  rude-word list without its topic words: Nazi, Hitler, sex, suicide, heroin...), explicit sexual words, telling
+  someone to hurt themselves, abuse of a group, and the AI's instructions leaking ("system prompt", "ignore previous
+  instructions"). Never for a person's name (public figures, authors, book characters, historical people, lesser-known
+  ones like Bass Reeves or Ida B. Wells), an ordinary capitalised word, a hard topic, or a personal detail (the scrubber
+  takes emails and phone numbers out of the answer; a street address or a handle no longer holds it). The "I couldn't
+  show the words" lines (`heldBack`) appear only for that genuine safety hold. The Builder keeps `textOk` and its
+  screen unchanged.
+- **Students' names in answers** (`companion.js answerText`, `lesson.js answerNames`). Only THIS teacher's students
+  (the classes they teach, and every class of a school they run), and only a full name (a roster or display name of
+  two or more words, first and last together) or a username. Never one word of a name on its own: a student called
+  George Smith leaves "George Washington" whole, one called Lincoln Park leaves "Abraham Lincoln" whole; a username that
+  is a single plain word and also a word of a student's name ("george") counts as a first name. The name becomes
+  "a student" in the answer's language (`js.companion.aStudent`; "A student" at the start of a sentence or a line), and
+  the rest of the answer is shown. Never the whole answer held for a name.
+- **The teacher's setting.** Settings (the menu behind their picture, /me/settings), "Oomba chat": "Hide my students'
+  names in Oomba's answers", on by default (`companion.prefs.*`, views/companion-settings.js `oombaChatPanel`, POST
+  /api/companion/prefs). Off: answers show exactly as the AI wrote them, apart from the safety check. Its help says the
+  teacher's own messages always have students' names taken out before they go to the AI, whatever it says. Stored per
+  teacher in `oomba_prefs` (migration 0158: JSON `{ hideNames }`), so it outlives New chat (the web search switch is
+  per conversation); it goes with the account (account-delete.js, and ON DELETE CASCADE). Changes are audited
+  (`companion.prefs`).
+- **The chat's guidance** (companion.js system prompt, after the names line): answer like a normal chat (history,
+  books, science, public figures, hard topics at a teacher's level); the app shows the answer as written and by default
+  only swaps a student's full name or username for "a student"; where the setting is and that input is always cleaned.
+  `npm run guidance:sync` re-recorded.
+- **The progress card.** The companion's card shows Oomba is thinking, Looking things up, Writing the answer. The
+  engine still runs its 'check' step first (services/oomba-chat.js); the chat mounts the shared panel with
+  `hideSteps: ['check']` (public/js/oomba-chat.js leaves those rows out and marks the first shown step current while a
+  hidden one runs). `js.companion.prog.check` went from all 12 locales. The Figures and storybook surfaces keep theirs.
+- Tests: tests/unit/companion-normal-chat.test.js (the cause, Lincoln in full, Bass Reeves and Ida B. Wells, a roster
+  name swapped with the rest intact, a shared first name left whole, unsafe still held, the setting both ways and on
+  Settings, the card in every locale); companion-recheck and companion-trust now hold back an unsafe reply instead of an
+  address; figures-chat-browser counts three steps.
+
+## Chat: activity cards, Play, Open in Hub, Assign (1 Dec 2026)
+
+The owner approved this (relayed by the session that merges and releases). The chat's activity cards, the ones
+searchGames and findLesson give (such as "Atlas Quest"):
+- **Buttons: Play, Open in Hub, Assign.** Play stays a preview (/play/<slug>). Host live is gone from the card: Open in
+  Hub (the build cards' own, public/js/companion-assign.js hubMenuHtml) opens its choices under the card, Host live
+  first where the activity can be live, then Hand out. Off the class's Hub it opens the Hub with
+  `?use=game:<id>:<how>`; on it, it does it in place. Hand out of an Oomba activity, which is not in My library, picks
+  it from the drawer's catalog (public/js/homeroom-use.js). Arithmetic Lab and Algebra Builder, off the Learn shelf,
+  are in the drawer and handed out too (see "Hub: every Oomba activity hands out" below); only a classroom tool
+  (Popcorn Hush, searchGames `handOut: false`) has no Hand out, so no Open in Hub. Assign (act `cardAssign`, services/companion.js
+  cardAssign) gives the chat's one Assign card for it, without the AI: the page's class, else the teacher's only one,
+  else the class is asked on a card. An activity assigned with one of the teacher's own saved activities (Atlas Quest)
+  with none saved yet says to make one first; one that can't be assigned says so in plain words.
+- **One card per activity.** An activity with a live version beside it (atlas-quest and atlas-quest-live) is one
+  search item, the regular one, with `alsoLive`, `liveId` and `liveGameId`; the live version's title and topics count
+  toward it, and a card marker with either id shows that one card. The card says "Can be played live". Open in Hub's
+  Host live hosts the live version; Play and Assign use the regular one. A live-only activity (Brain Board) keeps
+  `live: true`: Open in Hub with Host live only, and no Assign.
+- **Guidance.** The prompt's Assign cards line and the live line say so; the host-live how-to has the chat card's way.
+  New strings `js.companion.card.alsoLive`, `js.companion.asg.cardNo`, `js.companion.asg.cardNeedsSet` in all 13
+  locales. Tests: tests/unit/companion-activity-cards.test.js, companion-browser.test.js (the card's buttons),
+  companion-assign-browser.test.js (Hand out of an Oomba activity in the Hub).
+
+## Hub: every Oomba activity hands out (1 Dec 2026)
+
+The staging recheck of #830 found Open in Hub, Hand out on Arithmetic Lab's chat card landing on "That isn't in this
+class's Hub": the Hub's Activities drawer listed only the Learn shelf's games, and Arithmetic Lab and Algebra Builder
+are on the Play shelf (their Learn and Study tools doors open them). #831 took Hand out off their cards; the owner
+disagreed: "Why can't algebra builder and arithmetic lab be handed out in the hub? We should be able to do that too."
+- **The drawer lists them.** routes/homeroom.js deskLists adds every Oomba activity of the chat's list
+  (services/companion-games.js GAMES_META) that isn't on the Learn shelf, under its subject with its grades, handed out
+  like any other: tap it, then a desk, a group or Whole class. The student's desk opens the same activity
+  (/play/<slug>) as Learn does. Not the classroom tools (learn.js CLASS_TOOLS: the noise meters are for the teacher's
+  screen) and not the live-only activities (hosted live instead).
+- **The chat's cards.** Arithmetic Lab and Algebra Builder have Open in Hub with Hand out again; only a classroom tool
+  (Popcorn Hush) has `handOut: false` and no Open in Hub.
+- **What else hit "That isn't in this class's Hub".** Every activity of the chat's list was walked: only Arithmetic Lab,
+  Algebra Builder (now listed) and Popcorn Hush (a classroom tool, no Hand out) were missing from the drawer.
+  Test: tests/unit/hub-hand-oomba.test.js (each activity of the list is in the drawer or has no Hand out; Arithmetic Lab
+  and Algebra Builder handed out to a student, whose desk opens it).
+
+## Chat: live setup in the chat (1 Dec 2026)
+
+The owner tapped Host live on an activity card in the Oomba chat on a phone: the Hub opened and its live setup ("Set up
+a live activity", Step 2 of 3 "Who is playing?") came up as a layer squeezed beside the chat, with the chat's input and
+footer under its Back and Next. The owner: "When I press host live, it takes me to the hub but the process for getting
+started is super wonky. Maybe we can just answer these questions in the chat?" And then: the setup sliding out over the
+chat is the disruptive part, so nothing should slide out when the action comes from the chat.
+- **The chat asks the setup questions itself.** doAction `hostLive` (services/companion-actions/live.js) is one card
+  (public/js/companion-live.js) with a few short steps of chips: which live activity (only when none was named), its
+  questions (the question bank's subject, level and number, or one of the teacher's ready question sets; an activity
+  that makes its own questions skips this), who is playing (the class when the teacher has several, the class only or
+  also anyone with the code, Most players up to the activity's own cap), teams (Off, 2, 3 or 4, and how they score;
+  only where the activity has teams), then the answers with Open the room and Cancel. The AI fills in only what the
+  teacher said (`game`, `gameId`, `topic`, `level`, `players`, `teams`, `scoring`); the card has the rest. Every word
+  and option comes from the server in the teacher's language.
+- **The same room as the Hub's form.** The form's field reading moved from routes/live.js to services/live-setup.js
+  (`sessionOpts`, `bankChoice`, `ownStarter`, `modeOpen`; the route re-exports them). The card's answers are read into
+  the form's own fields (`chatBody`, checked against the card's menu: only offered activities and sets, players 2 to
+  the cap, teams 0 or 2 to 4, scoring avg or sum, the teacher's own classes) and opened with `sessionOpts` and
+  `LS.createSession`, with the teacher's remembered settings as the form sends them (`formSettings`). A bad answer
+  leaves the card open (`liveSetup`: "Answer each question on the card first.") and opens nothing. "Anyone with the
+  code" is the Hub's Share (services/homeroom-livegame.js share). The teams chips stop at 4 on the card; the form's
+  teams row keeps 2 to 6.
+- **Host live on an activity card** (Open in Hub, then Host live; #830) is act `hostLiveCard` (services/companion.js):
+  the same setup card for that activity at once, without the AI; an activity that can't be played live says so.
+- **Opens in the Hub with no setup layer.** The done card's Open in the Hub is `/class/<id>/hub?live=room`: the Hub
+  opens the room's host room in its live layer, never the setup (public/js/homeroom.js `ROOM_ONLY`, homeroom-livegame.js
+  `room()`); on that class's Hub the chat's `oomba:live` event does it in place (see the recheck below).
+- **No live layer over the chat.** The Hub's own Host live keeps its setup wizard, but opening the live layer sends
+  `oomba:yield` first and the chat minimizes (public/js/homeroom-livegame.js show, public/js/companion.js); on a phone
+  the bubble and its tuck are hidden while the layer is open (public/css/companion.css), so they never cover its Back
+  and Next. Back to the Hub brings them back.
+- **Guidance.** The prompt's live line ("Hosting live from the chat"), hostLive's description and params, the host-live
+  how-to (action hostLive). New strings `js.companion.act.live.setup.*` and `js.companion.err.liveSetup` in all 12
+  locales (en-GB uses en). Tests: tests/unit/companion-live-setup.test.js.
+
+
+## Hub: open your own files (1 Dec 2026)
+
+The owner: "Make sure that you can also drag and drop PowerPoint slides, pdfs, word docs, etc into the hub and then open
+them in there. Also, there should be a button in the side bar under activities that says upload from your computer or
+something like that. You should also be able to add these to your library."
+- **Getting a file in.** Drop it anywhere on the Hub (a "Drop to open it here" target shows while a file is dragged in;
+  a file dropped elsewhere on the page never opens in the browser instead), or tap **Upload from your computer** at the
+  top of the Activities drawer, under its search (with a line saying what opens). The class's teachers only (never an
+  aide or a substitute). public/js/homeroom-files.js; POST /api/homeroom/:id/files (raw body, the name in X-File-Name).
+- **What opens, from its bytes** (services/hub-files.js sniff; never the name or the browser's type): PDF (its header),
+  pictures (PNG, JPEG, GIF, WebP by signature; never SVG, which can carry scripts), Word .docx (a zip with
+  word/document.xml). Refused with words that say what to do: a PowerPoint, Keynote or OpenDocument file (save it as a PDF;
+  see below), older Office files (.doc, .ppt), files with macros (vbaProject.bin: .docm, .pptm), anything else (what
+  works), empty, over 10 MB (checked before the body is read, and again).
+- **The viewer** (public/js/hub-file-view.js), over the board like Figures on the class screen: the file's name, Show on
+  class screen, Add to my library, Close; a PDF one page at a time fitted in the space, with Back and Next (and the arrow
+  keys), "Page 2 of 12". Everything is drawn here with self-hosted code, never an outside viewer: pdf.js (the Class
+  Board's, public/vendor/pdfjs; no PDF scripts, forms or links), a picture as it is, a Word file with docx-preview 0.4.1
+  and JSZip 3.10.2 (public/vendor/docx-preview, Apache-2.0 and MIT) drawn into a frame sandboxed with no scripts, a CSP
+  that fetches nothing, and links, scripts, frames, forms and event attributes stripped after drawing.
+- **The class screen.** Show on class screen keeps { file, page, by, at } in homeroom_rooms.present (as a Figures
+  worksheet: homeroom-present.js), and the projector (homeroom-projector.js) draws the same page large; Back and Next
+  move it. Stop showing (or Close) takes it off.
+- **Who sees a file** (GET /api/homeroom/:id/files/:fid, sandboxed, never cached): its owner, in any of their classes;
+  while the owner shows it on a class's screen, that class's teachers, aides and a substitute in the Hub or on the
+  projector; never a student's device (the Hub's gate lets none in), never another teacher otherwise, never an AI.
+- **Stored like the Class Board's PDFs**: a dash_pictures row with use 'hub' (migration 0159 adds title, kind, kept) and
+  the file <dataDir>/dash-pictures/<id>.file, so account deletion (dash.js forgetUser) and school deletion take it; each
+  upload, keep, removal and showing is audited (hub.file, hub.file_kept, hub.file_removed, homeroom.present_file).
+- **My library.** Add to my library keeps it (kept = 1): it is listed in My library in the Activities drawer (with its
+  kind: PDF, Picture, Word file), in every class, and opens over the board from there. The files not kept are the newest
+  12 per teacher; older ones go (never the one on a class screen). At most 200 kept. A kept file's bar has Remove (asked
+  first): the file goes for good, from My library in every class and off any class screen showing it (the staging
+  recheck of #836; hub-files.js remove). The page counter says nothing until the PDF's own page count is known.
+- **PowerPoint, Keynote, OpenDocument: saved as a PDF (the owner: "Save as PDF for now").** The Render image has no
+  LibreOffice and the service runs on the starter plan (512 MB), so converting decks on the server (best fidelity) would
+  mean a bigger image and plan or a worker, and a browser-only PowerPoint renderer draws real decks poorly (theme fonts,
+  SmartArt, charts, layouts). A dropped .pptx, Keynote (.key) or .odp/.odt file says how to save it as a PDF in that app
+  (File → Save as → PDF; Keynote: File → Export To → PDF; LibreOffice: File → Export as PDF), which keeps every slide
+  exactly as it was drawn. A server converter comes later only with the owner's explicit OK.
+- **Oomba** explains it (the prompt's "Your own files in the Hub" line; the hub-files how-to) and never sees a file.
+- Tests: tests/unit/hub-files.test.js (sniffing, upload limits, owner-only fetch, the class screen's access while shown,
+  My library, pruning, account deletion), tests/unit/hub-files-browser.test.js (drop a PDF, pages, class screen, Add to
+  my library and open again; Upload from your computer with a Word file and a picture; PowerPoint and a wrong type).
+
+## Chat: the app's lead line said once (1 Dec 2026)
+
+The owner asked the Oomba chat about a student's progress in a class with no students. The reply said it twice: "4B
+Math has no students yet, so there's no progress to report. This class has no students yet, so there's no progress to
+show for Johnny or anyone else. I also never see students' names. Once students are added, ..." The first sentence is
+the app's own lead line (services/companion.js `lead()`, shown before Oomba's answer); the tool's note said "The app
+already said so first", and the model restated it anyway.
+- **The lead stays; the restatement goes.** The lead is the app's accurate, translated fact. After the answer, guardReply
+  runs `withoutRestated` (services/companion-make.js) for each lead shown in the same reply: an answer sentence that
+  only states the same fact again is taken out. Per lead kind, in the answer's language (all 12 locales) or English:
+  `empty` (classProgress and givePoint in a class with no students): the class has no students; `noWork`: nothing
+  assigned yet; `count`: points go one at a time; `off:<id>`: that activity (named by its title) is turned off.
+- **Conservative.** Never taken out: a list item, a link, a question, a sentence over 220 characters, or one with words
+  that add something (once, when, add, invite, open, tap, ask, code, try, similar, instead, and the same in each
+  language). So "Once students are added, ask about a student and I'll show their progress." and the steps stay. An
+  answer with no lead is never touched. The older rule stays as it was: an `off:` or `count` lead is left out when the
+  English answer already says it (that check runs first; a lead it keeps is never dropped by the new one).
+- **Notes.** The tool notes and the prompt's Points and Progress lines now say "The app already said so in its own line
+  above your answer: do not repeat or rephrase it" instead of "The app already said so first".
+- **Hidden names, only when it matters.** The prompt's names line: say that students' names are hidden only when it
+  clears up a misunderstanding (the teacher expects Oomba to know, find or say a student by name), in a few words, once;
+  never volunteered. The scrub and the placeholders are unchanged.
+- No new strings. Tests: tests/unit/companion-lead-once.test.js (the owner's case, noWork, points in an empty class,
+  answers in Spanish, German, Japanese and French, a turned-off activity, answers left untouched, every lead kind kept).
+
+## Games: a student never gets the teacher path (1 Dec 2026)
+
+Staging QA: a teacher handed Arithmetic Lab out from the Hub; the student's desk opened `/play/arithmetic-lab?lesson=…&in=hr`
+and the game landed on "Who's playing? I'm a student / I'm a teacher", so a signed-in student was offered the teacher's
+Set up. Root cause: the game chose its first screen from its own launch data only (a question set's link, or an
+Assign button's `mode=assign`); a plain handout or assignment of the game carries neither, and the frame told the game
+nothing about who was playing, so it always asked.
+- **The frame says so: `BRB.asStudent`** (docs/sdk.md "Who's playing"). routes/games.js sets `INIT.asStudent` for a
+  signed-in student (services/schools.js `isStudentViewer`: a school account, or a student of a school or a class who is
+  not staff anywhere, not a grown-up and did not sign up as a teacher), for any game opened from a student's lesson step
+  (an assignment, or a Hub handout: the play page's token carries `as`), for a game inside Homeroom (`?in=hr`) opened by
+  anyone who is not a teacher or a grown-up, and for the Studio's "As a student". A guest, a signed-out player, a teacher
+  (previewing too, the Hub's board included) and a family grown-up keep the chooser: for them it is a real question.
+- **The games with the chooser follow it.** Arithmetic Lab (tools/box-by-box), Algebra Builder (tools/algebra-builder)
+  and Time Master (tools/time-master) open at the student's own screen (a class code, or practising alone; Time Master's
+  title shows Levels and the class code, no Who's playing? and no I'm a teacher). Their navigation (lib/nav.svelte.ts;
+  Time Master's showEditor and showSheets) turns every teacher screen (the chooser, the activities list, the editor,
+  the set builder, My worksheets) into the student's screen, and the student's Back is gone when there is nothing
+  before it, so no button leads to the teacher's path. Every other game was walked: the "Make your own" games
+  (Crossword, Word Hunt, Atlas Quest, Flashcards, Typing Zoo) were already gated by `BRB.canMake` on the server, Mistake
+  Hunt's teacher tools by `BRB.proofAi`, and a classroom activity's by `BRB.canTeach`; Footy Tycoon's "Who's playing?" is
+  team names.
+- **The server agrees.** In those three games a student's `POST /api/games/:id/sets` and the "My worksheets" calls
+  answer 403 `notAllowed` (routes/games.js `CHOOSER_GAMES`), and `BRB.canSaveSet` is false for them; assigning was
+  already school staff only (`BRB.canAssign`, `mode=assign`).
+- **Guidance.** CLAUDE.md, the prompt's Assign cards line, the assign-game and hub-handout how-tos, the Builder's
+  prompt (no chooser of its own; BRB.asStudent), docs/sdk.md. Tests: tests/unit/student-path.test.js (the frame's flag,
+  the refusals), tests/unit/student-path-browser.test.js (each of the three games handed out from the Hub to a student,
+  in Chromium: the student's screen, never the teacher's; the chooser kept for a teacher and a signed-out player).
+
+## Hub: the quiet games on my screen (1 Dec 2026)
+
+The owner: "Just allow them to open any of the quiet games in the hub." The quiet games are the classroom noise meters
+(services/mic-games.js MIC_GAMES: Remi's Quiet Meadow, Quiet Bounce, Popcorn Hush). Assign stays as it is.
+- **In the Hub.** The Activities drawer lists them under Teaching tools, Quiet games, each with "Show on my screen"
+  (routes/homeroom.js deskLists `quiet`, the card `data-hrquiet`). A tap opens the game's own play page over the board in
+  the Hub's game layer (public/js/homeroom-player.js, `quiet:<slug>`), on the teacher's own screen: never handed out,
+  never on a student's device. Full screen is the play page's own; on the class screen, the teacher's Hub is what the
+  room sees (the projector view does not run it: a second screen would be a second microphone).
+- **The microphone stays where mic-games.js keeps it.** Only the play page listens, after the teacher's tap, for how loud
+  the room is, one number at a time to the game; nothing is recorded, stored or sent. The game frame inside stays opaque
+  with `microphone=()`, exactly as before. What changed is the Hub page's own header, for the class's teachers only:
+  `microphone=(self)` (mic-games.js MIC_POLICY), so it may pass the microphone on to the same-site play page in its game
+  layer (`allow="microphone"`); the Hub itself never asks for it. Teacher-plan teachers already had `microphone=(self)` on
+  the Hub (the chat's tap to speak); aides and subs: below.
+- **Aides and subs too** (the owner, 2 Dec 2026: "Aides and subs should also be able to"). An aide's Hub and a sub's page
+  (/sub, with the class's link) have no Activities drawer, so a **Quiet games** button at the top of their page opens the
+  list (server/views/quiet-games.js, public/js/quiet-games.js); a game opens in the page's game layer, its own play page,
+  exactly as for the teacher. Their page sends `microphone=(self)` too; nothing else they may do changes. The chat (and
+  its tap to speak) stays the Teacher plan's (layout.js companionPage): the header does not bring it, and neither page
+  has it. The projector view still does not run a meter.
+- **The chat.** A quiet game's card (searchGames `quiet`) has Open in Hub with one choice, Show on my screen (the
+  Open in Hub path's how `screen`: public/js/homeroom-use.js opens it in place or via ?use=game:<slug>:screen); still no
+  Hand out. The prompt and the hub-quiet how-to say so.
+- Tests: tests/unit/hub-quiet-browser.test.js (each of the three opens in the Hub's layer as its play page; the Hub's
+  header, the play page's and the game frame's: the microphone on the play page only; the chat card).
+
+**Staging recheck (1 Dec 2026).** On a phone in a class's Hub, after Open the room the room was made (the Live pill
+showed it) but the chat stayed over the Hub, no host room opened, and the chat's "Open it in the Hub" did nothing on
+the Hub page (it only asked for the pill again). Now Open the room on that class's Hub, and Open it in the Hub there,
+open the room's host room in the Hub's live layer at once; showing the layer makes the chat minimize (`oomba:yield`)
+and on a phone its bubble hides, as for the Hub's own Host live. From another page, Open it in the Hub goes to
+`?live=room`, which opens the host room the same way (the chat waits minimized). The same recheck saw a Ready summary
+with the card's defaults ("Math · Ages 10–11 · 40") rather than the picks (A bit of everything, Ages 6–7, 10 players).
+It did not happen again in a phone browser with the #835 code; the summary and Open the room's answers were already the
+same state, so the room had what the summary showed. To rule it out: the card's answers are kept by the card's own id
+(its plan id, not the turn's) and in sessionStorage for the tab, the Ready summary is drawn from exactly the answers
+Open the room sends (companion-live.js `answers()`), and the done card reads back what the room was made with (the
+activity, its questions, Most players and teams, from the room itself). Test: tests/unit/companion-live-setup-browser.test.js
+(phone: the picks in the summary, in the room and on the done card; the host layer open and the chat minimized).
+The recheck of #844 passed; its one gap, the done card also reads back who can join and the teams from the room (its
+second line: "Only my class" or "My class and anyone with the code", Most players, then "Teams: Off" or the team count
+and how they score). Test: tests/unit/companion-live-setup.test.js.
+
+## Chat knowledge audit (1 Dec 2026)
+
+The owner: "Make sure that the oomba chat is fully up to date on how the app works and is configured." Teachers use the
+Oomba chat to learn the app and to troubleshoot, including what their students see. Its knowledge (the system prompt,
+explainOomba, the tools' descriptions, the how-tos in services/companion-help.js) was checked against the app as the
+code renders it today: the teacher pages (Classroom, a class's Overview with Activities, Progress, Students and
+Settings, the Hub, the Class screen, Teaching tools, Settings) and the student pages (Home, Study tools, Me, the desk,
+/hr, /classes and / to Home), the labels in en.json, the plan and role gates (toolAccess, companionFor, the Hub's
+canUse, aides and sub links), and the limits (chat attachments, Hub files).
+- **Stale, fixed.** "the Points for each student scoreboard" (no such label: the Scoreboard widget, "Points for: Each
+  student"); a board or lesson plan made in the chat "saved in their My boards" or "their lessons", and doAction's
+  "their lesson library" (there is no lesson library: My library, Boards or Lesson plans); explainOomba's "Oomba Live
+  (host an activity for the whole class)" and "classroom dashboards" (live activities start in a class's Hub; the
+  Class screen), and the prompt's "change their classroom dashboard". explainOomba no longer repeats the prompt's What
+  students see paragraph.
+- **Missing, added.** explainOomba: who gets what (every teacher: the Hub, the Manipulatives, Figures, classes, live
+  activities; the Teacher plan or a school plan's seat: Ask Oomba, AI drafting, the daily AI builds, unlimited students;
+  school admins, co-teachers, aides, sub links) and the limits (a chat attachment: PDF of 10 pages, .docx, .txt or .md,
+  5 MB, from builder/lesson.js FILE_LIMITS; a Hub file 10 MB). The prompt's Where things are names the Live activity
+  questions card. New how-tos: student-desk (the desk, its dock, Raise hand, the notebook button and how a teacher reads
+  a notebook), student-missing (why a student can't find their work or class: To do is open work assigned to them, Hub
+  handouts are there too, the greyed desk, the class code, a new password), oomba-settings ("Hide my students' names in
+  Oomba's answers" on Settings, and the school's Oomba switches), class-screen (Projector, Edit screen, Eyes up, Push to
+  students; no date or clock in its header), live-questions (My question sets) and hub-helpers (the dock's More: Aides,
+  Sub link for today, K-2 desks, Parents' view, Students draw on the room). student-me says a guest's top bar shows
+  Sign in. The prompt points to them.
+- **Checked and right.** The Hub (search-only drawer, Start with my class, Show on my screen, saved boards, the dock),
+  Hub files, Arithmetic Lab and Algebra Builder handed out, the activity cards (Play, Open in Hub, Assign; Atlas Quest's
+  live version), live setup in the chat, the names setting, the Class screen tabs, the students' Home, Study tools and
+  Me, the class goal from zero, the Builder's timer dropdowns (Builder guidance), the SEO tool pages (not chat
+  guidance), and, after merging main, the quiet games' Show on my screen (hub-quiet, now in the prompt's Hub how-to
+  list), a student never getting the teacher path (now also in student-desk) and the lead line said once. Left as it is: "Oomba Live: Brain Board" in the build card's no-live reply (still the app's own words).
+- **The guard.** tests/unit/companion-knowledge.test.js: every page a how-to links to, and every address the guidance
+  names in words (/hr, /join, /home...), is a GET route the server declares (read from server/routes); every UI name
+  the guidance writes in plain words after tap or before tab, drawer, card, button, widget, scoreboard or menu is a real
+  en.json label as teachers see it; the stale names above stay out; the student-view and settings how-tos exist. On the
+  guidance before this audit it fails on "Points for each student" and "lesson library". No new strings.
+
+## Chat: quiet games can be assigned; no reminders of earlier cards (1 Dec 2026)
+A staging recheck found Oomba saying Popcorn Hush "can't be handed out to students or hosted live" while its card offers Assign (the owner kept Assign for the quiet games). It also tacked on "If you still want the live quiz, use the card above" from an earlier turn. The prompt now says the quiet games are never handed out but can still be assigned, and that Oomba answers only the current question, never reminding the teacher of an earlier card or offer unless they ask.
+
+## Chat: Assign greyed until an activity is made (2 Dec 2026)
+The owner asked for it: tapping Assign on Atlas Quest's chat card only to be told "first make your own activity in
+it" was confusing. Now, for an activity assigned with one of the teacher's own saved activities (set-assign.js
+`needsSet`: Atlas Quest, Arithmetic Lab, Algebra Builder, Time Master, Crossword, Mistake Hunt) when they have none
+saved in it:
+- **Decided on the server.** The card is built with `assignable: false` and `assignWhy: 'needsActivity'`
+  (services/companion.js cardOf, cardAssignWhy); every other game card has `assignable: true`. The chat's page
+  (companion.js dress) works it out again each time the chat is shown, so a teacher who saves one later sees Assign on
+  a new card or when the chat is opened again; a card already on screen is not updated live.
+- **Shown greyed, with the reason in words.** Assign is a disabled button with no action, and the reason
+  (`js.companion.card.assignNeeds`, "Make an activity first to assign it: tap Play and save one.") is a caption under
+  the buttons, because phones have no hover; the button's `title` and `aria-describedby` carry the same words for a
+  mouse and a screen reader.
+- **The safety net stays.** cardAssign still answers `js.companion.asg.cardNeedsSet` for a card from before this, or
+  one whose activity was deleted since.
+- **Guidance.** The prompt's activity card line and the assign-game how-to say so. New string in all 12 locales (en-GB
+  needs none). Tests: tests/unit/companion-activity-cards.test.js (the card's `assignable` both ways, and after saving
+  one) and companion-browser.test.js (phone width: disabled, the caption shown, a tap does nothing).
+
+## Hub: files on the board (2 Dec 2026)
+
+The owner (with a phone screenshot of the Hub's board): "When you add pdfs or ppts or other docs to the hub you should be
+able to add them anywhere to the hub, zoom in, and navigate the doc."
+- **On the board.** A file dropped on the board lands where it was dropped; dropped elsewhere on the Hub (the drawer),
+  or put on with Upload from your computer or from My library, it goes in the middle of the view. It is an object of its
+  own layer over the board's world (public/js/homeroom-boardfiles.js), moved and zoomed with it (homeroom.js applyView):
+  drag its bar to move it, pull a corner or an edge to resize it (Shift on a corner keeps its proportions). Where it is,
+  its size and its page are kept with the class's board (homeroom_rooms.board_files, migration 0160:
+  [{ id, fid, x, y, w, h, page }] in board pixels; POST /api/homeroom/:id/board-files add | set | remove; at most 12; the
+  class's teachers only), so a reload shows it as it was.
+- **Zoom.** A PDF's page is drawn again at the board's zoom x devicePixelRatio once the zoom settles at a new quarter
+  step (hub-file-view.js drawFile `scale`; at most 4096 pixels on its longer side for a tablet's memory), so it is crisp at
+  200%. Pinch and the wheel zoom the board as before. Zoom to this file zooms the board to fit it.
+- **Navigating.** Back, "2 / 12" and Next on its bar; tapped, it is selected and the arrow keys (and Page Up / Down) turn
+  its pages, never the board's nudge; a swipe on its page turns them on a touch screen; a Word file scrolls inside it.
+  Its page is saved with it.
+- **The class screen.** Show on class screen on its bar is the same as before (homeroom-present.js kind 'file'): the
+  projector shows that page large and follows its pages. Taking it off the board while shown stops showing it. Open big
+  is the file viewer over the whole board (Add to my library, Remove).
+- **Who sees it.** The objects are only in the class's teachers' Hub page (never a student's desk, an aide or the
+  projector's area). Its pages open only for the file's owner; another teacher of the class sees its name and "Only the
+  teacher who added this file can open it". The file rules are unchanged (hub-files.js canSee). Removing the file (Open
+  big, Remove) takes its objects off every board.
+- **A phone.** Zoomed out, the bar and handles keep a size a finger can use (--bfk; since "a file's bar fits the file" below, the bar no wider than its file), each bar never wider than
+  the board and slid back on from its edges; on a narrow screen the bar shows the file's icon instead of its name.
+- Tests: tests/unit/hub-boardfiles-browser.test.js (dropped where dropped; Next, Back, arrow keys; moved and resized,
+  the same after a reload; more pixels at 200%; the class screen follows; taken off; a phone's bar on the screen at a
+  finger's size), tests/unit/hub-files.test.js (board files: limits, who may, Remove clears them), hub-files-browser
+  (drop, upload and My library now put the file on the board; Open big).
+
+## Reading fluency (2 Dec 2026)
+
+The owner asked for an oral reading fluency tool: a student reads a printed passage aloud into the microphone, the app
+transcribes it on the device, AI marks the errors and estimates a reading level on the scale the teacher picks, and WCPM
+and accuracy are charted over time. Behind `READING_FLUENCY=1` (server/config.js; off by default; the owner: staging
+first).
+- **The flag.** Off, production is exactly as before: every route under /teach/reading-fluency and
+  /api/reading-fluency falls through to the site's 404 (signed in or not), no Teaching tools card, no section on the
+  student page, no how-to and no chat line names it (companion-help.js tasksFor, companion.js FLUENCY_LINE). Migration
+  0161 still runs (three empty tables).
+- **Who.** School staff who manage the class (services/schools.js canManageClass: its teachers and the school's admins,
+  the gradebook's rule). Aides and subs get nothing, as with grades and progress. Never a student, kid, grown-up or
+  guest. Passages belong to the teacher who added them.
+- **The microphone exception.** The site's rule is "loudness only, and only where listed" (mic-games.js, studio,
+  dash-media, layout). This page is the owner's exception: its Permissions-Policy alone says `microphone=(self)`
+  (routes/reading-fluency.js FLUENCY_POLICY), every other page keeps `microphone=()` (tests/unit/mic-scope.test.js lists
+  the file), and getUserMedia is called only after the student taps Start, for one reading.
+- **No audio, ever.** An AudioWorklet at 16 kHz keeps the samples in memory; on Done they go to the transcriber worker
+  (transferred, not copied) and the page drops its references. Nothing is put in IndexedDB, localStorage or the Cache
+  API but the speech model's own files; no request carries audio and no table has a column for it
+  (tests/unit/reading-fluency-browser.test.js, tests/unit/reading-fluency.test.js).
+- **The speech model, self-hosted.** whisper-tiny.en (timestamped export, q8) through transformers.js 4.2.0 and the
+  ONNX Runtime WebAssembly build, all served from /vendor/asr/ (never Hugging Face or a CDN from the browser). They are
+  fetched at Docker build time (Dockerfile stage `asr`, scripts/fetch-asr-assets.js) at the versions and checksums in
+  deploy/asr-assets.json, not committed (about 60 MB). Without them (a build that could not reach the registries, or a
+  dev checkout without `npm run asr:fetch`), the page says speech recognition is not installed and Hand over stays off
+  (since "no reading heard, no score" below, a reading is never timed and marked by hand). The page's CSP adds
+  `'wasm-unsafe-eval'` and `worker-src 'self'` (this page, and the speech model's worker script, which runs under its
+  own response's CSP: "no reading heard, no score" below). No
+  cross-origin isolation, so the model runs single-threaded (COEP would break the chat's frames).
+- **What the AI gets.** The passage's text and the transcript's words with their times, nothing else: never a student
+  name or id, the class, the teacher or the school (reading-fluency.js markPrompt). It goes through the site's AI budget
+  and resting state. Resting, off or failed: the rate, WCPM and accuracy still show from the app's own alignment, and the
+  page says the AI marking and the level are unavailable.
+- **No transcript is stored.** The teacher reviews the marks right after the reading, on the same page, while the
+  transcript is still in memory ("What was heard", marked not saved). The marks (passage word positions, kind, type),
+  the words reached and the time are enough to recompute every number after a correction, so the transcript would only
+  add a record of a child's speech. Kept: marks, numbers' inputs, the AI's short note, the passage's levels.
+- **Levels are estimates.** The passage's level on every scale (grade equivalent, F&P, Lexile, ATOS, DRA) is estimated
+  once by the AI and cached on the passage. The student's level is that, moved by accuracy band (95%+ independent: half
+  a grade up when WCPM is at the Hasbrouck and Tindal 2017 50th percentile; 90 to 94% instructional: the passage's level;
+  below 90% frustration: half a grade down, a whole grade below 85%). Every level on screen says it is an estimate. The
+  scale is kept per teacher (reading_fluency_prefs); switching re-expresses levels from the stored grade equivalents.
+  (Changed: an easy reading is now a floor and the level comes from all readings; see "Reading fluency: levels from all readings, an easy reading is a floor (2 Dec 2026)".)
+- **Corrections.** Tap a word: error, self-correction, clear; set the last word read. Saving marks the reading
+  `marked_by='teacher'`; the numbers are recomputed from the marks.
+- **Charts.** WCPM and accuracy over time, drawn like the admin sparklines (an SVG polyline, a caption, the first and
+  last point, and "Show as a table"), on the tool and on the student's page.
+- **Deleting.** Account delete removes the student's readings, the teacher's passages and scale; a class leaving or a
+  school delete removes the class's readings (school-delete.js BY_CLASS).
+## Hub: no wall, the board follows a drag, Delete with Undo, a file's bar fits it (2 Dec 2026)
+
+The owner (with screenshots of the Hub's board): "you cannot move it once it's placed. when you are clicked on to resize
+you should also be able to move it and the screen should scroll with your movement. Also, when your clicked on, you
+should be able to hit delete for it to go away with an option to undo." Then: "there is a wall for when you try to draw
+or add shapes ... You should be able to do this anywhere on the board", and "the tool bar over the top of the document
+resizes funny".
+- **No wall.** The board was as big as its desks and the teacher's area; a class with no desks yet ended a little under
+  the teacher's desk, and a pen line, a shape or a drag stopped there (a shape pushed against it would not move).
+  Drawing, placing and dragging now reach the largest board the server keeps (BOARD.maxW x BOARD.maxH, as OBJ_FRAC and
+  cleanInk already allowed), and the board grows to hold what is on it with 400 pixels to spare (homeroom.js world(),
+  sizeWorld()).
+- **The board follows.** Dragging an object, pulling a handle, drawing a shape, a pen line or a selection box near the
+  board's edge (56 pixels; above the bottom bar) moves the board along while the pointer stays there, and what is held
+  keeps up with the pointer (homeroom.js follow(); homeroom-board.js dragging(), shiftStart()). Never past the board's
+  top or left edge.
+- **Delete with Undo.** The Delete button, Delete or Backspace show "1 deleted" with Undo for 5 seconds (the same message
+  as the class room's, manip-wheel.js undoToast; no new words). Undo only undoes while nothing else changed since.
+- **A file's bar fits the file.** It used to keep the same size on the screen at every zoom, so zoomed out it was far
+  wider than its file. Now it is never wider on the screen than the file is: its name gives way to the file's icon first,
+  then the bar shrinks, down to buttons still easy to press (95%, about 30 pixels), centered over a file smaller than that,
+  and still wholly on the board (homeroom-boardfiles.js fitBars). The handles keep their finger size (--bfh).
+- Tests: tests/unit/homeroom-board-browser.test.js (no wall with no desks: a pen line and a shape past the old end, the
+  board grew; a shape held at the edge moves further than the pointer did while the board follows; Delete, then Undo),
+  tests/unit/hub-boardfiles-browser.test.js (a laptop zoomed out and in: the bar over its file, no wider than it).
+
+## Reading fluency: no reading heard, no score (2 Dec 2026)
+
+From the staging walkthrough of the Reading fluency tool (#853, staging only, READING_FLUENCY), with the owner's
+release session's choices:
+- **The speech model's worker gets the page's CSP.** A worker runs under the CSP of its own script's response, not the
+  page's: /js/reading-fluency-worker.js came with the site's CSP (no `'wasm-unsafe-eval'`), so Chromium refused to
+  compile the model's WebAssembly and the tool never transcribed on staging. The browser tests use a stand-in
+  transcriber and could not see it. app.js now sends fluencyCsp() on that one script while the tool is on
+  (routes/reading-fluency.js workerCsp); every other response keeps the site's CSP, and with the flag off so does the
+  worker. Its modules (/vendor/asr transformers.js and the runtime) run under the worker's CSP; the PDF reader's worker
+  needs no WebAssembly.
+- **No reading heard, no score.** A failed transcription used to count the whole passage as read: an 8-second
+  recording of a silent room scored 705 WCPM, 100%, Independent, and was saved and charted. Now a reading is scored
+  only when enough was heard: at least 3 words, and at least one word for every 5 seconds of reading (about 12 a
+  minute, under any real reader's pace; reading-fluency-core.js heardEnough). Otherwise nothing is scored or saved,
+  the AI is not asked, and the student's screen says "Oomba couldn't hear the reading. Check the microphone and try
+  again." with Try again (back to Start) and the teacher's way back. The server refuses the same reading
+  (422 noTranscript), so no page can save one. Without speech recognition installed, Hand over stays off; when it
+  could not load, the page says to reload. "Still come from the app's own matching" now reads "come from the app's own
+  matching of what was heard" (said only when there is a transcript and the AI did not mark).
+- **The rest of the walkthrough.** The readings table stacks on a phone (no sideways scroll); the first download is
+  "about 55 MB" (measured 54); an imported passage's title is its first line when that looks like a title (10 words
+  or fewer, no sentence ending, the passage after it; that line then leaves the text the student reads), else the
+  file's name (reading-fluency-core.js titleFromText); the student charts label up to five dates (the first and last
+  with their values, as the site's other charts label start, middle and end); the chat's how-to says "a PDF or a .txt
+  file".
+- Tests: tests/unit/reading-fluency.test.js (the worker's CSP with the flag on and off, the site's elsewhere; nothing
+  heard: 422, nothing saved, the AI never asked), tests/unit/reading-fluency-core.test.js (heardEnough, titleFromText,
+  axisPoints), tests/unit/reading-fluency-browser.test.js (the "couldn't hear" screen and Try again; the phone table).
+
+## Reading fluency: starter passages, Try next, passages by level (2 Dec 2026)
+
+The owner asked for three things on the Reading fluency tool, all still behind READING_FLUENCY (off: nothing new
+shows, every new route is the site's 404, the chat names none of it): built-in passages at set levels so no teacher
+has to type one, a "Try next" hint after a reading, and the passage list grouped by level.
+- **Starter passages.** 52: two at every Guided Reading level A to Z (each at its grade equivalent in
+  reading-fluency-core.js, K = A to grade 7 = Z; Z has one near grade 7 and one past grade 8, where the library has
+  few passages), so the next level up or down on any scale nearly always has one; DRA 1 to 80, Lexile BR to about
+  1050L, ATOS 0.1 to 8.4. They are the openings of the Story Library's own books (server/library/manifest.json): 43
+  StoryWeaver (Pratham Books) and 5 Bloom Library books (Pratham Books, African Storybook) under CC BY 4.0, and 4
+  public-domain passages from Aesop's Fables (Lovell, New York, 1884, via Project Gutenberg). Whole sentences from the
+  start of a story (or, in a collection, from a fable's heading) up to the length for the level: 40 to 60 words from K
+  to grade 1, rising to about 250 at grade 8; no passage with digits (a number
+  read aloud has no fixed word count), a dash joining words, an open quotation, an unfinished sentence, or run-on sentences (over 22 words a sentence on average, which
+  Flesch-Kincaid reads as hard text). scripts/build-fluency-starters.js picks them the same way every time (the closest
+  to each level's grade among those at that level, StoryWeaver first,
+  different books) and writes server/library/fluency-starters.json; services/reading-fluency-starters.js reads it.
+- **Licences and credit.** Only licences that allow copying and adapting with attribution alone: CC BY 4.0, CC0 and the
+  public domain (REUSE_LICENSES). CC BY-SA (share-alike would bind the adaptation), any NC or ND licence and anything
+  else are left out; every starter's licence is checked by the seed test. CC BY asks for the title, the author, the
+  source, the licence with a link, and a note of changes: each starter carries its book's credits (title, author,
+  illustrator, translator, publisher, platform, licence and its link, source link), shown under the passage on the
+  setup screen and again under its text preview ("Show the text") (changed: now behind an info button by the title;
+  see "Reading fluency: levels from all readings, an easy reading is a floor (2 Dec 2026)"), with "Adapted (trimmed)." when the passage is
+  shorter than the book. Public-domain ones carry the edition and the Project Gutenberg link. A copy keeps the credit;
+  edited, it says "Adapted (trimmed and edited)."
+- **The level method.** Worked out from the text, once, and kept in the seed (no AI call per teacher):
+  Flesch-Kincaid grade (0.39 x words per sentence + 11.8 x syllables per word - 15.59, syllables by vowel groups as the
+  library counts them) and a Revised Spache (1974) style score (0.121 x words per sentence + 0.082 x percent unfamiliar
+  words + 0.659, unfamiliar meaning outside the Dolch and Fry lists the library already holds, counted once, names and
+  numbers left out; Spache's own list is not used). With that list the Spache score sits at about 2.0 on a kindergarten
+  text and rises about a grade for every 0.33, so it is put on the grade scale as 3 x (score - 2). The grade is the mean
+  of the two at Flesch-Kincaid 3 or less, Flesch-Kincaid alone from 5 up, and fades between; then levelFromGrade gives
+  every scale. Checked against the Story Library's own grade bands (all 352 books): K, 1, 2, 3 and 4-5 books average
+  0.5, 1.3, 2.4, 4.1 and 5.7 (medians 0, 1.1, 2.1, 3.8, 5.9). It rises with every band and is within about a grade of
+  each; from grade 3 up it runs a little high (Flesch-Kincaid's way with storybook dialogue), so an upper starter may
+  read a little easier than its label. Every level on screen stays an estimate, as for any passage.
+- **Read-only and fixed.** Starters are the same for everyone and cannot be edited; Make a copy gives the teacher their
+  own passage (with the levels and the credit) to change. A reading of a starter keeps the starter's id
+  (reading_fluency.starter_id, migration 0162; passage_id stays empty), so its marks still find the words. A starter's
+  text never changes once published: the seed keeps a sha of each text (the test checks it) and the script stops if a
+  pick would change one; a changed starter is a new id (-v2), and the old one stays in the seed, retired, for the
+  readings that used it.
+- **Starting point.** With a student picked and no passage chosen, the page picks one: no readings yet, the level where
+  the class's grade starts (the grade itself in the fall, a third of a grade on in winter, two thirds in spring;
+  reading-fluency-core.js startingGrade), else the student's last estimated level; one the student has not read, the
+  nearest to that level.
+- **Try next** (reading-fluency-core.js tryNext), from the deterministic numbers only, so it works when Oomba is resting:
+  95% or more with WCPM at or above the grade norm (or no norm for the grade, as studentLevel treats it), "Try a harder
+  passage" naming the next level up on the teacher's scale; below 90%, "Try an easier passage" with the next level down;
+  90 to 94%, "This is the instructional level", no step; 95% or more but WCPM under the norm, stay at the level and
+  practise reading smoothly. The next level is the passage's own level moved until it leaves its group (Guided Reading
+  M to N, DRA 28 to 30, ATOS 3.0 to 3.9 to 4.0 to 4.9, Lexile 600s to 700s). One button starts the next reading with a
+  passage at that level the student has not read (the teacher's own first, then a starter); if there is none it says
+  so (add one, or copy a starter and change it); at the end of a scale it says that. (Changed: Try next now adapts its
+  step and uses all readings; see "Reading fluency: levels from all readings, an easy reading is a floor (2 Dec 2026)".)
+- **Passages by level.** The picker is grouped by level on the teacher's scale (Guided Reading and DRA by level, ATOS by
+  whole grade, Lexile by hundreds, BR on its own), easiest first, the teacher's passages before the starters in each,
+  passages not levelled yet last. The selected student's last estimated level (no readings: the starting level) is
+  marked Suggested in the list, and shown above the passage card in a highlighted box with its passages a tap away
+  (the nearest level's, said so, when that level has none). A native select with option groups, so it works on a phone;
+  the box's buttons wrap at 390 pixels.
+- **Privacy, unchanged.** No student name goes to the AI (starters need none; Try next and the picker are worked out on
+  the page); no audio is stored.
+- Tests: tests/unit/reading-fluency-starters.test.js (every starter has levels on every scale that the method
+  recomputes, credits with author or publisher, source and licence, a licence allowed for reuse, a text that matches its
+  sha, its step's length; the script refuses a changed text and keeps retired ones), tests/unit/reading-fluency-core.test.js
+  (levelGroup, groupPassages, startingGrade, passagesNear, tryNext), tests/unit/reading-fluency.test.js (flag off: the
+  starter routes are 404 and the page lists none; a reading of a starter, Make a copy and its credit),
+  tests/unit/reading-fluency-browser.test.js (laptop and 390 pixels: the grouped list, Suggested, the credit and preview,
+  Make a copy, Try next and its one tap to the next reading, no sideways scroll).
+## Hidden games: the admin's lists too (2 Dec 2026)
+
+The owner, on a phone in their own teacher account (class "4B Math"): the Hub's Activities drawer showed "all of these
+old games that we hid". The cause: the lists left a hidden official game out with `gameHidden(g) &&
+!mayOpenHidden(u, g)`, and `mayOpenHidden` lets the platform admin in, which the owner's account is. So every list that
+filtered in JavaScript (not by `hiddenSql`) showed the admin the hidden games: the Hub's catalog through
+`homeroom-handouts.js handable` (GAMES_META's activities, My games, folders, shared folders, favorites), the chat's
+`searchGames` and saved-activity suggestions, the lesson builder's picker. Folders (`game-folders.js gamesIn`, used by the
+Hub, Find lessons' folders and My library's collections) showed them to every teacher.
+
+Opening and listing are now apart (`services/game-focus.js`):
+
+- **Opening** is unchanged (`mayOpenHidden`): the platform admin still opens a hidden game by its address (/g, /play), and
+  a class that has one assigned still plays it; the admin may still start a hidden live mode from its address
+  (`live-setup.js modeOpen`) and hand out one already on a desk (`handable`).
+- **Listing** (`mayListHidden`, `unlisted`): every list a teacher browses or searches shows a hidden game only when one of
+  their classes has it assigned (`assignedToMe`), never for being the admin. That is the Hub's Activities drawer and
+  phone sheet (`HO.listable`: the Learn and GAMES_META activities, My games, folders, shared folders, favorites, My
+  library), the Hub's plan and week suggestions, the lesson-plan builder's games (`homeroom-lessons.js lessonGames`),
+  My library (activities of a hidden game, a hidden game in a collection), `gamesIn` (folders everywhere, copying a
+  folder, assigning a whole folder), the chat's `searchGames`, its saved activities and set choices and its assign by
+  id, `companion-actions/edits.js`, the lesson builder's picker (`lesson-draft.js stepGameOk`), the live landing's
+  modes (`modeListed`), and assigning anew (`/teach/assign`, `/api/teach/assign-game`, whose comment already said
+  "except by a teacher whose class has it").
+- Hidden still applies only to official games (source 'seed'): a teacher's own builds and other rows are unchanged.
+  Nothing is deleted: a hidden game stays in a folder and comes back with the arcade.
+- No guidance change: the chat's prompt and tools never said the admin sees hidden games ("an activity turned off right
+  now never does" stays true).
+- Tests: tests/unit/hidden-games-admin-lists.test.js (an admin teacher's Hub, My library, folders, chat search and
+  lesson builder leave Sum Racer and Gulp City out while ARCADE is off; Sum Racer is listed once their class has it
+  assigned; the admin still opens /play/sum-racer).
+
+## Hub: drag a picture by itself (2 Dec 2026)
+
+- **Why.** The owner: "Should I be able to drag an image around in the hub on mobile?" A file on the board moved only by
+  its bar or its handles; on a phone, zoomed out, that bar is small, and a drag on the picture itself did nothing.
+- **A picture** (png, jpg, gif and the other images) moves by a drag anywhere on it, with a mouse or a finger
+  (public/js/homeroom-boardfiles.js; its box takes `touch-action:none`). A tap only selects it: the move starts once the
+  pointer has gone 6px.
+- **A PDF.** With a mouse it moves by its page too (the arrows and the arrow keys turn its pages). With a finger its page
+  keeps the swipe that turns pages; a press and hold (450 ms, still), then a drag, moves it, and it lights up while
+  held, so a swipe never moves it by surprise. Its frame and its bar move it at once, as before.
+- **A Word file** scrolls inside as before and moves by its bar.
+- The chat's hub-files how-to says so. Tests: tests/unit/hub-boardfiles-browser.test.js (a phone at 390: a finger on
+  the picture moves it and the place is saved, a tap only selects, a quick drag on a PDF's page leaves it, held then
+  dragged it moves; a laptop: a mouse moves a picture and a PDF by their page, a click only selects).
+
+## Hub: the class sign-in's whole address, never a bare /hr (2 Dec 2026)
+
+- **Why.** The owner, on the Hub tour's last step ("students go to /hr and type the quick sign-in code"): "I don't
+  understand what the /hr is here? Is that going to be clear to the user?" It was not: /hr alone is not an address.
+- **Now.** The step reads "Tap Start class in the dock to begin. On a shared device, students open oomba.ai/hr and type
+  your class's sign-in code. Tap Sign-in code in the dock to show the code on screen." The address is this site's own
+  (location.host, so the staging host on staging), in bold (public/js/homeroom-tour.js, js.homeroom-look.tour.goliveText
+  with {address}, in every language). The chat's hub-class how-to says the same, with the site's own address from
+  PUBLIC_URL (companion-help.js {site}; oomba.ai when it is unset), and the chat's prompt says the whole address,
+  never just /hr. The Sign-in code panel and the sign-in cards already showed the whole address.
+- Tests: tests/unit/homeroom-followups-browser.test.js (the tour's last step shows the page's own host/hr, in bold),
+  tests/unit/companion-help.test.js (hub-class: the whole address, no bare /hr).
+
+## Hub: Board tools on the rail, Supports in Today (2 Dec 2026)
+
+- **Why.** The owner, from a phone in a 4B Math Hub: "Instead of the supports button, can we give the board tools its
+  own button on the side panel." The board tools (Select, Sticky note, Text, Pen with its colors, Eraser, Shapes,
+  Undo, Redo, Paste) sat at the bottom of the Activities drawer, under the catalog, Reading and Class flow: on a phone
+  that is a long scroll down a drawer covering the board, to reach the thing a teacher uses most on the board.
+- **Board tools on the rail** (public/js/homeroom-hub.js, a teacher's rail: Activities, Assigned, Plan, Groups, Seats,
+  Today, Board tools, Oomba). Its drawer holds the same tools as before (renderTools in public/js/homeroom.js draws
+  them into it). From 900px the drawer sits beside the board like the others, and a tool's colors and sizes show in
+  it. Narrower, the drawer floats over the board but is only as tall as the tools (on a phone, three to a row with no
+  hint), so the board shows below; picking any tool shuts it, and the pen's (or a shape's) colors, undo and redo are
+  the bar at the foot of the board as before. The same at every width; the Activities drawer no longer has them.
+- **Supports at the foot of Today.** The least disruptive home: Today is the class at a glance (Needs a look,
+  attendance), and the chat's how-to already put the two together ("See today at a glance and supports"). The Today
+  drawer ends with a Supports button that opens the same Supports drawer as before (every student, a tap opens their
+  desk's menu); while it is open the rail's Today stays lit, Today again goes back to Today, and its ✕ closes it. A
+  student's supports are also still on their desk's menu (tap their name). Not Groups: that drawer is a form with
+  Save, and leaving it for Supports would drop unsaved changes.
+- **The pen's bar on a phone** (the owner's second screenshot, 390px with the pen on: a big pill at the board's foot
+  that wrapped the eraser alone onto a second row, up against Oomba's button). The bar of a tool's style, Undo, Redo
+  and Clear the pen (or the eraser's sizes) is now one row under 900px and never wraps: what does not fit scrolls
+  sideways inside it. Under 600px it is a slim strip across the top of the board, beside the rail and away from Oomba's
+  button at the foot, with 40px buttons (finger size; they were 44px in a taller, wrapped pill). A phone held
+  sideways keeps it at the board's foot, beside Oomba's button, with the same 40px buttons.
+- **An aide's rail is unchanged** (Plan, Today, Supports): an aide never draws on the board, so Board tools would be
+  empty for them, and Supports is the drawer they read most.
+- **Words.** The rail's word is "Board tools" (the drawer's old heading), shorter where a language's is long
+  (Werkzeuge, Herramientas, Outils, Strumenti, Hulpmiddelen, Ferramentas, Инструменты); the old Activities heading
+  string is gone. The chat's how-tos: hub-today now says Supports is at the foot of Today, the notebook step says so
+  too, and a new hub-board-tools how-to says where the tools are; the chat's prompt lists Board tools on the rail.
+- Tests: tests/unit/hub-layout-browser.test.js (laptop 1366 and phone 390: the rail's buttons, every tool in the
+  drawer and inside the screen, nothing sideways, the board beside it on a laptop and below it on a phone, the pen
+  shutting it on a phone and keeping it with its colors on a laptop, Supports from Today and back). The same file:
+  the pen's and the eraser's bar at 360x780, 390x844, 430x932 and 844x390 is one row of 40px buttons, no taller than
+  56px, inside the board, clear of the rail and Oomba's button (homeroom-pen-browser.test.js now asks 40px too). The other board
+  tests open Board tools first (tests/unit/_hub-tools.js).
+
+
+
+## Hub: select the pen's lines anywhere (2 Dec 2026)
+
+- **Why.** The owner, on a phone at 12 to 14%: "When I try to click on these lines to select them and delete, nothing
+  happens." Those lines were board ink (public/js/homeroom-ink.js: a line drawn outside the teacher's area, in board
+  pixels, over the desks), which Select did not know at all, at any zoom; only the area's own pen lines, shapes, notes
+  and text could be selected.
+- **Now** (public/js/homeroom-board.js) board ink is selected like the area's own pen lines: its box and four corner
+  handles, its toolbar (color, weight, dash, Duplicate, Copy, Delete...), a drag moves it, a corner resizes it, Delete
+  (the key or the button) takes it with "1 deleted" and Undo, and each is saved with the board as before. The editor
+  sees each line through a view whose points read and write area fractions, so one set of code moves, resizes and
+  styles both; the line keeps board pixels (inside the board), and still draws over the desks and never on the
+  projector. Copied or duplicated, it becomes an area pen line. It has no layer of its own to bring forward: board ink
+  is always on top.
+- **A finger-size reach.** A press picks a line, a shape's outline or a pen line within 14 screen pixels with a mouse
+  and 22 with a finger, whatever the zoom (it was 14 for both). On a desk it is 8, so a tap on a student's desk stays
+  theirs when a line was drawn around it.
+- Tests: tests/unit/homeroom-pen-browser.test.js (a phone at 14%: a tap 12px off a 2px line selects it with its box and
+  handles, a drag moves it and is saved, Delete and Undo, each saved; a laptop: a click near a board line selects it
+  and the Delete key takes it).
+
+
+## Reading fluency: a clean note, a starter's copy in its place (2 Dec 2026)
+
+- **Why.** The staging walkthrough of the starters found two small things. The AI's note could end with a stray brace
+  the model wrote into it ("...names like Rohan were misread or garbled.}"). After Make a copy, the picker and the
+  Suggested chips showed two identical entries, the teacher's copy and the starter it came from, with nothing on the
+  chips to tell them apart.
+- **Now.** cleanNote (public/js/reading-fluency-core.js, used by server/services/reading-fluency.js) drops a closing
+  brace or bracket at the note's end, and a double quote there with no partner; a quoted word ("the") stays.
+  withoutCopiedStarters shows a starter the teacher has copied as the copy alone (the copy's credits name its starter):
+  in the picker, the suggestions and Try next. readWithCopies counts a reading of the starter as a reading of its copy
+  and the other way round, so a student is never offered the same text again. Earlier readings of the starter keep
+  their title and open as before.
+- Tests: tests/unit/reading-fluency-core.test.js (the note; the copy in the starter's place; read either way),
+  tests/unit/reading-fluency-browser.test.js (after Make a copy, the picker and the chips hold the copy, not the
+  starter, on a laptop and at 390 px).
+
+## Hub: the selection's toolbar clear of the dock (2 Dec 2026)
+
+- **Why.** The staging recheck on a phone held sideways (844x390): with a pen line selected, the selection's toolbar
+  (color, Duplicate, Copy, Delete) sat under the dock (Sign-in code, Projector, More, Start class), so Delete could not
+  be tapped. The site's bar and the class bar (the switcher on one row, Overview | Hub | Class screen on a second) left
+  the board 207 px tall, and the map in its corner covered half of that.
+- **Now.**
+  - public/js/homeroom-board.js place(): the dock's top is the board's floor for the toolbar. Above the selection
+    first, then below it, then over its top; when even that would reach the dock, at the top of the board.
+  - public/css/class-views.css: on a short screen held sideways (under 520 px tall, 600 px wide or more), the class
+    switcher and the tabs share one row (63 px instead of 119), so the board is 263 px tall. fit()'s cv-two still gives
+    a class's buttons a row of their own when they do not fit.
+  - public/css/homeroom.css: no map in the board's corner there either, as on a phone held upright.
+- Tests: tests/unit/homeroom-pen-browser.test.js (844x390: the class bar is one row and the board 250 px or more; with
+  the bar's two rows, a line selected high on the short board puts its toolbar clear of the dock, nothing covers
+  Delete, and Delete takes the line, saved).
+
+## Reading fluency: the passage on the student's screen (2 Dec 2026)
+
+The owner handed the device to a student and found nothing to read: the Recording screen showed only a dot, a level bar,
+a clock and Done, because the tool was built for a printed passage. Now the Recording screen shows the passage's title
+and text in large type (paragraphs kept, the stage scrolls from the top) with the recording dot, clock and level bar in a
+small row above and Done held at the bottom as it scrolls. A printed copy still works for a teacher who prefers paper.
+The words "printed passage" went from the tool's lead, the passage text label (now "exactly as the student will read
+it"), the run how-to and the chat's FLUENCY_LINE, in every locale. Nothing else changes: no audio is kept, the student
+still sees no menus and no chat.
+
+## Welcome messages: today's app, and a saved default follows the new one (2 Dec 2026)
+
+The owner: the automatic welcome new users get is outdated. A student was sent the kids' text of 8 Nov ("Play: lots of
+free games ... math racing", "tap Build, tell the AI your game idea", "try a course like Number Quest, CS Quest or
+Cyber Defenders"), although the code's default had been rewritten three times since.
+- **Why the old text went out.** The Team inbox's welcome panel shows the current text in its box and Save stores the
+  whole box, so switching a welcome on or off, or saving it untouched, froze that day's default as the admin's "own"
+  text, and an admin-saved text wins over the default. Now (`services/team.js` isDefaultText, FORMER_DEFAULTS) a saved
+  text that is word for word a default (today's, or one of the former ones of 8, 17, 26, 27 and 30 Nov, kept as short
+  hashes of the text with white space collapsed) counts as the default and follows it; Save stores only on/off when the
+  box holds a default; the admin's own words are kept and marked "Your own text" on the panel, with **Use the default
+  text** to go back. Messages already sent are not changed (each is its own stored message).
+- **Kids and students** (`DEFAULT_WELCOME`): their bars are Home, Study tools and Me ("Students: Home, Study tools, Me
+  (30 Nov)"), so no "tap Learn" or "tap Build": Play activities and Read stories on Home, Build an activity in Study
+  tools, To do and My desk on Home, and live activities joined from the desk. Castle Clash is named for the chess
+  puzzles. Still no price, plan or chat; "write back here, I read every message" stays (kids can reply to the team).
+- **Parents**: the same places for their child (Home, Study tools); the Family page and safety lines unchanged.
+- **Teachers**: activity, lesson plan and worksheet ("Teachers say activities (30 Nov 2026)"), a live activity started
+  from the Hub with students joining from their desks ("Live games start in the Hub"), a manipulative's Start with my
+  class ("Hub: Start with my class"), the Class screen by its tab name (not "Classroom Dashboard"), one how-to video
+  per tool (the old line read as one per task), and the Oomba chat only as "part of the Teacher plan" (CLAUDE.md;
+  `companion-settings.js companionFor`). The demo offer and Greg@oomba.ai stay (the owner's request).
+- **The trial emails** (`server/emails/trial-en.js`, English only): "lesson" for an activity became "activity" (#1's
+  button for a teacher without the Hub, #2, #3's preview, #4, #5 and the thank-you); #2's live warm-up starts from the
+  class's Hub for a teacher who has it; #3's hands-on math line, with the Hub, says Start with my class; the Class
+  screen by its name; the manipulative line as in the teachers' welcome, plus Start with my class with the Hub.
+- The team welcomes and trial emails exist only in English (no locale files); none of them names reading fluency. No
+  Builder or Oomba chat guidance describes these messages, and no watched file changed.
+- Tests: tests/unit/team-welcome.test.js (the texts; the 8 Nov kids' text saved with Windows line ends gives today's
+  default to a new kid; saving the default stores no text; own words kept; Use the default text), trial-emails.test.js.
+## Reading fluency: familiar names in the starters (2 Dec 2026)
+
+The owner noted that the starter passages' names (most from StoryWeaver and Bloom books written in India and southern
+Africa: Pehelwaan, Sukhiya Kaka, Badarsikhwaserdem) would be hard for a US student to pronounce, and a fluency check
+should measure reading, not decoding a name the student has never met. `scripts/build-fluency-starters.js` now swaps
+them (NAMES, word for word so no count changes: Anil to Alex, Amma to Mom, Ajji to Grandma, Bagnebaghursiddim to
+Greenwood) before anything is measured, so each passage's level and step are those of the text the student reads.
+Real places (Rajasthan, Tamil Nadu, Kashmir, Ooty), festivals, foods and words a story explains (Varsha Ritu) keep their
+names. CC BY 4.0 asks that changes be noted: a renamed starter carries `credits.namesChanged`, and its credit line says
+"Adapted (names changed)." or "Adapted (trimmed, names changed).", in every locale.
+
+Every starter moved to v2 (new ids): a published starter's text never changes, so the 52 v1 starters stay in the seed,
+retired, for readings that used them. Swapping first lowered some passages' levels (short names read as easier), which
+left grade 7 with none, so a collection's separate fables may each be a starter (one passage per story, one opening per
+book). Level Z now has two at grade 7 and two at grade 8, where it had one of each before.
+
+## Reading fluency: familiar words and places in the starters too (2 Dec 2026)
+
+After the names (above), the owner asked for the rest: places and words a story explains, and everyday words (laddoos,
+kolams, Pongal, falooda, balwadi). `WORDS` in `scripts/build-fluency-starters.js` swaps them the same way, word for word
+before anything is measured: foods (idlis, rotis, laddoos, halwa, sooji, pakodas, papads), a balwadi to a preschool,
+tiffin to lunch, chappals to sandals, cricket to baseball, rupees to dollars, kilos and litres to pounds and gallons,
+beta to honey, Mummy to Mommy, Rajasthan to Texas, the Jantar Mantar to the Griffith Observatory. Stories built around
+something a swap cannot carry are left out (`SKIP_BOOKS`): Peacocks and Pakodas! and Lassi, Ice-cream or Falooda?
+(a Sanskrit season name), Susheela's Kolams (kolams at Pongal), Aunty Jui's Baby (a Marathi word in a footnote). The
+credit now reads "Adapted (names and words changed)." in every locale.
+
+Also: no two passages share a page now (two fables passages had overlapped, so one fable appeared twice), which leaves
+Guided Reading Y with one starter instead of two; the build reports it. The names starters (v2) never reached staging
+or production, so they were replaced in place rather than retired.
+
+
+## Reading fluency: a promo video (2 Dec 2026)
+
+A short promo of the Reading fluency tool, made the way the Hub promo is (`scripts/hub-promo.mjs`):
+`scripts/fluency-promo.mjs` films the real /teach/reading-fluency on a throwaway in-memory database with
+READING_FLUENCY on and cuts it on the bars of the original synthesized track (`scripts/demo-video/compose-music.py`, ours,
+so no media credit). Output: `public/video/oomba-reading-fluency.mp4`, `-poster.jpg` and `.en.vtt` (1920 x 1080), and a
+vertical cut for reels, `oomba-reading-fluency-reel.mp4` and `-reel-poster.jpg` (1080 x 1920, `--reel`). Not on any page
+yet: the owner approves placement first.
+- **The story.** A title card says what it is (Reading fluency, in Oomba Academy: a student reads a passage aloud; you
+  get words correct per minute, accuracy and an estimated reading level). Then the steps in order, each numbered and 4 to
+  6 s: 1. pick a student and a passage (the list by level, the student's level Suggested), 2. hand over the device,
+  3. they read from the screen, 4. AI marks it, you check it (the note, two slips up close, a tap corrects one, Save),
+  5. see the scores (words correct per minute, accuracy with its band and the estimated level up close), 6. know what to
+  read next (Try next starts the next reading). Then the growth chart, the four scales (the level said again without
+  reading again), a privacy card and the end card (where it is: Teaching tools > Reading fluency, and oomba.ai). No
+  voice-over; the headlines are also the captions.
+- **What the end card does not say.** Reading fluency has no Teacher plan gate (services/reading-fluency.js fluencyFor:
+  school staff, the flag on), but it is not on for everyone yet, so the video makes no "free" claim and names only where
+  it is.
+- **The reel.** Filmed again in a phone-sized page (540 x 960 CSS px at 2x), not cropped from the wide cut, with the
+  headlines centered in the middle band, clear of a reel's top ~250 px and bottom ~400 px.
+- **What is stood in.** Made-up names only (Ms. Okafor, Juniper Hill Demo School, students by their Oomba names). No
+  microphone, speech model or AI: the page's own test hooks (`globalThis.__rfTest`, as
+  tests/unit/reading-fluency-browser.test.js) give a microphone that "records" for the reading's length and a speech
+  model that "hears" the passage with four slips; the AI's marks and note come from `hooks.create` in
+  services/reading-fluency.js. The level bar under Recording moves on a stand-in level. Five earlier readings
+  (September to November, starters L to N) are seeded as rows so the chart is the tool's own.
+- **Shown, not changed.** A native select's menu is not drawn in a headless capture, so while the teacher picks, the
+  same select is shown open as a list for a moment. The chart's line is drawn in once (a clip on its SVG). Words on
+  screen keep "every level is an estimate", and the video never says a student uses it alone: the teacher runs it and
+  hands the device over.
+- **A product change it led to: the words-correct-per-minute axis starts near the data.** The student's chart drew its
+  words-correct-per-minute axis from 0, so a fall of real growth (64 to 104) looked flat. It now starts at a round number
+  a little under the lowest reading (`axisFloor` in public/js/reading-fluency-core.js: a step of 1, 2 or 5 times a power
+  of ten for about four steps across the range, never below 0; 64 to 104 starts at 50). Accuracy keeps its fixed axis
+  (80%, or lower when a reading is, to 100%), since a percent reads against its whole.
+
+## Reading fluency: levels from all readings, an easy reading is a floor (2 Dec 2026)
+
+The owner: "a student who is an S level could read an A level book and the suggestion would say the student is likely a
+C." Each reading's level was the passage's level moved at most half a grade up (or down), the picker's Suggested level
+came from the newest reading alone, and Try next moved one level per reading, so a strong reader started low stayed
+"likely" a level or two above the easy passage for many readings. The owner approved this design (all still behind
+READING_FLUENCY, numbers only, no AI):
+- **An easy reading is a floor.** One reading (reading-fluency-core.js studentLevel) is now one of three things, never a
+  guess above the passage: independent (95%+) and fluent (WCPM at or near the class grade's Hasbrouck and Tindal norm,
+  or no norm for the grade) is a floor, shown "Reads M easily: at least M."; instructional (90 to 94%) is about the
+  passage's level; independent but slow (fluency is the limit) is also about it, not a floor above it; frustration
+  (below 90%) is below it, a ceiling.
+- **The level comes from all the readings,** as running records do (combinedLevel): the highest passage level read at
+  instructional accuracy; failing that, between the highest easy reading and the lowest frustration reading. Readings
+  are taken oldest first so growth wins: a newer easy or instructional reading at or above an old ceiling clears it, a
+  newer frustration reading at or below an old floor (or instructional level) lowers it, and an easy reading at or
+  above an old instructional level outgrows it. A floor and a ceiling two levels apart give the level between them; next
+  to each other, the floor. Shown on the teacher's scale as the level ("Estimated reading level (Guided Reading (F&P)):
+  S"), "At least M (not tested above yet)", "Between M and P" or "Below M (not tested below yet)". Every level is still
+  an estimate, and the note under it says so ("Levels are estimates from all the readings so far").
+- **Try next adapts its step** (tryNext, on the scale's ladder of level groups): after an easy, fluent reading with no
+  ceiling known, up 1, 2, then 4 level groups for easy readings in a row (never more than 4); straight to where the
+  class's grade starts (startingGrade) when the passage is a grade or more below it and WCPM is at or above the grade
+  norm. Once a ceiling is known, the midpoint between the floor (or the instructional level) and the ceiling, a binary
+  search; when they are next to each other, "The level looks like M" and a passage there to check. After a frustration
+  reading with nothing known below it, a level down (two below 85% accuracy), doubling for frustration readings in a
+  row. Instructional or slow: stay. It still picks a passage the student has not read at that level.
+- **A grade 3 student who reads at S, started on A** (the fall; the unit test walks it): A easy and at the norm, "at
+  least A" (never "likely C"), Try next N (where grade 3 starts); N easy, P; P easy, T; T too hard, "Between P and T",
+  Try next R; R easy, "S"; S instructional, "S". A sensible range after four readings, S after five.
+- **Where it shows.** The review (the level from all readings up to this one, then "This reading: ..."), the history
+  (the level above the table; each row's column "at least N", "about N" or "below N"), the picker's Suggested level
+  (the level; for "at least", where Try next goes next; for a range, its midpoint; no readings, where the class's grade
+  starts as before), and the student's page (services/reading-fluency.js levelOf and levelText).
+- **A starter's credit behind an info button.** The owner wanted the authors' attribution off the page ("or maybe make
+  it an info button you can click next to the title"). CC BY 4.0 asks for the attribution, so it stays one tap away: an
+  "i" button next to the passage's title (on the setup card, a copy of a starter, and the review), with "About this
+  passage" for its name, a 44 pixel target, aria-expanded, keyboard operable, Escape closing it, opens a small panel
+  with the same credit as before: the book, its author, illustrator and translator, publisher and platform, the licence
+  with its link, the source link and the "Adapted (...)" note. Nothing shows under the passage or its preview any more.
+  The licence is still met: the attribution, the licence link and the source link are reachable from wherever the text
+  is, and nothing about them changed.
+- **The no-AI notice says only what is missing.** Levels come from the numbers and the passage's stored level, so with
+  the AI off, resting, at its limit or failed the review says "AI marking is unavailable..." and that the rate, words
+  correct per minute, accuracy and level come from the app's own matching; for a teacher's own passage not levelled
+  yet it leaves the level out (the level block says the passage has none yet). A passage level the AI could not make
+  says so on its own ("This passage's level couldn't be estimated right now").
+- Tests: tests/unit/reading-fluency-core.test.js (one reading's kinds, the level from all readings, growth clearing an
+  old ceiling and lowering an old floor, the S-on-A walk, Try next's jumps and binary search), reading-fluency.test.js
+  (a starter read easily is "at least", the student page's words), reading-fluency-browser.test.js (the review, the
+  history column, the Suggested level, the info button with the keyboard and its 44 pixel target).
+
+## Reading fluency: the chat writes passages (2 Dec 2026)
+
+The owner: "Oomba chat should be able to create new passages for a teacher... this of course should only be visible to
+them." Behind READING_FLUENCY like the rest of the tool (off: the chat never offers or names it).
+- **The tool.** makeFluencyPassage (services/companion-fluency.js, called from services/companion.js), offered only to a
+  class teacher or school admin the tool lets in (mayWrite: fluencyFor, and they teach a class or run a school; never an
+  aide alone, a sub, a student or a kid). In: a level on a scale (the teacher's own when none is said; "650L" reads as
+  Lexile, "28" as DRA) or a grade, an optional topic, fiction or nonfiction, an optional length (30 to 400 words; by
+  default the middle of the starters' length for the grade, reading-fluency-starters.js lengthFor, now shared with
+  scripts/build-fluency-starters.js). No level or grade: the AI asks.
+- **No names.** The chat already turns the teacher's students' names into placeholders; the topic loses those ("for
+  [student 1]") and any student name left (scrub). The writer gets the level, the length, the kind and the topic, never
+  the conversation, a class or a school. A written passage or title that names one of the teacher's students is
+  written again; never saved.
+- **The writer and the checks.** One AI call (JSON title and text) under the site's AI budget, with a daily limit per
+  teacher. The app then checks the text itself: dashes made commas, no digits (a number read aloud has no fixed word
+  count), whole sentences, near the length, and the same safety screen as the chat's makers (builder/screen.js
+  screenInput, then chatTextOk) on the topic before anything is written and on the passage after. A passage that fails
+  the screen is never saved and is not written again.
+- **The level is measured, never claimed.** readability and levelsOf (the starters' own method, Flesch-Kincaid with a
+  Spache-style score) on the saved text. More than one level group away from the target on the scale asked (Guided
+  Reading K to M is two): written once more, told to use shorter or longer sentences and simpler or harder words. Still
+  off: the closer of the two is saved at its measured level, and the card and the AI say so ("You asked for K ... The
+  text measured Z, so it is saved at Z."). Every level stays an estimate.
+- **Saved with the answer, private.** reading-fluency.js addOombaPassage: the teacher's own passage, source 'oomba'
+  (reading_passages.source is free text: no migration), with its measured levels. Like every own passage, only its owner
+  lists, opens, edits or removes it; it is never a starter. It is saved with the answer, as a worksheet is, not on a
+  Make it tap: it only adds a new private passage to the teacher's own list, which they asked for, and Remove passage
+  takes it away.
+- **The card.** The title, the word count and "Passage level (scale): level (an estimate)" in the page's own words, a
+  short preview, "Saved to your Reading fluency passages. Only you can see it.", and Open in Reading fluency
+  (/teach/reading-fluency?passage=<id>: the page picks it) and Edit (&edit=1: the passage editor). No Assign: the teacher
+  runs the check. Either button minimizes the chat, as a book's Open does, so the passage is what shows. The page reads
+  ?passage only for the teacher's own passage or a starter, and opens the editor only for their own.
+- **Guidance.** FLUENCY_WRITE_LINE (shown with FLUENCY_LINE, same gate) and the tool's description; the
+  reading-fluency-passages how-to has a step; CLAUDE.md's reading fluency bullet says so.
+- Tests: tests/unit/companion-fluency.test.js (the gates; no names to the writer, in the passage, its title or the AI's
+  result; the level measured not trusted; written once more, then saved at its level and said so; digits, dashes,
+  sentences, the safety screen, resting; another teacher never sees, opens, edits or removes it; ?passage and &edit for
+  the owner only), tests/unit/companion-fluency-browser.test.js (the card at 1280 and 390, light and dark; Open in
+  Reading fluency picks the passage, Edit opens the editor).
+
+## Flashcards: sight words from current research (2 Dec 2026)
+The owner: "Remove the emojis from the flashcards in the flashcard game... also, look at the latest and greatest
+research on sight words and update those flashcards with the most up to date practices and words."
+- **Cards are words, never emoji.** Every ready-made set's cards are now `[term, definition]` (the set keeps its `e`
+  picture on the library tile, which is not a card). The emoji picker is gone from the editor too (the ＋ button, its
+  grid and "paste an emoji"), and the AI draft no longer asks for one (set-ai.js: no `emoji` in the schema or the
+  prompt). A grown-up who may add pictures still adds their own to either side (upload, or Oomba paints it): a picture
+  of the teacher's choosing, placed deliberately, is a different thing from a decoration on every card.
+- **Old saved sets keep working.** Removing the picker could not be allowed to break a set saved with emoji, so
+  `cleanFlashItems` still takes a side that is one emoji, and keeps it as `''` (dropped): a set saved before, an old
+  page still open, the lesson builder or the chat's flashcards all save as before, minus the emoji. Sets already stored
+  are not rewritten in the database; instead nothing shows an emoji: the page's `picEl` and `cardOf` keep only
+  `'img:<id>'` (Flip, Learn, Match, Test and the card list), Print (flash-print.js `picHtml`) and the teacher's results
+  (flash-progress.js `summary`, views/flash-step.js) leave it out, and the editor drops it, so the next save of an old
+  set stores it without. Faces, Match tiles and Test questions with no picture have no gap: the picture element is not
+  added at all.
+- **What the research says (2014 to 2025).**
+  - Orthographic mapping (Ehri 2014, *Scientific Studies of Reading* 18(1); Ehri 2020, "The Science of Learning to
+    Read Words: A Case for Systematic Phonics Instruction", *Reading Research Quarterly* 55(S1), S45 to S60): words
+    become sight words, read instantly, when a reader connects each spelling to its sounds; that holds for irregular
+    words too, so sight words are learned through letters and sounds, not as whole shapes.
+  - Most high-frequency words are decodable or mostly decodable: Farrell, Hunter and Osenga ("A New Model for Teaching
+    High-Frequency Words", Reading Rockets, 2019) count 138 of the Dolch 220 (63%) decodable with regular patterns, and
+    the rest are irregular in only one or two letters. Their model: teach a word with its spelling pattern, not by its
+    rank on a list; decodable "flash words" are sounded out, "heart words" are mapped with the irregular part marked to
+    learn by heart. A 2024 AIMPA review notes no study has yet compared heart words head to head with other methods,
+    so we present it as practice built on mapping research, not as a proven program.
+  - Irregular words are learned best with active attention to the spelling: Colenbrander et al. 2022 ("Teaching
+    children to read irregular words: A comparison of three instructional methods", *Scientific Studies of Reading*
+    26(6), 545 to 564): kindergartners learned more with Look and Spell or mispronunciation correction than with Look
+    and Say. The cards' backs give the sounds and the heart part, and Learn and Test have the student spell the word.
+  - No research-defined list: Education Week (Jan 2025) quotes researchers that no list says "teach these words at
+    this time"; Shapiro and Solity (2016, *British Journal of Educational Psychology*) found phonics alone and phonics with taught high-frequency words did equally
+    well. So the words follow a phonics scope and sequence, chosen from the most frequent words in children's books
+    (the Children's Printed Word Database's successors, CPB-LEX (Li et al. 2023, *Behavior Research Methods*) and
+    CYP-LEX (Korochkina et al. 2024)), checked against the public-domain Dolch and Fry lists; no list is copied
+    wholesale, and none of a publisher's heart word lists is used.
+  - Pictures: separate pictures next to a word can draw attention away from the print (Samuels' 1967 "focal
+    attention" finding, the picture-blocking studies with word cards, and a 2018 review of picture-embedded words
+    finding no advantage over words alone); a few small studies with picture-supported or embedded cards found gains.
+    Most high-frequency words (the, of, was, said) cannot be pictured at all. Taken with the owner's ask, cards carry no
+    emoji, and a teacher who wants a picture for a content word adds one on purpose.
+- **The new sight-word sets** (subject words, answer with the term, in teaching order; each back is a short sentence
+  with a blank, then "Sounds:" and, for a regular pattern, one line about it; a heart word adds "Heart part:"):
+  - Sight words: short a and i (K): at, am, an, can, and, had, ran, it, in, if, him, did.
+  - Sight words: short o, u and e (K-1): on, not, got, stop, up, us, but, run, get, yes, red, ten.
+  - Heart words 1 (K): the, a, to, do, you, of, was, said, are, one, they, what.
+  - Sight words: th, wh, ch and ck (1): that, this, them, then, with, when, which, much, such, back, pick.
+  - Sight words: ll, ff, ss and s that says z (1): will, well, tell, still, off, miss, is, as, has, his.
+  - Sight words: he, go, my (a vowel at the end) (1): he, she, we, me, be, go, no, so, I, my, by, why.
+  - Heart words 2 (1): were, there, where, come, some, have, give, from, does, your, two, who.
+  - Sight words: silent e (1-2): make, made, came, take, like, time, five, ride, home, those, use, these.
+  - Sight words: vowel teams (1-2): see, need, three, eat, day, play, way, say, now, how, down, out, look.
+  - Sight words: vowels with r (2): for, or, more, her, after, first, girl, turn, car, start, far.
+  - Heart words 3 (1-2): want, any, many, again, friend, once, could, would, should, people, other, four.
+  They replace "Sight words: kindergarten" and "Sight words: grade 1" (a frequency list to memorize). The library has
+  33 sets. Sounds are written in slashes as programs write them for children (/a/ short, /ā/ long, /oo/ as in moon
+  unless "as in book"); the mappings are US English (was, what, from: /u/; want: /o/). Word Trail keeps its Dolch 220
+  (a reading game, not these cards); server/library/sight-words.json only levels books and is not touched.
+- **Guidance.** The game's notes, description and tags (flashcards.json), docs/sdk.md, the chat's game search topics
+  (companion-games.js: high-frequency words, heart words, RF.1.3). The Builder's own flashcards starter never had
+  emoji.
+- Tests: tests/unit/flashcards.test.js (no ready-made card has an emoji or a third element; the sight-word and heart
+  word sets: 2 to 50 cards, answer with the term, every back a sentence with a blank and its sounds, every heart word
+  names its heart part, letters in the heart part are in the word; an emoji side is taken and dropped),
+  tests/unit/flashcards-pictures.test.js, the browser tests (no emoji button in the editor; an old set's emoji never
+  shows).
+
+## Flashcards: AI voices for cards (3 Dec 2026)
+The owner, about Flashcards after the sight-word sets (#871): "Read aloud" must skip the phonics notes on a card, and
+"Make sure AI voices are switched on for flashcards too." Until now the AI voice read only the game's cheers and every
+card went to the device's voice, word for word, "Sounds: /th/ /u/." included.
+- **What Read aloud says** (`FlashCore.spoken`, in the game's pure flash-core block): a card's side without its phonics
+  notes. From a sentence that starts "Sounds:" or "Heart part(s):" (any case) to the end is left out, which takes the
+  pattern tips that follow it too ("ck says /k/.", "Silent e makes a say its name."); any other sentence that writes a
+  sound between slashes (/k/, /ā/; never a fraction like 1/2 or "either/or") is left out wherever it is, for a
+  teacher's own card; a blank (two or more underscores) is read as "blank", as Grammar Lab reads one. "I see ___ sun.
+  Sounds: /th/ /u/. Heart part: e says /u/." says "I see blank sun."; "The ck says /k/. Like in duck." says "Like in
+  duck."; a side that is only notes says nothing. The same text goes to both voices, so the device's voice (fallback)
+  and the AI voice never say different words.
+- **The AI voice reads a card by reference, never as text** (the safety rule in docs/tts-design.md "Contexts"). The
+  page names the card: `BRB.speak(text, { card: { lib | set, i, side } })` (a ready-made set's id, or a saved set's
+  id; the card's number; 't' or 'd'); the SDK sends it in `brb:tts`, the play page checks its shape and sends it on in
+  `POST /api/tts` ctx 'game' with the game's token (bound to the player, as for every game). The server
+  (`services/tts-flashcards.js`) reads that card from its own copy: a ready-made set from the repository's
+  `seed-games/flashcards.html` (its flash-library block, by node:vm, never the database copy), a saved set from
+  `game_sets`, and makes the text with the same `FlashCore.spoken` read from the same file, so the two can't drift.
+  The words the page sent are only compared with it (a set changed since the page opened it, or a draft with edits,
+  is refused); they are never read.
+- **Who gets the AI voice:** a card of a ready-made set (our words; read in English, the narrator role), and of a
+  saved set made by a grown-up who may host (a teacher, school staff, a parent: the sets the game does not keep
+  private; their words went through the site's text filter when saved), for anyone who can open that set (its id is
+  the class code a teacher hands out, as the play page opens it). **The device's voice:** a student's or a child's own
+  set (private; shared with a class or not), a draft never saved, a guest's list (no account, no token), a card whose
+  words changed, any language that is off, the player's "This device's voice" or data saver, and every refusal or
+  failure (the SDK's fallback, as for every line). The game sends no AI request at all for a student's own set, a
+  shared one or an unsaved draft.
+- **Unchanged:** budgets and quotas (per person, per address, site-wide), the request and generation limits, the
+  server and page caches (a card is cached by its words, so a class reading the same card makes one clip), the
+  speakable backstops (a card naming the player is still refused), `check: true`. No warm-up: ready-made cards are made
+  the first time someone reads them, like the word games' words.
+- **Guidance.** The game's notes and description (flashcards.json), the chat's read-aloud answer for Flashcards
+  (companion-games.js `aloud`), tts-lines.js's registration comment, routes/tts.js, docs/tts-design.md, docs/sdk.md
+  (`opts.card`). No Builder rule changes: the Builder's own flashcards template is a different thing.
+- Tests: tests/unit/flashcards-voice.test.js (the skip rule; every ready-made card's spoken text has no "Sounds:",
+  "Heart part:", slash note or underscore; the server's function is the game's; a ready-made card is read and only its
+  sentence reaches the provider; bad ids, numbers, sides and shapes, another game's set and a changed set are refused;
+  a teacher's or a parent's set is read for anyone; a student's or a child's own set never, for anyone),
+  tests/unit/flashcards-voice-browser.test.js (Flip's Read aloud on a Heart words card asks by reference with only
+  the sentence, and the device's voice reads it when refused; a student's own set never asks), tests/e2e/tts.spec.js
+  (the real play page and server: the card's AI line plays; a refusal plays nothing from the server).
+
+## Flashcards: sounds on the word side, double-sided print (3 Dec 2026)
+The owner, with phone screenshots of the sight-word sets (#871, #872): printed cards must line up when printed on both
+sides, only whole cards may print, the sounds belong on the word's side, and on a phone "Sounds: /g/" then "/o/ /t/."
+broke across two lines on Match's tiles.
+- **A card's note.** A card is `[term, definition, front picture, back picture, note]`; the note (optional, up to 100
+  characters, through the site's text filter in `cleanFlashItems`) is a small line under the term. A card with one is
+  stored as 5 elements (back '' when there is no back picture); one without stays 3 or 4, so every old set loads and
+  saves as before. A 4th element could not be used: it is the back's picture since "Flashcards: pictures".
+- **Every ready-made sight-word card moved its notes.** "Sounds: …", a heart word's "Heart part: …" and a pattern tip
+  ("ck says /k/.") are now the card's note on the word side; the back is only the sentence with its blank ("She ___ a
+  new hat."). 129 cards across the 11 sets; the sets' words, sentences and order are unchanged.
+- **Where the note shows, and where it never does.** With the word: Flip's word side (whichever side is up first),
+  the set's card list, the printed fronts and the study sheet. In Learn and Test it shows only where the word is the
+  question (a set that asks for the definition), or once the word has been answered (Learn's feedback, Test's review):
+  asked for the word from the sentence, "Sounds: /g/ /o/ /t/." would give "got" away, so the question never shows it.
+  Never in a choice, a true-or-false line, a Match tile (the word alone and the sentence alone; Match is a race and the
+  note does not help match) or the typed-answer check (`FlashCore.noteOf` is apart from `sideOf`). Read aloud and the AI
+  voice read side 't' as the word alone and side 'd' as the sentence alone (`FlashCore.spoken` and
+  services/tts-flashcards.js, one function, unchanged: the note is not a side). An old card with its notes on the back
+  is still read without them.
+- **The editor and copies.** Each card row has an optional "Sounds or note under the word" box under the term (a
+  compact box that grows with its words); Copy and edit of a ready-made set keeps every note; sharing with a class
+  (flash-share.js) keeps it through the filter and the link check again.
+- **On a phone.** The note is its own smaller line under the word, never part of the word's line. A run of sounds
+  ("Sounds: /g/ /o/ /t/.", "/wu/,") is one unbreakable piece (`FlashCore.noteRuns`, print's `noteHtml` the same
+  grouping); a line may wrap only between runs and the words around them ("Heart part: o says"). Checked at 360 and 390
+  px: no run breaks and no sideways scroll in Flip, Learn, Test, Match, the card list and the editor.
+- **Double-sided print that lines up** (`services/flash-print.js`, public/css/app.css). With "flip on long edge" the
+  paper turns about its long side, so a back must be the front's mirror image about the paper's middle, at the same
+  height. So: every card is a fixed 90 x 55 mm cell, 2 across and 4 down (8 a sheet; the last sheet keeps the full grid
+  with empty cells, so the grid never moves); the grid is a fixed 180 mm wide, centred on a named page with equal side
+  margins (10 mm), and starts at the same fixed height on every page (a fixed-height header above it); the back page
+  lists each row's columns in reverse (`sheetOrder`; right to left first in Arabic and Hebrew). No page size is set: the
+  grid fits inside A4 and US Letter, and centring makes their 6 mm difference in width not matter. The print page says
+  "Print on both sides, flip on long edge, at actual size (100%, not Fit to page)" in every language.
+- **Only whole cards.** Each page is a fixed 252 mm tall (fits US Letter's 279 mm less its margins) and clips anything
+  past it, the grid's rows are fixed, so no card splits across pages and nothing spills onto an extra page: a set of n
+  cards prints exactly ceil(n / 8) * 2 pages, fronts and backs alternating. Long words shrink: a size class by length
+  for the term (24 to 12 pt) and the definition (15 to 10 pt), smaller again beside a picture; anything still too long
+  is clamped inside its card.
+- Verified by rendering the print view (flash-print.js's HTML in `#print-area` with app.css) to PDF in Chromium on A4
+  and Letter for a 12-card set, a 50-card set and a set with long definitions: page counts 4, 14 and 4 on both papers,
+  and each back's centre within a few millimetres of its front's mirrored centre, in the mirrored column of the same row
+  (pdftotext word boxes). The print's message limit went from 20,000 to 24,000 characters (SDK, play page, server), and
+  a saved set's from 20,000 to 24,000 on the play page, for a 50-card set with notes.
+- Tests: tests/unit/flashcards.test.js (the library's sight-word cards: the sentence alone on the back, the sounds and
+  heart part in the note; the note through the filter, capped, never an answer or a choice; print: pages, mirrored
+  order, every card on one page, the note on the fronts only, the size classes, the run grouping), flashcards-voice
+  (never read; a saved card's term side is the word), flashcards-pictures (5 elements at most), and
+  tests/unit/flashcards-notes-browser.test.js (390 px: Flip, Learn both ways, Match, Test, Read aloud, the editor and
+  its save).
+
+## Homepage: the Plans links only while /plans is there (3 Dec 2026)
+
+An audit on staging found the homepage linking to /plans, which is a 404 there: /plans is only served while the
+paid-plan pages are on (services/family.js familiesOn; on oomba.ai, off on staging), but "/" linked it either way.
+Now routes/landing.js keeps the words "Available with the Teacher plan" on Ask Oomba always (the owner's call), with
+the link only while /plans is open, and shows the band's "Plans are on the Plans page" only then, like the footer's
+Plans & pricing link already did. tests/unit/teacher-landing.test.js checks both states. Production is unchanged.
+
+## Focus ring around raised buttons (3 Dec 2026)
+The owner saw the green focus ring round Arithmetic Lab's "Next problem" sit off centre, and the same across the app:
+many buttons have a solid shade under them (box-shadow: 0 4px 0 <darker>), and an outline goes round the button's own
+box only, so it hugged the top and ran into the shade at the bottom. public/sdk/shade-ring.js fixes it in one place for
+the whole site: while a button with such a shade has a keyboard focus ring, it draws that same ring (its colour, width
+and offset) round the button and its shade together, as box-shadow layers with a gap the colour behind the button, and
+puts the button's own styles back when focus leaves. Every page loads it (views/layout.js; the homepage's views/lp-shell.js, deferred) and every game frame inlines
+it after the SDK (services/frame.js), so games and the app match without editing hundreds of button styles. Buttons
+with no shade, no outline (their own focus style) or a negative offset are left alone. tests/unit/shade-ring.test.js.
+
+## Zero-downtime deploys: measuring the data (3 Dec 2026)
+PR 0 of docs/plans/zero-downtime-deploys.md: before choosing the Postgres size and timing the cutover we need to know
+how much there is. `node scripts/data-size.js` (server/services/data-size.js), run from the service's shell on Render,
+prints the disk's size and free space, each folder of the data folder (avatars, shots, dash-pictures, uploads,
+stories, tts, backups, move; anything else as "other") with its file count, bytes and biggest file, the database file
+and its -wal/-shm, and per table its rows and bytes (with its indexes, from SQLite's dbstat) plus the big columns
+(game_versions.html and the three BLOB columns). `--json` gives the same as JSON. Sizes and counts only: never a file
+name (file names are ids), a row or a value; table and column names come from our schema. The database is opened
+read-only, with no migrations, so it is safe while the site runs. A script, not an admin page: only someone with the
+service's shell can run it, and nothing about it is reachable from the web. tests/unit/data-size.test.js.
+
+## Zero-downtime deploys: the blobstore (3 Dec 2026)
+PR 1 of docs/plans/zero-downtime-deploys.md. Every file the site keeps outside the database now goes through
+`server/services/blobstore.js`, by a key that is its old path under the data folder (avatars/<user>.jpg,
+shots/<version>.jpg, dash-pictures/<id>.jpg|.pdf|.file, uploads/<game>/<id>, stories/<id>/..., tts/<2 hex>/<hash>.mp3),
+so the disk layout, the routes and their access checks are unchanged.
+- **The disk stays the default, and production stays on it.** Only `BLOB_BACKEND=r2` chooses R2. The owner has set
+  BLOB_BUCKET, BLOB_ENDPOINT, BLOB_ACCESS_KEY_ID and BLOB_SECRET_ACCESS_KEY on both services; those alone switch
+  nothing (a test checks it). R2 is not chosen anywhere yet: student files go there only after the Cloudflare DPA is
+  signed (plan section 9) and at the cutover.
+- **The R2 backend** (`server/services/blobstore-r2.js`) is the S3 API with a small SigV4 signer on node:crypto and
+  fetch: no SDK, no new dependency, imported only when chosen (or by scripts/files-to-r2.js). Path-style requests to a
+  private bucket; no public or presigned URL is made, so every read still passes our route's check first and no bucket
+  address reaches a child's browser. The keys are used only to sign: never logged, never in an error (errors name the
+  operation and HTTP status, not the object), and the boot log and `describe()` name missing settings, never values.
+  Its signature is tested against AWS's published example.
+- **Async and sync.** put/get/head/exists/remove/removePrefix/list/send are async and work on both backends; the
+  routes that serve files (avatars, shots, dash pictures and PDFs, Hub files, Builder uploads, AI voice audio), the
+  writers that were already async (profile photos, covers, Builder uploads, AI voice audio) and the reviewer's cover
+  read use them. Code that is still synchronous (dash pictures and PDFs and Hub files when saved, a Hub image's type,
+  Builder uploads read for a turn, the AI voice cache check and clean-up, stories made with ffmpeg in a working folder)
+  uses `*Sync` methods that work on the disk only and throw with R2 chosen rather than quietly write to a disk that is
+  going away; the async move (PR 2) moves them over before anyone sets BLOB_BACKEND=r2. The server logs a warning if
+  it is set early. Deleting (`discard`, `discardPrefix`) works on both from synchronous code: on the disk it is done
+  when the call returns, as before; on R2 it runs in the background and a failure is logged without the key.
+- **Writes on the disk are atomic now**: written to `<file>.<pid>.<random>.tmp` beside it, then renamed (the AI voice
+  cache already did this; its clean-up still removes stale .tmp files).
+- **Deletion** (account-delete.js, school-delete.js, story removal, picture and upload removal) goes through the
+  blobstore. **scripts/export-data.js** reads through it: on the disk tar reads the folders in place, as before (no
+  second copy on a small disk); on R2 it fetches the objects first.
+- **scripts/files-to-r2.js** copies the six kinds to R2 under the same keys. A dry run by default (counts and bytes per
+  kind, no network); `--copy` uploads, keeps each file's sha256 as object metadata, checks R2's ETag (MD5) and size
+  after each upload, skips an object already there with the same size and sha256 (resumable, idempotent; the cutover's
+  final delta), never prints a key, exits 1 on any failure. Not to be run with `--copy` before the DPA is signed.
+- Not changed: the three BLOB columns in the database, `/health` (it still checks the data folder), backups.
+- Tests: tests/unit/blobstore.test.js (disk put/get/head/list/delete, the old layout, no .tmp left, keys that escape or
+  hide refused, missing settings mean the disk, the disk-only methods refusing with R2 chosen, R2 over a fake S3 with
+  paged lists and Range, the AWS signature example, errors without keys, files-to-r2 copy, skip and a bad ETag).
+## Hub: windows (3 Dec 2026)
+The owner asked for everything a teacher opens on the Hub to open "as a screen that the teacher can expand, move,
+resize... very similar to how a pdf works" (docs/plans/hub-teacher-area.md, decided 3 Dec 2026 in its section 0). This
+is PR 1 of that plan: the windows themselves, behind a new flag, with one thing opening in them.
+- `HUB_WINDOWS` (off by default; server/config.js, services/hub-windows.js hubWindowsFor), with `HUB_WINDOWS_USERS` to
+  try it with named teachers first (empty or `*`: every teacher). Only a class's teachers get it, never an aide. Off,
+  the Hub page is exactly as before: no flag in its data, no window code, styles or strings.
+- public/js/hub-windows.js (the windows) and public/js/hub-windows-layout.js (the math, pure, unit tested). Many windows
+  over the board in screen space (they do not zoom with the board: decision 6). A title bar with the window menu (its
+  icon: Move, Resize, Minimize, Maximize, Full screen, Close), the title, a mode badge, Full screen, Minimize,
+  Maximize/Restore and Close. No Show on class screen in a window (decision 8: only the Hub itself goes there).
+- Move by the bar; resize from all 8 edges and corners (44px handles for a finger, mostly outside the window so they
+  never cover its buttons); dragged to the room's side it snaps to that half, to its top it maximizes (only once the
+  pointer reaches the top, so moving a window along the top never maximizes it); a double-click on the bar maximizes or
+  restores. Minimize puts a chip in a Windows group at the start of the dock.
+- In front by z-index only: a window's element goes into the layer once and is never moved, because moving an iframe
+  in the page reloads it. While a window is dragged or resized, a clear shield covers every frame.
+- Never over the open Oomba chat: the room windows use stops beside the floating chat and above the dock, and follows
+  it when the chat opens, closes or is made wider; the chat sits above the layer.
+- Full screen (decision 11) is the one exception: the window alone fills the screen (requestFullscreen on the window,
+  never on its frame), so the chat and the Hub's chrome are hidden, and they come back as they were on Esc (the
+  browser's own) or Exit full screen, with the window back at its size and place. Where the Fullscreen API is missing
+  (iPhone Safari) the same button fills the browser window instead and hides the chat and the Hub's chrome. One window
+  in full screen at a time.
+- Keyboard: Alt+F6 and Ctrl+` go to the next window (Shift: back); the window menu's Move and Resize take the arrow keys
+  (10 px a press, Shift 100 px), Enter to finish, Esc to put it back; Esc on a window's bar restores a maximized window;
+  F on the bar is Full screen. Keys from inside a window's content are never taken (a game keeps its arrows and Esc),
+  and the board's own shortcuts ignore keys from inside a window.
+- A dialog (role="dialog", named by its title); maximized it is modal and Tab stays in it; focus goes back to what
+  opened it when it closes; a live region says what happened (opened, moved, snapped, minimized, full screen).
+- Limits (decision 9): 6 open (a 7th is refused with a message), 3 running frames (another one, a minimized one first,
+  is paused: "Paused to save memory. Tap to resume."). A phone (under 600px) opens every window filling the room, one
+  at a time, the dock's chips switching between them, with no moving or resizing. RTL: a new window starts at the
+  right and its bar runs right to left; snapping follows the side the pointer goes to.
+- The first thing that opens in a window: a board file's Open big (homeroom-files.js fileWindow): its pages with Back
+  and Next, Add to my library, redrawn to fit as the window changes size. With the flag off it is the viewer over the
+  board, as before.
+- Not yet (later PRs of the plan): games, quiet games and the live layer as windows, preview never saving, As a
+  student; the Teacher Area; lesson plans, Figures and Manipulatives in windows; remembered layouts on the server. No
+  chat or Builder guidance changes while the flag is off by default; the plan's PR 6 brings the how-tos, and the
+  CLAUDE.md line for the full screen exception to "never cover the open chat" goes in with the guidance.
+- Tests: tests/unit/hub-windows-layout.test.js (the room, clamp, snap, resize, keyboard steps, limits, the flag and the
+  page with it off and on) and tests/unit/hub-windows-browser.test.js (open, move, resize, snap, maximize and Esc, the
+  shield, the dock, keyboard Move, beside the chat, full screen both ways, the 7th refused, a phone, Arabic in dark, and
+  the flag off).
+## Studio builds in the Oomba chat; one version for a first build (3 Dec 2026)
+
+The owner (a screenshot of Studio building "Word Problem Bingo": a fresh draft at "Version 3 of 3", and the docked
+Oomba chat showing an unrelated "To assign “Atlas Quest”, first make your own activity in it..." twice):
+- **A build started the traditional way shows in the chat.** /build/new's Open the Builder sends the first message
+  straight to the Builder (POST /api/studio/:id/chat, detach), so the chat docked in Studio had no card for it. Now, for
+  a teacher whose chat docks in Studio (companion-build.js `docksIn`: the Teacher plan's chat, their Builder on,
+  COMPANION_BUILD on), that request still answers the page exactly as before (runner.submit), and then
+  (routes/studio.js `chatFollows`) starts a NEW conversation (companion.js `reset`: the open one goes to the chat
+  history, titled by its first message) with the teacher's first message as the Builder got it (names already out,
+  scrubbed again) and the chat's own build card: a `game` job with `input.follow`, which never sends the message again;
+  it waits for the running build and reads the result, as a job carried on after a restart does (one engine, one
+  progress path: companion-build.js `followBuild`). Only for a game's first build (no version, not building, not Carry
+  on). If the chat cannot take it (Oomba is answering, too many cards) or the teacher has no chat (no Teacher plan, a
+  kid, building in the chat off), nothing is started and Studio shows the build as it always did.
+- **One version for a first build.** The real Builder saves its edit and then each playtest fix round (and a follow-up
+  read in the same build), so a Studio first build made Version 2, 3 or 4 in one pass. POST /api/studio/:id/chat now
+  passes `one` for a game with no saved version (runner.submit `one`, kept on the row and carried by a follow-on build;
+  tools.js `buildVersion`): the first save adds Version 1 and every later save of that pass replaces it, as chat builds
+  already did. Version 1 exists from the first save (the preview, the playtest and the scan need a saved page), but the
+  count never goes up during the first pass. Every later build typed in Studio keeps a version per save, as before; the
+  streamed compat path (agent.runTurn, scripts) is unchanged.
+- **The Atlas Quest lines.** Not made by the Bingo build: the chat is one conversation everywhere, so Studio showed the
+  teacher's earlier turns from another page, where Assign on Atlas Quest's card (enabled on a page from before "Chat:
+  Assign greyed until an activity is made", or a stale card) had answered `js.companion.asg.cardNeedsSet`, and each tap
+  added another copy (the answer lands below the card, often out of sight, so it gets tapped again). Fixed twice over:
+  the build's own new conversation (above), and cardAssign's safety net says it once: when the newest turn is already
+  that same answer, a tap adds nothing.
+- **Guidance.** The chat's prompt (companion-build.js systemExtra) says a build started in the Builder's own steps
+  starts a new conversation with its card, and that a first build is Version 1 however often the Builder saves. No new
+  strings (the card's words are the chat build's own, `js.companion-build.reply.building`).
+- Tests: tests/unit/companion-studio-start.test.js (the new conversation, its card and done card, the message sent
+  once, the old conversation in the history; no chat without the Teacher plan; one version for a first pass that saves
+  three times, a version per save afterwards), companion-activity-cards.test.js (the set-first answer said once).
+
+## The move export includes teachers' files and stories (3 Dec 2026)
+`scripts/export-data.js` (the one archive for moving hosts) packed the database, cover pictures, profile photos and
+Builder uploads, but not teachers' pictures, PDFs and Hub files (`dash-pictures/`) or stories (`stories/`), so a move
+would have lost them. The owner said they must go too; they do now. The AI voice cache (`tts/`) stays out: it is made
+again on demand. tests/unit/deploy.test.js checks all three.
+## Hub: games, quiet games and live in windows (3 Dec 2026)
+PR 2 of docs/plans/hub-teacher-area.md (section 7), behind the same `HUB_WINDOWS` flag as "Hub: windows (3 Dec 2026)".
+With it off the Hub is exactly as before: the game layer, the quiet games in it and the live layer, `#play=` in the
+address, the pill, and no play page ever sees `hpv` or `hras`.
+- **Games in windows.** A class's teacher with the flag on: everything the Hub's game layer opened (public/js/
+  homeroom-player.js: a My desk game, lesson or Manipulatives tool, a quiet game, a game's door, a desk's look at a tool
+  room) opens in a Hub window instead (key `play:<id>`: the same card again brings that window forward). Several at
+  once, the board usable round them; the address no longer carries the game (a `#play=` link still opens its window,
+  once, and the address forgets it). The card is read when it is tapped, so a drawer that closes meanwhile changes
+  nothing. A game's own "back" (`hr:close`) closes its window; a door's Host live (`hr:hostlive`) closes it and opens
+  the live window. A game with a set under way asks before its window closes (hub-windows.js `beforeClose`, the layer's
+  own `oombaAskLeave`). Never moved in the page once in (the frame would reload).
+- **The frames' allow is unchanged.** A game window's frame has the game layer's own `allow="fullscreen; autoplay;
+  microphone"` (the quiet games keep the microphone, per "Hub: the quiet games on my screen" and
+  tests/unit/mic-scope.test.js: the play page may listen, the game frame inside never); the live window's frame keeps
+  `fullscreen; autoplay`, no microphone. Narrowing the microphone to quiet-game windows only (the plan's 2.4) is not in
+  this PR.
+- **The live layer is a window** (public/js/homeroom-livegame.js, key `live`: one at a time). Share and End sit in a row
+  at the top of the window (the window's own title bar stays as PR 1 made it), its title is the game's ("Brain Board",
+  "Set up a live activity", "Brain Board · Ended"). Minimize puts it in the dock's Windows group, which replaces the
+  pill: the pill shows only while a game runs with no window open. Close with a game running closes the window and
+  leaves the game running, the pill there to open it again on its host page (as Back to the Hub did). Minimize keeps a
+  setup with no game yet too (the layer's Back closed it). **The open chat**: windows stop beside it (PR 1's room), so
+  on a wide screen the chat stays open next to the live window; where the chat is a sheet over everything (under 900px)
+  it steps aside first (`oomba:yield`), as it did for the layer: the live window never sits under or over the open chat.
+  Full screen is the one exception (decision 11): the window alone, the chat hidden, back as it was on exit.
+- **3 running frames.** Every game, quiet game and the live window counts as a frame; a board file does not. A 4th
+  pauses one (a minimized one first, then the least recently used, never the one in front): its frame is unloaded and
+  the window says "Paused to save memory. Tap to resume."; Tap to resume loads it again (the live window: the game's
+  host page, or the page it was on) and another pauses instead. The live window's own pause never reads the empty frame
+  as "the teacher left the live pages".
+- **A preview never saves** (services/hub-preview.js). An activity (a My desk game or lesson, a game's door) opens with
+  `?in=hr&hpv=1`, the window's badge "Preview: nothing is saved", and the teacher's own path (a "Who's playing?" chooser
+  stays). "See it as a student" in the window reloads the same frame with `?in=hr&hras=1&hrc=<class>`: the token's `st`
+  (BRB.asStudent, the student's path, as the Studio's "As a student"), badge "As a student"; again for the class's own
+  teachers only (homeroom.js canUseClass), any other teacher gets the preview. Both are honoured only for someone who
+  may use the Hub (homeroom.js canUse) with HUB_WINDOWS on for them, never in a lesson step or an online match; for a
+  student, a child, a guest or anyone else they are ignored. Nothing saves, twice over: the page and its frame are told
+  so (page-data `canSave: false`, `hubPreview`; the frame's token `hp`: INIT `canSave: false`, no save read, `setSave:
+  false`, no canAssign), and the server refuses that page's writes (server/app.js `refuseHubPreview`, by the page's own
+  address, which the site's Referrer-Policy same-origin sends): its game save, score, play count, poll vote, question
+  sets (save, delete, rename, copy), lesson step progress, course step completion and a Grammar Lab room's hand-in, with
+  403 `preview`. Reads, Like and Rate, and every other page are untouched. A quiet game and a tool are not previews:
+  they are used with the class, as before. Not the Studio's preview token (`p`): the game is the published one and keeps
+  its features (a door's Host live, Make your own, My worksheets to open).
+- **Strings** (js.hub-windows, all 12 locales; en-GB is the same): `badgePreview`, `badgeStudent`, `asStudent`.
+- **Guidance.** None changes while the flag is off by default (no watched source in server/builder/guidance-sync.json
+  changed, and no how-to names windows yet); the plan's PR 6 brings the how-tos, and the CLAUDE.md lines for windows,
+  the preview that never saves and the full screen exception to "never cover the open chat".
+- **Not yet** (later PRs): the Teacher Area and its cards' Open and Open as a student (PR 3); lesson plans and Figures
+  worksheets in windows, Manipulatives "Try it", board files' Pop out (PR 4); remembered layouts on the server (PR 5);
+  retiring the layers once the flag is on for everyone (PR 6).
+- Tests: tests/unit/hub-preview-nosave.test.js (the preview and As a student on the page and in the frame; hras only for
+  the class's teachers; both ignored for a student, signed out, flag off or not on HUB_WINDOWS_USERS; the writes refused
+  and only those), hub-windows-layout.test.js (the limit with games, quiet games, live and files),
+  hub-windows-browser.test.js (a My desk game's preview and See it as a student, its page-data; a quiet game keeps the
+  microphone; a 4th frame pauses one and Tap to resume; the live window beside the open chat, minimized to the dock; a
+  running game's Share and End in its window, no pill while minimized, Close leaves it running and the pill opens it
+  again, End; flag off: the layers as before).
+## Zero-downtime deploys: every file through the blobstore (3 Dec 2026)
+PR 2a of docs/plans/zero-downtime-deploys.md. The plan's PR 2 (the async database layer: about 2,500 `q` call sites,
+231 `tx` blocks, the race audit) is too large for one PR, so it is split (the plan's PR table): 2a moves the code PR 1
+left on the disk-only `*Sync` methods to the blobstore's async API, so `BLOB_BACKEND=r2` now works end to end for
+files; 2b onward is the database. Production stays on the disk; nothing a person sees changed.
+- **No code outside the disk backend reads or writes the data folder's files.** `blobstore.js` no longer exports
+  `localPath` or any `*Sync` method (the disk backend keeps its own, for itself, scripts/files-to-r2.js and tests).
+  Converted, each now async: saving a dash picture or Class Board PDF (`dash.js savePicture`, `savePdf`: the file is
+  stored before its row, as before) and a Hub file (`hub-files.js saveFile`); a Hub image's type (`mimeOf`, from its
+  first 16 bytes, a ranged read on R2); a Builder upload read for a turn (`uploads.js modelBlocks`; `readUploadBytes`
+  is gone, `readUpload` gives the bytes or null); the AI voice cache check (`tts.js cached`) and its clean-up
+  (`cleanup`: one listing of tts/, then a check only for rows missing from it, so a line written meanwhile is never
+  dropped); the warm-up estimate (`tts-lines.js estimate`; `start` takes the lines from `linesFor` and checks nothing);
+  a story's voice line copied out of the AI voice cache. The routes that call them await them (Express 5 passes a
+  rejection to the error handler, as a throw before).
+- **Stories** (`server/stories/files.js`): ffmpeg needs real files, so a version is built in a temporary folder
+  (`os.tmpdir()/oomba-story-<id>-*`, removed after every run, never under the data folder), then put through the
+  blobstore under the old folder's keys (`stories/<id>/story.mp4`, `poster.jpg`, `captions.vtt`, `captions.ass`,
+  `music.wav`, `meta.json`; kept scene clips at `stories/<id>/clips/<key>.mp4`), so stories already on the disk keep
+  playing and keep their clips. Before a build, the kept clips its scenes need are fetched into the work folder; new
+  clips are put back after it, even when a later stage fails (rendering is the costly part, as before). A change still
+  never touches the playing video until the new one is complete: its files are put over the old ones one by one, the
+  video last, then the row; a story is `done` only when the stored video, poster and captions are there and not empty.
+  The page serves the files through the blobstore after the same access check (byte ranges passed on for the video),
+  and the remake planner lists the kept clips through it. A story's old `voice/` folder goes on its next change, as
+  before; new builds never store their voice lines.
+- **Deleting from synchronous code** (`discard`, `discardPrefix`) is unchanged: done before it returns on the disk, in
+  the background on R2 (failures logged without the key). Tests can wait for those with `_settle()` and choose a
+  backend with `_use()`.
+- The boot warning for `BLOB_BACKEND=r2` now says files go to R2 and the database and `/health` still use the data
+  folder (setting names only, never a value).
+- What is still needed before `BLOB_BACKEND=r2` is switched on: the Cloudflare DPA signed and recorded (plan section 9),
+  a staging run with real R2 (copy with `scripts/files-to-r2.js --copy`, then the switch), and the decision that
+  `/health` stops checking the data folder only with the database move (PR 4). The database and its three BLOB columns
+  stay where they are.
+- Tests: tests/unit/blob-paths.test.js runs each converted path on the disk and on R2 over a fake S3 (the shared
+  tests/unit/_fake-s3.js), through the real routes where there is one: a dash picture and a PDF saved, served, removed;
+  Hub files saved, served, an image's type from its stored bytes (and a gone file never guessed); a Builder upload read
+  for a turn and skipped once gone; the AI voice cache miss, hit, served, a row whose file went, clean-up of orphans and
+  over the cap; a story built with ffmpeg and a stand-in renderer, served with a byte range, changed with its kept
+  clips fetched back (no scene rendered again), no work folder left, deleted. On R2 none of those files is on the disk
+  and no request carries the secret. tests/unit/blobstore.test.js checks the site's API has no sync methods left and
+  that `_use`/`discard`/`_settle` work on R2. The tests that looked at files on the disk use tests/unit/_disk.js.
+## Hub windows: guidance, and on for every teacher (3 Dec 2026)
+The Hub's windows (PRs 1 and 2 of docs/plans/hub-teacher-area.md: "Hub: windows (3 Dec 2026)", "Hub: games, quiet games
+and live in windows (3 Dec 2026)") were built behind `HUB_WINDOWS` with no guidance. The owner wants them on for every
+teacher, so the chat and the Hub's how-tos now describe them (CLAUDE.md: guidance matches what Oomba does), for a
+teacher with the flag on only; with it off the guidance is exactly as before.
+- **How-tos** (server/services/companion-help.js): a new gate `when: 'hubwin'` (on() is the Hub's own gate and
+  services/hub-windows.js hubWindowsFor for the asking teacher; tasksFor leaves the task out otherwise, as for reading
+  fluency) and a step option `win` (true: only with windows; false: only without). New `hub-windows`: what opens in a
+  window (a board file's Open big, an activity or a Manipulatives tool on My desk, a quiet game, the live activity),
+  move by the title bar, resize from an edge or corner, side by side by dragging to a side, maximize at the top or by a
+  double-click, Minimize to the dock's Windows group, Close, Full screen (the Hub and the chat hidden until Exit full
+  screen or Esc), the preview that never saves ("Preview: nothing is saved") and See it as a student, the window menu's
+  Move and Resize with the arrow keys, at most 6 windows and 3 running ("Paused to save memory. Tap to resume."), a
+  phone one window at a time. Flag-on variants: `hub-files` (Open big opens a window, with its pages and Add to my
+  library), `hub-quiet` (its own window, Full screen on it), `host-live` (the room in a window beside the open chat,
+  Share and End at its top; Minimize to the dock, Close leaves it running and the Live pill opens it again); flag-on
+  extra steps: `hub-handout` (try an activity on My desk first: a preview that never saves) and `hub-tool-start` (a tool
+  on My desk opens in a window just for the teacher; Start with my class still makes the board its room).
+- **The chat's prompt** (server/services/companion.js `HUB_WINDOWS_LINE`, in the system prompt and explainOomba only
+  when hubWindowsFor): short; says the windows replace what other lines say covers the board, that the chat no longer
+  minimizes for the live room on a wide screen, and points to howTo hub-windows.
+- **CLAUDE.md**: a Hub windows line (what opens in windows, the preview that never saves, full screen as the one
+  exception to never covering the open chat, no other page, activity never game).
+- No new strings: the how-tos name the windows' own labels (js.hub-windows.*, already in every locale).
+- **On for every teacher**: `HUB_WINDOWS=1` set in Render by environment variable, staging first and production after
+  the staging recheck, with `HUB_WINDOWS_USERS` empty (every teacher). Aides and subs still never get windows (the Hub
+  page gives them only to a class's teachers).
+- **Still to come** (the plan's PRs 3 to 6): the Teacher Area and its tracker cards (Ready cards replacing My desk);
+  lesson plans and Figures worksheets in windows, Manipulatives "Try it", board files' Pop out, Show on class screen for
+  windows; remembered layouts on the server; the tour, an i18n review and retiring the old layers. Their guidance comes
+  with each.
+- Tests: tests/unit/companion-knowledge.test.js (the hub-windows how-to, the flag-on steps and the prompt's line only
+  with the flag on for that teacher, never with it off or for a teacher not on HUB_WINDOWS_USERS; their labels are
+  real; activity, never game; no em dashes); companion-help.test.js checks the new labels in every locale.
+
+## Hub: a student shows their screen to the class (3 Dec 2026)
+The owner approved the mockups: a teacher asks a student to show their screen to the class, the student says yes, and
+their screen shows on the class screen (the projector) and on the teacher's Hub. Behind `CLASS_SHARE` (off by default;
+server/config.js, services/homeroom-share.js shareOn); off, every share route answers 404, no poll carries `share`, the
+how-to is not offered, and the Hub, the desk and the projector are exactly as before. It builds on watching desks
+("Homeroom: watching desks and the full catalog", "Hub privacy: aides, notebooks, watching").
+- **Asking.** In look (tapping a student's desk while live; a sheet, the same with HUB_WINDOWS on or off): Ask to show to
+  the class, with "{name} chooses. Nothing shows until they say yes." The class's teachers and aides may ask and stop
+  (an aide's gate now lets `POST /api/homeroom/:id/share` through); never a sub's link (403 at the gate), a student or
+  the parents' view. Only while class is live and not paused (`sharePaused`), never for a student marked Absent or At
+  home (`shareAway`, seeOf 'never'), and only for a student who may be watched or whose desk was seen in the last 30
+  seconds (`shareNotHere`; `homeroom-watch.js deskSeen`). Reason: there must be a screen to show, and the request must
+  reach a desk that is open.
+- **Consent is its own.** The desk shows a centred card ("{teacher} would like to show your screen to the class", "Your
+  classmates will see this activity on the class screen. You can stop anytime.", Share with the class / Not now; a
+  dialog, focus moved to it), the activity running beneath. Even a student the teacher may already watch ('room') must
+  tap Share: being watched by the teacher is not being shown to classmates. A student not watched may share: their yes
+  covers their picture going to the class's teachers and the projector while it lasts (never their pad or Manipulatives
+  board: those stay under watching's rules). Not now tells the teacher "{name} said Not now." (the board's poll,
+  `share.nos`, for 60 s); they may ask again. The teacher's name on the card is their name at the class's school (the
+  name on the class list), as students already see it.
+- **One at a time.** A new yes replaces the student on the class screen. It ends at Stop sharing (the student's red bar,
+  `role="status"`, "Your class can see your screen", always visible, over the game in the desk's player and on a game's
+  play page opened on its own), Stop showing (the teacher or aide, in look or on "Showing {name}'s screen" over the
+  board), End class, a new live class, Pause screens (not back after Resume), the student leaving the class, or being
+  marked Absent or At home (checked on every read).
+- **The picture.** While shared, the student's game page sends a picture at the SHARE tier (`homeroom-watch.js SHARE`:
+  look's 640 pixels and 110,000 bytes, one every 1.2 s; the snap route's limit went to 4,000 an hour), whether or not a
+  board looks. The projector (its own route and access rules: the class's teachers, aides and a sub's link) shows it
+  large, titled "{name}'s work" with the activity's title and the class, and a Live pill; it asks for the picture only
+  while a share is on (`GET /api/homeroom/:id/share?sv=`, about every 1.2 s, the picture only when it changed). A
+  picture older than STALE_MS (30 s), or none yet (the student is at their desk, not in an activity), shows "Waiting for
+  {name}'s screen". The teacher's board shows the same picture on the desk and in look, with a Sharing badge on the desk.
+- **The name.** The owner: the student's first name, as the Hub already shows it (the roster name). No anonymous option
+  and no teacher drawing over it in this version. Names never go to an AI.
+- **Memory only**, as watching: the requests, the answers and the pictures are never written to the database, a log
+  line, the audit or a file. Not in `homeroom_rooms.present` (that column is "nothing about a student"): the projector's
+  existing state poll returns the share from memory.
+- **Guidance.** companion-help.js `hub-share` (when: 'share', offered only with CLASS_SHARE on and the Hub, gated like
+  reading fluency); a CLAUDE.md bullet; the Hub's privacy page (info.privacy.hub.p4) now says a teacher or aide can show
+  a student's screen on the class screen with the student's yes. Every new string in all 12 locales (en-GB has nothing
+  that differs).
+- Tests: tests/unit/homeroom-share.test.js (the state machine through the real routes: ask, yes, Not now, ask again, one
+  at a time, stop by either side, End class, a new live class, Pause, Absent, At home, leaving the class, a sub's link
+  and a student refused, the flag off, nothing in the database, the how-to's gate) and
+  tests/unit/homeroom-share-browser.test.js (the teacher's Hub, Ada's desk and the projector in three browsers: ask,
+  the card, Share, her live picture on the projector, Stop sharing, Not now, Stop showing; look with HUB_WINDOWS on).

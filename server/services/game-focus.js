@@ -7,7 +7,9 @@
 //   COURSES (config.courses, off by default): the ready-made courses (CS Quest, Number Quest, Cyber Defenders) answer
 //     the normal 404 and are left off every page.
 // Both are decided at read time. Exceptions, so nothing a class already has breaks: the platform admin, and the people
-// of a class that has the game (or, for courses, a course lesson) assigned.
+// of a class that has the game (or, for courses, a course lesson) assigned. For hidden games the admin's exception is
+// opening only (by its address): the lists a teacher browses or searches show one only when a class has it assigned
+// (mayListHidden), the admin's own included.
 import { q } from '../db.js';
 import { config } from '../config.js';
 import { canonicalSlug } from './slug-aliases.js';
@@ -63,6 +65,13 @@ export const assignedToMe = (user, gameId) => !!(user && gameId && q.get(`SELECT
   gameId, ...mine(user)));
 /** May this person open a hidden official game anyway? The platform admin, and a class that has it assigned. */
 export const mayOpenHidden = (user, g) => !!(user && (user.role === 'admin' || assignedToMe(user, g && g.id)));
+/** Is a hidden official game listed for this person anyway (the Hub's Activities drawer and its phone sheet, Find
+ *  lessons, My library, folders, favorites, the chat's search, cards and suggestions, the lesson builder's picker)? Only
+ *  when one of their classes has it assigned: never just because they are the platform admin, who may still open it by
+ *  its address (mayOpenHidden). docs/decisions.md "Hidden games: the admin's lists too (2 Dec 2026)". */
+export const mayListHidden = (user, g) => !!(user && g && assignedToMe(user, g.id));
+/** Is this games row left out of the lists this person browses or searches (hidden, and not assigned to them)? */
+export const unlisted = (user, g) => gameHidden(g) && !mayListHidden(user, g);
 
 /** Has one of this person's classes a ready-made course lesson assigned (lessons.kind='course'), or did they assign
  *  one? Those classes keep their course pages while COURSES is off. */

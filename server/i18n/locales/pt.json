@@ -1146,7 +1146,7 @@
         "p2": "Guardamos um registro interno curto de algumas ações, como uma mudança nos apoios de um aluno, para proteger as contas e responder a dúvidas sobre mudanças. Ele identifica as contas por um número interno, nunca pelo nome, e nunca registra o que diz um caderno.",
         "s2": "Aula ao vivo e telas dos alunos",
         "p3": "Enquanto uma turma está ao vivo, o quadro do professor mostra o status de cada aluno (por exemplo Trabalhando, Travado ou Pronto), o ponteiro dele e o que ele tem aberto na mesa: uma pequena imagem que uma atividade faz de si mesmo a cada poucos segundos, o quadro de uma ferramenta de matemática, uma questão de prática e o que ele digitou, a página de um livro ou o bloco de rascunho. \"Digitando\" só quer dizer que uma tecla ou a tela foi tocada nos últimos 10 segundos. Nunca gravamos o que é digitado.",
-        "p4": "As telas só são vistas enquanto a turma está ao vivo, e só as dos alunos que estão na sala ou que disseram sim. Um aluno está na sala quando entrou naquele dia pela entrada própria da turma (o código da turma ou o QR code, depois a senha, a senha de figuras ou o Google), ou quando o professor o marcou como Presente hoje. Qualquer outro aluno, como um que trabalha de casa, vê \"Seu professor quer ver sua tela.\" na mesa e só é mostrado depois de tocar em Permitir. Isso vale só para aquela aula ao vivo, e o aluno pode parar a qualquer momento com Parar de compartilhar. Só os professores da turma podem pedir, não os auxiliares. Alunos marcados como Ausente ou Em casa nunca são vistos nem recebem o pedido. Não usamos a rede nem o endereço IP para saber quem está na sala. Sempre que a mesa dele aparece no quadro, o aluno vê \"Seu professor pode ver sua tela\".",
+        "p4": "As telas só são vistas enquanto a turma está ao vivo, e só as dos alunos que estão na sala ou que disseram sim. Um aluno está na sala quando entrou naquele dia pela entrada própria da turma (o código da turma ou o QR code, depois a senha, a senha de figuras ou o Google), ou quando o professor o marcou como Presente hoje. Qualquer outro aluno, como um que trabalha de casa, vê \"Seu professor quer ver sua tela.\" na mesa e só é mostrado depois de tocar em Permitir. Isso vale só para aquela aula ao vivo, e o aluno pode parar a qualquer momento com Parar de compartilhar. Só os professores da turma podem pedir, não os auxiliares. Alunos marcados como Ausente ou Em casa nunca são vistos nem recebem o pedido. Não usamos a rede nem o endereço IP para saber quem está na sala. Sempre que a mesa dele aparece no quadro, o aluno vê \"Seu professor pode ver sua tela\". Com o sim do aluno, um professor ou auxiliar também pode mostrar a tela dele na tela da turma: o aluno toca em Compartilhar com a turma na mesa dele (toda vez, também na sala), vê \"Sua turma pode ver sua tela\" enquanto aparece e pode parar a qualquer momento. A tela da turma mostra o primeiro nome dele, um aluno de cada vez, e as imagens ficam só na memória.",
         "p5": "O professor vê só as páginas do Oomba abertas na mesa do aluno. Nunca o caderno, outras abas ou aplicativos, a câmera ou o microfone. As imagens ficam cerca de 30 segundos na memória do nosso servidor e nunca são guardadas, registradas ou gravadas. Nada é enviado enquanto as telas estão pausadas. Só os professores e os auxiliares da turma veem as telas, além dos administradores da plataforma Oomba quando necessário (veja abaixo). Nunca um substituto, o projetor, os pais ou os colegas.",
         "s3": "Quem vê o quê",
         "li10": "<b>O aluno</b> vê a própria mesa, o trabalho, os resultados, os comentários e os adesivos. Os apoios aparecem como ferramentas na própria mesa, nunca como um rótulo.",
@@ -1379,7 +1379,8 @@
       "def": "Definição",
       "fronts": "{title}: frentes",
       "backs": "{title}: versos",
-      "how": "Imprima frente e verso (virando pela borda longa) e recorte nas linhas tracejadas. Cada verso fica atrás da sua frente."
+      "how": "Imprima frente e verso, virando pela borda longa, em tamanho real (100%, não Ajustar à página). Depois recorte nas linhas tracejadas: cada verso fica atrás da sua frente.",
+      "sheet": "Folha {i} de {n}"
     },
     "loading": "Carregando {title}…"
   },
@@ -2487,7 +2488,12 @@
       "lib": {
         "notMine": "As atividades e os planos de aula de Minha biblioteca vão para as carteiras dos alunos. Toque numa carteira, num grupo ou em Turma inteira.",
         "planEyebrow": "Plano de aula · da Visão geral",
-        "planLead": "Ele chega às carteiras como está na Visão geral: cada passo na sua ordem, avaliado como o plano diz."
+        "planLead": "Ele chega às carteiras como está na Visão geral: cada passo na sua ordem, avaliado como o plano diz.",
+        "boardNotMine": "Um quadro salvo vai para as mesas ou começa com a turma. Página inteira abre para você.",
+        "sheetTitle": "Distribuir “{title}”?",
+        "sheetText": "Vai para {who} como tarefa. Você pode recolher em Atribuídos.",
+        "sheetOk": "Distribuir",
+        "noLive": "Atividades ao vivo não podem começar aqui agora."
       },
       "hub": {
         "rail": {
@@ -2496,6 +2502,7 @@
           "groups": "Grupos",
           "seats": "Lugares",
           "today": "Hoje",
+          "tools": "Ferramentas",
           "supports": "Apoios",
           "oomba": "Oomba",
           "assigned": "Distribuído"
@@ -2551,6 +2558,16 @@
         "handed": "Distribuído",
         "see": "Ver o que foi distribuído",
         "count": "{count, plural, one {# atividade} other {# atividades}}"
+      },
+      "tool": {
+        "start": "Começar com a minha turma",
+        "startLead": "O seu quadro vira a sala e cada mesa recebe a ferramenta.",
+        "handOut": "Entregar",
+        "handOutTo": "Entregar para",
+        "tapDesk": "ou toque numa mesa no quadro",
+        "fullPage": "Página inteira",
+        "figShow": "Mostrar no meu ecrã",
+        "figLead": "Mostre uma das suas fichas no ecrã da turma, uma pergunta de cada vez."
       }
     },
     "stories": {
@@ -4794,14 +4811,12 @@
         "action": "Deixei pronto para você conferir",
         "actionNo": "Não deu para fazer",
         "boardReady": "Preparei um quadro para você conferir",
-        "lessonReady": "Preparei um plano de aula para você conferir"
+        "lessonReady": "Preparei um plano de aula para você conferir",
+        "passageMade": "{n, plural, one {Escrevi um texto de leitura de # palavra} other {Escrevi um texto de leitura de # palavras}}",
+        "passageNo": "Não foi possível escrever esse texto"
       },
       "stepsSum": "{n, plural, one {# etapa} other {# etapas}} · {s} s",
       "prog": {
-        "check": {
-          "now": "Removendo os nomes dos alunos",
-          "done": "Removeu os nomes dos alunos"
-        },
         "ai": {
           "now": "O Oomba está pensando",
           "done": "O Oomba pensou"
@@ -4825,7 +4840,9 @@
         "read": "Ler",
         "open": "Abrir",
         "lessonKind": "Aula do CS Quest",
-        "genKind": "Folha do Figures"
+        "genKind": "Folha do Figures",
+        "alsoLive": "Pode ser jogado ao vivo",
+        "assignNeeds": "Crie uma atividade primeiro para atribuí-la: toque em Jogar e salve uma."
       },
       "dash": {
         "set": "mudar: {what}",
@@ -4876,7 +4893,18 @@
         "planFull": "O plano desse dia está cheio. Tire uma parte primeiro.",
         "needText": "Escreva algumas palavras primeiro.",
         "areaFull": "A área do professor já tem 12 notas. Tire uma primeiro.",
-        "already": "Isso já foi feito."
+        "already": "Isso já foi feito.",
+        "alreadyAssigned": "Esta turma já tem isso atribuído, então nada foi atribuído duas vezes.",
+        "someStudents": "Um livro vai para a turma toda. Escolha Turma toda.",
+        "badTarget": "Esse grupo não está mais nesta turma. Escolha de novo.",
+        "emptyGroup": "Esse grupo está vazio agora. Escolha outro.",
+        "notInClass": "Um aluno escolhido não está mais nesta turma. Escolha de novo.",
+        "noStudents": "Escolha pelo menos um aluno.",
+        "tooMany": "São alunos demais para um cartão. Escolha Turma toda ou um grupo.",
+        "badDate": "Essa data não existe. Escolha outra.",
+        "publishFirst": "Essa atividade ainda não está compartilhada com esta turma.",
+        "notAssigned": "Não foi possível atribuir, então nada mudou.",
+        "liveSetup": "Responda primeiro a cada pergunta do cartão."
       },
       "quoteN": "Pergunta {n}: {text}",
       "questionN": "Pergunta {n}",
@@ -4962,7 +4990,9 @@
         "setGrades": "(anos {g})",
         "setGradesHere": "(anos {g}, já atribuído)",
         "setHere": "(já atribuído)",
-        "already": "“{title}” já está atribuído a esta turma, então nada foi atribuído duas vezes."
+        "already": "“{title}” já está atribuído a esta turma, então nada foi atribuído duas vezes.",
+        "cardNo": "Não dá para atribuir “{title}” daqui, então nada foi atribuído. Pergunte e eu explico o porquê.",
+        "cardNeedsSet": "Para atribuir “{title}”, primeiro crie sua própria atividade nele: toque em Jogar, crie uma e salve. Depois toque em Atribuir de novo."
       },
       "book": {
         "adding": "Adicionando ao seu livro",
@@ -5064,13 +5094,18 @@
         "open": {
           "board": "Abrir o quadro",
           "sheet": "Abrir a folha de atividades",
-          "lesson": "Abrir o plano de aula"
+          "lesson": "Abrir o plano de aula",
+          "passage": "Abrir em Fluência de leitura"
         },
         "no": {
           "board": "O quadro não foi criado. Nada foi salvo.",
           "sheet": "A folha de atividades não foi criada. Nada foi salvo.",
-          "lesson": "O plano de aula não foi feito. Nada foi salvo."
-        }
+          "lesson": "O plano de aula não foi feito. Nada foi salvo.",
+          "passage": "O texto não foi feito. Nada foi salvo."
+        },
+        "passageEdit": "Editar",
+        "passagePrivate": "Salvo nos seus textos de Fluência de leitura. Só você pode vê-lo.",
+        "passageOff": "Você pediu {target} ({scale}). O texto mediu {level}, então foi salvo em {level}."
       },
       "pts": {
         "empty": "{name} ainda não tem alunos, então não é possível dar pontos.",
@@ -5365,6 +5400,16 @@
             "done": "A atividade ao vivo “{title}” foi encerrado.",
             "results": "Ver os resultados",
             "notPlayed": "Ninguém jogou, então não há resultados."
+          },
+          "setup": {
+            "askAny": "Começar uma atividade ao vivo?",
+            "only": "Só a minha turma",
+            "share": "A minha turma e qualquer pessoa com o código",
+            "own": "Esta atividade faz as suas próprias perguntas.",
+            "doneHub": "A atividade ao vivo de {class} está aberta no Hub: os alunos entram a partir das suas mesas.",
+            "pill": "A sala do anfitrião abre-se no Hub. A pílula Ao vivo no topo volta a abri-la.",
+            "shared": "Qualquer pessoa com o código também pode entrar: Partilhar no Hub mostra o código e o código QR.",
+            "cannot": "Essa atividade não pode ser feita ao vivo a partir do chat. Peça-me antes uma das atividades ao vivo."
           }
         },
         "dashboard": {
@@ -5444,7 +5489,8 @@
           "assign": "Atribuir",
           "gradeShort": "Ano {g}",
           "cannot": "Isso não pode ser mudado agora, então nada foi mudado."
-        }
+        },
+        "cancel": "Cancelar"
       },
       "job": {
         "started": "{count, plural, one {Está sendo feito agora: o cartão abaixo se completa quando estiver pronto.} other {Estão sendo feitos agora: os # cartões abaixo se completam quando estiverem prontos.}}",
@@ -5488,7 +5534,8 @@
       "held": {
         "plain": "Não consegui mostrar a resposta que escrevi, então aqui vai uma nota simples. Pergunte de novo com outras palavras ou peça-me os passos, por exemplo: \"Como os alunos entram na minha turma?\"",
         "cards": "Não consegui mostrar o texto que escrevi com isto, mas os cartões abaixo são o que encontrei."
-      }
+      },
+      "aStudent": "um aluno"
     },
     "companion-greet": {
       "morning": "Bom dia, {name}",
@@ -6081,7 +6128,16 @@
         "on": "Seu professor pode ver sua tela",
         "stop": "Parar de compartilhar"
       },
-      "seen": "Na aula ao vivo, seu professor vê sua tela quando você está na sala, ou se você permitir."
+      "seen": "Na aula ao vivo, seu professor vê sua tela quando você está na sala, ou se você permitir.",
+      "share": {
+        "ask": "{teacher} gostaria de mostrar sua tela para a turma",
+        "askYourTeacher": "Seu professor gostaria de mostrar sua tela para a turma",
+        "askHint": "Seus colegas vão ver esta atividade na tela da turma. Você pode parar quando quiser.",
+        "yes": "Compartilhar com a turma",
+        "no": "Agora não",
+        "on": "Sua turma pode ver sua tela",
+        "stop": "Parar de compartilhar"
+      }
     },
     "homeroom-area": {
       "label": "Área do professor",
@@ -6266,7 +6322,16 @@
     "homeroom-pulse": {
       "locked": "Seu professor travou sua mesa por um momento",
       "lockedHint": "Ela abre de novo logo. Seu trabalho está salvo.",
-      "coming": "Seu professor está vindo até você"
+      "coming": "Seu professor está vindo até você",
+      "share": {
+        "ask": "{teacher} gostaria de mostrar sua tela para a turma",
+        "askYourTeacher": "Seu professor gostaria de mostrar sua tela para a turma",
+        "askHint": "Seus colegas vão ver esta atividade na tela da turma. Você pode parar quando quiser.",
+        "yes": "Compartilhar com a turma",
+        "no": "Agora não",
+        "on": "Sua turma pode ver sua tela",
+        "stop": "Parar de compartilhar"
+      }
     },
     "homeroom-live": {
       "st": {
@@ -6406,6 +6471,26 @@
         "declined": "{name} disse Agora não. A tela continua privada.",
         "askBtn": "Pedir para ver a tela",
         "askAgain": "Pedir de novo"
+      },
+      "asks": {
+        "title": "De casa",
+        "lead": "Perguntas que os alunos enviaram de casa.",
+        "titleAny": "Perguntas",
+        "leadAny": "Perguntas que os alunos enviaram para você.",
+        "notLive": "As mãos levantadas e o passe de corredor voltam quando a aula estiver ao vivo.",
+        "done": "Respondida"
+      },
+      "share": {
+        "ask": "Pedir para mostrar à turma",
+        "askHint": "{name} escolhe. Nada aparece até dizer que sim.",
+        "asked": "Pedido feito. A tela de {name} aparece na tela da turma quando disser que sim.",
+        "askedToast": "Você pediu a {name}. Nada aparece até dizer que sim.",
+        "yesToast": "{name} disse que sim. A tela está na tela da turma.",
+        "no": "{name} disse Agora não.",
+        "on": "Na tela da turma",
+        "stop": "Parar de mostrar",
+        "showing": "Mostrando a tela de {name}",
+        "badge": "Compartilhando"
       }
     },
     "homeroom-plan": {
@@ -6513,7 +6598,7 @@
         "oombaTitle": "Peça ao Oomba o plano de hoje",
         "oombaText": "Conte ao Oomba o que você vai ensinar. Ele prepara o plano, e nada vai para as carteiras até você tocar em Usar este plano.",
         "goliveTitle": "Começar a aula",
-        "goliveText": "Comece a aula aqui com Começar a aula na barra de baixo. Em aparelhos compartilhados, os alunos vão para /hr e digitam o código de entrada rápida: toque em Código de entrada na barra para mostrá-lo."
+        "goliveText": "Toque em Começar a aula na barra de baixo para começar. Em um aparelho compartilhado, os alunos abrem {address} e digitam o código de entrada da sua turma. Toque em Código de entrada na barra para mostrar o código na tela."
       }
     },
     "homeroom-intro": {
@@ -6908,11 +6993,471 @@
           "sheet": "Abrir"
         },
         "assign": "Atribuir",
-        "undo": "Desfazer"
+        "undo": "Desfazer",
+        "hub": "No Hub"
       },
       "undoneLine": "A versão {n} foi retirada com Desfazer.",
       "line": "{count, plural, one {Versão {n} · # item · {keyed} com resposta} other {Versão {n} · # itens · {keyed} com resposta}}",
-      "changeText": "Em “{title}”, "
+      "changeText": "Em “{title}”, ",
+      "deleted": "Isto foi excluído."
+    },
+    "homeroom-figscreen": {
+      "label": "Ficha no ecrã da turma",
+      "pickTitle": "Mostrar uma ficha no seu ecrã",
+      "pickLead": "A turma vê uma pergunta de cada vez, em tamanho grande. As respostas ficam escondidas até as mostrar.",
+      "none": "Ainda não tem fichas do Figures com perguntas.",
+      "make": "Criar uma ficha no Figures",
+      "untitled": "Ficha sem título",
+      "questionsN": "{count, plural, one {# pergunta} other {# perguntas}}",
+      "onScreen": "No ecrã da turma",
+      "questionOf": "Pergunta {i} de {n}",
+      "back": "Voltar",
+      "next": "Seguinte",
+      "showAnswer": "Mostrar resposta",
+      "hideAnswer": "Esconder resposta",
+      "answer": "Resposta: {answer}",
+      "handOut": "Entregar",
+      "handTitle": "Entregar {title}?",
+      "handText": "Todos em {class} recebem a ficha para responder no seu dispositivo. Não tem data de entrega e as respostas ficam escondidas; mude isso no Figures.",
+      "handOk": "Entregar",
+      "handed": "Entregue a {class}",
+      "fullPage": "Página inteira",
+      "close": "Fechar, voltar às mesas"
+    },
+    "homeroom-classroom": {
+      "switchTool": "Trocar ferramenta",
+      "fullPage": "Página inteira",
+      "hands": "Mãos",
+      "handsN": "Mãos · {n}",
+      "bring": "Trazer todos até mim",
+      "bringShort": "Trazer até mim",
+      "steps": "Passos",
+      "stepBack": "Passo anterior",
+      "stepNext": "Passo seguinte",
+      "endBack": "Terminar, voltar às mesas",
+      "endShort": "Terminar",
+      "endTitle": "Terminar {tool} para todos?",
+      "endText": "{tool} sai de todas as mesas e o seu quadro volta às mesas. O trabalho de todos fica guardado.",
+      "endOk": "Terminar para todos",
+      "swapTitle": "Começar {next} em vez disso?",
+      "swapText": "{tool} está agora em todas as mesas. Começar {next} tira-a das mesas e termina-a. O trabalho de todos fica guardado.",
+      "swapOk": "Começar {next}",
+      "ended": "{tool} terminou. De volta às mesas.",
+      "add": "Adicionar",
+      "chipLabel": "{tool}: trocar ferramenta, página inteira e mais",
+      "roomLabel": "{tool} com a turma toda",
+      "dockLabel": "Controlos de {tool}",
+      "loadTitle": "Carregar “{board}”?",
+      "loadText": "{tool} está aberto com sua turma. Seu quadro salvo {board} substitui o que está na sua área agora. Os quadros dos alunos ficam como estão.",
+      "loadOk": "Carregar meu quadro"
+    },
+    "companion-assign": {
+      "title": "Atribuir “{title}”",
+      "kind": {
+        "sheet": "Ficha",
+        "test": "Teste",
+        "board": "Prática com manipuláveis",
+        "lesson": "Plano de aula",
+        "game": "Atividade",
+        "book": "Livro",
+        "grammar": "Grammar Lab"
+      },
+      "questions": "{count, plural, one {# pergunta} other {# perguntas}}",
+      "who": {
+        "q": "Quem recebe?",
+        "all": "{count, plural, one {O # aluno} other {Todos os # alunos}}",
+        "class": "A turma toda",
+        "group": "{name}, {count, plural, one {# aluno} other {# alunos}}",
+        "some": "{count, plural, one {# aluno} other {# alunos}}",
+        "noGroup": "o grupo que você escolher"
+      },
+      "seg": {
+        "all": "Turma toda",
+        "allN": "{count, plural, one {# aluno} other {# alunos}}",
+        "group": "Um grupo",
+        "groupN": "{count, plural, one {# grupo} other {# grupos}}",
+        "some": "Escolher alunos",
+        "any": "de {count}",
+        "picked": "{count} escolhidos"
+      },
+      "group": {
+        "q": "Qual grupo?"
+      },
+      "students": {
+        "q": "Quais alunos?",
+        "find": "Procurar aluno"
+      },
+      "unnamed": "Grupo",
+      "due": {
+        "q": "Prazo",
+        "optional": "(opcional)",
+        "none": "Sem prazo",
+        "pick": "Escolher dia"
+      },
+      "class": {
+        "q": "Qual turma?"
+      },
+      "see": {
+        "lead": "Os alunos vão ver:",
+        "who": "{who} em {class}.",
+        "after": "Nada é atribuído até você tocar em Atribuir."
+      },
+      "bookWhole": "Um livro vai para a turma toda.",
+      "gcWhole": "O Google Classroom só aceita tarefas para a turma toda, então esta não será publicada lá.",
+      "share": "Ainda não está compartilhado com {class}. Atribuir compartilha só com {class} (nunca com todos) e depois atribui.",
+      "assign": "Atribuir",
+      "cancel": "Cancelar",
+      "err": {
+        "pickGroup": "Escolha um grupo primeiro.",
+        "pickStudents": "Escolha pelo menos um aluno.",
+        "pickDay": "Escolha um dia ou Sem prazo."
+      },
+      "done": {
+        "title": "Atribuído a {who} em {class}",
+        "all": "a turma toda",
+        "due": "Prazo: {day}",
+        "see": "Ver em Atribuídos"
+      },
+      "hub": {
+        "btn": "No Hub",
+        "in": "No Hub de {class}",
+        "noClass": "Crie uma turma primeiro: cada turma tem seu Hub.",
+        "sheet": {
+          "show": "Mostrar na minha tela",
+          "showText": "A turma vê uma pergunta por vez. As respostas ficam escondidas.",
+          "hand": "Distribuir",
+          "handText": "A turma toda, um grupo ou algumas mesas.",
+          "keep": "Guardar para depois",
+          "keepText": "Fica esperando em Minha mesa no Hub."
+        },
+        "board": {
+          "start": "Começar com minha turma",
+          "startText": "Seu quadro vira a sala e cada mesa recebe.",
+          "hand": "Distribuir",
+          "handText": "Para um grupo ou algumas mesas, na sala da ferramenta.",
+          "full": "Página inteira",
+          "fullText": "Abrir o quadro na própria página."
+        },
+        "game": {
+          "hand": "Distribuir",
+          "handText": "A turma toda, um grupo ou algumas mesas.",
+          "live": "Conduzir ao vivo",
+          "liveText": "Jogar na tela da turma com todos.",
+          "screen": "Mostrar na minha tela",
+          "screenText": "Abre na sua tela no Hub e só capta o nível de barulho da sala. Nada é gravado."
+        }
+      }
+    },
+    "homeroom-use": {
+      "new": "Novo",
+      "notHere": "Isso não está no Hub desta turma. Procure em Minha biblioteca."
+    },
+    "homeroom-files": {
+      "label": "Seu arquivo",
+      "dropHere": "Solte para abrir aqui",
+      "dropKinds": "PDFs, imagens e arquivos do Word. Para PowerPoint ou Keynote, salve primeiro como PDF.",
+      "opening": "Abrindo {name}…",
+      "failed": "Esse arquivo não abriu. Tente de novo.",
+      "tooBig": "Esse arquivo é grande demais. Os arquivos podem ter até 10 MB.",
+      "loading": "Carregando…",
+      "cantDraw": "Este arquivo não pode ser mostrado. Tente salvá-lo como PDF.",
+      "onScreen": "Na tela da turma",
+      "showScreen": "Mostrar na tela da turma",
+      "stopScreen": "Parar de mostrar",
+      "shown": "Agora aparece na tela da turma.",
+      "addLibrary": "Adicionar a Minha biblioteca",
+      "inLibrary": "Em Minha biblioteca",
+      "kept": "Adicionado a Minha biblioteca. Ele abre de novo pela gaveta Atividades.",
+      "close": "Fechar",
+      "back": "Voltar",
+      "next": "Próxima",
+      "pageOf": "Página {page} de {pages}",
+      "remove": "Remover",
+      "removeTitle": "Remover “{title}”?",
+      "removeText": "Ele sai de Minha biblioteca em todas as turmas e da tela da turma, se estiver sendo mostrado lá. Não dá para desfazer.",
+      "removed": "“{title}” removido.",
+      "prevPage": "Página anterior",
+      "nextPage": "Próxima página",
+      "focus": "Aproximar deste arquivo",
+      "offBoard": "Tirar do quadro",
+      "gone": "Este arquivo foi removido.",
+      "notYours": "Só o professor que adicionou este arquivo pode abri-lo.",
+      "moveHint": "Arraste a barra para movê-lo e o canto para redimensioná-lo.",
+      "openBig": "Abrir grande"
+    },
+    "reading-fluency": {
+      "noClasses": "Você ainda não tem turmas para fazer uma leitura.",
+      "yourClasses": "Suas turmas",
+      "cancel": "Cancelar",
+      "setup": {
+        "title": "Preparar uma leitura",
+        "class": "Turma",
+        "student": "Aluno",
+        "passage": "Texto",
+        "pickClass": "Escolha uma turma",
+        "pickStudent": "Escolha um aluno",
+        "pickPassage": "Escolha um texto",
+        "noPassages": "Ainda não há textos",
+        "noStudents": "Esta turma ainda não tem alunos.",
+        "privacy": "Nenhum som é guardado ou enviado. A leitura vira palavras neste aparelho e depois a gravação é descartada.",
+        "handOver": "Passar para o aluno"
+      },
+      "model": {
+        "none": "O reconhecimento de voz não está instalado aqui, então as leituras não podem ser avaliadas.",
+        "idle": "O reconhecimento de voz carrega quando você começa.",
+        "loading": "Carregando o reconhecimento de voz: {pct}%. Na primeira vez ele baixa cerca de 55 MB; depois começa na hora.",
+        "ready": "O reconhecimento de voz está pronto.",
+        "failed": "O reconhecimento de voz não carregou. Recarregue a página para tentar de novo."
+      },
+      "passage": {
+        "add": "Adicionar um texto",
+        "edit": "Editar texto",
+        "words": "{count, plural, one {# palavra} other {# palavras}}",
+        "checkCount": "Confira a contagem com a cópia em papel.",
+        "level": "Nível do texto ({scale}): {level} (uma estimativa)",
+        "estimate": "Estimar o nível",
+        "noLevel": "Ainda sem nível.",
+        "addTitle": "Adicionar um texto",
+        "editTitle": "Editar o texto",
+        "dropHint": "Digite ou cole o texto abaixo, ou solte aqui um arquivo PDF ou .txt.",
+        "import": "Importar um PDF ou .txt",
+        "reading": "Lendo o arquivo…",
+        "imported": "Texto tirado de {name}. Só o texto é guardado, não o arquivo.",
+        "titleLabel": "Título",
+        "textLabel": "Texto (exatamente como o aluno vai ler)",
+        "used": "Alunos já leram este texto, então ele não pode mudar. Salve-o como um texto novo para mudá-lo.",
+        "save": "Salvar",
+        "saveAsNew": "Salvar como texto novo",
+        "remove": "Remover texto",
+        "removeAsk": "Remover este texto?",
+        "removeText": "As leituras já feitas com ele mantêm os resultados.",
+        "countTyped": "{count, plural, one {# palavra} other {# palavras}}.",
+        "countImported": "Cerca de {count, plural, one {# palavra} other {# palavras}}. É uma estimativa: confira com a cópia em papel.",
+        "preview": "Mostrar o texto",
+        "levelFailed": "Não foi possível estimar o nível deste texto agora. Tente de novo mais tarde."
+      },
+      "file": {
+        "empty": "Esse arquivo não tem texto.",
+        "tooBig": "Esse arquivo é grande demais (no máximo 10 MB).",
+        "unsupported": "Escolha um arquivo PDF ou .txt.",
+        "password": "Esse PDF tem senha. Salve uma cópia sem senha e tente de novo.",
+        "badPdf": "Não foi possível ler esse PDF.",
+        "scanned": "Este PDF é uma digitalização: uma imagem da página sem texto, então não há nada para ler. Digite ou cole o texto."
+      },
+      "history": {
+        "title": "Leituras: {name}",
+        "loading": "Carregando leituras…",
+        "none": "Ainda não há leituras.",
+        "when": "Data",
+        "passage": "Texto",
+        "level": "Nível ({scale})",
+        "open": "Abrir",
+        "floor": "pelo menos {level}",
+        "at": "cerca de {level}",
+        "ceiling": "abaixo de {level}"
+      },
+      "n": {
+        "wcpm": "Palavras corretas por minuto",
+        "accuracy": "Precisão",
+        "wpm": "Palavras por minuto",
+        "time": "Tempo",
+        "errors": "Erros",
+        "selfCorrections": "{count, plural, one {# autocorreção} other {# autocorreções}}"
+      },
+      "band": {
+        "independent": "Independente (95% ou mais)",
+        "instructional": "Instrucional (90 a 94%)",
+        "frustration": "Frustração (abaixo de 90%)"
+      },
+      "level": {
+        "estimated": "Nível de leitura estimado ({scale}):",
+        "below": "Abaixo de {level} (ainda não testado abaixo)",
+        "unavailable": "O nível de leitura não está disponível: o texto ainda não tem um nível estimado.",
+        "estimateNote": "Os níveis são estimativas a partir de todas as leituras até agora. Use-os junto com o seu próprio julgamento.",
+        "atLeast": "Pelo menos {level} (ainda não testado acima)",
+        "range": "Entre {from} e {to}",
+        "thisReading": "Esta leitura:"
+      },
+      "norm": {
+        "at": "No ritmo típico ou acima dele para a série {grade} no {season} ({wcpm} palavras corretas por minuto, normas de Hasbrouck e Tindal).",
+        "near": "Perto do ritmo típico para a série {grade} no {season} ({wcpm} palavras corretas por minuto, normas de Hasbrouck e Tindal).",
+        "below": "Abaixo do ritmo típico para a série {grade} no {season} ({wcpm} palavras corretas por minuto, normas de Hasbrouck e Tindal)."
+      },
+      "season": {
+        "fall": "outono",
+        "winter": "inverno",
+        "spring": "primavera"
+      },
+      "ai": {
+        "off": "A correção por IA não está disponível: a IA não está configurada aqui.",
+        "resting": "Oomba está descansando, então a correção por IA não está disponível por enquanto.",
+        "limit": "Você atingiu o limite de IA de hoje, então a correção por IA não está disponível.",
+        "failed": "A correção por IA não está disponível para esta leitura.",
+        "numbersStill": "O ritmo, as palavras corretas por minuto e a precisão vêm da comparação do próprio app com o que foi ouvido. Toque nas palavras para corrigir as marcas.",
+        "numbersAndLevel": "O ritmo, as palavras corretas por minuto, a precisão e o nível vêm da comparação do próprio app com o que foi ouvido. Toque nas palavras para corrigir as marcas."
+      },
+      "mic": {
+        "title": "O microfone não abriu",
+        "blocked": "O navegador bloqueou o microfone. Abra as configurações do site (o ícone ao lado do endereço), permita o microfone para este site e tente de novo.",
+        "none": "Nenhum microfone encontrado. Conecte um ou escolha um nas configurações do aparelho.",
+        "busy": "Outro app está usando o microfone. Feche-o e tente de novo.",
+        "other": "O microfone não conseguiu começar. Recarregue a página e tente de novo."
+      },
+      "student": {
+        "label": "Leitura",
+        "ready": "Pronto para ler?",
+        "how": "Toque em Começar e leia o texto em voz alta. Toque em Pronto quando terminar.",
+        "start": "Começar",
+        "opening": "Preparando…",
+        "recording": "Gravando",
+        "keepReading": "Leia o texto em voz alta.",
+        "done": "Pronto",
+        "thanks": "Ótima leitura!",
+        "giveBack": "Devolva o aparelho para o seu professor.",
+        "teacherBack": "Professor: voltar",
+        "teacherContinue": "Professor: ver os resultados"
+      },
+      "working": {
+        "title": "Calculando…",
+        "text": "Transformando a leitura em palavras neste aparelho. Num computador mais lento isso pode levar um ou dois minutos."
+      },
+      "review": {
+        "title": "Leitura: {name}",
+        "noNumbers": "Não há números para esta leitura.",
+        "over": "{attempted} de {count} palavras alcançadas.",
+        "note": "Notas da IA",
+        "otherPassage": "O que foi ouvido não parece muito com “{title}”. O texto certo foi lido?",
+        "marksTitle": "Marcas",
+        "tapHelp": "Toque numa palavra para marcar um erro, de novo para uma autocorreção e mais uma vez para limpar.",
+        "tapEnd": "Agora toque na última palavra que o aluno leu.",
+        "legendError": "Erro",
+        "legendSc": "Autocorreção",
+        "legendUnread": "Não alcançada",
+        "heard": "Ouvido: {words}",
+        "setEnd": "Marcar a última palavra lida",
+        "wholePassage": "Lido até o fim",
+        "heardTitle": "O que foi ouvido",
+        "heardNote": "Mostrado só nesta revisão. Não é salvo.",
+        "save": "Salvar correções",
+        "saved": "Correções salvas.",
+        "next": "Próxima leitura",
+        "studentPage": "Página do aluno",
+        "delete": "Excluir leitura",
+        "deleteAsk": "Excluir esta leitura?",
+        "deleteText": "Os resultados dela saem do histórico do aluno.",
+        "noPassage": "Este texto foi removido, então as palavras dele não podem ser mostradas."
+      },
+      "type": {
+        "substitution": "substituição",
+        "omission": "omissão",
+        "hesitation": "hesitação",
+        "mispronunciation": "pronúncia errada",
+        "reversal": "inversão"
+      },
+      "scale": {
+        "fp": "Guided Reading (F&P)",
+        "lexile": "Lexile",
+        "atos": "ATOS",
+        "dra": "DRA"
+      },
+      "unheard": {
+        "title": "O Oomba não conseguiu ouvir a leitura.",
+        "text": "Verifique o microfone e tente de novo.",
+        "again": "Tentar de novo"
+      },
+      "starter": {
+        "badge": "Inicial",
+        "copy": "Fazer uma cópia",
+        "copied": "Copiado para os seus textos. Você pode alterar esta cópia.",
+        "readOnly": "Um texto inicial incluído: o mesmo para todos os professores e somente leitura. Faça uma cópia para alterá-lo."
+      },
+      "group": {
+        "label": "{scale}: {level}",
+        "range": "{from} a {to}",
+        "suggested": "Sugerido",
+        "unlevelled": "Ainda sem nível"
+      },
+      "suggest": {
+        "start": "Ainda não há leituras. Nível inicial para o ano {grade} ({scale}): {level}",
+        "closest": "Ainda nada em {level}; estes são os mais próximos.",
+        "none": "Nenhum texto perto de {level} que {name} ainda não tenha lido. Adicione um.",
+        "level": "Nível estimado de {name} ({scale}): {level}",
+        "atLeast": "{name} lê pelo menos {floor} ({scale}). Tente {level} em seguida.",
+        "range": "{name} lê entre {from} e {to} ({scale}). Tente {level} em seguida.",
+        "below": "{name} lê abaixo de {ceiling} ({scale}). Tente {level} em seguida."
+      },
+      "credit": {
+        "book": "De “{book}”",
+        "by": "de {names}",
+        "illustrated": "ilustrado por {names}",
+        "translated": "traduzido por {names}",
+        "publicDomain": "Domínio público",
+        "source": "Fonte",
+        "adapted": "Adaptado (encurtado).",
+        "edited": "Adaptado (encurtado e editado).",
+        "namesChanged": "Adaptado (nomes e palavras alterados).",
+        "trimmedNames": "Adaptado (resumido, nomes e palavras alterados).",
+        "about": "Sobre este texto",
+        "title": "Créditos"
+      },
+      "next": {
+        "title": "A seguir:",
+        "harder": "Tente um texto mais difícil: {level} ({scale}).",
+        "easier": "Tente um texto mais fácil: {level} ({scale}).",
+        "instructional": "Este é o nível instrucional ({scale} {level}). Continue lendo neste nível.",
+        "practice": "Preciso, mas abaixo da norma de velocidade do ano. Fique em {level} ({scale}) e pratique a leitura fluente.",
+        "harderEdge": "Este já é o nível mais alto da escala {scale}.",
+        "easierEdge": "Este já é o nível mais baixo da escala {scale}.",
+        "start": "Ler “{title}” a seguir",
+        "why": "Nível {level} ({scale})",
+        "none": "Nenhum texto em {level} que {name} ainda não tenha lido. Adicione um, ou faça uma cópia de um texto inicial e altere-a.",
+        "found": "O nível parece ser {level} ({scale}): o nível seguinte foi difícil demais. Leia outro texto no nível {level} para confirmar."
+      },
+      "reading": {
+        "floor": "Lê {level} com facilidade: pelo menos {level}.",
+        "at": "Cerca de {level}: o nível instrucional.",
+        "slow": "Cerca de {level}: com precisão, mas a velocidade de leitura é o limite.",
+        "ceiling": "Abaixo de {level}: este texto foi difícil demais."
+      }
+    },
+    "hub-windows": {
+      "windows": "Janelas",
+      "menu": "Menu da janela",
+      "move": "Mover",
+      "resize": "Redimensionar",
+      "minimize": "Minimizar",
+      "maximize": "Maximizar",
+      "restore": "Restaurar",
+      "full": "Tela cheia",
+      "exitFull": "Sair da tela cheia",
+      "close": "Fechar",
+      "moveHint": "Mova com as setas. Enter para terminar, Esc para cancelar.",
+      "resizeHint": "Redimensione com as setas. Enter para terminar, Esc para cancelar.",
+      "cancelled": "De volta ao lugar.",
+      "tooMany": "Há {max} janelas abertas. Feche uma para abrir outra.",
+      "paused": "Pausada para poupar memória. Toque para continuar.",
+      "opened": "{title} aberta.",
+      "minimized": "{title} minimizada.",
+      "shown": "{title} voltou.",
+      "maximized": "{title} maximizada.",
+      "restored": "{title} restaurada.",
+      "snapLeft": "{title} ocupa a metade esquerda.",
+      "snapRight": "{title} ocupa a metade direita.",
+      "moved": "{title} movida.",
+      "resized": "{title} redimensionada.",
+      "closed": "{title} fechada.",
+      "fullOn": "{title} está em tela cheia. Esc ou Sair da tela cheia a traz de volta.",
+      "fullOff": "{title} voltou à janela.",
+      "showWin": "Mostrar {title}",
+      "badgePreview": "Prévia: nada é salvo",
+      "badgeStudent": "Como aluno",
+      "asStudent": "Ver como aluno"
+    },
+    "homeroom-projector": {
+      "work": "O trabalho de {name}",
+      "waiting": "Esperando a tela de {name}",
+      "live": "Ao vivo",
+      "picAlt": "Tela de {name}"
     }
   },
   "favorites": {
@@ -7188,7 +7733,7 @@
       "later": "No celular? Estes cartões ficam aqui para você (só você) por 24 horas: abra de novo pela aba Alunos da turma num computador da escola e imprima, ou use Compartilhar › Imprimir › Salvar como PDF no celular.",
       "again": "{count, plural, one {Cartão de acesso feito hoje: ainda aqui para imprimir.} other {# cartões de acesso feitos hoje: ainda aqui para imprimir.}}",
       "open": "Abrir os cartões",
-      "next": "Próximo passo: atribuir uma primeira aula"
+      "next": "Próximo passo: atribuir uma primeira atividade"
     },
     "errors": {
       "notFound": "Não encontramos isso, ou não é possível abrir.",
@@ -9030,6 +9575,101 @@
         "p": "{topics} tópicos de gramática da educação infantil ao 12.º ano, em faixas para os anos {bands}. Cada um é dominado em três níveis, com cartões lidos em voz alta no K-2 e salas de revisão do Mistake Hunt.",
         "alt": "Grammar Lab: a página do curso com a imagem e as unidades do K-2, cada uma com quantos tópicos foram feitos."
       }
+    },
+    "toolPages": {
+      "start": "Começar",
+      "more": "Mais ferramentas de ensino",
+      "all": "Tudo o que a Oomba Academy faz pelos professores",
+      "steps": "Como funciona",
+      "faq": "Perguntas de professores",
+      "shots": "Telas reais de uma turma de demonstração com nomes inventados.",
+      "learn": "Saiba mais",
+      "manip": "Materiais de matemática",
+      "figures": "Figures",
+      "screen": "Tela da turma"
+    },
+    "manipPage": {
+      "title": "Materiais manipuláveis virtuais de matemática para a turma toda",
+      "description": "Material dourado, barras de frações, relógios, geoplanos e mais materiais manipuláveis virtuais em um só quadro. Envie para a turma e veja o trabalho de cada aluno ao vivo.",
+      "kicker": "🧮 Materiais de matemática",
+      "h1": "Materiais manipuláveis virtuais de matemática para a turma toda ao mesmo tempo",
+      "lead": "Dezoito ferramentas de matemática para manipular em um só quadro, do material dourado e círculos de frações a relógios e peças de álgebra. Modele no projetor, ou envie o quadro para cada carteira e veja cada aluno chegar à resposta.",
+      "fh": "Um quadro para cada modelo matemático",
+      "f1h": "18 ferramentas prontas para a aula",
+      "f1p": "Rekenreks, fichas, cubos de encaixe, quadro de cem, discos de valor posicional, retas numéricas, modelos de barras, dinheiro, plano cartesiano, blocos de padrões e mais. Arraste peças, agrupe e desagrupe.",
+      "f2h": "Uma sala ao vivo para sua turma",
+      "f2p": "Começar com minha turma coloca o quadro em cada carteira. Cada aluno trabalha no próprio quadrado, e você vê todos os quadrados em uma tela.",
+      "f3h": "Etapas, caixas de resposta e conferência",
+      "f3p": "Divida um problema em etapas, adicione caixas de resposta e deixe os alunos conferirem as respostas. Cada um vê só o próprio trabalho até você decidir comparar.",
+      "cap": "O trabalho de cada aluno em uma tela",
+      "s1": "Escolha uma ferramenta ou comece com um quadro em branco e monte o problema.",
+      "s2": "Mostre no projetor, ou comece com sua turma pelo Hub para chegar a cada carteira.",
+      "s3": "Veja os quadrados se preencherem, as mãos levantadas, e salve o quadro como modelo para a próxima vez.",
+      "who": "Todo professor com uma conta da Oomba Academy pode usar os Materiais manipuláveis com suas turmas. Criar um rascunho de quadro com IA faz parte do plano Professor.",
+      "q1": "Quais materiais estão incluídos?",
+      "a1": "Rekenreks, fichas de duas cores, cubos de encaixe, ladrilhos coloridos, quadro de cem, material dourado, discos de valor posicional, barras numéricas, círculos de frações, barras de frações, retas numéricas, modelos de barras, dinheiro, peças de álgebra, plano cartesiano, geoplano, blocos de padrões e um relógio.",
+      "q2": "Os alunos podem copiar uns dos outros na sala ao vivo?",
+      "a2": "Por padrão, cada aluno vê só o próprio quadrado. Você vê todos e pode mostrar o trabalho de todos quando a turma estiver pronta para comparar.",
+      "q3": "Os alunos precisam instalar alguma coisa?",
+      "a3": "Não. Os Materiais manipuláveis funcionam no navegador em Chromebooks, tablets, notebooks e celulares, e os alunos entram com as contas que já têm na sua turma.",
+      "endh": "Leve modelos matemáticos a cada carteira",
+      "endp": "Crie sua conta de professor, crie uma turma e abra os Materiais manipuláveis em Ferramentas de ensino."
+    },
+    "figuresPage": {
+      "title": "Figures: folhas de matemática e ciências desenhadas em escala",
+      "description": "Crie folhas de exercícios e provas com {count} tipos de figuras em escala: formas, gráficos, retas numéricas e diagramas de ciências e economia. Respostas já calculadas.",
+      "kicker": "📐 Figures",
+      "h1": "Folhas de exercícios e provas com figuras desenhadas em escala",
+      "lead": "Formas, ângulos, gráficos, retas numéricas, circuitos e curvas de oferta e demanda: {count} tipos ao todo. Cada resposta é calculada a partir da figura, então você pode imprimir a folha ou atribuí-la à turma.",
+      "fh": "Figuras para matemática, ciências e dados",
+      "f1h": "Sempre em escala",
+      "f1p": "Defina um lado, um ângulo ou um valor e a figura é desenhada de acordo, com a resposta calculada a partir dela.",
+      "f2h": "Folhas e provas",
+      "f2p": "Monte uma folha ou uma prova questão por questão, com respostas numéricas ou de múltipla escolha, vendo a prévia de impressão enquanto trabalha.",
+      "f3h": "Imprima ou atribua",
+      "f3p": "Imprima a folha do aluno e o gabarito, atribua à turma ou mostre na tela da turma uma questão por vez.",
+      "alt2": "O editor de folhas do Figures com o chat da Oomba: cinco questões adicionadas a uma folha de prática de área e volume, cada resposta calculada a partir da figura.",
+      "cap": "Pronta para imprimir ou atribuir",
+      "s1": "Escolha uma figura de matemática, dados, física, química, biologia ou economia.",
+      "s2": "Defina os valores e escreva a questão. A resposta é calculada para você.",
+      "s3": "Imprima a folha com o gabarito, ou atribua à sua turma.",
+      "who": "Todo professor com uma conta da Oomba Academy pode usar o Figures. Criar um rascunho de folha ou prova com IA faz parte do plano Professor.",
+      "q1": "Quais disciplinas o Figures cobre?",
+      "a1": "Matemática, dados e gráficos, física, química, biologia e economia: {count} tipos de figuras, de triângulos e retas numéricas a circuitos e curvas de oferta e demanda.",
+      "q2": "Os alunos podem responder on-line?",
+      "a2": "Sim. Atribua uma folha à turma e os alunos respondem nos próprios aparelhos. Cada resposta é corrigida na entrega, e a nota vai para o seu diário de notas.",
+      "q3": "Posso imprimir as folhas?",
+      "a3": "Sim. Toda folha tem uma prévia de impressão com a folha do aluno e o gabarito, para distribuir cópias em papel.",
+      "endh": "Faça sua próxima folha com o Figures",
+      "endp": "Crie sua conta de professor e abra o Figures em Ferramentas de ensino."
+    },
+    "screenPage": {
+      "title": "Tela da turma: um painel da turma para o projetor",
+      "description": "A Tela da turma é um painel para o projetor e as telas dos alunos: cronômetros, horário, tarefas da turma, sorteio de nomes, termômetro de humor e ferramentas de matemática.",
+      "kicker": "🖥️ Tela da turma",
+      "h1": "A Tela da turma: o painel da sua turma no quadro",
+      "lead": "Cronômetros, o horário do dia, tarefas da turma, sorteio de nomes, medidor de barulho, verificações rápidas e ferramentas de matemática, organizados do seu jeito no projetor e na tela de cada aluno. Vem com toda turma.",
+      "fh": "Tudo o que o dia de aula precisa, em uma tela",
+      "f1h": "Widgets para o dia todo",
+      "f1p": "Relógio, temporizador e cronômetro, horário, contagens regressivas, um objetivo Eu consigo, tarefas da turma, termômetro de humor, fila de ajuda, medidor de barulho e código QR.",
+      "f2h": "Layouts para cada parte do dia",
+      "f2p": "Salve layouts como Início do dia, Aula, Matemática e Trabalho em grupo, e troque entre eles com um toque.",
+      "f3h": "Também nas telas dos alunos",
+      "f3p": "Envie widgets para os aparelhos dos alunos: o relógio e a meta do dia, uma verificação rápida ou uma ferramenta de matemática para usarem sozinhos.",
+      "alt2": "O layout Matemática na tela da turma: barras de frações, uma reta numérica, a fila de ajuda e um temporizador.",
+      "cap": "Um toque muda a tela inteira",
+      "s1": "Abra uma turma e escolha Tela da turma, ao lado de Visão geral e do Hub.",
+      "s2": "Adicione widgets, organize e salve o layout para aquela parte do dia.",
+      "s3": "Coloque no projetor e envie widgets aos alunos quando precisarem.",
+      "who": "A Tela da turma vem com toda turma na Oomba Academy, para todo professor.",
+      "q1": "O que é a Tela da turma?",
+      "a1": "É o painel da turma na Oomba Academy: a tela que você coloca no projetor para conduzir o dia, com os widgets que escolher. Antes se chamava Painel.",
+      "q2": "Funciona com o Hub?",
+      "a2": "Sim. Visão geral, o Hub e a Tela da turma são três visões da mesma turma, com a mesma lista de alunos.",
+      "q3": "Posso mostrar em um projetor ou lousa digital?",
+      "a3": "Sim. A visão de projetor preenche a tela com seus widgets e funciona em qualquer navegador.",
+      "endh": "Conduza o dia de aula a partir de uma tela",
+      "endp": "Crie sua conta de professor, crie uma turma e abra a Tela da turma dela."
     }
   },
   "learn": {
@@ -16840,6 +17480,13 @@
         "bounds": "Escolha um número de {min} a {max}.",
         "sendKeep": "Escolha um número de {min} a {max}: não mais que as mensagens guardadas."
       }
+    },
+    "prefs": {
+      "heading": "Chat do Oomba",
+      "hideNames": "Ocultar os nomes dos meus alunos nas respostas do Oomba",
+      "hideNamesHint": "Ligado: se o nome completo ou o nome de usuário de um dos seus alunos aparecer em uma resposta, o Oomba mostra “um aluno” no lugar. Desligado: as respostas aparecem exatamente como o Oomba as escreveu. Em ambos os casos, os nomes dos seus alunos são sempre retirados das suas próprias mensagens antes de irem para a IA.",
+      "saved": "Salvo",
+      "save": "Salvar"
     }
   },
   "storybook": {
@@ -17098,7 +17745,6 @@
       "brainBreak": "Pausa ativa",
       "note": "Recado para a turma",
       "timer": "Cronômetro",
-      "board": "Ferramentas do quadro",
       "handOutHint": "Toque em uma atividade e depois em uma carteira, um grupo ou Turma toda. Ou arraste até lá.",
       "comingNext": "Em breve"
     },
@@ -17181,7 +17827,13 @@
       "aideNotYet": "O convite ainda não foi aceito, então não há nada para renovar. Você pode remover o convite ou criar um novo link.",
       "noTools": "Os materiais manipuláveis não estão disponíveis agora.",
       "noPlanHere": "Esse plano de aula não pode ser distribuído nesta turma.",
-      "planInClass": "Este plano de aula já está nesta turma. Altere-o na página da turma."
+      "planInClass": "Este plano de aula já está nesta turma. Altere-o na página da turma.",
+      "emptySheet": "Essa ficha ainda não tem perguntas.",
+      "noBoard": "Esse quadro salvo não existe mais, ou é de outra ferramenta.",
+      "sharePaused": "As telas estão pausadas. Retome-as para mostrar a tela de um aluno.",
+      "shareAway": "Alunos marcados como Ausente ou Em casa não podem receber o pedido.",
+      "shareNotHere": "Esse aluno não está na mesa agora. Peça de novo quando a mesa estiver aberta.",
+      "noShareAsk": "Seu professor não está pedindo para mostrar sua tela agora."
     },
     "live": "Ao vivo",
     "desk": {
@@ -17415,22 +18067,24 @@
       "mine": "Minhas atividades",
       "plans": "Planos de aula",
       "lessons": "Atividades e planos de aula",
-      "filters": "Filtros",
       "seeAll": "Ver todos ({count})",
       "fewer": "Ver menos",
       "buildLesson": "Criar uma atividade",
       "buildLessonText": "Faça a sua no Builder",
       "open": "Encontrar atividades",
-      "search": "Pesquisar atividades e ferramentas",
+      "search": "Pesquisar nome, disciplina ou ano",
       "tools": "Ferramentas de ensino",
-      "none": "Nenhuma atividade corresponde. Tente outra palavra, disciplina ou ano.",
+      "none": "Nenhuma atividade corresponde. Tente um título, uma disciplina como Matemática, um ano como 3º ano, ou palavras como ao vivo, ferramentas, minhas ou planos de aula.",
       "found": "{count, plural, one {# atividade ou ferramenta encontrada} other {# atividades e ferramentas encontradas}}",
       "allMine": "Todas as minhas atividades",
       "shared": "Compartilhadas comigo",
       "favorites": "Favoritos",
       "hostLive": "Conduzir ao vivo",
       "myDeskOnly": "Minha mesa",
-      "toolLessons": "{tool}: atividades de prática"
+      "toolLessons": "{tool}: atividades de prática",
+      "quiet": "Jogos do silêncio",
+      "quietTag": "Mostrar na minha tela",
+      "quietKind": "Medidor de barulho"
     },
     "multi": {
       "select": "Selecionar"
@@ -17451,7 +18105,33 @@
     },
     "rail": "Painéis do Hub",
     "closePanel": "Fechar painel",
-    "dock": "Controles da aula"
+    "dock": "Controles da aula",
+    "files": {
+      "err": {
+        "notFound": "Esse arquivo não está aqui.",
+        "empty": "Esse arquivo está vazio.",
+        "tooBig": "Esse arquivo é grande demais. Os arquivos podem ter até 10 MB.",
+        "badType": "Esse tipo de arquivo não abre no Hub. Você pode abrir PDFs, imagens (PNG, JPEG, GIF, WebP) e arquivos do Word (.docx).",
+        "oldOffice": "Esse é um arquivo antigo do Office. Abra-o no Word ou no PowerPoint e salve como PDF (Arquivo, Salvar como, PDF). Depois solte o PDF aqui.",
+        "pptx": "Salve como PDF no PowerPoint (Arquivo → Salvar como → PDF) e depois solte aqui. Cada slide mantém sua aparência.",
+        "macro": "Esse arquivo tem macros, então não pode abrir aqui. Salve-o como PDF (Arquivo, Salvar como, PDF) e solte o PDF aqui.",
+        "tooMany": "Minha biblioteca está cheia. Remova um arquivo de que você não precisa mais e tente de novo.",
+        "keynote": "Salve como PDF no Keynote (Arquivo → Exportar para → PDF) e depois solte aqui. Cada slide mantém sua aparência.",
+        "odf": "Salve primeiro como PDF (no LibreOffice: Arquivo → Exportar como PDF) e depois solte aqui.",
+        "boardFull": "O quadro já tem todos os arquivos que cabem. Tire um primeiro."
+      },
+      "upload": "Enviar do seu computador",
+      "uploadHint": "Ou solte um arquivo no Hub: PDFs, imagens e arquivos do Word abrem aqui.",
+      "kind": {
+        "pdf": "PDF",
+        "image": "Imagem",
+        "docx": "Arquivo do Word"
+      }
+    },
+    "quiet": {
+      "lead": "Abre nesta tela. Ele só ouve o quanto a sala está barulhenta, depois que você toca em Começar nele. Nada é gravado.",
+      "back": "Voltar"
+    }
   },
   "flash": {
     "results": {
@@ -17873,6 +18553,11 @@
         "name": "Perguntas para atividades ao vivo",
         "desc": "Conjuntos de perguntas para as atividades ao vivo que você começa no Hub. Crie os seus ou deixe o Oomba prepará-los a partir das suas anotações.",
         "go": "Meus conjuntos de perguntas"
+      },
+      "readingFluency": {
+        "name": "Fluência de leitura",
+        "desc": "Um aluno lê um texto em voz alta. Receba palavras corretas por minuto, precisão e um nível de leitura estimado.",
+        "go": "Fazer uma leitura"
       }
     },
     "recent": {
@@ -18008,5 +18693,50 @@
     "favoritesSub": "Atividades que você curtiu",
     "myClass": "Minha turma",
     "settingsSub": "Chat, idioma, cores, senha"
+  },
+  "fluency": {
+    "title": "Fluência de leitura",
+    "lead": "Um aluno lê em voz alta um texto, na tela ou em uma cópia impressa. Você recebe palavras corretas por minuto, precisão e um nível de leitura estimado.",
+    "loading": "Carregando…",
+    "noScript": "A fluência de leitura precisa do JavaScript ativado.",
+    "scale": {
+      "label": "Escala de nível de leitura",
+      "fp": "Guided Reading (F&P)",
+      "lexile": "Lexile",
+      "atos": "ATOS",
+      "dra": "DRA",
+      "estimate": "Todos os níveis são estimativas."
+    },
+    "errors": {
+      "notFound": "Não encontrado.",
+      "notStudent": "Esse aluno não está nesta turma.",
+      "noPassage": "Esse texto não foi encontrado.",
+      "badTime": "O tempo da leitura não parece certo. Tente de novo.",
+      "emptyText": "O texto não tem palavras.",
+      "tooLong": "Esse texto é longo demais (no máximo 2.000 palavras).",
+      "usedText": "Alunos já leram este texto, então ele não pode mudar. Salve-o como um texto novo.",
+      "badScale": "Escolha uma escala da lista.",
+      "tooMany": "Muitos ao mesmo tempo. Tente mais tarde.",
+      "noTranscript": "O Oomba não conseguiu ouvir a leitura. Verifique o microfone e tente de novo."
+    },
+    "chart": {
+      "wcpm": "Palavras corretas por minuto",
+      "accuracy": "Precisão",
+      "summary": "{count, plural, one {# leitura} other {# leituras}}, a última {last}",
+      "wcpmAria": "Palavras corretas por minuto em {count, plural, one {# leitura} other {# leituras}}, a última {last}",
+      "accuracyAria": "Precisão em {count, plural, one {# leitura} other {# leituras}}, a última {last}",
+      "table": "Ver como tabela",
+      "when": "Data"
+    },
+    "student": {
+      "title": "Fluência de leitura",
+      "latest": "Última leitura ({date}): {wcpm} palavras corretas por minuto, {accuracy}% de precisão.",
+      "level": "Nível estimado ({scale}): {level}.",
+      "none": "Ainda não há leituras.",
+      "run": "Fazer uma leitura",
+      "levelAtLeast": "Nível estimado ({scale}): pelo menos {level} (ainda não testado acima).",
+      "levelRange": "Nível estimado ({scale}): entre {from} e {to}.",
+      "levelBelow": "Nível estimado ({scale}): abaixo de {level} (ainda não testado abaixo)."
+    }
   }
 }

@@ -1,6 +1,8 @@
 // Packs everything the site keeps on disk into one .tgz, for moving to a new host: a consistent copy of the database
 // (taken while the site runs; turn on MAINTENANCE_MODE=1 first so nothing changes after it) plus cover pictures,
-// profile photos and Builder uploads. The file is readable only by you (mode 600).
+// profile photos, Builder uploads, teachers' pictures, PDFs and Hub files (dash-pictures) and stories, read through the blobstore (server/services/blobstore.js): on the disk backend
+// tar reads the folders in place (no second copy on a small disk); on R2 each object is fetched into the staging folder
+// first. The file is readable only by you (mode 600).
 // Usage: node scripts/export-data.js [out.tgz]     default: <BRB_DATA_DIR>/move/oomba-data-<time>.tgz
 // On the new host, unpack it into the EMPTY data folder: tar -xzf oomba-data-<time>.tgz -C /srv/oomba/data
 import fs from 'node:fs';
@@ -9,21 +11,33 @@ import crypto from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { db } from '../server/db.js';
 import { config } from '../server/config.js';
+import * as blob from '../server/services/blobstore.js';
 
 // What this script creates (the folder, the copy, the archive) is private from the first byte, not chmodded later.
 // (Set after the imports, so the live database's own files are opened as usual.)
 process.umask(0o077);
 
 const DATA = path.resolve(config.dataDir);
-const FOLDERS = ['shots', 'avatars', 'uploads'].filter(d => fs.existsSync(path.join(DATA, d)));
+const onDisk = blob.backendName() === 'disk';
+const FOLDERS = [];
+for (const d of ['shots', 'avatars', 'uploads', 'dash-pictures', 'stories']) if (onDisk ? fs.existsSync(path.join(DATA, d)) : (await blob.list(d)).length) FOLDERS.push(d);
 const stamp = new Date().toISOString().replace(/[:.]/g, '-');
 const out = path.resolve(process.argv[2] || path.join(DATA, 'move', `oomba-data-${stamp}.tgz`));
 fs.mkdirSync(path.dirname(out), { recursive: true });
 const stage = fs.mkdtempSync(path.join(path.dirname(out), '.stage-'));
 try {
   await db.backup(path.join(stage, 'brb.db'));
+  if (!onDisk) {
+    for (const d of FOLDERS) for (const o of await blob.list(d)) {
+      const bytes = await blob.get(o.key);
+      if (!bytes) continue;   // deleted meanwhile
+      const file = path.join(stage, ...o.key.split('/'));
+      fs.mkdirSync(path.dirname(file), { recursive: true });
+      fs.writeFileSync(file, bytes);
+    }
+  }
   // tar's second -C is relative to the first one, so both are absolute.
-  execFileSync('tar', ['-czf', out, '-C', stage, 'brb.db', ...(FOLDERS.length ? ['-C', DATA, ...FOLDERS] : [])], { stdio: 'inherit' });
+  execFileSync('tar', ['-czf', out, '-C', stage, 'brb.db', ...(FOLDERS.length ? (onDisk ? ['-C', DATA, ...FOLDERS] : FOLDERS) : [])], { stdio: 'inherit' });
   fs.chmodSync(out, 0o600);
 } finally {
   fs.rmSync(stage, { recursive: true, force: true });

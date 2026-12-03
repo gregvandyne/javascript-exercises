@@ -15,6 +15,10 @@
 // (services/homeroom-watch.js), and stops when nobody watches, the page is hidden or class ends. Kept in memory there
 // only, for the class's teachers.
 //
+// Showing their screen to the class (CLASS_SHARE; services/homeroom-share.js): while it shows, the picture goes at its own
+// rate (watch 'share'), and the game page opened on its own (not in the desk's player, which has its own) shows the red
+// bar "Your class can see your screen" with Stop sharing, and the teacher's request card.
+//
 // On the game page (page-data hrPulse, added by services/homeroom-handouts.js's play frame) this file starts itself and
 // also shows the desk's lock, Pause screens and "Your teacher is coming over" over the game.
 import { t, api, esc, pageData } from '/js/app.js';
@@ -26,6 +30,7 @@ const tp = (k, v) => t(`js.homeroom-pulse.${k}`, v);
 const SAMPLE_MS = 250, SEND_MS = 2000, BEAT_MS = 10000, SAMPLES = 8;
 /** The server's limits for a picture (services/homeroom-watch.js TILE.bytes, LOOK.bytes). */
 const SNAP_TILE = 24000, SNAP_MAX = 110000;
+const tsh = (k, v) => t(`js.homeroom-pulse.share.${k}`, v);
 
 /**
  * Start pulsing. opts: { classId, where: 'desk' | 'game', on: () => class lesson id | '', deskEl: () => element whose
@@ -113,13 +118,32 @@ function gamePage(cfg) {
     const l = document.createElement('link'); l.rel = 'stylesheet'; l.href = `/css/homeroom.css?v=${encodeURIComponent((document.querySelector('link[href*="?v="]')?.href || '').split('?v=')[1] || '')}`; document.head.appendChild(l);
   }
   const box = document.createElement('div'); box.id = 'hp-over'; document.body.appendChild(box);
-  let shown = '';
+  let shown = '', shareShown = '', last = {};
+  // (in the desk's player the desk shows the request and the bar itself: never twice)
+  const own = window.parent === window;
+  const shareBox = document.createElement('div'); shareBox.id = 'hp-share'; document.body.appendChild(shareBox);
   const draw = r => {
+    last = r || {};
     const L = r.live || {}, me = r.me || {};
     const html = me.locked ? over('🔒', tp('locked'), tp('lockedHint')) : L.paused ? over('👀', tp('eyes'), tp('eyesHint'))
       : me.coming ? `<div class="hp-note" role="status">${iconHtml('🚶', { size: 22 })} <span>${esc(tp('coming'))}</span></div>` : '';
     if (html !== shown) { box.innerHTML = html; shown = html; }
+    const x = (own && r.live && r.share) || {};
+    const sh = x.ask ? `<div class="hd-shwrap hd-shasking"><div class="hd-shcard" role="dialog" aria-modal="false" aria-labelledby="hp-shh" aria-describedby="hp-shd" tabindex="-1">${iconHtml('📺', { size: 40 })}
+        <h2 id="hp-shh" dir="auto">${esc(x.by ? tsh('ask', { teacher: x.by }) : tsh('askYourTeacher'))}</h2><p id="hp-shd">${esc(tsh('askHint'))}</p>
+        <div class="hd-shacts"><button type="button" class="btn btn-primary hr-chunk" data-hpshare="yes">${esc(tsh('yes'))}</button><button type="button" class="btn hr-chunk" data-hpshare="no">${esc(tsh('no'))}</button></div></div></div>`
+      : x.on ? `<div class="hd-shwrap"><div class="hd-shbar" role="status">${iconHtml('📺', { size: 20 })}<b>${esc(tsh('on'))}</b><button type="button" class="btn btn-sm hd-shstop" data-hpshare="stop">${esc(tsh('stop'))}</button></div></div>` : '';
+    if (sh !== shareShown) {
+      const ask = !!x.ask && !shareShown.includes('hd-shcard');
+      shareBox.innerHTML = sh; shareShown = sh;
+      if (ask) shareBox.querySelector('.hd-shcard')?.focus({ preventScroll: true });
+    }
   };
+  shareBox.addEventListener('click', async e => {
+    const b = e.target.closest('[data-hpshare]'); if (!b) return;
+    try { const r = await api(`/api/desk/${encodeURIComponent(cfg.classId)}/share`, { method: 'POST', body: { action: b.dataset.hpshare } }); draw({ ...last, share: r.share || {} }); }
+    catch (err) { draw({ ...last, share: {} }); }
+  });
   const over = (icon, title, hint) => `<div class="hd-over hd-pause hp-full" role="status"><div class="hd-pausein">${iconHtml(icon, { size: 64 })}<h2>${esc(title)}</h2><p>${esc(hint)}</p></div></div>`;
   const pulse = startPulse({ classId: cfg.classId, where: 'game', on: () => cfg.on, onAnswer: r => { draw(r); setWatch(r); } });
   // The game's own steps forward: it saved or scored (from its frame only; play.js checks and sends them on).
@@ -149,7 +173,7 @@ function gamePage(cfg) {
     SN.wait = null;
     if (got && got.img && SN.mode) {
       // (too big for the tile: a little less quality next time)
-      const cap = mode === 'look' ? SNAP_MAX : SNAP_TILE;
+      const cap = mode === 'tile' ? SNAP_TILE : SNAP_MAX;
       if (got.img.length > cap) { SN.q = Math.max(0.25, SN.q - 0.1); schedule(SN.every); return; }
       try {
         const r = await api(`/api/desk/${encodeURIComponent(cfg.classId)}/snap`, { method: 'POST', body: { img: got.img, w: got.w, h: got.h, cur: got.cur, on: cfg.on }, background: true });

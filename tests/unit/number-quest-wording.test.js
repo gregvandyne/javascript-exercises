@@ -28,7 +28,7 @@ test('times and shares are written × and ÷, the way the games write them', () 
 
 test('the words say what they mean', () => {
   assert.match(deck('5.2').slides[0].text, /a time tells when, but a duration tells how long/);
-  assert.match(deck('0.1').slides[0].text, /town of Netville/, 'Netville is introduced where it is first named');
+  assert.match(deck('0.1').slides[0].text, /^Welcome to Netville, a town that runs on numbers\./, 'Netville is introduced where it is first named');
   assert.doesNotMatch(allText() + read('seed-games/quest-race.html'), /ledger/i, 'no "ledger": the course never teaches the word');
 });
 

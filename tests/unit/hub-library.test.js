@@ -1,9 +1,11 @@
 // The Hub catalog's My library section (docs/decisions.md "Hub catalog: My library section (29 Nov)";
 // services/homeroom-library.js, routes/homeroom.js catalogHtml):
-//   - the teacher's Arithmetic Lab activity, a lesson plan and a Builder game, newest first, above Lessons and lesson plans;
-//   - left out: kinds the Hub can't hand out (a board, a worksheet, a book, a quiz set, a rubric), another teacher's
-//     things, a colleague's shared lesson plan, a lesson plan of another school; nothing at all for a student;
-//   - what the search, the grade and the chips read on each card (the words, the grades, the kind and the subject);
+//   - everything in the teacher's My library the Hub can use (docs/decisions.md "Hub: My library lists everything"):
+//     their quiz set, lesson plan, worksheet, Manipulatives board, Arithmetic Lab activity and Builder game, newest
+//     first, above Lessons and lesson plans; a board and a worksheet open (Open), a quiz set ready to host hosts live;
+//   - left out: a book and a rubric, another teacher's things, a colleague's shared lesson plan, a lesson plan of
+//     another school; nothing at all for a student;
+//   - what the search reads on each card (the words, the grades, the kind and the subject);
 //   - handing out: the activity as its game opening at the set (and once per desk), the lesson plan as Classroom assigns
 //     it; another teacher's activity or lesson plan is refused.
 import './_setup.js';
@@ -41,10 +43,17 @@ test.before(async () => { server = createApp().listen(0); server.keepAliveTimeou
 test.after(() => server.close());
 const hub = async who => { const r = await fetch(`${base}/class/${cls.id}/hub`, { headers: { cookie: cookieOf(who.id) }, redirect: 'manual' }); return { status: r.status, text: await r.text() }; };
 
-test('the section lists the teacher\'s lesson plan, Arithmetic Lab activity and game, newest first, and nothing the Hub can\'t hand out', () => {
-  const list = HLIB.hubLibrary(getUser(ana.id), cls);
-  assert.deepEqual(list.map(x => x.kind), ['plan', 'activity', 'game', 'activity'], 'newest change first: the plan, the activity, the game, the crossword');
-  assert.deepEqual(list.map(x => x.id), [`P:${made.plan}`, `A:${made.activity}`, made.game.id, `A:${cross}`], 'each with the pick id its handout takes');
+test('the section lists everything in the teacher\'s library the Hub can use, newest first, and not a book or a rubric', () => {
+  const all = HLIB.hubLibrary(getUser(ana.id), cls);
+  assert.deepEqual(all.map(x => x.kind), ['quiz', 'plan', 'worksheet', 'board', 'activity', 'game', 'activity'], 'newest change first: the quiz set, the plan, the worksheet, the board, the activity, the game, the crossword');
+  const board = all.find(x => x.kind === 'board'), sheet = all.find(x => x.kind === 'worksheet'), quiz = all.find(x => x.kind === 'quiz');
+  assert.deepEqual([board.ref, board.openHref, board.tool, board.icon], [made.board, `/manipulatives#board/${made.board}`, 'base-ten-blocks', '🧮'], 'a board: it opens at its own address');
+  assert.equal(board.title, 'Place value warm-up'); assert.equal(board.kindLine, 'Board · Base Ten Blocks', 'its kind label: My library\'s own');
+  assert.match(board.sub, /base ten blocks/, 'its tool, for the search');
+  assert.deepEqual([sheet.ref, sheet.openHref], [made.worksheet, `/figures/worksheets/${made.worksheet}`]);
+  assert.equal(quiz.ref, made.quiz);
+  const list = all.filter(x => !HLIB.OPEN_KINDS.includes(x.kind));
+  assert.deepEqual(list.map(x => x.id), [`P:${made.plan}`, `A:${made.activity}`, made.game.id, `A:${cross}`], 'each that hands out with the pick id its handout takes');
   const act = list[1];
   assert.equal(act.title, 'Smoke test addition', 'the teacher\'s own title');
   assert.equal(act.kindLine, 'Arithmetic Lab set · 10 problems', 'what it is: My library\'s own line');
@@ -52,7 +61,7 @@ test('the section lists the teacher\'s lesson plan, Arithmetic Lab activity and 
   assert.deepEqual(list[3].grades, { from: 2, to: 8 }, 'a Crossword: its game\'s grades');
   assert.equal(list[3].subject, 'words', 'and its subject, for the subject chips');
   const ids = list.map(x => x.id).join(' ');
-  for (const left of [made.board, made.worksheet, made.book, made.quiz, made.rubric]) assert.ok(!ids.includes(left), 'a board, worksheet, book, quiz set or rubric is left out');
+  for (const left of [made.book, made.rubric]) assert.ok(!all.map(x => x.id).join(' ').includes(left), 'a book or a rubric is left out');
   for (const theirs of [benGame.id, benSet, benPlan]) assert.ok(!ids.includes(theirs), 'another teacher\'s things are never here, shared or not');
   // the newest change comes first: the activity edited now goes to the top
   q.run('UPDATE game_sets SET updated_at=? WHERE id=?', Date.now() + 1000, made.activity);
@@ -62,7 +71,7 @@ test('the section lists the teacher\'s lesson plan, Arithmetic Lab activity and 
   assert.ok(!HLIB.hubLibrary(getUser(ana.id), { ...cls, school_id: 'elsewhere' }).some(x => x.kind === 'plan'));
 });
 
-test('the catalog shows My library directly above Lessons and lesson plans, with what search, grade and chips read', async () => {
+test('the catalog shows My library directly above Lessons and lesson plans, with what the search reads', async () => {
   const r = await hub(ana);
   assert.equal(r.status, 200);
   const lib = r.text.indexOf('data-csec="library"'), lessons = r.text.indexOf('data-csec="lessons"'), grammarOrTools = Math.max(r.text.indexOf('data-csec="tools"'), r.text.indexOf('data-csec="grammar"'));
@@ -73,10 +82,10 @@ test('the catalog shows My library directly above Lessons and lesson plans, with
   assert.match(sec, /data-cseeall/, 'See all, as every section has');
   const card = id => { const i = sec.indexOf(`data-hritem="${id}"`); assert.ok(i > 0, `card ${id}`); return sec.slice(sec.lastIndexOf('<li', i), sec.indexOf('</li>', i)); };
   const act = card(`A:${made.activity}`);
-  assert.match(act, /data-k="lib" data-lk="activity"/, 'the chips read its kind');
+  assert.match(act, /data-k="lib" data-lk="activity"/, 'the search reads its kind');
   assert.match(act, /data-q="smoke test addition arithmetic lab set · 10 problems activity"/, 'the search reads its title and what it is');
   assert.doesNotMatch(act, /data-gf=/);
-  assert.match(card(`A:${cross}`), /data-gf="2" data-gt="8"/, 'the grade select reads a game\'s grades');
+  assert.match(card(`A:${cross}`), /data-gf="2" data-gt="8"/, 'the search reads a game\'s grades');
   assert.match(act, /class="hr-item hr-give hr-ccard"/, 'the same card as every other handout');
   const plan = card(`P:${made.plan}`);
   assert.match(plan, /data-lk="plan"/);
@@ -85,7 +94,23 @@ test('the catalog shows My library directly above Lessons and lesson plans, with
   // (the first test changed the activity last: it is first now)
   const at = id => sec.indexOf(`data-hritem="${id}"`);
   assert.ok(at(`A:${made.activity}`) < at(`P:${made.plan}`) && at(`P:${made.plan}`) < at(made.game.id) && at(made.game.id) < at(`A:${cross}`), 'newest first in the markup too');
-  for (const left of [made.board, made.worksheet, made.book, made.quiz, made.rubric, benGame.id, benSet]) assert.ok(!sec.includes(left));
+  for (const left of [made.book, made.rubric, benGame.id, benSet]) assert.ok(!sec.includes(left));
+  // a saved board and a worksheet: picked like a teaching tool (docs/decisions.md "Chat: one Assign card, Open in Hub
+  // (1 Dec 2026)"): B:<board> with its tool and Full page (Start with my class loads it), W:<worksheet> (Show on my
+  // screen, Hand out, My desk); the search reads the tool's name
+  const board = card(`B:${made.board}`);
+  assert.match(board, /data-k="lib" data-lk="board"/);
+  assert.match(board, /class="hr-item hr-give hr-ccard"/);
+  assert.match(board, new RegExp(`data-tool="base-ten-blocks" data-full="/manipulatives#board/${made.board}"`));
+  assert.match(board, /data-q="place value warm-up board · base ten blocks board base ten blocks"/);
+  assert.match(board, /Board · Base Ten Blocks/);
+  const sheet = card(`W:${made.worksheet}`);
+  assert.match(sheet, /data-lk="worksheet"/); assert.match(sheet, /Worksheet · 1 question/);
+  assert.match(sheet, new RegExp(`data-full="/figures/worksheets/${made.worksheet}"`));
+  // a quiz set: hosted live with the class when it is ready, else its page
+  assert.ok(sec.includes(`set%3A${made.quiz}`) || sec.includes(`/live/sets#${made.quiz}`), 'the quiz set');
+  // the kind words the search reads for each library kind
+  assert.match(r.text, /data-ckw="[^"]*&quot;board&quot;:&quot;my mine own [^"]*board boards Boards manipulatives/);
   // Ben, with no library of his own here (his class is not this one): the Hub's gate; a student never gets the catalog
   assert.notEqual((await hub(kid)).text.includes('data-csec="library"'), true);
 });

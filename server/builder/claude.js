@@ -128,7 +128,7 @@ export async function run(ctx) {
   const client = anthropic(ctx.pool || 'free'); if (!client) throw new Error('No API key');
   const t = ctx.t || tEn;
   const model = ctx.pro ? config.builderProModel : config.builderModel;
-  const userContent = [...modelBlocks(ctx.uploads || []), ...(ctx.text ? [{ type: 'text', text: ctx.text }] : []),
+  const userContent = [...(await modelBlocks(ctx.uploads || [])), ...(ctx.text ? [{ type: 'text', text: ctx.text }] : []),
     ...(ctx.resume ? [{ type: 'text', text: resumeNote(ctx.resume) }] : [])];
   const messages = mergeRoles([...historyToMessages(ctx.history || []), { role: 'user', content: userContent }]);
   let tokensIn = 0, tokensOut = 0, fixes = 0;

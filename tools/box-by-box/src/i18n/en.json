@@ -418,6 +418,7 @@
 	"q.pressCheck": "Press Check, or Enter.",
 	"q.skip.addCarried": "{a} × {b} = {p}. Now add the {c} you carried: what is {p} + {c}?",
 	"q.notQuite": "Not quite.",
+	"q.notYet": "Not yet.",
 	"q.skip.notIt": "{x} isn’t it. Count with ▲ to find it.",
 	"q.skip.notItMul": "{x} isn’t {a} × {b}. Count by {a}s with ▲ to find it.",
 	"q.skip.first": "Count up with ▲ first.",

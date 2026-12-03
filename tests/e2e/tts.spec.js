@@ -15,6 +15,8 @@
 //      Voices button and the AI note, one of its fixed lines plays; what the player types into an input, a string joined
 //      while playing and a line with a number filled in are refused and read by the device's voice; the Studio preview
 //      of the same game has no AI voice
+//   3d. Flashcards: Flip's Read aloud on a Heart words card names the card (the ready-made set, its number and side) with
+//      only its sentence ("I see blank sun.", no phonics notes); it plays; when the server refuses, nothing plays from it
 //   4. Hero of Sunvale: Granny Fern's line is asked for in her own voice role, and the talk still moves on when blocked
 //   5. Oomba Live: the player's Read and the projector's Read question ask for the open question by number (the audio
 //      element is unlocked inside the tap, for iPhone); the next question is refused; the projector says the voice is AI
@@ -326,6 +328,34 @@ test('a kid\'s Builder game has AI voices by default: a fixed line plays; typed 
     // (a how-to card's speaker button first asks whether its lines get the AI voice: the same body with check: true)
     for (const b of bodies) expect(Object.keys(b).filter(k => k !== 'check').sort()).toEqual(['ctx', 'lang', 'rate', 'role', 'text', 'tok']);
   } finally { await kctx.close(); }
+});
+
+test('Flashcards: Read aloud on a Heart words card asks for the card by reference and plays the AI line; refused, the device\'s voice reads it', async ({ browser, page }) => {
+  test.setTimeout(120_000);
+  await setLocales(browser, ['en']);
+  const asked = []; page.on('request', r => { if (r.url().endsWith('/api/tts')) asked.push(r.postDataJSON()); });
+  await signup(page);
+  await page.goto('/play/flashcards');
+  const f = await gameFrame(page);
+  await f.locator('#fc-lib').click();
+  await f.locator('[data-lib="heart-1"]').click();
+  await f.locator('#fc-m-flip').click();
+  await f.locator('#fc-card').click();   // the back: "I see ___ sun. Sounds: /th/ /u/. Heart part: e says /u/."
+  await watchAudio(f);
+  const [ok] = await Promise.all([page.waitForResponse(r => r.url().endsWith('/api/tts')), f.locator('#fc-say').click()]);
+  expect(ok.status()).toBe(200);
+  expect(asked[0]).toMatchObject({ ctx: 'game', text: 'I see blank sun.', lang: 'en', role: 'narrator', card: { lib: 'heart-1', i: 0, side: 'd' } });
+  await expect.poll(() => f.evaluate(() => window.__plays.length), { timeout: 15000 }).toBe(1);
+  // the server refuses (here: a stand-in 422): nothing plays from it, the device's voice reads the same sentence
+  await page.route('**/api/tts', r => r.fulfill({ status: 422, contentType: 'application/json', body: '{"code":"filtered"}' }));
+  await f.locator('#fc-next').click(); await f.locator('#fc-card').click();
+  const [no] = await Promise.all([page.waitForResponse(r => r.url().endsWith('/api/tts')), f.locator('#fc-say').click()]);
+  expect(no.status()).toBe(422);
+  expect(asked[1]).toMatchObject({ text: 'I have blank hat.', card: { lib: 'heart-1', i: 1, side: 'd' } });
+  await page.waitForTimeout(800);
+  expect(await f.evaluate(() => window.__plays.length)).toBe(1);
+  for (const b of asked) expect(JSON.stringify(b)).not.toMatch(/Sounds|Heart part|\//);
+  await page.unroute('**/api/tts');
 });
 
 test('Hero of Sunvale: Granny Fern is read in her own voice role; the talk moves on when the voice is blocked', async ({ browser, page }) => {

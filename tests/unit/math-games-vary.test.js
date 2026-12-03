@@ -65,7 +65,10 @@ for (const slug of KIT2) {
   test(`${slug}: the game takes a new lap at every start and Play again, and keeps the last one in its save`, () => {
     const h = html(slug);
     assert.match(h, /function playLap\(chapter\) \{/);
-    assert.match(h, /S\.chapter = chapter; S\.lap = playLap\(chapter\);/, 'every start of a chapter takes a lap');
+    assert.match(h, /S\.chapter = chapter; S\.lap = (playLap|lapFor)\(chapter\);/, 'every start of a chapter takes a lap');
+    // (Lantern Mix takes it a little early, while its menu shows, so the AI voice can fetch the first question: lapFor
+    // hands over that lap once, else takes a new one; 3704ef97b, "Lantern Mix's AI voice")
+    if (/S\.lap = lapFor\(chapter\)/.test(h)) assert.match(h, /function lapFor\(chapter\) \{\n  if \(S\.pin == null && ahead\[chapter\] != null\) \{ const lap = ahead\[chapter\]; delete ahead\[chapter\]; return lap; \}\n  return playLap\(chapter\);\n\}/);
     assert.doesNotMatch(h, /S\.lap\+\+/, 'Play again no longer steps to the next lap');
     assert.match(h, /B\.storage\.get\(LAPS_KEY\)/); assert.match(h, new RegExp(`const LAPS_KEY = '${slug}\\.laps';`));
     assert.match(h, /try \{ if \(B && B\.storage\) B\.storage\.set\(LAPS_KEY, last\); \} catch/, 'the save is best effort');

@@ -176,8 +176,11 @@ export const GAMES = {
   'time-master': { title: 'Time Master', role: 'friendly', spoken: /^(?:(?:q|fb|h|tb|at|st|act|sl|ev|tk|pa|ps|tv|dp|fx|lv|bd|ti)\.|tw\.(?:pastMs|toMs|past1s|to1s)$)/, fills: /^w\./ },
   // Crossword reads nothing aloud: its clues are the teacher's own words, shown on the screen.
   'crossword': { title: 'Crossword', role: 'friendly', spoken: /(?!)/ },
-  // Flashcards: the cards are the teacher's own words (read on the device's voice from the card's 🔊); the AI voice reads
-  // only the game's own cheers.
+  // Flashcards: its own lines are the cheers. Its cards are read by reference, never as text (routes/tts.js ctx 'game'
+  // with a card; services/tts-flashcards.js, docs/decisions.md "Flashcards: AI voices for cards (3 Dec 2026)"): a card
+  // of a ready-made set (our words) or of a grown-up's saved set (a teacher's, through the text filter), its phonics
+  // notes left out, in the narrator role. A student's or a child's own set, a draft and a guest's list keep the device's
+  // voice.
   'flashcards': { title: 'Flashcards', role: 'friendly', spoken: /^cheer\d$/ },
   // Mistake Hunt reads nothing aloud yet: its passages are the teacher's own words (a "proof" read-aloud context is Phase 4).
   'mistake-hunt': { title: 'Mistake Hunt', role: 'friendly', spoken: /(?!)/ },
@@ -403,12 +406,18 @@ const blank = () => ({ running: false, games: [], locales: [], total: 0, done: 0
 let state = blank();
 export const status = () => { const { promise, ...s } = state; void promise; return { ...s, usd: Math.round(s.usd * 10000) / 10000 }; };
 
-/** All lines for these games and locales, and how many characters are not cached yet (with their estimated cost). */
-export function estimate(games, locales) {
+/** All lines for these games and locales. */
+export function linesFor(games, locales) {
   const lines = [];
   for (const g of games) { const game = readGame(g); for (const l of locales) lines.push(...gameLines(g, l, game)); }
+  return lines;
+}
+/** All lines for these games and locales, and how many characters are not cached yet (with their estimated cost).
+ *  -> Promise (the cache is checked through the blobstore) */
+export async function estimate(games, locales) {
+  const lines = linesFor(games, locales);
   let chars = 0, missing = 0;
-  for (const x of lines) { const p = tts.plan(x); if (!tts.cached(p.hash)) { chars += p.text.length; missing++; } }
+  for (const x of lines) { const p = tts.plan(x); if (!(await tts.cached(p.hash))) { chars += p.text.length; missing++; } }
   return { lines: lines.length, missing, chars, usd: usage.usdFor(chars), list: lines };
 }
 
@@ -420,7 +429,7 @@ export function start({ games = [], locales = [], by = null, concurrency = 2 } =
   // Any locale TTS_LOCALES allows, switched on or not (the admin may warm a language before turning it on).
   const ls = [...new Set(locales)].filter(l => config.ttsLocales.includes(l));
   if (!gs.length || !ls.length) return { ok: false, error: 'Pick a game and at least one language.' };
-  const { list } = estimate(gs, ls);
+  const list = linesFor(gs, ls);
   state = { ...blank(), running: true, games: gs, locales: ls, total: list.length, startedAt: Date.now() };
   audit(by, 'admin.tts.warm', gs.join(','), { locales: ls, lines: list.length });
   const queue = list.slice();

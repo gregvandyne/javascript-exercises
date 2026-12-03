@@ -123,7 +123,7 @@ test('the class Progress page with nothing assigned, or no students, says what e
   const empty = S.createClass(ana, oak.id, { name: 'Ana empty' }).class;
   const a = await as(ana)(`/class/${empty.id}/progress`);
   assert.equal(a.status, 200);
-  assert.match(a.text, /No (games|lessons) assigned yet/);
+  assert.match(a.text, /No activities assigned yet/);
   assert.match(a.text, /class="small muted gb-empty-what">Once something is assigned and students join the class, each student gets a row here: how many steps of each assignment they’ve done/);
   L.assign(ana, empty.id, lesson.id, {});
   const b = await as(ana)(`/class/${empty.id}/progress`);

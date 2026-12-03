@@ -117,17 +117,14 @@
   .fc-sharetag { display: inline-block; margin-inline-start: 6px; padding: 0 8px; border-radius: 999px; background: var(--mint-t); color: var(--accent-ink); font-size: .85em; font-weight: 800; white-space: nowrap; }
   .fc-sharetag.fc-off { background: var(--hover); color: var(--muted); }
   .fc-rows { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-  .fc-erow { display: grid; grid-template-columns: 2em 46px minmax(7em, 1fr) minmax(10em, 1.6fr) 44px; gap: 6px; align-items: start; }
+  .fc-erow { display: grid; grid-template-columns: 2em minmax(7em, 1fr) minmax(10em, 1.6fr) 44px; gap: 6px; align-items: start; }
   .fc-n { font-weight: 800; text-align: center; padding-top: 12px; color: var(--muted); }
   .fc-def { resize: vertical; min-height: 46px; width: 100%; }
-  .fc-x, .fc-emobtn { width: 44px; height: 46px; border-radius: 12px; border: 2px solid var(--line); background: var(--card); font-weight: 800; font-size: 1.2em; padding: 0; }
+  .fc-x { width: 44px; height: 46px; border-radius: 12px; border: 2px solid var(--line); background: var(--card); font-weight: 800; font-size: 1.2em; padding: 0; }
   .fc-x:hover { border-color: var(--coral); color: var(--coral); }
-  .fc-emobtn:empty::before { content: '＋'; color: var(--muted); font-size: .8em; }
-  .fc-erow.fc-haspic { grid-template-columns: 2em 46px 46px minmax(7em, 1fr) minmax(10em, 1.6fr) 44px; }
+  .fc-erow.fc-haspic { grid-template-columns: 2em 46px minmax(7em, 1fr) minmax(10em, 1.6fr) 44px; }
   .fc-picbtn { width: 44px; height: 46px; border-radius: 12px; border: 2px solid var(--line); background: var(--card); font-size: 1.15em; padding: 0; }
-  .fc-picbtn[aria-expanded="true"], .fc-emobtn[aria-expanded="true"] { border-color: var(--sky); }
-  .fc-emobtn .fc-img { width: 36px; height: 36px; border-radius: 8px; vertical-align: middle; }
-  .fc-emobtn .fc-img.fc-painting, .fc-emobtn .fc-img.fc-nopic { font-size: 0; padding: 0; }
+  .fc-picbtn[aria-expanded="true"] { border-color: var(--sky); }
   .fc-rowpics { grid-column: 2 / -1; display: flex; flex-wrap: wrap; gap: 10px; }
   .fc-rowpics figure { margin: 0; display: flex; align-items: center; gap: 8px; padding: 4px 10px 4px 4px; border-radius: 12px; background: var(--card2); font-weight: 700; font-size: .85rem; color: var(--muted); }
   .fc-rowpics .fc-img { width: 64px; height: 48px; border-radius: 8px; }
@@ -143,10 +140,27 @@
   .fc-tile.fc-imgtile { padding: 6px; }
   .fc-tq .fc-img { width: 120px; height: 90px; margin-block: 4px; }
   .fc-terms .fc-img { width: 40px; height: 30px; border-radius: 6px; vertical-align: middle; margin-inline-end: 6px; }
-  .fc-picker { grid-column: 2 / -1; display: flex; flex-direction: column; gap: 8px; padding: 10px; border-radius: var(--r-sm); background: var(--card2); }
-  .fc-picks { display: flex; flex-wrap: wrap; gap: 4px; }
-  .fc-picks button { width: 44px; height: 44px; border-radius: 10px; border: 0; background: var(--card); font-size: 1.3em; }
-  .fc-picks button:hover { background: var(--hover); }
+  /* a card's note under its term (a sight word's sounds): its own smaller line; a run of sounds never breaks inside
+     ("Sounds: /g/ /o/ /t/." stays on one line; a wrap only between the runs and the words around them) */
+  .fc-wnote { display: block; max-width: 100%; font-weight: 700; color: var(--muted); line-height: 1.35; text-align: center; overflow-wrap: normal; word-break: normal; }
+  .fc-nw { white-space: nowrap; }
+  .fc-face .fc-wnote { font-size: clamp(.95rem, 2.6vw, 1.25rem); }
+  .fc-q .fc-wnote { font-size: clamp(.9rem, 2.4vw, 1.1rem); }
+  .fc-fbnote, .fc-tq .fc-wnote { font-size: .92em; text-align: start; }
+  .fc-tw { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .fc-terms .fc-wnote { font-size: .85em; font-weight: 600; text-align: start; }
+  .fc-erow .fc-notein { min-height: 38px; padding: 6px 10px; font-size: .9em; resize: none; width: 100%; line-height: 1.3; color: var(--muted); font-weight: 600; }
+  .fc-erow .fc-notein:focus { color: var(--ink); }
+  /* every part of a row placed by hand (the note box sits under the term; the pictures and their panel below) */
+  .fc-erow .fc-n { grid-row: 1; grid-column: 1; }
+  .fc-erow .fc-termin { grid-row: 1; grid-column: 2; }
+  .fc-erow .fc-notein { grid-row: 2; grid-column: 2; }
+  .fc-erow .fc-def { grid-row: 1 / span 2; grid-column: 3; }
+  .fc-erow .fc-x { grid-row: 1; grid-column: 4; }
+  .fc-erow.fc-haspic .fc-picbtn { grid-row: 1; grid-column: 2; }
+  .fc-erow.fc-haspic .fc-termin, .fc-erow.fc-haspic .fc-notein { grid-column: 3; }
+  .fc-erow.fc-haspic .fc-def { grid-column: 4; }
+  .fc-erow.fc-haspic .fc-x { grid-column: 5; }
   .fc-radio { display: flex; gap: 14px; flex-wrap: wrap; }
   .fc-radio label, .fc-toggle { display: flex; align-items: center; gap: 8px; font-weight: 700; min-height: 44px; cursor: pointer; }
   .fc-radio input, .fc-toggle input { width: 22px; height: 22px; accent-color: var(--green); }
@@ -203,7 +217,6 @@
   .fc-face { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 22px 26px; border-radius: 22px; background: var(--card);
     box-shadow: inset 0 5px 0 color-mix(in srgb, var(--g-time) 75%, var(--card)), 0 0 0 2px var(--line), var(--shadow); backface-visibility: hidden; -webkit-backface-visibility: hidden; overflow: auto; }
   .fc-back { transform: rotateY(180deg); box-shadow: inset 0 5px 0 color-mix(in srgb, var(--g-check) 75%, var(--card)), 0 0 0 2px var(--line), var(--shadow); }
-  .fc-face .fc-pic { font-size: clamp(2.6rem, 8vw, 4.2rem); line-height: 1; }
   .fc-face .fc-txt { font-size: clamp(1.3rem, 4vw, 2.3rem); font-weight: 800; text-align: center; overflow-wrap: anywhere; line-height: 1.2; }
   .fc-back .fc-txt { font-size: clamp(1.1rem, 3vw, 1.6rem); font-weight: 700; }
   .fc-face .fc-side { position: absolute; top: 12px; inset-inline-start: 16px; font-size: .8rem; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
@@ -220,7 +233,6 @@
   .fc-mkey span::before { content: ''; display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-inline-end: 6px; background: var(--line); vertical-align: middle; }
   .fc-mkey .k3::before { background: var(--green); } .fc-mkey .k1::before { background: var(--spark); } .fc-mkey .k0::before { background: var(--coral); }
   .fc-q { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 22px 18px; border-radius: 18px; background: var(--card2); text-align: center; }
-  .fc-q .fc-pic { font-size: 3rem; line-height: 1; }
   .fc-q .fc-txt { font-size: clamp(1.2rem, 3.4vw, 1.8rem); font-weight: 800; overflow-wrap: anywhere; }
   .fc-q small { font-weight: 700; color: var(--muted); }
   .fc-choices { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
@@ -243,7 +255,6 @@
   /* Match */
   .fc-board { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
   .fc-tile { min-height: 96px; padding: 8px 10px; border-radius: var(--r-sm); border: 2px solid var(--line); background: var(--card); font-weight: 700; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; text-align: center; overflow-wrap: anywhere; font-size: .95em; transition: opacity .25s ease, transform .25s ease; }
-  .fc-tile .fc-pic { font-size: 1.6em; line-height: 1; }
   .fc-tile[aria-pressed="true"] { border-color: var(--sky); background: var(--sky-t); }
   .fc-tile.fc-bad { border-color: var(--coral); background: var(--coral-t); }
   .fc-tile.fc-gone { opacity: 0; transform: scale(.9); pointer-events: none; }
@@ -276,14 +287,17 @@
     .fc-meta { grid-template-columns: 1fr; }
     .fc-airow { grid-template-columns: 1fr 1fr; }
     .fc-airow > :first-child { grid-column: 1 / -1; }
-    .fc-erow { grid-template-columns: 1.6em 46px 1fr 44px; }
-    .fc-erow .fc-def { grid-column: 3 / 4; }
-    .fc-erow .fc-x { grid-row: 1; grid-column: 4; }
+    .fc-erow { grid-template-columns: 1.6em 1fr 44px; }
+    .fc-erow .fc-termin { grid-row: 1; grid-column: 2; }
+    .fc-erow .fc-notein { grid-row: 2; grid-column: 2; }
+    .fc-erow .fc-def { grid-row: 3; grid-column: 2; }
+    .fc-erow .fc-x { grid-row: 1; grid-column: 3; }
     .fc-erow.fc-haspic { grid-template-columns: 1.6em 46px 1fr 44px; }
-    .fc-erow.fc-haspic .fc-emobtn { grid-row: 1; grid-column: 2; }
-    .fc-erow.fc-haspic .fc-picbtn { grid-row: 2; grid-column: 2; }
-    .fc-erow.fc-haspic .fc-termin { grid-row: 1; grid-column: 3; }
-    .fc-erow.fc-haspic .fc-def { grid-row: 2; grid-column: 3; }
+    .fc-erow.fc-haspic .fc-picbtn { grid-row: 1; grid-column: 2; }
+    .fc-erow.fc-haspic .fc-termin { grid-column: 3; }
+    .fc-erow.fc-haspic .fc-def { grid-column: 3; }
+    .fc-erow.fc-haspic .fc-notein { grid-column: 3; }
+    .fc-erow.fc-haspic .fc-x { grid-column: 4; }
     .fc-face .fc-img { height: clamp(80px, 18vh, 150px); }
     .fc-choices { grid-template-columns: 1fr; }
     .fc-terms li { grid-template-columns: 1fr 44px; }
@@ -306,10 +320,13 @@
 /* flash-core:begin */
 /* Flashcards' pure core (no page, no SDK; tests/unit/flashcards.test.js runs it on its own): reading a pasted
    two-column list, checking a typed answer, the Learn mode's mastery rules and rounds, multiple-choice options, a Test's
-   questions and a Match deal. A card is [term, definition, emoji]. A side is 't' (the term) or 'd' (the definition). */
+   questions and a Match deal. A card is [term, definition, front picture, back picture, note]: the pictures and the note
+   are optional. The note is the word side's own small line (a sight word's "Sounds: /g/ /o/ /t/."), shown under the
+   term wherever the term is shown; it is never an answer, never in a choice, never read aloud. A side is 't' (the term)
+   or 'd' (the definition). */
 (function (root) {
   'use strict';
-  var MAX = 50, TERM = 60, DEF = 160;
+  var MAX = 50, TERM = 60, DEF = 160, NOTE = 100;
   /** A seeded random number from 0 to 1 (mulberry32), so a test can repeat a deal. */
   function rng(seed) {
     var a = (seed >>> 0) || 1;
@@ -407,6 +424,19 @@
 
   /* ---------- options ---------- */
   var sideOf = function (card, side) { return side === 't' ? card[0] : card[1]; };
+  /** A card's note under its term ('' for none): never part of a side, an answer or a choice. */
+  var noteOf = function (card) { return card && typeof card[4] === 'string' ? card[4].replace(/\s+/g, ' ').trim() : ''; };
+  /** A note in pieces to lay out: [{ text, keep }], keep for a run of sounds that must never break across lines
+   *  ("Sounds: /g/ /o/ /t/.", "/wu/,"); the words between may wrap. Print (services/flash-print.js noteHtml) groups the
+   *  same way. */
+  var RUN = /(?:\b(?:sounds?|heart\s+parts?)\s*:\s*)?\/[^\/\s]{1,6}\/(?:\s+\/[^\/\s]{1,6}\/)*[.,;:!?]?/gi;
+  function noteRuns(text) {
+    var s = String(text == null ? '' : text).replace(/\s+/g, ' ').trim(), out = [], at = 0, m;
+    RUN.lastIndex = 0;
+    while ((m = RUN.exec(s))) { if (m.index > at) out.push({ text: s.slice(at, m.index), keep: false }); out.push({ text: m[0], keep: true }); at = m.index + m[0].length; }
+    if (at < s.length) out.push({ text: s.slice(at), keep: false });
+    return out;
+  }
   /** Multiple-choice options for card i on the answer side: the right one and up to n-1 others, all different, shuffled.
    *  -> [{ i, text }] */
   function choices(cards, i, side, n, rnd) {
@@ -456,8 +486,25 @@
     return shuffle(tiles, rnd);
   }
 
-  root.FlashCore = { MAX: MAX, TERM: TERM, DEF: DEF, rng: rng, shuffle: shuffle, key: key, parseList: parseList, norm: norm, check: check,
-    kindFor: kindFor, after: after, counts: counts, round: round, again: again, sideOf: sideOf, choices: choices, testOf: testOf, mark: mark, deal: deal };
+  /* ---------- Read aloud ---------- */
+  // What Read aloud says for a card's side: its words without the phonics notes (docs/decisions.md "Flashcards: AI
+  // voices for cards (3 Dec 2026)"). A sight-word card's back is a sentence with a blank, then "Sounds: /th/ /u/." and
+  // perhaps "Heart part: e says /u/." or a pattern tip ("ck says /k/.", "Silent e makes a say its name."): everything
+  // from a sentence that starts "Sounds:" or "Heart part(s):" to the end is left out. Any other sentence that writes a
+  // sound between slashes ("/k/", "/ā/"; never a fraction like 1/2) is left out too, wherever it is (a teacher's own
+  // card), and a blank ("___") is read as "blank", as Grammar Lab reads one. The server reads a card with the AI voice
+  // through this same function (services/tts-flashcards.js), so the two never say different words.
+  var NOTES = /(^|[.!?]["'\u201d\u2019)]*\s+)(?:sounds?|heart\s+parts?)\s*:/i;
+  var PHONEME = /(^|[^\p{L}\p{N}/])\/[\p{L}\p{M}\u02d0\u02c8]{1,6}\/(?![\p{L}\p{N}])/u;
+  function spoken(text) {
+    var s = String(text == null ? '' : text).replace(/\s+/g, ' ').trim(), m = NOTES.exec(s);
+    if (m) s = s.slice(0, m.index + m[1].length);
+    s = (s.match(/[^.!?]+(?:[.!?]+["'\u201d\u2019)]*)?\s*|[.!?]+\s*/g) || []).filter(function (x) { return !PHONEME.test(x); }).join('');
+    return s.replace(/_{2,}/g, ' blank ').replace(/\s+/g, ' ').replace(/\s+([.,!?;:])/g, '$1').trim();
+  }
+
+  root.FlashCore = { MAX: MAX, TERM: TERM, DEF: DEF, NOTE: NOTE, rng: rng, shuffle: shuffle, key: key, parseList: parseList, norm: norm, check: check,
+    kindFor: kindFor, after: after, counts: counts, round: round, again: again, sideOf: sideOf, noteOf: noteOf, noteRuns: noteRuns, choices: choices, testOf: testOf, mark: mark, deal: deal, spoken: spoken };
 })(window);
 /* flash-core:end */
 </script>
@@ -734,22 +781,22 @@ var I18N = {
     "pasteH": "Paste or upload a list", "pasteP": "One card a line: the term, then its definition after a tab, a comma or \" - \". A spreadsheet's two columns paste straight in.",
     "pastePh": "photosynthesis - how plants make food from sunlight\nhabitat, where an animal lives\n7 x 8\t56", "addThese": "Add these cards", "added": "Cards added: {n}", "addedNone": "No cards found. Put one term on each line.",
     "uploadList": "Upload a list (.txt or .csv)", "fileBig": "That file is too big for a list.", "fileRead": "Read. Check the list, then press Add these cards.",
-    "cardsH2": "Your cards ({n} of {max})", "cardsP": "A term on the front, its definition on the back. Tap ＋ to put an emoji on the front.", "cardsPicP": "A term on the front, its definition on the back. Tap ＋ for an emoji, or 🖼️ for a picture on either side.",
+    "cardsH2": "Your cards ({n} of {max})", "cardsP": "A term on the front, its definition on the back.", "cardsPicP": "A term on the front, its definition on the back. Tap 🖼️ to add a picture to either side.",
     "picAdd": "Picture for card {n}", "picSide": "Put the picture on", "picFront": "The front (term)", "picBack": "The back (definition)", "picUpload": "Upload a picture", "picPaintL": "Or Oomba paints it", "picPaintPh": "What should it show? (optional)",
     "picPaint": "Paint it", "picRemove": "Remove the picture", "picChecking": "Checking your picture…", "picAdded": "Picture added.", "picPainting": "Oomba is painting…", "picQueued": "Oomba is painting it. It appears on the card when it's ready.",
     "picNoPaint": "Oomba couldn't paint this one. Try again or upload a picture.", "picLeft": "Pictures Oomba can paint today: {n}", "picNoneLeft": "That's all the pictures Oomba can paint today. Upload one, or try again tomorrow.",
     "picOff": "Oomba can't paint pictures right now. You can upload one.", "picWords": "Please reword that.", "picPerson": "Pictures can't show people. Try a picture of a thing, an animal or a place.",
     "picUnsafe": "That picture can't be used here.", "picPersonal": "That picture shows private details (a name, a school or an address).", "picBig": "That picture is too big. Try a smaller one.", "picType": "Pick a photo or picture file (JPEG or PNG).",
     "picDayLimit": "That's all the pictures you can check today. Try again tomorrow.", "picResting": "Pictures can't be checked right now. Try again in a little while.", "picFull": "You have too many pictures. Remove some from your sets first.", "picFailed": "That didn't work. Try again.",
-    "aiPics": "Add pictures: Oomba paints one for each card", "aiPicsQueued": "Oomba is painting {n} pictures. They appear on the cards when they're ready.", "aiPicsSome": "{n} cards kept their emoji: that's all the pictures Oomba can paint today.",
+    "aiPics": "Add pictures: Oomba paints one for each card", "aiPicsQueued": "Oomba is painting {n} pictures. They appear on the cards when they're ready.", "aiPicsSome": "{n} cards have no picture: that's all the pictures Oomba can paint today.",
     "picKeep": "Save the set to keep its pictures.", "picOf": "Picture: {w}",
-    "makeOwnSub": "Type or paste terms and definitions, and add emoji", "saveOwn": "Save my set", "savedOwn": "Saved. Only you can see your sets.", "ownNote": "Your sets are just for you. Nobody else can open them.",
+    "makeOwnSub": "Type or paste terms and definitions", "saveOwn": "Save my set", "savedOwn": "Saved. Only you can see your sets.", "ownNote": "Your sets are just for you. Nobody else can open them.",
     "answerWithOwn": "In Learn and Test, answer with", "ownFull": "You have 50 sets. Delete one to save another.", "aiNote": "Some cards were drafted by AI. Check them before sharing.",
-    "termPh": "Term", "defPh": "Definition", "termN": "Term {n}", "defN": "Definition {n}", "delCard": "Delete card {n}", "addCard": "Add a card", "pic": "Picture for the front", "picFor": "Picture for card {n}", "picOwn": "Or paste an emoji", "use": "Use", "picNone": "No picture", "picOnly": "Only an emoji can go on the front.",
+    "termPh": "Term", "defPh": "Definition", "termN": "Term {n}", "defN": "Definition {n}", "notePh": "Sounds or note under the word (optional)", "noteN": "Note under term {n}", "delCard": "Delete card {n}", "addCard": "Add a card",
     "answerWith": "In Learn and Test, students answer with", "answerTerm": "The term (they see the definition)", "answerDef": "The definition (they see the term)",
     "studyIt": "Study it", "saveLink": "Save and get a link", "saveChanges": "Save changes", "saving": "Saving…", "saved": "Saved! Share it with your class.",
     "saveGuest": "Sign in to save your set.", "saveBad": "Something in the set can't be saved. Check for rude words, personal details or links.", "saveFull": "You have 200 sets here. Delete one to save another.", "saveNotYours": "That set belongs to someone else. Copy it to make your own.",
-    "needTwo": "A set needs at least 2 cards.", "tooMany": "A set holds up to {n} cards.", "fillBoth": "Card {n} needs a term and a definition.", "termLong": "Card {n}: the term is longer than {max} characters.", "defLong": "Card {n}: the definition is longer than {max} characters.", "twice": "\"{w}\" is in the set twice.",
+    "needTwo": "A set needs at least 2 cards.", "tooMany": "A set holds up to {n} cards.", "fillBoth": "Card {n} needs a term and a definition.", "termLong": "Card {n}: the term is longer than {max} characters.", "defLong": "Card {n}: the definition is longer than {max} characters.", "noteLong": "Card {n}: the note under the word is longer than {max} characters.", "twice": "\"{w}\" is in the set twice.",
     "printBad": "This set can't be printed. Check it for rude words, personal details or links.", "printAgain": "Press Print again.",
     "open": "Open", "wsDup": "Duplicate", "dupDone": "Copied.", "rename": "Rename", "renameSave": "Save", "renamed": "Renamed.", "renameBad": "That name can't be used.", "cancel": "Cancel", "keep": "Keep it",
     "wsDelAsk": "Delete \"{t}\"? Its class code and link stop working.", "wsDeleted": "Deleted.", "wsLoading": "Loading…", "wsFailed": "Couldn't load your sets. Try again.", "wsEmpty": "No saved sets yet.", "actFailed": "That didn't work. Try again.",
@@ -772,97 +819,157 @@ var I18N = {
 /* flash-library:begin */
 /* The starter library: ready-made sets for kindergarten to grade 8, written for Oomba (never copied from another
    site's sets). s: subject (words, math, science, social, lang), g: grades, e: the set's picture, a: what Learn and
-   Test ask for ('t' the term from its definition, 'd' the definition from its term), c: [term, definition, emoji].
-   English (US) content; a teacher copies a set to change it, save it and assign it. */
+   Test ask for ('t' the term from its definition, 'd' the definition from its term), c: [term, definition] or
+   [term, definition, '', '', note]: words only, never an emoji on a card (docs/decisions.md "Flashcards: sight words
+   from current research (2 Dec 2026)").
+   The sight-word sets follow a phonics scope and sequence: decodable high-frequency words grouped by the pattern a
+   student has been taught, and heart words. The back is only the sentence with a blank; the word's sounds, a heart
+   word's heart part (the one spelling to learn by heart) and a pattern tip are the card's note, on the word side
+   (docs/decisions.md "Flashcards: sounds on the word side, double-sided print (3 Dec 2026)"). English (US) content; a
+   teacher copies a set to change it, save it and assign it. */
 window.FLASH_LIBRARY = [
-  { id: 'sight-k', s: 'words', g: 'K', e: '👀', t: 'Sight words: kindergarten', a: 't', c: [
-    ['the', 'I see ___ sun.', '☀️'], ['and', 'cats ___ dogs', '🐱'], ['a', 'I have ___ hat.', '🎩'], ['I', '___ am happy.', '😀'], ['see', 'I can ___ a bird.', '🐦'],
-    ['can', 'You ___ run fast.', '🏃'], ['is', 'The ball ___ red.', '🔴'], ['to', 'We go ___ school.', '🏫'], ['go', 'Ready, set, ___!', '🚦'], ['we', '___ like to play.', '🤝'],
-    ['my', 'This is ___ dog.', '🐶'], ['it', 'Pick ___ up.', '🧸']] },
-  { id: 'sight-1', s: 'words', g: '1', e: '📖', t: 'Sight words: grade 1', a: 't', c: [
-    ['said', '"Hi!" ___ Sam.', '💬'], ['was', 'The cake ___ good.', '🍰'], ['they', '___ play in the park.', '🛝'], ['have', 'I ___ two hands.', '✋'], ['come', 'Please ___ here.', '👋'],
-    ['here', 'Put the box ___.', '📦'], ['what', '___ is your name?', '❓'], ['there', 'The cat is over ___.', '🐈'], ['from', 'A gift ___ Grandma.', '🎁'], ['were', 'We ___ at the zoo.', '🦁'],
-    ['look', '___ at the stars!', '⭐'], ['play', 'Let\'s ___ a game.', '🎲']] },
+  { id: 'sight-short-ai', s: 'words', g: 'K', e: '🔤', t: 'Sight words: short a and i', a: 't', c: [
+    ['at', 'Look ___ me!', '', '', 'Sounds: /a/ /t/.'], ['am', 'I ___ six.', '', '', 'Sounds: /a/ /m/.'], ['an', 'I ate ___ apple.', '', '', 'Sounds: /a/ /n/.'], ['can', 'You ___ run fast.', '', '', 'Sounds: /k/ /a/ /n/.'],
+    ['and', 'cats ___ dogs.', '', '', 'Sounds: /a/ /n/ /d/.'], ['had', 'We ___ fun.', '', '', 'Sounds: /h/ /a/ /d/.'], ['ran', 'The dog ___ home.', '', '', 'Sounds: /r/ /a/ /n/.'], ['it', 'Pick ___ up.', '', '', 'Sounds: /i/ /t/.'],
+    ['in', 'The cat is ___ the box.', '', '', 'Sounds: /i/ /n/.'], ['if', 'Ask ___ you can play.', '', '', 'Sounds: /i/ /f/.'], ['him', 'I gave ___ a hug.', '', '', 'Sounds: /h/ /i/ /m/.'], ['did', 'I ___ it!', '', '', 'Sounds: /d/ /i/ /d/.']] },
+  { id: 'sight-short-oue', s: 'words', g: 'K-1', e: '🔤', t: 'Sight words: short o, u and e', a: 't', c: [
+    ['on', 'Sit ___ the mat.', '', '', 'Sounds: /o/ /n/.'], ['not', 'I am ___ sad.', '', '', 'Sounds: /n/ /o/ /t/.'], ['got', 'She ___ a new hat.', '', '', 'Sounds: /g/ /o/ /t/.'], ['stop', 'Red means ___.', '', '', 'Sounds: /s/ /t/ /o/ /p/.'],
+    ['up', 'Look ___ at the sky.', '', '', 'Sounds: /u/ /p/.'], ['us', 'Come with ___.', '', '', 'Sounds: /u/ /s/.'], ['but', 'I am small, ___ I am fast.', '', '', 'Sounds: /b/ /u/ /t/.'], ['run', 'I can ___ fast.', '', '', 'Sounds: /r/ /u/ /n/.'],
+    ['get', 'Go ___ your coat.', '', '', 'Sounds: /g/ /e/ /t/.'], ['yes', '___, you can!', '', '', 'Sounds: /y/ /e/ /s/.'], ['red', 'A stop sign is ___.', '', '', 'Sounds: /r/ /e/ /d/.'], ['ten', 'I have ___ toes.', '', '', 'Sounds: /t/ /e/ /n/.']] },
+  { id: 'heart-1', s: 'words', g: 'K', e: '❤️', t: 'Heart words 1', a: 't', c: [
+    ['the', 'I see ___ sun.', '', '', 'Sounds: /th/ /u/. Heart part: e says /u/.'], ['a', 'I have ___ hat.', '', '', 'Sounds: /u/. Heart part: a says /u/.'],
+    ['to', 'We go ___ school.', '', '', 'Sounds: /t/ /oo/. Heart part: o says /oo/.'], ['do', 'I can ___ it!', '', '', 'Sounds: /d/ /oo/. Heart part: o says /oo/.'],
+    ['you', 'I like ___.', '', '', 'Sounds: /y/ /oo/. Heart part: ou says /oo/.'], ['of', 'a cup ___ milk.', '', '', 'Sounds: /u/ /v/. Heart part: o says /u/, f says /v/.'],
+    ['was', 'The cake ___ good.', '', '', 'Sounds: /w/ /u/ /z/. Heart part: a says /u/.'], ['said', '"Hi!" ___ Sam.', '', '', 'Sounds: /s/ /e/ /d/. Heart part: ai says /e/.'],
+    ['are', 'We ___ friends.', '', '', 'Sounds: /ar/. Heart part: the e is silent.'], ['one', 'I have ___ nose.', '', '', 'Sounds: /w/ /u/ /n/. Heart part: o says /wu/, e is silent.'],
+    ['they', '___ play in the park.', '', '', 'Sounds: /th/ /ā/. Heart part: ey says /ā/.'], ['what', '___ is your name?', '', '', 'Sounds: /w/ /u/ /t/. Heart part: a says /u/.']] },
+  { id: 'sight-digraphs', s: 'words', g: '1', e: '🔤', t: 'Sight words: th, wh, ch and ck', a: 't', c: [
+    ['that', 'Look at ___ big dog!', '', '', 'Sounds: /th/ /a/ /t/.'], ['this', '___ is my bag.', '', '', 'Sounds: /th/ /i/ /s/.'], ['them', 'I gave ___ a snack.', '', '', 'Sounds: /th/ /e/ /m/.'],
+    ['then', 'First we eat, ___ we play.', '', '', 'Sounds: /th/ /e/ /n/.'], ['with', 'Come play ___ me.', '', '', 'Sounds: /w/ /i/ /th/.'], ['when', '___ is lunch?', '', '', 'Sounds: /w/ /e/ /n/. wh says /w/.'],
+    ['which', '___ one is yours?', '', '', 'Sounds: /w/ /i/ /ch/. wh says /w/.'], ['much', 'Thank you so ___!', '', '', 'Sounds: /m/ /u/ /ch/.'], ['such', 'It was ___ a fun day.', '', '', 'Sounds: /s/ /u/ /ch/.'],
+    ['back', 'Come ___ soon!', '', '', 'Sounds: /b/ /a/ /k/. ck says /k/.'], ['pick', 'Can you ___ a color?', '', '', 'Sounds: /p/ /i/ /k/. ck says /k/.']] },
+  { id: 'sight-double', s: 'words', g: '1', e: '🔤', t: 'Sight words: ll, ff, ss and s that says z', a: 't', c: [
+    ['will', 'I ___ help you.', '', '', 'Sounds: /w/ /i/ /l/. ll says /l/.'], ['well', 'You did ___!', '', '', 'Sounds: /w/ /e/ /l/. ll says /l/.'], ['tell', '___ me a story.', '', '', 'Sounds: /t/ /e/ /l/. ll says /l/.'],
+    ['still', 'Sit ___, please.', '', '', 'Sounds: /s/ /t/ /i/ /l/. ll says /l/.'], ['off', 'Turn ___ the light.', '', '', 'Sounds: /o/ /f/. ff says /f/.'], ['miss', 'I ___ my grandma.', '', '', 'Sounds: /m/ /i/ /s/. ss says /s/.'],
+    ['is', 'The ball ___ red.', '', '', 'Sounds: /i/ /z/. s says /z/.'], ['as', 'I can use a box ___ a boat.', '', '', 'Sounds: /a/ /z/. s says /z/.'], ['has', 'She ___ a red bike.', '', '', 'Sounds: /h/ /a/ /z/. s says /z/.'],
+    ['his', 'That is ___ hat.', '', '', 'Sounds: /h/ /i/ /z/. s says /z/.']] },
+  { id: 'sight-open', s: 'words', g: '1', e: '🔤', t: 'Sight words: he, go, my (a vowel at the end)', a: 't', c: [
+    ['he', '___ is my brother.', '', '', 'Sounds: /h/ /ē/. The e says its name.'], ['she', '___ is my sister.', '', '', 'Sounds: /sh/ /ē/. The e says its name.'], ['we', '___ like to play.', '', '', 'Sounds: /w/ /ē/. The e says its name.'],
+    ['me', 'Read to ___, please.', '', '', 'Sounds: /m/ /ē/. The e says its name.'], ['be', 'I will ___ there.', '', '', 'Sounds: /b/ /ē/. The e says its name.'], ['go', 'Ready, set, ___!', '', '', 'Sounds: /g/ /ō/. The o says its name.'],
+    ['no', '___, thank you.', '', '', 'Sounds: /n/ /ō/. The o says its name.'], ['so', 'I am ___ happy!', '', '', 'Sounds: /s/ /ō/. The o says its name.'], ['I', '___ am six.', '', '', 'Sounds: /ī/. The letter I says its name.'],
+    ['my', 'This is ___ dog.', '', '', 'Sounds: /m/ /ī/. y says /ī/.'], ['by', 'Sit ___ me.', '', '', 'Sounds: /b/ /ī/. y says /ī/.'], ['why', '___ is the sky blue?', '', '', 'Sounds: /w/ /ī/. y says /ī/.']] },
+  { id: 'heart-2', s: 'words', g: '1', e: '❤️', t: 'Heart words 2', a: 't', c: [
+    ['were', 'We ___ at the zoo.', '', '', 'Sounds: /w/ /er/. Heart part: ere says /er/.'], ['there', 'The cat is over ___.', '', '', 'Sounds: /th/ /air/. Heart part: ere says /air/.'],
+    ['where', '___ is my hat?', '', '', 'Sounds: /w/ /air/. Heart part: ere says /air/.'], ['come', 'Please ___ here.', '', '', 'Sounds: /k/ /u/ /m/. Heart part: o says /u/, e is silent.'],
+    ['some', 'May I have ___ juice?', '', '', 'Sounds: /s/ /u/ /m/. Heart part: o says /u/, e is silent.'], ['have', 'I ___ two hands.', '', '', 'Sounds: /h/ /a/ /v/. Heart part: e is silent (no v at the end).'],
+    ['give', 'Please ___ me the ball.', '', '', 'Sounds: /g/ /i/ /v/. Heart part: e is silent (no v at the end).'], ['from', 'A gift ___ Grandma.', '', '', 'Sounds: /f/ /r/ /u/ /m/. Heart part: o says /u/.'],
+    ['does', 'She ___ her best.', '', '', 'Sounds: /d/ /u/ /z/. Heart part: oe says /u/.'], ['your', 'Is this ___ coat?', '', '', 'Sounds: /y/ /or/. Heart part: our says /or/.'],
+    ['two', 'A bike has ___ wheels.', '', '', 'Sounds: /t/ /oo/. Heart part: w is silent, o says /oo/.'], ['who', '___ is at the door?', '', '', 'Sounds: /h/ /oo/. Heart part: wh says /h/, o says /oo/.']] },
+  { id: 'sight-silent-e', s: 'words', g: '1-2', e: '🔤', t: 'Sight words: silent e', a: 't', c: [
+    ['make', 'Let\'s ___ a cake.', '', '', 'Sounds: /m/ /ā/ /k/. Silent e makes a say its name.'], ['made', 'I ___ it myself.', '', '', 'Sounds: /m/ /ā/ /d/. Silent e makes a say its name.'],
+    ['came', 'She ___ to my party.', '', '', 'Sounds: /k/ /ā/ /m/. Silent e makes a say its name.'], ['take', '___ a seat.', '', '', 'Sounds: /t/ /ā/ /k/. Silent e makes a say its name.'],
+    ['like', 'I ___ ice cream.', '', '', 'Sounds: /l/ /ī/ /k/. Silent e makes i say its name.'], ['time', 'It is ___ for bed.', '', '', 'Sounds: /t/ /ī/ /m/. Silent e makes i say its name.'],
+    ['five', 'I am ___ years old.', '', '', 'Sounds: /f/ /ī/ /v/. Silent e makes i say its name.'], ['ride', 'I can ___ my bike.', '', '', 'Sounds: /r/ /ī/ /d/. Silent e makes i say its name.'],
+    ['home', 'Let\'s go ___.', '', '', 'Sounds: /h/ /ō/ /m/. Silent e makes o say its name.'], ['those', 'Are ___ your shoes?', '', '', 'Sounds: /th/ /ō/ /z/. Silent e makes o say its name.'],
+    ['use', 'May I ___ your pen?', '', '', 'Sounds: /ū/ /z/. Silent e makes u say its name.'], ['these', '___ are my friends.', '', '', 'Sounds: /th/ /ē/ /z/. Silent e makes e say its name.']] },
+  { id: 'sight-teams', s: 'words', g: '1-2', e: '🔤', t: 'Sight words: vowel teams', a: 't', c: [
+    ['see', 'I can ___ a bird.', '', '', 'Sounds: /s/ /ē/. ee says /ē/.'], ['need', 'Plants ___ water.', '', '', 'Sounds: /n/ /ē/ /d/. ee says /ē/.'], ['three', 'A triangle has ___ sides.', '', '', 'Sounds: /th/ /r/ /ē/. ee says /ē/.'],
+    ['eat', 'Let\'s ___ lunch.', '', '', 'Sounds: /ē/ /t/. ea says /ē/.'], ['day', 'Have a good ___!', '', '', 'Sounds: /d/ /ā/. ay says /ā/.'], ['play', 'Let\'s ___ a game.', '', '', 'Sounds: /p/ /l/ /ā/. ay says /ā/.'],
+    ['way', 'This ___ to the park!', '', '', 'Sounds: /w/ /ā/. ay says /ā/.'], ['say', 'What did you ___?', '', '', 'Sounds: /s/ /ā/. ay says /ā/.'], ['now', 'Clean up ___, please.', '', '', 'Sounds: /n/ /ow/. ow says /ow/ as in cow.'],
+    ['how', '___ old are you?', '', '', 'Sounds: /h/ /ow/. ow says /ow/ as in cow.'], ['down', 'Sit ___, please.', '', '', 'Sounds: /d/ /ow/ /n/. ow says /ow/ as in cow.'], ['out', 'Let the dog ___.', '', '', 'Sounds: /ow/ /t/. ou says /ow/ as in cow.'],
+    ['look', '___ at the stars!', '', '', 'Sounds: /l/ /oo/ /k/. oo says /oo/ as in book.']] },
+  { id: 'sight-r', s: 'words', g: '2', e: '🔤', t: 'Sight words: vowels with r', a: 't', c: [
+    ['for', 'This gift is ___ you.', '', '', 'Sounds: /f/ /or/. or says /or/.'], ['or', 'Milk ___ juice?', '', '', 'Sounds: /or/. or says /or/.'], ['more', 'May I have ___?', '', '', 'Sounds: /m/ /or/. ore says /or/.'],
+    ['her', 'I like ___ hat.', '', '', 'Sounds: /h/ /er/. er says /er/.'], ['after', 'We play ___ lunch.', '', '', 'Sounds: /a/ /f/ /t/ /er/. er says /er/.'], ['first', 'Who is ___ in line?', '', '', 'Sounds: /f/ /er/ /s/ /t/. ir says /er/.'],
+    ['girl', 'The ___ ran fast.', '', '', 'Sounds: /g/ /er/ /l/. ir says /er/.'], ['turn', 'It is your ___.', '', '', 'Sounds: /t/ /er/ /n/. ur says /er/.'], ['car', 'We ride in the ___.', '', '', 'Sounds: /k/ /ar/. ar says /ar/.'],
+    ['start', 'Ready to ___?', '', '', 'Sounds: /s/ /t/ /ar/ /t/. ar says /ar/.'], ['far', 'The moon is ___ away.', '', '', 'Sounds: /f/ /ar/. ar says /ar/.']] },
+  { id: 'heart-3', s: 'words', g: '1-2', e: '❤️', t: 'Heart words 3', a: 't', c: [
+    ['want', 'I ___ a snack.', '', '', 'Sounds: /w/ /o/ /n/ /t/. Heart part: a says /o/.'], ['any', 'Do you have ___ pets?', '', '', 'Sounds: /e/ /n/ /ē/. Heart part: a says /e/.'],
+    ['many', 'How ___ cats?', '', '', 'Sounds: /m/ /e/ /n/ /ē/. Heart part: a says /e/.'], ['again', 'Play it ___!', '', '', 'Sounds: /u/ /g/ /e/ /n/. Heart parts: a says /u/, ai says /e/.'],
+    ['friend', 'You are my best ___.', '', '', 'Sounds: /f/ /r/ /e/ /n/ /d/. Heart part: ie says /e/.'], ['once', '___ upon a time.', '', '', 'Sounds: /w/ /u/ /n/ /s/. Heart part: o says /wu/.'],
+    ['could', 'I ___ see the moon.', '', '', 'Sounds: /k/ /oo/ /d/. Heart part: oul says /oo/ as in book.'], ['would', '___ you like to play?', '', '', 'Sounds: /w/ /oo/ /d/. Heart part: oul says /oo/ as in book.'],
+    ['should', 'You ___ wear a hat.', '', '', 'Sounds: /sh/ /oo/ /d/. Heart part: oul says /oo/ as in book.'], ['people', 'Lots of ___ came.', '', '', 'Sounds: /p/ /ē/ /p/ /u/ /l/. Heart part: eo says /ē/.'],
+    ['other', 'Use the ___ door.', '', '', 'Sounds: /u/ /th/ /er/. Heart part: o says /u/.'], ['four', 'A dog has ___ legs.', '', '', 'Sounds: /f/ /or/. Heart part: our says /or/.']] },
   { id: 'opposites', s: 'words', g: 'K-1', e: '↔️', t: 'Opposites', a: 't', c: [
-    ['hot', 'the opposite of cold', '🔥'], ['big', 'the opposite of small', '🐘'], ['up', 'the opposite of down', '⬆️'], ['day', 'the opposite of night', '🌞'], ['fast', 'the opposite of slow', '🐇'],
-    ['happy', 'the opposite of sad', '😀'], ['open', 'the opposite of closed', '🚪'], ['full', 'the opposite of empty', '🥛'], ['wet', 'the opposite of dry', '💧'], ['loud', 'the opposite of quiet', '📢']] },
+    ['hot', 'the opposite of cold'], ['big', 'the opposite of small'], ['up', 'the opposite of down'], ['day', 'the opposite of night'], ['fast', 'the opposite of slow'],
+    ['happy', 'the opposite of sad'], ['open', 'the opposite of closed'], ['full', 'the opposite of empty'], ['wet', 'the opposite of dry'], ['loud', 'the opposite of quiet']] },
   { id: 'baby-animals', s: 'science', g: 'K-2', e: '🐣', t: 'Baby animals', a: 't', c: [
-    ['calf', 'a baby cow', '🐄'], ['kitten', 'a baby cat', '🐱'], ['puppy', 'a baby dog', '🐶'], ['chick', 'a baby chicken', '🐥'], ['foal', 'a baby horse', '🐴'],
-    ['lamb', 'a baby sheep', '🐑'], ['tadpole', 'a baby frog', '🐸'], ['cub', 'a baby bear or lion', '🐻'], ['duckling', 'a baby duck', '🦆'], ['joey', 'a baby kangaroo', '🦘']] },
+    ['calf', 'a baby cow'], ['kitten', 'a baby cat'], ['puppy', 'a baby dog'], ['chick', 'a baby chicken'], ['foal', 'a baby horse'],
+    ['lamb', 'a baby sheep'], ['tadpole', 'a baby frog'], ['cub', 'a baby bear or lion'], ['duckling', 'a baby duck'], ['joey', 'a baby kangaroo']] },
   { id: 'add-10', s: 'math', g: 'K-1', e: '➕', t: 'Adding within 10', a: 'd', c: [
-    ['1 + 1', '2', '➕'], ['2 + 3', '5', '➕'], ['4 + 4', '8', '➕'], ['5 + 2', '7', '➕'], ['3 + 6', '9', '➕'], ['6 + 4', '10', '➕'],
-    ['2 + 2', '4', '➕'], ['7 + 1', '8', '➕'], ['5 + 5', '10', '➕'], ['3 + 3', '6', '➕'], ['0 + 9', '9', '➕'], ['4 + 2', '6', '➕']] },
+    ['1 + 1', '2'], ['2 + 3', '5'], ['4 + 4', '8'], ['5 + 2', '7'], ['3 + 6', '9'], ['6 + 4', '10'],
+    ['2 + 2', '4'], ['7 + 1', '8'], ['5 + 5', '10'], ['3 + 3', '6'], ['0 + 9', '9'], ['4 + 2', '6']] },
   { id: 'sub-20', s: 'math', g: '1-2', e: '➖', t: 'Subtracting within 20', a: 'd', c: [
-    ['10 - 4', '6', '➖'], ['12 - 5', '7', '➖'], ['15 - 7', '8', '➖'], ['9 - 3', '6', '➖'], ['14 - 6', '8', '➖'], ['18 - 9', '9', '➖'],
-    ['11 - 2', '9', '➖'], ['13 - 8', '5', '➖'], ['16 - 7', '9', '➖'], ['20 - 10', '10', '➖']] },
+    ['10 - 4', '6'], ['12 - 5', '7'], ['15 - 7', '8'], ['9 - 3', '6'], ['14 - 6', '8'], ['18 - 9', '9'],
+    ['11 - 2', '9'], ['13 - 8', '5'], ['16 - 7', '9'], ['20 - 10', '10']] },
   { id: 'times-7', s: 'math', g: '3', e: '✖️', t: 'Times table: 7s', a: 'd', c: [
-    ['7 x 1', '7', '✖️'], ['7 x 2', '14', '✖️'], ['7 x 3', '21', '✖️'], ['7 x 4', '28', '✖️'], ['7 x 5', '35', '✖️'], ['7 x 6', '42', '✖️'],
-    ['7 x 7', '49', '✖️'], ['7 x 8', '56', '✖️'], ['7 x 9', '63', '✖️'], ['7 x 10', '70', '✖️']] },
+    ['7 x 1', '7'], ['7 x 2', '14'], ['7 x 3', '21'], ['7 x 4', '28'], ['7 x 5', '35'], ['7 x 6', '42'],
+    ['7 x 7', '49'], ['7 x 8', '56'], ['7 x 9', '63'], ['7 x 10', '70']] },
   { id: 'times-mixed', s: 'math', g: '3-4', e: '🔢', t: 'Multiplication facts: mixed', a: 'd', c: [
-    ['6 x 8', '48', ''], ['9 x 4', '36', ''], ['3 x 7', '21', ''], ['8 x 8', '64', ''], ['6 x 7', '42', ''], ['9 x 9', '81', ''],
-    ['4 x 6', '24', ''], ['12 x 3', '36', ''], ['7 x 9', '63', ''], ['8 x 5', '40', ''], ['6 x 6', '36', ''], ['11 x 4', '44', '']] },
+    ['6 x 8', '48'], ['9 x 4', '36'], ['3 x 7', '21'], ['8 x 8', '64'], ['6 x 7', '42'], ['9 x 9', '81'],
+    ['4 x 6', '24'], ['12 x 3', '36'], ['7 x 9', '63'], ['8 x 5', '40'], ['6 x 6', '36'], ['11 x 4', '44']] },
   { id: 'shapes', s: 'math', g: 'K-2', e: '🔺', t: 'Shapes', a: 't', c: [
-    ['circle', 'a round flat shape with no corners', '⚪'], ['triangle', 'a flat shape with 3 sides and 3 corners', '🔺'], ['square', 'a flat shape with 4 equal sides and 4 square corners', '🟦'],
-    ['rectangle', 'a flat shape with 4 sides and 4 square corners, 2 long sides and 2 short', '🚪'], ['hexagon', 'a flat shape with 6 sides', '🐝'], ['cube', 'a solid shape with 6 square faces, like a die', '🎲'],
-    ['sphere', 'a solid shape that is round like a ball', '⚽'], ['cone', 'a solid shape with a circle at one end and a point at the other', '🍦']] },
+    ['circle', 'a round flat shape with no corners'], ['triangle', 'a flat shape with 3 sides and 3 corners'], ['square', 'a flat shape with 4 equal sides and 4 square corners'],
+    ['rectangle', 'a flat shape with 4 sides and 4 square corners, 2 long sides and 2 short'], ['hexagon', 'a flat shape with 6 sides'], ['cube', 'a solid shape with 6 square faces, like a die'],
+    ['sphere', 'a solid shape that is round like a ball'], ['cone', 'a solid shape with a circle at one end and a point at the other']] },
   { id: 'fractions', s: 'math', g: '3-5', e: '🍕', t: 'Fraction words', a: 't', c: [
-    ['numerator', 'the top number of a fraction: how many parts you have', '🍕'], ['denominator', 'the bottom number of a fraction: how many equal parts make the whole', '🥧'],
-    ['equivalent fractions', 'fractions that name the same amount, like 1/2 and 2/4', '⚖️'], ['unit fraction', 'a fraction with 1 on top, like 1/3', '1️⃣'],
-    ['mixed number', 'a whole number and a fraction together, like 2 1/2', '🧁'], ['improper fraction', 'a fraction whose top number is bigger than its bottom number, like 7/4', '🔝'],
-    ['simplest form', 'a fraction whose top and bottom have no common factor but 1', '✨'], ['common denominator', 'the same bottom number shared by two or more fractions', '🤝']] },
+    ['numerator', 'the top number of a fraction: how many parts you have'], ['denominator', 'the bottom number of a fraction: how many equal parts make the whole'],
+    ['equivalent fractions', 'fractions that name the same amount, like 1/2 and 2/4'], ['unit fraction', 'a fraction with 1 on top, like 1/3'],
+    ['mixed number', 'a whole number and a fraction together, like 2 1/2'], ['improper fraction', 'a fraction whose top number is bigger than its bottom number, like 7/4'],
+    ['simplest form', 'a fraction whose top and bottom have no common factor but 1'], ['common denominator', 'the same bottom number shared by two or more fractions']] },
   { id: 'plant-parts', s: 'science', g: '2-3', e: '🌱', t: 'Parts of a plant', a: 't', c: [
-    ['roots', 'hold the plant in the soil and take in water', '🪴'], ['stem', 'holds the plant up and carries water to the leaves', '🌿'], ['leaf', 'makes food for the plant using sunlight', '🍃'],
-    ['flower', 'makes seeds so new plants can grow', '🌸'], ['seed', 'a tiny new plant with food stored around it', '🌰'], ['fruit', 'the part that grows around seeds and protects them', '🍎'],
-    ['pollen', 'a yellow powder flowers share to make seeds', '🐝']] },
+    ['roots', 'hold the plant in the soil and take in water'], ['stem', 'holds the plant up and carries water to the leaves'], ['leaf', 'makes food for the plant using sunlight'],
+    ['flower', 'makes seeds so new plants can grow'], ['seed', 'a tiny new plant with food stored around it'], ['fruit', 'the part that grows around seeds and protects them'],
+    ['pollen', 'a yellow powder flowers share to make seeds']] },
   { id: 'solar-system', s: 'science', g: '3-5', e: '🪐', t: 'The solar system', a: 't', c: [
-    ['Sun', 'the star at the center of our solar system', '☀️'], ['Mercury', 'the smallest planet and the closest to the Sun', '🪨'], ['Venus', 'the hottest planet, covered in thick clouds', '🌕'],
-    ['Earth', 'the third planet from the Sun, the only one known to have life', '🌍'], ['Mars', 'the red planet, with dusty deserts and giant volcanoes', '🔴'],
-    ['Jupiter', 'the biggest planet, a gas giant with a Great Red Spot', '🟠'], ['Saturn', 'a gas giant famous for its bright rings', '🪐'], ['Uranus', 'an ice giant that spins on its side', '🔵'],
-    ['Neptune', 'the farthest planet from the Sun, cold and windy', '💨'], ['Moon', 'Earth\'s natural satellite, which orbits Earth about once a month', '🌙']] },
+    ['Sun', 'the star at the center of our solar system'], ['Mercury', 'the smallest planet and the closest to the Sun'], ['Venus', 'the hottest planet, covered in thick clouds'],
+    ['Earth', 'the third planet from the Sun, the only one known to have life'], ['Mars', 'the red planet, with dusty deserts and giant volcanoes'],
+    ['Jupiter', 'the biggest planet, a gas giant with a Great Red Spot'], ['Saturn', 'a gas giant famous for its bright rings'], ['Uranus', 'an ice giant that spins on its side'],
+    ['Neptune', 'the farthest planet from the Sun, cold and windy'], ['Moon', 'Earth\'s natural satellite, which orbits Earth about once a month']] },
   { id: 'water-cycle', s: 'science', g: '4-5', e: '💧', t: 'The water cycle', a: 't', c: [
-    ['evaporation', 'when the Sun heats water and it turns into water vapor', '♨️'], ['condensation', 'when water vapor cools and turns into tiny drops that form clouds', '☁️'],
-    ['precipitation', 'water falling from clouds as rain, snow, sleet or hail', '🌧️'], ['collection', 'when water gathers in oceans, lakes, rivers and underground', '🌊'],
-    ['transpiration', 'when plants give off water vapor from their leaves', '🌳'], ['water vapor', 'water as an invisible gas in the air', '💨'], ['runoff', 'rain or melted snow that flows over the ground into streams', '🏞️']] },
+    ['evaporation', 'when the Sun heats water and it turns into water vapor'], ['condensation', 'when water vapor cools and turns into tiny drops that form clouds'],
+    ['precipitation', 'water falling from clouds as rain, snow, sleet or hail'], ['collection', 'when water gathers in oceans, lakes, rivers and underground'],
+    ['transpiration', 'when plants give off water vapor from their leaves'], ['water vapor', 'water as an invisible gas in the air'], ['runoff', 'rain or melted snow that flows over the ground into streams']] },
   { id: 'cells', s: 'science', g: '6-8', e: '🔬', t: 'Parts of a cell', a: 't', c: [
-    ['nucleus', 'the control center of the cell, which holds its DNA', '🧬'], ['cell membrane', 'the thin layer around a cell that controls what goes in and out', '🫧'],
-    ['cell wall', 'a stiff layer outside the membrane in plant cells that gives support', '🧱'], ['cytoplasm', 'the jelly-like fluid that fills the cell', '💧'],
-    ['mitochondria', 'parts of the cell that release energy from food', '⚡'], ['chloroplast', 'the part of a plant cell where photosynthesis happens', '🍃'],
-    ['vacuole', 'a sac that stores water, food or waste', '🫙'], ['ribosome', 'a tiny part of the cell that builds proteins', '🔩']] },
+    ['nucleus', 'the control center of the cell, which holds its DNA'], ['cell membrane', 'the thin layer around a cell that controls what goes in and out'],
+    ['cell wall', 'a stiff layer outside the membrane in plant cells that gives support'], ['cytoplasm', 'the jelly-like fluid that fills the cell'],
+    ['mitochondria', 'parts of the cell that release energy from food'], ['chloroplast', 'the part of a plant cell where photosynthesis happens'],
+    ['vacuole', 'a sac that stores water, food or waste'], ['ribosome', 'a tiny part of the cell that builds proteins']] },
   { id: 'states-ne', s: 'social', g: '4-5', e: '🗽', t: 'States and capitals: Northeast', a: 'd', c: [
-    ['Maine', 'Augusta', ''], ['New Hampshire', 'Concord', ''], ['Vermont', 'Montpelier', ''], ['Massachusetts', 'Boston', ''], ['Rhode Island', 'Providence', ''],
-    ['Connecticut', 'Hartford', ''], ['New York', 'Albany', ''], ['New Jersey', 'Trenton', ''], ['Pennsylvania', 'Harrisburg', '']] },
+    ['Maine', 'Augusta'], ['New Hampshire', 'Concord'], ['Vermont', 'Montpelier'], ['Massachusetts', 'Boston'], ['Rhode Island', 'Providence'],
+    ['Connecticut', 'Hartford'], ['New York', 'Albany'], ['New Jersey', 'Trenton'], ['Pennsylvania', 'Harrisburg']] },
   { id: 'states-south', s: 'social', g: '4-5', e: '🌴', t: 'States and capitals: South', a: 'd', c: [
-    ['Delaware', 'Dover', ''], ['Maryland', 'Annapolis', ''], ['Virginia', 'Richmond', ''], ['West Virginia', 'Charleston', ''], ['North Carolina', 'Raleigh', ''], ['South Carolina', 'Columbia', ''],
-    ['Georgia', 'Atlanta', ''], ['Florida', 'Tallahassee', ''], ['Kentucky', 'Frankfort', ''], ['Tennessee', 'Nashville', ''], ['Alabama', 'Montgomery', ''], ['Mississippi', 'Jackson', ''],
-    ['Arkansas', 'Little Rock', ''], ['Louisiana', 'Baton Rouge', ''], ['Oklahoma', 'Oklahoma City', ''], ['Texas', 'Austin', '']] },
+    ['Delaware', 'Dover'], ['Maryland', 'Annapolis'], ['Virginia', 'Richmond'], ['West Virginia', 'Charleston'], ['North Carolina', 'Raleigh'], ['South Carolina', 'Columbia'],
+    ['Georgia', 'Atlanta'], ['Florida', 'Tallahassee'], ['Kentucky', 'Frankfort'], ['Tennessee', 'Nashville'], ['Alabama', 'Montgomery'], ['Mississippi', 'Jackson'],
+    ['Arkansas', 'Little Rock'], ['Louisiana', 'Baton Rouge'], ['Oklahoma', 'Oklahoma City'], ['Texas', 'Austin']] },
   { id: 'states-midwest', s: 'social', g: '4-5', e: '🌽', t: 'States and capitals: Midwest', a: 'd', c: [
-    ['Ohio', 'Columbus', ''], ['Indiana', 'Indianapolis', ''], ['Illinois', 'Springfield', ''], ['Michigan', 'Lansing', ''], ['Wisconsin', 'Madison', ''], ['Minnesota', 'Saint Paul', ''],
-    ['Iowa', 'Des Moines', ''], ['Missouri', 'Jefferson City', ''], ['North Dakota', 'Bismarck', ''], ['South Dakota', 'Pierre', ''], ['Nebraska', 'Lincoln', ''], ['Kansas', 'Topeka', '']] },
+    ['Ohio', 'Columbus'], ['Indiana', 'Indianapolis'], ['Illinois', 'Springfield'], ['Michigan', 'Lansing'], ['Wisconsin', 'Madison'], ['Minnesota', 'Saint Paul'],
+    ['Iowa', 'Des Moines'], ['Missouri', 'Jefferson City'], ['North Dakota', 'Bismarck'], ['South Dakota', 'Pierre'], ['Nebraska', 'Lincoln'], ['Kansas', 'Topeka']] },
   { id: 'states-west', s: 'social', g: '4-5', e: '🏔️', t: 'States and capitals: West', a: 'd', c: [
-    ['Montana', 'Helena', ''], ['Idaho', 'Boise', ''], ['Wyoming', 'Cheyenne', ''], ['Colorado', 'Denver', ''], ['New Mexico', 'Santa Fe', ''], ['Arizona', 'Phoenix', ''], ['Utah', 'Salt Lake City', ''],
-    ['Nevada', 'Carson City', ''], ['California', 'Sacramento', ''], ['Oregon', 'Salem', ''], ['Washington', 'Olympia', ''], ['Alaska', 'Juneau', ''], ['Hawaii', 'Honolulu', '']] },
+    ['Montana', 'Helena'], ['Idaho', 'Boise'], ['Wyoming', 'Cheyenne'], ['Colorado', 'Denver'], ['New Mexico', 'Santa Fe'], ['Arizona', 'Phoenix'], ['Utah', 'Salt Lake City'],
+    ['Nevada', 'Carson City'], ['California', 'Sacramento'], ['Oregon', 'Salem'], ['Washington', 'Olympia'], ['Alaska', 'Juneau'], ['Hawaii', 'Honolulu']] },
   { id: 'landforms', s: 'social', g: '2-4', e: '⛰️', t: 'Landforms and water', a: 't', c: [
-    ['mountain', 'a very high, steep landform that rises above the land around it', '🏔️'], ['valley', 'low land between hills or mountains', '🏞️'], ['island', 'land with water all around it', '🏝️'],
-    ['peninsula', 'land with water on three sides', '🗺️'], ['plain', 'a large area of flat land', '🌾'], ['plateau', 'high, flat land that rises steeply on at least one side', '🟫'],
-    ['canyon', 'a deep valley with steep sides, often cut by a river', '🪨'], ['delta', 'land built up from mud and sand where a river meets the sea', '🔺']] },
+    ['mountain', 'a very high, steep landform that rises above the land around it'], ['valley', 'low land between hills or mountains'], ['island', 'land with water all around it'],
+    ['peninsula', 'land with water on three sides'], ['plain', 'a large area of flat land'], ['plateau', 'high, flat land that rises steeply on at least one side'],
+    ['canyon', 'a deep valley with steep sides, often cut by a river'], ['delta', 'land built up from mud and sand where a river meets the sea']] },
   { id: 'founding', s: 'social', g: '5-8', e: '📜', t: 'Founding the United States', a: 't', c: [
-    ['Declaration of Independence', 'the 1776 document saying the 13 colonies were free from Great Britain', '📜'], ['Constitution', 'the plan for the United States government, written in 1787', '🏛️'],
-    ['Bill of Rights', 'the first ten amendments to the Constitution, which protect people\'s rights', '✍️'], ['amendment', 'a change or addition to the Constitution', '➕'],
-    ['legislative branch', 'Congress, the part of government that makes laws', '🏛️'], ['executive branch', 'the President and the departments that carry out laws', '🦅'],
-    ['judicial branch', 'the courts, which decide what laws mean', '⚖️'], ['checks and balances', 'the way each branch can limit the power of the others', '🔁']] },
+    ['Declaration of Independence', 'the 1776 document saying the 13 colonies were free from Great Britain'], ['Constitution', 'the plan for the United States government, written in 1787'],
+    ['Bill of Rights', 'the first ten amendments to the Constitution, which protect people\'s rights'], ['amendment', 'a change or addition to the Constitution'],
+    ['legislative branch', 'Congress, the part of government that makes laws'], ['executive branch', 'the President and the departments that carry out laws'],
+    ['judicial branch', 'the courts, which decide what laws mean'], ['checks and balances', 'the way each branch can limit the power of the others']] },
   { id: 'parts-speech', s: 'words', g: '2-5', e: '🔤', t: 'Parts of speech', a: 't', c: [
-    ['noun', 'a word for a person, place, thing or idea', '🏠'], ['verb', 'a word for an action or a state of being', '🏃'], ['adjective', 'a word that describes a noun', '🎨'],
-    ['adverb', 'a word that describes a verb, often ending in -ly', '🐢'], ['pronoun', 'a word that takes the place of a noun, like she or they', '👉'], ['preposition', 'a word that shows where or when, like under or after', '📦'],
-    ['conjunction', 'a word that joins words or ideas, like and, but or so', '🔗'], ['interjection', 'a word that shows a strong feeling, like wow', '❗']] },
+    ['noun', 'a word for a person, place, thing or idea'], ['verb', 'a word for an action or a state of being'], ['adjective', 'a word that describes a noun'],
+    ['adverb', 'a word that describes a verb, often ending in -ly'], ['pronoun', 'a word that takes the place of a noun, like she or they'], ['preposition', 'a word that shows where or when, like under or after'],
+    ['conjunction', 'a word that joins words or ideas, like and, but or so'], ['interjection', 'a word that shows a strong feeling, like wow']] },
   { id: 'prefixes', s: 'words', g: '3-5', e: '🧩', t: 'Prefixes', a: 't', c: [
-    ['un-', 'not, as in unhappy', '🙃'], ['re-', 'again, as in redo', '🔁'], ['pre-', 'before, as in preview', '⏮️'], ['dis-', 'not or the opposite of, as in disagree', '🚫'],
-    ['mis-', 'wrongly, as in misspell', '❌'], ['non-', 'not, as in nonstop', '⛔'], ['sub-', 'under or below, as in submarine', '⬇️'], ['over-', 'too much, as in overcook', '🔥']] },
+    ['un-', 'not, as in unhappy'], ['re-', 'again, as in redo'], ['pre-', 'before, as in preview'], ['dis-', 'not or the opposite of, as in disagree'],
+    ['mis-', 'wrongly, as in misspell'], ['non-', 'not, as in nonstop'], ['sub-', 'under or below, as in submarine'], ['over-', 'too much, as in overcook']] },
   { id: 'spanish-colors', s: 'lang', g: 'K-5', e: '🎨', t: 'Spanish: colors', a: 'd', c: [
-    ['rojo', 'red', '🔴'], ['azul', 'blue', '🔵'], ['verde', 'green', '🟢'], ['amarillo', 'yellow', '🟡'], ['anaranjado', 'orange', '🟠'], ['morado', 'purple', '🟣'],
-    ['negro', 'black', '⚫'], ['blanco', 'white', '⚪'], ['rosado', 'pink', '🌸'], ['café', 'brown', '🟤']] },
+    ['rojo', 'red'], ['azul', 'blue'], ['verde', 'green'], ['amarillo', 'yellow'], ['anaranjado', 'orange'], ['morado', 'purple'],
+    ['negro', 'black'], ['blanco', 'white'], ['rosado', 'pink'], ['café', 'brown']] },
   { id: 'spanish-greet', s: 'lang', g: 'K-5', e: '👋', t: 'Spanish: greetings', a: 'd', c: [
-    ['hola', 'hello', '👋'], ['adiós', 'goodbye', '🙋'], ['buenos días', 'good morning', '🌅'], ['buenas noches', 'good night', '🌙'], ['por favor', 'please', '🙏'],
-    ['gracias', 'thank you', '💐'], ['¿Cómo estás?', 'How are you?', '❓'], ['me llamo', 'my name is', '📛']] },
+    ['hola', 'hello'], ['adiós', 'goodbye'], ['buenos días', 'good morning'], ['buenas noches', 'good night'], ['por favor', 'please'],
+    ['gracias', 'thank you'], ['¿Cómo estás?', 'How are you?'], ['me llamo', 'my name is']] },
 ];
 /* flash-library:end */
 </script>
@@ -904,17 +1011,34 @@ window.FLASH_LIBRARY = [
   var codeOf = function (id) { var s = String(id || '').replace(/^s-/, '').toUpperCase(); return s.slice(0, 5) + ' ' + s.slice(5); };
   function linkOf(id) { return B.gameUrl ? B.gameUrl + '?chapter=' + id + '&lock=1' : ''; }
 
-  /* ---------- pictures: an emoji, or one of our own ('img:<id>', fetched by the page: BRB.flashPicUrl) ---------- */
+  /* ---------- pictures: only our own ('img:<id>', fetched by the page: BRB.flashPicUrl), never an emoji ----------
+     Cards are words (and a teacher's own pictures): an emoji a set saved before 2 Dec 2026 still holds is never shown,
+     and the editor drops it (docs/decisions.md "Flashcards: sight words from current research (2 Dec 2026)"). */
   var isImg = function (v) { return typeof v === 'string' && /^img:[A-Za-z0-9]{10,40}$/.test(v); };
-  /** A card as this page keeps it: [term, definition, front picture, back picture]. */
-  function cardOf(x) { return [String(x[0] || ''), String(x[1] || ''), x[2] || '', x[3] || '']; }
+  /** A card as this page keeps it: [term, definition, front picture, back picture, note under the term]. */
+  function cardOf(x) { return [String(x[0] || ''), String(x[1] || ''), isImg(x[2]) ? x[2] : '', isImg(x[3]) ? x[3] : '', typeof x[4] === 'string' ? x[4] : '']; }
+  /** A card as a set stores it (game-sets.js cleanFlashItems): [term, definition, front], then the back picture and the
+   *  note only when there is one (an old 3-element card stays 3 elements). */
+  function packCard(x) {
+    var c = [String(x[0] || '').replace(/\s+/g, ' ').trim(), String(x[1] || '').replace(/\s+/g, ' ').trim(), isImg(x[2]) ? x[2] : ''], n = F.noteOf(x);
+    if (isImg(x[3]) || n) c.push(isImg(x[3]) ? x[3] : '');
+    if (n) c.push(n);
+    return c;
+  }
+  /** The note under a term (a sight word's sounds), its own smaller line: a run of sounds never breaks inside
+   *  ("Sounds: /g/ /o/ /t/." stays together); null when the card has none. */
+  function noteEl(x, cls) {
+    var n = F.noteOf(x); if (!n) return null;
+    var box = el('span', 'fc-wnote' + (cls ? ' ' + cls : '')); box.dir = 'auto';
+    F.noteRuns(n).forEach(function (r) { if (r.keep) box.appendChild(el('span', 'fc-nw', r.text)); else box.appendChild(document.createTextNode(r.text)); });
+    return box;
+  }
   var PIC_URL = {};
-  /** A side's picture as an element (null for none): an emoji, or a box that fills with the picture (a "painting"
+  /** A side's picture as an element (null for none, and for an old emoji): a box that fills with the picture (a "painting"
    *  placeholder while Oomba paints it, polled until it is ready; nothing if it can't be shown, or in the editor a note).
    *  alt: the card's own words on that side. */
   function picEl(v, alt, setId, editing) {
-    if (!v) return null;
-    if (!isImg(v)) { var e = el('span', 'fc-pic', v); e.setAttribute('aria-hidden', 'true'); return e; }
+    if (!isImg(v)) return null;
     var box = el('span', 'fc-img'); box.dataset.ref = v;
     var put = function (url) { box.className = 'fc-img'; box.textContent = ''; var im = el('img'); im.src = url; im.alt = alt ? t('picOf', { w: alt }) : ''; im.decoding = 'async'; box.appendChild(im); };
     var tries = 0;
@@ -1073,7 +1197,7 @@ window.FLASH_LIBRARY = [
     });
     sec.appendChild(ul); c.appendChild(sec);
   }
-  function draftSet(m) { return { key: m.set || 'd:' + m.id, t: m.t || '', c: cleanCards(m.c), a: m.a === 'd' ? 'd' : 't', set: m.set || '', mine: true, draft: m.id }; }
+  function draftSet(m) { return { key: m.set || 'd:' + m.id, t: m.t || '', c: cleanCards(m.c).map(cardOf), a: m.a === 'd' ? 'd' : 't', set: m.set || '', mine: true, draft: m.id }; }
   function showMissing() {
     var c = card(screen('missing'));
     head(c, '🔍', t('title'), 'show'); c.appendChild(el('p', 'fc-lead', t('missing')));
@@ -1149,11 +1273,11 @@ window.FLASH_LIBRARY = [
     var th = el('h3', '', t('cardsH', { n: n })); th.id = 'fc-terms-h'; sec.appendChild(th);
     var ul = el('ul', 'fc-terms'); ul.id = 'fc-terms';
     set.c.forEach(function (x, i) {
-      var li = el('li'), w = el('b'), fp = picEl(x[2], x[0], set.set); w.dir = 'auto';
-      if (fp) { w.appendChild(fp); if (!isImg(x[2])) w.appendChild(document.createTextNode(' ')); }
-      w.appendChild(document.createTextNode(x[0]));
-      var d = el('span'), bp = picEl(x[3], x[1], set.set); d.dir = 'auto'; if (bp) d.appendChild(bp); d.appendChild(document.createTextNode(x[1]));
-      li.appendChild(w); li.appendChild(d); li.appendChild(starBtn(set, i)); ul.appendChild(li);
+      var li = el('li'), tw = el('div', 'fc-tw'), w = el('b'), fp = picEl(x[2], x[0], set.set), wn = noteEl(x); w.dir = 'auto';
+      if (fp) w.appendChild(fp);
+      w.appendChild(document.createTextNode(x[0])); tw.appendChild(w); if (wn) tw.appendChild(wn);
+      var d = el('span', 'fc-dt'), bp = picEl(x[3], x[1], set.set); d.dir = 'auto'; if (bp) d.appendChild(bp); d.appendChild(document.createTextNode(x[1]));
+      li.appendChild(tw); li.appendChild(d); li.appendChild(starBtn(set, i)); ul.appendChild(li);
     });
     sec.appendChild(ul); c.appendChild(sec);
     focusTop();
@@ -1184,8 +1308,19 @@ window.FLASH_LIBRARY = [
     h.appendChild(backBtn(function () { showSet(S.set); })); return h;
   }
   function nowBar(label, text, id) { var b = el('div', 'fc-now'); if (id) b.id = id; b.appendChild(el('b', '', label)); var s = el('span', '', text); s.dir = 'auto'; b.appendChild(s); return b; }
-  /** Read a card's words aloud (the device's voice through the SDK; the cards are the teacher's own words). */
-  function say(text) { try { if (B.speak) B.speak(text, { lang: LANG }); } catch (e) { /* no speech */ } }
+  /** Read side ('t' or 'd') of card i aloud: its words without the phonics notes (FlashCore.spoken). With AI voices on,
+   *  the page names the card (a ready-made set's id, or a saved set's id; the card's number and side) and the server
+   *  reads its own copy of those words, only when they are ours or a teacher's (docs/decisions.md "Flashcards: AI voices
+   *  for cards (3 Dec 2026)"); the words sent along are only compared with it, never read. A student's or a child's own
+   *  set, a draft that was never saved and a guest's list are read by the device's voice; so is anything the server
+   *  refuses (the SDK falls back by itself). */
+  function say(i, side) {
+    var set = S.set, x = set && set.c[i]; if (!x) return;
+    var text = F.spoken(F.sideOf(x, side)); if (!text) return;
+    var ref = set.shared || (PRIVATE && set.mine) ? null : set.lib ? { lib: set.lib } : /^s-[a-z0-9]{10}$/.test(set.set || '') ? { set: set.set } : null;
+    var opts = ref ? { lang: LANG, voice: 'narrator', card: { lib: ref.lib, set: ref.set, i: i, side: side === 'd' ? 'd' : 't' } } : { lang: LANG, device: true };
+    try { if (B.speak) B.speak(text, opts); } catch (e) { /* no speech */ }
+  }
 
   /* ---------- Flip ---------- */
   function startFlip() {
@@ -1207,12 +1342,15 @@ window.FLASH_LIBRARY = [
     if (f.starred) top.appendChild(el('span', 'fc-note', '★ ' + t('starredOnly')));
     c.appendChild(top);
     var stage = el('div', 'fc-stage'), fl = btn('fc-flip' + (f.turned ? ' fc-turned' : ''), '', function () { turn(); }, 'fc-card');
-    var front = f.defFirst ? [x[1], x[3], t('defSide')] : [x[0], x[2], t('termSide')], back = f.defFirst ? [x[0], x[2], t('termSide')] : [x[1], x[3], t('defSide')];
-    var face = function (cls, v) { var d = el('div', 'fc-face ' + cls); d.appendChild(el('span', 'fc-side', v[2])); var pc = picEl(v[1], v[0], set.set); if (pc) d.appendChild(pc); var tx = el('span', 'fc-txt', v[0]); tx.dir = 'auto'; d.appendChild(tx); d.appendChild(el('span', 'fc-tap', t('tapFlip'))); return d; };
+    // the term's side carries its note (a sight word's sounds) under the word, whichever side is up first
+    var termV = [x[0], x[2], t('termSide'), noteEl(x)], defV = [x[1], x[3], t('defSide'), null];
+    var front = f.defFirst ? defV : termV, back = f.defFirst ? termV : defV;
+    var face = function (cls, v) { var d = el('div', 'fc-face ' + cls); d.appendChild(el('span', 'fc-side', v[2])); var pc = picEl(v[1], v[0], set.set); if (pc) d.appendChild(pc); var tx = el('span', 'fc-txt', v[0]); tx.dir = 'auto'; d.appendChild(tx); if (v[3]) d.appendChild(v[3]); d.appendChild(el('span', 'fc-tap', t('tapFlip'))); return d; };
     var fa = face('fc-front', front), fb = face('fc-back', back);
     fa.setAttribute('aria-hidden', String(!!f.turned)); fb.setAttribute('aria-hidden', String(!f.turned));
     fl.appendChild(fa); fl.appendChild(fb);
-    fl.setAttribute('aria-label', (f.turned ? back : front)[2] + ': ' + (f.turned ? back : front)[0] + '. ' + t('tapFlip'));
+    var up = f.turned ? back : front;
+    fl.setAttribute('aria-label', up[2] + ': ' + up[0] + '. ' + (up[3] ? up[3].textContent + ' ' : '') + t('tapFlip'));
     stage.appendChild(fl); c.appendChild(stage);
     var tools = el('div', 'fc-row fc-tools');
     tools.appendChild(btn('fc-btn', '‹ ' + t('prev'), function () { move(-1); }, 'fc-prev'));
@@ -1234,7 +1372,7 @@ window.FLASH_LIBRARY = [
     so.setAttribute('aria-pressed', String(f.starred)); more.appendChild(so);
     var df = btn('fc-btn fc-sm', '↔ ' + t('defFirst'), function () { f.defFirst = !f.defFirst; f.turned = false; drawFlip(); focusIt('fc-deffirst'); }, 'fc-deffirst');
     df.setAttribute('aria-pressed', String(f.defFirst)); more.appendChild(df);
-    more.appendChild(btn('fc-btn fc-sm fc-quiet', '🔊 ' + t('readAloud'), function () { say((f.turned ? back : front)[0]); }, 'fc-say'));
+    more.appendChild(btn('fc-btn fc-sm fc-quiet', '🔊 ' + t('readAloud'), function () { say(i, f.turned !== f.defFirst ? 'd' : 't'); }, 'fc-say'));
     c.appendChild(more);
     c.appendChild(el('p', 'fc-kbd', t('keys')));
     if (S.focusFlip) { S.focusFlip = false; fl.focus({ preventScroll: true }); }
@@ -1245,7 +1383,8 @@ window.FLASH_LIBRARY = [
     var fl = document.getElementById('fc-card'); if (!fl) return;
     fl.classList.toggle('fc-turned', f.turned);
     var faces = fl.querySelectorAll('.fc-face'); faces[0].setAttribute('aria-hidden', String(f.turned)); faces[1].setAttribute('aria-hidden', String(!f.turned));
-    var shown = faces[f.turned ? 1 : 0]; fl.setAttribute('aria-label', shown.querySelector('.fc-side').textContent + ': ' + shown.querySelector('.fc-txt').textContent + '. ' + t('tapFlip'));
+    var shown = faces[f.turned ? 1 : 0], sn = shown.querySelector('.fc-wnote');
+    fl.setAttribute('aria-label', shown.querySelector('.fc-side').textContent + ': ' + shown.querySelector('.fc-txt').textContent + '. ' + (sn ? sn.textContent + ' ' : '') + t('tapFlip'));
     announce(shown.querySelector('.fc-txt').textContent);
   }
   function move(d) {
@@ -1287,7 +1426,9 @@ window.FLASH_LIBRARY = [
     var shown = F.sideOf(x, showSide());
     var pc = picEl(showSide() === 't' ? x[2] : x[3], shown, set.set); if (pc) q.appendChild(pc);
     var tx = el('span', 'fc-txt', shown); tx.dir = 'auto'; tx.id = 'fc-prompt'; q.appendChild(tx);
-    q.appendChild(btn('fc-btn fc-sm fc-quiet', '🔊 ' + t('readAloud'), function () { say(shown); }, 'fc-say'));
+    // the note shows with the term only when the term is the question; asked for the term, it would give it away
+    var qn = showSide() === 't' ? noteEl(x) : null; if (qn) { qn.id = 'fc-qnote'; q.appendChild(qn); }
+    q.appendChild(btn('fc-btn fc-sm fc-quiet', '🔊 ' + t('readAloud'), function () { say(i, showSide()); }, 'fc-say'));
     c.appendChild(q);
     var fb = el('div', 'fc-fb'); fb.id = 'fc-fb'; fb.setAttribute('role', 'status');
     if (kind === 'mc') {
@@ -1350,6 +1491,8 @@ window.FLASH_LIBRARY = [
       }
       sfx('wrong', { volume: 0.4 }); announce(t('notQuite') + ' ' + t('answerWas', { w: want }));
     }
+    // the term was the answer: now it is on screen, its note (the sounds) comes with it
+    if (askSide() === 't') { var an = noteEl(set.c[i], 'fc-fbnote'); if (an) { an.id = 'fc-fbnote'; an.insertBefore(document.createTextNode(want + ': '), an.firstChild); fb.appendChild(an); } }
     var cont = btn('fc-btn fc-go fc-main', t('continue'), function () { askNext(); }, 'fc-continue');
     fb.appendChild(cont);
     if (right && L.kind === 'mc' && !close) later(function () { if (S.screen === 'learn' && document.getElementById('fc-continue') === cont) askNext(); }, 1100);
@@ -1415,7 +1558,6 @@ window.FLASH_LIBRARY = [
       // a term's own picture stands in for the term (its name stays the tile's label for a screen reader)
       if (tl.side === 't' && isImg(x[2])) { b.classList.add('fc-imgtile'); b.setAttribute('aria-label', x[0]); var im = picEl(x[2], x[0], set.set); if (im) b.appendChild(im); }
       else {
-        if (tl.side === 't' && x[2]) { var pc = el('span', 'fc-pic', x[2]); pc.setAttribute('aria-hidden', 'true'); b.appendChild(pc); }
         var s = el('span', '', tl.side === 't' ? x[0] : (x[1].length > 90 ? x[1].slice(0, 88) + '…' : x[1])); s.dir = 'auto'; b.appendChild(s);
       }
       b.dataset.i = tl.i; b.dataset.side = tl.side; b.setAttribute('aria-pressed', 'false');
@@ -1494,9 +1636,10 @@ window.FLASH_LIBRARY = [
     qs.forEach(function (q, k) {
       var x = set.c[q.i], li = el('li', 'fc-tq'); li.dataset.q = k; li.dataset.kind = q.kind;
       var h = el('h3', ''); h.appendChild(el('span', '', String(k + 1) + '.')); h.appendChild(el('small', '', t('kind.' + q.kind))); li.appendChild(h);
-      var qp = other === 't' ? x[2] : x[3], tx = el('span', 'fc-txt', (qp && !isImg(qp) ? qp + ' ' : '') + F.sideOf(x, other)); tx.dir = 'auto';
+      var qp = other === 't' ? x[2] : x[3], tx = el('span', 'fc-txt', F.sideOf(x, other)); tx.dir = 'auto';
       if (isImg(qp)) { var qi = picEl(qp, F.sideOf(x, other), set.set); if (qi) li.appendChild(qi); }
       li.appendChild(tx);
+      if (other === 't') { var tn = noteEl(x); if (tn) li.appendChild(tn); }   // never when the term is the answer
       var name = 'fc-q' + k;
       if (q.kind === 'mc') {
         var opts = el('div', 'fc-opts'); opts.setAttribute('role', 'radiogroup'); opts.setAttribute('aria-label', t('kind.mc') + ' ' + (k + 1));
@@ -1550,20 +1693,22 @@ window.FLASH_LIBRARY = [
       var tx = el('span', 'fc-txt', F.sideOf(x, showSide())); tx.dir = 'auto'; li.appendChild(tx);
       var mine = a === null || a === '' ? t('noAnswer') : q.kind === 'mc' ? F.sideOf(set.c[a], side) : q.kind === 'tf' ? t('tfYou', { w: q.shown, a: t(a ? 'true' : 'false') }) : a;
       var you = el('p', 'fc-review', t('youSaid', { w: mine })); you.dir = 'auto'; li.appendChild(you);
+      if (showSide() === 't') { var rn = noteEl(x); if (rn) li.insertBefore(rn, tx.nextSibling); }
       if (!ok) { var rt = el('p', 'fc-review fc-ok', t('rightAnswer', { w: F.sideOf(x, side) })); rt.dir = 'auto'; li.appendChild(rt); }
+      if (side === 't') { var an = noteEl(x, 'fc-fbnote'); if (an) { an.insertBefore(document.createTextNode(x[0] + ': '), an.firstChild); li.appendChild(an); } }
       list.appendChild(li);
     });
     c.appendChild(list);
     announce(t('testScore', { right: right, n: T.qs.length })); focusIt('fc-retake');
   }
 
-  /* ---------- the builder: paste or upload a list, AI from a topic or a lesson, cards with an emoji, options ---------- */
-  var PICKS = ['🍎', '🐶', '🐱', '🐸', '🦋', '🌳', '🌻', '🌍', '☀️', '🌙', '⭐', '🪐', '🔥', '💧', '❄️', '⚡', '🌋', '🏔️', '🌊', '🦕', '🧬', '🔬', '🧲', '⚖️', '➕', '➖', '✖️', '➗', '🔢', '📏', '🔺', '🟦', '⚪', '🕒', '💰', '🏛️', '🗽', '🗺️', '🚂', '✈️', '🎵', '🎨', '📖', '✏️', '💬', '❤️', '😀', '🏠'];
+  /* ---------- the builder: paste or upload a list, AI from a topic or a lesson, a teacher's own pictures, options ---------- */
   function edit(m, copy) {
-    // a copy keeps the emoji but not someone else's pictures (a set shows only its own maker's pictures)
-    var strip = function (v) { return copy && isImg(v) ? '' : v || ''; };
-    S.draft = m ? { id: copy ? '' : m.id || '', set: copy ? '' : m.set || '', t: m.t || '', lvl: m.lvl || '', c: m.c.map(function (x) { var y = cardOf(x); return [y[0], y[1], strip(y[2]), strip(y[3])]; }), a: m.a === 'd' ? 'd' : 't', ai: !!m.ai, note: m.note || '' }
-      : { id: '', set: '', t: '', lvl: '', c: [['', '', '', ''], ['', '', '', ''], ['', '', '', '']], a: 't', ai: false, note: '' };
+    // an old emoji goes (cards are words); a copy keeps none of someone else's pictures (a set shows only its own maker's),
+    // but keeps every card's note (a ready-made sight word's sounds)
+    var strip = function (v) { return !copy && isImg(v) ? v : ''; };
+    S.draft = m ? { id: copy ? '' : m.id || '', set: copy ? '' : m.set || '', t: m.t || '', lvl: m.lvl || '', c: m.c.map(function (x) { var y = cardOf(x); return [y[0], y[1], strip(y[2]), strip(y[3]), y[4]]; }), a: m.a === 'd' ? 'd' : 't', ai: !!m.ai, note: m.note || '' }
+      : { id: '', set: '', t: '', lvl: '', c: [blankCard(), blankCard(), blankCard()], a: 't', ai: false, note: '' };
     if (!S.draft.id) S.draft.id = 'm' + Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36);
     showBuild();
   }
@@ -1581,8 +1726,9 @@ window.FLASH_LIBRARY = [
     };
     if (now) go(); else saveTimer = setTimeout(go, 900);
   }
-  /** The draft's cards as a set takes them: both sides filled, spaces tidied. */
-  function cleanCards(list) { return list.map(function (x) { var c = [String(x[0] || '').replace(/\s+/g, ' ').trim(), String(x[1] || '').replace(/\s+/g, ' ').trim(), x[2] || '']; if (x[3]) c.push(x[3]); return c; }).filter(function (x) { return x[0] || x[1]; }); }
+  /** The draft's cards as a set takes them (packCard): spaces tidied, empty rows left out. */
+  function cleanCards(list) { return list.map(packCard).filter(function (x) { return x[0] || x[1]; }); }
+  function blankCard() { return ['', '', '', '', '']; }
   /** What is wrong with a draft before it can be studied or saved, or '' (the server checks again, with the text filter). */
   function problem(d) {
     var c = cleanCards(d.c), seen = {}, bad = '';
@@ -1593,6 +1739,7 @@ window.FLASH_LIBRARY = [
       if (!x[0] || !x[1]) bad = t('fillBoth', { n: i + 1 });
       else if (x[0].length > F.TERM) bad = t('termLong', { n: i + 1, max: F.TERM });
       else if (x[1].length > F.DEF) bad = t('defLong', { n: i + 1, max: F.DEF });
+      else if (F.noteOf(x).length > F.NOTE) bad = t('noteLong', { n: i + 1, max: F.NOTE });
       else if (seen[F.key(x[0])]) bad = t('twice', { w: x[0] });
       seen[F.key(x[0])] = 1;
     });
@@ -1641,13 +1788,15 @@ window.FLASH_LIBRARY = [
     var rows = el('ol', 'fc-rows'); rows.id = 'fc-rows'; cs.appendChild(rows);
     cs.appendChild(btn('fc-btn fc-sm', '➕ ' + t('addCard'), function () {
       if (d.c.length >= F.MAX) { toast(t('tooMany', { n: F.MAX })); return; }
-      d.c.push(['', '', '', '']); drawRows(); var r = rows.lastChild && rows.lastChild.querySelector('.fc-termin'); if (r) r.focus();
+      d.c.push(blankCard()); drawRows(); var r = rows.lastChild && rows.lastChild.querySelector('.fc-termin'); if (r) r.focus();
     }, 'fc-addcard'));
     c.appendChild(cs);
     function drawRows() {
       chh.textContent = t('cardsH2', { n: cleanCards(d.c).length, max: F.MAX });
       rows.innerHTML = '';
       d.c.forEach(function (x, i) { rows.appendChild(editRow(d, i, drawRows)); });
+      [].forEach.call(rows.querySelectorAll('.fc-def'), function (x) { fitDef(x); });
+      [].forEach.call(rows.querySelectorAll('.fc-notein'), function (x) { fitDef(x, 38); });
     }
     drawRows();
     // options
@@ -1681,40 +1830,34 @@ window.FLASH_LIBRARY = [
     d.c = d.c.filter(function (x) { return x[0].trim() || x[1].trim(); });
     list.forEach(function (x) {
       if (!x[0] || seen[F.key(x[0])] || d.c.length >= F.MAX) return;
-      seen[F.key(x[0])] = 1; d.c.push([String(x[0]).slice(0, F.TERM), String(x[1] || '').slice(0, F.DEF), x[2] || '', '']); n++;
+      seen[F.key(x[0])] = 1; d.c.push([String(x[0]).slice(0, F.TERM), String(x[1] || '').slice(0, F.DEF), isImg(x[2]) ? x[2] : '', '', '']); n++;
     });
-    if (!d.c.length) d.c.push(['', '', '', '']);
+    if (!d.c.length) d.c.push(blankCard());
     return n;
   }
+  /** A definition box (or a note box) as tall as its words, never shorter than min (a term box's 46px). */
+  function fitDef(td, min) { td.style.height = 'auto'; td.style.height = Math.max(min || 46, td.scrollHeight + td.offsetHeight - td.clientHeight) + 'px'; }
   function editRow(d, i, redraw) {
     var x = d.c[i], li = el('li', 'fc-erow' + (PICS ? ' fc-haspic' : '')); li.dataset.row = i;
-    if (x.length < 4) x[3] = x[3] || '';
+    // a side holds one of the teacher's own pictures or nothing (an old emoji is dropped: cards are words)
+    if (!isImg(x[2])) x[2] = ''; if (!isImg(x[3])) x[3] = '';
     li.appendChild(el('span', 'fc-n', String(i + 1)));
-    var eb = btn('fc-emobtn', isImg(x[2]) ? '' : x[2] || ''); eb.setAttribute('aria-label', t('picFor', { n: i + 1 })); eb.title = t('pic'); eb.dataset.emo = i; eb.setAttribute('aria-expanded', 'false');
     var tw = el('input', 'fc-in fc-termin'); tw.value = x[0]; tw.maxLength = F.TERM; tw.placeholder = t('termPh'); tw.setAttribute('aria-label', t('termN', { n: i + 1 })); tw.dir = 'auto';
     var td = el('textarea', 'fc-in fc-def'); td.value = x[1]; td.maxLength = F.DEF; td.rows = 1; td.placeholder = t('defPh'); td.setAttribute('aria-label', t('defN', { n: i + 1 })); td.dir = 'auto';
+    // the note under the word (optional; a sight word's sounds): shown under the term, never an answer
+    if (typeof x[4] !== 'string') x[4] = '';
+    var tn = el('textarea', 'fc-in fc-notein'); tn.value = x[4]; tn.maxLength = F.NOTE; tn.rows = 1; tn.placeholder = t('notePh'); tn.setAttribute('aria-label', t('noteN', { n: i + 1 })); tn.dir = 'auto';
+    tn.addEventListener('input', function () { x[4] = tn.value.replace(/\n/g, ' '); fitDef(tn, 38); remember(d); });
     tw.addEventListener('input', function () { x[0] = tw.value; remember(d); });
-    td.addEventListener('input', function () { x[1] = td.value.replace(/\n/g, ' '); remember(d); });
-    var del = btn('fc-x', '✕', function () { d.c.splice(i, 1); if (!d.c.length) d.c.push(['', '', '']); redraw(); remember(d); var r = document.querySelector('#fc-rows [data-row="' + Math.max(0, i - 1) + '"] .fc-termin'); if (r) r.focus(); });
+    td.addEventListener('input', function () { x[1] = td.value.replace(/\n/g, ' '); fitDef(td); remember(d); });
+    var del = btn('fc-x', '✕', function () { d.c.splice(i, 1); if (!d.c.length) d.c.push(blankCard()); redraw(); remember(d); var r = document.querySelector('#fc-rows [data-row="' + Math.max(0, i - 1) + '"] .fc-termin'); if (r) r.focus(); });
     del.setAttribute('aria-label', t('delCard', { n: i + 1 }));
-    eb.addEventListener('click', function () {
-      var open = li.querySelector('.fc-picker'); if (open) { open.remove(); eb.setAttribute('aria-expanded', 'false'); return; }
-      var pk = el('div', 'fc-picker'), grid = el('div', 'fc-picks'); grid.setAttribute('role', 'group'); grid.setAttribute('aria-label', t('pic'));
-      var pick = function (v) { x[2] = v; eb.textContent = v; pk.remove(); eb.setAttribute('aria-expanded', 'false'); remember(d); drawPics(); eb.focus(); };
-      PICKS.forEach(function (e) { var b = btn('', e, function () { pick(e); }); b.setAttribute('aria-label', e); grid.appendChild(b); });
-      pk.appendChild(grid);
-      var row = el('div', 'fc-row fc-wrap'), own = el('input', 'fc-in'); own.maxLength = 16; own.placeholder = t('picOwn'); own.setAttribute('aria-label', t('picOwn')); own.style.width = '9em';
-      var okb = btn('fc-btn fc-sm', t('use'), function () { var v = own.value.trim(); if (!/^\p{Extended_Pictographic}/u.test(v) && !/^\p{Regional_Indicator}/u.test(v)) { own.setAttribute('aria-invalid', 'true'); toast(t('picOnly')); return; } pick(Array.from(v).slice(0, 8).join('')); });
-      row.appendChild(own); row.appendChild(okb); row.appendChild(btn('fc-btn fc-sm fc-quiet', t('picNone'), function () { pick(''); })); pk.appendChild(row);
-      li.appendChild(pk); eb.setAttribute('aria-expanded', 'true'); var f = grid.querySelector('button'); if (f) f.focus();
-    });
-    li.appendChild(eb);
     var pb = null;
     if (PICS) {
       pb = btn('fc-picbtn', '🖼️', function () { togglePanel(); }); pb.setAttribute('aria-label', t('picAdd', { n: i + 1 })); pb.title = t('picAdd', { n: i + 1 }); pb.dataset.pic = i; pb.setAttribute('aria-expanded', 'false');
       li.appendChild(pb);
     }
-    li.appendChild(tw); li.appendChild(td); li.appendChild(del);
+    li.appendChild(tw); li.appendChild(tn); li.appendChild(td); li.appendChild(del);
     // the card's pictures under it (one a side), and the picture panel: which side, upload, Oomba paints it, remove
     var strip = el('div', 'fc-rowpics'); strip.dataset.pics = i; li.appendChild(strip);
     function drawPics() {
@@ -1726,8 +1869,6 @@ window.FLASH_LIBRARY = [
         fig.appendChild(el('figcaption', '', sd[1])); strip.appendChild(fig);
       });
       strip.hidden = !strip.children.length;
-      eb.textContent = isImg(x[2]) ? '' : x[2] || '';
-      if (isImg(x[2])) { var th = picEl(x[2], x[0], '', true); if (th) eb.appendChild(th); }
     }
     drawPics();
     function togglePanel() {
@@ -2025,7 +2166,7 @@ window.FLASH_LIBRARY = [
   /* ---------- print (BRB.print: the play page prints; the frame can't) ---------- */
   function printIt(set, as) {
     if (!B.print) return;
-    var doc = { t: set.t || '', c: set.c.map(function (x) { var c = [x[0], x[1], x[2] || '']; if (x[3]) c.push(x[3]); return c; }), a: set.a, as: as, set: set.set || '' };
+    var doc = { t: set.t || '', c: set.c.map(packCard), a: set.a, as: as, set: set.set || '' };
     var m = localFor(set); if (m && m.note) doc.note = m.note;
     sfx('select');
     var p = B.print(doc); if (!p) return;

@@ -44,6 +44,7 @@ import { router as handoffRoutes } from './routes/handoff.js';
 import { router as googleRoutes } from './routes/google.js';
 import { router as gclassroomRoutes } from './routes/gclassroom.js';
 import { router as familyRoutes, grownupGuard } from './routes/family.js';
+import { refuseHubPreview } from './services/hub-preview.js';
 import { router as schoolBillingRoutes } from './routes/school-billing.js';
 import { router as plansRoutes } from './routes/plans.js';
 import { router as teacherPlanRoutes } from './routes/teacher-plan.js';
@@ -84,6 +85,7 @@ import { router as companionToolsRoutes } from './routes/companion-tools.js';
 import { router as passwordResetRoutes } from './routes/password-reset.js';
 import { router as kidHomeRoutes } from './routes/kid-home.js';
 import { router as studyRoutes } from './routes/study.js';
+import { router as readingFluencyRoutes, WORKER as FLUENCY_WORKER, workerCsp as fluencyWorkerCsp } from './routes/reading-fluency.js';
 import { pathLocale, privateNoindex } from './seo.js';
 import { compressPublicPages, staticAssets, versionedCache } from './services/compress.js';
 import { canonicalRedirect, hostCheckRoute, HOST_CHECK_PATH } from './domain.js';
@@ -227,6 +229,7 @@ export function createApp() {
   });
   app.use('/vendor', express.static(path.join(ROOT, 'public/vendor'), { index: false, immutable: true, maxAge: '365d', setHeaders: res => res.set({ 'Access-Control-Allow-Origin': '*', 'Cross-Origin-Resource-Policy': 'cross-origin' }) }));
   app.use('/css', staticAssets(path.join(ROOT, 'public/css')));
+  app.get(FLUENCY_WORKER, fluencyWorkerCsp);   // the speech model's worker: the reading fluency page's CSP (routes/reading-fluency.js)
   app.use('/js', staticAssets(path.join(ROOT, 'public/js')));
   // redirect: false: a folder of files under public/ (public/teachers/ holds the Spot the Trick PDF) never answers its own
   // bare address. Otherwise /teachers would be sent to /teachers/, which pathLocale sends back to /teachers: a loop.
@@ -247,6 +250,8 @@ export function createApp() {
   app.use(csrfCheck);
   // Grown-up accounts may only play games and look after their family: everything else is a 404 for them.
   app.use(grownupGuard);
+  // A teacher's try-out in a Hub window never saves (services/hub-preview.js; HUB_WINDOWS): its play page's writes refused.
+  app.use(refuseHubPreview);
 
   // The ready-made courses while COURSES is off (services/game-focus.js): the normal 404 for everyone but the platform
   // admin and the people of a class that has a course lesson assigned (their lessons, gradebook and standards keep working).
@@ -261,7 +266,7 @@ export function createApp() {
   // Oomba Live before the Google routes: /join takes live codes and hands class codes on (routes/live.js).
   // LANDING HOOK (routes/landing.js): just before the home route, "/" with no session is the teacher landing page and
   // /play is today's guest home ("Just Play"). Everyone with a session gets the home route below, unchanged.
-  for (const r of [authRoutes, onboardingRoutes, passwordResetRoutes, familyRoutes, plansRoutes, teacherPlanRoutes, schoolBillingRoutes, liveEmbedRoutes, quickLiveRoutes, liveRoutes, googleRoutes, gclassroomRoutes, landingRoutes, discoverRoutes, grammarLabRoutes, grammarLabTeachRoutes, courseRoutes, parentRoutes, trustRoutes, compareRoutes, teacherRoutes, kidHomeRoutes, gameRoutes, matchRoutes, adminToolRoutes, buildSetupRoutes, studioRoutes, toolsHomeRoutes, studyRoutes, activityPanelRoutes, gameFolderRoutes, socialRoutes, chatRoutes, adminRoutes, ttsRoutes, teachLoopRoutes, dashRoutes, manipRoutes, homeroomRoutes, homeroomSigninRoutes, homeroomSubRoutes, notebookRoutes, homeroomParentRoutes, figuresRoutes, companionRoutes, companionBuildRoutes, companionToolsRoutes, staffInviteRoutes, schoolRoutes, standardsRoutes, csQuestRoutes, cyberRoutes, numberQuestRoutes, moveRoutes, storyRoutes, storybookRoutes, libraryRoutes, librarySuggestRoutes, progressRoutes, rubricRoutes, lessonRoutes, digestRoutes, infoRoutes, kitRoutes]) app.use(r);
+  for (const r of [authRoutes, onboardingRoutes, passwordResetRoutes, familyRoutes, plansRoutes, teacherPlanRoutes, schoolBillingRoutes, liveEmbedRoutes, quickLiveRoutes, liveRoutes, googleRoutes, gclassroomRoutes, landingRoutes, discoverRoutes, grammarLabRoutes, grammarLabTeachRoutes, courseRoutes, parentRoutes, trustRoutes, compareRoutes, teacherRoutes, kidHomeRoutes, gameRoutes, matchRoutes, adminToolRoutes, buildSetupRoutes, studioRoutes, toolsHomeRoutes, studyRoutes, activityPanelRoutes, gameFolderRoutes, socialRoutes, chatRoutes, adminRoutes, ttsRoutes, teachLoopRoutes, dashRoutes, manipRoutes, homeroomRoutes, homeroomSigninRoutes, homeroomSubRoutes, notebookRoutes, homeroomParentRoutes, figuresRoutes, readingFluencyRoutes, companionRoutes, companionBuildRoutes, companionToolsRoutes, staffInviteRoutes, schoolRoutes, standardsRoutes, csQuestRoutes, cyberRoutes, numberQuestRoutes, moveRoutes, storyRoutes, storybookRoutes, libraryRoutes, librarySuggestRoutes, progressRoutes, rubricRoutes, lessonRoutes, digestRoutes, infoRoutes, kitRoutes]) app.use(r);
 
   app.use('/api', (req, res) => res.status(404).json({ error: tReq(req)('errors.api.notFound') }));
   app.use((req, res) => notFound(req, res));

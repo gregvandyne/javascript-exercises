@@ -403,7 +403,7 @@ test('the done card\'s buttons: Play full screen across the card, the rest in an
     assert.match(L.mainText, /Play full screen/);
     assert.ok(L.mainW >= L.actsW - 1, 'Play full screen is as wide as the card');
     assert.ok(L.mainH >= 44);
-    assert.deepEqual(L.btns.map(b => b.t.replace(/^\W+/u, '')).filter(t => t !== 'Start a live activity'), ['Change', 'Assign', 'Open in Studio'], 'Start a live activity (to the class\'s Hub) only where the game can be live');
+    assert.deepEqual(L.btns.map(b => b.t.replace(/^\W+/u, '')).filter(t => t !== 'Start a live activity'), ['Change', 'Assign', 'Open in Hub', 'Open in Studio'], 'Open in Hub in the grid (Host live is among its choices where the game can be live)');
     for (const b of L.btns) { assert.ok(b.h >= 44, `${b.t}: 44px tall`); assert.equal(b.cut, false, `${b.t}: not cut off`); }
     assert.ok(L.rows.every(r => r.length > 1) || L.btns.length === 1, `no button alone on a row: ${JSON.stringify(L.rows)}`);
     assert.equal(new Set(L.btns.map(b => b.w)).size, 1, 'equal widths');

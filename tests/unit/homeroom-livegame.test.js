@@ -74,7 +74,7 @@ test('Find lessons: Games, Live games, Teaching tools, then lessons; a live game
   assert.ok(at('games') > 0 && at('games') < at('live') && at('live') < at('tools') && at('tools') < at('lessons'), 'Games, Live games, Teaching tools, then lessons');
   assert.match(pg.text, /<h2 class="hr-cap">Activities<\/h2>/);
   assert.match(pg.text, /data-hrlive="\/live\?mode=board&amp;class=/, 'Brain Board hosts in the layer');
-  assert.match(pg.text, /data-csubj="typing"/); assert.doesNotMatch(pg.text, /data-csubj="code"/);
+  assert.match(pg.text, /data-subject="typing"/); assert.doesNotMatch(pg.text, /data-subject="code"/); assert.doesNotMatch(pg.text, /data-csubj=|data-cg[ >]/, 'no filter chips or grade menu: the search only');
   assert.match(pg.text, /data-cgroup="s-typing"/);
   assert.doesNotMatch(pg.text, /Lessons you build show here|Oomba lessons and tools/);
   assert.match(pg.text, /data-cselect/);

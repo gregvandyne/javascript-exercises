@@ -298,7 +298,7 @@ router.post('/api/figures/worksheets/:id/save-to-lesson', rateLimit('figures-ass
 router.post('/api/figures/worksheets/:id/items/:item/regen', rateLimit('figures-gen', 900, 3600e3), (req, res) => sendSheet(req, res, F.regenItem(req.user, req.params.id, req.params.item)));
 router.post('/api/figures/worksheets/:id/assign', rateLimit('figures-assign', 60, 3600e3), (req, res) => {
   const b = body(req);
-  const r = FS.assignWorksheet(req.user, req.params.id, b.classId, { opensAt: b.opensAt || null, dueAt: b.dueAt || null, showAnswers: b.showAnswers === true || b.showAnswers === 'on' || b.showAnswers === '1' });
+  const r = FS.assignWorksheet(req.user, req.params.id, b.classId, { opensAt: b.opensAt || null, dueAt: b.dueAt || null, showAnswers: b.showAnswers === true || b.showAnswers === 'on' || b.showAnswers === '1', students: Array.isArray(b.students) ? b.students.slice(0, 500).map(String) : [] });
   if (!r.ok) {
     if (ASSIGN_ERRORS.includes(r.code)) return res.status(400).json({ error: req.t(`figures.assign.errors.${r.code}`, { list: (r.questions || []).join(', ') }), code: r.code, ...(r.questions ? { questions: r.questions } : {}) });
     return fail(req, res, r.code === 'notFound' ? r : { code: 'notFound' });

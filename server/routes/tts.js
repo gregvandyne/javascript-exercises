@@ -14,6 +14,10 @@
 //                  fixed strings in that stored version (nothing filled in, nothing joined), in one fixed friendly role.
 //                  Every kind of game may also have the Oomba Kit's own spoken chrome read (tts-lines KIT_SPOKEN: the
 //                  how-to card's title, in that language, word for word from kit/src/strings.js).
+//                  Flashcards also sends card: { lib | set, i, side } (a ready-made set's id or a saved set's id, the card's
+//                  number, 't' or 'd'): the server reads that card's words itself (services/tts-flashcards.js: ours, or
+//                  a grown-up's saved set; never a student's or a child's own set), with its phonics notes left out, in
+//                  the narrator role. text must be those same words (only compared, never read); else 422 filtered.
 //     ctx 'live'   { sid, tok, i }  the live question i (only the one open now), by number: the server reads the
 //                  teacher's question and its answer choices, in the session's language. tok: the player's seat token or
 //                  the host/co-host token.
@@ -53,11 +57,13 @@ import { html, raw, jsonData } from '../views/html.js';
 import { page } from '../views/layout.js';
 import { allow, ipOf } from '../services/ratelimit.js';
 import * as tts from '../services/tts.js';
+import * as blob from '../services/blobstore.js';
 import * as V from '../services/tts-voices.js';
 import * as usage from '../services/tts-usage.js';
 import * as lines from '../services/tts-lines.js';
 import * as TG from '../services/tts-games.js';
 import * as BG from '../services/tts-built.js';
+import * as FC from '../services/tts-flashcards.js';
 import * as games from '../services/games.js';
 import { isOfficial } from '../services/classlive-access.js';
 import * as LS from '../services/classlive-sessions.js';
@@ -136,6 +142,15 @@ function resolve(req, b) {
     if (!locale || !tts.localeOn(locale)) return { error: [404, 'off'] };
     // Only the game's own words (never what a player typed), with the line's own role.
     if (listedGame(g)) {
+      // Flashcards: a card named by reference (services/tts-flashcards.js): the server reads that card's words, only from
+      // a ready-made set or a grown-up's saved set, with its phonics notes left out; the page's words must be the same
+      // (a set changed since, or a draft, is refused). Never the page's text.
+      if (b.card !== undefined && g.slug === FC.SLUG) {
+        const text = FC.cardText(g, b.card);
+        if (!text || !FC.same(b.text, text)) return { error: [422, 'filtered'] };
+        // A ready-made set's words are English (ours), read with the English voice whatever the page's language.
+        return { text, locale: b.card.lib !== undefined ? 'en' : locale, role: 'narrator', rate: V.rateBucket(b.rate) };
+      }
       const line = lines.allowedLine(g.slug, locale, b.text, b.role) || lines.kitChromeLine(g.slug, locale, b.text);
       if (!line) return { error: [422, 'filtered'] };
       return { text: line.text, locale, role: line.role, rate: V.rateBucket(b.rate) };
@@ -279,14 +294,14 @@ router.post('/api/tts', async (req, res) => {
 });
 
 // ---------------------------------------------------------------- GET /tts/<hash>.mp3
-router.get('/tts/:file', (req, res) => {
+router.get('/tts/:file', async (req, res) => {
   const m = /^([0-9a-f]{64})\.mp3$/.exec(req.params.file);
   const site = req.headers['sec-fetch-site'];
   if (site && site !== 'same-origin' && site !== 'none') return res.status(403).end();
-  const row = m && tts.cached(m[1]);
+  const row = m && await tts.cached(m[1]);
   if (!row) return res.status(404).end();
   res.set({ 'Cache-Control': 'private, max-age=2592000, immutable', 'X-Content-Type-Options': 'nosniff', 'Cross-Origin-Resource-Policy': 'same-origin' });
-  res.type('audio/mpeg').sendFile(tts.fileOf(m[1]), { dotfiles: 'deny', acceptRanges: true, cacheControl: false });
+  if (!(await blob.send(res.type('audio/mpeg'), tts.keyOf(m[1]), { dotfiles: 'deny', acceptRanges: true, cacheControl: false }))) res.status(404).end();   // services/blobstore.js
 });
 
 // ---------------------------------------------------------------- admin: /admin/voices
@@ -296,13 +311,13 @@ router.use('/api/admin/tts', requireAdmin);
 const usd = n => '$' + (+n || 0).toFixed(2);
 const mb = b => (b / 1048576).toFixed(1) + ' MB';
 const ttsLocaleList = () => LOCALES.map(l => l.code);
-router.get('/admin/voices', (req, res) => {
+router.get('/admin/voices', async (req, res) => {
   const on = tts.ttsEnabled(), s = V.load(), st = tts.cacheStats(), use = usage.todayUse(), b = aiBudget.status();
   const allowed = new Set(config.ttsLocales);
   const onNow = config.ttsLocales.filter(l => s.locales[l].on);
   // The game to warm: picked on the page (?warm=slug), Hero of Sunvale by default.
   const warmGame = lines.GAMES[req.query.warm] ? String(req.query.warm) : 'hero-of-sunvale', warmTitle = lines.GAMES[warmGame].title;
-  let est = null; try { est = lines.estimate([warmGame], onNow.length ? onNow : config.ttsLocales); delete est.list; } catch { est = null; }
+  let est = null; try { est = await lines.estimate([warmGame], onNow.length ? onNow : config.ttsLocales); delete est.list; } catch { est = null; }
   const locales = LOCALES.filter(l => ttsLocaleList().includes(l.code));
   const games_ = TG.list(), silent = TG.silentWhy();
   const body = html`

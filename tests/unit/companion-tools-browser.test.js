@@ -232,3 +232,45 @@ test('the tool pages\' AI buttons open the chat with the card: the board\'s Draf
   assert.deepEqual(errors, []);
   await ctx.close();
 });
+
+// The staging recheck: a done card whose board or worksheet was deleted since kept asking for it (GET
+// /api/companion/tools/item/<kind>/<id>, 404) every poll. Now the first 404 is the last: the card says it was deleted, its
+// buttons off. Any other failure is asked again later, each time twice as long, never every 1.5 s.
+test('a done card whose board or worksheet was deleted: one 404, then "This was deleted." and no more asking; other errors back off', { skip, timeout: 240000 }, async () => {
+  const { t } = teacherNow();
+  const { ctx, page, errors } = await pageFor({ width: 1280, height: 800 }, 'light', t);
+  await page.goto(`${BASE}/teach`);
+  await openChat(page);
+  await makeOne(page, 'board', 'gone', { words: 'Make a place value board for grade 2', picks: [['count', '4']] });
+  await makeOne(page, 'sheet', 'gone', { words: 'a worksheet on area of rectangles', picks: [['grade', '4'], ['count', '4'], ['units', 'cm']] });
+  const board = M.listRecent(t)[0], sheet = F.listWorksheets(t)[0];
+  assert.ok(M.deleteBoard(t, board.id).ok && F.deleteWorksheet(t, sheet.id).ok);
+  const asked = { board: 0, sheet: 0 };
+  page.on('request', r => { const m = /\/api\/companion\/tools\/item\/(board|sheet)\/([^/?]+)/.exec(r.url()); if (m && (m[2] === board.id || m[2] === sheet.id)) asked[m[1]]++; });
+  await page.reload();
+  await openChat(page);
+  await page.waitForFunction(() => document.querySelectorAll('.mk-gone').length === 2, null, { timeout: 20000 });
+  await page.waitForTimeout(8000);   // (about 5 polls)
+  assert.deepEqual(asked, { board: 1, sheet: 1 }, 'each asked once, never again after its 404');
+  for (const [kind, id] of [['board', board.id], ['sheet', sheet.id]]) {
+    const card = page.locator(`.mk-gone[data-mk-gone="${kind}:${id}"]`);
+    assert.match(await card.textContent(), /This was deleted\./);
+    assert.equal(await card.locator('[data-mk-open], a[href]').count(), 0, `${kind}: no Open link`);
+    const btns = await card.locator('button').evaluateAll(bs => bs.map(b => b.disabled));
+    assert.ok(btns.length >= 4 && btns.every(Boolean), `${kind}: its buttons all off (${btns})`);
+    assert.equal(await card.locator('.mk-pv-wait').count(), 0, `${kind}: no preview waiting forever`);
+  }
+  await show(page, '.mk-gone'); await shot(page, 'deleted-cards');
+  // another failure (the server busy): asked again later, each time later still, not every tick
+  await makeOne(page, 'sheet', 'busy', { words: 'a worksheet on area of rectangles', picks: [['grade', '4'], ['count', '4'], ['units', 'cm']] });
+  const busy = F.listWorksheets(t)[0];
+  let tries = 0;
+  await page.route(`**/api/companion/tools/item/sheet/${busy.id}`, route => { tries++; return route.fulfill({ status: 500, contentType: 'application/json', body: '{"error":"Something went wrong"}' }); });
+  await page.reload();
+  await openChat(page);
+  await page.waitForTimeout(10000);
+  assert.ok(tries >= 1 && tries <= 3, `asked again with growing gaps, not every 1.5 s (${tries} in 10 s)`);
+  assert.equal(await page.locator(`.mk-gone[data-mk-gone="sheet:${busy.id}"]`).count(), 0, 'a failure that is not a 404 is not called deleted');
+  assert.deepEqual(errors, []);
+  await ctx.close();
+});

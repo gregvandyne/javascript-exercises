@@ -1404,7 +1404,7 @@ var I18N = {
       var sec = el('section', 'cw-clues'); head(sec, dir === 'a' ? '➡️' : '⬇️', t(dir === 'a' ? 'across' : 'down'), dir === 'a' ? 'time' : 'join', 'h3');
       var ol = el('ol');
       es.forEach(function (e) {
-        var b = btn('cw-cl', '', function () { var sq = firstOpen(e); select(sq, e.dir); inp.focus({ preventScroll: true }); });
+        var b = btn('cw-cl', '', function () { var sq = C.squares(e)[0]; select(sq, e.dir); inp.focus({ preventScroll: true }); });
         b.id = 'cw-cl-' + e.num + e.dir; b.dir = 'auto';
         b.appendChild(el('b', '', String(e.num))); b.appendChild(el('span', '', P.w[e.i][1] + ' (' + C.letters(P.w[e.i][0]).length + ')'));
         var li = el('li'); li.appendChild(b); ol.appendChild(li);
@@ -1426,7 +1426,6 @@ var I18N = {
     return null;
   }
   function cur() { return S.sel ? (entryAt(S.sel, S.dir) || entryAt(S.sel, S.dir === 'a' ? 'd' : 'a')) : null; }
-  function firstOpen(e) { var sq = C.squares(e); for (var j = 0; j < sq.length; j++) if (!S.v[sq[j][0] + ',' + sq[j][1]]) return sq[j]; return sq[0]; }
   function select(rc, dir) { S.sel = rc; if (dir && entryAt(rc, dir)) S.dir = dir; else if (!entryAt(rc, S.dir)) S.dir = S.dir === 'a' ? 'd' : 'a'; refresh(); }
   function flip() { var o = S.dir === 'a' ? 'd' : 'a'; if (entryAt(S.sel, o)) { S.dir = o; sfx('select', { volume: 0.3 }); refresh(); } }
   function refresh() {
@@ -1462,12 +1461,15 @@ var I18N = {
     for (var j = 0; j < sq.length; j++) if (sq[j][0] === S.sel[0] && sq[j][1] === S.sel[1]) at = j;
     var nx = at + d;
     if (nx >= 0 && nx < sq.length) { S.sel = sq[nx]; return; }
-    if (d > 0) { var es = S.L.entries, k = es.indexOf(e), nextE = null; for (var m = 1; m <= es.length; m++) { var c2 = es[(k + m) % es.length]; if (!doneEntry(c2)) { nextE = c2; break; } } if (nextE) { S.sel = firstOpen(nextE); S.dir = nextE.dir; } }
+    if (d > 0) { var es = S.L.entries, k = es.indexOf(e), nextE = null; for (var m = 1; m <= es.length; m++) { var c2 = es[(k + m) % es.length]; if (!doneEntry(c2)) { nextE = c2; break; } } if (nextE) { S.sel = C.squares(nextE)[0]; S.dir = nextE.dir; } }
   }
   function put(ch) {
     if (!S.sel || S.screen !== 'play') return;
     var k = S.sel[0] + ',' + S.sel[1];
     if (S.hinted[k]) { step(1); refresh(); return; }
+    // The square already holds the letter being typed (a shared letter from a crossing word): it is already right,
+    // so just move on instead of placing it again one square late.
+    if (S.v[k] && C.fold(S.v[k]) === C.fold(ch)) { step(1); refresh(); return; }
     S.v[k] = ch; delete S.wrong[k];
     sfx('pop', { volume: 0.35 });
     step(1); refresh(); saveProgress(); afterMove();
@@ -1501,7 +1503,7 @@ var I18N = {
     if (k === 'Enter' || k === 'Tab') {
       e.preventDefault();
       var es = S.L.entries, i = es.indexOf(cur()), n = es[(i + (e.shiftKey ? es.length - 1 : 1)) % es.length];
-      select(firstOpen(n), n.dir); return;
+      select(C.squares(n)[0], n.dir); return;
     }
     if (k === ' ') { e.preventDefault(); flip(); }
   }

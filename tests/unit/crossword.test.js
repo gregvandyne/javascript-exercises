@@ -494,6 +494,51 @@ test('student: a link opens the set; typing, Check, Hint, the win and one game-o
   } finally { await g.ctx.close(); }
 });
 
+test('student: typing a word through its clue lands its letters in its own squares, even when the first square is already filled', { skip, timeout: 180_000 }, async () => {
+  const g = await open({ canAssign: false, clues: false, make: false });
+  try {
+    await g.start('home');
+    await g.frame.click('#cw-sample');
+    await g.until(() => window.__brbTest.cwState().screen === 'play');
+    let s = await g.state();
+    const readGrid = () => g.frame.evaluate(() => {
+      const m = {};
+      document.querySelectorAll('.cw-cell[data-rc]').forEach(c => { m[c.dataset.rc] = (c.querySelector('.cw-l') || {}).textContent || ''; });
+      return m;
+    });
+    const wordAt = (e, grid) => {
+      let out = '';
+      for (let j = 0; j < e.letters.length; j++) out += grid[(e.r + (e.dir === 'd' ? j : 0)) + ',' + (e.c + (e.dir === 'a' ? j : 0))] || '';
+      return out;
+    };
+    const across1 = s.answers.find(e => e.num === 1 && e.dir === 'a');
+    const down2 = s.answers.find(e => e.num === 2 && e.dir === 'd');
+    assert.ok(across1 && down2, 'the sample has a 1 Across and a 2 Down');
+    assert.equal(across1.letters.toLowerCase(), 'planet');
+    assert.equal(down2.letters.toLowerCase(), 'astronaut');
+    // 2 Down shares its first square with 1 Across, so after 1 Across that square is already filled.
+    await g.frame.click(`#cw-cl-${across1.num}${across1.dir}`);
+    await g.frame.locator('#cw-type').pressSequentially('planet', { delay: 5 });
+    // Type 2 Down through its clue: its letters must land in its own squares, with nothing spilling into the next word.
+    await g.frame.click(`#cw-cl-${down2.num}${down2.dir}`);
+    await g.frame.locator('#cw-type').pressSequentially('astronaut', { delay: 5 });
+    let grid = await readGrid();
+    assert.equal(wordAt(down2, grid), 'ASTRONAUT', '2 Down spells ASTRONAUT after typing it through its clue');
+    const down3 = s.answers.find(e => e.num === 3 && e.dir === 'd');
+    if (down3) assert.equal(grid[down3.r + ',' + down3.c] || '', '', 'nothing spilled into 3 Down\'s first square');
+    // The whole sample is finishable through the clues alone.
+    for (const e of s.answers) {
+      if (e === across1 || e === down2) continue;
+      await g.frame.click(`#cw-cl-${e.num}${e.dir}`);
+      await g.frame.locator('#cw-type').pressSequentially(e.letters.toLowerCase(), { delay: 5 });
+    }
+    await g.until(() => window.__brbTest.cwState().screen === 'won');
+    await g.until(() => document.querySelector('#cw-solved'), null, 10_000);
+    assert.match(await g.frame.textContent('#cw-solved'), /Crossword solved!/);
+    assert.deepEqual(g.errors, []); assert.deepEqual(g.outside, []);
+  } finally { await g.ctx.close(); }
+});
+
 test('a class code finds the set; a wrong code says so; phone width with no sideways scroll; Hebrew right to left', { skip, timeout: 180_000 }, async () => {
   const items = G.cleanCrossItems([{ t: 'Pets', w: [['rabbit', 'long ears'], ['turtle', 'a shell'], ['parrot', 'it can talk'], ['hamster', 'small, in a cage']], r: 2, h: false }]);
   const g = await open({ width: 390, height: 844, set: null, canAssign: false, clues: false, make: false });

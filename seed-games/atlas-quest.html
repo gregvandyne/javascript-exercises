@@ -2057,7 +2057,7 @@ function answer(ok, wrongCc) {
       : tr('Not quite: that was {name}.', { name: w.name });
   }
   if (q.why && (ok || !q.tour)) $('#qFeed').appendChild(el('div', 'aq-why', `${ICON(q.whyIcon || CATS[q.cat].icon)}<span>${q.whyLead ? `<b>${esc(q.whyLead)}</b> ` : ''}${esc(q.why)}</span>`));
-  save(); hintRing.visible = false;
+  save(); hintRing.visible = false; renderLit();
   for (const k in MARK) if (MARK[k] === 'reg' || MARK[k] === 'near') delete MARK[k];
   if (c) {
     MARK[c.cc] = ok ? 'got' : 'hot'; drawMap();
@@ -2319,6 +2319,7 @@ function ownBox(box, q) {
 /** The results card (in the panel beside the globe). -> a Promise of 'again' | 'next' | 'home'. */
 function showResults(o) {
   return new Promise(res => {
+    renderLit();   // the results screen shows the round's found countries, not just mastered ones
     const c = panel('results', 'show'); whead(c, '🏁', o.title, 'show');
     c.classList.add('cw-done-card');
     if (o.sub) c.appendChild(h('p', 'cw-sub', o.sub));
@@ -2511,7 +2512,7 @@ function answerSub(ok, wrongCc) {
     const w = wrongCc && PBY[wrongCc];
     fb.textContent = !w || w === p ? tr('Not quite. Here is the answer.') : q.kind === 'scap' ? tw('sCapNo', { city: w.capital, name: w.name }) : q.kind === 'sabbr' ? tw('sAbbrNo', { code: w.postal, name: w.name }) : tw('sWas', { name: w.name });
   }
-  save(); if (FL.ring) { FL.ring.remove(); FL.ring = null; }
+  save(); renderLit(); if (FL.ring) { FL.ring.remove(); FL.ring = null; }
   for (const k in FL.marks) if (FL.marks[k] === 'reg') delete FL.marks[k];
   FL.marks[p.cc] = ok ? 'got' : 'hot'; paintFlat();
   flatLabel(p.cc, p.name, ok ? 'good' : 'hot', 0);
@@ -2578,7 +2579,10 @@ MODES.set = { name: 'Quiz', n: 0, g: 'class' };
 // a map of states or provinces: four games each (us-find, us-name, us-caps, us-abbr; the same for ca)
 const SUB_KINDS = [['find', '👆', 'time'], ['name', '🏷️', 'show'], ['caps', '🏛️', 'check'], ['abbr', '🔤', 'join']];
 for (const m of SUBS) for (const [k, emo, g] of SUB_KINDS) MODES[`${m}-${k}`] = { name: tw('m_s' + k), about: tw('a_s' + k), sub: m, sk: k, n: 10, g, emo };
-function renderLit() { const p = $('#litPill'); p.textContent = `🚩 ${num(litCount())} / ${num(COUNTRIES.length)}`; p.setAttribute('aria-label', tr('{n} of {all} countries lit up', { n: litCount(), all: COUNTRIES.length })); p.title = p.getAttribute('aria-label'); }
+function renderLit() { const p = $('#litPill'); const n = litCount() + foundNow(); p.textContent = `🚩 ${num(n)} / ${num(COUNTRIES.length)}`; p.setAttribute('aria-label', tr('{n} of {all} countries lit up', { n, all: COUNTRIES.length })); p.title = p.getAttribute('aria-label'); }
+/** Countries found in this round but not lit by mastery yet: the globe lights a found country with its flag at once,
+// while lighting up by mastery takes 3 correct answers, so the counter counts both and moves during a round. */
+const foundNow = () => game ? [...game.got].filter(cc => !isLit(cc)).length : 0;
 function chipRow(items, on, fn, label) {
   const r = h('div', 'aq-chips'); r.setAttribute('role', 'group'); if (label) r.setAttribute('aria-label', label);
   for (const [id, text] of items) { const b = btn('aq-chip', text, () => fn(id)); b.dataset.id = id; b.setAttribute('aria-pressed', String(on === id)); r.appendChild(b); }

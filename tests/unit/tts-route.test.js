@@ -12,6 +12,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 const { TTS_ALL_LOCALES } = await import('../../server/config.js');
 const tts = await import('../../server/services/tts.js');
+const { onDisk } = await import('./_disk.js');
 const V = await import('../../server/services/tts-voices.js');
 const lines = await import('../../server/services/tts-lines.js');
 const SETS = await import('../../server/services/classlive-sets.js');
@@ -333,7 +334,7 @@ test('admin: /admin/voices and its APIs are admin-only; samples play in any lang
   // The admin page shows the estimate (nothing left to make for en).
   assert.match((await call('/admin/voices', { user: boss })).text, /0 still to make/);
   // Files exist for every row.
-  for (const r of q.all('SELECT hash FROM tts_cache')) assert.ok(fs.existsSync(tts.fileOf(r.hash)));
+  for (const r of q.all('SELECT hash FROM tts_cache')) assert.ok(fs.existsSync(onDisk(tts.keyOf(r.hash))));
 });
 
 test('warm-up: one run at a time; it stops at the daily characters', async () => {

@@ -44,11 +44,11 @@ import { siteHost } from '../site.js';
 import * as games from '../services/games.js';
 import * as seo from '../seo.js';
 import { howFiles, howTour } from '../views/how.js';
-import { lpPage, lpHeader, lpFooter, ctaButton, ARROW } from '../views/lp-shell.js';
+import { lpPage, lpHeader, lpFooter, ctaButton, teacherCta, ARROW } from '../views/lp-shell.js';
 import * as OT from '../standards/official-tags.js';
 import { normId as stdNorm } from '../standards/ccss.js';
 import { codeChips, attribution as stdNotice } from '../views/standards.js';
-import { HUBS, hubBySlug, LEARNING, TEACHER_GAMES, HUB_FAQ, TEACHER_FAQ, HOME_TIPS, AGES, gradeBand, SUBJECTS, SHELF_INFO, shelfGrades, TWO_PLAYER } from '../learn.js';
+import { HUBS, hubBySlug, LEARNING, TEACHER_GAMES, HUB_FAQ, TEACHER_FAQ, HOME_TIPS, AGES, gradeBand, SUBJECTS, SHELF_INFO, shelfGrades, TWO_PLAYER, TOOL_PAGES } from '../learn.js';
 import { teacherLoop } from '../views/teacher-loop.js';
 import { shotScheme, themedPicture } from '../views/shot.js';
 import { books } from '../services/library.js';
@@ -624,6 +624,108 @@ router.get('/teachers/live', (req, res, next) => {
     },
   });
 });
+
+// ---------------------------------------------------------------------------------------------------- /teachers/<tool>
+// Public pages for three teaching tools (docs/decisions.md "Public pages for the Manipulatives, Figures and the Class
+// screen (1 Dec 2026)"; learn.js TOOL_PAGES): what the tool does for a teacher, in the teacher site's design, indexable
+// in every language that has its words. The tools stay at their own addresses for the signed-in (/manipulatives,
+// /figures, a class's /class/<id>/dashboard): a signed-out visitor there still gets the sign-in page or the 404, never
+// indexed. These pages only link to them for someone who can already open them; everyone else gets the sign-up and
+// Sign in. No prices and no "free" in a heading or a button (prices are on /plans only).
+// Each page: the hero (its main screen), three features, a second screen (with a student's phone where there is one,
+// and the tool's one-minute video), how it works, who can use it, the questions, the other tools' pages, the last call.
+const TOOL_PAGE_SHOTS = {
+  manipulatives: { hero: () => how('tools-board'), alt: 'teachers.tools.board.alt', second: () => how('tools-live'), alt2: 'teachers.tools.room.alt', phone: 'tools-student',
+    video: 'manipulatives', staff: '/manipulatives', open: 'teachers.tools.board.open', can: u => !!freeToolAccess(u, config.manipulatives) },
+  figures: { hero: () => shot('tool-figures'), alt: 'landing.tools.figures.alt', second: () => how('tools-figures'), alt2: 'teachers.figuresPage.alt2',
+    video: 'figures', staff: '/figures', open: 'myLibrary.empty.worksheetsGo', can: u => !!freeToolAccess(u, config.figures), vars: () => ({ count: FIGURE_KINDS.length }) },
+  'class-screen': { hero: () => how('dash-teacher'), alt: 'teachers.tools.dash.alt', second: () => how('dash-layout-math'), alt2: 'teachers.screenPage.alt2', phone: 'dash-student',
+    video: 'dashboard', staff: '/teach', open: 'teachers.tools.dash.open', can: u => isSchoolStaff(u) },
+};
+/** A student's phone beside a screen (public/img/how/<slug>-p-390.webp), decoration: the screen's alt says what it shows. */
+const phoneShot = (req, slug) => (fs.existsSync(new URL(`${slug}-p-390.webp`, HOW_DIR)) ? html`<div class="lp-phone lp-phone-b">${raw(themedPicture({ scheme: shotScheme(req),
+  img: { src: `/img/how/${slug}-p-390.webp`, srcset: `/img/how/${slug}-p-390.webp 390w, /img/how/${slug}-p-780.webp 780w`, sizes: '(min-width: 700px) 150px, 132px', width: 390, height: 844, alt: '', lazy: true, type: 'image/webp',
+    dark: fs.existsSync(new URL(`${slug}-dark-p-390.webp`, HOW_DIR)) ? { srcset: `/img/how/${slug}-dark-p-390.webp 390w, /img/how/${slug}-dark-p-780.webp 780w` } : null } }))}</div>` : '');
+/** The page's own call to action: the teacher site's way in (trial or sign-up, views/lp-shell.js teacherCta) under
+ *  words without "free", and Sign in; for someone who can already open the tool, the tool. */
+function toolPageCtas(req, def, { onInk = false } = {}) {
+  const t = req.t, u = req.user;
+  if (u && !u.is_guest && def.can(u)) return html`<a class="lp-btn lp-btn-primary lp-btn-big" href="${def.staff}">${t(def.open)} ${ARROW}</a>`;
+  if (!signedOut(u)) return '';
+  const c = teacherCta(req);
+  return html`<a class="lp-btn ${onInk ? 'lp-btn-spark' : 'lp-btn-primary'} lp-btn-big" href="${c.href}" data-cta="${c.cta}">${t('teachers.toolPages.start')} ${ARROW}</a>
+    <a class="lp-btn ${onInk ? 'lp-btn-onink' : 'lp-btn-ghost'} lp-btn-big" href="/login">${t('landing.nav.signIn')}</a>`;
+}
+function toolPage(req, res, next, page) {
+  if (page.flag && !config[page.flag]) return next();
+  const t = req.t, def = TOOL_PAGE_SHOTS[page.slug], k = `teachers.${page.key}`, vars = def.vars ? def.vars() : {};
+  const path = `/teachers/${page.slug}`;
+  const hero = def.hero(), second = def.second();
+  const pic = (p, altKey, sizes, lazy) => (p.ok() ? html`<div class="lp-shot">${toolPic(req, { pic: p }, sizes, { alt: t(altKey), lazy })}</div>` : '');
+  const ctas = toolPageCtas(req, def);
+  const heroSec = html`<section class="lp-hero lp-dots" aria-labelledby="lp-h1"><div class="lp-wrap">
+    <div class="lp-hero-copy">
+      ${kickerEl(t, `${k}.kicker`)}
+      ${el(t, 'h1', `${k}.h1`, vars, ' id="lp-h1" class="lp-h1"')}
+      ${el(t, 'p', `${k}.lead`, vars, ' class="lp-lead"')}
+      ${ctas ? html`<div class="lp-ctas">${ctas}</div>` : ''}
+    </div>
+    <figure class="lp-devices lp-tp-hero">${pic(hero, def.alt, '(min-width: 1040px) 1000px, 92vw', false)}</figure>
+  </div></section>`;
+  const feature = (n, i) => html`<article class="lp-card lp-tool lp-noshot lp-s2" style="--edge:${EDGES[i % EDGES.length]}"><div class="lp-tx">
+    ${el(t, 'h3', `${k}.f${n}h`, vars)}${el(t, 'p', `${k}.f${n}p`, vars)}</div></article>`;
+  const features = html`<section class="lp-sec" id="features" aria-labelledby="features-h"><div class="lp-wrap">
+    <header class="lp-head">${el(t, 'h2', `${k}.fh`, vars, ' id="features-h"')}${el(t, 'p', 'teachers.toolPages.shots', {}, ' class="lp-sub"')}</header>
+    <div class="lp-tools">${[1, 2, 3].map(feature)}</div>
+  </div></section>`;
+  const video = videoReady(def.video);
+  const secondSec = second.ok() ? html`<section class="lp-sec lp-alt" id="screens" aria-labelledby="screens-h"><div class="lp-wrap">
+    <header class="lp-head lp-c">${el(t, 'h2', `${k}.cap`, vars, ' id="screens-h"')}</header>
+    <figure class="lp-devices">
+      <div class="lp-devices-in${def.phone ? ' lp-devices-one' : ' lp-tp-solo'}">
+        ${pic(second, def.alt2, '(min-width: 1040px) 820px, (min-width: 700px) 78vw, 92vw', true)}
+        ${def.phone ? phoneShot(req, def.phone) : ''}
+      </div>
+      ${video ? html`<figcaption>${videoLink(t, def.video, html`<i aria-hidden="true"></i><span${fb(t, 'teachers.tools.watch')}>${t('teachers.tools.watch')}</span>`, 'lp-playbtn', t('teachers.tools.watch'))}</figcaption>${videoDialog(t)}` : ''}
+    </figure>
+  </div></section>` : '';
+  const steps = html`<section class="lp-sec" id="how-it-works" aria-labelledby="steps-h"><div class="lp-wrap lp-narrow">
+    <header class="lp-head lp-c">${el(t, 'h2', 'teachers.toolPages.steps', {}, ' id="steps-h"')}</header>
+    <ol class="lp-tp-steps">${[1, 2, 3].map(n => html`<li class="lp-card"><span class="lp-tp-n" aria-hidden="true">${n}</span>${el(t, 'p', `${k}.s${n}`, vars)}</li>`)}</ol>
+    ${el(t, 'p', `${k}.who`, vars, ' class="lp-small lp-center lp-tp-who"')}
+  </div></section>`;
+  const faq = faqBlock(req, [1, 2, 3].map(n => [`${k}.q${n}`, `${k}.a${n}`]), 'teachers.toolPages.faq', vars, { lp: true });
+  const others = TOOL_PAGES.filter(p => p !== page && (!p.flag || config[p.flag]));
+  const more = html`<section class="lp-sec" id="more-tools" aria-labelledby="more-tools-h"><div class="lp-wrap">
+    <header class="lp-head lp-c lp-head-sm">${el(t, 'h2', 'teachers.toolPages.more', {}, ' id="more-tools-h"')}</header>
+    <ul class="lp-tp-more">${others.map(p => html`<li><a class="lp-card" href="${lp(req, `/teachers/${p.slug}`)}">${ico(p.icon, { size: 28, lazy: true })}<span class="lp-tp-name"${fb(t, `teachers.toolPages.${p.name}`)}>${t(`teachers.toolPages.${p.name}`)}</span>${ARROW}</a></li>`)}
+      <li><a class="lp-card" href="${lp(req, '/teachers')}">${ico('🍎', { size: 28, lazy: true })}<span class="lp-tp-name"${fb(t, 'teachers.toolPages.all')}>${t('teachers.toolPages.all')}</span>${ARROW}</a></li></ul>
+  </div></section>`;
+  const endCtas = toolPageCtas(req, def, { onInk: true });
+  const end = html`<section class="lp-final lp-start" id="start" aria-labelledby="start-h">
+    ${el(t, 'h2', `${k}.endh`, vars, ' id="start-h"')}${el(t, 'p', `${k}.endp`, vars)}
+    ${endCtas ? html`<div class="lp-ctas">${endCtas}</div>` : ''}
+  </section>`;
+  const main = html`${heroSec}${features}${secondSec}${steps}${faq.markup}${more}${end}`;
+  const title = t(`${k}.title`, vars), description = t(`${k}.description`, vars);
+  const crumbs = [[t('nav.home'), '/'], [t('nav.teachers'), '/teachers'], [t(`teachers.toolPages.${page.name}`), path]];
+  const url = seo.abs(req, lp(req, path));
+  teacherSite(req, res, {
+    path, langKey: `${k}.h1`, title, description, main,
+    here: { faq: '#faq' },
+    seo: {
+      // Its own share picture (scripts/og-images.js teachers-<slug>.jpg) when it has been made, else /teachers'.
+      index: true, path, langs: seo.langsWithKey(`${k}.h1`), image: fsOg(`teachers-${page.slug}`) ? `/og/teachers-${page.slug}.jpg` : '/og/teachers.jpg', imageAlt: title,
+      jsonld: [seo.graph([
+        { '@type': 'WebPage', '@id': url, url, name: title, description, inLanguage: req.locale, isPartOf: { '@id': seo.abs(req, '/#website') }, publisher: { '@id': seo.orgId(req) },
+          audience: { '@type': 'EducationalAudience', educationalRole: 'teacher' }, ...(hero.ok() ? { primaryImageOfPage: seo.abs(req, hero.src) } : {}) },
+        // No SoftwareApplication: without a rating or an offer Google reports it as invalid (docs/decisions.md "Search engines").
+        faq.ld, seo.breadcrumbLd(req, crumbs), seo.organizationLd(req), seo.websiteLd(req, req.locale),
+      ])],
+    },
+  });
+}
+for (const page of TOOL_PAGES) router.get(`/teachers/${page.slug}`, (req, res, next) => toolPage(req, res, next, page));
 
 // ---------------------------------------------------------------------------------------------------- /learn/<hub>
 /** Sum Racer's tracks (the math page). */

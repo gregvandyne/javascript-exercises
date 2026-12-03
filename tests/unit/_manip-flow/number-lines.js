@@ -1,7 +1,7 @@
 // Number Lines in the run-through (tests/unit/manip-task-flow-browser.test.js): the variation's solution built with real
 // taps on the line. In Points a tap puts a dot where it lands (the line snaps it to the nearest tick); in Jumps the first
 // tap picks the start and each next tap lands a jump. The switch is the line's own Points / Jumps buttons.
-import { wait } from './common.js';
+import { wait, tapIn } from './common.js';
 
 const lines = b => b.objects.filter(o => o.k === 'number-lines');
 const same = (a, b) => Math.abs(a - b) < 2e-3;
@@ -9,10 +9,9 @@ const same = (a, b) => Math.abs(a - b) < 2e-3;
  *  860), on the line (y 110 in the svg's viewBox). */
 async function tap(ui, oid, v) {
   const svg = ui.scope.locator(`.mp-obj[data-oid="${oid}"] svg.mp-nl`);
-  const r = await svg.boundingBox(), min = Number(await svg.getAttribute('data-min')), max = Number(await svg.getAttribute('data-max'));
+  const min = Number(await svg.getAttribute('data-min')), max = Number(await svg.getAttribute('data-max'));
   const vb = (await svg.getAttribute('viewBox')).split(' ').map(Number);
-  const x = r.x + ((30 + ((v - min) / (max - min)) * 800) / 860) * r.width, y = r.y + ((110 - vb[1]) / vb[3]) * r.height;
-  await ui.page.mouse.click(x, y); await wait(ui, 90);
+  await tapIn(ui, svg, (30 + ((v - min) / (max - min)) * 800) / 860, (110 - vb[1]) / vb[3]); await wait(ui, 90);
 }
 const mode = async (ui, oid, m) => { const b = ui.scope.locator(`.mp-obj[data-oid="${oid}"] [data-act="nlmode"][data-m="${m}"]`); if (await b.getAttribute('aria-pressed') !== 'true') { await b.click(); await wait(ui, 120); } };
 export async function build(ui, v) {

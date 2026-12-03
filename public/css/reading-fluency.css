@@ -1,0 +1,120 @@
+/* Reading fluency (/teach/reading-fluency, server/routes/reading-fluency.js, public/js/reading-fluency.js): setup, the
+   passage editor, the student's full-screen Start / Recording / Done, the review with tappable words, and the charts.
+   Site tokens only (app.css), so light and dark come with them. */
+.rf-head{display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+.rf-head>div:first-child{flex:1 1 320px;min-width:0}
+.rf-head h1{margin:0}
+.rf-lead{margin:6px 0 0;color:var(--text-2)}
+.rf-scale{min-width:200px;margin:0}
+.rf-scale .small{display:block;margin-top:4px}
+.rf-app>section{margin-bottom:20px}
+.rf-pickers{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+@media (max-width:760px){.rf-pickers{grid-template-columns:1fr}}
+.rf-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-top:8px}
+.rf-passage-card{border:1px solid var(--line);border-radius:var(--r-sm);padding:12px;margin:12px 0;background:var(--card-2)}
+.rf-passage-card p{margin:0 0 4px}
+.rf-model{margin-top:12px}
+.rf-model[data-state="failed"]{color:var(--danger)}
+#rf-go{min-height:52px;font-size:1.1rem;padding-inline:24px}
+
+.rf-drop{border:2px dashed var(--line);border-radius:var(--r);padding:16px;text-align:center;margin-bottom:8px}
+.rf-drop p{margin:0 0 8px;color:var(--text-2)}
+.rf-over .rf-drop{border-color:var(--accent-line);background:var(--accent-soft)}
+.rf-text{width:100%;font-size:1rem;line-height:1.5;min-height:200px}
+.rf-remove{margin-inline-start:auto}
+
+/* the student's screens: the whole window, nothing else in reach (the page sets inert on the rest) */
+.rf-stage{position:fixed;inset:0;z-index:10000;background:var(--card);color:var(--text);display:flex;align-items:center;justify-content:center;padding:24px 16px;overflow:auto}
+.rf-card{max-width:560px;width:100%;text-align:center;display:flex;flex-direction:column;align-items:center;gap:16px}
+.rf-card p{margin:0;font-size:1.15rem}
+.rf-big{font-size:2rem!important;font-weight:800;line-height:1.2}
+.rf-say{font-size:1.3rem!important;font-weight:700;color:var(--text-2)}
+.rf-huge{min-width:220px;min-height:96px;font-size:1.8rem;border-radius:48px}
+.rf-teacher-link{background:none;border:0;color:var(--link);text-decoration:underline;font:inherit;font-size:.95rem;cursor:pointer;padding:12px;min-height:44px}
+.rf-dot{display:inline-block;width:.6em;height:.6em;border-radius:50%;background:var(--danger);vertical-align:middle;animation:rf-pulse 1.2s ease-in-out infinite}
+@keyframes rf-pulse{50%{opacity:.3}}
+@media (prefers-reduced-motion:reduce){.rf-dot{animation:none}}
+.rf-meter{width:240px;height:12px;border-radius:6px;background:var(--card-2);border:1px solid var(--line);overflow:hidden}
+.rf-meter span{display:block;height:100%;width:calc(var(--lv,0) * 100%);background:var(--accent-line);transition:width .08s linear}
+.rf-time{font-variant-numeric:tabular-nums;color:var(--text-2)}
+/* reading: the passage on the screen, big and calm; the stage scrolls from the top and Done stays at the bottom */
+.rf-stage:has(.rf-recording){align-items:flex-start}
+.rf-recording{max-width:760px;gap:12px;min-height:100%}
+.rf-rec-bar{display:flex;align-items:center;justify-content:center;gap:14px;flex-wrap:wrap}
+.rf-rec-title{font-weight:800;font-size:1.2rem!important;display:flex;align-items:center;gap:8px}
+.rf-recording .rf-meter{width:120px}
+.rf-read-title{margin:4px 0 0;font-size:1.6rem}
+.rf-read{text-align:start;width:100%;font-size:clamp(1.35rem,2.6vw + .6rem,2rem);line-height:1.7;letter-spacing:.01em;flex:1}
+.rf-read p{font-size:inherit!important;margin:0 0 .8em}
+.rf-done{position:sticky;bottom:8px;box-shadow:0 6px 18px rgba(0,0,0,.12)}
+
+/* the review */
+.rf-tiles{list-style:none;padding:0;margin:12px 0;display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:10px}
+.rf-tile{border:1px solid var(--line);border-radius:var(--r-sm);padding:10px 12px;display:flex;flex-direction:column;gap:2px;background:var(--card-2)}
+.rf-tile-v{font-size:1.7rem;font-weight:800;line-height:1.1}
+.rf-tile-l{font-weight:700;color:var(--text-2)}
+.rf-levels{margin:12px 0}
+.rf-levels p{margin:0 0 4px}
+.rf-level-v{font-size:1.25rem;font-weight:800}
+.rf-note{border-inline-start:4px solid var(--accent-line);padding:8px 12px;margin:12px 0;background:var(--accent-soft);border-radius:var(--r-sm)}
+.rf-note p{margin:4px 0 0}
+.rf-words{line-height:2.4;font-size:1.1rem;margin:8px 0}
+.rf-w{font:inherit;color:inherit;background:none;border:1px solid transparent;border-radius:6px;padding:2px 4px;min-height:36px;cursor:pointer}
+.rf-w:hover{background:var(--hover)}
+.rf-w.rf-e{border-color:var(--danger);text-decoration:line-through;text-decoration-color:var(--danger)}
+.rf-w.rf-sc{border-color:var(--accent-line);border-style:dashed}
+.rf-w.rf-unread{color:var(--muted)}
+.rf-legend .rf-w{cursor:default;min-height:0}
+.rf-heard{margin:12px 0}
+.rf-actions .btn-danger{margin-inline-start:auto}
+
+/* the charts (as the admin sparklines) */
+.rf-charts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:12px}
+@media (max-width:700px){.rf-charts{grid-template-columns:1fr}}
+.rf-chart{margin:0;padding:12px}
+.rf-chart figcaption{margin-bottom:6px}
+.rf-chart svg{width:100%;height:64px;color:var(--accent-ink,var(--text));display:block}
+.rf-chart .xaxis{display:flex;justify-content:space-between;font-size:.8rem;color:var(--muted)}
+.rf-chart details{margin-top:6px}
+
+/* the readings table on a phone: each reading a small card (no sideways scroll); the numbers keep their labels */
+@media (max-width:600px){
+  .rf-table thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .rf-table,.rf-table tbody{display:block}
+  .rf-table tr{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 10px;padding:8px 0;border-bottom:1px solid var(--line)}
+  .rf-table td{display:block;padding:0;border:0;min-width:0}
+  .rf-table td.rf-t-when{grid-column:1 / -1;font-weight:700}
+  .rf-table td.rf-t-passage{grid-column:1 / -1;overflow-wrap:anywhere}
+  .rf-table td[data-label]::before{content:attr(data-label);display:block;font-size:.75rem;color:var(--muted);overflow-wrap:anywhere}
+  .rf-table td.rf-t-open{grid-column:1 / -1}
+}
+.rf-chart .xaxis span:only-child{margin-inline:auto}
+
+/* passages by level (docs/decisions.md "Reading fluency: starter passages, Try next, passages by level"): the student's
+   suggested level, its passages a tap away; a starter's badge and credit; Try next on the review */
+.rf-passage-field select{max-width:100%}
+.rf-suggest{border:2px solid var(--accent-line);border-radius:var(--r-sm);background:var(--accent-soft);padding:10px 12px;margin:12px 0}
+.rf-suggest p{margin:0 0 6px}
+.rf-chips{display:flex;flex-wrap:wrap;gap:8px}
+.rf-chip{font:inherit;color:inherit;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:6px 12px;min-height:44px;cursor:pointer;text-align:start;max-width:100%;overflow-wrap:anywhere}
+.rf-chip:hover{background:var(--hover)}
+.rf-chip[aria-pressed="true"]{border-color:var(--accent-line);box-shadow:inset 0 0 0 1px var(--accent-line);font-weight:700}
+.rf-chip-mark{font-size:.75rem;font-weight:800;text-transform:uppercase;letter-spacing:.03em;color:var(--accent-ink,var(--text))}
+.rf-badge{display:inline-block;font-size:.75rem;font-weight:700;border:1px solid var(--line);border-radius:999px;padding:0 8px;vertical-align:middle;color:var(--text-2)}
+.rf-credit{color:var(--text-2);overflow-wrap:anywhere}
+.rf-preview{margin-top:6px}
+.rf-preview-text{white-space:normal;line-height:1.6;margin:8px 0;max-height:320px;overflow:auto;padding:8px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card)}
+.rf-next{border-inline-start:4px solid var(--accent-line);padding:8px 12px;margin:12px 0;background:var(--card-2);border-radius:var(--r-sm)}
+.rf-next p{margin:0 0 4px}
+.rf-next .btn{max-width:100%;white-space:normal;text-align:start}
+
+/* a passage's credit behind an info button next to its title (docs/decisions.md "Reading fluency: levels from all
+   readings, an easy reading is a floor"): one tap away, a 44 px target */
+.rf-info{font:inherit;font-size:.85rem;font-weight:800;font-style:italic;font-family:Georgia,"Times New Roman",serif;color:var(--text-2);background:none;border:0;padding:0;margin-inline-start:2px;min-width:44px;min-height:44px;display:inline-flex;align-items:center;justify-content:center;vertical-align:middle;cursor:pointer;position:relative}
+.rf-info span{display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border:1.5px solid currentColor;border-radius:999px;line-height:1}
+.rf-info:hover span,.rf-info[aria-expanded="true"] span{background:var(--hover);color:var(--text)}
+.rf-info:focus-visible{outline:2px solid var(--accent-line);outline-offset:-4px;border-radius:999px}
+.rf-credit-pop{border:1px solid var(--line);border-radius:var(--r-sm);background:var(--card-2);padding:8px 12px;margin:0 0 8px}
+.rf-credit-pop p{margin:0 0 4px}
+.rf-credit-pop .rf-credit{margin:0}
+.rf-level-one{color:var(--text-2)}

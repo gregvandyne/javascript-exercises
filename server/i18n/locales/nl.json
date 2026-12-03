@@ -1146,7 +1146,7 @@
         "p2": "We houden een kort intern overzicht bij van sommige handelingen, zoals een wijziging in de ondersteuning van een leerling, om accounts te beveiligen en vragen over wijzigingen te beantwoorden. Het herkent accounts aan een intern nummer, nooit aan een naam, en legt nooit vast wat er in een schrift staat.",
         "s2": "Live les en schermen van leerlingen",
         "p3": "Terwijl een klas live is, toont het bord van de leerkracht van elke leerling de status (zoals Aan het werk, Zit vast of Klaar), de aanwijzer en wat de leerling op de tafel open heeft: een klein plaatje die een activiteit om de paar seconden van zichzelf maakt, het bord van een rekenhulpmiddel, een oefenvraag en wat de leerling typte, de pagina van een boek of het kladblok. \"Typt\" betekent alleen dat er in de laatste 10 seconden een toets of het scherm is aangeraakt. We leggen nooit toetsaanslagen vast.",
-        "p4": "Schermen zijn alleen te zien terwijl een klas live is, en alleen van leerlingen in het lokaal of leerlingen die ja hebben gezegd. Een leerling is in het lokaal als die die dag heeft ingelogd via de eigen inlog van de klas (de klascode of QR-code, daarna het wachtwoord, het plaatjeswachtwoord of Google), of als de leerkracht de leerling vandaag als Hier heeft gemarkeerd. Elke andere leerling, bijvoorbeeld een leerling die thuis werkt, krijgt \"Je leerkracht wil je scherm zien.\" op de tafel en wordt pas getoond na een tik op Toestaan. Dat geldt alleen voor die live les, en de leerling kan het op elk moment stoppen met Stoppen met delen. Alleen de leerkrachten van de klas kunnen het vragen, geen assistenten. Leerlingen die als Afwezig of Thuis zijn gemarkeerd, worden nooit getoond en nooit gevraagd. We gebruiken geen netwerk of IP-adres om te bepalen wie in het lokaal is. Telkens als de tafel op het bord wordt getoond, ziet de leerling \"Je leerkracht kan je scherm zien\".",
+        "p4": "Schermen zijn alleen te zien terwijl een klas live is, en alleen van leerlingen in het lokaal of leerlingen die ja hebben gezegd. Een leerling is in het lokaal als die die dag heeft ingelogd via de eigen inlog van de klas (de klascode of QR-code, daarna het wachtwoord, het plaatjeswachtwoord of Google), of als de leerkracht de leerling vandaag als Hier heeft gemarkeerd. Elke andere leerling, bijvoorbeeld een leerling die thuis werkt, krijgt \"Je leerkracht wil je scherm zien.\" op de tafel en wordt pas getoond na een tik op Toestaan. Dat geldt alleen voor die live les, en de leerling kan het op elk moment stoppen met Stoppen met delen. Alleen de leerkrachten van de klas kunnen het vragen, geen assistenten. Leerlingen die als Afwezig of Thuis zijn gemarkeerd, worden nooit getoond en nooit gevraagd. We gebruiken geen netwerk of IP-adres om te bepalen wie in het lokaal is. Telkens als de tafel op het bord wordt getoond, ziet de leerling \"Je leerkracht kan je scherm zien\". Met het ja van de leerling kan een leerkracht of assistent het scherm van die leerling ook op het klasscherm tonen: de leerling tikt op Delen met de klas op het eigen bureau (elke keer, ook in de klas), ziet \"Je klas kan je scherm zien\" zolang het getoond wordt en kan altijd stoppen. Het klasscherm toont de voornaam erbij, één leerling tegelijk, en de beelden worden alleen in het geheugen bewaard.",
         "p5": "De leerkracht ziet alleen Oomba-pagina's op de tafel van de leerling. Nooit het schrift, andere tabbladen of apps, de camera of de microfoon. De plaatjes blijven ongeveer 30 seconden in het geheugen van onze server en worden nooit opgeslagen, gelogd of opgenomen. Er wordt niets verstuurd zolang de schermen gepauzeerd zijn. Alleen de leerkrachten en assistenten van de klas zien schermen, en de platformbeheerders van Oomba als dat nodig is (zie hieronder). Nooit een invaller, het digibord, ouders of klasgenoten.",
         "s3": "Wie wat ziet",
         "li10": "<b>De leerling</b> ziet de eigen tafel, het eigen werk, resultaten, opmerkingen en stickers. Ondersteuning verschijnt als hulpmiddelen op de eigen tafel, nooit als label.",
@@ -1379,7 +1379,8 @@
       "def": "Uitleg",
       "fronts": "{title}: voorkanten",
       "backs": "{title}: achterkanten",
-      "how": "Druk dubbelzijdig af (omslaan langs de lange kant) en knip langs de stippellijnen. Elke achterkant komt achter zijn voorkant."
+      "how": "Druk dubbelzijdig af, omslaan langs de lange kant, op ware grootte (100%, niet Aanpassen aan pagina). Knip daarna langs de stippellijnen: elke achterkant komt achter zijn voorkant.",
+      "sheet": "Vel {i} van {n}"
     },
     "loading": "{title} wordt geladen…"
   },
@@ -2487,7 +2488,12 @@
       "lib": {
         "notMine": "Activiteiten en lesplannen uit Mijn bibliotheek gaan naar de tafels van leerlingen. Tik op een tafel, een groep of Hele klas.",
         "planEyebrow": "Lesplan · uit Overzicht",
-        "planLead": "Het komt op hun tafels zoals het in Overzicht staat: elke stap in zijn volgorde, beoordeeld zoals het plan zegt."
+        "planLead": "Het komt op hun tafels zoals het in Overzicht staat: elke stap in zijn volgorde, beoordeeld zoals het plan zegt.",
+        "boardNotMine": "Een bewaard bord gaat naar de tafels of start met je klas. Hele pagina opent het voor jou.",
+        "sheetTitle": "“{title}” uitdelen?",
+        "sheetText": "Het gaat als opdracht naar {who}. Je kunt het terugnemen bij Toegewezen.",
+        "sheetOk": "Uitdelen",
+        "noLive": "Live activiteiten kunnen hier nu niet starten."
       },
       "hub": {
         "rail": {
@@ -2496,6 +2502,7 @@
           "groups": "Groepen",
           "seats": "Plaatsen",
           "today": "Vandaag",
+          "tools": "Hulpmiddelen",
           "supports": "Hulp",
           "oomba": "Oomba",
           "assigned": "Uitgedeeld"
@@ -2551,6 +2558,16 @@
         "handed": "Uitgedeeld",
         "see": "Bekijk wat is uitgedeeld",
         "count": "{count, plural, one {# activiteit} other {# activiteiten}}"
+      },
+      "tool": {
+        "start": "Starten met mijn klas",
+        "startLead": "Je bord wordt de ruimte en elk tafeltje krijgt het.",
+        "handOut": "Uitdelen",
+        "handOutTo": "Uitdelen aan",
+        "tapDesk": "of tik op een tafeltje op het bord",
+        "fullPage": "Hele pagina",
+        "figShow": "Op mijn scherm tonen",
+        "figLead": "Toon een van je werkbladen op het klasscherm, één vraag tegelijk."
       }
     },
     "stories": {
@@ -4794,14 +4811,12 @@
         "action": "Klaargezet om te controleren",
         "actionNo": "Dat lukte niet",
         "boardReady": "Een bord klaargezet om te controleren",
-        "lessonReady": "Een lesplan klaargezet om te controleren"
+        "lessonReady": "Een lesplan klaargezet om te controleren",
+        "passageMade": "{n, plural, one {Een leestekst van # woord geschreven} other {Een leestekst van # woorden geschreven}}",
+        "passageNo": "Die tekst kon niet worden geschreven"
       },
       "stepsSum": "{n, plural, one {# stap} other {# stappen}} · {s} s",
       "prog": {
-        "check": {
-          "now": "Namen van leerlingen weghalen",
-          "done": "Namen van leerlingen weggehaald"
-        },
         "ai": {
           "now": "Oomba denkt na",
           "done": "Oomba heeft nagedacht"
@@ -4825,7 +4840,9 @@
         "read": "Lezen",
         "open": "Openen",
         "lessonKind": "CS Quest-les",
-        "genKind": "Figures-werkblad"
+        "genKind": "Figures-werkblad",
+        "alsoLive": "Kan ook live gespeeld worden",
+        "assignNeeds": "Maak eerst een activiteit om die toe te wijzen: tik op Spelen en sla er een op."
       },
       "dash": {
         "set": "aanpassen: {what}",
@@ -4876,7 +4893,18 @@
         "planFull": "Het plan voor die dag is vol. Haal eerst een deel weg.",
         "needText": "Schrijf eerst een paar woorden.",
         "areaFull": "Het deel van de leraar heeft al 12 notities. Haal er eerst een weg.",
-        "already": "Dat is al gedaan."
+        "already": "Dat is al gedaan.",
+        "alreadyAssigned": "Deze klas heeft het al, dus er is niets dubbel toegewezen.",
+        "someStudents": "Een boek gaat naar de hele klas. Kies Hele klas.",
+        "badTarget": "Die groep zit niet meer in deze klas. Kies opnieuw.",
+        "emptyGroup": "Er zit nu niemand in die groep. Kies een andere.",
+        "notInClass": "Een gekozen leerling zit niet meer in deze klas. Kies opnieuw.",
+        "noStudents": "Kies minstens één leerling.",
+        "tooMany": "Te veel leerlingen voor één kaart. Kies Hele klas of een groep.",
+        "badDate": "Die datum bestaat niet. Kies een andere.",
+        "publishFirst": "Die activiteit is nog niet gedeeld met deze klas.",
+        "notAssigned": "Het kon niet worden toegewezen, dus er is niets veranderd.",
+        "liveSetup": "Beantwoord eerst elke vraag op de kaart."
       },
       "quoteN": "Vraag {n}: {text}",
       "questionN": "Vraag {n}",
@@ -4962,7 +4990,9 @@
         "setGrades": "(leerjaar {g})",
         "setGradesHere": "(leerjaar {g}, al toegewezen)",
         "setHere": "(al toegewezen)",
-        "already": "‘{title}’ is al aan deze klas toegewezen, dus er is niets dubbel toegewezen."
+        "already": "‘{title}’ is al aan deze klas toegewezen, dus er is niets dubbel toegewezen.",
+        "cardNo": "‘{title}’ kan hier niet worden toegewezen, dus er is niets toegewezen. Vraag het me en ik vertel je waarom.",
+        "cardNeedsSet": "Om ‘{title}’ toe te wijzen, maak je er eerst een eigen activiteit in: tik op Spelen, maak er een en sla die op. Tik daarna opnieuw op Toewijzen."
       },
       "book": {
         "adding": "Toevoegen aan je boek",
@@ -5064,13 +5094,18 @@
         "open": {
           "board": "Open het bord",
           "sheet": "Open het werkblad",
-          "lesson": "Het lesplan openen"
+          "lesson": "Het lesplan openen",
+          "passage": "Openen in Leesvloeiendheid"
         },
         "no": {
           "board": "Het bord is niet gemaakt. Er is niets bewaard.",
           "sheet": "Het werkblad is niet gemaakt. Er is niets bewaard.",
-          "lesson": "Het lesplan is niet gemaakt. Er is niets bewaard."
-        }
+          "lesson": "Het lesplan is niet gemaakt. Er is niets bewaard.",
+          "passage": "De tekst is niet gemaakt. Er is niets bewaard."
+        },
+        "passageEdit": "Bewerken",
+        "passagePrivate": "Bewaard bij je teksten voor Leesvloeiendheid. Alleen jij ziet hem.",
+        "passageOff": "Je vroeg om {target} ({scale}). De tekst meet {level}, dus hij is bewaard op {level}."
       },
       "pts": {
         "empty": "{name} heeft nog geen leerlingen, dus er kunnen geen punten gegeven worden.",
@@ -5365,6 +5400,16 @@
             "done": "De live-activiteit “{title}” is gestopt.",
             "results": "De uitslag bekijken",
             "notPlayed": "Niemand heeft het gespeeld, dus er zijn geen resultaten."
+          },
+          "setup": {
+            "askAny": "Een live-activiteit starten?",
+            "only": "Alleen mijn klas",
+            "share": "Mijn klas en iedereen met de code",
+            "own": "Deze activiteit maakt haar eigen vragen.",
+            "doneHub": "De live-activiteit voor {class} staat open in de Hub: leerlingen doen mee vanaf hun tafel.",
+            "pill": "De hostruimte opent in de Hub. De Live-knop bovenaan opent hem opnieuw.",
+            "shared": "Iedereen met de code kan ook meedoen: Delen in de Hub toont de code en de QR-code.",
+            "cannot": "Die activiteit kan niet live vanuit de chat. Vraag me liever om een van de live-activiteiten."
           }
         },
         "dashboard": {
@@ -5444,7 +5489,8 @@
           "assign": "Toewijzen",
           "gradeShort": "Groep {g}",
           "cannot": "Dat kan nu niet worden gewijzigd, dus er is niets gewijzigd."
-        }
+        },
+        "cancel": "Annuleren"
       },
       "job": {
         "started": "{count, plural, one {Wordt nu gemaakt: de kaart hieronder vult zich zodra het klaar is.} other {Worden nu gemaakt: de # kaarten hieronder vullen zich zodra ze klaar zijn.}}",
@@ -5488,7 +5534,8 @@
       "held": {
         "plain": "Ik kon het antwoord dat ik schreef niet tonen, dus hier een korte notitie. Vraag het opnieuw in andere woorden, of vraag me om de stappen, bijvoorbeeld: \"Hoe komen leerlingen in mijn klas?\"",
         "cards": "Ik kon de tekst die ik hierbij schreef niet tonen, maar de kaarten hieronder zijn wat ik vond."
-      }
+      },
+      "aStudent": "een leerling"
     },
     "companion-greet": {
       "morning": "Goedemorgen, {name}",
@@ -6081,7 +6128,16 @@
         "on": "Je leerkracht kan je scherm zien",
         "stop": "Stoppen met delen"
       },
-      "seen": "In de live les ziet je leerkracht je scherm als je in het lokaal bent, of als je het toestaat."
+      "seen": "In de live les ziet je leerkracht je scherm als je in het lokaal bent, of als je het toestaat.",
+      "share": {
+        "ask": "{teacher} wil je scherm aan de klas laten zien",
+        "askYourTeacher": "Je leerkracht wil je scherm aan de klas laten zien",
+        "askHint": "Je klasgenoten zien deze activiteit op het klasscherm. Je kunt altijd stoppen.",
+        "yes": "Delen met de klas",
+        "no": "Nu niet",
+        "on": "Je klas kan je scherm zien",
+        "stop": "Stoppen met delen"
+      }
     },
     "homeroom-area": {
       "label": "Deel van de leraar",
@@ -6266,7 +6322,16 @@
     "homeroom-pulse": {
       "locked": "Je leraar heeft je tafel even op slot gezet",
       "lockedHint": "Hij gaat zo weer open. Je werk is bewaard.",
-      "coming": "Je leraar komt naar je toe"
+      "coming": "Je leraar komt naar je toe",
+      "share": {
+        "ask": "{teacher} wil je scherm aan de klas laten zien",
+        "askYourTeacher": "Je leerkracht wil je scherm aan de klas laten zien",
+        "askHint": "Je klasgenoten zien deze activiteit op het klasscherm. Je kunt altijd stoppen.",
+        "yes": "Delen met de klas",
+        "no": "Nu niet",
+        "on": "Je klas kan je scherm zien",
+        "stop": "Stoppen met delen"
+      }
     },
     "homeroom-live": {
       "st": {
@@ -6406,6 +6471,26 @@
         "declined": "{name} zei Nu niet. Het scherm blijft privé.",
         "askBtn": "Vragen om het scherm te zien",
         "askAgain": "Opnieuw vragen"
+      },
+      "asks": {
+        "title": "Van thuis",
+        "lead": "Vragen die leerlingen van thuis hebben gestuurd.",
+        "titleAny": "Vragen",
+        "leadAny": "Vragen die leerlingen je hebben gestuurd.",
+        "notLive": "Handen en de gangpas komen terug zodra de les loopt.",
+        "done": "Beantwoord"
+      },
+      "share": {
+        "ask": "Vragen om aan de klas te laten zien",
+        "askHint": "{name} kiest. Er wordt niets getoond tot {name} ja zegt.",
+        "asked": "Gevraagd. Het scherm van {name} komt op het klasscherm zodra {name} ja zegt.",
+        "askedToast": "{name} is gevraagd. Er wordt niets getoond tot {name} ja zegt.",
+        "yesToast": "{name} zei ja. Het scherm staat op het klasscherm.",
+        "no": "{name} zei Nu niet.",
+        "on": "Op het klasscherm",
+        "stop": "Stoppen met tonen",
+        "showing": "Scherm van {name} wordt getoond",
+        "badge": "Deelt"
       }
     },
     "homeroom-plan": {
@@ -6513,7 +6598,7 @@
         "oombaTitle": "Vraag Oomba om het plan voor vandaag",
         "oombaText": "Vertel Oomba wat je gaat geven. Oomba maakt het plan, en er komt niets op de tafels tot je op Dit plan gebruiken tikt.",
         "goliveTitle": "Les starten",
-        "goliveText": "Start de les hier met Les starten in de balk onderaan. Op gedeelde apparaten gaan leerlingen naar /hr en typen ze de snelle inlogcode: tik op Inlogcode in de balk om hem te tonen."
+        "goliveText": "Tik op Les starten in de balk onderaan om te beginnen. Op een gedeeld apparaat openen leerlingen {address} en typen ze de inlogcode van je klas. Tik op Inlogcode in de balk om de code op het scherm te tonen."
       }
     },
     "homeroom-intro": {
@@ -6908,11 +6993,471 @@
           "sheet": "Openen"
         },
         "assign": "Opgeven",
-        "undo": "Ongedaan maken"
+        "undo": "Ongedaan maken",
+        "hub": "Naar de Hub"
       },
       "undoneLine": "Versie {n} is teruggedraaid met Ongedaan maken.",
       "line": "{count, plural, one {Versie {n} · # onderdeel · {keyed} met antwoord} other {Versie {n} · # onderdelen · {keyed} met antwoord}}",
-      "changeText": "In ‘{title}’, "
+      "changeText": "In ‘{title}’, ",
+      "deleted": "Dit is verwijderd."
+    },
+    "homeroom-figscreen": {
+      "label": "Werkblad op het klasscherm",
+      "pickTitle": "Een werkblad op je scherm tonen",
+      "pickLead": "De klas ziet één vraag tegelijk, groot. Antwoorden blijven verborgen tot je ze toont.",
+      "none": "Je hebt nog geen Figures-werkbladen met vragen.",
+      "make": "Maak een werkblad in Figures",
+      "untitled": "Werkblad zonder titel",
+      "questionsN": "{count, plural, one {# vraag} other {# vragen}}",
+      "onScreen": "Op het klasscherm",
+      "questionOf": "Vraag {i} van {n}",
+      "back": "Terug",
+      "next": "Volgende",
+      "showAnswer": "Antwoord tonen",
+      "hideAnswer": "Antwoord verbergen",
+      "answer": "Antwoord: {answer}",
+      "handOut": "Uitdelen",
+      "handTitle": "{title} uitdelen?",
+      "handText": "Iedereen in {class} krijgt het om op het eigen apparaat te beantwoorden. Er is geen inleverdatum en de antwoorden blijven verborgen; pas dat aan in Figures.",
+      "handOk": "Uitdelen",
+      "handed": "Uitgedeeld aan {class}",
+      "fullPage": "Hele pagina",
+      "close": "Sluiten, terug naar de tafels"
+    },
+    "homeroom-classroom": {
+      "switchTool": "Ander hulpmiddel",
+      "fullPage": "Hele pagina",
+      "hands": "Handen",
+      "handsN": "Handen · {n}",
+      "bring": "Iedereen naar mij halen",
+      "bringShort": "Naar mij halen",
+      "steps": "Stappen",
+      "stepBack": "Vorige stap",
+      "stepNext": "Volgende stap",
+      "endBack": "Stoppen, terug naar de tafels",
+      "endShort": "Stoppen",
+      "endTitle": "{tool} voor iedereen stoppen?",
+      "endText": "{tool} gaat van elk tafeltje en je bord toont weer de tafels. Ieders werk wordt bewaard.",
+      "endOk": "Voor iedereen stoppen",
+      "swapTitle": "In plaats daarvan {next} starten?",
+      "swapText": "{tool} staat nu op elk tafeltje. {next} starten haalt het van de tafels en stopt het. Ieders werk wordt bewaard.",
+      "swapOk": "{next} starten",
+      "ended": "{tool} is gestopt. Terug naar de tafels.",
+      "add": "Toevoegen",
+      "chipLabel": "{tool}: ander hulpmiddel, hele pagina en meer",
+      "roomLabel": "{tool} met de hele klas",
+      "dockLabel": "Bediening van {tool}",
+      "loadTitle": "“{board}” laden?",
+      "loadText": "{tool} loopt met je klas. Je bewaarde bord {board} komt in de plaats van wat nu in jouw deel staat. De vakken van leerlingen blijven zoals ze zijn.",
+      "loadOk": "Mijn bord laden"
+    },
+    "companion-assign": {
+      "title": "“{title}” toewijzen",
+      "kind": {
+        "sheet": "Werkblad",
+        "test": "Toets",
+        "board": "Oefenen met materialen",
+        "lesson": "Lesplan",
+        "game": "Activiteit",
+        "book": "Boek",
+        "grammar": "Grammar Lab"
+      },
+      "questions": "{count, plural, one {# vraag} other {# vragen}}",
+      "who": {
+        "q": "Wie krijgt het?",
+        "all": "{count, plural, one {De # leerling} other {Alle # leerlingen}}",
+        "class": "De hele klas",
+        "group": "{name}, {count, plural, one {# leerling} other {# leerlingen}}",
+        "some": "{count, plural, one {# leerling} other {# leerlingen}}",
+        "noGroup": "de groep die je kiest"
+      },
+      "seg": {
+        "all": "Hele klas",
+        "allN": "{count, plural, one {# leerling} other {# leerlingen}}",
+        "group": "Een groep",
+        "groupN": "{count, plural, one {# groep} other {# groepen}}",
+        "some": "Kies leerlingen",
+        "any": "uit {count}",
+        "picked": "{count} gekozen"
+      },
+      "group": {
+        "q": "Welke groep?"
+      },
+      "students": {
+        "q": "Welke leerlingen?",
+        "find": "Zoek een leerling"
+      },
+      "unnamed": "Groep",
+      "due": {
+        "q": "Inleverdatum",
+        "optional": "(niet verplicht)",
+        "none": "Geen datum",
+        "pick": "Kies een dag"
+      },
+      "class": {
+        "q": "Welke klas?"
+      },
+      "see": {
+        "lead": "Leerlingen zien dit:",
+        "who": "{who} in {class}.",
+        "after": "Er wordt niets toegewezen tot je op Toewijzen drukt."
+      },
+      "bookWhole": "Een boek gaat naar de hele klas.",
+      "gcWhole": "Google Classroom neemt alleen opdrachten voor de hele klas, dus deze komt daar niet.",
+      "share": "Het is nog niet gedeeld met {class}. Toewijzen deelt het alleen met {class} (nooit met iedereen) en wijst het dan toe.",
+      "assign": "Toewijzen",
+      "cancel": "Annuleren",
+      "err": {
+        "pickGroup": "Kies eerst een groep.",
+        "pickStudents": "Kies minstens één leerling.",
+        "pickDay": "Kies een dag, of Geen datum."
+      },
+      "done": {
+        "title": "Toegewezen aan {who} in {class}",
+        "all": "de hele klas",
+        "due": "Inleveren: {day}",
+        "see": "Bekijk bij Toegewezen"
+      },
+      "hub": {
+        "btn": "Naar de Hub",
+        "in": "In de Hub van {class}",
+        "noClass": "Maak eerst een klas: elke klas heeft een eigen Hub.",
+        "sheet": {
+          "show": "Op mijn scherm tonen",
+          "showText": "De klas ziet één vraag tegelijk. Antwoorden blijven verborgen.",
+          "hand": "Uitdelen",
+          "handText": "De hele klas, een groep of een paar tafels.",
+          "keep": "Bewaren voor later",
+          "keepText": "Het wacht op Mijn bureau in de Hub."
+        },
+        "board": {
+          "start": "Starten met mijn klas",
+          "startText": "Je bord wordt de ruimte en elke tafel krijgt het.",
+          "hand": "Uitdelen",
+          "handText": "Aan een groep of een paar tafels, in de ruimte van het hulpmiddel.",
+          "full": "Hele pagina",
+          "fullText": "Open het bord op een eigen pagina."
+        },
+        "game": {
+          "hand": "Uitdelen",
+          "handText": "De hele klas, een groep of een paar tafels.",
+          "live": "Live leiden",
+          "liveText": "Speel het met iedereen op het klasscherm.",
+          "screen": "Op mijn scherm tonen",
+          "screenText": "Het opent op jouw scherm in de Hub en hoort alleen hoe luid het in de klas is. Er wordt niets opgenomen."
+        }
+      }
+    },
+    "homeroom-use": {
+      "new": "Nieuw",
+      "notHere": "Dat staat niet in de Hub van deze klas. Zoek het in Mijn bibliotheek."
+    },
+    "homeroom-files": {
+      "label": "Je bestand",
+      "dropHere": "Loslaten om het hier te openen",
+      "dropKinds": "PDF's, afbeeldingen en Word-bestanden. Sla PowerPoint of Keynote eerst op als PDF.",
+      "opening": "{name} wordt geopend…",
+      "failed": "Dat bestand ging niet open. Probeer het opnieuw.",
+      "tooBig": "Dat bestand is te groot. Bestanden mogen tot 10 MB zijn.",
+      "loading": "Laden…",
+      "cantDraw": "Dit bestand kan niet worden getoond. Probeer het op te slaan als PDF.",
+      "onScreen": "Op het klasscherm",
+      "showScreen": "Tonen op het klasscherm",
+      "stopScreen": "Stoppen met tonen",
+      "shown": "Het staat nu op het klasscherm.",
+      "addLibrary": "Toevoegen aan Mijn bibliotheek",
+      "inLibrary": "In Mijn bibliotheek",
+      "kept": "Toegevoegd aan Mijn bibliotheek. Je opent het weer vanuit de lade Activiteiten.",
+      "close": "Sluiten",
+      "back": "Terug",
+      "next": "Volgende",
+      "pageOf": "Pagina {page} van {pages}",
+      "remove": "Verwijderen",
+      "removeTitle": "‘{title}’ verwijderen?",
+      "removeText": "Het verdwijnt uit Mijn bibliotheek in elke klas, en van het klasscherm als het daar te zien is. Dit kan niet ongedaan worden gemaakt.",
+      "removed": "‘{title}’ verwijderd.",
+      "prevPage": "Vorige pagina",
+      "nextPage": "Volgende pagina",
+      "focus": "Inzoomen op dit bestand",
+      "offBoard": "Van het bord halen",
+      "gone": "Dit bestand is verwijderd.",
+      "notYours": "Alleen de leraar die dit bestand heeft toegevoegd kan het openen.",
+      "moveHint": "Sleep de balk om het te verplaatsen en de hoek om het formaat te wijzigen.",
+      "openBig": "Groot openen"
+    },
+    "reading-fluency": {
+      "noClasses": "Je hebt nog geen klassen om een leesbeurt mee te doen.",
+      "yourClasses": "Je klassen",
+      "cancel": "Annuleren",
+      "setup": {
+        "title": "Leesbeurt klaarzetten",
+        "class": "Klas",
+        "student": "Leerling",
+        "passage": "Tekst",
+        "pickClass": "Kies een klas",
+        "pickStudent": "Kies een leerling",
+        "pickPassage": "Kies een tekst",
+        "noPassages": "Nog geen teksten",
+        "noStudents": "Deze klas heeft nog geen leerlingen.",
+        "privacy": "Er wordt geen geluid bewaard of verstuurd. De leesbeurt wordt op dit apparaat in woorden omgezet, daarna wordt de opname weggegooid.",
+        "handOver": "Geef aan de leerling"
+      },
+      "model": {
+        "none": "Spraakherkenning is hier niet geïnstalleerd, dus leesbeurten kunnen niet worden beoordeeld.",
+        "idle": "Spraakherkenning laadt als je begint.",
+        "loading": "Spraakherkenning laden: {pct}%. De eerste keer wordt ongeveer 55 MB gedownload; daarna start hij meteen.",
+        "ready": "Spraakherkenning is klaar.",
+        "failed": "Spraakherkenning kon niet laden. Laad de pagina opnieuw om het nog eens te proberen."
+      },
+      "passage": {
+        "add": "Tekst toevoegen",
+        "edit": "Tekst bewerken",
+        "words": "{count, plural, one {# woord} other {# woorden}}",
+        "checkCount": "Controleer het aantal met de papieren versie.",
+        "level": "Niveau van de tekst ({scale}): {level} (een schatting)",
+        "estimate": "Niveau schatten",
+        "noLevel": "Nog geen niveau.",
+        "addTitle": "Tekst toevoegen",
+        "editTitle": "Tekst bewerken",
+        "dropHint": "Typ of plak de tekst hieronder, of sleep hier een pdf- of .txt-bestand naartoe.",
+        "import": "Pdf of .txt importeren",
+        "reading": "Bestand lezen…",
+        "imported": "Tekst uit {name} gehaald. Alleen de tekst wordt bewaard, niet het bestand.",
+        "titleLabel": "Titel",
+        "textLabel": "Tekst (precies zoals de leerling hem leest)",
+        "used": "Leerlingen hebben deze tekst al gelezen, dus de tekst kan niet meer veranderen. Sla hem op als nieuwe tekst om hem te wijzigen.",
+        "save": "Opslaan",
+        "saveAsNew": "Opslaan als nieuwe tekst",
+        "remove": "Tekst verwijderen",
+        "removeAsk": "Deze tekst verwijderen?",
+        "removeText": "Leesbeurten die er al mee gedaan zijn, houden hun resultaten.",
+        "countTyped": "{count, plural, one {# woord} other {# woorden}}.",
+        "countImported": "Ongeveer {count, plural, one {# woord} other {# woorden}}. Dit is een schatting: controleer het met de papieren versie.",
+        "preview": "Tekst tonen",
+        "levelFailed": "Het niveau van deze tekst kon nu niet worden geschat. Probeer het later opnieuw."
+      },
+      "file": {
+        "empty": "Dat bestand bevat geen tekst.",
+        "tooBig": "Dat bestand is te groot (hoogstens 10 MB).",
+        "unsupported": "Kies een pdf- of .txt-bestand.",
+        "password": "Die pdf heeft een wachtwoord. Sla een kopie zonder wachtwoord op en probeer het opnieuw.",
+        "badPdf": "Die pdf kon niet gelezen worden.",
+        "scanned": "Deze pdf is een scan: een afbeelding van de pagina zonder tekst, dus er is niets te lezen. Typ of plak de tekst."
+      },
+      "history": {
+        "title": "Leesbeurten: {name}",
+        "loading": "Leesbeurten laden…",
+        "none": "Nog geen leesbeurten.",
+        "when": "Datum",
+        "passage": "Tekst",
+        "level": "Niveau ({scale})",
+        "open": "Openen",
+        "floor": "minstens {level}",
+        "at": "ongeveer {level}",
+        "ceiling": "onder {level}"
+      },
+      "n": {
+        "wcpm": "Goede woorden per minuut",
+        "accuracy": "Nauwkeurigheid",
+        "wpm": "Woorden per minuut",
+        "time": "Tijd",
+        "errors": "Fouten",
+        "selfCorrections": "{count, plural, one {# zelfcorrectie} other {# zelfcorrecties}}"
+      },
+      "band": {
+        "independent": "Zelfstandig (95% of meer)",
+        "instructional": "Instructie (90 tot 94%)",
+        "frustration": "Frustratie (onder 90%)"
+      },
+      "level": {
+        "estimated": "Geschat leesniveau ({scale}):",
+        "below": "Onder {level} (lager nog niet getest)",
+        "unavailable": "Het leesniveau is niet beschikbaar: de tekst heeft nog geen geschat niveau.",
+        "estimateNote": "Niveaus zijn schattingen uit alle leesbeurten tot nu toe. Gebruik ze samen met je eigen oordeel.",
+        "atLeast": "Minstens {level} (hoger nog niet getest)",
+        "range": "Tussen {from} en {to}",
+        "thisReading": "Deze leesbeurt:"
+      },
+      "norm": {
+        "at": "Op of boven het gewone tempo voor grade {grade} in de {season} ({wcpm} goede woorden per minuut, normen van Hasbrouck en Tindal).",
+        "near": "Dicht bij het gewone tempo voor grade {grade} in de {season} ({wcpm} goede woorden per minuut, normen van Hasbrouck en Tindal).",
+        "below": "Onder het gewone tempo voor grade {grade} in de {season} ({wcpm} goede woorden per minuut, normen van Hasbrouck en Tindal)."
+      },
+      "season": {
+        "fall": "herfst",
+        "winter": "winter",
+        "spring": "lente"
+      },
+      "ai": {
+        "off": "AI-markering is niet beschikbaar: AI is hier niet ingesteld.",
+        "resting": "Oomba rust even, dus AI-markering is nu niet beschikbaar.",
+        "limit": "Je hebt de AI-limiet van vandaag bereikt, dus AI-markering is niet beschikbaar.",
+        "failed": "AI-markering is niet beschikbaar voor deze leesbeurt.",
+        "numbersStill": "Het tempo, de goede woorden per minuut en de nauwkeurigheid komen uit de vergelijking van de app met wat er gehoord is. Tik op woorden om de markeringen te verbeteren.",
+        "numbersAndLevel": "Tempo, correcte woorden per minuut, nauwkeurigheid en niveau komen uit de eigen vergelijking van de app met wat er gehoord is. Tik op woorden om de markeringen te corrigeren."
+      },
+      "mic": {
+        "title": "De microfoon ging niet open",
+        "blocked": "De browser heeft de microfoon geblokkeerd. Open de site-instellingen (het pictogram naast het adres), sta de microfoon toe voor deze site en probeer het opnieuw.",
+        "none": "Geen microfoon gevonden. Sluit er een aan of kies er een in de instellingen van het apparaat.",
+        "busy": "Een andere app gebruikt de microfoon. Sluit die en probeer het opnieuw.",
+        "other": "De microfoon kon niet starten. Laad de pagina opnieuw en probeer het nog eens."
+      },
+      "student": {
+        "label": "Lezen",
+        "ready": "Klaar om te lezen?",
+        "how": "Tik op Start en lees de tekst hardop voor. Tik op Klaar als je klaar bent.",
+        "start": "Start",
+        "opening": "Even klaarzetten…",
+        "recording": "Opname loopt",
+        "keepReading": "Lees de tekst hardop voor.",
+        "done": "Klaar",
+        "thanks": "Goed gelezen!",
+        "giveBack": "Geef het apparaat terug aan je leraar.",
+        "teacherBack": "Leraar: terug",
+        "teacherContinue": "Leraar: resultaten bekijken"
+      },
+      "working": {
+        "title": "Bezig met uitrekenen…",
+        "text": "De leesbeurt wordt op dit apparaat in woorden omgezet. Op een tragere computer kan dit een of twee minuten duren."
+      },
+      "review": {
+        "title": "Leesbeurt: {name}",
+        "noNumbers": "Er zijn geen getallen voor deze leesbeurt.",
+        "over": "{attempted} van de {count} woorden bereikt.",
+        "note": "Notities van AI",
+        "otherPassage": "Wat er gehoord is, lijkt niet erg op ‘{title}’. Is de goede tekst gelezen?",
+        "marksTitle": "Markeringen",
+        "tapHelp": "Tik op een woord voor een fout, nog een keer voor een zelfcorrectie en nog een keer om het te wissen.",
+        "tapEnd": "Tik nu op het laatste woord dat de leerling las.",
+        "legendError": "Fout",
+        "legendSc": "Zelfcorrectie",
+        "legendUnread": "Niet bereikt",
+        "heard": "Gehoord: {words}",
+        "setEnd": "Laatste gelezen woord kiezen",
+        "wholePassage": "Tot het eind gelezen",
+        "heardTitle": "Wat er gehoord is",
+        "heardNote": "Alleen voor deze controle getoond. Het wordt niet bewaard.",
+        "save": "Verbeteringen opslaan",
+        "saved": "Verbeteringen opgeslagen.",
+        "next": "Volgende leesbeurt",
+        "studentPage": "Pagina van de leerling",
+        "delete": "Leesbeurt verwijderen",
+        "deleteAsk": "Deze leesbeurt verwijderen?",
+        "deleteText": "De resultaten worden uit de geschiedenis van de leerling gehaald.",
+        "noPassage": "Deze tekst is verwijderd, dus de woorden kunnen niet getoond worden."
+      },
+      "type": {
+        "substitution": "vervanging",
+        "omission": "weglating",
+        "hesitation": "aarzeling",
+        "mispronunciation": "verkeerde uitspraak",
+        "reversal": "omdraaiing"
+      },
+      "scale": {
+        "fp": "Guided Reading (F&P)",
+        "lexile": "Lexile",
+        "atos": "ATOS",
+        "dra": "DRA"
+      },
+      "unheard": {
+        "title": "Oomba kon het voorlezen niet horen.",
+        "text": "Controleer de microfoon en probeer het opnieuw.",
+        "again": "Opnieuw proberen"
+      },
+      "starter": {
+        "badge": "Starttekst",
+        "copy": "Kopie maken",
+        "copied": "Gekopieerd naar je teksten. Je kunt deze kopie aanpassen.",
+        "readOnly": "Een ingebouwde starttekst: voor elke leraar hetzelfde en alleen-lezen. Maak een kopie om hem aan te passen."
+      },
+      "group": {
+        "label": "{scale}: {level}",
+        "range": "{from} tot {to}",
+        "suggested": "Voorgesteld",
+        "unlevelled": "Nog geen niveau"
+      },
+      "suggest": {
+        "start": "Nog geen leesmetingen. Startniveau voor groep {grade} ({scale}): {level}",
+        "closest": "Nog niets op {level}; dit zijn de dichtstbijzijnde.",
+        "none": "Geen tekst in de buurt van {level} die {name} nog niet gelezen heeft. Voeg er een toe.",
+        "level": "Geschat niveau van {name} ({scale}): {level}",
+        "atLeast": "{name} leest minstens {floor} ({scale}). Probeer hierna {level}.",
+        "range": "{name} leest tussen {from} en {to} ({scale}). Probeer hierna {level}.",
+        "below": "{name} leest onder {ceiling} ({scale}). Probeer hierna {level}."
+      },
+      "credit": {
+        "book": "Uit ‘{book}’",
+        "by": "door {names}",
+        "illustrated": "geïllustreerd door {names}",
+        "translated": "vertaald door {names}",
+        "publicDomain": "Publiek domein",
+        "source": "Bron",
+        "adapted": "Bewerkt (ingekort).",
+        "edited": "Bewerkt (ingekort en aangepast).",
+        "namesChanged": "Bewerkt (namen en woorden veranderd).",
+        "trimmedNames": "Bewerkt (ingekort, namen en woorden veranderd).",
+        "about": "Over deze tekst",
+        "title": "Bronvermelding"
+      },
+      "next": {
+        "title": "Hierna:",
+        "harder": "Probeer een moeilijkere tekst: {level} ({scale}).",
+        "easier": "Probeer een makkelijkere tekst: {level} ({scale}).",
+        "instructional": "Dit is het instructieniveau ({scale} {level}). Blijf op dit niveau lezen.",
+        "practice": "Nauwkeurig, maar onder de snelheidsnorm voor de groep. Blijf op {level} ({scale}) en oefen vloeiend lezen.",
+        "harderEdge": "Dit is al het hoogste niveau op de schaal {scale}.",
+        "easierEdge": "Dit is al het laagste niveau op de schaal {scale}.",
+        "start": "Hierna ‘{title}’ lezen",
+        "why": "Niveau {level} ({scale})",
+        "none": "Geen tekst op {level} die {name} nog niet gelezen heeft. Voeg er een toe, of kopieer een starttekst en pas die aan.",
+        "found": "Het niveau lijkt {level} ({scale}): het volgende niveau was te moeilijk. Lees nog een tekst op {level} om het te controleren."
+      },
+      "reading": {
+        "floor": "Leest {level} makkelijk: minstens {level}.",
+        "at": "Ongeveer {level}: het instructieniveau.",
+        "slow": "Ongeveer {level}: nauwkeurig, maar het leestempo is de grens.",
+        "ceiling": "Onder {level}: deze tekst was te moeilijk."
+      }
+    },
+    "hub-windows": {
+      "windows": "Vensters",
+      "menu": "Venstermenu",
+      "move": "Verplaatsen",
+      "resize": "Formaat wijzigen",
+      "minimize": "Minimaliseren",
+      "maximize": "Maximaliseren",
+      "restore": "Herstellen",
+      "full": "Volledig scherm",
+      "exitFull": "Volledig scherm sluiten",
+      "close": "Sluiten",
+      "moveHint": "Verplaats het met de pijltjestoetsen. Enter om te stoppen, Esc om te annuleren.",
+      "resizeHint": "Wijzig het formaat met de pijltjestoetsen. Enter om te stoppen, Esc om te annuleren.",
+      "cancelled": "Weer waar het was.",
+      "tooMany": "Er zijn {max} vensters open. Sluit er een om een ander te openen.",
+      "paused": "Gepauzeerd om geheugen te sparen. Tik om verder te gaan.",
+      "opened": "{title} geopend.",
+      "minimized": "{title} geminimaliseerd.",
+      "shown": "{title} is terug.",
+      "maximized": "{title} gemaximaliseerd.",
+      "restored": "{title} hersteld.",
+      "snapLeft": "{title} vult de linkerhelft.",
+      "snapRight": "{title} vult de rechterhelft.",
+      "moved": "{title} verplaatst.",
+      "resized": "{title}: formaat gewijzigd.",
+      "closed": "{title} gesloten.",
+      "fullOn": "{title} staat op volledig scherm. Esc of Volledig scherm sluiten brengt het terug.",
+      "fullOff": "{title} is terug in zijn venster.",
+      "showWin": "{title} tonen",
+      "badgePreview": "Voorbeeld: er wordt niets bewaard",
+      "badgeStudent": "Als leerling",
+      "asStudent": "Bekijken als leerling"
+    },
+    "homeroom-projector": {
+      "work": "Het werk van {name}",
+      "waiting": "Wachten op het scherm van {name}",
+      "live": "Live",
+      "picAlt": "Scherm van {name}"
     }
   },
   "favorites": {
@@ -7187,7 +7732,7 @@
       "later": "Op een telefoon? Deze kaarten blijven 24 uur hier voor jou (alleen voor jou): open ze opnieuw via het tabblad Leerlingen van de klas op een schoolcomputer en print ze, of gebruik Delen › Afdrukken › Opslaan als pdf op je telefoon.",
       "again": "{count, plural, one {Inlogkaart van vandaag: nog hier om te printen.} other {# inlogkaarten van vandaag: nog hier om te printen.}}",
       "open": "Kaarten openen",
-      "next": "Volgende stap: wijs een eerste les toe"
+      "next": "Volgende stap: wijs een eerste activiteit toe"
     },
     "errors": {
       "notFound": "We konden dat niet vinden, of je kunt het niet openen.",
@@ -9029,6 +9574,101 @@
         "p": "{topics} grammaticaonderwerpen van de kleuterklas tot groep 12, in fases voor de klassen {bands}. Elk onderwerp leer je in drie niveaus, met voorleeskaarten in K-2 en Mistake Hunt-ruimtes om te verbeteren.",
         "alt": "Grammar Lab: de cursuspagina met de afbeelding en de eenheden van K-2, elk met hoeveel onderwerpen af zijn."
       }
+    },
+    "toolPages": {
+      "start": "Aan de slag",
+      "more": "Meer lestools",
+      "all": "Alles wat Oomba Academy voor leerkrachten doet",
+      "steps": "Zo werkt het",
+      "faq": "Vragen van leerkrachten",
+      "shots": "Echte schermen uit een demoklas met verzonnen namen.",
+      "learn": "Meer weten",
+      "manip": "Rekenmaterialen",
+      "figures": "Figures",
+      "screen": "Klasscherm"
+    },
+    "manipPage": {
+      "title": "Virtuele rekenmaterialen voor de hele klas",
+      "description": "MAB-blokken, breukstroken, klokken, geobords en meer virtuele rekenmaterialen op één bord. Stuur het naar je klas en zie het werk van elke leerling live.",
+      "kicker": "🧮 Rekenmaterialen",
+      "h1": "Virtuele rekenmaterialen die je hele klas tegelijk gebruikt",
+      "lead": "Achttien rekenmaterialen om mee te schuiven op één bord, van MAB-blokken en breukcirkels tot klokken en algebrategels. Doe het voor op het digibord, of stuur het bord naar elke tafel en kijk hoe elke leerling het uitwerkt.",
+      "fh": "Eén bord voor elk rekenmodel",
+      "f1h": "18 materialen, klaar om mee les te geven",
+      "f1p": "Rekenrekjes, fiches, koppelblokjes, honderdveld, plaatswaardeschijven, getallenlijnen, strookmodellen, geld, assenstelsel, patroonblokken en meer. Sleep stukken erin, groepeer ze en wissel ze weer in.",
+      "f2h": "Een live ruimte voor je klas",
+      "f2p": "Starten met mijn klas zet het bord op elke tafel. Elke leerling werkt in een eigen vak, en jij ziet alle vakken op één scherm.",
+      "f3h": "Stappen, antwoordvakken en nakijken",
+      "f3p": "Deel een opgave op in stappen, voeg antwoordvakken toe en laat leerlingen hun antwoorden nakijken. Leerlingen zien alleen hun eigen werk tot jij besluit te vergelijken.",
+      "cap": "Het werk van elke leerling op één scherm",
+      "s1": "Kies een materiaal of begin met een leeg bord en zet de opgave klaar.",
+      "s2": "Laat het zien op het digibord, of start het met je klas vanuit de Hub zodat het op elke tafel komt.",
+      "s3": "Kijk hoe de vakken zich vullen, zie opgestoken handen en bewaar het bord als sjabloon voor de volgende keer.",
+      "who": "Elke leerkracht met een Oomba Academy-account kan de rekenmaterialen met de eigen klassen gebruiken. Een bord laten opzetten met AI hoort bij het Leerkrachtabonnement.",
+      "q1": "Welke materialen zitten erin?",
+      "a1": "Rekenrekjes, tweekleurige fiches, koppelblokjes, kleurtegels, een honderdveld, MAB-blokken, plaatswaardeschijven, getallenstaven, breukcirkels, breukstroken, getallenlijnen, strookmodellen, geld, algebrategels, een assenstelsel, een geobord, patroonblokken en een klok.",
+      "q2": "Kunnen leerlingen in een live ruimte van elkaar overnemen?",
+      "a2": "Standaard ziet elke leerling alleen het eigen vak. Jij ziet alle vakken en kunt ieders werk laten zien als de klas klaar is om te vergelijken.",
+      "q3": "Moeten leerlingen iets installeren?",
+      "a3": "Nee. De rekenmaterialen werken in de browser op Chromebooks, tablets, laptops en telefoons, en leerlingen doen mee met de accounts die ze al in je klas hebben.",
+      "endh": "Rekenmodellen op elke tafel",
+      "endp": "Maak je leerkrachtaccount, maak een klas en open de rekenmaterialen via Lestools."
+    },
+    "figuresPage": {
+      "title": "Figures: werkbladen voor rekenen en natuurwetenschappen op schaal",
+      "description": "Maak werkbladen en toetsen met {count} soorten figuren op schaal: vormen, grafieken, getallenlijnen en schema’s voor natuurwetenschappen en economie. Met uitgewerkte antwoorden.",
+      "kicker": "📐 Figures",
+      "h1": "Werkbladen en toetsen met figuren op schaal",
+      "lead": "Vormen, hoeken, grafieken, getallenlijnen, stroomkringen en vraag- en aanbodcurves: {count} soorten in totaal. Elk antwoord wordt uit de figuur berekend, zodat je het werkblad kunt printen of aan je klas kunt toewijzen.",
+      "fh": "Figuren voor rekenen, natuurwetenschappen en data",
+      "f1h": "Altijd op schaal",
+      "f1p": "Stel een zijde, een hoek of een waarde in en de figuur wordt passend getekend, met het antwoord eruit berekend.",
+      "f2h": "Werkbladen en toetsen",
+      "f2p": "Bouw een werkblad of toets vraag voor vraag, met getal- of meerkeuzeantwoorden, en zie ondertussen het afdrukvoorbeeld.",
+      "f3h": "Print het of wijs het toe",
+      "f3p": "Print het leerlingblad met de antwoordsleutel, wijs het toe aan je klas of laat het vraag voor vraag zien op het klasscherm.",
+      "alt2": "De werkbladeditor van Figures met de chat van Oomba: vijf vragen toegevoegd aan een oefenblad over oppervlakte en inhoud, elk antwoord berekend uit de figuur.",
+      "cap": "Klaar om te printen of toe te wijzen",
+      "s1": "Kies een figuur uit rekenen, data, natuurkunde, scheikunde, biologie of economie.",
+      "s2": "Stel de waarden in en schrijf de vraag. Het antwoord wordt voor je berekend.",
+      "s3": "Print het werkblad met de antwoordsleutel, of wijs het toe aan je klas.",
+      "who": "Elke leerkracht met een Oomba Academy-account kan Figures gebruiken. Een werkblad of toets laten opzetten met AI hoort bij het Leerkrachtabonnement.",
+      "q1": "Welke vakken dekt Figures?",
+      "a1": "Rekenen en wiskunde, data en grafieken, natuurkunde, scheikunde, biologie en economie: {count} soorten figuren, van driehoeken en getallenlijnen tot stroomkringen en vraag- en aanbodcurves.",
+      "q2": "Kunnen leerlingen online antwoorden?",
+      "a2": "Ja. Wijs een werkblad toe aan je klas en leerlingen antwoorden op hun eigen apparaat. Bij het inleveren wordt elk antwoord nagekeken en komt de score in je cijferlijst.",
+      "q3": "Kan ik werkbladen printen?",
+      "a3": "Ja. Elk werkblad heeft een afdrukvoorbeeld met een leerlingblad en een antwoordsleutel, zodat je papieren kopieën kunt uitdelen.",
+      "endh": "Maak je volgende werkblad met Figures",
+      "endp": "Maak je leerkrachtaccount en open Figures via Lestools."
+    },
+    "screenPage": {
+      "title": "Klasscherm: een klasdashboard voor je digibord",
+      "description": "Het Klasscherm is een klasdashboard voor je digibord en de schermen van je leerlingen: timers, het rooster, klassentaken, een namenkiezer, check-ins en rekentools.",
+      "kicker": "🖥️ Klasscherm",
+      "h1": "Het Klasscherm: je klasdashboard op het bord",
+      "lead": "Timers, het rooster van de dag, klassentaken, een namenkiezer, een geluidsmeter, snelle checks en rekentools, zoals jij ze wilt op het digibord en op het scherm van elke leerling. Het hoort bij elke klas.",
+      "fh": "Alles wat de schooldag nodig heeft, op één scherm",
+      "f1h": "Widgets voor de hele dag",
+      "f1p": "Een klok, timer en stopwatch, het rooster, aftellers, een Ik kan-doel, klassentaken, een gevoelscheck, een hulpwachtrij, een geluidsmeter en een QR-code.",
+      "f2h": "Indelingen voor elk deel van de dag",
+      "f2p": "Bewaar indelingen zoals Ochtendstart, Les, Rekenen en Groepswerk, en wissel met één tik.",
+      "f3h": "Ook op de schermen van leerlingen",
+      "f3p": "Stuur widgets naar de apparaten van je leerlingen: de klok en het doel van de dag, een snelle check of een rekentool om zelf te gebruiken.",
+      "alt2": "De indeling Rekenen op het klasscherm: breukstroken, een getallenlijn, de hulpwachtrij en een timer.",
+      "cap": "Eén tik verandert het hele scherm",
+      "s1": "Open een klas en kies Klasscherm, naast Overzicht en de Hub.",
+      "s2": "Voeg widgets toe, zet ze op hun plek en bewaar de indeling voor dat deel van de dag.",
+      "s3": "Zet het op het digibord en stuur widgets naar leerlingen als ze die nodig hebben.",
+      "who": "Het Klasscherm hoort bij elke klas op Oomba Academy, voor elke leerkracht.",
+      "q1": "Wat is het Klasscherm?",
+      "a1": "Het is het klasdashboard van Oomba Academy: het scherm op het digibord waarmee je de dag leidt, met de widgets die jij kiest. Het heette eerder Dashboard.",
+      "q2": "Werkt het met de Hub?",
+      "a2": "Ja. Overzicht, de Hub en het Klasscherm zijn drie weergaven van dezelfde klas, met dezelfde klassenlijst.",
+      "q3": "Kan ik het op een projector of digibord laten zien?",
+      "a3": "Ja. De projectorweergave vult het scherm met je widgets en werkt in elke browser.",
+      "endh": "Leid je schooldag vanaf één scherm",
+      "endp": "Maak je leerkrachtaccount, maak een klas en open het Klasscherm ervan."
     }
   },
   "learn": {
@@ -16839,6 +17479,13 @@
         "bounds": "Kies een getal van {min} tot {max}.",
         "sendKeep": "Kies een getal van {min} tot {max}: niet meer dan de bewaarde berichten."
       }
+    },
+    "prefs": {
+      "heading": "Oomba-chat",
+      "hideNames": "Namen van mijn leerlingen verbergen in de antwoorden van Oomba",
+      "hideNamesHint": "Aan: staat de volledige naam of gebruikersnaam van een van je leerlingen in een antwoord, dan toont Oomba daar „een leerling”. Uit: antwoorden verschijnen precies zoals Oomba ze schreef. In beide gevallen worden de namen van je leerlingen altijd uit je eigen berichten gehaald voordat ze naar de AI gaan.",
+      "saved": "Opgeslagen",
+      "save": "Opslaan"
     }
   },
   "storybook": {
@@ -17097,7 +17744,6 @@
       "brainBreak": "Beweegpauze",
       "note": "Bericht aan de klas",
       "timer": "Timer",
-      "board": "Bordhulpmiddelen",
       "handOutHint": "Tik op een activiteit en dan op een tafel, een groep of Hele klas. Of sleep hem erheen.",
       "comingNext": "Binnenkort"
     },
@@ -17180,7 +17826,13 @@
       "aideNotYet": "De uitnodiging is nog niet aangenomen, dus er valt niets te verlengen. Je kunt de uitnodiging verwijderen of een nieuwe link maken.",
       "noTools": "De rekenmaterialen zijn nu niet beschikbaar.",
       "noPlanHere": "Dit lesplan kan in deze klas niet worden uitgedeeld.",
-      "planInClass": "Dit lesplan staat al in deze klas. Wijzig het op de klaspagina."
+      "planInClass": "Dit lesplan staat al in deze klas. Wijzig het op de klaspagina.",
+      "emptySheet": "Dat werkblad heeft nog geen vragen.",
+      "noBoard": "Dat bewaarde bord is er niet meer, of het hoort bij een ander hulpmiddel.",
+      "sharePaused": "De schermen zijn gepauzeerd. Hervat ze om het scherm van een leerling te tonen.",
+      "shareAway": "Leerlingen die als Afwezig of Thuis zijn gemarkeerd, kunnen niet gevraagd worden.",
+      "shareNotHere": "Die leerling zit nu niet aan zijn bureau. Vraag het opnieuw als het bureau open is.",
+      "noShareAsk": "Je leerkracht vraagt nu niet om je scherm te tonen."
     },
     "live": "Live",
     "desk": {
@@ -17414,22 +18066,24 @@
       "mine": "Mijn activiteiten",
       "plans": "Lesplannen",
       "lessons": "Activiteiten en lesplannen",
-      "filters": "Filters",
       "seeAll": "Alle {count} tonen",
       "fewer": "Minder tonen",
       "buildLesson": "Een activiteit maken",
       "buildLessonText": "Maak je eigen in de Builder",
       "open": "Activiteiten zoeken",
-      "search": "Activiteiten en hulpmiddelen zoeken",
+      "search": "Zoek op naam, vak of leerjaar",
       "tools": "Lesmiddelen",
-      "none": "Geen activiteit gevonden. Probeer een ander woord, vak of leerjaar.",
+      "none": "Geen activiteit gevonden. Probeer een titel, een vak zoals Rekenen, een leerjaar zoals Grade 3, of woorden zoals live, lesmiddelen, mijn of lesplannen.",
       "found": "{count, plural, one {# activiteit of hulpmiddel gevonden} other {# activiteiten en hulpmiddelen gevonden}}",
       "allMine": "Al mijn activiteiten",
       "shared": "Met mij gedeeld",
       "favorites": "Favorieten",
       "hostLive": "Live leiden",
       "myDeskOnly": "Mijn tafel",
-      "toolLessons": "{tool}: oefenactiviteiten"
+      "toolLessons": "{tool}: oefenactiviteiten",
+      "quiet": "Stiltespellen",
+      "quietTag": "Op mijn scherm tonen",
+      "quietKind": "Geluidsmeter"
     },
     "multi": {
       "select": "Selecteren"
@@ -17450,7 +18104,33 @@
     },
     "rail": "Hub-panelen",
     "closePanel": "Paneel sluiten",
-    "dock": "Lesbediening"
+    "dock": "Lesbediening",
+    "files": {
+      "err": {
+        "notFound": "Dat bestand is er niet.",
+        "empty": "Dat bestand is leeg.",
+        "tooBig": "Dat bestand is te groot. Bestanden mogen tot 10 MB zijn.",
+        "badType": "Dit soort bestand kan niet open in de Hub. Je kunt PDF's, afbeeldingen (PNG, JPEG, GIF, WebP) en Word-bestanden (.docx) openen.",
+        "oldOffice": "Dat is een ouder Office-bestand. Open het in Word of PowerPoint en sla het op als PDF (Bestand, Opslaan als, PDF). Sleep de PDF daarna hierheen.",
+        "pptx": "Sla het in PowerPoint op als PDF (Bestand → Opslaan als → PDF) en sleep het daarna hierheen. Elke dia blijft er hetzelfde uitzien.",
+        "macro": "Dat bestand bevat macro's, dus het kan hier niet open. Sla het op als PDF (Bestand, Opslaan als, PDF) en sleep de PDF hierheen.",
+        "tooMany": "Mijn bibliotheek is vol. Verwijder een bestand dat je niet meer nodig hebt en probeer het opnieuw.",
+        "keynote": "Sla het in Keynote op als PDF (Archief → Exporteer naar → PDF) en sleep het daarna hierheen. Elke dia blijft er hetzelfde uitzien.",
+        "odf": "Sla het eerst op als PDF (in LibreOffice: Bestand → Exporteren als PDF) en sleep het daarna hierheen.",
+        "boardFull": "Er staan al zoveel bestanden op het bord als erop passen. Haal er eerst een af."
+      },
+      "upload": "Uploaden vanaf je computer",
+      "uploadHint": "Of sleep een bestand naar de Hub: PDF's, afbeeldingen en Word-bestanden openen hier.",
+      "kind": {
+        "pdf": "PDF",
+        "image": "Afbeelding",
+        "docx": "Word-bestand"
+      }
+    },
+    "quiet": {
+      "lead": "Opent op dit scherm. Het hoort alleen hoe luid het in de klas is, nadat je erin op Start tikt. Er wordt niets opgenomen.",
+      "back": "Terug"
+    }
   },
   "flash": {
     "results": {
@@ -17872,6 +18552,11 @@
         "name": "Vragen voor live-activiteiten",
         "desc": "Vragensets voor de live-activiteiten die je in de Hub start. Maak ze zelf, of laat Oomba ze opstellen uit je aantekeningen.",
         "go": "Mijn vragensets"
+      },
+      "readingFluency": {
+        "name": "Leesvloeiendheid",
+        "desc": "Een leerling leest een tekst hardop voor. Krijg goede woorden per minuut, nauwkeurigheid en een geschat leesniveau.",
+        "go": "Leesbeurt starten"
       }
     },
     "recent": {
@@ -18007,5 +18692,50 @@
     "favoritesSub": "Activiteiten die je leuk vindt",
     "myClass": "Mijn klas",
     "settingsSub": "Chat, taal, kleuren, wachtwoord"
+  },
+  "fluency": {
+    "title": "Leesvloeiendheid",
+    "lead": "Een leerling leest een tekst hardop voor, van het scherm of van een print. Je krijgt goede woorden per minuut, nauwkeurigheid en een geschat leesniveau.",
+    "loading": "Laden…",
+    "noScript": "Leesvloeiendheid heeft JavaScript nodig.",
+    "scale": {
+      "label": "Schaal voor leesniveau",
+      "fp": "Guided Reading (F&P)",
+      "lexile": "Lexile",
+      "atos": "ATOS",
+      "dra": "DRA",
+      "estimate": "Alle niveaus zijn schattingen."
+    },
+    "errors": {
+      "notFound": "Niet gevonden.",
+      "notStudent": "Die leerling zit niet in deze klas.",
+      "noPassage": "Die tekst is niet gevonden.",
+      "badTime": "De leestijd klopt niet. Probeer het opnieuw.",
+      "emptyText": "De tekst bevat geen woorden.",
+      "tooLong": "Die tekst is te lang (hoogstens 2.000 woorden).",
+      "usedText": "Leerlingen hebben deze tekst al gelezen, dus de tekst kan niet meer veranderen. Sla hem op als nieuwe tekst.",
+      "badScale": "Kies een schaal uit de lijst.",
+      "tooMany": "Te veel tegelijk. Probeer het later opnieuw.",
+      "noTranscript": "Oomba kon het voorlezen niet horen. Controleer de microfoon en probeer het opnieuw."
+    },
+    "chart": {
+      "wcpm": "Goede woorden per minuut",
+      "accuracy": "Nauwkeurigheid",
+      "summary": "{count, plural, one {# leesbeurt} other {# leesbeurten}}, laatste {last}",
+      "wcpmAria": "Goede woorden per minuut over {count, plural, one {# leesbeurt} other {# leesbeurten}}, laatste {last}",
+      "accuracyAria": "Nauwkeurigheid over {count, plural, one {# leesbeurt} other {# leesbeurten}}, laatste {last}",
+      "table": "Als tabel tonen",
+      "when": "Datum"
+    },
+    "student": {
+      "title": "Leesvloeiendheid",
+      "latest": "Laatste leesbeurt ({date}): {wcpm} goede woorden per minuut, {accuracy}% nauwkeurig.",
+      "level": "Geschat niveau ({scale}): {level}.",
+      "none": "Nog geen leesbeurten.",
+      "run": "Leesbeurt starten",
+      "levelAtLeast": "Geschat niveau ({scale}): minstens {level} (hoger nog niet getest).",
+      "levelRange": "Geschat niveau ({scale}): tussen {from} en {to}.",
+      "levelBelow": "Geschat niveau ({scale}): onder {level} (lager nog niet getest)."
+    }
   }
 }

@@ -33,6 +33,7 @@ const HT = await import('../../server/services/homeroom-tools.js');
 const M = await import('../../server/services/manipulatives.js');
 const L = await import('../../server/services/lessons.js');
 const MT = await import('../../server/services/manip-tasks.js');
+const AT = await import('../../server/services/homeroom-attendance.js');
 const TOOLS = await import('./_tools-plan.js');
 TOOLS.plansOn();
 
@@ -75,10 +76,11 @@ async function open(who, path, viewport, { touch = false, dark = false } = {}) {
 const LAPTOP = { width: 1280, height: 800 }, PHONE = { width: 390, height: 844 };
 const board = () => `/class/${cls.id}/hub`, desk = () => `/class/${cls.id}/desk`;
 const api = (s, path, body) => s.page.evaluate(async ([p, b]) => { const r = await fetch(p, b ? { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(b) } : {}); return { status: r.status, json: await r.json() }; }, [path, body || null]);
-/** Pick a catalog item and a target, as a tap does (the panel's own click handling). */
-async function pickAndGive(T, item, to = 'all') {
+/** Pick a catalog item and tap a target (a selector: a desk, or the bar's Hand out chips), as a tap does (the panel's
+ *  own click handling). A tool's bar has no Whole class (Start with my class is that), so a desk opens its sheet. */
+async function pickAndGive(T, item, to) {
   await T.page.evaluate(id => document.querySelector(`[data-hritem="${id}"]`).click(), item);
-  await T.page.click(`[data-hrto="${to}"]`);
+  await T.page.click(to, { position: { x: 30, y: 30 } });
   await T.page.waitForSelector('.hr-giveform');
 }
 
@@ -86,11 +88,15 @@ test('B1: a tool on every desk, Remove from every desk, the one-tool rule up fro
   if (skip) return t.skip(skip);
   const T = await open(teacher, board(), LAPTOP);
   await T.page.waitForSelector('.hr-desk[data-sid]');
-  // hand out Rekenreks to the whole class from the board
-  await pickAndGive(T, 'T:manip:rekenreks');
+  // Rekenreks from the board: its sheet says nothing of another tool (none runs). A tool's bar offers Whole class as
+  // Start with my class (the board becomes its room), so the whole class's cards come from the server here.
+  await pickAndGive(T, 'T:manip:rekenreks', `.hr-desk[data-sid="${ben.id}"]`);
   assert.equal(await T.page.locator('.hr-onetool').count(), 0, 'no other tool runs');
-  await T.page.click('.hr-giveok');
-  await T.page.waitForSelector('.hr-desk [data-hrho].hr-toolcard');
+  await T.page.keyboard.press('Escape');
+  await T.page.waitForSelector('.hr-giveform', { state: 'detached' });
+  await T.page.click('#hr-givebar [data-hr="unpick"]');
+  assert.ok(HT.handOutTool(teacher, cls, { tool: 'rekenreks', to: { kind: 'all' } }).ok);
+  await T.page.reload(); await T.page.waitForSelector('.hr-desk [data-hrho].hr-toolcard');
   assert.equal(await T.page.locator('.hr-desk .hr-toolcard').count(), kids.length, 'a card on every desk');
   await shot(T.page, 'teacher-toolcard');
   const room1 = HT.roomOf(cls);
@@ -110,7 +116,7 @@ test('B1: a tool on every desk, Remove from every desk, the one-tool rule up fro
   // Rekenreks again (another way in), then Money from the board: the sheet says Rekenreks runs, with the way out
   assert.ok(HT.handOutTool(teacher, cls, { tool: 'rekenreks', to: { kind: 'all' } }).ok);
   await T.page.reload(); await T.page.waitForSelector('.hr-desk .hr-toolcard');
-  await pickAndGive(T, 'T:manip:money');
+  await pickAndGive(T, 'T:manip:money', `.hr-desk[data-sid="${ben.id}"]`);
   assert.match(await T.page.textContent('.hr-onetool'), /Rekenreks is on desks now/);
   assert.ok(await T.page.locator('.hr-giveok').isDisabled(), 'nothing to fail at Put on desks');
   await shot(T.page, 'onetool-sheet');
@@ -184,6 +190,9 @@ test('M1: on a phone the player is the whole screen under one bar, and the board
 test('M3 and M4: a set assigned from Manipulatives on the desk and the board; look shows its board and question, nothing after Back', { timeout: 280000 }, async t => {
   if (skip) return t.skip(skip);
   H.setLive(teacher, cls, 'start');
+  // Ada is in the room (marked Here): look shows only the screen of a student in the room or who said Allow
+  // (services/homeroom-watch.js seeOf; docs/decisions.md "Hub privacy: aides, notebooks, watching")
+  assert.ok(AT.mark(teacher, cls, ada.id, 'present').ok);
   const a = MT.assign(teacher, { classId: cls.id, tasks: ['pattern-blocks/cover-the-hexagon'], count: 2 });
   assert.ok(a.ok, a.code);
   const T = await open(teacher, board(), LAPTOP);

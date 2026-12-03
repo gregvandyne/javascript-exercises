@@ -211,25 +211,29 @@ test('the catalog: search, subjects and grade on a laptop, the phone\'s sheet; a
   await T.page.waitForTimeout(300);
   await shot(T.page, 'catalog-search-1366');
   await T.page.fill('#hr-cq', '');
-  await T.page.click('[data-csubj="words"]');
+  // (no chips or grade menu: the search finds by subject and grade too)
+  await T.page.fill('#hr-cq', 'words');
   const words = await T.page.$$eval('#hr-panel .hr-items > li:not([hidden]) .hr-itemt', l => l.map(x => x.textContent.trim()));
   assert.ok(words.includes('Word Hunt') && !words.includes('Sum Racer'));
-  await T.page.click('[data-csubj=""]');
-  await T.page.selectOption('#hr-cg', '0');
+  await T.page.fill('#hr-cq', 'kindergarten');
   const k = await T.page.$$eval('#hr-panel [data-cgroup^="s-"] .hr-items > li:not([hidden]) .hr-itemt', l => l.map(x => x.textContent.trim()));
   assert.ok(!k.includes('Atlas Quest') && !k.includes('Sum Racer'), `Kindergarten: ${k}`);
-  await T.page.selectOption('#hr-cg', '');
-  // a tool from the catalog to Whole class (the sheet: the teacher's words)
+  await T.page.fill('#hr-cq', '');
+  // a tool from the catalog to a desk (the sheet: the teacher's words). The yellow bar offers a tool Start with my class
+  // in place of a Whole class chip, and the drawer's Whole class chip steps aside too (docs/decisions.md "Hub: Start
+  // with my class"); a tap on a desk still hands it out through the sheet, leaving the board as it is.
   await T.page.fill('#hr-cq', 'color tiles');
   await T.page.click('[data-hritem="T:manip:color-tiles"]');
-  await T.page.click('.hr-givebar [data-hrto="all"]');
+  assert.equal(await T.page.locator('.hr-givebar [data-hrto="all"]').count(), 0);
+  assert.equal(await T.page.isVisible('#hr-groupchips [data-hrto="all"]'), false);
+  await T.page.click(`.hr-desk[data-sid="${dev.id}"]`, { position: { x: 30, y: 30 } });
   await T.page.waitForSelector('.hr-giveform');
   assert.equal(await T.page.locator('.hr-giveform [data-seg="grade"]').count(), 0, 'a tool: open practice');
   await T.page.fill('#hr-ins', 'Make a 3 by 4 rectangle.');
   await T.page.click('.hr-giveok');
   await T.page.waitForSelector('.toast');
   const it = HT.storedOf(cls.id).find(x => x.tool === 'color-tiles');
-  assert.ok(it && !it.students.length);
+  assert.ok(it && it.students.length === 1 && it.students[0] === dev.id, 'on the desk tapped');
   // a folder's game to one desk
   await T.page.fill('#hr-cq', 'spelling');
   // (Find lessons lists each card once: the game is in Lessons I built and in the folder; the search shows it once)

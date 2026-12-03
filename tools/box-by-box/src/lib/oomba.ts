@@ -20,6 +20,7 @@ type Brb = {
 	storage?: { get: (k: string) => unknown; set: (k: string, v: unknown) => void };
 	user?: { isGuest?: boolean };
 	canAssign?: boolean;
+	asStudent?: boolean;
 	assign?: (query: string) => boolean;
 	gameUrl?: string | null;
 	copy?: (what: string | Blob) => Promise<boolean> | null;
@@ -98,6 +99,15 @@ export async function findSet(code: string): Promise<{ id: string; item: unknown
 	}
 }
 export const isGuest = () => brb()?.user?.isGuest === true;
+/** The student path only (BRB.asStudent: a signed-in student, or the game opened from a student's lesson step or Hub
+ *  handout): no "Who's playing?" chooser and no way to the teacher's screens (docs/sdk.md "Who's playing"). */
+export const studentOnly = () => {
+	try {
+		return brb()?.asStudent === true;
+	} catch {
+		return false;
+	}
+};
 /** Save the activity's item (a new set, or the teacher's own one again under the same id) with its title (its name in
  *  the teacher's My worksheets; '' leaves the name as it is): its id, or why not. */
 export async function saveSet(item: Item, id: string | undefined, title = ''): Promise<{ id?: string; error?: string }> {

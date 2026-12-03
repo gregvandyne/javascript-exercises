@@ -210,7 +210,7 @@ test('the play page and the SDK: brb:print checked by the page, printed only aft
   const frame = {}, ev = data => ({ source: frame, origin: 'null', data });
   const { doc } = docFor();
   assert.ok(validMessage(ev({ brb: 1, type: 'brb:print', id: 1, doc }), frame));
-  for (const m of [{ id: 1, doc: 'x' }, { id: 1, doc: [doc] }, { id: 0, doc }, { id: 1 }, { id: 1, doc: { t: 'x'.repeat(20001) } }]) assert.equal(validMessage(ev({ brb: 1, type: 'brb:print', ...m }), frame), null, JSON.stringify(m).slice(0, 60));
+  for (const m of [{ id: 1, doc: 'x' }, { id: 1, doc: [doc] }, { id: 0, doc }, { id: 1 }, { id: 1, doc: { t: 'x'.repeat(24001) } }]) assert.equal(validMessage(ev({ brb: 1, type: 'brb:print', ...m }), frame), null, JSON.stringify(m).slice(0, 60));
   assert.match(src, /case 'brb:print': printForGame\(m, tappedJustNow\('brb-print-at', 2000\)\)/);
   assert.match(src, /if \(!tapped\) return done\(\{ error: 'tap' \}\)/);
   assert.match(src, /area\.innerHTML = r\.html;/); assert.match(src, /window\.print\(\)/);

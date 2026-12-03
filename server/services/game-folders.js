@@ -9,6 +9,7 @@
 import { q, uid, now, tx, audit } from '../db.js';
 import * as S from './schools.js';
 import * as games from './games.js';
+import { unlisted } from './game-focus.js';
 import * as L from './lessons.js';
 
 const ok = (extra = {}) => ({ ok: true, ...extra });
@@ -162,11 +163,13 @@ export function removeGame(u, folderId, gameId) {
   q.run("DELETE FROM game_folder_items WHERE folder_id=? AND kind='game' AND game_id=?", f.id, String(gameId || ''));
   return ok({ folder: f });
 }
-/** The games in a folder (its owner's, or one shared with them), in the order they were added, that this person can open. */
+/** The games in a folder (its owner's, or one shared with them), in the order they were added, that this person can open.
+ *  A hidden official game (ARCADE off) only when one of their classes has it assigned (game-focus.js mayListHidden): it
+ *  stays in the folder and comes back when the arcade does. */
 export function gamesIn(u, folderId) {
   const f = getFolder(folderId); if (!canSee(u, f)) return [];
   return q.all(`SELECT g.* FROM game_folder_items i JOIN games g ON g.id=i.game_id WHERE i.folder_id=? AND i.kind='game' AND g.status!='deleted' ORDER BY i.position, i.added_at`, f.id)
-    .filter(g => games.canView(u, g));
+    .filter(g => games.canView(u, g) && !unlisted(u, g));
 }
 
 // ---------------------------------------------------------------- other kinds of items in a folder

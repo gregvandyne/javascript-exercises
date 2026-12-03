@@ -330,22 +330,23 @@ function classesFor(u, g) {
   const mine = new Set(S.shareableClasses(u.id).map(c => c.id));
   return all.filter(c => mine.has(c.id));
 }
-function assignCard(u, g, c, lang) {
-  // (the card shows the game's and the class's names as written: audit 7b follow-up)
-  return { id: uid(10), kind: 'game', itemId: g.id, title: clip(g.title, 120), classId: c.id, className: clip(c.name, 80), students: [], due: '', state: 'open', lang, ...(needsShare(u, g.id, c.id) ? { share: true } : {}) };
+function assignCard(u, g, c, lang, list = []) {
+  // (the card shows the game's and the class's names as written: audit 7b follow-up; several classes: its class menu)
+  const classes = list.length > 1 ? list.slice(0, 12).map(x => ({ id: x.id, name: clip(x.name, 80), ...(needsShare(u, g.id, x.id) ? { share: true } : {}) })) : [];
+  return { id: uid(10), kind: 'game', itemId: g.id, title: clip(g.title, 120), classId: c.id, className: clip(c.name, 80), students: [], due: '', state: 'open', lang, ...(needsShare(u, g.id, c.id) ? { share: true } : {}), ...(classes.length ? { classes } : {}) };
 }
 function assignStart(u, row, turn, jobId, pageLang = '') {
   const got = doneJob(u, turn, jobId); if (!got || !got.j.game.ok) return { ok: false, code: 'notFound' };
   const lang = pageLang || u.lang || 'en', t = tFor(lang);
   const list = classesFor(u, got.g);
   if (!list.length) return C.addTurn(u, SURFACE, KEY, { text: t('js.companion-build.asg.noClass'), apply: () => ({}) });
-  if (list.length === 1) return assignTurn(u, got.g, list[0], lang);
-  const pick = { id: uid(10), state: 'classPick', lang, gameId: got.g.id, title: clip(got.g.title, 120), classes: list.slice(0, 8).map(c => ({ id: c.id, name: clip(c.name, 80) })) };
-  return C.addTurn(u, SURFACE, KEY, { text: t('js.companion-build.asg.which'), apply: () => ({ note: { build: pick } }) });
+  return assignTurn(u, got.g, list[0], lang, null, list);
 }
-function assignTurn(u, g, c, lang, mark = null) {
-  const t = tFor(lang), p = assignCard(u, g, c, lang);
-  return C.addTurn(u, SURFACE, KEY, { mark, text: p.share ? t('js.companion-build.asg.share', { class: aiTitle(studentNames(u), p.className) }) : '', apply: () => ({ note: { assign: p } }) });
+/** The Assign card (docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec 2026)"), with no message of its own:
+ *  a game that isn't shared with the class yet says so on the card itself (share). */
+function assignTurn(u, g, c, lang, mark = null, list = []) {
+  const p = assignCard(u, g, c, lang, list);
+  return C.addTurn(u, SURFACE, KEY, { mark, text: '', apply: () => ({ note: { assign: p } }) });
 }
 function classPicked(u, turn, card, classId) {
   if (card.state !== 'classPick' || !(card.classes || []).some(c => c.id === classId)) return { ok: false, code: 'notFound' };
@@ -585,6 +586,32 @@ export function studioSend(u, gameId, text, lang = 'en') {
   });
 }
 
+/**
+ * A build started the traditional way, for a teacher whose chat docks in Studio (docs/decisions.md "Studio builds in the
+ * Oomba chat; one version for a first build (3 Dec 2026)"): /build/new's Open the Builder sends the game's first message
+ * straight to the Builder (POST /api/studio/:id/chat: runner.submit, which answers the page as it always did). The
+ * route has just started a new conversation for it (companion.js reset: the open one goes to the chat history); this
+ * puts the teacher's first message in it, as the Builder got it (names already taken out, taken out again here), and a
+ * 'game' job card that FOLLOWS the build already running (input.follow: the job never sends the message again; it waits
+ * for the build and reads the result, as after a restart). The card's steps and the done card are the chat's own.
+ * buildJob: the runner's job (its row's request text). -> the conversation | fail (Studio keeps its own progress then).
+ */
+export function followBuild(u, gameId, buildJob, lang = 'en') {
+  const g = pageGame(u, gameId); if (!g || !buildJob) return { ok: false, code: 'notFound' };
+  const row = chatRow(u); if (!row) return { ok: false, code: 'notFound' };
+  if (busyChat(row)) return { ok: false, code: 'chatBusy' };
+  if (J.liveCount(u.id) >= J.LIMITS.QUEUE_MAX) return { ok: false, code: 'cap' };
+  const words = clip(scrub(String((buildJob.request && buildJob.request.text) || '').replace(/\r\n/g, '\n'), studentNames(u)).text, 2000).trim();
+  const t = tFor(lang), id = uid(14);
+  const spec = { ...J.cardOf(id, 'game', g.title), input: { gameId: g.gameId, text: words, lang, mode: 'new', base: 0, follow: true } };
+  const shown = { ...J.cardOf(id, 'game', g.title), gameId: g.gameId, mode: 'new', base: 0 };
+  return C.addTurn(u, SURFACE, KEY, {
+    ...(words ? { me: { text: words, meta: { page: { type: 'game', gameId: g.gameId, version: 0 }, lang } } } : {}),
+    text: t('js.companion-build.reply.building'),
+    apply: () => { J.enqueue(u.id, row.id, null, [spec]); audit(u.id, 'companion.build.studioStart', g.gameId, {}); return { note: { jobs: [shown] } }; },
+  });
+}
+
 // ---------------------------------------------------------------- the 'game' job
 const DEVICE = k => (/^phone/.test(k) ? 'phone' : /^tablet/.test(k) ? 'tablet' : k === 'desktop' ? 'laptop' : null);
 /** The devices the automatic playtest of this version checked (its 'playtest' event in the Builder's transcript). */
@@ -655,8 +682,9 @@ J.defineKind('game', {
     if (!g || g.owner_id !== user.id || g.status === 'deleted') return { failed: 'gone' };
     const lang = input.lang || 'en', t = tFor(lang);
     // Carried on after a restart (oomba-jobs recover): the message was sent then, and the Builder carries its own build on
-    // (runner.recover), so it is never sent twice: only its end is waited for.
-    if (row && row.attempt > 0) {
+    // (runner.recover), so it is never sent twice: only its end is waited for. The same for a build Studio started
+    // (input.follow, followBuild): the message went to the Builder from the page; this card only follows it.
+    if (input.follow || (row && row.attempt > 0)) {
       await runner.idle(g.id);
       const again = await resultFor(user, input, Number(input.base) || 0);
       return again.failed ? again : { apply: () => done(again.card, lang) };
@@ -835,7 +863,9 @@ export function systemExtra(u, page = null) {
     // The card as it is (docs/decisions.md "Builder in the chat: the build card never goes back"): so Oomba never
     // describes buttons or a way to play that the card does not have.
     'The build card: while it builds, its steps (Checked your message for safety, Planned the activity, Writing the activity, Playtesting on a phone, a tablet and a laptop, Safety scan) only move forward; when the playtest finds something the Builder fixes it and tests again under Playtesting, which is normal and says nothing about safety. The finished card shows the activity as a still picture: a tap on it, or its Play full screen button, plays it full screen; Open in Studio (on a narrow chat its button reads just Studio) opens it in Studio (Phone, Tablet, Sideways and Laptop views). Never tell the teacher to tap to play inside the card or to "open it big".',
-    here ? `Studio: the teacher has their activity "${titleOf(u, here.title)}" (id ${here.gameId}, version ${here.version}) open in Studio, its big preview beside this chat. A message that asks to change this activity (its rules, look, questions, levels, sounds, a fix) goes to changeGame, which sends it to this activity's Builder exactly as written: never startBuild for it, and never rewrite it. To assign it, call assign with kind "game" and its id.` : '',
+    // (docs/decisions.md "Studio builds in the Oomba chat; one version for a first build (3 Dec 2026)")
+    'A build the teacher starts in the Builder\'s own steps (Make an activity, then Open the Builder) starts a new conversation here, with their first message and its build card, like a build started in this chat. A first build is Version 1 however many times the Builder saves while it works; each later change adds one version.',
+    here ? `Studio: the teacher has their activity "${titleOf(u, here.title)}" (id ${here.gameId}, version ${here.version}) open in Studio, its big preview beside this chat. A message that asks to change this activity (its rules, look, questions, levels, sounds, a fix) goes to changeGame, which sends it to this activity's Builder exactly as written: never startBuild for it, and never rewrite it. To assign it, call assign with kind "game" and its id (the Assign card asks who and when). Its done card has Open in Hub (hand it out in a class\'s Hub, or host it live where it can be live).` : '',
     list.length ? `Activities made in this chat (newest first): ${list.map(x => `"${titleOf(u, x.title)}" (id ${x.gameId}, version ${x.version})`).join('; ')}. A message that asks to change one of them goes to changeGame; to assign one, call assign with kind "game" and its id.` : '',
     'Any other activity the teacher built in the Builder can be changed from this page too: call changeGame with its title words; the app finds it and the teacher confirms on a card.',
     list.length || here ? (running.length ? `Building right now: ${running.map(x => `version ${x.n} of "${titleOf(u, x.title)}"`).join('; ')}. Nothing else is building.` : 'Building right now: nothing. Every build in this chat is over (a build the safety check stopped made nothing); never say one is still building.') : '',

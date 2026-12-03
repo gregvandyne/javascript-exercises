@@ -65,12 +65,19 @@ import { dueField, wireDue, dueLabel, afterDue } from '/js/homeroom-due.js';
 import { helpers as helpersOf } from '/js/homeroom-helpers.js';
 import { bookPicker } from '/js/homeroom-reading.js';
 import { wireCatalog, catalogSheet, noteRecent } from '/js/homeroom-catalog.js';
-import { liveHost, liveHref } from '/js/homeroom-livegame.js';
+import { liveHost, liveHref, ROOM_ONLY } from '/js/homeroom-livegame.js';
 import { multiSelect } from '/js/homeroom-multi.js';
 import { tour } from '/js/homeroom-tour.js';
 import { hubLayout, fitDock, SVG } from '/js/homeroom-hub.js';
 import { assignedDrawer } from '/js/homeroom-assigned.js';
-import { AREA, DESK, TEAM_DESK, TEAM_MAX, PRESETS, GROUP_COLORS, GROUPS_MAX, GROUP_NAME_MAX, FRAME, layout, clampSeat, boardSize, frameOf, cleanFrame, tdeskOf, seatsTop } from '/js/homeroom-seats.js';
+import { classRoom } from '/js/homeroom-classroom.js';
+import { figuresOnScreen } from '/js/homeroom-figscreen.js';
+import { hubFiles, fileWindow } from '/js/homeroom-files.js';
+import { boardFiles } from '/js/homeroom-boardfiles.js';
+import { wireQuietGames } from '/js/quiet-games.js';
+import { hubUse } from '/js/homeroom-use.js';
+import { usedMade } from '/js/oomba-made.js';
+import { AREA, BOARD, DESK, TEAM_DESK, TEAM_MAX, PRESETS, GROUP_COLORS, GROUPS_MAX, GROUP_NAME_MAX, FRAME, layout, clampSeat, boardSize, frameOf, cleanFrame, tdeskOf, seatsTop } from '/js/homeroom-seats.js';
 
 const D = pageData();
 // An aide (step 3c; docs/decisions.md "Homeroom: supports, aides and sub links"): the same board to watch and help, with
@@ -130,7 +137,20 @@ const nameOfId = sid => (H.students.find(s => s.id === sid) || {}).name || '';
 const teamNames = tm => tm.members.map(nameOfId).filter(Boolean).join(', ');
 
 // ---------------------------------------------------------------- the board
-const world = () => boardSize(H.seats, H.teams, H.frame);
+/** The board: its desks and the teacher's area, grown to hold everything drawn or put on it with room to spare, so a
+ *  pen line, a shape or a note goes anywhere and never meets a wall (up to BOARD.maxW x BOARD.maxH, as the server keeps). */
+const GROW = 400;
+function world() {
+  const w = boardSize(H.seats, H.teams, H.frame); let x = 0, y = 0;
+  for (const p of boardStuff()) { if (p.x > x) x = p.x; if (p.y > y) y = p.y; }
+  return { w: Math.min(BOARD.maxW, Math.max(w.w, Math.ceil(x + GROW))), h: Math.min(BOARD.maxH, Math.max(w.h, Math.ceil(y + GROW))) };
+}
+/** The board's size follows what is on it (world()): the page, the pen lines' layer and the minimap. */
+function sizeWorld() {
+  const w = world(); worldEl.style.width = `${w.w}px`; worldEl.style.height = `${w.h}px`;
+  const el = $('hr-ink'); if (el && +el.getAttribute('width') !== w.w || el && +el.getAttribute('height') !== w.h) { el.setAttribute('width', w.w); el.setAttribute('height', w.h); el.setAttribute('viewBox', `0 0 ${w.w} ${w.h}`); }
+  return w;
+}
 const tdesk = () => tdeskOf(H.frame);
 function areaInner() { return `<div class="rm-in hr-areain">${ed.html()}</div>`; }
 /** The board's handouts view as the server sent it (services/homeroom-handouts.js boardView), every part kept. */
@@ -266,6 +286,7 @@ function renderDesks() {
   }
   for (const tm of H.teams) { const el = worldEl.querySelector(`.hr-team[data-team="${CSS.escape(tm.id)}"]`); if (el) el.innerHTML = teamInner(tm); }
   if (AS) AS.render();   // the Assigned drawer and its count follow the board's handouts
+  if (CR) CR.sync();   // the class's tool room on the board follows them too (homeroom-classroom.js)
   LV.paint();
   if (LGH) LGH.paint();
 }
@@ -300,7 +321,7 @@ function placeFrame() {
   if (body) Object.assign(body.style, { left: `${AREA.x - f.x}px`, top: `${AREA.y - f.y}px` });
   if (my) Object.assign(my.style, { left: `${td.x}px`, top: `${td.y}px` });
   const ns = worldEl.querySelector('.hr-nostudents'); if (ns) Object.assign(ns.style, { left: `${f.x}px`, top: `${td.y + td.h + 46}px`, width: `${f.w}px` });
-  const w = world(); worldEl.style.width = `${w.w}px`; worldEl.style.height = `${w.h}px`;
+  sizeWorld();
   ed.renderSel(); renderMini();
 }
 function renderArea() {
@@ -310,7 +331,7 @@ function renderArea() {
 /** The pen lines drawn elsewhere on the board (public/js/homeroom-ink.js), over the desks, in board pixels. */
 function renderInk() {
   const el = $('hr-ink'); if (!el) return;
-  const w = world(); el.setAttribute('width', w.w); el.setAttribute('height', w.h); el.setAttribute('viewBox', `0 0 ${w.w} ${w.h}`);
+  sizeWorld();
   el.innerHTML = inkSvg(H.ink);
   MK.render();
 }
@@ -320,6 +341,7 @@ function size() { return { w: board.clientWidth || 800, h: board.clientHeight ||
 const toWorld = (cx, cy) => { const r = board.getBoundingClientRect(); return { x: (cx - r.left - H.view.x) / H.view.z, y: (cy - r.top - H.view.y) / H.view.z }; };
 function applyView() {
   applyTransform(worldEl, H.view); ed.place();
+  if (BF) BF.zoomed();
   for (const p of document.querySelectorAll('#hr-zoom .rm-pct')) p.textContent = `${Math.round(H.view.z * 100)}%`;
   renderMini();
 }
@@ -371,11 +393,13 @@ function renderTools() {
   const style = H.mode === 'pen' ? toolStyleHtml('pen', H.style.pen, H.pop && H.pop.for === 'pen' ? H.pop.kind : null)
     : H.mode === 'erase' ? eraserSizes()
     : H.mode === 'shape' ? toolStyleHtml('shape', { ...(isLine(pick.k) ? H.style.line : H.style.shape), closed: !isLine(pick.k) }, H.pop && H.pop.for === 'shape' ? H.pop.kind : null) : '';
-  // On a phone the pen's (or a shape's) style, undo, redo and Clear the pen are their own bar above the zoom pill
-  // (#hr-penbar: icons, 44px targets), not more buttons at the end of the sideways strip.
+  // On a phone the pen's (or a shape's) style, undo, redo and Clear the pen are their own bar (one row: across the top of the board on a phone)
+  // (#hr-penbar: icons, 40px targets), not more buttons at the end of the sideways strip.
   // (and wherever the drawer floats over the board: it steps aside while the tool is on)
   const bar = !!style && (phone() || !!(HUB && HUB.overlay()));
-  $('hr-tools').innerHTML = `<div class="hr-toolgrid">${tool('move', iconHtml('👆', { size: 18 }), th('select'))}${tool('note', iconHtml('🗒️', { size: 18 }), tm('note'))}${tool('text', '<b class="mp-tglyph">T</b>', tm('text'))}${tool('pen', iconHtml('✎', { size: 18 }), tm('pen'))}${tool('erase', GL.eraser, th('erase.tool'))}
+  // (the Board tools drawer's, docs/decisions.md "Hub: Board tools on the rail, Supports in Today"; an aide has none)
+  const tl = $('hr-tools');
+  if (tl) tl.innerHTML = `<div class="hr-toolgrid">${tool('move', iconHtml('👆', { size: 18 }), th('select'))}${tool('note', iconHtml('🗒️', { size: 18 }), tm('note'))}${tool('text', '<b class="mp-tglyph">T</b>', tm('text'))}${tool('pen', iconHtml('✎', { size: 18 }), tm('pen'))}${tool('erase', GL.eraser, th('erase.tool'))}
       ${tool('shape', shapeIcon(pick.id, 20), tb('shapes'), ` aria-haspopup="true" aria-expanded="${shapeOpen}" title="${esc(tb('shapes'))}"`)}
       ${act('undo', GL.undo, tm('undo'), !H.hist.length)}${act('redo', GL.redo, tb('redo'), !H.redo.length)}${act('paste', GL.paste, tb('paste'), false)}</div>
     ${style && !bar ? `<div class="row rm-pens hr-toolrow">${style}${H.mode === 'pen' || H.mode === 'erase' ? btn('chip', 'data-hr="clearpen"', esc(tm('clearPen'))) : ''}</div>` : ''}
@@ -397,7 +421,8 @@ function setMode(m, { on = false } = {}) {
   board.classList.toggle('inking', H.mode !== 'move'); board.classList.toggle('hr-penon', H.mode === 'pen'); board.classList.toggle('hr-eraseon', H.mode === 'erase');
   if (H.mode !== 'erase') eraserCursor(null);
   // (narrow: the drawer floats over the board, so it steps aside for the board tool)
-  if (H.mode !== 'move' && HUB && HUB.overlay() && HUB.cur()) HUB.set('', { save: false });
+  // (and the Board tools drawer itself, any tool: the board shows again)
+  if (HUB && HUB.overlay() && HUB.cur() && (H.mode !== 'move' || HUB.cur() === 'tools')) HUB.set('', { save: false });
   renderTools(); renderArea();
   worldEl.querySelector('.hr-area')?.classList.toggle('drawing', H.mode !== 'move');
 }
@@ -433,8 +458,8 @@ function inArea(cx, cy, pad = 0) {
 /** A point anywhere on the board, as fractions of the default area from its top left (notes, text and shapes go
  *  anywhere: docs/decisions.md "Homeroom: touch drag, eraser, resizable area, the whole board"). */
 function boardFrac(cx, cy) { const p = onBoard(cx, cy); return { x: (p.x - AREA.x) / AREA.w, y: (p.y - AREA.y) / AREA.h }; }
-/** A point on the board, in board pixels, kept inside the board. */
-function onBoard(cx, cy) { const p = toWorld(cx, cy), w = world(); return { x: Math.round(clamp(p.x, 0, w.w) * 10) / 10, y: Math.round(clamp(p.y, 0, w.h) * 10) / 10 }; }
+/** A point on the board, in board pixels, kept inside the largest board (it grows to hold it, world()). */
+function onBoard(cx, cy) { const p = toWorld(cx, cy); return { x: Math.round(clamp(p.x, 0, BOARD.maxW) * 10) / 10, y: Math.round(clamp(p.y, 0, BOARD.maxH) * 10) / 10 }; }
 // The pen anywhere on the board (docs/decisions.md "Homeroom: the pen anywhere on the board"): a line started outside
 // the teacher's area is board ink (public/js/homeroom-ink.js), one undo step like any other change.
 function inkStart(p) {
@@ -488,8 +513,8 @@ function eraserCursor(e) {
 }
 /** Back to Select after a note, a text or a shape is placed (the pen stays on until Select or Escape). */
 function backToSelect() { H.mode = 'move'; board.classList.remove('inking', 'hr-penon', 'hr-eraseon'); worldEl.querySelector('.hr-area')?.classList.remove('drawing'); renderTools(); }
-const ed = areaEditor({ H, AREA, board, stage: $('hr-stage') || board?.parentElement, worldEl, zoom: () => H.view.z, remember, forget, snapshot, queueSave, renderArea, undo, redo,
-  bounds: () => { const w = world(); return { x0: -AREA.x, y0: -AREA.y, x1: w.w - AREA.x, y1: w.h - AREA.y }; },
+const ed = areaEditor({ H, AREA, board, stage: $('hr-stage') || board?.parentElement, worldEl, zoom: () => H.view.z, remember, forget, snapshot, queueSave, renderArea, renderInk, undo, redo,
+  bounds: () => ({ x0: -AREA.x, y0: -AREA.y, x1: BOARD.maxW - AREA.x, y1: BOARD.maxH - AREA.y }),
   framePx: () => ({ x: H.frame.x - AREA.x, y: H.frame.y - AREA.y, w: H.frame.w, h: H.frame.h }),
   renderPanel: () => renderTools(), setMode: m => setMode(m, { on: true }),
   areaPt: (cx, cy) => { const p = toWorld(cx, cy); return { x: p.x - AREA.x, y: p.y - AREA.y }; } });
@@ -607,6 +632,7 @@ function dockEdge() {
   if (!sc.dataset.edge) { sc.dataset.edge = '1'; sc.addEventListener('scroll', dockEdge, { passive: true }); }
 }
 function renderDock() {
+  try { if (CR && CR.on()) CR.renderDock(); } catch { /* before the room is set up */ }   // the class's tool room dock shows the Hub's Hands too (homeroom-classroom.js)
   const el = $('hr-dock'); if (!el) return;
   const items = dockItems(), foldable = items.filter(x => x.fold).sort((a, b) => a.fold - b.fold);
   const draw = fold => {
@@ -616,7 +642,8 @@ function renderDock() {
     // (Start class and End class are pinned at the dock's end, outside the part that scrolls on a phone: never a
     // sideways scroll away)
     const pinned = [...items.filter(x => x.pin).map(x => x.html), ...(H.live && !AIDE ? [btn('hr-dockend', 'data-hr="end"', `${SVG.end}<span>${esc(th('endClass'))}</span>`)] : [])];
-    const html = `<div class="hr-dockscroll">${items.filter(x => !x.pin && !out.has(x.k)).map(x => x.html).join('')
+    // (the Windows group first: minimized Hub windows, public/js/hub-windows.js)
+    const html = `<div class="hr-dockscroll">${WIN ? WIN.dockHtml() : ''}${items.filter(x => !x.pin && !out.has(x.k)).map(x => x.html).join('')
       }${hasMore ? btn(`hr-dockb${H.menuOpen ? ' on' : ''}`, `data-hr="menu" aria-expanded="${H.menuOpen}" aria-haspopup="true" aria-controls="hr-menu"`, `${SVG.more}<span class="hr-dockt">${esc(tu('more'))}</span>`) : ''}</div>`
       + (pinned.length ? `<span class="hr-docksep" aria-hidden="true"></span>${pinned.join('')}` : '');
     // the poll redraws this every 2 s while live: only when something changed, so the focus stays put
@@ -627,11 +654,12 @@ function renderDock() {
     }
   };
   // (fitted again only when its buttons or its room changed: a poll redraws it as it is)
-  const sig = JSON.stringify([items.map(x => x.k), el.parentElement ? el.parentElement.clientWidth : 0, H.live && [H.live.paused, H.live.bring]]);
+  const sig = JSON.stringify([items.map(x => x.k), el.parentElement ? el.parentElement.clientWidth : 0, H.live && [H.live.paused, H.live.bring], WIN ? WIN.sig() : '']);
   if (sig === H.dockSig) draw(H.dockFold);
   else { H.dockSig = sig; H.dockFold = fitDock(el, draw, foldable.length); if (HUB) HUB.layout({ quiet: true }); }
   dockEdge();
   if (H.menuOpen) renderMenu();
+  if (CR) CR.renderDock();
 }
 let liveHtml = '';
 const LIVE_TOAST = { start: 'started', bring: 'bringing', back: 'backToDesks', pause: 'paused', resume: 'resumed', end: 'ended' };
@@ -808,6 +836,8 @@ async function groupsClick(e) {
 // With a mouse or a pen the game can also be dragged there. Then the sheet: instructions, order, grading, due day.
 const api2 = path => `/api/homeroom/${encodeURIComponent(D.classId)}/${path}`;
 function setPick(p) {
+  // (Hand out's panel in a tool's bar shuts when the pick changes)
+  if (!p || !H.pick || p.id !== H.pick.id) H.handOpen = false;
   H.pick = p;
   for (const b of document.querySelectorAll('[data-hritem]')) b.setAttribute('aria-pressed', String(!!p && b.dataset.hritem === p.id));
   $('homeroom').classList.toggle('hr-picking', !!p);
@@ -824,9 +854,67 @@ function renderGivebar() {
   // The groups and Whole class again in the bar, so they are one tap away wherever the panel is scrolled (a phone).
   const onMine = H.pick && H.staged.some(x => x.pick === H.pick.id);
   const chips = [...(H.pick && mineOnly(H.pick) ? [] : [btn('hr-gchip whole', 'data-hrto="all"', esc(th('ho.wholeClass'))), ...H.groups.filter(g => count(g)).map(g => btn('hr-gchip', `data-hrto="group:${esc(g.id)}" style="--gc:${esc(g.color)}"`, `<span class="rm-dot" style="--c:${esc(g.color)}"></span>${esc(groupName(g))}`))]),
-    ...(onMine || (H.pick && (H.pick.multi || libPick(H.pick) || H.pick.id.startsWith('R:') || H.pick.id.startsWith('T:task:') || H.pick.id.startsWith('T:gl:'))) ? [] : [btn('hr-gchip mine', 'data-hrto="me"', `${iconHtml('🧑‍🏫', { size: 14 })} ${esc(th('my.title'))}`)])].join('');
+    ...(onMine || (H.pick && (H.pick.multi || libPick(H.pick) || H.pick.id.startsWith('R:') || H.pick.id.startsWith('T:task:') || H.pick.id.startsWith('T:gl:') || H.pick.id.startsWith('B:'))) ? [] : [btn('hr-gchip mine', 'data-hrto="me"', `${iconHtml('🧑‍🏫', { size: 14 })} ${esc(th('my.title'))}`)])].join('');
+  // (a saved board B:<id> and a worksheet W:<id> from My library or the chat's Open in Hub get a tool's bar too)
+  const toolPick = !!(H.pick && !AIDE && (H.pick.id.startsWith('T:manip:') || H.pick.id.startsWith('B:') || ((H.pick.id === 'T:figures' || H.pick.id.startsWith('W:')) && D.figures)) && !onMine && !H.pick.multi);
+  // a tool picked: its own bar offers Start with my class, so the drawer's Whole class chip and its hint step aside
+  $('homeroom')?.classList.toggle('hr-toolpick', toolPick && !el.hidden);
+  // (while the class's tool room runs, a Manipulatives tool or a saved board picked shows its bar over the room:
+  // homeroom.css .hr-inroom #hr-givebar.hr-giveroom; any other pick waits for the desks to come back)
+  el.classList.toggle('hr-giveroom', toolPick && (H.pick.id.startsWith('T:manip:') || H.pick.id.startsWith('B:')));
+  if (toolPick) { el.classList.add('hr-givetool'); el.innerHTML = toolBarHtml(chips); return; }
+  el.classList.remove('hr-givetool');
   el.innerHTML = H.pick ? `<span class="hr-giveico" aria-hidden="true">${iconHtml(H.pick.icon, { size: 20 })}</span><span class="hr-givet"><b dir="auto">${esc(H.pick.title)}</b> <span>${esc(th(mineOnly(H.pick) ? 'my.tapMine' : onMine ? 'ho.tapWhere' : 'my.tapWhere'))}</span></span>
     <span class="hr-giveto">${chips}</span>${btn('btn btn-sm hr-chunk', 'data-hr="unpick"', esc(th('ho.cancel')))}` : '';
+}
+// A teaching tool's choices in the yellow bar (docs/decisions.md "Hub: Start with my class"), two rows: the tool, one
+// sentence and Cancel; then Start with my class (the board becomes its live room, every desk gets it:
+// public/js/homeroom-classroom.js), Hand out (a panel under the bar: the groups and My desk; a tap on a desk still hands
+// out) and Full page (the tool's own page). Figures shows a worksheet on the class screen (public/js/homeroom-figscreen.js)
+// and has no Hand out. Hand out's panel is local state (H.handOpen), shut again when the pick changes. A pick may carry
+// its own Full page link (p.full: a saved board, /manipulatives#board/<id>).
+const tt = (k, v) => t(`js.homeroom.tool.${k}`, v);
+// (chat-assign-hub: a saved board B:<id> starts with my class loaded with it; a worksheet W:<id> is Show on my screen
+// with a Hand out of its own, the Whole class chip kept: docs/decisions.md "Chat: one Assign card, Open in Hub")
+function toolBarHtml(chips) {
+  const p = H.pick, sheetPick = p.id.startsWith('W:'), fig = p.id === 'T:figures' || sheetPick, slug = p.id.startsWith('T:manip:') ? p.id.slice(8) : p.tool || '';
+  const href = p.full || (fig ? '/figures' : `/manipulatives#${slug}`);
+  // (Start with my class is Whole class for a tool: no Whole class chip; a worksheet keeps it)
+  const some = sheetPick ? chips : chips.replace(/<button[^>]*hr-gchip whole[^>]*>[\s\S]*?<\/button>/, '');
+  // (while the class's tool room runs the desks are under it: Hand out's panel has the groups and My desk, no tap hint)
+  const hands = !fig || sheetPick, open = hands && !!H.handOpen;
+  const full = tt('fullPage');
+  return `<div class="hr-gtrow"><span class="hr-giveico" aria-hidden="true">${iconHtml(p.icon, { size: 20 })}</span>
+    <span class="hr-givet"><b dir="auto">${esc(p.title)}</b> <span>${esc(tt(fig ? 'figLead' : 'startLead'))}</span></span>
+    ${btn('btn btn-sm hr-chunk hr-givecancel', 'data-hr="unpick"', esc(th('ho.cancel')))}</div>
+    <div class="hr-givechoice${hands ? ' hr-gtho' : ''}">
+      ${btn('btn btn-primary hr-chunk hr-startboard', 'data-hr="toolstart"', `${iconHtml(fig ? '📺' : '✦', { size: 18 })} ${esc(tt(fig ? 'figShow' : 'start'))}`)}
+      ${!hands ? '' : btn(`btn hr-chunk hr-gthand${open ? ' on' : ''}`, `data-hr="handout" aria-expanded="${open}" aria-controls="hr-gtpanel"`, `${iconHtml('👥', { size: 18 })} <span>${esc(tt('handOut'))}</span> <span class="hr-gtcaret" aria-hidden="true">${open ? '▴' : '▾'}</span>`)}
+      <a class="btn hr-chunk hr-givefull" href="${esc(href)}" target="_blank" rel="noopener" aria-label="${esc(full)}">${iconHtml('⤢', { size: 16 })} <span class="hr-gtfull">${esc(full)}</span></a>
+    </div>${open ? `<div class="hr-gtpanel" id="hr-gtpanel" role="group" aria-labelledby="hr-gtto">
+      <p class="hr-gtto" id="hr-gtto">${esc(tt('handOutTo'))}</p>
+      <div class="hr-gtchips"><span class="hr-giveto">${some}</span>${CR && CR.on() ? '' : `<span class="hr-gthint">${iconHtml('👆', { size: 16 })} ${esc(tt('tapDesk'))}</span>`}</div>
+    </div>` : ''}`;
+}
+/** Start with my class / Show on my screen for a pick: a tool's room (a saved board B:<id> loaded into it), Figures'
+ *  worksheet list, or one worksheet W:<id> on the class screen. */
+function toolStart(p) {
+  if (p.id === 'T:figures') { FS.start(); return; }
+  if (p.id.startsWith('W:')) { usedMade('worksheet', p.id.slice(2)); FS.showSheet(p.id.slice(2)); return; }
+  if (p.id.startsWith('B:')) { usedMade('board', p.id.slice(2)); CR.start({ ...p, id: `T:manip:${p.tool}`, fromBoard: p.id.slice(2) }); return; }
+  CR.start(p);
+}
+/** Hand out a worksheet (W:<id>) to Whole class, a group or a desk: assigned as the worksheet's own Assign does
+ *  (POST /api/figures/worksheets/:id/assign, with these students), asked first. */
+async function sheetHand(p, to) {
+  const who = whoLabel(to);
+  if (!who.n && to.kind !== 'all') { toast(th('ho.emptyGroup'), { bad: true }); return; }
+  if (!(await ask({ title: th('lib.sheetTitle', { title: p.title }), text: th('lib.sheetText', { who: who.label }), ok: th('lib.sheetOk') }))) return;
+  const ids = to.kind === 'all' ? [] : to.kind === 'group' ? H.students.filter(s => H.members[s.id] === to.id).map(s => s.id) : to.kind === 'team' ? (teamById(to.id) || { members: [] }).members : [to.id];
+  try {
+    await api(`/api/figures/worksheets/${encodeURIComponent(p.id.slice(2))}/assign`, { method: 'POST', body: { classId: D.classId, students: ids } });
+    noteRecent(p.id); usedMade('worksheet', p.id.slice(2)); setPick(null); handed(to, {}); pollHandouts();
+  } catch (err) { toast(err.message, { bad: true }); }
 }
 /** A pick that only goes on My desk (Figures: a teacher's tool); every Manipulatives tool ('T:manip:<slug>') and task
  *  ('T:task:<tool>/<key>') hands out. */
@@ -834,7 +922,7 @@ const mineOnly = p => !!p && p.id.startsWith('T:') && !p.id.startsWith('T:manip:
 /** A pick from the catalog's My library that only goes on students' desks: an activity ('A:<set>') or a Classroom lesson
  *  plan ('P:<lesson>'); a game of theirs is a game id, as everywhere. */
 const libPick = p => !!p && (p.id.startsWith('A:') || p.id.startsWith('P:'));
-const pickFrom = b => ({ id: b.dataset.hritem, icon: b.dataset.icon || '🎮', title: b.querySelector('.hr-itemt')?.textContent || '' });
+const pickFrom = b => ({ id: b.dataset.hritem, icon: b.dataset.icon || '🎮', title: b.querySelector('.hr-itemt')?.textContent || '', ...(b.dataset.full ? { full: b.dataset.full } : {}), ...(b.dataset.tool ? { tool: b.dataset.tool } : {}) });
 // ---------------------------------------------------------------- lessons (step 2b)
 const lessonOfPick = p => (p && p.id.startsWith('L:') ? H.lessons.find(l => l.id === p.id.slice(2)) || null : null);
 const lessonCtx = {
@@ -895,11 +983,15 @@ function giveSheet(to) {
   if (to.kind === 'me' && p.id.startsWith('T:gl:')) { toast(th('gl.notMine')); return; }
   // My library's activities and lesson plans (services/homeroom-library.js): tried from My library, handed out here
   if (to.kind === 'me' && libPick(p)) { toast(th('lib.notMine')); return; }
+  // a saved board (B:<id>) goes on students' desks or starts with the class; a worksheet (W:<id>) is assigned
+  if (to.kind === 'me' && p.id.startsWith('B:')) { toast(th('lib.boardNotMine')); return; }
+  if (p.id.startsWith('W:') && to.kind !== 'me') { sheetHand(p, to); return; }
   if (to.kind === 'me') { stagePick(p); return; }
   if (mineOnly(p)) { toast(th('my.toolSoon')); return; }
   // a Manipulatives tool (docs/decisions.md "Homeroom: watching desks and the full catalog"): its live room for the class,
   // open practice (no order, grade or due day), the teacher's words on the card
-  const tool = p.id.startsWith('T:manip:') ? p.id.slice(8) : '';
+  const tool = p.id.startsWith('T:manip:') ? p.id.slice(8) : p.id.startsWith('B:') ? p.tool || '' : '';
+  const fromBoard = p.id.startsWith('B:') ? p.id.slice(2) : '';
   const task = p.id.startsWith('T:task:') ? p.id.slice(7) : '';
   const gl = p.id.startsWith('T:gl:') ? p.id.slice(5) : '';
   const reading = p.id.startsWith('R:');
@@ -974,8 +1066,8 @@ function giveSheet(to) {
     const ok = f.querySelector('.hr-giveok'); ok.disabled = true;
     try {
       const common = tool ? { to, instructions: ins.value } : { to, instructions: ins.value, order: val.order, grade: val.grade, ...dueOf(), gcPost: gcPicked(f) };
-      const r = await api(api2('handouts'), { method: 'POST', body: plan ? { planId: plan, to, dueAt: dueOf().dueAt || null, gcPost: gcPicked(f) } : setId ? { setId, ...common } : tool ? { tool, ...common } : task ? { task, count: +f.querySelector('#hr-tcount').value || 5, ...common } : gl ? { grammar: gl, ...common } : reading ? { reading: true, bookId: p.id.slice(2), ...common } : { gameId: p.id, ...common } });
-      noteRecent(p.id); H.ho = hoOf(r); sh.close(); setPick(null); renderDesks(); handed(to, r);
+      const r = await api(api2('handouts'), { method: 'POST', body: plan ? { planId: plan, to, dueAt: dueOf().dueAt || null, gcPost: gcPicked(f) } : setId ? { setId, ...common } : tool ? { tool, ...(fromBoard ? { fromBoard } : {}), ...common } : task ? { task, count: +f.querySelector('#hr-tcount').value || 5, ...common } : gl ? { grammar: gl, ...common } : reading ? { reading: true, bookId: p.id.slice(2), ...common } : { gameId: p.id, ...common } });
+      noteRecent(p.id); usedMade(fromBoard ? 'board' : 'game', fromBoard || p.id); H.ho = hoOf(r); sh.close(); setPick(null); renderDesks(); handed(to, r);
     } catch (err) { f.querySelector('#hr-giveerr').textContent = err.message; ok.disabled = false; }
   });
   requestAnimationFrame(() => ins.focus());
@@ -993,6 +1085,8 @@ function giveClick(e) {
   const item = e.target.closest('[data-hritem]');
   if (item) { if (H.drag && H.drag.dropped) { H.drag = null; return true; } const p = pickFrom(item); setPick(H.pick && H.pick.id === p.id ? null : p); return true; }
   if (e.target.closest('[data-hr="unpick"]')) { setPick(null); return true; }
+  if (e.target.closest('[data-hr="handout"]') && H.pick) { H.handOpen = !H.handOpen; renderGivebar(); $('hr-givebar').querySelector('[data-hr="handout"]')?.focus(); return true; }
+  if (e.target.closest('[data-hr="toolstart"]') && H.pick) { const p = H.pick; setPick(null); toolStart(p); return true; }
   const sc = e.target.closest('[data-hrstaged]');
   if (sc && H.drag && H.drag.dropped) { H.drag = null; return true; }
   if (sc && !H.pick) { stagedMenu(sc.dataset.hrstaged); return true; }
@@ -1283,7 +1377,41 @@ function down(e) {
   H.gesture = { kind: 'pan', sx: e.clientX, sy: e.clientY, x0: H.view.x, y0: H.view.y, moved: false, desk: desk && !H.seatsOpen ? desk : null };
   board.setPointerCapture(e.pointerId);
 }
-function move(e) {
+function move(e) { moveNow(e); follow(e); }
+// Dragging something (or drawing a shape, a pen line or a marquee) near the board's edge moves the board along, so
+// it can be taken anywhere without letting go (the board grows to hold it, world()).
+const FOLLOW_EDGE = 56, FOLLOW_SPEED = 16;
+let edge = null;   // { e: the last pointer move, raf }
+const following = () => (ed.dragging() || ['shape', 'ink', 'bink'].includes(H.gesture && H.gesture.kind)) && H.pointers.size < 2;
+function edgeStep(cx, cy) {
+  const r = board.getBoundingClientRect(), v = (d, lo, hi) => (d < lo + FOLLOW_EDGE ? (lo + FOLLOW_EDGE - d) / FOLLOW_EDGE : d > hi - FOLLOW_EDGE ? -(d - (hi - FOLLOW_EDGE)) / FOLLOW_EDGE : 0);
+  const top = r.top, bottom = r.bottom - 88;   // (above the bottom bar)
+  let vx = Math.round(Math.max(-1, Math.min(1, v(cx, r.left, r.right))) * FOLLOW_SPEED), vy = Math.round(Math.max(-1, Math.min(1, v(cy, top, bottom))) * FOLLOW_SPEED);
+  // never past the board's top or left edge, nor past the largest board
+  if (vx > 0) vx = Math.max(0, Math.min(vx, 40 - H.view.x)); if (vy > 0) vy = Math.max(0, Math.min(vy, 40 - H.view.y));
+  if (vx < 0) vx = Math.min(0, Math.max(vx, r.width - 40 - BOARD.maxW * H.view.z - H.view.x)); if (vy < 0) vy = Math.min(0, Math.max(vy, r.height - 40 - BOARD.maxH * H.view.z - H.view.y));
+  return [vx, vy];
+}
+function follow(e) {
+  if (!following()) { if (edge) { cancelAnimationFrame(edge.raf); edge = null; } return; }
+  const last = { pointerId: e.pointerId, clientX: e.clientX, clientY: e.clientY, shiftKey: e.shiftKey, pointerType: e.pointerType, target: e.target };
+  if (edge) { edge.e = last; return; }
+  edge = { e: last, raf: 0 };
+  const tick = () => {
+    if (!edge) return;
+    if (!following()) { edge = null; return; }
+    const [vx, vy] = edgeStep(edge.e.clientX, edge.e.clientY);
+    if (vx || vy) {
+      H.view.x += vx; H.view.y += vy; applyView();
+      ed.shiftStart(vx, vy);
+      if (H.gesture && H.gesture.sx != null && !ed.dragging()) { H.gesture.sx += vx; H.gesture.sy += vy; }
+      moveNow(edge.e); sizeWorld();
+    }
+    edge.raf = requestAnimationFrame(tick);
+  };
+  edge.raf = requestAnimationFrame(tick);
+}
+function moveNow(e) {
   if (H.pointers.has(e.pointerId)) H.pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
   if (H.mode === 'erase' && e.pointerType !== 'touch') eraserCursor(e);
   ed.hoverAt(e);
@@ -1499,19 +1627,38 @@ function back() {
 // A game from My desk, played over the board (public/js/homeroom-player.js): the board stays as it is underneath.
 const PL = gamePlayer({
   host: $('hr-stage') || board?.parentElement, path: `/class/${encodeURIComponent(D.classId)}/hub`, back: th('playBack'),
+  // (HUB_WINDOWS: in Hub windows instead of the layer; an activity is a preview that never saves, or As a student)
+  wins: D.hubWindows ? () => wins() : null, classId: D.classId,
+  win: D.hubWindows ? (k => ({ preview: k('badgePreview'), student: k('badgeStudent'), asStudent: k('asStudent') }))(k => t(`js.hub-windows.${k}`)) : null,
   // (a Manipulatives tool opens its own page, the same tool, in the layer: docs/decisions.md "Homeroom: watching desks
   // and the full catalog"; a desk's look opens that tool's live room as its host the same way: lk:<session>)
   find: id => {
     if (/^lk:[A-Za-z0-9_-]{1,40}$/.test(id)) return { href: `/manipulatives#live/${id.slice(3)}`, title: tw('roomTitle'), icon: '🧮' };
+    // a quiet game (a classroom noise meter) on the teacher's own screen: its play page, which listens after a tap there
+    // (docs/decisions.md "Hub: the quiet games on my screen")
+    if (/^quiet:[a-z0-9-]{1,40}$/.test(id)) { const c = document.querySelector(`[data-hrquiet="${id.slice(6)}"]`); return { href: `/play/${id.slice(6)}`, title: c ? c.querySelector('.hr-itemt')?.textContent || '' : '', icon: (c && c.dataset.icon) || '🤫' }; }
     // a game's door (Atlas Quest's Live games card: Play, Host live, Build a lesson), opened to try, never assigned
-    if (/^door:[a-z0-9-]{1,40}$/.test(id)) { const c = document.querySelector(`[data-hrdoor="${id.slice(5)}"]`); return c ? { href: `/play/${id.slice(5)}`, title: c.querySelector('.hr-itemt')?.textContent || '', icon: c.dataset.icon || '🎮', badge: th('my.previewNote') } : null; }
+    // (try: in a window, a preview that never saves, with As a student)
+    if (/^door:[a-z0-9-]{1,40}$/.test(id)) { const c = document.querySelector(`[data-hrdoor="${id.slice(5)}"]`); return c ? { href: `/play/${id.slice(5)}`, title: c.querySelector('.hr-itemt')?.textContent || '', icon: c.dataset.icon || '🎮', badge: th('my.previewNote'), try: true } : null; }
     // (a card from My desk is a preview: nothing is assigned or saved, and the bar says so)
-    const x = stagedById(id); return x && x.href && (!x.tool || x.manip) ? { href: x.href, title: x.title, icon: x.icon, ...(x.tool ? {} : { badge: th('my.previewNote') }) } : null;
+    const x = stagedById(id); return x && x.href && (!x.tool || x.manip) ? { href: x.href, title: x.title, icon: x.icon, ...(x.tool ? {} : { badge: th('my.previewNote'), try: true }) } : null;
   },
   away: () => H.away,
   // the door's Host live: this class's live layer (public/js/homeroom-livegame.js), the class already chosen
   hostLive: mode => { if (LGH) LGH.open(`/live?mode=${encodeURIComponent(mode)}&class=${encodeURIComponent(D.classId)}`); },
 });
+// An aide's Quiet games button (their Hub has no Activities drawer): the list, whose games open below
+if (AIDE) wireQuietGames();
+// A quiet game's card (Show on my screen): over the board, full screen from its own bar; never handed out.
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-hrquiet]');
+  if (!b || e.button > 0 || e.metaKey || e.ctrlKey || e.shiftKey) return;
+  e.preventDefault(); e.stopPropagation();
+  if (b.closest('.hr-cselecting')) { toast(th('liveNotSelect')); return; }
+  b.closest('.sheet-bg')?.querySelector('.close')?.click();
+  if (HUB && HUB.overlay() && HUB.cur()) HUB.set('', { save: false });
+  PL.open(`quiet:${b.dataset.hrquiet}`);
+}, true);
 // A Live games card that opens a game's door (Atlas Quest): the game over the board, where its first screen asks what
 // for (Play, Host live, Build a lesson). Not while selecting several (a door can't be handed out).
 document.addEventListener('click', e => {
@@ -1531,7 +1678,17 @@ const MS = multiSelect({ api2: path => api2(path), setPick: p => setPick(p), who
   onClosed: () => { H.giving = false; renderGivebar(); } });
 // Live games inside Homeroom (public/js/homeroom-livegame.js): hosted in a layer over the board, folded into a pill.
 let LGH = null;
-let PLAN = null, TOUR = null, HUB = null, AS = null;
+let PLAN = null, TOUR = null, HUB = null, AS = null, CR = null, FS = null, HFI = null, BF = null;
+// Hub windows (public/js/hub-windows.js; docs/decisions.md "Hub: windows (3 Dec 2026)"): only while HUB_WINDOWS is on
+// for this teacher (D.hubWindows); off, it is never loaded and nothing below changes.
+let WIN = null;
+/** The windows once loaded (a promise of them, or of null), only while HUB_WINDOWS is on: games, quiet games and live
+ *  games open in them too (homeroom-player.js, homeroom-livegame.js; docs/decisions.md "Hub: games, quiet games and live
+ *  in windows (3 Dec 2026)"). */
+let winReady = null;
+const wins = D.hubWindows ? () => winReady || Promise.resolve(null) : null;
+/** An event from inside a Hub window: the board's own clicks and keys leave it alone. */
+const inWin = e => !!(WIN && e.target && e.target.closest && e.target.closest('.hw-win'));
 /** The dock's Look: who is at their desk now, a tap looks at their screen (homeroom-live.js look(); the student's
  *  desk shows that the teacher is looking, as when their desk is tapped). */
 function lookPicker() {
@@ -1564,10 +1721,31 @@ function drawerClosed(k) {
 function start() {
   document.querySelector('main#main')?.classList.add('rm-main');
   PLAN = planPill({ D, H, viewEl, readOnly: AIDE, drawerEl: () => (HUB ? HUB.body('plan') : null), openDrawer: () => { if (HUB) HUB.set('plan', { focus: true }); } });
-  renderChips(); renderTools(); renderZoom(); renderSeatbar(); renderLive(); renderWorld(); renderGivebar(); renderLessons(lessonCtx);
-  // the rail, its drawers and the dock (public/js/homeroom-hub.js)
-  HUB = hubLayout({ aide: AIDE, chat: !AIDE && !!document.body.dataset.oc, planNote: !AIDE && !document.body.dataset.oc ? D.oombaPlan || '' : '', onOpen: drawerOpened, onClose: drawerClosed, onLayout: () => { keepCenter(); renderMini(); renderDock(); },
+  renderChips(); renderZoom(); renderSeatbar(); renderLive(); renderWorld(); renderGivebar(); renderLessons(lessonCtx);
+  // the rail, its drawers and the dock (public/js/homeroom-hub.js); the board tools in their own drawer
+  HUB = hubLayout({ aide: AIDE, fill: { tools: '<div class="hr-tools" id="hr-tools"></div>' }, chat: !AIDE && !!document.body.dataset.oc, planNote: !AIDE && !document.body.dataset.oc ? D.oombaPlan || '' : '', onOpen: drawerOpened, onClose: drawerClosed, onLayout: () => { keepCenter(); renderMini(); renderDock(); },
     titles: { assigned: th('assigned.title'), plan: tpl('title'), groups: th('groupsTitle'), seats: th('arrange'), today: tlv('today.title'), supports: th('helpers.supports') } });
+  renderTools();
+  // Start with my class and Figures on the class screen (docs/decisions.md "Hub: Start with my class"): the board
+  // becomes the class's tool room (opened again here when one runs), or shows a Figures worksheet
+  if (!AIDE) {
+    CR = classRoom({ stage: $('hr-stage'), classId: D.classId, phone, projectorHref: projectorHref(), live: () => !!H.live, tools: () => H.ho.tools || [],
+      onHo: r => { H.ho = hoOf(r); renderDesks(); }, onShow: () => { if (HUB) HUB.layout({ quiet: true }); renderGivebar(); }, hubHands: () => { const st = LV.dockState(); return { n: st.hands, on: st.handsOn, open: st.handsOpen }; }, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, refresh: () => pollHandouts(),
+      labels: { signin: tu('signin'), projector: tu('projector'), more: tu('more'), startClass: tu('startClass'), endClass: th('endClass') } });
+    CR.sync();
+    FS = figuresOnScreen({ stage: $('hr-stage'), classId: D.classId, className: D.className || '', present: D.present && D.present.ws ? D.present : null, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, onHanded: () => pollHandouts() });
+    // a teacher's own files: dropped on the Hub or Upload from your computer (public/js/homeroom-files.js); My library
+    // reads its files again once one is added (public/js/homeroom-use.js listens)
+    // files on the board (public/js/homeroom-boardfiles.js): placed where dropped or in view, moved, resized, zoomed and
+    // paged there; Open big is the file viewer (homeroom-files.js)
+    if (D.hubWindows) winReady = import('/js/hub-windows.js').then(m => (WIN = m.hubWindows({ stage: $('hr-stage'), dock: () => $('hr-dock'), onDock: () => renderDock() }))).catch(() => null);   // (failed: Open big stays the viewer, games the layer)
+    BF = boardFiles({ board, view: () => H.view, toWorld, size, free: freeBox, classId: D.classId, items: D.boardFiles || [], present: D.present && D.present.file ? D.present : null,
+      focus: r => { const s = size(), z = Math.min(Z_MAX, Math.max(0.05, Math.min(s.w / (r.w + 80), s.h / (r.h + 80)))); H.view = { x: s.w / 2 - (r.x + r.w / 2) * z, y: s.h / 2 - (r.y + r.h / 2) * z, z }; applyView(); },
+      // (HUB_WINDOWS: in a Hub window instead, public/js/homeroom-files.js fileWindow)
+      openBig: (f, page) => (WIN ? fileWindow(WIN, { classId: D.classId, onLibrary: () => document.dispatchEvent(new CustomEvent('oomba:made', { detail: { kind: 'file' } })) }, f, page) : HFI && HFI.open(f, page)) });
+    HFI = hubFiles({ stage: $('hr-stage'), root: $('homeroom'), classId: D.classId, present: D.present && D.present.file && !BF.has(D.present.file) ? D.present : null, drawer: k => { if (HUB) HUB.set(k, { save: false }); }, onLibrary: () => document.dispatchEvent(new CustomEvent('oomba:made', { detail: { kind: 'file' } })),
+      place: (f, at) => BF.place(f, at), onRemoved: fid => BF.dropFile(fid) });
+  }
   // the Assigned drawer (public/js/homeroom-assigned.js): what students have now, with Take back; its count on the rail
   if (!AIDE && HUB) {
     AS = assignedDrawer({ D, H, api2: path => api2(path), groupName, onBoard: r => { H.ho = hoOf(r); renderDesks(); },
@@ -1611,14 +1789,16 @@ function start() {
   board.addEventListener('pointerup', up); board.addEventListener('pointercancel', up);
   board.addEventListener('wheel', e => { e.preventDefault(); const r = board.getBoundingClientRect(); zoomAt(Math.exp(-e.deltaY * (e.ctrlKey ? 0.01 : 0.0015)), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
   const root = $('homeroom');
-  for (const el of [root, barActs()].filter(Boolean)) { el.addEventListener('click', click); el.addEventListener('keydown', keys); }
-  document.addEventListener('keydown', e => { if (!H.away && !PL.current() && !AIDE) ed.key(e); });
+  for (const el of [root, barActs()].filter(Boolean)) { el.addEventListener('click', e => { if (!inWin(e)) click(e); }); el.addEventListener('keydown', e => { if (!inWin(e)) keys(e); }); }
+  document.addEventListener('keydown', e => { if (!H.away && !PL.current() && !AIDE && !inWin(e)) ed.key(e); });
   // copy, cut and paste for the board's objects (public/js/homeroom-board.js): only while the board is on screen
   const clip = f => e => { if (!H.away && !PL.current() && !H.seatsOpen && !AIDE) f(e); };
   document.addEventListener('copy', clip(e => ed.onCopy(e, false))); document.addEventListener('cut', clip(e => ed.onCopy(e, true))); document.addEventListener('paste', clip(e => ed.onPaste(e)));
   // The minimap sits outside the board: a press on it moves the view there.
   $('hr-mini').addEventListener('pointerdown', e => { if (!e.target.closest('.rm-mini')) return; const p = miniPoint(e, world()), s = size(); H.view.x = s.w / 2 - p.x * H.view.z; H.view.y = s.h / 2 - p.y * H.view.z; applyView(); });
-  if (D.hostLive && !AIDE) LGH = liveHost({ classId: D.classId, stage: $('hr-stage') || board.parentElement, slot: () => document.getElementById('hr-plan'), desks: () => [...worldEl.querySelectorAll('.hr-desk[data-sid]')], away: () => H.away, closeMenu: () => { if (H.menuOpen) { H.menuOpen = false; renderMenu(); } } });
+  if (D.hostLive && !AIDE) LGH = liveHost({ classId: D.classId, stage: $('hr-stage') || board.parentElement, slot: () => document.getElementById('hr-plan'), desks: () => [...worldEl.querySelectorAll('.hr-desk[data-sid]')], away: () => H.away, closeMenu: () => { if (H.menuOpen) { H.menuOpen = false; renderMenu(); } },
+    // (HUB_WINDOWS: the live game in a Hub window; Minimize puts it in the dock instead of the pill)
+    wins });
   // Live games start in the Hub (docs/decisions.md "Live games start in the Hub"): /live elsewhere on the site comes here
   // as ?live=<what was picked>; the layer opens with it preselected (or the game running now), and the address forgets it.
   let liveAsked = false;
@@ -1627,9 +1807,16 @@ function start() {
     if (sp.has('live')) {
       const lv = sp.get('live'); sp.delete('live'); liveAsked = true;
       try { history.replaceState(history.state, '', `${location.pathname}${sp.toString() ? `?${sp}` : ''}${location.hash}`); } catch { /* the address keeps it */ }
-      LGH.openSoon(liveHref(lv, D.classId));
+      // (?live=room: the Oomba chat opened the room, already set up: its host room, never the setup layer)
+      if (lv === ROOM_ONLY) LGH.room(); else LGH.openSoon(liveHref(lv, D.classId));
     }
+    // The Oomba chat opened a room for this class, or its Open it in the Hub was tapped here (public/js/companion.js
+    // 'oomba:live'): the host room in the layer; the chat minimizes first (homeroom-livegame.js show, 'oomba:yield').
+    document.addEventListener('oomba:live', e => { const d = e.detail || {}; if (!d.classId || d.classId === D.classId) LGH.room(); });
   }
+  // Open in Hub from the chat (?use=, 'oomba:hub') and My library's new builds, New first (public/js/homeroom-use.js)
+  if (!AIDE) hubUse({ classId: D.classId, panel: $('hr-panel'), aide: AIDE, quiet: slug => PL.open(`quiet:${slug}`), setPick: p => { if (HUB && !HUB.overlay()) HUB.set('lessons', { save: false }); setPick(p); }, toolStart, stage: pick => stagePick({ id: pick }),
+    hostLive: id => { if (LGH) { liveAsked = true; LGH.openSoon(liveHref(`game=${id}`, D.classId)); } else toast(th('lib.noLive'), { bad: true }); } });
   PL.sync();   // a game the address names (#play=<card>): open over the board
   if (!AIDE) HLP.notes();   // what a sub did, until Got it
   // the first-run guide (once per teacher; the ⋯ menu's Show me around opens it again), after the board found its fit

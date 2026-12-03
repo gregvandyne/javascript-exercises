@@ -44,8 +44,8 @@ import * as F from './figures.js';
 import { hasProfanity } from './textfilter.js';
 import * as CS from './companion-settings.js';
 import { GAMES_META } from './companion-games.js';
-import { SHELF_INFO } from '../learn.js';
-import { gameHidden, coursesHidden, mayOpenHidden } from './game-focus.js';
+import { SHELF_INFO, CLASS_TOOLS } from '../learn.js';
+import { coursesHidden, unlisted } from './game-focus.js';
 import * as GF from './game-folders.js';
 import * as GLA from './grammar-lab-assign.js';
 import * as GL from './grammar-lab.js';
@@ -53,7 +53,7 @@ import * as GSETS from './game-sets.js';
 import * as LES from './lessons.js';
 import { liveGameOf } from '../live/live-games.js';
 import * as C from './oomba-chat.js';
-import { studentNames, namesFrom, scrub, screenLesson } from '../builder/lesson.js';
+import { studentNames, answerNames, namesFrom, scrub, screenLesson, FILE_LIMITS } from '../builder/lesson.js';
 import { allow } from './ratelimit.js';
 import * as SR from '../builder/search.js';
 import { prefilter } from '../builder/screen.js';
@@ -63,6 +63,9 @@ import * as FC from './figures-chat.js';
 import * as M from './manipulatives.js';
 import * as MC from './manip-chat.js';
 import * as H from './companion-help.js';
+import { fluencyFor } from './reading-fluency.js';
+import { hubWindowsFor } from './hub-windows.js';
+import * as FL from './companion-fluency.js';
 import * as SB from './storybook.js';
 import * as BK from './companion-book.js';
 import { toolOf } from '../../public/js/manip-data.js';
@@ -81,6 +84,7 @@ import * as J from './oomba-jobs.js';
 import * as CB from './companion-build.js';
 import * as CT from './companion-tools.js';
 import * as SA from './set-assign.js';
+import * as CA from './companion-assign.js';
 import { ownPlans, fitsWords, madeIn, termsOf as namingWords, aiTitle as AC_aiTitle, sameTitle, titleHas, titleFits, wordsHave } from './companion-actions/shared.js';
 
 export const SURFACE = 'companion';
@@ -236,6 +240,26 @@ export function setWeb(u, on) {
   return { ok: true, web: webOn(u) };
 }
 
+// ---------------------------------------------------------------- the teacher's own chat settings
+// (services/companion-settings.js prefsOf: hideNames, on by default; Settings, Oomba chat)
+export const { prefsOf, setPrefs, PREFS_DEFAULTS } = CS;
+/**
+ * Oomba's answer as the teacher sees it. With hideNames on (the default), each of THIS teacher's students' full names
+ * and usernames (answerNames: never a first name alone, so "George Washington" stays while a student is George Smith)
+ * becomes "a student" in the answer's language, and emails and phone numbers go (the scrubber's); the rest is shown as
+ * the AI wrote it. Off: exactly as the AI wrote it. Either way the chat's check (search.js chatTextOk) still holds back
+ * an answer only for unsafe content.
+ */
+export function answerText(u, text, lang = 'en', names = null) {
+  const s = String(text || '');
+  if (!CS.prefsOf(u).hideNames) return s;
+  const one = tFor(lang)('js.companion.aStudent');
+  const out = scrub(s, names || answerNames(u), { token: () => '' }).text;
+  // "A student" at the start of a sentence or a line, "a student" anywhere else.
+  const cap = `${one.charAt(0).toLocaleUpperCase(lang)}${one.slice(1)}`;
+  return out.replace(/([.!?]\s+|\n[\t ]*(?:[-*]\s+|\d+\.\s+)?|)/gu, (m, before, at) => `${before}${before || at === 0 ? cap : one}`);
+}
+
 // ---------------------------------------------------------------- files
 export const IMAGE_KEEP_MS = DAY;
 // Only the open conversation's files (a past chat's come back with it when it is opened again).
@@ -312,22 +336,29 @@ const STOP = new Set(['a', 'an', 'the', 'and', 'or', 'for', 'of', 'to', 'in', 'o
 const termsOf = s => fold(s).split(' ').filter(w => w.length > 1 && !STOP.has(w) && !/^\d+$/.test(w));
 
 /** Official games that fit. -> [{ id, title, grades, subject, standards, minutes, live, summary }] (best first) */
-/** user: a hidden game this teacher may still open (the platform admin, a class with it assigned: game-focus.js
- *  mayOpenHidden) is found too, as assign allows it. */
+/** user: a hidden game one of this teacher's classes has assigned (game-focus.js mayListHidden) is found too, as assign
+ *  allows it; never one just because the teacher is the platform admin. */
 export function searchGames({ topic = '', grade = null, subject = '', standard = '', minutes = null, live = null } = {}, user = null) {
   const range = gradeRange(grade), g = range ? range[0] : null, terms = termsOf(`${topic} ${subject}`), std = String(standard || '').trim().toUpperCase();
   const out = [];
+  const open = slug => { const row = games.getGameBySlug(slug); return row && row.status === 'published' && !unlisted(user, row) ? row : null; };
   for (const m of GAMES_META) {
-    const row = games.getGameBySlug(m.slug);
-    if (!row || row.status !== 'published' || (gameHidden(row) && !mayOpenHidden(user, row))) continue;   // hidden (game-focus.js)
+    // One card per activity (the owner, 1 Dec 2026): an activity with a live version beside it ("Atlas Quest" and
+    // "atlas-quest-live") is one item, the regular one, that can also be played live (liveId, liveGameId); the live
+    // version's own words count toward it. Open in Hub hosts the live version; Play and Assign use the regular one.
+    const base = m.live && m.slug.endsWith('-live') ? GAMES_META.find(x => x.slug === m.slug.slice(0, -5)) : null;
+    if (base && open(base.slug)) continue;
+    const twinM = !m.live ? GAMES_META.find(x => x.live && x.slug === `${m.slug}-live`) : null, twin = twinM ? open(twinM.slug) : null;
+    const row = open(m.slug);
+    if (!row) continue;   // hidden (game-focus.js), or not published
     let score = 0;
     // The grades it fits: its own here, widened to its Learn shelf's band (learn.js SHELF_INFO, what the shelf shows), so
     // a grade the shelf offers it for always finds it (chat audit 7b).
     const sh = SHELF_INFO[m.slug], lo = sh ? Math.min(m.grades[0], sh.from) : m.grades[0], hi = sh ? Math.max(m.grades[1], sh.to) : m.grades[1];
     if (range) { if (range[1] < lo - 1 || range[0] > hi + 1) continue; score += range[0] <= hi && range[1] >= lo ? 3 : 1; }
     if (std) { const hit = m.standards.some(x => x.toUpperCase().startsWith(std) || std.startsWith(x.toUpperCase())); if (hit) score += 4; }
-    if (live === true && !m.live) continue;
-    const hay = fold(`${row.title} ${m.subject} ${m.topics.join(' ')} ${row.tags || ''} ${m.standards.join(' ')}`);
+    if (live === true && !m.live && !twin) continue;
+    const hay = fold(`${row.title} ${m.subject} ${m.topics.join(' ')} ${row.tags || ''} ${m.standards.join(' ')}${twin ? ` ${twin.title} ${twinM.topics.join(' ')}` : ''}`);
     const hits = terms.filter(t => hay.includes(t) || hay.includes(t.replace(/s$/, ''))).length;
     if (terms.length && !hits && !(std && score >= 4)) continue;
     // A topic word in its title counts a little more (Time Master before Kitchen Rush for telling time).
@@ -335,7 +366,7 @@ export function searchGames({ topic = '', grade = null, subject = '', standard =
     score += hits * 2 + named;
     if (Number.isFinite(+minutes) && +minutes > 0) score += Math.abs(m.minutes - +minutes) <= 5 ? 2 : 0;
     out.push({ score, item: { id: m.slug, gameId: row.id, title: row.title, grades: gradesFor(m, range),
-      subject: m.subject, standards: m.standards.slice(0, 4), minutes: m.minutes, live: !!m.live, readAloud: m.aloud || 'nothing: it does not read aloud', summary: clip(String(row.description || '').split(/(?<=[.!?])\s/)[0], 160) } });
+      subject: m.subject, standards: m.standards.slice(0, 4), minutes: m.minutes, live: !!m.live, ...(twin ? { alsoLive: 'yes: it can also be played live with the class, hosted from the Hub (its live version is one card with it)', liveId: twinM.slug, liveGameId: twin.id } : {}), ...(CLASS_TOOLS.includes(m.slug) ? { handOut: false, quiet: 'a quiet game (a classroom noise meter): Open in Hub shows it on the teacher\'s own screen; never handed out' } : {}), readAloud: m.aloud || 'nothing: it does not read aloud', summary: clip(String(row.description || '').split(/(?<=[.!?])\s/)[0], 160) } });
   }
   return out.sort((a, b) => b.score - a.score).slice(0, 6).map(x => x.item);
 }
@@ -683,6 +714,7 @@ export function dress(u, chat, t) {
   const cls = id => { if (!classes.has(id)) { const c = S.getClass(id); classes.set(id, mayPoint(u, c) ? c : null); } return classes.get(id); };
   const kid = (classId, id) => { const c = cls(classId); if (!c) return ''; if (!kidsOf.has(classId)) kidsOf.set(classId, new Map(D.studentsOf(c).map(k => [k.id, k.name]))); return kidsOf.get(classId).get(id) || ''; };
   const word = r => ({ word: t(`dash.w.score.r_${r}`), icon: REASON_ICON[r] || '⭐' });
+  const asgMemo = new Map();
   const turns = chat.turns.map(x => {
     let y = x;
     if (x.text && typeof x.text === 'string') {
@@ -711,6 +743,10 @@ export function dress(u, chat, t) {
     // An Oomba follow-up after Finish class (services/homeroom-follow.js): counts, the students to look at as ids (the page
     // puts their names in, in the browser), and the suggestions with what each will do.
     if (x.note && x.note.follow) y = { ...y, note: { ...y.note, follow: FU.cardView(u, x.note.follow, t) } };
+    // An activity's card: Assign as it stands now (a teacher who saved an activity since sees it enabled on reopening).
+    if (x.note && Array.isArray(x.note.cards) && x.note.cards.some(c => c && c.kind === 'game' && c.gameId)) {
+      y = { ...y, note: { ...y.note, cards: x.note.cards.map(c => (c && c.kind === 'game' && c.gameId && !(c.live && !c.liveGameId) ? { ...withoutAssign(c), ...assignState(u, c.gameId, asgMemo) } : c)) } };
+    }
     const p = x.note && x.note.pick;
     if (p) {
       const need = pickNeeds(p);
@@ -796,7 +832,7 @@ const TOOLS_BASE = Object.freeze([
   { name: 'proposeDashboardChange', description: 'Propose a change to the class dashboard the teacher has open. Nothing changes until the teacher taps Apply on the card. Prefer changing a widget already on the layout over adding a second of the same type. There is no way to make a new kind of widget: if none fits, suggest existing widgets or a combination.', input_schema: { type: 'object', required: ['changes'], properties: { layoutId: str('The layout to change; the one on screen when left out.'), changes: { type: 'array', items: { type: 'object', required: ['op'], properties: { op: { type: 'string', enum: ['set', 'add', 'remove'] }, widgetId: str('For set and remove.'), type: str('For add: a widget type from the library.'), settings: { type: 'object', description: 'Only number, switch and choice settings, like {"minutes": 5}.' }, allowDuplicate: { type: 'boolean' } } } } } } },
   { name: 'startBuild', description: 'Prepare a hand-off card for an activity made in the Builder (it opens on Classroom activity, with the brief as its first message) (the Builder builds it from the brief after the teacher checks it there; it cannot be built from the chat). Nothing is made yet: say "I drafted a brief for <title>. Press Open the Builder to build it.", never that it is built or set up. Never for a worksheet (makeWorksheet), a board (makeBoard), a lesson plan (makeLesson) or a dashboard widget.', input_schema: { type: 'object', required: ['tool', 'brief'], properties: { tool: { type: 'string', enum: ['builder'] }, title: str('A short title.'), grade: str('K or 1 to 12.'), brief: str('What to make, in a few sentences, no names.'), practice: str('What students practice.'), help: str('How much help, like "Guided, then On my own".'), length: str('About how long.'), fromPlan: str('One thing from the teacher\'s lesson plan to keep in mind.') } } },
   { name: 'readUpload', description: 'Read the text of a document the teacher attached to this chat (by its file id). Names of students were already taken out.', input_schema: { type: 'object', required: ['fileId'], properties: { fileId: str('The file id.') } } },
-  { name: 'givePoint', description: `Give one dashboard point (the dashboard gives one point at a time: when the teacher asks for several, pass count and the app says so first), for a reason, to one student or to the whole class, when the teacher asks for it ("give the whole class a point for teamwork", "give [student 1] a point for kindness"). The same point as on the class dashboard: the teacher sees a card with who got it and Undo. When the class, the student or the reason is not clear, the app shows the teacher a choice card and nothing is given until they tap. Reasons: ${D.POINT_REASONS.join(', ')} (close words are fine). Call it once for each student.`, input_schema: { type: 'object', required: ['target', 'reason'], properties: {
+  { name: 'givePoint', description: `Give one dashboard point (the dashboard gives one point at a time: when the teacher asks for several, pass count and the app says so in its own line above your answer: do not repeat or rephrase it), for a reason, to one student or to the whole class, when the teacher asks for it ("give the whole class a point for teamwork", "give [student 1] a point for kindness"). The same point as on the class dashboard: the teacher sees a card with who got it and Undo. When the class, the student or the reason is not clear, the app shows the teacher a choice card and nothing is given until they tap. Reasons: ${D.POINT_REASONS.join(', ')} (close words are fine). Call it once for each student.`, input_schema: { type: 'object', required: ['target', 'reason'], properties: {
     target: str('"class" for the whole class, or the student placeholder exactly as in the teacher\'s message, like "[student 1]".'), reason: str('What the point is for, like "teamwork".'), count: { type: 'integer', description: 'How many points the teacher asked for, when they said a number.' }, classRef: str('A class id from getPageContext, optional: the page\'s class (or the teacher\'s only class) when left out.') } } },
 ]);
 
@@ -811,15 +847,15 @@ export const NAV_TYPES = Object.freeze(['dashboard', 'class', 'homeroom', 'figur
 const TOOLS_MORE = [
   { name: 'findMyPages', description: 'The teacher\'s own places to go: their classes (each with its dashboard, and its Hub when they have one), their Figures worksheets and tests, their Manipulatives boards, their books, and Teaching tools\' three tabs (teaching-tools: make, library, oomba). Ids, names and grades only. Use it before proposeNavigation when you need a target.', input_schema: { type: 'object', properties: { kind: { type: 'string', enum: ['class', 'dashboard', 'homeroom', 'figures-sheet', 'manip', 'book', 'teaching-tools'] } } } },
   { name: 'proposeNavigation', description: 'When the request needs a page the teacher is not on (their class dashboard, a class, a Figures worksheet, a Manipulatives board, or a tab of Teaching tools: pageType teaching-tools with id make to make something new with the Builder or a tool, library for My library (everything they made, with its collections), oomba for Find Oomba activities; pageType homeroom is a class\'s Hub: the day plan, week plans, Needs a look, simpler wording and the Assigned drawer (what students have now, Take back) are there), offer to open it and do the request there: the teacher sees "I\'ll open <page> and do this there" with Go there and Not now, and once that page opens the same request continues by itself. Never tell the teacher to go there and ask again. Leave id out when you do not know which one: the app asks the teacher to pick when there are several.', input_schema: { type: 'object', required: ['pageType'], properties: { pageType: { type: 'string', enum: NAV_TYPES }, id: str('The class, worksheet or board id (from findMyPages), when you know it.'), request: str('The teacher\'s request to carry out there, in their own words (when it was not their last message).') } } },
-  { name: 'howTo', description: `How to do something on Oomba Academy that you cannot do yourself: the real steps, with links to the teacher's own pages and the buttons' real names. Show the steps as a numbered list exactly as given (links and bold kept; translate the plain words only). Tasks: ${H.TASKS.join(', ')}.`, input_schema: { type: 'object', required: ['task'], properties: { task: { type: 'string', enum: H.TASKS } } } },
+  howToTool(H.tasksFor(null)),
   { name: 'createClass', description: 'Make a new class for the teacher (they are its teacher; no students are added). The teacher sees "Create class ...?" with Create and Not now; nothing is made until they tap Create, and Undo deletes it while it has no students. Use it when they ask for a class, a test class or a practice class. When they did not say a name, use "Test class" for a test or practice class.', input_schema: { type: 'object', properties: { name: str('The class name, short, no student names.'), grade: str('K or 1 to 12, optional.'), school: str('The school\'s name, only when the teacher is at more than one.') } } },
-  { name: 'assign', description: 'Assign an activity, a Story Library book or (when findLesson lists Grammar Lab) a Grammar Lab unit or topic to one of the teacher\'s classes, to the whole class or to some of its students, optionally due on a day, when the teacher asks ("assign Word Hunt to 4B, due Friday", "give [student 1] and [student 2] the fractions activity"). Use the id of an activity from searchGames or a book from searchBooks (search first when you have none). An activity that opens at the teacher\'s own activity or set (Arithmetic Lab, Algebra Builder, Crossword, Atlas Quest, Mistake Hunt) is assigned with one of their saved ones: pass set (findLesson lists them as yourActivities; with none named, assign lists them to offer). The teacher sees "Assign ... to <class>?" with Assign and Not now: nothing is assigned until they tap Assign, and Undo takes it off the class again. When the teacher has several classes and did not say which, the app asks them.', input_schema: { type: 'object', required: ['kind', 'id'], properties: { kind: { type: 'string', enum: ['game', 'book', 'grammar'] }, id: str('The activity\'s id (searchGames or findLesson), the book\'s id (searchBooks), or a Grammar Lab id (findLesson).'), classRef: str('The class: its id or its name as the teacher wrote it. Leave out to use the page\'s class or ask.'), students: { type: 'array', maxItems: 30, items: { type: 'string' }, description: 'Only for some students: the placeholders exactly as written, like [student 1]. Leave out for the whole class.' }, due: str('The due day as YYYY-MM-DD, only when the teacher gave one (work out the date from today).'), set: str('For an activity that opens at the teacher\'s own activity or set: its id or title (findLesson yourActivities, or the list assign gave).') } } },
+  { name: 'assign', description: 'Assign an activity, a Story Library book or (when findLesson lists Grammar Lab) a Grammar Lab unit or topic to one of the teacher\'s classes, to the whole class or to some of its students, optionally due on a day, when the teacher asks ("assign Word Hunt to 4B, due Friday", "give [student 1] and [student 2] the fractions activity"). Use the id of an activity from searchGames or a book from searchBooks (search first when you have none). An activity that opens at the teacher\'s own activity or set (Arithmetic Lab, Algebra Builder, Crossword, Atlas Quest, Mistake Hunt) is assigned with one of their saved ones: pass set (findLesson lists them as yourActivities; with none named, assign lists them to offer). The teacher sees the Assign card (Who gets it: Whole class, A group or Pick students; a due day; Assign and Cancel), starting with the students and day you passed: they may change who and when on the card, nothing is assigned until they tap Assign, and Undo takes it off the class again. Cancel takes the card away. When the teacher has several classes and did not say which, the app asks them.', input_schema: { type: 'object', required: ['kind', 'id'], properties: { kind: { type: 'string', enum: ['game', 'book', 'grammar'] }, id: str('The activity\'s id (searchGames or findLesson), the book\'s id (searchBooks), or a Grammar Lab id (findLesson).'), classRef: str('The class: its id or its name as the teacher wrote it. Leave out to use the page\'s class or ask.'), students: { type: 'array', maxItems: 30, items: { type: 'string' }, description: 'Only for some students: the placeholders exactly as written, like [student 1]. Leave out for the whole class.' }, due: str('The due day as YYYY-MM-DD, only when the teacher gave one (work out the date from today).'), set: str('For an activity that opens at the teacher\'s own activity or set: its id or title (findLesson yourActivities, or the list assign gave).') } } },
   { name: 'findLesson', description: 'Find an activity or lesson plan the teacher names ("assign Sum Racer", "where is Identifying Adjectives", "the regrouping lesson plan"): their own lesson plans (lessonPlans, assigned with doAction assignLesson), their saved sets in activities like Arithmetic Lab (yourActivities, assigned with assign and set: by their name, or every one made for the class\'s grades of an activity the words name by its topic, like "telling time"), their own activity folders, the class\'s assignments (by title, or of an activity the words name by its topic), Oomba\'s activities (with activities that are turned off right now) and, when the teacher has it, Grammar Lab units and topics. Each result says its type. Use it whenever the teacher names one, before saying it is not on Oomba. Its result says what to tell the teacher.', input_schema: { type: 'object', required: ['name'], properties: { name: str('The lesson\'s name as the teacher wrote it.'), classRef: str('A class id or name, optional.') } } },
   { name: 'classProgress', description: 'A class\'s progress report, read only, in counts: each assignment (how many finished, started, not started, late, answers to read), Needs a look reasons, Grammar Lab and course progress where there is some. Students are placeholders like "Student A" (the page shows the names): never guess a name, never rank or compare students. Use it when the teacher asks how a class is doing or for a progress report. With student (a placeholder like [student 1]): what that one student sees on their Home for the class, read only (their To do, My desk open or greyed, their points this week and the class goal), for "what does [student 1] see on Home" or "what\'s on [student 1]\'s To do".', input_schema: { type: 'object', properties: { classRef: str('The class id or name; the page\'s class (or the only one) when left out.'), student: str('Optional: one student placeholder exactly as written, like [student 1].') } } },
-  { name: 'makeBoard', description: `Get a Manipulatives board ready for the teacher to make: the teacher sees Make it and Not now on a card, and it is saved in their My boards only when they tap Make it (the card then opens it). Use it for "set up a board showing 245", "a number line board for halves", and only when the teacher asked for a board. The app checks every item with the tool's own rules and reads the board back: its result says what it will show (willHave) or why nothing could be made. Never say the board is made or saved. If nothing could be made, say why in one line and offer the closest thing the tool can show. Tools (one item each):\n${CM.boardCatalog()}`, input_schema: { type: 'object', required: ['tool', 'items'], properties: { tool: { type: 'string', enum: CM.BOARD_TOOL_LIST }, title: str('A short title, under 60 characters.'), steps: { type: 'array', items: { type: 'string' }, description: '1 to 4 short steps for the students.' }, items: { type: 'array', items: { type: 'object' }, description: 'Items in the tool\'s own settings, like {"value": 245, "box": "none"} (box: "answer", "build" or "none").' } } } },
+  { name: 'makeBoard', description: `Get a Manipulatives board ready for the teacher to make: the teacher sees Make it and Not now on a card, and it is saved in My library (Boards) only when they tap Make it (the card then opens it). Use it for "set up a board showing 245", "a number line board for halves", and only when the teacher asked for a board. The app checks every item with the tool's own rules and reads the board back: its result says what it will show (willHave) or why nothing could be made. Never say the board is made or saved. If nothing could be made, say why in one line and offer the closest thing the tool can show. Tools (one item each):\n${CM.boardCatalog()}`, input_schema: { type: 'object', required: ['tool', 'items'], properties: { tool: { type: 'string', enum: CM.BOARD_TOOL_LIST }, title: str('A short title, under 60 characters.'), steps: { type: 'array', items: { type: 'string' }, description: '1 to 4 short steps for the students.' }, items: { type: 'array', items: { type: 'object' }, description: 'Items in the tool\'s own settings, like {"value": 245, "box": "none"} (box: "answer", "build" or "none").' } } } },
   { name: 'makeWorksheet', description: 'Make a Figures worksheet or test now, with its questions, in one step (the card opens it). Use it from any page for "a worksheet with ...", or to turn an attached lesson plan into a worksheet: put the plan\'s own problems in items. Each item is {"gen": "<generator id>"} or a figure question of your own: {"kind", "question", "data", "answerType": "number", "answerKey"} or {"kind", "question", "data", "answerType": "choice", "choices", "correct"}; for a question where students plot a point on a number line: {"plot": {"from", "to", "step", "at", "label"}, "question"}. Call figuresKinds first for the kinds, their data fields and the generators (unless this answer already did). The app checks every question (drawn to scale, answers worked out, the range and number kind the teacher asked for) and reads the worksheet back; nothing that cannot be drawn is swapped for another question. Report only what is under landed, and say each reason under notLanded in one line.', input_schema: { type: 'object', required: ['title', 'items'], properties: { title: str('A short title that matches the questions (their range, their topic).'), grade: str('K or 1 to 12.'), purpose: { type: 'string', enum: ['worksheet', 'test'] }, units: { type: 'string', enum: FC.UNITS }, items: { type: 'array', maxItems: 12, items: { type: 'object' } } } } },
   { name: 'figuresKinds', description: 'The Figures kinds (what each draws, its data fields, an example, its answerKey values) and the generators that fit a topic, for makeWorksheet. Read only.', input_schema: { type: 'object', required: ['topic'], properties: { topic: str('Topic words, like "number line" or "area of rectangles".'), grade: str('K or 1 to 12.') } } },
-  { name: 'makeLesson', description: 'Draft a lesson plan with the library\'s Draft with AI and get it ready for the teacher to make: they see Make it and Not now on a card, and it is saved in their lessons only when they tap Make it (the card then opens it). Never say it is made or saved. Use it when the teacher asks to build, make or draft a lesson on a topic. The topic and grade must be in the teacher\'s own words: when they did not say the topic, ask (never guess it from earlier messages). Only activities the teacher may use go in it (an activity turned off right now never does). Not for finding one: use findLesson.', input_schema: { type: 'object', required: ['topic'], properties: { topic: str('The topic in the teacher\'s words.'), grade: str('K or 1 to 12.'), subject: str('math, ela, science...'), minutes: { type: 'integer' } } } },
+  { name: 'makeLesson', description: 'Draft a lesson plan with the library\'s Draft with AI and get it ready for the teacher to make: they see Make it and Not now on a card, and it is saved in My library (Lesson plans) only when they tap Make it (the card then opens it). Never say it is made or saved. Use it when the teacher asks to build, make or draft a lesson on a topic. The topic and grade must be in the teacher\'s own words: when they did not say the topic, ask (never guess it from earlier messages). Only activities the teacher may use go in it (an activity turned off right now never does). Not for finding one: use findLesson.', input_schema: { type: 'object', required: ['topic'], properties: { topic: str('The topic in the teacher\'s words.'), grade: str('K or 1 to 12.'), subject: str('math, ela, science...'), minutes: { type: 'integer' } } } },
   { name: 'askChoice', description: 'Ask the teacher one short question with 2 to 5 tappable options (a decision or a missing detail: which class, which grade, which of two readings). Use it instead of asking a long question in words. The app adds "Something else" itself, so never include an option like it. Their tap comes back as their next message. Never use it to offer the teacher\'s own saved activities or sets: call assign without set (it lists them on the app\'s own card, with the grades each is made for and which ones this class already has); options that are their saved activities become that card.', input_schema: { type: 'object', required: ['question', 'options'], properties: { question: str('One short question.'), options: { type: 'array', minItems: 2, maxItems: 5, items: { type: 'string' } } } } },
   // Oomba does it (services/companion-actions/): one tool and one confirm card for every other teacher action.
   { name: 'doAction', description: AC.toolDescription(), input_schema: AC.toolSchema() },
@@ -896,7 +932,7 @@ export function assignPlan(u, ctx, i) {
   } else if (kind === 'game') {
     const seen = ctx.seen && ctx.seen.get(`game:${i.id}`);
     const g = seen && seen.gameId ? games.getGame(seen.gameId) : games.getGameBySlug(String(i.id || '')) || games.getGame(String(i.id || ''));
-    if (!g || (gameHidden(g) && !mayOpenHidden(u, g))) return { error: 'There is no activity with that id: search for it first. Nothing was assigned.' };
+    if (!g || unlisted(u, g)) return { error: 'There is no activity with that id: search for it first. Nothing was assigned.' };
     const lg = liveGameOf(g);
     if (lg && !lg.play) return { error: 'That activity is played live, with the teacher hosting: it cannot be assigned. Offer to host it live instead: live activities start in the class\'s Hub. Nothing was assigned.' };
     item = { id: g.id, title: games.localizeGame(g).title || g.title };
@@ -1010,7 +1046,7 @@ function setChoice(ctx, opts) {
   if (!u || opts.length < 2 || !S.isSchoolStaff(u)) return null;
   for (const slug of GSETS.SET_GAMES.keys()) {
     const g = games.getGameBySlug(slug);
-    if (!g || !SA.needsSet(g) || g.status !== 'published' || (gameHidden(g) && !mayOpenHidden(u, g))) continue;
+    if (!g || !SA.needsSet(g) || g.status !== 'published' || unlisted(u, g)) continue;
     const sets = GSETS.listMine(g.id, u.id, slug);
     if (sets.length < 2) continue;
     const hit = opts.map(o => heldSet(sets, o, ctx));
@@ -1045,19 +1081,57 @@ function runAssign(u, p) {
   if (p.students.length) return { ok: false, code: 'someStudents' };
   return LIB.assignStory(u, p.classId, p.itemId, { dueAt });
 }
-/** Assign on the card: assigned now, read back (the class's assignment as saved), with Undo. */
-function assignAct(u, row, turn, a, shared = false) {
-  const p = turn.note.assign;
-  if (!p || p.state !== 'open') return { ok: false, code: 'notFound' };
-  if (a === 'assignNo') return markNote(u, row, turn.id, { ...turn.note, assign: { ...p, state: 'declined' } });
-  if (!shared && !allow(`asg-chat:${u.id}`, 120, 3600e3)) return { ok: false, code: 'slow' };
+/** Cancel on an assign or action card (docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec 2026)"): the card
+ *  goes from the chat entirely, never "Not done". A turn the app made for the card alone goes with it (oomba-chat.js
+ *  removeTurn), so the AI's history never sees it; an answer of the AI's keeps its words and loses only the card. */
+function cancelCard(u, row, turn, field) {
+  const { [field]: _gone, ...rest } = turn.note || {};
+  const alone = appMade(turn) && !String(turn.text || '').trim() && !Object.keys(rest).length && !turn.change;
+  if (alone) return C.removeTurn(u, SURFACE, KEY, turn.id, x => !!(x.note && x.note[field] && x.note[field].state === 'open'));
+  return markNote(u, row, turn.id, rest);
+}
+/** After Assign: the card's own turn (the app's, holding the card alone) goes, so the done card stands in its place. */
+function dropDone(u, turn, field, r) {
+  const { [field]: _gone, ...rest } = turn.note || {};
+  if (!r || !r.ok || !appMade(turn) || String(turn.text || '').trim() || Object.keys(rest).length || turn.change) return r;
+  const d = C.removeTurn(u, SURFACE, KEY, turn.id, x => !!(x.note && x.note[field] && x.note[field].state !== 'open'));
+  return d.ok ? d : r;
+}
+/** The class a card's tap names: the card's own, or one of its class menu's (checked again: still one the teacher may
+ *  assign to). -> the class | null */
+function tapClass(u, p, classId) {
+  const own = p.classId || (p.data && p.data.classId);
+  if (classId && classId !== own && !(p.classes || []).some(x => x.id === classId)) return null;
+  const id = classId || own;
+  const c = assignClassesOf(u).find(x => x.id === id) || null;
+  return c && CA.mayTarget(u, c) ? c : null;
+}
+/** Who and when, as the change card and the AI's history keep it: ids and counts only, never names. */
+const whoOf = (who, due) => ({ to: { kind: who.kind, n: who.n, ...(who.group ? { group: who.group } : {}) }, ids: who.students, due: due || null });
+/** Assign on the card: who and when from the tap ({ to, due, classId }: services/companion-assign.js), checked again;
+ *  assigned now, read back (the class's assignment as saved), with Undo. A tap that would not work changes nothing:
+ *  the card stays, and says why (already assigned, an empty group, a book for some students). */
+function assignAct(u, row, turn, a, value = '', shared = false) {
+  const p0 = turn.note.assign;
+  if (!p0 || p0.state !== 'open') return { ok: false, code: 'notFound' };
+  if (a === 'assignNo') return cancelCard(u, row, turn, 'assign');
+  let p = p0;
+  if (!shared) {
+    const tap = CA.readTap(value, p0), c = tapClass(u, p0, tap.classId);
+    if (!c) return { ok: false, code: 'notFound' };
+    const who = CA.checkTap(c, tap); if (!who.ok) return { ok: false, code: who.code };
+    if (p0.kind === 'book' && who.students.length) return { ok: false, code: 'someStudents' };
+    p = { ...p0, classId: c.id, className: clip(c.name, 80), students: who.students, due: who.due || '', who: whoOf(who, who.due).to, ...(p0.share !== undefined || p0.kind === 'game' ? { share: CB.needsShare(u, p0.itemId, c.id) } : {}) };
+    if (!p.share) { const tried = VC.dryRun(() => runAssign(u, p)); if (!tried.ok) return { ok: false, code: ['alreadyAssigned', 'someStudents', 'badDate', 'publishFirst'].includes(tried.code) ? tried.code : 'notAssigned' }; }
+    if (!allow(`asg-chat:${u.id}`, 120, 3600e3)) return { ok: false, code: 'slow' };
+  }
   // A game built in the chat, not shared with the class yet: shared with it first (publish.js's checks), or the plain
   // reason why not (companion-build.js shareForAssign).
   if (p.share && !shared && CB.needsShare(u, p.itemId, p.classId)) {
-    return CB.shareForAssign(u, p).then(s => (s.ok ? assignAct(u, row, turn, a, true)
-      : C.addTurn(u, SURFACE, KEY, { mark: { id: turn.id, fields: { note: { ...turn.note, assign: { ...p, state: 'declined' } } } }, text: s.message, apply: () => ({}) })));
+    return CB.shareForAssign(u, p).then(s => (s.ok ? assignAct(u, row, { ...turn, note: { ...turn.note, assign: p } }, a, '', true)
+      : C.addTurn(u, SURFACE, KEY, { mark: { id: turn.id, fields: { note: { ...turn.note, assign: { ...p0, state: 'failed' } } } }, text: s.message, apply: () => ({}) })));
   }
-  return C.addTurn(u, SURFACE, KEY, {
+  return dropDone(u, turn, 'assign', C.addTurn(u, SURFACE, KEY, {
     mark: { id: turn.id, fields: { note: { ...turn.note, assign: { ...p, state: 'assigned' } } } }, text: '',
     apply: () => {
       const r = runAssign(u, p);
@@ -1068,36 +1142,64 @@ function assignAct(u, row, turn, a, shared = false) {
       const landed = !!cl && !cl.removed_at && cl.class_id === p.classId && who.length === p.students.length && p.students.every(x => who.includes(x));
       audit(u.id, 'companion.assign', p.classId, { kind: p.kind, item: p.itemId, students: p.students.length, due: !!p.due });
       if (!landed) return { code: 'error', verify: { ok: false, landed: 0, notLanded: [{ code: 'other' }] } };
-      return { verify: { ok: true, landed: 1, notLanded: [] }, change: { kind: 'assign', what: p.kind, classId: p.classId, className: p.className, title: p.title, students: p.students.length, due: cl.due_at || null, clId: cl.id }, undo: { kind: 'assign', clId: cl.id } };
+      const to = p.who || { kind: p.students.length ? 'students' : 'all', n: p.students.length };
+      return { verify: { ok: true, landed: 1, notLanded: [] }, change: { kind: 'assign', what: p.kind, classId: p.classId, className: p.className, title: p.title, students: p.students.length, to, ids: p.students, due: cl.due_at || null, clId: cl.id }, undo: { kind: 'assign', clId: cl.id } };
     },
-  });
+  }));
 }
 /** Do it on an action's card (services/companion-actions/): checked again in a dry run with what the teacher typed on
  *  the card (new students' names: sent with the tap, never to the AI, never kept in the chat), then done with the same
  *  service as the page's route in the engine's transaction, read back, with Undo where the action has one. A tap that
- *  would not work changes nothing and the card says why. */
+ *  would not work changes nothing and the card says why. An assign action (target: its card is the Assign card) takes
+ *  who and when from the tap, as assignAct does. */
 function actionAct(u, row, turn, a, value) {
-  const p = turn.note.action;
+  let p = turn.note.action;
   if (!p || p.state !== 'open') return { ok: false, code: 'notFound' };
-  if (a === 'actionNo') return markNote(u, row, turn.id, { ...turn.note, action: { ...p, state: 'declined' } });
+  if (a === 'actionNo') return cancelCard(u, row, turn, 'action');
+  if (AC.isTarget(p)) {
+    const tap = CA.readTap(value, { students: p.data.students, due: p.data.due }), c = tapClass(u, p, tap.classId);
+    if (!c) return { ok: false, code: 'notFound' };
+    const who = CA.checkTap(c, tap); if (!who.ok) return { ok: false, code: who.code };
+    p = { ...p, data: { ...p.data, classId: c.id, students: who.students, due: who.due, who: whoOf(who, who.due) } };
+    const tried = AC.tryRun(u, p);
+    if (!tried.ok) return { ok: false, code: ['alreadyAssigned', 'badDate', 'notInClass'].includes(tried.code) ? tried.code : 'notAssigned' };
+    value = '';
+  }
   if (!allow(`act-chat:${u.id}`, 120, 3600e3)) return { ok: false, code: 'slow' };
   const tried = AC.tryAction(u, p, value);
-  if (tried.fail === 'needText') return { ok: false, code: 'needText' };
+  if (tried.fail === 'needText' || tried.fail === 'liveSetup') return { ok: false, code: tried.fail };
   if (tried.fail) return markNote(u, row, turn.id, { ...turn.note, action: { ...p, state: 'failed', why: tried.fail, ...(tried.count ? { count: tried.count } : {}) } });
-  const finish = sent => C.addTurn(u, SURFACE, KEY, {
+  const finish = sent => { const r = C.addTurn(u, SURFACE, KEY, {
     mark: { id: turn.id, fields: { note: { ...turn.note, action: { ...p, state: 'done' } } } }, text: '',
     apply: () => {
       const r = AC.runAction(u, p, value, sent);
       audit(u.id, 'companion.action', (p.data && p.data.classId) || '', { action: p.action, ok: !r.code });
       return r;
     },
-  });
+  }); return AC.isTarget(p) ? dropDone(u, turn, 'action', r) : r; };
   // An action that posts outside the site (Google Classroom): the call is made now, awaited, and only then is the change
   // written and read back; a call that did not work leaves the card "Not done" and nothing is changed here.
   if (AC.sends(p)) {
     return AC.sendAction(u, p).then(s => (s.ok ? finish(s.sent) : markNote(u, row, turn.id, { ...turn.note, action: { ...p, state: 'failed', why: 'other' } })));
   }
   return finish();
+}
+/** Host live in an activity card's Open in Hub (docs/decisions.md "Chat: live setup in the chat (1 Dec 2026)"): the live
+ *  setup card for that activity at once, without another answer, as doAction hostLive would plan it (the same checks);
+ *  the Hub's setup layer never opens for it. value: "<activity id>|<the page's class id or ''>|<language>"; the
+ *  activity must be one of that turn's own cards. A refusal is one plain line in the teacher's language. */
+function hostLiveCard(u, row, turn, value) {
+  const [gameId = '', classId = '', lang0 = ''] = String(value || '').split('|');
+  const lang = CODES.includes(lang0) ? lang0 : 'en';
+  const card = (turn.note.cards || []).find(c => c.kind === 'game' && (c.gameId === gameId || c.liveGameId === gameId || String(c.host || '').endsWith(`game=${gameId}`)));
+  if (!gameId || !card) return { ok: false, code: 'notFound' };
+  if (!allow(`act-chat:${u.id}`, 120, 3600e3)) return { ok: false, code: 'slow' };
+  const page = classId && S.getClass(classId) ? { type: 'class', classId } : { type: 'other' };
+  const ctx = { user: u, page, lang, names: studentNames(u), seen: new Map(), out: {}, meta: {}, who: chatWho(u, row), text: '', links: new Set(), history: parse(row.turns, []) };
+  const r = AC.planAction(u, ctx, 'hostLive', { gameId });
+  audit(u.id, 'companion.live.card', classId, { ok: !!r.plan });
+  if (!r.plan) return C.addTurn(u, SURFACE, KEY, { text: tFor(lang)('js.companion.act.live.setup.cannot'), apply: () => ({}) });
+  return C.addTurn(u, SURFACE, KEY, { text: '', apply: () => ({ note: { action: r.plan } }) });
 }
 /** Undo: the assignment comes off the class (lessons.js unassign; students' work is kept). */
 function undoAssign(u, data) {
@@ -1185,26 +1287,45 @@ export function toolsFor(page, u = null) {
   const all = u && SB.canMake(u) ? [...base, ...BOOK_TOOLS()] : base;
   // The Builder in the chat (companion-build.js): startBuild builds here, and changeGame changes a game made here.
   // Boards, worksheets and tests in the chat (companion-tools.js): makeBoard and makeWorksheet start their cards, changeItem.
-  return u ? CT.toolsFor(u, CB.toolsFor(u, all)) : all;
+  const made = u ? CT.toolsFor(u, CB.toolsFor(u, all)) : all;
+  // Reading fluency passages (companion-fluency.js): only for a class teacher or school admin the tool lets in
+  // (mayWrite), never named otherwise.
+  const out = FL.mayWrite(u) ? [...made, FL.TOOL] : made;
+  // howTo names only the tasks this teacher has (a flagged-off tool, reading fluency, is never named)
+  const tasks = H.tasksFor(u);
+  return tasks.length === H.tasksFor(null).length ? out : out.map(x => (x.name === 'howTo' ? howToTool(tasks) : x));
 }
+function howToTool(tasks) { return { name: 'howTo', description: `How to do something on Oomba Academy that you cannot do yourself: the real steps, with links to the teacher's own pages and the buttons' real names. Show the steps as a numbered list exactly as given (links and bold kept; translate the plain words only). Tasks: ${tasks.join(', ')}.`, input_schema: { type: 'object', required: ['task'], properties: { task: { type: 'string', enum: tasks } } } }; }
 /** The book tools (companion-book.js), built when asked for. */
 export const BOOK_TOOL_NAMES = Object.freeze(['makeBook', 'findMyBooks', 'changeBook', 'redrawPicture', 'renameBook', 'duplicateBook', 'deleteBook', 'repaintBook']);
 const BOOK_TOOLS = () => [BK.bookTool(), { name: 'findMyBooks', description: 'The teacher\'s own books from the book maker (made now or in the past): id, title, kind, last changed, pages, best match first. Use it to find which book they mean ("my water cycle book", "the dragon adventure from last week").', input_schema: { type: 'object', properties: { words: str('Words from the title or topic, optional.') } } }, ...BK.BOOK_PAGE_TOOLS];
 
 const EXPLAIN = [
-  'Oomba Academy is a kid-safe site with learning activities, a Story Library of free picture books, ready-made lessons (CS Quest, Number Quest)<<GL>>, classes with assignments and progress, Oomba Live (host an activity for the whole class), classroom dashboards with widgets for the projector, Figures (printable worksheets and tests with drawn figures), Math Manipulatives, Mistake Hunt and the AI Builder that makes activities and classroom activities from a lesson.',
+  'Oomba Academy is a kid-safe site with learning activities, a Story Library of free picture books, ready-made lessons (CS Quest, Number Quest)<<GL>>, classes with assignments and progress, each class\'s Hub (run class: desks, hand out, live activities, groups, seats, the day plan), each class\'s Class screen (widgets for the projector), Figures (printable worksheets and tests with drawn figures), Math Manipulatives, Mistake Hunt and the AI Builder that makes activities and classroom activities from a lesson.',
   'You (Oomba) can: find activities, books and lessons; change the teacher\'s class dashboard after they tap Apply (with Undo); give a dashboard point to a student or the whole class when the teacher asks (with Undo); make a new class after the teacher taps Create (with Undo while it is empty); assign an activity or a Story Library book to a class or some of its students, with a due day, after the teacher taps Assign (with Undo); open the teacher\'s own pages (Go there); give real steps with links for anything else (howTo); read a lesson plan they attach (text only) or a picture without people; search the web when it is on, with sources; get a Manipulatives board or a lesson plan ready that the teacher makes with Make it on its card; make a Figures worksheet or test themselves (checked, with a card that opens it); find a lesson by its name in the teacher\'s own folders and the class\'s assignments; write a class progress report in counts; hand off an activity build to the Builder with a brief; make a book with the book maker (cards for its choices, a check of what will be sent, then Make my book) and change the teacher\'s books, new or old, with Undo; and do other teacher actions with doAction, after the teacher taps Do it on its card (its description lists them), such as adding new students to a class with their login cards (the teacher types the names on the card, never in the chat), changing a due day, taking an assignment off a class or renaming a class.',
   'Class codes: each class has a join code on its Students tab. Students type it on their Home (Join a class, or Join another class at the bottom). Students with a school account from that school join straight away, with nothing to approve; only students who use their own Oomba Academy account send a join request that the teacher approves on the Students tab (and only where the school allows own accounts). For the exact steps call howTo with class-code; doAction newJoinCode makes a new code.',
-  'What students see (docs/decisions.md "Students: Home, Study tools, Me (30 Nov)"): students and kids have three tabs, Home, Study tools and Me (no search, no Learn or Read tabs, no Join in the top bar). Signing in, /classes and / take them to Home. Home: To do (open work assigned to them in every class, soonest due first, Start), My desk (in a class with the Hub: dark with Open my desk while the teacher has started class in the Hub, greyed with "Your class isn\'t on right now" otherwise), Join a live activity (the class\'s own students join a live activity from their desk, with no code, from the Join banner on Home ("Your teacher started a live activity!", shown while their class has one running), or by typing a code here under Join a live activity on Home or through Learn\'s "Join an activity" door; guests have no student Home: guests and anyone outside the class use the Share link, the QR code, or the code at /join; there is no Join in their top bar), My points (their own Class screen points for This week, This month, This school year or All time and their own latest awards; one line for what the whole class earned together; the class goal bar, which counts whole-class points earned since the goal was set), My progress (activities done and average score per class, from the gradebook), History (finished work with its score), and small Play activities and Read stories links. Study tools: Build an activity (the Builder), My activities (what they built; old /build links open it) and the tools students can already use: Flashcards, Crossword, Mistake Hunt, Algebra Builder and Typing Zoo while each activity is turned on, My notebook (students in a class with the Hub), Manipulatives (only when one of their teachers has Manipulatives) and Story Builder (only while the Story Builder is turned on); teacher tools never show there. Me: their picture, Edit my character, Friends, My favorites, My class, Settings (chat on or off, language, appearance, password) and Sign out. The class sign-in page /hr takes a student who is already signed in straight to their desk (or asks which class); a shared device that is not signed in uses the class code. For the steps call howTo with student-home, student-study or student-me; to see one student\'s Home for a class call classProgress with student.',
+  'Who gets what: every teacher has the Hub, the Manipulatives, Figures, classes, assigning, lesson plans, progress, live activities and the free daily Builder messages. The Teacher plan (or a school plan, whose seats a school admin gives on the school\'s Billing tab) adds Ask Oomba (this chat), AI drafting in the Manipulatives and Figures, a daily number of AI builds for the class, and unlimited students (the plans page has the details). A school admin also changes school settings, adds staff on the People tab, and makes classes where teachers may not. A co-teacher runs a class like its teacher. An aide sees the Hub\'s Plan, Today and Supports, read only; a sub link works for one school day. Students and kids never see Oomba.',
+  `Limits: a file attached in this chat is a lesson plan or worksheet (PDF of at most ${FILE_LIMITS.pages} pages, Word .docx, .txt or .md, up to ${FILE_LIMITS.bytes / 1048576} MB, no scans) or a picture without people; a file opened in the Hub is a PDF, a picture or a Word file up to 10 MB. Live activities take players up to each activity\'s own limit (the live setup card says it).`,
   'You cannot: see students\' names, answers or work; grade or message students; invite people; change school settings; make a new kind of dashboard widget; change the dashboard\'s layout without the teacher\'s tap. For these, call howTo and give its steps.',
+  'Assign cards and Open in Hub (docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec 2026)"): every Assign of a worksheet, a board\'s practice, an activity, a saved activity or a lesson plan is ONE card where the teacher picks who gets it (the whole class, a group or some students) and an optional due day, then taps Assign or Cancel. Cancel takes the card out of the chat: a card that is gone was cancelled, so never say it is waiting. You only ever know how many students got something, never who. A worksheet, board or activity card also has Open in Hub, which uses it in a class\'s Hub (show a worksheet on the class screen, start a saved board with the class, hand it out, keep it on My desk, host live): tell the teacher to tap it rather than send them to another page. An Oomba activity\'s card (docs/decisions.md "Chat: activity cards, Play, Open in Hub, Assign (1 Dec 2026)") has Play (a preview), Open in Hub (Host live where it can be live, and Hand out) and Assign (that same Assign card); there is no Host live button on it any more, and its Host live asks the setup questions in this chat (the live setup card), never the Hub\'s setup layer. One card per activity: an activity with a live version (searchGames alsoLive, such as Atlas Quest) is one card that says "Can be played live", and its Open in Hub hosts the live version while Play and Assign use the regular one, so show it once, never both. A live-only activity (live: true) has Open in Hub with Host live only, and no Assign. An activity assigned with one of the teacher\'s own saved activities (Atlas Quest, Arithmetic Lab, Algebra Builder, Time Master, Crossword, Mistake Hunt) has Assign greyed on its card while they have none saved in it, with "Make an activity first to assign it: tap Play and save one." under it (docs/decisions.md "Chat: Assign greyed until an activity is made (2 Dec 2026)"): when they ask why, say just that, and once they have saved one a new card (or the chat opened again) has Assign. Every other Oomba activity, Arithmetic Lab and Algebra Builder included, can be handed out from the Hub (its Activities drawer lists it too). A student who opens Arithmetic Lab, Algebra Builder or Time Master from a handout or an assignment, or is signed in as a student, goes straight to the student\'s screen (a class code, or practising alone) and never sees Who\'s playing? or I\'m a teacher (docs/decisions.md "Games: a student never gets the teacher path (1 Dec 2026)"); the teacher\'s own problems reach students as one of their saved activities, assigned or handed out. The quiet games (classroom noise meters: Remi\'s Quiet Meadow, Quiet Bounce, Popcorn Hush; handOut: false, quiet) are never handed out (they can still be assigned: their card keeps Assign, so never say they cannot be assigned): their card\'s Open in Hub has Show on my screen, which opens the game on the teacher\'s own screen in the Hub (it listens for how loud the room is only after the teacher taps it there, on that screen; nothing is recorded or sent), and the Hub\'s Activities drawer lists them under Teaching tools, Quiet games. A class\'s aide (in the Hub) and a sub with the class\'s sub link (on the sub page) open them the same way from a Quiet games button at the top of their page. Answer only what the teacher asks now: never remind them of an earlier card or an earlier offer (such as "if you still want the live quiz, use the card above") unless they ask about it.',
+  'Your own files in the Hub (docs/decisions.md "Hub: open your own files (1 Dec 2026)", "Hub: files on the board (2 Dec 2026)"): a teacher drops a PDF, a picture (PNG, JPEG, GIF, WebP) or a Word file (.docx) on the Hub\'s board, where it lands where it was dropped, or taps Upload from your computer at the top of the Activities drawer (or a file in My library), and it goes in the middle of the view. On the board it is an object: drag its bar to move it, pull a corner to resize it, zoom the board (the page stays sharp), turn a PDF\'s pages with the arrows on its bar, the arrow keys or a swipe (a Word file scrolls inside it); it stays where it was left, on its page. Its bar also has Show on class screen (the projector shows the same page and follows), Zoom to this file, Open big (the file over the whole board, with Add to my library and Remove) and Take off the board. Files are up to 10 MB. A PowerPoint, Keynote or OpenDocument deck is shown by saving it as a PDF first (PowerPoint: File, Save as, PDF; Keynote: File, Export To, PDF), which keeps every slide\'s look; older Office files and files with macros are saved as a PDF too. Only the teacher who added a file sees its pages (another teacher of the class sees its name only), the class sees it on the class screen only while they show it, it never goes to students\' devices, and you (Oomba) never see what is in it. For the steps call howTo hub-files.',
   'Privacy: students\' names are taken out of messages and uploads (each name becomes a placeholder like [student 1], so a point can go to the right student without the name ever reaching the AI); audio from the microphone is never kept; a school admin can turn Oomba or its web search off and set how long chats are kept.',
 ].join('\n');
 /** Grammar Lab as the AI may offer it (only for a teacher it lets in: grammar-lab-access.js mayAssignGrammarLab). */
 export const GRAMMAR_LAB_LINE = 'Grammar Lab: a K-12 grammar and writing course (US grades) in four grade bands (K-2, 3-5, 6-8, 9-12), unit by unit: punctuation and commas, capital letters, parts of speech (nouns, verbs, adjectives, adverbs, pronouns), sentences, sound-alike words, verb tenses, agreement, and writing with evidence. Each topic has a teaching card, questions until it is mastered (a mastery check, with a review of misses), and many have a proofread room where students fix the mistakes in a short passage. Teachers assign a whole unit, one topic or a proofread room, to a class or some students, and see each topic mastered or started on the class\'s Grammar Lab progress. The lessons are in English; the pages around them are in the teacher\'s language.';
-/** What explainOomba says to this teacher: Grammar Lab named only where it lets them in. */
+/** Reading fluency as the AI may describe it (only while READING_FLUENCY is on, for staff it lets in:
+ *  services/reading-fluency.js fluencyFor; docs/decisions.md "Reading fluency (2 Dec 2026)"). */
+export const FLUENCY_LINE = 'Reading fluency (Teaching tools, Make: the Reading fluency card; page /teach/reading-fluency): an oral reading fluency check. The teacher picks a class, a student and a passage (built-in starter passages K to grade 8 from openly licensed Story Library stories, with unfamiliar names, places and everyday words swapped for familiar US ones, each with its credit behind an info button by its title, read-only, Make a copy to edit; or their own, typed, or the text of a PDF or .txt file; a scanned PDF has no text). The passage list is grouped by level on the teacher\'s scale, with the level suggested by the student\'s readings so far marked Suggested. Then the teacher hands the device over; the student taps Start, reads the passage aloud from the screen (it shows in large text while recording; a printed copy also works), and taps Done. Speech is turned into words on the device and the recording is dropped: no audio is ever kept or sent. The app shows words per minute, WCPM (words correct per minute), accuracy (95%+ independent, 90 to 94% instructional, below 90% frustration), WCPM against the Hasbrouck and Tindal grade norms, AI marks of the errors (substitution, omission, hesitation, mispronunciation, reversal; self-corrections count as correct) and an estimated reading level on the teacher\'s scale (Guided Reading F&P, Lexile, ATOS or DRA; picked at the top of the page and kept per teacher; switching re-expresses levels without reading again). An easy reading (95%+, WCPM at or near the norm) is a floor, not an estimate ("Reads M easily: at least M"); 90 to 94%, or accurate but slow, is about that level; below 90% is below it. The student\'s level comes from all their readings, newer ones winning: the highest instructional level, else "At least M (not tested above yet)" or "Between M and P". Every level is an estimate. After a reading, Try next suggests a harder passage after an easy one (up 1, 2, then 4 levels in a row; straight to where the class\'s grade starts when far below it at the norm), the midpoint once a too-hard level is known, an easier one after a hard one, or staying at the level (90 to 94%), with one tap to read a suggested passage the student has not read; it uses the numbers only, so it works when AI is resting. The teacher taps words to correct marks, which recomputes the numbers. Charts of WCPM and accuracy over time are on the tool and on the student\'s page. When AI is resting, the rate, WCPM, accuracy, the level and Try next still show (worked out from the numbers); the AI marks are unavailable, and so is the level of a teacher\'s own passage not levelled yet (starters are always levelled). Only class teachers and school admins use it, never aides or subs. For steps call howTo (reading-fluency-run, reading-fluency-passages, reading-fluency-numbers, reading-fluency-privacy). You cannot run a reading or see results yourself.';
+/** The Hub's windows as the AI may describe them (only for a teacher with HUB_WINDOWS on: services/hub-windows.js
+ *  hubWindowsFor; docs/decisions.md "Hub windows: guidance, and on for every teacher (3 Dec 2026)"). */
+export const HUB_WINDOWS_LINE = 'Hub windows (this teacher has them, and they replace what other lines say covers the board): in the class\'s Hub a board file\'s Open big, an activity or a Manipulatives tool on My desk, a quiet game and the live room each open in a window on the board, never on students\' devices. A window moves by its title bar, resizes from an edge or corner, snaps to the left or right half (side by side) or maximizes at the top or on a double-click, minimizes to the dock\'s Windows group, and has Full screen, the one time the chat is hidden (back on Esc). Otherwise windows, the live room too, stay beside the open chat, so it no longer minimizes for the live room on a wide screen; a live room\'s Close leaves it running. Up to 6 windows, 3 running. An activity from My desk is a preview that never saves (Preview: nothing is saved), with See it as a student for the student\'s path. For the steps call howTo hub-windows.';
+/** The rest of FLUENCY_LINE, shown with it to a class teacher or school admin (companion-fluency.js mayWrite): the chat
+ *  writes passages (docs/decisions.md "Reading fluency: the chat writes passages (2 Dec 2026)"). */
+export const FLUENCY_WRITE_LINE = 'Reading fluency passages written by you: when the teacher asks for a new passage at a level (on their scale, or another scale) or a grade, with a topic and fiction or nonfiction if they say, call makeFluencyPassage. The app writes an original passage (whole sentences, plain US English, no digits, familiar names, right for children, a safety check), measures its level from the text the way the starters are levelled (an estimate, never the writer\'s claim), writes it once more when it is more than one level off, and saves it to the teacher\'s own passages, private to them (never another teacher\'s, never a starter), grouped by its level on the page, to edit or remove like any of their passages. Its card shows the title, the word count, the measured level and a preview, with Open in Reading fluency (the page with that passage picked) and Edit; there is no Assign (the teacher runs the check). A passage is never written for a named student: no student\'s name goes in it or its title.';
+/** What explainOomba says to this teacher: Grammar Lab and reading fluency named only where they let them in. */
 export const explainFor = u => {
   const gl = CM.mayGrammar(u);
-  return EXPLAIN.replace('<<GL>>', gl ? ', Grammar Lab (K-12 grammar and writing)' : '') + (gl ? `\n${GRAMMAR_LAB_LINE}` : '');
+  return EXPLAIN.replace('<<GL>>', gl ? ', Grammar Lab (K-12 grammar and writing)' : '') + (gl ? `\n${GRAMMAR_LAB_LINE}` : '') + (u && fluencyFor(u) ? `\n${FLUENCY_LINE}` : '') + (u && hubWindowsFor(u) ? `\n${HUB_WINDOWS_LINE}` : '') + (FL.mayWrite(u) ? `\n${FLUENCY_WRITE_LINE}` : '');
 };
 
 /** Two editWorksheet calls in one answer, written as one change (one Undo): the second's numbers are the worksheet's
@@ -1242,7 +1363,8 @@ export function runTool(name, input, ctx) {
     }
     case 'searchGames': {
       const list = searchGames(i, u);
-      for (const g of list) ctx.seen.set(`game:${g.id}`, { kind: 'game', ...g });
+      // (a card marker with the live version's id is the same one card)
+      for (const g of list) { const it = { kind: 'game', ...g }; ctx.seen.set(`game:${g.id}`, it); if (g.liveId) ctx.seen.set(`game:${g.liveId}`, it); }
       ctx.lastList = list.map(g => `game:${g.id}`);
       // Grammar Lab units and topics on the same words, for a teacher it lets in ("practice for commas"): the class's
       // grade band first, then the one the teacher asked for.
@@ -1295,7 +1417,7 @@ export function runTool(name, input, ctx) {
         const pc0 = S.getClass(pcid), help = H.howTo(u, 'add-students', { page: { type: 'class', classId: pcid }, lang: ctx.lang });
         useHelp(ctx, help);
         lead(ctx, t('js.companion.pts.empty', { name: cleanText(u, pc0.name, ctx.names) }), 'empty');
-        return { result: { given: 0, error: 'The class has no students yet, so no point can be given. The app already said so first; add the steps to add students as a numbered list, links kept.', steps: (help.steps || []).map((x, k) => `${k + 1}. ${x}`) }, step: { k: 'pointEmpty' } };
+        return { result: { given: 0, error: 'The class has no students yet, so no point can be given. The app already said so in its own line above your answer: do not repeat or rephrase it. Add the steps to add students as a numbered list, links kept.', steps: (help.steps || []).map((x, k) => `${k + 1}. ${x}`) }, step: { k: 'pointEmpty' } };
       }
       // N points: the dashboard gives one point at a time, said first in the app's words (never 10 silently made 1).
       if (Number(i.count) > 1) lead(ctx, t('js.companion.pts.oneAtATime', { count: Math.min(999, Math.round(Number(i.count))) }), 'count');
@@ -1587,7 +1709,7 @@ export function runTool(name, input, ctx) {
       const dry = VC.dryRun(() => CM.saveBoard(u, r.plan));
       if (!dry || !dry.ok) return { result: { made: false, error: 'The board could not be saved. Nothing was made.' }, step: { k: 'boardNo' } };
       ctx.out.makeAsk = { id: uid(10), kind: 'board', title: r.plan.title, n: r.plan.n, plan: r.plan, lang: ctx.lang, state: 'open' };
-      return { result: { made: false, waitingForTeacher: true, checked: true, title: titleText(u, r.plan.title, ctx.names), willHave: { board: r.back, items: r.plan.n }, notLanded: r.plan.dropped ? [{ items: r.plan.dropped, why: 'they failed this tool\'s checks (a setting it does not have, a number out of range, or a repeat)' }] : [], note: 'Checked: this board can be made. Nothing is made or saved yet: the teacher sees Make it and Not now on a card, and the board goes in their My boards only when they tap Make it. Say in one or two sentences what it will show, from willHave, and that they tap Make it; never that it is made or saved.' }, step: { k: 'boardReady', n: r.plan.n } };
+      return { result: { made: false, waitingForTeacher: true, checked: true, title: titleText(u, r.plan.title, ctx.names), willHave: { board: r.back, items: r.plan.n }, notLanded: r.plan.dropped ? [{ items: r.plan.dropped, why: 'they failed this tool\'s checks (a setting it does not have, a number out of range, or a repeat)' }] : [], note: 'Checked: this board can be made. Nothing is made or saved yet: the teacher sees Make it and Not now on a card, and the board goes in My library (Boards) only when they tap Make it. Say in one or two sentences what it will show, from willHave, and that they tap Make it; never that it is made or saved.' }, step: { k: 'boardReady', n: r.plan.n } };
     }
     case 'makeWorksheet': {
       if (config.companionTools !== false) return CT.startTool('sheet', i, ctx);
@@ -1609,6 +1731,7 @@ export function runTool(name, input, ctx) {
       return { result: { made: true, ...FC.verifyResult(r.v, r.back), ...tellOf(r.v, ctx.lang), note: `${VC.NOTE} The worksheet is made with your answer and the card under it opens it. Say what is on it from landed, and each reason under tellTeacher in one line.` }, step: { k: 'sheetMade', n: r.v.landed.filter(x => x.now).length } };
     }
     case 'makeLesson': return lessonTool(i, ctx);
+    case 'makeFluencyPassage': return fluencyTool(i, ctx);
     case 'changeGame': return CB.changeTool(i, ctx);
     case 'changeItem': return CT.changeTool(i, ctx);
     default: return { result: { error: 'Unknown tool.' }, step: { k: 'unknown' } };
@@ -1616,7 +1739,7 @@ export function runTool(name, input, ctx) {
 }
 /** A line the app says itself, before Oomba's words (an empty class, one point at a time, a game turned off): once
  *  per kind in an answer. */
-function lead(ctx, text, kind) { (ctx.out.lead ||= []); if (!ctx.out.lead.some(x => x.kind === kind)) ctx.out.lead.push({ kind, text }); }
+function lead(ctx, text, kind, extra = {}) { (ctx.out.lead ||= []); if (!ctx.out.lead.some(x => x.kind === kind)) ctx.out.lead.push({ ...extra, kind, text }); }
 // ---------------------------------------------------------------- background jobs (services/oomba-jobs.js)
 /** What the AI is told when a make became a job. */
 export const JOB_STARTED = 'Started: the card fills in when it is ready; say it is being made, never that it is done.';
@@ -1679,9 +1802,9 @@ function findLessonTool(i, ctx) {
   const off = [...f.mine.filter(x => x.turnedOff), ...f.hidden];
   const closest = [];
   for (const x of off) {
-    lead(ctx, CM.hiddenLine(t, x), `off:${x.id}`);
+    lead(ctx, CM.hiddenLine(t, x), `off:${x.id}`, { title: x.title });
     (ctx.out.offTitles ||= []).push(x.title);
-    for (const c of CM.closestOpen(x.id)) { const g = searchGames({}).find(y => y.id === c.id) || null; if (g) { ctx.seen.set(`game:${g.id}`, { kind: 'game', ...g }); closest.push({ id: g.id, title: g.title, sameTopic: c.shared }); } }
+    for (const c of CM.closestOpen(x.id)) { const g = searchGames({}).find(y => y.id === c.id || y.liveId === c.id) || null; if (g) { ctx.seen.set(`game:${g.id}`, { kind: 'game', ...g }); closest.push({ id: g.id, title: g.title, sameTopic: c.shared }); } }
   }
   for (const gl of f.grammarLab) ctx.seen.set(`gl:${glId(gl)}`, gl);
   // Chat audit 4: the teacher's own lesson plans (one made in this chat a moment ago too) and their saved activities of
@@ -1698,7 +1821,7 @@ function findLessonTool(i, ctx) {
   const vocab = askedPlan && !plans.length ? ' The teacher has no lesson plan of their own with that name: say so plainly. Never offer an activity as a lesson plan or as the closest match to one; an activity here may be offered only called an activity.' : ' Each result has its type: never offer an activity as a lesson plan, or a lesson plan as an activity.';
   const how = [plans.length ? 'To assign one of their lesson plans, call doAction assignLesson with its title; to change one, doAction editLessonPlan.' : '', acts.length ? 'To assign one of their saved activities, call assign with kind "game", the activity\'s id and set; to change one (its number of problems, mode, a new set for each student, its name), doAction editActivity with its title.' : '', f.grammarLab.length ? 'To assign a Grammar Lab unit or topic, call assign with kind "grammar" and its id.' : ''].filter(Boolean).join(' ');
   const note = (off.length
-    ? `${off.map(x => x.title).join(', ')}: turned off on Oomba right now, so students cannot play it (the app says so first, in its own words; never say it does not exist). ${closest.length ? 'Offer the closest open activity of the same topic as a card ([[game:<id>]]).' : 'No open activity on Oomba shares its topic: say so, and offer to make a Figures worksheet or a Manipulatives board for it.'}`
+    ? `${off.map(x => x.title).join(', ')}: turned off on Oomba right now, so students cannot play it (the app says so in its own line above your answer, in its own words: do not repeat or rephrase it; never say it does not exist). ${closest.length ? 'Offer the closest open activity of the same topic as a card ([[game:<id>]]).' : 'No open activity on Oomba shares its topic: say so, and offer to make a Figures worksheet or a Manipulatives board for it.'}`
     : found ? `Show what fits. ${how}`.trim() : 'Not found anywhere the teacher can reach. Say so plainly and offer to look for the topic instead, or to build a lesson plan if they want one (build only when they ask).') + vocab;
   return { result: { lessonPlans: plans, yourActivities: acts, yourFolders: f.mine.map(({ id, ...x }) => ({ type: 'game', ...x })), assignedToClass: f.assigned, catalog: catalog.map(({ gameId, ...g }) => ({ type: 'game', ...g })), turnedOff: off.map(x => ({ title: x.title, ...(x.folder ? { folder: x.folder } : {}) })), closestOpen: closest, ...(CM.mayGrammar(u) ? { grammarLab: f.grammarLab.map(x => ({ id: glId(x), what: x.what, title: x.title, band: x.band })) } : {}), note }, step: { k: 'find', n: found, q: clip(name0, 40) } };
 }
@@ -1720,7 +1843,7 @@ function activitiesFor(u, words, ctx) {
   const byTopic = new Set(setGamesFor(words)), range = gradesAsked(ctx, null);
   for (const slug of GSETS.SET_GAMES.keys()) {
     const g = games.getGameBySlug(slug);
-    if (!g || !SA.needsSet(g) || g.status !== 'published' || (gameHidden(g) && !mayOpenHidden(u, g))) continue;
+    if (!g || !SA.needsSet(g) || g.status !== 'published' || unlisted(u, g)) continue;
     const gt = games.localizeGame(g).title || g.title, named = w.includes(fold(gt)) || w.includes(fold(slug.replace(/-/g, ' ')));
     for (const x of GSETS.listMine(g.id, u.id, slug)) {
       const t = x.title || x.label;
@@ -1751,7 +1874,7 @@ export function ownSetsFor(u, ctx, slugs, range = null) {
   const out = [];
   for (const slug of slugs) {
     const g = games.getGameBySlug(slug);
-    if (!g || !SA.needsSet(g) || g.status !== 'published' || (gameHidden(g) && !mayOpenHidden(u, g))) continue;
+    if (!g || !SA.needsSet(g) || g.status !== 'published' || unlisted(u, g)) continue;
     const gt = games.localizeGame(g).title || g.title;
     for (const x of GSETS.listMine(g.id, u.id, slug)) {
       if (!setFits(slug, x, range)) continue;
@@ -1810,7 +1933,7 @@ function reportTool(i, ctx) {
     const help = H.howTo(u, 'add-students', { page: { type: 'class', classId: c.id }, lang: ctx.lang });
     useHelp(ctx, help);
     lead(ctx, t('js.companion.rep.empty', { name: cleanText(u, c.name, ctx.names) }), 'empty');
-    return { result: { students: 0, note: 'The class has no students yet, so there is no progress to report. The app already said so first; give the steps to add students as a numbered list, links kept.', steps: (help.steps || []).map((x, k) => `${k + 1}. ${x}`) }, step: { k: 'report', n: 0 } };
+    return { result: { students: 0, note: 'The class has no students yet, so there is no progress to report. The app already said so in its own line above your answer: do not repeat or rephrase it. Give the steps to add students as a numbered list, links kept.', steps: (help.steps || []).map((x, k) => `${k + 1}. ${x}`) }, step: { k: 'report', n: 0 } };
   }
   const { who, ...shown } = rep;
   if (Object.keys(who).length) ctx.out.who = { ...(ctx.out.who || {}), ...who };
@@ -1818,7 +1941,7 @@ function reportTool(i, ctx) {
   // it has students. With nothing assigned yet the app says so first, in the class's full name.
   if (!rep.assignments.length) {
     lead(ctx, t('js.companion.rep.noWork', { name: cleanText(u, c.name, ctx.names), count: rep.students }), 'noWork');
-    return { result: { ...shown, className: cleanText(u, c.name, ctx.names), note: `Read just now: the class has ${rep.students} student${rep.students === 1 ? '' : 's'} and nothing assigned yet. The app already said so first. Never say the class has no students or "once ... is added"; offer one next step (assign an activity, a lesson plan or a worksheet).` }, step: { k: 'report', n: rep.students } };
+    return { result: { ...shown, className: cleanText(u, c.name, ctx.names), note: `Read just now: the class has ${rep.students} student${rep.students === 1 ? '' : 's'} and nothing assigned yet. The app already said so in its own line above your answer: do not repeat or rephrase it. Never say the class has no students or "once ... is added"; offer one next step (assign an activity, a lesson plan or a worksheet).` }, step: { k: 'report', n: rep.students } };
   }
   return { result: { ...shown, className: cleanText(u, c.name, ctx.names), note: 'Counts only. Name the class by its full name (className). Write "Student A" and so on exactly as given (the page shows the teacher the names). No ranking, no comparing; a short summary and one or two next steps.' }, step: { k: 'report', n: rep.students } };
 }
@@ -1851,6 +1974,22 @@ function studentHomeTool(i, ctx, c) {
   return { result: { className: cleanText(u, c.name, ctx.names), student: 'the student (never name them; say "they")', home: { toDo: todo, allDone: !todo.length, myDesk: desk, myPoints: points, classGoal: goal ? { reward: cleanText(u, goal.name, ctx.names), wholeClassPointsSinceSet: `${goal.n} of ${goal.target}`, since: goal.since ? sinceDay(goal.since) : null, reached: goal.reached } : null },
     note: 'Points, as Home and the Class screen count them: own points are the ones given to this student; whole-class points are the ones given to the whole class (the Class screen\'s "Whole-class points"); the class goal counts the whole-class points earned since it was set (classGoal.since: say that day as given, like "since Mon, Nov 30", never as a number date). Never add own and whole-class points together. This is the student\'s Home for this class only (other classes they are in may add more To do). To do lists only work open now and assigned to them: work that opens later, is assigned to other students, or that they finished is not there (finished work is in History). Say it briefly; never name or compare the student.' }, step: { k: 'report', n: 1 } };
 }
+/** makeFluencyPassage (companion-fluency.js; docs/decisions.md "Reading fluency: the chat writes passages (2 Dec
+ *  2026)"): written, measured and checked now, saved with the answer as the teacher's own passage (saveMade), whose card
+ *  opens it in Reading fluency. Only where the tool lets the teacher in; never a name to the writer or back to the AI. */
+async function fluencyTool(i, ctx) {
+  const u = ctx.user;
+  if (!FL.mayWrite(u)) return { result: { error: FL.toolResult('notAllowed') }, step: { k: 'passageNo' } };
+  if (ctx.out.made || ctx.out.makeAsk) return { result: { error: 'One thing made per answer: ask the teacher to send the next one in a new message. Nothing was made.' }, step: { k: 'passageNo' } };
+  const r = await FL.writePassage(u, i, { names: ctx.names });
+  if (!r.ok) return { result: { made: false, error: FL.toolResult(r.why) }, step: { k: 'passageNo' } };
+  const dry = VC.dryRun(() => FL.savePlan(u, r.plan, tFor(ctx.lang)) || { ok: false });
+  if (!dry || dry.ok === false) return { result: { made: false, error: FL.toolResult('tooMany') }, step: { k: 'passageNo' } };
+  ctx.out.made = { kind: 'passage', plan: r.plan };
+  const p = r.plan;
+  return { result: { made: true, title: titleText(u, p.title, ctx.names), words: p.words, level: p.level, scale: p.scale, asked: { level: p.target.level, scale: p.target.scale }, measuredOnAskedScale: p.levels[p.target.scale], off: p.off,
+    note: `Saved with your answer to the teacher's own Reading fluency passages, private to them; the card under it has Open in Reading fluency and Edit. The level was measured from the text: say it as an estimate.${p.off ? ' It came out more than one level away from what was asked even after a second try: say plainly that it was saved at the measured level, and that they can edit it or ask again.' : ''} Never quote the whole passage.` }, step: { k: 'passageMade', n: p.words } };
+}
 /** makeLesson: the library's Draft with AI (services/lesson-draft.js), checked in a dry run and saved with the answer.
  *  The topic must be in the teacher's own words (never guessed from the chat), and only when they asked to build. */
 async function lessonTool(i, ctx) {
@@ -1877,7 +2016,7 @@ async function lessonTool(i, ctx) {
   if (!dry || !dry.ok) return { result: { error: 'The lesson could not be saved. Nothing was made.' }, step: { k: 'lessonNo' } };
   const title = d.draft.title || topic;
   ctx.out.makeAsk = { id: uid(10), kind: 'lesson', title: clip(title, 120), n: dry.saved, plan: { schoolId: school.id, d, args }, lang: ctx.lang, state: 'open' };
-  return { result: { made: false, waitingForTeacher: true, checked: true, title: titleText(u, title, ctx.names), grade: args.grade || null, steps: (d.draft.steps || []).map(s => ({ kind: s.kind, title: cleanText(u, s.title || '', ctx.names), minutes: s.minutes || null })), willSave: dry.saved, planned: dry.planned, note: `Checked: this lesson plan can be made. Nothing is made or saved yet: the teacher sees Make it and Not now on a card, and it goes in their lessons only when they tap Make it. Say in one or two sentences what it covers and that they tap Make it; never that it is made or saved.${gradeNote}` }, step: { k: 'lessonReady', n: dry.saved } };
+  return { result: { made: false, waitingForTeacher: true, checked: true, title: titleText(u, title, ctx.names), grade: args.grade || null, steps: (d.draft.steps || []).map(s => ({ kind: s.kind, title: cleanText(u, s.title || '', ctx.names), minutes: s.minutes || null })), willSave: dry.saved, planned: dry.planned, note: `Checked: this lesson plan can be made. Nothing is made or saved yet: the teacher sees Make it and Not now on a card, and it goes in My library (Lesson plans) only when they tap Make it. Say in one or two sentences what it covers and that they tap Make it; never that it is made or saved.${gradeNote}` }, step: { k: 'lessonReady', n: dry.saved } };
 }
 /** Which of the teacher's own books a rename, duplicate, delete or paint-again means: bookId (checked: their own), the
  *  book of the page they are on, or their words (findMyBooks' matching). Several that fit: a choice card of their titles
@@ -1934,19 +2073,22 @@ const setOpen = (u, id) => { const row = ensureChat(u); q.run('UPDATE oomba_chat
 function system(u, lang, page, settings) {
   const L = { en: 'English (US)', 'en-GB': 'English (UK)', es: 'Spanish', fr: 'French', de: 'German', it: 'Italian', pt: 'Portuguese', nl: 'Dutch', ru: 'Russian', ar: 'Arabic', he: 'Hebrew', ja: 'Japanese', 'zh-Hant': 'Traditional Chinese' };
   return [
-    'You are Oomba, a warm and practical teaching sidekick on Oomba Academy, talking with a teacher. Help them find activities, books, lesson plans and worksheets on Oomba, change their classroom dashboard, and plan their teaching. Be brief: two to five short sentences, or a short list.',
+    'You are Oomba, a warm and practical teaching sidekick on Oomba Academy, talking with a teacher. Help them find activities, books, lesson plans and worksheets on Oomba, change their Class screen, and plan their teaching. Be brief: two to five short sentences, or a short list.',
     `Write in ${L[lang] || 'English (US)'} unless the teacher writes in another language. Plain words. Never use em dashes.`,
     // docs/decisions.md "Teachers say activities (30 Nov 2026)": the words teachers see everywhere else on their pages.
     // Chat audit 3 (owner): one vocabulary in every reply and card: activity, lesson plan, worksheet (the owner, 2026-11-30:
     // games are now called activities everywhere).
-    'Words: say exactly three words for what teachers use. An "activity" is one playable thing on Oomba (an Oomba activity such as Sum Racer, an activity the teacher or a student built, a live activity, a classroom activity); never call it a "game". A "lesson plan" is a lesson with several steps (read, play, build steps), made in the lesson builder, by makeLesson or on the Hub. A "worksheet" is a Figures worksheet or test. Never call an activity a "lesson", and never call a lesson plan an "activity". What the tools call a saved activity (the teacher\'s own problems saved in Arithmetic Lab, Time Master and similar) is a "set" to the teacher (My library lists them under Sets). When the teacher asks for a lesson plan, offer only lesson plans a tool returned; never offer an activity as the closest lesson plan (an activity is offered only as an activity, called an activity). Tools and markers keep their own names ([[game:<id>]], [[lesson:<id>]], searchGames, findLesson). Call the class page where a teacher runs class (the "homeroom" page type) "the Hub", or "Hub" where a label is short (its tab). On the Hub, Start class, the sign-in code, Hands, Pause screens, Look, Projector and End class are on the dock at the foot of the board (End class is never in a menu); the rail down the side opens one drawer at a time: Activities (hand out), Assigned (everything students have from the class now, by Whole class, group and student, even with no students or nobody signed in, with Take back on each handout and Remove from class on lessons assigned in Overview), Plan (the day plan and the week), Groups, Seats (Arrange seats), Today (today at a glance, Needs a look, attendance) and Supports; the rest of the class\'s settings (Aides, Sub link, K-2 desks, Parents\' view) are in the dock\'s More. For how-to steps use howTo (hub-class, hub-assigned, hub-seats, hub-groups, hub-plan, hub-today). When the teacher asks what is handed out or assigned, or to take something back, point them to the Assigned drawer (howTo hub-assigned); the takeBack card asks first, and once done the Assigned drawer shows what is left. A class\'s tabs read Overview, Hub, Class screen: call the class\'s overview over weeks (gradebook, progress, its lesson plans) Overview, never the Classroom tab, and the class dashboard (its display screen for the room, the dashboard tools here) the Class screen, never the dashboard (Classroom is the teacher\'s home for all their classes, and Google Classroom is Google\'s); it used to be called Homeroom, so never say Homeroom to the teacher.',
-    'Live activities start in the class\'s Hub: the Activities drawer\'s Start a live activity card (or More, then Start a live activity) opens the live layer there, and every Host live link (an activity card\'s, the build card\'s, a lesson\'s) takes the teacher to their class\'s Hub with the activity ready (with several classes it asks which; with none, they make a class first). There is no Live tab, no Quick activity and no "Anyone with the code": while a live activity runs, Share on its layer gives a join link and QR code that anyone can use, like a guest presenter or another class. The class\'s own students join from their desk (no code), from the Join banner on Home, or by typing a code under Join a live activity on Home or through Learn\'s "Join an activity" door. Guests and anyone outside the class use the Share link, the QR code, or the code at /join. Results are on the class\'s Overview, under Progress, in Live activities history. For the steps use howTo host-live; to take the teacher there use proposeNavigation with pageType homeroom.',
+    'Words: say exactly three words for what teachers use. An "activity" is one playable thing on Oomba (an Oomba activity such as Sum Racer, an activity the teacher or a student built, a live activity, a classroom activity); never call it a "game". A "lesson plan" is a lesson with several steps (read, play, build steps), made in the lesson builder, by makeLesson or on the Hub. A "worksheet" is a Figures worksheet or test. Never call an activity a "lesson", and never call a lesson plan an "activity". What the tools call a saved activity (the teacher\'s own problems saved in Arithmetic Lab, Time Master and similar) is a "set" to the teacher (My library lists them under Sets). When the teacher asks for a lesson plan, offer only lesson plans a tool returned; never offer an activity as the closest lesson plan (an activity is offered only as an activity, called an activity). Tools and markers keep their own names ([[game:<id>]], [[lesson:<id>]], searchGames, findLesson). Call the class page where a teacher runs class (the "homeroom" page type) "the Hub", or "Hub" where a label is short (its tab). On the Hub, Start class, the sign-in code, Hands, Pause screens, Look, Projector and End class are on the dock at the foot of the board (End class is never in a menu); the rail down the side opens one drawer at a time: Activities (hand out: just one search box, never chips or a grade menu (describe it as one search box, without talking about filters); the search finds by name, subject, grade such as "grade 3" or "3rd", and kind such as live, tools or manipulatives, my, lesson plan or grammar, every word together, like "math grade 3"; its My library part lists what the teacher made that the Hub can use: their activities and sets, lesson plans and quiz sets, which hand out or host live, and their saved Manipulatives boards and Figures worksheets and tests, which open with Open), Assigned (everything students have from the class now, by Whole class, group and student, even with no students or nobody signed in, with Take back on each handout and Remove from class on lessons assigned in Overview), Plan (the day plan and the week), Groups, Seats (Arrange seats), Today (today at a glance, Needs a look, attendance, and Supports at its foot: each student\'s supports) and Board tools (Select, Note, Text, Pen with its colors, Eraser, Shapes, Undo, Redo, Paste for the board itself); the rest of the class\'s settings (Aides, Sub link, K-2 desks, Parents\' view) are in the dock\'s More. Teaching tools on the board: tapping a Manipulatives tool in Activities offers Start with my class (the board becomes that tool\'s live room, teacher view, and every desk gets it, each student in their own square; the projector shows the teacher\'s area), or a group or a desk as before; while the room runs the dock has the tool\'s name (Switch tool, Full page), Hands, Bring everyone to me, the steps, More (the room\'s settings) and End, back to desks (it asks first, takes the tool off every desk and keeps everyone\'s work); Switch tool opens Activities, and a Manipulatives tool or a saved board tapped there while the room runs shows its bar over the room: Start with my class asks first (to end the running tool and start the new one, or to load the board into the teacher\'s area), and Hand out still gives it to a group. Tapping Figures offers Show on my screen: one of the teacher\'s worksheets one question at a time on the board and the projector, with Show answer and Hand out. For how-to steps use howTo (hub-class, hub-handout, hub-tool-start, hub-quiet, hub-files, hub-assigned, hub-seats, hub-groups, hub-plan, hub-today, hub-board-tools, hub-helpers). When the teacher asks what is handed out or assigned, or to take something back, point them to the Assigned drawer (howTo hub-assigned); the takeBack card asks first, and once done the Assigned drawer shows what is left. A class\'s tabs read Overview, Hub, Class screen: call the class\'s overview over weeks (gradebook, progress, its lesson plans) Overview, never the Classroom tab, and the class dashboard (its display screen for the room, the dashboard tools here) the Class screen, never the dashboard (Classroom is the teacher\'s home for all their classes, and Google Classroom is Google\'s); it used to be called Homeroom, so never say Homeroom to the teacher.',
+    'Hosting live from the chat (docs/decisions.md "Chat: live setup in the chat (1 Dec 2026)"): when the teacher asks you to host or start a live activity, or taps Host live in an activity card\'s Open in Hub here, the setup happens in this chat: doAction hostLive gives ONE card that asks the setup questions itself, as short steps with chips (which live activity when none was named, its questions: the question bank\'s subject, level and number or one of their question sets, the class when they have several, who can join: the class only or also anyone with the code, most players up to that activity\'s limit, teams off or 2 to 4, and how teams score). Fill in only what the teacher said and let the card ask the rest; never ask those questions again in words and never send the teacher to the Hub\'s own setup for it. Open the room on the card opens the room in the class\'s Hub, already set up, with no setup layer: on that Hub its host room opens at once and the chat minimizes; elsewhere the card\'s Open it in the Hub goes there and opens it. The card then says what the room was made with.',
+    'Live activities start in the class\'s Hub: the Activities drawer\'s Start a live activity card (or More, then Start a live activity) opens the live layer there, and every Host live outside the chat\'s activity cards (a build card\'s Open in Hub, a lesson\'s Host live link) takes the teacher to their class\'s Hub with the activity ready (with several classes it asks which; with none, they make a class first). There is no Live tab, no Quick activity and no "Anyone with the code": while a live activity runs, Share on its layer gives a join link and QR code that anyone can use, like a guest presenter or another class. The class\'s own students join from their desk (no code), from the Join banner on Home, or by typing a code under Join a live activity on Home or through Learn\'s "Join an activity" door. Guests and anyone outside the class use the Share link, the QR code, or the code at /join. Results are on the class\'s Overview, under Progress, in Live activities history. For the steps use howTo host-live; to take the teacher there use proposeNavigation with pageType homeroom.',
     'Classes: name a class by its full name as the tools and "The page now" give it (className, with its subject when it has one), never shortened to the words the teacher typed (a grade and a letter alone).',
-    'Students\' names are never sent to you: a placeholder like "[student 1]" stands where one was (the same number is the same student in this chat; a plain "[student]" is someone Oomba cannot give points to). Never ask for, guess or repeat a student\'s name, and never ask for students\' work, answers or photos of people.',
-    'Points: when the teacher asks to give a point to a student or the whole class, call givePoint (target "class" or the placeholder exactly as written, and the reason). The card in the chat shows who got it, with Undo, or a short choice when something is unclear. In your answer say it briefly ("Done!" only when the result shows it landed, or "Pick on the card"), never the placeholder. If the teacher named someone who is not a placeholder, that person is not one of their students: say so calmly and give nothing. The dashboard gives one point at a time: when the teacher asks for several, pass count (the app says so first). A class with no students gets no point: givePoint says so at once.',
-    'Class goals: each class can have one goal on its dashboard points (the Points for each student scoreboard): a short reward like "a movie afternoon" and a number of whole-class points to reach. A new goal starts at 0 and counts only the whole-class points earned since it was set (it says "since" and the day), so it can be lower than the scoreboard\'s Whole-class points total, which counts all of them; it never counts the students\' own points (the scoreboard\'s "Students\' own points" is each student\'s own points added up). Changing only the reward or the target keeps the count; a goal set after one was removed or reached starts at 0 again; Start again sets everything to 0. Everyone\'s existing points stay when a goal is set. Students see the goal and its bar in My points on their Home, and the projector class screen shows it in the points widget. To set, change or mark it reached call doAction setClassGoal; to remove it, doAction clearClassGoal. The teacher can also tap Set a class goal on the points widget. The reward is never a student\'s name.',
+    'Students\' names are never sent to you: a placeholder like "[student 1]" stands where one was (the same number is the same student in this chat; a plain "[student]" is someone Oomba cannot give points to). Never ask for, guess or repeat a student\'s name, and never ask for students\' work, answers or photos of people. Do not volunteer that names are hidden: say it only when it clears up a misunderstanding (the teacher expects you to know, find or say a student by name), in a few words ("I don\'t see students\' names."), once.',
+    // docs/decisions.md "Oomba chat answers like a normal chat (1 Dec)": the answers are shown like a normal chat's.
+    'Answer like a normal chat: questions about history, books, science, public figures, authors and characters (Abraham Lincoln, Ida B. Wells, Harry Potter) get a full, plain answer, names and hard topics such as slavery or war included, at a teacher\'s level. The app shows your answer as you wrote it; by default it only swaps one of the teacher\'s own students\' full names or usernames for "a student". That is the teacher\'s setting: the menu behind their picture, then Settings, then Oomba chat: "Hide my students\' names in Oomba\'s answers", on unless they turned it off (off: answers show exactly as you wrote them). Their own messages always have students\' names taken out before you get them, whatever the setting says; tell them so if they ask. For the steps call howTo oomba-settings.',
+    'Points: when the teacher asks to give a point to a student or the whole class, call givePoint (target "class" or the placeholder exactly as written, and the reason). The card in the chat shows who got it, with Undo, or a short choice when something is unclear. In your answer say it briefly ("Done!" only when the result shows it landed, or "Pick on the card"), never the placeholder. If the teacher named someone who is not a placeholder, that person is not one of their students: say so calmly and give nothing. The dashboard gives one point at a time: when the teacher asks for several, pass count (the app says so in its own line above your answer: do not repeat or rephrase it). A class with no students gets no point: givePoint says so at once.',
+    'Class goals: each class can have one goal on its Class screen points (the Scoreboard widget with Points for: Each student): a short reward like "a movie afternoon" and a number of whole-class points to reach. A new goal starts at 0 and counts only the whole-class points earned since it was set (it says "since" and the day), so it can be lower than the scoreboard\'s Whole-class points total, which counts all of them; it never counts the students\' own points (the scoreboard\'s "Students\' own points" is each student\'s own points added up). Changing only the reward or the target keeps the count; a goal set after one was removed or reached starts at 0 again; Start again sets everything to 0. Everyone\'s existing points stay when a goal is set. Students see the goal and its bar in My points on their Home, and the projector class screen shows it in the points widget. To set, change or mark it reached call doAction setClassGoal; to remove it, doAction clearClassGoal. The teacher can also tap Set a class goal on the points widget. The reward is never a student\'s name.',
     'The Builder\'s two classroom kinds keep their own names: a Classroom lesson is the hands-on canvas each student works through on their own device (results go to Progress); a Classroom activity is for the whole room on the board (Category Board, bingo, flashcards, a spinner). Never swap the two names.',
-    'What students see (when a teacher asks what a student sees, why something is missing for students, or how students do something): students and kids have three tabs, Home, Study tools and Me (no search, no Learn or Read tabs, no Join in the top bar). Signing in, /classes and / take them to Home. Home: To do (open work assigned to them in every class, soonest due first, Start), My desk (in a class with the Hub: dark with Open my desk while the teacher has started class in the Hub, greyed with "Your class isn\'t on right now" otherwise), Join a live activity (the class\'s own students join a live activity from their desk, with no code, from the Join banner on Home ("Your teacher started a live activity!", shown while their class has one running), or by typing a code here under Join a live activity on Home or through Learn\'s "Join an activity" door; guests have no student Home: guests and anyone outside the class use the Share link, the QR code, or the code at /join; there is no Join in their top bar), My points (their own Class screen points for This week, This month, This school year or All time and their own latest awards; one line for what the whole class earned together; the class goal bar, which counts whole-class points earned since the goal was set), My progress (activities done and average score per class, from the gradebook), History (finished work with its score), and small Play activities and Read stories links. Study tools: Build an activity (the Builder), My activities (what they built; old /build links open it) and the tools students can already use: Flashcards, Crossword, Mistake Hunt, Algebra Builder and Typing Zoo while each activity is turned on, My notebook (students in a class with the Hub), Manipulatives (only when one of their teachers has Manipulatives) and Story Builder (only while the Story Builder is turned on); teacher tools never show there. Me: their picture, Edit my character, Friends, My favorites, My class, Settings (chat on or off, language, appearance, password) and Sign out. The class sign-in page /hr takes a student who is already signed in straight to their desk (or asks which class); a shared device that is not signed in uses the class code. For the steps call howTo with student-home, student-study or student-me; to see one student\'s Home for a class call classProgress with student.',
+    'What students see (when a teacher asks what a student sees, why something is missing for students, or how students do something): students and kids have three tabs, Home, Study tools and Me (no search, no Learn or Read tabs, no Join in the top bar). Signing in, /classes and / take them to Home. Home: To do (open work assigned to them in every class, soonest due first, Start), My desk (in a class with the Hub: dark with Open my desk while the teacher has started class in the Hub, greyed with "Your class isn\'t on right now" otherwise), Join a live activity (the class\'s own students join a live activity from their desk, with no code, from the Join banner on Home ("Your teacher started a live activity!", shown while their class has one running), or by typing a code here under Join a live activity on Home or through Learn\'s "Join an activity" door; guests have no student Home: guests and anyone outside the class use the Share link, the QR code, or the code at /join; there is no Join in their top bar), My points (their own Class screen points for This week, This month, This school year or All time and their own latest awards; one line for what the whole class earned together; the class goal bar, which counts whole-class points earned since the goal was set), My progress (activities done and average score per class, from the gradebook), History (finished work with its score), and small Play activities and Read stories links. Study tools: Build an activity (the Builder), My activities (what they built; old /build links open it) and the tools students can already use: Flashcards, Crossword, Mistake Hunt, Algebra Builder and Typing Zoo while each activity is turned on, My notebook (students in a class with the Hub), Manipulatives (only when one of their teachers has Manipulatives) and Story Builder (only while the Story Builder is turned on); teacher tools never show there. Me: their picture, Edit my character, Friends, My favorites, My class, Settings (chat on or off, language, appearance, password) and Sign out. The class sign-in page, oomba.ai/hr (always say the whole address to a teacher, never just /hr), takes a student who is already signed in straight to their desk (or asks which class); a shared device that is not signed in uses the class code. For the steps call howTo with student-home, student-desk, student-study, student-me or student-missing (when a student cannot find their work or class); to see one student\'s Home for a class call classProgress with student.',
     'The page the teacher has open is in "The page now" below (getPageContext gives the same, and on a worksheet, board or Hub a little more). Use the search tools to find real things on Oomba. Only recommend activities, books and lesson plans your tools returned. Mention one as a card by writing its marker on its own line: [[game:<id>]], [[book:<id>]], [[lesson:<id>]] or [[gen:<id>]]. At most four cards. Say why the best one fits (grade, standard, minutes).',
     'Changes: you never change the dashboard\'s layout yourself. For the dashboard call proposeDashboardChange; the teacher sees a card and taps Apply. Prefer changing a widget already on the layout (for example the timer\'s minutes) over adding a second one. There is no way to build a new kind of widget: if nothing fits, suggest existing widgets or a combination of them (a checklist, the scoreboard, a text widget...).',
     'Make it yourself, then report what is checked: a Manipulatives board with makeBoard (only when the teacher asked for a board: it waits on its card until they tap Make it); a Figures worksheet or test with makeWorksheet (figuresKinds first; from an attached lesson plan, read it and put its own problems in the items, in one step); a lesson plan with makeLesson (it waits on its card until they tap Make it, as a board does); a worksheet is made with your answer and its card opens it. One board or lesson plan card per answer. Only an activity in the Builder is a hand-off (startBuild): say "I drafted a brief for <title>. Press Open the Builder to build it." Never write that something is made, set up, ready, replaced or done unless a tool result of this answer shows made: true or landed. Offer an existing activity or lesson plan first when one fits.',
@@ -1956,11 +2098,13 @@ function system(u, lang, page, settings) {
     'Changing what the teacher made, from any page (never "I can\'t change it from here"): a saved set in an activity like Arithmetic Lab or Time Master (doAction editActivity), one of their lesson plans (doAction editLessonPlan), an activity they built in the Builder (changeGame). Pass the title words they used and only what they asked to change; the app finds it (a pick card when several fit) and shows a card before anything changes. When the tool says the item cannot do that change, say exactly that and offer the closest option it gives.',
     'Help modes, the same in Arithmetic Lab and the Builder\'s Oomba Canvas activities (a Classroom lesson on each student\'s device, or a Classroom activity on the board): Guided judges each step or digit as it is typed (a right one moves on by itself with no Check or Enter; a wrong one is only marked not right yet and never counts as wrong); On my own, Watch and Count up judge only when the student presses Check, and a problem counts once. A column sum\'s last column takes its whole total either way (980 + 631: 1 then 6 makes 16). Say this when a teacher asks how a mode works; never promise a mode that works another way, in one activity or a Builder brief.',
     'Offers: offer to assign only what the assign tools can take: an activity or book from a search, a lesson plan of the teacher\'s own (findLesson lessonPlans, doAction assignLesson; one makeLesson just made is one of them), a saved set in an activity like Arithmetic Lab (assign with set) or a Grammar Lab unit or topic. Never offer something and then take it back: check with findLesson first when unsure.',
+    ...(u && fluencyFor(u) ? [FLUENCY_LINE] : []), ...(FL.mayWrite(u) ? [FLUENCY_WRITE_LINE] : []),
+    ...(u && hubWindowsFor(u) ? [HUB_WINDOWS_LINE] : []),
     ...(CM.mayGrammar(u) ? [`${GRAMMAR_LAB_LINE} Recommend it for grammar, punctuation, capitalization and sentence work ("practice for commas" is its Commas unit): findLesson and searchGames list its units and topics (pick the class's grade band), assign takes kind "grammar" with that id, and classProgress counts what students mastered. Only offer units and topics a tool returned.`] : []),
-    'Progress: for how a class is doing or a progress report, call classProgress (counts only; students are placeholders like "Student A" the page names). It reads the class now: only when it says students: 0, say the class has no students and how to add them; otherwise never.',
+    'Progress: for how a class is doing or a progress report, call classProgress (counts only; students are placeholders like "Student A" the page names). It reads the class now: only when it says students: 0 is the class empty, and then the app says so in its own line above your answer, so do not repeat or rephrase it: give only how to add students. Otherwise never say the class has no students.',
     'Web search, when you have it: only for teaching questions Oomba\'s own tools cannot answer (methods, background facts). Short plain queries, never anything personal, never a person, a school or a town. Say the answer in your own words; the app shows the sources. Never write links or site names in your answer.',
     // docs/decisions.md "Teaching tools holds Build and My library": where a teacher makes things and finds them.
-    'Where things are: Teaching tools (the teacher\'s top bar: Classroom, Teaching tools) has three tabs. Make: "Build your own activity or lesson" (the Builder) and a card for each tool (Figures worksheets and tests, Manipulatives boards, Crossword, Mistake Hunt passages, Typing Zoo lessons, Flashcards). My library: everything the teacher made (activities, sets, boards, worksheets, lesson plans, books, quiz sets), with search, type filters and collections. Find Oomba activities: Oomba\'s ready-made activities to assign. Teachers have no Build page, Build tab, Lesson Folder or My games page: never name those, say Teaching tools, Make, My library or Find Oomba activities, and to take the teacher there use proposeNavigation with pageType teaching-tools.',
+    'Where things are: Teaching tools (the teacher\'s top bar: Classroom, Teaching tools) has three tabs. Make: "Build your own activity or lesson" (the Builder) and a card for each tool (Figures worksheets and tests, Manipulatives boards, Crossword, Mistake Hunt passages, Typing Zoo lessons, Flashcards, and Live activity questions: My question sets for live activities, howTo live-questions). In a class\'s Hub, a Manipulatives tool also starts right on the board with the whole class (Start with my class) and a Figures worksheet shows on the class screen (Show on my screen): howTo hub-tool-start. My library: everything the teacher made (activities, sets, boards, worksheets, lesson plans, books, quiz sets), with search, type filters and collections. Find Oomba activities: Oomba\'s ready-made activities to assign. Teachers have no Build page, Build tab, Lesson Folder or My games page: never name those, say Teaching tools, Make, My library or Find Oomba activities, and to take the teacher there use proposeNavigation with pageType teaching-tools.',
     `Pages and limits: the teacher is on a "${page.type}" page${page.type === 'build' && page.view ? ` (Teaching tools, its ${page.view === 'make' ? 'Make' : page.view === 'library' ? 'My library' : 'Find Oomba activities'} tab)` : ''}. You may use at most ${settings.steps} tool steps for one answer.`,
     ...(page.now ? [`The page now: ${page.now}`] : []),
     // The recheck on staging f4e39a2: on Room 4R's page the chat offered a K-2 set "for your 5 and 6 year olds" (Room
@@ -1979,7 +2123,7 @@ function system(u, lang, page, settings) {
       'To rename a book call renameBook, to copy one duplicateBook, to paint again every picture that did not get painted repaintBook (all: true for every picture of the book), and to delete one deleteBook (it only shows a Delete / Keep card; the teacher decides there). Each finds the book as changeBook does.',
     ] : ['Books: the book maker is for teachers only. If asked, say so kindly.']),
     'Classes: when the teacher asks for a new class (a test class, a class to try the dashboard), call createClass; the card asks them to confirm. Ask the grade only when it matters to them.',
-    'How-to: when the teacher asks how to do something, or asks for something you cannot do yourself (add students, print login cards, invite a co-teacher, host live, school settings, Google Classroom), call howTo and answer with its steps as a numbered list, keeping its links and bold labels exactly. Never invent a page, a link or a button name; links only from your tools. When one page covers it and the tool gives go, also call proposeNavigation for that page.',
+    'How-to: when the teacher asks how to do something, or asks for something you cannot do yourself (add students, print login cards, invite a co-teacher, host live, the Class screen, school settings, Google Classroom), call howTo and answer with its steps as a numbered list, keeping its links and bold labels exactly. Never invent a page, a link or a button name; links only from your tools. When one page covers it and the tool gives go, also call proposeNavigation for that page.',
     ...(page.rules ? [
       'Routing: this page has its own tool (below). Use it only for requests about what is on this page. Anything else (a book, an activity, the dashboard, how the site works, a teaching question) is answered with the general tools, and the page is left as it is. When you cannot tell whether the teacher means this page or something else, ask one short question and change nothing.',
       page.rules,
@@ -2000,7 +2144,8 @@ export function shownNote(n) {
   if (!n) return '';
   const q1 = v => `"${clip(String(v || '').replace(/["\n]/g, ' '), 80)}"`;
   const list = (n.cards || []).slice(0, 6).map(c => (c.kind === 'game' ? `game ${q1(c.title)} (id ${c.id}${c.live ? ', played live: hosted, not assigned' : ', assign with assign kind game'})` : c.kind === 'book' ? `book ${q1(c.title)} (id ${c.id}, assign with assign kind book)` : `${c.kind === 'lesson' ? 'ready-made lesson' : 'worksheet generator'} ${q1(c.title)} (id ${c.id}, not assigned from the chat)`));
-  if (n.made && !n.made.failed) list.push(`${n.made.kind === 'board' ? 'Manipulatives board' : n.made.kind === 'sheet' ? 'Figures worksheet' : 'lesson plan'} ${q1(n.made.title)} that you made (assign with ${MADE_ASSIGN[n.made.kind] || 'doAction'})`);
+  if (n.made && !n.made.failed && n.made.kind === 'passage') list.push(`Reading fluency passage ${q1(n.made.title)} that you wrote (saved to the teacher's own passages; it is never assigned)`);
+  else if (n.made && !n.made.failed) list.push(`${n.made.kind === 'board' ? 'Manipulatives board' : n.made.kind === 'sheet' ? 'Figures worksheet' : 'lesson plan'} ${q1(n.made.title)} that you made (assign with ${MADE_ASSIGN[n.made.kind] || 'doAction'})`);
   if (n.makeAsk) list.push(`Manipulatives board ${q1(n.makeAsk.title)} ${n.makeAsk.state === 'made' ? 'that the teacher made (assign with doAction assignBoard)' : 'that was offered but not made (the teacher did not tap Make it): it cannot be assigned'}`);
   return list.length ? `\n[Shown with this answer, in order: ${list.map((x, k) => `${k + 1}. ${x}`).join('; ')}.]` : '';
 }
@@ -2043,7 +2188,7 @@ export function appShown(x) {
   if (n.proposal) out.push(`a dashboard change card (${st(n.proposal.state)})`);
   const c = x && x.change;
   if (c) {
-    const what = c.kind === 'assign' ? `assigned ${q1(c.title)}${c.students ? ` to ${c.students} student(s)` : ' to the class'}` : c.kind === 'made' ? `made ${q1(c.title)}` : c.kind === 'class' ? 'made the class' : c.kind === 'book' ? 'changed the book' : `made the change (${c.kind})`;
+    const what = c.kind === 'assign' ? `assigned ${q1(c.title)}${c.to && c.to.kind === 'group' ? ` to a group of ${c.to.n} student(s)` : c.students ? ` to ${c.students} student(s)` : ' to the class'}${c.due ? ', with a due day' : ''}` : c.kind === 'made' ? `made ${q1(c.title)}` : c.kind === 'class' ? 'made the class' : c.kind === 'book' ? 'changed the book' : `made the change (${c.kind})`;
     out.push(`the app ${what}${x.verify && x.verify.ok === false ? ', but it did not all land (the card says what did)' : ' and read it back: it is done'}${c.undone ? '; then the teacher undid it' : ''}`);
   }
   return out;
@@ -2185,7 +2330,7 @@ export function finalText(content, ctx, web) {
   const cards = [];
   text = text.replace(/\[\[(game|book|lesson|gen):([A-Za-z0-9_.-]{1,64})\]\]/g, (m, kind, id) => {
     const it = ctx.seen.get(`${kind}:${id}`);
-    if (it && cards.length < 4 && !cards.some(c => c.kind === kind && c.id === id)) cards.push(it);
+    if (it && cards.length < 4 && !cards.includes(it) && !cards.some(c => c.kind === kind && c.id === id)) cards.push(it);
     return '';
   });
   if (!cards.length && ctx.lastList && !ctx.out.proposal && !ctx.out.handoff && !ctx.out.plan && !ctx.out.week) for (const k of ctx.lastList.slice(0, 3)) cards.push(ctx.seen.get(k));
@@ -2198,11 +2343,33 @@ export function finalText(content, ctx, web) {
   const kept = [];
   text = text.replace(MD_LINK, (m, words, href) => (ctx.links && ctx.links.has(href) && words.trim() ? `\u0001${kept.push(`[${words.replace(/[[\]\u0001]/g, '').trim()}](${href})`) - 1}\u0001` : m));
   text = SR.stripLinks(text).replace(/\u0001(\d+)\u0001/g, (m, n) => kept[Number(n)] || '').replace(/\n{3,}/g, '\n\n').replace(/[ \t]+\n/g, '\n').trim();
-  return { text, cards: cards.filter(Boolean).map(cardOf), sources: sources.slice(0, 5) };
+  return { text, cards: cards.filter(Boolean).map(it => cardOf(it, ctx.user)), sources: sources.slice(0, 5) };
 }
-/** What a card carries to the page (ids, titles, safe facts and links). */
-function cardOf(it) {
-  if (it.kind === 'game') return { kind: 'game', id: it.id, title: it.title, grades: it.grades, standards: it.standards, minutes: it.minutes, live: it.live, summary: it.summary, cover: `/covers/${it.id}.jpg`, play: `/play/${it.id}`, host: `/live?game=${it.gameId}`, assign: `/teach/assign?id=${it.gameId}` };
+/**
+ * Why an activity's card can't be assigned yet, decided here when the card is built (docs/decisions.md "Chat: Assign
+ * greyed until an activity is made (2 Dec 2026)"): a game assigned with one of the teacher's own saved activities
+ * (Atlas Quest, Arithmetic Lab... set-assign.js needsSet), and they have none in it yet. -> 'needsActivity' | ''
+ * cardAssign still refuses it the same way (a card from before the rule, or one built before the activity was deleted).
+ */
+export function cardAssignWhy(u, gameId, memo = null) {
+  if (!u || !gameId) return '';
+  if (memo && memo.has(gameId)) return memo.get(gameId);
+  const g = games.getGame(gameId);
+  const why = g && SA.needsSet(g) && !GSETS.listMine(g.id, u.id, g.slug).length ? 'needsActivity' : '';
+  if (memo) memo.set(gameId, why);
+  return why;
+}
+/** A game card's Assign as it stands now: { assignable } and, when it can't be, { assignWhy }. */
+const assignState = (u, gameId, memo) => { const why = cardAssignWhy(u, gameId, memo); return why ? { assignable: false, assignWhy: why } : { assignable: true }; };
+const withoutAssign = ({ assignable, assignWhy: why, ...c }) => c;
+/** What a card carries to the page (ids, titles, safe facts and links). u: the teacher (whether Assign can be used yet). */
+function cardOf(it, u = null) {
+  // (noHand: a classroom tool (Popcorn Hush, a noise meter for the teacher's screen), which the Hub's drawer does not
+  // hand out, so Open in Hub has no Hand out. Arithmetic Lab and Algebra Builder are handed out like the Learn games:
+  // routes/homeroom.js deskLists, the owner, 1 Dec 2026)
+  // (Play, Open in Hub, Assign: the chat's own Assign card for Assign, and for Open in Hub the regular one to hand out
+  // and the live one to host; docs/decisions.md "Chat: activity cards, Play, Open in Hub, Assign (1 Dec 2026)")
+  if (it.kind === 'game') return { kind: 'game', id: it.id, gameId: it.gameId, title: it.title, grades: it.grades, standards: it.standards, minutes: it.minutes, live: it.live, ...(it.liveGameId ? { liveGameId: it.liveGameId, canLive: true } : {}), ...(it.handOut === false ? { noHand: true } : {}), ...(it.quiet ? { quiet: true } : {}), summary: it.summary, cover: `/covers/${it.id}.jpg`, play: `/play/${it.id}`, host: `/live?game=${it.liveGameId || it.gameId}`, assign: `/teach/assign?id=${it.gameId}`, ...(u ? assignState(u, it.gameId) : {}) };
   if (it.kind === 'book') return { kind: 'book', id: it.id, title: it.title, grade: it.grade, pages: it.pages, cover: it.cover, read: `/library/${it.id}/read`, assign: `/library/${it.id}/assign` };
   if (it.kind === 'lesson') return { kind: 'lesson', id: it.id, title: it.title, grades: it.grades, href: '/teach/cs-quest' };
   return { kind: 'gen', id: it.id, title: it.question, grades: it.grades, subject: it.subject, href: '/figures' };
@@ -2287,7 +2454,7 @@ export function quickAnswer(user, text, meta, history = []) {
     // Something to assign is the newest answer's card (a lesson or book it found, or something it made), else ask.
     const lastOomba = [...(history || [])].reverse().find(x => x.role === 'oomba' && !x.failed);
     const n = lastOomba && lastOomba.note;
-    const has = n && ((n.cards || []).some(c => c && (c.kind === 'game' || c.kind === 'book')) || (n.made && !n.made.failed) || (n.jobs || []).some(j => j.made) || n.assign);
+    const has = n && ((n.cards || []).some(c => c && (c.kind === 'game' || c.kind === 'book')) || (n.made && !n.made.failed && n.made.kind !== 'passage') || (n.jobs || []).some(j => j.made) || n.assign);
     if (!has) return done(t('js.companion.ask.assignWhat'));
   }
   return null;
@@ -2311,7 +2478,10 @@ export function guardReply(reply, ctx) {
   // A turned-off game is never "not on Oomba".
   if ((ctx.out.offTitles || []).length) out = out.split(/(?<=[.!?])\s+/).filter(x => !/couldn.?t find|could not find|can.?t find|isn.?t on Oomba|not on Oomba|doesn.?t exist|does not exist|no lesson called/i.test(x)).join(' ');
   const lw = fold(out);
-  const leads = (ctx.out.lead || []).filter(x => !(x.kind.startsWith('off:') && (ctx.out.offTitles || []).some(tt => lw.includes(fold(tt)) && /turned off|off on oomba|isn.?t available|not available/i.test(out))) && !(x.kind === 'count' && /one (point )?at a time/i.test(out))).map(x => x.text);
+  const shown = (ctx.out.lead || []).filter(x => !(x.kind.startsWith('off:') && (ctx.out.offTitles || []).some(tt => lw.includes(fold(tt)) && /turned off|off on oomba|isn.?t available|not available/i.test(out))) && !(x.kind === 'count' && /one (point )?at a time/i.test(out)));
+  // A lead line shown: Oomba's sentence that only says its fact again is taken out (never the lead, a step or a link).
+  out = CM.withoutRestated(out, shown, ctx.lang);
+  const leads = shown.map(x => x.text);
   // A figure that cannot be drawn: its one-line reason ("1 + 2 is less than 10, so those sides can't make a triangle")
   // when Oomba's words leave out its numbers.
   const numIn = v => new RegExp(`(^|[^0-9.])${String(v).replace('.', '\\.')}(?![0-9])`).test(out);
@@ -2404,7 +2574,7 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
       const runOne = async tu => {
         try {
           if (hooks.tool) await hooks.tool(tu.name, tu.input);
-          return TOOL_NAMES.includes(tu.name) || CB.TOOL_NAMES.includes(tu.name) || CT.TOOL_NAMES.includes(tu.name) || BOOK_TOOL_NAMES.includes(tu.name) || (page.type === 'homeroom' && PLAN_TOOL_NAMES.includes(tu.name)) || Object.values(PAGE_TOOLS).some(x => x.name === tu.name) ? await runTool(tu.name, tu.input, ctx) : { result: { error: 'Unknown tool.' }, step: { k: 'unknown' } };
+          return TOOL_NAMES.includes(tu.name) || CB.TOOL_NAMES.includes(tu.name) || CT.TOOL_NAMES.includes(tu.name) || BOOK_TOOL_NAMES.includes(tu.name) || tu.name === FL.TOOL.name || (page.type === 'homeroom' && PLAN_TOOL_NAMES.includes(tu.name)) || Object.values(PAGE_TOOLS).some(x => x.name === tu.name) ? await runTool(tu.name, tu.input, ctx) : { result: { error: 'Unknown tool.' }, step: { k: 'unknown' } };
         } catch (e) { log('warn', 'companion tool failed', { tool: tu.name, error: e.message }); return { result: { error: 'That did not work.' }, step: { k: 'toolNo' } }; }
       };
       // Read-only calls next to each other run side by side; a tool that writes or makes a card runs alone, in order.
@@ -2433,13 +2603,15 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
     if (b.failed) return b;
     const extra = { steps: steps.slice(0, 16), ms: Date.now() - t0 };
     log('info', 'companion changed a book', { turn: turnId, page: page.type });
-    return { reply: cleanText(user, b.reply, names), apply: () => { const a = b.apply(); return { ...a, note: { ...extra, ...(a.note || {}) } }; } };
+    return { reply: answerText(user, b.reply, lang), apply: () => { const a = b.apply(); return { ...a, note: { ...extra, ...(a.note || {}) } }; } };
   }
   step(3);
   if (web.searches) steps.unshift({ k: web.flagged ? 'webNo' : 'web', n: web.searches });
   const fin = finalText(res && res.content, ctx, web);
   dropMain(ctx, fin);
-  let reply = guardReply(cleanText(user, fin.text, names), ctx);
+  // Oomba's words as the teacher sees them (answerText: their students' full names and usernames out unless they turned
+  // that off; docs/decisions.md "Oomba chat answers like a normal chat (1 Dec)").
+  let reply = guardReply(answerText(user, fin.text, lang), ctx);
   // The words are the app's own, not the AI's (a build card's words, a how-to's steps given instead of a held-back
   // reply): the turn says so (from: 'app'), and the AI later reads them as the app's verified result (messagesFor).
   let appWords = false;
@@ -2450,9 +2622,10 @@ async function answer({ user, text, said = '', meta, quote, history, step, turnI
   const points = ctx.out.points || [];
   const hasCard = !!(fin.cards.length || ctx.out.proposal || ctx.out.handoff || ctx.out.figures || ctx.out.manip || ctx.out.manipMiss || points.length || ctx.out.pick || ctx.out.assign || ctx.out.action || ctx.out.nav || ctx.out.ask || ctx.out.classNew || ctx.out.book || ctx.out.bookNone || ctx.out.bookRef || ctx.out.bookDelete || ctx.out.plan || ctx.out.week || ctx.out.made || ctx.out.makeAsk || ctx.out.build || ctx.out.make || (ctx.out.jobs || []).length);
   if (!reply && !hasCard) return { failed: 'error' };
-  // The chat's own check (search.js chatTextOk; the recheck on staging f4e39a2 held back every class code answer with
-  // the Builder's textOk): a reply that really must be held back gives the app's own steps when a how-to gave them, else
-  // a plain line that keeps the cards; never "couldn't answer".
+  // The chat's own check (search.js chatTextOk): held back only for unsafe content (never a person's name, a historical
+  // topic or a personal detail; the 1 Dec cause: "Tell me about Abraham Lincoln" was held back for "slavery"). A reply
+  // that really must be held back gives the app's own steps when a how-to gave them, else a plain line that keeps the
+  // cards; never "couldn't answer". This is the only place the "I couldn't show the words" lines are used.
   if (!SR.chatTextOk(reply)) { log('warn', 'companion reply held back', { turn: turnId, page: page.type }); reply = heldBack(user, ctx, hasCard, names); appWords = true; }
   // help: the how-to's own steps this answer used (Oomba's help, checked): the AI later reads them as the app's, never
   // as words of its own to doubt (the recheck on staging 1a767ee: "I gave the class code steps without checking them").
@@ -2603,6 +2776,7 @@ function saveMade(user, m, lang) {
   let made = null;
   if (m.kind === 'board') { const r = CM.saveBoard(user, m.plan); if (r.ok) made = { kind: 'board', id: r.board.id, title: r.board.title, tool: r.board.tool, n: m.plan.n, href: CM.boardHref(r.board.id) }; }
   if (m.kind === 'sheet') { const r = CM.saveSheet(user, m.plan); if (r.ok) made = { kind: 'sheet', id: r.sheet.id, title: r.sheet.title, n: r.sheet.count, href: CM.sheetHref(r.sheet.id) }; }
+  if (m.kind === 'passage') made = FL.savePlan(user, m.plan, tFor(lang));
   if (m.kind === 'lesson') { const r = LD.save(user, m.schoolId, m.d, { ...m.args, lang }); if (r.ok) made = { kind: 'lesson', id: r.lesson.id, title: r.lesson.title, n: r.saved, href: `/teach/lessons/${encodeURIComponent(r.lesson.id)}?drafted=${m.d.ai ? 'ai' : 'template'}${r.chk ? `&chk=${r.chk}` : ''}` }; }
   if (made) audit(user.id, 'companion.made', made.id, { kind: made.kind });
   return made;
@@ -2801,7 +2975,7 @@ export function deletePast(u, id) {
 
 /** A tap on a card. act: 'apply' | 'decline' (a dashboard proposal), 'handoff' (the teacher opens a hand-off), 'pick'
  *  (a point's choice card: value is the class, the student or the reason). */
-export function act(u, turnId, a, value = '') {
+export function act(u, turnId, a, value = '', lang = '') {
   if (!companionFor(u)) return { ok: false, code: 'notFound' };
   const row = chatRow(u); if (!row) return { ok: false, code: 'notFound' };
   const turns = parse(row.turns, []);
@@ -2827,9 +3001,11 @@ export function act(u, turnId, a, value = '') {
   if (a === 'go' || a === 'notNow') return navAct(u, row, turn, a);
   if (a === 'askPick') return askPick(u, row, turn, value);
   if (a === 'create' || a === 'createNo') return createAct(u, row, turn, a);
-  if (a === 'assign' || a === 'assignNo') return assignAct(u, row, turn, a);
+  if (a === 'assign' || a === 'assignNo') return assignAct(u, row, turn, a, value);
+  if (a === 'cardAssign') return cardAssign(u, row, turn, value, lang);
   if (a === 'makeDo' || a === 'makeNo') return makeAct(u, row, turn, a);
   if (a === 'actionDo' || a === 'actionNo') return actionAct(u, row, turn, a, value);
+  if (a === 'hostLiveCard') return hostLiveCard(u, row, turn, value);
   if (a === 'bookDelete' || a === 'bookKeep') return deleteAct(u, row, turn, a);
   if (/^book[A-Z]/.test(a)) return bookAct(u, row, turn, a, value);
   // The page could not put the board on (or it read back unchanged): the turn says so under Oomba's words, whatever the
@@ -3054,6 +3230,41 @@ function assignPick(u, row, turn, k, i) {
   const fresh = r.error && o.set ? freshSets(u, input) : null;
   if (fresh) return C.addTurn(u, SURFACE, KEY, { mark: mark('stale'), text: tt('js.companion.ask.stale'), apply: () => ({ note: { ask: setAsk(ctx, fresh, input) } }) });
   return C.addTurn(u, SURFACE, KEY, { mark: mark('stale'), text: tt('js.companion.ask.staleNone') });
+}
+/**
+ * Assign on an activity's card (docs/decisions.md "Chat: activity cards, Play, Open in Hub, Assign (1 Dec 2026)"): the
+ * chat's one Assign card for that activity (who, a due day, Assign and Cancel), without the AI, as assign would give it;
+ * for the page's class (value: "<card id> <class id>"), else the teacher's only one, else the class asked on a card. A
+ * game assigned with one of the teacher's saved activities asks which one first; one that can't be assigned says why in
+ * plain words. Nothing is assigned until the teacher taps Assign on the card.
+ */
+function cardAssign(u, row, turn, value, lang) {
+  const [id, classId] = String(value || '').split(' ');
+  const card = (turn.note.cards || []).find(c => c && c.kind === 'game' && c.id === id);
+  if (!card) return { ok: false, code: 'notFound' };
+  const l = lang || u.lang || 'en', tt = tFor(l);
+  const ctx = { user: u, page: pageOf(u, classId ? { type: 'class', classId } : null), lang: l, names: studentNames(u), seen: new Map(), links: new Set(), out: {}, meta: {}, who: chatWho(u, row), text: '' };
+  const g = card.gameId ? games.getGame(card.gameId) : null;
+  if (g) ctx.seen.set(`game:${id}`, { kind: 'game', id, gameId: g.id });
+  const input = { kind: 'game', id };
+  // (an activity assigned with one of the teacher's own saved activities, and they have none yet: what to do first)
+  // (the card shows Assign greyed with the reason in this case: this is the safety net, docs/decisions.md "Chat: Assign
+  // greyed until an activity is made (2 Dec 2026)")
+  // Said once: a second tap (the answer lands below the card, out of sight in a short chat, so the teacher taps again)
+  // never adds the same lines again (docs/decisions.md "Studio builds in the Oomba chat; one version for a first build
+  // (3 Dec 2026)": the owner saw it twice in Studio's chat).
+  if (g && cardAssignWhy(u, g.id) === 'needsActivity') {
+    const text = tt('js.companion.asg.cardNeedsSet', { title: card.title || '' });
+    const last = (parse(row.turns, []) || []).at(-1);
+    if (last && last.role === 'oomba' && last.from === 'app' && last.text === text) return C.current(u, SURFACE, KEY);
+    return C.addTurn(u, SURFACE, KEY, { text });
+  }
+  const r = assignPlan(u, ctx, input);
+  if (r.plan) return C.addTurn(u, SURFACE, KEY, { text: '', apply: () => ({ note: { assign: r.plan } }) });
+  if (r.ask) return C.addTurn(u, SURFACE, KEY, { text: '', apply: () => ({ note: { ask: r.ask } }) });
+  if (r.offer) return C.addTurn(u, SURFACE, KEY, { text: '', apply: () => ({ note: { ask: setAsk(ctx, r.offer, input) } }) });
+  if (r.code === 'alreadyAssigned') return C.addTurn(u, SURFACE, KEY, { text: tt('js.companion.asg.already', { title: card.title || '' }) });
+  return C.addTurn(u, SURFACE, KEY, { text: tt('js.companion.asg.cardNo', { title: card.title || '' }) });
 }
 /** A set game's saved activities now, as assign offers them. -> offer | null (none, or not a set game) */
 function freshSets(u, input) {

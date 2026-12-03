@@ -12,6 +12,8 @@
 //                                          an Oomba follow-up's card (services/homeroom-follow.js), each after the teacher
 //                                          confirmed it on the page: 'followDo' (value: a suggestion) | 'followNote' (value:
 //                                          the note's words)
+//   GET  /api/companion/assign-targets/:classId  the Assign card's roster: { groups, students, gc } (services/companion-assign.js)
+//   GET  /api/companion/hub-classes        Open in Hub's class menu: the classes whose Hub the teacher runs
 //   POST /api/companion/resume             the page loaded: a request carried here by Go there continues ({ page, board? })
 //   POST /api/companion/book/new           Make a book: the book maker's first card in this chat
 //   POST /api/companion/chat/new           New chat (the conversation goes to the chat history; one with nothing said goes)
@@ -19,6 +21,7 @@
 //   POST /api/companion/chats/:id/open     a past chat is the conversation again (the open one goes to the history)
 //   POST /api/companion/chats/:id/delete   a past chat (and its files) deleted for good
 //   POST /api/companion/web                web search on or off for this conversation ({ on })
+//   POST /api/companion/prefs              the teacher's own chat settings ({ hideNames }; Settings, Oomba chat)
 //   POST /api/companion/file?name=         a lesson plan or document (raw body): its text, scrubbed (builder/lesson.js)
 //   POST /api/companion/image?name=        a picture (raw JPEG, made in the browser): checked (no people) and kept a day
 //   POST /api/companion/transcribe         speech to text (raw audio, X-Clip-Ms): the words for the box; audio never kept
@@ -29,6 +32,7 @@ import { rateLimit, allow, count as countLimit } from '../services/ratelimit.js'
 import { log } from '../services/log.js';
 import * as CO from '../services/companion.js';
 import * as CS from '../services/companion-settings.js';
+import * as CA from '../services/companion-assign.js';
 import { FILE_LIMITS, kindOf, readLessonFile, scrub, screenLesson, studentNames } from '../builder/lesson.js';
 import { cleanJpeg, jpegSize, PhotoError } from '../services/photos.js';
 import { sttEnabled, liveEnabled, RATE, transcribe, sniff, baseMime, MIMES, KINDS, SttError, clipSeconds, countedSeconds } from '../services/stt.js';
@@ -40,7 +44,7 @@ export const router = Router();
 const body = req => (req.body && typeof req.body === 'object' && !Buffer.isBuffer(req.body) ? req.body : {});
 const STATUS = { notFound: 404, chatBusy: 409, otherBusy: 409, slow: 429, fileGone: 410, cap: 429 };
 // (the day plan's card: services/homeroom-plan.js)
-const CODES = ['words', 'personal', 'brief', 'chatBusy', 'otherBusy', 'notFound', 'slow', 'fileGone', 'cap', 'planRunning', 'needName', 'planName', 'tooManyPlans', 'noPlan', 'tooManyHandouts', 'weekPast', 'pastDay', 'planFull', 'needText', 'areaFull', 'already'];
+const CODES = ['alreadyAssigned', 'someStudents', 'badTarget', 'emptyGroup', 'notInClass', 'noStudents', 'tooMany', 'badDate', 'publishFirst', 'notAssigned', 'words', 'personal', 'brief', 'chatBusy', 'otherBusy', 'notFound', 'slow', 'fileGone', 'cap', 'planRunning', 'needName', 'planName', 'tooManyPlans', 'noPlan', 'tooManyHandouts', 'weekPast', 'pastDay', 'planFull', 'needText', 'areaFull', 'already', 'liveSetup'];
 const fail = (req, res, r) => res.status(STATUS[r.code] || 400).json({ error: req.t(`js.companion.err.${CODES.includes(r.code) ? r.code : 'other'}`), code: r.code });
 /** Only for Teacher plan staff: anyone else gets a 404 before anything is read. */
 /** The conversation as the page shows it: a point's card with the student's and the class's names and the reason's
@@ -63,8 +67,22 @@ router.post('/api/companion/chat/act', may, rateLimit('companion-act', 300, 3600
   const v = typeof b.pick === 'string' ? b.pick : typeof b.value === 'string' || typeof b.value === 'number' ? String(b.value) : '';
   // (a follow-up's note to the class is the teacher's own words: up to its 300 characters; an action card's typed
   // words, the new students' names of Add students, up to 2000: never sent to the AI)
-  const r = await CO.act(req.user, b.turnId, String(b.act || ''), v.slice(0, b.act === 'followNote' ? 300 : b.act === 'actionDo' ? 2000 : 64));
+  const r = await CO.act(req.user, b.turnId, String(b.act || ''), v.slice(0, b.act === 'followNote' ? 300 : b.act === 'actionDo' || b.act === 'assign' ? 12000 : 64), req.locale || 'en');
   return r.ok ? res.json({ ok: true, ...(r.chat ? { chat: shown(req, r.chat) } : {}), ...(r.handoff ? { handoff: r.handoff } : {}), ...(r.href ? { href: r.href } : {}), ...(r.text ? { text: r.text } : {}), ...(r.answers ? { answers: r.answers } : {}), ...('plan' in r ? { plan: r.plan, classId: r.classId } : {}), ...(r.toast ? { toast: r.toast } : {}), ...(r.preview ? { preview: r.preview } : {}) }) : fail(req, res, r);
+});
+// The Assign card's roster (services/companion-assign.js targetsOf): one class's groups (id, name, color, count, member
+// ids) and students (id, the name the teacher sees), for the teacher's own page only, never the AI. Staff who manage
+// the class only (anyone else: 404), with the class APIs' own limit.
+router.get('/api/companion/assign-targets/:classId', may, rateLimit('homeroom-state', 3000, 3600e3), (req, res) => {
+  const r = CA.targetsOf(req.user, req.params.classId, req.t);
+  if (!r.ok) return res.status(404).json({ error: req.t('errors.api.notFound'), code: 'notFound' });
+  res.set('Cache-Control', 'no-store');
+  return res.json({ ok: true, classId: r.classId, className: r.className, gc: r.gc, groups: r.groups, students: r.students });
+});
+// Open in Hub's class menu on a page with no class of its own: the classes whose Hub this teacher runs ({ id, name }).
+router.get('/api/companion/hub-classes', may, rateLimit('homeroom-state', 3000, 3600e3), (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  res.json({ ok: true, classes: CA.hubClasses(req.user).map(c => ({ id: c.id, name: c.name })) });
 });
 // The page loaded: a request Oomba carried here (Go there) continues, once, on this exact page.
 router.post('/api/companion/resume', may, rateLimit('companion-act', 300, 3600e3), (req, res) => {
@@ -87,6 +105,7 @@ router.post('/api/companion/chats/:id/open', may, rateLimit('companion-act', 300
 });
 router.post('/api/companion/chats/:id/delete', may, rateLimit('companion-act', 300, 3600e3), (req, res) => { const r = CO.deletePast(req.user, req.params.id); return r.ok ? res.json({ ok: true }) : fail(req, res, r); });
 router.post('/api/companion/web', may, (req, res) => res.json(CO.setWeb(req.user, !!body(req).on)));
+router.post('/api/companion/prefs', may, rateLimit('companion-act', 300, 3600e3), (req, res) => { const r = CO.setPrefs(req.user, { hideNames: body(req).hideNames }); return r.ok ? res.json(r) : fail(req, res, r); });
 
 // A lesson plan or worksheet: the Builder's "Your lesson" reader and rules (builder/lesson.js), the same limits (5 MB, a
 // PDF of at most 10 pages, no scans, 20 files a day shared with the Builder). The file is read in memory and let go;

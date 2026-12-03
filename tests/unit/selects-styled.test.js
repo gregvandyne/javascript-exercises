@@ -14,7 +14,9 @@ const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => {
   if (e.isDirectory()) return e.name === 'vendor' || e.name === 'node_modules' ? [] : walk(p);
   return /\.(js|html)$/.test(e.name) && !e.name.includes('.min.') ? [p] : [];
 });
-const files = [...walk(path.join(ROOT, 'server')), ...walk(path.join(ROOT, 'public'))];
+// (server/builder is left out: its starters are games, drawn in their own frame with the classroom look and no app.css,
+// and plan.js / prompt.js only describe a game's <select> to the Builder)
+const files = [...walk(path.join(ROOT, 'server')).filter(f => !f.startsWith(path.join(ROOT, 'server', 'builder') + path.sep)), ...walk(path.join(ROOT, 'public'))];
 // Comments are left out (they may name a <select> in passing).
 const code = src => src.split('\n').map(l => (/^\s*(\/\/|\*|\/\*)/.test(l) ? '' : l));
 

@@ -1,0 +1,82 @@
+{
+  "_": "The reading fluency tool's speech model and runtime, served from our own origin under /vendor/asr/ (docs/decisions.md \"Reading fluency (2 Dec 2026)\"). Never committed: scripts/fetch-asr-assets.js downloads exactly these, checks every checksum, and only then writes them (the Docker build runs it; locally: npm run asr:fetch). A file whose checksum is missing or does not match is never written. The model files' revision and checksums are recorded once with npm run asr:pin (on a machine that can reach huggingface.co), then reviewed and committed.",
+  "npm": [
+    {
+      "name": "@huggingface/transformers",
+      "version": "4.2.0",
+      "integrity": "sha512-8BRCoBMH0XsWaEIamuR0LrJGAfftgHAfb2Vrffy0VKlSAE/MnUJ5/h/zTfEP3fDIft+nk7TqB8xXEyABGitBjQ==",
+      "license": "Apache-2.0",
+      "dest": "transformers-4.2.0",
+      "files": {
+        "package/dist/transformers.min.js": {
+          "as": "transformers.min.js",
+          "sha256": "e74bd32ed4453369ebb0edcaa27f6bc6204004a949a0233cdb87b62dda8d6978"
+        },
+        "package/LICENSE": {
+          "as": "LICENSE",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        }
+      }
+    },
+    {
+      "name": "onnxruntime-web",
+      "version": "1.26.0-dev.20260416-b7804b056c",
+      "integrity": "sha512-MD6Ss4GSpQBo6zqoJzyT9LRbKYs7x/JVN23FT24EcEvlqF4VuzPOeH6X38orZPKHQDbprn7K+SBpu0/mj2CQiw==",
+      "license": "MIT",
+      "dest": "ort-1.26.0-dev.20260416",
+      "files": {
+        "package/dist/ort-wasm-simd-threaded.mjs": {
+          "as": "ort-wasm-simd-threaded.mjs",
+          "sha256": "5f2cd914554830762579c372d0211614c1e3f40ab3f6c0cfcf0900343229071d"
+        },
+        "package/dist/ort-wasm-simd-threaded.wasm": {
+          "as": "ort-wasm-simd-threaded.wasm",
+          "sha256": "f4f290847a4df02d0b93cdbf39b4b0e71acefbe80573e7e6b9342a7abd7b290a"
+        }
+      }
+    }
+  ],
+  "model": {
+    "repo": "onnx-community/whisper-tiny.en_timestamped",
+    "license": "MIT (OpenAI Whisper)",
+    "revision": "aeaa13760958b03fac5062f457d317d3319c3168",
+    "dest": "models/whisper-tiny.en_timestamped",
+    "files": [
+      {
+        "path": "config.json",
+        "sha256": "251ea843b5901a99efa58c0b99b8052c6019aa3e7d2baf46693a1128ff606233",
+        "size": 2197
+      },
+      {
+        "path": "generation_config.json",
+        "sha256": "7b2e8451ed5f118e75fdd991409d72119d21d2fef1eba9723f68fb9c57fe5dc9",
+        "size": 1646
+      },
+      {
+        "path": "preprocessor_config.json",
+        "sha256": "a6a76d28c93edb273669eb9e0b0636a2bddbb1272c3261e47b7ca6dfdbac1b8d",
+        "size": 339
+      },
+      {
+        "path": "tokenizer.json",
+        "sha256": "5eb60cec1e77aeeb6869a2bb5a8e01a84c3fe5d072d75369343021fe6f5310d0",
+        "size": 2405679
+      },
+      {
+        "path": "tokenizer_config.json",
+        "sha256": "93879c3dccdd4b976f709acd85b44778873f30c275e67026f30ca1e4c975230c",
+        "size": 282662
+      },
+      {
+        "path": "onnx/encoder_model_quantized.onnx",
+        "sha256": "697eaa5668bb13343965f423d6002273479b8508f592bd26970735516ed5039e",
+        "size": 10097112
+      },
+      {
+        "path": "onnx/decoder_model_merged_quantized.onnx",
+        "sha256": "f2df67fbe1cf39c9b050d05029b55e217a9467f3453ae5110e2bcc0f5ba73652",
+        "size": 30729881
+      }
+    ]
+  }
+}

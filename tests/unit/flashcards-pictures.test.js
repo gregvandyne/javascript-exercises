@@ -44,13 +44,14 @@ test('cleanFlashItems: our own picture refs on the front, the back or both; neve
   const ref = 'img:Abc123def456ghi7', ref2 = 'img:Zyx987wvu654tsr3';
   assert.deepEqual(G.cleanFlashItems([{ t: '', c: cards(ref) }])[0].c[0], ['habitat', 'where an animal lives', ref]);
   assert.deepEqual(G.cleanFlashItems([{ t: '', c: cards(ref, ref2) }])[0].c[0], ['habitat', 'where an animal lives', ref, ref2], 'one picture a side');
-  assert.deepEqual(G.cleanFlashItems([{ t: '', c: cards('🏞️', ref2) }])[0].c[0], ['habitat', 'where an animal lives', '🏞️', ref2], 'an emoji front, a picture back');
+  assert.deepEqual(G.cleanFlashItems([{ t: '', c: cards('🏞️', ref2) }])[0].c[0], ['habitat', 'where an animal lives', '', ref2], 'an old emoji front is taken and dropped, the picture back kept');
   assert.deepEqual(G.cleanFlashItems([{ t: '', c: [['a', 'b', '', ''], ['c', 'd']] }])[0].c, [['a', 'b', ''], ['c', 'd', '']], 'an empty back is left off: old sets read as they did');
   for (const bad of ['https://evil.example/cat.jpg', '//evil.example/cat.jpg', '/api/games/x/flash-pics/Abc123def456', 'img:../../etc', 'img:short', 'img:Abc123def456ghi7?x=1', 'data:image/png;base64,AAAA', 'javascript:alert(1)', 'img:Abc123def456 ghi']) {
     assert.equal(G.cleanFlashItems([{ t: '', c: cards(bad) }]), null, `front ${bad}`);
     assert.equal(G.cleanFlashItems([{ t: '', c: cards('', bad) }]), null, `back ${bad}`);
   }
-  assert.equal(G.cleanFlashItems([{ t: '', c: [['a', 'b', '', '', ''], ['c', 'd']] }]), null, 'at most two pictures a card');
+  assert.equal(G.cleanFlashItems([{ t: '', c: [['a', 'b', '', '', '', ''], ['c', 'd']] }]), null, 'at most two pictures and a note a card');
+  assert.deepEqual(G.cleanFlashItems([{ t: '', c: [['a', 'b', '', '', ''], ['c', 'd', ref, '', 'Sounds: /d/.']] }])[0].c, [['a', 'b', ''], ['c', 'd', ref, '', 'Sounds: /d/.']], 'an empty note is left off; a note keeps its place after the back');
   assert.deepEqual([...G.flashRefs([{ c: cards(ref, ref2) }])], ['Abc123def456ghi7', 'Zyx987wvu654tsr3']);
 });
 

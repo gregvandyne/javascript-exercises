@@ -833,8 +833,20 @@
     return !!l && TTS.langs.indexOf(l) >= 0;
   }
   function ttsRole(r) { return TTS_ROLES.indexOf(r) >= 0 ? r : 'narrator'; }
+  // opts.card (Flashcards only; docs/decisions.md "Flashcards: AI voices for cards (3 Dec 2026)"): the card this line
+  // reads, by reference ({ lib: a ready-made set's id } or { set: a saved set's id }, with i: the card's number and side:
+  // 't' or 'd'). The server reads its own copy of that card's words (and only for our sets or a teacher's); the text is
+  // only compared with it. Anything else is left out.
+  function ttsCard(c) {
+    if (!c || typeof c !== 'object' || typeof c.i !== 'number' || !(c.i >= 0 && c.i < 100 && c.i % 1 === 0) || (c.side !== 't' && c.side !== 'd')) return undefined;
+    if (typeof c.lib === 'string' && /^[a-z0-9][a-z0-9-]{0,39}$/.test(c.lib)) return { lib: c.lib, i: c.i, side: c.side };
+    if (typeof c.set === 'string' && /^s-[a-z0-9]{10}$/.test(c.set)) return { set: c.set, i: c.i, side: c.side };
+    return undefined;
+  }
   function ttsAsk(item, pre) {
-    send('brb:tts', { id: item.id, text: item.s, lang: ttsLocale(item.lang), role: ttsRole(item.opts.voice), rate: num(item.opts.rate, 0.5, 2, 1), pre: pre ? true : undefined });
+    var msg = { id: item.id, text: item.s, lang: ttsLocale(item.lang), role: ttsRole(item.opts.voice), rate: num(item.opts.rate, 0.5, 2, 1), pre: pre ? true : undefined };
+    var card = ttsCard(item.opts.card); if (card) msg.card = card;
+    send('brb:tts', msg);
   }
   // dev: how to say this line with the device's voice instead (a game's own utterance keeps its own; see the wrapper).
   function ttsSpeak(s, opts, lang, dev) {
@@ -1353,7 +1365,7 @@
     return new Promise(function (res) {
       if (INIT.print !== true) return res({ error: 'notAllowed' });
       var copy; try { copy = JSON.parse(JSON.stringify(doc)); } catch (e) { copy = null; }
-      if (!copy || typeof copy !== 'object' || Array.isArray(copy) || JSON.stringify(copy).length > 20000) return res({ error: 'bad' });
+      if (!copy || typeof copy !== 'object' || Array.isArray(copy) || JSON.stringify(copy).length > 24000) return res({ error: 'bad' });
       var n = ++printSeq, timer = setTimeout(function () { delete printWait[n]; res({ error: 'offline' }); }, 20000);
       printWait[n] = function (r) { clearTimeout(timer); delete printWait[n]; res(r); };
       send('brb:print', { id: n, doc: copy });
@@ -1650,6 +1662,10 @@
     flashShareSet: function (set, cls, on) { return shareAsk('set', set, cls, on); },
     flashShareHide: function (set, cls, hidden) { return shareAsk('hide', set, cls, hidden); },
     canAssign: INIT.canAssign === true,
+    // The student path (docs/sdk.md "Who's playing"): true for a signed-in student, a game opened from a student's lesson
+    // step or Hub handout, and the Studio's "As a student". A game with a "Who's playing? I'm a student / I'm a teacher"
+    // chooser then opens at the student's screen and never offers the teacher's path. False: the chooser stays.
+    asStudent: INIT.asStudent === true,
     // Atlas Quest's door: "Host live" starts the game's live version (a grown-up who may host while Oomba Live is on;
     // false: hide it). hostLive() asks the play page, which goes there only after a tap.
     canHostLive: INIT.hostLive === true,

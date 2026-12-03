@@ -375,6 +375,28 @@ export function createSession(u, { classId, tool, title, boardId = null } = {}) 
   audit(u.id, 'manip.session', id, { class: c.id });
   return ok({ session: { id, code } });
 }
+/**
+ * A saved board loaded into a running room's teacher's area (docs/decisions.md "Chat: one Assign card, Open in Hub (1 Dec
+ * 2026)": the Hub's Start with my class from a saved board, services/homeroom-tools.js handOutTool fromBoard): its
+ * pieces, mats, charts and notes fitted into the area as createSession fits one, and its steps become the room's deck
+ * from the first step. What the area held before is replaced (the Hub asks the teacher first). Only the host's own
+ * board, of the room's own tool. -> { ok } | { ok: false, code }
+ */
+export function loadBoard(u, id, boardId) {
+  const s = getSession(id);
+  if (!isSessionHost(u, s)) return fail('notFound');
+  if (s.status !== 'active') return fail('ended');
+  const b = ownBoard(u, boardId); if (!b) return fail('noBoard');
+  if (b.tool !== s.tool) return fail('otherTool');
+  const room = json(s.room || '{}', {}) || {}, lay = layoutOf(room);
+  const next = fitTeacherArea(s.tool, migrate(s.tool, json(b.state, {}) || {}), lay);
+  if ((next.objects || []).some(o => o && o.st && o.st.key)) next.totals = false;
+  q.run('UPDATE manip_sessions SET room=?, room_at=? WHERE id=?', JSON.stringify(next), now(), s.id);
+  if (stepsOf(next).length) { posOf(getSession(s.id)); LIVE.setStep(s.id, 0); keepStep(s.id); }
+  LIVE.publish(s.id, { t: 'dirty', k: 't' });
+  audit(u.id, 'manip.loadBoard', s.id, { board: b.id });
+  return ok();
+}
 /** The host's own sessions (newest first). */
 export function hostSessions(u) {
   if (!canHost(u)) return [];

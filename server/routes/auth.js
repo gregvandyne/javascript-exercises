@@ -1,6 +1,5 @@
 // Accounts: guest play, sign up (or upgrade a guest), sign in/out, and the Me hub.
 import express, { Router } from 'express';
-import fs from 'node:fs';
 import { html, raw } from '../views/html.js';
 import { page, landingFor, VERSION, plansInMenu, tabKey, shellFor, kidShell } from '../views/layout.js';
 import { ico } from '../views/icon.js';
@@ -9,6 +8,7 @@ import { avatar, notYou, makeGameBtn } from '../views/components.js';
 import * as auth from '../auth.js';
 import { q, audit } from '../db.js';
 import * as photos from '../services/photos.js';
+import * as blob from '../services/blobstore.js';
 import { CharacterError, saveCharacter, clearCharacter } from '../services/character.js';
 import { characterPanel } from '../views/character.js';
 import { isSchoolStaff, isPlatformAdmin, schoolToSetUp, soloSchoolAdmin, invitesFor, staffName, noFriendsAccount, classesOf, setOwnStaffName, teacherToBe, adminSchools } from '../services/schools.js';
@@ -22,6 +22,7 @@ import { publicHost } from '../site.js';
 import { loginGoogle, googleNotice, loginJoinLink, meGooglePanel, noPasswordText } from './google.js';
 import { meFamilyPanel, nextFor } from './family.js';
 import { digestPanel } from './digest.js';
+import { oombaChatPanel } from '../views/companion-settings.js';
 import * as funnel from '../services/funnel.js';
 import * as courses from '../services/courses.js';
 import { countable } from '../services/traffic.js';
@@ -273,12 +274,11 @@ router.post('/api/me/character', auth.requireUser, rateLimit('me-character', 60,
 router.delete('/api/me/character', auth.requireUser, (req, res) => { if (!req.user.is_guest) clearCharacter(req.user.id); res.json({ ok: true }); });
 router.delete('/api/me/photo', auth.requireUser, (req, res) => { photos.removePhoto(req.user.id); res.json({ ok: true }); });
 // The picture behind /avatars/<id>: the photo for the player, their friends and admins; the emoji for everyone else.
-router.get('/avatars/:id', (req, res) => {
+router.get('/avatars/:id', async (req, res) => {
   const u = auth.getUser(String(req.params.id));
   res.set({ 'Cache-Control': 'private, max-age=600', Vary: 'Cookie', 'X-Content-Type-Options': 'nosniff' });
   if (!u) return res.status(404).end();
-  const file = photos.fileFor(u.id);
-  if (photos.canSeePhoto(req.user, u) && fs.existsSync(file)) return res.type('jpg').sendFile(file, { dotfiles: 'allow' });   // our own path (see routes/games.js /shots)
+  if (photos.canSeePhoto(req.user, u) && await blob.send(res.type('jpg'), photos.keyFor(u.id))) return;   // services/blobstore.js
   res.type('image/svg+xml').send(photos.emojiSvg(u));
 });
 
@@ -441,6 +441,8 @@ router.get(SETTINGS_PATH, auth.requireUser, (req, res) => {
   const sections = [
     plan && ['billing', '🍎', t('me.settings.billing'), raw(plan)],
     kids && ['chat-sec', '💬', t('me.chat.heading'), chatPanel(req)],
+    // A teacher's own Oomba chat settings (views/companion-settings.js; '' without the chat).
+    ['oomba-chat-sec', '💬', t('companion.prefs.heading'), oombaChatPanel(req)],
     ['language-sec', '🌐', t('me.language.heading'), languagePanel(req)],
     ['appearance-sec', '🎨', t('me.theme.heading'), appearancePanel(req)],
     // Plans (adults only, while paid-plan pages are on): also in the account menu behind the avatar.

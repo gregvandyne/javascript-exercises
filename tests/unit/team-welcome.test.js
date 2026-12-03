@@ -33,7 +33,7 @@ test('parents: a new grown-up gets the parents\' welcome at their first sign-in,
   assert.equal(w.length, 1);
   assert.match(w[0].body, new RegExp(`^Hi ${g.display_name.split(' ')[0]}! 👋\\n\\nWelcome to Oomba Academy!`));
   assert.match(w[0].body, PARENT); assert.doesNotMatch(w[0].body, KID); assert.doesNotMatch(w[0].body, TEACHER);
-  assert.match(w[0].body, /Family page/); assert.match(w[0].body, /\n• Learn: /); assert.doesNotMatch(w[0].body, /Number Quest|CS Quest|Cyber Defenders|course/);
+  assert.match(w[0].body, /Family page/); assert.match(w[0].body, /\n• Play: /); assert.doesNotMatch(w[0].body, /Number Quest|CS Quest|Cyber Defenders|course/);
   const a = q.get("SELECT * FROM audit_log WHERE action='team.welcome' AND target=?", g.id);
   assert.equal(JSON.parse(a.details).audience, 'grownup');
   // Signing in again: no second one.
@@ -223,15 +223,43 @@ test('welcome refresh (Nov 2026): each default text matches the product today, f
   }
   const kidText = team.DEFAULT_WELCOMES.kid;
   // Kids are never sold to, and nothing suggests chatting with other players.
-  assert.doesNotMatch(kidText, /plan|buy|pay|free|friend|chat/i); assert.match(kidText, /Learn: [\s\S]*Read: [\s\S]*Build: /); assert.match(kidText, /your desk in the Hub/);
+  assert.doesNotMatch(kidText, /plan|buy|pay|free|friend|chat/i); assert.match(kidText, /Play: [\s\S]*Read: [\s\S]*Build: /); assert.match(kidText, /My desk/);
+  // Students' own bars (2 Dec 2026): Home, Study tools and Me; no Learn, Read or Build tab to send them to.
+  assert.match(kidText, /Home[\s\S]*Study tools and tap Build an activity/); assert.doesNotMatch(kidText, /tap (Learn|Build)\b(?! an)|\bgames?\b/i);
   assert.match(team.DEFAULT_WELCOMES.grownup, /oomba\.ai\/safety/); assert.match(team.DEFAULT_WELCOMES.grownup, /Family page/); assert.doesNotMatch(team.DEFAULT_WELCOMES.grownup, /plan/i);
   const tt = team.DEFAULT_WELCOMES.teacher;
-  assert.match(tt, /Make a class[\s\S]*Open the Hub[\s\S]*Hand something out[\s\S]*Try a manipulative[\s\S]*Ask Oomba/);
-  assert.match(tt, /The Hub, the Manipulatives and Figures are free for every teacher\. Ask Oomba is part of the Teacher plan\./);
+  assert.match(tt, /Make a class[\s\S]*Open the Hub[\s\S]*Hand out an activity, a lesson plan or a worksheet[\s\S]*Start a live activity from the Hub[\s\S]*Try a manipulative[\s\S]*Start with my class/);
+  // The chat only as part of the Teacher plan (CLAUDE.md); activity, lesson plan, worksheet; the Class screen by its name.
+  assert.match(tt, /The Hub, the Manipulatives, Figures and the Class screen are free for every teacher\. The Oomba chat, which plans your day and makes worksheets with you, is part of the Teacher plan\./);
+  assert.doesNotMatch(tt, /\bgames?\b|\blessons?\b(?! plan)|Classroom Dashboard|Live (tab|page)/i);
   assert.match(tt, /Greg@oomba\.ai/); assert.match(tt, /demo or a training session/);
   // Their own school: the name they typed is in place before the teachers' welcome goes ("Hi Ms Rivera!", not the username).
   const u = auth.createUser({ username: `RivT${fresh()}`, password: PW });
   q.run("UPDATE users SET signup_as='teacher' WHERE id=?", u.id);
   assert.equal(S.setUpOwnSchool(auth.getUser(u.id), { name: 'Ms Rivera', school: `Maple ${fresh()}` }).ok, true);
   const w = welcomes(u.id); assert.equal(w.length, 1); assert.match(w[0].body, /^Hi Ms Rivera! 👋/); assert.match(w[0].body, TEACHER);
+});
+
+test('a saved default follows the new one (2 Dec 2026): the first kids\' text saved by a Save gives way to today\'s; the admin\'s own words stay; Use the default text', async () => {
+  // The kids' text of 8 Nov, as the Team inbox's Save stored it (a student got it on 2 Dec).
+  const OLD_KID = "Hi {name}! 👋\n\nWelcome to Oomba Academy! I'm Greg from the Oomba team, and I wanted to say hi.\n\nHere are a few fun things to try:\n• Play: lots of free games, from math racing to geography and chess.\n• Build: tap Build, tell the AI your game idea, and it makes it for you to play and share with friends.\n• Learn: try a course like Number Quest (math), CS Quest (coding) or Cyber Defenders (staying safe online).\n\nGot a question, or something that felt confusing? Just write back here. I read every message!\n\nGreg & the Oomba team";
+  q.run("INSERT INTO settings(key, value) VALUES ('team.welcome', ?) ON CONFLICT(key) DO UPDATE SET value=excluded.value", JSON.stringify({ on: true, text: OLD_KID.replace(/\n/g, '\r\n') }));
+  let s = team.welcomeSettings('kid');
+  assert.equal(s.on, true); assert.equal(s.custom, false); assert.equal(s.text, team.DEFAULT_WELCOME);
+  const k = kid(`Fresh${fresh()}`); signIn(k);
+  const w = welcomes(k.id); assert.equal(w.length, 1);
+  assert.doesNotMatch(w[0].body, /Number Quest|CS Quest|Cyber Defenders|math racing|game/); assert.match(w[0].body, /Study tools/);
+  // Saving the default (switching it off and on) stores no text, so the next default reaches it too.
+  const save = body => as(admin)('/api/admin/team/welcome', { method: 'POST', body });
+  assert.equal((await save({ audience: 'teacher', text: team.DEFAULT_WELCOME_TEACHER })).status, 200);
+  assert.deepEqual(JSON.parse(q.get("SELECT value FROM settings WHERE key='team.welcome.teacher'").value), { on: false });
+  let page = (await as(admin)('/admin?tab=messages')).text;
+  assert.match(page, /data-wel-text="default"/); assert.doesNotMatch(page, /Use the default text/);
+  // The admin's own words are kept, marked as theirs, with Use the default text.
+  assert.equal((await save({ audience: 'grownup', on: '1', text: 'Hi {name}! My own words.' })).status, 200);
+  s = team.welcomeSettings('grownup'); assert.equal(s.custom, true); assert.equal(s.text, 'Hi {name}! My own words.');
+  page = (await as(admin)('/admin?tab=messages')).text;
+  assert.match(page, /data-wel-text="custom"/); assert.match(page, /Use the default text/);
+  assert.equal((await save({ audience: 'grownup', on: '1', reset: '1' })).status, 200);
+  s = team.welcomeSettings('grownup'); assert.equal(s.custom, false); assert.equal(s.on, true); assert.equal(s.text, team.DEFAULT_WELCOME_GROWNUP);
 });

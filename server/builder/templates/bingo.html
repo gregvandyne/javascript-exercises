@@ -11,7 +11,7 @@
 .called{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:0;padding:0;list-style:none}
 .called li{padding:6px 14px;border-radius:999px;background:var(--card);box-shadow:var(--shadow);font-weight:700;font-size:clamp(.9rem,2.1vmin,1.35rem)}
 .called li:first-child{background:var(--spark);color:var(--on-spark)}
-.grid{margin:auto;display:grid;grid-template-columns:repeat(var(--n),1fr);gap:clamp(5px,1.1vmin,10px);width:min(100%,calc(100dvh - 230px),720px);aspect-ratio:1}
+.grid{margin:auto;display:grid;grid-template-columns:repeat(var(--n),1fr);gap:clamp(5px,1.1vmin,10px);width:min(100%,max(calc(100dvh - 230px),320px),720px);aspect-ratio:1}
 .cell{aspect-ratio:1;min-width:0;padding:2px;border-radius:var(--r-sm);border-color:var(--line);box-shadow:var(--shadow);background:var(--card);color:var(--ink);font-size:clamp(1rem,calc(min(100vw,100dvh) / var(--n) / 3.4),3rem);font-weight:800;overflow-wrap:anywhere;line-height:1.05;position:relative}
 .cell[aria-pressed="true"]{background:var(--spark);color:var(--on-spark);border-color:var(--on-spark);box-shadow:inset 0 0 0 3px var(--spark),inset 0 0 0 6px var(--on-spark);animation:oc-bump .35s var(--spring)}
 .cell[aria-pressed="true"]::after{content:"✓";position:absolute;top:4px;inset-inline-end:7px;font-size:clamp(.7rem,1.6vmin,1rem);color:var(--on-spark)}
@@ -128,6 +128,12 @@ function newCard() {
   }
   go('playing'); paintCard();
 }
+function paintNewCard() {
+  // A new card is a fresh start, not a mid-game swap: it is only live while nothing is marked
+  // yet (the free middle does not count), or after a win, a fresh card for the next round.
+  const played = S.marked.some((m, i) => m && S.card[i] !== null);
+  $('newCard').disabled = played && !S.bingo;
+}
 function paintCard() {
   const g = $('grid'); g.style.setProperty('--n', N); g.innerHTML = '';
   S.card.forEach((m, i) => {
@@ -137,6 +143,7 @@ function paintCard() {
     g.appendChild(b);
   });
   $('cardP').textContent = N === 5 ? tr('cardP') : tr('cardP4');
+  paintNewCard();
 }
 function lines() {
   const out = [];
@@ -153,6 +160,7 @@ function check() {
     setTimeout(() => { $('bingo').hidden = true; }, 2200);
     try { if (B.gameOver) B.gameOver({ won: true, score: null }); } catch (e) { /* preview */ }
   } else if (!got) S.bingo = false;
+  paintNewCard();
 }
 
 // ---- buttons and keys ---------------------------------------------------------------------------------------------

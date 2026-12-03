@@ -38,14 +38,23 @@ main.rm-main>#homeroom{flex:1 1 auto;min-height:0;display:flex;flex-direction:co
 .hr-drx:hover{background:var(--hover)}
 .hr-drawer-away .hr-drawer{visibility:hidden;pointer-events:none}
 .hr-drbody{display:flex;flex-direction:column;gap:10px;min-width:0}
+/* a drawer opened from the foot of another (Today's Supports: public/js/homeroom-hub.js) */
+.hr-drfoot{margin-top:auto;padding-top:4px}
+.hr-drgo{width:100%;min-height:48px;justify-content:flex-start;gap:10px}
 @media (max-width:1199px){.hr-drawer{width:320px}}
 /* narrow: the drawer floats over the board instead of pushing it */
 @media (max-width:899px){
   /* (while a drawer floats open, "While you were out" waits behind it: hidden, back when the drawer closes) */
   .hr:has(.hr-drawer:not([hidden])) .hr-outnotes{display:none}
   .hr-drawer{position:absolute;z-index:75;top:0;inset-inline-start:92px;width:min(380px,calc(100% - 104px));box-shadow:var(--shadow-lg);bottom:var(--hr-dockroom);border-end-end-radius:var(--r-sm)}
+  /* Board tools: only as tall as the tools, so the board shows below them (a tool shuts it) */
+  .hr-drawer[data-drawer="tools"]{bottom:auto;max-height:calc(100% - var(--hr-dockroom));border-end-start-radius:var(--r-sm)}
   /* the pen's own bar (renderTools) above the zoom pill */
-  .hr-penbar{left:8px;bottom:10px;max-width:calc(100% - 88px);flex-wrap:wrap;border-radius:26px;z-index:77}
+  /* (one row, never wrapped: what does not fit scrolls sideways inside the bar; docs/decisions.md "Hub: Board tools on
+     the rail, Supports in Today") */
+  .hr-penbar{left:8px;bottom:10px;max-width:calc(100% - 88px);flex-wrap:nowrap;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;z-index:77}
+  .hr-penbar::-webkit-scrollbar{display:none}
+  .hr-penbar>*,.hr-penbar .hr-seg2{flex:none;flex-wrap:nowrap}
   .hr.hr-toolon .hr-dock,.hr.hr-toolon .hr-zoom{display:none}
 }
 @media (max-width:600px){
@@ -53,9 +62,13 @@ main.rm-main>#homeroom{flex:1 1 auto;min-height:0;display:flex;flex-direction:co
   .hr-railtop{gap:2px}
   .hr-railb{width:64px;min-height:60px;font-size:11.5px;gap:4px}
   .hr-drawer{inset-inline-start:72px;width:calc(100% - 72px);padding:12px 14px}
+  /* a phone's Board tools: three to a row and no hint, so most of the board shows below */
+  .hr-drawer[data-drawer="tools"]{gap:8px}
+  .hr-drawer[data-drawer="tools"] .hr-toolgrid{grid-template-columns:repeat(3,minmax(0,1fr))}
+  .hr-drawer[data-drawer="tools"] .hr-tool{padding:0 6px;gap:4px;font-size:.8rem;line-height:1.1}
+  .hr-drawer[data-drawer="tools"] .hr-toolhint{display:none}
 }
-/* the Lessons drawer: the filters wrap (never cut off), the catalog's cards in two readable columns */
-.hr-panel .hr-csubjects{flex-wrap:wrap;overflow:visible}
+/* the Lessons drawer: the catalog's cards in two readable columns */
 .hr-panel .hr-cgrid,.hr-panel .hr-catalog:not(.hr-cbusy) .hr-csec{grid-template-columns:repeat(2,minmax(0,1fr))}
 .hr-panel .hr-ccard{min-height:96px}
 .hr-panel .hr-gchip{min-height:40px;padding:4px 12px;font-size:14px}
@@ -153,6 +166,15 @@ main.rm-main>#homeroom{flex:1 1 auto;min-height:0;display:flex;flex-direction:co
 .hr-grow{flex:1}
 .hr-chunk{min-height:44px;border:2px solid var(--line);border-radius:999px;background:var(--card);box-shadow:0 3px 0 var(--line);font-weight:800;white-space:nowrap}
 .hr-chunk:active{transform:translateY(2px);box-shadow:0 1px 0 var(--line)}
+/* A primary chunk (btn btn-primary hr-chunk: the desk's Join and Allow, Hand out, Next, Print...) keeps the chunk's card
+   face, which wins over .btn-primary's accent, so its text follows the card too: --text, the same Ink as --on-accent in
+   light mode, Cream in dark (on-accent's Ink on the dark card was 1.1:1). Hovered, it takes .btn-primary's accent face
+   and so on-accent's Ink again. */
+/* A primary chunk (Join, Allow, Hand out, Print cards, Next, ...) is the green accent pill in both themes (the owner chose
+   green, 1 Dec 2026), Ink on --accent (8.9:1); the tool bar's Start with my class keeps its own black (.hr-startboard). */
+.hr-chunk.btn-primary{background:var(--accent);border-color:var(--accent-press);color:var(--on-accent);box-shadow:0 3px 0 var(--accent-press)}
+.hr-chunk.btn-primary:not(.on,[aria-pressed="true"],.hr-startboard,:disabled):hover{background:var(--accent-hover);color:var(--on-accent)}
+.hr-chunk.btn-primary:active{box-shadow:0 1px 0 var(--accent-press)}
 .hr-chunk[aria-pressed="true"],.hr-chunk.on{background:var(--text);border-color:var(--text);color:var(--card);box-shadow:0 3px 0 #000}
 .hr-morewrap{position:relative}
 /* placed by public/js/popover-place.js (fixed, by its button, always inside the screen); this is where it starts */
@@ -204,7 +226,8 @@ body:has(.hr-tour) .hr-morewrap .rm-menu{z-index:2420}
 .hr-seatlead{flex:1 1 100%}
 .hr-seathint{flex:1 1 100%;color:var(--muted);font-weight:600}
 .hr-seatbar .hr-chunk{min-height:44px}
-.hr-seatbar .hr-done{background:var(--accent-press);border-color:var(--accent-press);color:#fff;box-shadow:0 3px 0 var(--accent-ink)}
+/* (Done on the Leaf face: on-accent's Ink is 5.3:1 on it in both themes, where white was 3.5:1) */
+.hr-seatbar .hr-done{background:var(--accent-press);border-color:var(--accent-press);color:var(--on-accent);box-shadow:0 3px 0 var(--accent-ink)}
 /* the zoom pill and the minimap sit above the dock */
 .hr-zoom{left:12px;bottom:var(--hr-dockroom)}
 .hr-mini{right:96px;bottom:var(--hr-dockroom)}
@@ -379,6 +402,9 @@ body:has(.hr-tour) .hr-morewrap .rm-menu{z-index:2420}
   .hr-top .hr-grow{display:none}
   .hr-mini{display:none}
 }
+/* a phone held sideways: no map in the corner either (it would cover half the short board, and the selection's
+   toolbar; docs/decisions.md "Hub: the selection's toolbar clear of the dock") */
+@media (max-height:520px) and (orientation:landscape){.hr-mini{display:none}}
 
 /* ---- live class (step 1b): the Live dot, Everyone to Homeroom / Bring everyone to me, Pause screens, End class */
 .hr-livedot{display:inline-flex;align-items:center;gap:6px;font-weight:800;color:var(--ok);white-space:nowrap}
@@ -676,12 +702,12 @@ button.hr-gchip.whole{border:2px dashed var(--line)}
 /* a desk's handouts */
 .hr-desk:has(.hr-cards){justify-content:flex-start;padding:8px}
 .hr-cards{display:flex;flex-direction:column;gap:4px;min-width:0}
-.hr-card{display:flex;align-items:center;gap:6px;width:100%;height:30px;padding:0 6px;border:0;border-radius:9px;background:color-mix(in srgb,var(--gc,var(--line)) 14%,var(--card-2));color:var(--text);font:700 13px var(--font);text-align:start;min-width:0;cursor:pointer}
+.hr-card{display:flex;align-items:center;gap:6px;width:100%;min-height:30px;height:auto;padding:0 6px;border:0;border-radius:9px;background:color-mix(in srgb,var(--gc,var(--line)) 14%,var(--card-2));color:var(--text);font:700 13px var(--font);text-align:start;min-width:0;cursor:pointer}
 .hr-card:hover{background:var(--hover)}
 span.hr-card{cursor:inherit}
 .hr-card.done{opacity:.6}
 .hr-cico{flex:none;display:grid;place-items:center}
-.hr-ct{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hr-ct{flex:1;min-width:0;overflow:hidden;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow-wrap:break-word;word-break:normal;line-height:1.2}
 .hr-cbar{flex:none;width:32px;height:6px;border-radius:9px;background:var(--line);overflow:hidden}
 .hr-cbar i{display:block;height:100%;background:var(--accent-press);border-radius:9px}
 .hr-cdone{flex:none;font-weight:800;color:var(--accent-press)}
@@ -1604,18 +1630,14 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
 .hd-seen{display:flex;align-items:center;gap:6px;margin:2px 0 6px;font-size:13px;font-weight:700;color:var(--muted)}
 @media (max-width:819px){.hr-playnote span{display:none}}
 
-/* ---- Find lessons (docs/decisions.md "Homeroom: live games inside Homeroom, a simpler Find lessons"): search first, one
-   row of filter chips that scrolls sideways, then cards in a grid (laptop: in the panel; phone: a sheet). */
+/* ---- Find activities (docs/decisions.md "Homeroom: live games inside Homeroom, a simpler Find lessons" and "Hub: the
+   Lessons drawer is search only"): the search box and Select, then cards in a grid (laptop: in the panel; phone: a sheet). */
 .hr-catalog{display:flex;flex-direction:column;gap:8px;min-width:0;flex:none}
 .hr-catalog>*,.hr-csec>*,.hr-cgroup>*{flex:none}
-.hr-cfind{display:flex;flex-direction:column;gap:8px;position:sticky;top:-12px;z-index:3;background:var(--card);padding:4px 0 8px;margin-top:4px}
+.hr-cfind{display:flex;flex-direction:column;gap:8px;position:sticky;top:-16px;z-index:5;background:var(--card);padding:8px 18px 10px;margin:0 -18px;isolation:isolate;box-shadow:0 1px 0 var(--line)}
 .hr-cfrow{display:flex;gap:6px;min-width:0;align-items:center}
 .hr-cq{min-height:44px;width:100%}
-.hr-cg{min-height:40px;flex:1 1 auto;width:auto;min-width:0;padding-inline:8px}
-.hr-csubjects{display:flex;flex-wrap:nowrap;gap:6px;overflow-x:auto;overscroll-behavior-x:contain;scrollbar-width:none;margin:0 -2px;padding:2px;-webkit-overflow-scrolling:touch}
-.hr-csubjects::-webkit-scrollbar{display:none}
-.hr-csubj,.hr-cselect{flex:none;min-height:40px;font-size:13px;white-space:nowrap}
-.hr-cselect{flex:none;border-style:dashed}
+.hr-cselect{flex:none;min-height:40px;font-size:13px;white-space:nowrap;border-style:dashed}
 .hr-cselect[aria-pressed="true"]{background:var(--spark-soft);color:var(--text);border-style:solid}
 .hr-csec{display:flex;flex-direction:column;gap:8px}
 .hr-csec>.hr-cap{margin:6px 0 0}
@@ -1658,14 +1680,15 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
 .hr-cselecting .hr-give .hr-ccheck{display:grid;place-items:center;position:absolute;top:8px;inset-inline-end:8px;width:26px;height:26px;border-radius:999px;border:2px solid var(--line);background:var(--card);font:900 13px var(--font);color:var(--on-accent)}
 .hr-cselecting .hr-give.hr-csel{border-color:var(--accent-line);background:var(--accent-soft)}
 .hr-cselecting .hr-give.hr-csel .hr-ccheck{background:var(--accent-line);border-color:var(--accent-line)}
-.hr-cselecting .hr-livecard,.hr-cselecting .hr-buildcard{opacity:.5}
+.hr-cselecting .hr-livecard,.hr-cselecting .hr-buildcard,.hr-cselecting .hr-opencard{opacity:.5}
 .hr-cselecting .hr-lrow .hr-lmore{display:none}
 .hr-cselbar{position:sticky;bottom:-12px;z-index:3;display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;padding:10px;border-radius:16px;background:#FFF6CF;color:#141414;box-shadow:var(--shadow-lg)}
 .hr-cselbar[hidden]{display:none}
 .hr-cselt{display:flex;flex-direction:column;flex:1 1 120px;min-width:0}
 .hr-csheet .hr-cselbar{bottom:0}
 .hr-csheet .hr-catalog{gap:10px}
-.hr-csheet .hr-cfind{top:0}
+/* (the sticky search row covers the scroll box's padding above and beside it too, so no card shows around it) */
+.hr-csheet .hr-cfind{top:-22px;margin-inline:-20px;padding:14px 20px 8px}
 .hr-csheet .hr-cgrid,.hr-csheet .hr-catalog:not(.hr-cbusy) .hr-csec{grid-template-columns:repeat(auto-fill,minmax(150px,1fr))}
 .hr-csheet .hr-ccard{min-height:120px}
 @media (max-width:819px){
@@ -1864,3 +1887,223 @@ a.hd-card.hd-k2start:hover{background:var(--accent-hover)}
 .hd-seeacts{display:flex;flex-wrap:wrap;gap:8px}
 .hr-lksee{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;border-radius:14px;background:var(--accent-soft,#FFF6CF);color:var(--text)}
 .hr-lksee p{margin:0;flex:1 1 220px}
+
+/* ---- teaching tools on the board (docs/decisions.md "Hub: Start with my class"; public/js/homeroom-classroom.js,
+   public/js/homeroom-figscreen.js). A tool's choices in the yellow bar; the class's tool room filling the board region
+   (no bar above it: its controls are in the dock, .hr-roomdock, in the Hub's own dock's place); a Figures worksheet on
+   the class screen. */
+.hr-givebar.hr-givetool{flex-direction:column;flex-wrap:nowrap;align-items:stretch;gap:10px;padding:12px 14px}
+.hr-gtrow{display:flex;align-items:center;gap:10px;min-width:0}
+.hr-givetool .hr-givet{flex:1 1 auto;min-width:0;overflow-wrap:anywhere}
+.hr-givetool .hr-givet b{font-size:17px}
+.hr-givetool .hr-givet>span{display:block;font-weight:600;font-size:14px;color:#4a4636}
+.hr-givetool .hr-givecancel{margin-inline-start:auto;flex:none}
+.hr-givechoice{display:flex;align-items:center;flex-wrap:wrap;gap:8px;min-width:0}
+.hr-givechoice .hr-chunk{margin:0;min-height:44px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.hr-givebar .hr-startboard{margin:0;background:#141414;color:#FFFDF2;border-color:#141414;box-shadow:0 3px 0 #000}
+.hr-givebar .hr-gthand.on{background:#FFE98A;border-color:#141414;box-shadow:0 3px 0 #141414}
+.hr-gtcaret{font-size:.8em}
+.hr-givefull{text-decoration:none}
+.hr-gtpanel{background:#FFFDF2;border:2px solid #E8D88A;border-radius:14px;padding:10px 12px;min-width:0}
+.hr-gtto{margin:0 0 8px;font-size:12px;font-weight:800;letter-spacing:.08em;text-transform:uppercase;color:#6b5a00}
+.hr-gtchips{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;min-width:0}
+.hr-gtpanel .hr-giveto{flex-wrap:wrap;gap:8px}
+.hr-gthint{display:inline-flex;align-items:center;gap:6px;font-size:14px;font-weight:600;color:#4a4636}
+.hr-croom{position:absolute;inset:0;z-index:60;display:flex;flex-direction:column;background:var(--bg)}
+.hr-crframe{flex:1 1 auto;min-height:0;width:100%;border:0;display:block;background:var(--bg)}
+.hr-inroom #hr-mini,.hr-inroom #hr-zoom,.hr-inroom .hr-seatbar,.hr-inroom #hr-givebar:not(.hr-giveroom),.hr-inroom #hr-penbar,.hr-infig #hr-mini,.hr-infig #hr-zoom,.hr-infig .hr-seatbar,.hr-infig #hr-penbar{display:none!important}
+.hr-inroom #hr-dock:not(.hr-roomdock){display:none}
+/* (a Manipulatives tool or a saved board picked while the room runs, from Activities or the dock's Switch tool: its bar
+   over the room, Start with my class asking before it swaps the tool or loads the board; public/js/homeroom.js) */
+.hr-inroom #hr-givebar.hr-giveroom{z-index:1003}
+.hr-roomdock{z-index:65}
+.hr-roomdock.hr-rdicons .hr-dockscroll .hr-dockb{min-width:48px}
+.hr-roomdock.hr-rdicons .hr-dockscroll [data-rd="bring"] .hr-dockt{display:none}
+.hr-rdchip{flex:none;display:inline-flex;align-items:center;gap:6px;height:44px;padding:0 12px;border-radius:999px;border:2px solid #E8D88A;background:#FFF6CF;color:#141414;font:800 14px var(--font);cursor:pointer;max-width:220px;white-space:nowrap}
+.hr-rdname{overflow:hidden;text-overflow:ellipsis}
+.hr-rddot{flex:none;width:9px;height:9px;border-radius:50%;background:#E53935;box-shadow:0 0 0 3px rgba(229,57,53,.2)}
+.hr-rdpop{position:absolute;inset-inline-start:6px;bottom:calc(100% + 8px);display:flex;flex-direction:column;gap:2px;padding:6px;min-width:220px;z-index:3}
+.hr-rdmi{display:flex;align-items:center;gap:8px;min-height:44px;padding:0 12px;border:0;border-radius:12px;background:transparent;color:var(--text);font:700 15px var(--font);text-decoration:none;cursor:pointer;text-align:start}
+.hr-rdmi:hover{background:var(--hover)}
+.hr-rdmi svg{width:20px;height:20px}
+.hr-rdsteps{flex:none;display:inline-flex;align-items:center;gap:4px;padding:0 6px}
+.hr-rdstep{width:44px;height:44px;border-radius:12px;border:2px solid var(--line);background:var(--card);color:var(--text);font:800 16px var(--font);cursor:pointer}
+.hr-rdstep:disabled{opacity:.4;cursor:default}
+.hr-rdstepnow{font-size:13px;white-space:nowrap}
+.hr-crbar{flex:none;display:flex;align-items:center;gap:12px;min-height:60px;padding:8px 12px;background:#FFF6CF;border-bottom:2px solid #E8D88A;color:#141414}
+.hr-crt{display:inline-flex;align-items:center;gap:8px;font-size:18px;min-width:120px;flex:0 1 auto}
+.hr-crt b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hr-crlive{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:13px;padding:4px 10px;border-radius:999px;background:#FFFDF2;border:1px solid #E8D88A;white-space:nowrap}
+.hr-crlive i{width:9px;height:9px;border-radius:50%;background:#E53935;box-shadow:0 0 0 3px rgba(229,57,53,.2)}
+.hr-cracts{margin-inline-start:auto;display:flex;gap:8px;flex:none}
+.hr-cracts .btn{margin:0;min-height:42px;background:#FFFDF2;color:#141414;border-color:#E8D88A;box-shadow:0 3px 0 #E8D88A;display:inline-flex;align-items:center;gap:6px}
+.hr-cracts .hr-crend{background:#141414;color:#FFFDF2;border-color:#141414;box-shadow:0 3px 0 #000}
+.hr-croom.hr-figscreen{bottom:96px;background:var(--card)}
+.hr-fsbody{flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;gap:12px;padding:16px 24px;overflow:auto}
+.hr-fsq{margin:0;font-size:22px;font-weight:700;text-align:center;max-width:900px}
+.hr-fsn{display:block;font-size:14px;font-weight:800;color:var(--muted)}
+.hr-fsfig{flex:1 1 0;min-height:160px;width:100%;display:flex;justify-content:center;align-items:center}
+.hr-fsfig svg{height:100%;width:auto;max-width:100%;max-height:100%;min-height:0;background:#fff;border-radius:12px}
+.hr-fschoices{display:flex;flex-wrap:wrap;justify-content:center;gap:8px 20px;margin:0;padding:0;list-style:none;font-size:18px;font-weight:700}
+.hr-fsans{margin:0;font-size:20px;font-weight:800;padding:6px 14px;border-radius:12px;background:#E8F6EC;color:#14532d}
+.hr-fsnav{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.hr-fsnav .btn{margin:0}
+.hr-fslist{display:grid;gap:8px;margin:8px 0;padding:0;list-style:none}
+.hr-fsitem{width:100%;justify-content:flex-start;gap:8px;margin:0}
+.hr-fsitemt{flex:1;min-width:0;text-align:start;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+/* the projector: the class's tool room (its teacher's area) or a Figures question, as big as the screen */
+.hr-projroom,.hr-projfig{position:relative;width:100%;height:100%;display:flex;flex-direction:column;border-radius:18px;border:3px solid #141414;overflow:hidden;background:var(--card)}
+.hr-projrbar{flex:none;display:flex;align-items:center;gap:12px;min-height:60px;padding:0 18px;background:#FFF6CF;border-bottom:2px solid #E8D88A;font-size:26px;font-weight:800;color:#141414}
+.hr-projrbar small{margin-inline-start:auto;font-size:16px;font-weight:700;color:#5b5644}
+.hr-projrin{position:relative;flex:1;min-height:0;overflow:hidden}
+.hr-projrin .hr-mscreen{position:absolute;left:0;top:0;transform-origin:0 0}
+.hr-projfig .hr-fsq{font-size:30px}
+.hr-projfig .hr-fschoices{font-size:26px}
+.hr-projfig .hr-fsans{font-size:28px}
+@media (max-width:819px){
+  /* a phone: Start runs the full width, then Hand out and an icon-only Full page (its name in aria-label) */
+  .hr-givebar.hr-givetool{flex-wrap:nowrap;gap:8px;padding:10px}
+  .hr-givetool .hr-givet{max-width:none;white-space:normal;overflow:visible;flex:1 1 0}
+  .hr-givetool .hr-givet>span{display:block;font-size:13px}
+  .hr-givetool .hr-givet b{font-size:16px}
+  .hr-givechoice .hr-startboard{flex:1 1 0;min-width:0}
+  .hr-gtho .hr-startboard{flex:1 1 100%}
+  .hr-gtho .hr-gthand{flex:1 1 0;min-width:0}
+  .hr-givefull{flex:none;width:48px;padding:0}
+  .hr-gtfull{display:none}
+  .hr-gtpanel .hr-giveto{flex:1 1 100%;flex-wrap:wrap;overflow:visible}
+  .hr-gthint{flex:1 1 100%;font-size:13px}
+  .hr-croom{position:fixed;inset:0 0 84px;z-index:1000}
+  .hr-croom.hr-figscreen{bottom:0}
+  .hr-roomdock{position:fixed;left:6px;right:6px;bottom:8px;z-index:1001;max-width:none;width:auto;margin:0}
+  .hr-inroom #hr-flpanel{position:fixed;z-index:1002;top:auto;bottom:96px;max-height:calc(100% - 120px)}
+  .hr-inroom #hr-givebar.hr-giveroom{position:fixed;top:8px;max-height:calc(100% - 112px);overflow-y:auto}
+  /* (the dock's Switch tool opens Activities over the room, and its Find activities sheet, a hand-out's sheet and the
+     toasts show over it too) */
+  .hr-inroom .hr-drawer{z-index:1002}
+  body:has(#homeroom.hr-inroom) .sheet-bg{z-index:1007}
+  body:has(#homeroom.hr-inroom) .toasts{z-index:1008}
+  .hr-rdchip{padding:0 8px;font-size:13px;height:40px}
+  .hr-roomdock .hr-dockb{min-width:58px;padding:6px 4px;font-size:11.5px;white-space:normal;text-align:center}
+  .hr-roomdock .hr-docksep{margin:0 3px}
+  .hr-crbar{flex-wrap:wrap;gap:6px;padding:6px 8px;min-height:0}
+  .hr-crt{flex:1 1 0}
+  .hr-crlive{font-size:11px;padding:3px 8px}
+  .hr-cracts{flex:1 1 100%;margin:0}
+  .hr-cracts .btn{flex:1 1 0;justify-content:center;flex-direction:column;gap:2px;line-height:1.1;padding:4px;min-height:48px;font-size:12px}
+  .hr-fsq{font-size:18px}
+}
+/* A Manipulatives tool or Figures picked (its bar: Start with my class or Show on my screen): the drawer's Whole class
+   chip and the tap hint step aside (public/js/homeroom.js renderGivebar). */
+.hr-toolpick #hr-groupchips [data-hrto="all"],.hr-toolpick #hr-givehint{display:none}
+/* A build the Oomba chat just made, first in My library until it is first used (public/js/homeroom-use.js). */
+.hr-cc[data-made] .hr-ccard{box-shadow:inset 0 0 0 3px #FFD23F}
+.hr-ctag.hr-newtag{background:#FFD23F;color:#141414}
+/* A teacher's own file over the board (public/js/homeroom-files.js; docs/decisions.md "Hub: open your own files"): the
+   bar as Figures on the class screen, the page fitted in the space under it, Back and Next for a PDF's pages. */
+.hr-croom.hr-filescreen{bottom:96px;background:var(--card)}
+.hr-fvbody{flex:1;min-height:0;display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:12px 16px}
+.hr-fvbox{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:12px;background:#e9e7df}
+.hr-fvbox .hfv-page{display:block;max-width:100%;max-height:100%;box-shadow:0 2px 10px rgba(0,0,0,.18);background:#fff}
+.hr-fvbox .hfv-img,.hr-projfilebox .hfv-img{display:block;max-width:100%;max-height:100%;object-fit:contain}
+.hr-fvbox .hfv-doc,.hr-projfilebox .hfv-doc{width:100%;height:100%;border:0;background:#e9e7df}
+.hr-fvwait{display:flex;align-items:center;gap:8px;color:var(--muted)}
+.hr-fvnav{align-items:center}
+.hr-fvpage{font-weight:700;min-width:7em;text-align:center}
+.hr-fkept{display:inline-flex;align-items:center;gap:4px;font-weight:700;color:var(--accent-press);padding:0 8px}
+/* the drop target over the Hub while a file is dragged in */
+.hr-filedrop{position:fixed;inset:0;z-index:1010;display:flex;align-items:center;justify-content:center;background:rgba(20,20,20,.35);pointer-events:none}
+.hr-filedropin{display:flex;flex-direction:column;align-items:center;gap:8px;padding:28px 40px;border:4px dashed var(--accent);border-radius:24px;background:var(--card);color:var(--text);font-size:20px;text-align:center;max-width:min(520px,90vw)}
+.hr-filedropin span{font-size:15px;color:var(--muted)}
+/* Upload from your computer, under the drawer's search */
+.hr-cupload{width:100%;justify-content:center;margin:8px 0 2px}
+.hr-cuploadhint{margin:0 0 6px;text-align:center}
+/* the class screen: the file's page as big as it fits */
+.hr-projfilebox{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#e9e7df}
+.hr-projfilebox .hfv-page{display:block;max-width:100%;max-height:100%;background:#fff}
+@media (max-width:700px){
+  .hr-croom.hr-filescreen{bottom:0}
+  .hr-fvbody{padding:8px}
+}
+/* The quiet games for an aide and a sub (server/views/quiet-games.js): the list, and the game over the sub page */
+.hr-quietlist{display:flex;flex-direction:column;gap:8px;margin:10px 0 0;padding:0;list-style:none}
+.hr-quietitem{width:100%;justify-content:flex-start;gap:8px;white-space:normal;text-align:start}
+.hr-quietitem .hr-itemt{font-weight:800}
+.hr-sub>.hr-player{position:fixed;inset:0;z-index:95}
+.hr-aidecls~.hr-quietbtn{margin-inline-start:8px}
+/* Files on the board (public/js/homeroom-boardfiles.js): a layer over the board's world, moved and zoomed with it; each
+   file a framed object with its bar above it (bigger than the zoom when the board is far out: --bfk). */
+.hr-bflayer{position:absolute;left:0;top:0;width:0;height:0;transform-origin:0 0;z-index:4;pointer-events:none}
+.hr-bf{position:absolute;pointer-events:auto;display:flex;flex-direction:column;background:#e9e7df;border:2px solid var(--line);border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.18);outline:none}
+.hr-bf.on{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--accent) 45%,transparent),0 4px 16px rgba(0,0,0,.18)}
+.hr-bf.showing{border-color:#E8B500}
+.hr-bfbar{position:absolute;left:0;bottom:100%;display:flex;align-items:center;gap:4px;padding:4px 6px;margin-bottom:4px;background:var(--card);border:1px solid var(--line);border-radius:10px;box-shadow:var(--shadow);cursor:grab;touch-action:none;white-space:nowrap;transform:scale(var(--bfk,1));transform-origin:0 100%;max-width:none}
+.hr-bf:not(.on) .hr-bfbar{opacity:.92}
+.hr-bft{display:inline-flex;align-items:center;gap:4px;max-width:260px;overflow:hidden;text-overflow:ellipsis;font-size:13px}
+.hr-bft b{overflow:hidden;text-overflow:ellipsis}
+.hr-bfbar.slim .hr-bft b{display:none}
+.hr-bfb{min-width:32px;height:32px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--text);display:inline-flex;align-items:center;justify-content:center;cursor:pointer;font-weight:800}
+.hr-bfb[aria-pressed="true"]{background:#FFF6CF;border-color:#E8D88A}
+.hr-bfb:disabled{opacity:.4;cursor:default}
+.hr-bfpage{font-weight:800;font-size:13px;min-width:3.2em;text-align:center}
+.hr-bfbox{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;border-radius:8px;touch-action:pan-y}
+/* a picture moves by a drag anywhere on it (homeroom-boardfiles.js), a finger too; a PDF held, then dragged */
+.hr-bf[data-kind="image"],.hr-bf[data-kind="image"] .hr-bfbox{touch-action:none;cursor:move}
+.hr-bf[data-kind="pdf"]{cursor:move}
+.hr-bf.hr-bfheld{box-shadow:0 0 0 3px var(--accent),0 10px 28px rgba(0,0,0,.28)}
+.hr-bfbox .hfv-page{display:block;max-width:100%;max-height:100%;background:#fff}
+.hr-bfbox .hfv-img{display:block;max-width:100%;max-height:100%;object-fit:contain}
+.hr-bfbox .hfv-doc{width:100%;height:100%;border:0}
+.hr-bfnote{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;padding:12px;color:var(--muted)}
+.hr-bfh{position:absolute;width:calc(14px * var(--bfh,1));height:calc(14px * var(--bfh,1));background:var(--card);border:2px solid var(--accent);border-radius:4px;display:none;touch-action:none}
+.hr-bf.on .hr-bfh{display:block}
+.hr-bfh-n,.hr-bfh-s{left:50%;transform:translateX(-50%);cursor:ns-resize}.hr-bfh-n{top:calc(-8px * var(--bfh,1))}.hr-bfh-s{bottom:calc(-8px * var(--bfh,1))}
+.hr-bfh-e,.hr-bfh-w{top:50%;transform:translateY(-50%);cursor:ew-resize}.hr-bfh-e{right:calc(-8px * var(--bfh,1))}.hr-bfh-w{left:calc(-8px * var(--bfh,1))}
+.hr-bfh-ne{top:calc(-8px * var(--bfh,1));right:calc(-8px * var(--bfh,1));cursor:nesw-resize}.hr-bfh-sw{bottom:calc(-8px * var(--bfh,1));left:calc(-8px * var(--bfh,1));cursor:nesw-resize}
+.hr-bfh-nw{top:calc(-8px * var(--bfh,1));left:calc(-8px * var(--bfh,1));cursor:nwse-resize}.hr-bfh-se{bottom:calc(-8px * var(--bfh,1));right:calc(-8px * var(--bfh,1));cursor:nwse-resize}
+@media (max-width:700px){
+  /* (a phone: the bar's buttons all on the screen at a finger's size; the name is cut short instead) */
+  .hr-bft b{display:none}
+  .hr-bfb{min-width:30px;height:30px}
+}
+/* a phone: the pen's (or a shape's, or the eraser's) bar is a slim strip across the top of the board, next to the rail
+   and clear of Oomba's button at the foot: one row of 40px buttons */
+@media (max-width:599px){
+  .hr-penbar{top:8px;bottom:auto;left:8px;right:auto;max-width:calc(100% - 16px)}
+}
+/* (and a phone held sideways: the same 40px buttons, the bar where it was, at the board's foot) */
+@media (max-width:599px),(max-width:899px) and (max-height:520px){
+  .hr-penbar{gap:4px;padding:4px}
+  .hr-penbar .hr-pbb,.hr-penbar .hr-toolstyle .hr-stb{width:40px;height:40px;min-width:40px;min-height:40px}
+  .hr-penbar .hr-toolstyle .hr-stb.wide{width:auto;padding:0 8px}
+  .hr-penbar .hr-segb2{min-width:40px;min-height:40px}
+}
+
+
+/* A student shows their screen to the class (CLASS_SHARE; docs/decisions.md "Hub: a student shows their screen to the
+   class (3 Dec 2026)"): the request card in the middle of the desk, the red bar at the top while it shows (over a game in
+   the player too), the teacher's look part, the desk's Sharing badge, "Showing {name}'s screen" over the board, and the
+   projector's big picture. */
+.hd-shwrap{position:fixed;z-index:1200;inset-inline:0;top:0;display:flex;justify-content:center;pointer-events:none;padding:calc(8px + env(safe-area-inset-top)) 12px 0}
+.hd-shwrap.hd-shasking{inset:0;align-items:center;padding:16px;background:rgba(20,20,20,.28)}
+.hd-shcard{pointer-events:auto;width:min(460px,100%);display:flex;flex-direction:column;align-items:center;gap:10px;padding:22px 20px;border-radius:22px;background:var(--card);color:var(--text);border:3px solid var(--accent-press,#141414);box-shadow:var(--shadow-lg);text-align:center}
+.hd-shcard:focus{outline:3px solid var(--accent,#FFD23F);outline-offset:3px}
+.hd-shcard h2{margin:0;font-size:22px;line-height:1.25}
+.hd-shcard p{margin:0;color:var(--muted);font-weight:600}
+.hd-shacts{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin-top:6px}
+.hd-shbar{pointer-events:auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 12px;max-width:calc(100vw - 24px);padding:8px 10px 8px 16px;border-radius:999px;background:#C62828;color:#fff;font-weight:800;box-shadow:var(--shadow-lg)}
+.hd-shbar .hd-shstop{background:#fff;color:#141414;border-color:#fff;white-space:nowrap}
+.hr-lkshare{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;padding:10px 12px;border-radius:14px;background:var(--accent-soft,#FFF6CF);color:var(--text)}
+.hr-lkshare p{margin:0;flex:1 1 220px}
+.hr-lkshare.on{background:#FDE3E3;border:2px solid #C62828}
+.hr-lkshare .hr-lkshno{flex-basis:100%;font-weight:700}
+.hr-lvshare{position:absolute;inset-inline-start:-6px;top:-30px;z-index:4;display:inline-flex;align-items:center;gap:4px;min-height:24px;padding:2px 10px;border-radius:999px;background:#C62828;color:#fff;font:800 12px var(--font);white-space:nowrap;box-shadow:0 3px 10px rgba(0,0,0,.18)}
+.hr-sharebar{position:absolute;z-index:30;top:10px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:calc(100% - 24px);padding:6px 8px 6px 14px;border-radius:999px;background:#C62828;color:#fff;font-weight:800;box-shadow:var(--shadow-lg)}
+.hr-sharebar span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hr-sharebar .btn{background:#fff;color:#141414;border-color:#fff;white-space:nowrap}
+.hr-projshare .hr-projshlive{margin-inline-start:12px;flex:none;padding:4px 14px;border-radius:999px;background:#C62828;color:#fff;font-size:18px;font-weight:800}
+.hr-projshare .hr-projrbar small{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hr-projshname{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hr-projshbox{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden;background:#20252f}
+.hr-projshimg{display:block;width:100%;height:100%;object-fit:contain;image-rendering:auto}
+.hr-projshwait{display:flex;flex-direction:column;align-items:center;gap:14px;color:#fff;font-size:30px;font-weight:800;text-align:center;padding:20px}

@@ -1146,7 +1146,7 @@
         "p2": "We keep a short internal record of some actions, such as a change to a student's supports, to keep accounts safe and answer questions about changes. It identifies accounts by an internal number, never by name, and never records what a notebook says.",
         "s2": "Live class and students' screens",
         "p3": "While a class is live, the teacher's board shows each student's status (such as Working, Stuck or Done), their pointer and what they have open on their desk: a small picture an activity draws of itself every few seconds, a math tool's board, a practice question and what they typed, the page of a book, or their working-out pad. \"Typing\" only means a key or the screen was touched in the last 10 seconds. We never record keystrokes.",
-        "p4": "Screens are seen only while a class is live, and only for students in the room or students who said yes. A student is in the room when they signed in that day through the class's own sign-in (the class code or QR code, then their password, picture password or Google), or when the teacher marked them Here today. Anyone else, such as a student working from home, gets \"Your teacher wants to see your screen\" on their desk and is shown only after they tap Allow. That lasts for that live class only, and the student can stop it at any time with Stop sharing. Only the class's teachers can ask, not aides. Students marked Absent or At home are never watched and never asked. We don't use a network or IP address to decide who is in the room. Whenever their desk is shown on the board, the student sees \"Your teacher can see your screen\".",
+        "p4": "Screens are seen only while a class is live, and only for students in the room or students who said yes. A student is in the room when they signed in that day through the class's own sign-in (the class code or QR code, then their password, picture password or Google), or when the teacher marked them Here today. Anyone else, such as a student working from home, gets \"Your teacher wants to see your screen\" on their desk and is shown only after they tap Allow. That lasts for that live class only, and the student can stop it at any time with Stop sharing. Only the class's teachers can ask, not aides. Students marked Absent or At home are never watched and never asked. We don't use a network or IP address to decide who is in the room. Whenever their desk is shown on the board, the student sees \"Your teacher can see your screen\". With a student's yes, a teacher or aide can also show that student's screen on the class screen: the student taps Share with the class on their desk (every time, in the room too), sees \"Your class can see your screen\" while it shows, and can stop it at any time. The class screen shows their first name with it, one student at a time, and the pictures are kept in memory only.",
         "p5": "The teacher sees only Oomba pages on the student's desk. Never the notebook, other tabs or apps, the camera or the microphone. The pictures are held in our server's memory for about 30 seconds and are never stored, logged or recorded. Nothing is sent while screens are paused. Only the class's teachers and aides see screens, and Oomba's platform administrators when needed (see below). Never a sub, the projector, parents or classmates.",
         "s3": "Who sees what",
         "li10": "<b>The student</b> sees their own desk, work, results, comments and stickers. Supports show up as tools on their own desk, never as a label.",
@@ -1379,7 +1379,8 @@
       "def": "Definition",
       "fronts": "{title}: fronts",
       "backs": "{title}: backs",
-      "how": "Print on both sides (flip on the long edge), then cut along the dashed lines. Each back lands behind its front."
+      "how": "Print on both sides, flip on long edge, at actual size (100%, not Fit to page). Then cut along the dashed lines: each back lands behind its own front.",
+      "sheet": "Sheet {i} of {n}"
     },
     "loading": "Loading {title}…"
   },
@@ -2546,7 +2547,12 @@
       "lib": {
         "notMine": "Activities and lesson plans from My library go on students' desks. Tap a desk, a group or Whole class.",
         "planEyebrow": "Lesson plan · from Overview",
-        "planLead": "It goes on their desks as it is in Overview: every step in its order, graded as the plan says."
+        "planLead": "It goes on their desks as it is in Overview: every step in its order, graded as the plan says.",
+        "boardNotMine": "A saved board goes on students’ desks, or starts with your class. Full page opens it for you.",
+        "sheetTitle": "Hand out “{title}”?",
+        "sheetText": "It goes to {who} as an assignment. You can take it back from Assigned.",
+        "sheetOk": "Hand out",
+        "noLive": "Live activities can’t start here right now."
       },
       "hub": {
         "rail": {
@@ -2555,6 +2561,7 @@
           "groups": "Groups",
           "seats": "Seats",
           "today": "Today",
+          "tools": "Board tools",
           "supports": "Supports",
           "oomba": "Oomba",
           "assigned": "Assigned"
@@ -2610,6 +2617,16 @@
         "handed": "Handed out",
         "see": "See what's assigned",
         "count": "{count, plural, one {# activity} other {# activities}}"
+      },
+      "tool": {
+        "start": "Start with my class",
+        "startLead": "Your board becomes the room and every desk gets it.",
+        "handOut": "Hand out",
+        "handOutTo": "Hand out to",
+        "tapDesk": "or tap a desk on the board",
+        "fullPage": "Full page",
+        "figShow": "Show on my screen",
+        "figLead": "Show one of your worksheets on the class screen, one question at a time."
       }
     },
     "stories": {
@@ -5157,14 +5174,12 @@
         "action": "Got it ready for you to check",
         "actionNo": "Couldn't do that",
         "boardReady": "Got a board ready for you to check",
-        "lessonReady": "Got a lesson plan ready for you to check"
+        "lessonReady": "Got a lesson plan ready for you to check",
+        "passageMade": "{n, plural, one {Wrote a reading passage of # word} other {Wrote a reading passage of # words}}",
+        "passageNo": "Couldn't write that passage"
       },
       "stepsSum": "{n, plural, one {# step} other {# steps}} · {s} s",
       "prog": {
-        "check": {
-          "now": "Taking out students' names",
-          "done": "Took out students' names"
-        },
         "ai": {
           "now": "Oomba is thinking",
           "done": "Oomba thought it over"
@@ -5188,7 +5203,9 @@
         "read": "Read",
         "open": "Open",
         "lessonKind": "CS Quest lesson",
-        "genKind": "Figures worksheet"
+        "genKind": "Figures worksheet",
+        "alsoLive": "Can be played live",
+        "assignNeeds": "Make an activity first to assign it: tap Play and save one."
       },
       "dash": {
         "set": "change it: {what}",
@@ -5245,7 +5262,18 @@
         "planFull": "That day's plan is full. Take a part out first.",
         "needText": "Write a few words first.",
         "areaFull": "The teacher's area has 12 notes. Remove one first.",
-        "already": "That one is done already."
+        "already": "That one is done already.",
+        "alreadyAssigned": "This class already has it assigned, so nothing was assigned twice.",
+        "someStudents": "A book goes to the whole class. Pick Whole class.",
+        "badTarget": "That group isn’t in this class any more. Pick again.",
+        "emptyGroup": "Nobody is in that group right now. Pick another group.",
+        "notInClass": "A student you picked isn’t in this class any more. Pick again.",
+        "noStudents": "Pick at least one student.",
+        "tooMany": "That’s more students than one card takes. Pick Whole class or a group.",
+        "badDate": "That due date isn’t a real day. Pick another one.",
+        "publishFirst": "That activity isn’t shared with this class yet.",
+        "notAssigned": "It couldn’t be assigned, so nothing changed.",
+        "liveSetup": "Answer each question on the card first."
       },
       "quoteN": "Question {n}: {text}",
       "questionN": "Question {n}",
@@ -5331,7 +5359,9 @@
         "setGrades": "(grades {g})",
         "setGradesHere": "(grades {g}, already assigned)",
         "setHere": "(already assigned)",
-        "already": "“{title}” is already assigned to this class, so nothing was assigned twice."
+        "already": "“{title}” is already assigned to this class, so nothing was assigned twice.",
+        "cardNo": "“{title}” can't be assigned from here, so nothing was assigned. Ask me and I'll tell you why.",
+        "cardNeedsSet": "To assign “{title}”, first make your own activity in it: tap Play, make one and save it. Then tap Assign again."
       },
       "book": {
         "adding": "Adding to your book",
@@ -5477,13 +5507,18 @@
         "open": {
           "board": "Open the board",
           "sheet": "Open the worksheet",
-          "lesson": "Open the lesson plan"
+          "lesson": "Open the lesson plan",
+          "passage": "Open in Reading fluency"
         },
         "no": {
           "board": "The board wasn't made. Nothing was saved.",
           "sheet": "The worksheet wasn't made. Nothing was saved.",
-          "lesson": "The lesson plan wasn't made. Nothing was saved."
-        }
+          "lesson": "The lesson plan wasn't made. Nothing was saved.",
+          "passage": "The passage wasn't made. Nothing was saved."
+        },
+        "passageEdit": "Edit",
+        "passagePrivate": "Saved to your Reading fluency passages. Only you can see it.",
+        "passageOff": "You asked for {target} ({scale}). The text measured {level}, so it is saved at {level}."
       },
       "pts": {
         "empty": "{name} has no students yet, so no points can be given.",
@@ -5778,6 +5813,16 @@
             "done": "Ended the live activity “{title}”.",
             "results": "See the results",
             "notPlayed": "Nobody played it, so it has no results."
+          },
+          "setup": {
+            "askAny": "Start a live activity?",
+            "only": "Only my class",
+            "share": "My class and anyone with the code",
+            "own": "This activity makes its own questions.",
+            "doneHub": "The live activity for {class} is open in its Hub: students join from their desks.",
+            "pill": "The host room opens in the Hub. The Live pill at its top opens it again.",
+            "shared": "People outside the class can join with the code too: Share in the Hub shows the code and QR code.",
+            "cannot": "That activity can’t be hosted live from the chat. Ask me to host one of the live activities instead."
           }
         },
         "dashboard": {
@@ -5857,7 +5902,8 @@
           "assign": "Assign it",
           "gradeShort": "Grade {g}",
           "cannot": "That can’t be changed right now, so nothing was changed."
-        }
+        },
+        "cancel": "Cancel"
       },
       "job": {
         "started": "{count, plural, one {It is being made now: its card below fills in when it is ready.} other {They are being made now: the # cards below fill in when they are ready.}}",
@@ -5901,7 +5947,8 @@
       "held": {
         "plain": "I couldn't show the answer I wrote, so here is a plain note instead. Please ask again in other words, or ask me for the steps, like \"How do students join my class?\"",
         "cards": "I couldn't show the words I wrote with this, but the cards below are what I found."
-      }
+      },
+      "aStudent": "a student"
     },
     "companion-greet": {
       "morning": "Good morning, {name}",
@@ -6614,6 +6661,15 @@
         "notNow": "Not now",
         "on": "Your teacher can see your screen",
         "stop": "Stop sharing"
+      },
+      "share": {
+        "ask": "{teacher} would like to show your screen to the class",
+        "askYourTeacher": "Your teacher would like to show your screen to the class",
+        "askHint": "Your classmates will see this activity on the class screen. You can stop anytime.",
+        "yes": "Share with the class",
+        "no": "Not now",
+        "on": "Your class can see your screen",
+        "stop": "Stop sharing"
       }
     },
     "homeroom-area": {
@@ -6799,7 +6855,16 @@
     "homeroom-pulse": {
       "locked": "Your teacher locked your desk for a moment",
       "lockedHint": "It opens again soon. Your work is saved.",
-      "coming": "Your teacher is coming over"
+      "coming": "Your teacher is coming over",
+      "share": {
+        "ask": "{teacher} would like to show your screen to the class",
+        "askYourTeacher": "Your teacher would like to show your screen to the class",
+        "askHint": "Your classmates will see this activity on the class screen. You can stop anytime.",
+        "yes": "Share with the class",
+        "no": "Not now",
+        "on": "Your class can see your screen",
+        "stop": "Stop sharing"
+      }
     },
     "homeroom-live": {
       "st": {
@@ -6948,6 +7013,8 @@
       "asks": {
         "title": "From home",
         "lead": "Questions students sent from home.",
+        "titleAny": "Questions",
+        "leadAny": "Questions students sent you.",
         "notLive": "Hands and the hall pass come back when class is live.",
         "done": "Answered"
       },
@@ -6960,6 +7027,18 @@
         "declined": "{name} said Not now. Their screen stays private.",
         "askBtn": "Ask to see their screen",
         "askAgain": "Ask again"
+      },
+      "share": {
+        "ask": "Ask to show to the class",
+        "askHint": "{name} chooses. Nothing shows until they say yes.",
+        "asked": "Asked. {name}'s screen shows on the class screen once they say yes.",
+        "askedToast": "Asked {name}. Nothing shows until they say yes.",
+        "yesToast": "{name} said yes. Their screen is on the class screen.",
+        "no": "{name} said Not now.",
+        "on": "On the class screen",
+        "stop": "Stop showing",
+        "showing": "Showing {name}'s screen",
+        "badge": "Sharing"
       }
     },
     "homeroom-plan": {
@@ -7473,7 +7552,7 @@
         "oombaTitle": "Ask Oomba for today's plan",
         "oombaText": "Tell Oomba what you are teaching. It drafts the plan, and nothing goes on desks until you tap Use this plan.",
         "goliveTitle": "Start class",
-        "goliveText": "Start class here with Start class in the dock. On shared devices, students go to /hr and type the quick sign-in code: tap Sign-in code in the dock to show it."
+        "goliveText": "Tap Start class in the dock to begin. On a shared device, students open {address} and type your class's sign-in code. Tap Sign-in code in the dock to show the code on screen."
       }
     },
     "homeroom-intro": {
@@ -7863,11 +7942,471 @@
           "sheet": "Open it"
         },
         "assign": "Assign",
-        "undo": "Undo"
+        "undo": "Undo",
+        "hub": "Open in Hub"
       },
       "undoneLine": "Version {n} was taken back with Undo.",
       "line": "{count, plural, one {Version {n} · # item · {keyed} with answer keys} other {Version {n} · # items · {keyed} with answer keys}}",
-      "changeText": "In “{title}”, "
+      "changeText": "In “{title}”, ",
+      "deleted": "This was deleted."
+    },
+    "homeroom-figscreen": {
+      "label": "Worksheet on the class screen",
+      "pickTitle": "Show a worksheet on your screen",
+      "pickLead": "The class sees one question at a time, full size. Answers stay hidden until you show them.",
+      "none": "You have no Figures worksheets with questions yet.",
+      "make": "Make a worksheet in Figures",
+      "untitled": "Untitled worksheet",
+      "questionsN": "{count, plural, one {# question} other {# questions}}",
+      "onScreen": "On the class screen",
+      "questionOf": "Question {i} of {n}",
+      "back": "Back",
+      "next": "Next",
+      "showAnswer": "Show answer",
+      "hideAnswer": "Hide answer",
+      "answer": "Answer: {answer}",
+      "handOut": "Hand out",
+      "handTitle": "Hand out {title}?",
+      "handText": "Everyone in {class} gets it to answer on their device. It has no due date and its answers stay hidden; change that in Figures.",
+      "handOk": "Hand out",
+      "handed": "Handed out to {class}",
+      "fullPage": "Full page",
+      "close": "Close, back to desks"
+    },
+    "homeroom-classroom": {
+      "switchTool": "Switch tool",
+      "fullPage": "Full page",
+      "hands": "Hands",
+      "handsN": "Hands · {n}",
+      "bring": "Bring everyone to me",
+      "bringShort": "Bring to me",
+      "steps": "Steps",
+      "stepBack": "Step back",
+      "stepNext": "Next step",
+      "endBack": "End, back to desks",
+      "endShort": "End",
+      "endTitle": "End {tool} for everyone?",
+      "endText": "{tool} comes off every desk and your board goes back to the desks. Everyone's work is saved.",
+      "endOk": "End for everyone",
+      "swapTitle": "Start {next} instead?",
+      "swapText": "{tool} is on every desk now. Starting {next} takes it off the desks and ends it. Everyone's work is saved.",
+      "swapOk": "Start {next}",
+      "ended": "{tool} has ended. Back to the desks.",
+      "add": "Add",
+      "chipLabel": "{tool}: Switch tool, Full page and more",
+      "roomLabel": "{tool} with the whole class",
+      "dockLabel": "{tool} controls",
+      "loadTitle": "Load “{board}”?",
+      "loadText": "{tool} is running with your class. Your saved board “{board}” takes the place of what is in your area now. Students’ squares stay as they are.",
+      "loadOk": "Load my board"
+    },
+    "companion-assign": {
+      "title": "Assign “{title}”",
+      "kind": {
+        "sheet": "Worksheet",
+        "test": "Test",
+        "board": "Manipulatives practice",
+        "lesson": "Lesson plan",
+        "game": "Activity",
+        "book": "Book",
+        "grammar": "Grammar Lab"
+      },
+      "questions": "{count, plural, one {# question} other {# questions}}",
+      "who": {
+        "q": "Who gets it?",
+        "all": "{count, plural, one {The whole class (# student)} other {All # students}}",
+        "class": "The whole class",
+        "group": "{name}, {count, plural, one {# student} other {# students}}",
+        "some": "{count, plural, one {# student} other {# students}}",
+        "noGroup": "the group you pick"
+      },
+      "seg": {
+        "all": "Whole class",
+        "allN": "{count, plural, one {# student} other {# students}}",
+        "group": "A group",
+        "groupN": "{count, plural, one {# group} other {# groups}}",
+        "some": "Pick students",
+        "any": "any of {count}",
+        "picked": "{count} picked"
+      },
+      "group": {
+        "q": "Which group?"
+      },
+      "students": {
+        "q": "Which students?",
+        "find": "Find a student"
+      },
+      "unnamed": "Group",
+      "due": {
+        "q": "Due date",
+        "optional": "(optional)",
+        "none": "No due date",
+        "pick": "Pick a day"
+      },
+      "class": {
+        "q": "Which class?"
+      },
+      "see": {
+        "lead": "Students will see this:",
+        "who": "{who} in {class}.",
+        "after": "Nothing is assigned until you press Assign."
+      },
+      "bookWhole": "A book goes to the whole class.",
+      "gcWhole": "Google Classroom only takes whole-class assignments, so this one won’t be posted there.",
+      "share": "It isn’t shared with {class} yet. Assign shares it with {class} only (never with everyone), then assigns it.",
+      "assign": "Assign",
+      "cancel": "Cancel",
+      "err": {
+        "pickGroup": "Pick a group first.",
+        "pickStudents": "Pick at least one student.",
+        "pickDay": "Pick a day, or choose No due date."
+      },
+      "done": {
+        "title": "Assigned to {who} in {class}",
+        "all": "the whole class",
+        "due": "Due {day}",
+        "see": "See it in Assigned"
+      },
+      "hub": {
+        "btn": "Open in Hub",
+        "in": "In {class}’s Hub",
+        "noClass": "Make a class first: each class has its own Hub.",
+        "sheet": {
+          "show": "Show on my screen",
+          "showText": "The class sees one question at a time. Answers stay hidden.",
+          "hand": "Hand out",
+          "handText": "Pick the whole class, a group or some desks.",
+          "keep": "Keep it for later",
+          "keepText": "It waits on My desk in the Hub."
+        },
+        "board": {
+          "start": "Start with my class",
+          "startText": "Your board becomes the room and every desk gets it.",
+          "hand": "Hand out",
+          "handText": "To a group or some desks, in its tool’s room.",
+          "full": "Full page",
+          "fullText": "Open the board on its own page."
+        },
+        "game": {
+          "hand": "Hand out",
+          "handText": "Pick the whole class, a group or some desks.",
+          "live": "Host live",
+          "liveText": "Play it on the class screen with everyone.",
+          "screen": "Show on my screen",
+          "screenText": "It opens on your screen in the Hub and hears only how loud the room is. Nothing is recorded."
+        }
+      }
+    },
+    "homeroom-use": {
+      "new": "New",
+      "notHere": "That isn’t in this class’s Hub. Look for it in My library."
+    },
+    "homeroom-files": {
+      "label": "Your file",
+      "dropHere": "Drop to open it here",
+      "dropKinds": "PDFs, pictures and Word files. For PowerPoint or Keynote, save it as a PDF first.",
+      "opening": "Opening {name}…",
+      "failed": "That file didn't open. Please try again.",
+      "tooBig": "That file is too big. Files can be up to 10 MB.",
+      "loading": "Loading…",
+      "cantDraw": "This file can't be shown. Try saving it as a PDF.",
+      "onScreen": "On the class screen",
+      "showScreen": "Show on class screen",
+      "stopScreen": "Stop showing",
+      "shown": "It shows on the class screen now.",
+      "addLibrary": "Add to my library",
+      "inLibrary": "In my library",
+      "kept": "Added to My library. It opens again from the Activities drawer.",
+      "close": "Close",
+      "back": "Back",
+      "next": "Next",
+      "pageOf": "Page {page} of {pages}",
+      "remove": "Remove",
+      "removeTitle": "Remove “{title}”?",
+      "removeText": "It leaves My library in every class, and the class screen if it shows there. This can't be undone.",
+      "removed": "Removed “{title}”.",
+      "prevPage": "Previous page",
+      "nextPage": "Next page",
+      "focus": "Zoom to this file",
+      "offBoard": "Take off the board",
+      "gone": "This file was removed.",
+      "notYours": "Only the teacher who added this file can open it.",
+      "moveHint": "Drag the bar to move it, the corner to resize it.",
+      "openBig": "Open big"
+    },
+    "reading-fluency": {
+      "noClasses": "You have no classes to run a reading with yet.",
+      "yourClasses": "Your classes",
+      "cancel": "Cancel",
+      "setup": {
+        "title": "Set up a reading",
+        "class": "Class",
+        "student": "Student",
+        "passage": "Passage",
+        "pickClass": "Pick a class",
+        "pickStudent": "Pick a student",
+        "pickPassage": "Pick a passage",
+        "noPassages": "No passages yet",
+        "noStudents": "This class has no students yet.",
+        "privacy": "No sound is kept or sent. The reading is turned into words on this device, then the recording is dropped.",
+        "handOver": "Hand over to the student"
+      },
+      "model": {
+        "none": "Speech recognition isn't installed here, so readings can't be scored.",
+        "idle": "Speech recognition loads when you start.",
+        "loading": "Loading speech recognition: {pct}%. The first time it downloads about 55 MB, then it starts at once.",
+        "ready": "Speech recognition is ready.",
+        "failed": "Speech recognition couldn't load. Reload the page to try again."
+      },
+      "passage": {
+        "add": "Add a passage",
+        "edit": "Edit passage",
+        "words": "{count, plural, one {# word} other {# words}}",
+        "checkCount": "Check the count against the paper copy.",
+        "level": "Passage level ({scale}): {level} (an estimate)",
+        "estimate": "Estimate its level",
+        "noLevel": "No level yet.",
+        "addTitle": "Add a passage",
+        "editTitle": "Edit the passage",
+        "dropHint": "Type or paste the passage below, or drop a PDF or .txt file here.",
+        "import": "Import a PDF or .txt",
+        "reading": "Reading the file…",
+        "imported": "Text taken from {name}. Only the text is kept, not the file.",
+        "titleLabel": "Title",
+        "textLabel": "Passage text (exactly as the student will read it)",
+        "used": "Students have read this passage, so its text can't change. Save it as a new passage to change it.",
+        "save": "Save",
+        "saveAsNew": "Save as a new passage",
+        "remove": "Remove passage",
+        "removeAsk": "Remove this passage?",
+        "removeText": "Readings already done with it keep their results.",
+        "countTyped": "{count, plural, one {# word} other {# words}}.",
+        "countImported": "About {count, plural, one {# word} other {# words}}. This is an estimate: check it against the paper copy.",
+        "preview": "Show the text",
+        "levelFailed": "This passage's level couldn't be estimated right now. Try again later."
+      },
+      "file": {
+        "empty": "That file has no text in it.",
+        "tooBig": "That file is too big (10 MB at most).",
+        "unsupported": "Pick a PDF or a .txt file.",
+        "password": "That PDF has a password. Save a copy without one and try again.",
+        "badPdf": "That PDF couldn't be read.",
+        "scanned": "This PDF is a scan: a picture of the page with no text in it, so there is nothing to read. Type or paste the passage instead."
+      },
+      "history": {
+        "title": "Readings: {name}",
+        "loading": "Loading readings…",
+        "none": "No readings yet.",
+        "when": "Date",
+        "passage": "Passage",
+        "level": "Level ({scale})",
+        "open": "Open",
+        "floor": "at least {level}",
+        "at": "about {level}",
+        "ceiling": "below {level}"
+      },
+      "n": {
+        "wcpm": "Words correct per minute",
+        "accuracy": "Accuracy",
+        "wpm": "Words per minute",
+        "time": "Time",
+        "errors": "Errors",
+        "selfCorrections": "{count, plural, one {# self-correction} other {# self-corrections}}"
+      },
+      "band": {
+        "independent": "Independent (95% or more)",
+        "instructional": "Instructional (90 to 94%)",
+        "frustration": "Frustration (below 90%)"
+      },
+      "level": {
+        "estimated": "Estimated reading level ({scale}):",
+        "below": "Below {level} (not tested below yet)",
+        "unavailable": "The reading level is unavailable: the passage has no level estimate yet.",
+        "estimateNote": "Levels are estimates from all the readings so far. Use them alongside your own judgment.",
+        "atLeast": "At least {level} (not tested above yet)",
+        "range": "Between {from} and {to}",
+        "thisReading": "This reading:"
+      },
+      "norm": {
+        "at": "At or above the typical rate for grade {grade} in {season} ({wcpm} words correct per minute, Hasbrouck and Tindal norms).",
+        "near": "Close to the typical rate for grade {grade} in {season} ({wcpm} words correct per minute, Hasbrouck and Tindal norms).",
+        "below": "Below the typical rate for grade {grade} in {season} ({wcpm} words correct per minute, Hasbrouck and Tindal norms)."
+      },
+      "season": {
+        "fall": "fall",
+        "winter": "winter",
+        "spring": "spring"
+      },
+      "ai": {
+        "off": "AI marking is unavailable: AI isn't set up here.",
+        "resting": "Oomba is resting, so AI marking is unavailable for now.",
+        "limit": "You've reached today's AI limit, so AI marking is unavailable.",
+        "failed": "AI marking is unavailable for this reading.",
+        "numbersStill": "The rate, words correct per minute and accuracy come from the app's own matching of what was heard. Tap words to correct the marks.",
+        "numbersAndLevel": "The rate, words correct per minute, accuracy and level come from the app's own matching of what was heard. Tap words to correct the marks."
+      },
+      "mic": {
+        "title": "The microphone didn't open",
+        "blocked": "The browser blocked the microphone. Open the site settings (the icon next to the address), allow the microphone for this site, then try again.",
+        "none": "No microphone was found. Plug one in, or pick one in the device's settings.",
+        "busy": "Another app is using the microphone. Close it and try again.",
+        "other": "The microphone couldn't start. Reload the page and try again."
+      },
+      "student": {
+        "label": "Reading",
+        "ready": "Ready to read?",
+        "how": "Tap Start, then read the passage out loud. Tap Done when you finish.",
+        "start": "Start",
+        "opening": "Getting ready…",
+        "recording": "Recording",
+        "keepReading": "Read the passage out loud.",
+        "done": "Done",
+        "thanks": "Great reading!",
+        "giveBack": "Please give the device back to your teacher.",
+        "teacherBack": "Teacher: go back",
+        "teacherContinue": "Teacher: see the results"
+      },
+      "working": {
+        "title": "Working it out…",
+        "text": "Turning the reading into words on this device. On a slower computer this can take a minute or two."
+      },
+      "review": {
+        "title": "Reading: {name}",
+        "noNumbers": "There are no numbers for this reading.",
+        "over": "{attempted} of {count} words reached.",
+        "note": "AI notes",
+        "otherPassage": "What was heard doesn't look much like \"{title}\". Was the right passage read?",
+        "marksTitle": "Marks",
+        "tapHelp": "Tap a word to mark an error, tap again for a self-correction, and once more to clear it.",
+        "tapEnd": "Now tap the last word the student read.",
+        "legendError": "Error",
+        "legendSc": "Self-correction",
+        "legendUnread": "Not reached",
+        "heard": "Heard: {words}",
+        "setEnd": "Set the last word read",
+        "wholePassage": "Read to the end",
+        "heardTitle": "What was heard",
+        "heardNote": "Shown for this review only. It is not saved.",
+        "save": "Save corrections",
+        "saved": "Corrections saved.",
+        "next": "Next reading",
+        "studentPage": "Student page",
+        "delete": "Delete reading",
+        "deleteAsk": "Delete this reading?",
+        "deleteText": "Its results are removed from the student's history.",
+        "noPassage": "This passage was removed, so its words can't be shown."
+      },
+      "type": {
+        "substitution": "substitution",
+        "omission": "omission",
+        "hesitation": "hesitation",
+        "mispronunciation": "mispronunciation",
+        "reversal": "reversal"
+      },
+      "scale": {
+        "fp": "Guided Reading (F&P)",
+        "lexile": "Lexile",
+        "atos": "ATOS",
+        "dra": "DRA"
+      },
+      "unheard": {
+        "title": "Oomba couldn't hear the reading.",
+        "text": "Check the microphone and try again.",
+        "again": "Try again"
+      },
+      "starter": {
+        "badge": "Starter",
+        "copy": "Make a copy",
+        "copied": "Copied to your passages. You can change this copy.",
+        "readOnly": "A built-in starter passage: the same for every teacher, and read-only. Make a copy to change it."
+      },
+      "group": {
+        "label": "{scale}: {level}",
+        "range": "{from} to {to}",
+        "suggested": "Suggested",
+        "unlevelled": "Not leveled yet"
+      },
+      "suggest": {
+        "start": "No readings yet. Starting level for grade {grade} ({scale}): {level}",
+        "closest": "Nothing at {level} yet; these are the closest.",
+        "none": "No passage near {level} that {name} hasn't read. Add one.",
+        "level": "{name}'s estimated level ({scale}): {level}",
+        "atLeast": "{name} reads at least {floor} ({scale}). Try {level} next.",
+        "range": "{name} reads between {from} and {to} ({scale}). Try {level} next.",
+        "below": "{name} reads below {ceiling} ({scale}). Try {level} next."
+      },
+      "credit": {
+        "book": "From “{book}”",
+        "by": "by {names}",
+        "illustrated": "illustrated by {names}",
+        "translated": "translated by {names}",
+        "publicDomain": "Public domain",
+        "source": "Source",
+        "adapted": "Adapted (trimmed).",
+        "edited": "Adapted (trimmed and edited).",
+        "namesChanged": "Adapted (names and words changed).",
+        "trimmedNames": "Adapted (trimmed, names and words changed).",
+        "about": "About this passage",
+        "title": "Credits"
+      },
+      "next": {
+        "title": "Try next:",
+        "harder": "Try a harder passage: {level} ({scale}).",
+        "easier": "Try an easier passage: {level} ({scale}).",
+        "instructional": "This is the instructional level ({scale} {level}). Keep reading at this level.",
+        "practice": "Accurate, but under the grade norm for speed. Stay at {level} ({scale}) and practice reading smoothly.",
+        "harderEdge": "This is already the hardest level on the {scale} scale.",
+        "easierEdge": "This is already the easiest level on the {scale} scale.",
+        "start": "Read “{title}” next",
+        "why": "Level {level} ({scale})",
+        "none": "No passage at {level} that {name} hasn't read yet. Add one, or make a copy of a starter and change it.",
+        "found": "The level looks like {level} ({scale}): the next level up was too hard. Read another passage at {level} to check."
+      },
+      "reading": {
+        "floor": "Reads {level} easily: at least {level}.",
+        "at": "About {level}: the instructional level.",
+        "slow": "About {level}: accurate, but reading speed is the limit.",
+        "ceiling": "Below {level}: this passage was too hard."
+      }
+    },
+    "hub-windows": {
+      "windows": "Windows",
+      "menu": "Window menu",
+      "move": "Move",
+      "resize": "Resize",
+      "minimize": "Minimize",
+      "maximize": "Maximize",
+      "restore": "Restore",
+      "full": "Full screen",
+      "exitFull": "Exit full screen",
+      "close": "Close",
+      "moveHint": "Move it with the arrow keys. Enter to finish, Esc to cancel.",
+      "resizeHint": "Resize it with the arrow keys. Enter to finish, Esc to cancel.",
+      "cancelled": "Back where it was.",
+      "tooMany": "{max} windows are open. Close one to open another.",
+      "paused": "Paused to save memory. Tap to resume.",
+      "opened": "{title} opened.",
+      "minimized": "{title} minimized.",
+      "shown": "{title} is back.",
+      "maximized": "{title} maximized.",
+      "restored": "{title} restored.",
+      "snapLeft": "{title} fills the left half.",
+      "snapRight": "{title} fills the right half.",
+      "moved": "{title} moved.",
+      "resized": "{title} resized.",
+      "closed": "{title} closed.",
+      "fullOn": "{title} is full screen. Esc or Exit full screen brings it back.",
+      "fullOff": "{title} is back in its window.",
+      "showWin": "Show {title}",
+      "badgePreview": "Preview: nothing is saved",
+      "badgeStudent": "As a student",
+      "asStudent": "See it as a student"
+    },
+    "homeroom-projector": {
+      "work": "{name}'s work",
+      "waiting": "Waiting for {name}'s screen",
+      "live": "Live",
+      "picAlt": "{name}'s screen"
     }
   },
   "favorites": {
@@ -8143,7 +8682,7 @@
       "later": "On a phone? These cards stay here for you (only you) for 24 hours: open them again from the class's Students tab on a school computer and print, or use your phone's Share › Print › Save as PDF.",
       "again": "{count, plural, one {Login card you made today: still here to print.} other {# login cards you made today: still here to print.}}",
       "open": "Open the cards",
-      "next": "Next: assign a first lesson"
+      "next": "Next: assign a first activity"
     },
     "errors": {
       "notFound": "We couldn't find that, or you can't open it.",
@@ -10316,6 +10855,101 @@
         "p": "{topics} grammar topics from kindergarten to grade 12, in bands for grades {bands}. Each is mastered in three levels, with read-aloud cards in K-2 and Mistake Hunt proofreading rooms.",
         "alt": "Grammar Lab: the course page with its picture and the K-2 units, each with how many topics are done."
       }
+    },
+    "toolPages": {
+      "start": "Get started",
+      "more": "More teaching tools",
+      "all": "Everything Oomba Academy does for teachers",
+      "steps": "How it works",
+      "faq": "Questions teachers ask",
+      "shots": "Real screens from a demo class with made-up names.",
+      "learn": "Learn more",
+      "manip": "Math manipulatives",
+      "figures": "Figures",
+      "screen": "Class screen"
+    },
+    "manipPage": {
+      "title": "Virtual math manipulatives for the whole class",
+      "description": "Base ten blocks, fraction tiles, clocks, geoboards and more virtual math manipulatives on one board. Send it to your class and see each student's work live.",
+      "kicker": "🧮 Math manipulatives",
+      "h1": "Virtual math manipulatives your whole class can use at once",
+      "lead": "Eighteen hands-on math tools on one board, from base ten blocks and fraction circles to clocks and algebra tiles. Model on the projector, or send the board to every desk and watch each student work it out.",
+      "fh": "One board for every math model",
+      "f1h": "18 tools, ready to teach",
+      "f1p": "Rekenreks, counters, linking cubes, hundred boards, place value disks, number lines, bar models, money, coordinate grids, pattern blocks and more. Drag pieces in, group them and regroup them.",
+      "f2h": "A live room for your class",
+      "f2p": "Start with my class puts the board on every desk. Each student works in their own square, and you see every square on one screen.",
+      "f3h": "Steps, answer boxes and checking",
+      "f3p": "Break a problem into steps, add answer boxes and let students check their answers. Students see only their own work until you choose to compare.",
+      "cap": "Every student's work on one screen",
+      "s1": "Pick a tool or start with a blank board, then lay out the problem.",
+      "s2": "Show it on the projector, or start it with your class from the Hub so it reaches every desk.",
+      "s3": "Watch the squares fill in as students work, see raised hands, and save the board as a template for next time.",
+      "who": "Every teacher with an Oomba Academy account can use the Manipulatives with their classes. Drafting a board with AI is part of the Teacher plan.",
+      "q1": "Which manipulatives are included?",
+      "a1": "Rekenreks, two-color counters, linking cubes, color tiles, a hundred board, base ten blocks, place value disks, number rods, fraction circles, fraction tiles, number lines, bar models, money, algebra tiles, a coordinate grid, a geoboard, pattern blocks and a clock.",
+      "q2": "Can students copy each other in a live room?",
+      "a2": "By default each student sees only their own square. You see every square, and you can show everyone's work when the class is ready to compare.",
+      "q3": "Do students need to install anything?",
+      "a3": "No. The Manipulatives run in the browser on Chromebooks, tablets, laptops and phones, and students join with the accounts they already have in your class.",
+      "endh": "Bring math models to every desk",
+      "endp": "Create your teacher account, make a class, and open the Manipulatives from Teaching tools."
+    },
+    "figuresPage": {
+      "title": "Figures: math and science worksheets drawn to scale",
+      "description": "Make worksheets and tests from {count} kinds of figures drawn to scale: shapes, graphs, number lines, and science and economics diagrams. Answers worked out.",
+      "kicker": "📐 Figures",
+      "h1": "Worksheets and tests with figures drawn to scale",
+      "lead": "Shapes, angles, graphs, number lines, circuits and supply and demand curves: {count} kinds in all. Every answer is worked out from its figure, so you can print the worksheet or assign it to your class.",
+      "fh": "Figures for math, science and data",
+      "f1h": "Drawn to scale, every time",
+      "f1p": "Set a side, an angle or a value and the figure is drawn to match, with its answer worked out from it.",
+      "f2h": "Worksheets and tests",
+      "f2p": "Build a worksheet or a test question by question, with number or multiple choice answers, and see the print preview as you go.",
+      "f3h": "Print it or assign it",
+      "f3p": "Print a student sheet and its answer key, assign it to your class, or show it on the class screen one question at a time.",
+      "alt2": "The Figures worksheet builder with Oomba's chat: five questions added to an area and volume practice sheet, each answer worked out from its figure.",
+      "cap": "Ready to print or assign",
+      "s1": "Pick a figure from math, data, physics, chemistry, biology or economics.",
+      "s2": "Set its values and write the question. The answer is worked out for you.",
+      "s3": "Print the worksheet with its answer key, or assign it to your class.",
+      "who": "Every teacher with an Oomba Academy account can use Figures. Drafting a worksheet or a test with AI is part of the Teacher plan.",
+      "q1": "Which subjects does Figures cover?",
+      "a1": "Math, data and graphs, physics, chemistry, biology and economics: {count} kinds of figures, from triangles and number lines to circuits and supply and demand curves.",
+      "q2": "Can students answer online?",
+      "a2": "Yes. Assign a worksheet to your class and students answer on their own devices. Each answer is marked when they hand it in, and the score goes to your gradebook.",
+      "q3": "Can I print worksheets?",
+      "a3": "Yes. Every worksheet has a print preview with a student sheet and an answer key, so you can hand out paper copies.",
+      "endh": "Make your next worksheet with Figures",
+      "endp": "Create your teacher account and open Figures from Teaching tools."
+    },
+    "screenPage": {
+      "title": "Class screen: a class dashboard for your projector",
+      "description": "The Class screen is a class dashboard for your projector and your students' screens: timers, the schedule, class jobs, a name picker, check-ins and math tools.",
+      "kicker": "🖥️ Class screen",
+      "h1": "The Class screen: your class dashboard on the board",
+      "lead": "Timers, the day's schedule, class jobs, a name picker, a noise meter, quick checks and math tools, arranged your way on the projector and on each student's screen. It comes with every class.",
+      "fh": "Everything the class day needs, on one screen",
+      "f1h": "Widgets for the whole day",
+      "f1p": "A clock, a timer and stopwatch, the schedule, countdowns, an I can objective, class jobs, a mood check-in, a help queue, a noise meter and a QR code.",
+      "f2h": "Layouts for each part of the day",
+      "f2p": "Save layouts such as Morning start, Lesson, Math and Group work, and switch between them with one tap.",
+      "f3h": "On students' screens too",
+      "f3p": "Send widgets to your students' devices: the clock and the day's goal, a quick check, or a math tool they can use themselves.",
+      "alt2": "The Math layout on the class screen: fraction bars, a number line, the help queue and a timer.",
+      "cap": "One tap changes the whole screen",
+      "s1": "Open a class and choose Class screen, next to Overview and the Hub.",
+      "s2": "Add widgets, arrange them, and save the layout for that part of the day.",
+      "s3": "Put it on the projector and send widgets to students when they need them.",
+      "who": "The Class screen comes with every class on Oomba Academy, for every teacher.",
+      "q1": "What is the Class screen?",
+      "a1": "It is the class dashboard in Oomba Academy: the screen you put on the projector to run the day, with the widgets you choose. It used to be called the Dashboard.",
+      "q2": "Does it work with the Hub?",
+      "a2": "Yes. Overview, the Hub and the Class screen are three views of the same class, with the same class list in all three.",
+      "q3": "Can I show it on a projector or smart board?",
+      "a3": "Yes. Projector view fills the screen with your widgets, and it runs in any browser.",
+      "endh": "Run your class day from one screen",
+      "endp": "Create your teacher account, make a class, and open its Class screen."
     }
   },
   "learn": {
@@ -18259,6 +18893,13 @@
         "bounds": "Choose a number from {min} to {max}.",
         "sendKeep": "Choose a number from {min} to {max}: no more than the messages kept."
       }
+    },
+    "prefs": {
+      "heading": "Oomba chat",
+      "hideNames": "Hide my students' names in Oomba's answers",
+      "hideNamesHint": "On: if one of your students' full names or usernames is in an answer, Oomba shows \"a student\" instead. Off: answers show exactly what Oomba wrote. Either way, your own messages always have your students' names taken out before they go to the AI.",
+      "saved": "Saved",
+      "save": "Save"
     }
   },
   "storybook": {
@@ -18531,7 +19172,6 @@
       "brainBreak": "Brain break",
       "note": "Note to the class",
       "timer": "Timer",
-      "board": "Board tools",
       "handOutHint": "Tap an activity, then a desk, a group or Whole class. Or drag it there.",
       "comingNext": "Coming next",
       "readAny": "Read any book",
@@ -18640,7 +19280,13 @@
       "noAsk": "Your teacher isn't asking to see your screen right now.",
       "aideNotYet": "They haven't accepted the invite yet, so there's nothing to renew. You can remove the invite or make a new link.",
       "noPlanHere": "That lesson plan can't be handed out in this class.",
-      "planInClass": "This lesson plan is already in this class. Change it on the class page."
+      "planInClass": "This lesson plan is already in this class. Change it on the class page.",
+      "emptySheet": "That worksheet has no questions yet.",
+      "noBoard": "That saved board isn’t here any more, or it is for another tool.",
+      "sharePaused": "Screens are paused. Resume screens to show a student's screen.",
+      "shareAway": "Students marked Absent or At home can't be asked to show their screen.",
+      "shareNotHere": "That student isn't at their desk right now. Ask again once their desk is open.",
+      "noShareAsk": "Your teacher isn't asking to show your screen right now."
     },
     "live": "Live",
     "desk": {
@@ -19012,9 +19658,9 @@
     },
     "catalog": {
       "open": "Find activities",
-      "search": "Search activities and tools",
+      "search": "Search by name, subject or grade",
       "tools": "Teaching tools",
-      "none": "No activities match. Try another word, subject or grade.",
+      "none": "No activities match. Try a name, a subject like Math, a grade like Grade 3, or words like live, tools, my or lesson plan.",
       "found": "{count, plural, one {# activity or tool found} other {# activities and tools found}}",
       "allMine": "All my activities",
       "shared": "Shared with me",
@@ -19040,11 +19686,13 @@
       "mine": "My activities",
       "plans": "Lesson plans",
       "lessons": "Activities and lesson plans",
-      "filters": "Filters",
       "seeAll": "See all {count}",
       "fewer": "Show fewer",
       "buildLesson": "Build an activity",
-      "buildLessonText": "Make your own in the Builder"
+      "buildLessonText": "Make your own in the Builder",
+      "quiet": "Quiet games",
+      "quietTag": "Show on my screen",
+      "quietKind": "Noise meter"
     },
     "studentDraw": {
       "savedOn": "Students can draw on the room",
@@ -19070,7 +19718,33 @@
     },
     "rail": "Hub panels",
     "closePanel": "Close panel",
-    "dock": "Class controls"
+    "dock": "Class controls",
+    "files": {
+      "err": {
+        "notFound": "That file isn't here.",
+        "empty": "That file is empty.",
+        "tooBig": "That file is too big. Files can be up to 10 MB.",
+        "badType": "That kind of file can't open in the Hub. You can open PDFs, pictures (PNG, JPEG, GIF, WebP) and Word files (.docx).",
+        "oldOffice": "That's an older Office file. Open it in Word or PowerPoint and save it as a PDF (File, Save as, PDF), then drop the PDF here.",
+        "pptx": "Save it as PDF in PowerPoint (File → Save as → PDF), then drop it here. Every slide keeps its look.",
+        "macro": "That file has macros, so it can't open here. Save it as a PDF (File, Save as, PDF) and drop the PDF here.",
+        "tooMany": "My library is full. Remove a file you no longer need, then try again.",
+        "keynote": "Save it as PDF in Keynote (File → Export To → PDF), then drop it here. Every slide keeps its look.",
+        "odf": "Save it as PDF first (File → Export as PDF in LibreOffice), then drop it here.",
+        "boardFull": "The board has as many files as it can hold. Take one off first."
+      },
+      "upload": "Upload from your computer",
+      "uploadHint": "Or drop a file on the Hub: PDFs, pictures and Word files open here.",
+      "kind": {
+        "pdf": "PDF",
+        "image": "Picture",
+        "docx": "Word file"
+      }
+    },
+    "quiet": {
+      "lead": "Opens on this screen. It hears only how loud the room is, after you tap Start in it. Nothing is recorded.",
+      "back": "Back"
+    }
   },
   "flash": {
     "results": {
@@ -19487,6 +20161,11 @@
         "name": "Live activity questions",
         "desc": "Question sets for the live activities you start in the Hub. Make your own, or let Oomba draft them from your notes.",
         "go": "My question sets"
+      },
+      "readingFluency": {
+        "name": "Reading fluency",
+        "desc": "A student reads a passage aloud. Get words correct per minute, accuracy and an estimated reading level.",
+        "go": "Run a reading"
       }
     },
     "recent": {
@@ -19622,5 +20301,50 @@
     "favoritesSub": "Activities you loved",
     "myClass": "My class",
     "settingsSub": "Chat, language, colors, password"
+  },
+  "fluency": {
+    "title": "Reading fluency",
+    "lead": "A student reads a passage aloud, from the screen or a printed copy. You get words correct per minute, accuracy and an estimated reading level.",
+    "loading": "Loading…",
+    "noScript": "Reading fluency needs JavaScript turned on.",
+    "scale": {
+      "label": "Reading level scale",
+      "fp": "Guided Reading (F&P)",
+      "lexile": "Lexile",
+      "atos": "ATOS",
+      "dra": "DRA",
+      "estimate": "All levels are estimates."
+    },
+    "errors": {
+      "notFound": "That wasn't found.",
+      "notStudent": "That student isn't in this class.",
+      "noPassage": "That passage wasn't found.",
+      "badTime": "The reading's time doesn't look right. Try again.",
+      "emptyText": "The passage has no words in it.",
+      "tooLong": "That passage is too long (2,000 words at most).",
+      "usedText": "Students have read this passage, so its text can't change. Save it as a new passage instead.",
+      "badScale": "Pick a scale from the list.",
+      "tooMany": "Too many at once. Try again later.",
+      "noTranscript": "Oomba couldn't hear the reading. Check the microphone and try again."
+    },
+    "chart": {
+      "wcpm": "Words correct per minute",
+      "accuracy": "Accuracy",
+      "summary": "{count, plural, one {# reading} other {# readings}}, latest {last}",
+      "wcpmAria": "Words correct per minute over {count, plural, one {# reading} other {# readings}}, latest {last}",
+      "accuracyAria": "Accuracy over {count, plural, one {# reading} other {# readings}}, latest {last}",
+      "table": "Show as a table",
+      "when": "Date"
+    },
+    "student": {
+      "title": "Reading fluency",
+      "latest": "Latest reading ({date}): {wcpm} words correct per minute, {accuracy}% accuracy.",
+      "level": "Estimated level ({scale}): {level}.",
+      "none": "No readings yet.",
+      "run": "Run a reading",
+      "levelAtLeast": "Estimated level ({scale}): at least {level} (not tested above yet).",
+      "levelRange": "Estimated level ({scale}): between {from} and {to}.",
+      "levelBelow": "Estimated level ({scale}): below {level} (not tested below yet)."
+    }
   }
 }

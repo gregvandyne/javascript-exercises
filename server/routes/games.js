@@ -19,7 +19,8 @@ import { q, uid, now, audit } from '../db.js';
 import { alert as adminAlert } from '../services/admin-alerts.js';
 import { config } from '../config.js';
 import { tEn, tFor, normalizeCode, localeInfo, keepLang } from '../i18n/index.js';
-import { fileFor } from '../services/shots.js';
+import { keyFor as shotKey } from '../services/shots.js';
+import * as blob from '../services/blobstore.js';
 import * as progress from '../services/progress.js';
 import * as L from '../services/lessons.js';
 import * as PS from '../services/proof-steps.js';
@@ -56,8 +57,9 @@ import * as ttsGames from '../services/tts-games.js';
 import { courseOfSlug } from '../services/course-catalog.js';
 import * as focus from '../services/game-focus.js';
 import * as courses from '../services/courses.js';
-import { isStaff } from '../services/schools.js';
+import { isStaff, isStudentViewer } from '../services/schools.js';
 import { micGame, MIC_POLICY } from '../services/mic-games.js';
+import { hubPreviewMode } from '../services/hub-preview.js';
 import { fenceLets } from './family.js';
 import * as GLAB from '../services/grammar-lab.js';
 import { mayOpenGrammarLab, reachOf, unitInReach } from '../services/grammar-lab-access.js';
@@ -364,7 +366,16 @@ router.get('/play/:slug', (req, res) => {
       const st = p && p.topics.includes(tp.id) && unitInReach(reach, p.id) ? GLAB.unitStates(u, p, reach).find(x => x.topic.id === tp.id) : null;
       return st && st.room && st.room.open ? { topic: tp.id, unit: p.id, back: `/courses/grammar-lab/${p.band}/${p.id}#gl-topic-${tp.id}`, title: tp.title } : null;
     })() : null;
-  const token = signToken({ v: versionId, g: g.id, u: u ? u.id : null, l: req.locale, ...(inMatch ? { m: inMatch.id } : {}), ...(o ? { o } : {}), ...(lesson && lesson.proof ? { pf: [lesson.cl, lesson.step] } : {}), ...(glRoom ? { gr: [glRoom.topic, glRoom.unit] } : {}), ...(frame && frame.support ? { sp: frame.support } : {}) }, 15 * 60);
+  // The student path (BRB.asStudent; docs/decisions.md "Games: a student never gets the teacher path (1 Dec 2026)"): a
+  // game opened from a student's lesson step (an assignment, or a Hub handout on their desk), or inside Homeroom (?in=hr)
+  // by anyone who is not a teacher or a grown-up, skips its "Who's playing?" chooser for the student's own screen. A
+  // signed-in student gets it everywhere (the frame checks that itself); a teacher previewing keeps the chooser.
+  // A teacher trying it in a Hub window (services/hub-preview.js, HUB_WINDOWS): 'preview' (their own path) or 'student'
+  // (As a student: the student's path, as the Studio's tok.st); either way nothing is saved (the token's hp, page-data
+  // canSave, and the server refuses the page's writes). null for everyone else and every other link.
+  const hubPv = hubPreviewMode(req.query, u, { lesson, inMatch });
+  const asStudent = !!lesson || hubPv === 'student' || (req.query.in === 'hr' && !!u && !u.is_guest && !isStaff(u) && !isGrownup(u));
+  const token = signToken({ v: versionId, g: g.id, u: u ? u.id : null, l: req.locale, ...(asStudent ? { as: 1 } : {}), ...(hubPv ? { hp: 1 } : {}), ...(hubPv === 'student' ? { st: 1 } : {}), ...(inMatch ? { m: inMatch.id } : {}), ...(o ? { o } : {}), ...(lesson && lesson.proof ? { pf: [lesson.cl, lesson.step] } : {}), ...(glRoom ? { gr: [glRoom.topic, glRoom.unit] } : {}), ...(frame && frame.support ? { sp: frame.support } : {}) }, 15 * 60);
   // An art style the page asks for (?style=cartoon): it goes on to the frame as the Oomba Kit's ?okStyle=, and a game that
   // offers that style (Oomba.three's styles) draws it; every other game ignores it. Only the known style names pass.
   const frameQ = FRAME_STYLES.includes(String(req.query.style || '')) ? `?okStyle=${req.query.style}` : '';
@@ -408,7 +419,7 @@ router.get('/play/:slug', (req, res) => {
     <div class="stage-load" id="stage-load" role="status"><span class="stage-spin" aria-hidden="true"></span><span class="stage-load-t" dir="auto">${t('play.loading', { title: g.title })}</span></div>
   </div>
   <div class="orient-hint ${g.orientation === 'landscape' ? 'show' : ''}" id="orient" role="dialog" aria-labelledby="orient-h" aria-describedby="orient-p"><div><div class="emo">${ico('📱', { size: 56 })}</div><h2 id="orient-h">${t('play.turn.heading')}</h2><p id="orient-p">${t('play.turn.text')}</p><button class="btn" type="button" id="orient-ok">${t('play.turn.ok')}</button></div></div>
-  ${jsonData('page-data', { gameId: g.id, slug: g.slug, title: g.title, signedIn: !!u, myStars: games.userRating(g.id, u && u.id), canSave: !!u, lesson, match: inMatch, polls: !!(u && pollGame(g)), online: !!(u && onlineGame(u, g.id)), ...(cstep ? { cstep: { course: asked.slug, step: cstep.key } } : {}), ...((cstep || lesson || glRoom) ? { backHref, backLabel } : {}), ...(glRoom ? { glRoom: { topic: glRoom.topic, unit: glRoom.unit } } : {}), ...(ttsData ? { tts: ttsData } : {}), ...(mic ? { mic: true } : {}), ...(printGame(g) || canvasPrintVersion(g, u, null) ? { print: true } : {}), ...(frame && frame.data ? frame.data : {}), ...(embed ? { embed: 'hr' } : {}), ...(hostLiveMode(u, g) ? { hostLive: hostLiveMode(u, g) } : {}) })}`;
+  ${jsonData('page-data', { gameId: g.id, slug: g.slug, title: g.title, signedIn: !!u, myStars: games.userRating(g.id, u && u.id), canSave: !!u && !hubPv, ...(hubPv ? { hubPreview: hubPv } : {}), lesson, match: inMatch, polls: !!(u && pollGame(g)), online: !!(u && onlineGame(u, g.id)), ...(cstep ? { cstep: { course: asked.slug, step: cstep.key } } : {}), ...((cstep || lesson || glRoom) ? { backHref, backLabel } : {}), ...(glRoom ? { glRoom: { topic: glRoom.topic, unit: glRoom.unit } } : {}), ...(ttsData ? { tts: ttsData } : {}), ...(mic ? { mic: true } : {}), ...(printGame(g) || canvasPrintVersion(g, u, null) ? { print: true } : {}), ...(frame && frame.data ? frame.data : {}), ...(embed ? { embed: 'hr' } : {}), ...(hostLiveMode(u, g) ? { hostLive: hostLiveMode(u, g) } : {}) })}`;
   // (keyboard: Doodle Hoot's guess box; an on-screen keyboard shrinks the page, so the box and the drawing stay in view)
   // (a Grammar Lab room is a lesson screen: its chrome follows the site's theme, as the rest of the lesson does, instead of
   // the games' Ink frame in both themes, which flipped a light lesson to black and back)
@@ -419,20 +430,20 @@ router.get('/play/:slug', (req, res) => {
 // The token also carries the player's language (l), which games read as BRB.user.lang / BRB.user.dir.
 // A Studio game's cover picture. Players get the live version's picture of a game they may open; the builder (and
 // admins) can also see their drafts'. Anything else is a 404, so unreviewed pictures never leak.
-router.get('/shots/:file', (req, res) => {
+router.get('/shots/:file', async (req, res) => {
   const m = /^([A-Za-z0-9_-]{4,40})\.jpg$/.exec(req.params.file);
   const v = m && games.getVersion(m[1]);
   const g = v && v.shot_at && games.getGame(v.game_id);
   if (!g) return res.status(404).end();
   const live = g.published_version_id === v.id && games.canView(req.user, g);
   if (!live && !games.canEdit(req.user, g)) return res.status(404).end();
-  const file = fileFor(v.id);
-  if (!fs.existsSync(file)) return res.status(404).end();
+  if (!(await blob.exists(shotKey(v.id)))) return res.status(404).end();
   const open = live && games.openToAll(g) && g.status === 'published' && !g.hidden_reason;
   res.set({ 'Cache-Control': open ? 'public, max-age=604800, immutable' : 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
-  // dotfiles: 'allow': the path is ours (the data folder and the version's id). Without it a data folder under a hidden
-  // folder (a checkout in ~/.something) turns every picture into a 404 thrown as a server error.
-  res.type('jpg').sendFile(file, { dotfiles: 'allow' });
+  // services/blobstore.js. On the disk it sends with dotfiles: 'allow': the path is ours (the data folder and the
+  // version's id). Without it a data folder under a hidden folder (a checkout in ~/.something) turns every picture
+  // into a 404 thrown as a server error.
+  if (!(await blob.send(res.type('jpg'), shotKey(v.id)))) res.status(404).end();
 });
 
 router.get('/frame/:token', (req, res) => {
@@ -442,6 +453,8 @@ router.get('/frame/:token', (req, res) => {
   const v = games.getVersion(tok.v); const g = v && games.getGame(v.game_id);
   if (!v || !g || g.id !== tok.g) return sendFrameText(res, 404, t('errors.api.notFound'));
   const preview = !!tok.p;
+  // A teacher's try-out in a Hub window (tok.hp, services/hub-preview.js): everything as usual except that nothing saves.
+  const noSave = preview || !!tok.hp;
   // Bind the token to the viewer so a leaked frame URL is useless to anyone else: the sandboxed iframe is same-site, so
   // the SameSite=Lax session cookie rides along and req.user is the minter (guest-play sets its cookie before the frame loads).
   // Only when the page loads the frame: a reload the frame starts itself has no cookie, so the SDK's "Try again" asks the page.
@@ -460,8 +473,8 @@ router.get('/frame/:token', (req, res) => {
     game: { id: g.id, title: g.title, url: `${requestOrigin(req)}/play/${g.slug}` },
     // The site theme for games that follow it (Oomba Kit games); 'system' is left out so the device decides.
     ...(req.theme === 'light' || req.theme === 'dark' ? { theme: req.theme } : {}),
-    save: u && !preview ? games.getSave(g.id, u.id) : {},
-    canSave: !!u && !preview,
+    save: u && !noSave ? games.getSave(g.id, u.id) : {},
+    canSave: !!u && !noSave,
     preview,
     // Typing Zoo: what the student's teacher asks to unlock each next lesson (BRB.classRules: { acc, wpm }; services/typing.js
     // rulesFor, the strictest among their classes), for a signed-in student only, never a preview.
@@ -475,10 +488,15 @@ router.get('/frame/:token', (req, res) => {
     ...(setFor(g, unpackParams(tok.o).chapter, u, kind)),
     // Saving a set and looking up a class code (BRB.canSaveSet / BRB.canFindSet): false only where the grown-up fence
     // (routes/family.js) refuses that call, so the game hides what would fail; absent means the game may offer it.
-    ...setRights(g, u, kind),
+    ...setRights(g, u, kind), ...(tok.hp ? { setSave: false } : {}),
     // A teacher (school staff) in a set game may assign what they made to a class (BRB.canAssign / BRB.assign: the page
     // opens /teach/assign with it, where "Also post to Google Classroom" is offered for a linked class).
-    ...(!preview && setGame(g) && isSchoolStaff(u) ? { canAssign: true } : {}),
+    ...(!noSave && setGame(g) && isSchoolStaff(u) ? { canAssign: true } : {}),
+    // The student path (BRB.asStudent): a game with a "Who's playing? I'm a student / I'm a teacher" chooser (Arithmetic
+    // Lab, Algebra Builder, Time Master) goes straight to the student's screen and never offers the teacher's Set up: a
+    // signed-in student anywhere, any viewer of a lesson step or a Homeroom handout (the token's as), the Studio's "As a
+    // student". A guest, a signed-out player, a teacher previewing and a family grown-up keep the chooser.
+    ...(tok.as || tok.st || (!preview && isStudentViewer(u)) ? { asStudent: true } : {}),
     // "My worksheets" (BRB.canListSets / BRB.mySets): school staff and the platform admin get their own saved sets in a
     // set game, to open again, print, share, copy, rename and delete. Never a student, a child, a guest or a family
     // grown-up (the fence keeps them to playing), never in a preview. A Builder classroom activity that keeps
@@ -581,7 +599,7 @@ const setKind = g => (setGame(g) ? g.slug : canvasSetVersion(g) ? gameSets.CANVA
  *  "Make your own" (makeGame) by grown-ups who may host only, as its builder is theirs (BRB.canMake). */
 function setRights(g, u, kind = setKind(g)) {
   if (!kind) return {};
-  const save = fenceLets(u, 'POST', `/api/games/${g.id}/sets`) && (kind !== gameSets.CANVAS_KIND || (!!u && !u.is_guest && isStaff(u))) && (!makeGame(g) || mayMake(u) || selfMake(u, g));
+  const save = fenceLets(u, 'POST', `/api/games/${g.id}/sets`) && (kind !== gameSets.CANVAS_KIND || (!!u && !u.is_guest && isStaff(u))) && (!makeGame(g) || mayMake(u) || selfMake(u, g)) && !studentRefused(g, u);
   return { ...(save ? {} : { setSave: false }), ...(fenceLets(u, 'GET', `/api/games/${g.id}/sets/code`) ? {} : { setFind: false }) };
 }
 /** INIT.set for a link's chapter. kind: the frame's (a classroom activity's worksheet opens only in its published
@@ -621,6 +639,9 @@ router.post('/api/games/:id/sets', requireUser, rateLimit('game-sets', 60, 60e3)
   // Flashcards: students and children too (selfMake), their own sets only, at most FLASH.ownSets of them; every word
   // through the site's text filter in cleanFlashItems, as a teacher's (rude words, personal details, links).
   if (makeGame(g) && !mayMake(req.user) && !selfMake(req.user, g)) return res.status(403).json({ error: req.t('errors.api.badRequest'), code: 'notAllowed' });
+  // Arithmetic Lab, Algebra Builder, Time Master: making a set is the teacher's path, never a student's (they open one
+  // by its code or link, and practise alone in the game).
+  if (studentRefused(g, req.user)) return res.status(403).json({ error: req.t('errors.api.badRequest'), code: 'notAllowed' });
   const own = cardsGame(g) && !mayMake(req.user);
   const b = req.body || {}, id = b.id === undefined || b.id === null ? null : String(b.id);
   if (id !== null && !gameSets.SET_ID.test(id)) return res.status(400).json({ error: req.t('errors.api.badRequest') });
@@ -638,6 +659,7 @@ function mySetsGame(req, res) {
   const kind = setKind(g);
   if (!kind) { res.status(404).json({ error: req.t('game.api.notFound') }); return null; }
   if (req.user.is_guest) { res.status(403).json({ error: req.t('errors.api.badRequest'), code: 'guest' }); return null; }
+  if (studentRefused(g, req.user)) { res.status(403).json({ error: req.t('errors.api.badRequest'), code: 'notAllowed' }); return null; }
   return { ...g, kind };
 }
 const setIdOf = (req, res) => {
@@ -688,6 +710,10 @@ const MAKE_GAMES = new Set(['crossword', 'word-hunt', 'atlas-quest', 'typing-zoo
 /** Flashcards: a teacher's term and definition cards (docs/decisions.md "Flashcards"). */
 const cardsGame = g => setGame(g) && g.slug === 'flashcards';
 const makeGame = g => setGame(g) && MAKE_GAMES.has(g.slug);
+/** The set games with a "Who's playing?" chooser whose teacher path makes the sets (BRB.asStudent): a student only ever
+ *  plays them (a link, a class code, practising alone), so saving or managing a set there is refused for a student. */
+export const CHOOSER_GAMES = new Set(['arithmetic-lab', 'algebra-builder', 'time-master']);
+const studentRefused = (g, u) => setGame(g) && CHOOSER_GAMES.has(g.slug) && isStudentViewer(u);
 const mayMake = u => !!u && liveCanHost(u);
 /** Flashcards: anyone signed in who is not a guest makes their own sets (students and children: private, no AI, no
  *  pictures; docs/decisions.md "Flashcards: students make sets"). */

@@ -55,6 +55,139 @@ export function withoutClaims(text) {
   return { text: kept.join(' ').trim(), cut: kept.length !== parts.length };
 }
 
+// ---------------------------------------------------------------- the app's lead lines said once
+// A lead line (companion.js lead(): an empty class, nothing assigned yet, one point at a time, an activity turned off)
+// is the app's own translated words, shown before Oomba's answer. Oomba was told not to say it again but sometimes did
+// ("4B Math has no students yet, ... This class has no students yet, so there's no progress to show"): the answer's
+// sentence that only says the lead's fact again is taken out. Conservative: only a sentence that states the same fact,
+// in the answer's language or English, and adds nothing (no step, link, list item, question, "once"/"when", invite,
+// ask...).
+// The lead itself always stays; an answer with no lead is never touched (docs/decisions.md "Chat: the app's lead line
+// said once (1 Dec 2026)").
+const W = (...w) => new RegExp(`(?<![\\p{L}\\p{N}])(?:${w.join('|')})(?![\\p{L}\\p{N}])`, 'iu');
+const R = (...w) => new RegExp(`(?:${w.join('|')})`, 'iu');
+/** Per language: the facts each lead kind states, and words that mean a sentence says something new. */
+const RESTATE = {
+  en: {
+    empty: W('no (?:students|pupils|kids|learners)', '(?:doesn.?t|does not|hasn.?t|has not|don.?t) (?:have |got )?any (?:students|pupils)', 'without any (?:students|pupils)', 'empty class', 'class is empty'),
+    noWork: W('nothing(?:.s| is| has been| has| was)? (?:been )?(?:assigned|set)', 'no (?:work|assignments?|activities|lessons?|homework) (?:assigned|set|yet)', 'n.?t (?:been )?assigned anything', 'not (?:been )?assigned anything'),
+    count: W('one (?:point )?at a time', 'one point per', 'only one point'),
+    off: W('turned off', 'switched off', 'is off', 'isn.?t available', 'is not available', 'unavailable', 'disabled'),
+    news: W('once', 'when', 'after', 'until', 'add\\w*', 'invite\\w*', 'open\\w*', 'tap\\w*', 'click\\w*', 'go to', 'ask\\w*', 'share\\w*', 'join\\w*', 'code', 'try\\w*', 'want', 'would you', 'let.s', 'start\\w*', 'pick', 'choose', 'similar', 'instead', 'closest', 'alternative', 'gave', 'given to', 'sent', 'student [a-z]'),
+  },
+  de: {
+    empty: W('keine (?:Schüler(?:innen)?|Kinder|Lernenden)', 'noch niemand'),
+    noWork: W('(?:noch )?nichts zugewiesen', 'keine Aufgaben', 'nichts aufgegeben'),
+    count: W('einzeln', 'eins nach dem anderen', 'nur (?:einen|1) Punkt'),
+    off: W('ausgeschaltet', 'deaktiviert', 'nicht verfügbar'),
+    news: W('sobald', 'wenn', 'nachdem', 'füge\\p{L}*', 'hinzu\\p{L}*', 'öffne\\p{L}*', 'tippe\\p{L}*', 'klicke\\p{L}*', 'lade\\p{L}*', 'einlad\\p{L}*', 'frag\\p{L}*', 'Code', 'probier\\p{L}*', 'möchtest', 'ähnlich\\p{L}*', 'stattdessen'),
+  },
+  es: {
+    empty: W('(?:no|sin|ningún|ningun) (?:tiene |hay )?(?:todavía |aún |ningún )?(?:estudiantes?|alumnos?)', 'todavía no tiene (?:estudiantes|alumnos)', 'aún no tiene (?:estudiantes|alumnos)'),
+    noWork: W('nada asignado', 'no (?:hay|tiene) (?:tareas|asignaciones)', 'sin asignaciones', 'no (?:has|se ha) asignado nada'),
+    count: W('de uno en uno', 'uno a la vez', 'uno por uno'),
+    off: W('desactivad[oa]', 'no está disponible'),
+    news: W('cuando', 'una vez', 'después', 'añad\\p{L}*', 'agreg\\p{L}*', 'abr\\p{L}*', 'toca\\p{L}*', 'haz clic', 'invit\\p{L}*', 'pregunt\\p{L}*', 'código', 'prueba\\p{L}*', 'quieres', 'similar\\p{L}*', 'en su lugar'),
+  },
+  fr: {
+    empty: W('(?:pas|plus) (?:encore )?d.(?:élèves|étudiants)', 'aucun (?:élève|étudiant)', 'sans élèves'),
+    noWork: W('rien (?:n.(?:est|a été) )?(?:encore )?(?:donné|assigné|attribué)', 'aucun devoir', 'aucune activité (?:donnée|assignée)', 'pas encore (?:donné|assigné) de'),
+    count: W('un par un', 'un à la fois', 'un seul point'),
+    off: W('désactivée?', 'pas disponible'),
+    news: W('dès que', 'une fois', 'quand', 'lorsque', 'après', 'ajout\\p{L}*', 'ouvr\\p{L}*', 'touche\\p{L}*', 'clique\\p{L}*', 'invit\\p{L}*', 'demand\\p{L}*', 'code', 'essa\\p{L}*', 'veux', 'similaire\\p{L}*', 'plutôt'),
+  },
+  it: {
+    empty: W('non ha (?:ancora )?(?:studenti|alunni)', 'nessun(?:o)? (?:studente|alunno)', 'senza (?:studenti|alunni)', 'non ci sono (?:ancora )?(?:studenti|alunni)'),
+    noWork: W('(?:niente|nulla) (?:di )?assegnato', 'nessun compito', 'nessuna attività assegnata', 'non (?:hai|è stato) (?:ancora )?assegnato'),
+    count: W('uno alla volta', 'uno per volta'),
+    off: W('disattivat[oa]', 'non è disponibile'),
+    news: W('quando', 'una volta', 'dopo', 'aggiung\\p{L}*', 'apri\\p{L}*', 'tocca\\p{L}*', 'clicca\\p{L}*', 'invit\\p{L}*', 'chiedi\\p{L}*', 'codice', 'prova\\p{L}*', 'vuoi', 'simil\\p{L}*', 'invece'),
+  },
+  pt: {
+    empty: W('(?:ainda )?não (?:tem|há) (?:nenhum )?(?:alunos?|estudantes?)', 'sem (?:alunos|estudantes)', 'nenhum (?:aluno|estudante)'),
+    noWork: W('nada (?:foi )?atribuído', 'nenhuma (?:tarefa|atividade) atribuída', 'ainda não (?:atribuiu|foi atribuído)'),
+    count: W('um de cada vez', 'um por vez'),
+    off: W('desativad[oa]', 'não está disponível'),
+    news: W('quando', 'assim que', 'depois', 'adicion\\p{L}*', 'abr\\p{L}*', 'toque\\p{L}*', 'clique\\p{L}*', 'convid\\p{L}*', 'pergunt\\p{L}*', 'código', 'experimente', 'quer', 'parecid\\p{L}*', 'semelhante\\p{L}*', 'em vez'),
+  },
+  nl: {
+    empty: W('geen (?:leerlingen|studenten|kinderen)'),
+    noWork: W('(?:nog )?niets toegewezen', 'geen opdrachten'),
+    count: W('één voor één', 'een voor een', 'één tegelijk'),
+    off: W('staat (?:nu )?uit', 'uitgeschakeld', 'niet beschikbaar'),
+    news: W('zodra', 'wanneer', 'nadat', 'voeg\\p{L}*', 'toevoeg\\p{L}*', 'open\\p{L}*', 'tik\\p{L}*', 'klik\\p{L}*', 'nodig\\p{L}*', 'vraag\\p{L}*', 'code', 'probeer\\p{L}*', 'wil je', 'vergelijkbare?', 'in plaats'),
+  },
+  ru: {
+    empty: R('нет (?:ни одного )?(?:учеников|ученика|учащихся|студентов)'),
+    noWork: R('ничего не (?:выдано|задано|назначено)', 'нет заданий'),
+    count: R('по одному'),
+    off: R('выключен', 'отключен', 'недоступн'),
+    news: R('когда', 'как только', 'после', 'добав', 'открой', 'откройте', 'нажм', 'пригла', 'спрос', 'код', 'попроб', 'хотите', 'похож', 'вместо'),
+  },
+  ar: {
+    empty: R('لا يوجد (?:فيه |فيها )?طلاب', 'ليس (?:فيه|فيها|لديه|لديها) (?:أي )?طلاب', 'لا طلاب'),
+    noWork: R('لم يُسند', 'لم يسند', 'لا توجد مهام', 'لا مهام'),
+    count: R('واحدة في كل مرة', 'واحدة تلو الأخرى'),
+    off: R('متوقف', 'معطل', 'غير متاح'),
+    news: R('عندما', 'بعد', 'أضف', 'إضافة', 'افتح', 'اضغط', 'ادع', 'اسأل', 'رمز', 'جرّب', 'جرب', 'مشابه', 'بدلا'),
+  },
+  he: {
+    empty: R('אין (?:עדיין |בה |בו )?תלמידים'),
+    noWork: R('לא הוקצ', 'אין משימות'),
+    count: R('אחת בכל פעם', 'אחת אחרי השנייה'),
+    off: R('כבויה', 'כבוי', 'לא זמינ'),
+    news: R('אחרי', 'הוסיפו', 'הוסף', 'להוסיף', 'פתחו', 'פתח', 'הקישו', 'לחצו', 'הזמינו', 'שאלו', 'קוד', 'נסו', 'דומה', 'במקום'),
+  },
+  ja: {
+    empty: R('生徒(?:が|は)(?:まだ)?(?:一人も)?(?:いない|いません)'),
+    noWork: R('何も(?:出して|割り当てて)(?:い)?(?:ない|ません)', '課題(?:が|は)(?:ない|ありません)'),
+    count: R('1つずつ', '一つずつ', 'ひとつずつ'),
+    off: R('オフ', '利用できません'),
+    news: R('したら', 'すると', '追加', '開いて', 'タップ', 'クリック', '招待', '聞いて', 'コード', '試して', '似た', '代わり'),
+  },
+  'zh-Hant': {
+    empty: R('(?:還|尚)?沒有(?:任何)?學生', '尚無學生'),
+    noWork: R('(?:還|尚)?(?:沒有|未)指派', '沒有作業'),
+    count: R('一次(?:只)?(?:給)?一點'),
+    off: R('關閉', '無法使用'),
+    news: R('之後', '一旦', '加入', '新增', '打開', '點選', '點擊', '邀請', '問我', '代碼', '試試', '類似', '改用'),
+  },
+};
+const LINKISH = /https?:|\]\(|<a\s|`|\/[a-z]/i;
+const LIST_LINE = /^\s*(?:\d+[.)]|[-*•])\s/;
+const restateOf = lang => [RESTATE[lang] || RESTATE[String(lang || '').split('-')[0]], RESTATE.en].filter((x, i, a) => x && a.indexOf(x) === i);
+/** Does this one sentence only say again what the lead of this kind said? */
+export function restatesLead(sentence, lead, lang) {
+  const s = String(sentence || '').trim();
+  // A question asks something rather than stating the fact: kept.
+  if (!s || s.length > 220 || /[?？؟]$/.test(s) || LINKISH.test(s) || LIST_LINE.test(s)) return false;
+  const kind = String(lead && lead.kind || '');
+  const key = kind.startsWith('off:') ? 'off' : kind;
+  const sets = restateOf(lang);
+  if (sets.some(p => p.news.test(s))) return false;
+  if (key === 'off' && !(lead.title && fold(s).includes(fold(lead.title)))) return false;
+  return sets.some(p => p[key] && p[key].test(s));
+}
+/** The answer without its sentences that restate a lead line shown in the same reply (lead: [{ kind, text, title? }]).
+ *  Lines, list items and links are kept as they are; with no lead the text comes back unchanged. */
+export function withoutRestated(text, leads, lang) {
+  const src = String(text || '');
+  const shown = (leads || []).filter(x => x && x.kind);
+  if (!shown.length || !src.trim()) return src;
+  let cut = false;
+  const orig = src.split('\n');
+  const lines = orig.map(line => {
+    if (LIST_LINE.test(line)) return line;
+    const parts = line.match(/.+?(?:[.!?]+(?=\s|$)|[。！？؟]+|$)\s*/gsu) || [line];
+    const kept = parts.filter(p => !shown.some(l => restatesLead(p, l, lang)));
+    if (kept.length === parts.length) return line;
+    cut = true;
+    return kept.join('').replace(/\s+$/, '');
+  });
+  if (!cut) return src;
+  return lines.filter((l, i) => l.trim() || !orig[i].trim()).join('\n').replace(/\n{3,}/g, '\n\n').trim();
+}
+
 // ---------------------------------------------------------------- Manipulatives: makeBoard
 export const BOARD_TOOL_LIST = MANIP_TOOLS.map(x => x.slug);
 /** What one item is on each tool (for the tool's description): "slug: what one item shows". */

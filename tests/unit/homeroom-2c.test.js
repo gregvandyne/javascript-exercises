@@ -153,6 +153,8 @@ test('the overview on Progress: Homeroom teachers of the class only; the gradebo
   // the rows in alphabetical order on the page too
   const at = n => pg.text.indexOf(`>${n}</a></th>`);
   assert.ok(at('Ava Stone') > 0 && at('Ava Stone') < at('ben Hill') && at('ben Hill') < at('Mia Lopez') && at('Mia Lopez') < at('Zoe Young'));
+  // A student the handout was not given to reads "Not assigned" in the cell itself, never a lone dot (audit finding 13).
+  assert.match(pg.text, /<span class="hv-cell na">Not assigned<\/span>/);
   // Another class's teacher can't see this class at all; a teacher without Homeroom keeps today's Progress page.
   assert.equal((await as(other)(`/class/${cls.id}/progress`)).status, 404);
   const pp = await as(plain)(`/class/${plainCls.id}/progress`);

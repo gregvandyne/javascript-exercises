@@ -72,11 +72,12 @@ export function record(u, clId, stepId, cards) {
 
 /** The teacher's view of one step: each student's counts (in the order given) and the cards missed most.
  *  cells: step_progress rows (or null) in roster order. -> { n, rows: [{ mastered, learning, missed, fresh, pct, started }],
- *  cards: [{ i, term, def, pic, misses, students, mastered }] sorted by misses (most first), totals } */
+ *  cards: [{ i, term, def, misses, students, mastered }] sorted by misses (most first), totals } */
 export function summary(set, cells) {
   const cards = set.items[0].c, n = cards.length;
-  // pic: the card's emoji (one of our pictures, 'img:<id>', is left out of this list)
-  const per = cards.map((c, i) => ({ i, term: c[0], def: c[1], pic: c[2] && !String(c[2]).startsWith('img:') ? c[2] : '', misses: 0, students: 0, mastered: 0 }));
+  // words only: no picture in this list, and never an emoji an old set still holds (docs/decisions.md "Flashcards: sight
+  // words from current research (2 Dec 2026)")
+  const per = cards.map((c, i) => ({ i, term: c[0], def: c[1], misses: 0, students: 0, mastered: 0 }));
   const rows = cells.map(x => {
     if (!x || !x.marks) return { mastered: 0, learning: 0, missed: 0, fresh: n, pct: 0, started: !!x };
     const m = readMarks(x.marks, n);

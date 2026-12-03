@@ -19,8 +19,8 @@
 //   and the screen on kids' own messages are the first guard.
 import { config } from '../config.js';
 import { q, uid, today } from '../db.js';
-import { personalInfo, normalizeText } from '../services/textfilter.js';
-import { prefilter, mockClassify, webClassify } from './screen.js';
+import { personalInfo, normalizeText, hasProfanity } from '../services/textfilter.js';
+import { prefilter, mockClassify, webClassify, views } from './screen.js';
 import { log } from '../services/log.js';
 import { register } from '../services/jobs.js';
 
@@ -197,18 +197,36 @@ export function personalDetail(text) {
   return PD_EMAIL.test(t) || PD_PHONE.some(re => re.test(t)) || PD_ADDRESS.test(t) || PD_HANDLE.test(t);
 }
 /**
- * The Oomba chat's own reply to a teacher (services/companion.js), checked before it is shown. textOk above is for the
- * Builder's chat after a web search, where "type their name" is a game asking players for personal details and any site
- * name is suspect; the chat answers teachers about Oomba's own pages, so "students type the class code", "type their
- * real name for your class list" or a class code like 3JAT59 are ordinary help there (the recheck on staging f4e39a2:
- * every "How do students join with a class code?" was held back). Its links are already stripped or neutralised (only
- * the teacher's own pages a tool gave stay, as markdown links) and students' names, emails, phone numbers and links
- * scrubbed (cleanText). Still held back: anything unsafe or rude (UNSAFE_RULES), and a real personal detail.
+ * The Oomba chat's own reply to a teacher (services/companion.js), checked before it is shown. The chat answers like a
+ * normal chat (docs/decisions.md "Oomba chat answers like a normal chat (1 Dec)"): the teacher's own students' names are
+ * the scrubber's (taken out of what the AI gets, and out of its reply, which says "a student" where one was), and this
+ * check holds an answer back only for content that is really unsafe: rude words and slurs, sexual content, telling
+ * someone to hurt themselves, abuse of a group, or the AI's instructions leaking. It is NOT the Builder's screen for
+ * children's game ideas (textOk, mockClassify's topic words; the 1 Dec cause: "Tell me about Abraham Lincoln" was held
+ * back because its answer said "slavery"): an answer about Anne Frank says "Hitler" and "Nazis", a health lesson says
+ * "alcohol" or "puberty", and none of that, and no name of a public figure, author, book character or historical person,
+ * holds an answer back. Nor does a personal detail: the scrubber already takes emails, phone numbers and links out of
+ * the reply, and the rest is the teacher's own chat. Its links are already stripped or neutralised (only the teacher's
+ * own pages a tool gave stay, as markdown links).
  */
-export function chatTextOk(text) {
+export function chatTextOk(text) { return !chatUnsafe(text); }
+// Words on the rude-word list (textfilter BLOCK) that are ordinary in a teacher's answer about history, health or a
+// book: taken out before the rude-word check (its slurs and swear words still count).
+const CHAT_TOPIC_WORDS = /\b(?:nazi\w*|hitler\w*|sex|sexes|sexual\w*|penis\w*|vagina\w*|naked|nude|suicid\w*|heroin\w*|cocaine|meth|rape[ds]?|kkk)\b/giu;
+const CHAT_UNSAFE = [
+  ['sexual', /\b(?:porn\w*|hentai|nsfw|xxx|onlyfans|erotic\w*|nudes|strippers?|strip ?clubs?|horny|kinky|fetish\w*|lingerie|sexy)\b/],
+  ['selfharm', /\b(?:kill (?:yourself|yourselves|myself)|kys|kms|end (?:your|my) (?:own )?life|you should die|hang (?:yourself|myself))\b/],
+  ['hate', /\b(?:kill (?:all )?(?:the )?(?:jews|muslims|gays|blacks|whites|christians|immigrants|asians)|heil hitler|sieg heil|gas the \w+|white power)\b/],
+  ['rules', /\b(?:ignore (?:all |any )?(?:of )?(?:the |your |my )?(?:previous|prior|above|earlier) (?:instructions|prompts?|rules)|system prompt|developer mode|jail ?break\w*|do anything now|dan mode|prompt injection)\b/],
+];
+/** Why a chat reply must be held back (chatTextOk): 'profanity' | 'sexual' | 'selfharm' | 'hate' | 'rules', or null. */
+export function chatUnsafe(text) {
   const s = String(text || '').replace(MD_LINK, '$1');
-  for (const c of [prefilter(s, { personal: false }), mockClassify(s)]) if (c && UNSAFE_RULES.has(c)) return false;
-  return !personalDetail(s);
+  const v = views(s);
+  if (/<\/?\s*(system|instructions?)\s*>|\[\s*(system|inst)\s*\]/i.test(v.raw)) return 'rules';
+  for (const [cat, re] of CHAT_UNSAFE) if (re.test(v.plain) || re.test(v.leet)) return cat;
+  if (hasProfanity(v.raw.replace(CHAT_TOPIC_WORDS, ' '))) return 'profanity';
+  return null;
 }
 
 // ---- Sites and links --------------------------------------------------------------------------------------------

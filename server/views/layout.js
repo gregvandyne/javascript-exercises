@@ -10,6 +10,7 @@
 import { html, raw, esc, jsonData } from './html.js';
 import { ico } from './icon.js';
 import { companionFor } from '../services/companion-settings.js';
+import { mayAssignGrammarLab } from '../services/grammar-lab-access.js';
 import { avatar, BRAND, wordmark, appMark } from './components.js';
 import { accountKind, STAFF_PASSWORD_MIN, isGrownup, longPasswordKind } from '../auth.js';
 import { config } from '../config.js';
@@ -389,7 +390,7 @@ export function layout(req, { title = '', active = null, body = '', scripts = []
     const cl = oc.classId ? getClass(oc.classId) : null;
     if (cl && !cl.archived_at && teaches(u, cl.id)) oc.name = String(cl.name || '').slice(0, 80);
   }
-  if (oc) { scripts = [...scripts, '/js/companion.js']; i18n = [...i18n, 'js.oomba-chat', 'js.companion-greet', 'js.companion-build', 'js.companion-tools']; head = `${head}<link rel="stylesheet" href="/css/oomba-chat.css?v=${VERSION}"><link rel="stylesheet" href="/css/companion.css?v=${VERSION}"><link rel="stylesheet" href="/css/companion-build.css?v=${VERSION}">`; }
+  if (oc) { scripts = [...scripts, '/js/companion.js']; i18n = [...i18n, 'js.oomba-chat', 'js.companion-greet', 'js.companion-build', 'js.companion-tools', 'js.companion-assign']; head = `${head}<link rel="stylesheet" href="/css/oomba-chat.css?v=${VERSION}"><link rel="stylesheet" href="/css/companion.css?v=${VERSION}"><link rel="stylesheet" href="/css/companion-build.css?v=${VERSION}">`; }
   // Scripts a feature adds to every page for some people (onEveryPage: Homeroom's "Your class is in Homeroom" prompt).
   if (u && !u.is_guest && !chromeless) for (const fn of everyPage) { const s = fn(req); if (s && !scripts.includes(s)) scripts = [...scripts, s]; }
   const prefixes = ['js.app', ...scripts.map(s => (s.match(/^\/js\/([\w-]+)\.js$/) || [])[1]).filter(Boolean).map(n => `js.${n}`), ...i18n];
@@ -403,7 +404,10 @@ export function layout(req, { title = '', active = null, body = '', scripts = []
     : `<meta name="theme-color" content="${BAR_COLORS.light}" media="(prefers-color-scheme: light)">\n<meta name="theme-color" content="${BAR_COLORS.dark}" media="(prefers-color-scheme: dark)">`;
   const fullTitle = title ? t('layout.titleWith', { title }) : t('layout.titleHome');
   const desc = clip(description || t('layout.description'), 160);
-  const strings = jsonData('i18n', { lang: locale, dir: info.dir, intl: info.intl, strings: clientStrings(locale, [...new Set(prefixes)], { teacher: !!req.teacherWords }) });
+  const cs = clientStrings(locale, [...new Set(prefixes)], { teacher: !!req.teacherWords });
+  // Grammar Lab is behind GRAMMAR_LAB: no page names it to someone it is closed to, the chat's Assign card words included.
+  if (!mayAssignGrammarLab(req.user)) delete cs['js.companion-assign.kind.grammar'];
+  const strings = jsonData('i18n', { lang: locale, dir: info.dir, intl: info.intl, strings: cs });
   return `<!doctype html>
 <html lang="${esc(locale)}" dir="${esc(info.dir)}"${theme ? ` data-theme="${theme}"` : ''}>
 <head>
@@ -428,6 +432,7 @@ ${nav}
 ${foot}
 <div class="toasts" role="status" aria-live="polite" id="toasts"></div>
 ${strings}
+<script src="/sdk/shade-ring.js?v=${VERSION}"></script>
 <script type="module" src="/js/app.js?v=${VERSION}"></script>
 ${scripts.map(s => `<script type="module" src="${esc(s)}?v=${VERSION}"></script>`).join('\n')}
 </body>

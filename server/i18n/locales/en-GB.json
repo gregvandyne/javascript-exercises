@@ -285,7 +285,28 @@
       "q": {
         "topic": "What should students practise?"
       },
-      "gradeK": "Reception"
+      "gradeK": "Reception",
+      "deleted": "This was deleted."
+    },
+    "reading-fluency": {
+      "level": {
+        "estimateNote": "Levels are estimates from all the readings so far. Use them alongside your own judgement."
+      },
+      "season": {
+        "fall": "autumn"
+      },
+      "group": {
+        "unlevelled": "Not levelled yet"
+      },
+      "next": {
+        "practice": "Accurate, but under the grade norm for speed. Stay at {level} ({scale}) and practise reading smoothly."
+      }
+    },
+    "hub-windows": {
+      "minimize": "Minimise",
+      "maximize": "Maximise",
+      "minimized": "{title} minimised.",
+      "maximized": "{title} maximised."
     }
   },
   "favorites": {
@@ -449,6 +470,33 @@
         "p": "Ask Oomba for a worksheet in the chat: it drafts the questions, Figures draws every figure to scale and works out the answers. Or run a live math room with virtual manipulatives.",
         "alt": "The Figures worksheet builder with Oomba’s chat open beside it: a worksheet called Area and volume practice, its first question with a rectangle drawn to scale and the answer 12 m², and the chat’s list of what changed."
       }
+    },
+    "manipPage": {
+      "title": "Virtual maths manipulatives for the whole class",
+      "description": "Base ten blocks, fraction tiles, clocks, geoboards and more virtual maths manipulatives on one board. Send it to your class and see each student's work live.",
+      "kicker": "🧮 Maths manipulatives",
+      "h1": "Virtual maths manipulatives your whole class can use at once",
+      "lead": "Eighteen hands-on maths tools on one board, from base ten blocks and fraction circles to clocks and algebra tiles. Model on the projector, or send the board to every desk and watch each student work it out.",
+      "fh": "One board for every maths model",
+      "a1": "Rekenreks, two-colour counters, linking cubes, colour tiles, a hundred board, base ten blocks, place value disks, number rods, fraction circles, fraction tiles, number lines, bar models, money, algebra tiles, a coordinate grid, a geoboard, pattern blocks and a clock.",
+      "endh": "Bring maths models to every desk"
+    },
+    "figuresPage": {
+      "title": "Figures: maths and science worksheets drawn to scale",
+      "fh": "Figures for maths, science and data",
+      "s1": "Pick a figure from maths, data, physics, chemistry, biology or economics.",
+      "q1": "Which subjects does Figures cover?",
+      "a1": "Maths, data and graphs, physics, chemistry, biology and economics: {count} kinds of figures, from triangles and number lines to circuits and supply and demand curves."
+    },
+    "screenPage": {
+      "description": "The Class screen is a class dashboard for your projector and your students' screens: timers, the schedule, class jobs, a name picker, check-ins and maths tools.",
+      "lead": "Timers, the day's schedule, class jobs, a name picker, a noise meter, quick checks and maths tools, arranged your way on the projector and on each student's screen. It comes with every class.",
+      "f2p": "Save layouts such as Morning start, Lesson, Maths and Group work, and switch between them with one tap.",
+      "f3p": "Send widgets to your students' devices: the clock and the day's goal, a quick check, or a maths tool they can use themselves.",
+      "alt2": "The Maths layout on the class screen: fraction bars, a number line, the help queue and a timer."
+    },
+    "toolPages": {
+      "manip": "Maths manipulatives"
     }
   },
   "learn": {
@@ -1293,7 +1341,8 @@
   },
   "homeroom": {
     "catalog": {
-      "favorites": "Favourites"
+      "favorites": "Favourites",
+      "none": "No activities match. Try a name, a subject like Maths, a grade like Grade 3, or words like live, tools, my or lesson plan."
     }
   },
   "study": {

@@ -73,7 +73,7 @@ The SDK (`public/sdk/brb-sdk.js`) is loaded before the game's own code and is fr
 | `BRB.fx.fit3d(renderer, camera, opts?)` | Fits a 3D renderer (e.g. a Three.js `WebGLRenderer`) to the screen: pixel ratio first (capped, `opts.maxDpr`, default 1.5), then the size, then `camera.aspect`, again on every resize and rotate. `opts.element` fits an element instead of the window; `opts.onResize(w, h, dpr)` runs after each fit. Returns `{ resize(), maxDpr(n), stop() }` (`maxDpr(n)` is for quality ladders). |
 | `BRB.sfx.play(name)` | `'jump' \| 'hit' \| 'coin' \| 'win' \| 'lose' \| 'click' \| 'powerup'`, synthesised with WebAudio. |
 | `BRB.sfx.mute(on?)` | Toggle or set mute; returns the new state. `BRB.sfx.muted` reads it. The choice is saved. |
-| `BRB.speak(text, opts?)` | Reads `text` aloud with the most natural voice already on the device (see [Speech](#speech)). `opts`: `{ lang, rate, pitch, volume, queue, onend, voice, device, ai, onfail }`; `lang` is the language the text is written in (default `BRB.user.lang`); `voice` a character role for AI voices; `device: true` always the device's voice; `ai: 'only'` the AI voice or nothing (`false` when there is none for this game and language, and a line the AI voice does not read ends with `onfail` instead of `onend`, never with the device's voice: the Oomba Kit's how-to speaker button). Returns `true` if it started, `false` if it cannot (no speech, or no voice for the language). After `true`, `onend` comes exactly once unless the line is stopped. |
+| `BRB.speak(text, opts?)` | Reads `text` aloud with the most natural voice already on the device (see [Speech](#speech)). `opts`: `{ lang, rate, pitch, volume, queue, onend, voice, device, ai, onfail, card }`; `lang` is the language the text is written in (default `BRB.user.lang`); `voice` a character role for AI voices; `device: true` always the device's voice; `ai: 'only'` the AI voice or nothing (`false` when there is none for this game and language, and a line the AI voice does not read ends with `onfail` instead of `onend`, never with the device's voice: the Oomba Kit's how-to speaker button). `card` (Flashcards only): the card the line reads, by reference (see [AI voices](#ai-voices)). Returns `true` if it started, `false` if it cannot (no speech, or no voice for the language). After `true`, `onend` comes exactly once unless the line is stopped. |
 | `BRB.voice(lang?)` | The `SpeechSynthesisVoice` `BRB.speak` would use for a language tag (default `BRB.user.lang`), or `null`. |
 | `BRB.gameUrl` | The game's own play page (`https://…/play/<slug>`), or `null` in a preview. A game that shares a link to itself adds lesson parameters to it (`?mode=…&chapter=…&lock=1`, see [Lesson parameters](#lesson-parameters)). |
 | `BRB.copy(textOrPng)` | Copies for the game, which can't use the clipboard itself (it is sandboxed): a link to the game's own play page (`BRB.gameUrl`, with any query, at most 400 characters) or a PNG `Blob` (at most 300 KB, such as that link's QR code). The play page copies only right after a tap. A Promise of `true` when copied, `false` when refused or after 3 s. |
@@ -188,6 +188,11 @@ How it works:
 - **The `onend` promise:** once `speak()` returned `true`, `onend` comes exactly once, even when no voice could say the
   line after all (the device path too: a line waiting for the voice list that never finds a voice). A line stopped by a
   new line or `stopSpeaking()` gets no `onend` (as before).
+- `opts.card` (Flashcards only; docs/decisions.md "Flashcards: AI voices for cards (3 Dec 2026)"): `{ lib, i, side }` (a
+  ready-made set's id) or `{ set, i, side }` (a saved set's id), with `i` the card's number and `side` `'t'` or `'d'`.
+  It goes along in `brb:tts`, and the server reads that card's own words (only a ready-made set or a grown-up's saved
+  set; its phonics notes left out by the game's `FlashCore.spoken`); the text is only compared with them. A card that
+  doesn't match, or a student's or a child's own set, is refused and read by the device's voice.
 - `opts.voice`: `'narrator'` (default), `'friendly'`, `'bright'`, `'deep'`, `'wise'` or `'grumpy'`; the admin maps
   roles to OpenAI voices. `pitch` is ignored by AI voices; `rate` picks slow (< 0.9), normal or fast (> 1.1).
 - The language: `en-GB` stays British, `zh-TW`/`zh-HK`/`zh-Hant` are read as Taiwanese Mandarin, `zh-CN` and `pt-PT`
@@ -279,7 +284,7 @@ The SDK talks to the page with `postMessage`. Every message is `{ brb: 1, type, 
 | `brb:retry` | – | the 3D card's "Try again": the page reloads the game, only right after a tap (a reload started inside the frame has no sign-in cookie, so the server refuses it) |
 | `brb:back` | – | `BRB.back()`: the page navigates back to the course step or class lesson the game was launched from, only right after a tap and only when the play page carries that back context (course step or lesson); otherwise ignored |
 | `brb:online` | – | `BRB.match.menu()`: opens the "Play online" sheet, for online games only, right after a tap |
-| `brb:tts` | `{ id, text, lang, role, rate, pre? }` | AI voices (official games, when on): fetches the line from `/api/tts` and posts the MP3's bytes back (`{ id, ok, buf }`), or `{ id, ok:false, why }`; `pre`: fetch only, no answer |
+| `brb:tts` | `{ id, text, lang, role, rate, pre?, check?, card? }` | AI voices (official games, when on): fetches the line from `/api/tts` and posts the MP3's bytes back (`{ id, ok, buf }`), or `{ id, ok:false, why }`; `pre`: fetch only, no answer |
 | `brb:print` | `{ id, doc }` | `BRB.print` (Crossword, Arithmetic Lab) (see "Printing" below): right after a tap, the server checks `doc` and makes the printable page; the page prints it and answers `brb:printed { id, ok }` or `{ id, error }` |
 | `brb:guard` | `{ on }` | `BRB.leaveGuard`: something is under way (on) or not any more. While on, the play page asks the frame `brb:leave-ask { id }` before it leaves (its Back links, the browser's Back, Homeroom's layer), and the browser's own "Leave site?" comes on a reload or a closed tab |
 | `brb:leave-asking`, `brb:leave-answer` | `{ id }`, `{ id, ok }` | the frame's answers to `brb:leave-ask`: asking (at once; without it within a second the page leaves as before), then the player's answer (`ok`: leave) |
@@ -389,6 +394,15 @@ cleaner) can keep a teacher's set on Oomba, so one short link (and its QR code, 
   `/teach/assign?game=<slug>&opts=<query>`, which says what students will open, makes a one-step lesson named after it
   whose game step carries those options, and offers "Also post to Google Classroom" for a class linked to Classroom.
   Students finish it with `BRB.gameOver` (the step done), which is the Classroom completion grade.
+- `BRB.asStudent` ("Who's playing"; docs/decisions.md "Games: a student never gets the teacher path (1 Dec 2026)"):
+  true when the viewer must get the student's path: a signed-in student (a school account, or a student of a school or
+  a class who is not staff), any game opened from a student's lesson step (an assignment, or a Hub handout on their
+  desk: the page's `?lesson=&step=`), a game inside Homeroom (`?in=hr`) for anyone who is not a teacher or a grown-up,
+  and the Studio's "As a student". A game with a "Who's playing? I'm a student / I'm a teacher" chooser (Arithmetic Lab,
+  Algebra Builder, Time Master) then opens at the student's screen (a class code, or practising alone) and has no way
+  to the teacher's screens. False for a guest, a signed-out player, a teacher (previewing too) and a family grown-up:
+  the chooser stays. The server agrees: in those games a student's `POST /api/games/:id/sets` and the "My worksheets"
+  calls answer 403 `notAllowed`, and `canSaveSet` is false for them.
 - `BRB.canHostLive` / `BRB.hostLive()`: Atlas Quest's first screen offers Host live to a grown-up who may host while
   Oomba Live is on (never a student, a child, a guest, a preview or the Studio's "As a student"). After a tap the page
   opens the live game's setup (`/live?mode=atlas`); inside Homeroom's layer, Homeroom closes the layer and opens its own
@@ -402,12 +416,13 @@ cleaner) can keep a teacher's set on Oomba, so one short link (and its QR code, 
 - Sets go with their owner's account. Nothing about who played is kept.
 
 ## Flashcards (`BRB.draftCards`, `BRB.flashProgress`)
-Flashcards' sets are question sets like Crossword's (one item `{ t, c: [[term, definition, emoji]], a }`: a title, 2 to 50
-cards, an emoji or '' for each card's front, and what students answer with in Learn and Test, `'t'` the term or `'d'` the
-definition; `cleanFlashItems` runs every term, definition and the title through the site's text filter and keeps an
-emoji only when it is emoji characters alone). Two calls of its own:
+Flashcards' sets are question sets like Crossword's (one item `{ t, c: [[term, definition, front?, back?, note?]], a }`: a title,
+2 to 50 cards, and what students answer with in Learn and Test, `'t'` the term or `'d'` the definition; `cleanFlashItems`
+runs every term, definition and the title through the site's text filter). Cards are words, never emoji (docs/decisions.md
+"Flashcards: sight words from current research (2 Dec 2026)"): a side that is one emoji is still taken, so an old set
+saves, and kept as ''. Two calls of its own:
 - `BRB.draftCards(topic, { level, count })` (`BRB.canWriteClues`: a grown-up who may host, AI on) → a Promise of
-  `{ title, cards: [[term, definition, emoji]] }` or `{ error }` (`notAllowed`, `aiOff`, `aiFailed`, `topic`,
+  `{ title, cards: [[term, definition, '']] }` or `{ error }` (`notAllowed`, `aiOff`, `aiFailed`, `topic`,
   `topicBad`: the site's text filter refused the topic, `offline`). `count` is 5, 10, 15, 20 or 30. The page posts
   `POST /api/games/:id/cards-ai`; the topic goes to the AI as data in the user message, never a student's name or work.
   Nothing is saved: the cards land in the builder for the teacher to check. A lesson document goes through Crossword's
@@ -418,8 +433,13 @@ emoji only when it is emoji characters alone). Two calls of its own:
   `services/flash-progress.js`, kept in that step's `step_progress.marks`); anywhere else it answers `{ error:
   'notLesson' }` and nothing leaves the page. → `{ ok: true, mastered, n }` or `{ error }` (`notLesson`, `bad`,
   `offline`). The teacher sees each student's cards and the cards missed most on the lesson's progress page.
+- A card's note (docs/decisions.md "Flashcards: sounds on the word side, double-sided print (3 Dec 2026)"): the 5th
+  element, `[term, definition, front, back, note]` (`back` '' when there is no back picture), up to 100 characters
+  through the site's text filter: a small line under the term wherever the term is shown (a sight word's "Sounds: /g/
+  /o/ /t/."). It is never an answer, a choice, a Match tile or read aloud (`opts.card` side 't' is the term alone). A
+  card without one stays `[term, definition, front]` or `[.., back]`.
 - Pictures (`BRB.flashPics`, services/flash-pics.js): a card may be `[term, definition, front, back]`, where a side is
-  '' or an emoji or `'img:<id>'`, one of our own pictures (never a URL). `BRB.flashPics` is `{ upload, paint, left }` for
+  '' or `'img:<id>'`, one of our own pictures (never a URL, never an emoji). `BRB.flashPics` is `{ upload, paint, left }` for
   the grown-ups who may add pictures (the Storybook's rule) and `null` for everyone else. `BRB.flashPicUpload(base64
   JPEG)` → `{ ref, width, height }`; `BRB.flashPaint([{ subject, note? }])` → `{ refs: [ref | null], more, left }`
   (queued: Oomba paints them); `BRB.flashPicState(refs)` → `{ pics: { ref: { state, reason } } }`; `BRB.flashPicUrl(ref,
@@ -465,7 +485,11 @@ true only for the activity's maker and school staff, from `INIT.printKey`). The 
 - `BRB.canPrint`: true when printing is on. `BRB.print(doc)` → a Promise of `{ ok: true }` or `{ error }` (`notAllowed`,
   `bad`, `key`, `tap`, `offline`). Call it from a tap: the page checks `navigator.userActivation` when the message
   arrives and answers `tap` otherwise.
-- `doc` is plain data, never HTML (at most 20,000 characters as JSON; the SDK, the page and the server each check).
+- `doc` is plain data, never HTML (at most 24,000 characters as JSON; the SDK, the page and the server each check).
+  Flashcards': `{ t, c, a, as: 'cards' | 'list', set, note? }`, the cards as a saved set holds them (`cleanFlashItems`,
+  a card's note included); 'cards' prints 8 whole cards a sheet in fixed 90 x 55 mm cells, a page of fronts then a page
+  of backs mirrored row by row, so "flip on long edge" puts each back behind its front on A4 and US Letter
+  (`services/flash-print.js`, docs/decisions.md "Flashcards: sounds on the word side, double-sided print (3 Dec 2026)").
   Arithmetic Lab's: `{ k, p, r?, dec?, m?, key, set, note? }`, an activity's kind, problems and options exactly as a question
   set's item (`cleanBoxItems`: numbers and fixed words only); the server works out the answers for the key
   (`services/box-by-box-print.js`). Crossword's:

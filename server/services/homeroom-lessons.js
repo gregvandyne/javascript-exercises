@@ -49,12 +49,12 @@ export function lessonGame(slug) {
 }
 /** The games this teacher can build a lesson for: [{ slug, id, title, icon }] in the builder's order. */
 export function lessonGames(u, locale = 'en') {
-  return LESSON_SLUGS.map(slug => lessonGame(slug)).filter(g => g && HO.handable(u, g)).map(g => { const x = games.localizeGame(g, locale); return { slug: g.slug, id: g.id, title: x.title, icon: g.icon || '🎮' }; });
+  return LESSON_SLUGS.map(slug => lessonGame(slug)).filter(g => g && HO.listable(u, g)).map(g => { const x = games.localizeGame(g, locale); return { slug: g.slug, id: g.id, title: x.title, icon: g.icon || '🎮' }; });
 }
 
 // ---------------------------------------------------------------- checking what the builder sends
 /** A version's or the base's settings -> { ok, s (filled), items (the game's clean set) } | fail('settings'|'words'|...).
- *  Flashcards: the cards through the game's own cleaner, cleanFlashItems([{ t, c: [[term, definition, emoji]], a }])
+ *  Flashcards: the cards through the game's own cleaner, cleanFlashItems([{ t, c: [[term, definition]], a }])
  *  (one item; null for too few or too many cards, a term twice, an empty side or words the text filter refuses). */
 export function cleanSettings(slug, raw, title = '') {
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return fail('settings');

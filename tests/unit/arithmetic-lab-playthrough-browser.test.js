@@ -161,7 +161,7 @@ test('a step typed wrong in Guided and put right is marked at once but never cou
   // 2 × 7 is 14, not 15: Guided marks it at once, and it is put right
   await type(g, ['15']);
   await g.frame.locator('input.wrong').first().waitFor();
-  assert.match(await prompt(g), /^Not quite\./);
+  assert.match(await prompt(g), /^Not yet\./);
   await type(g, ['14']);
   await g.frame.waitForFunction(() => document.activeElement?.dataset?.box === 'a1');
   await type(g, ['5', '\n']);

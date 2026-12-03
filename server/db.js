@@ -1721,6 +1721,63 @@ export const MIGRATIONS = [
   // never a student's name); target: whole-class points to reach; base: the class's points when it was set (progress
   // counts from there); reached: when the teacher marked it reached (0 until then).
   ['0155_dash_class_goal', `ALTER TABLE dash_class ADD COLUMN goal TEXT NOT NULL DEFAULT '';`],
+  // Hub: Figures on the class screen (docs/decisions.md "Hub: Start with my class"; services/homeroom-present.js).
+  // homeroom_rooms.present: JSON { ws, item, ans, by, at } (the teacher's worksheet, its question, the answer shown) or ''.
+  ['0156_homeroom_present', `ALTER TABLE homeroom_rooms ADD COLUMN present TEXT NOT NULL DEFAULT '';`],
+  // The sitemap's lastmod for an official activity (routes/seo.js gameLastmod): games.content_at is when the seed import
+  // last changed its page's words (title, description, translations, icon, cover, tags); the HTML's own changes are its
+  // published version's created_at. NULL until the words change. The seed runs on every boot, so updated_at was the
+  // last boot for every launch activity, never its real last change (scripts/import-game.js now leaves it alone).
+  ['0157_games_content_at', `ALTER TABLE games ADD COLUMN content_at INTEGER;`],
+  // A teacher's own Oomba chat settings (services/companion.js prefsOf; docs/decisions.md "Oomba chat answers like a
+  // normal chat (1 Dec)"): JSON { hideNames } (their students' names taken out of Oomba's answers; on by default). One row
+  // per teacher, made on their first change; it outlives New chat. Goes with the account.
+  ['0158_oomba_prefs', `CREATE TABLE IF NOT EXISTS oomba_prefs (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE, prefs TEXT NOT NULL DEFAULT '{}', updated_at INTEGER NOT NULL);`],
+  // Files a teacher opens in the Hub (services/hub-files.js; docs/decisions.md "Hub: open your own files (1 Dec 2026)"):
+  // a dash_pictures row with use 'hub' (so account and school deletion take it with the pictures) and the file
+  // <dataDir>/dash-pictures/<id>.file. title: the file's name as uploaded (cleaned); kind: pdf | image | docx; kept: 1
+  // once the teacher adds it to My library (unkept ones are the newest few, the older ones go).
+  ['0159_hub_files', `
+    ALTER TABLE dash_pictures ADD COLUMN title TEXT NOT NULL DEFAULT '';
+    ALTER TABLE dash_pictures ADD COLUMN kind TEXT NOT NULL DEFAULT '';
+    ALTER TABLE dash_pictures ADD COLUMN kept INTEGER NOT NULL DEFAULT 0;`],
+  // A teacher's own files placed on the Hub's board (services/hub-files.js boardOf; docs/decisions.md "Hub: files on the
+  // board (2 Dec 2026)"): JSON [{ id, fid (the dash_pictures file), x, y, w, h (board pixels), page }]. Never sent to a
+  // student or the projector: the class's teachers' Hub only.
+  ['0160_hub_board_files', `ALTER TABLE homeroom_rooms ADD COLUMN board_files TEXT NOT NULL DEFAULT '[]';`],
+  // Reading fluency (services/reading-fluency.js; docs/decisions.md "Reading fluency (2 Dec 2026)"), behind
+  // READING_FLUENCY (staging only). Runs whatever the flag says: with it off nothing reads or writes these tables.
+  // reading_passages: a teacher's passages (the text typed or read out of a PDF or .txt, never the file itself; the file's
+  // name only), with the AI's estimate of the passage's level on every scale (levels, JSON, cached once made).
+  // reading_fluency: one reading of one passage by one student of a class, never any audio (no audio is ever uploaded):
+  // the passage's word count, the words read, the time, the error marks (JSON [{ w: word index, k: 'e' | 'sc', t: type }]),
+  // who made them (app, ai or teacher), the AI's short note, and a copy of the passage's levels and the class's grade at
+  // the time, so the student's level reads the same later. No transcript is kept. reading_fluency_prefs: the scale each
+  // teacher picked (fp, lexile, atos or dra). All gone with the class, the student, the teacher or the school.
+  ['0161_reading_fluency', `
+    CREATE TABLE IF NOT EXISTS reading_passages (id TEXT PRIMARY KEY, owner_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+      title TEXT NOT NULL DEFAULT '', body TEXT NOT NULL, word_count INTEGER NOT NULL, source TEXT NOT NULL DEFAULT 'typed',
+      file_name TEXT NOT NULL DEFAULT '', levels TEXT NOT NULL DEFAULT '', created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL,
+      archived_at INTEGER);
+    CREATE INDEX IF NOT EXISTS idx_reading_passages_owner ON reading_passages(owner_id, archived_at);
+    CREATE TABLE IF NOT EXISTS reading_fluency (id TEXT PRIMARY KEY, class_id TEXT NOT NULL REFERENCES classrooms(id) ON DELETE CASCADE,
+      student_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, teacher_id TEXT REFERENCES users(id) ON DELETE SET NULL,
+      passage_id TEXT REFERENCES reading_passages(id) ON DELETE SET NULL, passage_title TEXT NOT NULL DEFAULT '',
+      word_count INTEGER NOT NULL, attempted INTEGER NOT NULL, seconds REAL NOT NULL, marks TEXT NOT NULL DEFAULT '[]',
+      marked_by TEXT NOT NULL DEFAULT 'app', ai TEXT NOT NULL DEFAULT '', ai_note TEXT NOT NULL DEFAULT '',
+      passage_levels TEXT NOT NULL DEFAULT '', class_grade TEXT NOT NULL DEFAULT '', read_at INTEGER NOT NULL, updated_at INTEGER NOT NULL);
+    CREATE INDEX IF NOT EXISTS idx_reading_fluency_student ON reading_fluency(student_id, read_at);
+    CREATE INDEX IF NOT EXISTS idx_reading_fluency_class ON reading_fluency(class_id, read_at);
+    CREATE TABLE IF NOT EXISTS reading_fluency_prefs (user_id TEXT PRIMARY KEY REFERENCES users(id) ON DELETE CASCADE,
+      scale TEXT NOT NULL DEFAULT 'fp', updated_at INTEGER NOT NULL);`],
+  // Reading fluency starter passages (services/reading-fluency-starters.js; docs/decisions.md "Reading fluency: starter
+  // passages, Try next, passages by level (2 Dec 2026)"). A starter is not a row (the seed holds it, read-only and the
+  // same for everyone): a reading of one keeps its id in reading_fluency.starter_id (passage_id empty), so its marks
+  // still find the starter's words. reading_passages.credits: a copy of a starter keeps the book's credits (JSON: title,
+  // author, publisher, licence, source, adapted) for the attribution its licence asks for. Runs whatever the flag says.
+  ['0162_reading_fluency_starters', `
+    ALTER TABLE reading_fluency ADD COLUMN starter_id TEXT NOT NULL DEFAULT '';
+    ALTER TABLE reading_passages ADD COLUMN credits TEXT NOT NULL DEFAULT '';`],
 ];
 
 /** 0151 (also services/homeroom-aides.js): the end of an aide's term that starts at `at`, the same day one year later

@@ -15,6 +15,14 @@
 // and the game ending closes it.
 //
 // The projector view (liveProjector): the game's host screen over the whole page while it runs (its host only).
+//
+// Hub windows (HUB_WINDOWS; docs/decisions.md "Hub: games, quiet games and live in windows (3 Dec 2026)"): with opts.wins
+// the live layer is a Hub window instead (public/js/hub-windows.js, key 'live': one at a time), with Share and End at the
+// top of it; its Minimize puts it in the dock's Windows group, which replaces the pill (the pill shows only while a game
+// runs with no window open); Close with a game running closes the window and leaves the game running, the pill there to
+// open it again. Windows never cover the open chat (they stop beside it), so the chat steps aside only where it would
+// cover the window (a narrow screen). Its frame's allow is unchanged (fullscreen; autoplay, no microphone). Beyond the
+// 3 running frames it can be paused like any window (its frame unloaded; the host page again on resume).
 import { api, esc, toast, ask, t } from '/js/app.js';
 import { iconHtml } from '/js/icons.js';
 
@@ -29,6 +37,8 @@ const chanOf = classId => { try { return new BroadcastChannel(`hr-lg:${classId}`
  * page to open in the layer, for this class, with only what /live may preselect.
  */
 export const LIVE_KEEP = ['game', 'mode', 'cl', 'step', 'starter', 'set'];
+/** ?live=room: a room the Oomba chat opened, already set up: the Hub shows its pill and opens no layer. */
+export const ROOM_ONLY = 'room';
 export function liveHref(param, classId) {
   let src; try { src = new URLSearchParams(String(param || '')); } catch { src = new URLSearchParams(); }
   const p = new URLSearchParams();
@@ -41,12 +51,40 @@ const pathOf = f => { try { return f.contentWindow.location.pathname || ''; } ca
 
 /**
  * The teacher's board. opts: { classId, stage: the element the layer covers, slot: () => the top bar's element the pill
- * goes after, desks: () => the board's desk elements, away: () => true while another view is on screen, closeMenu() }.
+ * goes after, desks: () => the board's desk elements, away: () => true while another view is on screen, closeMenu(),
+ * wins: () => a promise of the Hub's windows or null (HUB_WINDOWS; absent: the layer) }.
  * -> { open(href), paint(), escape() }
  */
 export function liveHost(opts) {
   const url = p => `/api/homeroom/${encodeURIComponent(opts.classId)}/${p}`;
   let game = null, el = null, frame = null, onDash = false, proj = null, timer = null, busy = false;
+  // (HUB_WINDOWS: WM the windows once loaded, win this game's window; paused: unloaded to save memory)
+  let WM = null, win = null, paused = false, pausedSrc = '', setupSrc = '';
+  const ready = opts.wins ? Promise.resolve(opts.wins()).then(w => { WM = w || null; }, () => { WM = null; }) : null;
+  const folded = () => (win ? win.minimized() : !!(el && el.hidden));
+  const toolsHtml = () => `<span class="hr-lgcount" data-lgcount></span>
+      <button type="button" class="btn btn-sm hr-chunk hr-lgshare" data-lg="share" aria-label="${esc(tl('share'))}" aria-expanded="false" aria-controls="hr-lgsharebox" hidden>${iconHtml('🔗', { size: 16 })} <span class="hr-lgbtnt">${esc(tl('share'))}</span></button>
+      <button type="button" class="btn btn-sm hr-chunk hr-lgend" data-lg="end" aria-label="${esc(tl('end'))}" hidden>${iconHtml('⏹️', { size: 16 })} <span class="hr-lgbtnt">${esc(tl('end'))}</span></button>`;
+  const frameHtml = () => `<iframe class="hr-playframe hr-liveframe" title="${esc(tl('layer'))}" allow="fullscreen; autoplay" allowfullscreen></iframe>`;
+  /** The live game's Hub window (null: refused, a 7th). */
+  function winLayer() {
+    const api = WM.open({
+      key: 'live', title: tl('setup'), iconHtml: iconHtml('📡', { size: 20 }), frame: true, size: { w: 1000, h: 660 },
+      mount: body => {
+        body.innerHTML = `<div class="hw-tools hr-lgtools">${toolsHtml()}</div><div class="hr-lgsharebox" id="hr-lgsharebox" role="region" aria-labelledby="hr-lgshare-h" hidden></div>${frameHtml()}`;
+        el = body; frame = body.querySelector('iframe');
+        frame.addEventListener('load', loaded);
+        body.addEventListener('click', e => { const b = e.target.closest('[data-lg]'); if (b) act(b.dataset.lg); });
+      },
+      // (Close: the window goes; a game running keeps running, the pill there to open it again)
+      onClose: () => { win = null; el = null; frame = null; onDash = false; paused = false; pill(); },
+      pause: () => { paused = true; try { const l = frame.contentWindow.location; pausedSrc = l.pathname.startsWith('/live') ? l.pathname + l.search : ''; } catch { pausedSrc = ''; } frame.setAttribute('src', 'about:blank'); },
+      resume: () => { paused = false; frame.setAttribute('src', game && game.ctl ? withIn(hostHref()) : (pausedSrc || setupSrc)); },
+    });
+    if (!api) { el = null; frame = null; return null; }
+    win = api;
+    return el;
+  }
   // the game last running here: once it ends, the layer still shows its host page ("See results now"), so its bar says
   // "<game> · Ended" until the frame goes to a setup page again (never "Set up a live lesson" over an ended game)
   let lastTitle = '';
@@ -55,14 +93,13 @@ export function liveHost(opts) {
   let polled; const firstPoll = new Promise(r => { polled = r; });
   function layer() {
     if (el) return el;
+    if (WM) return winLayer();
     el = document.createElement('div');
     el.className = 'hr-player hr-liveplayer'; el.setAttribute('role', 'region'); el.setAttribute('aria-label', tl('layer'));
     el.innerHTML = `<div class="hr-playtop"><button type="button" class="btn hr-chunk hr-playback" data-lg="min" aria-label="${esc(tl('back'))}"><span class="flip" aria-hidden="true">←</span> <span class="hr-playbackt">${esc(tl('back'))}</span></button>
-      <span class="hr-playt" dir="auto">${iconHtml('📡', { size: 20 })} <b data-lgtitle>${esc(tl('setup'))}</b></span><span class="hr-lgcount" data-lgcount></span>
-      <button type="button" class="btn btn-sm hr-chunk hr-lgshare" data-lg="share" aria-label="${esc(tl('share'))}" aria-expanded="false" aria-controls="hr-lgsharebox" hidden>${iconHtml('🔗', { size: 16 })} <span class="hr-lgbtnt">${esc(tl('share'))}</span></button>
-      <button type="button" class="btn btn-sm hr-chunk hr-lgend" data-lg="end" aria-label="${esc(tl('end'))}" hidden>${iconHtml('⏹️', { size: 16 })} <span class="hr-lgbtnt">${esc(tl('end'))}</span></button></div>
+      <span class="hr-playt" dir="auto">${iconHtml('📡', { size: 20 })} <b data-lgtitle>${esc(tl('setup'))}</b></span>${toolsHtml()}</div>
       <div class="hr-lgsharebox" id="hr-lgsharebox" role="region" aria-labelledby="hr-lgshare-h" hidden></div>
-      <iframe class="hr-playframe hr-liveframe" title="${esc(tl('layer'))}" allow="fullscreen; autoplay; microphone" allowfullscreen></iframe>`;
+      ${frameHtml()}`;
     frame = el.querySelector('iframe');
     frame.addEventListener('load', loaded);
     el.addEventListener('click', e => { const b = e.target.closest('[data-lg]'); if (b) act(b.dataset.lg); });
@@ -70,36 +107,47 @@ export function liveHost(opts) {
     return el;
   }
   function loaded() {
-    if (!frame || !frame.getAttribute('src')) return;   // (the empty frame's own about:blank)
+    if (!frame || !frame.getAttribute('src') || paused) return;   // (the empty frame's own about:blank; a paused window's)
     const p = pathOf(frame);
     // (the live pages moved on inside the frame: the game made, its results; anything else left Homeroom's frame)
     if (/^\/live\/host\/[^/]+/.test(p)) { onDash = /\/dash\/?$/.test(p); poll(); return; }
     if (/^\/live(\/|$)/.test(p)) { if (/^\/live\/results\//.test(p)) { game = null; pill(); } return; }
     close();
   }
-  function show() { layer().hidden = false; document.body.classList.add('hr-liveopen'); el.querySelector('.hr-playback').focus({ preventScroll: true }); pill(); }
-  /** Back to Homeroom: the game keeps running in the frame; the pill says so. */
-  function minimize() { if (!el) return; if (!game) { close(); return; } el.hidden = true; document.body.classList.remove('hr-liveopen'); pill(); }
-  function close() { if (el) el.remove(); el = null; frame = null; onDash = false; document.body.classList.remove('hr-liveopen'); pill(); }
+  // (the Oomba chat steps aside first: the layer never slides over it or squeezes beside it; public/js/companion.js
+  // listens for 'oomba:yield'. docs/decisions.md "Chat: live setup in the chat (1 Dec 2026)")
+  function show() {
+    // (a window stops beside the floating chat: the chat steps aside only where it would cover it, a narrow screen)
+    if (win) { if (!matchMedia('(min-width: 900px)').matches) document.dispatchEvent(new CustomEvent('oomba:yield', { detail: { from: 'live' } })); win.show(); pill(); return; }
+    document.dispatchEvent(new CustomEvent('oomba:yield', { detail: { from: 'live' } })); layer().hidden = false; document.body.classList.add('hr-liveopen'); el.querySelector('.hr-playback').focus({ preventScroll: true }); pill();
+  }
+  /** Back to Homeroom: the game keeps running in the frame; the pill says so. (A window: to the dock.) */
+  function minimize() { if (!el) return; if (!game) { close(); return; } if (win) { win.minimize(); pill(); return; } el.hidden = true; document.body.classList.remove('hr-liveopen'); pill(); }
+  function close() { if (win) { win.close(); return; } if (el) el.remove(); el = null; frame = null; onDash = false; document.body.classList.remove('hr-liveopen'); pill(); }
   const hostHref = () => (proj && game && proj === game.sid ? `/live/host/${game.sid}/dash` : `/live/host/${game.sid}`);
   /** Open a live game's setup (or the game running now). */
-  function open(href) {
+  async function open(href) {
     if (opts.closeMenu) opts.closeMenu();
+    if (ready) await ready;
     if (game && game.ctl) { restore(); return; }
-    lastTitle = ''; layer(); frame.src = withIn(href); el.querySelector('[data-lgtitle]').textContent = tl('setup'); show();
+    lastTitle = '';
+    if (!layer()) return;
+    paused = false; setupSrc = withIn(href); frame.src = setupSrc; titleIs(tl('setup')); show();
   }
-  function restore() {
+  async function restore() {
     if (!game) return;
-    layer();
+    if (ready) await ready;
+    if (!game || !layer()) return;
     const p = pathOf(frame);
-    if (!p.startsWith(`/live/host/${game.sid}`)) frame.src = withIn(hostHref());
+    // (a paused window loads the host page itself on Tap to resume)
+    if (!paused && !p.startsWith(`/live/host/${game.sid}`)) frame.src = withIn(hostHref());
     show();
   }
   async function endGame() {
     if (!game || busy) return;
     if (!(await ask({ title: tl('endTitle', { title: game.title }), text: tl('endText'), ok: tl('end'), danger: true }))) return;
     busy = true;
-    try { const r = await api(url('livegame/end'), { method: 'POST', body: {} }); toast(r.toast); game = null; pill(); paint(); if (el && el.hidden) close(); }
+    try { const r = await api(url('livegame/end'), { method: 'POST', body: {} }); toast(r.toast); game = null; pill(); paint(); if (el && folded()) close(); }
     catch (e) { toast(e.message, { bad: true }); } finally { busy = false; }
   }
   /**
@@ -141,7 +189,8 @@ export function liveHost(opts) {
   /** The pill in the top bar while a game runs and its layer is folded away; the layer's own bar says the same. */
   function pill() {
     let p = document.getElementById('hr-lgpill');
-    const on = !!(game && game.ctl) && (!el || el.hidden);
+    // (a window: only while none is open; minimized, its chip in the dock is the way back)
+    const on = !!(game && game.ctl) && (!el || (!win && el.hidden));
     if (!on) { if (p) p.remove(); }
     else {
       if (!p) { p = document.createElement('span'); p.id = 'hr-lgpill'; p.className = 'hr-lgpill'; p.addEventListener('click', e => { const b = e.target.closest('[data-lg]'); if (b) act(b.dataset.lg); }); place(p); }
@@ -155,13 +204,15 @@ export function liveHost(opts) {
     if (game) lastTitle = game.title;
     if (el) {
       const endedHere = !game && lastTitle && /^\/live\/(host|results)\//.test(pathOf(frame));
-      el.querySelector('[data-lgtitle]').textContent = game ? game.title : endedHere ? tl('ended', { title: lastTitle }) : tl('setup');
+      titleIs(game ? game.title : endedHere ? tl('ended', { title: lastTitle }) : tl('setup'));
       el.querySelector('[data-lgcount]').textContent = game ? joined(game) : '';
       el.querySelector('[data-lg="end"]').hidden = !(game && game.host);
       el.querySelector('[data-lg="share"]').hidden = !(game && game.ctl);
       if (!game) share(false);
     }
   }
+  /** The layer's title, or the window's. */
+  function titleIs(s) { if (win) win.setTitle(s); else if (el) el.querySelector('[data-lgtitle]').textContent = s; }
   // (on a phone the bar is full: the pill floats at the top of the board, as the plan pill does)
   const phone = () => matchMedia('(max-width: 819px)').matches;
   function place(p) { p.dataset.phone = String(phone()); if (phone()) opts.stage.appendChild(p); else { const at = opts.slot(); if (at) at.after(p); } }
@@ -189,8 +240,9 @@ export function liveHost(opts) {
         const was = game && game.sid;
         game = r.game || null;
         if (game && game.sid !== was && ch) ch.postMessage({ t: 'ask' });
-        // (a game ended elsewhere, or by itself: the folded layer goes; an open one shows its results)
-        if (!game && el && el.hidden) close();
+        // (a game ended elsewhere, or by itself: the folded layer goes; an open one shows its results. A minimized
+        // window with no game before either, its setup, stays)
+        if (!game && was && el && folded()) close();
         pill(); paint(); swap();
       } catch { /* next time */ }
     }
@@ -199,7 +251,7 @@ export function liveHost(opts) {
   }
   /** The projector has the game's host screen: the layer shows the Teacher view; gone again: the host screen. */
   function swap() {
-    if (!game || !frame || !game.ctl) return;
+    if (!game || !frame || !game.ctl || paused) return;
     const p = pathOf(frame); if (!p.startsWith(`/live/host/${game.sid}`)) return;
     const want = proj === game.sid;
     if (want !== onDash) { onDash = want; frame.src = withIn(hostHref()); }
@@ -217,7 +269,13 @@ export function liveHost(opts) {
   poll();
   /** open() once the class's game is known (at most a few seconds): ?live= on arrival. */
   const openSoon = href => Promise.race([firstPoll, new Promise(r => setTimeout(r, 4000))]).then(() => open(href));
-  return { open, openSoon, paint, share, escape: () => { if (el && !el.hidden) { const box = el.querySelector('#hr-lgsharebox'); if (box && !box.hidden) { share(false); return true; } minimize(); return true; } return false; }, current: () => game, frame: () => frame };
+  /** A room opened elsewhere (the Oomba chat's live setup, ?live=room, its Open it in the Hub): asked for now, then its
+   *  host room in the layer (never the setup: the room is already set up). show() makes the chat step aside first
+   *  ('oomba:yield'), so the layer never sits beside or under the open chat (the staging recheck, 1 Dec 2026). */
+  const refresh = () => poll();
+  const room = async () => { await poll(); if (game && game.ctl) restore(); };
+  // (a window: Esc belongs to its own chrome, public/js/hub-windows.js)
+  return { open, openSoon, refresh, room, paint, share, escape: () => { if (el && !win && !el.hidden) { const box = el.querySelector('#hr-lgsharebox'); if (box && !box.hidden) { share(false); return true; } minimize(); return true; } return false; }, current: () => game, frame: () => frame };
 }
 
 /**

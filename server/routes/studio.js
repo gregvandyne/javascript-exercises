@@ -55,7 +55,7 @@ import { previewUrl } from '../builder/tools.js';
 import { KIT2_WORLDS, KIT2_CHARACTERS, WORLD_IDS, kit2Of, worldById, heroFor, worldLook } from '../builder/kit2.js';
 import { ART2D_WORLDS, ART2D_ANIMALS } from '../builder/art2d.js';
 import { builderMicOn } from '../services/mic-games.js';
-import { saveUpload, getUpload, deleteUpload, readUploadBytes, listUploads, LIMITS, UploadError } from '../builder/uploads.js';
+import { saveUpload, getUpload, deleteUpload, readUpload, listUploads, LIMITS, UploadError } from '../builder/uploads.js';
 import { tEn } from '../i18n/index.js';
 import { familiesOn, isChildAccount, liveRowOf } from '../services/family.js';
 import { sharingOptions, shareDefault, shareableClasses, gameClassIds, removedClassIds } from '../services/schools.js';
@@ -64,6 +64,7 @@ import { liveNotOfPage } from '../builder/plan.js';
 import { liveOn } from '../services/classlive-sessions.js';
 import { gameReady as gameLiveReady, checkHtml as checkLiveHtml } from '../services/classlive-check.js';
 import * as CB from '../services/companion-build.js';
+import * as CO from '../services/companion.js';
 
 export const router = Router();
 
@@ -470,9 +471,16 @@ router.post('/api/studio/:id/chat', requireBuilder, rateLimit('builder', 20, 60e
   const b = req.body || {};
   // Shutting down: nothing is stored, and the page keeps the message (runner.drain).
   if (builderLife.draining) return res.status(503).json({ error: req.t('studio.api.restarting'), code: 'restarting' });
-  const opts = { user: req.user, game: g, text: b.text, pro: !!b.pro, uploadIds: b.uploads, cid: b.cid, continueOf: b.continueOf, t: req.t, plan: b.plan };
+  // A game's first build (no saved version yet: /build/new's Open the Builder, or a first message typed here) makes ONE
+  // version, as a chat build does (runner.submit one, builder/tools.js buildVersion): its first save adds Version 1 and
+  // every later save of that pass (the automatic playtest's fix rounds, a second edit, a follow-up read in the same
+  // build) replaces it, so a fresh draft never reads "Version 3 of 3" for one pass (docs/decisions.md "Studio builds in
+  // the Oomba chat; one version for a first build (3 Dec 2026)"). Later builds keep a version per save, as before.
+  const opts = { user: req.user, game: g, text: b.text, pro: !!b.pro, uploadIds: b.uploads, cid: b.cid, continueOf: b.continueOf, t: req.t, plan: b.plan, one: !g.current_version_id };
   if (b.detach) {
+    const first = !g.current_version_id && !isBusy(g.id) && !b.continueOf;
     const r = await submit(opts);
+    if (first && r.status === 202 && r.job && !r.retried) chatFollows(req, g, r.job);
     return res.status(r.status).json(r.body);
   }
   live.sseHeaders(res);
@@ -486,6 +494,20 @@ router.post('/api/studio/:id/chat', requireBuilder, rateLimit('builder', 20, 60e
   }
   send('done', counter(req.user.id)); res.end();
 });
+
+/** A game's first build started here (/build/new's Open the Builder), for a teacher whose Oomba chat docks in Studio:
+ *  a new conversation for it, where its progress shows on the chat's own build card (docs/decisions.md "Studio builds
+ *  in the Oomba chat; one version for a first build (3 Dec 2026)"). Without the chat (kids, a teacher without the
+ *  Teacher plan, building in the chat off) nothing changes: Studio shows the build as it always did. Never fails the
+ *  build: if the chat cannot take it (Oomba is answering, too many cards), Studio's own progress still shows. */
+function chatFollows(req, g, job) {
+  try {
+    if (!CB.docksIn(req.user, g)) return;
+    const r = CO.reset(req.user); if (!r.ok) return;
+    CO.ensureChat(req.user);
+    CB.followBuild(req.user, g.id, job, req.locale || 'en');
+  } catch (e) { log('error', 'studio build not followed in the chat', { game: g.id, error: e.message }); }
+}
 
 // The live view of this game's builds for one Studio tab (builder/live.js): hello { now, turn }, the replay of the running
 // build, caughtup, then live events; it stays open between builds. A background request: it never keeps a sign-in awake.
@@ -674,11 +696,12 @@ router.post('/api/studio/:id/uploads', requireBuilder, rateLimit('studio-upload'
       throw e;
     }
   });
-router.get('/api/studio/:id/uploads/:uid', requireBuilder, (req, res) => {
+router.get('/api/studio/:id/uploads/:uid', requireBuilder, async (req, res) => {
   const g = loadEditable(req, res); if (!g) return;
   const u = getUpload(req.params.uid);
   if (!u || u.game_id !== g.id) return res.status(404).json({ error: req.t('errors.api.notFound') });
-  let bytes; try { bytes = readUploadBytes(u); } catch { return res.status(404).json({ error: req.t('errors.api.notFound') }); }
+  let bytes = null; try { bytes = await readUpload(u); } catch { /* unreadable: as gone */ }
+  if (!bytes) return res.status(404).json({ error: req.t('errors.api.notFound') });
   const mime = u.kind === 'text' ? 'text/plain; charset=utf-8' : u.mime; // never SVG or HTML
   res.set({
     'Content-Type': mime, 'Content-Disposition': `inline; filename="${encodeURIComponent(u.name)}"`, 'X-Content-Type-Options': 'nosniff',
