@@ -20925,3 +20925,55 @@ card went to the device's voice, word for word, "Sounds: /th/ /u/." included.
   tests/unit/flashcards-voice-browser.test.js (Flip's Read aloud on a Heart words card asks by reference with only
   the sentence, and the device's voice reads it when refused; a student's own set never asks), tests/e2e/tts.spec.js
   (the real play page and server: the card's AI line plays; a refusal plays nothing from the server).
+
+## Flashcards: sounds on the word side, double-sided print (3 Dec 2026)
+The owner, with phone screenshots of the sight-word sets (#871, #872): printed cards must line up when printed on both
+sides, only whole cards may print, the sounds belong on the word's side, and on a phone "Sounds: /g/" then "/o/ /t/."
+broke across two lines on Match's tiles.
+- **A card's note.** A card is `[term, definition, front picture, back picture, note]`; the note (optional, up to 100
+  characters, through the site's text filter in `cleanFlashItems`) is a small line under the term. A card with one is
+  stored as 5 elements (back '' when there is no back picture); one without stays 3 or 4, so every old set loads and
+  saves as before. A 4th element could not be used: it is the back's picture since "Flashcards: pictures".
+- **Every ready-made sight-word card moved its notes.** "Sounds: …", a heart word's "Heart part: …" and a pattern tip
+  ("ck says /k/.") are now the card's note on the word side; the back is only the sentence with its blank ("She ___ a
+  new hat."). 129 cards across the 11 sets; the sets' words, sentences and order are unchanged.
+- **Where the note shows, and where it never does.** With the word: Flip's word side (whichever side is up first),
+  the set's card list, the printed fronts and the study sheet. In Learn and Test it shows only where the word is the
+  question (a set that asks for the definition), or once the word has been answered (Learn's feedback, Test's review):
+  asked for the word from the sentence, "Sounds: /g/ /o/ /t/." would give "got" away, so the question never shows it.
+  Never in a choice, a true-or-false line, a Match tile (the word alone and the sentence alone; Match is a race and the
+  note does not help match) or the typed-answer check (`FlashCore.noteOf` is apart from `sideOf`). Read aloud and the AI
+  voice read side 't' as the word alone and side 'd' as the sentence alone (`FlashCore.spoken` and
+  services/tts-flashcards.js, one function, unchanged: the note is not a side). An old card with its notes on the back
+  is still read without them.
+- **The editor and copies.** Each card row has an optional "Sounds or note under the word" box under the term (a
+  compact box that grows with its words); Copy and edit of a ready-made set keeps every note; sharing with a class
+  (flash-share.js) keeps it through the filter and the link check again.
+- **On a phone.** The note is its own smaller line under the word, never part of the word's line. A run of sounds
+  ("Sounds: /g/ /o/ /t/.", "/wu/,") is one unbreakable piece (`FlashCore.noteRuns`, print's `noteHtml` the same
+  grouping); a line may wrap only between runs and the words around them ("Heart part: o says"). Checked at 360 and 390
+  px: no run breaks and no sideways scroll in Flip, Learn, Test, Match, the card list and the editor.
+- **Double-sided print that lines up** (`services/flash-print.js`, public/css/app.css). With "flip on long edge" the
+  paper turns about its long side, so a back must be the front's mirror image about the paper's middle, at the same
+  height. So: every card is a fixed 90 x 55 mm cell, 2 across and 4 down (8 a sheet; the last sheet keeps the full grid
+  with empty cells, so the grid never moves); the grid is a fixed 180 mm wide, centred on a named page with equal side
+  margins (10 mm), and starts at the same fixed height on every page (a fixed-height header above it); the back page
+  lists each row's columns in reverse (`sheetOrder`; right to left first in Arabic and Hebrew). No page size is set: the
+  grid fits inside A4 and US Letter, and centring makes their 6 mm difference in width not matter. The print page says
+  "Print on both sides, flip on long edge, at actual size (100%, not Fit to page)" in every language.
+- **Only whole cards.** Each page is a fixed 252 mm tall (fits US Letter's 279 mm less its margins) and clips anything
+  past it, the grid's rows are fixed, so no card splits across pages and nothing spills onto an extra page: a set of n
+  cards prints exactly ceil(n / 8) * 2 pages, fronts and backs alternating. Long words shrink: a size class by length
+  for the term (24 to 12 pt) and the definition (15 to 10 pt), smaller again beside a picture; anything still too long
+  is clamped inside its card.
+- Verified by rendering the print view (flash-print.js's HTML in `#print-area` with app.css) to PDF in Chromium on A4
+  and Letter for a 12-card set, a 50-card set and a set with long definitions: page counts 4, 14 and 4 on both papers,
+  and each back's centre within a few millimetres of its front's mirrored centre, in the mirrored column of the same row
+  (pdftotext word boxes). The print's message limit went from 20,000 to 24,000 characters (SDK, play page, server), and
+  a saved set's from 20,000 to 24,000 on the play page, for a 50-card set with notes.
+- Tests: tests/unit/flashcards.test.js (the library's sight-word cards: the sentence alone on the back, the sounds and
+  heart part in the note; the note through the filter, capped, never an answer or a choice; print: pages, mirrored
+  order, every card on one page, the note on the fronts only, the size classes, the run grouping), flashcards-voice
+  (never read; a saved card's term side is the word), flashcards-pictures (5 elements at most), and
+  tests/unit/flashcards-notes-browser.test.js (390 px: Flip, Learn both ways, Match, Test, Read aloud, the editor and
+  its save).

@@ -1378,7 +1378,8 @@
       "def": "Definición",
       "fronts": "{title}: frentes",
       "backs": "{title}: reversos",
-      "how": "Imprime a doble cara (voltear por el borde largo) y recorta por las líneas discontinuas. Cada reverso queda detrás de su frente."
+      "how": "Imprime a doble cara, voltear por el borde largo, a tamaño real (100 %, no Ajustar a la página). Luego recorta por las líneas discontinuas: cada reverso queda detrás de su frente.",
+      "sheet": "Hoja {i} de {n}"
     },
     "loading": "Cargando {title}…"
   },

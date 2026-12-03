@@ -140,7 +140,7 @@ const TYPES = {
   // BRB.copy: a link to this game's own page or a small PNG (copyForGame checks which); BRB.saveQuestionSet: a set game's
   // questions (the server cleans them); BRB.assign: a set game's lesson parameters (the server cleans them).
   'brb:copy': m => Number.isInteger(m.id) && m.id > 0 && m.id < 1e9 && (typeof m.text === 'string' || (typeof Blob === 'function' && m.png instanceof Blob)),
-  'brb:set-save': m => Number.isInteger(m.id) && m.id > 0 && m.id < 1e9 && Array.isArray(m.items) && m.items.length <= 20 && JSON.stringify(m.items).length <= 20000 && (m.set === null || m.set === undefined || typeof m.set === 'string')
+  'brb:set-save': m => Number.isInteger(m.id) && m.id > 0 && m.id < 1e9 && Array.isArray(m.items) && m.items.length <= 20 && JSON.stringify(m.items).length <= 24000 && (m.set === null || m.set === undefined || typeof m.set === 'string')
     && (m.title === undefined || (typeof m.title === 'string' && m.title.length <= 60)),
   'brb:assign': m => typeof m.opts === 'string',
   // BRB.hostLive (Atlas Quest's door: Host live): no data; the page knows the game's live mode (page-data hostLive).
@@ -183,8 +183,8 @@ const TYPES = {
   // ('list'), sharing one of their sets with a class or not ('set'), a teacher hiding one from a class ('hide').
   'brb:fshare': m => Number.isInteger(m.id) && m.id > 0 && m.id < 1e9 && ['mine', 'list', 'set', 'hide'].includes(m.op)
     && (m.op === 'mine' || m.op === 'list' || (typeof m.set === 'string' && /^s-[a-z0-9]{10}$/.test(m.set) && typeof m.cls === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(m.cls) && typeof m.on === 'boolean')),
-  // BRB.print (Crossword): the puzzle as plain data, at most 20,000 characters (the server checks every part of it).
-  'brb:print': m => Number.isInteger(m.id) && m.id > 0 && m.id < 1e9 && !!m.doc && typeof m.doc === 'object' && !Array.isArray(m.doc) && JSON.stringify(m.doc).length <= 20000,
+  // BRB.print (Crossword): the puzzle as plain data, at most 24,000 characters, room for a 50-card Flashcards set with notes (the server checks every part of it).
+  'brb:print': m => Number.isInteger(m.id) && m.id > 0 && m.id < 1e9 && !!m.doc && typeof m.doc === 'object' && !Array.isArray(m.doc) && JSON.stringify(m.doc).length <= 24000,
 };
 const LOUD_OPS = ['hello', 'start', 'keep', 'stop'];
 const TTS_ROLES = ['narrator', 'friendly', 'bright', 'deep', 'wise', 'grumpy'];

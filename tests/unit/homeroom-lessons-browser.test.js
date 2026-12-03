@@ -328,7 +328,7 @@ test('Flashcards: the teacher builds a lesson on a phone, hands it to a desk, th
   assert.ok(l); assert.equal(l.n, 5); assert.equal(l.base.a, 'd');
   const set = HL.getMine(teacher, l.id).base.set, items = G.get(FC.id, set).items;
   assert.deepEqual(items[0].c.map(c => c[0]), ['frog', 'tadpole', 'lily pad', 'reed', 'duck']);
-  assert.equal(items[0].c[0][2], '🐸'); assert.equal(items[0].a, 'd');
+  assert.equal(items[0].c[0][2], ''); /* an old emoji is no longer kept */ assert.equal(items[0].a, 'd');
   assert.ok(G.get(FC.id, mine.id), 'the saved set is left as it was');
   assert.deepEqual(P.errors, []);
   await P.ctx.close();

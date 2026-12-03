@@ -50,7 +50,8 @@ test('cleanFlashItems: our own picture refs on the front, the back or both; neve
     assert.equal(G.cleanFlashItems([{ t: '', c: cards(bad) }]), null, `front ${bad}`);
     assert.equal(G.cleanFlashItems([{ t: '', c: cards('', bad) }]), null, `back ${bad}`);
   }
-  assert.equal(G.cleanFlashItems([{ t: '', c: [['a', 'b', '', '', ''], ['c', 'd']] }]), null, 'at most two pictures a card');
+  assert.equal(G.cleanFlashItems([{ t: '', c: [['a', 'b', '', '', '', ''], ['c', 'd']] }]), null, 'at most two pictures and a note a card');
+  assert.deepEqual(G.cleanFlashItems([{ t: '', c: [['a', 'b', '', '', ''], ['c', 'd', ref, '', 'Sounds: /d/.']] }])[0].c, [['a', 'b', ''], ['c', 'd', ref, '', 'Sounds: /d/.']], 'an empty note is left off; a note keeps its place after the back');
   assert.deepEqual([...G.flashRefs([{ c: cards(ref, ref2) }])], ['Abc123def456ghi7', 'Zyx987wvu654tsr3']);
 });
 

@@ -1378,7 +1378,8 @@
       "def": "Définition",
       "fronts": "{title} : recto",
       "backs": "{title} : verso",
-      "how": "Imprime en recto verso (retournement sur le bord long), puis découpe le long des pointillés. Chaque verso tombe derrière son recto."
+      "how": "Imprime en recto verso, retournement sur le bord long, en taille réelle (100 %, pas Ajuster à la page). Puis découpe le long des pointillés : chaque verso tombe derrière son recto.",
+      "sheet": "Feuille {i} sur {n}"
     },
     "loading": "Chargement de {title}…"
   },

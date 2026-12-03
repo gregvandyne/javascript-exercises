@@ -1379,7 +1379,8 @@
       "def": "Erklärung",
       "fronts": "{title}: Vorderseiten",
       "backs": "{title}: Rückseiten",
-      "how": "Beidseitig drucken (an der langen Kante wenden), dann an den gestrichelten Linien ausschneiden. Jede Rückseite liegt hinter ihrer Vorderseite."
+      "how": "Beidseitig drucken, an der langen Kante wenden, in Originalgröße (100 %, nicht An Seite anpassen). Dann an den gestrichelten Linien ausschneiden: Jede Rückseite liegt hinter ihrer Vorderseite.",
+      "sheet": "Blatt {i} von {n}"
     },
     "loading": "{title} wird geladen…"
   },

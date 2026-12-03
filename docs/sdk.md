@@ -416,7 +416,7 @@ cleaner) can keep a teacher's set on Oomba, so one short link (and its QR code, 
 - Sets go with their owner's account. Nothing about who played is kept.
 
 ## Flashcards (`BRB.draftCards`, `BRB.flashProgress`)
-Flashcards' sets are question sets like Crossword's (one item `{ t, c: [[term, definition, front?, back?]], a }`: a title,
+Flashcards' sets are question sets like Crossword's (one item `{ t, c: [[term, definition, front?, back?, note?]], a }`: a title,
 2 to 50 cards, and what students answer with in Learn and Test, `'t'` the term or `'d'` the definition; `cleanFlashItems`
 runs every term, definition and the title through the site's text filter). Cards are words, never emoji (docs/decisions.md
 "Flashcards: sight words from current research (2 Dec 2026)"): a side that is one emoji is still taken, so an old set
@@ -433,6 +433,11 @@ saves, and kept as ''. Two calls of its own:
   `services/flash-progress.js`, kept in that step's `step_progress.marks`); anywhere else it answers `{ error:
   'notLesson' }` and nothing leaves the page. → `{ ok: true, mastered, n }` or `{ error }` (`notLesson`, `bad`,
   `offline`). The teacher sees each student's cards and the cards missed most on the lesson's progress page.
+- A card's note (docs/decisions.md "Flashcards: sounds on the word side, double-sided print (3 Dec 2026)"): the 5th
+  element, `[term, definition, front, back, note]` (`back` '' when there is no back picture), up to 100 characters
+  through the site's text filter: a small line under the term wherever the term is shown (a sight word's "Sounds: /g/
+  /o/ /t/."). It is never an answer, a choice, a Match tile or read aloud (`opts.card` side 't' is the term alone). A
+  card without one stays `[term, definition, front]` or `[.., back]`.
 - Pictures (`BRB.flashPics`, services/flash-pics.js): a card may be `[term, definition, front, back]`, where a side is
   '' or `'img:<id>'`, one of our own pictures (never a URL, never an emoji). `BRB.flashPics` is `{ upload, paint, left }` for
   the grown-ups who may add pictures (the Storybook's rule) and `null` for everyone else. `BRB.flashPicUpload(base64
@@ -480,7 +485,11 @@ true only for the activity's maker and school staff, from `INIT.printKey`). The 
 - `BRB.canPrint`: true when printing is on. `BRB.print(doc)` → a Promise of `{ ok: true }` or `{ error }` (`notAllowed`,
   `bad`, `key`, `tap`, `offline`). Call it from a tap: the page checks `navigator.userActivation` when the message
   arrives and answers `tap` otherwise.
-- `doc` is plain data, never HTML (at most 20,000 characters as JSON; the SDK, the page and the server each check).
+- `doc` is plain data, never HTML (at most 24,000 characters as JSON; the SDK, the page and the server each check).
+  Flashcards': `{ t, c, a, as: 'cards' | 'list', set, note? }`, the cards as a saved set holds them (`cleanFlashItems`,
+  a card's note included); 'cards' prints 8 whole cards a sheet in fixed 90 x 55 mm cells, a page of fronts then a page
+  of backs mirrored row by row, so "flip on long edge" puts each back behind its front on A4 and US Letter
+  (`services/flash-print.js`, docs/decisions.md "Flashcards: sounds on the word side, double-sided print (3 Dec 2026)").
   Arithmetic Lab's: `{ k, p, r?, dec?, m?, key, set, note? }`, an activity's kind, problems and options exactly as a question
   set's item (`cleanBoxItems`: numbers and fixed words only); the server works out the answers for the key
   (`services/box-by-box-print.js`). Crossword's:

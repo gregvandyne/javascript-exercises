@@ -1379,7 +1379,8 @@
       "def": "Uitleg",
       "fronts": "{title}: voorkanten",
       "backs": "{title}: achterkanten",
-      "how": "Druk dubbelzijdig af (omslaan langs de lange kant) en knip langs de stippellijnen. Elke achterkant komt achter zijn voorkant."
+      "how": "Druk dubbelzijdig af, omslaan langs de lange kant, op ware grootte (100%, niet Aanpassen aan pagina). Knip daarna langs de stippellijnen: elke achterkant komt achter zijn voorkant.",
+      "sheet": "Vel {i} van {n}"
     },
     "loading": "{title} wordt geladen…"
   },

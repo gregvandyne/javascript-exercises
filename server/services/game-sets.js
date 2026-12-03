@@ -296,7 +296,7 @@ export function cleanHuntItems(raw) {
 }
 
 // ---------------------------------------------------------------- Flashcards: one set of term and definition cards
-// [{ t: title ('' allowed), c: [[term, definition, front, back?], ...] (2-50), a: what students answer with in Learn and Test
+// [{ t: title ('' allowed), c: [[term, definition, front, back?, note?], ...] (2-50), a: what students answer with in Learn and Test
 //    ('t' the term, from its definition; 'd' the definition, from its term) }]. front: '' or one of our own pictures
 // ('img:<id>', services/flash-pics.js: an id in our storage, never a URL); back (left out when empty): the same for the
 // definition's side. One picture a side at most. Cards are words, never emoji (docs/decisions.md "Flashcards: sight
@@ -304,8 +304,12 @@ export function cleanHuntItems(raw) {
 // builder) is still taken, so nothing saved stops working, and kept as '' (the emoji is dropped). As Crossword's, a teacher's own words:
 // every term, definition and the title pass the site's text filter (docs/decisions.md "Flashcards"). Terms may hold
 // digits and signs ("7 x 8", "H2O"), unlike a crossword's words; no term twice (case and spaces aside).
+// note (optional, up to FLASH.note characters; docs/decisions.md "Flashcards: sounds on the word side, double-sided
+// print (3 Dec 2026)"): a small line shown under the term on the word side (a sight word's "Sounds: /g/ /o/ /t/."),
+// through the same text filter; never an answer, never read aloud. A card with a note is stored as 5 elements (back ''
+// when there is no back picture); one without stays [term, definition, front] or [.., back], so an old set is unchanged.
 // ownSets: the sets a student or a child keeps (their own, private; a teacher keeps MAX_PER_OWNER).
-export const FLASH = { min: 2, max: 50, term: 60, def: 160, title: 60, pic: 16, ownSets: 50 };
+export const FLASH = { min: 2, max: 50, term: 60, def: 160, note: 100, title: 60, pic: 16, ownSets: 50 };
 /** One emoji (a person, a flag, a keycap or a ZWJ sequence included) and nothing else, or ''. */
 const PIC = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[#*0-9]\u{FE0F}?\u{20E3})(?:[\u{FE0F}\u{1F3FB}-\u{1F3FF}\u{E0020}-\u{E007F}\u{20E3}]|\u{200D}\p{Extended_Pictographic}|\p{Regional_Indicator})*$/u;
 export const flashPic = v => (typeof v === 'string' && v && [...v].length <= FLASH.pic && PIC.test(v) ? v : '');
@@ -328,18 +332,20 @@ export function cleanFlashItems(raw) {
   if (!Array.isArray(it.c) || it.c.length < FLASH.min || it.c.length > FLASH.max) return null;
   const cards = [], seen = new Set();
   for (const x of it.c) {
-    if (!Array.isArray(x) || x.length < 2 || x.length > 4 || typeof x[0] !== 'string' || typeof x[1] !== 'string') return null;
+    if (!Array.isArray(x) || x.length < 2 || x.length > 5 || typeof x[0] !== 'string' || typeof x[1] !== 'string') return null;
     if (x.slice(2).some(v => typeof v !== 'string')) return null;
     const w = x[0].normalize('NFC').replace(/\s+/g, ' ').trim(), d = x[1].replace(/[ \t]+/g, ' ').replace(/\s*\n\s*/g, ' / ').trim();
     if (!w || w.length > FLASH.term || !d || d.length > FLASH.def) return null;
-    const pic = flashSide(x.length >= 3 ? x[2] : ''), back = flashSide(x.length === 4 ? x[3] : '');
+    const pic = flashSide(x.length >= 3 ? x[2] : ''), back = flashSide(x.length >= 4 ? x[3] : '');
+    const n = x.length === 5 ? x[4].normalize('NFC').replace(/\s+/g, ' ').trim() : '';
+    if (n.length > FLASH.note) return null;
     if (pic === null || back === null) return null;
     const key = flashKey(w);
     if (seen.has(key)) return null;
     seen.add(key);
-    const cw = cleanText(w, FLASH.term), cd = cleanText(d, FLASH.def);
-    if (!cw.ok || !cd.ok) return null;
-    cards.push(back ? [cw.value, cd.value, pic, back] : [cw.value, cd.value, pic]);
+    const cw = cleanText(w, FLASH.term), cd = cleanText(d, FLASH.def), cn = n ? cleanText(n, FLASH.note) : { ok: true, value: '' };
+    if (!cw.ok || !cd.ok || !cn.ok) return null;
+    cards.push(cn.value ? [cw.value, cd.value, pic, back, cn.value] : back ? [cw.value, cd.value, pic, back] : [cw.value, cd.value, pic]);
   }
   let t = '';
   if (it.t !== undefined && it.t !== '') {

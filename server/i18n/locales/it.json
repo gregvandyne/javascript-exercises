@@ -1379,7 +1379,8 @@
       "def": "Definizione",
       "fronts": "{title}: fronti",
       "backs": "{title}: retri",
-      "how": "Stampa fronte e retro (girando sul lato lungo), poi ritaglia lungo le linee tratteggiate. Ogni retro capita dietro il suo fronte."
+      "how": "Stampa fronte e retro, girando sul lato lungo, a dimensione reale (100%, non Adatta alla pagina). Poi ritaglia lungo le linee tratteggiate: ogni retro capita dietro il suo fronte.",
+      "sheet": "Foglio {i} di {n}"
     },
     "loading": "Caricamento di {title}…"
   },
