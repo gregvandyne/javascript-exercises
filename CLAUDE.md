@@ -43,6 +43,13 @@ Oomba really does, so the two move in sync.
     FLUENCY_LINE, both gated by services/reading-fluency.js fluencyFor). Guidance says every level is an estimate, no
     audio is ever kept or sent, the AI gets only the passage text and the transcript, and the microphone works on the
     tool's page alone, after the student taps Start. The passage shows on the student's screen while they read (paper is optional). Class teachers and school admins only, never aides or subs. The chat can write a passage (makeFluencyPassage): saved to that teacher's own passages only, its level measured from the text (an estimate), never a student's name in it.
+  - Hub windows (docs/decisions.md "Hub windows: guidance, and on for every teacher (3 Dec 2026)"): with `HUB_WINDOWS`
+    on (services/hub-windows.js hubWindowsFor; companion-help.js `when: 'hubwin'` and `win` steps, companion.js
+    HUB_WINDOWS_LINE), a board file's Open big, My desk activities, the quiet games and the live activity open in
+    movable windows on the Hub's board (move, resize, side by side, minimize to the dock, full screen). A teacher's play
+    in a window is a preview that never saves; See it as a student shows the student's path. Full screen on a window
+    hides the chat: the one exception to the live layer never covering the open chat. Guidance never sends a teacher to
+    another page to open these, and says activity, never game.
 - The guidance: `server/builder/*-rules.js` (generated from the `docs/*-api.md` builder sections), `plan.js`
   (HELP_BRIEF, the briefs), `prompt.js`, and the chat's system prompt and tool descriptions
   (`server/services/companion*.js`, `companion-actions/`).

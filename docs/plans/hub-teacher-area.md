@@ -240,6 +240,13 @@ Gate the new how-tos behind the flag like reading fluency (`when: 'hubwin'` in `
 
 Total: about 23 dev days. Every PR carries its own guidance and tests.
 
+Status (3 Dec 2026): PRs 1 and 2 are built, and their chat and Hub guidance has shipped (docs/decisions.md "Hub windows:
+guidance, and on for every teacher (3 Dec 2026)": the `hub-windows` how-to behind `when: 'hubwin'`, flag-on steps in
+`hub-files`, `hub-quiet`, `host-live`, `hub-handout` and `hub-tool-start`, companion.js HUB_WINDOWS_LINE, the CLAUDE.md
+line). `HUB_WINDOWS` is on in Render (staging, then production) with `HUB_WINDOWS_USERS` empty, so every teacher has
+the windows. PRs 3 to 6 are still to come, each with its own guidance; PR 6 keeps the tour, the i18n review and
+retiring the old layers.
+
 ## 8. Risks
 - Reparenting an iframe reloads it: windows never move in the DOM.
 - 3D games use a lot of memory: 3 running frames at most, paused ones unloaded.

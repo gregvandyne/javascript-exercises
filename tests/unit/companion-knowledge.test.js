@@ -179,3 +179,48 @@ test('the how-tos cover the features teachers ask about, including what students
     for (const l of H.howTo(tu, task, { lang: 'en' }).links || []) assert.ok(!/^\/(home|study|desk)\b/.test(l), `${task}: ${l}`);
   }
 });
+
+// The Hub's windows (docs/decisions.md "Hub windows: guidance, and on for every teacher (3 Dec 2026)"): the hub-windows
+// how-to, the flag-on steps and the prompt's line only for a teacher with HUB_WINDOWS on; off, the guidance is as before.
+test('the Hub windows guidance: only with HUB_WINDOWS on for that teacher; off, the how-tos are as before', async () => {
+  const prev = { on: config.hubWindows, users: config.hubWindowsUsers, hub: config.homeroom, hubUsers: config.homeroomUsers, live: config.liveClassroom };
+  const page = { classId: cls.id };
+  const text = task => H.howTo(tu, task, { lang: 'en', page }).steps.join('\n');
+  Object.assign(config, { homeroom: true, homeroomUsers: [tu.username.toLowerCase()], liveClassroom: true });
+  try {
+    // off: no how-to, no line, the layers as before
+    Object.assign(config, { hubWindows: false, hubWindowsUsers: [] });
+    assert.ok(!H.tasksFor(tu).includes('hub-windows'));
+    assert.ok(H.howTo(tu, 'hub-windows', { lang: 'en', page }).error);
+    const offFiles = text('hub-files'), offLive = text('host-live'), offQuiet = text('hub-quiet');
+    assert.match(offFiles, /\*\*Open big\*\* opens it over the whole board/);
+    assert.match(offLive, /the chat minimizes/);
+    assert.doesNotMatch([offFiles, offLive, offQuiet, text('hub-handout'), text('hub-tool-start')].join('\n'), /window/i);
+    let g = await guidance();
+    assert.doesNotMatch(g.sys + g.explain + g.tools, /Hub windows|hub-windows/);
+    // on for another teacher only (HUB_WINDOWS_USERS): still off for this one
+    Object.assign(config, { hubWindows: true, hubWindowsUsers: ['someone-else'] });
+    assert.ok(!H.tasksFor(tu).includes('hub-windows'));
+    assert.equal(text('hub-files'), offFiles);
+    // on for every teacher
+    Object.assign(config, { hubWindows: true, hubWindowsUsers: [] });
+    assert.ok(H.tasksFor(tu).includes('hub-windows'));
+    const hw = text('hub-windows');
+    assert.match(hw, new RegExp(`/class/${cls.id}/hub`));
+    for (const re of [/title bar/, /\*\*Minimize\*\*[\s\S]*\*\*Windows\*\*/, /\*\*Full screen\*\*[\s\S]*chat are hidden/, /\*\*Preview: nothing is saved\*\*/, /\*\*See it as a student\*\*/, /Up to 6 windows/, /\*\*Move\*\*/]) assert.match(hw, re);
+    assert.match(text('hub-files'), /\*\*Open big\*\* opens it in a window/);
+    assert.doesNotMatch(text('hub-files'), /over the whole board/);
+    assert.match(text('host-live'), /in a window beside the open chat/);
+    assert.doesNotMatch(text('host-live'), /the chat minimizes/);
+    assert.match(text('hub-quiet'), /its own window/);
+    assert.match(text('hub-handout'), /preview where nothing is saved/);
+    g = await guidance();
+    assert.ok(g.sys.includes(CO.HUB_WINDOWS_LINE) && g.explain.includes(CO.HUB_WINDOWS_LINE));
+    assert.match(g.tools, /hub-windows/);
+    const bad = [];
+    for (const [where, t] of Object.entries(g)) for (const x of labelsIn(t)) if (!x.ok) bad.push(`${where}: "${x.said}"`);
+    assert.deepEqual([...new Set(bad)], []);
+    // teacher-facing words: activity, never game; no em dashes
+    for (const t of [hw, CO.HUB_WINDOWS_LINE]) { assert.doesNotMatch(t.replace(/quiet games?/gi, ''), /\bgames?\b/i); assert.ok(!t.includes('\u2014')); }
+  } finally { Object.assign(config, { hubWindows: prev.on, hubWindowsUsers: prev.users, homeroom: prev.hub, homeroomUsers: prev.hubUsers, liveClassroom: prev.live }); }
+});
