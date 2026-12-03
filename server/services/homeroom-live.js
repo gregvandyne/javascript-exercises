@@ -32,6 +32,7 @@ import * as LIB from './library.js';
 import * as AT from './homeroom-attendance.js';
 import * as HT from './homeroom-tools.js';
 import * as HW from './homeroom-watch.js';
+import * as SH from './homeroom-share.js';
 import * as MT from './manip-tasks.js';
 import * as L from './lessons.js';
 
@@ -134,7 +135,8 @@ export function pulse(u, c, body = {}, at = now()) {
   m.set(u.id, b);
   // (watching, docs/decisions.md "Homeroom: watching desks and the full catalog": whether the teacher's board shows this
   // desk now, so a game's play page sends its small picture: services/homeroom-watch.js)
-  return ok({ live, me: mineOf(c, u.id, at), mates: matesOf(c, u.id, at), ...HW.askFor(c, u.id, at) });
+  // (CLASS_SHARE: the teacher's request to show this screen to the class, or that it shows now: services/homeroom-share.js)
+  return ok({ live, me: mineOf(c, u.id, at), mates: matesOf(c, u.id, at), ...HW.askFor(c, u.id, at), ...(SH.shareOn() ? { share: SH.deskView(c, u.id, at) } : {}) });
 }
 
 /** The status of one student from their pulse and their desk's cards (HO.boardView's desks[id]), at a time. Pure, so

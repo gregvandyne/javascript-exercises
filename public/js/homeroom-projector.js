@@ -9,7 +9,11 @@
 // readOnlyBoard; never a student's square), and while a Figures worksheet is on the class screen, its question large
 // (the figure as a student may see it; the answer only once the teacher shows it). The poll sends each one again only
 // when it changed (rv, pv).
-import { api, pageData, esc } from '/js/app.js';
+// A student showing their screen to the class (CLASS_SHARE; docs/decisions.md "Hub: a student shows their screen to the
+// class (3 Dec 2026)"; services/homeroom-share.js): only after the student's own yes, their live picture fills the
+// projector, titled "{name}'s work" with the activity and the class, and a Live pill; a picture that stopped coming shows
+// "Waiting for {name}'s screen". While it lasts the picture is asked for about every 1.2 s (GET .../share), and only then.
+import { api, pageData, esc, t } from '/js/app.js';
 import { iconHtml } from '/js/icons.js';
 import { inkLine } from '/js/board-ann.js';
 import { areaHtml, fitAreas } from '/js/homeroom-area.js';
@@ -22,7 +26,8 @@ import { drawFile, fileUrl } from '/js/hub-file-view.js';
 
 const D = pageData();
 const box = document.getElementById('hr-projarea'), dot = document.getElementById('hr-live'), sign = document.getElementById('hr-projsign');
-let v = null, sc = '', plan = null, skew = 0, area = {}, areaV = 0, room = null, present = null, M = null, drawn = '';
+let v = null, sc = '', plan = null, skew = 0, area = {}, areaV = 0, room = null, present = null, M = null, drawn = '', share = null, shareTimer = null;
+const tj = (k, x) => t(`js.homeroom-projector.${k}`, x);
 // a live game of the class: its host screen over the whole projector while it runs (docs/decisions.md "Homeroom: live
 // games inside Homeroom, a simpler Find lessons")
 const LIVE = liveProjector({ classId: D.classId });
@@ -56,6 +61,7 @@ function show(st) {
   // (a version alone: the page has it already)
   if ('room' in st) room = !st.room ? null : st.room.state !== undefined ? st.room : room && room.v === st.room.v ? room : null;
   if ('present' in st) present = !st.present ? null : (st.present.svg !== undefined || st.present.kind) ? st.present : present && present.v === st.present.v ? present : null;
+  if ('share' in st) takeShare(st.share);
   drawMain();
   v = st.v;
 }
@@ -82,11 +88,41 @@ function fitRoom() {
   const b = m.parentElement, x = +m.dataset.x || 0, y = +m.dataset.y || 0, w = +m.dataset.w, h = +m.dataset.h, k = Math.min(b.clientWidth / w, b.clientHeight / h);
   m.style.transform = `translate(${(b.clientWidth - w * k) / 2 - x * k}px, ${(b.clientHeight - h * k) / 2 - y * k}px) scale(${k})`;
 }
-/** What fills the projector under the bar: a Figures question, the class's tool room, else the teacher's area. */
+/** A student's screen on the class screen: what the poll said (a picture only when it changed; keep the one we have). */
+function takeShare(x) {
+  const had = share;
+  share = !x ? null : x.img !== undefined || x.waiting ? x : had && had.img && had.v === x.v ? { ...x, img: had.img, w: had.w, h: had.h } : x;
+  if (share && share.waiting) { delete share.img; }
+  if (share && !shareTimer) shareTimer = setTimeout(pollShare, share.every || 1200);
+}
+/** While a student shows their screen: their newest picture, about every 1.2 s. */
+async function pollShare() {
+  shareTimer = null;
+  if (!share) return;
+  if (!document.hidden) {
+    try { const r = await api(`/api/homeroom/${encodeURIComponent(D.classId)}/share?sv=${encodeURIComponent(share.v)}`, { background: true }); takeShare(r.share); drawMain(); } catch { /* try again */ }
+  }
+  if (share && !shareTimer) shareTimer = setTimeout(pollShare, share.every || 1200);
+}
+function shareHtml(x) {
+  const sub = [x.title, D.className].filter(Boolean).join(' · ');
+  const pic = x.img ? `<img class="hr-projshimg" data-v="${esc(x.v)}" src="${esc(x.img)}" alt="${esc(tj('picAlt', { name: x.name }))}" width="${x.w | 0}" height="${x.h | 0}">`
+    : `<div class="hr-projshwait" role="status">${iconHtml('⏳', { size: 48 })}<span dir="auto">${esc(tj('waiting', { name: x.name }))}</span></div>`;
+  return `<div class="hr-projfig hr-projshare"><div class="hr-projrbar">${iconHtml('📺', { size: 30 })}<span class="hr-projshname" dir="auto">${esc(tj('work', { name: x.name }))}</span>${sub ? `<small dir="auto">${esc(sub)}</small>` : ''}<span class="hr-projshlive">${esc(tj('live'))}</span></div>
+    <div class="hr-projshbox">${pic}</div></div>`;
+}
+/** What fills the projector under the bar: a student's screen they share, a Figures question, the class's tool room,
+ *  else the teacher's area. */
 function drawMain() {
-  const key = present ? `p${present.v}` : room ? `r${room.v}:${M ? 1 : 0}` : `a${areaV}`;
+  const key = share ? `s${share.v}:${share.img ? 1 : 0}:${share.title || ''}` : present ? `p${present.v}` : room ? `r${room.v}:${M ? 1 : 0}` : `a${areaV}`;
   if (key === drawn) return;
+  // (a new picture of the same share: only the picture changes, no flicker)
+  const im = share && share.img && drawn.startsWith('s') && box.querySelector('.hr-projshimg');
+  if (im && box.querySelector('.hr-projshname')?.textContent === tj('work', { name: share.name }) && (box.querySelector('.hr-projrbar small')?.textContent || '') === [share.title, D.className].filter(Boolean).join(' · ')) {
+    im.src = share.img; im.dataset.v = share.v; drawn = key; return;
+  }
   drawn = key;
+  if (share) { box.innerHTML = shareHtml(share); return; }
   // a teacher's own file (services/hub-files.js): its page, as big as the screen
   if (present && present.file) {
     const ic = { pdf: '📄', image: '🖼️', docx: '📝' }[present.kind] || '📄';
@@ -98,7 +134,7 @@ function drawMain() {
 }
 async function poll() {
   if (!document.hidden) {
-    try { show(await api(`/api/homeroom/${encodeURIComponent(D.classId)}/state?v=${encodeURIComponent(v ?? '')}&sc=${encodeURIComponent(sc)}&rv=${encodeURIComponent(room ? room.v : '')}&pv=${encodeURIComponent(present ? present.v : '')}`, { background: true })); } catch { /* try again next time */ }
+    try { show(await api(`/api/homeroom/${encodeURIComponent(D.classId)}/state?v=${encodeURIComponent(v ?? '')}&sc=${encodeURIComponent(sc)}&rv=${encodeURIComponent(room ? room.v : '')}&pv=${encodeURIComponent(present ? present.v : '')}${share ? `&sv=${encodeURIComponent(share.v)}` : ''}`, { background: true })); } catch { /* try again next time */ }
   }
   setTimeout(poll, 3000);
 }

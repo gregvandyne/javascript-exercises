@@ -50,6 +50,11 @@ Oomba really does, so the two move in sync.
     in a window is a preview that never saves; See it as a student shows the student's path. Full screen on a window
     hides the chat: the one exception to the live layer never covering the open chat. Guidance never sends a teacher to
     another page to open these, and says activity, never game.
+  - showing a student's screen to the class (docs/decisions.md "Hub: a student shows their screen to the class (3 Dec
+    2026)") is behind `CLASS_SHARE` (off by default; companion-help.js hub-share, gated like reading fluency): the
+    student's own yes is always needed (Share with the class on their desk, even in the room), the class screen shows
+    their first name, one student at a time, memory only (never the database, a log or homeroom_rooms.present); the
+    class's teachers and aides ask and stop, never a sub's link; never Absent or At home.
 - The guidance: `server/builder/*-rules.js` (generated from the `docs/*-api.md` builder sections), `plan.js`
   (HELP_BRIEF, the briefs), `prompt.js`, and the chat's system prompt and tool descriptions
   (`server/services/companion*.js`, `companion-actions/`).

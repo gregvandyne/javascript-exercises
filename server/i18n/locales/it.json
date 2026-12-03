@@ -1146,7 +1146,7 @@
         "p2": "Teniamo un breve registro interno di alcune azioni, come una modifica ai supporti di uno studente, per proteggere gli account e rispondere a domande sulle modifiche. Identifica gli account con un numero interno, mai con il nome, e non registra mai ciò che dice un quaderno.",
         "s2": "Lezione dal vivo e schermi degli studenti",
         "p3": "Mentre una classe è dal vivo, la lavagna dell'insegnante mostra lo stato di ogni studente (per esempio Al lavoro, Bloccato o Finito), il suo puntatore e ciò che ha aperto sul banco: una piccola immagine che un'attività fa di se stesso ogni pochi secondi, la tavola di uno strumento di matematica, una domanda di esercizio e ciò che ha scritto, la pagina di un libro o il suo blocco per i calcoli. «Sta scrivendo» significa solo che negli ultimi 10 secondi è stato toccato un tasto o lo schermo. Non registriamo mai i tasti premuti.",
-        "p4": "Gli schermi si vedono solo mentre la classe è dal vivo, e solo per gli studenti in aula o per quelli che hanno detto sì. Uno studente è in aula se quel giorno è entrato con l'accesso proprio della classe (il codice della classe o il codice QR, poi la sua password, la password a immagini o Google), oppure se l'insegnante l'ha segnato Presente oggi. Ogni altro studente, per esempio uno che lavora da casa, vede «Il tuo insegnante vuole vedere il tuo schermo.» sul banco e viene mostrato solo dopo aver toccato Consenti. Vale solo per quella lezione dal vivo, e lo studente può fermarlo in qualsiasi momento con Smetti di condividere. Solo gli insegnanti della classe possono chiederlo, non gli assistenti. Gli studenti segnati Assente o A casa non vengono mai mostrati né interpellati. Non usiamo la rete né l'indirizzo IP per stabilire chi è in aula. Ogni volta che il suo banco è mostrato sulla lavagna, lo studente vede «Il tuo insegnante può vedere il tuo schermo».",
+        "p4": "Gli schermi si vedono solo mentre la classe è dal vivo, e solo per gli studenti in aula o per quelli che hanno detto sì. Uno studente è in aula se quel giorno è entrato con l'accesso proprio della classe (il codice della classe o il codice QR, poi la sua password, la password a immagini o Google), oppure se l'insegnante l'ha segnato Presente oggi. Ogni altro studente, per esempio uno che lavora da casa, vede «Il tuo insegnante vuole vedere il tuo schermo.» sul banco e viene mostrato solo dopo aver toccato Consenti. Vale solo per quella lezione dal vivo, e lo studente può fermarlo in qualsiasi momento con Smetti di condividere. Solo gli insegnanti della classe possono chiederlo, non gli assistenti. Gli studenti segnati Assente o A casa non vengono mai mostrati né interpellati. Non usiamo la rete né l'indirizzo IP per stabilire chi è in aula. Ogni volta che il suo banco è mostrato sulla lavagna, lo studente vede «Il tuo insegnante può vedere il tuo schermo». Con il sì dello studente, un insegnante o un assistente può anche mostrare il suo schermo sullo schermo della classe: lo studente tocca Condividi con la classe sul suo banco (ogni volta, anche in aula), vede \"La tua classe può vedere il tuo schermo\" mentre è mostrato e può smettere in qualsiasi momento. Lo schermo della classe mostra il suo nome, uno studente alla volta, e le immagini restano solo in memoria.",
         "p5": "L'insegnante vede solo le pagine di Oomba aperte sul banco dello studente. Mai il quaderno, altre schede o app, la fotocamera o il microfono. Le immagini restano circa 30 secondi nella memoria del nostro server e non vengono mai salvate, registrate nei log o riprese. Non viene inviato nulla mentre gli schermi sono in pausa. Solo gli insegnanti e gli assistenti della classe vedono gli schermi, e gli amministratori della piattaforma Oomba quando serve (vedi sotto). Mai un supplente, il proiettore, i genitori o i compagni.",
         "s3": "Chi vede che cosa",
         "li10": "<b>Lo studente</b> vede il proprio banco, il proprio lavoro, i risultati, i commenti e gli adesivi. I supporti compaiono come strumenti sul suo banco, mai come un'etichetta.",
@@ -6128,7 +6128,16 @@
         "on": "Il tuo insegnante può vedere il tuo schermo",
         "stop": "Smetti di condividere"
       },
-      "seen": "Durante la lezione dal vivo, il tuo insegnante vede il tuo schermo quando sei in aula, o se lo permetti."
+      "seen": "Durante la lezione dal vivo, il tuo insegnante vede il tuo schermo quando sei in aula, o se lo permetti.",
+      "share": {
+        "ask": "{teacher} vorrebbe mostrare il tuo schermo alla classe",
+        "askYourTeacher": "Il tuo insegnante vorrebbe mostrare il tuo schermo alla classe",
+        "askHint": "I tuoi compagni vedranno questa attività sullo schermo della classe. Puoi smettere quando vuoi.",
+        "yes": "Condividi con la classe",
+        "no": "Non ora",
+        "on": "La tua classe può vedere il tuo schermo",
+        "stop": "Smetti di condividere"
+      }
     },
     "homeroom-area": {
       "label": "Area dell’insegnante",
@@ -6313,7 +6322,16 @@
     "homeroom-pulse": {
       "locked": "L’insegnante ha bloccato il tuo banco per un momento",
       "lockedHint": "Si riapre presto. Il tuo lavoro è salvato.",
-      "coming": "L’insegnante sta arrivando da te"
+      "coming": "L’insegnante sta arrivando da te",
+      "share": {
+        "ask": "{teacher} vorrebbe mostrare il tuo schermo alla classe",
+        "askYourTeacher": "Il tuo insegnante vorrebbe mostrare il tuo schermo alla classe",
+        "askHint": "I tuoi compagni vedranno questa attività sullo schermo della classe. Puoi smettere quando vuoi.",
+        "yes": "Condividi con la classe",
+        "no": "Non ora",
+        "on": "La tua classe può vedere il tuo schermo",
+        "stop": "Smetti di condividere"
+      }
     },
     "homeroom-live": {
       "st": {
@@ -6461,6 +6479,18 @@
         "leadAny": "Domande che ti hanno inviato gli studenti.",
         "notLive": "Le mani alzate e il permesso di uscita tornano quando la lezione è in corso.",
         "done": "Risposta data"
+      },
+      "share": {
+        "ask": "Chiedi di mostrarlo alla classe",
+        "askHint": "Sceglie {name}. Non si vede nulla finché non dice di sì.",
+        "asked": "Richiesta inviata. Lo schermo di {name} apparirà sullo schermo della classe appena dice di sì.",
+        "askedToast": "Hai chiesto a {name}. Non si vede nulla finché non dice di sì.",
+        "yesToast": "{name} ha detto sì. Il suo schermo è sullo schermo della classe.",
+        "no": "{name} ha detto Non ora.",
+        "on": "Sullo schermo della classe",
+        "stop": "Smetti di mostrare",
+        "showing": "Schermo di {name} in mostra",
+        "badge": "Condivide"
       }
     },
     "homeroom-plan": {
@@ -7422,6 +7452,12 @@
       "badgePreview": "Anteprima: non viene salvato nulla",
       "badgeStudent": "Come studente",
       "asStudent": "Vedi come studente"
+    },
+    "homeroom-projector": {
+      "work": "Il lavoro di {name}",
+      "waiting": "In attesa dello schermo di {name}",
+      "live": "Dal vivo",
+      "picAlt": "Schermo di {name}"
     }
   },
   "favorites": {
@@ -17792,7 +17828,11 @@
       "noPlanHere": "Questo piano di lezione non si può distribuire in questa classe.",
       "planInClass": "Questo piano di lezione è già in questa classe. Modificalo nella pagina della classe.",
       "emptySheet": "Questa scheda non ha ancora domande.",
-      "noBoard": "Quella lavagna salvata non c’è più, o è di un altro strumento."
+      "noBoard": "Quella lavagna salvata non c’è più, o è di un altro strumento.",
+      "sharePaused": "Gli schermi sono in pausa. Riprendili per mostrare lo schermo di uno studente.",
+      "shareAway": "Agli studenti segnati come Assenti o A casa non si può chiedere di mostrare lo schermo.",
+      "shareNotHere": "Quello studente non è al suo banco ora. Chiedi di nuovo quando il banco è aperto.",
+      "noShareAsk": "Il tuo insegnante non sta chiedendo di mostrare il tuo schermo ora."
     },
     "live": "In diretta",
     "desk": {

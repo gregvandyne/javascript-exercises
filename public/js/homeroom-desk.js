@@ -44,6 +44,11 @@
 //     see your screen", Allow / Not now; POST /api/desk/<class>/see), and whenever the teacher's board shows this desk's
 //     screen, "Your teacher can see your screen" (with Stop sharing when the student allowed it). The poll says which
 //     (st.screen).
+//   - showing their screen to the class (CLASS_SHARE; docs/decisions.md "Hub: a student shows their screen to the class
+//     (3 Dec 2026)"; services/homeroom-share.js): the teacher's request as a card in the middle of the desk ("{teacher}
+//     would like to show your screen to the class": Share with the class / Not now; a dialog, focus on it), their
+//     activity running under it; while it shows, a red bar across the top, "Your class can see your screen" with Stop
+//     sharing, over a game in the player too. The poll says which (st.share).
 import { t, api, toast, esc, pageData } from '/js/app.js';
 import { iconHtml } from '/js/icons.js';
 import { inkLine } from '/js/board-ann.js';
@@ -87,6 +92,8 @@ const S = {
   k2: !!(D.state && D.state.k2), home: (D.state && D.state.home) || '', asks: (D.state && D.state.asks) || [], askMenu: false,
   // watching: { ask } (the teacher's request) | { on, allowed?, room? } (watched now) | {}
   screen: {},
+  // showing their screen to the class: { ask, by } (the request) | { on } (it shows now) | {}
+  share: {},
 };
 /** Read to me on a card: their Read aloud support, or K-2 mode (on by default there). */
 const readOn = () => S.k2 || !!(S.sup && S.sup.read);
@@ -454,6 +461,7 @@ function applyState(st) {
   }
   // watching: the teacher's request, or "Your teacher can see your screen" (never outside live class)
   if ('screen' in st || !S.live) { S.screen = S.live ? st.screen || {} : {}; renderSee(); }
+  if ('share' in st || !S.live) { S.share = S.live ? st.share || {} : {}; renderShare(); }
   const areaChanged = 'area' in st;
   if (areaChanged) { S.area = st.area || {}; renderWindow(); }
   if (areaChanged || was !== JSON.stringify([S.live, S.me && S.me.locked])) renderOver();
@@ -488,6 +496,32 @@ async function answerSee(v) {
     const r = await api(`/api/desk/${encodeURIComponent(D.classId)}/see`, { method: 'POST', body: { allow: v === 'allow' } });
     S.screen = r.screen || {}; renderSee();
   } catch (e) { toast(e.message, { bad: true }); S.screen = {}; renderSee(); }
+}
+// ---------------------------------------------------------------- showing their screen to the class
+/** The teacher's request (a card in the middle: Share with the class / Not now) or, while it shows, the red bar at the
+ *  top with Stop sharing. Above everything, a game in the player too. */
+function renderShare() {
+  const x = S.share || {};
+  const html = x.ask ? `<div class="hd-shcard" role="dialog" aria-modal="false" aria-labelledby="hd-shh" aria-describedby="hd-shd" tabindex="-1">${iconHtml('📺', { size: 40 })}
+      <h2 id="hd-shh" dir="auto">${esc(x.by ? td('share.ask', { teacher: x.by }) : td('share.askYourTeacher'))}</h2><p id="hd-shd">${esc(td('share.askHint'))}</p>
+      <div class="hd-shacts">${btn('btn btn-primary hr-chunk', 'data-hdshare="yes"', esc(td('share.yes')))}${btn('btn hr-chunk', 'data-hdshare="no"', esc(td('share.no')))}</div></div>`
+    : x.on ? `<div class="hd-shbar" role="status">${iconHtml('📺', { size: 20 })}<b>${esc(td('share.on'))}</b>${btn('btn btn-sm hd-shstop', 'data-hdshare="stop"', esc(td('share.stop')))}</div>` : '';
+  let el = $('hd-share');
+  if (!el) { if (!html) return; el = document.createElement('div'); el.id = 'hd-share'; root.appendChild(el); }
+  if (el.dataset.h === html) return;
+  const ask = !!x.ask && !(el.dataset.h || '').includes('hd-shcard');
+  el.className = x.ask ? 'hd-shwrap hd-shasking' : 'hd-shwrap';
+  el.innerHTML = html; el.dataset.h = html; el.hidden = !html;
+  root.classList.toggle('hd-sharing', !!x.on);
+  if (ask) el.querySelector('.hd-shcard')?.focus({ preventScroll: true });
+}
+async function answerShare(action) {
+  try {
+    const r = await api(`/api/desk/${encodeURIComponent(D.classId)}/share`, { method: 'POST', body: { action } });
+    S.share = r.share || {}; renderShare();
+    // (a yes: the game in the player starts sending its picture now, not at the next poll)
+    if (action === 'yes') poll();
+  } catch (e) { toast(e.message, { bad: true }); S.share = {}; renderShare(); }
 }
 /** The Now line; with extra time, "Your time" counts down to their own end of the part (never "Time's up"). */
 function renderNow() {
@@ -668,6 +702,7 @@ function click(e) {
   if (rp) { const v = rp.dataset.hdrp; if (v === 'undo') RP.undo(); else if (v.startsWith('#')) RP.setColor(v); else RP.setTool(v); return; }
   const hk = e.target.closest('[data-hdhand]'); if (hk) { handAction(hk.dataset.hdhand); return; }
   const sk = e.target.closest('[data-hdsee]'); if (sk) { answerSee(sk.dataset.hdsee); return; }
+  const sh = e.target.closest('[data-hdshare]'); if (sh) { answerShare(sh.dataset.hdshare); return; }
   const ak = e.target.closest('[data-hdask]'); if (ak) { sendAsk(ak.dataset.hdask); return; }
   if (S.askMenu && !e.target.closest('.hd-handwrap')) { S.askMenu = false; renderHand(); }
   const a = e.target.closest('[data-hd]'); if (!a) { if (S.handMenu && !e.target.closest('.hd-handwrap')) { S.handMenu = false; renderHand(); } return; }
