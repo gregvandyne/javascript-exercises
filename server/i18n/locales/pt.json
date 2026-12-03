@@ -1146,7 +1146,7 @@
         "p2": "Guardamos um registro interno curto de algumas ações, como uma mudança nos apoios de um aluno, para proteger as contas e responder a dúvidas sobre mudanças. Ele identifica as contas por um número interno, nunca pelo nome, e nunca registra o que diz um caderno.",
         "s2": "Aula ao vivo e telas dos alunos",
         "p3": "Enquanto uma turma está ao vivo, o quadro do professor mostra o status de cada aluno (por exemplo Trabalhando, Travado ou Pronto), o ponteiro dele e o que ele tem aberto na mesa: uma pequena imagem que uma atividade faz de si mesmo a cada poucos segundos, o quadro de uma ferramenta de matemática, uma questão de prática e o que ele digitou, a página de um livro ou o bloco de rascunho. \"Digitando\" só quer dizer que uma tecla ou a tela foi tocada nos últimos 10 segundos. Nunca gravamos o que é digitado.",
-        "p4": "As telas só são vistas enquanto a turma está ao vivo, e só as dos alunos que estão na sala ou que disseram sim. Um aluno está na sala quando entrou naquele dia pela entrada própria da turma (o código da turma ou o QR code, depois a senha, a senha de figuras ou o Google), ou quando o professor o marcou como Presente hoje. Qualquer outro aluno, como um que trabalha de casa, vê \"Seu professor quer ver sua tela.\" na mesa e só é mostrado depois de tocar em Permitir. Isso vale só para aquela aula ao vivo, e o aluno pode parar a qualquer momento com Parar de compartilhar. Só os professores da turma podem pedir, não os auxiliares. Alunos marcados como Ausente ou Em casa nunca são vistos nem recebem o pedido. Não usamos a rede nem o endereço IP para saber quem está na sala. Sempre que a mesa dele aparece no quadro, o aluno vê \"Seu professor pode ver sua tela\".",
+        "p4": "As telas só são vistas enquanto a turma está ao vivo, e só as dos alunos que estão na sala ou que disseram sim. Um aluno está na sala quando entrou naquele dia pela entrada própria da turma (o código da turma ou o QR code, depois a senha, a senha de figuras ou o Google), ou quando o professor o marcou como Presente hoje. Qualquer outro aluno, como um que trabalha de casa, vê \"Seu professor quer ver sua tela.\" na mesa e só é mostrado depois de tocar em Permitir. Isso vale só para aquela aula ao vivo, e o aluno pode parar a qualquer momento com Parar de compartilhar. Só os professores da turma podem pedir, não os auxiliares. Alunos marcados como Ausente ou Em casa nunca são vistos nem recebem o pedido. Não usamos a rede nem o endereço IP para saber quem está na sala. Sempre que a mesa dele aparece no quadro, o aluno vê \"Seu professor pode ver sua tela\". Com o sim do aluno, um professor ou auxiliar também pode mostrar a tela dele na tela da turma: o aluno toca em Compartilhar com a turma na mesa dele (toda vez, também na sala), vê \"Sua turma pode ver sua tela\" enquanto aparece e pode parar a qualquer momento. A tela da turma mostra o primeiro nome dele, um aluno de cada vez, e as imagens ficam só na memória.",
         "p5": "O professor vê só as páginas do Oomba abertas na mesa do aluno. Nunca o caderno, outras abas ou aplicativos, a câmera ou o microfone. As imagens ficam cerca de 30 segundos na memória do nosso servidor e nunca são guardadas, registradas ou gravadas. Nada é enviado enquanto as telas estão pausadas. Só os professores e os auxiliares da turma veem as telas, além dos administradores da plataforma Oomba quando necessário (veja abaixo). Nunca um substituto, o projetor, os pais ou os colegas.",
         "s3": "Quem vê o quê",
         "li10": "<b>O aluno</b> vê a própria mesa, o trabalho, os resultados, os comentários e os adesivos. Os apoios aparecem como ferramentas na própria mesa, nunca como um rótulo.",
@@ -6128,7 +6128,16 @@
         "on": "Seu professor pode ver sua tela",
         "stop": "Parar de compartilhar"
       },
-      "seen": "Na aula ao vivo, seu professor vê sua tela quando você está na sala, ou se você permitir."
+      "seen": "Na aula ao vivo, seu professor vê sua tela quando você está na sala, ou se você permitir.",
+      "share": {
+        "ask": "{teacher} gostaria de mostrar sua tela para a turma",
+        "askYourTeacher": "Seu professor gostaria de mostrar sua tela para a turma",
+        "askHint": "Seus colegas vão ver esta atividade na tela da turma. Você pode parar quando quiser.",
+        "yes": "Compartilhar com a turma",
+        "no": "Agora não",
+        "on": "Sua turma pode ver sua tela",
+        "stop": "Parar de compartilhar"
+      }
     },
     "homeroom-area": {
       "label": "Área do professor",
@@ -6313,7 +6322,16 @@
     "homeroom-pulse": {
       "locked": "Seu professor travou sua mesa por um momento",
       "lockedHint": "Ela abre de novo logo. Seu trabalho está salvo.",
-      "coming": "Seu professor está vindo até você"
+      "coming": "Seu professor está vindo até você",
+      "share": {
+        "ask": "{teacher} gostaria de mostrar sua tela para a turma",
+        "askYourTeacher": "Seu professor gostaria de mostrar sua tela para a turma",
+        "askHint": "Seus colegas vão ver esta atividade na tela da turma. Você pode parar quando quiser.",
+        "yes": "Compartilhar com a turma",
+        "no": "Agora não",
+        "on": "Sua turma pode ver sua tela",
+        "stop": "Parar de compartilhar"
+      }
     },
     "homeroom-live": {
       "st": {
@@ -6461,6 +6479,18 @@
         "leadAny": "Perguntas que os alunos enviaram para você.",
         "notLive": "As mãos levantadas e o passe de corredor voltam quando a aula estiver ao vivo.",
         "done": "Respondida"
+      },
+      "share": {
+        "ask": "Pedir para mostrar à turma",
+        "askHint": "{name} escolhe. Nada aparece até dizer que sim.",
+        "asked": "Pedido feito. A tela de {name} aparece na tela da turma quando disser que sim.",
+        "askedToast": "Você pediu a {name}. Nada aparece até dizer que sim.",
+        "yesToast": "{name} disse que sim. A tela está na tela da turma.",
+        "no": "{name} disse Agora não.",
+        "on": "Na tela da turma",
+        "stop": "Parar de mostrar",
+        "showing": "Mostrando a tela de {name}",
+        "badge": "Compartilhando"
       }
     },
     "homeroom-plan": {
@@ -7422,6 +7452,12 @@
       "badgePreview": "Prévia: nada é salvo",
       "badgeStudent": "Como aluno",
       "asStudent": "Ver como aluno"
+    },
+    "homeroom-projector": {
+      "work": "O trabalho de {name}",
+      "waiting": "Esperando a tela de {name}",
+      "live": "Ao vivo",
+      "picAlt": "Tela de {name}"
     }
   },
   "favorites": {
@@ -17794,7 +17830,11 @@
       "noPlanHere": "Esse plano de aula não pode ser distribuído nesta turma.",
       "planInClass": "Este plano de aula já está nesta turma. Altere-o na página da turma.",
       "emptySheet": "Essa ficha ainda não tem perguntas.",
-      "noBoard": "Esse quadro salvo não existe mais, ou é de outra ferramenta."
+      "noBoard": "Esse quadro salvo não existe mais, ou é de outra ferramenta.",
+      "sharePaused": "As telas estão pausadas. Retome-as para mostrar a tela de um aluno.",
+      "shareAway": "Alunos marcados como Ausente ou Em casa não podem receber o pedido.",
+      "shareNotHere": "Esse aluno não está na mesa agora. Peça de novo quando a mesa estiver aberta.",
+      "noShareAsk": "Seu professor não está pedindo para mostrar sua tela agora."
     },
     "live": "Ao vivo",
     "desk": {

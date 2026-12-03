@@ -1146,7 +1146,7 @@
         "p2": "Wir führen ein kurzes internes Protokoll mancher Aktionen, etwa einer Änderung an den Hilfen eines Schülers, um Konten zu schützen und Fragen zu Änderungen beantworten zu können. Es erkennt Konten an einer internen Nummer, nie am Namen, und hält nie fest, was in einem Heft steht.",
         "s2": "Live-Unterricht und Bildschirme der Schüler",
         "p3": "Während eine Klasse live ist, zeigt die Tafel der Lehrkraft den Status jedes Schülers (etwa Arbeitet, Kommt nicht weiter oder Fertig), seinen Zeiger und was er auf seinem Platz offen hat: ein kleines Bild, das eine Aktivität alle paar Sekunden von sich selbst macht, das Brett eines Mathewerkzeugs, eine Übungsfrage und was er getippt hat, die Seite eines Buchs oder seinen Rechenblock. „Tippt“ heißt nur, dass in den letzten 10 Sekunden eine Taste oder der Bildschirm berührt wurde. Wir zeichnen nie Tastenanschläge auf.",
-        "p4": "Bildschirme werden nur gezeigt, solange eine Klasse live ist, und nur bei Schülern im Raum oder bei Schülern, die Ja gesagt haben. Im Raum ist ein Schüler, der sich an diesem Tag über die eigene Anmeldung der Klasse angemeldet hat (den Klassencode oder QR-Code, dann sein Passwort, Bildpasswort oder Google), oder den die Lehrkraft heute als „Da“ markiert hat. Alle anderen, etwa ein Schüler, der von zu Hause arbeitet, sehen auf ihrem Platz „Deine Lehrkraft möchte deinen Bildschirm sehen.“ und werden erst gezeigt, wenn sie auf „Erlauben“ tippen. Das gilt nur für diese Live-Stunde, und der Schüler kann es jederzeit mit „Teilen beenden“ stoppen. Fragen können nur die Lehrkräfte der Klasse, keine Hilfskräfte. Als „Abwesend“ oder „Zu Hause“ markierte Schüler werden nie gezeigt und nie gefragt. Ob jemand im Raum ist, entscheiden wir nicht anhand eines Netzwerks oder einer IP-Adresse. Immer wenn sein Platz auf der Tafel gezeigt wird, sieht der Schüler „Deine Lehrkraft kann deinen Bildschirm sehen“.",
+        "p4": "Bildschirme werden nur gezeigt, solange eine Klasse live ist, und nur bei Schülern im Raum oder bei Schülern, die Ja gesagt haben. Im Raum ist ein Schüler, der sich an diesem Tag über die eigene Anmeldung der Klasse angemeldet hat (den Klassencode oder QR-Code, dann sein Passwort, Bildpasswort oder Google), oder den die Lehrkraft heute als „Da“ markiert hat. Alle anderen, etwa ein Schüler, der von zu Hause arbeitet, sehen auf ihrem Platz „Deine Lehrkraft möchte deinen Bildschirm sehen.“ und werden erst gezeigt, wenn sie auf „Erlauben“ tippen. Das gilt nur für diese Live-Stunde, und der Schüler kann es jederzeit mit „Teilen beenden“ stoppen. Fragen können nur die Lehrkräfte der Klasse, keine Hilfskräfte. Als „Abwesend“ oder „Zu Hause“ markierte Schüler werden nie gezeigt und nie gefragt. Ob jemand im Raum ist, entscheiden wir nicht anhand eines Netzwerks oder einer IP-Adresse. Immer wenn sein Platz auf der Tafel gezeigt wird, sieht der Schüler „Deine Lehrkraft kann deinen Bildschirm sehen“. Mit dem Ja des Schülers kann eine Lehrkraft oder Assistenzkraft seinen Bildschirm auch auf dem Klassenbildschirm zeigen: Der Schüler tippt an seinem Platz auf „Mit der Klasse teilen“ (jedes Mal, auch im Raum), sieht währenddessen „Deine Klasse kann deinen Bildschirm sehen“ und kann jederzeit aufhören. Der Klassenbildschirm zeigt dazu seinen Vornamen, immer nur einen Schüler, und die Bilder werden nur im Arbeitsspeicher gehalten.",
         "p5": "Die Lehrkraft sieht nur Oomba-Seiten auf dem Platz des Schülers. Nie das Heft, andere Tabs oder Apps, die Kamera oder das Mikrofon. Die Bilder liegen etwa 30 Sekunden im Arbeitsspeicher unseres Servers und werden nie gespeichert, protokolliert oder aufgezeichnet. Nichts wird gesendet, solange die Bildschirme pausiert sind. Bildschirme sehen nur die Lehrkräfte und Hilfskräfte der Klasse und, wenn nötig, die Plattform-Administratoren von Oomba (siehe unten). Nie eine Vertretung, der Beamer, Eltern oder Mitschüler.",
         "s3": "Wer was sieht",
         "li10": "<b>Der Schüler</b> sieht seinen eigenen Platz, seine Arbeit, Ergebnisse, Kommentare und Sticker. Hilfen erscheinen als Werkzeuge auf seinem eigenen Platz, nie als Kennzeichnung.",
@@ -6128,7 +6128,16 @@
         "on": "Deine Lehrkraft kann deinen Bildschirm sehen",
         "stop": "Teilen beenden"
       },
-      "seen": "Im Live-Unterricht sieht deine Lehrkraft deinen Bildschirm, wenn du im Raum bist oder es erlaubst."
+      "seen": "Im Live-Unterricht sieht deine Lehrkraft deinen Bildschirm, wenn du im Raum bist oder es erlaubst.",
+      "share": {
+        "ask": "{teacher} möchte deinen Bildschirm der Klasse zeigen",
+        "askYourTeacher": "Deine Lehrkraft möchte deinen Bildschirm der Klasse zeigen",
+        "askHint": "Deine Mitschüler sehen diese Aktivität auf dem Klassenbildschirm. Du kannst jederzeit aufhören.",
+        "yes": "Mit der Klasse teilen",
+        "no": "Jetzt nicht",
+        "on": "Deine Klasse kann deinen Bildschirm sehen",
+        "stop": "Teilen beenden"
+      }
     },
     "homeroom-area": {
       "label": "Bereich der Lehrkraft",
@@ -6313,7 +6322,16 @@
     "homeroom-pulse": {
       "locked": "Deine Lehrkraft hat deinen Tisch kurz gesperrt",
       "lockedHint": "Er geht gleich wieder auf. Deine Arbeit ist gespeichert.",
-      "coming": "Deine Lehrkraft kommt gleich zu dir"
+      "coming": "Deine Lehrkraft kommt gleich zu dir",
+      "share": {
+        "ask": "{teacher} möchte deinen Bildschirm der Klasse zeigen",
+        "askYourTeacher": "Deine Lehrkraft möchte deinen Bildschirm der Klasse zeigen",
+        "askHint": "Deine Mitschüler sehen diese Aktivität auf dem Klassenbildschirm. Du kannst jederzeit aufhören.",
+        "yes": "Mit der Klasse teilen",
+        "no": "Jetzt nicht",
+        "on": "Deine Klasse kann deinen Bildschirm sehen",
+        "stop": "Teilen beenden"
+      }
     },
     "homeroom-live": {
       "st": {
@@ -6461,6 +6479,18 @@
         "leadAny": "Fragen, die Ihnen Schülerinnen und Schüler geschickt haben.",
         "notLive": "Handzeichen und der Flurpass kommen zurück, sobald der Unterricht läuft.",
         "done": "Beantwortet"
+      },
+      "share": {
+        "ask": "Fragen, ob es die Klasse sehen darf",
+        "askHint": "{name} entscheidet. Nichts wird gezeigt, bevor {name} Ja sagt.",
+        "asked": "Gefragt. Der Bildschirm von {name} erscheint auf dem Klassenbildschirm, sobald {name} Ja sagt.",
+        "askedToast": "{name} wurde gefragt. Nichts wird gezeigt, bevor {name} Ja sagt.",
+        "yesToast": "{name} hat Ja gesagt. Der Bildschirm ist auf dem Klassenbildschirm.",
+        "no": "{name} hat Jetzt nicht gesagt.",
+        "on": "Auf dem Klassenbildschirm",
+        "stop": "Nicht mehr zeigen",
+        "showing": "Bildschirm von {name} wird gezeigt",
+        "badge": "Teilt"
       }
     },
     "homeroom-plan": {
@@ -7422,6 +7452,12 @@
       "badgePreview": "Vorschau: Nichts wird gespeichert",
       "badgeStudent": "Als Schüler",
       "asStudent": "Als Schüler ansehen"
+    },
+    "homeroom-projector": {
+      "work": "Arbeit von {name}",
+      "waiting": "Warten auf den Bildschirm von {name}",
+      "live": "Live",
+      "picAlt": "Bildschirm von {name}"
     }
   },
   "favorites": {
@@ -17793,7 +17829,11 @@
       "noPlanHere": "Dieser Unterrichtsplan kann in dieser Klasse nicht ausgeteilt werden.",
       "planInClass": "Dieser Unterrichtsplan ist schon in dieser Klasse. Ändere ihn auf der Klassenseite.",
       "emptySheet": "Dieses Arbeitsblatt hat noch keine Fragen.",
-      "noBoard": "Diese gespeicherte Tafel gibt es nicht mehr, oder sie gehört zu einem anderen Werkzeug."
+      "noBoard": "Diese gespeicherte Tafel gibt es nicht mehr, oder sie gehört zu einem anderen Werkzeug.",
+      "sharePaused": "Die Bildschirme sind pausiert. Setze sie fort, um den Bildschirm eines Schülers zu zeigen.",
+      "shareAway": "Schüler, die als abwesend oder zu Hause markiert sind, können nicht gefragt werden.",
+      "shareNotHere": "Dieser Schüler ist gerade nicht an seinem Platz. Frag noch einmal, wenn sein Platz offen ist.",
+      "noShareAsk": "Deine Lehrkraft möchte deinen Bildschirm gerade nicht zeigen."
     },
     "live": "Live",
     "desk": {

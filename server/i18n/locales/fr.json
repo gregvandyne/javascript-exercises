@@ -1145,7 +1145,7 @@
         "p2": "Nous gardons un court registre interne de certaines actions, comme une modification des aides d'un élève, pour protéger les comptes et répondre aux questions sur les modifications. Il identifie les comptes par un numéro interne, jamais par un nom, et n'enregistre jamais ce que dit un cahier.",
         "s2": "Classe en direct et écrans des élèves",
         "p3": "Pendant qu'une classe est en direct, le tableau de l'enseignant montre le statut de chaque élève (par exemple Au travail, Bloqué ou Fini), son pointeur et ce qu'il a ouvert sur son bureau : une petite image qu'une activité fait d'elle-même toutes les quelques secondes, le plateau d'un outil de maths, une question d'exercice et ce qu'il a tapé, la page d'un livre ou son bloc de brouillon. « Tape » veut seulement dire qu'une touche ou l'écran a été touché dans les 10 dernières secondes. Nous n'enregistrons jamais les frappes au clavier.",
-        "p4": "Les écrans ne sont visibles que pendant la classe en direct, et seulement pour les élèves présents dans la salle ou ceux qui ont dit oui. Un élève est dans la salle s'il s'est connecté ce jour-là par la connexion propre à la classe (le code de la classe ou le code QR, puis son mot de passe, son mot de passe en images ou Google), ou si l'enseignant l'a marqué Présent aujourd'hui. Tout autre élève, par exemple un élève qui travaille à la maison, voit « Ton enseignant veut voir ton écran. » sur son bureau et n'est montré qu'après avoir touché Autoriser. Cela vaut seulement pour cette classe en direct, et l'élève peut l'arrêter à tout moment avec Arrêter le partage. Seuls les enseignants de la classe peuvent demander, pas les assistants. Les élèves marqués Absent ou À la maison ne sont jamais montrés ni sollicités. Nous n'utilisons pas de réseau ni d'adresse IP pour savoir qui est dans la salle. Chaque fois que son bureau est affiché sur le tableau, l'élève voit « Ton enseignant peut voir ton écran ».",
+        "p4": "Les écrans ne sont visibles que pendant la classe en direct, et seulement pour les élèves présents dans la salle ou ceux qui ont dit oui. Un élève est dans la salle s'il s'est connecté ce jour-là par la connexion propre à la classe (le code de la classe ou le code QR, puis son mot de passe, son mot de passe en images ou Google), ou si l'enseignant l'a marqué Présent aujourd'hui. Tout autre élève, par exemple un élève qui travaille à la maison, voit « Ton enseignant veut voir ton écran. » sur son bureau et n'est montré qu'après avoir touché Autoriser. Cela vaut seulement pour cette classe en direct, et l'élève peut l'arrêter à tout moment avec Arrêter le partage. Seuls les enseignants de la classe peuvent demander, pas les assistants. Les élèves marqués Absent ou À la maison ne sont jamais montrés ni sollicités. Nous n'utilisons pas de réseau ni d'adresse IP pour savoir qui est dans la salle. Chaque fois que son bureau est affiché sur le tableau, l'élève voit « Ton enseignant peut voir ton écran ». Avec le oui de l'élève, un enseignant ou un assistant peut aussi montrer son écran sur l'écran de la classe : l'élève touche Partager avec la classe sur son bureau (à chaque fois, en classe aussi), voit « Ta classe peut voir ton écran » pendant ce temps et peut arrêter à tout moment. L'écran de la classe affiche son prénom, un élève à la fois, et les images restent uniquement en mémoire.",
         "p5": "L'enseignant ne voit que les pages Oomba ouvertes sur le bureau de l'élève. Jamais le cahier, d'autres onglets ou applications, la caméra ou le micro. Les images restent environ 30 secondes dans la mémoire de notre serveur et ne sont jamais enregistrées, journalisées ni filmées. Rien n'est envoyé tant que les écrans sont en pause. Seuls les enseignants et les assistants de la classe voient les écrans, ainsi que les administrateurs de la plateforme Oomba si nécessaire (voir plus bas). Jamais un remplaçant, le projecteur, les parents ou les camarades.",
         "s3": "Qui voit quoi",
         "li10": "<b>L'élève</b> voit son propre bureau, son travail, ses résultats, les commentaires et les autocollants. Les aides apparaissent comme des outils sur son propre bureau, jamais comme une étiquette.",
@@ -6127,7 +6127,16 @@
         "on": "Ton enseignant peut voir ton écran",
         "stop": "Arrêter le partage"
       },
-      "seen": "Pendant le cours en direct, ton enseignant voit ton écran quand tu es dans la salle, ou si tu l'autorises."
+      "seen": "Pendant le cours en direct, ton enseignant voit ton écran quand tu es dans la salle, ou si tu l'autorises.",
+      "share": {
+        "ask": "{teacher} aimerait montrer ton écran à la classe",
+        "askYourTeacher": "Ton enseignant aimerait montrer ton écran à la classe",
+        "askHint": "Tes camarades verront cette activité sur l'écran de la classe. Tu peux arrêter à tout moment.",
+        "yes": "Partager avec la classe",
+        "no": "Pas maintenant",
+        "on": "Ta classe peut voir ton écran",
+        "stop": "Arrêter le partage"
+      }
     },
     "homeroom-area": {
       "label": "Espace de l’enseignant",
@@ -6312,7 +6321,16 @@
     "homeroom-pulse": {
       "locked": "Ton enseignant a verrouillé ton bureau un instant",
       "lockedHint": "Il s’ouvre bientôt. Ton travail est enregistré.",
-      "coming": "Ton enseignant arrive vers toi"
+      "coming": "Ton enseignant arrive vers toi",
+      "share": {
+        "ask": "{teacher} aimerait montrer ton écran à la classe",
+        "askYourTeacher": "Ton enseignant aimerait montrer ton écran à la classe",
+        "askHint": "Tes camarades verront cette activité sur l'écran de la classe. Tu peux arrêter à tout moment.",
+        "yes": "Partager avec la classe",
+        "no": "Pas maintenant",
+        "on": "Ta classe peut voir ton écran",
+        "stop": "Arrêter le partage"
+      }
     },
     "homeroom-live": {
       "st": {
@@ -6460,6 +6478,18 @@
         "leadAny": "Questions que les élèves vous ont envoyées.",
         "notLive": "Les mains levées et le laissez-passer reviennent quand la classe est en cours.",
         "done": "Répondu"
+      },
+      "share": {
+        "ask": "Demander à le montrer à la classe",
+        "askHint": "{name} choisit. Rien ne s'affiche avant son oui.",
+        "asked": "Demandé. L'écran de {name} s'affichera sur l'écran de la classe dès son oui.",
+        "askedToast": "Demande envoyée à {name}. Rien ne s'affiche avant son oui.",
+        "yesToast": "{name} a dit oui. Son écran est sur l'écran de la classe.",
+        "no": "{name} a dit Pas maintenant.",
+        "on": "Sur l'écran de la classe",
+        "stop": "Arrêter de montrer",
+        "showing": "Écran de {name} affiché",
+        "badge": "Partage"
       }
     },
     "homeroom-plan": {
@@ -7421,6 +7451,12 @@
       "badgePreview": "Aperçu : rien n’est enregistré",
       "badgeStudent": "Comme un élève",
       "asStudent": "Voir comme un élève"
+    },
+    "homeroom-projector": {
+      "work": "Le travail de {name}",
+      "waiting": "En attente de l'écran de {name}",
+      "live": "En direct",
+      "picAlt": "Écran de {name}"
     }
   },
   "favorites": {
@@ -17792,7 +17828,11 @@
       "noPlanHere": "Ce plan de cours ne peut pas être distribué dans cette classe.",
       "planInClass": "Ce plan de cours est déjà dans cette classe. Modifiez-le sur la page de la classe.",
       "emptySheet": "Cette fiche n'a pas encore de questions.",
-      "noBoard": "Ce tableau enregistré n’existe plus, ou il est pour un autre outil."
+      "noBoard": "Ce tableau enregistré n’existe plus, ou il est pour un autre outil.",
+      "sharePaused": "Les écrans sont en pause. Reprends-les pour montrer l'écran d'un élève.",
+      "shareAway": "Les élèves marqués Absent ou À la maison ne peuvent pas être sollicités.",
+      "shareNotHere": "Cet élève n'est pas à son bureau pour le moment. Redemande quand son bureau est ouvert.",
+      "noShareAsk": "Ton enseignant ne demande pas à montrer ton écran pour le moment."
     },
     "live": "En direct",
     "desk": {

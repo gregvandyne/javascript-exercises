@@ -21303,3 +21303,51 @@ teacher with the flag on only; with it off the guidance is exactly as before.
   the AI prompt and checks, the route's permissions), `tests/unit/fraction-lab-browser.test.js` (Chromium in the real
   frame: a student's set to the end, a class code, practice, a teacher's share, try and assign, the AI panel, a phone),
   `tests/unit/shelves.test.js`.
+
+## Hub: a student shows their screen to the class (3 Dec 2026)
+The owner approved the mockups: a teacher asks a student to show their screen to the class, the student says yes, and
+their screen shows on the class screen (the projector) and on the teacher's Hub. Behind `CLASS_SHARE` (off by default;
+server/config.js, services/homeroom-share.js shareOn); off, every share route answers 404, no poll carries `share`, the
+how-to is not offered, and the Hub, the desk and the projector are exactly as before. It builds on watching desks
+("Homeroom: watching desks and the full catalog", "Hub privacy: aides, notebooks, watching").
+- **Asking.** In look (tapping a student's desk while live; a sheet, the same with HUB_WINDOWS on or off): Ask to show to
+  the class, with "{name} chooses. Nothing shows until they say yes." The class's teachers and aides may ask and stop
+  (an aide's gate now lets `POST /api/homeroom/:id/share` through); never a sub's link (403 at the gate), a student or
+  the parents' view. Only while class is live and not paused (`sharePaused`), never for a student marked Absent or At
+  home (`shareAway`, seeOf 'never'), and only for a student who may be watched or whose desk was seen in the last 30
+  seconds (`shareNotHere`; `homeroom-watch.js deskSeen`). Reason: there must be a screen to show, and the request must
+  reach a desk that is open.
+- **Consent is its own.** The desk shows a centred card ("{teacher} would like to show your screen to the class", "Your
+  classmates will see this activity on the class screen. You can stop anytime.", Share with the class / Not now; a
+  dialog, focus moved to it), the activity running beneath. Even a student the teacher may already watch ('room') must
+  tap Share: being watched by the teacher is not being shown to classmates. A student not watched may share: their yes
+  covers their picture going to the class's teachers and the projector while it lasts (never their pad or Manipulatives
+  board: those stay under watching's rules). Not now tells the teacher "{name} said Not now." (the board's poll,
+  `share.nos`, for 60 s); they may ask again. The teacher's name on the card is their name at the class's school (the
+  name on the class list), as students already see it.
+- **One at a time.** A new yes replaces the student on the class screen. It ends at Stop sharing (the student's red bar,
+  `role="status"`, "Your class can see your screen", always visible, over the game in the desk's player and on a game's
+  play page opened on its own), Stop showing (the teacher or aide, in look or on "Showing {name}'s screen" over the
+  board), End class, a new live class, Pause screens (not back after Resume), the student leaving the class, or being
+  marked Absent or At home (checked on every read).
+- **The picture.** While shared, the student's game page sends a picture at the SHARE tier (`homeroom-watch.js SHARE`:
+  look's 640 pixels and 110,000 bytes, one every 1.2 s; the snap route's limit went to 4,000 an hour), whether or not a
+  board looks. The projector (its own route and access rules: the class's teachers, aides and a sub's link) shows it
+  large, titled "{name}'s work" with the activity's title and the class, and a Live pill; it asks for the picture only
+  while a share is on (`GET /api/homeroom/:id/share?sv=`, about every 1.2 s, the picture only when it changed). A
+  picture older than STALE_MS (30 s), or none yet (the student is at their desk, not in an activity), shows "Waiting for
+  {name}'s screen". The teacher's board shows the same picture on the desk and in look, with a Sharing badge on the desk.
+- **The name.** The owner: the student's first name, as the Hub already shows it (the roster name). No anonymous option
+  and no teacher drawing over it in this version. Names never go to an AI.
+- **Memory only**, as watching: the requests, the answers and the pictures are never written to the database, a log
+  line, the audit or a file. Not in `homeroom_rooms.present` (that column is "nothing about a student"): the projector's
+  existing state poll returns the share from memory.
+- **Guidance.** companion-help.js `hub-share` (when: 'share', offered only with CLASS_SHARE on and the Hub, gated like
+  reading fluency); a CLAUDE.md bullet; the Hub's privacy page (info.privacy.hub.p4) now says a teacher or aide can show
+  a student's screen on the class screen with the student's yes. Every new string in all 12 locales (en-GB has nothing
+  that differs).
+- Tests: tests/unit/homeroom-share.test.js (the state machine through the real routes: ask, yes, Not now, ask again, one
+  at a time, stop by either side, End class, a new live class, Pause, Absent, At home, leaving the class, a sub's link
+  and a student refused, the flag off, nothing in the database, the how-to's gate) and
+  tests/unit/homeroom-share-browser.test.js (the teacher's Hub, Ada's desk and the projector in three browsers: ask,
+  the card, Share, her live picture on the projector, Stop sharing, Not now, Stop showing; look with HUB_WINDOWS on).

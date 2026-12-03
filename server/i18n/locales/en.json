@@ -1146,7 +1146,7 @@
         "p2": "We keep a short internal record of some actions, such as a change to a student's supports, to keep accounts safe and answer questions about changes. It identifies accounts by an internal number, never by name, and never records what a notebook says.",
         "s2": "Live class and students' screens",
         "p3": "While a class is live, the teacher's board shows each student's status (such as Working, Stuck or Done), their pointer and what they have open on their desk: a small picture an activity draws of itself every few seconds, a math tool's board, a practice question and what they typed, the page of a book, or their working-out pad. \"Typing\" only means a key or the screen was touched in the last 10 seconds. We never record keystrokes.",
-        "p4": "Screens are seen only while a class is live, and only for students in the room or students who said yes. A student is in the room when they signed in that day through the class's own sign-in (the class code or QR code, then their password, picture password or Google), or when the teacher marked them Here today. Anyone else, such as a student working from home, gets \"Your teacher wants to see your screen\" on their desk and is shown only after they tap Allow. That lasts for that live class only, and the student can stop it at any time with Stop sharing. Only the class's teachers can ask, not aides. Students marked Absent or At home are never watched and never asked. We don't use a network or IP address to decide who is in the room. Whenever their desk is shown on the board, the student sees \"Your teacher can see your screen\".",
+        "p4": "Screens are seen only while a class is live, and only for students in the room or students who said yes. A student is in the room when they signed in that day through the class's own sign-in (the class code or QR code, then their password, picture password or Google), or when the teacher marked them Here today. Anyone else, such as a student working from home, gets \"Your teacher wants to see your screen\" on their desk and is shown only after they tap Allow. That lasts for that live class only, and the student can stop it at any time with Stop sharing. Only the class's teachers can ask, not aides. Students marked Absent or At home are never watched and never asked. We don't use a network or IP address to decide who is in the room. Whenever their desk is shown on the board, the student sees \"Your teacher can see your screen\". With a student's yes, a teacher or aide can also show that student's screen on the class screen: the student taps Share with the class on their desk (every time, in the room too), sees \"Your class can see your screen\" while it shows, and can stop it at any time. The class screen shows their first name with it, one student at a time, and the pictures are kept in memory only.",
         "p5": "The teacher sees only Oomba pages on the student's desk. Never the notebook, other tabs or apps, the camera or the microphone. The pictures are held in our server's memory for about 30 seconds and are never stored, logged or recorded. Nothing is sent while screens are paused. Only the class's teachers and aides see screens, and Oomba's platform administrators when needed (see below). Never a sub, the projector, parents or classmates.",
         "s3": "Who sees what",
         "li10": "<b>The student</b> sees their own desk, work, results, comments and stickers. Supports show up as tools on their own desk, never as a label.",
@@ -6661,6 +6661,15 @@
         "notNow": "Not now",
         "on": "Your teacher can see your screen",
         "stop": "Stop sharing"
+      },
+      "share": {
+        "ask": "{teacher} would like to show your screen to the class",
+        "askYourTeacher": "Your teacher would like to show your screen to the class",
+        "askHint": "Your classmates will see this activity on the class screen. You can stop anytime.",
+        "yes": "Share with the class",
+        "no": "Not now",
+        "on": "Your class can see your screen",
+        "stop": "Stop sharing"
       }
     },
     "homeroom-area": {
@@ -6846,7 +6855,16 @@
     "homeroom-pulse": {
       "locked": "Your teacher locked your desk for a moment",
       "lockedHint": "It opens again soon. Your work is saved.",
-      "coming": "Your teacher is coming over"
+      "coming": "Your teacher is coming over",
+      "share": {
+        "ask": "{teacher} would like to show your screen to the class",
+        "askYourTeacher": "Your teacher would like to show your screen to the class",
+        "askHint": "Your classmates will see this activity on the class screen. You can stop anytime.",
+        "yes": "Share with the class",
+        "no": "Not now",
+        "on": "Your class can see your screen",
+        "stop": "Stop sharing"
+      }
     },
     "homeroom-live": {
       "st": {
@@ -7009,6 +7027,18 @@
         "declined": "{name} said Not now. Their screen stays private.",
         "askBtn": "Ask to see their screen",
         "askAgain": "Ask again"
+      },
+      "share": {
+        "ask": "Ask to show to the class",
+        "askHint": "{name} chooses. Nothing shows until they say yes.",
+        "asked": "Asked. {name}'s screen shows on the class screen once they say yes.",
+        "askedToast": "Asked {name}. Nothing shows until they say yes.",
+        "yesToast": "{name} said yes. Their screen is on the class screen.",
+        "no": "{name} said Not now.",
+        "on": "On the class screen",
+        "stop": "Stop showing",
+        "showing": "Showing {name}'s screen",
+        "badge": "Sharing"
       }
     },
     "homeroom-plan": {
@@ -8371,6 +8401,12 @@
       "badgePreview": "Preview: nothing is saved",
       "badgeStudent": "As a student",
       "asStudent": "See it as a student"
+    },
+    "homeroom-projector": {
+      "work": "{name}'s work",
+      "waiting": "Waiting for {name}'s screen",
+      "live": "Live",
+      "picAlt": "{name}'s screen"
     }
   },
   "favorites": {
@@ -19247,7 +19283,11 @@
       "noPlanHere": "That lesson plan can't be handed out in this class.",
       "planInClass": "This lesson plan is already in this class. Change it on the class page.",
       "emptySheet": "That worksheet has no questions yet.",
-      "noBoard": "That saved board isn’t here any more, or it is for another tool."
+      "noBoard": "That saved board isn’t here any more, or it is for another tool.",
+      "sharePaused": "Screens are paused. Resume screens to show a student's screen.",
+      "shareAway": "Students marked Absent or At home can't be asked to show their screen.",
+      "shareNotHere": "That student isn't at their desk right now. Ask again once their desk is open.",
+      "noShareAsk": "Your teacher isn't asking to show your screen right now."
     },
     "live": "Live",
     "desk": {

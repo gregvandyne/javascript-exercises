@@ -1146,7 +1146,7 @@
         "p2": "We houden een kort intern overzicht bij van sommige handelingen, zoals een wijziging in de ondersteuning van een leerling, om accounts te beveiligen en vragen over wijzigingen te beantwoorden. Het herkent accounts aan een intern nummer, nooit aan een naam, en legt nooit vast wat er in een schrift staat.",
         "s2": "Live les en schermen van leerlingen",
         "p3": "Terwijl een klas live is, toont het bord van de leerkracht van elke leerling de status (zoals Aan het werk, Zit vast of Klaar), de aanwijzer en wat de leerling op de tafel open heeft: een klein plaatje die een activiteit om de paar seconden van zichzelf maakt, het bord van een rekenhulpmiddel, een oefenvraag en wat de leerling typte, de pagina van een boek of het kladblok. \"Typt\" betekent alleen dat er in de laatste 10 seconden een toets of het scherm is aangeraakt. We leggen nooit toetsaanslagen vast.",
-        "p4": "Schermen zijn alleen te zien terwijl een klas live is, en alleen van leerlingen in het lokaal of leerlingen die ja hebben gezegd. Een leerling is in het lokaal als die die dag heeft ingelogd via de eigen inlog van de klas (de klascode of QR-code, daarna het wachtwoord, het plaatjeswachtwoord of Google), of als de leerkracht de leerling vandaag als Hier heeft gemarkeerd. Elke andere leerling, bijvoorbeeld een leerling die thuis werkt, krijgt \"Je leerkracht wil je scherm zien.\" op de tafel en wordt pas getoond na een tik op Toestaan. Dat geldt alleen voor die live les, en de leerling kan het op elk moment stoppen met Stoppen met delen. Alleen de leerkrachten van de klas kunnen het vragen, geen assistenten. Leerlingen die als Afwezig of Thuis zijn gemarkeerd, worden nooit getoond en nooit gevraagd. We gebruiken geen netwerk of IP-adres om te bepalen wie in het lokaal is. Telkens als de tafel op het bord wordt getoond, ziet de leerling \"Je leerkracht kan je scherm zien\".",
+        "p4": "Schermen zijn alleen te zien terwijl een klas live is, en alleen van leerlingen in het lokaal of leerlingen die ja hebben gezegd. Een leerling is in het lokaal als die die dag heeft ingelogd via de eigen inlog van de klas (de klascode of QR-code, daarna het wachtwoord, het plaatjeswachtwoord of Google), of als de leerkracht de leerling vandaag als Hier heeft gemarkeerd. Elke andere leerling, bijvoorbeeld een leerling die thuis werkt, krijgt \"Je leerkracht wil je scherm zien.\" op de tafel en wordt pas getoond na een tik op Toestaan. Dat geldt alleen voor die live les, en de leerling kan het op elk moment stoppen met Stoppen met delen. Alleen de leerkrachten van de klas kunnen het vragen, geen assistenten. Leerlingen die als Afwezig of Thuis zijn gemarkeerd, worden nooit getoond en nooit gevraagd. We gebruiken geen netwerk of IP-adres om te bepalen wie in het lokaal is. Telkens als de tafel op het bord wordt getoond, ziet de leerling \"Je leerkracht kan je scherm zien\". Met het ja van de leerling kan een leerkracht of assistent het scherm van die leerling ook op het klasscherm tonen: de leerling tikt op Delen met de klas op het eigen bureau (elke keer, ook in de klas), ziet \"Je klas kan je scherm zien\" zolang het getoond wordt en kan altijd stoppen. Het klasscherm toont de voornaam erbij, één leerling tegelijk, en de beelden worden alleen in het geheugen bewaard.",
         "p5": "De leerkracht ziet alleen Oomba-pagina's op de tafel van de leerling. Nooit het schrift, andere tabbladen of apps, de camera of de microfoon. De plaatjes blijven ongeveer 30 seconden in het geheugen van onze server en worden nooit opgeslagen, gelogd of opgenomen. Er wordt niets verstuurd zolang de schermen gepauzeerd zijn. Alleen de leerkrachten en assistenten van de klas zien schermen, en de platformbeheerders van Oomba als dat nodig is (zie hieronder). Nooit een invaller, het digibord, ouders of klasgenoten.",
         "s3": "Wie wat ziet",
         "li10": "<b>De leerling</b> ziet de eigen tafel, het eigen werk, resultaten, opmerkingen en stickers. Ondersteuning verschijnt als hulpmiddelen op de eigen tafel, nooit als label.",
@@ -6128,7 +6128,16 @@
         "on": "Je leerkracht kan je scherm zien",
         "stop": "Stoppen met delen"
       },
-      "seen": "In de live les ziet je leerkracht je scherm als je in het lokaal bent, of als je het toestaat."
+      "seen": "In de live les ziet je leerkracht je scherm als je in het lokaal bent, of als je het toestaat.",
+      "share": {
+        "ask": "{teacher} wil je scherm aan de klas laten zien",
+        "askYourTeacher": "Je leerkracht wil je scherm aan de klas laten zien",
+        "askHint": "Je klasgenoten zien deze activiteit op het klasscherm. Je kunt altijd stoppen.",
+        "yes": "Delen met de klas",
+        "no": "Nu niet",
+        "on": "Je klas kan je scherm zien",
+        "stop": "Stoppen met delen"
+      }
     },
     "homeroom-area": {
       "label": "Deel van de leraar",
@@ -6313,7 +6322,16 @@
     "homeroom-pulse": {
       "locked": "Je leraar heeft je tafel even op slot gezet",
       "lockedHint": "Hij gaat zo weer open. Je werk is bewaard.",
-      "coming": "Je leraar komt naar je toe"
+      "coming": "Je leraar komt naar je toe",
+      "share": {
+        "ask": "{teacher} wil je scherm aan de klas laten zien",
+        "askYourTeacher": "Je leerkracht wil je scherm aan de klas laten zien",
+        "askHint": "Je klasgenoten zien deze activiteit op het klasscherm. Je kunt altijd stoppen.",
+        "yes": "Delen met de klas",
+        "no": "Nu niet",
+        "on": "Je klas kan je scherm zien",
+        "stop": "Stoppen met delen"
+      }
     },
     "homeroom-live": {
       "st": {
@@ -6461,6 +6479,18 @@
         "leadAny": "Vragen die leerlingen je hebben gestuurd.",
         "notLive": "Handen en de gangpas komen terug zodra de les loopt.",
         "done": "Beantwoord"
+      },
+      "share": {
+        "ask": "Vragen om aan de klas te laten zien",
+        "askHint": "{name} kiest. Er wordt niets getoond tot {name} ja zegt.",
+        "asked": "Gevraagd. Het scherm van {name} komt op het klasscherm zodra {name} ja zegt.",
+        "askedToast": "{name} is gevraagd. Er wordt niets getoond tot {name} ja zegt.",
+        "yesToast": "{name} zei ja. Het scherm staat op het klasscherm.",
+        "no": "{name} zei Nu niet.",
+        "on": "Op het klasscherm",
+        "stop": "Stoppen met tonen",
+        "showing": "Scherm van {name} wordt getoond",
+        "badge": "Deelt"
       }
     },
     "homeroom-plan": {
@@ -7422,6 +7452,12 @@
       "badgePreview": "Voorbeeld: er wordt niets bewaard",
       "badgeStudent": "Als leerling",
       "asStudent": "Bekijken als leerling"
+    },
+    "homeroom-projector": {
+      "work": "Het werk van {name}",
+      "waiting": "Wachten op het scherm van {name}",
+      "live": "Live",
+      "picAlt": "Scherm van {name}"
     }
   },
   "favorites": {
@@ -17793,7 +17829,11 @@
       "noPlanHere": "Dit lesplan kan in deze klas niet worden uitgedeeld.",
       "planInClass": "Dit lesplan staat al in deze klas. Wijzig het op de klaspagina.",
       "emptySheet": "Dat werkblad heeft nog geen vragen.",
-      "noBoard": "Dat bewaarde bord is er niet meer, of het hoort bij een ander hulpmiddel."
+      "noBoard": "Dat bewaarde bord is er niet meer, of het hoort bij een ander hulpmiddel.",
+      "sharePaused": "De schermen zijn gepauzeerd. Hervat ze om het scherm van een leerling te tonen.",
+      "shareAway": "Leerlingen die als Afwezig of Thuis zijn gemarkeerd, kunnen niet gevraagd worden.",
+      "shareNotHere": "Die leerling zit nu niet aan zijn bureau. Vraag het opnieuw als het bureau open is.",
+      "noShareAsk": "Je leerkracht vraagt nu niet om je scherm te tonen."
     },
     "live": "Live",
     "desk": {
