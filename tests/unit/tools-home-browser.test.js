@@ -17,10 +17,10 @@ async function launch() { try { return await pw.chromium.launch(); } catch (e) {
 let browser = null, skip = !pw ? 'needs Playwright' : false;
 const SHOTS = process.env.TOOLS_SHOTS || '';
 
-const boss = createUser({ username: 'TlsBoss', password: 'secret123', role: 'admin' });
-const oak = S.createSchool(boss, { name: 'Tools Browser Oak' }).school;
-const teacher = getUser(S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' }).user.id);
-const cookieOf = id => { let c = ''; startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
+const boss = await createUser({ username: 'TlsBoss', password: 'secret123', role: 'admin' });
+const oak = (await S.createSchool(boss, { name: 'Tools Browser Oak' })).school;
+const teacher = await getUser((await S.createSchoolAccount(boss, oak.id, { rosterName: 'Ms Lane', role: 'teacher' })).user.id);
+const cookieOf = async id => { let c = ''; await startSession({ append: (k, v) => { c = v.split(';')[0]; } }, id); return c; };
 
 let server, BASE;
 test.before(async () => {
@@ -35,7 +35,7 @@ test('the three tabs are one width each, evenly spread: an iPhone (filling the r
   if (skip) return t.skip(skip);
   for (const [name, vp] of [['390', { width: 390, height: 844 }], ['1280', { width: 1280, height: 800 }]]) {
     const ctx = await browser.newContext({ viewport: vp, deviceScaleFactor: SHOTS ? 2 : 1 });
-    const [k, v] = cookieOf(teacher.id).split('='); await ctx.addCookies([{ name: k, value: v, url: BASE }]);
+    const [k, v] = (await cookieOf(teacher.id)).split('='); await ctx.addCookies([{ name: k, value: v, url: BASE }]);
     const page = await ctx.newPage(); const errors = []; page.on('pageerror', e => errors.push(String(e)));
     await page.goto(`${BASE}/tools?lang=en`);
     const m = await page.evaluate(() => {
