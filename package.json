@@ -17,6 +17,7 @@
     "rollup": "node scripts/rollup.js",
     "test": "node scripts/check-awaits.js && node --test tests/unit/*.test.js tests/safety/*.test.js",
     "check-awaits": "node scripts/check-awaits.js",
+    "check-promise-uses": "node scripts/check-promise-uses.js",
     "test:unit": "node --test tests/unit/*.test.js",
     "test:safety": "node --test tests/safety/*.test.js",
     "test:e2e": "playwright test",

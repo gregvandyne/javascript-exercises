@@ -321,6 +321,9 @@ following its own helpers; one across modules added by hand):
 - **Main's newer code** (Hub windows, slides, brands, Fraction Lab, usernames, the class page's Google card, signup
   checks) reconciled: its calls of functions now async awaited (and `fractionGame`, `unreadHref`, the account menu's
   news list made async), its tests' sync `q` converted.
+- **A check for the bug class**: `scripts/check-promise-uses.js` finds a promise used as a value (a condition, `!`, an
+  operand, a property, a template, an argument, mixed through `&&`/`||`/`?:`) and an async function given to an array
+  method that won't wait; tests/unit/check-promise-uses.test.js (skipped without jscodeshift).
 - **Left for 2d**: the sync `q`/`tx` removed (nothing in server/ or scripts/ calls them; five files and some tests
   still import them unused, and tests/unit/db-async.test.js tests them beside the async API) and `qa`/`txa` renamed;
   the raw driver calls that remain: `migrate()` at import (server/db.js), `verify-change.js` sync `dryRun` (unused),

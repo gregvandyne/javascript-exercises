@@ -21912,3 +21912,26 @@ and renaming `qa`/`txa` is the next part.
 - Behaviour is unchanged: the same SQL on the same connection, in the same order. No Builder or Oomba chat guidance
   change (only how the database is called); guidance-sync re-recorded, every group's note still holds.
 - The read-modify-write list for 2e (500 functions in 95 files) is in the plan.
+
+## Zero-downtime deploys: a check for promises used as values (4 Dec 2026)
+With PR 2d most functions that touch the database are async, and the bug they leave behind is quiet: a caller that
+only tests a value keeps running on a promise, which is always truthy (`if (mayUse(u))`, `u && companionFor(u)`), never
+false after `!`, `[object Promise]` in a template and `{}` in JSON. scripts/check-awaits.js can't see it: it checks the
+database's own calls.
+- `scripts/check-promise-uses.js` (`npm run check-promise-uses`) finds a call of an async function (declared `async` at
+  the top of its module, or imported from one: named, namespace, `await import()`, re-exported) whose promise is a
+  condition, an operand, read, destructured, in a template or an object, an argument (except of Promise.all and the
+  like, assert.rejects and helpers that take a promise by design), or mixed with plain values through `?:`/`&&`/`||`;
+  and an async function handed to filter/some/find/sort/forEach/reduce, which never wait. A sync function whose value
+  is a promise or a plain value (`u => !!u && isStaff(u)`) is a find too: its callers can't tell. A local sync arrow
+  that only calls an async function (`const mk = n => createUser(n)`) is checked like one. `// promise-use: ok` skips a
+  line. It found nothing more on the tree as it stands (the places found while 2d landed are fixed in it). It can't
+  find an event handler made async whose calls now overlap (the sockets' message handlers in 2d): that is order, not a
+  value, and is found by the tests that drive the socket.
+- It reads with @babel/parser, which comes with jscodeshift (already a dev dependency for the codemod), so it is not
+  part of `npm test`; its tests (tests/unit/check-promise-uses.test.js, with a scan of the repository) skip where
+  jscodeshift isn't installed. Calls through methods and registries aren't followed (the codemod follows those).
+- While landing 2d two places of the inverse kind were found by hand and fixed: an await added inside a test's
+  `err(promise, code)` (the photo test would throw before checking), and the two Builder sends of the "two sends at
+  once" race test awaited one after the other (they run at once again).
+- No Builder or Oomba chat guidance change.
